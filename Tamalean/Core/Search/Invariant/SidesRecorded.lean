@@ -379,61 +379,6 @@ theorem selfSided_coerceAtSlot (registry : GRuleRegistry Sig) (heads : List (Sig
   · exact SelfSided.node_cons (nodeSidesIn_of_nil rfl) (selfSided_of_noNode nofun)
   · exact selfSided_of_noNode nofun
 
-theorem noNode_materializeFrom (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)), NoNode (FactSourceCase.materializeFrom q k Fs)
-  | _, [] => noNode_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeFrom, noNode_cons, Constraint.isNode_factInState,
-        Constraint.isNode_ltIdx, true_and]
-      exact noNode_materializeFrom q (k + 1) Fs
-
-theorem noNode_materializeConcluded (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)), NoNode (FactSourceCase.materializeConcluded q k Fs)
-  | _, [] => noNode_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeConcluded, noNode_cons,
-        Constraint.isNode_conclusionAt, Constraint.isNode_ltIdx, true_and]
-      exact noNode_materializeConcluded q (k + 1) Fs
-
-/-- **The constraints a source case adds have the side conditions of their node recorded**,
-where the node of the step that builds its fact is of a rule without them. -/
-theorem selfSided_added {sc : FactSourceCase Sig}
-    (hb : ∀ n ∈ sc.built, n.rule.rule.sideConditions = []) (q : TimeMetaId) (k : Nat) :
-    SelfSided (sc.added q k) := by
-  simp only [FactSourceCase.added]
-  refine SelfSided.append (selfSided_of_noNode ?_) ?_
-  · show NoNode _
-    simp only [noNode_append]
-    exact ⟨⟨by simp, noNode_materializeFrom _ _ _⟩, noNode_materializeConcluded _ _ _⟩
-  · revert hb
-    cases sc.built with
-    | none => exact fun _ => selfSided_of_noNode nofun
-    | some n =>
-        intro hb
-        exact (selfSided_nodeBody (hb n rfl) _).append (NoNode.selfSided (by simp))
-
-/-- **The constraints a source case adds, as the checker adds them** (`FactSourceCase.checked`),
-have the side conditions of their nodes recorded, where the node of the step that builds its fact
-is of a rule without them: the exploitation of its premises adds its nodes with theirs. -/
-theorem selfSided_checked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {sc : FactSourceCase Sig} (hb : ∀ n ∈ sc.built, n.rule.rule.sideConditions = [])
-    (q : TimeMetaId) (k : Nat) :
-    SelfSided (sc.checked registry q k) := by
-  simp only [FactSourceCase.checked]
-  refine SelfSided.append (selfSided_of_noNode fun c hc => ?_) (selfSided_withExploit registry ?_ _)
-  · simp only [List.mem_append, List.mem_map] at hc
-    rcases hc with (⟨e, -, rfl⟩ | hc) | hc
-    · simp [Constraint.eqTerm, Constraint.isNode]
-    · exact noNode_materializeFrom _ _ _ c
-        (FactSourceCase.mem_materializeFrom_of_mem_materializeKept hc)
-    · exact noNode_materializeConcluded _ _ _ c hc
-  · revert hb
-    cases sc.built with
-    | none => exact fun _ => selfSided_of_noNode nofun
-    | some n =>
-        intro hb
-        exact (selfSided_nodeBody (hb n rfl) _).append (NoNode.selfSided (by simp))
-
 /-- **A case that records the attacker steps of its derivation builds its fact by a node of a
 rule without side conditions**: none, or `ku_f`. -/
 theorem built_sides_of_recordsSteps {F : GFactPattern Sig} {sc : FactSourceCase Sig}
@@ -577,20 +522,6 @@ theorem openExistsMsg_noNode {φ : NNFFormula Sig}
     unfold sortConditions
     split <;> simp)
 
-theorem kuLog_noNode [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) : AddsNoNode ctx cases := by
-  unfold checkKuLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoNode.case (by simp)
-
-theorem kuFact_noNode [RegistryEvidence registry] {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : checkKuFactReduction registry next ctx t j = some cases) : AddsNoNode ctx cases := by
-  unfold checkKuFactReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoNode.case (by simp)
-
 theorem openExistsAction_noNode {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsNoNode ctx cases := by
   unfold checkOpenExistsAction at h
@@ -610,13 +541,6 @@ theorem rewriteObserved_noNode {A : GActionPattern Sig} {src dst : Sig.GTermPatt
     (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
     AddsNoNode ctx cases := by
   unfold checkRewriteObservedReduction at h
-  repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsNoNode.case (by simp)
-
-theorem rewriteFact_noNode {F : GFactPattern Sig} {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) : AddsNoNode ctx cases := by
-  unfold checkRewriteFactReduction at h
   repeat' split at h
   all_goals (try cases h)
   all_goals exact AddsNoNode.case (by simp)
@@ -723,19 +647,6 @@ theorem actionOriginBranches_sided [RegistryEvidence registry]
     exact ⟨_, rfl, selfSided_withExploit registry
       (selfSided_unifiedRuleBody (onVariable_of_mem hv hlr) _ _ _) _⟩
 
-theorem producerBranches_sided [RegistryEvidence registry]
-    (hv : registry.sidesOnVariablesB = true) (refs : List (SourceRefinement registry))
-    (hsrc : DestructorFreeSources refs) (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsSided ctx (producerBranches registry refs next ctx F slot) := fun c hc => by
-  simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
-  obtain ⟨lr, hlr, fp, -, hfp⟩ := hc
-  have hlr' := (registry.resolveSources_keepsNoDestructor hsrc.keeps F).1 lr hlr
-  split at hfp
-  · cases hfp
-  · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
-    exact ⟨_, rfl, SelfSided.cons_noNode rfl (selfSided_withExploit registry
-      (selfSided_unifiedRuleBody (onVariable_of_mem hv hlr') _ _ _) _)⟩
-
 theorem solvePremiseBranches_sided [RegistryEvidence registry]
     (hv : registry.sidesOnVariablesB = true) (P : GFactPattern Sig) (t : TimeMetaId) (l : Nat) :
     AddsSided ctx (solvePremiseBranches registry next ctx P t l) := fun c hc => by
@@ -746,45 +657,6 @@ theorem solvePremiseBranches_sided [RegistryEvidence registry]
   · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
     exact ⟨_, rfl, SelfSided.cons_noNode rfl (selfSided_withExploit registry
       (selfSided_unifiedRuleBody (onVariable_of_mem hv hlr) _ _ _) _)⟩
-
-theorem producerCases_sided [RegistryEvidence registry] (hv : registry.sidesOnVariablesB = true)
-    (refs : List (SourceRefinement registry)) (hsrc : DestructorFreeSources refs)
-    (hrec : StepRecordingSources refs) (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsSided ctx (producerCases registry refs next ctx F slot) := by
-  unfold producerCases
-  split
-  · rename_i refined hrefined
-    split
-    · rename_i cs hcs
-      intro c hc
-      simp only [refinedSourceBranches, List.mem_map] at hc
-      obtain ⟨sc, hsc, rfl⟩ := hc
-      have hr := registry.resolveSources_recordsSteps hrec.recorded F refined hrefined _ _ cs hcs
-        sc hsc
-      exact ⟨_, rfl, selfSided_checked registry (built_sides_of_recordsSteps hr) _ _⟩
-    · exact producerBranches_sided registry hv refs hsrc F slot
-  · exact producerBranches_sided registry hv refs hsrc F slot
-
-theorem producer_sided [RegistryEvidence registry] (hv : registry.sidesOnVariablesB = true)
-    (refs : List (SourceRefinement registry)) (hsrc : DestructorFreeSources refs)
-    (hrec : StepRecordingSources refs) {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) : AddsSided ctx cases := by
-  unfold checkProducerReduction at h
-  split at h
-  · cases h
-    exact producerCases_sided registry hv refs hsrc hrec F _
-  · cases h
-
-theorem producerAt_sided [RegistryEvidence registry] (hv : registry.sidesOnVariablesB = true)
-    (refs : List (SourceRefinement registry)) (hsrc : DestructorFreeSources refs)
-    (hrec : StepRecordingSources refs) {F : GFactPattern Sig} {slot : TimeMetaId}
-    (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    AddsSided ctx cases := by
-  unfold checkProducerAtReduction at h
-  split at h
-  · cases h
-    exact producerCases_sided registry hv refs hsrc hrec F _
-  · cases h
 
 theorem solvePremise_sided [RegistryEvidence registry] (hv : registry.sidesOnVariablesB = true)
     {t : TimeMetaId} {l : Nat} (h : checkSolvePremiseReduction registry next ctx t l = some cases) :
@@ -839,8 +711,10 @@ theorem kdBeforeKu_sided {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact AddsSided.case (SelfSided.cons_noNode (by simp)
-    (selfSided_coerceAtSlot _ _ _ _))
+  all_goals exact AddsSided.case (by
+    first
+    | exact selfSided_coerceAtSlot _ _ _ _
+    | exact SelfSided.cons_noNode (by simp) (selfSided_coerceAtSlot _ _ _ _))
 
 theorem substitute_sided {x : TermMetaId} {t : Sig.GTermPattern} (hctx : SelfSided ctx)
     (h : checkSubstituteReduction registry next ctx x t = some cases) : CasesSided cases := by
@@ -1011,12 +885,10 @@ steps. -/
 theorem checkReductionFrom_sided (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hsv : registry.sidesOnVariablesB = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (refs : List (SourceRefinement registry))
-    (hsrc : DestructorFreeSources refs) (hrec : StepRecordingSources refs) {next : Supply}
+    (_hsrc : DestructorFreeSources refs) (_hrec : StepRecordingSources refs) {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hctx : SelfSided ctx)
     (h : checkReductionFrom registry refs next ctx r = some cases) : CasesSided cases := by
   cases r with
-  | producer F => exact (producer_sided registry hsv refs hsrc hrec h).cases hctx
-  | producerAt F slot => exact (producerAt_sided registry hsv refs hsrc hrec h).cases hctx
   | substitute x t => exact substitute_sided registry hctx h
   | solveFor l r x t =>
       have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
@@ -1041,7 +913,6 @@ theorem checkReductionFrom_sided (registry : GRuleRegistry Sig) [RegistryEvidenc
   | openExistsAction φ => exact (openExistsAction_noNode h).sided.cases hctx
   | decomposeFormula φ => exact (decomposeFormula_noNode h).sided.cases hctx
   | rewriteObserved A src dst => exact (rewriteObserved_noNode h).sided.cases hctx
-  | rewriteFact F src dst => exact (rewriteFact_noNode h).sided.cases hctx
   | decomposeTermEq l r => exact (decomposeTermEq_noNode registry h).sided.cases hctx
   | openExistsFormula φ => exact (openExistsFormula_noNode h).sided.cases hctx
   | chainUnique A n chain off => exact (chainUnique_noNode registry h).sided.cases hctx
@@ -1050,8 +921,6 @@ theorem checkReductionFrom_sided (registry : GRuleRegistry Sig) [RegistryEvidenc
   | splitAtoms l r => exact (splitAtoms_noNode registry h).sided.cases hctx
   | instantiate φ σ ρ => exact (instantiate_noNode registry h).sided.cases hctx
   | openExistsMsg φ => exact (openExistsMsg_noNode h).sided.cases hctx
-  | kuLog t s => exact (kuLog_noNode registry h).sided.cases hctx
-  | kuFact t j => exact (kuFact_noNode registry h).sided.cases hctx
   | splitNotBefore i j => exact (splitNotBefore_noNode h).sided.cases hctx
   | nodeEq s t => exact (nodeEq_noNode h).sided.cases hctx
   | solvePremise t l => exact (solvePremise_sided registry hsv h).cases hctx

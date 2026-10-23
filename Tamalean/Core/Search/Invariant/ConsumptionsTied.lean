@@ -210,43 +210,6 @@ theorem noConsumption_coerceAtSlot (registry : GRuleRegistry Sig)
   unfold coerceAtSlot
   split <;> simp
 
-theorem noConsumption_materializeFrom (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      NoConsumption (FactSourceCase.materializeFrom q k Fs)
-  | _, [] => noConsumption_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeFrom, noConsumption_cons,
-        Constraint.isConsumption_factInState, Constraint.isConsumption_ltIdx, true_and]
-      exact noConsumption_materializeFrom q (k + 1) Fs
-
-theorem noConsumption_materializeConcluded (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      NoConsumption (FactSourceCase.materializeConcluded q k Fs)
-  | _, [] => noConsumption_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeConcluded, noConsumption_cons,
-        Constraint.isConsumption_conclusionAt, Constraint.isConsumption_ltIdx, true_and]
-      exact noConsumption_materializeConcluded q (k + 1) Fs
-
-/-- **A source case records no premise loosely**: the step that builds its fact is a node; the
-rest of what it adds are facts in a state, recorded conclusions, orderings and equations. -/
-theorem noConsumption_added (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) :
-    NoConsumption (sc.added q k) := by
-  simp only [FactSourceCase.added, noConsumption_append, noConsumption_map,
-    Constraint.isConsumption_eqTerm, implies_true, true_and]
-  refine ⟨⟨noConsumption_materializeFrom _ _ _, noConsumption_materializeConcluded _ _ _⟩, ?_⟩
-  cases sc.built with
-  | none => exact noConsumption_nil
-  | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
-
-/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
-(`noConsumption_added`), and the exploitation of its building step's premises. -/
-theorem noConsumption_checked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) :
-    NoConsumption (sc.checked registry q k) :=
-  FactSourceCase.forall_checked registry (noConsumption_added sc q k) fun s nd _ =>
-    noConsumption_exploitPremises registry nd s _
-
 /-! ## A premise of a node -/
 
 /-- **`F` is a premise of a node of `C` at `#s`**: `C` records a node at `#s` that has a premise
@@ -413,17 +376,6 @@ theorem nodeActionBranches_noConsumption (n : Node Sig) (A : GActionPattern Sig)
   · obtain ⟨eqs, -, rfl⟩ := Option.map_eq_some_iff.mp ha
     exact ⟨_, rfl, by simp⟩
 
-theorem producerBranches_noConsumption [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsNoConsumption ctx (producerBranches registry refs next ctx F slot) := fun c hc => by
-  simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
-  obtain ⟨lr, -, fp, -, hfp⟩ := hc
-  split at hfp
-  · cases hfp
-  · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
-    exact ⟨_, rfl, noConsumption_cons.mpr ⟨rfl,
-      noConsumption_withExploit _ (noConsumption_unifiedRuleBody _ _ _ _) _⟩⟩
-
 theorem solvePremiseBranches_noConsumption [RegistryEvidence registry] (P : GFactPattern Sig)
     (t : TimeMetaId) (l : Nat) :
     AddsNoConsumption ctx (solvePremiseBranches registry next ctx P t l) := fun c hc => by
@@ -434,19 +386,6 @@ theorem solvePremiseBranches_noConsumption [RegistryEvidence registry] (P : GFac
   · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
     exact ⟨_, rfl, noConsumption_cons.mpr ⟨rfl,
       noConsumption_withExploit _ (noConsumption_unifiedRuleBody _ _ _ _) _⟩⟩
-
-theorem producerCases_noConsumption [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsNoConsumption ctx (producerCases registry refs next ctx F slot) := by
-  unfold producerCases
-  split
-  · split
-    · intro c hc
-      simp only [refinedSourceBranches, List.mem_map] at hc
-      obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, noConsumption_checked registry _ _ _⟩
-    · exact producerBranches_noConsumption registry refs F slot
-  · exact producerBranches_noConsumption registry refs F slot
 
 theorem freshUnique_noConsumption [RegistryEvidence registry] {n : Sig.GTermPattern}
     (h : checkFreshUniqueReduction registry next ctx n = some cases) :
@@ -484,42 +423,6 @@ theorem openExistsMsg_noConsumption {φ : NNFFormula Sig}
     unfold sortConditions
     split <;> simp)
 
-theorem kuLog_noConsumption [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) :
-    AddsNoConsumption ctx cases := by
-  unfold checkKuLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoConsumption.case (by simp)
-
-theorem kuFact_noConsumption [RegistryEvidence registry] {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : checkKuFactReduction registry next ctx t j = some cases) :
-    AddsNoConsumption ctx cases := by
-  unfold checkKuFactReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoConsumption.case (by simp)
-
-theorem producer_noConsumption [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) :
-    AddsNoConsumption ctx cases := by
-  unfold checkProducerReduction at h
-  split at h
-  · cases h
-    exact producerCases_noConsumption registry refs F _
-  · cases h
-
-theorem producerAt_noConsumption [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {F : GFactPattern Sig} {slot : TimeMetaId}
-    (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    AddsNoConsumption ctx cases := by
-  unfold checkProducerAtReduction at h
-  split at h
-  · cases h
-    exact producerCases_noConsumption registry refs F _
-  · cases h
-
 theorem openExistsAction_noConsumption {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsNoConsumption ctx cases := by
   unfold checkOpenExistsAction at h
@@ -540,14 +443,6 @@ theorem rewriteObserved_noConsumption {A : GActionPattern Sig} {src dst : Sig.GT
     (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
     AddsNoConsumption ctx cases := by
   unfold checkRewriteObservedReduction at h
-  repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsNoConsumption.case (by simp)
-
-theorem rewriteFact_noConsumption {F : GFactPattern Sig} {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) :
-    AddsNoConsumption ctx cases := by
-  unfold checkRewriteFactReduction at h
   repeat' split at h
   all_goals (try cases h)
   all_goals exact AddsNoConsumption.case (by simp)
@@ -699,8 +594,10 @@ theorem kdBeforeKu_noConsumption {enabled : Bool} {heads : List (Sig.FunSym × N
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact AddsNoConsumption.case (noConsumption_cons.mpr
-    ⟨by simp, noConsumption_coerceAtSlot _ _ _ _⟩)
+  all_goals exact AddsNoConsumption.case (by
+    first
+    | exact noConsumption_coerceAtSlot _ _ _ _
+    | exact noConsumption_cons.mpr ⟨by simp, noConsumption_coerceAtSlot _ _ _ _⟩)
 
 /-! ### Restated premises -/
 
@@ -1254,8 +1151,6 @@ theorem checkReductionFrom_tied (registry : GRuleRegistry Sig) [RegistryEvidence
     (hctx : ConsumptionsTied ctx) (hr : r.dataConstructorOnly = true)
     (h : checkReductionFrom registry refs next ctx r = some cases) : CasesTied cases := by
   cases r with
-  | producer F => exact (producer_noConsumption registry refs h).tied.cases hctx
-  | producerAt F slot => exact (producerAt_noConsumption registry refs h).tied.cases hctx
   | substitute x t => exact substitute_tied registry hctx h
   | solveFor l r x t =>
       have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
@@ -1280,7 +1175,6 @@ theorem checkReductionFrom_tied (registry : GRuleRegistry Sig) [RegistryEvidence
   | openExistsAction φ => exact (openExistsAction_noConsumption h).tied.cases hctx
   | decomposeFormula φ => exact (decomposeFormula_noConsumption h).tied.cases hctx
   | rewriteObserved A src dst => exact (rewriteObserved_noConsumption h).tied.cases hctx
-  | rewriteFact F src dst => exact (rewriteFact_noConsumption h).tied.cases hctx
   | decomposeTermEq l r => exact (decomposeTermEq_noConsumption registry h).tied.cases hctx
   | openExistsFormula φ => exact (openExistsFormula_noConsumption h).tied.cases hctx
   | chainUnique A n chain off => exact (chainUnique_noConsumption registry h).tied.cases hctx
@@ -1290,8 +1184,6 @@ theorem checkReductionFrom_tied (registry : GRuleRegistry Sig) [RegistryEvidence
   | splitAtoms l r => exact splitAtoms_tied registry hctx h
   | instantiate φ σ ρ => exact (instantiate_noConsumption registry h).tied.cases hctx
   | openExistsMsg φ => exact (openExistsMsg_noConsumption h).tied.cases hctx
-  | kuLog t s => exact (kuLog_noConsumption registry h).tied.cases hctx
-  | kuFact t j => exact (kuFact_noConsumption registry h).tied.cases hctx
   | splitNotBefore i j => exact (splitNotBefore_noConsumption h).tied.cases hctx
   | nodeEq s t => exact (nodeEq_noConsumption h).tied.cases hctx
   | solvePremise t l => exact (solvePremise_noConsumption registry h).tied.cases hctx

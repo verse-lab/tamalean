@@ -131,18 +131,17 @@ theorem ne_solvePremise_of_mem_evaluationMoves {registry : GRuleRegistry Sig} {c
 /-- What the search for a match of the guards returns is what the continuation returned at some
 match. -/
 theorem findGuardMatch_eq_some {α : Type}
-    {obs : List (GActionPattern Sig × TimeMetaId × ObsSrc Sig ×
-      Option (Thunk (GActionPattern Sig)))}
+    {obs : List (GActionPattern Sig × TimeMetaId × Option (Thunk (GActionPattern Sig)))}
     {modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig)}
     {same : Bindings Sig → Bindings Sig → Bool}
-    {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → List (ObsSrc Sig) → Option α} {a : α} :
+    {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → Option α} {a : α} :
     ∀ (gs : List (GActionPattern Sig × TimeMetaId)) (σ : Bindings Sig)
-      (ρ : List (TimeMetaId × TimeMetaId)) (virt : List (ObsSrc Sig)),
-      findGuardMatch obs modE same p gs σ ρ virt = some a → ∃ σ' ρ' virt', p σ' ρ' virt' = some a
-  | [], σ, ρ, virt, h => ⟨σ, ρ, virt, by simpa [findGuardMatch] using h⟩
-  | (G, i) :: gs, σ, ρ, virt, h => by
+      (ρ : List (TimeMetaId × TimeMetaId)),
+      findGuardMatch obs modE same p gs σ ρ = some a → ∃ σ' ρ', p σ' ρ' = some a
+  | [], σ, ρ, h => ⟨σ, ρ, by simpa [findGuardMatch] using h⟩
+  | (G, i) :: gs, σ, ρ, h => by
       simp only [findGuardMatch] at h
-      obtain ⟨⟨A, s, src, An⟩, -, h⟩ := List.exists_of_findSome?_eq_some h
+      obtain ⟨⟨A, s, An⟩, -, h⟩ := List.exists_of_findSome?_eq_some h
       dsimp only at h
       split at h
       · cases h
@@ -150,13 +149,12 @@ theorem findGuardMatch_eq_some {α : Type}
         · rename_i b hb
           cases h
           obtain ⟨σ', -, hσ'⟩ := Option.bind_eq_some_iff.mp hb
-          exact findGuardMatch_eq_some gs _ _ _ hσ'
+          exact findGuardMatch_eq_some gs _ _ hσ'
         · obtain ⟨An', -, h⟩ := Option.bind_eq_some_iff.mp h
           obtain ⟨σ', -, h⟩ := List.exists_of_findSome?_eq_some h
-          exact findGuardMatch_eq_some gs _ _ _ h
+          exact findGuardMatch_eq_some gs _ _ h
 
-/-- The saturation move is no `solveAction`: an instance of a universal, or the logging of a
-`KU` or the sending of an `In` a match needs. -/
+/-- The saturation move is no `solveAction`: an instance of a universal. -/
 theorem ne_solveAction_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
     (h : saturationMove? registry ctx memo chainBound next capped = some r) :
@@ -168,7 +166,7 @@ theorem ne_solveAction_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : 
   split at h
   · cases h
   obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
-  obtain ⟨_, _, _, h⟩ := findGuardMatch_eq_some _ _ _ _ h
+  obtain ⟨_, _, h⟩ := findGuardMatch_eq_some _ _ _ h
   obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
   repeat' split at h
   all_goals cases h
@@ -188,8 +186,7 @@ theorem ne_solveAction_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : 
       rw [h₁] at h
       exact ne_solveAction_of_saturationMove? h
 
-/-- The saturation move is no `solvePremise`: an instance of a universal, or the logging of a
-`KU` or the sending of an `In` a match needs. -/
+/-- The saturation move is no `solvePremise`: an instance of a universal. -/
 theorem ne_solvePremise_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
     (h : saturationMove? registry ctx memo chainBound next capped = some r) :
@@ -201,7 +198,7 @@ theorem ne_solvePremise_of_saturationMove? {registry : GRuleRegistry Sig} {ctx :
   split at h
   · cases h
   obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
-  obtain ⟨_, _, _, h⟩ := findGuardMatch_eq_some _ _ _ _ h
+  obtain ⟨_, _, h⟩ := findGuardMatch_eq_some _ _ _ h
   obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
   repeat' split at h
   all_goals cases h
@@ -397,9 +394,7 @@ theorem mem_deferredMoves_accept {registry : GRuleRegistry Sig}
   unfold deferredMoves at h
   split at h
   · split at h
-    · split at h
-      · exact mem_backstopMoves_accept h
-      · exact mem_filterMap_accept h
+    · exact mem_backstopMoves_accept h
     · exact mem_filterMap_accept h
   · exact mem_filterMap_accept h
 
@@ -509,9 +504,7 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
         exact evaluationMove?_pruned hm'
       split at h
       · split at h
-        · split at h
-          · exact mem_deferredMoves_accept h
-          · exact mem_filterMap_accept h
+        · exact mem_deferredMoves_accept h
         · exact mem_filterMap_accept h
       · exact mem_filterMap_accept h
     · exact mem_filterMap_accept h

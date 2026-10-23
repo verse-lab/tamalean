@@ -89,8 +89,7 @@ without an equational builtin (structural, argument-wise at every constructor, n
 no group), rules that apply no destructor and whose side conditions are sort conditions on
 variables, the attacker's rules the checker and the source cases build nodes of, sources that record
 derivations and the attacker steps of them (a construction's step as a node), keep a context
-without destructors and its names without a prime, and have no
-last-resort schema of a protocol fact or an output, graph sources that are the entries of a
+without destructors and its names without a prime, graph sources that are the entries of a
 source table of checked plans whose goals are as a seed is, but for a sort condition, and whose
 cases record a step at their goal's slot, and no table on the table path (`TableScope`,
 `GraphTable`), symbol tables with every fact and action symbol (`TablesComplete`), no
@@ -247,8 +246,7 @@ generator proposes moves whose data apply no destructor), so that a move a tier 
 search accepts is a move, and that an open chain has one unless the search withholds the
 chain's next step, and an occurrence that no step supplies has one, which the last tier proposes
 for every such goal of the reader: a premise position's solution
-(`acceptedMoves_ne_nil_of_unsuppliedAt`), and the chase of a fact at a slot without a node that no
-step supplies modulo the theory (`acceptedMoves_ne_nil_of_unsupplied`); and that no bound of the
+(`acceptedMoves_ne_nil_of_unsuppliedAt`); and that no bound of the
 search withholds a move: past `chainDepthBound`,
 `rawChaseBound`, `reuseChainBound` and `protoChaseBound` the search takes the move in its last tier
 (`acceptedMoves_ne_nil_of_backstop`, `…_of_backstopInstance`).  In `ProgressMoves.lean`, that the search reads a chain as waiting where the
@@ -928,9 +926,6 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   attacker : registry.attackerRulesB = true
   /-- Only `isend` concludes `In`. -/
   inFromSend : registry.inOnlyFromSendB = true
-  /-- Every rule that logs a `KU` concludes it, as the attacker's rules do, so that a logged `KU`
-  is in a state right after its step (`kuFact`). -/
-  kuConcluded : registry.kuConcludedB = true
   /-- Only `fr` concludes `Fr` or logs `Fresh`. -/
   frFromFresh : registry.frFromFreshB = true
   /-- The sources record a derivation in every case (`ExactSources`), record the attacker steps
@@ -940,11 +935,6 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   (`WellFormedSources`). -/
   sources : ExactSources refs ∧ StepRecordingSources refs ∧ DestructorFreeSources refs ∧
     PrimeFreeSources refs ∧ WellFormedSources refs
-  /-- No protocol fact and no output has a last-resort schema
-  (`AttackerMoves.noStepFactLastResortB`).  The check counts the occurrences of such a fact one by
-  one, and the search chases them one by one, but not through a last-resort schema.  The
-  last-resort schemas of the frontend have a `KU` pattern (`compoundKUSchemas`). -/
-  lastResort : AttackerMoves.noStepFactLastResortB refs = true
   /-- **The model's source table reaches the search as its graph sources**: the data's graph
   sources are the entries of a table of the scope, checked plans whose leaves keep the invariant
   and each of whose cases records a step at the goal's slot (`TableScope`), and the data has no
@@ -1059,22 +1049,6 @@ structure Scope (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
     (order : Option (DeconstructionFirst.Requirements registry)) : Prop
     extends AnyCriteriaScope registry refs D ctx₀ where
   criteria : CriteriaScope registry D heads fresh order
-
-/-- **On the sources of the scope, every case of a chase adds a fact or a step**
-(`AttackerMoves.SourcesAddSlots`), so that the chase progresses.  Every case records a derivation
-(`ExactSources`) and the attacker steps of the derivation (`StepRecordingSources`).  So an
-extraction or a lift adds its first ingredient, and a construction adds the node of its step
-(`FactSourceCase.addsSlot_of_recordsSteps`). -/
-theorem sourcesAddSlots_of_scope {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} (hx : ExactSources refs)
-    (hr : StepRecordingSources refs) (next : Supply) (ctx : Ctx Sig) (F : GFactPattern Sig) :
-    AttackerMoves.SourcesAddSlots registry refs next ctx F := by
-  intro refined hrefined cases hcases c hc
-  obtain ⟨d, hd, -⟩ := registry.resolveSources_exact hx.exact F refined hrefined next
-    ctx.sourceView cases hcases c hc
-  exact c.addsSlot_of_recordsSteps (by simp [hd])
-    (registry.resolveSources_recordsSteps hr.recorded F refined hrefined next ctx.sourceView
-      cases hcases c hc)
 
 /-- **The invariant holds at every context the checker reaches**, on a model and a seed of the
 scope, whatever the criteria (`AnyCriteriaScope`): every conjunct is proved (`Reached.noRule`,
@@ -2959,7 +2933,6 @@ search proposes, on the leaf's expansion, and the search accepts every one of th
 theorem hasMove_of_unsplit {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
     {m : Reduction Sig} (hun : D.unions = []) (hD : D.kuUnique = true)
-    (hku : registry.kuLoggedB = true)
     (h : pairingFailure registry D (readCtx l.ctx) (Resolved.of registry (readCtx l.ctx)) =
       some (.normalForm (.unsplit m))) :
     HasMove registry refs D l := by
@@ -2970,17 +2943,16 @@ theorem hasMove_of_unsplit {registry : GRuleRegistry Sig}
   cases hmm
   have hmem := List.mem_of_head? hm'
   unfold HasMove
-  exact (accept_of_eagerSplitMoves hun hku hmem).elim fun _ ha =>
-    acceptedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inr (.inr hmem))) ha
+  exact (accept_of_eagerSplitMoves hun hmem).elim fun _ ha =>
+    acceptedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inr hmem)) ha
 
-/-- **A pending merge has a move**: the check proposes the first of the merges or of the loggings
-they need that the search proposes, on the leaf's expansion, and the search accepts every one of
-them; or it finds two loggings of one `KU` at two classes of slots without a step, which the
+/-- **A pending merge has a move**: the check proposes the first of the merges that the search
+proposes, on the leaf's expansion, and the search accepts every one of them; or it finds two loggings of one `KU` at two classes of slots without a step, which the
 search merges too (`exists_mergeMove_of_twoLoggings`). -/
 theorem hasMove_of_unmerged {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
     {v : View Sig} {m : Reduction Sig} (hD : D.kuUnique = true)
-    (hku : registry.kuLoggedB = true) (hv : v.cls = slotClasses (readCtx l.ctx))
+    (hv : v.cls = slotClasses (readCtx l.ctx))
     (h : mergeFailure registry D v (readCtx l.ctx) (Resolved.of registry (readCtx l.ctx)) =
       some (.normalForm (.unmerged m))) :
     HasMove registry refs D l := by
@@ -2989,13 +2961,9 @@ theorem hasMove_of_unmerged {registry : GRuleRegistry Sig}
   obtain ⟨m', hm', hmm⟩ := Option.map_eq_some_iff.mp h
   cases hmm
   rcases orElse_eq_some hm' with hm' | h
-  · rcases orElse_eq_some hm' with hm' | hm'
-    · have hmem := List.mem_of_head? hm'
-      exact (accept_of_mergeMoves hmem).elim fun _ ha =>
-        acceptedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inl hmem)) ha
-    · have hmem := List.mem_of_head? hm'
-      exact (accept_of_mergeLogMoves hku hmem).elim fun _ ha =>
-        acceptedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inr (.inl hmem))) ha
+  · have hmem := List.mem_of_head? hm'
+    exact (accept_of_mergeMoves hmem).elim fun _ ha =>
+      acceptedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inl hmem)) ha
   · obtain ⟨⟨⟨t, x, s⟩, ⟨t', p', s'⟩⟩, hp, hcf⟩ := List.exists_of_findSome?_eq_some h
     dsimp only at hcf
     split at hcf
@@ -3020,14 +2988,12 @@ theorem orderFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Criteri
   rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
   all_goals first | exact h | failure_of_other_condition h
 
-/-- **A pending ordering has a move**: the check proposes the first of the orderings, or of the
-loggings they need, that the search proposes, on the leaf's expansion, and the search accepts
-every one of them (`accept_of_kdBeforeKuMoves`, `accept_of_orderLogMoves`), where every rule that
-concludes `KU` logs it. -/
+/-- **A pending ordering has a move**: the check proposes the first of the orderings that the
+search proposes, on the leaf's expansion, and the search accepts every one of them
+(`accept_of_kdBeforeKuMoves`). -/
 theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
     {v : View Sig} {m : Reduction Sig} (hD : D.kuUnique = true)
-    (hku : registry.kuLoggedB = true)
     (h : orderFailure registry D v (readCtx l.ctx) (Resolved.of registry (readCtx l.ctx)) =
       some (.normalForm (.unordered m))) :
     HasMove registry refs D l := by
@@ -3040,19 +3006,14 @@ theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
   rcases orElse_eq_some hg with hg | hg
   · obtain ⟨m', hm', hmm⟩ := Option.map_eq_some_iff.mp hg
     cases hmm
-    rcases orElse_eq_some hm' with hm' | hm'
-    · have hmem := List.mem_of_head? hm'
-      exact (accept_of_kdBeforeKuMoves hmem).elim fun _ ha =>
-        acceptedMoves_ne_nil_of_eager (mem_eagerMoves_of_order hD (.inl hmem)) ha
-    · have hmem := List.mem_of_head? hm'
-      exact (accept_of_orderLogMoves hku hmem).elim fun _ ha =>
-        acceptedMoves_ne_nil_of_eager (mem_eagerMoves_of_order hD (.inr hmem)) ha
+    have hmem := List.mem_of_head? hm'
+    exact (accept_of_kdBeforeKuMoves hmem).elim fun _ ha =>
+      acceptedMoves_ne_nil_of_eager (mem_eagerMoves_of_order hD hmem) ha
   · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
     cases c <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> cases hcv
 
 /-- **A `KD` of a message variable is the last failure of deconstruction before construction**:
-the criteria order deconstruction first, no ordering and no logging the ordering needs is
-pending, on the leaf's expansion, and the `KD`'s pattern resolves to a message variable. -/
+the criteria order deconstruction first, no ordering is pending, on the leaf's expansion, and the `KD`'s pattern resolves to a message variable. -/
 theorem kdOfVariable_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {t : Sig.GTermPattern} {s : TimeMetaId}
@@ -3060,7 +3021,6 @@ theorem kdOfVariable_of_firstFailure {registry : GRuleRegistry Sig} {D : Criteri
       some (.normalForm (.kdOfVariable t s))) :
     D.kdBeforeKu = true ∧
       kdBeforeKuMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = [] ∧
-      orderLogMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = [] ∧
       ∃ m, (Resolved.of registry (readCtx ctx)).res t = .metaVar m := by
   have h' : orderFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx))
       (readCtx ctx) (Resolved.of registry (readCtx ctx)) =
@@ -3078,15 +3038,7 @@ theorem kdOfVariable_of_firstFailure {registry : GRuleRegistry Sig} {D : Criteri
   · obtain ⟨_, -, hg⟩ := Option.map_eq_some_iff.mp hg
     cases hg
   · rw [Option.map_eq_none_iff] at hnone
-    have hboth : kdBeforeKuMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) =
-        [] ∧ orderLogMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = [] := by
-      cases h₁ : (kdBeforeKuMoves registry D (readCtx ctx)
-          (Resolved.of registry (readCtx ctx))).head? with
-      | some _ => rw [h₁] at hnone; cases hnone
-      | none =>
-          rw [h₁] at hnone
-          exact ⟨List.head?_eq_none_iff.mp h₁, List.head?_eq_none_iff.mp hnone⟩
-    refine ⟨hen, hboth.1, hboth.2, ?_⟩
+    refine ⟨hen, List.head?_eq_none_iff.mp hnone, ?_⟩
     obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
     rw [Resolved.of_res]
     cases c <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> (try cases hcv)
@@ -3095,20 +3047,19 @@ theorem kdOfVariable_of_firstFailure {registry : GRuleRegistry Sig} {D : Criteri
 /-- **A `KD` of a message variable concluded after a `KU` of it closes the leaf** (Tamarin's
 forbidden chain): where the check fails the leaf with a `KD` of a message variable, no ordering
 move is pending, so a recorded conclusion of the variable's `KD` comes before every logging of its
-`KU` at another slot, and every `KU` of it in a state has a logging before it; a `KU` that the
-leaf orders before the conclusion, or with it (`KUBeforeKD`), closes a cycle of orderings
-(`cyclicOrder_of_kuBeforeKD`). -/
+`KU` at another slot; a logged `KU` that the leaf orders before the conclusion, or with it
+(`KUBeforeKD`), closes a cycle of orderings (`cyclicOrder_of_kuBeforeKD`). -/
 theorem leafCloses_of_kuBeforeKD {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
     (hf : leafFailure registry refs D lemmas l = .ok (some (.normalForm (.kdOfVariable t s))))
     (h : KUBeforeKD registry (readCtx l.ctx) t) : leafCloses registry l.ctx = true := by
   obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-  obtain ⟨hen, hmoves, hlogs, m, hm⟩ := kdOfVariable_of_firstFailure hff
+  obtain ⟨hen, hmoves, m, hm⟩ := kdOfVariable_of_firstFailure hff
   have hnt : nonTransparentHead registry D.transparent
       ((Resolved.of registry (readCtx l.ctx)).res t) = false := by
     rw [hm]; rfl
-  have hc := cyclicOrder_of_kuBeforeKD hen hmoves hlogs hnt h
+  have hc := cyclicOrder_of_kuBeforeKD hen hmoves hnt h
   unfold leafCloses
   simp [hc]
 
@@ -5138,17 +5089,14 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   under every solution of the equations (`OfNodeAt`): such a fact and the node's have one pattern
   after the definitions, which is how the check compares facts
   (`SolvedForm.resFact_eq_of_factsUnified`).  Such facts are a conclusion that a chain records
-  next to its step's node, a copy of a node's premise along an equation (`rewriteFact`), and
-  every premise and fresh name taken that the leaf records loosely, the copies that `splitEq` and
+  next to its step's node, and every premise and fresh name taken that the leaf records loosely, the copies that `splitEq` and
   `splitAtoms` make (the invariant's `ConsumptionsTied`).  It reports a fact in a state only at a
   slot in the class of a node's slot.  Without a source table, every fact that a leaf the search
-  reaches places in a state is a premise of a node at its slot (the `KD` that `kdBeforeKu` places
-  at the slot of a logged `KU` is the premise of the `coerce` it adds there: the checker adds that
-  `KD` only with its `coerce`, as Tamarin does), or is at a slot that no constraint mentions but
+  reaches places in a state is a premise of a node at its slot (`kdBeforeKu` adds a `coerce` at
+  the slot of a logged `KU`, with its `KD` premise there, as Tamarin does), or is at a slot that no constraint mentions but
   facts in a state, orderings and statements that no step lies between two slots
   (`SearchReachable.factsPlaced`).  Such a slot is in a class of its own, without a node
-  (`QuietSlot.classRep_ne`).  So the facts that `kuFact` and the source cases put at fresh slots,
-  and their copies, are never reported: the search instantiates a universal only at the slots of
+  (`QuietSlot.classRep_ne`).  So a fact at a slot without a step is never reported: the search instantiates a universal only at the slots of
   observations, and no other move of it equates such a slot with another or adds a node there.
   A received message brings its sending step, with the `KU` of the message logged, as a node
   (`withExploit`), so no `KU` is in a state at a slot that observes a sending.  What is left:
@@ -5169,32 +5117,18 @@ facts, for the search from `ctx₀` with the seeded lemmas `lemmas`.  Every fail
 a move, or does not occur at an open leaf the search reaches (`FormulaMoves.lean`). -/
 structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **a fact at a slot without a node that no step supplies, which a
-  step of the leaf supplies modulo the theory, has a move** (`suppliedModulo`).  Everywhere else
-  the move is proved.  The check reads every premise of a node but a `KU` and a `KD` by its edge
-  (`byEdge`: a protocol fact, linear or persistent, an output, a received message, a fresh name),
-  and the failure names the position: the search's last tier proposes its solution
+  /-- TODO (completeness gap): **no leaf the search reaches stores a fact in a state**: every fact
+  a leaf places in a state is a premise of one of its nodes, which its expansion reads there
+  (`Node.recordPremise`).  The check reads every premise of a node but a `KU` and a `KD` by its
+  edge, and the failure names the position: the search's last tier proposes its solution
   (`supplyMoves`, `solvePremise`), whose every case adds the edge into it
-  (`AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt`).  It counts the steps that supply a fact
-  at a slot without a node, a source case's ingredient: the last tier proposes the chase of every
-  such goal of the reader, whatever the path's bookkeeping says, and the search accepts it with
-  progress: every case of the sources of the scope adds a step or a fact at a new slot
-  (`AttackerMoves.acceptedMoves_ne_nil_of_unsupplied`, `sourcesAddSlots_of_scope`).
-
-  What is left: such a fact (no linear fact that a step at its slot consumes), of which a
-  conclusion the leaf records, at a class other than the fact's that the orderings let come
-  before it, is the fact modulo the theory, its arguments `equated`, and not as a pattern after
-  the definitions, which is how the check counts the steps that supply it
-  (`unsuppliedOccurrences`).  The search does not chase such a fact again: another chase adds
-  the same source cases at fresh names, and supplies it no better.  No model in the scope is
-  known where it fails: the scope's carriers compare the leaf's patterns modulo the theory as
-  patterns; the cases known are outside it (over Diffie-Hellman, `!Mix('g'^~n)` against a step
-  that concludes `!Mix('g'^(~a·~k·~k⁻¹))`, `Tamalean/Test/Spthy/ProductAtoms.lean`, is now a
-  premise position, which the check reads by its edge).  Discharged by source cases as graphs,
-  whose ingredients are premise positions of their nodes, read by edges like every other. -/
-  unsupplied : ∀ l F s, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.goal (.premise (.unsupplied F s none)))) →
-    suppliedModulo registry l.ctx F s = true → HasMove registry refs D l
+  (`AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt`); it counts the suppliers of no other
+  occurrence (`AttackerMoves.not_unsupplied_none`).  A `KU` or a `KD` that nothing explains is a
+  premise of a node, solved at its position (`acceptedMoves_ne_nil_of_unexplained`,
+  `…_of_unexplainedKD`).  No reduction adds a fact in a state but as a node's premise, and the
+  seed has formulas only.  Discharged by that invariant of the leaves. -/
+  looseFacts : ∀ l, OpenReachable registry refs D ctx₀ l →
+    ∀ F s, Constraint.factInState F s ∉ l.ctx
   /-- TODO (completeness gap): **an action observed at a step that no instance of its class logs
   has a move, where the search does not answer it** (`ForeignUnanswered`).  Otherwise the move is
   proved (`hasMove_of_foreignAction`).  At a slot with a node, the search's last tier proposes the
@@ -5204,7 +5138,7 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   other than a `KU` or a `K` is a chase, by the rules or by an entry of the source table, which
   the scope asks to record a step at its goal's slot.  What is left: a `KU` or a `K` at a slot
   without a rule, whose class has a step or another observed action that differs from it.  The
-  search takes the origin of such a `KU` through the reachable `KU` (`originMove?`, `kuFact`), as
+  search takes the origin of such a `KU` where a source applies to it (`originMove?`), as
   Tamarin does, and takes no origin of it where the leaf has that `KU` after the slot already.
   The checker accepts the origin by the rules (`solveAction`) there too.  With that origin in the
   search's last tier, `certify` no longer finds the attack on `known_late`
@@ -5279,11 +5213,10 @@ structure NormalFormMoves (registry : GRuleRegistry Sig) (refs : List (SourceRef
   leaf that orders no `KU` of the variable before a step that concludes the `KD`, where the moves
   that record where such variables come from are done** (`KUBeforeKD`, `provenanceMoves`).  Two
   cases are proved.
-  * Where the leaf orders a `KU` of the variable, logged at another slot or in a state, before a
-    step that it records concluding the `KD` (`conclusionAt`), or with it, the leaf is closed
+  * Where the leaf orders a `KU` of the variable, logged at another slot, before a step that it
+    records concluding the `KD` (`conclusionAt`), or with it, the leaf is closed
     (`leafCloses_of_kuBeforeKD`).  No ordering move is pending, so the conclusion is ordered before
-    every logging of the `KU` (`kdBeforeKuMoves`), and every `KU` in a state after a logging
-    (`orderLogMoves`), which closes a cycle (`cyclicOrder`).  This is Tamarin's forbidden chain
+    every logging of the `KU` (`kdBeforeKuMoves`), which closes a cycle (`cyclicOrder`).  This is Tamarin's forbidden chain
     from a message variable (`hasForbiddenChain`).
   * Where a move that records where a variable of such a `KD` comes from is pending, the search
     takes it (`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`).  The search's last tier proposes
@@ -5419,10 +5352,9 @@ first two gaps are removed; the others are narrowed to what is left.  Others in
 search does not read it as waiting (`chainWaitsAt?_eq_none`); that gap is removed.  An occurrence
 no step supplies has a move, which the search's last tier proposes for every goal of the reader
 that no step supplies an occurrence, whatever the path's bookkeeping says: the solution of a
-premise position without an edge (`AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt`), and the
-chase of a fact at a slot without a node (`AttackerMoves.acceptedMoves_ne_nil_of_unsupplied`),
-but for one that a step of the leaf supplies modulo the theory, to which that gap is
-narrowed.  A `KD` or a `KU`
+premise position without an edge (`AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt`); a leaf
+that stores no fact in a state reports no other (`AttackerMoves.not_unsupplied_none`), which is
+the gap `GoalMoves.looseFacts`.  A `KD` or a `KU`
 nothing explains has a move, which the search's last tier proposes for every such goal of the
 reader, read with the explanations the path's bookkeeping records, which are the certificate the
 check recovers from the path (`SearchReachable.certificate_eq`)
@@ -5449,13 +5381,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     (hopen : searchCloses registry refs D l.next l.ctx = false) {f : SolvedForm.Failure Sig}
     (hf : leafFailure registry refs D lemmas l = .ok (some f)) : HasMove registry refs D l := by
   have ho := OpenReachable.of_search S.toAnyCriteriaScope hl hopen
-  -- every rule that concludes `KU` logs it: deconstruction before construction asks so
-  have hkuLogged : registry.kuLoggedB = true := by
-    obtain ⟨hr, -⟩ := Option.isSome_iff_exists.mp S.criteria.kdBeforeKu.1
-    exact kuLoggedB_of_deconstructionFirst hr
-  -- every case of the sources adds a fact or a step: a chase progresses
-  have hsrc : ∀ F, AttackerMoves.SourcesAddSlots registry refs l.next l.ctx F :=
-    sourcesAddSlots_of_scope S.model.sources.1 S.model.sources.2.1 l.next l.ctx
+  -- the leaf stores no fact in a state: every fact it places is a premise of a node
+  have hst : ∀ F s, Constraint.factInState F s ∉ l.ctx := goal.looseFacts l ho
   -- a leaf the leaf test closes is not open
   have closed : leafCloses registry l.ctx = true → HasMove registry refs D l := fun h => by
     rw [leafCloses_eq_false hopen] at h
@@ -5513,11 +5440,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   -- a premise position without an edge: its solution adds one
                   exact AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt hl.bounds
                     (leafCloses_eq_false hopen) hf S.model.graphTableOf
-              | none =>
-                  cases hm : suppliedModulo registry l.ctx F s
-                  · exact AttackerMoves.acceptedMoves_ne_nil_of_unsupplied hl.bounds
-                      (leafCloses_eq_false hopen) hf (hsrc F) hm S.model.graphTableOf
-                  · exact goal.unsupplied l F s ho hf hm
+              | none => exact (AttackerMoves.not_unsupplied_none hf (hst F s)).elim
           | freshTwice n s t =>
               obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
               rcases freshTwice_takesOrGenerates (certificateOf_nodes hc) hff with
@@ -5589,11 +5512,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               cases F with
               | KD t =>
                   exact acceptedMoves_ne_nil_of_unexplainedKD hl.bounds (leafCloses_eq_false hopen)
-                    (hsrc (.KD t)) hl.certificate_eq hf (kdPlaced_of_leafFailure hf)
+                    hst hl.certificate_eq hf (kdPlaced_of_leafFailure hf)
                     S.model.graphTableOf
               | KU t =>
                   exact acceptedMoves_ne_nil_of_unexplained hl.bounds (leafCloses_eq_false hopen)
-                    hsrc (fun e he => ⟨S.model.tableScope.goal_formulasAndSortsB he,
+                    hst (fun e he => ⟨S.model.tableScope.goal_formulasAndSortsB he,
                       S.model.tableScope.recordsGoalStepB he⟩) S.model.graphTableOf
                     hl.certificate_eq hf (kuPlaced_of_leafFailure ho.invariant.noRule hf)
               | _ =>
@@ -5638,15 +5561,15 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       cases f with
       | unsplit r =>
           obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-          exact hasMove_of_unsplit S.criteria.unions S.criteria.kuUnique hkuLogged
+          exact hasMove_of_unsplit S.criteria.unions S.criteria.kuUnique
             (pairingFailure_of_firstFailure hff)
       | unmerged r =>
           obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-          exact hasMove_of_unmerged S.criteria.kuUnique hkuLogged rfl
+          exact hasMove_of_unmerged S.criteria.kuUnique rfl
             (mergeFailure_of_firstFailure hff)
       | unordered r =>
           obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-          exact hasMove_of_unordered S.criteria.kuUnique hkuLogged
+          exact hasMove_of_unordered S.criteria.kuUnique
             (orderFailure_of_firstFailure hff)
       | kdOfVariable t s =>
           by_cases hk : KUBeforeKD registry (readCtx l.ctx) t

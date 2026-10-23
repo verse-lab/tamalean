@@ -255,42 +255,6 @@ theorem noChain_coerceAtSlot (registry : GRuleRegistry Sig) (heads : List (Sig.F
   unfold coerceAtSlot
   split <;> simp
 
-theorem noChain_materializeFrom (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)), NoChain (FactSourceCase.materializeFrom q k Fs)
-  | _, [] => noChain_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeFrom, noChain_cons, Constraint.isChain_factInState,
-        Constraint.isChain_ltIdx, true_and]
-      exact noChain_materializeFrom q (k + 1) Fs
-
-theorem noChain_materializeConcluded (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      NoChain (FactSourceCase.materializeConcluded q k Fs)
-  | _, [] => noChain_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeConcluded, noChain_cons,
-        Constraint.isChain_conclusionAt, Constraint.isChain_ltIdx, true_and]
-      exact noChain_materializeConcluded q (k + 1) Fs
-
-/-- **A source case adds no chain**: facts in a state, recorded conclusions, the node of the
-step that builds its fact, equations and formulas. -/
-theorem _root_.Tamalean.Core.FactSourceCase.noChain_added (sc : FactSourceCase Sig)
-    (q : TimeMetaId) (k : Nat) : NoChain (sc.added q k) := by
-  simp only [FactSourceCase.added, noChain_append, noChain_map, Constraint.isChain_eqTerm,
-    implies_true, true_and]
-  refine ⟨⟨noChain_materializeFrom _ _ _, noChain_materializeConcluded _ _ _⟩, ?_⟩
-  cases sc.built with
-  | none => exact noChain_nil
-  | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
-
-/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
-(`FactSourceCase.noChain_added`), and the exploitation of its building step's premises. -/
-theorem _root_.Tamalean.Core.FactSourceCase.noChain_checked (registry : GRuleRegistry Sig)
-    [RegistryEvidence registry] (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) :
-    NoChain (sc.checked registry q k) :=
-  FactSourceCase.forall_checked registry (FactSourceCase.noChain_added sc q k) fun s nd _ =>
-    noChain_exploitPremises registry nd s _
-
 /-! ## The chains the cases of a reduction add -/
 
 /-- **Every case puts constraints in front of the context, none of them a chain**: the shape of
@@ -394,17 +358,6 @@ theorem nodeActionBranches_noChain (n : Node Sig) (A : GActionPattern Sig) :
   · obtain ⟨eqs, -, rfl⟩ := Option.map_eq_some_iff.mp ha
     exact ⟨_, rfl, by simp⟩
 
-theorem producerBranches_noChain [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsNoChain ctx (producerBranches registry refs next ctx F slot) := fun c hc => by
-  simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
-  obtain ⟨lr, -, fp, -, hfp⟩ := hc
-  split at hfp
-  · cases hfp
-  · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
-    exact ⟨_, rfl, noChain_cons.mpr ⟨rfl, noChain_withExploit _ (noChain_unifiedRuleBody _ _ _ _)
-      _⟩⟩
-
 theorem solvePremiseBranches_noChain [RegistryEvidence registry] (P : GFactPattern Sig)
     (t : TimeMetaId) (l : Nat) :
     AddsNoChain ctx (solvePremiseBranches registry next ctx P t l) := fun c hc => by
@@ -415,19 +368,6 @@ theorem solvePremiseBranches_noChain [RegistryEvidence registry] (P : GFactPatte
   · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
     exact ⟨_, rfl, noChain_cons.mpr ⟨rfl, noChain_withExploit _ (noChain_unifiedRuleBody _ _ _ _)
       _⟩⟩
-
-theorem producerCases_noChain [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsNoChain ctx (producerCases registry refs next ctx F slot) := by
-  unfold producerCases
-  split
-  · split
-    · intro c hc
-      simp only [refinedSourceBranches, List.mem_map] at hc
-      obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, FactSourceCase.noChain_checked registry _ _ _⟩
-    · exact producerBranches_noChain registry refs F slot
-  · exact producerBranches_noChain registry refs F slot
 
 theorem freshUnique_noChain [RegistryEvidence registry] {n : Sig.GTermPattern}
     (h : checkFreshUniqueReduction registry next ctx n = some cases) : AddsNoChain ctx cases := by
@@ -490,40 +430,6 @@ theorem openExistsMsg_noChain {φ : NNFFormula Sig}
     unfold sortConditions
     split <;> simp)
 
-theorem kuLog_noChain [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) : AddsNoChain ctx cases := by
-  unfold checkKuLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoChain.case (by simp)
-
-theorem kuFact_noChain [RegistryEvidence registry] {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : checkKuFactReduction registry next ctx t j = some cases) : AddsNoChain ctx cases := by
-  unfold checkKuFactReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoChain.case (by simp)
-
-theorem producer_noChain [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) :
-    AddsNoChain ctx cases := by
-  unfold checkProducerReduction at h
-  split at h
-  · cases h
-    exact producerCases_noChain registry refs F _
-  · cases h
-
-theorem producerAt_noChain [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {F : GFactPattern Sig} {slot : TimeMetaId}
-    (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    AddsNoChain ctx cases := by
-  unfold checkProducerAtReduction at h
-  split at h
-  · cases h
-    exact producerCases_noChain registry refs F _
-  · cases h
-
 theorem openExistsAction_noChain {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsNoChain ctx cases := by
   unfold checkOpenExistsAction at h
@@ -543,13 +449,6 @@ theorem rewriteObserved_noChain {A : GActionPattern Sig} {src dst : Sig.GTermPat
     (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
     AddsNoChain ctx cases := by
   unfold checkRewriteObservedReduction at h
-  repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsNoChain.case (by simp)
-
-theorem rewriteFact_noChain {F : GFactPattern Sig} {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) : AddsNoChain ctx cases := by
-  unfold checkRewriteFactReduction at h
   repeat' split at h
   all_goals (try cases h)
   all_goals exact AddsNoChain.case (by simp)
@@ -746,7 +645,10 @@ theorem kdBeforeKu_noChain {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact AddsNoChain.case (noChain_cons.mpr ⟨by simp, noChain_coerceAtSlot _ _ _ _⟩)
+  all_goals exact AddsNoChain.case (by
+    first
+    | exact noChain_coerceAtSlot _ _ _ _
+    | exact noChain_cons.mpr ⟨by simp, noChain_coerceAtSlot _ _ _ _⟩)
 
 /-- **The leaves of a source table keep the invariant**, and the entries' goals have no
 constraint but formulas, so that a case leaves out none of a leaf's nodes.  The empty table is
@@ -810,8 +712,6 @@ theorem checkReductionFrom_startsKept (registry : GRuleRegistry Sig) [RegistryEv
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (h : checkReductionFrom registry refs next ctx r = some cases) : StartsKept ctx cases := by
   cases r with
-  | producer F => exact .of_adds (producer_noChain registry refs h)
-  | producerAt F slot => exact .of_adds (producerAt_noChain registry refs h)
   | substitute x t => exact substitute_startsKept registry h
   | solveFor l r x t =>
       have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
@@ -836,7 +736,6 @@ theorem checkReductionFrom_startsKept (registry : GRuleRegistry Sig) [RegistryEv
   | openExistsAction φ => exact .of_adds (openExistsAction_noChain h)
   | decomposeFormula φ => exact .of_adds (decomposeFormula_noChain h)
   | rewriteObserved A src dst => exact .of_adds (rewriteObserved_noChain h)
-  | rewriteFact F src dst => exact .of_adds (rewriteFact_noChain h)
   | decomposeTermEq l r => exact .of_adds (decomposeTermEq_noChain registry h)
   | openExistsFormula φ => exact .of_adds (openExistsFormula_noChain h)
   | chainUnique A n chain off => exact .of_adds (chainUnique_noChain registry h)
@@ -845,8 +744,6 @@ theorem checkReductionFrom_startsKept (registry : GRuleRegistry Sig) [RegistryEv
   | splitAtoms l r => exact .of_adds (splitAtoms_noChain registry h)
   | instantiate φ σ ρ => exact .of_adds (instantiate_noChain registry h)
   | openExistsMsg φ => exact .of_adds (openExistsMsg_noChain h)
-  | kuLog t s => exact .of_adds (kuLog_noChain registry h)
-  | kuFact t j => exact .of_adds (kuFact_noChain registry h)
   | splitNotBefore i j => exact .of_adds (splitNotBefore_noChain h)
   | nodeEq s t => exact .of_adds (nodeEq_noChain h)
   | solvePremise t l => exact .of_started (solvePremise_started registry h)

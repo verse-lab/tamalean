@@ -31,21 +31,20 @@ theorem resolveAct_unprimed {defs : List (TermMetaId × Sig.GTermPattern)}
 
 theorem reuseObs_unprimed {rc : Ctx Sig} {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat}
     (hrc : NamesUnprimed (readCtx rc)) (hdefs : DefsNamesUnprimed defs)
-    {o : GActionPattern Sig × TimeMetaId × ObsSrc Sig × Bool} (h : o ∈ reuseObs rc defs n) :
+    {o : GActionPattern Sig × TimeMetaId × Bool} (h : o ∈ reuseObs rc defs n) :
     o.1.unprimed = true :=
   reuseObs_allConcrete (test := GTerm.unprimed) hrc hdefs h
 
 theorem findGuardMatch_unprimed {α : Type}
-    {obs : List (GActionPattern Sig × TimeMetaId × ObsSrc Sig ×
-      Option (Thunk (GActionPattern Sig)))}
+    {obs : List (GActionPattern Sig × TimeMetaId × Option (Thunk (GActionPattern Sig)))}
     {modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig)}
     {same : Bindings Sig → Bindings Sig → Bool}
-    {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → List (ObsSrc Sig) → Option α}
-    {a : α} (hobs : ∀ o ∈ obs, o.1.unprimed = true ∧ o.2.2.2 = none) :
+    {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → Option α}
+    {a : α} (hobs : ∀ o ∈ obs, o.1.unprimed = true ∧ o.2.2 = none) :
     ∀ (gs : List (GActionPattern Sig × TimeMetaId)) (σ : Bindings Sig)
-      (ρ : List (TimeMetaId × TimeMetaId)) (virt : List (ObsSrc Sig)),
-      σ.Unprimed → findGuardMatch obs modE same p gs σ ρ virt = some a →
-      ∃ σ' ρ' virt', p σ' ρ' virt' = some a ∧ σ'.Unprimed :=
+      (ρ : List (TimeMetaId × TimeMetaId)),
+      σ.Unprimed → findGuardMatch obs modE same p gs σ ρ = some a →
+      ∃ σ' ρ', p σ' ρ' = some a ∧ σ'.Unprimed :=
   findGuardMatch_allConcrete (test := GTerm.unprimed) hobs
 
 theorem matchEqGuards_unprimed {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
@@ -155,39 +154,23 @@ theorem dun_of_mem_actionOriginMoves {settled : Sig.GTermPattern → TimeMetaId 
     (h : r ∈ actionOriginMoves settled ctx kdF tab) : r.dataUnprimed = true :=
   dac_of_mem_actionOriginMoves (test := GTerm.unprimed) h
 
-theorem dun_of_mem_rewriteFactMoves {ctx : Ctx Sig} {renames : Bool}
-    {ρ : List (TermMetaId × TermMetaId)} {explained : List (GFactPattern Sig)} {r : Reduction Sig}
-    (h : r ∈ rewriteFactMoves ctx renames ρ explained) : r.dataUnprimed = true :=
-  dac_of_mem_rewriteFactMoves (test := GTerm.unprimed) h
+theorem dun_premiseMove {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId}
+    {r : Reduction Sig} (h : premiseMove ctx F s = some r) : r.dataUnprimed = true :=
+  dac_premiseMove (test := GTerm.unprimed) h
 
-theorem dun_premiseMove {registry : GRuleRegistry Sig} {refs : List (SourceRefinement registry)}
-    {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId} :
-    (premiseMove refs ctx F s).dataUnprimed = true :=
-  dac_premiseMove (test := GTerm.unprimed)
-
-theorem dun_of_mem_producerMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
-    (h : r ∈ producerMoves registry refs D ctx memo next bounded backstops) :
+theorem dun_of_mem_producerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {bounded backstops : Bool} {r : Reduction Sig}
+    (h : r ∈ producerMoves registry D ctx memo bounded backstops) :
     r.dataUnprimed = true :=
   dac_of_mem_producerMoves (test := GTerm.unprimed) h
 
-theorem dun_of_mem_chaseMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem dun_of_mem_chaseMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    (h : r ∈ chaseMoves registry refs D ctx memo next) : r.dataUnprimed = true :=
+    (h : r ∈ chaseMoves registry D ctx memo next) : r.dataUnprimed = true :=
   dac_of_mem_chaseMoves (test := GTerm.unprimed) h
 
-theorem dun_of_mem_lastResortMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
-    (h : r ∈ lastResortMoves registry refs D ctx memo next bounded backstops) :
-    r.dataUnprimed = true :=
-  dac_of_mem_lastResortMoves (test := GTerm.unprimed) h
-
-theorem dun_of_mem_completionMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {ctx : Ctx Sig} {memo : Memo Sig}
-    {r : Reduction Sig} (h : r ∈ completionMoves registry refs ctx memo) :
+theorem dun_of_mem_completionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {memo : Memo Sig}
+    {r : Reduction Sig} (h : r ∈ completionMoves registry ctx memo) :
     r.dataUnprimed = true :=
   dac_of_mem_completionMoves (test := GTerm.unprimed) h
 
@@ -197,16 +180,15 @@ theorem dun_of_kuSplit? {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {c
     r.dataUnprimed = true :=
   dac_of_kuSplit? (test := GTerm.unprimed) h
 
-theorem dun_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem dun_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
-    (h : r ∈ rawAttackerMoves registry refs D ctx memo next bounded backstops) :
+    (h : r ∈ rawAttackerMoves registry D ctx memo next bounded backstops) :
     r.dataUnprimed = true :=
   dac_of_mem_rawAttackerMoves (test := GTerm.unprimed) h
 
-theorem dun_of_mem_supplyMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {ctx : Ctx Sig} {r : Reduction Sig}
-    (h : r ∈ supplyMoves registry refs ctx) : r.dataUnprimed = true :=
+theorem dun_of_mem_supplyMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {r : Reduction Sig}
+    (h : r ∈ supplyMoves registry ctx) : r.dataUnprimed = true :=
   dac_of_mem_supplyMoves (test := GTerm.unprimed) h
 
 theorem dun_of_mem_backstopMoves {registry : GRuleRegistry Sig}

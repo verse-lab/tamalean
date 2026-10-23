@@ -284,48 +284,6 @@ theorem takersCoverIn_coerceAtSlot (heads : List (Sig.FunSym × Nat)) (t : Sig.G
   · exact takersCoverIn_cons.mpr ⟨nodeCovers_ofSubst _ _, takersCoverIn_nil⟩
   · exact takersCoverIn_nil
 
-theorem takersCoverIn_materializeFrom (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      TakersCoverIn (FactSourceCase.materializeFrom q k Fs)
-  | _, [] => takersCoverIn_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeFrom, takersCoverIn_cons, takerCovers_factInState,
-        takerCovers_ltIdx, true_and]
-      exact takersCoverIn_materializeFrom q (k + 1) Fs
-
-theorem takersCoverIn_materializeConcluded (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      TakersCoverIn (FactSourceCase.materializeConcluded q k Fs)
-  | _, [] => takersCoverIn_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeConcluded, takersCoverIn_cons,
-        takerCovers_conclusionAt, takerCovers_ltIdx, true_and]
-      exact takersCoverIn_materializeConcluded q (k + 1) Fs
-
-/-- **The constraints a source case adds keep the invariant**, where the node of the step that
-builds its fact covers its rule's parameters. -/
-theorem takersCoverIn_added {sc : FactSourceCase Sig}
-    (hb : ∀ n ∈ sc.built, NodeCovers n) (q : TimeMetaId) (k : Nat) :
-    TakersCoverIn (sc.added q k) := by
-  simp only [FactSourceCase.added, takersCoverIn_append, takersCoverIn_map, takerCovers_eqTerm,
-    implies_true, true_and]
-  refine ⟨⟨takersCoverIn_materializeFrom _ _ _, takersCoverIn_materializeConcluded _ _ _⟩, ?_⟩
-  revert hb
-  cases sc.built with
-  | none => exact fun _ => takersCoverIn_nil
-  | some n =>
-      intro hb
-      exact takersCoverIn_append.mpr ⟨takersCoverIn_nodeBody (hb n rfl) _, by simp⟩
-
-/-- **The constraints a source case adds, as the checker adds them** (`FactSourceCase.checked`),
-keep the invariant, where the node of the step that builds its fact covers its rule's
-parameters: the exploitation of its premises adds nodes of `isend` and `fr`. -/
-theorem takersCoverIn_checked [RegistryEvidence registry] {sc : FactSourceCase Sig}
-    (hb : ∀ n ∈ sc.built, NodeCovers n) (q : TimeMetaId) (k : Nat) :
-    TakersCoverIn (sc.checked registry q k) :=
-  FactSourceCase.forall_checked registry (takersCoverIn_added hb q k) fun s nd _ =>
-    takersCoverIn_exploitPremises nd s _
-
 /-- **A node of a construction rule `ku_f` at `f`'s arity covers its rule's parameters**: they are
 `⟨0⟩`, …, one for each argument of `f`. -/
 theorem nodeCovers_kuApply {f : Sig.FunSym} {args : List Sig.GTermPattern}
@@ -409,17 +367,6 @@ theorem nodeActionBranches_takersCover (n : Node Sig) (A : GActionPattern Sig) :
   · obtain ⟨eqs, -, rfl⟩ := Option.map_eq_some_iff.mp ha
     exact ⟨_, rfl, by simp⟩
 
-theorem producerBranches_takersCover [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsTakersCover ctx (producerBranches registry refs next ctx F slot) := fun c hc => by
-  simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
-  obtain ⟨lr, -, fp, -, hfp⟩ := hc
-  split at hfp
-  · cases hfp
-  · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
-    exact ⟨_, rfl, takersCoverIn_cons.mpr ⟨trivial,
-      takersCoverIn_withExploit (takersCoverIn_unifiedRuleBody _ _ _ _) _⟩⟩
-
 theorem solvePremiseBranches_takersCover [RegistryEvidence registry] (P : GFactPattern Sig)
     (t : TimeMetaId) (l : Nat) :
     AddsTakersCover ctx (solvePremiseBranches registry next ctx P t l) := fun c hc => by
@@ -430,24 +377,6 @@ theorem solvePremiseBranches_takersCover [RegistryEvidence registry] (P : GFactP
   · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
     exact ⟨_, rfl, takersCoverIn_cons.mpr ⟨trivial,
       takersCoverIn_withExploit (takersCoverIn_unifiedRuleBody _ _ _ _) _⟩⟩
-
-theorem producerCases_takersCover [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (hrec : StepRecordingSources refs)
-    {F : GFactPattern Sig} (hF : F.wellFormed = true) (slot : TimeMetaId) :
-    AddsTakersCover ctx (producerCases registry refs next ctx F slot) := by
-  unfold producerCases
-  split
-  · rename_i refined hrefined
-    split
-    · rename_i cs hcs
-      intro c hc
-      simp only [refinedSourceBranches, List.mem_map] at hc
-      obtain ⟨sc, hsc, rfl⟩ := hc
-      have hr := registry.resolveSources_recordsSteps hrec.recorded F refined hrefined _ _ cs hcs
-        sc hsc
-      exact ⟨_, rfl, takersCoverIn_checked (built_covers_of_recordsSteps hr hF) _ _⟩
-    · exact producerBranches_takersCover registry refs F slot
-  · exact producerBranches_takersCover registry refs F slot
 
 theorem freshUnique_takersCover [RegistryEvidence registry] {n : Sig.GTermPattern}
     (h : checkFreshUniqueReduction registry next ctx n = some cases) :
@@ -513,47 +442,6 @@ theorem openExistsMsg_takersCover {φ : NNFFormula Sig}
     unfold sortConditions
     split <;> simp)
 
-theorem kuLog_takersCover [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) :
-    AddsTakersCover ctx cases := by
-  unfold checkKuLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsTakersCover.case (by simp)
-
-theorem kuFact_takersCover [RegistryEvidence registry] {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : checkKuFactReduction registry next ctx t j = some cases) :
-    AddsTakersCover ctx cases := by
-  unfold checkKuFactReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsTakersCover.case (by simp)
-
-theorem producer_takersCover [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    (hrec : StepRecordingSources refs) (hwf : WellFormed ctx) {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) :
-    AddsTakersCover ctx cases := by
-  unfold checkProducerReduction at h
-  split at h
-  · rename_i slot hslot
-    cases h
-    exact producerCases_takersCover registry refs hrec
-      (hwf.expand _ (factInState_of_consumedSlot? hslot)) _
-  · cases h
-
-theorem producerAt_takersCover [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (hrec : StepRecordingSources refs)
-    (hwf : WellFormed ctx) {F : GFactPattern Sig} {slot : TimeMetaId}
-    (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    AddsTakersCover ctx cases := by
-  unfold checkProducerAtReduction at h
-  split at h
-  · rename_i hm
-    cases h
-    exact producerCases_takersCover registry refs hrec
-      (hwf.expand _ (List.contains_iff_mem.mp hm)) _
-  · cases h
-
 theorem openExistsAction_takersCover {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsTakersCover ctx cases := by
   unfold checkOpenExistsAction at h
@@ -574,14 +462,6 @@ theorem rewriteObserved_takersCover {A : GActionPattern Sig} {src dst : Sig.GTer
     (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
     AddsTakersCover ctx cases := by
   unfold checkRewriteObservedReduction at h
-  repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsTakersCover.case (by simp)
-
-theorem rewriteFact_takersCover {F : GFactPattern Sig} {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) :
-    AddsTakersCover ctx cases := by
-  unfold checkRewriteFactReduction at h
   repeat' split at h
   all_goals (try cases h)
   all_goals exact AddsTakersCover.case (by simp)
@@ -728,8 +608,10 @@ theorem kdBeforeKu_takersCover {enabled : Bool} {heads : List (Sig.FunSym × Nat
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals
-    exact AddsTakersCover.case (takersCoverIn_cons.mpr ⟨by simp, takersCoverIn_coerceAtSlot _ _ _⟩)
+  all_goals exact AddsTakersCover.case (by
+    first
+    | exact takersCoverIn_coerceAtSlot _ _ _
+    | exact takersCoverIn_cons.mpr ⟨by simp, takersCoverIn_coerceAtSlot _ _ _⟩)
 
 theorem substitute_takersCover {x : TermMetaId} {t : Sig.GTermPattern}
     (hctx : TakersCoverIn ctx)
@@ -802,13 +684,11 @@ context whose nodes do, over a carrier without a table of variants, with sources
 their steps. -/
 theorem checkReductionFrom_takersCover (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hv : registry.theory.variants = []) (refs : List (SourceRefinement registry))
-    (hrec : StepRecordingSources refs) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
-    {cases : List (Supply × Ctx Sig)} (hctx : TakersCoverIn ctx) (hwf : WellFormed ctx)
+    (_hrec : StepRecordingSources refs) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {cases : List (Supply × Ctx Sig)} (hctx : TakersCoverIn ctx) (_hwf : WellFormed ctx)
     (h : checkReductionFrom registry refs next ctx r = some cases) :
     CasesTakersCover cases := by
   cases r with
-  | producer F => exact (producer_takersCover registry refs hrec hwf h).cases hctx
-  | producerAt F slot => exact (producerAt_takersCover registry refs hrec hwf h).cases hctx
   | substitute x t => exact substitute_takersCover registry hctx h
   | solveFor l r x t => exact solveFor_takersCover registry hctx h
   | defVariants x t =>
@@ -830,7 +710,6 @@ theorem checkReductionFrom_takersCover (registry : GRuleRegistry Sig) [RegistryE
   | openExistsAction φ => exact (openExistsAction_takersCover h).cases hctx
   | decomposeFormula φ => exact (decomposeFormula_takersCover h).cases hctx
   | rewriteObserved A src dst => exact (rewriteObserved_takersCover h).cases hctx
-  | rewriteFact F src dst => exact (rewriteFact_takersCover h).cases hctx
   | decomposeTermEq l r => exact (decomposeTermEq_takersCover registry h).cases hctx
   | openExistsFormula φ => exact (openExistsFormula_takersCover h).cases hctx
   | chainUnique A n chain off => exact (chainUnique_takersCover registry h).cases hctx
@@ -839,8 +718,6 @@ theorem checkReductionFrom_takersCover (registry : GRuleRegistry Sig) [RegistryE
   | splitAtoms l r => exact (splitAtoms_takersCover registry h).cases hctx
   | instantiate φ σ ρ => exact (instantiate_takersCover registry h).cases hctx
   | openExistsMsg φ => exact (openExistsMsg_takersCover h).cases hctx
-  | kuLog t s => exact (kuLog_takersCover registry h).cases hctx
-  | kuFact t j => exact (kuFact_takersCover registry h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_takersCover h).cases hctx
   | nodeEq s t => exact (nodeEq_takersCover h).cases hctx
   | solvePremise t l => exact (solvePremise_takersCover registry h).cases hctx

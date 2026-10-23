@@ -22,9 +22,10 @@ formed by their validity (`GLawfulProtocolRule.valid`), so this needs no conditi
 registry.  What a plan supplies and the checker does not read off the context is a datum of the
 reduction itself: the bindings of an instance and the target of a rewriting.  The checker does
 not ask anything of those; `Reached` follows only reductions whose data are well formed
-(`Reduction.dataWellFormed`), and the search proposes no other.  The model's sources and its
-source table add patterns of their own: the scope takes of them that they keep a context well
-formed (`WellFormedSources`, `TableWellFormed`).  The carrier has no table of variants and no
+(`Reduction.dataWellFormed`), and the search proposes no other.  The model's source table adds
+patterns of its own: the scope takes of it that its leaves keep a context well formed
+(`TableWellFormed`).  No reduction reads the source refinements, whose hypothesis
+(`WellFormedSources`) the statements still take.  The carrier has no table of variants and no
 group, so the reductions that read one accept nothing.
 
 **The normal form.**  No reduction in the scope writes a normal form it computes: a rewriting
@@ -722,33 +723,6 @@ theorem openExistsMsg_wellFormed (hctx : WellFormed ctx) {φ : NNFFormula Sig}
     · cases h
   · cases h
 
-theorem kuLog_wellFormed [RegistryEvidence registry] (hctx : WellFormed ctx)
-    {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) : AddsWellFormed ctx cases := by
-  unfold checkKuLogReduction at h
-  split at h
-  · rename_i hc
-    simp only [Bool.and_eq_true, List.contains_iff_mem] at hc
-    cases h
-    have ht : t.wellFormed = true := hctx.expand _ hc.2
-    exact AddsWellFormed.case (wellFormed_cons.mpr ⟨ht,
-      wellFormed_cons.mpr ⟨rfl, wellFormed_nil⟩⟩)
-  · cases h
-
-theorem kuFact_wellFormed [RegistryEvidence registry] (hctx : WellFormed ctx)
-    {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : checkKuFactReduction registry next ctx t j = some cases) : AddsWellFormed ctx cases := by
-  unfold checkKuFactReduction at h
-  split at h
-  · rename_i hc
-    simp only [Bool.and_eq_true, List.contains_iff_mem] at hc
-    cases h
-    have ht : t.wellFormed = true := hctx.expand _ hc.2
-    exact AddsWellFormed.case (by
-      simp only [wellFormed_cons, wellFormed_nil, and_true]
-      exact ⟨ht, rfl, rfl⟩)
-  · cases h
-
 theorem openExistsAction_wellFormed (hctx : WellFormed ctx) {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsWellFormed ctx cases := by
   unfold checkOpenExistsAction at h
@@ -788,109 +762,10 @@ end Checkers
 
 /-! ## Source cases -/
 
-theorem materializeFrom_wellFormed (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)), (∀ F ∈ Fs, F.wellFormed = true) →
-      WellFormed (FactSourceCase.materializeFrom q k Fs)
-  | _, [], _ => wellFormed_nil
-  | k, F :: Fs, h => by
-      simp only [FactSourceCase.materializeFrom, wellFormed_cons]
-      exact ⟨h F (List.mem_cons_self ..), rfl,
-        materializeFrom_wellFormed q (k + 1) Fs fun G hG => h G (List.mem_cons_of_mem _ hG)⟩
-
-theorem materializeConcluded_wellFormed (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)), (∀ F ∈ Fs, F.wellFormed = true) →
-      WellFormed (FactSourceCase.materializeConcluded q k Fs)
-  | _, [], _ => wellFormed_nil
-  | k, F :: Fs, h => by
-      simp only [FactSourceCase.materializeConcluded, wellFormed_cons]
-      exact ⟨h F (List.mem_cons_self ..), rfl,
-        materializeConcluded_wellFormed q (k + 1) Fs fun G hG => h G (List.mem_cons_of_mem _ hG)⟩
-
-/-- **The constraints of a well-formed case are well formed.** -/
-theorem FactSourceCase.WellFormed.added {c : FactSourceCase Sig} (h : c.WellFormed)
-    (q : TimeMetaId) (k : Nat) : WellFormed (c.added q k) := by
-  obtain ⟨he, hi, hc, hb⟩ := h
-  simp only [FactSourceCase.added, wellFormed_append]
-  refine ⟨⟨⟨wellFormed_eqTerms he, materializeFrom_wellFormed q k _ hi⟩,
-    materializeConcluded_wellFormed q _ _ hc⟩, ?_⟩
-  revert hb
-  generalize c.built = b
-  intro hb
-  cases b with
-  | none => exact wellFormed_nil
-  | some n =>
-      exact wellFormed_append.mpr ⟨nodeBody_wellFormed (hb n rfl) _,
-        wellFormed_cons.mpr ⟨rfl, wellFormed_nil⟩⟩
-
-/-- **The constraints of a well-formed case are well formed, as the checker adds them**
-(`FactSourceCase.checked`): the exploitation of a well-formed node is well formed. -/
-theorem FactSourceCase.WellFormed.checked (registry : GRuleRegistry Sig)
-    [RegistryEvidence registry] {c : FactSourceCase Sig} (h : c.WellFormed) (q : TimeMetaId)
-    (k : Nat) : WellFormed (c.checked registry q k) :=
-  FactSourceCase.forall_checked registry (FactSourceCase.WellFormed.added h q k) fun _ _ hn =>
-    exploitPremises_wellFormed registry (FactSourceCase.WellFormed.added h q k _ hn) _ _
-
 section Checkers
 
 variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
   {cases : List (Supply × Ctx Sig)}
-
-theorem producerBranches_wellFormed [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {F : GFactPattern Sig} (hF : F.wellFormed = true) (slot : TimeMetaId) :
-    AddsWellFormed ctx (producerBranches registry refs next ctx F slot) := by
-  intro c hc
-  simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
-  obtain ⟨lr, hlr, fp, hfp, hc⟩ := hc
-  split at hc
-  · cases hc
-  · obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp hc
-    exact ⟨_, rfl, wellFormed_cons.mpr ⟨rfl, withExploit_wellFormed registry
-      (unifiedRuleBody_wellFormed (unifyFact_wellFormed _ _ hu
-        ((ruleWellFormed_iff lr).2.2.1 fp hfp) hF) _ _) _⟩⟩
-
-theorem producerCases_wellFormed [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (hsrc : WellFormedSources refs)
-    (hctx : WellFormed ctx) {F : GFactPattern Sig} (hF : F.wellFormed = true)
-    (slot : TimeMetaId) : AddsWellFormed ctx (producerCases registry refs next ctx F slot) := by
-  unfold producerCases
-  split
-  · rename_i refined hrefined
-    split
-    · rename_i cs hcs
-      intro c hc
-      simp only [refinedSourceBranches, List.mem_map] at hc
-      obtain ⟨sc, hsc, rfl⟩ := hc
-      have hk := (registry.resolveSources_keepsWellFormed hsrc.keeps F) refined hrefined
-      exact ⟨_, rfl, FactSourceCase.WellFormed.checked registry (hk hF next
-        ctx.sourceView cs (wellFormed_iff.mp hctx.sourceView) hcs sc hsc) _ _⟩
-    · exact producerBranches_wellFormed registry refs hF slot
-  · exact producerBranches_wellFormed registry refs hF slot
-
-theorem producer_wellFormed [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (hsrc : WellFormedSources refs)
-    (hctx : WellFormed ctx) {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) :
-    AddsWellFormed ctx cases := by
-  unfold checkProducerReduction at h
-  split at h
-  · rename_i slot hslot
-    cases h
-    exact producerCases_wellFormed registry refs hsrc hctx
-      (hctx.expand _ (factInState_of_consumedSlot? hslot)) _
-  · cases h
-
-theorem producerAt_wellFormed [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (hsrc : WellFormedSources refs)
-    (hctx : WellFormed ctx) {F : GFactPattern Sig} {slot : TimeMetaId}
-    (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    AddsWellFormed ctx cases := by
-  unfold checkProducerAtReduction at h
-  split at h
-  · rename_i hm
-    cases h
-    exact producerCases_wellFormed registry refs hsrc hctx
-      (hctx.expand _ (List.contains_iff_mem.mp hm)) _
-  · cases h
 
 end Checkers
 
@@ -998,31 +873,6 @@ theorem rewriteObserved_wellFormed (hctx : WellFormed ctx) {A : GActionPattern S
           exact this.1
       exact AddsWellFormed.case (wellFormed_cons.mpr
         ⟨GActionPattern.wellFormed_replaceP (fun _ => hd) A hA, wellFormed_nil⟩)
-    · cases h
-
-theorem rewriteFact_wellFormed (hctx : WellFormed ctx) {F : GFactPattern Sig}
-    {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) :
-    AddsWellFormed ctx cases := by
-  unfold checkRewriteFactReduction at h
-  split at h
-  · cases h
-  · rename_i slot hslot
-    have hF : F.wellFormed = true := hctx.expand _ (factInState_of_consumedSlot? hslot)
-    split at h
-    · rename_i heq
-      cases h
-      have hd : dst.wellFormed = true := by
-        simp only [Bool.or_eq_true, List.contains_iff_mem] at heq
-        rcases heq with heq | heq
-        · have := hctx _ heq
-          simp only [Constraint.wellFormed_eqTerm, Bool.and_eq_true] at this
-          exact this.2
-        · have := hctx _ heq
-          simp only [Constraint.wellFormed_eqTerm, Bool.and_eq_true] at this
-          exact this.1
-      exact AddsWellFormed.case (wellFormed_cons.mpr
-        ⟨GFactPattern.wellFormed_replaceP (fun _ => hd) F hF, wellFormed_nil⟩)
     · cases h
 
 theorem decomposeResolved_wellFormed (hctx : WellFormed ctx) {l r : Sig.GTermPattern}
@@ -1337,8 +1187,7 @@ theorem kdBeforeKuAfter_wellFormed (hctx : WellFormed ctx) {heads : List (Sig.Fu
         coerceAtSlot_wellFormed registry heads ht j⟩)
     · split at h
       · cases h
-        exact AddsWellFormed.case (wellFormed_cons.mpr ⟨ht,
-          coerceAtSlot_wellFormed registry heads ht j⟩)
+        exact AddsWellFormed.case (coerceAtSlot_wellFormed registry heads ht j)
       · cases h
   · cases h
 
@@ -1357,8 +1206,7 @@ theorem kdBeforeKu_wellFormed (hctx : WellFormed ctx) {enabled : Bool}
           coerceAtSlot_wellFormed registry heads ht j⟩)
       · split at h
         · cases h
-          exact AddsWellFormed.case (wellFormed_cons.mpr ⟨ht,
-            coerceAtSlot_wellFormed registry heads ht j⟩)
+          exact AddsWellFormed.case (coerceAtSlot_wellFormed registry heads ht j)
         · exact kdBeforeKuAfter_wellFormed registry hctx h
     · exact kdBeforeKuAfter_wellFormed registry hctx h
   · cases h
@@ -1526,14 +1374,12 @@ applies none, on a registry whose rules apply none and whose carrier has no tabl
 no group, with sources that keep a context well formed. -/
 theorem checkReductionFrom_wellFormed (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry)) (hsrc : WellFormedSources refs)
+    (refs : List (SourceRefinement registry)) (_hsrc : WellFormedSources refs)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hctx : WellFormed ctx) (hr : r.dataWellFormed = true)
     (h : checkReductionFrom registry refs next ctx r = some cases) :
     CasesWellFormed cases := by
   cases r with
-  | producer F => exact (producer_wellFormed registry refs hsrc hctx h).cases hctx
-  | producerAt F slot => exact (producerAt_wellFormed registry refs hsrc hctx h).cases hctx
   | substitute x t => exact substitute_wellFormed registry hctx h
   | solveFor l r x t =>
       have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
@@ -1558,7 +1404,6 @@ theorem checkReductionFrom_wellFormed (registry : GRuleRegistry Sig) [RegistryEv
   | openExistsAction φ => exact (openExistsAction_wellFormed hctx h).cases hctx
   | decomposeFormula φ => exact (decomposeFormula_wellFormed hctx h).cases hctx
   | rewriteObserved A src dst => exact (rewriteObserved_wellFormed hctx h).cases hctx
-  | rewriteFact F src dst => exact (rewriteFact_wellFormed hctx h).cases hctx
   | decomposeTermEq l r => exact (decomposeTermEq_wellFormed registry hctx h).cases hctx
   | openExistsFormula φ => exact (openExistsFormula_wellFormed hctx h).cases hctx
   | chainUnique A n chain off => exact (chainUnique_wellFormed registry h).cases hctx
@@ -1567,8 +1412,6 @@ theorem checkReductionFrom_wellFormed (registry : GRuleRegistry Sig) [RegistryEv
   | splitAtoms l r => exact (splitAtoms_wellFormed registry hctx h).cases hctx
   | instantiate φ σ ρ => exact (instantiate_wellFormed registry hctx hr h).cases hctx
   | openExistsMsg φ => exact (openExistsMsg_wellFormed hctx h).cases hctx
-  | kuLog t s => exact (kuLog_wellFormed registry hctx h).cases hctx
-  | kuFact t j => exact (kuFact_wellFormed registry hctx h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_wellFormed h).cases hctx
   | nodeEq s t => exact (nodeEq_wellFormed hctx h).cases hctx
   | solvePremise t l => exact (solvePremise_wellFormed registry hctx h).cases hctx

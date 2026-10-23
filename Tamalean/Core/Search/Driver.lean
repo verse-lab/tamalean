@@ -274,12 +274,12 @@ theorem goGreedyBudget_move {r : Reduction Sig} {cases : List (Supply × Ctx Sig
     goGreedyBudget registry refs D budget fuel next ctx memo =
       (stepResult registry refs D next ctx r cases.length
         (goGreedyCases registry refs D
-          (if budget.isNone && rawMove registry refs D ctx next r then some rawLeafBound else budget)
+          (if budget.isNone && rawMove registry D ctx next r then some rawLeafBound else budget)
           fuel' (Memo.step registry refs D ctx memo r next)
           (SolvedForm.caseExplanations registry refs next ctx r) cases).1,
         if budget.isNone then none else
           (goGreedyCases registry refs D
-            (if budget.isNone && rawMove registry refs D ctx next r then some rawLeafBound
+            (if budget.isNone && rawMove registry D ctx next r then some rawLeafBound
               else budget)
             fuel' (Memo.step registry refs D ctx memo r next)
             (SolvedForm.caseExplanations registry refs next ctx r) cases).2) := by
@@ -442,7 +442,7 @@ theorem goGreedyBudget_leaves (registry : GRuleRegistry Sig)
           obtain ⟨hopen, hhead⟩ := searchStep_eq_move hs
           -- each case is a leaf of the model, below the step, with the explanation it adds
           have hcase := goGreedyCases_leaves registry refs D ctx₀
-            (if budget.isNone && rawMove registry refs D ctx next r then some rawLeafBound
+            (if budget.isNone && rawMove registry D ctx next r then some rawLeafBound
               else budget) fuel' (Memo.step registry refs D ctx memo r next)
             (SolvedForm.caseExplanations registry refs next ctx r) cases
           have hchild : ∀ i c, cases[i]? = some c →

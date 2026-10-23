@@ -233,43 +233,6 @@ theorem noIrreducible_coerceAtSlot (registry : GRuleRegistry Sig)
   unfold coerceAtSlot
   split <;> simp
 
-theorem noIrreducible_materializeFrom (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      NoIrreducible (FactSourceCase.materializeFrom q k Fs)
-  | _, [] => noIrreducible_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeFrom, noIrreducible_cons,
-        Constraint.isIrreducible_factInState, Constraint.isIrreducible_ltIdx, true_and]
-      exact noIrreducible_materializeFrom q (k + 1) Fs
-
-theorem noIrreducible_materializeConcluded (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      NoIrreducible (FactSourceCase.materializeConcluded q k Fs)
-  | _, [] => noIrreducible_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeConcluded, noIrreducible_cons,
-        Constraint.isIrreducible_conclusionAt, Constraint.isIrreducible_ltIdx, true_and]
-      exact noIrreducible_materializeConcluded q (k + 1) Fs
-
-/-- **A source case adds no normal-form condition**: what it adds are facts in a state,
-recorded conclusions, equations and the node of the step that builds its fact. -/
-theorem _root_.Tamalean.Core.FactSourceCase.noIrreducible_added (sc : FactSourceCase Sig)
-    (q : TimeMetaId) (k : Nat) : NoIrreducible (sc.added q k) := by
-  simp only [FactSourceCase.added, noIrreducible_append, noIrreducible_map,
-    Constraint.isIrreducible_eqTerm, implies_true, true_and]
-  refine ⟨⟨noIrreducible_materializeFrom _ _ _, noIrreducible_materializeConcluded _ _ _⟩, ?_⟩
-  cases sc.built with
-  | none => exact noIrreducible_nil
-  | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
-
-/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
-(`FactSourceCase.noIrreducible_added`), and the exploitation of its building step's premises. -/
-theorem _root_.Tamalean.Core.FactSourceCase.noIrreducible_checked (registry : GRuleRegistry Sig)
-    [RegistryEvidence registry] (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) :
-    NoIrreducible (sc.checked registry q k) :=
-  FactSourceCase.forall_checked registry (FactSourceCase.noIrreducible_added sc q k) fun s nd _ =>
-    noIrreducible_exploitPremises registry nd s _
-
 /-! ## Each reduction keeps a context without a normal-form condition -/
 
 /-- **Every case puts constraints in front of the context, none of them a normal-form
@@ -334,19 +297,6 @@ theorem nodeActionBranches_noIrreducible (n : Node Sig) (A : GActionPattern Sig)
   · obtain ⟨eqs, -, rfl⟩ := Option.map_eq_some_iff.mp ha
     exact ⟨_, rfl, by simp⟩
 
-theorem producerBranches_noIrreducible [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry))
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsNoIrreducible ctx (producerBranches registry refs next ctx F slot) := fun c hc => by
-  simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
-  obtain ⟨lr, -, fp, -, hfp⟩ := hc
-  split at hfp
-  · cases hfp
-  · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
-    exact ⟨_, rfl, noIrreducible_cons.mpr ⟨rfl, noIrreducible_withExploit _
-        (noIrreducible_unifiedRuleBody _ _ _ _)
-      _⟩⟩
-
 theorem solvePremiseBranches_noIrreducible [RegistryEvidence registry] (P : GFactPattern Sig)
     (t : TimeMetaId) (l : Nat) :
     AddsNoIrreducible ctx (solvePremiseBranches registry next ctx P t l) := fun c hc => by
@@ -358,20 +308,6 @@ theorem solvePremiseBranches_noIrreducible [RegistryEvidence registry] (P : GFac
     exact ⟨_, rfl, noIrreducible_cons.mpr ⟨rfl, noIrreducible_withExploit _
         (noIrreducible_unifiedRuleBody _ _ _ _)
       _⟩⟩
-
-theorem producerCases_noIrreducible [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry))
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsNoIrreducible ctx (producerCases registry refs next ctx F slot) := by
-  unfold producerCases
-  split
-  · split
-    · intro c hc
-      simp only [refinedSourceBranches, List.mem_map] at hc
-      obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, FactSourceCase.noIrreducible_checked registry _ _ _⟩
-    · exact producerBranches_noIrreducible registry refs F slot
-  · exact producerBranches_noIrreducible registry refs F slot
 
 theorem freshUnique_noIrreducible [RegistryEvidence registry] {n : Sig.GTermPattern}
     (h : checkFreshUniqueReduction registry next ctx n = some cases) :
@@ -436,42 +372,6 @@ theorem openExistsMsg_noIrreducible {φ : NNFFormula Sig}
     unfold sortConditions
     split <;> simp)
 
-theorem kuLog_noIrreducible [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) : AddsNoIrreducible ctx cases := by
-  unfold checkKuLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoIrreducible.case (by simp)
-
-theorem kuFact_noIrreducible [RegistryEvidence registry] {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : checkKuFactReduction registry next ctx t j = some cases) : AddsNoIrreducible ctx cases :=
-        by
-  unfold checkKuFactReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoIrreducible.case (by simp)
-
-theorem producer_noIrreducible [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) : AddsNoIrreducible ctx
-        cases := by
-  unfold checkProducerReduction at h
-  split at h
-  · cases h
-    exact producerCases_noIrreducible registry refs F _
-  · cases h
-
-theorem producerAt_noIrreducible [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry))
-    {F : GFactPattern Sig} {slot : TimeMetaId}
-    (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    AddsNoIrreducible ctx cases := by
-  unfold checkProducerAtReduction at h
-  split at h
-  · cases h
-    exact producerCases_noIrreducible registry refs F _
-  · cases h
-
 theorem openExistsAction_noIrreducible {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsNoIrreducible ctx cases := by
   unfold checkOpenExistsAction at h
@@ -492,14 +392,6 @@ theorem rewriteObserved_noIrreducible {A : GActionPattern Sig} {src dst : Sig.GT
     (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
     AddsNoIrreducible ctx cases := by
   unfold checkRewriteObservedReduction at h
-  repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsNoIrreducible.case (by simp)
-
-theorem rewriteFact_noIrreducible {F : GFactPattern Sig} {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) :
-    AddsNoIrreducible ctx cases := by
-  unfold checkRewriteFactReduction at h
   repeat' split at h
   all_goals (try cases h)
   all_goals exact AddsNoIrreducible.case (by simp)
@@ -652,8 +544,10 @@ theorem kdBeforeKu_noIrreducible {enabled : Bool} {heads : List (Sig.FunSym × N
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact AddsNoIrreducible.case (noIrreducible_cons.mpr ⟨by simp,
-    noIrreducible_coerceAtSlot _ _ _ _⟩)
+  all_goals exact AddsNoIrreducible.case (by
+    first
+    | exact noIrreducible_coerceAtSlot _ _ _ _
+    | exact noIrreducible_cons.mpr ⟨by simp, noIrreducible_coerceAtSlot _ _ _ _⟩)
 
 
 theorem substitute_noIrreducible {x : TermMetaId} {t : Sig.GTermPattern}
@@ -737,8 +631,6 @@ theorem checkReductionFrom_noIrreducible (registry : GRuleRegistry Sig)
     (h : checkReductionFrom registry refs next ctx r = some cases) :
     CasesNoIrreducible cases := by
   cases r with
-  | producer F => exact (producer_noIrreducible registry refs h).cases hctx
-  | producerAt F slot => exact (producerAt_noIrreducible registry refs h).cases hctx
   | substitute x t => exact substitute_noIrreducible registry hctx h
   | solveFor l r x t => exact solveFor_noIrreducible registry hctx h
   | defVariants x t =>
@@ -760,7 +652,6 @@ theorem checkReductionFrom_noIrreducible (registry : GRuleRegistry Sig)
   | openExistsAction φ => exact (openExistsAction_noIrreducible h).cases hctx
   | decomposeFormula φ => exact (decomposeFormula_noIrreducible h).cases hctx
   | rewriteObserved A src dst => exact (rewriteObserved_noIrreducible h).cases hctx
-  | rewriteFact F src dst => exact (rewriteFact_noIrreducible h).cases hctx
   | decomposeTermEq l r => exact (decomposeTermEq_noIrreducible registry h).cases hctx
   | openExistsFormula φ => exact (openExistsFormula_noIrreducible h).cases hctx
   | chainUnique A n chain off => exact (chainUnique_noIrreducible registry h).cases hctx
@@ -769,8 +660,6 @@ theorem checkReductionFrom_noIrreducible (registry : GRuleRegistry Sig)
   | splitAtoms l r => exact (splitAtoms_noIrreducible registry h).cases hctx
   | instantiate φ σ ρ => exact (instantiate_noIrreducible registry h).cases hctx
   | openExistsMsg φ => exact (openExistsMsg_noIrreducible h).cases hctx
-  | kuLog t s => exact (kuLog_noIrreducible registry h).cases hctx
-  | kuFact t j => exact (kuFact_noIrreducible registry h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_noIrreducible h).cases hctx
   | nodeEq s t => exact (nodeEq_noIrreducible h).cases hctx
   | solvePremise t l => exact (solvePremise_noIrreducible registry h).cases hctx

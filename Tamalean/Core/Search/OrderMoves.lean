@@ -5,22 +5,18 @@ import Tamalean.Core.Search.EagerMoves
 
 The solved check fails a leaf with a pending ordering (`Failure.unordered`) when the eager moves
 of deconstruction before construction, read after its definitions, are not done: the order of a
-`KD` before a logging of its `KU` (`kdBeforeKuMoves`), and the logging a `KU` or a received
-message needs for that order (`orderLogMoves`).  The check calls these generators on the leaf's
-expansion as the search does (`eagerMoves`); this file shows that the search accepts every move
-they propose, with progress (`accept_of_kdBeforeKuMoves`, `accept_of_orderLogMoves`).
+`KD` before a logging of its `KU` (`kdBeforeKuMoves`).  The check calls this generator on the
+leaf's expansion as the search does (`eagerMoves`); this file shows that the search accepts every
+move it proposes, with progress (`accept_of_kdBeforeKuMoves`).
 
-* **An ordering** (`kdBeforeKu`) adds the order of a recorded conclusion `KD` before the slot of
-  the `KU`, or the `KD` in the state there, and the `coerce` there of a term of one, whose
-  premise that `KD` is (the checker adds a `KD` in a state only with it); the generator
-  proposes it only where the leaf lacks one of them, and under a pattern that the checker reads
-  as the generator means it (`checkKdBeforeKu_eq`): the checker reads the facts as recorded
-  before it reads them after the definitions, and the generator takes the conclusion's own
-  pattern where the recorded ones would mislead it (`OrderMisread`).
-* **A logging** (`kuLog`) adds the `KU` logged at a new slot before the reachable one, where the
-  registry's evidence allows it; the leaf has no such logging before the slot, so it lacks it.
+An ordering (`kdBeforeKu`) adds the order of a recorded conclusion `KD` before the slot of the
+`KU`, or, for a `KD` in a state, the `coerce` at the slot of the `KU` of a term of one, whose
+premise is a `KD` there; the generator proposes it only where the leaf lacks it, and under a
+pattern that the checker reads as the generator means it (`checkKdBeforeKu_eq`): the checker
+reads the facts as recorded before it reads them after the definitions, and the generator takes
+the conclusion's own pattern where the recorded ones would mislead it (`OrderMisread`).
 
-Where neither is pending, a leaf that orders a `KU` of a message variable before a step it
+Where none is pending, a leaf that orders a `KU` of a message variable before a step it
 records concluding the variable's `KD`, or with it, is closed: its orderings have a cycle
 (`cyclicOrder_of_kuBeforeKD`), which the leaf test finds (`cyclicOrder_of_cycle`).  This is
 Tamarin's forbidden chain from a message variable, the part of the solved check's failure
@@ -34,18 +30,14 @@ open AttackerMoves FormulaMoves
 
 variable {Sig : GProtocolSignature}
 
-/-- The ordering moves and the loggings they need are eager moves, where the criteria merge
-logged `KU`. -/
+/-- The ordering moves are eager moves, where the criteria merge logged `KU`. -/
 theorem mem_eagerMoves_of_order {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {r : Reduction Sig} (hD : D.kuUnique = true)
-    (h : r ∈ kdBeforeKuMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) ∨
-      r ∈ orderLogMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx))) :
+    (h : r ∈ kdBeforeKuMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx))) :
     r ∈ eagerMoves registry D ctx := by
   unfold eagerMoves
   simp only [hD, Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte, List.mem_append]
-  rcases h with h | h
-  · exact .inl (.inl (.inr h))
-  · exact .inl (.inr h)
+  exact .inl (.inr h)
 
 /-! ## What a node of the context records -/
 
@@ -62,8 +54,8 @@ theorem coerce_record (u : Sig.GTermPattern) (j : TimeMetaId) :
 /-! ## The checker's case of an ordering -/
 
 /-- **The case the checker gives an ordering** of a `KU u` at `#j` after a `KD` at `#i`, both
-read after the definitions: the order of the two slots, or, for a term of a `coerce`, the `KD`
-in the state at `#j`; with the `coerce` of a term of one.  It is the order where the context
+read after the definitions: the order of the two slots, or, for a term of a `coerce`, nothing
+more; with the `coerce` of a term of one.  It is the order where the context
 records a conclusion `KD` at `#i` after the definitions, unless the context has, as recorded,
 the `KU u` at `#j` and the `KD u` in the state at `#i` but not the conclusion `KD u` there: the
 checker reads the facts as recorded first. -/
@@ -82,9 +74,9 @@ theorem checkKdBeforeKu_eq {registry : GRuleRegistry Sig} {heads : List (Sig.Fun
         (resolveN (ctxDefs registry.theory ctx.expand)
           ((ctxDefs registry.theory ctx.expand).length + 1) u) i = true ∧
         nonTransparentHead registry heads u = true) :
-    ∃ X, checkKdBeforeKuReduction registry true heads next ctx u i j =
-        some [next.case (X :: coerceAtSlot registry heads u j) ctx] ∧
-      (X = Constraint.ltIdx i j ∨
+    ∃ pre : Ctx Sig, checkKdBeforeKuReduction registry true heads next ctx u i j =
+        some [next.case (pre ++ coerceAtSlot registry heads u j) ctx] ∧
+      (pre = [Constraint.ltIdx i j] ∨
         (concludesKDAfter (resolveN (ctxDefs registry.theory ctx.expand)
             ((ctxDefs registry.theory ctx.expand).length + 1)) ctx.expand
             (resolveN (ctxDefs registry.theory ctx.expand)
@@ -92,9 +84,9 @@ theorem checkKdBeforeKu_eq {registry : GRuleRegistry Sig} {heads : List (Sig.Fun
           Constraint.observed (.KU u) j ∈ ctx.expand ∧
             Constraint.conclusionAt (.KD u) i ∉ ctx.expand ∧
             Constraint.factInState (.KD u) i ∈ ctx.expand)) := by
-  have after : ∃ X, kdBeforeKuAfter registry heads next ctx u i j =
-      some [next.case (X :: coerceAtSlot registry heads u j) ctx] ∧
-      (X = Constraint.ltIdx i j ∨
+  have after : ∃ pre : Ctx Sig, kdBeforeKuAfter registry heads next ctx u i j =
+      some [next.case (pre ++ coerceAtSlot registry heads u j) ctx] ∧
+      (pre = [Constraint.ltIdx i j] ∨
         concludesKDAfter (resolveN (ctxDefs registry.theory ctx.expand)
           ((ctxDefs registry.theory ctx.expand).length + 1)) ctx.expand
           (resolveN (ctxDefs registry.theory ctx.expand)
@@ -102,23 +94,23 @@ theorem checkKdBeforeKu_eq {registry : GRuleRegistry Sig} {heads : List (Sig.Fun
     unfold kdBeforeKuAfter
     simp only [hlog, ↓reduceIte]
     split
-    · exact ⟨_, rfl, .inl rfl⟩
+    · exact ⟨[Constraint.ltIdx i j], rfl, .inl rfl⟩
     · rename_i hc
       simp only [Bool.not_eq_true] at hc
       rcases hkd with hkd | ⟨hkd, hnt⟩
       · rw [hkd] at hc; cases hc
       · simp only [hkd, hnt, Bool.and_self, ↓reduceIte]
-        exact ⟨_, rfl, .inr hc⟩
+        exact ⟨[], rfl, .inr hc⟩
   unfold checkKdBeforeKuReduction
   simp only [↓reduceIte]
   split
   · rename_i hku
     split
-    · exact ⟨_, rfl, .inl rfl⟩
+    · exact ⟨[Constraint.ltIdx i j], rfl, .inl rfl⟩
     · rename_i hc
       split
       · rename_i hs
-        refine ⟨_, rfl, .inr fun _ => ⟨List.contains_iff_mem.mp hku, ?_,
+        refine ⟨[], rfl, .inr fun _ => ⟨List.contains_iff_mem.mp hku, ?_,
           List.contains_iff_mem.mp ((Bool.and_eq_true _ _).mp hs).2⟩⟩
         exact fun h => hc (List.contains_iff_mem.mpr h)
       · obtain ⟨X, hX, hXo⟩ := after
@@ -174,8 +166,8 @@ theorem holdsKDAfter_of_mem {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 /-- **The checker's case of an ordering** under a pattern `u` that resolves to that of a `KU`
 logged at `#j` and to that of a `KD` at `#i`, a recorded conclusion, or in a state where `u` is a
 term of a `coerce`: the order of the two slots, or, where the context has, as recorded, the
-`KU u` at `#j` and the `KD u` in the state at `#i` but not the conclusion `KD u` there, the `KD`
-in the state at `#j`; with the `coerce` of a term of one. -/
+`KU u` at `#j` and the `KD u` in the state at `#i` but not the conclusion `KD u` there, nothing
+more; with the `coerce` of a term of one. -/
 theorem kdBeforeKu_case {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {t u t' : Sig.GTermPattern} {i j : TimeMetaId} (hen : D.kdBeforeKu = true)
@@ -186,9 +178,9 @@ theorem kdBeforeKu_case {registry : GRuleRegistry Sig}
     (hkd : Constraint.conclusionAt (.KD t') i ∈ readCtx ctx ∨
       Constraint.factInState (.KD t') i ∈ readCtx ctx ∧
         nonTransparentHead registry D.transparent u = true) :
-    ∃ X, checkReductionFromR registry refs D next ctx (.kdBeforeKu u i j) =
-        some [next.case (X :: coerceAtSlot registry D.transparent u j) ctx] ∧
-      (X = Constraint.ltIdx i j ∨
+    ∃ pre : Ctx Sig, checkReductionFromR registry refs D next ctx (.kdBeforeKu u i j) =
+        some [next.case (pre ++ coerceAtSlot registry D.transparent u j) ctx] ∧
+      (pre = [Constraint.ltIdx i j] ∨
         (Constraint.conclusionAt (.KD t') i ∈ readCtx ctx →
           Constraint.observed (.KU u) j ∈ readCtx ctx ∧
             Constraint.conclusionAt (.KD u) i ∉ readCtx ctx ∧
@@ -218,10 +210,10 @@ theorem accept_kdBeforeKu_order {registry : GRuleRegistry Sig}
       Constraint.factInState (.KD u) i ∈ readCtx ctx))
     (hlt : Constraint.ltIdx i j ∉ readCtx ctx) :
     ∃ m', searchAccept registry refs D next ctx (.kdBeforeKu u i j) = some m' := by
-  obtain ⟨X, hX, hXo⟩ := kdBeforeKu_case (refs := refs) (next := next) hen hoj hu hut (.inl hc)
-  obtain rfl : X = Constraint.ltIdx i j := hXo.resolve_right fun h => hmis (h hc)
-  exact accept_of_progress hX
-    (List.forall_mem_singleton.mpr (progresses_case List.mem_cons_self rfl hlt))
+  obtain ⟨pre, hX, hXo⟩ := kdBeforeKu_case (refs := refs) (next := next) hen hoj hu hut (.inl hc)
+  obtain rfl : pre = [Constraint.ltIdx i j] := hXo.resolve_right fun h => hmis (h hc)
+  exact accept_of_progress hX (List.forall_mem_singleton.mpr
+    (progresses_case (List.mem_append_left _ (List.mem_singleton_self _)) rfl hlt))
 
 /-- **An ordering of a term of a `coerce` is accepted, with progress**, where the leaf lacks the
 `coerce` at `#j` of the move's pattern. -/
@@ -237,20 +229,20 @@ theorem accept_kdBeforeKu_coerce {registry : GRuleRegistry Sig}
     (hnt : nonTransparentHead registry D.transparent u = true)
     (hnew : Constraint.node j (Node.ofSubst (AttackerRules.coerce Sig) fun _ => u) ∉ ctx) :
     ∃ m', searchAccept registry refs D next ctx (.kdBeforeKu u i j) = some m' := by
-  obtain ⟨X, hX, -⟩ := kdBeforeKu_case (refs := refs) (next := next) hen hoj hu hut
+  obtain ⟨pre, hX, -⟩ := kdBeforeKu_case (refs := refs) (next := next) hen hoj hu hut
     (hkd.imp_right fun h => ⟨h, hnt⟩)
   have hcoerce : coerceAtSlot registry D.transparent u j =
       [.node j (Node.ofSubst (AttackerRules.coerce Sig) fun _ => u)] := by
     simp [coerceAtSlot, hnt]
   rw [hcoerce] at hX
   exact accept_of_progress hX (List.forall_mem_singleton.mpr
-    (progresses_of_mem_node (List.mem_cons_of_mem _ List.mem_cons_self) rfl hnew))
+    (progresses_of_mem_node (List.mem_append_right _ (List.mem_singleton_self _)) rfl hnew))
 
 /-- **The checker reads an ordering otherwise than the generator would mean it**: the leaf's
 expansion has, under the move's pattern `u`, the `KU u` at `#j` and the `KD u` in the state at
 `#i`, but not the conclusion `KD u` at `#i`, so that the checker would add, for a term of a
-`coerce`, the `KD` in the state at `#j` where the move means the order after a conclusion at
-`#i` (`checkKdBeforeKu_eq`).  The generator tests it (`misread`) and proposes the ordering under
+`coerce`, the `coerce` alone where the move means the order after a conclusion at `#i`
+(`checkKdBeforeKu_eq`).  The generator tests it (`misread`) and proposes the ordering under
 the conclusion's pattern there. -/
 def OrderMisread (rc : Ctx Sig) (u : Sig.GTermPattern) (i j : TimeMetaId) : Prop :=
   Constraint.observed (.KU u) j ∈ rc ∧ Constraint.conclusionAt (.KD u) i ∉ rc ∧
@@ -273,7 +265,7 @@ theorem misread_iff {rc : Ctx Sig} {u : Sig.GTermPattern} {i j : TimeMetaId} :
 slots, which the leaf lacks (`accept_kdBeforeKu_order`), or the `coerce` at the slot of the
 `KU`, which it lacks too (`accept_kdBeforeKu_coerce`): the generator proposes the move only
 where one of them is missing, under the conclusion's own pattern where the recorded facts would
-lead the checker to the `KD` in the state instead of the order (`OrderMisread`). -/
+lead the checker to the `coerce` alone instead of the order (`OrderMisread`). -/
 theorem accept_of_kdBeforeKuMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {m : Reduction Sig}
@@ -383,30 +375,6 @@ theorem accept_of_kdBeforeKuMoves {registry : GRuleRegistry Sig}
 
 /-! ## Every logging the ordering needs -/
 
-/-- **Every logging the ordering proposes is accepted, with progress**, where every rule that
-concludes `KU` logs it (`accept_kuLog`). -/
-theorem accept_of_orderLogMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {next : Supply} {m : Reduction Sig} (hku : registry.kuLoggedB = true)
-    (h : m ∈ orderLogMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx))) :
-    ∃ m', searchAccept registry refs D next ctx m = some m' := by
-  unfold orderLogMoves at h
-  simp only [SolvedForm.readCtx_idem] at h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  obtain ⟨⟨F, s⟩, hF, hm⟩ := List.mem_filterMap.mp h
-  dsimp only at hm
-  split at hm
-  · split at hm
-    · rename_i hc
-      cases hm
-      simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc
-      exact accept_kuLog hku (factInState_of_mem_factInStateList hF) hc.2
-    · cases hm
-  · cases hm
-
 /-! ## A cycle of orderings
 
 The leaf test closes a context whose orderings, read between the classes of its slots, have a
@@ -491,9 +459,8 @@ def OrderedBefore (ctx : Ctx Sig) (j i : TimeMetaId) : Prop :=
 
 Where no ordering move is pending, a recorded conclusion `KD` of a term that is no application
 the criteria's evidence calls non-transparent, a message variable say, comes before every
-logging of its `KU` at another slot (`ltIdx_of_kdBeforeKuMoves_nil`), and every `KU` of it in a
-state has a logging before it (`kuLoggedBefore_of_orderLogMoves_nil`).  So a leaf that orders such
-a `KU` before the conclusion, or with it, has a cycle of orderings, which the leaf test closes
+logging of its `KU` at another slot (`ltIdx_of_kdBeforeKuMoves_nil`).  So a leaf that orders such
+a logging before the conclusion, or with it, has a cycle of orderings, which the leaf test closes
 (`cyclicOrder_of_kuBeforeKD`).  This is Tamarin's forbidden chain from a message variable, a
 `KD(x)` concluded after a `KU(x)` (`hasForbiddenChain`, `Contradictions.hs`), which its
 simplifier's ordering (N6) and `Cyclic` close as well. -/
@@ -537,82 +504,30 @@ theorem ltIdx_of_kdBeforeKuMoves_nil {registry : GRuleRegistry Sig} {D : Criteri
     · exact List.contains_iff_mem.mp hcont
   · cases hn
 
-/-- **Where no logging the ordering needs is pending, a `KU` in a state of a term whose `KD` a
-step concludes has a logging before it**: the context logs the `KU` of a pattern that resolves
-alike at a slot it orders before. -/
-theorem kuLoggedBefore_of_orderLogMoves_nil {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx : Ctx Sig} (hen : D.kdBeforeKu = true)
-    (h : orderLogMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = [])
-    {u a : Sig.GTermPattern} {i s : TimeMetaId}
-    (hc : Constraint.conclusionAt (.KD u) i ∈ readCtx ctx)
-    (hF : Constraint.factInState (.KU a) s ∈ readCtx ctx)
-    (hua : (Resolved.of registry (readCtx ctx)).res a =
-      (Resolved.of registry (readCtx ctx)).res u) :
-    ∃ b p, Constraint.observed (.KU b) p ∈ readCtx ctx ∧
-      (Resolved.of registry (readCtx ctx)).res b = (Resolved.of registry (readCtx ctx)).res u ∧
-      Constraint.ltIdx p s ∈ readCtx ctx := by
-  have hk : (Resolved.of registry (readCtx ctx)).res u ∈
-      (readCtx ctx).filterMap fun c => match c with
-        | .conclusionAt (.KD t) _ => some ((Resolved.of registry (readCtx ctx)).res t)
-        | _ => none :=
-    List.mem_filterMap.mpr ⟨_, hc, rfl⟩
-  unfold orderLogMoves at h
-  simp only [SolvedForm.readCtx_idem, hen, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
-  split at h
-  · rename_i hemp
-    exact absurd (List.isEmpty_iff.mp hemp ▸ hk) List.not_mem_nil
-  have hn := List.filterMap_eq_nil_iff.mp h _ (List.mem_filterMap.mpr ⟨_, hF, rfl⟩)
-  dsimp only at hn
-  split at hn
-  · cases hn
-  rename_i hcond
-  simp only [Bool.and_eq_true, Bool.not_eq_true', not_and, Bool.not_eq_false] at hcond
-  have hlog := hcond (List.contains_iff_mem.mpr (by rw [hua]; exact hk))
-  obtain ⟨⟨r, b, p⟩, hl, hcond⟩ := List.any_eq_true.mp hlog
-  simp only [Bool.and_eq_true, beq_iff_eq] at hcond
-  obtain ⟨hob, hrb⟩ := mem_logged hl
-  exact ⟨b, p, hob, hrb ▸ hcond.1.trans hua, List.contains_iff_mem.mp hcond.2⟩
-
 /-- **A `KU` of a term that the leaf orders before a step concluding its `KD`** (Tamarin's
 forbidden chain, for a message variable): the leaf records the conclusion `KD u` at `#i`, and
-logs the `KU` of a pattern that resolves alike at a slot `#j` other than `#i`, or has it in a
-state at `#j`, and orders `#j` before `#i`, or with it (`OrderedBefore`). -/
+logs the `KU` of a pattern that resolves alike at a slot `#j` other than `#i`, and orders `#j`
+before `#i`, or with it (`OrderedBefore`). -/
 def KUBeforeKD (registry : GRuleRegistry Sig) (rc : Ctx Sig) (t : Sig.GTermPattern) : Prop :=
   ∃ u i a j, Constraint.conclusionAt (.KD u) i ∈ rc ∧
     (Resolved.of registry rc).res u = (Resolved.of registry rc).res t ∧
     (Resolved.of registry rc).res a = (Resolved.of registry rc).res t ∧
-    (Constraint.observed (.KU a) j ∈ rc ∧ j ≠ i ∨ Constraint.factInState (.KU a) j ∈ rc) ∧
-    OrderedBefore rc j i
+    Constraint.observed (.KU a) j ∈ rc ∧ j ≠ i ∧ OrderedBefore rc j i
 
 /-- **A `KD` concluded after a `KU` of its term closes the leaf**, where no ordering move is
 pending and the term is no non-transparent application: the ordering of the conclusion before
-the logging of the `KU` (`ltIdx_of_kdBeforeKuMoves_nil`), or before the logging that comes before
-the `KU` in a state (`kuLoggedBefore_of_orderLogMoves_nil`), closes a cycle with the orderings
-that lead from the `KU` back to the conclusion. -/
+the logging of the `KU` (`ltIdx_of_kdBeforeKuMoves_nil`) closes a cycle with the orderings that
+lead from the `KU` back to the conclusion. -/
 theorem cyclicOrder_of_kuBeforeKD {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {t : Sig.GTermPattern} (hen : D.kdBeforeKu = true)
     (hmoves : kdBeforeKuMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = [])
-    (hlogs : orderLogMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = [])
     (hnt : nonTransparentHead registry D.transparent
       ((Resolved.of registry (readCtx ctx)).res t) = false)
     (h : KUBeforeKD registry (readCtx ctx) t) :
     cyclicOrder (readCtx ctx) = true := by
-  obtain ⟨u, i, a, j, hc, hut, hat, hku, hb⟩ := h
+  obtain ⟨u, i, a, j, hc, hut, hat, hj, hji, hb⟩ := h
   rw [← hut] at hnt hat
-  -- a logging at another slot than `#i` that the leaf orders before `#i`: the order of `#i`
-  -- before it closes a cycle
-  have logged : ∀ b p, Constraint.observed (.KU b) p ∈ readCtx ctx →
-      (Resolved.of registry (readCtx ctx)).res b = (Resolved.of registry (readCtx ctx)).res u →
-      p ≠ i → OrderedBefore (readCtx ctx) p i → cyclicOrder (readCtx ctx) = true :=
-    fun _ _ hp hbu hpi hpb => cyclicOrder_of_cycle
-      (mem_classOrderings (ltIdx_of_kdBeforeKuMoves_nil hen hmoves hc hp hbu hnt (Ne.symm hpi)))
-      hpb
-  rcases hku with ⟨hj, hji⟩ | hF
-  · exact logged a j hj hat hji hb
-  · obtain ⟨b, p, hp, hbu, hlt⟩ := kuLoggedBefore_of_orderLogMoves_nil hen hlogs hc hF hat
-    by_cases hpi : p = i
-    · subst hpi
-      exact cyclicOrder_of_cycle (mem_classOrderings hlt) hb
-    · exact logged b p hp hbu hpi (Relation.ReflTransGen.head (mem_classOrderings hlt) hb)
+  exact cyclicOrder_of_cycle
+    (mem_classOrderings (ltIdx_of_kdBeforeKuMoves_nil hen hmoves hc hj hat hnt (Ne.symm hji))) hb
 
 end Tamalean.Core.Refutation.Search

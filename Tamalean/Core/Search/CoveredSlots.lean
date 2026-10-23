@@ -1170,42 +1170,6 @@ theorem plainIn_coerceAtSlot (registry : GRuleRegistry Sig)
   unfold coerceAtSlot
   split <;> simp
 
-theorem plainIn_materializeFrom (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      PlainIn (FactSourceCase.materializeFrom q k Fs)
-  | _, [] => plainIn_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeFrom, plainIn_cons,
-        Constraint.plain_factInState, Constraint.plain_ltIdx, true_and]
-      exact plainIn_materializeFrom q (k + 1) Fs
-
-theorem plainIn_materializeConcluded (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      PlainIn (FactSourceCase.materializeConcluded q k Fs)
-  | _, [] => plainIn_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeConcluded, plainIn_cons,
-        Constraint.plain_conclusionAt, Constraint.plain_ltIdx, true_and]
-      exact plainIn_materializeConcluded q (k + 1) Fs
-
-/-- **What a source case adds is decided**: facts in a state, recorded conclusions, equations
-and the node of the step that builds its fact. -/
-theorem plainIn_added (sc : FactSourceCase Sig)
-    (q : TimeMetaId) (k : Nat) : PlainIn (sc.added q k) := by
-  simp only [FactSourceCase.added, plainIn_append, plainIn_map,
-    Constraint.plain_eqTerm, implies_true, true_and]
-  refine ⟨⟨plainIn_materializeFrom _ _ _, plainIn_materializeConcluded _ _ _⟩, ?_⟩
-  cases sc.built with
-  | none => exact plainIn_nil
-  | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
-
-/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
-(`plainIn_added`), and the exploitation of its building step's premises. -/
-theorem plainIn_checked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) : PlainIn (sc.checked registry q k) :=
-  FactSourceCase.forall_checked registry (plainIn_added sc q k) fun s nd _ =>
-    plainIn_exploitPremises registry nd s _
-
 /-! ### Each reduction keeps the invariant -/
 
 /-- **Every case puts plain constraints in front of the context.** -/
@@ -1268,19 +1232,6 @@ theorem nodeActionBranches_plain (n : Node Sig) (A : GActionPattern Sig) :
   · obtain ⟨eqs, -, rfl⟩ := Option.map_eq_some_iff.mp ha
     exact ⟨_, rfl, by simp⟩
 
-theorem producerBranches_plain [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry))
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsPlain ctx (producerBranches registry refs next ctx F slot) := fun c hc => by
-  simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
-  obtain ⟨lr, -, fp, -, hfp⟩ := hc
-  split at hfp
-  · cases hfp
-  · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
-    exact ⟨_, rfl, plainIn_cons.mpr
-        ⟨rfl, plainIn_withExploit _ (plainIn_unifiedRuleBody _ _ _ _)
-      _⟩⟩
-
 theorem solvePremiseBranches_plain [RegistryEvidence registry] (P : GFactPattern Sig)
     (t : TimeMetaId) (l : Nat) :
     AddsPlain ctx (solvePremiseBranches registry next ctx P t l) := fun c hc => by
@@ -1292,19 +1243,6 @@ theorem solvePremiseBranches_plain [RegistryEvidence registry] (P : GFactPattern
     exact ⟨_, rfl, plainIn_cons.mpr
         ⟨rfl, plainIn_withExploit _ (plainIn_unifiedRuleBody _ _ _ _)
       _⟩⟩
-
-theorem producerCases_plain [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsPlain ctx (producerCases registry refs next ctx F slot) := by
-  unfold producerCases
-  split
-  · split
-    · intro c hc
-      simp only [refinedSourceBranches, List.mem_map] at hc
-      obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, plainIn_checked registry _ _ _⟩
-    · exact producerBranches_plain registry refs F slot
-  · exact producerBranches_plain registry refs F slot
 
 theorem freshUnique_plain [RegistryEvidence registry] {n : Sig.GTermPattern}
     (h : checkFreshUniqueReduction registry next ctx n = some cases) : AddsPlain ctx cases := by
@@ -1351,43 +1289,6 @@ theorem splitAtoms_plain {l r : Sig.GTermPattern}
 
 
 
-theorem kuLog_plain [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) : AddsPlain ctx cases := by
-  unfold checkKuLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsPlain.case (by simp)
-
-theorem kuFact_plain [RegistryEvidence registry] {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : checkKuFactReduction registry next ctx t j = some cases) : AddsPlain ctx cases := by
-  unfold checkKuFactReduction at h
-  split at h
-  · cases h
-    exact AddsPlain.case fun c hc => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
-      rcases hc with rfl | rfl | rfl | rfl <;> rfl
-  · cases h
-
-theorem producer_plain [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) :
-    AddsPlain ctx cases := by
-  unfold checkProducerReduction at h
-  split at h
-  · cases h
-    exact producerCases_plain registry refs F _
-  · cases h
-
-theorem producerAt_plain [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {F : GFactPattern Sig} {slot : TimeMetaId}
-    (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    AddsPlain ctx cases := by
-  unfold checkProducerAtReduction at h
-  split at h
-  · cases h
-    exact producerCases_plain registry refs F _
-  · cases h
-
 theorem openExistsAction_plain {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsPlain ctx cases := by
   unfold checkOpenExistsAction at h
@@ -1400,13 +1301,6 @@ theorem rewriteObserved_plain {A : GActionPattern Sig} {src dst : Sig.GTermPatte
     (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
     AddsPlain ctx cases := by
   unfold checkRewriteObservedReduction at h
-  repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsPlain.case (by simp)
-
-theorem rewriteFact_plain {F : GFactPattern Sig} {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) : AddsPlain ctx cases := by
-  unfold checkRewriteFactReduction at h
   repeat' split at h
   all_goals (try cases h)
   all_goals exact AddsPlain.case (by simp)
@@ -1548,8 +1442,9 @@ theorem kdBeforeKu_plain {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact
-    AddsPlain.case (plainIn_cons.mpr ⟨by simp, plainIn_coerceAtSlot _ _ _ _⟩)
+  all_goals first
+    | exact AddsPlain.case (plainIn_cons.mpr ⟨by simp, plainIn_coerceAtSlot _ _ _ _⟩)
+    | exact AddsPlain.case (plainIn_coerceAtSlot _ _ _ _)
 
 
 
@@ -2072,8 +1967,6 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
       checkReductionFrom registry refs next ctx r = some cases → CasesCovered cases := by
     intro r hi h
     cases r with
-    | producer F => exact (producer_plain registry refs h).cases hctx
-    | producerAt F slot => exact (producerAt_plain registry refs h).cases hctx
     | substitute x t => exact substitute_covered hctx registry h
     | solveFor l r x t =>
         have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
@@ -2097,7 +1990,6 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
     | openExistsAction φ => exact (openExistsAction_plain h).cases hctx
     | decomposeFormula φ => exact decomposeFormula_covered hctx h
     | rewriteObserved A src dst => exact (rewriteObserved_plain h).cases hctx
-    | rewriteFact F src dst => exact (rewriteFact_plain h).cases hctx
     | decomposeTermEq l r => exact (decomposeTermEq_plain registry h).cases hctx
     | openExistsFormula φ => exact openExistsFormula_covered registry hctx hdec h
     | chainUnique A n chain off => exact (chainUnique_plain registry h).cases hctx
@@ -2106,8 +1998,6 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
     | splitAtoms l r => exact (splitAtoms_plain registry h).cases hctx
     | instantiate φ σ ρ => exact instantiate_covered registry hctx hi h
     | openExistsMsg φ => exact openExistsMsg_covered hctx h
-    | kuLog t s => exact (kuLog_plain registry h).cases hctx
-    | kuFact t j => exact (kuFact_plain registry h).cases hctx
     | splitNotBefore i j => exact (splitNotBefore_plain h).cases hctx
     | nodeEq s t => exact (nodeEq_plain h).cases hctx
     | solvePremise t l => exact (solvePremise_plain registry h).cases hctx

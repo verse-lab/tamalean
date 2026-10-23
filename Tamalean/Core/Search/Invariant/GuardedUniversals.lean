@@ -14,9 +14,7 @@ universal (`universalsDecided_subst`), an instance that would capture after a re
 binders by injective maps, which keeps it too (`universalsDecided_substApart`); a substitution
 of a definition is capture-checked too (`Checker.substFormula`); a rewriting (`normalize`), in a context without destructors over a
 structural carrier, rewrites a pattern into one with the same metavariables
-(`metas_iff_of_openEq`); and the one universal a reduction makes up is the statement that no
-step lies between a slot of the context and a new one (`kuFact`), whose bound slot is new where
-the supply bounds the context (`Reached`).  So every universal of a context the checker reaches
+(`metas_iff_of_openEq`); and no reduction makes up a universal.  So every universal of a context the checker reaches
 from a seed whose universals are decided is one the check decides (`Reached.guardedUniversals`),
 where the source table's leaves are so too.
 -/
@@ -464,20 +462,6 @@ theorem replaceFormula_of_constructorOnly {p q : Sig.GTermPattern}
 
 /-! ## The statement that no step lies between two slots -/
 
-/-- **The adjacency statement `kuFact` adds is a universal the check decides**, where its bound
-slot is neither of the two slots. -/
-theorem adjacent_guardOK {j p k : TimeMetaId} (hj : j ≠ k) (hp : p ≠ k) :
-    (Constraint.adjacent j p k : Constraint Sig).guardOK = true := by
-  have hpeel : (NNFFormula.allT k (.or (.atom false (.tLt j k)) (.atom false (.tLt k p))) :
-      NNFFormula Sig).peelAll = ([], [k], .or (.atom false (.tLt j k)) (.atom false (.tLt k p))) :=
-    rfl
-  have hg : guardedOf (NNFFormula.allT k (.or (.atom false (.tLt j k))
-      (.atom false (.tLt k p))) : NNFFormula Sig) = none := by
-    rfl
-  simp only [Constraint.adjacent, Constraint.guardOK, universalsDecided, Bool.false_or,
-    Bool.and_true, universalDecided_eq_match, hg, isAdjacency_shape]
-  simp [hj, hp]
-
 /-! ## The constraints the reductions add -/
 
 theorem guardedIn_matchedRuleBody (lr : GLawfulProtocolRule Sig) (σ : Bindings Sig)
@@ -529,42 +513,6 @@ theorem guardedIn_coerceAtSlot (registry : GRuleRegistry Sig)
     GuardedIn (coerceAtSlot registry heads t j) := by
   unfold coerceAtSlot
   split <;> simp
-
-theorem guardedIn_materializeFrom (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      GuardedIn (FactSourceCase.materializeFrom q k Fs)
-  | _, [] => guardedIn_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeFrom, guardedIn_cons,
-        Constraint.guardOK_factInState, Constraint.guardOK_ltIdx, true_and]
-      exact guardedIn_materializeFrom q (k + 1) Fs
-
-theorem guardedIn_materializeConcluded (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      GuardedIn (FactSourceCase.materializeConcluded q k Fs)
-  | _, [] => guardedIn_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeConcluded, guardedIn_cons,
-        Constraint.guardOK_conclusionAt, Constraint.guardOK_ltIdx, true_and]
-      exact guardedIn_materializeConcluded q (k + 1) Fs
-
-/-- **A source case adds no normal-form condition**: what it adds are facts in a state,
-recorded conclusions, equations and the node of the step that builds its fact. -/
-theorem guardedIn_added (sc : FactSourceCase Sig)
-    (q : TimeMetaId) (k : Nat) : GuardedIn (sc.added q k) := by
-  simp only [FactSourceCase.added, guardedIn_append, guardedIn_map,
-    Constraint.guardOK_eqTerm, implies_true, true_and]
-  refine ⟨⟨guardedIn_materializeFrom _ _ _, guardedIn_materializeConcluded _ _ _⟩, ?_⟩
-  cases sc.built with
-  | none => exact guardedIn_nil
-  | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
-
-/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
-(`guardedIn_added`), and the exploitation of its building step's premises. -/
-theorem guardedIn_checked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) : GuardedIn (sc.checked registry q k) :=
-  FactSourceCase.forall_checked registry (guardedIn_added sc q k) fun s nd _ =>
-    guardedIn_exploitPremises registry nd s _
 
 /-! ## Each reduction keeps a context without a normal-form condition -/
 
@@ -630,19 +578,6 @@ theorem nodeActionBranches_guarded (n : Node Sig) (A : GActionPattern Sig) :
   · obtain ⟨eqs, -, rfl⟩ := Option.map_eq_some_iff.mp ha
     exact ⟨_, rfl, by simp⟩
 
-theorem producerBranches_guarded [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry))
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsGuarded ctx (producerBranches registry refs next ctx F slot) := fun c hc => by
-  simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
-  obtain ⟨lr, -, fp, -, hfp⟩ := hc
-  split at hfp
-  · cases hfp
-  · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
-    exact ⟨_, rfl, guardedIn_cons.mpr
-        ⟨rfl, guardedIn_withExploit _ (guardedIn_unifiedRuleBody _ _ _ _)
-      _⟩⟩
-
 theorem solvePremiseBranches_guarded [RegistryEvidence registry] (P : GFactPattern Sig)
     (t : TimeMetaId) (l : Nat) :
     AddsGuarded ctx (solvePremiseBranches registry next ctx P t l) := fun c hc => by
@@ -654,19 +589,6 @@ theorem solvePremiseBranches_guarded [RegistryEvidence registry] (P : GFactPatte
     exact ⟨_, rfl, guardedIn_cons.mpr
         ⟨rfl, guardedIn_withExploit _ (guardedIn_unifiedRuleBody _ _ _ _)
       _⟩⟩
-
-theorem producerCases_guarded [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsGuarded ctx (producerCases registry refs next ctx F slot) := by
-  unfold producerCases
-  split
-  · split
-    · intro c hc
-      simp only [refinedSourceBranches, List.mem_map] at hc
-      obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, guardedIn_checked registry _ _ _⟩
-    · exact producerBranches_guarded registry refs F slot
-  · exact producerBranches_guarded registry refs F slot
 
 theorem freshUnique_guarded [RegistryEvidence registry] {n : Sig.GTermPattern}
     (h : checkFreshUniqueReduction registry next ctx n = some cases) : AddsGuarded ctx cases := by
@@ -750,50 +672,6 @@ theorem openExistsMsg_guarded (hctx : GuardedIn ctx) {φ : NNFFormula Sig}
     · cases h
   · cases h
 
-theorem kuLog_guarded [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) : AddsGuarded ctx cases := by
-  unfold checkKuLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsGuarded.case (by simp)
-
-theorem kuFact_guarded [RegistryEvidence registry] (hnext : next.Bounds ctx)
-    {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : checkKuFactReduction registry next ctx t j = some cases) : AddsGuarded ctx cases := by
-  unfold checkKuFactReduction at h
-  split at h
-  · rename_i hc
-    simp only [Bool.and_eq_true, List.contains_iff_mem] at hc
-    cases h
-    have hj : j.val < next.slot := hnext.slot_lt_expand hc.2 (by
-      simp [Constraint.observed, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
-        FormulaAtom.toTrace, TraceFormula.timeMetas])
-    refine AddsGuarded.case (by
-      simp only [guardedIn_cons, guardedIn_nil, and_true, Constraint.guardOK_factInState,
-        Constraint.guardOK_ltIdx, true_and]
-      exact adjacent_guardOK (fun e => by rw [e] at hj; exact absurd hj (by simp))
-        (fun e => by simp [TimeMetaId.mk.injEq] at e))
-  · cases h
-
-theorem producer_guarded [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) : AddsGuarded ctx cases := by
-  unfold checkProducerReduction at h
-  split at h
-  · cases h
-    exact producerCases_guarded registry refs F _
-  · cases h
-
-theorem producerAt_guarded [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {F : GFactPattern Sig} {slot : TimeMetaId}
-    (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    AddsGuarded ctx cases := by
-  unfold checkProducerAtReduction at h
-  split at h
-  · cases h
-    exact producerCases_guarded registry refs F _
-  · cases h
-
 theorem openExistsAction_guarded {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsGuarded ctx cases := by
   unfold checkOpenExistsAction at h
@@ -826,13 +704,6 @@ theorem rewriteObserved_guarded {A : GActionPattern Sig} {src dst : Sig.GTermPat
     (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
     AddsGuarded ctx cases := by
   unfold checkRewriteObservedReduction at h
-  repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsGuarded.case (by simp)
-
-theorem rewriteFact_guarded {F : GFactPattern Sig} {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) : AddsGuarded ctx cases := by
-  unfold checkRewriteFactReduction at h
   repeat' split at h
   all_goals (try cases h)
   all_goals exact AddsGuarded.case (by simp)
@@ -996,7 +867,10 @@ theorem kdBeforeKu_guarded {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact AddsGuarded.case (guardedIn_cons.mpr ⟨by simp, guardedIn_coerceAtSlot _ _ _ _⟩)
+  all_goals exact AddsGuarded.case (by
+    first
+    | exact guardedIn_coerceAtSlot _ _ _ _
+    | exact guardedIn_cons.mpr ⟨by simp, guardedIn_coerceAtSlot _ _ _ _⟩)
 
 
 theorem substitute_guarded {x : TermMetaId} {t : Sig.GTermPattern} (hctx : GuardedIn ctx)
@@ -1116,11 +990,9 @@ theorem checkReductionFrom_guarded (registry : GRuleRegistry Sig) [RegistryEvide
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (refs : List (SourceRefinement registry)) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx) (hctx : GuardedIn ctx)
-    (hr : r.dataConstructorOnly = true) (hnext : next.Bounds ctx)
+    (hr : r.dataConstructorOnly = true) (_hnext : next.Bounds ctx)
     (h : checkReductionFrom registry refs next ctx r = some cases) : CasesGuarded cases := by
   cases r with
-  | producer F => exact (producer_guarded registry refs h).cases hctx
-  | producerAt F slot => exact (producerAt_guarded registry refs h).cases hctx
   | substitute x t => exact substitute_guarded registry hctx h
   | solveFor l r x t => exact solveFor_guarded registry hctx h
   | defVariants x t =>
@@ -1142,7 +1014,6 @@ theorem checkReductionFrom_guarded (registry : GRuleRegistry Sig) [RegistryEvide
   | openExistsAction φ => exact (openExistsAction_guarded h).cases hctx
   | decomposeFormula φ => exact (decomposeFormula_guarded hctx h).cases hctx
   | rewriteObserved A src dst => exact (rewriteObserved_guarded h).cases hctx
-  | rewriteFact F src dst => exact (rewriteFact_guarded h).cases hctx
   | decomposeTermEq l r => exact (decomposeTermEq_guarded registry h).cases hctx
   | openExistsFormula φ => exact (openExistsFormula_guarded hctx h).cases hctx
   | chainUnique A n chain off => exact (chainUnique_guarded registry h).cases hctx
@@ -1151,8 +1022,6 @@ theorem checkReductionFrom_guarded (registry : GRuleRegistry Sig) [RegistryEvide
   | splitAtoms l r => exact (splitAtoms_guarded registry h).cases hctx
   | instantiate φ σ ρ => exact (instantiate_guarded registry hctx h).cases hctx
   | openExistsMsg φ => exact (openExistsMsg_guarded hctx h).cases hctx
-  | kuLog t s => exact (kuLog_guarded registry h).cases hctx
-  | kuFact t j => exact (kuFact_guarded registry hnext h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_guarded h).cases hctx
   | nodeEq s t => exact (nodeEq_guarded h).cases hctx
   | solvePremise t l => exact (solvePremise_guarded registry h).cases hctx
@@ -1205,8 +1074,7 @@ theorem checkReductionFromR_guarded (registry : GRuleRegistry Sig) [RegistryEvid
 actions other than `KU` and `Fresh`, or a statement that no step lies between two slots.  Over a
 structural carrier without a table of variants, from a seed whose universals are decided and a
 source table whose leaves' are, given that no context the checker reaches applies a destructor
-(`Reached.noDestructor`).  Every reduction `Reached` follows is taken from a supply that bounds
-its context, so the slot `kuFact` binds is new. -/
+(`Reached.noDestructor`). -/
 theorem Reached.guardedUniversals {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {table : List (SourceEntry Sig)}

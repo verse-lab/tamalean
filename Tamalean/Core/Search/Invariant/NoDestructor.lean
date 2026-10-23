@@ -22,8 +22,9 @@ rewritten, or a constraint dropped.  What a plan supplies and the checker does n
 context is a datum of the reduction itself: the bindings of an instance and the target of a
 rewriting.  The checker does not ask anything of those; `Reached` follows only reductions whose
 data apply no destructor (`Reduction.dataConstructorOnly`), and the search proposes no other.
-The model's sources and its source table add patterns of their own: the scope takes of them that
-they keep a context without destructors (`DestructorFreeSources`, `TableNoDestructor`).  The
+The model's source table adds patterns of its own: the scope takes of it that its leaves keep a
+context without destructors (`TableNoDestructor`).  No reduction reads the source refinements,
+whose hypothesis (`DestructorFreeSources`) the statements still take.  The
 carrier has no table of variants and no group, so the reductions that read one accept nothing.
 -/
 
@@ -448,18 +449,6 @@ theorem noDestructor_eqTerms {eqs : List (Sig.GTermPattern × Sig.GTermPattern)}
     simp only [Constraint.constructorOnly_eqTerm, Bool.and_eq_true]
     exact h e he
 
-theorem factInState_of_consumedSlot? {F : GFactPattern Sig} {ctx : Ctx Sig} {slot : TimeMetaId}
-    (h : consumedSlot? F ctx = some slot) : Constraint.factInState F slot ∈ ctx := by
-  unfold consumedSlot? at h
-  obtain ⟨c, hc, hcs⟩ := List.mem_filterMap.mp (List.mem_of_mem_head? h)
-  split at hcs
-  · rename_i F' s
-    split at hcs
-    · rename_i hF
-      cases hcs; subst hF; exact hc
-    · cases hcs
-  · cases hcs
-
 /-! ## Instances of a formula -/
 
 theorem constructorOnly_peelAllAux (φ : NNFFormula Sig) :
@@ -730,33 +719,6 @@ theorem openExistsMsg_noDestructor (hctx : NoDestructor ctx) {φ : NNFFormula Si
     · cases h
   · cases h
 
-theorem kuLog_noDestructor [RegistryEvidence registry] (hctx : NoDestructor ctx)
-    {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) : AddsNoDestructor ctx cases := by
-  unfold checkKuLogReduction at h
-  split at h
-  · rename_i hc
-    simp only [Bool.and_eq_true, List.contains_iff_mem] at hc
-    cases h
-    have ht : t.constructorOnly = true := hctx.expand _ hc.2
-    exact AddsNoDestructor.case (noDestructor_cons.mpr ⟨ht,
-      noDestructor_cons.mpr ⟨rfl, noDestructor_nil⟩⟩)
-  · cases h
-
-theorem kuFact_noDestructor [RegistryEvidence registry] (hctx : NoDestructor ctx)
-    {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : checkKuFactReduction registry next ctx t j = some cases) : AddsNoDestructor ctx cases := by
-  unfold checkKuFactReduction at h
-  split at h
-  · rename_i hc
-    simp only [Bool.and_eq_true, List.contains_iff_mem] at hc
-    cases h
-    have ht : t.constructorOnly = true := hctx.expand _ hc.2
-    exact AddsNoDestructor.case (by
-      simp only [noDestructor_cons, noDestructor_nil, and_true]
-      exact ⟨ht, rfl, rfl⟩)
-  · cases h
-
 theorem openExistsAction_noDestructor (hctx : NoDestructor ctx) {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsNoDestructor ctx cases := by
   unfold checkOpenExistsAction at h
@@ -796,48 +758,6 @@ end Checkers
 
 /-! ## Source cases -/
 
-theorem materializeFrom_noDestructor (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)), (∀ F ∈ Fs, F.constructorOnly = true) →
-      NoDestructor (FactSourceCase.materializeFrom q k Fs)
-  | _, [], _ => noDestructor_nil
-  | k, F :: Fs, h => by
-      simp only [FactSourceCase.materializeFrom, noDestructor_cons]
-      exact ⟨h F (List.mem_cons_self ..), rfl,
-        materializeFrom_noDestructor q (k + 1) Fs fun G hG => h G (List.mem_cons_of_mem _ hG)⟩
-
-theorem materializeConcluded_noDestructor (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)), (∀ F ∈ Fs, F.constructorOnly = true) →
-      NoDestructor (FactSourceCase.materializeConcluded q k Fs)
-  | _, [], _ => noDestructor_nil
-  | k, F :: Fs, h => by
-      simp only [FactSourceCase.materializeConcluded, noDestructor_cons]
-      exact ⟨h F (List.mem_cons_self ..), rfl,
-        materializeConcluded_noDestructor q (k + 1) Fs fun G hG => h G (List.mem_cons_of_mem _ hG)⟩
-
-/-- **The constraints of a case without destructors apply none.** -/
-theorem FactSourceCase.NoDestructor.added {c : FactSourceCase Sig} (h : c.NoDestructor)
-    (q : TimeMetaId) (k : Nat) : NoDestructor (c.added q k) := by
-  obtain ⟨he, hi, hc, hb⟩ := h
-  simp only [FactSourceCase.added, noDestructor_append]
-  refine ⟨⟨⟨noDestructor_eqTerms he, materializeFrom_noDestructor q k _ hi⟩,
-    materializeConcluded_noDestructor q _ _ hc⟩, ?_⟩
-  revert hb
-  generalize c.built = b
-  intro hb
-  cases b with
-  | none => exact noDestructor_nil
-  | some n =>
-      exact noDestructor_append.mpr ⟨nodeBody_noDestructor (hb n rfl) _,
-        noDestructor_cons.mpr ⟨rfl, noDestructor_nil⟩⟩
-
-/-- **The constraints of a case without destructors apply none, as the checker adds them**
-(`FactSourceCase.checked`): the exploitation of a node without destructors applies none. -/
-theorem FactSourceCase.NoDestructor.checked (registry : GRuleRegistry Sig)
-    [RegistryEvidence registry] {c : FactSourceCase Sig} (h : c.NoDestructor) (q : TimeMetaId)
-    (k : Nat) : NoDestructor (c.checked registry q k) :=
-  FactSourceCase.forall_checked registry (FactSourceCase.NoDestructor.added h q k) fun _ _ hn =>
-    exploitPremises_noDestructor registry (FactSourceCase.NoDestructor.added h q k _ hn) _ _
-
 section Checkers
 
 variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
@@ -846,66 +766,6 @@ variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
 /-- A rule of the registry applies no destructor, under the scope's checks. -/
 local notation "RegistryNoDestructor" =>
   registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true
-
-theorem producerBranches_noDestructor [RegistryEvidence registry] (hreg : RegistryNoDestructor)
-    (refs : List (SourceRefinement registry)) (hsrc : DestructorFreeSources refs)
-    {F : GFactPattern Sig} (hF : F.constructorOnly = true) (slot : TimeMetaId) :
-    AddsNoDestructor ctx (producerBranches registry refs next ctx F slot) := by
-  intro c hc
-  simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
-  obtain ⟨lr, hlr, fp, hfp, hc⟩ := hc
-  split at hc
-  · cases hc
-  · obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp hc
-    have hco := ruleConstructorOnly_of_mem hreg
-      ((registry.resolveSources_keepsNoDestructor hsrc.keeps F).1 lr hlr)
-    exact ⟨_, rfl, noDestructor_cons.mpr ⟨rfl, withExploit_noDestructor registry
-      (unifiedRuleBody_noDestructor hco (unifyFact_noDestructor _ _ hu
-        ((ruleConstructorOnly_iff.mp hco).2.2.1 fp hfp) hF) _ _) _⟩⟩
-
-theorem producerCases_noDestructor [RegistryEvidence registry] (hreg : RegistryNoDestructor)
-    (refs : List (SourceRefinement registry)) (hsrc : DestructorFreeSources refs)
-    (hctx : NoDestructor ctx) {F : GFactPattern Sig} (hF : F.constructorOnly = true)
-    (slot : TimeMetaId) : AddsNoDestructor ctx (producerCases registry refs next ctx F slot) := by
-  unfold producerCases
-  split
-  · rename_i refined hrefined
-    split
-    · rename_i cs hcs
-      intro c hc
-      simp only [refinedSourceBranches, List.mem_map] at hc
-      obtain ⟨sc, hsc, rfl⟩ := hc
-      have hk := (registry.resolveSources_keepsNoDestructor hsrc.keeps F).2 refined hrefined
-      exact ⟨_, rfl, FactSourceCase.NoDestructor.checked registry (hk hreg.1 hreg.2 hF next
-        ctx.sourceView cs (noDestructor_iff.mp hctx.sourceView) hcs sc hsc) _ _⟩
-    · exact producerBranches_noDestructor registry hreg refs hsrc hF slot
-  · exact producerBranches_noDestructor registry hreg refs hsrc hF slot
-
-theorem producer_noDestructor [RegistryEvidence registry] (hreg : RegistryNoDestructor)
-    (refs : List (SourceRefinement registry)) (hsrc : DestructorFreeSources refs)
-    (hctx : NoDestructor ctx) {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) :
-    AddsNoDestructor ctx cases := by
-  unfold checkProducerReduction at h
-  split at h
-  · rename_i slot hslot
-    cases h
-    exact producerCases_noDestructor registry hreg refs hsrc hctx
-      (hctx.expand _ (factInState_of_consumedSlot? hslot)) _
-  · cases h
-
-theorem producerAt_noDestructor [RegistryEvidence registry] (hreg : RegistryNoDestructor)
-    (refs : List (SourceRefinement registry)) (hsrc : DestructorFreeSources refs)
-    (hctx : NoDestructor ctx) {F : GFactPattern Sig} {slot : TimeMetaId}
-    (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    AddsNoDestructor ctx cases := by
-  unfold checkProducerAtReduction at h
-  split at h
-  · rename_i hm
-    cases h
-    exact producerCases_noDestructor registry hreg refs hsrc hctx
-      (hctx.expand _ (List.contains_iff_mem.mp hm)) _
-  · cases h
 
 end Checkers
 
@@ -1039,31 +899,6 @@ theorem rewriteObserved_noDestructor (hctx : NoDestructor ctx) {A : GActionPatte
           exact this.1
       exact AddsNoDestructor.case (noDestructor_cons.mpr
         ⟨GActionPattern.constructorOnly_replaceP (fun _ => hd) A hA, noDestructor_nil⟩)
-    · cases h
-
-theorem rewriteFact_noDestructor (hctx : NoDestructor ctx) {F : GFactPattern Sig}
-    {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) :
-    AddsNoDestructor ctx cases := by
-  unfold checkRewriteFactReduction at h
-  split at h
-  · cases h
-  · rename_i slot hslot
-    have hF : F.constructorOnly = true := hctx.expand _ (factInState_of_consumedSlot? hslot)
-    split at h
-    · rename_i heq
-      cases h
-      have hd : dst.constructorOnly = true := by
-        simp only [Bool.or_eq_true, List.contains_iff_mem] at heq
-        rcases heq with heq | heq
-        · have := hctx _ heq
-          simp only [Constraint.constructorOnly_eqTerm, Bool.and_eq_true] at this
-          exact this.2
-        · have := hctx _ heq
-          simp only [Constraint.constructorOnly_eqTerm, Bool.and_eq_true] at this
-          exact this.1
-      exact AddsNoDestructor.case (noDestructor_cons.mpr
-        ⟨GFactPattern.constructorOnly_replaceP (fun _ => hd) F hF, noDestructor_nil⟩)
     · cases h
 
 theorem decomposeResolved_noDestructor (hctx : NoDestructor ctx) {l r : Sig.GTermPattern}
@@ -1380,8 +1215,7 @@ theorem kdBeforeKuAfter_noDestructor (hctx : NoDestructor ctx) {heads : List (Si
         coerceAtSlot_noDestructor registry heads ht j⟩)
     · split at h
       · cases h
-        exact AddsNoDestructor.case (noDestructor_cons.mpr ⟨ht,
-          coerceAtSlot_noDestructor registry heads ht j⟩)
+        exact AddsNoDestructor.case (coerceAtSlot_noDestructor registry heads ht j)
       · cases h
   · cases h
 
@@ -1400,8 +1234,7 @@ theorem kdBeforeKu_noDestructor (hctx : NoDestructor ctx) {enabled : Bool}
           coerceAtSlot_noDestructor registry heads ht j⟩)
       · split at h
         · cases h
-          exact AddsNoDestructor.case (noDestructor_cons.mpr ⟨ht,
-            coerceAtSlot_noDestructor registry heads ht j⟩)
+          exact AddsNoDestructor.case (coerceAtSlot_noDestructor registry heads ht j)
         · exact kdBeforeKuAfter_noDestructor registry hctx h
     · exact kdBeforeKuAfter_noDestructor registry hctx h
   · cases h
@@ -1606,14 +1439,12 @@ no group, with sources that keep a context without destructors. -/
 theorem checkReductionFrom_noDestructor (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hreg : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry)) (hsrc : DestructorFreeSources refs)
+    (refs : List (SourceRefinement registry)) (_hsrc : DestructorFreeSources refs)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hctx : NoDestructor ctx) (hr : r.dataConstructorOnly = true)
     (h : checkReductionFrom registry refs next ctx r = some cases) :
     CasesNoDestructor cases := by
   cases r with
-  | producer F => exact (producer_noDestructor registry hreg refs hsrc hctx h).cases hctx
-  | producerAt F slot => exact (producerAt_noDestructor registry hreg refs hsrc hctx h).cases hctx
   | substitute x t => exact substitute_noDestructor registry hctx h
   | solveFor l r x t =>
       have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
@@ -1638,7 +1469,6 @@ theorem checkReductionFrom_noDestructor (registry : GRuleRegistry Sig) [Registry
   | openExistsAction φ => exact (openExistsAction_noDestructor hctx h).cases hctx
   | decomposeFormula φ => exact (decomposeFormula_noDestructor hctx h).cases hctx
   | rewriteObserved A src dst => exact (rewriteObserved_noDestructor hctx h).cases hctx
-  | rewriteFact F src dst => exact (rewriteFact_noDestructor hctx h).cases hctx
   | decomposeTermEq l r => exact (decomposeTermEq_noDestructor registry hctx h).cases hctx
   | openExistsFormula φ => exact (openExistsFormula_noDestructor hctx h).cases hctx
   | chainUnique A n chain off => exact (chainUnique_noDestructor registry h).cases hctx
@@ -1647,8 +1477,6 @@ theorem checkReductionFrom_noDestructor (registry : GRuleRegistry Sig) [Registry
   | splitAtoms l r => exact (splitAtoms_noDestructor registry hctx h).cases hctx
   | instantiate φ σ ρ => exact (instantiate_noDestructor registry hctx hr h).cases hctx
   | openExistsMsg φ => exact (openExistsMsg_noDestructor hctx h).cases hctx
-  | kuLog t s => exact (kuLog_noDestructor registry hctx h).cases hctx
-  | kuFact t j => exact (kuFact_noDestructor registry hctx h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_noDestructor h).cases hctx
   | nodeEq s t => exact (nodeEq_noDestructor hctx h).cases hctx
   | solvePremise t l => exact (solvePremise_noDestructor registry hreg hctx h).cases hctx

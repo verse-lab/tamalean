@@ -316,8 +316,6 @@ theorem checkReductionFrom_atKDKept (registry : GRuleRegistry Sig) [RegistryEvid
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (h : checkReductionFrom registry refs next ctx r = some cases) : AtKDKept ctx cases := by
   cases r with
-  | producer F => exact .of_adds (producer_noChain registry refs h)
-  | producerAt F slot => exact .of_adds (producerAt_noChain registry refs h)
   | substitute x t => exact substitute_atKDKept registry h
   | solveFor l r x t =>
       have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
@@ -342,7 +340,6 @@ theorem checkReductionFrom_atKDKept (registry : GRuleRegistry Sig) [RegistryEvid
   | openExistsAction φ => exact .of_adds (openExistsAction_noChain h)
   | decomposeFormula φ => exact .of_adds (decomposeFormula_noChain h)
   | rewriteObserved A src dst => exact .of_adds (rewriteObserved_noChain h)
-  | rewriteFact F src dst => exact .of_adds (rewriteFact_noChain h)
   | decomposeTermEq l r => exact .of_adds (decomposeTermEq_noChain registry h)
   | openExistsFormula φ => exact .of_adds (openExistsFormula_noChain h)
   | chainUnique A n chain off => exact .of_adds (chainUnique_noChain registry h)
@@ -351,8 +348,6 @@ theorem checkReductionFrom_atKDKept (registry : GRuleRegistry Sig) [RegistryEvid
   | splitAtoms l r => exact .of_adds (splitAtoms_noChain registry h)
   | instantiate φ σ ρ => exact .of_adds (instantiate_noChain registry h)
   | openExistsMsg φ => exact .of_adds (openExistsMsg_noChain h)
-  | kuLog t s => exact .of_adds (kuLog_noChain registry h)
-  | kuFact t j => exact .of_adds (kuFact_noChain registry h)
   | splitNotBefore i j => exact .of_adds (splitNotBefore_noChain h)
   | nodeEq s t => exact .of_adds (nodeEq_noChain h)
   | solvePremise t l => exact .of_atKD (solvePremise_atKD registry h)
