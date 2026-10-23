@@ -230,11 +230,11 @@ inductive Reduction (Sig : GProtocolSignature) where
   `KD` fact once (N5↓); enabled by `ReductionEvidence.kdUnique`. -/
   | kdUnique (t : Sig.GTermPattern) (i j : TimeMetaId)
   /-- **Deconstruction before construction of one term**: the context's `KU t` logged at `#j`,
-  with `KD t` concluded by the step at `#i` (`conclusionAt`) or in the state at `#i`
-  (`factInState`), comes after that `KD t`: `#i < #j`, or `KD t` in the state at `#j`.  When `t`
-  is an application of a symbol the normalizer keeps argument-wise and not of a transparent head
-  of the evidence, the step at `#j` is a `coerce` (a node of `coerce` at `#j`); `KD t` in the
-  state at `#j` is that `coerce`'s premise, added only with it.  Tamarin's simplifier adds
+  with `KD t` concluded by the step at `#i` (`conclusionAt`), comes after that `KD t`: `#i < #j`.
+  When `t` is an application of a symbol the normalizer keeps argument-wise and not of a
+  transparent head of the evidence, the step at `#j` is a `coerce` (a node of `coerce` at `#j`);
+  so it is too when `KD t` is in the state at `#i` (`factInState`), and the `coerce`'s premise is
+  `KD t` in the state at `#j`.  Tamarin's simplifier adds
   the ordering (`exploitUniqueMsgOrder`, `Theory/Constraint/Solver/Simplify.hs`, the constraint
   rule N6).  It is sound only on the traces a model's redundancy criteria keep, where the attacker
   deconstructs a message before he constructs it (Tamarin's normal-form condition N6): the

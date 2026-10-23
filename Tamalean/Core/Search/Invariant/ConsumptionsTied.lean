@@ -699,8 +699,10 @@ theorem kdBeforeKu_noConsumption {enabled : Bool} {heads : List (Sig.FunSym × N
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact AddsNoConsumption.case (noConsumption_cons.mpr
-    ⟨by simp, noConsumption_coerceAtSlot _ _ _ _⟩)
+  all_goals exact AddsNoConsumption.case (by
+    first
+    | exact noConsumption_coerceAtSlot _ _ _ _
+    | exact noConsumption_cons.mpr ⟨by simp, noConsumption_coerceAtSlot _ _ _ _⟩)
 
 /-! ### Restated premises -/
 

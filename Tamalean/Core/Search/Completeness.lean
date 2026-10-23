@@ -5142,9 +5142,8 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   every premise and fresh name taken that the leaf records loosely, the copies that `splitEq` and
   `splitAtoms` make (the invariant's `ConsumptionsTied`).  It reports a fact in a state only at a
   slot in the class of a node's slot.  Without a source table, every fact that a leaf the search
-  reaches places in a state is a premise of a node at its slot (the `KD` that `kdBeforeKu` places
-  at the slot of a logged `KU` is the premise of the `coerce` it adds there: the checker adds that
-  `KD` only with its `coerce`, as Tamarin does), or is at a slot that no constraint mentions but
+  reaches places in a state is a premise of a node at its slot (`kdBeforeKu` adds a `coerce` at
+  the slot of a logged `KU`, with its `KD` premise there, as Tamarin does), or is at a slot that no constraint mentions but
   facts in a state, orderings and statements that no step lies between two slots
   (`SearchReachable.factsPlaced`).  Such a slot is in a class of its own, without a node
   (`QuietSlot.classRep_ne`).  So the facts that `kuFact` and the source cases put at fresh slots,

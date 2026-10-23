@@ -364,11 +364,11 @@ def checkKdUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (next
 Tamarin's simplifier orders a node concluding `KD m` before a node with the action `KU m`
 (`exploitUniqueMsgOrder`, `Theory/Constraint/Solver/Simplify.hs`, the constraint rule N6): on the
 traces where the attacker deconstructs a message before he constructs it, that is the order they
-come in.  The reduction adds it from a recorded conclusion `KD t` (as `#i < #j`) or from `KD t` in
-the state at a slot (as `KD t` in the state at `#j`).  When `t` is an application of a symbol the
-normalizer keeps argument-wise and not of a transparent head of the evidence, it adds that the
-step at `#j` is a `coerce`, which solves the `KU`.  It adds `KD t` in the state at `#j` only with
-that `coerce`, whose premise it is: Tamarin solves a `KU` by `coerce` by adding the node
+come in.  The reduction adds it from a recorded conclusion `KD t` (as `#i < #j`).  When `t` is an
+application of a symbol the normalizer keeps argument-wise and not of a transparent head of the
+evidence, it adds that the step at `#j` is a `coerce`, which solves the `KU`; so it does from
+`KD t` in the state at a slot, and then that `coerce` is all it adds: its premise is `KD t` in the
+state at `#j`.  Tamarin solves a `KU` by `coerce` by adding the node
 `[KD(t)] --[KU(t)]-> [KU(t)]`, whose premise `KD(t)` becomes a goal, and has no fact in a state
 that no step takes. -/
 
@@ -389,7 +389,7 @@ def coerceAtSlot (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat
 
 /-- `kdBeforeKu t i j` for a logged `KU` at `#j` and a `KD` at `#i` that the context's expansion
 records under patterns that are `t` after its definitions.  A `KD` in a state gives the case
-only for a term of a `coerce` (`nonTransparentHead`), whose premise the `KD` at `#j` is. -/
+only for a term of a `coerce` (`nonTransparentHead`): the `coerce` at `#j`. -/
 def kdBeforeKuAfter (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat))
     (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern) (i j : TimeMetaId) :
     Option (List (Supply × Ctx Sig)) :=
@@ -399,17 +399,15 @@ def kdBeforeKuAfter (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × 
     if concludesKDAfter res ctx.expand (res t) i then
       some [next.case (Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ctx]
     else if nonTransparentHead registry heads t && holdsKDAfter res ctx.expand (res t) i then
-      some [next.case (Constraint.factInState (.KD t) j :: coerceAtSlot registry heads t j)
-        ctx]
+      some [next.case (coerceAtSlot registry heads t j) ctx]
     else none
   else none
 
 /-- **The `kdBeforeKu t i j` reduction**, when `enabled`: the context's `KU t` logged at `#j`
-comes after the `KD t` concluded at `#i` (`#i < #j`) or in the state at `#i` (then `KD t` is in
-the state at `#j`); and the step at `#j` is a `coerce` when `t` is no transparent application.
-The `KD t` in the state at `#j` is the premise of that `coerce`, and the reduction adds it only
-with it: for a `KD` in a state, `t` is an application of a non-transparent head
-(`nonTransparentHead`).  The `KU` and the `KD` are of `t` as recorded, or of patterns that are
+comes after the `KD t` concluded at `#i` (`#i < #j`), and the step at `#j` is a `coerce` when `t`
+is no transparent application; or, for a `KD t` in the state at `#i` and `t` an application of a
+non-transparent head (`nonTransparentHead`), the step at `#j` is a `coerce`, whose premise is
+`KD t` in the state at `#j`.  The `KU` and the `KD` are of `t` as recorded, or of patterns that are
 `t` after the context's definitions (`kdBeforeKuAfter`). -/
 def checkKdBeforeKuReduction (registry : GRuleRegistry Sig) (enabled : Bool)
     (heads : List (Sig.FunSym × Nat)) (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern)
@@ -420,8 +418,7 @@ def checkKdBeforeKuReduction (registry : GRuleRegistry Sig) (enabled : Bool)
         some [next.case (Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ctx]
       else if nonTransparentHead registry heads t &&
           ctx.expand.contains (.factInState (.KD t) i) then
-        some [next.case (Constraint.factInState (.KD t) j :: coerceAtSlot registry heads t j)
-          ctx]
+        some [next.case (coerceAtSlot registry heads t j) ctx]
       else kdBeforeKuAfter registry heads next ctx t i j
     else kdBeforeKuAfter registry heads next ctx t i j
   else none

@@ -652,8 +652,10 @@ theorem kdBeforeKu_noIrreducible {enabled : Bool} {heads : List (Sig.FunSym × N
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact AddsNoIrreducible.case (noIrreducible_cons.mpr ⟨by simp,
-    noIrreducible_coerceAtSlot _ _ _ _⟩)
+  all_goals exact AddsNoIrreducible.case (by
+    first
+    | exact noIrreducible_coerceAtSlot _ _ _ _
+    | exact noIrreducible_cons.mpr ⟨by simp, noIrreducible_coerceAtSlot _ _ _ _⟩)
 
 
 theorem substitute_noIrreducible {x : TermMetaId} {t : Sig.GTermPattern}

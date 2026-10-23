@@ -815,8 +815,10 @@ theorem kdBeforeKu_decided {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact
-    AddsDecided.case (decidedIn_cons.mpr ⟨by simp, decidedIn_coerceAtSlot _ _ _ _⟩)
+  all_goals exact AddsDecided.case (by
+    first
+    | exact decidedIn_coerceAtSlot _ _ _ _
+    | exact decidedIn_cons.mpr ⟨by simp, decidedIn_coerceAtSlot _ _ _ _⟩)
 
 
 theorem substitute_decided {x : TermMetaId} {t : Sig.GTermPattern} (hctx : DecidedIn T ctx)

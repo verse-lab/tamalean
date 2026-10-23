@@ -1337,8 +1337,7 @@ theorem kdBeforeKuAfter_wellFormed (hctx : WellFormed ctx) {heads : List (Sig.Fu
         coerceAtSlot_wellFormed registry heads ht j⟩)
     · split at h
       · cases h
-        exact AddsWellFormed.case (wellFormed_cons.mpr ⟨ht,
-          coerceAtSlot_wellFormed registry heads ht j⟩)
+        exact AddsWellFormed.case (coerceAtSlot_wellFormed registry heads ht j)
       · cases h
   · cases h
 
@@ -1357,8 +1356,7 @@ theorem kdBeforeKu_wellFormed (hctx : WellFormed ctx) {enabled : Bool}
           coerceAtSlot_wellFormed registry heads ht j⟩)
       · split at h
         · cases h
-          exact AddsWellFormed.case (wellFormed_cons.mpr ⟨ht,
-            coerceAtSlot_wellFormed registry heads ht j⟩)
+          exact AddsWellFormed.case (coerceAtSlot_wellFormed registry heads ht j)
         · exact kdBeforeKuAfter_wellFormed registry hctx h
     · exact kdBeforeKuAfter_wellFormed registry hctx h
   · cases h

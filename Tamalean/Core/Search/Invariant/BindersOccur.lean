@@ -852,7 +852,10 @@ theorem kdBeforeKu_binders {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact AddsBinders.case (bindersIn_cons.mpr ⟨by simp, bindersIn_coerceAtSlot _ _ _ _⟩)
+  all_goals exact AddsBinders.case (by
+    first
+    | exact bindersIn_coerceAtSlot _ _ _ _
+    | exact bindersIn_cons.mpr ⟨by simp, bindersIn_coerceAtSlot _ _ _ _⟩)
 
 
 theorem substitute_binders {x : TermMetaId} {t : Sig.GTermPattern} (hctx : BindersIn ctx)
