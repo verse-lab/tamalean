@@ -11,6 +11,7 @@ import Tamalean.Engine.Theory.GroundLayer
 import Tamalean.Engine.Proof.Sources.RegistrySources
 import Tamalean.Engine.Proof.Invariants.TheoryExposure
 import Tamalean.Engine.Tactics.RegistryRecord
+import Tamalean.Engine.Syntax.ProbeSymEq
 
 /-!
 # Embedded Tamarin frontend: `tamarin_theory … end`
@@ -811,7 +812,13 @@ def genSig (t : Tables) : String :=
   genClauses "actionArity" t.actOrder (fun c => toString (t.actArity.getD c 0)) ++ "\n" ++
   genClauses "persistent" t.factOrder (fun c => toString (t.factInfo.getD c (0, false)).2) ++ "\n" ++
   genClauses "factName" t.factOrder (fun c => c.quote) ++ "\n" ++
-  genClauses "actionName" t.actOrder (fun c => c.quote)
+  genClauses "actionName" t.actOrder (fun c => c.quote) ++ "\n" ++
+  -- PROBE (every-trace-speed): the symbols compared natively by the compiled search, where the
+  -- tactics set `tamalean.probe.nativeSymEq` (`Tamalean.Core.Probe.scalarDecEq`: `inferInstance`
+  -- for the kernel)
+  "  deqFun := Tamalean.Core.Probe.scalarDecEq inferInstance\n" ++
+  "  deqFact := Tamalean.Core.Probe.scalarDecEq inferInstance\n" ++
+  "  deqAction := Tamalean.Core.Probe.scalarDecEq inferInstance"
 
 def emitCmd (src : String) : CommandElabM Unit := do
   match Parser.runParserCategory (← getEnv) `command src "<tamarin_theory>" with

@@ -6,6 +6,7 @@ import Tamalean.Engine.Search.SearchGoals
 import Tamalean.Engine.Search.Elimination
 import Tamalean.Engine.Search.SolvedForm
 import Tamalean.Engine.Proof.Checker.LemmaReuse
+import Tamalean.Engine.Syntax.ProbeSymEq
 
 /-!
 # Interactive refutation tactics — the plan as a tactic language
@@ -124,6 +125,13 @@ no table, no graph source (unless a `using` clause names some). -/
 register_option tamalean.probe.timing : Bool := {
   defValue := false
   descr := "PROBE: log the search's and the closing's time of certify and certify_all_traces"
+}
+
+/-- PROBE (every-trace-speed, not for a PR): the compiled search compares the symbols of a
+generated signature natively (`Tamalean.Core.Probe.scalarDecEq`). -/
+register_option tamalean.probe.nativeSymEq : Bool := {
+  defValue := false
+  descr := "PROBE: the compiled search compares the symbols of a generated signature natively"
 }
 
 register_option tamalean.probe.allTraces : String := {
@@ -2098,6 +2106,93 @@ def certifyDataCheap (registry : GRuleRegistry Sig)
 
 end CheapReport
 
+/-! ### PROBE (every-trace-speed, not for a PR): the budget of open leaves below a table case
+
+Below an attacker move by the rules or a chain (`Search.rawMove`) the search's cases share a
+budget of `rawLeafBound` open leaves, past which it explores a case by the steps that cost no
+fuel only.  A `solveAction` on a `KU` that a table or a graph source answers is no such move, so
+a failing search below it runs every branch to the end of its fuel.  This variant opens the
+budget below such a move too.  A search that succeeds leaves no open leaf and spends no budget,
+so every plan is the one the search finds without it; only a failing search explores less. -/
+
+register_option tamalean.probe.tableBudget : Bool := {
+  defValue := false
+  descr := "PROBE: below a solveAction on a KU the search's cases share the budget of open \
+    leaves of a raw attacker move"
+}
+
+/-- A move that opens the budget: `Search.rawMove`, or `solveAction` on a `KU`. -/
+def budgetMove (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (ctx : Ctx Sig) (next : Supply) (r : Reduction Sig) : Bool :=
+  Search.rawMove registry refs ctx next r || match r with
+    | .solveAction _ (.KU _) => true
+    | _ => false
+
+mutual
+/-- `Search.goGreedyBudget`, with the budget opened at `budgetMove`. -/
+partial def goBudgetV (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (budget : Option Nat) (fuel : Nat) (next : Supply) (ctx : Ctx Sig)
+    (memo : Search.Memo Sig) :
+    Except (List (Search.OpenLeaf Sig)) (Plan Sig) × Option Nat :=
+  match Search.searchStep registry refs D next ctx memo with
+  | .closes plan => (.ok plan, budget)
+  | .stuck => (.error [{ next, ctx, memo, fuelOut := false }], budget.map (· - 1))
+  | .move r cases =>
+      match Search.fuelAfter (memo.freeStep registry ctx r) fuel with
+      | none =>
+          (.error [{ next, ctx, memo, fuelOut := true, unexplored := budget == some 0 }],
+            budget.map (· - 1))
+      | some fuel' =>
+          let inner := if budget.isNone && budgetMove registry refs ctx next r then
+              some Search.rawLeafBound else budget
+          let res := goCasesV registry refs D inner fuel'
+            (Search.Memo.step registry refs ctx memo r next)
+            (SolvedForm.caseExplanations registry refs next ctx r) cases
+          (Search.stepResult registry refs D next ctx r cases.length res.1,
+            if budget.isNone then none else res.2)
+
+/-- `Search.goGreedyCases`, for `goBudgetV`. -/
+partial def goCasesV (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (budget : Option Nat) (fuel : Nat) (memo : Search.Memo Sig)
+    (anns : List (Option (SolvedForm.Explanation Sig))) :
+    List (Supply × Ctx Sig) →
+      List (Except (List (Search.OpenLeaf Sig)) (Plan Sig)) × Option Nat
+  | [] => ([], budget)
+  | c :: cs =>
+      let res := goBudgetV registry refs D budget (Search.caseFuel budget fuel) c.1 c.2
+        (memo.withCase anns.head?.join)
+      let rest := goCasesV registry refs D res.2 fuel memo anns.tail cs
+      (res.1 :: rest.1, rest.2)
+end
+
+/-- **`Search.certifyData` with the budget below a table case** (`goBudgetV`), and the report of
+`certifyDataCheap` where `cheap`. -/
+def certifyDataBudget (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig)
+    (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
+    (raise : String) (want : Option (Search.Wanted Sig)) (probablyFalse : List String)
+    (cheap : Bool) : Search.CertifyD :=
+  match want with
+  | some _ => Search.certifyData registry refs D lemmas fuel ctx raise want probablyFalse
+  | none =>
+  match (goBudgetV registry refs D none fuel (Supply.ofCtx ctx) ctx {}).1 with
+  | .ok plan =>
+      match Search.leafPlanData registry refs D ctx plan with
+      | .ok d => .plan d
+      | .error e => .failure s!"the synthesized plan: {e}"
+  | .error leaves =>
+      let seeded := ReusableLemma.seededFormulas lemmas ctx
+      let f? := if cheap then pickFailureCheap registry refs D seeded leaves
+        else Search.pickFailure registry refs D seeded leaves
+      match f? with
+      | some f =>
+          let solved := match f.deadEnd with
+            | .solved | .stuck => probablyFalse
+            | _ => []
+          .failure (f.render registry D (some (fuel, raise)) solved)
+      | none => .failure "the search failed without an open leaf"
+
+
 private unsafe def evalProbePhasesImpl (e : Expr) : MetaM String := do
   let act ← evalExpr (IO String) (mkApp (mkConst ``IO) (mkConst ``String)) e
   act
@@ -2384,6 +2479,8 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let raise := toExpr s!"`{tacticName} {fuel * 2}`"
     let want ← wantedE sig (attack?.map fun (ψ, over) => (ψ, over.builtinCriteria?, "attack"))
     let probablyFalse := if overEveryTrace then [Search.noTraceNote] else noAttackNote
+    -- PROBE (every-trace-speed): native symbol equality, as the option says
+    Tamalean.Core.Probe.probeNativeSymEq.set (tamalean.probe.nativeSymEq.get (← getOptions))
     -- PROBE (every-trace-speed): the phases of the search and its report, timed
     if tamalean.probe.phases.get (← getOptions) then
       let txt ← evalProbePhases (← mkAppM ``probePhases
@@ -2392,11 +2489,16 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
       logInfo s!"PROBE phases of {tacticName}:\n{txt}\n{mirror}"
     -- the plan comes with an explicit leaf for every case, hinted
     let tProbe ← IO.monoMsNow
-    let certifyFn := if tamalean.probe.cheapReport.get (← getOptions) then ``certifyDataCheap
-      else ``Search.certifyData
-    let answer ← profileitM Exception "tamalean search" (← getOptions) <| evalCertify
-        (← mkAppM certifyFn
-          #[registry, refsExpr, D, lemmasExpr, fuelE, ctx, raise, want, toExpr probablyFalse])
+    let cheap := tamalean.probe.cheapReport.get (← getOptions)
+    let certifyE ← if tamalean.probe.tableBudget.get (← getOptions) then
+        mkAppM ``certifyDataBudget
+          #[registry, refsExpr, D, lemmasExpr, fuelE, ctx, raise, want, toExpr probablyFalse,
+            toExpr cheap]
+      else
+        let fn := if cheap then ``certifyDataCheap else ``Search.certifyData
+        mkAppM fn #[registry, refsExpr, D, lemmasExpr, fuelE, ctx, raise, want,
+          toExpr probablyFalse]
+    let answer ← profileitM Exception "tamalean search" (← getOptions) <| evalCertify certifyE
     if tamalean.probe.timing.get (← getOptions) then
       let kind := match answer with
         | .plan _ => "plan" | .trace .. => "trace" | .failure _ => "failure"

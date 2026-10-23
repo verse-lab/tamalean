@@ -1,6 +1,7 @@
 import Tamalean.Engine.Frontend.DSL
 import Tamalean.Engine.Frontend.TamarinFile
 import Tamalean.Engine.Frontend.TamarinFrontend
+import Tamalean.Engine.Syntax.ProbeSymEq
 import Tamalean.Engine.FullAttacker.RenamingInvariance
 import Tamalean.Engine.ModuloE.Equations
 import Tamalean.Engine.NonRedundant.GuardedInvariance
