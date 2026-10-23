@@ -479,19 +479,19 @@ fact schema of any kind (`KU`, `KD`, or a protocol fact). The convenience
 
 ### 1.4 Refinements are used only by fact-producer reductions
 
-Refinement lists are threaded through `checkReduction`, `checkPlan`, their
-soundness theorems, and the `using refs` clause of every tactic that resolves
-sources (`check plan using refs`, `certify using refs`, …). A `producer F`
-reduction first tries the selected AND--OR refinement and
-otherwise branches over `(registry.resolveSources refs F).rules`. Every tactic
-reads the registry's graph sources and source tables (below); a `using` clause
-adds handwritten refinements in front of them, and without one there are none:
-no tactic reads a registry's `DefaultSources` or `DefaultSourcesUnderCriteria`
-any more, and the frontend registers neither. The refinements are data; a
-tactic that closes a goal also needs their certificate, an instance of
-`CertifiedSources` for the list, or, for sources that only the model's criteria
-make sound, of `CertifiedSourcesOn criteria.NonRedundant` (§1.3), also part by
-part of an appended list; `certify_all_traces` refuses the second kind. The two
+Refinement lists are threaded through `checkReduction`, `checkPlan` and their
+soundness theorems. A `producer F` reduction first tries the selected AND--OR
+refinement and otherwise branches over `(registry.resolveSources refs F).rules`.
+No tactic passes a refinement any more: every tactic passes the empty list and
+reads the registry's graph sources and source tables (below), and a `using S`
+clause names handwritten graph sources (`List GraphSource`), which the tactics
+read in front of them. No tactic reads a registry's `DefaultSources` or
+`DefaultSourcesUnderCriteria`, and the frontend registers neither. A tactic that
+closes a goal also needs the certificate of the graph sources of its `using`
+clause: an instance of `CertifiedGraphSources` for the list, or, for sources
+that only the model's criteria make sound, of `CertifiedGraphSourcesOn
+criteria.NonRedundant`, also part by part of an appended list;
+`certify_all_traces` refuses the second kind and names them. The refinement
 classes and the families derived from a registry (`RegistrySources.lean`, §3)
 remain, but only tests read the families, and they register them with
 `derived_families` (`Test/Sources/DerivedFamilies.lean`).
@@ -621,8 +621,7 @@ imprecise.
 - source-chain simplification;
 - removal of impossible sources using sorts, freshness, or side conditions.
 
-The derived refinements of §3 do part of this; they are supplied as refinement
-lists (`using`). Any narrower result must carry a coverage proof.
+The derived refinements of §3 do part of this; only tests read them. Any narrower result must carry a coverage proof.
 
 **Source tables.** Tamarin precomputes its sources by solving a goal once on an
 empty constraint system. The counterpart here is a table of checked plans
@@ -1100,8 +1099,8 @@ with their covering certificate (`emitExposureSources`; for a model with ground
 equations, of `baseRegistry`, the model without them, since the carrier's laws
 are stated for the builtin with destructor equations), and registers them as
 the model's graph source where its carrier collapses no constructor to a name
-(`FreshSafeOnConstructors`); elsewhere the model has no source, and a `using`
-clause can name the refinement (`<registry>_exposureSource`). They answer one query: the `KU` of a
+(`FreshSafeOnConstructors`); elsewhere the model has no source, and a test can
+read the refinement (`<registry>_exposureSource`). They answer one query: the `KU` of a
 fresh name that a protocol rule drew has one case per output through which
 the name can reach the attacker, and none when there is no such output.
 
@@ -2530,11 +2529,14 @@ Limitations:
     the solved check, and the leaf is reported as unverifiable;
   - **over an equational builtin, one attack and two witnesses so far.** A
     model with a builtin
-    has no derived sources. `certify` finds Tamarin's attack on the xor
+    has no derived sources. `certify` found Tamarin's attack on the xor
     pair-gap model (`Tamalean/Test/Attacker/XorGap.lean`: the attacker receives
     `<~s, ~t> ⊕ ~m` and `~m`, cancels and projects; 11 steps, which the kernel
     checks modulo xor in about 40 ms), from the extracted cases of that model's
-    source (§3). The rule has three `Fr` premises and two outputs, so its
+    source as source refinements (§3). Over the same source as a graph source,
+    which is what the tactics read, it runs out of fuel instead, restating a
+    `KU` along an equation between sums; the attack is expected back once the
+    search handles xor as Tamarin does. The rule has three `Fr` premises and two outputs, so its
     instances at one step are among those the search leaves two and the
     construction takes for one. The search takes about 0.3 s there, with 55
     open leaves: for an attack on an all-traces lemma it explores every branch
@@ -3138,10 +3140,10 @@ in a state at a slot where the leaf observes no sending (`K`)
 is a premise of a node at its slot, or is at a slot that no constraint mentions
 but facts in a state, orderings and statements that no step lies between two
 slots (a formula mentions its free slots), which is in a class of its own
-(`SearchReachable.factsPlaced`, in `Tamalean/Core/Search/QuietSlots.lean`). The `KD` that `kdBeforeKu` places in
-the state at the slot of a logged `KU` is such a premise: the checker adds it
-only with the `coerce` there, as Tamarin adds the `coerce` node of a `KU` with
-its `KD` premise (`kdBeforeKu_case_placed`). The search instantiates a universal
+(`SearchReachable.factsPlaced`, in `Tamalean/Core/Search/QuietSlots.lean`). The ordering of a `KD` in a
+state before a logged `KU` adds the `coerce` at the slot of the `KU`, whose `KD`
+premise is such a premise, as Tamarin adds the `coerce` node of a `KU` with its
+`KD` premise (`kdBeforeKu_case_placed`). The search instantiates a universal
 only at the slots of observations, and no other move of it merges such a slot
 or adds a node there. A fact solved only by a source case without a derivation is
 proved never to occur (`leafFailure_ne_inexact`: the leaf's certificate is
