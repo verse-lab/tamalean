@@ -419,14 +419,6 @@ use its `DefaultSources` as they are.  The frontend registers none. -/
 class DefaultSourcesUnderCriteria (registry : GRuleRegistry Sig) where
   sources : List (SourceRefinement registry)
 
-/-- **Why a model has no default sources**: the `tamarin_theory` frontend registers this for
-every registry it gives no `DefaultSources`, with the reason (an equational builtin with
-cancellation, a layer of ground equations, or the registry checks that fail).  `certify` adds it
-to a report that stops for want of a source when it ran on the raw sources alone.  It is
-diagnostic text: nothing reads it for a proof. -/
-class SourcesDiagnostic (registry : GRuleRegistry Sig) where
-  why : String
-
 /-!
 Refinements are most natural to *state* over **terms** — "the intruder can
 construct an instance of `t` only via these ingredients" — even though the engine
