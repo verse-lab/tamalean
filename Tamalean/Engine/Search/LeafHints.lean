@@ -279,15 +279,12 @@ def substituteRun : Plan Sig → Nat
   | _ => 0
 
 /-- **The reduction takes a source case or an entry of the source table** at `ctx`, whose supply is
-`next`: a `producer` or a `producerAt` whose cases are a source refinement's
-(`SolvedForm.annotatedBranches`), a `solveAction` whose cases are a graph source's or a table
-entry's (`graphActionCases?`, `tableSolveActionCases?`), or a `solvePremise` whose cases are a
-graph source's (`graphPremiseCases?`), as the plan checker takes them. -/
+`next`: a `solveAction` whose cases are a graph source's or a table entry's
+(`graphActionCases?`, `tableSolveActionCases?`), or a `solvePremise` whose cases are a graph
+source's (`graphPremiseCases?`), as the plan checker takes them. -/
 def usesSource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
+    (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) : Reduction Sig → Bool
-  | r@(.producer _) | r@(.producerAt _ _) =>
-      (SolvedForm.annotatedBranches registry refs next ctx r).isSome
   | .solveAction s A => (graphActionCases? registry D.graphSources next ctx s A).isSome
       || (tableSolveActionCases? registry D.table next ctx s A).isSome
   | .solvePremise t l => (graphPremiseCases? registry D.graphSources next ctx t l).isSome
@@ -341,7 +338,7 @@ more node of its kind, and, where it takes a source case or a table entry (`uses
 `substitute` steps at the head of its sub-plans (`substituteRun`), which apply the case's
 equations as a substitution would.  `usesSource` is computed only where there are some. -/
 def LeafAcc.tally (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (acc : LeafAcc Sig)
+    (D : CriteriaData Sig) (acc : LeafAcc Sig)
     (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) (cases : List (Plan Sig)) :
     LeafAcc Sig :=
   let tag := reductionTag r
@@ -352,7 +349,7 @@ def LeafAcc.tally (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   { acc with
     kinds := kinds
     afterSource := acc.afterSource +
-      if run != 0 && usesSource registry refs D next ctx r then run else 0 }
+      if run != 0 && usesSource registry D next ctx r then run else 0 }
 
 /-- The leaves hinted to Lean's context, in order, each with the test that judged it closed: those
 the tactics state as obligations. -/
@@ -379,7 +376,7 @@ def leafPlanOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement reg
   | .reduce r cases => do
       let ctxs ← checkReductionFromG registry refs D next ctx r
       let (subs, acc) ← leafPlanOfList registry refs D openLeaves acc ctxs cases
-      some (.reduce r subs, acc.tally registry refs D next ctx r cases)
+      some (.reduce r subs, acc.tally registry D next ctx r cases)
 termination_by p => (sizeOf p, 0)
 /-- Companion of `leafPlanOf`: the cases of a reduction, with the sub-plans of those that are
 not closed at once. -/

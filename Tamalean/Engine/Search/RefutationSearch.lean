@@ -50,21 +50,11 @@ The solver contributes only *choice*:
   simplifier does (`enforceNodeUniqueness`, N5↑ and N5↓), and the logged `KU` of the younger slot
   is solved by the older one's; a logged `KU` of a message whose `KD` the context has elsewhere is
   ordered after it and solved by a `coerce` (`kdBeforeKuMoves`), as Tamarin's simplifier orders
-  them (`exploitUniqueMsgOrder`, N6), and where a step of the context concludes the `KD`, the
-  `KU` of that message which the context has in a state, or needs for a received message, is
-  logged for it first (`orderLogMoves`); then a logged `KU` of an application of a transparent
+  them (`exploitUniqueMsgOrder`, N6); then a logged `KU` of an application of a transparent
   constructor the model's criteria split (`CriteriaData.transparent`), a pair say, is split into
   its components' `KU`, and a logged `KU` of a union (`CriteriaData.unions`) into its elements'
   (`eagerSplitMoves`), as Tamarin's `insertAction` does, and neither it nor a reachable `KU` of
   such a term is ever solved as a goal;
-* **restating a fact along an equation** (`rewriteFactMoves`): where the search does not
-  substitute a definition (a sorted metavariable defined as an application, or a search without
-  eager substitution, for measurements), the context keeps the equation and the facts recorded under its metavariable, so
-  a fact in a state is restated under the term the equation defines the metavariable as, and
-  the chase works on that term (`KU(?m)` as `KU(exp('g', ~x))`, which the source refinements
-  match).  A fact the path has explained, one
-  it chased or a premise that an edge of the context ends at (`Memo.explained`), is not
-  restated: the copy would be the premise the fact already is, and would be chased again;
 * **moves for a leaf that is not yet a trace** (`completionMoves`), tried only where no other
   move is accepted: an equation solved on its substituted sides, an action observed at a step
   that is none of its instance's, a negated ordering left open, and an occurrence of a fact
@@ -487,8 +477,8 @@ def factSkeleton (F : GFactPattern Sig) : GFactPattern Sig :=
   F.subst (fun _ => .metaVar ⟨0⟩)
 
 structure Memo (Sig : GProtocolSignature) where
-  /-- Exact `producer` facts already chased on this path.  Never chase the
-  identical fact twice — a pure-waste repeat. -/
+  /-- Exact facts already chased on this path (`solvePremise`).  Never chase the identical fact
+  twice — a pure-waste repeat. -/
   chased : List (GFactPattern Sig) := []
   /-- Formulas already decomposed / opened. -/
   opened : List (NNFFormula Sig) := []
@@ -497,8 +487,6 @@ structure Memo (Sig : GProtocolSignature) where
   residuals : List (NNFFormula Sig) := []
   /-- Instances already taken on this path. -/
   applied : List (NNFFormula Sig × Bindings Sig × List (TimeMetaId × TimeMetaId)) := []
-  /-- `KU t` facts at `#s` already logged on this path. -/
-  kuLogged : List (Sig.GTermPattern × TimeMetaId) := []
   /-- Constraints that instances added, and the steps on them added: moves on these rank after
   the goal's own. -/
   derived : List (Constraint Sig) := []
@@ -508,14 +496,11 @@ structure Memo (Sig : GProtocolSignature) where
   derivedSlots : List TimeMetaId := []
   /-- Instances taken whose matched slots were all such slots. -/
   chainCount : Nat := 0
-  /-- Chases of last-resort schemas taken on this path (`lastResortBound`). -/
-  lastResortChases : Nat := 0
   /-- Chases of `KU` facts no source abstracts, by the rules, taken on this path
   (`rawChaseBound`). -/
   rawChases : Nat := 0
-  /-- The occurrences `F` at `#s` whose producer this path chased: by `producer F`, at the
-  frontmost occurrence of `F`, by `producerAt F s`, or by `solvePremise` at a position of the
-  node at `#s`.  The search chases such an occurrence again only in its last tier
+  /-- The occurrences `F` at `#s` whose producer this path chased, by `solvePremise` at a position
+  of the node at `#s`.  The search chases such an occurrence again only in its last tier
   (`supplyMoves`), and solves an open premise position whatever this records
   (`producerAtMoves`). -/
   chasedAt : List (GFactPattern Sig × TimeMetaId) := []
@@ -561,29 +546,23 @@ tier (`backstopMoves`), which it consults only where no other tier offers a move
 fuel. -/
 def protoChaseBound : Nat := 3
 
-/-- Whether the search chases a reachable fact (`producer`), and if not, why.  The move
-generators filter by it (`premiseGate`, `lastResortGate`), and the goal table
-(`SearchGoals.openGoals`) reports it, so the two cannot disagree. -/
+/-- Whether the search chases a reachable fact, and if not, why.  The move generators filter by
+it (`premiseGate`), and the goal table (`SearchGoals.openGoals`) reports it, so the two cannot
+disagree. -/
 inductive PremiseGate where
   /-- It is chased. -/
   | chase
   /-- The identical fact was chased on this path already. -/
   | chased
   /-- The search chases the fact only where it accepts no other move.  This happens in two cases:
-  * the path has chased facts of the fact's shape `chaseBound` times, or, for a fact whose schema
-    is a last resort, it has chased `lastResortBound` facts through such schemas: the tier of
+  * the path has chased facts of the fact's shape `chaseBound` times: the tier of
     `deferredMoves` takes the chase;
   * the fact is a protocol state fact under a carrier whose constructors are not structural, and
     the path has chased facts of its shape `protoChaseBound` times: the last tier
     (`backstopMoves`) takes the chase. -/
   | deferred
-  /-- An attacker fact no source refinement abstracts in this context. -/
+  /-- An attacker fact: the rules and the chains solve it (`rawAttackerMove?`). -/
   | noSource
-  /-- Its schema asks to be chased last (`lastResortMoves`). -/
-  | lastResort
-  /-- A `KU` of a constructor application whose arguments are all message variables nothing
-  constrains, which `lastResortMoves` does not chase. -/
-  | trivial
   /-- A `KU` of an application of a transparent constructor, or of a union, the criteria split:
   its components' `KU` are logged instead (`eagerSplitMoves`), as Tamarin never solves it
   (`openGoals`). -/
@@ -641,7 +620,7 @@ def Memo.chainLink (memo : Memo Sig) (ρ : List (TimeMetaId × TimeMetaId)) : Bo
 /-- **The memo under a substitution**: what the path's bookkeeping says, said of the context
 with `?x` replaced by `t` (`Reduction.substitute`).  Every pattern it records is replaced as the
 checker replaces it in the context (`Constraint.substitute`, `substFormula`): a fact this path
-has chased, an occurrence it has chased, a `KU` it has logged, a formula it has opened, an
+has chased, an occurrence it has chased, a formula it has opened, an
 instance it has taken (its formula and what its binders are bound to), what instances added,
 the explanations its source cases gave.  So
 what the path has explained stays explained under the new spelling, and gets no second chase.
@@ -651,14 +630,12 @@ def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (m
     Memo Sig :=
   let θ := substAt x t
   let fml := substFormula x t
-  let term := fun (p : Sig.GTermPattern × TimeMetaId) => (p.1.subst θ, p.2)
   { memo with
     substitutions := memo.substitutions + 1
     chased := memo.chased.map (·.subst θ)
     opened := memo.opened.map fml
     residuals := memo.residuals.map fml
     applied := memo.applied.map fun (φ, σ, ρ) => (fml φ, σ.map fun (m, p) => (m, p.subst θ), ρ)
-    kuLogged := memo.kuLogged.map term
     derived := memo.derived.map (Constraint.substitute T x t)
     chasedAt := memo.chasedAt.map fun (F, s) => (F.subst θ, s)
     explanations := memo.explanations.map (·.substitute x t)
@@ -676,14 +653,12 @@ explained stays explained under the new spelling, as under a substitution
 def Memo.replaceP (p q : Sig.GTermPattern) (memo : Memo Sig) : Memo Sig :=
   let rp := fun (t : Sig.GTermPattern) => t.replaceP p q
   let fml := replaceFormula p q
-  let term := fun (e : Sig.GTermPattern × TimeMetaId) => (rp e.1, e.2)
   { memo with
     normalizations := memo.normalizations + 1
     chased := memo.chased.map (·.replaceP p q)
     opened := memo.opened.map fml
     residuals := memo.residuals.map fml
     applied := memo.applied.map fun (φ, σ, ρ) => (fml φ, σ.map fun (m, t) => (m, rp t), ρ)
-    kuLogged := memo.kuLogged.map term
     derived := memo.derived.map (Constraint.replaceP p q)
     chasedAt := memo.chasedAt.map fun (F, s) => (F.replaceP p q, s)
     explanations := memo.explanations.map (·.replaceP p q)
@@ -691,14 +666,6 @@ def Memo.replaceP (p q : Sig.GTermPattern) (memo : Memo Sig) : Memo Sig :=
 
 def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (memo : Memo Sig) : Reduction Sig → Memo Sig
-  | .producer F =>
-      { memo with
-        chased := F :: memo.chased
-        chasedAt := match consumedSlot? F (readCtx ctx) with
-          | some s => (F, s) :: memo.chasedAt
-          | none => memo.chasedAt }
-  | .producerAt F s =>
-      { memo with chased := F :: memo.chased, chasedAt := (F, s) :: memo.chasedAt }
   | .solvePremise t l =>
       match ((nodesAt ctx t).head?).bind (·.premise? l) with
       | some F => { memo with chased := F :: memo.chased, chasedAt := (F, t) :: memo.chasedAt }
@@ -716,19 +683,10 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Si
         applied := (φ, σ, ρ) :: memo.applied
         residuals := added ++ memo.residuals
         chainCount := if derived then memo.chainCount + 1 else memo.chainCount }
-  | .kuLog t s => { memo with kuLogged := (t, s) :: memo.kuLogged }
   | .variants l r => { memo with variantSplit := (l, r) :: memo.variantSplit }
   | .substitute x t => memo.substitute registry.theory x t
   | .normalize p q => memo.replaceP p q
   | _ => memo
-
-/-- **The facts the path has explained**: those it chased (`Memo.chased`), and the premises of
-the context's nodes that an edge of the context ends at.  The search does not restate such a
-fact along an equation (`rewriteFactMoves`). -/
-def Memo.explained (memo : Memo Sig) (ctx : Ctx Sig) : List (GFactPattern Sig) :=
-  memo.chased ++ ctx.filterMap fun c => match c with
-    | .edge _ _ t l => ((nodesAt ctx t).head?).bind (·.premise? l)
-    | _ => none
 
 /-- Is an observation of `A` one that an instance led to? -/
 def Memo.derivedObs (memo : Memo Sig) (A : GActionPattern Sig) : Bool :=
@@ -746,21 +704,11 @@ def Memo.derivedFact (memo : Memo Sig) (F : GFactPattern Sig) : Bool :=
 def Memo.derivedTarget (memo : Memo Sig) (ctx : Ctx Sig) : Reduction Sig → Bool
   | .solveAction _ A =>
       memo.derivedObs A
-  | .producer F | .producerAt F _ | .rewriteFact F _ _ => memo.derivedFact F
   | .solvePremise t l =>
       match ((nodesAt ctx t).head?).bind (·.premise? l) with
       | some F => memo.derivedFact F
       | none => false
-  | .kuFact t _ => memo.derivedObs (.KU t)
   | _ => false
-
-/-- Does the schema that resolves `F` (the first whose pattern matches, as in
-`GRuleRegistry.resolveSources`) ask to be chased last (`SourceRefinement.lastResort`)? -/
-def chasedLast {registry : GRuleRegistry Sig} (refs : List (SourceRefinement registry))
-    (F : GFactPattern Sig) : Bool :=
-  match refs.find? (fun r => (matchFactPat r.pattern F []).isSome) with
-  | some r => r.lastResort
-  | none => false
 
 /-- **A source of the data applies to the logged `KU t` at `s`**: an entry of the source table
 (`tableSolveActionCases?`) or a graph source (`graphActionCases?`), whose cases `solveAction`
@@ -772,37 +720,25 @@ def sourceApplies (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     || (graphActionCases? registry D.graphSources next ctx s (.KU t)).isSome
 
 /-- Record the move `r` taken at `ctx`, whose supply is `next`, with the data `D`: the per-path
-bookkeeping, and, when `r` is an instance (or the `kuLog` one needs, or the opening of its
-residual) or works on what one led to, what it adds counts as derived from instances too.  The
-origin of a logged `KU` that no source of the data solves (`sourceApplies`), at a slot without a
-rule, is a chase by the rules (`Memo.rawChases`), as a `producer` of a `KU` no refinement engages
-for is. -/
+bookkeeping, and, when `r` is an instance (or the opening of its residual) or works on what one
+led to, what it adds counts as derived from instances too.  The origin of a logged `KU` that no
+source of the data solves (`sourceApplies`), at a slot without a rule, is a chase by the rules
+(`Memo.rawChases`). -/
 def Memo.update (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig)
     (next : Supply := Supply.ofCtx ctx) : Memo Sig :=
   let memo' := memo.updateBase registry next ctx r
   let memo' := match r with
-    | .instantiate _ _ _ | .kuLog _ _ | .decomposeTermEq _ _
+    | .instantiate _ _ _ | .decomposeTermEq _ _
     | .rewriteObserved _ _ _ =>
         { memo' with saturationSteps := memo'.saturationSteps + 1 }
-    | .producer F | .producerAt F _ =>
-        let memo' := if chasedLast refs F && (match r with | .producer _ => true | _ => false)
-          then { memo' with lastResortChases := memo'.lastResortChases + 1 } else memo'
-        -- a `KU` no refinement engages for, chased by the rules (`rawAttackerMoves`)
-        match F with
-        | .KU _ =>
-            let refined := match (registry.resolveSources refs F).refined with
-              | some rs => (rs.alternatives next (readCtx ctx)).isSome
-              | none => false
-            if refined then memo' else { memo' with rawChases := memo'.rawChases + 1 }
-        | _ => memo'
     -- a logged `KU` solved by the rules (`rawAttackerMoves`)
     | .solveAction s (.KU t) =>
         if hasRuleAt (readCtx ctx) s || sourceApplies registry D next ctx s t then memo'
         else { memo' with rawChases := memo'.rawChases + 1 }
     | _ => memo'
   let instanceStep := match r with
-    | .instantiate _ _ _ | .kuLog _ _ => true
+    | .instantiate _ _ _ => true
     | .decomposeFormula φ | .openExistsAction φ | .openExistsFormula φ | .openExistsMsg φ =>
         memo.residuals.contains φ
     | _ => false
@@ -866,9 +802,9 @@ Over non-redundant traces, a model's criteria may name transparent constructors 
 `KU` the checker splits into the components' `KU` (`Reduction.kuImplicit`), a pair's say, and
 union symbols whose logged `KU` it splits into the elements' (the same reduction, at a union:
 `checkKuUnionReduction`).  As Tamarin's `insertAction` (`Theory/Constraint/Solver/Reduction.hs`)
-does, the search splits such a `KU` as soon as it appears, before any other move, and a
-reachable `KU` of such a term is logged first (`kuLog`), so that it is split too.  Neither is
-ever solved as a goal: Tamarin's `openGoals` (`Goals.hs`) never offers the `KU` of a pair or of
+does, the search splits such a `KU` as soon as it appears, before any other move: a node's `KU`
+premise is logged when the node is added (`withExploit`), so it is split too.  Neither is ever
+solved as a goal: Tamarin's `openGoals` (`Goals.hs`) never offers the `KU` of a pair or of
 a union ("handled by `insertAction`").
 
 A `KU` is of such a term when its pattern is one after the context's definitions: `KU(?x)` with
@@ -1031,27 +967,9 @@ def mergeMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
     else []
   ku ++ kd
 
-/-- **The logging moves of the merges**: `kuLog t s` for every reachable `KU t` at `#s` that is
-not logged before `#s`, when the context logs `KU` of the same term after its definitions and the
-criteria merge logged `KU`.  Tamarin
-inserts the `KU` action of a `KU` premise as soon as the premise appears (the constraint rule
-DG2_{2,u}, `exploitPrem` in `Theory/Constraint/Solver/Reduction.hs`), so that its simplifier
-merges it with the other logging (N5↑); the search logs the premise when that merge follows,
-which `mergeMoves` then makes. -/
-def mergeLogMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
-  let ctx := readCtx ctx
-  if !D.kuUnique || v.logged.isEmpty then [] else
-  (factInStateList ctx).filterMap fun (F, s) => match F with
-    | .KU t =>
-        let r := v.res t
-        if v.logged.any (·.1 == r) && !kuLoggedBefore ctx v.logged r s then some (.kuLog t s)
-        else none
-    | _ => none
-
 /-- **The eager splitting moves**: `kuImplicit` on every logged `KU` the criteria split and that
 is not split yet (a union: on the elements it has in this context), nor merged into an older
-one, then `kuLog` on every reachable `KU` of such a term that is not logged yet.  A logged `KU`
+one.  A logged `KU`
 is split under its pattern as recorded when that is an application, and under what the context's
 definitions resolve it to otherwise; a union also under the resolved pattern when that has more
 elements (`unionSplitPattern`). -/
@@ -1059,7 +977,7 @@ def eagerSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
     (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
   let ctx := readCtx ctx
   if D.transparent.isEmpty && D.unions.isEmpty then [] else
-  let splits := v.logged.filterMap fun (r, t, j) =>
+  v.logged.filterMap fun (r, t, j) =>
     let u := match t with
       | .func _ _ => t
       | _ => r
@@ -1073,14 +991,6 @@ def eagerSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
         some (.kuImplicit u j)
       else none
     else none
-  let logs := (factInStateList ctx).filterMap fun (F, s) => match F with
-    | .KU t =>
-        let r := v.res t
-        if (transparentApp registry D r || unionApp D r) && !kuLoggedBefore ctx v.logged r s then
-          some (.kuLog t s)
-        else none
-    | _ => none
-  splits ++ logs
 
 /-- **The ordering moves** (deconstruction before construction): `kdBeforeKu t i j` for every
 logged `KU` at `#j` and every `KD` of the same term after the context's definitions that the
@@ -1090,8 +1000,8 @@ evidence enables it, unless the context already has what the move adds.
 * For a `KD` in a state, the term is an application the evidence says is no transparent one
   (`nonTransparentHead`).  The step at `#j` is then a `coerce`, as on Tamarin's normal
   dependency graphs (N6), where a node concluding `KD m` comes before the node with the action
-  `KU m`, which is a `coerce`; the `KD` the case puts in the state at `#j` is its premise.  The
-  checker puts a `KD` in a state only so, with its `coerce`.
+  `KU m`, which is a `coerce`: the case puts the `coerce` at `#j`, whose premise is the `KD` in
+  the state there.
 * For a `KD` that a step concludes, the term is any: a message variable too, for which the move
   adds the order of the two steps and nothing else.  Tamarin orders every node with a `KD m`
   conclusion before the node with the action `KU m`, whatever `m` is (`exploitUniqueMsgOrder`),
@@ -1107,8 +1017,7 @@ otherwise.
 
 **The checker reads the facts as recorded first** (`checkKdBeforeKuReduction`): a `KU u` at `#j`
 and a `KD u` in the state at `#i`, both under the move's pattern `u`, a term of a `coerce`, give
-it the `KD` in the state at `#j`, before it looks for a conclusion `KD` at `#i` after the
-definitions.  Where the move means the order after a conclusion that the context records at
+it the `coerce` at `#j`, before it looks for a conclusion `KD` at `#i` after the definitions.  Where the move means the order after a conclusion that the context records at
 `#i` under another pattern only, it is proposed under that pattern (`misread`), so that the
 checker adds the order (for a term of no `coerce` it adds the order under either pattern); and
 for a term of a `coerce`, only where the step at `#j` is a `coerce` already, since otherwise the
@@ -1139,7 +1048,7 @@ def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
     let coerced := ctx.contains (.ruleAt (AttackerRules.coerce Sig) j)
     kds.filterMap fun (r', t', i, inState) =>
       if r' != r || i == j then none else
-      -- what the move adds is there: the `coerce`, and the `KD` in the state at `#j` or the order
+      -- what the move adds is there: the `coerce`, with its `KD` in the state at `#j`, or the order
       let done := coerced &&
         (if inState then kds.any fun (r'', _, i', st) => st && i' == j && r'' == r
           else ctx.contains (Constraint.ltIdx i j))
@@ -1147,33 +1056,6 @@ def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
       else
         let u := if t' == t && nonTransparentHead registry D.transparent t then t else r
         some (.kdBeforeKu (if !inState && coerced && misread u i j then t' else u) i j)
-
-/-- **The logging moves of the ordering**: for a message whose `KD` a step of the context
-concludes (a recorded conclusion, after the context's definitions), `kuLog t s` for every
-reachable `KU t` of it at `#s` that is not logged before `#s`.  The ordering (`kdBeforeKuMoves`)
-then reads the logged `KU`.
-
-Tamarin has the `KU` action of a `KU` premise, and the sending node of an `In` premise with its
-`KU` action, as soon as the premise appears (`exploitPrem`,
-`Theory/Constraint/Solver/Reduction.hs`), so its simplifier orders the node that concludes
-`KD m` before them at once (N6).  So does the checker for a node it adds (`withExploit`); the
-search logs a `KU` in a state when that ordering follows: for a message variable too, whose `KU`
-it never solves as a goal. -/
-def orderLogMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
-  let ctx := readCtx ctx
-  if !D.kdBeforeKu then [] else
-  -- the terms whose `KD` a step of the context concludes
-  let concluded := ctx.filterMap fun c => match c with
-    | .conclusionAt (.KD t) _ => some (v.res t)
-    | _ => none
-  if concluded.isEmpty then [] else
-  (factInStateList ctx).filterMap fun (F, s) => match F with
-    | .KU t =>
-        let r := v.res t
-        if concluded.contains r && !kuLoggedBefore ctx v.logged r s then some (.kuLog t s)
-        else none
-    | _ => none
 
 /-- The logged `KU t` at `#s` is solved without an origin of its own: the criteria split `t`, or
 merge the logging into an older one. -/
@@ -1183,8 +1065,7 @@ def kuSettled (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx S
   splitsKU registry D ctx t || kuMergedAway registry D ctx t s
 
 /-- **The eager moves over non-redundant traces**, in the order the search tries them: the
-merges, the loggings a merge needs, the orderings, the loggings an ordering needs, then the eager
-splits.  They read the context's `KU` after its definitions, which are computed once for all of
+merges, the orderings, then the eager splits.  They read the context's `KU` after its definitions, which are computed once for all of
 them; with the data of no criteria there is none. -/
 def eagerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     List (Reduction Sig) :=
@@ -1192,8 +1073,7 @@ def eagerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
   if !D.kuUnique && !D.kdUnique && !D.kdBeforeKu && D.transparent.isEmpty && D.unions.isEmpty
   then [] else
   let v := Resolved.of registry ctx
-  mergeMoves registry D ctx v ++ mergeLogMoves registry D ctx v ++
-    kdBeforeKuMoves registry D ctx v ++ orderLogMoves registry D ctx v ++
+  mergeMoves registry D ctx v ++ kdBeforeKuMoves registry D ctx v ++
     eagerSplitMoves registry D ctx v
 
 /-! ## The data a move supplies
@@ -1408,9 +1288,8 @@ reuse lemmas alike, at every step of every proof.  The search does the same with
 universal of the context — the negated goal's own, the seeded lemmas', and the ones instances
 leave — whether or not a lemma is seeded: at every node, before any other move, it applies the
 first new, useful instance (`saturationMove?`), matching the whole guard at once
-against the context's observations — also after substituting the context's definitions, and
-counting a reachable `KU t` that is not yet logged as an observation (it is logged first,
-`kuLog`) — and then its equations, whatever their order (`matchEqGuards`).  An `In t` premise
+against the context's observations — also after substituting the context's definitions — and
+then its equations, whatever their order (`matchEqGuards`).  An `In t` premise
 has its sending step already, with its `K t` and its `KU t` logged (`withExploit`).  Under a
 carrier with AC or rewrite equations, an observation is also matched modulo the theory, as
 Tamarin matches modulo AC on normal forms (`matchActModE`), when it does not match syntactically
@@ -1492,54 +1371,36 @@ def guardedOf (φ : NNFFormula Sig) : Option (Guarded Sig) :=
   if guards.isEmpty && eqs.isEmpty then none
   else if ugM.isEmpty && ugT.isEmpty then some ⟨xs, is, guards, eqs⟩ else none
 
-/-- Where an observation a guard can match comes from: the context, or a step still to be
-added, logging a reachable `KU t` at `#s` (`kuLog`). -/
-inductive ObsSrc (Sig : GProtocolSignature) where
-  | real
-  | ku (t : Sig.GTermPattern) (s : TimeMetaId)
-  deriving BEq
-
 /-- What a guard can match: every observed action, also after substituting the context's
-definitions, and every reachable `KU t` not yet logged.  (The sending step of an `In` premise,
-with its `K t` and its `KU t`, comes with the premise's node, `withExploit`.)  The flag marks the
-entries to match modulo the theory: one per observation, the one with the definitions
+definitions.  (A node's `KU` premise is logged with the node, and the sending step of an `In`
+premise, with its `K t` and its `KU t`, comes with the premise's node, `withExploit`.)  The flag
+marks the entries to match modulo the theory: one per observation, the one with the definitions
 substituted. -/
 def reuseObs (ctx : Ctx Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) :
-    List (GActionPattern Sig × TimeMetaId × ObsSrc Sig × Bool) :=
+    List (GActionPattern Sig × TimeMetaId × Bool) :=
   let ctx := readCtx ctx
   let obs := observedList ctx
-  let real := obs.flatMap fun (A, s) =>
+  obs.flatMap fun (A, s) =>
     let A' := resolveAct defs n A
-    if A' = A then [(A, s, ObsSrc.real, true)] else [(A, s, .real, false), (A', s, .real, true)]
-  let loggedKU := obs.filterMap fun (A, _) => match A with
-    | .KU t => some t
-    | _ => none
-  let virt := (factInStateList ctx).flatMap fun (F, s) => match F with
-    | .KU t =>
-        if loggedKU.contains t then [] else [(GActionPattern.KU t, s, ObsSrc.ku t s, true)]
-    | _ => []
-  real ++ virt
+    if A' = A then [(A, s, true)] else [(A, s, false), (A', s, true)]
 
-/-- The first match of the guards `gs`, extending `σ`/`ρ`, that `p` accepts; `virt` collects
-the observations still to be added that it uses.  An observation is matched syntactically, and,
-when that leads to no match of the whole guard and the observation has a normal form (computed
+/-- The first match of the guards `gs`, extending `σ`/`ρ`, that `p` accepts.  An observation is
+matched syntactically, and, when that leads to no match of the whole guard and the observation has a normal form (computed
 at first use), by `modE` against its normal form, skipping the matchers that `same` equates with
 the syntactic one already tried. -/
 def findGuardMatch {α : Type}
-    (obs : List (GActionPattern Sig × TimeMetaId × ObsSrc Sig ×
-      Option (Thunk (GActionPattern Sig))))
+    (obs : List (GActionPattern Sig × TimeMetaId × Option (Thunk (GActionPattern Sig))))
     (modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig))
     (same : Bindings Sig → Bindings Sig → Bool)
-    (p : Bindings Sig → List (TimeMetaId × TimeMetaId) → List (ObsSrc Sig) → Option α) :
+    (p : Bindings Sig → List (TimeMetaId × TimeMetaId) → Option α) :
     List (GActionPattern Sig × TimeMetaId) → Bindings Sig → List (TimeMetaId × TimeMetaId) →
-      List (ObsSrc Sig) → Option α
-  | [], σ, ρ, virt => p σ ρ virt
-  | (G, i) :: gs, σ, ρ, virt =>
-      obs.findSome? fun (A, s, src, An) =>
+      Option α
+  | [], σ, ρ => p σ ρ
+  | (G, i) :: gs, σ, ρ =>
+      obs.findSome? fun (A, s, An) =>
         if !G.sameHead A || !(ρ.all fun b => b.1 != i || b.2 == s) then none else
         let next := fun σ' =>
           findGuardMatch obs modE same p gs σ' (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ)
-            (match src with | .real => virt | _ => src :: virt)
         let syn := matchActionPat G A σ
         match syn.bind next with
         | some r => some r
@@ -1694,7 +1555,7 @@ def reuseChainBound : Nat := 2
 def freeSaturation : Nat := 16
 
 /-- **The saturation move**: the first new, useful instance of a guarded universal of the
-context, or the `kuLog` a match needs first.  Every guarded universal is a candidate, as
+context.  Every guarded universal is a candidate, as
 Tamarin's `S_∀` treats all of them: the negated goal's, the seeded lemmas', and the ones
 instances leave.  The search's last tier (`backstopMoves`) lifts two limits: with
 `chainBound := false` the instances past `reuseChainBound` are candidates too, and with
@@ -1718,9 +1579,6 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
   -- a universal guarded by equations alone needs no observation
   let anyCandidate := clauses.any (·.2.guards.isEmpty)
     || (observedList rc).any (fun (A, _) => candidate A)
-    || (factInStateList rc).any fun (F, _) => match F with
-      | .KU t => candidate (.KU t)
-      | _ => false
   if !anyCandidate then none else
   let defs := ctxDefs registry.theory rc
   let n := defs.length + 1
@@ -1729,8 +1587,8 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
   let T := registry.theory
   let modE := !T.constructorStructural
   let acs : Thunk (List Sig.FunSym) := Thunk.mk fun _ => acSymbols T
-  let obs := ((reuseObs rc defs n).filter fun (A, _, _, _) => candidate A).map
-    fun (A, s, src, e) => (A, s, src,
+  let obs := ((reuseObs rc defs n).filter fun (A, _, _) => candidate A).map
+    fun (A, s, e) => (A, s,
       if modE && e then some (Thunk.mk fun _ => normActPat T (resolveAct defs n A)) else none)
   -- the universals to instantiate: those `exempt` does not name
   (clauses.filter fun (φ, _) => !exempt.contains φ).findSome? fun (φ, g) =>
@@ -1744,36 +1602,29 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
             decide (φ' = φ ∧ ρ' = ρ)
               && (decide (σ' = σx) || (modE && sameBindingsModE T defs n σ' σx))
         findGuardMatch obs (fun G An σ => matchActModE T acs.get defs n g.xs G An σ capped)
-          (sameBindingsModE T defs n) (fun σ ρ virt =>
+          (sameBindingsModE T defs n) (fun σ ρ =>
           (matchEqGuards T acs modE defs n g.xs g.is capped g.eqs σ ρ).findSome? fun (σ, ρ) =>
-          match virt with
-          | .ku t s :: _ =>
-              if memo.kuLogged.contains (t, s) then none
-              else if (checkKuLogReduction registry next ctx t s).isSome then some (.kuLog t s)
-              else none
-          | _ =>
-              let σx := σ.filter fun b => g.xs.contains b.1
-              if taken σx ρ then none
-              else if chainBound && memo.chainLink ρ && reuseChainBound ≤ memo.chainCount
-              then none
-              -- bindings that apply a destructor, or a symbol at another arity than its own, are
-              -- skipped (`Reduction.dataConstructorOnly`, `Reduction.dataWellFormed`)
-              else if !σx.all (fun b => b.2.constructorOnly && b.2.wellFormed) then none
-              else if usefulInstance registry next ctx φ g σx ρ then some (.instantiate φ σx ρ)
-              else none)
-          g.guards (free.map fun y => (y, resolveN defs n (.metaVar y))) [] []
+            let σx := σ.filter fun b => g.xs.contains b.1
+            if taken σx ρ then none
+            else if chainBound && memo.chainLink ρ && reuseChainBound ≤ memo.chainCount
+            then none
+            -- bindings that apply a destructor, or a symbol at another arity than its own, are
+            -- skipped (`Reduction.dataConstructorOnly`, `Reduction.dataWellFormed`)
+            else if !σx.all (fun b => b.2.constructorOnly && b.2.wellFormed) then none
+            else if usefulInstance registry next ctx φ g σx ρ then some (.instantiate φ σx ρ)
+            else none)
+          g.guards (free.map fun y => (y, resolveN defs n (.metaVar y))) []
 
-/-- **The bookkeeping without what the path took**: no instance taken (`Memo.applied`), no `KU`
-logged (`kuLogged`) yet, as the solved check reads a leaf from an
-empty path; what the path's instances added (`derived`, `derivedSlots`, `chainCount`) is kept, for
-`reuseChainBound`. -/
+/-- **The bookkeeping without what the path took**: no instance taken (`Memo.applied`) yet, as the
+solved check reads a leaf from an empty path; what the path's instances added (`derived`,
+`derivedSlots`, `chainCount`) is kept, for `reuseChainBound`. -/
 def Memo.unbooked (memo : Memo Sig) : Memo Sig :=
   { derived := memo.derived, derivedSlots := memo.derivedSlots, chainCount := memo.chainCount }
 
 /-- **The saturation step the search takes**: the first new, useful instance the path has not
 taken (`saturationMove?`), or, where there is none, the one the solved check reads, with no
-instance or logging taken (`Memo.unbooked`): an instance the path took at a context where its
-residual was another, or a logging a rewriting of the context has lost, is taken again.  In the
+instance taken (`Memo.unbooked`): an instance the path took at a context where its residual was
+another is taken again.  In the
 saturation tier both calls respect `reuseChainBound` and `dealCap`.  With `chainBound := false`
 (the last tier, `backstopMoves`) both calls ignore the two limits. -/
 def saturationStep? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
@@ -1820,8 +1671,7 @@ def deferSplit (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
 
 /-- The pattern of an origin move on `KU`. -/
 def kuOriginOf : Reduction Sig → Option Sig.GTermPattern
-  | .solveAction _ (.KU p) | .kuFact p _ =>
-      some p
+  | .solveAction _ (.KU p) => some p
   | _ => none
 
 /-- `p` is, after substituting the definitions `defs`, a message variable that the fresh-sorted
@@ -1963,11 +1813,10 @@ def edgeTargets (ctx : Ctx Sig) (cls : List (Nat × Nat)) : List (Nat × Nat) :=
     | .edge _ _ t l => some (classRep cls t.val, l)
     | _ => none
 
-/-- A premise the search solves by position: a protocol fact or an output that no source
-refinement resolves (`GRuleRegistry.resolveSources` falls back to the registry's rules for it). -/
-def positional {registry : GRuleRegistry Sig} (refs : List (SourceRefinement registry)) :
-    GFactPattern Sig → Bool
-  | F@(.ProtoFact _ _) | F@(.Out _) => !refs.any fun r => (matchFactPat r.pattern F []).isSome
+/-- A premise the search solves by position where its node has it at an open position, also in
+the later tiers: a protocol fact or an output. -/
+def positional : GFactPattern Sig → Bool
+  | .ProtoFact _ _ | .Out _ => true
   | _ => false
 
 /-- **The open position of an occurrence**: a premise position of a node at `slot` whose premise
@@ -2055,40 +1904,6 @@ def rewriteObservedMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
             else none
       | _, _ => none
 
-/-- `rewriteFact F src dst`, oriented from an open metavariable toward a
-structured term (or toward the lower id for two metavariables).  This is the
-bridge from a theory-aware origin equation such as `?m = exp(g,x)` to the
-canonical fact query `KU(exp(g,x))`, on which source refinements operate.
-
-A fact the path has explained (`explained`, `Memo.explained`: one it chased, or a premise that
-an edge of the context ends at) is not restated: the copy would be the premise the fact already
-is, a fact in the state at the same step, and it would be chased again.  Nor is a fact renamed
-along an equation between two names the renaming `ρ` of the context's merges identifies
-(`mergeRenaming`): that copy would be the same premise of the same step too.  (Tamarin
-substitutes such an equation, and the premise keeps the edge that solved it.) -/
-def rewriteFactMoves (ctx : Ctx Sig) (renames : Bool := true)
-    (ρ : List (TermMetaId × TermMetaId) := []) (explained : List (GFactPattern Sig) := []) :
-    List (Reduction Sig) :=
-  let ctx := readCtx ctx
-  let facts := factInStateList ctx
-  let eqs := eqTermList ctx
-  let name := fun (m : TermMetaId) => (ρ.lookup m).getD m
-  facts.flatMap fun (F, _) =>
-    if explained.contains F then [] else
-    eqs.filterMap fun (a, b) =>
-      let oriented : Option (Sig.GTermPattern × Sig.GTermPattern) :=
-        match a, b with
-        | .metaVar i, .metaVar j =>
-            if i.val = j.val || !renames || name i == name j then none
-            else if j.val < i.val then some (a, b) else some (b, a)
-        | .metaVar _, _ => some (a, b)
-        | _, .metaVar _ => some (b, a)
-        | _, _ => none
-      match oriented with
-      | some (src, dst) =>
-          if F.replaceP src dst ≠ F then some (.rewriteFact F src dst) else none
-      | none => none
-
 /-- `chainUnique` for an action observed at two distinct slots: the chain
 certificate comes from the existing untrusted lineage search.  The chain's metavariables are
 named from the supply `next` of the context up. -/
@@ -2142,53 +1957,12 @@ def actionOriginMoves (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx 
     if newest.contains (A, s) then none
     else originMove? settled ctx A s (.solveAction s A) kdForbidden tableApplies)
 
-/-- Is `F` attacker knowledge (`KU`/`KD`)?  These are the derivations that
-regress without bound, so they may be chased **only** through a source
-refinement (the sound finite abstraction). -/
+/-- Is `F` attacker knowledge (`KU`/`KD`)?  These are the derivations that regress without bound,
+so the search solves them as Tamarin does, by the sources, the rules and the chains
+(`rawAttackerMove?`), and never chases them as a protocol fact. -/
 def isAttackerFact : GFactPattern Sig → Bool
   | .KU _ | .KD _ => true
   | _ => false
-
-/-- Does the resolved source set carry a refinement for `F` **that engages in this
-context**?  Pattern-level matching is not enough: a catch-all schema (`.KU (mv 0)`)
-matches every attacker fact but may *decline* the concrete context (guard-based
-`alternatives` returning `none`), in which case the checker falls back to the raw
-producer split — exactly the unbounded regress this gate exists to prevent.  So the
-gate consults `alternatives next ctx`, mirroring `checkProducerReduction`. -/
-def hasRefinement (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (F : GFactPattern Sig)
-    (next : Supply) : Bool :=
-  let ctx := readCtx ctx
-  match (registry.resolveSources refs F).refined with
-  | some r => (r.alternatives next ctx).isSome
-  | none => false
-
-/-- Does the context already pin a rule instance that could produce the fact
-occurrence `F` at `slot` — an edge `p < slot` whose step is a rule with a
-conclusion matching `F`?  This is Tamarin's *solved premise* (a premise with an
-incoming edge), read off the context rather than off a search path.
-
-It is a **display** notion, deliberately not a search gate: `ltIdx` edges are
-also introduced by reductions other than the producer split, so a rule that
-merely happens to be ordered before `slot` and could conclude a same-shaped
-fact reads as a producer here.  Suppressing a move on that basis would deny the
-search a step it needs; suppressing a *listing* only hides an entry the user
-can still type.  The applicable-steps list uses it; `producerMoves` does not.
-
-The judgement is per **occurrence**, never per fact: a second protocol session
-contributes its own facts at its own slots, and solving one session's premise
-must not retire the other's — a fact stays chasable while any occurrence of it
-is still open. -/
-def hasProducerAt (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : Bool :=
-  let ctx := readCtx ctx
-  ctx.any fun c => match c with
-    | .formula (.atom true (.tLt p s)) =>
-        s = slot && ctx.any fun c' => match c' with
-          | .ruleAt R q =>
-              q = p && R.rule.conclusions.any fun fp =>
-                !fp.clash F && (matchFactPat fp F []).isSome
-          | _ => false
-    | _ => false
 
 /-- **The context records a step that concludes `KD t`**, after its definitions: a recorded
 conclusion (`conclusionAt`), of a node a chain added or of a source case's derivation
@@ -2203,34 +1977,26 @@ def kdConcludedIn (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : Sig.GTermP
   concluded.any fun u => res u == res t
 
 /-- Whether `producerMoves` chases the reachable fact `F`: a fact-skeleton chased `chaseBound`
-times on the path is deferred (`Memo.chaseGate`, which receives `bounded` and `backstops`), an
-attacker fact
-is chased only when a refinement abstracts it, and a fact whose schema is a last resort is left
-to `lastResortMoves`.  A `KU` the criteria's data `D` splits is never chased: its components'
-`KU` are logged instead.  A `KD` that a step of the context concludes (`kdConcludedIn`) is no
-goal either, as for the attacker facts no source abstracts (`rawAttackerMove?`): the step, or the
-source case's derivation that records it, supplies it. -/
-def premiseGate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (F : GFactPattern Sig)
-    (next : Supply) (bounded : Bool := true) (backstops : Bool := true) : PremiseGate :=
+times on the path is deferred (`Memo.chaseGate`, which receives `bounded` and `backstops`), and an
+attacker fact is left to the rules and the chains (`rawAttackerMove?`).  A `KU` the criteria's
+data `D` splits is never chased: its components' `KU` are logged instead.  A `KD` that a step of
+the context concludes (`kdConcludedIn`) is no goal either: the step supplies it. -/
+def premiseGate (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (memo : Memo Sig) (F : GFactPattern Sig) (bounded : Bool := true)
+    (backstops : Bool := true) : PremiseGate :=
   let ctx := readCtx ctx
   if (match F with | .KU t => splitsKU registry D ctx t | _ => false) then .split else
   if (match F with | .KD t => kdConcludedIn registry ctx t | _ => false) then .chased else
   match memo.chaseGate F (wide := !registry.theory.constructorStructural) bounded backstops with
-  | .chase =>
-      if isAttackerFact F && !hasRefinement registry refs ctx F next then .noSource
-      else if chasedLast refs F then .lastResort
-      else .chase
+  | .chase => if isAttackerFact F then .noSource else .chase
   | g => g
 
 /-- **The move that chases the occurrence `F` at `slot`** of the expansion: `solvePremise` at
-its open position (`openPosition?`), for a premise the search solves by position (`positional`);
-otherwise `producer F` at the frontmost occurrence of `F`, and `producerAt F slot` at another. -/
-def premiseMove {registry : GRuleRegistry Sig} (refs : List (SourceRefinement registry))
-    (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : Reduction Sig :=
-  match (if positional refs F then openPosition? ctx F slot else none) with
-  | some l => .solvePremise slot l
-  | none => if consumedSlot? F (readCtx ctx) == some slot then .producer F else .producerAt F slot
+its open position (`openPosition?`); none where no node at `slot` has `F` at an open
+position. -/
+def premiseMove (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) :
+    Option (Reduction Sig) :=
+  (openPosition? ctx F slot).map (.solvePremise slot ·)
 
 /-- The chase of each reachable fact `premiseGate` chases, frontmost-first, of those the search
 tracks (`openPremises`), by `premiseMove`; `.Fr` facts are demoted last (their producer is the
@@ -2238,15 +2004,14 @@ attacker's `fr`, which logs only the built-in `Fresh`).  With `bounded := false`
 deferred chases, `deferredMoves`) the function also proposes the facts past `chaseBound`; with
 `backstops := false` as well (the last tier, `backstopMoves`) it also proposes the protocol state
 facts past `protoChaseBound`. -/
-def producerMoves (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) (bounded : Bool := true)
-    (backstops : Bool := true) : List (Reduction Sig) :=
+def producerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (memo : Memo Sig) (bounded : Bool := true) (backstops : Bool := true) :
+    List (Reduction Sig) :=
   let facts := openPremises registry ctx
   let raw := ctx
   let ctx := readCtx ctx
   let allowed := facts.filter fun (F, _) =>
-    premiseGate registry refs D ctx memo F next bounded backstops matches .chase
+    premiseGate registry D ctx memo F bounded backstops matches .chase
   let (frFacts, rest) := allowed.partition fun (F, _) =>
     match F with | .Fr _ => true | _ => false
   -- under a carrier with equations, solve protocol state facts first (Tamarin's ranking): they
@@ -2255,73 +2020,16 @@ def producerMoves (registry : GRuleRegistry Sig)
   let rest := if registry.theory.constructorStructural then rest
     else (rest.filter fun (F, _) => match F with | .ProtoFact _ _ => true | _ => false)
       ++ (rest.filter fun (F, _) => match F with | .ProtoFact _ _ => false | _ => true)
-  (rest ++ frFacts).map fun (F, s) => premiseMove refs raw F s
-
-/-- The number of chases of last-resort schemas that one path takes before the search defers the
-others.  The search takes a deferred chase only where it accepts no other move (the tier of the
-deferred chases, `deferredMoves`). -/
-def lastResortBound : Nat := 1
-
-/-- Is the last-resort fact `F` worth chasing: not a `KU` of a constructor application whose
-arguments are all message variables nothing constrains (`unconstrainedMeta`)? -/
-def lastResortWorth (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
-    GFactPattern Sig → Bool :=
-  let ctx := readCtx ctx
-  let defs := ctxDefs registry.theory ctx
-  let n := defs.length + 1
-  let fresh := freshMetasR defs n ctx
-  fun F => match F with
-    | .KU (.func _ args) => args.any fun a => !unconstrainedMeta defs n fresh a
-    | _ => true
-
-/-- Whether `lastResortMoves` chases the fact `F`, whose schema is a last resort, given its
-`worth` test.  The gate defers the chase once the path has taken `lastResortBound` such chases,
-unless `bounded` is false; otherwise it answers as `premiseGate` does, with `backstops`. -/
-def lastResortGate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig)
-    (worth : GFactPattern Sig → Bool) (F : GFactPattern Sig) (next : Supply)
-    (bounded : Bool := true) (backstops : Bool := true) : PremiseGate :=
-  let ctx := readCtx ctx
-  if (match F with | .KU t => splitsKU registry D ctx t | _ => false) then .split else
-  if bounded && lastResortBound ≤ memo.lastResortChases then .deferred
-  else if !worth F then .trivial
-  else match memo.chaseGate F (wide := !registry.theory.constructorStructural) bounded backstops
-      with
-    | .chase => if hasRefinement registry refs ctx F next then .chase else .noSource
-    | g => g
-
-/-- `producer F` for the facts whose schema is a last resort (`SourceRefinement.lastResort`),
-frontmost-first.  The search takes `lastResortBound` of them per path before it defers the rest.
-With `bounded := false` (the tier of the deferred chases) the function proposes the deferred ones
-too, and with `backstops := false` (the last tier) also the protocol state facts past
-`protoChaseBound`.  `acceptedMoves` proposes these chases only at a node where no other move is
-accepted, and the closing suffix never takes them.  So a
-search that succeeds without them takes exactly the steps it took before they existed, and one
-that fails pays for them only where it would otherwise be stuck.
-
-A `KU` of a constructor application whose arguments are all message variables nothing
-constrains is not chased: Tamarin never solves `KU` of such a variable, and splitting the
-application would leave only those. -/
-def lastResortMoves (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (memo : Memo Sig) (next : Supply) (bounded : Bool := true) (backstops : Bool := true) :
-    List (Reduction Sig) :=
-  let raw := ctx
-  let ctx := readCtx ctx
-  if bounded && lastResortBound ≤ memo.lastResortChases then [] else
-  let worth := lastResortWorth registry ctx
-  ((openPremises registry raw).filter fun (F, _) =>
-    chasedLast refs F
-      && lastResortGate registry refs D ctx memo worth F next bounded backstops matches .chase).map
-      fun (F, _) => .producer F
+  (rest ++ frFacts).filterMap fun (F, s) => premiseMove raw F s
 
 /-! ### Attacker facts no source abstracts, and chains
 
 An attacker fact no source refinement abstracts in the context is solved as Tamarin solves it,
 by the rules and by chains (`solvePremise`, `solveChain`, `Theory/Constraint/Solver/Goals.hs`).
 A `KU` that is no trivial goal (a message variable nothing constrains, a public name, an
-application the criteria split) is solved by the rules that conclude it (`producer`, over the
-registry's rules): the construction rule of its head, or a `coerce` of the `KD` of the term.
+application the criteria split) is solved by the origin of its logging (`solveAction`), whose
+cases are the rules that log it: the construction rule of its head, or a `coerce` of the `KD` of
+the term.
 A `KD` premise of a node is solved by a chain (`solvePremise` on it: a node of `irecv` and the
 chain from its conclusion to the premise, `Constraint.chain`), which is then unfolded forward,
 one link at a time (`chainStep`).  So `KD` never regresses: a chain is walked from the output
@@ -2490,12 +2198,10 @@ def loggedKUBefore? (rc : Ctx Sig) (res : Sig.GTermPattern → Sig.GTermPattern)
 /-- **The chase of the occurrence `F` at `slot` by position** (`chase F`): a `KU t` premise by the
 origin of its logging before `slot` (`loggedKUBefore?`, `solveAction`), as the search solves it
 (`rawAttackerMove?`); any other premise of a node at `slot` by its solution at an open position
-(`openPosition?`, `solvePremise`), a `KD` by its chain.  `none` where a source refinement of
-`refs` has a pattern for `F`, which `producer` reads, and for a fact that is no open premise of a
-node at `slot` (an `In` or an `Fr` premise gets its supplier when its node is inserted). -/
-def chaseByPosition? {registry : GRuleRegistry Sig} (refs : List (SourceRefinement registry))
-    (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : Option (Reduction Sig) :=
-  if refs.any fun r => (matchFactPat r.pattern F []).isSome then none else
+(`openPosition?`, `solvePremise`), a `KD` by its chain.  `none` for a fact that is no open premise
+of a node at `slot` (an `In` or an `Fr` premise gets its supplier when its node is inserted). -/
+def chaseByPosition? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F : GFactPattern Sig)
+    (slot : TimeMetaId) : Option (Reduction Sig) :=
   match F with
   | .KU t =>
       let rc := readCtx ctx
@@ -2509,12 +2215,10 @@ open premises, if it is a goal: a `KD` premise of a node, by the chain to it (`s
 its open position); a `KU` that is no trivial goal and that no step of the context concludes, by
 the origin of its logging before `slot` (`loggedKUBefore?`, `solveAction`), whose cases are the
 rules that log it, as Tamarin solves a `KU` goal (its construction rule, or a `coerce` with its
-`KD` premise), and, where the context logs it nowhere before `slot`, by the rules that conclude
-it (`premiseMove`, a `producer` over the registry's rules).  A `KD` that a step of the context
-concludes, after the definitions, is no goal either. -/
-def rawAttackerMove? (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) :
-    Option (Reduction Sig) :=
+`KD` premise); none where the context logs it nowhere before `slot`.  A `KD` that a step of the
+context concludes, after the definitions, is no goal either. -/
+def rawAttackerMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (F : GFactPattern Sig) (slot : TimeMetaId) : Option (Reduction Sig) :=
   let rc := readCtx ctx
   let defs := ctxDefs registry.theory rc
   let n := defs.length + 1
@@ -2532,9 +2236,7 @@ def rawAttackerMove? (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
       else
         match res t with
         | .const _ => none
-        | _ => some <| match loggedKUBefore? rc res t slot with
-            | some (p, t') => .solveAction p (.KU t')
-            | none => premiseMove refs ctx F slot
+        | _ => (loggedKUBefore? rc res t slot).map fun (p, t') => .solveAction p (.KU t')
   | _ => none
 
 /-- **The `KU` goals of the context's loggings**: each `KU t` the context logs at a slot without a
@@ -2579,28 +2281,21 @@ tier (`backstopMoves`), which it consults only where no other tier offers a move
 fuel. -/
 def rawChaseBound : Nat := 3
 
-/-- **A `KU t` in the state at `slot`, by the source table or a graph source**: logging it
-(`kuLog`) where an entry of the table or a graph source applies to the logged `KU t` at the new
-slot (`sourceApplies`), whose `solveAction` then takes its cases (`originMove?`), as Tamarin
-solves a `KU` premise as a `KU` goal by its sources.  `some none` where the context logs `KU t`
-before `slot` already, at a step it has or that a source applies to: that logging is the goal,
-and the fact needs no chase of its own; `none` where no source applies to it, and the fact is
-chased by the rules. -/
-def tableKuLog? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+/-- **A `KU t` in the state at `slot` that its logging solves**: the context logs `KU t` before
+`slot`, at a step it has, or where an entry of the source table or a graph source applies to it
+(`sourceApplies`), whose `solveAction` then takes its cases (`originMove?`), as Tamarin solves a
+`KU` premise as a `KU` goal by its sources.  That logging is the goal, and the fact needs no chase
+of its own; without it, the fact is chased by the rules. -/
+def kuLoggedBySource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern)
-    (slot : TimeMetaId) : Option (Option (Reduction Sig)) :=
-  if D.table.isEmpty && D.graphSources.isEmpty then none else
+    (slot : TimeMetaId) : Bool :=
+  if D.table.isEmpty && D.graphSources.isEmpty then false else
   let rc := readCtx ctx
-  if rc.any (fun c => match c with
-      | .formula (.atom true (.action (.KU t') p)) =>
-          t' == t && rc.contains (.ltIdx p slot) && (hasRuleAt rc p
-            || sourceApplies registry D next ctx p t)
-      | _ => false) then some none else
-  let r := Reduction.kuLog t slot
-  match checkReductionFrom registry [] next ctx r with
-  | some [c] =>
-      if sourceApplies registry D c.1 c.2 ⟨next.slot⟩ t then some (some r) else none
-  | _ => none
+  rc.any fun c => match c with
+    | .formula (.atom true (.action (.KU t') p)) =>
+        t' == t && rc.contains (.ltIdx p slot) && (hasRuleAt rc p
+          || sourceApplies registry D next ctx p t)
+    | _ => false
 
 /-- **A source table has an entry for applications of `f` in normal form**: an entry whose goal
 is `KU(f(…))` with the condition that the application is irreducible (`tableGoals`).  Such an
@@ -2652,35 +2347,27 @@ def kuSplit? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Si
   | _ => none
 
 /-- **The moves for the attacker facts no source abstracts** (`rawAttackerMove?`), at the open
-premises whose gate says so (`premiseGate`: no refinement engages, and the chase is not
-deferred, or `bounded` is false); and at those whose last-resort schema the search leaves as
-trivial, a `KU` of an application, which is a goal to Tamarin as to the solved check.  The search
-chases a `KU` so at most `rawChaseBound` times on a path, unless `backstops` is false (the last
-tier, `backstopMoves`); it always chases a `KD` premise, which a chase of a `KU` leads to.  Where
-the `KU` is of an application with a table of variants, the function splits it on them first
-(`kuSplit?`).  Where an entry of the source table applies to a `KU`, the function logs the `KU`
-instead, and the entry solves it (`tableKuLog?`).  `next` is the supply of `ctx`, which the gates
-read.  Then the `KU` the context logs at a slot without a rule that no source solves
+premises whose gate says so (`premiseGate`: an attacker fact whose chase is not deferred, or
+`bounded` is false).  The search chases a `KU` so at most `rawChaseBound` times on a path, unless
+`backstops` is false (the last tier, `backstopMoves`); it always chases a `KD` premise, which a
+chase of a `KU` leads to.  Where the `KU` is of an application with a table of variants, the
+function splits it on them first (`kuSplit?`).  Where the `KU`'s logging is one an entry of the
+source table or a graph source solves, the fact has no move of its own (`kuLoggedBySource`).
+`next` is the supply of `ctx`.  Then the `KU` the context logs at a slot without a rule that no source solves
 (`loggedKUGoals`), by the rules that log them (`rawLoggedKUMove?`), split on their variants
 first, under the same bound. -/
-def rawAttackerMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
-    (bounded : Bool := true) (backstops : Bool := true) : List (Reduction Sig) :=
-  let worth := lastResortWorth registry ctx
+def rawAttackerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (memo : Memo Sig) (next : Supply) (bounded : Bool := true) (backstops : Bool := true) :
+    List (Reduction Sig) :=
   let rawBounded := backstops && rawChaseBound ≤ memo.rawChases
   ((openPremises registry ctx).filterMap fun (F, s) =>
     if rawBounded && (match F with | .KU _ => true | _ => false) then none else
-    let goal := match premiseGate registry refs D ctx memo F next bounded backstops with
-      | .noSource => true
-      | .lastResort =>
-          (lastResortGate registry refs D ctx memo worth F next bounded backstops matches .trivial)
-      | _ => false
-    if !goal then none else
-    match rawAttackerMove? registry refs D ctx F s, F with
+    if !(premiseGate registry D ctx memo F bounded backstops matches .noSource) then none else
+    match rawAttackerMove? registry D ctx F s, F with
     | some r, .KU t =>
         match kuSplit? registry D ctx memo t with
         | some split => some split
-        | none => (tableKuLog? registry D next ctx t s).getD (some r)
+        | none => if kuLoggedBySource registry D next ctx t s then none else some r
     | r?, _ => r?) ++
   -- the logged `KU` that no source solves, after the premises, under the same bound
   (if rawBounded then [] else (loggedKUGoals (readCtx ctx)).filterMap fun (t, s) =>
@@ -2810,7 +2497,7 @@ concatenation** — reorder the lines to experiment.  The saturation families
 (each rewrite spawns new pair-equations spawning new rewrites), so they live
 in the closing-suffix pipeline below, mirroring the hand plans'
 discipline; the collisions among them are also taken before any chase move, where they end
-(`collisionMoves`).  The chases of last-resort schemas are not among them (`lastResortMoves`).
+(`collisionMoves`).
 
 The order:
 * a `⊥` of the context first, closed by its instance with no binding (`falsumMoves`): it has no
@@ -2820,7 +2507,7 @@ The order:
 * then formula moves: Tamarin's simplifier splits conjunctions and opens existentials at once,
   and ranks a disjunction right after the chain goals;
 * then the goal's own constraints: the action goals (their origins), a `KU` of a fresh
-  value among them (`kuDiscipline`), then the premises (`producer`);
+  value among them (`kuDiscipline`), then the premises (`producerMoves`);
 * then the other origins on `KU`;
 * then the moves on what instances added;
 * last, the disjunctions instances left whose split genuinely branches (`deferSplit`).
@@ -2872,8 +2559,7 @@ measured, the dead end its report names, `SearchGoals`):
 With Tamarin's order for the premises, the action goals and the `KU` goals at once, nothing
 fails, and the plans are those of the first item's Tamarin position, except DH's two injective
 agreements, one step larger each. -/
-def chaseMoves (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def chaseMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) : List (Reduction Sig) :=
   -- a disjunction an instance left that genuinely branches waits (`deferSplit`)
   let (late, early) := (formulaMoves ctx memo).partition (deferSplit registry next ctx memo)
@@ -2885,13 +2571,7 @@ def chaseMoves (registry : GRuleRegistry Sig)
   let main :=
     origins
     ++ freshKU
-    -- under a carrier with equations the leaf closers substitute equations themselves, so a
-    -- renaming copy of a fact would only be chased again; so would one along the two names of a
-    -- merged step's parameter, and so would the copy of a fact the path has explained
-    ++ rewriteFactMoves ctx (renames := registry.theory.constructorStructural)
-      (ρ := if registry.theory.constructorStructural then mergeRenaming registry ctx else [])
-      (explained := memo.explained ctx)
-    ++ producerMoves registry refs D ctx memo next
+    ++ producerMoves registry D ctx memo
   -- moves on what an instance led to come after the goal's own
   let (derivedMoves, goalMoves) := main.partition (memo.derivedTarget ctx)
   falsumMoves ctx ++ chainMoves registry ctx ++ early ++ goalMoves ++ kuOrigins ++ derivedMoves
@@ -3224,8 +2904,7 @@ two merged steps stays in the context, with the facts that mention its parameter
 names.  The search reads facts up to the renaming the merges give (`mergeRenaming`: the two
 names of a parameter of a merged step are one).  A fact that is another fact of the context
 under a younger name is that fact, and gets no chase of its own (`openPremises`): so the
-premises of the younger step are the older step's, as in Tamarin.  And no fact is renamed along
-the renaming (`rewriteFactMoves`): the copy would be the same premise of the same step.
+premises of the younger step are the older step's, as in Tamarin.
 
 **Two instances of one rule at one step.**  Two steps so identified each came with a rule
 instance, and the step has one.  Tamarin unifies the two (`setNodes`, `solveRuleEqs`): their
@@ -3401,10 +3080,8 @@ def restates (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (a b : TermMetaId) :
 
 The checker keeps the equations of a context, and every reader resolves the definitions among
 them when it looks (`ctxDefs`).  A context with the definition `?X = 'g'^~x` still mentions `?X`
-in its facts, its nodes and its formulas.  Without substitution the search restates a fact or an
-observation along such an equation, one at a time (`rewriteFactMoves`, `equationMoves`): a
-search step each, and a restated copy is a fact of its own, an occurrence in a state that no edge
-solves, which is why a fact the path has explained is not restated (`Memo.explained`).
+in its facts, its nodes and its formulas.  Without substitution the search restates an
+observation along such an equation, one at a time (`equationMoves`): a search step each.
 
 Tamarin applies the substitution of its equation store to the whole constraint system, in its
 simplifier, before every proof step (`substSystem`, `Theory/Constraint/Solver/Reduction.hs`;

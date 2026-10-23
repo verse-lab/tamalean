@@ -167,7 +167,7 @@ def sameInstance (registry : GRuleRegistry Sig) (v : View Sig) (R : GLawfulProto
 
 /-- The context records what the explanation says: the fact at its slot, and the case's
 ingredient facts but those its building step logs (`FactSourceCase.exploited`), the steps it
-records and its equations (`FactSourceCase.checked`).  `ctx` is read as an expansion, where the
+records and its equations.  `ctx` is read as an expansion, where the
 node of the step the case builds its fact with is its record, which has the node's rule at its
 slot. -/
 def Explanation.recordedIn (e : Explanation Sig) (ctx : Ctx Sig) : Bool :=
@@ -508,26 +508,24 @@ def pairingGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ct
   if D.transparent.isEmpty && D.unions.isEmpty then [] else
   (eagerSplitMoves registry D ctx r).map Goal.unsplit
 
-/-- **The pending merges**: those of the criteria (`mergeMoves`, `mergeLogMoves`); and, whatever
+/-- **The pending merges**: those of the criteria (`mergeMoves`); and, whatever
 the criteria, the merge of two classes of slots without a step that log one `KU`. -/
 def mergeGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : List (Goal Sig) :=
   let logged := r.logged.filter fun (_, _, s) => (v.stepAt s).isNone
   (mergeMoves registry D ctx r).map Goal.unmerged ++
-    (mergeLogMoves registry D ctx r).map Goal.unmerged ++
     (unorderedPairs logged).filterMap fun ((t, _, s), (t', p', s')) =>
       if t == t' && v.rep s != v.rep s' then
         some (.unmerged (if s.val < s'.val then .kuUnique p' s s' else .kuUnique p' s' s))
       else none
 
 /-- **The pending orderings, and the `KD` of a variable**, for criteria that order deconstruction
-before construction: the orderings (`kdBeforeKuMoves`, `orderLogMoves`); then every `KD` of a
+before construction: the orderings (`kdBeforeKuMoves`); then every `KD` of a
 message variable that nothing sorts, in a state or as a recorded conclusion. -/
 def orderGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : List (Goal Sig) :=
   if !D.kdBeforeKu then [] else
   (kdBeforeKuMoves registry D ctx r).map Goal.unordered ++
-    (orderLogMoves registry D ctx r).map Goal.unordered ++
     ctx.filterMap fun c => match c with
       | .factInState (.KD t) s | .conclusionAt (.KD t) s =>
           match v.res t with
