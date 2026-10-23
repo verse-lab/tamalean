@@ -34,10 +34,10 @@ commit_injective_forall: 1 leaf, in Lean's context and closed
 running_before_commit: 1 leaf, in Lean's context and closed
 nonce_secrecy: 14 leaves, all in Lean's context and closed
 nonce_secrecy_wo_honesty: 14 leaves, all in Lean's context and closed
-first_message_payload: 3 leaves, all in Lean's context and closed
-first_payload_pair: 2 leaves, all in Lean's context and closed
-reply_payload_pair: 2 leaves, all in Lean's context and closed
-total: 61 leaves; 61 in Lean's context, all closed; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
+first_message_payload: 11 leaves, all in Lean's context and closed
+first_payload_pair: 6 leaves, all in Lean's context and closed
+reply_payload_pair: 6 leaves, all in Lean's context and closed
+total: 77 leaves; 77 in Lean's context, all closed; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves

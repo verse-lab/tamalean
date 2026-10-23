@@ -19,7 +19,7 @@ Bob's `X^~y` with `X = 'g'^~x`.  Both statements below are well-formed for Tamar
 are variables, pairs and public constants.  The two forms of the key meet only while solving.
 
 * `alice_key_secrecy`: the key of Alice's `Running('R', 'I', <A, B, k>)` is known only after a
-  corruption of `A` or `B`.  `certify` proves it over the model's default sources.
+  corruption of `A` or `B`.  `certify` proves it over the model's graph sources.
 * `bob_key_secrecy`: the same for the key of Bob's `Commit('R', 'I', <A, B, k>)`, by
   `certify using noPossibility with [aliceKeySecrecy]`.  `noPossibility` is the model's sources
   without the DH-key possibility analysis, the source that closes `forward_secrecy` directly;
@@ -35,7 +35,7 @@ rejects the statement as ill-formed: `^` is a reducible symbol of its DH theory
 (`dhReducibleFunSig`, `Term/Maude/Signature.hs`), and a formula may not contain one
 (`Theory/Tools/Wellformedness.hs`).  Here the statement is a test of the matcher: it puts side by
 side the two forms of one key that a well-formed statement meets only after solving.  It is
-proved by `certify using [] with [keySecrecy]`, from `key_secrecy` alone and with no sources.
+proved by `certify with [keySecrecy]`, from `key_secrecy`.
 (`CheckerDH.lean` pins the syntactic failure and the search's instance on a context of the
 same shape.)
 
@@ -80,7 +80,7 @@ end Formulas
 
 /-! ## One role's key lemma, reused for the other role -/
 
-/-- `alice_key_secrecy` over the base model, by plan search over the default sources. -/
+/-- `alice_key_secrecy` over the base model, by plan search over the graph sources. -/
 theorem alice_key_secrecy_base : ModuloTheory.Holds DH.baseRegistry aliceKeySecrecyFormula := by
   certify
 
@@ -114,7 +114,7 @@ theorem bob_key_secrecy : ModuloTheory.Holds DH.registry bobKeySecrecyFormula :=
 
 /-! ## Matcher tests -/
 
-/-- `key_secrecy` over the base model, by plan search over the default sources. -/
+/-- `key_secrecy` over the base model, by plan search over the graph sources. -/
 theorem key_secrecy_base : ModuloTheory.Holds DH.baseRegistry keySecrecyFormula := by
   certify
 
@@ -125,7 +125,7 @@ def keySecrecy : ReusableLemma DH.baseRegistry := ReusableLemma.ofModuloHolds ke
 guard matches only modulo the theory. -/
 theorem key_secrecy_commuted_base :
     ModuloTheory.Holds DH.baseRegistry keySecrecyCommutedFormula := by
-  certify using [] with [keySecrecy]
+  certify with [keySecrecy]
 
 /-- **`key_secrecy`**, modulo all of the model's equations. -/
 theorem key_secrecy : ModuloTheory.Holds DH.registry keySecrecyFormula :=

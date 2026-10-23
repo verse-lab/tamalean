@@ -302,7 +302,7 @@ by hand.
 -/
 
 /--
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out 1` — case-split the sources of Out(mun(?24, ?25))
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: the chain (#35, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
 -/
 #guard_msgs (substring := true) in
 example : Lemmas.secret_s := by
@@ -416,10 +416,8 @@ example : (Exposure.exposureTable registry.theory.argwise unionOpen [] registry.
     0 := by
   decide
 
-/-- **The frontend registers the analysis's sources as the model's default sources**, with the
-table as data: `~s` reaches the attacker through `R`'s output `~s ++ 'a'`. -/
-example : DefaultSources.sources (registry := registry) = [registry_exposureSource] := rfl
-
+/-- **The frontend states the analysis's source**, with the table as data: `~s` reaches the
+attacker through `R`'s output `~s ++ 'a'`. -/
 example : registry_exposureOpen = unionOpen := rfl
 
 example : registry_exposureTable =

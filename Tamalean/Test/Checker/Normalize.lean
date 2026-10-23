@@ -357,11 +357,11 @@ example : moved twoSpellings =
 #guard rewrote.freeStep registry twoSpellings (.normalize cancelling (mv 3))
 -- a rewriting, a substitution or the solution of an equation in a group asks for the next
 -- look; any other step ends it
-#guard (Search.Memo.update registry [] twoSpellings {} (.normalize cancelling (mv 3))).rewritten
-#guard (Search.Memo.update registry [] twoSpellings {}
+#guard (Search.Memo.update registry [] {} twoSpellings {} (.normalize cancelling (mv 3))).rewritten
+#guard (Search.Memo.update registry [] {} twoSpellings {}
   (.normalize cancelling (mv 3))).normalizations == 1
-#guard (Search.Memo.update registry [] twoSpellings {} (.substitute ⟨0⟩ (mv 1))).rewritten
-#guard !(Search.Memo.update registry [] twoSpellings rewrote (.kuLog (mv 1) ⟨0⟩)).rewritten
+#guard (Search.Memo.update registry [] {} twoSpellings {} (.substitute ⟨0⟩ (mv 1))).rewritten
+#guard !(Search.Memo.update registry [] {} twoSpellings rewrote (.kuLog (mv 1) ⟨0⟩)).rewritten
 
 end Search
 

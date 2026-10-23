@@ -1,3 +1,4 @@
+import Tamalean.Test.Sources.DerivedFamilies
 import Tamalean.Core
 import Tamalean.Engine.Search.RefutationSearch
 import Tamalean.Examples.Minimal.Pattern

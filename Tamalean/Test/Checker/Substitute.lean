@@ -270,7 +270,7 @@ private def asSubstitution :
 #guard
   let memo : Search.Memo S :=
     { chased := [msg (mv 0)], chasedAt := [(msg (mv 0), ⟨0⟩)], kuLogged := [(mv 0, ⟨3⟩)] }
-  let memo' := Search.Memo.update registry [] solved memo (.substitute ⟨0⟩ (expP g (mv 1)))
+  let memo' := Search.Memo.update registry [] {} solved memo (.substitute ⟨0⟩ (expP g (mv 1)))
   memo'.chased == [msg (expP g (mv 1))] && memo'.chasedAt == [(msg (expP g (mv 1)), ⟨0⟩)]
     && memo'.kuLogged == [(expP g (mv 1), ⟨3⟩)]
 
@@ -384,14 +384,12 @@ end Proofs
 
 /-! ## 5. End to end: forward secrecy of `dh.spthy`
 
-The key of a `Secret` is `?2`, which the step that logs it defines as `exp(?9, ?8)`.  Without
-substitution the search restates `KU(?2)` along that equation to find the key's sources
-(`rewriteFact`), twice in each of the two roles, and the restated facts stay in its plan.  With
-it the search works on `KU(exp(?9, ?8))` and restates nothing, and the substitutions themselves
-are dropped from the plan it hands the kernel where the steps below them check on the context as
-it was (`Search.respell`).  The guards above read the model's default sources.  `certify` reads
-its graph sources, whose source for an honest key reads the key after the context's definitions:
-so its two plans below are the same, and neither restates a fact. -/
+The key of a `Secret` is `?2`, which the step that logs it defines as `exp(?9, ?8)`.  With
+substitution the search works on `KU(exp(?9, ?8))`, and the substitutions themselves are dropped
+from the plan it hands the kernel where the steps below them check on the context as it was
+(`Search.respell`).  The search reads the model's graph sources, whose source for an honest key
+reads the key after the context's definitions: so with or without substitution it restates no
+fact (`rewriteFact`), and `certify`'s two plans below are the same. -/
 
 section EndToEnd
 
@@ -406,7 +404,7 @@ example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula :=
 set_option tamalean.certifySubstitution false in
 example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
   refute_enter
-  guard_plan_steps "rewriteFact"
+  guard_plan_lacks "rewriteFact"
   certify_leaf
 
 set_option tamalean.certifyStats true in

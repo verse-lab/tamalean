@@ -1417,7 +1417,7 @@ private def walk : Nat → Supply → Ctx FstLemma.protocolSig → Memo FstLemma
   | n + 1, next, ctx, memo =>
       match searchStep FstLemma.registry [] {} next ctx memo with
       | .move r ((next', ctx') :: _) =>
-          walk n next' ctx' (Memo.step FstLemma.registry [] ctx memo r next)
+          walk n next' ctx' (Memo.step FstLemma.registry [] {} ctx memo r next)
       | _ => none
 
 /-! The search opens the two existentials and the conjunction; at the leaf with `⊥` its first
@@ -1534,13 +1534,13 @@ info: certify_all_traces: plan of 1 nodes, 1 leaf, closed in Lean's context, 0 e
 info: certify_all_traces: census: ; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
-/-- **`certify_all_traces` proves the lemma over the blind carrier**, with no sources: the closer
-of distinct names closes `~5 = ~3` whatever the clash test says. -/
+/-- **`certify_all_traces` proves the lemma over the blind carrier**: the closer of distinct names
+closes `~5 = ~3` whatever the clash test says. -/
 example : ModuloTheory.Holds blindRegistry
     (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp
       (.and (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩)
         (.and (.mEq (.metaVar ⟨0⟩) (.fresh 3)) (.mEq (.metaVar ⟨0⟩) (.fresh 5)))) .ff))) := by
-  certify_all_traces using []
+  certify_all_traces
 
 set_option tamalean.certifyStats true in
 /--

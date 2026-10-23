@@ -26,9 +26,8 @@ ordered lemmas are so restated in `Tamalean/Test/FullAttacker/Frontend.lean`
 (`secrecy_K_ordered`, `secrecy_K_ordered_honest`); `first_message_KU`, whose consequent says that
 the attacker knows the key, has no such restatement.
 
-* Nonce secrecy proves a corollary with no sources at all: with the lemma the plan has four
-  steps; `certify using []` alone proves it too, by solving the attacker's knowledge by the rules
-  and by chains.
+* Nonce secrecy proves a corollary: with the lemma the plan has four steps; `certify` alone
+  proves it too, with the model's source tables.
 * `secrecy_KU`, whose guard is two actions (`Secret(A, B, s) @ #i & KU(s) @ #j`), proves nonce
   secrecy itself in seven steps (the search without it takes 88): the branch's `K(s)` becomes a
   logged `KU(s)`, which completes the guard.  `secrecy_KU` is itself found by the search: its
@@ -77,15 +76,16 @@ open Lean Meta in
 private def evalTags (_e : Expr) : MetaM (Option (List String)) := return none
 
 open Lean Meta Elab Tactic in
-/-- The step tags of the plan synthesized at the current refutation leaf, against the
-registry's default sources; an error if the search finds no plan.  The search runs compiled;
-the goal is left for the proof. -/
+/-- The step tags of the plan synthesized at the current refutation leaf, with the registry's
+source tables and graph sources, as the step tactics read them (`stepData`); an error if the
+search finds no plan.  The search runs compiled; the goal is left for the proof. -/
 def leafPlanTags (tactic : String) : TacticM (List String) := do
   let g ← getMainGoal
   g.withContext do
-    let (_, registry, _, ctx) ← parseInteractiveGoal g
+    let (sig, registry, _, ctx) ← parseInteractiveGoal g
     let refs ← elabRefs registry none
-    match ← evalTags (← mkAppM ``synthTags #[registry, refs, ← searchCriteria, ctx]) with
+    match ← evalTags
+        (← mkAppM ``synthTags #[registry, refs, (← stepData tactic sig registry).D, ctx]) with
     | some tags => return tags
     | none => throwError "{tactic}: the search finds no plan here"
 
@@ -121,23 +121,22 @@ def secrecy : ReusableLemma registry :=
 theorem leak_needs_reveal :
     tamarinProperty
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
-  certify using [] with [secrecy]
+  certify with [secrecy]
 
 set_option maxHeartbeats 1000000 in
-/-- Without the lemma, on the raw sources alone, the search proves it too: it solves the
-attacker's knowledge by the rules and by chains. -/
+/-- Without the lemma, with the model's source tables alone, the search proves it too. -/
 theorem leak_needs_reveal_raw :
     tamarinProperty
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
-  certify using []
+  certify
 
 /-- The same lemma, seeded by hand before the search takes over. -/
 theorem leak_needs_reveal_interactive :
     tamarinProperty
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
-  refute_enter using []
+  refute_enter
   reuse [secrecy]
-  certify_leaf using []
+  certify_leaf
 
 /-- The attacker learns a session's secret only through an earlier reveal of an honest agent:
 Tamarin's `secrecy_KU` reuse lemma, stated on the knowledge action `KU`, and so against the
@@ -203,8 +202,8 @@ It takes a `with` clause as `certify` does. -/
 example :
     tamarinProperty
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
-  refute_enter using []
-  certify_leaf using [] with [secrecy]
+  refute_enter
+  certify_leaf with [secrecy]
 
 section DefaultSeeding
 
@@ -248,15 +247,15 @@ theorem secrecy_KU_ordered_honest :
   certify_all_traces with [secrecyKU]
 
 /-- The same lemma over non-redundant traces, where a goal is entered by hand, checked to solve
-the `KU(n)` action through the sources of the reachable `KU(n)` (`kuFact`) and to use instances
-(`instantiate`).  The lemma seeded there is one proved over every trace. -/
+the `KU(n)` action by its origin (`solveAction`) and to use instances (`instantiate`).  The
+lemma seeded there is one proved over every trace. -/
 example :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All I R n #i #j. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & KU(n) @ #j
         ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i & #r < #j) := by
   refute_enter
   reuse [secrecyKU]
-  guard_plan_steps "kuFact" "instantiate"
+  guard_plan_steps "solveAction" "instantiate"
   certify_leaf
 
 /-! ## `KU` of a first-message ciphertext, and the responder's agreement from it -/

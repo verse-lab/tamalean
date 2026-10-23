@@ -9,11 +9,9 @@ the second kind may leave out the cases the criteria rule out, and only the tact
 over non-redundant traces may use it.  What is checked here, in the model whose one rule sends
 `h('c')` (`FreshNames`):
 
-* the lemma `K(h('c')) @ #i ⇒ ∃ #j. KU('c') @ #j`, over non-redundant traces.  The model's
-  derived sources are sound over every trace, so `KU(h('c'))` has the case that the attacker
-  received `h('c')`, which the fresh-names criterion rules out.  `certify` proves the lemma with
-  them: the `KU(h('c'))` that the sending step logs before it is solved by the rules that log it,
-  and the forbidden pattern closes the `coerce`;
+* the lemma `K(h('c')) @ #i ⇒ ∃ #j. KU('c') @ #j`, over non-redundant traces.  `certify`
+  proves it with the model's source tables: the `KU(h('c'))` that the sending step logs before
+  it is solved by its origin (`solveAction`), whose `coerce` the fresh-names criterion closes;
 * the source `hcByConstruction`: the attacker's knowledge of `h('c')` comes from its
   construction, from `KU('c')`.  Tamarin solves the `KU` goal by `c_h` alone.  Its certificate
   over the traces the model's criteria keep (`hcByConstruction_soundOn`), from the fresh-names
@@ -24,10 +22,10 @@ over non-redundant traces may use it.  What is checked here, in the model whose 
   of a context that this trace realizes, whose one leaf Lean's context closes, and only the
   hypothesis of `checkLeafPlan_sound_all` stands between the check and a false theorem;
   `checkLeafPlan_sound` applies, with the certificate above;
-* registered as the model's `DefaultSourcesUnderCriteria`, it is used by bare `certify`, which
-  proves the lemma by it, and by the step tactics; a `using` clause takes it too;
-* `certify_all_traces` does not use it, and refuses it in a `using` clause, by name; the lemma is
-  false over every trace, with a trace the kernel checks;
+* in a `using` clause, in front of the model's source tables, `certify` and the step tactics
+  prove the lemma by it;
+* `certify_all_traces` refuses it in a `using` clause, by name; the lemma is false over every
+  trace, with a trace the kernel checks;
 * a trace built from a leaf the source's case explains: the case's recorded derivation runs as
   any other, and the kernel checks the trace and the criteria on it;
 * which theorems the proof goes through, and the axioms.
@@ -57,24 +55,23 @@ private abbrev sentHc : TraceFormula S :=
 
 /-! ## The lemma, with the sources certified over every trace
 
-The model's derived sources are sound over every trace, so `KU(h('c'))` has two cases: the
+The model's source tables are sound over every trace, so `KU(h('c'))` has two cases: the
 attacker received `h('c')` from the protocol, or built it.  The first is what the fresh-names
-criterion rules out: the case records the step of its receipt, which concludes `KD(h('c'))`
-(`FactSourceCase.concluded`), and the forbidden pattern `kdFresh` reads it and closes the case.
-The second records the step of `ku_h`, which logs `KU(h('c'))` and has `KU('c')` logged before
-it, against the negated consequent.  So `certify` proves the lemma with the derived sources. -/
+criterion rules out: a `coerce` of the receipt's `KD(h('c'))`, which the forbidden pattern
+`kdFresh` closes.  The second is the step of `ku_h`, which logs `KU(h('c'))` and has `KU('c')`
+logged before it, against the negated consequent.  So `certify` proves the lemma with the
+tables. -/
 
 theorem sent_hc_derived : ModuloTheory.HoldsNonRedundant registry sentHc := by
   certify
 
-/-- Its plan: the sending step, whose premise is `KU(h('c'))` (`solveAction`), the derived
-sources' cases of it (`producer`), one closed by the forbidden pattern, the other by `KU('c')`
-logged before the step of `ku_h`, whose premise it is: the checker logs it when it adds the
-case's node, its premises exploited (`FactSourceCase.checked`), where a `kuLog` of the case's
-ingredient `KU('c')` did before. -/
+/-- Its plan: the sending step (`solveAction`), whose premise `KU(h('c'))` is logged before it,
+and the origin of that logging (`solveAction`), whose cases are those of the table's entry for
+it, one closed by the forbidden pattern, the other by `KU('c')` logged before the step of
+`ku_h`. -/
 example : ModuloTheory.HoldsNonRedundant registry sentHc := by
   refute_enter
-  guard_plan_exactly "solveAction" "producer"
+  guard_plan_exactly "solveAction" "solveAction"
   certify_leaf
 
 /-! ## The source -/
@@ -286,46 +283,29 @@ theorem refutedCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrac
     refutation refutedCtx [refutedLeaf] (by decide)
     (by simp only [List.mem_singleton, forall_eq]; exact refutedLeaf_not_realized dt)
 
-/-! ## Registered, it is used over non-redundant traces
+/-! ## In a `using` clause, it is used over non-redundant traces
 
-A model registers such sources as its `DefaultSourcesUnderCriteria`, with their certificate for
-its criteria (`CertifiedSourcesOn`).  `certify` and the step tactics then resolve sources in them
-first, and in the `DefaultSources` after them. -/
+A `using` clause adds handwritten sources in front of the model's source tables, with their
+certificate for the model's criteria (`CertifiedSourcesOn`).  `certify` and the step tactics then
+resolve sources in them first. -/
 
 section Registered
-
-local instance : DefaultSourcesUnderCriteria registry := ⟨[hcByConstruction]⟩
 
 local instance : CertifiedSourcesOn criteria.NonRedundant [hcByConstruction] :=
   ⟨by simp only [List.mem_singleton, forall_eq]; exact hcByConstruction_soundOn⟩
 
-open Lean Meta in
--- The default sources over non-redundant traces are the two lists, these first; over every
--- trace they are the `DefaultSources` alone.
-run_meta do
-  let reg := mkConst ``registry
-  let nr ← defaultSources reg
-  unless nr.isAppOfArity ``HAppend.hAppend 6
-      && nr.getAppArgs[4]!.isAppOf ``DefaultSourcesUnderCriteria.sources
-      && nr.getAppArgs[5]!.isAppOf ``DefaultSources.sources do
-    throwError "the default sources over non-redundant traces are{indentExpr nr}"
-  let every ← defaultSources reg (overEveryTrace := true)
-  unless every.isAppOf ``DefaultSources.sources do
-    throwError "the default sources over every trace are{indentExpr every}"
-
-/-- **The attacker who sends `h('c')` knows `'c'`, over non-redundant traces**, by bare
-`certify`: `KU(h('c'))` has the one case of `hcByConstruction`, and its `KU('c')`, once logged,
+/-- **The attacker who sends `h('c')` knows `'c'`, over non-redundant traces**, by `certify` with
+the source: `KU(h('c'))` has the one case of `hcByConstruction`, and its `KU('c')`, once logged,
 contradicts the negated consequent. -/
 theorem sent_hc : ModuloTheory.HoldsNonRedundant registry sentHc := by
-  certify
+  certify using [hcByConstruction]
 
-/-- The same by the step tactics, which use the same default sources: `chase KU` leaves the one
-case. -/
+/-- The same by the step tactics, with the same source: `chase KU` leaves the one case. -/
 theorem sent_hc_steps : ModuloTheory.HoldsNonRedundant registry sentHc := by
-  refute_enter
-  origin K
-  chase KU
-  chase
+  refute_enter using [hcByConstruction]
+  origin K using [hcByConstruction]
+  chase KU using [hcByConstruction]
+  chase using [hcByConstruction]
 
 /-- A `using` clause takes sources of either certificate, also appended. -/
 theorem sent_hc_using : ModuloTheory.HoldsNonRedundant registry sentHc := by
@@ -334,8 +314,8 @@ theorem sent_hc_using : ModuloTheory.HoldsNonRedundant registry sentHc := by
 /-! ## Over every trace it is refused
 
 Over every trace the lemma is false: the attacker receives `h('c')`, coerces it and sends it.
-`certify_all_traces` proves a lemma over every trace, so it does not use the registered source,
-and refuses it in a `using` clause, before any search: with it the search would close the lemma.
+`certify_all_traces` proves a lemma over every trace, so it refuses the source in a `using`
+clause, before any search: with it the search would close the lemma.
 What stops a proof that slipped through is the statement of `checkLeafPlan_sound_all`, which
 takes `∀ r ∈ refs, r.Sound`. -/
 
@@ -344,8 +324,8 @@ theorem sent_hc_fails : ¬ ModuloTheory.Holds registry sentHc := by
   witness Witness.ofNamed registry
     [("Publish", []), ("irecv", [hc]), ("coerce", [hc]), ("isend", [hc])]
 
-/-- Without a `using` clause, `certify_all_traces` searches in the `DefaultSources`, and fails: the
-lemma is false over every trace. -/
+/-- Without a `using` clause, `certify_all_traces` searches with the model's table over every
+trace, and fails: the lemma is false over every trace. -/
 example : True := by
   fail_if_success
     have : ModuloTheory.Holds registry sentHc := by
@@ -368,22 +348,22 @@ example : ModuloTheory.Holds registry sentHc := by
 /--
 error: certify_all_traces: these source refinements are certified only under the model's
 redundancy criteria, that is, over its non-redundant traces (`CertifiedSourcesOn`):
-  DefaultSourcesUnderCriteria.sources
+  [hcByConstruction]
 `certify_all_traces` proves a lemma over every trace, which takes sources certified over every
 trace (`CertifiedSources`): a case these sources leave out may be the one a redundant trace
 takes.  Leave them out, or prove the lemma over non-redundant traces with `certify`.
 -/
 #guard_msgs in
 example : ModuloTheory.Holds registry sentHc := by
-  certify_all_traces using DefaultSourcesUnderCriteria.sources ++ DefaultSources.sources
+  certify_all_traces using [hcByConstruction] ++ DefaultSources.sources
 
 /-! ## A trace built from a leaf the source explains
 
 `certify` builds a trace from an open leaf by the derivation each source case records
 (`SolvedForm.build`), which it reads from the sources the search ran with, whatever their
 certificate.  The case of `hcByConstruction` records `construct`: the trace below builds
-`h('c')` by `pub` and `ku_h`, with no `Publish`, which the case of the derived sources starts
-from (the example after the section, without the registered source).  The kernel checks the
+`h('c')` by `pub` and `ku_h`, with no `Publish`, as the search with the model's source tables
+alone does (the example after the section, without the source).  The kernel checks the
 trace, and the model's criteria on it. -/
 
 /-- `All #i. K(h('c')) @ #i ==> F`: the attacker never sends `h('c')`.  False. -/
@@ -401,15 +381,15 @@ attack trace (3 steps; ~n is a fresh name, $c a public name):
 -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant registry neverSent := by
-  certify
+  certify using [hcByConstruction]
 
 /-- The same trace proves the negation, and an exists-trace lemma, over non-redundant traces. -/
 theorem neverSent_fails : ¬ ModuloTheory.HoldsNonRedundant registry neverSent := by
-  certify
+  certify using [hcByConstruction]
 
 theorem sends_hc : ModuloTheory.SatNonRedundant registry
     (.exT ⟨0⟩ (.action (.K (.func .h [.const "c"])) ⟨0⟩)) := by
-  certify
+  certify using [hcByConstruction]
 
 end Registered
 
@@ -423,9 +403,9 @@ attack trace (3 steps; ~n is a fresh name, $c a public name):
   2. isend: [KU(h($c))] --[K(h($c))]-> [In(h($c))]
 -/
 #guard_msgs in
--- Without the registered source, the derived sources' case that the attacker received
--- `h('c')` records the receipt's `KD(h('c'))`, which the fresh-names criterion closes: the leaf's
--- `KU(h('c'))` is built, as with the registered source.
+-- Without the source, the tables' case that the attacker received `h('c')` has the receipt's
+-- `KD(h('c'))`, which the fresh-names criterion closes: the leaf's `KU(h('c'))` is built, as with
+-- the source.
 example : ModuloTheory.HoldsNonRedundant registry neverSent := by
   certify
 
@@ -446,17 +426,22 @@ private partial def proofConstants (thm : Name) : MetaM NameSet := do
   go thm {}
 
 -- The checker over non-redundant traces, with the certificate over the criteria's traces for
--- the registered source; never the checker over every trace.
+-- the source of the `using` clause, part by part of an appended list; never the checker over
+-- every trace.
 run_meta do
   for thm in [``sent_hc, ``sent_hc_steps, ``sent_hc_using] do
     let consts ← proofConstants thm
-    for c in [``CertifiedSourcesOn.sound, ``SourceRefinement.soundOn_append] do
-      unless consts.contains c do throwError "the proof of {thm} does not mention {c}"
+    unless consts.contains ``CertifiedSourcesOn.sound do
+      throwError "the proof of {thm} does not mention CertifiedSourcesOn.sound"
     unless consts.contains ``checkLeafPlan_sound || consts.contains ``checkLeafPlan_sound_graph ||
         consts.contains ``checkReductionR_step do
       throwError "the proof of {thm} does not go through the checker over non-redundant traces"
     if consts.contains ``checkLeafPlan_sound_all then
       throwError "the proof of {thm} mentions checkLeafPlan_sound_all"
+
+run_meta do
+  unless (← proofConstants ``sent_hc_using).contains ``SourceRefinement.soundOn_append do
+    throwError "the proof of sent_hc_using does not mention SourceRefinement.soundOn_append"
 
 -- Lean's axioms only.
 run_meta do

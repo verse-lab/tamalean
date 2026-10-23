@@ -163,13 +163,13 @@ theorem secrecy_KU_eq :
 def secrecyKUEq : ReusableLemma registry :=
   ReusableLemma.ofModuloHolds (show ModuloTheory.Holds registry _ from secrecy_KU_eq)
 
-/-- With no sources at all, seeded, the lemma's guard matches once the branch's `K(s)` is logged
-as `KU(s)`, and its filter holds.  (Without it the search proves the corollary too, by the rules
-and by chains: `Tamalean.Test.Reuse.Lemmas.leak_needs_reveal_raw`.) -/
+/-- Seeded, the lemma's guard matches once the branch's `K(s)` is logged as `KU(s)`, and its
+filter holds.  (Without it the search proves the corollary too, with the model's source tables:
+`Tamalean.Test.Reuse.Lemmas.leak_needs_reveal_raw`.) -/
 theorem leak_needs_reveal_eq :
     tamarinProperty
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
-  certify using [] with [secrecyKUEq]
+  certify with [secrecyKUEq]
 
 /-- Nonce secrecy from the same lemma. -/
 theorem nonce_secrecy_by_eq_reuse : nonceSecrecyProperty := by
@@ -181,7 +181,7 @@ theorem nonce_secrecy_by_eq_reuse : nonceSecrecyProperty := by
 theorem running_implies_fresh_by_eq_reuse :
     tamarinProperty
       All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  certify using [] with [ReusableLemma.ofFullAttacker
+  certify with [ReusableLemma.ofFullAttacker
     (show ModuloTheory.Holds registry.withDestructorConstructions _ from
       running_implies_fresh_eq)]
 

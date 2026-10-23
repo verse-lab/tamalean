@@ -1,5 +1,6 @@
 import Tamalean.Core
 import Tamalean.Engine.Tactics.RefutationInteractive
+import Tamalean.Test.Sources.DerivedFamilies
 
 /-!
 # `minimal.spthy`, read as written
@@ -8,8 +9,8 @@ import Tamalean.Engine.Tactics.RefutationInteractive
 example, unchanged: `builtins: symmetric-encryption, hashing`, implicit pairing, the rules
 with their `let … in` blocks, and the lemmas.  The command generates the model (namespace
 `MinimalExample`, after the file's `theory MinimalExample`) and one statement per lemma
-(`MinimalExample.Lemmas`), and it registers the sources it derives from the registry as the
-model's `DefaultSources` (`Tamalean.Core.RegistrySources`).  This file checks, by `rfl`, that the
+(`MinimalExample.Lemmas`), and it registers the model's source tables as its graph sources
+(`source_table`, `source_table_all_traces`).  This file checks, by `rfl`, that the
 registry has the file's rules, facts and actions and that the statements are the expected
 formulas, and proves every lemma of the file by bare `certify`: the all-traces lemmas by a plan,
 and the exists-trace lemma `executable` by a trace `certify` builds.
@@ -134,11 +135,10 @@ end MinimalExample
 
 /-! ## The lemmas, by `certify`
 
-The frontend derived the model's sources from the registry: the ciphertexts the rules output
-are anchored (the attacker knows `senc(<'1', n>, psk)` because an output carried it, or because
-he built it), and the key slot of `!Psk` always holds a fresh name, since only `Register_psk`
-concludes it, from `Fr(~psk)`.  With them, bare `certify` proves every all-traces lemma of
-`minimal.spthy`.  `executable` is an exists-trace lemma, which `certify` proves by a trace it
+The frontend computed the model's source tables: an entry for the attacker's knowledge of each
+ciphertext the rules output (the attacker knows `senc(<'1', n>, psk)` because an output carried
+it, or because he built it), and one for a fresh name.  With them, bare `certify` proves every
+all-traces lemma of `minimal.spthy`.  `executable` is an exists-trace lemma, which `certify` proves by a trace it
 builds from a leaf of its search for the opposite lemma: the happy path, which the kernel
 replays and evaluates the lemma on.  (Every leaf of that search has two steps that take the key,
 the initiator's registration and the responder's, which the search identifies.) -/
@@ -147,11 +147,18 @@ namespace MinimalExample
 
 open Tamalean.Core
 
-/-- The sources are the derived ones, with the anchored head `senc`. -/
-example : (DefaultSources.sources : List (SourceRefinement registry)) =
-    RegistrySources.derivedDefaultSourcesStructural registry axioms
-      [Register_psk, Reveal_psk, Init_A, Init_B, I_1_send, R_1_receive, B_2_send, A_2_receive]
-      [Fun.senc] rfl (by decide +kernel) := rfl
+-- the families derived from the registry, for the tests of the derivations
+-- (`Tamalean/Test/Sources/DerivationCertificates.lean`); no tactic reads them
+derived_families registry
+  [Register_psk, Reveal_psk, Init_A, Init_B, I_1_send, R_1_receive, B_2_send, A_2_receive]
+  ([Fun.senc] : List Fun)
+
+/-- The graph sources are the source tables, with the criteria and over every trace. -/
+example : (Refutation.Checker.DefaultGraphSourcesUnderCriteria.sources (registry := registry)) =
+    Refutation.Checker.SourceEntry.graphSources registry_sourceTable := rfl
+
+example : (Refutation.Checker.DefaultGraphSources.sources (registry := registry)) =
+    Refutation.Checker.SourceEntry.graphSources registry_sourceTableAll := rfl
 
 theorem runningImpliesFreshLemma : Lemmas.runningImpliesFreshLemma := by
   certify
@@ -180,17 +187,11 @@ theorem executable : Lemmas.executable := by
 
 end MinimalExample
 
-/-! ## Without the derived sources
+/-! ## The plan of `runningImpliesFresh`
 
-On the same registry with the raw sources alone — the derived instance overridden by a local
-one — `certify` proves the lemma too: the attacker's knowledge of a protocol ciphertext, which no
-source abstracts, is solved by the rules, the `KD` of its `coerce` by a chain from a received
-output, as Tamarin solves it.  The plan is larger than over the derived sources (22 nodes
-there). -/
+The plan `certify` finds with the model's source tables, and the reductions it takes. -/
 
-section RawSources
-
-local instance (priority := high) : Tamalean.Core.DefaultSources MinimalExample.registry := ⟨[]⟩
+section Plan
 
 set_option tamalean.certifyStats true in
 /--
@@ -202,6 +203,6 @@ info: certify: census: freshUnique 3, solveAction 3, solvePremise 3, substitute 
 example : MinimalExample.Lemmas.runningImpliesFreshLemma := by
   certify
 
-end RawSources
+end Plan
 
 end Tamalean.Test.Spthy
