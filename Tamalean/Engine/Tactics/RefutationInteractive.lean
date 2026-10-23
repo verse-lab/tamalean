@@ -1795,7 +1795,10 @@ def probePhases (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
         if ready then
           if let .ok c := cert then
             let lay ← probeLayout registry D l.ctx c
-            out.modify (·.push s!"  leaf {i} layout: {lay}")
+            let pref := match SolvedForm.constructPlaced registry D l.ctx c (backtrack := false) with
+              | .ok _ => "the order of preference places every class"
+              | .error why => s!"the order of preference fails: {why}"
+            out.modify (·.push s!"  leaf {i} layout: {lay}; {pref}")
         out.modify (·.push s!"  leaf {i}: path {l.path.length}, ctx {l.ctx.length} constraints, \
           {probeNodes l.ctx} nodes, fuelOut {l.fuelOut}, unexplored {l.unexplored}; \
           certificate {ms a0 a1} ms, ready {ready} {ms a1 a2} ms, solved check ({kind}) \
