@@ -1502,7 +1502,7 @@ theorem, that the carrier collapses no constructor to a name (`GTheory.FreshSafe
 so that the step that logs a name's `KU` is a `coerce`; its instance has priority `mid`, and its
 certificate is the `CertifiedGraphSources` instance, by `Exposure.graphSource_extendsOn`.  The
 same analysis as a source refinement, `<registry>_exposureSource` with its `CertifiedSources`
-instance (`Exposure.tableSources_sound`), is for a `using` clause; no tactic reads it otherwise.
+instance (`Exposure.tableSources_sound`), is for the tests; no tactic reads it.
 
 When a theorem does not elaborate, or the analysis checks for no rule that draws a fresh name,
 the registry gets no source. -/

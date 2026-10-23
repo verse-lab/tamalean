@@ -94,6 +94,14 @@ theorem GraphSource.ExtendsOn.covers {registry : GRuleRegistry Sig} [RegistryEvi
     · cases hc
   · cases hc
 
+/-- **Two lists of certified sources, appended, are certified**: a `using` clause's handwritten
+sources in front of the model's. -/
+theorem GraphSource.extendsOn_append {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {NR : GDetailedTrace Sig → Prop} {S T : List (GraphSource Sig)}
+    (hS : ∀ g ∈ S, g.ExtendsOn registry NR) (hT : ∀ g ∈ T, g.ExtendsOn registry NR) :
+    ∀ g ∈ S ++ T, g.ExtendsOn registry NR :=
+  List.forall_mem_append.mpr ⟨hS, hT⟩
+
 /-- The empty list of graph sources gives no cases at an action. -/
 theorem graphActionCases?_nil {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId} {A : GActionPattern Sig} :

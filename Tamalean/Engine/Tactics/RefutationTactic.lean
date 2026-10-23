@@ -26,9 +26,9 @@ It is built **MetaM-native**: the seed `Ctx`, the `iv : TimeValuation`, the `Ctx
 wrapper are all constructed as `Expr`s and `assign`ed (`reflectSeed`).  The only localized tactic
 is `proveEvalEq`, a `simp` sub-lemma for each `pat.eval qv = <observed>` equation.
 
-The source refinements: those of a `using` clause, which the tactics read in front of the
-registry's graph sources and source table (`RefutationInteractive.lean`); without one, none
-(`elabRefs`).  Producer queries not matched by any schema fall back to `rawSources`.
+The source refinements the checker and the search take are none (`noRefs`): the tactics read the
+registry's graph sources and source table, and the handwritten graph sources of a `using` clause
+in front of them (`RefutationInteractive.lean`).
 
 The plan-term reflection helpers (`collectObsPatterns`/`buildReplayQv`/`collectActionBinds`/
 `rewriteWith`/`getListExprs`) read the observation patterns of a plan written by hand, so that the
@@ -1181,88 +1181,38 @@ partial def findCertificate (cls : Name) (e : Expr) (fuel : Nat := 8) (pre : Arr
   let next? ← if proj?.isSome then pure (proj?.map (·.headBeta)) else unfoldDefinition? e
   next?.elim (pure none) fun e' => findCertificate cls e' (fuel - 1) pre
 
-/-- The lists a list of refinements is appended from: `refs₁`, …, `refsₙ` for
-`refs₁ ++ … ++ refsₙ`. -/
+/-- The lists a list is appended from: `l₁`, …, `lₙ` for `l₁ ++ … ++ lₙ`. -/
 partial def appendParts (e : Expr) : Array Expr :=
   if e.isAppOfArity ``HAppend.hAppend 6 then
     appendParts e.getAppArgs[4]! ++ appendParts e.getAppArgs[5]!
   else #[e]
 
-/-- The parts of `refsExpr` (`appendParts`) that have no certificate over every trace and have one
-over the traces the criteria of their registry keep: sources that only the criteria make
-sound. -/
-def sourcesUnderCriteriaOnly (refsExpr : Expr) : MetaM (Array Expr) := do
-  -- the registry of the list's type, `List (SourceRefinement registry)`
-  let .app _ refTy ← whnf (← inferType refsExpr) | return #[]
-  let .app _ registry ← whnf refTy | return #[]
-  let some R ← modelCriteria? registry | return #[]
-  let NR ← mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
-  (appendParts refsExpr).filterM fun part => do
-    if (← findCertificate `Tamalean.Core.CertifiedSources part).isSome then return false
-    return (← findCertificate `Tamalean.Core.CertifiedSourcesOn part (pre := #[NR])).isSome
-
 /-- **The certificate of the source refinements `refs` over every trace**, a proof of
 `∀ r ∈ refs, r.Sound`: the hypothesis the soundness theorems of the checker over every trace
-take.  It is found as an instance of `CertifiedSources` (`findCertificate`); a list without one
-is an error, which says how to register it.
-
-Sources certified only over the traces the model's redundancy criteria keep
-(`CertifiedSourcesOn`) have none, and no proof over every trace may use them: the error then
-names them and says so, for `tactic`. -/
-def sourcesCertificate (refsExpr : Expr) (tactic : String := "certify_all_traces") :
-    MetaM Expr := do
+take.  It is found as an instance of `CertifiedSources` (`findCertificate`), which the empty list
+the tactics pass has. -/
+def sourcesCertificate (refsExpr : Expr) : MetaM Expr := do
   if let some inst ← findCertificate `Tamalean.Core.CertifiedSources refsExpr then
     return ← mkAppOptM `Tamalean.Core.CertifiedSources.sound
       #[none, none, some refsExpr, some inst]
-  let only ← sourcesUnderCriteriaOnly refsExpr
-  unless only.isEmpty do
-    throwError "{tactic}: these source refinements are certified only under the model's \
-      redundancy criteria, that is, over its non-redundant traces (`CertifiedSourcesOn`):\
-      {MessageData.joinSep (only.toList.map (indentExpr ·)) ""}\n\
-      `{tactic}` proves a lemma over every trace, which takes sources certified over every \
-      trace (`CertifiedSources`): a case these sources leave out may be the one a redundant \
-      trace takes.  Leave them out, or prove the lemma over non-redundant traces with `certify`."
-  throwError "no certificate for the source refinements{indentExpr refsExpr}\n\
-    A proof needs one: register `instance : CertifiedSources <list> := ⟨<its soundness>⟩` \
-    for the list (or for the list a `DefaultSources` instance names)."
+  throwError "no certificate for the source refinements{indentExpr refsExpr}"
 
 /-- **The certificate of the source refinements `refs` over the traces the criteria `R` keep**, a
 proof of `∀ r ∈ refs, r.SoundOn R.NonRedundant`: the hypothesis the soundness theorems of the
-checker over non-redundant traces take.  Either certificate gives it: one over every trace (an
-instance of `CertifiedSources`, through `CertifiedSources.soundOn`), or one over the traces `R`
-keeps (an instance of `CertifiedSourcesOn R.NonRedundant`), each found as `findCertificate` finds
-it; and so does an append of lists that have it (`SourceRefinement.soundOn_append`).  A list
-without one is an error, which says how to register either. -/
-partial def sourcesCertificateOn (R refsExpr : Expr) : MetaM Expr := do
+checker over non-redundant traces take, from the certificate over every trace
+(`CertifiedSources.soundOn`). -/
+def sourcesCertificateOn (R refsExpr : Expr) : MetaM Expr := do
   let NR ← mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
   if let some inst ← findCertificate `Tamalean.Core.CertifiedSources refsExpr then
     return ← mkAppOptM `Tamalean.Core.CertifiedSources.soundOn
       #[none, none, some NR, some refsExpr, some inst]
-  if let some inst ← findCertificate `Tamalean.Core.CertifiedSourcesOn refsExpr (pre := #[NR]) then
-    return ← mkAppOptM `Tamalean.Core.CertifiedSourcesOn.sound
-      #[none, none, some NR, some refsExpr, some inst]
-  if refsExpr.isAppOfArity ``HAppend.hAppend 6 then
-    let args := refsExpr.getAppArgs
-    return ← mkAppM `Tamalean.Core.SourceRefinement.soundOn_append
-      #[← sourcesCertificateOn R args[4]!, ← sourcesCertificateOn R args[5]!]
-  throwError "no certificate for the source refinements{indentExpr refsExpr}\n\
-    A proof over non-redundant traces needs one: register \
-    `instance : CertifiedSources <list> := ⟨<its soundness>⟩` for a list that is sound over every \
-    trace, or `instance : CertifiedSourcesOn <criteria>.NonRedundant <list> := ⟨<its soundness>⟩` \
-    for a list that is sound over the traces the criteria keep (or for the list a \
-    `DefaultSources` instance names)."
+  throwError "no certificate for the source refinements{indentExpr refsExpr}"
 
-/-- Elaborate the optional `using refs` clause at the source-refinement list type for
-`registry`: handwritten sources, which the tactics read in front of the registry's graph sources
-and source table, as `certify` reads them.  Without a `using` clause there are none: the graph
-sources and the table are the model's sources.  Resolution is **per invocation**: a `using` on
-`refute_enter` is not remembered by later bare steps — deviating proofs repeat `using` per
-step. -/
-def elabRefs (registry : Expr) (refsStx? : Option Syntax) : TacticM Expr := do
-  let refTy ← mkAppM ``SourceRefinement #[registry]
-  match refsStx? with
-  | some refsStx => Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
-  | none => return mkApp (mkConst ``List.nil [0]) refTy
+/-- **The source refinements the tactics pass to the checker and the search**: none.  A tactic
+reads the registry's graph sources and source table, and the handwritten graph sources of a
+`using` clause in front of them (`RefutationInteractive.lean`). -/
+def noRefs (registry : Expr) : MetaM Expr := do
+  return mkApp (mkConst ``List.nil [0]) (← mkAppM ``SourceRefinement #[registry])
 
 /-- An entered goal, reflected into its seed context. -/
 structure ReflectedSeed where

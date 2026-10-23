@@ -25,9 +25,9 @@ Three ways to see it:
   panel appears for **every goal**, no tactic calls in the script, and each
   applicable step is a **link that inserts that tactic** into the proof.  It
   renders on demand in the language server, so it costs nothing at build time.
-* `visualize [using refs]` — the same panel anchored at one tactic, plus a
+* `visualize [using S]` — the same panel anchored at one tactic, plus a
   plain-text rendering for message views (CI logs, non-interactive readers).
-* `steps? [using refs]` — the applicable steps as text plus "try this"
+* `steps? [using S]` — the applicable steps as text plus "try this"
   suggestions, without the graph.
 
 The always-on panel computes its steps with the registry's source table and graph
@@ -315,15 +315,16 @@ def stepsCore (refsStx? : Option Syntax) : TacticM Unit := do
     let (sig, registry, _dt, ctx) ← parseInteractiveGoal g
     guardClosed "steps?" "context" ctx
     guardClosed "steps?" "registry" registry
-    let refsExpr ← Checker.elabRefs registry refsStx?
-    guardClosed "steps?" "source-refinement list" refsExpr
-    -- suggestions must run under the refs this listing was computed with:
+    let refsExpr ← Checker.noRefs registry
+    let using? ← elabUsing sig refsStx?
+    if let some U := using? then guardClosed "steps?" "graph-source list" U
+    -- suggestions must run under the sources this listing was computed with:
     -- carry an explicit `using` clause along when one was given
     let usingSuffix :=
       match refsStx? >>= fun s => s.reprint with
       | some s => s!" using {s.trimAscii}"
       | none => ""
-    let D := (← stepData "steps?" sig registry).D
+    let D := (← stepData "steps?" sig registry using?).D
     let steps ← evalSteps (← mkAppM ``Visualize.nextSteps #[registry, refsExpr, D, ctx])
     if steps.isEmpty then
       let deadEnd ← evalDeadEnd (← mkAppM ``Search.nodeDeadEnd? #[registry, refsExpr, D, ctx])
@@ -351,7 +352,7 @@ def stepsCore (refsStx? : Option Syntax) : TacticM Unit := do
     unless sugg.isEmpty do
       Lean.Meta.Tactic.TryThis.addSuggestions (← getRef) sugg (header := "Applicable steps:")
 
-/-- `steps? [using refs]` — Tamarin's applicable-proof-methods list for the current leaf, each
+/-- `steps? [using S]` — Tamarin's applicable-proof-methods list for the current leaf, each
 named step offered as a "try this" suggestion. -/
 syntax (name := stepsStx) "steps?" (" using " term)? : tactic
 
@@ -576,8 +577,9 @@ def visualizeCore (refsStx? : Option Syntax) : TacticM Unit := do
     let (sig, registry, _dt, ctx) ← parseInteractiveGoal g
     guardClosed "visualize" "context" ctx
     guardClosed "visualize" "registry" registry
-    let refsExpr ← Checker.elabRefs registry refsStx?
-    guardClosed "visualize" "source-refinement list" refsExpr
+    let refsExpr ← Checker.noRefs registry
+    let using? ← elabUsing sig refsStx?
+    if let some U := using? then guardClosed "visualize" "graph-source list" U
     -- the live panel: rendered by the language server, links and all.  Skip it
     -- when `tamarin_panel` already shows the same panel for every goal, so the
     -- two forms never stack up in the infoview.
@@ -589,7 +591,7 @@ def visualizeCore (refsStx? : Option Syntax) : TacticM Unit := do
     -- the static rendering, for plain message views (CI logs, `#print`-style output)
     let (txt, svg) ←
       evalStringPair (← mkAppM ``Visualize.renderPanel #[registry, refsExpr,
-        (← stepData "visualize" sig registry).D, ctx])
+        (← stepData "visualize" sig registry using?).D, ctx])
     -- debugging hook: dump the SVG next to the infoview rendering (best-effort)
     if let some path ← IO.getEnv "TAMALEAN_VIZ_DUMP" then
       try IO.FS.writeFile path svg
@@ -598,7 +600,7 @@ def visualizeCore (refsStx? : Option Syntax) : TacticM Unit := do
       #[("dangerouslySetInnerHTML", Json.mkObj [("__html", Json.str svg)])] #[]
     logInfo (← MessageData.ofHtml html txt)
 
-/-- `visualize [using refs]` — the Tamarin-style panel (dependency graph and applicable steps)
+/-- `visualize [using S]` — the Tamarin-style panel (dependency graph and applicable steps)
 for the current leaf, anchored at this tactic. -/
 syntax (name := visualizeStx) "visualize" (" using " term)? : tactic
 

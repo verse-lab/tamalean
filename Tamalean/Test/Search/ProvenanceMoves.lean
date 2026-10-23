@@ -221,7 +221,7 @@ elab "stuck_kd_leaves " fuel:num : tactic => do
   let g ← getMainGoal
   g.withContext do
     let (_, registry, _, ctx) ← parseInteractiveGoal g
-    let refs ← elabRefs registry (some (← `([])))
+    let refs ← noRefs registry
     throwError m!"{← evalNat (← mkAppM ``stuckKD
       #[registry, refs, ← searchCriteria, mkNatLit fuel.getNat, ctx])}"
 

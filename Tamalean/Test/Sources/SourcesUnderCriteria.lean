@@ -1,10 +1,11 @@
 import Tamalean.Test.Redundancy.FreshNames
 
 /-!
-# A source certified only under the model's redundancy criteria
+# A graph source certified only under the model's redundancy criteria
 
-A source's certificate is over every valid trace (`SourceRefinement.Sound`), or over the traces a
-model's redundancy criteria keep (`SourceRefinement.SoundOn criteria.NonRedundant`).  A source of
+A graph source's certificate is over every valid trace (`CertifiedGraphSources`, of
+`GraphSource.ExtendsOn` for every trace), or over the traces a model's redundancy criteria keep
+(`CertifiedGraphSourcesOn`, of `GraphSource.ExtendsOn` for `criteria.NonRedundant`).  A source of
 the second kind may leave out the cases the criteria rule out, and only the tactics that work
 over non-redundant traces may use it.  What is checked here, in the model whose one rule sends
 `h('c')` (`FreshNames`):
@@ -12,22 +13,22 @@ over non-redundant traces may use it.  What is checked here, in the model whose 
 * the lemma `K(h('c')) @ #i ⇒ ∃ #j. KU('c') @ #j`, over non-redundant traces.  `certify`
   proves it with the model's source tables: the `KU(h('c'))` that the sending step logs before
   it is solved by its origin (`solveAction`), whose `coerce` the fresh-names criterion closes;
-* the source `hcByConstruction`: the attacker's knowledge of `h('c')` comes from its
-  construction, from `KU('c')`.  Tamarin solves the `KU` goal by `c_h` alone.  Its certificate
-  over the traces the model's criteria keep (`hcByConstruction_soundOn`), from the fresh-names
-  criterion: a `coerce` of `KD(h('c'))` needs a step that concludes it;
-* it is not sound over every trace (`hcByConstruction_not_sound`): on the trace where the
-  attacker receives `h('c')` and coerces it, `KU(h('c'))` is in a state and `KU('c')` in none;
-* what that keeps out: with the source, the plan checker over every trace accepts a refutation
-  of a context that this trace realizes, whose one leaf Lean's context closes, and only the
-  hypothesis of `checkLeafPlan_sound_all` stands between the check and a false theorem;
-  `checkLeafPlan_sound` applies, with the certificate above;
-* in a `using` clause, in front of the model's source tables, `certify` and the step tactics
-  prove the lemma by it;
+* the graph source `hcByConstruction`: a logged `KU(h('c'))` was logged by its construction, the
+  step of `ku_h` at the goal, from `KU('c')` logged before it.  Tamarin solves the `KU` goal by
+  `c_h` alone.  Its certificate over the traces the model's criteria keep
+  (`hcByConstruction_extendsOn`), from the fresh-names criterion: a `coerce` of `KD(h('c'))`
+  needs a step that concludes it;
+* it is not certified over every trace (`hcByConstruction_not_sound`): on the trace where the
+  attacker receives `h('c')` and coerces it, the `coerce` logs `KU(h('c'))`.  With the source,
+  the plan checker over every trace accepts a refutation of a context that this trace realizes,
+  whose one leaf Lean's context closes, and only the hypothesis of
+  `checkLeafPlan_sound_all_graph` stands between the check and a false theorem;
+  `checkLeafPlan_sound_graph` applies, with the certificate above;
+* in a `using` clause, in front of the model's graph sources and source tables, `certify` and the
+  step tactics prove the lemma by it;
 * `certify_all_traces` refuses it in a `using` clause, by name; the lemma is false over every
   trace, with a trace the kernel checks;
-* a trace built from a leaf the source's case explains: the case's recorded derivation runs as
-  any other, and the kernel checks the trace and the criteria on it;
+* a trace built from a leaf with the source's case, which the kernel checks with the criteria;
 * which theorems the proof goes through, and the axioms.
 -/
 
@@ -76,18 +77,23 @@ example : ModuloTheory.HoldsNonRedundant registry sentHc := by
 
 /-! ## The source -/
 
-/-- The one case: `h('c')` was built by `ku_h`, from `KU('c')`. -/
-def constructed : FactSourceCase S :=
-  { description := "constructed", ingredientFacts := [.KU (c.toPattern)],
-    derivation := some .construct }
+/-- The steps the source keeps at the goal: those that log a `KU` of an application of `h`, the
+construction `ku_h`. -/
+def keepH (_ : GLawfulProtocolRule S) : S.GTermPattern → Bool
+  | .func .h _ => true
+  | _ => false
 
-/-- The refined query of `KU(h('c'))`: `constructed`, in every context. -/
-def hcRefined : RefinedSources registry (.KU hcPat) := ⟨fun _ _ => some [constructed]⟩
+/-- **A logged `KU(h('c'))` was logged by its construction**: the goal `KU(h('c'))` logged at
+`#0` (`kuGoal`), and one case for each step that logs a `KU` of an application of `h`, the step
+at the goal with its premise `KU(?0)` logged before it (`goalStepCase`). -/
+def hcByConstruction : GraphSource S where
+  goal := kuGoal hcPat
+  cases _ _ := some ((goalSteps registry keepH).map fun st =>
+    goalStepCase registry hcPat st.2 st.1 0 1)
 
-/-- **The attacker's knowledge of `h('c')` comes from its construction.** -/
-def hcByConstruction : SourceRefinement registry where
-  pattern := .KU hcPat
-  sourcesFor _ := { registry.rawSources (.KU hcPat) with refined := some hcRefined }
+/-- The model's one such step is `ku_h`, logging `KU(h(?0))`. -/
+example : (goalSteps registry keepH).map (fun st => (st.1.rule.name, st.2)) =
+    [("ku_h", .func .h [.metaVar ⟨0⟩])] := by decide
 
 /-! ## Its certificate over the traces the criteria keep -/
 
@@ -96,28 +102,25 @@ private theorem norm_c : registry.theory.normTerm c = c := by decide
 
 private theorem norm_hc : registry.theory.normTerm hc = hc := by decide
 
-/-- The queried fact, at any valuation: it has no variable. -/
-private theorem hcPat_evalT (tv : S.TermValuation) :
-    (GFactPattern.KU hcPat).evalT registry.theory tv = GFact.KU hc := by
-  rw [evalT_KU]
-  exact congrArg GFact.KU norm_hc
+/-- The goal's term, at any valuation: it has no variable. -/
+private theorem hcPat_eval (tv : S.TermValuation) : registry.theory.normTerm (hcPat.eval tv) = hc :=
+  norm_hc
 
-/-- **On a valid trace the model's criteria keep, `KU(h('c'))` was built by `ku_h`**: when it is
-in a state, `KU('c')` is in an earlier one.  The step that concluded it is no `coerce`: that
-would read `KD(h('c'))`, which a step concluded, and `h('c')` has no fresh name (the fresh-names
-criterion).  It is neither `pub` nor `gen_fresh`, which conclude a name.  So it is a
-construction, and of `h`: the normalizer brings no other head to the root. -/
-theorem ku_c_before {dt : GDetailedTrace S} (htr : registry.DetailedTraces dt)
-    (hn : criteria.NonRedundant dt) {i : Nat} {s : GState S}
-    (hpre : GSteps registry initialState (dt.take i) s) (h : GFact.KU hc ∈ s) :
-    ∃ p, p < i ∧ ∃ s₀, GSteps registry initialState (dt.take p) s₀ ∧ GFact.KU c ∈ s₀ := by
+/-- **On a valid trace the model's criteria keep, a step that concludes `KU(h('c'))` is the
+construction `ku_h`**: no `coerce`, which would read `KD(h('c'))`, which a step concluded, and
+`h('c')` has no fresh name (the fresh-names criterion); neither `pub` nor `gen_fresh`, which
+conclude a name.  So a construction, and of `h`: the normalizer brings no other head to the
+root. -/
+theorem hc_constructed {dt : GDetailedTrace S} (htr : registry.DetailedTraces dt)
+    (hn : criteria.NonRedundant dt) {p : Nat} (hp : p < dt.length)
+    (hrule : (dt[p]'hp).lawfulRule ∈ registry.rules)
+    (hconcl : GFact.KU hc ∈ (dt[p]'hp).conclusion) :
+    (dt[p]'hp).lawfulRule.rule = AttackerRules.kuApplyRule S .h := by
   obtain ⟨axs, ps, thys, _unions, hs⟩ := registry_splitFacts.split
   have hfresh : freshNamesCriterion dt := (Builtin.nonRedundant_iff_order.mp hn).2.1
-  obtain ⟨p, hp, hpi, hconcl, hrule, -⟩ := fact_origin hpre h
   obtain ⟨_final, hsteps⟩ := htr
   obtain ⟨s₀, _s₁, hpre₀, htrans⟩ := hsteps.decompose hp
   have hth : (dt[p]'hp).theory = registry.theory := registry.step_theory ⟨_, hsteps⟩ hp
-  refine ⟨p, hpi, s₀, hpre₀, ?_⟩
   rcases ku_producer hs hrule hconcl with hco | hpub | hgen | ⟨g, hnd, hku⟩
   · -- `coerce`: its premise `KD(h('c'))` was concluded by a step
     have heq : hc = coerceTerm (dt[p]'hp) := GFact.KU.inj ((coerce_mem_conclusion hco).mp hconcl)
@@ -132,50 +135,71 @@ theorem ku_c_before {dt : GDetailedTrace S} (htr : registry.DetailedTraces dt)
     have := reachable_Fr_isFresh registry registry_splitFacts.payload hpre₀
       (htrans.premise_avail _ (Multiset.mem_of_mem_filter hFr))
     simp [GTerm.IsFresh, hc] at this
-  · -- a construction: `ku_h`, whose premise is `KU('c')`
-    rw [GStep.conclusion, hku] at hconcl
+  · -- a construction: of `h`
+    have hconcl' := hconcl
+    rw [GStep.conclusion, hku] at hconcl'
     simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
       List.mem_singleton, evalT_KU, GFact.KU.injEq, GTermPattern.eval_func, List.map_map,
-      Function.comp_def, GTermPattern.eval_metaVar, hth] at hconcl
-    obtain rfl : g = .h := registry_splitFacts.roots g hnd .h (by decide) _ [c] hconcl.symm
-    rw [registry.theory.argwise_sound _ (by decide), show protocolSig.funArity Fun.h = 1 from rfl]
-      at hconcl
-    have harg : registry.theory.normTerm ((dt[p]'hp).valuation ⟨0⟩) = c := by
-      simpa [hc] using hconcl.symm
-    refine htrans.premise_avail _ ?_
-    rw [GStep.mem_premise, hku]
-    refine ⟨.KU (.metaVar ⟨0⟩), by decide, ?_⟩
-    rw [evalT_KU, GTermPattern.eval_metaVar, hth, harg]
+      Function.comp_def, GTermPattern.eval_metaVar, hth] at hconcl'
+    obtain rfl : g = .h := registry_splitFacts.roots g hnd .h (by decide) _ [c] hconcl'.symm
+    exact hku
 
-/-- **The certificate of `hcRefined` over the traces the model's criteria keep.** -/
-theorem hcRefined_soundOn : hcRefined.SoundOn criteria.NonRedundant := by
-  intro dt htr _ hn next ctx cases hnext hcases querySlot hknow hreal
-  cases hcases
-  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-  obtain ⟨state, hpre, hKU⟩ := henv _ hknow
-  refine ⟨constructed, List.mem_singleton_self _, ?_⟩
-  refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext
-    (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])) ?_ rfl
-  intro G hG
-  simp only [constructed, List.mem_singleton] at hG
-  subst G
-  obtain ⟨p, hpi, s₀, hpre₀, hmem⟩ := ku_c_before htr hn hpre (hcPat_evalT tv ▸ hKU)
-  refine ⟨p, hpi, s₀, hpre₀, ?_⟩
-  rw [evalT_KU, registry.theory.normFact_eq]
-  simpa [GFact.mapTerms, norm_c] using hmem
+/-- **The source covers its goal on the goal's names over the traces the criteria keep**: the
+step that logs `KU(h('c'))` concludes it (`RegistryEvidence.kuConcluded`), so it is the step of
+`ku_h` (`hc_constructed`), and its case holds (`goalStepCase_holds`). -/
+theorem hcByConstruction_goalCoversOn :
+    hcByConstruction.GoalCoversOn registry criteria.NonRedundant := by
+  intro dt hv hn π hπ ctx u cs hcs tv iv _ hgoal
+  simp only [hcByConstruction, Option.some.injEq] at hcs
+  subst hcs
+  -- the goal: `KU(h('c'))` logged at the use's slot
+  have hobs := hgoal _ (List.mem_singleton_self _)
+  simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+    evalT_actKU] at hobs
+  obtain ⟨hj, hlab⟩ := hobs
+  generalize hiv : iv (u.slotOf ⟨0⟩) = i at hj hlab
+  obtain ⟨hi, hmem, hside, hT, p, hp, hpv⟩ := kuStep_origin (i := i) hv.1 ⟨hj, hlab⟩
+  -- the step concludes it, so it is `ku_h`, whose action is `KU(h(?0))`
+  have hcon : GFact.KU hc ∈ (dt[i]'hi).conclusion := GStep.mem_conclusion.mpr
+    ⟨.KU p, registryEvidence.kuConcluded_sound rfl _ hmem p hp,
+      by rw [hT, evalT_KU, hpv, hcPat_eval]⟩
+  have hR := hc_constructed hv.1 hn hi hmem hcon
+  have hpH : p = .func .h [.metaVar ⟨0⟩] := by
+    rw [hR] at hp
+    simpa [AttackerRules.kuApplyRule, show S.funArity Fun.h = 1 from rfl] using hp
+  subst hpH
+  -- its case holds
+  obtain ⟨iv', hbelow, hholds⟩ := goalStepCase_holds registry hv.1 hπ (q := hcPat)
+    (R := (dt[i]'hi).lawfulRule) (off := 0) (base := 1) (tv := (dt[i]'hi).valuation)
+    (iv := fun x => iv (u.slotOf x)) (by decide) hi hiv rfl hT hside hp
+    (by rw [hpv, hcPat_eval, hcPat_eval]) (fun x _ => by simp only [Nat.zero_add])
+  refine ⟨_, List.mem_map.mpr ⟨((dt[i]'hi).lawfulRule, .func .h [.metaVar ⟨0⟩]),
+    List.mem_flatMap.mpr ⟨_, hmem, List.mem_filterMap.mpr ⟨_, hp, rfl⟩⟩, rfl⟩,
+    (dt[i]'hi).valuation, iv', fun m hm => ?_, fun x hx => ?_, hholds⟩
+  · -- the goal has no metavariable
+    have := lt_of_lt_ctxTermCeil_kuGoal (b := 0) (q := hcPat) (by decide) hm
+    omega
+  · obtain rfl := eq_of_lt_ctxSlotCeil_kuGoal hx
+    exact hbelow ⟨0⟩ (by decide)
 
-/-- **The certificate of `hcByConstruction` over the traces the model's criteria keep**: the raw
-rules, which are sound over every trace, with the refined query. -/
-theorem hcByConstruction_soundOn : hcByConstruction.SoundOn criteria.NonRedundant :=
-  fun _ => (Sources.Sound.soundOn (registry.rawSources_sound _)).withRefined hcRefined_soundOn
+/-- **The certificate of `hcByConstruction` over the traces the model's criteria keep.** -/
+theorem hcByConstruction_extendsOn : hcByConstruction.ExtendsOn registry criteria.NonRedundant :=
+  GraphSource.extendsOn_of_goalCoversOn hcByConstruction_goalCoversOn
 
-/-! ## It is not sound over every trace -/
+/-! ## It is not certified over every trace
+
+A plan check reads the graph sources as data, and no certificate: with `hcByConstruction` the plan
+checker over every trace accepts a refutation of a context that a valid trace realizes, and Lean's
+context closes its one leaf.  What keeps a false theorem out is the hypothesis of the checker's
+soundness theorem: `checkLeafPlan_sound_all_graph` takes the certificate over every trace, which
+this source does not have, and `checkLeafPlan_sound_graph` the certificate over the traces the
+criteria keep, which it has. -/
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
 private def vals (ts : List S.GTerm) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
 
-/-- The protocol sends `h('c')`; the attacker receives it and coerces it: `KU(h('c'))` with no
-`KU('c')`. -/
+/-- The protocol sends `h('c')`; the attacker receives it and coerces it: the `coerce` logs
+`KU(h('c'))`, and no step logs `KU('c')`. -/
 private def received : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(Publish, vals []),
    (AttackerRules.irecv S, vals [hc]),
@@ -186,117 +210,86 @@ private def dt : GDetailedTrace S := registry.traceOf received
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide), GDetailedTrace.freshUnique_of_occ (by decide)⟩
 
-/-- `KU(h('c'))` in the state at `#0`. -/
-private def knownCtx : Ctx S := [Constraint.factInState (.KU hcPat) ⟨0⟩]
-
-/-- **`hcByConstruction` is not sound over every trace.**  On the trace above, a valid one,
-`KU(h('c'))` is in the state after its three steps, and no step concludes `KU('c')`: the
-source's one case is realized nowhere. -/
-theorem hcByConstruction_not_sound : ¬ hcByConstruction.Sound := by
-  intro h
-  have hR : hcRefined.Sound := (h []).refined _ rfl
-  have hreal : CtxRealized registry dt knownCtx := by
-    obtain ⟨s, hs, hmem⟩ :=
-      avail_after dt_valid.1 (j := 2) (by decide) (f := GFact.KU hc) (by decide)
-    refine CtxRealized.of_trace dt_valid.1 (fun _ => .const "") (fun _ => 3) fun _ => ?_
-    intro x hx
-    obtain rfl := List.mem_singleton.mp hx
-    exact ⟨s, hs, hcPat_evalT _ ▸ hmem⟩
-  obtain ⟨sc, hsc, tv, iv, π, -, henv⟩ :=
-    hR dt_valid.1 dt_valid.2 (Supply.ofCtx_bounds knownCtx) rfl (querySlot := ⟨0⟩)
-      (List.mem_singleton_self _) hreal
-  obtain rfl := List.mem_singleton.mp hsc
-  obtain ⟨state, hpre, hmem⟩ := henv (Constraint.factInState (.KU (c.toPattern)) ⟨1⟩) (by decide)
-  rw [evalT_KU, GTerm.eval_toPattern, norm_c] at hmem
-  obtain ⟨p, hp, -, hconcl, -, -⟩ := fact_origin hpre hmem
-  have hno : ∀ k (hk : k < dt.length), GFact.KU c ∉ dt[k].conclusion := by decide
-  exact hno p hp hconcl
-
-/-! ## What the certificate keeps out
-
-A plan check reads the sources as data, and no certificate: with `hcByConstruction` the plan
-checker over every trace accepts a refutation of a context that a valid trace realizes, and Lean's
-context closes its one leaf.  What keeps a false theorem out is the hypothesis of the checker's
-soundness theorem: `checkLeafPlan_sound_all` takes the certificate over every trace, which this
-source does not have, and `checkLeafPlan_sound` the certificate over the traces the criteria
-keep, which it has. -/
-
-/-- `KU(h('c'))` in the state at `#0`, and `KU('c')` logged nowhere. -/
+/-- `KU(h('c'))` logged at `#0`, and `KU('c')` logged nowhere. -/
 private def refutedCtx : Ctx S :=
-  [Constraint.factInState (.KU hcPat) ⟨0⟩,
+  [Constraint.observed (.KU hcPat) ⟨0⟩,
     .formula (.allT ⟨1⟩ (.atom false (.action (.KU (c.toPattern)) ⟨1⟩)))]
 
-/-- Where `KU(h('c'))` came from, by the source's one case, whose `KU('c')` was logged: one
-leaf. -/
+/-- Where `KU(h('c'))` came from, by the source's one case: one leaf. -/
 private def refutation : LeafPlan S :=
-  .reduce (.producer (.KU hcPat)) [.reduce (.kuLog (c.toPattern) ⟨2⟩) [.leaf .lean]]
+  .reduce (.solveAction ⟨0⟩ (.KU hcPat)) [.leaf .lean]
 
-/-- The leaf: `KU('c')` logged at `#3`, before the state at `#2` that holds it, before the one at
-`#0` that holds `KU(h('c'))`, and `KU('c')` logged nowhere. -/
+/-- The data of the checker over every trace, with the source and no table. -/
+private abbrev allData : CriteriaData S :=
+  ((RedundancyCriteria.none (registry := registry)).checkerData.withTable []).withGraphSources
+    [hcByConstruction]
+
+/-- The leaf: the step of `ku_h` at `#0`, its premise `KU(?0)` logged at `#2` before it, `h(?0)`
+the goal's `h('c')`, and `KU('c')` logged nowhere. -/
 private def refutedLeaf : Ctx S :=
-  [.formula (.atom true (.action (.KU (c.toPattern)) ⟨3⟩)),
-    .formula (.atom true (.tLt ⟨3⟩ ⟨2⟩)),
-    .factInState (.KU (c.toPattern)) ⟨2⟩,
-    .formula (.atom true (.tLt ⟨2⟩ ⟨0⟩)),
-    .factInState (.KU hcPat) ⟨0⟩,
-    .formula (.allT ⟨1⟩ (.atom false (.action (.KU (c.toPattern)) ⟨1⟩)))]
+  [.node ⟨0⟩ ⟨AttackerRules.kuApply S .h (by decide), [.metaVar ⟨0⟩]⟩,
+    .observed (.KU (.func .h [.metaVar ⟨0⟩])) ⟨0⟩, .observed (.KU (.metaVar ⟨0⟩)) ⟨2⟩,
+    .ltIdx ⟨2⟩ ⟨0⟩, .eqTerm hcPat (.func .h [.metaVar ⟨0⟩])] ++ refutedCtx
 
 /-- The plan checker over every trace accepts the plan against the source, with that leaf… -/
 private theorem refutation_checks :
-    checkLeafPlan registry [hcByConstruction]
-      (RedundancyCriteria.none (registry := registry)).checkerData refutedCtx refutation =
-      some [refutedLeaf] := by decide
+    checkLeafPlan registry [] allData refutedCtx refutation = some [refutedLeaf] := by decide
 
-/-- …which Lean's context closes, on every trace: a logged `KU('c')` against none logged… -/
+/-- …which Lean's context closes, on every trace: `KU(?0)` logged, `?0` is `'c'`, and `KU('c')`
+logged nowhere… -/
 private theorem refutedLeaf_not_realized (dt : GDetailedTrace S) :
     CtxRealized registry dt refutedLeaf → False := by
   grind_leaf
 
-/-- …and the trace on which the attacker receives `h('c')` and coerces it realizes the context. -/
+/-- …and the trace on which the attacker receives `h('c')` and coerces it realizes the context:
+the `coerce` at `#2` logs `KU(h('c'))`, and no step logs `KU('c')`. -/
 theorem refutedCtx_realized : CtxRealized registry dt refutedCtx := by
-  obtain ⟨s, hs, hmem⟩ :=
-    avail_after dt_valid.1 (j := 2) (by decide) (f := GFact.KU hc) (by decide)
   have hno : ∀ k (hk : k < dt.length), GAction.KU c ∉ dt[k].label := by decide
-  refine CtxRealized.of_trace dt_valid.1 (fun _ => .const "") (fun _ => 3) fun _ => ?_
+  refine CtxRealized.of_trace dt_valid.1 (fun _ => .const "") (fun _ => 2) fun _ => ?_
   intro x hx
   simp only [refutedCtx, List.mem_cons, List.not_mem_nil, or_false] at hx
   rcases hx with rfl | rfl
-  · exact ⟨s, hs, hcPat_evalT _ ▸ hmem⟩
+  · simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+      evalT_actKU, hcPat_eval]
+    exact ⟨by decide, by decide⟩
   · intro k ⟨hk, hlab⟩
     rw [evalT_actKU, GTerm.eval_toPattern, norm_c] at hlab
     exact hno k hk hlab
 
-/-- So the hypothesis of `checkLeafPlan_sound_all` fails for it, as it must: the theorem would
-refute a realized context. -/
-example : ¬ ∀ r ∈ [hcByConstruction], r.Sound :=
-  fun h => checkLeafPlan_sound_all registry [hcByConstruction] h dt_valid refutation refutedCtx
-    [refutedLeaf] refutation_checks
+/-- **`hcByConstruction` is not certified over every trace**: with that certificate,
+`checkLeafPlan_sound_all_graph` would refute the context the trace above realizes. -/
+theorem hcByConstruction_not_sound : ¬ hcByConstruction.ExtendsOn registry fun _ => True :=
+  fun h => checkLeafPlan_sound_all_graph registry [] (fun _ h => nomatch h) []
+    (@TableCoversOn.nil _ registry _ _) [hcByConstruction] (by simp only [List.mem_singleton, forall_eq]; exact h) dt_valid refutation
+    refutedCtx [refutedLeaf] refutation_checks
     (by simp only [List.mem_singleton, forall_eq]; exact refutedLeaf_not_realized dt)
     refutedCtx_realized
 
 /-- Over the traces the criteria keep, the same plan refutes the context, by
-`checkLeafPlan_sound` with the source's certificate over them. -/
+`checkLeafPlan_sound_graph` with the source's certificate over them. -/
 theorem refutedCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt refutedCtx :=
-  checkLeafPlan_sound registry [hcByConstruction] criteria
-    (by simp only [List.mem_singleton, forall_eq]; exact hcByConstruction_soundOn) hv hn
+  checkLeafPlan_sound_graph registry [] criteria (fun _ h => nomatch h) []
+    (@TableCoversOn.nil _ registry _ _) [hcByConstruction]
+    (by simp only [List.mem_singleton, forall_eq]; exact hcByConstruction_extendsOn) hv hn
     refutation refutedCtx [refutedLeaf] (by decide)
     (by simp only [List.mem_singleton, forall_eq]; exact refutedLeaf_not_realized dt)
 
 /-! ## In a `using` clause, it is used over non-redundant traces
 
-A `using` clause adds handwritten sources in front of the model's source tables, with their
-certificate for the model's criteria (`CertifiedSourcesOn`).  `certify` and the step tactics then
-resolve sources in them first. -/
+A `using` clause adds handwritten graph sources in front of the model's graph sources and source
+tables, with their certificate for the model's criteria (`CertifiedGraphSourcesOn`).  `certify`
+and the step tactics then solve the attacker's knowledge of `h('c')` by it first. -/
 
 section Registered
 
-local instance : CertifiedSourcesOn criteria.NonRedundant [hcByConstruction] :=
-  ⟨by simp only [List.mem_singleton, forall_eq]; exact hcByConstruction_soundOn⟩
+local instance : CertifiedGraphSourcesOn registry criteria.NonRedundant [hcByConstruction] :=
+  ⟨by simp only [List.mem_singleton, forall_eq]; exact hcByConstruction_extendsOn⟩
 
 /-- **The attacker who sends `h('c')` knows `'c'`, over non-redundant traces**, by `certify` with
-the source: `KU(h('c'))` has the one case of `hcByConstruction`, and its `KU('c')`, once logged,
-contradicts the negated consequent. -/
+the source: the `KU(h('c'))` logged before the sending step has the one case of
+`hcByConstruction`, the step of `ku_h`, whose `KU('c')`, logged before it, contradicts the
+negated consequent. -/
 theorem sent_hc : ModuloTheory.HoldsNonRedundant registry sentHc := by
   certify using [hcByConstruction]
 
@@ -307,17 +300,18 @@ theorem sent_hc_steps : ModuloTheory.HoldsNonRedundant registry sentHc := by
   chase KU using [hcByConstruction]
   chase using [hcByConstruction]
 
-/-- A `using` clause takes sources of either certificate, also appended. -/
+/-- A `using` clause takes graph sources of either certificate, also appended: here the source
+in front of the model's own graph sources, certified over every trace. -/
 theorem sent_hc_using : ModuloTheory.HoldsNonRedundant registry sentHc := by
-  certify using [hcByConstruction] ++ DefaultSources.sources
+  certify using [hcByConstruction] ++ DefaultGraphSources.sources (registry := registry)
 
 /-! ## Over every trace it is refused
 
 Over every trace the lemma is false: the attacker receives `h('c')`, coerces it and sends it.
 `certify_all_traces` proves a lemma over every trace, so it refuses the source in a `using`
 clause, before any search: with it the search would close the lemma.
-What stops a proof that slipped through is the statement of `checkLeafPlan_sound_all`, which
-takes `∀ r ∈ refs, r.Sound`. -/
+What stops a proof that slipped through is the statement of `checkLeafPlan_sound_all_graph`,
+which takes `∀ g ∈ S, g.ExtendsOn registry fun _ => True`. -/
 
 /-- **Over every trace the lemma is false**: the kernel checks the trace. -/
 theorem sent_hc_fails : ¬ ModuloTheory.Holds registry sentHc := by
@@ -333,11 +327,11 @@ example : True := by
   trivial
 
 /--
-error: certify_all_traces: these source refinements are certified only under the model's
-redundancy criteria, that is, over its non-redundant traces (`CertifiedSourcesOn`):
+error: certify_all_traces: these graph sources are certified only under the model's redundancy
+criteria, that is, over its non-redundant traces (`CertifiedGraphSourcesOn`):
   [hcByConstruction]
 `certify_all_traces` proves a lemma over every trace, which takes sources certified over every
-trace (`CertifiedSources`): a case these sources leave out may be the one a redundant trace
+trace (`CertifiedGraphSources`): a case these sources leave out may be the one a redundant trace
 takes.  Leave them out, or prove the lemma over non-redundant traces with `certify`.
 -/
 #guard_msgs in
@@ -346,25 +340,23 @@ example : ModuloTheory.Holds registry sentHc := by
 
 -- Of an appended list, the message names the part certified only under the criteria.
 /--
-error: certify_all_traces: these source refinements are certified only under the model's
-redundancy criteria, that is, over its non-redundant traces (`CertifiedSourcesOn`):
+error: certify_all_traces: these graph sources are certified only under the model's redundancy
+criteria, that is, over its non-redundant traces (`CertifiedGraphSourcesOn`):
   [hcByConstruction]
 `certify_all_traces` proves a lemma over every trace, which takes sources certified over every
-trace (`CertifiedSources`): a case these sources leave out may be the one a redundant trace
+trace (`CertifiedGraphSources`): a case these sources leave out may be the one a redundant trace
 takes.  Leave them out, or prove the lemma over non-redundant traces with `certify`.
 -/
 #guard_msgs in
 example : ModuloTheory.Holds registry sentHc := by
-  certify_all_traces using [hcByConstruction] ++ DefaultSources.sources
+  certify_all_traces using [hcByConstruction] ++ DefaultGraphSources.sources (registry := registry)
 
-/-! ## A trace built from a leaf the source explains
+/-! ## A trace built from a leaf with the source's case
 
-`certify` builds a trace from an open leaf by the derivation each source case records
-(`SolvedForm.build`), which it reads from the sources the search ran with, whatever their
-certificate.  The case of `hcByConstruction` records `construct`: the trace below builds
-`h('c')` by `pub` and `ku_h`, with no `Publish`, as the search with the model's source tables
-alone does (the example after the section, without the source).  The kernel checks the
-trace, and the model's criteria on it. -/
+`certify` builds a trace from an open leaf; with the source, the leaf's `KU(h('c'))` is the step
+of `ku_h`, and its `KU('c')` that of `pub`: the trace below builds `h('c')` by `pub` and `ku_h`,
+with no `Publish`, as the search with the model's source tables alone does (the example after the
+section, without the source).  The kernel checks the trace, and the model's criteria on it. -/
 
 /-- `All #i. K(h('c')) @ #i ==> F`: the attacker never sends `h('c')`.  False. -/
 private abbrev neverSent : TraceFormula S :=
@@ -425,42 +417,35 @@ private partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
--- The checker over non-redundant traces, with the certificate over the criteria's traces for
--- the source of the `using` clause, part by part of an appended list; never the checker over
--- every trace.
+-- The checker over non-redundant traces with graph sources, with the certificate over the
+-- criteria's traces for the source of the `using` clause, part by part of an appended list;
+-- never the checker over every trace.
 run_meta do
   for thm in [``sent_hc, ``sent_hc_steps, ``sent_hc_using] do
     let consts ← proofConstants thm
-    unless consts.contains ``CertifiedSourcesOn.sound do
-      throwError "the proof of {thm} does not mention CertifiedSourcesOn.sound"
-    unless consts.contains ``checkLeafPlan_sound || consts.contains ``checkLeafPlan_sound_graph ||
-        consts.contains ``checkReductionR_step do
+    unless consts.contains ``CertifiedGraphSourcesOn.extendsOnOn do
+      throwError "the proof of {thm} does not mention CertifiedGraphSourcesOn.extendsOnOn"
+    unless consts.contains ``checkLeafPlan_sound_graph || consts.contains ``checkReductionG_step do
       throwError "the proof of {thm} does not go through the checker over non-redundant traces"
-    if consts.contains ``checkLeafPlan_sound_all then
-      throwError "the proof of {thm} mentions checkLeafPlan_sound_all"
+    if consts.contains ``checkLeafPlan_sound_all_graph || consts.contains ``checkLeafPlan_sound_all
+    then
+      throwError "the proof of {thm} goes through the checker over every trace"
 
 run_meta do
-  unless (← proofConstants ``sent_hc_using).contains ``SourceRefinement.soundOn_append do
-    throwError "the proof of sent_hc_using does not mention SourceRefinement.soundOn_append"
+  unless (← proofConstants ``sent_hc_using).contains ``GraphSource.extendsOn_append do
+    throwError "the proof of sent_hc_using does not mention GraphSource.extendsOn_append"
 
 -- Lean's axioms only.
 run_meta do
   for thm in [``sent_hc, ``sent_hc_steps, ``sent_hc_using, ``sent_hc_fails, ``neverSent_fails,
-      ``sends_hc, ``ku_c_before, ``hcByConstruction_soundOn, ``hcByConstruction_not_sound,
-      ``refutedCtx_realized, ``refutedCtx_not_realized,
-      ``Tamalean.Core.RefinedSources.Sound.soundOn, ``Tamalean.Core.RefinedSources.SoundOn.weaken,
-      ``Tamalean.Core.RefinedSources.soundOn_true, ``Tamalean.Core.Sources.Sound.soundOn,
-      ``Tamalean.Core.Sources.SoundOn.weaken, ``Tamalean.Core.Sources.soundOn_true,
-      ``Tamalean.Core.SourceRefinement.Sound.soundOn,
-      ``Tamalean.Core.SourceRefinement.SoundOn.weaken,
-      ``Tamalean.Core.SourceRefinement.soundOn_true,
-      ``Tamalean.Core.GRuleRegistry.resolveSources_soundOn,
-      ``Tamalean.Core.Refutation.Checker.producer_soundOn,
-      ``Tamalean.Core.Refutation.Checker.checkReduction_soundOn,
-      ``Tamalean.Core.Refutation.Checker.checkReductionR_sound,
-      ``Tamalean.Core.Refutation.Checker.checkLeafPlan_sound,
-      ``Tamalean.Core.Refutation.Checker.checkReductionR_step,
-      ``Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all] do
+      ``sends_hc, ``hc_constructed, ``hcByConstruction_goalCoversOn,
+      ``hcByConstruction_extendsOn, ``hcByConstruction_not_sound, ``refutedCtx_realized,
+      ``refutedCtx_not_realized,
+      ``Tamalean.Core.Refutation.Checker.GraphSource.extendsOn_of_goalCoversOn,
+      ``Tamalean.Core.Refutation.Checker.GraphSource.extendsOn_append,
+      ``Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_graph,
+      ``Tamalean.Core.Refutation.Checker.checkReductionG_step,
+      ``Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all_graph] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
@@ -473,13 +458,13 @@ Classical.choice, Quot.sound]
 #print axioms sent_hc
 
 /--
-info: 'Tamalean.Test.Sources.SourcesUnderCriteria.hcByConstruction_soundOn' depends on axioms:
+info: 'Tamalean.Test.Sources.SourcesUnderCriteria.hcByConstruction_extendsOn' depends on axioms:
 [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms hcByConstruction_soundOn
+#print axioms hcByConstruction_extendsOn
 
 /--
 info: 'Tamalean.Test.Sources.SourcesUnderCriteria.hcByConstruction_not_sound' depends on axioms:
@@ -491,10 +476,10 @@ info: 'Tamalean.Test.Sources.SourcesUnderCriteria.hcByConstruction_not_sound' de
 #print axioms hcByConstruction_not_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkLeafPlan_sound' depends on axioms: [propext,
+info: 'Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_graph' depends on axioms: [propext,
 Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.Checker.checkLeafPlan_sound
+#print axioms Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_graph
 
 end Tamalean.Test.Sources.SourcesUnderCriteria

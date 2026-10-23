@@ -358,42 +358,17 @@ def GRuleRegistry.resolveSources (registry : GRuleRegistry Sig) :
       | some sources => sources
       | none => registry.resolveSources rest F
 
-/-- The **default source refinements** of a registry.  A protocol development
-registers its (typically fully derived) refinement list once:
+/-- The **default source refinements** of a registry, which only tests read: no tactic passes a
+refinement to the checker or the search; the tactics read a registry's graph sources and source
+tables, and the graph sources of a `using` clause.  A test registers a list with its certificate:
 
 ```
 instance : DefaultSources registry := ⟨mySources⟩
 instance : CertifiedSources mySources := ⟨mySources_sound⟩
 ```
 
-and every tactic front-end (`certify`, `refute_enter`, `chase`, `origin`, `certify_leaf`,
-…) then resolves sources without a `using` clause.  The class holds the data the search and the
-checker read; the certificate is the list's `CertifiedSources` instance, which a tactic needs
-when it closes a goal.  These are the sources certified over every trace; a model registers
-those that only its redundancy criteria make sound as `DefaultSourcesUnderCriteria`, which the
-tactics over non-redundant traces put in front of these.  The `tamarin_theory` frontend registers
-the sources it derives from the registry (`RegistrySources.derivedDefaultSources`) for every
-model without an equational builtin whose registry checks pass, and the sources of the exposure
-analysis (`Exposure.tableSources`) for every model over multiset union, at priority `mid`, so an
-instance a model declares at the default priority overrides them.  An explicit
-`using refs` *replaces* the default (the user's refinements take priority; to
-*extend* the default instead, write `using myRefs ++ DefaultSources.sources`).
-The low-priority blanket instance below keeps the default at `[]` — the raw
-auto-computed sources — until a protocol registers one.
-
-Two consequences to keep in mind:
-
-* Resolution happens **per tactic invocation**, not per proof: a `using` clause
-  on `refute_enter` is *not* remembered by subsequent bare `chase`/`rstep`/…
-  steps — they resolve the instance again.  A proof that deviates from the
-  registered default must say `using` on every step (soundness is never at
-  stake — each step is checked against the refs it actually used — but branch
-  shapes follow the refs).
-* Registering an instance changes the meaning of every **downstream** bare
-  `check`/`check_open`/step tactic for that registry.  A file that wants the raw
-  sources `[]` restores them with a `local instance` of higher priority
-  (as `Tamalean/Test/Spthy/MinimalSpthy.lean` does, to show where `certify` stops without
-  the derived ones). -/
+The `tamarin_theory` frontend registers none.  The low-priority blanket instance below keeps the
+default at `[]`, the raw auto-computed sources. -/
 class DefaultSources (registry : GRuleRegistry Sig) where
   sources : List (SourceRefinement registry)
 
@@ -410,12 +385,7 @@ instance : DefaultSourcesUnderCriteria registry := ⟨mySources⟩
 instance : CertifiedSourcesOn criteria.NonRedundant mySources := ⟨mySources_soundOn⟩
 ```
 
-`certify` and the tactics that take a plan or a step by hand, which work over non-redundant
-traces, then resolve sources, without a `using` clause, in these first and in the
-`DefaultSources` after them: `DefaultSourcesUnderCriteria.sources ++ DefaultSources.sources`.
-`certify_all_traces`, which proves a lemma over every trace, uses the `DefaultSources` alone.
-There is no default instance: a registry without one has no such sources, and the tactics then
-use its `DefaultSources` as they are.  The frontend registers none. -/
+No tactic reads them; there is no default instance, and the frontend registers none. -/
 class DefaultSourcesUnderCriteria (registry : GRuleRegistry Sig) where
   sources : List (SourceRefinement registry)
 

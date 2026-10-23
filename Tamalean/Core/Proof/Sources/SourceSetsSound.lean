@@ -1144,8 +1144,7 @@ theorem GRuleRegistry.resolveSources_sound (registry : GRuleRegistry Sig) :
 
 /-- **A certificate for a list of refinements**, found by instance search: every refinement of
 `refs` is sound.  The tactics close a goal with a plan only when they find one for the
-refinements the plan was checked against: for those of a `using` clause, or for the
-registry's `DefaultSources`.  A model registers one for each list it names
+refinements the plan was checked against, which are none: the tactics pass the empty list.  A model registers one for each list it names
 (`instance : CertifiedSources mySources := ⟨mySources_sound⟩`); the instances below cover the
 empty list and appends, and the frontend registers one for the sources it derives. -/
 class CertifiedSources {registry : GRuleRegistry Sig} (refs : List (SourceRefinement registry)) :
