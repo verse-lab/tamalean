@@ -30,10 +30,11 @@ Three ways to see it:
 * `steps? [using refs]` — the applicable steps as text plus "try this"
   suggestions, without the graph.
 
-The always-on panel computes its steps under the registry's default sources
-(`defaultSources`; it is attached to a goal, not to a tactic, so there is no
-`using` clause to read); a proof that deviates from the default should read its
-steps from `steps? using …`, whose suggestions carry the clause along.
+The always-on panel computes its steps with the registry's source table and graph
+sources, as the step tactics read them (`stepData`), and no handwritten source (it is
+attached to a goal, not to a tactic, so there is no `using` clause to read); a proof
+that adds sources should read its steps from `steps? using …`, whose suggestions carry
+the clause along.
 
 Everything here is *display only*: nothing changes the goal and nothing is
 trusted — the renderings are computable functions of the reflected context,
@@ -311,7 +312,7 @@ bare `chase` (head position) or `saturate` performs. -/
 def stepsCore (refsStx? : Option Syntax) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
-    let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
+    let (sig, registry, _dt, ctx) ← parseInteractiveGoal g
     guardClosed "steps?" "context" ctx
     guardClosed "steps?" "registry" registry
     let refsExpr ← Checker.elabRefs registry refsStx?
@@ -322,7 +323,7 @@ def stepsCore (refsStx? : Option Syntax) : TacticM Unit := do
       match refsStx? >>= fun s => s.reprint with
       | some s => s!" using {s.trimAscii}"
       | none => ""
-    let D ← searchCriteria
+    let D := (← stepData "steps?" sig registry).D
     let steps ← evalSteps (← mkAppM ``Visualize.nextSteps #[registry, refsExpr, D, ctx])
     if steps.isEmpty then
       let deadEnd ← evalDeadEnd (← mkAppM ``Search.nodeDeadEnd? #[registry, refsExpr, D, ctx])
@@ -402,22 +403,25 @@ private def renderGoal? (goals : Array Lean.Widget.InteractiveGoal) :
   let some g := goals[0]? | return none
   g.ctx.val.runMetaM {} do
     g.mvarId.withContext do
-      let some (registry, ctx) ← (do
+      let some (sig, registry, ctx) ← (do
           try
-            let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g.mvarId
+            let (sig, registry, _dt, ctx) ← parseInteractiveGoal g.mvarId
             if ctx.hasFVar || ctx.hasExprMVar || registry.hasFVar || registry.hasExprMVar then
               return none
-            return some (registry, ctx)
+            return some (sig, registry, ctx)
           catch _ => return none)
         | return none
-      -- the search runs with the data of the criteria of the goal's `hnonredundant`, which is
-      -- part of the key; a goal without the hypothesis is not one the step tactics work on
-      let some D ← (try pure (some (← searchCriteria)) catch _ => pure none) | return none
+      -- the search runs with the data of the criteria of the goal's `hnonredundant`, with the
+      -- registry's source table and graph sources, which is part of the key; a goal without the
+      -- hypothesis is not one the step tactics work on
+      let some D ← (try pure (some (← stepData "tamarin_panel" sig registry).D)
+          catch _ => pure none) | return none
       let key := mixHash (mixHash (hash ctx) (hash registry)) (hash D)
       if let some hit := (← panelCache.get)[key]? then
         return some (.ok hit)
       try
-        let refs ← Refutation.Checker.defaultSources registry
+        let refs := mkApp (mkConst ``List.nil [0])
+          (← Lean.Meta.mkAppM ``SourceRefinement #[registry])
         -- the applicable-steps search is the same computation `chase` runs; a
         -- display panel must not be cut short by the default heartbeat budget
         let (_txt, svg, steps) ← Refutation.Checker.unlimited <|
@@ -569,7 +573,7 @@ goal is left untouched. -/
 def visualizeCore (refsStx? : Option Syntax) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
-    let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g
+    let (sig, registry, _dt, ctx) ← parseInteractiveGoal g
     guardClosed "visualize" "context" ctx
     guardClosed "visualize" "registry" registry
     let refsExpr ← Checker.elabRefs registry refsStx?
@@ -584,8 +588,8 @@ def visualizeCore (refsStx? : Option Syntax) : TacticM Unit := do
         (← getRef)
     -- the static rendering, for plain message views (CI logs, `#print`-style output)
     let (txt, svg) ←
-      evalStringPair (← mkAppM ``Visualize.renderPanel #[registry, refsExpr, ← searchCriteria,
-        ctx])
+      evalStringPair (← mkAppM ``Visualize.renderPanel #[registry, refsExpr,
+        (← stepData "visualize" sig registry).D, ctx])
     -- debugging hook: dump the SVG next to the infoview rendering (best-effort)
     if let some path ← IO.getEnv "TAMALEAN_VIZ_DUMP" then
       try IO.FS.writeFile path svg

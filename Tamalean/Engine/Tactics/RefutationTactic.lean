@@ -26,11 +26,9 @@ It is built **MetaM-native**: the seed `Ctx`, the `iv : TimeValuation`, the `Ctx
 wrapper are all constructed as `Expr`s and `assign`ed (`reflectSeed`).  The only localized tactic
 is `proveEvalEq`, a `simp` sub-lemma for each `pat.eval qv = <observed>` equation.
 
-The sources: without a `using` clause, the registry's registered `DefaultSources` instance — the
-conservative `[]` (hence `rawSources`) via the low-priority blanket instance until a protocol
-registers its own list — after the sources of its `DefaultSourcesUnderCriteria` instance, when it
-has one (`defaultSources`); with `using refs`, exactly `refs`.  Producer queries not matched by
-any schema always fall back to `rawSources`.
+The source refinements: those of a `using` clause, which the tactics read in front of the
+registry's graph sources and source table (`RefutationInteractive.lean`); without one, none
+(`elabRefs`).  Producer queries not matched by any schema fall back to `rawSources`.
 
 The plan-term reflection helpers (`collectObsPatterns`/`buildReplayQv`/`collectActionBinds`/
 `rewriteWith`/`getListExprs`) read the observation patterns of a plan written by hand, so that the
@@ -1254,33 +1252,17 @@ partial def sourcesCertificateOn (R refsExpr : Expr) : MetaM Expr := do
     for a list that is sound over the traces the criteria keep (or for the list a \
     `DefaultSources` instance names)."
 
-/-- **The registry's default source refinements**, which a tactic resolves sources in when it has
-no `using` clause.  Over non-redundant traces: the sources of the registry's
-`DefaultSourcesUnderCriteria` instance, which only the model's criteria make sound, in front of
-those of its `DefaultSources` instance, so that a sharper source is found first; a registry
-without the first instance has its `DefaultSources` alone, as they are.  With `overEveryTrace`,
-which `certify_all_traces` alone passes: the `DefaultSources` alone, whatever else the registry
-has. -/
-def defaultSources (registry : Expr) (overEveryTrace : Bool := false) : MetaM Expr := do
-  let every ← mkAppOptM ``DefaultSources.sources #[none, some registry, none]
-  if overEveryTrace then return every
-  let some inst ← synthInstance? (← mkAppM ``DefaultSourcesUnderCriteria #[registry])
-    | return every
-  mkAppM ``HAppend.hAppend
-    #[← mkAppOptM ``DefaultSourcesUnderCriteria.sources #[none, some registry, some inst], every]
-
-/-- Elaborate the optional `using refs` clause at the source-refinement list type
-for `registry`.  Without a `using` clause the registry's default sources supply the
-refinements (`defaultSources`: `[]` via the blanket instance if the protocol registered
-none); an explicit `using refs` replaces the default.  Resolution is **per invocation**: a
-`using` on `refute_enter` is not remembered by later bare steps — deviating proofs repeat
-`using` per step. -/
-def elabRefs (registry : Expr) (refsStx? : Option Syntax) (overEveryTrace : Bool := false) :
-    TacticM Expr := do
+/-- Elaborate the optional `using refs` clause at the source-refinement list type for
+`registry`: handwritten sources, which the tactics read in front of the registry's graph sources
+and source table, as `certify` reads them.  Without a `using` clause there are none: the graph
+sources and the table are the model's sources.  Resolution is **per invocation**: a `using` on
+`refute_enter` is not remembered by later bare steps — deviating proofs repeat `using` per
+step. -/
+def elabRefs (registry : Expr) (refsStx? : Option Syntax) : TacticM Expr := do
   let refTy ← mkAppM ``SourceRefinement #[registry]
   match refsStx? with
   | some refsStx => Lean.Elab.Tactic.elabTerm refsStx (some (← mkAppM ``List #[refTy]))
-  | none => defaultSources registry overEveryTrace
+  | none => return mkApp (mkConst ``List.nil [0]) refTy
 
 /-- An entered goal, reflected into its seed context. -/
 structure ReflectedSeed where
