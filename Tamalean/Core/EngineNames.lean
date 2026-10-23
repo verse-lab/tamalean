@@ -142,6 +142,7 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all_table, .theorem),
     (`Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_table, .theorem),
     (`Tamalean.Core.Refutation.Checker.checkReductionR_step, .theorem),
+    (`Tamalean.Core.Refutation.Checker.checkReductionG_step, .theorem),
     (`Tamalean.Core.Refutation.Leaf.ConcAt, .definition),
     (`Tamalean.Core.Refutation.Leaf.InState, .definition),
     (`Tamalean.Core.Refutation.Leaf.LeafTheory, .inductive),

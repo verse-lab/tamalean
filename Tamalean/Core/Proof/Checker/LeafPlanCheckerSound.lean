@@ -213,6 +213,22 @@ theorem checkLeafPlan_sound_graph {dt : GDetailedTrace Sig} (hv : registry.Valid
   checkLeafPlanFrom_sound registry refs R hrefs T htable S hsources hv hn plan (Supply.ofCtx ctx)
     ctx leaves hchk (Supply.ofCtx_bounds ctx) hleaves
 
+/-- **One reduction with graph sources, every case** (the step tactics, where the registry has a
+source table or graph sources): if the reduction applies to a context realized on a valid trace
+the criteria keep, with the criteria's data, the table and the graph sources, and no case is
+realized, neither is the context. -/
+theorem checkReductionG_step {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
+    (hn : R.NonRedundant dt) (ctx : Ctx Sig) (r : Reduction Sig) (ctxs : List (Ctx Sig))
+    (hred : checkReductionG registry refs ((R.checkerData.withTable T).withGraphSources S) ctx r =
+      some ctxs)
+    (hcases : ∀ ctx' ∈ ctxs, CtxRealized registry dt ctx' → False) :
+    CtxRealized registry dt ctx → False := fun hreal =>
+  let ⟨_, hred, hctxs⟩ := Option.map_eq_some_iff.mp hred
+  let ⟨ctx', hmem, hreal'⟩ := realized_caseCtxs hctxs
+    ((checkReductionFromG_sound registry refs R hrefs T htable S hsources hv hn
+      (Supply.ofCtx_bounds ctx) hred hreal).imp fun _ h => ⟨h.1, h.2.2⟩)
+  hcases ctx' hmem hreal'
+
 end SoundGraph
 
 section Sound
