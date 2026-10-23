@@ -5593,8 +5593,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                     S.model.graphTableOf
               | KU t =>
                   exact acceptedMoves_ne_nil_of_unexplained hl.bounds (leafCloses_eq_false hopen)
-                    hsrc S.model.kuConcluded
-                    (fun e he => ⟨S.model.tableScope.goal_formulasAndSortsB he,
+                    hsrc (fun e he => ⟨S.model.tableScope.goal_formulasAndSortsB he,
                       S.model.tableScope.recordsGoalStepB he⟩) S.model.graphTableOf
                     hl.certificate_eq hf (kuPlaced_of_leafFailure ho.invariant.noRule hf)
               | _ =>

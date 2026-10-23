@@ -51,9 +51,9 @@ property.
 **A `KU` or a `KD` nothing explains** (`acceptedMoves_ne_nil_of_explainMoves`): the search's last
 tier proposes a move for every goal of the reader that nothing explains (`explainMoves`), read with
 the explanations that the path's bookkeeping records, whatever else the bookkeeping, the criteria
-or the search's readings say: the chase of the `KU`, of the `In` it is needed for, or of the `KD`,
-that the leaf places in a state; and, at a slot without a rule, the fact a logged `KU` comes from
-(`kuFact`), or the origin of a logged `K` (`solveAction`).  Nothing else is reported unexplained
+or the search's readings say: the origin of the logging of a `KU` premise in a state, and the
+chase of the `KU`, of the `In` it is needed for, or of the `KD`, that the leaf places in a state;
+and, at a slot without a rule, the origin of a logged `KU` or `K` (`solveAction`).  Nothing else is reported unexplained
 but a `KU` or a `KD` (`unexplained_KU_or_KD`).  `ProgressMoves.lean` proves the moves
 (`acceptedMoves_ne_nil_of_unexplained`, `…_of_unexplainedKD`), and `Completeness.lean` that the
 leaf places every such fact in one of those ways (`KUPlaced`, `kuPlaced_of_leafFailure`,
@@ -357,12 +357,44 @@ theorem kuSplit?_eq_none {registry : GRuleRegistry Sig} (hv : registry.theory.va
   unfold kuSplit?
   simp [hv]
 
+/-- **The move for a logged `KU` that no source solves is its origin** (`rawLoggedKUMove?`). -/
+theorem eq_of_rawLoggedKUMove? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {t : Sig.GTermPattern} {s : TimeMetaId} {r : Reduction Sig}
+    (h : rawLoggedKUMove? registry D ctx t s = some r) : r = .solveAction s (.KU t) := by
+  unfold rawLoggedKUMove? at h
+  dsimp only at h
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · cases h; rfl
+
+/-- **A move of `rawAttackerMoves` for a logged `KU`** has a property that every origin and every
+split on variants has. -/
+theorem of_mem_rawLogged {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {P : Reduction Sig → Prop} (hsa : ∀ s A, P (.solveAction s A))
+    (hks : ∀ t r, kuSplit? registry D ctx memo t = some r → P r) {c : Prop} [Decidable c]
+    {r : Reduction Sig}
+    (h : r ∈ (if c then [] else (loggedKUGoals (readCtx ctx)).filterMap fun (t, s) =>
+      (rawLoggedKUMove? registry D ctx t s).map fun r =>
+        (kuSplit? registry D ctx memo t).getD r)) : P r := by
+  split at h
+  · cases h
+  · obtain ⟨⟨t, s⟩, -, h⟩ := List.mem_filterMap.mp h
+    obtain ⟨r', hr', rfl⟩ := Option.map_eq_some_iff.mp h
+    cases hk : kuSplit? registry D ctx memo t with
+    | some r₀ => rw [Option.getD_some]; exact hks _ _ hk
+    | none => rw [Option.getD_none, eq_of_rawLoggedKUMove? hr']; exact hsa _ _
+
 theorem dck_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
     (h : r ∈ rawAttackerMoves registry refs D ctx memo next bounded backstops) :
     r.dataChecked = true := by
   unfold rawAttackerMoves at h
+  rcases List.mem_append.mp h with h | h
+  swap
+  · exact of_mem_rawLogged (fun _ _ => rfl) (fun _ _ hk => dck_of_kuSplit? hk) h
   refine dck_of_mem_filterMap (fun ⟨F, s⟩ r h => ?_) h
   have hraw : ∀ F s r, rawAttackerMove? registry refs D ctx F s = some r →
       r.dataChecked = true := by
@@ -377,7 +409,10 @@ theorem dck_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
       · cases h
       · split at h
         · cases h
-        · cases h; exact dck_premiseMove
+        · cases h
+          split
+          · rfl
+          · exact dck_premiseMove
     · cases h
   have hlog : ∀ t s r, tableKuLog? registry D next ctx t s = some (some r) →
       r.dataChecked = true := by
@@ -444,17 +479,23 @@ theorem mem_actionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {r : Redu
   | _ => cases hg
 
 /-- **A move for a `KU` that nothing explains** (`explainKUMoves`) is the chase of the `KU` or of
-the `In` at its slot, the fact a logged `KU` comes from, or the origin of a logged `K`. -/
+the `In` at its slot, or the origin of an action: of the logging of the `KU`, or of a logged `KU`
+or `K`. -/
 theorem mem_explainKUMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {ctx rc : Ctx Sig} {t : Sig.GTermPattern}
     {s : TimeMetaId} {r : Reduction Sig} (h : r ∈ explainKUMoves refs ctx rc t s) :
-    r = premiseMove refs ctx (.KU t) s ∨ r = premiseMove refs ctx (.In t) s ∨ r = .kuFact t s ∨
-      r = .solveAction s (.K t) := by
+    r = premiseMove refs ctx (.KU t) s ∨ r = premiseMove refs ctx (.In t) s ∨
+      ∃ s' A, r = .solveAction s' A := by
   unfold explainKUMoves at h
   rcases List.mem_append.mp h with h | h
   · rcases List.mem_append.mp h with h | h
     · split at h
-      · exact .inl (List.mem_singleton.mp h)
+      · rcases List.mem_append.mp h with h | h
+        · dsimp only at h
+          split at h
+          · exact .inr (.inr ⟨_, _, List.mem_singleton.mp h⟩)
+          · cases h
+        · exact .inl (List.mem_singleton.mp h)
       · cases h
     · split at h
       · exact .inr (.inl (List.mem_singleton.mp h))
@@ -463,10 +504,10 @@ theorem mem_explainKUMoves {registry : GRuleRegistry Sig}
     · cases h
     · rcases List.mem_append.mp h with h | h
       · split at h
-        · exact .inr (.inr (.inl (List.mem_singleton.mp h)))
+        · exact .inr (.inr ⟨_, _, List.mem_singleton.mp h⟩)
         · cases h
       · split at h
-        · exact .inr (.inr (.inr (List.mem_singleton.mp h)))
+        · exact .inr (.inr ⟨_, _, List.mem_singleton.mp h⟩)
         · cases h
 
 /-- **A move for a `KD` that nothing explains** (`explainKDMoves`) is its chase, or the solution
@@ -476,26 +517,40 @@ theorem mem_explainKDMoves {registry : GRuleRegistry Sig}
     {t : Sig.GTermPattern} {s : TimeMetaId} {need : SolvedForm.Need} {r : Reduction Sig}
     (h : r ∈ explainKDMoves registry refs ctx rc next t s need) :
     r = premiseMove refs ctx (.KD t) s ∨ ∃ l, r = .solvePremise s l := by
-  have hc : r ∈ (if rc.contains (.factInState (.KD t) s) then [premiseMove refs ctx (.KD t) s]
-      else []) → r = premiseMove refs ctx (.KD t) s := fun h => by
-    split at h
-    · exact List.mem_singleton.mp h
-    · cases h
+  have hc : ∀ (pre : List (Reduction Sig)), (∀ x ∈ pre, ∃ l, x = .solvePremise s l) →
+      r ∈ (if rc.contains (.factInState (.KD t) s) then pre ++ [premiseMove refs ctx (.KD t) s]
+        else []) → r = premiseMove refs ctx (.KD t) s ∨ ∃ l, r = .solvePremise s l :=
+    fun pre hpre h => by
+      split at h
+      · rcases List.mem_append.mp h with h | h
+        · exact .inr (hpre _ h)
+        · exact .inl (List.mem_singleton.mp h)
+      · cases h
+  have hkp : ∀ x ∈ kdPositionMoves ctx t s, ∃ l, x = .solvePremise s l := by
+    intro x hx
+    unfold kdPositionMoves at hx
+    split at hx
+    · exact ⟨_, List.mem_singleton.mp hx⟩
+    · cases hx
   unfold explainKDMoves at h
+  generalize hasRefinement registry refs ctx (.KD t) next = b at h
   dsimp only at h
   split at h
   · split at h
     · rcases List.mem_append.mp h with h | h
-      · exact .inl (hc h)
+      · exact hc _ (fun _ hx => by simp at hx) h
       · exact .inr ⟨_, List.mem_singleton.mp h⟩
     · rcases List.mem_cons.mp h with h | h
       · exact .inr ⟨_, h⟩
-      · exact .inl (hc h)
-  · exact .inl (hc h)
+      · exact hc _ hkp h
+  · refine hc _ (fun x hx => ?_) h
+    split at hx
+    · cases hx
+    · exact hkp x hx
 
 /-- **A move for an attacker fact that nothing explains** (`explainMoves`) is the solution of a
-premise position, the chase of an occurrence, the fact a logged `KU` comes from, or the origin of
-an action. -/
+premise position, the chase of an occurrence, or the origin of an action (the disjunct of
+`kuFact`, which the search no longer proposes, is kept for the users of the statement). -/
 theorem mem_explainMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
@@ -506,10 +561,9 @@ theorem mem_explainMoves {registry : GRuleRegistry Sig}
   dsimp only at h
   obtain ⟨g, -, hg⟩ := List.mem_flatMap.mp h
   split at hg
-  · rcases mem_explainKUMoves hg with rfl | rfl | rfl | rfl
+  · rcases mem_explainKUMoves hg with rfl | rfl | ⟨_, _, rfl⟩
     · exact .inr (.inl ⟨_, _, rfl⟩)
     · exact .inr (.inl ⟨_, _, rfl⟩)
-    · exact .inr (.inr (.inl ⟨_, _, rfl⟩))
     · exact .inr (.inr (.inr ⟨_, _, rfl⟩))
   · rcases mem_explainKDMoves hg with rfl | ⟨l, rfl⟩
     · exact .inr (.inl ⟨_, _, rfl⟩)

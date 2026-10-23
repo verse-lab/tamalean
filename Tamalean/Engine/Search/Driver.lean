@@ -132,33 +132,50 @@ def actionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction
       | .foreignAction A s => if hasRuleAt rc s then some (.solveAction s A) else none
       | _ => none
 
-/-- **The moves for a `KU` that nothing explains**, which the leaf needs at `#s`: the chase of
-the `KU t`, or of the `In t`, that the expansion `rc` of `ctx` places in a state at `#s`
-(`premiseMove`); and, at a slot where the expansion records no rule, the origin of the `KU t`
-logged there, the fact it comes from (`kuFact`), and of the `K t` of a sending step logged there
-(`solveAction`). -/
+/-- **The moves for a `KU` that nothing explains**, which the leaf needs at `#s`: for the `KU t`
+that the expansion `rc` of `ctx` places in a state at `#s`, the origin of its logging before
+`#s` (`loggedKUBefore?`, `solveAction`), as the search solves it (`rawAttackerMove?`), then its
+chase (`premiseMove`); the chase of the `In t` it places there; and, at a slot where the
+expansion records no rule, the origin of the `KU t` and of the `K t` of a sending step logged
+there (`solveAction`). -/
 def explainKUMoves {registry : GRuleRegistry Sig} (refs : List (SourceRefinement registry))
     (ctx rc : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId) : List (Reduction Sig) :=
-  (if rc.contains (.factInState (.KU t) s) then [premiseMove refs ctx (.KU t) s] else []) ++
+  (if rc.contains (.factInState (.KU t) s) then
+      (let defs := ctxDefs registry.theory rc
+       match loggedKUBefore? rc (resolveN defs (defs.length + 1)) t s with
+       | some (p, t') => [Reduction.solveAction p (.KU t')]
+       | none => []) ++ [premiseMove refs ctx (.KU t) s]
+    else []) ++
     (if rc.contains (.factInState (.In t) s) then [premiseMove refs ctx (.In t) s] else []) ++
     if hasRuleAt rc s then [] else
-      (if rc.contains (.observed (.KU t) s) then [.kuFact t s] else []) ++
+      (if rc.contains (.observed (.KU t) s) then [.solveAction s (.KU t)] else []) ++
         (if rc.contains (.observed (.K t) s) then [.solveAction s (.K t)] else [])
+
+/-- The solution of the `KD t` in a state at `#s` at an open position of a step there whose premise
+it is (`openPosition?`), by its chain. -/
+def kdPositionMoves (ctx : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId) :
+    List (Reduction Sig) :=
+  match openPosition? ctx (.KD t) s with
+  | some l => [.solvePremise s l]
+  | none => []
 
 /-- **The moves for a `KD` that nothing explains**, which the leaf needs at `#s` as `need` says:
 the chase of the `KD t` that the expansion `rc` of `ctx` places in a state at `#s`
 (`premiseMove`: by its source refinement, or by the rules, whose cases are a step of `irecv` or
-of a deconstruction rule); and, for the premise `l` of the step at `#s`, its solution by a chain
-(`solvePremise`), first where no refinement engages for the `KD`, as `rawAttackerMoves` solves
-it. -/
+of a deconstruction rule), after its solution by a chain at an open position of a step at `#s`
+whose premise it is (`kdPositionMoves`), where no refinement engages for it; and,
+for the premise `l` of the step at `#s`, its solution by a chain (`solvePremise`), first where no
+refinement engages for the `KD`, as `rawAttackerMoves` solves it. -/
 def explainKDMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (ctx rc : Ctx Sig) (next : Supply) (t : Sig.GTermPattern) (s : TimeMetaId)
     (need : SolvedForm.Need) : List (Reduction Sig) :=
-  let chase := if rc.contains (.factInState (.KD t) s) then [premiseMove refs ctx (.KD t) s]
+  let refined := hasRefinement registry refs ctx (.KD t) next
+  let chase := if rc.contains (.factInState (.KD t) s) then
+      (if refined then [] else kdPositionMoves ctx t s) ++ [premiseMove refs ctx (.KD t) s]
     else []
   match need with
   | .premise l =>
-      if hasRefinement registry refs ctx (.KD t) next then chase ++ [.solvePremise s l]
+      if refined then chase ++ [.solvePremise s l]
       else .solvePremise s l :: chase
   | _ => chase
 
@@ -621,8 +638,9 @@ records (`Memo.update`), and the run of steps that cost no fuel, which the move 
 costs none and ends where it costs some (`Memo.freeStep`).  The search takes it, and so does
 `SearchReachable`. -/
 def Memo.step (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) (next : Supply) : Memo Sig :=
-  { Memo.update registry refs ctx memo r next with
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) (next : Supply) :
+    Memo Sig :=
+  { Memo.update registry refs D ctx memo r next with
     freeRun := if memo.freeStep registry ctx r then memo.freeRun + 1 else 0 }
 
 /-- **The fuel left after a step**: all of it after one that costs none (`free`), one less after
@@ -638,10 +656,10 @@ def fuelAfter (free : Bool) (fuel : Nat) : Option Nat :=
 steps that cost no fuel (`freeRunBound`): the measure the search is a total function by, the
 first two of four (the drivers order a step's cases by the last two). -/
 theorem Memo.step_lt {registry : GRuleRegistry Sig} {refs : List (SourceRefinement registry)}
-    {ctx : Ctx Sig} {memo : Memo Sig} {r : Reduction Sig} {next : Supply} {fuel fuel' : Nat}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {r : Reduction Sig} {next : Supply} {fuel fuel' : Nat}
     (h : fuelAfter (memo.freeStep registry ctx r) fuel = some fuel') (c c' d d' : Nat) :
     Prod.Lex (· < ·) (Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·)))
-      (fuel', freeRunBound - (Memo.step registry refs ctx memo r next).freeRun, c', d')
+      (fuel', freeRunBound - (Memo.step registry refs D ctx memo r next).freeRun, c', d')
       (fuel, freeRunBound - memo.freeRun, c, d) := by
   unfold fuelAfter at h
   cases hf : memo.freeStep registry ctx r with
@@ -1033,14 +1051,17 @@ alone).  A search that succeeds leaves no open leaf, so the budget changes no pl
 def rawLeafBound : Nat := 8
 
 /-- The move works on an attacker fact no source abstracts, by the rules or by a chain
-(`rawAttackerMoves`, `chainMoves`), at `ctx` whose supply is `next`. -/
+(`rawAttackerMoves`, `chainMoves`), at `ctx` whose supply is `next`: the origin of a logged `KU`
+at a slot without a rule, where no source of the data `D` solves it (`sourceApplies`), is one. -/
 def rawMove (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (ctx : Ctx Sig) (next : Supply) : Reduction Sig → Bool
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (next : Supply) : Reduction Sig → Bool
   | .producer F | .producerAt F _ =>
       (match F with | .KU _ | .KD _ => true | _ => false) &&
         match (registry.resolveSources refs F).refined with
         | some rs => (rs.alternatives next (readCtx ctx)).isNone
         | none => true
+  | .solveAction s (.KU t) =>
+      !hasRuleAt (readCtx ctx) s && !sourceApplies registry D next ctx s t
   | .solvePremise t l =>
       match ((nodesAt ctx t).head?).bind (·.premise? l) with
       | some (.KD _) | some (.Out _) => true
@@ -1148,10 +1169,11 @@ def goGreedyBudget (registry : GRuleRegistry Sig)
       | some fuel' =>
           -- below an attacker move by the rules or a chain, the cases share a budget of open
           -- leaves, unless they share one already
-          let inner := if budget.isNone && rawMove registry refs ctx next r then some rawLeafBound
+          let inner := if budget.isNone && rawMove registry refs D ctx next r
+            then some rawLeafBound
             else budget
           let res := goGreedyCases registry refs D inner fuel'
-            (Memo.step registry refs ctx memo r next)
+            (Memo.step registry refs D ctx memo r next)
             (SolvedForm.caseExplanations registry refs next ctx r) cases
           (stepResult registry refs D next ctx r cases.length res.1,
             -- a budget this step opened is its cases' alone
@@ -1267,9 +1289,9 @@ def outlineB (registry : GRuleRegistry Sig)
         match _h : fuelAfter (memo.freeStep registry ctx r) fuel with
         | none => (.stuck { next, ctx, memo, fuelOut := true }, spend)
         | some fuel' =>
-        let memo' := Memo.step registry refs ctx memo r next
+        let memo' := Memo.step registry refs D ctx memo r next
         let anns := SolvedForm.caseExplanations registry refs next ctx r
-        let budget := if outer.isNone && rawMove registry refs ctx next r then some rawLeafBound
+        let budget := if outer.isNone && rawMove registry refs D ctx next r then some rawLeafBound
           else outer
         let (subs, left) := cases.zipIdx.foldl
           (fun (acc : List (Outline Sig) × Option Nat) (c, k) =>
@@ -1292,7 +1314,7 @@ def outlineB (registry : GRuleRegistry Sig)
             (.closed ctx (dropStep registry refs D.withoutPatterns next ctx (.reduce r ps)), left)
         | none => (.step r subs, left)
 termination_by (fuel, freeRunBound - memo.freeRun, 0, 0)
-decreasing_by exact Memo.step_lt (refs := refs) (next := next) _h _ _ _ _
+decreasing_by exact Memo.step_lt (refs := refs) (D := D) (next := next) _h _ _ _ _
 
 /-- `goGreedyMin`, keeping the leaves it cannot close open instead of failing: a leaf where no
 move is accepted, or where the fuel runs out, is `stuck` (the path of an outline's leaf is the

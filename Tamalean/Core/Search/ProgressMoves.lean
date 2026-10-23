@@ -737,18 +737,17 @@ theorem unexplained_mem_attackerGoals {registry : GRuleRegistry Sig}
 
 /-- **A `KU` that nothing explains has a move**, at a leaf whose certificate is the one its
 bookkeeping records, which places the `KU` (`KUPlaced`), from a supply that bounds the leaf, where
-the leaf test leaves it open, every case of the sources adds a fact or a step, every rule that
-logs a `KU` concludes it, and every entry of the source table has a goal of formulas and a node at
-the goal's slot in every case.  The move is in the search's last tier (`explainMoves`): the chase
-of the `KU`, or of the `In` it is needed for, that the leaf places in a state (`premiseMove`), or,
-at a slot without a rule, the fact a logged `KU` comes from (`kuFact`) or the origin of a logged
-`K` (`solveAction`, by the rules or by an entry of the table: `accept_solveAction_table`). -/
+the leaf test leaves it open, every case of the sources adds a fact or a step, and every entry of
+the source table has a goal of formulas and a node at the goal's slot in every case.  The move is
+in the search's last tier (`explainMoves`): the chase of the `KU`, or of the `In` it is needed for,
+that the leaf places in a state (`premiseMove`), or, at a slot without a rule, the origin of a
+logged `KU` or `K` (`solveAction`, by the rules or by an entry of the table:
+`accept_solveAction_table`). -/
 theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
     (hb : l.next.Bounds l.ctx) (hcl : leafCloses registry l.ctx = false)
     (hsrc : ∀ F, SourcesAddSlots registry refs l.next l.ctx F)
-    (hkc : registry.kuConcludedB = true)
     (htable : ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ e.recordsGoalStepB = true)
     (hD : GraphTable D table)
     (hcert : SolvedForm.certificate registry refs l = .ok { explanations := l.memo.explanations })
@@ -768,12 +767,14 @@ theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
   · obtain ⟨m, hm⟩ := accept_premiseMove (D := D) hD hb hpos (hsrc _) h
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
     simp only [explainKUMoves, hin _ h, ite_true]
-    exact List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)
+    exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
+      List.mem_cons_self))
   · obtain ⟨m, hm⟩ := accept_premiseMove (D := D) hD hb hpos (hsrc _) h
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
     simp only [explainKUMoves, hin _ h, ite_true]
     exact List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)
-  · obtain ⟨m, hm⟩ := accept_kuFact (refs := refs) (D := D) hb h hkc
+  · obtain ⟨m, hm⟩ := accept_solveAction_table (refs := refs) (D := D) (next := l.next) h hr
+      htable hD
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
     simp only [explainKUMoves, hr, hin _ h, ite_true]
     exact List.mem_append_right _ (List.mem_append_left _ List.mem_cons_self)
@@ -812,9 +813,9 @@ theorem acceptedMoves_ne_nil_of_unexplainedKD {registry : GRuleRegistry Sig}
     | premise k =>
         dsimp only
         split
-        · exact List.mem_append_left _ List.mem_cons_self
-        · exact List.mem_cons_of_mem _ List.mem_cons_self
-    | _ => exact List.mem_cons_self
+        · exact List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)
+        · exact List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)
+    | _ => exact List.mem_append_right _ List.mem_cons_self
   refine acceptedMoves_ne_nil_of_explainMoves ?_ hm
   unfold explainMoves
   exact List.mem_flatMap.mpr ⟨_, hg, hr⟩
