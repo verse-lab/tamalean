@@ -1,3 +1,4 @@
+import Tamalean.Test.Sources.DerivedFamilies
 import Tamalean.Examples.Minimal.Pattern
 
 /-!
@@ -71,10 +72,9 @@ end Regression
 
 /-! ## The default sources -/
 
-/-- The frontend registered the derived list, with the anchored head `senc`, as the registry's
-default (`MinimalPSK.lean`): every tactic front-end (`certify`, `refute_enter`, `chase`,
-`certify_leaf`, …) works without a `using` clause wherever the model is imported; an explicit
-`using refs` still overrides. -/
+/-- The derived list, with the anchored head `senc`, registered as the registry's default
+sources for the tests (`derived_families`, `DerivedFamilies.lean`); no tactic reads it unless a
+`using` clause names it. -/
 example : (DefaultSources.sources : List (SourceRefinement registry)) =
     derivedDefaultSourcesStructural registry axioms protocolRules [Fun.senc] rfl
       registry_sourcesCheck := rfl

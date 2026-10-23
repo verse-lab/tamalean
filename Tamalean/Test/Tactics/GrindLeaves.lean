@@ -125,7 +125,7 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
     let R? ← if overEveryTrace then pure none else pure (some (← recoverNonRedundantHyp).1)
     -- as `certify` runs the search: with the registry's graph sources where it has them
     let graph? ← graphSources? "#grind_leaves" registry R?
-    let refs ← graphRefs registry none overEveryTrace graph?
+    let refs ← elabRefs registry none
     let noCriteria ← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry]
     -- and with the flag of the registry's theory (`withTheoryLeaves`)
     let D ← withTheoryLeaves registry (← criteriaData (R?.getD noCriteria))

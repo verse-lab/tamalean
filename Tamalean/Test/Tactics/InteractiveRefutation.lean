@@ -144,13 +144,10 @@ theorem register_fresh_unique_certified :
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
   certify
 
--- The explicit `using` below is deliberate — it shows the fully spelled-out form.
--- Since the frontend registers the derived sources as the registry's `DefaultSources`
--- instance (`MinimalPSK.lean`), bare `certify` is equivalent (see `TacticShowcase`).
 /-- **Full nonce secrecy — stated, synthesized, checked.** -/
 theorem nonce_secrecy_certified : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
-  certify using DefaultSources.sources
+  certify
 
 /-- **Noninjective agreement (initiator) — stated, synthesized, checked.** -/
 theorem noninjective_agreement_A_certified :
@@ -159,7 +156,7 @@ theorem noninjective_agreement_A_certified :
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
-  certify using DefaultSources.sources
+  certify
 
 /-!
 ### Disjunctive consequents, escapes and ordered witnesses

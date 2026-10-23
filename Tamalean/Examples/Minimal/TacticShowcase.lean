@@ -10,17 +10,16 @@ still runs through the verified `checkReductionR_step`; the names only *select*
 facts and actions from what the goal displays, they never trust anything).  Both work
 over the model's non-redundant traces, to which the bridge takes each property.
 
-No tactic below names a source list: the frontend registers the sources it derives from the
-registry (`RegistrySources.derivedDefaultSourcesStructural`) as the registry's
-`DefaultSources` instance (`MinimalPSK.lean`), so importing the model is all the setup a proof
-needs.  An explicit `using refs` overrides the default (e.g.
-`certify using myRefs`), and `using myRefs ++ DefaultSources.sources` extends it.
+No tactic below names a source list: the frontend computes the model's source tables and
+registers them as its graph sources (`MinimalPSK.lean`), which every tactic reads, so importing
+the model is all the setup a proof needs.  An explicit `using refs` adds handwritten source
+refinements in front of them (e.g. `certify using myRefs`).
 
 The guided proofs demonstrate the intended workflow:
 
 * bare `chase` takes the search's own next step (useful for bookkeeping like formula
   decomposition, which has no protocol name);
-* `origin Secret`, `chase St_R_1`, `chase In`, `chase KU 1`, `chase Psk 1` speak the
+* `origin Secret`, `chase St_R_1`, `chase Setup_R`, `chase Psk`, `origin KU 1` speak the
   protocol's vocabulary — a fact or action has exactly one name here, the registry's
   own (`Sig.factName`/`Sig.actionName`), which is what the goal, `visualize`, `steps?`
   and the panel all print.  Ambiguous names are an *error listing the candidates*, so
@@ -68,9 +67,9 @@ theorem nonce_secrecy_auto : nonceSecrecyProperty := by
   certify
 
 /-- **Guided**: the responder's story told step by step — recover the session state,
-its setup, the registered key, and the accepted ciphertext; split how the attacker
-came to *know* that ciphertext; refute the impossible case by hand and hand the deep
-branches to the kernel-certified finisher. -/
+its setup and the registered key; split how the attacker came to *know* the ciphertext the
+responder accepted, by the model's source table; hand the branches to the kernel-certified
+finisher. -/
 theorem nonce_secrecy_guided : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   refute_enter
@@ -82,25 +81,16 @@ theorem nonce_secrecy_guided : nonceSecrecyProperty := by
     chase St_R_1  -- its state came from `r1Receive`
     chase Setup_R -- whose setup came from `initB`
     chase Psk     -- whose key came from `registerPsk`
-    chase In      -- the accepted ciphertext came off the net
     -- `steps?` lists every applicable move as a clickable suggestion, exactly
-    -- like Tamarin's interactive mode (`chase KU` alone is ambiguous here —
-    -- the listing dictates the `1`):
-    origin K 2
-    chase KU 2
-    ·
-      chase Out
-      ·
-        chase Psk 1
-      ·
-        chase Setup_I
-        chase Psk 1
-        certify_leaf -- two fresh facts of the same term
-    ·
-      chase KU 2
-      chase Out 1
-      chase Psk 1
-      certify_leaf -- two fresh facts of the same term
+    -- like Tamarin's interactive mode (`origin KU` alone is ambiguous here —
+    -- the listing dictates the `1`): the ciphertext the responder accepted, by
+    -- the source table's entry for it
+    origin KU 1
+    · certify_leaf -- an initiator's output
+    · certify_leaf -- a responder's output
+    · -- the attacker built it: it knows the key
+      chase        -- split the pair's knowledge into its components'
+      certify_leaf
   · -- initiator (`a2Receive`)
     certify_leaf
 

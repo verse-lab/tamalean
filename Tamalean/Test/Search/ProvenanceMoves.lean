@@ -21,9 +21,9 @@ leaf once the leaf records that way.  The search's last tier proposes the moves 
     the pair's `KU` logged before it (`withExploit`), so the eager moves log and split it, and no
     move of the last tier is needed: the leaf closes;
 * **models of these kinds**, and one that binds the variable by an `Fr`, whose secrecy `certify`
-  proves with the sources of no refinement (`using []`);
+  proves with their source tables;
 * **a rule that binds a variable of an output in no premise**, `[] --> [!St(x)]`: such a variable
-  has no way to come from, and the search stops at leaves with its `KD`.  The scope excludes the
+  has no way to come from, and the search does not prove secrecy (it runs out of fuel).  The scope excludes the
   model: its rules are not grounded (`GRuleRegistry.Grounded`), so it has no fresh-names
   criterion, which the scope asks for;
 * the axioms of the theorems that the search accepts the moves.
@@ -131,7 +131,7 @@ private def movesFrom : Nat → Ctx S → Memo S → List String × Bool
       if leafCloses registry ctx then ([], true) else
       match acceptedMoves registry [] D ctx memo with
       | (r, [c]) :: _ =>
-          let rest := movesFrom n c.2 (memo.update registry [] ctx r)
+          let rest := movesFrom n c.2 (memo.update registry [] D ctx r)
           (reductionTag r :: rest.1, rest.2)
       | _ => ([], false)
 
@@ -180,7 +180,7 @@ private def movesFrom : Nat → Ctx S → Memo S → List String × Bool
       if leafCloses registry ctx then ([], true) else
       match acceptedMoves registry [] D ctx memo with
       | (r, [c]) :: _ =>
-          let rest := movesFrom n c.2 (memo.update registry [] ctx r)
+          let rest := movesFrom n c.2 (memo.update registry [] D ctx r)
           (reductionTag r :: rest.1, rest.2)
       | _ => ([], false)
 
@@ -228,19 +228,19 @@ elab "stuck_kd_leaves " fuel:num : tactic => do
 namespace S
 open StoreEcho
 theorem secrecy : tamarinProperty All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j) := by
-  certify using []
+  certify
 end S
 
 namespace P
 open PairEcho
 theorem secrecy : tamarinProperty All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j) := by
-  certify using []
+  certify
 end P
 
 namespace F
 open FrStore
 theorem secrecy : tamarinProperty All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j) := by
-  certify using []
+  certify
 end F
 
 namespace U
@@ -249,11 +249,12 @@ open Unbound
 -- the rule `Init` binds `x` in no premise: the registry is not grounded, so the scope excludes it
 #guard !decide registry.Grounded
 
--- the search stops at leaves with a `KD` of the variable `Init` stores
-/-- error: 5 -/
+-- the search does not stop at a leaf with a `KD` of the variable `Init` stores and no move
+-- within the default fuel: it runs out of fuel before it reaches one
+/-- error: 0 -/
 #guard_msgs in
 example : tamarinProperty All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j) := by
-  refute_enter using []
+  refute_enter
   stuck_kd_leaves 26
 
 end U

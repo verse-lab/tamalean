@@ -146,14 +146,15 @@ private def evalString (_e : Expr) : MetaM String := return ""
 
 open Lean Meta Elab Tactic in
 /-- `search_outcome fuel` reports, as an error, how the search with `fuel` ends at the current
-refutation leaf (`searchOutcome`), against the registry's default sources. -/
+refutation leaf (`searchOutcome`), with the registry's source tables and graph sources, as the
+step tactics read them (`stepData`). -/
 elab "search_outcome " fuel:num : tactic => do
   let g ← getMainGoal
   g.withContext do
-    let (_, registry, _, ctx) ← parseInteractiveGoal g
+    let (sig, registry, _, ctx) ← parseInteractiveGoal g
     let refs ← elabRefs registry none
     throwError (← evalString (← mkAppM ``searchOutcome
-      #[registry, refs, ← searchCriteria, mkNatLit fuel.getNat, ctx]))
+      #[registry, refs, (← stepData "search_outcome" sig registry).D, mkNatLit fuel.getNat, ctx]))
 
 end Tamalean.Test.Search.LeafMoves
 
@@ -253,10 +254,10 @@ private def proposedSlots (memo : Memo S) : List Nat :=
     | .producerAt _ s => some s.val
     | _ => none
 
-#guard chasedSlots (Memo.update registry [] twoUses {} (.producer (st 0))) == [1]
-#guard chasedSlots (Memo.update registry [] twoUses {} (.producerAt (st 0) ⟨0⟩)) == [0]
+#guard chasedSlots (Memo.update registry [] {} twoUses {} (.producer (st 0))) == [1]
+#guard chasedSlots (Memo.update registry [] {} twoUses {} (.producerAt (st 0) ⟨0⟩)) == [0]
 #guard proposedSlots { chased := [st 0] } == [0, 1]
-#guard proposedSlots (Memo.update registry [] twoUses {} (.producer (st 0))) == [0]
+#guard proposedSlots (Memo.update registry [] {} twoUses {} (.producer (st 0))) == [0]
 #guard proposedSlots { chased := [st 0], chasedAt := [(st 0, ⟨0⟩), (st 0, ⟨1⟩)] } == []
 
 /-! The bookkeeping only defers a chase: the search's last tier proposes a move for every

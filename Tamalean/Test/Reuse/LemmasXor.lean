@@ -11,10 +11,10 @@ ever `k`.  The search does the same (`Refutation.Search.matchActModE`), and the 
 the instance because it compares the instantiated guard with the observation modulo the theory
 (`Refutation.Checker.atomEquiv`).
 
-* `create_unique`: a key is created once.  `certify` proves it over the model's default
+* `create_unique`: a key is created once.  `certify` proves it over the model's graph
   sources: both `setup` steps consume `Fr(k)`.
 * `create_unique_xor`: the same for a second creation whose key is written `k ⊕ (r ⊕ r)`.
-  `certify using [] with [createUnique]` proves it from `create_unique` alone, with no sources.
+  `certify with [createUnique]` proves it from `create_unique`.
   The guard `Create(k) @ #i & Create(k) @ #j` matches the goal's observations only modulo xor:
   either `Create` binds `k`, and the other carries `k ⊕ (r ⊕ r)`, which is `k` only by
   nilpotence and the unit law.
@@ -47,7 +47,7 @@ def createUnique : ReusableLemma registry := ReusableLemma.ofFullAttacker create
 alone, with no sources; its guard matches only modulo xor. -/
 theorem create_unique_xor : tamarinProperty
     All k r #i #j. Create(k) @ #i & Create(xor(k, xor(r, r))) @ #j ==> #i = #j := by
-  certify using [] with [createUnique]
+  certify with [createUnique]
 
 #print axioms create_unique
 #print axioms create_unique_xor
