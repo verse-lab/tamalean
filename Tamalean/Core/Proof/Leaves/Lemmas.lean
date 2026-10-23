@@ -194,7 +194,7 @@ end Sorts
 
 /-! ## Time points -/
 
-/-- No step lies strictly between `a` and `b` (`Constraint.adjacent`, which `kuFact` records):
+/-- No step lies strictly between `a` and `b` (`Constraint.adjacent`):
 as arithmetic.  The prelude applies it to every adjacency of a leaf. -/
 theorem adjacent_le {a b : Nat} (h : ∀ k, ¬ a < k ∨ ¬ k < b) : b ≤ a + 1 := by
   rcases h (a + 1) with h | h <;> omega

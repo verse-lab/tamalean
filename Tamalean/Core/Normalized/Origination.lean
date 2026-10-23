@@ -256,4 +256,14 @@ theorem GRuleRegistry.rule_mem_of_mem {registry : GRuleRegistry Sig} {dt : GDeta
   obtain ⟨k, hk, hke⟩ := List.mem_iff_getElem.mp hra
   exact hke ▸ registry.rule_mem_of_traces htr hk
 
+/-- A fact the step at `j` concluded is available after the first `j + 1` steps. -/
+theorem avail_after {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) {j : Nat} (hj : j < dt.length) {f : GFact Sig}
+    (hf : f ∈ (dt[j]'hj).conclusion) :
+    ∃ s, GSteps registry initialState (dt.take (j + 1)) s ∧ f ∈ s := by
+  obtain ⟨s0, s1, hpre0, htrans⟩ := htr.choose_spec.decompose hj
+  refine ⟨s1, ?_, htrans.conclusion_mem hf⟩
+  rw [List.take_add_one, List.getElem?_eq_getElem hj, Option.toList_some]
+  exact GSteps.ext hpre0 htrans
+
 end Tamalean.Core

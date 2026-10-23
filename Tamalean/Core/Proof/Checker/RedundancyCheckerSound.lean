@@ -920,32 +920,22 @@ theorem kdBeforeKu_concluded (hord : KDBeforeKU registry NR heads) (hv : registr
     · exact hcoe c hc
   · exact henv c hc
 
-/-- The branch for a `KD` in the state at `#i`: it was concluded before, hence before the `KU`,
-and is in the state there. -/
+/-- The branch for a `KD` in the state at `#i`: it was concluded before, hence the step at `#j`
+is a `coerce` when `t` is no transparent application. -/
 theorem kdBeforeKu_inState (hord : KDBeforeKU registry NR heads) (hv : registry.ValidTrace dt)
     (hn : NR dt) (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     (hku : ∃ hj : iv j < dt.length,
       GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'hj).label)
     (hkd : ∃ s, GSteps registry initialState (dt.take (iv i)) s ∧
       GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ s) :
-    ∀ c ∈ (Constraint.factInState (.KD t) j :: coerceAtSlot registry heads t j) ++ ctx,
-      c.holds registry dt tv iv π := by
+    ∀ c ∈ coerceAtSlot registry heads t j ++ ctx, c.holds registry dt tv iv π := by
   obtain ⟨hj, hlj⟩ := hku
   obtain ⟨s, hs, hks⟩ := hkd
   obtain ⟨m, hm, -, hcm, -, -⟩ := fact_origin hs hks
-  obtain ⟨hlt, hcoe⟩ := kdBeforeKu_key hord hv hn hj hlj _ hm hcm
+  obtain ⟨-, hcoe⟩ := kdBeforeKu_key hord hv hn hj hlj _ hm hcm
   intro c hc
   rcases List.mem_append.mp hc with hc | hc
-  · rcases List.mem_cons.mp hc with rfl | hc
-    · obtain ⟨_, hsteps⟩ := hv.1
-      obtain ⟨s₁, -, hpre, -⟩ := hsteps.decompose hj
-      refine ⟨s₁, hpre, ?_⟩
-      rw [evalT_KD]
-      have hmem : dt[m] ∈ dt.take (iv j) := by
-        rw [List.mem_iff_getElem]
-        exact ⟨m, by simp; omega, by simp⟩
-      exact GState.mem_def.mpr (.inr (hpre.concluded_mem hmem hcm rfl))
-    · exact hcoe c hc
+  · exact hcoe c hc
   · exact henv c hc
 
 end Ordering
@@ -1372,8 +1362,7 @@ theorem checkReductionR_extends (hext : ∀ r ∈ refs, r.ExtendsOn R.NonRedunda
 /-- **A reduction over non-redundant traces, from a supply, keeps a context realized** on a valid
 trace the criteria keep: a realized context that its supply bounds has a realized case that its
 supply bounds.  A reduction that needs non-redundant traces has a case in the extending form, by
-`hn` with the criteria's evidence for it (`checkReductionFromR_caseExtends_of_needs`); `producer`
-and `producerAt` use `hn` with the sources' certificate (`checkReductionFrom_soundOn`); the cases
+`hn` with the criteria's evidence for it (`checkReductionFromR_caseExtends_of_needs`); the cases
 `solveAction` takes from the source table `T`, the table's certificate (`TableCoversOn`). -/
 theorem checkReductionFromR_sound (T : List (SourceEntry Sig))
     (htable : TableCoversOn registry R.NonRedundant T) {dt : GDetailedTrace Sig}

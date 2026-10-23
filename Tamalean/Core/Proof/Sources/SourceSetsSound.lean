@@ -1049,8 +1049,7 @@ end SoundOn
 `…SoundOn NR` says that a context realized on a trace has a case realized, by some valuation.
 `…ExtendsOn NR` says more: from valuations under which the context holds, valuations that agree
 with them below the context's supply under which the case, materialized on the context, holds.
-The checker's `producer` reductions are in the extending form for the refinements certified so
-(`producer_extendsOn`); the raw sources have no refinement, so they are
+The raw sources have no refinement, so they are in the extending form
 (`GRuleRegistry.resolveSources_extendsOn`). -/
 
 /-- **The certificate of a refined source query in the extending form**, on the traces `NR`

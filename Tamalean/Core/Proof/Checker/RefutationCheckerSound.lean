@@ -14,7 +14,11 @@ import Tamalean.Core.Proof.Constraints.AtomPartitionSound
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
 import Tamalean.Core.Normalized.FormulaInstSound
 import Tamalean.Core.Proof.Checker.InstantiateSound
-import Tamalean.Core.Proof.Invariants.KuLogSound
+import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Core.Proof.Constraints.Extending
+import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 import Tamalean.Core.Proof.Checker.KdChainsSound
 import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
 import Tamalean.Core.Proof.Constraints.ConstraintSound
@@ -38,23 +42,17 @@ Every reduction is proved in the form that **extends the valuation** (`…_exten
 that is at least the context's and bounds the case, and holds under valuations that agree, below
 the context's supply, with the valuations under which the context holds
 (`checkReductionFrom_caseExtends`).  That a realized context has a realized case, which is what a
-refutation reads (`…_sound`, `checkReduction_soundOn`), is a corollary.  Two reductions are in
-the extending form under a hypothesis of their own (`checkReductionFrom_caseExtendsOn`), and
-their soundness does not go through it: a case of `producer` or `producerAt` read from a source
-refinement holds as the refinement's certificate says, in the extending form when the refinement
-is certified so (`SourceRefinement.ExtendsOn`).
+refutation reads (`…_sound`, `checkReduction_soundOn`), is a corollary.
 
 A reduction is checked from a supply, which a plan carries (`checkReductionFrom`), or on a
 context by itself, from the context's ceilings (`checkReduction`).  A theorem about the second is
 the theorem about the first at that supply (`checkReduction_eq_some`).
 
-Two reductions read the sources' certificate: `producer` and `producerAt`.  Their soundness, and
-that of a reduction in general, is stated over the valid traces a predicate `NR` keeps, for
-sources certified over them (`producer_soundOn`, `producerAt_soundOn`, `checkReduction_soundOn`):
-the checker over non-redundant traces instantiates it with a model's criteria
-(`RedundancyCheckerSound.lean`), and the theorems over every trace, which take sources certified
-over every trace, are its case for the predicate that keeps every trace (`producer_sound`,
-`producerAt_sound`, `checkReduction_sound`).
+The soundness of a reduction is stated over the valid traces a predicate `NR` keeps
+(`checkReduction_soundOn`): the checker over non-redundant traces instantiates it with a model's
+criteria (`RedundancyCheckerSound.lean`), and the theorem over every trace is its case for the
+predicate that keeps every trace (`checkReduction_sound`).  No reduction reads the source
+refinements the checker takes, nor their certificate.
 -/
 
 namespace Tamalean.Core
@@ -745,33 +743,11 @@ theorem checkInstantiateReduction_sound (registry : GRuleRegistry Sig) {dt : GDe
   let ⟨_, _, _, hπ, henv⟩ := hreal
   realized_of_caseExtends hπ (instantiate_extends registry htr hπ hnext hred henv)
 
-/-- Decode the slot chosen by the `producer` scan: it comes from a
-`factInState F slot ∈ ctx`. -/
-private theorem consumedSlot?_mem {F : GFactPattern Sig} {ctx : Ctx Sig}
-    {slot : TimeMetaId} (hhd : consumedSlot? F ctx = some slot) :
-    Constraint.factInState F slot ∈ ctx := by
-  unfold consumedSlot? at hhd
-  have hmem := List.mem_of_mem_head? hhd
-  rw [List.mem_filterMap] at hmem
-  obtain ⟨c0, hc0mem, hc0eq⟩ := hmem
-  cases c0 with
-  | factInState F' s' =>
-    by_cases hF : F' = F
-    · subst hF; simp only [ite_true, Option.some.injEq] at hc0eq
-      subst hc0eq; exact hc0mem
-    · simp only [ite_eq_right hF] at hc0eq; exact absurd hc0eq (by simp)
-  | formula _ => simp at hc0eq
-  | frPremise _ _ => simp at hc0eq
-  | premiseAt _ _ => simp at hc0eq
-  | termCondition _ => simp at hc0eq
-  | ruleAt _ _ | conclusionAt _ _ | node _ _
-  | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ => simp at hc0eq
-
 /-- **Realisation of a rule body.**  With the step at `iv slot` firing, under a valuation `tv`
 that gives the instance (a pattern of the rule, with each parameter replaced as the bindings say
 or renamed above `off`, has under `tv` the value it has at the step, up to the normalizer), every
 constraint the body records holds: the step's node (its rule, and its value at each parameter),
-its side conditions and its actions (`observed`).  Shared by the producer and action-origin
+its side conditions and its actions (`observed`).  Shared by the premise and action-origin
 soundness proofs — only the slot's index witness differs. -/
 private theorem matchedRuleBody_holds (registry : GRuleRegistry Sig)
     {dt : GDetailedTrace Sig} (σ : Bindings Sig) (off : Nat) (slot : TimeMetaId)
@@ -1245,8 +1221,7 @@ conditions hold, gives the case that a fresh slot `p` (the supply's next) names 
 does not clash with `F` and unifies with it, and the step's node, with the equations the
 unification kept (`unifiedRuleBody`), and its premises exploited, holds with the context under an
 extension of the valuations that places `p` at `j` and agrees with the context's below its
-supply.  The cases of `producer` and of `solvePremise` are these, with an ordering or an edge
-in front. -/
+supply.  The cases of `solvePremise` are these, with an edge in front. -/
 private theorem producerCase_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) (F : GFactPattern Sig)
@@ -1316,71 +1291,6 @@ private theorem producerCase_extends (registry : GRuleRegistry Sig) [RegistryEvi
   · exact (Constraint.holds_congr_iv registry dt tv' c fun x hx =>
       hagree x (Nat.lt_succ_of_lt (hnext.slot_lt hc hx))).mpr
         (hall c (List.mem_append_right _ hc))
-
-/-- **`producer`'s cases from the rules, extending the valuation**, on a trace `NR` keeps.  In a
-context that holds, with a `factInState F slot`, `Sources.producerOn` exposes an earlier producing
-step `j`; its case holds (`producerCase_extends`), with the ordering of the producing step before
-`slot`. -/
-private theorem producerBranches_extendsOn (registry : GRuleRegistry Sig)
-    [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {NR : GDetailedTrace Sig → Prop}
-    (hrefs : ∀ r ∈ refs, r.SoundOn NR)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hn : NR dt)
-    {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) (F : GFactPattern Sig)
-    (slot : TimeMetaId) (hfismem : Constraint.factInState F slot ∈ ctx.expand)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ c ∈ producerBranches registry refs next ctx F slot,
-      CaseExtends registry dt π next tv iv c := by
-  obtain ⟨s, hsteps, hFmem⟩ := Ctx.expand_holds htr henv _ hfismem
-  obtain ⟨j, hjlen, hji, hsource, hCj, hsidej, _, _, _⟩ :=
-    (registry.resolveSources refs F).producerOn (registry.resolveSources_soundOn hrefs F) htr hn
-      hsteps hFmem
-  rw [GStep.mem_conclusion] at hCj
-  obtain ⟨fp, hfpmem, hcev⟩ := hCj
-  obtain ⟨hnoclash, u, hu, tv', iv', hivp, htv, hivold, hbody⟩ :=
-    producerCase_extends registry htr hπ hnext F tv iv henv hjlen hcev hsidej
-  have hbranch : next.case (Constraint.ltIdx ⟨next.slot⟩ slot ::
-      withExploit registry
-        (unifiedRuleBody (dt[j]'hjlen).lawfulRule u
-          (max (metaCeil F.metas) next.term) ⟨next.slot⟩)
-        (next.slot + 1)) ctx
-      ∈ producerBranches registry refs next ctx F slot := by
-    rw [producerBranches]
-    simp only [List.mem_flatMap]
-    refine ⟨_, hsource, ?_⟩
-    rw [List.mem_filterMap]
-    refine ⟨fp, hfpmem, ?_⟩
-    rw [hnoclash, hu]
-    rfl
-  refine ⟨_, hbranch, .of_agree hnext ⟨tv', iv', htv, hivold, ?_⟩⟩
-  intro c hc
-  rw [List.cons_append] at hc
-  rcases List.mem_cons.mp hc with rfl | hc
-  · -- the new ordering edge: the producing step is strictly earlier
-    simp only [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
-    have hivslot : iv' slot = iv slot :=
-      hivold slot (hnext.slot_lt_expand hfismem (by simp [Constraint.timeMetas]))
-    rw [hivp, hivslot]
-    exact hji
-  · exact hbody c hc
-
-/-- **Immediate `producerBranches` soundness**, on a trace `NR` keeps: one of the rules' cases is
-realized (`producerBranches_extendsOn`). -/
-private theorem producerBranches_soundOn (registry : GRuleRegistry Sig)
-    [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {NR : GDetailedTrace Sig → Prop}
-    (hrefs : ∀ r ∈ refs, r.SoundOn NR)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hn : NR dt)
-    {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) (F : GFactPattern Sig)
-    (slot : TimeMetaId) (hfismem : Constraint.factInState F slot ∈ ctx.expand)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ c ∈ producerBranches registry refs next ctx F slot, CtxRealized registry dt c.2 :=
-  realized_of_caseExtends hπ
-    (producerBranches_extendsOn registry refs hrefs htr hn hnext F slot hfismem tv iv hπ henv)
 
 /-- **`solvePremise`, extending the valuation**, on every trace.  The node the context records at
 `t` holds, so premise `l` of the step at `#t` is the node's premise `P` there (`node_premise?`).
@@ -1478,251 +1388,6 @@ theorem solvePremise_sound (registry : GRuleRegistry Sig) [RegistryEvidence regi
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CtxRealized registry dt c.2 :=
   realized_of_caseExtends hπ (solvePremise_extends registry htr hπ hnext hred henv)
-
-/-- **A case read on the context's source view, realized there, is realized on the context**,
-with its ingredients at the same slots: the source view has every constraint of the context
-(`Ctx.mem_sourceView_of_mem`). -/
-theorem CtxRealized.of_sourceView {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
-    {c : FactSourceCase Sig} {slot : TimeMetaId} {k : Nat} {ctx : Ctx Sig}
-    (h : CtxRealized registry dt (c.materialize slot k ctx.sourceView)) :
-    CtxRealized registry dt (c.materialize slot k ctx) := by
-  obtain ⟨tv, iv, π, hπ, henv⟩ := h
-  refine ⟨tv, iv, π, hπ, fun x hx => henv x ?_⟩
-  simp only [FactSourceCase.materialize, List.mem_append] at hx ⊢
-  exact hx.imp_right Ctx.mem_sourceView_of_mem
-
-/-- **A source case as the checker adds it holds where its materialization holds**
-(`FactSourceCase.checked`): the time valuation extended at the slots of the exploitation of its
-building step's premises alone, from the ceiling of the case's slots on (`withExploit_extends`).
-The ingredients it places are among the materialization's (`materializeKept`). -/
-theorem _root_.Tamalean.Core.FactSourceCase.checked_holds (registry : GRuleRegistry Sig)
-    [RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
-    (c : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) {ctx : Ctx Sig}
-    (hctx : ∀ x ∈ ctx, ∀ s ∈ x.timeMetas, s.val < k)
-    {tv : Sig.TermValuation} {iv : TimeValuation}
-    (h : ∀ x ∈ c.materialize q k ctx, x.holds registry dt tv iv π) :
-    ∃ iv' : TimeValuation, (∀ s : TimeMetaId, s.val < k → iv' s = iv s) ∧
-      ∀ x ∈ c.checked registry q k ++ ctx, x.holds registry dt tv iv' π := by
-  have hadded : ∀ x ∈ c.added q k, x.holds registry dt tv iv π := fun x hx =>
-    h x (List.mem_append_left _ hx)
-  have hbuilt : ∀ x ∈ FactSourceCase.materializeBuilt q
-      (k + c.ingredientFacts.length + c.concluded.length) c.built, x ∈ c.added q k :=
-    fun x hx => by
-      simp only [FactSourceCase.added, List.mem_append]
-      exact .inr hx
-  have hceil : ∀ x ∈ c.added q k, ∀ s ∈ x.timeMetas,
-      s.val < max k (ctxSlotCeil (c.added q k)) := fun x hx s hs =>
-    Nat.lt_of_lt_of_le (slot_lt_ctxSlotCeil hx hs) (Nat.le_max_right _ _)
-  obtain ⟨iv', hbelow, hex⟩ := withExploit_extends registry htr hπ
-    (body := FactSourceCase.materializeBuilt q (k + c.ingredientFacts.length + c.concluded.length)
-      c.built) (base := max k (ctxSlotCeil (c.added q k)))
-    (fun x hx => hadded x (hbuilt x hx)) (fun x hx => hceil x (hbuilt x hx))
-  have hagree : ∀ x ∈ c.added q k, x.holds registry dt tv iv' π := fun x hx =>
-    (Constraint.holds_congr_iv registry dt tv x fun s hs => hbelow s (hceil x hx s hs)).mpr
-      (hadded x hx)
-  refine ⟨iv', fun s hs => hbelow s (Nat.lt_of_lt_of_le hs (Nat.le_max_left _ _)),
-    fun x hx => ?_⟩
-  simp only [FactSourceCase.checked, List.mem_append] at hx
-  rcases hx with (((hx | hx) | hx) | hx) | hx
-  · exact hagree x (by
-      simp only [FactSourceCase.added, List.mem_append]
-      exact .inl (.inl (.inl hx)))
-  · exact hagree x (by
-      simp only [FactSourceCase.added, List.mem_append]
-      exact .inl (.inl (.inr (FactSourceCase.mem_materializeFrom_of_mem_materializeKept hx))))
-  · exact hagree x (by simp only [FactSourceCase.added, List.mem_append]; exact .inl (.inr hx))
-  · exact hex x hx
-  · exact (Constraint.holds_congr_iv registry dt tv x fun s hs =>
-      hbelow s (Nat.lt_of_lt_of_le (hctx x hx s hs) (Nat.le_max_left _ _))).mpr
-        (h x (List.mem_append_right _ hx))
-
-/-- **The cases of `producer F`, extending the valuation**, for a query of the context's expansion,
-on a trace `NR` keeps: a refinement's cases by its certificate in the extending form
-(`SourceRefinement.ExtendsOn`), read on the context's source view, which has the context's
-constraints and which the context's supply bounds (`Supply.Bounds.sourceView`); the immediate
-rules' by `producerBranches_extendsOn`. -/
-theorem producerCases_extendsOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
-    (hrefs : ∀ r ∈ refs, r.SoundOn NR) (hext : ∀ r ∈ refs, r.ExtendsOn NR)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (hn : NR dt) (hπ : Providers dt π) {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
-    {F : GFactPattern Sig} {slot : TimeMetaId}
-    (hfismem : Constraint.factInState F slot ∈ ctx.expand)
-    {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ c ∈ producerCases registry refs next ctx F slot,
-      CaseExtends registry dt π next tv iv c := by
-  unfold producerCases
-  cases hrefined : (registry.resolveSources refs F).refined with
-  | none =>
-      exact producerBranches_extendsOn registry refs hrefs htr hn hnext F slot hfismem tv iv hπ
-        henv
-  | some refined =>
-      simp only
-      cases halternatives : refined.alternatives next ctx.sourceView with
-      | none =>
-          exact producerBranches_extendsOn registry refs hrefs htr hn hnext F slot hfismem tv iv
-            hπ henv
-      | some cases =>
-          obtain ⟨alternatives⟩ := refined
-          have hcert : RefinedSources.ExtendsOn NR (⟨alternatives⟩ : RefinedSources registry F) :=
-            registry.resolveSources_extendsOn hext F _ hrefined
-          obtain ⟨sourceCase, hcase, tv', iv', htv, hiv, hholds⟩ :=
-            hcert htr hfu hn hnext.sourceView halternatives
-              (Ctx.mem_sourceView_of_mem_expand hfismem) hπ (Ctx.sourceView_holds htr henv)
-          -- the case on the context is within the case on its source view
-          have hmat : ∀ c ∈ sourceCase.materialize slot next.slot ctx,
-              c.holds registry dt tv' iv' π := fun c hc => hholds c (by
-            simp only [FactSourceCase.materialize, List.mem_append] at hc ⊢
-            exact hc.imp_right Ctx.mem_sourceView_of_mem)
-          -- and its building step's premises exploited, at fresh slots
-          obtain ⟨iv'', hiv'', hchk⟩ := sourceCase.checked_holds registry htr hπ slot next.slot
-            (fun x hx s hs => hnext.slot_lt hx hs) hmat
-          exact ⟨next.case (sourceCase.checked registry slot next.slot) ctx,
-            List.mem_map.mpr ⟨sourceCase, hcase, rfl⟩,
-            .of_agree hnext ⟨tv', iv'', htv, fun x hx => (hiv'' x hx).trans (hiv x hx), hchk⟩⟩
-
-/-- **The cases of `producer F` are sound** for a query of the context's expansion, on a trace
-`NR` keeps: a refinement's cases by its certificate, the immediate rules' by
-`producerBranches_soundOn`.  Not through `producerCases_extendsOn`: a refinement's certificate
-says that its case is realized, by some valuation. -/
-theorem producerCases_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
-    (hrefs : ∀ r ∈ refs, r.SoundOn NR)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (hn : NR dt) {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) (F : GFactPattern Sig)
-    (slot : TimeMetaId) (hfismem : Constraint.factInState F slot ∈ ctx.expand)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ c ∈ producerCases registry refs next ctx F slot, CtxRealized registry dt c.2 := by
-  unfold producerCases
-  cases hrefined : (registry.resolveSources refs F).refined with
-  | none =>
-      exact producerBranches_soundOn registry refs hrefs htr hn hnext F slot hfismem tv iv hπ henv
-  | some refined =>
-      simp only
-      cases halternatives : refined.alternatives next ctx.sourceView with
-      | none =>
-          exact producerBranches_soundOn registry refs hrefs htr hn hnext F slot hfismem tv iv hπ
-            henv
-      | some cases =>
-          obtain ⟨sourceCase, hcase, hreal⟩ :=
-            (registry.resolveSources_soundOn hrefs F).refined refined hrefined htr hfu hn
-              hnext.sourceView halternatives (Ctx.mem_sourceView_of_mem_expand hfismem)
-              ⟨tv, iv, π, hπ, Ctx.sourceView_holds htr henv⟩
-          obtain ⟨tv', iv', π', hπ', hholds⟩ := hreal.of_sourceView
-          obtain ⟨iv'', -, hchk⟩ := sourceCase.checked_holds registry htr hπ' slot next.slot
-            (fun x hx s hs => hnext.slot_lt hx hs) hholds
-          exact ⟨next.case (sourceCase.checked registry slot next.slot) ctx,
-            List.mem_map.mpr ⟨sourceCase, hcase, rfl⟩, tv', iv'', π', hπ', hchk⟩
-
-/-- **The cases of `producer F` are bounded by their supplies**: each adds constraints to the
-context (`Supply.Bounds.case`).  A case in the extending form says so of itself (`CaseExtends`);
-a case that a refinement's certificate realizes, by some valuation, is bounded by this. -/
-theorem producerCases_bounds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {next : Supply} {ctx : Ctx Sig}
-    (hnext : next.Bounds ctx) (F : GFactPattern Sig) (slot : TimeMetaId) :
-    ∀ c ∈ producerCases registry refs next ctx F slot, c.1.Bounds c.2 := by
-  have hrules : ∀ c ∈ producerBranches registry refs next ctx F slot, c.1.Bounds c.2 := by
-    intro c hc
-    simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
-    obtain ⟨lr, -, fp, -, hc⟩ := hc
-    split_ifs at hc
-    obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hc
-    exact hnext.case _
-  intro c hc
-  unfold producerCases at hc
-  split at hc
-  · split at hc
-    · obtain ⟨sourceCase, -, rfl⟩ := List.mem_map.mp hc
-      exact hnext.case _
-    · exact hrules c hc
-  · exact hrules c hc
-
-/-- **`producer`, extending the valuation**, on a trace `NR` keeps, for sources certified over the
-traces `NR` keeps, in the extending form too: the query is the first fact of the context's
-expansion that is `F`, and the cases are `producerCases`' (`producerCases_extendsOn`). -/
-theorem producer_extendsOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
-    (hrefs : ∀ r ∈ refs, r.SoundOn NR) (hext : ∀ r ∈ refs, r.ExtendsOn NR)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (hn : NR dt) (hπ : Providers dt π) {next : Supply} {ctx : Ctx Sig} {F : GFactPattern Sig}
-    {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
-    (hred : checkProducerReduction registry refs next ctx F = some cases)
-    {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
-  simp only [checkProducerReduction] at hred
-  cases hslot : consumedSlot? F ctx.expand with
-  | none => rw [hslot] at hred; simp at hred
-  | some slot =>
-    rw [hslot] at hred
-    simp only [Option.some.injEq] at hred
-    subst hred
-    exact producerCases_extendsOn registry refs hrefs hext htr hfu hn hπ hnext
-      (consumedSlot?_mem hslot) henv
-
-/-- **`producer` is sound from a supply**, on a trace `NR` keeps, for sources certified over the
-traces `NR` keeps: the query is the first fact of the context's expansion that is `F`, and one of
-`producerCases`' cases is realized (`producerCases_soundOn`), and bounded by its supply
-(`producerCases_bounds`). -/
-theorem checkProducerReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
-    (hrefs : ∀ r ∈ refs, r.SoundOn NR)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (hn : NR dt) {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {F : GFactPattern Sig}
-    {cases : List (Supply × Ctx Sig)}
-    (hred : checkProducerReduction registry refs next ctx F = some cases)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ c ∈ cases, c.1.Bounds c.2 ∧ CtxRealized registry dt c.2 := by
-  simp only [checkProducerReduction] at hred
-  cases hslot : consumedSlot? F ctx.expand with
-  | none => rw [hslot] at hred; simp at hred
-  | some slot =>
-    rw [hslot] at hred
-    simp only [Option.some.injEq] at hred
-    subst hred
-    obtain ⟨c, hmem, hreal⟩ := producerCases_soundOn registry refs hrefs htr hfu hn hnext F slot
-      (consumedSlot?_mem hslot) tv iv hπ henv
-    exact ⟨c, hmem, producerCases_bounds registry refs hnext F slot c hmem, hreal⟩
-
-/-- **`producer` dispatch soundness**, on a trace `NR` keeps, for sources certified over the
-traces `NR` keeps: the query is a fact of the context, or of its expansion, and the cases are
-`producerCases`' (`checkProducerReduction_soundOn`, from the context's ceilings). -/
-theorem producer_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
-    (hrefs : ∀ r ∈ refs, r.SoundOn NR)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (hn : NR dt)
-    (ctx : Ctx Sig) (F : GFactPattern Sig) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry refs ctx (.producer F) = some ctxs)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  let ⟨_, hred, hctxs⟩ := checkReduction_eq_some hred
-  realized_caseCtxs hctxs
-    ((checkProducerReduction_soundOn registry refs hrefs htr hfu hn (Supply.ofCtx_bounds ctx) hred
-      tv iv hπ henv).imp fun _ h => ⟨h.1, h.2.2⟩)
-
-/-- **`producer` dispatch soundness over every trace**, for sources certified over every trace:
-`producer_soundOn` for the predicate that keeps every trace. -/
-theorem producer_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (ctx : Ctx Sig) (F : GFactPattern Sig) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry refs ctx (.producer F) = some ctxs)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  producer_soundOn registry refs (NR := fun _ => True)
-    (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) htr hfu trivial ctx F ctxs hred tv
-    iv hπ henv
 
 /-- A positive equation of the context, in either orientation, holds modulo the theory. -/
 theorem eqTerm_mem_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
@@ -1865,83 +1530,6 @@ theorem decomposeTermEq_sound (registry : GRuleRegistry Sig) [RegistryEvidence r
   let ⟨_, hred, hctxs⟩ := checkReduction_eq_some hred
   realized_caseCtxs hctxs (realized_of_caseExtends hπ
     (decomposeTermEq_extends registry (Supply.ofCtx_bounds ctx) hred henv))
-
-/-- **`producerAt`, extending the valuation**, on a trace `NR` keeps, for sources certified over
-the traces `NR` keeps, in the extending form too: the occurrence is a fact of the context's
-expansion, and the cases are `producerCases`' (`producerCases_extendsOn`). -/
-theorem producerAt_extendsOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
-    (hrefs : ∀ r ∈ refs, r.SoundOn NR) (hext : ∀ r ∈ refs, r.ExtendsOn NR)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (hn : NR dt) (hπ : Providers dt π) {next : Supply} {ctx : Ctx Sig} {F : GFactPattern Sig}
-    {slot : TimeMetaId} {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
-    (hred : checkProducerAtReduction registry refs next ctx F slot = some cases)
-    {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
-  simp only [checkProducerAtReduction] at hred
-  split_ifs at hred with hmem
-  simp only [Option.some.injEq] at hred
-  subst hred
-  exact producerCases_extendsOn registry refs hrefs hext htr hfu hn hπ hnext
-    (List.contains_iff_mem.mp hmem) henv
-
-/-- **`producerAt` is sound from a supply**, on a trace `NR` keeps: the occurrence is a fact of
-the context's expansion, and one of `producerCases`' cases is realized (`producerCases_soundOn`),
-and bounded by its supply (`producerCases_bounds`). -/
-theorem checkProducerAtReduction_soundOn (registry : GRuleRegistry Sig)
-    [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
-    (hrefs : ∀ r ∈ refs, r.SoundOn NR)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (hn : NR dt) {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {F : GFactPattern Sig}
-    {slot : TimeMetaId} {cases : List (Supply × Ctx Sig)}
-    (hred : checkProducerAtReduction registry refs next ctx F slot = some cases)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ c ∈ cases, c.1.Bounds c.2 ∧ CtxRealized registry dt c.2 := by
-  simp only [checkProducerAtReduction] at hred
-  split_ifs at hred with hmem
-  simp only [Option.some.injEq] at hred
-  subst hred
-  obtain ⟨c, hc, hreal⟩ := producerCases_soundOn registry refs hrefs htr hfu hn hnext F slot
-    (List.contains_iff_mem.mp hmem) tv iv hπ henv
-  exact ⟨c, hc, producerCases_bounds registry refs hnext F slot c hc, hreal⟩
-
-/-- **`producerAt` soundness**, on a trace `NR` keeps: the occurrence is a fact of the context's
-expansion, and the cases are `producerCases`' (`checkProducerAtReduction_soundOn`, from the
-context's ceilings). -/
-theorem producerAt_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
-    (hrefs : ∀ r ∈ refs, r.SoundOn NR)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (hn : NR dt)
-    (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry refs ctx (.producerAt F slot) = some ctxs)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  let ⟨_, hred, hctxs⟩ := checkReduction_eq_some hred
-  realized_caseCtxs hctxs
-    ((checkProducerAtReduction_soundOn registry refs hrefs htr hfu hn (Supply.ofCtx_bounds ctx)
-      hred tv iv hπ henv).imp fun _ h => ⟨h.1, h.2.2⟩)
-
-/-- **`producerAt` soundness over every trace**, for sources certified over every trace:
-`producerAt_soundOn` for the predicate that keeps every trace. -/
-theorem producerAt_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry refs ctx (.producerAt F slot) = some ctxs)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  producerAt_soundOn registry refs (NR := fun _ => True)
-    (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) htr hfu trivial ctx F slot ctxs
-    hred tv iv hπ henv
 
 /-- **Reduction soundness (the per-node obligation transfer).**  If `checkReduction`
 accepts a reduction in a *realised* context, then **at least one** produced
@@ -2253,34 +1841,6 @@ theorem rewriteObserved_extends (registry : GRuleRegistry Sig) {dt : GDetailedTr
     · simp only [ite_eq_right hcond] at hred
       exact absurd hred (by simp)
 
-/-- **`rewriteFact`, extending the valuation**: a reachable fact with `src` replaced by `dst`, for
-a context equation between them, is the same fact. -/
-theorem rewriteFact_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    {next : Supply} {ctx : Ctx Sig} {F : GFactPattern Sig} {src dst : Sig.GTermPattern}
-    {cases : List (Supply × Ctx Sig)}
-    (hnext : next.Bounds ctx)
-    (hred : checkRewriteFactReduction next ctx F src dst = some cases)
-    {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
-    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
-    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
-  simp only [checkRewriteFactReduction] at hred
-  cases hhd : consumedSlot? F ctx.expand with
-  | none => rw [hhd] at hred; simp at hred
-  | some slot =>
-    rw [hhd] at hred
-    by_cases hcond : (ctx.contains (Constraint.eqTerm src dst)
-        || ctx.contains (Constraint.eqTerm dst src)) = true
-    · simp only [ite_eq_left hcond, Option.some.injEq] at hred
-      subst hred
-      obtain ⟨state, hsteps, hmem⟩ := hview _ (consumedSlot?_mem hhd)
-      have heq := eqTerm_mem_sound registry henv hcond
-      refine ⟨_, List.mem_singleton.mpr rfl, .cons hnext henv ⟨state, hsteps, ?_⟩⟩
-      rw [GFactPattern.evalT_replaceP registry.theory heq F]
-      exact hmem
-    · simp only [ite_eq_right hcond] at hred
-      exact absurd hred (by simp)
-
 /-- **A slot of `takingSlots` is that of a step that consumes the name**: its consumption
 constraint holds, and its pattern names the same nonce (`sameNonce_sound`). -/
 theorem takingSlots_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
@@ -2520,28 +2080,23 @@ theorem chainUnique_extends (registry : GRuleRegistry Sig) [RegistryEvidence reg
 accepts a reduction in a context that its supply bounds, and that holds under `tv`, `iv` with a
 provider assignment of the trace, one of its cases is in the extending form (`CaseExtends`): its
 supply is at least the context's and bounds it, and it holds under valuations that agree with
-`tv`, `iv` below the context's supply.  For every reduction but `producer` and `producerAt`, whose
-cases may be read from a source refinement (`checkReductionFrom_caseExtendsOn`). -/
+`tv`, `iv` below the context's supply.  For every reduction. -/
 theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry))
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (hπ : Providers dt π) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
     (hred : checkReductionFrom registry refs next ctx r = some cases)
-    (hprod : ∀ F, r ≠ .producer F) (hprodAt : ∀ F slot, r ≠ .producerAt F slot)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   -- what the reductions read: the context's expansion, which holds under the valuations too
   have hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π := Ctx.expand_holds htr henv
   cases r with
-  | producer F => exact absurd rfl (hprod F)
-  | producerAt F slot => exact absurd rfl (hprodAt F slot)
   | freshUnique nPat => exact freshUnique_extends registry htr hfu hnext hred henv hview
   | openExistsAction phi => exact openExistsAction_extends registry hnext hred henv
   | decomposeFormula phi => exact decomposeFormula_extends registry hnext hred henv
   | rewriteObserved A src dst => exact rewriteObserved_extends registry hnext hred henv hview
-  | rewriteFact F src dst => exact rewriteFact_extends registry hnext hred henv hview
   | decomposeTermEq lhs rhs => exact decomposeTermEq_extends registry hnext hred henv
   | openExistsFormula phi => exact openExistsFormula_extends registry hnext hred henv
   | chainUnique A nPat chain off =>
@@ -2552,8 +2107,6 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
   | splitAtoms l r => exact splitAtoms_extends registry hnext hred henv hview
   | instantiate φ σ ρ => exact instantiate_extends registry htr hπ hnext hred henv
   | openExistsMsg φ => exact openExistsMsg_extends registry hnext hred henv
-  | kuLog t s => exact kuLog_extends registry htr hnext hred henv
-  | kuFact t j => exact kuFact_extends registry htr hnext hred henv
   | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
   | constructionNormal _ =>
       simp [checkReductionFrom] at hred
@@ -2572,52 +2125,37 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
   | normalize p q => exact normalize_extends registry hnext hred henv
 
 /-- **Reduction soundness in the extending form, for every reduction**, on a valid trace `NR`
-keeps: `checkReductionFrom_caseExtends`, with the two reductions it leaves.  `producer` and
-`producerAt` read the sources' certificates, over the traces `NR` keeps, and in the extending
-form too (`hext`), and `hn`. -/
+keeps: `checkReductionFrom_caseExtends`.  No reduction reads the sources' certificates, nor the
+traces `NR` keeps. -/
 theorem checkReductionFrom_caseExtendsOn (registry : GRuleRegistry Sig)
     [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
-    (hrefs : ∀ r ∈ refs, r.SoundOn NR) (hext : ∀ r ∈ refs, r.ExtendsOn NR)
+    (_hrefs : ∀ r ∈ refs, r.SoundOn NR) (_hext : ∀ r ∈ refs, r.ExtendsOn NR)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (hn : NR dt) (hπ : Providers dt π) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    (_hn : NR dt) (hπ : Providers dt π) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
     (hred : checkReductionFrom registry refs next ctx r = some cases)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
-  cases r with
-  | producer F => exact producer_extendsOn registry refs hrefs hext htr hfu hn hπ hnext hred henv
-  | producerAt F slot =>
-      exact producerAt_extendsOn registry refs hrefs hext htr hfu hn hπ hnext hred henv
-  | _ => exact checkReductionFrom_caseExtends registry refs htr hfu hπ hnext hred nofun nofun henv
+    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c :=
+  checkReductionFrom_caseExtends registry refs htr hfu hπ hnext hred henv
 
-/-- **Reduction soundness from a supply, on a valid trace `NR` keeps**, for sources certified
-over the traces `NR` keeps: a realized context that its supply bounds has a realized case that
-its supply bounds.  It has a case in the extending form (`checkReductionFrom_caseExtends`), but
-for `producer` and `producerAt`, whose cases may be read from a refinement: its certificate, over
-the traces `NR` keeps (with `hn`), says that a case is realized, by some valuation, and every
-case of theirs adds to the context (`producerCases_bounds`). -/
+/-- **Reduction soundness from a supply, on a valid trace `NR` keeps**: a realized context that
+its supply bounds has a realized case that its supply bounds, from its case in the extending form
+(`checkReductionFrom_caseExtends`).  No reduction reads the sources' certificates, nor the traces
+`NR` keeps. -/
 theorem checkReductionFrom_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
-    (hrefs : ∀ r ∈ refs, r.SoundOn NR)
+    (_hrefs : ∀ r ∈ refs, r.SoundOn NR)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (hn : NR dt) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    (_hn : NR dt) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
     (hred : checkReductionFrom registry refs next ctx r = some cases)
     (hreal : CtxRealized registry dt ctx) :
     ∃ c ∈ cases, c.1.Bounds c.2 ∧ CtxRealized registry dt c.2 := by
   obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-  cases r with
-  | producer F =>
-      exact checkProducerReduction_soundOn registry refs hrefs htr hfu hn hnext hred tv iv hπ henv
-  | producerAt F slot =>
-      exact checkProducerAtReduction_soundOn registry refs hrefs htr hfu hn hnext hred tv iv hπ
-        henv
-  | _ =>
-      obtain ⟨c, hmem, h⟩ :=
-        checkReductionFrom_caseExtends registry refs htr hfu hπ hnext hred nofun nofun henv
-      exact ⟨c, hmem, h.bounds_realized hπ⟩
+  obtain ⟨c, hmem, h⟩ := checkReductionFrom_caseExtends registry refs htr hfu hπ hnext hred henv
+  exact ⟨c, hmem, h.bounds_realized hπ⟩
 
 /-- **Reduction soundness on a valid trace `NR` keeps**, for sources certified over the traces
 `NR` keeps: a realized context has a realized case (`checkReductionFrom_soundOn`, from the
