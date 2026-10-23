@@ -1152,7 +1152,7 @@ theorem Reached.bindersOccur {registry : GRuleRegistry Sig} [RegistryEvidence re
     (h : Reached registry refs D ctx₀ ctx) : BindersIn ctx := by
   induction h with
   | seed => exact bindersIn_iff.mpr hseed
-  | step hr hd _ _ hcs hc ih =>
+  | step hr hd _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
       exact checkReductionFromR_binders registry hT hv refs
         (D.withTable table) ht (hnd _ hr) ih hd hcs _ hc

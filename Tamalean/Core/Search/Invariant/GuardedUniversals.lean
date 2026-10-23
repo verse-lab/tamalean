@@ -1218,7 +1218,7 @@ theorem Reached.guardedUniversals {registry : GRuleRegistry Sig} [RegistryEviden
   suffices GuardedIn ctx from guardedIn_iff.mp this
   induction h with
   | seed => exact guardedIn_iff.mpr hseed
-  | step hr hd _ hb hcs hc ih =>
+  | step hr hd _ _ hb hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
       exact checkReductionFromR_guarded registry hT hv refs
         (D.withTable table) ht (hnd _ hr) ih hd hb hcs _ hc

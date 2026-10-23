@@ -271,4 +271,34 @@ completeness statements ask of the context a search starts from, the lemma's see
 def Ctx.constructorOnlyB (ctx : Ctx Sig) : Bool :=
   ctx.all Constraint.constructorOnly
 
+/-! ## Contexts at their symbols' arities
+
+A pattern is well formed when every application in it is at its symbol's declared arity
+(`GTermPattern.wellFormed`), a fact or an action when it is at its symbol's arity with well-formed
+arguments (`GFactPattern.wellFormed`, `GActionPattern.wellFormed`).  A rule of a registry is well
+formed by its validity (`GProtocolRule.wellFormed`, part of `GLawfulProtocolRule.valid`), so a node
+is when the patterns of its instance are.  The completeness statements are for a seed that is
+well formed, and every context the checker reaches from it is (`Search.Reached.wellFormed`). -/
+
+/-- The patterns of the node's instance are well formed: its rule is, by its validity. -/
+def Node.wellFormed (n : Node Sig) : Bool :=
+  n.inst.all GTermPattern.wellFormed
+
+/-- **Every application of the constraint is at its symbol's arity**, in any pattern, fact or
+action it has, a node's instance included. -/
+def Constraint.wellFormed : Constraint Sig → Bool
+  | .formula φ => φ.wellFormed
+  | .frPremise n _ => n.wellFormed
+  | .factInState F _ | .premiseAt F _ | .conclusionAt F _ => F.wellFormed
+  | .termCondition c => c.wellFormed
+  | .ruleAt _ _ => true
+  | .node _ n => n.wellFormed
+  | .edge .. | .chain .. => true
+  | .irreducible p | .irreducibleAC p => p.wellFormed
+
+/-- **Every application of the context is at its symbol's arity** (`Constraint.wellFormed`).  The
+check the completeness statements ask of the context a search starts from, the lemma's seed. -/
+def Ctx.wellFormedB (ctx : Ctx Sig) : Bool :=
+  ctx.all Constraint.wellFormed
+
 end Tamalean.Core.Refutation.Checker

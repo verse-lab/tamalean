@@ -2803,9 +2803,10 @@ constructor, whose node a source case records, only `isend` concluding `In`,
 only `fr` concluding `Fr`, and every rule that logs a `KU` concluding it
 (`kuConcludedB`), sources that record a derivation in every case,
 record its attacker steps, a construction's step as a node (§3), keep a
-context without destructors, and keep its names without a prime
-(`ExactSources`, `StepRecordingSources`, `DestructorFreeSources`,
-`PrimeFreeSources`: the frontend registers the four for the sources it derives),
+context without destructors, keep its names without a prime, and keep its
+applications at their arities (`ExactSources`, `StepRecordingSources`,
+`DestructorFreeSources`, `PrimeFreeSources`, `WellFormedSources`: the frontend
+registers the five for the sources it derives),
 with no last-resort schema of a protocol fact or an
 output (`noStepFactLastResortB`: the check counts the occurrences of such a
 fact one by one, and the search chases them one by one, but not through a
@@ -2823,9 +2824,10 @@ table of checked plans: each entry's
 leaves are the plan checker's on its plan from its goal, with no sources and
 criteria data without a table (the first part of the certificate
 `source_table` emits), its goal is as a seed is (no constraint but formulas, no
-destructor, its universals decided, no public name with a prime; every binder of
-its formulas occurs in its body), its plan's data apply no destructor and have no
-name with a prime, and each of
+destructor, its universals decided, no public name with a prime, every application
+at its arity; every binder of its formulas occurs in its body), its plan's data
+apply no destructor, have no name with a prime and have every application at its
+arity, and each of
 its cases contains a
 node at the slot of its goal, as each case of a precomputed source of Tamarin
 does (`TableScope`). The entries' leaves are then contexts the checker reaches from
@@ -2846,8 +2848,11 @@ positive and negative guards, an action in which the variable occurs at an
 argument-wise position, an equation whose other side is fixed further out, or one
 through a variable bound inside it), and every binder of its formulas occurs in
 its body (`Ctx.bindersOccurB`, as in a guarded formula, whose bound variables
-occur in its guards; the negation `∃x. ⊥` of `All x. T` is outside), and none
-of its public names has a prime (`Ctx.unprimedNamesB`, as for the rules); with
+occur in its guards; the negation `∃x. ⊥` of `All x. T` is outside), none
+of its public names has a prime (`Ctx.unprimedNamesB`, as for the rules), and
+every application of it is at its symbol's arity (`Ctx.wellFormedB`, as the
+frontend checks of every lemma; a lemma written in Lean that applies `pair` to
+one argument is outside); with
 the universals, Tamarin's guardedness, read on the seed. The scope asks the same
 guards of the source table's goals. For the statement about a lemma
 (`LemmaScope`), the seed's part is four checks the kernel decides on the
@@ -2885,8 +2890,8 @@ lemma.
 
 **The invariant** (`Invariant`), over every context the checker reaches from
 the seed by reductions it accepts, in any plan, written by hand or not, whose
-data apply no destructor and have no public name with a prime, taken from a
-supply that bounds the context (above its
+data apply no destructor, have no public name with a prime and have every
+application at its arity, taken from a supply that bounds the context (above its
 metavariables and slots, so that the names a case takes are new) (`Reached`;
 the search's leaves are such contexts, `SearchReachable.reached`, proved, and so
 are a plan's leaves: both carry a bounding supply down from the root, every case
@@ -2894,10 +2899,12 @@ of a checked reduction being bounded by its supply,
 `checkReductionFromR_bounds`). The data are
 what a plan supplies of its own and a case then contains: the bindings of an
 instance and the target of a rewriting (`Reduction.dataConstructorOnly`,
-`Reduction.dataUnprimed`). The
+`Reduction.dataUnprimed`, `Reduction.dataWellFormed`). The
 checker does not refuse other data, and a plan with them is sound; its leaves
-are just outside the statements. The search skips such moves (`acceptedMoves`),
-which no lemma of the tests and examples proposes. The invariant is what the
+are just outside the statements. The search skips such moves (`acceptedMoves`,
+`Reduction.dataChecked`; its two generators that supply data test them, the
+saturation's bindings and a rewriting's target, so the filter drops nothing they
+propose), which no lemma of the tests and examples proposes. The invariant is what the
 solved check rests on: the check does not test what it gives. Each conjunct is
 proved by induction over `Reached`, one lemma per checker, from the scope.
 Proved, in `Core/Search/Invariant/`: no step is recorded loosely, outside a node
@@ -2943,18 +2950,29 @@ conjunct `Reached.namesUnprimed` is an instance, at the test `GTerm.unprimed`,
 of one development proved once for any test on the concrete terms of a context,
 its names, which needs no condition of the test: `Reached.allConcrete`,
 `SearchNames.dac_of_mem_acceptedMoves`, `AllConcreteSources`,
-`RegistrySources.derivedDefaultSourcesStructural_allConcrete`); and
-every node that takes a fresh name (its rule has an `Fr` premise) has an
-instance that covers its rule's parameters, so that the node's premises mention
-only metavariables of its instance (`Reached.takersCover`, in
-`Core/Search/Invariant/TakersCover.lean`: every node a reduction adds is the
-node of an instance of its rule, or a node of `fr` or `isend` with one pattern
-for the rule's one parameter, but the step of `ku_f` that a source case records
-to build `KU(f(args))`, at the instance `args`; a substitution and a rewriting
-keep the length of a node's instance, and a renaming, as a case of a source
-table does, rebuilds the node from its instance). The instance `args` is too
-short where the query applies `f` to fewer arguments than its arity, and the
-scope does not exclude such a query; but that step takes no fresh name. The
+`RegistrySources.derivedDefaultSourcesStructural_allConcrete`); every
+application of every pattern, fact and action of it, a node's instance
+included, is at its symbol's arity (`Reached.wellFormed`, in
+`Core/Search/Invariant/WellFormed.lean`, the proof of `Reached.noDestructor`
+lemma for lemma: the rules are well formed by their validity, `Reached` follows
+only the reductions whose data are well formed, `Reduction.dataWellFormed`, and
+the sources' cases and the source table's leaves keep it, `WellFormedSources`,
+`TableScope`; no reduction of the scope writes a normal form it computes, and
+outside the scope the variant splits and the normal forms of an AC carrier, which
+flattens a symbol's factors and sorts them, would need a law that they keep each
+symbol's arity, which the code's normalizers keep by rebuilding binary
+applications but no carrier states), so that two applications of one symbol have
+one number of arguments; and every node has an instance that covers its rule's
+parameters, so that the node's premises mention only metavariables of its
+instance (`Reached.takersCover`, in `Core/Search/Invariant/TakersCover.lean`:
+every node a reduction adds is the node of an instance of its rule, a node of
+`fr` or `isend` with one pattern for the rule's one parameter, or the step of
+`ku_f` that a source case records to build `KU(f(args))`, at the instance
+`args`, which the well-formed query gives `f`'s arity; a substitution and a
+rewriting keep the length of a node's instance, and a renaming, as a case of a
+source table does, rebuilds the node from its instance). #248 stated the last
+conjunct for the nodes that take a fresh name only, since a query could apply
+`f` to fewer arguments than its arity; the name is its. The
 edges, the actions and the premises recorded loosely are stated over the
 solutions of the
 equations, and not after the context's definitions: those change as the context
@@ -3080,9 +3098,9 @@ The trace built from a solved leaf (`ConstructionGaps`):
 | `chainsWaiting` | the leaf's chains that were neither ended nor unfolded hold on it: a path of deconstruction steps. On a solved leaf these start at a message variable they wait at, which the construction derives by the source cases' derivations, not along the chain (a chain that has ended, the leaf having the edge from its start to its end, holds with the edge, `BuiltFromSolved.holdsB_chain_of_edge`; one that was unfolded holds along its unfoldings, `BuiltFromSolved.holdsB_chain`: every chain of a reached context starts at a step of `irecv` or of a deconstruction rule, `Reached.chainStarts`, so the edge from its start goes into the `KD` premise of a deconstruction step) | no model known |
 
 An open leaf that fails the solved check, by the group of its failure
-(`EquationMoves`, `GraphMoves`, `GoalMoves`, `NormalFormMoves`,
-`AssemblyMoves`): a move answers it, a closer of the search closes it, or no
-open leaf fails so ("never"). A reducible instance of a normal-form condition
+(`GraphMoves`, `GoalMoves`, `NormalFormMoves`, `AssemblyMoves`; the failures on
+equations and sorts have no gap left): a move answers it, a closer of the search
+closes it, or no open leaf fails so ("never"). A reducible instance of a normal-form condition
 is proved never to occur in the scope (`leafFailure_ne_reducible`: no
 normal-form condition without a table of variants, `Reached.noNormalForm`), and
 so is a universal guarded by `KU` or `Fresh` (`leafFailure_ne_unrecordedGuard`:
@@ -3205,9 +3223,10 @@ as the scope asks, so every equation that fails at a leaf without a move is
 between sides the definitions leave alone (`resolved_of_eager`): the closers
 then close it, two different names, fresh or public, by `atomDistinctClash`
 under every carrier (`leafCloses_of_names`: it compares two sides without
-metavariables by their values, and every carrier fixes names), and two
-applications of one head with two arities by the carrier's clash test where it
-tells them apart (`clashEquation`). An action observed at a
+metavariables by their values, and every carrier fixes names); two
+applications of one head with two arities never occur, the leaf being well
+formed (`Reached.wellFormed`). So the gap on equations is removed. An action
+observed at a
 step that no instance of its class logs has a move, its origin: at a slot with
 a node the search's last tier proposes it for every such goal of the goal
 reader (`actionMoves`), and each of its cases adds an equation the leaf lacks;
@@ -3241,7 +3260,6 @@ fails.
 
 | Hypothesis | The gap |
 |---|---|
-| `equation` | a move for an equation the search does not answer (`EquationUnanswered`: as the leaf records it, two applications of one head with two arities that the carrier's clash test does not tell apart); every other is proved to have a move or to be closed, two different names under every carrier (`All x #i. A(x) @ #i & x = ~3 & x = ~5 ==> F`, written in Lean, is proved over a carrier whose clash test tells nothing apart, `Test/Search/Completeness.lean`). No model of the frontend reaches it: the clash test of its carriers tells two arities of one constructor apart (`clashGated`), and it checks every arity. Left is a carrier whose clash test misses it, with a seed or plan data written in Lean that apply a symbol at a wrong arity; discharged by the invariant that every pattern of a reached context is well formed (seeds, sources, table entries and plan data checked), which the arity work plans |
 | `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepLeft`): with a source table, on the table path or as graph sources (every structural model of the frontend has one), a fact at a fresh slot of an entry's leaf; and a source case's conclusion the certificate does not read. The check, which compares facts as patterns after the definitions, finds a node's fact where it is one under every solution of the equations: two patterns with one value under every valuation are one. The facts `kuFact` and the source cases place at fresh slots, and their copies, stay at slots without a step in the leaves the search reaches without a source table and without graph sources (`SearchReachable.factsPlaced`), and the `KD` that `kdBeforeKu` places in a state is the premise of the `coerce` it adds with it (the checker adds that `KD` only with its `coerce`, as Tamarin does) |
 | `unsupplied` | a move for a fact at a slot without a node (a source case's ingredient), which the check counts (no linear fact a step consumes), that a step of the leaf supplies modulo the theory (`suppliedModulo`: a recorded conclusion, at a class that can come before it, with every argument `equated`), not as a pattern after the definitions, which is how the check counts its suppliers: the search does not chase it again, since another chase adds the same source cases at fresh names. Every premise of a node but a `KU` and a `KD` is read by its edge, its failure names the position, and its solution is proved to be a move (`acceptedMoves_ne_nil_of_unsuppliedAt`); every other counted fact has its move in the search's last tier, whatever the path's bookkeeping says, and every case of the sources of the scope adds a fact or a step (`sourcesAddSlots_of_scope`) |
 | `foreignAction` | a move for a `KU` or a `K` observed at a slot without a rule whose class has a step, or at a class without a node where another observed action differs from it (`ForeignUnanswered`): the search takes the origin of such a `KU` through the reachable `KU` (`originMove?`), and not where the leaf has that `KU` after the slot already. The checker accepts the origin by the rules there too, but with it in the search's last tier `certify` loses the attack on `known_late` (`Test/Search/ReportedTraces.lean`): the leaf the attack is built from today is closed, and the leaf of the other case fails the check on two loggings of one `KU`, which the search does not merge where the criteria do not. Every other such action is proved to have a move, its origin, which the search's last tier proposes at a slot with a node (`actionMoves`) |

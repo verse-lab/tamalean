@@ -1503,9 +1503,11 @@ their cases records runs), and an instance of `StepRecordingSources`, proved by
 `derivedDefaultSourcesStructural_recordsSteps` (each case records the attacker steps of its
 derivation in the context), an instance of `DestructorFreeSources`, proved by
 `derivedDefaultSourcesStructural_destructorFree` (a case for a fact and a context without
-destructors applies none), and an instance of `PrimeFreeSources`, proved by
+destructors applies none), an instance of `PrimeFreeSources`, proved by
 `derivedDefaultSourcesStructural_primeFree` (a case for a fact and a context whose names have no
-prime has none).  Otherwise it registers which
+prime has none), and an instance of `WellFormedSources`, proved by
+`derivedDefaultSourcesStructural_wellFormed` (a case for a well-formed fact and context is well
+formed).  Otherwise it registers which
 checks fail as the registry's `SourcesDiagnostic` (`noDerivedSources`).  The instance has priority `mid`: a model file that
 declares its own `DefaultSources` for the registry, at the default priority, overrides it, as
 does a `local instance` in a file that wants other sources.  The sources are proof aids: the
@@ -1545,6 +1547,9 @@ def emitDerivedSources (registry ps : String) : CommandElabM Unit := do
         s!"rfl {checked}")
     emitCmd (s!"instance : Tamalean.Core.PrimeFreeSources ({build} {checked}) :=\n" ++
       s!"  Tamalean.Core.RegistrySources.derivedDefaultSourcesStructural_primeFree {args} " ++
+        s!"rfl {checked}")
+    emitCmd (s!"instance : Tamalean.Core.WellFormedSources ({build} {checked}) :=\n" ++
+      s!"  Tamalean.Core.RegistrySources.derivedDefaultSourcesStructural_wellFormed {args} " ++
         s!"rfl {checked}")
     emitSourceTables registry (allTraces := false)
   else

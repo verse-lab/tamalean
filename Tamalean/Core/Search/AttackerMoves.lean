@@ -11,8 +11,9 @@ gives that for the failures that a chain or a chase of a fact answers, where the
 withhold the move, and names what withholds it.
 
 **The search's tiers.**  `acceptedMoves` keeps the moves of `rankedMoves` whose data apply no
-destructor, and every generator proposes only such moves (the saturation and the rewriting of a
-term test it, the others supply no data of their own): so the two are one list
+destructor and have every application at its symbol's arity (`Reduction.dataChecked`), and every
+generator proposes only such moves (the saturation and the rewriting of a term test them, the
+others supply no data of their own): so the two are one list
 (`acceptedMoves_eq_rankedMoves`).  `rankedMoves` returns the first tier that offers a move, each
 tier before the chases offering one alone; so where it offers none, no tier offers one
 (`tiers_eq_nil`), and a move that a tier proposes and the search accepts
@@ -67,9 +68,9 @@ variable {Sig : GProtocolSignature}
 
 namespace AttackerMoves
 
-open FormulaMoves (dco_of_mem_filterMap mem_of_mem_dedupFirstAux dco_of_substitutionMove?
-  dco_of_normalizationMove? dco_of_mem_collisionMoves dco_of_mem_eagerMoves
-  dco_of_mem_equationMoves dco_of_saturationStep? searchAccept searchAccept_fst progresses_case
+open FormulaMoves (dck_of_mem_filterMap mem_of_mem_dedupFirstAux dck_of_substitutionMove?
+  dck_of_normalizationMove? dck_of_mem_collisionMoves dck_of_mem_eagerMoves
+  dck_of_mem_equationMoves dck_of_saturationStep? searchAccept searchAccept_fst progresses_case
   progresses_filter)
 
 /-- Splits a hypothesis `h : (match … with …) = some r` down to its cases, and closes each:
@@ -92,29 +93,29 @@ theorem mem_of_mem_dedupFirst {α β : Type} [BEq α] {x : α × β} {l : List (
     (h : x ∈ dedupFirst l) : x ∈ l :=
   mem_of_mem_dedupFirstAux h
 
-theorem dco_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
+theorem dck_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : groupSolveMove? registry ctx next = some m) :
-    m.1.dataConstructorOnly = true := by
+    m.1.dataChecked = true := by
   unfold groupSolveMove? at h
   obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
   dco_cases h
 
-theorem dco_of_evaluationMove? {registry : GRuleRegistry Sig}
+theorem dck_of_evaluationMove? {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {ctx : Ctx Sig} {next : Supply}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : evaluationMove? registry refs ctx next = some m) : m.1.dataConstructorOnly = true := by
+    (h : evaluationMove? registry refs ctx next = some m) : m.1.dataChecked = true := by
   unfold evaluationMove? at h
-  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataConstructorOnly = true) →
+  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataChecked = true) →
       ∀ (best : Option (Reduction Sig × List (Supply × Ctx Sig))),
-      (∀ b, best = some b → b.1.dataConstructorOnly = true) →
+      (∀ b, best = some b → b.1.dataChecked = true) →
       ∀ b, rs.foldl (fun best r =>
         match prunedCases registry refs next ctx r with
         | some cases =>
             match best with
             | some (_, least) => if cases.length < least.length then some (r, cases) else best
             | none => some (r, cases)
-        | none => best) best = some b → b.1.dataConstructorOnly = true := by
+        | none => best) best = some b → b.1.dataChecked = true := by
     intro rs
     induction rs with
     | nil => exact fun _ best hb => hb
@@ -136,79 +137,79 @@ theorem dco_of_evaluationMove? {registry : GRuleRegistry Sig}
   split at hr
   · cases hr
   · rcases List.mem_append.mp hr with hr | hr
-    · exact dco_of_mem_filterMap (fun _ _ h => by
+    · exact dck_of_mem_filterMap (fun _ _ h => by
         simp only [Option.ite_none_right_eq_some] at h
         obtain ⟨-, h⟩ := h
         cases h
         rfl) hr
     · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hr; rfl
 
-theorem dco_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dck_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {r : Reduction Sig} (h : r ∈ variantEquationMoves registry ctx memo) :
-    r.dataConstructorOnly = true := by
+    r.dataChecked = true := by
   unfold variantEquationMoves at h
   dsimp only at h
   split at h
   · cases h
   rcases List.mem_append.mp h with h | h
-  · exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
+  · exact dck_of_mem_filterMap (fun _ _ h => by dco_cases h) h
   · obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
     rcases List.mem_append.mp h with h | h <;>
       (obtain ⟨-, h⟩ := List.mem_ite_nil_right.mp h; rw [List.mem_singleton.mp h]; rfl)
 
-theorem dco_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dck_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ splitAtomsMoves registry ctx) :
-    r.dataConstructorOnly = true := by
+    r.dataChecked = true := by
   unfold splitAtomsMoves at h
   dsimp only at h
   split at h
   · cases h
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
 
-theorem dco_of_mem_splitEqMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {r : Reduction Sig} (h : r ∈ splitEqMoves registry ctx) : r.dataConstructorOnly = true := by
+theorem dck_of_mem_splitEqMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {r : Reduction Sig} (h : r ∈ splitEqMoves registry ctx) : r.dataChecked = true := by
   unfold splitEqMoves at h
   dsimp only at h
   split at h
   · cases h
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
 
-theorem dco_of_mem_falsumMoves {ctx : Ctx Sig} {r : Reduction Sig}
-    (h : r ∈ falsumMoves ctx) : r.dataConstructorOnly = true := by
+theorem dck_of_mem_falsumMoves {ctx : Ctx Sig} {r : Reduction Sig}
+    (h : r ∈ falsumMoves ctx) : r.dataChecked = true := by
   unfold falsumMoves at h
   split at h
   · rw [List.mem_singleton.mp h]; rfl
   · cases h
 
-theorem dco_of_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {backstops : Bool}
+theorem dck_of_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {backstops : Bool}
     {r : Reduction Sig} (h : r ∈ chainMoves registry ctx backstops) :
-    r.dataConstructorOnly = true := by
+    r.dataChecked = true := by
   unfold chainMoves at h
-  exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
+  exact dck_of_mem_filterMap (fun _ _ h => by dco_cases h) h
 
-theorem dco_of_mem_formulaMoves {ctx : Ctx Sig} {memo : Memo Sig} {r : Reduction Sig}
-    (h : r ∈ formulaMoves ctx memo) : r.dataConstructorOnly = true := by
+theorem dck_of_mem_formulaMoves {ctx : Ctx Sig} {memo : Memo Sig} {r : Reduction Sig}
+    (h : r ∈ formulaMoves ctx memo) : r.dataChecked = true := by
   unfold formulaMoves at h
-  refine dco_of_mem_filterMap (fun φ r h => ?_) h
+  refine dck_of_mem_filterMap (fun φ r h => ?_) h
   have ho := Option.join_eq_some_iff.mp h
   unfold formulaMove? at ho
   dsimp only at ho
   dco_cases ho
 
-theorem dco_of_mem_actionOriginMoves {settled : Sig.GTermPattern → TimeMetaId → Bool}
+theorem dck_of_mem_actionOriginMoves {settled : Sig.GTermPattern → TimeMetaId → Bool}
     {ctx : Ctx Sig} {kdF : Sig.GTermPattern → Bool}
     {tab : Sig.GTermPattern → TimeMetaId → Bool} {r : Reduction Sig}
-    (h : r ∈ actionOriginMoves settled ctx kdF tab) : r.dataConstructorOnly = true := by
+    (h : r ∈ actionOriginMoves settled ctx kdF tab) : r.dataChecked = true := by
   unfold actionOriginMoves at h
   dsimp only at h
   have ho : ∀ A s r, originMove? settled (readCtx ctx) A s (.solveAction s A) kdF tab =
-      some r → r.dataConstructorOnly = true := by
+      some r → r.dataChecked = true := by
     intro A s r h
     unfold originMove? at h
     dco_cases h
   rcases List.mem_append.mp h with h | h
-  · exact dco_of_mem_filterMap (fun _ _ h => ho _ _ _ h) h
-  · exact dco_of_mem_filterMap (fun _ _ h => by
+  · exact dck_of_mem_filterMap (fun _ _ h => ho _ _ _ h) h
+  · exact dck_of_mem_filterMap (fun _ _ h => by
       split at h
       · cases h
       · exact ho _ _ _ h) h
@@ -226,33 +227,33 @@ theorem mem_of_mem_kuDiscipline {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · simp only [List.partition_eq_filter_filter, List.mem_filter] at h
     rcases h with h | h | h <;> first | exact h.1.1 | exact h.1.1.1
 
-theorem dco_of_mem_rewriteFactMoves {ctx : Ctx Sig} {renames : Bool}
+theorem dck_of_mem_rewriteFactMoves {ctx : Ctx Sig} {renames : Bool}
     {ρ : List (TermMetaId × TermMetaId)} {explained : List (GFactPattern Sig)} {r : Reduction Sig}
-    (h : r ∈ rewriteFactMoves ctx renames ρ explained) : r.dataConstructorOnly = true := by
+    (h : r ∈ rewriteFactMoves ctx renames ρ explained) : r.dataChecked = true := by
   unfold rewriteFactMoves at h
   dsimp only at h
   obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
   split at h
   · cases h
-  · exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
+  · exact dck_of_mem_filterMap (fun _ _ h => by dco_cases h) h
 
-theorem dco_premiseMove {registry : GRuleRegistry Sig} {refs : List (SourceRefinement registry)}
+theorem dck_premiseMove {registry : GRuleRegistry Sig} {refs : List (SourceRefinement registry)}
     {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId} :
-    (premiseMove refs ctx F s).dataConstructorOnly = true := by
+    (premiseMove refs ctx F s).dataChecked = true := by
   unfold premiseMove
   split
   · rfl
   · split <;> rfl
 
-theorem dco_of_mem_producerMoves {registry : GRuleRegistry Sig}
+theorem dck_of_mem_producerMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
     (h : r ∈ producerMoves registry refs D ctx memo next bounded backstops) :
-    r.dataConstructorOnly = true := by
+    r.dataChecked = true := by
   unfold producerMoves at h
   dsimp only at h
   obtain ⟨_, -, rfl⟩ := List.mem_map.mp h
-  exact dco_premiseMove
+  exact dck_premiseMove
 
 /-- What a partition puts in either part is in the list. -/
 theorem mem_of_partition {α : Type} {p : α → Bool} {l a b : List α} {x : α}
@@ -261,10 +262,10 @@ theorem mem_of_partition {α : Type} {p : α → Bool} {l a b : List α} {x : α
   obtain ⟨rfl, rfl⟩ := h
   rcases hx with hx | hx <;> exact (List.mem_filter.mp hx).1
 
-theorem dco_of_mem_chaseMoves {registry : GRuleRegistry Sig}
+theorem dck_of_mem_chaseMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    (h : r ∈ chaseMoves registry refs D ctx memo next) : r.dataConstructorOnly = true := by
+    (h : r ∈ chaseMoves registry refs D ctx memo next) : r.dataChecked = true := by
   unfold chaseMoves at h
   generalize hkd : kuDiscipline registry ctx _ = kd at h
   obtain ⟨origins, freshKU, kuOrigins⟩ := kd
@@ -274,45 +275,45 @@ theorem dco_of_mem_chaseMoves {registry : GRuleRegistry Sig}
   generalize hdg : List.partition (memo.derivedTarget ctx) _ = dg at h
   obtain ⟨derivedMoves, goalMoves⟩ := dg
   dsimp only at h
-  have hf : ∀ x, x ∈ late ∨ x ∈ early → x.dataConstructorOnly = true :=
-    fun _ hx => dco_of_mem_formulaMoves (mem_of_partition hfe hx)
+  have hf : ∀ x, x ∈ late ∨ x ∈ early → x.dataChecked = true :=
+    fun _ hx => dck_of_mem_formulaMoves (mem_of_partition hfe hx)
   have hk : ∀ x, x ∈ origins ∨ x ∈ freshKU ∨ x ∈ kuOrigins →
-      x.dataConstructorOnly = true :=
-    fun _ hx => dco_of_mem_actionOriginMoves (mem_of_mem_kuDiscipline (by rw [hkd]; exact hx))
-  have hm : ∀ x, x ∈ derivedMoves ∨ x ∈ goalMoves → x.dataConstructorOnly = true := by
+      x.dataChecked = true :=
+    fun _ hx => dck_of_mem_actionOriginMoves (mem_of_mem_kuDiscipline (by rw [hkd]; exact hx))
+  have hm : ∀ x, x ∈ derivedMoves ∨ x ∈ goalMoves → x.dataChecked = true := by
     intro x hx
     have hx := mem_of_partition hdg hx
     simp only [List.mem_append] at hx
     rcases hx with ((hx | hx) | hx) | hx
     · exact hk x (.inl hx)
     · exact hk x (.inr (.inl hx))
-    · exact dco_of_mem_rewriteFactMoves hx
-    · exact dco_of_mem_producerMoves hx
+    · exact dck_of_mem_rewriteFactMoves hx
+    · exact dck_of_mem_producerMoves hx
   simp only [List.mem_append] at h
   rcases h with (((((h | h) | h) | h) | h) | h) | h
-  · exact dco_of_mem_falsumMoves h
-  · exact dco_of_mem_chainMoves h
+  · exact dck_of_mem_falsumMoves h
+  · exact dck_of_mem_chainMoves h
   · exact hf r (.inr h)
   · exact hm r (.inr h)
   · exact hk r (.inr (.inr h))
   · exact hm r (.inl h)
   · exact hf r (.inl h)
 
-theorem dco_of_mem_lastResortMoves {registry : GRuleRegistry Sig}
+theorem dck_of_mem_lastResortMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
     (h : r ∈ lastResortMoves registry refs D ctx memo next bounded backstops) :
-    r.dataConstructorOnly = true := by
+    r.dataChecked = true := by
   unfold lastResortMoves at h
   dsimp only at h
   split at h
   · cases h
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
 
-theorem dco_of_mem_completionMoves {registry : GRuleRegistry Sig}
+theorem dck_of_mem_completionMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {ctx : Ctx Sig} {memo : Memo Sig}
     {r : Reduction Sig} (h : r ∈ completionMoves registry refs ctx memo) :
-    r.dataConstructorOnly = true := by
+    r.dataChecked = true := by
   unfold completionMoves at h
   simp only [List.mem_append] at h
   rcases h with ((h | h) | h) | h
@@ -320,28 +321,28 @@ theorem dco_of_mem_completionMoves {registry : GRuleRegistry Sig}
     dsimp only at h
     split at h
     · cases h
-    · exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
+    · exact dck_of_mem_filterMap (fun _ _ h => by dco_cases h) h
   · unfold notBeforeMoves at h
     dsimp only at h
     split at h
     · cases h
-    · exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
+    · exact dck_of_mem_filterMap (fun _ _ h => by dco_cases h) h
   · unfold stepActionMoves at h
     dsimp only at h
     split at h
     · cases h
-    · exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
+    · exact dck_of_mem_filterMap (fun _ _ h => by dco_cases h) h
   · unfold producerAtMoves at h
     split at h
     · cases h
-    · exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
+    · exact dck_of_mem_filterMap (fun _ _ h => by dco_cases h) h
 
 /-- The split before a `KU` is chased supplies no data of its own: it splits a term of the
 context on its variants where it stands (`variants t t`). -/
-theorem dco_of_kuSplit? {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem dck_of_kuSplit? {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {t : Sig.GTermPattern} {r : Reduction Sig}
     (h : kuSplit? registry D ctx memo t = some r) :
-    r.dataConstructorOnly = true := by
+    r.dataChecked = true := by
   unfold kuSplit? at h
   dsimp only at h
   repeat' split at h
@@ -356,15 +357,15 @@ theorem kuSplit?_eq_none {registry : GRuleRegistry Sig} (hv : registry.theory.va
   unfold kuSplit?
   simp [hv]
 
-theorem dco_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
+theorem dck_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
     (h : r ∈ rawAttackerMoves registry refs D ctx memo next bounded backstops) :
-    r.dataConstructorOnly = true := by
+    r.dataChecked = true := by
   unfold rawAttackerMoves at h
-  refine dco_of_mem_filterMap (fun ⟨F, s⟩ r h => ?_) h
+  refine dck_of_mem_filterMap (fun ⟨F, s⟩ r h => ?_) h
   have hraw : ∀ F s r, rawAttackerMove? registry refs D ctx F s = some r →
-      r.dataConstructorOnly = true := by
+      r.dataChecked = true := by
     intro F s r h
     unfold rawAttackerMove? at h
     dsimp only at h
@@ -376,10 +377,10 @@ theorem dco_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
       · cases h
       · split at h
         · cases h
-        · cases h; exact dco_premiseMove
+        · cases h; exact dck_premiseMove
     · cases h
   have hlog : ∀ t s r, tableKuLog? registry D next ctx t s = some (some r) →
-      r.dataConstructorOnly = true := by
+      r.dataChecked = true := by
     intro t s r h
     unfold tableKuLog? at h
     dco_cases h
@@ -394,7 +395,7 @@ theorem dco_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
       | KU t =>
           dsimp only at h
           cases hk : kuSplit? registry D ctx memo t with
-          | some r₀ => rw [hk] at h; cases h; exact dco_of_kuSplit? hk
+          | some r₀ => rw [hk] at h; cases h; exact dck_of_kuSplit? hk
           | none =>
               rw [hk] at h
               dsimp only at h
@@ -515,13 +516,13 @@ theorem mem_explainMoves {registry : GRuleRegistry Sig}
     · exact .inl ⟨_, _, rfl⟩
   · cases hg
 
-theorem dco_of_mem_explainMoves {registry : GRuleRegistry Sig}
+theorem dck_of_mem_explainMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    (h : r ∈ explainMoves registry refs D ctx memo next) : r.dataConstructorOnly = true := by
+    (h : r ∈ explainMoves registry refs D ctx memo next) : r.dataChecked = true := by
   rcases mem_explainMoves h with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩
   · rfl
-  · exact dco_premiseMove
+  · exact dck_premiseMove
   · rfl
   · rfl
 
@@ -539,30 +540,30 @@ theorem mem_provenanceMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig
   cases hrr
   exact ⟨s, l, P, hp, rfl⟩
 
-theorem dco_of_mem_provenanceMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem dck_of_mem_provenanceMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {r : Reduction Sig} (h : r ∈ provenanceMoves registry D ctx) :
-    r.dataConstructorOnly = true := by
+    r.dataChecked = true := by
   obtain ⟨_, _, _, -, rfl⟩ := mem_provenanceMoves h
   rfl
 
-theorem dco_of_mem_supplyMoves {registry : GRuleRegistry Sig}
+theorem dck_of_mem_supplyMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {ctx : Ctx Sig} {r : Reduction Sig}
-    (h : r ∈ supplyMoves registry refs ctx) : r.dataConstructorOnly = true := by
+    (h : r ∈ supplyMoves registry refs ctx) : r.dataChecked = true := by
   rcases mem_supplyMoves h with ⟨s, l, rfl⟩ | ⟨F, s, rfl⟩
   · rfl
-  · exact dco_premiseMove
+  · exact dck_premiseMove
 
-theorem dco_of_mem_backstopMoves {registry : GRuleRegistry Sig}
+theorem dck_of_mem_backstopMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply}
     {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
     (ha : ∀ r m, accept r = some m → m.1 = r)
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : m ∈ backstopMoves registry refs D ctx memo next accept) :
-    m.1.dataConstructorOnly = true := by
+    m.1.dataChecked = true := by
   unfold backstopMoves at h
-  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataConstructorOnly = true) →
-      m ∈ rs.filterMap accept → m.1.dataConstructorOnly = true := by
+  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataChecked = true) →
+      m ∈ rs.filterMap accept → m.1.dataChecked = true := by
     intro rs hrs hm
     obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm
     rw [ha r m hm]
@@ -572,7 +573,7 @@ theorem dco_of_mem_backstopMoves {registry : GRuleRegistry Sig}
     obtain ⟨r, hr, hr'⟩ := Option.bind_eq_some_iff.mp hm'
     obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr'
     rw [List.mem_singleton.mp h]
-    exact dco_of_saturationStep? hr
+    exact dck_of_saturationStep? hr
   split at h
   · split at h
     · split at h
@@ -580,28 +581,28 @@ theorem dco_of_mem_backstopMoves {registry : GRuleRegistry Sig}
         · split at h
           · split at h
             · split at h
-              · exact key _ (fun _ hr => dco_of_mem_provenanceMoves hr) h
-              · exact key _ (fun _ hr => dco_of_mem_explainMoves hr) h
+              · exact key _ (fun _ hr => dck_of_mem_provenanceMoves hr) h
+              · exact key _ (fun _ hr => dck_of_mem_explainMoves hr) h
             · refine key _ (fun _ hr => ?_) h
               obtain ⟨_, _, rfl⟩ := mem_actionMoves hr
               rfl
-          · exact key _ (fun _ hr => dco_of_mem_supplyMoves hr) h
-        · exact key _ (fun _ hr => dco_of_mem_rawAttackerMoves hr) h
-      · exact key _ (fun _ hr => dco_of_mem_lastResortMoves hr) h
-    · exact key _ (fun _ hr => dco_of_mem_producerMoves hr) h
-  · exact key _ (fun _ hr => dco_of_mem_chainMoves hr) h
+          · exact key _ (fun _ hr => dck_of_mem_supplyMoves hr) h
+        · exact key _ (fun _ hr => dck_of_mem_rawAttackerMoves hr) h
+      · exact key _ (fun _ hr => dck_of_mem_lastResortMoves hr) h
+    · exact key _ (fun _ hr => dck_of_mem_producerMoves hr) h
+  · exact key _ (fun _ hr => dck_of_mem_chainMoves hr) h
 
-theorem dco_of_mem_deferredMoves {registry : GRuleRegistry Sig}
+theorem dck_of_mem_deferredMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply}
     {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
     (ha : ∀ r m, accept r = some m → m.1 = r)
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : m ∈ deferredMoves registry refs D ctx memo next accept) :
-    m.1.dataConstructorOnly = true := by
+    m.1.dataChecked = true := by
   unfold deferredMoves at h
-  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataConstructorOnly = true) →
-      m ∈ rs.filterMap accept → m.1.dataConstructorOnly = true := by
+  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataChecked = true) →
+      m ∈ rs.filterMap accept → m.1.dataChecked = true := by
     intro rs hrs hm
     obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm
     rw [ha r m hm]
@@ -609,10 +610,10 @@ theorem dco_of_mem_deferredMoves {registry : GRuleRegistry Sig}
   split at h
   · split at h
     · split at h
-      · exact dco_of_mem_backstopMoves ha h
-      · exact key _ (fun _ hr => dco_of_mem_rawAttackerMoves hr) h
-    · exact key _ (fun _ hr => dco_of_mem_lastResortMoves hr) h
-  · exact key _ (fun _ hr => dco_of_mem_producerMoves hr) h
+      · exact dck_of_mem_backstopMoves ha h
+      · exact key _ (fun _ hr => dck_of_mem_rawAttackerMoves hr) h
+    · exact key _ (fun _ hr => dck_of_mem_lastResortMoves hr) h
+  · exact key _ (fun _ hr => dck_of_mem_producerMoves hr) h
 
 /-- A move of a list the acceptance keeps is of the list. -/
 theorem mem_of_mem_filterMap_searchAccept {registry : GRuleRegistry Sig}
@@ -623,43 +624,44 @@ theorem mem_of_mem_filterMap_searchAccept {registry : GRuleRegistry Sig}
   rw [searchAccept_fst hm]
   exact hr
 
-/-- **Every move `rankedMoves` offers supplies no destructor**: each generator proposes only such
-moves. -/
-theorem dco_of_mem_rankedMoves {registry : GRuleRegistry Sig}
+/-- **Every move `rankedMoves` offers supplies data that pass the search's tests**
+(`Reduction.dataChecked`: no destructor, every application at its arity): each generator proposes
+only such moves. -/
+theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ rankedMoves registry refs D ctx memo next) : m.1.dataConstructorOnly = true := by
-  have hacc : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataConstructorOnly = true) →
+    (h : m ∈ rankedMoves registry refs D ctx memo next) : m.1.dataChecked = true := by
+  have hacc : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataChecked = true) →
       m ∈ rs.filterMap (searchAccept registry refs D next ctx) →
-      m.1.dataConstructorOnly = true :=
+      m.1.dataChecked = true :=
     fun rs hrs hm => hrs _ (mem_of_mem_filterMap_searchAccept hm)
   unfold rankedMoves at h
   split at h
   · rename_i m' hm'
     rw [List.mem_singleton.mp h]
-    exact dco_of_substitutionMove? hm'
+    exact dck_of_substitutionMove? hm'
   split at h
   · rename_i m' hm'
     rw [List.mem_singleton.mp h]
-    exact dco_of_normalizationMove? hm'
+    exact dck_of_normalizationMove? hm'
   dsimp only at h
   split at h
   · rename_i ms hms
     obtain ⟨r, hr, hr'⟩ := List.exists_of_findSome?_eq_some hms
     obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr'
     rw [List.mem_singleton.mp h]
-    exact dco_of_mem_collisionMoves hr
+    exact dck_of_mem_collisionMoves hr
   split at h
   · rename_i ms hms
     obtain ⟨r, hr, hr'⟩ := List.exists_of_findSome?_eq_some hms
     split at hr'
     · cases hr'
       rw [List.mem_singleton.mp h]
-      exact dco_of_mem_eagerMoves hr
+      exact dck_of_mem_eagerMoves hr
     · split at hr'
       · cases hr'
         rw [List.mem_singleton.mp h]
-        exact dco_of_mem_eagerMoves hr
+        exact dck_of_mem_eagerMoves hr
       · cases hr'
     · cases hr'
   split at h
@@ -668,11 +670,11 @@ theorem dco_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     split at hr'
     · cases hr'
       rw [List.mem_singleton.mp h]
-      exact dco_of_mem_equationMoves hr
+      exact dck_of_mem_equationMoves hr
     · split at hr'
       · cases hr'
         rw [List.mem_singleton.mp h]
-        exact dco_of_mem_equationMoves hr
+        exact dck_of_mem_equationMoves hr
       · cases hr'
     · cases hr'
   split at h
@@ -680,9 +682,9 @@ theorem dco_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     obtain ⟨r, hr, hr'⟩ := Option.bind_eq_some_iff.mp hms
     obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr'
     rw [List.mem_singleton.mp h]
-    exact dco_of_saturationStep? hr
+    exact dck_of_saturationStep? hr
   have hchase := hacc (chaseMoves registry refs D ctx memo next)
-    fun _ hr => dco_of_mem_chaseMoves hr
+    fun _ hr => dck_of_mem_chaseMoves hr
   split at h
   · rcases List.mem_append.mp h with h | h
     · exact hchase (List.mem_filter.mp h).1
@@ -691,24 +693,24 @@ theorem dco_of_mem_rankedMoves {registry : GRuleRegistry Sig}
   · split at h
     · rename_i m' hm'
       rw [List.mem_singleton.mp h]
-      exact dco_of_groupSolveMove? hm'
+      exact dck_of_groupSolveMove? hm'
     split at h
     · split at h
       · rename_i m' hm'
         rw [List.mem_singleton.mp h]
-        exact dco_of_evaluationMove? hm'
+        exact dck_of_evaluationMove? hm'
       split at h
       · split at h
         · split at h
-          · exact dco_of_mem_deferredMoves (fun _ _ h => searchAccept_fst h) h
-          · exact hacc _ (fun _ hr => dco_of_mem_rawAttackerMoves hr) h
-        · exact hacc _ (fun _ hr => dco_of_mem_completionMoves hr) h
-      · exact hacc _ (fun _ hr => dco_of_mem_lastResortMoves hr) h
-    · exact hacc _ (fun _ hr => dco_of_mem_variantEquationMoves hr) h
+          · exact dck_of_mem_deferredMoves (fun _ _ h => searchAccept_fst h) h
+          · exact hacc _ (fun _ hr => dck_of_mem_rawAttackerMoves hr) h
+        · exact hacc _ (fun _ hr => dck_of_mem_completionMoves hr) h
+      · exact hacc _ (fun _ hr => dck_of_mem_lastResortMoves hr) h
+    · exact hacc _ (fun _ hr => dck_of_mem_variantEquationMoves hr) h
   · rcases List.mem_append.mp h with h | h
     · split at h
-      · exact hacc _ (fun _ hr => dco_of_mem_splitEqMoves hr) h
-      · exact hacc _ (fun _ hr => dco_of_mem_splitAtomsMoves hr) h
+      · exact hacc _ (fun _ hr => dck_of_mem_splitEqMoves hr) h
+      · exact hacc _ (fun _ hr => dck_of_mem_splitAtomsMoves hr) h
     · exact hchase h
 
 /-- **The search's moves are `rankedMoves`'**: `acceptedMoves` keeps every one of them. -/
@@ -716,7 +718,7 @@ theorem acceptedMoves_eq_rankedMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} :
     acceptedMoves registry refs D ctx memo next = rankedMoves registry refs D ctx memo next :=
-  List.filter_eq_self.mpr fun _ h => dco_of_mem_rankedMoves h
+  List.filter_eq_self.mpr fun _ h => dck_of_mem_rankedMoves h
 
 /-! ## The tiers of `rankedMoves` -/
 

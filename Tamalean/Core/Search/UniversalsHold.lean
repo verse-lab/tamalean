@@ -170,8 +170,8 @@ theorem sameHead_resolveAct (defs : List (TermMetaId × Sig.GTermPattern)) (n : 
 /-- **The saturation that proposes nothing finds no instance useful at a match it reads**: at
 the end of a run of the guards' matcher through the context's observations (`RealRun`), from the
 guards' free variables bound to their values (`guardFree`), and of the extension of its bindings
-to the equation guards (`matchEqGuards`), the instance at bindings without a destructor is not
-useful (`usefulInstance`), over a structural carrier, from an empty path, for a universal the
+to the equation guards (`matchEqGuards`), the instance at bindings without a destructor and well
+formed, as the saturation tests them, is not useful (`usefulInstance`), over a structural carrier, from an empty path, for a universal the
 saturation does not exempt. -/
 theorem usefulInstance_eq_false {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
     {capped : Bool} {exempt : List (NNFFormula Sig)}
@@ -187,7 +187,8 @@ theorem usefulInstance_eq_false {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {
     (hm : (σ, ρ) ∈ matchEqGuards registry.theory (Thunk.mk fun _ => acSymbols registry.theory)
       false (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) g.xs g.is capped g.eqs σ₁ ρ₁)
-    (hco : (σ.filter fun b => g.xs.contains b.1).all (·.2.constructorOnly) = true) :
+    (hco : (σ.filter fun b => g.xs.contains b.1).all
+      (fun b => b.2.constructorOnly && b.2.wellFormed) = true) :
     usefulInstance registry next ctx φ g (σ.filter fun b => g.xs.contains b.1) ρ = false := by
   have hcl : (φ, g) ∈ (formulaList (readCtx ctx)).filterMap fun φ =>
       (guardedOf φ).map (φ, ·) := List.mem_filterMap.mpr ⟨φ, hφ, by rw [hg]; rfl⟩
@@ -651,7 +652,8 @@ def GuardsHoldAt (T : GTheory Sig) (dt : GDetailedTrace Sig) (g : Guarded Sig)
 `φ`** (its guards `g`), in the context `own`, the other variables valued by `tv`, `iv`: a run of
 the guards' matcher through the context's observations (`RealRun`), from the guards' free
 variables bound to their values (`guardFree`), extended to the equation guards
-(`matchEqGuards`), at bindings `σ`/`ρ` that apply no destructor; the checker accepts the instance
+(`matchEqGuards`), at bindings `σ`/`ρ` that apply no destructor and are well formed, as the
+saturation tests them; the checker accepts the instance
 there (`instantiateE`, with the residual `ψ`), with no action guard left in the residual and each
 equation guard refuted (`refutedIn`), as the saturation's test of a useful instance reads them
 (`usefulInstance`); and the bindings have the values `v` at the message binders and `w` at the
@@ -666,7 +668,8 @@ def MatchRead (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula Si
     (σ, ρ) ∈ matchEqGuards registry.theory (Thunk.mk fun _ => acSymbols registry.theory) false
       (ctxDefs registry.theory own) ((ctxDefs registry.theory own).length + 1) g.xs g.is true
       g.eqs σ₁ ρ₁ ∧
-    (σ.filter fun b => g.xs.contains b.1).all (·.2.constructorOnly) = true ∧
+    (σ.filter fun b => g.xs.contains b.1).all
+      (fun b => b.2.constructorOnly && b.2.wellFormed) = true ∧
     instantiateE registry (ctxDefs registry.theory own) ((ctxDefs registry.theory own).length + 1)
       own φ (σ.filter fun b => g.xs.contains b.1) ρ = some ψ ∧
     (g.guards.all fun (G, i) => !ψ.disjuncts.contains (.atom false

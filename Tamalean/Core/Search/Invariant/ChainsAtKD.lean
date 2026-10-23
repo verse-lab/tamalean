@@ -415,7 +415,7 @@ theorem Reached.chainsAtKD {registry : GRuleRegistry Sig} [RegistryEvidence regi
     (h : Reached registry refs D ctx₀ ctx) : ChainsAtKD ctx := by
   induction h with
   | seed => exact hseed
-  | step _ _ _ _ hcs hc ih =>
+  | step _ _ _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
       exact checkReductionFromR_atKDKept registry hv hg refs (D.withTable table) ht hcs _ hc ih
 

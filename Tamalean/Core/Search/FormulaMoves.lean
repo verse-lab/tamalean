@@ -18,8 +18,9 @@ leaf the search reaches, or that no such leaf fails so (`Completeness.lean`, `Go
   one the check decides (`GuardedUniversals`), and the check reports the failure only at a
   universal it does not decide.
 * **The tiers of `acceptedMoves`** (`FormulaMoves.acceptedMoves_eq_nil`): every tier before the
-  chases offers one move alone, whose data apply no destructor, so where the search has no move,
-  none of them offers one, and the chases' tier offers no move it accepts whose data apply none.
+  chases offers one move alone, whose data pass the search's two tests (no destructor, every
+  application at its arity: `Reduction.dataChecked`), so where the search has no move, none of
+  them offers one, and the chases' tier offers no move it accepts whose data pass them.
   So an instance the search's saturation finds is a move
   (`FormulaMoves.acceptedMoves_ne_nil_of_saturation`), and so is a chase the search accepts
   (`FormulaMoves.acceptedMoves_ne_nil_of_chase`).
@@ -254,24 +255,25 @@ theorem leafFailure_ne_unrecordedGuard {registry : GRuleRegistry Sig}
 
 /-! ## The tiers of `acceptedMoves`
 
-`acceptedMoves` keeps the moves of `rankedMoves` whose data apply no destructor.  The tiers before
-the chases each offer one move alone: a substitution, a rewriting, a collision, an eager move, a
-move on the goal's equations, an instance.  Each proposes only moves whose data apply none (the
-rewriting and the instance test it, the others supply no data of their own), so where one of them
-offers its move, the search has it.  From the chases on, the search takes every move the tier
+`acceptedMoves` keeps the moves of `rankedMoves` whose data apply no destructor and have every
+application at its symbol's arity (`Reduction.dataChecked`).  The tiers before the chases each
+offer one move alone: a substitution, a rewriting, a collision, an eager move, a move on the
+goal's equations, an instance.  Each proposes only moves whose data pass the two tests (the
+rewriting and the instance test them, the others supply no data of their own), so where one of
+them offers its move, the search has it.  From the chases on, the search takes every move the tier
 accepts (`searchAccept`). -/
 
 namespace FormulaMoves
 
 /-- A reduction other than an instance and a rewriting supplies no data of its own. -/
-theorem dco_of_ne {r : Reduction Sig} (hi : ∀ φ σ ρ, r ≠ .instantiate φ σ ρ)
-    (hn : ∀ p q, r ≠ .normalize p q) : r.dataConstructorOnly = true := by
+theorem dck_of_ne {r : Reduction Sig} (hi : ∀ φ σ ρ, r ≠ .instantiate φ σ ρ)
+    (hn : ∀ p q, r ≠ .normalize p q) : r.dataChecked = true := by
   cases r <;> first | rfl | exact absurd rfl (hi _ _ _) | exact absurd rfl (hn _ _)
 
 /-- A move of a `filterMap` whose function yields only moves that supply no data. -/
-theorem dco_of_mem_filterMap {α : Type} {f : α → Option (Reduction Sig)} {l : List α}
-    {r : Reduction Sig} (hf : ∀ a r, f a = some r → r.dataConstructorOnly = true)
-    (h : r ∈ l.filterMap f) : r.dataConstructorOnly = true := by
+theorem dck_of_mem_filterMap {α : Type} {f : α → Option (Reduction Sig)} {l : List α}
+    {r : Reduction Sig} (hf : ∀ a r, f a = some r → r.dataChecked = true)
+    (h : r ∈ l.filterMap f) : r.dataChecked = true := by
   obtain ⟨a, -, ha⟩ := List.mem_filterMap.mp h
   exact hf a r ha
 
@@ -288,9 +290,9 @@ theorem mem_of_mem_dedupFirstAux {α β : Type} [BEq α] :
         · exact List.mem_cons_of_mem _ (mem_of_mem_dedupFirstAux h)
 
 /-- The substitution supplies no data of its own. -/
-theorem dco_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem dck_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : substitutionMove? registry D ctx next = some m) : m.1.dataConstructorOnly = true := by
+    (h : substitutionMove? registry D ctx next = some m) : m.1.dataChecked = true := by
   unfold substitutionMove? at h
   split at h
   · cases h
@@ -309,10 +311,11 @@ theorem dco_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaDat
     · cases hx; rfl
   · cases hx
 
-/-- The rewriting the search takes supplies no data that apply a destructor: it tests it. -/
-theorem dco_of_normalizationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+/-- The rewriting the search takes supplies no data that apply a destructor or a symbol at
+another arity: it tests them. -/
+theorem dck_of_normalizationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : normalizationMove? registry ctx memo next = some m) : m.1.dataConstructorOnly = true := by
+    (h : normalizationMove? registry ctx memo next = some m) : m.1.dataChecked = true := by
   unfold normalizationMove? at h
   simp only at h
   split at h
@@ -330,9 +333,9 @@ theorem dco_of_normalizationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · cases hp
 
 /-- The collisions supply no data of their own. -/
-theorem dco_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dck_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {next : Supply} {b : Bool} {r : Reduction Sig} (h : r ∈ collisionMoves registry ctx next b) :
-    r.dataConstructorOnly = true := by
+    r.dataChecked = true := by
   unfold collisionMoves at h
   dsimp only at h
   simp only [List.mem_append] at h
@@ -346,7 +349,7 @@ theorem dco_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       · rw [List.mem_singleton.mp h]; rfl
       · cases h
   · unfold chainUniqueMoves at h
-    exact dco_of_mem_filterMap (fun _ _ h => by
+    exact dck_of_mem_filterMap (fun _ _ h => by
       obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h; rfl) h
   · unfold consumerCollideMoves at h
     split at h
@@ -361,7 +364,7 @@ theorem dco_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     dsimp only at h
     split at h
     · cases h
-    · exact dco_of_mem_filterMap (fun _ _ h => by
+    · exact dck_of_mem_filterMap (fun _ _ h => by
         unfold nodeEqMove? at h
         repeat' split at h
         all_goals (try cases h)
@@ -371,22 +374,22 @@ theorem dco_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     split at h
     · cases h
     · cases h
-    · exact dco_of_mem_filterMap (fun _ _ h => by
+    · exact dck_of_mem_filterMap (fun _ _ h => by
         repeat' split at h
         all_goals (try cases h)
         all_goals rfl) h
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
 
 /-- The merges, the orderings and the eager splits supply no data of their own. -/
-theorem dco_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem dck_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {r : Reduction Sig} (h : r ∈ eagerMoves registry D ctx) :
-    r.dataConstructorOnly = true := by
+    r.dataChecked = true := by
   have hfm : ∀ {α : Type} {f : α → Option (Reduction Sig)} {l : List α},
       (∀ a r, f a = some r → ∀ φ σ ρ, r ≠ .instantiate φ σ ρ) →
       (∀ a r, f a = some r → ∀ p q, r ≠ .normalize p q) →
-      r ∈ l.filterMap f → r.dataConstructorOnly = true := fun hi hn h => by
+      r ∈ l.filterMap f → r.dataChecked = true := fun hi hn h => by
     obtain ⟨a, -, ha⟩ := List.mem_filterMap.mp h
-    exact dco_of_ne (hi a r ha) (hn a r ha)
+    exact dck_of_ne (hi a r ha) (hn a r ha)
   unfold eagerMoves at h
   dsimp only at h
   split at h
@@ -400,7 +403,7 @@ theorem dco_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
   · unfold mergeLogMoves at h
     split at h
     · cases h
-    · exact dco_of_mem_filterMap (fun _ _ h => by
+    · exact dck_of_mem_filterMap (fun _ _ h => by
         repeat' (first | split at h | dsimp only at h)
         all_goals (try cases h)
         all_goals rfl) h
@@ -411,7 +414,7 @@ theorem dco_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
     split at h
     · cases h
     obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
-    split at h <;> exact dco_of_mem_filterMap (fun _ _ h => by
+    split at h <;> exact dck_of_mem_filterMap (fun _ _ h => by
         repeat' split at h
         all_goals (try cases h)
         all_goals rfl) h
@@ -421,21 +424,21 @@ theorem dco_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
     · cases h
     split at h
     · cases h
-    exact dco_of_mem_filterMap (fun _ _ h => by
+    exact dck_of_mem_filterMap (fun _ _ h => by
       repeat' split at h
       all_goals (try cases h)
       all_goals rfl) h
   · unfold eagerSplitMoves at h
     split at h
     · cases h
-    · rcases List.mem_append.mp h with h | h <;> exact dco_of_mem_filterMap (fun _ _ h => by
+    · rcases List.mem_append.mp h with h | h <;> exact dck_of_mem_filterMap (fun _ _ h => by
         repeat' (first | split at h | dsimp only at h)
         all_goals (try cases h)
         all_goals rfl) h
 
 /-- The moves on the goal's equations supply no data of their own. -/
-theorem dco_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {r : Reduction Sig} (h : r ∈ equationMoves registry ctx) : r.dataConstructorOnly = true := by
+theorem dck_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {r : Reduction Sig} (h : r ∈ equationMoves registry ctx) : r.dataChecked = true := by
   unfold equationMoves at h
   dsimp only at h
   split at h
@@ -444,12 +447,12 @@ theorem dco_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · cases h
   rcases List.mem_append.mp h with h | h
   · unfold decomposeTermEqMoves at h
-    exact dco_of_mem_filterMap (fun _ _ h => by
+    exact dck_of_mem_filterMap (fun _ _ h => by
       repeat' split at h
       all_goals (try cases h)
       all_goals rfl) h
   · obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
-    exact dco_of_mem_filterMap (fun _ _ h => by
+    exact dck_of_mem_filterMap (fun _ _ h => by
       repeat' split at h
       all_goals (try cases h)
       all_goals rfl) h
@@ -458,12 +461,25 @@ theorem dco_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 theorem eq_true_of_not_not {b : Bool} (h : ¬ (!b) = true) : b = true := by
   cases b <;> simp_all
 
-/-- The saturation move supplies no data that apply a destructor: it tests an instance's
-bindings. -/
-theorem dco_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+/-- **An instance passes the search's tests on data where each binding does**: it applies no
+destructor and is well formed. -/
+theorem dataChecked_instantiate (φ : NNFFormula Sig) (σ : Bindings Sig)
+    (ρ : List (TimeMetaId × TimeMetaId)) :
+    (Reduction.instantiate φ σ ρ).dataChecked =
+      σ.all fun b => b.2.constructorOnly && b.2.wellFormed := by
+  simp only [Reduction.dataChecked, Reduction.dataConstructorOnly, Reduction.dataWellFormed]
+  induction σ with
+  | nil => rfl
+  | cons b σ ih =>
+      simp only [List.all_cons, ← ih]
+      cases b.2.constructorOnly <;> cases b.2.wellFormed <;> simp
+
+/-- The saturation move supplies no data that apply a destructor or a symbol at another arity:
+it tests an instance's bindings. -/
+theorem dck_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
     (h : saturationMove? registry ctx memo chainBound next capped = some r) :
-    r.dataConstructorOnly = true := by
+    r.dataChecked = true := by
   unfold saturationMove? at h
   dsimp only at h
   split at h
@@ -475,7 +491,7 @@ theorem dco_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   all_goals (try cases h)
   all_goals first
     | rfl
-    | exact eq_true_of_not_not ‹_›
+    | (rw [dataChecked_instantiate]; exact eq_true_of_not_not ‹_›)
 
 /-- **The checker accepts the saturation move**: the logging of a `KU` and the sending of an
 `In` are taken where it does, and an instance where it is useful, which asks the checker. -/
@@ -511,14 +527,14 @@ theorem checkReductionFrom_isSome_of_saturationMove? {registry : GRuleRegistry S
 
 /-- The saturation step supplies no data that apply a destructor: neither of its two calls of
 the saturation move does. -/
-theorem dco_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dck_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
     (h : saturationStep? registry ctx memo next chainBound = some r) :
-    r.dataConstructorOnly = true := by
+    r.dataChecked = true := by
   unfold saturationStep? at h
   rcases orElse_some h with h | h
-  · exact dco_of_saturationMove? h
-  · exact dco_of_saturationMove? h
+  · exact dck_of_saturationMove? h
+  · exact dck_of_saturationMove? h
 
 /-- **The checker accepts the saturation step**, either call's move. -/
 theorem checkReductionFrom_isSome_of_saturationStep? {registry : GRuleRegistry Sig}
@@ -582,8 +598,8 @@ theorem searchAccept_isSome {registry : GRuleRegistry Sig}
     | cons c cs => simp [hp]
 
 /-- **Where the search has no move, no tier before the chases offers one, and the chases offer
-none whose data apply no destructor**: every tier before them offers one move alone, whose data
-apply no destructor, and the chases' tier offers every move it accepts. -/
+none whose data pass the search's tests** (`Reduction.dataChecked`): every tier before them offers
+one move alone, whose data pass them, and the chases' tier offers every move it accepts. -/
 theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply}
@@ -591,30 +607,30 @@ theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig}
     ((saturationStep? registry ctx memo next).bind fun r =>
         (prunedCases registry refs next ctx r).map fun ctxs => [(r, ctxs)]) = none ∧
       ∀ m ∈ (chaseMoves registry refs D ctx memo next).filterMap
-        (searchAccept registry refs D next ctx), m.1.dataConstructorOnly = false := by
+        (searchAccept registry refs D next ctx), m.1.dataChecked = false := by
   have hall := List.filter_eq_nil_iff.mp h
   unfold rankedMoves at hall
   split at hall
   · rename_i m hm
-    exact absurd (dco_of_substitutionMove? hm) (hall m (List.mem_singleton_self _))
+    exact absurd (dck_of_substitutionMove? hm) (hall m (List.mem_singleton_self _))
   split at hall
   · rename_i m hm
-    exact absurd (dco_of_normalizationMove? hm) (hall m (List.mem_singleton_self _))
+    exact absurd (dck_of_normalizationMove? hm) (hall m (List.mem_singleton_self _))
   dsimp only at hall
   split at hall
   · rename_i ms hms
     obtain ⟨r', hr', hcs⟩ := List.exists_of_findSome?_eq_some hms
     obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hcs
-    exact absurd (dco_of_mem_collisionMoves hr') (hall _ (List.mem_singleton_self _))
+    exact absurd (dck_of_mem_collisionMoves hr') (hall _ (List.mem_singleton_self _))
   split at hall
   · rename_i ms hms
     obtain ⟨r', hr', hcs⟩ := List.exists_of_findSome?_eq_some hms
     split at hcs
     · cases hcs
-      exact absurd (dco_of_mem_eagerMoves hr') (hall _ (List.mem_singleton_self _))
+      exact absurd (dck_of_mem_eagerMoves hr') (hall _ (List.mem_singleton_self _))
     · split at hcs
       · cases hcs
-        exact absurd (dco_of_mem_eagerMoves hr') (hall _ (List.mem_singleton_self _))
+        exact absurd (dck_of_mem_eagerMoves hr') (hall _ (List.mem_singleton_self _))
       · cases hcs
     · cases hcs
   split at hall
@@ -622,20 +638,20 @@ theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig}
     obtain ⟨r', hr', hcs⟩ := List.exists_of_findSome?_eq_some hms
     split at hcs
     · cases hcs
-      exact absurd (dco_of_mem_equationMoves hr') (hall _ (List.mem_singleton_self _))
+      exact absurd (dck_of_mem_equationMoves hr') (hall _ (List.mem_singleton_self _))
     · split at hcs
       · cases hcs
-        exact absurd (dco_of_mem_equationMoves hr') (hall _ (List.mem_singleton_self _))
+        exact absurd (dck_of_mem_equationMoves hr') (hall _ (List.mem_singleton_self _))
       · cases hcs
     · cases hcs
   split at hall
   · rename_i ms hms
     obtain ⟨r', hr', hcs⟩ := Option.bind_eq_some_iff.mp hms
     obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hcs
-    exact absurd (dco_of_saturationStep? hr') (hall _ (List.mem_singleton_self _))
+    exact absurd (dck_of_saturationStep? hr') (hall _ (List.mem_singleton_self _))
   rename_i hsat
   refine ⟨hsat, fun m hm => ?_⟩
-  cases hd : m.1.dataConstructorOnly
+  cases hd : m.1.dataChecked
   · rfl
   exfalso
   split at hall
@@ -648,11 +664,11 @@ theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig}
       exact absurd (List.append_eq_nil_iff.mp hnil).2 (List.ne_nil_of_mem hm)
     · exact hall m (List.mem_append_right _ hm) hd
 
-/-- **A chase the search accepts, whose data apply no destructor, is a move.** -/
+/-- **A chase the search accepts, whose data pass the search's tests, is a move.** -/
 theorem acceptedMoves_ne_nil_of_chase {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    (hr : r ∈ chaseMoves registry refs D ctx memo next) (hd : r.dataConstructorOnly = true)
+    (hr : r ∈ chaseMoves registry refs D ctx memo next) (hd : r.dataChecked = true)
     (ha : (searchAccept registry refs D next ctx r).isSome = true) :
     acceptedMoves registry refs D ctx memo next ≠ [] := fun h => by
   obtain ⟨m, hm⟩ := Option.isSome_iff_exists.mp ha
@@ -830,7 +846,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
   have hcontains : l.ctx.contains (Constraint.formula φ) = true := List.contains_iff_mem.mpr hin
   -- the move, the chase it is, and that the search accepts it
   suffices ∃ r, formulaMove? (readCtx l.ctx) l.memo φ = some (some r) ∧
-      (∀ s A, r ≠ .solveAction s A) ∧ r.dataConstructorOnly = true ∧
+      (∀ s A, r ≠ .solveAction s A) ∧ r.dataChecked = true ∧
       (searchAccept registry refs D l.next l.ctx r).isSome = true by
     obtain ⟨r, hr, hsa, hd, ha⟩ := this
     exact acceptedMoves_ne_nil_of_chase

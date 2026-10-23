@@ -1186,12 +1186,14 @@ A reduction reads most of its patterns off the context.  What a plan supplies of
 what then enters a case, are the bindings of an instance (`instantiate`) and the target of a
 rewriting (`normalize`).  The completeness statements follow only the reductions whose data apply
 no destructor (`Search.Reached`), so that a context without destructors keeps none
-(`Search.Reached.noDestructor`), and the search proposes no other (`acceptedMoves`); and only
-those whose data have no public name with a prime (`Reduction.dataUnprimed`), so that a context
-whose names have none keeps none (`Search.Reached.namesUnprimed`), which the search's moves meet
-where the context's names have none (`Search.SearchNamesUnprimed`).  A reduction whose data apply
-a destructor or have such a name is checked, and sound, all the same: only outside those
-statements. -/
+(`Search.Reached.noDestructor`), and the search proposes no other (`acceptedMoves`); only those
+whose data have every application at its symbol's arity (`Reduction.dataWellFormed`), so that a
+well-formed context stays well formed (`Search.Reached.wellFormed`), and the search proposes no
+other either; and only those whose data have no public name with a prime
+(`Reduction.dataUnprimed`), so that a context whose names have none keeps none
+(`Search.Reached.namesUnprimed`), which the search's moves meet where the context's names have
+none (`Search.SearchNamesUnprimed`).  A reduction whose data fail one of these tests is checked,
+and sound, all the same: only outside those statements. -/
 
 /-- **The data the reduction supplies apply no destructor**: the bindings of an instance, and the
 target of a rewriting whose source applies none.  Every other reduction reads the patterns it adds
@@ -1201,6 +1203,25 @@ def _root_.Tamalean.Core.Refutation.Reduction.dataConstructorOnly : Reduction Si
   | .instantiate _ σ _ => σ.all fun b => b.2.constructorOnly
   | .normalize p q => !p.constructorOnly || q.constructorOnly
   | _ => true
+
+/-- **Every application of the data the reduction supplies is at its symbol's arity**
+(`GTermPattern.wellFormed`): the bindings of an instance, and the target of a rewriting whose
+source is well formed, the data `Reduction.dataConstructorOnly` reads.  Every other reduction
+reads the patterns it adds off the context, the registry's rules, its sources and source table,
+and new names, and passes.  `Search.Reached` follows only the reductions whose data pass, so that
+a well-formed context keeps every application at its arity (`Search.Reached.wellFormed`); the
+checker does not ask it. -/
+def _root_.Tamalean.Core.Refutation.Reduction.dataWellFormed : Reduction Sig → Bool
+  | .instantiate _ σ _ => σ.all fun b => b.2.wellFormed
+  | .normalize p q => !p.wellFormed || q.wellFormed
+  | _ => true
+
+/-- **The data the reduction supplies pass both tests of the search** (`acceptedMoves`): they
+apply no destructor (`Reduction.dataConstructorOnly`) and every application in them is at its
+symbol's arity (`Reduction.dataWellFormed`).  The two generators that supply data of their own
+skip any other (`saturationMove?`, `normalizationMove?`). -/
+def _root_.Tamalean.Core.Refutation.Reduction.dataChecked (r : Reduction Sig) : Bool :=
+  r.dataConstructorOnly && r.dataWellFormed
 
 mutual
 /-- **The data of every reduction of the plan apply no destructor**
@@ -1244,6 +1265,18 @@ def _root_.Tamalean.Core.Refutation.Plan.dataUnprimed : Plan Sig → Bool
 def _root_.Tamalean.Core.Refutation.Plan.dataUnprimedList : List (Plan Sig) → Bool
   | [] => true
   | p :: ps => p.dataUnprimed && Plan.dataUnprimedList ps
+end
+
+mutual
+/-- **Every application of the data of every reduction of the plan is at its symbol's arity**
+(`Reduction.dataWellFormed`), as those of every move the search takes are. -/
+def _root_.Tamalean.Core.Refutation.Plan.dataWellFormed : Plan Sig → Bool
+  | .close _ => true
+  | .reduce r ps => r.dataWellFormed && Plan.dataWellFormedList ps
+/-- `Plan.dataWellFormed` of every plan of the list. -/
+def _root_.Tamalean.Core.Refutation.Plan.dataWellFormedList : List (Plan Sig) → Bool
+  | [] => true
+  | p :: ps => p.dataWellFormed && Plan.dataWellFormedList ps
 end
 
 /-! ## Move families
@@ -1707,8 +1740,9 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
               if taken σx ρ then none
               else if chainBound && memo.chainLink ρ && reuseChainBound ≤ memo.chainCount
               then none
-              -- bindings that apply a destructor are skipped (`Reduction.dataConstructorOnly`)
-              else if !σx.all (·.2.constructorOnly) then none
+              -- bindings that apply a destructor, or a symbol at another arity than its own, are
+              -- skipped (`Reduction.dataConstructorOnly`, `Reduction.dataWellFormed`)
+              else if !σx.all (fun b => b.2.constructorOnly && b.2.wellFormed) then none
               else if usefulInstance registry next ctx φ g σx ρ then some (.instantiate φ σx ρ)
               else none)
           g.guards (free.map fun y => (y, resolveN defs n (.metaVar y))) [] []
@@ -3552,10 +3586,10 @@ def normalizationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Me
     | _ => none
   ((ctx.flatMap constraintPatterns).eraseDups.flatMap (redexes T)).eraseDups.findSome? fun p =>
     let q := normPat T p
-    -- a normal form that applies a destructor its source does not is skipped
-    -- (`Reduction.dataConstructorOnly`)
+    -- a normal form that applies a destructor its source does not, or a symbol at another arity
+    -- than its own where its source does not, is skipped (`Reduction.dataChecked`)
     if rearranges p q || !nodes.all (commutesAt p q)
-        || !(Reduction.normalize p q).dataConstructorOnly then none else
+        || !(Reduction.normalize p q).dataChecked then none else
     match checkNormalizeReduction registry next ctx p q with
     | some [c] =>
         if c.2 == ctx then none

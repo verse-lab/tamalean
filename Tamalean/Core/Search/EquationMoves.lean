@@ -2,6 +2,7 @@ import Tamalean.Core.Search.FreshMoves
 import Tamalean.Core.Theory.FreshSubstSound
 import Tamalean.Core.Search.Invariant.Unifiers
 import Tamalean.Core.Search.Invariant.AllConcrete
+import Tamalean.Core.Search.Invariant.WellFormed
 
 /-!
 # An equation the leaf does not satisfy, and the decomposition the search takes
@@ -14,12 +15,10 @@ the completion moves).  The checker accepts it at two applications of one head w
 equations of their arguments, where the carrier normalizes argument-wise at the head
 (`sharpTermGate`), and at a side that is a metavariable after the definitions, with the
 equation of the two sides as resolved (`decomposeResolved`).  This file shows that where the
-search has no move, no equation of the leaf fails so, in a context without destructors over a
-carrier argument-wise at every constructor, where every equation that fails is between sides the
-definitions leave alone (which the search's substitution of definitions gives,
-`resolved_of_eager`, in `Completeness.lean`), unless one of them, as the leaf records it, is
-between two applications of one head with two arities, which the carrier's clash test does not
-tell apart (`EquationUnanswered`; `not_equation_of_noMove`).
+search has no move, no equation of the leaf fails so, in a well-formed context without destructors
+over a carrier argument-wise at every constructor, where every equation that fails is between
+sides the definitions leave alone (which the search's substitution of definitions gives,
+`resolved_of_eager`, in `Completeness.lean`) (`not_equation_of_noMove`).
 
 * **Comparing open terms does not depend on the offset of the encoding** above the fresh names
   of the two sides (`openEq_iff_offset`): under the open-comparison law, renaming the encoding's
@@ -45,8 +44,8 @@ tell apart (`EquationUnanswered`; `not_equation_of_noMove`).
   `leafCloses_of_headsClash`); else, between sides the definitions leave alone, the two sides are
   two applications of one head with two arities, or two names (`shape_of_undecomposed`): two
   different names close it by `atomDistinctClash`, which compares two sides without metavariables
-  by their values, and two arities close it by `clashEquation` where the carrier's clash test
-  tells them apart.
+  by their values, and two arities never occur in a well-formed context, where every application
+  is at its symbol's arity (`Reached.wellFormed`).
 
 A context's expansion has its definitions (`ctxDefs_expand`, in `FormulaMoves.lean`).
 -/
@@ -453,17 +452,6 @@ def HeadsClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (a b : Sig.GTermPa
 /-- The pattern is a name: a fresh name (`~n`) or a public one (`'c'`). -/
 def IsName (p : Sig.GTermPattern) : Prop := (∃ n, p = .fresh n) ∨ ∃ c, p = .const c
 
-/-- **An equation of the leaf the search does not answer**: its sides differ after the
-definitions, as the search reads them (`equated`), the carrier's clash test does not tell them
-apart (`GTheory.clashTerm`, which `clashEquation` reads), and, as the leaf records them, they are
-two applications of one head with two arities. -/
-def EquationUnanswered (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
-  ∃ p q, Constraint.eqTerm p q ∈ readCtx ctx ∧
-    equated registry (ctxDefs registry.theory (readCtx ctx))
-      ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false ∧
-    registry.theory.clashTerm p q = false ∧
-    ∃ f as bs, p = .func f as ∧ q = .func f bs ∧ as.length ≠ bs.length
-
 /-- **Two sides of an equation of the leaf whose heads clash close it** (`sortedClash`). -/
 theorem leafCloses_of_headsClash {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {p q : Sig.GTermPattern} (hp : Constraint.eqTerm p q ∈ readCtx ctx)
@@ -785,29 +773,28 @@ theorem equated_of_resolvedIn {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   simp [equated, h]
 
 /-- **Where the search has no move, every equation of the leaf holds after the definitions**, as
-the search reads them, unless one is unanswered (`EquationUnanswered`), in a context without
-destructors over a carrier argument-wise at every symbol that is no destructor, where every
-equation that fails is between sides the definitions leave alone (`hres`, which the search's
-substitution of definitions gives, `resolved_of_eager`).  By induction on the size of the two
+the search reads them, in a well-formed context without destructors over a carrier argument-wise
+at every symbol that is no destructor, where every equation that fails is between sides the
+definitions leave alone (`hres`, which the search's substitution of definitions gives,
+`resolved_of_eager`).  By induction on the size of the two
 sides after the definitions: the decomposition of an equation that fails, which the search
 proposes, adds nothing the leaf lacks, so the leaf has the equations of the arguments, one of
 which fails, and is smaller; of a metavariable's equation, the leaf has the resolved one, which
 the definitions do not read, and the occurs check closes the leaf (`occursPair_of_unread`).  An
 equation the checker does not decompose is closed where its heads clash; else it is of two
 applications of one head with two arities or of two names (`shape_of_undecomposed`): two
-different names close the leaf by `atomDistinctClash` (`leafCloses_of_names`), and two arities
-close it by `clashEquation` where the carrier's clash test tells them apart. -/
+different names close the leaf by `atomDistinctClash` (`leafCloses_of_names`), and two
+applications of one head have one arity in a well-formed context, each at the head's arity. -/
 theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (hm : acceptedMoves registry refs D ctx memo next = [])
     (hlc : leafCloses registry ctx = false)
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
-    (hnd : NoDestructor ctx)
+    (hnd : NoDestructor ctx) (hwf : WellFormed ctx)
     (hres : ∀ p q, Constraint.eqTerm p q ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
-      resolvedIn registry ctx p = p ∧ resolvedIn registry ctx q = q)
-    (hu : ¬EquationUnanswered registry ctx) :
+      resolvedIn registry ctx p = p ∧ resolvedIn registry ctx q = q) :
     ∀ n p q, Constraint.eqTerm p q ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
@@ -821,20 +808,22 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
   cases hcs : checkDecomposeTermEqReduction registry next ctx p q with
   | none =>
       cases hc : HeadsClash registry ctx (resolvedIn registry ctx p) (resolvedIn registry ctx q)
-      · -- the sides are as the leaf records them; a closer closes the leaf, or it is unanswered
+      · -- the sides are as the leaf records them: two names, which a closer closes, since two
+        -- applications of one head have one arity in a well-formed context
         obtain ⟨hpr, hqr⟩ := hres p q hp hne
         rw [hpr, hqr] at hc
-        cases hcl : registry.theory.clashTerm p q
-        · rcases shape_of_undecomposed hargwise hnd hp hpr hqr hcs hc with hfa | ⟨hpn, hqn⟩
-          · exact hu ⟨p, q, hp, hne, hcl, hfa⟩
-          · -- two names, different since the equation fails: the closer of distinct names
-            have hpq : p ≠ q := fun h => by
-              subst h
-              rw [equated_of_resolvedIn rfl] at hne
-              cases hne
-            rw [leafCloses_of_names hp hpn hqn hpq] at hlc
-            cases hlc
-        · rw [leafCloses_of_clashTerm hp hcl] at hlc
+        rcases shape_of_undecomposed hargwise hnd hp hpr hqr hcs hc with
+          ⟨f, as, bs, rfl, rfl, hl⟩ | ⟨hpn, hqn⟩
+        · have hw := hwf _ (eqTerm_mem_of_mem_readCtx hp)
+          simp only [Constraint.wellFormed_eqTerm, Bool.and_eq_true] at hw
+          exact hl ((GTermPattern.length_of_wellFormed hw.1).trans
+            (GTermPattern.length_of_wellFormed hw.2).symm)
+        · -- two names, different since the equation fails: the closer of distinct names
+          have hpq : p ≠ q := fun h => by
+            subst h
+            rw [equated_of_resolvedIn rfl] at hne
+            cases hne
+          rw [leafCloses_of_names hp hpn hqn hpq] at hlc
           cases hlc
       · rw [leafCloses_of_headsClash hp hc] at hlc
         cases hlc

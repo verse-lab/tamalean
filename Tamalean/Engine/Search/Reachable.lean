@@ -85,26 +85,28 @@ inductive SearchReachable (registry : GRuleRegistry Sig) (refs : List (SourceRef
 sources `refs` and the criteria's data `D` (the data of no criteria for a statement over every
 trace): the seed, and every case of a reduction the plan checker accepts at a context it reaches
 (`checkReductionFromG`), in any order, whose data apply no destructor
-(`Reduction.dataConstructorOnly`: the bindings of an instance, the target of a rewriting) and
-have no public name with a prime (`Reduction.dataUnprimed`), from a supply that bounds the
+(`Reduction.dataConstructorOnly`: the bindings of an instance, the target of a rewriting), have
+no public name with a prime (`Reduction.dataUnprimed`) and have every application at its
+symbol's arity (`Reduction.dataWellFormed`), from a supply that bounds the
 context (`Supply.Bounds`: above its metavariables and its slots, so the names a case takes are
 new).  What the search reaches (`SearchReachable.reached`: its moves have such data where the
 context has no name with a prime), the leaves of a plan whose data are such, checked with data
 that has no graph source (`checkLeafPlanFrom_reached`), and a step tactic's cases
 (`checkReductionR`) are such contexts: the search and the plan checker carry a bounding supply
-down from the root's ceilings.  A plan whose data apply a destructor or have a name with a prime
-is checked, and sound, all the same: the completeness statements are not about its leaves. -/
+down from the root's ceilings.  A plan whose data fail one of these tests is checked, and sound,
+all the same: the completeness statements are not about its leaves. -/
 inductive Reached (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
     Ctx Sig → Prop where
   /-- The seed. -/
   | seed : Reached registry refs D ctx₀ ctx₀
   /-- A case of a reduction the checker accepts at a context reached, whose data apply no
-  destructor and have no name with a prime, from a supply that bounds the context. -/
+  destructor, have no name with a prime and have every application at its arity, from a supply
+  that bounds the context. -/
   | step {ctx : Ctx Sig} {next : Supply} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
       {c : Supply × Ctx Sig} :
       Reached registry refs D ctx₀ ctx → r.dataConstructorOnly = true → r.dataUnprimed = true →
-      next.Bounds ctx →
+      r.dataWellFormed = true → next.Bounds ctx →
       checkReductionFromG registry refs D next ctx r = some cases → c ∈ cases →
       Reached registry refs D ctx₀ c.2
 
@@ -132,6 +134,19 @@ def _root_.Tamalean.Core.Refutation.LeafPlan.dataUnprimed : LeafPlan Sig → Boo
 def _root_.Tamalean.Core.Refutation.LeafPlan.dataUnprimedList : List (LeafPlan Sig) → Bool
   | [] => true
   | p :: ps => p.dataUnprimed && LeafPlan.dataUnprimedList ps
+end
+
+mutual
+/-- **Every application of the data of every reduction of the plan is at its symbol's arity**
+(`Reduction.dataWellFormed`): a plan whose leaves the completeness statements are about
+(`checkLeafPlanFrom_reached`). -/
+def _root_.Tamalean.Core.Refutation.LeafPlan.dataWellFormed : LeafPlan Sig → Bool
+  | .leaf _ => true
+  | .reduce r ps => r.dataWellFormed && LeafPlan.dataWellFormedList ps
+/-- `LeafPlan.dataWellFormed` of every plan of the list. -/
+def _root_.Tamalean.Core.Refutation.LeafPlan.dataWellFormedList : List (LeafPlan Sig) → Bool
+  | [] => true
+  | p :: ps => p.dataWellFormed && LeafPlan.dataWellFormedList ps
 end
 
 /-! ## The scope's checks on a context and a registry -/

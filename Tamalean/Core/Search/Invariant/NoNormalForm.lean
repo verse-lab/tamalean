@@ -832,7 +832,7 @@ theorem Reached.noIrreducible {registry : GRuleRegistry Sig} [RegistryEvidence r
     NoIrreducible ctx := by
   induction h with
   | seed => exact hseed
-  | step _ _ _ _ hcs hc ih =>
+  | step _ _ _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
       exact checkReductionFromR_noIrreducible registry hv refs (D.withTable table) ht ih hcs _ hc
 

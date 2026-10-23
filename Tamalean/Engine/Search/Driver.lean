@@ -532,15 +532,15 @@ def rankedMoves (registry : GRuleRegistry Sig)
     | ms => ms
 
 /-- **The accepted chase moves** at `ctx`, whose supply is `next`: the ranked ones
-(`rankedMoves`) whose data apply no destructor (`Reduction.dataConstructorOnly`).  The two
-generators that supply data of their own skip such data already (`saturationMove?`,
-`normalizationMove?`), so the filter drops nothing they propose; it is what the completeness
-statements read (`Search.SearchReachable.reached`). -/
+(`rankedMoves`) whose data apply no destructor and have every application at its symbol's arity
+(`Reduction.dataChecked`).  The two generators that supply data of their own skip other data
+already (`saturationMove?`, `normalizationMove?`), so the filter drops nothing they propose; it is
+what the completeness statements read (`Search.SearchReachable.reached`). -/
 def acceptedMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) :
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
-  (rankedMoves registry refs D ctx memo next).filter (·.1.dataConstructorOnly)
+  (rankedMoves registry refs D ctx memo next).filter (·.1.dataChecked)
 
 /-- Fold sibling branch results (AND): all must succeed; otherwise the open leaves of every
 branch that fails, with the step `r` taken at `ctx`, whose supply is `next` (with `n` cases),
@@ -787,13 +787,15 @@ partial def minimizeChain (registry : GRuleRegistry Sig)
 
 /-- **A plan the search keeps where it minimises one** at `ctx`, whose supply is `next`: one the
 checker over the traces the criteria keep, with their data `D`, accepts there (`planChecksR`), and
-whose steps' data apply no destructor (`Plan.dataConstructorOnly`) and have no public name with
-a prime (`Plan.dataUnprimed`), as those of the moves the search takes do, the second where the
+whose steps' data apply no destructor (`Plan.dataConstructorOnly`), have no public name with
+a prime (`Plan.dataUnprimed`) and have every application at its symbol's arity
+(`Plan.dataWellFormed`), as those of the moves the search takes do, the second where the
 context has no such name.  The test by which a minimised plan is kept (`tryCloseSuffixMin`,
 `dropStep`), so that the minimisation needs no proof. -/
 def planKept (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (p : Plan Sig) : Bool :=
-  planChecksR registry refs D next ctx p && p.dataConstructorOnly && p.dataUnprimed
+  planChecksR registry refs D next ctx p && p.dataConstructorOnly && p.dataUnprimed &&
+    p.dataWellFormed
 
 /-- **The plans the closing suffix proposes** at `ctx`, whose supply is `next`: none where it does
 not close the leaf, the leaf closed where it closes without a move, and else the chain it builds,

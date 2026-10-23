@@ -1165,8 +1165,9 @@ private abbrev D := ((HasRedundancyCriteria.criteria (registry := registry)).che
 /-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants or
 groups, argument-wise at every constructor, rules without destructors whose side conditions are on
 variables, the attacker's rules and the construction rule of every constructor, exact sources that
-record the attacker steps of their derivations, keep a context without destructors and its names
-without a prime (none: `certify` reads the model's tables in their place), whose last-resort
+record the attacker steps of their derivations, keep a context without destructors, its names
+without a prime and its applications at their arities (none: `certify` reads the model's tables in
+their place), whose last-resort
 schemas are of `KU`, its table as its graph sources, every entry of it in the scope, which the
 kernel decides (`TableScope.of_scopeB`), symbol tables with every fact and action symbol, and no
 public name with a prime. -/
@@ -1178,7 +1179,7 @@ theorem modelScope : ModelScope registry refs D where
   kuConcluded := by decide +kernel
   frFromFresh := by decide +kernel
   sources := ⟨ExactSources.nil, StepRecordingSources.nil, DestructorFreeSources.nil,
-    PrimeFreeSources.nil⟩
+    PrimeFreeSources.nil, WellFormedSources.nil⟩
   sides := by decide +kernel
   argwise := fun f => by cases f <;> decide +kernel
   lastResort := by decide +kernel
@@ -1239,7 +1240,7 @@ its universals are guarded by actions other than `KU` and `Fresh` (`Ctx.guardedU
 its existentials are guarded as the witness evaluator decides them, with the registry's theory
 (`Ctx.guardedExistentialsB`), and so are its universals (`Ctx.decidedUniversalsB`); every binder
 of its formulas occurs in its body (`Ctx.bindersOccurB`); none of its public names has a prime
-(`Ctx.unprimedNamesB`). -/
+(`Ctx.unprimedNamesB`); every application of it is at its symbol's arity (`Ctx.wellFormedB`). -/
 elab "seed_in_scope" : tactic => do
   let g ← getMainGoal
   g.withContext do
@@ -1253,11 +1254,12 @@ elab "seed_in_scope" : tactic => do
     let universals ← kernelWhnf (← mkAppM ``Ctx.decidedUniversalsB #[theory, ctx])
     let binders ← kernelWhnf (← mkAppM ``Ctx.bindersOccurB #[ctx])
     let names ← kernelWhnf (← mkAppM ``Ctx.unprimedNamesB #[ctx])
+    let wellFormed ← kernelWhnf (← mkAppM ``Ctx.wellFormedB #[ctx])
     throwError m!"noRule: {noRule}, formulas: {formulas}, noDestructor: {noDestructor}, \
       guarded: {guarded}, existentials: {existentials}, universals: {universals}, \
-      binders: {binders}, names: {names}"
+      binders: {binders}, names: {names}, wellFormed: {wellFormed}"
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : Tamalean.Examples.Minimal.Properties.nonceSecrecyProperty := by
   refute_enter
@@ -1284,7 +1286,7 @@ example : FstLemma.registry.constructorOnlyB = true ∧
 observation, which a later definition makes `fst(⟨?1, ?2⟩)`, a term that is no normal form, and on
 which `certify` gets stuck. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: false, guarded: true, existentials: true, universals: true, binders: true, names: true -/
+/-- error: noRule: true, formulas: true, noDestructor: false, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = ⟨a, b⟩ ==> not (a = a)) := by
@@ -1293,7 +1295,7 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 
 /-! The same lemma without the pair, its first element written as itself, is in the scope. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i & B(a) @ #i ==> not (a = a)) := by
@@ -1305,7 +1307,7 @@ public variables a leaf leaves open the names `A'`, `B'`, …, and the name `A'`
 be one of them.  No quoted name of Tamarin has a prime; the frontend takes a Lean string for a
 name too, and a Lean string can have one. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: false -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: false, wellFormed: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i & B(a) @ #i ==> not (a = "A'")) := by
@@ -1322,7 +1324,7 @@ example : FstLemma.registry.attackerActionsAloneB = true := by decide +kernel
 /-! **A lemma whose negation has a universal guarded by `KU` is outside the scope**: the check
 does not decide such a universal. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: false, existentials: true, universals: true, binders: true, names: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: false, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i ==> Ex #j. KU(a) @ #j) := by
@@ -1346,7 +1348,7 @@ end
 has `∃y. ¬ Other(y) @ #i`, which no action and no equation guards, so the witness evaluator does
 not decide it; `certify` ends at a solved leaf whose trace is no attack. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: false, universals: true, binders: true, names: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: false, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))) := by
@@ -1356,7 +1358,7 @@ example : ModuloTheory.HoldsNonRedundant TimeEq.registry
 /-! An existential that only an equality guards is in the scope: `∃x` of the negation is guarded
 by `x = y`, through `y`, which `Act` guards, and `certify` refutes the lemma with an attack. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All x y #i. Act(y) @ #i & x = y ==> Other(x) @ #i) := by
@@ -1365,7 +1367,7 @@ example : ModuloTheory.HoldsNonRedundant TimeEq.registry
 
 /-! So is a time point that only an equality with one bound further out guards. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All a #i #j. Act(a) @ #i & #j = #i ==> Other(a) @ #j) := by
@@ -1383,7 +1385,7 @@ example : Tamalean.Examples.DH.DH.registry.unprimedNamesB = true := by decide +k
 /-- No rule of the Diffie–Hellman example logs a `KU` or a `K` together with another action. -/
 example : Tamalean.Examples.DH.DH.registry.attackerActionsAloneB = true := by decide +kernel
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant Tamalean.Examples.DH.DH.registry
     Tamalean.Examples.DH.Properties.niAgreementInitFormula := by
@@ -1444,17 +1446,19 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 
 /-! ## An equation of two names, or of one head at two arities
 
-What is left of `EquationMoves.equation` is an equation that, as the leaf records it, is of two
-applications of one head with two arities, and that the carrier's clash test does not tell apart.
-Two different names are closed under every carrier: `atomDistinctClash` compares two sides without
-metavariables by their values, and every carrier fixes names (`leafCloses_of_names`).  The frontend
-reads no fresh constant and checks every arity, so only a lemma written in Lean has such an
-equation.  Below, the definitions make the second equation of the variable `~5 = ~3`, which that
-closer closes at once: over `FstLemma`'s carrier, with the search's substitution of definitions or
-without it, and over the same carrier with a clash test that tells nothing apart.  Two arities are
-closed by the clash test of `FstLemma`'s carrier, as by that of every carrier of the frontend
-(`GTermPattern.clashGated`): the search substitutes the first definition of the variable, which
-equates the two pairs as the leaf records them (`clashEquation`). -/
+An equation that, as the leaf records it, is of two different names, or of two applications of one
+head with two arities, is one the search does not decompose.  Two different names are closed under
+every carrier: `atomDistinctClash` compares two sides without metavariables by their values, and
+every carrier fixes names (`leafCloses_of_names`).  Two arities never occur in the scope: the seed
+is well formed (`Ctx.wellFormedB`), and so is every context the checker reaches
+(`Reached.wellFormed`), so two applications of one head have one arity.  The frontend reads no
+fresh constant and checks every arity, so only a lemma written in Lean has such an equation.
+Below, the definitions make the second equation of the variable `~5 = ~3`, which that closer closes
+at once: over `FstLemma`'s carrier, with the search's substitution of definitions or without it,
+and over the same carrier with a clash test that tells nothing apart.  A lemma that applies `pair`
+to one argument is outside the scope; `certify` proves it all the same, the clash test of
+`FstLemma`'s carrier telling the two pairs apart, as that of every carrier of the frontend does
+(`GTermPattern.clashGated`). -/
 
 /-- `All x #i. A(x) @ #i & x = ~3 & x = ~5 ==> F`, with two fresh names written in Lean. -/
 private def twoFreshNames : TraceFormula FstLemma.protocolSig :=
@@ -1547,7 +1551,8 @@ info: certify: census: substitute 1; 0 substitute steps right after a source cas
 #guard_msgs in
 /-- **`certify` proves `All x y #i. A(x) @ #i & B(y) @ #i & x = pair(y) & x = pair(y, y) ==> F`**,
 with `pair` applied to one argument in Lean: it substitutes the first definition of `x`, and the
-leaf's equation of the two pairs, of two arities, is one the clash test tells apart. -/
+leaf's equation of the two pairs, of two arities, is one the clash test tells apart.  The lemma is
+outside the scope (below). -/
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (.allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allT ⟨0⟩ (.imp
       (.and (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩)
@@ -1555,6 +1560,64 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
           (.and (.mEq (.metaVar ⟨0⟩) (.func .pair [.metaVar ⟨1⟩]))
             (.mEq (.metaVar ⟨0⟩) (.func .pair [.metaVar ⟨1⟩, .metaVar ⟨1⟩]))))) .ff)))) := by
   certify
+
+/-- `All x y #i. A(x) @ #i & B(y) @ #i & x = pair(y) & x = pair(y, y) ==> F`, as above. -/
+private def onePair : TraceFormula FstLemma.protocolSig :=
+  .allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allT ⟨0⟩ (.imp
+    (.and (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩)
+      (.and (.action (.ProtoAction .B [.metaVar ⟨1⟩]) ⟨0⟩)
+        (.and (.mEq (.metaVar ⟨0⟩) (.func .pair [.metaVar ⟨1⟩]))
+          (.mEq (.metaVar ⟨0⟩) (.func .pair [.metaVar ⟨1⟩, .metaVar ⟨1⟩]))))) .ff)))
+
+/-! **A seed that applies a symbol at another arity than its own is outside the scope**
+(`SeedScope.wellFormed`): `pair` applied to one argument.  Its other checks pass. -/
+
+#guard !(Refutation.Seed.seedOf onePair).wellFormedB
+#guard !(Refutation.Seed.seedOf onePair).seedScopeB FstLemma.registry.theory
+#guard (Refutation.Seed.seedOf onePair).constructorOnlyB &&
+  (Refutation.Seed.seedOf onePair).unprimedNamesB &&
+  (Refutation.Seed.seedOf onePair).bindersOccurB
+
+/-! **Data at another arity are refused** (`Reduction.dataWellFormed`): `Reached` follows no
+reduction whose data apply a symbol at another arity than its own, the search's filter keeps none
+(`acceptedMoves`, `Reduction.dataChecked`), and neither does a plan the search keeps (`planKept`).
+An instance binding `x` to `pair(y)` is refused, the same at `pair(y, y)` is not. -/
+
+#guard !(Refutation.Reduction.instantiate (.tt : NNFFormula FstLemma.protocolSig)
+  [(⟨0⟩, .func .pair [.metaVar ⟨1⟩])] []).dataWellFormed
+#guard !(Refutation.Reduction.instantiate (.tt : NNFFormula FstLemma.protocolSig)
+  [(⟨0⟩, .func .pair [.metaVar ⟨1⟩])] []).dataChecked
+#guard (Refutation.Reduction.instantiate (.tt : NNFFormula FstLemma.protocolSig)
+  [(⟨0⟩, .func .pair [.metaVar ⟨1⟩, .metaVar ⟨1⟩])] []).dataChecked
+#guard !(Refutation.Plan.reduce (.instantiate (.tt : NNFFormula FstLemma.protocolSig)
+  [(⟨0⟩, .func .pair [.metaVar ⟨1⟩])] []) [.close .contra]).dataWellFormed
+#guard !(Refutation.LeafPlan.reduce (.instantiate (.tt : NNFFormula FstLemma.protocolSig)
+  [(⟨0⟩, .func .pair [.metaVar ⟨1⟩])] []) [.leaf .lean]).dataWellFormed
+
+/-! A rewriting into a target at another arity is refused where its source is well formed. -/
+
+#guard !(Refutation.Reduction.normalize (Sig := FstLemma.protocolSig) (.metaVar ⟨0⟩)
+  (.func .pair [.metaVar ⟨1⟩])).dataWellFormed
+
+/-- A context that observes `A(pair(~1))`, `pair` at one argument, and the universal
+`∀x #i. ¬A(x) @ #i`, guarded by `A`. -/
+private def illFormedObservation : Ctx FstLemma.protocolSig :=
+  [.formula (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.atom false (.action (.ProtoAction .A [.metaVar ⟨0⟩])
+      ⟨0⟩)))),
+    Constraint.observed (.ProtoAction .A [.func .pair [.fresh 1]]) ⟨1⟩]
+
+/-- The same with `pair` at its two arguments. -/
+private def wellFormedObservation : Ctx FstLemma.protocolSig :=
+  [.formula (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.atom false (.action (.ProtoAction .A [.metaVar ⟨0⟩])
+      ⟨0⟩)))),
+    Constraint.observed (.ProtoAction .A [.func .pair [.fresh 1, .fresh 1]]) ⟨1⟩]
+
+/-! **The saturation skips an instance at another arity**: the universal's guard matches the
+observation and binds `x` to `pair(~1)`, which the search's test refuses, so the saturation
+proposes no instance there; at `pair(~1, ~1)` it proposes the instance. -/
+
+#guard (saturationMove? FstLemma.registry illFormedObservation {}).isNone
+#guard (saturationMove? FstLemma.registry wellFormedObservation {}).isSome
 
 /-! ## A negated action at a slot without an observed action
 
@@ -1702,10 +1765,6 @@ lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/
 /-- info: (1, 0) -/
 #guard_msgs in
 #eval markedFields ``EvaluatorGap
-
-/-- info: (1, 1) -/
-#guard_msgs in
-#eval markedFields ``EquationMoves
 
 /-- info: (1, 1) -/
 #guard_msgs in

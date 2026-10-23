@@ -1512,7 +1512,7 @@ theorem Reached.unified {registry : GRuleRegistry Sig} [RegistryEvidence registr
     (h : Reached registry refs D ctx₀ ctx) : UnifiedIn ctx ctx := by
   induction h with
   | seed => exact hseed
-  | step hr hd _ _ hcs hc ih =>
+  | step hr hd _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
       exact checkReductionFromR_unified registry hT hv hg refs
         (D.withTable table) ht (hnd _ hr) ih hd hcs _ hc
