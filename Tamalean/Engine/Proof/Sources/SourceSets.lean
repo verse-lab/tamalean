@@ -195,7 +195,7 @@ def materializeBuilt (querySlot : TimeMetaId) (slot : Nat) : Option (Node Sig) �
 /-- **An ingredient that the case's building step logs**: a `KU` premise of the node of `built`.
 The checker exploits that node's premises when it adds it (`withExploit`), as Tamarin does: the
 `KU` of each is logged before the node, so the case does not place it in a state as well
-(`materializeKept`, `FactSourceCase.checked`). -/
+(`materializeKept`). -/
 def exploited (sourceCase : FactSourceCase Sig) (G : GFactPattern Sig) : Bool :=
   (G matches .KU _) && sourceCase.built.any fun n => n.premises.contains G
 
@@ -320,9 +320,8 @@ term. -/
 structure SourceRefinement (registry : GRuleRegistry Sig) where
   pattern : GFactPattern Sig
   sourcesFor : (σ : Bindings Sig) → Sources registry (pattern.subst σ.toSubst)
-  /-- A hint for the plan search, which no checker reads: chase the facts this schema resolves
-  only where no other move applies, a bounded number of times on a path
-  (`Search.lastResortMoves`).  For schemas whose cases a search rarely needs, such as the
+  /-- A hint for a plan search, which no checker reads: chase the facts this schema resolves only
+  where no other move applies.  For schemas whose cases a search rarely needs, such as the
   extracted cases of `KU` of a constructor application (`ConstructorSources`). -/
   lastResort : Bool := false
 

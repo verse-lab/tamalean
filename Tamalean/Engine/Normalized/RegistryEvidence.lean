@@ -135,8 +135,10 @@ soundness: when the Boolean is `true`, the fact holds.
 
 * `kdFromOutputs`: only `irecv` and the deconstruction rules conclude `KD`.  Where a `KD` premise
   comes from (`Reduction.solvePremise` on a `KD` premise) needs it;
-* `kuLogged`: every rule concluding `KU p` logs `KU p` (`Reduction.kuLog`);
-* `kuConcluded`: every rule logging `KU p` concludes it (`Reduction.kuFact`);
+* `kuLogged`: every rule concluding `KU p` logs `KU p`.  A node's `KU` premise is then logged
+  before it (`exploitPremises`);
+* `kuConcluded`: every rule logging `KU p` concludes it.  The graph sources of the attacker's
+  knowledge read it (`Exposure.graphSource`, `KeyedOrigin.graphSource`);
 * `inOnlyFromSend`: every rule concluding an `In` is `isend`.  A node's `In` premise then gets
   the `isend` node that sent it (`exploitPremises`);
 * `frFromFresh`: only copies of the attacker's `fr` rule conclude `Fr` or log `Fresh`, so a fresh
