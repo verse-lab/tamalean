@@ -64,7 +64,7 @@ def openCtx : Ctx protocolSig := [eq (expP (mv 0) (mv 1)) (mv 2), isFresh 7]
 and each without the definition: `?2` is `?0`, `DH-neutral`, `?3`, the irreducible `exp(?3, ?6)`,
 or the irreducible `exp(?0, ?1)`. -/
 example :
-    checkReduction registry [] openCtx (.defVariants ⟨2⟩ (expP (mv 0) (mv 1))) = some
+    checkReduction registry openCtx (.defVariants ⟨2⟩ (expP (mv 0) (mv 1))) = some
       [ [eq (mv 1) oneP, eq (mv 0) (mv 2), isFresh 7],
         [eq (mv 0) neutralP, eq neutralP (mv 2), isFresh 7],
         [eq (mv 0) (expP (mv 8) (mv 9)), eq (multP (mv 9) (mv 1)) oneP,
@@ -77,51 +77,51 @@ example :
 
 /-- `variants` on the same equation keeps it in every case. -/
 example :
-    ((checkReduction registry [] openCtx (.variants (expP (mv 0) (mv 1)) (mv 2))).map
+    ((checkReduction registry openCtx (.variants (expP (mv 0) (mv 1)) (mv 2))).map
       (·.all (·.contains (eq (expP (mv 0) (mv 1)) (mv 2))))) = some true := by decide
 
 /-- The definition may be recorded the other way round. -/
 example :
-    (checkReduction registry [] [eq (mv 2) (expP (mv 0) (mv 1))]
+    (checkReduction registry [eq (mv 2) (expP (mv 0) (mv 1))]
       (.defVariants ⟨2⟩ (expP (mv 0) (mv 1)))).map (·.map (·.length)) = some [2, 2, 4, 5, 2] := by
   decide
 
 /-- **The sorts leave cases out**, as for `variants`: a public name as the base and a fresh
 exponent leave the one case that the exponentiation is irreducible. -/
 example :
-    checkReduction registry [] [isFresh 1, eq (expP g (mv 1)) (mv 2)]
+    checkReduction registry [isFresh 1, eq (expP g (mv 1)) (mv 2)]
       (.defVariants ⟨2⟩ (expP g (mv 1)))
       = some [[.irreducible (expP g (mv 1)), eq (expP g (mv 1)) (mv 2), isFresh 1]] := by decide
 
 /-- **The application is read after the context's definitions**: `?3` defined as `exp('g', ?1)`
 next to `?2 = ?3`. -/
 example :
-    (checkReduction registry [] [isFresh 1, eq (mv 3) (mv 2), eq (mv 3) (expP g (mv 1))]
+    (checkReduction registry [isFresh 1, eq (mv 3) (mv 2), eq (mv 3) (expP g (mv 1))]
       (.defVariants ⟨2⟩ (mv 3))).map (·.length) = some 1 := by decide
 
 /-- Rejected: the context does not record the equation.  It has it below a pair, where
 `variants` takes it and `defVariants`, which replaces it, does not. -/
 def below : Ctx protocolSig := [eq (pairP (expP (mv 0) (mv 1)) (mv 3)) (pairP (mv 2) (mv 4))]
 
-example : checkReduction registry [] below (.defVariants ⟨2⟩ (expP (mv 0) (mv 1))) = none := by
+example : checkReduction registry below (.defVariants ⟨2⟩ (expP (mv 0) (mv 1))) = none := by
   decide
 
 example :
-    (checkReduction registry [] below (.variants (expP (mv 0) (mv 1)) (mv 2))).map (·.length)
+    (checkReduction registry below (.variants (expP (mv 0) (mv 1)) (mv 2))).map (·.length)
       = some 5 := by decide
 
 /-- Rejected: the definition is no application of a symbol with a table. -/
 example :
-    checkReduction registry [] [eq (pairP (mv 0) (mv 1)) (mv 2)]
+    checkReduction registry [eq (pairP (mv 0) (mv 1)) (mv 2)]
       (.defVariants ⟨2⟩ (pairP (mv 0) (mv 1))) = none := by decide
 
 example :
-    checkReduction registry [] [eq (multP (mv 0) (mv 1)) (mv 2)]
+    checkReduction registry [eq (multP (mv 0) (mv 1)) (mv 2)]
       (.defVariants ⟨2⟩ (multP (mv 0) (mv 1))) = none := by decide
 
 /-- Rejected under a carrier with no table of variants (MinimalPSK's). -/
 example :
-    checkReduction Tamalean.Examples.Minimal.MinimalPSK.registry []
+    checkReduction Tamalean.Examples.Minimal.MinimalPSK.registry
       [Constraint.eqTerm (Tamalean.Examples.Minimal.Pattern.mv 0)
         (Tamalean.Examples.Minimal.Pattern.mv 1)]
       (.defVariants ⟨1⟩ (Tamalean.Examples.Minimal.Pattern.mv 0)) = none := by decide
@@ -153,7 +153,7 @@ example : variantEquationMoves registry tower {} = [] := by decide
 
 /-- The five cases. -/
 def towerCases : List (Ctx protocolSig) :=
-  (checkReduction registry [] tower (.defVariants ⟨0⟩ (expP (expP g (mv 2)) (mv 4)))).getD []
+  (checkReduction registry tower (.defVariants ⟨0⟩ (expP (expP g (mv 2)) (mv 4)))).getD []
 
 example : towerCases.length = 5 := by decide
 
@@ -165,7 +165,7 @@ example : (towerCases.map (leafCloses registry)) = [false, true, false, true, tr
 /-- With `variants` the test on irreducible applications reads `~0` as the tower, and does not
 close the fourth case. -/
 example :
-    ((checkReduction registry [] tower (.variants (expP (expP g (mv 2)) (mv 4)) (mv 0))).getD []).map
+    ((checkReduction registry tower (.variants (expP (expP g (mv 2)) (mv 4)) (mv 0))).getD []).map
       (irreducibleClash registry) = [false, false, false, false, true] := by decide
 
 /-- **The exponent is `one`, or the tower collapses**: the search goes on with the moves it
@@ -199,7 +199,7 @@ example : (evaluationMoves registry sortedTower).map reductionTag = ["sortVarian
 (with `?4 = one`), on `DH-neutral`, on `?5` (the base of `'g'^~2`), and on the irreducible
 `exp(?5, ?8)` and `exp(?5, ?4)`. -/
 example :
-    ((checkReduction registry [] sortedTower
+    ((checkReduction registry sortedTower
       (.sortVariants (.isFresh (expP (expP g (mv 2)) (mv 4))))).getD []).map
         (·.filter fun c => c matches .termCondition _)
       = [ [isFresh 5, isFresh 2],
@@ -217,12 +217,12 @@ example (dt : GDetailedTrace protocolSig) (htr : registry.DetailedTraces dt)
 
 /-- Rejected: the context does not record the condition. -/
 example :
-    checkReduction registry [] [isFresh 2]
+    checkReduction registry [isFresh 2]
       (.sortVariants (.isFresh (expP (expP g (mv 2)) (mv 4)))) = none := by decide
 
 /-- Rejected: the term is no application of a symbol with a table. -/
 example :
-    checkReduction registry [] [.termCondition (.isFresh (multP (mv 0) (mv 1)))]
+    checkReduction registry [.termCondition (.isFresh (multP (mv 0) (mv 1)))]
       (.sortVariants (.isFresh (multP (mv 0) (mv 1)))) = none := by decide
 
 end Sorted
@@ -247,7 +247,7 @@ example : (evaluationMoves registry named).map reductionTag = ["defVariants"] :=
 
 /-- The four cases (a fresh exponent is not `one`). -/
 def namedCases : List (Ctx protocolSig) :=
-  (checkReduction registry [] named (.defVariants ⟨5⟩ (expP (expP g (mv 0)) (mv 1)))).getD []
+  (checkReduction registry named (.defVariants ⟨5⟩ (expP (expP g (mv 0)) (mv 1)))).getD []
 
 /-- **The base is `DH-neutral`, the tower stays, or `exp(?7, ~1)` is irreducible**: closed as
 they stand: `?5` is now defined as an irreducible exponentiation, and an exponentiation over one
@@ -258,7 +258,7 @@ example : namedCases.map (leafCloses registry) = [true, false, true, true] := by
 /-- With `variants`, `?5` stays defined as the tower, and the test does not see the third
 case. -/
 example :
-    ((checkReduction registry [] named (.variants (expP (expP g (mv 0)) (mv 1)) (mv 5))).getD []).map
+    ((checkReduction registry named (.variants (expP (expP g (mv 0)) (mv 1)) (mv 5))).getD []).map
       (leafCloses registry) = [true, false, false, true] := by decide
 
 example (dt : GDetailedTrace protocolSig) (htr : registry.DetailedTraces dt)

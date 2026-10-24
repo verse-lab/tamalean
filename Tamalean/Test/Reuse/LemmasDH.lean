@@ -108,7 +108,7 @@ instance : CertifiedGraphSourcesOn DH.baseRegistry
 
 /-- `certify` reads these in place of the model's. -/
 local instance (priority := high) : DefaultGraphSourcesUnderCriteria DH.baseRegistry :=
-  ⟨noPossibility, []⟩
+  ⟨noPossibility⟩
 
 -- Without the possibility analysis and without `alice_key_secrecy`, `certify` fails on Bob's
 -- key: it runs out of fuel solving where the attacker learns it.

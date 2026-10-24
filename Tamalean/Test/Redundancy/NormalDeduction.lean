@@ -470,12 +470,12 @@ example : ∀ ctx ∈ [
 
 /-- **The plan checker closes a leaf hinted to each of the four**, on the context with its
 nodes: a pattern is given the context itself. -/
-example : checkLeafPlan registry [] D (dAt .exp 1 [mv 0, mv 1] ⟨1⟩)
+example : checkLeafPlan registry D (dAt .exp 1 [mv 0, mv 1] ⟨1⟩)
       (.leaf (.closer (.pattern 1))) = some [] ∧
-    checkLeafPlan registry [] D (dAt .exp 0 [pairP (mv 0) (mv 1), mv 2] ⟨1⟩)
+    checkLeafPlan registry D (dAt .exp 0 [pairP (mv 0) (mv 1), mv 2] ⟨1⟩)
       (.leaf (.closer (.pattern 2))) = some [] ∧
-    checkLeafPlan registry [] D twiceCtx (.leaf (.closer (.pattern 3))) = some [] ∧
-    checkLeafPlan registry [] D (kuAt .mult [.func .one [], mv 1] ⟨1⟩)
+    checkLeafPlan registry D twiceCtx (.leaf (.closer (.pattern 3))) = some [] ∧
+    checkLeafPlan registry D (kuAt .mult [.func .one [], mv 1] ⟨1⟩)
       (.leaf (.closer (.pattern 4))) = some [] := by
   decide +kernel
 

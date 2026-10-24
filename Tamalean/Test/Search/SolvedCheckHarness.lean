@@ -107,19 +107,19 @@ structure Row where
 /-- **The rows of a search**: the search of `certify` from `ctx` with `fuel`, and each of its
 open leaves confronted; `none` when the search finds a plan.  `lemmas` are the lemmas seeded
 into `ctx`, and `ψ` the formula a trace must satisfy: the lemma's negation. -/
-def leafRows (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+def leafRows (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
     (ψ : TraceFormula Sig) : Option (List Row) :=
-  match synthPlanE registry refs D fuel ctx with
+  match synthPlanE registry D fuel ctx with
   | .ok _ => none
   | .error leaves =>
       let seeded := ReusableLemma.seededFormulas lemmas ctx
       some <| leaves.map fun l =>
         let (pr, raw) := leafPrinters registry l.ctx
-        let failure := match SolvedForm.leafFailure registry refs D seeded l with
+        let failure := match SolvedForm.leafFailure registry D seeded l with
           | .ok f => f.map (failureText pr raw l.ctx)
           | .error why => some s!"the leaf's path does not replay: {why}"
-        match SolvedForm.buildRealized registry refs D l with
+        match SolvedForm.buildRealized registry D l with
         | .error e => { fuelOut := l.fuelOut, failure, unbuilt := some e }
         | .ok (w, r) =>
             { fuelOut := l.fuelOut, failure, unbuilt := none
@@ -140,10 +140,9 @@ def renameSeed (slot : Bool) (a b : Nat) (ctx : Ctx Sig) : Ctx Sig :=
 /-- Whether the search of `certify` from `ctx` with `fuel` finds a plan that the checker accepts
 (`checkPlanR`). -/
 def planChecks (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat)
-    (ctx : Ctx Sig) : Bool :=
-  match synthPlanE registry refs D fuel ctx with
-  | .ok plan => checkPlanR registry refs D ctx plan
+    (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Bool :=
+  match synthPlanE registry D fuel ctx with
+  | .ok plan => checkPlanR registry D ctx plan
   | .error _ => false
 
 open Lean Meta Elab Tactic Tamalean.Core.Refutation.Interactive
@@ -220,10 +219,10 @@ syntax (name := solvedTableStx)
     (" renaming " ident ppSpace num ppSpace num)? : tactic
 
 elab_rules : tactic
-  | `(tactic| solved_table $[$fuel?]? $[using $refs?]? $[with $lemmas?]?
+  | `(tactic| solved_table $[$fuel?]? $[using $srcs?]? $[with $lemmas?]?
       $[renaming $what? $a? $b?]?) => do
     let fuel := (fuel?.map (·.getNat)).getD 26
-    let refsStx? := refs?.map (·.raw)
+    let usingStx? := srcs?.map (·.raw)
     let lemmasStx? := lemmas?.map (·.raw)
     let t ← (← getMainGoal).getType
     let (registry₀, φ) ← match ← readStatement t with
@@ -232,21 +231,20 @@ elab_rules : tactic
       | _ => throwError "solved_table: the goal is no all-traces lemma"
     let sig₀ := (← whnfR (← inferType registry₀)).getAppArgs[0]!
     let ψ := mkApp2 (mkConst ``TraceFormula.neg) sig₀ (← instantiateMVars φ)
-    refuteEnterCore refsStx? "solved_table"
+    refuteEnterCore usingStx? "solved_table"
     if (← getGoals).isEmpty then throwError "solved_table: the goal closes when it is entered"
     seedWithClause lemmasStx?
     let g ← getMainGoal
     g.withContext do
       let (sig, registry, _, ctx₀) ← parseInteractiveGoal g
-      let refsExpr ← noRefs registry
       let lemmasExpr ← elabLemmas registry lemmasStx?
       let D := (← stepData "solved_table" sig registry
-        (← elabUsing sig refsStx?)).D
+        (← elabUsing sig usingStx?)).D
       let ctx ← renamedSeed "solved_table" what? a? b? ctx₀
       let some rows ← evalRows (← mkAppM ``leafRows
-          #[registry, refsExpr, D, lemmasExpr, mkNatLit fuel, ctx, ψ])
+          #[registry, D, lemmasExpr, mkNatLit fuel, ctx, ψ])
         | if what?.isSome then
-            let ok ← evalBool (← mkAppM ``planChecks #[registry, refsExpr, D, mkNatLit fuel, ctx])
+            let ok ← evalBool (← mkAppM ``planChecks #[registry, D, mkNatLit fuel, ctx])
             throwError "solved_table: the search finds a plan, which the checker accepts: {yn ok}"
           else throwError "solved_table: the search finds a plan"
       let mut lines : Array String := #[]
@@ -317,12 +315,11 @@ elab_rules : tactic
     let g ← getMainGoal
     g.withContext do
       let (sig, registry, _, ctx₀) ← parseInteractiveGoal g
-      let refsExpr ← noRefs registry
       let lemmasExpr ← elabLemmas registry none
       let D := (← stepData "solved_table" sig registry).D
       let ctx ← renamedSeed "solved_summary" what? a? b? ctx₀
       let some rows ← evalRows (← mkAppM ``leafRows
-          #[registry, refsExpr, D, lemmasExpr, mkNatLit fuel, ctx, ψ])
+          #[registry, D, lemmasExpr, mkNatLit fuel, ctx, ψ])
         | throwError "solved_summary: the search finds a plan"
       let good (row : Row) : Bool :=
         row.unbuilt.isNone && row.checks && row.nonRedundant && row.realizes == "yes"
@@ -346,8 +343,8 @@ syntax (name := solvedSweepStx)
   "solved_sweep " num ppSpace num (" using " term)? (" with " term)? : tactic
 
 elab_rules : tactic
-  | `(tactic| solved_sweep $lo $hi $[using $refs?]? $[with $lemmas?]?) => do
-    let refsStx? := refs?.map (·.raw)
+  | `(tactic| solved_sweep $lo $hi $[using $srcs?]? $[with $lemmas?]?) => do
+    let usingStx? := srcs?.map (·.raw)
     let lemmasStx? := lemmas?.map (·.raw)
     let t ← (← getMainGoal).getType
     let (registry₀, φ) ← match ← readStatement t with
@@ -356,16 +353,15 @@ elab_rules : tactic
       | _ => throwError "solved_sweep: the goal is no all-traces lemma"
     let sig₀ := (← whnfR (← inferType registry₀)).getAppArgs[0]!
     let ψ := mkApp2 (mkConst ``TraceFormula.neg) sig₀ (← instantiateMVars φ)
-    refuteEnterCore refsStx? "solved_sweep"
+    refuteEnterCore usingStx? "solved_sweep"
     if (← getGoals).isEmpty then throwError "solved_sweep: the goal closes when it is entered"
     seedWithClause lemmasStx?
     let g ← getMainGoal
     g.withContext do
       let (sig, registry, _, ctx) ← parseInteractiveGoal g
-      let refsExpr ← noRefs registry
       let lemmasExpr ← elabLemmas registry lemmasStx?
       let D := (← stepData "solved_table" sig registry
-        (← elabUsing sig refsStx?)).D
+        (← elabUsing sig usingStx?)).D
       -- one line for each run of fuel values with one outcome
       let mut runs : Array (Nat × Nat × String) := #[]
       let mut sound := true
@@ -377,7 +373,7 @@ elab_rules : tactic
               else runs.push (fuel, fuel, text)
           | none => runs.push (fuel, fuel, text)
         let some rows ← evalRows (← mkAppM ``leafRows
-            #[registry, refsExpr, D, lemmasExpr, mkNatLit fuel, ctx, ψ])
+            #[registry, D, lemmasExpr, mkNatLit fuel, ctx, ψ])
           | runs := push runs "the search finds a plan"
         let mut solved : Nat := 0
         let mut traces : Nat := 0
@@ -439,12 +435,12 @@ def placementVerdict (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l : 
 with `fuel`, the construction's verdict with the leaf's orderings alone as the order of
 preference, without and with backtracking, and with the construction's order of preference
 (`SolvedForm.defaultPrefer`) without backtracking; `none` when the search finds a plan. -/
-def placementRows (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+def placementRows (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Option (List String) :=
-  match synthPlanE registry refs D fuel ctx with
+  match synthPlanE registry D fuel ctx with
   | .ok _ => none
   | .error leaves => some <| leaves.map fun l =>
-      match SolvedForm.certificate registry refs l with
+      match SolvedForm.certificate registry l with
       | .error e => s!"the leaf's path does not replay: {e}"
       | .ok cert =>
           let alone := fun (ctx : Ctx Sig) (_ : SolvedForm.Certificate Sig) =>
@@ -467,23 +463,22 @@ then with backtracking, and with its own order of preference without backtrackin
 syntax (name := placementTableStx) "placement_table" (ppSpace num)? (" using " term)? : tactic
 
 elab_rules : tactic
-  | `(tactic| placement_table $[$fuel?]? $[using $refs?]?) => do
+  | `(tactic| placement_table $[$fuel?]? $[using $srcs?]?) => do
     let fuel := (fuel?.map (·.getNat)).getD 26
-    let refsStx? := refs?.map (·.raw)
+    let usingStx? := srcs?.map (·.raw)
     let t ← (← getMainGoal).getType
     match ← readStatement t with
     | .holds (some _) _ | .holdsNormalized _ _ | .holdsNonRedundant _ _ _ => pure ()
     | _ => throwError "placement_table: the goal is no all-traces lemma"
-    refuteEnterCore refsStx? "placement_table"
+    refuteEnterCore usingStx? "placement_table"
     if (← getGoals).isEmpty then throwError "placement_table: the goal closes when it is entered"
     let g ← getMainGoal
     g.withContext do
       let (sig, registry, _, ctx) ← parseInteractiveGoal g
-      let refsExpr ← noRefs registry
       let D := (← stepData "solved_table" sig registry
-        (← elabUsing sig refsStx?)).D
+        (← elabUsing sig usingStx?)).D
       let some rows ← evalStrings (← mkAppM ``placementRows
-          #[registry, refsExpr, D, mkNatLit fuel, ctx])
+          #[registry, D, mkNatLit fuel, ctx])
         | throwError "placement_table: the search finds a plan"
       let lines := rows.zipIdx.map fun (row, i) => s!"  {i + 1}. {row}"
       let noun := if rows.length == 1 then "leaf" else "leaves"

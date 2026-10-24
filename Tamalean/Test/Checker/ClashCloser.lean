@@ -105,10 +105,10 @@ example : checkCloserT acReg swapCtx .contra = false := by
 `close contra` is accepted exactly on the branch whose retained equation the registry's
 theory refutes. -/
 
-example : checkPlan acReg [] distinctCtx
+example : checkPlan acReg distinctCtx
     (.close .contra) = true := by decide
 
-example : checkPlan acReg [] swapCtx
+example : checkPlan acReg swapCtx
     (.close .contra) = false := by decide
 
 end Tamalean.Test.Checker.ClashCloser

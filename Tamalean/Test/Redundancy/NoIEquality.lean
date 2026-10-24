@@ -224,23 +224,23 @@ private def checkCtx : Ctx S :=
   [.node ⟨0⟩ (Node.ofSubst (AttackerRules.iequality S) fun m => .metaVar m)]
 
 /-- The search over every trace cannot close it… -/
-example : checkPlan registry [] checkCtx (.close .contra) = false := by decide
+example : checkPlan registry checkCtx (.close .contra) = false := by decide
 
 /-- …the search over the traces without equality checks can, by the criterion's pattern. -/
-example : checkPlanR registry [] criteria.checkerData checkCtx (.close .contra) = true := by
+example : checkPlanR registry criteria.checkerData checkCtx (.close .contra) = true := by
   decide
 
 example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh", "iequality"] := rfl
 
 /-- The plan checker closes it by that pattern, the reflected closer the leaf's hint names. -/
-example : checkLeafPlan registry [] criteria.checkerData checkCtx (.leaf (.closer (.pattern 2))) =
+example : checkLeafPlan registry criteria.checkerData checkCtx (.leaf (.closer (.pattern 2))) =
     some [] := by
   decide
 
 /-- So no trace without equality checks realizes the context. -/
 theorem checkCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt checkCtx :=
-  checkLeafPlan_sound registry [] criteria (fun _ h => nomatch h) hv hn
+  checkLeafPlan_sound registry criteria hv hn
     (.leaf (.closer (.pattern 2))) checkCtx [] (by decide) (by simp)
 
 /-! ## Which proofs go through the bridge -/

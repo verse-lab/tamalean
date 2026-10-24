@@ -17,8 +17,7 @@ metavariable.  The messages below are pinned.  The full report of `certify`, and
 `certify_all_traces` for the second and the third, for five dead ends:
 
 * **an equation between sums, modulo xor** — `secret_s` of the xor gap is false, and without the
-  sources the model registers no source refinement is in use for the attacker's knowledge of
-  `~s`: the search solves it by the rules and by chains, from the outputs of `R`.  Every such
+  sources the model registers no source is in use for the attacker's knowledge of `~s`: the search solves it by the rules and by chains, from the outputs of `R`.  Every such
   chain can take the theory's deconstructions (`d_xor`), whose `KD` premise `x ⊕ y` the checker
   equates with the output as a whole.  A case that equates the secret, a fresh name, with a sum of
   two summands, or a pair with one, is closed by the degrees of the group of xor

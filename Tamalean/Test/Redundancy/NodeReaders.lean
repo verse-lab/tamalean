@@ -58,15 +58,15 @@ private def coerceAt (t : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
 private def twoRecv : Ctx S := recvAt (mv 5) ⟨0⟩ ++ recvAt (mv 5) ⟨1⟩
 
 /-- Their `KD(?5)` conclusions are one: the two steps are one. -/
-example : checkReductionR registry [] D twoRecv (.kdUnique (mv 5) ⟨0⟩ ⟨1⟩) =
+example : checkReductionR registry D twoRecv (.kdUnique (mv 5) ⟨0⟩ ⟨1⟩) =
     some [Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: twoRecv] := by decide +kernel
 
 /-- The loose record of the same steps gives the same case, over itself. -/
-example : checkReductionR registry [] D twoRecv.expand (.kdUnique (mv 5) ⟨0⟩ ⟨1⟩) =
+example : checkReductionR registry D twoRecv.expand (.kdUnique (mv 5) ⟨0⟩ ⟨1⟩) =
     some [Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: twoRecv.expand] := by decide +kernel
 
 /-- Two steps that receive different messages are not merged. -/
-example : checkReductionR registry [] D (recvAt (mv 5) ⟨0⟩ ++ recvAt (mv 6) ⟨1⟩)
+example : checkReductionR registry D (recvAt (mv 5) ⟨0⟩ ++ recvAt (mv 6) ⟨1⟩)
     (.kdUnique (mv 5) ⟨0⟩ ⟨1⟩) = none := by decide +kernel
 
 /-! ## Deconstruction before construction, and eager splitting -/
@@ -76,14 +76,14 @@ private def recvThenCoerce : Ctx S := recvAt (mv 5) ⟨0⟩ ++ coerceAt (mv 5) �
 
 /-- The `KD(?5)` the first concludes comes before the `KU(?5)` the second logs; `?5` is a variable,
 so nothing is said of the step at `#1`. -/
-example : checkReductionR registry [] D recvThenCoerce (.kdBeforeKu (mv 5) ⟨0⟩ ⟨1⟩) =
+example : checkReductionR registry D recvThenCoerce (.kdBeforeKu (mv 5) ⟨0⟩ ⟨1⟩) =
     some [[Constraint.ltIdx ⟨0⟩ ⟨1⟩] ++ recvThenCoerce] := by decide +kernel
 
 /-- A `coerce` of a pair at `#0`. -/
 private def coercePair : Ctx S := coerceAt (pairP (mv 0) (mv 1)) ⟨0⟩
 
 /-- The `KU` of the pair it logs splits into its components' `KU`, logged before it. -/
-example : checkReductionR registry [] D coercePair (.kuImplicit (pairP (mv 0) (mv 1)) ⟨0⟩) =
+example : checkReductionR registry D coercePair (.kuImplicit (pairP (mv 0) (mv 1)) ⟨0⟩) =
     some [[Constraint.observed (.KU (mv 0)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
       Constraint.observed (.KU (mv 1)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++ coercePair] := by
   decide +kernel
@@ -115,8 +115,8 @@ steps (`checkReductionR_sound`, whose arm reads the expansion by `Ctx.expand_hol
 theorem merge_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) (h : CtxRealized registry dt twoRecv) :
     CtxRealized registry dt (Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: twoRecv) := by
-  obtain ⟨ctx', hmem, hreal⟩ := checkReductionR_sound registry [] criteria
-    (fun _ h => nomatch h) hv hn twoRecv (.kdUnique (mv 5) ⟨0⟩ ⟨1⟩)
+  obtain ⟨ctx', hmem, hreal⟩ := checkReductionR_sound registry criteria
+    hv hn twoRecv (.kdUnique (mv 5) ⟨0⟩ ⟨1⟩)
     [Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: twoRecv] (by decide +kernel) h
   rw [List.mem_singleton.mp hmem] at hreal
   exact hreal

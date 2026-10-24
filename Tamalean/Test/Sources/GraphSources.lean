@@ -56,7 +56,7 @@ example : entrySource.casesAt? registry (Supply.ofCtx useCtx) useCtx use = some 
 /-- **The entry's certificate as a graph source**, over the traces the criteria keep, from its
 certificate as an entry. -/
 theorem entrySource_checked : entrySource.ExtendsOn registry criteria.NonRedundant :=
-  SourceEntry.graphExtendsOn registry [] criteria (by simp) (by simp) entry_checked
+  SourceEntry.graphExtendsOn registry criteria entry_checked
 
 /-- **The table's certificate, from its entry's as a graph source.** -/
 example : TableCoversOn registry criteria.NonRedundant table :=
@@ -68,10 +68,10 @@ example : TableCoversOn registry criteria.NonRedundant table :=
 -- **The plan checker takes the graph source's cases**: the plan that solves the goal at the use
 -- has the leaves it has with the table, the entry's two cases at the use, where the rules give
 -- four.
-example : checkLeafPlan registry [] (D.withGraphSources [entrySource]) useCtx usePlan =
+example : checkLeafPlan registry (D.withGraphSources [entrySource]) useCtx usePlan =
     some (useCases.map (·.2)) := by
   decide +kernel
-example : checkLeafPlan registry [] (D.withTable table) useCtx usePlan =
+example : checkLeafPlan registry (D.withTable table) useCtx usePlan =
     some (useCases.map (·.2)) := by
   decide +kernel
 
@@ -83,9 +83,9 @@ private def solveSenc : Reduction S := .solveAction ⟨2⟩ (.KU (sencP (mv 3) (
 example : graphActionCases? registry [entrySource] (useCases.headD default).1
     (useCases.headD default).2 ⟨2⟩ (.KU (sencP (mv 3) (mv 4))) = none := by
   decide +kernel
-example : checkReductionFromG registry [] (D.withGraphSources [entrySource])
+example : checkReductionFromG registry (D.withGraphSources [entrySource])
     (useCases.headD default).1 (useCases.headD default).2 solveSenc =
-    checkReductionFromG registry [] D (useCases.headD default).1 (useCases.headD default).2
+    checkReductionFromG registry D (useCases.headD default).1 (useCases.headD default).2
       solveSenc := by
   decide +kernel
 
@@ -96,7 +96,7 @@ theorem useCtx_by_graph {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt)
     (hcases : ∀ c ∈ useCases, CtxRealized registry dt c.2 → False) :
     CtxRealized registry dt useCtx → False :=
-  checkLeafPlan_sound_graph registry [] criteria (by simp) [] TableCoversOn.nil [entrySource]
+  checkLeafPlan_sound_graph registry criteria [] TableCoversOn.nil [entrySource]
     (fun g hg => by rw [List.mem_singleton.mp hg]; exact entrySource_checked) hv hn usePlan useCtx
     (useCases.map (·.2)) (by decide +kernel) fun l hl => by
       obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
@@ -107,11 +107,11 @@ trace (`checkLeafPlan_sound_all_graph`, `SourceEntry.graphExtendsOn_all`). -/
 theorem useCtx_by_graph_all {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hcases : ∀ c ∈ useCases, CtxRealized registry dt c.2 → False) :
     CtxRealized registry dt useCtx → False :=
-  checkLeafPlan_sound_all_graph registry [] (by simp) [] (@TableCoversOn.nil S registry _ _)
+  checkLeafPlan_sound_all_graph registry [] (@TableCoversOn.nil S registry _ _)
     [entrySource]
     (fun g hg => by
       rw [List.mem_singleton.mp hg]
-      exact SourceEntry.graphExtendsOn_all registry [] (by simp) (by simp) entry_checked_all)
+      exact SourceEntry.graphExtendsOn_all registry entry_checked_all)
     hv usePlan useCtx (useCases.map (·.2)) (by decide +kernel) fun l hl => by
       obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
       exact hcases c hc
@@ -135,7 +135,7 @@ def premiseGoal : Ctx S := [.node ⟨0⟩ wrapNode]
 def premisePlan : LeafPlan S := .reduce (.solvePremise ⟨0⟩ 1) [.leaf .lean]
 
 /-- The leaves the plan checker returns, with the criteria's data. -/
-def premiseLeaves : List (Ctx S) := (checkLeafPlan registry [] D premiseGoal premisePlan).getD []
+def premiseLeaves : List (Ctx S) := (checkLeafPlan registry D premiseGoal premisePlan).getD []
 
 /-- **The entry of the premise goal**: one case, no closed leaf. -/
 def premiseEntry : SourceEntry S :=
@@ -149,7 +149,7 @@ def premiseEntry : SourceEntry S :=
       "the edge from conclusion 0 at #2 to premise 0 at #1", "the step Wrap(?0, ?1) at #0"]]
 
 /-- The entry's certificate, over the traces the criteria keep. -/
-theorem premiseEntry_checked : premiseEntry.CheckedOn registry [] D criteria.NonRedundant where
+theorem premiseEntry_checked : premiseEntry.CheckedOn registry D criteria.NonRedundant where
   checks := by decide +kernel
   closed := fun l hl => by
     have h : premiseEntry.closed = [] := by decide +kernel
@@ -162,12 +162,12 @@ def premiseSource : GraphSource S := premiseEntry.toGraphSource (some 1)
 
 /-- **Its certificate as a graph source**, from the entry's. -/
 theorem premiseSource_checked : premiseSource.ExtendsOn registry criteria.NonRedundant :=
-  SourceEntry.graphExtendsOn registry [] criteria (by simp) (by simp) premiseEntry_checked (some 1)
+  SourceEntry.graphExtendsOn registry criteria premiseEntry_checked (some 1)
 
 /-- A using context: `Wrapped(?3) @ #2`, solved by the rules: the node of `Wrap` at `#2`, its
 `In` premise exploited, its `!Key` premise open. -/
 def wrapCtx : Ctx S :=
-  ((checkReductionR registry [] D [Constraint.observed (.ProtoAction .Wrapped [mv 3]) ⟨2⟩]
+  ((checkReductionR registry D [Constraint.observed (.ProtoAction .Wrapped [mv 3]) ⟨2⟩]
     (.solveAction ⟨2⟩ (.ProtoAction .Wrapped [mv 3]))).getD []).headD []
 
 #guard render wrapCtx ==
@@ -181,7 +181,7 @@ private def solveKey : Reduction S := .solvePremise ⟨2⟩ 1
 
 /-- **The premise source's cases at the node of `Wrap`.** -/
 def keyCases : List (Supply × Ctx S) :=
-  (checkReductionFromG registry [] (D.withGraphSources [premiseSource]) (Supply.ofCtx wrapCtx)
+  (checkReductionFromG registry (D.withGraphSources [premiseSource]) (Supply.ofCtx wrapCtx)
     wrapCtx solveKey).getD []
 
 -- The case renamed at the use: `?1` is `?5`, the key of the node of `Wrap` at `#2`, and the local
@@ -199,9 +199,9 @@ example : (graphPremiseCases? registry [premiseSource] (Supply.ofCtx wrapCtx) wr
 
 -- **The source's case is the rules' case**: the plan checker takes the same case with the
 -- premise source as without it.
-example : checkReductionFromG registry [] (D.withGraphSources [premiseSource])
+example : checkReductionFromG registry (D.withGraphSources [premiseSource])
     (Supply.ofCtx wrapCtx) wrapCtx solveKey =
-    checkReductionFromG registry [] D (Supply.ofCtx wrapCtx) wrapCtx solveKey := by
+    checkReductionFromG registry D (Supply.ofCtx wrapCtx) wrapCtx solveKey := by
   decide +kernel
 
 -- **The source declines** at the other premise of the node, `In(?3)`, and at the node of
@@ -223,7 +223,7 @@ theorem wrapCtx_by_premise {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt)
     (hcases : ∀ c ∈ keyCases, CtxRealized registry dt c.2 → False) :
     CtxRealized registry dt wrapCtx → False :=
-  checkLeafPlan_sound_graph registry [] criteria (by simp) [] TableCoversOn.nil [premiseSource]
+  checkLeafPlan_sound_graph registry criteria [] TableCoversOn.nil [premiseSource]
     (fun g hg => by rw [List.mem_singleton.mp hg]; exact premiseSource_checked) hv hn keyPlan
     wrapCtx (keyCases.map (·.2)) (by decide +kernel) fun l hl => by
       obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl

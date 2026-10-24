@@ -145,9 +145,9 @@ example : @exploitAt S registry noInOnlyFromSend ⟨0⟩ 1 (.In (mv 0)) 0 = [] :
 
 /-- The same for the uniqueness of a fresh name, which two steps take. -/
 private def frCtx : Ctx S := [.frPremise (mv 0) ⟨0⟩, .frPremise (mv 0) ⟨1⟩]
-example : checkReduction registry [] frCtx (.freshUnique (mv 0)) =
+example : checkReduction registry frCtx (.freshUnique (mv 0)) =
     some [[Constraint.eqIdx ⟨0⟩ ⟨1⟩] ++ frCtx] := by decide +kernel
-example : @checkReduction S registry noFrFromFresh [] frCtx (.freshUnique (mv 0)) = none := by
+example : @checkReduction S registry noFrFromFresh frCtx (.freshUnique (mv 0)) = none := by
   decide +kernel
 
 end Reads

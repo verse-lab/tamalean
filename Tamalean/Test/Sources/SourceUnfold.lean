@@ -83,12 +83,12 @@ private def tableAll : List (Unfolded protocolSig) := unfoldTable registry {}
 /-! ## The plan checker accepts every entry -/
 
 -- with the criteria: the heads `senc` and `h`, and a fresh name; the pair is split, not solved
-#guard table.length == 3 && table.all (·.entry.checks registry [] D)
+#guard table.length == 3 && table.all (·.entry.checks registry D)
 -- over every trace: the pair has an entry too
-#guard tableAll.length == 4 && tableAll.all (·.entry.checks registry [] {})
+#guard tableAll.length == 4 && tableAll.all (·.entry.checks registry {})
 -- an entry over every trace is one with the criteria too, and not the other way round
-#guard tableAll.all (·.entry.checks registry [] D)
-#guard !table.all (·.entry.checks registry [] {})
+#guard tableAll.all (·.entry.checks registry D)
+#guard !table.all (·.entry.checks registry {})
 
 -- the cases, per entry
 #guard table.map (·.entry.cases.length) == [3, 2, 3]
@@ -180,8 +180,8 @@ namespace ChainWrapped
 private abbrev D : CriteriaData protocolSig :=
   (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
-#guard (unfoldTable registry D).all (·.entry.checks registry [] D)
-#guard (unfoldTable registry {}).all (·.entry.checks registry [] {})
+#guard (unfoldTable registry D).all (·.entry.checks registry D)
+#guard (unfoldTable registry {}).all (·.entry.checks registry {})
 
 -- with the criteria the search drops the branch through `Wrap` and `kd_sdec`, in both entries
 #guard (unfoldTable registry D).map (fun u => (u.entry.cases.length, u.dropped)) == [(2, 1), (2, 1)]
@@ -227,7 +227,7 @@ namespace SelfFeed
 private abbrev D : CriteriaData protocolSig :=
   (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
-#guard (unfoldTable registry D).all (·.entry.checks registry [] D)
+#guard (unfoldTable registry D).all (·.entry.checks registry D)
 
 /-! **A loop breaker**: the premise `A(x)` of the sending step `Loop` has one producer, `Loop`
 itself, a rule on the path from that step: it stays a goal of the case, and the chain waits at

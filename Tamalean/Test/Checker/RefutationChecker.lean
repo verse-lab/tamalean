@@ -138,7 +138,7 @@ example :
 example (registry : GRuleRegistry Sig) (A : GActionPattern Sig) :
     let phi : NNFFormula Sig :=
       .exT ⟨0⟩ (.atom true (.action A ⟨0⟩))
-    checkReduction registry [] [.formula phi] (.openExistsAction phi) =
+    checkReduction registry [.formula phi] (.openExistsAction phi) =
       some [[.observed A ⟨1⟩, .formula phi]] := by
   simp [checkReduction, checkReductionFrom, checkOpenExistsAction, Supply.ofCtx, Supply.case,
     caseCtxs, ctxSlotCeil,
@@ -187,10 +187,10 @@ branch's expansion, and stored plans cannot move.  The plan checker's closer add
 disjuncts of `checkCloserT`, the ones on time points and the one on irreducible applications.
 If any of these stops being `rfl`, stop. -/
 
-example (rs : List (GLawfulProtocolRule Sig)) (refs : List (SourceRefinement { rules := rs }))
+example (rs : List (GLawfulProtocolRule Sig))
     (ctx : Ctx Sig) (r : Reduction Sig) :
-    checkReductionPruned ({ rules := rs } : GRuleRegistry Sig) refs ctx r
-      = (checkReduction { rules := rs } refs ctx r).map
+    checkReductionPruned ({ rules := rs } : GRuleRegistry Sig) ctx r
+      = (checkReduction { rules := rs } ctx r).map
           (·.filter (fun br => !checkCloser br.expand .contra)) := rfl
 
 example (rs : List (GLawfulProtocolRule Sig)) (ctx : Ctx Sig) :
