@@ -265,14 +265,11 @@ private def asSubstitution :
   [.factInState (msg (mv 1)) ⟨0⟩, isFresh (mv 1), eq (mv 1) (mv 0)]).bind asSubstitution ==
     some (1, mv 0, [[.factInState (msg (mv 0)) ⟨0⟩, isFresh (mv 0), eq (mv 1) (mv 0)]])
 
--- **the memo follows**: a fact the path has chased, and the occurrence, are chased under the
--- new spelling; so is a `KU` it has logged
+-- **the memo follows**: a fact the path has chased is chased under the new spelling
 #guard
-  let memo : Search.Memo S :=
-    { chased := [msg (mv 0)], chasedAt := [(msg (mv 0), ⟨0⟩)], kuLogged := [(mv 0, ⟨3⟩)] }
+  let memo : Search.Memo S := { chased := [msg (mv 0)] }
   let memo' := Search.Memo.update registry [] {} solved memo (.substitute ⟨0⟩ (expP g (mv 1)))
-  memo'.chased == [msg (expP g (mv 1))] && memo'.chasedAt == [(msg (expP g (mv 1)), ⟨0⟩)]
-    && memo'.kuLogged == [(expP g (mv 1), ⟨3⟩)]
+  memo'.chased == [msg (expP g (mv 1))]
 
 -- **the explanation of an attacker fact follows too** (`SolvedForm.Explanation.after`): the
 -- source case that solved `KU(<?0, ?2>)` from `KU(?0)` is what the leaf records once it is

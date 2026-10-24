@@ -324,11 +324,10 @@ example : (Search.eagerSplitMoves registry criteria.checkerData
         splitVarCtx)).isEmpty = true := by
   decide
 
-/-- A reachable `KU(?1)` is logged first, to be split. -/
-example : (match Search.eagerSplitMoves registry criteria.checkerData
-      [Constraint.eqTerm v pairPat, .factInState (.KU v) ⟨0⟩] with
-    | [.kuLog t s] => t == v && s == ⟨0⟩
-    | _ => false) = true := by
+/-- A `KU(?1)` in a state, outside a node, is not split: the search splits a logged `KU`, and a
+node's `KU` premise is logged when the node is added (`withExploit`). -/
+example : (Search.eagerSplitMoves registry criteria.checkerData
+      [Constraint.eqTerm v pairPat, .factInState (.KU v) ⟨0⟩]).isEmpty = true := by
   decide
 
 /-! ## A lemma on `KU`, in Tamarin's reading -/

@@ -67,22 +67,20 @@ private def fed : Ctx S :=
 /-! ## The search -/
 
 -- the node's premise is an open premise, which the search solves by an edge, at its position;
--- the premise recorded loosely, by its producers
+-- the premise recorded loosely, at no position of a node, has no move
 #guard openPremises registry lone == [(st 0, ⟨0⟩)]
-#guard (producerMoves registry [] {} lone {}).map reductionTag == ["solvePremise"]
-#guard (producerMoves registry [] {} (use.record ⟨0⟩) {}).map reductionTag == ["producer"]
+#guard (producerMoves registry {} lone {}).map reductionTag == ["solvePremise"]
+#guard (producerMoves registry {} (use.record ⟨0⟩) {}).isEmpty
 -- the edges solve them: the one into the premise of `Use`, and the one into the `Fr` of `Start`
 -- from its `fr` step, which comes with the node
 #guard (openPremises registry fed).isEmpty
 /-- The facts the chases at `ctx` chase. -/
 private def chased (ctx : Ctx S) : List (GFactPattern S) :=
-  (producerMoves registry [] {} ctx {}).filterMap fun r => match r with
-    | .producer F => some F
+  (producerMoves registry {} ctx {}).filterMap fun r => match r with
     | .solvePremise t l => ((nodesAt ctx t).head?).bind (·.premise? l)
     | _ => none
 
 #guard chased lone == [st 0]
-#guard chased lone == chased (use.record ⟨0⟩)
 -- its action is that of a known step: no origin
 #guard (actionOriginMoves (fun _ _ => false) lone).isEmpty
 #guard (actionOriginMoves (fun _ _ => false)

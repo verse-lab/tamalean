@@ -37,9 +37,6 @@ which are evaluated:
   dropped, in the order of the rule's pattern;
 * **a reduction's node**: the producer of a public key in the Diffie-Hellman model binds the
   agent and keeps the equation of the key, whose secret is renamed;
-* **the search's rule for restating a fact along an equation** (`Search.rewriteFactMoves`): a
-  fact that the path chased, or that an edge of the context supplies (`Search.Memo.explained`),
-  is not restated, since its copy would be chased again;
 * the axioms of the soundness theorems.
 -/
 
@@ -341,85 +338,6 @@ example : checkReduction DH.registry [] [.factInState (.ProtoFact .Pubk [gv 0, g
       .factInState (.ProtoFact .Pubk [gv 0, gv 1]) ⟨0⟩]] := by decide +kernel
 
 end DiffieHellman
-
-/-! ## A fact the path has explained is not restated
-
-The checker keeps equations and does not substitute them, so the search restates a fact along
-an equation of the context (`rewriteFact`): the copy, a fact in the state at the same step, is
-the query the chase works on.  The copy of a fact the path has explained, by a chase or by an
-edge that ends at the premise it is, would be the premise the fact already is, and it would be
-chased again.  The search does not restate such a fact (`Search.Memo.explained`,
-`Search.rewriteFactMoves`).  (Tamarin substitutes the equation, and the premise keeps the edge
-that solved it.)  With the unification this matters more: a node's facts mention the goal's
-metavariables, and an equation the unification keeps is often the definition of one. -/
-
-section Restating
-
-private abbrev D : CriteriaData S :=
-  (HasRedundancyCriteria.criteria (registry := registry)).checkerData
-private abbrev refs : List (SourceRefinement registry) := DefaultSources.sources
-
-/-- `!Psk(?1, ?2, k)`. -/
-private def pskFact (k : TermPattern) : GFactPattern S := .ProtoFact .Psk [mv 1, mv 2, k]
-
-/-- `initA` at `#1` with the key `?9`, which `registerPsk` at `#0` supplies through an edge, and
-the equation `?9 = ?3`. -/
-private def supplied : Ctx S :=
-  [.node ⟨1⟩ ⟨initA, [mv 0, mv 1, mv 2, mv 9]⟩, .node ⟨0⟩ ⟨registerPsk, [mv 9, mv 1, mv 2]⟩,
-   .edge ⟨0⟩ 0 ⟨1⟩ 1, Constraint.eqTerm (mv 9) (mv 3)]
-
-/-- The same steps without the edge: nothing supplies `initA`'s premise. -/
-private def unsupplied : Ctx S := supplied.filter fun c => !(c matches .edge ..)
-
-/-- A loose fact in the state at `#4`, and the equation. -/
-private def loose : Ctx S :=
-  [.factInState (pskFact (mv 9)) ⟨4⟩, Constraint.eqTerm (mv 9) (mv 3)]
-
-/-- The facts the moves restate, in order. -/
-private def restated (moves : List (Reduction S)) : List (GFactPattern S) :=
-  moves.filterMap fun r => match r with
-    | .rewriteFact F _ _ => some F
-    | _ => none
-
-/-- The facts the moves chase by `producer`, in order. -/
-private def chased (moves : List (Reduction S)) : List (GFactPattern S) :=
-  moves.filterMap fun r => match r with
-    | .producer F => some F
-    | _ => none
-
-/-- **What the path has explained**: the facts it chased, and the premises an edge ends at.
-`initA`'s premise `!Psk(?1, ?2, ?9)` is one in `supplied`; its `Fr(?0)`, and `registerPsk`'s
-`Fr(?9)`, which no edge ends at, are not. -/
-example : ({} : Search.Memo S).explained supplied = [pskFact (mv 9)] ∧
-    ({} : Search.Memo S).explained unsupplied = [] ∧
-    ({ chased := [.Fr (mv 0)] } : Search.Memo S).explained supplied =
-      [.Fr (mv 0), pskFact (mv 9)] := by decide +kernel
-
--- Every fact that mentions `?9` can be restated toward `?3`: the premise and `Fr(?9)`…
-#guard restated (Search.rewriteFactMoves supplied) == [pskFact (mv 9), .Fr (mv 9)]
--- …and the search restates `Fr(?9)` only: the premise is supplied.
-#guard restated (Search.chaseMoves registry refs D supplied {}) == [.Fr (mv 9)]
--- Without the edge it restates both…
-#guard restated (Search.chaseMoves registry refs D unsupplied {}) == [pskFact (mv 9), .Fr (mv 9)]
--- …and none that the path chased.
-#guard restated (Search.chaseMoves registry refs D unsupplied
-  { chased := [pskFact (mv 9), .Fr (mv 9)] }) == []
-#guard restated (Search.chaseMoves registry refs D loose {}) == [pskFact (mv 9)]
-#guard restated (Search.chaseMoves registry refs D loose { chased := [pskFact (mv 9)] }) == []
-
-/-- **What the copy would be**: the checker accepts the restating of the supplied premise, and
-the copy `!Psk(?1, ?2, ?3)` is a fact in the state at `#1` that no edge ends at. -/
-example : checkReduction registry refs supplied (.rewriteFact (pskFact (mv 9)) (mv 9) (mv 3)) =
-    some [Constraint.factInState (pskFact (mv 3)) ⟨1⟩ :: supplied] := by decide +kernel
-
--- The search tracks no open premise for the supplied one, and would track the copy and chase it
--- first, before the two `Fr`.
-#guard Search.openPremises registry supplied == [(.Fr (mv 0), ⟨1⟩), (.Fr (mv 9), ⟨0⟩)]
-#guard chased (Search.producerMoves registry refs D
-  (Constraint.factInState (pskFact (mv 3)) ⟨1⟩ :: supplied) {}) ==
-    [pskFact (mv 3), .Fr (mv 0), .Fr (mv 9)]
-
-end Restating
 
 /-! ## Axioms -/
 

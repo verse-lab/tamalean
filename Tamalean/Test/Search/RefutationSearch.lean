@@ -134,11 +134,6 @@ private def merged : Ctx S :=
 #guard (openPremises registry (.factInState (.KU (mv 7)) ⟨12⟩ :: .factInState (.KU (mv 5)) ⟨11⟩ ::
     .factInState (.KU (mv 0)) ⟨3⟩ :: step merged)).map (·.1) == [.KU (mv 5), .KU (mv 0)]
 
-/-! No fact is renamed along the two names of a merged step's parameter. -/
-#guard (rewriteFactMoves (.factInState (.KU (mv 7)) ⟨12⟩ :: step merged)
-    (ρ := mergeRenaming registry (step merged))).isEmpty
-#guard (rewriteFactMoves (.factInState (.KU (mv 7)) ⟨12⟩ :: step merged)).length == 1
-
 end Collisions
 
 end Tamalean.Test.Search.RefutationSearch
