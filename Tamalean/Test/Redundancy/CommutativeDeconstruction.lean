@@ -14,7 +14,8 @@ the second argument of `⊕` (`d_xor_1`) or of `mult` (`d_mult_1`).  What is che
 
 * the requirements the frontend has the kernel decide (`registryCommutative`): the carrier
   records the symbol as commutative, and the model has the rule at its first argument; the
-  criteria are the built-in ones with this one on top, and the pattern `kdSecondArgument`;
+  criteria are the built-in ones (with normal deduction, for the model over xor) with this one on
+  top, and the pattern `kdSecondArgument`;
 * the elimination on a concrete trace, by `decide`: the step of the rule at the second argument
   becomes the rule at the first, the result replays, has the same labels once `KU` actions and
   silent steps are dropped, and no step of the rule at the second argument;
@@ -73,17 +74,20 @@ private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.c
 /-- The carrier records `⊕` as commutative. -/
 example : registry.theory.commutative = [.xor] := by decide +kernel
 
-/-- The criteria are the built-in ones with this one on top… -/
+/-- The criteria are the built-in ones with normal deduction, and this one on top… -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       normalConstructionCriterion registryNormalConstruction.inT dt ∧
+        normalDeduction registryNormalDeduction.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         CommutativeDeconstruction.criterion registry dt :=
-  Builtin.nonRedundant_iff_commutative
+  Builtin.nonRedundant_iff_deduction
 
-/-- …with its pattern after normal construction's and pairing's. -/
-example : criteria.patterns.map (·.name) = ["kuOffLayer", "illegalCoerce", "kdSecondArgument"] :=
+/-- …with its pattern after normal construction's, normal deduction's and pairing's. -/
+example : criteria.patterns.map (·.name) =
+    ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
+      "illegalCoerce", "kdSecondArgument"] :=
   rfl
 
 private def n : Term := .fresh 0
@@ -109,19 +113,36 @@ example : (registry.replay combine).isSome = true := by decide +kernel
 example : secondArgument [Fun.xor] dt = 1 := by decide +kernel
 
 /-- **The elimination swaps it into `d_xor_0`**, `[KD ~k, KU ~n] --> [KD ~k ⊕ ~n]`… -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
+example : (CommutativeDeconstruction.eliminate registry dt).map (·.lawfulRule.rule.name) =
     ["fr", "fr", "Leak", "irecv", "coerce", "irecv", "d_xor_0", "coerce"] := by
   decide +kernel
 
 /-- …whose result replays… -/
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by
+example :
+    (registry.replayFrom initialState (CommutativeDeconstruction.eliminate registry dt)).isSome =
+      true := by
   decide +kernel
 
 /-- …with the same labels once `KU` actions and silent steps are dropped… -/
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide +kernel
+example : (CommutativeDeconstruction.eliminate registry dt).kuFreeLabels = dt.kuFreeLabels := by
+  decide +kernel
 
 /-- …and no step of the rule at the second argument. -/
-example : secondArgument [Fun.xor] (criteria.eliminate dt) = 0 := by decide +kernel
+example : secondArgument [Fun.xor] (CommutativeDeconstruction.eliminate registry dt) = 0 := by
+  decide +kernel
+
+/-- **Among the model's criteria normal deduction answers the step first**, before this
+criterion's elimination runs: `d_xor_1` has no admitted instance, and the closure builds
+`~k ⊕ ~n` by `ku_xor(~k, ~n)` after a `coerce` of each name; the `coerce` of `~n` moves there
+(nothing reads `KU(~n)` before), and that of the sum goes. -/
+example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
+    ["fr", "fr", "Leak", "irecv", "irecv", "coerce", "coerce", "ku_xor"] := by
+  decide +kernel
+
+example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true ∧
+    (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels ∧
+    secondArgument [Fun.xor] (criteria.eliminate dt) = 0 := by
+  decide +kernel
 
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide +kernel),
@@ -133,16 +154,16 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
   let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
   ⟨hv, hn⟩
 
-/-- **The pattern closes a context that names a step of `d_xor_1`**, and not one that names a
-step of `d_xor_0`. -/
+/-- **The pattern closes a context that names a step of `d_xor_1`**, as normal deduction's
+`kdUnadmittedRule` does, and not one that names a step of `d_xor_0`. -/
 example : criteria.patterns.map (·.check
     [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .xor 1 (by decide))
-      fun m => .metaVar m)]) = [false, false, true] := by
+      fun m => .metaVar m)]) = [false, true, false, false, false, false, true] := by
   decide +kernel
 
 example : criteria.patterns.map (·.check
     [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .xor 0 (by decide))
-      fun m => .metaVar m)]) = [false, false, false] := by
+      fun m => .metaVar m)]) = [false, false, false, false, false, false, false] := by
   decide +kernel
 
 end XorCase

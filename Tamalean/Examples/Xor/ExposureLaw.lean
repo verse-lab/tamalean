@@ -104,7 +104,7 @@ instance : DefaultGraphSourcesUnderCriteria registry := ⟨graphSourcesUnderCrit
 theorem normalConstruction_of_nonRedundant (dt : GDetailedTrace protocolSig)
     (h : (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt) :
     normalConstructionCriterion registryNormalConstruction.inT dt :=
-  (Builtin.nonRedundant_iff_commutative.mp h).1
+  (Builtin.nonRedundant_iff_deduction.mp h).1
 
 open Tamalean.Core.Refutation.Checker in
 /-- **Their certificate over the traces the criteria keep**, from the certificate above: the

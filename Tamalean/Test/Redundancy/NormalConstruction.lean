@@ -30,9 +30,9 @@ What is checked here, for both:
   ciphertext and the key, and cancels the key by a construction (`ku_exp` of `inv(~k)`,
   `ku_xor` of `~k`), concluding `KU(<'1', ~n>)`.  Normal construction replaces that
   construction by the theory's deconstruction rule at the coerced ciphertext (`d_exp_0`,
-  `d_xor_0`) and a `coerce` of the pair, which pairing then takes apart and rebuilds (under
-  xor; under Diffie-Hellman normal deduction's elimination, which comes between the two,
-  leaves out the `coerce`s of terms nothing reads as `KU`, that of the pair among them); the
+  `d_xor_0`) and a `coerce` of the pair; normal deduction's elimination, which comes next among
+  both models' criteria, leaves out the `coerce`s of terms nothing reads as `KU`, that of the
+  pair among them, so pairing finds nothing to take apart; the
   result replays, has the same labels once `KU` actions and silent steps are dropped, and has
   no construction at a theory symbol that concludes a layer atom;
 * a construction whose cancelled atom the attacker built himself is dropped: its conclusion is
@@ -389,10 +389,11 @@ example : [Fun.xor, .zero, .pair].map inT = [true, true, false] := by decide
 
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      normalConstructionCriterion inT dt ∧ pairingCriterion registry [registryPairingHead] dt ∧
+      normalConstructionCriterion inT dt ∧ normalDeduction registryNormalDeduction.tests dt ∧
+        pairingCriterion registry [registryPairingHead] dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         CommutativeDeconstruction.criterion registry dt :=
-  Builtin.nonRedundant_iff_commutative
+  Builtin.nonRedundant_iff_deduction
 
 example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide
 
@@ -423,14 +424,16 @@ example : (dt.getLast?.map fun st => decide (GFact.KU pr ∈ st.conclusion)) = s
 example : collapsing registry inT dt = 1 := by decide +kernel
 
 /-- **Normal construction replaces the cancelling sum** by `d_xor_0` at the coerced
-`<'1', ~n> ⊕ ~k` and a `coerce` of the pair, which pairing then takes apart and rebuilds. -/
+`<'1', ~n> ⊕ ~k` and a `coerce` of the pair. -/
 example : (normalEliminate registry inT dt).map (·.lawfulRule.rule.name) =
     ["fr", "fr", "Leak", "irecv", "coerce", "irecv", "coerce", "d_xor_0", "coerce"] := by
   decide +kernel
 
+/-- Among the model's criteria normal deduction comes next, whose elimination keeps what is known
+as `KU` or as `KD`: the two `coerce` steps of what the attacker has as `KD` go, and nothing is
+left for pairing (`Tamalean/Test/Redundancy/NormalDeductionXor.lean`). -/
 example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "fr", "Leak", "irecv", "coerce", "irecv", "coerce", "d_xor_0", "kd_fst", "coerce",
-      "kd_snd", "coerce", "ku_pair"] := by
+    ["fr", "fr", "Leak", "irecv", "irecv", "coerce", "d_xor_0"] := by
   decide +kernel
 
 example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by
@@ -492,11 +495,14 @@ private def freshByXor : Ctx S :=
   Constraint.eqTerm (xorP (mv 1) (mv 2)) (mv 0) :: .termCondition (.isFresh (mv 0)) ::
     xorAt (mv 1) (mv 2) ⟨1⟩
 
-/-- The pattern closes it, and no other closer does: over every trace `(~x ⊕ ~k) ⊕ ~k` is such
-a construction. -/
-example : criteria.patterns.map (·.name) = ["kuOffLayer", "illegalCoerce", "kdSecondArgument"] :=
+/-- The pattern closes it, and so does normal deduction's `kuCancels` (a normal sum is no name),
+and no other closer does: over every trace `(~x ⊕ ~k) ⊕ ~k` is such a construction. -/
+example : criteria.patterns.map (·.name) =
+    ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
+      "illegalCoerce", "kdSecondArgument"] :=
   rfl
-example : D.patterns.map (· freshByXor) = [true, false, false] := by decide +kernel
+example : D.patterns.map (· freshByXor) = [true, false, false, false, true, false, false] := by
+  decide +kernel
 example : checkCloserR registry { D with patterns := [] } freshByXor = false := by decide +kernel
 
 theorem freshByXor_unrealized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
