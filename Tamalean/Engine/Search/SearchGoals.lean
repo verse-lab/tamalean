@@ -40,7 +40,7 @@ the reports only: nothing is proved about it, and it decides no move.
 (`openGoals`, `Theory/Constraint/Solver/Goals.hs`), `openGoals` reads the goals of a leaf off
 its context and its path's bookkeeping.  It reads the context, as everything here does, through
 its expansion (`readCtx`), as the search reads it.  It is not a second implementation of the search: it
-runs the move generators' own gates (`premiseGate`, `lastResortGate`, `originMove?`,
+runs the move generators' own gates (`premiseGate`, `originMove?`,
 `formulaMove?`, `saturationMove?`) and records what they decide instead of dropping
 the goals they withhold.  A goal is `open` when a generator proposes a move for it that the
 checker accepts, `blocked` when a gate withholds it (or the checker refuses the move), `solved`
@@ -99,7 +99,7 @@ inductive GoalKey (Sig : GProtocolSignature) where
   /-- An observed action whose step is not known (no rule at its slot). -/
   | action (A : GActionPattern Sig) (slot : TimeMetaId)
   /-- A reachable fact, its producer to chase: one entry per fact pattern, at its frontmost
-  occurrence `slot` (the one `producer` consumes), as the search tracks facts. -/
+  occurrence `slot`, as the search tracks facts. -/
   | premise (F : GFactPattern Sig) (slot : TimeMetaId)
   /-- A conjunction or disjunction not decomposed, an existential not opened. -/
   | formula (φ : NNFFormula Sig)
@@ -107,8 +107,6 @@ inductive GoalKey (Sig : GProtocolSignature) where
   | inst (φ : NNFFormula Sig) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId))
   /-- An equation a split or a decomposition solves. -/
   | equation (l r : Sig.GTermPattern)
-  /-- A `KU t` to log, which a guard match needs. -/
-  | log (t : Sig.GTermPattern) (slot : TimeMetaId)
   /-- A chain from conclusion `k` of `#s` to premise `l` of `#t` (`Constraint.chain`), Tamarin's
   chain goal. -/
   | chain (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
@@ -267,28 +265,23 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
           if (kuOriginOf m).any fun p => unconstrainedMeta defs n fresh p || publicName defs n p
           then .trivial
           else status m)
-  let worth := lastResortWorth registry ctx
   let premises := (openPremises registry ctx).map fun (F, s) =>
     -- the gates of the search's last tier (`bounded := false`, `backstops := false`): the last
     -- tier proposes a chase that a bound deferred, as it proposes any other
-    let gate := match premiseGate registry refs D ctx memo F next (bounded := false)
-        (backstops := false) with
-      | .lastResort => lastResortGate registry refs D ctx memo worth F next (bounded := false)
-          (backstops := false)
-      | g => g
     (GoalKey.premise F s,
-      match gate with
-      -- (`lastResortGate` never answers `.lastResort`: a last-resort fact it lets through is
-      -- proposed, as a fact `premiseGate` lets through; and with `bounded := false` and
-      -- `backstops := false` neither answers `.deferred`)
-      | .chase | .lastResort | .deferred => status (premiseMove refs ctx F s)
+      match premiseGate registry D ctx memo F (bounded := false) (backstops := false) with
+      -- (with `bounded := false` and `backstops := false` the gate never answers `.deferred`)
+      | .chase | .deferred =>
+          match premiseMove ctx F s with
+          | some r => status r
+          -- a fact at no open position of a node: no move solves it
+          | none => .blocked (.noSource F [])
       | .chased => .solved
       -- split into its components' `KU` (`eagerSplitMoves`), as Tamarin's `insertAction` does
       | .split => .solved
-      | .trivial => .trivial
       | .noSource =>
           -- solved by the rules and by chains (`rawAttackerMove?`), if it is a goal
-          match rawAttackerMove? registry refs D ctx F s with
+          match rawAttackerMove? registry D ctx F s with
           | some r => status r
           | none =>
             match F with
@@ -297,7 +290,6 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
             | _ => .blocked (.noSource F (declinedBy registry refs next ctx F)))
   let satKey := fun (r : Reduction Sig) => match r with
     | .instantiate φ σ ρ => GoalKey.inst φ σ ρ
-    | .kuLog t s => .log t s
     | _ => .formula .tt
   -- the instances that the search's last tier proposes: past `reuseChainBound` too
   let saturation := match saturationStep? registry ctx memo next (chainBound := false) with
@@ -374,9 +366,9 @@ def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
   | .graph (.notBefore i j) => [.splitNotBefore i j]
   | .goal (.premise (.unsupplied _ s (some l))) => [Reduction.solvePremise s l]
   | .goal (.premise (.unsupplied F s none)) =>
-      (match openPosition? ctx F s with
+      match openPosition? ctx F s with
         | some l => [Reduction.solvePremise s l]
-        | none => []) ++ [.producerAt F s, .producer F]
+        | none => []
   | .goal (.premise (.freshTwice n s t)) =>
       [.freshUnique n] ++ (if s.val ≤ t.val then [.nodeEq s t] else [.nodeEq t s])
   | .goal (.action (.foreignAction A s)) => [.solveAction s A]
@@ -422,12 +414,10 @@ def gateOf (goals : List (GoalKey Sig × GoalStatus Sig)) (r : Reduction Sig) :
     match st with
     | .blocked b =>
         let mine : Bool := match r, g with
-          | .producer F, .premise F' _ | .producerAt F _, .premise F' _ => F == F'
           | .solvePremise t _, .premise _ s => t == s
           | .solveAction s A, .action A' s' => A == A' && s == s'
-          | .kuFact t s, .action A' s' => A' == .KU t && s == s'
           | .chainStep s k t l, .chain s' k' t' l' => s == s' && k == k' && t == t' && l == l'
-          | .instantiate .., .inst .. | .kuLog .., .log .. => true
+          | .instantiate .., .inst .. => true
           | .decomposeFormula φ, .formula φ' | .openExistsAction φ, .formula φ'
           | .openExistsFormula φ, .formula φ' | .openExistsMsg φ, .formula φ' => φ == φ'
           | _, _ => false
@@ -582,7 +572,7 @@ def leafPrinter (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Printer Sig :=
 it solves an equation. -/
 def moveText (pr raw : Printer Sig) (ctx : Ctx Sig) (r : Reduction Sig) : String :=
   let (t, d) := match r with
-    | .rewriteFact .. | .rewriteObserved .. | .decomposeTermEq .. | .splitEq .. | .splitAtoms ..
+    | .rewriteObserved .. | .decomposeTermEq .. | .splitEq .. | .splitAtoms ..
     | .nodeEq .. =>
         stepText raw ctx r
     | _ => stepText pr ctx r
@@ -614,7 +604,6 @@ def GoalKey.render (pr : Printer Sig) : GoalKey Sig → String
   | .formula φ => pr.formula φ
   | .inst φ _ _ => s!"an instance of {pr.formula φ}"
   | .equation l r => s!"{pr.pat l} = {pr.pat r}"
-  | .log t s => s!"logging KU({pr.pat t}) at #{s.val}"
   | .chain s k t l => s!"the chain (#{s.val}, {k}) ~~> (#{t.val}, {l})"
 
 /-- The rule instance at `slot`, if the context has one. -/
@@ -786,14 +775,10 @@ def stuckReason (D : CriteriaData Sig) : SolvedForm.Failure Sig → Option Strin
 consumes, recorded loosely (not at an open premise position of a node, which the search solves
 by an edge), some step of the leaf concludes it, and more steps consume it than conclude it
 (counted as `unsuppliedOccurrences` counts them: after the definitions, between the classes of
-the slots).  The search's move there (`producerAt`) adds a producer, and where no fresh name
-identifies the steps that consume the fact, the context can identify the new producer with one
-it has, and the occurrence is without a supplier again.  The search chases such an occurrence
-again only in its last tier (`supplyMoves`), so a path that reaches such a leaf chases it until
-its fuel runs out.  Tamarin identifies two such
-consumers, through the one edge that leaves a linear conclusion, as the search does for the
-premises of nodes (`solvePremise`, `edgeUnique`); for a fact recorded loosely no counting
-argument closes the branch. -/
+the slots).  The search has no move there: the occurrence is at no open premise position of a
+node (`premiseMove`).  Tamarin identifies two such consumers, through the one edge that leaves a
+linear conclusion, as the search does for the premises of nodes (`solvePremise`, `edgeUnique`);
+for a fact recorded loosely no counting argument closes the branch. -/
 def sharedSupplier (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F : GFactPattern Sig)
     (s : TimeMetaId) : Bool :=
   (openPosition? ctx F s).isNone &&
@@ -834,8 +819,7 @@ def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
   let rules := if registry.constructorOnlyB && registry.sidesConstructorOnlyB then []
     else ["a rule of the model applies a destructor"]
   let attacker :=
-    if registry.attackerRulesB && registry.inOnlyFromSendB && registry.frFromFreshB &&
-        registry.kuConcludedB then []
+    if registry.attackerRulesB && registry.inOnlyFromSendB && registry.frFromFreshB then []
     else ["the model's attacker rules are not those the checker builds steps of"]
   let alone := if registry.attackerActionsAloneB then []
     else ["a rule of the model logs a `KU` or a `K` together with another action"]
@@ -887,11 +871,10 @@ def DeadEnd.lines (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (pr raw 
           match f with
           | .goal (.premise (.unsupplied F s _)) =>
               if sharedSupplier registry ctx F s then
-                ["more steps consume this linear fact than conclude it, and no fresh name \
-identifies the steps that consume it: a `producerAt` adds a producer that the leaf can identify \
-with one it has, and the occurrence is without a supplier again.  Tamarin identifies two such \
-consumers, through the one edge that leaves a linear conclusion, which the leaf does not have \
-for a fact it records loosely"]
+                ["more steps consume this linear fact than conclude it, and the leaf records it \
+loosely, at no open premise position of a step: no move of the search supplies it.  Tamarin \
+identifies two such consumers, through the one edge that leaves a linear conclusion, which the \
+leaf does not have for a fact it records loosely"]
               else []
           | _ => []
     | none => []
@@ -940,12 +923,12 @@ for the condition it fails: {moveText pr raw ctx r}", notSolved)
       let (what, refused) := if isAttackerFact F then
           ("the attacker fact", "an attacker fact no source abstracts is solved by the rules \
 and by chains only as a premise of a node, and this one is a fact in a state")
-        else ("the fact", "a fact whose schema is a last resort is chased only through that \
-schema's refinement")
+        else ("the fact", "a fact is solved only at an open premise position of a node, and this \
+one is a fact in a state")
       (s!"no source for {what} {pr.fact F}{at_}",
-        consumer ++
-        [s!"{why}, and {refused}",
-         "add a graph source for it and pass it via `using`"] ++ notSolved)
+        consumer ++ [s!"{why}, and {refused}"] ++
+        (if isAttackerFact F then ["add a graph source for it and pass it via `using`"] else []) ++
+        notSolved)
   | .withheld g (.notAccepted r) =>
       (s!"the checker does not accept the search's move for {g.render pr}: \
 {moveText pr pr ctx r}", notSolved)
@@ -1380,7 +1363,7 @@ def huntBudget (registry : GRuleRegistry Sig) (refs : List (SourceRefinement reg
                 unexplored := budget == some 0 },
             budget.map (· - 1))
       | some fuel' =>
-          let inner := if budget.isNone && rawMove registry refs D ctx next r then some rawLeafBound
+          let inner := if budget.isNone && rawMove registry D ctx next r then some rawLeafBound
             else budget
           let res := huntCases registry refs D want inner fuel'
             (Memo.step registry refs D ctx memo r next)
