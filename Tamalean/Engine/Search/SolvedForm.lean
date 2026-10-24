@@ -1,6 +1,7 @@
 import Tamalean.Engine.Search.RefutationSearch
 import Tamalean.Engine.Search.WitnessDiagnosis
 import Tamalean.Engine.Proof.Derivations.Derivation
+import Tamalean.Engine.Search.Knowledge
 import Tamalean.Engine.Normalized.ConstraintEval
 
 /-!

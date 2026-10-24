@@ -2,6 +2,7 @@ import Tamalean.Engine.Proof.Sources.SourceSets
 import Tamalean.Core.Proof.Matching.CertCheckSound
 import Tamalean.Core.Proof.Constraints.ConstraintSound
 import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Engine.Proof.Checker.RefutationChecker
 
 /-!
 # Source sets: the proofs
