@@ -1671,18 +1671,17 @@ available: {MessageData.joinSep (avail.map (m!"`{·}`")) ", "}"
       else throwError "{what} {target}: index {n} out of range (1–{ms.size})"
 
 /-- **The chase of the occurrence `F` at `slot` of a literal context by position**
-(`Search.chaseByPosition?`, under the refinements `refs`, decided by the kernel's evaluation). -/
-private def chaseByPositionE (ctx refs F slot : Expr) : MetaM (Option Expr) := do
-  let r ← kernelNormalize (← mkAppM ``Search.chaseByPosition? #[refs, ctx, F, slot])
+(`Search.chaseByPosition?`, decided by the kernel's evaluation). -/
+private def chaseByPositionE (registry ctx F slot : Expr) : MetaM (Option Expr) := do
+  let r ← kernelNormalize (← mkAppM ``Search.chaseByPosition? #[registry, ctx, F, slot])
   match_expr r with
   | Option.some _ r => return some r
   | _ => return none
 
 /-- Targeted `chase`: on the context fact named `f`, the move that solves it by position, as the
 search does (`chaseByPositionE`): a `KU` premise by the origin of its logging, any other premise of
-a node by its solution at an open position.  A fact that is no open premise of a node is chased
-by `producer`, or, when the occurrence picked is not the frontmost one of its pattern (the one
-`producer` takes), `producerAt` on it at its slot. -/
+a node by its solution at an open position.  Any other fact is an error, which says so and points
+to `steps?`. -/
 def chaseNamedCore (fStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax) :
     TacticM Unit := do
   let g ← getMainGoal
@@ -1690,16 +1689,13 @@ def chaseNamedCore (fStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax)
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
     let refsExpr ← noRefs registry
-    let facts ← ctxFacts ctx
-    let (F, slot) ← pickMatch "chase" fStx.getId idx? facts
-    let frontmost := match facts.find? (·.2.1 == F) with
-      | some (_, _, slot') => slot' == slot
-      | none => true
-    let rExpr ← match ← chaseByPositionE ctx refsExpr F slot with
-      | some r => pure r
-      | none =>
-          if frontmost then mkAppM ``Reduction.producer #[F]
-          else mkAppM ``Reduction.producerAt #[F, slot]
+    let (F, slot) ← pickMatch "chase" fStx.getId idx? (← ctxFacts ctx)
+    let some rExpr ← chaseByPositionE registry ctx F slot
+      | throwError "chase {fStx.getId}: nothing solves {F} at {slot} by position: `chase F` \
+          solves a `KU` premise of a step by the origin of its logging before the step, and any \
+          other premise of a step at an open position, by the step or the chain that supplies \
+          it; this occurrence is neither (its step may already have its supplier).  `steps?` \
+          lists the steps that apply here."
     replaceMainGoal (CaseOutcome.goals
       (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr
         (← stepData "chase" sig registry (← elabUsing sig refsStx?))))
@@ -2553,8 +2549,7 @@ syntax (name := rcloseStx) "rclose" (" using " term)? : tactic
 else take the first accepted move.  `chase F [n] [using S]` — find where the fact named `F`
 (the `n`-th such fact, when there are several) came from, by position, as the search does: a `KU`
 premise by the origin of its logging (`solveAction`), any other premise of a step by its solution
-(`solvePremise`).  A fact that is no open premise of a step, by `producer` (`producerAt` for an
-occurrence of a pattern that is not its frontmost). -/
+(`solvePremise`).  A fact that is neither is an error. -/
 syntax (name := chaseStx)
   "chase" (ppSpace colGt ident (ppSpace colGt num)?)? (" using " term)? : tactic
 
