@@ -8,8 +8,8 @@ import Tamalean.Engine.Proof.Matching.Unify
 /-!
 # The carrier gate
 
-The refutation checker's case splits over producers and emitters (`SourceSets`,
-`RefutationChecker`, `LineageCheck`, `ConsumeBridge`) compare a query pattern with the
+The refutation checker's case splits over producers and emitters (`RefutationChecker`,
+`LineageCheck`, `ConsumeBridge`) compare a query pattern with the
 registry's rule patterns syntactically.  That is complete only when a step's stored
 (normalized) instance and the pattern's plain instance agree.  This module defines the gates
 that decide when they do (`certActionGate`, `certFactGate`); `CertCheckSound.lean` proves what

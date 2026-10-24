@@ -60,7 +60,6 @@ import Tamalean.Engine.Proof.Sources.GraphSources
 import Tamalean.Engine.Proof.Sources.GraphSourceCases
 import Tamalean.Engine.Proof.Sources.KeyedMoves
 import Tamalean.Engine.Proof.Sources.SourceCases
-import Tamalean.Engine.Proof.Sources.SourceSets
 import Tamalean.Engine.Proof.Sources.TheoryExtraction
 import Tamalean.Engine.Proof.Uniqueness.LineageCheck
 import Tamalean.Engine.Proof.Uniqueness.LinearCollision

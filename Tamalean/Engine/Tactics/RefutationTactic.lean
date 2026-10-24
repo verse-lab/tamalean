@@ -26,9 +26,8 @@ It is built **MetaM-native**: the seed `Ctx`, the `iv : TimeValuation`, the `Ctx
 wrapper are all constructed as `Expr`s and `assign`ed (`reflectSeed`).  The only localized tactic
 is `proveEvalEq`, a `simp` sub-lemma for each `pat.eval qv = <observed>` equation.
 
-The source refinements the checker and the search take are none (`noRefs`): the tactics read the
-registry's graph sources and source table, and the handwritten graph sources of a `using` clause
-in front of them (`RefutationInteractive.lean`).
+The checker and the search read the registry's graph sources and source table, and the
+handwritten graph sources of a `using` clause in front of them (`RefutationInteractive.lean`).
 
 The plan-term reflection helpers (`collectObsPatterns`/`buildReplayQv`/`collectActionBinds`/
 `rewriteWith`/`getListExprs`) read the observation patterns of a plan written by hand, so that the
@@ -1168,7 +1167,7 @@ def nonRedundantHyp? (fvars : Array FVarId) : MetaM (Option (Expr × FVarId)) :=
 
 /-- An instance of the certificate class `cls` for `e`, or for `e` with its head unfolded: a
 certificate instance names the data it certifies (a model's list of sources, a lemma's
-constructor), while the tactics may hold the data under another name (`DefaultSources.sources`
+constructor), while the tactics may hold the data under another name (`DefaultGraphSources.sources`
 names its instance's list, a constant names its value).  Each round unfolds the head of `e` once
 (a class projection of an instance, else a definition), at most `fuel` times.  `pre` are the
 arguments the class takes before `e` (the traces a certificate over a set of traces is
@@ -1186,33 +1185,6 @@ partial def appendParts (e : Expr) : Array Expr :=
   if e.isAppOfArity ``HAppend.hAppend 6 then
     appendParts e.getAppArgs[4]! ++ appendParts e.getAppArgs[5]!
   else #[e]
-
-/-- **The certificate of the source refinements `refs` over every trace**, a proof of
-`∀ r ∈ refs, r.Sound`: the hypothesis the soundness theorems of the checker over every trace
-take.  It is found as an instance of `CertifiedSources` (`findCertificate`), which the empty list
-the tactics pass has. -/
-def sourcesCertificate (refsExpr : Expr) : MetaM Expr := do
-  if let some inst ← findCertificate `Tamalean.Core.CertifiedSources refsExpr then
-    return ← mkAppOptM `Tamalean.Core.CertifiedSources.sound
-      #[none, none, some refsExpr, some inst]
-  throwError "no certificate for the source refinements{indentExpr refsExpr}"
-
-/-- **The certificate of the source refinements `refs` over the traces the criteria `R` keep**, a
-proof of `∀ r ∈ refs, r.SoundOn R.NonRedundant`: the hypothesis the soundness theorems of the
-checker over non-redundant traces take, from the certificate over every trace
-(`CertifiedSources.soundOn`). -/
-def sourcesCertificateOn (R refsExpr : Expr) : MetaM Expr := do
-  let NR ← mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
-  if let some inst ← findCertificate `Tamalean.Core.CertifiedSources refsExpr then
-    return ← mkAppOptM `Tamalean.Core.CertifiedSources.soundOn
-      #[none, none, some NR, some refsExpr, some inst]
-  throwError "no certificate for the source refinements{indentExpr refsExpr}"
-
-/-- **The source refinements the tactics pass to the checker and the search**: none.  A tactic
-reads the registry's graph sources and source table, and the handwritten graph sources of a
-`using` clause in front of them (`RefutationInteractive.lean`). -/
-def noRefs (registry : Expr) : MetaM Expr := do
-  return mkApp (mkConst ``List.nil [0]) (← mkAppM ``SourceRefinement #[registry])
 
 /-- An entered goal, reflected into its seed context. -/
 structure ReflectedSeed where

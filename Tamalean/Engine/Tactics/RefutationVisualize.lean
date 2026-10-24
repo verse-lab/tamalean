@@ -213,9 +213,9 @@ text can be pasted (or clicked, via `steps?`) verbatim. -/
 /-- Tamarin's applicable-steps list at `ctx`: every accepted move, in the order
 the automation tries them.  The head entry is what bare `chase` (and the
 synthesizer) would apply; unnamed head moves are labelled `chase` itself. -/
-def nextSteps (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+def nextSteps (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) : List (String × String) :=
-  match (Search.acceptedMoves registry refs D ctx {} (Supply.ofCtx ctx)).map (renderStep ctx) with
+  match (Search.acceptedMoves registry D ctx {} (Supply.ofCtx ctx)).map (renderStep ctx) with
   | [] => []
   | (t, d) :: rest => (if t.isEmpty then "chase" else t, d) :: rest
 
@@ -237,21 +237,21 @@ private def renderStepsText (steps : List (String × String)) (deadEnd : Option 
 
 /-- The full Tamarin-style panel for a context: dependency graph plus the
 applicable-steps list, as `(plain text, SVG)`. -/
-def renderPanel (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+def renderPanel (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) : String × String :=
   let g := buildGraph ctx
-  let steps := nextSteps registry refs D ctx
-  let deadEnd := if steps.isEmpty then Search.nodeDeadEnd? registry refs D ctx else none
+  let steps := nextSteps registry D ctx
+  let deadEnd := if steps.isEmpty then Search.nodeDeadEnd? registry D ctx else none
   (renderText g ++ renderStepsText steps deadEnd, renderSvg g (some steps))
 
 /-- Everything the widget layer needs, in one compiled evaluation: the plain-text
 panel, the graph SVG *without* the steps block (the infoview renders those as
 clickable links instead), and the steps themselves. -/
-def renderForWidget (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+def renderForWidget (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) : String × String × List (String × String) :=
   let g := buildGraph ctx
-  let steps := nextSteps registry refs D ctx
-  let deadEnd := if steps.isEmpty then Search.nodeDeadEnd? registry refs D ctx else none
+  let steps := nextSteps registry D ctx
+  let deadEnd := if steps.isEmpty then Search.nodeDeadEnd? registry D ctx else none
   (renderText g ++ renderStepsText steps deadEnd, renderSvg g none, steps)
 
 end Tamalean.Core.Refutation.Interactive.Visualize
@@ -298,25 +298,24 @@ every accepted move, in the order the automation tries them (bare `chase`
 applies the first).  Each named step is offered as a clickable "try this"
 suggestion that replaces the `steps?` call; unnamed entries are the ones a
 bare `chase` (head position) or `saturate` performs. -/
-def stepsCore (refsStx? : Option Syntax) : TacticM Unit := do
+def stepsCore (usingStx? : Option Syntax) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, _dt, ctx) ← parseInteractiveGoal g
     guardClosed "steps?" "context" ctx
     guardClosed "steps?" "registry" registry
-    let refsExpr ← Checker.noRefs registry
-    let using? ← elabUsing sig refsStx?
+    let using? ← elabUsing sig usingStx?
     if let some U := using? then guardClosed "steps?" "graph-source list" U
     -- suggestions must run under the sources this listing was computed with:
     -- carry an explicit `using` clause along when one was given
     let usingSuffix :=
-      match refsStx? >>= fun s => s.reprint with
+      match usingStx? >>= fun s => s.reprint with
       | some s => s!" using {s.trimAscii}"
       | none => ""
     let D := (← stepData "steps?" sig registry using?).D
-    let steps ← evalSteps (← mkAppM ``Visualize.nextSteps #[registry, refsExpr, D, ctx])
+    let steps ← evalSteps (← mkAppM ``Visualize.nextSteps #[registry, D, ctx])
     if steps.isEmpty then
-      let deadEnd ← evalDeadEnd (← mkAppM ``Search.nodeDeadEnd? #[registry, refsExpr, D, ctx])
+      let deadEnd ← evalDeadEnd (← mkAppM ``Search.nodeDeadEnd? #[registry, D, ctx])
       logInfo m!"no applicable steps — the search is stuck here; inspect the context \
         with `visualize`, or close the leaf in Lean's context (`grind_leaf`, or `realize` \
         and by hand)\
@@ -346,7 +345,7 @@ named step offered as a "try this" suggestion. -/
 syntax (name := stepsStx) "steps?" (" using " term)? : tactic
 
 elab_rules : tactic
-  | `(tactic| steps? $[using $refs]?) => stepsCore (refs.map (·.raw))
+  | `(tactic| steps? $[using $srcs]?) => stepsCore (srcs.map (·.raw))
 
 -- `steps?` is display-only by design.  The engine imports no Mathlib, so the root of the proof
 -- library, `Tamalean/Core.lean`, exempts it from Mathlib's unused-tactic linter.
@@ -410,12 +409,10 @@ private def renderGoal? (goals : Array Lean.Widget.InteractiveGoal) :
       if let some hit := (← panelCache.get)[key]? then
         return some (.ok hit)
       try
-        let refs := mkApp (mkConst ``List.nil [0])
-          (← Lean.Meta.mkAppM ``SourceRefinement #[registry])
         -- the applicable-steps search is the same computation `chase` runs; a
         -- display panel must not be cut short by the default heartbeat budget
         let (_txt, svg, steps) ← Refutation.Checker.unlimited <|
-          evalWidgetData (← Lean.Meta.mkAppM ``Visualize.renderForWidget #[registry, refs, D, ctx])
+          evalWidgetData (← Lean.Meta.mkAppM ``Visualize.renderForWidget #[registry, D, ctx])
         panelCache.modify fun c => (if c.size > 128 then {} else c).insert key (svg, steps)
         return some (.ok (svg, steps))
       catch e =>
@@ -560,14 +557,13 @@ one-shot form of `tamarin_panel`, which shows the same panel for every goal
 without any tactic call.  A plain-text rendering is logged alongside, so the
 picture is also available outside the interactive infoview.  Display only: the
 goal is left untouched. -/
-def visualizeCore (refsStx? : Option Syntax) : TacticM Unit := do
+def visualizeCore (usingStx? : Option Syntax) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, _dt, ctx) ← parseInteractiveGoal g
     guardClosed "visualize" "context" ctx
     guardClosed "visualize" "registry" registry
-    let refsExpr ← Checker.noRefs registry
-    let using? ← elabUsing sig refsStx?
+    let using? ← elabUsing sig usingStx?
     if let some U := using? then guardClosed "visualize" "graph-source list" U
     -- the live panel: rendered by the language server, links and all.  Skip it
     -- when `tamarin_panel` already shows the same panel for every goal, so the
@@ -579,7 +575,7 @@ def visualizeCore (refsStx? : Option Syntax) : TacticM Unit := do
         (← getRef)
     -- the static rendering, for plain message views (CI logs, `#print`-style output)
     let (txt, svg) ←
-      evalStringPair (← mkAppM ``Visualize.renderPanel #[registry, refsExpr,
+      evalStringPair (← mkAppM ``Visualize.renderPanel #[registry,
         (← stepData "visualize" sig registry using?).D, ctx])
     -- debugging hook: dump the SVG next to the infoview rendering (best-effort)
     if let some path ← IO.getEnv "TAMALEAN_VIZ_DUMP" then
@@ -594,7 +590,7 @@ for the current leaf, anchored at this tactic. -/
 syntax (name := visualizeStx) "visualize" (" using " term)? : tactic
 
 elab_rules : tactic
-  | `(tactic| visualize $[using $refs]?) => visualizeCore (refs.map (·.raw))
+  | `(tactic| visualize $[using $srcs]?) => visualizeCore (srcs.map (·.raw))
 
 -- `visualize` is display-only by design (see `steps?` on Mathlib's unused-tactic linter).
 

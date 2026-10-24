@@ -249,12 +249,11 @@ Every such move costs fuel (`Memo.freeStep`; an instance costs fuel after the fi
 `freeSaturation` saturation steps of its path), so a path that keeps taking these moves ends when
 its fuel does. -/
 def backstopMoves (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (memo : Memo Sig) (next : Supply)
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
     (accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))) :
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
   match (saturationStep? registry ctx memo next (chainBound := false)).bind fun r =>
-      (prunedCases registry refs next ctx r).map fun ctxs => (r, ctxs) with
+      (prunedCases registry next ctx r).map fun ctxs => (r, ctxs) with
   | some m => [m]
   | none =>
   match (chainMoves registry ctx (backstops := false)).filterMap accept with
@@ -291,15 +290,14 @@ these moves only where it accepts no other move, so a move it accepts here is a 
 bounds.  Every chase costs fuel (`Memo.freeStep`), so a path that keeps chasing
 past the bounds ends when its fuel does. -/
 def deferredMoves (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (memo : Memo Sig) (next : Supply)
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
     (accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))) :
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
   match (producerMoves registry D ctx memo (bounded := false)).filterMap accept with
   | [] =>
       match (rawAttackerMoves registry D ctx memo next (bounded := false)).filterMap accept with
       -- the moves the loop backstops deferred, last
-      | [] => backstopMoves registry refs D ctx memo next accept
+      | [] => backstopMoves registry D ctx memo next accept
       | ms => ms
   | ms => ms
 
@@ -319,17 +317,17 @@ def progresses (ctx : Ctx Sig) (cases : List (Supply × Ctx Sig)) (rc : Ctx Sig 
 /-- The cases of the eager collision move `r` at `ctx`, when the search takes it: the checker
 accepts it, and it adds a constraint the context does not hold.  A restating `splitEq` is taken
 only when its case `?a ≠ ?b` closes at once. -/
-def collisionCases (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+def collisionCases (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig)
     (rc : Ctx Sig := readCtx ctx) : Option (List (Supply × Ctx Sig)) :=
   let closes := match r with
     | .splitEq _ _ =>
-        match checkReductionFrom registry refs next ctx r with
+        match checkReductionFrom registry next ctx r with
         | some [_, distinct] => leafCloses registry distinct.2
         | _ => false
     | _ => true
   if !closes then none else
-  match prunedCasesR registry refs D next ctx r with
+  match prunedCasesR registry D next ctx r with
   | some [] => some []
   | some cases => if progresses ctx cases rc then some cases else none
   | none => none
@@ -337,10 +335,10 @@ def collisionCases (registry : GRuleRegistry Sig) (refs : List (SourceRefinement
 /-- Apply each (single-case) move once, in order, keeping those the checker
 accepts with progress.  Returns the final context, with its supply, and the applied moves. -/
 def applyPhase (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (node : Supply × Ctx Sig)
+    (node : Supply × Ctx Sig)
     (moves : List (Reduction Sig)) : (Supply × Ctx Sig) × List (Reduction Sig) :=
   moves.foldl (init := (node, [])) fun (cur, acc) r =>
-    match checkReductionFrom registry refs cur.1 cur.2 r with
+    match checkReductionFrom registry cur.1 cur.2 r with
     | some [c] => if progresses cur.2 [c] then (c, acc ++ [r]) else (cur, acc)
     | _ => (cur, acc)
 
@@ -350,15 +348,14 @@ Running(?0,?1)` needs the once-rewritten observation as the next round's
 candidate.  Termination is structural (`fuel`); the rewrites themselves are
 oriented toward strictly lower metavariable ids, so a small fuel suffices. -/
 def applyPhaseIter (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry))
     (gen : Ctx Sig → List (Reduction Sig)) :
     Nat → Supply × Ctx Sig → (Supply × Ctx Sig) × List (Reduction Sig)
   | 0, node => (node, [])
   | fuel + 1, node =>
-      match applyPhase registry refs node (gen node.2) with
+      match applyPhase registry node (gen node.2) with
       | (c, []) => (c, [])
       | (c, ms) =>
-          let (c', ms') := applyPhaseIter registry refs gen fuel c
+          let (c', ms') := applyPhaseIter registry gen fuel c
           (c', ms ++ ms')
 
 /-! The closing-suffix pipeline: a reveal-escape chase followed by three
@@ -386,12 +383,11 @@ stopping at the first context the leaf closer discharges.  If the syntactic clos
 discharges it, branch pruning drops it and that reduce node carries **no** sub-plan (the
 checker infers the closure); otherwise it carries one explicit `.close` leaf.
 Kernel-reducible (structural). -/
-def buildSuffixChain (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) :
+def buildSuffixChain (registry : GRuleRegistry Sig) :
     Supply → Ctx Sig → List (Reduction Sig) → Option (Plan Sig)
   | _, _, [] => none
   | next, ctx, r :: rest =>
-    match checkReductionFrom registry refs next ctx r with
+    match checkReductionFrom registry next ctx r with
     | some [c] =>
         -- the leaf test first, and the pruning closer only on a branch it closes: the pruning
         -- closer is the leaf test's first disjunct, which every step of the chain would
@@ -400,7 +396,7 @@ def buildSuffixChain (registry : GRuleRegistry Sig)
         -- the full leaf closer discharges keeps an explicit leaf
         if leafCloses registry c.2 then
           if prunedCase registry c.2 then some (.reduce r []) else some (.reduce r [.close .contra])
-        else (buildSuffixChain registry refs c.1 c.2 rest).map (fun p => .reduce r [p])
+        else (buildSuffixChain registry c.1 c.2 rest).map (fun p => .reduce r [p])
     | _ => none
 
 /-- The ranked chase moves at `ctx`, whose supply is `next`: those `checkReductionFrom` admits
@@ -421,8 +417,7 @@ only when none of those is, the chases that `chaseBound` deferred (`deferredMove
 none of those is either, and the moves that the loop backstops deferred (`backstopMoves`) last: a
 search that succeeds without them takes the moves it took before them. -/
 def rankedMoves (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) :
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) :
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
   -- a definition of the context, substituted, first and alone: Tamarin's simplifier applies the
   -- substitution of its equation store before anything else
@@ -439,7 +434,7 @@ def rankedMoves (registry : GRuleRegistry Sig)
   -- collisions of fresh values next, and alone: Tamarin's simplifier merges the steps that
   -- take one fresh name before every proof step
   let collided := (collisionMoves registry ctx next D.eagerSubstitution).findSome? fun r =>
-    (collisionCases registry refs D next ctx r rc).map fun ctxs => [(r, ctxs)]
+    (collisionCases registry D next ctx r rc).map fun ctxs => [(r, ctxs)]
   match collided with
   | some m => m
   | none =>
@@ -447,7 +442,7 @@ def rankedMoves (registry : GRuleRegistry Sig)
   -- orders deconstruction before construction in its simplifier, and splits a pair's `KU` as
   -- soon as it appears
   let eager := (eagerMoves registry D ctx).findSome? fun r =>
-    match prunedCasesR registry refs D next ctx r with
+    match prunedCasesR registry D next ctx r with
     | some [] => some [(r, [])]
     | some ctxs => if progresses ctx ctxs rc then some [(r, ctxs)] else none
     | none => none
@@ -456,7 +451,7 @@ def rankedMoves (registry : GRuleRegistry Sig)
   | none =>
   -- the goal's equations first, and alone: Tamarin solves them before any goal
   let solved := (equationMoves registry ctx).findSome? fun r =>
-    match prunedCases registry refs next ctx r with
+    match prunedCases registry next ctx r with
     | some [] => some [(r, [])]
     | some ctxs => if progresses ctx ctxs rc then some [(r, ctxs)] else none
     | none => none
@@ -465,14 +460,14 @@ def rankedMoves (registry : GRuleRegistry Sig)
   | none =>
   -- a matching universal first, and alone: instantiation does not branch (Tamarin's simplifier)
   let saturated := (saturationStep? registry ctx memo next).bind fun r =>
-    (prunedCases registry refs next ctx r).map fun ctxs => [(r, ctxs)]
+    (prunedCases registry next ctx r).map fun ctxs => [(r, ctxs)]
   match saturated with
   | some m => m
   | none =>
   -- the cases with the criteria's data, whose source table `solveAction` reads; the moves here
   -- are none the criteria's evidence alone allows, which come first (`eagerMoves`)
   let accept := fun r =>
-    match prunedCasesR registry refs D next ctx r with
+    match prunedCasesR registry D next ctx r with
     | some [] => some (r, [])   -- every branch closes syntactically: an immediate win
     | some ctxs => if progresses ctx ctxs rc then some (r, ctxs) else none
     | none => none
@@ -498,7 +493,7 @@ def rankedMoves (registry : GRuleRegistry Sig)
         | [] =>
             -- a term whose normal form a sort or a normal-form condition asks for, evaluated
             -- by the variants of its symbol, alone (its case replaces what asks)
-            match evaluationMove? registry refs ctx next with
+            match evaluationMove? registry ctx next with
             | some m => [m]
             | none =>
             -- what a leaf with no other move still lacks to be a trace
@@ -507,7 +502,7 @@ def rankedMoves (registry : GRuleRegistry Sig)
                 -- an attacker fact no source abstracts, by the rules and by chains
                 match (rawAttackerMoves registry D ctx memo next).filterMap accept with
                 -- the chases the bounds deferred, and last those the backstops deferred
-                | [] => deferredMoves registry refs D ctx memo next accept
+                | [] => deferredMoves registry D ctx memo next accept
                 | ms => ms
             | ms => ms
         | ms => ms
@@ -519,10 +514,9 @@ def rankedMoves (registry : GRuleRegistry Sig)
 already (`saturationMove?`, `normalizationMove?`), so the filter drops nothing they propose; it is
 what the completeness statements read (`Search.SearchReachable.reached`). -/
 def acceptedMoves (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) :
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) :
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
-  (rankedMoves registry refs D ctx memo next).filter (·.1.dataChecked)
+  (rankedMoves registry D ctx memo next).filter (·.1.dataChecked)
 
 /-- Fold sibling branch results (AND): all must succeed; otherwise the open leaves of every
 branch that fails, with the step `r` taken at `ctx`, whose supply is `next` (with `n` cases),
@@ -602,10 +596,10 @@ def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Si
 records (`Memo.update`), and the run of steps that cost no fuel, which the move extends where it
 costs none and ends where it costs some (`Memo.freeStep`).  The search takes it, and so does
 `SearchReachable`. -/
-def Memo.step (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+def Memo.step (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) (next : Supply) :
     Memo Sig :=
-  { Memo.update registry refs D ctx memo r next with
+  { Memo.update registry D ctx memo r next with
     freeRun := if memo.freeStep registry ctx r then memo.freeRun + 1 else 0 }
 
 /-- **The fuel left after a step**: all of it after one that costs none (`free`), one less after
@@ -620,11 +614,11 @@ def fuelAfter (free : Bool) (fuel : Nat) : Option Nat :=
 /-- **Each step of the search goes down**, in its fuel, and else in what is left of its run of
 steps that cost no fuel (`freeRunBound`): the measure the search is a total function by, the
 first two of four (the drivers order a step's cases by the last two). -/
-theorem Memo.step_lt {registry : GRuleRegistry Sig} {refs : List (SourceRefinement registry)}
+theorem Memo.step_lt {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {r : Reduction Sig} {next : Supply} {fuel fuel' : Nat}
     (h : fuelAfter (memo.freeStep registry ctx r) fuel = some fuel') (c c' d d' : Nat) :
     Prod.Lex (· < ·) (Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·)))
-      (fuel', freeRunBound - (Memo.step registry refs D ctx memo r next).freeRun, c', d')
+      (fuel', freeRunBound - (Memo.step registry D ctx memo r next).freeRun, c', d')
       (fuel, freeRunBound - memo.freeRun, c, d) := by
   unfold fuelAfter at h
   cases hf : memo.freeStep registry ctx r with
@@ -753,13 +747,13 @@ and repeating it after each drop made the cost grow with every dropped step.
 (`goGreedyMin` applies `dropStep` at every node; a suffix chain is assembled by
 `buildSuffixChain` and needs this.) -/
 partial def minimizeChain (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig) :
+    (next : Supply) (ctx : Ctx Sig) :
     Plan Sig → Plan Sig
   | .reduce r [sub] =>
-      match prunedCases registry refs next ctx r with
+      match prunedCases registry next ctx r with
       | some [c] =>
-          let sub' := minimizeChain registry refs c.1 c.2 sub
-          if planChecks registry refs next ctx sub' then sub' else .reduce r [sub']
+          let sub' := minimizeChain registry c.1 c.2 sub
+          if planChecks registry next ctx sub' then sub' else .reduce r [sub']
       | _ => .reduce r [sub]
   | p => p
 
@@ -770,9 +764,9 @@ a prime (`Plan.dataUnprimed`) and have every application at its symbol's arity
 (`Plan.dataWellFormed`), as those of the moves the search takes do, the second where the
 context has no such name.  The test by which a minimised plan is kept (`tryCloseSuffixMin`,
 `dropStep`), so that the minimisation needs no proof. -/
-def planKept (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+def planKept (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (p : Plan Sig) : Bool :=
-  planChecksR registry refs D next ctx p && p.dataConstructorOnly && p.dataUnprimed &&
+  planChecksR registry D next ctx p && p.dataConstructorOnly && p.dataUnprimed &&
     p.dataWellFormed
 
 /-- **The plans the closing suffix proposes** at `ctx`, whose supply is `next`: none where it does
@@ -780,27 +774,26 @@ not close the leaf, the leaf closed where it closes without a move, and else the
 minimised (`minimizeChain`), and then as built.  Untrusted: `tryCloseSuffixMin` keeps the first
 the search keeps (`planKept`). -/
 def suffixCandidates (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig)
-    (substituted : Bool := false) : List (Plan Sig) :=
+    (next : Supply) (ctx : Ctx Sig) (substituted : Bool := false) : List (Plan Sig) :=
   -- the closing suffix is the same over every trace and over non-redundant traces
-  let (n0, ms0) := applyPhase registry refs (next, ctx)
+  let (n0, ms0) := applyPhase registry (next, ctx)
     (producerMoves registry {} ctx {})
-  let (n1a, ms1a) := applyPhase registry refs n0
+  let (n1a, ms1a) := applyPhase registry n0
     (freshUniqueMovesE registry n0.2 ++ chainUniqueMoves registry n0.2 n0.1
       ++ consumerCollideMoves registry n0.2 n0.1 substituted)
   -- steps the collisions identified are merged: their nodes are one instance
-  let (n1, ms1b) := applyPhase registry refs n1a (nodeEqMoves registry n1a.2)
+  let (n1, ms1b) := applyPhase registry n1a (nodeEqMoves registry n1a.2)
   let ms1 := ms1a ++ ms1b
-  let (n2, ms2) := applyPhaseIter registry refs decomposeTermEqMoves 4 n1
+  let (n2, ms2) := applyPhaseIter registry decomposeTermEqMoves 4 n1
   -- under a carrier with equations the leaf closers compare actions after substituting the
   -- definitions, so renaming observations along equations adds nothing
   let (n3, ms3) := if registry.theory.constructorStructural
-    then applyPhaseIter registry refs rewriteObservedMoves 4 n2 else (n2, [])
+    then applyPhaseIter registry rewriteObservedMoves 4 n2 else (n2, [])
   if leafCloses registry n3.2 then
     let ms := ms0 ++ ms1 ++ ms2 ++ ms3
     if ms.isEmpty then [.close .contra]
-    else match buildSuffixChain registry refs next ctx ms with
-      | some chain => [minimizeChain registry refs next ctx chain, chain]
+    else match buildSuffixChain registry next ctx ms with
+      | some chain => [minimizeChain registry next ctx chain, chain]
       | none => []
   else []
 
@@ -829,10 +822,9 @@ an irreducible application of its symbol, or one up to the arrangement of AC fac
 context equates with a term of another head (`Checker.irreducibleHead`): a `ku_inv` or a `ku_mult`
 node that would conclude `KU(exp(?0, ?1))`, say. -/
 def constructionNormalCandidates (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
-    (ctx : Ctx Sig) : List (Plan Sig) :=
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : List (Plan Sig) :=
   (constructionNormalMoves registry D ctx).filterMap fun r =>
-    match checkReductionFromR registry refs D next ctx r with
+    match checkReductionFromR registry D next ctx r with
     | some [c] => if leafCloses registry c.2 then some (.reduce r [.close .contra]) else none
     | _ => none
 
@@ -846,20 +838,19 @@ proof, and stays untrusted: a minimised chain the test refuses gives way to the 
 and the plan is one the test accepts by construction (`tryCloseSuffixMin_kept`).  `D` also says
 whether the context's definitions are substituted (`CriteriaData.eagerSubstitution`). -/
 def tryCloseSuffixMin (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
-    (ctx : Ctx Sig) : Option (Plan Sig) :=
-  match (suffixCandidates registry refs next ctx D.eagerSubstitution).find?
-      (planKept registry refs D next ctx) with
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Option (Plan Sig) :=
+  match (suffixCandidates registry next ctx D.eagerSubstitution).find?
+      (planKept registry D next ctx) with
   | some p => some p
-  | none => (constructionNormalCandidates registry refs D next ctx).find?
-      (planKept registry refs D next ctx)
+  | none => (constructionNormalCandidates registry D next ctx).find?
+      (planKept registry D next ctx)
 
 /-- **The closing suffix's plan is one the checker accepts** at the context, over the traces the
 criteria keep, and its steps' data apply no destructor: it is chosen by that test. -/
 theorem tryCloseSuffixMin_kept {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
-    {ctx : Ctx Sig} {p : Plan Sig} (h : tryCloseSuffixMin registry refs D next ctx = some p) :
-    planKept registry refs D next ctx p = true := by
+    {D : CriteriaData Sig} {next : Supply}
+    {ctx : Ctx Sig} {p : Plan Sig} (h : tryCloseSuffixMin registry D next ctx = some p) :
+    planKept registry D next ctx p = true := by
   unfold tryCloseSuffixMin at h
   split at h
   · rename_i q hq
@@ -946,12 +937,12 @@ not close: the plan needs the substitution.  A plan that checks at `ctx` as it i
 as it is.  Below a substitution `substitute y u` that the plan keeps, `t` is spelled with `?y`
 replaced too. -/
 partial def respell (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (x : TermMetaId)
+    (D : CriteriaData Sig) (x : TermMetaId)
     (t : Sig.GTermPattern) (next : Supply) (ctx : Ctx Sig) : Plan Sig → Option (Plan Sig)
   | .close c => if leafCloses registry ctx || patternCloses D ctx then some (.close c) else none
   | .reduce r cases =>
       let attempt := fun (r : Reduction Sig) =>
-        match prunedCasesR registry refs D next ctx r with
+        match prunedCasesR registry D next ctx r with
         | some ctxs => if ctxs.length == cases.length then some (r, ctxs) else none
         | none => none
       match (attempt r).orElse fun _ => attempt (respellReduction x t r) with
@@ -960,16 +951,15 @@ partial def respell (registry : GRuleRegistry Sig) [RegistryEvidence registry]
           let t' := match r' with
             | .substitute y u => t.subst (substAt y u)
             | _ => t
-          (respellList registry refs D x t' ctxs cases).map (.reduce r' ·)
+          (respellList registry D x t' ctxs cases).map (.reduce r' ·)
 /-- Companion of `respell`. -/
 partial def respellList (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (x : TermMetaId)
-    (t : Sig.GTermPattern) :
+    (D : CriteriaData Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
     List (Supply × Ctx Sig) → List (Plan Sig) → Option (List (Plan Sig))
   | [], [] => some []
   | c :: ctxs, plan :: plans =>
-      match respell registry refs D x t c.1 c.2 plan with
-      | some p => (respellList registry refs D x t ctxs plans).map (p :: ·)
+      match respell registry D x t c.1 c.2 plan with
+      | some p => (respellList registry D x t ctxs plans).map (p :: ·)
       | none => none
   | _, _ => none
 end
@@ -986,15 +976,14 @@ plan is kept only where the same test accepts it at `ctx`, its steps' data apply
 (`planKept`): so every plan `dropStep` returns in place of its argument is one that test accepts,
 and the minimisation, `respell` too, stays untrusted. -/
 def dropStep (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
-    (ctx : Ctx Sig) : Plan Sig → Plan Sig
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Plan Sig → Plan Sig
   -- a substitution is dropped when the plan below it checks without it, its steps spelled as
   -- before the substitution where they have to be (`respell`)
   | .reduce (.substitute x t) [sub] =>
-      ((respell registry refs D x t next ctx sub).filter (planKept registry refs D next ctx)).getD
+      ((respell registry D x t next ctx sub).filter (planKept registry D next ctx)).getD
         (.reduce (.substitute x t) [sub])
   | .reduce r [sub] =>
-      if planChecksR registry refs D next ctx sub then sub else .reduce r [sub]
+      if planChecksR registry D next ctx sub then sub else .reduce r [sub]
   | p => p
 
 /-- The number of open leaves that one subtree below an attacker move by the rules or a chain may
@@ -1056,29 +1045,29 @@ pattern of the criteria (`patternCloses`), and else by the closing suffix (`tryC
 or it takes the first move `acceptedMoves` offers; or it has none.  One function for the search
 (`goGreedyBudget`) and for its model (`SearchReachable`, `searchStep_eq_move`): the model takes
 the same steps. -/
-def searchStep (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+def searchStep (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) : SearchStep Sig :=
   -- the leaf closer reads the expansion, which it computes, and the nodes; a pattern is given
   -- the context, with its nodes
   if leafCloses registry ctx || patternCloses D ctx then .closes (.close .contra)
-  else match tryCloseSuffixMin registry refs D next ctx with
+  else match tryCloseSuffixMin registry D next ctx with
     | some suffix => .closes suffix
     | none =>
-      match acceptedMoves registry refs D ctx memo next with
+      match acceptedMoves registry D ctx memo next with
       | [] => .stuck
       | (r, cases) :: _ => .move r cases
 
 /-- **What a step's cases give it**: the plan of the move `r` at `ctx`, whose supply is `next`,
 with the `n` plans of its cases, minimal (`dropStep`); or the open leaves of the cases that fail,
 each with the step on its path (`combineBranches`); or none, where a case was not explored. -/
-def stepResult (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+def stepResult (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) (n : Nat)
     (results : List (Except (List (OpenLeaf Sig)) (Plan Sig))) :
     Except (List (OpenLeaf Sig)) (Plan Sig) :=
   match combineBranches next ctx r n 0 results with
   | .error ls => .error ls
   | .ok subs =>
-      if subs.length == n then .ok (dropStep registry refs D next ctx (.reduce r subs))
+      if subs.length == n then .ok (dropStep registry D next ctx (.reduce r subs))
       else .error []
 
 mutual
@@ -1102,10 +1091,10 @@ Returns what is left of the budget.
 The search is a total function: each step goes down in its fuel, and else in what is left of its
 run of steps that cost none (`Memo.step_lt`). -/
 def goGreedyBudget (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (budget : Option Nat)
+    (D : CriteriaData Sig) (budget : Option Nat)
     (fuel : Nat) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) :
     Except (List (OpenLeaf Sig)) (Plan Sig) × Option Nat :=
-  match searchStep registry refs D next ctx memo with
+  match searchStep registry D next ctx memo with
   | .closes plan => (.ok plan, budget)
   | .stuck => (.error [{ next, ctx, memo, fuelOut := false }], budget.map (· - 1))
   | .move r cases =>
@@ -1122,9 +1111,9 @@ def goGreedyBudget (registry : GRuleRegistry Sig)
           let inner := if budget.isNone && rawMove registry D ctx next r
             then some rawLeafBound
             else budget
-          let res := goGreedyCases registry refs D inner fuel'
-            (Memo.step registry refs D ctx memo r next) cases
-          (stepResult registry refs D next ctx r cases.length res.1,
+          let res := goGreedyCases registry D inner fuel'
+            (Memo.step registry D ctx memo r next) cases
+          (stepResult registry D next ctx r cases.length res.1,
             -- a budget this step opened is its cases' alone
             if budget.isNone then none else res.2)
 termination_by (fuel, freeRunBound - memo.freeRun, 0, 0)
@@ -1134,13 +1123,12 @@ decreasing_by exact Memo.step_lt h _ _ _ _
 `goGreedyBudget`.  Once the budget is spent, it explores a case with no fuel (`caseFuel`), that is,
 by the steps that cost none.  Each case gets the step's bookkeeping `memo`. -/
 def goGreedyCases (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (budget : Option Nat)
-    (fuel : Nat) (memo : Memo Sig) :
+    (D : CriteriaData Sig) (budget : Option Nat) (fuel : Nat) (memo : Memo Sig) :
     List (Supply × Ctx Sig) → List (Except (List (OpenLeaf Sig)) (Plan Sig)) × Option Nat
   | [] => ([], budget)
   | c :: cs =>
-      let res := goGreedyBudget registry refs D budget (caseFuel budget fuel) c.1 c.2 memo
-      let rest := goGreedyCases registry refs D res.2 fuel memo cs
+      let res := goGreedyBudget registry D budget (caseFuel budget fuel) c.1 c.2 memo
+      let rest := goGreedyCases registry D res.2 fuel memo cs
       (res.1 :: rest.1, rest.2)
 termination_by cs => (fuel, freeRunBound - memo.freeRun, 1, cs.length)
 decreasing_by
@@ -1151,9 +1139,9 @@ end
 /-- **The greedy search `certify` runs** (`synthPlanE`): `goGreedyBudget` with no budget, which
 it opens below an attacker move by the rules or a chain. -/
 def goGreedyMin (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat) (next : Supply)
+    (D : CriteriaData Sig) (fuel : Nat) (next : Supply)
     (ctx : Ctx Sig) (memo : Memo Sig) : Except (List (OpenLeaf Sig)) (Plan Sig) :=
-  (goGreedyBudget registry refs D none fuel next ctx memo).1
+  (goGreedyBudget registry D none fuel next ctx memo).1
 
 /-- The plan `certify` and `certify_leaf` hand to the kernel: the one greedy search, from the empty
 memo and the context's ceilings, the supply the plan checker starts from (`checkLeafPlan`),
@@ -1164,23 +1152,20 @@ not close, the report names the most telling (`SearchGoals.pickFailure`), and no
 runs.  A lemma can cost plan size: every useful instance is taken, and one that the proof turns
 out not to need stays in the plan when later steps open what it added. -/
 def synthPlanE (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat)
-    (ctx : Ctx Sig) : Except (List (OpenLeaf Sig)) (Plan Sig) :=
-  goGreedyMin registry refs D fuel (Supply.ofCtx ctx) ctx {}
+    (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Except (List (OpenLeaf Sig)) (Plan Sig) :=
+  goGreedyMin registry D fuel (Supply.ofCtx ctx) ctx {}
 
 /-- `synthPlanE`'s plan, minimal and encoded. -/
 def synthPlanData (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat)
-    (ctx : Ctx Sig) : Option Checker.PlanD :=
-  match synthPlanE registry refs D fuel ctx with
+    (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Option Checker.PlanD :=
+  match synthPlanE registry D fuel ctx with
   | .ok plan => Checker.encodePlan registry plan
   | .error _ => none
 
 /-- The plan `synthPlanE` finds, if any. -/
 def synthPlan? (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat)
-    (ctx : Ctx Sig) : Option (Plan Sig) :=
-  (synthPlanE registry refs D fuel ctx).toOption
+    (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Option (Plan Sig) :=
+  (synthPlanE registry D fuel ctx).toOption
 
 /-! ## What the step tactics ask
 
@@ -1195,10 +1180,9 @@ in `SearchGoals` (`nodeStep`, `outlineData`, `certifyData`). -/
 /-- The plan that closes the leaf `ctx`, whose supply is `next`, at once, if there is one: the
 checker's leaf closer, or else the closing suffix, chosen with the criteria's data `D`. -/
 def closingPlan? (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
-    (ctx : Ctx Sig) : Option (Plan Sig) :=
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Option (Plan Sig) :=
   if leafCloses registry ctx then some (.close .contra)
-  else tryCloseSuffixMin registry refs D next ctx
+  else tryCloseSuffixMin registry D next ctx
 
 /-- A refutation whose stuck leaves stay open: what `refute` builds.  A subtree the search
 closes is one plan, which the kernel checks at once; the steps above an open leaf are taken one
@@ -1223,20 +1207,20 @@ move by the rules or a chain: once it is spent, a later case is left stuck, unex
 step tactics to continue from by hand.  Returns what is left of the budget.  Every node, the
 unexplored ones too, starts from its context's ceilings, as in `outline`. -/
 def outlineB (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (outer : Option Nat)
+    (D : CriteriaData Sig) (outer : Option Nat)
     (fuel : Nat) (ctx : Ctx Sig) (memo : Memo Sig) : Outline Sig × Option Nat :=
     let spend := outer.map (· - 1)
     let next := Supply.ofCtx ctx
-    match closingPlan? registry refs D.withoutPatterns next ctx with
+    match closingPlan? registry D.withoutPatterns next ctx with
     | some p => (.closed ctx p, outer)
     | none =>
-      match acceptedMoves registry refs D ctx memo next with
+      match acceptedMoves registry D ctx memo next with
       | [] => (.stuck { next, ctx, memo, fuelOut := false }, spend)
       | (r, cases) :: _ =>
         match _h : fuelAfter (memo.freeStep registry ctx r) fuel with
         | none => (.stuck { next, ctx, memo, fuelOut := true }, spend)
         | some fuel' =>
-        let memo' := Memo.step registry refs D ctx memo r next
+        let memo' := Memo.step registry D ctx memo r next
         let budget := if outer.isNone && rawMove registry D ctx next r then some rawLeafBound
           else outer
         let (subs, left) := cases.foldl
@@ -1247,7 +1231,7 @@ def outlineB (registry : GRuleRegistry Sig)
                                   fuelOut := false, unexplored := true }],
                 some 0)
           | b =>
-              let (o, b') := outlineB registry refs D b fuel' c.2 memo'
+              let (o, b') := outlineB registry D b fuel' c.2 memo'
               (acc.1 ++ [o], b')) ([], budget)
         -- a budget this step opened is its cases' alone
         let left := if outer.isNone then none else left
@@ -1255,10 +1239,10 @@ def outlineB (registry : GRuleRegistry Sig)
           cases.all fun c => c.1 == Supply.ofCtx c.2
         match plans with
         | some ps =>
-            (.closed ctx (dropStep registry refs D.withoutPatterns next ctx (.reduce r ps)), left)
+            (.closed ctx (dropStep registry D.withoutPatterns next ctx (.reduce r ps)), left)
         | none => (.step r subs, left)
 termination_by (fuel, freeRunBound - memo.freeRun, 0, 0)
-decreasing_by exact Memo.step_lt (refs := refs) (D := D) (next := next) _h _ _ _ _
+decreasing_by exact Memo.step_lt (D := D) (next := next) _h _ _ _ _
 
 /-- `goGreedyMin`, keeping the leaves it cannot close open instead of failing: a leaf where no
 move is accepted, or where the fuel runs out, is `stuck` (the path of an outline's leaf is the
@@ -1277,8 +1261,8 @@ becomes one plan only where each case's supply, as the plan checker will carry i
 ceilings, from which the case's plan was found: that is so unless the step dropped the last
 occurrence of a name.  Otherwise the node stays a step, and its cases are checked one by one. -/
 def outline (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
+    (D : CriteriaData Sig) :
     Nat → Ctx Sig → Memo Sig → Outline Sig
-  | fuel, ctx, memo => (outlineB registry refs D none fuel ctx memo).1
+  | fuel, ctx, memo => (outlineB registry D none fuel ctx memo).1
 
 end Tamalean.Core.Refutation.Search

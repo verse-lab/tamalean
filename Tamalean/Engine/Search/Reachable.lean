@@ -49,38 +49,37 @@ variable {Sig : GProtocolSignature}
 pattern of the criteria (`patternCloses`), or by the closing suffix (`tryCloseSuffixMin`), the
 three tests the search's step makes (`searchStep`), in this order, before it asks for a move.
 `next` is the supply of `ctx`. -/
-def searchCloses (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+def searchCloses (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Bool :=
   leafCloses registry ctx || patternCloses D ctx ||
-    (tryCloseSuffixMin registry refs D next ctx).isSome
+    (tryCloseSuffixMin registry D next ctx).isSome
 
-/-- **The leaves the search reaches from the context `ctx₀`**, with the sources `refs` and the
-criteria's data `D`: the root, with the ceilings of `ctx₀` for its supply, the empty
+/-- **The leaves the search reaches from the context `ctx₀`**, with the criteria's data `D`: the root, with the ceilings of `ctx₀` for its supply, the empty
 bookkeeping and no path, as `synthPlanE` starts; and every case of the move the search takes at
 a leaf it reaches and does not close at once (`searchCloses`), the head of `acceptedMoves`, with
 the case's supply, the bookkeeping updated by the move (`Memo.step`), and the path extended by
 the step, the index of the case and the number of cases, as `combineBranches` records them.  The
 fuel is not counted: a leaf is reached when some fuel reaches it.  An open leaf's `fuelOut` and
 `unexplored` say why the driver stopped there, and nothing below reads them. -/
-inductive SearchReachable (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+inductive SearchReachable (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx₀ : Ctx Sig) : OpenLeaf Sig → Prop where
   /-- The root: the context, its ceilings for its supply, the empty bookkeeping, no path. -/
-  | root : SearchReachable registry refs D ctx₀
+  | root : SearchReachable registry D ctx₀
       { next := Supply.ofCtx ctx₀, ctx := ctx₀, memo := {}, fuelOut := false }
   /-- The case `c`, the `k`-th, of the move `r` the search takes at the leaf `l`. -/
   | step {l : OpenLeaf Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} {k : Nat}
       {c : Supply × Ctx Sig} :
-      SearchReachable registry refs D ctx₀ l →
-      searchCloses registry refs D l.next l.ctx = false →
-      (acceptedMoves registry refs D l.ctx l.memo l.next).head? = some (r, cases) →
+      SearchReachable registry D ctx₀ l →
+      searchCloses registry D l.next l.ctx = false →
+      (acceptedMoves registry D l.ctx l.memo l.next).head? = some (r, cases) →
       cases[k]? = some c →
-      SearchReachable registry refs D ctx₀
+      SearchReachable registry D ctx₀
         { next := c.1, ctx := c.2,
-          memo := Memo.step registry refs D l.ctx l.memo r l.next,
+          memo := Memo.step registry D l.ctx l.memo r l.next,
           fuelOut := false, path := l.path ++ [⟨l.next, l.ctx, r, k, cases.length⟩] }
 
-/-- **The contexts the checker reaches from the seed `ctx₀`**, with the registry's evidence, the
-sources `refs` and the criteria's data `D` (the data of no criteria for a statement over every
+/-- **The contexts the checker reaches from the seed `ctx₀`**, with the registry's evidence and
+the criteria's data `D` (the data of no criteria for a statement over every
 trace): the seed, and every case of a reduction the plan checker accepts at a context it reaches
 (`checkReductionFromG`), in any order, whose data apply no destructor
 (`Reduction.dataConstructorOnly`: the bindings of an instance, the target of a rewriting), have
@@ -94,19 +93,19 @@ that has no graph source (`checkLeafPlanFrom_reached`), and a step tactic's case
 down from the root's ceilings.  A plan whose data fail one of these tests is checked, and sound,
 all the same: the completeness statements are not about its leaves. -/
 inductive Reached (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
+    (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
     Ctx Sig → Prop where
   /-- The seed. -/
-  | seed : Reached registry refs D ctx₀ ctx₀
+  | seed : Reached registry D ctx₀ ctx₀
   /-- A case of a reduction the checker accepts at a context reached, whose data apply no
   destructor, have no name with a prime and have every application at its arity, from a supply
   that bounds the context. -/
   | step {ctx : Ctx Sig} {next : Supply} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
       {c : Supply × Ctx Sig} :
-      Reached registry refs D ctx₀ ctx → r.dataConstructorOnly = true → r.dataUnprimed = true →
+      Reached registry D ctx₀ ctx → r.dataConstructorOnly = true → r.dataUnprimed = true →
       r.dataWellFormed = true → next.Bounds ctx →
-      checkReductionFromG registry refs D next ctx r = some cases → c ∈ cases →
-      Reached registry refs D ctx₀ c.2
+      checkReductionFromG registry D next ctx r = some cases → c ∈ cases →
+      Reached registry D ctx₀ c.2
 
 mutual
 /-- **The data of every reduction of the plan apply no destructor**
@@ -326,9 +325,8 @@ def _root_.Tamalean.Core.GRuleRegistry.sidesOnVariablesB (registry : GRuleRegist
 /-- **The registry has the attacker's rules the checker and the source cases build nodes of**:
 `fr` and `isend` (for an `Fr` and an `In` premise, `exploitPremises`), `irecv` (the first step of
 a chain, `stepRecord`) and `coerce` (`coerceAtSlot`); and also the construction rule `ku_f` of
-every constructor `f` (`AttackerRules.kuApplyRules`), whose node a source case records for the
-step that builds its fact (`FactSourceCase.built`).  Every registry the frontend builds has
-them. -/
+every constructor `f` (`AttackerRules.kuApplyRules`), whose node a graph source's case may
+record.  Every registry the frontend builds has them. -/
 def _root_.Tamalean.Core.GRuleRegistry.attackerRulesB (registry : GRuleRegistry Sig) : Bool :=
   decide (AttackerRules.fr Sig ∈ registry.rules)
     && decide (AttackerRules.isend Sig ∈ registry.rules)

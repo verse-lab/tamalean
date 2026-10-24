@@ -107,8 +107,7 @@ structure Node where
   actions : List String := []
   /-- Facts in the state at this slot (`factInState`) beyond the premise view. -/
   facts : List String := []
-  /-- Conclusions recorded at a slot without a rule: the steps a source case records
-  (`FactSourceCase.concluded`). -/
+  /-- Conclusions recorded at a slot without a rule (`conclusionAt`). -/
   concluded : List String := []
   deriving Repr, Inhabited
 

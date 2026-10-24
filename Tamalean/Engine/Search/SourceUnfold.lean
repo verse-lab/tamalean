@@ -54,7 +54,7 @@ would, once that node is marked irreducible up to the arrangement of its factors
 a group the carrier records (`mult`, `inv`, xor's `⊕`) get no entry.
 
 **Dropping a branch.**  Where the unfolding has no move left, the bounded search
-(`goGreedyBudget`, with no source refinement, so that attacker facts go by the rules and by
+(`goGreedyBudget`, so that attacker facts no source abstracts go by the rules and by
 chains) is run on the branch with `fuel`.  If it returns a plan, the branch is dropped: the plan,
 with its explicit leaves (`leafPlanOf`), is that branch of the entry's plan.  Otherwise the branch
 is a case, as it was before the attempt.  With no fuel the search takes only the steps that cost
@@ -213,7 +213,7 @@ def singleProducerMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (d
     | .ProtoFact _ _ =>
         if !steps.contains t || solved.contains (classRep cls t.val, l) then none else
         let r : Reduction Sig := .solvePremise t l
-        (checkReductionFromR registry [] D next ctx r).bind fun cases =>
+        (checkReductionFromR registry D next ctx r).bind fun cases =>
           let open_ := cases.filter fun c => (leafHint registry D c.2).isNone
           -- the producing step is the case's node at the supply's next slot
           let loop := open_.any fun c =>
@@ -229,7 +229,7 @@ one producer (`singleProducerMove?`); else the first link of a chain the search 
 def unfoldMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
     (next : Supply) (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   let cases := fun (r : Reduction Sig) =>
-    (checkReductionFromR registry [] D next ctx r).map fun cs => (r, cs)
+    (checkReductionFromR registry D next ctx r).map fun cs => (r, cs)
   match goalMove? ctx with
   | some r => cases r
   | none =>
@@ -272,9 +272,9 @@ def UnfoldAcc.keep (acc : UnfoldAcc Sig) (ctx : Ctx Sig) : UnfoldAcc Sig :=
 plan the bounded search finds for it with `fuel`, given its explicit leaves; or a case. -/
 def dropOrKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
     (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig × UnfoldAcc Sig :=
-  match (goGreedyBudget registry [] D (some rawLeafBound) fuel next ctx {}).1 with
+  match (goGreedyBudget registry D (some rawLeafBound) fuel next ctx {}).1 with
   | .ok plan =>
-      match leafPlanOf registry [] D false {} next ctx plan with
+      match leafPlanOf registry D false {} next ctx plan with
       | some (lp, found) =>
           let acc := found.leaves.foldl (fun acc (c, h, r) =>
             if h == .lean then { acc with leaves := acc.leaves.push (c, r) } else acc) acc

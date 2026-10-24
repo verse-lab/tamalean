@@ -278,9 +278,8 @@ def prunedCase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
 `checkReductionFrom` gives, each with its supply, without those the syntactic closer closes
 (`prunedCase`): `checkReductionPrunedFrom`, with the closer read on the cases' expansions. -/
 def prunedCases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig)
-    (r : Reduction Sig) : Option (List (Supply × Ctx Sig)) :=
-  (checkReductionFrom registry refs next ctx r).map (·.filter (!prunedCase registry ·.2))
+    (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Supply × Ctx Sig)) :=
+  (checkReductionFrom registry next ctx r).map (·.filter (!prunedCase registry ·.2))
 
 /-- `prunedCases` over the traces the criteria keep, with their data `D`: the cases the plan
 checker's reduction gives (`checkReductionFromG`: the data's graph sources first at `solveAction`
@@ -288,30 +287,29 @@ and `solvePremise`, then the table and the rules, as `checkReductionFromR`), wit
 on the cases' expansions.  With no graph source it is `checkReductionFromR`'s
 (`checkReductionFromG_of_nil`). -/
 def prunedCasesR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
+    (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Supply × Ctx Sig)) :=
-  (checkReductionFromG registry refs D next ctx r).map (·.filter (!prunedCase registry ·.2))
+  (checkReductionFromG registry D next ctx r).map (·.filter (!prunedCase registry ·.2))
 
 mutual
 /-- **The search's judgment of a plan** at `ctx`, whose supply is `next`: `checkPlanFrom`, with
 the search's pruning (`prunedCases`) and its leaf test (`leafCloses`), which read the contexts'
 expansions.  The supply goes down the plan as the plan checker carries it. -/
 def planChecks (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig) :
+    (next : Supply) (ctx : Ctx Sig) :
     Plan Sig → Bool
   | .close _ => leafCloses registry ctx
   | .reduce r cases =>
-      match prunedCases registry refs next ctx r with
+      match prunedCases registry next ctx r with
       | none => false
-      | some ctxs => ctxs.length == cases.length && planChecksList registry refs ctxs cases
+      | some ctxs => ctxs.length == cases.length && planChecksList registry ctxs cases
 /-- Companion of `planChecks`: each case from its supply. -/
-def planChecksList (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) :
+def planChecksList (registry : GRuleRegistry Sig) [RegistryEvidence registry] :
     List (Supply × Ctx Sig) → List (Plan Sig) → Bool
   | _, [] => true
   | [], _ :: _ => false
   | c :: ctxs, plan :: plans =>
-      planChecks registry refs c.1 c.2 plan && planChecksList registry refs ctxs plans
+      planChecks registry c.1 c.2 plan && planChecksList registry ctxs plans
 end
 
 mutual
@@ -319,21 +317,20 @@ mutual
 search's pruning `prunedCasesR`, and a leaf closed by the leaf test or a forbidden pattern
 (`patternCloses`). -/
 def planChecksR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
-    (ctx : Ctx Sig) : Plan Sig → Bool
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Plan Sig → Bool
   | .close _ => leafCloses registry ctx || patternCloses D ctx
   | .reduce r cases =>
-      match prunedCasesR registry refs D next ctx r with
+      match prunedCasesR registry D next ctx r with
       | none => false
-      | some ctxs => ctxs.length == cases.length && planChecksListR registry refs D ctxs cases
+      | some ctxs => ctxs.length == cases.length && planChecksListR registry D ctxs cases
 /-- Companion of `planChecksR`: each case from its supply. -/
 def planChecksListR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
+    (D : CriteriaData Sig) :
     List (Supply × Ctx Sig) → List (Plan Sig) → Bool
   | _, [] => true
   | [], _ :: _ => false
   | c :: ctxs, plan :: plans =>
-      planChecksR registry refs D c.1 c.2 plan && planChecksListR registry refs D ctxs plans
+      planChecksR registry D c.1 c.2 plan && planChecksListR registry D ctxs plans
 end
 
 /-- **The criteria forbid deconstructing `t`**: a forbidden pattern of theirs closes the context
@@ -530,7 +527,7 @@ def Memo.opening (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig) 
     (phi : NNFFormula Sig) (r : Reduction Sig) (opensSlot : Bool) : Memo Sig :=
   let memo := { memo with opened := phi :: memo.opened }
   if memo.residuals.contains phi then
-    let kids := match checkReductionFrom registry [] next ctx r with
+    let kids := match checkReductionFrom registry next ctx r with
       | some cs => caseCtxs cs
       | none => []
     { memo with
@@ -647,7 +644,7 @@ bookkeeping, and, when `r` is an instance (or the opening of its residual) or wo
 led to, what it adds counts as derived from instances too.  The origin of a logged `KU` that no
 source of the data solves (`sourceApplies`), at a slot without a rule, is a chase by the rules
 (`Memo.rawChases`). -/
-def Memo.update (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+def Memo.update (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig)
     (next : Supply := Supply.ofCtx ctx) : Memo Sig :=
   let memo' := memo.updateBase registry next ctx r
@@ -670,7 +667,7 @@ def Memo.update (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
     | .substitute _ _ | .solveFor _ _ _ _ | .normalize _ _ => true
     | _ => false }
   if instanceStep || memo.derivedTarget ctx r then
-    let kids := caseCtxs ((checkReductionFrom registry refs next ctx r).getD [])
+    let kids := caseCtxs ((checkReductionFrom registry next ctx r).getD [])
     -- what the step added, as the search reads it: a node added is its loose record
     { memo' with
       derived := readCtx (kids.flatMap (fun c => c.take (c.length - ctx.length)))
@@ -1564,7 +1561,7 @@ def closesSoon (registry : GRuleRegistry Sig) : Nat → Supply → Ctx Sig → B
               | _ => none
             match step with
             | some r =>
-                match checkReductionFrom registry [] next ctx r with
+                match checkReductionFrom registry next ctx r with
                 | some [c] => closesSoon registry k c.1 c.2
                 | some [] => true
                 | _ => false
@@ -1580,7 +1577,7 @@ def deferSplit (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (memo : Memo Sig) : Reduction Sig → Bool
   | .decomposeFormula (.or a b) =>
       memo.residuals.contains (.or a b) &&
-        match checkReductionFrom registry [] next ctx (.decomposeFormula (.or a b)) with
+        match checkReductionFrom registry next ctx (.decomposeFormula (.or a b)) with
         | some cs => 1 < (cs.filter fun c => !closesSoon registry 3 c.1 c.2).length
         | none => false
   | _ => false
@@ -1712,7 +1709,7 @@ def renameFact (ρ : List (TermMetaId × TermMetaId)) (F : GFactPattern Sig) : G
 /-! ### Premises by position
 
 A node's premises are positions of its rule's premises (`Node.premise?`).  A premise of a
-protocol fact that no source refinement resolves is solved by position (`solvePremise`): the
+protocol fact that no source solves is solved by position (`solvePremise`): the
 providing step's node, and an edge from its conclusion to the premise (`Constraint.edge`), which
 solves the position.  Tamarin solves every premise of every node so (`PremiseG`). -/
 
@@ -1881,8 +1878,7 @@ def isAttackerFact : GFactPattern Sig → Bool
   | _ => false
 
 /-- **The context records a step that concludes `KD t`**, after its definitions: a recorded
-conclusion (`conclusionAt`), of a node a chain added or of a source case's derivation
-(`FactSourceCase.concluded`).  `ctx` is read as it is given. -/
+conclusion (`conclusionAt`), of a node a chain added.  `ctx` is read as it is given. -/
 def kdConcludedIn (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : Sig.GTermPattern) : Bool :=
   let concluded := ctx.filterMap fun c => match c with
     | .conclusionAt (.KD u) _ => some u
@@ -1940,7 +1936,7 @@ def producerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : C
 
 /-! ### Attacker facts no source abstracts, and chains
 
-An attacker fact no source refinement abstracts in the context is solved as Tamarin solves it,
+An attacker fact no source abstracts in the context is solved as Tamarin solves it,
 by the rules and by chains (`solvePremise`, `solveChain`, `Theory/Constraint/Solver/Goals.hs`).
 A `KU` that is no trivial goal (a message variable nothing constrains, a public name, an
 application the criteria split) is solved by the origin of its logging (`solveAction`), whose
@@ -2664,10 +2660,10 @@ constraint, so the progress test does not apply; every case differs from the con
 the constraint.  A case the syntactic closer closes is pruned, as every reduction's is
 (`prunedCases`).  `next` is the supply of `ctx`. -/
 def evaluationMove? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
+    (ctx : Ctx Sig)
     (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   (evaluationMoves registry ctx).foldl (init := none) fun best r =>
-    match prunedCases registry refs next ctx r with
+    match prunedCases registry next ctx r with
     | some cases =>
         match best with
         | some (_, least) => if cases.length < least.length then some (r, cases) else best

@@ -514,7 +514,7 @@ before the fallback.  Its evidence is the criteria's `ReductionEvidence`, which 
 the arm accepts the reduction only for what the evidence covers, and its soundness arm in
 `checkReductionR_sound` uses the evidence's proof with `hn`. -/
 def checkReductionFromR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
+    (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) : Reduction Sig → Option (List (Supply × Ctx Sig))
   | .kuImplicit t j =>
       (checkKuImplicitReduction registry D.transparent next ctx t j).orElse fun _ =>
@@ -528,7 +528,7 @@ def checkReductionFromR (registry : GRuleRegistry Sig) [RegistryEvidence registr
         ctx s
   | .solveAction s A => (tableSolveActionCases? registry D.table next ctx s A).orElse fun _ =>
       checkSolveActionReduction registry next ctx s A
-  | r => checkReductionFrom registry refs next ctx r
+  | r => checkReductionFrom registry next ctx r
 
 /-- **One reduction of a plan over the traces the criteria keep, with graph sources first**:
 `solveAction` at a slot without a node takes the cases of the first graph source of the data
@@ -539,31 +539,31 @@ precomputed source before the rules; where none applies, and for every other red
 (`checkLeafPlanFrom`); with no graph source it is `checkReductionFromR`
 (`checkReductionFromG_of_nil`). -/
 def checkReductionFromG (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
+    (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) : Reduction Sig → Option (List (Supply × Ctx Sig))
   | .solveAction s A => (graphActionCases? registry D.graphSources next ctx s A).orElse fun _ =>
-      checkReductionFromR registry refs D next ctx (.solveAction s A)
+      checkReductionFromR registry D next ctx (.solveAction s A)
   | .solvePremise t l => (graphPremiseCases? registry D.graphSources next ctx t l).orElse fun _ =>
-      checkReductionFromR registry refs D next ctx (.solvePremise t l)
-  | r => checkReductionFromR registry refs D next ctx r
+      checkReductionFromR registry D next ctx (.solvePremise t l)
+  | r => checkReductionFromR registry D next ctx r
 
 /-- **A reduction other than `solveAction` and `solvePremise` reads no graph source.** -/
 theorem checkReductionFromG_of_ne {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
+    {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} (h₁ : ∀ s A, r ≠ .solveAction s A)
     (h₂ : ∀ t l, r ≠ .solvePremise t l) :
-    checkReductionFromG registry refs D next ctx r =
-      checkReductionFromR registry refs D next ctx r := by
+    checkReductionFromG registry D next ctx r =
+      checkReductionFromR registry D next ctx r := by
   cases r <;> first | rfl | exact absurd rfl (h₁ _ _) | exact absurd rfl (h₂ _ _)
 
 /-- **With no graph source, a plan's reduction is `checkReductionFromR`'s**: what the search
 judges its moves with, and what the contexts the checker reaches are stated with
 (`Search.Reached`). -/
 theorem checkReductionFromG_of_nil {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} (hS : D.graphSources = [])
+    {D : CriteriaData Sig} (hS : D.graphSources = [])
     (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) :
-    checkReductionFromG registry refs D next ctx r =
-      checkReductionFromR registry refs D next ctx r := by
+    checkReductionFromG registry D next ctx r =
+      checkReductionFromR registry D next ctx r := by
   cases r with
   | solveAction s A =>
       show (graphActionCases? registry D.graphSources next ctx s A).orElse _ = _
@@ -578,26 +578,24 @@ theorem checkReductionFromG_of_nil {registry : GRuleRegistry Sig} [RegistryEvide
 supplies.  What a step tactic checks (`checkReductionR_step`); a plan carries the supply down
 from its root (`checkLeafPlanFrom`). -/
 def checkReductionR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (r : Reduction Sig) : Option (List (Ctx Sig)) :=
-  (checkReductionFromR registry refs D (Supply.ofCtx ctx) ctx r).map caseCtxs
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Ctx Sig)) :=
+  (checkReductionFromR registry D (Supply.ofCtx ctx) ctx r).map caseCtxs
 
 /-- **One reduction over the traces the criteria keep, with graph sources first, on a context by
 itself**: `checkReductionFromG` from the context's ceilings, the cases without their supplies.
 What a step tactic checks, with the registry's source table and graph sources, as `certify` reads
 them (`checkReductionG_step`). -/
 def checkReductionG (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (r : Reduction Sig) : Option (List (Ctx Sig)) :=
-  (checkReductionFromG registry refs D (Supply.ofCtx ctx) ctx r).map caseCtxs
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Ctx Sig)) :=
+  (checkReductionFromG registry D (Supply.ofCtx ctx) ctx r).map caseCtxs
 
 /-- `checkReductionFromR` with the cases the syntactic closer closes removed, on their
 expansions, as `checkReductionPrunedFrom` removes them and the search prunes them
 (`Search.prunedCasesR`).  The kernel does not run it. -/
 def checkReductionPrunedFromR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
+    (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Supply × Ctx Sig)) :=
-  (checkReductionFromR registry refs D next ctx r).map
+  (checkReductionFromR registry D next ctx r).map
     (·.filter (fun br =>
       !checkCloserF registry.theory.freshSafe br.2.expand .contra
         registry.theory.constructorStructural))
@@ -605,9 +603,8 @@ def checkReductionPrunedFromR (registry : GRuleRegistry Sig) [RegistryEvidence r
 /-- `checkReductionR` with the cases the syntactic closer closes removed, for a context by
 itself: the contexts of `checkReductionPrunedFromR`'s cases, from the context's ceilings. -/
 def checkReductionPrunedR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (r : Reduction Sig) : Option (List (Ctx Sig)) :=
-  (checkReductionR registry refs D ctx r).map
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Ctx Sig)) :=
+  (checkReductionR registry D ctx r).map
     (·.filter (fun br =>
       !checkCloserF registry.theory.freshSafe br.expand .contra
         registry.theory.constructorStructural))
@@ -630,29 +627,27 @@ mutual
 /-- A plan judgement over non-redundant traces: `checkPlanFrom`, with
 `checkReductionPrunedFromR` and `checkCloserR`, as the search's (`Search.planChecksR`). -/
 def checkPlanFromR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
-    (ctx : Ctx Sig) : Plan Sig → Bool
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Plan Sig → Bool
   | .close .contra => checkCloserR registry D ctx
   | .reduce r cases =>
-      match checkReductionPrunedFromR registry refs D next ctx r with
+      match checkReductionPrunedFromR registry D next ctx r with
       | none => false
       | some ctxs =>
-          ctxs.length == cases.length && checkPlanListFromR registry refs D ctxs cases
+          ctxs.length == cases.length && checkPlanListFromR registry D ctxs cases
 /-- Companion of `checkPlanFromR`, as `checkPlanListFrom` is of `checkPlanFrom`. -/
 def checkPlanListFromR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
+    (D : CriteriaData Sig) :
     List (Supply × Ctx Sig) → List (Plan Sig) → Bool
   | _, [] => true
   | [], _ :: _ => false
   | c :: ctxs, plan :: plans =>
-      checkPlanFromR registry refs D c.1 c.2 plan && checkPlanListFromR registry refs D ctxs plans
+      checkPlanFromR registry D c.1 c.2 plan && checkPlanListFromR registry D ctxs plans
 end
 
 /-- The plan judgement over non-redundant traces on a context by itself: `checkPlanFromR`, from
 the context's ceilings. -/
 def checkPlanR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (plan : Plan Sig) : Bool :=
-  checkPlanFromR registry refs D (Supply.ofCtx ctx) ctx plan
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (plan : Plan Sig) : Bool :=
+  checkPlanFromR registry D (Supply.ofCtx ctx) ctx plan
 
 end Tamalean.Core.Refutation.Checker

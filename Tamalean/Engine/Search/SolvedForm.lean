@@ -311,7 +311,7 @@ def Certificate.withNodes (cert : Certificate Sig) (ctx : Ctx Sig) : Certificate
 
 /-- **The certificate of an open leaf**: none of its own; the instances of its steps are its
 nodes' (`Certificate.withNodes`). -/
-def certificate (_registry : GRuleRegistry Sig) (_refs : List (SourceRefinement _registry))
+def certificate (_registry : GRuleRegistry Sig)
     (_leaf : OpenLeaf Sig) : Except String (Certificate Sig) :=
   .ok {}
 

@@ -531,10 +531,10 @@ def solvedB (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
 check it with.  A step tactic's leaf has the empty path, whose certificate is empty: the
 instances of its steps are its nodes'.  Without `backtrack`, the assembly keeps the order of
 preference of the classes (`firstFailure`). -/
-def leafFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+def leafFailure (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (l : OpenLeaf Sig)
     (backtrack : Bool := true) : Except String (Option (Failure Sig)) :=
-  (certificate registry refs l).map fun cert =>
+  (certificate registry l).map fun cert =>
     firstFailure registry D lemmas l.ctx cert l.next backtrack
 
 /-! ## The trace from an open leaf
@@ -595,18 +595,18 @@ solved check's conditions before the assembly (`readyForAssembly`), so that on a
 trace is the one the check's last condition builds; elsewhere it keeps the order of preference.
 Untrusted: the witness check decides whether the trace is one, and whether it violates the
 lemma. -/
-def build (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+def build (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (leaf : OpenLeaf Sig) : Except String (List (StepD Sig)) := do
-  let cert ← certificate registry refs leaf
+  let cert ← certificate registry leaf
   buildFrom registry D leaf.ctx cert (readyForAssembly registry D leaf.ctx cert)
 
 /-- **A trace from an open leaf, with how it realizes the leaf** (`buildRealizedFrom`), with
 backtracking where `build` backtracks.  Untrusted, like the trace: `Witness.realizesB` decides
 whether the trace realizes the leaf's context under the realization. -/
-def buildRealized (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+def buildRealized (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (leaf : OpenLeaf Sig) :
     Except String (List (StepD Sig) × Realization Sig) := do
-  let cert ← certificate registry refs leaf
+  let cert ← certificate registry leaf
   buildRealizedFrom registry D leaf.ctx cert (readyForAssembly registry D leaf.ctx cert)
 
 section Built
@@ -615,11 +615,11 @@ variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
 
 /-- **A trace from an open leaf is the trace of a construction that keeps the invariant**: it
 replays, generates each fresh name once, and meets the built-in criteria. -/
-theorem sound_of_build {refs : List (SourceRefinement registry)} {l : OpenLeaf Sig}
-    {w : List (StepD Sig)} (h : build registry refs D l = .ok w) :
+theorem sound_of_build {l : OpenLeaf Sig}
+    {w : List (StepD Sig)} (h : build registry D l = .ok w) :
     ∃ (gs : List (Group Sig)) (s : Built Sig), s.Sound registry D gs ∧ w = s.steps.reverse := by
   unfold build at h
-  cases hc : certificate registry refs l with
+  cases hc : certificate registry l with
   | error e => simp [hc, bind, Except.bind] at h
   | ok cert =>
       simp only [hc, bind, Except.bind] at h
@@ -627,12 +627,12 @@ theorem sound_of_build {refs : List (SourceRefinement registry)} {l : OpenLeaf S
 
 /-- A trace from an open leaf, with how it realizes the leaf, is the trace of a construction that
 keeps the invariant. -/
-theorem sound_of_buildRealized {refs : List (SourceRefinement registry)} {l : OpenLeaf Sig}
+theorem sound_of_buildRealized {l : OpenLeaf Sig}
     {w : List (StepD Sig)} {rz : Realization Sig}
-    (h : buildRealized registry refs D l = .ok (w, rz)) :
+    (h : buildRealized registry D l = .ok (w, rz)) :
     ∃ (gs : List (Group Sig)) (s : Built Sig), s.Sound registry D gs ∧ w = s.steps.reverse := by
   unfold buildRealized at h
-  cases hc : certificate registry refs l with
+  cases hc : certificate registry l with
   | error e => simp [hc, bind, Except.bind] at h
   | ok cert =>
       simp only [hc, bind, Except.bind] at h
@@ -640,16 +640,16 @@ theorem sound_of_buildRealized {refs : List (SourceRefinement registry)} {l : Op
 
 /-- **A trace from an open leaf meets the built-in criteria**, as `D` has them, whatever the
 leaf: the construction keeps them by design. -/
-theorem nonRedundantB_of_build {refs : List (SourceRefinement registry)} {l : OpenLeaf Sig}
-    {w : List (StepD Sig)} (h : build registry refs D l = .ok w) :
+theorem nonRedundantB_of_build {l : OpenLeaf Sig}
+    {w : List (StepD Sig)} (h : build registry D l = .ok w) :
     nonRedundantB registry D w = true := by
   obtain ⟨_, s, hs, rfl⟩ := sound_of_build h
   exact hs.nonRedundantB
 
 /-- A trace from an open leaf, with how it realizes the leaf, meets the built-in criteria. -/
-theorem nonRedundantB_of_buildRealized {refs : List (SourceRefinement registry)}
+theorem nonRedundantB_of_buildRealized
     {l : OpenLeaf Sig} {w : List (StepD Sig)} {rz : Realization Sig}
-    (h : buildRealized registry refs D l = .ok (w, rz)) :
+    (h : buildRealized registry D l = .ok (w, rz)) :
     nonRedundantB registry D w = true := by
   obtain ⟨_, s, hs, rfl⟩ := sound_of_buildRealized h
   exact hs.nonRedundantB
