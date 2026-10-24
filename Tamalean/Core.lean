@@ -14,7 +14,6 @@ import Tamalean.Core.Proof.Constraints.Extending
 import Tamalean.Core.Normalized.ConstraintEvalSound
 import Tamalean.Core.Normalized.ConstraintLanguageSound
 import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
-import Tamalean.Core.Proof.Sources.CyclicCover
 import Tamalean.Core.Normalized.DeconChain
 import Tamalean.Core.Proof.Sources.Deduction
 import Tamalean.Core.Theory.DestructorLayerSound
@@ -133,7 +132,6 @@ import Tamalean.Core.Proof.Sources.GraphSourcesSound
 import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
 import Tamalean.Core.Proof.Sources.GraphSourceSplitSound
 import Tamalean.Core.Proof.Sources.SourceCasesSound
-import Tamalean.Core.Proof.Sources.SourceSetsSound
 import Tamalean.Core.Proof.Sources.TraceFacts
 import Tamalean.Core.Theory.SpineSpec
 import Tamalean.Core.Theory.SpineSubterm

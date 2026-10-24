@@ -192,13 +192,10 @@ with the using context, under valuations that agree with `tvU`, `ivU` below `cU`
 checker in the extending form (`checkLeafPlan_extends`), then the renaming lemma
 (`leaf_rename_holds`). -/
 theorem checkLeafPlan_rename (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry))
-    (R : RedundancyCriteria registry) (hrefs : ∀ r ∈ refs, r.SoundOn R.NonRedundant)
-    (hext : ∀ r ∈ refs, r.ExtendsOn R.NonRedundant)
-    [ReductionEvidence R] [ReductionEvidenceSound R]
+    (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt)
     (hπ : Providers dt π) {plan : LeafPlan Sig} {goal : Ctx Sig} {leaves : List (Ctx Sig)}
-    (hchk : checkLeafPlan registry refs R.checkerData goal plan = some leaves)
+    (hchk : checkLeafPlan registry R.checkerData goal plan = some leaves)
     {use : Ctx Sig} {cU sU : Nat} {θ : TermMetaId → Sig.GTermPattern}
     {ς : TimeMetaId → TimeMetaId} {tvU : Sig.TermValuation} {ivU : TimeValuation}
     (huse : ∀ c ∈ use, c.holds registry dt tvU ivU π)
@@ -215,7 +212,7 @@ theorem checkLeafPlan_rename (registry : GRuleRegistry Sig) [RegistryEvidence re
           (useSlots ς (ctxSlotCeil goal) sU)) ++ use,
         c.holds registry dt tvU' ivU' π := by
   obtain ⟨leaf, hleaf, tv', iv', htv, hiv, hholds⟩ :=
-    checkLeafPlan_extends registry refs R hrefs hext hv hn hπ hchk hgoal
+    checkLeafPlan_extends registry R hv hn hπ hchk hgoal
   exact ⟨leaf, hleaf,
     leaf_rename_holds huse hcU hsU hθ hς htv hiv hholds hknown (hsafe leaf hleaf)⟩
 

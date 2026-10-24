@@ -14,7 +14,7 @@ a slot of the expansion is one of the context (`Ctx.slot_of_mem_expand`).  So
 `slot_lt_ctxSlotCeil` and `le_ctxTermCeil_of_mem` hold of the expansion's constraints
 (`slot_lt_ctxSlotCeil_expand`, `le_ctxTermCeil_of_mem_expand`).
 
-A source refinement reads the context's source view (`Ctx.sourceView`), its expansion followed
+A source that looks for a step reads the context's source view (`Ctx.sourceView`), its expansion followed
 by its nodes: it has every constraint of the context (`Ctx.mem_sourceView_of_mem`), holds where
 the context does (`Ctx.sourceView_holds`), and has the context's slot ceiling
 (`ctxSlotCeil_sourceView`).

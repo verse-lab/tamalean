@@ -51,8 +51,7 @@ the theorem about the first at that supply (`checkReduction_eq_some`).
 The soundness of a reduction is stated over the valid traces a predicate `NR` keeps
 (`checkReduction_soundOn`): the checker over non-redundant traces instantiates it with a model's
 criteria (`RedundancyCheckerSound.lean`), and the theorem over every trace is its case for the
-predicate that keeps every trace (`checkReduction_sound`).  No reduction reads the source
-refinements the checker takes, nor their certificate.
+predicate that keeps every trace (`checkReduction_sound`).
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -634,9 +633,9 @@ ceilings**, the cases without their supplies.  So a theorem about `checkReductio
 about `checkReductionFrom` at the supply `Supply.ofCtx ctx`, which bounds the context
 (`Supply.ofCtx_bounds`). -/
 theorem checkReduction_eq_some {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {ctx : Ctx Sig} {r : Reduction Sig}
-    {ctxs : List (Ctx Sig)} (h : checkReduction registry refs ctx r = some ctxs) :
-    ∃ cases, checkReductionFrom registry refs (Supply.ofCtx ctx) ctx r = some cases ∧
+    {ctx : Ctx Sig} {r : Reduction Sig}
+    {ctxs : List (Ctx Sig)} (h : checkReduction registry ctx r = some ctxs) :
+    ∃ cases, checkReductionFrom registry (Supply.ofCtx ctx) ctx r = some cases ∧
       caseCtxs cases = ctxs :=
   Option.map_eq_some_iff.mp h
 
@@ -934,9 +933,9 @@ theorem splitEq_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
 
 /-- **`splitEq` soundness**: a realized context has a realized case (`splitEq_extends`). -/
 theorem splitEq_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {dt : GDetailedTrace Sig}
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (a b : TermMetaId) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry refs ctx (.splitEq a b) = some ctxs)
+    (hred : checkReduction registry ctx (.splitEq a b) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
@@ -994,9 +993,9 @@ theorem splitAtoms_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
 /-- **`splitAtoms` soundness**: a realized context has a realized case
 (`splitAtoms_extends`). -/
 theorem splitAtoms_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {dt : GDetailedTrace Sig}
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (l r : Sig.GTermPattern) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry refs ctx (.splitAtoms l r) = some ctxs)
+    (hred : checkReduction registry ctx (.splitAtoms l r) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
@@ -1036,9 +1035,9 @@ theorem splitNotBefore_extends (registry : GRuleRegistry Sig) {dt : GDetailedTra
 /-- **`splitNotBefore` soundness**: a realized context has a realized case
 (`splitNotBefore_extends`). -/
 theorem splitNotBefore_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {dt : GDetailedTrace Sig}
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (i j : TimeMetaId) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry refs ctx (.splitNotBefore i j) = some ctxs)
+    (hred : checkReduction registry ctx (.splitNotBefore i j) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
@@ -1137,11 +1136,11 @@ theorem consumerCollide_extends (registry : GRuleRegistry Sig) [RegistryEvidence
 /-- **`consumerCollide` soundness**: a realized context has a realized case
 (`consumerCollide_extends`). -/
 theorem consumerCollide_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {dt : GDetailedTrace Sig}
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (ctx : Ctx Sig) (nPat : Sig.GTermPattern) (chain : List (GFactPattern Sig)) (off : Nat)
     (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry refs ctx (.consumerCollide nPat chain off) = some ctxs)
+    (hred : checkReduction registry ctx (.consumerCollide nPat chain off) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
@@ -1456,9 +1455,9 @@ theorem decomposeTermEq_extends (registry : GRuleRegistry Sig) {dt : GDetailedTr
 /-- **`decomposeTermEq` soundness**: a realized context has a realized case
 (`decomposeTermEq_extends`). -/
 theorem decomposeTermEq_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {dt : GDetailedTrace Sig}
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (lhs rhs : Sig.GTermPattern) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry refs ctx (.decomposeTermEq lhs rhs) = some ctxs)
+    (hred : checkReduction registry ctx (.decomposeTermEq lhs rhs) = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
@@ -2018,11 +2017,10 @@ provider assignment of the trace, one of its cases is in the extending form (`Ca
 supply is at least the context's and bounds it, and it holds under valuations that agree with
 `tv`, `iv` below the context's supply.  For every reduction. -/
 theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry))
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (hπ : Providers dt π) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
-    (hred : checkReductionFrom registry refs next ctx r = some cases)
+    (hred : checkReductionFrom registry next ctx r = some cases)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
@@ -2065,61 +2063,55 @@ keeps: `checkReductionFrom_caseExtends`.  No reduction reads the sources' certif
 traces `NR` keeps. -/
 theorem checkReductionFrom_caseExtendsOn (registry : GRuleRegistry Sig)
     [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
-    (_hrefs : ∀ r ∈ refs, r.SoundOn NR) (_hext : ∀ r ∈ refs, r.ExtendsOn NR)
+    {NR : GDetailedTrace Sig → Prop}
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (_hn : NR dt) (hπ : Providers dt π) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
-    (hred : checkReductionFrom registry refs next ctx r = some cases)
+    (hred : checkReductionFrom registry next ctx r = some cases)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c :=
-  checkReductionFrom_caseExtends registry refs htr hfu hπ hnext hred henv
+  checkReductionFrom_caseExtends registry htr hfu hπ hnext hred henv
 
 /-- **Reduction soundness from a supply, on a valid trace `NR` keeps**: a realized context that
 its supply bounds has a realized case that its supply bounds, from its case in the extending form
 (`checkReductionFrom_caseExtends`).  No reduction reads the sources' certificates, nor the traces
 `NR` keeps. -/
 theorem checkReductionFrom_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
-    (_hrefs : ∀ r ∈ refs, r.SoundOn NR)
+    {NR : GDetailedTrace Sig → Prop}
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (_hn : NR dt) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
-    (hred : checkReductionFrom registry refs next ctx r = some cases)
+    (hred : checkReductionFrom registry next ctx r = some cases)
     (hreal : CtxRealized registry dt ctx) :
     ∃ c ∈ cases, c.1.Bounds c.2 ∧ CtxRealized registry dt c.2 := by
   obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-  obtain ⟨c, hmem, h⟩ := checkReductionFrom_caseExtends registry refs htr hfu hπ hnext hred henv
+  obtain ⟨c, hmem, h⟩ := checkReductionFrom_caseExtends registry htr hfu hπ hnext hred henv
   exact ⟨c, hmem, h.bounds_realized hπ⟩
 
 /-- **Reduction soundness on a valid trace `NR` keeps**, for sources certified over the traces
 `NR` keeps: a realized context has a realized case (`checkReductionFrom_soundOn`, from the
 context's ceilings). -/
 theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
-    (hrefs : ∀ r ∈ refs, r.SoundOn NR)
+    {NR : GDetailedTrace Sig → Prop}
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (hn : NR dt)
     (ctx : Ctx Sig) (r : Reduction Sig) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry refs ctx r = some ctxs)
-    (hreal : CtxRealized registry dt ctx) :
+    (hred : checkReduction registry ctx r = some ctxs) (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
   let ⟨_, hred, hctxs⟩ := checkReduction_eq_some hred
   realized_caseCtxs hctxs
-    ((checkReductionFrom_soundOn registry refs hrefs htr hfu hn (Supply.ofCtx_bounds ctx) hred
+    ((checkReductionFrom_soundOn registry htr hfu hn (Supply.ofCtx_bounds ctx) hred
       hreal).imp fun _ h => ⟨h.1, h.2.2⟩)
 
 /-- **Reduction soundness over every trace**, for sources certified over every trace:
 `checkReduction_soundOn` for the predicate that keeps every trace. -/
 theorem checkReduction_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (ctx : Ctx Sig) (r : Reduction Sig) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry refs ctx r = some ctxs)
-    (hreal : CtxRealized registry dt ctx) :
+    (hred : checkReduction registry ctx r = some ctxs) (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  checkReduction_soundOn registry refs (NR := fun _ => True)
-    (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) htr hfu trivial ctx r ctxs hred hreal
+  checkReduction_soundOn registry (NR := fun _ => True)
+    htr hfu trivial ctx r ctxs hred hreal
 
 end Tamalean.Core.Refutation.Checker
