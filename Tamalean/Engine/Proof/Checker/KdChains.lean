@@ -104,6 +104,159 @@ def kdPremiseBranch (next : Supply) (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) :
   let o : Sig.GTermPattern := .metaVar ⟨next.term⟩
   next.case (stepRecord (AttackerRules.irecv Sig) (fun _ => o) r ++ [.chain r 0 t l]) ctx
 
+/-! ## PROTOTYPE, not for commit: Tamarin's chain step through xor
+
+What the compiled search runs in place of `chainStepAtBranches` (`implemented_by` below); the
+kernel and every proof keep the original definition.  So a plan for a proof that takes these cases
+fails its kernel check; an attack does not depend on the plan, only on its trace, which the kernel
+checks.  It emulates three pieces of the design (`work/xor-guards/design.md`): the key split of a
+`d_xor_0` step on a sum of apart xor atoms (Tamarin's four cases for two summands), no `d_xor_0`
+on a single atom (`kdUnadmittedPremise`), no `d_xor_0` after a `d_xor_0` (`kdTwice`); and it reads
+the start of a chain that leaves a `d_xor_0` node in normal form. -/
+
+namespace XorProto
+
+/-- The operation of a self-inverse group the carrier records (xor's `⊕`), and its unit. -/
+def xorSym? (T : GTheory Sig) : Option (Sig.FunSym × Sig.FunSym) :=
+  T.groups.findSome? fun G => if G.inv.isNone then some (G.op, G.unit) else none
+
+/-- The summands of a pattern under `xr`, flattened, to depth `n`. -/
+def summandsN (xr : Sig.FunSym) : Nat → Sig.GTermPattern → List Sig.GTermPattern
+  | 0, p => [p]
+  | n + 1, p => match p with
+    | .func f [a, b] => if f = xr then summandsN xr n a ++ summandsN xr n b else [p]
+    | p => [p]
+
+/-- The sum of a list of patterns, right-nested; `none` for the empty list. -/
+def sumOf (xr : Sig.FunSym) : List Sig.GTermPattern → Option Sig.GTermPattern
+  | [] => none
+  | [p] => some p
+  | p :: ps => (sumOf xr ps).map fun q => .func xr [p, q]
+
+mutual
+def decodeMetasX (off : Nat) : Sig.GTerm → Sig.GTermPattern
+  | .fresh k => if off ≤ k then .metaVar ⟨k - off⟩ else .fresh k
+  | .const c => .const c
+  | .func f args => .func f (decodeMetasListX off args)
+
+def decodeMetasListX (off : Nat) : List Sig.GTerm → List Sig.GTermPattern
+  | [] => []
+  | t :: ts => decodeMetasX off t :: decodeMetasListX off ts
+end
+
+/-- The normal form of an open pattern (the search's `normPat`, which lives above the checker). -/
+def normPatX (T : GTheory Sig) (p : Sig.GTermPattern) : Sig.GTermPattern :=
+  decodeMetasX p.freshCeil (T.normTerm (p.encodeMetas p.freshCeil))
+
+/-- The patterns a sort condition of the context is on. -/
+def sortedPats (ctx : Ctx Sig) : List Sig.GTermPattern :=
+  ctx.filterMap fun c => match c with
+    | .termCondition (.isFresh p) => some p
+    | .termCondition (.isConst p) => some p
+    | _ => none
+
+/-- An xor atom by heads and sorts: no instance normalizes to a sum or to the unit. -/
+def isAtom (T : GTheory Sig) (xr zr : Sig.FunSym) (sorted : List Sig.GTermPattern) :
+    Sig.GTermPattern → Bool
+  | .metaVar m => sorted.contains (.metaVar m)
+  | .fresh _ => true
+  | .const _ => true
+  | .func g _ => T.argwise g && !decide (g = xr) && !decide (g = zr)
+
+/-- Two xor atoms that no valuation makes equal, by heads and sorts (conservative). -/
+def apart : Sig.GTermPattern → Sig.GTermPattern → Bool
+  | .func g _, .func h _ => !decide (g = h)
+  | .func _ _, .metaVar _ => true
+  | .metaVar _, .func _ _ => true
+  | .func _ _, .fresh _ => true
+  | .func _ _, .const _ => true
+  | .fresh _, .func _ _ => true
+  | .const _, .func _ _ => true
+  | .fresh a, .fresh b => a != b
+  | .const a, .const b => a != b
+  | .fresh _, .const _ => true
+  | .const _, .fresh _ => true
+  | _, _ => false
+
+def pairwiseApart (ss : List Sig.GTermPattern) : Bool :=
+  ss.zipIdx.all fun (p, i) => ss.zipIdx.all fun (q, j) => i == j || apart p q
+
+/-- **Tamarin's cases of an xor deconstruction on `start = s₁ ⊕ … ⊕ sₙ`**: for each nonempty
+proper subset `Y` of the summands (`X` the rest), the key `⊕Y` (shape 2), and the key `⊕Y ⊕ ?z`
+with `irreducibleAC (⊕X ⊕ ?z)` and `irreducibleAC (⊕Y ⊕ ?z)` (shape 1). -/
+def splitCases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (lr : GLawfulProtocolRule Sig) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat)
+    (t : TimeMetaId) (l : Nat) (start : Sig.GTermPattern) (xr : Sig.FunSym)
+    (ss : List Sig.GTermPattern) : List (Supply × Ctx Sig) :=
+  let T := registry.theory
+  let d : TimeMetaId := ⟨next.slot⟩
+  let n := ss.length
+  let z : Sig.GTermPattern := .metaVar ⟨next.term⟩
+  let masks := (List.range (2 ^ n)).filter fun m => m != 0 && m != 2 ^ n - 1
+  masks.flatMap fun m =>
+    let Y := (ss.zipIdx.filter fun (_, i) => m.testBit i).map (·.1)
+    let X := (ss.zipIdx.filter fun (_, i) => !m.testBit i).map (·.1)
+    match sumOf xr Y, sumOf xr X with
+    | some y, some x =>
+      let mk (key : Sig.GTermPattern) (extra : Ctx Sig) : Supply × Ctx Sig :=
+        let σ : TermMetaId → Sig.GTermPattern := fun p => if p.val = 0 then start else key
+        next.case (Constraint.edge s k d 0 ::
+          (withExploit registry (stepRecord lr σ d) (next.slot + 1) ++ extra ++
+            [.chain d 0 t l])) ctx
+      [mk y [], mk (.func xr [y, z])
+          [.irreducibleAC (normPatX T (.func xr [x, z])),
+           .irreducibleAC (normPatX T (.func xr [y, z]))]]
+    | _, _ => []
+
+end XorProto
+
+/-- The prototype's chain step (see `XorProto`). -/
+def chainStepAtBranchesXor (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
+    (a u : Sig.GTermPattern) : List (Supply × Ctx Sig) :=
+  let T := registry.theory
+  let defs := ctxDefs T ctx
+  let res := resolveN defs (defs.length + 1)
+  let d : TimeMetaId := ⟨next.slot⟩
+  let xor? := XorProto.xorSym? T
+  let isXorRule (lr : GLawfulProtocolRule Sig) : Bool := match xor? with
+    | some (xr, _) => decide (lr.rule = AttackerRules.kdTheoryRule Sig xr 0)
+    | none => false
+  let afterXor : Bool := ((nodesAt ctx s).head?).any fun n => isXorRule n.rule
+  let start := if afterXor then XorProto.normPatX T (res a) else res a
+  let sorted := (XorProto.sortedPats ctx).map res
+  let generic (lr : GLawfulProtocolRule Sig) : List (Supply × Ctx Sig) :=
+    lr.rule.premises.zipIdx.filterMap fun (P, kd) =>
+      match P with
+      | .KD carrier =>
+          if T.clashTerm carrier start then none
+          else (unifyTerm T (sortedParams lr) carrier start ([], [])).map fun found =>
+            next.case (Constraint.edge s k d kd ::
+              (withExploit registry (stepRecord lr (found.1.toSubstOffset next.term) d)
+                  (next.slot + 1)
+                ++ found.equations next.term ++ [.chain d 0 t l])) ctx
+      | _ => none
+  (match unifyParts T start (res u) with
+    | some eqs =>
+        [next.case (Constraint.edge s k t l :: eqs.map (fun e => Constraint.eqTerm e.1 e.2)) ctx]
+    | none => []) ++
+  registry.rules.flatMap fun lr =>
+    if lr.rule.isDeconstruction then
+      if isXorRule lr then
+        match xor? with
+        | none => generic lr
+        | some (xr, zr) =>
+            if afterXor then [] else
+            let ss := XorProto.summandsN xr 64 start
+            if ss.all (XorProto.isAtom T xr zr sorted) then
+              if ss.length < 2 then []
+              else if XorProto.pairwiseApart ss then
+                XorProto.splitCases registry lr next ctx s k t l start xr ss
+              else generic lr
+            else generic lr
+      else generic lr
+    else []
+
 /-- **The cases of one link of the chain** from the conclusion `k` of `#s`, `KD a`, to the premise
 `l` of `#t`, `KD u`, read after the context's definitions:
 
@@ -122,6 +275,7 @@ Tamarin's `solveChain` (`Goals.hs`) has these cases: the edge from the chain's s
 and, for each deconstruction rule, a new node whose `KD` premise the start is linked to, with the
 chain from its conclusion; its `KU` premises are logged as it is inserted.  The edge and the
 chain order `#s` before `#d` and `#d` before `#t`. -/
+@[implemented_by chainStepAtBranchesXor]
 def chainStepAtBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
     (a u : Sig.GTermPattern) : List (Supply × Ctx Sig) :=
