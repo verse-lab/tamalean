@@ -163,19 +163,17 @@ def explainKDMoves (ctx rc : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId)
   | _ => chase
 
 /-- **The moves for every `KU` and `KD` that nothing explains**, one group for each such goal of
-the reader (`SolvedForm.attackerGoals`), read as the solved check reads the leaf: with the
-certificate that the path's bookkeeping records (`Memo.explanations`, the explanations of the
-path's source cases, which the check recovers from the path), whatever else the bookkeeping says
-(`explainKUMoves`, `explainKDMoves`).  The search's last tier proposes them last: the earlier
+the reader (`SolvedForm.attackerGoals`), read as the solved check reads the leaf, whatever the
+bookkeeping says (`explainKUMoves`, `explainKDMoves`).  The search's last tier proposes them last: the earlier
 tiers propose the moves for the goals that the bookkeeping, the criteria and the search's readings
 do not defer, so these are the goals that they defer: a fact the path chased already, or that the
 search does not track (`openPremises`), a `KU` that the search reads as trivial or concluded
 where the check does not, a `KD` in a state at no open position of a node, and a source table,
 whose entries the earlier tiers take instead. -/
-def explainMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (memo : Memo Sig) : List (Reduction Sig) :=
+def explainMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+    List (Reduction Sig) :=
   let rc := readCtx ctx
-  let cert := ({ explanations := memo.explanations } : SolvedForm.Certificate Sig).withNodes ctx
+  let cert := ({} : SolvedForm.Certificate Sig).withNodes ctx
   let v := SolvedForm.View.of registry rc cert
   (SolvedForm.attackerGoals registry D v rc cert).flatMap fun g => match g with
     | .unexplained (.KU t) s _ => explainKUMoves registry ctx rc t s
@@ -237,9 +235,8 @@ first group in which `accept` keeps a move:
   (`supplyMoves`);
 * the origin of each action observed at a step that no instance of the step's class logs, at a
   slot with a rule, which the earlier tiers did not propose (`actionMoves`);
-* the move for each `KU` and `KD` that nothing explains, read with the explanations of the path's
-  source cases, which the bookkeeping, the criteria or the search's readings deferred
-  (`explainMoves`);
+* the move for each `KU` and `KD` that nothing explains, which the bookkeeping, the criteria or
+  the search's readings deferred (`explainMoves`);
 * the moves that record where a message variable comes from, at a leaf with a `KD` of a message
   variable that nothing constrains (`provenanceMoves`): no earlier tier proposes them.
 An earlier tier has already refused every move that these generators propose with the backstops,
@@ -275,7 +272,7 @@ def backstopMoves (registry : GRuleRegistry Sig)
                   match (actionMoves registry ctx).filterMap accept with
                   -- the attacker facts that nothing explains
                   | [] =>
-                      match (explainMoves registry D ctx memo).filterMap accept with
+                      match (explainMoves registry D ctx).filterMap accept with
                       -- where a message variable comes from, last
                       | [] => (provenanceMoves registry D ctx).filterMap accept
                       | ms => ms
@@ -1126,8 +1123,7 @@ def goGreedyBudget (registry : GRuleRegistry Sig)
             then some rawLeafBound
             else budget
           let res := goGreedyCases registry refs D inner fuel'
-            (Memo.step registry refs D ctx memo r next)
-            (SolvedForm.caseExplanations registry refs next ctx r) cases
+            (Memo.step registry refs D ctx memo r next) cases
           (stepResult registry refs D next ctx r cases.length res.1,
             -- a budget this step opened is its cases' alone
             if budget.isNone then none else res.2)
@@ -1136,17 +1132,15 @@ decreasing_by exact Memo.step_lt h _ _ _ _
 
 /-- The search explores the cases of a step, each with its supply, in turn, under the budget of
 `goGreedyBudget`.  Once the budget is spent, it explores a case with no fuel (`caseFuel`), that is,
-by the steps that cost none.  Each case gets the step's bookkeeping `memo` with the explanation it
-adds to the certificate, the head of `anns` (`SolvedForm.caseExplanations`, `Memo.withCase`). -/
+by the steps that cost none.  Each case gets the step's bookkeeping `memo`. -/
 def goGreedyCases (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (budget : Option Nat)
-    (fuel : Nat) (memo : Memo Sig) (anns : List (Option (SolvedForm.Explanation Sig))) :
+    (fuel : Nat) (memo : Memo Sig) :
     List (Supply × Ctx Sig) → List (Except (List (OpenLeaf Sig)) (Plan Sig)) × Option Nat
   | [] => ([], budget)
   | c :: cs =>
-      let res := goGreedyBudget registry refs D budget (caseFuel budget fuel) c.1 c.2
-        (memo.withCase anns.head?.join)
-      let rest := goGreedyCases registry refs D res.2 fuel memo anns.tail cs
+      let res := goGreedyBudget registry refs D budget (caseFuel budget fuel) c.1 c.2 memo
+      let rest := goGreedyCases registry refs D res.2 fuel memo cs
       (res.1 :: rest.1, rest.2)
 termination_by cs => (fuel, freeRunBound - memo.freeRun, 1, cs.length)
 decreasing_by
@@ -1243,20 +1237,17 @@ def outlineB (registry : GRuleRegistry Sig)
         | none => (.stuck { next, ctx, memo, fuelOut := true }, spend)
         | some fuel' =>
         let memo' := Memo.step registry refs D ctx memo r next
-        let anns := SolvedForm.caseExplanations registry refs next ctx r
         let budget := if outer.isNone && rawMove registry D ctx next r then some rawLeafBound
           else outer
-        let (subs, left) := cases.zipIdx.foldl
-          (fun (acc : List (Outline Sig) × Option Nat) (c, k) =>
-          -- each case with the explanation it adds to the certificate, as the search has it
-          let memo'' := memo'.withCase anns[k]?.join
+        let (subs, left) := cases.foldl
+          (fun (acc : List (Outline Sig) × Option Nat) c =>
           match acc.2 with
           | some 0 =>
-              (acc.1 ++ [.stuck { next := Supply.ofCtx c.2, ctx := c.2, memo := memo'',
+              (acc.1 ++ [.stuck { next := Supply.ofCtx c.2, ctx := c.2, memo := memo',
                                   fuelOut := false, unexplored := true }],
                 some 0)
           | b =>
-              let (o, b') := outlineB registry refs D b fuel' c.2 memo''
+              let (o, b') := outlineB registry refs D b fuel' c.2 memo'
               (acc.1 ++ [o], b')) ([], budget)
         -- a budget this step opened is its cases' alone
         let left := if outer.isNone then none else left
