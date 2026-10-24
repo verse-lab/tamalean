@@ -444,9 +444,9 @@ context that a redundant trace realizes; the hypothesis of `checkLeafPlan_sound_
 what keeps that out (`Tamalean/Test/Sources/SourcesUnderCriteria.lean` has the
 source, the context and the trace). Limits:
 
-- no source of the library is certified under criteria only: the derived
-  sources (§3) are sound over every trace, and the frontend registers no other.
-  The test's source is for one fact of one model, with a proof by hand;
+- no source of the library is certified under criteria only: the library
+  defines no source refinement. The test's source is for one fact of one model,
+  with a proof by hand;
 - the certificate is for the criteria it names. A statement over explicit
   criteria `R'` (`TraceFormula.HoldsNonRedundant registry R' φ`) takes sources
   certified over the traces `R'` keeps, and a model's sources, certified under
@@ -456,21 +456,13 @@ source, the context and the trace). Limits:
 - reusable lemmas have no counterpart yet: a lemma another search may seed has
   to hold on every valid trace (§8).
 
-A case may name the derivation it stands for (`FactSourceCase.derivation`, a
-`DerivationShape`): how the attacker gets the queried fact from the ingredient
-facts. No checker reads it, and a case without one is no error: it covers its
-fact without saying how the fact comes about. A list of refinements whose every
-case records a derivation that crosses no symbol of an equational theory has a
-second certificate, `ExactSources` (`DerivationSound.lean`, §3), which no
-tactic reads yet either.
-
 Refinement selection still happens only after the directional schema matcher.
 Consequently, a broad schema such as `KU(?x)` is needed when the producer query
 is open; the refinement can then inspect the context. A structured schema such
 as `KU(senc(?m,?k))` is still not selected for `KU(?x)`. There is also only one
 selected refinement, with no composition/overlap diagnostics.
 
-Refinements, hand-written or derived (§3), are `SourceRefinement` values for a
+Refinements are `SourceRefinement` values for a
 fact schema of any kind (`KU`, `KD`, or a protocol fact). The convenience
 `TermSourceRefinement` wrapper (`SourceSets.lean`, unused by the models) expands a
 `KU`-only term refinement, optionally with AND--OR cases, into a
@@ -493,9 +485,7 @@ clause: an instance of `CertifiedGraphSources` for the list, or, for sources
 that only the model's criteria make sound, of `CertifiedGraphSourcesOn
 criteria.NonRedundant`, also part by part of an appended list;
 `certify_all_traces` refuses the second kind and names them. The refinement
-classes and the families derived from a registry (`RegistrySources.lean`, §3)
-remain, but only tests read the families, and they register them with
-`derived_families` (`Test/Sources/DerivedFamilies.lean`).
+classes remain; the library defines no refinement.
 
 **Source tables are read by `solveAction`.** An entry of a source table
 (`SourceEntry`, `Sources/SourceCases.lean`) answers an action goal, `KU(t)`
@@ -617,7 +607,7 @@ imprecise.
 - source-chain simplification;
 - removal of impossible sources using sorts, freshness, or side conditions.
 
-The derived refinements of §3 do part of this; only tests read them. Any narrower result must carry a coverage proof.
+Any narrower result must carry a coverage proof.
 
 **Source tables.** Tamarin precomputes its sources by solving a goal once on an
 empty constraint system. The counterpart here is a table of checked plans
@@ -640,8 +630,7 @@ there yet:
   single producer): over every trace, where no criterion closes a case, the
   deeper table's cases multiply the branches of a search that fails
   (`MinimalPSK`'s nonce secrecy over every trace, in `Test/Search/DeadEnds.lean`:
-  over twenty minutes with the deep table, about a minute with this one, 1.4 s
-  with the derived families it replaces). `certify_all_traces` runs its search
+  over twenty minutes with the deep table, about a minute with this one). `certify_all_traces` runs its search
   with no heartbeat limit, on a thread of its own (its fuel bounds it); the
   kernel's checks keep their limits. The frontend keeps an entry only where the
   kernel decides it is in the completeness statements' scope
@@ -693,10 +682,7 @@ there yet:
 
 **Open: retiring the exposure analysis.** The models over an equational builtin
 get their sources from analyses checked over every rule (`ExposureCover`,
-`InvariantCover`, `KeyedOrigin`, §3); the exposure analysis's cases record a
-derivation only where deconstructions that need no key bring the name out of
-the output. For
-`certify`, the plan is to retire them model by model, once the model's lemmas
+`InvariantCover`, `KeyedOrigin`, §3). For `certify`, the plan is to retire them model by model, once the model's lemmas
 prove with its table of checked plans computed modulo the theory instead.
 Whether `certify_all_traces` keeps the exposure analysis on a builtin model is
 undecided: it uses it as today, and nothing makes it decline. Nothing is
@@ -714,11 +700,11 @@ What each model still needs, besides goals in normal form (above):
   before the generic `KU` source;
 - [ ] **xor, LAK06** (`Examples/Xor`: the `ExposureLaw` sources, `Secrecy.lean`,
   `Lemmas.lean`; `Test/Reuse/LemmasXor.lean`, `Test/Attacker/XorGap.lean`,
-  `Test/Search/DeadEndsXor.lean`, `Test/Sources/DerivationsXor.lean`): the
+  `Test/Search/DeadEndsXor.lean`): the
   criterion that no `d_xor` follows a `d_xor`, without which a chain through
   `d_xor` has no bound and the table is refused;
 - [ ] **multiset union**: every model under `builtins: multiset`, whose
-  frontend registers the exposure analysis's sources (`emitExposureSources`):
+  frontend registers the exposure analysis's source (`emitExposureSources`):
   `multiset_secrecy.spthy`, `multiset_forward.spthy`, `union_elements.spthy`,
   `union_gap.spthy`, read by `Test/Sources/MultisetSources.lean`,
   `Test/Attacker/UnionGap.lean`, `Test/Attacker/UnionGapBefore.lean`,
@@ -1067,37 +1053,21 @@ produced from `KD(pair(t,x))`, which may itself come from a still larger carrier
 No fixed finite plan tree uniformly unfolds all such traces. `CyclicCover.lean`
 proves the well-founded kernel for a finite cyclic cover (back-edges are
 sound because every followed premise lies before its producer). What bounds the
-chase in a proof is a source refinement, and the framework derives such
-refinements: for standard registries (`GRuleRegistry.Standard`: `Anchoring`,
-`KeyedExtraction`, `ConstructorSources`), and, for atomic `KU`
-facts, also over an equational builtin's rules (`StandardWith`:
-`AtomicSources`). What those refinements ask of a model is derived from the
-registry too (`RegistrySources.lean`): which terms to anchor, from the rules'
-`Out` conclusions whose head passes the anchoring walk, and which rule variables
-hold names, from the largest set of fact positions that always hold a fresh name
-(`FreshPositions.lean`, whose invariant is proved once for every registry). The
-`tamarin_theory` frontend does not register the resulting list
-(`derivedDefaultSources`) for a model: every tactic reads the model's source
-tables instead. The tests of the derivations register it themselves
-(`derived_families`; `Tamalean/Test/Sources/MinimalPSKDerived.lean` pins the
-derived list down). Models over an equational builtin get no derived sources (the
-theory-deconstruction rules of Diffie-Hellman and xor build `KD` facts the
-derivation reads as extracted from outputs, and a union deconstruction is no
-destructor equation's rule); they get their sources from analyses checked over every rule
-(`ExposureCover`, `InvariantCover`, `KeyedOrigin`). A model over Diffie-Hellman
-or xor registers them in its own file; a model over multiset union gets the
-exposure analysis's from the frontend.
+chase in a proof is a source: the model's table of checked plans (§2), and, for a
+model over an equational builtin, graph sources from analyses checked over every
+rule (`ExposureCover`, `InvariantCover`, `KeyedOrigin`). A model over
+Diffie-Hellman or xor registers them in its own file; a model over multiset union
+gets the exposure analysis's from the frontend.
 
-**The sources of a model over multiset union.** The frontend states the
-sources of the exposure analysis for every model under `builtins: multiset`,
-with their covering certificate (`emitExposureSources`; for a model with ground
-equations, of `baseRegistry`, the model without them, since the carrier's laws
-are stated for the builtin with destructor equations), and registers them as
-the model's graph source where its carrier collapses no constructor to a name
-(`FreshSafeOnConstructors`); elsewhere the model has no source, and a test can
-read the refinement (`<registry>_exposureSource`). They answer one query: the `KU` of a
-fresh name that a protocol rule drew has one case per output through which
-the name can reach the attacker, and none when there is no such output.
+**The sources of a model over multiset union.** The frontend registers the
+exposure analysis as the graph source of every model under `builtins: multiset`
+whose carrier collapses no constructor to a name (`FreshSafeOnConstructors`),
+with its certificate (`emitExposureSources`; for a model with ground equations,
+of `baseRegistry`, the model without them, since the carrier's laws are stated
+for the builtin with destructor equations); elsewhere the model has no source.
+It answers one query: the `KU` of a fresh name that a protocol rule drew has one
+case per output through which the name can reach the attacker, and none when
+there is no such output.
 
 - The analysis is checked over every rule, and follows a name from a rule's
   conclusion back into a premise through argument-wise heads and, for the
@@ -1117,63 +1087,43 @@ the name can reach the attacker, and none when there is no such output.
 - So `certify` proves the secrecy of a name that no output exposes: a key
   that only encrypts, a name sent only under a hash
   (`key_secret`, `hashed_secret`, `MultisetSources.lean`).
-- The frontend registers the same analysis as a graph source, which
-  `certify` reads in place of the sources (`emitExposureSources`, where the
-  carrier collapses no constructor to a name, `FreshSafeOnConstructors`, §1.4).
-  Its case for a name is a `coerce` whose `KD` premise is open, with the
+- Its case for a name is a `coerce` whose `KD` premise is open, with the
   step that output the name before it; the search solves the premise by a
   chain from a received output, through the deconstructions. So it asks for
   the key of an encryption: `certify` proves the secrecy of `~s` sent only
   as `senc(~s ++ 'a', k)` under a secret key, which Tamarin verifies
-  (`secret_s`, `MultisetSources.lean`), and which the refinement alone did
-  not prove: its one case is that the encryption was sent.
+  (`secret_s`, `MultisetSources.lean`).
 
 What a multiset model's sources do not do, each of which stops `certify`:
 
-- **No refinement follows a deconstruction under a key.** An open position
-  is one a deconstruction can bring to the root, and the message of an
-  encryption is one. For a name sent as `senc(~s ++ 'a', k)` the
-  refinement's one case is that the encryption was sent; it does not ask for
-  the key, so the tactics that read the refinements (the step tactics) do
-  not prove the secrecy of `~s`. The refinements that follow a chain of
-  deconstructions and ask for its keys are the derived ones (`Anchoring`,
-  `KeyedExtraction`), which are stated for a structural carrier without union
-  deconstruction: `deconShape_inversion` is false with the rule.
 - **A chain through a union has no bound.** The graph source's `coerce` has
   its `KD` premise solved by a chain from a received output; a chain step
   through the union deconstruction leaves the `KD` of a union of unknown
   elements, which is again an output of some step, and the search chases
   such outputs until its fuel runs out (`secret_s` of `union_gap.spthy`,
-  false, where the refinement's case recorded no derivation and the report
-  said so: `Tamalean/Test/Attacker/UnionGap.lean`).
+  false: `Tamalean/Test/Attacker/UnionGap.lean`).
 - **No source for the `KU` or `KD` of anything else.** The `KU` of a pair or
   of a union is split, and needs none. The `KU` of another application
   (`senc(…)`, `h(…)`) and every `KD` have none, as in a model over
   Diffie-Hellman or xor, and `certify`, which refuses raw sources for attacker
   facts, stops there.
-- **Most cases of the refinement record no derivation.** A case records one
-  only where deconstructions that need no key bring the name out of the
-  output: the output itself, or a pair's projections
-  (`ExposureCover.siteCase`). No trace is built from a leaf that used a case
-  under a key or a union: the search for a trace, which reads the
-  refinements, proves no exists-trace lemma there, and `certify` reports no
-  attack on a false secrecy lemma of a multiset model whose name only a union
-  deconstruction brings out (`Tamalean/Test/Attacker/UnionGap.lean`, above,
-  and the attack by `witness`). The cases that do record one over a builtin, those extracted
-  from the outputs of a name's own step through a symbol of the theory
-  (`TheoryExtraction`, which the xor models put in front of their exposure
-  source's), are not registered for a multiset model: no move through a union
-  is stated (`TheoryMove`), and the frontend adds none.
+- **No extraction through a union.** The cases extracted from the outputs of
+  a name's own step through a symbol of the theory (`TheoryExtraction`, which
+  the xor models put in front of their exposure source's) are not registered
+  for a multiset model: no move through a union is stated (`TheoryMove`), and
+  the frontend adds none. `certify` reports no attack on a false secrecy lemma
+  of a multiset model whose name only a union deconstruction brings out
+  (`Tamalean/Test/Attacker/UnionGap.lean`, above, and the attack by
+  `witness`).
 
 The analyses and source theorems that are still stated for a registry without
 union deconstruction (`StandardWith thys`, whose union symbols default to
 none), and what each needs at the rule:
 
-- the atomic `KU` sources (`AtomicSources`) and the `KU` sources at an
-  argument-wise symbol (`TheorySources`) read only which rules conclude `KU`,
-  which the classification gives for every list of union symbols; they would
-  generalize as they stand. For a multiset model the exposure sources answer
-  the atomic query;
+- the `KU` sources at an argument-wise symbol (`TheorySources`) read only
+  which rules conclude `KU`, which the classification gives for every list of
+  union symbols; they would generalize as they stand. For a multiset model the
+  exposure source answers the query of a fresh name;
 - fresh origin and keyed origin are inductions over attacker knowledge
   (`knowledge_induction`, which has a case for the union deconstruction).
   Their case there needs that a subterm of the normal form of a sub-multiset,
@@ -1181,152 +1131,29 @@ none), and what each needs at the rule:
   elements of a normal form (`GTheory.UnionCarrier.mem_bag`) and is not
   stated;
 - the invariant analysis (`InvariantCover`) is checked over every rule
-  already; no domain of it is about unions;
-- the derived sources (above).
+  already; no domain of it is about unions.
 
 What covers a multiset model's registry besides (`StandardWith thys unions`,
 `ProtocolSplit … thys unions`) is the classification of the rules that
-conclude `KU` and `KD` (`ku_producer`, `kd_producer`) and the induction over
-attacker knowledge.
-
-Every case of the derived sources names its derivation
-(`FactSourceCase.derivation`): a construction, the lift of a `KD` to a `KU`, or
-an extraction from an output along a recorded path of deconstruction rules,
-with the lift for a `KU` query. A case extracted from an output at a position
-that the query does not determine also states the equation of the position and
-the query (`positionEq`, `ConstructorSources.lean`), so it stands for no
-instance at which the output does not contain the queried term. The cases of
-the other sources name no derivation: the sources from the analyses over every
-rule, and the hand-written sources of the Diffie–Hellman case study.
+conclude `KU` (`ku_producer_classification`) and the induction over attacker
+knowledge.
 
 The exposure sources of the two xor models (LAK06 and the pair-gap test) have,
 in front of the analysis's cases, the cases *extracted from the outputs of the
-step that generated the name* (`TheoryExtraction.ownOutputCases`,
-`Tamalean/Engine/Proof/Sources/TheoryExtraction.lean`): the output the context
-records for that step, `KU` of every key crossed to reach the name in it, and
-the derivation along that path. The path may cross a sum: the key is then the
-sibling, cancelled by the theory's deconstruction rule `d_xor_0`
-(`Xor.cancelMoves`), and the derivation is a shape modulo the equations
-(`DerivationShape.extractModulo`, `extractLiftModulo`), whose steps name their
-rule and the keys that are its `KU` premises. These cases do not cover: the
-attacker can cancel a summand without knowing it (from `KU` of the sum and `KD`
-of the summand, with `d_xor_1`), and a name can leave through another step's
-output. So the analysis's cases stay, without a derivation, and the list keeps
-its covering certificate, since more cases keep a cover
-(`SourceRefinement.Sound.withCases`). A proof refutes both kinds of case; a
-trace is built from a leaf that an extracted case solved. A model states the
-moves through its theory's symbols as data (`TheoryMove`); only xor has them.
-LAK06's graph source has the same cases as steps, in front of the analysis's
-own (`TheoryExtraction.ownOutputGraphCases`, `GraphSource.withCases`): the step
-that took the name, the receipt of its output, and the chain from the receipt
-to the `coerce` of the name, which the search unfolds along the deconstruction
-rules, `d_xor_0` included.
+step that generated the name* (`TheoryExtraction.ownOutputGraphCases`,
+`GraphSource.withCases`): the step that took the name, the receipt of its
+output, and the chain from the receipt to the `coerce` of the name, which the
+search unfolds along the deconstruction rules, `d_xor_0` included. The path to
+the name may cross a sum: the key is then the sibling, cancelled by `d_xor_0`
+(`Xor.cancelMoves`). These cases do not cover: the attacker can cancel a summand
+without knowing it (from `KU` of the sum and `KD` of the summand, with
+`d_xor_1`), and a name can leave through another step's output. So the
+analysis's cases stay, and the list keeps its certificate, since more cases keep
+a cover (`GraphSource.ExtendsOn.withCases`). A model states the moves through
+its theory's symbols as data (`TheoryMove`); only xor has them.
 
-`DerivationShape.steps` (`Derivation.lean`) runs a recorded derivation on a
-ground instance and returns the attacker's steps as witness steps, which the
-witness check replays (`Tamalean/Test/Sources/Derivations.lean`). The steps
-depend on the instance and on what the attacker knows there: a ciphertext or a
-name is coerced, a pair is projected and rebuilt, a term without a fresh name
-is built from public names, a known fact is not derived again, and an
-extraction that would conclude a `KD` after the `KU` of the same term gives no
-steps. Where the criteria include the fresh-names criterion
-(`CriteriaData.freshNames`), an extraction to `KD` of a term without a fresh
-name becomes the construction of its `KU` from public names. A step of a path
-modulo the equations is the rule's instance at the current term and the named
-keys, and it reaches what that instance concludes after normalization, which
-is no argument of the current term: `d_xor_0` at `<~s, ~t> ⊕ ~m` and the key
-`~m` reaches `<~s, ~t>` (`Tamalean/Test/Sources/DerivationsXor.lean`). This is
-data, which attack extraction assembles (§6).
-
-That the steps run is a theorem (`DerivationShape.run_sound`,
-`DerivationSound.lean`), proved for each shape of derivation. From a state that
-supplies the ingredient facts and that the knowledge agrees with, the steps
-`run` returns are a *derivation run* (`Derivation.Run`): each fires, derives
-one attacker fact that the knowledge before it lacked (its only conclusion,
-with only `KU` logged), consumes nothing but the output an `irecv` receives,
-and meets the criteria on single steps (no `coerce` of a transparent
-application; under the fresh-names criterion no `KD` of a term without a fresh
-name). The run ends in a state that yields the queried fact, and the knowledge
-`run` returns agrees with that state. A case that records a derivation has
-this as its certificate (`FactSourceCase.DerivationSound`), unless the
-derivation is one modulo the equations (below); a list of sources
-whose every case has it is *exact* (`SourceRefinement.Exact`, the class
-`ExactSources`), and the frontend registers the instance for the sources it
-derives (`derivedDefaultSourcesStructural_exact`), so MinimalPSK and the model
-read from `minimal.spthy` have it and prove nothing for it
-(`Tamalean/Test/Sources/DerivationCertificates.lean`). What the theorem asks,
-and what it does not say:
-
-- **a structural normalizer** (a model without an equational builtin or ground
-  equations), and **a well-formed instance built from constructors**: a
-  construction step concludes the application at the declared arity, in normal
-  form, so at an instance with a wrong arity or a destructor symbol a step may
-  conclude another fact than the one it is for. The queried fact's terms must
-  therefore be shown well-formed and destructor-free by whoever applies the
-  certificate (§7.1);
-- **the state need not hold every ingredient fact, and need not end holding the
-  queried one.** An extraction that resumes at a known `KD` does not need its
-  output, which was consumed when it was received, and the lift does not read
-  `KD` of a term without a fresh name (`Knowledge.Supplies`). Under the
-  fresh-names criterion an extraction to `KD t`, for a `t` without a fresh
-  name, leaves `KU t` and no `KD t` (`Derivation.Yields`);
-- **the merges and the ordering of deconstruction before construction are not
-  claimed for a trace.** They relate pairs of steps, also of different
-  derivations. A run gives what an assembly needs for them: each step's fact is
-  new to the knowledge threaded through the run, so the steps of one run, or of
-  runs composed through one knowledge, derive no fact twice
-  (`Derivation.Run.mergedKU`, `mergedKD`), and a step concludes no `KD t` for a
-  known `KU t` where the criteria order the two. Two things `run` leaves to its
-  caller: a construction (`construct`) does not look at whether `KD` of the
-  term it builds is known, and the lift builds a term without a fresh name from
-  public names even when its `KD` is known, which the ordering allows only
-  because the fresh-names criterion keeps such a `KD` out of a trace. Between
-  derivations, and between a derivation and the leaf's own steps, the solved
-  check reads the steps the cases record (below);
-- **nothing reads the certificate yet.** No tactic takes `ExactSources`, and
-  the completeness statements take it only as a requirement of their scope
-  (§6.1): that a trace built from an open leaf is a valid non-redundant
-  trace is still decided by the kernel on each trace (§6), not proved once. The
-  solved check (§6) reads whether the case that solved a fact records a
-  derivation, not the certificate;
-- the cases that record no derivation (above) have no certificate, so the
-  sources of the Diffie–Hellman and xor case studies are not exact;
-- **the shapes modulo the equations have no certificate.** `run_sound`,
-  `FactSourceCase.derivationSound` and `RefinedSources.exact_of_recorded` take
-  the hypothesis that the shape is none of them (`DerivationShape.modulo`). A
-  step of a theory-deconstruction rule reaches a term that is no argument of
-  the one it deconstructs, which the proof for an extraction uses, and a model
-  with such rules has no structural normalizer. `run` still checks each such
-  step at the instance, and the kernel checks the trace built from them.
-
-A case also records the attacker steps of its derivation in the context it
-adds (`FactSourceCase.concluded`, `built`), as the derived sources' cases do:
-an extraction the `KD` that the receipt and each deconstruction step conclude,
-each a recorded conclusion at a slot of its own before the query
-(`pathSteps`), and a construction of `KU(f(t₁, …, tₙ))` the node of `ku_f` at
-`t₁, …, tₙ` before the query, with the `KU` it logs, as a reduction adds a
-step (`nodeBody`); a lift records nothing, since which projections it takes
-depends on the instance. The case's certificate covers them as it covers its
-ingredient facts (`ConcludedBefore`, `BuiltBefore`), and hand-written sources,
-which record none, keep theirs. A list of sources whose every case records the
-steps of its derivation, and no building step but a construction's, records
-its steps (`FactSourceCase.RecordsSteps`, the class `StepRecordingSources`);
-the frontend registers the instance for the sources it derives
-(`derivedDefaultSourcesStructural_recordsSteps`), a requirement of the scope of
-the completeness statements (§6.1). So the merges and the ordering of
-deconstruction before construction, which the search and the solved check
-read off the leaf, see the derivation's steps: where the attacker decrypts a
-ciphertext he received and a construction case builds it again, the ordering
-puts a `coerce` at the construction's step, and two rules at one step close
-the leaf, as in Tamarin. The search does not chase a `KD` such a recorded
-conclusion settles. Plans grow where the ordering then logs a key's `KU`, and
-by the logging of a construction node's `KU` premises, which the search logs
-and merges as it does a node's: MinimalPSK's nonce secrecy takes 103 plan
-nodes, against 92 before, and its agreement lemmas three more each.
-
-Producer and action-origin reductions also use exact syntactic constraint
-lookup. The rule's conclusion, or its action, is unified with the fact or the
-action looked up (§1.2): a case has the rule's node (identity, side conditions,
+Action-origin reductions also use exact syntactic constraint lookup. The
+rule's action is unified with the action looked up (§1.2): a case has the rule's node (identity, side conditions,
 sibling actions, premises) and the equations the unification kept. Multiple
 matching conclusions/actions may also create duplicate branches.
 
@@ -1477,7 +1304,7 @@ What exists:
 - `Tamalean/Test/Checker/Chains.lean` pins the cases of both reductions, where they are
   refused, and a trace that realizes them under a provider assignment written by hand.
   It proves, by plans written by hand with Tamarin 1.10.0's cases, the secrecy lemma of
-  two models on which the derived sources decline: one that sends a received message on
+  two models whose source tables leave attacker facts to the rules: one that sends a received message on
   under a key, whose decryption of the wrapped message closes as in Tamarin (the
   ordering of the chain's step before the logging of the message, then a cycle), and
   one with asymmetric decryption. It also proves a lemma over every trace by a plan with
@@ -1537,7 +1364,7 @@ The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
   nodes), finds the attacks on `secret_no_escape` and on `secret` of `deep.spthy` and the witness
   of `secret_reachable`, and `certify_all_traces` proves `got_origin` (9 nodes), each as Tamarin
   does (`Test/Checker/Chains.lean`). On the raw sources alone `certify` proves
-  `runningImpliesFresh` of `minimal.spthy` (72 nodes, 22 with the derived sources) and the
+  `runningImpliesFresh` of `minimal.spthy` (72 nodes) and the
   corollary of nonce secrecy without it (`Test/Reuse/Lemmas.lean`).
 
 Backstops of the search for these moves. None of them withholds a move: past each backstop, the
@@ -2122,8 +1949,7 @@ Limitations:
   move the search would take next); a gate of the search withholds the move,
   which is a missing source (the fact, resolved through the leaf's definitions,
   the step that consumes it, and the refinement that declined it) or a chain
-  that waits at a message variable; the fact was solved by a source case that
-  records no derivation, and the leaf is unverifiable; the checker accepts a
+  that waits at a message variable; the checker accepts a
   move that the search does not propose there; or the checker accepts no move,
   and the search is *stuck*, which the report says in that word, with the
   reason where it is a gap listed below or the leaf is outside the scope the
@@ -2138,8 +1964,7 @@ Limitations:
 - **the solved check.** A leaf is solved when it passes
   `SolvedForm.solvedB` (`Tamalean/Engine/Search/SolvedCheck.lean`), a Boolean,
   total and structural test of its context and of its certificate (the instance
-  of each step and the source case that solved each attacker fact, recovered
-  from the leaf's path and validated against the context). The context is read
+  of each step, which the context's nodes give). The context is read
   as it is: two instances of one rule at one step are one where their
   parameters are equal after the definitions, modulo the theory, as the
   search equates two nodes (`nodeEq`), and the construction takes two steps
@@ -2177,11 +2002,7 @@ Limitations:
   `Tamalean/Test/Search/SolvedCheck.lean` tests that on every
   open leaf of the corpus: every leaf the check accepts builds a trace on
   which the kernel evaluates them to true, and the witness check against the
-  lemma's negation too. (Two searches over MinimalPSK had leaves whose traces
-  the criteria did not keep, the attacker building a ciphertext he had
-  received, while a source case recorded its derivation as state facts only;
-  the cases record the attacker steps of their derivations now, §3, which the
-  check reads.) A report's "solved" therefore still means "probably
+  lemma's negation too. A report's "solved" therefore still means "probably
   false, a candidate attack": what makes an attack is the kernel's check of
   the trace `certify` builds.
   `Witness.realizesB` decides every constraint of a context on a witness,
@@ -2235,8 +2056,7 @@ Limitations:
   protocol fact or an output has a step that concludes it, a linear fact as
   many as consume it, and a fresh name is taken by the steps of one class);
   observed actions; attacker facts (no open `KU` goal: each is concluded by a
-  step, solved by a source case that records a derivation or concluded by a
-  step such a case records, or trivial);
+  step, or trivial);
   formulas (connectives and existentials opened, no guarded universal with a
   new instance, the seeded lemmas exempt from both but read as formulas of the
   leaf, as the search reads them); pairing (with the split of a
@@ -2244,7 +2064,7 @@ Limitations:
   Tamarin's `insertAction` splits it); the merges; deconstruction before
   construction; and that the construction of the trace runs and gives every
   class of the leaf's slots a time point that places it. A failure is one
-  of 25 kinds in five groups, by what answers it (`SolvedForm.Failure`):
+  of 24 kinds in five groups, by what answers it (`SolvedForm.Failure`):
   equations and sorts, the constraint graph, the goals (premises, actions,
   attacker facts, formulas), the normal forms of the criteria, and the
   assembly. Where it differs from Tamarin's
@@ -2256,9 +2076,9 @@ Limitations:
   - it reads every premise of a node but a `KU` and a `KD` by its edge (a
     protocol fact, linear or persistent, an output, a received message, a fresh
     name), and a failure names the premise position; it still counts the
-    steps that supply a fact at a slot without a node (a source case's
-    ingredient), whose supplier the construction's layout finds, and the last
-    condition fails where there is none. The construction inserts no `fr` and
+    steps that supply a fact at a slot without a node, whose supplier the
+    construction's layout finds, and the last condition fails where there is
+    none. The construction inserts no `fr` and
     no `isend` of its own: an `Fr` or an `In` premise brings its step as a node,
     and a `K` at a slot without a step is a goal, whose origin
     (`solveAction`) adds the `isend` node;
@@ -2272,14 +2092,13 @@ Limitations:
     (its most telling blocked goal, or "nothing left to do", with a note that
     the leaf is not checked);
   - the scope it is designed for (§6.1) is a model without an equational
-    builtin whose rules apply no destructor, with the four built-in criteria
-    and sources that record derivations, and a seed that records every step
+    builtin whose rules apply no destructor, with the four built-in criteria,
+    and a seed that records every step
     as a node, applies no destructor, has no universal guarded by `KU`, and
     no existential without a guard the witness evaluator reads.
     Outside it the check runs as it is, a condition it does not test may be
     what the leaf fails, and a report says which of these the leaf is
-    outside of. A leaf whose path does not replay has no certificate, and the
-    report says so. A model over multiset
+    outside of. A model over multiset
     union is outside it: union elements, its criterion that the elements of a
     union are known before it, is no condition of the check.
     `certify_all_traces` runs its search without criteria, so its leaves are
@@ -2462,16 +2281,16 @@ Limitations:
   break them, it reuses the step that concluded the fact, puts a `coerce` in
   place of a construction after a deconstruction, or leaves the step out:
   `SolvedForm.admission`). Otherwise
-  the instance of each step is its node's, and the source case that solved
-  each attacker fact is recovered from the leaf's path; a variable the leaf
+  the instance of each step is its node's; a variable the leaf
   leaves open becomes a fresh name of the attacker's own, or a public name
   `A'`, `B'`, …, `AA'`, … (a prime, which no quoted name of Tamarin contains,
   so the name is none the model or the lemma mentions); two
   instances of one rule at steps the leaf identifies are taken for one
   instance, parameter by parameter (`instanceEquations`, which the search's
   `nodeEq` has made the leaf's own wherever it took it); and the
-  attacker's steps are the derivations the source cases record (§3), each
-  message derived once. It records how its trace realizes the leaf (the
+  attacker's steps are generic: `pub` for a public name, `fr` and `gen_fresh`
+  for a name of his own, the construction rule for an application, and the
+  lift of a `KD` the trace has, each message derived once. It records how its trace realizes the leaf (the
   solved check, above), which `certify` neither reads nor has computed: an
   attack is a trace that violates the lemma, whether or not it realizes the
   leaf it was built from. When a leaf gives no trace, the report names the first
@@ -2485,23 +2304,14 @@ Limitations:
   (the initiator and the responder each chase their `!Psk`) its 17-step happy
   path (`Tamalean/Test/Search/AttackExtraction.lean`).
   Its limits:
-  - a fact that a source case without a recorded derivation solved (§3) fails
-    the solved check, and the leaf is reported as unverifiable;
-  - **over an equational builtin, one attack and two witnesses so far.** A
-    model with a builtin
-    has no derived sources. `certify` found Tamarin's attack on the xor
-    pair-gap model (`Tamalean/Test/Attacker/XorGap.lean`: the attacker receives
-    `<~s, ~t> ⊕ ~m` and `~m`, cancels and projects; 11 steps, which the kernel
-    checks modulo xor in about 40 ms), from the extracted cases of that model's
-    source as source refinements (§3). Over the same source as a graph source,
-    which is what the tactics read, it runs out of fuel instead, on a `KU` of
-    an xor sum that grows by one output of the rule each round; the attack is
-    expected back once the search handles xor as Tamarin does. The rule has three `Fr` premises and two outputs, so its
-    instances at one step are among those the search leaves two and the
-    construction takes for one. The search takes about 0.3 s there, with 55
-    open leaves: for an attack on an all-traces lemma it explores every branch
-    before a trace is built, and the branches in which a fresh name would be a
-    sum are not closed. For an exists-trace lemma, and the negation of a lemma,
+  - **over an equational builtin, two witnesses so far.** `certify` does not
+    find Tamarin's attack on the xor pair-gap model
+    (`Tamalean/Test/Attacker/XorGap.lean`: the attacker receives
+    `<~s, ~t> ⊕ ~m` and `~m`, cancels and projects, 11 steps): it runs out of
+    fuel, on a `KU` of an xor sum that grows by one output of the rule each
+    round; the attack is expected back once the search handles xor as Tamarin
+    does. For an attack on an all-traces lemma the search explores every branch
+    before a trace is built. For an exists-trace lemma, and the negation of a lemma,
     the search instead stops at the first leaf whose trace the kernel's
     Boolean accepts (`Search.hunt`), as Tamarin stops at its first solved
     constraint system; where none does, the plan search runs again and gives
@@ -2510,21 +2320,15 @@ Limitations:
     (`Tamalean/Test/Spthy/XorPad.lean`, five steps), whose steps exchange
     protocol facts only, once the equation between the ciphertext and the
     pattern that reads it is solved (§1.2), and the 23-step witness of
-    `dh.spthy`'s `exec` (`Examples/DH/Certified.lean`): the signature source
-    records how the attacker receives each signed message and lifts it to
-    `KU` (`KeyedOrigin`), so the construction replays the honest run. The
-    signature source refines `KU` of a signature only: a construction case for
-    its `KD` could not name the output that echoes the built signature, so it
-    would record no derivation, and no plan of `dh.spthy`'s five security
-    lemmas used one. A model whose attacker takes signatures apart
-    (`getMessage(sign(m, k)) = m`) leaves a `KD` of a signature to the sources
-    the frontend derives for it, which record their derivations; over
-    `signed_reveal.spthy`, with the signature source in front of them,
-    `certify` proves two lemmas and finds the attack on a third, and the list
-    is exact (`Tamalean/Test/Sources/SignatureSource.lean`). The frontend
-    derives no sources for a model whose output echoes a received variable
-    where the attacker's deconstructions reach it (`<'ack', sign(n, sk)>` with
-    `n` received). A goal
+    `dh.spthy`'s `exec` (`Examples/DH/Certified.lean`): the cases of the
+    signature source are the receipt of each signed message and its `coerce`,
+    as nodes (`KeyedOrigin`), so the construction replays the honest run. The
+    signature source covers `KU` of a signature only, and no plan of
+    `dh.spthy`'s five security lemmas needs a `KD` of one. Over
+    `signed_reveal.spthy`, whose attacker takes signatures apart
+    (`getMessage(sign(m, k)) = m`), `certify` proves two lemmas and finds the
+    attack on a third with the model's source tables
+    (`Tamalean/Test/Sources/SignatureSource.lean`). A goal
     over every trace of a model with ground equations, such as `exec`, is
     searched for
     over the model without them (`GroundBase`, which `tamarin_theory`
@@ -2534,9 +2338,8 @@ Limitations:
     plan search then explores the rest. The other
     traces over a builtin remain witnesses
     written out by hand, those of a model over multiset union among them: its
-    sources are the exposure analysis's (§3), whose cases record no derivation
-    under a key or a union, and no cases are extracted through a union as they
-    are through xor
+    source is the exposure analysis's (§3), and no cases are extracted through a
+    union as they are through xor
     (`Tamalean/Test/Attacker/UnionGap.lean` has the report on the four-line
     model, and its attack by `witness`). LAK06's `executable` and the attack on its
     `noninjectiveagreementREADER` stop at the attacker's knowledge of a hash,
@@ -2584,9 +2387,6 @@ Limitations:
     before construction; stuck). No model of the scope is known to reach such
     a leaf; a rule that binds a variable of an output in no premise, which the
     scope excludes, does;
-  - an output that a source case extracts from although the attacker built its
-    message himself: the leaf records the output, not the `KD` the extraction
-    starts with, so only the last condition, the construction itself, fails;
   - an equation between two applications of a symbol at which the theory does
     not normalize argument-wise (Diffie–Hellman's exponentiation, xor) that
     neither the open comparison nor a split on fresh names settles, nor the
@@ -2748,13 +2548,8 @@ their side conditions (`GRuleRegistry.constructorOnlyB`,
 `sidesConstructorOnlyB`), whose side conditions are sort conditions on
 variables (`sidesOnVariablesB`), the attacker's rules the checker builds steps of
 (`fr`, `isend`, `irecv`, `coerce`) and the construction rule `ku_f` of every
-constructor, whose node a source case records, only `isend` concluding `In`,
-only `fr` concluding `Fr`, sources that record a derivation in every case,
-record its attacker steps, a construction's step as a node (§3), keep a
-context without destructors, keep its names without a prime, and keep its
-applications at their arities (`ExactSources`, `StepRecordingSources`,
-`DestructorFreeSources`, `PrimeFreeSources`, `WellFormedSources`: the frontend
-registers the five for the sources it derives), symbol tables, harvested from the rules, with every
+constructor, only `isend` concluding `In`, only `fr` concluding `Fr`, symbol
+tables, harvested from the rules, with every
 fact and action symbol of the signature, so that a plan and a context reach
 the tactic (`TablesComplete`; the frontend's models have them, their enums
 being their rules' symbols), rules none of whose public names has a prime
@@ -2856,8 +2651,7 @@ Proved, in `Core/Search/Invariant/`: no step is recorded loosely, outside a node
 no normal-form condition, where the carrier has no table of variants
 (`Reached.noNormalForm`); every node is of a rule of the registry
 (`Reached.nodesOfRegistry`, from the attacker's rules the scope asks of the
-registry, the sources' rules being the registry's, and a source case recording
-its construction as a node of `ku_f` for a constructor `f`); every node's side
+registry); every node's side
 conditions are recorded as sort conditions (`Reached.sidesRecorded`, where every
 side condition of a rule is a sort condition on a variable, so that a
 substitution or a rewriting of a node's instance rewrites the recorded condition
@@ -2887,21 +2681,18 @@ what a plan supplies of its own, have no such name, `Reduction.dataUnprimed`, as
 it follows only those whose data apply no destructor; the search's moves meet
 it at a context that has no such name, which every context the checker reaches
 is, `SearchNamesUnprimed.of_scope`, since the search builds its data from the
-context; and the sources' cases and the source table's leaves keep it,
-`PrimeFreeSources`, `TableScope`), so that the names the construction gives
+context; and the source table's leaves keep it, `TableScope`), so that the names the construction gives
 the variables a solved leaf leaves open, `A'`, `B'`, …, are faithful (the
 conjunct `Reached.namesUnprimed` is an instance, at the test `GTerm.unprimed`,
 of one development proved once for any test on the concrete terms of a context,
 its names, which needs no condition of the test: `Reached.allConcrete`,
-`SearchNames.dac_of_mem_acceptedMoves`, `AllConcreteSources`,
-`RegistrySources.derivedDefaultSourcesStructural_allConcrete`); every
+`SearchNames.dac_of_mem_acceptedMoves`); every
 application of every pattern, fact and action of it, a node's instance
 included, is at its symbol's arity (`Reached.wellFormed`, in
 `Core/Search/Invariant/WellFormed.lean`, the proof of `Reached.noDestructor`
 lemma for lemma: the rules are well formed by their validity, `Reached` follows
 only the reductions whose data are well formed, `Reduction.dataWellFormed`, and
-the sources' cases and the source table's leaves keep it, `WellFormedSources`,
-`TableScope`; no reduction of the scope writes a normal form it computes, and
+the source table's leaves keep it, `TableScope`; no reduction of the scope writes a normal form it computes, and
 outside the scope the variant splits and the normal forms of an AC carrier, which
 flattens a symbol's factors and sorts them, would need a law that they keep each
 symbol's arity, which the code's normalizers keep by rebuilding binary
@@ -2909,10 +2700,8 @@ applications but no carrier states), so that two applications of one symbol have
 one number of arguments; and every node has an instance that covers its rule's
 parameters, so that the node's premises mention only metavariables of its
 instance (`Reached.takersCover`, in `Core/Search/Invariant/TakersCover.lean`:
-every node a reduction adds is the node of an instance of its rule, a node of
-`fr` or `isend` with one pattern for the rule's one parameter, or the step of
-`ku_f` that a source case records to build `KU(f(args))`, at the instance
-`args`, which the well-formed query gives `f`'s arity; a substitution and a
+every node a reduction adds is the node of an instance of its rule, or a node of
+`fr` or `isend` with one pattern for the rule's one parameter; a substitution and a
 rewriting keep the length of a node's instance, and a renaming, as a case of a
 source table does, rebuilds the node from its instance). #248 stated the last
 conjunct for the nodes that take a fresh name only, since a query could apply
@@ -2969,9 +2758,8 @@ backtracks over the orders of the classes, its order of preference first
 (`SolvedForm.scheduleBack`), so the construction places every class wherever
 some order does
 (`SolvedForm.constructPlaced_of_placedInOrder`). It explores every order only
-where every order fails, as on a leaf outside the scope (xor: `XorPairGap` with
-its own sources) whose derivation is nested too deep in every order: 399
-assemblies, in 4 ms. A trace built from a leaf that fails an earlier condition
+where every order fails, as on a leaf outside the scope (xor: `XorPairGap`). A
+trace built from a leaf that fails an earlier condition
 of the check keeps the order of preference (`SolvedForm.readyForAssembly`): on
 such leaves every order often fails, and the orders are many (a leaf of LAK06
 with 36 classes takes more than 20000 assemblies). At those time points the trace realizes the
@@ -3023,13 +2811,8 @@ its later one's on a leaf the search reaches and leaves open
 (`OpenReachable.layoutOrder_lt`): such a leaf has no cycle of orderings, which
 `cyclicOrder` would close, and without one the order follows every ordering
 (`SolvedForm.layoutOrder_follows`, `Tamalean/Core/Search/LayoutSound.lean`).
-The construction prefers the depth-first order of these orderings and of those
-a source case's derivation relies on, from the slots of its ingredients to the
-slots of the conclusions it records (`SolvedForm.derivationEdges`): the leaf
-orders both before the fact the case explains, and not one before the other,
-and a derivation run from an earlier step's output can leave no step between a
-slot without a step and the step the leaf orders after it. The preference is the
-first order the layout tries; where it leaves a class without a time point, the
+The construction prefers the depth-first order of these orderings. The
+preference is the first order the layout tries; where it leaves a class without a time point, the
 layout tries the other orders.
 
 The trace built from a solved leaf (`ConstructionGaps`):
@@ -3038,7 +2821,7 @@ The trace built from a solved leaf (`ConstructionGaps`):
 |---|---|---|
 | `edgeProviders` | the leaf's edges name the providers of a provider assignment of it, at their time points (that the greedy providers are then a provider assignment of it that names every edge's provider is proved, `BuiltFromSolved.providers`, and so, with the order of its time points, `BuiltFromSolved.edge_lt`, that the trace realizes the edges: the greedy choice keeps an assignment it can be completed to; without such an assignment it can fail, an edge into a later premise taking the only linear conclusion an earlier one has) | no model known |
 | `guardsMatched` | what is left of the saturation's reading of a match of each guarded universal of the leaf at every value of its binders at which its guards hold on it (`SolvedForm.GuardsLeft`), where the construction's names are faithful (they are at every leaf the search reaches, `Reached.namesUnprimed`, `openNamesFaithful_of_unprimedNamesB`, proved) and the seeded lemmas hold on every valid trace (`LemmasHold`, which the field takes); that the saturation then reads a match is proved (`BuiltFromSolved.matchRead`, `SolvedForm.MatchRead`: two resolved patterns of the leaf with one value under the faithful names are one, and the syntactic matcher finds the bindings at the binders' values), and so is that the universal then holds (`SolvedBuilt.evalT_universal`; where the leaf has the instance's residual, or one of its disjuncts holds there, only as a seeded lemma, which the check reads as a formula of the leaf, it holds since the seeded lemmas hold), and that the statements that no step lies between two slots hold (`SolvedBuilt.adjacent`). Left: every step of the trace with an action a guard matches is the step of a class with a node or one that observes its `K`, the steps the construction adds included, so that the leaf observes each guard's action at a slot of its binder's time point (`SolvedForm.GuardsObservedAt`; `Built.Sound` records none of this); and the checker refutes the guards of the instance at the match (`SolvedForm.InstanceRead`). The checker gives every instance a residual: where a binder of the body would capture a variable of the match, it renames the binders apart first (`NNFFormula.substApart`). It refutes a time equality between two slots where the leaf's time equalities make them one class (`sameSlot`), as Tamarin substitutes such slots into one; the guard holds on the trace where its two slots have one time point, so what is left of it is that the construction gives the slots a guard compares two time points where they are two classes. It need not: a class takes the position of a step that stands for it, which can be another class's (a class without a step, or one whose attacker step the trace has already), a class that only places facts in a state takes its cut, a slot without a time point has `0`, and `Built.Sound` keeps two classes apart only where a negated time equality of the leaf separates them (`Built.Sound.apart`) | no model in the scope known. (`SolvedGuardOrder` in `Test/Search/SolvedFormulas.lean`, the true lemma `All a #i. A(a) @ #i ==> Ex x y z #j. B(x) @ #j & y = z & y = x & z = x` over `P: [ ] --[ A('d'), B('c') ]-> [ ]`, failed while the matcher of the equation guards (`matchEqGuards`) read them in one pass, in order: the negation's universal has the equation `y = z` before the equations that bind its sides, the matcher returned no match there, and `certify` ended at a solved leaf whose built trace falsified the universal. The matcher now reads the equation guards in passes, and `certify` proves the lemma with the equations in either order. `SolvedUniversal` in `Test/Search/SolvedFormulas.lean` failed while the saturation did not match a guard after the definitions, and `SolvedUniversalNames` there, `Pub: [ ] --[ Got($x), Cs('A', …, 'Z', 'A1', 'P0') ]-> [ ]` with `All x #i. Got(x) @ #i ==> Ex #j. Got('P0') @ #j`, while the construction gave the open public variable the name `P0`, which the rules mention; the saturation now matches after the definitions, the construction gives the variable the name `A'`, and `certify` finds both attacks. `SolvedTwoSends` there, with two receipts of one message and a universal guarded by `K`, realizes its leaf: the search gives each `In` premise its own sending step. `SolvedEqChain` there, the true lemma `All #i. A() @ #i & (All #x. B() @ #x & #x = #i ==> F) ==> not (Ex #k #j. D() @ #k & C() @ #j & #k = #j & #j = #i)` over `R: [ ] --[ A(), B(), C(), D() ]-> [ ]`, failed while the checker refuted a time equality only where the leaf had that equality: with the fuel for three steps, `certify` ended at a solved leaf with `#3 = #4`, `#4 = #0` and the step of `R` at `#3`, whose instance of the universal kept the guard `¬(#0 = #3)`, and the built trace falsified the universal. The instance now closes the branch, and `certify 3` proves the lemma. `CaptureLater`, `CaptureInner` and `MinimalPSK` in `Test/Search/CaptureAvoiding.lean`, seeds of real lemmas with a free name renamed to the number of an inner binder, which the statements from a seed admit, failed while the checker rejected an instance whose substitution would capture a variable: the saturation skipped it, and the search missed the attack of the false `All #b. B('c') @ #b ==> Ex #j. B('c') @ #j & (All #k. C('c') @ #k ==> #k < #j)` over `PB: [ ] --[ B('c') ]-> [ ]` and `PC: [ ] --[ C('c') ]-> [ ]`, missed the proof of a true lemma, and on MinimalPSK accepted 8 solved leaves whose trace failed the witness check. The checker now renames the binders apart, and the search finds the attack, the proof and only real attacks) |
-| `chainsWaiting` | the leaf's chains that were neither ended nor unfolded hold on it: a path of deconstruction steps. On a solved leaf these start at a message variable they wait at, which the construction derives by the source cases' derivations, not along the chain (a chain that has ended, the leaf having the edge from its start to its end, holds with the edge, `BuiltFromSolved.holdsB_chain_of_edge`; one that was unfolded holds along its unfoldings, `BuiltFromSolved.holdsB_chain`: every chain of a reached context starts at a step of `irecv` or of a deconstruction rule, `Reached.chainStarts`, so the edge from its start goes into the `KD` premise of a deconstruction step) | no model known |
+| `chainsWaiting` | the leaf's chains that were neither ended nor unfolded hold on it: a path of deconstruction steps. On a solved leaf these start at a message variable they wait at, which the construction does not derive along the chain (a chain that has ended, the leaf having the edge from its start to its end, holds with the edge, `BuiltFromSolved.holdsB_chain_of_edge`; one that was unfolded holds along its unfoldings, `BuiltFromSolved.holdsB_chain`: every chain of a reached context starts at a step of `irecv` or of a deconstruction rule, `Reached.chainStarts`, so the edge from its start goes into the `KD` premise of a deconstruction step) | no model known |
 
 An open leaf that fails the solved check, by the group of its failure
 (`GraphMoves`, `GoalMoves`, `NormalFormMoves`, `AssemblyMoves`; the failures on
@@ -3099,10 +2882,7 @@ state before a logged `KU` adds the `coerce` at the slot of the `KU`, whose `KD`
 premise is such a premise, as Tamarin adds the `coerce` node of a `KU` with its
 `KD` premise (`kdBeforeKu_case_placed`). The search instantiates a universal
 only at the slots of observations, and no other move of it merges such a slot
-or adds a node there. A fact solved only by a source case without a derivation is
-proved never to occur (`leafFailure_ne_inexact`: the leaf's certificate is
-recovered from its path, whose explanations are cases of the model's sources,
-which the scope asks to be exact, `SolvedForm.certificateOf_derivation`). Proved too: an undecided
+or adds a node there. Proved too: an undecided
 negated ordering has its split (`acceptedMoves_ne_nil_of_notBefore`), and an
 action at a slot whose class has no step its origin, by the rules or by an
 entry of the source table, where every case of an entry contains a node at the
@@ -3187,10 +2967,8 @@ whatever the path's bookkeeping says (`supplyMoves`,
 a leaf that stores no fact in a state reports no other (`not_unsupplied_none`,
 and the row `looseFacts`).
 A `KU` or a `KD` that nothing explains has a move: the search's last tier
-proposes one for every such goal of the goal reader (`explainMoves`), read with
-the explanations of the path's source cases that the path's bookkeeping records,
-case by case (`Memo.withCase`), which are the certificate the check recovers from
-the path (`SearchReachable.certificate_eq`): the origin of the logging of a `KU`
+proposes one for every such goal of the goal reader (`explainMoves`), which reads
+the leaf as the check does: the origin of the logging of a `KU`
 in a state, the solution at its premise position of the `KU`, of the `In` it is
 needed for, or of the `KD`, that the leaf places in a state, and, at a slot
 without a rule, the origin of a logged `KU` or `K` (`solveAction`, by the rules or
@@ -3203,20 +2981,15 @@ fails.
 
 | Hypothesis | The gap |
 |---|---|
-| `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepLeft`): with a source table, on the table path or as graph sources (every structural model of the frontend has one), a fact at a fresh slot of an entry's leaf; and a source case's conclusion the certificate does not read. The check, which compares facts as patterns after the definitions, finds a node's fact where it is one under every solution of the equations: two patterns with one value under every valuation are one. The facts the source cases place at fresh slots stay at slots without a step in the leaves the search reaches without a source table and without graph sources (`SearchReachable.factsPlaced`), and the `KD` that `kdBeforeKu` places in a state is the premise of the `coerce` it adds with it (the checker adds that `KD` only with its `coerce`, as Tamarin does) |
+| `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepLeft`): with a source table, on the table path or as graph sources (every structural model of the frontend has one), a fact at a fresh slot of an entry's leaf; and a conclusion the leaf records that is not one of a node at its slot (`OfNodeAt`): the reductions record a conclusion next to the node whose conclusion it is (`stepRecord`, the graph sources' witnesses of a receipt), which no invariant states yet. The check, which compares facts as patterns after the definitions, finds a node's fact where it is one under every solution of the equations: two patterns with one value under every valuation are one. A fact in a state stays at a slot without a step in the leaves the search reaches without a source table and without graph sources (`SearchReachable.factsPlaced`), and the `KD` that `kdBeforeKu` places in a state is the premise of the `coerce` it adds with it (the checker adds that `KD` only with its `coerce`, as Tamarin does) |
 | `looseFacts` | that no leaf the search reaches stores a fact in a state: every fact a leaf places in a state is a premise of one of its nodes, which its expansion reads there. The search proposes none of the reductions that put a fact loose in a state, and the seed has formulas only, so it is an invariant of the leaves still to be proved. Every premise of a node but a `KU` and a `KD` is read by its edge, its failure names the position, and its solution is proved to be a move (`acceptedMoves_ne_nil_of_unsuppliedAt`); a leaf that stores no fact in a state reports no other occurrence (`not_unsupplied_none`), and an unexplained `KU` or `KD` is solved at its premise position |
 | `foreignAction` | a move for a `KU` or a `K` observed at a slot without a rule whose class has a step, or at a class without a node where another observed action differs from it (`ForeignUnanswered`): the search takes the origin of such a `KU` where a source applies to it (`originMove?`), and not where the leaf has that `KU` after the slot already. The checker accepts the origin by the rules there too, but with it in the search's last tier `certify` loses the attack on `known_late` (`Test/Search/ReportedTraces.lean`): the leaf the attack is built from today is closed, and the leaf of the other case fails the check on two loggings of one `KU`, which the search does not merge where the criteria do not. Every other such action is proved to have a move, its origin, which the search's last tier proposes at a slot with a node (`actionMoves`) |
 | `negatedLogged` | a move, at a slot whose class has neither a node nor an observed action, at a leaf that has opened all its formulas, where the search has a source table, on the table path or as graph sources (every structural model of the frontend has one). Everywhere else it is proved: at a leaf with a formula it has not opened, the opening is a move (`acceptedMoves_ne_nil_of_not_openedIn_any`); without a source table and without graph sources, from a seed that covers those slots (`SlotsCovered`: the slot's class has a node or an observed action, or a formula guards it, every way of opening it giving the slot an action or an equality with a covered slot), every leaf the search reaches covers them (`SearchReachable.slotsCovered`, `Tamalean/Core/Search/CoveredSlots.lean`): it opens an existential of a slot at a slot its body guards, and instantiates a universal only at the slots of observations and the free slots of its equation guards, where the checker may take any slot; at a leaf that has opened all its formulas a covered slot is anchored (`SlotsCovered.anchored`), and `openContra` closes the leaf. The statements from a seed take that the seed covers its slots as a hypothesis: MinimalPSK's seed `[¬Finish()@#0]` does not, and reaches the case with no move. The seed of a closed lemma guarded as Tamarin asks does (`SlotsCovered.of_certifySeed`, `Tamalean/Core/Search/GuardedSeed.lean`), so the statement about the lemma does not take it: the seed of `All #i #j. A()@#i & not (B()@#j) ==> F` does not cover `#1`, and Tamarin refuses the lemma, `#j` unguarded (`Test/Search/Completeness.lean`). A source table's leaves are any checked plan's, which can instantiate a universal at any slot (an entry goal `[A()@#0, ∀#k. ¬B()@#k ∨ ¬C()@#k]` and a plan that instantiates it at a fresh `#5`) |
-| `kdOfVariable` | a move for a `KD` of a free message variable that the leaf orders after no `KU` of it (`KUBeforeKD`), at a leaf where the moves that record where such a variable comes from are done (`provenanceMoves` proposes none): every output, persistent fact, `Fr` or `KD` premise that carries the variable has an edge or a chain into it (a received message has its sending step, with its `KU` logged, as a node). Where such a move is pending, the search takes it, and the checker accepts it with progress (`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`); where the leaf orders a `KU` of the variable before a step that concludes the `KD`, the leaf is closed (`leafCloses_of_kuBeforeKD`). Left is the proof that a leaf where the moves are done orders such a `KU`: a walk back along its orderings, through the variables of the rules, which the scope's groundedness binds in premises (`GRuleRegistry.Grounded`), to a received message, and through the source cases' ingredients and recorded steps, at slots without a node, before which no move orders a producer. A rule that binds a variable of an output in no premise, `[] --> [!St(x)]`, makes the search stop at such a leaf, and the scope excludes it (`Test/Search/ProvenanceMoves.lean`) |
-| `blocked` | an order of the classes that gives each class of the leaf's slots a time point that places it (at its own step, or, without a step, where the state has the facts the leaf places there, and after the classes the leaf orders before it), on a leaf whose constraints pass the check (`PlacedInOrder`), or a move at the leaf, so that the field as it was before, which asked for a move, implies it. The layout backtracks over the orders, its order of preference first, so the construction succeeds wherever some order does (`constructPlaced_of_placedInOrder`, and the leaf does not fail the check at the assembly, `leafFailure_ne_assembly`). Before, the field asked in effect that the order of preference succeed, which a leaf with two steps of one instance, whose source case takes the output of the second (`[In(x)] --[Got(x)]-> [Out(h(x))]`, `[In(h(y))] --[Fin(y)]-> []`), refuted for the order of the leaf's orderings alone; backtracking finds another order there, and so does the order of preference with the orderings of a source case's derivation (`SolvedForm.derivationEdges`). What is left is a leaf that every order refuses: the assembly of a class throws (a case the conditions do not cover, such as an output that a source case extracts from although the attacker built the message himself), the trace had what a class's step concludes from another step, the criteria put a `coerce` in its place or left it out, the state at the cut of a class without a step lacks a fact the leaf places there, or a time point would break an ordering, be that of a class the leaf separates from it, or leave a step between two slots the leaf says are adjacent. No model is known for any of them (`PlacementProbes` in `Test/Search/SolvedCheck.lean`: two extractions from one output, a pair the attacker receives and could build, a ciphertext forwarded with its key, a persistent fact whose only producer the leaf could order after its use; every class is placed in every order tried) |
+| `kdOfVariable` | a move for a `KD` of a free message variable that the leaf orders after no `KU` of it (`KUBeforeKD`), at a leaf where the moves that record where such a variable comes from are done (`provenanceMoves` proposes none): every output, persistent fact, `Fr` or `KD` premise that carries the variable has an edge or a chain into it (a received message has its sending step, with its `KU` logged, as a node). Where such a move is pending, the search takes it, and the checker accepts it with progress (`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`); where the leaf orders a `KU` of the variable before a step that concludes the `KD`, the leaf is closed (`leafCloses_of_kuBeforeKD`). Left is the proof that a leaf where the moves are done orders such a `KU`: a walk back along its orderings, through the variables of the rules, which the scope's groundedness binds in premises (`GRuleRegistry.Grounded`), to a received message. A rule that binds a variable of an output in no premise, `[] --> [!St(x)]`, makes the search stop at such a leaf, and the scope excludes it (`Test/Search/ProvenanceMoves.lean`) |
+| `blocked` | an order of the classes that gives each class of the leaf's slots a time point that places it (at its own step, or, without a step, where the state has the facts the leaf places there, and after the classes the leaf orders before it), on a leaf whose constraints pass the check (`PlacedInOrder`), or a move at the leaf, so that the field as it was before, which asked for a move, implies it. The layout backtracks over the orders, its order of preference first, so the construction succeeds wherever some order does (`constructPlaced_of_placedInOrder`, and the leaf does not fail the check at the assembly, `leafFailure_ne_assembly`). Before, the field asked in effect that the order of preference succeed, which a leaf with two steps of one instance, whose source case took the output of the second (`[In(x)] --[Got(x)]-> [Out(h(x))]`, `[In(h(y))] --[Fin(y)]-> []`), refuted for the order of the leaf's orderings alone; backtracking finds another order there. What is left is a leaf that every order refuses: the assembly of a class throws (a case the conditions do not cover), the trace had what a class's step concludes from another step, the criteria put a `coerce` in its place or left it out, the state at the cut of a class without a step lacks a fact the leaf places there, or a time point would break an ordering, be that of a class the leaf separates from it, or leave a step between two slots the leaf says are adjacent. No model is known for any of them (`PlacementProbes` in `Test/Search/SolvedCheck.lean`: two extractions from one output, a pair the attacker receives and could build, a ciphertext forwarded with its key, a persistent fact whose only producer the leaf could order after its use; every class is placed in every order tried) |
 
-The never-stuck statement takes none more: the path of every leaf the search
-reaches replays into its certificate, so that its check runs
-(`SearchReachable.certificate`, in `Tamalean/Core/Search/PathReplays.lean`: every
-move the search takes is checked with its pruned cases, and where it takes a
-source case the replay keeps the same cases), and that certificate is the one the
-leaf's bookkeeping records (`SearchReachable.certificate_eq`); nor does the
-statement on what `certify` gets.
+The never-stuck statement takes none more, nor does the statement on what
+`certify` gets.
 
 Outside the statements, and assumed of `certify`: that `omega` and `grind`
 close every leaf the plan hands to Lean's context (or its fallback closer
@@ -4211,8 +3984,8 @@ rules that log it, as Tamarin solves such a goal by its construction rules alone
 `KU(h('c')) @ i ⇒ ∃ j. KU('c') @ j & j < i` over the non-redundant traces of a model
 that sends `h('c')`, as Tamarin does (`Tamalean/Test/Redundancy/FreshNames.lean`). A
 reachable `KU(h('c'))`, the premise of the step that sends it, is solved by its sources
-instead, and the derived sources, which are sound over every trace, keep the case that the
-attacker received it, which no pattern closes: `certify` fails on
+instead, and the sources sound over every trace keep the case that the attacker received
+it, which no pattern closes: `certify` fails on
 `K(h('c')) @ i ⇒ ∃ j. KU('c') @ j` there, and proves it with a source certified under the
 criteria that has the construction alone (§1.3,
 `Tamalean/Test/Sources/SourcesUnderCriteria.lean`). The search of the step
@@ -4280,11 +4053,11 @@ In `Tamalean.Examples.Minimal`:
   (with the `Reveal ∧ Honest` escape), both noninjective agreement lemmas,
   injective agreement, and the full running/fresh-or-reveal statement — is
   stated against the full attacker (§3) and
-  proved by `certify` over the registered derived sources
+  proved by `certify` over the model's source tables
   (`CertifiedProofs.lean`, collected in `SpthyLemmas.lean`), and so is every
   all-traces lemma of the model read from the file itself
-  (`Tamalean/Test/Spthy/MinimalSpthy.lean`), by bare `certify` over the sources the
-  frontend derives from its registry. The running/fresh-or-reveal statement is
+  (`Tamalean/Test/Spthy/MinimalSpthy.lean`), by bare `certify` over the tables the
+  frontend computes from its registry. The running/fresh-or-reveal statement is
   about MinimalPSK's own `Fresh` action, which its initiator logs (as in
   `minimal.spthy`), not the built-in `Fresh` that the attacker's `fr` rule logs
   (§3.1);
@@ -4298,7 +4071,7 @@ In `Tamalean.Examples.Minimal`:
   attacker and proved over every trace, as stated, by `certify_all_traces`;
 - MinimalPSK has no hand-written sources and no stored plans: no proof in
   `CertifiedProofs.lean` has a `using` clause, so that file is the regression of
-  the derived sources. The plan-taking tactics (`check`, `check_open`,
+  the source tables. The plan-taking tactics (`check`, `check_open`,
   `check_open_partial`, the step tactics) are tested on plans of a few nodes
   (`Tamalean/Test/Checker/CheckVsCheckOpen.lean`).
 
