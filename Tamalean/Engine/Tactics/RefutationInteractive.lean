@@ -433,7 +433,6 @@ private partial def fmlE (sc : SymCtx) : Checker.FmlD → MetaM Expr
       return mkAppN (mkConst ``NNFFormula.exT) #[sc.sig, timeE i, ← fmlE sc f]
 
 private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
-  | .producer F => do return mkAppN (mkConst ``Reduction.producer) #[sc.sig, ← factE sc F]
   | .freshUnique n => do
       return mkAppN (mkConst ``Reduction.freshUnique) #[sc.sig, ← patE sc n]
   | .openExistsAction f => do
@@ -443,9 +442,6 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .rewriteObserved A s d => do
       return mkAppN (mkConst ``Reduction.rewriteObserved)
         #[sc.sig, ← actE sc A, ← patE sc s, ← patE sc d]
-  | .rewriteFact F s d => do
-      return mkAppN (mkConst ``Reduction.rewriteFact)
-        #[sc.sig, ← factE sc F, ← patE sc s, ← patE sc d]
   | .decomposeTermEq a b => do
       return mkAppN (mkConst ``Reduction.decomposeTermEq) #[sc.sig, ← patE sc a, ← patE sc b]
   | .openExistsFormula f => do
@@ -477,10 +473,6 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
         #[sc.sig, ← fmlE sc φ, listE bindTy σE, listE slotTy ρE]
   | .openExistsMsg φ => do
       return mkAppN (mkConst ``Reduction.openExistsMsg) #[sc.sig, ← fmlE sc φ]
-  | .kuLog t s => do
-      return mkAppN (mkConst ``Reduction.kuLog) #[sc.sig, ← patE sc t, timeE s]
-  | .kuFact t j => do
-      return mkAppN (mkConst ``Reduction.kuFact) #[sc.sig, ← patE sc t, timeE j]
   | .kuImplicit t j => do
       return mkAppN (mkConst ``Reduction.kuImplicit) #[sc.sig, ← patE sc t, timeE j]
   | .kuUnique t i j => do
@@ -489,8 +481,6 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.kdUnique) #[sc.sig, ← patE sc t, timeE i, timeE j]
   | .kdBeforeKu t i j => do
       return mkAppN (mkConst ``Reduction.kdBeforeKu) #[sc.sig, ← patE sc t, timeE i, timeE j]
-  | .producerAt F slot => do
-      return mkAppN (mkConst ``Reduction.producerAt) #[sc.sig, ← factE sc F, timeE slot]
   | .splitNotBefore i j =>
       return mkAppN (mkConst ``Reduction.splitNotBefore) #[sc.sig, timeE i, timeE j]
   | .chainStep s k t l =>

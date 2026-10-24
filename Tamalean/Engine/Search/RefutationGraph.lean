@@ -322,21 +322,21 @@ def identOf (s : String) : String :=
   let ok := fun (c : Char) => c.isAlphanum || c == '_' || c == '\'' || c == '!' || c == '?'
   if s.isEmpty || s.front.isDigit || !s.all ok then "«" ++ s ++ "»" else s
 
-/-- Candidate facts for `chase <head>`, in context order — mirrors `ctxFacts`
+/-- Candidate occurrences of facts for `chase <head> <n>`, in context order — mirrors `ctxFacts`
 + `pickMatch`, which select by the registry's own name, exactly.  Read through the context's
 expansion (`Ctx.expand`), as the search and the step tactics read it. -/
-private def factCandidates (ctx : Ctx Sig) (head : String) : List (GFactPattern Sig) :=
-  ctx.expand.filterMap fun
-    | .factInState F _ => if headOfStr (toString F) == head then some F else none
-    | _ => none
-
-/-- Candidate occurrences of facts for `chase <head> <n>`, in context order: `factCandidates`
-with the slots. -/
 private def occurrenceCandidates (ctx : Ctx Sig) (head : String) :
     List (GFactPattern Sig × TimeMetaId) :=
   ctx.expand.filterMap fun
     | .factInState F s => if headOfStr (toString F) == head then some (F, s) else none
     | _ => none
+
+/-- The slot of the first occurrence of the fact `F` in a state, in context order: the occurrence
+`chase F` takes without an index. -/
+private def frontSlot? (F : GFactPattern Sig) (ctx : Ctx Sig) : Option TimeMetaId :=
+  (ctx.filterMap fun c => match c with
+    | .factInState F' slot => if F' = F then some slot else none
+    | _ => none).head?
 
 /-- The observations whose action has the head `head`, with their slots, in the order the
 `origin` tactic numbers them. -/
@@ -366,10 +366,6 @@ def branchSuffix {α : Type} (cs : List α) : String :=
 `pr`.  The tactic text is empty when no named tactic selects the move individually (it is then
 the head move for bare `chase`, or swept by `saturate`). -/
 def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × String
-  | .producer F =>
-      let head := headOfStr (toString F)
-      (s!"chase {identOf head}{idxSuffix (factCandidates ctx head) F}",
-       s!"case-split the sources of {pr.fact F}")
   | .freshUnique n =>
       (match n with
         | .metaVar id => s!"collide {id.val}"
@@ -379,7 +375,6 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
   | .decomposeFormula phi => ("", s!"decompose {pr.formula phi}")
   | .rewriteObserved A src dst =>
       ("", s!"rewrite {pr.act A} along {pr.pat src} = {pr.pat dst}")
-  | .rewriteFact F src dst => ("", s!"rewrite {pr.fact F} along {pr.pat src} = {pr.pat dst}")
   | .decomposeTermEq l r => ("", s!"split the equation {pr.pat l} = {pr.pat r}")
   | .openExistsFormula phi => ("", s!"open {pr.formula phi}")
   | .chainUnique A n _ _ =>
@@ -407,16 +402,10 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
         ++ ρ.map (fun (i, s) => s!"#{i.val} ↦ #{s.val}")
       ("", s!"instantiate {pr.formula φ} with {", ".intercalate bs}")
   | .openExistsMsg φ => ("", s!"open {pr.formula φ}")
-  | .kuLog t s => ("", s!"KU({pr.pat t}) at #{s.val} was logged earlier")
-  | .kuFact t j => ("", s!"KU({pr.pat t}) logged at #{j.val} is known after it")
   | .kuImplicit t j => ("", s!"split KU({pr.pat t}) at #{j.val} into its components' KU, earlier")
   | .kuUnique t i j => ("", s!"KU({pr.pat t}) logged at #{i.val} and #{j.val}: one step, #{i.val} = #{j.val}")
   | .kdUnique t i j => ("", s!"KD({pr.pat t}) concluded at #{i.val} and #{j.val}: one step, #{i.val} = #{j.val}")
   | .kdBeforeKu t i j => ("", s!"KD({pr.pat t}) known at #{i.val} comes before KU({pr.pat t}) at #{j.val}")
-  | .producerAt F slot =>
-      let head := headOfStr (toString F)
-      (s!"chase {identOf head}{idxSuffix (occurrenceCandidates ctx head) (F, slot)}",
-       s!"case-split the sources of {pr.fact F} at #{slot.val}")
   | .splitNotBefore i j =>
       ("", s!"case split on #{i.val} ≮ #{j.val}: #{i.val} = #{j.val}, or #{j.val} < #{i.val}")
   | .chainStep s k t l =>
@@ -435,7 +424,7 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
           | _ => none).head?) with
       | some F =>
           let head := headOfStr (toString F)
-          let at_ := if consumedSlot? F ctx.expand == some t then "" else s!" at #{t.val}"
+          let at_ := if frontSlot? F ctx.expand == some t then "" else s!" at #{t.val}"
           (s!"chase {identOf head}{idxSuffix (occurrenceCandidates ctx head) (F, t)}",
            s!"case-split the sources of {pr.fact F}{at_}")
       | none => ("", s!"case-split the sources of premise {l} of #{t.val}")
