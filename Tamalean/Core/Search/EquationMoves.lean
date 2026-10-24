@@ -702,7 +702,7 @@ theorem shape_of_undecomposed {registry : GRuleRegistry Sig} {next : Supply} {ct
 sides after the definitions are two applications of one head and arity, or one of them a
 metavariable. -/
 theorem decomposeTermEq_mem_completionMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {ctx : Ctx Sig} {memo : Memo Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig}
     {p q : Sig.GTermPattern} (hp : Constraint.eqTerm p q ∈ readCtx ctx)
     (hne : equated registry (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false)
@@ -710,7 +710,7 @@ theorem decomposeTermEq_mem_completionMoves {registry : GRuleRegistry Sig}
         resolvedIn registry ctx q = .func f bs ∧ as.length = bs.length) ∨
       (∃ m, resolvedIn registry ctx p = .metaVar m) ∨
       (∃ m, resolvedIn registry ctx q = .metaVar m)) :
-    Reduction.decomposeTermEq p q ∈ completionMoves registry refs ctx memo := by
+    Reduction.decomposeTermEq p q ∈ completionMoves registry ctx memo := by
   have hmem : Reduction.decomposeTermEq p q ∈ resolvedEquationMoves registry ctx := by
     have hpq : (p, q) ∈ eqTermList (readCtx ctx) := List.mem_filterMap.mpr ⟨_, hp, rfl⟩
     unfold resolvedEquationMoves
@@ -737,7 +737,7 @@ theorem mem_readCtx_of_noMove {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (hm : acceptedMoves registry refs D ctx memo next = [])
     {p q : Sig.GTermPattern}
-    (hr : Reduction.decomposeTermEq p q ∈ completionMoves registry refs ctx memo)
+    (hr : Reduction.decomposeTermEq p q ∈ completionMoves registry ctx memo)
     {new : Ctx Sig} (hc : checkDecomposeTermEqReduction registry next ctx p q =
       some [next.case new ctx]) (hn : ∀ k ∈ new, k.isNode = false) :
     ∀ k ∈ new, k ∈ readCtx ctx := by
@@ -832,7 +832,7 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
     ⟨f, as, bs, rfl, rfl, hl, hg, rfl⟩ | ⟨f, as, bs, hpf, hqf, hl, hg, rfl⟩ |
       ⟨m, hpm, rfl⟩ | ⟨m, hqm, rfl⟩
   · -- two applications as recorded: the leaf has every argument equation, and one fails
-    have hr := decomposeTermEq_mem_completionMoves (refs := refs) (memo := memo) hp hne
+    have hr := decomposeTermEq_mem_completionMoves (memo := memo) hp hne
       (.inl ⟨f, _, _, resolveN_func_map _ f as, resolveN_func_map _ f bs, by simp [hl]⟩)
     have hall := mem_readCtx_of_noMove hm hr hcs fun k hk => by
       obtain ⟨e, -, rfl⟩ := List.mem_map.mp hk
@@ -854,7 +854,7 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
     omega
   · -- two applications as resolved: the same, with the resolved arguments, which resolve to
     -- themselves
-    have hr := decomposeTermEq_mem_completionMoves (refs := refs) (memo := memo) hp hne
+    have hr := decomposeTermEq_mem_completionMoves (memo := memo) hp hne
       (.inl ⟨f, as, bs, hpf, hqf, hl⟩)
     have hall := mem_readCtx_of_noMove hm hr hcs fun k hk => by
       obtain ⟨e, -, rfl⟩ := List.mem_map.mp hk
@@ -886,7 +886,7 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
     omega
   · -- a metavariable after the definitions: the leaf has its resolved equation, which the
     -- definitions do not read, so the occurs check closes the leaf
-    have hr := decomposeTermEq_mem_completionMoves (refs := refs) (memo := memo) hp hne
+    have hr := decomposeTermEq_mem_completionMoves (memo := memo) hp hne
       (.inr (.inl ⟨m, hpm⟩))
     have hall := mem_readCtx_of_noMove hm hr hcs fun k hk => by
       rw [List.mem_singleton.mp hk]
@@ -898,7 +898,7 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
     have ho := (occursPair_of_unread hargwise hnd (.inl hin) (hpm ▸ hfix p) (hfix q) hR).1
     rw [leafCloses_of_occursPair hin (.inl ⟨m, rfl⟩) (hpm ▸ hfix p) (hfix q) ho] at hlc
     cases hlc
-  · have hr := decomposeTermEq_mem_completionMoves (refs := refs) (memo := memo) hp hne
+  · have hr := decomposeTermEq_mem_completionMoves (memo := memo) hp hne
       (.inr (.inr ⟨m, hqm⟩))
     have hall := mem_readCtx_of_noMove hm hr hcs fun k hk => by
       rw [List.mem_singleton.mp hk]
