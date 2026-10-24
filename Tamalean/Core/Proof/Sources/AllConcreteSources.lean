@@ -8,7 +8,7 @@ import Tamalean.Engine.Proof.Checker.Rename
 import Tamalean.Core.Proof.Constraints.ExpandSound
 
 /-!
-# Patterns, rules and sources whose concrete terms pass a test
+# Patterns, rules and contexts whose concrete terms pass a test
 
 A pattern passes a test on ground terms (`test`) when every concrete term of it does
 (`GTermPattern.allConcrete`); a rule, a node and a constraint pass it when each of their patterns
@@ -18,14 +18,6 @@ record, the rule's patterns under its instance, passes it too.  This module has 
 patterns so: a substitution whose values pass the test (`SubstAllConcrete`), a rewriting into a
 pattern that passes it, a match against such a pattern, and the nodes and records of rules that
 pass it.  No proof here looks inside a concrete term, so that each holds for every test.
-
-It also states the requirement on a model's sources that keeps a context passing the test, which
-the completeness statements take (`Search.Scope`, `Search.Reached.allConcrete`): every case a
-refinement gives, for a fact and a context that pass the test, on a registry whose rules pass it,
-passes it, and the sources' rules are the registry's (`AllConcreteSources`).  It is decided per
-model, as `DestructorFreeSources` is, by instances: those below cover the empty list and appends,
-and the frontend registers one for the sources it derives
-(`RegistrySources.derivedDefaultSourcesStructural_allConcrete`).
 
 One test is in use: that no public name of a term has a prime (`GTerm.unprimed`,
 `PrimeFreeSources.lean`).  That module states each definition and theorem of this one at its
@@ -658,102 +650,3 @@ theorem Constraint.allConcrete_rename {σ : TermMetaId → Sig.GTermPattern}
   | irreducible p | irreducibleAC p => exact GTermPattern.allConcrete_subst hσ p hc
 
 end Tamalean.Core.Refutation.Checker
-
-namespace Tamalean.Core
-
-open Tamalean.Core.Refutation.Checker
-
-variable {Sig : GProtocolSignature} {test : Sig.GTerm → Bool}
-
-/-! ## Sources -/
-
-/-- **A case of a source passes the test**: in its equations, its ingredient facts, the conclusions
-it records and the node of the step it builds its fact with, what it adds to a context
-(`FactSourceCase.added`). -/
-def FactSourceCase.AllConcrete (test : Sig.GTerm → Bool) (c : FactSourceCase Sig) : Prop :=
-  (∀ e ∈ c.equations, e.1.allConcrete test = true ∧ e.2.allConcrete test = true) ∧
-    (∀ F ∈ c.ingredientFacts, F.allConcrete test = true) ∧
-    (∀ F ∈ c.concluded, F.allConcrete test = true) ∧ ∀ n ∈ c.built, n.allConcrete test = true
-
-/-- **A refined source query keeps a context passing the test**: on a registry whose rules pass the
-test, every case it gives for a fact and a context that pass the test, from any supply, passes the
-test. -/
-def RefinedSources.KeepsAllConcrete (test : Sig.GTerm → Bool) {registry : GRuleRegistry Sig}
-    {F : GFactPattern Sig}
-    (R : RefinedSources registry F) : Prop :=
-  RulesAllConcrete test registry → F.allConcrete test = true → ∀ (next : Supply) (ctx : Ctx Sig)
-    (cases : List (FactSourceCase Sig)), AllConcrete test ctx →
-      R.alternatives next ctx = some cases → ∀ c ∈ cases, c.AllConcrete test
-
-/-- **A source set keeps a context passing the test**: its rules are the registry's, and its
-refinement, if any, keeps the context so. -/
-def Sources.KeepsAllConcrete (test : Sig.GTerm → Bool) {registry : GRuleRegistry Sig}
-    {F : GFactPattern Sig}
-    (S : Sources registry F) : Prop :=
-  (∀ lr ∈ S.rules, lr ∈ registry.rules) ∧ ∀ R ∈ S.refined, R.KeepsAllConcrete test
-
-/-- **A source-refinement schema keeps a context passing the test** when the source set it gives for
-every matcher substitution does. -/
-def SourceRefinement.KeepsAllConcrete (test : Sig.GTerm → Bool) {registry : GRuleRegistry Sig}
-    (r : SourceRefinement registry) : Prop :=
-  ∀ σ, (r.sourcesFor σ).KeepsAllConcrete test
-
-/-- **Sources that keep a context passing the test**, found by instance search: every refinement of
-`refs` does (`SourceRefinement.KeepsAllConcrete`).  A requirement of the scope of the completeness
-statements (`Search.Scope`), as `DestructorFreeSources` is, for the test in use
-(`PrimeFreeSources`). -/
-class AllConcreteSources (test : Sig.GTerm → Bool) {registry : GRuleRegistry Sig}
-    (refs : List (SourceRefinement registry)) : Prop where
-  keeps : ∀ r ∈ refs, r.KeepsAllConcrete test
-
-instance AllConcreteSources.nil {registry : GRuleRegistry Sig} :
-    AllConcreteSources test ([] : List (SourceRefinement registry)) :=
-  ⟨fun _ h => nomatch h⟩
-
-instance AllConcreteSources.append {registry : GRuleRegistry Sig}
-    {refs refs' : List (SourceRefinement registry)} [h : AllConcreteSources test refs]
-    [h' : AllConcreteSources test refs'] : AllConcreteSources test (refs ++ refs') :=
-  ⟨fun r hr => (List.mem_append.mp hr).elim (h.keeps r) (h'.keeps r)⟩
-
-/-- The raw sources keep a context passing the test: their rules are the registry's, and they have
-no refinement. -/
-theorem GRuleRegistry.rawSources_keepsAllConcrete (registry : GRuleRegistry Sig)
-    (F : GFactPattern Sig) : (registry.rawSources F).KeepsAllConcrete test :=
-  ⟨fun _ h => (List.mem_filter.mp h).1, fun _ h => nomatch h⟩
-
-/-- **The raw sources, refined under a condition, keep a context passing the test** when the
-refinement does. -/
-theorem GRuleRegistry.rawSources_dite_keepsAllConcrete (registry : GRuleRegistry Sig)
-    (F : GFactPattern Sig) {c : Prop} [Decidable c] {R : c → RefinedSources registry F}
-    (hR : ∀ h, (R h).KeepsAllConcrete test) :
-    (if h : c then ({ registry.rawSources F with refined := some (R h) } : Sources registry F)
-      else registry.rawSources F).KeepsAllConcrete test := by
-  by_cases h : c
-  · rw [dite_eq_left h]
-    exact ⟨fun _ hm => (List.mem_filter.mp hm).1, fun _ hm => Option.some.inj hm ▸ hR h⟩
-  · rw [dite_eq_right h]
-    exact registry.rawSources_keepsAllConcrete F
-
-/-- **The source set a list that keeps a context passing the test resolves a query to keeps it so**:
-the first schema that matches gives it, and the raw sources keep it so. -/
-theorem GRuleRegistry.resolveSources_keepsAllConcrete (registry : GRuleRegistry Sig) :
-    ∀ {refs : List (SourceRefinement registry)}, (∀ r ∈ refs, r.KeepsAllConcrete test) →
-      ∀ F, (registry.resolveSources refs F).KeepsAllConcrete test
-  | [], _, F => registry.rawSources_keepsAllConcrete F
-  | r :: rest, hrefs, F => by
-      have cast : ∀ {G : GFactPattern Sig} (heq : G = F) (S' : Sources registry G),
-          S'.KeepsAllConcrete test → (heq ▸ S' : Sources registry F).KeepsAllConcrete test := by
-        intro G heq S' hS'
-        subst heq
-        exact hS'
-      simp only [GRuleRegistry.resolveSources]
-      split
-      · rename_i sources h
-        unfold SourceRefinement.resolve? at h
-        split at h
-        · exact nomatch h
-        · exact Option.some.inj h ▸ cast _ _ (hrefs r (List.mem_cons_self ..) _)
-      · exact registry.resolveSources_keepsAllConcrete
-          (fun r' hr' => hrefs r' (List.mem_cons_of_mem _ hr')) F
-
-end Tamalean.Core

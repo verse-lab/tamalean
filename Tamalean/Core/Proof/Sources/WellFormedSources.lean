@@ -2,7 +2,7 @@ import Tamalean.Core.Proof.Sources.DestructorFreeSources
 import Tamalean.Core.Normalized.WellFormed
 
 /-!
-# Patterns, rules and sources at their symbols' arities
+# Patterns, rules and contexts at their symbols' arities
 
 A pattern is well formed when every application in it is at its symbol's declared arity
 (`GTermPattern.wellFormed`); a fact or an action when it is at its symbol's arity with well-formed
@@ -13,13 +13,6 @@ of its instance are (`Node.wellFormed`).  This module has what keeps such patter
 substitution whose values are well formed (`SubstWellFormed`), a rewriting into a well-formed
 pattern where the source is well formed, a match against a well-formed pattern, and the nodes and
 records of rules.  It is the arity half of `DestructorFreeSources.lean`, lemma for lemma.
-
-It also states the requirement on a model's sources that keeps a context well formed, which the
-completeness statements take (`Search.ModelScope`, `Search.Reached.wellFormed`): every case a
-refinement gives, for a well-formed fact and a well-formed context, is well formed
-(`WellFormedSources`).  It is decided per model by instances: those below cover the empty list and
-appends, and the frontend registers one for the sources it derives
-(`RegistrySources.derivedDefaultSourcesStructural_wellFormed`).
 -/
 
 namespace Tamalean.Core
@@ -496,94 +489,3 @@ theorem Constraint.wellFormed_rename {σ : TermMetaId → Sig.GTermPattern}
   | irreducible p | irreducibleAC p => exact GTermPattern.wellFormed_subst hσ p hc
 
 end Tamalean.Core.Refutation.Checker
-
-namespace Tamalean.Core
-
-open Tamalean.Core.Refutation.Checker
-
-variable {Sig : GProtocolSignature}
-
-/-- **A case of a source is well formed**: its equations, its ingredient facts, the conclusions it
-records and the node of the step it builds its fact with, what it adds to a context
-(`FactSourceCase.added`). -/
-def FactSourceCase.WellFormed (c : FactSourceCase Sig) : Prop :=
-  (∀ e ∈ c.equations, e.1.wellFormed = true ∧ e.2.wellFormed = true) ∧
-    (∀ F ∈ c.ingredientFacts, F.wellFormed = true) ∧
-    (∀ F ∈ c.concluded, F.wellFormed = true) ∧ ∀ n ∈ c.built, n.wellFormed = true
-
-/-- **A refined source query keeps a context well formed**: every case it gives for a well-formed
-fact and a well-formed context, from any supply, is well formed. -/
-def RefinedSources.KeepsWellFormed {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
-    (R : RefinedSources registry F) : Prop :=
-  F.wellFormed = true → ∀ (next : Supply) (ctx : Ctx Sig) (cases : List (FactSourceCase Sig)),
-    ctx.wellFormedB = true → R.alternatives next ctx = some cases → ∀ c ∈ cases, c.WellFormed
-
-/-- **A source set keeps a context well formed**: its refinement, if any, keeps one.  Its rules
-are well formed, as every rule is. -/
-def Sources.KeepsWellFormed {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
-    (S : Sources registry F) : Prop :=
-  ∀ R ∈ S.refined, R.KeepsWellFormed
-
-/-- **A source-refinement schema keeps a context well formed** when the source set it gives for
-every matcher substitution does. -/
-def SourceRefinement.KeepsWellFormed {registry : GRuleRegistry Sig}
-    (r : SourceRefinement registry) : Prop :=
-  ∀ σ, (r.sourcesFor σ).KeepsWellFormed
-
-/-- **Sources that keep a context well formed**, found by instance search: every refinement of
-`refs` does (`SourceRefinement.KeepsWellFormed`).  A requirement of the scope of the completeness
-statements (`Search.ModelScope`), as `DestructorFreeSources` is. -/
-class WellFormedSources {registry : GRuleRegistry Sig}
-    (refs : List (SourceRefinement registry)) : Prop where
-  keeps : ∀ r ∈ refs, r.KeepsWellFormed
-
-instance WellFormedSources.nil {registry : GRuleRegistry Sig} :
-    WellFormedSources ([] : List (SourceRefinement registry)) :=
-  ⟨fun _ h => nomatch h⟩
-
-instance WellFormedSources.append {registry : GRuleRegistry Sig}
-    {refs refs' : List (SourceRefinement registry)} [h : WellFormedSources refs]
-    [h' : WellFormedSources refs'] : WellFormedSources (refs ++ refs') :=
-  ⟨fun r hr => (List.mem_append.mp hr).elim (h.keeps r) (h'.keeps r)⟩
-
-/-- The raw sources keep a context well formed: they have no refinement. -/
-theorem GRuleRegistry.rawSources_keepsWellFormed (registry : GRuleRegistry Sig)
-    (F : GFactPattern Sig) : (registry.rawSources F).KeepsWellFormed :=
-  fun _ h => nomatch h
-
-/-- **The raw sources, refined under a condition, keep a context well formed** when the
-refinement does. -/
-theorem GRuleRegistry.rawSources_dite_keepsWellFormed (registry : GRuleRegistry Sig)
-    (F : GFactPattern Sig) {c : Prop} [Decidable c] {R : c → RefinedSources registry F}
-    (hR : ∀ h, (R h).KeepsWellFormed) :
-    (if h : c then ({ registry.rawSources F with refined := some (R h) } : Sources registry F)
-      else registry.rawSources F).KeepsWellFormed := by
-  by_cases h : c
-  · rw [dite_eq_left h]
-    exact fun _ hm => Option.some.inj hm ▸ hR h
-  · rw [dite_eq_right h]
-    exact registry.rawSources_keepsWellFormed F
-
-/-- **The source set a list that keeps a context well formed resolves a query to keeps one**: the
-first schema that matches gives it, and the raw sources keep one. -/
-theorem GRuleRegistry.resolveSources_keepsWellFormed (registry : GRuleRegistry Sig) :
-    ∀ {refs : List (SourceRefinement registry)}, (∀ r ∈ refs, r.KeepsWellFormed) →
-      ∀ F, (registry.resolveSources refs F).KeepsWellFormed
-  | [], _, F => registry.rawSources_keepsWellFormed F
-  | r :: rest, hrefs, F => by
-      have cast : ∀ {G : GFactPattern Sig} (heq : G = F) (S' : Sources registry G),
-          S'.KeepsWellFormed → (heq ▸ S' : Sources registry F).KeepsWellFormed := by
-        intro G heq S' hS'
-        subst heq
-        exact hS'
-      simp only [GRuleRegistry.resolveSources]
-      split
-      · rename_i sources h
-        unfold SourceRefinement.resolve? at h
-        split at h
-        · exact nomatch h
-        · exact Option.some.inj h ▸ cast _ _ (hrefs r (List.mem_cons_self ..) _)
-      · exact registry.resolveSources_keepsWellFormed
-          (fun r' hr' => hrefs r' (List.mem_cons_of_mem _ hr')) F
-
-end Tamalean.Core

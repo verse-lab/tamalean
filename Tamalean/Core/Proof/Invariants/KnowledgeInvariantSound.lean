@@ -1,5 +1,7 @@
 import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
-import Tamalean.Core.Proof.Sources.DerivedSourcesSound
+import Tamalean.Core.Normalized.StandardRegistrySound
+import Tamalean.Core.Proof.Sources.TraceFacts
+import Tamalean.Core.Proof.Sources.SourceSetsSound
 import Tamalean.Core.Proof.Sources.Deduction
 import Tamalean.Core.Normalized.FreshnessSound
 import Tamalean.Core.Theory.DestructorLayerSound

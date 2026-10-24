@@ -1,4 +1,5 @@
-import Tamalean.Core.Proof.Sources.DerivedSourcesSound
+import Tamalean.Core.Normalized.StandardRegistrySound
+import Tamalean.Core.Proof.Sources.TraceFacts
 import Tamalean.Core.Proof.Sources.Deduction
 import Tamalean.Core.Theory.RTheorySound
 import Tamalean.Core.Theory.TheorySound

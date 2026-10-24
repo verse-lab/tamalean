@@ -1,25 +1,18 @@
 import Tamalean.Core.Proof.Sources.AllConcreteSources
 
 /-!
-# Patterns, rules and sources whose names have no prime
+# Patterns, rules and contexts whose names have no prime
 
 A pattern's names have no prime when no public name of it has one (`GTermPattern.unprimed`); a
 rule's, a node's and a constraint's when none of their patterns has one (`ruleUnprimed`,
 `Node.unprimed`, `Constraint.unprimed`), and a context's when none of its constraints has one
 (`NamesUnprimed`).  This module has what keeps such names so: a substitution whose values have
 none (`SubstUnprimed`), a rewriting into a pattern without one, a match against a pattern without
-one, and the nodes and records of rules without one.  It also states the requirement on a model's
-sources that keeps a context's names without a prime, which the completeness statements take
-(`Search.Scope`, `Search.Reached.namesUnprimed`): every case a refinement gives, for a fact and a
-context whose names have none, on a registry whose rules have none, has none, and the sources'
-rules are the registry's (`PrimeFreeSources`).  The frontend registers an instance for the
-sources it derives (`RegistrySources.derivedDefaultSourcesStructural_primeFree`).
+one, and the nodes and records of rules without one.
 
 Every definition and theorem here is the one of `AllConcreteSources.lean` at the test
 `GTerm.unprimed`, under the name the rest of the library uses: a definition keeps its text, which
-unfolds to the generic one at that test, and a theorem is the generic one's instance.  The class
-`PrimeFreeSources` stays a class of its own, with its instances, and gives the generic one
-(`PrimeFreeSources.toAllConcreteSources`).
+unfolds to the generic one at that test, and a theorem is the generic one's instance.
 -/
 
 namespace Tamalean.Core
@@ -335,79 +328,3 @@ theorem Constraint.unprimed_rename {σ : TermMetaId → Sig.GTermPattern}
   Constraint.allConcrete_rename (test := GTerm.unprimed) hσ ρ
 
 end Tamalean.Core.Refutation.Checker
-
-namespace Tamalean.Core
-
-open Tamalean.Core.Refutation.Checker
-
-variable {Sig : GProtocolSignature}
-
-/-- **No public name of a case of a source has a prime**: of its equations, its ingredient
-facts, the conclusions it records and the node of the step it builds its fact with, what it adds
-to a context (`FactSourceCase.added`). -/
-def FactSourceCase.Unprimed (c : FactSourceCase Sig) : Prop :=
-  (∀ e ∈ c.equations, e.1.unprimed = true ∧ e.2.unprimed = true) ∧
-    (∀ F ∈ c.ingredientFacts, F.unprimed = true) ∧
-    (∀ F ∈ c.concluded, F.unprimed = true) ∧ ∀ n ∈ c.built, n.unprimed = true
-
-/-- **A refined source query keeps a context's names without a prime**: on a registry whose rules
-have no name with a prime, every case it gives for a fact and a context whose names have none,
-from any supply, has none. -/
-def RefinedSources.KeepsUnprimed {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
-    (R : RefinedSources registry F) : Prop :=
-  RulesUnprimed registry → F.unprimed = true → ∀ (next : Supply) (ctx : Ctx Sig)
-    (cases : List (FactSourceCase Sig)), NamesUnprimed ctx →
-      R.alternatives next ctx = some cases → ∀ c ∈ cases, c.Unprimed
-
-/-- **A source set keeps a context's names without a prime**: its rules are the registry's, and
-its refinement, if any, keeps them so. -/
-def Sources.KeepsUnprimed {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
-    (S : Sources registry F) : Prop :=
-  (∀ lr ∈ S.rules, lr ∈ registry.rules) ∧ ∀ R ∈ S.refined, R.KeepsUnprimed
-
-/-- **A source-refinement schema keeps a context's names without a prime** when the source set
-it gives for every matcher substitution does. -/
-def SourceRefinement.KeepsUnprimed {registry : GRuleRegistry Sig}
-    (r : SourceRefinement registry) : Prop :=
-  ∀ σ, (r.sourcesFor σ).KeepsUnprimed
-
-/-- **Sources that keep a context's names without a prime**, found by instance search: every
-refinement of `refs` does (`SourceRefinement.KeepsUnprimed`).  A requirement of the scope of the
-completeness statements (`Search.Scope`), as `DestructorFreeSources` is. -/
-class PrimeFreeSources {registry : GRuleRegistry Sig}
-    (refs : List (SourceRefinement registry)) : Prop where
-  keeps : ∀ r ∈ refs, r.KeepsUnprimed
-
-instance PrimeFreeSources.nil {registry : GRuleRegistry Sig} :
-    PrimeFreeSources ([] : List (SourceRefinement registry)) :=
-  ⟨fun _ h => nomatch h⟩
-
-instance PrimeFreeSources.append {registry : GRuleRegistry Sig}
-    {refs refs' : List (SourceRefinement registry)} [h : PrimeFreeSources refs]
-    [h' : PrimeFreeSources refs'] : PrimeFreeSources (refs ++ refs') :=
-  ⟨fun r hr => (List.mem_append.mp hr).elim (h.keeps r) (h'.keeps r)⟩
-
-/-- **Sources that keep the class keep the generic one** at `GTerm.unprimed`
-(`AllConcreteSources`), which the generic development takes. -/
-theorem PrimeFreeSources.toAllConcreteSources {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} (h : PrimeFreeSources refs) :
-    AllConcreteSources GTerm.unprimed refs :=
-  ⟨h.keeps⟩
-
-theorem GRuleRegistry.rawSources_keepsUnprimed (registry : GRuleRegistry Sig)
-    (F : GFactPattern Sig) : (registry.rawSources F).KeepsUnprimed :=
-  GRuleRegistry.rawSources_keepsAllConcrete (test := GTerm.unprimed) registry F
-
-theorem GRuleRegistry.rawSources_dite_keepsUnprimed (registry : GRuleRegistry Sig)
-    (F : GFactPattern Sig) {c : Prop} [Decidable c] {R : c → RefinedSources registry F}
-    (hR : ∀ h, (R h).KeepsUnprimed) :
-    (if h : c then ({ registry.rawSources F with refined := some (R h) } : Sources registry F)
-      else registry.rawSources F).KeepsUnprimed :=
-  GRuleRegistry.rawSources_dite_keepsAllConcrete (test := GTerm.unprimed) registry F hR
-
-theorem GRuleRegistry.resolveSources_keepsUnprimed (registry : GRuleRegistry Sig) :
-    ∀ {refs : List (SourceRefinement registry)}, (∀ r ∈ refs, r.KeepsUnprimed) →
-      ∀ F, (registry.resolveSources refs F).KeepsUnprimed :=
-  GRuleRegistry.resolveSources_keepsAllConcrete (test := GTerm.unprimed) registry
-
-end Tamalean.Core
