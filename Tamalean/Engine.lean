@@ -8,7 +8,6 @@ import Tamalean.Engine.Normalized.ConstraintEval
 import Tamalean.Engine.Normalized.ConstraintLanguage
 import Tamalean.Engine.Normalized.DestructorFree
 import Tamalean.Engine.Normalized.FormulaInst
-import Tamalean.Engine.Normalized.FreshPositions
 import Tamalean.Engine.Normalized.Freshness
 import Tamalean.Engine.Normalized.GroundConservative
 import Tamalean.Engine.Normalized.Linearity
@@ -44,7 +43,6 @@ import Tamalean.Engine.Proof.Constraints.OpenEquality
 import Tamalean.Engine.Proof.Constraints.SlotClasses
 import Tamalean.Engine.Proof.Constraints.SortedClash
 import Tamalean.Engine.Proof.Constraints.TimeGuard
-import Tamalean.Engine.Proof.Derivations.Derivation
 import Tamalean.Engine.Proof.Invariants.ExposureCover
 import Tamalean.Engine.Proof.Invariants.InvariantCover
 import Tamalean.Engine.Proof.Invariants.KeyedOrigin
@@ -55,18 +53,12 @@ import Tamalean.Engine.Proof.Matching.Match
 import Tamalean.Engine.Proof.Matching.MatchSound
 import Tamalean.Engine.Proof.Matching.ReplayCert
 import Tamalean.Engine.Proof.Matching.Unify
-import Tamalean.Engine.Proof.Sources.Anchoring
 import Tamalean.Engine.Proof.Sources.AtomicSources
-import Tamalean.Engine.Proof.Sources.ConstructorSources
 import Tamalean.Engine.Proof.Sources.ConsumeBridge
-import Tamalean.Engine.Proof.Sources.DerivedSources
 import Tamalean.Engine.Proof.Sources.FreshSafeOnConstructors
 import Tamalean.Engine.Proof.Sources.GraphSources
 import Tamalean.Engine.Proof.Sources.GraphSourceCases
-import Tamalean.Engine.Proof.Sources.KeyedExtraction
 import Tamalean.Engine.Proof.Sources.KeyedMoves
-import Tamalean.Engine.Proof.Sources.RawSources
-import Tamalean.Engine.Proof.Sources.RegistrySources
 import Tamalean.Engine.Proof.Sources.SourceCases
 import Tamalean.Engine.Proof.Sources.SourceSets
 import Tamalean.Engine.Proof.Sources.TheoryExtraction

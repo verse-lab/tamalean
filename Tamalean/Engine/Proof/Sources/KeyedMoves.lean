@@ -20,8 +20,8 @@ variable {Sig : GProtocolSignature}
 
 /-! ## Flat keyed moves
 
-The syntactic counterpart of `ExtractStepKeys`, extending `Anchoring`'s flat moves with the
-**key positions**: which arguments of the carrier the destruction rule demands as `KU`.  For
+A destruction step along a term, with its **key positions**: which arguments of the carrier the
+destruction rule demands as `KU`.  For
 `sdec(senc(m,k),k) → m` the carrier is `senc(m,k)`, the rhs sits at index 0, and the key `k`
 is carrier argument 1 — so crossing an `senc` node exposes argument 0 and obliges `KU` of
 argument 1, read straight off the parent term. -/
@@ -43,14 +43,7 @@ structure KeyedMove (Sig : GProtocolSignature) where
 a metavariable rhs among the `cᵢ`, and **every key argument occurring verbatim as a carrier
 argument** (so the ground keys are read off the parent term).  `none` otherwise — the standard
 casualty is asymmetric decryption `adec(aenc(m, pk(sk)), sk) → m`, whose key `sk` appears in
-the carrier only *inside* `pk(·)`.
-
-Note the granularity of a decline: the soundness pipeline (`extractStepKeys_move`,
-`chain_collect`, `derivedFreshKD`) hypothesizes `keyedMoveOf.isSome` for **all** declared
-axioms — a ground chain's steps are statically unknown, so the walk must account for every
-axiom's move or for none.  One non-flat-keyed axiom therefore makes `derivedFreshKD`
-uninstantiable for the whole registry (never unsound — the protocol falls back to a manual
-refinement), not merely for queries that touch that destructor. -/
+the carrier only *inside* `pk(·)`. -/
 def keyedMoveOf (ax : GLawfulRewriteRule Sig.toGTermSignature) : Option (KeyedMove Sig) :=
   match ax.rule.args.filter (ax.rule.rhs.occursIn ·), ax.rule.rhs with
   | [.func g cargs], .metaVar y =>

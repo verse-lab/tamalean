@@ -1,4 +1,4 @@
-import Tamalean.Engine.Proof.Sources.DerivedSources
+import Tamalean.Engine.Normalized.StandardRegistry
 import Tamalean.Engine.Proof.Sources.SourceSets
 import Tamalean.Engine.Proof.Sources.ConsumeBridge
 import Tamalean.Engine.Normalized.Freshness

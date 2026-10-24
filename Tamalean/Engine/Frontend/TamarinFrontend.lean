@@ -1500,9 +1500,7 @@ constants, and the two checks of the registry's fresh names.  The table is the a
 `<registry>_exposureTable_valid`, so the data is untrusted.  The graph source needs one more
 theorem, that the carrier collapses no constructor to a name (`GTheory.FreshSafeOnConstructors`),
 so that the step that logs a name's `KU` is a `coerce`; its instance has priority `mid`, and its
-certificate is the `CertifiedGraphSources` instance, by `Exposure.graphSource_extendsOn`.  The
-same analysis as a source refinement, `<registry>_exposureSource` with its `CertifiedSources`
-instance (`Exposure.tableSources_sound`), is for the tests; no tactic reads it.
+certificate is the `CertifiedGraphSources` instance, by `Exposure.graphSource_extendsOn`.
 
 When a theorem does not elaborate, or the analysis checks for no rule that draws a fresh name,
 the registry gets no source. -/
@@ -1541,14 +1539,7 @@ def emitExposureSources (registry unions : String)
       s!"theorem {table}_valid :\n    ({table}).all ({ns}.entryValid {analysis}) = true := by\n" ++
       "  decide +kernel") do
     return
-  let args := s!"{registry} {opn} {registry}_exposureLaw {registry}_unionExposure \
-    {registry}_constsFixed {registry}_freshPayload {registry}_frFromFresh {table} {table}_valid"
-  let source := s!"{registry}_exposureSource"
-  emitCmd (s!"def {source} : Tamalean.Core.SourceRefinement {registry} :=\n" ++
-    s!"  {ns}.tableSources {args}")
-  emitCmd (s!"instance : Tamalean.Core.CertifiedSources [{source}] :=\n" ++
-    s!"  ⟨by simp only [List.mem_singleton, forall_eq]; exact {ns}.tableSources_sound {args}⟩")
-  -- The same analysis as a graph source, which the tactics read: its carrier collapses no
+  -- The analysis as a graph source, which the tactics read: its carrier collapses no
   -- constructor to a name (`GTheory.FreshSafeOnConstructors`), so the step that logs a name's `KU`
   -- is a `coerce`.  Where that does not check, the model has no source.
   let fresh := s!"{registry}_freshSafeOnConstructors"

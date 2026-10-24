@@ -17,20 +17,10 @@ model whose rules pass a decidable check:
 
   if `sym(m, k)` is attacker knowledge after `q` steps, then before `q` the attacker received an
   honest output `Out(sym(m, k))`, or he built `sym(m, k)` by a step of Tamarin's construction
-  rule for `sym`, `[KU(m), KU(k)] → KU(sym(m, k))` (`source`).
+  rule for `sym`, `[KU(m), KU(k)] → KU(sym(m, k))` (`source_steps`).
 
-**The source refines `KU(sym(m, k))` only.**  Its cases record how the attacker gets the keyed
-term, so that a trace can be built from a leaf they solved: the honest case records the
-derivation that receives the output and lifts it (`extractLift []`) and the receipt's conclusion
-`KD(sym(m, k))`; the construction case records the derivation `construct` and the step of the
-construction rule at `m` and `k`.  The certificate proves every recorded conclusion and step.
-
-The source has no schema for `KD(sym(m, k))`.  Where the attacker built the term, its `KD` comes
-from an output that echoes it, and a construction case of `KD` could not name that output: it
-would record no derivation, and no trace could be built through it.  A `KD` of a keyed term
-falls to the model's other sources instead.  A model whose attacker takes the keyed term apart
-(a destructor such as `getMessage(sign(m, k)) = m`) has generic `KD` sources that explain the
-echo through the `KU` schema, and they record their derivations.
+The source is a graph source of `KU(sym(m, k))` (see below); it has no schema for
+`KD(sym(m, k))`, which falls to the model's other sources.
 
 ## The invariant
 
@@ -73,9 +63,8 @@ rule (`builtWitness`).  Without the constructions at the builtin's symbols at th
 (`collapse := false`) the source is the one for the traces normal construction keeps, where no
 construction at a symbol of the theory logs the keyed term (`keyedCollapseStep`).
 
-The proofs about these definitions are in `KeyedOriginSound.lean`, that the cases record their
-steps in `KeyedOriginExact.lean`, and the graph source's certificate in
-`KeyedOriginGraphSound.lean`.
+The proofs about these definitions are in `KeyedOriginSound.lean`, and the graph source's
+certificate in `KeyedOriginGraphSound.lean`.
 -/
 
 namespace Tamalean.Core.KeyedOrigin
@@ -256,50 +245,8 @@ variable {registry : GRuleRegistry Sig} {thys : List Sig.FunSym}
   {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
   {P : PosTable Sig SF}
 
-/-! ## Packaged as source refinements -/
-
-/-- The case of an honest output of the keyed term: the attacker received the output
-`Out(sym(m, k))` and lifted it to `KU` (`extractLift []`).  The receipt (`irecv`) concludes
-`KD(sym(m, k))`, which the case records (`pathSteps` of the empty path). -/
-def sentCase (sym : Sig.FunSym) (m k : Sig.GTermPattern) : FactSourceCase Sig :=
-  { description := "sent by an honest role"
-    ingredientFacts := [.Out (.func sym [m, k])]
-    derivation := some (.extractLift [])
-    concluded := pathSteps (.func sym [m, k]) [] }
-
-/-- The case of a keyed term the attacker built from its message and its key: the ingredients
-`KU(m)` and `KU(k)`, the derivation `construct`, and the step of Tamarin's construction rule for
-`sym` (`AttackerRules.kuApplyLawful`) at `m` and `k`, which the case records (`built`). -/
-def builtCaseKU (sym : Sig.FunSym) (m k : Sig.GTermPattern) : FactSourceCase Sig :=
-  { description := "built from its message and key"
-    ingredientFacts := [.KU m, .KU k]
-    derivation := some .construct
-    built := some ⟨AttackerRules.kuApplyLawful Sig sym, [m, k]⟩ }
-
-/-- The cases of `KU(sym(m, k))`: an honest output of the keyed term, received and lifted to
-`KU` (`extractLift []`), or built by the attacker from its message and its key. -/
-def casesKU (sym : Sig.FunSym) (m k : Sig.GTermPattern) : List (FactSourceCase Sig) :=
-  [sentCase sym m k, builtCaseKU sym m k]
-
-/-- The refined sources of `KU(sym(m, k))`. -/
-def refinedKU (_hk : Checked V registry thys axioms ps P) (m k : Sig.GTermPattern) :
-    RefinedSources registry (.KU (.func V.sym [m, k])) where
-  alternatives := fun _ _ => some (casesKU V.sym m k)
-
+/-- The pattern variable `?i`. -/
 abbrev mv (i : Nat) : Sig.GTermPattern := .metaVar ⟨i⟩
-
-/-- The refinement schema for `KU(sym(?0, ?1))`.  The query it gives the refinement is the
-pattern under the matcher's substitution, unfolded (`GTermPattern.substList`), so that a proof
-about the refinement needs no cast. -/
-def originKU (hk : Checked V registry thys axioms ps P) : SourceRefinement registry where
-  pattern := .KU (.func V.sym [mv 0, mv 1])
-  sourcesFor := fun σ =>
-    { registry.rawSources (.KU (.func V.sym (GTermPattern.substList σ.toSubst [mv 0, mv 1])))
-      with refined := some (refinedKU hk (σ.toSubst ⟨0⟩) (σ.toSubst ⟨1⟩)) }
-
-/-- **The keyed-origin sources** of a checked model: `KU` of `sym(?0, ?1)`. -/
-def sources (hk : Checked V registry thys axioms ps P) : List (SourceRefinement registry) :=
-  [originKU hk]
 
 end Origin
 
