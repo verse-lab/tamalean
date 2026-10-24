@@ -7,8 +7,8 @@ A summand of a sum is reached by cancelling the others: `(a ⊕ b) ⊕ b = a`, s
 nilpotent with unit `zero`.  The attacker does it with one step of the theory's deconstruction
 rule `d_xor_0`, `[KD x, KU y] --> [KD x ⊕ y]` (`AttackerRules.kdTheoryRule`), which is Tamarin's
 `[KD(x ⊕ y), KU(y)] --> [KD(x)]`: the sum for `x`, and the sibling, which he must know, for `y`.
-`cancelMoves` says so as data, for the source cases that record a derivation through xor
-(`TheoryExtraction.ownOutputCases`).
+`cancelMoves` says so as data, for the cases of a graph source that extract a name through xor
+(`TheoryExtraction.ownOutputGraphCases`).
 -/
 
 namespace Tamalean.Theories.Xor

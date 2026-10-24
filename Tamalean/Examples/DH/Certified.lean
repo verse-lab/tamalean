@@ -36,9 +36,9 @@ which the two sides are equal modulo the theory (`Reduction.splitAtoms`; the oth
 dropped by the checker), each closed by nonce uniqueness and the linear session state
 (`freshUnique`, `consumerCollide`).
 
-All five lemmas use only the model's default sources (`PossibilityLaw.lean`): the signature
-source (`SignatureCheck.sources`, derived by `Tamalean.Core.KeyedOrigin`, the counterpart of
-`dh.spthy`'s `types`) and one generic refinement of `KU`.  For an honest fresh name, the
+All five lemmas use only the model's graph sources (`PossibilityLaw.lean`): the signature source
+(`SignatureCheck.lean`, derived by `Tamalean.Core.KeyedOrigin`, the counterpart of `dh.spthy`'s
+`types`) and two sources of `KU`.  For an honest fresh name, the
 exposure analysis (`Tamalean.Core.Exposure`, with the carrier's law from
 `DHGroup.exposureLaw_withDestructors`) gives a registered key the single source "`Corrupt_Ltk`
 output it", as Tamarin's precomputed source does.  For an honest DH key `('g'^~y)^~x`, the

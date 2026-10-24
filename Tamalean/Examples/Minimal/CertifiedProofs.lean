@@ -5,9 +5,8 @@ import Tamalean.Engine.Tactics.RefutationInteractive
 # The corpus, proved automatically **and** kernel-checked
 
 `certify` states the property and nothing else — the plan is synthesized, not
-written — and the sources are the ones the frontend derives from the registry
-(`RegistrySources.derivedDefaultSources…`, registered as the registry's `DefaultSources` in
-`MinimalPSK.lean`): no proof below has a `using` clause.  Yet the proofs carry only Lean's own
+written — and the sources are the registry's source tables, which the frontend computes
+(`MinimalPSK.lean`): no proof below has a `using` clause.  Yet the proofs carry only Lean's own
 axioms:
 
 | tactic     | search runs        | plan checked by | axioms    |

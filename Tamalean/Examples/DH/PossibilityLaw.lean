@@ -18,8 +18,8 @@ supplies data only, checked by `decide`:
 * the class of each protocol-fact position, printed by `InvariantCover.leastTable` and checked
   by `table_valid`.
 
-Nothing here is a proof about the protocol.  The resulting `KU` refinement closes `KU` of an
-honest DH key with no case, where Tamarin splits `KU('g'^(~x*~y))` into 35 precomputed source
+Nothing here is a proof about the protocol.  The resulting graph source (`keyGraphSource`)
+closes `KU` of an honest DH key with no case, where Tamarin splits `KU('g'^(~x*~y))` into 35 precomputed source
 cases per role and closes each.
 -/
 
@@ -82,36 +82,9 @@ theorem table_valid : coverCheck (domain view) names table baseRegistry.rules = 
 theorem carrier : DHCarrier baseRegistry.theory view.S :=
   DHCarrier.ofWithDestructors theorySymbols _ _ _
 
-/-- **The DH-key refinement** for this model: no case for an honest key. -/
-def keyRefinedFor (t : protocolSig.GTermPattern) : RefinedSources baseRegistry (.KU t) :=
-  keyRefined baseRegistry view carrier rfl names table table_valid ExposureLaw.payload
-    ExposureLaw.frFromFresh t
-
-theorem keyRefinedFor_sound (t : protocolSig.GTermPattern) : (keyRefinedFor t).Sound :=
-  keyRefined_sound baseRegistry view carrier rfl names table table_valid ExposureLaw.payload
-    ExposureLaw.frFromFresh t
-
-/-- **The `KU` source** for this model: the exposure analysis for an honest name, then the
-possibility analysis for an honest DH key, then the raw sources. -/
-def source : SourceRefinement baseRegistry :=
-  Exposure.kuSources baseRegistry fun t => (ExposureLaw.refined t).orElse (keyRefinedFor t)
-
-theorem source_sound : source.Sound :=
-  Exposure.kuSources_sound baseRegistry fun t =>
-    RefinedSources.orElse_sound (ExposureLaw.refined_sound t) (keyRefinedFor_sound t)
-
-/-- The sources for `DH.baseRegistry` as source refinements: the derived signature source
-(`SignatureCheck.sources`, the counterpart of `dh.spthy`'s `types`), then the generic `KU`
-source, which matches every `KU` fact and so comes last.  No tactic reads this instance: the
-tactics read the same sources as graph sources (below). -/
-instance : DefaultSources baseRegistry := ⟨SignatureCheck.sources ++ [source]⟩
-
-instance : CertifiedSources (SignatureCheck.sources ++ [source]) :=
-  ⟨by simpa [or_imp, forall_and] using ⟨SignatureCheck.sources_sound, source_sound⟩⟩
-
 open Tamalean.Core.Refutation.Checker in
-/-- **The graph sources for `DH.baseRegistry`**, the three sources above as graph sources of
-`KU` actions: the signature source, the exposure analysis, whose collapsing symbols are those the
+/-- **The graph sources for `DH.baseRegistry`**, of `KU` actions: the signature source
+(`SignatureCheck`, the counterpart of `dh.spthy`'s `types`), the exposure analysis, whose collapsing symbols are those the
 carrier does not normalize argument-wise (`exp`, `mult`, `inv`, the destructors), and the
 possibility analysis. -/
 def graphSources : List (GraphSource protocolSig) :=

@@ -16,12 +16,12 @@ holds for xor with any destructors.  Every other position is closed; in particul
 its argument, which is why the key `~k`, output only under `h`, stays secret.
 
 Nothing here is a proof about the protocol: the model supplies the analysis's result as data,
-checked by `decide`, and registers the resulting source as its default.
+checked by `decide`, and registers the resulting graph source as its default.
 
 The analysis's cases cover, and say only that an output exposes the name.  In front of them the
 source has the cases extracted from the outputs of the step that generated the name
-(`TheoryExtraction.ownOutputCases`, with xor's moves `Xor.cancelMoves`): they record how the
-attacker gets the name out of the output, for the trace `certify` builds from a leaf.  The
+(`TheoryExtraction.ownOutputGraphCases`, with xor's moves `Xor.cancelMoves`): they lay out how
+the attacker gets the name out of the output.  The
 reader's challenge is its own output, and the tag's nonce is projected out of the tag's reply.
 -/
 
@@ -64,34 +64,17 @@ theorem table_valid :
     table.all (entryValid registry.theory.argwise xorOpen [] registry.rules) = true := by
   decide
 
-/-- **The exposure source** for this model: every `KU` query, refined when its term is an
-honest fresh name, by the cases extracted from its step's outputs and then the analysis's. -/
-def source : SourceRefinement registry :=
-  (tableSources registry xorOpen law noUnion consts payload registry_frFromFresh table
-    table_valid).withCases
-    (ownOutputCasesKU registry axioms (Tamalean.Theories.Xor.cancelMoves Fun.xor))
-
-theorem source_sound : source.Sound :=
-  (tableSources_sound registry xorOpen law noUnion consts payload registry_frFromFresh table
-    table_valid).withCases _
-
-/-- The default sources for LAK06's registry: the exposure source, which matches every `KU`
-fact. -/
-instance : DefaultSources registry := ⟨[source]⟩
-
-instance : CertifiedSources [source] := ⟨by simp only [List.mem_singleton, forall_eq]; exact source_sound⟩
-
 open Tamalean.Core.Refutation.Checker in
 /-- **The graph sources for LAK06's registry**: the exposure analysis as a graph source of `KU`
 actions, whose collapsing symbols are those the carrier does not normalize argument-wise (`xor`
 and the projections), with the extraction from the name's own outputs in front
-(`TheoryExtraction.ownOutputGraphCasesKU`), as the source above has. -/
+(`TheoryExtraction.ownOutputGraphCasesKU`). -/
 def graphSources : List (GraphSource protocolSig) :=
   [(Exposure.graphSource registry (fun f => !registry.theory.argwise f) table).withCases
     (ownOutputGraphCasesKU registry axioms (Tamalean.Theories.Xor.cancelMoves Fun.xor))]
 
 open Tamalean.Core.Refutation.Checker in
-/-- The graph sources are `certify_all_traces`'s, in place of the default sources. -/
+/-- The graph sources over every trace, which `certify_all_traces` reads. -/
 instance : DefaultGraphSources registry := ⟨graphSources, []⟩
 
 open Tamalean.Core.Refutation.Checker in

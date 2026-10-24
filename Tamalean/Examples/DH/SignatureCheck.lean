@@ -1,6 +1,5 @@
 import Tamalean.Examples.DH.ExposureLaw
 import Tamalean.Examples.DH.SourcesGroup
-import Tamalean.Core.Proof.Derivations.KeyedOriginExact
 
 /-!
 # The signature source: this model's counterpart of Tamarin's `types [sources]`
@@ -32,11 +31,10 @@ a signature can sit elsewhere only inside parts the sender received (Alice's ech
 `types` itself is still proved by hand, by induction over the trace (`Types.lean`); the plan
 search does not use it.
 
-The source refines `KU(sign(m, k))`, and its cases record how the attacker gets the signature:
-the honest case records the receipt of the output, which concludes `KD(sign(m, k))`, and its lift;
-the construction case records the step of `c_sign`.  So the trace `certify` builds from a solved
-leaf replays them (`exec`'s honest run receives both signed messages).  A `KD` of a signature
-falls to the raw sources: no plan of the five security lemmas (`Certified.lean`) asks for one.
+The source is a graph source of `KU(sign(m, k))` (`KeyedOrigin.graphSource`, which
+`PossibilityLaw.lean` registers): its cases are the receipt of an honest output and the step of
+`c_sign`.  A `KD` of a signature falls to the other sources: no plan of the five security lemmas
+(`Certified.lean`) asks for one.
 -/
 
 namespace Tamalean.Examples.DH.SignatureCheck
@@ -88,17 +86,5 @@ theorem checked :
   frFromFresh := ExposureLaw.frFromFresh
   table := by decide
   outs := by decide
-
-/-- The model's sources: the signature source (`KU` of `sign(?0, ?1)`). -/
-def sources : List (SourceRefinement baseRegistry) :=
-  KeyedOrigin.sources checked
-
-theorem sources_sound : ∀ r ∈ sources, r.Sound := KeyedOrigin.sources_sound checked
-
-/-- The signature source records the attacker steps of its cases. -/
-instance : StepRecordingSources sources := ⟨KeyedOrigin.sources_recordsSteps checked⟩
-
-/-- The signature source keeps a context without destructors. -/
-instance : DestructorFreeSources sources := ⟨KeyedOrigin.sources_keepsNoDestructor checked⟩
 
 end Tamalean.Examples.DH.SignatureCheck
