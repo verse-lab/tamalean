@@ -320,21 +320,15 @@ term. -/
 structure SourceRefinement (registry : GRuleRegistry Sig) where
   pattern : GFactPattern Sig
   sourcesFor : (σ : Bindings Sig) → Sources registry (pattern.subst σ.toSubst)
-  /-- A hint for the plan search, which no checker reads: chase the facts this schema resolves
-  only where no other move applies, a bounded number of times on a path
-  (`Search.lastResortMoves`).  For schemas whose cases a search rarely needs, such as the
-  extracted cases of `KU` of a constructor application (`ConstructorSources`). -/
-  lastResort : Bool := false
 
 /-- **A schema with further cases in front of its refinements' own**
-(`RefinedSources.withCases`), given the matcher substitution: the rules, the pattern and the
-search hint stay. -/
+(`RefinedSources.withCases`), given the matcher substitution: the rules and the pattern
+stay. -/
 def SourceRefinement.withCases {registry : GRuleRegistry Sig} (r : SourceRefinement registry)
     (extra : Bindings Sig → Ctx Sig → List (FactSourceCase Sig)) : SourceRefinement registry where
   pattern := r.pattern
   sourcesFor := fun σ =>
     { r.sourcesFor σ with refined := (r.sourcesFor σ).refined.map (·.withCases (extra σ)) }
-  lastResort := r.lastResort
 
 /-- Try one source-refinement schema against `F`. Matcher soundness transports
 the schema's instantiated source set to the exact dependent type

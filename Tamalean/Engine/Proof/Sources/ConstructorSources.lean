@@ -42,13 +42,7 @@ hold atoms (`subAtomicOK`), and an atom is not a constructor application.  When 
 reaches a position that could be the query, only the construction case is left — Tamarin's
 split, exactly.
 
-`compoundKUSchemas` instantiates the source once per constructor symbol of the signature, as a
-last resort for the plan search (`SourceRefinement.lastResort`).  That rank has no counterpart in
-Tamarin, which never ranks a `KU` of a pair at all: `insertAction` splits it on insertion and
-`openGoals` never offers it as a goal (and the ranking by constructibility, `smartRanking`'s
-`ProbablyConstructible`, is switched off once a formula has `KU` guards).  It compensates for
-the extracted cases, which for a pair are branches Tamarin never explores: taken only where
-nothing else applies, they cost a search that succeeds without them nothing.
+`compoundKUSchemas` instantiates the source once per constructor symbol of the signature.
 
 The proofs about these definitions are in `ConstructorSourcesSound.lean`.
 -/
