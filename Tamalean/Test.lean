@@ -47,6 +47,7 @@ import Tamalean.Test.Redundancy.NodeReaders
 import Tamalean.Test.Redundancy.NonRedundantTraces
 import Tamalean.Test.Redundancy.NormalConstruction
 import Tamalean.Test.Redundancy.NormalDeduction
+import Tamalean.Test.Redundancy.NormalDeductionXor
 import Tamalean.Test.Redundancy.Pairing
 import Tamalean.Test.Redundancy.UnionElements
 import Tamalean.Test.Reuse.Checker
