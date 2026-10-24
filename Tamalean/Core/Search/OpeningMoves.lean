@@ -54,9 +54,8 @@ theorem variantEquationMoves_eq_nil {registry : GRuleRegistry Sig}
 
 /-- No evaluation without a table of variants. -/
 theorem evaluationMove?_eq_none {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    (h : registry.theory.variants = []) {refs : List (SourceRefinement registry)}
-    {ctx : Ctx Sig} {next : Supply} :
-    evaluationMove? registry refs ctx next = none := by
+    (h : registry.theory.variants = []) {ctx : Ctx Sig} {next : Supply} :
+    evaluationMove? registry ctx next = none := by
   simp [evaluationMove?, evaluationMoves, h]
 
 end OpeningMoves
@@ -281,16 +280,14 @@ move**: its opening, an existential of a message or of a time point over another
 
 The scope gives the condition that the binders occur in the contexts the checker reaches. -/
 theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
-    {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
-    (hb : ∀ ctx, Reached registry refs D ctx₀ ctx → BindersIn ctx)
-    (hsn : SearchNamesUnprimed registry refs D ctx₀)
-    (hl : SearchReachable registry refs D ctx₀ l)
+    {D : CriteriaData Sig} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
+    (hb : ∀ ctx, Reached registry D ctx₀ ctx → BindersIn ctx)
+    (hsn : SearchNamesUnprimed registry D ctx₀) (hl : SearchReachable registry D ctx₀ l)
     (hmem : Constraint.formula φ ∈ readCtx l.ctx)
     (hop : openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
       false)
     (hff : φ ≠ .ff) (hp : opensWithProgress φ = false) :
-    acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
+    acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   have hbounds : l.next.Bounds l.ctx := hl.bounds
   have hin : Constraint.formula φ ∈ l.ctx := by
     rcases formula_mem_of_mem_readCtx hmem with h | ⟨s, t, rfl⟩
@@ -304,7 +301,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
   -- the opening, the chase it is, and that the search accepts it
   suffices ∃ r, formulaMove? (readCtx l.ctx) l.memo φ = some (some r) ∧
       (∀ s A, r ≠ .solveAction s A) ∧ r.dataChecked = true ∧
-      (FormulaMoves.searchAccept registry refs D l.next l.ctx r).isSome = true by
+      (FormulaMoves.searchAccept registry D l.next l.ctx r).isSome = true by
     obtain ⟨r, hr, -, hd, ha⟩ := this
     exact FormulaMoves.acceptedMoves_ne_nil_of_chase
       (FormulaMoves.mem_chaseMoves_of_mem_formulaMoves (FormulaMoves.mem_formulaMoves hmem hr))
@@ -332,7 +329,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
       refine ⟨.openExistsMsg (.exM s x body), by simp [formulaMove?, hsolved'], fun _ _ => nofun,
         rfl,
         ?_⟩
-      have hc : checkReductionFrom registry refs l.next l.ctx (.openExistsMsg (.exM s x body)) =
+      have hc : checkReductionFrom registry l.next l.ctx (.openExistsMsg (.exM s x body)) =
           some [l.next.case (.formula (body.subst (openMsgSubst x ⟨l.next.term⟩) id) ::
             sortConditions s ⟨l.next.term⟩) l.ctx] := by
         simp [checkReductionFrom, checkOpenExistsMsg, hin, hcf]
@@ -367,7 +364,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
       · cases body
         case atom b a => simp [conjSignedAtoms] at ha
         all_goals simp [formulaMove?, hsolved']
-      · have hc : checkReductionFrom registry refs l.next l.ctx
+      · have hc : checkReductionFrom registry l.next l.ctx
             (.openExistsFormula (.exT bound body)) =
             some [l.next.case [.formula (body.subst (fun y => .metaVar y)
               (fun j => if j = bound then ⟨l.next.slot⟩ else j))] l.ctx] := by
@@ -386,14 +383,13 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
 a formula of the leaf that the leaf has not opened (`FormulaMoves.formulaFailure_unopened`),
 whose opening is a move (`acceptedMoves_ne_nil_of_not_openedIn_msg`). -/
 theorem acceptedMoves_ne_nil_of_unopened_msg {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
-    (hb : ∀ ctx, Reached registry refs D ctx₀ ctx → BindersIn ctx)
-    (hsn : SearchNamesUnprimed registry refs D ctx₀)
-    (hl : SearchReachable registry refs D ctx₀ l)
-    (hf : leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.unopened φ)))))
+    (hb : ∀ ctx, Reached registry D ctx₀ ctx → BindersIn ctx)
+    (hsn : SearchNamesUnprimed registry D ctx₀) (hl : SearchReachable registry D ctx₀ l)
+    (hf : leafFailure registry D lemmas l = .ok (some (.goal (.formula (.unopened φ)))))
     (hff : φ ≠ .ff) (hp : opensWithProgress φ = false) :
-    acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
+    acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨hmem, hop⟩ :=
     FormulaMoves.formulaFailure_unopened (leafFailure_eq_formula hf)
   exact acceptedMoves_ne_nil_of_not_openedIn_msg hb hsn hl hmem hop hff hp
@@ -404,15 +400,13 @@ opening progresses (`FormulaMoves.acceptedMoves_ne_nil_of_not_openedIn`), or the
 another existential (`acceptedMoves_ne_nil_of_not_openedIn_msg`).  Every formula of the leaf
 counts, a seeded lemma too, whatever condition of the check the leaf fails first. -/
 theorem acceptedMoves_ne_nil_of_not_openedIn_any {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
-    {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
-    (hb : ∀ ctx, Reached registry refs D ctx₀ ctx → BindersIn ctx)
-    (hsn : SearchNamesUnprimed registry refs D ctx₀)
-    (hl : SearchReachable registry refs D ctx₀ l)
+    {D : CriteriaData Sig} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
+    (hb : ∀ ctx, Reached registry D ctx₀ ctx → BindersIn ctx)
+    (hsn : SearchNamesUnprimed registry D ctx₀) (hl : SearchReachable registry D ctx₀ l)
     (hmem : Constraint.formula φ ∈ readCtx l.ctx)
     (hop : openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
       false) :
-    acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
+    acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   by_cases hff : φ = .ff
   · subst hff
     rcases formula_mem_of_mem_readCtx hmem with h | ⟨_, _, h⟩

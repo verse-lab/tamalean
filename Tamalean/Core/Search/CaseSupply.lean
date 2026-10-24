@@ -421,9 +421,9 @@ end Checkers
 /-- **Every case of a reduction is bounded by its supply**, where the context's supply bounds
 the context. -/
 theorem checkReductionFrom_bounds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
-    (h : checkReductionFrom registry refs next ctx r = some cases) : CasesBounded cases := by
+    (h : checkReductionFrom registry next ctx r = some cases) : CasesBounded cases := by
   cases r with
   | substitute x t => exact fun c hc => (substitute_bounds hnext h c hc).2.2
   | solveFor l r x t => exact solveFor_bounded registry hnext h
@@ -456,9 +456,9 @@ theorem checkReductionFrom_bounds (registry : GRuleRegistry Sig) [RegistryEviden
 /-- **Every case of a reduction over the traces the criteria keep is bounded by its supply**,
 where the context's supply bounds the context. -/
 theorem checkReductionFromR_bounds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) {next : Supply}
+    (D : CriteriaData Sig) {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (hnext : next.Bounds ctx) (h : checkReductionFromR registry refs D next ctx r = some cases) :
+    (hnext : next.Bounds ctx) (h : checkReductionFromR registry D next ctx r = some cases) :
     CasesBounded cases := by
   cases r with
   | kuImplicit t j =>
@@ -487,7 +487,7 @@ theorem checkReductionFromR_bounds (registry : GRuleRegistry Sig) [RegistryEvide
           exact (tableSolveActionCases?_cases registry hi).bounded hnext
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_bounds registry refs hnext h
+      exact checkReductionFrom_bounds registry hnext h
 
 /-- The cases a list of graph sources gives at an action are cases of the context. -/
 theorem graphActionCases?_cases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
@@ -537,9 +537,9 @@ theorem graphPremiseCases?_cases (registry : GRuleRegistry Sig) [RegistryEvidenc
 data's graph sources first, as the search reads them too), where the context's supply bounds the
 context. -/
 theorem checkReductionFromG_bounds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) {next : Supply}
+    (D : CriteriaData Sig) {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (hnext : next.Bounds ctx) (h : checkReductionFromG registry refs D next ctx r = some cases) :
+    (hnext : next.Bounds ctx) (h : checkReductionFromG registry D next ctx r = some cases) :
     CasesBounded cases := by
   cases r with
   | solveAction s A =>
@@ -547,7 +547,7 @@ theorem checkReductionFromG_bounds (registry : GRuleRegistry Sig) [RegistryEvide
       cases hg : graphActionCases? registry D.graphSources next ctx s A with
       | none =>
           simp only [hg, Option.orElse_none] at h
-          exact checkReductionFromR_bounds registry refs D hnext h
+          exact checkReductionFromR_bounds registry D hnext h
       | some x =>
           simp only [hg, Option.orElse_some, Option.some.injEq] at h
           subst h
@@ -557,13 +557,13 @@ theorem checkReductionFromG_bounds (registry : GRuleRegistry Sig) [RegistryEvide
       cases hg : graphPremiseCases? registry D.graphSources next ctx t l with
       | none =>
           simp only [hg, Option.orElse_none] at h
-          exact checkReductionFromR_bounds registry refs D hnext h
+          exact checkReductionFromR_bounds registry D hnext h
       | some x =>
           simp only [hg, Option.orElse_some, Option.some.injEq] at h
           subst h
           exact (graphPremiseCases?_cases registry hg).bounded hnext
   | _ =>
       simp only [checkReductionFromG] at h
-      exact checkReductionFromR_bounds registry refs D hnext h
+      exact checkReductionFromR_bounds registry D hnext h
 
 end Tamalean.Core.Refutation.Checker

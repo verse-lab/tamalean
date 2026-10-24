@@ -1343,10 +1343,9 @@ group. -/
 theorem checkReductionFrom_allConcrete (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (hreg : RulesAllConcrete test registry)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry))
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hctx : AllConcrete test ctx) (hr : r.dataAllConcrete test = true)
-    (h : checkReductionFrom registry refs next ctx r = some cases) :
+    (h : checkReductionFrom registry next ctx r = some cases) :
     CasesAllConcrete test cases := by
   cases r with
   | substitute x t => exact substitute_allConcrete registry hctx h
@@ -1395,11 +1394,10 @@ the test**, from a context that passes the test, with the scope's conditions of
 theorem checkReductionFromR_allConcrete (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (hreg : RulesAllConcrete test registry)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ht : TableAllConcrete test D.table)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hctx : AllConcrete test ctx) (hr : r.dataAllConcrete test = true)
-    (h : checkReductionFromR registry refs D next ctx r = some cases) :
+    (h : checkReductionFromR registry D next ctx r = some cases) :
     CasesAllConcrete test cases := by
   cases r with
   | kuImplicit t j =>
@@ -1428,7 +1426,7 @@ theorem checkReductionFromR_allConcrete (registry : GRuleRegistry Sig)
           exact (tableSolveActionCases?_allConcrete registry ht hctx hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_allConcrete registry hreg hv hg refs hctx hr h
+      exact checkReductionFrom_allConcrete registry hreg hv hg hctx hr h
 
 /-! ## The scope's checks -/
 
@@ -1553,19 +1551,18 @@ the test (`hdata`: `Reached` follows those whose data pass the test in use,
 `Reduction.dataUnprimed`): each case of such a reduction passes the test
 (`checkReductionFromR_allConcrete`).  The test needs no other condition. -/
 theorem Reached.allConcrete {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hreg : RulesAllConcrete test registry) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = [])
     (hD : GraphTable D table)
     (ht : TableAllConcrete test table) (hseed : AllConcrete test ctx₀)
     (hdata : ∀ r : Reduction Sig, r.dataUnprimed = true → r.dataAllConcrete test = true)
-    (h : Reached registry refs D ctx₀ ctx) : AllConcrete test ctx := by
+    (h : Reached registry D ctx₀ ctx) : AllConcrete test ctx := by
   induction h with
   | seed => exact hseed
   | step _ _ hu _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
-      exact checkReductionFromR_allConcrete registry hreg hv hg refs
+      exact checkReductionFromR_allConcrete registry hreg hv hg
         (D.withTable table) ht ih (hdata _ hu)
         hcs _ hc
 

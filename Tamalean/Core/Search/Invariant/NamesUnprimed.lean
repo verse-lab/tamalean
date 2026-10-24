@@ -476,24 +476,22 @@ end Checkers
 theorem checkReductionFrom_namesUnprimed (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (hreg : RulesUnprimed registry)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry))
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hctx : NamesUnprimed ctx) (hr : r.dataUnprimed = true)
-    (h : checkReductionFrom registry refs next ctx r = some cases) :
+    (h : checkReductionFrom registry next ctx r = some cases) :
     CasesNamesUnprimed cases :=
-  checkReductionFrom_allConcrete (test := GTerm.unprimed) registry hreg hv hg refs
+  checkReductionFrom_allConcrete (test := GTerm.unprimed) registry hreg hv hg
     hctx hr h
 
 theorem checkReductionFromR_namesUnprimed (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (hreg : RulesUnprimed registry)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ht : TableNamesUnprimed D.table)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hctx : NamesUnprimed ctx) (hr : r.dataUnprimed = true)
-    (h : checkReductionFromR registry refs D next ctx r = some cases) :
+    (h : checkReductionFromR registry D next ctx r = some cases) :
     CasesNamesUnprimed cases :=
-  checkReductionFromR_allConcrete (test := GTerm.unprimed) registry hreg hv hg refs
+  checkReductionFromR_allConcrete (test := GTerm.unprimed) registry hreg hv hg
     D ht hctx hr h
 
 theorem NNFFormula.unprimed_eq_formulaArgs :
@@ -540,13 +538,12 @@ table whose leaves have none (`TableNamesUnprimed`).  Every reduction `Reached` 
 (`Reduction.dataUnprimed`), and each of its cases has none
 (`checkReductionFromR_namesUnprimed`). -/
 theorem Reached.namesUnprimed {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hreg : RulesUnprimed registry) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = [])
     (hD : GraphTable D table)
     (ht : TableNamesUnprimed table) (hseed : NamesUnprimed ctx₀)
-    (h : Reached registry refs D ctx₀ ctx) : NamesUnprimed ctx :=
+    (h : Reached registry D ctx₀ ctx) : NamesUnprimed ctx :=
   Reached.allConcrete (test := GTerm.unprimed) hreg hv hg hD ht hseed
     (fun _ hu => hu) h
 

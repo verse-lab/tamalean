@@ -366,14 +366,13 @@ theorem resolveAct_eq_subst (defs : List (TermMetaId × Sig.GTermPattern)) (k : 
 /-- **A leaf that passes the solved check passes its condition on equations**, the first of its
 tests, with the certificate the leaf's path gives. -/
 theorem equationFailure_of_leafFailure {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
-    (h : leafFailure registry refs D lemmas l = .ok none) :
-    ∃ cert, certificate registry refs l = .ok cert ∧
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
+    (h : leafFailure registry D lemmas l = .ok none) :
+    ∃ cert, certificate registry l = .ok cert ∧
       equationFailure registry (View.of registry (readCtx l.ctx) (cert.withNodes l.ctx))
         (readCtx l.ctx) = none := by
   unfold leafFailure at h
-  cases hc : certificate registry refs l with
+  cases hc : certificate registry l with
   | error e => simp [hc, Except.map] at h
   | ok cert =>
       simp only [hc, Except.map, Except.ok.injEq] at h

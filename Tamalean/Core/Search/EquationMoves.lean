@@ -734,8 +734,8 @@ theorem decomposeTermEq_mem_completionMoves {registry : GRuleRegistry Sig}
 /-- **Where the search has no move, the case of a decomposition it proposes adds nothing the leaf
 lacks.** -/
 theorem mem_readCtx_of_noMove {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} (hm : acceptedMoves registry refs D ctx memo next = [])
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} (hm : acceptedMoves registry D ctx memo next = [])
     {p q : Sig.GTermPattern}
     (hr : Reduction.decomposeTermEq p q ∈ completionMoves registry ctx memo)
     {new : Ctx Sig} (hc : checkDecomposeTermEqReduction registry next ctx p q =
@@ -743,7 +743,7 @@ theorem mem_readCtx_of_noMove {registry : GRuleRegistry Sig}
     ∀ k ∈ new, k ∈ readCtx ctx := by
   intro k hk
   by_contra hkr
-  obtain ⟨m, ha⟩ := accept_of_progress (registry := registry) (refs := refs) (D := D)
+  obtain ⟨m, ha⟩ := accept_of_progress (registry := registry) (D := D)
     (r := .decomposeTermEq p q) (cases := [next.case new ctx]) hc
     (List.forall_mem_singleton.mpr (progresses_case hk (hn k hk) hkr))
   exact AttackerMoves.acceptedMoves_ne_nil_of_completion hr ha hm
@@ -786,8 +786,8 @@ applications of one head with two arities or of two names (`shape_of_undecompose
 different names close the leaf by `atomDistinctClash` (`leafCloses_of_names`), and two
 applications of one head have one arity in a well-formed context, each at the head's arity. -/
 theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} (hm : acceptedMoves registry refs D ctx memo next = [])
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false)
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
     (hnd : NoDestructor ctx) (hwf : WellFormed ctx)

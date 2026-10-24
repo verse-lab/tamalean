@@ -708,9 +708,8 @@ end Checkers
 and without a group. -/
 theorem checkReductionFrom_startsKept (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry)) {next : Supply}
-    {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (h : checkReductionFrom registry refs next ctx r = some cases) : StartsKept ctx cases := by
+    {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
+    (h : checkReductionFrom registry next ctx r = some cases) : StartsKept ctx cases := by
   cases r with
   | substitute x t => exact substitute_startsKept registry h
   | solveFor l r x t =>
@@ -756,10 +755,9 @@ theorem checkReductionFrom_startsKept (registry : GRuleRegistry Sig) [RegistryEv
 conditions of `checkReductionFrom_startsKept`, where the source table's leaves keep it. -/
 theorem checkReductionFromR_startsKept (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig)
-    (ht : TableChainStarts D.table) {next : Supply}
+    (D : CriteriaData Sig) (ht : TableChainStarts D.table) {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (h : checkReductionFromR registry refs D next ctx r = some cases) :
+    (h : checkReductionFromR registry D next ctx r = some cases) :
     StartsKept ctx cases := by
   cases r with
   | kuImplicit t j =>
@@ -788,7 +786,7 @@ theorem checkReductionFromR_startsKept (registry : GRuleRegistry Sig) [RegistryE
           exact tableSolveActionCases?_startsKept registry ht hi
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_startsKept registry hv hg refs h
+      exact checkReductionFrom_startsKept registry hv hg h
 
 /-! ## The contexts the checker reaches -/
 
@@ -797,16 +795,15 @@ a deconstruction rule** (`ChainStarts`), over a carrier without a table of varia
 a group, where the seed's chains do and the source table's leaves keep it.  Every case of a
 checked reduction keeps it (`checkReductionFromR_startsKept`). -/
 theorem Reached.chainStarts {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
     (hseed : ChainStarts ctx₀) (hD : GraphTable D table)
     (ht : TableChainStarts table)
-    (h : Reached registry refs D ctx₀ ctx) : ChainStarts ctx := by
+    (h : Reached registry D ctx₀ ctx) : ChainStarts ctx := by
   induction h with
   | seed => exact hseed
   | step _ _ _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
-      exact checkReductionFromR_startsKept registry hv hg refs (D.withTable table) ht hcs _ hc ih
+      exact checkReductionFromR_startsKept registry hv hg (D.withTable table) ht hcs _ hc ih
 
 end Tamalean.Core.Refutation.Search

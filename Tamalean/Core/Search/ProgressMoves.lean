@@ -31,10 +31,10 @@ theorem leafCloses_of_openContra {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 
 /-- **Where the search ranks no move, it accepts no eager move**: every tier before the eager one
 offers its move alone where it has one, and the eager tier offers the first it accepts. -/
-theorem eager_eq_none {registry : GRuleRegistry Sig} {refs : List (SourceRefinement registry)}
+theorem eager_eq_none {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    (h : rankedMoves registry refs D ctx memo next = []) (hr : r ∈ eagerMoves registry D ctx) :
-    searchAccept registry refs D next ctx r = none := by
+    (h : rankedMoves registry D ctx memo next = []) (hr : r ∈ eagerMoves registry D ctx) :
+    searchAccept registry D next ctx r = none := by
   unfold rankedMoves at h
   split at h
   · cases h
@@ -54,7 +54,7 @@ theorem eager_eq_none {registry : GRuleRegistry Sig} {refs : List (SourceRefinem
   rename_i heager
   have := List.findSome?_eq_none_iff.mp heager r hr
   unfold searchAccept
-  cases hc : prunedCasesR registry refs D next ctx r with
+  cases hc : prunedCasesR registry D next ctx r with
   | none => rfl
   | some cs =>
       simp only [hc] at this
@@ -70,11 +70,10 @@ theorem eager_eq_none {registry : GRuleRegistry Sig} {refs : List (SourceRefinem
 /-- **An eager move the search accepts is a move**: where no earlier tier offers one, the eager
 tier offers the first it accepts. -/
 theorem acceptedMoves_ne_nil_of_eager {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)} (hr : r ∈ eagerMoves registry D ctx)
-    (ha : searchAccept registry refs D next ctx r = some m) :
-    acceptedMoves registry refs D ctx memo next ≠ [] := by
+    (ha : searchAccept registry D next ctx r = some m) :
+    acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   intro h
   rw [eager_eq_none h hr] at ha
@@ -421,14 +420,13 @@ theorem notBefore_mem_of_mem_readCtx {ctx : Ctx Sig} {i j : TimeMetaId}
 moves propose (`notBeforeMoves`) and whose cases each add an equality or an ordering the leaf
 lacks: the leaf's classes keep the two slots apart, and its orderings neither way. -/
 theorem acceptedMoves_ne_nil_of_notBefore {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {i j : TimeMetaId}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {i j : TimeMetaId}
     (hφ' : Constraint.formula (.atom false (.tLt i j)) ∈ readCtx ctx)
     (hcls : classRep (slotClasses (readCtx ctx)) i.val ≠ classRep (slotClasses (readCtx ctx)) j.val)
     (hji : before (readCtx ctx) j i = false) (hij : before (readCtx ctx) i j = false) :
-    acceptedMoves registry refs D ctx memo next ≠ [] := by
+    acceptedMoves registry D ctx memo next ≠ [] := by
   have hφ := notBefore_mem_of_mem_readCtx hφ'
-  have hc : checkReductionFromR registry refs D next ctx (.splitNotBefore i j) =
+  have hc : checkReductionFromR registry D next ctx (.splitNotBefore i j) =
       some [next.case [Constraint.eqIdx i j] ctx, next.case [Constraint.ltIdx j i] ctx] := by
     simp [checkReductionFromR, checkReductionFrom, checkSplitNotBeforeReduction, hφ]
   -- each case adds what the leaf lacks
@@ -535,12 +533,12 @@ entry applies, each case of the entry adds a node at the slot (`node_mem_caseAt`
 contains no node there.  Where no entry applies, the checker takes the cases of the rules, and
 each of them adds a node at the slot too (`actionOriginBranches_progress`). -/
 theorem accept_solveAction_table {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {next : Supply}
+    {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {next : Supply}
     {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
     (hobs : Constraint.observed A s ∈ readCtx ctx) (hr : hasRuleAt (readCtx ctx) s = false)
     (htable : ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ e.recordsGoalStepB = true)
     (hD : GraphTable D table) :
-    ∃ m, searchAccept registry refs D next ctx (.solveAction s A) = some m := by
+    ∃ m, searchAccept registry D next ctx (.solveAction s A) = some m := by
   have hnodes := nodesAt_eq_nil_of_hasRuleAt hr
   cases ht : tableSolveActionCases? registry table next ctx s A with
   | none =>
@@ -582,13 +580,13 @@ of an entry of the source table, where an entry applies (`accept_solveAction_tab
 `K t` of a sending, the case of the rules is the node of `isend` at the slot, with its `KU t`
 logged before it. -/
 theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {A : GActionPattern Sig} {s : TimeMetaId}
     (hobs : Constraint.observed A s ∈ readCtx ctx) (hku : ∀ t, A ≠ .KU t)
     (hnr : ∀ R, Constraint.ruleAt R s ∉ readCtx ctx)
     (htable : ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ e.recordsGoalStepB = true)
     (hD : GraphTable D table) :
-    acceptedMoves registry refs D ctx memo next ≠ [] := by
+    acceptedMoves registry D ctx memo next ≠ [] := by
   have hnoRule : hasRuleAt (readCtx ctx) s = false := by
     cases h : hasRuleAt (readCtx ctx) s
     · rfl
@@ -598,7 +596,7 @@ theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
         rw [of_decide_eq_true hcs] at hc
         exact absurd hc (hnr R)
       · cases hcs
-  obtain ⟨m, hm⟩ := accept_solveAction_table (refs := refs) (D := D) (next := next) hobs hnoRule
+  obtain ⟨m, hm⟩ := accept_solveAction_table (D := D) (next := next) hobs hnoRule
     htable hD
   refine AttackerMoves.acceptedMoves_ne_nil_of_chase (mem_chaseMoves_of_origin
     (mem_actionOriginMoves hobs ?_) (fun p hp => ?_)) hm
@@ -687,10 +685,10 @@ open SolvedForm in
 (`chainWaitsAt?_eq_none_of_chainSettled`), on the certificate the leaf's path gives, which has no
 instance of its own (`certificate_nodes`). -/
 theorem chainWaitsAt?_eq_none {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {s : TimeMetaId} {k : Nat}
     {t : TimeMetaId} {i : Nat}
-    (hf : leafFailure registry refs D lemmas l =
+    (hf : leafFailure registry D lemmas l =
       .ok (some (.goal (.attacker (.openChainAt s k t i))))) :
     chainWaitsAt? registry l.ctx s k = none := by
   obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
@@ -711,9 +709,9 @@ open SolvedForm in
 check reports the first goal of the reader (`explainedFailure`), and the last tier reads the
 reader with the same certificate (`explainMoves`). -/
 theorem unexplained_mem_attackerGoals {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {F : GFactPattern Sig} {s : TimeMetaId}
-    (hf : leafFailure registry refs D lemmas l =
+    (hf : leafFailure registry D lemmas l =
       .ok (some (.goal (.attacker (.unexplained F s))))) :
     ∃ need, Goal.unexplained F s need ∈ attackerGoals registry D
       (View.of registry (readCtx l.ctx) (({} : Certificate Sig).withNodes l.ctx))
@@ -739,16 +737,16 @@ for, that the leaf places in a state (`positionMoves`, `solvePremise`), or, at a
 rule, the origin of a logged `KU` or `K` (`solveAction`, by the rules or by an entry of the table:
 `accept_solveAction_table`). -/
 theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
     (hb : l.next.Bounds l.ctx) (hcl : leafCloses registry l.ctx = false)
     (hst : ∀ F s, Constraint.factInState F s ∉ l.ctx)
     (htable : ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ e.recordsGoalStepB = true)
     (hD : GraphTable D table)
-    (hf : SolvedForm.leafFailure registry refs D lemmas l =
+    (hf : SolvedForm.leafFailure registry D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KU t) s)))))
     (hp : KUPlaced l t s) :
-    acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
+    acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨need, hg⟩ := unexplained_mem_attackerGoals hf
   have hmem : ∀ r ∈ explainKUMoves registry l.ctx (readCtx l.ctx) t s,
       r ∈ explainMoves registry D l.ctx := fun r hr => by
@@ -759,7 +757,7 @@ theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
   -- a fact in a state is a node's premise, whose solution is accepted
   have hpos : ∀ F, Constraint.factInState F s ∈ readCtx l.ctx →
       ∃ k, (s, k, F) ∈ nodePremisePositions l.ctx ∧
-        ∃ m, searchAccept registry refs D l.next l.ctx (.solvePremise s k) = some m := by
+        ∃ m, searchAccept registry D l.next l.ctx (.solvePremise s k) = some m := by
     intro F h
     obtain ⟨k, hk⟩ := mem_nodePremisePositions_of_mem_readCtx h (hst F s)
     exact ⟨k, hk, accept_solvePremise hD hb (headPosition_of_leafCloses hcl hk)⟩
@@ -773,12 +771,12 @@ theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
     simp only [explainKUMoves, hin _ h, ite_true]
     exact List.mem_append_left _ (List.mem_append_right _ (mem_positionMoves_of_mem hk))
-  · obtain ⟨m, hm⟩ := accept_solveAction_table (refs := refs) (D := D) (next := l.next) h hr
+  · obtain ⟨m, hm⟩ := accept_solveAction_table (D := D) (next := l.next) h hr
       htable hD
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
     simp only [explainKUMoves, hr, hin _ h, ite_true]
     exact List.mem_append_right _ (List.mem_append_left _ List.mem_cons_self)
-  · obtain ⟨m, hm⟩ := accept_solveAction_table (refs := refs) (D := D) (next := l.next) h hr
+  · obtain ⟨m, hm⟩ := accept_solveAction_table (D := D) (next := l.next) h hr
       htable hD
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
     simp only [explainKUMoves, hr, hin _ h, ite_true]
@@ -789,17 +787,17 @@ leaf, where the leaf test leaves it open and the leaf stores no fact in a state.
 the search's last tier (`explainMoves`): the solution of the premise position of the node whose
 premise the `KD` is (`positionMoves`, `solvePremise`), by its chain. -/
 theorem acceptedMoves_ne_nil_of_unexplainedKD {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
     (hb : l.next.Bounds l.ctx) (hcl : leafCloses registry l.ctx = false)
     (hst : ∀ F s, Constraint.factInState F s ∉ l.ctx)
-    (hf : SolvedForm.leafFailure registry refs D lemmas l =
+    (hf : SolvedForm.leafFailure registry D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KD t) s)))))
     (hp : Constraint.factInState (.KD t) s ∈ readCtx l.ctx) (hD : GraphTable D table) :
-    acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
+    acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨need, hg⟩ := unexplained_mem_attackerGoals hf
   obtain ⟨k, hk⟩ := mem_nodePremisePositions_of_mem_readCtx hp (hst _ _)
-  obtain ⟨m, hm⟩ := accept_solvePremise (refs := refs) (D := D) (next := l.next) hD hb
+  obtain ⟨m, hm⟩ := accept_solvePremise (D := D) (next := l.next) hD hb
     (headPosition_of_leafCloses hcl hk)
   have hr : Reduction.solvePremise s k ∈ explainKDMoves l.ctx (readCtx l.ctx) t s need := by
     have hc : (readCtx l.ctx).contains (.factInState (.KD t) s) = true :=

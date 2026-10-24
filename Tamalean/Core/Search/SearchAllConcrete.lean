@@ -525,15 +525,14 @@ theorem dac_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {n
   dco_cases h
 
 theorem dac_of_evaluationMove? {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {ctx : Ctx Sig} {next : Supply}
-    {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : evaluationMove? registry refs ctx next = some m) : m.1.dataAllConcrete test = true := by
+    {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : evaluationMove? registry ctx next = some m) : m.1.dataAllConcrete test = true := by
   unfold evaluationMove? at h
   have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataAllConcrete test = true) →
       ∀ (best : Option (Reduction Sig × List (Supply × Ctx Sig))),
       (∀ b, best = some b → b.1.dataAllConcrete test = true) →
       ∀ b, rs.foldl (fun best r =>
-        match prunedCases registry refs next ctx r with
+        match prunedCases registry next ctx r with
         | some cases =>
             match best with
             | some (_, least) => if cases.length < least.length then some (r, cases) else best
@@ -780,13 +779,13 @@ theorem dac_of_mem_supplyMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {r
   rfl
 
 theorem dac_of_mem_backstopMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (hT : registry.theory.constructorStructural = true)
     (hn : AllConcrete test ctx)
     {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
     (ha : ∀ r m, accept r = some m → m.1 = r)
     {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ backstopMoves registry refs D ctx memo next accept) :
+    (h : m ∈ backstopMoves registry D ctx memo next accept) :
     m.1.dataAllConcrete test = true := by
   unfold backstopMoves at h
   have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataAllConcrete test = true) →
@@ -821,13 +820,13 @@ theorem dac_of_mem_backstopMoves {registry : GRuleRegistry Sig}
   · exact key _ (fun _ hr => dac_of_mem_chainMoves hr) h
 
 theorem dac_of_mem_deferredMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (hT : registry.theory.constructorStructural = true)
     (hn : AllConcrete test ctx)
     {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
     (ha : ∀ r m, accept r = some m → m.1 = r)
     {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ deferredMoves registry refs D ctx memo next accept) :
+    (h : m ∈ deferredMoves registry D ctx memo next accept) :
     m.1.dataAllConcrete test = true := by
   unfold deferredMoves at h
   have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataAllConcrete test = true) →
@@ -847,13 +846,13 @@ test**, on a context without destructors, over a structural carrier: the instanc
 proposes bind parts of the context (`dac_of_saturationStep?`), the rewriting proposes nothing there
 (`normalizationMove?_eq_none`), and the other generators supply no data of their own. -/
 theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hT : registry.theory.constructorStructural = true) (hn : AllConcrete test ctx)
     (hd : NoDestructor ctx)
-    (h : m ∈ rankedMoves registry refs D ctx memo next) : m.1.dataAllConcrete test = true := by
+    (h : m ∈ rankedMoves registry D ctx memo next) : m.1.dataAllConcrete test = true := by
   have hacc : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataAllConcrete test = true) →
-      m ∈ rs.filterMap (searchAccept registry refs D next ctx) →
+      m ∈ rs.filterMap (searchAccept registry D next ctx) →
       m.1.dataAllConcrete test = true :=
     fun rs hrs hm => hrs _ (mem_of_mem_filterMap_searchAccept hm)
   unfold rankedMoves at h
@@ -936,11 +935,11 @@ theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
 test**, on a context without destructors, over a structural carrier: `acceptedMoves` keeps moves of
 `rankedMoves` (`dac_of_mem_rankedMoves`). -/
 theorem dac_of_mem_acceptedMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hT : registry.theory.constructorStructural = true) (hn : AllConcrete test ctx)
     (hd : NoDestructor ctx)
-    (h : m ∈ acceptedMoves registry refs D ctx memo next) : m.1.dataAllConcrete test = true :=
+    (h : m ∈ acceptedMoves registry D ctx memo next) : m.1.dataAllConcrete test = true :=
   dac_of_mem_rankedMoves hT hn hd (List.mem_filter.mp h).1
 
 end SearchNames

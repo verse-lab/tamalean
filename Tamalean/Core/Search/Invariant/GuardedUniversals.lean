@@ -988,10 +988,10 @@ context, has its universals decided**, from a context that has and applies no de
 structural carrier without a table of variants. -/
 theorem checkReductionFrom_guarded (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (refs : List (SourceRefinement registry)) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx) (hctx : GuardedIn ctx)
     (hr : r.dataConstructorOnly = true) (_hnext : next.Bounds ctx)
-    (h : checkReductionFrom registry refs next ctx r = some cases) : CasesGuarded cases := by
+    (h : checkReductionFrom registry next ctx r = some cases) : CasesGuarded cases := by
   cases r with
   | substitute x t => exact substitute_guarded registry hctx h
   | solveFor l r x t => exact solveFor_guarded registry hctx h
@@ -1034,10 +1034,10 @@ theorem checkReductionFrom_guarded (registry : GRuleRegistry Sig) [RegistryEvide
 with the conditions of `checkReductionFrom_guarded`, where the source table's leaves have. -/
 theorem checkReductionFromR_guarded (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ht : TableGuarded D.table)
+    (D : CriteriaData Sig) (ht : TableGuarded D.table)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hnd : NoDestructor ctx) (hctx : GuardedIn ctx) (hr : r.dataConstructorOnly = true)
-    (hnext : next.Bounds ctx) (h : checkReductionFromR registry refs D next ctx r = some cases) :
+    (hnext : next.Bounds ctx) (h : checkReductionFromR registry D next ctx r = some cases) :
     CasesGuarded cases := by
   cases r with
   | kuImplicit t j =>
@@ -1066,7 +1066,7 @@ theorem checkReductionFromR_guarded (registry : GRuleRegistry Sig) [RegistryEvid
           exact (tableSolveActionCases?_guarded registry ht hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_guarded registry hT hv refs hnd hctx hr hnext h
+      exact checkReductionFrom_guarded registry hT hv hnd hctx hr hnext h
 
 /-! ## The contexts the checker reaches -/
 
@@ -1076,19 +1076,18 @@ structural carrier without a table of variants, from a seed whose universals are
 source table whose leaves' are, given that no context the checker reaches applies a destructor
 (`Reached.noDestructor`). -/
 theorem Reached.guardedUniversals {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hseed : ctx₀.guardedUniversalsB = true) (hD : GraphTable D table)
     (ht : TableGuarded table)
-    (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
-    (h : Reached registry refs D ctx₀ ctx) : GuardedUniversals ctx := by
+    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
+    (h : Reached registry D ctx₀ ctx) : GuardedUniversals ctx := by
   suffices GuardedIn ctx from guardedIn_iff.mp this
   induction h with
   | seed => exact guardedIn_iff.mpr hseed
   | step hr hd _ _ hb hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
-      exact checkReductionFromR_guarded registry hT hv refs
+      exact checkReductionFromR_guarded registry hT hv
         (D.withTable table) ht (hnd _ hr) ih hd hb hcs _ hc
 
 end Tamalean.Core.Refutation.Search

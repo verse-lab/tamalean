@@ -653,9 +653,9 @@ nodes are and that applies no destructor, on a registry with the attacker's rule
 carrier without a table of variants. -/
 theorem checkReductionFrom_nodesIn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (ha : AttackerRulesIn registry) (hv : registry.theory.variants = [])
-    (refs : List (SourceRefinement registry)) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (_hnd : NoDestructor ctx) (hctx : NodesIn registry ctx)
-    (h : checkReductionFrom registry refs next ctx r = some cases) :
+    (h : checkReductionFrom registry next ctx r = some cases) :
     CasesNodesIn registry cases := by
   cases r with
   | substitute x t => exact substitute_nodesIn registry hctx h
@@ -700,11 +700,11 @@ registry**, with the conditions of `checkReductionFrom_nodesIn`, where the sourc
 nodes are. -/
 theorem checkReductionFromR_nodesIn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (ha : AttackerRulesIn registry) (hv : registry.theory.variants = [])
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig)
+    (D : CriteriaData Sig)
     (ht : TableNodesOfRegistry registry D.table) {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx)
     (hctx : NodesIn registry ctx)
-        (h : checkReductionFromR registry refs D next ctx r = some cases) :
+        (h : checkReductionFromR registry D next ctx r = some cases) :
     CasesNodesIn registry cases := by
   cases r with
   | kuImplicit t j =>
@@ -733,7 +733,7 @@ theorem checkReductionFromR_nodesIn (registry : GRuleRegistry Sig) [RegistryEvid
           exact (tableSolveActionCases?_nodesIn registry ht hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_nodesIn registry ha hv refs hnd hctx h
+      exact checkReductionFrom_nodesIn registry ha hv hnd hctx h
 
 /-! ## The contexts the checker reaches -/
 
@@ -741,18 +741,17 @@ theorem checkReductionFromR_nodesIn (registry : GRuleRegistry Sig) [RegistryEvid
 node** (`NodesIn`, the form the induction carries), with the conditions of
 `Reached.nodesOfRegistry`. -/
 theorem Reached.nodesIn {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (ha : registry.attackerRulesB = true) (hv : registry.theory.variants = [])
     (hseed : NodesIn registry ctx₀) (hD : GraphTable D table)
     (ht : TableNodesOfRegistry registry table)
-    (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
-    (h : Reached registry refs D ctx₀ ctx) : NodesIn registry ctx := by
+    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
+    (h : Reached registry D ctx₀ ctx) : NodesIn registry ctx := by
   induction h with
   | seed => exact hseed
   | step hr _ _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
-      exact checkReductionFromR_nodesIn registry (AttackerRulesIn.of_attackerRulesB ha) hv refs
+      exact checkReductionFromR_nodesIn registry (AttackerRulesIn.of_attackerRulesB ha) hv
         (D.withTable table) ht (hnd _ hr) ih hcs _ hc
 
 /-- **Every node of a context the checker reaches is of a rule of the registry**, from a seed
@@ -761,13 +760,12 @@ rules, over a carrier without a table of variants, given that no context the che
 (`Reached.noDestructor`).  Every case of a checked reduction keeps the nodes of the registry's
 rules (`checkReductionFromR_nodesIn`). -/
 theorem Reached.nodesOfRegistry {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (ha : registry.attackerRulesB = true) (hv : registry.theory.variants = [])
     (hseed : NodesIn registry ctx₀) (hD : GraphTable D table)
     (ht : TableNodesOfRegistry registry table)
-    (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
-    (h : Reached registry refs D ctx₀ ctx) : NodesOfRegistry registry ctx :=
+    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
+    (h : Reached registry D ctx₀ ctx) : NodesOfRegistry registry ctx :=
   (h.nodesIn ha hv hseed hD ht hnd).nodesOfRegistry
 
 end Tamalean.Core.Refutation.Search

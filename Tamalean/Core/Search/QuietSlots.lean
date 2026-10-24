@@ -1855,14 +1855,14 @@ end Formulas
 a carrier without a table of variants, without a source table, where an instance binds its
 binders to slots the context does not keep quiet or to slots of the formula (`InstanceOK`). -/
 theorem checkReductionFromR_placed (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (hv : registry.theory.variants = []) (refs : List (SourceRefinement registry))
+    (hv : registry.theory.variants = [])
     (D : CriteriaData Sig) (ht : D.table = []) {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hr : r.rewritesCtx = false) (hi : InstanceOK ctx r)
-    (h : checkReductionFromR registry refs D next ctx r = some cases) :
+    (h : checkReductionFromR registry D next ctx r = some cases) :
     AddsPlaced next ctx cases := by
   have from_ : ∀ {r : Reduction Sig}, r.rewritesCtx = false → InstanceOK ctx r →
-      checkReductionFrom registry refs next ctx r = some cases → AddsPlaced next ctx cases := by
+      checkReductionFrom registry next ctx r = some cases → AddsPlaced next ctx cases := by
     intro r hr hi h
     cases r with
     | substitute x t | solveFor l r x t | normalize p q => cases hr
@@ -2987,12 +2987,11 @@ theorem ia_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} {D : CriteriaD
       | _ => cases h; exact hraw _ _ _ hr
 
 theorem ia_of_mem_backstopMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
     (ha : ∀ r m, accept r = some m → m.1 = r)
     {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ backstopMoves registry refs D ctx memo next accept) :
+    (h : m ∈ backstopMoves registry D ctx memo next accept) :
     InstanceOK ctx m.1 := by
   unfold backstopMoves at h
   have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, InstanceOK ctx r) →
@@ -3029,12 +3028,11 @@ theorem ia_of_mem_backstopMoves {registry : GRuleRegistry Sig}
   · exact key _ (fun _ hr => ia_of_mem_chainMoves hr) h
 
 theorem ia_of_mem_deferredMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
     (ha : ∀ r m, accept r = some m → m.1 = r)
     {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ deferredMoves registry refs D ctx memo next accept) :
+    (h : m ∈ deferredMoves registry D ctx memo next accept) :
     InstanceOK ctx m.1 := by
   unfold deferredMoves at h
   have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, InstanceOK ctx r) →
@@ -3094,13 +3092,12 @@ tiers that rewrite the context offer a substitution or a rewriting, no instance,
 binds such slots (`ia_of_saturationStep?`), the instance of `⊥` binds none, and every other
 generator proposes no instance. -/
 theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hg : registry.theory.groups = []) (hv : registry.theory.variants = [])
     {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ rankedMoves registry refs D ctx memo next) : InstanceOK ctx m.1 := by
+    (h : m ∈ rankedMoves registry D ctx memo next) : InstanceOK ctx m.1 := by
   have hacc : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, InstanceOK ctx r) →
-      m ∈ rs.filterMap (searchAccept registry refs D next ctx) →
+      m ∈ rs.filterMap (searchAccept registry D next ctx) →
       InstanceOK ctx m.1 :=
     fun rs hrs hm => hrs _ (mem_of_mem_filterMap_searchAccept hm)
   unfold rankedMoves at h
@@ -3197,18 +3194,17 @@ placed (`checkReductionFromR_placed`, `FactsPlaced.append`), with the supply bou
 every constraint (`substitute_placed`), or a rewriting into a normal form (`normalize_placed`); a
 carrier without a group has no solution in a group. -/
 theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
+    {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     (hT : registry.theory.constructorStructural = true) (hg : registry.theory.groups = [])
     (hv : registry.theory.variants = []) (ht : D.table = []) (hS : D.graphSources = [])
-    (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
-    (hsn : SearchNamesUnprimed registry refs D ctx₀)
-    (hseed : ctx₀.formulasOnlyB = true)
-    {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l) : FactsPlaced l.ctx := by
+    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
+    (hsn : SearchNamesUnprimed registry D ctx₀) (hseed : ctx₀.formulasOnlyB = true)
+    {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l) : FactsPlaced l.ctx := by
   induction hl with
   | root => exact factsPlaced_of_formulasOnlyB hseed
   | @step l r cases k c hl' _ hhead hk ih =>
       have hm := List.mem_of_head? hhead
-      have hmr : (r, cases) ∈ rankedMoves registry refs D l.ctx l.memo l.next := by
+      have hmr : (r, cases) ∈ rankedMoves registry D l.ctx l.memo l.next := by
         rw [← AttackerMoves.acceptedMoves_eq_rankedMoves]; exact hm
       have hpr := mem_acceptedMoves_pruned hm
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hpr
@@ -3220,7 +3216,7 @@ theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
         have hi : InstanceOK l.ctx r :=
           QuietWalk.instanceOK_of_mem_rankedMoves hg hv hmr
         obtain ⟨X, hX, hkq, hp⟩ :=
-          checkReductionFromR_placed registry hv refs D ht hnrw hi hcs c hc
+          checkReductionFromR_placed registry hv D ht hnrw hi hcs c hc
         rw [hX]
         exact FactsPlaced.append hl'.bounds ih hkq hp
       · -- the case rewrites the context: a substitution, or a rewriting into a normal form
@@ -3263,12 +3259,11 @@ quiet slot is in a class without a node (`QuietSlot.classRep_ne`), and a fact of
 slot is not reported (`notOfStepUnanswered_of_leafFailure`); so without them no fact in a state
 is left. -/
 theorem notOfStepLeft_of_leafFailure {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
     (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor l.ctx)
     (htied : ConsumptionsTied l.ctx)
     (hplaced : D.table = [] → D.graphSources = [] → FactsPlaced l.ctx) {c : Constraint Sig}
-    (hf : leafFailure registry refs D lemmas l = .ok (some (.graph (.notOfStep c)))) :
+    (hf : leafFailure registry D lemmas l = .ok (some (.graph (.notOfStep c)))) :
     NotOfStepLeft D.table D.graphSources l.ctx c := by
   have hmem := mem_of_notOfStep hf
   obtain ⟨hno, h | h⟩ := notOfStepUnanswered_of_leafFailure hT hnd htied hf

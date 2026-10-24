@@ -116,9 +116,8 @@ theorem dun_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {n
   dac_of_groupSolveMove? (test := GTerm.unprimed) h
 
 theorem dun_of_evaluationMove? {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {ctx : Ctx Sig} {next : Supply}
-    {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : evaluationMove? registry refs ctx next = some m) : m.1.dataUnprimed = true :=
+    {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : evaluationMove? registry ctx next = some m) : m.1.dataUnprimed = true :=
   dac_of_evaluationMove? (test := GTerm.unprimed) h
 
 theorem dun_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
@@ -192,44 +191,44 @@ theorem dun_of_mem_supplyMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {r
   dac_of_mem_supplyMoves (test := GTerm.unprimed) h
 
 theorem dun_of_mem_backstopMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (hT : registry.theory.constructorStructural = true)
     (hn : NamesUnprimed ctx)
     {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
     (ha : ∀ r m, accept r = some m → m.1 = r)
     {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ backstopMoves registry refs D ctx memo next accept) :
+    (h : m ∈ backstopMoves registry D ctx memo next accept) :
     m.1.dataUnprimed = true :=
   dac_of_mem_backstopMoves (test := GTerm.unprimed) hT hn ha h
 
 theorem dun_of_mem_deferredMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (hT : registry.theory.constructorStructural = true)
     (hn : NamesUnprimed ctx)
     {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
     (ha : ∀ r m, accept r = some m → m.1 = r)
     {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ deferredMoves registry refs D ctx memo next accept) :
+    (h : m ∈ deferredMoves registry D ctx memo next accept) :
     m.1.dataUnprimed = true :=
   dac_of_mem_deferredMoves (test := GTerm.unprimed) hT hn ha h
 
 theorem dun_of_mem_rankedMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hT : registry.theory.constructorStructural = true) (hn : NamesUnprimed ctx)
     (hd : NoDestructor ctx)
-    (h : m ∈ rankedMoves registry refs D ctx memo next) : m.1.dataUnprimed = true :=
+    (h : m ∈ rankedMoves registry D ctx memo next) : m.1.dataUnprimed = true :=
   dac_of_mem_rankedMoves (test := GTerm.unprimed) hT hn hd h
 
 /-- **No move the search takes supplies a name with a prime, where the context has none**, on a
 context without destructors, over a structural carrier: `acceptedMoves` keeps moves of
 `rankedMoves` (`dun_of_mem_rankedMoves`). -/
 theorem dun_of_mem_acceptedMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hT : registry.theory.constructorStructural = true) (hn : NamesUnprimed ctx)
     (hd : NoDestructor ctx)
-    (h : m ∈ acceptedMoves registry refs D ctx memo next) : m.1.dataUnprimed = true :=
+    (h : m ∈ acceptedMoves registry D ctx memo next) : m.1.dataUnprimed = true :=
   dac_of_mem_acceptedMoves (test := GTerm.unprimed) hT hn hd h
 
 end SearchNames

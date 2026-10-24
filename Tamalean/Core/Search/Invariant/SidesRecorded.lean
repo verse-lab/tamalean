@@ -868,10 +868,10 @@ has, on a registry whose side conditions are on variables, over a carrier withou
 variants and without a group. -/
 theorem checkReductionFrom_sided (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hsv : registry.sidesOnVariablesB = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (refs : List (SourceRefinement registry))
+    (hg : registry.theory.groups = [])
     {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hctx : SelfSided ctx)
-    (h : checkReductionFrom registry refs next ctx r = some cases) : CasesSided cases := by
+    (h : checkReductionFrom registry next ctx r = some cases) : CasesSided cases := by
   cases r with
   | substitute x t => exact substitute_sided registry hctx h
   | solveFor l r x t =>
@@ -918,11 +918,11 @@ recorded**, with the conditions of `checkReductionFrom_sided`, where the source 
 have theirs. -/
 theorem checkReductionFromR_sided (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hsv : registry.sidesOnVariablesB = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (refs : List (SourceRefinement registry))
+    (hg : registry.theory.groups = [])
     (D : CriteriaData Sig)
     (ht : TableSidesRecorded D.table) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hctx : SelfSided ctx)
-    (h : checkReductionFromR registry refs D next ctx r = some cases) : CasesSided cases := by
+    (h : checkReductionFromR registry D next ctx r = some cases) : CasesSided cases := by
   cases r with
   | kuImplicit t j =>
       simp only [checkReductionFromR] at h
@@ -950,25 +950,24 @@ theorem checkReductionFromR_sided (registry : GRuleRegistry Sig) [RegistryEviden
           exact tableSolveActionCases?_sided registry ht hctx hi
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_sided registry hsv hv hg refs hctx h
+      exact checkReductionFrom_sided registry hsv hv hg hctx h
 
 /-! ## The contexts the checker reaches -/
 
 /-- **Every node of a context the checker reaches has its side conditions recorded in it**
 (`SelfSided`, the form the induction carries), with the conditions of `Reached.sidesRecorded`. -/
 theorem Reached.selfSided {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hsv : registry.sidesOnVariablesB = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = [])
     (hseed : SelfSided ctx₀) (hD : GraphTable D table)
     (ht : TableSidesRecorded table)
-    (h : Reached registry refs D ctx₀ ctx) : SelfSided ctx := by
+    (h : Reached registry D ctx₀ ctx) : SelfSided ctx := by
   induction h with
   | seed => exact hseed
   | step _ _ _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
-      exact checkReductionFromR_sided registry hsv hv hg refs
+      exact checkReductionFromR_sided registry hsv hv hg
         (D.withTable table) ht ih hcs _ hc
 
 /-- **Every node of a context the checker reaches has its side conditions recorded**, on a
@@ -977,13 +976,12 @@ without a group, from a seed whose nodes have theirs recorded and a source table
 whose goals have no sort condition.  Every case of a checked reduction keeps them recorded
 (`checkReductionFromR_sided`). -/
 theorem Reached.sidesRecorded {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hsv : registry.sidesOnVariablesB = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = [])
     (hseed : SelfSided ctx₀) (hD : GraphTable D table)
     (ht : TableSidesRecorded table)
-    (h : Reached registry refs D ctx₀ ctx) : SidesRecorded ctx :=
+    (h : Reached registry D ctx₀ ctx) : SidesRecorded ctx :=
   (h.selfSided hsv hv hg hseed hD ht).sidesRecorded
 
 /-- A context without constraints but formulas and sort conditions (`Ctx.formulasAndSortsB`)

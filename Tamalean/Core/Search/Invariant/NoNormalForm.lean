@@ -626,9 +626,9 @@ theorem tableSolveActionCases?_noIrreducible (registry : GRuleRegistry Sig)
 over a carrier without a table of variants. -/
 theorem checkReductionFrom_noIrreducible (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (hv : registry.theory.variants = [])
-    (refs : List (SourceRefinement registry)) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hctx : NoIrreducible ctx)
-    (h : checkReductionFrom registry refs next ctx r = some cases) :
+    (h : checkReductionFrom registry next ctx r = some cases) :
     CasesNoIrreducible cases := by
   cases r with
   | substitute x t => exact substitute_noIrreducible registry hctx h
@@ -673,10 +673,9 @@ condition**, from a context that has none, over a carrier without a table of var
 source table's leaves have none. -/
 theorem checkReductionFromR_noIrreducible (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (hv : registry.theory.variants = [])
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig)
-        (ht : TableNoNormalForm D.table)
+    (D : CriteriaData Sig) (ht : TableNoNormalForm D.table)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (hctx : NoIrreducible ctx) (h : checkReductionFromR registry refs D next ctx r = some cases) :
+    (hctx : NoIrreducible ctx) (h : checkReductionFromR registry D next ctx r = some cases) :
     CasesNoIrreducible cases := by
   cases r with
   | kuImplicit t j =>
@@ -705,7 +704,7 @@ theorem checkReductionFromR_noIrreducible (registry : GRuleRegistry Sig)
           exact (tableSolveActionCases?_noIrreducible registry ht hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_noIrreducible registry hv refs hctx h
+      exact checkReductionFrom_noIrreducible registry hv hctx h
 
 /-! ## The contexts the checker reaches -/
 
@@ -713,27 +712,25 @@ theorem checkReductionFromR_noIrreducible (registry : GRuleRegistry Sig)
 (`NoIrreducible`, the form the induction carries), over a carrier without a table of variants,
 from a seed without one and a source table whose leaves have none. -/
 theorem Reached.noIrreducible {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hseed : NoIrreducible ctx₀) (hD : GraphTable D table)
     (ht : TableNoNormalForm table)
-    (hv : registry.theory.variants = []) (h : Reached registry refs D ctx₀ ctx) :
+    (hv : registry.theory.variants = []) (h : Reached registry D ctx₀ ctx) :
     NoIrreducible ctx := by
   induction h with
   | seed => exact hseed
   | step _ _ _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
-      exact checkReductionFromR_noIrreducible registry hv refs (D.withTable table) ht ih hcs _ hc
+      exact checkReductionFromR_noIrreducible registry hv (D.withTable table) ht ih hcs _ hc
 
 /-- **No context the checker reaches has a normal-form condition**, over a carrier without a
 table of variants, from a seed without one and a source table whose leaves have none.  Every
 case of a checked reduction keeps a context without one (`checkReductionFromR_noIrreducible`). -/
 theorem Reached.noNormalForm {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hseed : NoIrreducible ctx₀) (hD : GraphTable D table)
     (ht : TableNoNormalForm table)
-    (h : Reached registry refs D ctx₀ ctx) (hv : registry.theory.variants = []) :
+    (h : Reached registry D ctx₀ ctx) (hv : registry.theory.variants = []) :
     NoNormalFormCondition ctx :=
   (h.noIrreducible hseed hD ht hv).noNormalFormCondition
 
