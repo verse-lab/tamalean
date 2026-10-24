@@ -240,7 +240,7 @@ elab_rules : tactic
       let (sig, registry, _, ctx₀) ← parseInteractiveGoal g
       let refsExpr ← elabRefs registry refsStx?
       let lemmasExpr ← elabLemmas registry lemmasStx?
-      let D ← searchCriteria
+      let D := (← stepData "solved_table" sig registry).D
       let ctx ← renamedSeed "solved_table" what? a? b? ctx₀
       let some rows ← evalRows (← mkAppM ``leafRows
           #[registry, refsExpr, D, lemmasExpr, mkNatLit fuel, ctx, ψ])
@@ -315,10 +315,10 @@ elab_rules : tactic
     if (← getGoals).isEmpty then throwError "solved_summary: the goal closes when it is entered"
     let g ← getMainGoal
     g.withContext do
-      let (_, registry, _, ctx₀) ← parseInteractiveGoal g
+      let (sig, registry, _, ctx₀) ← parseInteractiveGoal g
       let refsExpr ← elabRefs registry none
       let lemmasExpr ← elabLemmas registry none
-      let D ← searchCriteria
+      let D := (← stepData "solved_table" sig registry).D
       let ctx ← renamedSeed "solved_summary" what? a? b? ctx₀
       let some rows ← evalRows (← mkAppM ``leafRows
           #[registry, refsExpr, D, lemmasExpr, mkNatLit fuel, ctx, ψ])
@@ -363,7 +363,7 @@ elab_rules : tactic
       let (sig, registry, _, ctx) ← parseInteractiveGoal g
       let refsExpr ← elabRefs registry refsStx?
       let lemmasExpr ← elabLemmas registry lemmasStx?
-      let D ← searchCriteria
+      let D := (← stepData "solved_table" sig registry).D
       -- one line for each run of fuel values with one outcome
       let mut runs : Array (Nat × Nat × String) := #[]
       let mut sound := true
@@ -476,9 +476,9 @@ elab_rules : tactic
     if (← getGoals).isEmpty then throwError "placement_table: the goal closes when it is entered"
     let g ← getMainGoal
     g.withContext do
-      let (_, registry, _, ctx) ← parseInteractiveGoal g
+      let (sig, registry, _, ctx) ← parseInteractiveGoal g
       let refsExpr ← elabRefs registry refsStx?
-      let D ← searchCriteria
+      let D := (← stepData "solved_table" sig registry).D
       let some rows ← evalStrings (← mkAppM ``placementRows
           #[registry, refsExpr, D, mkNatLit fuel, ctx])
         | throwError "placement_table: the search finds a plan"

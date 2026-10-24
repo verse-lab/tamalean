@@ -51,10 +51,8 @@ open Tamalean.Core Tamalean.Core.Exposure Tamalean.Core.Refutation.Interactive
 
 /-! ## What the frontend registers -/
 
-/-- The default sources are the one exposure source, which matches every `KU` fact and refines
-the `KU` of a fresh name that a protocol rule drew… -/
-example : DefaultSources.sources (registry := registry) = [registry_exposureSource] := rfl
-
+/-- The exposure source, as a source refinement for a `using` clause, matches every `KU` fact and
+refines the `KU` of a fresh name that a protocol rule drew… -/
 example : registry_exposureSource =
     tableSources registry registry_exposureOpen registry_exposureLaw registry_unionExposure
       registry_constsFixed registry_freshPayload registry_frFromFresh registry_exposureTable
@@ -234,21 +232,12 @@ namespace GroundUnion
 
 open Tamalean.Core Tamalean.Core.Exposure
 
-example : DefaultSources.sources (registry := baseRegistry) = [baseRegistry_exposureSource] := rfl
-
 example : CertifiedSources [baseRegistry_exposureSource] := inferInstance
 
 /-- `S` draws two names, and neither reaches the attacker through an output: a signature hides
 its message (`signing` has no equation that extracts it) and `pk` its key. -/
 example : baseRegistry_exposureTable.map (fun e => (e.rule.name, e.sites.map (·.2.2))) =
     [("S", [])] := by decide
-
-example : DefaultSources.sources (registry := registry) = [] := rfl
-
-example : SourcesDiagnostic.why (registry := registry) =
-    "the exposure analysis's laws are stated for the builtin with destructor equations, and this \
-      carrier has a layer of ground equations on top; `baseRegistry`, the model without them, \
-      has the sources" := rfl
 
 end GroundUnion
 

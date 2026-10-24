@@ -1,3 +1,4 @@
+import Tamalean.Test.Sources.DerivedFamilies
 import Tamalean.Examples.Minimal.Pattern
 import Tamalean.Test.Spthy.MinimalSpthy
 import Tamalean.Core.Proof.Derivations.RegistrySourcesExact

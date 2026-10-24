@@ -225,12 +225,12 @@ theorem secrecy_K_eq :
         ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i := by
   certify
 
-/-- Reused as the lemma on `KU` is, it proves the same corollary with no sources at all: its
-guard matches the branch's `K(s)`, and its filter holds. -/
+/-- Reused as the lemma on `KU` is, it proves the same corollary: its guard matches the branch's
+`K(s)`, and its filter holds. -/
 theorem leak_needs_reveal_K_eq :
     tamarinProperty
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
-  certify using [] with [ReusableLemma.ofFullAttacker
+  certify with [ReusableLemma.ofFullAttacker
     (show ModuloTheory.Holds registry.withDestructorConstructions _ from secrecy_K_eq)]
 
 open Lean Meta in
@@ -340,7 +340,7 @@ example :
     tamarinProperty
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
-  certify using [] with [registerUnique]
+  certify with [registerUnique]
 
 end Reuse
 

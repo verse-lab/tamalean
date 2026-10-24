@@ -100,9 +100,10 @@ theorem source_sound : source.Sound :=
   Exposure.kuSources_sound baseRegistry fun t =>
     RefinedSources.orElse_sound (ExposureLaw.refined_sound t) (keyRefinedFor_sound t)
 
-/-- The default sources for `DH.baseRegistry`: the derived signature source
+/-- The sources for `DH.baseRegistry` as source refinements: the derived signature source
 (`SignatureCheck.sources`, the counterpart of `dh.spthy`'s `types`), then the generic `KU`
-source, which matches every `KU` fact and so comes last. -/
+source, which matches every `KU` fact and so comes last.  No tactic reads this instance: the
+tactics read the same sources as graph sources (below). -/
 instance : DefaultSources baseRegistry := ⟨SignatureCheck.sources ++ [source]⟩
 
 instance : CertifiedSources (SignatureCheck.sources ++ [source]) :=
@@ -119,7 +120,7 @@ def graphSources : List (GraphSource protocolSig) :=
    keyGraphSource baseRegistry view.S names]
 
 open Tamalean.Core.Refutation.Checker in
-/-- The graph sources are `certify_all_traces`'s, in place of the default sources. -/
+/-- The graph sources over every trace, which `certify_all_traces` reads. -/
 instance : DefaultGraphSources baseRegistry := ⟨graphSources, []⟩
 
 open Tamalean.Core.Refutation.Checker in
@@ -139,8 +140,8 @@ instance : CertifiedGraphSources baseRegistry graphSources :=
         ExposureLaw.payload ExposureLaw.frFromFresh (fun _ => True) hv hn⟩
 
 open Tamalean.Core.Refutation.Checker in
-/-- **The graph sources for the traces the model's criteria keep**, which `certify` reads: the
-same, without the constructions at `exp`, `mult` and `inv` at the goal, which normal
+/-- **The graph sources for the traces the model's criteria keep**, which the other tactics
+read: the same, without the constructions at `exp`, `mult` and `inv` at the goal, which normal
 construction rules out there, of a name and of a signature alike. -/
 def graphSourcesUnderCriteria : List (GraphSource protocolSig) :=
   [KeyedOrigin.graphSource baseRegistry SignatureCheck.view false,

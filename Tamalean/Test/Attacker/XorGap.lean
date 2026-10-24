@@ -97,8 +97,9 @@ example : AttackerRules.kdTheoryRule protocolSig Fun.xor 0 =
 
 /-! ## The model's sources
 
-The frontend derives no sources for a model with an equational builtin, so the model registers
-its own, as LAK06 does (`Tamalean/Examples/Xor/ExposureLaw.lean`): the exposure source of
+The frontend computes no source table for a model with an equational builtin, so the model
+states its own source, as LAK06 does (`Tamalean/Examples/Xor/ExposureLaw.lean`), which the
+proofs below name in a `using` clause: the exposure source of
 `KU` of an honest fresh name, from the analysis's table, which covers; and, in front of its
 cases, the cases extracted from the outputs of the step that generated the name
 (`TheoryExtraction.ownOutputCases`), which record their derivations, through xor too
@@ -165,8 +166,8 @@ def secret_s : Prop :=
 
 /-! ## The attack
 
-`certify` on the lemma: the search fails, and the trace built from one of its open leaves is an
-attack, which the kernel has checked.  With `set_option tamalean.certifyStats true` the report
+`certify` on the lemma, with the model's source: the search fails, and the trace built from one
+of its open leaves is an attack, which the kernel has checked.  With `set_option tamalean.certifyStats true` the report
 has the kernel's time on the trace, which it evaluates modulo xor: about 40 ms. -/
 
 /--
@@ -187,14 +188,14 @@ attack trace (11 steps; ~n is a fresh name, $c a public name):
 #guard_msgs in
 example : secret_s := by
   unfold secret_s
-  certify
+  certify using [Sources.source]
 
-/-- **`secret_s` is false** (modulo xor with the pair projections), as Tamarin reports: bare
-`certify` proves the negation, by the trace above.  The trace uses the attacker's theory
+/-- **`secret_s` is false** (modulo xor with the pair projections), as Tamarin reports: `certify`
+with the model's source proves the negation, by the trace above.  The trace uses the attacker's theory
 deconstruction `d_xor_0`; without it this trace does not exist. -/
 theorem secret_s_attack : ¬ secret_s := by
   unfold secret_s
-  certify
+  certify using [Sources.source]
 
 /--
 info: 'Tamalean.Test.Attacker.XorPairGap.secret_s_attack' depends on axioms: [propext, Classical.choice, Quot.sound]

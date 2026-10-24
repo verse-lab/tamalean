@@ -77,7 +77,7 @@ inductive SearchReachable (registry : GRuleRegistry Sig) (refs : List (SourceRef
       cases[k]? = some c →
       SearchReachable registry refs D ctx₀
         { next := c.1, ctx := c.2,
-          memo := (Memo.step registry refs l.ctx l.memo r l.next).withCase
+          memo := (Memo.step registry refs D l.ctx l.memo r l.next).withCase
             (SolvedForm.caseExplanation registry refs l.next l.ctx r k),
           fuelOut := false, path := l.path ++ [⟨l.next, l.ctx, r, k, cases.length⟩] }
 

@@ -585,6 +585,15 @@ def checkReductionR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (r : Reduction Sig) : Option (List (Ctx Sig)) :=
   (checkReductionFromR registry refs D (Supply.ofCtx ctx) ctx r).map caseCtxs
 
+/-- **One reduction over the traces the criteria keep, with graph sources first, on a context by
+itself**: `checkReductionFromG` from the context's ceilings, the cases without their supplies.
+What a step tactic checks, with the registry's source table and graph sources, as `certify` reads
+them (`checkReductionG_step`). -/
+def checkReductionG (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (r : Reduction Sig) : Option (List (Ctx Sig)) :=
+  (checkReductionFromG registry refs D (Supply.ofCtx ctx) ctx r).map caseCtxs
+
 /-- `checkReductionFromR` with the cases the syntactic closer closes removed, on their
 expansions, as `checkReductionPrunedFrom` removes them and the search prunes them
 (`Search.prunedCasesR`).  The kernel does not run it. -/

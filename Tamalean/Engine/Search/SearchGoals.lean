@@ -252,7 +252,16 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
     let r := Reduction.solveAction s A
     (GoalKey.action A s, match originMove? (kuSettled registry D ctx) ctx A s r
         (kdForbidden D) with
-      | none => GoalStatus.solved
+      | none =>
+          -- a logged `KU` that no source solves is solved with the premises, by the rules
+          match A with
+          | .KU t =>
+              if (loggedKUGoals rc).contains (t, s) then
+                match rawLoggedKUMove? registry D ctx t s with
+                | some m => status m
+                | none => .trivial
+              else GoalStatus.solved
+          | _ => GoalStatus.solved
       | some m =>
           -- `kuDiscipline` drops an origin on `KU` of an unconstrained variable or a public name
           if (kuOriginOf m).any fun p => unconstrainedMeta defs n fresh p || publicName defs n p
@@ -373,12 +382,19 @@ def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
   | .goal (.action (.foreignAction A s)) => [.solveAction s A]
   | .goal (.action (.actionWithoutStep A s)) => [.solveAction s A]
   | .goal (.attacker (.unexplained F s)) =>
-      let logged := match F with
-        | .KU t =>
-            if (readCtx ctx).contains (Constraint.observed (.KU t) s) then [Reduction.kuFact t s]
-            else []
-        | _ => []
-      logged ++ [.producerAt F s, .producer F]
+      let rc := readCtx ctx
+      match F with
+      | .KU t =>
+          (if rc.contains (Constraint.observed (.KU t) s) then [Reduction.solveAction s (.KU t)]
+            else []) ++
+          match loggedKUBefore? rc id t s with
+          | some (p, t') => [Reduction.solveAction p (.KU t')]
+          | none => []
+      | .KD _ =>
+          match openPosition? ctx F s with
+          | some l => [Reduction.solvePremise s l]
+          | none => []
+      | _ => []
   | .goal (.formula (.unopened φ)) =>
       match φ with
       | .and _ _ | .or _ _ => [.decomposeFormula φ]
@@ -1365,10 +1381,10 @@ def huntBudget (registry : GRuleRegistry Sig) (refs : List (SourceRefinement reg
                 unexplored := budget == some 0 },
             budget.map (· - 1))
       | some fuel' =>
-          let inner := if budget.isNone && rawMove registry refs ctx next r then some rawLeafBound
+          let inner := if budget.isNone && rawMove registry refs D ctx next r then some rawLeafBound
             else budget
           let res := huntCases registry refs D want inner fuel'
-            (Memo.step registry refs ctx memo r next)
+            (Memo.step registry refs D ctx memo r next)
             (SolvedForm.caseExplanations registry refs next ctx r) next ctx r cases.length path 0
             cases
           (res.1, if budget.isNone then none else res.2)

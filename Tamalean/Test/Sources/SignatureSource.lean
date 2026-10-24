@@ -1,4 +1,5 @@
 import Tamalean.Core
+import Tamalean.Test.Sources.DerivedFamilies
 import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
@@ -11,8 +12,8 @@ free carrier, with `getMessage(sign(m, k)) = m` and `sdec(senc(m, k), k) = m`.  
 a nonce and a payload encrypted under a shared key; a receiver accepts the message by matching
 the signature against the sender's public key.
 
-The model's sources are the signature source, then the sources the frontend derives for the
-model (`derived`).  A `KD` of a signature falls to the derived ones, whose anchored schema for
+The model's sources are the signature source, then the sources derived from the registry
+(`derived`); `certify` reads the model's source tables instead, which the frontend computes.  A `KD` of a signature falls to the derived ones, whose anchored schema for
 `sign` and whose cases for a fresh name record their derivations, through `getMessage` and the
 pair's projections.  So the list is exact, records its steps and keeps a context without
 destructors, each by instance search over the two parts, and `certify`:
@@ -41,13 +42,17 @@ namespace SignedReveal
 
 open Tamalean.Core Tamalean.Core.InvariantCover
 
-/-- The sources the frontend derives for the model, with the anchored heads `pk` and `sign`. -/
+-- the sources derived from the model's registry, with the anchored heads `pk` and `sign`
+derived_families registry [Register_key, Register_shared, Send, Receive]
+  ([Fun.pk, Fun.sign] : List Fun)
+
+/-- The sources derived for the model, with the anchored heads `pk` and `sign`. -/
 abbrev derived : List (SourceRefinement registry) :=
   RegistrySources.derivedDefaultSourcesStructural registry axioms
     [Register_key, Register_shared, Send, Receive] ([Fun.pk, Fun.sign] : List Fun) rfl
     registry_sourcesCheck
 
-/-- The frontend registered them as the model's default. -/
+/-- `derived_families` registered them as the model's default. -/
 example : (DefaultSources.sources : List (SourceRefinement registry)) = derived := rfl
 
 /-! ## The signature source -/

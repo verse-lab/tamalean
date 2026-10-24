@@ -288,7 +288,7 @@ move: a substitution substitutes in them (`Memo.substitute`), a rewriting rewrit
 theorem Memo.step_explanations (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig)
     (r : Reduction Sig) (next : Supply) :
-    (Memo.step registry refs ctx memo r next).explanations =
+    (Memo.step registry refs D ctx memo r next).explanations =
       memo.explanations.map (·.afterMove r) := by
   cases r <;> (unfold Memo.step Memo.update Memo.updateBase; dsimp only; repeat' split) <;>
     simp [Memo.substitute, Memo.replaceP, Memo.opening, Explanation.afterMove] <;>
