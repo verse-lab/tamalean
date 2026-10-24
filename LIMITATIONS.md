@@ -117,10 +117,9 @@ What this is not:
   equation, which the context's definitions read as its definition
   (`ctxDefs`). Tamarin applies the unifier to the whole constraint system.
   Here that is a reduction of its own (`substitute`, §4), which the search
-  takes at once over Diffie-Hellman and not yet over the other theories (§6).
-  Where it is not taken, a fact recorded earlier under that metavariable keeps
-  its spelling, and the search restates it along the equation where it still
-  has to chase it (`rewriteFact`, §6), a search step each;
+  takes at once (§6). Where it is not taken, a fact recorded earlier under that
+  metavariable keeps its spelling; the search restates no fact along the
+  equation: it solves the premises of nodes at their positions (§6);
 - it is not sorted. A parameter with a sort (`~x`, `$A`) is bound to a
   metavariable or a name of the goal whatever the context says of that one's
   sort, and one that faces an application of a function symbol keeps its
@@ -579,9 +578,9 @@ Every tactic hands the graph sources to the search and to the plan checker:
 `check_open`, `refute_enter`), the search for a trace and the panel read those
 for the criteria, `certify_all_traces` those over every trace. The search reads them as
 the plan checker does: its cases are the plan checker's reduction's
-(`Search.prunedCasesR` reads `checkReductionFromG`), it logs a `KU` in a state
-where a graph source applies (`tableKuLog?`, `sourceApplies`) and solves the
-logging by `solveAction` (`originMove?`), and the plan it returns is converted
+(`Search.prunedCasesR` reads `checkReductionFromG`), it solves a logged `KU`
+that a graph source applies to by `solveAction` (`originMove?`,
+`sourceApplies`), and the plan it returns is converted
 with the same cases (`Search.leafPlanOf`). On the Diffie–Hellman case study
 `certify`'s five plans have 217 nodes, against 250 with the source refinements
 and 316 with the constructions at the goal; no verdict changes. Not there yet:
@@ -1467,8 +1466,9 @@ What exists:
 - a `KD` in a state that is no node's premise, which a source case with a `KD`
   ingredient leaves, is chased as any fact in a state: `producer` by the rules that
   conclude `KD`, a node of `irecv` or of a deconstruction rule, whose `KD` premise
-  `solvePremise` then solves by a chain. The search's last tier proposes that chase
-  where nothing explains the `KD` (`explainMoves`);
+  `solvePremise` then solves by a chain. The search does not propose that chase: it
+  solves a `KD` only as a premise of a node, by its chain, also in its last tier where
+  nothing explains the `KD` (`explainMoves`);
 - `Reduction.chainStep s k t l`: the chain ends, an edge from its start to its end,
   with the equations between the parts of the two `KD` terms; or its first link goes
   into the `KD` premise of a step of one of the registry's deconstruction rules, one
@@ -1497,9 +1497,7 @@ What exists:
 - once a step of the context concludes a `KD`, the search has the moves of the
   criteria for it, among its eager moves: it merges the step with another that
   concludes the same `KD`, orders it before a logging of the term's `KU`, whatever
-  the term is, a message variable too, and first logs that `KU` where the context
-  has it in a state, or adds the step that sent the message where the context has
-  it as an `In` premise (`Search.orderLogMoves`). On the first model, from the
+  the term is, a message variable too. On the first model, from the
   context the hand plan has after the chain's step, the search's first move is the
   plan's (`kdBeforeKu`): the receiving step's node has had the step that sent the
   message, and its `KU` logged, since it was added. The leaf closes.
@@ -1510,10 +1508,10 @@ The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
 - an attacker fact that no source refinement abstracts in the context, which was a dead end
   ("no source"), is solved as Tamarin solves it: a `KU` that is no trivial goal (a message
   variable nothing constrains, a public name, an application the criteria split) by the
-  rules that conclude it (`producer` over the registry's rules: the construction rule of its
-  head, or a `coerce`), a `KD` premise of a node by a chain (`solvePremise`). These moves come
-  only where the search has no other, after the chases of last-resort schemas and the moves for
-  a leaf that is not yet a trace: a search that succeeded before takes the moves it took, so no
+  rules that log it (`solveAction` on its logging, over the registry's rules: the construction
+  rule of its head, or a `coerce`), a `KD` premise of a node by a chain (`solvePremise`). These
+  moves come only where the search has no other, after the moves for a leaf that is not yet a
+  trace: a search that succeeded before takes the moves it took, so no
   plan changes
   (`certifyStats` on the examples and tests, but for the models without sources: identical);
 - a `KU` whose term is an application of a symbol with a table of variants (Diffie-Hellman's
@@ -1542,8 +1540,7 @@ The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
   it as settled where its arguments' `KU` are (it still does for a head the criteria split),
   so a leaf must have its construction step, or a `coerce` with a chain. On the examples and
   tests, one leaf of a failing search that was solved is not any more (the initiator's side of
-  the attack on nonce secrecy without its compromise escape, `Test/Search/DeadEnds.lean`, whose
-  hash the last-resort bound then withholds);
+  the attack on nonce secrecy without its compromise escape, `Test/Search/DeadEnds.lean`);
 - the solved check: every chain has ended, was unfolded, or waits at a message variable
   (`chainSettled`); a `KD` premise into which an edge or a chain leads is explained;
 - `certify` proves `secret` of `chain_wrapped.spthy` (23 nodes) and of `chain_aenc.spthy` (77
@@ -2151,8 +2148,8 @@ Limitations:
   move that the search does not propose there; or the checker accepts no move,
   and the search is *stuck*, which the report says in that word, with the
   reason where it is a gap listed below or the leaf is outside the scope the
-  check is designed for. No bound withholds a move: past `chaseBound` and
-  `lastResortBound` the search defers a chase, and past `protoChaseBound`,
+  check is designed for. No bound withholds a move: past `chaseBound` the
+  search defers a chase, and past `protoChaseBound`,
   `reuseChainBound`, `rawChaseBound` and `chainDepthBound` it defers the move
   to its last tier, which it consults only where it has no other move, so that
   the fuel ends such a path. The report also lists the headlines of the other
@@ -2313,8 +2310,7 @@ Limitations:
 
   The goal table (`openGoals`), which says which gate withholds a move, has
   one entry per fact pattern, not per occurrence, and leaves out what no goal
-  of the search stands for: the move `rewriteFact`, collisions
-  of fresh values, and the moves for a leaf that is not yet a trace (below).
+  of the search stands for: collisions of fresh values, and the moves for a leaf that is not yet a trace (below).
   It still orders the leaves `certify` builds a trace from (a leaf with no
   goal open or blocked first): the check is not asked there, and every leaf
   is tried;
@@ -2348,23 +2344,15 @@ Limitations:
   item). The one a new node's unification
   with its goal leaves is kept too (§1.2): where a part of the rule's pattern faces a
   metavariable of the context, the equation defines that metavariable, and the
-  facts recorded under it keep their spelling. Where the search substitutes no
-  definition (next item), it restates a fact in a
-  state along such an equation (`rewriteFact`), which gives the chase its
-  query under the defined term (`KU(?m)` as `KU(exp('g', ~x))`, the form the
-  source refinements match), one search step per fact. It does not restate a
-  fact the path has explained, one it chased or a premise an edge of the
-  context ends at (`Memo.explained`): the copy would be the premise the fact
-  already is, and would be chased again. A restating the proof does not need
-  is dropped from the plan, and costs search time only. Tamarin has none of
-  these steps: it substitutes;
+  facts recorded under it keep their spelling. The search restates no fact
+  along such an equation: it solves the premises of nodes at their positions,
+  and substitutes the definitions (next item), as Tamarin does;
 - **substitution of definitions** is eager, for every model. The search substitutes a
   definition `?x = t` of the context as soon as it has one, before any other move (`substitute`,
   `substitutionMove?`), as Tamarin's simplifier applies its substitution, and
   its bookkeeping follows: a fact it has chased stays chased under the new
-  spelling, and a premise an edge solves stays solved. So it restates no fact
-  along such an equation (`rewriteFact`), and `forward_secrecy` of `dh.spthy`
-  takes 44 plan nodes, against 47 without the substitution. Three things differ from Tamarin:
+  spelling, and a premise an edge solves stays solved; `forward_secrecy` of
+  `dh.spthy` took 44 plan nodes, against 47 without the substitution. Three things differ from Tamarin:
   - **a sorted metavariable defined as an application keeps its equation**:
     `~x = 'g'^?y` is not substituted. Tamarin's sorted unification rejects the
     pair for a term in normal form; here the closers decide it, and the ones
@@ -2442,29 +2430,22 @@ Limitations:
   - a negated ordering `¬(#i < #j)` the context leaves open is split
     (`splitNotBefore`), at the cost of a proof step. Tamarin splits it when it
     is inserted;
-  - an occurrence of a protocol fact or an output that no step supplies gets
-    its producer: a second premise of a fact pattern the search has chased
-    once, at another step, by an edge at its position (`solvePremise`) where
-    it is the premise of a node, else by `producerAt`. The attacker's
-    knowledge is not treated so: a message is derived once, by the source case
-    that solved its first occurrence.
+  - a premise position of a node that no step supplies, of a fact pattern the
+    search has solved once at another step, is solved at its position
+    (`solvePremise`), and the search's last tier solves every such position
+    (`supplyMoves`). The attacker's knowledge is not treated so: a message is
+    derived once, by the case that solved its first occurrence.
 
-  The last of them chases an occurrence once on a path before the search's
-  last tier: an occurrence that its chase left without a supplier is chased
-  again only there (`supplyMoves`), where the search has no other move, and a
-  path that keeps chasing it ends when its fuel does; a leaf where it stays so
-  is not solved (supplies, or an equation that does not hold) and gives no
-  trace (no step of it supplies the occurrence). A second chase adds the same
-  source cases at fresh names, which supply it no better. One such leaf is
-  known: where the producer's
-  conclusion is the fact only modulo xor or multiset union, and no move solves
-  the equation between the two (under xor, one without a variable among its
-  summands, §1.2; Tamarin unifies them modulo the theory): an output
-  of a covering exposure case in the xor pair-gap model (below), and in
-  Tamarin's `minimal_multiset.spthy`, whose `Reachable` `certify` does not
-  prove, the rule's output `~x' ++ $A` against the `~x ++ y` from which the
-  attacker learns `~x` (the solution `~x' = ~x`, `y = $A` makes the step the
-  one that chose `~x`);
+  A solution adds the edge from the supplier's conclusion to the premise, and
+  keeps the equation between the two where the conclusion is the premise only
+  modulo the theory. Where no move solves that equation (under xor, one without
+  a variable among its summands, §1.2; Tamarin unifies the two modulo the
+  theory), the leaf is not solved and gives no trace. Known cases: an output of
+  a covering exposure case in the xor pair-gap model (below), and in Tamarin's
+  `minimal_multiset.spthy`, whose `Reachable` `certify` does not prove, the
+  rule's output `~x' ++ $A` against the `~x ++ y` from which the attacker
+  learns `~x` (the solution `~x' = ~x`, `y = $A` makes the step the one that
+  chose `~x`);
 - **attack extraction.** When its search fails, `certify` builds a trace from
   each open leaf in turn, in the order in which a failure is reported
   (`SolvedForm.build`, `Tamalean/Engine/Search/SolvedForm.lean`), and reports
@@ -2534,9 +2515,9 @@ Limitations:
     `<~s, ~t> ⊕ ~m` and `~m`, cancels and projects; 11 steps, which the kernel
     checks modulo xor in about 40 ms), from the extracted cases of that model's
     source as source refinements (§3). Over the same source as a graph source,
-    which is what the tactics read, it runs out of fuel instead, restating a
-    `KU` along an equation between sums; the attack is expected back once the
-    search handles xor as Tamarin does. The rule has three `Fr` premises and two outputs, so its
+    which is what the tactics read, it runs out of fuel instead, on a `KU` of
+    an xor sum that grows by one output of the rule each round; the attack is
+    expected back once the search handles xor as Tamarin does. The rule has three `Fr` premises and two outputs, so its
     instances at one step are among those the search leaves two and the
     construction takes for one. The search takes about 0.3 s there, with 55
     open leaves: for an attack on an all-traces lemma it explores every branch
@@ -2789,17 +2770,12 @@ their side conditions (`GRuleRegistry.constructorOnlyB`,
 variables (`sidesOnVariablesB`), the attacker's rules the checker builds steps of
 (`fr`, `isend`, `irecv`, `coerce`) and the construction rule `ku_f` of every
 constructor, whose node a source case records, only `isend` concluding `In`,
-only `fr` concluding `Fr`, and every rule that logs a `KU` concluding it
-(`kuConcludedB`), sources that record a derivation in every case,
+only `fr` concluding `Fr`, sources that record a derivation in every case,
 record its attacker steps, a construction's step as a node (§3), keep a
 context without destructors, keep its names without a prime, and keep its
 applications at their arities (`ExactSources`, `StepRecordingSources`,
 `DestructorFreeSources`, `PrimeFreeSources`, `WellFormedSources`: the frontend
-registers the five for the sources it derives),
-with no last-resort schema of a protocol fact or an
-output (`noStepFactLastResortB`: the check counts the occurrences of such a
-fact one by one, and the search chases them one by one, but not through a
-last-resort schema), symbol tables, harvested from the rules, with every
+registers the five for the sources it derives), symbol tables, harvested from the rules, with every
 fact and action symbol of the signature, so that a plan and a context reach
 the tactic (`TablesComplete`; the frontend's models have them, their enums
 being their rules' symbols), rules none of whose public names has a prime
@@ -3226,32 +3202,32 @@ search takes `nodeEq`, which the checker accepts with no case
 (`hasMove_of_twoRules`; the search proposes `nodeEq` for two nodes of different
 rules too, which the closers, reading one slot or one equality of slots, miss
 where a third slot identifies the two). An occurrence that no step supplies
-has a move, but where a step supplies it modulo the theory (the row
-`unsupplied`): the search's last tier proposes one for every goal of the goal
-reader that no step supplies an occurrence, keyed by its premise position
-where it has one, whatever the path's bookkeeping says (`supplyMoves`,
-`acceptedMoves_ne_nil_of_unsupplied`, `Tamalean/Core/Search/AttackerMoves.lean`).
+at a premise position of a node has a move: the search's last tier proposes its
+solution for every goal of the goal reader that no step supplies an occurrence,
+whatever the path's bookkeeping says (`supplyMoves`,
+`acceptedMoves_ne_nil_of_unsuppliedAt`, `Tamalean/Core/Search/AttackerMoves.lean`);
+a leaf that stores no fact in a state reports no other (`not_unsupplied_none`,
+and the row `looseFacts`).
 A `KU` or a `KD` that nothing explains has a move: the search's last tier
 proposes one for every such goal of the goal reader (`explainMoves`), read with
 the explanations of the path's source cases that the path's bookkeeping records,
 case by case (`Memo.withCase`), which are the certificate the check recovers from
-the path (`SearchReachable.certificate_eq`): the chase of the `KU`, of the `In`
-it is needed for, or of the `KD`, that the leaf places in a state, and, at a slot
-without a rule, the fact a logged `KU` comes from (`kuFact`) or the origin of a
-logged `K` (`solveAction`, by the rules or by an entry of the source table). Every
-`KU` and `KD` the check reports is placed so (`kuPlaced_of_leafFailure`,
-`kdPlaced_of_leafFailure`), and every case of the sources of the scope adds a fact
-or a step (`sourcesAddSlots_of_scope`), so the move progresses
-(`acceptedMoves_ne_nil_of_unexplained`, `…_of_unexplainedKD`, in
-`Tamalean/Core/Search/ProgressMoves.lean`).
+the path (`SearchReachable.certificate_eq`): the origin of the logging of a `KU`
+in a state, the solution at its premise position of the `KU`, of the `In` it is
+needed for, or of the `KD`, that the leaf places in a state, and, at a slot
+without a rule, the origin of a logged `KU` or `K` (`solveAction`, by the rules or
+by an entry of the source table). Every `KU` and `KD` the check reports is placed
+so (`kuPlaced_of_leafFailure`, `kdPlaced_of_leafFailure`), so the move progresses
+where the leaf stores no fact in a state (`acceptedMoves_ne_nil_of_unexplained`,
+`…_of_unexplainedKD`, in `Tamalean/Core/Search/ProgressMoves.lean`).
 The rows below say what is left. No model in the scope is known where any of them
 fails.
 
 | Hypothesis | The gap |
 |---|---|
-| `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepLeft`): with a source table, on the table path or as graph sources (every structural model of the frontend has one), a fact at a fresh slot of an entry's leaf; and a source case's conclusion the certificate does not read. The check, which compares facts as patterns after the definitions, finds a node's fact where it is one under every solution of the equations: two patterns with one value under every valuation are one. The facts `kuFact` and the source cases place at fresh slots, and their copies, stay at slots without a step in the leaves the search reaches without a source table and without graph sources (`SearchReachable.factsPlaced`), and the `KD` that `kdBeforeKu` places in a state is the premise of the `coerce` it adds with it (the checker adds that `KD` only with its `coerce`, as Tamarin does) |
-| `unsupplied` | a move for a fact at a slot without a node (a source case's ingredient), which the check counts (no linear fact a step consumes), that a step of the leaf supplies modulo the theory (`suppliedModulo`: a recorded conclusion, at a class that can come before it, with every argument `equated`), not as a pattern after the definitions, which is how the check counts its suppliers: the search does not chase it again, since another chase adds the same source cases at fresh names. Every premise of a node but a `KU` and a `KD` is read by its edge, its failure names the position, and its solution is proved to be a move (`acceptedMoves_ne_nil_of_unsuppliedAt`); every other counted fact has its move in the search's last tier, whatever the path's bookkeeping says, and every case of the sources of the scope adds a fact or a step (`sourcesAddSlots_of_scope`) |
-| `foreignAction` | a move for a `KU` or a `K` observed at a slot without a rule whose class has a step, or at a class without a node where another observed action differs from it (`ForeignUnanswered`): the search takes the origin of such a `KU` through the reachable `KU` (`originMove?`), and not where the leaf has that `KU` after the slot already. The checker accepts the origin by the rules there too, but with it in the search's last tier `certify` loses the attack on `known_late` (`Test/Search/ReportedTraces.lean`): the leaf the attack is built from today is closed, and the leaf of the other case fails the check on two loggings of one `KU`, which the search does not merge where the criteria do not. Every other such action is proved to have a move, its origin, which the search's last tier proposes at a slot with a node (`actionMoves`) |
+| `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepLeft`): with a source table, on the table path or as graph sources (every structural model of the frontend has one), a fact at a fresh slot of an entry's leaf; and a source case's conclusion the certificate does not read. The check, which compares facts as patterns after the definitions, finds a node's fact where it is one under every solution of the equations: two patterns with one value under every valuation are one. The facts the source cases place at fresh slots stay at slots without a step in the leaves the search reaches without a source table and without graph sources (`SearchReachable.factsPlaced`), and the `KD` that `kdBeforeKu` places in a state is the premise of the `coerce` it adds with it (the checker adds that `KD` only with its `coerce`, as Tamarin does) |
+| `looseFacts` | that no leaf the search reaches stores a fact in a state: every fact a leaf places in a state is a premise of one of its nodes, which its expansion reads there. The search proposes none of the reductions that put a fact loose in a state, and the seed has formulas only, so it is an invariant of the leaves still to be proved. Every premise of a node but a `KU` and a `KD` is read by its edge, its failure names the position, and its solution is proved to be a move (`acceptedMoves_ne_nil_of_unsuppliedAt`); a leaf that stores no fact in a state reports no other occurrence (`not_unsupplied_none`), and an unexplained `KU` or `KD` is solved at its premise position |
+| `foreignAction` | a move for a `KU` or a `K` observed at a slot without a rule whose class has a step, or at a class without a node where another observed action differs from it (`ForeignUnanswered`): the search takes the origin of such a `KU` where a source applies to it (`originMove?`), and not where the leaf has that `KU` after the slot already. The checker accepts the origin by the rules there too, but with it in the search's last tier `certify` loses the attack on `known_late` (`Test/Search/ReportedTraces.lean`): the leaf the attack is built from today is closed, and the leaf of the other case fails the check on two loggings of one `KU`, which the search does not merge where the criteria do not. Every other such action is proved to have a move, its origin, which the search's last tier proposes at a slot with a node (`actionMoves`) |
 | `negatedLogged` | a move, at a slot whose class has neither a node nor an observed action, at a leaf that has opened all its formulas, where the search has a source table, on the table path or as graph sources (every structural model of the frontend has one). Everywhere else it is proved: at a leaf with a formula it has not opened, the opening is a move (`acceptedMoves_ne_nil_of_not_openedIn_any`); without a source table and without graph sources, from a seed that covers those slots (`SlotsCovered`: the slot's class has a node or an observed action, or a formula guards it, every way of opening it giving the slot an action or an equality with a covered slot), every leaf the search reaches covers them (`SearchReachable.slotsCovered`, `Tamalean/Core/Search/CoveredSlots.lean`): it opens an existential of a slot at a slot its body guards, and instantiates a universal only at the slots of observations and the free slots of its equation guards, where the checker may take any slot; at a leaf that has opened all its formulas a covered slot is anchored (`SlotsCovered.anchored`), and `openContra` closes the leaf. The statements from a seed take that the seed covers its slots as a hypothesis: MinimalPSK's seed `[¬Finish()@#0]` does not, and reaches the case with no move. The seed of a closed lemma guarded as Tamarin asks does (`SlotsCovered.of_certifySeed`, `Tamalean/Core/Search/GuardedSeed.lean`), so the statement about the lemma does not take it: the seed of `All #i #j. A()@#i & not (B()@#j) ==> F` does not cover `#1`, and Tamarin refuses the lemma, `#j` unguarded (`Test/Search/Completeness.lean`). A source table's leaves are any checked plan's, which can instantiate a universal at any slot (an entry goal `[A()@#0, ∀#k. ¬B()@#k ∨ ¬C()@#k]` and a plan that instantiates it at a fresh `#5`) |
 | `kdOfVariable` | a move for a `KD` of a free message variable that the leaf orders after no `KU` of it (`KUBeforeKD`), at a leaf where the moves that record where such a variable comes from are done (`provenanceMoves` proposes none): every output, persistent fact, `Fr` or `KD` premise that carries the variable has an edge or a chain into it (a received message has its sending step, with its `KU` logged, as a node). Where such a move is pending, the search takes it, and the checker accepts it with progress (`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`); where the leaf orders a `KU` of the variable before a step that concludes the `KD`, the leaf is closed (`leafCloses_of_kuBeforeKD`). Left is the proof that a leaf where the moves are done orders such a `KU`: a walk back along its orderings, through the variables of the rules, which the scope's groundedness binds in premises (`GRuleRegistry.Grounded`), to a received message, and through the source cases' ingredients and recorded steps, at slots without a node, before which no move orders a producer. A rule that binds a variable of an output in no premise, `[] --> [!St(x)]`, makes the search stop at such a leaf, and the scope excludes it (`Test/Search/ProvenanceMoves.lean`) |
 | `blocked` | an order of the classes that gives each class of the leaf's slots a time point that places it (at its own step, or, without a step, where the state has the facts the leaf places there, and after the classes the leaf orders before it), on a leaf whose constraints pass the check (`PlacedInOrder`), or a move at the leaf, so that the field as it was before, which asked for a move, implies it. The layout backtracks over the orders, its order of preference first, so the construction succeeds wherever some order does (`constructPlaced_of_placedInOrder`, and the leaf does not fail the check at the assembly, `leafFailure_ne_assembly`). Before, the field asked in effect that the order of preference succeed, which a leaf with two steps of one instance, whose source case takes the output of the second (`[In(x)] --[Got(x)]-> [Out(h(x))]`, `[In(h(y))] --[Fin(y)]-> []`), refuted for the order of the leaf's orderings alone; backtracking finds another order there, and so does the order of preference with the orderings of a source case's derivation (`SolvedForm.derivationEdges`). What is left is a leaf that every order refuses: the assembly of a class throws (a case the conditions do not cover, such as an output that a source case extracts from although the attacker built the message himself), the trace had what a class's step concludes from another step, the criteria put a `coerce` in its place or left it out, the state at the cut of a class without a step lacks a fact the leaf places there, or a time point would break an ordering, be that of a class the leaf separates from it, or leave a step between two slots the leaf says are adjacent. No model is known for any of them (`PlacementProbes` in `Test/Search/SolvedCheck.lean`: two extractions from one output, a pair the attacker receives and could build, a ciphertext forwarded with its key, a persistent fact whose only producer the leaf could order after its use; every class is placed in every order tried) |
@@ -4228,25 +4204,19 @@ other move it merges two slots that log one `KU` (a younger one into the oldest)
 Tamarin's simplifier does (`enforceNodeUniqueness`), and solves the younger logging
 by the older one's; a step's `KU` premises are logged when its node is added, as Tamarin
 inserts the `KU` action of a `KU` premise at once (the constraint rule DG2_{2,u},
-`exploitPrem`), and it logs a reachable `KU(t)` of a term the context logs that no node's
-premise has logged; it orders a logged `KU(t)`, for an application `t` of a symbol
+`exploitPrem`); it orders a logged `KU(t)`, for an application `t` of a symbol
 that is no transparent head, after every `KD(t)` the context has in a state or as a
 recorded conclusion at another slot, so that its step is a `coerce`, as Tamarin's
 simplifier orders them (`exploitUniqueMsgOrder`), also at a slot whose step is
 known: a step there that is no `coerce` closes the branch; where a step concludes
-the `KD(t)` it orders the two for every `t`, a message variable too, and first logs
-the `KU(t)` that the context has in a state, or adds the step that sent `t` where
-the context has `In(t)`, as Tamarin has those `KU` actions from the start
-(`orderLogMoves`); and it splits
-a logged `KU` of a pair (and a reachable one, once logged) into its components'
-`KU`, as Tamarin's `insertAction` does, and never solves the
+the `KD(t)` it orders the two for every `t`, a message variable too; and it splits
+a logged `KU` of a pair into its components' `KU`, as Tamarin's `insertAction` does, and never solves the
 pair's own `KU` as a goal; a `KU` of a public name is no goal either, as in Tamarin.
 In all of this it compares terms after the context's definitions, read once per
 node (`eagerMoves`), as Tamarin compares them after its substitution
 (`substSystem`): two loggings recorded under two patterns that the equations make
 one message are merged, and a logged `KU(?x)` that they make a pair's is split.
-It splits a logged `KU` of a union (and a reachable one, once logged) into the `KU` of the
-parts that denote elements, and never solves the union's own `KU` as a goal, as Tamarin does not;
+It splits a logged `KU` of a union into the `KU` of the parts that denote elements, and never solves the union's own `KU` as a goal, as Tamarin does not;
 a part is an element once the context gives it a sort, which the step that binds it does, so the
 split of one union is taken again when a part becomes an element, and the elements it logs a
 second time are merged with their first logging.  It reads a union after the context's
@@ -4271,8 +4241,8 @@ criteria that has the construction alone (§1.3,
 tactics (`chase`, `refute`) closes leaves by the search's closer only; `certify_leaf`
 closes the rest. `certify` merges two recorded conclusions `KD` of one term too, but
 the search's reductions record the conclusions of protocol steps only, so this merge
-never fires in a search today (a hand-written plan can use it), and neither do the
-ordering of a concluded `KD` of a variable and the loggings for it: they are taken
+never fires in a search today (a hand-written plan can use it), and neither does the
+ordering of a concluded `KD` of a variable: it is taken
 on a context that has a step of a chain, which only a plan written by hand builds
 (§3.2).
 What these tests still do not read, so that an open leaf can have it:
@@ -4286,9 +4256,6 @@ What these tests still do not read, so that an open leaf can have it:
 - which logged `KU(t)` the search solves by the rules that log it is still decided
   on the term as recorded (`kdForbidden`), so a `KU(h($A))` is solved through its
   sources, whose `KD` cases the pattern then closes;
-- a reachable `KU(?x)` that the equations make a pair's is logged and split at
-  once, and the search still rewrites the fact along the equation afterwards, a
-  step that adds nothing;
 - Tamarin's chain condition N6′ as a condition of its own, the versions of fresh
   names modulo Diffie-Hellman and xor, and of the ordering modulo xor (above).
 

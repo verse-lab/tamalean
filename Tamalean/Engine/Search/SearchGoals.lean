@@ -19,8 +19,8 @@ report names the first one, and says what the search has for it (`leafDeadEnd`):
 * **the fuel** — the path used up its proof steps, with the move the search would take next;
 * **a gate of the search** withholds the move for that condition: **a missing source** (an
   attacker fact no source refinement abstracts in this context and that is no premise of a
-  node, which the search solves by the rules and by chains, or a fact whose last-resort schema
-  declines it: the fact, resolved, who consumes it, and which refinement declined), or a chain that
+  node, which the search solves by the rules and by chains only as a premise of a node: the
+  fact, resolved, who consumes it, and which refinement declined), or a chain that
   waits at a message variable.  No bound of the search withholds a move: past each bound, the
   search takes the move in a later tier (`deferredMoves`, `backstopMoves`), and the goal table
   reads the gates of the last tier;
@@ -114,7 +114,7 @@ inductive GoalKey (Sig : GProtocolSignature) where
 /-- What keeps the search from a goal. -/
 inductive Blocked (Sig : GProtocolSignature) where
   /-- No source covers the fact `F` in this context: an attacker fact no source refinement
-  abstracts, or a fact whose last-resort schema declines it; `declined` names the refinement
+  abstracts, or a fact at no open premise position of a node; `declined` names the refinement
   that matches it and declines. -/
   | noSource (F : GFactPattern Sig) (declined : List String)
   /-- The checker refuses the move the search proposes. -/

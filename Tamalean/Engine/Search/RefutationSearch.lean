@@ -58,7 +58,7 @@ The solver contributes only *choice*:
 * **moves for a leaf that is not yet a trace** (`completionMoves`), tried only where no other
   move is accepted: an equation solved on its substituted sides, an action observed at a step
   that is none of its instance's, a negated ordering left open, and an occurrence of a fact
-  that no step supplies, chased again only in the last tier;
+  that no step supplies, solved at its premise position;
 * a **driver** (`Driver.lean`, above the goal reader `Goals.lean`, which reads readers of this
   module): the tiers that rank the moves, and one greedy search (Tamarin-style — commit to the
   first applicable candidate, only the checker's case splits branch; nothing is undone), run
@@ -3357,10 +3357,9 @@ which Tamarin's constraint solving does:
   trace's layout follows the orderings, and reads no negated one.  Tamarin splits it when it
   is inserted (`S_{¬,⋖}`); the search splits it only here, where it is still undecided;
 * **an occurrence of a fact that no step supplies** (`producerAtMoves`): the search chases a
-  fact pattern once, at its frontmost occurrence.  Tamarin solves every premise of every node.
-  An occurrence that a chase left without a supplier is chased again only in the last tier
-  (`supplyMoves`), where the search has no other move.  An open premise position of a node is
-  solved in any case, as Tamarin solves it.
+  fact pattern once, at its frontmost occurrence, and solves the other open premise positions of
+  the pattern here, as Tamarin solves every premise of every node; its last tier solves every
+  such position (`supplyMoves`).
 
 They are proposed only at a node where no other move is accepted (`acceptedMoves`), in this
 order, so a search that succeeds without them takes the steps it took before they existed. -/

@@ -393,9 +393,7 @@ namespace Tamalean.Test.Search.LeafMoves.Quiet
 /-! The negated lemma has `Act(n)` at two time points and their equality: two instances of `R`
 at one step.  `R` concludes nothing, so no conclusion equates them; `nodeEq` equates their
 parameters, edge uniqueness makes the two `fr` steps one and the two `isend` steps one, and the
-leaf is the trace with one `R` step and one `isend`.  (The premise `In` of the second instance,
-which its `isend` supplies, is not restated under the first instance's name: its copy would be
-chased again, which added a third `isend`.) -/
+leaf is the trace with one `R` step and one `isend`. -/
 
 /--
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma

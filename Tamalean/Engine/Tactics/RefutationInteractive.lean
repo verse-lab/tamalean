@@ -94,11 +94,11 @@ register_option tamalean.certifyTheoryLeaves : Bool := {
 
 /-- Whether the search substitutes a context's definitions as soon as it has them
 (`Reduction.substitute`, `CriteriaData.eagerSubstitution`), as it does for every model.
-`false` keeps the search that restates facts along an equation, for measurements. -/
+`false` keeps the search that restates observations along an equation, for measurements. -/
 register_option tamalean.certifySubstitution : Bool := {
   defValue := true
   descr := "certify substitutes a context's definitions as soon as it has them (false: it \
-    restates facts along an equation, as before; for measurements)"
+    restates observations along an equation, as before; for measurements)"
 }
 
 /-- **Plan statistics**, off by default: with `set_option tamalean.certifyStats true`, `certify`,
