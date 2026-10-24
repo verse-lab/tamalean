@@ -89,15 +89,6 @@ private instance : CertifiedSources [anyKUSources] := ⟨by
   simp only [List.mem_singleton, forall_eq]
   exact fun _ => reversedSources_sound (registry.rawSources_sound _)⟩
 
-private def kuSourceCtx : Ctx protocolSig :=
-  [.factInState (.KU (mv 17)) ⟨0⟩]
-
-example :
-    checkReduction registry [anyKUSources] kuSourceCtx (.producer (.KU (mv 17))) =
-      some (caseCtxs (producerBranches registry [anyKUSources] (Supply.ofCtx kuSourceCtx)
-        kuSourceCtx (.KU (mv 17)) ⟨0⟩)) := by
-  rfl
-
 example : (anyKUSources.resolve? (.KU (mv 17))).isSome = true := by
   rfl
 

@@ -347,10 +347,10 @@ info: certify: plan of 9 nodes, 2 leaves, all closed in Lean's context, 0 eager 
 info: certify: census: solveAction 3, freshUnique 2, openExistsAction 1, substitute 1; 1 substitute steps right after a source case or table entry; 5 nodes below a fresh name's source, 2 of them below a freshUnique at its case
 -/
 #guard_msgs in
-/-- **`certify` with the table**: the search and the kernel read it with the criteria's data, and
-the proof goes through `checkLeafPlan_sound_table`.  This table has no entry for a fresh name, so
-the search solves the attacker's `KU(~s)` by `producer`, and the plan is the one without a table
-(`Test/Checker/Chains.lean`). -/
+/-- **`certify` with the table**: this table has no entry for a fresh name.  The search reads the
+model's own source table, whose entry for a fresh name solves the attacker's `KU(~s)`
+(`solveAction`): the plan is that of `secret_certified` (`Test/Checker/Chains.lean`), and the
+proof does not go through `checkLeafPlan_sound_table`. -/
 theorem secret_with_table : Lemmas.secret := by
   certify
 

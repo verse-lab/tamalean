@@ -354,15 +354,16 @@ example : ∀ ctx ∈ [
     Constraint.eqTerm (expP (mv 1) (mv 2)) (.func .fst [mv 3]) :: expAt (mv 1) (mv 2) ⟨1⟩],
     checkCloserR registry D ctx = false := by decide +kernel
 
-/-- A fresh name `?0` in the attacker's knowledge at `#0`. -/
+/-- A fresh name `?0` that the attacker's knowledge logs at `#0`. -/
 private def knowsFresh : Ctx S :=
-  [.factInState (.KU (mv 0)) ⟨0⟩, .termCondition (.isFresh (mv 0))]
+  [.observed (.KU (mv 0)) ⟨0⟩, .termCondition (.isFresh (mv 0))]
 
-/-- **The sources of a fresh name by the rules**, one case per rule that concludes `KU`, each with
-the search's leaf test without the patterns and with them: the pattern closes the constructions
-`ku_exp`, `ku_mult` and `ku_inv`, which nothing else closes; a clash of sorts closes the
-constructions of the constants `one` and `DH_neutral` and of a pair. -/
-example : ((checkReductionR registry [] D knowsFresh (.producer (.KU (mv 0)))).getD []).map
+/-- **The sources of a fresh name by the rules**, the origin of its logging (`solveAction`): one
+case per rule that logs `KU`, each with the search's leaf test without the patterns and with them:
+the pattern closes the constructions `ku_exp`, `ku_mult` and `ku_inv`, which nothing else closes;
+a clash of sorts closes the constructions of the constants `one` and `DH_neutral` and of a
+pair. -/
+example : ((checkReductionR registry [] D knowsFresh (.solveAction ⟨0⟩ (.KU (mv 0)))).getD []).map
     (fun c => (stepRules c, checkCloserR registry { D with patterns := [] } c.expand,
       checkCloserR registry D c.expand)) =
     [(["coerce"], false, false), (["pub"], false, false), (["gen_fresh", "fr"], false, false),
@@ -512,8 +513,8 @@ example : ∀ ctx ∈ [
 /-- **The sources of a fresh name by the rules**: the pattern closes the construction `ku_xor`,
 which nothing else closes. -/
 example : ((checkReductionR registry [] D
-      [.factInState (.KU (mv 0)) ⟨0⟩, .termCondition (.isFresh (mv 0))]
-      (.producer (.KU (mv 0)))).getD []).map
+      [.observed (.KU (mv 0)) ⟨0⟩, .termCondition (.isFresh (mv 0))]
+      (.solveAction ⟨0⟩ (.KU (mv 0)))).getD []).map
     (fun c => (stepRules c, checkCloserR registry { D with patterns := [] } c.expand,
       checkCloserR registry D c.expand)) =
     [(["coerce"], false, false), (["pub"], false, false), (["gen_fresh", "fr"], false, false),

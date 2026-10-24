@@ -91,57 +91,46 @@ example (registry : GRuleRegistry Sig) (f : Sig.FunSym) (as : List Sig.GTermPatt
   rw [sharpTermGate, Bool.or_eq_true]
   exact Or.inr (by rw [headArgwise, h]; rfl)
 
-/-! Focused producer computations: the step is a node, with its side conditions and its
-actions next to it, and its premises exploited at the slots after it: a `KU` premise is logged
-before the step, an `Fr` premise gets an `fr` node and an edge.  Through the expansion, ordinary
-premises are `factInState`, and fresh premises additionally retain their linear view.  An
-attacker's step records no conclusion. -/
+/-! Focused computations of a step's node, the origin of an action at a slot without one
+(`actionOriginBranches`, as `solveAction` takes it): the step is a node at the action's slot, with
+its side conditions and its actions next to it, and its premises exploited at the slots after it:
+a `KU` premise is logged before the step, an `Fr` premise gets an `fr` node and an edge.  Through
+the expansion, ordinary premises are `factInState`, and fresh premises additionally retain their
+linear view.  An attacker's step records no conclusion. -/
 
 example :
     let t : Sig.GTermPattern := .const "m"
-    let F : GFactPattern Sig := .In t
-    let ctx : Ctx Sig := [.factInState F ⟨0⟩]
+    let A : GActionPattern Sig := .K t
+    let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
-    caseCtxs (producerBranches registry [] (Supply.ofCtx ctx) ctx F ⟨0⟩) =
-      [[.ltIdx ⟨1⟩ ⟨0⟩, .node ⟨1⟩ ⟨AttackerRules.isend Sig, [t]⟩,
-        .observed (.K t) ⟨1⟩, .observed (.KU t) ⟨2⟩, .ltIdx ⟨2⟩ ⟨1⟩,
-        .factInState F ⟨0⟩]] := by
+    caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩) =
+      [[.node ⟨0⟩ ⟨AttackerRules.isend Sig, [t]⟩, .observed (.K t) ⟨0⟩,
+        .observed (.KU t) ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩, .observed A ⟨0⟩]] := by
   rfl
 
 example :
     let t : Sig.GTermPattern := .const "m"
-    let F : GFactPattern Sig := .In t
-    let ctx : Ctx Sig := [.factInState F ⟨0⟩]
+    let A : GActionPattern Sig := .K t
+    let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
-    (caseCtxs (producerBranches registry [] (Supply.ofCtx ctx) ctx F ⟨0⟩)).map Ctx.expand =
-      [[.ltIdx ⟨1⟩ ⟨0⟩, .ruleAt (AttackerRules.isend Sig) ⟨1⟩,
-        .factInState (.KU t) ⟨1⟩, .premiseAt (.KU t) ⟨1⟩,
-        .observed (.K t) ⟨1⟩, .observed (.KU t) ⟨2⟩, .ltIdx ⟨2⟩ ⟨1⟩,
-        .factInState F ⟨0⟩]] := by
+    (caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩)).map Ctx.expand =
+      [[.ruleAt (AttackerRules.isend Sig) ⟨0⟩,
+        .factInState (.KU t) ⟨0⟩, .premiseAt (.KU t) ⟨0⟩,
+        .observed (.K t) ⟨0⟩, .observed (.KU t) ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩,
+        .observed A ⟨0⟩]] := by
   rfl
 
 example :
     let t : Sig.GTermPattern := .const "m"
-    let F : GFactPattern Sig := .KU t
-    let ctx : Ctx Sig := [.factInState F ⟨0⟩]
-    let registry : GRuleRegistry Sig := { rules := [AttackerRules.pub Sig] }
-    caseCtxs (producerBranches registry [] (Supply.ofCtx ctx) ctx F ⟨0⟩) =
-      [[.ltIdx ⟨1⟩ ⟨0⟩, .node ⟨1⟩ ⟨AttackerRules.pub Sig, [t]⟩,
-        .termCondition (.isConst t), .observed (.KU t) ⟨1⟩,
-        .factInState F ⟨0⟩]] := by
-  rfl
-
-example :
-    let t : Sig.GTermPattern := .const "m"
-    let F : GFactPattern Sig := .KU t
-    let ctx : Ctx Sig := [.factInState F ⟨0⟩]
+    let A : GActionPattern Sig := .KU t
+    let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.genFresh Sig] }
-    (caseCtxs (producerBranches registry [] (Supply.ofCtx ctx) ctx F ⟨0⟩)).map Ctx.expand =
-      [[.ltIdx ⟨1⟩ ⟨0⟩, .ruleAt (AttackerRules.genFresh Sig) ⟨1⟩,
-        .factInState (.Fr t) ⟨1⟩, .frPremise t ⟨1⟩, .observed (.KU t) ⟨1⟩,
-        .ruleAt (AttackerRules.fr Sig) ⟨2⟩, .termCondition (.isFresh t),
-        .observed (.Fresh t) ⟨2⟩, .edge ⟨2⟩ 0 ⟨1⟩ 0, .ltIdx ⟨2⟩ ⟨1⟩,
-        .factInState F ⟨0⟩]] := by
+    (caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩)).map Ctx.expand =
+      [[.ruleAt (AttackerRules.genFresh Sig) ⟨0⟩,
+        .factInState (.Fr t) ⟨0⟩, .frPremise t ⟨0⟩, .observed (.KU t) ⟨0⟩,
+        .ruleAt (AttackerRules.fr Sig) ⟨1⟩, .termCondition (.isFresh t),
+        .observed (.Fresh t) ⟨1⟩, .edge ⟨1⟩ 0 ⟨0⟩ 0, .ltIdx ⟨1⟩ ⟨0⟩,
+        .observed A ⟨0⟩]] := by
   rfl
 
 /-! Focused computation checks for the two logical forms above. -/

@@ -11,12 +11,11 @@ or, for an action, next to the node:
 
 * `freshUnique` reads the `Fr` premises of two nodes of the initiator's send that take one nonce,
   and identifies their slots;
-* `producerAt` reads a node's premise `Setup_I(…)` as a fact in the state, and has the cases of
-  its producers;
-* `kuLog` reads the `KU` premise of a node of the attacker's `isend`;
+* `solvePremise` reads a node's premise `Setup_I(…)` at its position, and has the cases of its
+  producers, each with the edge into the premise;
 * `solveAction` reads an action of a node, which stands next to it, and the node at its slot;
-* `producer` reads the `KD` premise of a node of `coerce` as a fact in the state, and has the
-  cases of the rules that conclude `KD`.
+* `solvePremise` on the `KD` premise of a node of `coerce` has one case: a node of `irecv` and the
+  chain from its conclusion to the premise.
 
 The cases extend the context itself: its nodes stay nodes.  And a refutation: two sends that take
 one nonce at slots the context says differ are refuted by `freshUnique` and a leaf in Lean's
@@ -58,20 +57,17 @@ example : ([.node ⟨1⟩ send, .node ⟨6⟩ sendB] : Ctx S).all
 /-- The setup the send consumes, a premise of the node. -/
 private def setupI : GFactPattern S := .ProtoFact .Setup_I [constP "A", mv 2, constP "B", mv 0]
 
-/-- `producerAt` on the node's premise: one case, the producer `initA`, a node too, with the `fr`
-node of its fresh name (its `Fr` premise, exploited), which extends the context. -/
-example : (checkReduction registry [] [.node ⟨1⟩ send] (.producerAt setupI ⟨1⟩)).map
-    (·.map fun br => (br.countP Constraint.isNode, br.getLast?)) =
-      some [(3, some (.node ⟨1⟩ send))] := by decide +kernel
+/-- `solvePremise` on the node's premise `Setup_I(…)`, its position 0: one case, the producer
+`initA`, a node too, with the edge into the premise and the `fr` node of its fresh name (its `Fr`
+premise, exploited), which extends the context. -/
+example : (checkReduction registry [] [.node ⟨1⟩ send] (.solvePremise ⟨1⟩ 0)).map
+    (·.map fun br => (br.countP Constraint.isNode, br.contains (.edge ⟨2⟩ 0 ⟨1⟩ 0),
+      br.getLast?)) =
+      some [(3, true, some (.node ⟨1⟩ send))] := by decide +kernel
 
-example : (checkReduction registry [] [.node ⟨1⟩ send] (.producerAt setupI ⟨1⟩)).map
+example : (checkReduction registry [] [.node ⟨1⟩ send] (.solvePremise ⟨1⟩ 0)).map
     (·.all fun br => br.expand.contains (.factInState setupI ⟨1⟩)) = some true := by
   decide +kernel
-
-/-- `kuLog` on the `KU` premise of a node of `isend`: the `KU` was logged before. -/
-example : checkReduction registry [] [.node ⟨2⟩ ⟨AttackerRules.isend S, [m1]⟩] (.kuLog m1 ⟨2⟩) =
-    some [[Constraint.observed (.KU m1) ⟨3⟩, Constraint.ltIdx ⟨3⟩ ⟨2⟩,
-      .node ⟨2⟩ ⟨AttackerRules.isend S, [m1]⟩]] := by decide +kernel
 
 /-- `solveAction` on an action of a node, next to it: one case, the node's action, which is
 the observed one. -/
@@ -79,10 +75,11 @@ example : (checkReduction registry [] (.node ⟨1⟩ send :: send.actions.map (.
     (.solveAction ⟨1⟩ (.ProtoAction .Fresh [mv 1]))).map List.length = some 1 := by
   decide +kernel
 
-/-- `producer` on the `KD` premise of a node of `coerce`: a case for `irecv` and for each of the
-three deconstruction rules, `kd_fst`, `kd_snd` and `kd_sdec`. -/
+/-- `solvePremise` on the `KD` premise of a node of `coerce`: one case, a node of `irecv` at `#5`
+and the chain from its conclusion to the premise, which later steps unfold. -/
 example : (checkReduction registry [] [.node ⟨4⟩ ⟨AttackerRules.coerce S, [m1]⟩]
-    (.producer (.KD m1))).map List.length = some 4 := by decide +kernel
+    (.solvePremise ⟨4⟩ 0)).map (·.map (·.contains (.chain ⟨5⟩ 0 ⟨4⟩ 0))) = some [true] := by
+  decide +kernel
 
 /-! ## A refutation through the expansion -/
 
