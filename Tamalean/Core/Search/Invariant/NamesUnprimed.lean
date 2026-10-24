@@ -280,17 +280,6 @@ theorem openExistsMsg_namesUnprimed (hctx : NamesUnprimed ctx) {φ : NNFFormula 
     (h : checkOpenExistsMsg next ctx φ = some cases) : AddsNamesUnprimed ctx cases :=
   openExistsMsg_allConcrete (test := GTerm.unprimed) hctx h
 
-theorem kuLog_namesUnprimed [RegistryEvidence registry] (hctx : NamesUnprimed ctx)
-    {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) : AddsNamesUnprimed ctx cases :=
-  kuLog_allConcrete (test := GTerm.unprimed) registry hctx h
-
-theorem kuFact_namesUnprimed [RegistryEvidence registry] (hctx : NamesUnprimed ctx)
-    {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : checkKuFactReduction registry next ctx t j = some cases) :
-    AddsNamesUnprimed ctx cases :=
-  kuFact_allConcrete (test := GTerm.unprimed) registry hctx h
-
 theorem openExistsAction_namesUnprimed (hctx : NamesUnprimed ctx) {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsNamesUnprimed ctx cases :=
   openExistsAction_allConcrete (test := GTerm.unprimed) hctx h
@@ -301,20 +290,6 @@ theorem decomposeFormula_namesUnprimed (hctx : NamesUnprimed ctx) {φ : NNFFormu
 
 end Checkers
 
-theorem materializeFrom_namesUnprimed (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)), (∀ F ∈ Fs, F.unprimed = true) →
-      NamesUnprimed (FactSourceCase.materializeFrom q k Fs) :=
-  materializeFrom_allConcrete (test := GTerm.unprimed) q
-
-theorem materializeConcluded_namesUnprimed (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)), (∀ F ∈ Fs, F.unprimed = true) →
-      NamesUnprimed (FactSourceCase.materializeConcluded q k Fs) :=
-  materializeConcluded_allConcrete (test := GTerm.unprimed) q
-
-theorem FactSourceCase.Unprimed.added {c : FactSourceCase Sig} (h : c.Unprimed)
-    (q : TimeMetaId) (k : Nat) : NamesUnprimed (c.added q k) :=
-  FactSourceCase.AllConcrete.added (test := GTerm.unprimed) h q k
-
 section Checkers
 
 variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
@@ -323,35 +298,6 @@ variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
 /-- No name of a rule of the registry has a prime, under the scope's checks. -/
 local notation "RegistryUnprimed" =>
   RulesUnprimed registry
-
-theorem producerBranches_namesUnprimed [RegistryEvidence registry] (hreg : RegistryUnprimed)
-    (refs : List (SourceRefinement registry)) (hsrc : PrimeFreeSources refs)
-    {F : GFactPattern Sig} (hF : F.unprimed = true) (slot : TimeMetaId) :
-    AddsNamesUnprimed ctx (producerBranches registry refs next ctx F slot) :=
-  producerBranches_allConcrete (test := GTerm.unprimed) registry hreg refs hsrc.toAllConcreteSources
-    hF slot
-
-theorem producerCases_namesUnprimed [RegistryEvidence registry] (hreg : RegistryUnprimed)
-    (refs : List (SourceRefinement registry)) (hsrc : PrimeFreeSources refs)
-    (hctx : NamesUnprimed ctx) {F : GFactPattern Sig} (hF : F.unprimed = true)
-    (slot : TimeMetaId) : AddsNamesUnprimed ctx (producerCases registry refs next ctx F slot) :=
-  producerCases_allConcrete (test := GTerm.unprimed) registry hreg refs hsrc.toAllConcreteSources
-    hctx hF slot
-
-theorem producer_namesUnprimed [RegistryEvidence registry] (hreg : RegistryUnprimed)
-    (refs : List (SourceRefinement registry)) (hsrc : PrimeFreeSources refs)
-    (hctx : NamesUnprimed ctx) {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) :
-    AddsNamesUnprimed ctx cases :=
-  producer_allConcrete (test := GTerm.unprimed) registry hreg refs hsrc.toAllConcreteSources hctx h
-
-theorem producerAt_namesUnprimed [RegistryEvidence registry] (hreg : RegistryUnprimed)
-    (refs : List (SourceRefinement registry)) (hsrc : PrimeFreeSources refs)
-    (hctx : NamesUnprimed ctx) {F : GFactPattern Sig} {slot : TimeMetaId}
-    (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    AddsNamesUnprimed ctx cases :=
-  producerAt_allConcrete (test := GTerm.unprimed) registry hreg refs hsrc.toAllConcreteSources hctx
-    h
 
 end Checkers
 
@@ -397,12 +343,6 @@ theorem rewriteObserved_namesUnprimed (hctx : NamesUnprimed ctx) {A : GActionPat
     (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
     AddsNamesUnprimed ctx cases :=
   rewriteObserved_allConcrete (test := GTerm.unprimed) hctx h
-
-theorem rewriteFact_namesUnprimed (hctx : NamesUnprimed ctx) {F : GFactPattern Sig}
-    {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) :
-    AddsNamesUnprimed ctx cases :=
-  rewriteFact_allConcrete (test := GTerm.unprimed) hctx h
 
 theorem decomposeResolved_namesUnprimed (hctx : NamesUnprimed ctx) {l r : Sig.GTermPattern}
     (h : decomposeResolved registry next ctx l r = some cases) : AddsNamesUnprimed ctx cases :=

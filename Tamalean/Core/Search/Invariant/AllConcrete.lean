@@ -672,35 +672,6 @@ theorem openExistsMsg_allConcrete (hctx : AllConcrete test ctx) {φ : NNFFormula
     · cases h
   · cases h
 
-theorem kuLog_allConcrete [RegistryEvidence registry] (hctx : AllConcrete test ctx)
-    {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) :
-    AddsAllConcrete test ctx cases := by
-  unfold checkKuLogReduction at h
-  split at h
-  · rename_i hc
-    simp only [Bool.and_eq_true, List.contains_iff_mem] at hc
-    cases h
-    have ht : t.allConcrete test = true := hctx.expand _ hc.2
-    exact AddsAllConcrete.case (allConcrete_cons.mpr ⟨ht,
-      allConcrete_cons.mpr ⟨rfl, allConcrete_nil⟩⟩)
-  · cases h
-
-theorem kuFact_allConcrete [RegistryEvidence registry] (hctx : AllConcrete test ctx)
-    {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : checkKuFactReduction registry next ctx t j = some cases) :
-    AddsAllConcrete test ctx cases := by
-  unfold checkKuFactReduction at h
-  split at h
-  · rename_i hc
-    simp only [Bool.and_eq_true, List.contains_iff_mem] at hc
-    cases h
-    have ht : t.allConcrete test = true := hctx.expand _ hc.2
-    exact AddsAllConcrete.case (by
-      simp only [allConcrete_cons, allConcrete_nil, and_true]
-      exact ⟨ht, rfl, rfl⟩)
-  · cases h
-
 theorem openExistsAction_allConcrete (hctx : AllConcrete test ctx) {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsAllConcrete test ctx cases := by
   unfold checkOpenExistsAction at h
@@ -742,49 +713,6 @@ end Checkers
 
 /-! ## Source cases -/
 
-theorem materializeFrom_allConcrete (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)), (∀ F ∈ Fs, F.allConcrete test = true) →
-      AllConcrete test (FactSourceCase.materializeFrom q k Fs)
-  | _, [], _ => allConcrete_nil
-  | k, F :: Fs, h => by
-      simp only [FactSourceCase.materializeFrom, allConcrete_cons]
-      exact ⟨h F (List.mem_cons_self ..), rfl,
-        materializeFrom_allConcrete q (k + 1) Fs fun G hG => h G (List.mem_cons_of_mem _ hG)⟩
-
-theorem materializeConcluded_allConcrete (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)), (∀ F ∈ Fs, F.allConcrete test = true) →
-      AllConcrete test (FactSourceCase.materializeConcluded q k Fs)
-  | _, [], _ => allConcrete_nil
-  | k, F :: Fs, h => by
-      simp only [FactSourceCase.materializeConcluded, allConcrete_cons]
-      exact ⟨h F (List.mem_cons_self ..), rfl,
-        materializeConcluded_allConcrete q (k + 1) Fs
-          fun G hG => h G (List.mem_cons_of_mem _ hG)⟩
-
-/-- **The constraints of a case that passes the test pass it.** -/
-theorem FactSourceCase.AllConcrete.added {c : FactSourceCase Sig} (h : c.AllConcrete test)
-    (q : TimeMetaId) (k : Nat) : AllConcrete test (c.added q k) := by
-  obtain ⟨he, hi, hc, hb⟩ := h
-  simp only [FactSourceCase.added, allConcrete_append]
-  refine ⟨⟨⟨allConcrete_eqTerms he, materializeFrom_allConcrete q k _ hi⟩,
-    materializeConcluded_allConcrete q _ _ hc⟩, ?_⟩
-  revert hb
-  generalize c.built = b
-  intro hb
-  cases b with
-  | none => exact allConcrete_nil
-  | some n =>
-      exact allConcrete_append.mpr ⟨nodeBody_allConcrete (hb n rfl) _,
-        allConcrete_cons.mpr ⟨rfl, allConcrete_nil⟩⟩
-
-/-- **The constraints of a case that passes the test pass it, as the checker adds them**
-(`FactSourceCase.checked`): the exploitation of a node that passes it passes it. -/
-theorem FactSourceCase.AllConcrete.checked (registry : GRuleRegistry Sig)
-    [RegistryEvidence registry] {c : FactSourceCase Sig} (h : c.AllConcrete test) (q : TimeMetaId)
-    (k : Nat) : AllConcrete test (c.checked registry q k) :=
-  FactSourceCase.forall_checked registry (FactSourceCase.AllConcrete.added h q k) fun _ _ hn =>
-    exploitPremises_allConcrete registry (FactSourceCase.AllConcrete.added h q k _ hn) _ _
-
 section Checkers
 
 variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
@@ -793,66 +721,6 @@ variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
 /-- Every rule of the registry passes the test, under the scope's checks. -/
 local notation "RegistryAllConcrete" =>
   RulesAllConcrete test registry
-
-theorem producerBranches_allConcrete [RegistryEvidence registry] (hreg : RegistryAllConcrete)
-    (refs : List (SourceRefinement registry)) (hsrc : AllConcreteSources test refs)
-    {F : GFactPattern Sig} (hF : F.allConcrete test = true) (slot : TimeMetaId) :
-    AddsAllConcrete test ctx (producerBranches registry refs next ctx F slot) := by
-  intro c hc
-  simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
-  obtain ⟨lr, hlr, fp, hfp, hc⟩ := hc
-  split at hc
-  · cases hc
-  · obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp hc
-    have hco := hreg _ ((registry.resolveSources_keepsAllConcrete hsrc.keeps F).1 lr hlr)
-    exact ⟨_, rfl, allConcrete_cons.mpr ⟨rfl, withExploit_allConcrete registry
-      (unifiedRuleBody_allConcrete hco (unifyFact_allConcrete _ _ hu
-        ((ruleAllConcrete_iff.mp hco).2.2.1 fp hfp) hF) _ _) _⟩⟩
-
-theorem producerCases_allConcrete [RegistryEvidence registry] (hreg : RegistryAllConcrete)
-    (refs : List (SourceRefinement registry)) (hsrc : AllConcreteSources test refs)
-    (hctx : AllConcrete test ctx) {F : GFactPattern Sig} (hF : F.allConcrete test = true)
-    (slot : TimeMetaId) :
-    AddsAllConcrete test ctx (producerCases registry refs next ctx F slot) := by
-  unfold producerCases
-  split
-  · rename_i refined hrefined
-    split
-    · rename_i cs hcs
-      intro c hc
-      simp only [refinedSourceBranches, List.mem_map] at hc
-      obtain ⟨sc, hsc, rfl⟩ := hc
-      have hk := (registry.resolveSources_keepsAllConcrete hsrc.keeps F).2 refined hrefined
-      exact ⟨_, rfl, FactSourceCase.AllConcrete.checked registry (hk hreg hF next
-        ctx.sourceView cs hctx.sourceView hcs sc hsc) _ _⟩
-    · exact producerBranches_allConcrete registry hreg refs hsrc hF slot
-  · exact producerBranches_allConcrete registry hreg refs hsrc hF slot
-
-theorem producer_allConcrete [RegistryEvidence registry] (hreg : RegistryAllConcrete)
-    (refs : List (SourceRefinement registry)) (hsrc : AllConcreteSources test refs)
-    (hctx : AllConcrete test ctx) {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) :
-    AddsAllConcrete test ctx cases := by
-  unfold checkProducerReduction at h
-  split at h
-  · rename_i slot hslot
-    cases h
-    exact producerCases_allConcrete registry hreg refs hsrc hctx
-      (hctx.expand _ (factInState_of_consumedSlot? hslot)) _
-  · cases h
-
-theorem producerAt_allConcrete [RegistryEvidence registry] (hreg : RegistryAllConcrete)
-    (refs : List (SourceRefinement registry)) (hsrc : AllConcreteSources test refs)
-    (hctx : AllConcrete test ctx) {F : GFactPattern Sig} {slot : TimeMetaId}
-    (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    AddsAllConcrete test ctx cases := by
-  unfold checkProducerAtReduction at h
-  split at h
-  · rename_i hm
-    cases h
-    exact producerCases_allConcrete registry hreg refs hsrc hctx
-      (hctx.expand _ (List.contains_iff_mem.mp hm)) _
-  · cases h
 
 end Checkers
 
@@ -964,31 +832,6 @@ theorem rewriteObserved_allConcrete (hctx : AllConcrete test ctx) {A : GActionPa
           exact this.1
       exact AddsAllConcrete.case (allConcrete_cons.mpr
         ⟨GActionPattern.allConcrete_replaceP (fun _ => hd) A hA, allConcrete_nil⟩)
-    · cases h
-
-theorem rewriteFact_allConcrete (hctx : AllConcrete test ctx) {F : GFactPattern Sig}
-    {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) :
-    AddsAllConcrete test ctx cases := by
-  unfold checkRewriteFactReduction at h
-  split at h
-  · cases h
-  · rename_i slot hslot
-    have hF : F.allConcrete test = true := hctx.expand _ (factInState_of_consumedSlot? hslot)
-    split at h
-    · rename_i heq
-      cases h
-      have hd : dst.allConcrete test = true := by
-        simp only [Bool.or_eq_true, List.contains_iff_mem] at heq
-        rcases heq with heq | heq
-        · have := hctx _ heq
-          simp only [Constraint.allConcrete_eqTerm, Bool.and_eq_true] at this
-          exact this.2
-        · have := hctx _ heq
-          simp only [Constraint.allConcrete_eqTerm, Bool.and_eq_true] at this
-          exact this.1
-      exact AddsAllConcrete.case (allConcrete_cons.mpr
-        ⟨GFactPattern.allConcrete_replaceP (fun _ => hd) F hF, allConcrete_nil⟩)
     · cases h
 
 theorem decomposeResolved_allConcrete (hctx : AllConcrete test ctx) {l r : Sig.GTermPattern}
@@ -1500,14 +1343,12 @@ group, with sources that keep a context passing the test. -/
 theorem checkReductionFrom_allConcrete (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (hreg : RulesAllConcrete test registry)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry)) (hsrc : AllConcreteSources test refs)
+    (refs : List (SourceRefinement registry)) (_hsrc : AllConcreteSources test refs)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hctx : AllConcrete test ctx) (hr : r.dataAllConcrete test = true)
     (h : checkReductionFrom registry refs next ctx r = some cases) :
     CasesAllConcrete test cases := by
   cases r with
-  | producer F => exact (producer_allConcrete registry hreg refs hsrc hctx h).cases hctx
-  | producerAt F slot => exact (producerAt_allConcrete registry hreg refs hsrc hctx h).cases hctx
   | substitute x t => exact substitute_allConcrete registry hctx h
   | solveFor l r x t =>
       have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
@@ -1532,7 +1373,6 @@ theorem checkReductionFrom_allConcrete (registry : GRuleRegistry Sig)
   | openExistsAction φ => exact (openExistsAction_allConcrete hctx h).cases hctx
   | decomposeFormula φ => exact (decomposeFormula_allConcrete hctx h).cases hctx
   | rewriteObserved A src dst => exact (rewriteObserved_allConcrete hctx h).cases hctx
-  | rewriteFact F src dst => exact (rewriteFact_allConcrete hctx h).cases hctx
   | decomposeTermEq l r => exact (decomposeTermEq_allConcrete registry hctx h).cases hctx
   | openExistsFormula φ => exact (openExistsFormula_allConcrete hctx h).cases hctx
   | chainUnique A n chain off => exact (chainUnique_allConcrete registry h).cases hctx
@@ -1541,8 +1381,6 @@ theorem checkReductionFrom_allConcrete (registry : GRuleRegistry Sig)
   | splitAtoms l r => exact (splitAtoms_allConcrete registry hctx h).cases hctx
   | instantiate φ σ ρ => exact (instantiate_allConcrete registry hctx hr h).cases hctx
   | openExistsMsg φ => exact (openExistsMsg_allConcrete hctx h).cases hctx
-  | kuLog t s => exact (kuLog_allConcrete registry hctx h).cases hctx
-  | kuFact t j => exact (kuFact_allConcrete registry hctx h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_allConcrete h).cases hctx
   | nodeEq s t => exact (nodeEq_allConcrete hctx h).cases hctx
   | solvePremise t l => exact (solvePremise_allConcrete registry hreg hctx h).cases hctx

@@ -264,47 +264,6 @@ theorem nodesIn_coerceAtSlot (ha : AttackerRulesIn registry) (heads : List (Sig.
   · simpa [Node.ofSubst] using ha.coerce
   · exact nodesIn_nil
 
-theorem nodesIn_materializeFrom (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      NodesIn registry (FactSourceCase.materializeFrom q k Fs)
-  | _, [] => nodesIn_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeFrom, nodesIn_cons, nodeRuleIn_factInState,
-        nodeRuleIn_ltIdx, true_and]
-      exact nodesIn_materializeFrom q (k + 1) Fs
-
-theorem nodesIn_materializeConcluded (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      NodesIn registry (FactSourceCase.materializeConcluded q k Fs)
-  | _, [] => nodesIn_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeConcluded, nodesIn_cons, nodeRuleIn_conclusionAt,
-        nodeRuleIn_ltIdx, true_and]
-      exact nodesIn_materializeConcluded q (k + 1) Fs
-
-/-- **The constraints a source case adds have their node of a rule of the registry**, where the
-node of the step that builds its fact is. -/
-theorem nodesIn_added {sc : FactSourceCase Sig} (hb : ∀ n ∈ sc.built, n.rule ∈ registry.rules)
-    (q : TimeMetaId) (k : Nat) : NodesIn registry (sc.added q k) := by
-  simp only [FactSourceCase.added, nodesIn_append, nodesIn_map, nodeRuleIn_eqTerm, implies_true,
-    true_and]
-  refine ⟨⟨nodesIn_materializeFrom _ _ _, nodesIn_materializeConcluded _ _ _⟩, ?_⟩
-  revert hb
-  cases sc.built with
-  | none => exact fun _ => nodesIn_nil
-  | some n =>
-      intro hb
-      exact nodesIn_append.mpr ⟨nodesIn_nodeBody (hb n rfl) _, by simp⟩
-
-/-- **The constraints a source case adds, as the checker adds them** (`FactSourceCase.checked`),
-have their node of a rule of the registry: the node of the step that builds its fact, and those
-the exploitation of its premises adds, of the attacker's rules. -/
-theorem nodesIn_checked [RegistryEvidence registry] (ha : AttackerRulesIn registry)
-    {sc : FactSourceCase Sig} (hb : ∀ n ∈ sc.built, n.rule ∈ registry.rules) (q : TimeMetaId)
-    (k : Nat) : NodesIn registry (sc.checked registry q k) :=
-  FactSourceCase.forall_checked registry (nodesIn_added hb q k) fun s nd _ =>
-    nodesIn_exploitPremises ha nd s _
-
 /-- **A case that records the attacker steps of its derivation builds its fact by a node of
 `ku_f`**, for a query `KU(f(…))` without destructors, which the registry has. -/
 theorem built_mem_of_recordsSteps (ha : AttackerRulesIn registry) {F : GFactPattern Sig}
@@ -417,19 +376,6 @@ theorem nodeActionBranches_nodesIn (n : Node Sig) (A : GActionPattern Sig) :
   · obtain ⟨eqs, -, rfl⟩ := Option.map_eq_some_iff.mp ha
     exact ⟨_, rfl, by simp⟩
 
-theorem producerBranches_nodesIn [RegistryEvidence registry] (ha : AttackerRulesIn registry)
-    (refs : List (SourceRefinement registry)) (hsrc : DestructorFreeSources refs)
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsNodesIn registry ctx (producerBranches registry refs next ctx F slot) := fun c hc => by
-  simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
-  obtain ⟨lr, hlr, fp, -, hfp⟩ := hc
-  have hlr' := (registry.resolveSources_keepsNoDestructor hsrc.keeps F).1 lr hlr
-  split at hfp
-  · cases hfp
-  · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
-    exact ⟨_, rfl, nodesIn_cons.mpr ⟨trivial,
-      nodesIn_withExploit ha (nodesIn_unifiedRuleBody hlr' _ _ _) _⟩⟩
-
 theorem solvePremiseBranches_nodesIn [RegistryEvidence registry] (ha : AttackerRulesIn registry)
     (P : GFactPattern Sig) (t : TimeMetaId) (l : Nat) :
     AddsNodesIn registry ctx (solvePremiseBranches registry next ctx P t l) := fun c hc => by
@@ -440,25 +386,6 @@ theorem solvePremiseBranches_nodesIn [RegistryEvidence registry] (ha : AttackerR
   · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
     exact ⟨_, rfl, nodesIn_cons.mpr ⟨trivial,
       nodesIn_withExploit ha (nodesIn_unifiedRuleBody hlr _ _ _) _⟩⟩
-
-theorem producerCases_nodesIn [RegistryEvidence registry] (ha : AttackerRulesIn registry)
-    (refs : List (SourceRefinement registry)) (hsrc : DestructorFreeSources refs)
-    (hrec : StepRecordingSources refs) {F : GFactPattern Sig} (hF : F.constructorOnly = true)
-    (slot : TimeMetaId) :
-    AddsNodesIn registry ctx (producerCases registry refs next ctx F slot) := by
-  unfold producerCases
-  split
-  · rename_i refined hrefined
-    split
-    · rename_i cs hcs
-      intro c hc
-      simp only [refinedSourceBranches, List.mem_map] at hc
-      obtain ⟨sc, hsc, rfl⟩ := hc
-      have hr := registry.resolveSources_recordsSteps hrec.recorded F refined hrefined _ _ cs hcs
-        sc hsc
-      exact ⟨_, rfl, nodesIn_checked ha (built_mem_of_recordsSteps ha hF hr) _ _⟩
-    · exact producerBranches_nodesIn registry ha refs hsrc F slot
-  · exact producerBranches_nodesIn registry ha refs hsrc F slot
 
 theorem freshUnique_nodesIn [RegistryEvidence registry] {n : Sig.GTermPattern}
     (h : checkFreshUniqueReduction registry next ctx n = some cases) : AddsNodesIn registry ctx
@@ -524,48 +451,6 @@ theorem openExistsMsg_nodesIn {φ : NNFFormula Sig}
     unfold sortConditions
     split <;> simp)
 
-theorem kuLog_nodesIn [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) :
-    AddsNodesIn registry ctx cases := by
-  unfold checkKuLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNodesIn.case (by simp)
-
-theorem kuFact_nodesIn [RegistryEvidence registry] {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : checkKuFactReduction registry next ctx t j = some cases) :
-    AddsNodesIn registry ctx cases := by
-  unfold checkKuFactReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNodesIn.case (by simp)
-
-theorem producer_nodesIn [RegistryEvidence registry] (ha : AttackerRulesIn registry)
-    (refs : List (SourceRefinement registry)) (hsrc : DestructorFreeSources refs)
-    (hrec : StepRecordingSources refs) (hctx : NoDestructor ctx) {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) :
-    AddsNodesIn registry ctx cases := by
-  unfold checkProducerReduction at h
-  split at h
-  · rename_i slot hslot
-    cases h
-    exact producerCases_nodesIn registry ha refs hsrc hrec
-      (hctx.expand _ (factInState_of_consumedSlot? hslot)) _
-  · cases h
-
-theorem producerAt_nodesIn [RegistryEvidence registry] (ha : AttackerRulesIn registry)
-    (refs : List (SourceRefinement registry)) (hsrc : DestructorFreeSources refs)
-    (hrec : StepRecordingSources refs) (hctx : NoDestructor ctx) {F : GFactPattern Sig}
-    {slot : TimeMetaId} (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    AddsNodesIn registry ctx cases := by
-  unfold checkProducerAtReduction at h
-  split at h
-  · rename_i hm
-    cases h
-    exact producerCases_nodesIn registry ha refs hsrc hrec
-      (hctx.expand _ (List.contains_iff_mem.mp hm)) _
-  · cases h
-
 theorem openExistsAction_nodesIn {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsNodesIn registry ctx cases := by
   unfold checkOpenExistsAction at h
@@ -585,14 +470,6 @@ theorem rewriteObserved_nodesIn {A : GActionPattern Sig} {src dst : Sig.GTermPat
     (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
     AddsNodesIn registry ctx cases := by
   unfold checkRewriteObservedReduction at h
-  repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsNodesIn.case (by simp)
-
-theorem rewriteFact_nodesIn {F : GFactPattern Sig} {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) : AddsNodesIn registry ctx
-        cases := by
-  unfold checkRewriteFactReduction at h
   repeat' split at h
   all_goals (try cases h)
   all_goals exact AddsNodesIn.case (by simp)
@@ -824,14 +701,12 @@ carrier without a table of variants, with sources whose rules are the registry's
 their steps. -/
 theorem checkReductionFrom_nodesIn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (ha : AttackerRulesIn registry) (hv : registry.theory.variants = [])
-    (refs : List (SourceRefinement registry)) (hsrc : DestructorFreeSources refs)
-    (hrec : StepRecordingSources refs) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
-    {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx) (hctx : NodesIn registry ctx)
+    (refs : List (SourceRefinement registry)) (_hsrc : DestructorFreeSources refs)
+    (_hrec : StepRecordingSources refs) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {cases : List (Supply × Ctx Sig)} (_hnd : NoDestructor ctx) (hctx : NodesIn registry ctx)
     (h : checkReductionFrom registry refs next ctx r = some cases) :
     CasesNodesIn registry cases := by
   cases r with
-  | producer F => exact (producer_nodesIn registry ha refs hsrc hrec hnd h).cases hctx
-  | producerAt F slot => exact (producerAt_nodesIn registry ha refs hsrc hrec hnd h).cases hctx
   | substitute x t => exact substitute_nodesIn registry hctx h
   | solveFor l r x t => exact solveFor_nodesIn registry hctx h
   | defVariants x t =>
@@ -853,7 +728,6 @@ theorem checkReductionFrom_nodesIn (registry : GRuleRegistry Sig) [RegistryEvide
   | openExistsAction φ => exact (openExistsAction_nodesIn registry h).cases hctx
   | decomposeFormula φ => exact (decomposeFormula_nodesIn registry h).cases hctx
   | rewriteObserved A src dst => exact (rewriteObserved_nodesIn registry h).cases hctx
-  | rewriteFact F src dst => exact (rewriteFact_nodesIn registry h).cases hctx
   | decomposeTermEq l r => exact (decomposeTermEq_nodesIn registry h).cases hctx
   | openExistsFormula φ => exact (openExistsFormula_nodesIn registry h).cases hctx
   | chainUnique A n chain off => exact (chainUnique_nodesIn registry h).cases hctx
@@ -862,8 +736,6 @@ theorem checkReductionFrom_nodesIn (registry : GRuleRegistry Sig) [RegistryEvide
   | splitAtoms l r => exact (splitAtoms_nodesIn registry h).cases hctx
   | instantiate φ σ ρ => exact (instantiate_nodesIn registry h).cases hctx
   | openExistsMsg φ => exact (openExistsMsg_nodesIn registry h).cases hctx
-  | kuLog t s => exact (kuLog_nodesIn registry h).cases hctx
-  | kuFact t j => exact (kuFact_nodesIn registry h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_nodesIn registry h).cases hctx
   | nodeEq s t => exact (nodeEq_nodesIn registry h).cases hctx
   | solvePremise t l => exact (solvePremise_nodesIn registry ha h).cases hctx

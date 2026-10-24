@@ -3,22 +3,16 @@ import Tamalean.Core.Search.OpeningMoves
 import Tamalean.Core.Search.ProgressMoves
 
 /-!
-# The facts the search places at a fresh slot stay at a slot without a step
+# The facts the search places in a state stay at a slot without a step
 
-Two reductions put a fact in a state at a fresh slot, without a step there: `kuFact` (the `KU`
-of a logged `KU`, right after its logging) and a source case (its ingredient facts).  A copy of a
-fact along an equation (`rewriteFact`) stays at the fact's slot.  Such a fact is no premise of a
-node at its slot, and the condition on the steps' instances reports it where a merge puts its
-slot in the class of a node's slot, or where a reduction adds a node at its slot (`notOfStep`).
-
-The checker accepts both for `kuFact`: an instance of the statement that no step lies between the
-logging and the fresh slot (`Constraint.adjacent`), at a node's slot, split by `splitNotBefore`,
-equates the fresh slot with that node's.  The search does not: it instantiates only guarded
-universals, at the slots of the observations their guards match.  This module proves it for the
-facts of `kuFact` and of the source cases, over the contexts the search reaches without a source
-table (`SearchReachable.factsPlaced`): every fact the leaf places in a state is a premise of a
-node at its slot, or is at a quiet slot (`QuietSlot`), which no constraint mentions but facts in
-a state, orderings and statements that no step lies between two slots.  A formula mentions its
+A fact in a state at a slot without a step there is no premise of a node at its slot, and the
+condition on the steps' instances reports it where a merge puts its slot in the class of a node's
+slot, or where a reduction adds a node at its slot (`notOfStep`).  The search keeps such a fact
+where it is: it instantiates only guarded universals, at the slots of the observations their
+guards match.  This module proves it over the contexts the search reaches without a source table
+(`SearchReachable.factsPlaced`): every fact the leaf places in a state is a premise of a node at
+its slot, or is at a quiet slot (`QuietSlot`), which no constraint mentions but facts in a state,
+orderings and statements that no step lies between two slots.  A formula mentions its
 free slots only (`Constraint.freeSlots`): an instance whose binders are renamed apart binds slots
 under names the context may use.  A quiet slot is in a class of its own, without a node
 (`QuietSlot.classRep_ne`).
@@ -612,54 +606,6 @@ theorem noFact_stepRecord (lr : GLawfulProtocolRule Sig) (σ : TermMetaId → Si
 
 /-! ## The source cases -/
 
-theorem mem_materializeFrom {q : TimeMetaId} :
-    ∀ {k : Nat} {Fs : List (GFactPattern Sig)} {c : Constraint Sig},
-      c ∈ FactSourceCase.materializeFrom q k Fs →
-        c.keepsQuiet = true ∧ ∀ F s, c = .factInState F s → k ≤ s.val ∧ s.val < k + Fs.length
-  | _, [], _, h => by cases h
-  | k, G :: Fs, c, h => by
-      simp only [FactSourceCase.materializeFrom, List.mem_cons] at h
-      rcases h with rfl | rfl | h
-      · refine ⟨rfl, fun F s hc => ?_⟩
-        cases hc
-        simp
-      · exact ⟨rfl, fun F s hc => by cases hc⟩
-      · obtain ⟨hk, hs⟩ := mem_materializeFrom h
-        refine ⟨hk, fun F s hc => ?_⟩
-        obtain ⟨h1, h2⟩ := hs F s hc
-        simp only [List.length_cons]
-        omega
-
-theorem mem_materializeConcluded {q : TimeMetaId} :
-    ∀ {m : Nat} {Fs : List (GFactPattern Sig)} {c : Constraint Sig},
-      c ∈ FactSourceCase.materializeConcluded q m Fs →
-        c.isFact = false ∧ (c.keepsQuiet = true ∨ ∀ s ∈ c.timeMetas, m ≤ s.val)
-  | _, [], _, h => by cases h
-  | m, G :: Fs, c, h => by
-      simp only [FactSourceCase.materializeConcluded, List.mem_cons] at h
-      rcases h with rfl | rfl | h
-      · refine ⟨rfl, .inr fun s hs => ?_⟩
-        simp only [Constraint.timeMetas, List.mem_singleton] at hs
-        subst hs
-        exact Nat.le_refl _
-      · exact ⟨rfl, .inl rfl⟩
-      · obtain ⟨hf, hk⟩ := mem_materializeConcluded h
-        refine ⟨hf, hk.imp_right fun h s hs => ?_⟩
-        have := h s hs
-        omega
-
-theorem mem_materializeBuilt {q : TimeMetaId} {m : Nat} {b : Option (Checker.Node Sig)}
-    {c : Constraint Sig} (h : c ∈ FactSourceCase.materializeBuilt q m b) :
-    c.isFact = false ∧ (c.keepsQuiet = true ∨ ∀ s ∈ c.timeMetas, m ≤ s.val) := by
-  cases b with
-  | none => cases h
-  | some nd =>
-      simp only [FactSourceCase.materializeBuilt, List.mem_append, List.mem_singleton] at h
-      rcases h with h | rfl
-      · exact ⟨noFact_nodeBody nd _ c h, .inr fun s hs =>
-          slotsOK_nodeBody (ok := fun v => m ≤ v.val) nd (Nat.le_refl _) c h s hs⟩
-      · exact ⟨rfl, .inl rfl⟩
-
 /-- A constraint of a body with its node's premises exploited is one of the body, or one of the
 exploitation of the premises of the node it starts with. -/
 theorem mem_withExploit' (registry : GRuleRegistry Sig) [RegistryEvidence registry]
@@ -674,143 +620,12 @@ theorem mem_withExploit' (registry : GRuleRegistry Sig) [RegistryEvidence regist
     · exact .inr ⟨s, nd, rest, rfl, h⟩
   · exact .inl h
 
-/-- **What a constraint of a source case is, as the checker adds it** (`FactSourceCase.checked`):
-one without a slot (an equation), an ingredient fact or its ordering, or a constraint that is no
-fact and keeps its slots quiet or mentions slots after the ingredients' only: a recorded
-conclusion, the building step, and the exploitation of its premises, at slots after the case's
-own. -/
-theorem mem_checked_cases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) {c : Constraint Sig}
-    (hc : c ∈ sc.checked registry q k) :
-    c.timeMetas = [] ∨ c ∈ FactSourceCase.materializeFrom q k sc.ingredientFacts ∨
-      (c.isFact = false ∧ (c.keepsQuiet = true ∨ ∀ s ∈ c.timeMetas,
-        k + sc.ingredientFacts.length ≤ s.val)) := by
-  simp only [FactSourceCase.checked, List.mem_append, List.mem_map] at hc
-  rcases hc with ((⟨e, -, rfl⟩ | hc) | hc) | hc
-  · exact .inl (timeMetas_eqTerm _ _)
-  · exact .inr (.inl (FactSourceCase.mem_materializeFrom_of_mem_materializeKept hc))
-  · exact .inr (.inr (mem_materializeConcluded hc))
-  · rcases mem_withExploit' registry hc with hc | ⟨u, nd, rest, hbody, hc⟩
-    · obtain ⟨hf, hk⟩ := mem_materializeBuilt hc
-      refine .inr (.inr ⟨hf, hk.imp_right fun h s hs => ?_⟩)
-      have := h s hs
-      omega
-    · -- the exploitation: no fact, at the building step's slot or from the case's ceiling on
-      refine .inr (.inr ⟨noFact_exploitPremises registry nd u _ c hc, .inr fun s hs => ?_⟩)
-      have hnode : Constraint.node u nd ∈ sc.added q k := by
-        simp only [FactSourceCase.added, List.mem_append]
-        exact .inr (hbody ▸ List.mem_cons_self)
-      have hu : k + sc.ingredientFacts.length ≤ u.val := by
-        cases hb : sc.built with
-        | none => simp [hb, FactSourceCase.materializeBuilt] at hbody
-        | some n =>
-            simp only [hb, FactSourceCase.materializeBuilt, nodeBody, List.cons_append,
-              List.cons.injEq] at hbody
-            obtain ⟨⟨rfl, -⟩, -⟩ := hbody
-            dsimp only
-            omega
-      have hceil : u.val < ctxSlotCeil (sc.added q k) :=
-        slot_lt_ctxSlotCeil hnode (by simp [Constraint.timeMetas])
-      exact slotsOK_exploitPremises (ok := fun v => k + sc.ingredientFacts.length ≤ v.val)
-        registry nd hu (fun i => by dsimp only; omega) c hc s hs
-
-/-- **A source case keeps the context's quiet slots quiet and places its facts at quiet slots**,
-as the checker adds it (`FactSourceCase.checked`): its ingredient facts at the slots from `k` on,
-each mentioned only by the facts and orderings of the case, its recorded conclusions, the step
-that builds its fact and the exploitation of that step's premises at later slots, its equations
-at none; where the context's slots are below `k`. -/
-theorem checked_placed (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {ctx : Ctx Sig} {next : Supply} (hb : next.Bounds ctx)
-    (sc : FactSourceCase Sig) (q : TimeMetaId) :
-    KeepsQuiet next ctx (sc.checked registry q next.slot) ∧
-      PlacedIn (sc.checked registry q next.slot ++ ctx) (sc.checked registry q next.slot) := by
-  have hcases := fun c (hc : c ∈ sc.checked registry q next.slot) =>
-    mem_checked_cases registry sc q next.slot hc
-  refine ⟨fun x hx s hs hk => ?_, fun F s hm => .inr ?_⟩
-  · replace hs := Constraint.mem_timeMetas_of_freeSlots hs
-    rcases hcases x hx with h | h | ⟨-, h | h⟩
-    · rw [h] at hs; cases hs
-    · rw [(mem_materializeFrom h).1] at hk; cases hk
-    · rw [h] at hk; cases hk
-    · exact .inr (Nat.le_trans (Nat.le_add_right _ _) (h s hs))
-  · -- the fact is an ingredient, at a slot from `next.slot` on, below the later slots
-    have hmF : Constraint.factInState F s ∈
-        FactSourceCase.materializeFrom q next.slot sc.ingredientFacts := by
-      rcases hcases _ hm with h | h | ⟨h, -⟩
-      · simp [Constraint.timeMetas] at h
-      · exact h
-      · cases h
-    obtain ⟨hlo, hhi⟩ := (mem_materializeFrom hmF).2 F s rfl
-    intro c hc hsc
-    replace hsc := Constraint.mem_timeMetas_of_freeSlots hsc
-    rcases List.mem_append.mp hc with hc | hc
-    · rcases hcases c hc with h | h | ⟨-, h | h⟩
-      · rw [h] at hsc; cases hsc
-      · exact (mem_materializeFrom h).1
-      · exact h
-      · have := h s hsc
-        omega
-    · have := slot_lt_ctxSlotCeil hc hsc
-      have := hb.2
-      omega
-
 /-! ## Each reduction the search takes keeps the facts placed -/
 
 section Checkers
 
 variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
   {cases : List (Supply × Ctx Sig)}
-
-theorem producerBranches_placed [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsPlaced next ctx (producerBranches registry refs next ctx F slot) := fun c hc => by
-  simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
-  obtain ⟨lr, -, fp, -, hfp⟩ := hc
-  split at hfp
-  · cases hfp
-  · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
-    refine ⟨_, rfl, KeepsQuiet.cons (KeepsQuiet.of_keepsQuiet rfl) ?_, ?_⟩
-    · exact (slotsOK_withExploit registry
-        (slotsOK_unifiedRuleBody lr u _ (okSlot_of_le (Nat.le_refl _)))
-        (fun i => okSlot_of_le (by dsimp only; omega))).keepsQuiet
-    · exact NoFact.placedIn (fun x hx => by
-        rcases List.mem_cons.mp hx with rfl | hx
-        · rfl
-        · exact noFact_withExploit registry (noFact_unifiedRuleBody _ _ _ _) _ x hx)
-
-theorem producerCases_placed [RegistryEvidence registry] (hb : next.Bounds ctx)
-    (refs : List (SourceRefinement registry)) (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsPlaced next ctx (producerCases registry refs next ctx F slot) := by
-  unfold producerCases
-  split
-  · split
-    · intro c hc
-      simp only [refinedSourceBranches, List.mem_map] at hc
-      obtain ⟨sc, -, rfl⟩ := hc
-      obtain ⟨hk, hp⟩ := checked_placed registry hb sc slot
-      exact ⟨_, rfl, hk, hp⟩
-    · exact producerBranches_placed registry refs F slot
-  · exact producerBranches_placed registry refs F slot
-
-theorem producer_placed [RegistryEvidence registry] (hb : next.Bounds ctx)
-    (refs : List (SourceRefinement registry)) {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) :
-    AddsPlaced next ctx cases := by
-  unfold checkProducerReduction at h
-  split at h
-  · cases h
-    exact producerCases_placed registry hb refs F _
-  · cases h
-
-theorem producerAt_placed [RegistryEvidence registry] (hb : next.Bounds ctx)
-    (refs : List (SourceRefinement registry)) {F : GFactPattern Sig} {slot : TimeMetaId}
-    (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    AddsPlaced next ctx cases := by
-  unfold checkProducerAtReduction at h
-  split at h
-  · cases h
-    exact producerCases_placed registry hb refs F _
-  · cases h
 
 /-! ### Constraints that mention no slot, and equalities of loud slots -/
 
@@ -1015,53 +830,6 @@ theorem chainStep_placed [RegistryEvidence registry] {s : TimeMetaId} {k : Nat}
           · cases hP
         · cases hlr
     · cases h
-  · cases h
-
-theorem kuLog_placed [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) : AddsPlaced next ctx cases := by
-  unfold checkKuLogReduction at h
-  split at h
-  · cases h
-    refine AddsPlaced.case (KeepsQuiet.of_loud fun x hx u hu hk => ?_)
-      (NoFact.placedIn fun x hx => ?_)
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl
-      · rw [timeMetas_observed, List.mem_singleton] at hu
-        subst hu
-        exact .inr (Nat.le_refl _)
-      · cases hk
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl <;> rfl
-  · cases h
-
-theorem kuFact_placed [RegistryEvidence registry] (hb : next.Bounds ctx) {t : Sig.GTermPattern}
-    {j : TimeMetaId} (h : checkKuFactReduction registry next ctx t j = some cases) :
-    AddsPlaced next ctx cases := by
-  unfold checkKuFactReduction at h
-  split at h
-  · cases h
-    have hall : ∀ x ∈ ([Constraint.factInState (.KU t) ⟨next.slot⟩,
-        Constraint.ltIdx j ⟨next.slot⟩, Constraint.adjacent j ⟨next.slot⟩ ⟨next.slot + 1⟩] :
-          Ctx Sig), x.keepsQuiet = true := by
-      intro x hx
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl
-      · rfl
-      · rfl
-      · exact keepsQuiet_adjacent _ _ _
-    refine AddsPlaced.case
-      (KeepsQuiet.of_loud fun x hx u hu hk => by rw [hall x hx] at hk; cases hk) ?_
-    intro F s hm
-    rcases List.mem_cons.mp hm with hm | hm
-    · cases hm
-      refine .inr fun c hc hs => ?_
-      rcases List.mem_append.mp hc with hc | hc
-      · exact hall c hc
-      · exact absurd (Nat.lt_of_lt_of_le
-          (slot_lt_ctxSlotCeil hc (Constraint.mem_timeMetas_of_freeSlots hs)) hb.2)
-          (Nat.lt_irrefl _)
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
-      rcases hm with hm | hm <;> cases hm
   · cases h
 
 theorem kuImplicitAdded_slots (c : Nat) (j : TimeMetaId) :
@@ -1478,78 +1246,6 @@ theorem rewriteObserved_placed {A : GActionPattern Sig} {src dst : Sig.GTermPatt
           · rw [List.mem_singleton.mp hx]; rfl
         · cases hcs
       · cases hcs
-    · cases h
-
-/-- **A copy of a fact along an equation of the context is placed where the fact is**: at a
-quiet slot, at a slot with an observed sending, or as a premise of the same node, which every
-solution of the equations makes one with the copy, since it makes the two sides of the equation
-one. -/
-theorem rewriteFact_placed (hctx : FactsPlaced ctx) {F : GFactPattern Sig}
-    {src dst : Sig.GTermPattern} (h : checkRewriteFactReduction next ctx F src dst = some cases) :
-    AddsPlaced next ctx cases := by
-  unfold checkRewriteFactReduction at h
-  split at h
-  · cases h
-  · rename_i slot hslot
-    split at h
-    · rename_i heq
-      cases h
-      -- the fact the copy is made of, in the expansion
-      have hF : Constraint.factInState F slot ∈ ctx.expand := by
-        have hm := List.mem_of_head? hslot
-        obtain ⟨c, hc, hcs⟩ := List.mem_filterMap.mp hm
-        split at hcs
-        · split at hcs
-          · rename_i heqF; cases hcs; subst heqF; exact hc
-          · cases hcs
-        · cases hcs
-      have hsub : ∀ c ∈ ctx, c ∈ Constraint.factInState (F.replaceP src dst) slot :: ctx :=
-        fun _ h => List.mem_cons_of_mem _ h
-      -- every solution of the case makes the two sides of the equation one
-      have hsd : ∀ θ, Unifies θ (Constraint.factInState (F.replaceP src dst) slot :: ctx) →
-          src.eval θ = dst.eval θ := by
-        intro θ hθ
-        simp only [Bool.or_eq_true, List.contains_iff_mem] at heq
-        rcases heq with he | he
-        · exact hθ _ _ (hsub _ he)
-        · exact (hθ _ _ (hsub _ he)).symm
-      -- a premise of a node that every solution makes one with the fact
-      have tied : PremiseOfNode ctx F slot →
-          PremiseOfNode (Constraint.factInState (F.replaceP src dst) slot :: ctx)
-            (F.replaceP src dst) slot := by
-        rintro ⟨n, P, hn, hP, hu⟩
-        refine ⟨n, P, hsub _ hn, hP, fun θ hθ => ?_⟩
-        rw [GFactPattern.replaceP_eval (hsd θ hθ)]
-        exact hu θ (hθ.mono hsub)
-      refine AddsPlaced.case (KeepsQuiet.of_keepsQuiet rfl) (fun G s hm => ?_)
-      rw [List.mem_singleton] at hm
-      cases hm
-      rcases Ctx.mem_expand hF with hF | ⟨u, n, hn, hr⟩ | ⟨u, k, t, l, -, he⟩
-      · rcases hctx F slot hF with ht | hq
-        · exact .inl (tied ht)
-        · refine .inr fun c hc hs => ?_
-          rcases List.mem_cons.mp hc with rfl | hc
-          · rfl
-          · exact hq c hc hs
-      · -- a premise of a node's record
-        obtain rfl := Node.record_timeMetas hr (u := slot) (by simp [Constraint.timeMetas])
-        have hP : F ∈ n.premises := by
-          simp only [Node.record, List.mem_cons, reduceCtorEq, List.mem_append,
-            List.mem_flatMap, List.mem_map, false_or] at hr
-          rcases hr with ⟨G, hG, hm⟩ | ⟨G, -, hm⟩
-          · unfold Node.recordPremise at hm
-            split at hm
-            · simp only [List.mem_cons, Constraint.factInState.injEq, reduceCtorEq,
-                List.not_mem_nil, or_false] at hm
-              obtain ⟨rfl, -⟩ := hm
-              exact hG
-            · simp only [List.mem_cons, Constraint.factInState.injEq, reduceCtorEq,
-                List.not_mem_nil, or_false] at hm
-              obtain ⟨rfl, -⟩ := hm
-              exact hG
-          · cases hm
-        exact .inl (tied ⟨n, F, hn, hP, fun _ _ => rfl⟩)
-      · cases he
     · cases h
 
 /-! ### The reductions that rewrite the context
@@ -2157,21 +1853,18 @@ end Formulas
 
 /-- **Every case of a reduction that does not rewrite the context keeps the facts placed**, over
 a carrier without a table of variants, without a source table, where an instance binds its
-binders to slots the context does not keep quiet or to slots of the formula (`InstanceOK`) and
-the supply bounds the context. -/
+binders to slots the context does not keep quiet or to slots of the formula (`InstanceOK`). -/
 theorem checkReductionFromR_placed (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hv : registry.theory.variants = []) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ht : D.table = []) {next : Supply} {ctx : Ctx Sig}
-    {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hb : next.Bounds ctx)
-    (hctx : FactsPlaced ctx) (hr : r.rewritesCtx = false) (hi : InstanceOK ctx r)
+    {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
+    (hr : r.rewritesCtx = false) (hi : InstanceOK ctx r)
     (h : checkReductionFromR registry refs D next ctx r = some cases) :
     AddsPlaced next ctx cases := by
   have from_ : ∀ {r : Reduction Sig}, r.rewritesCtx = false → InstanceOK ctx r →
       checkReductionFrom registry refs next ctx r = some cases → AddsPlaced next ctx cases := by
     intro r hr hi h
     cases r with
-    | producer F => exact producer_placed registry hb refs h
-    | producerAt F slot => exact producerAt_placed registry hb refs h
     | substitute x t | solveFor l r x t | normalize p q => cases hr
     | defVariants x t =>
         have h' : checkDefVariantsReduction registry next ctx x t = some cases := h
@@ -2191,7 +1884,6 @@ theorem checkReductionFromR_placed (registry : GRuleRegistry Sig) [RegistryEvide
     | openExistsAction φ => exact openExistsAction_placed h
     | decomposeFormula φ => exact decomposeFormula_placed h
     | rewriteObserved A src dst => exact rewriteObserved_placed h
-    | rewriteFact F src dst => exact rewriteFact_placed hctx h
     | decomposeTermEq l r => exact decomposeTermEq_placed registry h
     | openExistsFormula φ => exact openExistsFormula_placed h
     | chainUnique A n chain off => exact chainUnique_placed registry h
@@ -2200,8 +1892,6 @@ theorem checkReductionFromR_placed (registry : GRuleRegistry Sig) [RegistryEvide
     | splitAtoms l r => exact splitAtoms_placed registry h
     | instantiate φ σ ρ => exact instantiate_placed registry hi h
     | openExistsMsg φ => exact openExistsMsg_placed h
-    | kuLog t s => exact kuLog_placed registry h
-    | kuFact t j => exact kuFact_placed registry hb h
     | splitNotBefore i j => exact splitNotBefore_placed h
     | nodeEq s t => exact nodeEq_placed h
     | solvePremise t l => exact solvePremise_placed registry h
@@ -3530,7 +3220,7 @@ theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
         have hi : InstanceOK l.ctx r :=
           QuietWalk.instanceOK_of_mem_rankedMoves hg hv hmr
         obtain ⟨X, hX, hkq, hp⟩ :=
-          checkReductionFromR_placed registry hv refs D ht hl'.bounds ih hnrw hi hcs c hc
+          checkReductionFromR_placed registry hv refs D ht hnrw hi hcs c hc
         rw [hX]
         exact FactsPlaced.append hl'.bounds ih hkq hp
       · -- the case rewrites the context: a substitution, or a rewriting into a normal form

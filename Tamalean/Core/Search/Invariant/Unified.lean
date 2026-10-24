@@ -165,24 +165,6 @@ theorem inert_kuImplicitAdded (c : Nat) (j : TimeMetaId) :
         true_and]
       exact inert_kuImplicitAdded c j (k + 1) as
 
-theorem inert_materializeFrom (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)), Inert (FactSourceCase.materializeFrom q k Fs)
-  | _, [] => inert_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeFrom, inert_cons, Constraint.isNode_factInState,
-        Constraint.isEdge_factInState, Constraint.isNode_ltIdx, Constraint.isEdge_ltIdx, and_self,
-        true_and]
-      exact inert_materializeFrom q (k + 1) Fs
-
-theorem inert_materializeConcluded (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)), Inert (FactSourceCase.materializeConcluded q k Fs)
-  | _, [] => inert_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeConcluded, inert_cons, Constraint.isNode_conclusionAt,
-        Constraint.isEdge_conclusionAt, Constraint.isNode_ltIdx, Constraint.isEdge_ltIdx, and_self,
-        true_and]
-      exact inert_materializeConcluded q (k + 1) Fs
-
 theorem copyWith_inert {a b : TermMetaId} {c d : Constraint Sig} (h : copyWith a b c = some d) :
     d.isNode = false ∧ d.isEdge = false := by
   unfold copyWith at h
@@ -373,26 +355,6 @@ theorem unifiedIn_withExploit (registry : GRuleRegistry Sig) [RegistryEvidence r
         hsub c (List.mem_append_right _ hc)⟩
   · exact hb
 
-/-- **The constraints a source case adds keep both conjuncts where they stand**: the node of the
-step that builds its fact has its actions next to it (`nodeBody`). -/
-theorem unifiedIn_added {sc : FactSourceCase Sig} {q : TimeMetaId} {k : Nat}
-    (hsub : ∀ c ∈ sc.added q k, c ∈ C) : UnifiedIn C (sc.added q k) := by
-  unfold FactSourceCase.added at hsub ⊢
-  refine unifiedIn_append.mpr ⟨Inert.unifiedIn ?_, ?_⟩
-  · simp only [inert_append, inert_map, Constraint.isNode_eqTerm, Constraint.isEdge_eqTerm,
-      and_self, implies_true, true_and]
-    exact ⟨inert_materializeFrom _ _ _, inert_materializeConcluded _ _ _⟩
-  · have hsub' : ∀ c ∈ FactSourceCase.materializeBuilt q
-        (k + sc.ingredientFacts.length + sc.concluded.length) sc.built, c ∈ C :=
-      fun c hc => hsub c (List.mem_append_right _ hc)
-    cases hb : sc.built with
-    | none => simp [FactSourceCase.materializeBuilt]
-    | some n =>
-        rw [hb] at hsub'
-        simp only [FactSourceCase.materializeBuilt] at hsub' ⊢
-        exact unifiedIn_append.mpr ⟨unifiedIn_nodeBody fun c hc =>
-          hsub' c (List.mem_append_left _ hc), Inert.unifiedIn (by simp)⟩
-
 /-- What a body has, its exploitation has. -/
 theorem mem_withExploit_of_mem (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {body : Ctx Sig} {base : Nat} {c : Constraint Sig} (h : c ∈ body) :
@@ -401,33 +363,6 @@ theorem mem_withExploit_of_mem (registry : GRuleRegistry Sig) [RegistryEvidence 
   split
   · exact List.mem_append_left _ h
   · exact h
-
-/-- **The constraints a source case adds, as the checker adds them, keep both conjuncts where
-they stand** (`FactSourceCase.checked`): the node of the step that builds its fact has its actions
-next to it, and so do the nodes the exploitation of its premises adds. -/
-theorem unifiedIn_checked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {sc : FactSourceCase Sig} {q : TimeMetaId} {k : Nat}
-    (hsub : ∀ c ∈ sc.checked registry q k, c ∈ C) :
-    UnifiedIn C (sc.checked registry q k) := by
-  simp only [FactSourceCase.checked] at hsub ⊢
-  refine unifiedIn_append.mpr ⟨Inert.unifiedIn fun c hc => ?_, unifiedIn_withExploit registry ?_
-    fun c hc => hsub c (List.mem_append_right _ hc)⟩
-  · simp only [List.mem_append, List.mem_map] at hc
-    rcases hc with (⟨e, -, rfl⟩ | hc) | hc
-    · simp [Constraint.eqTerm, Constraint.isNode, Constraint.isEdge]
-    · exact inert_materializeFrom _ _ _ c
-        (FactSourceCase.mem_materializeFrom_of_mem_materializeKept hc)
-    · exact inert_materializeConcluded _ _ _ c hc
-  · have hsub' : ∀ c ∈ FactSourceCase.materializeBuilt q
-        (k + sc.ingredientFacts.length + sc.concluded.length) sc.built, c ∈ C :=
-      fun c hc => hsub c (List.mem_append_right _ (mem_withExploit_of_mem registry hc))
-    cases hb : sc.built with
-    | none => simp [FactSourceCase.materializeBuilt]
-    | some n =>
-        rw [hb] at hsub'
-        simp only [FactSourceCase.materializeBuilt] at hsub' ⊢
-        exact unifiedIn_append.mpr ⟨unifiedIn_nodeBody fun c hc =>
-          hsub' c (List.mem_append_left _ hc), Inert.unifiedIn (by simp)⟩
 
 /-- A deconstruction rule logs no action. -/
 theorem actions_of_isDeconstruction {r : GProtocolRule Sig} (h : r.isDeconstruction = true) :
@@ -518,20 +453,6 @@ theorem openExistsMsg_inert {φ : NNFFormula Sig}
     unfold sortConditions
     split <;> simp)
 
-theorem kuLog_inert [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) : AddsInert ctx cases := by
-  unfold checkKuLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsInert.case (by simp)
-
-theorem kuFact_inert [RegistryEvidence registry] {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : checkKuFactReduction registry next ctx t j = some cases) : AddsInert ctx cases := by
-  unfold checkKuFactReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsInert.case (by simp)
-
 theorem openExistsAction_inert {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsInert ctx cases := by
   unfold checkOpenExistsAction at h
@@ -550,13 +471,6 @@ theorem decomposeFormula_inert {φ : NNFFormula Sig}
 theorem rewriteObserved_inert {A : GActionPattern Sig} {src dst : Sig.GTermPattern}
     (h : checkRewriteObservedReduction next ctx A src dst = some cases) : AddsInert ctx cases := by
   unfold checkRewriteObservedReduction at h
-  repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsInert.case (by simp)
-
-theorem rewriteFact_inert {F : GFactPattern Sig} {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) : AddsInert ctx cases := by
-  unfold checkRewriteFactReduction at h
   repeat' split at h
   all_goals (try cases h)
   all_goals exact AddsInert.case (by simp)
@@ -668,50 +582,6 @@ theorem actionOriginBranches_unified [RegistryEvidence registry] (A : GActionPat
   · cases hap
   · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hap
     exact ⟨_, rfl, unifiedIn_ruleBody registry fun c hc => List.mem_append_left _ hc⟩
-
-theorem producerBranches_unified [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsUnified ctx (producerBranches registry refs next ctx F slot) := fun c hc => by
-  simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
-  obtain ⟨lr, -, fp, -, hfp⟩ := hc
-  split at hfp
-  · cases hfp
-  · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
-    refine ⟨_, rfl, unifiedIn_cons.mpr ⟨Inert.unifiedIn (by simp), ?_⟩⟩
-    exact unifiedIn_ruleBody registry fun c hc =>
-      List.mem_append_left _ (List.mem_cons_of_mem _ hc)
-
-theorem producerCases_unified [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsUnified ctx (producerCases registry refs next ctx F slot) := by
-  unfold producerCases
-  split
-  · split
-    · intro c hc
-      simp only [refinedSourceBranches, List.mem_map] at hc
-      obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, unifiedIn_checked registry fun c hc => List.mem_append_left _ hc⟩
-    · exact producerBranches_unified registry refs F slot
-  · exact producerBranches_unified registry refs F slot
-
-theorem producer_unified [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {F : GFactPattern Sig} (h : checkProducerReduction registry refs next ctx F = some cases) :
-    AddsUnified ctx cases := by
-  unfold checkProducerReduction at h
-  split at h
-  · cases h
-    exact producerCases_unified registry refs F _
-  · cases h
-
-theorem producerAt_unified [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {F : GFactPattern Sig} {slot : TimeMetaId}
-    (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    AddsUnified ctx cases := by
-  unfold checkProducerAtReduction at h
-  split at h
-  · cases h
-    exact producerCases_unified registry refs F _
-  · cases h
 
 theorem solveAction_unified [RegistryEvidence registry] {s : TimeMetaId} {A : GActionPattern Sig}
     (h : checkSolveActionReduction registry next ctx s A = some cases) :
@@ -1421,8 +1291,6 @@ theorem checkReductionFrom_unified (registry : GRuleRegistry Sig) [RegistryEvide
     (hctx : UnifiedIn ctx ctx) (hr : r.dataConstructorOnly = true)
     (h : checkReductionFrom registry refs next ctx r = some cases) : CasesUnified cases := by
   cases r with
-  | producer F => exact (producer_unified registry refs h).cases hctx
-  | producerAt F slot => exact (producerAt_unified registry refs h).cases hctx
   | substitute x t => exact substitute_unified registry hctx h
   | solveFor l r x t =>
       have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
@@ -1447,7 +1315,6 @@ theorem checkReductionFrom_unified (registry : GRuleRegistry Sig) [RegistryEvide
   | openExistsAction φ => exact (openExistsAction_inert h).unified.cases hctx
   | decomposeFormula φ => exact (decomposeFormula_inert h).unified.cases hctx
   | rewriteObserved A src dst => exact (rewriteObserved_inert h).unified.cases hctx
-  | rewriteFact F src dst => exact (rewriteFact_inert h).unified.cases hctx
   | decomposeTermEq l r => exact (decomposeTermEq_inert registry h).unified.cases hctx
   | openExistsFormula φ => exact (openExistsFormula_inert h).unified.cases hctx
   | chainUnique A n chain off => exact (chainUnique_inert registry h).unified.cases hctx
@@ -1456,8 +1323,6 @@ theorem checkReductionFrom_unified (registry : GRuleRegistry Sig) [RegistryEvide
   | splitAtoms l r => exact (splitAtoms_inert registry h).unified.cases hctx
   | instantiate φ σ ρ => exact (instantiate_inert registry h).unified.cases hctx
   | openExistsMsg φ => exact (openExistsMsg_inert h).unified.cases hctx
-  | kuLog t s => exact (kuLog_inert registry h).unified.cases hctx
-  | kuFact t j => exact (kuFact_inert registry h).unified.cases hctx
   | splitNotBefore i j => exact (splitNotBefore_inert h).unified.cases hctx
   | nodeEq s t => exact (nodeEq_inert h).unified.cases hctx
   | solvePremise t l => exact (solvePremise_unified registry h).cases hctx

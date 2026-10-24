@@ -7,11 +7,9 @@ import Tamalean.Core.Proof.Derivations.DerivationSound
 The solved check recovers an open leaf's certificate from its path (`SolvedForm.certificate`):
 the source case each chase took, which it finds by replaying the step (`annotationOf`), and
 `leafFailure` is an error where a step does not replay.  Every move the search takes is checked,
-with the cases the search's pruning leaves (`mem_acceptedMoves_pruned`); where the move takes a
-source case (`producer`, `producerAt`), the annotated branches are the checker's
-(`annotatedBranches_ctx`), so the ones the replay keeps are the move's cases, and the step's is
-among them (`annotationOf_ok_of_accepted`), the one the search gives the case
-(`annotationOf_eq_caseExplanation`).  So the path of every leaf the search reaches replays
+with the cases the search's pruning leaves (`mem_acceptedMoves_pruned`); no move takes a source
+case (`annotatedBranches`), so every step replays (`annotationOf_ok_of_accepted`), into the
+explanation the search gives the case, none (`annotationOf_eq_caseExplanation`).  So the path of every leaf the search reaches replays
 (`SearchReachable.pathReplays`), and the check recovers its certificate
 (`SearchReachable.certificate`), which is the one the leaf's bookkeeping records
 (`SearchReachable.certificate_eq`): the search reads a leaf with the certificate the check
@@ -92,15 +90,12 @@ theorem pathReplays_append_singleton {registry : GRuleRegistry Sig}
       | cons s' p => exact hs
 
 /-- **A step of a path the search takes replays**, into the explanation the search gives the case
-(`caseExplanation`): its move is one `acceptedMoves` offers, whose cases are the checker's pruned
-cases (`mem_acceptedMoves_pruned`); where the move takes a source case (`producer`,
-`producerAt`), the annotated branches are the checker's (`annotatedBranches_ctx`), so the ones the
-replay keeps are the move's cases, and the step's is among them, the context it leads to. -/
+(`caseExplanation`): no move takes a source case (`annotatedBranches`). -/
 theorem annotationOf_eq_caseExplanation {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     {k n : Nat} {c : Supply × Ctx Sig}
-    (hm : (r, cases) ∈ acceptedMoves registry refs D ctx memo next) (hk : cases[k]? = some c) :
+    (_hm : (r, cases) ∈ acceptedMoves registry refs D ctx memo next) (_hk : cases[k]? = some c) :
     annotationOf registry refs ⟨next, ctx, r, k, n⟩ c.2 =
       .ok (caseExplanation registry refs next ctx r k) := by
   unfold annotationOf caseExplanation caseExplanations
@@ -108,28 +103,8 @@ theorem annotationOf_eq_caseExplanation {registry : GRuleRegistry Sig}
   split
   · rfl
   · rename_i brs hb
-    -- the move takes a source case: its cases are `prunedCases'`, which the checker over the
-    -- traces the criteria keep sends there
-    have hp : prunedCases registry refs next ctx r = some cases := by
-      have := mem_acceptedMoves_pruned hm
-      cases r <;> simp only [annotatedBranches, reduceCtorEq] at hb <;> exact this
-    obtain ⟨full, hfull, rfl⟩ := Option.map_eq_some_iff.mp hp
-    have hctx := annotatedBranches_ctx registry refs next ctx r brs hb
-    rw [hfull, Option.map_some, Option.some.injEq] at hctx
-    have hkept : (brs.filter fun br => !prunedCase registry br.2).map (·.2) =
-        (full.filter fun br => !prunedCase registry br.2).map (·.2) := by
-      have h1 := map_snd_filter (fun x => !prunedCase registry x) brs
-      have h2 := map_snd_filter (fun x => !prunedCase registry x) full
-      rw [h1, h2, ← hctx]
-      rfl
-    have hk' : ((brs.filter fun br => !prunedCase registry br.2).map (·.2))[k]? = some c.2 := by
-      rw [hkept, List.getElem?_map, hk]
-      rfl
-    rw [List.getElem?_map] at hk'
-    obtain ⟨⟨a, c'⟩, hac, hc'⟩ := Option.map_eq_some_iff.mp hk'
-    cases hc'
-    rw [hac]
-    simp [List.getElem?_map, hac]
+    -- no move takes a source case
+    simp [annotatedBranches] at hb
 
 /-- **A step of a path the search takes replays** (`annotationOf_eq_caseExplanation`). -/
 theorem annotationOf_ok_of_accepted {registry : GRuleRegistry Sig}
@@ -198,43 +173,15 @@ theorem Explanation.after_derivation (e : Explanation Sig) (later : List (PathSt
 /-- **An explanation a step of a path adds records a derivation**, where the model's sources are
 exact: it is a case of a refinement of the source set the query resolves to. -/
 theorem annotationOf_derivation {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} [hx : ExactSources refs] {st : PathStep Sig}
+    {refs : List (SourceRefinement registry)} [ExactSources refs] {st : PathStep Sig}
     {child : Ctx Sig} {e : Explanation Sig}
     (h : annotationOf registry refs st child = .ok (some e)) : e.case.derivation.isSome = true := by
   unfold annotationOf at h
   split at h
   · cases h
   rename_i brs hb
-  have hmem : ∀ br ∈ brs, br.1.case.derivation.isSome = true := by
-    have hcases : ∀ (next : Supply) (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId),
-        explainedCases registry refs next ctx F slot = some brs →
-        ∀ br ∈ brs, br.1.case.derivation.isSome = true := by
-      intro next ctx F slot hc br hbr
-      unfold explainedCases at hc
-      split at hc
-      · rename_i refined hr
-        obtain ⟨cases, hcs, rfl⟩ := Option.map_eq_some_iff.mp hc
-        simp only [refinedSourceBranchesA, List.mem_map] at hbr
-        obtain ⟨c, hc, rfl⟩ := hbr
-        have hex := GRuleRegistry.resolveSources_exact registry hx.exact F refined (by rw [hr]; rfl)
-        obtain ⟨d, hd, -⟩ := hex next _ cases hcs c hc
-        simp [hd]
-      · cases hc
-    cases hst : st.move <;> rw [hst] at hb <;> simp only [annotatedBranches, reduceCtorEq] at hb
-    · split at hb
-      · exact hcases _ _ _ _ hb
-      · cases hb
-    · split at hb
-      · exact hcases _ _ _ _ hb
-      · cases hb
-  dsimp only at h
-  split at h
-  · rename_i a c' hk
-    split at h
-    · cases h
-      exact hmem _ (List.mem_of_mem_filter (List.mem_of_getElem? hk))
-    · cases h
-  · cases h
+  -- no move takes a source case
+  simp [annotatedBranches] at hb
 
 /-- **Every explanation of a certificate records a derivation**, where the model's sources are
 exact (`ExactSources`): the explanations are those of the path's steps, each a case of a

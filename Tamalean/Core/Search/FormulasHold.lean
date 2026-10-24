@@ -47,9 +47,9 @@ tests first, and what the construction's state carries, except for the formulas 
   the instance's slot or value (`NNFFormula.evalT_subst`), with the value's sort from the sort
   conditions the opening adds.
 
-* **Statements that no step lies between two slots** (`Constraint.adjacent`, which `kuFact`
-  adds) hold: the construction records a time point for the second slot's class only where the
-  first's has one, at most one before it (`SolvedBuilt.adjacent`).
+* **Statements that no step lies between two slots** (`Constraint.adjacent`) hold: the
+  construction records a time point for the second slot's class only where the first's has one,
+  at most one before it (`SolvedBuilt.adjacent`).
 
 **What is left**: the seeded lemmas, which the check exempts, and the other universals, which the
 check finds saturated.  The statement takes the two as hypotheses (`SolvedBuilt.evalT_formulas`),

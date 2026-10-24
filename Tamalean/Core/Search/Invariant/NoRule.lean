@@ -212,45 +212,6 @@ theorem noRule_coerceAtSlot (registry : GRuleRegistry Sig) (heads : List (Sig.Fu
   unfold coerceAtSlot
   split <;> simp
 
-/-- The ingredient facts of a source case are no steps recorded loosely. -/
-theorem noRule_materializeFrom (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)), NoRule (FactSourceCase.materializeFrom q k Fs)
-  | _, [] => noRule_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeFrom, noRule_cons, Constraint.isRuleAt_factInState,
-        Constraint.isRuleAt_ltIdx, true_and]
-      exact noRule_materializeFrom q (k + 1) Fs
-
-/-- The conclusions a source case records are no steps recorded loosely. -/
-theorem noRule_materializeConcluded (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      NoRule (FactSourceCase.materializeConcluded q k Fs)
-  | _, [] => noRule_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeConcluded, noRule_cons,
-        Constraint.isRuleAt_conclusionAt, Constraint.isRuleAt_ltIdx, true_and]
-      exact noRule_materializeConcluded q (k + 1) Fs
-
-/-- **A source case records no step loosely**: the step that builds its fact is a node, with its
-side conditions and actions (`FactSourceCase.materializeBuilt`, `nodeBody`), as a reduction adds
-a step; the rest of what it adds are facts in a state, recorded conclusions and formulas. -/
-theorem _root_.Tamalean.Core.FactSourceCase.noRule_added (sc : FactSourceCase Sig)
-    (q : TimeMetaId) (k : Nat) : NoRule (sc.added q k) := by
-  simp only [FactSourceCase.added, noRule_append, noRule_map, Constraint.isRuleAt_eqTerm,
-    implies_true, true_and]
-  refine ⟨⟨noRule_materializeFrom _ _ _, noRule_materializeConcluded _ _ _⟩, ?_⟩
-  cases sc.built with
-  | none => exact noRule_nil
-  | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
-
-/-- **A source case, as the checker adds it, records no step loosely**: its materialization, and
-the exploitation of its building step's premises (`FactSourceCase.checked`). -/
-theorem _root_.Tamalean.Core.FactSourceCase.noRule_checked (registry : GRuleRegistry Sig)
-    [RegistryEvidence registry] (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) :
-    NoRule (sc.checked registry q k) :=
-  FactSourceCase.forall_checked registry (sc.noRule_added q k) fun s nd _ =>
-    noRule_exploitPremises registry nd s _
-
 /-! ## The rules the cases of a reduction record loosely -/
 
 /-- **Every case puts constraints in front of the context, none of them a step's rule**: the
@@ -344,17 +305,6 @@ theorem nodeActionBranches_adds (n : Node Sig) (A : GActionPattern Sig) :
   · obtain ⟨eqs, -, rfl⟩ := Option.map_eq_some_iff.mp ha
     exact ⟨_, rfl, by simp⟩
 
-theorem producerBranches_adds [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsNoRule ctx (producerBranches registry refs next ctx F slot) := fun c hc => by
-  simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
-  obtain ⟨lr, -, fp, -, hfp⟩ := hc
-  split at hfp
-  · cases hfp
-  · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
-    exact ⟨_, rfl, noRule_cons.mpr ⟨rfl, noRule_withExploit _ (noRule_unifiedRuleBody _ _ _ _)
-      _⟩⟩
-
 theorem solvePremiseBranches_adds [RegistryEvidence registry] (P : GFactPattern Sig)
     (t : TimeMetaId) (l : Nat) :
     AddsNoRule ctx (solvePremiseBranches registry next ctx P t l) := fun c hc => by
@@ -365,19 +315,6 @@ theorem solvePremiseBranches_adds [RegistryEvidence registry] (P : GFactPattern 
   · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
     exact ⟨_, rfl, noRule_cons.mpr ⟨rfl, noRule_withExploit _ (noRule_unifiedRuleBody _ _ _ _)
       _⟩⟩
-
-theorem producerCases_adds [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsNoRule ctx (producerCases registry refs next ctx F slot) := by
-  unfold producerCases
-  split
-  · split
-    · intro c hc
-      simp only [refinedSourceBranches, List.mem_map] at hc
-      obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, FactSourceCase.noRule_checked registry _ _ _⟩
-    · exact producerBranches_adds registry refs F slot
-  · exact producerBranches_adds registry refs F slot
 
 theorem freshUnique_adds [RegistryEvidence registry] {n : Sig.GTermPattern}
     (h : checkFreshUniqueReduction registry next ctx n = some cases) : AddsNoRule ctx cases := by
@@ -439,39 +376,6 @@ theorem openExistsMsg_adds {φ : NNFFormula Sig}
     unfold sortConditions
     split <;> simp)
 
-theorem kuLog_adds [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) : AddsNoRule ctx cases := by
-  unfold checkKuLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoRule.case (by simp)
-
-theorem kuFact_adds [RegistryEvidence registry] {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : checkKuFactReduction registry next ctx t j = some cases) : AddsNoRule ctx cases := by
-  unfold checkKuFactReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoRule.case (by simp)
-
-theorem producer_adds [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) : AddsNoRule ctx cases := by
-  unfold checkProducerReduction at h
-  split at h
-  · cases h
-    exact producerCases_adds registry refs F _
-  · cases h
-
-theorem producerAt_adds [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {F : GFactPattern Sig} {slot : TimeMetaId}
-    (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    AddsNoRule ctx cases := by
-  unfold checkProducerAtReduction at h
-  split at h
-  · cases h
-    exact producerCases_adds registry refs F _
-  · cases h
-
 theorem openExistsAction_adds {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsNoRule ctx cases := by
   unfold checkOpenExistsAction at h
@@ -491,13 +395,6 @@ theorem rewriteObserved_adds {A : GActionPattern Sig} {src dst : Sig.GTermPatter
     (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
     AddsNoRule ctx cases := by
   unfold checkRewriteObservedReduction at h
-  repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsNoRule.case (by simp)
-
-theorem rewriteFact_adds {F : GFactPattern Sig} {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) : AddsNoRule ctx cases := by
-  unfold checkRewriteFactReduction at h
   repeat' split at h
   all_goals (try cases h)
   all_goals exact AddsNoRule.case (by simp)
@@ -758,8 +655,6 @@ theorem checkReductionFrom_rulesKept (registry : GRuleRegistry Sig) [RegistryEvi
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (h : checkReductionFrom registry refs next ctx r = some cases) : RulesKept ctx cases := by
   cases r with
-  | producer F => exact RulesKept.of_adds (producer_adds registry refs h)
-  | producerAt F slot => exact RulesKept.of_adds (producerAt_adds registry refs h)
   | substitute x t => exact substitute_rulesKept registry h
   | solveFor l r x t => exact solveFor_rulesKept registry h
   | defVariants x t => exact defVariants_rulesKept registry h
@@ -771,7 +666,6 @@ theorem checkReductionFrom_rulesKept (registry : GRuleRegistry Sig) [RegistryEvi
   | openExistsAction φ => exact RulesKept.of_adds (openExistsAction_adds h)
   | decomposeFormula φ => exact RulesKept.of_adds (decomposeFormula_adds h)
   | rewriteObserved A src dst => exact RulesKept.of_adds (rewriteObserved_adds h)
-  | rewriteFact F src dst => exact RulesKept.of_adds (rewriteFact_adds h)
   | decomposeTermEq l r => exact RulesKept.of_adds (decomposeTermEq_adds registry h)
   | openExistsFormula φ => exact RulesKept.of_adds (openExistsFormula_adds h)
   | chainUnique A n chain off => exact RulesKept.of_adds (chainUnique_adds registry h)
@@ -780,8 +674,6 @@ theorem checkReductionFrom_rulesKept (registry : GRuleRegistry Sig) [RegistryEvi
   | splitAtoms l r => exact RulesKept.of_adds (splitAtoms_adds registry h)
   | instantiate φ σ ρ => exact RulesKept.of_adds (instantiate_adds registry h)
   | openExistsMsg φ => exact RulesKept.of_adds (openExistsMsg_adds h)
-  | kuLog t s => exact RulesKept.of_adds (kuLog_adds registry h)
-  | kuFact t j => exact RulesKept.of_adds (kuFact_adds registry h)
   | splitNotBefore i j => exact RulesKept.of_adds (splitNotBefore_adds h)
   | nodeEq s t => exact RulesKept.of_adds (nodeEq_adds h)
   | solvePremise t l => exact RulesKept.of_adds (solvePremise_adds registry h)

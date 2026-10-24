@@ -15,9 +15,8 @@ quantifier (`decidesB_subst`, `EvalGuardSim.lean`); a substitution of a definiti
 capture-checked too (`Checker.substFormula`); a rewriting (`normalize`), in a context without
 destructors over a structural carrier, rewrites a pattern into one of the same encoding, with
 paths to the same variables (`argwisePath?_isSome_of_encode_eq`); the cases of a source table
-rename its leaves' formulas, capture-free; the one universal a reduction makes up is the
-statement that no step lies between a slot of the context and a new one (`kuFact`); and every
-other constraint a reduction adds is an atom or no formula.  So every formula of a context the
+rename its leaves' formulas, capture-free; and every other constraint a reduction adds is an atom
+or no formula.  So every formula of a context the
 checker reaches from a seed whose formulas are decided is decided (`Reached.decidedFormulas`),
 where the source table's leaves are so too.
 
@@ -257,12 +256,6 @@ theorem instantiateE_decided {registry : GRuleRegistry Sig}
 
 /-! ## The statement that no step lies between two slots -/
 
-/-- **The adjacency statement `kuFact` adds is one the constraint evaluator decides**, where its
-bound slot is neither of the two slots. -/
-theorem adjacent_decOK {j p k : TimeMetaId} (hj : j ≠ k) (hp : p ≠ k) :
-    (Constraint.adjacent j p k : Constraint Sig).decOK T = true := by
-  simp [Constraint.adjacent, Constraint.decOK, Witness.adjacentSlots?, hj, hp]
-
 /-- A capture-free substitution keeps a statement that no step lies between two slots one. -/
 theorem adjacentSlots?_subst_isSome {φ : NNFFormula Sig} {σ : TermMetaId → Sig.GTermPattern}
     {ρ : TimeMetaId → TimeMetaId} (h : (Witness.adjacentSlots? φ).isSome = true)
@@ -337,42 +330,6 @@ theorem decidedIn_coerceAtSlot (registry : GRuleRegistry Sig)
   unfold coerceAtSlot
   split <;> simp
 
-theorem decidedIn_materializeFrom (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      DecidedIn T (FactSourceCase.materializeFrom q k Fs)
-  | _, [] => decidedIn_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeFrom, decidedIn_cons,
-        Constraint.decOK_factInState, Constraint.decOK_ltIdx, true_and]
-      exact decidedIn_materializeFrom q (k + 1) Fs
-
-theorem decidedIn_materializeConcluded (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      DecidedIn T (FactSourceCase.materializeConcluded q k Fs)
-  | _, [] => decidedIn_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeConcluded, decidedIn_cons,
-        Constraint.decOK_conclusionAt, Constraint.decOK_ltIdx, true_and]
-      exact decidedIn_materializeConcluded q (k + 1) Fs
-
-/-- **What a source case adds is decided**: facts in a state, recorded conclusions, equations
-and the node of the step that builds its fact. -/
-theorem decidedIn_added (sc : FactSourceCase Sig)
-    (q : TimeMetaId) (k : Nat) : DecidedIn T (sc.added q k) := by
-  simp only [FactSourceCase.added, decidedIn_append, decidedIn_map,
-    Constraint.decOK_eqTerm, implies_true, true_and]
-  refine ⟨⟨decidedIn_materializeFrom _ _ _, decidedIn_materializeConcluded _ _ _⟩, ?_⟩
-  cases sc.built with
-  | none => exact decidedIn_nil
-  | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
-
-/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
-(`decidedIn_added`), and the exploitation of its building step's premises. -/
-theorem decidedIn_checked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) : DecidedIn T (sc.checked registry q k) :=
-  FactSourceCase.forall_checked registry (decidedIn_added sc q k) fun s nd _ =>
-    decidedIn_exploitPremises registry nd s _
-
 /-! ## Each reduction keeps the formulas decided -/
 
 /-- **Every case puts constraints in front of the context, every formula among them one the
@@ -437,19 +394,6 @@ theorem nodeActionBranches_decided (n : Node Sig) (A : GActionPattern Sig) :
   · obtain ⟨eqs, -, rfl⟩ := Option.map_eq_some_iff.mp ha
     exact ⟨_, rfl, by simp⟩
 
-theorem producerBranches_decided [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry))
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsDecided T ctx (producerBranches registry refs next ctx F slot) := fun c hc => by
-  simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
-  obtain ⟨lr, -, fp, -, hfp⟩ := hc
-  split at hfp
-  · cases hfp
-  · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
-    exact ⟨_, rfl, decidedIn_cons.mpr
-        ⟨rfl, decidedIn_withExploit _ (decidedIn_unifiedRuleBody _ _ _ _)
-      _⟩⟩
-
 theorem solvePremiseBranches_decided [RegistryEvidence registry] (P : GFactPattern Sig)
     (t : TimeMetaId) (l : Nat) :
     AddsDecided T ctx (solvePremiseBranches registry next ctx P t l) := fun c hc => by
@@ -461,19 +405,6 @@ theorem solvePremiseBranches_decided [RegistryEvidence registry] (P : GFactPatte
     exact ⟨_, rfl, decidedIn_cons.mpr
         ⟨rfl, decidedIn_withExploit _ (decidedIn_unifiedRuleBody _ _ _ _)
       _⟩⟩
-
-theorem producerCases_decided [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsDecided T ctx (producerCases registry refs next ctx F slot) := by
-  unfold producerCases
-  split
-  · split
-    · intro c hc
-      simp only [refinedSourceBranches, List.mem_map] at hc
-      obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, decidedIn_checked registry _ _ _⟩
-    · exact producerBranches_decided registry refs F slot
-  · exact producerBranches_decided registry refs F slot
 
 theorem freshUnique_decided [RegistryEvidence registry] {n : Sig.GTermPattern}
     (h : checkFreshUniqueReduction registry next ctx n = some cases) : AddsDecided T ctx cases := by
@@ -560,51 +491,6 @@ theorem openExistsMsg_decided (hctx : DecidedIn T ctx) {φ : NNFFormula Sig}
     · cases h
   · cases h
 
-theorem kuLog_decided [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) : AddsDecided T ctx cases := by
-  unfold checkKuLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsDecided.case (by simp)
-
-theorem kuFact_decided [RegistryEvidence registry] (hnext : next.Bounds ctx)
-    {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : checkKuFactReduction registry next ctx t j = some cases) : AddsDecided T ctx cases := by
-  unfold checkKuFactReduction at h
-  split at h
-  · rename_i hc
-    simp only [Bool.and_eq_true, List.contains_iff_mem] at hc
-    cases h
-    have hj : j.val < next.slot := hnext.slot_lt_expand hc.2 (by
-      simp [Constraint.observed, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
-        FormulaAtom.toTrace, TraceFormula.timeMetas])
-    refine AddsDecided.case (by
-      simp only [decidedIn_cons, decidedIn_nil, and_true, Constraint.decOK_factInState,
-        Constraint.decOK_ltIdx, true_and]
-      exact adjacent_decOK (fun e => by rw [e] at hj; exact absurd hj (by simp))
-        (fun e => by simp [TimeMetaId.mk.injEq] at e))
-  · cases h
-
-theorem producer_decided [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) :
-    AddsDecided T ctx cases := by
-  unfold checkProducerReduction at h
-  split at h
-  · cases h
-    exact producerCases_decided registry refs F _
-  · cases h
-
-theorem producerAt_decided [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {F : GFactPattern Sig} {slot : TimeMetaId}
-    (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    AddsDecided T ctx cases := by
-  unfold checkProducerAtReduction at h
-  split at h
-  · cases h
-    exact producerCases_decided registry refs F _
-  · cases h
-
 theorem openExistsAction_decided {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsDecided T ctx cases := by
   unfold checkOpenExistsAction at h
@@ -642,13 +528,6 @@ theorem rewriteObserved_decided {A : GActionPattern Sig} {src dst : Sig.GTermPat
     (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
     AddsDecided T ctx cases := by
   unfold checkRewriteObservedReduction at h
-  repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsDecided.case (by simp)
-
-theorem rewriteFact_decided {F : GFactPattern Sig} {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) : AddsDecided T ctx cases := by
-  unfold checkRewriteFactReduction at h
   repeat' split at h
   all_goals (try cases h)
   all_goals exact AddsDecided.case (by simp)
@@ -956,11 +835,9 @@ theorem checkReductionFrom_decided (registry : GRuleRegistry Sig) [RegistryEvide
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (refs : List (SourceRefinement registry)) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx) (hctx : DecidedIn T ctx)
-    (hr : r.dataConstructorOnly = true) (hnext : next.Bounds ctx)
+    (hr : r.dataConstructorOnly = true) (_hnext : next.Bounds ctx)
     (h : checkReductionFrom registry refs next ctx r = some cases) : CasesDecided T cases := by
   cases r with
-  | producer F => exact (producer_decided registry refs h).cases hctx
-  | producerAt F slot => exact (producerAt_decided registry refs h).cases hctx
   | substitute x t => exact substitute_decided registry hctx h
   | solveFor l r x t => exact solveFor_decided registry hctx h
   | defVariants x t =>
@@ -982,7 +859,6 @@ theorem checkReductionFrom_decided (registry : GRuleRegistry Sig) [RegistryEvide
   | openExistsAction φ => exact (openExistsAction_decided h).cases hctx
   | decomposeFormula φ => exact (decomposeFormula_decided hctx h).cases hctx
   | rewriteObserved A src dst => exact (rewriteObserved_decided h).cases hctx
-  | rewriteFact F src dst => exact (rewriteFact_decided h).cases hctx
   | decomposeTermEq l r => exact (decomposeTermEq_decided registry h).cases hctx
   | openExistsFormula φ => exact (openExistsFormula_decided hctx h).cases hctx
   | chainUnique A n chain off => exact (chainUnique_decided registry h).cases hctx
@@ -991,8 +867,6 @@ theorem checkReductionFrom_decided (registry : GRuleRegistry Sig) [RegistryEvide
   | splitAtoms l r => exact (splitAtoms_decided registry h).cases hctx
   | instantiate φ σ ρ => exact (instantiate_decided registry hctx h).cases hctx
   | openExistsMsg φ => exact (openExistsMsg_decided hctx h).cases hctx
-  | kuLog t s => exact (kuLog_decided registry h).cases hctx
-  | kuFact t j => exact (kuFact_decided registry hnext h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_decided h).cases hctx
   | nodeEq s t => exact (nodeEq_decided h).cases hctx
   | solvePremise t l => exact (solvePremise_decided registry h).cases hctx
@@ -1045,8 +919,7 @@ theorem checkReductionFromR_decided (registry : GRuleRegistry Sig) [RegistryEvid
 evaluator, or the constraint evaluator by the shape of a statement that no step lies between two
 slots.  Over a structural carrier without a table of variants, from a seed whose formulas are
 decided and a source table whose leaves' are, given that no context the checker reaches applies
-a destructor (`Reached.noDestructor`).  Every reduction `Reached` follows is taken from a supply
-that bounds its context, so the slot `kuFact` binds is new. -/
+a destructor (`Reached.noDestructor`). -/
 theorem Reached.decidedFormulas {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {table : List (SourceEntry Sig)}
