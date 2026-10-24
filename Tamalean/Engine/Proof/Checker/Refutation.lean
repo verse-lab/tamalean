@@ -27,16 +27,13 @@ and a single term/time valuation realises an entire branch context.
 
 Each reduction is one of the **already-verified primitives**, read as: given some
 hypotheses, produce a finite disjunction of refined hypothesis-sets.
-* `producer F`     — `Sources.producer`: a reachable `F` was concluded by an
-  earlier step firing one of `(resolveSources … F).rules`; case-split over them,
-  surfacing rule identity, substituted side conditions, actions, and prior-state
-  premises, which are exploited at once (`withExploit`: a `KU` premise logged before the
-  step, an `In` premise with its `isend` step, an `Fr` premise with its `fr` step).
-  `Fr` premises additionally receive their linear `frPremise` view.
-  A selected `Sources` value may instead provide checked AND-OR source cases.
-  The rule's conclusion is unified with `F` (`unifyFact`, `NodeBinding.lean`): its
-  parameters that face a part of `F` are bound to it, and the equations the unification
-  keeps are constraints of the case.  The producer is ordered before the consumer.
+* `solvePremise t l` — Tamarin's `solvePremise`: premise `l` of the node at `t` was concluded by
+  an earlier step, one case per rule and conclusion that can be it, with the edge between them.
+  The rule's conclusion is unified with the premise (`unifyFact`, `NodeBinding.lean`): its
+  parameters that face a part of the premise are bound to it, and the equations the unification
+  keeps are constraints of the case.  The node's premises are exploited at once (`withExploit`:
+  a `KU` premise logged before the step, an `In` premise with its `isend` step, an `Fr` premise
+  with its `fr` step).
 * `solveAction s A` — Tamarin's `solveAction`, from `actionAtIdx_origin`: `A@i` was emitted by
   step `i`.  At a slot without a node, the step is one of a rule that can log `A`; at a node, the
   action is one of the node's.
@@ -45,12 +42,9 @@ hypotheses, produce a finite disjunction of refined hypothesis-sets.
   two steps of `fr` that generate `n` (trace validity, `GDetailedTrace.FreshUnique`).
 * *(extensible: add a constructor + its replay-dispatch, no framework change.)*
 
-The generic message-deduction rule-out lemmas already exist. Producer evidence
-supports ordinary backward recursion; the remaining local gap is ordering.
-Arbitrary KD destructor wrapping uses the
-well-founded kernel in `CyclicCover`; a protocol may package a proved transitive
-analysis as a `Sources.refined` AND-OR case split instead of emitting an
-unbounded plan tree.
+The generic message-deduction rule-out lemmas already exist.  A protocol may package a proved
+transitive analysis as a graph source (`GraphSource`), whose cases the checker reads at
+`solveAction` and `solvePremise`, instead of emitting an unbounded plan tree.
 
 ## Closer (verified) — "the accumulated hypotheses are inconsistent ⟹ `False`"
 
@@ -106,15 +100,15 @@ entirely Phase B's.
 ## How the supported properties map
 
 * **Reachability** `A@i ⟹ Ex #j. C@j`: negate to `A@i ∧ ∀j ¬C@j`; reduce `A`
-  backward (origination/`producer`) until a step emits `C`, then a leaf
+  backward (`solveAction`, `solvePremise`) until a step emits `C`, then a leaf
   contradicts `∀j ¬C@j`.
 * **Collision** `A@i & B@j ⟹ #i = #j`: negate to `… ∧ #i ≠ #j`; `solveAction` on `A`
   and `B` (two steps taking `Fr n`), `freshUnique n` adds `#i = #j`, then `contra` closes it
-  against `#i ≠ #j`.  The depth-`k` lineage is iterated `producer` reductions
+  against `#i ≠ #j`.  The depth-`k` lineage is iterated `solvePremise` reductions
   before the `freshUnique`.
 * **Secrecy** `Secret(s)@i ⟹ ¬K(s) | Reveal`: negate, open the positive
-  knowledge witness, and solve `K(s)`: its sending step takes `KU(s)`. A checked
-  refined source can collapse the transitive KU/KD chase into finite fact cases;
+  knowledge witness, and solve `K(s)`: its sending step takes `KU(s)`.  A certified
+  graph source can collapse the transitive KU/KD chase into finite cases;
   the remaining ordinary plan reductions then establish and contradict the
   negated escape.
 
@@ -136,8 +130,6 @@ inductive Closer where
 /-- A reduction: refines the hypotheses by a verified primitive, yielding a finite
 list of cases (each a refined hypothesis-set).  Extensible. -/
 inductive Reduction (Sig : GProtocolSignature) where
-  /-- `Sources.producer` on a reachable fact `F`: case-split over its source rules. -/
-  | producer (F : GFactPattern Sig)
   /-- `fresh_consumed_unique` on `Fr nPat`: the two steps consuming `Fr nPat`
   coincide — *adds* the index equality `#i = #j` to the context.  The `contra`
   closer then refutes it against `#i ≠ #j`.  The steps of `fr` that generate `nPat`, which log
@@ -154,10 +146,6 @@ inductive Reduction (Sig : GProtocolSignature) where
   /-- Rewrite an observed action along a context equation `eqTerm src dst`
   (either orientation): adds the observation with `src` replaced by `dst`. -/
   | rewriteObserved (A : GActionPattern Sig) (src dst : Sig.GTermPattern)
-  /-- Rewrite a reachable fact along a context equation `eqTerm src dst`
-  (either orientation): adds the equivalent normalized fact query with `src`
-  replaced by `dst`, at the same state slot. -/
-  | rewriteFact (F : GFactPattern Sig) (src dst : Sig.GTermPattern)
   /-- Decompose one context equation between two same-headed function
   applications into their per-argument equations.  When a side of the equation is no
   application as the context records it, the sides are read after the context's definitions are
@@ -197,14 +185,6 @@ inductive Reduction (Sig : GProtocolSignature) where
   adds `ψ[x := ?k]`, and `?k`'s sort as a side condition when it is fresh or public.  Goals
   never produce one; the conclusions of instantiated lemmas do (Tamarin's `S_∃`). -/
   | openExistsMsg (φ : NNFFormula Sig)
-  /-- The context's reachable `KU t` at `#s` was logged as the action `KU t` at a fresh slot
-  before `#s`: every rule concluding `KU p` logs `KU p` (`RegistryEvidence.kuLogged`).  Tamarin's
-  rule turning a `KU` premise into a `KU` action; a lemma's `KU` guard matches against it. -/
-  | kuLog (t : Sig.GTermPattern) (s : TimeMetaId)
-  /-- The context's logged `KU t` at `#j` is reachable at a fresh slot after `#j`: every rule
-  logging `KU p` concludes it (`RegistryEvidence.kuConcluded`).  Tamarin solves a `KU` action
-  like a `KU` premise, through its sources. -/
-  | kuFact (t : Sig.GTermPattern) (j : TimeMetaId)
   /-- **Eager splitting of a transparent constructor application**: the context's logged
   `KU (f(a₁, …, aₙ))` at `#j` had each `KU aₖ` logged at a fresh slot before `#j`.  Tamarin's
   `insertAction` (`Theory/Constraint/Solver/Reduction.hs`) adds these actions as soon as a `KU`
@@ -241,12 +221,6 @@ inductive Reduction (Sig : GProtocolSignature) where
   checker over every trace rejects it, and the checker over non-redundant traces accepts it when
   the criteria's evidence enables it (`ReductionEvidence.kdBeforeKu`). -/
   | kdBeforeKu (t : Sig.GTermPattern) (i j : TimeMetaId)
-  /-- `Sources.producer` on the fact `F` in the state at `slot`: like `producer`, for the
-  occurrence `factInState F slot` of the context.  `producer F` always takes the frontmost
-  occurrence of `F`; this reaches any other, a second premise of one pattern at another step,
-  say.  Tamarin solves every premise of every node as a goal of its own (`PremiseG`,
-  `solvePremise` in `Theory/Constraint/Solver/Goals.hs`). -/
-  | producerAt (F : GFactPattern Sig) (slot : TimeMetaId)
   /-- **Case split on a negated ordering** `¬(#i < #j)` of the context: `#i = #j`, or `#j < #i`.
   Tamarin's constraint rule `S_{¬,⋖}` (`insertFormula`, `Reduction.hs`), which replaces the
   negated atom by the disjunction of the two. -/
