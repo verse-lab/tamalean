@@ -12,8 +12,8 @@ over the model's non-redundant traces, to which the bridge takes each property.
 
 No tactic below names a source list: the frontend computes the model's source tables and
 registers them as its graph sources (`MinimalPSK.lean`), which every tactic reads, so importing
-the model is all the setup a proof needs.  An explicit `using refs` adds handwritten source
-refinements in front of them (e.g. `certify using myRefs`).
+the model is all the setup a proof needs.  An explicit `using srcs` adds handwritten graph
+sources in front of them (e.g. `certify using mySources`).
 
 The guided proofs demonstrate the intended workflow:
 
