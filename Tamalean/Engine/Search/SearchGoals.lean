@@ -76,8 +76,13 @@ as it is: two instances whose parameters are equal, or equal modulo the theory, 
 When several leaves fail, the report names the most telling: a solved leaf first, then a leaf
 the search is stuck at, a missing source, a source case without a derivation, a chain that
 waits at a variable, a move the checker refuses or the search does not propose, and the fuel
-last.  Everything here is untrusted and display only: it decides no move, so the search's
-choices, and the plans it emits, are what they were.
+last.  The report runs the solved check on its leaves with the assembly in the order of
+preference of the classes first, and searches the other orders only where the leaf it names
+depends on them (`reportVerdicts`): on a leaf whose order of preference fails, that search can
+take hundreds of thousands of assemblies.  A leaf whose order of preference fails, and which
+comes after the first solved leaf, is left **undecided**: no other headline differs from the one
+the solved check gives.  Everything here is untrusted and display only: it decides no move, so
+the search's choices, and the plans it emits, are what they were.
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -136,7 +141,7 @@ inductive GoalStatus (Sig : GProtocolSignature) where
 
 /-- Why a leaf is a dead end.  A leaf is solved, or it fails a condition of the solved check
 (`SolvedForm.firstFailure`), and the other constructors say what keeps the search from that
-condition. -/
+condition; or a report left it undecided. -/
 inductive DeadEnd (Sig : GProtocolSignature) where
   /-- The leaf is solved: it passes the solved check (`SolvedForm.solvedB`). -/
   | solved
@@ -161,6 +166,10 @@ inductive DeadEnd (Sig : GProtocolSignature) where
   /-- The leaf's path does not replay (`why`), so that the solved check has no certificate for
   it (`SolvedForm.leafFailure`). -/
   | unreplayed (why : String)
+  /-- A report did not decide whether the leaf is solved (`reportVerdicts`): the leaf passes
+  every condition of the solved check before the assembly, the trace's construction in the order
+  of preference of its classes is blocked (`why`), and a leaf before it is solved. -/
+  | undecided (why : String)
 
 /-- Ranking of what blocks a goal: a missing source first, then a source case without a
 derivation, a chain that waits at a variable, then a move the checker refuses. -/
@@ -172,13 +181,14 @@ def Blocked.priority : Blocked Sig → Nat
 
 /-- Ranking of dead ends: a solved leaf > a leaf the search is stuck at (or, for a step tactic's
 leaf, nothing left to do) > a missing source > a source case without a derivation > a chain
-from a variable > a move the checker refuses, or one the search does not propose > the fuel. -/
+from a variable > a move the checker refuses, or one the search does not propose > the fuel.  A
+leaf a report leaves undecided ranks with the fuel: a solved leaf comes before it. -/
 def DeadEnd.priority : DeadEnd Sig → Nat
   | .solved => 6
   | .stuck | .unchecked | .unreplayed _ => 5
   | .withheld _ b => b.priority
   | .notProposed _ => 1
-  | .fuel _ | .unexplored _ _ => 0
+  | .fuel _ | .unexplored _ _ | .undecided _ => 0
 
 /-- The first element of `xs` whose rank is highest. -/
 def firstBest (rank : α → Nat) : List α → Option α
@@ -424,9 +434,9 @@ structure Verdict (Sig : GProtocolSignature) where
   unsolved : Option (SolvedForm.Failure Sig) := none
   goals : List (GoalKey Sig × GoalStatus Sig) := []
 
-/-- **The dead end of an open leaf.**  The leaf is solved when it passes the solved check, with
-the certificate its path gives and the seeded lemmas `lemmas` (`SolvedForm.leafFailure`).
-A leaf whose path does not replay has no certificate, and its dead end says so.
+/-- **The dead end of an open leaf whose solved check gives `failure`**
+(`SolvedForm.leafFailure`).  The leaf is solved when it passes the check.  A leaf whose path does
+not replay has no certificate, and its dead end says so.
 Otherwise it fails a condition, and the dead end says what the search has for it: out of fuel
 with the next move when the fuel ran out where a move is accepted; a source case without a
 derivation; else the first reduction that answers the failure (`answers`) and that the checker
@@ -436,10 +446,10 @@ not propose; and stuck when there is none.
 `recorded` says that the leaf's path is recorded, as it is for a leaf of `certify`'s search.  A
 step tactic's leaf has none, and with it no certificate for its steps: when the check fails
 there, the dead end is the goal table's, as before the check (`blockedGoal`, else `unchecked`). -/
-def leafDeadEnd (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (recorded : Bool)
-    (l : OpenLeaf Sig) : Verdict Sig :=
-  match SolvedForm.leafFailure registry refs D lemmas l with
+def leafVerdict (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (recorded : Bool) (l : OpenLeaf Sig)
+    (failure : Except String (Option (SolvedForm.Failure Sig))) : Verdict Sig :=
+  match failure with
   | .error why =>
       { deadEnd := .unreplayed why, goals := openGoals registry refs D l.ctx l.memo l.next }
   | .ok none => { deadEnd := .solved, goals := openGoals registry refs D l.ctx l.memo l.next }
@@ -469,6 +479,13 @@ def leafDeadEnd (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
                       | none => .notProposed r
                   | none => .stuck
             { deadEnd, unsolved := some f, goals }
+
+/-- **The dead end of an open leaf**: its verdict (`leafVerdict`) on the solved check, with the
+certificate its path gives and the seeded lemmas `lemmas` (`SolvedForm.leafFailure`). -/
+def leafDeadEnd (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (recorded : Bool)
+    (l : OpenLeaf Sig) : Verdict Sig :=
+  leafVerdict registry refs D recorded l (SolvedForm.leafFailure registry refs D lemmas l)
 
 /-! ## Failures -/
 
@@ -880,6 +897,10 @@ read; `certify` checks the leaves of its own search"])
   | .unreplayed why =>
       (s!"the leaf's path does not replay, so the solved check has no certificate for it: {why}",
         [])
+  | .undecided why =>
+      (s!"undecided: the leaf passes every condition of the solved check before the assembly, and \
+in the order of preference of its classes the trace's construction is blocked ({why}); the report \
+tries the other orders only up to the first solved leaf", [])
   | .stuck =>
       let what := match unsolved with
         | some f => failureText pr raw ctx f
@@ -953,14 +974,42 @@ def DeadEnd.headline (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx 
 /-- The most other open leaves a report lists. -/
 def maxOtherLeaves : Nat := 12
 
+/-- **The verdicts of a report on the open leaves `leaves`**, in their order; `solved` says that
+a leaf before them is solved.  The solved check's last condition, the assembly, searches the
+orders of a leaf's classes until one places every class (`SolvedForm.scheduleBack`).  Where the
+order of preference does not, that search can take hundreds of thousands of assemblies.  So the
+check runs first with the assembly in the order of preference (`SolvedForm.leafFailure` without
+backtracking):
+
+* where this check passes the leaf, or fails it before the assembly, its verdict is the solved
+  check's (`SolvedForm.firstFailure`);
+* where it fails the leaf at the assembly, the leaf is solved, or fails the assembly with the same
+  message.  The solved check decides (`leafDeadEnd`) as long as no leaf before it is solved;
+  after a solved leaf, the leaf is `undecided`.
+
+A report names the first leaf of the highest rank, and a solved leaf ranks highest
+(`pickFailure`).  So the report names the same leaf, with the same report, as with the solved
+check on every leaf; and every other leaf has the same headline, unless it is undecided. -/
+def reportVerdicts (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) :
+    Bool → List (OpenLeaf Sig) → List (Verdict Sig)
+  | _, [] => []
+  | solved, l :: ls =>
+      let v := match SolvedForm.leafFailure registry refs D lemmas l (backtrack := false) with
+        | .ok (some (.assembly why)) =>
+            if solved then { deadEnd := .undecided why }
+            else leafDeadEnd registry refs D lemmas true l
+        | failure => leafVerdict registry refs D true l failure
+      v :: reportVerdicts registry refs D lemmas (solved || v.deadEnd matches .solved) ls
+
 /-- The failure to report among the open leaves of a search, with the lemmas `lemmas` seeded
 into it: the first leaf whose dead end ranks highest, with the headlines of the others
-(`DeadEnd.headline`). -/
+(`DeadEnd.headline`), each leaf with its verdict in the report (`reportVerdicts`). -/
 def pickFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (leaves : List (OpenLeaf Sig)) :
     Option (Failure Sig) :=
-  let judged := leaves.zipIdx.map fun (l, i) =>
-    (l, leafDeadEnd registry refs D lemmas true l, i)
+  let judged := (leaves.zip (reportVerdicts registry refs D lemmas false leaves)).zipIdx.map
+    fun ((l, v), i) => (l, v, i)
   (firstBest (fun x => x.2.1.deadEnd.priority) judged).map fun (l, v, i) =>
     { deadEnd := v.deadEnd, unsolved := v.unsolved, leaf := l.ctx, memo := l.memo
       path := l.path, others := v.goals

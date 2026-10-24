@@ -495,10 +495,18 @@ certificate `cert`, the criteria's data `D` and the seeded lemmas `lemmas` (as t
 them); `none` when it is solved.  The conditions are tested in the order of the module's
 description, on the context as it is, read through its expansion (`readCtx`), with the instances
 its nodes give (`Certificate.withNodes`).  `next` is the supply of `ctx`: a leaf's as the search
-carried it (`leafFailure`), the ceilings of a context by itself. -/
+carried it (`leafFailure`), the ceilings of a context by itself.
+
+`backtrack` is the assembly's (`constructPlaced`).  With it, the layout searches the orders of
+the classes until one places every class; without it, the layout keeps the order of preference,
+which is cheap where the search is not.  The search finds an order that places every class, or
+falls back to the order of preference (`constructReadWith`).  So the two checks differ at the
+assembly only: where the check without backtracking passes, the check with it passes too; where
+it fails at the assembly, the check with it passes, or fails the assembly with the same message.
+A failure report runs the check without backtracking first (`Search.reportVerdicts`). -/
 def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (lemmas : List (NNFFormula Sig)) (ctx : Ctx Sig) (cert : Certificate Sig)
-    (next : Supply := Supply.ofCtx ctx) : Option (Failure Sig) :=
+    (next : Supply := Supply.ofCtx ctx) (backtrack : Bool := true) : Option (Failure Sig) :=
   -- a node's instance is the certificate's, and every other fact of it is read off the
   -- context's expansion
   let cert₀ := cert
@@ -521,7 +529,7 @@ def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
          [fun _ => pairingFailure registry D ctx r,
           fun _ => mergeFailure registry D v ctx r,
           fun _ => orderFailure registry D v ctx r],
-     fun _ => match constructPlaced registry D raw cert₀ with
+     fun _ => match constructPlaced registry D raw cert₀ backtrack with
        | .ok _ => none
        | .error why => some (.assembly why)]
 
@@ -534,11 +542,13 @@ def solvedB (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
 /-- **The first condition an open leaf fails**, with the certificate recovered from its path
 (`certificate`); an error when its path does not replay, so that there is no certificate to
 check it with.  A step tactic's leaf has the empty path, whose certificate is empty: the
-instances of its steps are its nodes'. -/
+instances of its steps are its nodes'.  Without `backtrack`, the assembly keeps the order of
+preference of the classes (`firstFailure`). -/
 def leafFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (l : OpenLeaf Sig) :
-    Except String (Option (Failure Sig)) :=
-  (certificate registry refs l).map fun cert => firstFailure registry D lemmas l.ctx cert l.next
+    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (l : OpenLeaf Sig)
+    (backtrack : Bool := true) : Except String (Option (Failure Sig)) :=
+  (certificate registry refs l).map fun cert =>
+    firstFailure registry D lemmas l.ctx cert l.next backtrack
 
 /-! ## The trace from an open leaf
 
