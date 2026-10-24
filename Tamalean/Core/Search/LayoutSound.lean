@@ -533,7 +533,7 @@ def PlacedInOrder (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : C
   let ctx' := instanceEquations registry read cert' ++ read
   let tv := valuation registry ctx'
   ∃ gs, groups registry ctx' cert' tv = .ok gs ∧
-    (scheduleAlong (Env.of registry D cert' tv gs) (classEdges ctx') (requiredReps ctx)
+    (scheduleAlong (Env.of registry D gs) (classEdges ctx') (requiredReps ctx)
       (preferred gs (defaultPrefer ctx' cert')) choices ⟨{}, Built.Sound.empty⟩).isSome = true
 
 /-- **If some order of the classes places every class, the construction does** (`constructPlaced`):

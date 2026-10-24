@@ -616,7 +616,7 @@ theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
 open SolvedForm in
 /-- **The step of the class of `#s` the check reads is the search's** (`classNode?`), at a leaf
 whose certificate has no instances of its own, as a leaf's of the search
-(`certificateOf_nodes`): the first node of the leaf, in its order, at a slot of the class, with
+(`certificate_nodes`): the first node of the leaf, in its order, at a slot of the class, with
 the instance its node gives. -/
 theorem stepAt_eq_classNode {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
     (hcert : cert.nodes = []) (s : TimeMetaId) :
@@ -685,7 +685,7 @@ theorem chainWaitsAt?_eq_none_of_chainSettled {registry : GRuleRegistry Sig} {X 
 open SolvedForm in
 /-- **An open chain the check reports, the search does not read as waiting**
 (`chainWaitsAt?_eq_none_of_chainSettled`), on the certificate the leaf's path gives, which has no
-instance of its own (`certificateOf_nodes`). -/
+instance of its own (`certificate_nodes`). -/
 theorem chainWaitsAt?_eq_none {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {s : TimeMetaId} {k : Nat}
@@ -695,36 +695,31 @@ theorem chainWaitsAt?_eq_none {registry : GRuleRegistry Sig}
     chainWaitsAt? registry l.ctx s k = none := by
   obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
   obtain ⟨-, hns⟩ := chain_of_explainedFailure (explainedFailure_of_firstFailure hff)
-  exact chainWaitsAt?_eq_none_of_chainSettled (certificateOf_nodes hc) hns
+  exact chainWaitsAt?_eq_none_of_chainSettled (certificate_nodes hc) hns
 
 /-! ## A `KU` or a `KD` that nothing explains
 
 The search's last tier proposes a move for every goal of the reader that nothing explains
-(`explainMoves`), read with the certificate that the path's bookkeeping records.  The check reads
-the leaf with the certificate it recovers from the path, which is that one at a leaf the search
-reaches (`SearchReachable.certificate_eq`).  So the goal of the check's failure is a goal of the
+(`explainMoves`), read with the certificate of the leaf's nodes, as the check reads the leaf.  So
+the goal of the check's failure is a goal of the
 last tier, and the move for it is a move: the chase of the fact that the leaf places in a state,
 whose cases progress where every case of the sources adds a fact or a step, the fact a logged
 `KU` comes from, or the origin of a logged `K`. -/
 
 open SolvedForm in
-/-- **The check's goal of an attacker fact that nothing explains is one the last tier reads**, at
-a leaf whose certificate is the one its bookkeeping records: the check reports the first goal of
-the reader (`explainedFailure`), and the last tier reads the reader with that certificate
-(`explainMoves`). -/
+/-- **The check's goal of an attacker fact that nothing explains is one the last tier reads**: the
+check reports the first goal of the reader (`explainedFailure`), and the last tier reads the
+reader with the same certificate (`explainMoves`). -/
 theorem unexplained_mem_attackerGoals {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {F : GFactPattern Sig} {s : TimeMetaId}
-    (hcert : certificate registry refs l = .ok { explanations := l.memo.explanations })
     (hf : leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained F s))))) :
     ∃ need, Goal.unexplained F s need ∈ attackerGoals registry D
-      (View.of registry (readCtx l.ctx)
-        (({ explanations := l.memo.explanations } : Certificate Sig).withNodes l.ctx))
-      (readCtx l.ctx) (({ explanations := l.memo.explanations } : Certificate Sig).withNodes l.ctx) := by
+      (View.of registry (readCtx l.ctx) (({} : Certificate Sig).withNodes l.ctx))
+      (readCtx l.ctx) (({} : Certificate Sig).withNodes l.ctx) := by
   unfold leafFailure at hf
-  rw [hcert] at hf
-  simp only [Except.map, Except.ok.injEq] at hf
+  simp only [certificate, Except.map, Except.ok.injEq] at hf
   have he := explainedFailure_of_firstFailure hf
   unfold explainedFailure at he
   obtain ⟨g, hg, hgf⟩ := Option.map_eq_some_iff.mp he
@@ -735,8 +730,7 @@ theorem unexplained_mem_attackerGoals {registry : GRuleRegistry Sig}
       exact ⟨need, List.mem_of_head? hg⟩
   | _ => simp [Goal.failure] at hgf
 
-/-- **A `KU` that nothing explains has a move**, at a leaf whose certificate is the one its
-bookkeeping records, which places the `KU` (`KUPlaced`), from a supply that bounds the leaf, where
+/-- **A `KU` that nothing explains has a move**, at a leaf which places the `KU` (`KUPlaced`), from a supply that bounds the leaf, where
 the leaf test leaves it open, the leaf stores no fact in a state (every one is a node's premise,
 `mem_nodePremisePositions_of_mem_readCtx`), and every entry of the source table has a goal of
 formulas and a node at the goal's slot in every case.  The move is in the search's last tier
@@ -751,14 +745,13 @@ theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
     (hst : ∀ F s, Constraint.factInState F s ∉ l.ctx)
     (htable : ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ e.recordsGoalStepB = true)
     (hD : GraphTable D table)
-    (hcert : SolvedForm.certificate registry refs l = .ok { explanations := l.memo.explanations })
     (hf : SolvedForm.leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KU t) s)))))
     (hp : KUPlaced l t s) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
-  obtain ⟨need, hg⟩ := unexplained_mem_attackerGoals hcert hf
+  obtain ⟨need, hg⟩ := unexplained_mem_attackerGoals hf
   have hmem : ∀ r ∈ explainKUMoves registry l.ctx (readCtx l.ctx) t s,
-      r ∈ explainMoves registry D l.ctx l.memo := fun r hr => by
+      r ∈ explainMoves registry D l.ctx := fun r hr => by
     unfold explainMoves
     exact List.mem_flatMap.mpr ⟨_, hg, hr⟩
   have hin : ∀ (c : Constraint Sig), c ∈ readCtx l.ctx → (readCtx l.ctx).contains c = true :=
@@ -791,8 +784,7 @@ theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
     simp only [explainKUMoves, hr, hin _ h, ite_true]
     exact List.mem_append_right _ (List.mem_append_right _ List.mem_cons_self)
 
-/-- **A `KD` that nothing explains has a move**, at a leaf whose certificate is the one its
-bookkeeping records, which places the `KD` in a state at its slot, from a supply that bounds the
+/-- **A `KD` that nothing explains has a move**, at a leaf which places the `KD` in a state at its slot, from a supply that bounds the
 leaf, where the leaf test leaves it open and the leaf stores no fact in a state.  The move is in
 the search's last tier (`explainMoves`): the solution of the premise position of the node whose
 premise the `KD` is (`positionMoves`, `solvePremise`), by its chain. -/
@@ -801,12 +793,11 @@ theorem acceptedMoves_ne_nil_of_unexplainedKD {registry : GRuleRegistry Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
     (hb : l.next.Bounds l.ctx) (hcl : leafCloses registry l.ctx = false)
     (hst : ∀ F s, Constraint.factInState F s ∉ l.ctx)
-    (hcert : SolvedForm.certificate registry refs l = .ok { explanations := l.memo.explanations })
     (hf : SolvedForm.leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KD t) s)))))
     (hp : Constraint.factInState (.KD t) s ∈ readCtx l.ctx) (hD : GraphTable D table) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
-  obtain ⟨need, hg⟩ := unexplained_mem_attackerGoals hcert hf
+  obtain ⟨need, hg⟩ := unexplained_mem_attackerGoals hf
   obtain ⟨k, hk⟩ := mem_nodePremisePositions_of_mem_readCtx hp (hst _ _)
   obtain ⟨m, hm⟩ := accept_solvePremise (refs := refs) (D := D) (next := l.next) hD hb
     (headPosition_of_leafCloses hcl hk)

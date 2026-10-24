@@ -208,8 +208,8 @@ theorem standingGoal_failure (F : GFactPattern Sig) (s : TimeMetaId) (need : Nee
     (standingGoal F s need st).map Goal.failure =
       (match st with
         | .settled => none
-        | .unexplained => some (AttackerFailure.unexplained F s)
-        | .inexact case => some (.inexact F s case)).map fun f => Failure.goal (.attacker f) := by
+        | .unexplained => some (AttackerFailure.unexplained F s)).map
+          fun f => Failure.goal (.attacker f) := by
   cases st <;> rfl
 
 /-- The condition on attacker facts is the search for the first fact that nothing explains, or
@@ -220,7 +220,6 @@ theorem explainedFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig
       let fail := fun (F : GFactPattern Sig) (s : TimeMetaId) (st : Standing) => match st with
         | .settled => none
         | .unexplained => some (AttackerFailure.unexplained F s)
-        | .inexact case => some (.inexact F s case)
       let split := fun (f : Sig.FunSym) (n : Nat) =>
         D.transparent.contains (f, n) || D.unions.contains f
       let ku := fun (t : Sig.GTermPattern) =>

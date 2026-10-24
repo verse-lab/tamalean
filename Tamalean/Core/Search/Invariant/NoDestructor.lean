@@ -23,9 +23,7 @@ context is a datum of the reduction itself: the bindings of an instance and the 
 rewriting.  The checker does not ask anything of those; `Reached` follows only reductions whose
 data apply no destructor (`Reduction.dataConstructorOnly`), and the search proposes no other.
 The model's source table adds patterns of its own: the scope takes of it that its leaves keep a
-context without destructors (`TableNoDestructor`).  No reduction reads the source refinements,
-whose hypothesis (`DestructorFreeSources`) the statements still take.  The
-carrier has no table of variants and no group, so the reductions that read one accept nothing.
+context without destructors (`TableNoDestructor`).  The carrier has no table of variants and no group, so the reductions that read one accept nothing.
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -1435,11 +1433,11 @@ end Checkers
 
 /-- **Every case of a reduction whose data apply no destructor applies none**, from a context that
 applies none, on a registry whose rules apply none and whose carrier has no table of variants and
-no group, with sources that keep a context without destructors. -/
+no group. -/
 theorem checkReductionFrom_noDestructor (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hreg : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry)) (_hsrc : DestructorFreeSources refs)
+    (refs : List (SourceRefinement registry))
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hctx : NoDestructor ctx) (hr : r.dataConstructorOnly = true)
     (h : checkReductionFrom registry refs next ctx r = some cases) :
@@ -1491,7 +1489,7 @@ destructor, applies none**, from a context that applies none, with the scope's c
 theorem checkReductionFromR_noDestructor (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hreg : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry)) (hsrc : DestructorFreeSources refs)
+    (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ht : TableNoDestructor D.table)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hctx : NoDestructor ctx) (hr : r.dataConstructorOnly = true)
@@ -1524,15 +1522,15 @@ theorem checkReductionFromR_noDestructor (registry : GRuleRegistry Sig) [Registr
           exact (tableSolveActionCases?_noDestructor registry ht hctx hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_noDestructor registry hreg hv hg refs hsrc hctx hr h
+      exact checkReductionFrom_noDestructor registry hreg hv hg refs hctx hr h
 
 /-! ## The contexts the checker reaches -/
 
 /-- **No context the checker reaches from a seed without destructors applies one**
 (`NoDestructor`): no pattern of its nodes, facts, actions, equations, sort conditions and
 formulas, and no rule of a node.  On a registry whose rules apply none, over a carrier without a
-table of variants and without a group, with sources that keep a context without destructors
-(`DestructorFreeSources`) and a source table whose leaves apply none (`TableNoDestructor`).
+table of variants and without a group, with a source table whose leaves apply none
+(`TableNoDestructor`).
 Every reduction `Reached` follows has data without destructors, and each of its cases applies
 none (`checkReductionFromR_noDestructor`). -/
 theorem Reached.noDestructor {registry : GRuleRegistry Sig} [RegistryEvidence registry]
@@ -1540,7 +1538,7 @@ theorem Reached.noDestructor {registry : GRuleRegistry Sig} [RegistryEvidence re
     {table : List (SourceEntry Sig)}
     (hreg : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (hsrc : DestructorFreeSources refs) (hD : GraphTable D table)
+    (hD : GraphTable D table)
     (ht : TableNoDestructor table)
     (hseed : ctx₀.constructorOnlyB = true) (h : Reached registry refs D ctx₀ ctx) :
     NoDestructor ctx := by
@@ -1548,7 +1546,7 @@ theorem Reached.noDestructor {registry : GRuleRegistry Sig} [RegistryEvidence re
   | seed => exact noDestructor_iff.mpr hseed
   | step _ hr _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
-      exact checkReductionFromR_noDestructor registry hreg hv hg refs hsrc
+      exact checkReductionFromR_noDestructor registry hreg hv hg refs
         (D.withTable table) ht ih hr hcs _ hc
 
 end Tamalean.Core.Refutation.Search

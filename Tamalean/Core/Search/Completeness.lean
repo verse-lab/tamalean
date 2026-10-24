@@ -9,7 +9,6 @@ import Tamalean.Core.Search.SearchNames
 import Tamalean.Core.Search.Invariant.ConsumptionsTied
 import Tamalean.Core.Search.Invariant.TakersCover
 import Tamalean.Core.Search.Invariant.WellFormed
-import Tamalean.Core.Search.PathReplays
 import Tamalean.Core.Search.EquationMoves
 import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
@@ -28,7 +27,6 @@ import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Search.AttackerMoves
 import Tamalean.Core.Search.ProvenanceMoves
 import Tamalean.Core.Search.OpeningMoves
-import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 import Tamalean.Core.Search.SeedSound
 import Tamalean.Core.Search.GuardedSeed
@@ -84,12 +82,10 @@ steps that cost none (`Memo.step_lt`), and takes the steps of `SearchReachable`
 (`synthPlanE_leaves`, in `Driver.lean`).
 
 **The scope** (`Scope`): conditions on a model, on its criteria and on a seed, each decided once per
-model or on the seed (the sources' by instances, as `ExactSources` is).  The model: a carrier
-without an equational builtin (structural, argument-wise at every constructor, no table of variants,
-no group), rules that apply no destructor and whose side conditions are sort conditions on
-variables, the attacker's rules the checker and the source cases build nodes of, sources that record
-derivations and the attacker steps of them (a construction's step as a node), keep a context
-without destructors and its names without a prime, graph sources that are the entries of a
+model or on the seed.  The model: a carrier without an equational builtin (structural,
+argument-wise at every constructor, no table of variants, no group), rules that apply no
+destructor and whose side conditions are sort conditions on variables, the attacker's rules the
+checker builds nodes of, graph sources that are the entries of a
 source table of checked plans whose goals are as a seed is, but for a sort condition, and whose
 cases record a step at their goal's slot, and no table on the table path (`TableScope`,
 `GraphTable`), symbol tables with every fact and action symbol (`TablesComplete`), no
@@ -188,9 +184,8 @@ leaf's patterns to that step's values.  That the layout's depth-first order of a
 orderings lays out the class of each ordering's earlier slot before its later one's on a leaf the
 search reaches and leaves open (`OpenReachable.layoutOrder_lt`): such a leaf has no cycle of
 orderings, which `cyclicOrder` would close, and without one the order follows every ordering
-(`SolvedForm.layoutOrder_follows`, in `LayoutSound.lean`); the construction's order of
-preference adds the orderings its source cases' derivations rely on
-(`SolvedForm.derivationEdges`).  That the realization's providers are a provider assignment of
+(`SolvedForm.layoutOrder_follows`, in `LayoutSound.lean`), which is the construction's order of
+preference.  That the realization's providers are a provider assignment of
 the trace, which names every edge's provider, where some assignment names the providers of the
 leaf's edges (`BuiltFromSolved.providers`, from `ProvidersSound.lean`): the greedy choice the
 construction makes after the edges keeps an assignment it can be completed to.  That a chain
@@ -251,12 +246,7 @@ search withholds a move: past `chainDepthBound`,
 `rawChaseBound`, `reuseChainBound` and `protoChaseBound` the search takes the move in its last tier
 (`acceptedMoves_ne_nil_of_backstop`, `…_of_backstopInstance`).  In `ProgressMoves.lean`, that the search reads a chain as waiting where the
 check reads it as settled, at the step of the class of its start (`chainWaitsAt?_eq_none`).
-That the path of every leaf the search reaches replays, so that the check recovers its
-certificate (`SearchReachable.certificate`, in `PathReplays.lean`), which is the one the leaf's
-bookkeeping records, case by case (`SearchReachable.certificate_eq`), and whose every explanation
-records a derivation where the sources are exact, as the scope asks
-(`SolvedForm.certificateOf_derivation`): no open leaf has a fact solved only by a case without
-one (`leafFailure_ne_inexact`).  That an undecided negated ordering has its split
+That an undecided negated ordering has its split
 (`acceptedMoves_ne_nil_of_notBefore`), and an action other than a `KU` at a slot whose class has
 no step has its origin, by the rules or by an entry of the source table, whose every case records
 a step at its goal's slot (`acceptedMoves_ne_nil_of_actionWithoutStep`), both in
@@ -306,12 +296,11 @@ search and the kernel take.  `certifyData` picks a trace by the Boolean the kern
 (`SearchGoals.leafTrace`, `Wanted.accepts`), so nothing is assumed of that choice.
 
 **Other classes.**  The statements are for the scope above.  Beyond it, the gaps change:
-* *a ground equation* (`signing`, `revealing-signing`): the carrier is not structural, the model
-  has no default sources, and its criteria are pairing, the merges and eager splitting only;
+* *a ground equation* (`signing`, `revealing-signing`): the carrier is not structural, and its
+  criteria are pairing, the merges and eager splitting only;
 * *multiset union*: the criteria add union elements, which `Witness.nonRedundantB` does not
   decide (the general form of the attack, `SearchReachable.attack_of_solved_anyCriteria`, needs
-  no criteria), and the exposure sources record a derivation only where deconstructions that
-  need no key bring the name out of an output, not through a union;
+  no criteria), and its exposure source is a graph source the scope does not have;
 * *xor* and *Diffie–Hellman*: equations and sorts between sums or products, chains through
   `d_xor_0` and `d_exp_0`, and tables of variants and groups in the carrier;
 * *a lemma that applies a destructor* (`fst(x)`): its seed is outside the scope, and its search
@@ -714,7 +703,7 @@ theorem TableScope.noDestructor (ht : TableScope registry table)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = []) :
     TableNoDestructor table := fun e he leaf hl => by
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
-  exact hr.noDestructor hreg hv hg DestructorFreeSources.nil
+  exact hr.noDestructor hreg hv hg
     hD (fun _ h => nomatch h) (ht.goal_constructorOnlyB he)
 
 /-- The contexts the checker reaches from the goal of an entry of a table of the scope apply no
@@ -725,7 +714,7 @@ theorem TableScope.reached_noDestructor (ht : TableScope registry table)
     (he : e ∈ table) {E : RegistryEvidence registry} {D : CriteriaData Sig}
     (hD : GraphTable D []) :
     ∀ ctx, @Reached Sig registry E [] D e.goal ctx → NoDestructor ctx := fun _ hr =>
-  hr.noDestructor hreg hv hg DestructorFreeSources.nil hD (fun _ h => nomatch h)
+  hr.noDestructor hreg hv hg hD (fun _ h => nomatch h)
     (ht.goal_constructorOnlyB he)
 
 /-- No leaf of a table of the scope records a step loosely (`Reached.noRule`). -/
@@ -752,7 +741,7 @@ theorem TableScope.nodesOfRegistry (ht : TableScope registry table)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = []) :
     TableNodesOfRegistry registry table := fun e he leaf hl => by
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
-  exact hr.nodesIn ha hv DestructorFreeSources.nil StepRecordingSources.nil
+  exact hr.nodesIn ha hv
     (nodesIn_of_formulasAndSortsB (ht.goal_formulasAndSortsB he)) hD
     (fun _ h => nomatch h)
     (ht.reached_noDestructor hreg hv hg he hD)
@@ -763,7 +752,7 @@ theorem TableScope.sidesRecorded (ht : TableScope registry table)
     (hsv : registry.sidesOnVariablesB = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) : TableSidesRecorded table := fun e he leaf hl => by
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
-  exact hr.selfSided hsv hv hg DestructorFreeSources.nil StepRecordingSources.nil
+  exact hr.selfSided hsv hv hg
     (selfSided_of_formulasAndSortsB (ht.goal_formulasAndSortsB he))
     hD (fun _ h => nomatch h)
 
@@ -850,7 +839,7 @@ theorem TableScope.namesUnprimed (ht : TableScope registry table) (hreg : RulesU
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = []) :
     TableNamesUnprimed table := fun e he leaf hl => by
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
-  exact hr.namesUnprimed hreg hv hg PrimeFreeSources.nil
+  exact hr.namesUnprimed hreg hv hg
     hD (fun _ h => nomatch h)
     (namesUnprimed_of_unprimedNamesB (ht.goal_formulasAndSortsB he) (ht.goal_unprimedNamesB he))
 
@@ -860,7 +849,7 @@ theorem TableScope.wellFormed (ht : TableScope registry table)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = []) :
     TableWellFormed table := fun e he leaf hl => by
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
-  exact hr.wellFormed hv hg WellFormedSources.nil hD (fun _ h => nomatch h)
+  exact hr.wellFormed hv hg hD (fun _ h => nomatch h)
     (ht.goal_wellFormedB he)
 
 /-- The empty table is in the scope. -/
@@ -922,19 +911,12 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   that a sort condition on an application is closed (`sortedClash`). -/
   argwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true
   /-- The registry has the attacker's rules the checker builds nodes of, and the construction rule
-  of every constructor, whose node a source case records (`GRuleRegistry.attackerRulesB`). -/
+  of every constructor (`GRuleRegistry.attackerRulesB`). -/
   attacker : registry.attackerRulesB = true
   /-- Only `isend` concludes `In`. -/
   inFromSend : registry.inOnlyFromSendB = true
   /-- Only `fr` concludes `Fr` or logs `Fresh`. -/
   frFromFresh : registry.frFromFreshB = true
-  /-- The sources record a derivation in every case (`ExactSources`), record the attacker steps
-  of their derivations, a construction's step as a node of `ku_f` (`StepRecordingSources`), keep
-  a context without destructors (`DestructorFreeSources`), keep a context's names without a
-  prime (`PrimeFreeSources`), and keep a context's applications at their arities
-  (`WellFormedSources`). -/
-  sources : ExactSources refs ∧ StepRecordingSources refs ∧ DestructorFreeSources refs ∧
-    PrimeFreeSources refs ∧ WellFormedSources refs
   /-- **The model's source table reaches the search as its graph sources**: the data's graph
   sources are the entries of a table of the scope, checked plans whose leaves keep the invariant
   and each of whose cases records a step at the goal's slot (`TableScope`), and the data has no
@@ -1065,20 +1047,20 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
   have M := S.model
   have hfs := formulasAndSortsB_of_formulasOnlyB S.seed.formulas
   have hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx := fun _ hc =>
-    hc.noDestructor M.rules M.theory.2.1 M.theory.2.2 M.sources.2.2.1
+    hc.noDestructor M.rules M.theory.2.1 M.theory.2.2
       M.graphTableOf (M.tableScope.noDestructor M.rules M.theory.2.1 M.theory.2.2)
       S.seed.noDestructor
   have hwf : ∀ ctx, Reached registry refs D ctx₀ ctx → WellFormed ctx := fun _ hc =>
-    hc.wellFormed M.theory.2.1 M.theory.2.2 M.sources.2.2.2.2 M.graphTableOf
+    hc.wellFormed M.theory.2.1 M.theory.2.2 M.graphTableOf
       (M.tableScope.wellFormed M.theory.2.1 M.theory.2.2) S.seed.wellFormed
   { noRule := h.noRule (noRule_of_noRuleB S.seed.noRule) M.graphTableOf M.tableScope.noRule
     noDestructor := hnd _ h
-    nodesOfRegistry := h.nodesOfRegistry M.attacker M.theory.2.1 M.sources.2.2.1 M.sources.2.1
+    nodesOfRegistry := h.nodesOfRegistry M.attacker M.theory.2.1
       (nodesIn_of_formulasAndSortsB hfs)
       M.graphTableOf (M.tableScope.nodesOfRegistry M.attacker M.rules M.theory.2.1 M.theory.2.2)
       hnd
-    sidesRecorded := h.sidesRecorded M.sides M.theory.2.1 M.theory.2.2 M.sources.2.2.1
-      M.sources.2.1 (selfSided_of_formulasAndSortsB hfs)
+    sidesRecorded := h.sidesRecorded M.sides M.theory.2.1 M.theory.2.2
+      (selfSided_of_formulasAndSortsB hfs)
       M.graphTableOf (M.tableScope.sidesRecorded M.sides M.theory.2.1 M.theory.2.2)
     guardedUniversals := h.guardedUniversals M.theory.1 M.theory.2.1 S.seed.guarded
       M.graphTableOf (M.tableScope.guarded M.theory.1 M.rules M.theory.2.1 M.theory.2.2) hnd
@@ -1100,11 +1082,11 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
       (consumptionsTied_of_formulasAndSortsB hfs)
       M.graphTableOf (M.tableScope.tied M.theory.1 M.rules M.theory.2.1 M.theory.2.2) hnd
     namesUnprimed := h.namesUnprimed (rulesUnprimed_of_unprimedNamesB M.names M.sides)
-      M.theory.2.1 M.theory.2.2 M.sources.2.2.2.1
+      M.theory.2.1 M.theory.2.2
       M.graphTableOf (M.tableScope.namesUnprimed (rulesUnprimed_of_unprimedNamesB M.names M.sides)
         M.theory.2.1 M.theory.2.2)
       (namesUnprimed_of_unprimedNamesB hfs S.seed.names)
-    takersCover := h.takersCover M.theory.2.1 M.sources.2.1
+    takersCover := h.takersCover M.theory.2.1
       (takersCoverIn_of_formulasAndSortsB hfs) M.graphTableOf hwf
     wellFormed := hwf _ h }
 
@@ -1133,7 +1115,7 @@ theorem Reached.decided {registry : GRuleRegistry Sig} [RegistryEvidence registr
   h.decidedFormulas M.theory.1 M.theory.2.1
     (decidedIn_of_seed S.seed.guardedExistentials S.seed.decidedUniversals)
     M.graphTableOf (M.tableScope.decidedFormulas M.theory.1 M.rules M.theory.2.1 M.theory.2.2)
-    (fun _ hc => hc.noDestructor M.rules M.theory.2.1 M.theory.2.2 M.sources.2.2.1
+    (fun _ hc => hc.noDestructor M.rules M.theory.2.1 M.theory.2.2
       M.graphTableOf (M.tableScope.noDestructor M.rules M.theory.2.1 M.theory.2.2)
       S.seed.noDestructor)
 
@@ -1162,7 +1144,7 @@ theorem Reached.bindersIn {registry : GRuleRegistry Sig} [RegistryEvidence regis
   have M := S.model
   h.bindersOccur M.theory.1 M.theory.2.1 S.seed.bindersOccur
     M.graphTableOf (M.tableScope.bindersOccur M.theory.1 M.rules M.theory.2.1 M.theory.2.2)
-    fun _ hc => hc.noDestructor M.rules M.theory.2.1 M.theory.2.2 M.sources.2.2.1
+    fun _ hc => hc.noDestructor M.rules M.theory.2.1 M.theory.2.2
       M.graphTableOf (M.tableScope.noDestructor M.rules M.theory.2.1 M.theory.2.2)
       S.seed.noDestructor
 
@@ -1236,7 +1218,7 @@ theorem BuiltFromSolved.solvedBuilt {registry : GRuleRegistry Sig}
           obtain ⟨rfl, rfl⟩ := hbr
           obtain ⟨gs, hgs, hsound⟩ := constructFrom_sound (constructPlaced_ok hs).1
           rw [hnil, List.nil_append] at hgs
-          refine ⟨cert, gs, s, ⟨certificateOf_nodes hc, hgs, hsound, hT,
+          refine ⟨cert, gs, s, ⟨certificate_nodes hc, hgs, hsound, hT,
             ho.invariant.noDestructor, he, hcl, hi, hact⟩, rfl, ?_⟩
           rw [hnil, List.nil_append]
 
@@ -1440,8 +1422,7 @@ a leaf the search reaches and leaves open: the leaf has no cycle of orderings, w
 would close, so the depth-first order of the classes of its expansion follows every ordering of
 the expansion (`SolvedForm.layoutOrder_follows`, in `LayoutSound.lean`).  The construction
 prefers to assemble the classes it groups (`groups_reps`) in the depth-first order of these
-orderings and of those its source cases' derivations rely on (`SolvedForm.derivationEdges`),
-which is this order where the derivations add none. -/
+orderings. -/
 theorem OpenReachable.layoutOrder_lt {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     {l : OpenLeaf Sig} (ho : OpenReachable registry refs D ctx₀ l) {a b : TimeMetaId}
@@ -1876,9 +1857,8 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   into the `KD` premise of a deconstruction step, the one `deconKdAt?` reads, and the induction
   goes along the unfoldings).  On a solved leaf the chains left start at a message variable they
   wait at (the solved check's condition on chains, `SolvedForm.chainSettled`), which the
-  construction derives by the source cases' derivations, not along the chain, and which the
-  trace need not follow.  No model is known where it fails.  Discharged by a proof that the
-  derivations follow such a chain, or a realization of a chain that does not read the trace's
+  construction does not derive along the chain, and which the trace need not follow.  No model is
+  known where it fails.  Discharged by a realization of a chain that does not read the trace's
   path. -/
   chainsWaiting : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     ∀ s k t i, Constraint.chain s k t i ∈ l.ctx → chainUnfolded l.ctx s k t i = false →
@@ -2651,147 +2631,6 @@ theorem leafFailure_ne_reducible {registry : GRuleRegistry Sig}
       rw [hc] at hf
       simp only [Except.map, Except.ok.injEq] at hf
       exact firstFailure_ne_reducible (ho.invariant.noNormalForm S.model.theory.2.1) hf
-
-/-! ## No fact of an open leaf is solved only by a case without a derivation -/
-
-/-- Where every explanation of the certificate records a derivation, no fact stands solved only
-by a case without one. -/
-theorem recordedStanding_ne_inexact {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig}
-    {F : GFactPattern Sig} {c : String}
-    (h : ∀ e ∈ cert.explanations, e.case.derivation.isSome = true) :
-    recordedStanding v ctx cert F ≠ .inexact c := by
-  unfold recordedStanding
-  split
-  · nofun
-  · dsimp only
-    split
-    · nofun
-    · rename_i e es hfind hes
-      have he : e ∈ cert.explanations.filter
-          (fun e => v.resFact e.fact == F && e.recordedIn ctx) := by
-        rw [hes]
-        exact List.mem_cons_self
-      have := List.find?_eq_none.mp hfind e he
-      exact absurd (h e (List.mem_filter.mp he).1) this
-    · nofun
-
-/-- Where every explanation of the certificate records a derivation, no `KU` stands solved only
-by a case without one: `kuStanding` returns what the leaf records, or trivial. -/
-theorem kuStanding_ne_inexact {registry : GRuleRegistry Sig} {split : Sig.FunSym → Nat → Bool}
-    {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig} {c : String}
-    (h : ∀ e ∈ cert.explanations, e.case.derivation.isSome = true) :
-    ∀ fuel r, kuStanding registry split v ctx cert fuel r ≠ .inexact c
-  | 0, _ => nofun
-  | fuel + 1, r => by
-      have hr := recordedStanding_ne_inexact (v := v) (ctx := ctx) (F := .KU r) (c := c) h
-      unfold kuStanding
-      split
-      · nofun
-      · split <;> (repeat' split) <;> first | exact hr | (intro he; cases he)
-
-/-- **No attacker fact is solved only by a case without a derivation** where every explanation
-of the certificate records one: the condition on attacker facts reads how each fact stands
-(`recordedStanding`, `kuStanding`), and neither is then `inexact`. -/
-theorem explainedFailure_ne_inexact {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig} {F : GFactPattern Sig}
-    {s : TimeMetaId} {c : String}
-    (h : ∀ e ∈ cert.explanations, e.case.derivation.isSome = true) :
-    explainedFailure registry D v ctx cert ≠ some (.goal (.attacker (.inexact F s c))) := by
-  intro hf
-  rw [explainedFailure_eq] at hf
-  dsimp only at hf
-  obtain ⟨a, ha, heq⟩ := Option.map_eq_some_iff.mp hf
-  cases heq
-  rcases orElse_eq_some ha with ha | ha
-  · obtain ⟨x, -, hx⟩ := List.exists_of_findSome?_eq_some ha
-    split at hx <;> (repeat' split at hx) <;> (try cases hx) <;>
-      first
-      | exact absurd ‹kuStanding _ _ _ _ _ _ _ = _› (kuStanding_ne_inexact h _ _)
-      | exact absurd ‹recordedStanding _ _ _ _ = _› (recordedStanding_ne_inexact h)
-  · obtain ⟨x, -, hx⟩ := List.exists_of_findSome?_eq_some ha
-    obtain ⟨y, -, hy⟩ := List.exists_of_findSome?_eq_some hx
-    split at hy <;> (repeat' split at hy) <;> (try cases hy) <;>
-      first
-      | exact absurd ‹kuStanding _ _ _ _ _ _ _ = _› (kuStanding_ne_inexact h _ _)
-      | exact absurd ‹recordedStanding _ _ _ _ = _› (recordedStanding_ne_inexact h)
-
-/-- **The check reports a fact solved only by a case without a derivation only where the
-certificate has such a case**: only the condition on attacker facts reports it. -/
-theorem firstFailure_ne_inexact {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
-    {F : GFactPattern Sig} {s : TimeMetaId} {c : String}
-    (h : ∀ e ∈ cert.explanations, e.case.derivation.isSome = true) :
-    firstFailure registry D lemmas ctx cert next ≠ some (.goal (.attacker (.inexact F s c))) := by
-  intro hf
-  unfold firstFailure at hf
-  obtain ⟨t, ht, htv⟩ := firstOf_eq_some hf
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
-  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · simp only [equationFailure, Option.map_eq_some_iff] at htv
-    obtain ⟨_, -, h'⟩ := htv; cases h'
-  · simp only [classFailure_eq, Option.map_eq_some_iff] at htv
-    obtain ⟨_, -, h'⟩ := htv; cases h'
-  · rw [layoutFailure_eq] at htv
-    obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some htv
-    cases c with
-    | formula φ =>
-        cases φ with
-        | atom b a => cases b <;> cases a <;> simp only at hcv <;> (try split at hcv) <;> cases hcv
-        | _ => cases hcv
-    | _ => cases hcv
-  · simp only [instanceFailure] at htv
-    rcases orElse_eq_some htv with h1 | h2
-    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
-      cases c <;> simp only at hcv <;> (repeat' split at hcv) <;> cases hcv
-    · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
-      obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
-      split at h4 <;> cases h4
-  · simp only [supplyFailure_eq, Option.map_eq_some_iff] at htv
-    obtain ⟨_, -, h'⟩ := htv; cases h'
-  · simp only [actionFailure_eq, Option.map_eq_some_iff] at htv
-    obtain ⟨_, -, h'⟩ := htv; cases h'
-  · exact explainedFailure_ne_inexact (cert := cert.withNodes ctx) h htv
-  · simp only [formulaFailure_eq, Option.map_eq_some_iff] at htv
-    obtain ⟨_, -, h'⟩ := htv; cases h'
-  · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some htv
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
-    rcases ht' with rfl | rfl | rfl
-    · rw [pairingFailure_eq] at htv'
-      split at htv'
-      · cases htv'
-      · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
-    · simp only [mergeFailure_eq, Option.map_eq_some_iff] at htv'
-      obtain ⟨_, -, h'⟩ := htv'; cases h'
-    · rw [orderFailure_eq] at htv'
-      split at htv'
-      · cases htv'
-      · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
-  · simp only at htv
-    split at htv <;> cases htv
-
-/-- **No open leaf of the search has a fact solved only by a source case without a
-derivation**, on a model of the scope: its certificate is recovered from its path, whose
-explanations are cases of the model's sources (`SearchReachable.certificate`), and the sources
-are exact (`ModelScope.sources`), so every one records a derivation
-(`SolvedForm.certificateOf_derivation`); the check reports the failure only at a case without
-one. -/
-theorem leafFailure_ne_inexact {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (S : Scope registry refs D ctx₀ heads fresh order) {l : OpenLeaf Sig}
-    (F : GFactPattern Sig) (s : TimeMetaId) (c : String) :
-    leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.attacker (.inexact F s c)))) := by
-  intro hf
-  unfold leafFailure at hf
-  cases hc : certificate registry refs l with
-  | error e => rw [hc] at hf; cases hf
-  | ok cert =>
-      rw [hc] at hf
-      simp only [Except.map, Except.ok.injEq] at hf
-      have := S.model.sources.1
-      exact firstFailure_ne_inexact (certificateOf_derivation hc) hf
 
 /-! ## Which condition reports a failure -/
 
@@ -4353,7 +4192,7 @@ theorem chainAtKD_of_leafCloses {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {
 leaf that records every step as a node (`NoRule`).  The check reads the constraints of the
 expansion first: a `KU` or an `In` in a state, or a `KU` or a `K` logged at a slot without a
 step, where the expansion then records no rule (`ruleAt_not_mem_of_stepAt`).  It then reads the
-premises of the steps.  The certificate has no instance of its own (`certificateOf_nodes`), so a
+premises of the steps.  The certificate has no instance of its own (`certificate_nodes`), so a
 step is a node of the leaf (`withNodes_node`), whose record places its `KU` and `In` premises in a
 state at its slot (`Node.recordPremise`). -/
 theorem kuPlaced_of_leafFailure {registry : GRuleRegistry Sig}
@@ -4364,7 +4203,7 @@ theorem kuPlaced_of_leafFailure {registry : GRuleRegistry Sig}
       .ok (some (.goal (.attacker (.unexplained (.KU t) s))))) :
     AttackerMoves.KUPlaced l t s := by
   obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure h
-  have hcert := certificateOf_nodes hc
+  have hcert := certificate_nodes hc
   have he := AttackerMoves.explainedFailure_of_firstFailure hff
   -- a slot without a step has no rule in the expansion
   have hnr : ∀ u, ¬((View.of registry (readCtx l.ctx) (cert.withNodes l.ctx)).stepAt u).isSome =
@@ -4441,7 +4280,7 @@ theorem kuPlaced_of_leafFailure {registry : GRuleRegistry Sig}
 
 /-- **The leaf places every `KD` the check reports unexplained in a state at its slot.**  The
 check reads the constraints of the expansion first, where the `KD` is in a state, and then the
-premises of the steps.  The certificate has no instance of its own (`certificateOf_nodes`), so a
+premises of the steps.  The certificate has no instance of its own (`certificate_nodes`), so a
 step is a node of the leaf (`withNodes_node`), whose record places its premises in a state at its
 slot (`Node.recordPremise`). -/
 theorem kdPlaced_of_leafFailure {registry : GRuleRegistry Sig}
@@ -4451,7 +4290,7 @@ theorem kdPlaced_of_leafFailure {registry : GRuleRegistry Sig}
       .ok (some (.goal (.attacker (.unexplained (.KD t) s))))) :
     Constraint.factInState (.KD t) s ∈ readCtx l.ctx := by
   obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure h
-  have hcert := certificateOf_nodes hc
+  have hcert := certificate_nodes hc
   have he := AttackerMoves.explainedFailure_of_firstFailure hff
   rw [explainedFailure_eq] at he
   dsimp only at he
@@ -5103,11 +4942,11 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   * with a source table, on the table path or as graph sources: the leaves of its entries are
     any checked plan's, whose facts at fresh slots a merge of the plan may have put in a node's
     class.  Every structural model of the frontend has one, its tables as graph sources;
-  * a conclusion that a source case records at a slot of its own, read through the case
-    (`concludedOnTheWay`), which the check does not report where the certificate has the case and
-    no merge puts the slot in a step's class.
-  No model is known where it fails.  Discharged by the certificate's source cases as graphs: a
-  case's steps as nodes, its facts at positions of their premises. -/
+  * a conclusion the leaf records that is not one of a node at its slot (`OfNodeAt`): the
+    reductions record a conclusion next to the node whose conclusion it is (`stepRecord`, the
+    graph sources' witnesses of a receipt), which no invariant states yet.
+  No model is known where it fails.  Discharged by an invariant that every recorded conclusion is
+  one of a node at its slot, and by graph sources whose cases place no fact off a node. -/
   notOfStep : ∀ l c, OpenReachable registry refs D ctx₀ l → c ∈ l.ctx →
     NotOfStepLeft D.table D.graphSources l.ctx c →
     leafFailure registry refs D lemmas l ≠ .ok (some (.graph (.notOfStep c)))
@@ -5237,15 +5076,11 @@ structure NormalFormMoves (registry : GRuleRegistry Sig) (refs : List (SourceRef
   moves then log the variable's `KU` before the message's sending: the ordering's loggings for the
   variable itself, the splits for a pair, and the merges for a message that a step builds.  The
   proof is not written.  Along the walk it needs that the facts at the two ends of an edge are one
-  after the definitions, and how each rule of the attacker concludes a `KU`.  It also needs a way
-  through the source cases of the certificate: their ingredients and the steps they record are at
-  slots without a node, where no edge leads, and the moves do not order a producer before them.  No
-  model of the scope is known where it fails: the search finds a plan for echoes that receive a
+  after the definitions, and how each rule of the attacker concludes a `KU`.  No model of the scope is known where it fails: the search finds a plan for echoes that receive a
   pair, that store what they receive in a persistent fact, or that bind the variable by an `Fr`
   (`Tamalean/Test/Search/ProvenanceMoves.lean`).  A rule that binds a variable of an output in no
   premise, `[] --> [!St(x)]`, makes the search stop at such a leaf, and the scope excludes such a
-  rule.  Discharged by the proof of the walk, with a move that orders a producer before a source
-  case's ingredient where the proof needs one. -/
+  rule.  Discharged by the proof of the walk. -/
   kdOfVariable : ∀ l t s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.normalForm (.kdOfVariable t s))) →
     ¬KUBeforeKD registry (readCtx l.ctx) t → provenanceMoves registry D l.ctx = [] →
@@ -5270,15 +5105,12 @@ structure AssemblyMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefin
   without a step, for the attacker's `KU(h(y))`; the depth-first order of the leaf's orderings ran
   the case's derivation from the first step's output, so the step that sends `h(y)` landed on the
   position of the slot's cut, without a time point (`SolvedForm.orderedB`).  The backtracking
-  finds another order there, and so does the order of preference, which now also follows the
-  orderings a source case's derivation relies on (`SolvedForm.derivationEdges`;
-  `Tamalean/Test/Search/SolvedCheck.lean` has both).  What the field still covers is a leaf that
+  finds another order there.  What the field still covers is a leaf that
   every order refuses, for which no model is known: the leaves of `PlacementProbes` there, which
   extract twice from one output, receive a pair the attacker could build, forward a ciphertext
   with its key, or use a persistent fact whose only producer the leaf could order after the use,
   get every class placed in every order the construction tries.  An order is refused where the assembly of
-  a class throws (a case the conditions do not cover, such as an output that a source case
-  extracts from although the attacker built the message himself), or where a class gets no time
+  a class throws (a case the conditions do not cover), or where a class gets no time
   point: the trace had what the class's step concludes from another step (the assembly adds no
   step: `known` in `SolvedForm.assemble`), or the criteria put a `coerce` in its place or left it
   out (`SolvedForm.admission`); for a class without a step, the state at its time point lacks a
@@ -5304,8 +5136,7 @@ there.  So a leaf the search fails with is out of fuel, or solved, and then give
 The proof is the case analysis of the leaf's failure (`SolvedForm.Failure`), group by group: each
 case is a gap of the group's structure, read at a leaf at which the invariant holds
 (`OpenReachable`, from the scope), or is proved: no open leaf has a reducible instance of a
-normal-form condition (`leafFailure_ne_reducible`), nor a fact solved only by a case without a
-derivation (`leafFailure_ne_inexact`); an undecided negated ordering has a move
+normal-form condition (`leafFailure_ne_reducible`); an undecided negated ordering has a move
 (`acceptedMoves_ne_nil_of_notBefore`), and so have an action at a slot without a step, by the
 rules or by the source table (`acceptedMoves_ne_nil_of_actionWithoutStep`), a pending eager
 split (`hasMove_of_unsplit`), a pending merge (`hasMove_of_unmerged`), and a pending
@@ -5356,9 +5187,7 @@ premise position without an edge (`AttackerMoves.acceptedMoves_ne_nil_of_unsuppl
 that stores no fact in a state reports no other (`AttackerMoves.not_unsupplied_none`), which is
 the gap `GoalMoves.looseFacts`.  A `KD` or a `KU`
 nothing explains has a move, which the search's last tier proposes for every such goal of the
-reader, read with the explanations the path's bookkeeping records, which are the certificate the
-check recovers from the path (`SearchReachable.certificate_eq`)
-(`acceptedMoves_ne_nil_of_unexplainedKD`, `…_of_unexplained`, in `ProgressMoves.lean`): nothing
+reader (`acceptedMoves_ne_nil_of_unexplainedKD`, `…_of_unexplained`, in `ProgressMoves.lean`): nothing
 else is reported unexplained (`AttackerMoves.unexplained_KU_or_KD`), the leaf places every `KD`
 reported in a state (`kdPlaced_of_leafFailure`) and every `KU` reported in a state or logged at a
 slot without a rule (`kuPlaced_of_leafFailure`); those two gaps are removed.  No bound of
@@ -5405,7 +5234,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           exact absurd hf (leafFailure_ne_disequation (leafCloses_eq_false hopen) a b)
       | sort c =>
           obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
-          obtain ⟨hc', hm⟩ := sort_of_firstFailure (certificateOf_nodes hc)
+          obtain ⟨hc', hm⟩ := sort_of_firstFailure (certificate_nodes hc)
             ho.invariant.sidesRecorded hff
           exact closed (leafCloses_of_sort S.model.theory.1 hc' hm
             (not_sortUndecided S.model.argwise ho.invariant.noDestructor hc'))
@@ -5414,7 +5243,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       cases f with
       | twoRules R R' s t =>
           obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
-          exact hasMove_of_twoRules (leafCloses_eq_false hopen) (certificateOf_nodes hc) hff
+          exact hasMove_of_twoRules (leafCloses_eq_false hopen) (certificate_nodes hc) hff
       | twoInstances R s t =>
           exact acceptedMoves_ne_nil_of_twoInstances (leafCloses_eq_false hopen) hf
       | notOfStep c =>
@@ -5443,7 +5272,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               | none => exact (AttackerMoves.not_unsupplied_none hf (hst F s)).elim
           | freshTwice n s t =>
               obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
-              rcases freshTwice_takesOrGenerates (certificateOf_nodes hc) hff with
+              rcases freshTwice_takesOrGenerates (certificate_nodes hc) hff with
                 ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩
               · by_cases hun : UnrestatedFresh registry l.ctx n
                 · -- with eager substitution, no such consumption is left where the search has no
@@ -5464,7 +5293,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                 exact hasMove_of_foreignAction ho.invariant.noRule
                   (fun e he => ⟨S.model.tableScope.goal_formulasAndSortsB he,
                     S.model.tableScope.recordsGoalStepB he⟩) S.model.graphTableOf
-                  (certificateOf_nodes hc) hff hu
+                  (certificate_nodes hc) hff hu
           | actionWithoutStep A s =>
               obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
               obtain ⟨hobs, hku, hstep⟩ := actionWithoutStep_of_firstFailure hff
@@ -5512,17 +5341,16 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               cases F with
               | KD t =>
                   exact acceptedMoves_ne_nil_of_unexplainedKD hl.bounds (leafCloses_eq_false hopen)
-                    hst hl.certificate_eq hf (kdPlaced_of_leafFailure hf)
+                    hst hf (kdPlaced_of_leafFailure hf)
                     S.model.graphTableOf
               | KU t =>
                   exact acceptedMoves_ne_nil_of_unexplained hl.bounds (leafCloses_eq_false hopen)
                     hst (fun e he => ⟨S.model.tableScope.goal_formulasAndSortsB he,
                       S.model.tableScope.recordsGoalStepB he⟩) S.model.graphTableOf
-                    hl.certificate_eq hf (kuPlaced_of_leafFailure ho.invariant.noRule hf)
+                    hf (kuPlaced_of_leafFailure ho.invariant.noRule hf)
               | _ =>
                   rcases AttackerMoves.unexplained_KU_or_KD hf with ⟨_, h⟩ | ⟨_, h⟩ <;>
                     cases h
-          | inexact F s c => exact absurd hf (leafFailure_ne_inexact S F s c)
           | openChainAt s k t i =>
               obtain ⟨cert, he⟩ := AttackerMoves.explainedFailure_of_leafFailure hf
               have hc := AttackerMoves.chain_mem_readCtx.mp
@@ -5610,8 +5438,7 @@ does (`SlotsCovered.of_certifySeed`): progress reads it at a negated action (`mo
 
 Proved from the leaves the search fails with, which are leaves of its model at which it has no
 move or a move that costs fuel (`synthPlanE_leaves`), and the two statements on its model: a leaf
-without a move is solved (`SearchReachable.move_of_unsolved`, and its path replays, so that the
-check runs, `SearchReachable.certificate`), and a solved leaf yields an attack
+without a move is solved (`SearchReachable.move_of_unsolved`), and a solved leaf yields an attack
 (`SearchReachable.attack_of_solved`).  No bound of the search withholds a move: past each bound,
 the search defers the move to a later tier.  So each gap is a leaf at which the search has no move
 at all, not a leaf at which a bound stopped it. -/
@@ -5638,10 +5465,7 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
       · obtain ⟨hopen, hnone⟩ := searchStep_eq_stuck hstuck
         refine .inr ?_
         cases hf : leafFailure registry refs D lemmas l.reset with
-        | error e =>
-            -- the path replays: the check has the leaf's certificate
-            obtain ⟨cert, hc⟩ := hreach.certificate
-            simp [leafFailure, hc, Except.map] at hf
+        | error e => simp [leafFailure, certificate, Except.map] at hf
         | ok f =>
             cases f with
             | some f =>

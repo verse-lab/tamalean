@@ -1,5 +1,4 @@
 import Tamalean.Core.Search.Invariant.NoNormalForm
-import Tamalean.Core.Proof.Derivations.DerivationSound
 
 /-!
 # Every node of a context the checker reaches is of a rule of the registry
@@ -7,11 +6,8 @@ import Tamalean.Core.Proof.Derivations.DerivationSound
 A reduction that adds a step adds a node of a rule of the registry (`matchedRuleBody`,
 `stepRecord`), or of an attacker's rule the checker names: `fr` and `isend` for the premises it
 exploits (`exploitAt`), `irecv` for the first step of a chain (`kdPremiseBranch`), `coerce`
-(`coerceAtSlot`).  A source case records the step that builds its fact as a node of the
-construction rule `ku_f` of the queried `KU(f(…))` (`StepRecordingSources`), where `f` is a
-constructor, the context applying no destructor (`Reached.noDestructor`); the scope asks the
-registry to have all of these (`GRuleRegistry.attackerRulesB`), and the sources' rules to be the
-registry's (`DestructorFreeSources`).  A substitution, a rewriting or a renaming keeps a node's
+(`coerceAtSlot`); the scope asks the registry to have all of these
+(`GRuleRegistry.attackerRulesB`).  A substitution, a rewriting or a renaming keeps a node's
 rule.  So every node of a context the checker reaches is of a rule of the registry
 (`Reached.nodesOfRegistry`), from a seed whose nodes are and a source table whose leaves' nodes
 are (`TableNodesOfRegistry`).
@@ -264,50 +260,7 @@ theorem nodesIn_coerceAtSlot (ha : AttackerRulesIn registry) (heads : List (Sig.
   · simpa [Node.ofSubst] using ha.coerce
   · exact nodesIn_nil
 
-/-- **A case that records the attacker steps of its derivation builds its fact by a node of
-`ku_f`**, for a query `KU(f(…))` without destructors, which the registry has. -/
-theorem built_mem_of_recordsSteps (ha : AttackerRulesIn registry) {F : GFactPattern Sig}
-    (hF : F.constructorOnly = true) {sc : FactSourceCase Sig} (hr : sc.RecordsSteps F) :
-    ∀ n ∈ sc.built, n.rule ∈ registry.rules := by
-  intro n hn
-  unfold FactSourceCase.RecordsSteps at hr
-  split at hr
-  · rw [hr.2] at hn; cases hn
-  · rw [hr.2] at hn; cases hn
-  · rename_i f args _
-    rw [hr] at hn
-    cases hn
-    simp only [GFactPattern.constructorOnly_KU, GTermPattern.constructorOnly_func,
-      Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hF
-    exact ha.kuApply f hF.1
-  · rw [hr] at hn; cases hn
-  · rw [hr] at hn; cases hn
-  · exact hr.elim
-
 end Builders
-
-/-- The raw sources record their steps, refined or not, and so does the source set a list that
-records its steps resolves a query to: the first schema that matches gives it. -/
-theorem _root_.Tamalean.Core.GRuleRegistry.resolveSources_recordsSteps
-    (registry : GRuleRegistry Sig) :
-    ∀ {refs : List (SourceRefinement registry)}, (∀ r ∈ refs, r.RecordsSteps) →
-      ∀ F, (registry.resolveSources refs F).RecordsSteps
-  | [], _, F => registry.rawSources_recordsSteps F
-  | r :: rest, hrefs, F => by
-      have cast : ∀ {G : GFactPattern Sig} (heq : G = F) (S' : Sources registry G),
-          S'.RecordsSteps → (heq ▸ S' : Sources registry F).RecordsSteps := by
-        intro G heq S' hS'
-        subst heq
-        exact hS'
-      simp only [GRuleRegistry.resolveSources]
-      split
-      · rename_i sources h
-        unfold SourceRefinement.resolve? at h
-        split at h
-        · exact nomatch h
-        · exact Option.some.inj h ▸ cast _ _ (hrefs r (List.mem_cons_self ..) _)
-      · exact registry.resolveSources_recordsSteps
-          (fun r' hr' => hrefs r' (List.mem_cons_of_mem _ hr')) F
 
 /-! ## Each reduction keeps the nodes of the registry's rules -/
 
@@ -697,12 +650,10 @@ theorem tableSolveActionCases?_nodesIn (registry : GRuleRegistry Sig)
 
 /-- **Every node of a case of a reduction is of a rule of the registry**, from a context whose
 nodes are and that applies no destructor, on a registry with the attacker's rules, over a
-carrier without a table of variants, with sources whose rules are the registry's and that record
-their steps. -/
+carrier without a table of variants. -/
 theorem checkReductionFrom_nodesIn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (ha : AttackerRulesIn registry) (hv : registry.theory.variants = [])
-    (refs : List (SourceRefinement registry)) (_hsrc : DestructorFreeSources refs)
-    (_hrec : StepRecordingSources refs) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    (refs : List (SourceRefinement registry)) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (_hnd : NoDestructor ctx) (hctx : NodesIn registry ctx)
     (h : checkReductionFrom registry refs next ctx r = some cases) :
     CasesNodesIn registry cases := by
@@ -749,8 +700,7 @@ registry**, with the conditions of `checkReductionFrom_nodesIn`, where the sourc
 nodes are. -/
 theorem checkReductionFromR_nodesIn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (ha : AttackerRulesIn registry) (hv : registry.theory.variants = [])
-    (refs : List (SourceRefinement registry)) (hsrc : DestructorFreeSources refs)
-    (hrec : StepRecordingSources refs) (D : CriteriaData Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig)
     (ht : TableNodesOfRegistry registry D.table) {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx)
     (hctx : NodesIn registry ctx)
@@ -783,7 +733,7 @@ theorem checkReductionFromR_nodesIn (registry : GRuleRegistry Sig) [RegistryEvid
           exact (tableSolveActionCases?_nodesIn registry ht hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_nodesIn registry ha hv refs hsrc hrec hnd hctx h
+      exact checkReductionFrom_nodesIn registry ha hv refs hnd hctx h
 
 /-! ## The contexts the checker reaches -/
 
@@ -794,7 +744,6 @@ theorem Reached.nodesIn {registry : GRuleRegistry Sig} [RegistryEvidence registr
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {table : List (SourceEntry Sig)}
     (ha : registry.attackerRulesB = true) (hv : registry.theory.variants = [])
-    (hsrc : DestructorFreeSources refs) (hrec : StepRecordingSources refs)
     (hseed : NodesIn registry ctx₀) (hD : GraphTable D table)
     (ht : TableNodesOfRegistry registry table)
     (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
@@ -804,23 +753,21 @@ theorem Reached.nodesIn {registry : GRuleRegistry Sig} [RegistryEvidence registr
   | step hr _ _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
       exact checkReductionFromR_nodesIn registry (AttackerRulesIn.of_attackerRulesB ha) hv refs
-        hsrc hrec (D.withTable table) ht (hnd _ hr) ih hcs _ hc
+        (D.withTable table) ht (hnd _ hr) ih hcs _ hc
 
 /-- **Every node of a context the checker reaches is of a rule of the registry**, from a seed
 whose nodes are and a source table whose leaves' nodes are, on a registry with the attacker's
-rules, over a carrier without a table of variants, with sources whose rules are the registry's
-and that record their steps, given that no context the checker reaches applies a destructor
+rules, over a carrier without a table of variants, given that no context the checker reaches applies a destructor
 (`Reached.noDestructor`).  Every case of a checked reduction keeps the nodes of the registry's
 rules (`checkReductionFromR_nodesIn`). -/
 theorem Reached.nodesOfRegistry {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {table : List (SourceEntry Sig)}
     (ha : registry.attackerRulesB = true) (hv : registry.theory.variants = [])
-    (hsrc : DestructorFreeSources refs) (hrec : StepRecordingSources refs)
     (hseed : NodesIn registry ctx₀) (hD : GraphTable D table)
     (ht : TableNodesOfRegistry registry table)
     (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
     (h : Reached registry refs D ctx₀ ctx) : NodesOfRegistry registry ctx :=
-  (h.nodesIn ha hv hsrc hrec hseed hD ht hnd).nodesOfRegistry
+  (h.nodesIn ha hv hseed hD ht hnd).nodesOfRegistry
 
 end Tamalean.Core.Refutation.Search

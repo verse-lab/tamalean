@@ -548,29 +548,14 @@ end View
 
 section Instances
 
-/-- **A leaf's certificate has no instance of its own**: its path adds explanations only, and
-the instances are the leaf's nodes' (`Certificate.withNodes`). -/
-theorem certificateOf_nodes {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {leaf : Ctx Sig} :
-    ∀ {path : List (PathStep Sig)} {cert : Certificate Sig},
-      certificateOf registry refs leaf path = .ok cert → cert.nodes = []
-  | [], cert, h => by
-      simp only [certificateOf, Except.ok.injEq] at h
-      subst h
-      rfl
-  | st :: rest, cert, h => by
-      simp only [certificateOf] at h
-      split at h
-      · rename_i c e hc _
-        simp only [Except.ok.injEq] at h
-        subst h
-        show c.nodes = []
-        exact certificateOf_nodes hc
-      · rename_i c hc _
-        simp only [Except.ok.injEq] at h
-        subst h
-        exact certificateOf_nodes hc
-      all_goals cases h
+/-- **A leaf's certificate has no instance of its own**: the instances are the leaf's nodes'
+(`Certificate.withNodes`). -/
+theorem certificate_nodes {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {l : OpenLeaf Sig} {cert : Certificate Sig}
+    (h : certificate registry refs l = .ok cert) : cert.nodes = [] := by
+  simp only [certificate, Except.ok.injEq] at h
+  subst h
+  rfl
 
 /-- The instance of a rule's parameter in a certificate's instance of the rule, as
 `paramPatterns` lists them. -/
@@ -769,7 +754,7 @@ abbrev leafView (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate
   View.of registry (readCtx X) (cert.withNodes X)
 
 /-- **A leaf the solved check accepts, with the state the construction ends with on it**: the
-certificate has no instance of its own (`certificateOf_nodes`), the construction assembled the
+certificate has no instance of its own (`certificate_nodes`), the construction assembled the
 classes `gs` of the leaf as the check reads it (`readCtx`, without equations between the
 instances of one step: `instanceEquations_eq_nil`) and keeps its invariant for them, the
 carrier is structural, the leaf applies no destructor, and the leaf passes the conditions of the
@@ -1258,7 +1243,6 @@ theorem holdsB_conclusionAt {F : GFactPattern Sig} {t : TimeMetaId}
   cases hsa : (leafView registry X cert).stepAt t with
   | some p =>
       instance_at h hcr as hx
-      simp only [hsa, Option.isNone_some, Bool.false_and, Bool.false_eq_true, ite_false] at hx
       obtain ⟨⟨R, a⟩, hst, hF⟩ := exists_of_ite_any hx
       obtain ⟨st, hst', hmem⟩ := h.conclusion hp hst hF
       simp only [Constraint.holdsB]
