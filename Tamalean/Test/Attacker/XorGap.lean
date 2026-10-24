@@ -37,13 +37,11 @@ is one of the model and violates the lemma.  The eleven steps:
     kd_fst  : [KD(<~s,~t>)] --> [KD(~s)]
     coerce ~s, isend ~s   -- K(~s)
 
-The trace was built from the derivations the model's source cases record
-(`Tamalean/Engine/Proof/Sources/TheoryExtraction.lean`): `KU(~s)` is extracted from the first
-output of the step that generated `~s`, through `d_xor_0` with the key `~m` and through
-`kd_fst`; `KU(~m)` is received in the second.  `Tamalean/Test/Sources/DerivationsXor.lean` runs
-those derivations on the instance.  The tactics read graph sources only, and over the model's
-source as a graph source `certify` does not find the attack yet (below): it is expected back once
-the search handles xor as Tamarin does.
+In this trace `KU(~s)` is extracted from the first output of the step that generated `~s`,
+through `d_xor_0` with the key `~m` and through `kd_fst`; `KU(~m)` is received in the second.
+The model's source has these extractions as cases (`TheoryExtraction.ownOutputGraphCases`), but
+`certify` does not find the attack yet (below): it is expected back once the search handles xor
+as Tamarin does.
 
 The `tamarin_theory` block is Tamarin's model verbatim, except that `pair`, `fst`, `snd`
 are spelled out (Tamalean has no built-in pairing) and `XOR` is written `⊕`.
@@ -141,27 +139,11 @@ theorem table_valid :
     table.all (entryValid registry.theory.argwise xorOpen [] registry.rules) = true := by
   decide
 
-/-- **The model's source**: every `KU` query, refined when its term is an honest fresh name, by
-the cases extracted from its step's outputs and then the exposure analysis's. -/
-def source : SourceRefinement registry :=
-  (tableSources registry xorOpen law noUnion consts payload frFromFresh table
-    table_valid).withCases
-    (ownOutputCasesKU registry axioms (Tamalean.Theories.Xor.cancelMoves Fun.xor))
-
-theorem source_sound : source.Sound :=
-  (tableSources_sound registry xorOpen law noUnion consts payload frFromFresh table
-    table_valid).withCases _
-
-instance : DefaultSources registry := ⟨[source]⟩
-
-instance : CertifiedSources [source] :=
-  ⟨by simp only [List.mem_singleton, forall_eq]; exact source_sound⟩
-
 open Tamalean.Core.Refutation.Checker in
-/-- **The model's source as a graph source**, which the proofs below name in a `using` clause: the
-analysis as a graph source of `KU` actions, whose collapsing symbols are those the carrier does
-not normalize argument-wise (`xor` and the projections), with the extraction from the name's own
-outputs in front (`TheoryExtraction.ownOutputGraphCasesKU`), as the source above has. -/
+/-- **The model's source**, a graph source, which the proofs below name in a `using` clause: the
+exposure analysis as a graph source of `KU` actions, whose collapsing symbols are those the
+carrier does not normalize argument-wise (`xor` and the projections), with the extraction from
+the name's own outputs in front (`TheoryExtraction.ownOutputGraphCasesKU`). -/
 def graphSources : List (GraphSource protocolSig) :=
   [(Exposure.graphSource registry (fun f => !registry.theory.argwise f) table).withCases
     (ownOutputGraphCasesKU registry axioms (Tamalean.Theories.Xor.cancelMoves Fun.xor))]

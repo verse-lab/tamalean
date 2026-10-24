@@ -82,12 +82,8 @@ import Tamalean.Test.Semantics.Patterns
 import Tamalean.Test.Semantics.Providers
 import Tamalean.Test.Semantics.RenamingInvariance
 import Tamalean.Test.Semantics.WitnessChecks
-import Tamalean.Test.Sources.DerivationCertificates
-import Tamalean.Test.Sources.Derivations
-import Tamalean.Test.Sources.DerivationsXor
 import Tamalean.Test.Sources.GraphSources
 import Tamalean.Test.Sources.InvariantGraphSources
-import Tamalean.Test.Sources.MinimalPSKDerived
 import Tamalean.Test.Sources.MultisetSources
 import Tamalean.Test.Sources.SignatureSource
 import Tamalean.Test.Sources.SourceCases
