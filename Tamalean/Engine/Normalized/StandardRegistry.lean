@@ -13,7 +13,7 @@ theory-deconstruction and union-deconstruction rules of a model with an equation
 The producer classification of a standard registry is in `StandardRegistrySound.lean`.
 -/
 
-namespace Tamalean.Core.DerivedSources
+namespace Tamalean.Core.StandardRegistry
 
 open Tamalean.Core
 

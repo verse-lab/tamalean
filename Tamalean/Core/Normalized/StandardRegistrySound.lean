@@ -10,7 +10,7 @@ concludes a `KU` fact fired `coerce`, `pub`, `genFresh` or a construction rule `
 (`kuApply_lawful`): the protocol rules conclude no attacker fact.
 -/
 
-namespace Tamalean.Core.DerivedSources
+namespace Tamalean.Core.StandardRegistry
 
 open Tamalean.Core
 
@@ -101,4 +101,4 @@ theorem kuApply_lawful {registry : GRuleRegistry Sig} {thys unions : List Sig.Fu
       AttackerRules.kuApplyRule] at h
     exact absurd (h.2 _ List.mem_cons_self) (by simp)
 
-end Tamalean.Core.DerivedSources
+end Tamalean.Core.StandardRegistry

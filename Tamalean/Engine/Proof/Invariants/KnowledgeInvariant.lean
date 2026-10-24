@@ -15,7 +15,7 @@ induction over attacker knowledge is stated for.  The proofs about these definit
 
 namespace Tamalean.Core.KnowledgeInvariant
 
-open Tamalean.Core Tamalean.Core.DerivedSources
+open Tamalean.Core Tamalean.Core.StandardRegistry
 
 variable {Sig : GProtocolSignature}
 

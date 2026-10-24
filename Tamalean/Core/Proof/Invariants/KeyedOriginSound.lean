@@ -368,7 +368,7 @@ theorem origin (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace S
           obtain ⟨_, _, _, htrans⟩ := hsteps.decompose hq
           exact htrans.side
         refine .inr ⟨q, hq, hqp, registry.step_theory htr hq, hside,
-          DerivedSources.kuApply_lawful hk.std (registry.rule_mem_of_traces htr hq) hrule, ?_,
+          StandardRegistry.kuApply_lawful hk.std (registry.rule_mem_of_traces htr hq) hrule, ?_,
           hku m (by simp), hku k (by simp)⟩
         rw [hargsEq, has, List.map_map]
         rfl

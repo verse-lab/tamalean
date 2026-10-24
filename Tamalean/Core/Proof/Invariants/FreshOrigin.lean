@@ -31,7 +31,7 @@ Nothing in this file mentions a protocol or a theory.
 
 namespace Tamalean.Core.KnowledgeInvariant
 
-open Tamalean.Core Tamalean.Core.DerivedSources
+open Tamalean.Core Tamalean.Core.StandardRegistry
 
 variable {Sig : GProtocolSignature}
 

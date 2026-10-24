@@ -28,7 +28,7 @@ The route's steps have no linear facts and log nothing.
 
 namespace Tamalean.Core
 
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.DerivedSources
+open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
 
 variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
 

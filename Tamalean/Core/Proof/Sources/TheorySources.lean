@@ -27,7 +27,7 @@ theory is argument-wise at a symbol.
 
 namespace Tamalean.Core
 
-open Tamalean.Core.DerivedSources
+open Tamalean.Core.StandardRegistry
 
 variable {Sig : GProtocolSignature}
 
@@ -152,7 +152,7 @@ end Tamalean.Core
 
 namespace Tamalean.Core
 
-open Tamalean.Core.DerivedSources
+open Tamalean.Core.StandardRegistry
 
 variable {Sig : GProtocolSignature}
 

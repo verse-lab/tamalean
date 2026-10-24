@@ -12,7 +12,7 @@ is `moveRules`.  The walks over an output's pattern that collect what the moves 
 rule a context records (`honestFreshSlotRule?`).
 -/
 
-namespace Tamalean.Core.DerivedSources.Keyed
+namespace Tamalean.Core.Keyed
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
@@ -85,4 +85,4 @@ def honestFreshSlotRule? (t : Sig.GTermPattern) (ctx : Ctx Sig) :
         else none
     | _ => none).head?
 
-end Tamalean.Core.DerivedSources.Keyed
+end Tamalean.Core.Keyed

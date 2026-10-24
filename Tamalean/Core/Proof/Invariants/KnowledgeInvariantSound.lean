@@ -64,7 +64,7 @@ The definitions it is about are in `KnowledgeInvariant.lean`.
 
 namespace Tamalean.Core.KnowledgeInvariant
 
-open Tamalean.Core Tamalean.Core.DerivedSources
+open Tamalean.Core Tamalean.Core.StandardRegistry
 
 variable {Sig : GProtocolSignature}
 
