@@ -1,4 +1,4 @@
-import Tamalean.Core.Search.Invariant.ConsumptionsTied
+import Tamalean.Core.Search.Invariant.LooseTied
 import Tamalean.Core.Search.Invariant.TakersCover
 import Tamalean.Core.Search.Invariant.ChainsAtKD
 import Tamalean.Core.Search.Invariant.DecidedFormulas
@@ -20,7 +20,7 @@ run as one conjunction (`Invariant.conjunction`), in one run of the generic theo
 (`Reached.holds`, in `Reached.invariantOn`).  The shape tests come first: a rewriting keeps the
 values of the edges and actions and what the formula invariants read only in a context that passes
 them (`LocalInv.RewritesWhere`).  The two invariants of the loose records of a step (`noRule`,
-`consumptionsTied`) keep their own proofs, one lemma per checker: they go with the loose
+`looseTied`) keep their own proofs, one lemma per checker: they go with the loose
 constraint kinds.
 
 So a new invariant is one field here, one conjunct of `Invariant.conjunction` with its line in
@@ -119,12 +119,14 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   checker (`Reached.noRule`): it goes with the loose constraint kinds.  Rests on the seed's
   check (`SeedScope.noRule`). -/
   noRule : NoRule ctx
-  /-- **Premises recorded loosely are tied**: every premise the context records loosely, a copy
-  that `splitEq` or `splitAtoms` makes along the equations it adds, is a premise of a node at its
-  slot that every solution of the equations makes one with it (`ConsumptionsTied`).  The loose
-  records; not on the framework, with its own proof by one lemma per checker
-  (`Reached.consumptionsTied`): it goes with the loose constraint kinds. -/
-  consumptionsTied : ConsumptionsTied ctx
+  /-- **Facts recorded loosely are tied**: every fact of a step the context records loosely, next
+  to the step's node, is a fact of a node at its slot that every solution of the equations makes
+  one with it (`LooseTied`): a premise, a fresh name taken and a fact in a state (copies that
+  `splitEq` or `splitAtoms` makes along the equations it adds) are a premise of such a node, and a
+  conclusion (the record of a step of a chain) is a conclusion of it.  The loose records; not on
+  the framework, with its own proof by one lemma per checker (`Reached.looseTied`): it goes with
+  the loose constraint kinds. -/
+  looseTied : LooseTied ctx
 
 namespace Invariant
 
@@ -152,13 +154,13 @@ theorem toConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} (h : Invari
     guardedIn_iff.mpr h.guardedUniversals, h.decidedFormulas, h.bindersOccur⟩
 
 theorem ofConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (h : (conjunction registry).Holds ctx) (hr : NoRule ctx) (ht : ConsumptionsTied ctx) :
+    (h : (conjunction registry).Holds ctx) (hr : NoRule ctx) (ht : LooseTied ctx) :
     Invariant registry ctx :=
   have ⟨hs, hn, hc, hsr, hu, hnf, hcs, hck, hg, hd, hb⟩ := holds_conjunction.mp h
   { shape := hs, nodesOfRegistry := hn, takersCover := hc, sidesRecorded := hsr,
     actionsUnified := hu.2, edgesUnified := hu.1, noNormalForm := hnf, chainStarts := hcs,
     chainsAtKD := hck, guardedUniversals := guardedIn_iff.mp hg, decidedFormulas := hd,
-    bindersOccur := hb, noRule := hr, consumptionsTied := ht }
+    bindersOccur := hb, noRule := hr, looseTied := ht }
 
 /-- **Every piece keeps the conjunction**: each conjunct's obligations, on a registry whose rules
 pass the shape tests, with the attacker's rules, and whose side conditions are sort conditions on
@@ -207,7 +209,7 @@ def OnTable (registry : GRuleRegistry Sig) (table : List (SourceEntry Sig)) : Pr
 
 /-- **A context of formulas and sort conditions that passes the scope's checks keeps the
 invariant**, as the scope asks of a seed and of a source table's goal: it has no node, edge,
-chain or normal-form condition and no premise recorded loosely, its patterns pass the shape tests
+chain or normal-form condition and no fact recorded loosely, its patterns pass the shape tests
 (`passes_scope_of_checks`), and its formulas the checks of their quantifiers and binders
 (`Ctx.guardedUniversalsB`, `Ctx.guardedExistentialsB`, `Ctx.decidedUniversalsB`,
 `Ctx.bindersOccurB`). -/
@@ -231,7 +233,7 @@ theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   decidedFormulas := decidedIn_of_seed he hd
   bindersOccur := bindersIn_iff.mpr hb
   noRule := hr
-  consumptionsTied := consumptionsTied_of_formulasAndSortsB hf
+  looseTied := looseTied_of_formulasAndSortsB hf
 
 end Invariant
 
@@ -257,8 +259,8 @@ theorem Reached.invariantOn {registry : GRuleRegistry Sig} [RegistryEvidence reg
       (Invariant.rewrites registry hT) hseed.toConjunction
   .ofConjunction (hall _ h)
     (h.noRule hseed.noRule hD fun e he leaf hl => ((ht e he).2 leaf hl).noRule)
-    (h.consumptionsTied hT hv hg hseed.consumptionsTied hD
-      (fun e he => ⟨(ht e he).1, fun leaf hl => ((ht e he).2 leaf hl).consumptionsTied⟩)
+    (h.looseTied hT hv hg hseed.looseTied hD
+      (fun e he => ⟨(ht e he).1, fun leaf hl => ((ht e he).2 leaf hl).looseTied⟩)
       fun _ hc => (LocalInv.holds_and.mp (hall _ hc)).1)
 
 end Tamalean.Core.Refutation.Search
