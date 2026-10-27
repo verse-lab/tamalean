@@ -759,10 +759,12 @@ theorem TableScope.guarded (ht : TableScope registry table)
     (hT : registry.theory.constructorStructural = true)
     (hrules : RulesPass ShapeTest.scope registry)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = []) :
-    TableGuarded table := fun e he leaf hl => by
+    guardedInv.OnTable table := fun e he => by
+  refine ⟨ht.goal_formulasAndSortsB he, fun leaf hl => ?_⟩
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
-  exact guardedIn_iff.mpr (hr.guardedUniversals hT hv (ht.goal_guardedUniversalsB he)
-    hD (fun _ h => nomatch h) (ht.reached_shape hrules hv hg he hD))
+  exact holds_guardedInv.mpr (guardedIn_iff.mpr (hr.guardedUniversals hT hv hg hrules
+    (ht.goal_guardedUniversalsB he) (ht.goal_passes he) hD (fun _ h => nomatch h)
+    (fun _ h => nomatch h)))
 
 /-- Every formula of a leaf of a table of the scope is one the evaluators decide
 (`Reached.decidedFormulas`, from the entry's goal). -/
@@ -770,10 +772,12 @@ theorem TableScope.decidedFormulas (ht : TableScope registry table)
     (hT : registry.theory.constructorStructural = true)
     (hrules : RulesPass ShapeTest.scope registry)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = []) :
-    TableDecided registry.theory table := fun e he leaf hl => by
+    (decidedInv registry.theory).OnTable table := fun e he => by
+  refine ⟨ht.goal_formulasAndSortsB he, fun leaf hl => ?_⟩
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
-  exact hr.decidedFormulas hT hv (decidedIn_of_seed (ht.decided e he).1 (ht.decided e he).2)
-    hD (fun _ h => nomatch h) (ht.reached_shape hrules hv hg he hD)
+  exact holds_decidedInv.mpr (hr.decidedFormulas hT hv hg hrules
+    (decidedIn_of_seed (ht.decided e he).1 (ht.decided e he).2) (ht.goal_passes he) hD
+    (fun _ h => nomatch h) (fun _ h => nomatch h))
 
 /-- Every leaf of a table of the scope keeps the conjuncts on edges and actions, and the goals have
 no constraint but formulas (`Reached.unified`). -/
@@ -812,10 +816,11 @@ theorem TableScope.bindersOccur (ht : TableScope registry table)
     (hT : registry.theory.constructorStructural = true)
     (hrules : RulesPass ShapeTest.scope registry)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = []) :
-    TableBinders table := fun e he leaf hl => by
+    bindersInv.OnTable table := fun e he => by
+  refine ⟨ht.goal_formulasAndSortsB he, fun leaf hl => ?_⟩
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
-  exact hr.bindersOccur hT hv (ht.binders e he) hD (fun _ h => nomatch h)
-    (ht.reached_shape hrules hv hg he hD)
+  exact holds_bindersInv.mpr (hr.bindersOccur hT hv hg hrules (ht.binders e he)
+    (ht.goal_passes he) hD (fun _ h => nomatch h) (fun _ h => nomatch h))
 
 /-- Every leaf of a table of the scope keeps the conjunct on premises recorded loosely, and the
 goals have no constraint but formulas (`Reached.consumptionsTied`). -/
@@ -1054,8 +1059,11 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
     sidesRecorded := (h.selfSided M.sides M.theory.2.1 M.theory.2.2
       (selfSided_of_formulasAndSortsB hfs)
       M.graphTableOf (M.tableScope.sidesRecorded M.sides M.theory.2.1 M.theory.2.2)).sidesRecorded
-    guardedUniversals := h.guardedUniversals M.theory.1 M.theory.2.1 S.seed.guarded
-      M.graphTableOf (M.tableScope.guarded M.theory.1 M.rulesPass M.theory.2.1 M.theory.2.2) hsh
+    guardedUniversals := h.guardedUniversals M.theory.1 M.theory.2.1 M.theory.2.2 M.rulesPass
+      S.seed.guarded (passes_scope_of_checks hfs S.seed.noDestructor S.seed.wellFormed
+        S.seed.names) M.graphTableOf
+      (M.tableScope.guarded M.theory.1 M.rulesPass M.theory.2.1 M.theory.2.2)
+      (M.tableScope.shape M.rulesPass M.theory.2.1 M.theory.2.2)
     edgesUnified := hu.1
     actionsUnified := hu.2
     noNormalForm := fun hv => h.noNormalForm hv M.theory.2.2 (noNormalForm_of_formulasAndSortsB hfs)
@@ -1092,14 +1100,16 @@ theorem Reached.decided {registry : GRuleRegistry Sig} [RegistryEvidence registr
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (S : AnyCriteriaScope registry D ctx₀)
     (h : Reached registry D ctx₀ ctx) : DecidedIn registry.theory ctx :=
   have M := S.model
-  h.decidedFormulas M.theory.1 M.theory.2.1
+  h.decidedFormulas M.theory.1 M.theory.2.1 M.theory.2.2 M.rulesPass
     (decidedIn_of_seed S.seed.guardedExistentials S.seed.decidedUniversals)
+    (passes_scope_of_checks (formulasAndSortsB_of_formulasOnlyB S.seed.formulas)
+      S.seed.noDestructor S.seed.wellFormed S.seed.names)
     M.graphTableOf (M.tableScope.decidedFormulas M.theory.1 M.rulesPass M.theory.2.1 M.theory.2.2)
-    (fun _ hc => hc.shape S)
+    (M.tableScope.shape M.rulesPass M.theory.2.1 M.theory.2.2)
 
 /-- **A realization of a context the checker reaches realizes the seed**, on a model and a seed
-of the scope, whatever the criteria (`Reached.holds_seed`): every case of a reduction keeps its
-context, the reached contexts' and the source table's leaves' universals decided. -/
+of the scope, whatever the criteria (`Reached.holds_seed`): every case of a reduction realizes
+its context. -/
 theorem Reached.holds_seed_of_scope {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     (S : AnyCriteriaScope registry D ctx₀) (h : Reached registry D ctx₀ ctx)
@@ -1108,9 +1118,7 @@ theorem Reached.holds_seed_of_scope {registry : GRuleRegistry Sig} [RegistryEvid
     (hall : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ c ∈ ctx₀, c.holds registry dt tv iv π :=
   have M := S.model
-  h.holds_seed M.theory.2.1 M.theory.2.2
-    M.graphTableOf (M.tableScope.guarded M.theory.1 M.rulesPass M.theory.2.1 M.theory.2.2)
-    (fun _ hc => guardedIn_iff.mpr (hc.invariant S).guardedUniversals) hall
+  h.holds_seed M.theory.2.1 M.theory.2.2 M.graphTableOf hall
 
 /-- **Every binder of a context the checker reaches occurs in its body**, on a model and a seed
 of the scope, whatever the criteria (`Reached.bindersOccur`): the seed's binders occur, and so
@@ -1119,9 +1127,11 @@ theorem Reached.bindersIn {registry : GRuleRegistry Sig} [RegistryEvidence regis
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (S : AnyCriteriaScope registry D ctx₀)
     (h : Reached registry D ctx₀ ctx) : BindersIn ctx :=
   have M := S.model
-  h.bindersOccur M.theory.1 M.theory.2.1 S.seed.bindersOccur
+  h.bindersOccur M.theory.1 M.theory.2.1 M.theory.2.2 M.rulesPass S.seed.bindersOccur
+    (passes_scope_of_checks (formulasAndSortsB_of_formulasOnlyB S.seed.formulas)
+      S.seed.noDestructor S.seed.wellFormed S.seed.names)
     M.graphTableOf (M.tableScope.bindersOccur M.theory.1 M.rulesPass M.theory.2.1 M.theory.2.2)
-    fun _ hc => hc.shape S
+    (M.tableScope.shape M.rulesPass M.theory.2.1 M.theory.2.2)
 
 /-! ## The leaves the statements are about -/
 

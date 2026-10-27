@@ -1851,6 +1851,13 @@ end Formulas
 
 /-! ## Every reduction the search takes keeps the facts placed -/
 
+/-- **The reduction rewrites the context**: the substitution of a definition, the solution of an
+equation in a group, or the rewriting of a term into its normal form.  The case of any other
+reduction is the context with constraints in front. -/
+def _root_.Tamalean.Core.Refutation.Reduction.rewritesCtx : Reduction Sig → Bool
+  | .substitute _ _ | .solveFor _ _ _ _ | .normalize _ _ => true
+  | _ => false
+
 /-- **Every case of a reduction that does not rewrite the context keeps the facts placed**, over
 a carrier without a table of variants, without a source table, where an instance binds its
 binders to slots the context does not keep quiet or to slots of the formula (`InstanceOK`). -/
