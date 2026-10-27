@@ -20,7 +20,11 @@ variables (`argwisePath?_isSome_of_encode_eq`), so it runs where the shape tests
 
 The seed's part is the scope's (`Ctx.guardedExistentialsB`, `Ctx.decidedUniversalsB`): every
 existential and every universal of every formula has the guards the evaluator reads
-(`decidedIn_of_seed`).
+(`decidedIn_of_seed`).  A statement that no step lies between two slots,
+`∀#k. ¬(#a < #k) ∨ ¬(#k < #b)`, has no guard the witness evaluator reads its time point from, so
+neither a seed nor a source table's goal of the scope has one.  The invariant takes whether it
+admits such statements (`adj`); the run takes it without them, which gives that no context the
+checker reaches from a seed of the scope has one (`Invariant.noAdjacency`).
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -28,7 +32,7 @@ namespace Tamalean.Core.Refutation.Search
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.TraceEval
 
-variable {Sig : GProtocolSignature} {T : GTheory Sig}
+variable {Sig : GProtocolSignature} {T : GTheory Sig} {adj : Bool}
 
 /-! ## The seed's quantifiers -/
 
@@ -59,24 +63,33 @@ theorem decidesB_eq (T : GTheory Sig) :
 /-! ## Contexts whose formulas are decided -/
 
 /-- The constraint is no formula, or a formula the witness evaluator decides
-(`TraceEval.decidesB`), or a statement that no step lies between two slots, which the constraint
-evaluator decides by its shape (`Witness.adjacentSlots?`). -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.decOK (T : GTheory Sig) :
+(`TraceEval.decidesB`), or, where `adj` admits them, a statement that no step lies between two
+slots, which the constraint evaluator decides by its shape (`Witness.adjacentSlots?`). -/
+def _root_.Tamalean.Core.Refutation.Checker.Constraint.decOK (T : GTheory Sig) (adj : Bool) :
     Constraint Sig → Bool
-  | .formula φ => decidesB T φ || (Witness.adjacentSlots? φ).isSome
+  | .formula φ => decidesB T φ || adj && (Witness.adjacentSlots? φ).isSome
   | _ => true
 
-/-- **Every formula of `X` is one the evaluators decide.** -/
-def DecidedIn (T : GTheory Sig) (X : Ctx Sig) : Prop := ∀ c ∈ X, c.decOK T = true
+/-- **Every formula of `X` is one the evaluators decide**, a statement that no step lies between
+two slots only where `adj` admits it. -/
+def DecidedIn (T : GTheory Sig) (adj : Bool) (X : Ctx Sig) : Prop :=
+  ∀ c ∈ X, c.decOK T adj = true
+
+/-- Formulas decided without statements that no step lies between two slots are decided with
+them. -/
+theorem DecidedIn.weaken {X : Ctx Sig} (h : DecidedIn T false X) : DecidedIn T adj X :=
+  fun c hc => by
+    have := h c hc
+    cases c <;> simp_all [Constraint.decOK]
 
 theorem Constraint.decOK_of_decidesB {φ : NNFFormula Sig} (h : decidesB T φ = true) :
-    (Constraint.formula φ).decOK T = true := by
+    (Constraint.formula φ).decOK T adj = true := by
   simp [Constraint.decOK, h]
 
 /-- **A seed whose existentials and universals the evaluator decides has its formulas
 decided.** -/
 theorem decidedIn_of_seed {ctx : Ctx Sig} (h₁ : ctx.guardedExistentialsB T = true)
-    (h₂ : ctx.decidedUniversalsB T = true) : DecidedIn T ctx := by
+    (h₂ : ctx.decidedUniversalsB T = true) : DecidedIn T adj ctx := by
   intro c hc
   have e := List.all_eq_true.mp h₁ c hc
   have u := List.all_eq_true.mp h₂ c hc
@@ -131,12 +144,12 @@ theorem decidesB_peelAllAux : ∀ (φ : NNFFormula Sig) (X0 : List TermMetaId)
 /-- **Every disjunct of the body the check peels of a decided formula is decided**: of a
 statement that no step lies between two slots, its two atoms. -/
 theorem decidesB_of_mem_peel_disjuncts {φ : NNFFormula Sig}
-    (h : (Constraint.formula φ).decOK T = true) :
+    (h : (Constraint.formula φ).decOK T adj = true) :
     ∀ d ∈ φ.peelAll.2.2.disjuncts, decidesB T d = true := by
-  simp only [Constraint.decOK, Bool.or_eq_true] at h
+  simp only [Constraint.decOK, Bool.or_eq_true, Bool.and_eq_true] at h
   rcases h with h | h
   · exact decidesB_of_mem_disjuncts _ (decidesB_peelAllAux φ [] [] h)
-  · obtain ⟨⟨a, b⟩, hab⟩ := Option.isSome_iff_exists.mp h
+  · obtain ⟨⟨a, b⟩, hab⟩ := Option.isSome_iff_exists.mp h.2
     obtain ⟨k, rfl, -, -⟩ := Witness.adjacentSlots?_eq_some hab
     intro d hd
     simp only [NNFFormula.peelAll, NNFFormula.peelAllAux, NNFFormula.disjuncts, List.cons_append,
@@ -150,7 +163,7 @@ theorem instantiateE_decided {registry : GRuleRegistry Sig}
     {φ ψ : NNFFormula Sig}
     {σb : Bindings Sig} {ρb : List (TimeMetaId × TimeMetaId)}
     (h : instantiateE registry defs n ctx φ σb ρb = some ψ)
-    (hφ : (Constraint.formula φ).decOK T = true) : decidesB T ψ = true := by
+    (hφ : (Constraint.formula φ).decOK T adj = true) : decidesB T ψ = true := by
   unfold instantiateE at h
   cases h
   refine decidesB_orList _ fun d hd => ?_
@@ -196,43 +209,45 @@ theorem encode_eq_of_openEq {T' : GTheory Sig} (hT : T'.constructorStructural = 
 
 /-! ## The invariant -/
 
-/-- A formula the evaluators decide. -/
-def decidedOK (T : GTheory Sig) (φ : NNFFormula Sig) : Bool :=
-  decidesB T φ || (Witness.adjacentSlots? φ).isSome
+/-- A formula the evaluators decide, admitting statements that no step lies between two slots
+where `adj` does. -/
+def decidedOK (T : GTheory Sig) (adj : Bool) (φ : NNFFormula Sig) : Bool :=
+  decidesB T φ || adj && (Witness.adjacentSlots? φ).isSome
 
-/-- **The invariant**: a formula is good where the witness evaluator decides it, or where it
-states that no step lies between two slots.  It constrains formulas. -/
-def decidedInv (T : GTheory Sig) : LocalInv Sig := .ofFormulas (decidedOK T) fun _ _ => rfl
+/-- **The invariant**: a formula is good where the witness evaluator decides it, or, where `adj`
+admits them, where it states that no step lies between two slots.  It constrains formulas. -/
+def decidedInv (T : GTheory Sig) (adj : Bool) : LocalInv Sig :=
+  .ofFormulas (decidedOK T adj) fun _ _ => rfl
 
-theorem holds_decidedInv {ctx : Ctx Sig} : (decidedInv T).Holds ctx ↔ DecidedIn T ctx :=
+theorem holds_decidedInv {ctx : Ctx Sig} : (decidedInv T adj).Holds ctx ↔ DecidedIn T adj ctx :=
   ⟨fun h c hc => by cases c <;> first | rfl | exact h _ hc _ rfl,
     fun h _ hc φ he => by subst he; exact h _ hc⟩
 
 theorem decidedOK_subst {φ : NNFFormula Sig} {σ : TermMetaId → Sig.GTermPattern}
-    {ρ : TimeMetaId → TimeMetaId} (hcf : φ.captureFree σ ρ = true) (h : decidedOK T φ = true) :
-    decidedOK T (φ.subst σ ρ) = true := by
-  simp only [decidedOK, Bool.or_eq_true] at h ⊢
+    {ρ : TimeMetaId → TimeMetaId} (hcf : φ.captureFree σ ρ = true)
+    (h : decidedOK T adj φ = true) : decidedOK T adj (φ.subst σ ρ) = true := by
+  simp only [decidedOK, Bool.or_eq_true, Bool.and_eq_true] at h ⊢
   rcases h with h | h
   · exact .inl (by rw [decidesB_subst hcf]; exact h)
-  · exact .inr (adjacentSlots?_subst_isSome h hcf)
+  · exact .inr ⟨h.1, adjacentSlots?_subst_isSome h.2 hcf⟩
 
 /-- **Every piece keeps the invariant**: a conjunct or a disjunct of a decided formula is decided,
 and so is the body of an existential, through a capture-free substitution, and the residual of an
 instance; a case of the table renames a leaf that keeps it. -/
 theorem decided_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} (ht : (decidedInv registry.theory).OnTable table) :
-    ∀ p : Piece Sig, p.Keeps registry table (decidedInv registry.theory) :=
+    {table : List (SourceEntry Sig)} (ht : (decidedInv registry.theory adj).OnTable table) :
+    ∀ p : Piece Sig, p.Keeps registry table (decidedInv registry.theory adj) :=
   LocalInv.ofFormulas_keeps registry
     (fun hp h => by
       cases hp <;> simp only [decidedOK, decidesB, Witness.adjacentSlots?, Option.isSome_none,
-        Bool.or_false, Bool.and_eq_true] at h <;> simp [decidedOK, h])
+        Bool.and_false, Bool.or_false, Bool.and_eq_true] at h <;> simp [decidedOK, h])
     (fun h => by
-      simp only [decidedOK, decidesB, Witness.adjacentSlots?, Option.isSome_none, Bool.or_false,
-        Bool.and_eq_true] at h
+      simp only [decidedOK, decidesB, Witness.adjacentSlots?, Option.isSome_none, Bool.and_false,
+        Bool.or_false, Bool.and_eq_true] at h
       simp [decidedOK, h.2])
     (fun h => by
-      simp only [decidedOK, decidesB, Witness.adjacentSlots?, Option.isSome_none, Bool.or_false,
-        Bool.and_eq_true] at h
+      simp only [decidedOK, decidesB, Witness.adjacentSlots?, Option.isSome_none, Bool.and_false,
+        Bool.or_false, Bool.and_eq_true] at h
       simp [decidedOK, h.2])
     decidedOK_subst (fun hψ h => by simp [decidedOK, instantiateE_decided hψ h]) ht
 
@@ -241,7 +256,7 @@ them, over a structural carrier, rewrites a pattern into one of the same encodin
 context's patterns. -/
 theorem decided_rewrites (registry : GRuleRegistry Sig)
     (hT : registry.theory.constructorStructural = true) :
-    (decidedInv registry.theory).RewritesWhere registry (shapeInv ShapeTest.scope) :=
+    (decidedInv registry.theory adj).RewritesWhere registry (shapeInv ShapeTest.scope) :=
   LocalInv.ofFormulas_rewritesWhere registry decidedOK_subst fun {_ p q φ} hf hsh hφ h => by
     cases hp' : p.passes ShapeTest.scope
     · rw [replaceFormula_of_passes hp' φ (hsh _ hφ)]
@@ -252,9 +267,9 @@ theorem decided_rewrites (registry : GRuleRegistry Sig)
         (metas_iff_of_openEq hT hp hq hf.2.1)
         (argwisePath?_isSome_of_encode_eq registry.theory.argwise
           (encode_eq_of_openEq hT hp hq hf.2.1)) [] [] φ
-      simp only [decidedOK, Bool.or_eq_true] at h ⊢
+      simp only [decidedOK, Bool.or_eq_true, Bool.and_eq_true] at h ⊢
       rcases h with h | h
       · exact .inl (by rw [← hE.decidesB_eq]; exact h)
-      · exact .inr (adjacentSlots?_replaceFormula_isSome h)
+      · exact .inr ⟨h.1, adjacentSlots?_replaceFormula_isSome h.2⟩
 
 end Tamalean.Core.Refutation.Search

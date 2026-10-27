@@ -1672,7 +1672,8 @@ theorem openExistsMsg_covered (hctx : SlotsCovered ctx) {φ : NNFFormula Sig}
 /-- **The opening of a time existential keeps the invariant**: its instance's free slots are the
 existential's and the fresh slot, which the body guards (`Guards.of_posTimeGuards`), the
 existential being one the witness evaluator decides. -/
-theorem openExistsFormula_covered (hctx : SlotsCovered ctx) (hdec : DecidedIn registry.theory ctx)
+theorem openExistsFormula_covered (hctx : SlotsCovered ctx)
+    (hdec : DecidedIn registry.theory true ctx)
     {φ : NNFFormula Sig} (h : checkOpenExistsFormula next ctx φ = some cases) :
     CasesCovered cases := by
   unfold checkOpenExistsFormula at h
@@ -1706,8 +1707,8 @@ theorem openExistsFormula_covered (hctx : SlotsCovered ctx) (hdec : DecidedIn re
           subst haj
           simp only [ite_true]
           have hd := hdec _ hφ
-          simp only [Constraint.decOK, Witness.adjacentSlots?, Option.isSome_none, Bool.or_false,
-            decidesB, Bool.and_eq_true] at hd
+          simp only [Constraint.decOK, Witness.adjacentSlots?, Option.isSome_none, Bool.and_false,
+            Bool.or_false, decidesB, Bool.and_eq_true] at hd
           have hg := (Guards.of_posTimeGuards registry.theory body a [] hd.2 hd.1).subst hcf
           simp only [ite_true] at hg
           refine Covered.of_present hpres (hg.mono fun b ⟨c, ⟨_, hca⟩, hcf', hcb⟩ => ?_)
@@ -1962,7 +1963,7 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
     (hg : registry.theory.groups = []) (hv : registry.theory.variants = [])
     (D : CriteriaData Sig) (ht : D.table = [])
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (hctx : SlotsCovered ctx) (hdec : DecidedIn registry.theory ctx) (hi : InstanceOK ctx r)
+    (hctx : SlotsCovered ctx) (hdec : DecidedIn registry.theory true ctx) (hi : InstanceOK ctx r)
     (h : checkReductionFromR registry D next ctx r = some cases) : CasesCovered cases := by
   have from_ : ∀ {r : Reduction Sig}, InstanceOK ctx r →
       checkReductionFrom registry next ctx r = some cases → CasesCovered cases := by
@@ -2042,7 +2043,7 @@ theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     (hg : registry.theory.groups = []) (hv : registry.theory.variants = []) (ht : D.table = [])
     (hS : D.graphSources = [])
-    (hdec : ∀ ctx, Reached registry D ctx₀ ctx → DecidedIn registry.theory ctx)
+    (hdec : ∀ ctx, Reached registry D ctx₀ ctx → DecidedIn registry.theory true ctx)
     (hsn : SearchNamesUnprimed registry D ctx₀) (hseed : SlotsCovered ctx₀)
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l) : SlotsCovered l.ctx := by
   induction hl with
