@@ -42,7 +42,7 @@ first, which runs out of fuel. -/
 error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Reader 1` — case-split the sources of Reader(~?17)
   raise it (`certify 52`) or continue by hand
   the leaf is not solved: supplies: no edge ends at the premise Reader(~?17) (position 0) of the step at #48
-attack extraction: no trace could be built from this leaf: KU(xor(xor(xor(xor(~4, ~8), ~12), ~16), h(xor(xor(~1, ~2), ~3)))) at #55: KU(~16) is not explained: no source case of the leaf derives it (and none of the other 30 open leaves gives one)
+attack extraction: the trace built from this leaf is no attack: step 18 (initiatereader) cannot fire: its premise Reader(~17) is not in the state (and none of the other 30 open leaves gives one)
 path from the goal (36 steps):
   1. `origin Commit` — the step that emitted Commit(pair($R, pair($T, pair(~?1, pair(~?2, ?3))))) → acceptreader at #0
   2. substitute pair(~?1, pair(~?2, ?3)) for ?0, which the context defines so

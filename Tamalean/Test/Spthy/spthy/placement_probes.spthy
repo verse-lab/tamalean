@@ -1,8 +1,7 @@
-/* Leaves that every order of the classes could refuse, if the construction assembled them as the
-   gap `AssemblyMoves.blocked` fears: two extractions from one output, a pair the attacker both
-   receives and builds, a ciphertext forwarded with its key, and a persistent fact whose only
-   producer the leaf could order after its use.  The construction gives every class a time point
-   in each, in every order it tries. */
+/* Leaves that stress the trace read off a leaf's graph: two extractions from one output, a pair
+   the attacker both receives and builds, a ciphertext forwarded with its key, and a persistent
+   fact whose only producer the leaf could order after its use.  The trace read off each solved
+   leaf is one. */
 theory PlacementProbes
 begin
 

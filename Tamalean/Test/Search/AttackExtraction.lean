@@ -24,8 +24,7 @@ down, on MinimalPSK:
   trace can be built from it.  Nonce secrecy without its escape (`DeadEnds.lean`) has the key
   registered for the responder and for the reveal, and in `minimal.spthy`'s `executable` the
   initiator and the responder each chase their `!Psk`: bare `certify` prints the attack on the
-  first, and proves the second by the 17-step happy path;
-* **the instances of one step**, which the construction makes agree where the search did not.
+  first, and proves the second by the 17-step happy path.
 
 The redundancy criteria on a witness (`Witness.nonRedundantB`), which the kernel evaluates for an
 attack on a lemma over non-redundant traces, are tested in
@@ -335,7 +334,7 @@ error: certify: no witness trace: the search for a proof of the formula's negati
 out of fuel: this path used up the fuel bound of 3 proof steps; the search's next move there: `chase Setup_I` — case-split the sources of Setup_I(?0, ?1, ?2, ?3)
   raise it (`certify 6`) or continue by hand
   the leaf is not solved: supplies: no edge ends at the premise Setup_I(?0, ?1, ?2, ?3) (position 0) of the step at #6
-witness extraction: no trace could be built from this leaf: KU(senc(pair($2, h(~4)), ~3)) at #5: KU(~4) is not explained: no source case of the leaf derives it
+witness extraction: the trace built from this leaf is no witness: step 0 (ku_senc) cannot fire: its premise KU(pair($2, h(~4))) is not in the state
 path from the goal (3 steps):
   1. open the witness of (∃#0. Finish() @ #0) → Finish() @ #1
   2. `origin Finish` — the step that emitted Finish() → a2Receive at #1
@@ -426,41 +425,5 @@ info: 'Tamalean.Test.Search.AttackExtraction.executable' depends on axioms: [pro
 -/
 #guard_msgs in
 #print axioms executable
-
-/-! ## The instances of one step
-
-Two steps the leaf identifies are one step of a trace, and the certificate of the leaf has an
-instance of the rule for each.  The search equates the two nodes parameter by parameter
-(`Reduction.nodeEq`).  A leaf whose merges were not all taken need not have those equations, and
-the later instance would leave a parameter a name of its own.  So the construction equates
-the instances parameter by parameter, where the leaf's definitions do not make the two patterns
-one already (`SolvedForm.instanceEquations`), and the valuation reads the equations with the
-leaf's.  Here two instances of `registerPsk`, at `#0` and `#5`. -/
-
-section Instances
-
-open Tamalean.Examples.Minimal.Pattern
-
-private def twoInstances : SolvedForm.Certificate protocolSig :=
-  { nodes := [⟨⟨0⟩, registerPsk, [mv 0, mv 1, mv 2]⟩, ⟨⟨5⟩, registerPsk, [mv 7, mv 1, mv 8]⟩] }
-
-/-- With `#0 = #5` in the leaf, the parameters that differ are equated. -/
-example : SolvedForm.instanceEquations registry [Constraint.eqIdx ⟨5⟩ ⟨0⟩] twoInstances =
-    [.eqTerm (mv 0) (mv 7), .eqTerm (mv 2) (mv 8)] := by decide +kernel
-
-/-- Those the leaf's definitions make one are not: the leaf has them already. -/
-example : SolvedForm.instanceEquations registry
-    [Constraint.eqIdx ⟨5⟩ ⟨0⟩, .eqTerm (mv 7) (mv 0), .eqTerm (mv 8) (mv 2)] twoInstances =
-    [] := by decide +kernel
-
-/-- Two steps the leaf keeps apart are two instances. -/
-example : SolvedForm.instanceEquations registry [] twoInstances = [] := by decide +kernel
-
-/-- So are two steps of two rules. -/
-example : SolvedForm.instanceEquations registry [Constraint.eqIdx ⟨5⟩ ⟨0⟩]
-    { nodes := [⟨⟨0⟩, registerPsk, [mv 0, mv 1, mv 2]⟩, ⟨⟨5⟩, revealPsk, [mv 7, mv 1, mv 8]⟩] } =
-    [] := by decide +kernel
-
-end Instances
 
 end Tamalean.Test.Search.AttackExtraction

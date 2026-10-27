@@ -41,14 +41,9 @@ metavariable.  The messages below are pinned.  The full report of `certify`, and
   reads the model's source table over every trace, of the depth-0 unfolding
   (`tamalean.sourceTableDepth 0`).  Each use of a table case brings its own reception of an
   output, and over every trace the search identifies no two receptions, so on some leaves the
-  attacker receives the revealed key two or three times, and the trace's construction derives
-  each message once.  In the order of preference of such a leaf's classes, a later reception's
-  class gets no time point, and the solved check searches the other orders of the classes
-  (`SolvedForm.scheduleBack`): on three of the other leaves, between 160 000 and 970 000
-  assemblies before an order places every class.  The report runs the check in the order of
-  preference first, and searches the other orders only up to the first solved leaf
-  (`Search.reportVerdicts`).  The first leaf is solved in the order of preference, so the report
-  names it, and lists the three leaves as undecided;
+  attacker receives the revealed key two or three times.  The trace read off such a leaf has a
+  step for each reception's class (`SolvedForm.laidTrace`), so the check decides it with no
+  search: the report names the first solved leaf and lists three more among the other leaves;
 * **stuck** — `KU(<'1', x>) ⇒ KU(x)` is false in Tamalean's traces (see `Pairing`); the search
   follows the pair back to an initiator's first message and has no move left.  The leaf is not
   solved: the negated lemma has a universal guarded by `KU`, which the check does not decide,
@@ -104,7 +99,7 @@ knowledge is solved by the rules and by chains. -/
 error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: the chain (#53, 0) ~~> (#52, 0) ends there, or takes a deconstruction step
   raise it (`certify 52`) or continue by hand
   the leaf is not solved: attacker facts: the chain from conclusion 0 at #53 to premise 0 at #52 is open: it has not ended, and it was not unfolded
-attack extraction: no trace could be built from this leaf: the step at #52 (coerce): KD(xor(xor(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), ~25), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18)), pair(~23, ~24))) is not explained: no source case of the leaf derives it (and none of the other 33 open leaves gives one)
+attack extraction: the trace built from this leaf is no attack: step 29 (coerce) cannot fire: its premise KD(xor(xor(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), ~25), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18)), pair(~23, ~24))) is not in the state (and none of the other 33 open leaves gives one)
 path from the goal (39 steps):
   1. open the witness of (∃#1. K(~?0) @ #1) → K(~?0) @ #2
   2. `origin K` — the step that emitted K(~?0) → isend at #2
@@ -424,13 +419,13 @@ other goals of this leaf that are not solved:
   - out of fuel: this path used up its fuel; the search's next move there: `chase Out 1` — case-split the sources of Out(?34)
   - out of fuel: this path used up its fuel; the search's next move there: `chase Psk 3` — case-split the sources of Psk(?26, ?27, ?25)
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#47, 0) ~~> (#28, 0) ends there, or takes a deconstruction step
-  - undecided: the leaf passes every condition of the solved check before the assembly, and in the order of preference of its classes the trace's construction is blocked (no step of the trace stands for the class of #43: the trace had what its step concludes from another step, or the criteria put another step in its place or left it out); the report tries the other orders only up to the first solved leaf
+  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
   - stuck: the leaf is not solved, and the search has no move for the condition it fails (merges: one message is derived at two slots (KU(?2) logged at #3 and #22: one step, #3 = #22))
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#30, 0) ~~> (#7, 0) ends there, or takes a deconstruction step
   - out of fuel: this path used up its fuel; the search's next move there: `chase Psk 4` — case-split the sources of Psk(?17, ?18, ?16)
   - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  - undecided: the leaf passes every condition of the solved check before the assembly, and in the order of preference of its classes the trace's construction is blocked (no step of the trace stands for the class of #42: the trace had what its step concludes from another step, or the criteria put another step in its place or left it out); the report tries the other orders only up to the first solved leaf
-  - undecided: the leaf passes every condition of the solved check before the assembly, and in the order of preference of its classes the trace's construction is blocked (no step of the trace stands for the class of #42: the trace had what its step concludes from another step, or the criteria put another step in its place or left it out); the report tries the other orders only up to the first solved leaf
+  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
+  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
   - out of fuel: this path used up its fuel; the search's next move there: `chase Psk 2` — case-split the sources of Psk(?29, ?30, ?28)
   - out of fuel: this path used up its fuel; the search's next move there: `origin KU 5` — the step that emitted KU(~?26)
   … and 5 more
@@ -525,7 +520,7 @@ example : ModuloTheory.Holds registry
 error: certify: out of fuel: this path used up the fuel bound of 3 proof steps; the search's next move there: `chase St_I_1` — case-split the sources of St_I_1(?0, ?5, ?1, ?7, ~?2)
   raise it (`certify 6`) or continue by hand
   the leaf is not solved: supplies: no edge ends at the premise St_I_1(?0, ?5, ?1, ?7, ~?2) (position 0) of the step at #0
-attack extraction: no trace could be built from this leaf: St_I_1(~0, ~5, ~1, ~7, ~2), needed at #0, is not in the state: no step of the leaf supplies it
+attack extraction: the trace built from this leaf is no attack: step 0 (ku_senc) cannot fire: its premise KU(pair($2, h(~2))) is not in the state
 path from the goal (3 steps):
   1. decompose (((∀#1. ¬Running($I, $R, pair(pair(?0, ?1), ~?2)) @ #1) ∨ (∃#1. (Commit($I, $R, pair(pair(?0, ?1), ~?2)) @ #1 ∧ #0 ≠ #1))) ∧ (∀?3. (∀#1. (¬Reveal(?3) @ #1 ∨ ¬Honest(?3) @ #0))))
   2. decompose ((∀#1. ¬Running($I, $R, pair(pair(?0, ?1), ~?2)) @ #1) ∨ (∃#1. (Commit($I, $R, pair(pair(?0, ?1), ~?2)) @ #1 ∧ #0 ≠ #1))) → case 1 of 2: (∀#1. ¬Running($I, $R, pair(pair(?0, ?1), ~?2)) @ #1)
@@ -585,7 +580,7 @@ tamarin_theory_file "../Spthy/spthy/chain_exp.spthy"
 error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: substitute inv(?11) for ?15, which the context defines so
   raise it (`certify 52`) or continue by hand
   the leaf is not solved: equations and sorts: the equation ?16 = pair(?12, ?13) does not hold once the leaf's definitions are substituted: exp(exp($g, ~?4), ?7) ≠ pair(?12, ?13)
-attack extraction: no trace could be built from this leaf: the step at #25 (kd_fst): KD(pair(~12, ~13)) is not explained: no source case of the leaf derives it (and none of the other 30 open leaves gives one)
+attack extraction: the trace built from this leaf is no attack: step 12 (ku_inv) cannot fire: its premise KU(~11) is not in the state (and none of the other 30 open leaves gives one)
 path from the goal (44 steps):
   1. open the witness of (∃#1. K(~?0) @ #1) → K(~?0) @ #2
   2. `origin K` — the step that emitted K(~?0) → isend at #2
