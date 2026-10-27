@@ -1942,9 +1942,10 @@ def chainStart? (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) : Option Sig.GTermPat
 /-- **The message variable a chain waits at**: its start, after the context's definitions, when
 that is a metavariable the context sorts neither fresh nor public (`freshMetasR`, `publicVars`).
 Tamarin does not extend such a chain, nor count it as an open goal: it waits until the variable
-has a value (`openGoals`).  The search reads it as the solved check reads a chain
-(`SolvedForm.chainSettled`): at the step of the class of the chain's start, and with the sorts
-the check reads. -/
+has a value (`openGoals`), and its solved systems have none, which its forbidden chain from a
+message variable closes (`hasForbiddenChain`).  The search reads it as the solved check reads the
+start of a chain (`SolvedForm.chainWaits`): at the step of the class of the chain's start, and
+with the sorts the check reads. -/
 def chainWaitsAt? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) :
     Option TermMetaId :=
   match chainStart? ctx s k with
@@ -3300,13 +3301,6 @@ def notBeforeMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
         if classRep cls i.val == classRep cls j.val || before ctx j i || before ctx i j then none
         else some (.splitNotBefore i j)
 
-/-- A fact that a step of the leaf must conclude: a protocol fact, or an output.  (The
-attacker's knowledge is derived once for each message, by the source case that solved it, and
-the step that supplies an `Fr` or an `In` premise comes with the premise's node, `withExploit`.) -/
-def stepConcluded : GFactPattern Sig → Bool
-  | .ProtoFact _ _ | .Out _ => true
-  | _ => false
-
 /-- **A premise the solved check reads by its edge**: a protocol fact, linear or persistent, an
 output, a received message or a fresh name, as Tamarin solves every premise but a `KU` by an edge
 (`DG2`).  A `KU` premise is a `KU` action before the step, logged when the step is added
@@ -3321,73 +3315,19 @@ def resolveFact (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (F : GF
     GFactPattern Sig :=
   F.subst fun m => resolveN defs n (.metaVar m)
 
-/-- **The occurrences of facts that no step of the context supplies**:
-
-* **by edges**, every premise of a node that the check reads by its edge (`byEdge`: a protocol
-  fact, linear or persistent, an output, a received message or a fresh name): the premise
-  positions no edge of the context ends at (in the class of their slot).  Tamarin: every premise
-  has an incoming edge, and a linear conclusion one outgoing edge (`DG2`, `DG3`), which edge
-  uniqueness enforces;
-* **by counting**, the other occurrences of the facts a step must conclude (`stepConcluded`), the
-  facts the context places at a slot that are no premise of a node there (a source case's
-  ingredients), read after the definitions are substituted and between the classes of the
-  slots:
-  * a linear fact that steps consume (`premiseAt`), when more steps consume it than conclude it
-    (`conclusionAt`): its consumed occurrences, those no producer of it is ordered right before
-    first;
-  * any other occurrence (a persistent fact, or a fact a source case needs in a state), when no
-    step concludes the fact that the context's orderings let come before it.
-
-  A step that consumes or concludes one fact twice is counted once.
-
-Each occurrence comes with its key: an occurrence by edges with its premise position (a node with
-the premise `St(x)` twice has two positions, so two occurrences at one slot), an occurrence by
-counting with none.  The positions and the edges are read off the context `raw` (`ctx`, by
-default), whose nodes the expansion `ctx` is read by; the counting reads `ctx`. -/
-def unsuppliedOccurrences (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (raw : Ctx Sig := ctx) :
-    List (GFactPattern Sig × TimeMetaId × Option Nat) :=
-  -- by edges: the premise positions of the nodes but those of `KU` and `KD`
-  let positions := (nodePremisePositions raw).filter fun (_, _, P) => byEdge P
-  let (byEdge, edged) :
-      List (GFactPattern Sig × TimeMetaId × Option Nat) × List (GFactPattern Sig × TimeMetaId) :=
-    if positions.isEmpty then ([], []) else
-    let cls := slotClasses raw
-    let targets := edgeTargets raw cls
-    (positions.filterMap fun (t, l, P) =>
-        if targets.contains (classRep cls t.val, l) then none else some (P, t, some l),
-      positions.map fun (t, _, P) => (P, t))
-  let ctx := readCtx ctx
-  let occs := ((factInStateList ctx).filter fun (F, s) =>
-    stepConcluded F && !edged.contains (F, s)).eraseDups
-  if occs.isEmpty then byEdge else
-  let defs := ctxDefs registry.theory ctx
-  let n := defs.length + 1
+/-- **The premise positions that no step of the context supplies**: every premise of a node that
+the check reads by its edge (`byEdge`: a protocol fact, linear or persistent, an output, a
+received message or a fresh name) at a position no edge of the context ends at (in the class of
+its slot), with the premise, the node's slot and the position.  A node with the premise `St(x)`
+twice has two positions, so two occurrences at one slot.  Tamarin: every premise has an incoming
+edge (`DG2_2`).  The context is read with its nodes, not through its expansion. -/
+def unsuppliedOccurrences (ctx : Ctx Sig) : List (GFactPattern Sig × TimeMetaId × Nat) :=
+  let positions := (nodePremisePositions ctx).filter fun (_, _, P) => byEdge P
+  if positions.isEmpty then [] else
   let cls := slotClasses ctx
-  let rep := fun (s : TimeMetaId) => classRep cls s.val
-  -- the conclusions the context records: the fact, the class of its step, and its slot
-  let concluded := ctx.filterMap fun c => match c with
-    | .conclusionAt G p => some (resolveFact defs n G, rep p, p)
-    | _ => none
-  let consumed := ctx.filterMap fun c => match c with
-    | .premiseAt G q => if G.isLinear && stepConcluded G then some (resolveFact defs n G, rep q)
-        else none
-    | _ => none
-  let producersOf := fun (F : GFactPattern Sig) =>
-    let f := resolveFact defs n F
-    concluded.filter (·.1 == f)
-  let (consumedOccs, others) := occs.partition fun (F, s) =>
-    F.isLinear && ctx.contains (.premiseAt F s)
-  -- the consumed occurrences of a linear fact with more consumers than producers
-  let short := consumedOccs.filter fun (F, _) =>
-    let f := resolveFact defs n F
-    (((producersOf F).map (·.2.1)).eraseDups).length
-      < (((consumed.filter (·.1 == f)).map (·.2)).eraseDups).length
-  let (fed, unfed) := short.partition fun (F, s) =>
-    (producersOf F).any fun (_, _, p) => ctx.contains (Constraint.ltIdx p s)
-  byEdge ++ (unfed
-    ++ (others.filter fun (F, s) =>
-      !(producersOf F).any fun (_, c, p) => c != rep s && !before ctx s p)
-    ++ fed).map fun (F, s) => (F, s, none)
+  let targets := edgeTargets ctx cls
+  positions.filterMap fun (t, l, P) =>
+    if targets.contains (classRep cls t.val, l) then none else some (P, t, l)
 
 /-! ## Search outcome
 

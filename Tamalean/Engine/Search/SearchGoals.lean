@@ -339,11 +339,8 @@ def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
   | .graph (.twoRules _ _ s t) => if s.val ≤ t.val then [.nodeEq s t] else [.nodeEq t s]
   | .graph (.twoInstances _ s t) => if s.val ≤ t.val then [.nodeEq s t] else [.nodeEq t s]
   | .graph (.notBefore i j) => [.splitNotBefore i j]
-  | .goal (.premise (.unsupplied _ s (some l))) => [Reduction.solvePremise s l]
-  | .goal (.premise (.unsupplied F s none)) =>
-      match openPosition? ctx F s with
-        | some l => [Reduction.solvePremise s l]
-        | none => []
+  | .goal (.premise (.unsupplied _ s l)) => [Reduction.solvePremise s l]
+  | .goal (.premise (.sharedEdge e₁ e₂)) => [.edgeUnique e₁ e₂]
   | .goal (.premise (.freshTwice n s t)) =>
       [.freshUnique n] ++ (if s.val ≤ t.val then [.nodeEq s t] else [.nodeEq t s])
   | .goal (.action (.foreignAction A s)) => [.solveAction s A]
@@ -677,15 +674,11 @@ def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure S
         of {R.name}"
     | .graph (.notBefore i j) =>
         s!"¬(#{i.val} < #{j.val}) is undecided: nothing orders the two time points"
-    | .graph (.notOfStep c) =>
-        match constraintSlot? c with
-        | some s =>
-            if hasRuleAt ctx s then s!"{constraintText pr c} is none of its step's instance's"
-            else s!"{constraintText pr c}, which has no step"
-        | none => constraintText pr c
-    | .goal (.premise (.unsupplied F s (some l))) =>
+    | .goal (.premise (.unsupplied F s l)) =>
         s!"no edge ends at the premise {pr.fact F} (position {l}) of the step at #{s.val}"
-    | .goal (.premise (.unsupplied F s none)) => s!"no step supplies {pr.fact F} at #{s.val}"
+    | .goal (.premise (.sharedEdge e₁ e₂)) =>
+        s!"{constraintText pr e₁.constraint} and {constraintText pr e₂.constraint} are one edge \
+          by edge uniqueness, and the leaf does not identify their other ends"
     | .goal (.premise (.freshTwice n s t)) =>
         s!"the steps at #{s.val} and #{t.val} both take, or both generate, the fresh name \
           {pr.pat n}"
@@ -698,7 +691,7 @@ def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure S
     | .goal (.attacker (.unexplained F s)) => s!"nothing explains {pr.fact F}, needed at \
         #{s.val}: no step of the leaf concludes it, and no source case solved it"
     | .goal (.attacker (.openChainAt s k t l)) => s!"{constraintText pr (.chain s k t l)} is \
-        open: it has not ended, it was not unfolded, and it starts at no message variable"
+        open: it has not ended, and it was not unfolded"
     | .goal (.formula (.unopened φ)) => s!"{pr.formula φ} is not opened"
     | .goal (.formula (.uninstantiated r)) => s!"a guarded universal has an instance the leaf \
         lacks ({(stepText pr ctx r).2})"
@@ -722,7 +715,7 @@ def stuckReason (D : CriteriaData Sig) : SolvedForm.Failure Sig → Option Strin
       that record where the variable comes from, and orders no `KU` of it before the step that \
       concludes its `KD`"
   | .goal (.attacker (.openChainAt ..)) => some "a chain the search does not unfold: the checker \
-      refuses the step"
+      refuses the step, or, without the criteria, the chain starts at a message variable"
   | .normalForm (.unmerged _) =>
       if D.kuUnique then none
       else some "the criteria do not merge two loggings of one `KU`, and the trace's \
@@ -730,33 +723,6 @@ def stuckReason (D : CriteriaData Sig) : SolvedForm.Failure Sig → Option Strin
   | .assembly _ => some "the conditions on the leaf's constraints hold, and the construction \
       does not run: a case the conditions do not cover"
   | _ => none
-
-/-- **The occurrence of `F` at `#s` shares its supplier**: `F` is a linear fact the step at `#s`
-consumes, recorded loosely (not at an open premise position of a node, which the search solves
-by an edge), some step of the leaf concludes it, and more steps consume it than conclude it
-(counted as `unsuppliedOccurrences` counts them: after the definitions, between the classes of
-the slots).  The search has no move there: the occurrence is at no open premise position of a
-node (`premiseMove`).  Tamarin identifies two such consumers, through the one edge that leaves a
-linear conclusion, as the search does for the premises of nodes (`solvePremise`, `edgeUnique`);
-for a fact recorded loosely no counting argument closes the branch. -/
-def sharedSupplier (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F : GFactPattern Sig)
-    (s : TimeMetaId) : Bool :=
-  (openPosition? ctx F s).isNone &&
-  let ctx := readCtx ctx
-  F.isLinear && ctx.contains (.premiseAt F s) &&
-    let defs := ctxDefs registry.theory ctx
-    let n := defs.length + 1
-    let cls := slotClasses ctx
-    let f := resolveFact defs n F
-    let classes := fun (at_ : Constraint Sig → Option TimeMetaId) =>
-      ((ctx.filterMap at_).map fun p => classRep cls p.val).eraseDups.length
-    let producers := classes fun c => match c with
-      | .conclusionAt G p => if resolveFact defs n G == f then some p else none
-      | _ => none
-    let consumers := classes fun c => match c with
-      | .premiseAt G q => if resolveFact defs n G == f then some q else none
-      | _ => none
-    0 < producers && producers < consumers
 
 /-- **Where a leaf is outside the scope the solved check is designed for**
 (`Search.Scope`): a model with an equational builtin, or a rule that applies a destructor, or
@@ -823,17 +789,7 @@ def DeadEnd.lines (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (pr raw 
   let trivialLine := if trivial.isEmpty then []
     else [s!"trivial goals left, as in Tamarin: {String.intercalate ", " trivial}"]
   let notSolved := match unsolved with
-    | some f =>
-        s!"the leaf is not solved: {failureText pr raw ctx f}" ::
-          match f with
-          | .goal (.premise (.unsupplied F s _)) =>
-              if sharedSupplier registry ctx F s then
-                ["more steps consume this linear fact than conclude it, and the leaf records it \
-loosely, at no open premise position of a step: no move of the search supplies it.  Tamarin \
-identifies two such consumers, through the one edge that leaves a linear conclusion, which the \
-leaf does not have for a fact it records loosely"]
-              else []
-          | _ => []
+    | some f => [s!"the leaf is not solved: {failureText pr raw ctx f}"]
     | none => []
   match d with
   | .solved =>

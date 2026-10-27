@@ -10,8 +10,8 @@ solved check (`SolvedCheck.lean`) reports the first goal of each condition that 
 search is to take its moves from the same goals, so that the search and the check read a leaf
 alike.  The reader depends on neither of them.  It decides nothing about the search, and it calls
 no move generator of the search except those whose reading the check already shares
-(`unsuppliedOccurrences`, `saturationMove?`, and the generators of the eager moves of the
-criteria).
+(`unsuppliedOccurrences`, `edgeUniqueMoves`, `saturationMove?`, and the generators of the eager
+moves of the criteria).
 
 **How the reader reads a leaf.**  It reads a context as the check does: through its expansion
 (`readCtx`), after its definitions (`ctxDefs`, `resolveN`), between the classes of its slots
@@ -24,22 +24,25 @@ every goal of its kind, in the order the check finds them:
 * **the constraint graph** (`classGoals`, `layoutGoals`): two steps of one class with two rules,
   or with two instances of one rule (the move `nodeEq` answers both), and a negated ordering that
   the leaf leaves undecided (`splitNotBefore`);
-* **supplies** (`supplyGoals`): an occurrence of a fact that no step supplies
-  (`unsuppliedGoals`, from `unsuppliedOccurrences`), keyed by its premise position where the
-  check reads it by edges, and a fresh name that steps of two classes take or generate
-  (`freshGoals`).  The search takes its moves for the occurrences from these goals
-  (`Search.producerAtMoves`, `Search.supplyMoves`);
+* **supplies** (`supplyGoals`): a premise position of a node that no edge ends at
+  (`unsuppliedGoals`, from `unsuppliedOccurrences`), two edges that edge uniqueness makes one
+  and the leaf does not (`sharedEdgeGoals`, from `edgeUniqueMoves`), and a fresh name that steps
+  of two classes take or generate (`freshGoals`).  The search takes its moves for the positions
+  from these goals (`Search.producerAtMoves`, `Search.supplyMoves`);
 * **observed actions** (`actionGoals`): an action that the step of its slot's class does not
   log, and an action other than a `KU` or a `K` at a class without a step.  The search's last
   tier takes the origin of every action of the first kind at a slot with a rule from these goals
   (`Search.actionMoves`);
 * **attacker facts** (`attackerGoals`): a `KU` or a `KD` that nothing explains, with where the
-  leaf needs it (`Need`), and a chain that is open;
+  leaf needs it (`Need`), and a chain that is open: one that has not ended and was not unfolded,
+  and, where the criteria order deconstruction before construction, does not start at a message
+  variable, which the last condition reports;
 * **formulas** (`formulaGoals`): a conjunction, a disjunction or an existential that the leaf has
   not opened, and the next instance of a guarded universal (`saturationMove?`, read as the check
   reads it: from an empty path, with the seeded lemmas no candidates);
 * **the normal forms of the criteria** (`pairingGoals`, `mergeGoals`, `orderGoals`): a pending
-  eager split, merge or ordering, and a `KD` of a message variable that nothing constrains.
+  eager split, merge or ordering, and a `KD` of a message variable that nothing constrains, in a
+  state, recorded as a conclusion, or at the start of a chain.
 
 **What no move answers.**  The check reports three kinds in the same pass as goals of their
 condition, so the reader lists them with the goals, and the check keeps its order:
@@ -49,7 +52,10 @@ condition, so the reader lists them with the goals, and the check keeps its orde
   reaches has;
 * a `KD` of a message variable (`kdOfVariable`), for which the search's last tier proposes only
   the moves that record where the variable comes from (`Search.provenanceMoves`); where those are
-  done, no move answers it.
+  done, no move answers it.  At the start of a chain it is Tamarin's chain from a message
+  variable, which a solved system does not have: Tamarin closes it where a `KU` of the variable
+  comes before (`hasForbiddenChain`), and the variable came in through a message the attacker
+  sent, whose `KU` does.
 
 **What is not a goal.**  The reader does not read the check's other conditions: the equations
 and the sorts (the condition on them also tests contradictions that the closers answer), the
@@ -216,20 +222,36 @@ def kuStanding (registry : GRuleRegistry Sig) (split : Sig.FunSym → Nat → Bo
               then .settled else recorded
           | _ => recorded
 
-/-- **A chain is no open goal**: it has ended, an edge from its start to its end; it was unfolded,
-an edge from its start into a premise of a step and the chain from that step's conclusion to its
-end; or its start, the `KD` conclusion of the step at `#s` after the definitions, is a message
-variable, which the leaf sorts neither fresh nor public: Tamarin's `openGoals` leaves out such a
-chain, which waits until the variable has a value. -/
-def chainSettled (v : View Sig) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId)
-    (l : Nat) : Bool :=
-  Search.chainUnfolded ctx s k t l ||
-    match v.stepAt s with
-    | some (R, n) =>
-        match (R.rule.conclusions[k]?).map fun C => v.resFact (C.subst n.inst) with
-        | some (.KD (.metaVar m)) => !v.fresh.contains m && !v.pub.contains m.val
-        | _ => false
-    | none => false
+/-- **The term of the `KD` conclusion a chain starts at**, by position: conclusion `k` of the step
+of the class of `#s`, under its instance, before the definitions. -/
+def chainStartTerm? (v : View Sig) (s : TimeMetaId) (k : Nat) : Option Sig.GTermPattern :=
+  (v.stepAt s).bind fun (R, n) =>
+    match (R.rule.conclusions[k]?).map (fun C => C.subst n.inst) with
+    | some (GFactPattern.KD t) => some t
+    | _ => none
+
+/-- **`t` is a message variable that nothing constrains**, after the definitions: the leaf sorts
+it neither fresh nor public. -/
+def View.unconstrained (v : View Sig) (t : Sig.GTermPattern) : Bool :=
+  match v.res t with
+  | .metaVar m => !v.fresh.contains m && !v.pub.contains m.val
+  | _ => false
+
+/-- **The chain from conclusion `k` of `#s` starts at a message variable**: the term of the `KD`
+it starts at (`chainStartTerm?`), where that term is a variable nothing constrains.  Tamarin's
+`openGoals` leaves out such a chain, and a solved system has none: Tamarin's forbidden chain from
+a message variable (`hasForbiddenChain`) closes it where a `KU` of the variable comes before. -/
+def chainWaits (v : View Sig) (s : TimeMetaId) (k : Nat) : Option Sig.GTermPattern :=
+  (chainStartTerm? v s k).filter v.unconstrained
+
+/-- **A chain is no open goal of the attacker facts**: it has ended, an edge from its start to its
+end; or it was unfolded, an edge from its start into a premise of a step and the chain from that
+step's conclusion to its end.  Where the criteria order deconstruction before construction
+(`kdBeforeKu`), a chain that starts at a message variable (`chainWaits`) is none either: the
+last condition of the check reports its start as a `KD` of a message variable (`orderGoals`). -/
+def chainSettled (kdBeforeKu : Bool) (v : View Sig) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat)
+    (t : TimeMetaId) (l : Nat) : Bool :=
+  Search.chainUnfolded ctx s k t l || kdBeforeKu && (chainWaits v s k).isSome
 
 /-- The formula is a universal. -/
 def isUniversal : NNFFormula Sig → Bool
@@ -261,9 +283,12 @@ inductive Goal (Sig : GProtocolSignature) where
   | twoInstances (R : GLawfulProtocolRule Sig) (s t : TimeMetaId)
   /-- The negated ordering `¬(#i < #j)` is undecided. -/
   | notBefore (i j : TimeMetaId)
-  /-- No step supplies the occurrence of `F` at `#s`: the premise `position` of the node at `#s`,
-  for a fact the check reads by edges, or none, for a fact it counts. -/
-  | unsupplied (F : GFactPattern Sig) (s : TimeMetaId) (position : Option Nat)
+  /-- No edge ends at the premise `F` at `position` of the node at `#s`. -/
+  | unsupplied (F : GFactPattern Sig) (s : TimeMetaId) (position : Nat)
+  /-- The edges `e₁` and `e₂` are one by edge uniqueness, and the leaf does not identify them:
+  two edges into one premise from two conclusions, or two edges out of one linear conclusion
+  into two premises. -/
+  | sharedEdge (e₁ e₂ : EdgePos)
   /-- Steps of two classes, at `#s` and at `#t`, take or generate the fresh name `n`. -/
   | freshTwice (n : Sig.GTermPattern) (s t : TimeMetaId)
   /-- The leaf observes `A` at `#s`, and the step of the slot's class does not log it; or `A` is
@@ -277,8 +302,8 @@ inductive Goal (Sig : GProtocolSignature) where
   | negatedLogged (A : GActionPattern Sig) (s : TimeMetaId)
   /-- Nothing explains `F`, which the leaf needs at `#s` as `need` says. -/
   | unexplained (F : GFactPattern Sig) (s : TimeMetaId) (need : Need)
-  /-- The chain from conclusion `k` of `#s` to premise `l` of `#t` has not ended, was not
-  unfolded, and starts at no message variable. -/
+  /-- The chain from conclusion `k` of `#s` to premise `l` of `#t` has not ended and was not
+  unfolded (`chainSettled`). -/
   | openChain (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
   /-- The leaf has not opened the conjunction, the disjunction or the existential `φ`, or `φ` is
   `⊥`. -/
@@ -293,7 +318,8 @@ inductive Goal (Sig : GProtocolSignature) where
   | unmerged (r : Reduction Sig)
   /-- The ordering `r` is pending. -/
   | unordered (r : Reduction Sig)
-  /-- The leaf has `KD t` at `#s`, for a message variable `t` that nothing constrains. -/
+  /-- The leaf has `KD t` at `#s`, for a message variable `t` that nothing constrains: in a state,
+  as a recorded conclusion, or at the start of a chain from conclusion `k` of `#s`. -/
   | kdOfVariable (t : Sig.GTermPattern) (s : TimeMetaId)
 
 /-! ## The constraint graph -/
@@ -318,12 +344,22 @@ def layoutGoals (v : View Sig) (ctx : Ctx Sig) : List (Goal Sig) :=
 
 /-! ## Supplies -/
 
-/-- **The occurrences that no step supplies**, one goal per occurrence of
-`unsuppliedOccurrences`: by edges, one per premise position of a node of `raw` (the context of
-which `ctx` is the expansion) that no edge ends at, with the position; by counting otherwise.
-The reader reads no certificate here, so the search reads these goals as the check does. -/
-def unsuppliedGoals (registry : GRuleRegistry Sig) (ctx raw : Ctx Sig) : List (Goal Sig) :=
-  (unsuppliedOccurrences registry ctx raw).map fun (F, s, l) => Goal.unsupplied F s l
+/-- **The premise positions that no step supplies**, one goal per position of
+`unsuppliedOccurrences`: a premise of a node of `raw`, the context with its nodes, that the check
+reads by its edge and that no edge ends at.  The reader reads no certificate here, so the search
+reads these goals as the check does. -/
+def unsuppliedGoals (raw : Ctx Sig) : List (Goal Sig) :=
+  (unsuppliedOccurrences raw).map fun (F, s, l) => Goal.unsupplied F s l
+
+/-- **The edges that edge uniqueness makes one and the leaf does not**, one goal per pending move
+of `edgeUniqueMoves` on `raw`, the context with its nodes: two edges into one premise from two
+conclusions, or two edges out of one linear conclusion into two premises.  Tamarin enforces edge
+uniqueness in its simplifier (`enforceEdgeUniqueness`), so its solved systems have no such
+pair. -/
+def sharedEdgeGoals (raw : Ctx Sig) : List (Goal Sig) :=
+  (edgeUniqueMoves raw).filterMap fun r => match r with
+    | .edgeUnique e₁ e₂ => some (Goal.sharedEdge e₁ e₂)
+    | _ => none
 
 /-- **The fresh names taken twice**: the fresh names that steps of two classes take
 (`View.taken`), or that two `fr` steps generate. -/
@@ -337,11 +373,10 @@ def freshGoals (v : View Sig) : List (Goal Sig) :=
   (unorderedPairs v.taken ++ unorderedPairs generated).filterMap fun ((t, s), (u, s')) =>
     if t == u && s != s' then some (Goal.freshTwice t s s') else none
 
-/-- **The occurrences that no step supplies, and the fresh names taken twice**
-(`unsuppliedGoals`, `freshGoals`). -/
-def supplyGoals (registry : GRuleRegistry Sig) (v : View Sig) (ctx raw : Ctx Sig) :
-    List (Goal Sig) :=
-  unsuppliedGoals registry ctx raw ++ freshGoals v
+/-- **The premise positions that no step supplies, the edges that edge uniqueness makes one, and
+the fresh names taken twice** (`unsuppliedGoals`, `sharedEdgeGoals`, `freshGoals`). -/
+def supplyGoals (v : View Sig) (raw : Ctx Sig) : List (Goal Sig) :=
+  unsuppliedGoals raw ++ sharedEdgeGoals raw ++ freshGoals v
 
 /-! ## Observed actions -/
 
@@ -409,7 +444,8 @@ def attackerGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : Vie
         if v.concluded (v.resFact (.In t)) then none else standingGoal (.KU t) s .received (ku t)
     | .formula (.atom true (.action (.KU t) s)) | .formula (.atom true (.action (.K t) s)) =>
         if (v.stepAt s).isSome then none else standingGoal (.KU t) s .logged (ku t)
-    | .chain s k t l => if chainSettled v ctx s k t l then none else some (.openChain s k t l)
+    | .chain s k t l =>
+        if chainSettled D.kdBeforeKu v ctx s k t l then none else some (.openChain s k t l)
     | _ => none) ++
   -- the premises of the steps
   v.distinctSteps.flatMap fun (s, R, n) =>
@@ -477,19 +513,23 @@ def mergeGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View S
       else none
 
 /-- **The pending orderings, and the `KD` of a variable**, for criteria that order deconstruction
-before construction: the orderings (`kdBeforeKuMoves`); then every `KD` of a
-message variable that nothing sorts, in a state or as a recorded conclusion. -/
+before construction: the orderings (`kdBeforeKuMoves`); then every `KD` of a message variable that
+nothing sorts, in a state or as a recorded conclusion; then every chain that starts at a message
+variable (`chainWaits`), its start read by position. -/
 def orderGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : List (Goal Sig) :=
   if !D.kdBeforeKu then [] else
   (kdBeforeKuMoves registry D ctx r).map Goal.unordered ++
-    ctx.filterMap fun c => match c with
+    ctx.filterMap (fun c => match c with
       | .factInState (.KD t) s | .conclusionAt (.KD t) s =>
           match v.res t with
           | .metaVar m =>
               if v.fresh.contains m || v.pub.contains m.val then none
               else some (Goal.kdOfVariable t s)
           | _ => none
+      | _ => none) ++
+    ctx.filterMap fun c => match c with
+      | .chain s k _ _ => (chainWaits v s k).map (Goal.kdOfVariable · s)
       | _ => none
 
 /-! ## The reader -/
@@ -507,7 +547,7 @@ def openGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   let ctx := readCtx ctx
   let v := View.of registry ctx cert
   let r := Resolved.of registry ctx
-  classGoals registry v ++ layoutGoals v ctx ++ supplyGoals registry v ctx raw ++
+  classGoals registry v ++ layoutGoals v ctx ++ supplyGoals v raw ++
     actionGoals registry v ctx ++ attackerGoals registry D v ctx cert ++
     formulaGoals registry lemmas ctx next ++ pairingGoals registry D ctx r ++
     mergeGoals registry D v ctx r ++ orderGoals registry D v ctx r
