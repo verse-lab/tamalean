@@ -4513,8 +4513,14 @@ structure TraceMoves (registry : GRuleRegistry Sig)
   the dummies are new), meets the criteria (the leaf's merges and orderings are done, and the
   construction's names are faithful).  The statements that no step lies between two slots,
   which the depth-first order does not keep, need no proof: a leaf the statements are about has
-  none (`Invariant.noAdjacency`).  No model is known where it fails.
-  Discharged by those proofs. -/
+  none (`Invariant.noAdjacency`).  It fails on two models of the scope
+  (`Tamalean/Test/Search/ReadOffGaps.lean`): one whose registry has an attacker rule that
+  concludes a `KU` it does not log fails `kuLoggedB`, so the search, whose evidence is the
+  checks, logs no `KU` premise of a node before it (`exploitAt`), and the trace read off a leaf
+  has no step that derives the `KU` of a public name a sending step takes, although the attack
+  exists; one whose registry has no `pub` has the `KU` of a public name called trivial, which no
+  rule derives, at a leaf no trace realizes.  Discharged by those proofs, on a scope that
+  excludes the two. -/
   blocked : ∀ l why, OpenReachable registry D ctx₀ l →
     leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l
 
