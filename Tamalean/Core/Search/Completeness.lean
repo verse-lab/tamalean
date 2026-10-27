@@ -15,7 +15,6 @@ import Tamalean.Core.Search.Invariant.DecidedFormulas
 import Tamalean.Core.Search.Invariant.SeedRealized
 import Tamalean.Core.Search.Invariant.ChainStarts
 import Tamalean.Core.Search.Invariant.ChainsAtKD
-import Tamalean.Core.Search.ProvidersSound
 import Tamalean.Core.Search.FormulasHold
 import Tamalean.Core.Search.UniversalsHold
 import Tamalean.Core.Search.GuardsMatch
@@ -67,10 +66,9 @@ from them, and a fourth, of what `certify` gets, from the third:
   (`Seed.certifySeed`: `Seed.seedOf φ`, with the reused lemmas seeded into it), which a trace of
   the model realizes exactly where it violates `φ` (`Seed.seedOf_spec`).  So the last statement
   holds of the lemma, the gap between the seed and the lemma closed
-  (`EvaluatorGap.of_certifySeed`), and the seed covering its slots (`SlotsCovered.of_certifySeed`),
-  for a lemma of the scope (`LemmaScope`: the seed's part of the scope read as checks the kernel
-  decides on the lemma, and the lemma guarded as Tamarin asks, `TraceFormula.guardedB`) whose
-  reused lemmas hold on every valid trace.
+  (`EvaluatorGap.of_certifySeed`), for a lemma of the scope (`LemmaScope`: the seed's part of the
+  scope read as checks the kernel decides on the lemma, and the lemma guarded as Tamarin asks,
+  `TraceFormula.guardedB`) whose reused lemmas hold on every valid trace.
 
 All three are stated over total functions only: the search's steps (`searchStep`,
 `acceptedMoves`, `Memo.step`, the closing tests), the solved check (`SolvedForm.leafFailure`,
@@ -124,11 +122,10 @@ are a table's entries, the plan checker is the checker with the table
 **The gaps.**  No statement is proved outright.  Each is proved from hypotheses, one for each gap
 between what the code does and what the statement needs, collected in structures by what they are
 about: the construction (`ConstructionGaps`), and the moves, one structure for each group of failures
-of the check that has a gap left (`GoalMoves`, `NormalFormMoves`, `AssemblyMoves`; the failures
+of the check that has a gap left (`GoalMoves`, `NormalFormMoves`, `TraceMoves`; the failures
 on equations and sorts and on the constraint graph have none).  The
 statements from a seed take the witness evaluator's step from the seed to the lemma as a hypothesis
-too (`EvaluatorGap`), and that the seed covers the free slots of its formulas with an action
-(`SlotsCovered`), which the statement about the lemma does not need; and every statement takes
+too (`EvaluatorGap`), which the statement about the lemma does not need; and every statement takes
 the precondition that the seeded lemmas hold on every valid trace (`LemmasHold`).  Each field's docstring starts with `TODO (completeness gap):`
 and says what the gap is, the smallest model where it fails today, if one is known, and what would
 discharge it.  A field is about one thing: one conjunct of the invariant, one check of the trace
@@ -138,60 +135,45 @@ or that no open leaf fails so.  A gap is closed by proving its field and removin
 the statement.  The test `Tamalean/Test/Search/Completeness.lean` pins the number of fields of each
 structure and that each is marked, and `LIMITATIONS.md` lists them.
 
-**What is proved here.**  That the construction runs on a solved leaf
-(`SolvedForm.built_of_leafFailure`): the last condition of the check runs it on the leaf, and
-asks it to place every class (`SolvedForm.constructPlaced`), so every slot of a solved leaf's
-steps, facts, observed actions, orderings, negated time equalities, edges and chains has a time
-point (`BuiltFromSolved.timed`, `SolvedForm.needsTimePoint`).  That it does so
-wherever some order of the classes gives every class a time point
-(`SolvedForm.constructPlaced_of_placedInOrder`, in `LayoutSound.lean`): the layout backtracks
-over the orders, so a leaf fails the check at the assembly only where every order leaves a class
-without a time point (`SolvedForm.leafFailure_ne_assembly`).  That the trace it builds, from any leaf,
-replays, generates each fresh name once and meets the built-in criteria
-(`SolvedForm.sound_of_buildRealized`, in `SolvedForm.lean`): the construction adds a step only
-where it fires in the state it threads and generates no name the trace has generated, and keeps
-the criteria by design, where a step would break them it reuses the step that concluded the
-fact, puts a `coerce` in its place or leaves it out (`SolvedForm.admission`), an invariant its
-state carries with its proof (`SolvedForm.Built.Sound`).  That at those time points the trace
-realizes the leaf's nodes, premises, conclusions, observed actions, sort conditions, and facts in
-the state, and an edge goes forward between two facts that are one (`BuiltFromSolved.holdsB`,
-`BuiltFromSolved.edge_lt`, `BuiltFromSolved.edge_facts`, from `RealizationSound.lean`): the
-facts the leaf records loosely, next to a node, are the node's (`SolvedForm.LooseOfStep`, from
-the invariant's `LooseTied`, in `LooseOfStep.lean`); the construction records a time point only
-where it places the slot's class, at the class's own step or, without one, at a step that logs
-the class's actions and concludes what it records (`SolvedForm.Group.placedB`), keeps the
-context's orderings with the time points recorded
-before (`SolvedForm.orderedB`), is none of a class the context separates from the slot's by a
-negated time equality (`SolvedForm.apartB`), and leaves no step between two slots the context says
-are adjacent (`SolvedForm.adjacentB`), all carried by its state; it reads a solved leaf as
-the check does (`SolvedForm.instanceEquations_eq_nil`), and the solved check's conditions on
-equations and sorts, classes and instances and observed actions relate the leaf's patterns to
-that step's values.  That the layout's depth-first order of a leaf's
-orderings lays out the class of each ordering's earlier slot before its later one's on a leaf the
-search reaches and leaves open (`OpenReachable.layoutOrder_lt`): such a leaf has no cycle of
-orderings, which `cyclicOrder` would close, and without one the order follows every ordering
-(`SolvedForm.layoutOrder_follows`, in `LayoutSound.lean`), which is the construction's order of
-preference.  That the realization's providers are a provider assignment of
-the trace, which names every edge's provider, where some assignment names the providers of the
-leaf's edges (`BuiltFromSolved.providers`, from `ProvidersSound.lean`): the greedy choice the
-construction makes after the edges keeps an assignment it can be completed to.  That every chain
+**What is proved here.**  That the construction runs on every leaf (`SolvedForm.built_of_leaf`):
+it reads a trace off the leaf's graph (`SolvedForm.laidTrace`), one step for each class of slots,
+at a position of its own (`SolvedForm.laidPos`), and gives every slot the leaf names its class's
+position (`SolvedForm.laidRealization_iv`, `BuiltFromSolved.timed`); two classes have two
+(`SolvedForm.laidPos_inj`).  The check's last condition decides that the trace replays,
+generates each fresh name once, meets the criteria and keeps the leaf's statements that no step
+lies between two slots (`SolvedForm.traceFailure`, `SolvedForm.trace_of_traceFailure`).  That
+at those time points the trace realizes the leaf's nodes, premises, conclusions, observed
+actions, sort conditions, and facts in the state, and an edge goes forward between two facts that
+are one (`BuiltFromSolved.holdsB`, `BuiltFromSolved.edge_lt`, `BuiltFromSolved.edge_facts`, from
+`RealizationSound.lean`): the facts the leaf records loosely, next to a node, are the node's
+(`SolvedForm.LooseOfStep`, from the invariant's `LooseTied`, in `LooseOfStep.lean`); the step of a
+class with a node is its node's (`SolvedForm.classStep`), one rule instance with every other node
+of the class (the check's condition on classes and instances), so that the solved check's
+conditions on equations and sorts, classes and instances and observed actions relate the leaf's
+patterns to that step's values; the step of a class without a node that observes an action logs
+it, or the trace does not replay (`SolvedForm.loggingStep`); and the layout's depth-first order
+follows every ordering of the leaf's expansion, an edge's and a chain's too, on a leaf the search
+leaves open: such a leaf has no cycle of orderings, which `cyclicOrder` would close
+(`SolvedForm.layoutOrder_follows`, in `LayoutSound.lean`).  That every chain
 of a solved leaf has ended or was unfolded (`chainUnfolded_of_solved`): the check reads a chain
 that starts at a message variable as a `KD` of one, Tamarin's forbidden chain.  That such a chain
 holds where the edges do (`BuiltFromSolved.holdsB_chain`): every chain of a context the checker
 reaches starts at a step of `irecv` or of a deconstruction rule (`Invariant.chainStarts`, in
 `Invariant/ChainStarts.lean`), so the edge of an unfolding goes into the `KD` premise of a
 deconstruction step (`BuiltFromSolved.deconKdAt?_of_unfolding`), and the chain holds along its
-unfoldings.  That the realization check
+unfoldings, under every provider assignment that names the providers of the leaf's edges
+(`EdgesProvided`).  That the realization check
 finds a formula of a leaf the search reaches true where it holds (`BuiltFromSolved.formulas`):
 every formula of a context the checker reaches from a seed of the scope is one the witness
 evaluator decides, or a statement that no step lies between two slots
 (`Invariant.decidedFormulas`, in `Invariant/DecidedFormulas.lean`).  That the formulas of a solved
 leaf hold on the built trace, but for the seeded lemmas: its connectives and existentials from the
 parts and instances the check finds in it, its orderings, time equalities, negated time equalities
-and statements that no step lies between two slots from the construction's time points, a negated
+and statements that no step lies between two slots from the layout's positions, a negated
 ordering from the check's condition on the layout and the closer `orderClash`, its disequations
 and negated actions from the construction's names, which are faithful at every leaf the search
-reaches, and its guarded universals where the saturation reads a match at every value of the
+reaches (a negated action at a class with neither a node nor an observed action from the dummy
+`fr` the class gets, `SolvedForm.dummyStep`), and its guarded universals where the saturation reads a match at every value of the
 binders at which the guards hold: there it proposes nothing, so the leaf has the instance's
 residual or makes one of its disjuncts true (`BuiltFromSolved.evalT_formulas`, from
 `FormulasHold.lean` and `UniversalsHold.lean`).  That a realization of such a
@@ -202,19 +184,10 @@ reaches is a context the checker reaches (`SearchReachable.reached`, in `Reached
 that the invariant covers it.
 In `GraphProgress.lean`, that some failures of the check are answered: two instances of one rule
 at one class whose parameters are not `equated` have a move, the eager `nodeEq`; a negated
-equation whose sides the check finds `equated`, and a negated action that its slot's class logs,
-in a class with a node or an observed action, are closed by `openContra`.  In `EdgeMoves.lean`,
+equation whose sides the check finds `equated`, and a negated action that its slot's class logs
+or observes, are closed by `openContra`.  In `EdgeMoves.lean`,
 that two edges that edge uniqueness makes one, and the leaf does not, have a move, the eager
 `edgeUnique`.
-In `CoveredSlots.lean`, that without a source table, from a seed that covers the free slots of its
-formulas with an action, every leaf the search reaches covers them (`SearchReachable.slotsCovered`):
-the search opens an existential of a slot at a slot its body guards, and instantiates a universal
-only at the slots of observations and of the free slots of its equation guards, where the checker
-may take any slot.  So at a leaf that has opened all its formulas, a negated action is in a class
-with a node or an observed action (`SlotsCovered.anchored`), which `openContra` closes.  In
-`GuardedSeed.lean`, that the seed of a closed lemma guarded as Tamarin asks covers them
-(`SlotsCovered.of_certifySeed`): each time point of its prefix has an action of the antecedent, or
-a time equation of it to one, so that its slot is an observation's.
 That no open leaf has a universal guarded by `KU` or `Fresh`, and that an instance the search's
 saturation finds, the opening of a formula the leaf has not opened where it progresses, and
 the closing of a `⊥`, are moves the search takes (`FormulaMoves.lean`); and so is the opening of
@@ -301,7 +274,7 @@ open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
 
 variable {Sig : GProtocolSignature}
 
-/-! ## The construction runs on a solved leaf -/
+/-! ## The trace of a solved leaf -/
 
 /-- An expansion adds no instance to a certificate: it has no node. -/
 theorem Certificate.withNodes_readCtx (cert : Certificate Sig) (ctx : Ctx Sig) :
@@ -312,52 +285,56 @@ theorem Certificate.withNodes_readCtx (cert : Certificate Sig) (ctx : Ctx Sig) :
   · have := isNode_of_mem_readCtx hc
     cases c <;> simp_all [Constraint.isNode]
 
-/-- **The construction runs on a solved leaf**: a leaf that passes the solved check gives a
-trace (`build`), and the same trace with its realization (`buildRealized`).  The last condition
-of the check is that the construction runs on the leaf, with the instances its nodes give, and
-places every class (`constructPlaced`). -/
-theorem built_of_leafFailure {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
-    (h : leafFailure registry D lemmas l = .ok none) :
-    ∃ w rz, build registry D l = .ok w ∧
-      buildRealized registry D l = .ok (w, rz) := by
-  unfold leafFailure at h
-  cases hc : certificate registry l with
-  | error e => simp [hc, Except.map] at h
-  | ok cert =>
-      simp only [hc, Except.map, Except.ok.injEq] at h
-      -- the construction backtracks on a leaf that passes the conditions before the assembly
-      have hready := readyForAssembly_of_firstFailure h
-      simp only [firstFailure, firstOf_cons_eq_none] at h
-      obtain ⟨-, -, -, -, -, -, -, -, -, hb, -⟩ := h
-      split at hb
-      · rename_i s hs
-        refine ⟨s.steps.reverse, s.realization registry l.ctx (valuation registry
-          (instanceEquations registry (readCtx l.ctx) (cert.withNodes l.ctx) ++
-            readCtx l.ctx)), ?_, ?_⟩
-        · simp only [build, hc]
-          show buildFrom registry D l.ctx cert (readyForAssembly registry D l.ctx cert) = _
-          rw [hready]
-          exact (by simp [buildFrom, (constructPlaced_ok hs).1, Except.map] :
-            buildFrom registry D l.ctx cert = .ok s.steps.reverse)
-        · simp only [buildRealized, hc]
-          show buildRealizedFrom registry D l.ctx cert (readyForAssembly registry D l.ctx cert) = _
-          rw [hready]
-          have : buildRealizedFrom registry D l.ctx cert = .ok (s.steps.reverse,
-              s.realization registry l.ctx (valuation registry
-                (instanceEquations registry (readCtx l.ctx) (cert.withNodes l.ctx) ++
-                  readCtx l.ctx))) := by
-            simp [buildRealizedFrom, hs, Except.map]
-          exact this
-      · cases hb
+/-- **The construction runs on every leaf**: the trace read off its graph, and the same trace with
+its realization (`build`, `buildRealized`).  The construction is total; whether the trace is one
+is the check's last condition, and the witness check's. -/
+theorem built_of_leaf {registry : GRuleRegistry Sig} (l : OpenLeaf Sig) :
+    build registry l = .ok (laidTrace registry l.ctx {}) ∧
+      buildRealized registry l = .ok (laidTrace registry l.ctx {},
+        laidRealization registry l.ctx {}) :=
+  ⟨rfl, rfl⟩
 
-/-- **A context fails the solved check at the assembly only where the construction refuses it**
-(`constructPlaced`): every earlier condition reports a failure of another kind. -/
-theorem constructPlaced_error_of_firstFailure {registry : GRuleRegistry Sig}
+/-- **A solved context passes the check's last condition**: the trace read off its graph. -/
+theorem traceFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    (h : firstFailure registry D lemmas ctx cert next = none) :
+    traceFailure registry D ctx cert = none := by
+  simp only [firstFailure, firstOf_cons_eq_none] at h
+  exact h.2.2.2.2.2.2.2.2.2.1
+
+/-- **What the check's last condition decides of the trace read off a leaf's graph**: it
+replays, generates each fresh name once, meets the criteria `D` names, and keeps the leaf's
+statements that no step lies between two slots, at the time points the realization gives them. -/
+theorem trace_of_traceFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {cert : Certificate Sig} (h : traceFailure registry D ctx cert = none) :
+    (replayD registry (laidTrace registry ctx cert)).isSome = true ∧
+      freshUniqueB (labelsD registry (laidTrace registry ctx cert)) = true ∧
+      nonRedundantB registry D (laidTrace registry ctx cert) = true ∧
+      ∀ e ∈ adjEdges (readCtx ctx), (laidRealization registry ctx cert).iv e.2 ≤
+        (laidRealization registry ctx cert).iv e.1 + 1 := by
+  unfold traceFailure at h
+  dsimp only at h
+  split at h
+  · cases h
+  · rename_i hr
+    split at h
+    · cases h
+    · rename_i hf
+      split at h
+      · cases h
+      · rename_i hn
+        refine ⟨Option.ne_none_iff_isSome.mp (by simpa using hr), by simpa using hf,
+          by simpa using hn, fun e he => ?_⟩
+        rw [Option.map_eq_none_iff, List.find?_eq_none] at h
+        simpa using h e he
+
+/-- **A context fails the solved check at its last condition only where the trace read off its
+graph fails it** (`traceFailure`): every earlier condition reports a failure of another kind. -/
+theorem traceFailure_of_firstFailure_trace {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig}
     {cert : Certificate Sig} {next : Supply} {why : String}
-    (h : firstFailure registry D lemmas ctx cert next = some (.assembly why)) :
-    constructPlaced registry D ctx cert = .error why := by
+    (h : firstFailure registry D lemmas ctx cert next = some (.trace why)) :
+    traceFailure registry D ctx cert = some (.trace why) := by
   unfold firstFailure at h
   dsimp only at h
   obtain ⟨t, ht, htv⟩ := exists_of_firstOf_eq_some h
@@ -387,29 +364,7 @@ theorem constructPlaced_error_of_firstFailure {registry : GRuleRegistry Sig}
       cases hg
     · obtain ⟨_, hg⟩ := orderFailure_eq_some huf
       cases hg
-  · dsimp only at htv
-    split at htv
-    · cases htv
-    · rename_i why' hw
-      cases htv
-      exact hw
-
-/-- **A leaf on which some order of the classes gives every class a time point does not fail the
-solved check at the assembly**: the construction backtracks over the orders and finds one
-(`constructPlaced_of_placedInOrder`, in `LayoutSound.lean`). -/
-theorem leafFailure_ne_assembly {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {why : String}
-    {cert : Certificate Sig} (hc : certificate registry l = .ok cert)
-    (h : ∃ choices, PlacedInOrder registry D l.ctx cert choices) :
-    leafFailure registry D lemmas l ≠ .ok (some (.assembly why)) := by
-  intro hf
-  obtain ⟨cert', hc', hff⟩ := firstFailure_of_leafFailure hf
-  rw [hc] at hc'
-  cases hc'
-  obtain ⟨choices, hp⟩ := h
-  obtain ⟨s, hs⟩ := constructPlaced_of_placedInOrder hp
-  rw [constructPlaced_error_of_firstFailure hff] at hs
-  cases hs
+  · exact htv
 
 end Tamalean.Core.Refutation.SolvedForm
 
@@ -905,145 +860,133 @@ def BuiltFromSolved (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) (l : OpenLeaf Sig)
     (w : List (StepD Sig)) (rz : Realization Sig) : Prop :=
   OpenReachable registry D ctx₀ l ∧ leafFailure registry D lemmas l = .ok none ∧
-    buildRealized registry D l = .ok (w, rz)
+    buildRealized registry l = .ok (w, rz)
 
-/-- **The trace built from a solved leaf, with what its realization reads**: the state the
-construction ends with keeps its invariant for the leaf's classes, the leaf passes the conditions
-of the solved check that the realization reads (`SolvedForm.SolvedBuilt`), the witness is the
-state's trace, and the realization is the one the state records under the valuation of the leaf
-as the check reads it: on a leaf that passes the condition on classes and instances, the
-construction adds no equation between the instances of one step
-(`SolvedForm.instanceEquations_eq_nil`). -/
-theorem BuiltFromSolved.solvedBuilt {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
-    (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
-    ∃ cert gs s, SolvedBuilt registry D l.ctx cert gs s ∧ w = s.steps.reverse ∧
-      rz = s.realization registry l.ctx (valuation registry (readCtx l.ctx)) := by
-  obtain ⟨ho, hsolved, hbr⟩ := hB
-  unfold buildRealized at hbr
-  cases hc : certificate registry l with
-  | error e => simp [hc, bind, Except.bind] at hbr
-  | ok cert =>
-      simp only [hc, bind, Except.bind] at hbr
-      unfold leafFailure at hsolved
-      rw [hc] at hsolved
-      simp only [Except.map, Except.ok.injEq] at hsolved
-      simp only [firstFailure, firstOf_cons_eq_none] at hsolved
-      obtain ⟨he, hcl, -, -, -, hact, -⟩ := hsolved
-      have hnil := instanceEquations_eq_nil hcl
-      unfold buildRealizedFrom at hbr
-      cases hs : constructPlaced registry D l.ctx cert (readyForAssembly registry D l.ctx cert) with
-      | error e => simp [hs, Except.map] at hbr
-      | ok s =>
-          simp only [hs, Except.map, Except.ok.injEq, Prod.mk.injEq] at hbr
-          obtain ⟨rfl, rfl⟩ := hbr
-          obtain ⟨gs, hgs, hsound⟩ := constructFrom_sound (constructPlaced_ok hs).1
-          rw [hnil, List.nil_append] at hgs
-          refine ⟨cert, gs, s, ⟨certificate_nodes hc, hgs, hsound, hT,
-            ho.invariant.shape, he, hcl,
-            looseOfStep_of_looseTied hT ho.invariant.shape he ho.invariant.looseTied,
-            hact⟩, rfl, ?_⟩
-          rw [hnil, List.nil_append]
+/-- **A leaf the search leaves open has no cycle of orderings**: the closer `cyclicOrder`, which
+the search's leaf test runs (`leafCloses`), does not close it. -/
+theorem OpenReachable.cyclicOrder_eq_false {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
+    {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l) :
+    cyclicOrder (readCtx l.ctx) = false := by
+  have h := ho.isOpen
+  cases hc : cyclicOrder (readCtx l.ctx)
+  · rfl
+  · simp [searchCloses, leafCloses, hc] at h
 
-/-- **Every slot of a solved leaf's constraints that needs a time point has one** in the
-realization of the built trace (`needsTimePoint`: its steps, facts, observed actions, orderings,
-negated time equalities, edges and chains): the construction fails where it places the class of
-such a slot nowhere (`SolvedForm.constructPlaced`), and the realization gives each slot its
-class's time point. -/
-theorem BuiltFromSolved.timed {registry : GRuleRegistry Sig}
+/-- **A leaf the search leaves open has no negated time equality inside one class**: the closer
+`slotEqClash`, which the search's leaf test runs (`leafCloses`), does not close it. -/
+theorem OpenReachable.slotEqClash_eq_false {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
+    {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l) :
+    slotEqClash (readCtx l.ctx) = false := by
+  have h := ho.isOpen
+  cases hc : slotEqClash (readCtx l.ctx)
+  · rfl
+  · simp [searchCloses, leafCloses, hc] at h
+
+/-- **The trace and the realization built from a leaf** are the layout's, with the leaf's
+certificate, which has no instance of its own. -/
+theorem BuiltFromSolved.laid {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
-    ∀ c ∈ l.ctx, needsTimePoint c = true → ∀ t ∈ c.timeMetas, t ∈ rz.times.map Prod.fst := by
+    ∃ cert, certificate registry l = .ok cert ∧ w = laidTrace registry l.ctx cert ∧
+      rz = laidRealization registry l.ctx cert := by
   obtain ⟨-, -, hbr⟩ := hB
   unfold buildRealized at hbr
   cases hc : certificate registry l with
   | error e => simp [hc, bind, Except.bind] at hbr
   | ok cert =>
-      simp only [hc, bind, Except.bind] at hbr
-      unfold buildRealizedFrom at hbr
-      cases hs : constructPlaced registry D l.ctx cert (readyForAssembly registry D l.ctx cert) with
-      | error e => simp [hs, Except.map] at hbr
-      | ok s =>
-          simp only [hs, Except.map, Except.ok.injEq, Prod.mk.injEq] at hbr
-          obtain ⟨-, rfl⟩ := hbr
-          have hu := (constructPlaced_ok hs).2
-          intro c hc hk t ht
-          unfold Built.unplaced at hu
-          have hpt := List.find?_eq_none.mp hu t
-            (List.mem_flatMap.mpr ⟨c, hc, by simp only [hk, ↓reduceIte]; exact ht⟩)
-          simp only [Bool.not_eq_eq_eq_not, Bool.not_true, Bool.not_eq_false] at hpt
-          exact Built.mem_realization_times s l.ctx _
-            (List.mem_flatMap.mpr ⟨c, hc, ht⟩) hpt
+      simp only [hc, bind, Except.bind, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hbr
+      exact ⟨cert, rfl, hbr.1.symm, hbr.2.symm⟩
 
-/-- **Every slot of a solved leaf's steps, facts and observed actions has a time point** in the
-realization of the built trace (`placesAtSlots`): each needs one (`BuiltFromSolved.timed`). -/
-theorem BuiltFromSolved.placed {registry : GRuleRegistry Sig}
+/-- **The trace built from a solved leaf, with what its realization reads**: the leaf passes the
+conditions of the solved check that the realization reads (`SolvedForm.SolvedBuilt`), with the
+trace read off its graph and its realization, and the check's last condition gives that the
+trace generates each fresh name once and meets the criteria `D` names. -/
+theorem BuiltFromSolved.solvedBuilt {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
+    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
+    ∃ cert, SolvedBuilt registry l.ctx cert ∧ w = laidTrace registry l.ctx cert ∧
+      rz = laidRealization registry l.ctx cert ∧
+      freshUniqueB (labelsD registry w) = true ∧ nonRedundantB registry D w = true := by
+  obtain ⟨cert, hc, rfl, rfl⟩ := hB.laid
+  obtain ⟨ho, hsolved, -⟩ := hB
+  unfold leafFailure at hsolved
+  rw [hc] at hsolved
+  simp only [Except.map, Except.ok.injEq] at hsolved
+  obtain ⟨hrep, hfr, hnr, hadj⟩ := trace_of_traceFailure (traceFailure_of_firstFailure hsolved)
+  simp only [firstFailure, firstOf_cons_eq_none] at hsolved
+  obtain ⟨he, hcl, -, -, -, hact, -⟩ := hsolved
+  exact ⟨cert, ⟨certificate_nodes hc, hrep, hT, ho.invariant.shape, he, hcl,
+    looseOfStep_of_looseTied hT ho.invariant.shape he ho.invariant.looseTied, hact,
+    ho.cyclicOrder_eq_false, ho.slotEqClash_eq_false, hadj⟩, rfl, rfl, hfr, hnr⟩
+
+/-- **Every slot of a solved leaf's constraints has a time point** in the realization of the
+built trace: the position of its class (`SolvedForm.laidRealization_iv`). -/
+theorem BuiltFromSolved.timed {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
-    ∀ c ∈ l.ctx, placesAtSlots c = true → ∀ t ∈ c.timeMetas, t ∈ rz.times.map Prod.fst :=
-  fun c hc hk => hB.timed c hc (by simp [needsTimePoint, hk])
+    ∀ c ∈ l.ctx, ∀ t ∈ c.freeSlots, t ∈ rz.times.map Prod.fst := by
+  obtain ⟨cert, -, -, rfl⟩ := hB.laid
+  exact fun c hc t ht => mem_laidRealization_times (List.mem_flatMap.mpr ⟨c, hc, ht⟩)
+
+/-- **The constraints of a context a step at their slot realizes**: its nodes, rules, premises,
+conclusions and facts in a state, and the actions it observes at a slot. -/
+def placesAtSlots : Constraint Sig → Bool
+  | .formula (.atom true (.action _ _)) => true
+  | .node .. | .ruleAt .. | .premiseAt .. | .frPremise .. | .conclusionAt .. | .factInState .. =>
+      true
+  | _ => false
 
 /-- **The trace built from a solved leaf realizes its constraints of steps and sorts**, under
-the realization the construction records, where their slots have time points: a node, a premise
-or a conclusion at a slot, an observed action, a fact in a state, and a sort condition
-(`SolvedForm.SolvedBuilt`, `RealizationSound.lean`). -/
+the realization the construction records: a node, a premise or a conclusion at a slot, an
+observed action, a fact in a state, and a sort condition (`SolvedForm.SolvedBuilt`,
+`RealizationSound.lean`), whatever the providers. -/
 theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
-    (hplaced : ∀ c ∈ l.ctx, placesAtSlots c = true → ∀ t ∈ c.timeMetas,
-      t ∈ rz.times.map Prod.fst)
     {c : Constraint Sig} (hc : c ∈ l.ctx)
     (hk : placesAtSlots c = true ∨ ∃ cond, c = .termCondition cond)
-    (hrule : ∀ R t, c ≠ .ruleAt R t) :
-    c.holdsB registry w rz.tv rz.iv rz.π = true := by
-  obtain ⟨cert, gs, s, h, rfl, rfl⟩ := hB.solvedBuilt hT
-  have hp : placesAtSlots c = true → ∀ t ∈ c.timeMetas, (classRep (slotClasses l.ctx) t.val,
-      (s.realization registry l.ctx (valuation registry (readCtx l.ctx))).iv t) ∈ s.points :=
-    fun hk t ht => Built.realization_iv s l.ctx _ (hplaced c hc hk t ht)
-  have htv : ∀ m ∈ c.termMetas,
-      (s.realization registry l.ctx (valuation registry (readCtx l.ctx))).tv m =
-        valuation registry (readCtx l.ctx) m := fun m hm =>
-    Built.realization_tv s l.ctx _ (List.mem_flatMap.mpr ⟨c, hc, hm⟩)
+    (hrule : ∀ R t, c ≠ .ruleAt R t) (π : Nat → Nat → Option (Nat × Nat)) :
+    c.holdsB registry w rz.tv rz.iv π = true := by
+  obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hT
+  have htv : ∀ m ∈ c.termMetas, (laidRealization registry l.ctx cert).tv m =
+      valuation registry (readCtx l.ctx) m := fun m hm =>
+    laidRealization_tv (List.mem_flatMap.mpr ⟨c, hc, hm⟩)
   cases c with
   | formula ψ =>
       cases ψ with
       | atom pos a =>
           cases pos <;> cases a <;> first
-            | exact h.holdsB_action hc (hp rfl _ (by simp [Constraint.timeMetas,
-                NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
-                TraceFormula.timeMetas]))
+            | exact h.holdsB_action hc
                 (fun m hm => htv m (by simpa [Constraint.termMetas, NNFFormula.termMetas,
                   NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.termMetas] using hm)) _
             | (rcases hk with hk | ⟨_, hk⟩ <;> cases hk)
       | _ => rcases hk with hk | ⟨_, hk⟩ <;> cases hk
-  | frPremise u t => exact h.holdsB_frPremise hc (hp rfl t (by simp [Constraint.timeMetas])) htv _
-  | factInState F t =>
-      exact h.holdsB_factInState hc (hp rfl t (by simp [Constraint.timeMetas])) htv _
-  | premiseAt F t => exact h.holdsB_premiseAt hc (hp rfl t (by simp [Constraint.timeMetas])) htv _
+  | frPremise u t => exact h.holdsB_frPremise hc htv _
+  | factInState F t => exact h.holdsB_factInState hc htv _
+  | premiseAt F t => exact h.holdsB_premiseAt hc htv _
   | termCondition cond => exact h.holdsB_termCondition hc htv _ _
   | ruleAt R t => exact absurd rfl (hrule R t)
-  | conclusionAt F t =>
-      exact h.holdsB_conclusionAt hc (hp rfl t (by simp [Constraint.timeMetas])) htv _
-  | node t n => exact h.holdsB_node hc (hp rfl t (by simp [Constraint.timeMetas])) htv _
+  | conclusionAt F t => exact h.holdsB_conclusionAt hc htv _
+  | node t n => exact h.holdsB_node hc htv _
   | edge | chain | irreducible | irreducibleAC => rcases hk with hk | ⟨_, hk⟩ <;> cases hk
 
-/-- **An edge of a solved leaf joins two facts of one value on the built trace**, where the
-slots of the leaf's nodes have time points: conclusion `k` of the step at its source's time point
-is premise `l` of the step at its target's (`SolvedForm.SolvedBuilt.edge_facts`, from the
-invariant of reached contexts, `Invariant.edgesUnified`). -/
+/-- **An edge of a solved leaf joins two facts of one value on the built trace**: conclusion `k`
+of the step at its source's time point is premise `l` of the step at its target's
+(`SolvedForm.SolvedBuilt.edge_facts`, from the invariant of reached contexts,
+`Invariant.edgesUnified`). -/
 theorem BuiltFromSolved.edge_facts {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
-    (hplaced : ∀ c ∈ l.ctx, placesAtSlots c = true → ∀ t ∈ c.timeMetas,
-      t ∈ rz.times.map Prod.fst)
     {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
     (he : Constraint.edge s k t i ∈ l.ctx) :
     (stepB registry w (rz.iv s) fun r ρ => stepB registry w (rz.iv t) fun r' ρ' =>
@@ -1051,26 +994,19 @@ theorem BuiltFromSolved.edge_facts {registry : GRuleRegistry Sig}
       | some f, some g => decide (f = g)
       | _, _ => false) = true := by
   have hu := hB.1.invariant.edgesUnified
-  obtain ⟨n, n', -, -, hn, hn', -⟩ := hu s k t i he
-  obtain ⟨cert, gs, st, h, rfl, rfl⟩ := hB.solvedBuilt hT
-  have hp : ∀ u m, Constraint.node u m ∈ l.ctx → (classRep (slotClasses l.ctx) u.val,
-      (st.realization registry l.ctx (valuation registry (readCtx l.ctx))).iv u) ∈ st.points :=
-    fun u m hm => Built.realization_iv st l.ctx _
-      (hplaced _ hm rfl u (by simp [Constraint.timeMetas]))
-  exact h.edge_facts hu he (hp s n hn) (hp t n' hn')
+  obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hT
+  exact h.edge_facts hu he
 
-/-- **The slots of an edge of a solved leaf have time points**: they have nodes (the invariant,
-`Invariant.edgesUnified`), whose slots the construction places (`BuiltFromSolved.placed`). -/
+/-- **The slots of an edge of a solved leaf have time points** (`BuiltFromSolved.timed`). -/
 theorem BuiltFromSolved.edge_placed {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
     {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
     (he : Constraint.edge s k t i ∈ l.ctx) :
-    s ∈ rz.times.map Prod.fst ∧ t ∈ rz.times.map Prod.fst := by
-  obtain ⟨n, n', -, -, hn, hn', -⟩ := hB.1.invariant.edgesUnified s k t i he
-  exact ⟨hB.placed _ hn rfl s (by simp [Constraint.timeMetas]),
-    hB.placed _ hn' rfl t (by simp [Constraint.timeMetas])⟩
+    s ∈ rz.times.map Prod.fst ∧ t ∈ rz.times.map Prod.fst :=
+  ⟨hB.timed _ he s (by simp [Constraint.freeSlots, Constraint.timeMetas]),
+    hB.timed _ he t (by simp [Constraint.freeSlots, Constraint.timeMetas])⟩
 
 /-- An edge of a context with a node is followed in its expansion by the ordering it implies. -/
 theorem ltIdx_mem_expand_of_edge {ctx : Ctx Sig} {s t : TimeMetaId} {k i : Nat}
@@ -1082,11 +1018,8 @@ theorem ltIdx_mem_expand_of_edge {ctx : Ctx Sig} {s t : TimeMetaId} {k i : Nat}
   exact List.mem_flatMap.mpr ⟨_, he, by simp [Constraint.expandOne]⟩
 
 /-- **An edge of a solved leaf goes forward on the built trace**: the time point of its source is
-before its target's.  The leaf's expansion orders the two slots (`ltIdx_mem_expand_of_edge`), so
-the class of the source is one the context orders before the target's (`SolvedForm.Group.before`),
-and the construction records a time point only where it keeps those orderings with the time points
-recorded so far (`SolvedForm.orderedB`), an invariant of its state
-(`SolvedForm.Built.Sound.ordered`); both slots have time points (`BuiltFromSolved.edge_placed`). -/
+before its target's.  The leaf's expansion orders the two slots (`ltIdx_mem_expand_of_edge`), and
+the layout follows the orderings of the expansion (`SolvedForm.SolvedBuilt.lt_of_tLt`). -/
 theorem BuiltFromSolved.edge_lt {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
@@ -1094,194 +1027,24 @@ theorem BuiltFromSolved.edge_lt {registry : GRuleRegistry Sig}
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
     {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
     (he : Constraint.edge s k t i ∈ l.ctx) : rz.iv s < rz.iv t := by
-  obtain ⟨hps, hpt⟩ := hB.edge_placed he
   obtain ⟨n, -, -, -, hn, -⟩ := hB.1.invariant.edgesUnified s k t i he
-  obtain ⟨cert, gs, st, h, rfl, rfl⟩ := hB.solvedBuilt hT
-  have hs := Built.realization_iv st l.ctx _ hps
-  have ht := Built.realization_iv st l.ctx _ hpt
-  rw [← slotClasses_readCtx] at hs ht
-  have hlt : Constraint.ltIdx s t ∈ readCtx l.ctx := ltIdx_mem_expand_of_edge he hn
-  obtain ⟨nodes, -, rfl⟩ := groups_eq h.groups
-  have hr : classRep (slotClasses (readCtx l.ctx)) t.val ∈
-      classReps (readCtx l.ctx) (slotClasses (readCtx l.ctx)) := by
-    unfold classReps
-    rw [List.mem_mergeSort, List.mem_eraseDups]
-    exact List.mem_map_of_mem (List.mem_flatMap.mpr ⟨_, hlt, by
-      simp [Constraint.ltIdx, constraintSlots]⟩)
-  refine h.sound.ordered _ hs _ ht _ (List.mem_map_of_mem hr) rfl ?_
-  exact List.mem_filterMap.mpr ⟨_, hlt, by simp [Constraint.ltIdx]⟩
-
-/-- **The classes the construction lays out are those of the context it reads** (`groups`), in
-the order of their least slots. -/
-theorem groups_reps {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {cert : Certificate Sig}
-    {tv : Sig.TermValuation} {gs : List (Group Sig)} (h : groups registry ctx cert tv = .ok gs) :
-    gs.map (·.rep) = classReps ctx (slotClasses ctx) := by
-  obtain ⟨nodes, -, rfl⟩ := groups_eq h
-  rw [List.map_map]
-  exact (List.map_congr_left fun _ _ => rfl).trans (List.map_id _)
-
-/-- **The layout lays out the class of each ordering's earlier slot before its later one's**, on
-a leaf the search reaches and leaves open: the leaf has no cycle of orderings, which `cyclicOrder`
-would close, so the depth-first order of the classes of its expansion follows every ordering of
-the expansion (`SolvedForm.layoutOrder_follows`, in `LayoutSound.lean`).  The construction
-prefers to assemble the classes it groups (`groups_reps`) in the depth-first order of these
-orderings. -/
-theorem OpenReachable.layoutOrder_lt {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l) {a b : TimeMetaId}
-    (hab : Constraint.ltIdx a b ∈ readCtx l.ctx) :
-    (layoutOrder (classReps (readCtx l.ctx) (slotClasses (readCtx l.ctx)))
-        (classEdges (readCtx l.ctx))).idxOf (classRep (slotClasses (readCtx l.ctx)) a.val) <
-      (layoutOrder (classReps (readCtx l.ctx) (slotClasses (readCtx l.ctx)))
-        (classEdges (readCtx l.ctx))).idxOf (classRep (slotClasses (readCtx l.ctx)) b.val) := by
-  have hc : cyclicOrder (readCtx l.ctx) = false := by
-    have h := ho.isOpen
-    simp only [searchCloses, Bool.or_eq_false_iff] at h
-    revert h
-    simp only [leafCloses]
-    cases cyclicOrder (readCtx l.ctx) <;> simp
-  refine layoutOrder_follows hc ?_
-  unfold classEdges classOrderings
-  exact List.mem_eraseDups.mpr (List.mem_filterMap.mpr ⟨_, hab, rfl⟩)
-
-/-- **The layout lays out the class of an edge's source before its target's**, on a leaf the
-search reaches and leaves open: the leaf's expansion orders the two slots of an edge, whose source
-is a node (`Invariant.edgesUnified`, `ltIdx_mem_expand_of_edge`), and the layout follows every
-ordering (`OpenReachable.layoutOrder_lt`). -/
-theorem OpenReachable.layoutOrder_edge {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l)
-    {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat} (he : Constraint.edge s k t i ∈ l.ctx) :
-    (layoutOrder (classReps (readCtx l.ctx) (slotClasses (readCtx l.ctx)))
-        (classEdges (readCtx l.ctx))).idxOf (classRep (slotClasses (readCtx l.ctx)) s.val) <
-      (layoutOrder (classReps (readCtx l.ctx) (slotClasses (readCtx l.ctx)))
-        (classEdges (readCtx l.ctx))).idxOf (classRep (slotClasses (readCtx l.ctx)) t.val) := by
-  obtain ⟨n, -, -, -, hn, -⟩ := ho.invariant.edgesUnified s k t i he
-  exact ho.layoutOrder_lt (ltIdx_mem_expand_of_edge he hn)
-
-/-- **The realization's providers are a provider assignment of the built trace**
-(`providersB`), **and name the provider of every edge of the leaf**, where the slots of the
-leaf's nodes have time points and some provider assignment names the providers of the leaf's
-edges at them: the construction takes the leaf's edges for the premises they go into, each a
-premise of the trace (`BuiltFromSolved.edge_facts`), and chooses greedily for the other premises,
-which succeeds where an assignment names the edges' providers (`SolvedForm.providersD_sound`). -/
-theorem BuiltFromSolved.providers {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
-    (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
-    (hplaced : ∀ c ∈ l.ctx, placesAtSlots c = true → ∀ t ∈ c.timeMetas,
-      t ∈ rz.times.map Prod.fst)
-    (hedge : ∃ π₀, Providers (traceOfD registry w) π₀ ∧
-      ∀ s k t i, Constraint.edge s k t i ∈ l.ctx → s ∈ rz.times.map Prod.fst →
-        t ∈ rz.times.map Prod.fst → π₀ (rz.iv t) i = some (rz.iv s, k)) :
-    Core.providersB (traceOfD registry w) rz.π = true ∧
-      ∀ s k t i, Constraint.edge s k t i ∈ l.ctx → s ∈ rz.times.map Prod.fst →
-        t ∈ rz.times.map Prod.fst → rz.π (rz.iv t) i = some (rz.iv s, k) := by
-  obtain ⟨π₀, hπ₀, hfix⟩ := hedge
-  obtain ⟨cert, gs, st, -, hw, hrz⟩ := hB.solvedBuilt hT
-  -- the realization's providers are the greedy choice, from the leaf's edges at their time points
-  have hπ : rz.π = SolvedForm.lookup (providersD registry w (l.ctx.filterMap fun c => match c with
-      | .edge src k tgt i =>
-          match (rz.times.find? (·.1 == src)).map (·.2),
-              (rz.times.find? (·.1 == tgt)).map (·.2) with
-          | some a, some b => some ((b, i), (a, k))
-          | _, _ => none
-      | _ => none)) := by
-    subst hrz hw
-    rfl
-  -- a slot with a time point is found in the realization's list
-  have hfind : ∀ u ∈ rz.times.map Prod.fst,
-      (rz.times.find? (·.1 == u)).map (·.2) = some (rz.iv u) := by
-    intro u hu
-    cases hf : rz.times.find? (·.1 == u) with
-    | none =>
-        obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hu
-        exact absurd (List.find?_eq_none.mp hf q hq) (by simp)
-    | some p => simp [Realization.iv, hf]
-  rw [hπ]
-  refine (fun H => ⟨H.1, fun s k t i hc hs ht => H.2 ((rz.iv t, i), (rz.iv s, k))
-    (List.mem_filterMap.mpr ⟨_, hc, by simp only [hfind s hs, hfind t ht]⟩)⟩)
-    (providersD_sound hπ₀ fun e he => ?_)
-  obtain ⟨c, hc, hce⟩ := List.mem_filterMap.mp he
-  cases c with
-  | edge src k tgt i =>
-      simp only at hce
-      cases hs : (rz.times.find? (·.1 == src)).map (·.2) with
-      | none => simp [hs] at hce
-      | some a =>
-          cases ht : (rz.times.find? (·.1 == tgt)).map (·.2) with
-          | none => simp [hs, ht] at hce
-          | some b =>
-              simp only [hs, ht, Option.some.injEq] at hce
-              subst hce
-              -- the slots have these time points
-              obtain ⟨⟨src', a'⟩, hfs, rfl⟩ := Option.map_eq_some_iff.mp hs
-              obtain ⟨⟨tgt', b'⟩, hft, rfl⟩ := Option.map_eq_some_iff.mp ht
-              have hsrc : src' = src := by simpa using List.find?_some hfs
-              have htgt : tgt' = tgt := by simpa using List.find?_some hft
-              subst hsrc htgt
-              have hivs : rz.iv src' = a' := by simp [Realization.iv, hfs]
-              have hivt : rz.iv tgt' = b' := by simp [Realization.iv, hft]
-              refine ⟨?_, ?_⟩
-              · have := hfix src' k tgt' i hc
-                  (List.mem_map.mpr ⟨_, List.mem_of_find?_eq_some hfs, rfl⟩)
-                  (List.mem_map.mpr ⟨_, List.mem_of_find?_eq_some hft, rfl⟩)
-                rw [hivs, hivt] at this
-                exact this
-              · -- the edge goes into a premise of the trace
-                have hef := hB.edge_facts hT hplaced hc
-                rw [hivs, hivt] at hef
-                unfold stepB at hef
-                cases hi₁ : (instances registry w)[a']? with
-                | none => simp [hi₁] at hef
-                | some p₁ =>
-                    simp only [hi₁] at hef
-                    cases hi₂ : (instances registry w)[b']? with
-                    | none => simp [hi₂] at hef
-                    | some p₂ =>
-                        simp only [hi₂] at hef
-                        cases hp : (premisesOf registry.theory p₂.1 p₂.2)[i]? with
-                        | none =>
-                            simp only [hp] at hef
-                            split at hef <;> simp_all
-                        | some g =>
-                            refine ⟨g, ?_⟩
-                            simp only [GDetailedTrace.premise?, traceOfD, GRuleRegistry.traceOf,
-                              List.getElem?_map, hi₂, Option.map_some, Option.bind_some,
-                              GStep.premise?, GRuleRegistry.stepOf]
-                            simpa [premisesOf] using hp
-  | _ => simp at hce
-
-/-- **The realization's providers are a provider assignment of the built trace**
-(`providersB`), where the slots of the leaf's nodes have time points and some provider
-assignment names the providers of the leaf's edges at them (`BuiltFromSolved.providers`). -/
-theorem BuiltFromSolved.providersB {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
-    (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
-    (hplaced : ∀ c ∈ l.ctx, placesAtSlots c = true → ∀ t ∈ c.timeMetas,
-      t ∈ rz.times.map Prod.fst)
-    (hedge : ∃ π₀, Providers (traceOfD registry w) π₀ ∧
-      ∀ s k t i, Constraint.edge s k t i ∈ l.ctx → s ∈ rz.times.map Prod.fst →
-        t ∈ rz.times.map Prod.fst → π₀ (rz.iv t) i = some (rz.iv s, k)) :
-    Core.providersB (traceOfD registry w) rz.π = true :=
-  (hB.providers hT hplaced hedge).1
+  obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hT
+  exact h.lt_of_tLt (ltIdx_mem_expand_of_edge he hn)
 
 /-- **The realization check finds a formula of the leaf true where it holds on the built
 trace**: the evaluators decide every formula of a leaf the search reaches, on a model and a seed
 of the scope (`Invariant.decidedFormulas`), the witness evaluator a formula whose quantifiers have its
 guards (`TraceEval.evalG_of_evalT`), and the constraint evaluator a statement that no step lies
-between two slots by its shape (`Witness.formulaB_of_evalT`). -/
+between two slots by its shape (`Witness.formulaB_of_evalT`); whatever the providers. -/
 theorem BuiltFromSolved.formulas {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (S : AnyCriteriaScope registry D ctx₀)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) {ψ : NNFFormula Sig}
     (hψ : Constraint.formula ψ ∈ l.ctx)
-    (hhold : ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv) :
-    (Constraint.formula ψ).holdsB registry w rz.tv rz.iv rz.π = true := by
+    (hhold : ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv)
+    (π : Nat → Nat → Option (Nat × Nat)) :
+    (Constraint.formula ψ).holdsB registry w rz.tv rz.iv π = true := by
   have hd := ((hB.1.reachable.reached (SearchNamesUnprimed.of_scope S)
    ).invariant S).decidedFormulas _ hψ
   simp only [Constraint.decOK, Bool.or_eq_true] at hd
@@ -1298,9 +1061,9 @@ theorem BuiltFromSolved.holdsB_equation {registry : GRuleRegistry Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) {a b : Sig.GTermPattern}
-    (hc : Constraint.formula (.atom true (.mEq a b)) ∈ l.ctx) :
-    (Constraint.formula (.atom true (.mEq a b))).holdsB registry w rz.tv rz.iv rz.π = true := by
-  obtain ⟨cert, gs, s, h, rfl, rfl⟩ := hB.solvedBuilt hT
+    (hc : Constraint.formula (.atom true (.mEq a b)) ∈ l.ctx) (π : Nat → Nat → Option (Nat × Nat)) :
+    (Constraint.formula (.atom true (.mEq a b))).holdsB registry w rz.tv rz.iv π = true := by
+  obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hT
   have hE := h.noEquationFailure
   unfold equationFailure at hE
   rw [Option.map_eq_none_iff] at hE
@@ -1317,9 +1080,8 @@ theorem BuiltFromSolved.holdsB_equation {registry : GRuleRegistry Sig}
       b.eval (valuation registry (readCtx l.ctx)) :=
     eval_eq_of_equated (read := readCtx l.ctx) hT h.shape.expand hsh.1 hsh.2 heq
   have htv : ∀ m ∈ a.metas ++ b.metas,
-      (s.realization registry l.ctx (valuation registry (readCtx l.ctx))).tv m =
-        valuation registry (readCtx l.ctx) m := fun m hm =>
-    Built.realization_tv s l.ctx _ (List.mem_flatMap.mpr ⟨_, hc, by
+      (laidRealization registry l.ctx cert).tv m = valuation registry (readCtx l.ctx) m :=
+    fun m hm => laidRealization_tv (List.mem_flatMap.mpr ⟨_, hc, by
       simpa [Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
         TraceFormula.termMetas] using hm⟩)
   have ha := GTermPattern.eval_congr a fun m hm => htv m (List.mem_append_left _ hm)
@@ -1356,14 +1118,13 @@ theorem OpenReachable.openContra_eq_false {registry : GRuleRegistry Sig}
 seeded lemmas the leaf has do, and where the saturation reads a match of each of its guarded
 universals at every value of the binders at which the guards hold (`SolvedForm.MatchRead`;
 `SolvedForm.SolvedBuilt.evalT_formulas`, `SolvedForm.SolvedBuilt.evalT_universal`; its statements
-that no step lies between two slots hold, `SolvedForm.SolvedBuilt.adjacent`): the universals of
-the leaf are guarded, or such statements (the invariant, `Invariant.guardedUniversals`), and the
+that no step lies between two slots hold, `SolvedForm.SolvedBuilt.noneBetween`): the universals
+of the leaf are guarded, or such statements (the invariant, `Invariant.guardedUniversals`), and the
 leaf passes the check's conditions on formulas and on the layout
 (`SolvedForm.formulas_of_leafFailure`), the search does not close it by `orderClash` or
 `openContra` (`OpenReachable.orderClash_eq_false`, `OpenReachable.openContra_eq_false`), its
-nodes' actions are observed at their slots (the invariant, `Invariant.actionsUnified`), every slot
-of its constraints that needs a time point has one (`BuiltFromSolved.timed`), no name of the
-rules has a prime (`ModelScope.names`), nor one of the leaf (the invariant,
+nodes' actions are observed at their slots (the invariant, `Invariant.actionsUnified`), no name of
+the rules has a prime (`ModelScope.names`), nor one of the leaf (the invariant,
 `Invariant.shape`), and every rule that logs a `KU` or a `K` logs nothing else
 (`ModelScope.actionsAlone`). -/
 theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
@@ -1379,30 +1140,28 @@ theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
         rz.iv v w' → MatchRead registry (readCtx l.ctx) ψ g rz.tv rz.iv v w') :
     ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx →
       ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv := by
-  have htimed := hB.timed
   have hclash := hB.1.orderClash_eq_false
   have hopen := hB.1.openContra_eq_false
   have hu := hB.1.invariant.actionsUnified
   have hnx := hB.1.invariant.shape.expand.unprimedNamesB
   have hguard := hB.1.invariant.guardedUniversals
   obtain ⟨hform, hlay⟩ := formulas_of_leafFailure hB.2.1
-  obtain ⟨cert, gs, s, h, rfl, rfl⟩ := hB.solvedBuilt hT
-  exact h.evalT_formulas hform hlay hclash hopen hu htimed hnames hnx halone hlem h.adjacent
+  obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hT
+  exact h.evalT_formulas hform hlay hclash hopen hu hnames hnx halone hlem h.noneBetween
     fun ψ hψ hl hun ha ih =>
-      h.evalT_universal hform htimed hguard hlem h.adjacent hmatch hψ hl hun ha ih
+      h.evalT_universal hform hguard hlem h.noneBetween hmatch hψ hl hun ha ih
 
 /-- **The trace built from a solved leaf is a valid trace of the model**: it replays and generates
-each fresh name once (`SolvedForm.sound_of_buildRealized`).  So a lemma that holds on every valid
-trace holds on it (`LemmasHold`). -/
+each fresh name once, which the check's last condition decides (`SolvedForm.traceFailure`).  So a
+lemma that holds on every valid trace holds on it (`LemmasHold`). -/
 theorem BuiltFromSolved.validTrace {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
+    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
     registry.ValidTrace (traceOfD registry w) := by
-  obtain ⟨_, s, hs, hw⟩ := sound_of_buildRealized hB.2.2
-  have hreplay : (replayD registry w).isSome = true := by rw [hw, hs.replays]; rfl
-  have hfresh : freshUniqueB (labelsD registry w) = true := hw ▸ hs.freshUnique
-  exact ⟨traces_of_replayD hreplay,
+  obtain ⟨cert, h, rfl, -, hfresh, -⟩ := hB.solvedBuilt hT
+  exact ⟨traces_of_replayD h.replays,
     freshUnique_of_freshUniqueB (by rw [labelsOf_traceOfD]; exact hfresh)⟩
 
 /-- **The seeded lemmas hold on every valid trace of the model**: the precondition the statements
@@ -1418,48 +1177,44 @@ theorem LemmasHold.nil (registry : GRuleRegistry Sig) : LemmasHold registry [] :
 
 /-- **The gaps between a solved leaf and a trace that realizes it**, for the search from `ctx₀` with
 the seeded lemmas `lemmas`.  Each field is a check of the trace the construction builds from a
-solved leaf, on that trace.  The construction keeps three of the five checks
-`Builtin.realized_of_realizesB` composes by design, from any leaf: the trace replays, generates each
-fresh name once and meets the built-in criteria (`SolvedForm.sound_of_buildRealized`).  The
-realization's providers are a provider assignment, and name the provider of every edge of the
-leaf, where some assignment names the leaf's edges' providers (`BuiltFromSolved.providers`).
-Every slot of the leaf's constraints that needs a time point has one (`BuiltFromSolved.timed`:
-its steps, facts, observed actions, orderings, negated time equalities, edges and chains; the
-construction fails where it places a class nowhere, `SolvedForm.constructPlaced`), and there the
-realization at the leaf's steps, the facts it records next to them, its observed actions and
-its sort conditions is proved (`BuiltFromSolved.holdsB`: the facts a leaf records loosely are its
-nodes', the invariant's `LooseTied`), so is that an edge's two facts are one
-(`BuiltFromSolved.edge_facts`), and that the realization check finds a formula of the leaf true
-where it holds (`BuiltFromSolved.formulas`), and that an edge goes forward
-(`BuiltFromSolved.edge_lt`: the construction records a time point only where it keeps the
-context's orderings), and that the leaf's formulas hold where its seeded lemmas do and the
-saturation reads a match of each guarded universal at the values at which its guards hold
-(`BuiltFromSolved.evalT_formulas`), and the seeded lemmas hold where the statements'
-precondition says they hold on every valid trace (`LemmasHold`): the built trace is one
-(`BuiltFromSolved.validTrace`); the saturation reads those matches where what is left of them
-holds (`BuiltFromSolved.matchRead`).  A chain of a solved leaf has ended or was unfolded
-(`chainUnfolded_of_solved`: the check reads a chain that starts at a message variable as a `KD`
-of one, Tamarin's forbidden chain), so it holds where the edges do
-(`BuiltFromSolved.holdsB_chain`).  So what is left of it is that the leaf's edges name an
-assignment's providers (`edgeProviders`) and what is left of the saturation's reading of those
-matches (`guardsMatched`).  Each is a gap, to be proved and removed. -/
+solved leaf, on that trace.  The check's last condition decides three of the five checks
+`Builtin.realized_of_realizesB` composes on the trace read off the leaf's graph: it replays,
+generates each fresh name once and meets the built-in criteria (`SolvedForm.traceFailure`), and
+that it keeps the leaf's statements that no step lies between two slots.  Every slot of the leaf
+has the time point of its class, and two classes have two (`SolvedForm.laidRealization_iv`,
+`SolvedForm.laidPos_inj`).  The realization at the leaf's steps, the facts it records next to
+them, its observed actions and its sort conditions is proved (`BuiltFromSolved.holdsB`: the facts
+a leaf records loosely are its nodes', the invariant's `LooseTied`), so is that an edge's two
+facts are one (`BuiltFromSolved.edge_facts`), that the realization check finds a formula of the
+leaf true where it holds (`BuiltFromSolved.formulas`), that an edge goes forward
+(`BuiltFromSolved.edge_lt`: the layout follows the orderings), and that the leaf's formulas hold
+where its seeded lemmas do and the saturation reads a match of each guarded universal at the
+values at which its guards hold (`BuiltFromSolved.evalT_formulas`), and the seeded lemmas hold
+where the statements' precondition says they hold on every valid trace (`LemmasHold`): the built
+trace is one (`BuiltFromSolved.validTrace`); the saturation reads those matches where what is
+left of them holds (`BuiltFromSolved.matchRead`).  A chain of a solved leaf has ended or was
+unfolded (`chainUnfolded_of_solved`: the check reads a chain that starts at a message variable as
+a `KD` of one, Tamarin's forbidden chain), so it holds where the edges do
+(`BuiltFromSolved.holdsB_chain`).  So what is left of it is that the leaf's edges name the
+providers of a provider assignment of the trace (`edgeProviders`) and what is left of the
+saturation's reading of those matches (`guardsMatched`).  Each is a gap, to be proved and
+removed. -/
 structure ConstructionGaps (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
   /-- TODO (completeness gap): **the leaf's edges name the providers of a provider assignment of
   the built trace**, at the time points the realization gives their slots: some provider
   assignment `π₀` of the trace (`Providers`) gives premise `i` of the step at an edge's target
-  conclusion `k` of the step at its source.  The construction takes the leaf's edges for the
-  premises they go into and chooses greedily for the others (`SolvedForm.providersD`), which
-  succeeds wherever an assignment names the edges' providers (proved:
-  `SolvedForm.providersD_sound`, so the realization's providers are a provider assignment that
-  names every edge's provider, `BuiltFromSolved.providers`), and need not otherwise: an edge
-  into a later premise may take the only linear conclusion an earlier premise has, whatever the
-  replay consumed, and two edges into one premise name one provider only where their sources
-  are one.  What is left is that the replay consumes along the leaf's edges: they go forward
-  between facts that are one (both proved, `BuiltFromSolved.edge_lt`,
-  `BuiltFromSolved.edge_facts`), a linear conclusion into one premise, and the other premises
-  keep providers.  No model is known where it fails.  Discharged by a proof that the replay
-  follows the leaf's edges. -/
+  conclusion `k` of the step at its source.  The realization of the leaf, under `π₀`, then holds:
+  its edges go forward between facts that are one (proved, `BuiltFromSolved.edge_lt`,
+  `BuiltFromSolved.edge_facts`), and its chains follow its edges (`BuiltFromSolved.holdsB_chain`).
+  The construction reads the providers off the graph too (`SolvedForm.laidRealization`: an edge's
+  source for a premise with an edge into it, else the first earlier conclusion of its fact),
+  which the realization check decides.  What is left is that the replay consumes along the
+  leaf's edges: a linear conclusion into one premise (the solved check reads two edges out of
+  one linear conclusion as a goal, `sharedEdge`), and the other premises keep providers: the
+  persistent `KU` and `KD` premises and the `Fr` of a name of the attacker's own, which the
+  steps in front generate.  No model is known where it fails.  Discharged by a proof that the
+  replay follows the leaf's edges. -/
   edgeProviders : ∀ l w rz, BuiltFromSolved registry D lemmas ctx₀ l w rz →
     ∃ π₀, Providers (traceOfD registry w) π₀ ∧
       ∀ s k t i, Constraint.edge s k t i ∈ l.ctx → s ∈ rz.times.map Prod.fst →
@@ -1523,26 +1278,21 @@ structure ConstructionGaps (registry : GRuleRegistry Sig)
     with a node, whose actions the leaf observes at its slot (`Invariant.actionsUnified`): an
     `isend` too, whose node comes with every `In` premise (`withExploit`), or answers a `K` the
     leaf observes at a slot without a step (`solveAction`); the construction adds no `isend` of
-    its own, and an `fr` only for a fresh name of the attacker's own, whose `Fresh` no guard of
-    the scope reads; so the leaf observes each action guard's action at a slot of its binder's
-    time point, one slot for each binder (`SolvedForm.GuardsObservedAt`).  `Built.Sound`
-    records none of this, so the construction's invariant needs a field for it;
-  * the checker refutes each guard at the instance at such a match (`SolvedForm.InstanceRead`,
-    `refutedIn`).  The checker gives every instance a residual: where a binder of the universal's
-    body would capture a variable of the match, it renames the binders apart first
-    (`NNFFormula.substApart`).  While it rejected such an instance, the saturation skipped it, and
-    seeds that the statements from a seed admit missed an attack and a proof
-    (`Tamalean/Test/Search/CaptureAvoiding.lean`).  The checker refutes a time equality between
-    two slots where the leaf's time equalities make them one class (`sameSlot`), as Tamarin,
-    which substitutes such slots into one.  The guard holds on the built trace where its two
-    slots have one time point, so what is left of it is that the construction gives the slots a
-    guard compares two time points where they are two classes.  It need not: a class takes the position
-    of a step that stands for it, which can be another class's (a class without a step, or one
-    whose attacker step the trace has already), a class that only places facts in a state takes
-    its cut, a slot without a time point has `0`, and `Built.Sound` keeps two classes apart only
-    where a negated time equality of the leaf separates them (`Built.Sound.apart`).  This needs an
-    invariant that the construction gives a class with a node of a protocol rule or of `isend` a
-    step of its own, and that the slots a guard compares are of such classes.
+    its own, an `fr` only for a fresh name of the attacker's own or a dummy name, whose `Fresh`
+    no guard of the scope reads, and the attacker's derivation of a `KU` only at a class that
+    observes it; so the leaf observes each action guard's action at a slot of its binder's time
+    point, one slot for each binder (`SolvedForm.GuardsObservedAt`);
+  * the checker refutes each equation guard between two messages at the instance at such a
+    match (`SolvedForm.InstanceRead`, `refutedIn`).  The checker gives every instance a residual:
+    where a binder of the universal's body would capture a variable of the match, it renames the
+    binders apart first (`NNFFormula.substApart`).  While it rejected such an instance, the
+    saturation skipped it, and seeds that the statements from a seed admit missed an attack and a
+    proof (`Tamalean/Test/Search/CaptureAvoiding.lean`).  An equation guard between two time
+    points is proved: the checker refutes it where the leaf's time equalities make its two slots
+    one class (`sameSlot`), as Tamarin, which substitutes such slots into one, and the layout
+    gives two slots one time point exactly where they are one class
+    (`SolvedForm.laidRealization_iv_eq_iff`), so the guard holds on the built trace at slots of
+    one class (`SolvedForm.matchRead_of_guardsLeft`).
   Discharged by those proofs. -/
   guardsMatched : ∀ l w rz, BuiltFromSolved registry D lemmas ctx₀ l w rz →
     OpenNamesFaithful registry (readCtx l.ctx) → LemmasHold registry lemmas →
@@ -1572,26 +1322,28 @@ structure EvaluatorGap (registry : GRuleRegistry Sig)
   seedNegation : ∀ dt, registry.ValidTrace dt → CtxRealized registry dt ctx₀ →
     satisfiesB registry.theory (TraceEval.labelsOf dt) φ.neg = true
 
-/-- **An edge of a solved leaf holds on the built trace** under the realization, where some
-provider assignment names the providers of the leaf's edges (`ConstructionGaps.edgeProviders`):
-it goes forward (`BuiltFromSolved.edge_lt`), the realization names its provider
-(`BuiltFromSolved.providers`), and its two facts are one (`BuiltFromSolved.edge_facts`). -/
+/-- **A provider assignment that names the providers of the leaf's edges**, at the time points
+the realization `rz` gives their slots: `π` gives premise `i` of the step at an edge's target
+conclusion `k` of the step at its source. -/
+def EdgesProvided (ctx : Ctx Sig) (rz : Realization Sig) (π : Nat → Nat → Option (Nat × Nat)) :
+    Prop :=
+  ∀ s k t i, Constraint.edge s k t i ∈ ctx → π (rz.iv t) i = some (rz.iv s, k)
+
+/-- **An edge of a solved leaf holds on the built trace** under the realization, with a provider
+assignment that names the providers of the leaf's edges (`EdgesProvided`): it goes forward
+(`BuiltFromSolved.edge_lt`), and its two facts are one (`BuiltFromSolved.edge_facts`). -/
 theorem BuiltFromSolved.holdsB_edge {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
-    (hedge : ∃ π₀, Providers (traceOfD registry w) π₀ ∧
-      ∀ s k t i, Constraint.edge s k t i ∈ l.ctx → s ∈ rz.times.map Prod.fst →
-        t ∈ rz.times.map Prod.fst → π₀ (rz.iv t) i = some (rz.iv s, k))
+    {π : Nat → Nat → Option (Nat × Nat)} (hπ : EdgesProvided l.ctx rz π)
     {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
     (hc : Constraint.edge s k t i ∈ l.ctx) :
-    (Constraint.edge s k t i).holdsB registry w rz.tv rz.iv rz.π = true := by
+    (Constraint.edge s k t i).holdsB registry w rz.tv rz.iv π = true := by
   have hlt := hB.edge_lt hT hc
-  have hπ := (hB.providers hT hB.placed hedge).2 s k t i hc (hB.edge_placed hc).1
-    (hB.edge_placed hc).2
   simp only [Constraint.holdsB, edgeB, Bool.and_eq_true, decide_eq_true_eq]
-  exact ⟨⟨hlt, hπ⟩, hB.edge_facts hT hB.placed hc⟩
+  exact ⟨⟨hlt, hπ s k t i hc⟩, hB.edge_facts hT hc⟩
 
 /-- **A chain of a solved leaf that has ended holds on the built trace**: the leaf has the edge
 from its start to its end, which holds (`BuiltFromSolved.holdsB_edge`), and a chain holds where
@@ -1601,13 +1353,11 @@ theorem BuiltFromSolved.holdsB_chain_of_edge {registry : GRuleRegistry Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
-    (hedge : ∃ π₀, Providers (traceOfD registry w) π₀ ∧
-      ∀ s k t i, Constraint.edge s k t i ∈ l.ctx → s ∈ rz.times.map Prod.fst →
-        t ∈ rz.times.map Prod.fst → π₀ (rz.iv t) i = some (rz.iv s, k))
+    {π : Nat → Nat → Option (Nat × Nat)} (hπ : EdgesProvided l.ctx rz π)
     {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
     (he : Constraint.edge s k t i ∈ l.ctx) :
-    (Constraint.chain s k t i).holdsB registry w rz.tv rz.iv rz.π = true := by
-  have h := hB.holdsB_edge hT hedge he
+    (Constraint.chain s k t i).holdsB registry w rz.tv rz.iv π = true := by
+  have h := hB.holdsB_edge hT hπ he
   simp only [Constraint.holdsB] at h ⊢
   simp only [pathB, h, Bool.true_or]
 
@@ -1861,7 +1611,7 @@ theorem BuiltFromSolved.chainStartRule {registry : GRuleRegistry Sig}
     (hc : Constraint.chain s k t i ∈ l.ctx) :
     ∀ p, (instances registry w)[rz.iv s]? = some p → ChainStartRule p.1 := by
   obtain ⟨n, hn, hr⟩ := hstarts s k t i hc
-  have h := hB.holdsB hT hB.placed hn (.inl rfl) (fun _ _ => nofun)
+  have h := hB.holdsB hT hn (.inl rfl) (fun _ _ => nofun) (fun _ _ => none)
   simp only [Constraint.holdsB] at h
   intro p hp
   rw [stepB_rule h p hp]
@@ -1882,7 +1632,7 @@ theorem BuiltFromSolved.deconKdAt?_of_unfolding {registry : GRuleRegistry Sig}
     (hcd : Constraint.chain d 0 t i ∈ l.ctx) :
     deconKdAt? registry w (rz.iv d) = some kd :=
   deconKdAt?_of_link (hB.chainStartRule hT hstarts hcs) (hB.chainStartRule hT hstarts hcd)
-    (hB.edge_facts hT hB.placed he)
+    (hB.edge_facts hT he)
 
 /-- A chain the expansion has unfolded is unfolded in the context: its edges and chains are the
 context's. -/
@@ -1960,15 +1710,13 @@ theorem BuiltFromSolved.holdsB_chain {registry : GRuleRegistry Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) (hstarts : ChainStarts l.ctx)
-    (hedge : ∃ π₀, Providers (traceOfD registry w) π₀ ∧
-      ∀ s k t i, Constraint.edge s k t i ∈ l.ctx → s ∈ rz.times.map Prod.fst →
-        t ∈ rz.times.map Prod.fst → π₀ (rz.iv t) i = some (rz.iv s, k))
+    {π : Nat → Nat → Option (Nat × Nat)} (hπ : EdgesProvided l.ctx rz π)
     {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
     (hc : Constraint.chain s k t i ∈ l.ctx) :
-    (Constraint.chain s k t i).holdsB registry w rz.tv rz.iv rz.π = true := by
+    (Constraint.chain s k t i).holdsB registry w rz.tv rz.iv π = true := by
   suffices H : ∀ m s k, (instances registry w).length - rz.iv s = m →
       Constraint.chain s k t i ∈ l.ctx →
-      (Constraint.chain s k t i).holdsB registry w rz.tv rz.iv rz.π = true from H _ s k rfl hc
+      (Constraint.chain s k t i).holdsB registry w rz.tv rz.iv π = true from H _ s k rfl hc
   intro m
   induction m using Nat.strong_induction_on with
   | _ m ih =>
@@ -1979,14 +1727,14 @@ theorem BuiltFromSolved.holdsB_chain {registry : GRuleRegistry Sig}
     · unfold chainUnfolded at hu
       simp only [Bool.or_eq_true, List.contains_iff_mem, List.any_eq_true] at hu
       rcases hu with he | ⟨c, hcm, hcp⟩
-      · exact hB.holdsB_chain_of_edge hT hedge he
+      · exact hB.holdsB_chain_of_edge hT hπ he
       · cases c with
         | edge s' k' d kd =>
             simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at hcp
             obtain ⟨⟨hs, hk⟩, hcd⟩ := hcp
             subst hs hk
             have hlt := hB.edge_lt hT hcm
-            have hedgeB := hB.holdsB_edge hT hedge hcm
+            have hedgeB := hB.holdsB_edge hT hπ hcm
             have hkd := hB.deconKdAt?_of_unfolding hT hstarts hcm hc hcd
             have hlen : rz.iv s' < (instances registry w).length := by
               have := hedgeB
@@ -2015,55 +1763,70 @@ theorem BuiltFromSolved.matchRead {registry : GRuleRegistry Sig}
     (hleft : GuardsLeft registry (readCtx l.ctx) ψ g rz.tv rz.iv v w') :
     MatchRead registry (readCtx l.ctx) ψ g rz.tv rz.iv v w' := by
   have hinv := hB.1.invariant
-  obtain ⟨cert, gs, s, -, rfl, rfl⟩ := hB.solvedBuilt hT
+  obtain ⟨cert, -, rfl, rfl, -⟩ := hB.solvedBuilt hT
   exact matchRead_of_guardsLeft hT hinv.shape hfaith
-    (fun m hm => Built.realization_tv s l.ctx _ hm) hψ hg hG hleft
+    (fun m hm => laidRealization_tv hm) hψ hg hG
+    (fun a b ha hb he => by
+      simp only [sameSlot, Bool.or_eq_true, beq_iff_eq]
+      exact .inr ((laidRealization_iv_eq_iff ha hb).mp he)) hleft
 
 /-- **The trace built from a solved leaf realizes the leaf** under the realization the
-construction records (`Witness.realizesB`): its steps, the facts it records next to them,
-observed actions and sort conditions are proved (`BuiltFromSolved.holdsB`), so are its edges, and
-its chains, every one of which has ended or was unfolded, where some assignment names the edges'
-providers (`BuiltFromSolved.holdsB_edge`, `BuiltFromSolved.holdsB_chain`), and that its formulas
-are found true where they hold (`BuiltFromSolved.formulas`); the rest are the gaps of the
-construction (`ConstructionGaps`), the seeded lemmas hold on the built trace, a valid trace
-(`LemmasHold`, `BuiltFromSolved.validTrace`), and the leaf has no loose step and no normal-form
-condition (`Invariant`).  On a model and a seed of the scope, whatever the
-criteria. -/
+construction records (`Witness.realizesB`), with a provider assignment of the trace that names the
+providers of the leaf's edges (`ConstructionGaps.edgeProviders`): its steps, the facts it records
+next to them, observed actions and sort conditions are proved (`BuiltFromSolved.holdsB`), so are
+its edges, and its chains, every one of which has ended or was unfolded
+(`BuiltFromSolved.holdsB_edge`, `BuiltFromSolved.holdsB_chain`), and that its formulas are found
+true where they hold (`BuiltFromSolved.formulas`); the rest are the gaps of the construction
+(`ConstructionGaps`), the seeded lemmas hold on the built trace, a valid trace (`LemmasHold`,
+`BuiltFromSolved.validTrace`), and the leaf has no loose step and no normal-form condition
+(`Invariant`).  On a model and a seed of the scope, whatever the criteria. -/
 theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (S : AnyCriteriaScope registry D ctx₀)
     (cons : ConstructionGaps registry D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
-    realizesB registry w rz.tv rz.iv rz.π l.ctx = true := by
+    ∃ π, Providers (traceOfD registry w) π ∧ realizesB registry w rz.tv rz.iv π l.ctx = true := by
   have hT := S.model.theory.1
   have hinv := hB.1.invariant
   have hfaith : OpenNamesFaithful registry (readCtx l.ctx) :=
     openNamesFaithful_of_unprimedNamesB S.model.names hinv.shape.expand.unprimedNamesB
-  exact List.all_eq_true.mpr fun c hc => by
-    cases c with
-    | formula ψ =>
-        exact hB.formulas S hc (hB.evalT_formulas hT S.model.names S.model.actionsAlone
-          (fun ψ hψ _ => hlem ψ hψ _ hB.validTrace rz.tv rz.iv)
-          (fun ψ g hψ hl hg v w' hG => hB.matchRead hT hfaith hψ hg hG
-            (cons.guardsMatched l w rz hB hfaith hlem ψ g hψ hl hg v w' hG)) ψ
-          (Ctx.mem_expand_of_mem hc rfl))
-    | edge s k t i => exact hB.holdsB_edge hT (cons.edgeProviders l w rz hB) hc
-    | chain s k t i =>
-        exact hB.holdsB_chain hT hinv.chainStarts (cons.edgeProviders l w rz hB) hc
-    | irreducible p => exact absurd hc (hinv.noNormalForm p).1
-    | irreducibleAC p => exact absurd hc (hinv.noNormalForm p).2
-    | ruleAt R t => exact absurd hc (hinv.noRule.not_mem R t)
-    | termCondition cond =>
-        exact hB.holdsB hT hB.placed hc (.inr ⟨cond, rfl⟩) (fun _ _ => nofun)
-    | _ =>
-        exact hB.holdsB hT hB.placed hc (.inl rfl) (fun _ _ => nofun)
+  obtain ⟨π, hπ, hfix⟩ := cons.edgeProviders l w rz hB
+  have hedges : EdgesProvided l.ctx rz π := fun s k t i hc =>
+    hfix s k t i hc (hB.edge_placed hc).1 (hB.edge_placed hc).2
+  refine ⟨π, hπ, List.all_eq_true.mpr fun c hc => ?_⟩
+  cases c with
+  | formula ψ =>
+      exact hB.formulas S hc (hB.evalT_formulas hT S.model.names S.model.actionsAlone
+        (fun ψ hψ _ => hlem ψ hψ _ (hB.validTrace hT) rz.tv rz.iv)
+        (fun ψ g hψ hl hg v w' hG => hB.matchRead hT hfaith hψ hg hG
+          (cons.guardsMatched l w rz hB hfaith hlem ψ g hψ hl hg v w' hG)) ψ
+        (Ctx.mem_expand_of_mem hc rfl)) π
+  | edge s k t i => exact hB.holdsB_edge hT hedges hc
+  | chain s k t i => exact hB.holdsB_chain hT hinv.chainStarts hedges hc
+  | irreducible p => exact absurd hc (hinv.noNormalForm p).1
+  | irreducibleAC p => exact absurd hc (hinv.noNormalForm p).2
+  | ruleAt R t => exact absurd hc (hinv.noRule.not_mem R t)
+  | termCondition cond => exact hB.holdsB hT hc (.inr ⟨cond, rfl⟩) (fun _ _ => nofun) π
+  | _ => exact hB.holdsB hT hc (.inl rfl) (fun _ _ => nofun) π
+
+/-- **The trace built from a solved leaf is a valid trace that realizes the leaf**
+(`BuiltFromSolved.realizesB`, `BuiltFromSolved.validTrace`). -/
+theorem BuiltFromSolved.realized {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
+    {rz : Realization Sig} (S : AnyCriteriaScope registry D ctx₀)
+    (cons : ConstructionGaps registry D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
+    (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
+    CtxRealized registry (traceOfD registry w) l.ctx := by
+  obtain ⟨π, hπ, hreal⟩ := hB.realizesB S cons hlem
+  exact ⟨rz.tv, rz.iv, π, hπ,
+    fun c hc => Constraint.holds_of_holdsB (List.all_eq_true.mp hreal c hc)⟩
 
 /-- **The built trace satisfies the lemma's negation, as the witness evaluator finds**, where a
 trace that realizes the seed does (`EvaluatorGap.seedNegation`): the built trace realizes the
-leaf under the realization's valuations and providers (`BuiltFromSolved.realizesB`,
-`BuiltFromSolved.providersB`, from the gaps of the construction), so it realizes the seed
-(`Reached.holds_seed`), and it is a valid trace (`SolvedForm.sound_of_buildRealized`). -/
+leaf (`BuiltFromSolved.realized`, from the gaps of the construction), so it realizes the seed
+(`Reached.holds_seed`), and it is a valid trace (`BuiltFromSolved.validTrace`). -/
 theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig} {l : OpenLeaf Sig}
@@ -2072,19 +1835,11 @@ theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig}
     (eval : EvaluatorGap registry D lemmas ctx₀ φ)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
     satisfiesB registry.theory (labelsD registry w) φ.neg = true := by
-  obtain ⟨_, s, hs, hw⟩ := sound_of_buildRealized hB.2.2
-  have hreplay : (replayD registry w).isSome = true := by rw [hw, hs.replays]; rfl
-  have hfresh : freshUniqueB (labelsD registry w) = true := hw ▸ hs.freshUnique
-  have hπ := hB.providersB S.model.theory.1 hB.placed (cons.edgeProviders l w rz hB)
-  have hreal := hB.realizesB S cons hlem
+  obtain ⟨tv, iv, π, hπ, hreal⟩ := hB.realized S cons hlem
   have hseed := (hB.1.reachable.reached (SearchNamesUnprimed.of_scope S)
-   ).holds_seed S.model.theory.2.1 S.model.theory.2.2 S.model.graphTableOf
-    (fun c hc => Constraint.holds_of_holdsB (List.all_eq_true.mp hreal c hc))
+   ).holds_seed S.model.theory.2.1 S.model.theory.2.2 S.model.graphTableOf hreal
   rw [← labelsOf_traceOfD]
-  exact eval.seedNegation _
-    ⟨traces_of_replayD hreplay,
-      freshUnique_of_freshUniqueB (by rw [labelsOf_traceOfD]; exact hfresh)⟩
-    ⟨rz.tv, rz.iv, rz.π, providers_of_providersB hπ, hseed⟩
+  exact eval.seedNegation _ (hB.validTrace S.model.theory.1) ⟨tv, iv, π, hπ, hseed⟩
 
 /-- **A solved leaf yields an attack, whatever the criteria.**  At a leaf the search reaches
 from `ctx₀`, the seed of the negation of the lemma `φ`, and leaves open, and that passes the
@@ -2111,20 +1866,16 @@ theorem SearchReachable.attack_of_solved_anyCriteria {registry : GRuleRegistry S
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
     (hopen : searchCloses registry D l.next l.ctx = false)
     (hsolved : leafFailure registry D lemmas l = .ok none) :
-    ∃ w rz, build registry D l = .ok w ∧ buildRealized registry D l = .ok (w, rz) ∧
+    ∃ w rz, build registry l = .ok w ∧ buildRealized registry l = .ok (w, rz) ∧
       check registry φ.neg w = true ∧
       ∃ dt, registry.ValidTrace dt ∧ CtxRealized registry dt l.ctx := by
-  obtain ⟨w, rz, hb, hbr⟩ := built_of_leafFailure hsolved
-  have hB : BuiltFromSolved registry D lemmas ctx₀ l w rz :=
+  obtain ⟨hb, hbr⟩ := built_of_leaf (registry := registry) l
+  have hB : BuiltFromSolved registry D lemmas ctx₀ l _ _ :=
     ⟨OpenReachable.of_search S hl hopen, hsolved, hbr⟩
-  obtain ⟨_, s, hs, hw⟩ := sound_of_buildRealized hbr
-  have hreplay : (replayD registry w).isSome = true := by rw [hw, hs.replays]; rfl
-  have hfresh : freshUniqueB (labelsD registry w) = true := hw ▸ hs.freshUnique
-  have hreal := hB.realizesB S cons hlem
-  obtain ⟨dt, hv, -, hr⟩ := Witness.realized_of_realizesB (R := RedundancyCriteria.none)
-    hreplay hfresh trivial (hB.providersB S.model.theory.1 hB.placed
-      (cons.edgeProviders l w rz hB)) hreal
-  refine ⟨w, rz, hb, hbr, ?_, dt, hv, hr⟩
+  obtain ⟨cert, h, hw, -, hfresh, -⟩ := hB.solvedBuilt S.model.theory.1
+  have hreplay : (replayD registry (laidTrace registry l.ctx {})).isSome = true := by
+    rw [hw]; exact h.replays
+  refine ⟨_, _, hb, hbr, ?_, _, hB.validTrace S.model.theory.1, hB.realized S cons hlem⟩
   simp [check, hreplay, hfresh, hB.violates S cons hlem eval]
 
 /-- **A solved leaf yields an attack the criteria keep**, the strong form, for the built-in
@@ -2133,7 +1884,7 @@ and leaves open, and that passes the solved check, the construction builds a tra
 realization (`SolvedForm.build`, `buildRealized`); the trace passes the witness check against
 `φ`'s negation and the built-in criteria, the conjunction the kernel evaluates before `certify`
 reports an attack over criteria `Witness.nonRedundantB` decides (`Wanted.accepts`); and it is a
-valid trace the criteria keep that realizes the leaf (`Builtin.realized_of_realizesB`).
+valid trace the criteria keep that realizes the leaf.
 
 It applies where the search runs with the four built-in criteria (`Scope`, `CriteriaScope`),
 which `Witness.nonRedundantB` decides, and needs no bridge: the lemma is false over the traces
@@ -2143,9 +1894,9 @@ and the bridge the rest.
 
 Proved from the scope (`Scope`), from which the invariant holds at the leaf
 (`Reached.invariant`), and the gaps of the construction (`ConstructionGaps`) and of the evaluator
-(`EvaluatorGap`); that the construction runs on a solved leaf is proved
-(`SolvedForm.built_of_leafFailure`), and so is that its trace replays, generates each fresh name
-once and meets the built-in criteria (`SolvedForm.sound_of_buildRealized`). -/
+(`EvaluatorGap`); that the construction runs on every leaf is proved
+(`SolvedForm.built_of_leaf`), and the check's last condition decides that its trace replays,
+generates each fresh name once and meets the built-in criteria (`SolvedForm.traceFailure`). -/
 theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
@@ -2156,24 +1907,22 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
     (hopen : searchCloses registry D l.next l.ctx = false)
     (hsolved : leafFailure registry D lemmas l = .ok none) :
-    ∃ w rz, build registry D l = .ok w ∧ buildRealized registry D l = .ok (w, rz) ∧
+    ∃ w rz, build registry l = .ok w ∧ buildRealized registry l = .ok (w, rz) ∧
       (check registry φ.neg w && nonRedundantB registry D w) = true ∧
       ∃ dt, registry.ValidTrace dt ∧
         (Builtin.criteria registry heads fresh order).NonRedundant dt ∧
         CtxRealized registry dt l.ctx := by
-  obtain ⟨w, rz, hb, hbr⟩ := built_of_leafFailure hsolved
-  have hB : BuiltFromSolved registry D lemmas ctx₀ l w rz :=
+  obtain ⟨hb, hbr⟩ := built_of_leaf (registry := registry) l
+  have hB : BuiltFromSolved registry D lemmas ctx₀ l _ _ :=
     ⟨OpenReachable.of_search S.toAnyCriteriaScope hl hopen, hsolved, hbr⟩
   have hc := S.criteria
-  obtain ⟨_, s, hs, hw⟩ := sound_of_buildRealized hbr
-  have hreplay : (replayD registry w).isSome = true := by rw [hw, hs.replays]; rfl
-  have hfresh : freshUniqueB (labelsD registry w) = true := hw ▸ hs.freshUnique
-  have hn : nonRedundantB registry D w = true := hw ▸ hs.nonRedundantB
-  have hreal := hB.realizesB S.toAnyCriteriaScope cons hlem
-  refine ⟨w, rz, hb, hbr, ?_, Builtin.realized_of_realizesB hc.transparent hc.kuUnique
-    hc.kdUnique (fun _ => hc.freshNames.2) (fun _ => hc.kdBeforeKu.2) hreplay hfresh hn
-    (hB.providersB S.model.theory.1 hB.placed (cons.edgeProviders l w rz hB))
-    hreal⟩
+  obtain ⟨cert, h, hw, -, hfresh, hn⟩ := hB.solvedBuilt S.model.theory.1
+  have hreplay : (replayD registry (laidTrace registry l.ctx {})).isSome = true := by
+    rw [hw]; exact h.replays
+  refine ⟨_, _, hb, hbr, ?_, _, hB.validTrace S.model.theory.1,
+    Builtin.nonRedundant_of_nonRedundantB hc.transparent hc.kuUnique hc.kdUnique
+      (fun _ => hc.freshNames.2) (fun _ => hc.kdBeforeKu.2) hn,
+    hB.realized S.toAnyCriteriaScope cons hlem⟩
   simp [check, hreplay, hfresh, hB.violates S.toAnyCriteriaScope cons hlem eval, hn]
 
 /-- **The lemma is false over the traces any criteria keep, where the bridge applies**, at a
@@ -2337,8 +2086,8 @@ theorem firstFailure_ne_reducible {registry : GRuleRegistry Sig} {D : CriteriaDa
       split at htv'
       · cases htv'
       · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
-  · simp only at htv
-    split at htv <;> cases htv
+  · obtain ⟨_, h'⟩ := traceFailure_eq_some htv
+    cases h'
 
 /-- **No open leaf of the search has a reducible instance of a normal-form condition**: the leaf
 has no normal-form condition (`Invariant.noNormalForm`), and the check reports the failure only
@@ -2380,7 +2129,7 @@ theorem firstFailure_cases {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
         (Resolved.of registry (readCtx ctx)) = some f ∨
       orderFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
         (Resolved.of registry (readCtx ctx)) = some f ∨
-      ∃ why, f = .assembly why := by
+      ∃ why, f = .trace why := by
   unfold firstFailure at h
   obtain ⟨t, ht, htv⟩ := firstOf_eq_some h
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
@@ -2399,11 +2148,8 @@ theorem firstFailure_cases {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl htv'))))))))
     · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl htv')))))))))
     · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl htv'))))))))))
-  · simp only at htv
-    split at htv
-    · cases htv
-    · cases htv
-      exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨_, rfl⟩))))))))))
+  · obtain ⟨_, rfl⟩ := traceFailure_eq_some htv
+    exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨_, rfl⟩))))))))))
 
 /-- Pairing fails with a pending split. -/
 theorem pairingFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
@@ -3799,8 +3545,8 @@ theorem notBefore_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaDa
       split at htv'
       · cases htv'
       · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
-  · simp only at htv
-    split at htv <;> cases htv
+  · obtain ⟨_, h'⟩ := traceFailure_eq_some htv
+    cases h'
 
 /-- **An action the check finds at a slot without a step**: the leaf's expansion observes it,
 it is no `KU`, and the class of its slot has no step.  Only the condition on observed actions
@@ -3861,8 +3607,8 @@ theorem actionWithoutStep_of_firstFailure {registry : GRuleRegistry Sig} {D : Cr
       split at htv'
       · cases htv'
       · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
-  · simp only at htv
-    split at htv <;> cases htv
+  · obtain ⟨_, h'⟩ := traceFailure_eq_some htv
+    cases h'
 
 /-- **A slot whose class has no step in the check's view has no rule in the expansion**, at a
 leaf that records every step as a node (`NoRule`): a rule of the expansion at the slot is the
@@ -4688,59 +4434,6 @@ structure GoalMoves (registry : GRuleRegistry Sig)
   foreignAction : ∀ l A s, OpenReachable registry D ctx₀ l →
     leafFailure registry D lemmas l = .ok (some (.goal (.action (.foreignAction A s)))) →
     ForeignUnanswered l.ctx A s → HasMove registry D l
-  /-- TODO (completeness gap): **a negated action whose slot's class has neither a node nor an
-  observed action, at a leaf that has opened all its formulas, has a move, where the search has a
-  source table**.  Everywhere else the leaf is closed or has a move, from a seed that covers the
-  free slots of its formulas with an action (`SlotsCovered`, a hypothesis of the statements from a
-  seed), which the seed of a lemma of the scope does (`SlotsCovered.of_certifySeed`).
-  * In a class with a node or an observed action, the leaf is closed
-    (`SolvedForm.openContra_of_negatedLogged`).  The class's step is a node of the leaf, whose
-    action the leaf observes at its slot, or the leaf observes the action in the class, and
-    `openContra` compares the two at two slots of one class.
-  * At a leaf with a formula that the leaf has not opened, the formula's opening is a move
-    (`acceptedMoves_ne_nil_of_not_openedIn_any`).  The check tests the negated actions before it
-    tests whether the leaf has opened its formulas, and such a formula can hold the slot's
-    guard.  For example, the search opens the seed
-    `∃#j. (Reveal('a')@#j ∨ Reveal('b')@#j) ∧ ¬Finish()@#j` of MinimalPSK and splits the
-    conjunction.  Its leaf then has `¬Finish()@#p`, and the leaf has not split the disjunction
-    yet.
-  * At a leaf that has opened all its formulas, without a source table, on the table path or as
-    graph sources, from a seed that covers
-    the free slots of its formulas with an action (`SlotsCovered`), the class has a node or an
-    observed action, and the first case applies.  Every leaf the search reaches then covers them
-    too (`SearchReachable.slotsCovered`, in `CoveredSlots.lean`): a slot is covered when its class
-    has a node or an observed action, or a formula of the leaf guards it, every way of opening the
-    formula giving the slot an action or an equality with a covered slot (`Guards`).  The search
-    opens an existential of a slot at a fresh slot that its body guards, the existential being one
-    the witness evaluator decides, and so one with positive guards (`Guards.of_posTimeGuards`); and
-    it instantiates a universal only at the slots of observations its guards match and the free
-    slots of its equation guards (`instanceObs_of_binds`).  At a leaf that has opened all its
-    formulas, a covered slot is in a class with a node or an observed action
-    (`SlotsCovered.anchored`).  The checker instantiates a universal at any slot, so the
-    invariant does not hold of every context it reaches.
-  What is left: a search with a source table, on the table path or as graph sources, as every
-  structural model of the frontend has its table.  An entry's leaves are any checked plan's, which can
-  instantiate a universal at any slot, so a case of the entry can bring a negated action at a slot
-  that nothing guards.  For example, an entry goal `[A()@#0, ∀#k. ¬B()@#k ∨ ¬C()@#k]` meets
-  `TableScope`, and a plan that instantiates the universal at a fresh `#5` leaves `¬B()@#5` at a
-  slot that nothing anchors.  A seed
-  that does not cover its slots reaches the case with no move: the seed `[¬Finish()@#0]` of
-  MinimalPSK meets every condition the scope asks of a seed, and the search has no move at its
-  root; the statements from a seed take `SlotsCovered` for that.  The seed of a closed lemma
-  covers its slots where the lemma is guarded as Tamarin asks (`TraceFormula.guardedB`,
-  `LemmaScope.guarded`): the seed of `All #i #j. A()@#i & not (B()@#j) ==> F` has `¬B()@#1` at a
-  slot that nothing guards, and Tamarin reports `#j` unguarded (in
-  `Tamalean/Test/Search/Completeness.lean`).  No model in the scope is known where it fails.
-  Discharged by a source table whose leaves cover their slots, or by no source table in the
-  scope. -/
-  negatedLogged : ∀ l A s, OpenReachable registry D ctx₀ l →
-    leafFailure registry D lemmas l = .ok (some (.goal (.action (.negatedLogged A s)))) →
-    ((∀ t N, Constraint.node t N ∈ l.ctx → sameSlot l.ctx t s = false) ∧
-      ∀ B t, Constraint.observed B t ∈ readCtx l.ctx → sameSlot l.ctx t s = false) →
-    (∀ φ, Constraint.formula φ ∈ readCtx l.ctx →
-      openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
-        true) →
-    (D.table ≠ [] ∨ D.graphSources ≠ []) → HasMove registry D l
 
 /-- **The gaps on the normal forms of the criteria** (`SolvedForm.NormalFormFailure`), for the
 search from `ctx₀` with the seeded lemmas `lemmas`. -/
@@ -4787,47 +4480,34 @@ structure NormalFormMoves (registry : GRuleRegistry Sig)
     ¬KUBeforeKD registry (readCtx l.ctx) t → provenanceMoves registry D l.ctx = [] →
     HasMove registry D l
 
-/-- **The gap on the assembly**, for the search from `ctx₀` with the seeded lemmas `lemmas`. -/
-structure AssemblyMoves (registry : GRuleRegistry Sig)
+/-- **The gap on the trace read off a leaf's graph**, for the search from `ctx₀` with the seeded
+lemmas `lemmas`. -/
+structure TraceMoves (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **on a leaf whose constraints pass the check, some order of the
-  classes gives every class a time point** (`SolvedForm.PlacedInOrder`), **or the leaf has a
-  move**.  The construction
-  backtracks over the orders of the classes, its order of preference first, and keeps the first
-  order that gives every class a time point (`SolvedForm.scheduleBack`).  So where some order
-  does, the construction succeeds (`SolvedForm.constructPlaced_of_placedInOrder`), and the leaf
-  does not fail the check at the assembly (`SolvedForm.leafFailure_ne_assembly`): the progress
-  statement reads its conclusion off this field.  The field also accepts a move at the leaf, so
-  that the field as it was before, which asked for a move, implies it.  Before the backtracking, the construction tried
-  one order, and the field asked, in effect, that this order succeed.  On a model of the scope,
-  that order refused a leaf that describes a trace: with `[In(x)] --[Got(x)]-> [Out(h(x))]`,
-  `[In(h(y))] --[Fin(y)]-> []` and the lemma `All y #i #j. Fin(y) @ #i & Got(y) @ #j ==> #i < #j`,
-  an open leaf with two `Got` steps of one instance takes the output of the second, at a slot
-  without a step, for the attacker's `KU(h(y))`; the depth-first order of the leaf's orderings ran
-  the case's derivation from the first step's output, so the step that sends `h(y)` landed on the
-  position of the slot's cut, without a time point (`SolvedForm.orderedB`).  The backtracking
-  finds another order there.  What the field still covers is a leaf that
-  every order refuses, for which no model is known: the leaves of `PlacementProbes` there, which
-  extract twice from one output, receive a pair the attacker could build, forward a ciphertext
-  with its key, or use a persistent fact whose only producer the leaf could order after the use,
-  get every class placed in every order the construction tries.  An order is refused where the assembly of
-  a class throws (a case the conditions do not cover), or where a class gets no time
-  point: the trace had what the class's step concludes from another step (the assembly adds no
-  step: `known` in `SolvedForm.assemble`), or the criteria put a `coerce` in its place or left it
-  out (`SolvedForm.admission`); for a class without a step, the state at its time point lacks a
-  fact the leaf places there (a linear fact the trace consumed before the cut,
-  `SolvedForm.Built.cut`); and the time point would break another ordering of the context
-  (`SolvedForm.orderedB`), be that of a class the context separates from it (`SolvedForm.apartB`),
-  or leave a step between two slots the context says are adjacent (`SolvedForm.adjacentB`).  Every solved leaf of the corpus realizes its leaf.  Discharged by an
-  order for each leaf that passes the other conditions, with a proof that the assembly in that
-  order adds each class's step as it is, or finds that the earlier step is the class's own (the
-  solved check's conditions on attacker facts, the merges and the ordering, read against the
-  knowledge the construction threads), and that a slot without a step has a step after its cut
-  before every class the leaf orders after it. -/
+  /-- TODO (completeness gap): **on a leaf whose constraints pass the check, the trace read off
+  its graph is one, or the leaf has a move**: it replays, generates each fresh name once, meets
+  the criteria, and keeps the leaf's statements that no step lies between two slots
+  (`SolvedForm.traceFailure`, the check's last condition).  The construction reads the trace off
+  the leaf's graph (`SolvedForm.laidTrace`), as Meier's thesis (Theorem 5) and Schmidt's (Theorem
+  3.36) read a trace off a solved constraint system: every class of slots is one step at a
+  position of its own, a class with a node its node's step, a class without one that observes a
+  `KU` the attacker's derivation of it (`pub`, `gen_fresh` after an `fr` in front, the
+  construction rule of an application), a class with neither a dummy `fr` of a name of its own,
+  in the depth-first order of the leaf's orderings (`SolvedForm.layoutOrder`).  There is no
+  search and no failure: whether the trace is one is decided.  Before, a construction assembled
+  the trace message by message, kept the criteria by construction, and backtracked over the
+  orders of the classes (up to 970 000 attempts on one leaf of the corpus); the field asked that
+  some order give every class a time point.  What is left is the proof that the trace read off a
+  solved leaf replays (every premise has its edge's source or, for a `KU`, a step of the class of
+  the `KU` that exploitation put before it, and every linear conclusion one consumer), generates
+  each fresh name once (the leaf's `fr` steps take one name each, the attacker's own names and
+  the dummies are new), meets the criteria (the leaf's merges and orderings are done, and the
+  construction's names are faithful), and keeps the statements that no step lies between two
+  slots (which the depth-first order does not ensure; the leaf's orderings and the saturation
+  of those statements do, where they are saturated).  No model is known where it fails.
+  Discharged by those proofs. -/
   blocked : ∀ l why, OpenReachable registry D ctx₀ l →
-    leafFailure registry D lemmas l = .ok (some (.assembly why)) →
-    ∀ cert, certificate registry l = .ok cert →
-      (∃ choices, PlacedInOrder registry D l.ctx cert choices) ∨ HasMove registry D l
+    leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l
 
 /-- **Progress.**  At a leaf the search reaches from `ctx₀` and leaves open, that fails the
 solved check, `acceptedMoves` offers a move, which the search takes: the search is never stuck
@@ -4868,10 +4548,10 @@ check does, the seeded lemmas being formulas of the leaf for both
 contradicts the leaf being open.
 Some cases are proved (`GraphProgress.lean`): two instances of one rule at one class have a move
 (`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`); a negated equation the check finds
-`equated` (`SolvedForm.leafFailure_ne_disequation`), and a negated action in a class with a node
-or an observed action (`SolvedForm.openContra_of_negatedLogged`), are closed, which every negated
-action is at a leaf that has opened all its formulas, where the search has no source table and the
-seed covers its slots (`SearchReachable.slotsCovered`, `SlotsCovered.anchored`).  Two edges that
+`equated` (`SolvedForm.leafFailure_ne_disequation`), and a negated action that its class's step
+logs or its class observes (`SolvedForm.openContra_of_negatedLogged`), are closed: the check
+reads no other negated action as a failure, a class with neither a node nor an observed action
+getting a dummy `fr` of a name of its own (`SolvedForm.dummyStep`).  Two edges that
 edge uniqueness makes one have the eager `edgeUnique` (`acceptedMoves_ne_nil_of_sharedEdge`, in
 `EdgeMoves.lean`).  Others in
 `AttackerMoves.lean`: an open chain has a move
@@ -4901,7 +4581,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     (S : Scope registry D ctx₀ heads fresh order)
     (goal : GoalMoves registry D lemmas ctx₀)
     (nf : NormalFormMoves registry D lemmas ctx₀)
-    (asm : AssemblyMoves registry D lemmas ctx₀) (covers : SlotsCovered ctx₀)
+    (asm : TraceMoves registry D lemmas ctx₀)
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
     (hopen : searchCloses registry D l.next l.ctx = false) {f : SolvedForm.Failure Sig}
     (hf : leafFailure registry D lemmas l = .ok (some f)) : HasMove registry D l := by
@@ -4989,39 +4669,9 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   ⟨S.model.tableScope.goal_formulasAndSortsB he, S.model.tableScope.recordsGoalStepB he⟩)
                 S.model.graphTableOf
           | negatedLogged A s =>
-              by_cases hcls : (∃ t N, Constraint.node t N ∈ l.ctx ∧ sameSlot l.ctx t s = true) ∨
-                  ∃ B t, Constraint.observed B t ∈ readCtx l.ctx ∧ sameSlot l.ctx t s = true
-              · exact closed (leafCloses_of_openContra (openContra_of_negatedLogged
-                  S.model.theory.1 ho.invariant.shape ho.invariant.actionsUnified hf hcls))
-              · by_cases hall : ∀ φ, Constraint.formula φ ∈ readCtx l.ctx →
-                    openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups
-                      φ = true
-                · by_cases htable : D.table ≠ [] ∨ D.graphSources ≠ []
-                  · refine goal.negatedLogged l A s ho hf ⟨fun t N hN => ?_, fun B t hB => ?_⟩
-                      hall htable
-                    · exact Bool.eq_false_iff.mpr fun h => hcls (.inl ⟨t, N, hN, h⟩)
-                    · exact Bool.eq_false_iff.mpr fun h => hcls (.inr ⟨B, t, hB, h⟩)
-                  · -- without a source table and without graph sources, from a seed that covers
-                    -- its slots, the leaf covers the negated action's slot, which at a leaf that
-                    -- has opened all its formulas is in a class with a node or an observed action
-                    simp only [ne_eq, not_or, Decidable.not_not] at htable
-                    obtain ⟨htable, hS⟩ := htable
-                    obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-                    obtain ⟨-, -, hact⟩ := actionFailure_of_negatedLogged hff
-                    obtain ⟨hneg, -⟩ := actionFailure_negatedLogged hact
-                    have hcov := hl.slotsCovered S.model.theory.2.2 S.model.theory.2.1 htable
-                      hS (fun _ hc => (hc.invariant S.toAnyCriteriaScope).decidedFormulas)
-                      (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope) covers
-                    rcases hcov.anchored hall hneg with ⟨t, N, hN, hts⟩ | ⟨B, t, hB, hts⟩
-                    · exact absurd (.inl ⟨t, N, hN, hts⟩) hcls
-                    · exact absurd (.inr ⟨B, t, Ctx.mem_expand_of_mem hB rfl, hts⟩) hcls
-                · -- a formula the leaf has not opened: its opening
-                  simp only [not_forall, Bool.not_eq_true] at hall
-                  obtain ⟨φ, hmem, hop⟩ := hall
-                  exact acceptedMoves_ne_nil_of_not_openedIn_any
-                    (fun _ h => (h.invariant S.toAnyCriteriaScope).bindersOccur)
-                    (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
-                    hl hmem hop
+              -- the class's step logs it, or the class observes it: `openContra` closes it
+              exact closed (leafCloses_of_openContra (openContra_of_negatedLogged
+                S.model.theory.1 ho.invariant.shape ho.invariant.actionsUnified hf))
       | attacker f =>
           cases f with
           | unexplained F s =>
@@ -5095,11 +4745,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
             · exact nf.kdOfVariable l t s ho hf hk hp
             · exact acceptedMoves_ne_nil_of_provenanceMoves_ne_nil S.model.graphTableOf hl.bounds
                 (leafCloses_eq_false hopen) hp
-  | assembly why =>
-      obtain ⟨cert, hc, -⟩ := firstFailure_of_leafFailure hf
-      rcases asm.blocked l why ho hf cert hc with hp | hm
-      · exact absurd hf (leafFailure_ne_assembly hc hp)
-      · exact hm
+  | trace why => exact asm.blocked l why ho hf
 
 /-! ## Where the search ends -/
 
@@ -5111,7 +4757,7 @@ def AttackAt (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (φ : TraceFormula Sig) (heads : List (TransparentHead registry))
     (fresh : Option (FreshNames.Requirements registry))
     (order : Option (DeconstructionFirst.Requirements registry)) (l : OpenLeaf Sig) : Prop :=
-  ∃ w rz, build registry D l = .ok w ∧ buildRealized registry D l = .ok (w, rz) ∧
+  ∃ w rz, build registry l = .ok w ∧ buildRealized registry l = .ok (w, rz) ∧
     (check registry φ.neg w && nonRedundantB registry D w) = true ∧
     ∃ dt, registry.ValidTrace dt ∧ (Builtin.criteria registry heads fresh order).NonRedundant dt ∧
       CtxRealized registry dt l.ctx
@@ -5120,9 +4766,7 @@ def AttackAt (registry : GRuleRegistry Sig)
 fuel, the search from the seed `ctx₀` of the negation of the lemma `φ` (`synthPlanE`) finds a
 plan, which the kernel checks; or it fails, at a leaf at least, and at every leaf it fails with
 it has a move that costs fuel (`OutOfFuel`: it stopped there for want of fuel), or the leaf
-gives an attack (`AttackAt`).  Never at a leaf with no move that gives none.  The seed covers the
-free slots of its formulas with an action (`SlotsCovered`), as the seed of a lemma of the scope
-does (`SlotsCovered.of_certifySeed`): progress reads it at a negated action (`move_of_unsolved`).
+gives an attack (`AttackAt`).  Never at a leaf with no move that gives none.
 
 Proved from the leaves the search fails with, which are leaves of its model at which it has no
 move or a move that costs fuel (`synthPlanE_leaves`), and the two statements on its model: a leaf
@@ -5136,10 +4780,10 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (S : Scope registry D ctx₀ heads fresh order)
     (cons : ConstructionGaps registry D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
-    (eval : EvaluatorGap registry D lemmas ctx₀ φ) (covers : SlotsCovered ctx₀)
+    (eval : EvaluatorGap registry D lemmas ctx₀ φ)
     (goal : GoalMoves registry D lemmas ctx₀)
     (nf : NormalFormMoves registry D lemmas ctx₀)
-    (asm : AssemblyMoves registry D lemmas ctx₀) (fuel : Nat) :
+    (asm : TraceMoves registry D lemmas ctx₀) (fuel : Nat) :
     (∃ p, synthPlanE registry D fuel ctx₀ = .ok p) ∨
       ∃ ls, synthPlanE registry D fuel ctx₀ = .error ls ∧ ls ≠ [] ∧
         ∀ l ∈ ls, OutOfFuel registry D l ∨ AttackAt registry D φ heads fresh order l := by
@@ -5157,7 +4801,7 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
             cases f with
             | some f =>
                 exact absurd hnone
-                  (hreach.move_of_unsolved S goal nf asm covers hopen hf)
+                  (hreach.move_of_unsolved S goal nf asm hopen hf)
             | none =>
                 exact hreach.attack_of_solved S cons hlem eval hopen hf
       · exact .inl hfuel
@@ -5218,8 +4862,7 @@ negation wanted, that the built-in criteria keep where `builtinCriteria`) is
 * or a failure, and then only where the search failed at leaves, one at least, at every one of
   which it stopped for want of fuel (`OutOfFuel`).
 
-Proved from the search's statement (`synthPlanE_never_stuck`), with no gap more (its seed covers its
-slots, `SlotsCovered`, as there), and from what
+Proved from the search's statement (`synthPlanE_never_stuck`), with no gap more, and from what
 `certifyData` is proved to take of the search: its plan, converted and encoded
 (`synthPlanE_leafPlanData`), and the trace of a leaf that gives an attack (`certifyData_trace`).
 
@@ -5234,10 +4877,10 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (S : Scope registry D ctx₀ heads fresh order)
     (cons : ConstructionGaps registry D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
-    (eval : EvaluatorGap registry D lemmas ctx₀ φ) (covers : SlotsCovered ctx₀)
+    (eval : EvaluatorGap registry D lemmas ctx₀ φ)
     (goal : GoalMoves registry D lemmas ctx₀)
     (nf : NormalFormMoves registry D lemmas ctx₀)
-    (asm : AssemblyMoves registry D lemmas ctx₀) (fuel : Nat)
+    (asm : TraceMoves registry D lemmas ctx₀) (fuel : Nat)
     (seeded : List (ReusableLemma registry)) (raise : String) (builtinCriteria : Bool)
     (noun : String) (probablyFalse : List String) :
     (∃ p d, synthPlanE registry D fuel ctx₀ = .ok p ∧
@@ -5262,7 +4905,7 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
       exact .inr (.inl ⟨w, d, text, hw, ha, rfl⟩)
   | failure msg =>
       refine .inr (.inr ?_)
-      rcases synthPlanE_never_stuck S cons hlem eval covers goal nf asm fuel with
+      rcases synthPlanE_never_stuck S cons hlem eval goal nf asm fuel with
         ⟨p, hp⟩ | ⟨ls, hls, hne, hall⟩
       · -- a plan the search finds is converted and encoded: the answer is a plan
         obtain ⟨d, hd⟩ := synthPlanE_leafPlanData S hp
@@ -5284,8 +4927,7 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
 `certify` searches from the seed of the lemma `φ` it is given, with the reused lemmas seeded into
 it (`Seed.certifySeed`), and that seed means the lemma's negation (`Seed.seedOf_spec`).  So the
 statements from a seed hold of the lemma, the gap between the seed and the lemma closed
-(`EvaluatorGap.of_certifySeed`), the seed covering its slots (`SlotsCovered.of_certifySeed`, for a
-lemma guarded as Tamarin asks), and the seed's part of the scope a check on the lemma
+(`EvaluatorGap.of_certifySeed`), and the seed's part of the scope a check on the lemma
 (`LemmaScope`). -/
 
 /-- **The checks the scope asks of a seed** (`SeedScope`), as one Boolean the kernel evaluates:
@@ -5383,10 +5025,12 @@ condition on them a Boolean the kernel evaluates:
   `formulaToGuarded`): each block of universals is an implication whose antecedent's actions and
   equations guard its variables, each block of existentials has a body whose actions and equations
   guard them, and so on in every subformula.  Tamarin refuses an unguarded lemma when it loads it.
-  So the seed covers its slots (`SlotsCovered.of_certifySeed`): each time point of the lemma's
-  prefix has an action of the antecedent, or a time equation of it to one, and its slot is an
-  observation's.  `All #i #j. A()@#i & not (B()@#j) ==> F` is outside (`#j`), and so is
-  `All #i. A()@#i | B()@#i ==> C()@#i`, whose antecedent is no conjunction of guards.
+  `All #i #j. A()@#i & not (B()@#j) ==> F` is outside (`#j`), and so is
+  `All #i. A()@#i | B()@#i ==> C()@#i`, whose antecedent is no conjunction of guards.  The
+  statement does not read this condition: the seed of such a lemma covers its slots
+  (`SlotsCovered.of_certifySeed`), which a negated action at a slot nothing guards needed, until
+  the construction gave a class with neither a node nor an action a dummy `fr` of its own, on
+  which the negated action holds.
 
 Tamarin's guardedness implies none of the other conditions: a lemma's closedness is another of
 Tamarin's checks; the witness evaluator reads a variable of an action at an argument-wise position
@@ -5428,8 +5072,8 @@ from the seed of `φ` (`Seed.certifySeed`, which `certify` searches from) answer
 * or a failure, and then only where the search ran out of fuel at every leaf it failed with: with
   enough fuel, it finds a plan or an attack.
 
-The gap between the seed and the lemma is closed (`EvaluatorGap.of_certifySeed`), the seed covers its
-slots (`SlotsCovered.of_certifySeed`), and the seeded lemmas hold on every valid trace (`LemmasHold.of_reused`); the other gaps are hypotheses, as in
+The gap between the seed and the lemma is closed (`EvaluatorGap.of_certifySeed`), and the seeded
+lemmas hold on every valid trace (`LemmasHold.of_reused`); the other gaps are hypotheses, as in
 the statement from a seed (`certifyData_never_stuck`, from which this one follows). -/
 theorem certify_never_stuck {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
@@ -5439,7 +5083,7 @@ theorem certify_never_stuck {registry : GRuleRegistry Sig}
     (cons : ConstructionGaps registry D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
     (goal : GoalMoves registry D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
     (nf : NormalFormMoves registry D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
-    (asm : AssemblyMoves registry D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
+    (asm : TraceMoves registry D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
     (fuel : Nat) (raise : String) (builtinCriteria : Bool) (noun : String)
     (probablyFalse : List String) :
     (∃ p d, synthPlanE registry D fuel (Seed.certifySeed φ lemmas) = .ok p ∧
@@ -5455,8 +5099,7 @@ theorem certify_never_stuck {registry : GRuleRegistry Sig}
         certifyData registry D lemmas fuel (Seed.certifySeed φ lemmas) raise
           (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .failure msg) :=
   certifyData_never_stuck S.scope cons (LemmasHold.of_reused hL _)
-    (EvaluatorGap.of_certifySeed S.closed S.negationDecided)
-    (SlotsCovered.of_certifySeed S.closed S.guarded) goal nf asm fuel lemmas
+    (EvaluatorGap.of_certifySeed S.closed S.negationDecided) goal nf asm fuel lemmas
     raise builtinCriteria noun probablyFalse
 
 end Tamalean.Core.Refutation.Search

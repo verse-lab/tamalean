@@ -675,9 +675,9 @@ construction's trace, on which `Wanted.accepts` is true. -/
 theorem leafTrace_eq_ok {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {want : Wanted Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)} :
     leafTrace registry D want l = .ok w ↔
-      SolvedForm.build registry D l = .ok w ∧ want.accepts registry D w = true := by
+      SolvedForm.build registry l = .ok w ∧ want.accepts registry D w = true := by
   unfold leafTrace
-  cases hb : SolvedForm.build registry D l with
+  cases hb : SolvedForm.build registry l with
   | error e => simp
   | ok w' =>
       simp only [Except.ok.injEq]
@@ -746,7 +746,7 @@ theorem certifyData_trace {registry : GRuleRegistry Sig}
     {want : Wanted Sig} {probablyFalse : List String} {ls : List (OpenLeaf Sig)}
     {l : OpenLeaf Sig} {w : List (StepD Sig)}
     (h : synthPlanE registry D fuel ctx₀ = .error ls) (hl : l ∈ ls)
-    (hb : SolvedForm.build registry D l = .ok w) (ha : want.accepts registry D w = true) :
+    (hb : SolvedForm.build registry l = .ok w) (ha : want.accepts registry D w = true) :
     ∃ w' d text, encodeWitness w' = some d ∧ want.accepts registry D w' = true ∧
       certifyData registry D lemmas fuel ctx₀ raise (some want) probablyFalse =
         .trace d text := by
