@@ -49,7 +49,7 @@ def inf (P Q : ShapeTest Sig) : ShapeTest Sig where
   fact s n := P.fact s n && Q.fact s n
   action a n := P.action a n && Q.action a n
 
-/-- **No destructor symbol is applied** (`GSignature.isDestructor`). -/
+/-- **No destructor symbol is applied** (`GTermSignature.isDestructor`). -/
 def noDestructor : ShapeTest Sig where
   leaf _ := true
   app f _ := !Sig.isDestructor f
