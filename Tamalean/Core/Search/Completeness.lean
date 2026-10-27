@@ -116,7 +116,7 @@ normal-form condition without a table of variants
 every node's side conditions recorded (`Reached.sidesRecorded`), every universal one the check
 decides (`Reached.guardedUniversals`), every edge between facts, and every node's action and its
 observation at the node's slot, that every solution of the equations makes one
-(`Reached.edgesUnified`, `Reached.actionsUnified`), every chain from a step of `irecv` or of a
+(`Reached.unified`), every chain from a step of `irecv` or of a
 deconstruction rule (`Reached.chainStarts`), every chain between two positions that carry `KD`
 (`Reached.chainsAtKD`), every premise the context records loosely, a
 premise of a node at its slot that every solution makes one with it
@@ -782,8 +782,8 @@ theorem TableScope.unified (ht : TableScope registry table)
     TableUnified table := fun e he => by
   refine ⟨ht.goal_formulasAndSortsB he, fun leaf hl => ?_⟩
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
-  exact hr.unified hT hv hg (unifiedIn_of_formulasAndSortsB (ht.goal_formulasAndSortsB he))
-    hD (fun _ h => nomatch h) (ht.reached_shape hrules hv hg he hD)
+  exact hr.unified hT hv hg hrules (unifiedIn_of_formulasAndSortsB (ht.goal_formulasAndSortsB he))
+    (ht.goal_passes he) hD (fun _ h => nomatch h) (fun _ h => nomatch h)
 
 /-- Every chain of a leaf of a table of the scope starts at a step of `irecv` or of a
 deconstruction rule, and the goals have no constraint but formulas (`Reached.chainStarts`). -/
@@ -1028,8 +1028,8 @@ theorem Reached.shape {registry : GRuleRegistry Sig} [RegistryEvidence registry]
 /-- **The invariant holds at every context the checker reaches**, on a model and a seed of the
 scope, whatever the criteria (`AnyCriteriaScope`): every conjunct is proved (`Reached.noRule`,
 `Reached.shape`, `Reached.noNormalForm`, `Reached.nodesOfRegistry`,
-`Reached.sidesRecorded`, `Reached.guardedUniversals`, `Reached.edgesUnified`,
-`Reached.actionsUnified`, `Reached.chainStarts`, `Reached.chainsAtKD`,
+`Reached.sidesRecorded`, `Reached.guardedUniversals`, `Reached.unified`,
+`Reached.chainStarts`, `Reached.chainsAtKD`,
 `Reached.consumptionsTied`, `Reached.takersCover`), with the source table's leaves keeping it
 because they are contexts the checker reaches from their goals (`TableScope.reached`). -/
 theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence registry]
@@ -1039,6 +1039,11 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
   have hfs := formulasAndSortsB_of_formulasOnlyB S.seed.formulas
   have hsh : ∀ ctx, Reached registry D ctx₀ ctx → Passes ShapeTest.scope ctx := fun _ hc =>
     hc.shape S
+  have hu := h.unified M.theory.1 M.theory.2.1 M.theory.2.2 M.rulesPass
+    (unifiedIn_of_formulasAndSortsB hfs) (passes_scope_of_checks hfs S.seed.noDestructor
+      S.seed.wellFormed S.seed.names) M.graphTableOf
+    (M.tableScope.unified M.theory.1 M.rulesPass M.theory.2.1 M.theory.2.2)
+    (M.tableScope.shape M.rulesPass M.theory.2.1 M.theory.2.2)
   { noRule := h.noRule (noRule_of_noRuleB S.seed.noRule) M.graphTableOf M.tableScope.noRule
     shape := hsh _ h
     nodesOfRegistry := h.nodesOfRegistry M.attacker M.theory.2.1
@@ -1049,12 +1054,8 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
       M.graphTableOf (M.tableScope.sidesRecorded M.sides M.theory.2.1 M.theory.2.2)
     guardedUniversals := h.guardedUniversals M.theory.1 M.theory.2.1 S.seed.guarded
       M.graphTableOf (M.tableScope.guarded M.theory.1 M.rulesPass M.theory.2.1 M.theory.2.2) hsh
-    edgesUnified := h.edgesUnified M.theory.1 M.theory.2.1 M.theory.2.2
-      (unifiedIn_of_formulasAndSortsB hfs)
-      M.graphTableOf (M.tableScope.unified M.theory.1 M.rulesPass M.theory.2.1 M.theory.2.2) hsh
-    actionsUnified := h.actionsUnified M.theory.1 M.theory.2.1 M.theory.2.2
-      (unifiedIn_of_formulasAndSortsB hfs)
-      M.graphTableOf (M.tableScope.unified M.theory.1 M.rulesPass M.theory.2.1 M.theory.2.2) hsh
+    edgesUnified := hu.1
+    actionsUnified := hu.2
     noNormalForm := h.noNormalForm (noIrreducible_of_formulasAndSortsB hfs)
       M.graphTableOf (M.tableScope.noNormalForm M.theory.2.1)
     chainStarts := h.chainStarts M.theory.2.1 M.theory.2.2
@@ -1304,7 +1305,7 @@ theorem BuiltFromSolved.states {registry : GRuleRegistry Sig}
 /-- **An edge of a solved leaf joins two facts of one value on the built trace**, where the
 slots of the leaf's nodes have time points: conclusion `k` of the step at its source's time point
 is premise `l` of the step at its target's (`SolvedForm.SolvedBuilt.edge_facts`, from the
-invariant of reached contexts, `Reached.edgesUnified`). -/
+invariant of reached contexts, `Reached.unified`). -/
 theorem BuiltFromSolved.edge_facts {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
@@ -1328,7 +1329,7 @@ theorem BuiltFromSolved.edge_facts {registry : GRuleRegistry Sig}
   exact h.edge_facts hu he (hp s n hn) (hp t n' hn')
 
 /-- **The slots of an edge of a solved leaf have time points**: they have nodes (the invariant,
-`Reached.edgesUnified`), whose slots the construction places (`BuiltFromSolved.placed`). -/
+`Reached.unified`), whose slots the construction places (`BuiltFromSolved.placed`). -/
 theorem BuiltFromSolved.edge_placed {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
@@ -1414,7 +1415,7 @@ theorem OpenReachable.layoutOrder_lt {registry : GRuleRegistry Sig}
 
 /-- **The layout lays out the class of an edge's source before its target's**, on a leaf the
 search reaches and leaves open: the leaf's expansion orders the two slots of an edge, whose source
-is a node (`Reached.edgesUnified`, `ltIdx_mem_expand_of_edge`), and the layout follows every
+is a node (`Reached.unified`, `ltIdx_mem_expand_of_edge`), and the layout follows every
 ordering (`OpenReachable.layoutOrder_lt`). -/
 theorem OpenReachable.layoutOrder_edge {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
@@ -1629,7 +1630,7 @@ the leaf are guarded, or such statements (the invariant, `Reached.guardedUnivers
 leaf passes the check's conditions on formulas and on the layout
 (`SolvedForm.formulas_of_leafFailure`), the search does not close it by `orderClash` or
 `openContra` (`OpenReachable.orderClash_eq_false`, `OpenReachable.openContra_eq_false`), its
-nodes' actions are observed at their slots (the invariant, `Reached.actionsUnified`), every slot
+nodes' actions are observed at their slots (the invariant, `Reached.unified`), every slot
 of its constraints that needs a time point has one (`BuiltFromSolved.timed`), no name of the
 rules has a prime (`ModelScope.names`), nor one of the leaf (the invariant,
 `Reached.shape`), and every rule that logs a `KU` or a `K` logs nothing else
@@ -1789,7 +1790,7 @@ structure ConstructionGaps (registry : GRuleRegistry Sig)
   solved leaf whose built trace falsified the universal.  `certify` now proves the lemma in both
   orders.  What is left (`GuardsLeft`):
   * every step of the built trace with an action that a guard can match is the step of a class
-    with a node, whose actions the leaf observes at its slot (`Reached.actionsUnified`): an
+    with a node, whose actions the leaf observes at its slot (`Reached.unified`): an
     `isend` too, whose node comes with every `In` premise (`withExploit`), or answers a `K` the
     leaf observes at a slot without a step (`solveAction`); the construction adds no `isend` of
     its own, and an `fr` only for a fresh name of the attacker's own, whose `Fresh` no guard of

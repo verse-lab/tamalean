@@ -465,16 +465,10 @@ info: 'Tamalean.Core.Refutation.Search.Reached.bindersIn' depends on axioms: [pr
 #print axioms Reached.bindersIn
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.edgesUnified' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.Reached.unified' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Reached.edgesUnified
-
-/--
-info: 'Tamalean.Core.Refutation.Search.Reached.actionsUnified' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Reached.actionsUnified
+#print axioms Reached.unified
 
 /--
 info: 'Tamalean.Core.Refutation.Search.Reached.chainStarts' depends on axioms: [propext, Classical.choice, Quot.sound]
