@@ -43,7 +43,7 @@ sides the definitions leave alone (which the search's substitution of definition
   two applications of one head with two arities, or two names (`shape_of_undecomposed`): two
   different names close it by `atomDistinctClash`, which compares two sides without metavariables
   by their values, and two arities never occur in a well-formed context, where every application
-  is at its symbol's arity (`Reached.passes`).
+  is at its symbol's arity (`Invariant.shape`).
 
 A context's expansion has its definitions (`ctxDefs_expand`, in `FormulaMoves.lean`).
 -/

@@ -40,7 +40,10 @@ seed of the scope (`Scope`), each proved from structures of hypotheses, one for 
   `SlotsCovered`, `SlotsCovered.of_certifySeed`);
 * how many gaps each structure has, and that every one is marked: its docstring starts with
   `TODO (completeness gap):`.  `LIMITATIONS.md` lists them (§6.1), with the same counts; a gap
-  that is proved and removed changes the count here.
+  that is proved and removed changes the count here;
+* how many invariants the central list has (`Invariant`, one field per invariant the search
+  maintains), and that each field is documented.  `LIMITATIONS.md` lists them (§6.1), one row
+  each; an invariant added or removed changes the count here.
 -/
 
 namespace Tamalean.Test.Search.Completeness
@@ -332,36 +335,6 @@ info: 'Tamalean.Core.Refutation.Search.Reached.noRule' depends on axioms: [prope
 #print axioms Reached.noRule
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.passes' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Reached.passes
-
-/--
-info: 'Tamalean.Core.Refutation.Search.Reached.noNormalForm' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Reached.noNormalForm
-
-/--
-info: 'Tamalean.Core.Refutation.Search.Reached.nodesOfRegistry' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Reached.nodesOfRegistry
-
-/--
-info: 'Tamalean.Core.Refutation.Search.Reached.selfSided' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Reached.selfSided
-
-/--
-info: 'Tamalean.Core.Refutation.Search.Reached.guardedUniversals' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Reached.guardedUniversals
-
-/--
 info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_reducible' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -453,36 +426,6 @@ info: 'Tamalean.Core.Refutation.SolvedForm.evalT_exM_of_term_instance' depends o
 #print axioms Tamalean.Core.Refutation.SolvedForm.evalT_exM_of_term_instance
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.bindersOccur' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Reached.bindersOccur
-
-/--
-info: 'Tamalean.Core.Refutation.Search.Reached.bindersIn' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Reached.bindersIn
-
-/--
-info: 'Tamalean.Core.Refutation.Search.Reached.unified' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Reached.unified
-
-/--
-info: 'Tamalean.Core.Refutation.Search.Reached.chainStarts' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Reached.chainStarts
-
-/--
-info: 'Tamalean.Core.Refutation.Search.Reached.chainsAtKD' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Reached.chainsAtKD
-
-/--
 info: 'Tamalean.Core.Refutation.Search.checkReductionFromG_decomposition' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -509,12 +452,6 @@ info: 'Tamalean.Core.Refutation.Search.Reached.consumptionsTied' depends on axio
 #print axioms Reached.consumptionsTied
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.shape' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Reached.shape
-
-/--
 info: 'Tamalean.Core.Refutation.Search.SearchNames.dac_of_mem_acceptedMoves' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -529,12 +466,6 @@ info: 'Tamalean.Core.Refutation.Search.SearchNamesUnprimed.of_scope' depends on 
 -/
 #guard_msgs in
 #print axioms SearchNamesUnprimed.of_scope
-
-/--
-info: 'Tamalean.Core.Refutation.Search.Reached.takersCover' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Reached.takersCover
 
 /--
 info: 'Tamalean.Core.Refutation.Search.SearchReachable.factsPlaced' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -571,10 +502,16 @@ info: 'Tamalean.Core.Refutation.Search.Reached.invariant' depends on axioms: [pr
 #print axioms Reached.invariant
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.decidedFormulas' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.Reached.invariantOn' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Reached.decidedFormulas
+#print axioms Reached.invariantOn
+
+/--
+info: 'Tamalean.Core.Refutation.Search.TableScope.invariant' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms TableScope.invariant
 
 /--
 info: 'Tamalean.Core.Refutation.Search.Reached.holds_seed' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -1384,7 +1321,7 @@ head with two arities, is one the search does not decompose.  Two different name
 every carrier: `atomDistinctClash` compares two sides without metavariables by their values, and
 every carrier fixes names (`leafCloses_of_names`).  Two arities never occur in the scope: the seed
 is well formed (`Ctx.wellFormedB`), and so is every context the checker reaches
-(`Reached.shape`), so two applications of one head have one arity.  The frontend reads no
+(`Invariant.shape`), so two applications of one head have one arity.  The frontend reads no
 fresh constant and checks every arity, so only a lemma written in Lean has such an equation.
 Below, the definitions make the second equation of the variable `~5 = ~3`, which that closer closes
 at once: over `FstLemma`'s carrier, with the search's substitution of definitions or without it,
@@ -1714,6 +1651,19 @@ lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/
 /-- info: (1, 1) -/
 #guard_msgs in
 #eval markedFields ``AssemblyMoves
+
+/-! ## The central list of invariants -/
+
+/-- The fields of the structure `n`, and how many of them have a docstring. -/
+def documentedFields (n : Name) : MetaM (Nat × Nat) := do
+  let env ← getEnv
+  let fields := getStructureFields env n
+  let documented ← fields.filterM fun f => return (← findDocString? env (n ++ f)).isSome
+  return (fields.size, documented.size)
+
+/-- info: (14, 14) -/
+#guard_msgs in
+#eval documentedFields ``Invariant
 
 /-! ## The axioms of the theorems on a model's tables as graph sources -/
 

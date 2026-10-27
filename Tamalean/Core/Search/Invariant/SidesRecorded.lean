@@ -10,11 +10,10 @@ step adds (`GProtocolRule.isDeconstruction`).  A substitution, a rewriting and a
 node's instance and the sort conditions alike, since every side condition of a rule of the
 registry is a sort condition on a variable (`GRuleRegistry.sidesOnVariablesB`): the condition of
 the node is the sort of one parameter's pattern.  So every node of a context the checker reaches
-has its side conditions recorded (`Reached.selfSided`), from a seed without nodes and a source
-table whose leaves have theirs recorded and whose goals have no sort condition
-(`TableSidesRecorded`), which a case would leave out.
+has its side conditions recorded (`Invariant.sidesRecorded`), from a seed without nodes and a
+source table whose leaves have theirs recorded and whose goals have no node.
 
-The invariant carried is stronger than the conjunct (`SelfSided`): each side condition of a
+The invariant is stronger than the form the progress lemmas read (`SelfSided`, `SidesRecorded`): each side condition of a
 node's rule is on a parameter the node's instance covers, and the sort condition of that
 parameter's pattern is recorded.  It is one of the framework's (`sidesRecordedInv`, in the
 category of nodes): a node is good where its side conditions are recorded in the context, and
@@ -178,12 +177,6 @@ theorem onVariable_of_mem {registry : GRuleRegistry Sig} (h : registry.sidesOnVa
 
 /-! ## The source table -/
 
-/-- **The leaves of a source table have their nodes' side conditions recorded.**  A sort
-condition of an entry's goal, which a case leaves out of what it adds as the goal's, is one of
-the using context (`termCondition_mem_caseAt`).  The empty table is so. -/
-def TableSidesRecorded (table : List (SourceEntry Sig)) : Prop :=
-  ∀ e ∈ table, ∀ leaf ∈ e.cases, SelfSided leaf
-
 /-- **A substitution reads only the pattern's metavariables.** -/
 theorem _root_.Tamalean.Core.GTermPattern.subst_congr {TSig : GTermSignature}
     {σ τ : TermMetaId → GTermPattern TSig} :
@@ -285,7 +278,7 @@ have theirs recorded, and what it leaves out as the goal's the context has; ever
 adds no node. -/
 theorem sidesRecorded_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {table : List (SourceEntry Sig)} (hsv : registry.sidesOnVariablesB = true)
-    (ht : TableSidesRecorded table) :
+    (ht : sidesRecordedInv.OnTable table) :
     ∀ p : Piece Sig, p.Keeps registry table sidesRecordedInv := by
   intro p
   cases p
@@ -314,7 +307,7 @@ theorem sidesRecorded_keeps (registry : GRuleRegistry Sig) [RegistryEvidence reg
     rintro _ _ _ hf _ hctx hp c hc s n' rfl d hd
     obtain ⟨rfl, he, hleaf, happ, -⟩ := hf
     simp only [SourceEntry.appliesAt, Bool.and_eq_true] at happ
-    have hside := (ht e he leaf hleaf).rename (useSubst u.termOf (ctxTermCeil e.goal) _)
+    have hside := (holds_sidesRecordedInv.mp ((ht e he).2 leaf hleaf)).rename (useSubst u.termOf (ctxTermCeil e.goal) _)
       (useSlots u.slotOf (ctxSlotCeil e.goal) _) s n' (List.mem_filter.mp hc).1 d hd
     rcases d with (q | q) <;> cases q <;> simp only [SideRecorded] at hside ⊢ <;>
       exact ⟨hside.1, (List.mem_append.mp (termCondition_mem_caseAt registry happ.1.1.1
@@ -339,21 +332,5 @@ theorem sidesRecorded_rewrites (registry : GRuleRegistry Sig) :
     (SelfSided.map (g := (·.replaceP p q))
       (fun _ _ _ hc => Constraint.replaceP_eq_node hc) (fun _ => rfl) (fun _ => rfl)
       (holds_sidesRecordedInv.mp h))
-
-/-! ## The contexts the checker reaches -/
-
-/-- **Every node of a context the checker reaches has its side conditions recorded in it**
-(`SelfSided`, which gives `SidesRecorded`), on a registry whose side conditions are on variables,
-over a carrier without a table of variants and without a group, from a seed whose nodes have
-theirs recorded and a source table whose leaves have theirs recorded. -/
-theorem Reached.selfSided {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
-    (hsv : registry.sidesOnVariablesB = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = [])
-    (hseed : SelfSided ctx₀) (hD : GraphTable D table)
-    (ht : TableSidesRecorded table)
-    (h : Reached registry D ctx₀ ctx) : SelfSided ctx :=
-  holds_sidesRecordedInv.mp (h.holds hv hg hD (sidesRecorded_keeps registry hsv ht)
-    (sidesRecorded_rewrites registry) (holds_sidesRecordedInv.mpr hseed))
 
 end Tamalean.Core.Refutation.Search

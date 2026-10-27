@@ -257,26 +257,4 @@ theorem decided_rewrites (registry : GRuleRegistry Sig)
       · exact .inl (by rw [← hE.decidesB_eq]; exact h)
       · exact .inr (adjacentSlots?_replaceFormula_isSome h)
 
-/-! ## The contexts the checker reaches -/
-
-/-- **Every formula of a context the checker reaches is decided**: one the witness evaluator
-decides, or a statement that no step lies between two slots.  Over a structural carrier without a
-table of variants and without a group, on a registry whose rules pass the shape tests of the
-scope, from a seed whose formulas are decided and that passes the tests, with a source table whose
-leaves keep both: the shape tests run with it, since a rewriting keeps it only in a context that
-passes them. -/
-theorem Reached.decidedFormulas {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
-    (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (hrules : RulesPass ShapeTest.scope registry)
-    (hseed : DecidedIn registry.theory ctx₀) (hseedPass : Passes ShapeTest.scope ctx₀)
-    (hD : GraphTable D table) (ht : (decidedInv registry.theory).OnTable table)
-    (htPass : TablePasses ShapeTest.scope table)
-    (h : Reached registry D ctx₀ ctx) : DecidedIn registry.theory ctx :=
-  holds_decidedInv.mp (LocalInv.holds_and.mp (h.holds hv hg hD
-    (fun p => Piece.Keeps.and (shape_keeps registry hrules .scope htPass p)
-      (decided_keeps registry ht p))
-    ((shape_rewrites registry .scope).andWhere (decided_rewrites registry hT))
-    (LocalInv.holds_and.mpr ⟨hseedPass, holds_decidedInv.mpr hseed⟩))).2
-
 end Tamalean.Core.Refutation.Search

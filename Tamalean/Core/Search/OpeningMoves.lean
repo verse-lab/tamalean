@@ -15,7 +15,7 @@ which the checker opens by a substitution it asks to be capture-free.  Two facts
   only where the check reads it as opened (`openedIn`), whatever the path's bookkeeping says.  So
   a formula whose instance a substitution or a rewriting changed, as the search's eager
   substitution of definitions does (`CriteriaData.eagerSubstitution`), is opened again.
-* **The binders occur in their bodies** (`Reached.bindersOccur`), on a seed and a source table
+* **The binders occur in their bodies** (`Invariant.bindersOccur`), on a seed and a source table
   whose binders occur.  A binder of the formula is then below the supply, so the checker's
   substitution is capture-free (`captureFree_of_lt`).  The bound variable occurs in the body, so
   the instance mentions the supply's next name, which the leaf lacks
@@ -273,7 +273,7 @@ move**: its opening, an existential of a message or of a time point over another
 * The search proposes the opening (`formulaMove?`), among the chases: it reads the formula as the
   check does (`openedIn`), whatever the path's bookkeeping says, so that a formula whose
   instance a substitution or a rewriting changed is opened again.
-* The checker accepts it: the formula's binders occur in their bodies (`Reached.bindersOccur`),
+* The checker accepts it: the formula's binders occur in their bodies (`Invariant.bindersOccur`),
   so they are below the supply, and the substitution is capture-free (`captureFree_of_lt`).
 * Its case progresses: the bound variable occurs in the body, so the instance mentions the
   supply's next name, which the leaf lacks.

@@ -17,13 +17,13 @@ instance covers the rule's parameters, or a node of `fr` or `isend` with one pat
 rule's one parameter (`exploitAt`).  A renaming rebuilds a node from its instance
 (`Constraint.rename`), as a case of a source table does; a substitution and a rewriting change
 the patterns of a node's instance, not their number.  So every node of a context the checker
-reaches covers its rule's parameters (`Reached.takersCover`), from a seed whose nodes do.  The
+reaches covers its rule's parameters (`Invariant.takersCover`), from a seed whose nodes do.  The
 invariant is one of the framework's (`takersCoverInv`, in the category of nodes).
 
 #248 stated this for the nodes that take a fresh name only, since a query could apply `f` to
 fewer arguments than its arity; the construction step of such a query takes no fresh name, the
 premises of `ku_f` being `KU` facts.  With every context well formed, no query does, and the
-statement holds of every node.  The names (`TakersCover`, `Reached.takersCover`) are #248's.
+statement holds of every node.  The name (`TakersCover`) is #248's.
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -142,20 +142,5 @@ theorem takersCover_rewrites (registry : GRuleRegistry Sig) :
     obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
     obtain ⟨n₀, rfl, rfl⟩ := Constraint.replaceP_eq_node hn
     exact (h _ hc₀ s n₀ rfl).replaceP _ _
-
-/-! ## The contexts the checker reaches -/
-
-/-- **Every node of a context the checker reaches covers its rule's parameters**, from a seed
-whose nodes do, over a carrier without a table of variants and without a group, whatever the
-source table: every node a piece adds is the node of an instance of its rule, or a node of `fr` or
-`isend` at its one parameter; a substitution and a rewriting keep the length of a node's instance,
-and a case of the table rebuilds each node of its leaf as the node of an instance. -/
-theorem Reached.takersCover {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
-    (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (hseed : TakersCover ctx₀) (hD : GraphTable D table)
-    (h : Reached registry D ctx₀ ctx) : TakersCover ctx :=
-  holds_takersCoverInv.mp (h.holds hv hg hD (takersCover_keeps registry table)
-    (takersCover_rewrites registry) (holds_takersCoverInv.mpr hseed))
 
 end Tamalean.Core.Refutation.Search

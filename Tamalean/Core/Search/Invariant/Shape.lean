@@ -14,13 +14,12 @@ definitions of a context bind and define parts of the patterns they read; a rule
 passes where the rule and the values pass.  This module proves each of these once, for a test
 `P` the proofs never look into, and from them that every piece a case is built of keeps the
 invariant "every constraint passes `P`" (`shapeInv`, `shape_keeps`), as both rewrites of the
-whole context do (`shape_rewrites`).  So every context the checker reaches from a seed that passes
-`P` passes it (`Reached.passes`), on a registry whose rules pass `P` and with a source table whose
-leaves do, where the data the reductions supply pass `P` wherever they pass the scope's tests
+whole context do (`shape_rewrites`), on a registry whose rules pass `P` and with a source table
+whose leaves do, where the data the reductions supply pass `P` wherever they pass the scope's tests
 (`Reached`'s condition on a step).
 
-The completeness statements read the theorem at the conjunction of the three tests in use
-(`ShapeTest.scope`): no destructor, every symbol at its arity, no public name with a prime.  The
+The central list runs it at the conjunction of the three tests in use (`ShapeTest.scope`,
+`Invariant.shape`): no destructor, every symbol at its arity, no public name with a prime.  The
 scope's checks of a seed and of a registry (`Ctx.constructorOnlyB`, `Ctx.wellFormedB`,
 `Ctx.unprimedNamesB`, and the registry's) give it its hypotheses (`passes_scope_of_checks`,
 `rulesPass_scope`), and the core definitions that the semantics reads come back out of it
@@ -1163,11 +1162,6 @@ def shapeInv (P : ShapeTest Sig) : LocalInv Sig where
     | edge | chain => rfl
     | _ => cases h
 
-/-- **The leaves of a source table pass the test.**  An entry's case is one of them, renamed into
-the using context.  The empty table's do. -/
-def TablePasses (P : ShapeTest Sig) (table : List (SourceEntry Sig)) : Prop :=
-  ∀ e ∈ table, ∀ leaf ∈ e.cases, Passes P leaf
-
 /-- **Every rule of the registry passes the test.** -/
 def RulesPass (P : ShapeTest Sig) (registry : GRuleRegistry Sig) : Prop :=
   ∀ lr ∈ registry.rules, lr.rule.passes P = true
@@ -1305,7 +1299,7 @@ theorem useAt_passes (hctx : Passes P ctx) {e : SourceEntry Sig} {u : EntryUse S
 instances of the registry's rules and of the attacker's, of new metavariables, of the data the
 step supplies, and of a source table's leaves, renamed. -/
 theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
-    (ht : TablePasses P table) {p : Piece Sig} (hf : p.Fits registry table next ctx C)
+    (ht : (shapeInv P).OnTable table) {p : Piece Sig} (hf : p.Fits registry table next ctx C)
     (hctx : Passes P ctx) : Passes P (p.denote registry) := by
   cases p with
   | part φ ψ =>
@@ -1392,7 +1386,7 @@ theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
       have hθ := useAt_passes hctx happ hu
       refine (passes_map fun d hd => ?_).filter _
       unfold SourceEntry.renameAt
-      refine Constraint.passes_rename (fun m => ?_) _ d (ht e he leaf hleaf d hd)
+      refine Constraint.passes_rename (fun m => ?_) _ d ((ht e he).2 leaf hleaf d hd)
       unfold useSubst
       split
       · exact hθ m
@@ -1404,7 +1398,7 @@ end Pieces
 table whose leaves do, where the data the steps supply do. -/
 theorem shape_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {table : List (SourceEntry Sig)} (hrules : RulesPass P registry) (hdata : DataPass P)
-    (ht : TablePasses P table) : ∀ p : Piece Sig, p.Keeps registry table (shapeInv P) :=
+    (ht : (shapeInv P).OnTable table) : ∀ p : Piece Sig, p.Keeps registry table (shapeInv P) :=
   fun _ _ _ _ hf hctx _ _ => Piece.passes_denote hrules hdata ht hf hctx
 
 /-- **Both rewrites of the whole context keep the invariant**: a definition of the context passes
@@ -1432,20 +1426,6 @@ theorem shape_rewrites (registry : GRuleRegistry Sig) (hdata : DataPass P) :
       · rw [hp] at hpq; cases hpq
       · exact hpq
     exact passes_map fun d hd => Constraint.passes_replaceP hpq' d (h d hd)
-
-/-! ## The contexts the checker reaches -/
-
-/-- **Every context the checker reaches from a seed that passes the test passes it**
-(`Passes`): every pattern, fact, action and rule of its constraints.  On a registry whose rules
-pass the test, over a carrier without a table of variants and without a group, with a source
-table whose leaves pass it, where the data the steps supply pass it as they pass the scope's tests
-(`DataPass`, which the scope's tests have themselves). -/
-theorem Reached.passes {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
-    (hrules : RulesPass P registry) (hdata : DataPass P) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (hD : GraphTable D table) (ht : TablePasses P table)
-    (hseed : Passes P ctx₀) (h : Reached registry D ctx₀ ctx) : Passes P ctx :=
-  h.holds hv hg hD (shape_keeps registry hrules hdata ht) (shape_rewrites registry hdata) hseed
 
 /-! ## The tests of the scope
 

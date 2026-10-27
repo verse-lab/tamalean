@@ -61,7 +61,7 @@ saturation reads a match at every value of a universal's binders at which its gu
 leaf that needs a time point have one (`needsTimePoint`: the construction fails where it gives
 one none); that no name of the leaf and none of the rules has a prime (`Ctx.unprimedNamesB`,
 `GRuleRegistry.unprimedNamesB`): every context the checker reaches from a seed of the scope has
-none (`Search.Reached.passes`); and that every rule that logs a `KU` or a `K` logs nothing
+none (`Search.Invariant.shape`); and that every rule that logs a `KU` or a `K` logs nothing
 else (`GRuleRegistry.attackerActionsAloneB`), which the scope asks of a model.
 -/
 

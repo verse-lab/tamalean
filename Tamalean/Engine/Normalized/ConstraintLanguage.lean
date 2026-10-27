@@ -284,7 +284,7 @@ A pattern is well formed when every application in it is at its symbol's declare
 arguments (`GFactPattern.wellFormed`, `GActionPattern.wellFormed`).  A rule of a registry is well
 formed by its validity (`GProtocolRule.wellFormed`, part of `GLawfulProtocolRule.valid`), so a node
 is when the patterns of its instance are.  The completeness statements are for a seed that is
-well formed, and every context the checker reaches from it is (`Search.Reached.shape`). -/
+well formed, and every context the checker reaches from it is (`Search.Invariant.shape`). -/
 
 /-- The patterns of the node's instance are well formed: its rule is, by its validity. -/
 def Node.wellFormed (n : Node Sig) : Bool :=

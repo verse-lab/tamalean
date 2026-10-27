@@ -8,8 +8,8 @@ step it starts at: the case of `solvePremise` on a `KD` premise, a node of `irec
 from its conclusion (`kdPremiseBranch`), and a case of `chainStep` that unfolds a chain, a node
 of a deconstruction rule (`GProtocolRule.isDeconstruction`) and the chain from its conclusion
 (`chainStepAtBranches`).  So every chain of a context the checker reaches starts at the slot of a
-node of `irecv` or of a deconstruction rule (`Reached.chainStarts`), where the seed has no chain
-and the source table's leaves keep it (`TableChainStarts`).
+node of `irecv` or of a deconstruction rule (`Invariant.chainStarts`), where the seed has no chain
+and the source table's leaves keep it.
 
 At a solved leaf this is what places a chain that was unfolded on the built trace: the step at
 the start of the chain from the unfolding's step is a deconstruction step, and the unfolding's
@@ -85,16 +85,10 @@ theorem holds_chainStartsInv {ctx : Ctx Sig} :
     (chainStartsInv (Sig := Sig)).Holds ctx ↔ ChainStarts ctx :=
   ⟨fun h s k t l hc => h _ hc s k t l rfl, fun h _ hc s k t l he => h s k t l (he ▸ hc)⟩
 
-/-- **The leaves of a source table keep the invariant**, and the entries' goals have no
-constraint but formulas, so that a case leaves out none of a leaf's nodes.  The empty table is
-so. -/
-def TableChainStarts (table : List (SourceEntry Sig)) : Prop :=
-  ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ ∀ leaf ∈ e.cases, ChainStarts leaf
-
 /-- **Every piece keeps the invariant**: a chain is added with the node of the step it starts
 at; a case of the table renames a leaf that keeps it; every other piece adds no chain. -/
 theorem chainStarts_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} (ht : TableChainStarts table) :
+    {table : List (SourceEntry Sig)} (ht : chainStartsInv.OnTable table) :
     ∀ p : Piece Sig, p.Keeps registry table chainStartsInv := by
   intro p
   cases p
@@ -113,7 +107,7 @@ theorem chainStarts_keeps (registry : GRuleRegistry Sig) [RegistryEvidence regis
     subst he
     obtain ⟨d, hd, hde⟩ := List.mem_map.mp (List.mem_filter.mp hc).1
     obtain ⟨s₀, t₀, rfl, rfl, rfl⟩ := Constraint.rename_eq_chain hde
-    obtain ⟨m, hm, hr⟩ := hleaves leaf hleaf s₀ k t₀ l hd
+    obtain ⟨m, hm, hr⟩ := hleaves leaf hleaf _ hd s₀ k t₀ l rfl
     exact ⟨_, hsub (node_mem_import registry hgoal _ u hm), hr⟩
   all_goals exact Piece.keeps_of_framed registry table rfl
 
@@ -124,19 +118,5 @@ theorem chainStartsInv_keptByShape : (chainStartsInv (Sig := Sig)).KeptByShape :
   obtain ⟨n, hn, hr⟩ := h s k t l ((hf.chain c s k t l).mp hc)
   obtain ⟨n', hn', hr'⟩ := hf.node s n
   exact ⟨n', List.mem_map.mpr ⟨_, hn, hn'⟩, hr' ▸ hr⟩
-
-/-! ## The contexts the checker reaches -/
-
-/-- **Every chain of a context the checker reaches starts at the slot of a node of `irecv` or of
-a deconstruction rule** (`ChainStarts`), over a carrier without a table of variants and without
-a group, where the seed's chains do and the source table's leaves keep it. -/
-theorem Reached.chainStarts {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
-    (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (hseed : ChainStarts ctx₀) (hD : GraphTable D table)
-    (ht : TableChainStarts table)
-    (h : Reached registry D ctx₀ ctx) : ChainStarts ctx :=
-  holds_chainStartsInv.mp (h.holds hv hg hD (chainStarts_keeps registry ht)
-    (.of_shape chainStartsInv_keptByShape rfl) (holds_chainStartsInv.mpr hseed))
 
 end Tamalean.Core.Refutation.Search

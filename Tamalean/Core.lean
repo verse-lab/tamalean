@@ -82,6 +82,10 @@ import Tamalean.Core.Search.Invariant.DecidedFormulas
 import Tamalean.Core.Search.Invariant.SeedRealized
 import Tamalean.Core.Search.Invariant.ChainStarts
 import Tamalean.Core.Search.Invariant.ChainsAtKD
+import Tamalean.Core.Search.Invariant.BindersOccur
+import Tamalean.Core.Search.Invariant.ConsumptionsTied
+import Tamalean.Core.Search.Invariant.TakersCover
+import Tamalean.Core.Search.Invariants
 import Tamalean.Core.Search.ProvidersSound
 import Tamalean.Core.Search.FormulasHold
 import Tamalean.Core.Search.UniversalsHold

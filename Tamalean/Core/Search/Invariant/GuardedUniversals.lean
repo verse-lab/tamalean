@@ -339,26 +339,4 @@ theorem guarded_rewrites (registry : GRuleRegistry Sig)
           (GTermPattern.constructorOnly_of_scope hq) hf.2.1) [] [] φ).universalsDecided_eq]
         exact h
 
-/-! ## The contexts the checker reaches -/
-
-/-- **Every universal of a context the checker reaches is one the check decides**: guarded by
-actions other than `KU` and `Fresh`, or a statement that no step lies between two slots.  Over a
-structural carrier without a table of variants and without a group, on a registry whose rules pass
-the shape tests of the scope, from a seed whose universals are decided and that passes the tests,
-with a source table whose leaves keep both: the shape tests run with it, since a rewriting keeps
-it only in a context that passes them. -/
-theorem Reached.guardedUniversals {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
-    (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (hrules : RulesPass ShapeTest.scope registry)
-    (hseed : ctx₀.guardedUniversalsB = true) (hseedPass : Passes ShapeTest.scope ctx₀)
-    (hD : GraphTable D table) (ht : guardedInv.OnTable table)
-    (htPass : TablePasses ShapeTest.scope table)
-    (h : Reached registry D ctx₀ ctx) : GuardedUniversals ctx :=
-  guardedIn_iff.mp (holds_guardedInv.mp (LocalInv.holds_and.mp (h.holds hv hg hD
-    (fun p => Piece.Keeps.and (shape_keeps registry hrules .scope htPass p)
-      (guarded_keeps registry ht p))
-    ((shape_rewrites registry .scope).andWhere (guarded_rewrites registry hT))
-    (LocalInv.holds_and.mpr ⟨hseedPass, holds_guardedInv.mpr (guardedIn_iff.mpr hseed)⟩))).2)
-
 end Tamalean.Core.Refutation.Search

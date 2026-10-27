@@ -233,7 +233,7 @@ theorem formulaFailure_unrecordedGuard {registry : GRuleRegistry Sig}
 `Fresh`**: such a universal is one of the leaf's formulas (its expansion adds none but orderings,
 which are atoms), and every universal of the leaf is guarded by other actions
 (`GuardedUniversals`, which every context the checker reaches from a seed of the scope has:
-`Reached.guardedUniversals`). -/
+`Invariant.guardedUniversals`). -/
 theorem leafFailure_ne_unrecordedGuard {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} (hg : GuardedUniversals l.ctx)

@@ -478,7 +478,7 @@ def constructionNormalAt? (registry : GRuleRegistry Sig) (syms symsAC : List Sig
 names, over a carrier with a table of variants: the node of `ku_g` the context records at `s`
 concludes an irreducible application of `g`, or one up to the arrangement of AC factors
 (`constructionNormalAt?`): one case, which adds that condition.  A carrier without a table of
-variants has no normal-form condition in any context (`Reached.noNormalForm`), and this keeps it
+variants has no normal-form condition in any context (`Invariant.noNormalForm`), and this keeps it
 so. -/
 def checkConstructionNormalReduction (registry : GRuleRegistry Sig)
     (syms symsAC : List Sig.FunSym) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) :

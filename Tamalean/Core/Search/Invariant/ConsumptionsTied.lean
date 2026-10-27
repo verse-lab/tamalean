@@ -1198,7 +1198,7 @@ theorem consumptionsTied_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasA
 /-- **Every premise a context the checker reaches records loosely is a premise of a node at its
 slot**, under every solution of its equations (`ConsumptionsTied`), over a structural carrier
 without a table of variants and without a group, from a seed that keeps the conjunct, where no
-context the checker reaches applies a destructor (`Reached.passes`) and the source table's
+context the checker reaches applies a destructor (`Invariant.shape`) and the source table's
 leaves keep it.  It holds for any sources and criteria data: a source case records no premise
 loosely. -/
 theorem Reached.consumptionsTied {registry : GRuleRegistry Sig} [RegistryEvidence registry]
