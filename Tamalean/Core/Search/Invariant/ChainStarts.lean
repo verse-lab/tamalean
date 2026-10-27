@@ -92,24 +92,6 @@ def Constraint.isChain : Constraint Sig → Bool
 @[simp] theorem Constraint.isChain_irreducibleAC (p : Sig.GTermPattern) :
     (Constraint.irreducibleAC p).isChain = false := rfl
 
-/-- Substituting a definition makes no other constraint a chain. -/
-theorem Constraint.substitute_eq_chain {T : GTheory Sig} {x : TermMetaId}
-    {t : Sig.GTermPattern} {c : Constraint Sig} {s : TimeMetaId} {k : Nat} {u : TimeMetaId}
-    {l : Nat} (h : c.substitute T x t = .chain s k u l) : c = .chain s k u l := by
-  cases c <;> simp only [Constraint.substitute, reduceCtorEq] at h
-  · exact h ▸ rfl
-  · split at h <;> cases h
-  · split at h <;> cases h
-
-/-- Rewriting a term makes no other constraint a chain. -/
-theorem Constraint.replaceP_eq_chain {p q : Sig.GTermPattern} {c : Constraint Sig}
-    {s : TimeMetaId} {k : Nat} {u : TimeMetaId} {l : Nat}
-    (h : c.replaceP p q = .chain s k u l) : c = .chain s k u l := by
-  cases c with
-  | termCondition c => cases c <;> simp [Constraint.replaceP] at h
-  | chain s' k' u' l' => simpa [Constraint.replaceP] using h
-  | _ => simp [Constraint.replaceP] at h
-
 /-- Renaming makes a chain of a chain, at the renamed slots, and no other constraint one. -/
 theorem Constraint.rename_eq_chain {σ : TermMetaId → Sig.GTermPattern}
     {ρ : TimeMetaId → TimeMetaId} {c : Constraint Sig} {s : TimeMetaId} {k : Nat}
