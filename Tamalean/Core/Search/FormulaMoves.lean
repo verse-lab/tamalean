@@ -94,12 +94,9 @@ theorem firstFailure_eq_formula {registry : GRuleRegistry Sig} {D : CriteriaData
         | _ => cases hcv
     | _ => cases hcv
   · simp only [instanceFailure] at htv
-    rcases orElse_some htv with h1 | h2
-    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
-      cases c <;> simp only at hcv <;> (repeat' split at hcv) <;> cases hcv
-    · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
-      obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
-      split at h4 <;> cases h4
+    obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some htv
+    obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
+    split at h4 <;> cases h4
   · simp only [supplyFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
   · simp only [actionFailure_eq, Option.map_eq_some_iff] at htv

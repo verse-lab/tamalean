@@ -634,18 +634,21 @@ theorem stepAt_eq_classNode {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert :
       | _ => simpa only [List.filterMap_cons] using ih
 
 open SolvedForm in
-/-- **A chain the check reads as open, the search does not read as waiting**: both read the
-`KD` conclusion of the step of the class of its start (`stepAt_eq_classNode`), under the step's
-instance, after the definitions, and the sorts of the leaf (`freshMetasR`, `publicVars`). -/
+/-- **A chain the check reads as open, where the criteria order deconstruction before
+construction, the search does not read as waiting**: both read the `KD` conclusion of the step of
+the class of its start (`stepAt_eq_classNode`), under the step's instance, after the definitions,
+and the sorts of the leaf (`freshMetasR`, `publicVars`). -/
 theorem chainWaitsAt?_eq_none_of_chainSettled {registry : GRuleRegistry Sig} {X : Ctx Sig}
     {cert : Certificate Sig} (hcert : cert.nodes = []) {s : TimeMetaId} {k : Nat}
     {t : TimeMetaId} {l : Nat}
-    (h : chainSettled (View.of registry (readCtx X) (cert.withNodes X)) (readCtx X) s k t l =
+    (h : chainSettled true (View.of registry (readCtx X) (cert.withNodes X)) (readCtx X) s k t l =
       false) :
     chainWaitsAt? registry X s k = none := by
   unfold chainSettled at h
-  rw [Bool.or_eq_false_iff, stepAt_eq_classNode hcert] at h
+  rw [Bool.or_eq_false_iff, Bool.true_and] at h
   obtain ⟨-, h⟩ := h
+  unfold chainWaits chainStartTerm? at h
+  rw [stepAt_eq_classNode hcert] at h
   unfold chainWaitsAt? chainStart?
   cases hc : classNode? X s with
   | none => rfl
@@ -666,33 +669,38 @@ theorem chainWaitsAt?_eq_none_of_chainSettled {registry : GRuleRegistry Sig} {X 
           cases hF : C.subst N.σ with
           | KD a =>
               rw [hF] at h
-              simp only [View.resFact, View.of, resolveFact, GFactPattern.subst] at h
-              rw [← resolveN_eq_subst] at h
+              have hu : (View.of registry (readCtx X) (cert.withNodes X)).unconstrained a =
+                  false := by
+                simp only [Option.filter] at h
+                revert h
+                cases (View.of registry (readCtx X) (cert.withNodes X)).unconstrained a <;> simp
+              simp only [View.unconstrained, View.res, View.of] at hu
               simp only
               cases hr : resolveN (ctxDefs registry.theory (readCtx X))
                   ((ctxDefs registry.theory (readCtx X)).length + 1) a with
               | metaVar m =>
-                  rw [hr] at h
-                  simp only [Bool.and_eq_false_iff, Bool.not_eq_false'] at h
+                  rw [hr] at hu
+                  simp only [Bool.and_eq_false_iff, Bool.not_eq_false'] at hu
                   simp only [Bool.or_eq_true, ite_eq_left_iff, reduceCtorEq, imp_false,
                     not_not]
-                  exact h.imp id id
+                  exact hu.imp id id
               | _ => rfl
           | _ => rfl
 
 open SolvedForm in
-/-- **An open chain the check reports, the search does not read as waiting**
-(`chainWaitsAt?_eq_none_of_chainSettled`), on the certificate the leaf's path gives, which has no
-instance of its own (`certificate_nodes`). -/
+/-- **An open chain the check reports, the search does not read as waiting**, where the criteria
+order deconstruction before construction (`chainWaitsAt?_eq_none_of_chainSettled`), on the
+certificate the leaf's path gives, which has no instance of its own (`certificate_nodes`). -/
 theorem chainWaitsAt?_eq_none {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {s : TimeMetaId} {k : Nat}
-    {t : TimeMetaId} {i : Nat}
+    {t : TimeMetaId} {i : Nat} (hkd : D.kdBeforeKu = true)
     (hf : leafFailure registry D lemmas l =
       .ok (some (.goal (.attacker (.openChainAt s k t i))))) :
     chainWaitsAt? registry l.ctx s k = none := by
   obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
   obtain ⟨-, hns⟩ := chain_of_explainedFailure (explainedFailure_of_firstFailure hff)
+  rw [hkd] at hns
   exact chainWaitsAt?_eq_none_of_chainSettled (certificate_nodes hc) hns
 
 /-! ## A `KU` or a `KD` that nothing explains

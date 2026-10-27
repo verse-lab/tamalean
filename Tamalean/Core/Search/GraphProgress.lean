@@ -20,9 +20,6 @@ the earlier ones passed.
   none of these supplies data that `acceptedMoves` filters out.
 * **A negated equation whose sides the check finds `equated`** is closed by `openContra`, which
   compares them after the same definitions (`leafFailure_ne_disequation`).
-* **A constraint at a step that none of its class's instances has** is a constraint of the leaf
-  itself, not of a node's record (`mem_of_notOfStep`): a premise, a conclusion or a fact in the
-  state that a node records is one of its own instance's, a step of its slot's class.
 * **A negated action that its slot's class logs**, in a class with a node or an observed action,
   is closed by `openContra` (`openContra_of_negatedLogged`): the class's step is a node of the
   leaf, whose action is observed at its slot as an action of one value with it after the
@@ -93,26 +90,19 @@ theorem layoutFailure_eq_some {v : View Sig} {ctx : Ctx Sig} {f : Failure Sig}
       exact ⟨_, _, rfl⟩
   · cases hc
 
-theorem instanceFailure_eq_some {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig}
-    {f : Failure Sig} (h : instanceFailure v ctx cert = some f) :
-    (∃ c, f = .graph (.notOfStep c)) ∨ ∃ c, f = .equations (.sort c) := by
+theorem instanceFailure_eq_some {v : View Sig} {f : Failure Sig} (h : instanceFailure v = some f) :
+    ∃ c, f = .equations (.sort c) := by
   unfold instanceFailure at h
-  rcases orElse_eq_some_cases h with h | ⟨-, h⟩
-  · obtain ⟨c, -, hc⟩ := List.exists_of_findSome?_eq_some h
-    dsimp only at hc
-    split at hc <;> (repeat' split at hc) <;> first
-      | (cases hc; done)
-      | (cases hc; exact .inl ⟨_, rfl⟩)
-  · obtain ⟨⟨_, R, n⟩, -, h⟩ := List.exists_of_findSome?_eq_some h
-    obtain ⟨c, -, hc⟩ := List.exists_of_findSome?_eq_some h
-    dsimp only at hc
-    split at hc
-    · cases hc
-    · cases hc
-      exact .inr ⟨_, rfl⟩
+  obtain ⟨⟨_, R, n⟩, -, h⟩ := List.exists_of_findSome?_eq_some h
+  obtain ⟨c, -, hc⟩ := List.exists_of_findSome?_eq_some h
+  dsimp only at hc
+  split at hc
+  · cases hc
+  · cases hc
+    exact ⟨_, rfl⟩
 
-theorem supplyFailure_eq_some {registry : GRuleRegistry Sig} {v : View Sig} {ctx raw : Ctx Sig}
-    {f : Failure Sig} (h : supplyFailure registry v ctx raw = some f) :
+theorem supplyFailure_eq_some {v : View Sig} {raw : Ctx Sig}
+    {f : Failure Sig} (h : supplyFailure v raw = some f) :
     ∃ g, f = .goal (.premise g) := by
   rw [supplyFailure_eq] at h
   obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -179,14 +169,10 @@ theorem firstFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Si
           some f ∨
         (layoutFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) =
           none ∧
-          (instanceFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
-            (cert.withNodes ctx) = some f ∨
-          (instanceFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
-            (cert.withNodes ctx) = none ∧
-            (supplyFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
-              (readCtx ctx) ctx = some f ∨
-            (supplyFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
-              (readCtx ctx) ctx = none ∧
+          (instanceFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) = some f ∨
+          (instanceFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) = none ∧
+            (supplyFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) ctx = some f ∨
+            (supplyFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) ctx = none ∧
               (actionFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
                 (readCtx ctx) = some f ∨
               (∃ g, f = .goal (.attacker g)) ∨ (∃ g, f = .goal (.formula g)) ∨
@@ -726,7 +712,7 @@ theorem classFailure_of_twoInstances {registry : GRuleRegistry Sig} {D : Criteri
   · obtain ⟨_, h⟩ := equationFailure_eq_some h; cases h
   · exact ⟨h0, h⟩
   · obtain ⟨_, _, h⟩ := layoutFailure_eq_some h; cases h
-  · rcases instanceFailure_eq_some h with ⟨_, h⟩ | ⟨_, h⟩ <;> cases h
+  · obtain ⟨_, h⟩ := instanceFailure_eq_some h; cases h
   · obtain ⟨_, h⟩ := supplyFailure_eq_some h; cases h
   · obtain ⟨_, h⟩ := actionFailure_eq_some h; cases h
   · rcases h with ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ <;> cases h
@@ -837,7 +823,7 @@ theorem equationFailure_of_disequation {registry : GRuleRegistry Sig} {D : Crite
   · exact h
   · rcases classFailure_eq_some h with ⟨_, _, _, _, h⟩ | ⟨_, _, _, h⟩ <;> cases h
   · obtain ⟨_, _, h⟩ := layoutFailure_eq_some h; cases h
-  · rcases instanceFailure_eq_some h with ⟨_, h⟩ | ⟨_, h⟩ <;> cases h
+  · obtain ⟨_, h⟩ := instanceFailure_eq_some h; cases h
   · obtain ⟨_, h⟩ := supplyFailure_eq_some h; cases h
   · obtain ⟨_, h⟩ := actionFailure_eq_some h; cases h
   · rcases h with ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ <;> cases h
@@ -902,24 +888,7 @@ theorem leafFailure_ne_disequation {registry : GRuleRegistry Sig}
   rw [hopen] at this
   cases this
 
-/-! ## A constraint at a step that none of its class's instances has -/
-
-/-- A constraint at a step that none of its class's instances has is reported by the condition
-on the steps' instances. -/
-theorem instanceFailure_of_notOfStep {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
-    {c : Constraint Sig}
-    (h : firstFailure registry D lemmas ctx cert next = some (.graph (.notOfStep c))) :
-    instanceFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
-      (cert.withNodes ctx) = some (.graph (.notOfStep c)) := by
-  rcases firstFailure_eq_some h with h | ⟨-, h | ⟨-, h | ⟨-, h | ⟨-, h | ⟨-, h | h⟩⟩⟩⟩⟩
-  · obtain ⟨_, h⟩ := equationFailure_eq_some h; cases h
-  · rcases classFailure_eq_some h with ⟨_, _, _, _, h⟩ | ⟨_, _, _, h⟩ <;> cases h
-  · obtain ⟨_, _, h⟩ := layoutFailure_eq_some h; cases h
-  · exact h
-  · obtain ⟨_, h⟩ := supplyFailure_eq_some h; cases h
-  · obtain ⟨_, h⟩ := actionFailure_eq_some h; cases h
-  · rcases h with ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ <;> cases h
+/-! ## The instance of a node, as the check reads it -/
 
 /-- **A node's instance is a step of its slot's class**, in the view the check reads. -/
 theorem mem_stepsAt_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
@@ -967,95 +936,6 @@ theorem conclusions_contains_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig
   rw [GFactPattern.subst_congr P fun m hm =>
     inst_of_paramPatterns (Node.mem_params_of_conclusion (n := N) hP m hm)]
 
-/-- **A constraint at a step that none of its class's instances has is one of the leaf itself**,
-not of a node's record: a premise, a conclusion or a fact in the state that a node records is
-one of its own instance's, which is a step of its slot's class (`mem_stepsAt_of_node`). -/
-theorem mem_of_notOfStep {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {c : Constraint Sig}
-    (hf : leafFailure registry D lemmas l = .ok (some (.graph (.notOfStep c)))) :
-    c ∈ l.ctx := by
-  obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-  have hi := instanceFailure_of_notOfStep hff
-  unfold instanceFailure at hi
-  rcases orElse_eq_some_cases hi with h | ⟨-, h⟩
-  swap
-  · -- the side conditions of a step report a sort
-    obtain ⟨⟨_, R, n⟩, -, h⟩ := List.exists_of_findSome?_eq_some h
-    obtain ⟨c', -, hc'⟩ := List.exists_of_findSome?_eq_some h
-    dsimp only at hc'
-    split at hc' <;> cases hc'
-  obtain ⟨d, hd, hdv⟩ := List.exists_of_findSome?_eq_some h
-  dsimp only at hdv
-  have hdc : c = d := by
-    split at hdv <;> (repeat' split at hdv) <;> first
-      | (cases hdv; done)
-      | (cases hdv; rfl)
-  subst hdc
-  rcases Ctx.mem_expand hd with hd' | ⟨u, N, hN, hrec⟩ | ⟨s, k, t, i, -, rfl⟩
-  · exact hd'
-  · exfalso
-    have hstep := mem_stepsAt_of_node (registry := registry) (cert := cert) hN
-    obtain ⟨st, hst⟩ := Option.isSome_iff_exists.mp
-      (stepAt_isSome_of_node (registry := registry) (cert := cert) hN)
-    simp only [Node.record, List.mem_cons, List.mem_append, List.mem_flatMap, List.mem_map]
-      at hrec
-    rcases hrec with rfl | ⟨F, hF, hFd⟩ | ⟨F, hF, rfl⟩
-    · cases hdv
-    · obtain ⟨P, hP, rfl⟩ := List.mem_map.mp hF
-      have hpre := premises_contains_of_node (registry := registry) (X := l.ctx) (cert := cert)
-        (u := u) hP
-      unfold Node.recordPremise at hFd
-      split at hFd
-      · rename_i t heq
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hFd
-        rcases hFd with rfl | rfl
-        · dsimp only at hdv
-          rw [hst] at hdv
-          dsimp only at hdv
-          split at hdv
-          · cases hdv
-          · rename_i hno
-            refine hno (List.any_eq_true.mpr ⟨_, hstep, ?_⟩)
-            dsimp only
-            rw [← heq]
-            exact hpre
-        · dsimp only at hdv
-          split at hdv
-          · cases hdv
-          · rename_i hno
-            refine hno (List.any_eq_true.mpr ⟨_, hstep, ?_⟩)
-            dsimp only
-            rw [← heq]
-            exact hpre
-      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hFd
-        rcases hFd with rfl | rfl
-        · dsimp only at hdv
-          rw [hst] at hdv
-          dsimp only at hdv
-          split at hdv
-          · cases hdv
-          · rename_i hno
-            exact hno (List.any_eq_true.mpr ⟨_, hstep, hpre⟩)
-        · dsimp only at hdv
-          split at hdv
-          · cases hdv
-          · rename_i hno
-            exact hno (List.any_eq_true.mpr ⟨_, hstep, hpre⟩)
-    · have hF' : F ∈ N.conclusions := by
-        unfold Node.recordedConclusions at hF
-        split at hF
-        · cases hF
-        · exact hF
-      obtain ⟨P, hP, rfl⟩ := List.mem_map.mp hF'
-      have hcon := conclusions_contains_of_node (registry := registry) (X := l.ctx) (cert := cert)
-        (u := u) hP
-      dsimp only at hdv
-      split at hdv
-      · cases hdv
-      · rename_i hno
-        exact hno (List.any_eq_true.mpr ⟨_, hstep, hcon⟩)
-  · cases hdv
-
 /-! ## A negated action that its slot's class logs -/
 
 /-- A negated action logged by its slot's step is reported by the condition on observed actions,
@@ -1073,7 +953,7 @@ theorem actionFailure_of_negatedLogged {registry : GRuleRegistry Sig} {D : Crite
   · obtain ⟨_, h⟩ := equationFailure_eq_some h; cases h
   · rcases classFailure_eq_some h with ⟨_, _, _, _, h⟩ | ⟨_, _, _, h⟩ <;> cases h
   · obtain ⟨_, _, h⟩ := layoutFailure_eq_some h; cases h
-  · rcases instanceFailure_eq_some h with ⟨_, h⟩ | ⟨_, h⟩ <;> cases h
+  · obtain ⟨_, h⟩ := instanceFailure_eq_some h; cases h
   · obtain ⟨_, h⟩ := supplyFailure_eq_some h; cases h
   · exact ⟨h0, h1, h⟩
   · rcases h with ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ <;> cases h

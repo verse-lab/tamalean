@@ -1,4 +1,4 @@
-import Tamalean.Core.Search.InstanceProgress
+import Tamalean.Core.Search.LooseOfStep
 import Tamalean.Core.Search.OpeningMoves
 import Tamalean.Core.Search.ProgressMoves
 
@@ -1317,27 +1317,6 @@ theorem replaceP_keepsQuiet (p q : Sig.GTermPattern) {c : Constraint Sig}
   · simp [Constraint.replaceP, replaceFormula, Constraint.keepsQuiet]
     simpa using h
   · cases h
-
-theorem substitute_eq_factInState {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern}
-    {c : Constraint Sig} {F' : GFactPattern Sig} {s : TimeMetaId}
-    (h : Constraint.substitute T x t c = .factInState F' s) :
-    ∃ F, c = .factInState F s ∧ F' = F.subst (substAt x t) := by
-  cases c <;> simp only [Constraint.substitute, reduceCtorEq, Constraint.factInState.injEq] at h
-  · obtain ⟨rfl, rfl⟩ := h
-    exact ⟨_, rfl, rfl⟩
-  · split at h <;> cases h
-  · split at h <;> cases h
-
-theorem replaceP_eq_factInState {p q : Sig.GTermPattern} {c : Constraint Sig}
-    {F' : GFactPattern Sig} {s : TimeMetaId} (h : Constraint.replaceP p q c = .factInState F' s) :
-    ∃ F, c = .factInState F s ∧ F' = F.replaceP p q := by
-  cases c with
-  | termCondition c => cases c <;> simp [Constraint.replaceP] at h
-  | factInState F s₀ =>
-      simp only [Constraint.replaceP, Constraint.factInState.injEq] at h
-      obtain ⟨rfl, rfl⟩ := h
-      exact ⟨_, rfl, rfl⟩
-  | _ => simp [Constraint.replaceP] at h
 
 /-- A rewriting rewrites an observed action. -/
 theorem replaceP_observed (p q : Sig.GTermPattern) (A : GActionPattern Sig) (s : TimeMetaId) :
@@ -2931,7 +2910,7 @@ theorem ia_of_mem_completionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     · exact ia_of_mem_filterMap (fun _ _ h => by
         split at h
         · split at h
-          · obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h; trivial
+          · cases h; trivial
           · cases h
         · cases h) h
 
@@ -3242,47 +3221,5 @@ theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
           have hd := dataChecked_of_mem_acceptedMoves hm
           exact normalize_placed registry hT (hsh _ (hl'.reached hsn))
             (Reduction.dataPasses_scope hd.1 (hsn _ _ _ _ (hl'.reached hsn) hm) hd.2) ih h' c hc
-
-/-! ## What the condition on the steps' instances leaves -/
-
-/-- **A constraint of a leaf that the condition on the steps' instances may report, as far as it
-is known**, for the search with the source table `table` and the graph sources `graph`: the
-constraint is a fact of no node at its slot (`OfNodeAt`), and it is either a conclusion, or, where
-the search has a source table, on the table path or as graph sources (a model's tables reach the
-search as graph sources, `SourceEntry.graphSources`), a fact in a state at a slot in the class of
-the slot of a node. -/
-def NotOfStepLeft (table : List (SourceEntry Sig)) (graph : List (GraphSource Sig)) (ctx : Ctx Sig)
-    (c : Constraint Sig) : Prop :=
-  ¬OfNodeAt ctx c ∧
-    ((∃ F s, c = .factInState F s ∧ (∃ u n, Constraint.node u n ∈ ctx ∧
-        classRep (slotClasses (readCtx ctx)) u.val = classRep (slotClasses (readCtx ctx)) s.val) ∧
-        (table ≠ [] ∨ graph ≠ [])) ∨
-      ∃ F s, c = .conclusionAt F s)
-
-/-- **What the condition on the steps' instances can report at a leaf the search reaches** is a
-constraint for which the gap is stated (`NotOfStepLeft`), where every premise the leaf records
-loosely is a premise of a node at its slot (`ConsumptionsTied`), and, without a source table and
-without graph sources, every fact it places in a state is placed (`FactsPlaced`).  A fact at a
-quiet slot is in a class without a node (`QuietSlot.classRep_ne`), and a fact of a node at its
-slot is not reported (`notOfStepUnanswered_of_leafFailure`); so without them no fact in a state
-is left. -/
-theorem notOfStepLeft_of_leafFailure {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
-    (hT : registry.theory.constructorStructural = true) (hsh : Passes ShapeTest.scope l.ctx)
-    (htied : ConsumptionsTied l.ctx)
-    (hplaced : D.table = [] → D.graphSources = [] → FactsPlaced l.ctx) {c : Constraint Sig}
-    (hf : leafFailure registry D lemmas l = .ok (some (.graph (.notOfStep c)))) :
-    NotOfStepLeft D.table D.graphSources l.ctx c := by
-  have hmem := mem_of_notOfStep hf
-  obtain ⟨hno, h | h⟩ := notOfStepUnanswered_of_leafFailure hT hsh htied hf
-  · obtain ⟨F, s, rfl, hcls⟩ := h
-    refine ⟨hno, .inl ⟨F, s, rfl, hcls, ?_⟩⟩
-    by_contra hne
-    simp only [ne_eq, not_or, Decidable.not_not] at hne
-    rcases hplaced hne.1 hne.2 F s hmem with htie | hq
-    · exact absurd htie hno
-    · obtain ⟨u, n, hn, hrep⟩ := hcls
-      exact absurd hrep (hq.classRep_ne hn)
-  · exact ⟨hno, .inr h⟩
 
 end Tamalean.Core.Refutation.Search
