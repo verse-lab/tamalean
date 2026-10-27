@@ -924,37 +924,6 @@ theorem checkReductionFromG_holds (registry : GRuleRegistry Sig) [RegistryEviden
     ∀ c ∈ cases, I.Holds ctx → I.Holds c.2 := fun c hc =>
   (checkReductionFromG_decomposition registry hv hg hD hd h c hc).holds hk hr
 
-theorem GTermPattern.passes_concrete {test : Sig.GTerm → Bool} (p : Sig.GTermPattern) :
-    p.passes (.concrete test) = p.allConcrete test := by
-  induction p using GTermPattern.inductionOn with
-  | metaVar _ | fresh _ | const _ => rfl
-  | func f args ih =>
-      simp only [GTermPattern.passes_func, GTermPattern.allConcrete_func,
-        ShapeTest.concrete_app, Bool.true_and]
-      exact List.all_congr_mem fun q hq => ih q hq
-
-/-- **The data of a reduction pass the tests of the scope** where they pass each. -/
-theorem Reduction.dataPasses_scope_of {r : Reduction Sig} (hd : r.dataConstructorOnly = true)
-    (hu : r.dataUnprimed = true) (hw : r.dataWellFormed = true) :
-    r.dataPasses ShapeTest.scope = true := by
-  have e : ∀ p : Sig.GTermPattern, p.passes ShapeTest.scope =
-      (p.constructorOnly && (p.wellFormed && p.unprimed)) := fun p => by
-    simp only [ShapeTest.scope, GTermPattern.passes_inf, GTermPattern.passes_noDestructor,
-      GTermPattern.passes_wellFormed, GTermPattern.passes_concrete]
-    rfl
-  cases r with
-  | instantiate φ σ ρ =>
-      simp only [Reduction.dataPasses, Reduction.dataConstructorOnly, Reduction.dataUnprimed,
-        Reduction.dataWellFormed, List.all_eq_true, e, Bool.and_eq_true] at hd hu hw ⊢
-      exact fun b hb => ⟨hd b hb, hw b hb, hu b hb⟩
-  | normalize p q =>
-      simp only [Reduction.dataPasses, Reduction.dataConstructorOnly, Reduction.dataUnprimed,
-        Reduction.dataWellFormed, e] at hd hu hw ⊢
-      revert hd hu hw
-      cases p.constructorOnly <;> cases p.wellFormed <;> cases p.unprimed <;>
-        cases q.constructorOnly <;> cases q.wellFormed <;> cases q.unprimed <;> simp
-  | _ => rfl
-
 /-- **An invariant that every piece and both rewrites keep holds of every context the checker
 reaches from a seed it holds of**, over a carrier without a table of variants and without a
 group, where the data's graph sources are a source table's entries. -/
@@ -966,8 +935,7 @@ theorem Reached.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     (hseed : I.Holds ctx₀) (h : Reached registry D ctx₀ ctx) : I.Holds ctx := by
   induction h with
   | seed => exact hseed
-  | step _ hd hu hw _ hcs hc ih =>
-      exact checkReductionFromG_holds registry hv hg hD hk hr
-        (Reduction.dataPasses_scope_of hd hu hw) hcs _ hc ih
+  | step _ hd _ hcs hc ih =>
+      exact checkReductionFromG_holds registry hv hg hD hk hr hd hcs _ hc ih
 
 end Tamalean.Core.Refutation.Search

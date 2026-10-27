@@ -1413,8 +1413,8 @@ structural carrier: a fact in a state is rewritten with the node whose premise i
 (`PremiseOfNode.normalize`), with the action observed at its slot, and with the constraints that
 mention its slot, which keep their slots (`Constraint.timeMetas_replaceP`). -/
 theorem normalize_placed (hT : registry.theory.constructorStructural = true)
-    (hnd : NoDestructor ctx) {p q : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
-    (hpq : (Reduction.normalize p q).dataConstructorOnly = true) (hctx : FactsPlaced ctx)
+    (hsh : Passes ShapeTest.scope ctx) {p q : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
+    (hpq : (Reduction.normalize p q).dataPasses ShapeTest.scope = true) (hctx : FactsPlaced ctx)
     (h : checkNormalizeReduction registry next ctx p q = some cases) :
     ∀ c ∈ cases, FactsPlaced c.2 := by
   unfold checkNormalizeReduction at h
@@ -1427,9 +1427,9 @@ theorem normalize_placed (hT : registry.theory.constructorStructural = true)
     intro F' s hm
     obtain ⟨d, hd, hde⟩ := List.mem_map.mp hm
     obtain ⟨F, rfl, rfl⟩ := replaceP_eq_factInState hde
-    have hF : F.constructorOnly = true := hnd _ hd
+    have hF : F.passes ShapeTest.scope = true := hsh _ hd
     rcases hctx F s hd with hp | hq
-    · exact .inl (PremiseOfNode.normalize registry hT hnd hpq hc hF hp)
+    · exact .inl (PremiseOfNode.normalize registry hT hsh hpq hc hF hp)
     · refine .inr fun c' hc' hs => ?_
       obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc'
       rw [Constraint.freeSlots_replaceP] at hs
@@ -3197,7 +3197,7 @@ theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     (hT : registry.theory.constructorStructural = true) (hg : registry.theory.groups = [])
     (hv : registry.theory.variants = []) (ht : D.table = []) (hS : D.graphSources = [])
-    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
+    (hsh : ∀ ctx, Reached registry D ctx₀ ctx → Passes ShapeTest.scope ctx)
     (hsn : SearchNamesUnprimed registry D ctx₀) (hseed : ctx₀.formulasOnlyB = true)
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l) : FactsPlaced l.ctx := by
   induction hl with
@@ -3232,8 +3232,9 @@ theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
         case normalize p q =>
           have h' : checkNormalizeReduction registry l.next l.ctx p q = some cs := by
             simpa [checkReductionFromR, checkReductionFrom] using hcs
-          exact normalize_placed registry hT (hnd _ (hl'.reached hsn))
-            (dataConstructorOnly_of_mem_acceptedMoves hm) ih h' c hc
+          have hd := dataChecked_of_mem_acceptedMoves hm
+          exact normalize_placed registry hT (hsh _ (hl'.reached hsn))
+            (Reduction.dataPasses_scope hd.1 (hsn _ _ _ _ (hl'.reached hsn) hm) hd.2) ih h' c hc
 
 /-! ## What the condition on the steps' instances leaves -/
 
@@ -3260,13 +3261,13 @@ slot is not reported (`notOfStepUnanswered_of_leafFailure`); so without them no 
 is left. -/
 theorem notOfStepLeft_of_leafFailure {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
-    (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor l.ctx)
+    (hT : registry.theory.constructorStructural = true) (hsh : Passes ShapeTest.scope l.ctx)
     (htied : ConsumptionsTied l.ctx)
     (hplaced : D.table = [] → D.graphSources = [] → FactsPlaced l.ctx) {c : Constraint Sig}
     (hf : leafFailure registry D lemmas l = .ok (some (.graph (.notOfStep c)))) :
     NotOfStepLeft D.table D.graphSources l.ctx c := by
   have hmem := mem_of_notOfStep hf
-  obtain ⟨hno, h | h⟩ := notOfStepUnanswered_of_leafFailure hT hnd htied hf
+  obtain ⟨hno, h | h⟩ := notOfStepUnanswered_of_leafFailure hT hsh htied hf
   · obtain ⟨F, s, rfl, hcls⟩ := h
     refine ⟨hno, .inl ⟨F, s, rfl, hcls, ?_⟩⟩
     by_contra hne

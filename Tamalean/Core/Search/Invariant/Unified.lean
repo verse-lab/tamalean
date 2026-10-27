@@ -1020,13 +1020,49 @@ theorem replaceP_eq_node {p q : Sig.GTermPattern} {c : Constraint Sig} {s : Time
       exact ⟨_, rfl, rfl⟩
   | _ => simp [Constraint.replaceP] at h
 
+/-- **A rewriting whose data pass the scope's tests keeps the value of every pattern that passes
+them**, over a structural carrier: a source that fails them occurs in no such pattern, and one
+that passes them applies no destructor, nor does its target, so the two are equal as open terms
+(`eval_eq_of_openEq`). -/
+theorem _root_.Tamalean.Core.GTermPattern.eval_replaceP_of_scope {T : GTheory Sig}
+    (hT : T.constructorStructural = true) {p q : Sig.GTermPattern}
+    (hpq : (Reduction.normalize p q).dataPasses ShapeTest.scope = true)
+    (hc : openEq T p q = true) (θ : Sig.TermValuation) (P : Sig.GTermPattern)
+    (hP : P.passes ShapeTest.scope = true) : (P.replaceP p q).eval θ = P.eval θ := by
+  cases hp : p.passes ShapeTest.scope
+  · rw [GTermPattern.replaceP_of_passes hp P hP]
+  · exact GTermPattern.replaceP_eval (eval_eq_of_openEq hT (GTermPattern.constructorOnly_of_scope hp)
+      (GTermPattern.constructorOnly_of_scope (Reduction.normalize_scope hpq hp)) hc θ) P
+
+theorem _root_.Tamalean.Core.GActionPattern.eval_replaceP_of_scope {T : GTheory Sig}
+    (hT : T.constructorStructural = true) {p q : Sig.GTermPattern}
+    (hpq : (Reduction.normalize p q).dataPasses ShapeTest.scope = true)
+    (hc : openEq T p q = true) (θ : Sig.TermValuation) (A : GActionPattern Sig)
+    (hA : A.passes ShapeTest.scope = true) : (A.replaceP p q).eval θ = A.eval θ := by
+  cases hp : p.passes ShapeTest.scope
+  · rw [GActionPattern.replaceP_of_passes hp A hA]
+  · exact GActionPattern.replaceP_eval (eval_eq_of_openEq hT
+      (GTermPattern.constructorOnly_of_scope hp)
+      (GTermPattern.constructorOnly_of_scope (Reduction.normalize_scope hpq hp)) hc θ) A
+
+theorem _root_.Tamalean.Core.GFactPattern.eval_replaceP_of_scope {T : GTheory Sig}
+    (hT : T.constructorStructural = true) {p q : Sig.GTermPattern}
+    (hpq : (Reduction.normalize p q).dataPasses ShapeTest.scope = true)
+    (hc : openEq T p q = true) (θ : Sig.TermValuation) (F : GFactPattern Sig)
+    (hF : F.passes ShapeTest.scope = true) : (F.replaceP p q).eval θ = F.eval θ := by
+  cases hp : p.passes ShapeTest.scope
+  · rw [GFactPattern.replaceP_of_passes hp F hF]
+  · exact GFactPattern.replaceP_eval (eval_eq_of_openEq hT
+      (GTermPattern.constructorOnly_of_scope hp)
+      (GTermPattern.constructorOnly_of_scope (Reduction.normalize_scope hpq hp)) hc θ) F
+
 /-- **A rewriting of a context without destructors, over a structural carrier, keeps both
 conjuncts**: it rewrites a pattern without destructors into one equal to it as an open term
 (`openEq`), so of the same value under every valuation (`eval_eq_of_openEq`), and a pattern with
 a destructor occurs nowhere. -/
 theorem normalize_unified (hT : registry.theory.constructorStructural = true)
-    (hnd : NoDestructor ctx) (hctx : UnifiedIn ctx ctx) {p q : Sig.GTermPattern}
-    (hpq : (Reduction.normalize p q).dataConstructorOnly = true)
+    (hsh : Passes ShapeTest.scope ctx) (hctx : UnifiedIn ctx ctx) {p q : Sig.GTermPattern}
+    (hpq : (Reduction.normalize p q).dataPasses ShapeTest.scope = true)
     (h : checkNormalizeReduction registry next ctx p q = some cases) : CasesUnified cases := by
   unfold checkNormalizeReduction at h
   dsimp only at h
@@ -1035,34 +1071,19 @@ theorem normalize_unified (hT : registry.theory.constructorStructural = true)
     cases h
     simp only [Bool.and_eq_true] at hc
     -- the rewriting keeps the value of every pattern without destructors
-    have hval : ∀ θ (P : Sig.GTermPattern), P.constructorOnly = true →
-        (P.replaceP p q).eval θ = P.eval θ := fun θ P hP => by
-      cases hp : p.constructorOnly
-      · rw [GTermPattern.replaceP_of_constructorOnly hp P hP]
-      · have hq : q.constructorOnly = true := by
-          simpa [Reduction.dataConstructorOnly, hp] using hpq
-        exact GTermPattern.replaceP_eval (eval_eq_of_openEq hT hp hq hc.2 θ) P
-    have hvalA : ∀ θ (A : GActionPattern Sig), A.constructorOnly = true →
-        (A.replaceP p q).eval θ = A.eval θ := fun θ A hA => by
-      cases hp : p.constructorOnly
-      · rw [GActionPattern.replaceP_of_constructorOnly hp A hA]
-      · have hq : q.constructorOnly = true := by
-          simpa [Reduction.dataConstructorOnly, hp] using hpq
-        exact GActionPattern.replaceP_eval (eval_eq_of_openEq hT hp hq hc.2 θ) A
+    have hval := GTermPattern.eval_replaceP_of_scope hT hpq hc.2
+    have hvalA := GActionPattern.eval_replaceP_of_scope hT hpq hc.2
     set R := Constraint.replaceP p q
     have hmem : ∀ c ∈ ctx, R c ∈ ctx.map R := fun c hc => List.mem_map_of_mem hc
     have hU : ∀ θ, Unifies θ (ctx.map R) → Unifies θ ctx := fun θ hθ a b hm => by
-      have hab := hnd _ hm
-      simp only [Constraint.constructorOnly, NNFFormula.constructorOnly, FormulaAtom.toTrace,
-        TraceFormula.constructorOnly, Bool.and_eq_true] at hab
+      have hab := hsh _ hm
+      simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace,
+        TraceFormula.passes, Bool.and_eq_true] at hab
       have := hθ (a.replaceP p q) (b.replaceP p q) (hmem _ hm)
       rwa [hval θ a hab.1, hval θ b hab.2] at this
     have hinst : ∀ s n, Constraint.node s n ∈ ctx → ∀ θ, ∀ P ∈ n.inst,
         (P.replaceP p q).eval θ = P.eval θ := fun s n hn θ P hP => by
-      have := hnd _ hn
-      simp only [Constraint.constructorOnly, Node.constructorOnly, Bool.and_eq_true,
-        List.all_eq_true] at this
-      exact hval θ P (this.2 P hP)
+      exact hval θ P ((Node.passes_iff.mp (hsh _ hn)).2 P hP)
     intro c hc
     rw [List.mem_singleton.mp hc]
     refine ⟨fun s k u l he => ?_, fun s n' hn' => ?_⟩
@@ -1084,7 +1105,7 @@ theorem normalize_unified (hT : registry.theory.constructorStructural = true)
       obtain ⟨A₀, hA₀, rfl⟩ := List.mem_map.mp hA'
       obtain ⟨B, hB, hu⟩ := hctx.2 s n hd _ (List.mem_map_of_mem hA₀)
       refine ⟨B.replaceP p q, hmem _ hB, fun θ hθ => ?_⟩
-      rw [Node.eval_action_replaceP n (hinst s n hd θ), hvalA θ B (hnd.observed hB)]
+      rw [Node.eval_action_replaceP n (hinst s n hd θ), hvalA θ B (hsh.observed hB)]
       exact hu θ (hU θ hθ)
   · cases h
 
@@ -1287,8 +1308,8 @@ of variants and without a group. -/
 theorem checkReductionFrom_unified (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) {next : Supply}
-    {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx)
-    (hctx : UnifiedIn ctx ctx) (hr : r.dataConstructorOnly = true)
+    {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hsh : Passes ShapeTest.scope ctx)
+    (hctx : UnifiedIn ctx ctx) (hr : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFrom registry next ctx r = some cases) : CasesUnified cases := by
   cases r with
   | substitute x t => exact substitute_unified registry hctx h
@@ -1308,7 +1329,7 @@ theorem checkReductionFrom_unified (registry : GRuleRegistry Sig) [RegistryEvide
       have h' : checkVariantsReduction registry next ctx l r = some cases := h
       rw [variants_eq_none registry hv] at h'
       cases h'
-  | normalize p q => exact normalize_unified registry hT hnd hctx hr h
+  | normalize p q => exact normalize_unified registry hT hsh hctx hr h
   | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
   | constructionNormal _ => cases h
   | freshUnique n => exact (freshUnique_inert registry h).unified.cases hctx
@@ -1337,8 +1358,8 @@ theorem checkReductionFromR_unified (registry : GRuleRegistry Sig) [RegistryEvid
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = [])
     (D : CriteriaData Sig) (ht : TableUnified D.table) {next : Supply} {ctx : Ctx Sig}
-    {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx)
-    (hctx : UnifiedIn ctx ctx) (hr : r.dataConstructorOnly = true)
+    {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hsh : Passes ShapeTest.scope ctx)
+    (hctx : UnifiedIn ctx ctx) (hr : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFromR registry D next ctx r = some cases) : CasesUnified cases := by
   cases r with
   | kuImplicit t j =>
@@ -1367,7 +1388,7 @@ theorem checkReductionFromR_unified (registry : GRuleRegistry Sig) [RegistryEvid
           exact (tableSolveActionCases?_unified registry ht hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_unified registry hT hv hg hnd hctx hr h
+      exact checkReductionFrom_unified registry hT hv hg hsh hctx hr h
 
 /-! ## The contexts the checker reaches -/
 
@@ -1381,7 +1402,7 @@ theorem unifiedIn_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSorts
 
 /-- **Every context the checker reaches keeps both conjuncts** (`UnifiedIn`), over a structural
 carrier without a table of variants and without a group, from a context that keeps them, where
-no context the checker reaches applies a destructor (`Reached.noDestructor`) and the source
+no context the checker reaches applies a destructor (`Reached.passes`) and the source
 table's leaves keep them.  It holds for any sources and criteria data: what a source case adds
 keeps them by itself. -/
 theorem Reached.unified {registry : GRuleRegistry Sig} [RegistryEvidence registry]
@@ -1389,14 +1410,14 @@ theorem Reached.unified {registry : GRuleRegistry Sig} [RegistryEvidence registr
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (hseed : UnifiedIn ctx₀ ctx₀) (hD : GraphTable D table)
     (ht : TableUnified table)
-    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
+    (hsh : ∀ ctx, Reached registry D ctx₀ ctx → Passes ShapeTest.scope ctx)
     (h : Reached registry D ctx₀ ctx) : UnifiedIn ctx ctx := by
   induction h with
   | seed => exact hseed
-  | step hr hd _ _ _ hcs hc ih =>
+  | step hr hd _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
       exact checkReductionFromR_unified registry hT hv hg
-        (D.withTable table) ht (hnd _ hr) ih hd hcs _ hc
+        (D.withTable table) ht (hsh _ hr) ih hd hcs _ hc
 
 /-- **Every edge of a context the checker reaches joins two facts that every solution of its
 equations makes one** (`EdgesUnified`), with the conditions of `Reached.unified`. -/
@@ -1405,9 +1426,9 @@ theorem Reached.edgesUnified {registry : GRuleRegistry Sig} [RegistryEvidence re
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (hseed : UnifiedIn ctx₀ ctx₀) (hD : GraphTable D table)
     (ht : TableUnified table)
-    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
+    (hsh : ∀ ctx, Reached registry D ctx₀ ctx → Passes ShapeTest.scope ctx)
     (h : Reached registry D ctx₀ ctx) : EdgesUnified ctx :=
-  (h.unified hT hv hg hseed hD ht hnd).1
+  (h.unified hT hv hg hseed hD ht hsh).1
 
 /-- **Every node's actions of a context the checker reaches are observed at its slot**, each as
 an action every solution of its equations makes one with it (`ActionsUnified`), with the
@@ -1417,8 +1438,8 @@ theorem Reached.actionsUnified {registry : GRuleRegistry Sig} [RegistryEvidence 
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (hseed : UnifiedIn ctx₀ ctx₀) (hD : GraphTable D table)
     (ht : TableUnified table)
-    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
+    (hsh : ∀ ctx, Reached registry D ctx₀ ctx → Passes ShapeTest.scope ctx)
     (h : Reached registry D ctx₀ ctx) : ActionsUnified ctx :=
-  (h.unified hT hv hg hseed hD ht hnd).2
+  (h.unified hT hv hg hseed hD ht hsh).2
 
 end Tamalean.Core.Refutation.Search

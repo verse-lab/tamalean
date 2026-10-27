@@ -1,6 +1,4 @@
 import Tamalean.Core.Search.SolvedFormSound
-import Tamalean.Core.Search.Invariant.NoDestructor
-import Tamalean.Core.Proof.Sources.DestructorFreeSources
 import Tamalean.Core.Normalized.NodeSound
 import Tamalean.Core.Search.GoalReader
 
@@ -222,8 +220,9 @@ theorem evalT_eq_of_resFact {registry : GRuleRegistry Sig} {read : Ctx Sig}
 pattern after the definitions, or equal as open terms) have one value under the construction's
 valuation, over a structural carrier (`eval_eq_of_openEq`). -/
 theorem eval_eq_of_equated {registry : GRuleRegistry Sig} {read : Ctx Sig}
-    (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor read)
-    {a b : Sig.GTermPattern} (ha : a.constructorOnly = true) (hb : b.constructorOnly = true)
+    (hT : registry.theory.constructorStructural = true) (hsh : Passes ShapeTest.scope read)
+    {a b : Sig.GTermPattern} (ha : a.passes ShapeTest.scope = true)
+    (hb : b.passes ShapeTest.scope = true)
     (h : equated registry (ctxDefs registry.theory read)
       ((ctxDefs registry.theory read).length + 1) a b = true) :
     a.eval (valuation registry read) = b.eval (valuation registry read) := by
@@ -231,8 +230,9 @@ theorem eval_eq_of_equated {registry : GRuleRegistry Sig} {read : Ctx Sig}
   simp only [equated, Bool.or_eq_true, beq_iff_eq] at h
   rcases h with h | h
   · rw [h]
-  · exact eval_eq_of_openEq hT (hnd.resolveN registry.theory _ ha)
-      (hnd.resolveN registry.theory _ hb) h _
+  · exact eval_eq_of_openEq hT
+      (GTermPattern.constructorOnly_of_scope (hsh.resolveN registry.theory _ ha))
+      (GTermPattern.constructorOnly_of_scope (hsh.resolveN registry.theory _ hb)) h _
 
 /-- `Search.equated` is symmetric. -/
 theorem equated_comm {registry : GRuleRegistry Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
@@ -595,15 +595,14 @@ theorem mem_withNodes_of_node {cert : Certificate Sig} {X : Ctx Sig} {t : TimeMe
   simp only [Certificate.withNodes, List.mem_append, List.mem_reverse, List.mem_filterMap]
   exact .inr ⟨_, h, rfl⟩
 
-/-- The instance of a node of a context without destructors applies no destructor, at every
-position. -/
-theorem inst_constructorOnly_of_node {t : TimeMetaId} {n : Checker.Node Sig}
-    (h : n.constructorOnly = true) (x : TermMetaId) :
-    ((⟨t, n.rule, paramPatterns n.rule n.σ⟩ : Node Sig).inst x).constructorOnly = true := by
+/-- The instance of a node that passes the scope's tests passes them, at every position. -/
+theorem inst_passes_of_node {t : TimeMetaId} {n : Checker.Node Sig}
+    (h : n.passes ShapeTest.scope = true) (x : TermMetaId) :
+    ((⟨t, n.rule, paramPatterns n.rule n.σ⟩ : Node Sig).inst x).passes ShapeTest.scope = true := by
   simp only [Node.inst, paramPatterns, List.getD_eq_getElem?_getD, List.getElem?_map]
   by_cases hlt : x.val < metaCeil (n.rule.rule.params ++ n.rule.rule.metas)
   · simp only [List.getElem?_range hlt, Option.map_some, Option.getD_some]
-    exact Node.σ_constructorOnly h _
+    exact Node.σ_passes h _
   · rw [List.getElem?_eq_none (by simpa using hlt)]
     rfl
 
@@ -767,7 +766,7 @@ structure SolvedBuilt (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (X :
     .ok gs
   sound : s.Sound registry D gs
   structural : registry.theory.constructorStructural = true
-  noDestructor : NoDestructor X
+  shape : Passes ShapeTest.scope X
   noEquationFailure : equationFailure registry (leafView registry X cert) (readCtx X) = none
   noClassFailure : classFailure registry (leafView registry X cert) = none
   noInstanceFailure :
@@ -829,12 +828,12 @@ theorem node_of_mem {a : Node Sig} (ha : a ∈ (cert.withNodes X).nodes) :
     ∃ n, Constraint.node a.slot n ∈ X ∧ a = ⟨a.slot, n.rule, paramPatterns n.rule n.σ⟩ :=
   withNodes_node h.nodes ha
 
-/-- The instance of a node of the certificate applies no destructor, at every position. -/
-theorem inst_constructorOnly {a : Node Sig} (ha : a ∈ (cert.withNodes X).nodes) (x : TermMetaId) :
-    (a.inst x).constructorOnly = true := by
+/-- The instance of a node of the certificate passes the scope's tests, at every position. -/
+theorem inst_passes {a : Node Sig} (ha : a ∈ (cert.withNodes X).nodes) (x : TermMetaId) :
+    (a.inst x).passes ShapeTest.scope = true := by
   obtain ⟨n, hn, ha'⟩ := h.node_of_mem ha
   rw [ha']
-  exact inst_constructorOnly_of_node (h.noDestructor _ hn) x
+  exact inst_passes_of_node (h.shape _ hn) x
 
 /-- **Two instances the check reads in one class have one rule, and parameters of one value**
 under the construction's valuation (the condition on classes and instances). -/
@@ -845,14 +844,14 @@ theorem evalInst {e₁ e₂ : Nat × GLawfulProtocolRule Sig × TimeMetaId × No
       (e₁.2.2.2.inst x).eval (valuation registry (readCtx X)) =
         (e₂.2.2.2.inst x).eval (valuation registry (readCtx X)) := by
   obtain ⟨hR, hs⟩ := sameInstance_of_classFailure h.noClassFailure h₁ h₂ hr
-  have hc₁ := h.inst_constructorOnly (View.mem_nodes_of_mem_steps h₁).1
-  have hc₂ := h.inst_constructorOnly (View.mem_nodes_of_mem_steps h₂).1
+  have hc₁ := h.inst_passes (View.mem_nodes_of_mem_steps h₁).1
+  have hc₂ := h.inst_passes (View.mem_nodes_of_mem_steps h₂).1
   refine ⟨hR, fun x hx => ?_⟩
   rcases hs with hs | hs
   · simp only [sameInstance, List.all_eq_true] at hs
-    exact eval_eq_of_equated h.structural h.noDestructor.expand (hc₁ x) (hc₂ x) (hs x hx)
+    exact eval_eq_of_equated h.structural h.shape.expand (hc₁ x) (hc₂ x) (hs x hx)
   · simp only [sameInstance, List.all_eq_true] at hs
-    exact (eval_eq_of_equated h.structural h.noDestructor.expand (hc₂ x) (hc₁ x)
+    exact (eval_eq_of_equated h.structural h.shape.expand (hc₂ x) (hc₁ x)
       (hs x (hR ▸ hx))).symm
 
 /-- **The step at the time point of a class with a step**: of the class's rule, with the values
@@ -1005,7 +1004,7 @@ logged by the step at the slot's time point. -/
 theorem action {k : Nat} {t : TimeMetaId} (hp : (classRep (slotClasses X) t.val, k) ∈ s.points)
     {R : GLawfulProtocolRule Sig} {a : Node Sig}
     (hst : (R, a) ∈ (leafView registry X cert).stepsAt t) {A : GActionPattern Sig}
-    (hA : A.constructorOnly = true)
+    (hA : A.passes ShapeTest.scope = true)
     (hlog : logsAction registry (leafView registry X cert) R a A = true) :
     ∃ st, stepRuleAt? registry s.steps.reverse k = some (R, st) ∧
       A.evalT registry.theory (valuation registry (readCtx X)) ∈
@@ -1031,20 +1030,20 @@ theorem action {k : Nat} {t : TimeMetaId} (hp : (classRep (slotClasses X) t.val,
     · cases hee
   obtain ⟨m, hmX, hm⟩ := h.node_of_mem ha
   have hmr : R = m.rule := hRa.trans (congrArg Node.rule hm)
-  have hrc : ruleConstructorOnly R = true := by
-    rw [hmr]; exact (Node.constructorOnly_iff.mp (h.noDestructor _ hmX)).1
-  have hsub : SubstNoDestructor a.inst := fun x => h.inst_constructorOnly ha x
+  have hrc : R.rule.passes ShapeTest.scope = true := by
+    rw [hmr]; exact (Node.passes_iff.mp (h.shape _ hmX)).1
+  have hsub : SubstPasses ShapeTest.scope a.inst := fun x => h.inst_passes ha x
   simp only [logsAction, List.any_eq_true] at hlog
   obtain ⟨P, hP, hPA⟩ := hlog
   split at hPA
   · rename_i eqs heqs
-    have hPc : (P.subst a.inst).constructorOnly = true :=
-      GActionPattern.constructorOnly_subst hsub P ((ruleConstructorOnly_iff.mp hrc).2.1 P hP)
-    have hc := actionArgEquations_noDestructor heqs hPc hA
+    have hPc : (P.subst a.inst).passes ShapeTest.scope = true :=
+      GActionPattern.passes_subst hsub P ((GProtocolRule.passes_iff.mp hrc).2.1 P hP)
+    have hc := actionArgEquations_passes heqs hPc hA
     have hev : (P.subst a.inst).eval (valuation registry (readCtx X)) =
         A.eval (valuation registry (readCtx X)) :=
       eval_eq_of_actionArgEquations heqs fun e he =>
-        eval_eq_of_equated h.structural h.noDestructor.expand (hc e he).1 (hc e he).2
+        eval_eq_of_equated h.structural h.shape.expand (hc e he).1 (hc e he).2
           (List.all_eq_true.mp hPA e he)
     have hA' : A.evalT registry.theory (valuation registry (readCtx X)) =
         P.evalT registry.theory st.valuation := by
@@ -1314,7 +1313,7 @@ theorem holdsB_action {A : GActionPattern Sig} {t : TimeMetaId}
       split at this
       · rename_i hany
         obtain ⟨⟨R, a⟩, hm, hlg⟩ := List.any_eq_true.mp hany
-        obtain ⟨st, hst', hmem⟩ := h.action hp hm (h.noDestructor _ hc) hlg
+        obtain ⟨st, hst', hmem⟩ := h.action hp hm (h.shape _ hc) hlg
         exact ⟨R, st, hst', hmem⟩
       · cases this
   | none =>
@@ -1370,7 +1369,7 @@ theorem edge_facts {s₁ t₁ : TimeMetaId} {k l : Nat} (hu : EdgesUnified X)
       | some f, some g => decide (f = g)
       | _, _ => false) = true := by
   obtain ⟨n, n', F, G, hn, hn', hF, hG, hFG⟩ :=
-    edgesJoin_of_edgesUnified (cert := cert.withNodes X) h.structural h.noDestructor
+    edgesJoin_of_edgesUnified (cert := cert.withNodes X) h.structural h.shape
       h.noEquationFailure hu s₁ k t₁ l he
   obtain ⟨st, hst, hag⟩ := h.stepOfNode hn hi
   obtain ⟨st', hst', hag'⟩ := h.stepOfNode hn' hj

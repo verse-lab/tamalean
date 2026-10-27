@@ -889,29 +889,14 @@ theorem replaceP_eq_frPremise {p q : Sig.GTermPattern} {c : Constraint Sig}
       exact ⟨_, rfl, rfl⟩
   | _ => simp [Constraint.replaceP] at h
 
-/-- A fact without destructors keeps its pattern under the rewriting of a pattern with one. -/
-theorem _root_.Tamalean.Core.GFactPattern.replaceP_of_constructorOnly {p q : Sig.GTermPattern}
-    (hp : p.constructorOnly = false) (F : GFactPattern Sig) (hF : F.constructorOnly = true) :
-    F.replaceP p q = F := by
-  cases F with
-  | In t | Out t | Fr t | KD t | KU t =>
-      simp only [GFactPattern.replaceP]
-      rw [GTermPattern.replaceP_of_constructorOnly hp t hF]
-  | ProtoFact s args =>
-      simp only [GFactPattern.constructorOnly, List.all_eq_true] at hF
-      simp only [GFactPattern.replaceP]
-      congr 1
-      conv => rhs; rw [← List.map_id args]
-      exact List.map_congr_left fun a ha => GTermPattern.replaceP_of_constructorOnly hp a (hF a ha)
-
 /-- **A rewriting of a context without destructors, over a structural carrier, keeps the
 conjunct**: it rewrites a pattern without destructors into one equal to it as an open term
 (`openEq`), so of the same value under every valuation (`eval_eq_of_openEq`), and a pattern with
 a destructor occurs nowhere.  A premise recorded loosely and the instance of its node are
 rewritten, each into patterns of the same values. -/
 theorem normalize_tied (hT : registry.theory.constructorStructural = true)
-    (hnd : NoDestructor ctx) (hctx : ConsumptionsTied ctx) {p q : Sig.GTermPattern}
-    (hpq : (Reduction.normalize p q).dataConstructorOnly = true)
+    (hsh : Passes ShapeTest.scope ctx) (hctx : ConsumptionsTied ctx) {p q : Sig.GTermPattern}
+    (hpq : (Reduction.normalize p q).dataPasses ShapeTest.scope = true)
     (h : checkNormalizeReduction registry next ctx p q = some cases) : CasesTied cases := by
   unfold checkNormalizeReduction at h
   dsimp only at h
@@ -920,36 +905,21 @@ theorem normalize_tied (hT : registry.theory.constructorStructural = true)
     cases h
     simp only [Bool.and_eq_true] at hc
     -- the rewriting keeps the value of every pattern and fact without destructors
-    have hval : ∀ θ (P : Sig.GTermPattern), P.constructorOnly = true →
-        (P.replaceP p q).eval θ = P.eval θ := fun θ P hP => by
-      cases hp : p.constructorOnly
-      · rw [GTermPattern.replaceP_of_constructorOnly hp P hP]
-      · have hq : q.constructorOnly = true := by
-          simpa [Reduction.dataConstructorOnly, hp] using hpq
-        exact GTermPattern.replaceP_eval (eval_eq_of_openEq hT hp hq hc.2 θ) P
-    have hvalF : ∀ θ (F : GFactPattern Sig), F.constructorOnly = true →
-        (F.replaceP p q).eval θ = F.eval θ := fun θ F hF => by
-      cases hp : p.constructorOnly
-      · rw [GFactPattern.replaceP_of_constructorOnly hp F hF]
-      · have hq : q.constructorOnly = true := by
-          simpa [Reduction.dataConstructorOnly, hp] using hpq
-        exact GFactPattern.replaceP_eval (eval_eq_of_openEq hT hp hq hc.2 θ) F
+    have hval := GTermPattern.eval_replaceP_of_scope hT hpq hc.2
+    have hvalF := GFactPattern.eval_replaceP_of_scope hT hpq hc.2
     set R := Constraint.replaceP p q
     have hmem : ∀ c ∈ ctx, R c ∈ ctx.map R := fun c hc => List.mem_map_of_mem hc
     have hU : ∀ θ, Unifies θ (ctx.map R) → Unifies θ ctx := fun θ hθ a b hm => by
-      have hab := hnd _ hm
-      simp only [Constraint.constructorOnly, NNFFormula.constructorOnly, FormulaAtom.toTrace,
-        TraceFormula.constructorOnly, Bool.and_eq_true] at hab
+      have hab := hsh _ hm
+      simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
+        Bool.and_eq_true] at hab
       have := hθ (a.replaceP p q) (b.replaceP p q) (hmem _ hm)
       rwa [hval θ a hab.1, hval θ b hab.2] at this
     have hinst : ∀ s n, Constraint.node s n ∈ ctx → ∀ θ, ∀ P ∈ n.inst,
         (P.replaceP p q).eval θ = P.eval θ := fun s n hn θ P hP => by
-      have := hnd _ hn
-      simp only [Constraint.constructorOnly, Node.constructorOnly, Bool.and_eq_true,
-        List.all_eq_true] at this
-      exact hval θ P (this.2 P hP)
+      exact hval θ P ((Node.passes_iff.mp (hsh _ hn)).2 P hP)
     -- the premise of a node, rewritten with the node
-    have key : ∀ F s, F.constructorOnly = true → PremiseOfNode ctx F s →
+    have key : ∀ F s, F.passes ShapeTest.scope = true → PremiseOfNode ctx F s →
         PremiseOfNode (ctx.map R) (F.replaceP p q) s := by
       intro F s hF ⟨n, P, hn, hP, hu⟩
       obtain ⟨P₀, hP₀, rfl⟩ := List.mem_map.mp hP
@@ -962,10 +932,10 @@ theorem normalize_tied (hT : registry.theory.constructorStructural = true)
     refine ⟨fun F' s hm => ?_, fun n' s hm => ?_⟩
     · obtain ⟨d, hd, hde⟩ := List.mem_map.mp hm
       obtain ⟨F, rfl, rfl⟩ := replaceP_eq_premiseAt hde
-      exact key F s (hnd _ hd) (hctx.1 F s hd)
+      exact key F s (hsh _ hd) (hctx.1 F s hd)
     · obtain ⟨d, hd, hde⟩ := List.mem_map.mp hm
       obtain ⟨n, rfl, rfl⟩ := replaceP_eq_frPremise hde
-      exact key (.Fr n) s (hnd _ hd) (hctx.2 n s hd)
+      exact key (.Fr n) s (hsh _ hd) (hctx.2 n s hd)
   · cases h
 
 /-- **A premise of a node stays one under a rewriting**, of a context without destructors over
@@ -973,41 +943,26 @@ a structural carrier, for a fact without destructors: the rewriting keeps the va
 pattern without destructors (`eval_eq_of_openEq`), so a solution of the rewritten context's
 equations solves the context's, and the node's premise is rewritten with the node. -/
 theorem PremiseOfNode.normalize (hT : registry.theory.constructorStructural = true)
-    (hnd : NoDestructor ctx) {p q : Sig.GTermPattern}
-    (hpq : (Reduction.normalize p q).dataConstructorOnly = true)
+    (hsh : Passes ShapeTest.scope ctx) {p q : Sig.GTermPattern}
+    (hpq : (Reduction.normalize p q).dataPasses ShapeTest.scope = true)
     (hc : (q.metas.all (p.metas.contains ·) && openEq registry.theory p q) = true)
-    {F : GFactPattern Sig} {s : TimeMetaId} (hF : F.constructorOnly = true)
+    {F : GFactPattern Sig} {s : TimeMetaId} (hF : F.passes ShapeTest.scope = true)
     (h : PremiseOfNode ctx F s) :
     PremiseOfNode (ctx.map (Constraint.replaceP p q)) (F.replaceP p q) s := by
   simp only [Bool.and_eq_true] at hc
-  have hval : ∀ θ (P : Sig.GTermPattern), P.constructorOnly = true →
-      (P.replaceP p q).eval θ = P.eval θ := fun θ P hP => by
-    cases hp : p.constructorOnly
-    · rw [GTermPattern.replaceP_of_constructorOnly hp P hP]
-    · have hq : q.constructorOnly = true := by
-        simpa [Reduction.dataConstructorOnly, hp] using hpq
-      exact GTermPattern.replaceP_eval (eval_eq_of_openEq hT hp hq hc.2 θ) P
-  have hvalF : ∀ θ (F : GFactPattern Sig), F.constructorOnly = true →
-      (F.replaceP p q).eval θ = F.eval θ := fun θ F hF => by
-    cases hp : p.constructorOnly
-    · rw [GFactPattern.replaceP_of_constructorOnly hp F hF]
-    · have hq : q.constructorOnly = true := by
-        simpa [Reduction.dataConstructorOnly, hp] using hpq
-      exact GFactPattern.replaceP_eval (eval_eq_of_openEq hT hp hq hc.2 θ) F
+  have hval := GTermPattern.eval_replaceP_of_scope hT hpq hc.2
+  have hvalF := GFactPattern.eval_replaceP_of_scope hT hpq hc.2
   set R := Constraint.replaceP p q
   have hmem : ∀ c ∈ ctx, R c ∈ ctx.map R := fun c hc => List.mem_map_of_mem hc
   have hU : ∀ θ, Unifies θ (ctx.map R) → Unifies θ ctx := fun θ hθ a b hm => by
-    have hab := hnd _ hm
-    simp only [Constraint.constructorOnly, NNFFormula.constructorOnly, FormulaAtom.toTrace,
-      TraceFormula.constructorOnly, Bool.and_eq_true] at hab
+    have hab := hsh _ hm
+    simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
+      Bool.and_eq_true] at hab
     have := hθ (a.replaceP p q) (b.replaceP p q) (hmem _ hm)
     rwa [hval θ a hab.1, hval θ b hab.2] at this
   have hinst : ∀ s n, Constraint.node s n ∈ ctx → ∀ θ, ∀ P ∈ n.inst,
       (P.replaceP p q).eval θ = P.eval θ := fun s n hn θ P hP => by
-    have := hnd _ hn
-    simp only [Constraint.constructorOnly, Node.constructorOnly, Bool.and_eq_true,
-      List.all_eq_true] at this
-    exact hval θ P (this.2 P hP)
+    exact hval θ P ((Node.passes_iff.mp (hsh _ hn)).2 P hP)
   obtain ⟨n, P, hn, hP, hu⟩ := h
   obtain ⟨P₀, hP₀, rfl⟩ := List.mem_map.mp hP
   refine ⟨n.replaceP p q, P₀.subst (n.replaceP p q).σ, hmem _ hn,
@@ -1147,8 +1102,8 @@ variants and without a group. -/
 theorem checkReductionFrom_tied (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) {next : Supply}
-    {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx)
-    (hctx : ConsumptionsTied ctx) (hr : r.dataConstructorOnly = true)
+    {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hsh : Passes ShapeTest.scope ctx)
+    (hctx : ConsumptionsTied ctx) (hr : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFrom registry next ctx r = some cases) : CasesTied cases := by
   cases r with
   | substitute x t => exact substitute_tied registry hctx h
@@ -1168,7 +1123,7 @@ theorem checkReductionFrom_tied (registry : GRuleRegistry Sig) [RegistryEvidence
       have h' : checkVariantsReduction registry next ctx l r = some cases := h
       rw [variants_eq_none registry hv] at h'
       cases h'
-  | normalize p q => exact normalize_tied registry hT hnd hctx hr h
+  | normalize p q => exact normalize_tied registry hT hsh hctx hr h
   | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
   | constructionNormal _ => cases h
   | freshUnique n => exact (freshUnique_noConsumption registry h).tied.cases hctx
@@ -1198,8 +1153,8 @@ theorem checkReductionFromR_tied (registry : GRuleRegistry Sig) [RegistryEvidenc
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = [])
     (D : CriteriaData Sig) (ht : TableTied D.table) {next : Supply} {ctx : Ctx Sig}
-    {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx)
-    (hctx : ConsumptionsTied ctx) (hr : r.dataConstructorOnly = true)
+    {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hsh : Passes ShapeTest.scope ctx)
+    (hctx : ConsumptionsTied ctx) (hr : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFromR registry D next ctx r = some cases) : CasesTied cases := by
   cases r with
   | kuImplicit t j =>
@@ -1228,7 +1183,7 @@ theorem checkReductionFromR_tied (registry : GRuleRegistry Sig) [RegistryEvidenc
           exact (tableSolveActionCases?_tied registry ht hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_tied registry hT hv hg hnd hctx hr h
+      exact checkReductionFrom_tied registry hT hv hg hsh hctx hr h
 
 /-! ## The contexts the checker reaches -/
 
@@ -1243,7 +1198,7 @@ theorem consumptionsTied_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasA
 /-- **Every premise a context the checker reaches records loosely is a premise of a node at its
 slot**, under every solution of its equations (`ConsumptionsTied`), over a structural carrier
 without a table of variants and without a group, from a seed that keeps the conjunct, where no
-context the checker reaches applies a destructor (`Reached.noDestructor`) and the source table's
+context the checker reaches applies a destructor (`Reached.passes`) and the source table's
 leaves keep it.  It holds for any sources and criteria data: a source case records no premise
 loosely. -/
 theorem Reached.consumptionsTied {registry : GRuleRegistry Sig} [RegistryEvidence registry]
@@ -1251,13 +1206,13 @@ theorem Reached.consumptionsTied {registry : GRuleRegistry Sig} [RegistryEvidenc
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (hseed : ConsumptionsTied ctx₀) (hD : GraphTable D table)
     (ht : TableTied table)
-    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
+    (hsh : ∀ ctx, Reached registry D ctx₀ ctx → Passes ShapeTest.scope ctx)
     (h : Reached registry D ctx₀ ctx) : ConsumptionsTied ctx := by
   induction h with
   | seed => exact hseed
-  | step hr hd _ _ _ hcs hc ih =>
+  | step hr hd _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
       exact checkReductionFromR_tied registry hT hv hg
-        (D.withTable table) ht (hnd _ hr) ih hd hcs _ hc
+        (D.withTable table) ht (hsh _ hr) ih hd hcs _ hc
 
 end Tamalean.Core.Refutation.Search

@@ -1,5 +1,4 @@
 import Tamalean.Core.Search.Invariant.NodesOfRegistry
-import Tamalean.Core.Search.Invariant.WellFormed
 
 /-!
 # Every node covers its rule's parameters
@@ -647,12 +646,12 @@ end Checkers
 
 /-! ## Every reduction keeps the invariant -/
 
-/-- **Every node of a case of a reduction covers its rule's parameters**, from a well-formed
-context whose nodes do, over a carrier without a table of variants. -/
+/-- **Every node of a case of a reduction covers its rule's parameters**, from a context whose
+nodes do, over a carrier without a table of variants. -/
 theorem checkReductionFrom_takersCover (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hv : registry.theory.variants = [])
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
-    {cases : List (Supply × Ctx Sig)} (hctx : TakersCoverIn ctx) (_hwf : WellFormed ctx)
+    {cases : List (Supply × Ctx Sig)} (hctx : TakersCoverIn ctx)
     (h : checkReductionFrom registry next ctx r = some cases) :
     CasesTakersCover cases := by
   cases r with
@@ -700,7 +699,6 @@ theorem checkReductionFromR_takersCover (registry : GRuleRegistry Sig) [Registry
     (hv : registry.theory.variants = [])
     (D : CriteriaData Sig) {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hctx : TakersCoverIn ctx)
-    (hwf : WellFormed ctx)
     (h : checkReductionFromR registry D next ctx r = some cases) :
     CasesTakersCover cases := by
   cases r with
@@ -730,7 +728,7 @@ theorem checkReductionFromR_takersCover (registry : GRuleRegistry Sig) [Registry
           exact (tableSolveActionCases?_takersCover registry hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_takersCover registry hv hctx hwf h
+      exact checkReductionFrom_takersCover registry hv hctx h
 
 /-! ## The contexts the checker reaches -/
 
@@ -741,18 +739,15 @@ theorem Reached.takersCoverIn {registry : GRuleRegistry Sig} [RegistryEvidence r
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hv : registry.theory.variants = [])
     (hseed : TakersCoverIn ctx₀) (hD : GraphTable D table)
-    (hwf : ∀ ctx, Reached registry D ctx₀ ctx → WellFormed ctx)
     (h : Reached registry D ctx₀ ctx) : TakersCoverIn ctx := by
   induction h with
   | seed => exact hseed
-  | step hr _ _ _ _ hcs hc ih =>
+  | step _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
-      exact checkReductionFromR_takersCover registry hv (D.withTable table) ih
-        (hwf _ hr) hcs _ hc
+      exact checkReductionFromR_takersCover registry hv (D.withTable table) ih hcs _ hc
 
 /-- **Every node of a context the checker reaches covers its rule's parameters**, from a seed
-whose nodes do, over a carrier without a table of variants, whatever the source table, where every
-context the checker reaches is well formed (`Reached.wellFormed`).  Every case of a checked
+whose nodes do, over a carrier without a table of variants, whatever the source table.  Every case of a checked
 reduction keeps it (`checkReductionFromR_takersCover`): every node a reduction adds is the node of
 an instance of its rule, or a node of `fr` or `isend` at its one parameter; a substitution and a rewriting keep the length of a node's instance, and a renaming rebuilds the
 node as the node of an instance. -/
@@ -760,8 +755,7 @@ theorem Reached.takersCover {registry : GRuleRegistry Sig} [RegistryEvidence reg
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hv : registry.theory.variants = [])
     (hseed : TakersCoverIn ctx₀) (hD : GraphTable D table)
-    (hwf : ∀ ctx, Reached registry D ctx₀ ctx → WellFormed ctx)
     (h : Reached registry D ctx₀ ctx) : TakersCover ctx :=
-  (h.takersCoverIn hv hseed hD hwf).takersCover
+  (h.takersCoverIn hv hseed hD).takersCover
 
 end Tamalean.Core.Refutation.Search

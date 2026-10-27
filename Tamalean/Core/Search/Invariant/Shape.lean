@@ -37,8 +37,6 @@ variable {Sig : GProtocolSignature} {P : ShapeTest Sig}
 def SubstPasses (P : ShapeTest Sig) (θ : TermMetaId → Sig.GTermPattern) : Prop :=
   ∀ m, (θ m).passes P = true
 
-theorem SubstPasses.metaVar : SubstPasses P GTermPattern.metaVar := fun _ => rfl
-
 /-- **Substitution keeps the test** where the values it puts in pass: an application keeps its
 symbol and its number of arguments. -/
 theorem GTermPattern.passes_subst {θ : TermMetaId → Sig.GTermPattern} (hθ : SubstPasses P θ) :
@@ -323,19 +321,6 @@ theorem matchActionPat_passes {A₀ A : GActionPattern Sig} {σ σ' : Bindings S
          · cases h)
       | cases h
 
-theorem matchFactPat_passes {F₀ F : GFactPattern Sig} {σ σ' : Bindings Sig}
-    (h : matchFactPat F₀ F σ = some σ') (hF : F.passes P = true) (hσ : σ.Passes P) :
-    σ'.Passes P := by
-  cases F₀ <;> cases F <;> simp only [matchFactPat] at h <;>
-    first
-      | exact matchTermPat_passes h hF hσ
-      | (split at h
-         · simp only [GFactPattern.passes_ProtoFact, Bool.and_eq_true,
-             List.all_eq_true] at hF
-           exact matchTermPatList_passes h hF.2 hσ
-         · cases h)
-      | cases h
-
 end Tamalean.Core
 
 namespace Tamalean.Core.Refutation.Checker
@@ -502,12 +487,6 @@ theorem Passes.expand {ctx : Ctx Sig} (h : Passes P ctx) : Passes P ctx.expand :
   · exact h c hc
   · exact Node.record_passes (h _ hn) s c hc
   · rfl
-
-theorem Passes.sourceView {ctx : Ctx Sig} (h : Passes P ctx) : Passes P ctx.sourceView := by
-  unfold Ctx.sourceView
-  split
-  · exact passes_append.mpr ⟨h.expand, h.filter _⟩
-  · exact h
 
 theorem Constraint.passes_substitute (T : GTheory Sig) {x : TermMetaId} {t : Sig.GTermPattern}
     (ht : t.passes P = true) :
@@ -1184,8 +1163,6 @@ def shapeInv (P : ShapeTest Sig) : LocalInv Sig where
     | edge | chain => rfl
     | _ => cases h
 
-theorem holds_shapeInv {ctx : Ctx Sig} : (shapeInv P).Holds ctx ↔ Passes P ctx := Iff.rfl
-
 /-- **The leaves of a source table pass the test.**  An entry's case is one of them, renamed into
 the using context.  The empty table's do. -/
 def TablePasses (P : ShapeTest Sig) (table : List (SourceEntry Sig)) : Prop :=
@@ -1469,5 +1446,228 @@ theorem Reached.passes {registry : GRuleRegistry Sig} [RegistryEvidence registry
     (hg : registry.theory.groups = []) (hD : GraphTable D table) (ht : TablePasses P table)
     (hseed : Passes P ctx₀) (h : Reached registry D ctx₀ ctx) : Passes P ctx :=
   h.holds hv hg hD (shape_keeps registry hrules hdata ht) (shape_rewrites registry hdata) hseed
+
+/-! ## The tests of the scope
+
+The scope's checks of a seed and of a registry are the core tests (`Ctx.constructorOnlyB`,
+`Ctx.wellFormedB`, `Ctx.unprimedNamesB`, and the registry's): they give the theorem its
+hypotheses at the scope's tests.  Its conclusion gives back the core tests of no destructor and of
+arities, which the semantics reads. -/
+
+section Scope
+
+theorem _root_.Tamalean.Core.GTermPattern.passes_scope (p : Sig.GTermPattern) :
+    p.passes ShapeTest.scope =
+      (p.constructorOnly && (p.wellFormed && p.passes (.concrete GTerm.unprimed))) := by
+  simp only [ShapeTest.scope, GTermPattern.passes_inf, GTermPattern.passes_noDestructor,
+    GTermPattern.passes_wellFormed]
+
+theorem _root_.Tamalean.Core.GTermPattern.constructorOnly_of_scope {p : Sig.GTermPattern}
+    (h : p.passes ShapeTest.scope = true) : p.constructorOnly = true := by
+  rw [GTermPattern.passes_scope, Bool.and_eq_true] at h
+  exact h.1
+
+theorem _root_.Tamalean.Core.GTermPattern.wellFormed_of_scope {p : Sig.GTermPattern}
+    (h : p.passes ShapeTest.scope = true) : p.wellFormed = true := by
+  rw [GTermPattern.passes_scope, Bool.and_eq_true, Bool.and_eq_true] at h
+  exact h.2.1
+
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.passes_scope (c : Constraint Sig) :
+    c.passes ShapeTest.scope = (c.constructorOnly &&
+      (c.wellFormed && c.passes (.concrete GTerm.unprimed))) := by
+  simp only [ShapeTest.scope, Constraint.passes_inf, Constraint.passes_noDestructor,
+    Constraint.passes_wellFormed]
+
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.constructorOnly_of_scope
+    {c : Constraint Sig} (h : c.passes ShapeTest.scope = true) : c.constructorOnly = true := by
+  rw [Constraint.passes_scope, Bool.and_eq_true] at h
+  exact h.1
+
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.wellFormed_of_scope
+    {c : Constraint Sig} (h : c.passes ShapeTest.scope = true) : c.wellFormed = true := by
+  rw [Constraint.passes_scope, Bool.and_eq_true, Bool.and_eq_true] at h
+  exact h.2.1
+
+/-- **Every application of a context that passes the scope's tests is at its arity.** -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Passes.wellFormed {X : Ctx Sig}
+    (h : Passes ShapeTest.scope X) : ∀ c ∈ X, c.wellFormed = true :=
+  fun c hc => Constraint.wellFormed_of_scope (h c hc)
+
+/-- **A rewriting whose data pass the scope's tests rewrites a pattern that passes them into
+one that does.** -/
+theorem _root_.Tamalean.Core.Refutation.Reduction.normalize_scope {p q : Sig.GTermPattern}
+    (hpq : (Reduction.normalize p q).dataPasses ShapeTest.scope = true)
+    (hp : p.passes ShapeTest.scope = true) : q.passes ShapeTest.scope = true := by
+  simpa [Reduction.dataPasses, hp] using hpq
+
+/-- **A context that passes the scope's tests passes the test of destructors.** -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Passes.noDestructor {X : Ctx Sig}
+    (h : Passes ShapeTest.scope X) : Passes .noDestructor X := fun c hc =>
+  (Constraint.passes_noDestructor c).trans (Constraint.constructorOnly_of_scope (h c hc))
+
+/-- **The resolution of a pattern without destructors, in a context that passes the scope's
+tests, applies none**: the context's definitions apply none. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Passes.resolveN_constructorOnly (T : GTheory Sig)
+    {ctx : Ctx Sig} (h : Passes ShapeTest.scope ctx) (n : Nat) {p : Sig.GTermPattern}
+    (hp : p.constructorOnly = true) :
+    (Checker.resolveN (ctxDefs T ctx) n p).constructorOnly = true := by
+  have := h.noDestructor.resolveN T n (p := p) ((GTermPattern.passes_noDestructor p).trans hp)
+  rwa [GTermPattern.passes_noDestructor] at this
+
+/-- **An application that passes the scope's tests is at its symbol's arity.** -/
+theorem _root_.Tamalean.Core.GTermPattern.length_of_scope {f : Sig.FunSym}
+    {xs : List Sig.GTermPattern} (h : (GTermPattern.func f xs).passes ShapeTest.scope = true) :
+    xs.length = Sig.funArity f := by
+  have := GTermPattern.wellFormed_of_scope h
+  simp only [GTermPattern.wellFormed_func, Bool.and_eq_true, beq_iff_eq] at this
+  exact this.1
+
+/-- **A context that passes the scope's tests passes the test of arities.** -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Passes.wellFormedTest {X : Ctx Sig}
+    (h : Passes ShapeTest.scope X) : Passes .wellFormed X := fun c hc =>
+  (Constraint.passes_wellFormed c).trans (Constraint.wellFormed_of_scope (h c hc))
+
+/-- **The resolution of a well-formed pattern, in a context that passes the scope's tests, is
+well formed**: the context's definitions are. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Passes.resolveN_wellFormed (T : GTheory Sig)
+    {ctx : Ctx Sig} (h : Passes ShapeTest.scope ctx) (n : Nat) {p : Sig.GTermPattern}
+    (hp : p.wellFormed = true) : (Checker.resolveN (ctxDefs T ctx) n p).wellFormed = true := by
+  have := h.wellFormedTest.resolveN T n (p := p) ((GTermPattern.passes_wellFormed p).trans hp)
+  rwa [GTermPattern.passes_wellFormed] at this
+
+/-- **No public name of a context that passes the scope's tests has a prime**, as the test of
+the leaves `GTerm.unprimed` reads them. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Passes.unprimed {X : Ctx Sig}
+    (h : Passes ShapeTest.scope X) : Passes (.concrete GTerm.unprimed) X := fun c hc => by
+  have := h c hc
+  rw [Constraint.passes_scope, Bool.and_eq_true, Bool.and_eq_true] at this
+  exact this.2.2
+
+variable {test : Sig.GTerm → Bool}
+
+/-- **A formula passes a test of its leaves exactly where its term patterns do**
+(`SolvedForm.formulaArgs`), the patterns the scope's check of names reads. -/
+theorem NNFFormula.passes_concrete :
+    ∀ φ : NNFFormula Sig, φ.passes (.concrete test) =
+      (SolvedForm.formulaArgs φ).all (GTermPattern.passes (.concrete test))
+  | .tt | .ff => rfl
+  | .atom _ (.action A _) => by
+      cases A <;> simp [NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
+        SolvedForm.formulaArgs, SolvedForm.actionArgs]
+  | .atom _ (.mEq a b) => by
+      simp [NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes, SolvedForm.formulaArgs]
+  | .atom _ (.tLt _ _) | .atom _ (.tEq _ _) => rfl
+  | .and a b | .or a b => by
+      simp only [NNFFormula.passes, SolvedForm.formulaArgs, List.all_append,
+        NNFFormula.passes_concrete a, NNFFormula.passes_concrete b]
+  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => by
+      simp only [NNFFormula.passes, SolvedForm.formulaArgs, NNFFormula.passes_concrete b]
+
+theorem factArgs_passes_concrete {F : GFactPattern Sig} :
+    (SolvedForm.factArgs F).all (GTermPattern.passes (.concrete test)) =
+      F.passes (.concrete test) := by
+  cases F <;> simp [SolvedForm.factArgs]
+
+theorem actionArgs_passes_concrete {A : GActionPattern Sig} :
+    (SolvedForm.actionArgs A).all (GTermPattern.passes (.concrete test)) =
+      A.passes (.concrete test) := by
+  cases A <;> simp [SolvedForm.actionArgs]
+
+/-- **The patterns of a constraint the scope's check of names reads pass a test of the leaves**
+where the constraint does (`SolvedForm.constraintArgs`). -/
+theorem constraintArgs_passes_concrete {c : Constraint Sig}
+    (h : c.passes (.concrete test) = true) :
+    ∀ p ∈ SolvedForm.constraintArgs c, p.passes (.concrete test) = true := by
+  intro p hp
+  cases c with
+  | formula φ =>
+      have h' := (NNFFormula.passes_concrete φ).symm.trans h
+      exact List.all_eq_true.mp h' p hp
+  | frPremise n _ =>
+      simp only [SolvedForm.constraintArgs, List.mem_singleton] at hp
+      subst hp; exact h
+  | factInState F _ | premiseAt F _ | conclusionAt F _ =>
+      have h' := factArgs_passes_concrete.trans h
+      exact List.all_eq_true.mp h' p hp
+  | termCondition cond =>
+      cases cond <;>
+        (simp only [SolvedForm.constraintArgs, List.mem_singleton] at hp; subst hp; exact h)
+  | node _ n =>
+      simp only [SolvedForm.constraintArgs, List.mem_map] at hp
+      obtain ⟨m, -, rfl⟩ := hp
+      exact Node.σ_passes h m
+  | irreducible q | irreducibleAC q =>
+      simp only [SolvedForm.constraintArgs, List.mem_singleton] at hp
+      subst hp; exact h
+  | ruleAt _ _ | edge _ _ _ _ | chain _ _ _ _ => simp [SolvedForm.constraintArgs] at hp
+
+/-- **No public name of a context that passes the scope's tests has a prime**: it passes the
+scope's check of names (`Ctx.unprimedNamesB`). -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Passes.unprimedNamesB {X : Ctx Sig}
+    (h : Passes ShapeTest.scope X) : X.unprimedNamesB = true := by
+  unfold Ctx.unprimedNamesB
+  refine List.all_eq_true.mpr fun p hp => ?_
+  obtain ⟨c, hc, hp⟩ := List.mem_flatMap.mp hp
+  have hcs := h c hc
+  rw [Constraint.passes_scope, Bool.and_eq_true, Bool.and_eq_true] at hcs
+  exact constraintArgs_passes_concrete hcs.2.2 p hp
+
+/-- **A context of formulas and sort conditions that passes the scope's checks passes its tests**,
+as the scope asks of a seed and of a source table's goal (`Ctx.formulasAndSortsB`,
+`Ctx.constructorOnlyB`, `Ctx.wellFormedB`, `Ctx.unprimedNamesB`). -/
+theorem passes_scope_of_checks {X : Ctx Sig} (hf : X.formulasAndSortsB = true)
+    (hc : X.constructorOnlyB = true) (hw : X.wellFormedB = true)
+    (hn : X.unprimedNamesB = true) : Passes ShapeTest.scope X := by
+  intro c hcX
+  rw [Constraint.passes_scope, List.all_eq_true.mp hc c hcX, List.all_eq_true.mp hw c hcX,
+    Bool.true_and, Bool.true_and]
+  have hcf := List.all_eq_true.mp hf c hcX
+  unfold Ctx.unprimedNamesB at hn
+  have hp := fun p hp => List.all_eq_true.mp hn p (List.mem_flatMap.mpr ⟨c, hcX, hp⟩)
+  cases c with
+  | formula φ =>
+      show φ.passes _ = true
+      rw [NNFFormula.passes_concrete]
+      exact List.all_eq_true.mpr hp
+  | termCondition d =>
+      cases d <;> simpa [Constraint.passes, GTermCondition.passes, SolvedForm.constraintArgs]
+        using hp
+  | _ => simp [Constraint.isFormulaOrSort] at hcf
+
+/-- **Every rule of a registry of the scope passes its tests**: its facts, actions and side
+conditions apply no destructor (`GRuleRegistry.constructorOnlyB`,
+`GRuleRegistry.sidesConstructorOnlyB`); it is at its arities by its validity; no public name of
+its facts and actions has a prime (`GRuleRegistry.unprimedNamesB`), and its side conditions are
+sort conditions on variables (`GRuleRegistry.sidesOnVariablesB`). -/
+theorem rulesPass_scope {registry : GRuleRegistry Sig}
+    (hc : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true)
+    (hn : registry.unprimedNamesB = true) (hs : registry.sidesOnVariablesB = true) :
+    RulesPass ShapeTest.scope registry := by
+  intro lr hlr
+  simp only [ShapeTest.scope, GProtocolRule.passes_inf, GProtocolRule.passes_noDestructor,
+    GLawfulProtocolRule.passes_wellFormed, Bool.true_and, Bool.and_eq_true]
+  refine ⟨⟨List.all_eq_true.mp hc.1 lr hlr, List.all_eq_true.mp hc.2 lr hlr⟩, ?_⟩
+  unfold GRuleRegistry.unprimedNamesB at hn
+  have hargs : ∀ p ∈ SolvedForm.ruleArgs lr, p.passes (.concrete GTerm.unprimed) = true :=
+    fun p hp => List.all_eq_true.mp hn p (List.mem_flatMap.mpr ⟨lr, hlr, hp⟩)
+  simp only [SolvedForm.ruleArgs, List.mem_append, List.mem_flatMap] at hargs
+  refine GProtocolRule.passes_iff.mpr ⟨fun F hF => ?_, fun A hA => ?_, fun F hF => ?_,
+    fun c hc' => ?_⟩
+  · rw [← factArgs_passes_concrete]
+    exact List.all_eq_true.mpr fun p hp => hargs p (.inl (.inl ⟨F, hF, hp⟩))
+  · rw [← actionArgs_passes_concrete]
+    exact List.all_eq_true.mpr fun p hp => hargs p (.inl (.inr ⟨A, hA, hp⟩))
+  · rw [← factArgs_passes_concrete]
+    exact List.all_eq_true.mpr fun p hp => hargs p (.inr ⟨F, hF, hp⟩)
+  · have : c.onVariable = true := by
+      simp only [GRuleRegistry.sidesOnVariablesB, List.all_eq_true] at hs
+      exact hs lr hlr c hc'
+    cases c with
+    | isFresh t | isConst t =>
+        cases t with
+        | metaVar _ => rfl
+        | fresh _ | const _ | func _ _ => simp [GTermCondition.onVariable] at this
+
+end Scope
 
 end Tamalean.Core.Refutation.Search

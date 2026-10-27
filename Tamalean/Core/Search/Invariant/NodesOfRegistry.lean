@@ -649,12 +649,11 @@ theorem tableSolveActionCases?_nodesIn (registry : GRuleRegistry Sig)
 /-! ## Every reduction keeps the nodes of the registry's rules -/
 
 /-- **Every node of a case of a reduction is of a rule of the registry**, from a context whose
-nodes are and that applies no destructor, on a registry with the attacker's rules, over a
-carrier without a table of variants. -/
+nodes are, on a registry with the attacker's rules, over a carrier without a table of variants. -/
 theorem checkReductionFrom_nodesIn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (ha : AttackerRulesIn registry) (hv : registry.theory.variants = [])
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
-    {cases : List (Supply × Ctx Sig)} (_hnd : NoDestructor ctx) (hctx : NodesIn registry ctx)
+    {cases : List (Supply × Ctx Sig)} (hctx : NodesIn registry ctx)
     (h : checkReductionFrom registry next ctx r = some cases) :
     CasesNodesIn registry cases := by
   cases r with
@@ -702,9 +701,8 @@ theorem checkReductionFromR_nodesIn (registry : GRuleRegistry Sig) [RegistryEvid
     (ha : AttackerRulesIn registry) (hv : registry.theory.variants = [])
     (D : CriteriaData Sig)
     (ht : TableNodesOfRegistry registry D.table) {next : Supply} {ctx : Ctx Sig}
-    {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx)
-    (hctx : NodesIn registry ctx)
-        (h : checkReductionFromR registry D next ctx r = some cases) :
+    {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hctx : NodesIn registry ctx)
+    (h : checkReductionFromR registry D next ctx r = some cases) :
     CasesNodesIn registry cases := by
   cases r with
   | kuImplicit t j =>
@@ -733,7 +731,7 @@ theorem checkReductionFromR_nodesIn (registry : GRuleRegistry Sig) [RegistryEvid
           exact (tableSolveActionCases?_nodesIn registry ht hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_nodesIn registry ha hv hnd hctx h
+      exact checkReductionFrom_nodesIn registry ha hv hctx h
 
 /-! ## The contexts the checker reaches -/
 
@@ -745,27 +743,24 @@ theorem Reached.nodesIn {registry : GRuleRegistry Sig} [RegistryEvidence registr
     (ha : registry.attackerRulesB = true) (hv : registry.theory.variants = [])
     (hseed : NodesIn registry ctx₀) (hD : GraphTable D table)
     (ht : TableNodesOfRegistry registry table)
-    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
     (h : Reached registry D ctx₀ ctx) : NodesIn registry ctx := by
   induction h with
   | seed => exact hseed
-  | step hr _ _ _ _ hcs hc ih =>
+  | step _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
       exact checkReductionFromR_nodesIn registry (AttackerRulesIn.of_attackerRulesB ha) hv
-        (D.withTable table) ht (hnd _ hr) ih hcs _ hc
+        (D.withTable table) ht ih hcs _ hc
 
 /-- **Every node of a context the checker reaches is of a rule of the registry**, from a seed
 whose nodes are and a source table whose leaves' nodes are, on a registry with the attacker's
-rules, over a carrier without a table of variants, given that no context the checker reaches applies a destructor
-(`Reached.noDestructor`).  Every case of a checked reduction keeps the nodes of the registry's
+rules, over a carrier without a table of variants.  Every case of a checked reduction keeps the nodes of the registry's
 rules (`checkReductionFromR_nodesIn`). -/
 theorem Reached.nodesOfRegistry {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (ha : registry.attackerRulesB = true) (hv : registry.theory.variants = [])
     (hseed : NodesIn registry ctx₀) (hD : GraphTable D table)
     (ht : TableNodesOfRegistry registry table)
-    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
     (h : Reached registry D ctx₀ ctx) : NodesOfRegistry registry ctx :=
-  (h.nodesIn ha hv hseed hD ht hnd).nodesOfRegistry
+  (h.nodesIn ha hv hseed hD ht).nodesOfRegistry
 
 end Tamalean.Core.Refutation.Search

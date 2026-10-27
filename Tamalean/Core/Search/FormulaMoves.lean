@@ -450,7 +450,8 @@ theorem dataChecked_instantiate (φ : NNFFormula Sig) (σ : Bindings Sig)
     (ρ : List (TimeMetaId × TimeMetaId)) :
     (Reduction.instantiate φ σ ρ).dataChecked =
       σ.all fun b => b.2.constructorOnly && b.2.wellFormed := by
-  simp only [Reduction.dataChecked, Reduction.dataConstructorOnly, Reduction.dataWellFormed]
+  simp only [Reduction.dataChecked, Reduction.dataPasses, GTermPattern.passes_noDestructor,
+    GTermPattern.passes_wellFormed]
   induction σ with
   | nil => rfl
   | cons b σ ih =>

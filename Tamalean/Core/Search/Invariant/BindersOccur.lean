@@ -410,9 +410,9 @@ def CasesBinders (cases : List (Supply × Ctx Sig)) : Prop :=
 theorem AddsBinders.cases {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)}
     (h : AddsBinders ctx cases) (hctx : BindersIn ctx) : CasesBinders cases :=
   fun c hc => by
-    obtain ⟨X, hX, hnd⟩ := h c hc
+    obtain ⟨X, hX, hsh⟩ := h c hc
     rw [hX]
-    exact bindersIn_append.mpr ⟨hnd, hctx⟩
+    exact bindersIn_append.mpr ⟨hsh, hctx⟩
 
 section Checkers
 
@@ -786,8 +786,8 @@ theorem solveFor_binders {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.GTer
   · cases h
 
 theorem normalize_binders (hT : registry.theory.constructorStructural = true)
-    (hnd : NoDestructor ctx) (hctx : BindersIn ctx) {p q : Sig.GTermPattern}
-    (hpq : (Reduction.normalize p q).dataConstructorOnly = true)
+    (hsh : Passes ShapeTest.scope ctx) (hctx : BindersIn ctx) {p q : Sig.GTermPattern}
+    (hpq : (Reduction.normalize p q).dataPasses ShapeTest.scope = true)
     (h : checkNormalizeReduction registry next ctx p q = some cases) : CasesBinders cases := by
   unfold checkNormalizeReduction at h
   dsimp only at h
@@ -802,11 +802,11 @@ theorem normalize_binders (hT : registry.theory.constructorStructural = true)
     cases d with
     | formula φ =>
         show (replaceFormula p q φ).bindersOccur = true
-        cases hp : p.constructorOnly
-        · rw [replaceFormula_of_constructorOnly hp φ (hnd _ hd)]
+        cases hp' : p.passes ShapeTest.scope
+        · rw [replaceFormula_of_passes hp' φ (hsh _ hd)]
           exact hg
-        · have hq : q.constructorOnly = true := by
-            simpa [Reduction.dataConstructorOnly, hp] using hpq
+        · have hp := GTermPattern.constructorOnly_of_scope hp'
+          have hq := GTermPattern.constructorOnly_of_scope (Reduction.normalize_scope hpq hp')
           rw [← (sim_replaceFormula (metas_iff_of_openEq hT hp hq hc.2) [] []
             φ).bindersOccur_eq]
           exact hg
@@ -861,8 +861,8 @@ table of variants. -/
 theorem checkReductionFrom_binders (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
-    {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx) (hctx : BindersIn ctx)
-    (hr : r.dataConstructorOnly = true)
+    {cases : List (Supply × Ctx Sig)} (hsh : Passes ShapeTest.scope ctx) (hctx : BindersIn ctx)
+    (hr : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFrom registry next ctx r = some cases) : CasesBinders cases := by
   cases r with
   | substitute x t => exact substitute_binders registry hctx h
@@ -879,7 +879,7 @@ theorem checkReductionFrom_binders (registry : GRuleRegistry Sig) [RegistryEvide
       have h' : checkVariantsReduction registry next ctx l r = some cases := h
       rw [variants_eq_none registry hv] at h'
       cases h'
-  | normalize p q => exact normalize_binders registry hT hnd hctx hr h
+  | normalize p q => exact normalize_binders registry hT hsh hctx hr h
   | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
   | constructionNormal _ => cases h
   | freshUnique n => exact (freshUnique_binders registry h).cases hctx
@@ -908,7 +908,7 @@ theorem checkReductionFromR_binders (registry : GRuleRegistry Sig) [RegistryEvid
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (D : CriteriaData Sig) (ht : TableBinders D.table)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (hnd : NoDestructor ctx) (hctx : BindersIn ctx) (hr : r.dataConstructorOnly = true)
+    (hsh : Passes ShapeTest.scope ctx) (hctx : BindersIn ctx) (hr : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFromR registry D next ctx r = some cases) :
     CasesBinders cases := by
   cases r with
@@ -938,7 +938,7 @@ theorem checkReductionFromR_binders (registry : GRuleRegistry Sig) [RegistryEvid
           exact (tableSolveActionCases?_binders registry ht hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_binders registry hT hv hnd hctx hr h
+      exact checkReductionFrom_binders registry hT hv hsh hctx hr h
 
 /-! ## The reductions that keep the context -/
 
@@ -1021,19 +1021,19 @@ theorem checkReductionFromR_adds (registry : GRuleRegistry Sig) [RegistryEvidenc
 /-- **Every binder of a context the checker reaches occurs in its body**, over a structural
 carrier without a table of variants, from a seed whose binders occur and a source table whose
 leaves' binders occur, given that no context the checker reaches applies a destructor
-(`Reached.noDestructor`). -/
+(`Reached.passes`). -/
 theorem Reached.bindersOccur {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hseed : ctx₀.bindersOccurB = true) (hD : GraphTable D table)
     (ht : TableBinders table)
-    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
+    (hsh : ∀ ctx, Reached registry D ctx₀ ctx → Passes ShapeTest.scope ctx)
     (h : Reached registry D ctx₀ ctx) : BindersIn ctx := by
   induction h with
   | seed => exact bindersIn_iff.mpr hseed
-  | step hr hd _ _ _ hcs hc ih =>
+  | step hr hd _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
       exact checkReductionFromR_binders registry hT hv
-        (D.withTable table) ht (hnd _ hr) ih hd hcs _ hc
+        (D.withTable table) ht (hsh _ hr) ih hd hcs _ hc
 
 end Tamalean.Core.Refutation.Search

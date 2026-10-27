@@ -1,16 +1,18 @@
 import Tamalean.Core.Search.QuietSlots
-import Tamalean.Core.Search.Invariant.AllConcrete
+import Tamalean.Core.Search.Invariant.Shape
 
 /-!
-# The search's moves keep a test on concrete terms where the context does
+# The search's moves supply no name with a prime where the context has none
 
-The contexts the checker reaches (`Reached`) follow only the reductions whose data pass the tests
-on concrete terms in use (`Reduction.dataAllConcrete`): the bindings of an instance and the
-target of a rewriting.  This module shows that every move the search takes meets a test at a
-context that passes it and applies no destructor, over a structural carrier
-(`dac_of_mem_acceptedMoves`), whatever the test, so that the leaves the search reaches are
-contexts the checker reaches (`SearchReachable.reached`, which takes this for the test in use as
-`SearchNamesUnprimed`, from `SearchNames.lean`).
+The contexts the checker reaches (`Reached`) follow only the reductions whose data pass the shape
+tests of the scope (`Reduction.dataPasses`, `ShapeTest.scope`), among them that no public name
+has a prime: a test of the leaves (`ShapeTest.concrete GTerm.unprimed`).  The search's filter asks
+the other two of the bindings of an instance and the target of a rewriting (`acceptedMoves`), not
+this one.  This module shows that every move the search takes passes a test of the leaves at a
+context that passes it and the scope's tests, over a structural carrier
+(`dac_of_mem_acceptedMoves`), whatever the test of the leaves, so that the leaves the search
+reaches are contexts the checker reaches (`SearchReachable.reached`, which takes this for names
+as `SearchNamesUnprimed`, proved in `Completeness.lean` from the scope).
 The search builds its data from the context: the saturation binds a guard's variables to parts of
 the context's observations and facts, after its definitions too (`dac_of_saturationMove?`), and
 the rewriting of a term into its normal form proposes nothing on a context without destructors
@@ -41,27 +43,28 @@ theorem formula_mem_of_mem_formulaList {ctx : Ctx Sig} {φ : NNFFormula Sig}
 
 /-- The resolution of an action that passes the test passes it, under definitions that pass the
 test. -/
-theorem resolveAct_allConcrete {defs : List (TermMetaId × Sig.GTermPattern)}
-    (hdefs : DefsAllConcrete test defs) (n : Nat) {A : GActionPattern Sig}
-    (hA : A.allConcrete test = true) : (resolveAct defs n A).allConcrete test = true := by
+theorem resolveAct_concrete {defs : List (TermMetaId × Sig.GTermPattern)}
+    (hdefs : DefsPasses (.concrete test) defs) (n : Nat) {A : GActionPattern Sig}
+    (hA : A.passes (.concrete test) = true) :
+    (resolveAct defs n A).passes (.concrete test) = true := by
   cases A with
   | Fresh a | K a | KU a => exact hdefs.resolveN n a hA
   | ProtoAction x as =>
-      simp only [resolveAct, GActionPattern.allConcrete_ProtoAction, List.all_eq_true,
-        List.mem_map] at hA ⊢
+      simp only [resolveAct, GActionPattern.passes_ProtoAction, ShapeTest.concrete_action,
+        Bool.true_and, List.all_eq_true, List.mem_map] at hA ⊢
       rintro _ ⟨a, ha, rfl⟩
       exact hdefs.resolveN n a (hA a ha)
 
 /-- **What a guard can match passes the test**, where the context and its definitions do: an
 observation of the context, or the same after the definitions. -/
-theorem reuseObs_allConcrete {rc : Ctx Sig} {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat}
-    (hrc : AllConcrete test (readCtx rc)) (hdefs : DefsAllConcrete test defs)
+theorem reuseObs_concrete {rc : Ctx Sig} {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat}
+    (hrc : Passes (.concrete test) (readCtx rc)) (hdefs : DefsPasses (.concrete test) defs)
     {o : GActionPattern Sig × TimeMetaId × Bool} (h : o ∈ reuseObs rc defs n) :
-    o.1.allConcrete test = true := by
+    o.1.passes (.concrete test) = true := by
   unfold reuseObs at h
   dsimp only at h
   obtain ⟨⟨A, s⟩, hAs, ho⟩ := List.mem_flatMap.mp h
-  have hA : A.allConcrete test = true := by
+  have hA : A.passes (.concrete test) = true := by
     obtain ⟨c, hc, hcs⟩ := List.mem_filterMap.mp hAs
     split at hcs
     · cases hcs; exact hrc _ hc
@@ -72,20 +75,20 @@ theorem reuseObs_allConcrete {rc : Ctx Sig} {defs : List (TermMetaId × Sig.GTer
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
     rcases ho with rfl | rfl
     · exact hA
-    · exact resolveAct_allConcrete hdefs n hA
+    · exact resolveAct_concrete hdefs n hA
 
 /-- **The matching of action guards binds patterns that pass the test**, from bindings that do,
 against observations that do and are matched syntactically only. -/
-theorem findGuardMatch_allConcrete {α : Type}
+theorem findGuardMatch_concrete {α : Type}
     {obs : List (GActionPattern Sig × TimeMetaId × Option (Thunk (GActionPattern Sig)))}
     {modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig)}
     {same : Bindings Sig → Bindings Sig → Bool}
     {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → Option α}
-    {a : α} (hobs : ∀ o ∈ obs, o.1.allConcrete test = true ∧ o.2.2 = none) :
+    {a : α} (hobs : ∀ o ∈ obs, o.1.passes (.concrete test) = true ∧ o.2.2 = none) :
     ∀ (gs : List (GActionPattern Sig × TimeMetaId)) (σ : Bindings Sig)
       (ρ : List (TimeMetaId × TimeMetaId)),
-      σ.AllConcrete test → findGuardMatch obs modE same p gs σ ρ = some a →
-      ∃ σ' ρ', p σ' ρ' = some a ∧ σ'.AllConcrete test
+      σ.Passes (.concrete test) → findGuardMatch obs modE same p gs σ ρ = some a →
+      ∃ σ' ρ', p σ' ρ' = some a ∧ σ'.Passes (.concrete test)
   | [], σ, ρ, hσ, h => ⟨σ, ρ, by simpa [findGuardMatch] using h, hσ⟩
   | (G, i) :: gs, σ, ρ, hσ, h => by
       simp only [findGuardMatch] at h
@@ -98,29 +101,29 @@ theorem findGuardMatch_allConcrete {α : Type}
         · rename_i b hb
           cases h
           obtain ⟨σ₁, hσ₁, hσ'⟩ := Option.bind_eq_some_iff.mp hb
-          exact findGuardMatch_allConcrete hobs gs _ _ (matchActionPat_allConcreteB hσ₁ hA hσ) hσ'
+          exact findGuardMatch_concrete hobs gs _ _ (matchActionPat_passes hσ₁ hA hσ) hσ'
         · subst hAn
           simp at h
 
 /-- **The matcher at an equation guard binds patterns that pass the test**, syntactically, from
 bindings that do, for a guard and definitions that do: it matches a side against the other's
 value, as it stands or after the definitions. -/
-theorem matchEqGuard_allConcrete {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
-    {defs : List (TermMetaId × Sig.GTermPattern)} (hdefs : DefsAllConcrete test defs) {n : Nat}
+theorem matchEqGuard_concrete {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
+    {defs : List (TermMetaId × Sig.GTermPattern)} (hdefs : DefsPasses (.concrete test) defs) {n : Nat}
     {xs : List TermMetaId} {is : List TimeMetaId} {capped : Bool} {e : FormulaAtom Sig}
     {σ : Bindings Sig} {ρ : List (TimeMetaId × TimeMetaId)}
     {bs : List (Bindings Sig × List (TimeMetaId × TimeMetaId))}
-    (he : e.toTrace.allConcrete test = true) (hσ : σ.AllConcrete test)
+    (he : e.toTrace.passes (.concrete test) = true) (hσ : σ.Passes (.concrete test))
     (h : matchEqGuard T acs false defs n xs is capped σ ρ e = some bs) :
-    ∀ b ∈ bs, b.1.AllConcrete test := by
+    ∀ b ∈ bs, b.1.Passes (.concrete test) := by
   cases e with
   | mEq s t =>
-      simp only [FormulaAtom.toTrace, TraceFormula.allConcrete, Bool.and_eq_true] at he
-      have hq : ∀ (fixed : Sig.GTermPattern), fixed.allConcrete test = true →
-          (fixed.subst σ.toSubst).allConcrete test = true ∧
-            (resolveN defs n (fixed.subst σ.toSubst)).allConcrete test = true := fun fixed hf =>
-        ⟨GTermPattern.allConcrete_subst hσ.toSubst _ hf,
-          hdefs.resolveN n _ (GTermPattern.allConcrete_subst hσ.toSubst _ hf)⟩
+      simp only [FormulaAtom.toTrace, TraceFormula.passes, Bool.and_eq_true] at he
+      have hq : ∀ (fixed : Sig.GTermPattern), fixed.passes (.concrete test) = true →
+          (fixed.subst σ.toSubst).passes (.concrete test) = true ∧
+            (resolveN defs n (fixed.subst σ.toSubst)).passes (.concrete test) = true := fun fixed hf =>
+        ⟨GTermPattern.passes_subst hσ.toSubst _ hf,
+          hdefs.resolveN n _ (GTermPattern.passes_subst hσ.toSubst _ hf)⟩
       simp only [matchEqGuard] at h
       split at h
       · cases h
@@ -134,11 +137,11 @@ theorem matchEqGuard_allConcrete {T : GTheory Sig} {acs : Thunk (List Sig.FunSym
             List.mem_append, Option.mem_toList] at hσ₁
           split at hσ₁
           · rcases hσ₁ with hσ₁ | hσ₁
-            · exact matchTermPat_allConcrete hσ₁ (hq t he.2).1 hσ
-            · exact matchTermPat_allConcrete hσ₁ (hq t he.2).2 hσ
+            · exact matchTermPat_passes hσ₁ (hq t he.2).1 hσ
+            · exact matchTermPat_passes hσ₁ (hq t he.2).2 hσ
           · rcases hσ₁ with hσ₁ | hσ₁
-            · exact matchTermPat_allConcrete hσ₁ (hq s he.1).1 hσ
-            · exact matchTermPat_allConcrete hσ₁ (hq s he.1).2 hσ
+            · exact matchTermPat_passes hσ₁ (hq s he.1).1 hσ
+            · exact matchTermPat_passes hσ₁ (hq s he.1).2 hσ
   | tEq i j =>
       simp only [matchEqGuard] at h
       split at h
@@ -157,34 +160,34 @@ theorem matchEqGuard_allConcrete {T : GTheory Sig} {acs : Thunk (List Sig.FunSym
       simpa using hσ
 
 /-- **The matching of equation guards binds patterns that pass the test**, syntactically, from
-bindings that do, for equations and definitions that do (`matchEqGuard_allConcrete`, at every
+bindings that do, for equations and definitions that do (`matchEqGuard_concrete`, at every
 guard the passes read, `matchEqGuards_inv`). -/
-theorem matchEqGuards_allConcrete {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
-    {defs : List (TermMetaId × Sig.GTermPattern)} (hdefs : DefsAllConcrete test defs) {n : Nat}
+theorem matchEqGuards_concrete {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
+    {defs : List (TermMetaId × Sig.GTermPattern)} (hdefs : DefsPasses (.concrete test) defs) {n : Nat}
     {xs : List TermMetaId} {is : List TimeMetaId} {capped : Bool} :
     ∀ (es : List (FormulaAtom Sig)) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)),
-      σ.AllConcrete test → (∀ a ∈ es, a.toTrace.allConcrete test = true) →
+      σ.Passes (.concrete test) → (∀ a ∈ es, a.toTrace.passes (.concrete test) = true) →
       ∀ σ' ρ', (σ', ρ') ∈ matchEqGuards T acs false defs n xs is capped es σ ρ →
-        σ'.AllConcrete test :=
+        σ'.Passes (.concrete test) :=
   fun es σ ρ hσ hes σ' ρ' h =>
-    matchEqGuards_inv (E := fun a => a.toTrace.allConcrete test = true)
-      (I := fun σ _ => σ.AllConcrete test)
-      (fun _ _ _ _ he hσ hm => matchEqGuard_allConcrete hdefs he hσ hm) es σ ρ hes hσ (σ', ρ') h
+    matchEqGuards_inv (E := fun a => a.toTrace.passes (.concrete test) = true)
+      (I := fun σ _ => σ.Passes (.concrete test))
+      (fun _ _ _ _ he hσ hm => matchEqGuard_concrete hdefs he hσ hm) es σ ρ hes hσ (σ', ρ') h
 
 /-- **The equation guards of a guarded universal pass the test** where the formula does: they are
 negated equations among the disjuncts of its body. -/
-theorem guardedOf_eqs_allConcrete {φ : NNFFormula Sig} {g : Guarded Sig}
-    (h : guardedOf φ = some g) (hφ : φ.allConcrete test = true) :
-    ∀ a ∈ g.eqs, a.toTrace.allConcrete test = true := by
+theorem guardedOf_eqs_concrete {φ : NNFFormula Sig} {g : Guarded Sig}
+    (h : guardedOf φ = some g) (hφ : φ.passes (.concrete test) = true) :
+    ∀ a ∈ g.eqs, a.toTrace.passes (.concrete test) = true := by
   unfold guardedOf at h
   generalize hp : φ.peelAll = pa at h
   obtain ⟨xs, is, body⟩ := pa
   dsimp only at h
-  have hbody : body.allConcrete test = true := by
+  have hbody : body.passes (.concrete test) = true := by
     have : body = (φ.peelAllAux [] []).2.2 := by
       simp only [NNFFormula.peelAll] at hp; rw [hp]
     rw [this]
-    exact allConcrete_peelAllAux φ [] [] hφ
+    exact passes_peelAllAux φ [] [] hφ
   simp only [Option.ite_none_left_eq_some, Option.ite_none_right_eq_some] at h
   obtain ⟨-, -, -, h⟩ := h
   have hg := (Option.some.inj h).symm
@@ -192,10 +195,10 @@ theorem guardedOf_eqs_allConcrete {φ : NNFFormula Sig} {g : Guarded Sig}
   intro a ha
   rcases List.mem_append.mp ha with ha | ha
   · obtain ⟨d, hd, hda⟩ := List.mem_filterMap.mp ha
-    have := allConcrete_of_mem_disjuncts body hbody d (mem_disjuncts_of_split (.inl hd))
+    have := passes_of_mem_disjuncts body hbody d (mem_disjuncts_of_split (.inl hd))
     rwa [negEqAtom?_some hda] at this
   · obtain ⟨d, hd, hda⟩ := List.mem_filterMap.mp (mem_bindingEqs ha)
-    have := allConcrete_of_mem_disjuncts body hbody d (mem_disjuncts_of_split (.inr hd))
+    have := passes_of_mem_disjuncts body hbody d (mem_disjuncts_of_split (.inr hd))
     rwa [negEqAtom?_some hda] at this
 
 /-! ## The rewriting -/
@@ -250,7 +253,9 @@ theorem constructorOnly_of_mem_constraintPatterns {c : Constraint Sig}
           | exact List.all_eq_true.mp hc _ hp
   | node s n =>
       simp only [constraintPatterns] at hp
-      exact List.all_eq_true.mp (Node.constructorOnly_iff.mp hc).2 p hp
+      simp only [Constraint.constructorOnly, Node.constructorOnly, Bool.and_eq_true,
+        List.all_eq_true] at hc
+      exact hc.2 p hp
   | irreducible _ | irreducibleAC _ | ruleAt _ _ | edge _ _ _ _ | chain _ _ _ _ =>
       simp [constraintPatterns] at hp
 
@@ -274,30 +279,31 @@ theorem redexes_flatMap_nil {T : GTheory Sig} (hT : T.constructorStructural = tr
   rw [List.flatMap_eq_nil_iff.mpr fun p hp => redexes_eq_nil hT p (h p (List.mem_eraseDups.mp hp))]
   rfl
 
-theorem constructorOnly_of_mem_flatMap_constraintPatterns {ctx : Ctx Sig} (hd : NoDestructor ctx)
+theorem constructorOnly_of_mem_flatMap_constraintPatterns {ctx : Ctx Sig}
+    (hd : Passes ShapeTest.scope ctx)
     {p : Sig.GTermPattern} (hp : p ∈ ctx.flatMap constraintPatterns) :
     p.constructorOnly = true := by
   obtain ⟨c, hc, hp⟩ := List.mem_flatMap.mp hp
-  exact constructorOnly_of_mem_constraintPatterns (hd c hc) hp
+  exact constructorOnly_of_mem_constraintPatterns (Constraint.constructorOnly_of_scope (hd c hc)) hp
 
 /-! ## The other generators -/
 
 /-- A reduction other than an instance and a rewriting supplies no data of its own. -/
 theorem dac_of_ne {r : Reduction Sig} (hi : ∀ φ σ ρ, r ≠ .instantiate φ σ ρ)
-    (hn : ∀ p q, r ≠ .normalize p q) : r.dataAllConcrete test = true := by
+    (hn : ∀ p q, r ≠ .normalize p q) : r.dataPasses (.concrete test) = true := by
   cases r <;> first | rfl | exact absurd rfl (hi _ _ _) | exact absurd rfl (hn _ _)
 
 /-- A move of a `filterMap` whose function yields only moves that supply no data. -/
 theorem dac_of_mem_filterMap {α : Type} {f : α → Option (Reduction Sig)} {l : List α}
-    {r : Reduction Sig} (hf : ∀ a r, f a = some r → r.dataAllConcrete test = true)
-    (h : r ∈ l.filterMap f) : r.dataAllConcrete test = true := by
+    {r : Reduction Sig} (hf : ∀ a r, f a = some r → r.dataPasses (.concrete test) = true)
+    (h : r ∈ l.filterMap f) : r.dataPasses (.concrete test) = true := by
   obtain ⟨a, -, ha⟩ := List.mem_filterMap.mp h
   exact hf a r ha
 
 /-- The substitution supplies no data of its own. -/
 theorem dac_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : substitutionMove? registry D ctx next = some m) : m.1.dataAllConcrete test = true := by
+    (h : substitutionMove? registry D ctx next = some m) : m.1.dataPasses (.concrete test) = true := by
   unfold substitutionMove? at h
   split at h
   · cases h
@@ -321,7 +327,7 @@ every pattern of such a context is a normal form, open or concrete
 (`normTerm_eq_of_constructorOnly`), so none is a subterm to rewrite (`redexes`). -/
 theorem normalizationMove?_eq_none {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (hT : registry.theory.constructorStructural = true)
-    (hd : NoDestructor ctx) : normalizationMove? registry ctx memo next = none := by
+    (hd : Passes ShapeTest.scope ctx) : normalizationMove? registry ctx memo next = none := by
   unfold normalizationMove?
   simp only
   split
@@ -334,15 +340,15 @@ theorem normalizationMove?_eq_none {registry : GRuleRegistry Sig} {ctx : Ctx Sig
 structural carrier: it takes none there (`normalizationMove?_eq_none`). -/
 theorem dac_of_normalizationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (hT : registry.theory.constructorStructural = true) (hd : NoDestructor ctx)
-    (h : normalizationMove? registry ctx memo next = some m) : m.1.dataAllConcrete test = true := by
+    (hT : registry.theory.constructorStructural = true) (hd : Passes ShapeTest.scope ctx)
+    (h : normalizationMove? registry ctx memo next = some m) : m.1.dataPasses (.concrete test) = true := by
   rw [normalizationMove?_eq_none hT hd] at h
   cases h
 
 /-- The collisions supply no data of their own. -/
 theorem dac_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {next : Supply} {b : Bool} {r : Reduction Sig} (h : r ∈ collisionMoves registry ctx next b) :
-    r.dataAllConcrete test = true := by
+    r.dataPasses (.concrete test) = true := by
   unfold collisionMoves at h
   dsimp only at h
   simp only [List.mem_append] at h
@@ -390,11 +396,11 @@ theorem dac_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 /-- The merges, the orderings and the eager splits supply no data of their own. -/
 theorem dac_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {r : Reduction Sig} (h : r ∈ eagerMoves registry D ctx) :
-    r.dataAllConcrete test = true := by
+    r.dataPasses (.concrete test) = true := by
   have hfm : ∀ {α : Type} {f : α → Option (Reduction Sig)} {l : List α},
       (∀ a r, f a = some r → ∀ φ σ ρ, r ≠ .instantiate φ σ ρ) →
       (∀ a r, f a = some r → ∀ p q, r ≠ .normalize p q) →
-      r ∈ l.filterMap f → r.dataAllConcrete test = true := fun hi hn h => by
+      r ∈ l.filterMap f → r.dataPasses (.concrete test) = true := fun hi hn h => by
     obtain ⟨a, -, ha⟩ := List.mem_filterMap.mp h
     exact dac_of_ne (hi a r ha) (hn a r ha)
   unfold eagerMoves at h
@@ -428,7 +434,7 @@ theorem dac_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
 
 /-- The moves on the goal's equations supply no data of their own. -/
 theorem dac_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {r : Reduction Sig} (h : r ∈ equationMoves registry ctx) : r.dataAllConcrete test = true := by
+    {r : Reduction Sig} (h : r ∈ equationMoves registry ctx) : r.dataPasses (.concrete test) = true := by
   unfold equationMoves at h
   dsimp only at h
   split at h
@@ -450,18 +456,18 @@ theorem dac_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 /-- **The instance the saturation proposes binds patterns that pass the test, where the context
 passes the test**, over a structural carrier: the guards are matched syntactically against
 observations of the context, after its definitions too, and against the `KU` and `K` of facts in its
-states, which pass the test (`reuseObs_allConcrete`), from bindings of the guards' free variables to
-their values under the definitions, which pass the test (`findGuardMatch_allConcrete`); the equation
+states, which pass the test (`reuseObs_concrete`), from bindings of the guards' free variables to
+their values under the definitions, which pass the test (`findGuardMatch_concrete`); the equation
 guards are matched against the value of their other side, which passes the test
-(`matchEqGuards_allConcrete`, `guardedOf_eqs_allConcrete`).  The logging of a `KU` and the sending
+(`matchEqGuards_concrete`, `guardedOf_eqs_concrete`).  The logging of a `KU` and the sending
 of an `In` supply no data. -/
 theorem dac_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
-    (hT : registry.theory.constructorStructural = true) (hn : AllConcrete test ctx)
+    (hT : registry.theory.constructorStructural = true) (hn : Passes (.concrete test) ctx)
     (h : saturationMove? registry ctx memo chainBound next capped = some r) :
-    r.dataAllConcrete test = true := by
-  have hrc : AllConcrete test (readCtx ctx) := hn.expand
-  have hdefs := ctxDefs_allConcrete registry.theory hrc
+    r.dataPasses (.concrete test) = true := by
+  have hrc : Passes (.concrete test) (readCtx ctx) := hn.expand
+  have hdefs := ctxDefs_passes registry.theory hrc
   unfold saturationMove? at h
   dsimp only at h
   split at h
@@ -473,7 +479,7 @@ theorem dac_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     simp only [Prod.mk.injEq] at heq
     obtain ⟨rfl, rfl⟩ := heq
     exact hg'
-  have hφ : φ.allConcrete test = true := by
+  have hφ : φ.passes (.concrete test) = true := by
     obtain ⟨φ', hφ', hφg⟩ := List.mem_filterMap.mp (List.mem_filter.mp hcl).1
     obtain ⟨g', -, heq⟩ := Option.map_eq_some_iff.mp hφg
     simp only [Prod.mk.injEq] at heq
@@ -481,31 +487,31 @@ theorem dac_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     exact hrc _ (formula_mem_of_mem_formulaList hφ')
   dsimp only at h
   rw [hT] at h
-  obtain ⟨σ', ρ', hp, hσ'⟩ := findGuardMatch_allConcrete (fun o ho => by
+  obtain ⟨σ', ρ', hp, hσ'⟩ := findGuardMatch_concrete (fun o ho => by
       obtain ⟨⟨A₀, s, e⟩, ho', rfl⟩ := List.mem_map.mp ho
       refine ⟨?_, by simp⟩
-      show A₀.allConcrete test = true
-      exact reuseObs_allConcrete (rc := readCtx ctx) (o := (A₀, s, e)) hrc.expand hdefs
+      show A₀.passes (.concrete test) = true
+      exact reuseObs_concrete (rc := readCtx ctx) (o := (A₀, s, e)) hrc.expand hdefs
         (List.mem_filter.mp ho').1)
     _ _ _ (fun b hb => by
       obtain ⟨y, -, rfl⟩ := List.mem_map.mp hb
       exact hdefs.resolveN _ _ rfl) h
   obtain ⟨⟨σ'', ρ''⟩, hm, hr⟩ := List.exists_of_findSome?_eq_some hp
-  have hσ'' : σ''.AllConcrete test := matchEqGuards_allConcrete hdefs g.eqs σ' ρ' hσ'
-    (guardedOf_eqs_allConcrete hg hφ) σ'' ρ'' (by simpa using hm)
+  have hσ'' : σ''.Passes (.concrete test) := matchEqGuards_concrete hdefs g.eqs σ' ρ' hσ'
+    (guardedOf_eqs_concrete hg hφ) σ'' ρ'' (by simpa using hm)
   simp only [Option.ite_none_left_eq_some, Option.ite_none_right_eq_some] at hr
   obtain ⟨-, -, -, -, hr⟩ := hr
   cases hr
-  simp only [Reduction.dataAllConcrete, List.all_eq_true]
+  simp only [Reduction.dataPasses, List.all_eq_true]
   exact fun b hb => hσ'' b (List.mem_filter.mp hb).1
 
 /-- The saturation step supplies data that pass the test, where the context passes the test, over a
 structural carrier: each of its two calls of the saturation move does. -/
 theorem dac_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
-    (hT : registry.theory.constructorStructural = true) (hn : AllConcrete test ctx)
+    (hT : registry.theory.constructorStructural = true) (hn : Passes (.concrete test) ctx)
     (h : saturationStep? registry ctx memo next chainBound = some r) :
-    r.dataAllConcrete test = true := by
+    r.dataPasses (.concrete test) = true := by
   unfold saturationStep? at h
   cases h1 : saturationMove? registry ctx memo chainBound next chainBound with
   | some r' =>
@@ -519,25 +525,25 @@ theorem dac_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 theorem dac_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : groupSolveMove? registry ctx next = some m) :
-    m.1.dataAllConcrete test = true := by
+    m.1.dataPasses (.concrete test) = true := by
   unfold groupSolveMove? at h
   obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
   dco_cases h
 
 theorem dac_of_evaluationMove? {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : evaluationMove? registry ctx next = some m) : m.1.dataAllConcrete test = true := by
+    (h : evaluationMove? registry ctx next = some m) : m.1.dataPasses (.concrete test) = true := by
   unfold evaluationMove? at h
-  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataAllConcrete test = true) →
+  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataPasses (.concrete test) = true) →
       ∀ (best : Option (Reduction Sig × List (Supply × Ctx Sig))),
-      (∀ b, best = some b → b.1.dataAllConcrete test = true) →
+      (∀ b, best = some b → b.1.dataPasses (.concrete test) = true) →
       ∀ b, rs.foldl (fun best r =>
         match prunedCases registry next ctx r with
         | some cases =>
             match best with
             | some (_, least) => if cases.length < least.length then some (r, cases) else best
             | none => some (r, cases)
-        | none => best) best = some b → b.1.dataAllConcrete test = true := by
+        | none => best) best = some b → b.1.dataPasses (.concrete test) = true := by
     intro rs
     induction rs with
     | nil => exact fun _ best hb => hb
@@ -568,7 +574,7 @@ theorem dac_of_evaluationMove? {registry : GRuleRegistry Sig}
 
 theorem dac_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {r : Reduction Sig} (h : r ∈ variantEquationMoves registry ctx memo) :
-    r.dataAllConcrete test = true := by
+    r.dataPasses (.concrete test) = true := by
   unfold variantEquationMoves at h
   dsimp only at h
   split at h
@@ -581,7 +587,7 @@ theorem dac_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ct
 
 theorem dac_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ splitAtomsMoves registry ctx) :
-    r.dataAllConcrete test = true := by
+    r.dataPasses (.concrete test) = true := by
   unfold splitAtomsMoves at h
   dsimp only at h
   split at h
@@ -589,7 +595,7 @@ theorem dac_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
 
 theorem dac_of_mem_splitEqMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {r : Reduction Sig} (h : r ∈ splitEqMoves registry ctx) : r.dataAllConcrete test = true := by
+    {r : Reduction Sig} (h : r ∈ splitEqMoves registry ctx) : r.dataPasses (.concrete test) = true := by
   unfold splitEqMoves at h
   dsimp only at h
   split at h
@@ -597,7 +603,7 @@ theorem dac_of_mem_splitEqMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
 
 theorem dac_of_mem_falsumMoves {ctx : Ctx Sig} {r : Reduction Sig}
-    (h : r ∈ falsumMoves ctx) : r.dataAllConcrete test = true := by
+    (h : r ∈ falsumMoves ctx) : r.dataPasses (.concrete test) = true := by
   unfold falsumMoves at h
   split at h
   · rw [List.mem_singleton.mp h]; rfl
@@ -605,12 +611,12 @@ theorem dac_of_mem_falsumMoves {ctx : Ctx Sig} {r : Reduction Sig}
 
 theorem dac_of_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {backstops : Bool}
     {r : Reduction Sig} (h : r ∈ chainMoves registry ctx backstops) :
-    r.dataAllConcrete test = true := by
+    r.dataPasses (.concrete test) = true := by
   unfold chainMoves at h
   exact dac_of_mem_filterMap (fun _ _ h => by dco_cases h) h
 
 theorem dac_of_mem_formulaMoves {ctx : Ctx Sig} {memo : Memo Sig} {r : Reduction Sig}
-    (h : r ∈ formulaMoves ctx memo) : r.dataAllConcrete test = true := by
+    (h : r ∈ formulaMoves ctx memo) : r.dataPasses (.concrete test) = true := by
   unfold formulaMoves at h
   refine dac_of_mem_filterMap (fun φ r h => ?_) h
   have ho := Option.join_eq_some_iff.mp h
@@ -621,11 +627,11 @@ theorem dac_of_mem_formulaMoves {ctx : Ctx Sig} {memo : Memo Sig} {r : Reduction
 theorem dac_of_mem_actionOriginMoves {settled : Sig.GTermPattern → TimeMetaId → Bool}
     {ctx : Ctx Sig} {kdF : Sig.GTermPattern → Bool}
     {tab : Sig.GTermPattern → TimeMetaId → Bool} {r : Reduction Sig}
-    (h : r ∈ actionOriginMoves settled ctx kdF tab) : r.dataAllConcrete test = true := by
+    (h : r ∈ actionOriginMoves settled ctx kdF tab) : r.dataPasses (.concrete test) = true := by
   unfold actionOriginMoves at h
   dsimp only at h
   have ho : ∀ A s r, originMove? settled (readCtx ctx) A s (.solveAction s A) kdF tab =
-      some r → r.dataAllConcrete test = true := by
+      some r → r.dataPasses (.concrete test) = true := by
     intro A s r h
     unfold originMove? at h
     dco_cases h
@@ -637,7 +643,7 @@ theorem dac_of_mem_actionOriginMoves {settled : Sig.GTermPattern → TimeMetaId 
       · exact ho _ _ _ h) h
 
 theorem dac_premiseMove {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId}
-    {r : Reduction Sig} (h : premiseMove ctx F s = some r) : r.dataAllConcrete test = true := by
+    {r : Reduction Sig} (h : premiseMove ctx F s = some r) : r.dataPasses (.concrete test) = true := by
   unfold premiseMove at h
   obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h
   rfl
@@ -645,14 +651,14 @@ theorem dac_premiseMove {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId}
 theorem dac_of_mem_producerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {bounded backstops : Bool} {r : Reduction Sig}
     (h : r ∈ producerMoves registry D ctx memo bounded backstops) :
-    r.dataAllConcrete test = true := by
+    r.dataPasses (.concrete test) = true := by
   unfold producerMoves at h
   dsimp only at h
   exact dac_of_mem_filterMap (fun _ _ h => dac_premiseMove h) h
 
 theorem dac_of_mem_chaseMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    (h : r ∈ chaseMoves registry D ctx memo next) : r.dataAllConcrete test = true := by
+    (h : r ∈ chaseMoves registry D ctx memo next) : r.dataPasses (.concrete test) = true := by
   unfold chaseMoves at h
   generalize hkd : kuDiscipline registry ctx _ = kd at h
   obtain ⟨origins, freshKU, kuOrigins⟩ := kd
@@ -662,12 +668,12 @@ theorem dac_of_mem_chaseMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
   generalize hdg : List.partition (memo.derivedTarget ctx) _ = dg at h
   obtain ⟨derivedMoves, goalMoves⟩ := dg
   dsimp only at h
-  have hf : ∀ x, x ∈ late ∨ x ∈ early → x.dataAllConcrete test = true :=
+  have hf : ∀ x, x ∈ late ∨ x ∈ early → x.dataPasses (.concrete test) = true :=
     fun _ hx => dac_of_mem_formulaMoves (mem_of_partition hfe hx)
   have hk : ∀ x, x ∈ origins ∨ x ∈ freshKU ∨ x ∈ kuOrigins →
-      x.dataAllConcrete test = true :=
+      x.dataPasses (.concrete test) = true :=
     fun _ hx => dac_of_mem_actionOriginMoves (mem_of_mem_kuDiscipline (by rw [hkd]; exact hx))
-  have hm : ∀ x, x ∈ derivedMoves ∨ x ∈ goalMoves → x.dataAllConcrete test = true := by
+  have hm : ∀ x, x ∈ derivedMoves ∨ x ∈ goalMoves → x.dataPasses (.concrete test) = true := by
     intro x hx
     have hx := mem_of_partition hdg hx
     simp only [List.mem_append] at hx
@@ -687,7 +693,7 @@ theorem dac_of_mem_chaseMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
 
 theorem dac_of_mem_completionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {memo : Memo Sig}
     {r : Reduction Sig} (h : r ∈ completionMoves registry ctx memo) :
-    r.dataAllConcrete test = true := by
+    r.dataPasses (.concrete test) = true := by
   unfold completionMoves at h
   simp only [List.mem_append] at h
   rcases h with ((h | h) | h) | h
@@ -721,7 +727,7 @@ context on its variants where it stands (`variants t t`). -/
 theorem dac_of_kuSplit? {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {t : Sig.GTermPattern} {r : Reduction Sig}
     (h : kuSplit? registry D ctx memo t = some r) :
-    r.dataAllConcrete test = true := by
+    r.dataPasses (.concrete test) = true := by
   unfold kuSplit? at h
   dsimp only at h
   repeat' split at h
@@ -732,14 +738,14 @@ theorem dac_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} {D : Criteria
     {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
     (h : r ∈ rawAttackerMoves registry D ctx memo next bounded backstops) :
-    r.dataAllConcrete test = true := by
+    r.dataPasses (.concrete test) = true := by
   unfold rawAttackerMoves at h
   rcases List.mem_append.mp h with h | h
   swap
   · exact AttackerMoves.of_mem_rawLogged (fun _ _ => rfl) (fun _ _ hk => dac_of_kuSplit? hk) h
   refine dac_of_mem_filterMap (fun ⟨F, s⟩ r h => ?_) h
   have hraw : ∀ F s r, rawAttackerMove? registry D ctx F s = some r →
-      r.dataAllConcrete test = true := by
+      r.dataPasses (.concrete test) = true := by
     intro F s r h
     unfold rawAttackerMove? at h
     dsimp only at h
@@ -774,22 +780,22 @@ theorem dac_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} {D : Criteria
       | _ => cases h; exact hraw _ _ _ hr
 
 theorem dac_of_mem_supplyMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {r : Reduction Sig}
-    (h : r ∈ supplyMoves registry ctx) : r.dataAllConcrete test = true := by
+    (h : r ∈ supplyMoves registry ctx) : r.dataPasses (.concrete test) = true := by
   obtain ⟨s, l, rfl⟩ := mem_supplyMoves h
   rfl
 
 theorem dac_of_mem_backstopMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (hT : registry.theory.constructorStructural = true)
-    (hn : AllConcrete test ctx)
+    (hn : Passes (.concrete test) ctx)
     {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
     (ha : ∀ r m, accept r = some m → m.1 = r)
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : m ∈ backstopMoves registry D ctx memo next accept) :
-    m.1.dataAllConcrete test = true := by
+    m.1.dataPasses (.concrete test) = true := by
   unfold backstopMoves at h
-  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataAllConcrete test = true) →
-      m ∈ rs.filterMap accept → m.1.dataAllConcrete test = true := by
+  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataPasses (.concrete test) = true) →
+      m ∈ rs.filterMap accept → m.1.dataPasses (.concrete test) = true := by
     intro rs hrs hm
     obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm
     rw [ha r m hm]
@@ -822,15 +828,15 @@ theorem dac_of_mem_backstopMoves {registry : GRuleRegistry Sig}
 theorem dac_of_mem_deferredMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (hT : registry.theory.constructorStructural = true)
-    (hn : AllConcrete test ctx)
+    (hn : Passes (.concrete test) ctx)
     {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
     (ha : ∀ r m, accept r = some m → m.1 = r)
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : m ∈ deferredMoves registry D ctx memo next accept) :
-    m.1.dataAllConcrete test = true := by
+    m.1.dataPasses (.concrete test) = true := by
   unfold deferredMoves at h
-  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataAllConcrete test = true) →
-      m ∈ rs.filterMap accept → m.1.dataAllConcrete test = true := by
+  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataPasses (.concrete test) = true) →
+      m ∈ rs.filterMap accept → m.1.dataPasses (.concrete test) = true := by
     intro rs hrs hm
     obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm
     rw [ha r m hm]
@@ -848,12 +854,12 @@ proposes bind parts of the context (`dac_of_saturationStep?`), the rewriting pro
 theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (hT : registry.theory.constructorStructural = true) (hn : AllConcrete test ctx)
-    (hd : NoDestructor ctx)
-    (h : m ∈ rankedMoves registry D ctx memo next) : m.1.dataAllConcrete test = true := by
-  have hacc : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataAllConcrete test = true) →
+    (hT : registry.theory.constructorStructural = true) (hn : Passes (.concrete test) ctx)
+    (hd : Passes ShapeTest.scope ctx)
+    (h : m ∈ rankedMoves registry D ctx memo next) : m.1.dataPasses (.concrete test) = true := by
+  have hacc : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataPasses (.concrete test) = true) →
       m ∈ rs.filterMap (searchAccept registry D next ctx) →
-      m.1.dataAllConcrete test = true :=
+      m.1.dataPasses (.concrete test) = true :=
     fun rs hrs hm => hrs _ (mem_of_mem_filterMap_searchAccept hm)
   unfold rankedMoves at h
   split at h
@@ -937,9 +943,9 @@ test**, on a context without destructors, over a structural carrier: `acceptedMo
 theorem dac_of_mem_acceptedMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (hT : registry.theory.constructorStructural = true) (hn : AllConcrete test ctx)
-    (hd : NoDestructor ctx)
-    (h : m ∈ acceptedMoves registry D ctx memo next) : m.1.dataAllConcrete test = true :=
+    (hT : registry.theory.constructorStructural = true) (hn : Passes (.concrete test) ctx)
+    (hd : Passes ShapeTest.scope ctx)
+    (h : m ∈ acceptedMoves registry D ctx memo next) : m.1.dataPasses (.concrete test) = true :=
   dac_of_mem_rankedMoves hT hn hd (List.mem_filter.mp h).1
 
 end SearchNames

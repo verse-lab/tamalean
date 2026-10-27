@@ -759,15 +759,14 @@ partial def minimizeChain (registry : GRuleRegistry Sig)
 
 /-- **A plan the search keeps where it minimises one** at `ctx`, whose supply is `next`: one the
 checker over the traces the criteria keep, with their data `D`, accepts there (`planChecksR`), and
-whose steps' data apply no destructor (`Plan.dataConstructorOnly`), have no public name with
-a prime (`Plan.dataUnprimed`) and have every application at its symbol's arity
-(`Plan.dataWellFormed`), as those of the moves the search takes do, the second where the
-context has no such name.  The test by which a minimised plan is kept (`tryCloseSuffixMin`,
+whose steps' data apply no destructor, have no public name with a prime and have every
+application at its symbol's arity (`Plan.dataPasses`, each test on its own), as those of the moves
+the search takes do, the second where the context has no such name.  The test by which a minimised plan is kept (`tryCloseSuffixMin`,
 `dropStep`), so that the minimisation needs no proof. -/
 def planKept (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (p : Plan Sig) : Bool :=
-  planChecksR registry D next ctx p && p.dataConstructorOnly && p.dataUnprimed &&
-    p.dataWellFormed
+  planChecksR registry D next ctx p && p.dataPasses .noDestructor &&
+    p.dataPasses (.concrete GTerm.unprimed) && p.dataPasses .wellFormed
 
 /-- **The plans the closing suffix proposes** at `ctx`, whose supply is `next`: none where it does
 not close the leaf, the leaf closed where it closes without a move, and else the chain it builds,

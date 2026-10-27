@@ -207,9 +207,8 @@ theorem dropStep_kept {registry : GRuleRegistry Sig}
   · rename_i r sub _
     split
     · rename_i hc
-      simp only [planKept, Plan.dataConstructorOnly, Plan.dataConstructorOnlyList,
-        Plan.dataUnprimed, Plan.dataUnprimedList, Plan.dataWellFormed, Plan.dataWellFormedList,
-        Bool.and_true, Bool.and_eq_true] at h ⊢
+      simp only [planKept, Plan.dataPasses, Plan.dataPassesList, Bool.and_true,
+        Bool.and_eq_true] at h ⊢
       exact ⟨⟨⟨hc, h.1.1.2.2⟩, h.1.2.2⟩, h.2.2⟩
     · exact h
   · exact h
@@ -225,8 +224,7 @@ theorem searchStep_closes_kept {registry : GRuleRegistry Sig}
   split at h
   · cases h
     rename_i hc
-    simpa [planKept, planChecksR, Plan.dataConstructorOnly, Plan.dataUnprimed,
-      Plan.dataWellFormed] using hc
+    simpa [planKept, planChecksR, Plan.dataPasses] using hc
   · split at h
     · cases h
       exact tryCloseSuffixMin_kept ‹_›
@@ -268,45 +266,50 @@ theorem planChecksListR_of_forall {registry : GRuleRegistry Sig}
       exact ⟨hall 0 c p rfl rfl, planChecksListR_of_forall cs ps (by simpa using hl)
         fun i c' p' h₁ h₂ => hall (i + 1) c' p' h₁ h₂⟩
 
-/-- The steps of the sub-plans apply no destructor in their data where those of each do. -/
-theorem Plan.dataConstructorOnlyList_of_forall :
-    ∀ (ps : List (Plan Sig)), (∀ p ∈ ps, p.dataConstructorOnly = true) →
-      Plan.dataConstructorOnlyList ps = true
+/-- The steps of the sub-plans pass a test in their data where those of each do. -/
+theorem Plan.dataPassesList_of_forall (P : ShapeTest Sig) :
+    ∀ (ps : List (Plan Sig)), (∀ p ∈ ps, p.dataPasses P = true) →
+      Plan.dataPassesList P ps = true
   | [], _ => rfl
   | p :: ps, h => by
-      simp only [Plan.dataConstructorOnlyList, Bool.and_eq_true]
-      exact ⟨h p List.mem_cons_self, Plan.dataConstructorOnlyList_of_forall ps
+      simp only [Plan.dataPassesList, Bool.and_eq_true]
+      exact ⟨h p List.mem_cons_self, Plan.dataPassesList_of_forall P ps
         fun q hq => h q (List.mem_cons_of_mem _ hq)⟩
 
-/-- The steps of the sub-plans have no name with a prime in their data where those of each have
-none. -/
-theorem Plan.dataUnprimedList_of_forall :
-    ∀ (ps : List (Plan Sig)), (∀ p ∈ ps, p.dataUnprimed = true) →
-      Plan.dataUnprimedList ps = true
-  | [], _ => rfl
-  | p :: ps, h => by
-      simp only [Plan.dataUnprimedList, Bool.and_eq_true]
-      exact ⟨h p List.mem_cons_self, Plan.dataUnprimedList_of_forall ps
-        fun q hq => h q (List.mem_cons_of_mem _ hq)⟩
-
-/-- The steps of the sub-plans have every application of their data at its arity where those of
-each have. -/
-theorem Plan.dataWellFormedList_of_forall :
-    ∀ (ps : List (Plan Sig)), (∀ p ∈ ps, p.dataWellFormed = true) →
-      Plan.dataWellFormedList ps = true
-  | [], _ => rfl
-  | p :: ps, h => by
-      simp only [Plan.dataWellFormedList, Bool.and_eq_true]
-      exact ⟨h p List.mem_cons_self, Plan.dataWellFormedList_of_forall ps
-        fun q hq => h q (List.mem_cons_of_mem _ hq)⟩
+mutual
+/-- **The data of a plan that pass two tests pass both.** -/
+theorem Plan.dataPasses_inf {P Q : ShapeTest Sig} :
+    ∀ {p : Plan Sig}, p.dataPasses P = true → p.dataPasses Q = true →
+      p.dataPasses (P.inf Q) = true
+  | .close _, _, _ => rfl
+  | .reduce _ _, hP, hQ => by
+      simp only [Plan.dataPasses, Bool.and_eq_true] at hP hQ ⊢
+      exact ⟨Reduction.dataPasses_inf hP.1 hQ.1, Plan.dataPassesList_inf hP.2 hQ.2⟩
+/-- `Plan.dataPasses_inf` of every plan of the list. -/
+theorem Plan.dataPassesList_inf {P Q : ShapeTest Sig} :
+    ∀ {ps : List (Plan Sig)}, Plan.dataPassesList P ps = true →
+      Plan.dataPassesList Q ps = true → Plan.dataPassesList (P.inf Q) ps = true
+  | [], _, _ => rfl
+  | _ :: _, hP, hQ => by
+      simp only [Plan.dataPassesList, Bool.and_eq_true] at hP hQ ⊢
+      exact ⟨Plan.dataPasses_inf hP.1 hQ.1, Plan.dataPassesList_inf hP.2 hQ.2⟩
+end
 
 /-- What the search keeps: a plan its judgement accepts whose data apply no destructor, have no
-name with a prime and have every application at its arity. -/
+name with a prime and have every application at its arity, each test on its own. -/
 theorem planKept_iff {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {p : Plan Sig} :
     planKept registry D next ctx p = true ↔ planChecksR registry D next ctx p = true ∧
-      p.dataConstructorOnly = true ∧ p.dataUnprimed = true ∧ p.dataWellFormed = true := by
+      p.dataPasses .noDestructor = true ∧ p.dataPasses (.concrete GTerm.unprimed) = true ∧
+        p.dataPasses .wellFormed = true := by
   simp only [planKept, Bool.and_eq_true, and_assoc]
+
+/-- **The data of a plan the search keeps pass the shape tests of the scope.** -/
+theorem dataPasses_scope_of_planKept {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {p : Plan Sig}
+    (h : planKept registry D next ctx p = true) : p.dataPasses ShapeTest.scope = true := by
+  obtain ⟨-, hd, hn, hw⟩ := planKept_iff.mp h
+  exact Plan.dataPasses_inf hd (Plan.dataPasses_inf hw hn)
 
 mutual
 /-- **Every plan the search returns from a context is one it keeps there** (`planKept`: its
@@ -335,15 +338,15 @@ theorem goGreedyBudget_kept (registry : GRuleRegistry Sig)
           have hmem := List.mem_of_head? (searchStep_eq_move hs).2
           have hpr : prunedCasesR registry D next ctx r = some cases :=
             mem_acceptedMoves_pruned hmem
-          have hd : r.dataConstructorOnly = true := dataConstructorOnly_of_mem_acceptedMoves hmem
-          have hdu : r.dataUnprimed = true := hsn _ _ _ _ hreach hmem
-          have hdw : r.dataWellFormed = true := dataWellFormed_of_mem_acceptedMoves hmem
+          have hd := (dataChecked_of_mem_acceptedMoves hmem).1
+          have hdu := hsn _ _ _ _ hreach hmem
+          have hdw := (dataChecked_of_mem_acceptedMoves hmem).2
           -- every case is a context the checker reaches, bounded by its supply
           have hcs : ∀ c ∈ cases, Reached registry D ctx₀ c.2 ∧ c.1.Bounds c.2 := by
             obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hpr
             intro c hc
             have hc' := (List.mem_filter.mp hc).1
-            exact ⟨.step hreach hd hdu hdw hnext hcs hc',
+            exact ⟨.step hreach (Reduction.dataPasses_scope hd hdu hdw) hnext hcs hc',
               checkReductionFromG_bounds registry D hnext hcs c hc'⟩
           have hcase := goGreedyCases_kept registry D hsn
             (if budget.isNone && rawMove registry D ctx next r then some rawLeafBound
@@ -375,8 +378,9 @@ theorem goGreedyBudget_kept (registry : GRuleRegistry Sig)
                 rw [hc'] at hc''
                 cases hc''
                 exact hq'
-              have hsubq : ∀ q ∈ subs, q.dataConstructorOnly = true ∧ q.dataUnprimed = true ∧
-                  q.dataWellFormed = true := by
+              have hsubq : ∀ q ∈ subs, q.dataPasses .noDestructor = true ∧
+                  q.dataPasses (.concrete GTerm.unprimed) = true ∧
+                  q.dataPasses .wellFormed = true := by
                 intro q hq
                 obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hq
                 have hil : i < cases.length := by
@@ -388,12 +392,12 @@ theorem goGreedyBudget_kept (registry : GRuleRegistry Sig)
               · simp only [planChecksR, hpr, Bool.and_eq_true, beq_iff_eq]
                 exact ⟨hn.symm, planChecksListR_of_forall _ _ hn.symm fun i c q hc' hq =>
                   (planKept_iff.mp (hsub i c q hc' hq)).1⟩
-              · simp only [Plan.dataConstructorOnly, hd, Bool.true_and]
-                exact Plan.dataConstructorOnlyList_of_forall _ fun q hq => (hsubq q hq).1
-              · simp only [Plan.dataUnprimed, hdu, Bool.true_and]
-                exact Plan.dataUnprimedList_of_forall _ fun q hq => (hsubq q hq).2.1
-              · simp only [Plan.dataWellFormed, hdw, Bool.true_and]
-                exact Plan.dataWellFormedList_of_forall _ fun q hq => (hsubq q hq).2.2
+              · simp only [Plan.dataPasses, hd, Bool.true_and]
+                exact Plan.dataPassesList_of_forall _ _ fun q hq => (hsubq q hq).1
+              · simp only [Plan.dataPasses, hdu, Bool.true_and]
+                exact Plan.dataPassesList_of_forall _ _ fun q hq => (hsubq q hq).2.1
+              · simp only [Plan.dataPasses, hdw, Bool.true_and]
+                exact Plan.dataPassesList_of_forall _ _ fun q hq => (hsubq q hq).2.2
             · cases h
 termination_by (fuel, freeRunBound - memo.freeRun, 0, 0)
 decreasing_by exact Memo.step_lt hf _ _ _ _
@@ -464,18 +468,17 @@ theorem LeafAcc.mem_add {acc : LeafAcc Sig} {h : LeafHint} {c : Option SearchClo
 
 mutual
 /-- **The leaves `leafPlanOf` records are contexts the checker reaches** (`Reached`), from a
-context it reaches whose supply bounds it, where the data of the plan's steps apply no
-destructor, have no name with a prime and have every application at its arity: each is a case of a reduction the checker accepts, case
+context it reaches whose supply bounds it, where the data of the plan's steps pass the shape
+tests of the scope: each is a case of a reduction the checker accepts, case
 after case down the plan, as `checkLeafPlanFrom_reached` says of the plan checker's leaves. -/
 theorem leafPlanOf_reached {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} (openLeaves : Bool) :
     ∀ (p : Plan Sig) (acc : LeafAcc Sig) (next : Supply) (ctx : Ctx Sig) (lp : LeafPlan Sig)
       (acc' : LeafAcc Sig),
       leafPlanOf registry D openLeaves acc next ctx p = some (lp, acc') →
-      p.dataConstructorOnly = true → p.dataUnprimed = true → p.dataWellFormed = true →
-      next.Bounds ctx → Reached registry D ctx₀ ctx →
+      p.dataPasses ShapeTest.scope = true → next.Bounds ctx → Reached registry D ctx₀ ctx →
       ∀ x ∈ acc'.leaves.toList, x ∈ acc.leaves.toList ∨ Reached registry D ctx₀ x.1
-  | .close _, acc, next, ctx, lp, acc', h, _, _, _, _, hctx => by
+  | .close _, acc, next, ctx, lp, acc', h, _, _, hctx => by
       simp only [leafPlanOf] at h
       have key : ∀ hh c, acc' = acc.add hh c ctx →
           ∀ x ∈ acc'.leaves.toList, x ∈ acc.leaves.toList ∨ Reached registry D ctx₀ x.1 := by
@@ -490,10 +493,8 @@ theorem leafPlanOf_reached {registry : GRuleRegistry Sig}
         · cases h
           exact key _ _ rfl
         · cases h
-  | .reduce r cases, acc, next, ctx, lp, acc', h, hd, hn, hw, hnext, hctx => by
-      simp only [Plan.dataConstructorOnly, Bool.and_eq_true] at hd
-      simp only [Plan.dataUnprimed, Bool.and_eq_true] at hn
-      simp only [Plan.dataWellFormed, Bool.and_eq_true] at hw
+  | .reduce r cases, acc, next, ctx, lp, acc', h, hd, hnext, hctx => by
+      simp only [Plan.dataPasses, Bool.and_eq_true] at hd
       simp only [leafPlanOf] at h
       cases hcs : checkReductionFromG registry D next ctx r with
       | none => simp [hcs] at h
@@ -505,8 +506,8 @@ theorem leafPlanOf_reached {registry : GRuleRegistry Sig}
               simp only [hcs, hl, Option.bind_eq_bind, Option.bind_some, Option.some.injEq,
                 Prod.mk.injEq] at h
               obtain ⟨-, rfl⟩ := h
-              exact leafPlanOfList_reached openLeaves cs cases acc subs acc'' hl hd.2 hn.2 hw.2
-                fun c hc => ⟨.step hctx hd.1 hn.1 hw.1 hnext hcs hc,
+              exact leafPlanOfList_reached openLeaves cs cases acc subs acc'' hl hd.2
+                fun c hc => ⟨.step hctx hd.1 hnext hcs hc,
                   checkReductionFromG_bounds registry D hnext hcs c hc⟩
 termination_by p => (sizeOf p, 0)
 /-- Companion of `leafPlanOf_reached`: the cases, each reached and bounded by its supply. -/
@@ -515,16 +516,15 @@ theorem leafPlanOfList_reached {registry : GRuleRegistry Sig}
     ∀ (cs : List (Supply × Ctx Sig)) (ps : List (Plan Sig)) (acc : LeafAcc Sig)
       (lps : List (LeafPlan Sig)) (acc' : LeafAcc Sig),
       leafPlanOfList registry D openLeaves acc cs ps = some (lps, acc') →
-      Plan.dataConstructorOnlyList ps = true → Plan.dataUnprimedList ps = true →
-      Plan.dataWellFormedList ps = true →
+      Plan.dataPassesList ShapeTest.scope ps = true →
       (∀ c ∈ cs, Reached registry D ctx₀ c.2 ∧ c.1.Bounds c.2) →
       ∀ x ∈ acc'.leaves.toList, x ∈ acc.leaves.toList ∨ Reached registry D ctx₀ x.1
-  | [], [], acc, lps, acc', h, _, _, _, _ => by
+  | [], [], acc, lps, acc', h, _, _ => by
       simp only [leafPlanOfList, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨-, rfl⟩ := h
       exact fun x hx => .inl hx
-  | [], _ :: _, _, _, _, h, _, _, _, _ => by simp [leafPlanOfList] at h
-  | br :: brs, [], acc, lps, acc', h, hd, hn, hw, hcs => by
+  | [], _ :: _, _, _, _, h, _, _ => by simp [leafPlanOfList] at h
+  | br :: brs, [], acc, lps, acc', h, hd, hcs => by
       have hbr := hcs br List.mem_cons_self
       have hbrs := fun c hc => hcs c (List.mem_cons_of_mem _ hc)
       by_cases hp : prunedCase registry br.2 = true
@@ -542,19 +542,17 @@ theorem leafPlanOfList_reached {registry : GRuleRegistry Sig}
                   Prod.mk.injEq] at h
                 obtain ⟨-, rfl⟩ := h
                 intro x hx
-                rcases leafPlanOfList_reached openLeaves brs [] _ subs acc'' hr hd hn hw hbrs x hx
+                rcases leafPlanOfList_reached openLeaves brs [] _ subs acc'' hr hd hbrs x hx
                   with hx | hx
                 · rcases LeafAcc.mem_add hx with hx | hx
                   · exact .inl hx
                   · exact .inr (hx ▸ hbr.1)
                 · exact .inr hx
       · simp [leafPlanOfList, hp] at h
-  | br :: brs, p :: ps, acc, lps, acc', h, hd, hn, hw, hcs => by
+  | br :: brs, p :: ps, acc, lps, acc', h, hd, hcs => by
       have hbr := hcs br List.mem_cons_self
       have hbrs := fun c hc => hcs c (List.mem_cons_of_mem _ hc)
-      simp only [Plan.dataConstructorOnlyList, Bool.and_eq_true] at hd
-      simp only [Plan.dataUnprimedList, Bool.and_eq_true] at hn
-      simp only [Plan.dataWellFormedList, Bool.and_eq_true] at hw
+      simp only [Plan.dataPassesList, Bool.and_eq_true] at hd
       by_cases hp : prunedCase registry br.2 = true
       · simp only [leafPlanOfList, hp, ite_true] at h
         cases hh : leafHint registry D br.2 with
@@ -571,9 +569,7 @@ theorem leafPlanOfList_reached {registry : GRuleRegistry Sig}
                 obtain ⟨-, rfl⟩ := h
                 intro x hx
                 rcases leafPlanOfList_reached openLeaves brs (p :: ps) _ subs acc'' hr
-                    (by simp [Plan.dataConstructorOnlyList, hd.1, hd.2])
-                    (by simp [Plan.dataUnprimedList, hn.1, hn.2])
-                    (by simp [Plan.dataWellFormedList, hw.1, hw.2]) hbrs x hx with hx | hx
+                    (by simp [Plan.dataPassesList, hd.1, hd.2]) hbrs x hx with hx | hx
                 · rcases LeafAcc.mem_add hx with hx | hx
                   · exact .inl hx
                   · exact .inr (hx ▸ hbr.1)
@@ -592,10 +588,10 @@ theorem leafPlanOfList_reached {registry : GRuleRegistry Sig}
                   Prod.mk.injEq] at h
                 obtain ⟨-, rfl⟩ := h
                 intro x hx
-                rcases leafPlanOfList_reached openLeaves brs ps acc₁ subs acc₂ hr hd.2 hn.2 hw.2
+                rcases leafPlanOfList_reached openLeaves brs ps acc₁ subs acc₂ hr hd.2
                   hbrs x hx with hx | hx
-                · exact leafPlanOf_reached openLeaves p acc br.1 br.2 sub acc₁ hsub hd.1 hn.1
-                    hw.1 hbr.2 hbr.1 x hx
+                · exact leafPlanOf_reached openLeaves p acc br.1 br.2 sub acc₁ hsub hd.1
+                    hbr.2 hbr.1 x hx
                 · exact .inr hx
 termination_by cs ps => (sizeOf ps, cs.length)
 end
@@ -617,9 +613,9 @@ theorem synthPlanE_leaves_reached {registry : GRuleRegistry Sig}
     split at hx
     · cases hx; rfl
     · cases hx
-  have hk := planKept_iff.mp (synthPlanE_kept hsn h)
-  rcases leafPlanOf_reached false p {} _ ctx₀ lp acc hlp hk.2.1 hk.2.2.1 hk.2.2.2
-      (Supply.ofCtx_bounds ctx₀) .seed _ hmem with
+  rcases leafPlanOf_reached false p {} _ ctx₀ lp acc hlp
+      (dataPasses_scope_of_planKept (synthPlanE_kept hsn h)) (Supply.ofCtx_bounds ctx₀) .seed _
+      hmem with
     hm | hm
   · simp at hm
   · exact hc ▸ hm

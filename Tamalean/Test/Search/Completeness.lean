@@ -332,10 +332,10 @@ info: 'Tamalean.Core.Refutation.Search.Reached.noRule' depends on axioms: [prope
 #print axioms Reached.noRule
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.noDestructor' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.Reached.passes' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Reached.noDestructor
+#print axioms Reached.passes
 
 /--
 info: 'Tamalean.Core.Refutation.Search.Reached.noNormalForm' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -441,7 +441,7 @@ info: 'Tamalean.Core.Refutation.Search.substitute_placed' depends on axioms: [pr
 #print axioms substitute_placed
 
 /--
-info: 'Tamalean.Core.Refutation.Search.normalize_placed' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.normalize_placed' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms normalize_placed
@@ -489,7 +489,9 @@ info: 'Tamalean.Core.Refutation.Search.Reached.chainsAtKD' depends on axioms: [p
 #print axioms Reached.chainsAtKD
 
 /--
-info: 'Tamalean.Core.Refutation.Search.checkReductionFromG_decomposition' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.checkReductionFromG_decomposition' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkReductionFromG_decomposition
@@ -513,18 +515,18 @@ info: 'Tamalean.Core.Refutation.Search.Reached.consumptionsTied' depends on axio
 #print axioms Reached.consumptionsTied
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.namesUnprimed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.Reached.shape' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Reached.namesUnprimed
+#print axioms Reached.shape
 
 /--
-info: 'Tamalean.Core.Refutation.Search.SearchNames.dun_of_mem_acceptedMoves' depends on axioms: [propext,
+info: 'Tamalean.Core.Refutation.Search.SearchNames.dac_of_mem_acceptedMoves' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms SearchNames.dun_of_mem_acceptedMoves
+#print axioms SearchNames.dac_of_mem_acceptedMoves
 
 /--
 info: 'Tamalean.Core.Refutation.Search.SearchNamesUnprimed.of_scope' depends on axioms: [propext,
@@ -599,13 +601,17 @@ info: 'Tamalean.Core.Refutation.Search.eval_resolveN_of_unifies' depends on axio
 #print axioms eval_resolveN_of_unifies
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.edgesJoin_of_edgesUnified' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.edgesJoin_of_edgesUnified' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.edgesJoin_of_edgesUnified
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.actionsObserved_of_actionsUnified' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.actionsObserved_of_actionsUnified' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.actionsObserved_of_actionsUnified
@@ -1017,7 +1023,9 @@ info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.ne_of_notTEq' depends on 
 #print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.ne_of_notTEq
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_disequation' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_disequation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_disequation
@@ -1382,7 +1390,7 @@ head with two arities, is one the search does not decompose.  Two different name
 every carrier: `atomDistinctClash` compares two sides without metavariables by their values, and
 every carrier fixes names (`leafCloses_of_names`).  Two arities never occur in the scope: the seed
 is well formed (`Ctx.wellFormedB`), and so is every context the checker reaches
-(`Reached.wellFormed`), so two applications of one head have one arity.  The frontend reads no
+(`Reached.shape`), so two applications of one head have one arity.  The frontend reads no
 fresh constant and checks every arity, so only a lemma written in Lean has such an equation.
 Below, the definitions make the second equation of the variable `~5 = ~3`, which that closer closes
 at once: over `FstLemma`'s carrier, with the search's substitution of definitions or without it,
@@ -1509,26 +1517,26 @@ private def onePair : TraceFormula FstLemma.protocolSig :=
   (Refutation.Seed.seedOf onePair).unprimedNamesB &&
   (Refutation.Seed.seedOf onePair).bindersOccurB
 
-/-! **Data at another arity are refused** (`Reduction.dataWellFormed`): `Reached` follows no
+/-! **Data at another arity are refused** (`Reduction.dataPasses`): `Reached` follows no
 reduction whose data apply a symbol at another arity than its own, the search's filter keeps none
 (`acceptedMoves`, `Reduction.dataChecked`), and neither does a plan the search keeps (`planKept`).
 An instance binding `x` to `pair(y)` is refused, the same at `pair(y, y)` is not. -/
 
 #guard !(Refutation.Reduction.instantiate (.tt : NNFFormula FstLemma.protocolSig)
-  [(⟨0⟩, .func .pair [.metaVar ⟨1⟩])] []).dataWellFormed
+  [(⟨0⟩, .func .pair [.metaVar ⟨1⟩])] []).dataPasses .wellFormed
 #guard !(Refutation.Reduction.instantiate (.tt : NNFFormula FstLemma.protocolSig)
   [(⟨0⟩, .func .pair [.metaVar ⟨1⟩])] []).dataChecked
 #guard (Refutation.Reduction.instantiate (.tt : NNFFormula FstLemma.protocolSig)
   [(⟨0⟩, .func .pair [.metaVar ⟨1⟩, .metaVar ⟨1⟩])] []).dataChecked
 #guard !(Refutation.Plan.reduce (.instantiate (.tt : NNFFormula FstLemma.protocolSig)
-  [(⟨0⟩, .func .pair [.metaVar ⟨1⟩])] []) [.close .contra]).dataWellFormed
+  [(⟨0⟩, .func .pair [.metaVar ⟨1⟩])] []) [.close .contra]).dataPasses .wellFormed
 #guard !(Refutation.LeafPlan.reduce (.instantiate (.tt : NNFFormula FstLemma.protocolSig)
-  [(⟨0⟩, .func .pair [.metaVar ⟨1⟩])] []) [.leaf .lean]).dataWellFormed
+  [(⟨0⟩, .func .pair [.metaVar ⟨1⟩])] []) [.leaf .lean]).dataPasses .wellFormed
 
 /-! A rewriting into a target at another arity is refused where its source is well formed. -/
 
 #guard !(Refutation.Reduction.normalize (Sig := FstLemma.protocolSig) (.metaVar ⟨0⟩)
-  (.func .pair [.metaVar ⟨1⟩])).dataWellFormed
+  (.func .pair [.metaVar ⟨1⟩])).dataPasses .wellFormed
 
 /-- A context that observes `A(pair(~1))`, `pair` at one argument, and the universal
 `∀x #i. ¬A(x) @ #i`, guarded by `A`. -/

@@ -1,8 +1,6 @@
 import Tamalean.Core.Search.FreshMoves
 import Tamalean.Core.Theory.FreshSubstSound
 import Tamalean.Core.Search.Invariant.Unifiers
-import Tamalean.Core.Search.Invariant.AllConcrete
-import Tamalean.Core.Search.Invariant.WellFormed
 
 /-!
 # An equation the leaf does not satisfy, and the decomposition the search takes
@@ -45,7 +43,7 @@ sides the definitions leave alone (which the search's substitution of definition
   two applications of one head with two arities, or two names (`shape_of_undecomposed`): two
   different names close it by `atomDistinctClash`, which compares two sides without metavariables
   by their values, and two arities never occur in a well-formed context, where every application
-  is at its symbol's arity (`Reached.wellFormed`).
+  is at its symbol's arity (`Reached.passes`).
 
 A context's expansion has its definitions (`ctxDefs_expand`, in `FormulaMoves.lean`).
 -/
@@ -400,7 +398,7 @@ leaf (`occursClash`). -/
 theorem occursPair_of_unread {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {m : TermMetaId}
     {R : Sig.GTermPattern}
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
-    (hnd : NoDestructor ctx)
+    (hsh : Passes ShapeTest.scope ctx)
     (hin : Constraint.eqTerm (.metaVar m) R ∈ readCtx ctx ∨
       Constraint.eqTerm R (.metaVar m) ∈ readCtx ctx)
     (hm : resolvedIn registry ctx (.metaVar m) = .metaVar m)
@@ -423,14 +421,14 @@ theorem occursPair_of_unread {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {m :
   -- `R` applies no destructor
   have hco : R.constructorOnly = true := by
     rcases hin with hin | hin
-    · have := hnd.expand _ hin
-      simp only [Constraint.eqTerm, Constraint.constructorOnly, NNFFormula.constructorOnly,
-        FormulaAtom.toTrace, TraceFormula.constructorOnly, Bool.and_eq_true] at this
-      exact this.2
-    · have := hnd.expand _ hin
-      simp only [Constraint.eqTerm, Constraint.constructorOnly, NNFFormula.constructorOnly,
-        FormulaAtom.toTrace, TraceFormula.constructorOnly, Bool.and_eq_true] at this
-      exact this.1
+    · have := hsh.expand _ hin
+      simp only [Constraint.eqTerm, Constraint.passes, NNFFormula.passes,
+        FormulaAtom.toTrace, TraceFormula.passes, Bool.and_eq_true] at this
+      exact GTermPattern.constructorOnly_of_scope this.2
+    · have := hsh.expand _ hin
+      simp only [Constraint.eqTerm, Constraint.passes, NNFFormula.passes,
+        FormulaAtom.toTrace, TraceFormula.passes, Bool.and_eq_true] at this
+      exact GTermPattern.constructorOnly_of_scope this.1
   cases R with
   | metaVar b =>
       simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hmR
@@ -622,7 +620,7 @@ heads of which one is argument-wise and the other another symbol or a name clash
 theorem shape_of_undecomposed {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
     {p q : Sig.GTermPattern}
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
-    (hnd : NoDestructor ctx) (hp : Constraint.eqTerm p q ∈ readCtx ctx)
+    (hsh : Passes ShapeTest.scope ctx) (hp : Constraint.eqTerm p q ∈ readCtx ctx)
     (hpr : resolvedIn registry ctx p = p) (hqr : resolvedIn registry ctx q = q)
     (hcs : checkDecomposeTermEqReduction registry next ctx p q = none)
     (hc : HeadsClash registry ctx p q = false) :
@@ -630,7 +628,7 @@ theorem shape_of_undecomposed {registry : GRuleRegistry Sig} {next : Supply} {ct
       (IsName p ∧ IsName q) := by
   have hpc := eqTerm_mem_of_mem_readCtx hp
   have hcon : ctx.contains (Constraint.eqTerm p q) = true := List.contains_iff_mem.mpr hpc
-  have hco := hnd _ hpc
+  have hco := Constraint.constructorOnly_of_scope (hsh _ hpc)
   simp only [Constraint.eqTerm, Constraint.constructorOnly, NNFFormula.constructorOnly,
     FormulaAtom.toTrace, TraceFormula.constructorOnly, Bool.and_eq_true] at hco
   have hdefs : ctxDefs registry.theory ctx = ctxDefs registry.theory (readCtx ctx) :=
@@ -790,7 +788,7 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
     {memo : Memo Sig} {next : Supply} (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false)
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
-    (hnd : NoDestructor ctx) (hwf : WellFormed ctx)
+    (hsh : Passes ShapeTest.scope ctx)
     (hres : ∀ p q, Constraint.eqTerm p q ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
@@ -812,12 +810,13 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
         -- applications of one head have one arity in a well-formed context
         obtain ⟨hpr, hqr⟩ := hres p q hp hne
         rw [hpr, hqr] at hc
-        rcases shape_of_undecomposed hargwise hnd hp hpr hqr hcs hc with
+        rcases shape_of_undecomposed hargwise hsh hp hpr hqr hcs hc with
           ⟨f, as, bs, rfl, rfl, hl⟩ | ⟨hpn, hqn⟩
-        · have hw := hwf _ (eqTerm_mem_of_mem_readCtx hp)
-          simp only [Constraint.wellFormed_eqTerm, Bool.and_eq_true] at hw
-          exact hl ((GTermPattern.length_of_wellFormed hw.1).trans
-            (GTermPattern.length_of_wellFormed hw.2).symm)
+        · have hw := hsh _ (eqTerm_mem_of_mem_readCtx hp)
+          simp only [Constraint.eqTerm, Constraint.passes, NNFFormula.passes,
+            FormulaAtom.toTrace, TraceFormula.passes, Bool.and_eq_true] at hw
+          exact hl ((GTermPattern.length_of_scope hw.1).trans
+            (GTermPattern.length_of_scope hw.2).symm)
         · -- two names, different since the equation fails: the closer of distinct names
           have hpq : p ≠ q := fun h => by
             subst h
@@ -895,7 +894,7 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
     have hR : resolvedIn registry ctx q ≠ .metaVar m := fun h => by
       rw [equated_of_resolvedIn (hpm.trans h.symm)] at hne
       cases hne
-    have ho := (occursPair_of_unread hargwise hnd (.inl hin) (hpm ▸ hfix p) (hfix q) hR).1
+    have ho := (occursPair_of_unread hargwise hsh (.inl hin) (hpm ▸ hfix p) (hfix q) hR).1
     rw [leafCloses_of_occursPair hin (.inl ⟨m, rfl⟩) (hpm ▸ hfix p) (hfix q) ho] at hlc
     cases hlc
   · have hr := decomposeTermEq_mem_completionMoves (memo := memo) hp hne
@@ -907,7 +906,7 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
     have hR : resolvedIn registry ctx p ≠ .metaVar m := fun h => by
       rw [equated_of_resolvedIn (h.trans hqm.symm)] at hne
       cases hne
-    have ho := (occursPair_of_unread hargwise hnd (.inr hin) (hqm ▸ hfix q) (hfix p) hR).2
+    have ho := (occursPair_of_unread hargwise hsh (.inr hin) (hqm ▸ hfix q) (hfix p) hR).2
     rw [leafCloses_of_occursPair hin (.inr ⟨m, rfl⟩) (hfix p) (hqm ▸ hfix q) ho] at hlc
     cases hlc
 

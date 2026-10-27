@@ -18,11 +18,11 @@ that ask the checker over every trace (`checkReductionFrom`) propose no `solveAc
 checkers agree there.  And the leaves of a plan the checker accepts are
 reached where its data has no graph source, whose cases the plan checker's `solveAction` and
 `solvePremise` would take first (`checkLeafPlanFrom_reached`), as are the cases of a step
-tactic's reduction (`Reached.of_checkReductionR`), where their data apply no destructor
-(`Reduction.dataConstructorOnly`), which the search's moves do
-(`dataConstructorOnly_of_mem_acceptedMoves`), and have no public name with a prime
-(`Reduction.dataUnprimed`), which the search's moves do at a context that has none
-(`SearchNamesUnprimed`, proved in `Completeness.lean` from the scope).  Each is taken from a
+tactic's reduction (`Reached.of_checkReductionR`), where their data pass the shape tests of the
+scope (`Reduction.dataPasses`, `ShapeTest.scope`): the search's moves apply no destructor and
+have every application at its arity (`dataChecked_of_mem_acceptedMoves`), and have no public
+name with a prime at a context that has none (`SearchNamesUnprimed`, proved in
+`Completeness.lean` from the scope).  Each is taken from a
 supply that bounds its context: the search and the plan checker start from the root's ceilings,
 and every case of a checked reduction is bounded by its supply (`checkReductionFromG_bounds`,
 `CaseSupply.lean`).
@@ -514,22 +514,60 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
 
 /-! ## The leaves of the search, of a plan, of a step tactic are reached -/
 
-/-- **The data of every move the search takes apply no destructor**: `acceptedMoves` keeps no
-other (`Reduction.dataConstructorOnly`, the first of its tests, `Reduction.dataChecked`). -/
-theorem dataConstructorOnly_of_mem_acceptedMoves {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ acceptedMoves registry D ctx memo next) : m.1.dataConstructorOnly = true :=
-  (Bool.and_eq_true_iff.mp (List.mem_filter.mp h).2).1
+/-! ### The data of a move -/
 
-/-- **Every application of the data of every move the search takes is at its symbol's arity**:
-`acceptedMoves` keeps no other (`Reduction.dataWellFormed`, the second of its tests,
-`Reduction.dataChecked`). -/
-theorem dataWellFormed_of_mem_acceptedMoves {registry : GRuleRegistry Sig}
+/-- **Data that pass two tests pass both.** -/
+theorem Reduction.dataPasses_inf {P Q : ShapeTest Sig} {r : Reduction Sig}
+    (hP : r.dataPasses P = true) (hQ : r.dataPasses Q = true) : r.dataPasses (P.inf Q) = true := by
+  cases r with
+  | instantiate φ σ ρ =>
+      simp only [Reduction.dataPasses, List.all_eq_true] at hP hQ ⊢
+      exact fun b hb => by rw [GTermPattern.passes_inf, hP b hb, hQ b hb]; rfl
+  | normalize p q =>
+      simp only [Reduction.dataPasses, GTermPattern.passes_inf] at hP hQ ⊢
+      revert hP hQ
+      cases p.passes P <;> cases p.passes Q <;> cases q.passes P <;> cases q.passes Q <;> simp
+  | _ => rfl
+
+/-- **Data that pass each test of the scope pass the scope's tests.** -/
+theorem Reduction.dataPasses_scope {r : Reduction Sig} (hd : r.dataPasses .noDestructor = true)
+    (hn : r.dataPasses (.concrete GTerm.unprimed) = true) (hw : r.dataPasses .wellFormed = true) :
+    r.dataPasses ShapeTest.scope = true :=
+  Reduction.dataPasses_inf hd (Reduction.dataPasses_inf hw hn)
+
+mutual
+/-- **The data of a plan that pass two tests pass both.** -/
+theorem LeafPlan.dataPasses_inf {P Q : ShapeTest Sig} :
+    ∀ {p : LeafPlan Sig}, p.dataPasses P = true → p.dataPasses Q = true →
+      p.dataPasses (P.inf Q) = true
+  | .leaf _, _, _ => rfl
+  | .reduce _ _, hP, hQ => by
+      simp only [LeafPlan.dataPasses, Bool.and_eq_true] at hP hQ ⊢
+      exact ⟨Reduction.dataPasses_inf hP.1 hQ.1, LeafPlan.dataPassesList_inf hP.2 hQ.2⟩
+/-- `LeafPlan.dataPasses_inf` of every plan of the list. -/
+theorem LeafPlan.dataPassesList_inf {P Q : ShapeTest Sig} :
+    ∀ {ps : List (LeafPlan Sig)}, LeafPlan.dataPassesList P ps = true →
+      LeafPlan.dataPassesList Q ps = true → LeafPlan.dataPassesList (P.inf Q) ps = true
+  | [], _, _ => rfl
+  | _ :: _, hP, hQ => by
+      simp only [LeafPlan.dataPassesList, Bool.and_eq_true] at hP hQ ⊢
+      exact ⟨LeafPlan.dataPasses_inf hP.1 hQ.1, LeafPlan.dataPassesList_inf hP.2 hQ.2⟩
+end
+
+/-- **The data of a plan that pass each test of the scope pass the scope's tests.** -/
+theorem LeafPlan.dataPasses_scope {p : LeafPlan Sig} (hd : p.dataPasses .noDestructor = true)
+    (hn : p.dataPasses (.concrete GTerm.unprimed) = true) (hw : p.dataPasses .wellFormed = true) :
+    p.dataPasses ShapeTest.scope = true :=
+  LeafPlan.dataPasses_inf hd (LeafPlan.dataPasses_inf hw hn)
+
+/-- **The data of every move the search takes apply no destructor and have every application at
+its symbol's arity**: `acceptedMoves` keeps no other (`Reduction.dataChecked`). -/
+theorem dataChecked_of_mem_acceptedMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ acceptedMoves registry D ctx memo next) : m.1.dataWellFormed = true :=
-  (Bool.and_eq_true_iff.mp (List.mem_filter.mp h).2).2
+    (h : m ∈ acceptedMoves registry D ctx memo next) :
+    m.1.dataPasses .noDestructor = true ∧ m.1.dataPasses .wellFormed = true :=
+  Bool.and_eq_true_iff.mp (List.mem_filter.mp h).2
 
 /-- **The search's supplies bound its leaves**: the root's are its ceilings, and every case of a
 move the search takes is bounded by its supply (`checkReductionFromG_bounds`), the pruning only
@@ -546,15 +584,16 @@ theorem SearchReachable.bounds {registry : GRuleRegistry Sig}
         (List.mem_filter.mp (List.mem_of_getElem? hk)).1
 
 /-- **The search's moves supply no public name with a prime at the contexts the checker
-reaches** from `ctx₀` (`Reduction.dataUnprimed`), as they apply no destructor
-(`dataConstructorOnly_of_mem_acceptedMoves`): the search builds its data from the context, and
+reaches** from `ctx₀` (`Reduction.dataPasses` at `ShapeTest.concrete GTerm.unprimed`), as they
+apply no destructor (`dataChecked_of_mem_acceptedMoves`): the search builds its data from the context, and
 on a model and a seed of the scope no context the checker reaches has such a name
-(`SearchNamesUnprimed.of_scope`, in `Completeness.lean`, from `SearchNames.lean`). -/
+(`SearchNamesUnprimed.of_scope`, in `Completeness.lean`, from `SearchConcrete.lean`). -/
 def SearchNamesUnprimed (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx₀ : Ctx Sig) : Prop :=
   ∀ (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
     (m : Reduction Sig × List (Supply × Ctx Sig)), Reached registry D ctx₀ ctx →
-      m ∈ acceptedMoves registry D ctx memo next → m.1.dataUnprimed = true
+      m ∈ acceptedMoves registry D ctx memo next →
+        m.1.dataPasses (.concrete GTerm.unprimed) = true
 
 /-- **The leaves the search reaches are reached by the checker**, where its moves supply no name
 with a prime at the contexts the checker reaches (`SearchNamesUnprimed`): every move the search
@@ -569,13 +608,13 @@ theorem SearchReachable.reached {registry : GRuleRegistry Sig}
   | step hl' _ hhead hk ih =>
       have hm := mem_acceptedMoves_pruned (List.mem_of_head? hhead)
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
-      exact .step ih (dataConstructorOnly_of_mem_acceptedMoves (List.mem_of_head? hhead))
-        (hs _ _ _ _ ih (List.mem_of_head? hhead))
-        (dataWellFormed_of_mem_acceptedMoves (List.mem_of_head? hhead)) hl'.bounds hcs
+      have hd := dataChecked_of_mem_acceptedMoves (List.mem_of_head? hhead)
+      exact .step ih (Reduction.dataPasses_scope hd.1 (hs _ _ _ _ ih (List.mem_of_head? hhead))
+        hd.2) hl'.bounds hcs
         (List.mem_filter.mp (List.mem_of_getElem? hk)).1
 
-/-- **The cases of a step tactic's reduction are reached**, where its data apply no destructor,
-have no name with a prime and have every application at its arity, and the data has no graph
+/-- **The cases of a step tactic's reduction are reached**, where its data pass the shape tests
+of the scope, and the data has no graph
 source, which the step tactics do not read: it checks `checkReductionR`, the checker from the
 context's ceilings, which bound it, which is the plan checker's where there is no graph source
 (`checkReductionFromG_of_nil`). -/
@@ -583,15 +622,13 @@ theorem Reached.of_checkReductionR {registry : GRuleRegistry Sig} [RegistryEvide
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {r : Reduction Sig} {ctxs : List (Ctx Sig)} (hS : D.graphSources = [])
     (hctx : Reached registry D ctx₀ ctx)
-    (hr : r.dataConstructorOnly = true) (hn : r.dataUnprimed = true)
-    (hw : r.dataWellFormed = true)
-    (h : checkReductionR registry D ctx r = some ctxs) :
+    (hr : r.dataPasses ShapeTest.scope = true) (h : checkReductionR registry D ctx r = some ctxs) :
     ∀ c ∈ ctxs, Reached registry D ctx₀ c := by
   intro c hc
   obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp h
   obtain ⟨c', hc', rfl⟩ := List.mem_map.mp hc
   rw [← checkReductionFromG_of_nil hS] at hcs
-  exact .step hctx hr hn hw (Supply.ofCtx_bounds ctx) hcs hc'
+  exact .step hctx hr (Supply.ofCtx_bounds ctx) hcs hc'
 
 /-! ## A table as graph sources -/
 
@@ -676,60 +713,53 @@ theorem GraphTable.nil {D : CriteriaData Sig} (hT : D.table = []) (hS : D.graphS
 
 mutual
 /-- **The leaves of a plan the checker accepts are reached**, from a context reached whose supply
-bounds it, where the data of its reductions apply no destructor (`LeafPlan.dataConstructorOnly`),
-have no name with a prime (`LeafPlan.dataUnprimed`) and have every application at its arity
-(`LeafPlan.dataWellFormed`): each is a case of a reduction it accepts, case after case down the
+bounds it, where the data of its reductions pass the shape tests of the scope
+(`LeafPlan.dataPasses`): each is a case of a reduction it accepts, case after case down the
 plan, and every case is bounded by its supply (`checkReductionFromG_bounds`). -/
 theorem checkLeafPlanFrom_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} :
     ∀ (p : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig)),
-      p.dataConstructorOnly = true → p.dataUnprimed = true → p.dataWellFormed = true →
-      next.Bounds ctx → checkLeafPlanFrom registry D next ctx p = some leaves →
+      p.dataPasses ShapeTest.scope = true → next.Bounds ctx → checkLeafPlanFrom registry D next ctx p = some leaves →
       Reached registry D ctx₀ ctx → ∀ c ∈ leaves, Reached registry D ctx₀ c
-  | .leaf .lean, _, _, _, _, _, _, _, h, hctx => by
+  | .leaf .lean, _, _, _, _, _, h, hctx => by
       simp only [checkLeafPlanFrom, Option.some.injEq] at h
       subst h
       intro c hc
       rw [List.mem_singleton.mp hc]
       exact hctx
-  | .leaf (.closer _), _, _, _, _, _, _, _, h, _ => by
+  | .leaf (.closer _), _, _, _, _, _, h, _ => by
       simp only [checkLeafPlanFrom] at h
       split at h
       · cases h
         intro _ hc
         cases hc
       · cases h
-  | .reduce r ps, next, ctx, _, hd, hn, hw, hnext, h, hctx => by
-      simp only [LeafPlan.dataConstructorOnly, Bool.and_eq_true] at hd
-      simp only [LeafPlan.dataUnprimed, Bool.and_eq_true] at hn
-      simp only [LeafPlan.dataWellFormed, Bool.and_eq_true] at hw
+  | .reduce r ps, next, ctx, _, hd, hnext, h, hctx => by
+      simp only [LeafPlan.dataPasses, Bool.and_eq_true] at hd
       simp only [checkLeafPlanFrom] at h
       split at h
       · cases h
       · rename_i cs hcs
-        exact checkLeafPlanListFrom_reached cs ps _ hd.2 hn.2 hw.2 h fun c hc =>
-          ⟨.step hctx hd.1 hn.1 hw.1 hnext hcs hc,
+        exact checkLeafPlanListFrom_reached cs ps _ hd.2 h fun c hc =>
+          ⟨.step hctx hd.1 hnext hcs hc,
             checkReductionFromG_bounds registry D hnext hcs c hc⟩
 /-- Companion of `checkLeafPlanFrom_reached`: each case, with its sub-plan. -/
 theorem checkLeafPlanListFrom_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} :
     ∀ (cs : List (Supply × Ctx Sig)) (ps : List (LeafPlan Sig)) (leaves : List (Ctx Sig)),
-      LeafPlan.dataConstructorOnlyList ps = true → LeafPlan.dataUnprimedList ps = true →
-      LeafPlan.dataWellFormedList ps = true →
+      LeafPlan.dataPassesList ShapeTest.scope ps = true →
       checkLeafPlanListFrom registry D cs ps = some leaves →
       (∀ c ∈ cs, Reached registry D ctx₀ c.2 ∧ c.1.Bounds c.2) →
       ∀ c ∈ leaves, Reached registry D ctx₀ c
-  | [], [], _, _, _, _, h, _ => by
+  | [], [], _, _, h, _ => by
       simp only [checkLeafPlanListFrom, Option.some.injEq] at h
       subst h
       intro _ hc
       cases hc
-  | [], _ :: _, _, _, _, _, h, _ => by simp [checkLeafPlanListFrom] at h
-  | _ :: _, [], _, _, _, _, h, _ => by simp [checkLeafPlanListFrom] at h
-  | c :: cs, p :: ps, _, hd, hn, hw, h, hcs => by
-      simp only [LeafPlan.dataConstructorOnlyList, Bool.and_eq_true] at hd
-      simp only [LeafPlan.dataUnprimedList, Bool.and_eq_true] at hn
-      simp only [LeafPlan.dataWellFormedList, Bool.and_eq_true] at hw
+  | [], _ :: _, _, _, h, _ => by simp [checkLeafPlanListFrom] at h
+  | _ :: _, [], _, _, h, _ => by simp [checkLeafPlanListFrom] at h
+  | c :: cs, p :: ps, _, hd, h, hcs => by
+      simp only [LeafPlan.dataPassesList, Bool.and_eq_true] at hd
       simp only [checkLeafPlanListFrom] at h
       split at h
       · rename_i l₁ l₂ h₁ h₂
@@ -737,21 +767,19 @@ theorem checkLeafPlanListFrom_reached {registry : GRuleRegistry Sig} [RegistryEv
         intro d hd'
         have hc := hcs c List.mem_cons_self
         rcases List.mem_append.mp hd' with hd' | hd'
-        · exact checkLeafPlanFrom_reached p c.1 c.2 l₁ hd.1 hn.1 hw.1 hc.2 h₁ hc.1 d hd'
-        · exact checkLeafPlanListFrom_reached cs ps l₂ hd.2 hn.2 hw.2 h₂
+        · exact checkLeafPlanFrom_reached p c.1 c.2 l₁ hd.1 hc.2 h₁ hc.1 d hd'
+        · exact checkLeafPlanListFrom_reached cs ps l₂ hd.2 h₂
             (fun c' hc' => hcs c' (List.mem_cons_of_mem _ hc')) d hd'
       · cases h
 end
 
 /-- **The leaves of a plan the checker accepts at the seed are reached** (`checkLeafPlan`, from
-the seed's ceilings, which bound it), where the data of its reductions apply no destructor, have
-no name with a prime and have every application at its arity. -/
+the seed's ceilings, which bound it), where the data of its reductions pass the shape tests of
+the scope. -/
 theorem checkLeafPlan_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} {p : LeafPlan Sig} {leaves : List (Ctx Sig)}
-    (hd : p.dataConstructorOnly = true) (hn : p.dataUnprimed = true)
-    (hw : p.dataWellFormed = true)
-    (h : checkLeafPlan registry D ctx₀ p = some leaves) :
+    (hd : p.dataPasses ShapeTest.scope = true) (h : checkLeafPlan registry D ctx₀ p = some leaves) :
     ∀ c ∈ leaves, Reached registry D ctx₀ c :=
-  checkLeafPlanFrom_reached p _ ctx₀ leaves hd hn hw (Supply.ofCtx_bounds ctx₀) h .seed
+  checkLeafPlanFrom_reached p _ ctx₀ leaves hd (Supply.ofCtx_bounds ctx₀) h .seed
 
 end Tamalean.Core.Refutation.Search
