@@ -113,7 +113,7 @@ or of a rule of a node, so that the names the construction gives the variables a
 leaves open, `A'`, `B'`, …, are faithful; and every application at its symbol's arity), no
 normal-form condition without a table of variants
 (`Reached.noNormalForm`), every node of a rule of the registry (`Reached.nodesOfRegistry`),
-every node's side conditions recorded (`Reached.sidesRecorded`), every universal one the check
+every node's side conditions recorded (`Reached.selfSided`), every universal one the check
 decides (`Reached.guardedUniversals`), every edge between facts, and every node's action and its
 observation at the node's slot, that every solution of the equations makes one
 (`Reached.unified`), every chain from a step of `irecv` or of a
@@ -724,22 +724,24 @@ theorem TableScope.noRule (ht : TableScope registry table) : TableNoRule table :
         cases c <;> simp_all [Constraint.isFormulaOrSort]))
       hD (fun _ h => nomatch h)
 
-/-- No leaf of a table of the scope has a normal-form condition (`Reached.noIrreducible`). -/
+/-- No leaf of a table of the scope has a normal-form condition (`Reached.noNormalForm`). -/
 theorem TableScope.noNormalForm (ht : TableScope registry table)
-    (hv : registry.theory.variants = []) : TableNoNormalForm table := fun e he leaf hl => by
+    (hv : registry.theory.variants = []) (hg : registry.theory.groups = []) :
+    TableNoNormalForm table := fun e he leaf hl => by
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
-  exact hr.noIrreducible (noIrreducible_of_formulasAndSortsB (ht.goal_formulasAndSortsB he))
-    hD (fun _ h => nomatch h) hv
+  exact hr.noNormalForm hv hg
+    (noNormalForm_of_formulasAndSortsB (ht.goal_formulasAndSortsB he)) hD (fun _ h => nomatch h)
 
 /-- Every node of a leaf of a table of the scope is of a rule of the registry
-(`Reached.nodesIn`). -/
+(`Reached.nodesOfRegistry`). -/
 theorem TableScope.nodesOfRegistry (ht : TableScope registry table)
-    (ha : registry.attackerRulesB = true) (hv : registry.theory.variants = []) :
-    TableNodesOfRegistry registry table := fun e he leaf hl => by
-  obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
-  exact hr.nodesIn ha hv
-    (nodesIn_of_formulasAndSortsB (ht.goal_formulasAndSortsB he)) hD
-    (fun _ h => nomatch h)
+    (ha : registry.attackerRulesB = true) (hv : registry.theory.variants = [])
+    (hg : registry.theory.groups = []) : TableNodesOfRegistry registry table :=
+  fun e he leaf hl => by
+    obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
+    exact hr.nodesOfRegistry ha hv hg
+      (nodesOfRegistry_of_formulasAndSortsB (ht.goal_formulasAndSortsB he)) hD
+      (fun _ h => nomatch h)
 
 /-- Every node of a leaf of a table of the scope has its side conditions recorded
 (`Reached.selfSided`). -/
@@ -1028,7 +1030,7 @@ theorem Reached.shape {registry : GRuleRegistry Sig} [RegistryEvidence registry]
 /-- **The invariant holds at every context the checker reaches**, on a model and a seed of the
 scope, whatever the criteria (`AnyCriteriaScope`): every conjunct is proved (`Reached.noRule`,
 `Reached.shape`, `Reached.noNormalForm`, `Reached.nodesOfRegistry`,
-`Reached.sidesRecorded`, `Reached.guardedUniversals`, `Reached.unified`,
+`Reached.selfSided`, `Reached.guardedUniversals`, `Reached.unified`,
 `Reached.chainStarts`, `Reached.chainsAtKD`,
 `Reached.consumptionsTied`, `Reached.takersCover`), with the source table's leaves keeping it
 because they are contexts the checker reaches from their goals (`TableScope.reached`). -/
@@ -1046,18 +1048,18 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
     (M.tableScope.shape M.rulesPass M.theory.2.1 M.theory.2.2)
   { noRule := h.noRule (noRule_of_noRuleB S.seed.noRule) M.graphTableOf M.tableScope.noRule
     shape := hsh _ h
-    nodesOfRegistry := h.nodesOfRegistry M.attacker M.theory.2.1
-      (nodesIn_of_formulasAndSortsB hfs)
-      M.graphTableOf (M.tableScope.nodesOfRegistry M.attacker M.theory.2.1)
-    sidesRecorded := h.sidesRecorded M.sides M.theory.2.1 M.theory.2.2
+    nodesOfRegistry := h.nodesOfRegistry M.attacker M.theory.2.1 M.theory.2.2
+      (nodesOfRegistry_of_formulasAndSortsB hfs)
+      M.graphTableOf (M.tableScope.nodesOfRegistry M.attacker M.theory.2.1 M.theory.2.2)
+    sidesRecorded := (h.selfSided M.sides M.theory.2.1 M.theory.2.2
       (selfSided_of_formulasAndSortsB hfs)
-      M.graphTableOf (M.tableScope.sidesRecorded M.sides M.theory.2.1 M.theory.2.2)
+      M.graphTableOf (M.tableScope.sidesRecorded M.sides M.theory.2.1 M.theory.2.2)).sidesRecorded
     guardedUniversals := h.guardedUniversals M.theory.1 M.theory.2.1 S.seed.guarded
       M.graphTableOf (M.tableScope.guarded M.theory.1 M.rulesPass M.theory.2.1 M.theory.2.2) hsh
     edgesUnified := hu.1
     actionsUnified := hu.2
-    noNormalForm := h.noNormalForm (noIrreducible_of_formulasAndSortsB hfs)
-      M.graphTableOf (M.tableScope.noNormalForm M.theory.2.1)
+    noNormalForm := fun hv => h.noNormalForm hv M.theory.2.2 (noNormalForm_of_formulasAndSortsB hfs)
+      M.graphTableOf (M.tableScope.noNormalForm hv M.theory.2.2)
     chainStarts := h.chainStarts M.theory.2.1 M.theory.2.2
       (chainStarts_of_formulasAndSortsB hfs)
       M.graphTableOf (M.tableScope.chainStarts M.theory.2.1 M.theory.2.2)
@@ -1067,8 +1069,8 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
     consumptionsTied := h.consumptionsTied M.theory.1 M.theory.2.1 M.theory.2.2
       (consumptionsTied_of_formulasAndSortsB hfs)
       M.graphTableOf (M.tableScope.tied M.theory.1 M.rulesPass M.theory.2.1 M.theory.2.2) hsh
-    takersCover := h.takersCover M.theory.2.1
-      (takersCoverIn_of_formulasAndSortsB hfs) M.graphTableOf }
+    takersCover := h.takersCover M.theory.2.1 M.theory.2.2
+      (takersCover_of_formulasAndSortsB hfs) M.graphTableOf }
 
 /-- **The search's moves supply no name with a prime at the contexts the checker reaches**, on a
 model and a seed of the scope, whatever the criteria (`SearchNamesUnprimed`): every such context
@@ -2877,7 +2879,7 @@ closed by `sortConflict`, an application of a head the carrier normalizes argume
 `sortedClash` (`leafCloses_of_sort`), unless neither judges its term (`SortUndecided`), which a
 carrier argument-wise at every constructor and a leaf without destructors exclude
 (`not_sortUndecided`).  A side condition of a step's instance the check tests too is
-recorded (`Reached.sidesRecorded`), so the condition on equations, which comes first, has met it
+recorded (`Reached.selfSided`), so the condition on equations, which comes first, has met it
 already (`sort_of_firstFailure`). -/
 
 /-- The normal form of the closed term `t` is a name of the other sort than the condition `c`

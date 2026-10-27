@@ -350,10 +350,10 @@ info: 'Tamalean.Core.Refutation.Search.Reached.nodesOfRegistry' depends on axiom
 #print axioms Reached.nodesOfRegistry
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.sidesRecorded' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.Reached.selfSided' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Reached.sidesRecorded
+#print axioms Reached.selfSided
 
 /--
 info: 'Tamalean.Core.Refutation.Search.Reached.guardedUniversals' depends on axioms: [propext, Classical.choice, Quot.sound]
