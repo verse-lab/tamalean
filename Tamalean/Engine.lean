@@ -66,7 +66,6 @@ import Tamalean.Engine.Proof.Uniqueness.LinearCollision
 import Tamalean.Engine.Search.Driver
 import Tamalean.Engine.Search.Elimination
 import Tamalean.Engine.Search.Goals
-import Tamalean.Engine.Search.Knowledge
 import Tamalean.Engine.Search.LeafHints
 import Tamalean.Engine.Search.MatchModulo
 import Tamalean.Engine.Search.PlanEncoding
