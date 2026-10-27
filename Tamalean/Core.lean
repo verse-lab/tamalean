@@ -61,7 +61,7 @@ import Tamalean.Core.Search.OrderMoves
 import Tamalean.Core.Search.ProvenanceMoves
 import Tamalean.Core.Search.FreshMoves
 import Tamalean.Core.Search.EquationMoves
-import Tamalean.Core.Search.QuietSlots
+import Tamalean.Core.Search.SearchInstances
 import Tamalean.Core.Search.CoveredSlots
 import Tamalean.Core.Search.GuardedSeed
 import Tamalean.Core.Search.SearchConcrete

@@ -1,4 +1,4 @@
-import Tamalean.Core.Search.QuietSlots
+import Tamalean.Core.Search.SearchInstances
 import Tamalean.Core.Search.Invariant.Shape
 
 /-!
@@ -29,7 +29,7 @@ variable {Sig : GProtocolSignature} {test : Sig.GTerm → Bool}
 
 namespace SearchNames
 
-open FormulaMoves AttackerMoves QuietWalk
+open FormulaMoves AttackerMoves SearchInstances
 
 /-! ## The saturation's bindings -/
 

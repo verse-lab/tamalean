@@ -408,18 +408,6 @@ info: 'Tamalean.Core.Refutation.Search.substitutionMove?_isSome' depends on axio
 #print axioms substitutionMove?_isSome
 
 /--
-info: 'Tamalean.Core.Refutation.Search.substitute_placed' depends on axioms: [propext, Quot.sound]
--/
-#guard_msgs in
-#print axioms substitute_placed
-
-/--
-info: 'Tamalean.Core.Refutation.Search.normalize_placed' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms normalize_placed
-
-/--
 info: 'Tamalean.Core.Refutation.SolvedForm.evalT_exM_of_term_instance' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
@@ -468,24 +456,12 @@ info: 'Tamalean.Core.Refutation.Search.SearchNamesUnprimed.of_scope' depends on 
 #print axioms SearchNamesUnprimed.of_scope
 
 /--
-info: 'Tamalean.Core.Refutation.Search.SearchReachable.factsPlaced' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms SearchReachable.factsPlaced
-
-/--
-info: 'Tamalean.Core.Refutation.Search.QuietWalk.instanceOK_of_mem_rankedMoves' depends on axioms: [propext,
+info: 'Tamalean.Core.Refutation.Search.SearchInstances.instanceOK_of_mem_rankedMoves' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms QuietWalk.instanceOK_of_mem_rankedMoves
-
-/--
-info: 'Tamalean.Core.Refutation.Search.kd_mem_coerce_premises' depends on axioms: [propext, Quot.sound]
--/
-#guard_msgs in
-#print axioms kd_mem_coerce_premises
+#print axioms SearchInstances.instanceOK_of_mem_rankedMoves
 
 /--
 info: 'Tamalean.Core.Refutation.Search.Reached.invariant' depends on axioms: [propext, Classical.choice, Quot.sound]

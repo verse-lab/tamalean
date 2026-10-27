@@ -1026,14 +1026,14 @@ theorem mem_matchEqGuardsPass_of_eval (hT : registry.theory.constructorStructura
             · exact h5 e' he'
 
 /-- The guards a pass of the matcher leaves are among the ones it reads
-(`QuietWalk.matchEqGuardsPass_inv`). -/
+(`SearchInstances.matchEqGuardsPass_inv`). -/
 theorem matchEqGuardsPass_sublist {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {modE : Bool}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
     {is : List TimeMetaId} {capped : Bool} {es : List (FormulaAtom Sig)} {σ : Bindings Sig}
     {ρ : List (TimeMetaId × TimeMetaId)}
     {r : List (FormulaAtom Sig) × Bindings Sig × List (TimeMetaId × TimeMetaId)}
     (hr : r ∈ matchEqGuardsPass T acs modE defs n xs is capped es σ ρ) : r.1.Sublist es :=
-  (QuietWalk.matchEqGuardsPass_inv (E := fun _ => True) (I := fun _ _ => True)
+  (SearchInstances.matchEqGuardsPass_inv (E := fun _ => True) (I := fun _ _ => True)
     (fun _ _ _ _ _ _ _ _ _ => trivial) es σ ρ (fun _ _ => trivial) trivial r hr).2
 
 /-- **A pass of the matcher that leaves every equation guard finds each of them waiting** on the

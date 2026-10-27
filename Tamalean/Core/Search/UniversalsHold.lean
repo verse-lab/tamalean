@@ -1,5 +1,5 @@
 import Tamalean.Core.Search.FormulasHold
-import Tamalean.Core.Search.QuietSlots
+import Tamalean.Core.Search.SearchInstances
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 
 /-!
@@ -291,11 +291,11 @@ theorem guardedOf_spec {φ : NNFFormula Sig} {g : Guarded Sig} (h : guardedOf φ
     · cases hdp
   · rcases List.mem_append.mp ha with ha | ha
     · obtain ⟨d, hd, hda⟩ := List.mem_filterMap.mp ha
-      rw [← QuietWalk.negEqAtom?_some hda]
-      exact QuietWalk.mem_disjuncts_of_split (.inl hd)
-    · obtain ⟨d, hd, hda⟩ := List.mem_filterMap.mp (QuietWalk.mem_bindingEqs ha)
-      rw [← QuietWalk.negEqAtom?_some hda]
-      exact QuietWalk.mem_disjuncts_of_split (.inr hd)
+      rw [← SearchInstances.negEqAtom?_some hda]
+      exact SearchInstances.mem_disjuncts_of_split (.inl hd)
+    · obtain ⟨d, hd, hda⟩ := List.mem_filterMap.mp (SearchInstances.mem_bindingEqs ha)
+      rw [← SearchInstances.negEqAtom?_some hda]
+      exact SearchInstances.mem_disjuncts_of_split (.inr hd)
 
 /-! ## The binders of a universal -/
 

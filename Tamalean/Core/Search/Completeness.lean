@@ -4,7 +4,6 @@ import Tamalean.Core.Search.LayoutSound
 import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.LooseOfStep
 import Tamalean.Core.Search.EdgeMoves
-import Tamalean.Core.Search.QuietSlots
 import Tamalean.Core.Search.CoveredSlots
 import Tamalean.Core.Search.SearchConcrete
 import Tamalean.Core.Search.Invariants
@@ -2021,9 +2020,9 @@ theorem BuiltFromSolved.matchRead {registry : GRuleRegistry Sig}
     (fun m hm => Built.realization_tv s l.ctx _ hm) hψ hg hG hleft
 
 /-- **The trace built from a solved leaf realizes the leaf** under the realization the
-construction records (`Witness.realizesB`): its steps, observed actions, facts in a state and
-sort conditions are proved (`BuiltFromSolved.holdsB`, `BuiltFromSolved.states`), so are its
-edges, and the chains that have ended or were unfolded, where some assignment names the edges'
+construction records (`Witness.realizesB`): its steps, the facts it records next to them,
+observed actions and sort conditions are proved (`BuiltFromSolved.holdsB`), so are its edges, and
+its chains, every one of which has ended or was unfolded, where some assignment names the edges'
 providers (`BuiltFromSolved.holdsB_edge`, `BuiltFromSolved.holdsB_chain`), and that its formulas
 are found true where they hold (`BuiltFromSolved.formulas`); the rest are the gaps of the
 construction (`ConstructionGaps`), the seeded lemmas hold on the built trace, a valid trace
