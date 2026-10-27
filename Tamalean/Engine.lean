@@ -87,6 +87,7 @@ import Tamalean.Engine.Syntax.Names
 import Tamalean.Engine.Syntax.Pattern
 import Tamalean.Engine.Syntax.Rewrite
 import Tamalean.Engine.Syntax.Rule
+import Tamalean.Engine.Syntax.Shape
 import Tamalean.Engine.Syntax.Signature
 import Tamalean.Engine.Syntax.Term
 import Tamalean.Engine.Tactics.LeafAutomation

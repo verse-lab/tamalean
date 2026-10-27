@@ -3,7 +3,7 @@ import Tamalean.Engine.Proof.Checker.RedundancyChecker
 import Tamalean.Engine.Proof.Uniqueness.LinearCollision
 import Tamalean.Engine.Search.PlanEncoding
 import Tamalean.Engine.Search.MatchModulo
-import Tamalean.Engine.Syntax.Names
+import Tamalean.Engine.Syntax.Shape
 
 /-!
 # Refutation search (Phase A) — the untrusted plan synthesizer
@@ -1003,6 +1003,15 @@ other either; and only those whose data have no public name with a prime
 (`Search.Reached.namesUnprimed`), which the search's moves meet where the context's names have
 none (`Search.SearchNamesUnprimed`).  A reduction whose data fail one of these tests is checked,
 and sound, all the same: only outside those statements. -/
+
+/-- **The data the reduction supplies pass the test** (`ShapeTest`): the bindings of an instance,
+and the target of a rewriting whose source passes it.  Every other reduction reads the patterns it
+adds off the context, the registry's rules, its source table, and new names, and passes. -/
+def _root_.Tamalean.Core.Refutation.Reduction.dataPasses (P : ShapeTest Sig) :
+    Reduction Sig → Bool
+  | .instantiate _ σ _ => σ.all fun b => b.2.passes P
+  | .normalize p q => !p.passes P || q.passes P
+  | _ => true
 
 /-- **The data the reduction supplies apply no destructor**: the bindings of an instance, and the
 target of a rewriting whose source applies none.  Every other reduction reads the patterns it adds
