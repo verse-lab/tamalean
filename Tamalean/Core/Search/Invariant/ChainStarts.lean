@@ -1,4 +1,5 @@
 import Tamalean.Core.Search.Invariant.NoDestructor
+import Tamalean.Core.Search.Invariant.Decompositions
 
 /-!
 # Every chain of a context the checker reaches starts at a step that concludes a `KD`
@@ -216,13 +217,6 @@ theorem noChain_withExploit (registry : GRuleRegistry Sig) [RegistryEvidence reg
 theorem noChain_stepRecord (lr : GLawfulProtocolRule Sig) (σ : TermMetaId → Sig.GTermPattern)
     (d : TimeMetaId) : NoChain (stepRecord lr σ d) := by
   simp [stepRecord]
-
-/-- The node of a step's record is among what `withExploit` adds with it. -/
-theorem node_mem_withExploit_stepRecord (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (lr : GLawfulProtocolRule Sig) (σ : TermMetaId → Sig.GTermPattern) (d : TimeMetaId)
-    (base : Nat) :
-    Constraint.node d (Node.ofSubst lr σ) ∈ withExploit registry (stepRecord lr σ d) base := by
-  simp [withExploit, stepRecord]
 
 theorem noChain_kuImplicitAdded (c : Nat) (j : TimeMetaId) :
     ∀ (k : Nat) (as : List Sig.GTermPattern), NoChain (kuImplicitAdded c j k as)
