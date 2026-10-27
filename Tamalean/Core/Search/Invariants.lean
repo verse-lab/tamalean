@@ -43,13 +43,13 @@ holds at every context the checker reaches from a seed of the scope (`Reached.in
 every leaf of a source table of the scope (`TableScope.invariant`).  Each field gives its meaning,
 its category, the pieces with an obligation (the frame rule keeps the others), and what it rests
 on beyond a carrier that is structural, without a table of variants and without a group
-(`ModelScope.theory`).  The edges, the actions and the premises recorded loosely are stated over
+(`ModelScope.theory`).  The edges, the actions and the facts recorded loosely are stated over
 every solution of the equations (`Unifies`), and not after the context's definitions, which
 change as the context grows: at a leaf that passes the check's condition on equations they give
 that edges join and actions are observed after the definitions, as the construction reads the
 leaf (`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`), and
-that a premise recorded loosely is one of its node's instance
-(`SolvedForm.leafFailure_ne_notOfStep_of_ofNodeAt`). -/
+that a fact recorded loosely is one of its node's instance
+(`SolvedForm.looseOfStep_of_looseTied`). -/
 structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   /-- **The shape tests**: every pattern, fact, action and rule of the context passes the tests of
   the scope (`ShapeTest.scope`).  It applies no destructor, so its patterns are normal forms over

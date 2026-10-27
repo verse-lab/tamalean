@@ -2,7 +2,8 @@ import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.RealizationSound
 import Tamalean.Core.Search.LayoutSound
 import Tamalean.Core.Search.GraphProgress
-import Tamalean.Core.Search.InstanceProgress
+import Tamalean.Core.Search.LooseOfStep
+import Tamalean.Core.Search.EdgeMoves
 import Tamalean.Core.Search.QuietSlots
 import Tamalean.Core.Search.CoveredSlots
 import Tamalean.Core.Search.SearchConcrete
@@ -109,7 +110,7 @@ solved check rests on.  It is the central list of the invariants the search main
 documented field per invariant (`Invariant`, `Invariants.lean`), proved by induction over
 `Reached` from the scope: one run of the framework's generic theorem on their conjunction
 (`Reached.invariantOn`), and beside it the two invariants of the loose records, which keep proofs
-of their own.  The edges, the actions and the premises recorded loosely are stated over the
+of their own.  The edges, the actions and the facts recorded loosely are stated over the
 solutions of the equations, not after the context's definitions, which change as the context
 grows; at a solved leaf they give the forms the construction reads
 (`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`), and one
@@ -124,8 +125,8 @@ are a table's entries, the plan checker is the checker with the table
 **The gaps.**  No statement is proved outright.  Each is proved from hypotheses, one for each gap
 between what the code does and what the statement needs, collected in structures by what they are
 about: the construction (`ConstructionGaps`), and the moves, one structure for each group of failures
-of the check that has a gap left (`GraphMoves`, `GoalMoves`, `NormalFormMoves`, `AssemblyMoves`;
-the failures on equations and sorts have none).  The
+of the check that has a gap left (`GoalMoves`, `NormalFormMoves`, `AssemblyMoves`; the failures
+on equations and sorts and on the constraint graph have none).  The
 statements from a seed take the witness evaluator's step from the seed to the lemma as a hypothesis
 too (`EvaluatorGap`), and that the seed covers the free slots of its formulas with an action
 (`SlotsCovered`), which the statement about the lemma does not need; and every statement takes
@@ -155,17 +156,18 @@ fact, puts a `coerce` in its place or leaves it out (`SolvedForm.admission`), an
 state carries with its proof (`SolvedForm.Built.Sound`).  That at those time points the trace
 realizes the leaf's nodes, premises, conclusions, observed actions, sort conditions, and facts in
 the state, and an edge goes forward between two facts that are one (`BuiltFromSolved.holdsB`,
-`BuiltFromSolved.states`, `BuiltFromSolved.edge_lt`, `BuiltFromSolved.edge_facts`, from
-`RealizationSound.lean`): the construction records a time point only where it places the slot's
-class, at the class's own step or, without one, at a step that logs the class's actions and
-concludes what it records, where the state has the facts the class places there
-(`SolvedForm.Group.placedB`), keeps the context's orderings with the time points recorded
+`BuiltFromSolved.edge_lt`, `BuiltFromSolved.edge_facts`, from `RealizationSound.lean`): the
+facts the leaf records loosely, next to a node, are the node's (`SolvedForm.LooseOfStep`, from
+the invariant's `LooseTied`, in `LooseOfStep.lean`); the construction records a time point only
+where it places the slot's class, at the class's own step or, without one, at a step that logs
+the class's actions and concludes what it records (`SolvedForm.Group.placedB`), keeps the
+context's orderings with the time points recorded
 before (`SolvedForm.orderedB`), is none of a class the context separates from the slot's by a
 negated time equality (`SolvedForm.apartB`), and leaves no step between two slots the context says
 are adjacent (`SolvedForm.adjacentB`), all carried by its state; it reads a solved leaf as
 the check does (`SolvedForm.instanceEquations_eq_nil`), and the solved check's conditions on
-equations and sorts, classes and instances, the steps' instances and observed actions relate the
-leaf's patterns to that step's values.  That the layout's depth-first order of a leaf's
+equations and sorts, classes and instances and observed actions relate the leaf's patterns to
+that step's values.  That the layout's depth-first order of a leaf's
 orderings lays out the class of each ordering's earlier slot before its later one's on a leaf the
 search reaches and leaves open (`OpenReachable.layoutOrder_lt`): such a leaf has no cycle of
 orderings, which `cyclicOrder` would close, and without one the order follows every ordering
@@ -173,12 +175,14 @@ orderings, which `cyclicOrder` would close, and without one the order follows ev
 preference.  That the realization's providers are a provider assignment of
 the trace, which names every edge's provider, where some assignment names the providers of the
 leaf's edges (`BuiltFromSolved.providers`, from `ProvidersSound.lean`): the greedy choice the
-construction makes after the edges keeps an assignment it can be completed to.  That a chain
-that was unfolded holds where the edges do (`BuiltFromSolved.holdsB_chain`): every chain of a
-context the checker reaches starts at a step of `irecv` or of a deconstruction rule
-(`Invariant.chainStarts`, in `Invariant/ChainStarts.lean`), so the edge of an unfolding goes into
-the `KD` premise of a deconstruction step (`BuiltFromSolved.deconKdAt?_of_unfolding`), and the
-chain holds along its unfoldings.  That the realization check
+construction makes after the edges keeps an assignment it can be completed to.  That every chain
+of a solved leaf has ended or was unfolded (`chainUnfolded_of_solved`): the check reads a chain
+that starts at a message variable as a `KD` of one, Tamarin's forbidden chain.  That such a chain
+holds where the edges do (`BuiltFromSolved.holdsB_chain`): every chain of a context the checker
+reaches starts at a step of `irecv` or of a deconstruction rule (`Invariant.chainStarts`, in
+`Invariant/ChainStarts.lean`), so the edge of an unfolding goes into the `KD` premise of a
+deconstruction step (`BuiltFromSolved.deconKdAt?_of_unfolding`), and the chain holds along its
+unfoldings.  That the realization check
 finds a formula of a leaf the search reaches true where it holds (`BuiltFromSolved.formulas`):
 every formula of a context the checker reaches from a seed of the scope is one the witness
 evaluator decides, or a statement that no step lies between two slots
@@ -200,10 +204,9 @@ that the invariant covers it.
 In `GraphProgress.lean`, that some failures of the check are answered: two instances of one rule
 at one class whose parameters are not `equated` have a move, the eager `nodeEq`; a negated
 equation whose sides the check finds `equated`, and a negated action that its slot's class logs,
-in a class with a node or an observed action, are closed by `openContra`; a constraint the check
-finds at no step's instance is one of the leaf itself, not of a node's record.  In
-`InstanceProgress.lean`, that the check reports no such constraint that is a fact of a node at
-its slot: so no premise the leaf records loosely, by the invariant.
+in a class with a node or an observed action, are closed by `openContra`.  In `EdgeMoves.lean`,
+that two edges that edge uniqueness makes one, and the leaf does not, have a move, the eager
+`edgeUnique`.
 In `CoveredSlots.lean`, that without a source table, from a seed that covers the free slots of its
 formulas with an action, every leaf the search reaches covers them (`SearchReachable.slotsCovered`):
 the search opens an existential of a slot at a slot its body guards, and instantiates a universal
@@ -366,7 +369,8 @@ theorem constructPlaced_error_of_firstFailure {registry : GRuleRegistry Sig}
   · rcases classFailure_eq_some htv with ⟨_, _, _, _, hg⟩ | ⟨_, _, _, hg⟩ <;> cases hg
   · obtain ⟨_, _, hg⟩ := layoutFailure_eq_some htv
     cases hg
-  · rcases instanceFailure_eq_some htv with ⟨_, hg⟩ | ⟨_, hg⟩ <;> cases hg
+  · obtain ⟨_, hg⟩ := instanceFailure_eq_some htv
+    cases hg
   · obtain ⟨_, hg⟩ := supplyFailure_eq_some htv
     cases hg
   · obtain ⟨_, hg⟩ := actionFailure_eq_some htv
@@ -928,7 +932,7 @@ theorem BuiltFromSolved.solvedBuilt {registry : GRuleRegistry Sig}
       rw [hc] at hsolved
       simp only [Except.map, Except.ok.injEq] at hsolved
       simp only [firstFailure, firstOf_cons_eq_none] at hsolved
-      obtain ⟨he, hcl, -, hi, -, hact, -⟩ := hsolved
+      obtain ⟨he, hcl, -, -, -, hact, -⟩ := hsolved
       have hnil := instanceEquations_eq_nil hcl
       unfold buildRealizedFrom at hbr
       cases hs : constructPlaced registry D l.ctx cert (readyForAssembly registry D l.ctx cert) with
@@ -939,7 +943,9 @@ theorem BuiltFromSolved.solvedBuilt {registry : GRuleRegistry Sig}
           obtain ⟨gs, hgs, hsound⟩ := constructFrom_sound (constructPlaced_ok hs).1
           rw [hnil, List.nil_append] at hgs
           refine ⟨cert, gs, s, ⟨certificate_nodes hc, hgs, hsound, hT,
-            ho.invariant.shape, he, hcl, hi, hact⟩, rfl, ?_⟩
+            ho.invariant.shape, he, hcl,
+            looseOfStep_of_looseTied hT ho.invariant.shape he ho.invariant.looseTied,
+            hact⟩, rfl, ?_⟩
           rw [hnil, List.nil_append]
 
 /-- **Every slot of a solved leaf's constraints that needs a time point has one** in the
@@ -984,8 +990,8 @@ theorem BuiltFromSolved.placed {registry : GRuleRegistry Sig}
 
 /-- **The trace built from a solved leaf realizes its constraints of steps and sorts**, under
 the realization the construction records, where their slots have time points: a node, a premise
-or a conclusion at a slot, an observed action, a fact in the state at a slot of a class with a
-node, and a sort condition (`SolvedForm.SolvedBuilt`, `RealizationSound.lean`). -/
+or a conclusion at a slot, an observed action, a fact in a state, and a sort condition
+(`SolvedForm.SolvedBuilt`, `RealizationSound.lean`). -/
 theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
@@ -995,9 +1001,7 @@ theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig}
       t ∈ rz.times.map Prod.fst)
     {c : Constraint Sig} (hc : c ∈ l.ctx)
     (hk : placesAtSlots c = true ∨ ∃ cond, c = .termCondition cond)
-    (hrule : ∀ R t, c ≠ .ruleAt R t)
-    (hstate : ∀ F s, c = .factInState F s → ∃ t n, Constraint.node t n ∈ l.ctx ∧
-      classRep (slotClasses l.ctx) t.val = classRep (slotClasses l.ctx) s.val) :
+    (hrule : ∀ R t, c ≠ .ruleAt R t) :
     c.holdsB registry w rz.tv rz.iv rz.π = true := by
   obtain ⟨cert, gs, s, h, rfl, rfl⟩ := hB.solvedBuilt hT
   have hp : placesAtSlots c = true → ∀ t ∈ c.timeMetas, (classRep (slotClasses l.ctx) t.val,
@@ -1021,8 +1025,7 @@ theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig}
       | _ => rcases hk with hk | ⟨_, hk⟩ <;> cases hk
   | frPremise u t => exact h.holdsB_frPremise hc (hp rfl t (by simp [Constraint.timeMetas])) htv _
   | factInState F t =>
-      exact h.holdsB_factInState hc (hp rfl t (by simp [Constraint.timeMetas]))
-        (hstate F t rfl) htv _
+      exact h.holdsB_factInState hc (hp rfl t (by simp [Constraint.timeMetas])) htv _
   | premiseAt F t => exact h.holdsB_premiseAt hc (hp rfl t (by simp [Constraint.timeMetas])) htv _
   | termCondition cond => exact h.holdsB_termCondition hc htv _ _
   | ruleAt R t => exact absurd rfl (hrule R t)
@@ -1030,25 +1033,6 @@ theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig}
       exact h.holdsB_conclusionAt hc (hp rfl t (by simp [Constraint.timeMetas])) htv _
   | node t n => exact h.holdsB_node hc (hp rfl t (by simp [Constraint.timeMetas])) htv _
   | edge | chain | irreducible | irreducibleAC => rcases hk with hk | ⟨_, hk⟩ <;> cases hk
-
-/-- **A fact a solved leaf places in the state at a class without a node is in the state of the
-built trace at its time point**: a time point places such a class only where the state has its
-facts (`SolvedForm.Group.placedB`, `SolvedForm.SolvedBuilt.holdsB_factInState_stepless`), and
-the slot has one (`BuiltFromSolved.placed`). -/
-theorem BuiltFromSolved.states {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
-    (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) {F : GFactPattern Sig}
-    {s : TimeMetaId} (hc : Constraint.factInState F s ∈ l.ctx)
-    (hnone : ∀ t n, Constraint.node t n ∈ l.ctx →
-      classRep (slotClasses l.ctx) t.val ≠ classRep (slotClasses l.ctx) s.val) :
-    (Constraint.factInState F s).holdsB registry w rz.tv rz.iv rz.π = true := by
-  have hpl := hB.placed _ hc rfl s (by simp [Constraint.timeMetas])
-  obtain ⟨cert, gs, st, h, rfl, rfl⟩ := hB.solvedBuilt hT
-  exact h.holdsB_factInState_stepless hc (Built.realization_iv st l.ctx _ hpl) hnone
-    (fun m hm => Built.realization_tv st l.ctx _ (List.mem_flatMap.mpr ⟨_, hc, by
-      simpa [Constraint.termMetas] using hm⟩)) _
 
 /-- **An edge of a solved leaf joins two facts of one value on the built trace**, where the
 slots of the leaf's nodes have time points: conclusion `k` of the step at its source's time point
@@ -1443,24 +1427,23 @@ leaf, where some assignment names the leaf's edges' providers (`BuiltFromSolved.
 Every slot of the leaf's constraints that needs a time point has one (`BuiltFromSolved.timed`:
 its steps, facts, observed actions, orderings, negated time equalities, edges and chains; the
 construction fails where it places a class nowhere, `SolvedForm.constructPlaced`), and there the
-realization at the leaf's steps, observed actions and sort conditions is proved
-(`BuiltFromSolved.holdsB`), so is that an edge's two facts are one
+realization at the leaf's steps, the facts it records next to them, its observed actions and
+its sort conditions is proved (`BuiltFromSolved.holdsB`: the facts a leaf records loosely are its
+nodes', the invariant's `LooseTied`), so is that an edge's two facts are one
 (`BuiltFromSolved.edge_facts`), and that the realization check finds a formula of the leaf true
-where it holds (`BuiltFromSolved.formulas`), and that the facts in a state at a class without a
-node are in the state there (`BuiltFromSolved.states`: the construction places such a class only
-where they are), and that an edge goes forward (`BuiltFromSolved.edge_lt`: the construction
-records a time point only where it keeps the context's orderings), and that the leaf's formulas
-hold where its seeded lemmas do and the saturation reads a match of each guarded universal at the
-values at which its guards hold (`BuiltFromSolved.evalT_formulas`), and the seeded lemmas hold
-where the statements' precondition says they hold on every valid trace (`LemmasHold`): the built
-trace is one (`BuiltFromSolved.validTrace`); the saturation reads those matches where what is
-left of them holds (`BuiltFromSolved.matchRead`).  So what is left of it is that the leaf's edges
-name an assignment's providers (`edgeProviders`), what is left of the saturation's reading of
-those matches (`guardsMatched`), and the chains that were neither ended nor unfolded
-(`chainsWaiting`: one
-that has ended holds with its edge, `BuiltFromSolved.holdsB_chain_of_edge`, and one that was
-unfolded along the unfoldings, `BuiltFromSolved.holdsB_chain`).  Each is a gap, to be proved and
-removed. -/
+where it holds (`BuiltFromSolved.formulas`), and that an edge goes forward
+(`BuiltFromSolved.edge_lt`: the construction records a time point only where it keeps the
+context's orderings), and that the leaf's formulas hold where its seeded lemmas do and the
+saturation reads a match of each guarded universal at the values at which its guards hold
+(`BuiltFromSolved.evalT_formulas`), and the seeded lemmas hold where the statements'
+precondition says they hold on every valid trace (`LemmasHold`): the built trace is one
+(`BuiltFromSolved.validTrace`); the saturation reads those matches where what is left of them
+holds (`BuiltFromSolved.matchRead`).  A chain of a solved leaf has ended or was unfolded
+(`chainUnfolded_of_solved`: the check reads a chain that starts at a message variable as a `KD`
+of one, Tamarin's forbidden chain), so it holds where the edges do
+(`BuiltFromSolved.holdsB_chain`).  So what is left of it is that the leaf's edges name an
+assignment's providers (`edgeProviders`) and what is left of the saturation's reading of those
+matches (`guardsMatched`).  Each is a gap, to be proved and removed. -/
 structure ConstructionGaps (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
   /-- TODO (completeness gap): **the leaf's edges name the providers of a provider assignment of
@@ -1567,22 +1550,6 @@ structure ConstructionGaps (registry : GRuleRegistry Sig)
     ∀ ψ g, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
       guardedOf ψ = some g → ∀ v w', GuardsHoldAt registry.theory (traceOfD registry w) g rz.tv
         rz.iv v w' → GuardsLeft registry (readCtx l.ctx) ψ g rz.tv rz.iv v w'
-  /-- TODO (completeness gap): **the built trace realizes the leaf's chains that were neither
-  ended nor unfolded** under the realization: a path of deconstruction steps from the chain's
-  start to its end (`pathB`).  The others hold where the edges do (proved): a chain that has
-  ended, the leaf having the edge from its start to its end
-  (`BuiltFromSolved.holdsB_chain_of_edge`), and a chain that was unfolded, an edge from its
-  start into a step and the chain from that step on (`BuiltFromSolved.holdsB_chain`: every chain
-  starts at a step of `irecv` or of a deconstruction rule, `Invariant.chainStarts`, so the edge goes
-  into the `KD` premise of a deconstruction step, the one `deconKdAt?` reads, and the induction
-  goes along the unfoldings).  On a solved leaf the chains left start at a message variable they
-  wait at (the solved check's condition on chains, `SolvedForm.chainSettled`), which the
-  construction does not derive along the chain, and which the trace need not follow.  No model is
-  known where it fails.  Discharged by a realization of a chain that does not read the trace's
-  path. -/
-  chainsWaiting : ∀ l w rz, BuiltFromSolved registry D lemmas ctx₀ l w rz →
-    ∀ s k t i, Constraint.chain s k t i ∈ l.ctx → chainUnfolded l.ctx s k t i = false →
-      (Constraint.chain s k t i).holdsB registry w rz.tv rz.iv rz.π = true
 
 /-- **The step from a trace that realizes a solved leaf to an attack**: the witness evaluator on
 the lemma's negation, for the search from `ctx₀`, the seed of the negation of `φ`, with the
@@ -1895,7 +1862,7 @@ theorem BuiltFromSolved.chainStartRule {registry : GRuleRegistry Sig}
     (hc : Constraint.chain s k t i ∈ l.ctx) :
     ∀ p, (instances registry w)[rz.iv s]? = some p → ChainStartRule p.1 := by
   obtain ⟨n, hn, hr⟩ := hstarts s k t i hc
-  have h := hB.holdsB hT hB.placed hn (.inl rfl) (fun _ _ => nofun) (fun _ _ => nofun)
+  have h := hB.holdsB hT hB.placed hn (.inl rfl) (fun _ _ => nofun)
   simp only [Constraint.holdsB] at h
   intro p hp
   rw [stepB_rule h p hp]
@@ -1918,9 +1885,74 @@ theorem BuiltFromSolved.deconKdAt?_of_unfolding {registry : GRuleRegistry Sig}
   deconKdAt?_of_link (hB.chainStartRule hT hstarts hcs) (hB.chainStartRule hT hstarts hcd)
     (hB.edge_facts hT hB.placed he)
 
-/-- **A chain of a solved leaf that was unfolded holds on the built trace**, where some
-assignment names the providers of the leaf's edges and the chains that were not unfolded hold:
-the edge from its start goes forward into the `KD` premise of a deconstruction step
+/-- A chain the expansion has unfolded is unfolded in the context: its edges and chains are the
+context's. -/
+theorem chainUnfolded_of_readCtx_eq_true {ctx : Ctx Sig} {s : TimeMetaId} {k : Nat}
+    {t : TimeMetaId} {l : Nat} (h : chainUnfolded (readCtx ctx) s k t l = true) :
+    chainUnfolded ctx s k t l = true := by
+  unfold chainUnfolded at h ⊢
+  simp only [Bool.or_eq_true, List.any_eq_true] at h ⊢
+  rcases h with h | ⟨c, hc, hcm⟩
+  · exact .inl (List.contains_iff_mem.mpr
+      (AttackerMoves.edge_mem_readCtx.mp (List.contains_iff_mem.mp h)))
+  · right
+    cases c with
+    | edge s' k' d l' =>
+        refine ⟨_, AttackerMoves.edge_mem_readCtx.mp hc, ?_⟩
+        simp only [Bool.and_eq_true] at hcm ⊢
+        exact ⟨hcm.1, List.contains_iff_mem.mpr
+          (AttackerMoves.chain_mem_readCtx.mp (List.contains_iff_mem.mp hcm.2))⟩
+    | _ => simp at hcm
+
+/-- **Every chain of a solved leaf has ended or was unfolded** (`chainUnfolded`): a solved leaf
+has no open goal (`openGoals_eq_nil`).  The condition on attacker facts reads every other chain as
+open (`chainSettled`), but, where the criteria order deconstruction before construction, one that
+starts at a message variable (`chainWaits`), whose start the condition on deconstruction before
+construction reads as a `KD` of a message variable (`orderGoals`).  So a solved leaf has no chain
+that waits at a variable, as Tamarin's solved systems have none (`hasForbiddenChain`). -/
+theorem chainUnfolded_of_solved {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
+    (hsolved : leafFailure registry D lemmas l = .ok none)
+    {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
+    (hc : Constraint.chain s k t i ∈ l.ctx) : chainUnfolded l.ctx s k t i = true := by
+  obtain ⟨cert, hff⟩ : ∃ cert, firstFailure registry D lemmas l.ctx cert l.next = none := by
+    unfold leafFailure at hsolved
+    cases hcert : certificate registry l with
+    | error e => rw [hcert] at hsolved; cases hsolved
+    | ok cert =>
+        rw [hcert] at hsolved
+        simp only [Except.map, Except.ok.injEq] at hsolved
+        exact ⟨cert, hsolved⟩
+  have hg := openGoals_eq_nil hff
+  simp only [SolvedForm.openGoals, List.append_eq_nil_iff] at hg
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, hatt⟩, -⟩, -⟩, -⟩, hord⟩ := hg
+  have hcr : Constraint.chain s k t i ∈ readCtx l.ctx := Ctx.mem_expand_of_mem hc rfl
+  -- the condition on attacker facts finds the chain settled
+  have hset : chainSettled D.kdBeforeKu
+      (View.of registry (readCtx l.ctx) (cert.withNodes l.ctx)) (readCtx l.ctx) s k t i = true := by
+    unfold attackerGoals at hatt
+    simp only [List.append_eq_nil_iff] at hatt
+    have := List.filterMap_eq_nil_iff.mp hatt.1 _ hcr
+    by_contra hns
+    simp only [Bool.not_eq_true] at hns
+    simp [hns] at this
+  unfold chainSettled at hset
+  rcases Bool.or_eq_true_iff.mp hset with hu | hw
+  · exact chainUnfolded_of_readCtx_eq_true hu
+  · -- a chain that waits at a variable: its start is a goal of the last condition
+    exfalso
+    obtain ⟨hk, hw⟩ := Bool.and_eq_true_iff.mp hw
+    unfold orderGoals at hord
+    simp only [hk, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+      List.append_eq_nil_iff] at hord
+    have := List.filterMap_eq_nil_iff.mp hord.2 _ hcr
+    simp only [Option.map_eq_none_iff] at this
+    rw [this] at hw
+    cases hw
+
+/-- **A chain of a solved leaf holds on the built trace**, where some assignment names the
+providers of the leaf's edges: it has ended or was unfolded (`chainUnfolded_of_solved`); the edge
+from its start goes forward into the `KD` premise of a deconstruction step
 (`BuiltFromSolved.deconKdAt?_of_unfolding`), and the chain from that step's conclusion holds, by
 induction along the unfoldings, each of which starts at a later step; a chain that has ended
 holds with its edge (`BuiltFromSolved.holdsB_chain_of_edge`). -/
@@ -1932,8 +1964,6 @@ theorem BuiltFromSolved.holdsB_chain {registry : GRuleRegistry Sig}
     (hedge : ∃ π₀, Providers (traceOfD registry w) π₀ ∧
       ∀ s k t i, Constraint.edge s k t i ∈ l.ctx → s ∈ rz.times.map Prod.fst →
         t ∈ rz.times.map Prod.fst → π₀ (rz.iv t) i = some (rz.iv s, k))
-    (hwaits : ∀ s k t i, Constraint.chain s k t i ∈ l.ctx → chainUnfolded l.ctx s k t i = false →
-      (Constraint.chain s k t i).holdsB registry w rz.tv rz.iv rz.π = true)
     {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
     (hc : Constraint.chain s k t i ∈ l.ctx) :
     (Constraint.chain s k t i).holdsB registry w rz.tv rz.iv rz.π = true := by
@@ -1945,7 +1975,8 @@ theorem BuiltFromSolved.holdsB_chain {registry : GRuleRegistry Sig}
   | _ m ih =>
     intro s k hm hc
     cases hu : chainUnfolded l.ctx s k t i
-    · exact hwaits s k t i hc hu
+    · rw [chainUnfolded_of_solved hB.2.1 hc] at hu
+      cases hu
     · unfold chainUnfolded at hu
       simp only [Bool.or_eq_true, List.contains_iff_mem, List.any_eq_true] at hu
       rcases hu with he | ⟨c, hcm, hcp⟩
@@ -2020,23 +2051,14 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
           (Ctx.mem_expand_of_mem hc rfl))
     | edge s k t i => exact hB.holdsB_edge hT (cons.edgeProviders l w rz hB) hc
     | chain s k t i =>
-        exact hB.holdsB_chain hT hinv.chainStarts (cons.edgeProviders l w rz hB)
-          (cons.chainsWaiting l w rz hB) hc
+        exact hB.holdsB_chain hT hinv.chainStarts (cons.edgeProviders l w rz hB) hc
     | irreducible p => exact absurd hc (hinv.noNormalForm p).1
     | irreducibleAC p => exact absurd hc (hinv.noNormalForm p).2
     | ruleAt R t => exact absurd hc (hinv.noRule.not_mem R t)
-    | factInState F s =>
-        by_cases hstep : ∃ t n, Constraint.node t n ∈ l.ctx ∧
-            classRep (slotClasses l.ctx) t.val = classRep (slotClasses l.ctx) s.val
-        · exact hB.holdsB hT hB.placed hc (.inl rfl) (fun _ _ => nofun)
-            fun _ _ h => by cases h; exact hstep
-        · exact hB.states S.model.theory.1 hc fun t n hn hrep => hstep ⟨t, n, hn, hrep⟩
     | termCondition cond =>
         exact hB.holdsB hT hB.placed hc (.inr ⟨cond, rfl⟩) (fun _ _ => nofun)
-          (fun _ _ => nofun)
     | _ =>
         exact hB.holdsB hT hB.placed hc (.inl rfl) (fun _ _ => nofun)
-          (fun _ _ => nofun)
 
 /-- **The built trace satisfies the lemma's negation, as the witness evaluator finds**, where a
 trace that realizes the seed does (`EvaluatorGap.seedNegation`): the built trace realizes the
@@ -2294,13 +2316,7 @@ theorem firstFailure_ne_reducible {registry : GRuleRegistry Sig} {D : CriteriaDa
         | atom b a => cases b <;> cases a <;> simp only at hcv <;> (try split at hcv) <;> cases hcv
         | _ => cases hcv
     | _ => cases hcv
-  · simp only [instanceFailure] at htv
-    rcases orElse_eq_some htv with h1 | h2
-    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
-      cases c <;> simp only at hcv <;> (repeat' split at hcv) <;> cases hcv
-    · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
-      obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
-      split at h4 <;> cases h4
+  · obtain ⟨_, h'⟩ := instanceFailure_eq_some htv; cases h'
   · simp only [supplyFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
   · simp only [actionFailure_eq, Option.map_eq_some_iff] at htv
@@ -2353,10 +2369,8 @@ theorem firstFailure_cases {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
       classFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx)) = some f ∨
       layoutFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) =
         some f ∨
-      instanceFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
-        (cert.withNodes ctx) = some f ∨
-      supplyFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
-        ctx = some f ∨
+      instanceFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) = some f ∨
+      supplyFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) ctx = some f ∨
       actionFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) =
         some f ∨
       explainedFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx))
@@ -2423,11 +2437,19 @@ theorem orderFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     refine ⟨g, rfl, ?_, ?_⟩ <;> intro m hm <;> subst hm <;>
       rcases orElse_eq_some hg with hg | hg
     · obtain ⟨_, -, hg⟩ := Option.map_eq_some_iff.mp hg; cases hg
-    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
-      cases c <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> cases hcv
+    · rcases orElse_eq_some hg with hg | hg
+      · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
+        cases c <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> cases hcv
+      · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
+        cases c <;> (try simp only at hcv) <;> (try cases hcv)
+        obtain ⟨_, -, hcv⟩ := Option.map_eq_some_iff.mp hcv; cases hcv
     · obtain ⟨_, -, hg⟩ := Option.map_eq_some_iff.mp hg; cases hg
-    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
-      cases c <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> cases hcv
+    · rcases orElse_eq_some hg with hg | hg
+      · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
+        cases c <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> cases hcv
+      · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
+        cases c <;> (try simp only at hcv) <;> (try cases hcv)
+        obtain ⟨_, -, hcv⟩ := Option.map_eq_some_iff.mp hcv; cases hcv
 
 /-- Close a goal from a hypothesis that a condition of the check fails with a failure of another
 group than the goal's: each condition fails with failures of its own group
@@ -2437,8 +2459,7 @@ macro "failure_of_other_condition " h:ident : tactic => `(tactic| first
   | (rcases SolvedForm.classFailure_eq_some $h with ⟨_, _, _, _, h'⟩ | ⟨_, _, _, h'⟩ <;>
       cases h' <;> done)
   | (obtain ⟨_, _, h'⟩ := SolvedForm.layoutFailure_eq_some $h; cases h'; done)
-  | (rcases SolvedForm.instanceFailure_eq_some $h with ⟨_, h'⟩ | ⟨_, h'⟩ <;> cases h' <;>
-      done)
+  | (obtain ⟨_, h'⟩ := SolvedForm.instanceFailure_eq_some $h; cases h'; done)
   | (obtain ⟨_, h'⟩ := SolvedForm.supplyFailure_eq_some $h; cases h'; done)
   | (obtain ⟨_, h'⟩ := SolvedForm.actionFailure_eq_some $h; cases h'; done)
   | (obtain ⟨_, h'⟩ := SolvedForm.explainedFailure_eq_some $h; cases h'; done)
@@ -2557,8 +2578,12 @@ theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
     have hmem := List.mem_of_head? hm'
     exact (accept_of_kdBeforeKuMoves hmem).elim fun _ ha =>
       acceptedMoves_ne_nil_of_eager (mem_eagerMoves_of_order hD hmem) ha
-  · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
-    cases c <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> cases hcv
+  · rcases orElse_eq_some hg with hg | hg
+    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
+      cases c <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> cases hcv
+    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
+      cases c <;> (try simp only at hcv) <;> (try cases hcv)
+      obtain ⟨_, -, hcv⟩ := Option.map_eq_some_iff.mp hcv; cases hcv
 
 /-- **A `KD` of a message variable is the last failure of deconstruction before construction**:
 the criteria order deconstruction first, no ordering is pending, on the leaf's expansion, and the `KD`'s pattern resolves to a message variable. -/
@@ -2587,10 +2612,23 @@ theorem kdOfVariable_of_firstFailure {registry : GRuleRegistry Sig} {D : Criteri
     cases hg
   · rw [Option.map_eq_none_iff] at hnone
     refine ⟨hen, List.head?_eq_none_iff.mp hnone, ?_⟩
-    obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
     rw [Resolved.of_res]
-    cases c <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> (try cases hcv)
-    all_goals exact ⟨_, ‹_›⟩
+    rcases orElse_eq_some hg with hg | hg
+    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
+      cases c <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> (try cases hcv)
+      all_goals exact ⟨_, ‹_›⟩
+    · -- the start of a chain that waits at a variable
+      obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
+      cases c <;> (try simp only at hcv) <;> (try cases hcv)
+      obtain ⟨u, hu, hut⟩ := Option.map_eq_some_iff.mp hcv
+      cases hut
+      unfold chainWaits at hu
+      obtain ⟨-, hun⟩ := Option.filter_eq_some_iff.mp hu
+      unfold View.unconstrained at hun
+      simp only [View.res, View.of] at hun
+      split at hun
+      · exact ⟨_, ‹_›⟩
+      · cases hun
 
 /-- **A `KD` of a message variable concluded after a `KU` of it closes the leaf** (Tamarin's
 forbidden chain): where the check fails the leaf with a `KD` of a message variable, no ordering
@@ -2910,42 +2948,39 @@ theorem sort_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Si
       all_goals try failure_of_other_condition h
       -- a side condition of a step's instance
       simp only [instanceFailure] at h
-      rcases orElse_eq_some h with h1 | h2
-      · obtain ⟨c', -, hcv⟩ := List.exists_of_findSome?_eq_some h1
-        cases c' <;> simp only at hcv <;> (repeat' split at hcv) <;> cases hcv
-      · obtain ⟨e, he, h3⟩ := List.exists_of_findSome?_eq_some h2
-        obtain ⟨c₀, hc₀, h4⟩ := List.exists_of_findSome?_eq_some h3
-        split at h4
-        · cases h4
-        rename_i hm
-        cases h4
-        obtain ⟨r, hst⟩ := View.mem_steps_of_mem_distinctSteps he
-        simp only [View.of, View.instances, List.mem_map, List.mem_reverse] at hst
-        obtain ⟨⟨R, u, n⟩, ⟨n', hn', hn'e⟩, hrn⟩ := hst
-        simp only [Prod.mk.injEq] at hn'e hrn
-        obtain ⟨rfl, rfl, rfl⟩ := hn'e
-        obtain ⟨-, hR, hs, hn⟩ := hrn
-        obtain ⟨nn, hnn, hn'e⟩ := withNodes_node hcert hn'
-        obtain ⟨s', R', ps⟩ := n'
-        cases hn'e
-        -- the node's side condition, recorded
-        have hrec := hsides s' nn hnn (c₀.subst nn.σ) (List.mem_map.mpr ⟨c₀, by
-          rw [← hR] at hc₀; exact hc₀, rfl⟩)
-        have hsub : c₀.subst (⟨s', nn.rule, paramPatterns nn.rule nn.σ⟩ :
-            SolvedForm.Node Sig).inst = c₀.subst nn.σ := by
-          have hpar : ∀ m ∈ c₀.metas, m ∈ nn.rule.rule.params := fun m hm =>
-            Node.mem_params (by
-              simp only [GProtocolRule.metas, List.mem_append, List.mem_flatMap]
-              exact .inr ⟨c₀, by rw [← hR] at hc₀; exact hc₀, hm⟩)
-          cases c₀ <;> simp only [GTermCondition.subst] <;>
-            exact congrArg _ (GTermPattern.subst_congr _ fun m hm =>
-              inst_of_paramPatterns (hpar m (by simpa [GTermCondition.metas] using hm)))
-        rw [← hn, hsub] at hm
-        unfold equationFailure at hE
-        have := List.findSome?_eq_none_iff.mp (Option.map_eq_none_iff.mp hE) _
-          (Ctx.mem_expand_of_mem hrec rfl)
-        simp only [hm] at this
-        cases this
+      obtain ⟨e, he, h3⟩ := List.exists_of_findSome?_eq_some h
+      obtain ⟨c₀, hc₀, h4⟩ := List.exists_of_findSome?_eq_some h3
+      split at h4
+      · cases h4
+      rename_i hm
+      cases h4
+      obtain ⟨r, hst⟩ := View.mem_steps_of_mem_distinctSteps he
+      simp only [View.of, View.instances, List.mem_map, List.mem_reverse] at hst
+      obtain ⟨⟨R, u, n⟩, ⟨n', hn', hn'e⟩, hrn⟩ := hst
+      simp only [Prod.mk.injEq] at hn'e hrn
+      obtain ⟨rfl, rfl, rfl⟩ := hn'e
+      obtain ⟨-, hR, hs, hn⟩ := hrn
+      obtain ⟨nn, hnn, hn'e⟩ := withNodes_node hcert hn'
+      obtain ⟨s', R', ps⟩ := n'
+      cases hn'e
+      -- the node's side condition, recorded
+      have hrec := hsides s' nn hnn (c₀.subst nn.σ) (List.mem_map.mpr ⟨c₀, by
+        rw [← hR] at hc₀; exact hc₀, rfl⟩)
+      have hsub : c₀.subst (⟨s', nn.rule, paramPatterns nn.rule nn.σ⟩ :
+          SolvedForm.Node Sig).inst = c₀.subst nn.σ := by
+        have hpar : ∀ m ∈ c₀.metas, m ∈ nn.rule.rule.params := fun m hm =>
+          Node.mem_params (by
+            simp only [GProtocolRule.metas, List.mem_append, List.mem_flatMap]
+            exact .inr ⟨c₀, by rw [← hR] at hc₀; exact hc₀, hm⟩)
+        cases c₀ <;> simp only [GTermCondition.subst] <;>
+          exact congrArg _ (GTermPattern.subst_congr _ fun m hm =>
+            inst_of_paramPatterns (hpar m (by simpa [GTermCondition.metas] using hm)))
+      rw [← hn, hsub] at hm
+      unfold equationFailure at hE
+      have := List.findSome?_eq_none_iff.mp (Option.map_eq_none_iff.mp hE) _
+        (Ctx.mem_expand_of_mem hrec rfl)
+      simp only [hm] at this
+      cases this
 
 /-! ## A fresh name two steps take -/
 
@@ -3019,8 +3054,8 @@ theorem freshTwice_classes {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     (h : firstFailure registry D lemmas ctx cert next =
       some (.goal (.premise (.freshTwice n s t)))) :
     classRep (slotClasses (readCtx ctx)) s.val ≠ classRep (slotClasses (readCtx ctx)) t.val := by
-  have h : supplyFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
-      (readCtx ctx) ctx = some (.goal (.premise (.freshTwice n s t))) := by
+  have h : supplyFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) ctx =
+      some (.goal (.premise (.freshTwice n s t))) := by
     rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
     all_goals first | exact h | failure_of_other_condition h
   rw [supplyFailure_eq] at h
@@ -3029,6 +3064,9 @@ theorem freshTwice_classes {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
   rcases orElse_eq_some hg with hg | hg
   · obtain ⟨_, -, hf⟩ := Option.map_eq_some_iff.mp hg
     cases hf
+  rcases orElse_eq_some hg with hg | hg
+  · obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some hg
+    cases r <;> cases hr
   dsimp only at hg
   obtain ⟨⟨⟨x, s₁⟩, ⟨y, s₂⟩⟩, hp, hcf⟩ := List.exists_of_findSome?_eq_some hg
   dsimp only at hcf
@@ -3090,8 +3128,8 @@ theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} {D : Criteria
       some (.goal (.premise (.freshTwice n s t)))) :
     (TakesAt registry ctx n s ∧ TakesAt registry ctx n t) ∨
       (GeneratesAt registry ctx n s ∧ GeneratesAt registry ctx n t) := by
-  have h : supplyFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
-      (readCtx ctx) ctx = some (.goal (.premise (.freshTwice n s t))) := by
+  have h : supplyFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) ctx =
+      some (.goal (.premise (.freshTwice n s t))) := by
     rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
     all_goals first | exact h | failure_of_other_condition h
   rw [supplyFailure_eq] at h
@@ -3100,6 +3138,9 @@ theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} {D : Criteria
   rcases orElse_eq_some hg with hg | hg
   · obtain ⟨_, -, hf⟩ := Option.map_eq_some_iff.mp hg
     cases hf
+  rcases orElse_eq_some hg with hg | hg
+  · obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some hg
+    cases r <;> cases hr
   dsimp only at hg
   obtain ⟨⟨⟨x, s₁⟩, ⟨y, s₂⟩⟩, hp, hcf⟩ := List.exists_of_findSome?_eq_some hg
   dsimp only at hcf
@@ -3737,13 +3778,7 @@ theorem notBefore_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaDa
         simp only [Bool.or_eq_true, beq_iff_eq, not_or, Bool.not_eq_true] at hund
         exact ⟨hc, hund.1.1, hund.1.2, hund.2⟩
     · cases hcv
-  · simp only [instanceFailure] at htv
-    rcases orElse_eq_some htv with h1 | h2
-    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
-      cases c <;> simp only at hcv <;> (repeat' split at hcv) <;> cases hcv
-    · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
-      obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
-      split at h4 <;> cases h4
+  · obtain ⟨_, h'⟩ := instanceFailure_eq_some htv; cases h'
   · simp only [supplyFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
   · simp only [actionFailure_eq, Option.map_eq_some_iff] at htv
@@ -3791,13 +3826,7 @@ theorem actionWithoutStep_of_firstFailure {registry : GRuleRegistry Sig} {D : Cr
     split at hcv
     · split at hcv <;> cases hcv
     · cases hcv
-  · simp only [instanceFailure] at htv
-    rcases orElse_eq_some htv with h1 | h2
-    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
-      cases c <;> simp only at hcv <;> (repeat' split at hcv) <;> cases hcv
-    · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
-      obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
-      split at h4 <;> cases h4
+  · obtain ⟨_, h'⟩ := instanceFailure_eq_some htv; cases h'
   · simp only [supplyFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
   · simp only [actionFailure_eq, Option.map_eq_some_iff] at htv
@@ -4623,41 +4652,6 @@ theorem resolved_of_eager {registry : GRuleRegistry Sig}
         (by rw [hopen]; simp)
   exact ⟨side p (.inl rfl), side q (.inr rfl)⟩
 
-/-- **The gaps on the constraint graph** (`SolvedForm.GraphFailure`), for the search from `ctx₀`
-with the seeded lemmas `lemmas`. -/
-structure GraphMoves (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **no open leaf has a fact in a state or a conclusion of its own
-  that no instance of a step of its slot's class has, where no node at its slot has it and the
-  search has a source table, or the fact is a conclusion** (`NotOfStepLeft`).  Everywhere else it
-  is proved (`notOfStepLeft_of_leafFailure`).  The check reports only a constraint of the leaf
-  itself (`SolvedForm.mem_of_notOfStep`).  It reports none that is a fact of a node at its slot
-  under every solution of the equations (`OfNodeAt`): such a fact and the node's have one pattern
-  after the definitions, which is how the check compares facts
-  (`SolvedForm.resFact_eq_of_factsUnified`).  Such facts are a conclusion that a chain records
-  next to its step's node, and every premise and fresh name taken that the leaf records loosely, the copies that `splitEq` and
-  `splitAtoms` make (the invariant's `ConsumptionsTied`).  It reports a fact in a state only at a
-  slot in the class of a node's slot.  Without a source table, every fact that a leaf the search
-  reaches places in a state is a premise of a node at its slot (`kdBeforeKu` adds a `coerce` at
-  the slot of a logged `KU`, with its `KD` premise there, as Tamarin does), or is at a slot that no constraint mentions but
-  facts in a state, orderings and statements that no step lies between two slots
-  (`SearchReachable.factsPlaced`).  Such a slot is in a class of its own, without a node
-  (`QuietSlot.classRep_ne`).  So a fact at a slot without a step is never reported: the search instantiates a universal only at the slots of
-  observations, and no other move of it equates such a slot with another or adds a node there.
-  A received message brings its sending step, with the `KU` of the message logged, as a node
-  (`withExploit`), so no `KU` is in a state at a slot that observes a sending.  What is left:
-  * with a source table, on the table path or as graph sources: the leaves of its entries are
-    any checked plan's, whose facts at fresh slots a merge of the plan may have put in a node's
-    class.  Every structural model of the frontend has one, its tables as graph sources;
-  * a conclusion the leaf records that is not one of a node at its slot (`OfNodeAt`): the
-    reductions record a conclusion next to the node whose conclusion it is (`stepRecord`, the
-    graph sources' witnesses of a receipt), which no invariant states yet.
-  No model is known where it fails.  Discharged by an invariant that every recorded conclusion is
-  one of a node at its slot, and by graph sources whose cases place no fact off a node. -/
-  notOfStep : ∀ l c, OpenReachable registry D ctx₀ l → c ∈ l.ctx →
-    NotOfStepLeft D.table D.graphSources l.ctx c →
-    leafFailure registry D lemmas l ≠ .ok (some (.graph (.notOfStep c)))
-
 /-- **The gaps on the open goals** (`SolvedForm.GoalFailure`): premises, actions and attacker
 facts, for the search from `ctx₀` with the seeded lemmas `lemmas`.  Every failure on formulas has
 a move, or does not occur at an open leaf the search reaches (`FormulaMoves.lean`). -/
@@ -4665,14 +4659,12 @@ structure GoalMoves (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
   /-- TODO (completeness gap): **no leaf the search reaches stores a fact in a state**: every fact
   a leaf places in a state is a premise of one of its nodes, which its expansion reads there
-  (`Node.recordPremise`).  The check reads every premise of a node but a `KU` and a `KD` by its
-  edge, and the failure names the position: the search's last tier proposes its solution
-  (`supplyMoves`, `solvePremise`), whose every case adds the edge into it
-  (`AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt`); it counts the suppliers of no other
-  occurrence (`AttackerMoves.not_unsupplied_none`).  A `KU` or a `KD` that nothing explains is a
-  premise of a node, solved at its position (`acceptedMoves_ne_nil_of_unexplained`,
-  `…_of_unexplainedKD`).  No reduction adds a fact in a state but as a node's premise, and the
-  seed has formulas only.  Discharged by that invariant of the leaves. -/
+  (`Node.recordPremise`).  A `KU` or a `KD` that nothing explains is then a premise of a node at
+  one of its positions, solved there (`acceptedMoves_ne_nil_of_unexplained`,
+  `…_of_unexplainedKD`).  The invariant of reached contexts gives that every fact a leaf stores in
+  a state is a premise of a node at its slot under every solution of the equations
+  (`Reached.looseTied`), not that it is none.  No reduction adds a fact in a state but as a node's
+  premise, and the seed has formulas only.  Discharged by that invariant of the leaves. -/
   looseFacts : ∀ l, OpenReachable registry D ctx₀ l →
     ∀ F s, Constraint.factInState F s ∉ l.ctx
   /-- TODO (completeness gap): **an action observed at a step that no instance of its class logs
@@ -4757,8 +4749,11 @@ structure NormalFormMoves (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
   /-- TODO (completeness gap): **a `KD` of a message variable nothing constrains has a move, at a
   leaf that orders no `KU` of the variable before a step that concludes the `KD`, where the moves
-  that record where such variables come from are done** (`KUBeforeKD`, `provenanceMoves`).  Two
-  cases are proved.
+  that record where such variables come from are done** (`KUBeforeKD`, `provenanceMoves`).  The
+  check reads such a `KD` in a state, as a recorded conclusion, and at the start of every chain,
+  by position: a chain that starts at a message variable is Tamarin's forbidden chain, which a
+  solved system does not have, so the realization of a solved leaf's chains needs nothing more
+  (`chainUnfolded_of_solved`).  Two cases are proved.
   * Where the leaf orders a `KU` of the variable, logged at another slot, before a step that it
     records concluding the `KD` (`conclusionAt`), or with it, the leaf is closed
     (`leafCloses_of_kuBeforeKD`).  No ordering move is pending, so the conclusion is ordered before
@@ -4877,22 +4872,18 @@ Some cases are proved (`GraphProgress.lean`): two instances of one rule at one c
 `equated` (`SolvedForm.leafFailure_ne_disequation`), and a negated action in a class with a node
 or an observed action (`SolvedForm.openContra_of_negatedLogged`), are closed, which every negated
 action is at a leaf that has opened all its formulas, where the search has no source table and the
-seed covers its slots (`SearchReachable.slotsCovered`, `SlotsCovered.anchored`); and a constraint the
-check finds at no step's instance is one of the leaf itself (`SolvedForm.mem_of_notOfStep`), and
-a fact in a state or a conclusion that no node at its slot has
-(`SolvedForm.notOfStepUnanswered_of_leafFailure`, in `InstanceProgress.lean`), which, without a
-source table, is no fact in a state
-(`notOfStepLeft_of_leafFailure`, from `SearchReachable.factsPlaced`, in `QuietSlots.lean`).  The
-first two gaps are removed; the others are narrowed to what is left.  Others in
+seed covers its slots (`SearchReachable.slotsCovered`, `SlotsCovered.anchored`).  Two edges that
+edge uniqueness makes one have the eager `edgeUnique` (`acceptedMoves_ne_nil_of_sharedEdge`, in
+`EdgeMoves.lean`).  Others in
 `AttackerMoves.lean`: an open chain has a move
 (`AttackerMoves.acceptedMoves_ne_nil_of_openChainAt`), because the first nodes at its slots carry
 `KD` at its positions (`chainAtKD_of_leafCloses`, from the invariant's `ChainsAtKD`), and the
-search does not read it as waiting (`chainWaitsAt?_eq_none`); that gap is removed.  An occurrence
-no step supplies has a move, which the search's last tier proposes for every goal of the reader
-that no step supplies an occurrence, whatever the path's bookkeeping says: the solution of a
-premise position without an edge (`AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt`); a leaf
-that stores no fact in a state reports no other (`AttackerMoves.not_unsupplied_none`), which is
-the gap `GoalMoves.looseFacts`.  A `KD` or a `KU`
+search does not read it as waiting (`chainWaitsAt?_eq_none`: a chain that starts at a message
+variable is no open chain, but a `KD` of a message variable, where the criteria order
+deconstruction before construction, as the scope's do); that gap is removed.  A premise position
+no edge ends at has a move, which the search's last tier proposes for every such goal of the
+reader, whatever the path's bookkeeping says: its solution
+(`AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt`).  A `KD` or a `KU`
 nothing explains has a move, which the search's last tier proposes for every such goal of the
 reader (`acceptedMoves_ne_nil_of_unexplainedKD`, `…_of_unexplained`, in `ProgressMoves.lean`): nothing
 else is reported unexplained (`AttackerMoves.unexplained_KU_or_KD`), the leaf places every `KD`
@@ -4909,7 +4900,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (S : Scope registry D ctx₀ heads fresh order)
-    (graph : GraphMoves registry D lemmas ctx₀) (goal : GoalMoves registry D lemmas ctx₀)
+    (goal : GoalMoves registry D lemmas ctx₀)
     (nf : NormalFormMoves registry D lemmas ctx₀)
     (asm : AssemblyMoves registry D lemmas ctx₀) (covers : SlotsCovered ctx₀)
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
@@ -4952,15 +4943,6 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           exact hasMove_of_twoRules (leafCloses_eq_false hopen) (certificate_nodes hc) hff
       | twoInstances R s t =>
           exact acceptedMoves_ne_nil_of_twoInstances (leafCloses_eq_false hopen) hf
-      | notOfStep c =>
-          exact absurd hf (graph.notOfStep l c ho (mem_of_notOfStep hf)
-            (notOfStepLeft_of_leafFailure S.model.theory.1 ho.invariant.shape
-              ho.invariant.consumptionsTied
-              (fun ht hS => hl.factsPlaced S.model.theory.1 S.model.theory.2.2
-                S.model.theory.2.1 ht hS
-                (fun _ hc => (hc.invariant S.toAnyCriteriaScope).shape)
-                (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
-                S.seed.formulas) hf))
       | notBefore i j =>
           obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
           obtain ⟨hφ, hcls, hji, hij⟩ := notBefore_of_firstFailure hff
@@ -4969,13 +4951,13 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       cases f with
       | premise f =>
           cases f with
-          | unsupplied F s pos =>
-              cases pos with
-              | some k =>
-                  -- a premise position without an edge: its solution adds one
-                  exact AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt hl.bounds
-                    (leafCloses_eq_false hopen) hf S.model.graphTableOf
-              | none => exact (AttackerMoves.not_unsupplied_none hf (hst F s)).elim
+          | unsupplied F s k =>
+              -- a premise position without an edge: its solution adds one
+              exact AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt hl.bounds
+                (leafCloses_eq_false hopen) hf S.model.graphTableOf
+          | sharedEdge e₁ e₂ =>
+              -- two edges that edge uniqueness makes one: `edgeUnique`
+              exact acceptedMoves_ne_nil_of_sharedEdge hf
           | freshTwice n s t =>
               obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
               rcases freshTwice_takesOrGenerates (certificate_nodes hc) hff with
@@ -5061,7 +5043,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               obtain ⟨cert, he⟩ := AttackerMoves.explainedFailure_of_leafFailure hf
               have hc := AttackerMoves.chain_mem_readCtx.mp
                 (AttackerMoves.chain_of_explainedFailure he).1
-              exact AttackerMoves.acceptedMoves_ne_nil_of_openChainAt hf (chainWaitsAt?_eq_none hf)
+              exact AttackerMoves.acceptedMoves_ne_nil_of_openChainAt hf
+                (chainWaitsAt?_eq_none S.criteria.kdBeforeKu.2 hf)
                 (chainAtKD_of_leafCloses (leafCloses_eq_false hopen) ho.invariant.chainsAtKD hc)
                 S.model.graphTableOf
       | formula f =>
@@ -5155,7 +5138,7 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
     (S : Scope registry D ctx₀ heads fresh order)
     (cons : ConstructionGaps registry D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry D lemmas ctx₀ φ) (covers : SlotsCovered ctx₀)
-    (graph : GraphMoves registry D lemmas ctx₀) (goal : GoalMoves registry D lemmas ctx₀)
+    (goal : GoalMoves registry D lemmas ctx₀)
     (nf : NormalFormMoves registry D lemmas ctx₀)
     (asm : AssemblyMoves registry D lemmas ctx₀) (fuel : Nat) :
     (∃ p, synthPlanE registry D fuel ctx₀ = .ok p) ∨
@@ -5175,7 +5158,7 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
             cases f with
             | some f =>
                 exact absurd hnone
-                  (hreach.move_of_unsolved S graph goal nf asm covers hopen hf)
+                  (hreach.move_of_unsolved S goal nf asm covers hopen hf)
             | none =>
                 exact hreach.attack_of_solved S cons hlem eval hopen hf
       · exact .inl hfuel
@@ -5253,7 +5236,7 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
     (S : Scope registry D ctx₀ heads fresh order)
     (cons : ConstructionGaps registry D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry D lemmas ctx₀ φ) (covers : SlotsCovered ctx₀)
-    (graph : GraphMoves registry D lemmas ctx₀) (goal : GoalMoves registry D lemmas ctx₀)
+    (goal : GoalMoves registry D lemmas ctx₀)
     (nf : NormalFormMoves registry D lemmas ctx₀)
     (asm : AssemblyMoves registry D lemmas ctx₀) (fuel : Nat)
     (seeded : List (ReusableLemma registry)) (raise : String) (builtinCriteria : Bool)
@@ -5280,7 +5263,7 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
       exact .inr (.inl ⟨w, d, text, hw, ha, rfl⟩)
   | failure msg =>
       refine .inr (.inr ?_)
-      rcases synthPlanE_never_stuck S cons hlem eval covers graph goal nf asm fuel with
+      rcases synthPlanE_never_stuck S cons hlem eval covers goal nf asm fuel with
         ⟨p, hp⟩ | ⟨ls, hls, hne, hall⟩
       · -- a plan the search finds is converted and encoded: the answer is a plan
         obtain ⟨d, hd⟩ := synthPlanE_leafPlanData S hp
@@ -5455,7 +5438,6 @@ theorem certify_never_stuck {registry : GRuleRegistry Sig}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (S : LemmaScope registry D φ lemmas heads fresh order) (hL : ∀ L ∈ lemmas, L.Holds)
     (cons : ConstructionGaps registry D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
-    (graph : GraphMoves registry D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
     (goal : GoalMoves registry D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
     (nf : NormalFormMoves registry D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
     (asm : AssemblyMoves registry D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
@@ -5475,7 +5457,7 @@ theorem certify_never_stuck {registry : GRuleRegistry Sig}
           (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .failure msg) :=
   certifyData_never_stuck S.scope cons (LemmasHold.of_reused hL _)
     (EvaluatorGap.of_certifySeed S.closed S.negationDecided)
-    (SlotsCovered.of_certifySeed S.closed S.guarded) graph goal nf asm fuel lemmas
+    (SlotsCovered.of_certifySeed S.closed S.guarded) goal nf asm fuel lemmas
     raise builtinCriteria noun probablyFalse
 
 end Tamalean.Core.Refutation.Search
