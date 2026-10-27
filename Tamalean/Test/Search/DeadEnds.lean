@@ -103,7 +103,7 @@ knowledge is solved by the rules and by chains. -/
 /--
 error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: the chain (#53, 0) ~~> (#52, 0) ends there, or takes a deconstruction step
   raise it (`certify 52`) or continue by hand
-  the leaf is not solved: attacker facts: the chain from conclusion 0 at #53 to premise 0 at #52 is open: it has not ended, it was not unfolded, and it starts at no message variable
+  the leaf is not solved: attacker facts: the chain from conclusion 0 at #53 to premise 0 at #52 is open: it has not ended, and it was not unfolded
 attack extraction: no trace could be built from this leaf: the step at #52 (coerce): KD(xor(xor(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), ~25), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18)), pair(~23, ~24))) is not explained: no source case of the leaf derives it (and none of the other 33 open leaves gives one)
 path from the goal (39 steps):
   1. open the witness of (∃#1. K(~?0) @ #1) → K(~?0) @ #2

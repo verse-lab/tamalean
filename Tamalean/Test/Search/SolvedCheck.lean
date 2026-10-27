@@ -173,9 +173,13 @@ between are not conditions: the leaf closer closes each (`cyclicOrder`, `orderCl
 -- `#2` between `#0` and `#1`, between which no step lies
 #guard leafCloses registry [Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩, ltI 0 2, ltI 2 1]
 
-/-! ### The steps' instances -/
+/-! ### The steps' instances
 
-#guard failure [.premiseAt (.KU (mv 0)) ⟨0⟩] matches some (.graph (.notOfStep _))
+The check reads a step's side conditions, and nothing a leaf records loosely next to a node: on
+the leaves the check is for, a premise, a fresh name taken, a fact in a state and a conclusion
+recorded so are a node's at its slot (`Search.LooseTied`, a conjunct of the invariant of reached
+contexts), and the realization reads them as such (`SolvedForm.LooseOfStep`). -/
+
 -- a step recorded loosely is outside the scope the check is for: its leaves record every step
 -- as a node
 #guard !Ctx.noRuleB [Constraint.ruleAt registerPsk ⟨0⟩]
@@ -192,13 +196,26 @@ private def registeredCert : Certificate S :=
   registeredCert.nodes.map (·.params)
 -- the step alone is solved: its `Fr` premise has the edge from the `fr` step
 #guard (failure registered {}).isNone
--- a premise that is none of its instance's
-#guard failure (.premiseAt (.KU (mv 5)) ⟨0⟩ :: registered) {} matches
-  some (.graph (.notOfStep _))
+-- a premise recorded loosely that is none of its node's is not read: such a leaf is outside the
+-- invariant the check rests on
+#guard (failure (.premiseAt (.KU (mv 5)) ⟨0⟩ :: registered) {}).isNone
 
 /-! ### Supplies -/
 
-#guard failure [.factInState (.Out (mv 0)) ⟨0⟩] matches some (.goal (.premise (.unsupplied ..)))
+-- a premise of a node that no edge ends at: the `Fr` premise of `registerPsk` at its position
+#guard failure (matchedRuleBody registerPsk [] 0 ⟨0⟩) {} matches
+  some (.goal (.premise (.unsupplied (.Fr _) ⟨0⟩ 0)))
+
+/-- A second `fr` step, at `#11`, with an edge into the `Fr` premise of `registerPsk` at `#0`,
+which the `fr` step at `#10` supplies already. -/
+private def twoProviders : Ctx S :=
+  nodeBody ⟨AttackerRules.fr S, [mv 0]⟩ ⟨11⟩ ++ [.edge ⟨11⟩ 0 ⟨0⟩ 0] ++ registered
+
+-- two edges into one premise from two steps: edge uniqueness makes them one, which the leaf does
+-- not yet say; the search's eager `edgeUnique` does
+#guard failure twoProviders {} matches some (.goal (.premise (.sharedEdge ..)))
+#guard (acceptedMoves registry D twoProviders {}).map (Search.reductionTag ·.1) ==
+  ["edgeUnique"]
 
 /-- Two `registerPsk` steps that take one fresh name. -/
 private def twice : Ctx S :=
@@ -292,6 +309,33 @@ private def orderOf (ctx : Ctx S) : Option (SolvedForm.Failure S) :=
   (Search.reductionTag ·.1) == ["solvePremise"]
 -- with the variable's `KU` logged before the step: a move is pending, the ordering
 #guard orderOf knownBefore matches some (.normalForm (.unordered (.kdBeforeKu ..)))
+
+/-! A chain that starts at a message variable is no chain of a solved system: Tamarin closes it
+where a `KU` of the variable comes before (`hasForbiddenChain`), and the variable came in through
+a message the attacker sent.  The check reads the chain's start by position, the `KD` conclusion
+of the step at the chain's start, and, where the criteria order deconstruction before
+construction, reports it with the condition on that criterion; without the criterion the chain
+is open.  So a solved leaf has no chain that waits at a variable
+(`Search.chainUnfolded_of_solved`). -/
+
+/-- A step of `irecv` at `#3`, whose `KD(?5)` starts a chain to the `KD` premise of the step of
+`kd_sdec` at `#1`; `?5` is a variable nothing constrains, and the leaf records no conclusion
+next to the node. -/
+private def waiting : Ctx S :=
+  [.node ⟨3⟩ (Checker.Node.ofSubst (AttackerRules.irecv S) fun _ => mv 5),
+    .chain ⟨3⟩ 0 ⟨1⟩ 0] ++ decrypted
+
+/-- The view of `ctx` the check reads, with the instances of its nodes. -/
+private def viewOf (ctx : Ctx S) : View S :=
+  View.of registry (readCtx ctx) (Certificate.withNodes {} ctx)
+
+#guard chainWaits (viewOf waiting) ⟨3⟩ 0 == some (mv 5)
+-- with the criteria: no open goal of the attacker facts, and a `KD` of a variable at its start
+#guard chainSettled true (viewOf waiting) (readCtx waiting) ⟨3⟩ 0 ⟨1⟩ 0
+#guard (orderGoals registry D (viewOf waiting) (readCtx waiting)
+  (.of registry (readCtx waiting))).any (· matches .kdOfVariable (.metaVar ⟨5⟩) ⟨3⟩)
+-- without the criterion: an open chain
+#guard !chainSettled false (viewOf waiting) (readCtx waiting) ⟨3⟩ 0 ⟨1⟩ 0
 
 /-- The kinds of the moves the search takes from `ctx`, each the first it accepts and of one
 case, until the leaf closes or it has none (at most `n`); and whether the leaf closes. -/
@@ -618,8 +662,8 @@ section Raw
 
 /--
 error: 34 open leaves
-  1. not solved (attacker facts: the chain from conclusion 0 at #53 to premise 0 at #52 is open: it has not ended, it was not unfolded, and it starts at no message variable), out of fuel: builds no (the step at #52 (coerce): KD(xor(xor(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), ~25), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18)), pair(~23, ~24))) is not explained: no source case of the leaf derives it)
-  2. not solved (attacker facts: the chain from conclusion 0 at #53 to premise 0 at #52 is open: it has not ended, it was not unfolded, and it starts at no message variable), out of fuel: builds no (the step at #52 (coerce): KD(xor(xor(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), ~25), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18)), pair(~23, ~24))) is not explained: no source case of the leaf derives it)
+  1. not solved (attacker facts: the chain from conclusion 0 at #53 to premise 0 at #52 is open: it has not ended, and it was not unfolded), out of fuel: builds no (the step at #52 (coerce): KD(xor(xor(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), ~25), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18)), pair(~23, ~24))) is not explained: no source case of the leaf derives it)
+  2. not solved (attacker facts: the chain from conclusion 0 at #53 to premise 0 at #52 is open: it has not ended, and it was not unfolded), out of fuel: builds no (the step at #52 (coerce): KD(xor(xor(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), ~25), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18)), pair(~23, ~24))) is not explained: no source case of the leaf derives it)
   3. not solved (equations and sorts: xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)) is no public name, and the leaf sorts it public), out of fuel: builds no (the step at #52 (pub): pub cannot fire: its parameter xor(xor(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), ~25), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18)), pair(~23, ~24)) is not a public name)
   4. not solved (equations and sorts: xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)) is no fresh name, and the leaf sorts it fresh), out of fuel: builds no (the step at #53 (fr): fr cannot fire: its parameter xor(xor(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), ~25), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18)), pair(~23, ~24)) is not a fresh name)
   5. not solved (supplies: no edge ends at the premise Out(?30) (position 0) of the step at #56), out of fuel: builds no (Out(~30), needed at #56, is not in the state: no step of the leaf supplies it)
@@ -631,27 +675,27 @@ error: 34 open leaves
   11. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)), pair(?30, ?31))), needed at #52: no step of the leaf concludes it, and no source case solved it), out of fuel: builds no (KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), ~25), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18)), pair(~23, ~24)), pair(~30, ~31))) at #53: KU(~0) is not explained: no source case of the leaf derives it)
   12. not solved (attacker facts: nothing explains KD(pair(?28, ?29)), needed at #53: no step of the leaf concludes it, and no source case solved it), out of fuel: builds no (the step at #41 (coerce): KD(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18))) is not explained: no source case of the leaf derives it)
   13. not solved (attacker facts: nothing explains KD(pair(?28, ?29)), needed at #53: no step of the leaf concludes it, and no source case solved it), out of fuel: builds no (the step at #41 (coerce): KD(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18))) is not explained: no source case of the leaf derives it)
-  14. not solved (attacker facts: the chain from conclusion 0 at #53 to premise 0 at #41 is open: it has not ended, it was not unfolded, and it starts at no message variable), out of fuel: builds no (the step at #41 (coerce): KD(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18))) is not explained: no source case of the leaf derives it)
-  15. not solved (attacker facts: the chain from conclusion 0 at #42 to premise 0 at #41 is open: it has not ended, it was not unfolded, and it starts at no message variable), out of fuel: builds no (the step at #41 (coerce): KD(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18))) is not explained: no source case of the leaf derives it)
+  14. not solved (attacker facts: the chain from conclusion 0 at #53 to premise 0 at #41 is open: it has not ended, and it was not unfolded), out of fuel: builds no (the step at #41 (coerce): KD(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18))) is not explained: no source case of the leaf derives it)
+  15. not solved (attacker facts: the chain from conclusion 0 at #42 to premise 0 at #41 is open: it has not ended, and it was not unfolded), out of fuel: builds no (the step at #41 (coerce): KD(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18))) is not explained: no source case of the leaf derives it)
   16. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ?22), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), needed at #41: no step of the leaf concludes it, and no source case solved it), out of fuel: builds no (KU(xor(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), ~22), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18))) at #44: KU(~0) is not explained: no source case of the leaf derives it)
   17. not solved (equations and sorts: the equation pair(?22, ?23) = xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)) does not hold once the leaf's definitions are substituted: pair(?22, ?23) ≠ xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), out of fuel: builds no (the step at #38 (d_xor_0): KU(~0) is not explained: no source case of the leaf derives it)
   18. not solved (attacker facts: nothing explains KD(pair(?22, ?23)), needed at #42: no step of the leaf concludes it, and no source case solved it), out of fuel: builds no (the step at #30 (coerce): KD(xor(xor(xor(xor(~0, ~7), ~13), pair(~5, ~6)), pair(~11, ~12))) is not explained: no source case of the leaf derives it)
   19. not solved (attacker facts: nothing explains KD(pair(?22, ?23)), needed at #42: no step of the leaf concludes it, and no source case solved it), out of fuel: builds no (the step at #30 (coerce): KD(xor(xor(xor(xor(~0, ~7), ~13), pair(~5, ~6)), pair(~11, ~12))) is not explained: no source case of the leaf derives it)
-  20. not solved (attacker facts: the chain from conclusion 0 at #42 to premise 0 at #30 is open: it has not ended, it was not unfolded, and it starts at no message variable), out of fuel: builds no (the step at #30 (coerce): KD(xor(xor(xor(xor(~0, ~7), ~13), pair(~5, ~6)), pair(~11, ~12))) is not explained: no source case of the leaf derives it)
-  21. not solved (attacker facts: the chain from conclusion 0 at #31 to premise 0 at #30 is open: it has not ended, it was not unfolded, and it starts at no message variable), out of fuel: builds no (the step at #30 (coerce): KD(xor(xor(xor(xor(~0, ~7), ~13), pair(~5, ~6)), pair(~11, ~12))) is not explained: no source case of the leaf derives it)
+  20. not solved (attacker facts: the chain from conclusion 0 at #42 to premise 0 at #30 is open: it has not ended, and it was not unfolded), out of fuel: builds no (the step at #30 (coerce): KD(xor(xor(xor(xor(~0, ~7), ~13), pair(~5, ~6)), pair(~11, ~12))) is not explained: no source case of the leaf derives it)
+  21. not solved (attacker facts: the chain from conclusion 0 at #31 to premise 0 at #30 is open: it has not ended, and it was not unfolded), out of fuel: builds no (the step at #30 (coerce): KD(xor(xor(xor(xor(~0, ~7), ~13), pair(~5, ~6)), pair(~11, ~12))) is not explained: no source case of the leaf derives it)
   22. not solved (equations and sorts: xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12)) is no public name, and the leaf sorts it public), out of fuel: builds no (the step at #30 (pub): pub cannot fire: its parameter xor(xor(xor(xor(~0, ~7), ~13), pair(~5, ~6)), pair(~11, ~12)) is not a public name)
   23. not solved (equations and sorts: xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12)) is no fresh name, and the leaf sorts it fresh), out of fuel: builds no (the step at #31 (fr): fr cannot fire: its parameter xor(xor(xor(xor(~0, ~7), ~13), pair(~5, ~6)), pair(~11, ~12)) is not a fresh name)
   24. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ?16), pair(~?5, ~?6)), pair(~?11, ~?12))), needed at #30: no step of the leaf concludes it, and no source case solved it), out of fuel: builds no (KU(xor(xor(xor(xor(xor(~0, ~7), ~13), ~16), pair(~5, ~6)), pair(~11, ~12))) at #33: KU(~0) is not explained: no source case of the leaf derives it)
   25. not solved (attacker facts: nothing explains KD(pair(?16, ?17)), needed at #31: no step of the leaf concludes it, and no source case solved it), out of fuel: builds no (the step at #19 (coerce): KD(xor(xor(~0, ~7), pair(~5, ~6))) is not explained: no source case of the leaf derives it)
   26. not solved (attacker facts: nothing explains KD(pair(?16, ?17)), needed at #31: no step of the leaf concludes it, and no source case solved it), out of fuel: builds no (the step at #19 (coerce): KD(xor(xor(~0, ~7), pair(~5, ~6))) is not explained: no source case of the leaf derives it)
-  27. not solved (attacker facts: the chain from conclusion 0 at #31 to premise 0 at #19 is open: it has not ended, it was not unfolded, and it starts at no message variable), out of fuel: builds no (the step at #19 (coerce): KD(xor(xor(~0, ~7), pair(~5, ~6))) is not explained: no source case of the leaf derives it)
-  28. not solved (attacker facts: the chain from conclusion 0 at #20 to premise 0 at #19 is open: it has not ended, it was not unfolded, and it starts at no message variable), out of fuel: builds no (the step at #19 (coerce): KD(xor(xor(~0, ~7), pair(~5, ~6))) is not explained: no source case of the leaf derives it)
+  27. not solved (attacker facts: the chain from conclusion 0 at #31 to premise 0 at #19 is open: it has not ended, and it was not unfolded), out of fuel: builds no (the step at #19 (coerce): KD(xor(xor(~0, ~7), pair(~5, ~6))) is not explained: no source case of the leaf derives it)
+  28. not solved (attacker facts: the chain from conclusion 0 at #20 to premise 0 at #19 is open: it has not ended, and it was not unfolded), out of fuel: builds no (the step at #19 (coerce): KD(xor(xor(~0, ~7), pair(~5, ~6))) is not explained: no source case of the leaf derives it)
   29. not solved (attacker facts: nothing explains KU(xor(xor(xor(~?0, ~?7), ?10), pair(~?5, ~?6))), needed at #19: no step of the leaf concludes it, and no source case solved it), out of fuel: builds no (KU(xor(xor(xor(~0, ~7), ~10), pair(~5, ~6))) at #22: KU(~0) is not explained: no source case of the leaf derives it)
   30. not solved (equations and sorts: the equation pair(?10, ?11) = xor(xor(~?0, ~?7), pair(~?5, ~?6)) does not hold once the leaf's definitions are substituted: pair(?10, ?11) ≠ xor(xor(~?0, ~?7), pair(~?5, ~?6))), out of fuel: builds no (the step at #16 (d_xor_0): KU(~0) is not explained: no source case of the leaf derives it)
   31. not solved (attacker facts: nothing explains KD(pair(?10, ?11)), needed at #20: no step of the leaf concludes it, and no source case solved it), out of fuel: builds no (the step at #3 (coerce): KD(~0) is not explained: no source case of the leaf derives it)
   32. not solved (attacker facts: nothing explains KD(pair(?10, ?11)), needed at #20: no step of the leaf concludes it, and no source case solved it), out of fuel: builds no (the step at #3 (coerce): KD(~0) is not explained: no source case of the leaf derives it)
-  33. not solved (attacker facts: the chain from conclusion 0 at #20 to premise 0 at #3 is open: it has not ended, it was not unfolded, and it starts at no message variable), out of fuel: builds no (the step at #3 (coerce): KD(~0) is not explained: no source case of the leaf derives it)
-  34. not solved (attacker facts: the chain from conclusion 0 at #9 to premise 0 at #3 is open: it has not ended, it was not unfolded, and it starts at no message variable), out of fuel: builds no (the step at #3 (coerce): KD(~0) is not explained: no source case of the leaf derives it)
+  33. not solved (attacker facts: the chain from conclusion 0 at #20 to premise 0 at #3 is open: it has not ended, and it was not unfolded), out of fuel: builds no (the step at #3 (coerce): KD(~0) is not explained: no source case of the leaf derives it)
+  34. not solved (attacker facts: the chain from conclusion 0 at #9 to premise 0 at #3 is open: it has not ended, and it was not unfolded), out of fuel: builds no (the step at #3 (coerce): KD(~0) is not explained: no source case of the leaf derives it)
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in

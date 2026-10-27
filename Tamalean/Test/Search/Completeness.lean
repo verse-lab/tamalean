@@ -446,10 +446,10 @@ info: 'Tamalean.Core.Refutation.Search.chainAtKD_of_leafCloses' depends on axiom
 #print axioms chainAtKD_of_leafCloses
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.consumptionsTied' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.Reached.looseTied' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Reached.consumptionsTied
+#print axioms Reached.looseTied
 
 /--
 info: 'Tamalean.Core.Refutation.Search.SearchNames.dac_of_mem_acceptedMoves' depends on axioms: [propext,
@@ -480,14 +480,6 @@ info: 'Tamalean.Core.Refutation.Search.QuietWalk.instanceOK_of_mem_rankedMoves' 
 -/
 #guard_msgs in
 #print axioms QuietWalk.instanceOK_of_mem_rankedMoves
-
-/--
-info: 'Tamalean.Core.Refutation.Search.notOfStepLeft_of_leafFailure' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms notOfStepLeft_of_leafFailure
 
 /--
 info: 'Tamalean.Core.Refutation.Search.kd_mem_coerce_premises' depends on axioms: [propext, Quot.sound]
@@ -586,10 +578,10 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.timed' depends on axioms:
 #print axioms BuiltFromSolved.timed
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.states' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.chainUnfolded_of_solved' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
-#print axioms BuiltFromSolved.states
+#print axioms chainUnfolded_of_solved
 
 /--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.edge_lt' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -686,26 +678,20 @@ info: 'Tamalean.Core.Refutation.SolvedForm.leafFailure_ne_disequation' depends o
 #print axioms Tamalean.Core.Refutation.SolvedForm.leafFailure_ne_disequation
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.mem_of_notOfStep' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.mem_of_notOfStep
-
-/--
-info: 'Tamalean.Core.Refutation.SolvedForm.leafFailure_ne_notOfStep_of_ofNodeAt' depends on axioms: [propext,
+info: 'Tamalean.Core.Refutation.SolvedForm.looseOfStep_of_looseTied' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.leafFailure_ne_notOfStep_of_ofNodeAt
+#print axioms Tamalean.Core.Refutation.SolvedForm.looseOfStep_of_looseTied
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.notOfStepUnanswered_of_leafFailure' depends on axioms: [propext,
+info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_sharedEdge' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.notOfStepUnanswered_of_leafFailure
+#print axioms acceptedMoves_ne_nil_of_sharedEdge
 
 /--
 info: 'Tamalean.Core.Refutation.SolvedForm.openContra_of_negatedLogged' depends on axioms: [propext,
@@ -752,12 +738,6 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_uns
 -/
 #guard_msgs in
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt
-
-/--
-info: 'Tamalean.Core.Refutation.Search.AttackerMoves.not_unsupplied_none' depends on axioms: [propext, Quot.sound]
--/
-#guard_msgs in
-#print axioms AttackerMoves.not_unsupplied_none
 
 /--
 info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_supplyMoves' depends on axioms: [propext,
@@ -1625,7 +1605,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
     return ((← findDocString? env (n ++ f)).getD "").startsWith "TODO (completeness gap):"
   return (fields.size, marked.size)
 
-/-- info: (3, 3) -/
+/-- info: (2, 2) -/
 #guard_msgs in
 #eval markedFields ``ConstructionGaps
 
@@ -1635,10 +1615,6 @@ lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/
 /-- info: (1, 0) -/
 #guard_msgs in
 #eval markedFields ``EvaluatorGap
-
-/-- info: (1, 1) -/
-#guard_msgs in
-#eval markedFields ``GraphMoves
 
 /-- info: (3, 3) -/
 #guard_msgs in

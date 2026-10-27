@@ -240,15 +240,15 @@ private def positions (moves : List (Reduction S)) : List (Nat × Nat) :=
     | .solvePremise s l => some (s.val, l)
     | _ => none
 
-#guard unsuppliedOccurrences registry twoUses == [(st 0, ⟨1⟩, some 0), (st 0, ⟨0⟩, some 0)]
-#guard positions (producerAtMoves registry twoUses { chased := [st 0] }) == [(1, 0), (0, 0)]
-#guard (producerAtMoves registry twoUses {}).isEmpty
-#guard (unsuppliedOccurrences registry
+#guard unsuppliedOccurrences twoUses == [(st 0, ⟨1⟩, 0), (st 0, ⟨0⟩, 0)]
+#guard positions (producerAtMoves twoUses { chased := [st 0] }) == [(1, 0), (0, 0)]
+#guard (producerAtMoves twoUses {}).isEmpty
+#guard (unsuppliedOccurrences
   ([.edge ⟨2⟩ 0 ⟨1⟩ 0, .edge ⟨3⟩ 0 ⟨0⟩ 0] ++ startAt 3 5 2 ++ twoUses)).isEmpty
 
 /-! The search's last tier proposes a move for every occurrence that no step supplies, whatever
 the path chased (`supplyMoves`): the solution of each premise position. -/
-#guard positions (supplyMoves registry twoUses) == [(1, 0), (0, 0)]
+#guard positions (supplyMoves twoUses) == [(1, 0), (0, 0)]
 
 /-! The move is a proof step: it costs fuel. -/
 #guard !({} : Memo S).freeStep registry twoUses (.solvePremise ⟨0⟩ 0)
@@ -258,8 +258,8 @@ end Tamalean.Test.Search.LeafMoves.Twice
 /-! ## Two premises of one linear fact at one node
 
 `Use` has the premise `St(x)` twice.  The search solves the first position by an edge
-(`solvePremise`), and the solved check counts the second position, which has no edge yet, as an
-occurrence that no step supplies.  The reader keys such an occurrence by its premise position
+(`solvePremise`), and the solved check reads the second position, which has no edge yet, as a
+premise that no step supplies.  The reader keys such an occurrence by its premise position
 (`unsuppliedOccurrences`), so the two positions are two goals, and an open premise position is
 solved whatever the path's bookkeeping records (`producerAtMoves`), as the check reads it.
 Before, the search stopped at that leaf on every lemma below. -/
@@ -275,8 +275,8 @@ private def st (n : Nat) : GFactPattern S := .ProtoFact .St [.metaVar ⟨n⟩]
 
 private def useNode : Ctx S := [.node ⟨0⟩ ⟨Use, [.metaVar ⟨0⟩]⟩]
 
-#guard unsuppliedOccurrences registry useNode == [(st 0, ⟨0⟩, some 0), (st 0, ⟨0⟩, some 1)]
-#guard (supplyMoves registry useNode).map (fun r => match r with
+#guard unsuppliedOccurrences useNode == [(st 0, ⟨0⟩, 0), (st 0, ⟨0⟩, 1)]
+#guard (supplyMoves useNode).map (fun r => match r with
   | .solvePremise s l => some (s.val, l)
   | _ => none) == [some (0, 0), some (0, 1)]
 
