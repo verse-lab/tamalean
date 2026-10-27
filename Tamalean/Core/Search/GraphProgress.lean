@@ -176,7 +176,7 @@ theorem firstFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Si
               (actionFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
                 (readCtx ctx) = some f ∨
               (∃ g, f = .goal (.attacker g)) ∨ (∃ g, f = .goal (.formula g)) ∨
-                (∃ g, f = .normalForm g) ∨ ∃ w, f = .assembly w)))))))))) := by
+                (∃ g, f = .normalForm g) ∨ ∃ w, f = .trace w)))))))))) := by
   unfold firstFailure at h
   dsimp only at h
   rcases firstOf_cons_eq_some_iff.mp h with h | ⟨h0, h⟩
@@ -208,11 +208,7 @@ theorem firstFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Si
     · exact .inr (.inr (.inl (pairingFailure_eq_some huf)))
     · exact .inr (.inr (.inl (mergeFailure_eq_some huf)))
     · exact .inr (.inr (.inl (orderFailure_eq_some huf)))
-  · dsimp only at htf
-    split at htf
-    · cases htf
-    · cases htf
-      exact .inr (.inr (.inr ⟨_, rfl⟩))
+  · exact .inr (.inr (.inr (traceFailure_eq_some htf)))
 
 /-- **The failure of an open leaf is its first condition's**, with the certificate its path
 gives. -/
@@ -960,15 +956,13 @@ theorem actionFailure_of_negatedLogged {registry : GRuleRegistry Sig} {D : Crite
 
 /-- **What the condition on observed actions reports of a negated action**: it is a constraint of
 the leaf as the check reads it, and its slot's step logs it; or the slot's class has no step, and
-the leaf observes no action in the class, or one that is the negated action after the
-definitions. -/
+the leaf observes in the class an action that is the negated action after the definitions. -/
 theorem actionFailure_negatedLogged {registry : GRuleRegistry Sig} {v : View Sig} {ctx : Ctx Sig}
     {A : GActionPattern Sig} {s : TimeMetaId}
     (h : actionFailure registry v ctx = some (.goal (.action (.negatedLogged A s)))) :
     Constraint.formula (.atom false (.action A s)) ∈ ctx ∧
       ((∃ R n, v.stepAt s = some (R, n) ∧ (v.actions R n).contains (v.resAct A) = true) ∨
-        v.stepAt s = none ∧
-          (loggedAt v ctx s = [] ∨ ∃ B ∈ loggedAt v ctx s, v.resAct B = v.resAct A)) := by
+        v.stepAt s = none ∧ ∃ B ∈ loggedAt v ctx s, v.resAct B = v.resAct A) := by
   rw [actionFailure_eq] at h
   obtain ⟨g, hg, hgf⟩ := Option.map_eq_some_iff.mp h
   cases hgf
@@ -994,15 +988,11 @@ theorem actionFailure_negatedLogged {registry : GRuleRegistry Sig} {v : View Sig
         rw [hst] at hcnv
         dsimp only at hcnv
         split at hcnv
-        · rename_i hlog
+        · rename_i hany
           cases hcnv
-          exact ⟨hcn, .inr ⟨hst, .inl hlog⟩⟩
-        · split at hcnv
-          · rename_i hany
-            cases hcnv
-            obtain ⟨B, hB, hBA⟩ := List.any_eq_true.mp hany
-            exact ⟨hcn, .inr ⟨hst, .inr ⟨B, hB, by simpa using hBA⟩⟩⟩
-          · cases hcnv
+          obtain ⟨B, hB, hBA⟩ := List.any_eq_true.mp hany
+          exact ⟨hcn, .inr ⟨hst, B, hB, by simpa using hBA⟩⟩
+        · cases hcnv
   · exfalso
     dsimp only at hcnv
     split at hcnv <;> (try split at hcnv) <;> (try split at hcnv) <;> simp at hcnv
@@ -1076,11 +1066,10 @@ theorem sameSlot_readCtx (ctx : Ctx Sig) : sameSlot (readCtx ctx) = sameSlot ctx
   funext s t
   simp only [sameSlot, slotClasses_readCtx]
 
-/-- **A negated action that its slot's class logs is closed by `openContra`**, when the class
-has a node or an action the leaf observes (whose slot `openContra` takes for the negated action's,
-`sameSlot`).  The condition on observed actions reports it where the class's step logs it, or
-where the class has no step and the leaf observes in it an action that is the negated one after
-the definitions.  The step is a node of the leaf, whose action is observed at its slot as an
+/-- **A negated action that its slot's class logs is closed by `openContra`**.  The condition on
+observed actions reports it where the class's step logs it, or where the class has no step and the
+leaf observes in it an action that is the negated one after the definitions (whose slot
+`openContra` takes for the negated action's, `sameSlot`).  The step is a node of the leaf, whose action is observed at its slot as an
 action of one value with it after the definitions (`actionsObserved_of_actionsUnified`);
 `openContra` compares the observation with the negated action after the same definitions. -/
 theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
@@ -1088,9 +1077,7 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {A : GActionPattern Sig} {s : TimeMetaId}
     (hT : registry.theory.constructorStructural = true) (hsh : Passes ShapeTest.scope l.ctx)
     (hau : ActionsUnified l.ctx)
-    (hf : leafFailure registry D lemmas l = .ok (some (.goal (.action (.negatedLogged A s)))))
-    (hcls : (∃ t N, Constraint.node t N ∈ l.ctx ∧ sameSlot l.ctx t s = true) ∨
-      ∃ B t, Constraint.observed B t ∈ readCtx l.ctx ∧ sameSlot l.ctx t s = true) :
+    (hf : leafFailure registry D lemmas l = .ok (some (.goal (.action (.negatedLogged A s))))) :
     openContra registry (readCtx l.ctx) = true := by
   obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
   have hcert : cert.nodes = [] := certificate_nodes hc
@@ -1120,7 +1107,7 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
     unfold openContraWith
     simp only [Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true]
     exact .inl (.inr ⟨(B, t), hobs, (A, s), hnegs, hst, hopen⟩)
-  rcases hcases with ⟨R, n, hRn, hcont⟩ | ⟨hst, hlog | ⟨B, hB, hBA⟩⟩
+  rcases hcases with ⟨R, n, hRn, hcont⟩ | ⟨-, B, hB, hBA⟩
   · -- the step of the class logs it: a node of the leaf, whose action is observed at its slot
     obtain ⟨P, hP, hPA⟩ : ∃ P ∈ R.rule.actions, v.resAct (P.subst n.inst) = v.resAct A := by
       rw [List.contains_iff_mem] at hcont
@@ -1147,19 +1134,6 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
     refine ⟨B, n'.slot, List.mem_filterMap.mpr ⟨_, mem_expand_of_mem_atom hB, rfl⟩, ?_,
       fun θ => by rw [← hAB θ, ← hsub, hPA]⟩
     rw [hrep, ← hru, hr]
-  · -- the class has neither a node nor an observed action: not the case
-    exfalso
-    rcases hcls with ⟨t, N, hN, hts⟩ | ⟨B, t, hB, hts⟩
-    · have hsome := hv ▸ stepAt_isSome_of_node (registry := registry) (cert := cert) hN
-      have hrts := (hsame t).mpr (by rw [sameSlot_readCtx]; exact hts)
-      have : v.stepAt t = v.stepAt s := by simp only [View.stepAt, hrts]
-      rw [this, hst] at hsome
-      cases hsome
-    · have hrts := (hsame t).mpr (by rw [sameSlot_readCtx]; exact hts)
-      have : B ∈ loggedAt v (readCtx l.ctx) s :=
-        List.mem_filterMap.mpr ⟨_, hB, by simp [Constraint.observed, hrts]⟩
-      rw [hlog] at this
-      cases this
   · -- an action the leaf observes in the class, which is the negated one after the definitions
     obtain ⟨c, hc, hcB⟩ := List.mem_filterMap.mp hB
     split at hcB

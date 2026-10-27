@@ -117,8 +117,8 @@ theorem firstFailure_eq_formula {registry : GRuleRegistry Sig} {D : CriteriaData
       split at htv'
       · cases htv'
       · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
-  · simp only at htv
-    split at htv <;> cases htv
+  · obtain ⟨_, h'⟩ := traceFailure_eq_some htv
+    cases h'
 
 /-- **A failure the check reports at a leaf of the search is the formula condition's**, on the
 leaf's expansion, with the certificate its path gives. -/

@@ -185,11 +185,9 @@ theorem actionFailure_eq (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ct
             | some (R, n) =>
                 if (v.actions R n).contains (v.resAct A) then some (.negatedLogged A s) else none
             | none =>
-                match loggedAt v ctx s with
-                | [] => some (.negatedLogged A s)
-                | Bs =>
-                    if Bs.any fun B => v.resAct B == v.resAct A then some (.negatedLogged A s)
-                    else none
+                if (loggedAt v ctx s).any fun B => v.resAct B == v.resAct A then
+                  some (.negatedLogged A s)
+                else none
         | _ => none).map fun f => .goal (.action f) := by
   unfold actionFailure actionGoals
   refine head?_filterMap_map (fun c => ?_) _
@@ -204,7 +202,6 @@ theorem actionFailure_eq (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ct
     cases v.stepAt s
   all_goals try (rename_i x; obtain ⟨R, n⟩ := x)
   all_goals try (cases A)
-  all_goals try (cases loggedAt v ctx s)
   all_goals
     simp only [apply_ite (Option.map Goal.failure),
       apply_ite (Option.map fun f : ActionFailure Sig => Failure.goal (.action f))]
@@ -472,5 +469,20 @@ theorem openGoals_eq_nil {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     eq_nil_of_head?_map_eq_none he, eq_nil_of_head?_map_eq_none hf,
     eq_nil_of_head?_map_eq_none hp, eq_nil_of_head?_map_eq_none hm,
     eq_nil_of_head?_map_eq_none ho, List.append_nil]
+
+/-- **The check's last condition reports a failure of the trace.** -/
+theorem traceFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {cert : Certificate Sig} {f : Failure Sig}
+    (h : traceFailure registry D ctx cert = some f) : ∃ w, f = .trace w := by
+  unfold traceFailure at h
+  dsimp only at h
+  split at h
+  · cases h; exact ⟨_, rfl⟩
+  · split at h
+    · cases h; exact ⟨_, rfl⟩
+    · split at h
+      · cases h; exact ⟨_, rfl⟩
+      · obtain ⟨e, -, rfl⟩ := Option.map_eq_some_iff.mp h
+        exact ⟨_, rfl⟩
 
 end Tamalean.Core.Refutation.SolvedForm

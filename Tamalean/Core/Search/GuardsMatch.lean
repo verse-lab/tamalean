@@ -1703,11 +1703,18 @@ def MatchAt (registry : GRuleRegistry Sig) (own : Ctx Sig) (g : Guarded Sig)
         registry.theory.normTerm (v x)) ∧
     ∀ i ∈ g.is, iv (instSlots g.is ρ i) = w i
 
+/-- The equation guard is between two time points. -/
+def timeEqGuard : FormulaAtom Sig → Bool
+  | .tEq _ _ => true
+  | _ => false
+
 /-- **The checker reads the instance of the guarded universal `φ` at the bindings `σ`, `ρ`**, as
 the saturation's test of a useful instance reads it: no action guard is left in the residual
-(`instantiateE`), and it refutes each equation guard (`refutedIn`).  The part of `MatchRead` that
-reads the checker.  The checker gives every instance a residual, with its binders renamed apart
-where one would capture a variable (`instantiateE_isSome`). -/
+(`instantiateE`), and it refutes each equation guard between two messages (`refutedIn`).  An
+equation guard between two time points it refutes where the two slots are one class
+(`sameSlot`), which the time points of the built trace say (`matchRead_of_guardsLeft`).  The part of
+`MatchRead` that reads the checker.  The checker gives every instance a residual, with its binders
+renamed apart where one would capture a variable (`instantiateE_isSome`). -/
 def InstanceRead (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula Sig)
     (g : Guarded Sig) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)) : Prop :=
   ∀ ψ, instantiateE registry (ctxDefs registry.theory own)
@@ -1716,29 +1723,38 @@ def InstanceRead (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula
     (g.guards.all fun (G, i) => !ψ.disjuncts.contains (.atom false
       (.action (G.subst (instSubst g.xs (σ.filter fun b => g.xs.contains b.1)))
         (instSlots g.is ρ i)))) = true ∧
-    (g.eqs.all fun a => refutedIn registry (ctxDefs registry.theory own)
+    (g.eqs.all fun a => timeEqGuard a || refutedIn registry (ctxDefs registry.theory own)
       ((ctxDefs registry.theory own).length + 1) own ((NNFFormula.atom false a).subst
         (instSubst g.xs (σ.filter fun b => g.xs.contains b.1)) (instSlots g.is ρ))) = true
 
-/-- A match the saturation reads at which the checker reads the instance is one `MatchRead` asks
-for. -/
+/-- A match the saturation reads at which the checker reads the instance, its equation guards
+between time points at slots of one class, is one `MatchRead` asks for. -/
 theorem matchRead_of_matchAt {own : Ctx Sig} {φ : NNFFormula Sig} {g : Guarded Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {v : TermMetaId → Sig.GTerm}
     {w : TimeMetaId → Nat} {σ₁ σ : Bindings Sig} {ρ₁ ρ : List (TimeMetaId × TimeMetaId)}
-    (hm : MatchAt registry own g tv iv v w σ₁ σ ρ₁ ρ) (hi : InstanceRead registry own φ g σ ρ) :
+    (hm : MatchAt registry own g tv iv v w σ₁ σ ρ₁ ρ) (hi : InstanceRead registry own φ g σ ρ)
+    (ht : ∀ i j, FormulaAtom.tEq i j ∈ g.eqs →
+      sameSlot own (instSlots g.is ρ i) (instSlots g.is ρ j) = true) :
     MatchRead registry own φ g tv iv v w := by
   obtain ⟨hrun, hmem, hco, hagM, hagT⟩ := hm
   obtain ⟨ψ, hinst⟩ := instantiateE_isSome registry (ctxDefs registry.theory own)
     ((ctxDefs registry.theory own).length + 1) own φ (σ.filter fun b => g.xs.contains b.1) ρ
   obtain ⟨hgu, heqs⟩ := hi ψ hinst
-  exact ⟨σ₁, σ, ρ₁, ρ, ψ, hrun, hmem, hco, hinst, hgu, heqs, hagM, hagT⟩
+  refine ⟨σ₁, σ, ρ₁, ρ, ψ, hrun, hmem, hco, hinst, hgu, List.all_eq_true.mpr fun a ha => ?_,
+    hagM, hagT⟩
+  have := List.all_eq_true.mp heqs a ha
+  cases a with
+  | tEq i j =>
+      simp only [NNFFormula.subst, FormulaAtom.subst, refutedIn, ht i j ha, Bool.true_or]
+  | _ => simpa [timeEqGuard] using this
 
 /-- **What is left of the saturation's reading of a match** of the guarded universal `φ` (its
 guards `g`) at the values `v`, `w` of its binders, in the context `own`:
 * the leaf observes the action of each action guard, at a slot of the guard's time point, one slot
   for each binder (`GuardsObservedAt`);
 * the checker reads the instance at every match the saturation reads at those slots
-  (`InstanceRead`): it leaves no action guard in the residual and refutes each equation guard.
+  (`InstanceRead`): it leaves no action guard in the residual and refutes each equation guard
+  between two messages.
 The match itself is proved (`matchRead_of_guardsLeft`), whatever the order of the equation
 guards. -/
 def GuardsLeft (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula Sig)
@@ -1770,6 +1786,8 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
     (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry (readCtx X) m)
     (hφ : Constraint.formula φ ∈ readCtx X) (hg : guardedOf φ = some g)
     (hhold : GuardsHoldAt registry.theory dt g tv iv v w)
+    (hiv : ∀ a b, a ∈ X.flatMap Constraint.freeSlots → b ∈ X.flatMap Constraint.freeSlots →
+      iv a = iv b → sameSlot (readCtx X) a b = true)
     (hleft : GuardsLeft registry (readCtx X) φ g tv iv v w) :
     MatchRead registry (readCtx X) φ g tv iv v w := by
   obtain ⟨slot, hobs, hread⟩ := hleft
@@ -1960,7 +1978,52 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
     · have hk : (!g.is.contains i || ρ.any (·.1 == i)) = true := by simp [hallT i hi]
       rw [show instSlots g.is ρ i = lookupSlot ρ i by simp [instSlots, hi], iv_lookupSlot hρ hk]
       simp [overT, hi]
-  exact matchRead_of_matchAt hMA (hread σ₁ σ ρ₁ ρ hMA hslot)
+  -- the slots the match binds, and the other slots of the equation guards, are the leaf's
+  have hρslots : (∀ c ∈ ρ, c.2 ∈ X.flatMap Constraint.freeSlots) ∧ ∀ c ∈ ρ, c.1 ∈ g.is :=
+    SearchInstances.matchEqGuards_vals (P := (· ∈ X.flatMap Constraint.freeSlots)) g.eqs σ₁ ρ₁
+      ⟨fun c hc => by
+        rcases hρ₁ c hc with hc | ⟨p, hp, rfl⟩
+        · cases hc
+        · obtain ⟨-, A, hA, -⟩ := hobs p hp
+          exact freeSlot_mem_of_mem_readCtx (mem_of_observedList hA)
+            (by simp [Constraint.freeSlots, NNFFormula.freeTimeMetas, FormulaAtom.toTrace,
+              TraceFormula.timeMetas]),
+        fun c hc => (hρ₁' c hc).1⟩
+      (fun a ha t ht => (SearchInstances.guardedOf_eqs_free hg a ha t ht).imp id fun htf =>
+        freeSlot_mem_of_mem_readCtx hφ (by simpa [Constraint.freeSlots] using htf))
+      σ ρ hmem
+  -- an equation guard between two time points is at slots of one class: their time points are
+  -- the binders' values, which the guard equates
+  have htime : ∀ i j, FormulaAtom.tEq i j ∈ g.eqs →
+      sameSlot (readCtx X) (instSlots g.is ρ i) (instSlots g.is ρ j) = true := by
+    intro i j hij
+    have hslot : ∀ k ∈ (NNFFormula.atom (Sig := Sig) false (FormulaAtom.tEq i j)).timeMetas,
+        instSlots g.is ρ k ∈ X.flatMap Constraint.freeSlots ∧
+          iv (instSlots g.is ρ k) = overT g.is w iv k := by
+      intro k hk
+      by_cases hki : k ∈ g.is
+      · have hany := hallT k hki
+        obtain ⟨c, hc, hck⟩ := List.any_eq_true.mp hany
+        obtain ⟨c', hc', hlk⟩ := SearchInstances.lookupSlot_of_key ⟨c, hc, by simpa using hck⟩
+        have hk' : (!g.is.contains k || ρ.any (·.1 == k)) = true := by simp [hany]
+        refine ⟨?_, ?_⟩
+        · simp only [instSlots, hki, ↓reduceIte, hlk]
+          exact hρslots.1 c' hc'
+        · simp only [instSlots, hki, ↓reduceIte]
+          exact iv_lookupSlot hρ hk'
+      · have hfree := (SearchInstances.guardedOf_eqs_free hg _ hij k hk).resolve_left hki
+        refine ⟨?_, ?_⟩
+        · simp only [instSlots, hki, ↓reduceIte]
+          exact freeSlot_mem_of_mem_readCtx hφ (by simpa [Constraint.freeSlots] using hfree)
+        · simp [instSlots, hki, overT]
+    have hval := hhold.2 _ hij
+    simp only [FormulaAtom.evalT] at hval
+    obtain ⟨hi, hiv'⟩ := hslot i (by simp [NNFFormula.timeMetas, NNFFormula.toTrace,
+      FormulaAtom.toTrace, TraceFormula.timeMetas])
+    obtain ⟨hj, hjv'⟩ := hslot j (by simp [NNFFormula.timeMetas, NNFFormula.toTrace,
+      FormulaAtom.toTrace, TraceFormula.timeMetas])
+    exact hiv _ _ hi hj (by rw [hiv', hjv']; exact hval)
+  exact matchRead_of_matchAt hMA (hread σ₁ σ ρ₁ ρ hMA hslot) htime
 
 end Read
 
