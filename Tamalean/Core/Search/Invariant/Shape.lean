@@ -1,0 +1,1473 @@
+import Tamalean.Core.Search.Invariant.Decompositions
+import Tamalean.Core.Proof.Matching.MatchDom
+import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Proof.Constraints.ExpandSound
+
+/-!
+# Every context the checker reaches passes the shape tests of its seed
+
+A shape test reads one leaf, or one application by its symbol and its number of arguments, at a
+time (`ShapeTest`).  So whatever keeps one test keeps every test: a substitution keeps it where
+the values it puts in pass; a part of a pattern that passes passes; matching, unification and the
+definitions of a context bind and define parts of the patterns they read; a rule's instance
+passes where the rule and the values pass.  This module proves each of these once, for a test
+`P` the proofs never look into, and from them that every piece a case is built of keeps the
+invariant "every constraint passes `P`" (`shapeInv`, `shape_keeps`), as both rewrites of the
+whole context do (`shape_rewrites`).  So every context the checker reaches from a seed that passes
+`P` passes it (`Reached.passes`), on a registry whose rules pass `P` and with a source table whose
+leaves do, where the data the reductions supply pass `P` wherever they pass the scope's tests
+(`Reached`'s condition on a step).
+
+The completeness statements read the theorem at the conjunction of the three tests in use
+(`ShapeTest.scope`): no destructor, every symbol at its arity, no public name with a prime.  The
+scope's checks of a seed and of a registry (`Ctx.constructorOnlyB`, `Ctx.wellFormedB`,
+`Ctx.unprimedNamesB`, and the registry's) give it its hypotheses (`passes_scope_of_checks`,
+`rulesPass_scope`), and the core definitions that the semantics reads come back out of it
+(`Constraint.constructorOnly_of_scope`, `Constraint.wellFormed_of_scope`).
+-/
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature} {P : ShapeTest Sig}
+
+/-! ## Patterns -/
+
+/-- **Every pattern the substitution gives passes the test.** -/
+def SubstPasses (P : ShapeTest Sig) (θ : TermMetaId → Sig.GTermPattern) : Prop :=
+  ∀ m, (θ m).passes P = true
+
+theorem SubstPasses.metaVar : SubstPasses P GTermPattern.metaVar := fun _ => rfl
+
+/-- **Substitution keeps the test** where the values it puts in pass: an application keeps its
+symbol and its number of arguments. -/
+theorem GTermPattern.passes_subst {θ : TermMetaId → Sig.GTermPattern} (hθ : SubstPasses P θ) :
+    ∀ p : Sig.GTermPattern, p.passes P = true → (p.subst θ).passes P = true := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m => intro _; exact hθ m
+  | fresh _ | const _ => intro h; exact h
+  | func f args ih =>
+      intro h
+      simp only [GTermPattern.passes_func, Bool.and_eq_true, List.all_eq_true] at h
+      simp only [GTermPattern.subst_func, GTermPattern.passes_func, Bool.and_eq_true,
+        List.all_eq_true, List.mem_map, List.length_map]
+      refine ⟨h.1, ?_⟩
+      rintro _ ⟨q, hq, rfl⟩
+      exact ih q hq (h.2 q hq)
+
+/-- **An instance that passes the test is of a pattern that passes it**, at values that pass it
+at the pattern's metavariables. -/
+theorem GTermPattern.passes_of_subst {θ : TermMetaId → Sig.GTermPattern} :
+    ∀ p : Sig.GTermPattern, (p.subst θ).passes P = true →
+      p.passes P = true ∧ ∀ m ∈ p.metas, (θ m).passes P = true := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m =>
+      intro h
+      exact ⟨rfl, fun m' hm' => by
+        simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm'
+        subst hm'; exact h⟩
+  | fresh _ | const _ => intro h; exact ⟨h, fun _ hm => by simp at hm⟩
+  | func f args ih =>
+      intro h
+      simp only [GTermPattern.subst_func, GTermPattern.passes_func, Bool.and_eq_true,
+        List.all_eq_true, List.mem_map, List.length_map] at h
+      refine ⟨?_, fun m hm => ?_⟩
+      · simp only [GTermPattern.passes_func, Bool.and_eq_true, List.all_eq_true]
+        exact ⟨h.1, fun q hq => (ih q hq (h.2 _ ⟨q, hq, rfl⟩)).1⟩
+      · simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
+        obtain ⟨q, hq, hmq⟩ := hm
+        exact (ih q hq (h.2 _ ⟨q, hq, rfl⟩)).2 m hmq
+
+/-- **Rewriting `src` into `dst` keeps the test** in a pattern that passes it, where `dst` passes
+it if `src` does: an occurrence of `src` in such a pattern passes it. -/
+theorem GTermPattern.passes_replaceP {src dst : Sig.GTermPattern}
+    (h : src.passes P = true → dst.passes P = true) :
+    ∀ p : Sig.GTermPattern, p.passes P = true → (p.replaceP src dst).passes P = true := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m | fresh m | const m =>
+      intro hp
+      simp only [GTermPattern.replaceP]
+      split
+      · rename_i he; exact h (he ▸ hp)
+      · exact hp
+  | func f args ih =>
+      intro hp
+      simp only [GTermPattern.replaceP, GTermPattern.replacePList_eq]
+      split
+      · rename_i he; exact h (he ▸ hp)
+      · simp only [GTermPattern.passes_func, Bool.and_eq_true, List.all_eq_true,
+          List.mem_map, List.length_map] at hp ⊢
+        refine ⟨hp.1, ?_⟩
+        rintro _ ⟨q, hq, rfl⟩
+        exact ih q hq (hp.2 q hq)
+
+/-- **A pattern that fails the test occurs in no pattern that passes it**: rewriting it there
+changes nothing. -/
+theorem GTermPattern.replaceP_of_passes {src dst : Sig.GTermPattern}
+    (hsrc : src.passes P = false) :
+    ∀ p : Sig.GTermPattern, p.passes P = true → p.replaceP src dst = p := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m | fresh m | const m =>
+      intro hp
+      simp only [GTermPattern.replaceP]
+      split
+      · rename_i he; rw [← he, hp] at hsrc; cases hsrc
+      · rfl
+  | func f args ih =>
+      intro hp
+      simp only [GTermPattern.replaceP, GTermPattern.replacePList_eq]
+      split
+      · rename_i he; rw [← he, hp] at hsrc; cases hsrc
+      · simp only [GTermPattern.passes_func, Bool.and_eq_true, List.all_eq_true] at hp
+        rw [List.map_congr_left fun q hq => ih q hq (hp.2 q hq), List.map_id']
+
+theorem GFactPattern.passes_subst {θ : TermMetaId → Sig.GTermPattern} (hθ : SubstPasses P θ)
+    (F : GFactPattern Sig) (hF : F.passes P = true) : (F.subst θ).passes P = true := by
+  cases F with
+  | ProtoFact s args =>
+      simp only [GFactPattern.subst, GFactPattern.passes_ProtoFact, Bool.and_eq_true,
+        List.all_eq_true, List.mem_map, List.length_map] at hF ⊢
+      refine ⟨hF.1, ?_⟩
+      rintro _ ⟨q, hq, rfl⟩
+      exact GTermPattern.passes_subst hθ q (hF.2 q hq)
+  | _ => exact GTermPattern.passes_subst hθ _ hF
+
+theorem GActionPattern.passes_subst {θ : TermMetaId → Sig.GTermPattern} (hθ : SubstPasses P θ)
+    (A : GActionPattern Sig) (hA : A.passes P = true) : (A.subst θ).passes P = true := by
+  cases A with
+  | ProtoAction a args =>
+      simp only [GActionPattern.subst, GActionPattern.passes_ProtoAction, Bool.and_eq_true,
+        List.all_eq_true, List.mem_map, List.length_map] at hA ⊢
+      refine ⟨hA.1, ?_⟩
+      rintro _ ⟨q, hq, rfl⟩
+      exact GTermPattern.passes_subst hθ q (hA.2 q hq)
+  | _ => exact GTermPattern.passes_subst hθ _ hA
+
+theorem GTermCondition.passes_subst {θ : TermMetaId → Sig.GTermPattern} (hθ : SubstPasses P θ)
+    (c : GTermCondition Sig.toGTermSignature) (hc : c.passes P = true) :
+    (c.subst θ).passes P = true := by
+  cases c <;> exact GTermPattern.passes_subst hθ _ hc
+
+theorem GFactPattern.passes_replaceP {src dst : Sig.GTermPattern}
+    (h : src.passes P = true → dst.passes P = true) (F : GFactPattern Sig)
+    (hF : F.passes P = true) : (F.replaceP src dst).passes P = true := by
+  cases F with
+  | ProtoFact s args =>
+      simp only [GFactPattern.replaceP, GFactPattern.passes_ProtoFact, Bool.and_eq_true,
+        List.all_eq_true, List.mem_map, List.length_map] at hF ⊢
+      refine ⟨hF.1, ?_⟩
+      rintro _ ⟨q, hq, rfl⟩
+      exact GTermPattern.passes_replaceP h q (hF.2 q hq)
+  | _ => exact GTermPattern.passes_replaceP h _ hF
+
+theorem GActionPattern.passes_replaceP {src dst : Sig.GTermPattern}
+    (h : src.passes P = true → dst.passes P = true) (A : GActionPattern Sig)
+    (hA : A.passes P = true) : (A.replaceP src dst).passes P = true := by
+  cases A with
+  | ProtoAction a args =>
+      simp only [GActionPattern.replaceP, GActionPattern.passes_ProtoAction, Bool.and_eq_true,
+        List.all_eq_true, List.mem_map, List.length_map] at hA ⊢
+      refine ⟨hA.1, ?_⟩
+      rintro _ ⟨q, hq, rfl⟩
+      exact GTermPattern.passes_replaceP h q (hA.2 q hq)
+  | _ => exact GTermPattern.passes_replaceP h _ hA
+
+theorem GFactPattern.replaceP_of_passes {src dst : Sig.GTermPattern}
+    (hsrc : src.passes P = false) (F : GFactPattern Sig) (hF : F.passes P = true) :
+    F.replaceP src dst = F := by
+  cases F with
+  | ProtoFact s args =>
+      simp only [GFactPattern.passes_ProtoFact, Bool.and_eq_true, List.all_eq_true] at hF
+      simp only [GFactPattern.replaceP, GFactPattern.ProtoFact.injEq, true_and]
+      rw [List.map_congr_left fun q hq => GTermPattern.replaceP_of_passes hsrc q (hF.2 q hq),
+        List.map_id']
+  | _ =>
+      simp only [GFactPattern.replaceP, GTermPattern.replaceP_of_passes hsrc _ hF]
+
+theorem GActionPattern.replaceP_of_passes {src dst : Sig.GTermPattern}
+    (hsrc : src.passes P = false) (A : GActionPattern Sig) (hA : A.passes P = true) :
+    A.replaceP src dst = A := by
+  cases A with
+  | ProtoAction a args =>
+      simp only [GActionPattern.passes_ProtoAction, Bool.and_eq_true, List.all_eq_true] at hA
+      simp only [GActionPattern.replaceP, GActionPattern.ProtoAction.injEq, true_and]
+      rw [List.map_congr_left fun q hq => GTermPattern.replaceP_of_passes hsrc q (hA.2 q hq),
+        List.map_id']
+  | _ =>
+      simp only [GActionPattern.replaceP, GTermPattern.replaceP_of_passes hsrc _ hA]
+
+/-! ## Formulas -/
+
+theorem FormulaAtom.passes_subst {σ : TermMetaId → Sig.GTermPattern} (hσ : SubstPasses P σ)
+    (ρ : TimeMetaId → TimeMetaId) (a : FormulaAtom Sig) (ha : a.toTrace.passes P = true) :
+    (a.subst σ ρ).toTrace.passes P = true := by
+  cases a with
+  | action A i => exact GActionPattern.passes_subst hσ A ha
+  | tLt i j | tEq i j => rfl
+  | mEq a b =>
+      simp only [FormulaAtom.toTrace, TraceFormula.passes, Bool.and_eq_true,
+        FormulaAtom.subst] at ha ⊢
+      exact ⟨GTermPattern.passes_subst hσ a ha.1, GTermPattern.passes_subst hσ b ha.2⟩
+
+theorem SubstPasses.shadowT {σ : TermMetaId → Sig.GTermPattern} (hσ : SubstPasses P σ)
+    (x : TermMetaId) : SubstPasses P (shadowT σ x) := by
+  intro y
+  unfold Core.shadowT
+  split
+  · rfl
+  · exact hσ y
+
+theorem NNFFormula.passes_subst :
+    ∀ (φ : NNFFormula Sig) {σ : TermMetaId → Sig.GTermPattern} (ρ : TimeMetaId → TimeMetaId),
+      SubstPasses P σ → φ.passes P = true → (φ.subst σ ρ).passes P = true
+  | .tt, _, _, _, _ => rfl
+  | .ff, _, _, _, _ => rfl
+  | .atom _ a, _, ρ, hσ, h => FormulaAtom.passes_subst hσ ρ a h
+  | .and l r, _, ρ, hσ, h | .or l r, _, ρ, hσ, h => by
+      simp only [NNFFormula.passes, Bool.and_eq_true, NNFFormula.subst] at h ⊢
+      exact ⟨NNFFormula.passes_subst l ρ hσ h.1, NNFFormula.passes_subst r ρ hσ h.2⟩
+  | .allM _ x b, _, ρ, hσ, h | .exM _ x b, _, ρ, hσ, h =>
+      NNFFormula.passes_subst b ρ (hσ.shadowT x) h
+  | .allT i b, _, _, hσ, h | .exT i b, _, _, hσ, h => NNFFormula.passes_subst b _ hσ h
+
+/-! ## Bindings and matching -/
+
+/-- **Every pattern the bindings bind passes the test.** -/
+def Bindings.Passes (P : ShapeTest Sig) (σ : Bindings Sig) : Prop := ∀ b ∈ σ, b.2.passes P = true
+
+theorem Bindings.Passes.lookup {σ : Bindings Sig} (h : σ.Passes P) {m : TermMetaId}
+    {v : Sig.GTermPattern} (hv : σ.lookup m = some v) : v.passes P = true := by
+  unfold Bindings.lookup at hv
+  obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp hv
+  exact h e (List.mem_of_find?_eq_some he)
+
+theorem Bindings.Passes.toSubst {σ : Bindings Sig} (h : σ.Passes P) : SubstPasses P σ.toSubst := by
+  intro m
+  unfold Bindings.toSubst
+  cases hv : σ.lookup m with
+  | none => rfl
+  | some v => exact h.lookup hv
+
+theorem Bindings.Passes.toSubstOffset {σ : Bindings Sig} (h : σ.Passes P) (off : Nat) :
+    SubstPasses P (σ.toSubstOffset off) := by
+  intro m
+  unfold Bindings.toSubstOffset
+  cases hv : σ.lookup m with
+  | none => rfl
+  | some v => exact h.lookup hv
+
+theorem Bindings.Passes.bind {σ σ' : Bindings Sig} {p : TermMetaId} {q : Sig.GTermPattern}
+    (hσ : σ.Passes P) (hq : q.passes P = true) (h : σ.bind p q = some σ') : σ'.Passes P := by
+  unfold Bindings.bind at h
+  split at h
+  · split at h
+    · cases h; exact hσ
+    · cases h
+  · cases h; exact List.forall_mem_cons.mpr ⟨hq, hσ⟩
+
+mutual
+
+/-- **A match against a pattern that passes the test binds patterns that pass it**, beyond those
+the bindings it extends bind: it binds a metavariable to a part of the pattern it matches. -/
+theorem matchTermPat_passes : ∀ {s q : Sig.GTermPattern} {σ σ' : Bindings Sig},
+    matchTermPat s q σ = some σ' → q.passes P = true → σ.Passes P → σ'.Passes P
+  | .metaVar p, q, σ, σ', h, hq, hσ => by
+      simp only [matchTermPat] at h
+      exact hσ.bind hq h
+  | .fresh _, .fresh _, σ, σ', h, _, hσ | .const _, .const _, σ, σ', h, _, hσ => by
+      simp only [matchTermPat] at h
+      split at h
+      · cases h; exact hσ
+      · cases h
+  | .func f xs, .func g ys, σ, σ', h, hq, hσ => by
+      simp only [matchTermPat] at h
+      split at h
+      · exact matchTermPatList_passes h (GTermPattern.args_passes hq) hσ
+      · cases h
+  | .fresh _, .metaVar _, _, _, h, _, _ | .fresh _, .const _, _, _, h, _, _
+  | .fresh _, .func _ _, _, _, h, _, _ | .const _, .metaVar _, _, _, h, _, _
+  | .const _, .fresh _, _, _, h, _, _ | .const _, .func _ _, _, _, h, _, _
+  | .func _ _, .metaVar _, _, _, h, _, _ | .func _ _, .fresh _, _, _, h, _, _
+  | .func _ _, .const _, _, _, h, _, _ => by
+      simp [matchTermPat] at h
+
+/-- `matchTermPat_passes`, argument by argument. -/
+theorem matchTermPatList_passes : ∀ {xs ys : List Sig.GTermPattern} {σ σ' : Bindings Sig},
+    matchTermPatList xs ys σ = some σ' → (∀ y ∈ ys, y.passes P = true) → σ.Passes P →
+      σ'.Passes P
+  | [], [], σ, σ', h, _, hσ => by
+      simp only [matchTermPatList, Option.some.injEq] at h; exact h ▸ hσ
+  | x :: xs, y :: ys, σ, σ', h, hy, hσ => by
+      simp only [matchTermPatList] at h
+      obtain ⟨σ₁, h₁, h₂⟩ := Option.bind_eq_some_iff.mp h
+      exact matchTermPatList_passes h₂ (fun z hz => hy z (List.mem_cons_of_mem _ hz))
+        (matchTermPat_passes h₁ (hy y List.mem_cons_self) hσ)
+  | [], _ :: _, _, _, h, _, _ | _ :: _, [], _, _, h, _, _ => by simp [matchTermPatList] at h
+
+end
+
+theorem matchActionPat_passes {A₀ A : GActionPattern Sig} {σ σ' : Bindings Sig}
+    (h : matchActionPat A₀ A σ = some σ') (hA : A.passes P = true) (hσ : σ.Passes P) :
+    σ'.Passes P := by
+  cases A₀ <;> cases A <;> simp only [matchActionPat] at h <;>
+    first
+      | exact matchTermPat_passes h hA hσ
+      | (split at h
+         · simp only [GActionPattern.passes_ProtoAction, Bool.and_eq_true,
+             List.all_eq_true] at hA
+           exact matchTermPatList_passes h hA.2 hσ
+         · cases h)
+      | cases h
+
+theorem matchFactPat_passes {F₀ F : GFactPattern Sig} {σ σ' : Bindings Sig}
+    (h : matchFactPat F₀ F σ = some σ') (hF : F.passes P = true) (hσ : σ.Passes P) :
+    σ'.Passes P := by
+  cases F₀ <;> cases F <;> simp only [matchFactPat] at h <;>
+    first
+      | exact matchTermPat_passes h hF hσ
+      | (split at h
+         · simp only [GFactPattern.passes_ProtoFact, Bool.and_eq_true,
+             List.all_eq_true] at hF
+           exact matchTermPatList_passes h hF.2 hσ
+         · cases h)
+      | cases h
+
+end Tamalean.Core
+
+namespace Tamalean.Core.Refutation.Checker
+
+open Tamalean.Core
+
+variable {Sig : GProtocolSignature} {P : ShapeTest Sig}
+
+/-! ## Rules and nodes -/
+
+theorem GProtocolRule.passes_iff {rule : GProtocolRule Sig} :
+    rule.passes P = true ↔
+      (∀ F ∈ rule.premises, F.passes P = true) ∧ (∀ A ∈ rule.actions, A.passes P = true) ∧
+        (∀ F ∈ rule.conclusions, F.passes P = true) ∧
+        ∀ c ∈ rule.sideConditions, c.passes P = true := by
+  simp only [Tamalean.Core.GProtocolRule.passes, Bool.and_eq_true, List.all_eq_true, and_assoc]
+
+theorem fr_passes : (AttackerRules.fr Sig).rule.passes P = true := rfl
+theorem isend_passes : (AttackerRules.isend Sig).rule.passes P = true := rfl
+theorem irecv_passes : (AttackerRules.irecv Sig).rule.passes P = true := rfl
+theorem coerce_passes : (AttackerRules.coerce Sig).rule.passes P = true := rfl
+
+theorem Node.passes_iff {n : Node Sig} :
+    n.passes P = true ↔ n.rule.rule.passes P = true ∧ ∀ p ∈ n.inst, p.passes P = true := by
+  simp only [Node.passes, Bool.and_eq_true, List.all_eq_true]
+
+theorem Node.σ_passes {n : Node Sig} (h : n.passes P = true) : SubstPasses P n.σ := by
+  intro m
+  unfold Node.σ
+  rw [List.getD_eq_getElem?_getD]
+  cases hm : n.inst[m.val]? with
+  | none => rfl
+  | some p => exact (Node.passes_iff.mp h).2 p (List.mem_of_getElem? hm)
+
+theorem Node.premise_passes {n : Node Sig} (h : n.passes P = true) {F : GFactPattern Sig}
+    (hF : F ∈ n.premises) : F.passes P = true := by
+  obtain ⟨F₀, hF₀, rfl⟩ := List.mem_map.mp hF
+  exact GFactPattern.passes_subst (Node.σ_passes h) F₀
+    ((GProtocolRule.passes_iff.mp (Node.passes_iff.mp h).1).1 F₀ hF₀)
+
+theorem Node.action_passes {n : Node Sig} (h : n.passes P = true) {A : GActionPattern Sig}
+    (hA : A ∈ n.actions) : A.passes P = true := by
+  obtain ⟨A₀, hA₀, rfl⟩ := List.mem_map.mp hA
+  exact GActionPattern.passes_subst (Node.σ_passes h) A₀
+    ((GProtocolRule.passes_iff.mp (Node.passes_iff.mp h).1).2.1 A₀ hA₀)
+
+theorem Node.conclusion_passes {n : Node Sig} (h : n.passes P = true) {F : GFactPattern Sig}
+    (hF : F ∈ n.conclusions) : F.passes P = true := by
+  obtain ⟨F₀, hF₀, rfl⟩ := List.mem_map.mp hF
+  exact GFactPattern.passes_subst (Node.σ_passes h) F₀
+    ((GProtocolRule.passes_iff.mp (Node.passes_iff.mp h).1).2.2.1 F₀ hF₀)
+
+theorem Node.side_passes {n : Node Sig} (h : n.passes P = true)
+    {c : GTermCondition Sig.toGTermSignature} (hc : c ∈ n.sides) : c.passes P = true := by
+  obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+  exact GTermCondition.passes_subst (Node.σ_passes h) c₀
+    ((GProtocolRule.passes_iff.mp (Node.passes_iff.mp h).1).2.2.2 c₀ hc₀)
+
+theorem Node.premise?_passes {n : Node Sig} (h : n.passes P = true) {l : Nat}
+    {F : GFactPattern Sig} (hF : n.premise? l = some F) : F.passes P = true := by
+  unfold Node.premise? at hF
+  obtain ⟨F₀, hF₀, rfl⟩ := Option.map_eq_some_iff.mp hF
+  exact Node.premise_passes h (List.mem_map_of_mem (List.mem_of_getElem? hF₀))
+
+theorem Node.conclusion?_passes {n : Node Sig} (h : n.passes P = true) {k : Nat}
+    {F : GFactPattern Sig} (hF : n.conclusion? k = some F) : F.passes P = true := by
+  unfold Node.conclusion? at hF
+  obtain ⟨F₀, hF₀, rfl⟩ := Option.map_eq_some_iff.mp hF
+  exact Node.conclusion_passes h (List.mem_map_of_mem (List.mem_of_getElem? hF₀))
+
+/-- **An instance of a rule that passes the test passes it** where the values do. -/
+theorem Node.passes_ofSubst {lr : GLawfulProtocolRule Sig} {θ : TermMetaId → Sig.GTermPattern}
+    (hlr : lr.rule.passes P = true) (hθ : SubstPasses P θ) :
+    (Node.ofSubst lr θ).passes P = true := by
+  refine Node.passes_iff.mpr ⟨hlr, fun p hp => ?_⟩
+  obtain ⟨k, -, rfl⟩ := List.mem_map.mp hp
+  exact hθ _
+
+theorem Node.passes_subst {n : Node Sig} {θ : TermMetaId → Sig.GTermPattern}
+    (hn : n.passes P = true) (hθ : SubstPasses P θ) : (n.subst θ).passes P = true := by
+  refine Node.passes_iff.mpr ⟨(Node.passes_iff.mp hn).1, fun p hp => ?_⟩
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  exact GTermPattern.passes_subst hθ q ((Node.passes_iff.mp hn).2 q hq)
+
+theorem Node.passes_replaceP {n : Node Sig} {p q : Sig.GTermPattern}
+    (hn : n.passes P = true) (h : p.passes P = true → q.passes P = true) :
+    (n.replaceP p q).passes P = true := by
+  refine Node.passes_iff.mpr ⟨(Node.passes_iff.mp hn).1, fun r hr => ?_⟩
+  obtain ⟨r₀, hr₀, rfl⟩ := List.mem_map.mp hr
+  exact GTermPattern.passes_replaceP h r₀ ((Node.passes_iff.mp hn).2 r₀ hr₀)
+
+/-! ## Constraints and contexts -/
+
+theorem Constraint.passes_eqTerm {a b : Sig.GTermPattern} :
+    (Constraint.eqTerm a b).passes P = (a.passes P && b.passes P) := rfl
+
+@[simp] theorem Constraint.passes_ltIdx (s t : TimeMetaId) :
+    (Constraint.ltIdx s t : Constraint Sig).passes P = true := rfl
+
+@[simp] theorem Constraint.passes_eqIdx (s t : TimeMetaId) :
+    (Constraint.eqIdx s t : Constraint Sig).passes P = true := by
+  unfold Constraint.eqIdx
+  split <;> rfl
+
+@[simp] theorem Constraint.passes_observed (A : GActionPattern Sig) (s : TimeMetaId) :
+    (Constraint.observed A s).passes P = A.passes P := rfl
+
+@[simp] theorem passes_nil : Passes P ([] : Ctx Sig) := nofun
+
+@[simp] theorem passes_cons {c : Constraint Sig} {X : Ctx Sig} :
+    Passes P (c :: X) ↔ c.passes P = true ∧ Passes P X :=
+  List.forall_mem_cons
+
+@[simp] theorem passes_append {X Y : Ctx Sig} : Passes P (X ++ Y) ↔ Passes P X ∧ Passes P Y :=
+  List.forall_mem_append
+
+theorem passes_map {α : Type} {f : α → Constraint Sig} {L : List α}
+    (h : ∀ a ∈ L, (f a).passes P = true) : Passes P (L.map f) :=
+  List.forall_mem_map.mpr h
+
+theorem Passes.filter {X : Ctx Sig} (p : Constraint Sig → Bool) (h : Passes P X) :
+    Passes P (X.filter p) :=
+  fun c hc => h c (List.mem_of_mem_filter hc)
+
+theorem passes_filterMap {α : Type} {f : α → Option (Constraint Sig)} {L : List α}
+    (h : ∀ a ∈ L, ∀ c, f a = some c → c.passes P = true) : Passes P (L.filterMap f) := by
+  intro c hc
+  obtain ⟨a, ha, hac⟩ := List.mem_filterMap.mp hc
+  exact h a ha c hac
+
+theorem passes_flatMap {α : Type} {f : α → Ctx Sig} {L : List α}
+    (h : ∀ a ∈ L, Passes P (f a)) : Passes P (L.flatMap f) := by
+  intro c hc
+  obtain ⟨a, ha, hc⟩ := List.mem_flatMap.mp hc
+  exact h a ha c hc
+
+theorem passes_eqTerms {eqs : List (Sig.GTermPattern × Sig.GTermPattern)}
+    (h : ∀ e ∈ eqs, e.1.passes P = true ∧ e.2.passes P = true) :
+    Passes P (eqs.map fun e => Constraint.eqTerm e.1 e.2) :=
+  passes_map fun e he => by
+    simp only [Constraint.passes_eqTerm, Bool.and_eq_true]
+    exact h e he
+
+/-- **The loose record of a node passes the test** where the node does. -/
+theorem Node.record_passes {n : Node Sig} (hn : n.passes P = true) (s : TimeMetaId) :
+    Passes P (n.record s) := by
+  intro c hc
+  simp only [Node.record, List.mem_cons, List.mem_append, List.mem_flatMap, List.mem_map] at hc
+  rcases hc with rfl | ⟨F, hF, hc⟩ | ⟨F, hF, rfl⟩
+  · exact (Node.passes_iff.mp hn).1
+  · have hFc := Node.premise_passes hn hF
+    cases F <;> simp only [Node.recordPremise, List.mem_cons, List.not_mem_nil, or_false] at hc <;>
+      rcases hc with rfl | rfl <;> exact hFc
+  · unfold Node.recordedConclusions at hF
+    split at hF
+    · cases hF
+    · exact Node.conclusion_passes hn hF
+
+/-- **The expansion of a context that passes the test passes it**: a node's record does where the
+node does (`Node.record_passes`). -/
+theorem Passes.expand {ctx : Ctx Sig} (h : Passes P ctx) : Passes P ctx.expand := by
+  intro c hc
+  rcases Ctx.mem_expand hc with hc | ⟨s, n, hn, hc⟩ | ⟨s, k, t, l, -, rfl⟩
+  · exact h c hc
+  · exact Node.record_passes (h _ hn) s c hc
+  · rfl
+
+theorem Passes.sourceView {ctx : Ctx Sig} (h : Passes P ctx) : Passes P ctx.sourceView := by
+  unfold Ctx.sourceView
+  split
+  · exact passes_append.mpr ⟨h.expand, h.filter _⟩
+  · exact h
+
+theorem Constraint.passes_substitute (T : GTheory Sig) {x : TermMetaId} {t : Sig.GTermPattern}
+    (ht : t.passes P = true) :
+    ∀ c : Constraint Sig, c.passes P = true → (c.substitute T x t).passes P = true := by
+  have hθ : SubstPasses P (substAt x t) := fun m => by
+    unfold substAt; split
+    · exact ht
+    · rfl
+  intro c hc
+  cases c with
+  | formula φ =>
+      simp only [Constraint.substitute, Constraint.passes, substFormula]
+      split
+      · exact hc
+      · split
+        · exact NNFFormula.passes_subst φ id hθ hc
+        · exact hc
+  | frPremise n s => exact GTermPattern.passes_subst hθ n hc
+  | factInState F s | premiseAt F s | conclusionAt F s => exact GFactPattern.passes_subst hθ F hc
+  | termCondition c => exact GTermCondition.passes_subst hθ c hc
+  | ruleAt r s => exact hc
+  | node s n => exact Node.passes_subst hc hθ
+  | edge => exact hc
+  | chain => exact hc
+  | irreducible p | irreducibleAC p =>
+      simp only [Constraint.substitute]
+      split
+      · exact GTermPattern.passes_subst hθ p hc
+      · exact hc
+
+theorem replaceFormula_passes {p q : Sig.GTermPattern}
+    (h : p.passes P = true → q.passes P = true) :
+    ∀ φ : NNFFormula Sig, φ.passes P = true → (replaceFormula p q φ).passes P = true
+  | .tt, _ | .ff, _ | .atom _ (.tLt _ _), _ | .atom _ (.tEq _ _), _ => rfl
+  | .atom b (.action A i), hφ => GActionPattern.passes_replaceP h A hφ
+  | .atom b (.mEq l r), hφ => by
+      simp only [replaceFormula, NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
+        Bool.and_eq_true] at hφ ⊢
+      exact ⟨GTermPattern.passes_replaceP h l hφ.1, GTermPattern.passes_replaceP h r hφ.2⟩
+  | .and l r, hφ | .or l r, hφ => by
+      simp only [replaceFormula, NNFFormula.passes, Bool.and_eq_true] at hφ ⊢
+      exact ⟨replaceFormula_passes h l hφ.1, replaceFormula_passes h r hφ.2⟩
+  | .allM s x b, hφ | .exM s x b, hφ | .allT _ b, hφ | .exT _ b, hφ =>
+      replaceFormula_passes h b hφ
+
+theorem Constraint.passes_replaceP {p q : Sig.GTermPattern}
+    (h : p.passes P = true → q.passes P = true) :
+    ∀ c : Constraint Sig, c.passes P = true → (c.replaceP p q).passes P = true := by
+  intro c hc
+  cases c with
+  | formula φ => exact replaceFormula_passes h φ hc
+  | frPremise n s => exact GTermPattern.passes_replaceP h n hc
+  | factInState F s | premiseAt F s | conclusionAt F s => exact GFactPattern.passes_replaceP h F hc
+  | termCondition c => cases c <;> exact GTermPattern.passes_replaceP h _ hc
+  | ruleAt r s => exact hc
+  | node s n => exact Node.passes_replaceP hc h
+  | edge => exact hc
+  | chain => exact hc
+  | irreducible p₀ | irreducibleAC p₀ => exact hc
+
+/-- **A pattern that fails the test occurs in no formula that passes it.** -/
+theorem replaceFormula_of_passes {p q : Sig.GTermPattern} (hp : p.passes P = false) :
+    ∀ φ : NNFFormula Sig, φ.passes P = true → replaceFormula p q φ = φ
+  | .tt, _ | .ff, _ | .atom _ (.tLt _ _), _ | .atom _ (.tEq _ _), _ => rfl
+  | .atom b (.action A i), h => by
+      simp only [replaceFormula, GActionPattern.replaceP_of_passes hp A h]
+  | .atom b (.mEq l r), h => by
+      simp only [NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
+        Bool.and_eq_true] at h
+      simp only [replaceFormula, GTermPattern.replaceP_of_passes hp l h.1,
+        GTermPattern.replaceP_of_passes hp r h.2]
+  | .and l r, h | .or l r, h => by
+      simp only [NNFFormula.passes, Bool.and_eq_true] at h
+      simp only [replaceFormula, replaceFormula_of_passes hp l h.1,
+        replaceFormula_of_passes hp r h.2]
+  | .allM _ _ b, h | .exM _ _ b, h | .allT _ b, h | .exT _ b, h => by
+      simp only [replaceFormula, replaceFormula_of_passes hp b h]
+
+theorem Constraint.passes_rename {σ : TermMetaId → Sig.GTermPattern} (hσ : SubstPasses P σ)
+    (ρ : TimeMetaId → TimeMetaId) :
+    ∀ c : Constraint Sig, c.passes P = true → (c.rename σ ρ).passes P = true := by
+  intro c hc
+  cases c with
+  | formula φ => exact NNFFormula.passes_subst φ ρ hσ hc
+  | frPremise n s => exact GTermPattern.passes_subst hσ n hc
+  | factInState F s | premiseAt F s | conclusionAt F s => exact GFactPattern.passes_subst hσ F hc
+  | termCondition c => exact GTermCondition.passes_subst hσ c hc
+  | ruleAt r s => exact hc
+  | node s n =>
+      exact Node.passes_ofSubst (Node.passes_iff.mp hc).1 fun m =>
+        GTermPattern.passes_subst hσ _ (Node.σ_passes hc m)
+  | edge => exact hc
+  | chain => exact hc
+  | irreducible p | irreducibleAC p => exact GTermPattern.passes_subst hσ p hc
+
+theorem Passes.observed {X : Ctx Sig} (h : Passes P X) {A : GActionPattern Sig} {s : TimeMetaId}
+    (hm : Constraint.observed A s ∈ X) : A.passes P = true :=
+  h _ hm
+
+end Tamalean.Core.Refutation.Checker
+
+namespace Tamalean.Core.Refutation.Search
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+
+variable {Sig : GProtocolSignature} {P : ShapeTest Sig}
+
+/-! ## The definitions of a context -/
+
+/-- **Every definition defines its metavariable as a pattern that passes the test.** -/
+def DefsPasses (P : ShapeTest Sig) (defs : List (TermMetaId × Sig.GTermPattern)) : Prop :=
+  ∀ d ∈ defs, d.2.passes P = true
+
+theorem alignArgwise_passes (argwise : Sig.FunSym → Bool) :
+    ∀ (n : Nat) (l r : Sig.GTermPattern), l.passes P = true → r.passes P = true →
+      ∀ e ∈ alignArgwise argwise n l r, e.1.passes P = true ∧ e.2.passes P = true
+  | 0, l, r, hl, hr, e, he => by
+      simp only [alignArgwise, List.mem_singleton] at he
+      subst he; exact ⟨hl, hr⟩
+  | n + 1, l, r, hl, hr, e, he => by
+      simp only [alignArgwise, List.mem_cons] at he
+      rcases he with rfl | he
+      · exact ⟨hl, hr⟩
+      · cases l with
+        | func f as =>
+            cases r with
+            | func g bs =>
+                simp only at he
+                split at he
+                · obtain ⟨p, hp, he⟩ := List.mem_flatMap.mp he
+                  exact alignArgwise_passes argwise n p.1 p.2
+                    (GTermPattern.args_passes hl _ (List.of_mem_zip hp).1)
+                    (GTermPattern.args_passes hr _ (List.of_mem_zip hp).2) e he
+                · cases he
+            | metaVar _ | fresh _ | const _ => cases he
+        | metaVar _ | fresh _ | const _ => cases he
+
+theorem ctxEqPairs_passes (T : GTheory Sig) {ctx : Ctx Sig} (h : Passes P ctx) :
+    ∀ e ∈ ctxEqPairs T ctx, e.1.passes P = true ∧ e.2.passes P = true := by
+  intro e he
+  obtain ⟨c, hc, he⟩ := List.mem_flatMap.mp he
+  have hco := h c hc
+  split at he
+  · rename_i a b
+    simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
+      Bool.and_eq_true] at hco
+    exact alignArgwise_passes T.argwise _ a b hco.1 hco.2 e he
+  · cases he
+
+theorem DefsPasses.defsSubst {defs : List (TermMetaId × Sig.GTermPattern)}
+    (h : DefsPasses P defs) : SubstPasses P (defsSubst defs) := by
+  intro m
+  unfold Checker.defsSubst
+  split
+  · rename_i d hd
+    exact h d (List.mem_of_find?_eq_some hd)
+  · rfl
+
+theorem DefsPasses.resolveN {defs : List (TermMetaId × Sig.GTermPattern)}
+    (h : DefsPasses P defs) :
+    ∀ (n : Nat) (p : Sig.GTermPattern), p.passes P = true → (resolveN defs n p).passes P = true
+  | 0, p, hp => hp
+  | n + 1, p, hp => by
+      simp only [Checker.resolveN]
+      split
+      · exact hp
+      · exact h.resolveN n _ (GTermPattern.passes_subst h.defsSubst p hp)
+
+/-- **A pattern whose resolution passes the test passes it**: resolving only replaces
+metavariables. -/
+theorem passes_of_resolveN (defs : List (TermMetaId × Sig.GTermPattern)) :
+    ∀ (n : Nat) (p : Sig.GTermPattern), (resolveN defs n p).passes P = true → p.passes P = true
+  | 0, _, hp => hp
+  | n + 1, p, hp => by
+      simp only [Checker.resolveN] at hp
+      split at hp
+      · exact hp
+      · exact (GTermPattern.passes_of_subst p (passes_of_resolveN defs n _ hp)).1
+
+theorem orientWith_passes {defs : List (TermMetaId × Sig.GTermPattern)}
+    {e : Sig.GTermPattern × Sig.GTermPattern} {d : TermMetaId × Sig.GTermPattern}
+    (hd : orientWith defs e = some d) (he : e.1.passes P = true ∧ e.2.passes P = true) :
+    d.2.passes P = true := by
+  obtain ⟨l, r⟩ := e
+  cases l <;> cases r <;>
+    simp only [orientWith] at hd
+  all_goals first
+    | (split_ifs at hd <;> (cases hd; rfl))
+    | (cases hd; exact he.2)
+    | (cases hd; exact he.1)
+    | cases hd
+
+theorem addDef_passes {defs : List (TermMetaId × Sig.GTermPattern)} (h : DefsPasses P defs)
+    {e : Sig.GTermPattern × Sig.GTermPattern} (he : e.1.passes P = true ∧ e.2.passes P = true) :
+    DefsPasses P (addDef defs e) := by
+  unfold addDef
+  split
+  · exact h
+  · rename_i d hd
+    split
+    · exact h
+    · exact List.forall_mem_cons.mpr ⟨orientWith_passes hd he, h⟩
+
+/-- **The definitions of a context that passes the test define patterns that pass it.** -/
+theorem ctxDefs_passes (T : GTheory Sig) {ctx : Ctx Sig} (h : Passes P ctx) :
+    DefsPasses P (ctxDefs T ctx) := by
+  unfold ctxDefs
+  have hp := ctxEqPairs_passes T h
+  generalize ctxEqPairs T ctx = ps at hp
+  have : ∀ e ∈ ps.reverse, e.1.passes P = true ∧ e.2.passes P = true :=
+    fun e he => hp e (List.mem_reverse.mp he)
+  generalize ps.reverse = qs at this
+  suffices ∀ (acc : List (TermMetaId × Sig.GTermPattern)), DefsPasses P acc →
+      DefsPasses P (qs.foldl addDef acc) from this [] nofun
+  induction qs with
+  | nil => exact fun _ h => h
+  | cons e es ih =>
+      intro acc hacc
+      exact ih (fun e' he' => this e' (List.mem_cons_of_mem _ he'))
+        _ (addDef_passes hacc (this e List.mem_cons_self))
+
+/-- The resolution of a pattern that passes the test, in a context that passes it, passes it. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Passes.resolveN (T : GTheory Sig) {ctx : Ctx Sig}
+    (h : Passes P ctx) (n : Nat) {p : Sig.GTermPattern} (hp : p.passes P = true) :
+    (Checker.resolveN (ctxDefs T ctx) n p).passes P = true :=
+  (ctxDefs_passes T h).resolveN n p hp
+
+theorem _root_.Tamalean.Core.Refutation.Checker.Passes.afterDefs (T : GTheory Sig) {ctx : Ctx Sig} (h : Passes P ctx)
+    {p : Sig.GTermPattern} (hp : p.passes P = true) : (afterDefs T ctx p).passes P = true :=
+  h.resolveN T _ hp
+
+/-! ## Unification -/
+
+/-- **What a unification has found passes the test**: the patterns it binds, and both sides of
+each equation it kept. -/
+def UnifiedPasses (P : ShapeTest Sig) (u : Unified Sig) : Prop :=
+  u.1.Passes P ∧ ∀ e ∈ u.2, e.1.passes P = true ∧ e.2.passes P = true
+
+theorem UnifiedPasses.nil : UnifiedPasses P ([], []) := ⟨nofun, nofun⟩
+
+theorem UnifiedPasses.keep {u : Unified Sig} (hu : UnifiedPasses P u) {l r : Sig.GTermPattern}
+    (hl : l.passes P = true) (hr : r.passes P = true) : UnifiedPasses P (u.1, (l, r) :: u.2) :=
+  ⟨hu.1, List.forall_mem_cons.mpr ⟨⟨hl, hr⟩, hu.2⟩⟩
+
+mutual
+
+/-- **Unifying two patterns that pass the test finds patterns that pass it**: it binds a
+parameter to a part of the goal, and keeps an equation of a part of the rule's pattern with a
+part of the goal. -/
+theorem unifyTerm_passes (T : GTheory Sig) (sorted : List TermMetaId) :
+    ∀ (p q : Sig.GTermPattern) (u u' : Unified Sig), unifyTerm T sorted p q u = some u' →
+      p.passes P = true → q.passes P = true → UnifiedPasses P u → UnifiedPasses P u'
+  | .metaVar x, q, u, u', h, hp, hq, hu => by
+      simp only [unifyTerm] at h
+      split at h
+      · split at h
+        · cases h; exact hu.keep hp hq
+        · cases h; exact ⟨List.forall_mem_cons.mpr ⟨hq, hu.1⟩, hu.2⟩
+      · split at h
+        · cases h; exact hu
+        · split at h
+          · cases h
+          · cases h; exact hu.keep hp hq
+  | .fresh _, .fresh _, u, u', h, hp, hq, hu | .const _, .const _, u, u', h, hp, hq, hu => by
+      simp only [unifyTerm] at h
+      split at h
+      · cases h; exact hu
+      · cases h; exact hu.keep hp hq
+  | .fresh _, .metaVar _, u, u', h, hp, hq, hu | .fresh _, .const _, u, u', h, hp, hq, hu
+  | .fresh _, .func _ _, u, u', h, hp, hq, hu | .const _, .metaVar _, u, u', h, hp, hq, hu
+  | .const _, .fresh _, u, u', h, hp, hq, hu | .const _, .func _ _, u, u', h, hp, hq, hu
+  | .func _ _, .metaVar _, u, u', h, hp, hq, hu | .func _ _, .fresh _, u, u', h, hp, hq, hu
+  | .func _ _, .const _, u, u', h, hp, hq, hu => by
+      simp only [unifyTerm] at h; cases h; exact hu.keep hp hq
+  | .func f xs, .func g ys, u, u', h, hp, hq, hu => by
+      simp only [unifyTerm] at h
+      split at h
+      · exact unifyTermList_passes T sorted xs ys u u' h (GTermPattern.args_passes hp)
+          (GTermPattern.args_passes hq) hu
+      · cases h; exact hu.keep hp hq
+
+/-- `unifyTerm_passes`, argument by argument. -/
+theorem unifyTermList_passes (T : GTheory Sig) (sorted : List TermMetaId) :
+    ∀ (xs ys : List Sig.GTermPattern) (u u' : Unified Sig),
+      unifyTermList T sorted xs ys u = some u' →
+      (∀ x ∈ xs, x.passes P = true) → (∀ y ∈ ys, y.passes P = true) →
+      UnifiedPasses P u → UnifiedPasses P u'
+  | [], [], u, u', h, _, _, hu => by
+      simp only [unifyTermList, Option.some.injEq] at h; exact h ▸ hu
+  | x :: xs, y :: ys, u, u', h, hx, hy, hu => by
+      simp only [unifyTermList] at h
+      obtain ⟨u₁, h₁, h₂⟩ := Option.bind_eq_some_iff.mp h
+      exact unifyTermList_passes T sorted xs ys u₁ u' h₂
+        (fun z hz => hx z (List.mem_cons_of_mem _ hz)) (fun z hz => hy z (List.mem_cons_of_mem _ hz))
+        (unifyTerm_passes T sorted x y u u₁ h₁ (hx x List.mem_cons_self)
+          (hy y List.mem_cons_self) hu)
+  | [], _ :: _, _, _, h, _, _, _ => by simp [unifyTermList] at h
+  | _ :: _, [], _, _, h, _, _, _ => by simp [unifyTermList] at h
+
+end
+
+theorem unifyFact_passes (T : GTheory Sig) (sorted : List TermMetaId) {F G : GFactPattern Sig}
+    {u : Unified Sig} (h : unifyFact T sorted F G = some u) (hF : F.passes P = true)
+    (hG : G.passes P = true) : UnifiedPasses P u := by
+  cases F <;> cases G <;> simp only [unifyFact] at h <;>
+    first
+      | exact unifyTerm_passes T sorted _ _ _ _ h hF hG .nil
+      | (split at h
+         · simp only [GFactPattern.passes_ProtoFact, Bool.and_eq_true, List.all_eq_true] at hF hG
+           exact unifyTermList_passes T sorted _ _ _ _ h hF.2 hG.2 .nil
+         · cases h)
+      | cases h
+
+theorem unifyAction_passes (T : GTheory Sig) (sorted : List TermMetaId)
+    {A B : GActionPattern Sig} {u : Unified Sig} (h : unifyAction T sorted A B = some u)
+    (hA : A.passes P = true) (hB : B.passes P = true) : UnifiedPasses P u := by
+  cases A <;> cases B <;> simp only [unifyAction] at h <;>
+    first
+      | exact unifyTerm_passes T sorted _ _ _ _ h hA hB .nil
+      | (split at h
+         · simp only [GActionPattern.passes_ProtoAction, Bool.and_eq_true,
+             List.all_eq_true] at hA hB
+           exact unifyTermList_passes T sorted _ _ _ _ h hA.2 hB.2 .nil
+         · cases h)
+      | cases h
+
+theorem Unified.equations_passes {u : Unified Sig} (hu : UnifiedPasses P u) (off : Nat) :
+    Passes P (u.equations off) := by
+  refine passes_filterMap fun e he c hc => ?_
+  have he' := hu.2 e (List.mem_reverse.mp he)
+  dsimp only at hc
+  split at hc
+  · cases hc
+  · cases hc
+    simp only [Constraint.passes_eqTerm, Bool.and_eq_true]
+    exact ⟨GTermPattern.passes_subst (hu.1.toSubstOffset off) _ he'.1, he'.2⟩
+
+/-! ## The steps a reduction adds -/
+
+theorem matchedRuleBody_passes {lr : GLawfulProtocolRule Sig} {σ : Bindings Sig}
+    (hlr : lr.rule.passes P = true) (hσ : σ.Passes P) (off : Nat) (p : TimeMetaId) :
+    Passes P (matchedRuleBody lr σ off p) := by
+  have hθ := hσ.toSubstOffset off
+  have hr := GProtocolRule.passes_iff.mp hlr
+  refine passes_cons.mpr ⟨Node.passes_ofSubst hlr hθ,
+    passes_append.mpr ⟨passes_map fun c hc => ?_, passes_map fun A hA => ?_⟩⟩
+  · exact GTermCondition.passes_subst hθ c (hr.2.2.2 c hc)
+  · exact GActionPattern.passes_subst hθ A (hr.2.1 A hA)
+
+theorem unifiedRuleBody_passes {lr : GLawfulProtocolRule Sig} {u : Unified Sig}
+    (hlr : lr.rule.passes P = true) (hu : UnifiedPasses P u) (off : Nat) (p : TimeMetaId) :
+    Passes P (unifiedRuleBody lr u off p) :=
+  passes_append.mpr ⟨matchedRuleBody_passes hlr hu.1 off p, Unified.equations_passes hu off⟩
+
+theorem nodeBody_passes {n : Node Sig} (hn : n.passes P = true) (p : TimeMetaId) :
+    Passes P (nodeBody n p) :=
+  passes_cons.mpr ⟨hn, passes_append.mpr
+    ⟨passes_map fun _ hc => Node.side_passes hn hc, passes_map fun _ hA => Node.action_passes hn hA⟩⟩
+
+theorem exploitPremises_passes (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {n : Node Sig} (hn : n.passes P = true) (s : TimeMetaId) (base : Nat) :
+    Passes P (exploitPremises registry n s base) := by
+  refine passes_flatMap fun ⟨F, l⟩ hF => ?_
+  have hFc := Node.premise_passes hn (List.fst_mem_of_mem_zipIdx hF)
+  have hone : ∀ (R : GLawfulProtocolRule Sig) (t : Sig.GTermPattern),
+      R.rule.passes P = true → t.passes P = true → (Node.mk R [t]).passes P = true :=
+    fun R t hR ht => Node.passes_iff.mpr ⟨hR, by simp [ht]⟩
+  cases F with
+  | KU t =>
+      simp only [exploitAt]
+      split
+      · exact passes_cons.mpr ⟨hFc, passes_cons.mpr ⟨rfl, passes_nil⟩⟩
+      · exact passes_nil
+  | In t =>
+      simp only [exploitAt]
+      split
+      · refine passes_append.mpr ⟨nodeBody_passes (hone _ t isend_passes hFc) _, ?_⟩
+        simp only [passes_cons, passes_nil, and_true]
+        exact ⟨rfl, hFc, rfl⟩
+      · exact passes_nil
+  | Fr t =>
+      simp only [exploitAt]
+      split
+      · exact passes_append.mpr ⟨nodeBody_passes (hone _ t fr_passes hFc) _,
+          by simp only [passes_cons, passes_nil, and_true]; rfl⟩
+      · exact passes_nil
+  | _ => simp [exploitAt]
+
+theorem withExploit_passes (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {body : Ctx Sig} (h : Passes P body) (base : Nat) :
+    Passes P (withExploit registry body base) := by
+  unfold withExploit
+  split
+  · rename_i s n rest
+    exact passes_append.mpr ⟨h, exploitPremises_passes registry (passes_cons.mp h).1 s base⟩
+  · exact h
+
+theorem stepRecord_passes {lr : GLawfulProtocolRule Sig} {σ : TermMetaId → Sig.GTermPattern}
+    (hlr : lr.rule.passes P = true) (hσ : SubstPasses P σ) (d : TimeMetaId) :
+    Passes P (stepRecord lr σ d) := by
+  have hn := Node.passes_ofSubst hlr hσ
+  exact passes_cons.mpr ⟨hn, passes_map fun F hF => Node.conclusion_passes hn hF⟩
+
+/-! ## What a reduction reads off the context -/
+
+theorem actionArgEquations_passes {A B : GActionPattern Sig}
+    {eqs : List (Sig.GTermPattern × Sig.GTermPattern)} (h : actionArgEquations A B = some eqs)
+    (hA : A.passes P = true) (hB : B.passes P = true) :
+    ∀ e ∈ eqs, e.1.passes P = true ∧ e.2.passes P = true := by
+  cases A <;> cases B <;> simp only [actionArgEquations] at h <;>
+    first
+      | (cases h; intro e he
+         simp only [List.mem_singleton] at he
+         subst he; exact ⟨hA, hB⟩)
+      | (split at h
+         · cases h; intro e he
+           simp only [GActionPattern.passes_ProtoAction, Bool.and_eq_true,
+             List.all_eq_true] at hA hB
+           exact ⟨hA.2 _ (List.of_mem_zip he).1, hB.2 _ (List.of_mem_zip he).2⟩
+         · cases h)
+      | cases h
+
+theorem conjSignedAtoms_passes :
+    ∀ {φ : NNFFormula Sig} {atoms : List (Bool × FormulaAtom Sig)},
+      conjSignedAtoms φ = some atoms → φ.passes P = true →
+        ∀ sa ∈ atoms, sa.2.toTrace.passes P = true
+  | .atom b a, atoms, h, hφ, sa, hsa => by
+      simp only [conjSignedAtoms, Option.some.injEq] at h
+      subst h
+      simp only [List.mem_singleton] at hsa
+      subst hsa; exact hφ
+  | .and l r, atoms, h, hφ, sa, hsa => by
+      simp only [NNFFormula.passes, Bool.and_eq_true] at hφ
+      simp only [conjSignedAtoms] at h
+      split at h
+      · rename_i ls rs hl hr
+        cases h
+        rcases List.mem_append.mp hsa with hsa | hsa
+        · exact conjSignedAtoms_passes hl hφ.1 sa hsa
+        · exact conjSignedAtoms_passes hr hφ.2 sa hsa
+      · cases h
+  | .tt, _, h, _, _, _ | .ff, _, h, _, _, _ | .or _ _, _, h, _, _, _ | .allM _ _ _, _, h, _, _, _
+  | .exM _ _ _, _, h, _, _, _ | .allT _ _, _, h, _, _, _ | .exT _ _, _, h, _, _, _ => by
+      simp [conjSignedAtoms] at h
+
+theorem FormulaAtom.renameSlot_passes (src dst : TimeMetaId) (a : FormulaAtom Sig) :
+    (a.renameSlot src dst).toTrace.passes P = a.toTrace.passes P := by
+  cases a <;> rfl
+
+theorem unifyPartsN_passes (argwise : Sig.FunSym → Bool) :
+    ∀ (n : Nat) (l r : Sig.GTermPattern), l.passes P = true → r.passes P = true →
+      ∀ e ∈ unifyPartsN argwise n l r, e.1.passes P = true ∧ e.2.passes P = true
+  | 0, l, r, hl, hr, e, he => by
+      simp only [unifyPartsN] at he
+      split at he
+      · cases he
+      · simp only [List.mem_singleton] at he
+        subst he; exact ⟨hl, hr⟩
+  | n + 1, l, r, hl, hr, e, he => by
+      simp only [unifyPartsN] at he
+      split at he
+      · cases he
+      · split at he
+        · rename_i f as g bs
+          split at he
+          · obtain ⟨p, hp, he⟩ := List.mem_flatMap.mp he
+            exact unifyPartsN_passes argwise n p.1 p.2
+              (GTermPattern.args_passes hl _ (List.of_mem_zip hp).1)
+              (GTermPattern.args_passes hr _ (List.of_mem_zip hp).2) e he
+          · simp only [List.mem_singleton] at he
+            subst he; exact ⟨hl, hr⟩
+        · simp only [List.mem_singleton] at he
+          subst he; exact ⟨hl, hr⟩
+
+theorem unifyParts_passes (T : GTheory Sig) {l r : Sig.GTermPattern}
+    {eqs : List (Sig.GTermPattern × Sig.GTermPattern)} (h : unifyParts T l r = some eqs)
+    (hl : l.passes P = true) (hr : r.passes P = true) :
+    ∀ e ∈ eqs, e.1.passes P = true ∧ e.2.passes P = true := by
+  unfold unifyParts at h
+  split at h
+  · cases h
+  · cases h
+    exact unifyPartsN_passes T.argwise _ l r hl hr
+
+/-- A pattern the context logs `KU` of at `#j`, after its definitions, passes the test. -/
+theorem logsKUAfter_passes (T : GTheory Sig) {X : Ctx Sig} (hX : Passes P X)
+    {t : Sig.GTermPattern} {j : TimeMetaId}
+    (h : logsKUAfter (resolveN (ctxDefs T X) ((ctxDefs T X).length + 1)) X
+      (resolveN (ctxDefs T X) ((ctxDefs T X).length + 1) t) j = true) :
+    t.passes P = true := by
+  obtain ⟨c, hc, hct⟩ := List.any_eq_true.mp h
+  have hco := hX c hc
+  split at hct
+  · rename_i a s
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hct
+    exact passes_of_resolveN _ _ t (hct.2 ▸ hX.resolveN T _ hco)
+  · cases hct
+
+/-- **A term the context logs `KU` of passes the test**, as it is or after the definitions. -/
+theorem KULoggedAt.passes {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {w : Sig.GTermPattern}
+    {j : TimeMetaId} (h : KULoggedAt registry ctx w j) (hctx : Passes P ctx) :
+    w.passes P = true := by
+  rcases h with h | h
+  · exact hctx.expand _ h
+  · exact logsKUAfter_passes registry.theory hctx.expand h
+
+theorem unionPatternParts_passes (u : Sig.FunSym) :
+    ∀ (p : Sig.GTermPattern), p.passes P = true → ∀ q ∈ unionPatternParts u p, q.passes P = true
+  | .func f [a, b], hp, q, hq => by
+      have ha := GTermPattern.args_passes hp a (by simp)
+      have hb := GTermPattern.args_passes hp b (by simp)
+      simp only [unionPatternParts] at hq
+      split at hq
+      · rcases List.mem_append.mp hq with hq | hq
+        · exact unionPatternParts_passes u a ha q hq
+        · exact unionPatternParts_passes u b hb q hq
+      · simp only [List.mem_singleton] at hq; subst hq; exact hp
+  | .metaVar _, hp, q, hq | .fresh _, hp, q, hq | .const _, hp, q, hq | .func _ [], hp, q, hq
+  | .func _ [_], hp, q, hq | .func _ (_ :: _ :: _ :: _), hp, q, hq => by
+      simp only [unionPatternParts, List.mem_singleton] at hq; subst hq; exact hp
+
+theorem copyWith_passes {a b : TermMetaId} {c d : Constraint Sig} (hc : c.passes P = true)
+    (h : copyWith a b c = some d) : d.passes P = true := by
+  have hθ : SubstPasses P (metaSubst1 (Sig := Sig) a b) := fun m => by
+    unfold metaSubst1; split <;> rfl
+  unfold copyWith at h
+  split at h
+  · split at h
+    · cases h; exact GTermPattern.passes_subst hθ _ hc
+    · cases h
+  · split at h
+    · cases h; exact GFactPattern.passes_subst hθ _ hc
+    · cases h
+  · cases h
+
+theorem copyAssigned_passes {A : List (TermMetaId × TermMetaId)} {c d : Constraint Sig}
+    (hc : c.passes P = true) (h : copyAssigned A c = some d) : d.passes P = true := by
+  have hθ : SubstPasses P (assignSubst (Sig := Sig) A) := fun m => by
+    unfold assignSubst; rfl
+  unfold copyAssigned at h
+  split at h
+  · split at h
+    · cases h; exact GTermPattern.passes_subst hθ _ hc
+    · cases h
+  · split at h
+    · cases h; exact GFactPattern.passes_subst hθ _ hc
+    · cases h
+  · cases h
+
+/-! ## Instances of a formula -/
+
+theorem passes_peelAllAux (φ : NNFFormula Sig) :
+    ∀ (xs : List TermMetaId) (is : List TimeMetaId), φ.passes P = true →
+      (φ.peelAllAux xs is).2.2.passes P = true := by
+  induction φ with
+  | allM s x b ih =>
+      intro xs is h
+      cases s with
+      | msg => exact ih _ _ h
+      | fresh | pub => exact h
+  | allT i b ih => intro xs is h; exact ih _ _ h
+  | _ => intro xs is h; exact h
+
+theorem passes_of_mem_disjuncts :
+    ∀ (φ : NNFFormula Sig), φ.passes P = true → ∀ d ∈ φ.disjuncts, d.passes P = true
+  | .or a b, h, d, hd => by
+      simp only [NNFFormula.passes, Bool.and_eq_true] at h
+      simp only [NNFFormula.disjuncts, List.mem_append] at hd
+      rcases hd with hd | hd
+      · exact passes_of_mem_disjuncts a h.1 d hd
+      · exact passes_of_mem_disjuncts b h.2 d hd
+  | .tt, h, d, hd | .ff, h, d, hd | .atom _ _, h, d, hd | .and _ _, h, d, hd
+  | .allM _ _ _, h, d, hd | .exM _ _ _, h, d, hd | .allT _ _, h, d, hd
+  | .exT _ _, h, d, hd => by
+      simp only [NNFFormula.disjuncts, List.mem_singleton] at hd
+      subst hd; exact h
+
+theorem passes_canonTEqAll : ∀ (φ : NNFFormula Sig), (canonTEqAll φ).passes P = φ.passes P
+  | .atom b a => by
+      cases a <;> simp only [canonTEqAll, canonTEq]
+      split <;> rfl
+  | .and a b | .or a b => by
+      simp only [canonTEqAll, NNFFormula.passes, passes_canonTEqAll a, passes_canonTEqAll b]
+  | .allM s x b | .exM s x b | .allT x b | .exT x b => by
+      simp only [canonTEqAll, NNFFormula.passes, passes_canonTEqAll b]
+  | .tt | .ff => rfl
+
+theorem passes_orList :
+    ∀ (ds : List (NNFFormula Sig)), (∀ d ∈ ds, d.passes P = true) → (orList ds).passes P = true
+  | [], _ => rfl
+  | [d], h => h d List.mem_cons_self
+  | d :: e :: ds, h => by
+      simp only [orList, NNFFormula.passes, Bool.and_eq_true]
+      exact ⟨h d List.mem_cons_self,
+        passes_orList (e :: ds) fun d' hd' => h d' (List.mem_cons_of_mem _ hd')⟩
+
+theorem passes_mapVars (f : TermMetaId → TermMetaId) (g : TimeMetaId → TimeMetaId) :
+    ∀ φ : NNFFormula Sig, φ.passes P = true → (φ.mapVars f g).passes P = true
+  | .tt, _ | .ff, _ => rfl
+  | .atom _ a, h => by
+      simp only [NNFFormula.mapVars, NNFFormula.passes, FormulaAtom.mapVars_eq_subst]
+      exact FormulaAtom.passes_subst (fun _ => rfl) g a h
+  | .and l r, h | .or l r, h => by
+      simp only [NNFFormula.passes, NNFFormula.mapVars, Bool.and_eq_true] at h ⊢
+      exact ⟨passes_mapVars f g l h.1, passes_mapVars f g r h.2⟩
+  | .allM _ _ b, h | .exM _ _ b, h | .allT _ b, h | .exT _ b, h => passes_mapVars f g b h
+
+/-- **Substitution with the binders renamed apart keeps the test** where the substitution's
+values pass it. -/
+theorem NNFFormula.passes_substApart {σ : TermMetaId → Sig.GTermPattern}
+    (ρ : TimeMetaId → TimeMetaId) (hσ : SubstPasses P σ) (φ : NNFFormula Sig)
+    (h : φ.passes P = true) : (φ.substApart σ ρ).passes P = true := by
+  obtain ⟨f, g, τ, ρ', -, -, he, -, -, -, hτ, -⟩ := NNFFormula.substApart_eq σ ρ φ
+  rw [he]
+  refine NNFFormula.passes_subst _ ρ' (fun z => ?_) (passes_mapVars f g φ h)
+  rcases hτ z with e | ⟨y, e⟩ <;> rw [e]
+  · rfl
+  · exact hσ y
+
+/-- **An instance of a formula that passes the test, at bindings that pass it, passes it**: the
+residual is a disjunction of instances of the formula's disjuncts. -/
+theorem instantiateE_passes {registry : GRuleRegistry Sig}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {ctx : Ctx Sig} {φ ψ : NNFFormula Sig}
+    {σb : Bindings Sig} {ρb : List (TimeMetaId × TimeMetaId)}
+    (h : instantiateE registry defs n ctx φ σb ρb = some ψ) (hφ : φ.passes P = true)
+    (hσ : σb.Passes P) : ψ.passes P = true := by
+  have hθ : SubstPasses P (instSubst φ.peelAll.1 σb) := fun y => by
+    unfold instSubst
+    split
+    · exact hσ.toSubst y
+    · rfl
+  unfold instantiateE at h
+  cases h
+  refine passes_orList _ fun d hd => ?_
+  obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp hd
+  simp only [Function.comp, passes_canonTEqAll]
+  exact NNFFormula.passes_substApart _ hθ d₀ (passes_of_mem_disjuncts _
+    (passes_peelAllAux φ [] [] hφ) d₀ (List.mem_filter.mp hd₀).1)
+
+theorem mem_instancePairs {α : Type} {same : Bool} {xs ys : List α} {p : α × α}
+    (h : p ∈ instancePairs same xs ys) : p.1 ∈ xs ∧ (p.2 ∈ xs ∨ p.2 ∈ ys) := by
+  unfold instancePairs at h
+  cases same with
+  | true =>
+      have := unorderedPairs_mem (by simpa using h)
+      exact ⟨this.1, .inl this.2⟩
+  | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte, List.mem_flatMap, List.mem_map] at h
+      obtain ⟨x, hx, y, hy, rfl⟩ := h
+      exact ⟨hx, .inr hy⟩
+
+theorem mem_nodePairs_nodes {ctx : Ctx Sig} {s t : TimeMetaId} {p : Node Sig × Node Sig}
+    (hp : p ∈ nodePairs ctx s t) :
+    (∃ x, Constraint.node x p.1 ∈ ctx) ∧ ∃ x, Constraint.node x p.2 ∈ ctx := by
+  obtain ⟨h1, h2⟩ := mem_instancePairs hp
+  exact ⟨⟨_, mem_nodesAt h1⟩, h2.elim (fun h => ⟨_, mem_nodesAt h⟩) fun h => ⟨_, mem_nodesAt h⟩⟩
+
+/-! ## The invariant -/
+
+/-- **Every constraint passes the test**, a goodness that does not read the context.  It
+constrains every category of a constraint with a pattern: all but time atoms, edges and
+chains. -/
+def shapeInv (P : ShapeTest Sig) : LocalInv Sig where
+  Good _ c := c.passes P = true
+  mono h _ := h
+  cats k := !(k == .time || k == .edge || k == .chain)
+  off {_ c} h := by
+    cases c with
+    | formula φ =>
+        rcases cat_formula φ with hc | hc | hc | hc <;> rw [hc] at h <;> try cases h
+        cases φ with
+        | atom b a => cases a <;> first | rfl | simp [Constraint.cat] at hc
+        | _ => simp [Constraint.cat] at hc
+    | edge | chain => rfl
+    | _ => cases h
+
+theorem holds_shapeInv {ctx : Ctx Sig} : (shapeInv P).Holds ctx ↔ Passes P ctx := Iff.rfl
+
+/-- **The leaves of a source table pass the test.**  An entry's case is one of them, renamed into
+the using context.  The empty table's do. -/
+def TablePasses (P : ShapeTest Sig) (table : List (SourceEntry Sig)) : Prop :=
+  ∀ e ∈ table, ∀ leaf ∈ e.cases, Passes P leaf
+
+/-- **Every rule of the registry passes the test.** -/
+def RulesPass (P : ShapeTest Sig) (registry : GRuleRegistry Sig) : Prop :=
+  ∀ lr ∈ registry.rules, lr.rule.passes P = true
+
+/-- **The data a reduction supplies pass the test where they pass the tests of the scope**, as
+`Reached` asks of every step.  So at the scope's tests. -/
+def DataPass (P : ShapeTest Sig) : Prop :=
+  ∀ r : Reduction Sig, r.dataPasses ShapeTest.scope = true → r.dataPasses P = true
+
+theorem DataPass.scope : DataPass (ShapeTest.scope : ShapeTest Sig) := fun _ h => h
+
+section Pieces
+
+variable {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+  {table : List (SourceEntry Sig)} {next : Supply} {ctx C : Ctx Sig}
+
+/-- Both sides of the context's equation `l = r`, in either orientation, pass the test. -/
+theorem eqTerm_passes (hctx : Passes P ctx) {l r : Sig.GTermPattern}
+    (h : Constraint.eqTerm l r ∈ ctx ∨ Constraint.eqTerm r l ∈ ctx) :
+    l.passes P = true ∧ r.passes P = true := by
+  rcases h with h | h
+  · have := hctx _ h
+    simp only [Constraint.passes_eqTerm, Bool.and_eq_true] at this
+    exact this
+  · have := hctx _ h
+    simp only [Constraint.passes_eqTerm, Bool.and_eq_true] at this
+    exact ⟨this.2, this.1⟩
+
+/-- The first node at `#s` of a context that passes the test passes it. -/
+theorem head_nodesAt_passes (hctx : Passes P ctx) {s : TimeMetaId} {n : Node Sig}
+    (h : (nodesAt ctx s).head? = some n) : n.passes P = true :=
+  hctx _ (mem_nodesAt (List.mem_of_mem_head? h))
+
+omit [RegistryEvidence registry] in
+/-- **Equations whose pairs come from the context pass the test**: arguments of the two sides of
+an equation, of two actions, of two normal-form conditions, parameters of two nodes, parts of the
+two ends of a chain, after the definitions too. -/
+theorem EqsFrom.passes (hctx : Passes P ctx) {b : Bool}
+    {E : List (Sig.GTermPattern × Sig.GTermPattern)} (h : EqsFrom registry ctx b E) :
+    ∀ e ∈ E, e.1.passes P = true ∧ e.2.passes P = true := by
+  cases h with
+  | args hm hlr =>
+      intro e he
+      have hb := eqTerm_passes hctx hm
+      rcases hlr with ⟨rfl, rfl⟩ | ⟨hl, hr⟩
+      · exact ⟨GTermPattern.args_passes hb.1 _ (List.of_mem_zip he).1,
+          GTermPattern.args_passes hb.2 _ (List.of_mem_zip he).2⟩
+      · have hl' := hctx.afterDefs registry.theory hb.1
+        have hr' := hctx.afterDefs registry.theory hb.2
+        rw [hl] at hl'; rw [hr] at hr'
+        exact ⟨GTermPattern.args_passes hl' _ (List.of_mem_zip he).1,
+          GTermPattern.args_passes hr' _ (List.of_mem_zip he).2⟩
+  | resolved hm =>
+      intro e he
+      simp only [List.mem_singleton] at he
+      subst he
+      have hb := eqTerm_passes hctx hm
+      exact ⟨hctx.afterDefs registry.theory hb.1, hctx.afterDefs registry.theory hb.2⟩
+  | names hE =>
+      intro e he
+      obtain ⟨⟨x, hx⟩, ⟨y, hy⟩⟩ := hE e he
+      rw [hx, hy]
+      exact ⟨rfl, rfl⟩
+  | params =>
+      intro e he
+      obtain ⟨p, hp, he⟩ := List.mem_flatMap.mp (List.mem_eraseDups.mp he)
+      obtain ⟨⟨x₁, h₁⟩, ⟨x₂, h₂⟩⟩ := mem_nodePairs_nodes hp
+      unfold Node.paramEquations at he
+      obtain ⟨x, -, hx⟩ := List.mem_filterMap.mp he
+      split at hx
+      · cases hx
+      · cases hx
+        exact ⟨Node.σ_passes (hctx _ h₁) x, Node.σ_passes (hctx _ h₂) x⟩
+  | actions hn ha hA hE =>
+      intro e he
+      exact actionArgEquations_passes hE (Node.action_passes (head_nodesAt_passes hctx hn) ha)
+        (hctx.expand _ hA) e (List.mem_of_mem_filter he)
+  | ends _ ha hw hE =>
+      obtain ⟨n, hn, hk⟩ := Option.bind_eq_some_iff.mp ha
+      obtain ⟨m, hm, hl⟩ := Option.bind_eq_some_iff.mp hw
+      exact unifyParts_passes _ hE
+        (hctx.afterDefs _ (Node.conclusion?_passes (head_nodesAt_passes hctx hn) hk))
+        (hctx.afterDefs _ (Node.premise?_passes (head_nodesAt_passes hctx hm) hl))
+  | irreducible hp hq =>
+      intro e he
+      exact ⟨GTermPattern.args_passes (hctx _ hp) _ (List.of_mem_zip he).1,
+        GTermPattern.args_passes (hctx _ hq) _ (List.of_mem_zip he).2⟩
+
+omit [RegistryEvidence registry] in
+/-- **The unification a step of a rule that passes the test makes with its goal finds patterns
+that pass it.** -/
+theorem StepGoal.passes (hctx : Passes P ctx) {lr : GLawfulProtocolRule Sig} {u : Unified Sig}
+    {off : Nat} {p : TimeMetaId} {base : Nat} (hlr : lr.rule.passes P = true)
+    (h : StepGoal registry next ctx lr u off p base) : UnifiedPasses P u := by
+  cases h with
+  | premise hn hP hfp hu =>
+      exact unifyFact_passes _ _ hu
+        ((GProtocolRule.passes_iff.mp hlr).2.2.1 _ (List.mem_of_getElem? hfp))
+        (Node.premise?_passes (head_nodesAt_passes hctx hn) hP)
+  | action hA _ hap hu =>
+      exact unifyAction_passes _ _ hu ((GProtocolRule.passes_iff.mp hlr).2.1 _ hap)
+        (hctx.expand _ hA)
+
+/-- **A match of an entry's goal at an action of the context binds patterns that pass the test**:
+the goal's action, renamed by the match, is the context's (`SourceEntry.goalAt`). -/
+theorem useAt_passes (hctx : Passes P ctx) {e : SourceEntry Sig} {u : EntryUse Sig}
+    (happ : e.appliesAt registry next ctx u = true) {A : GActionPattern Sig} {s : TimeMetaId}
+    (hu : e.useAt? A s = some u) : SubstPasses P u.termOf := by
+  unfold SourceEntry.useAt? at hu
+  cases hga : e.goalAction? with
+  | none => rw [hga] at hu; cases hu
+  | some As =>
+    obtain ⟨A₀, s₀⟩ := As
+    rw [hga] at hu
+    obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.mp hu
+    have hsound := GActionPattern.matchActionPat_sound hσ
+    have hA : A.passes P = true := by
+      unfold SourceEntry.goalAction? at hga
+      split at hga
+      · rename_i A₁ s₁ rest hgoal
+        simp only [Option.some.injEq, Prod.mk.injEq] at hga
+        obtain ⟨rfl, rfl⟩ := hga
+        simp only [SourceEntry.appliesAt, Bool.and_eq_true] at happ
+        have hg := List.all_eq_true.mp happ.1.1.1 _ (by rw [hgoal]; exact List.mem_cons_self ..)
+        simp only [Bool.and_eq_true] at hg
+        have hm := hg.2
+        simp only [Constraint.rename, NNFFormula.subst, FormulaAtom.subst, Constraint.foundIn,
+          List.contains_iff_mem, EntryUse.termOf] at hm
+        rw [hsound] at hm
+        exact hctx.expand _ hm
+      · cases hga
+    exact (matchActionPat_passes hσ hA nofun).toSubst
+
+/-- **Every piece keeps the test**, once for every test: it is built of parts of the context, of
+instances of the registry's rules and of the attacker's, of new metavariables, of the data the
+step supplies, and of a source table's leaves, renamed. -/
+theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
+    (ht : TablePasses P table) {p : Piece Sig} (hf : p.Fits registry table next ctx C)
+    (hctx : Passes P ctx) : Passes P (p.denote registry) := by
+  cases p with
+  | part φ ψ =>
+      obtain ⟨hφ, hp⟩ := hf
+      have h := hctx _ hφ
+      refine passes_cons.mpr ⟨?_, passes_nil⟩
+      cases hp <;> simp only [Constraint.passes, NNFFormula.passes, Bool.and_eq_true] at h ⊢ <;>
+        first | exact h.1 | exact h.2
+  | openSlot bound body p =>
+      exact passes_cons.mpr ⟨NNFFormula.passes_subst body _ (fun _ => rfl) (hctx _ hf.1),
+        passes_nil⟩
+  | openAtom bound body p b a =>
+      obtain ⟨hφ, -, ha⟩ := hf
+      refine passes_cons.mpr ⟨?_, passes_nil⟩
+      show (a.renameSlot bound p).toTrace.passes P = true
+      rw [FormulaAtom.renameSlot_passes]
+      cases hc : conjSignedAtoms body with
+      | none => rw [hc] at ha; cases ha
+      | some atoms =>
+          rw [hc] at ha
+          exact conjSignedAtoms_passes hc (hctx _ hφ) (b, a) ha
+  | openMsg s x body k =>
+      have hθ : SubstPasses P (openMsgSubst (Sig := Sig) x k) := fun m => by
+        unfold openMsgSubst; split <;> rfl
+      refine passes_cons.mpr ⟨NNFFormula.passes_subst body id hθ (hctx _ hf.1), ?_⟩
+      unfold sortConditions
+      split <;> simp only [passes_cons, passes_nil, and_true] <;> rfl
+  | inst φ σ ρ ψ =>
+      obtain ⟨hφ, hψ, hr⟩ := hf
+      have hσ := hdata _ hr
+      simp only [Reduction.dataPasses, List.all_eq_true] at hσ
+      exact passes_cons.mpr ⟨instantiateE_passes hψ (hctx _ hφ) hσ, passes_nil⟩
+  | eqs b E =>
+      refine passes_map fun e he => ?_
+      have := hf.passes hctx e he
+      simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
+        Bool.and_eq_true]
+      exact this
+  | before i j => exact passes_cons.mpr ⟨rfl, passes_nil⟩
+  | same i j => exact passes_cons.mpr ⟨Constraint.passes_eqIdx i j, passes_nil⟩
+  | rewritten A src dst p =>
+      obtain ⟨hA, hm⟩ := hf
+      exact passes_cons.mpr ⟨GActionPattern.passes_replaceP (fun _ => (eqTerm_passes hctx hm).2)
+        A (hctx.expand _ hA), passes_nil⟩
+  | logged t p j =>
+      obtain ⟨-, w, hw, ht⟩ := hf
+      have hwp := hw.passes hctx
+      have htp : t.passes P = true := by
+        rcases ht with ⟨f, as, rfl, ht⟩ | ⟨u, ht⟩
+        · exact GTermPattern.args_passes hwp t ht
+        · exact unionPatternParts_passes u w hwp t ht
+      exact passes_cons.mpr ⟨htp, passes_cons.mpr ⟨rfl, passes_nil⟩⟩
+  | step lr u off p base =>
+      obtain ⟨hlr, hg⟩ := hf
+      have hlp := hrules lr hlr
+      exact withExploit_passes registry (unifiedRuleBody_passes hlp (hg.passes hctx hlp) off p) base
+  | recorded lr u off d base =>
+      obtain ⟨-, -, -, h⟩ := hf
+      have hu : lr.rule.passes P = true ∧ UnifiedPasses P u := by
+        rcases h with ⟨rfl, rfl⟩ | ⟨hlr, -, s, k, t, l, a, kd, carrier, -, ha, hkd, hu⟩
+        · exact ⟨irecv_passes, .nil⟩
+        · have hlp := hrules lr hlr
+          obtain ⟨n, hn, hk⟩ := Option.bind_eq_some_iff.mp ha
+          refine ⟨hlp, unifyTerm_passes _ _ _ _ _ _ hu ?_
+            (hctx.afterDefs _ (Node.conclusion?_passes (head_nodesAt_passes hctx hn) hk)) .nil⟩
+          exact (GProtocolRule.passes_iff.mp hlp).1 _ (List.mem_of_getElem? hkd)
+      exact passes_append.mpr ⟨withExploit_passes registry
+        (stepRecord_passes hu.1 (hu.2.1.toSubstOffset off) d) base,
+        Unified.equations_passes hu.2 off⟩
+  | coerce t j =>
+      exact passes_cons.mpr ⟨Node.passes_ofSubst coerce_passes fun _ => hf.passes hctx,
+        passes_nil⟩
+  | edge s k t l => exact passes_cons.mpr ⟨rfl, passes_nil⟩
+  | chain d t l => exact passes_cons.mpr ⟨rfl, passes_nil⟩
+  | copy c₀ c =>
+      obtain ⟨hc₀, h⟩ := hf
+      have h₀ := hctx.expand _ hc₀
+      refine passes_cons.mpr ⟨?_, passes_nil⟩
+      rcases h with ⟨a, b, h⟩ | ⟨A, h⟩
+      · exact copyWith_passes h₀ h
+      · exact copyAssigned_passes h₀ h
+  | imported e n u leaf =>
+      obtain ⟨rfl, he, hleaf, happ, A, s, hu⟩ := hf
+      have hθ := useAt_passes hctx happ hu
+      refine (passes_map fun d hd => ?_).filter _
+      unfold SourceEntry.renameAt
+      refine Constraint.passes_rename (fun m => ?_) _ d (ht e he leaf hleaf d hd)
+      unfold useSubst
+      split
+      · exact hθ m
+      · rfl
+
+end Pieces
+
+/-- **Every piece keeps the invariant**, on a registry whose rules pass the test, with a source
+table whose leaves do, where the data the steps supply do. -/
+theorem shape_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {table : List (SourceEntry Sig)} (hrules : RulesPass P registry) (hdata : DataPass P)
+    (ht : TablePasses P table) : ∀ p : Piece Sig, p.Keeps registry table (shapeInv P) :=
+  fun _ _ _ _ hf hctx _ _ => Piece.passes_denote hrules hdata ht hf hctx
+
+/-- **Both rewrites of the whole context keep the invariant**: a definition of the context passes
+the test, and the target of a rewriting passes it where its source does. -/
+theorem shape_rewrites (registry : GRuleRegistry Sig) (hdata : DataPass P) :
+    (shapeInv P).Rewrites registry where
+  substitute {ctx x t X} hf h := by
+    have ht : t.passes P = true := by
+      rcases hf.2 with ⟨hm, -⟩ | ⟨hm, -⟩
+      · exact (eqTerm_passes h hm).2
+      · rcases hm with hm | hm
+        · exact (ctxEqPairs_passes registry.theory h _ hm).2
+        · exact (ctxEqPairs_passes registry.theory h _ hm).1
+    refine passes_append.mpr ⟨?_, passes_map fun c hc =>
+      Constraint.passes_substitute _ ht c (h c hc)⟩
+    rcases hf.2 with ⟨-, rfl⟩ | ⟨-, rfl⟩
+    · exact passes_nil
+    · exact passes_cons.mpr ⟨by
+        simp only [Constraint.passes_eqTerm, Bool.and_eq_true]; exact ⟨rfl, ht⟩, passes_nil⟩
+  normalize {ctx p q} hf h := by
+    have hpq := hdata _ hf.2.2
+    simp only [Reduction.dataPasses, Bool.or_eq_true, Bool.not_eq_true'] at hpq
+    have hpq' : p.passes P = true → q.passes P = true := fun hp => by
+      rcases hpq with hpq | hpq
+      · rw [hp] at hpq; cases hpq
+      · exact hpq
+    exact passes_map fun d hd => Constraint.passes_replaceP hpq' d (h d hd)
+
+/-! ## The contexts the checker reaches -/
+
+/-- **Every context the checker reaches from a seed that passes the test passes it**
+(`Passes`): every pattern, fact, action and rule of its constraints.  On a registry whose rules
+pass the test, over a carrier without a table of variants and without a group, with a source
+table whose leaves pass it, where the data the steps supply pass it as they pass the scope's tests
+(`DataPass`, which the scope's tests have themselves). -/
+theorem Reached.passes {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
+    (hrules : RulesPass P registry) (hdata : DataPass P) (hv : registry.theory.variants = [])
+    (hg : registry.theory.groups = []) (hD : GraphTable D table) (ht : TablePasses P table)
+    (hseed : Passes P ctx₀) (h : Reached registry D ctx₀ ctx) : Passes P ctx :=
+  h.holds hv hg hD (shape_keeps registry hrules hdata ht) (shape_rewrites registry hdata) hseed
+
+end Tamalean.Core.Refutation.Search
