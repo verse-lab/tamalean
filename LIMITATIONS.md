@@ -1314,8 +1314,11 @@ The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
   so a leaf must have its construction step, or a `coerce` with a chain. On the examples and
   tests, one leaf of a failing search that was solved is not any more (the initiator's side of
   the attack on nonce secrecy without its compromise escape, `Test/Search/DeadEnds.lean`);
-- the solved check: every chain has ended, was unfolded, or waits at a message variable
-  (`chainSettled`); a `KD` premise into which an edge or a chain leads is explained;
+- the solved check: every chain has ended or was unfolded (`chainSettled`); a chain that
+  starts at a message variable is, where the criteria order deconstruction before
+  construction, a `KD` of a message variable at its start, read there by position
+  (`orderGoals`), Tamarin's forbidden chain, which no solved system has; a `KD` premise into
+  which an edge or a chain leads is explained;
 - `certify` proves `secret` of `chain_wrapped.spthy` (23 nodes) and of `chain_aenc.spthy` (77
   nodes), finds the attacks on `secret_no_escape` and on `secret` of `deep.spthy` and the witness
   of `secret_reachable`, and `certify_all_traces` proves `got_origin` (9 nodes), each as Tamarin
@@ -2031,10 +2034,13 @@ Limitations:
     it;
   - it reads every premise of a node but a `KU` and a `KD` by its edge (a
     protocol fact, linear or persistent, an output, a received message, a fresh
-    name), and a failure names the premise position; it still counts the
-    steps that supply a fact at a slot without a node, whose supplier the
-    construction's layout finds, and the last condition fails where there is
-    none. The construction inserts no `fr` and
+    name), and a failure names the premise position; two edges into one premise
+    from two conclusions, or out of one linear conclusion into two premises, that
+    the leaf does not identify are a failure of their own, which the eager
+    `edgeUnique` answers, as Tamarin's `enforceEdgeUniqueness` keeps a solved
+    system free of them. It reads nothing a leaf records loosely next to a node:
+    by the invariant of reached contexts, those are the node's
+    (`Reached.looseTied`). The construction inserts no `fr` and
     no `isend` of its own: an `Fr` or an `In` premise brings its step as a node,
     and a `K` at a slot without a step is a goal, whose origin
     (`solveAction`) adds the `isend` node;
@@ -2640,7 +2646,7 @@ into the using context.
 | `decidedFormulas` | every formula is one the witness evaluator decides, or states that no step lies between two slots | formulas | the same | the seed and the table's goals (`SeedScope.guardedExistentials`, `SeedScope.decidedUniversals`, `TableScope.decided`); the shape tests, for a rewriting |
 | `bindersOccur` | every binder of a formula occurs in its body | formulas | the same | the seed and the table's goals (`SeedScope.bindersOccur`, `TableScope.binders`); the shape tests, for a rewriting |
 | `noRule` | no step is recorded loosely, outside a node | loose records | not on the framework: one lemma per checker | the seed (`SeedScope.noRule`) |
-| `consumptionsTied` | every premise recorded loosely, a copy that `splitEq` or `splitAtoms` makes, is a premise of a node at its slot that every solution makes one with it | loose records | not on the framework: one lemma per checker | the shape tests |
+| `looseTied` | every fact recorded loosely next to a node, a premise or a fresh name taken that `splitEq` or `splitAtoms` restates along the equations it adds, and a conclusion that the record of a chain's step puts next to its node, is a fact of a node at its slot that every solution makes one with it | loose records | not on the framework: one lemma per checker | the shape tests |
 
 The shape tests read one leaf, or one application by its symbol and number of
 arguments, at a time, so that one development keeps every such test
@@ -2713,12 +2719,13 @@ of the check keeps the order of preference (`SolvedForm.readyForAssembly`): on
 such leaves every order often fails, and the orders are many (a leaf of LAK06
 with 36 classes takes more than 20000 assemblies). At those time points the trace realizes the
 leaf's nodes, premises, conclusions, observed actions, sort conditions, and
-facts in a state (`BuiltFromSolved.holdsB`, `BuiltFromSolved.states`,
-`Tamalean/Core/Search/RealizationSound.lean`): the construction records a
-time point only where it places the slot's class, at the class's own step or,
-without one, at a step that logs the class's actions and concludes what it
-records, where the state has the facts the class places there
-(`SolvedForm.Group.placedB`, carried by its state); on a leaf that
+facts in a state (`BuiltFromSolved.holdsB`,
+`Tamalean/Core/Search/RealizationSound.lean`): the facts the leaf records
+loosely, next to a node, are the node's (`SolvedForm.LooseOfStep`, from
+`Reached.looseTied`, `Tamalean/Core/Search/LooseOfStep.lean`); the construction
+records a time point only where it places the slot's class, at the class's own
+step or, without one, at a step that logs the class's actions and concludes
+what it records (`SolvedForm.Group.placedB`, carried by its state); on a leaf that
 passes the condition on classes and instances it reads the leaf as the solved
 check does, without equations between the instances of one step
 (`SolvedForm.instanceEquations_eq_nil`); and the check's conditions on
@@ -2770,11 +2777,16 @@ The trace built from a solved leaf (`ConstructionGaps`):
 |---|---|---|
 | `edgeProviders` | the leaf's edges name the providers of a provider assignment of it, at their time points (that the greedy providers are then a provider assignment of it that names every edge's provider is proved, `BuiltFromSolved.providers`, and so, with the order of its time points, `BuiltFromSolved.edge_lt`, that the trace realizes the edges: the greedy choice keeps an assignment it can be completed to; without such an assignment it can fail, an edge into a later premise taking the only linear conclusion an earlier one has) | no model known |
 | `guardsMatched` | what is left of the saturation's reading of a match of each guarded universal of the leaf at every value of its binders at which its guards hold on it (`SolvedForm.GuardsLeft`), where the construction's names are faithful (they are at every leaf the search reaches, `Invariant.shape`, `openNamesFaithful_of_unprimedNamesB`, proved) and the seeded lemmas hold on every valid trace (`LemmasHold`, which the field takes); that the saturation then reads a match is proved (`BuiltFromSolved.matchRead`, `SolvedForm.MatchRead`: two resolved patterns of the leaf with one value under the faithful names are one, and the syntactic matcher finds the bindings at the binders' values), and so is that the universal then holds (`SolvedBuilt.evalT_universal`; where the leaf has the instance's residual, or one of its disjuncts holds there, only as a seeded lemma, which the check reads as a formula of the leaf, it holds since the seeded lemmas hold), and that the statements that no step lies between two slots hold (`SolvedBuilt.adjacent`). Left: every step of the trace with an action a guard matches is the step of a class with a node or one that observes its `K`, the steps the construction adds included, so that the leaf observes each guard's action at a slot of its binder's time point (`SolvedForm.GuardsObservedAt`; `Built.Sound` records none of this); and the checker refutes the guards of the instance at the match (`SolvedForm.InstanceRead`). The checker gives every instance a residual: where a binder of the body would capture a variable of the match, it renames the binders apart first (`NNFFormula.substApart`). It refutes a time equality between two slots where the leaf's time equalities make them one class (`sameSlot`), as Tamarin substitutes such slots into one; the guard holds on the trace where its two slots have one time point, so what is left of it is that the construction gives the slots a guard compares two time points where they are two classes. It need not: a class takes the position of a step that stands for it, which can be another class's (a class without a step, or one whose attacker step the trace has already), a class that only places facts in a state takes its cut, a slot without a time point has `0`, and `Built.Sound` keeps two classes apart only where a negated time equality of the leaf separates them (`Built.Sound.apart`) | no model in the scope known. (`SolvedGuardOrder` in `Test/Search/SolvedFormulas.lean`, the true lemma `All a #i. A(a) @ #i ==> Ex x y z #j. B(x) @ #j & y = z & y = x & z = x` over `P: [ ] --[ A('d'), B('c') ]-> [ ]`, failed while the matcher of the equation guards (`matchEqGuards`) read them in one pass, in order: the negation's universal has the equation `y = z` before the equations that bind its sides, the matcher returned no match there, and `certify` ended at a solved leaf whose built trace falsified the universal. The matcher now reads the equation guards in passes, and `certify` proves the lemma with the equations in either order. `SolvedUniversal` in `Test/Search/SolvedFormulas.lean` failed while the saturation did not match a guard after the definitions, and `SolvedUniversalNames` there, `Pub: [ ] --[ Got($x), Cs('A', …, 'Z', 'A1', 'P0') ]-> [ ]` with `All x #i. Got(x) @ #i ==> Ex #j. Got('P0') @ #j`, while the construction gave the open public variable the name `P0`, which the rules mention; the saturation now matches after the definitions, the construction gives the variable the name `A'`, and `certify` finds both attacks. `SolvedTwoSends` there, with two receipts of one message and a universal guarded by `K`, realizes its leaf: the search gives each `In` premise its own sending step. `SolvedEqChain` there, the true lemma `All #i. A() @ #i & (All #x. B() @ #x & #x = #i ==> F) ==> not (Ex #k #j. D() @ #k & C() @ #j & #k = #j & #j = #i)` over `R: [ ] --[ A(), B(), C(), D() ]-> [ ]`, failed while the checker refuted a time equality only where the leaf had that equality: with the fuel for three steps, `certify` ended at a solved leaf with `#3 = #4`, `#4 = #0` and the step of `R` at `#3`, whose instance of the universal kept the guard `¬(#0 = #3)`, and the built trace falsified the universal. The instance now closes the branch, and `certify 3` proves the lemma. `CaptureLater`, `CaptureInner` and `MinimalPSK` in `Test/Search/CaptureAvoiding.lean`, seeds of real lemmas with a free name renamed to the number of an inner binder, which the statements from a seed admit, failed while the checker rejected an instance whose substitution would capture a variable: the saturation skipped it, and the search missed the attack of the false `All #b. B('c') @ #b ==> Ex #j. B('c') @ #j & (All #k. C('c') @ #k ==> #k < #j)` over `PB: [ ] --[ B('c') ]-> [ ]` and `PC: [ ] --[ C('c') ]-> [ ]`, missed the proof of a true lemma, and on MinimalPSK accepted 8 solved leaves whose trace failed the witness check. The checker now renames the binders apart, and the search finds the attack, the proof and only real attacks) |
-| `chainsWaiting` | the leaf's chains that were neither ended nor unfolded hold on it: a path of deconstruction steps. On a solved leaf these start at a message variable they wait at, which the construction does not derive along the chain (a chain that has ended, the leaf having the edge from its start to its end, holds with the edge, `BuiltFromSolved.holdsB_chain_of_edge`; one that was unfolded holds along its unfoldings, `BuiltFromSolved.holdsB_chain`: every chain of a reached context starts at a step of `irecv` or of a deconstruction rule, `Invariant.chainStarts`, so the edge from its start goes into the `KD` premise of a deconstruction step) | no model known |
+
+A chain of a solved leaf has ended or was unfolded (`chainUnfolded_of_solved`):
+the check reads a chain that starts at a message variable as a `KD` of one, where
+the criteria order deconstruction before construction, and as open otherwise.
+So it holds where the edges do (`BuiltFromSolved.holdsB_chain`); what Tamarin
+reads as a chain waiting at a variable is the gap `kdOfVariable` below.
 
 An open leaf that fails the solved check, by the group of its failure
-(`GraphMoves`, `GoalMoves`, `NormalFormMoves`, `AssemblyMoves`; the failures on
-equations and sorts have no gap left): a move answers it, a closer of the search
+(`GoalMoves`, `NormalFormMoves`, `AssemblyMoves`; the failures on equations and
+sorts and on the constraint graph have no gap left): a move answers it, a closer of the search
 closes it, or no open leaf fails so ("never"). A reducible instance of a normal-form condition
 is proved never to occur in the scope (`leafFailure_ne_reducible`: no
 normal-form condition without a table of variants, `Invariant.noNormalForm`), and
@@ -2814,24 +2826,10 @@ with a node or an observed action, are proved closed by `openContra`, which
 takes two slots of one class of the context's time-point equalities for one
 time point (`leafFailure_ne_disequation`, `openContra_of_negatedLogged`),
 every carrier having the open comparison's law (`GTheory.freshSubstStable`);
-and a constraint the check finds at no step's instance is proved to be one of
-the leaf itself, not of a node's record (`mem_of_notOfStep`), and no fact of a
-node at its slot under every solution of the equations
-(`notOfStepUnanswered_of_leafFailure`, in
-`Tamalean/Core/Search/InstanceProgress.lean`): every premise a reached context
-records loosely, the copies of `splitEq` and `splitAtoms`, is such a fact
-(`Reached.consumptionsTied`). Without a source table and without graph sources, the check reports no fact
-in a state at a slot where the leaf observes no sending (`K`)
-(`notOfStepLeft_of_leafFailure`): in a leaf the search reaches, every such fact
-is a premise of a node at its slot, or is at a slot that no constraint mentions
-but facts in a state, orderings and statements that no step lies between two
-slots (a formula mentions its free slots), which is in a class of its own
-(`SearchReachable.factsPlaced`, in `Tamalean/Core/Search/QuietSlots.lean`). The ordering of a `KD` in a
-state before a logged `KU` adds the `coerce` at the slot of the `KU`, whose `KD`
-premise is such a premise, as Tamarin adds the `coerce` node of a `KU` with its
-`KD` premise (`kdBeforeKu_case_placed`). The search instantiates a universal
-only at the slots of observations, and no other move of it merges such a slot
-or adds a node there. Proved too: an undecided
+and two edges that edge uniqueness makes one, and the leaf does not, are proved
+to have a move, the eager `edgeUnique`, whose case adds the equality of two
+slots of two classes (`acceptedMoves_ne_nil_of_sharedEdge`, in
+`Tamalean/Core/Search/EdgeMoves.lean`). Proved too: an undecided
 negated ordering has its split (`acceptedMoves_ne_nil_of_notBefore`), and an
 action at a slot whose class has no step its origin, by the rules or by an
 entry of the source table, where every case of an entry contains a node at the
@@ -2908,13 +2906,11 @@ class of slots have a move: at one slot the closer closes the leaf, at two the
 search takes `nodeEq`, which the checker accepts with no case
 (`hasMove_of_twoRules`; the search proposes `nodeEq` for two nodes of different
 rules too, which the closers, reading one slot or one equality of slots, miss
-where a third slot identifies the two). An occurrence that no step supplies
-at a premise position of a node has a move: the search's last tier proposes its
-solution for every goal of the goal reader that no step supplies an occurrence,
-whatever the path's bookkeeping says (`supplyMoves`,
-`acceptedMoves_ne_nil_of_unsuppliedAt`, `Tamalean/Core/Search/AttackerMoves.lean`);
-a leaf that stores no fact in a state reports no other (`not_unsupplied_none`,
-and the row `looseFacts`).
+where a third slot identifies the two). A premise position of a node that no
+edge ends at has a move: the search's last tier proposes its solution for every
+such goal of the goal reader, whatever the path's bookkeeping says
+(`supplyMoves`, `acceptedMoves_ne_nil_of_unsuppliedAt`,
+`Tamalean/Core/Search/AttackerMoves.lean`).
 A `KU` or a `KD` that nothing explains has a move: the search's last tier
 proposes one for every such goal of the goal reader (`explainMoves`), which reads
 the leaf as the check does: the origin of the logging of a `KU`
@@ -2930,11 +2926,10 @@ fails.
 
 | Hypothesis | The gap |
 |---|---|
-| `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepLeft`): with a source table, on the table path or as graph sources (every structural model of the frontend has one), a fact at a fresh slot of an entry's leaf; and a conclusion the leaf records that is not one of a node at its slot (`OfNodeAt`): the reductions record a conclusion next to the node whose conclusion it is (`stepRecord`, the graph sources' witnesses of a receipt), which no invariant states yet. The check, which compares facts as patterns after the definitions, finds a node's fact where it is one under every solution of the equations: two patterns with one value under every valuation are one. A fact in a state stays at a slot without a step in the leaves the search reaches without a source table and without graph sources (`SearchReachable.factsPlaced`), and the `KD` that `kdBeforeKu` places in a state is the premise of the `coerce` it adds with it (the checker adds that `KD` only with its `coerce`, as Tamarin does) |
-| `looseFacts` | that no leaf the search reaches stores a fact in a state: every fact a leaf places in a state is a premise of one of its nodes, which its expansion reads there. The search proposes none of the reductions that put a fact loose in a state, and the seed has formulas only, so it is an invariant of the leaves still to be proved. Every premise of a node but a `KU` and a `KD` is read by its edge, its failure names the position, and its solution is proved to be a move (`acceptedMoves_ne_nil_of_unsuppliedAt`); a leaf that stores no fact in a state reports no other occurrence (`not_unsupplied_none`), and an unexplained `KU` or `KD` is solved at its premise position |
+| `looseFacts` | that no leaf the search reaches stores a fact in a state: every fact a leaf places in a state is a premise of one of its nodes, which its expansion reads there. The search proposes none of the reductions that put a fact loose in a state, and the seed has formulas only, so it is an invariant of the leaves still to be proved. The invariant gives that every fact a leaf stores in a state is a premise of a node at its slot under every solution of the equations (`Reached.looseTied`), not that it stores none. Where it stores none, an unexplained `KU` or `KD` is a premise of a node, solved at its premise position |
 | `foreignAction` | a move for a `KU` or a `K` observed at a slot without a rule whose class has a step, or at a class without a node where another observed action differs from it (`ForeignUnanswered`): the search takes the origin of such a `KU` where a source applies to it (`originMove?`), and not where the leaf has that `KU` after the slot already. The checker accepts the origin by the rules there too, but with it in the search's last tier `certify` loses the attack on `known_late` (`Test/Search/ReportedTraces.lean`): the leaf the attack is built from today is closed, and the leaf of the other case fails the check on two loggings of one `KU`, which the search does not merge where the criteria do not. Every other such action is proved to have a move, its origin, which the search's last tier proposes at a slot with a node (`actionMoves`) |
 | `negatedLogged` | a move, at a slot whose class has neither a node nor an observed action, at a leaf that has opened all its formulas, where the search has a source table, on the table path or as graph sources (every structural model of the frontend has one). Everywhere else it is proved: at a leaf with a formula it has not opened, the opening is a move (`acceptedMoves_ne_nil_of_not_openedIn_any`); without a source table and without graph sources, from a seed that covers those slots (`SlotsCovered`: the slot's class has a node or an observed action, or a formula guards it, every way of opening it giving the slot an action or an equality with a covered slot), every leaf the search reaches covers them (`SearchReachable.slotsCovered`, `Tamalean/Core/Search/CoveredSlots.lean`): it opens an existential of a slot at a slot its body guards, and instantiates a universal only at the slots of observations and the free slots of its equation guards, where the checker may take any slot; at a leaf that has opened all its formulas a covered slot is anchored (`SlotsCovered.anchored`), and `openContra` closes the leaf. The statements from a seed take that the seed covers its slots as a hypothesis: MinimalPSK's seed `[¬Finish()@#0]` does not, and reaches the case with no move. The seed of a closed lemma guarded as Tamarin asks does (`SlotsCovered.of_certifySeed`, `Tamalean/Core/Search/GuardedSeed.lean`), so the statement about the lemma does not take it: the seed of `All #i #j. A()@#i & not (B()@#j) ==> F` does not cover `#1`, and Tamarin refuses the lemma, `#j` unguarded (`Test/Search/Completeness.lean`). A source table's leaves are any checked plan's, which can instantiate a universal at any slot (an entry goal `[A()@#0, ∀#k. ¬B()@#k ∨ ¬C()@#k]` and a plan that instantiates it at a fresh `#5`) |
-| `kdOfVariable` | a move for a `KD` of a free message variable that the leaf orders after no `KU` of it (`KUBeforeKD`), at a leaf where the moves that record where such a variable comes from are done (`provenanceMoves` proposes none): every output, persistent fact, `Fr` or `KD` premise that carries the variable has an edge or a chain into it (a received message has its sending step, with its `KU` logged, as a node). Where such a move is pending, the search takes it, and the checker accepts it with progress (`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`); where the leaf orders a `KU` of the variable before a step that concludes the `KD`, the leaf is closed (`leafCloses_of_kuBeforeKD`). Left is the proof that a leaf where the moves are done orders such a `KU`: a walk back along its orderings, through the variables of the rules, which the scope's groundedness binds in premises (`GRuleRegistry.Grounded`), to a received message. A rule that binds a variable of an output in no premise, `[] --> [!St(x)]`, makes the search stop at such a leaf, and the scope excludes it (`Test/Search/ProvenanceMoves.lean`) |
+| `kdOfVariable` | a move for a `KD` of a free message variable that the leaf orders after no `KU` of it (`KUBeforeKD`), in a state, as a recorded conclusion or at the start of a chain, where the check reads it by position (a chain that starts at a message variable, Tamarin's forbidden chain, which no solved system has), at a leaf where the moves that record where such a variable comes from are done (`provenanceMoves` proposes none): every output, persistent fact, `Fr` or `KD` premise that carries the variable has an edge or a chain into it (a received message has its sending step, with its `KU` logged, as a node). Where such a move is pending, the search takes it, and the checker accepts it with progress (`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`); where the leaf orders a `KU` of the variable before a step that concludes the `KD`, the leaf is closed (`leafCloses_of_kuBeforeKD`). Left is the proof that a leaf where the moves are done orders such a `KU`: a walk back along its orderings, through the variables of the rules, which the scope's groundedness binds in premises (`GRuleRegistry.Grounded`), to a received message. A rule that binds a variable of an output in no premise, `[] --> [!St(x)]`, makes the search stop at such a leaf, and the scope excludes it (`Test/Search/ProvenanceMoves.lean`) |
 | `blocked` | an order of the classes that gives each class of the leaf's slots a time point that places it (at its own step, or, without a step, where the state has the facts the leaf places there, and after the classes the leaf orders before it), on a leaf whose constraints pass the check (`PlacedInOrder`), or a move at the leaf, so that the field as it was before, which asked for a move, implies it. The layout backtracks over the orders, its order of preference first, so the construction succeeds wherever some order does (`constructPlaced_of_placedInOrder`, and the leaf does not fail the check at the assembly, `leafFailure_ne_assembly`). Before, the field asked in effect that the order of preference succeed, which a leaf with two steps of one instance, whose source case took the output of the second (`[In(x)] --[Got(x)]-> [Out(h(x))]`, `[In(h(y))] --[Fin(y)]-> []`), refuted for the order of the leaf's orderings alone; backtracking finds another order there. What is left is a leaf that every order refuses: the assembly of a class throws (a case the conditions do not cover), the trace had what a class's step concludes from another step, the criteria put a `coerce` in its place or left it out, the state at the cut of a class without a step lacks a fact the leaf places there, or a time point would break an ordering, be that of a class the leaf separates from it, or leave a step between two slots the leaf says are adjacent. No model is known for any of them (`PlacementProbes` in `Test/Search/SolvedCheck.lean`: two extractions from one output, a pair the attacker receives and could build, a ciphertext forwarded with its key, a persistent fact whose only producer the leaf could order after its use; every class is placed in every order tried) |
 
 The never-stuck statement takes none more, nor does the statement on what

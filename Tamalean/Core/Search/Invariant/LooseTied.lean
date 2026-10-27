@@ -39,7 +39,7 @@ The proof is one classification of every case of every reduction, by induction o
 * a case of the source table is a renamed leaf that keeps the conjunct (`TableTied`).
 
 The solved check reads no loose record: the realization of a solved leaf reads this conjunct
-instead (`SolvedForm.looseOfStep_of_looseTied`, `InstanceProgress.lean`): at a leaf that passes
+instead (`SolvedForm.looseOfStep_of_looseTied`, `LooseOfStep.lean`): at a leaf that passes
 the condition on equations, a fact the leaf records loosely is, after its definitions, a fact of
 the instance of a step of its slot's class.  The loose records go with the copies the checker
 makes of a node's facts; until then this conjunct is proved as the other conjuncts of the
