@@ -24,6 +24,7 @@ import Tamalean.Core.Search.CertifyData
 import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Search.AttackerMoves
 import Tamalean.Core.Search.ProvenanceMoves
+import Tamalean.Core.Search.VariableWalk
 import Tamalean.Core.Search.OpeningMoves
 import Tamalean.Core.Search.SeedSound
 import Tamalean.Core.Search.GuardedSeed
@@ -2653,39 +2654,6 @@ theorem not_sortUndecided {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       simp only at hu
       rw [hargwise f (by simpa using hco.1)] at hu
       cases hu
-
-/-- **A step the check keeps for its class is a step of its view.** -/
-theorem View.mem_steps_of_mem_distinctSteps {v : View Sig}
-    {e : TimeMetaId × GLawfulProtocolRule Sig × SolvedForm.Node Sig} (he : e ∈ v.distinctSteps) :
-    ∃ r, (r, e.2.1, e.1, e.2.2) ∈ v.steps := by
-  have key : ∀ (l : List (Nat × GLawfulProtocolRule Sig × TimeMetaId × SolvedForm.Node Sig))
-      (acc : List (Nat × TimeMetaId × GLawfulProtocolRule Sig × SolvedForm.Node Sig)),
-      (∀ x ∈ l, x ∈ v.steps) → (∀ y ∈ acc, (y.1, y.2.2.1, y.2.1, y.2.2.2) ∈ v.steps) →
-      ∀ y ∈ l.foldl (fun (acc : List (Nat × TimeMetaId × GLawfulProtocolRule Sig ×
-          SolvedForm.Node Sig)) x =>
-        match x with
-        | (r, R, s, n) => if acc.any (·.1 == r) then acc else acc ++ [(r, s, R, n)]) acc,
-        (y.1, y.2.2.1, y.2.1, y.2.2.2) ∈ v.steps := by
-    intro l
-    induction l with
-    | nil => exact fun _ _ h => h
-    | cons x l ih =>
-        intro acc hl hacc
-        rw [List.foldl_cons]
-        refine ih _ (fun x' hx' => hl x' (List.mem_cons_of_mem _ hx')) ?_
-        obtain ⟨r, R, s, n⟩ := x
-        dsimp only
-        split
-        · exact hacc
-        · intro y hy
-          rcases List.mem_append.mp hy with hy | hy
-          · exact hacc y hy
-          · rw [List.mem_singleton] at hy
-            subst hy
-            exact hl _ List.mem_cons_self
-  unfold View.distinctSteps at he
-  obtain ⟨y, hy, rfl⟩ := List.mem_map.mp he
-  exact ⟨y.1, key _ [] (fun _ h => h) nofun y hy⟩
 
 /-- **A sort failure is a condition the leaf records and does not meet**, at a leaf whose
 certificate has no instance of its own and whose nodes have their side conditions recorded: a

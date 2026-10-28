@@ -1,4 +1,5 @@
 import Tamalean.Core.Search.ProvenanceMoves
+import Tamalean.Core.Search.VariableWalk
 import Tamalean.Examples.Minimal.Properties
 import Tamalean.Engine.Tactics.RefutationInteractive
 
@@ -26,7 +27,8 @@ leaf once the leaf records that way.  The search's last tier proposes the moves 
   has no way to come from, and the search does not prove secrecy (it runs out of fuel).  The scope excludes the
   model: its rules are not grounded (`GRuleRegistry.Grounded`), so it has no fresh-names
   criterion, which the scope asks for;
-* the axioms of the theorems that the search accepts the moves.
+* the axioms of the theorems that the search accepts the moves, and that a leaf where they are
+  done has a cycle of orderings (`VariableWalk.cyclicOrder_of_kdOfVariable`).
 -/
 
 namespace Tamalean.Test.Search.ProvenanceMoves
@@ -281,5 +283,14 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_pro
 -/
 #guard_msgs in
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_provenanceMoves
+
+-- where the moves are done, the walk closes the leaf
+/--
+info: 'Tamalean.Core.Refutation.Search.VariableWalk.cyclicOrder_of_kdOfVariable' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms VariableWalk.cyclicOrder_of_kdOfVariable
 
 end Tamalean.Test.Search.ProvenanceMoves
