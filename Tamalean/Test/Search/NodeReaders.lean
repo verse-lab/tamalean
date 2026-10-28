@@ -107,12 +107,12 @@ private def chased (ctx : Ctx S) : List (GFactPattern S) :=
 /-! ## The construction -/
 
 -- the trace of `fed`: `fr`, `Start`, `Use`; it replays, and realizes `fed`, nodes and all
-#guard match SolvedForm.buildRealizedFrom registry {} fed {} with
-  | .ok (w, r) =>
-      (w.map (·.rule)).map (fun i => (registry.rules[i]?.map (·.name)).getD "") ==
-          ["fr", "Start", "Use"]
-        && (replayD registry w).isSome && realizesB registry w r.tv r.iv r.π fed
-  | .error _ => false
+#guard
+  let w := SolvedForm.laidTrace registry fed {}
+  let r := SolvedForm.laidRealization registry fed {}
+  (w.map (·.rule)).map (fun i => (registry.rules[i]?.map (·.name)).getD "") ==
+      ["fr", "Start", "Use"]
+    && (replayD registry w).isSome && realizesB registry w r.tv r.iv r.π fed
 
 /-! ## The graph -/
 

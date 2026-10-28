@@ -1148,8 +1148,8 @@ theorem explainedFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Cri
       split at htv'
       · cases htv'
       · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
-  · simp only at htv
-    split at htv <;> cases htv
+  · obtain ⟨_, h'⟩ := traceFailure_eq_some htv
+    cases h'
 
 open SolvedForm in
 /-- **An attacker fact the check reports at an open leaf is the condition's failure** on the
@@ -1744,8 +1744,8 @@ theorem supplyFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Criter
       split at htv'
       · cases htv'
       · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
-  · simp only at htv
-    split at htv <;> cases htv
+  · obtain ⟨_, h'⟩ := traceFailure_eq_some htv
+    cases h'
 
 open SolvedForm in
 /-- **A premise position the check reports unsupplied is the first the search reads so.** -/

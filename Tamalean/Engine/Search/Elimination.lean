@@ -5,9 +5,9 @@ import Tamalean.Engine.Search.SearchGoals
 
 When the search of `certify` fails, a trace is built from one of its open leaves
 (`SolvedForm.build`) and returned if the Boolean the kernel then evaluates is true on it
-(`certifyData`, `Wanted.accepts`).  The construction keeps the built-in redundancy criteria by
-design.  The statement's criteria may be others, a theory's (normal construction for
-Diffie–Hellman and xor, commutative deconstruction, union elements) or a model's own, and their
+(`certifyData`, `Wanted.accepts`).  The statement's criteria may be the built-in ones, which the
+kernel evaluates on the trace, or others, a theory's (normal construction for Diffie–Hellman and
+xor, commutative deconstruction, union elements) or a model's own, and their
 redundancy elimination (`RedundancyCriteria.eliminate`, proved for every criteria) may change the
 trace.  So `certify` runs the trace through it (`eliminateWitness`):
 

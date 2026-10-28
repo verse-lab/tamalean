@@ -1,21 +1,18 @@
-import Tamalean.Engine.Search.Goals
+import Tamalean.Engine.Search.Layout
 
 /-!
 # The solved check: when an open leaf describes a trace
 
-A search that fails ends in leaves it could not close, and a trace is built from a leaf
-(`SolvedForm.lean`).  This module says when a leaf is **solved**: when it describes a
-non-redundant trace that the construction builds.  `firstFailure` tests the conditions below on
-a leaf's context and its certificate, in order, and returns the first that fails, as data
-(`Failure`); `solvedB` says that none does.  Both are total and structural, and decide nothing
-about the search: the dead-end reports are built on them (`SearchGoals.lean`), and so are two
-theorems, that a solved leaf yields an attack, and that a leaf that is neither solved nor closed
-has a move the search takes, stated in `Tamalean/Core/Search/Completeness.lean`, each proved
-from hypotheses, one for each gap that remains.  The trace from an open leaf (`build`) is defined
-here too, after the check: its construction backtracks over the orders of the classes only on a
-leaf that passes the conditions before the assembly (`readyForAssembly`).  Nothing is proved here
-but what `build` keeps of the construction's invariant (`sound_of_build`), and that a solved leaf
-passes those conditions (`readyForAssembly_of_firstFailure`).
+A search that fails ends in leaves it could not close, and a trace is read off a leaf
+(`Layout.lean`).  This module says when a leaf is **solved**: when it describes a non-redundant
+trace that the construction builds.  `firstFailure` tests the conditions below on a leaf's
+context and its certificate, in order, and returns the first that fails, as data (`Failure`);
+`solvedB` says that none does.  Both are total and structural, and decide nothing about the
+search: the dead-end reports are built on them (`SearchGoals.lean`), and so are two theorems, that
+a solved leaf yields an attack, and that a leaf that is neither solved nor closed has a move the
+search takes, stated in `Tamalean/Core/Search/Completeness.lean`, each proved from hypotheses,
+one for each gap that remains.  The trace from an open leaf (`build`) is defined here too, after
+the check: the trace read off its graph.
 
 **The leaves the check is for.**  The check is asked of a leaf reached from a seed by
 reductions the checker accepts (`Search.Reached`: the search's, a plan's, a step tactic's), that
@@ -49,10 +46,9 @@ their rule instances (`solveRuleEqs`); the search equates two nodes of one step 
 parameter (`Reduction.nodeEq`).  The conditions read the leaf as it is: two instances of one
 class are one where their parameters are `equated` (`Search.equated`: one term after the
 definitions, or equal modulo the theory then), and a leaf whose instances are not is not
-solved.  The construction adds the equations between the instances of one step that are not
-`equated` to what it reads (`instanceEquations`), so none on a leaf that passes the condition
-on classes and instances, and takes two steps whose values have one normal form for one step
-(`sameStep`): two instances `equated` modulo the theory are one step of its trace too.
+solved.  The trace read off a leaf has one step for each class of slots, the step of the
+class's first node (`SolvedForm.classStep`): on a leaf that passes the condition on classes and
+instances, the class's other instances are `equated` to it, modulo the theory too.
 
 **The conditions**, in the order they are tested (each later one assumes the earlier ones), with
 Tamarin's counterpart:
@@ -85,8 +81,10 @@ Tamarin's counterpart:
    its arguments equal as the search reads a step's own actions (`Search.sameActionIn`); at a
    slot without a step it is a `KU`, which a step of the attacker's derivation logs, and the only
    action there.  (A `K` is the sending step's: the search takes its origin, which adds the node
-   of `isend`.)  A negated action
-   is not one its slot's step logs.  Tamarin: `S_@`, `S_{¬,@}`.
+   of `isend`.)  A negated action is not one its slot's step logs, nor one the class observes.
+   At a class with neither a step nor an observed action it holds: the construction gives the
+   class a dummy `fr` of a name of its own (`dummyStep`).  Tamarin: `S_@`, `S_{¬,@}`, and a
+   solved system has no goal there.
 7. **Attacker facts.**  Every `KU` and `KD` the leaf needs (in a state, as a premise of a step,
    logged at a slot without a step, or for an `In` premise no step concludes) is concluded by a
    step of the leaf, or, for `KU`, trivial: a public name, a message variable that nothing constrains, or an
@@ -116,18 +114,21 @@ Tamarin's counterpart:
    is not tested here.
 10. **Merges.**  No two slots log one `KU`, or conclude one `KD`, that the context does not
     identify (`Search.mergeMoves`).  Tamarin: `N5`.  Two slots without a
-    step that log one `KU` fail it whatever the criteria: the construction derives a message
-    once.
+    step that log one `KU` fail it whatever the criteria: the trace read off the leaf would
+    derive the message at each, a name of the attacker's own by two `gen_fresh` of its one
+    `Fr`.
 11. **Deconstruction before construction.**  Every `KD` of a term is ordered before every
     logging of its `KU`, which is a `coerce` (`Search.kdBeforeKuMoves`); and no `KD` of a
     message variable that nothing constrains, in a state, as a recorded conclusion, or at the
     start of a chain, read there by position: such a variable is a name of the attacker's own,
     whose `KU` comes first.  Tamarin: `N6`, and the forbidden chain from a message variable
     (`hasForbiddenChain`): a solved system has no chain that starts at a message variable.
-12. **The assembly.**  The construction runs (`SolvedForm.constructPlaced`): the layout ends,
-    every step fires, and every class of the slots at which the leaf places something gets a time point that
-    places it (`SolvedForm.Group.placedB`).  Tamarin has no counterpart: its solved systems
-    contain every node.
+12. **The trace.**  The trace read off the leaf's graph (`laidTrace`) replays, generates each
+    fresh name once, meets the criteria `D` names (`Witness.nonRedundantB`), and keeps the
+    leaf's statements that no step lies between two slots, at the positions of their classes.
+    Tamarin has no counterpart: a solved system describes a trace by construction (Meier's
+    thesis, Theorem 5; Schmidt's, Theorem 3.36).  The condition is decided on the trace, with the
+    deciders of the witness check, until the proofs of the first three replace it.
 
 The three conditions of the criteria are tested for the criteria the data `D` names; with the
 data of no criteria (`certify_all_traces`) only the last sentence of the one on merges is left
@@ -138,20 +139,19 @@ leaf.
 them.  Equations and sorts (`EquationFailure`), where the theories with equations add their
 kinds; the constraint graph, the classes of slots, the steps' instances and the layout
 (`GraphFailure`); the goals, premises, actions, attacker facts and formulas (`GoalFailure`); the
-normal forms the redundancy criteria ask for (`NormalFormFailure`); and the assembly.
+normal forms the redundancy criteria ask for (`NormalFormFailure`); and the trace.
 
 **The goals.**  Most conditions read the leaf's open goals (`openGoals`, `Goals.lean`), the reader
 that the search is to share: the conditions on the classes and the layout, the supplies, the
 observed actions, the attacker facts, the formulas and the three conditions of the criteria.
 Each of them reports the first goal of its kind as a failure (`Goal.failure`).  The check reads
 the other conditions itself: the equations and the sorts, the steps' instances, and the
-assembly.  A leaf that passes the check has no open goal (`openGoals_eq_nil`, in
+trace.  A leaf that passes the check has no open goal (`openGoals_eq_nil`, in
 `Tamalean/Core/Search/GoalReader.lean`).
 
-**Where the check is stricter than the construction.**  The construction also builds a trace
-from a leaf the check rejects: it inserts a step for a `Fresh` action at a slot without one, and
-it derives a `KU` of a term without a fresh name from public names whatever the leaf records for
-it.
+**Where the check is stricter than the construction.**  The construction reads a trace off
+any leaf, solved or not: a step tactic's leaf, or a leaf the search ran out of fuel at, can give
+a trace the witness check accepts.
 -/
 
 namespace Tamalean.Core.Refutation.SolvedForm
@@ -204,8 +204,7 @@ inductive ActionFailure (Sig : GProtocolSignature) where
   | foreignAction (A : GActionPattern Sig) (s : TimeMetaId)
   /-- `A` is observed at `#s`, a slot without a step, and is no `KU`. -/
   | actionWithoutStep (A : GActionPattern Sig) (s : TimeMetaId)
-  /-- The context negates `A` at `#s`, whose step logs it, or which has no step whose label the
-  leaf fixes. -/
+  /-- The context negates `A` at `#s`, whose step logs it, or whose class observes it. -/
   | negatedLogged (A : GActionPattern Sig) (s : TimeMetaId)
 
 /-- **An attacker fact** that nothing explains, or a chain that is open. -/
@@ -260,8 +259,9 @@ inductive Failure (Sig : GProtocolSignature) where
   | goal (f : GoalFailure Sig)
   /-- A normal form of the redundancy criteria. -/
   | normalForm (f : NormalFormFailure Sig)
-  /-- The construction does not run (`why`). -/
-  | assembly (why : String)
+  /-- The trace read off the leaf's graph is no trace the criteria keep, or puts a step between
+  two slots the leaf says are adjacent (`why`). -/
+  | trace (why : String)
 
 /-- The condition of the solved check a failure is of, by name, as a report prints it. -/
 def Failure.condition : Failure Sig → String
@@ -276,7 +276,7 @@ def Failure.condition : Failure Sig → String
   | .normalForm (.unmerged _) => "merges"
   | .normalForm (.unordered _) | .normalForm (.kdOfVariable ..) =>
       "deconstruction before construction"
-  | .assembly _ => "the assembly"
+  | .trace _ => "the trace"
 
 /-! ## Combining the conditions -/
 
@@ -439,8 +439,8 @@ def pairingFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : 
 
 /-- **Merges.**  Tamarin: `N5`.  The moves the criteria's merges leave pending
 (`mergeMoves`); and, whatever the criteria, two classes of slots without a step
-that log one `KU`: the construction derives a message once, so it has one step for the two
-(`mergeGoals`). -/
+that log one `KU` (`mergeGoals`): the trace read off the leaf would derive the message at each,
+a name of the attacker's own by two `gen_fresh` of its one `Fr`. -/
 def mergeFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : Option (Failure Sig) :=
   (mergeGoals registry D v ctx r).head?.map Goal.failure
@@ -452,6 +452,28 @@ def orderFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View
     (ctx : Ctx Sig) (r : Resolved Sig) : Option (Failure Sig) :=
   (orderGoals registry D v ctx r).head?.map Goal.failure
 
+/-! ## The trace -/
+
+/-- **The trace read off the leaf's graph** (`laidTrace`, with the certificate `cert`): the first
+of its tests that it fails, in words: it replays, generates each fresh name once, meets the
+criteria `D` names (`Witness.nonRedundantB`), and keeps the leaf's statements that no step lies
+between two slots (`adjEdges`), at the positions the realization gives their slots
+(`laidRealization`).  The words are untrusted (`diagnoseReplay`, `diagnoseFresh`,
+`redundancy?`); what fails is decided. -/
+def traceFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (cert : Certificate Sig) : Option (Failure Sig) :=
+  let w := laidTrace registry ctx cert
+  let rz := laidRealization registry ctx cert
+  if (replayD registry w).isNone then
+    some (.trace ((diagnoseReplay registry ⟨[], []⟩ 0 w).getD "a step cannot fire"))
+  else if !freshUniqueB (labelsD registry w) then
+    some (.trace ((diagnoseFresh (labelsD registry w)).getD "a fresh name is generated twice"))
+  else if !nonRedundantB registry D w then
+    some (.trace ((redundancy? registry D w).getD "the criteria do not keep it"))
+  else
+    ((adjEdges (readCtx ctx)).find? fun e => !decide (rz.iv e.2 ≤ rz.iv e.1 + 1)).map fun e =>
+      .trace s!"a step lies between #{e.1.val} and #{e.2.val}, which the leaf says are adjacent"
+
 /-! ## The check -/
 
 /-- **The first condition of the solved check that the context `ctx` fails**, with its
@@ -459,18 +481,10 @@ certificate `cert`, the criteria's data `D` and the seeded lemmas `lemmas` (as t
 them); `none` when it is solved.  The conditions are tested in the order of the module's
 description, on the context as it is, read through its expansion (`readCtx`), with the instances
 its nodes give (`Certificate.withNodes`).  `next` is the supply of `ctx`: a leaf's as the search
-carried it (`leafFailure`), the ceilings of a context by itself.
-
-`backtrack` is the assembly's (`constructPlaced`).  With it, the layout searches the orders of
-the classes until one places every class; without it, the layout keeps the order of preference,
-which is cheap where the search is not.  The search finds an order that places every class, or
-falls back to the order of preference (`constructReadWith`).  So the two checks differ at the
-assembly only: where the check without backtracking passes, the check with it passes too; where
-it fails at the assembly, the check with it passes, or fails the assembly with the same message.
-A failure report runs the check without backtracking first (`Search.reportVerdicts`). -/
+carried it (`leafFailure`), the ceilings of a context by itself. -/
 def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (lemmas : List (NNFFormula Sig)) (ctx : Ctx Sig) (cert : Certificate Sig)
-    (next : Supply := Supply.ofCtx ctx) (backtrack : Bool := true) : Option (Failure Sig) :=
+    (next : Supply := Supply.ofCtx ctx) : Option (Failure Sig) :=
   -- a node's instance is the certificate's, and every other fact of it is read off the
   -- context's expansion
   let cert₀ := cert
@@ -493,9 +507,7 @@ def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
          [fun _ => pairingFailure registry D ctx r,
           fun _ => mergeFailure registry D v ctx r,
           fun _ => orderFailure registry D v ctx r],
-     fun _ => match constructPlaced registry D raw cert₀ backtrack with
-       | .ok _ => none
-       | .error why => some (.assembly why)]
+     fun _ => traceFailure registry D raw cert₀]
 
 /-- **The context is solved**: it fails no condition of the solved check. -/
 def solvedB (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
@@ -506,21 +518,12 @@ def solvedB (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
 /-- **The first condition an open leaf fails**, with the certificate recovered from its path
 (`certificate`); an error when its path does not replay, so that there is no certificate to
 check it with.  A step tactic's leaf has the empty path, whose certificate is empty: the
-instances of its steps are its nodes'.  Without `backtrack`, the assembly keeps the order of
-preference of the classes (`firstFailure`). -/
+instances of its steps are its nodes'. -/
 def leafFailure (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (l : OpenLeaf Sig)
-    (backtrack : Bool := true) : Except String (Option (Failure Sig)) :=
+    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (l : OpenLeaf Sig) :
+    Except String (Option (Failure Sig)) :=
   (certificate registry l).map fun cert =>
-    firstFailure registry D lemmas l.ctx cert l.next backtrack
-
-/-! ## The trace from an open leaf
-
-The construction backtracks over the orders of the classes where the solved check asks it to place
-every class (`constructPlaced`, the last condition).  From any other leaf, a trace is a guess
-that the witness check judges, and an order that leaves a class without a time point is as good as
-another: there `build` keeps the order of preference, so that a leaf far from solved does not
-cost a search over every order. -/
+    firstFailure registry D lemmas l.ctx cert l.next
 
 /-- `firstOf` finds no failure in a list exactly where its first test finds none and `firstOf`
 finds none in the rest. -/
@@ -529,108 +532,22 @@ theorem firstOf_cons_eq_none_iff {α : Type} {t : Unit → Option α} {ts : List
   simp only [firstOf]
   cases t () <;> simp
 
-/-- **The context passes every condition of the solved check but the formulas and the
-assembly**, with the certificate `cert`, as `firstFailure` tests them.  The construction of a
-trace from a leaf (`build`) backtracks over the orders of the classes only there. -/
-def readyForAssembly (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (cert : Certificate Sig) : Bool :=
-  let cert := cert.withNodes ctx
-  let raw := ctx
-  let ctx := readCtx ctx
-  let v := View.of registry ctx cert
-  (firstOf
-    [fun _ => equationFailure registry v ctx,
-     fun _ => classFailure registry v,
-     fun _ => layoutFailure v ctx,
-     fun _ => instanceFailure v,
-     fun _ => supplyFailure v raw,
-     fun _ => actionFailure registry v ctx,
-     fun _ => explainedFailure registry D v ctx cert,
-     fun _ =>
-       let r := Resolved.of registry ctx
-       firstOf
-         [fun _ => pairingFailure registry D ctx r,
-          fun _ => mergeFailure registry D v ctx r,
-          fun _ => orderFailure registry D v ctx r]]).isNone
+/-! ## The trace from an open leaf -/
 
-/-- **A solved context passes the conditions before the assembly.** -/
-theorem readyForAssembly_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
-    (h : firstFailure registry D lemmas ctx cert next = none) :
-    readyForAssembly registry D ctx cert = true := by
-  unfold firstFailure at h
-  unfold readyForAssembly
-  simp only [firstOf_cons_eq_none_iff] at h
-  simp only [Option.isNone_iff_eq_none, firstOf_cons_eq_none_iff]
-  exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1,
-    h.2.2.2.2.2.2.2.2.1, rfl⟩
-
-/-- **A trace from an open leaf**: the witness the construction gives for its context, with the
-certificate recovered from its path (`buildFrom`), or the first constraint of the leaf it cannot
-meet.  The construction backtracks over the orders of the classes where the leaf passes the
-solved check's conditions before the assembly (`readyForAssembly`), so that on a solved leaf the
-trace is the one the check's last condition builds; elsewhere it keeps the order of preference.
-Untrusted: the witness check decides whether the trace is one, and whether it violates the
-lemma. -/
-def build (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (leaf : OpenLeaf Sig) : Except String (List (StepD Sig)) := do
+/-- **A trace from an open leaf**: the trace read off its graph (`laidTrace`), with the
+certificate recovered from its path.  Untrusted: the witness check decides whether the trace is
+one, and whether it violates the lemma. -/
+def build (registry : GRuleRegistry Sig) (leaf : OpenLeaf Sig) :
+    Except String (List (StepD Sig)) := do
   let cert ← certificate registry leaf
-  buildFrom registry D leaf.ctx cert (readyForAssembly registry D leaf.ctx cert)
+  pure (laidTrace registry leaf.ctx cert)
 
-/-- **A trace from an open leaf, with how it realizes the leaf** (`buildRealizedFrom`), with
-backtracking where `build` backtracks.  Untrusted, like the trace: `Witness.realizesB` decides
-whether the trace realizes the leaf's context under the realization. -/
-def buildRealized (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (leaf : OpenLeaf Sig) :
+/-- **A trace from an open leaf, with how it realizes the leaf** (`laidRealization`).  Untrusted,
+like the trace: `Witness.realizesB` decides whether the trace realizes the leaf's context under
+the realization. -/
+def buildRealized (registry : GRuleRegistry Sig) (leaf : OpenLeaf Sig) :
     Except String (List (StepD Sig) × Realization Sig) := do
   let cert ← certificate registry leaf
-  buildRealizedFrom registry D leaf.ctx cert (readyForAssembly registry D leaf.ctx cert)
-
-section Built
-
-variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-
-/-- **A trace from an open leaf is the trace of a construction that keeps the invariant**: it
-replays, generates each fresh name once, and meets the built-in criteria. -/
-theorem sound_of_build {l : OpenLeaf Sig}
-    {w : List (StepD Sig)} (h : build registry D l = .ok w) :
-    ∃ (gs : List (Group Sig)) (s : Built Sig), s.Sound registry D gs ∧ w = s.steps.reverse := by
-  unfold build at h
-  cases hc : certificate registry l with
-  | error e => simp [hc, bind, Except.bind] at h
-  | ok cert =>
-      simp only [hc, bind, Except.bind] at h
-      exact sound_of_buildFrom h
-
-/-- A trace from an open leaf, with how it realizes the leaf, is the trace of a construction that
-keeps the invariant. -/
-theorem sound_of_buildRealized {l : OpenLeaf Sig}
-    {w : List (StepD Sig)} {rz : Realization Sig}
-    (h : buildRealized registry D l = .ok (w, rz)) :
-    ∃ (gs : List (Group Sig)) (s : Built Sig), s.Sound registry D gs ∧ w = s.steps.reverse := by
-  unfold buildRealized at h
-  cases hc : certificate registry l with
-  | error e => simp [hc, bind, Except.bind] at h
-  | ok cert =>
-      simp only [hc, bind, Except.bind] at h
-      exact sound_of_buildRealizedFrom h
-
-/-- **A trace from an open leaf meets the built-in criteria**, as `D` has them, whatever the
-leaf: the construction keeps them by design. -/
-theorem nonRedundantB_of_build {l : OpenLeaf Sig}
-    {w : List (StepD Sig)} (h : build registry D l = .ok w) :
-    nonRedundantB registry D w = true := by
-  obtain ⟨_, s, hs, rfl⟩ := sound_of_build h
-  exact hs.nonRedundantB
-
-/-- A trace from an open leaf, with how it realizes the leaf, meets the built-in criteria. -/
-theorem nonRedundantB_of_buildRealized
-    {l : OpenLeaf Sig} {w : List (StepD Sig)} {rz : Realization Sig}
-    (h : buildRealized registry D l = .ok (w, rz)) :
-    nonRedundantB registry D w = true := by
-  obtain ⟨_, s, hs, rfl⟩ := sound_of_buildRealized h
-  exact hs.nonRedundantB
-
-end Built
+  pure (laidTrace registry leaf.ctx cert, laidRealization registry leaf.ctx cert)
 
 end Tamalean.Core.Refutation.SolvedForm

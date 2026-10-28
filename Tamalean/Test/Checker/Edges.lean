@@ -96,12 +96,12 @@ private def fed : Ctx S :=
 
 -- the trace the construction builds, `fr`, `Start`, `Use`, realizes it under the providers it
 -- records, which are a provider assignment of the trace; and not when no premise has one
-#guard match SolvedForm.buildRealizedFrom registry {} fed {} with
-  | .ok (w, r) =>
-      (replayD registry w).isSome && providersB (traceOfD registry w) r.π
-        && realizesB registry w r.tv r.iv r.π fed
-        && !realizesB registry w r.tv r.iv (fun _ _ => none) fed
-  | .error _ => false
+#guard
+  let w := SolvedForm.laidTrace registry fed {}
+  let r := SolvedForm.laidRealization registry fed {}
+  (replayD registry w).isSome && providersB (traceOfD registry w) r.π
+    && realizesB registry w r.tv r.iv r.π fed
+    && !realizesB registry w r.tv r.iv (fun _ _ => none) fed
 
 /-! ## In Lean's context -/
 

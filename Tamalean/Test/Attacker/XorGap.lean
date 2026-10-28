@@ -182,7 +182,7 @@ once the search handles xor as Tamarin does; until then this pins what `certify`
 error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `origin KU 1` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), ~?30), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)), pair(~?28, ~?29)))
   raise it (`certify 52`) or continue by hand
   the leaf is not solved: attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), ~?30), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)), pair(~?28, ~?29))), needed at #60: no step of the leaf concludes it, and no source case solved it
-attack extraction: no trace could be built from this leaf: KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~0, ~3), ~12), ~18), ~24), ~30), pair(~0, ~2)), pair(~10, ~11)), pair(~16, ~17)), pair(~22, ~23)), pair(~28, ~29))) at #63: KU(~0) is not explained: no source case of the leaf derives it (and none of the other 67 open leaves gives one)
+attack extraction: the trace built from this leaf is no attack: step 25 (ku_xor) cannot fire: its premise KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(~0, ~3), ~12), ~18), ~24), ~30), pair(~0, ~2)), pair(~10, ~11)), pair(~16, ~17)), pair(~22, ~23))) is not in the state (and none of the other 67 open leaves gives one)
 path from the goal (46 steps):
   1. open the witness of (∃#1. K(~?0) @ #1) → K(~?0) @ #2
   2. `origin K` — the step that emitted K(~?0) → isend at #2

@@ -942,8 +942,8 @@ theorem guardedOf_of_guardedUniversals {X : Ctx Sig} (hg : GuardedUniversals X)
 
 section Leaf
 
-variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-variable {X : Ctx Sig} {cert : Certificate Sig} {gs : List (Group Sig)} {s : Built Sig}
+variable {registry : GRuleRegistry Sig}
+variable {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- **A universal of a solved leaf holds on the built trace** under the realization, where the
 saturation reads a match at every value of its binders at which its guards hold (`MatchRead`),
@@ -952,32 +952,30 @@ its less nested formulas: the universal is guarded, the check deciding its unive
 (`GuardedUniversals`, `guardedOf_of_guardedUniversals`), and holds (`evalT_guarded`), the leaf's
 orderings and time equalities holding (`SolvedBuilt.lt_of_tLt_readCtx`,
 `SolvedBuilt.eq_of_tEq`). -/
-theorem SolvedBuilt.evalT_universal (h : SolvedBuilt registry D X cert gs s)
+theorem SolvedBuilt.evalT_universal (h : SolvedBuilt registry X cert)
     {lemmas : List (NNFFormula Sig)} {next : Supply}
     (hform : formulaFailure registry lemmas (readCtx X) next = none)
-    (htimed : ∀ c ∈ X, needsTimePoint c = true → ∀ t ∈ c.timeMetas,
-      t ∈ (leafRealization registry X s).times.map Prod.fst)
     (hguard : GuardedUniversals X)
     (hlem : ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx X →
-      ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
-        (leafRealization registry X s).tv (leafRealization registry X s).iv)
-    (hadjacent : ∀ e ∈ adjEdges (readCtx X), ∀ k, ¬ ((leafRealization registry X s).iv e.1 < k ∧
-      k < (leafRealization registry X s).iv e.2))
+      ψ.evalT registry.theory (traceOfD registry (laidTrace registry X cert))
+        (laidRealization registry X cert).tv (laidRealization registry X cert).iv)
+    (hadjacent : ∀ e ∈ adjEdges (readCtx X), ∀ k, ¬ ((laidRealization registry X cert).iv e.1 < k ∧
+      k < (laidRealization registry X cert).iv e.2))
     (hmatch : ∀ ψ g, Constraint.formula ψ ∈ readCtx X → lemmas.contains ψ = false →
       guardedOf ψ = some g → ∀ v w, GuardsHoldAt registry.theory
-        (traceOfD registry s.steps.reverse) g (leafRealization registry X s).tv
-        (leafRealization registry X s).iv v w →
-      MatchRead registry (readCtx X) ψ g (leafRealization registry X s).tv
-        (leafRealization registry X s).iv v w)
+        (traceOfD registry (laidTrace registry X cert)) g (laidRealization registry X cert).tv
+        (laidRealization registry X cert).iv v w →
+      MatchRead registry (readCtx X) ψ g (laidRealization registry X cert).tv
+        (laidRealization registry X cert).iv v w)
     {ψ : NNFFormula Sig} (hψ : Constraint.formula ψ ∈ readCtx X) (hl : lemmas.contains ψ = false)
     (hu : isUniversal ψ = true) (ha : isAdjacency ψ = false)
     (ih : ∀ φ, φ.nesting < ψ.nesting → Constraint.formula φ ∈ readCtx X →
-      φ.evalT registry.theory (traceOfD registry s.steps.reverse)
-        (leafRealization registry X s).tv (leafRealization registry X s).iv) :
-    ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
-      (leafRealization registry X s).tv (leafRealization registry X s).iv := by
+      φ.evalT registry.theory (traceOfD registry (laidTrace registry X cert))
+        (laidRealization registry X cert).tv (laidRealization registry X cert).iv) :
+    ψ.evalT registry.theory (traceOfD registry (laidTrace registry X cert))
+      (laidRealization registry X cert).tv (laidRealization registry X cert).iv := by
   obtain ⟨g, hg⟩ := guardedOf_of_guardedUniversals hguard hψ hu ha
-  exact evalT_guarded h.structural hform hψ hl hg hlem ih (h.lt_of_tLt_readCtx htimed)
+  exact evalT_guarded h.structural hform hψ hl hg hlem ih h.lt_of_tLt_readCtx
     (fun a b hc => SolvedBuilt.eq_of_tEq hc) hadjacent (hmatch ψ g hψ hl hg)
 
 end Leaf

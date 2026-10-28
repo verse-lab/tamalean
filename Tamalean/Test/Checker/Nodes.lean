@@ -72,7 +72,7 @@ attacker's `coerce` of the first message (step 9). -/
 private def r : Realization S :=
   { terms := [(⟨0⟩, .fresh 0), (⟨1⟩, .fresh 3), (⟨2⟩, .fresh 1)]
     times := [(⟨0⟩, 1), (⟨1⟩, 7), (⟨2⟩, 8), (⟨3⟩, 9), (⟨4⟩, 10), (⟨5⟩, 40)]
-    providers := Tamalean.Core.Refutation.SolvedForm.providersD registry happyRun [] }
+    providers := Tamalean.Core.Refutation.SolvedForm.readProviders registry happyRun [] }
 
 private abbrev holds (c : Constraint S) : Bool := c.holdsB registry happyRun r.tv r.iv r.π
 

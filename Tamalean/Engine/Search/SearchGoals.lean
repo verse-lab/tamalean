@@ -73,12 +73,7 @@ as it is: two instances whose parameters are equal, or equal modulo the theory, 
 
 When several leaves fail, the report names the most telling: a solved leaf first, then a leaf
 the search is stuck at, a missing source, a chain that waits at a variable, a move the checker refuses or the search does not propose, and the fuel
-last.  The report runs the solved check on its leaves with the assembly in the order of
-preference of the classes first, and searches the other orders only where the leaf it names
-depends on them (`reportVerdicts`): on a leaf whose order of preference fails, that search can
-take hundreds of thousands of assemblies.  A leaf whose order of preference fails, and which
-comes after the first solved leaf, is left **undecided**: no other headline differs from the one
-the solved check gives.  Everything here is untrusted and display only: it decides no move, so
+last (`reportVerdicts`).  Everything here is untrusted and display only: it decides no move, so
 the search's choices, and the plans it emits, are what they were.
 -/
 
@@ -132,7 +127,7 @@ inductive GoalStatus (Sig : GProtocolSignature) where
 
 /-- Why a leaf is a dead end.  A leaf is solved, or it fails a condition of the solved check
 (`SolvedForm.firstFailure`), and the other constructors say what keeps the search from that
-condition; or a report left it undecided. -/
+condition. -/
 inductive DeadEnd (Sig : GProtocolSignature) where
   /-- The leaf is solved: it passes the solved check (`SolvedForm.solvedB`). -/
   | solved
@@ -157,10 +152,6 @@ inductive DeadEnd (Sig : GProtocolSignature) where
   /-- The leaf's path does not replay (`why`), so that the solved check has no certificate for
   it (`SolvedForm.leafFailure`). -/
   | unreplayed (why : String)
-  /-- A report did not decide whether the leaf is solved (`reportVerdicts`): the leaf passes
-  every condition of the solved check before the assembly, the trace's construction in the order
-  of preference of its classes is blocked (`why`), and a leaf before it is solved. -/
-  | undecided (why : String)
 
 /-- Ranking of what blocks a goal: a missing source first, then a chain that waits at a
 variable, then a move the checker refuses. -/
@@ -170,14 +161,13 @@ def Blocked.priority : Blocked Sig → Nat
   | .notAccepted .. => 1
 
 /-- Ranking of dead ends: a solved leaf > a leaf the search is stuck at (or, for a step tactic's
-leaf, nothing left to do) > a missing source > a chain from a variable > a move the checker refuses, or one the search does not propose > the fuel.  A
-leaf a report leaves undecided ranks with the fuel: a solved leaf comes before it. -/
+leaf, nothing left to do) > a missing source > a chain from a variable > a move the checker refuses, or one the search does not propose > the fuel. -/
 def DeadEnd.priority : DeadEnd Sig → Nat
   | .solved => 6
   | .stuck | .unchecked | .unreplayed _ => 5
   | .withheld _ b => b.priority
   | .notProposed _ => 1
-  | .fuel _ | .unexplored _ _ | .undecided _ => 0
+  | .fuel _ | .unexplored _ _ => 0
 
 /-- The first element of `xs` whose rank is highest. -/
 def firstBest (rank : α → Nat) : List α → Option α
@@ -706,7 +696,7 @@ def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure S
         ({(stepText pr ctx r).2})"
     | .normalForm (.kdOfVariable t s) => s!"KD({pr.pat t}) at #{s.val} is of a message variable \
         nothing constrains, a name of the attacker's own"
-    | .assembly why => s!"the trace's construction is blocked: {why}"
+    | .trace why => s!"the trace read off the leaf's graph is none: {why}"
   s!"{f.condition}: {detail}"
 
 /-- **Why the search is stuck** at a failure it has no move for, where that is a known gap. -/
@@ -718,10 +708,10 @@ def stuckReason (D : CriteriaData Sig) : SolvedForm.Failure Sig → Option Strin
       refuses the step, or, without the criteria, the chain starts at a message variable"
   | .normalForm (.unmerged _) =>
       if D.kuUnique then none
-      else some "the criteria do not merge two loggings of one `KU`, and the trace's \
-        construction derives a message once: it builds no trace with two"
-  | .assembly _ => some "the conditions on the leaf's constraints hold, and the construction \
-      does not run: a case the conditions do not cover"
+      else some "the criteria do not merge two loggings of one `KU`, and the trace read off \
+        the leaf would derive the message twice, a name of the attacker's own from its one `Fr`"
+  | .trace _ => some "the conditions on the leaf's constraints hold, and the trace read off \
+      its graph is none: a case the conditions do not cover"
   | _ => none
 
 /-- **Where a leaf is outside the scope the solved check is designed for**
@@ -809,10 +799,6 @@ read; `certify` checks the leaves of its own search"])
   | .unreplayed why =>
       (s!"the leaf's path does not replay, so the solved check has no certificate for it: {why}",
         [])
-  | .undecided why =>
-      (s!"undecided: the leaf passes every condition of the solved check before the assembly, and \
-in the order of preference of its classes the trace's construction is blocked ({why}); the report \
-tries the other orders only up to the first solved leaf", [])
   | .stuck =>
       let what := match unsolved with
         | some f => failureText pr raw ctx f
@@ -879,33 +865,13 @@ def DeadEnd.headline (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx 
 /-- The most other open leaves a report lists. -/
 def maxOtherLeaves : Nat := 12
 
-/-- **The verdicts of a report on the open leaves `leaves`**, in their order; `solved` says that
-a leaf before them is solved.  The solved check's last condition, the assembly, searches the
-orders of a leaf's classes until one places every class (`SolvedForm.scheduleBack`).  Where the
-order of preference does not, that search can take hundreds of thousands of assemblies.  So the
-check runs first with the assembly in the order of preference (`SolvedForm.leafFailure` without
-backtracking):
-
-* where this check passes the leaf, or fails it before the assembly, its verdict is the solved
-  check's (`SolvedForm.firstFailure`);
-* where it fails the leaf at the assembly, the leaf is solved, or fails the assembly with the same
-  message.  The solved check decides (`leafDeadEnd`) as long as no leaf before it is solved;
-  after a solved leaf, the leaf is `undecided`.
-
-A report names the first leaf of the highest rank, and a solved leaf ranks highest
-(`pickFailure`).  So the report names the same leaf, with the same report, as with the solved
-check on every leaf; and every other leaf has the same headline, unless it is undecided. -/
+/-- **The verdicts of a report on the open leaves `leaves`**, in their order: the solved check's
+on each (`leafDeadEnd`).  A report names the first leaf of the highest rank, and a solved leaf
+ranks highest (`pickFailure`). -/
 def reportVerdicts (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) :
-    Bool → List (OpenLeaf Sig) → List (Verdict Sig)
-  | _, [] => []
-  | solved, l :: ls =>
-      let v := match SolvedForm.leafFailure registry D lemmas l (backtrack := false) with
-        | .ok (some (.assembly why)) =>
-            if solved then { deadEnd := .undecided why }
-            else leafDeadEnd registry D lemmas true l
-        | failure => leafVerdict registry D true l failure
-      v :: reportVerdicts registry D lemmas (solved || v.deadEnd matches .solved) ls
+    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (leaves : List (OpenLeaf Sig)) :
+    List (Verdict Sig) :=
+  leaves.map (leafDeadEnd registry D lemmas true)
 
 /-- The failure to report among the open leaves of a search, with the lemmas `lemmas` seeded
 into it: the first leaf whose dead end ranks highest, with the headlines of the others
@@ -913,7 +879,7 @@ into it: the first leaf whose dead end ranks highest, with the headlines of the 
 def pickFailure (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (leaves : List (OpenLeaf Sig)) :
     Option (Failure Sig) :=
-  let judged := (leaves.zip (reportVerdicts registry D lemmas false leaves)).zipIdx.map
+  let judged := (leaves.zip (reportVerdicts registry D lemmas leaves)).zipIdx.map
     fun ((l, v), i) => (l, v, i)
   (firstBest (fun x => x.2.1.deadEnd.priority) judged).map fun (l, v, i) =>
     { deadEnd := v.deadEnd, unsolved := v.unsolved, leaf := l.ctx, memo := l.memo
@@ -1186,7 +1152,7 @@ trace that cannot fire, the part of the formula that fails, or the redundant ste
 def leafTrace (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (want : Wanted Sig) (l : OpenLeaf Sig) :
     Except String (List (StepD Sig)) :=
-  match SolvedForm.build registry D l with
+  match SolvedForm.build registry l with
   | .error e => .error s!"no trace could be built from this leaf: {e}"
   | .ok w =>
       if want.accepts registry D w then .ok w

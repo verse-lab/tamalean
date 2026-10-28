@@ -86,7 +86,6 @@ import Tamalean.Core.Search.Invariant.BindersOccur
 import Tamalean.Core.Search.Invariant.LooseTied
 import Tamalean.Core.Search.Invariant.TakersCover
 import Tamalean.Core.Search.Invariants
-import Tamalean.Core.Search.ProvidersSound
 import Tamalean.Core.Search.FormulasHold
 import Tamalean.Core.Search.UniversalsHold
 import Tamalean.Core.Search.GuardsMatch

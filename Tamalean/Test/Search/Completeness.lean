@@ -36,8 +36,8 @@ seed of the scope (`Scope`), each proved from structures of hypotheses, one for 
   that nothing guards, which the seed does not cover and the lemma's scope excludes, as Tamarin
   does; that a seed with a negated action at a slot that only a disjunction guards covers it, while
   Tamarin, and the lemma's scope, refuse its lemma; and that the seed of a guarded lemma covers its
-  slots, through a time equation of its antecedent too (`GoalMoves.negatedLogged`,
-  `SlotsCovered`, `SlotsCovered.of_certifySeed`);
+  slots, through a time equation of its antecedent too (`SlotsCovered`,
+  `SlotsCovered.of_certifySeed`), which the statements no longer need;
 * how many gaps each structure has, and that every one is marked: its docstring starts with
   `TODO (completeness gap):`.  `LIMITATIONS.md` lists them (§6.1), with the same counts; a gap
   that is proved and removed changes the count here;
@@ -516,24 +516,22 @@ info: 'Tamalean.Core.Refutation.SolvedForm.actionsObserved_of_actionsUnified' de
 #print axioms Tamalean.Core.Refutation.SolvedForm.actionsObserved_of_actionsUnified
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.sound_of_buildRealized' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.trace_of_traceFailure' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.sound_of_buildRealized
+#print axioms Tamalean.Core.Refutation.SolvedForm.trace_of_traceFailure
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.nonRedundantB_of_buildRealized' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.traceFailure_of_firstFailure' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.nonRedundantB_of_buildRealized
+#print axioms Tamalean.Core.Refutation.SolvedForm.traceFailure_of_firstFailure
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.instanceEquations_eq_nil' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.laidPos_inj' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.instanceEquations_eq_nil
+#print axioms Tamalean.Core.Refutation.SolvedForm.laidPos_inj
 
 /--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.solvedBuilt' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -542,10 +540,10 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.solvedBuilt' depends on a
 #print axioms BuiltFromSolved.solvedBuilt
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.placed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.laid' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms BuiltFromSolved.placed
+#print axioms BuiltFromSolved.laid
 
 /--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.timed' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -566,40 +564,36 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.edge_lt' depends on axiom
 #print axioms BuiltFromSolved.edge_lt
 
 /--
-info: 'Tamalean.Core.Refutation.Search.OpenReachable.layoutOrder_lt' depends on axioms: [propext,
+info: 'Tamalean.Core.Refutation.SolvedForm.laidRealization_iv' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.laidRealization_iv
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.laidRealization_iv_eq_iff' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms OpenReachable.layoutOrder_lt
+#print axioms Tamalean.Core.Refutation.SolvedForm.laidRealization_iv_eq_iff
 
 /--
-info: 'Tamalean.Core.Refutation.Search.OpenReachable.layoutOrder_edge' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.layoutOrder_follows' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms OpenReachable.layoutOrder_edge
+#print axioms Tamalean.Core.Refutation.SolvedForm.layoutOrder_follows
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.constructPlaced_of_placedInOrder' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.mem_layoutOrder' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.constructPlaced_of_placedInOrder
+#print axioms Tamalean.Core.Refutation.SolvedForm.mem_layoutOrder
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.leafFailure_ne_assembly' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.realized' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.leafFailure_ne_assembly
-
-/--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.providers' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms BuiltFromSolved.providers
+#print axioms BuiltFromSolved.realized
 
 /--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB_chain_of_edge' depends on axioms: [propext,
@@ -782,22 +776,24 @@ info: 'Tamalean.Core.Refutation.Search.chainWaitsAt?_eq_none' depends on axioms:
 #print axioms chainWaitsAt?_eq_none
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.providersB_providersD' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB_edge' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.providersB_providersD
+#print axioms BuiltFromSolved.holdsB_edge
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.providersD_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.holdsB_action' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.providersD_sound
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.holdsB_action
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.providersB' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.realizesB' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms BuiltFromSolved.providersB
+#print axioms BuiltFromSolved.realizesB
 
 /--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.formulas' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -896,10 +892,10 @@ info: 'Tamalean.Core.Refutation.SolvedForm.binders_of_guardedOf' depends on axio
 #print axioms Tamalean.Core.Refutation.SolvedForm.binders_of_guardedOf
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.adjacent' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.noneBetween' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.adjacent
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.noneBetween
 
 /--
 info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.ne_of_notTEq' depends on axioms: [propext,
@@ -1447,16 +1443,17 @@ proposes no instance there; at `pair(~1, ~1)` it proposes the instance. -/
 
 /-! ## A negated action at a slot without an observed action
 
-`GoalMoves.negatedLogged` is left at a leaf that has opened all its formulas and has a negated
-action at a slot whose class has neither a node nor an observed action, where the search has a
-source table: from a seed that covers the free slots of its formulas with an action
-(`SlotsCovered`, a hypothesis of the statements from a seed), without a source table, every leaf
-the search reaches covers them (`SearchReachable.slotsCovered`), and at a leaf that has opened all
-its formulas a covered slot has a node or an observed action in its class
-(`SlotsCovered.anchored`).  The seed `[¬Finish()@#0]` of MinimalPSK does not cover `#0`, and the
-search reaches the case at its root.  The seed of a closed lemma can be such a seed too, where the
-lemma's time point has no guard: the seed of `All #i #j. A()@#i & not (B()@#j) ==> F` (written by
-hand: the property DSL refuses the unguarded `#j`) passes every check of the seed's part of the
+A negated action at a slot whose class has neither a node nor an observed action holds on the
+trace read off a solved leaf: the class gets a dummy `fr` of a name of its own
+(`SolvedForm.dummyStep`), and the solved check reads no such action as a failure.  Before, the
+check did, and the gap on it was closed only from a seed that covers the free slots of its
+formulas with an action (`SlotsCovered`): without a source table, every leaf the search reaches
+covers them (`SearchReachable.slotsCovered`), and at a leaf that has opened all its formulas a
+covered slot has a node or an observed action in its class (`SlotsCovered.anchored`).  The seed
+`[¬Finish()@#0]` of MinimalPSK does not cover `#0`.  The seed of a closed lemma can be such a
+seed too, where the lemma's time point has no guard: the seed of
+`All #i #j. A()@#i & not (B()@#j) ==> F` (written by hand: the property DSL refuses the unguarded
+`#j`) passes every check of the seed's part of the
 scope, and has `¬B()@#1` at a slot that nothing guards, which it does not cover.  The statement
 about the lemma excludes it, as Tamarin does: `#j` is unguarded (`LemmaScope.guarded`), and the
 witness evaluator does not decide its negation (`LemmaScope.negationDecided`).  The seed of
@@ -1592,7 +1589,7 @@ lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/
 #guard_msgs in
 #eval markedFields ``EvaluatorGap
 
-/-- info: (3, 3) -/
+/-- info: (2, 2) -/
 #guard_msgs in
 #eval markedFields ``GoalMoves
 
@@ -1602,7 +1599,7 @@ lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/
 
 /-- info: (1, 1) -/
 #guard_msgs in
-#eval markedFields ``AssemblyMoves
+#eval markedFields ``TraceMoves
 
 /-! ## The central list of invariants -/
 

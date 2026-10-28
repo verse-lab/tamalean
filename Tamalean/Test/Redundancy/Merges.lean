@@ -342,8 +342,8 @@ example : ModuloTheory.Holds registry
 /-!
 `certify_all_traces`, which proves a lemma over every trace, fails on it: with the merge out of
 reach, the two `KU` are trivial goals, as in Tamarin, and the search has no move.  Its leaf is
-not solved: two time points log one `KU`, which without the merge stay two, and the trace's
-construction derives a message once (the solved check's condition on merges,
+not solved: two time points log one `KU`, which without the merge stay two, and the trace read
+off the leaf would derive the message at each (the solved check's condition on merges,
 `Tamalean/Engine/Search/SolvedCheck.lean`).  The search is stuck there, and the report says so,
 and why.  That tactic builds no trace, and says so: its report points back to `certify`, on the
 negated goal or on the lemma stated over non-redundant traces (`ku_once` above, where it holds).
@@ -356,8 +356,8 @@ derivation, which no non-redundant trace has, and says that this does not settle
 error: certify_all_traces: stuck: the leaf is not solved, and the search has no move for the
 condition it fails (merges: one message is derived at two slots (KU(?0) logged at #0 and #1: one
 step, #0 = #1))
-  the criteria do not merge two loggings of one `KU`, and the trace's construction derives a
-message once: it builds no trace with two
+  the criteria do not merge two loggings of one `KU`, and the trace read off the leaf would
+derive the message twice, a name of the attacker's own from its one `Fr`
   outside the scope the solved check is designed for: the search runs without redundancy
 criteria
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search

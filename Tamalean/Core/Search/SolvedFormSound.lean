@@ -36,10 +36,9 @@ assignment (`providersB`) and realizes the context under those valuations and pr
 (`Witness.realizesB`) gives a valid trace the criteria keep that realizes the context:
 `Builtin.realized_of_realizesB`, the statement that a solved leaf has such a trace, with the
 five checks as hypotheses.  That the construction's result passes them on a leaf the solved
-check accepts is not proved here.  It replays, generates each fresh name once and passes the
-criteria from every leaf, an invariant the construction keeps by design
-(`SolvedForm.sound_of_buildRealized`), and it realizes a solved leaf's constraints at its steps
-where their slots have time points (`RealizationSound.lean`); `SearchReachable.attack_of_solved`
+check accepts is not proved here.  The check's last condition decides that it replays, generates
+each fresh name once and passes the criteria (`SolvedForm.traceFailure`), and it realizes a solved
+leaf's constraints at its steps (`RealizationSound.lean`); `SearchReachable.attack_of_solved`
 (`Tamalean/Core/Search/Completeness.lean`) composes this with those, and with each other check of
 the trace built from a solved leaf as a hypothesis of its own (`ConstructionGaps`), and
 `SearchReachable.attack_of_solved_anyCriteria` the same without the criteria.
@@ -312,13 +311,12 @@ criteria (`Witness.nonRedundantB`, with data `D` as `Builtin.nonRedundant_of_non
 of it), `π` is a provider assignment of its trace (`providersB`), and it realizes `ctx` under
 `tv`, `iv` and `π` (`Witness.realizesB`).
 
-It is meant for what the construction returns from a leaf (`SolvedForm.buildRealizedFrom`: the
+It is meant for what the construction returns from a leaf (`SolvedForm.buildRealized`: the
 witness, and its realization, `Witness.Realization.tv`, `iv` and `π`), and it is the
 composition of the five checks' soundness theorems.  It claims nothing about the construction or
-the solved check: not that the construction succeeds on a leaf the solved check accepts, nor
-that its result passes the five checks (it passes three:
-`SolvedForm.sound_of_buildRealized`).  The trace it gives is the witness's, so nothing is
-searched for. -/
+the solved check: not that the construction's result on a leaf the solved check accepts passes
+the five checks (the check decides three: `SolvedForm.traceFailure`).  The trace it gives is the
+witness's, so nothing is searched for. -/
 theorem Builtin.realized_of_realizesB {heads : List (TransparentHead registry)}
     {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)} {D : CriteriaData Sig}

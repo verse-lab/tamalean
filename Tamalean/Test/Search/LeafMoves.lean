@@ -396,8 +396,8 @@ leaf is the trace with one `R` step and one `isend`. -/
 /--
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
 attack trace (5 steps; ~n is a fresh name, $c a public name):
-  0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
-  1. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
+  0. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
+  1. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
   2. gen_fresh: [Fr(~2)] --[KU(~2)]-> [KU(~2)]
   3. isend: [KU(~2)] --[K(~2)]-> [In(~2)]
   4. R: [Fr(~0), In(~2)] --[Act(~0)]-> []

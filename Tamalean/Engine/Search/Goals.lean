@@ -46,8 +46,8 @@ every goal of its kind, in the order the check finds them:
 
 **What no move answers.**  The check reports three kinds in the same pass as goals of their
 condition, so the reader lists them with the goals, and the check keeps its order:
-* a negated action that the step of its slot's class logs (`negatedLogged`); the closer
-  `openContra` closes it at a class with a step or an observed action;
+* a negated action that the step of its slot's class logs, or that the class observes
+  (`negatedLogged`); the closer `openContra` closes it;
 * a universal guarded by `KU` or `Fresh` (`unrecordedGuard`), which no leaf that the search
   reaches has;
 * a `KD` of a message variable (`kdOfVariable`), for which the search's last tier proposes only
@@ -59,7 +59,7 @@ condition, so the reader lists them with the goals, and the check keeps its orde
 
 **What is not a goal.**  The reader does not read the check's other conditions: the equations
 and the sorts (the condition on them also tests contradictions that the closers answer), the
-agreement of the steps' records with their instances, and the assembly.
+agreement of the steps' records with their instances, and the trace read off the graph.
 -/
 
 namespace Tamalean.Core.Refutation.SolvedForm
@@ -297,8 +297,8 @@ inductive Goal (Sig : GProtocolSignature) where
   /-- The leaf observes `A` at `#s`, a slot whose class has no step, and `A` is neither a `KU`
   nor a `K`. -/
   | actionWithoutStep (A : GActionPattern Sig) (s : TimeMetaId)
-  /-- The leaf negates `A` at `#s`, and the step of the slot's class logs it, or the class has
-  neither a step nor an observed action. -/
+  /-- The leaf negates `A` at `#s`, and the step of the slot's class logs it, or the class
+  observes it. -/
   | negatedLogged (A : GActionPattern Sig) (s : TimeMetaId)
   /-- Nothing explains `F`, which the leaf needs at `#s` as `need` says. -/
   | unexplained (F : GFactPattern Sig) (s : TimeMetaId) (need : Need)
@@ -385,7 +385,10 @@ they log: an action observed at a step that no instance of its class logs (`logs
 at a class without a step that logs another action; any other action at a class without a step
 (a `K t` among them: the search takes its origin, `solveAction`, whose case is the node of
 `isend` that sends `t`, with its `KU t` logged before it); and a negated action that the class's
-step logs, or at a class that has neither a step nor an observed action. -/
+step logs, or that the class observes.  A negated action at a class with neither a step nor an
+observed action is no goal: the construction gives the class a dummy `fr` of a name of its own
+(`dummyStep`), which logs no action of the leaf, and a solved system of Tamarin has no goal
+there. -/
 def actionGoals (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) : List (Goal Sig) :=
   ctx.filterMap fun c => match c with
     | .formula (.atom true (.action A s)) =>
@@ -404,11 +407,9 @@ def actionGoals (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) : 
         | some (R, n) =>
             if (v.actions R n).contains (v.resAct A) then some (.negatedLogged A s) else none
         | none =>
-            match loggedAt v ctx s with
-            | [] => some (.negatedLogged A s)
-            | Bs =>
-                if Bs.any fun B => v.resAct B == v.resAct A then some (.negatedLogged A s)
-                else none
+            if (loggedAt v ctx s).any fun B => v.resAct B == v.resAct A then
+              some (.negatedLogged A s)
+            else none
     | _ => none
 
 /-! ## Attacker facts -/

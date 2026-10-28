@@ -127,8 +127,8 @@ structure CriteriaData (Sig : GProtocolSignature) where
   /-- The checker orders a deconstruction before a construction of one term. -/
   kdBeforeKu : Bool := false
   /-- The criteria keep no step that concludes `KD` of a term without a fresh name (the fresh-names
-  criterion).  No reduction reads it: what builds or checks a concrete trace does (the
-  construction of a trace from a leaf, `SolvedForm.build`). -/
+  criterion).  No reduction reads it: what checks a concrete trace does (the check of the trace
+  read off a leaf, `SolvedForm.traceFailure`). -/
   freshNames : Bool := false
   /-- The union symbols whose logged `KU` the checker splits into the elements'. -/
   unions : List Sig.FunSym := []

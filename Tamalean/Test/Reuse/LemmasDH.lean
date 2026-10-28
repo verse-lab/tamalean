@@ -116,7 +116,7 @@ local instance (priority := high) : DefaultGraphSourcesUnderCriteria DH.baseRegi
 error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out 1` — case-split the sources of Out(?33)
   raise it (`certify 52`) or continue by hand
   the leaf is not solved: supplies: no edge ends at the premise Out(?33) (position 0) of the step at #50
-attack extraction: no trace could be built from this leaf: Out(~33), needed at #50, is not in the state: no step of the leaf supplies it (and none of the other 31 open leaves gives one)
+attack extraction: the trace built from this leaf is no attack: step 23 (irecv) cannot fire: its premise Out(~33) is not in the state (and none of the other 31 open leaves gives one)
 path from the goal (51 steps):
   1. decompose ((∀#2. (¬Corrupt($?0) @ #2 ∨ #2 ≮ #0)) ∧ (∀#2. (¬Corrupt($?1) @ #2 ∨ #2 ≮ #0)))
   2. `origin Commit` — the step that emitted Commit($R, $I, pair($?0, pair($?1, exp(exp($g, ~?15), ~?8)))) → Bob_recv at #0

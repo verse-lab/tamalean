@@ -5,10 +5,11 @@ import Tamalean.Core.Search.Invariant.DecidedFormulas
 /-!
 # The slots of a formula with an action are covered on the search's paths
 
-The solved check reports a negated action `¬A@#s` whose slot's class has neither a node nor an
-observed action (`negatedLogged`).  At a leaf that has opened all its formulas, this module shows
-that no leaf the search reaches without a source table has such a negated action, where the seed
-has none (`SearchReachable.slotsCovered`, `SlotsCovered.anchored`).
+A negated action `¬A@#s` whose slot's class has neither a node nor an observed action holds on
+the trace read off a solved leaf (the class's step is a dummy `fr`), and no statement takes this
+module's invariant as a hypothesis.  It shows that, at a leaf that has opened all its formulas, no
+leaf the search reaches without a source table has such a negated action, where the seed has none
+(`SearchReachable.slotsCovered`, `SlotsCovered.anchored`).
 
 **Covered slots** (`Covered`).  A slot is *anchored* when its class has a node or an observed
 action (`Anchored`).  A formula *guards* a slot (`Guards`) when every way of opening it gives the
