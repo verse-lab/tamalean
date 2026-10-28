@@ -423,9 +423,14 @@ def standingGoal (F : GFactPattern Sig) (s : TimeMetaId) (need : Need) :
 
 /-- **The attacker facts that nothing explains, and the open chains**: first what the context
 places in a state, logs at a slot without a step, or records as a chain, in its order; then the
-premises of the steps, step by step, position by position.  A `KD` premise of a step into which
-the leaf has an edge or a chain is explained by it.  A fact stands as `recordedStanding` and
-`kuStanding` say, with the heads that the criteria split (`D`). -/
+premises of the steps, step by step, position by position.  A `KD` premise of a step is
+explained by an edge or a chain into it, or by a step of a class the leaf orders before the
+step's (`before`) that concludes it: a `coerce` that deconstruction before construction puts at
+a logged `KU` (`coerceAtSlot`) comes after the step that concludes its `KD`, and so does the
+`coerce` of a graph source's case after the case's witness.  That a step of the leaf concludes
+the `KD` somewhere else does not explain it: nothing orders that step before the premise.  Any
+other fact stands as `recordedStanding` and `kuStanding` say, with the heads that the criteria
+split (`D`). -/
 def attackerGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (cert : Certificate Sig) : List (Goal Sig) :=
   let split := fun (f : Sig.FunSym) (n : Nat) =>
@@ -436,6 +441,9 @@ def attackerGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : Vie
   let linked := fun (s : TimeMetaId) (l : Nat) => ctx.any fun c => match c with
     | .edge _ _ t l' | .chain _ _ t l' => l' == l && v.rep t == v.rep s
     | _ => false
+  -- a step of a class ordered before `#s` concludes `F`, given after the definitions
+  let concludedBefore := fun (s : TimeMetaId) (F : GFactPattern Sig) =>
+    v.distinctSteps.any fun (s', R', n') => before ctx s' s && (v.conclusions R' n').contains F
   -- what the context places in a state, logs at a slot without a step, or records as a chain
   (ctx.filterMap fun c => match c with
     | .factInState (.KU t) s => standingGoal (.KU t) s .state (ku t)
@@ -453,8 +461,8 @@ def attackerGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : Vie
     (R.rule.premises.map (·.subst n.inst)).zipIdx.filterMap fun (F, l) => match F with
       | .KU t => standingGoal F s (.premise l) (ku t)
       | .KD _ =>
-          if linked s l then none
-          else standingGoal F s (.premise l) (recordedStanding v ctx cert (v.resFact F))
+          if linked s l || concludedBefore s (v.resFact F) then none
+          else some (.unexplained F s (.premise l))
       | .In t =>
           if v.concluded (v.resFact F) then none else standingGoal (.KU t) s (.premise l) (ku t)
       | _ => none

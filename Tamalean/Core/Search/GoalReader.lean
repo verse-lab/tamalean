@@ -218,7 +218,9 @@ theorem standingGoal_failure (F : GFactPattern Sig) (s : TimeMetaId) (need : Nee
   cases st <;> rfl
 
 /-- The condition on attacker facts is the search for the first fact that nothing explains, or
-the first open chain, in the context, else among the premises of the steps. -/
+the first open chain, in the context, else among the premises of the steps: a `KD` premise
+without an edge or a chain into it, and that no step of a class ordered before its step
+concludes, is unexplained. -/
 theorem explainedFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (cert : Certificate Sig) :
     explainedFailure registry D v ctx cert =
@@ -233,6 +235,10 @@ theorem explainedFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig
       let linked := fun (s : TimeMetaId) (l : Nat) => ctx.any fun c => match c with
         | .edge _ _ t l' | .chain _ _ t l' => l' == l && v.rep t == v.rep s
         | _ => false
+      -- a step of a class ordered before `#s` concludes `F`, given after the definitions
+      let concludedBefore := fun (s : TimeMetaId) (F : GFactPattern Sig) =>
+        v.distinctSteps.any fun (s', R', n') =>
+          before ctx s' s && (v.conclusions R' n').contains F
       -- what the context places in a state, or logs at a slot without a step
       ((ctx.findSome? fun c => match c with
         | .factInState (.KU t) s => fail (.KU t) s (ku t)
@@ -250,7 +256,8 @@ theorem explainedFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig
         (R.rule.premises.map (·.subst n.inst)).zipIdx.findSome? fun (F, l) => match F with
           | .KU t => fail F s (ku t)
           | .KD _ =>
-              if linked s l then none else fail F s (recordedStanding v ctx cert (v.resFact F))
+              if linked s l || concludedBefore s (v.resFact F) then none
+              else some (.unexplained F s)
           | .In t => if v.concluded (v.resFact F) then none else fail (.KU t) s (ku t)
           | _ => none).map fun f => .goal (.attacker f) := by
   simp only [explainedFailure, attackerGoals]
