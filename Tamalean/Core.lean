@@ -78,6 +78,7 @@ import Tamalean.Core.Search.Invariant.InstanceSim
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Invariant.Unifiers
 import Tamalean.Core.Search.Invariant.Unified
+import Tamalean.Core.Search.Invariant.KULogged
 import Tamalean.Core.Search.Invariant.EvalGuardSim
 import Tamalean.Core.Search.Invariant.DecidedFormulas
 import Tamalean.Core.Search.Invariant.SeedRealized
