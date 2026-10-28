@@ -612,8 +612,8 @@ theorem TableScope.invariant (ht : TableScope registry table)
     (hg : registry.theory.groups = []) : Invariant.OnTable registry table := fun e he => by
   have hf := ht.goal_formulasAndSortsB he
   refine ⟨hf, fun leaf hl => ?_⟩
-  obtain ⟨E, D, -, hD, hr⟩ := ht.reached he hl
-  refine hr.invariantOn hT hv hg hrules ha hsv hD (fun _ h => nomatch h)
+  obtain ⟨E, D, hku, hD, hr⟩ := ht.reached he hl
+  refine hr.invariantOn hT hv hg hrules ha hsv hku hD (fun _ h => nomatch h)
     (Invariant.of_checks hf (ht.goal_constructorOnlyB he) (ht.goal_wellFormedB he)
       (ht.goal_unprimedNamesB he) (ht.goal_guardedUniversalsB he) (ht.decided e he).1
       (ht.decided e he).2 (ht.binders e he))
@@ -836,15 +836,16 @@ theorem ModelScope.rulesPass {registry : GRuleRegistry Sig} {D : CriteriaData Si
   rulesPass_scope M.rules M.names M.sides
 
 /-- **The invariant holds at every context the checker reaches**, on a model and a seed of the
-scope, whatever the criteria (`AnyCriteriaScope`): one run on the seed (`Reached.invariantOn`),
-which keeps it by the scope's checks (`Invariant.of_checks`), with the model's source table,
-whose leaves keep it because they are contexts the checker reaches from their goals
-(`TableScope.invariant`). -/
-theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+scope, whatever the criteria (`AnyCriteriaScope`), with evidence that every rule concluding a
+`KU` logs it, as the search's is on a model of the scope (`ModelScope.kuLogged`): one run on the
+seed (`Reached.invariantOn`), which keeps it by the scope's checks (`Invariant.of_checks`), with
+the model's source table, whose leaves keep it because they are contexts the checker reaches from
+their goals (`TableScope.invariant`). -/
+theorem Reached.invariant {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (S : AnyCriteriaScope registry D ctx₀)
-    (h : Reached registry D ctx₀ ctx) : Invariant registry ctx :=
+    (hku : E.kuLogged = true) (h : Reached registry D ctx₀ ctx) : Invariant registry ctx :=
   have M := S.model
-  h.invariantOn M.theory.1 M.theory.2.1 M.theory.2.2 M.rulesPass M.attacker M.sides
+  h.invariantOn M.theory.1 M.theory.2.1 M.theory.2.2 M.rulesPass M.attacker M.sides hku
     M.graphTableOf
     (M.tableScope.invariant M.theory.1 M.rulesPass M.attacker M.sides M.theory.2.1 M.theory.2.2)
     (Invariant.of_checks (formulasAndSortsB_of_formulasOnlyB S.seed.formulas)
@@ -861,7 +862,8 @@ theorem SearchNamesUnprimed.of_scope {registry : GRuleRegistry Sig}
     (S : AnyCriteriaScope registry D ctx₀) : SearchNamesUnprimed registry D ctx₀ :=
   fun _ _ _ _ hr hm =>
     SearchNames.dac_of_mem_acceptedMoves S.model.theory.1
-      (hr.invariant S).shape.unprimed (hr.invariant S).shape hm
+      (hr.invariant S S.model.kuLogged).shape.unprimed
+      (hr.invariant S S.model.kuLogged).shape hm
 
 /-! ## The leaves the statements are about -/
 
@@ -884,7 +886,7 @@ theorem OpenReachable.of_search {registry : GRuleRegistry Sig}
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
     (hopen : searchCloses registry D l.next l.ctx = false) :
     OpenReachable registry D ctx₀ l :=
-  ⟨hl, hopen, (hl.reached (SearchNamesUnprimed.of_scope S)).invariant S⟩
+  ⟨hl, hopen, (hl.reached (SearchNamesUnprimed.of_scope S)).invariant S S.model.kuLogged⟩
 
 /-! ## A solved leaf yields an attack -/
 
@@ -1086,7 +1088,7 @@ theorem BuiltFromSolved.formulas {registry : GRuleRegistry Sig}
     (π : Nat → Nat → Option (Nat × Nat)) :
     (Constraint.formula ψ).holdsB registry w rz.tv rz.iv π = true := by
   have hd := ((hB.1.reachable.reached (SearchNamesUnprimed.of_scope S)
-   ).invariant S).decidedFormulas _ hψ
+   ).invariant S S.model.kuLogged).decidedFormulas _ hψ
   simp only [Constraint.decOK, Bool.true_and, Bool.or_eq_true] at hd
   show formulaB registry.theory (labelsD registry w) rz.tv rz.iv ψ = true
   rw [← labelsOf_traceOfD]
@@ -4535,14 +4537,16 @@ structure TraceMoves (registry : GRuleRegistry Sig)
   the dummies are new), meets the criteria (the leaf's merges and orderings are done, and the
   construction's names are faithful).  The statements that no step lies between two slots,
   which the depth-first order does not keep, need no proof: a leaf the statements are about has
-  none (`Invariant.noAdjacency`).  It fails on two models outside the scope, which asks for
-  Tamarin's intruder (`Tamalean/Test/Search/ReadOffGaps.lean`): one whose registry has an
-  attacker rule that concludes a `KU` it does not log fails `kuLoggedB` (`ModelScope.kuLogged`),
-  so the search, whose evidence is the checks, logs no `KU` premise of a node before it
-  (`exploitAt`), and the trace read off a leaf has no step that derives the `KU` of a public name
-  a sending step takes, although the attack exists; one whose registry has no `pub`
-  (`ModelScope.nameRules`) has the `KU` of a public name called trivial, which no rule derives,
-  at a leaf no trace realizes.  Discharged by those proofs. -/
+  none (`Invariant.noAdjacency`).  The `KU` logging a premise reads is there: every `KU` premise
+  of a node has a `KU` logged at a slot ordered before the node (`Invariant.kuPremisesLogged`).
+  It fails on two models outside the scope, which asks for Tamarin's intruder
+  (`Tamalean/Test/Search/ReadOffGaps.lean`): one whose registry has an attacker rule that
+  concludes a `KU` it does not log fails `kuLoggedB` (`ModelScope.kuLogged`), so the search,
+  whose evidence is the checks, logs no `KU` premise of a node before it (`exploitAt`), and the
+  trace read off a leaf has no step that derives the `KU` of a public name a sending step takes,
+  although the attack exists; one whose registry has no `pub` (`ModelScope.nameRules`) has the
+  `KU` of a public name called trivial, which no rule derives, at a leaf no trace realizes.
+  Discharged by those proofs. -/
   blocked : ∀ l why, OpenReachable registry D ctx₀ l →
     leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l
 
@@ -4741,7 +4745,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                 exact FormulaMoves.acceptedMoves_ne_nil_of_falsum hf
               · cases hp : opensWithProgress φ
                 · exact acceptedMoves_ne_nil_of_unopened_msg
-                    (fun _ h => (h.invariant S.toAnyCriteriaScope).bindersOccur)
+                    (fun _ h => (h.invariant S.toAnyCriteriaScope S.model.kuLogged).bindersOccur)
                     (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
                     hl hf hφ hp
                 · exact FormulaMoves.acceptedMoves_ne_nil_of_unopened hl.bounds hf hp
@@ -4859,7 +4863,7 @@ theorem synthPlanE_leaves_ruleIn {registry : GRuleRegistry Sig}
     ∀ x ∈ acc.leanLeaves, ∀ c ∈ x.1, c.RuleIn registry := by
   intro x hx c hc
   have hi := (synthPlanE_leaves_reached (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
-    h hlp x hx).invariant S.toAnyCriteriaScope
+    h hlp x hx).invariant S.toAnyCriteriaScope S.model.kuLogged
   cases c with
   | ruleAt rule s =>
       have := hi.noRule _ hc
