@@ -1,5 +1,6 @@
 import Tamalean.Examples.Minimal.Properties
 import Tamalean.Engine.Tactics.RefutationInteractive
+import Tamalean.Core.Search.Completeness
 
 /-!
 # Leaves whose trace read off the graph is no trace
@@ -12,14 +13,15 @@ does not replay, at which the search has no move:
 
 * **`KU` premises not logged** (`NoKuLog`): the model `P: [ In(x) ] --[ A(x) ]-> [ ]`, its
   registry with one more attacker rule, `badku: [] --[]-> [KU('z')]`, which concludes a `KU` it
-  does not log.  The registry passes every check of the model's part of the scope but
-  `kuLoggedB`, so the search, whose evidence is the checks (`RegistryEvidence.ofChecks`), logs no
-  `KU` premise of a node before it (`exploitAt`).  From `A('c') @ #0` it adds `P` and the `isend`
+  does not log.  The registry fails `kuLoggedB` (`ModelScope.kuLogged`), so the search, whose
+  evidence is the checks (`RegistryEvidence.ofChecks`), logs no `KU` premise of a node before it
+  (`exploitAt`).  From `A('c') @ #0` it adds `P` and the `isend`
   that sends `'c'`, whose premise `KU('c')` is trivial.  The trace read off the leaf is
   `isend('c'), P('c')`, whose first step cannot fire; `pub('c'), isend('c'), P('c')` is an
   attack.
-* **A public name without `pub`** (`NoPub`): the same model's registry without `pub`.  The
-  `KU('c')` logged before the `isend` is trivial, and no rule logs it: the trace read off the
+* **A public name without `pub`** (`NoPub`): the same model's registry without `pub`, which fails
+  `nameRulesB` (`ModelScope.nameRules`).  The `KU('c')` logged before the `isend` is trivial, and
+  no rule logs it: the trace read off the
   leaf has a step of no rule there, and no trace realizes the leaf, since no rule gives the
   attacker `'c'`.
 * **Two loggings of one `KU` without the merges** (`Unmerged`): `P: [ In(h(x)) ] --[ A(x) ]-> [ ]`
@@ -29,9 +31,13 @@ does not replay, at which the search has no move:
   read off the leaf derives `h(~0)` at the class of the second logging before `KU(~0)`.  The
   attack exists, in the other order.
 
-The first two are models of the scope of the completeness statements (with the model's own
-criteria), where `blocked` fails; the third is outside it (no criteria), where the general form
-of the attack (`SearchReachable.attack_of_solved_anyCriteria`) needs the decided condition.
+The first two are outside the scope of the completeness statements, which asks for Tamarin's
+intruder: rules that derive every name (`pub`, `gen_fresh`), each logging and concluding the `KU`
+it derives, which Tamarin's are, and with which it always logs a node's `KU` premises before the
+node.  Each passes every other check of the model's part of the scope, so they are the reason for
+the two checks: with the model's own criteria `blocked` fails on them.  The third is outside it
+(no criteria), where the general form of the attack
+(`SearchReachable.attack_of_solved_anyCriteria`) needs the decided condition.
 -/
 
 namespace Tamalean.Test.Search.ReadOffGaps
@@ -93,12 +99,12 @@ def reg : GRuleRegistry S := { rules := registry.rules ++ [badku], theory := reg
 def D : CriteriaData S := (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 def seed : Ctx S := [.observed (.ProtoAction .A [.const "c"]) ⟨0⟩]
 
--- the registry fails `kuLoggedB` only, among the checks of the model's part of the scope that
--- are Booleans
+-- the registry is outside the scope: it fails `kuLoggedB`, and only that among the checks of the
+-- model's part of the scope that are Booleans
 #guard reg.kuLoggedB == false
-#guard reg.attackerRulesB && reg.inOnlyFromSendB && reg.frFromFreshB &&
-  reg.attackerActionsAloneB && reg.unprimedNamesB && reg.constructorOnlyB &&
-  reg.sidesConstructorOnlyB && reg.sidesOnVariablesB && reg.kuConcludedB
+#guard reg.attackerRulesB && reg.inOnlyFromSendB && reg.frFromFreshB && reg.nameRulesB &&
+  reg.kuConcludedB && reg.frOnlyFromFrB && reg.attackerActionsAloneB && reg.unprimedNamesB &&
+  reg.constructorOnlyB && reg.sidesConstructorOnlyB && reg.sidesOnVariablesB
 #guard seed.seedScopeB reg.theory
 
 -- one open leaf, not out of fuel, that fails the last condition only; its trace does not replay,
@@ -111,7 +117,8 @@ def seed : Ctx S := [.observed (.ProtoAction .A [.const "c"]) ⟨0⟩]
   ⟨reg.rules.findIdx (·.name == "isend"), [.const "c"]⟩,
   ⟨reg.rules.findIdx (·.name == "P"), [.const "c"]⟩]).isSome
 
--- with the model's own registry, the leaf is solved
+-- the model's own registry is Tamarin's intruder, and there the leaf is solved
+#guard registry.nameRulesB && registry.kuLoggedB && registry.kuConcludedB && registry.frOnlyFromFrB
 #guard leaves registry D 40 seed == [(false, none, ["pub", "isend", "P"], true)]
 
 end NoKuLog
@@ -126,10 +133,12 @@ private abbrev S := protocolSig
 def reg : GRuleRegistry S :=
   { rules := registry.rules.filter (·.name != "pub"), theory := registry.theory }
 
--- the registry passes every check of the model's part of the scope that is a Boolean
-#guard reg.attackerRulesB && reg.inOnlyFromSendB && reg.frFromFreshB &&
-  reg.attackerActionsAloneB && reg.unprimedNamesB && reg.constructorOnlyB &&
-  reg.sidesConstructorOnlyB && reg.sidesOnVariablesB && reg.kuLoggedB && reg.kuConcludedB
+-- the registry is outside the scope: it fails `nameRulesB`, and only that among the checks of the
+-- model's part of the scope that are Booleans
+#guard reg.nameRulesB == false
+#guard reg.attackerRulesB && reg.inOnlyFromSendB && reg.frFromFreshB && reg.kuLoggedB &&
+  reg.kuConcludedB && reg.frOnlyFromFrB && reg.attackerActionsAloneB && reg.unprimedNamesB &&
+  reg.constructorOnlyB && reg.sidesConstructorOnlyB && reg.sidesOnVariablesB
 
 -- one open leaf that fails the last condition only: its trace has a step of no rule
 #guard leaves reg NoKuLog.D 40 NoKuLog.seed ==

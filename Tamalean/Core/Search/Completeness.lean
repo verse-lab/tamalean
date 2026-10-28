@@ -507,20 +507,23 @@ def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.inScopeB (e : SourceEntr
 on its plan from its goal (`checkLeafPlan`, the first part of the entry's certificate,
 `SourceEntry.CheckedOn.checks`, which `source_table` emits), with criteria
 data without a table or graph sources (as a table is computed: with its criteria's own data,
-`RedundancyCriteria.checkerData`, or the data of no criteria), under any evidence of the
-registry; each entry is in the scope (`SourceEntry.inScopeB`); and every binder of each entry's
-goal occurs in its body (`Ctx.bindersOccurB`).  So an entry's leaves are
-contexts the checker reaches from its goal (`TableScope.reached`), and the invariant holds
-there (`TableScope.invariant`), which a case renames into a using context.  Each case of an
-entry at an action goal adds a step at the slot of the goal (`TableScope.recordsGoalStepB`).  A case leaves out the goal's constraints, which the using
-context has: its formulas, and its sort conditions as they are (`Constraint.foundIn`), so a
+`RedundancyCriteria.checkerData`, or the data of no criteria), under evidence of the registry
+that every rule concluding a `KU` logs it; each entry is in the scope
+(`SourceEntry.inScopeB`); and every binder of each entry's goal occurs in its body
+(`Ctx.bindersOccurB`).  So an entry's leaves are contexts the checker reaches from its goal
+(`TableScope.reached`), and the invariant holds there (`TableScope.invariant`), which a case
+renames into a using context.  Each case of an entry at an action goal adds a step at the slot of
+the goal (`TableScope.recordsGoalStepB`).  A case leaves out the goal's constraints, which the
+using context has: its formulas, and its sort conditions as they are (`Constraint.foundIn`), so a
 node's side condition that is the goal's stays recorded (`termCondition_mem_caseAt`); the goal of
 a fresh name's entry, `KU(?0)` with `isFresh ?0`, is in the scope.  The empty table is in it. -/
 structure TableScope (registry : GRuleRegistry Sig) (table : List (SourceEntry Sig)) : Prop where
   /-- Each entry's leaves are the plan checker's on its plan from its goal, with criteria data
-  without a table or graph sources. -/
+  without a table or graph sources, and with evidence that every rule concluding a `KU` logs it,
+  as the model's (`ModelScope.kuLogged`), so that the checker logged the `KU` premises of the
+  leaves' nodes (`Invariant.kuPremisesLogged`). -/
   checked : ∀ e ∈ table, ∃ (E : RegistryEvidence registry) (D : CriteriaData Sig),
-    D.table = [] ∧ D.graphSources = [] ∧
+    E.kuLogged = true ∧ D.table = [] ∧ D.graphSources = [] ∧
       @checkLeafPlan Sig registry E D e.goal e.plan = some e.leafCtxs
   /-- Each entry is in the scope (`SourceEntry.inScopeB`). -/
   entries : ∀ e ∈ table, e.inScopeB = true
@@ -590,11 +593,11 @@ the empty table, `GraphTable`): the plan checker returns them for the entry's pl
 theorem TableScope.reached (ht : TableScope registry table) {e : SourceEntry Sig} (he : e ∈ table)
     {leaf : Ctx Sig} (hl : leaf ∈ e.cases) :
     ∃ (E : RegistryEvidence registry) (D : CriteriaData Sig),
-      GraphTable D [] ∧ @Reached Sig registry E D e.goal leaf := by
-  obtain ⟨E, D, hD, hS, hchk⟩ := ht.checked e he
+      E.kuLogged = true ∧ GraphTable D [] ∧ @Reached Sig registry E D e.goal leaf := by
+  obtain ⟨E, D, hku, hD, hS, hchk⟩ := ht.checked e he
   have hin := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at hin
-  exact ⟨E, D, GraphTable.nil hD hS, checkLeafPlan_reached
+  exact ⟨E, D, hku, GraphTable.nil hD hS, checkLeafPlan_reached
     (LeafPlan.dataPasses_scope hin.1.1.1.1.1.2 hin.1.1.2 hin.2) hchk leaf
     (SourceEntry.mem_leafCtxs_of_mem_cases hl)⟩
 
@@ -609,8 +612,8 @@ theorem TableScope.invariant (ht : TableScope registry table)
     (hg : registry.theory.groups = []) : Invariant.OnTable registry table := fun e he => by
   have hf := ht.goal_formulasAndSortsB he
   refine ⟨hf, fun leaf hl => ?_⟩
-  obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
-  exact hr.invariantOn hT hv hg hrules ha hsv hD (fun _ h => nomatch h)
+  obtain ⟨E, D, -, hD, hr⟩ := ht.reached he hl
+  refine hr.invariantOn hT hv hg hrules ha hsv hD (fun _ h => nomatch h)
     (Invariant.of_checks hf (ht.goal_constructorOnlyB he) (ht.goal_wellFormedB he)
       (ht.goal_unprimedNamesB he) (ht.goal_guardedUniversalsB he) (ht.decided e he).1
       (ht.decided e he).2 (ht.binders e he))
@@ -631,13 +634,15 @@ def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.scopeB (T : GTheory Sig)
     e.goal.bindersOccurB
 
 /-- **A table of checked entries that pass the test is in the scope** (`SourceEntry.scopeB`):
-each entry's leaves are the plan checker's with data without a table or graph sources, as
-`source_table` computes and certifies them. -/
+each entry's leaves are the plan checker's with data without a table or graph sources, under
+evidence that every rule concluding a `KU` logs it, as `source_table` computes and certifies them
+with the model's evidence. -/
 theorem TableScope.of_scopeB {E : RegistryEvidence registry} {D : CriteriaData Sig}
     (hD : D.table = []) (hS : D.graphSources = [])
     (hc : ∀ e ∈ table, @checkLeafPlan Sig registry E D e.goal e.plan = some e.leafCtxs)
-    (hs : table.all (·.scopeB registry.theory) = true) : TableScope registry table where
-  checked e he := ⟨E, D, hD, hS, hc e he⟩
+    (hku : E.kuLogged = true) (hs : table.all (·.scopeB registry.theory) = true) :
+    TableScope registry table where
+  checked e he := ⟨E, D, hku, hD, hS, hc e he⟩
   entries e he := by
     have := List.all_eq_true.mp hs e he
     simp only [SourceEntry.scopeB, Bool.and_eq_true] at this
@@ -653,9 +658,18 @@ theorem TableScope.of_scopeB {E : RegistryEvidence registry} {D : CriteriaData S
 
 end TableScope
 
+/-- **The registry has the attacker's rules that derive a name**: `pub`, for a public name, and
+`gen_fresh`, for a fresh one. -/
+def _root_.Tamalean.Core.GRuleRegistry.nameRulesB (registry : GRuleRegistry Sig) : Bool :=
+  decide (AttackerRules.pub Sig ∈ registry.rules) &&
+    decide (AttackerRules.genFresh Sig ∈ registry.rules)
+
 /-- **The model's part of the scope**: the registry `registry`, with the data `D` its search runs
 with, whatever criteria they are the data of (those are `CriteriaScope`,
-which `Scope` adds).  Each field is decided once per model. -/
+which `Scope` adds).  Each field is decided once per model.  Its attacker is Tamarin's intruder:
+the rules the checker builds nodes of, those that derive a name, and the construction rules,
+each logging and concluding the `KU` it derives (`attacker`, `inFromSend`, `frFromFresh`,
+`nameRules`, `kuLogged`, `kuConcluded`, `frOnlyFromFr`). -/
 structure ModelScope (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) : Prop where
   /-- The carrier: no equational builtin, so its constructors are structural, and it has no
@@ -680,6 +694,29 @@ structure ModelScope (registry : GRuleRegistry Sig)
   inFromSend : registry.inOnlyFromSendB = true
   /-- Only `fr` concludes `Fr` or logs `Fresh`. -/
   frFromFresh : registry.frFromFreshB = true
+  /-- **The attacker derives every name**: the registry has `pub`, `[] --[KU $x]-> [KU $x]`, and
+  `gen_fresh`, `[Fr(~x)] --[KU ~x]-> [KU ~x]` (`GRuleRegistry.nameRulesB`), as Tamarin's intruder
+  and every registry the frontend builds (`defaultAttackerRules`).  The check reads the `KU` of a
+  public name, and of a variable no step takes, as settled whatever the rules (`kuStanding`), and
+  the trace read off a leaf derives it by these rules (`kuStep`).  A registry without `pub` is
+  outside: the check accepts a leaf where the attacker knows `'c'`, which no rule of it derives
+  (`Test/Search/ReadOffGaps.lean`). -/
+  nameRules : registry.nameRulesB = true
+  /-- **Every rule that concludes `KU p` logs `KU p`** (`GRuleRegistry.kuLoggedB`), as each of
+  Tamarin's intruder rules does.  The search's evidence then logs every `KU` premise of a node
+  before the node (`exploitAt`, `Invariant.kuPremisesLogged`), as Tamarin always does.  A registry
+  with an attacker rule `[] --[]-> [KU('z')]` is outside: the search logs no `KU` premise there,
+  and leaves a leaf whose trace does not replay without a move
+  (`Test/Search/ReadOffGaps.lean`). -/
+  kuLogged : registry.kuLoggedB = true
+  /-- **Every rule that logs `KU p` concludes `KU p`** (`GRuleRegistry.kuConcludedB`), as each of
+  Tamarin's intruder rules does: the step at the slot where a node's `KU` premise is logged has
+  the `KU` in the state after it. -/
+  kuConcluded : registry.kuConcludedB = true
+  /-- **Every rule that concludes an `Fr` is `fr` itself** (`GRuleRegistry.frOnlyFromFrB`), as in
+  Tamarin, where a fresh name comes from its built-in rule only: the fresh names the solved check
+  compares, those that steps of `fr` generate (`freshGoals`), are every name a step generates. -/
+  frOnlyFromFr : registry.frOnlyFromFrB = true
   /-- **The model's source table reaches the search as its graph sources**: the data's graph
   sources are the entries of a table of the scope, checked plans whose leaves keep the invariant
   and each of whose cases records a step at the goal's slot (`TableScope`), and the data has no
@@ -823,8 +860,8 @@ theorem SearchNamesUnprimed.of_scope {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     (S : AnyCriteriaScope registry D ctx₀) : SearchNamesUnprimed registry D ctx₀ :=
   fun _ _ _ _ hr hm =>
-    SearchNames.dac_of_mem_acceptedMoves S.model.theory.1 (hr.invariant S).shape.unprimed
-      (hr.invariant S).shape hm
+    SearchNames.dac_of_mem_acceptedMoves S.model.theory.1
+      (hr.invariant S).shape.unprimed (hr.invariant S).shape hm
 
 /-! ## The leaves the statements are about -/
 
@@ -847,8 +884,7 @@ theorem OpenReachable.of_search {registry : GRuleRegistry Sig}
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
     (hopen : searchCloses registry D l.next l.ctx = false) :
     OpenReachable registry D ctx₀ l :=
-  ⟨hl, hopen, (hl.reached (SearchNamesUnprimed.of_scope S)).invariant
-    S⟩
+  ⟨hl, hopen, (hl.reached (SearchNamesUnprimed.of_scope S)).invariant S⟩
 
 /-! ## A solved leaf yields an attack -/
 
@@ -4499,14 +4535,14 @@ structure TraceMoves (registry : GRuleRegistry Sig)
   the dummies are new), meets the criteria (the leaf's merges and orderings are done, and the
   construction's names are faithful).  The statements that no step lies between two slots,
   which the depth-first order does not keep, need no proof: a leaf the statements are about has
-  none (`Invariant.noAdjacency`).  It fails on two models of the scope
-  (`Tamalean/Test/Search/ReadOffGaps.lean`): one whose registry has an attacker rule that
-  concludes a `KU` it does not log fails `kuLoggedB`, so the search, whose evidence is the
-  checks, logs no `KU` premise of a node before it (`exploitAt`), and the trace read off a leaf
-  has no step that derives the `KU` of a public name a sending step takes, although the attack
-  exists; one whose registry has no `pub` has the `KU` of a public name called trivial, which no
-  rule derives, at a leaf no trace realizes.  Discharged by those proofs, on a scope that
-  excludes the two. -/
+  none (`Invariant.noAdjacency`).  It fails on two models outside the scope, which asks for
+  Tamarin's intruder (`Tamalean/Test/Search/ReadOffGaps.lean`): one whose registry has an
+  attacker rule that concludes a `KU` it does not log fails `kuLoggedB` (`ModelScope.kuLogged`),
+  so the search, whose evidence is the checks, logs no `KU` premise of a node before it
+  (`exploitAt`), and the trace read off a leaf has no step that derives the `KU` of a public name
+  a sending step takes, although the attack exists; one whose registry has no `pub`
+  (`ModelScope.nameRules`) has the `KU` of a public name called trivial, which no rule derives,
+  at a leaf no trace realizes.  Discharged by those proofs. -/
   blocked : ∀ l why, OpenReachable registry D ctx₀ l →
     leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l
 
