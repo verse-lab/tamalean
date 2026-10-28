@@ -306,7 +306,7 @@ What this is, and is not:
   deduction `mult`, and `⊕` under xor. The checker accepts the reduction over a
   carrier with a table of variants or a recorded group (Diffie-Hellman's, xor's);
   its soundness does not read that gate, which keeps the carriers with neither
-  without normal-form conditions (`Reached.noNormalForm`). A normal sum is a sum of
+  without normal-form conditions (`Invariant.noNormalForm`). A normal sum is a sum of
   two terms that share no summand, neither `zero`, so its summands are theirs
   (`Xor.DeductionCarrier.xflat_xor_perm`) and its normal form is its canonical
   arrangement (`Xor.DeductionCarrier.normal_xor_acCanon`). A normal product is a `mult` node whose factors are those of
