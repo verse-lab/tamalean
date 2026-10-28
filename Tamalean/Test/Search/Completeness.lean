@@ -1056,8 +1056,9 @@ end MinimalPSK
 open Lean Meta Elab Tactic Tamalean.Core.Refutation.Interactive
   Tamalean.Core.Refutation.Checker in
 /-- `seed_in_scope` reports, as an error, the checks the scope asks of the context of the
-current refutation goal (`SeedScope`): it records every step as a node (`Ctx.noRuleB`), has no
-constraint but formulas (`Ctx.formulasOnlyB`), applies no destructor (`Ctx.constructorOnlyB`),
+current refutation goal (`Ctx.seedScopeB`, `SeedScope`): it records every step as a node
+(`Ctx.noRuleB`, which the next check implies), has no constraint but formulas
+(`Ctx.formulasOnlyB`), applies no destructor (`Ctx.constructorOnlyB`),
 its universals are guarded by actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`),
 its existentials are guarded as the witness evaluator decides them, with the registry's theory
 (`Ctx.guardedExistentialsB`), and so are its universals (`Ctx.decidedUniversalsB`); every binder

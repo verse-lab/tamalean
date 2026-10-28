@@ -87,7 +87,7 @@ cases record a step at their goal's slot, and no table on the table path (`Table
 `GraphTable`), symbol tables with every fact and action symbol (`TablesComplete`), no
 public name of a rule with a prime, which no quoted name of Tamarin has and every name the
 construction gives an open public variable has (`ModelScope`).  The seed, the context the search
-starts from: it records every step as a node, has no constraint but formulas, applies no
+starts from: it has no constraint but formulas, so it records every step as a node, applies no
 destructor, its universals are guarded by actions other than `KU` and `Fresh`, its existentials
 and universals are guarded as the witness evaluator reads them, every binder of its formulas
 occurs in its body, and no public name of it has a prime (`SeedScope`):
@@ -730,10 +730,9 @@ with the lemmas seeded into it, as the tactic builds it (`Seed.certifySeed`, `en
 registry `registry`, whose theory the witness evaluator reads.  Each field is decided on the seed
 (`Ctx.seedScopeB`). -/
 structure SeedScope (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) : Prop where
-  /-- It records every step as a node (`Ctx.noRuleB`). -/
-  noRule : ctx₀.noRuleB = true
   /-- It has no constraint but formulas (`Ctx.formulasOnlyB`), as `enterSeed` builds it: no
-  node and no normal-form condition. -/
+  node, no normal-form condition, and no step recorded loosely, so that it records every step as
+  a node (`noRule_of_formulasAndSortsB`). -/
   formulas : ctx₀.formulasOnlyB = true
   /-- It applies no destructor (`Ctx.constructorOnlyB`): a lemma such as
   `All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = <a, b> ==> not (a = a)` is outside. -/
@@ -4935,7 +4934,9 @@ statements from a seed hold of the lemma, the gap between the seed and the lemma
 /-- **The checks the scope asks of a seed** (`SeedScope`), as one Boolean the kernel evaluates:
 among them, that no public name of the seed has a prime (`Ctx.unprimedNamesB`), so that the
 names the construction gives open public variables are none of the lemma's, and that every
-application of it is at its symbol's arity (`Ctx.wellFormedB`). -/
+application of it is at its symbol's arity (`Ctx.wellFormedB`).  That it records every step as a
+node (`Ctx.noRuleB`) follows from its formulas only (`Ctx.formulasOnlyB`): `SeedScope` does not
+read it. -/
 def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig) (ctx : Ctx Sig) :
     Bool :=
   ctx.noRuleB && ctx.formulasOnlyB && ctx.constructorOnlyB && ctx.guardedUniversalsB &&
@@ -4946,8 +4947,8 @@ def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig) (ct
 theorem SeedScope.of_seedScopeB {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (h : ctx.seedScopeB registry.theory = true) : SeedScope registry ctx := by
   simp only [Ctx.seedScopeB, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨h₁, h₂⟩, h₃⟩, h₄⟩, h₅⟩, h₆⟩, h₇⟩, h₈⟩, h₉⟩ := h
-  exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨-, h₂⟩, h₃⟩, h₄⟩, h₅⟩, h₆⟩, h₇⟩, h₈⟩, h₉⟩ := h
+  exact ⟨h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉⟩
 
 /-- **The seeded lemmas of the context `certify` searches from**, for the lemma `φ` with the reused
 lemmas `lemmas`: its formulas that are one of `lemmas`, seeded, which the solved check exempts
