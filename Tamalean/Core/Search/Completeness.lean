@@ -80,8 +80,10 @@ steps that cost none (`Memo.step_lt`), and takes the steps of `SearchReachable`
 **The scope** (`Scope`): conditions on a model, on its criteria and on a seed, each decided once per
 model or on the seed.  The model: a carrier without an equational builtin (structural,
 argument-wise at every constructor, no table of variants, no group), rules that apply no
-destructor and whose side conditions are sort conditions on variables, the attacker's rules the
-checker builds nodes of, graph sources that are the entries of a
+destructor and whose side conditions are sort conditions on variables, Tamarin's intruder (the
+attacker's rules the checker builds nodes of, `pub` and `gen_fresh`, each rule concluding a `KU`
+logging it and each logging a `KU` concluding it, `fr` the only rule concluding `Fr`), graph
+sources that are the entries of a
 source table of checked plans whose goals are as a seed is, but for a sort condition, and whose
 cases record a step at their goal's slot, and no table on the table path (`TableScope`,
 `GraphTable`), symbol tables with every fact and action symbol (`TablesComplete`), no
@@ -106,10 +108,10 @@ do, the last where the context has no such name, `SearchNamesUnprimed.of_scope`)
 solved check rests on.  It is the central list of the invariants the search maintains, one
 documented field per invariant (`Invariant`, `Invariants.lean`), proved by induction over
 `Reached` from the scope: one run of the framework's generic theorem on their conjunction
-(`Reached.invariantOn`), and beside it two invariants of the loose records, which keep proofs of
-their own.  The edges, the actions and the facts recorded loosely are stated over the
-solutions of the equations, not after the context's definitions, which change as the context
-grows; at a solved leaf they give the forms the construction reads
+(`Reached.invariantOn`), and beside it the two invariants of the loose records, which keep proofs
+of their own.  The edges, the actions, the loggings of the `KU` premises and the facts recorded
+loosely are stated over the solutions of the equations, not after the context's definitions,
+which change as the context grows; at a solved leaf they give the forms the construction reads
 (`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`), and one
 fact after the definitions (`SolvedForm.resFact_eq_of_factsUnified`).  Every field is proved:
 the invariant holds at every context the checker reaches (`Reached.invariant`), which follows the
