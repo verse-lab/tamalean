@@ -790,6 +790,28 @@ info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.holdsB_action' depends on 
 #print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.holdsB_action
 
 /--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.replays_of' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.replays_of
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.steplessSupplied' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.steplessSupplied
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.edgesProvided' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.edgesProvided
+
+/--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.realizesB' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in

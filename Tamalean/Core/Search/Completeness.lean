@@ -4469,15 +4469,21 @@ structure TraceMoves (registry : GRuleRegistry Sig)
   search and no failure: whether the trace is one is decided.  Before, a construction assembled
   the trace message by message, kept the criteria by construction, and backtracked over the
   orders of the classes (up to 970 000 attempts on one leaf of the corpus); the field asked that
-  some order give every class a time point.  What is left is the proof that the trace read off a
-  solved leaf replays (every premise has its edge's source or, for a `KU`, a step of the class of
-  the `KU` that exploitation put before it, and every linear conclusion one consumer), generates
-  each fresh name once (the leaf's `fr` steps take one name each, the attacker's own names and
-  the dummies are new), meets the criteria (the leaf's merges and orderings are done, and the
-  construction's names are faithful).  The statements that no step lies between two slots,
-  which the depth-first order does not keep, need no proof: a leaf the statements are about has
-  none (`Invariant.noAdjacency`).  The `KU` logging a premise reads is there: every `KU` premise
-  of a node has a `KU` logged at a slot ordered before the node (`Invariant.kuPremisesLogged`).
+  some order give every class a time point.  That the trace replays is proved from the check's
+  conditions and the invariant, where every `KD` premise of a node without an edge into it has an
+  earlier step that concludes it (`SolvedForm.SolvedLaid.replays_of`, with
+  `SolvedForm.SolvedLaid.steplessSupplied`): the providers read off the leaf are a provider
+  assignment, every premise with an edge its edge's source, a `KU` premise of a node the step of
+  the class of the `KU` that exploitation put before it (`Invariant.kuPremisesLogged`), the
+  premises of a class without a node the `fr` in front or the steps that log the arguments the
+  criteria's split logs, and every linear conclusion one consumer.  What is left is that the
+  check gives that `KD` premise an earlier step (`SolvedForm.KDSupplied`: it reads a `KD` premise
+  without an edge or a chain as settled by any step that concludes it, unordered), and that the
+  trace generates each fresh name once (the leaf's `fr` steps take one name each, the attacker's
+  own names and the dummies are new) and meets the criteria (the leaf's merges and orderings are
+  done, and the construction's names are faithful).  The statements that no step lies between
+  two slots, which the depth-first order does not keep, need no proof: a leaf the statements are
+  about has none (`Invariant.noAdjacency`).
   It fails on two models outside the scope, which asks for Tamarin's intruder
   (`Tamalean/Test/Search/ReadOffGaps.lean`): one whose registry has an attacker rule that
   concludes a `KU` it does not log fails `kuLoggedB` (`ModelScope.kuLogged`), so the search,
