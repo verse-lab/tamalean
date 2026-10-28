@@ -2520,8 +2520,8 @@ takes `Fr` of the name, so a case may leave it out (`termCondition_mem_caseAt`),
 and `source_table` keeps only the entries the kernel decides are in the scope
 (`SourceEntry.scopeB`). The model's table reaches the search as its graph
 sources (`ModelScope.graphTable`). The seed
-(`SeedScope`): it records every step as a node, has no constraint but formulas
-(`Ctx.formulasOnlyB`, as `enterSeed` builds it), applies no destructor
+(`SeedScope`): it has no constraint but formulas (`Ctx.formulasOnlyB`, as
+`enterSeed` builds it), so it records every step as a node, applies no destructor
 (`Ctx.constructorOnlyB`), its universals are guarded by actions other than `KU`
 and `Fresh` (`Ctx.guardedUniversalsB`),
 and its existentials and universals are guarded as the witness evaluator decides
@@ -2635,7 +2635,7 @@ into the using context.
 | `noAdjacency` | no formula says that no step lies between two slots (`∀#k. ¬(#a < #k) ∨ ¬(#k < #b)`, `adjEdges`), so that the trace read off a leaf keeps every such statement of the leaf, whatever its order | formulas | none of its own: the run proves the formulas decided without such statements, which gives this field with `decidedFormulas` | what `decidedFormulas` rests on: the witness evaluator decides no such statement, so the seed and the table's goals have none |
 | `bindersOccur` | every binder of a formula occurs in its body | formulas | the same | the seed and the table's goals (`SeedScope.bindersOccur`, `TableScope.binders`); the shape tests, for a rewriting |
 | `noFactInState` | no fact is stored in a state (`factInState`), so that every fact in a state the expansion reads is a premise of a node | loose records | a recorded step, a copy, a case of the table; both rewrites | the seed and the table's goals (`SeedScope.formulas`, `TableScope.goal_formulasAndSortsB`) |
-| `noRule` | no step is recorded loosely, outside a node | loose records | not on the framework: one lemma per checker | the seed (`SeedScope.noRule`) |
+| `noRule` | no step is recorded loosely, outside a node | loose records | not on the framework: one lemma per checker | the seed and the table's goals (`SeedScope.formulas`, `TableScope.goal_formulasAndSortsB`) |
 | `looseTied` | every fact recorded loosely next to a node, a premise or a fresh name taken that `splitEq` or `splitAtoms` restates along the equations it adds, and a conclusion that the record of a chain's step puts next to its node, is a fact of a node at its slot that every solution makes one with it | loose records | not on the framework: one lemma per checker | the shape tests |
 
 The shape tests read one leaf, or one application by its symbol and number of
