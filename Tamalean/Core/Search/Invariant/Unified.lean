@@ -3,7 +3,8 @@ import Tamalean.Core.Search.Invariant.Unifiers
 /-!
 # Every edge joins one fact, and every action is observed, under every solution of the equations
 
-Two conjuncts of the invariant of reached contexts, proved together, over every solution of the
+Two fields of the invariant of reached contexts (`Invariant.edgesUnified`,
+`Invariant.actionsUnified`), proved together, over every solution of the
 context's equations (`Unifies`, `Invariant/Unifiers.lean`):
 
 * **every edge joins two facts that every solution makes one** (`EdgesUnified`): the conclusion
@@ -36,8 +37,9 @@ The invariant is one of the framework's (`unifiedInv`, in the categories of node
   see the substitution and solves the context's equations;
 * a rewriting (`normalize`), in a context that passes the shape tests of the scope over a
   structural carrier, rewrites a term into one of the same value under every valuation: this
-  obligation rests on the shape tests of the old context, so the two invariants run together;
-* a case of the source table is a renamed leaf, which keeps both (`TableUnified`).
+  obligation rests on the shape tests of the old context, so it is kept where they hold
+  (`LocalInv.RewritesWhere`);
+* a case of the source table is a renamed leaf, which keeps both.
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -457,12 +459,6 @@ theorem unifiedIn_replaceP {registry : GRuleRegistry Sig}
 
 /-! ## The source table -/
 
-/-- **The leaves of a source table keep both conjuncts, and the goals of its entries have no
-constraint but formulas**, so that a renamed leaf keeps its nodes and edges in a case, and what
-the case leaves out as the goal's is in the using context.  The empty table is so. -/
-def TableUnified (table : List (SourceEntry Sig)) : Prop :=
-  ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ ∀ leaf ∈ e.cases, UnifiedIn leaf leaf
-
 theorem rename_isFormula (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId)
     (c : Constraint Sig) : (c.rename σ ρ).isFormula = c.isFormula := by
   cases c <;> rfl
@@ -687,7 +683,7 @@ exploitation likewise, its node of a rule without actions; a `coerce` logs the `
 logs; an edge joins what the equations beside it equate; a case of the table renames a leaf that
 keeps both; every other piece adds no node and no edge. -/
 theorem unified_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} (ht : TableUnified table) :
+    {table : List (SourceEntry Sig)} (ht : unifiedInv.OnTable table) :
     ∀ p : Piece Sig, p.Keeps registry table unifiedInv := by
   intro p
   cases p
@@ -726,7 +722,7 @@ theorem unified_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     intro _ _ _ hf _ hctx hp
     obtain ⟨rfl, he, hleaf, happ, -⟩ := hf
     simp only [SourceEntry.appliesAt, Bool.and_eq_true] at happ
-    exact ((unifiedIn_caseAt registry (ht e he).1 happ.1.1.1 ((ht e he).2 leaf hleaf)).mono
+    exact ((unifiedIn_caseAt registry (ht e he).1 happ.1.1.1 (holds_unifiedInv.mp ((ht e he).2 leaf hleaf))).mono
       fun _ hd => (List.mem_append.mp hd).elim (fun h => hp h) fun h => hctx h).good
   all_goals exact Piece.keeps_of_framed registry table rfl
 
@@ -735,11 +731,9 @@ equation, which every solution of the case solves (`unifiedIn_substitute`); a re
 context that passes the shape tests keeps every value (`unifiedIn_replaceP`). -/
 theorem unified_rewrites (registry : GRuleRegistry Sig)
     (hT : registry.theory.constructorStructural = true) :
-    ((shapeInv ShapeTest.scope).and unifiedInv).Rewrites registry where
-  substitute {ctx x t X} hf h := by
-    obtain ⟨hsh, hu⟩ := LocalInv.holds_and.mp h
-    refine LocalInv.holds_and.mpr ⟨(shape_rewrites registry .scope).substitute hf hsh,
-      holds_unifiedInv.mpr ?_⟩
+    (unifiedInv (Sig := Sig)).RewritesWhere registry (shapeInv ShapeTest.scope) where
+  substitute {ctx x t X} hf _ hu := by
+    refine holds_unifiedInv.mpr ?_
     have hu := holds_unifiedInv.mp hu
     rcases hf.2 with ⟨hm, rfl⟩ | ⟨-, rfl⟩
     · refine unifiedIn_substitute registry (Y := []) nofun hu fun θ hθ => ?_
@@ -758,30 +752,7 @@ theorem unified_rewrites (registry : GRuleRegistry Sig)
     · exact unifiedIn_substitute registry
         (fun c hc => by rw [List.mem_singleton.mp hc]; rfl) hu
         fun θ hθ => hθ _ _ List.mem_cons_self
-  normalize hf h := by
-    obtain ⟨hsh, hu⟩ := LocalInv.holds_and.mp h
-    exact LocalInv.holds_and.mpr ⟨(shape_rewrites registry .scope).normalize hf hsh,
-      holds_unifiedInv.mpr (unifiedIn_replaceP hT hf hsh (holds_unifiedInv.mp hu))⟩
-
-/-! ## The contexts the checker reaches -/
-
-/-- **Every context the checker reaches keeps both conjuncts** (`UnifiedIn`: `EdgesUnified` and
-`ActionsUnified`), over a structural carrier without a table of variants and without a group, on
-a registry whose rules pass the shape tests of the scope, from a seed that keeps them and passes
-the tests, with a source table whose leaves keep them and pass the tests: the shape tests run with
-it (`Reached.passes`), since a rewriting keeps both only in a context that passes them. -/
-theorem Reached.unified {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
-    (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (hrules : RulesPass ShapeTest.scope registry)
-    (hseed : UnifiedIn ctx₀ ctx₀) (hseedPass : Passes ShapeTest.scope ctx₀)
-    (hD : GraphTable D table) (ht : TableUnified table)
-    (htPass : TablePasses ShapeTest.scope table)
-    (h : Reached registry D ctx₀ ctx) : UnifiedIn ctx ctx :=
-  holds_unifiedInv.mp (LocalInv.holds_and.mp (h.holds hv hg hD
-    (fun p => Piece.Keeps.and (shape_keeps registry hrules .scope htPass p)
-      (unified_keeps registry ht p))
-    (unified_rewrites registry hT)
-    (LocalInv.holds_and.mpr ⟨hseedPass, holds_unifiedInv.mpr hseed⟩))).2
+  normalize hf hsh hu :=
+    holds_unifiedInv.mpr (unifiedIn_replaceP hT hf hsh (holds_unifiedInv.mp hu))
 
 end Tamalean.Core.Refutation.Search

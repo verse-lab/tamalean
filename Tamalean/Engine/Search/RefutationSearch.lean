@@ -996,7 +996,7 @@ what then enters a case, are the bindings of an instance (`instantiate`) and the
 rewriting (`normalize`).  The completeness statements follow only the reductions whose data pass
 the shape tests of the scope (`ShapeTest.scope`, in `Search.Reached`): no destructor, every symbol
 at its arity and no public name with a prime, so that a context that passes them keeps passing
-(`Search.Reached.passes`).  The search proposes no data with a destructor or with an application
+(`Search.Invariant.shape`).  The search proposes no data with a destructor or with an application
 off its arity (`acceptedMoves`), and none with a name with a prime where the context has none
 (`Search.SearchNamesUnprimed`).  A reduction whose data fail a test is checked, and sound, all
 the same: only outside those statements. -/

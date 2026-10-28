@@ -12,8 +12,8 @@ a node of `irecv` to that premise of the first node at its slot (`kdPremiseBranc
 `chainStep` adds the chain from the `KD` conclusion of a node of a deconstruction rule to the
 premise the unfolded chain ends at (`chainStepAtBranches`).  So every chain of a context the
 checker reaches has a node at its start whose rule concludes a `KD` at the chain's conclusion, and
-a node at its end whose rule has a `KD` premise at the chain's premise (`Reached.chainsAtKD`),
-where the seed has no chain and the source table's leaves keep it (`TableChainsAtKD`).
+a node at its end whose rule has a `KD` premise at the chain's premise (`Invariant.chainsAtKD`),
+where the seed has no chain and the source table's leaves keep it.
 
 The conjunct reads the positions of a node's rule, not of its instance: a substitution does not
 change whether a pattern is a `KD`.  At a leaf the leaf test leaves open, the nodes at one slot
@@ -96,17 +96,11 @@ theorem holds_chainsAtKDInv {ctx : Ctx Sig} :
     (chainsAtKDInv (Sig := Sig)).Holds ctx ↔ ChainsAtKD ctx :=
   ⟨fun h s k t l hc => h _ hc s k t l rfl, fun h _ hc s k t l he => h s k t l (he ▸ hc)⟩
 
-/-- **The leaves of a source table keep the invariant**, and the entries' goals have no
-constraint but formulas, so that a case leaves out none of a leaf's nodes.  The empty table is
-so. -/
-def TableChainsAtKD (table : List (SourceEntry Sig)) : Prop :=
-  ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ ∀ leaf ∈ e.cases, ChainsAtKD leaf
-
 /-- **Every piece keeps the invariant**: a chain is added from the `KD` conclusion of the node of
 the step it starts at, to a `KD` premise of the first node at its end; a case of the table renames
 a leaf that keeps it; every other piece adds no chain. -/
 theorem chainsAtKD_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} (ht : TableChainsAtKD table) :
+    {table : List (SourceEntry Sig)} (ht : chainsAtKDInv.OnTable table) :
     ∀ p : Piece Sig, p.Keeps registry table chainsAtKDInv := by
   intro p
   cases p
@@ -126,7 +120,7 @@ theorem chainsAtKD_keeps (registry : GRuleRegistry Sig) [RegistryEvidence regist
     subst he
     obtain ⟨d, hd, hde⟩ := List.mem_map.mp (List.mem_filter.mp hc).1
     obtain ⟨s₀, t₀, rfl, rfl, rfl⟩ := Constraint.rename_eq_chain hde
-    obtain ⟨⟨n, hn, hk⟩, m, hm, hl⟩ := hleaves leaf hleaf s₀ k t₀ l hd
+    obtain ⟨⟨n, hn, hk⟩, m, hm, hl⟩ := hleaves leaf hleaf _ hd s₀ k t₀ l rfl
     exact ⟨⟨_, hsub (node_mem_import registry hgoal _ u hn), hk⟩,
       _, hsub (node_mem_import registry hgoal _ u hm), hl⟩
   all_goals exact Piece.keeps_of_framed registry table rfl
@@ -145,21 +139,5 @@ theorem chainsAtKDInv_keptByShape : (chainsAtKDInv (Sig := Sig)).KeptByShape := 
   · unfold KDPremiseAt
     rw [hr']
     exact hl
-
-/-! ## The contexts the checker reaches -/
-
-/-- **Every chain of a context the checker reaches runs between positions that carry `KD`**
-(`ChainsAtKD`): a node at its start whose rule concludes a `KD` at the chain's conclusion, and a
-node at its end whose rule has a `KD` premise at the chain's premise, over a carrier without a
-table of variants and without a group, where the seed's chains do and the source table's leaves
-keep it. -/
-theorem Reached.chainsAtKD {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
-    (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (hseed : ChainsAtKD ctx₀) (hD : GraphTable D table)
-    (ht : TableChainsAtKD table)
-    (h : Reached registry D ctx₀ ctx) : ChainsAtKD ctx :=
-  holds_chainsAtKDInv.mp (h.holds hv hg hD (chainsAtKD_keeps registry ht)
-    (.of_shape chainsAtKDInv_keptByShape rfl) (holds_chainsAtKDInv.mpr hseed))
 
 end Tamalean.Core.Refutation.Search

@@ -9,8 +9,8 @@ exploits (`exploitAt`), `irecv` for the first step of a chain (`kdPremiseBranch`
 (`coerceAtSlot`); the scope asks the registry to have all of these
 (`GRuleRegistry.attackerRulesB`).  A substitution, a rewriting or a renaming keeps a node's
 rule.  So every node of a context the checker reaches is of a rule of the registry
-(`Reached.nodesOfRegistry`), from a seed whose nodes are and a source table whose leaves' nodes
-are (`TableNodesOfRegistry`).
+(`Invariant.nodesOfRegistry`), from a seed whose nodes are and a source table whose leaves' nodes
+are.
 
 The invariant is one of the framework's (`nodesOfRegistryInv`, in the category of nodes): the
 pieces that add a node record its rule (`Piece.Fits`), and the two rewrites keep a node's rule
@@ -64,11 +64,6 @@ theorem holds_nodesOfRegistryInv {registry : GRuleRegistry Sig} {ctx : Ctx Sig} 
     (nodesOfRegistryInv registry).Holds ctx ↔ NodesOfRegistry registry ctx :=
   ⟨fun h s n hn => h _ hn s n rfl, fun h _ hc s n he => h s n (he ▸ hc)⟩
 
-/-- **The nodes of the leaves of a source table are of rules of the registry**: of every leaf of
-the plan of every entry, which a case renames into the using context.  The empty table is so. -/
-def TableNodesOfRegistry (registry : GRuleRegistry Sig) (table : List (SourceEntry Sig)) : Prop :=
-  ∀ e ∈ table, ∀ leaf ∈ e.cases, NodesOfRegistry registry leaf
-
 /-- The node of a premise's exploitation is of a rule of a registry with the attacker's rules. -/
 theorem ExploitNode.rule_mem {registry : GRuleRegistry Sig} (ha : AttackerRulesIn registry)
     {X : Ctx Sig} {s : TimeMetaId} {n : Node Sig} (h : ExploitNode X s n) :
@@ -83,7 +78,7 @@ the attacker's; a case of the table renames a leaf whose nodes are, and keeps th
 other piece adds no node. -/
 theorem nodesOfRegistry_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {table : List (SourceEntry Sig)} (ha : AttackerRulesIn registry)
-    (ht : TableNodesOfRegistry registry table) :
+    (ht : (nodesOfRegistryInv registry).OnTable table) :
     ∀ p : Piece Sig, p.Keeps registry table (nodesOfRegistryInv registry) := by
   intro p
   cases p
@@ -108,7 +103,7 @@ theorem nodesOfRegistry_keeps (registry : GRuleRegistry Sig) [RegistryEvidence r
     rintro _ _ _ hf _ _ _ c hc s n rfl
     obtain ⟨-, he, hleaf, -⟩ := hf
     obtain ⟨s₀, n₀, θ, hn₀, rfl⟩ := Piece.node_mem_imported registry hc
-    exact ht e he leaf hleaf s₀ n₀ hn₀
+    exact (ht e he).2 leaf hleaf _ hn₀ s₀ n₀ rfl
   all_goals exact Piece.keeps_of_framed registry table rfl
 
 /-- **The invariant reads only the graph**: a map that keeps a node's slot and rule keeps it. -/
@@ -118,20 +113,5 @@ theorem nodesOfRegistryInv_keptByShape (registry : GRuleRegistry Sig) :
   obtain ⟨n₀, rfl, hr⟩ := hf.node_of c s n hc
   rw [hr]
   exact h s n₀ rfl
-
-/-! ## The contexts the checker reaches -/
-
-/-- **Every node of a context the checker reaches is of a rule of the registry**, from a seed
-whose nodes are and a source table whose leaves' nodes are, on a registry with the attacker's
-rules, over a carrier without a table of variants and without a group. -/
-theorem Reached.nodesOfRegistry {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
-    (ha : registry.attackerRulesB = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (hseed : NodesOfRegistry registry ctx₀)
-    (hD : GraphTable D table) (ht : TableNodesOfRegistry registry table)
-    (h : Reached registry D ctx₀ ctx) : NodesOfRegistry registry ctx :=
-  holds_nodesOfRegistryInv.mp (h.holds hv hg hD
-    (nodesOfRegistry_keeps registry (.of_attackerRulesB ha) ht)
-    (.of_shape (nodesOfRegistryInv_keptByShape registry) rfl) (holds_nodesOfRegistryInv.mpr hseed))
 
 end Tamalean.Core.Refutation.Search

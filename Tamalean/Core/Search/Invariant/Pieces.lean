@@ -127,6 +127,19 @@ def LocalInv.ofNodes (P : Ctx Sig → TimeMetaId → Node Sig → Prop)
   cats k := k == .node
   off {_ c} h s n hc := by subst hc; simp [Constraint.cat] at h
 
+/-- **An invariant of formulas**: a formula is good where it passes the test `ok`, whatever the
+context, and every atom passes it.  It constrains formulas, which are apart from atoms. -/
+def LocalInv.ofFormulas (ok : NNFFormula Sig → Bool) (hatom : ∀ b a, ok (.atom b a) = true) :
+    LocalInv Sig where
+  Good _ c := ∀ φ, c = .formula φ → ok φ = true
+  mono h _ := h
+  cats k := k == .formula
+  off {_ c} h φ hc := by
+    subst hc
+    cases φ with
+    | atom b a => exact hatom b a
+    | _ => simp [Constraint.cat] at h
+
 /-! ## Pieces -/
 
 /-- **`ψ` is a conjunct or a disjunct of `φ`.** -/
@@ -659,6 +672,20 @@ theorem Piece.Keeps.and {registry : GRuleRegistry Sig} [RegistryEvidence registr
     p.Keeps registry table (I.and J) := fun hf h hctx hp d hd =>
   ⟨hI hf (LocalInv.holds_and.mp h).1 hctx hp d hd, hJ hf (LocalInv.holds_and.mp h).2 hctx hp d hd⟩
 
+/-- **The leaves of a source table keep the invariant**, and the entries' goals have no
+constraint but formulas and sort conditions, which a case leaves out (`Piece.imported`), so that
+a case leaves out none of a leaf's nodes, edges and chains.  The empty table is so. -/
+def LocalInv.OnTable (I : LocalInv Sig) (table : List (SourceEntry Sig)) : Prop :=
+  ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ ∀ leaf ∈ e.cases, I.Holds leaf
+
+theorem LocalInv.OnTable.left {I J : LocalInv Sig} {table : List (SourceEntry Sig)}
+    (h : (I.and J).OnTable table) : I.OnTable table :=
+  fun e he => ⟨(h e he).1, fun leaf hl => (LocalInv.holds_and.mp ((h e he).2 leaf hl)).1⟩
+
+theorem LocalInv.OnTable.right {I J : LocalInv Sig} {table : List (SourceEntry Sig)}
+    (h : (I.and J).OnTable table) : J.OnTable table :=
+  fun e he => ⟨(h e he).1, fun leaf hl => (LocalInv.holds_and.mp ((h e he).2 leaf hl)).2⟩
+
 /-! ## A case of pieces -/
 
 /-- **A case built of pieces**: the pieces `ps` in front of the context, each fitting, with the
@@ -736,12 +763,42 @@ theorem Rewritten.holds {registry : GRuleRegistry Sig} {I : LocalInv Sig}
   | substitute hf => exact hr.substitute hf hI
   | normalize hf => exact hr.normalize hf hI
 
-theorem LocalInv.Rewrites.and {registry : GRuleRegistry Sig} {I J : LocalInv Sig}
-    (hI : I.Rewrites registry) (hJ : J.Rewrites registry) : (I.and J).Rewrites registry where
+/-- **The obligations of `J` for the two rewrites, in a context that `I` holds of too**: for an
+invariant that a rewrite keeps only where another holds, as a rewriting keeps a value only in a
+context that passes the shape tests.  `I` and `J` then run as one conjunction
+(`LocalInv.Rewrites.andWhere`). -/
+structure LocalInv.RewritesWhere (registry : GRuleRegistry Sig) (J I : LocalInv Sig) : Prop where
+  /-- A definition substituted, with the definition in front or not. -/
+  substitute : ∀ {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} {X : Ctx Sig},
+    SubstituteFits registry ctx x t X → I.Holds ctx → J.Holds ctx →
+      J.Holds (X ++ ctx.map (Constraint.substitute registry.theory x t))
+  /-- A term rewritten. -/
+  normalize : ∀ {ctx : Ctx Sig} {p q : Sig.GTermPattern}, NormalizeFits registry p q →
+    I.Holds ctx → J.Holds ctx → J.Holds (ctx.map (Constraint.replaceP p q))
+
+theorem LocalInv.Rewrites.rewritesWhere {registry : GRuleRegistry Sig} {I J : LocalInv Sig}
+    (hJ : J.Rewrites registry) : J.RewritesWhere registry I where
+  substitute hf _ h := hJ.substitute hf h
+  normalize hf _ h := hJ.normalize hf h
+
+theorem LocalInv.RewritesWhere.and {registry : GRuleRegistry Sig} {I J K : LocalInv Sig}
+    (hJ : J.RewritesWhere registry I) (hK : K.RewritesWhere registry I) :
+    (J.and K).RewritesWhere registry I where
+  substitute hf hI h := LocalInv.holds_and.mpr
+    ⟨hJ.substitute hf hI (LocalInv.holds_and.mp h).1,
+      hK.substitute hf hI (LocalInv.holds_and.mp h).2⟩
+  normalize hf hI h := LocalInv.holds_and.mpr
+    ⟨hJ.normalize hf hI (LocalInv.holds_and.mp h).1, hK.normalize hf hI (LocalInv.holds_and.mp h).2⟩
+
+/-- **An invariant and one that the rewrites keep where it holds are kept as one conjunction.** -/
+theorem LocalInv.Rewrites.andWhere {registry : GRuleRegistry Sig} {I J : LocalInv Sig}
+    (hI : I.Rewrites registry) (hJ : J.RewritesWhere registry I) : (I.and J).Rewrites registry where
   substitute hf h := LocalInv.holds_and.mpr
-    ⟨hI.substitute hf (LocalInv.holds_and.mp h).1, hJ.substitute hf (LocalInv.holds_and.mp h).2⟩
+    ⟨hI.substitute hf (LocalInv.holds_and.mp h).1,
+      hJ.substitute hf (LocalInv.holds_and.mp h).1 (LocalInv.holds_and.mp h).2⟩
   normalize hf h := LocalInv.holds_and.mpr
-    ⟨hI.normalize hf (LocalInv.holds_and.mp h).1, hJ.normalize hf (LocalInv.holds_and.mp h).2⟩
+    ⟨hI.normalize hf (LocalInv.holds_and.mp h).1,
+      hJ.normalize hf (LocalInv.holds_and.mp h).1 (LocalInv.holds_and.mp h).2⟩
 
 /-! ### The frame rule for the rewrites -/
 
@@ -853,6 +910,114 @@ theorem LocalInv.Rewrites.of_shape {registry : GRuleRegistry Sig} {I : LocalInv 
     · rw [List.mem_singleton.mp hd]
       exact heq
   normalize _ h := I.holds_map hI (shapeKept_replaceP _ _) h
+
+/-! ## Invariants of formulas -/
+
+/-- **Every piece keeps an invariant of formulas** whose test passes to a conjunct and a disjunct,
+to the body of an existential, through a capture-free substitution, and to the residual of an
+instance, with a source table whose leaves keep it: a part, an opened body and the residual of an
+instance come from formulas of the context; a case of the table renames a leaf's formulas, which
+the checker asks to be capture-free (`SourceEntry.casesSafe`); every other piece adds atoms and
+no other formula. -/
+theorem LocalInv.ofFormulas_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {table : List (SourceEntry Sig)} {ok : NNFFormula Sig → Bool}
+    {hatom : ∀ b a, ok (.atom b a) = true}
+    (hpart : ∀ {φ ψ : NNFFormula Sig}, PartOf ψ φ → ok φ = true → ok ψ = true)
+    (hexT : ∀ {i : TimeMetaId} {b : NNFFormula Sig}, ok (.exT i b) = true → ok b = true)
+    (hexM : ∀ {s : VarSort} {x : TermMetaId} {b : NNFFormula Sig}, ok (.exM s x b) = true →
+      ok b = true)
+    (hsubst : ∀ {φ : NNFFormula Sig} {σ : TermMetaId → Sig.GTermPattern}
+      {ρ : TimeMetaId → TimeMetaId}, φ.captureFree σ ρ = true → ok φ = true →
+        ok (φ.subst σ ρ) = true)
+    (hinst : ∀ {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {ctx : Ctx Sig}
+      {φ ψ : NNFFormula Sig} {σ : Bindings Sig} {ρ : List (TimeMetaId × TimeMetaId)},
+      instantiateE registry defs n ctx φ σ ρ = some ψ → ok φ = true → ok ψ = true)
+    (ht : (LocalInv.ofFormulas ok hatom).OnTable table) :
+    ∀ p : Piece Sig, p.Keeps registry table (.ofFormulas ok hatom) := by
+  intro p
+  cases p
+  case part φ ψ =>
+    rintro _ _ _ ⟨hφ, hp⟩ h _ _ c hc χ rfl
+    simp only [Piece.denote, List.mem_singleton, Constraint.formula.injEq] at hc
+    subst hc
+    exact hpart hp (h _ hφ φ rfl)
+  case openSlot bound body p =>
+    rintro _ _ _ ⟨hφ, -, hcf⟩ h _ _ c hc χ rfl
+    simp only [Piece.denote, List.mem_singleton, Constraint.formula.injEq] at hc
+    subst hc
+    exact hsubst hcf (hexT (h _ hφ _ rfl))
+  case openMsg s x body k =>
+    rintro _ _ _ ⟨hφ, -, hcf⟩ h _ _ c hc χ rfl
+    simp only [Piece.denote, List.mem_cons] at hc
+    rcases hc with hc | hc
+    · simp only [Constraint.formula.injEq] at hc
+      subst hc
+      exact hsubst hcf (hexM (h _ hφ _ rfl))
+    · unfold sortConditions at hc
+      cases s <;> simp at hc
+  case inst φ σ ρ ψ =>
+    rintro _ _ _ ⟨hφ, hψ, -⟩ h _ _ c hc χ rfl
+    simp only [Piece.denote, List.mem_singleton, Constraint.formula.injEq] at hc
+    subst hc
+    exact hinst hψ (h _ hφ φ rfl)
+  case imported e n u leaf =>
+    rintro _ _ _ ⟨rfl, he, hleaf, happ, -⟩ _ _ _ c hc χ hχ
+    obtain ⟨d, hd, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hc).1
+    simp only [SourceEntry.appliesAt, Bool.and_eq_true] at happ
+    have hs := List.all_eq_true.mp (List.all_eq_true.mp happ.1.2 leaf hleaf) d hd
+    cases d with
+    | formula φ =>
+        simp only [SourceEntry.renameAt, Constraint.rename, Constraint.formula.injEq] at hχ
+        subst hχ
+        exact hsubst hs ((ht e he).2 leaf hleaf _ hd φ rfl)
+    | _ => simp [SourceEntry.renameAt, Constraint.rename] at hχ
+  all_goals exact Piece.keeps_of_framed registry table rfl
+
+/-- **Both rewrites keep an invariant of formulas, where `I` holds**, whose test passes through a
+capture-free substitution, and through the rewriting of a formula of a context `I` holds of: the
+substitution of a definition substitutes into a formula only where it is capture-free
+(`Checker.substFormula`), and adds an equation. -/
+theorem LocalInv.ofFormulas_rewritesWhere (registry : GRuleRegistry Sig) {I : LocalInv Sig}
+    {ok : NNFFormula Sig → Bool} {hatom : ∀ b a, ok (.atom b a) = true}
+    (hsubst : ∀ {φ : NNFFormula Sig} {σ : TermMetaId → Sig.GTermPattern}
+      {ρ : TimeMetaId → TimeMetaId}, φ.captureFree σ ρ = true → ok φ = true →
+        ok (φ.subst σ ρ) = true)
+    (hreplace : ∀ {ctx : Ctx Sig} {p q : Sig.GTermPattern} {φ : NNFFormula Sig},
+      NormalizeFits registry p q → I.Holds ctx → Constraint.formula φ ∈ ctx → ok φ = true →
+        ok (replaceFormula p q φ) = true) :
+    (LocalInv.ofFormulas ok hatom).RewritesWhere registry I where
+  substitute {ctx x t X} hf _ h := by
+    refine LocalInv.holds_append _ (fun c hc χ hχ => ?_) fun d hd χ hχ => ?_
+    · obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+      have h₀ := h _ hc₀
+      cases c₀ with
+      | formula φ =>
+          simp only [Constraint.substitute, Constraint.formula.injEq] at hχ
+          subst hχ
+          unfold substFormula
+          split
+          · exact h₀ φ rfl
+          · split
+            · exact hsubst ‹_› (h₀ φ rfl)
+            · exact h₀ φ rfl
+      | irreducible p | irreducibleAC p =>
+          simp only [Constraint.substitute] at hχ
+          split at hχ <;> cases hχ
+      | _ => simp [Constraint.substitute] at hχ
+    · rcases hf.2 with ⟨-, rfl⟩ | ⟨-, rfl⟩
+      · cases hd
+      · rw [List.mem_singleton.mp hd] at hχ
+        cases hχ
+        exact hatom _ _
+  normalize hf hI h c hc χ hχ := by
+    obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+    cases c₀ with
+    | formula φ =>
+        simp only [Constraint.replaceP, Constraint.formula.injEq] at hχ
+        subst hχ
+        exact hreplace hf hI hc₀ (h _ hc₀ φ rfl)
+    | termCondition c => cases c <;> simp [Constraint.replaceP] at hχ
+    | _ => simp [Constraint.replaceP] at hχ
 
 /-! ## Every case of a reduction -/
 

@@ -28,7 +28,7 @@ an existential an instance, and a formula with `⊥` is not opened.
 has it, and every move of the search keeps it:
 * an opening adds parts of a formula, whose free slots are its own, and an instance of an
   existential at a fresh slot, which the body guards: every formula of a context the checker
-  reaches is one the witness evaluator decides (`Reached.decided`), whose existentials have
+  reaches is one the witness evaluator decides (`Invariant.decidedFormulas`), whose existentials have
   positive guards (`TraceEval.posTimeGuards`), and those are guards here (`Guards.of_posTimeGuards`);
 * the search instantiates a universal only at the slots of observations its guards match, and of
   the free slots of its equation guards (`CoverWalk.instanceObs_of_mem_rankedMoves`), as the
