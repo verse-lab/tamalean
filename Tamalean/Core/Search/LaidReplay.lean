@@ -126,23 +126,6 @@ theorem laidTrace_getElem?_cases {j : Nat} {st : StepD Sig}
       exact List.Nodup.idxOf_getElem (laidOrder_nodup X) _ hlt
     omega
 
-/-- **Every position before a class's is in front, or a class laid out before it.** -/
-theorem lt_laidPos_cases {r : Nat} (hr : r ∈ laidOrder X) {j : Nat}
-    (hj : j < laidPos registry X cert r) :
-    j < (prefixSteps registry X cert).length ∨
-      ∃ r' ∈ laidOrder X, j = laidPos registry X cert r' := by
-  by_cases hp : j < (prefixSteps registry X cert).length
-  · exact .inl hp
-  · right
-    have hlen : j - (prefixSteps registry X cert).length < (laidOrder X).length := by
-      have := List.idxOf_lt_length_of_mem hr
-      unfold laidPos at hj
-      omega
-    refine ⟨(laidOrder X)[j - (prefixSteps registry X cert).length], List.getElem_mem hlen, ?_⟩
-    unfold laidPos
-    rw [List.Nodup.idxOf_getElem (laidOrder_nodup X) _ hlen]
-    omega
-
 end Positions
 
 /-! ## The views' instances in one class -/

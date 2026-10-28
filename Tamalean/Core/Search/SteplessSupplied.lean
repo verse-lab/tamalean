@@ -23,6 +23,11 @@ copy of a node's step.  This file proves what the replay reads of such a step
   node's slot would observe it too, by the invariant's `ActionsUnified`, in the same class.  The
   step of such a class is the attacker's derivation of its term, and no node's step generates
   the term (`stepless_kuStep`).
+* **Its premises are supplied** (`SolvedLaid.steplessSupplied`): a `gen_fresh` takes the `Fr` of
+  the `fr` in front (`prefix_fr`), at no other position of the trace (`genFresh_alone`); a
+  construction rule is of a head the criteria split (`stepless_transparent`: the check reads the
+  `KU` as settled only there, no step concluding it), and takes the `KU` of the arguments, which
+  the eager split logs before the class (`args_logged`) by steps that conclude them.
 -/
 
 namespace Tamalean.Core.Refutation.SolvedForm
