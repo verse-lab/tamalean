@@ -106,8 +106,8 @@ do, the last where the context has no such name, `SearchNamesUnprimed.of_scope`)
 solved check rests on.  It is the central list of the invariants the search maintains, one
 documented field per invariant (`Invariant`, `Invariants.lean`), proved by induction over
 `Reached` from the scope: one run of the framework's generic theorem on their conjunction
-(`Reached.invariantOn`), and beside it the two invariants of the loose records, which keep proofs
-of their own.  The edges, the actions and the facts recorded loosely are stated over the
+(`Reached.invariantOn`), and beside it two invariants of the loose records, which keep proofs of
+their own.  The edges, the actions and the facts recorded loosely are stated over the
 solutions of the equations, not after the context's definitions, which change as the context
 grows; at a solved leaf they give the forms the construction reads
 (`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`), and one
@@ -4411,16 +4411,6 @@ facts, for the search from `ctx₀` with the seeded lemmas `lemmas`.  Every fail
 a move, or does not occur at an open leaf the search reaches (`FormulaMoves.lean`). -/
 structure GoalMoves (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **no leaf the search reaches stores a fact in a state**: every fact
-  a leaf places in a state is a premise of one of its nodes, which its expansion reads there
-  (`Node.recordPremise`).  A `KU` or a `KD` that nothing explains is then a premise of a node at
-  one of its positions, solved there (`acceptedMoves_ne_nil_of_unexplained`,
-  `…_of_unexplainedKD`).  The invariant of reached contexts gives that every fact a leaf stores in
-  a state is a premise of a node at its slot under every solution of the equations
-  (`Reached.looseTied`), not that it is none.  No reduction adds a fact in a state but as a node's
-  premise, and the seed has formulas only.  Discharged by that invariant of the leaves. -/
-  looseFacts : ∀ l, OpenReachable registry D ctx₀ l →
-    ∀ F s, Constraint.factInState F s ∉ l.ctx
   /-- TODO (completeness gap): **an action observed at a step that no instance of its class logs
   has a move, where the search does not answer it** (`ForeignUnanswered`).  Otherwise the move is
   proved (`hasMove_of_foreignAction`).  At a slot with a node, the search's last tier proposes the
@@ -4602,7 +4592,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     (hf : leafFailure registry D lemmas l = .ok (some f)) : HasMove registry D l := by
   have ho := OpenReachable.of_search S.toAnyCriteriaScope hl hopen
   -- the leaf stores no fact in a state: every fact it places is a premise of a node
-  have hst : ∀ F s, Constraint.factInState F s ∉ l.ctx := goal.looseFacts l ho
+  have hst : ∀ F s, Constraint.factInState F s ∉ l.ctx := ho.invariant.noFactInState
   -- a leaf the leaf test closes is not open
   have closed : leafCloses registry l.ctx = true → HasMove registry D l := fun h => by
     rw [leafCloses_eq_false hopen] at h

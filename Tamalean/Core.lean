@@ -84,6 +84,7 @@ import Tamalean.Core.Search.Invariant.SeedRealized
 import Tamalean.Core.Search.Invariant.ChainStarts
 import Tamalean.Core.Search.Invariant.ChainsAtKD
 import Tamalean.Core.Search.Invariant.BindersOccur
+import Tamalean.Core.Search.Invariant.NoFactInState
 import Tamalean.Core.Search.Invariant.LooseTied
 import Tamalean.Core.Search.Invariant.TakersCover
 import Tamalean.Core.Search.Invariants
