@@ -782,12 +782,12 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB_edge' depends on a
 #print axioms BuiltFromSolved.holdsB_edge
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.holdsB_action' depends on axioms: [propext,
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.holdsB_action' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.holdsB_action
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.holdsB_action
 
 /--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.realizesB' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -965,9 +965,21 @@ theorem BuiltFromSolved.solvedBuilt {registry : GRuleRegistry Sig}
       (laidRealization registry l.ctx cert).iv e.1 + 1 := fun e he' => by
     rw [ho.invariant.noAdjacency] at he'
     cases he'
-  exact ⟨cert, ⟨certificate_nodes hc, hrep, hT, ho.invariant.shape, he, hcl,
-    looseOfStep_of_looseTied hT ho.invariant.shape he ho.invariant.looseTied, hact,
-    ho.cyclicOrder_eq_false, ho.slotEqClash_eq_false, hadj⟩, rfl, rfl, hfr, hnr⟩
+  have hB : SolvedBuilt registry l.ctx cert :=
+    { nodes := certificate_nodes hc
+      rules := rules_of_replayFromD _ _ hrep
+      structural := hT
+      shape := ho.invariant.shape
+      noEquationFailure := he
+      noClassFailure := hcl
+      looseOfStep := looseOfStep_of_looseTied hT ho.invariant.shape he
+        ho.invariant.looseTied
+      noActionFailure := hact
+      acyclic := ho.cyclicOrder_eq_false
+      noSlotEqClash := ho.slotEqClash_eq_false
+      replays := hrep
+      adjacent := hadj }
+  exact ⟨cert, hB, rfl, rfl, hfr, hnr⟩
 
 /-- **Every slot of a solved leaf's constraints has a time point** in the realization of the
 built trace: the position of its class (`SolvedForm.laidRealization_iv`). -/
@@ -1025,7 +1037,7 @@ theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig}
 
 /-- **An edge of a solved leaf joins two facts of one value on the built trace**: conclusion `k`
 of the step at its source's time point is premise `l` of the step at its target's
-(`SolvedForm.SolvedBuilt.edge_facts`, from the invariant of reached contexts,
+(`SolvedForm.SolvedLaid.edge_facts`, from the invariant of reached contexts,
 `Invariant.edgesUnified`). -/
 theorem BuiltFromSolved.edge_facts {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
