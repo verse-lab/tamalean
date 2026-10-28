@@ -81,10 +81,10 @@ inductive SearchReachable (registry : GRuleRegistry Sig)
 /-- **The contexts the checker reaches from the seed `ctx₀`**, with the registry's evidence and
 the criteria's data `D` (the data of no criteria for a statement over every
 trace): the seed, and every case of a reduction the plan checker accepts at a context it reaches
-(`checkReductionFromG`), in any order, whose data apply no destructor
-(`Reduction.dataConstructorOnly`: the bindings of an instance, the target of a rewriting), have
-no public name with a prime (`Reduction.dataUnprimed`) and have every application at its
-symbol's arity (`Reduction.dataWellFormed`), from a supply that bounds the
+(`checkReductionFromG`), in any order, whose data pass the shape tests of the scope
+(`Reduction.dataPasses`, `ShapeTest.scope`: the bindings of an instance and the target of a
+rewriting apply no destructor, have every application at its symbol's arity and no public name
+with a prime), from a supply that bounds the
 context (`Supply.Bounds`: above its metavariables and its slots, so the names a case takes are
 new).  What the search reaches (`SearchReachable.reached`: its moves have such data where the
 context has no name with a prime), the leaves of a plan whose data are such, checked with data
@@ -97,53 +97,26 @@ inductive Reached (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     Ctx Sig → Prop where
   /-- The seed. -/
   | seed : Reached registry D ctx₀ ctx₀
-  /-- A case of a reduction the checker accepts at a context reached, whose data apply no
-  destructor, have no name with a prime and have every application at its arity, from a supply
-  that bounds the context. -/
+  /-- A case of a reduction the checker accepts at a context reached, whose data pass the shape
+  tests of the scope, from a supply that bounds the context. -/
   | step {ctx : Ctx Sig} {next : Supply} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
       {c : Supply × Ctx Sig} :
-      Reached registry D ctx₀ ctx → r.dataConstructorOnly = true → r.dataUnprimed = true →
-      r.dataWellFormed = true → next.Bounds ctx →
+      Reached registry D ctx₀ ctx → r.dataPasses ShapeTest.scope = true → next.Bounds ctx →
       checkReductionFromG registry D next ctx r = some cases → c ∈ cases →
       Reached registry D ctx₀ c.2
 
 mutual
-/-- **The data of every reduction of the plan apply no destructor**
-(`Reduction.dataConstructorOnly`): a plan whose leaves the completeness statements are about
+/-- **The data of every reduction of the plan pass the test** (`Reduction.dataPasses`): at the
+scope's tests, a plan whose leaves the completeness statements are about
 (`checkLeafPlanFrom_reached`). -/
-def _root_.Tamalean.Core.Refutation.LeafPlan.dataConstructorOnly : LeafPlan Sig → Bool
+def _root_.Tamalean.Core.Refutation.LeafPlan.dataPasses (P : ShapeTest Sig) : LeafPlan Sig → Bool
   | .leaf _ => true
-  | .reduce r ps => r.dataConstructorOnly && LeafPlan.dataConstructorOnlyList ps
-/-- `LeafPlan.dataConstructorOnly` of every plan of the list. -/
-def _root_.Tamalean.Core.Refutation.LeafPlan.dataConstructorOnlyList : List (LeafPlan Sig) → Bool
+  | .reduce r ps => r.dataPasses P && LeafPlan.dataPassesList P ps
+/-- `LeafPlan.dataPasses` of every plan of the list. -/
+def _root_.Tamalean.Core.Refutation.LeafPlan.dataPassesList (P : ShapeTest Sig) :
+    List (LeafPlan Sig) → Bool
   | [] => true
-  | p :: ps => p.dataConstructorOnly && LeafPlan.dataConstructorOnlyList ps
-end
-
-mutual
-/-- **No public name of the data of any reduction of the plan has a prime**
-(`Reduction.dataUnprimed`): a plan whose leaves the completeness statements are about
-(`checkLeafPlanFrom_reached`). -/
-def _root_.Tamalean.Core.Refutation.LeafPlan.dataUnprimed : LeafPlan Sig → Bool
-  | .leaf _ => true
-  | .reduce r ps => r.dataUnprimed && LeafPlan.dataUnprimedList ps
-/-- `LeafPlan.dataUnprimed` of every plan of the list. -/
-def _root_.Tamalean.Core.Refutation.LeafPlan.dataUnprimedList : List (LeafPlan Sig) → Bool
-  | [] => true
-  | p :: ps => p.dataUnprimed && LeafPlan.dataUnprimedList ps
-end
-
-mutual
-/-- **Every application of the data of every reduction of the plan is at its symbol's arity**
-(`Reduction.dataWellFormed`): a plan whose leaves the completeness statements are about
-(`checkLeafPlanFrom_reached`). -/
-def _root_.Tamalean.Core.Refutation.LeafPlan.dataWellFormed : LeafPlan Sig → Bool
-  | .leaf _ => true
-  | .reduce r ps => r.dataWellFormed && LeafPlan.dataWellFormedList ps
-/-- `LeafPlan.dataWellFormed` of every plan of the list. -/
-def _root_.Tamalean.Core.Refutation.LeafPlan.dataWellFormedList : List (LeafPlan Sig) → Bool
-  | [] => true
-  | p :: ps => p.dataWellFormed && LeafPlan.dataWellFormedList ps
+  | p :: ps => p.dataPasses P && LeafPlan.dataPassesList P ps
 end
 
 /-! ## The scope's checks on a context and a registry -/
@@ -269,34 +242,20 @@ def _root_.Tamalean.Core.Refutation.Checker.Ctx.decidedUniversalsB (T : GTheory 
     | .formula φ => universalsEvaluated T φ
     | _ => true
 
-/-- **Every concrete term of the context passes the test** (`GTermPattern.allConcrete`), in any
-pattern of its constraints (`SolvedForm.constraintArgs`): what the scope of the completeness
-statements asks of a seed, for the two tests below. -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.allConcreteB (test : Sig.GTerm → Bool)
-    (ctx : Ctx Sig) : Bool :=
-  (ctx.flatMap SolvedForm.constraintArgs).all (GTermPattern.allConcrete test)
-
-/-- **Every concrete term of a rule of the registry passes the test**
-(`GTermPattern.allConcrete`), in its premises, actions and conclusions (`SolvedForm.ruleArgs`):
-what the scope of the completeness statements asks of a model, for the two tests below. -/
-def _root_.Tamalean.Core.GRuleRegistry.allConcreteB (test : Sig.GTerm → Bool)
-    (registry : GRuleRegistry Sig) : Bool :=
-  (registry.rules.flatMap SolvedForm.ruleArgs).all (GTermPattern.allConcrete test)
-
 /-- **No public name of the context has a prime** (`unprimedName`), in any pattern of its
-constraints (`Ctx.allConcreteB` for `GTerm.unprimed`).  No quoted name of Tamarin has one: its
-lexer reads `'…'` up to the next prime or newline.  The construction gives the public variables a
-leaf leaves open names with primes (`SolvedForm.publicName`), so that these names are none the
-leaf mentions. -/
+constraints (`SolvedForm.constraintArgs`, `ShapeTest.concrete` for `GTerm.unprimed`).  No quoted
+name of Tamarin has one: its lexer reads `'…'` up to the next prime or newline.  The construction
+gives the public variables a leaf leaves open names with primes (`SolvedForm.publicName`), so that
+these names are none the leaf mentions. -/
 def _root_.Tamalean.Core.Refutation.Checker.Ctx.unprimedNamesB (ctx : Ctx Sig) : Bool :=
-  (ctx.flatMap SolvedForm.constraintArgs).all GTermPattern.unprimed
+  (ctx.flatMap SolvedForm.constraintArgs).all (GTermPattern.passes (.concrete GTerm.unprimed))
 
 /-- **No public name of a rule of the registry has a prime** (`unprimedName`), in its premises,
-actions and conclusions (`GRuleRegistry.allConcreteB` for `GTerm.unprimed`), as no quoted name of
-Tamarin has: so the names the construction gives the public variables a leaf leaves open
-(`SolvedForm.publicName`) are none the rules mention. -/
+actions and conclusions (`SolvedForm.ruleArgs`, `ShapeTest.concrete` for `GTerm.unprimed`), as no
+quoted name of Tamarin has: so the names the construction gives the public variables a leaf
+leaves open (`SolvedForm.publicName`) are none the rules mention. -/
 def _root_.Tamalean.Core.GRuleRegistry.unprimedNamesB (registry : GRuleRegistry Sig) : Bool :=
-  (registry.rules.flatMap SolvedForm.ruleArgs).all GTermPattern.unprimed
+  (registry.rules.flatMap SolvedForm.ruleArgs).all (GTermPattern.passes (.concrete GTerm.unprimed))
 
 /-- **Every rule of the registry that logs a `KU` or a `K` logs no other action**, as Tamarin's
 reserved names make it: no protocol rule may log `K` or `KU`

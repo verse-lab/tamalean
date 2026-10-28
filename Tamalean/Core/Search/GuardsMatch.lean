@@ -1,8 +1,6 @@
 import Tamalean.Core.Search.UniversalsHold
-import Tamalean.Core.Search.Invariant.AllConcrete
 import Tamalean.Core.Search.Invariant.GuardSim
 import Tamalean.Core.Search.Resolution
-import Tamalean.Core.Search.Invariant.WellFormed
 
 /-!
 # The saturation reads a match at the values of a universal's guards
@@ -235,8 +233,11 @@ structure Bindable (registry : GRuleRegistry Sig) (own : Ctx Sig) (tv : Sig.Term
 theorem Bindable.args {f : Sig.FunSym} {as : List Sig.GTermPattern}
     (h : Bindable registry own tv (.func f as)) : ∀ a ∈ as, Bindable registry own tv a :=
   fun a ha =>
-    ⟨(patWithin_func f as).mp h.within a ha, args_constructorOnly h.ctor a ha,
-      GTermPattern.args_wellFormed h.wf a ha, fun m hm => h.named m (by
+    ⟨(patWithin_func f as).mp h.within a ha,
+      by have := h.ctor; simp only [GTermPattern.constructorOnly_func, Bool.and_eq_true,
+        List.all_eq_true] at this; exact this.2 a ha,
+      by have := h.wf; simp only [GTermPattern.wellFormed_func, Bool.and_eq_true,
+        List.all_eq_true] at this; exact this.2 a ha, fun m hm => h.named m (by
         simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩)⟩
 
 /-- A pattern the matcher may bind has the value under `tv` that the construction's names give
@@ -260,7 +261,10 @@ theorem Bindable.subst {θ : TermMetaId → Sig.GTermPattern} :
       intro hw hc hf h
       have hargs : ∀ a ∈ args, Bindable registry own tv (a.subst θ) := fun a ha =>
         ih a ha ((patWithin_func f args).mp hw a ha)
-          (args_constructorOnly hc a ha) (GTermPattern.args_wellFormed hf a ha) fun m hm => h m (by
+          (by simp only [GTermPattern.constructorOnly_func, Bool.and_eq_true,
+            List.all_eq_true] at hc; exact hc.2 a ha)
+          (by simp only [GTermPattern.wellFormed_func, Bool.and_eq_true,
+            List.all_eq_true] at hf; exact hf.2 a ha) fun m hm => h m (by
             simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩)
       rw [GTermPattern.subst_func]
       refine ⟨(patWithin_func f _).mpr fun b hb => ?_, ?_, ?_, fun m hm => ?_⟩
@@ -1481,7 +1485,7 @@ theorem actionArgs_constructorOnly {A : GActionPattern Sig} (h : A.constructorOn
 /-- An argument of a well-formed action is well formed. -/
 theorem actionArgs_wellFormed {A : GActionPattern Sig} (h : A.wellFormed = true) :
     ∀ p ∈ actionArgs A, p.wellFormed = true := by
-  cases A <;> simp_all [actionArgs]
+  cases A <;> simp_all [actionArgs, GActionPattern.wellFormed]
 
 /-- An observation of a context is an observed action of it. -/
 theorem mem_of_observedList {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
@@ -1762,7 +1766,7 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
     {dt : GDetailedTrace Sig} {φ : NNFFormula Sig} {g : Guarded Sig}
     {v : TermMetaId → Sig.GTerm} {w : TimeMetaId → Nat}
     (hT : registry.theory.constructorStructural = true)
-    (hnd : NoDestructor X) (hwf : WellFormed X) (hfaith : OpenNamesFaithful registry (readCtx X))
+    (hsh : Passes ShapeTest.scope X) (hfaith : OpenNamesFaithful registry (readCtx X))
     (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry (readCtx X) m)
     (hφ : Constraint.formula φ ∈ readCtx X) (hg : guardedOf φ = some g)
     (hhold : GuardsHoldAt registry.theory dt g tv iv v w)
@@ -1770,8 +1774,8 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
     MatchRead registry (readCtx X) φ g tv iv v w := by
   obtain ⟨slot, hobs, hread⟩ := hleft
   -- the leaf as the check reads it
-  have hdO : NoDestructor (readCtx X) := hnd.expand
-  have hdW : WellFormed (readCtx X) := hwf.expand
+  have hdO : Passes ShapeTest.scope (readCtx X) := hsh.expand
+  have hdW : ∀ c ∈ readCtx X, c.wellFormed = true := hsh.expand.wellFormed
   have hown : readCtx (readCtx X) = readCtx X := readCtx_readCtx X
   have hw : ∀ c ∈ readCtx X, ∀ p ∈ constraintArgs c,
       PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) p :=
@@ -1800,8 +1804,8 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
       Bindable registry (readCtx X) tv (resolveN (ctxDefs registry.theory (readCtx X))
         ((ctxDefs registry.theory (readCtx X)).length + 1) p) := by
     intro p hpw hc hf hm
-    refine ⟨patWithin_resolveN hdefsW _ p hpw, hdO.resolveN registry.theory _ hc,
-      hdW.resolveN registry.theory _ hf, fun m hm' => ?_⟩
+    refine ⟨patWithin_resolveN hdefsW _ p hpw, hdO.resolveN_constructorOnly registry.theory _ hc,
+      hdO.resolveN_wellFormed registry.theory _ hf, fun m hm' => ?_⟩
     have hmX : m ∈ X.flatMap Constraint.termMetas := by
       rcases mem_metas_resolveN _ p hm' with hm' | ⟨d, hd, hm'⟩
       · exact hm m hm'
@@ -1822,11 +1826,15 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
         (usedNames registry (readCtx X)) p) ∧
       (∀ m ∈ d.termMetas, m ∈ X.flatMap Constraint.termMetas) ∧ d.wellFormed = true := by
     intro d hd
-    have hφc : φ.constructorOnly = true := hdO _ hφ
-    have hφw : φ.wellFormed = true := hdW _ hφ
-    refine ⟨constructorOnly_of_mem_disjuncts _ (constructorOnly_peelAllAux φ [] [] hφc) d hd,
+    have hφc : φ.passes .noDestructor = true :=
+      (NNFFormula.passes_noDestructor φ).trans (Constraint.constructorOnly_of_scope (hdO _ hφ))
+    have hφw : φ.passes .wellFormed = true :=
+      (NNFFormula.passes_wellFormed φ).trans (hdW _ hφ)
+    refine ⟨(NNFFormula.passes_noDestructor d).symm.trans
+        (passes_of_mem_disjuncts _ (passes_peelAllAux φ [] [] hφc) d hd),
       fun p hp => hw _ hφ p ?_, fun m hm => meta_mem_of_formula_mem_readCtx hφ ?_,
-      wellFormed_of_mem_disjuncts _ (wellFormed_peelAllAux φ [] [] hφw) d hd⟩
+      (NNFFormula.passes_wellFormed d).symm.trans
+        (passes_of_mem_disjuncts _ (passes_peelAllAux φ [] [] hφw) d hd)⟩
     · have := formulaArgs_of_mem_disjuncts hd p hp
       rwa [NNFFormula.peelAll, formulaArgs_peelAllAux] at this
     · exact termMetas_peelAllAux φ [] [] m (termMetas_of_mem_disjuncts hd m hm)
@@ -1888,7 +1896,7 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
     intro p hp
     obtain ⟨-, A, hA, hAv⟩ := hobs p hp
     have hAc := mem_of_observedList hA
-    have hAd : A.constructorOnly = true := hdO _ hAc
+    have hAd : A.constructorOnly = true := Constraint.constructorOnly_of_scope (hdO _ hAc)
     have hAw : A.wellFormed = true := hdW _ hAc
     have hAX : ∀ m ∈ A.metas, m ∈ X.flatMap Constraint.termMetas := fun m hm =>
       meta_mem_of_formula_mem_readCtx hAc (by

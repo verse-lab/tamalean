@@ -3,7 +3,7 @@ import Tamalean.Engine.Proof.Checker.RedundancyChecker
 import Tamalean.Engine.Proof.Uniqueness.LinearCollision
 import Tamalean.Engine.Search.PlanEncoding
 import Tamalean.Engine.Search.MatchModulo
-import Tamalean.Engine.Syntax.Names
+import Tamalean.Engine.Syntax.Shape
 
 /-!
 # Refutation search (Phase A) — the untrusted plan synthesizer
@@ -993,99 +993,40 @@ def eagerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
 
 A reduction reads most of its patterns off the context.  What a plan supplies of its own, and
 what then enters a case, are the bindings of an instance (`instantiate`) and the target of a
-rewriting (`normalize`).  The completeness statements follow only the reductions whose data apply
-no destructor (`Search.Reached`), so that a context without destructors keeps none
-(`Search.Reached.noDestructor`), and the search proposes no other (`acceptedMoves`); only those
-whose data have every application at its symbol's arity (`Reduction.dataWellFormed`), so that a
-well-formed context stays well formed (`Search.Reached.wellFormed`), and the search proposes no
-other either; and only those whose data have no public name with a prime
-(`Reduction.dataUnprimed`), so that a context whose names have none keeps none
-(`Search.Reached.namesUnprimed`), which the search's moves meet where the context's names have
-none (`Search.SearchNamesUnprimed`).  A reduction whose data fail one of these tests is checked,
-and sound, all the same: only outside those statements. -/
+rewriting (`normalize`).  The completeness statements follow only the reductions whose data pass
+the shape tests of the scope (`ShapeTest.scope`, in `Search.Reached`): no destructor, every symbol
+at its arity and no public name with a prime, so that a context that passes them keeps passing
+(`Search.Reached.passes`).  The search proposes no data with a destructor or with an application
+off its arity (`acceptedMoves`), and none with a name with a prime where the context has none
+(`Search.SearchNamesUnprimed`).  A reduction whose data fail a test is checked, and sound, all
+the same: only outside those statements. -/
 
-/-- **The data the reduction supplies apply no destructor**: the bindings of an instance, and the
-target of a rewriting whose source applies none.  Every other reduction reads the patterns it adds
-off the context, the registry's rules, its sources and source table, and new names, and
-passes. -/
-def _root_.Tamalean.Core.Refutation.Reduction.dataConstructorOnly : Reduction Sig → Bool
-  | .instantiate _ σ _ => σ.all fun b => b.2.constructorOnly
-  | .normalize p q => !p.constructorOnly || q.constructorOnly
+/-- **The data the reduction supplies pass the test** (`ShapeTest`): the bindings of an instance,
+and the target of a rewriting whose source passes it.  Every other reduction reads the patterns it
+adds off the context, the registry's rules, its source table, and new names, and passes. -/
+def _root_.Tamalean.Core.Refutation.Reduction.dataPasses (P : ShapeTest Sig) :
+    Reduction Sig → Bool
+  | .instantiate _ σ _ => σ.all fun b => b.2.passes P
+  | .normalize p q => !p.passes P || q.passes P
   | _ => true
 
-/-- **Every application of the data the reduction supplies is at its symbol's arity**
-(`GTermPattern.wellFormed`): the bindings of an instance, and the target of a rewriting whose
-source is well formed, the data `Reduction.dataConstructorOnly` reads.  Every other reduction
-reads the patterns it adds off the context, the registry's rules, its sources and source table,
-and new names, and passes.  `Search.Reached` follows only the reductions whose data pass, so that
-a well-formed context keeps every application at its arity (`Search.Reached.wellFormed`); the
-checker does not ask it. -/
-def _root_.Tamalean.Core.Refutation.Reduction.dataWellFormed : Reduction Sig → Bool
-  | .instantiate _ σ _ => σ.all fun b => b.2.wellFormed
-  | .normalize p q => !p.wellFormed || q.wellFormed
-  | _ => true
-
-/-- **The data the reduction supplies pass both tests of the search** (`acceptedMoves`): they
-apply no destructor (`Reduction.dataConstructorOnly`) and every application in them is at its
-symbol's arity (`Reduction.dataWellFormed`).  The two generators that supply data of their own
+/-- **The data the reduction supplies pass the two tests of the search** (`acceptedMoves`), each
+on its own: they apply no destructor (`ShapeTest.noDestructor`) and every application in them is
+at its symbol's arity (`ShapeTest.wellFormed`).  The two generators that supply data of their own
 skip any other (`saturationMove?`, `normalizationMove?`). -/
 def _root_.Tamalean.Core.Refutation.Reduction.dataChecked (r : Reduction Sig) : Bool :=
-  r.dataConstructorOnly && r.dataWellFormed
+  r.dataPasses .noDestructor && r.dataPasses .wellFormed
 
 mutual
-/-- **The data of every reduction of the plan apply no destructor**
-(`Reduction.dataConstructorOnly`), as those of every move the search takes do. -/
-def _root_.Tamalean.Core.Refutation.Plan.dataConstructorOnly : Plan Sig → Bool
+/-- **The data of every reduction of the plan pass the test** (`Reduction.dataPasses`). -/
+def _root_.Tamalean.Core.Refutation.Plan.dataPasses (P : ShapeTest Sig) : Plan Sig → Bool
   | .close _ => true
-  | .reduce r ps => r.dataConstructorOnly && Plan.dataConstructorOnlyList ps
-/-- `Plan.dataConstructorOnly` of every plan of the list. -/
-def _root_.Tamalean.Core.Refutation.Plan.dataConstructorOnlyList : List (Plan Sig) → Bool
+  | .reduce r ps => r.dataPasses P && Plan.dataPassesList P ps
+/-- `Plan.dataPasses` of every plan of the list. -/
+def _root_.Tamalean.Core.Refutation.Plan.dataPassesList (P : ShapeTest Sig) :
+    List (Plan Sig) → Bool
   | [] => true
-  | p :: ps => p.dataConstructorOnly && Plan.dataConstructorOnlyList ps
-end
-
-/-- **Every concrete term of the data the reduction supplies passes the test**
-(`GTermPattern.allConcrete`): the bindings of an instance, and the target of a rewriting whose
-source passes it, the data `Reduction.dataConstructorOnly` reads.  Every other reduction reads the
-patterns it adds off the context, the registry's rules, its sources and source table, and new
-names, and passes.  `Reduction.dataUnprimed` is its instance. -/
-def _root_.Tamalean.Core.Refutation.Reduction.dataAllConcrete (test : Sig.GTerm → Bool) :
-    Reduction Sig → Bool
-  | .instantiate _ σ _ => σ.all fun b => b.2.allConcrete test
-  | .normalize p q => !p.allConcrete test || q.allConcrete test
-  | _ => true
-
-/-- **No public name of the data the reduction supplies has a prime** (`GTermPattern.unprimed`):
-`Reduction.dataAllConcrete` for `GTerm.unprimed`.  The construction names the public variables a
-solved leaf leaves open `A'`, `B'`, … (`SolvedForm.publicName`), so that these are none of the
-names of a leaf that has no name with a prime. -/
-def _root_.Tamalean.Core.Refutation.Reduction.dataUnprimed : Reduction Sig → Bool
-  | .instantiate _ σ _ => σ.all fun b => b.2.unprimed
-  | .normalize p q => !p.unprimed || q.unprimed
-  | _ => true
-
-mutual
-/-- **No public name of the data of any reduction of the plan has a prime**
-(`Reduction.dataUnprimed`). -/
-def _root_.Tamalean.Core.Refutation.Plan.dataUnprimed : Plan Sig → Bool
-  | .close _ => true
-  | .reduce r ps => r.dataUnprimed && Plan.dataUnprimedList ps
-/-- `Plan.dataUnprimed` of every plan of the list. -/
-def _root_.Tamalean.Core.Refutation.Plan.dataUnprimedList : List (Plan Sig) → Bool
-  | [] => true
-  | p :: ps => p.dataUnprimed && Plan.dataUnprimedList ps
-end
-
-mutual
-/-- **Every application of the data of every reduction of the plan is at its symbol's arity**
-(`Reduction.dataWellFormed`), as those of every move the search takes are. -/
-def _root_.Tamalean.Core.Refutation.Plan.dataWellFormed : Plan Sig → Bool
-  | .close _ => true
-  | .reduce r ps => r.dataWellFormed && Plan.dataWellFormedList ps
-/-- `Plan.dataWellFormed` of every plan of the list. -/
-def _root_.Tamalean.Core.Refutation.Plan.dataWellFormedList : List (Plan Sig) → Bool
-  | [] => true
-  | p :: ps => p.dataWellFormed && Plan.dataWellFormedList ps
+  | p :: ps => p.dataPasses P && Plan.dataPassesList P ps
 end
 
 /-! ## Move families
@@ -1522,7 +1463,7 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
             else if chainBound && memo.chainLink ρ && reuseChainBound ≤ memo.chainCount
             then none
             -- bindings that apply a destructor, or a symbol at another arity than its own, are
-            -- skipped (`Reduction.dataConstructorOnly`, `Reduction.dataWellFormed`)
+            -- skipped (`Reduction.dataChecked`)
             else if !σx.all (fun b => b.2.constructorOnly && b.2.wellFormed) then none
             else if usefulInstance registry next ctx φ g σx ρ then some (.instantiate φ σx ρ)
             else none)

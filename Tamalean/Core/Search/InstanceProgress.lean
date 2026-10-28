@@ -1,6 +1,5 @@
 import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.Invariant.ConsumptionsTied
-import Tamalean.Core.Search.Invariant.AllConcrete
 
 /-!
 # A constraint at a step that none of its class's instances has
@@ -225,14 +224,14 @@ every valuation (`unifies_resolve`), and two facts with that are one
 (`GFactPattern.eq_of_eval_eq`). -/
 theorem resFact_eq_of_factsUnified {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {cert : Certificate Sig} (hT : registry.theory.constructorStructural = true)
-    (hnd : NoDestructor ctx)
+    (hsh : Passes ShapeTest.scope ctx)
     (heq : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)
     {F G : GFactPattern Sig} (hu : FactsUnified ctx F G) :
     (View.of registry (readCtx ctx) cert).resFact F =
       (View.of registry (readCtx ctx) cert).resFact G :=
   GFactPattern.eq_of_eval_eq _ _ fun θ => by
     simp only [View.resFact, resolveFact, GFactPattern.eval_subst]
-    exact hu _ (unifies_resolve hT hnd heq θ)
+    exact hu _ (unifies_resolve hT hsh heq θ)
 
 /-- **A premise of a node at `#s` that every solution makes one with `F` is, after the leaf's
 definitions, a premise of the instance of a step of the class of `#s`**, as the check reads it,
@@ -240,7 +239,7 @@ at a leaf that passes the condition on equations: the node's instance is such a 
 (`mem_stepsAt_of_node`). -/
 theorem premise_of_premiseOfNode {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {cert : Certificate Sig} (hT : registry.theory.constructorStructural = true)
-    (hnd : NoDestructor ctx)
+    (hsh : Passes ShapeTest.scope ctx)
     (heq : equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
       (readCtx ctx) = none)
     {F : GFactPattern Sig} {s : TimeMetaId} (h : PremiseOfNode ctx F s) :
@@ -250,7 +249,7 @@ theorem premise_of_premiseOfNode {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   obtain ⟨n, P, hn, hP, hu⟩ := h
   obtain ⟨P₀, hP₀, rfl⟩ := List.mem_map.mp hP
   refine ⟨_, _, mem_stepsAt_of_node (cert := cert) hn, ?_⟩
-  rw [resFact_eq_of_factsUnified hT hnd heq hu]
+  rw [resFact_eq_of_factsUnified hT hsh heq hu]
   exact premises_contains_of_node hP₀
 
 /-- **A conclusion of a node at `#s` that every solution makes one with `F` is, after the leaf's
@@ -258,7 +257,7 @@ definitions, a conclusion of the instance of a step of the class of `#s`**, as t
 it, at a leaf that passes the condition on equations. -/
 theorem conclusion_of_conclusionOfNode {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {cert : Certificate Sig} (hT : registry.theory.constructorStructural = true)
-    (hnd : NoDestructor ctx)
+    (hsh : Passes ShapeTest.scope ctx)
     (heq : equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
       (readCtx ctx) = none)
     {F : GFactPattern Sig} {s : TimeMetaId} (h : ConclusionOfNode ctx F s) :
@@ -268,7 +267,7 @@ theorem conclusion_of_conclusionOfNode {registry : GRuleRegistry Sig} {ctx : Ctx
   obtain ⟨n, P, hn, hP, hu⟩ := h
   obtain ⟨P₀, hP₀, rfl⟩ := List.mem_map.mp hP
   refine ⟨_, _, mem_stepsAt_of_node (cert := cert) hn, ?_⟩
-  rw [resFact_eq_of_factsUnified hT hnd heq hu]
+  rw [resFact_eq_of_factsUnified hT hsh heq hu]
   exact conclusions_contains_of_node hP₀
 
 /-- **A slot whose class has a step, as the check reads a leaf whose certificate has no node of
@@ -397,16 +396,16 @@ class that has the fact, after the leaf's definitions (`premise_of_premiseOfNode
 `conclusion_of_conclusionOfNode`). -/
 theorem leafFailure_ne_notOfStep_of_ofNodeAt {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
-    (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor l.ctx)
+    (hT : registry.theory.constructorStructural = true) (hsh : Passes ShapeTest.scope l.ctx)
     {c : Constraint Sig} (hc : OfNodeAt l.ctx c) :
     leafFailure registry D lemmas l ≠ .ok (some (.graph (.notOfStep c))) := by
   intro hf
   obtain ⟨cert, -, heq, -, h⟩ := notOfStep_cases hf
   rcases h with ⟨F, s, rfl, hno⟩ | ⟨t, s, rfl, hno⟩ | ⟨F, s, rfl, hno⟩ | ⟨F, s, rfl, -, hno⟩
-  · exact hno (premise_of_premiseOfNode hT hnd heq hc)
-  · exact hno (premise_of_premiseOfNode hT hnd heq hc)
-  · exact hno (conclusion_of_conclusionOfNode hT hnd heq hc)
-  · exact hno (premise_of_premiseOfNode hT hnd heq hc)
+  · exact hno (premise_of_premiseOfNode hT hsh heq hc)
+  · exact hno (premise_of_premiseOfNode hT hsh heq hc)
+  · exact hno (conclusion_of_conclusionOfNode hT hsh heq hc)
+  · exact hno (premise_of_premiseOfNode hT hsh heq hc)
 
 /-- **What the condition on the steps' instances can report at a leaf the search reaches** is a
 constraint for which the gap is stated (`NotOfStepUnanswered`), where every premise the leaf
@@ -417,17 +416,17 @@ fact in a state is reported only at a slot whose class has a step, which is a no
 (`node_of_stepAt`). -/
 theorem notOfStepUnanswered_of_leafFailure {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
-    (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor l.ctx)
+    (hT : registry.theory.constructorStructural = true) (hsh : Passes ShapeTest.scope l.ctx)
     (htied : ConsumptionsTied l.ctx) {c : Constraint Sig}
     (hf : leafFailure registry D lemmas l = .ok (some (.graph (.notOfStep c)))) :
     NotOfStepUnanswered l.ctx c := by
-  refine ⟨fun hc => leafFailure_ne_notOfStep_of_ofNodeAt hT hnd hc hf, ?_⟩
+  refine ⟨fun hc => leafFailure_ne_notOfStep_of_ofNodeAt hT hsh hc hf, ?_⟩
   obtain ⟨cert, hcn, -, hmem, h⟩ := notOfStep_cases hf
   rcases h with ⟨F, s, rfl, hno⟩ | ⟨t, s, rfl, hno⟩ | ⟨F, s, rfl, -⟩ | ⟨F, s, rfl, hst, -⟩
   · exact absurd (htied.1 F s hmem) fun hc =>
-      leafFailure_ne_notOfStep_of_ofNodeAt (c := .premiseAt F s) hT hnd hc hf
+      leafFailure_ne_notOfStep_of_ofNodeAt (c := .premiseAt F s) hT hsh hc hf
   · exact absurd (htied.2 t s hmem) fun hc =>
-      leafFailure_ne_notOfStep_of_ofNodeAt (c := .frPremise t s) hT hnd hc hf
+      leafFailure_ne_notOfStep_of_ofNodeAt (c := .frPremise t s) hT hsh hc hf
   · exact .inr ⟨F, s, rfl⟩
   · exact .inl ⟨F, s, rfl, node_of_stepAt hcn hst⟩
 

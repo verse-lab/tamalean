@@ -27,9 +27,6 @@ import Tamalean.Core.Theory.RTheoryFreshSound
 import Tamalean.Core.Proof.Sources.FreshSafeOnConstructorsSound
 import Tamalean.Core.Theory.DestructorAlienHead
 import Tamalean.Core.Theory.DestructorMatchSound
-import Tamalean.Core.Proof.Sources.DestructorFreeSources
-import Tamalean.Core.Proof.Sources.PrimeFreeSources
-import Tamalean.Core.Proof.Sources.WellFormedSources
 import Tamalean.Core.Proof.Matching.Determinacy
 import Tamalean.Core.Normalized.FreshnessSound
 import Tamalean.Core.Theory.FreshSubtermSound
@@ -67,13 +64,11 @@ import Tamalean.Core.Search.EquationMoves
 import Tamalean.Core.Search.QuietSlots
 import Tamalean.Core.Search.CoveredSlots
 import Tamalean.Core.Search.GuardedSeed
-import Tamalean.Core.Search.SearchNames
+import Tamalean.Core.Search.SearchConcrete
 import Tamalean.Core.Search.Invariant.NoRule
 import Tamalean.Core.Search.Invariant.Pieces
 import Tamalean.Core.Search.Invariant.Decompositions
-import Tamalean.Core.Search.Invariant.NoDestructor
-import Tamalean.Core.Search.Invariant.WellFormed
-import Tamalean.Core.Search.Invariant.NamesUnprimed
+import Tamalean.Core.Search.Invariant.Shape
 import Tamalean.Core.Search.Invariant.NoNormalForm
 import Tamalean.Core.Search.Invariant.NodesOfRegistry
 import Tamalean.Core.Search.Invariant.SidesRecorded

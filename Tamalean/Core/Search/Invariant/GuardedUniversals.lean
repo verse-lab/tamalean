@@ -1,5 +1,5 @@
 import Tamalean.Core.Search.Invariant.RenameSim
-import Tamalean.Core.Search.Invariant.NoDestructor
+import Tamalean.Core.Search.Invariant.Shape
 import Tamalean.Core.Proof.Constraints.Extending
 
 /-!
@@ -391,75 +391,6 @@ theorem metas_iff_of_openEq {T : GTheory Sig} (hT : T.constructorStructural = tr
   rw [← freshIn_encodeMetas p (GTermPattern.freshBelow_of_freshCeil_le p (Nat.le_max_left _ _)),
     ← freshIn_encodeMetas q (GTermPattern.freshBelow_of_freshCeil_le q (Nat.le_max_right _ _)), h]
 
-theorem GTermPattern.replaceP_of_constructorOnly {p q : Sig.GTermPattern}
-    (hp : p.constructorOnly = false) :
-    ∀ P : Sig.GTermPattern, P.constructorOnly = true → P.replaceP p q = P := by
-  intro P
-  induction P using GTermPattern.inductionOn with
-  | metaVar id =>
-      intro _
-      simp only [GTermPattern.replaceP]
-      split
-      · rename_i h; subst h; simp at hp
-      · rfl
-  | fresh _ | const _ =>
-      intro hP
-      simp only [GTermPattern.replaceP]
-      split
-      · rename_i h; subst h; rw [hP] at hp; cases hp
-      · rfl
-  | func f args ih =>
-      intro hP
-      simp only [GTermPattern.replaceP, GTermPattern.replacePList_eq]
-      split
-      · rename_i h; subst h; rw [hP] at hp; cases hp
-      · rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hP
-        congr 1
-        conv => rhs; rw [← List.map_id args]
-        exact List.map_congr_left fun a ha => ih a ha (hP.2 a ha)
-
-theorem GActionPattern.replaceP_of_constructorOnly {p q : Sig.GTermPattern}
-    (hp : p.constructorOnly = false) (A : GActionPattern Sig) (hA : A.constructorOnly = true) :
-    A.replaceP p q = A := by
-  cases A with
-  | Fresh t | K t | KU t =>
-      simp only [GActionPattern.replaceP]
-      rw [GTermPattern.replaceP_of_constructorOnly hp t hA]
-  | ProtoAction s args =>
-      simp only [GActionPattern.constructorOnly_ProtoAction, List.all_eq_true] at hA
-      simp only [GActionPattern.replaceP]
-      congr 1
-      conv => rhs; rw [← List.map_id args]
-      exact List.map_congr_left fun a ha => GTermPattern.replaceP_of_constructorOnly hp a (hA a ha)
-
-theorem replaceFormula_of_constructorOnly {p q : Sig.GTermPattern}
-    (hp : p.constructorOnly = false) :
-    ∀ φ : NNFFormula Sig, φ.constructorOnly = true → replaceFormula p q φ = φ
-  | .tt, _ => rfl
-  | .ff, _ => rfl
-  | .atom b (.action A i), h => by
-      simp only [replaceFormula]
-      rw [GActionPattern.replaceP_of_constructorOnly hp A h]
-  | .atom b (.mEq l r), h => by
-      simp only [NNFFormula.constructorOnly, FormulaAtom.toTrace, TraceFormula.constructorOnly,
-        Bool.and_eq_true] at h
-      simp only [replaceFormula, GTermPattern.replaceP_of_constructorOnly hp l h.1,
-        GTermPattern.replaceP_of_constructorOnly hp r h.2]
-  | .atom b (.tLt i j), _ => rfl
-  | .atom b (.tEq i j), _ => rfl
-  | .and l r, h => by
-      simp only [NNFFormula.constructorOnly, Bool.and_eq_true] at h
-      simp only [replaceFormula, replaceFormula_of_constructorOnly hp l h.1,
-        replaceFormula_of_constructorOnly hp r h.2]
-  | .or l r, h => by
-      simp only [NNFFormula.constructorOnly, Bool.and_eq_true] at h
-      simp only [replaceFormula, replaceFormula_of_constructorOnly hp l h.1,
-        replaceFormula_of_constructorOnly hp r h.2]
-  | .allM s x b, h => by simp only [replaceFormula, replaceFormula_of_constructorOnly hp b h]
-  | .exM s x b, h => by simp only [replaceFormula, replaceFormula_of_constructorOnly hp b h]
-  | .allT i b, h => by simp only [replaceFormula, replaceFormula_of_constructorOnly hp b h]
-  | .exT i b, h => by simp only [replaceFormula, replaceFormula_of_constructorOnly hp b h]
-
 /-! ## The statement that no step lies between two slots -/
 
 /-! ## The constraints the reductions add -/
@@ -540,9 +471,9 @@ def CasesGuarded (cases : List (Supply × Ctx Sig)) : Prop :=
 theorem AddsGuarded.cases {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)}
     (h : AddsGuarded ctx cases) (hctx : GuardedIn ctx) : CasesGuarded cases :=
   fun c hc => by
-    obtain ⟨X, hX, hnd⟩ := h c hc
+    obtain ⟨X, hX, hsh⟩ := h c hc
     rw [hX]
-    exact guardedIn_append.mpr ⟨hnd, hctx⟩
+    exact guardedIn_append.mpr ⟨hsh, hctx⟩
 
 section Checkers
 
@@ -914,8 +845,8 @@ theorem solveFor_guarded {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.GTer
   · cases h
 
 theorem normalize_guarded (hT : registry.theory.constructorStructural = true)
-    (hnd : NoDestructor ctx) (hctx : GuardedIn ctx) {p q : Sig.GTermPattern}
-    (hpq : (Reduction.normalize p q).dataConstructorOnly = true)
+    (hsh : Passes ShapeTest.scope ctx) (hctx : GuardedIn ctx) {p q : Sig.GTermPattern}
+    (hpq : (Reduction.normalize p q).dataPasses ShapeTest.scope = true)
     (h : checkNormalizeReduction registry next ctx p q = some cases) : CasesGuarded cases := by
   unfold checkNormalizeReduction at h
   dsimp only at h
@@ -930,12 +861,12 @@ theorem normalize_guarded (hT : registry.theory.constructorStructural = true)
     cases d with
     | formula φ =>
         show universalsDecided false (replaceFormula p q φ) = true
-        cases hp : p.constructorOnly
-        · rw [replaceFormula_of_constructorOnly hp φ (hnd _ hd)]
+        cases hp : p.passes ShapeTest.scope
+        · rw [replaceFormula_of_passes hp φ (hsh _ hd)]
           exact hg
-        · have hq : q.constructorOnly = true := by
-            simpa [Reduction.dataConstructorOnly, hp] using hpq
-          rw [← (sim_replaceFormula (metas_iff_of_openEq hT hp hq hc.2) [] []
+        · have hq := Reduction.normalize_scope hpq hp
+          rw [← (sim_replaceFormula (metas_iff_of_openEq hT (GTermPattern.constructorOnly_of_scope hp)
+            (GTermPattern.constructorOnly_of_scope hq) hc.2) [] []
             φ).universalsDecided_eq]
           exact hg
     | termCondition c => cases c <;> rfl
@@ -989,8 +920,8 @@ structural carrier without a table of variants. -/
 theorem checkReductionFrom_guarded (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
-    {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx) (hctx : GuardedIn ctx)
-    (hr : r.dataConstructorOnly = true) (_hnext : next.Bounds ctx)
+    {cases : List (Supply × Ctx Sig)} (hsh : Passes ShapeTest.scope ctx) (hctx : GuardedIn ctx)
+    (hr : r.dataPasses ShapeTest.scope = true) (_hnext : next.Bounds ctx)
     (h : checkReductionFrom registry next ctx r = some cases) : CasesGuarded cases := by
   cases r with
   | substitute x t => exact substitute_guarded registry hctx h
@@ -1007,7 +938,7 @@ theorem checkReductionFrom_guarded (registry : GRuleRegistry Sig) [RegistryEvide
       have h' : checkVariantsReduction registry next ctx l r = some cases := h
       rw [variants_eq_none registry hv] at h'
       cases h'
-  | normalize p q => exact normalize_guarded registry hT hnd hctx hr h
+  | normalize p q => exact normalize_guarded registry hT hsh hctx hr h
   | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
   | constructionNormal _ => cases h
   | freshUnique n => exact (freshUnique_guarded registry h).cases hctx
@@ -1036,7 +967,7 @@ theorem checkReductionFromR_guarded (registry : GRuleRegistry Sig) [RegistryEvid
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (D : CriteriaData Sig) (ht : TableGuarded D.table)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (hnd : NoDestructor ctx) (hctx : GuardedIn ctx) (hr : r.dataConstructorOnly = true)
+    (hsh : Passes ShapeTest.scope ctx) (hctx : GuardedIn ctx) (hr : r.dataPasses ShapeTest.scope = true)
     (hnext : next.Bounds ctx) (h : checkReductionFromR registry D next ctx r = some cases) :
     CasesGuarded cases := by
   cases r with
@@ -1066,7 +997,7 @@ theorem checkReductionFromR_guarded (registry : GRuleRegistry Sig) [RegistryEvid
           exact (tableSolveActionCases?_guarded registry ht hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_guarded registry hT hv hnd hctx hr hnext h
+      exact checkReductionFrom_guarded registry hT hv hsh hctx hr hnext h
 
 /-! ## The contexts the checker reaches -/
 
@@ -1074,20 +1005,20 @@ theorem checkReductionFromR_guarded (registry : GRuleRegistry Sig) [RegistryEvid
 actions other than `KU` and `Fresh`, or a statement that no step lies between two slots.  Over a
 structural carrier without a table of variants, from a seed whose universals are decided and a
 source table whose leaves' are, given that no context the checker reaches applies a destructor
-(`Reached.noDestructor`). -/
+(`Reached.passes`). -/
 theorem Reached.guardedUniversals {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hseed : ctx₀.guardedUniversalsB = true) (hD : GraphTable D table)
     (ht : TableGuarded table)
-    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
+    (hsh : ∀ ctx, Reached registry D ctx₀ ctx → Passes ShapeTest.scope ctx)
     (h : Reached registry D ctx₀ ctx) : GuardedUniversals ctx := by
   suffices GuardedIn ctx from guardedIn_iff.mp this
   induction h with
   | seed => exact guardedIn_iff.mpr hseed
-  | step hr hd _ _ hb hcs hc ih =>
+  | step hr hd hb hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
       exact checkReductionFromR_guarded registry hT hv
-        (D.withTable table) ht (hnd _ hr) ih hd hb hcs _ hc
+        (D.withTable table) ht (hsh _ hr) ih hd hb hcs _ hc
 
 end Tamalean.Core.Refutation.Search

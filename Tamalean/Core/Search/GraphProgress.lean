@@ -1206,7 +1206,7 @@ action of one value with it after the definitions (`actionsObserved_of_actionsUn
 theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {A : GActionPattern Sig} {s : TimeMetaId}
-    (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor l.ctx)
+    (hT : registry.theory.constructorStructural = true) (hsh : Passes ShapeTest.scope l.ctx)
     (hau : ActionsUnified l.ctx)
     (hf : leafFailure registry D lemmas l = .ok (some (.goal (.action (.negatedLogged A s)))))
     (hcls : (∃ t N, Constraint.node t N ∈ l.ctx ∧ sameSlot l.ctx t s = true) ∨
@@ -1261,7 +1261,7 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
       rw [congrArg Node.inst hnM]
       exact GActionPattern.subst_congr P fun m hm =>
         inst_of_paramPatterns (Node.mem_params_of_action (n := M) hP m hm)
-    obtain ⟨B, hB, hAB⟩ := actionsObserved_of_actionsUnified (cert := cert.withNodes l.ctx) hT hnd
+    obtain ⟨B, hB, hAB⟩ := actionsObserved_of_actionsUnified (cert := cert.withNodes l.ctx) hT hsh
       (hv ▸ heq) hau _ M hM _ (List.mem_map.mpr ⟨P, hP, rfl⟩)
     rw [hv] at hAB
     refine ⟨B, n'.slot, List.mem_filterMap.mpr ⟨_, mem_expand_of_mem_atom hB, rfl⟩, ?_,

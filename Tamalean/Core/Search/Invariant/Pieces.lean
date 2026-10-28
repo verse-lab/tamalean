@@ -141,7 +141,7 @@ inductive Piece (Sig : GProtocolSignature) where
   `?k` (`sortConditions`). -/
   | openMsg (s : VarSort) (x : TermMetaId) (body : NNFFormula Sig) (k : TermMetaId)
   /-- The residual `ψ` of the context's formula `φ` instantiated at the plan's bindings `σ` and
-  `ρ` (`instantiateE`). -/
+  `ρ` (`instantiateE`), which pass the tests of the scope (`Reached`). -/
   | inst (φ : NNFFormula Sig) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId))
       (ψ : NNFFormula Sig)
   /-- The equations of the pairs `E`, or with `b = false` their negations. -/
@@ -352,7 +352,7 @@ def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
       body.captureFree (openMsgSubst x k) id = true
   | .inst φ σ ρ ψ => Constraint.formula φ ∈ ctx ∧
       instantiateE registry (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
-        ctx.expand φ σ ρ = some ψ
+        ctx.expand φ σ ρ = some ψ ∧ (Reduction.instantiate φ σ ρ).dataPasses ShapeTest.scope = true
   | .eqs b E => EqsFrom registry ctx b E
   | .before _ _ | .same _ _ => True
   | .rewritten A src dst p => Constraint.observed A p ∈ ctx.expand ∧
@@ -578,9 +578,11 @@ def SubstituteFits (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (x : TermMetaI
         X = [Constraint.eqTerm (.metaVar x) t])
 
 /-- **A rewriting the checker accepts**: every metavariable of `q` is one of `p`, and the two are
-equal modulo the theory (`openEq`). -/
+equal modulo the theory (`openEq`); and `q` passes the tests of the scope where `p` does, as
+`Reached` asks of a rewriting's data. -/
 def NormalizeFits (registry : GRuleRegistry Sig) (p q : Sig.GTermPattern) : Prop :=
-  (∀ m ∈ q.metas, m ∈ p.metas) ∧ openEq registry.theory p q = true
+  (∀ m ∈ q.metas, m ∈ p.metas) ∧ openEq registry.theory p q = true ∧
+    (Reduction.normalize p q).dataPasses ShapeTest.scope = true
 
 /-- **A case that rewrites the whole context `ctx`**: a definition of the context substituted
 into every constraint (`Constraint.substitute`), with the definition in front where the context

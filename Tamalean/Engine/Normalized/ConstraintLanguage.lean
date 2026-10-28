@@ -1,6 +1,7 @@
 import Tamalean.Engine.Normalized.Registry
 import Tamalean.Engine.Normalized.Node
 import Tamalean.Engine.Syntax.Formula
+import Tamalean.Engine.Syntax.Shape
 
 /-!
 # Reified refutation constraints
@@ -283,7 +284,7 @@ A pattern is well formed when every application in it is at its symbol's declare
 arguments (`GFactPattern.wellFormed`, `GActionPattern.wellFormed`).  A rule of a registry is well
 formed by its validity (`GProtocolRule.wellFormed`, part of `GLawfulProtocolRule.valid`), so a node
 is when the patterns of its instance are.  The completeness statements are for a seed that is
-well formed, and every context the checker reaches from it is (`Search.Reached.wellFormed`). -/
+well formed, and every context the checker reaches from it is (`Search.Reached.shape`). -/
 
 /-- The patterns of the node's instance are well formed: its rule is, by its validity. -/
 def Node.wellFormed (n : Node Sig) : Bool :=
@@ -305,5 +306,88 @@ def Constraint.wellFormed : Constraint Sig → Bool
 check the completeness statements ask of the context a search starts from, the lemma's seed. -/
 def Ctx.wellFormedB (ctx : Ctx Sig) : Bool :=
   ctx.all Constraint.wellFormed
+
+
+/-! ## Contexts that pass a shape test
+
+A constraint passes a shape test (`ShapeTest`) when every pattern, fact, action and rule it has
+passes it (`Constraint.passes`), a node when its rule and the patterns of its instance do; a
+context passes it when every constraint does (`Passes`).  Every context the checker reaches from a
+seed that passes the tests of the scope passes them (`Search.Reached.invariant`'s field `shape`). -/
+
+/-- **The node passes the test**: its rule, and the pattern of each of its parameters. -/
+def Node.passes (P : ShapeTest Sig) (n : Node Sig) : Bool :=
+  n.rule.rule.passes P && n.inst.all (GTermPattern.passes P)
+
+/-- **The constraint passes the test**, in every pattern, fact, action and rule it has. -/
+def Constraint.passes (P : ShapeTest Sig) : Constraint Sig → Bool
+  | .formula φ => φ.passes P
+  | .frPremise n _ => n.passes P
+  | .factInState F _ | .premiseAt F _ | .conclusionAt F _ => F.passes P
+  | .termCondition c => c.passes P
+  | .ruleAt R _ => R.rule.passes P
+  | .node _ n => n.passes P
+  | .edge .. | .chain .. => true
+  | .irreducible p | .irreducibleAC p => p.passes P
+
+/-- **Every constraint of `X` passes the test.** -/
+def Passes (P : ShapeTest Sig) (X : Ctx Sig) : Prop := ∀ c ∈ X, c.passes P = true
+
+/-- **A node passes the test of destructors** when it applies none (`Node.constructorOnly`). -/
+theorem Node.passes_noDestructor (n : Node Sig) : n.passes .noDestructor = n.constructorOnly := by
+  simp only [Node.passes, Node.constructorOnly, ruleConstructorOnly,
+    GProtocolRule.passes_noDestructor]
+  rw [List.all_congr_mem fun p _ => GTermPattern.passes_noDestructor p]
+
+/-- **A constraint passes the test of destructors** when it applies none
+(`Constraint.constructorOnly`). -/
+theorem Constraint.passes_noDestructor (c : Constraint Sig) :
+    c.passes .noDestructor = c.constructorOnly := by
+  cases c with
+  | formula φ => exact NNFFormula.passes_noDestructor φ
+  | frPremise n _ | irreducible n | irreducibleAC n => exact GTermPattern.passes_noDestructor n
+  | factInState F _ | premiseAt F _ | conclusionAt F _ => exact GFactPattern.passes_noDestructor F
+  | termCondition c => exact GTermCondition.passes_noDestructor c
+  | ruleAt R _ =>
+      simp only [Constraint.passes, Constraint.constructorOnly, ruleConstructorOnly,
+        GProtocolRule.passes_noDestructor]
+  | node _ n => exact Node.passes_noDestructor n
+  | edge _ _ _ _ | chain _ _ _ _ => rfl
+
+/-- **A node passes the test of arities** when the patterns of its instance do
+(`Node.wellFormed`): its rule does by its validity. -/
+theorem Node.passes_wellFormed (n : Node Sig) : n.passes .wellFormed = n.wellFormed := by
+  simp only [Node.passes, Node.wellFormed, GLawfulProtocolRule.passes_wellFormed, Bool.true_and]
+  exact List.all_congr_mem fun p _ => GTermPattern.passes_wellFormed p
+
+/-- **A constraint passes the test of arities** when every application of it is at its arity
+(`Constraint.wellFormed`): the rule of a node or a step does by its validity. -/
+theorem Constraint.passes_wellFormed (c : Constraint Sig) :
+    c.passes .wellFormed = c.wellFormed := by
+  cases c with
+  | formula φ => exact NNFFormula.passes_wellFormed φ
+  | frPremise n _ | irreducible n | irreducibleAC n => exact GTermPattern.passes_wellFormed n
+  | factInState F _ | premiseAt F _ | conclusionAt F _ => exact GFactPattern.passes_wellFormed F
+  | termCondition c => exact GTermCondition.passes_wellFormed c
+  | ruleAt R _ => exact GLawfulProtocolRule.passes_wellFormed R
+  | node _ n => exact Node.passes_wellFormed n
+  | edge _ _ _ _ | chain _ _ _ _ => rfl
+
+theorem Node.passes_inf {P Q : ShapeTest Sig} (n : Node Sig) :
+    n.passes (P.inf Q) = (n.passes P && n.passes Q) := by
+  simp only [Node.passes, GProtocolRule.passes_inf]
+  rw [List.all_eq_and fun p _ => GTermPattern.passes_inf p]
+  cases n.rule.rule.passes P <;> cases n.rule.rule.passes Q <;> simp
+
+theorem Constraint.passes_inf {P Q : ShapeTest Sig} (c : Constraint Sig) :
+    c.passes (P.inf Q) = (c.passes P && c.passes Q) := by
+  cases c with
+  | formula φ => exact NNFFormula.passes_inf φ
+  | frPremise n _ | irreducible n | irreducibleAC n => exact GTermPattern.passes_inf n
+  | factInState F _ | premiseAt F _ | conclusionAt F _ => exact GFactPattern.passes_inf F
+  | termCondition c => exact GTermCondition.passes_inf c
+  | ruleAt R _ => exact GProtocolRule.passes_inf R.rule
+  | node _ n => exact Node.passes_inf n
+  | edge _ _ _ _ | chain _ _ _ _ => rfl
 
 end Tamalean.Core.Refutation.Checker

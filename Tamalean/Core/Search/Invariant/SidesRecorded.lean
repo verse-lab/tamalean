@@ -965,7 +965,7 @@ theorem Reached.selfSided {registry : GRuleRegistry Sig} [RegistryEvidence regis
     (h : Reached registry D ctx₀ ctx) : SelfSided ctx := by
   induction h with
   | seed => exact hseed
-  | step _ _ _ _ _ hcs hc ih =>
+  | step _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
       exact checkReductionFromR_sided registry hsv hv hg
         (D.withTable table) ht ih hcs _ hc

@@ -356,9 +356,9 @@ def CasesDecided (T : GTheory Sig) (cases : List (Supply × Ctx Sig)) : Prop :=
 theorem AddsDecided.cases {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)}
     (h : AddsDecided T ctx cases) (hctx : DecidedIn T ctx) : CasesDecided T cases :=
   fun c hc => by
-    obtain ⟨X, hX, hnd⟩ := h c hc
+    obtain ⟨X, hX, hsh⟩ := h c hc
     rw [hX]
-    exact decidedIn_append.mpr ⟨hnd, hctx⟩
+    exact decidedIn_append.mpr ⟨hsh, hctx⟩
 
 section Checkers
 
@@ -754,8 +754,8 @@ theorem encode_eq_of_openEq {T' : GTheory Sig} (hT : T'.constructorStructural = 
     normTerm_eq_of_constructorOnly hT _ (encodeMetas_constructorOnly _ q hq)] at h
 
 theorem normalize_decided (hT : registry.theory.constructorStructural = true)
-    (hnd : NoDestructor ctx) (hctx : DecidedIn T ctx) {p q : Sig.GTermPattern}
-    (hpq : (Reduction.normalize p q).dataConstructorOnly = true)
+    (hsh : Passes ShapeTest.scope ctx) (hctx : DecidedIn T ctx) {p q : Sig.GTermPattern}
+    (hpq : (Reduction.normalize p q).dataPasses ShapeTest.scope = true)
     (h : checkNormalizeReduction registry next ctx p q = some cases) : CasesDecided T cases := by
   unfold checkNormalizeReduction at h
   dsimp only at h
@@ -770,11 +770,11 @@ theorem normalize_decided (hT : registry.theory.constructorStructural = true)
     cases d with
     | formula φ =>
         show (Constraint.formula (replaceFormula p q φ)).decOK T = true
-        cases hp : p.constructorOnly
-        · rw [replaceFormula_of_constructorOnly hp φ (hnd _ hd)]
+        cases hp' : p.passes ShapeTest.scope
+        · rw [replaceFormula_of_passes hp' φ (hsh _ hd)]
           exact hg
-        · have hq : q.constructorOnly = true := by
-            simpa [Reduction.dataConstructorOnly, hp] using hpq
+        · have hp := GTermPattern.constructorOnly_of_scope hp'
+          have hq := GTermPattern.constructorOnly_of_scope (Reduction.normalize_scope hpq hp')
           have hE := esim_replaceFormula T.argwise (metas_iff_of_openEq hT hp hq hc.2)
             (argwisePath?_isSome_of_encode_eq T.argwise (encode_eq_of_openEq hT hp hq hc.2))
             [] [] φ
@@ -834,8 +834,8 @@ structural carrier without a table of variants. -/
 theorem checkReductionFrom_decided (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
-    {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx) (hctx : DecidedIn T ctx)
-    (hr : r.dataConstructorOnly = true) (_hnext : next.Bounds ctx)
+    {cases : List (Supply × Ctx Sig)} (hsh : Passes ShapeTest.scope ctx) (hctx : DecidedIn T ctx)
+    (hr : r.dataPasses ShapeTest.scope = true) (_hnext : next.Bounds ctx)
     (h : checkReductionFrom registry next ctx r = some cases) : CasesDecided T cases := by
   cases r with
   | substitute x t => exact substitute_decided registry hctx h
@@ -852,7 +852,7 @@ theorem checkReductionFrom_decided (registry : GRuleRegistry Sig) [RegistryEvide
       have h' : checkVariantsReduction registry next ctx l r = some cases := h
       rw [variants_eq_none registry hv] at h'
       cases h'
-  | normalize p q => exact normalize_decided registry hT hnd hctx hr h
+  | normalize p q => exact normalize_decided registry hT hsh hctx hr h
   | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
   | constructionNormal _ => cases h
   | freshUnique n => exact (freshUnique_decided registry h).cases hctx
@@ -881,7 +881,7 @@ theorem checkReductionFromR_decided (registry : GRuleRegistry Sig) [RegistryEvid
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (D : CriteriaData Sig) (ht : TableDecided T D.table)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (hnd : NoDestructor ctx) (hctx : DecidedIn T ctx) (hr : r.dataConstructorOnly = true)
+    (hsh : Passes ShapeTest.scope ctx) (hctx : DecidedIn T ctx) (hr : r.dataPasses ShapeTest.scope = true)
     (hnext : next.Bounds ctx) (h : checkReductionFromR registry D next ctx r = some cases) :
     CasesDecided T cases := by
   cases r with
@@ -911,7 +911,7 @@ theorem checkReductionFromR_decided (registry : GRuleRegistry Sig) [RegistryEvid
           exact (tableSolveActionCases?_decided registry ht hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_decided registry hT hv hnd hctx hr hnext h
+      exact checkReductionFrom_decided registry hT hv hsh hctx hr hnext h
 
 /-! ## The contexts the checker reaches -/
 
@@ -919,19 +919,19 @@ theorem checkReductionFromR_decided (registry : GRuleRegistry Sig) [RegistryEvid
 evaluator, or the constraint evaluator by the shape of a statement that no step lies between two
 slots.  Over a structural carrier without a table of variants, from a seed whose formulas are
 decided and a source table whose leaves' are, given that no context the checker reaches applies
-a destructor (`Reached.noDestructor`). -/
+a destructor (`Reached.passes`). -/
 theorem Reached.decidedFormulas {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hseed : DecidedIn T ctx₀) (hD : GraphTable D table)
     (ht : TableDecided T table)
-    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
+    (hsh : ∀ ctx, Reached registry D ctx₀ ctx → Passes ShapeTest.scope ctx)
     (h : Reached registry D ctx₀ ctx) : DecidedIn T ctx := by
   induction h with
   | seed => exact hseed
-  | step hr hd _ _ hb hcs hc ih =>
+  | step hr hd hb hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
       exact checkReductionFromR_decided registry hT hv
-        (D.withTable table) ht (hnd _ hr) ih hd hb hcs _ hc
+        (D.withTable table) ht (hsh _ hr) ih hd hb hcs _ hc
 
 end Tamalean.Core.Refutation.Search
