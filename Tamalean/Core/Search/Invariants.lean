@@ -3,6 +3,7 @@ import Tamalean.Core.Search.Invariant.TakersCover
 import Tamalean.Core.Search.Invariant.ChainsAtKD
 import Tamalean.Core.Search.Invariant.DecidedFormulas
 import Tamalean.Core.Search.Invariant.BindersOccur
+import Tamalean.Core.Search.Invariant.NoFactInState
 import Tamalean.Core.Search.FormulaMoves
 
 /-!
@@ -20,9 +21,10 @@ a category it constrains; the frame rule keeps every other piece (`Piece.keeps_o
 run as one conjunction (`Invariant.conjunction`), in one run of the generic theorem
 (`Reached.holds`, in `Reached.invariantOn`).  The shape tests come first: a rewriting keeps the
 values of the edges and actions and what the formula invariants read only in a context that passes
-them (`LocalInv.RewritesWhere`).  The two invariants of the loose records of a step (`noRule`,
+them (`LocalInv.RewritesWhere`).  Two invariants of the loose records of a step (`noRule`,
 `looseTied`) keep their own proofs, one lemma per checker: they go with the loose
-constraint kinds.  That no formula says that no step lies between two slots (`noAdjacency`) has
+constraint kinds.  The third, that no context stores a fact in a state (`noFactInState`), is on the
+framework.  That no formula says that no step lies between two slots (`noAdjacency`) has
 no obligations of its own: the run proves the formulas decided without such statements, which is
 the two fields `decidedFormulas` and `noAdjacency` (`decidedIn_false_of_adjEdges`,
 `adjEdges_eq_nil_of_decided`).
@@ -159,6 +161,13 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   (`binders_keeps`, `binders_rewrites`).  Rests on the seed's binders (`SeedScope.bindersOccur`)
   and those of a source table's goals (`TableScope.binders`). -/
   bindersOccur : BindersIn ctx
+  /-- **No fact in a state**: the context stores no fact in a state (`factInState`), so that every
+  fact in a state its expansion reads is a premise of one of its nodes (`Node.recordPremise`).
+  The loose records; a recorded step, a copy and a case of the table (`noFactInState_keeps`), none
+  of which adds one, and both rewrites (`noFactInState_rewrites`).  Rests on the seed having
+  formulas only (`SeedScope.formulas`), and a source table's goals formulas and sort conditions
+  (`TableScope.goal_formulasAndSortsB`). -/
+  noFactInState : NoFactInState ctx
   /-- **No step recorded loosely**: every `ruleAt` of the context's expansion is a node's
   (`NoRule`).  The loose records; not on the framework, with its own proof by one lemma per
   checker (`Reached.noRule`): it goes with the loose constraint kinds.  Rests on the seed's
@@ -176,21 +185,23 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
 namespace Invariant
 
 /-- **The invariants on the framework, as one conjunction**: every field but the two of the loose
-records, the shape tests first, with the formulas decided without statements that no step lies
-between two slots, which is `decidedFormulas` and `noAdjacency`. -/
+records that keep their own proofs, the shape tests first, with the formulas decided without
+statements that no step lies between two slots, which is `decidedFormulas` and `noAdjacency`. -/
 def conjunction (registry : GRuleRegistry Sig) : LocalInv Sig :=
   (shapeInv ShapeTest.scope).and <| (nodesOfRegistryInv registry).and <| takersCoverInv.and <|
     sidesRecordedInv.and <| unifiedInv.and <| noNormalFormInv.and <| chainStartsInv.and <|
-    chainsAtKDInv.and <| guardedInv.and <| (decidedInv registry.theory false).and bindersInv
+    chainsAtKDInv.and <| guardedInv.and <| (decidedInv registry.theory false).and <|
+    bindersInv.and noFactInStateInv
 
 theorem holds_conjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} :
     (conjunction registry).Holds ctx ↔ Passes ShapeTest.scope ctx ∧
       NodesOfRegistry registry ctx ∧ TakersCover ctx ∧ SelfSided ctx ∧ UnifiedIn ctx ctx ∧
       NoNormalFormCondition ctx ∧ ChainStarts ctx ∧ ChainsAtKD ctx ∧ GuardedIn ctx ∧
-      DecidedIn registry.theory false ctx ∧ BindersIn ctx := by
+      DecidedIn registry.theory false ctx ∧ BindersIn ctx ∧ NoFactInState ctx := by
   simp only [conjunction, LocalInv.holds_and, holds_nodesOfRegistryInv, holds_takersCoverInv,
     holds_sidesRecordedInv, holds_unifiedInv, holds_noNormalFormInv, holds_chainStartsInv,
-    holds_chainsAtKDInv, holds_guardedInv, holds_decidedInv, holds_bindersInv]
+    holds_chainsAtKDInv, holds_guardedInv, holds_decidedInv, holds_bindersInv,
+    holds_noFactInStateInv]
   exact Iff.rfl
 
 theorem toConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} (h : Invariant registry ctx) :
@@ -198,17 +209,17 @@ theorem toConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} (h : Invari
   holds_conjunction.mpr ⟨h.shape, h.nodesOfRegistry, h.takersCover, h.sidesRecorded,
     ⟨h.edgesUnified, h.actionsUnified⟩, h.noNormalForm, h.chainStarts, h.chainsAtKD,
     guardedIn_iff.mpr h.guardedUniversals, decidedIn_false_of_adjEdges h.decidedFormulas
-      h.noAdjacency, h.bindersOccur⟩
+      h.noAdjacency, h.bindersOccur, h.noFactInState⟩
 
 theorem ofConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (h : (conjunction registry).Holds ctx) (hr : NoRule ctx) (ht : LooseTied ctx) :
     Invariant registry ctx :=
-  have ⟨hs, hn, hc, hsr, hu, hnf, hcs, hck, hg, hd, hb⟩ := holds_conjunction.mp h
+  have ⟨hs, hn, hc, hsr, hu, hnf, hcs, hck, hg, hd, hb, hfs⟩ := holds_conjunction.mp h
   { shape := hs, nodesOfRegistry := hn, takersCover := hc, sidesRecorded := hsr,
     actionsUnified := hu.2, edgesUnified := hu.1, noNormalForm := hnf, chainStarts := hcs,
     chainsAtKD := hck, guardedUniversals := guardedIn_iff.mp hg, decidedFormulas := hd.weaken,
-    noAdjacency := adjEdges_eq_nil_of_decided hd, bindersOccur := hb, noRule := hr,
-    looseTied := ht }
+    noAdjacency := adjEdges_eq_nil_of_decided hd, bindersOccur := hb, noFactInState := hfs,
+    noRule := hr, looseTied := ht }
 
 /-- **Every piece keeps the conjunction**: each conjunct's obligations, on a registry whose rules
 pass the shape tests, with the attacker's rules, and whose side conditions are sort conditions on
@@ -223,6 +234,7 @@ theorem keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   have h₃ := h₂.right.right
   have h₄ := h₃.right.right
   have h₅ := h₄.right.right
+  have h₆ := h₅.right
   Piece.Keeps.and (shape_keeps registry hrules .scope ht.left p) <|
     Piece.Keeps.and (nodesOfRegistry_keeps registry ha h₁.left p) <|
     Piece.Keeps.and (takersCover_keeps registry table p) <|
@@ -232,7 +244,8 @@ theorem keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     Piece.Keeps.and (chainStarts_keeps registry h₃.right.left p) <|
     Piece.Keeps.and (chainsAtKD_keeps registry h₄.left p) <|
     Piece.Keeps.and (guarded_keeps registry h₄.right.left p) <|
-    Piece.Keeps.and (decided_keeps registry h₅.left p) (binders_keeps registry h₅.right p)
+    Piece.Keeps.and (decided_keeps registry h₅.left p) <|
+    Piece.Keeps.and (binders_keeps registry h₆.left p) (noFactInState_keeps registry h₆.right p)
 
 /-- **Both rewrites keep the conjunction**, over a structural carrier: the shape tests by
 themselves, the invariants of the graph for free, and the others where the shape tests hold. -/
@@ -248,7 +261,8 @@ theorem rewrites (registry : GRuleRegistry Sig)
     (LocalInv.Rewrites.of_shape chainStartsInv_keptByShape rfl).rewritesWhere.and <|
     (LocalInv.Rewrites.of_shape chainsAtKDInv_keptByShape rfl).rewritesWhere.and <|
     (guarded_rewrites registry hT).and <|
-    (decided_rewrites registry hT).and (binders_rewrites registry hT)
+    (decided_rewrites registry hT).and <|
+    (binders_rewrites registry hT).and (noFactInState_rewrites registry).rewritesWhere
 
 /-- **The leaves of a source table keep the invariant**, and the entries' goals have no
 constraint but formulas and sort conditions, which a case leaves out.  The empty table is so. -/
@@ -281,6 +295,7 @@ theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   decidedFormulas := decidedIn_of_seed he hd
   noAdjacency := adjEdges_eq_nil_of_decided (decidedIn_of_seed he hd)
   bindersOccur := bindersIn_iff.mpr hb
+  noFactInState := noFactInState_of_formulasAndSortsB hf
   noRule := hr
   looseTied := looseTied_of_formulasAndSortsB hf
 
