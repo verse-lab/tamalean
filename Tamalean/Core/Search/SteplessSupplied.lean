@@ -1,0 +1,1069 @@
+import Tamalean.Core.Search.LaidReplay
+import Tamalean.Core.Search.GuardsMatch
+import Tamalean.Core.Search.ProgressMoves
+import Tamalean.Core.Search.EquationMoves
+
+/-!
+# The classes of a solved leaf without a node
+
+A class of a leaf's slots without a node observes an action, which the solved check asks to be
+one `KU` (the condition on observed actions), or none, and then the construction gives it a
+dummy `fr`.  The construction gives a class with an observed `KU` the step that logs it
+(`loggingStep`): the attacker's derivation of its term (`kuStep`: `pub` for a public name,
+`gen_fresh` for a name of the attacker's own, the construction rule of an application), or a
+copy of a node's step.  This file proves what the replay reads of such a step
+(`SteplessSupplied`):
+
+* **Two loggings of one `KU` are of one class** (`classRep_eq_of_logged`), where the merges of
+  the criteria are done (`mergePairs`): every slot that logs a term after the definitions is
+  identified with the oldest one that does.
+* **Two observed `KU` of one value are of one term after the definitions**
+  (`res_eq_of_eval`), where the construction's names are faithful (`OpenNamesFaithful`).
+* So **no node's step logs the `KU` of a class without a node** (`not_logged_by_node`): the
+  node's slot would observe it too, by the invariant's `ActionsUnified`, in the same class.  The
+  step of such a class is the attacker's derivation of its term, and no node's step generates
+  the term (`stepless_kuStep`).
+-/
+
+namespace Tamalean.Core.Refutation.SolvedForm
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+
+variable {Sig : GProtocolSignature}
+
+/-! ## Two loggings of one `KU` are of one class -/
+
+section Merges
+
+/-- The fold `mergePairs` runs over the older loggings of a term keeps an entry. -/
+theorem foldl_oldest_isSome {α : Type}
+    {g : Option (α × TimeMetaId) → α × TimeMetaId → Option (α × TimeMetaId)}
+    (hg₁ : ∀ x, g none x = some (x.1, x.2))
+    (hg₂ : ∀ u k x, g (some (u, k)) x =
+      if x.2.val < k.val then some (x.1, x.2) else some (u, k)) :
+    ∀ (L : List (α × TimeMetaId)) (acc : Option (α × TimeMetaId)),
+      (acc = none → L ≠ []) → (L.foldl g acc).isSome = true
+  | [], none, h => absurd rfl (h rfl)
+  | [], some _, _ => rfl
+  | x :: L, acc, _ => by
+      rw [List.foldl_cons]
+      refine foldl_oldest_isSome hg₁ hg₂ L _ fun h => ?_
+      cases acc with
+      | none => rw [hg₁] at h; cases h
+      | some p =>
+          obtain ⟨u, k⟩ := p
+          rw [hg₂] at h
+          split at h <;> cases h
+
+/-- **The fold `mergePairs` runs over the older loggings of a term finds one with the least
+slot**, among them or the one it starts from. -/
+theorem foldl_oldest {α : Type}
+    {g : Option (α × TimeMetaId) → α × TimeMetaId → Option (α × TimeMetaId)}
+    (hg₁ : ∀ x, g none x = some (x.1, x.2))
+    (hg₂ : ∀ u k x, g (some (u, k)) x =
+      if x.2.val < k.val then some (x.1, x.2) else some (u, k)) :
+    ∀ (L : List (α × TimeMetaId)) (acc : Option (α × TimeMetaId)) (t : α) (i : TimeMetaId),
+      L.foldl g acc = some (t, i) →
+        ((t, i) ∈ L ∨ acc = some (t, i)) ∧ (∀ x ∈ L, i.val ≤ x.2.val) ∧
+          ∀ u k, acc = some (u, k) → i.val ≤ k.val
+  | [], acc, t, i, h => by
+      simp only [List.foldl_nil] at h
+      subst h
+      exact ⟨.inr rfl, nofun, fun u k h => by cases h; exact le_rfl⟩
+  | x :: L, acc, t, i, h => by
+      rw [List.foldl_cons] at h
+      obtain ⟨hmem, hle, hacc⟩ := foldl_oldest hg₁ hg₂ L _ t i h
+      refine ⟨?_, ?_, ?_⟩
+      · rcases hmem with hmem | hmem
+        · exact .inl (List.mem_cons_of_mem _ hmem)
+        · cases acc with
+          | none =>
+              rw [hg₁] at hmem
+              cases hmem
+              exact .inl List.mem_cons_self
+          | some p =>
+              obtain ⟨u, k⟩ := p
+              rw [hg₂] at hmem
+              split at hmem
+              · cases hmem; exact .inl List.mem_cons_self
+              · exact .inr hmem
+      · intro y hy
+        rcases List.mem_cons.mp hy with rfl | hy
+        · cases acc with
+          | none => exact hacc y.1 y.2 (hg₁ y)
+          | some p =>
+              obtain ⟨u, k⟩ := p
+              by_cases hlt : y.2.val < k.val
+              · exact hacc y.1 y.2 (by rw [hg₂]; simp [hlt])
+              · have := hacc u k (by rw [hg₂]; simp [hlt])
+                omega
+        · exact hle y hy
+      · intro u k hk
+        subst hk
+        by_cases hlt : x.2.val < k.val
+        · have := hacc x.1 x.2 (by rw [hg₂]; simp [hlt])
+          omega
+        · exact hacc u k (by rw [hg₂]; simp [hlt])
+
+/-- Two slots the context identifies (`eqIdx`) are of one class. -/
+theorem classRep_eq_of_eqIdx {ctx : Ctx Sig} {a b : TimeMetaId}
+    (h : Constraint.eqIdx a b ∈ ctx) :
+    classRep (slotClasses ctx) a.val = classRep (slotClasses ctx) b.val := by
+  unfold Constraint.eqIdx at h
+  split at h
+  · exact classRep_eq_of_tEq h
+  · exact (classRep_eq_of_tEq h).symm
+
+/-- **Two loggings of one term after the definitions are of one class**, where the merges of
+the criteria are done (`mergePairs` is empty): each is identified with the oldest logging of
+the term (`eqIdx`). -/
+theorem classRep_eq_of_logged {ctx : Ctx Sig}
+    {logged : List (Sig.GTermPattern × Sig.GTermPattern × TimeMetaId)}
+    (hm : mergePairs ctx logged = []) {r t₁ t₂ : Sig.GTermPattern} {s₁ s₂ : TimeMetaId}
+    (h₁ : (r, t₁, s₁) ∈ logged) (h₂ : (r, t₂, s₂) ∈ logged) :
+    classRep (slotClasses ctx) s₁.val = classRep (slotClasses ctx) s₂.val := by
+  -- the oldest logging of `r`
+  let S := (logged.filter fun x => x.1 == r).map (·.2)
+  have hS : S ≠ [] := by
+    intro h
+    have : (t₁, s₁) ∈ S := List.mem_map.mpr ⟨_, List.mem_filter.mpr ⟨h₁, by simp⟩, rfl⟩
+    rw [h] at this
+    cases this
+  -- the least slot among the loggings of `r`
+  obtain ⟨⟨t₀, i₀⟩, hmem₀', hle₀⟩ : ∃ y ∈ S, ∀ x ∈ S, y.2.val ≤ x.2.val := by
+    have hsome := foldl_oldest_isSome (g := fun m (x : Sig.GTermPattern × TimeMetaId) =>
+      match m with
+      | some (u, k) => if x.2.val < k.val then some (x.1, x.2) else some (u, k)
+      | none => some (x.1, x.2)) (fun _ => rfl) (fun _ _ _ => rfl) S none (fun _ => hS)
+    obtain ⟨⟨t, i⟩, hti⟩ := Option.isSome_iff_exists.mp hsome
+    obtain ⟨hmem, hle, -⟩ := foldl_oldest (fun _ => rfl) (fun _ _ _ => rfl) S none t i hti
+    exact ⟨(t, i), hmem.resolve_right (by simp), hle⟩
+  obtain ⟨x₀, hx₀, hx₀e⟩ := List.mem_map.mp hmem₀'
+  obtain ⟨hx₀l, hx₀r⟩ := List.mem_filter.mp hx₀
+  -- every logging of `r` is in the oldest one's class
+  have key : ∀ t s, (r, t, s) ∈ logged →
+      classRep (slotClasses ctx) s.val = classRep (slotClasses ctx) i₀.val := by
+    intro t s hs
+    have hle : i₀.val ≤ s.val :=
+      hle₀ (t, s) (List.mem_map.mpr ⟨_, List.mem_filter.mpr ⟨hs, by simp⟩, rfl⟩)
+    rcases Nat.lt_or_eq_of_le hle with hlt | heq
+    · -- an older logging exists: the merge identifies them
+      have hx₀o : x₀.2 ∈ (logged.filter fun x => x.1 == r && decide (x.2.2.val < s.val)).map
+          (·.2) := List.mem_map.mpr ⟨x₀, List.mem_filter.mpr ⟨hx₀l, by
+            simp only [Bool.and_eq_true, decide_eq_true_eq]
+            refine ⟨hx₀r, ?_⟩
+            rw [hx₀e]; exact hlt⟩, rfl⟩
+      have := List.filterMap_eq_nil_iff.mp hm _ hs
+      dsimp only at this
+      split at this
+      · rename_i t' i' hf
+        obtain ⟨hmem', hle', -⟩ := foldl_oldest (by intro _; rfl) (by intro _ _ _; rfl) _ none t' i'
+          hf
+        have hmem'' := hmem'.resolve_right (by simp)
+        obtain ⟨y, hy, hye⟩ := List.mem_map.mp hmem''
+        obtain ⟨hyl, hyr⟩ := List.mem_filter.mp hy
+        simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hyr
+        have hi' : i' = i₀ := by
+          have h1 : i'.val ≤ i₀.val := by
+            have := hle' x₀.2 hx₀o
+            rw [hx₀e] at this
+            exact this
+          have h2 : i₀.val ≤ i'.val := by
+            have := hle₀ y.2 (List.mem_map.mpr ⟨y, List.mem_filter.mpr ⟨hyl, by
+              simp [hyr.1]⟩, rfl⟩)
+            rw [hye] at this
+            exact this
+          cases i'; cases i₀
+          simp only at h1 h2
+          congr 1
+          omega
+        subst hi'
+        split at this
+        · rename_i hc
+          exact (classRep_eq_of_eqIdx (List.contains_iff_mem.mp hc)).symm
+        · cases this
+      · rename_i hnone
+        have h' : ∀ o : Option (Sig.GTermPattern × TimeMetaId), o.isSome = true → o = none →
+            False := fun o h1 h2 => by subst h2; cases h1
+        exact (h' _ (foldl_oldest_isSome (by intro _; rfl) (by intro _ _ _; rfl) _ none
+          (fun _ h => by rw [h] at hx₀o; cases hx₀o)) hnone).elim
+    · have : s = i₀ := by cases s; cases i₀; simp only at heq; rw [heq]
+      rw [this]
+  rw [key _ _ h₁, key _ _ h₂]
+
+end Merges
+
+/-! ## Two observed `KU` of one value are one term -/
+
+section Faithful
+
+variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+
+/-- **An observed `KU` of the leaf's expansion is a logging the merges read**
+(`Resolved.logged`), under what the definitions resolve its term to. -/
+theorem mem_logged {c : Sig.GTermPattern} {s : TimeMetaId}
+    (h : Constraint.formula (.atom true (.action (.KU c) s)) ∈ readCtx X) :
+    ((leafView registry X cert).res c, c, s) ∈ (Resolved.of registry (readCtx X)).logged := by
+  unfold Resolved.of
+  rw [readCtx_readCtx]
+  exact List.mem_filterMap.mpr ⟨(.KU c, s), List.mem_filterMap.mpr ⟨_, h, rfl⟩, rfl⟩
+
+/-- The term of an observed `KU` of the leaf is within the construction's names, and applies no
+destructor. -/
+theorem SolvedLaid.ku_arg (h : SolvedLaid registry X cert) {c : Sig.GTermPattern}
+    {s : TimeMetaId} (hX : Constraint.formula (.atom true (.action (.KU c) s)) ∈ X) :
+    PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) c ∧
+      c.constructorOnly = true := by
+  refine ⟨patWithin_of_constraintArgs registry (Ctx.mem_expand_of_mem hX rfl) (by
+    simp [constraintArgs, formulaArgs, actionArgs]), ?_⟩
+  have hp : (GActionPattern.KU c).passes ShapeTest.scope = true := h.shape _ hX
+  exact GTermPattern.constructorOnly_of_scope (by simpa using hp)
+
+/-- **Two patterns of the leaf with one value under the construction's valuation are one after
+the definitions**, where the construction's names are faithful: the valuation is the
+resolution under the names of the open variables (`eval_valuation`), a resolved pattern without
+destructors has a normal value, and two resolved patterns of one value under faithful names are
+one (`eq_of_eval_openNames`). -/
+theorem SolvedLaid.res_eq_of_eval (h : SolvedLaid registry X cert)
+    (hfaith : OpenNamesFaithful registry (readCtx X)) {c u : Sig.GTermPattern}
+    (hcw : PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) c)
+    (hcc : c.constructorOnly = true)
+    (huw : PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) u)
+    (huc : u.constructorOnly = true)
+    (hcu : registry.theory.normTerm (c.eval (valuation registry (readCtx X))) =
+      registry.theory.normTerm (u.eval (valuation registry (readCtx X)))) :
+    (leafView registry X cert).res c = (leafView registry X cert).res u := by
+  have hsh : Passes ShapeTest.scope (readCtx X) := h.shape.expand
+  have hw : ∀ d ∈ readCtx X, ∀ p ∈ constraintArgs d,
+      PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) p :=
+    fun d hd p hp => patWithin_of_constraintArgs registry hd hp
+  have hdefsW : ∀ d ∈ ctxDefs registry.theory (readCtx X),
+      PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) d.2 :=
+    patWithin_ctxDefs registry.theory fun a b hab =>
+      ⟨hw _ hab a (by simp [constraintArgs, formulaArgs]),
+        hw _ hab b (by simp [constraintArgs, formulaArgs])⟩
+  -- the names of the open variables are normal forms
+  have hθ : ∀ m, registry.theory.normTerm (openNames registry (readCtx X) m) =
+      openNames registry (readCtx X) m := by
+    intro m
+    obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound h.structural
+    unfold openNames
+    split
+    · exact hco _
+    · exact hfr _
+  rw [eval_valuation, eval_valuation,
+    normTerm_eval_of_constructorOnly h.structural hθ _
+      (hsh.resolveN_constructorOnly registry.theory _ hcc),
+    normTerm_eval_of_constructorOnly h.structural hθ _
+      (hsh.resolveN_constructorOnly registry.theory _ huc)] at hcu
+  exact eq_of_eval_openNames hfaith _ _ (patWithin_resolveN hdefsW _ c hcw)
+    (patWithin_resolveN hdefsW _ u huw) hcu
+
+end Faithful
+
+/-! ## The step of a class without a node -/
+
+section Stepless
+
+variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+
+/-- **The first action a class without a node observes is a `KU`**, the leaf's, where the check's
+condition on observed actions holds: any other action at a slot without a step is a goal. -/
+theorem SolvedLaid.stepless_action (h : SolvedLaid registry X cert) {r : Nat}
+    (hnone : (leafView registry X cert).steps.find? (·.1 == r) = none) {A : GActionPattern Sig}
+    (hA : classAction? (readCtx X) (leafView registry X cert).cls r = some A) :
+    ∃ u s₀, A = .KU u ∧ Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X ∧
+      classRep (slotClasses (readCtx X)) s₀.val = r := by
+  obtain ⟨c, hc, hcA⟩ := List.exists_of_findSome?_eq_some hA
+  cases c with
+  | formula φ =>
+      cases φ with
+      | atom b a =>
+          cases b <;> cases a <;> simp only [reduceCtorEq] at hcA
+          rename_i A' s₀
+          split at hcA
+          · rename_i hrep
+            cases hcA
+            have hrep' : classRep (slotClasses (readCtx X)) s₀.val = r := by
+              simpa [View.of] using hrep
+            -- a slot of a class without a step
+            have hsa : (leafView registry X cert).stepAt s₀ = none := by
+              unfold View.stepAt
+              rw [Option.map_eq_none_iff]
+              have : (leafView registry X cert).rep s₀ = r := hrep'
+              rw [this]
+              exact hnone
+            have hact := h.noActionFailure
+            rw [actionFailure_eq, Option.map_eq_none_iff] at hact
+            have := List.findSome?_eq_none_iff.mp hact _ hc
+            simp only [hsa] at this
+            cases A with
+            | KU u =>
+                refine ⟨u, s₀, rfl, ?_, hrep'⟩
+                rcases formula_of_mem_readCtx hc with hX | ⟨i, j, hij⟩
+                · exact hX
+                · cases hij
+            | _ => simp at this
+          · cases hcA
+      | _ => simp at hcA
+  | _ => simp at hcA
+
+/-- **No node's step logs the `KU` that a class without a node observes**, where the merges are
+done and the construction's names are faithful: the node's slot observes the action
+(`ActionsUnified`), of the same term after the definitions (`SolvedLaid.res_eq_of_eval`), so in
+the same class (`classRep_eq_of_logged`), which has no node. -/
+theorem SolvedLaid.not_logged_by_node (h : SolvedLaid registry X cert)
+    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = []) {r : Nat}
+    (hnone : (leafView registry X cert).steps.find? (·.1 == r) = none)
+    {u : Sig.GTermPattern} {s₀ : TimeMetaId}
+    (hs₀ : Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X)
+    (hr : classRep (slotClasses (readCtx X)) s₀.val = r)
+    {s₁ : TimeMetaId} {m : Checker.Node Sig} (hn : Constraint.node s₁ m ∈ X)
+    {q : Sig.GTermPattern} (hq : GActionPattern.KU q ∈ m.rule.rule.actions)
+    (hval : ((GActionPattern.KU q).subst m.σ).evalT registry.theory
+        (valuation registry (readCtx X)) =
+      (GActionPattern.KU u).evalT registry.theory (valuation registry (readCtx X))) : False := by
+  obtain ⟨C, hC, hAC⟩ := hau s₁ m hn _ (List.mem_map.mpr ⟨_, hq, rfl⟩)
+  have hev := hAC _ h.unifies
+  cases C with
+  | KU c =>
+      simp only [GActionPattern.subst, GActionPattern.eval, GAction.KU.injEq] at hev
+      simp only [GActionPattern.subst, GActionPattern.evalT, GActionPattern.eval,
+        registry.theory.normAction_eq, GAction.mapTerms, GAction.KU.injEq] at hval
+      rw [hev] at hval
+      obtain ⟨hcw, hcc⟩ := h.ku_arg hC
+      obtain ⟨huw, huc⟩ := h.ku_arg hs₀
+      have hres := h.res_eq_of_eval hfaith hcw hcc huw huc hval
+      have h₁ := mem_logged (registry := registry) (cert := cert)
+        (Ctx.mem_expand_of_mem hC rfl)
+      have h₂ := mem_logged (registry := registry) (cert := cert)
+        (Ctx.mem_expand_of_mem hs₀ rfl)
+      rw [hres] at h₁
+      have hcls := classRep_eq_of_logged hm h₁ h₂
+      -- the node is a step of the class
+      have hst := View.mem_steps_of_mem_nodes (registry := registry) (ctx := readCtx X)
+        (mem_withNodes_of_node (cert := cert) hn)
+      rw [hcls, hr] at hst
+      exact absurd (List.find?_eq_none.mp hnone _ hst) (by simp)
+  | _ => simp [GActionPattern.subst, GActionPattern.eval] at hev
+
+/-- **The step of a class without a node is the attacker's derivation of the `KU` it observes**
+(`kuStep`), of a term no node's step generates, where the merges are done and the construction's
+names are faithful: `loggingStep` finds no copy of a node's step that logs it
+(`SolvedLaid.not_logged_by_node`), and the step is of a rule of the registry. -/
+theorem SolvedLaid.stepless_kuStep (h : SolvedLaid registry X cert)
+    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = []) {r : Nat}
+    (hr : r ∈ laidOrder X)
+    (hnone : (leafView registry X cert).steps.find? (·.1 == r) = none) {A : GActionPattern Sig}
+    (hA : classAction? (readCtx X) (leafView registry X cert).cls r = some A) :
+    ∃ u s₀ t, A = .KU u ∧ Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X ∧
+      classRep (slotClasses (readCtx X)) s₀.val = r ∧
+      (GActionPattern.KU u).evalT registry.theory (valuation registry (readCtx X)) = .KU t ∧
+      (nodeNames registry X cert).contains t = false ∧
+      classStep registry X cert r = kuStep registry t := by
+  obtain ⟨u, s₀, rfl, hs₀, hrep⟩ := h.stepless_action hnone hA
+  have hcs := classStep_action hnone hA
+  have hrule : (registry.rules[(classStep registry X cert r).rule]?).isSome = true :=
+    h.rules _ (List.mem_of_getElem? (laidTrace_getElem? hr))
+  rw [hcs] at hrule ⊢
+  rcases loggingStep_cases registry (nodeSteps registry X cert) (nodeNames registry X cert)
+      ((GActionPattern.KU u).evalT registry.theory (valuation registry (readCtx X))) with
+    hn | ⟨t, ht, htk, hk⟩ | hc
+  · rw [hn] at hrule
+    simp [noStep] at hrule
+  · exact ⟨u, s₀, t, rfl, hs₀, hrep, ht, htk, hk⟩
+  · -- a copy of a node's step logs it: impossible
+    exfalso
+    have hlog := logsB_loggingStep hrule
+    obtain ⟨e, he, heq⟩ := List.mem_map.mp hc
+    rw [← heq] at hlog hrule
+    unfold logsB at hlog
+    obtain ⟨R', hR'⟩ := Option.isSome_iff_exists.mp hrule
+    rw [hR'] at hlog
+    have hRR : R' = e.2.1 := by simpa [nodeStep] using ruleIndex_spec hR'
+    subst hRR
+    simp only [stepView, List.contains_iff_mem, List.mem_map] at hlog
+    obtain ⟨B, hB, hBv⟩ := hlog
+    obtain ⟨ha, hRa, -, -⟩ := View.mem_nodes_of_mem_steps he
+    obtain ⟨m, hmX, hm'⟩ := h.node_of_mem ha
+    have hRm : e.2.1 = m.rule := hRa.trans (congrArg Node.rule hm')
+    -- the node's action, under the leaf's valuation
+    have hag : ∀ x ∈ m.rule.rule.params, registry.theory.normTerm
+        ((nodeStep registry (valuation registry (readCtx X)) e.2.1 e.2.2.2).valuation x) =
+          registry.theory.normTerm ((m.σ x).eval (valuation registry (readCtx X))) := by
+      intro x hx
+      rw [nodeStep_valuation hm' hx, hm', inst_of_paramPatterns hx]
+    have hB' : B ∈ m.rule.rule.actions := hRm ▸ hB
+    have hnode := node_action registry.theory hag B
+      (Checker.Node.mem_params_of_action (n := m) hB')
+    cases B with
+    | KU q =>
+        exact h.not_logged_by_node hfaith hau hm hnone hs₀ hrep hmX hB' (hnode.trans hBv)
+    | _ =>
+        simp [GActionPattern.evalT, GActionPattern.eval, registry.theory.normAction_eq,
+          GAction.mapTerms] at hBv
+
+/-- **The `fr` in front of a class's `gen_fresh`**: the name a class without a node derives with
+`gen_fresh` is one of the attacker's own the construction generates in front (`ownNamesOf`),
+whose `fr` step concludes its `Fr` before every class. -/
+theorem SolvedLaid.prefix_fr (h : SolvedLaid registry X cert) {r : Nat} (hr : r ∈ laidOrder X)
+    (hnone : (leafView registry X cert).steps.find? (·.1 == r) = none) {n : Nat}
+    (hk : classStep registry X cert r = kuStep registry (.fresh n)) :
+    ∃ p, p < (prefixSteps registry X cert).length ∧
+      (traceOfD registry (laidTrace registry X cert)).conclusion? p 0 =
+        some (.Fr (.fresh n)) := by
+  -- the name is one the construction generates in front
+  have hn : n ∈ ownNamesOf registry (layoutData registry X cert) := by
+    unfold ownNamesOf
+    rw [List.mem_mergeSort, List.mem_eraseDups]
+    refine List.mem_filterMap.mpr ⟨r, List.mem_filter.mpr ⟨hr, by simp [layoutData, hnone]⟩, ?_⟩
+    have : classStepOf registry (layoutData registry X cert) r = kuStep registry (.fresh n) := hk
+    simp [this, kuStep]
+  let p := (ownNamesOf registry (layoutData registry X cert)).idxOf n
+  have hp : p < (prefixSteps registry X cert).length := by
+    simpa [prefixSteps, prefixOf] using List.idxOf_lt_length_of_mem hn
+  have hpre : (prefixSteps registry X cert)[p]? =
+      some ⟨ruleIndex registry (decide <| · = AttackerRules.fr Sig), [.fresh n]⟩ := by
+    simp [prefixSteps, prefixOf, p, List.getElem?_map,
+      List.getElem?_eq_getElem (List.idxOf_lt_length_of_mem hn), List.getElem_idxOf]
+  have htr : (laidTrace registry X cert)[p]? =
+      some ⟨ruleIndex registry (decide <| · = AttackerRules.fr Sig), [.fresh n]⟩ := by
+    rw [laidTrace_eq, List.getElem?_append_left hp, hpre]
+  obtain ⟨R, hR⟩ := Option.isSome_iff_exists.mp (h.rules _ (List.mem_of_getElem? htr))
+  have hRfr : R = AttackerRules.fr Sig := by simpa using ruleIndex_spec hR
+  subst hRfr
+  have hst : stepRuleAt? registry (laidTrace registry X cert) p =
+      some (AttackerRules.fr Sig, ⟨ruleIndex registry (decide <| · = AttackerRules.fr Sig),
+        [.fresh n]⟩) := by
+    simp [stepRuleAt?, htr, hR]
+  refine ⟨p, hp, ?_⟩
+  rw [h.conclusion?_eq hst]
+  obtain ⟨hfr, -, -⟩ := registry.theory.constructorStructural_sound h.structural
+  simp [conclusionsOf, AttackerRules.fr, GFactPattern.evalT, GFactPattern.eval,
+    registry.theory.normFact_eq, GFact.mapTerms, StepD.valuation, hfr]
+
+/-- **The premises of the attacker's derivation of a term**, at the position of a class whose
+step it is: none for a public name, the `Fr` of a fresh name, the `KU` of the arguments of an
+application. -/
+theorem SolvedLaid.kuStep_premise? (h : SolvedLaid registry X cert) {r : Nat}
+    (hr : r ∈ laidOrder X) {t : Sig.GTerm} (hk : classStep registry X cert r = kuStep registry t)
+    {l : Nat} {f : GFact Sig}
+    (hf : (traceOfD registry (laidTrace registry X cert)).premise?
+      (laidPos registry X cert r) l = some f) :
+    (∃ n, t = .fresh n ∧ l = 0 ∧ f = .Fr (.fresh n)) ∨
+      ∃ g args, t = .func g args ∧ l < Sig.funArity g ∧
+        f = .KU (registry.theory.normTerm (args.getD l (.const ""))) := by
+  obtain ⟨R, hR, hst⟩ := h.stepAt (cert := cert) hr
+  rw [hk] at hR hst
+  rw [h.premise?_eq hst] at hf
+  obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound h.structural
+  cases t with
+  | const c =>
+      have := ruleIndex_spec hR
+      simp only [decide_eq_true_eq] at this
+      subst this
+      simp [premisesOf, AttackerRules.pub] at hf
+  | fresh n =>
+      have := ruleIndex_spec hR
+      simp only [decide_eq_true_eq] at this
+      subst this
+      simp only [premisesOf, AttackerRules.genFresh, List.map_cons, List.map_nil] at hf
+      cases l with
+      | zero =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq] at hf
+          subst hf
+          refine .inl ⟨n, rfl, rfl, ?_⟩
+          simp [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+            GFact.mapTerms, kuStep, StepD.valuation, hfr]
+      | succ l => simp at hf
+  | func g args =>
+      have := ruleIndex_spec hR
+      simp only [decide_eq_true_eq] at this
+      right
+      refine ⟨g, args, rfl, ?_⟩
+      simp only [premisesOf, this, AttackerRules.kuApplyRule, List.map_map,
+        List.getElem?_map] at hf
+      by_cases hl : l < Sig.funArity g
+      · rw [List.getElem?_range hl, Option.map_some, Option.some.injEq] at hf
+        subst hf
+        refine ⟨hl, ?_⟩
+        simp [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+          GFact.mapTerms, kuStep, StepD.valuation]
+      · rw [List.getElem?_eq_none (by simpa using hl)] at hf
+        cases hf
+
+/-- The value of an observed `KU` under the construction's valuation, as a fact's term. -/
+theorem ku_evalT_term {T : GTheory Sig} {u : Sig.GTermPattern} {tv : Sig.TermValuation}
+    {x : Sig.GTerm} (h : (GActionPattern.KU u).evalT T tv = .KU x) :
+    T.normTerm (u.eval tv) = x := by
+  simpa [GActionPattern.evalT, GActionPattern.eval, T.normAction_eq, GAction.mapTerms] using h
+
+/-- **A class's `gen_fresh` takes its `Fr` at no other position of the trace**: another class
+without a node that takes it derives the same name, so it observes a `KU` of the same term after
+the definitions (`SolvedLaid.res_eq_of_eval`), in the same class (`classRep_eq_of_logged`); and
+a node's step that takes it has an edge from a node's `fr` (the check's condition on supplies,
+and only `fr` concludes `Fr`), whose step generates the name, which no class's derivation
+takes (`SolvedLaid.stepless_kuStep`). -/
+theorem SolvedLaid.genFresh_alone (h : SolvedLaid registry X cert)
+    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hu : EdgesUnified X) (hsup : unsuppliedOccurrences X = [])
+    (hfrfr : registry.frOnlyFromFr) {r : Nat}
+    {u : Sig.GTermPattern} {s₀ : TimeMetaId}
+    (hs₀ : Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X)
+    (hrep : classRep (slotClasses (readCtx X)) s₀.val = r) {n : Nat}
+    (hv : (GActionPattern.KU u).evalT registry.theory (valuation registry (readCtx X)) =
+      .KU (.fresh n))
+    (htaken : (nodeNames registry X cert).contains (.fresh n) = false) {j' l' : Nat}
+    (hf' : (traceOfD registry (laidTrace registry X cert)).premise? j' l' =
+      some (.Fr (.fresh n))) :
+    j' = laidPos registry X cert r ∧ l' = 0 := by
+  obtain ⟨hfr, -, -⟩ := registry.theory.constructorStructural_sound h.structural
+  obtain ⟨r', hr', rfl, ⟨e', he'⟩ | ⟨hnone', A', hA'⟩⟩ := h.class_of_premise? hf'
+  · -- a node's step: its `Fr` has an edge from a node's `fr`, which generates the name
+    exfalso
+    obtain ⟨s₁, m, hm₁, hiv⟩ := h.node_of_find? he'
+    rw [← hiv] at hf'
+    obtain ⟨P, hP⟩ : ∃ P, m.rule.rule.premises[l']? = some P := by
+      cases hP : m.rule.rule.premises[l']? with
+      | none =>
+          obtain ⟨st, hst, -⟩ := h.stepOfNode hm₁
+          rw [h.premise?_eq hst, premisesOf, List.getElem?_map, hP] at hf'
+          cases hf'
+      | some P => exact ⟨P, rfl⟩
+    have hf'' := hf'
+    rw [h.node_premise? hm₁ hP] at hf''
+    have hb : byEdge (P.subst m.σ) = true := by
+      cases P <;> simp_all [GFactPattern.subst, GFactPattern.evalT, GFactPattern.eval,
+        registry.theory.normFact_eq, GFact.mapTerms, byEdge]
+    obtain ⟨e, he⟩ := Option.isSome_iff_exists.mp
+      (SolvedLaid.edge_entry (cert := cert) hsup hm₁ hP hb)
+    have hk : e.1 = ((laidRealization registry X cert).iv s₁, l') := by
+      simpa using List.find?_some he
+    obtain ⟨a, k, t, l'', hedge, rfl⟩ := mem_laidEdges (List.mem_of_find?_eq_some he)
+    simp only [Prod.mk.injEq] at hk
+    obtain ⟨ht, rfl⟩ := hk
+    rw [← ht] at hf'
+    have hc := h.edge_conclusion hu hedge hf'
+    obtain ⟨n', -, -, -, hn', -⟩ := hu a k t l'' hedge
+    obtain ⟨st, hst, -⟩ := h.stepOfNode hn'
+    have hc' := hc
+    rw [h.conclusion?_eq hst, conclusionsOf, List.getElem?_map] at hc'
+    obtain ⟨C, hC, hCv⟩ := Option.map_eq_some_iff.mp hc'
+    have hRreg : n'.rule ∈ registry.rules := by
+      unfold stepRuleAt? at hst
+      obtain ⟨st', -, hR⟩ := Option.bind_eq_some_iff.mp hst
+      obtain ⟨R', hR', h'⟩ := Option.map_eq_some_iff.mp hR
+      cases h'
+      exact List.mem_of_getElem? hR'
+    cases C with
+    | Fr c =>
+        have hfrR := hfrfr _ hRreg c (List.mem_of_getElem? hC)
+        -- the step at the source is a node's step, of `fr`
+        have ha : a ∈ X.flatMap Constraint.freeSlots :=
+          List.mem_flatMap.mpr ⟨_, hedge, by simp [Constraint.freeSlots, Constraint.timeMetas]⟩
+        have hra := rep_mem_laidOrder ha
+        rw [laidRealization_iv ha, stepRuleAt?_laidPos hra] at hst
+        obtain ⟨R₀, hR₀, hst₀⟩ := Option.map_eq_some_iff.mp hst
+        simp only [Prod.mk.injEq] at hst₀
+        obtain ⟨rfl, hsteq⟩ := hst₀
+        -- the class has a node: its step is a node's
+        obtain ⟨e₀, he₀⟩ : ∃ e₀, (leafView registry X cert).steps.find?
+            (·.1 == classRep (slotClasses (readCtx X)) a.val) = some e₀ := by
+          have hmem := View.mem_steps_of_mem_nodes (registry := registry) (ctx := readCtx X)
+            (mem_withNodes_of_node (cert := cert) hn')
+          cases hf0 : (leafView registry X cert).steps.find?
+              (·.1 == classRep (slotClasses (readCtx X)) a.val) with
+          | none => exact absurd (List.find?_eq_none.mp hf0 _ hmem) (by simp)
+          | some e₀ => exact ⟨e₀, rfl⟩
+        have hcs := classStep_node he₀
+        have hcopy : st ∈ nodeSteps registry X cert := by
+          rw [← hsteq, hcs]
+          exact List.mem_map.mpr ⟨e₀, List.mem_of_find?_eq_some he₀, rfl⟩
+        -- it generates the name
+        have hname : (GTerm.fresh n) ∈ nodeNames registry X cert := by
+          refine List.mem_flatMap.mpr ⟨st, hcopy, ?_⟩
+          rw [← hsteq, hR₀, hsteq]
+          rw [hfrR] at hC ⊢
+          simp only [stepView, AttackerRules.fr, List.map_cons, List.map_nil,
+            List.filterMap_cons, List.filterMap_nil]
+          cases k with
+          | zero =>
+              have hcx : c = AttackerRules.x := by simpa [AttackerRules.fr] using hC.symm
+              subst hcx
+              simp only [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+                GFact.mapTerms, GFact.Fr.injEq] at hCv
+              simp only [GActionPattern.evalT, GActionPattern.eval,
+                registry.theory.normAction_eq, GAction.mapTerms, List.mem_singleton]
+              exact hCv.symm
+          | succ k => simp [AttackerRules.fr] at hC
+        rw [List.contains_iff_mem.mpr hname] at htaken
+        cases htaken
+    | _ =>
+        simp [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+          GFact.mapTerms] at hCv
+  · -- another class without a node: one class
+    obtain ⟨u', s₀', t', rfl, hs₀', hrep', hv', -, hk'⟩ :=
+      h.stepless_kuStep hfaith hau hm hr' hnone' hA'
+    rcases h.kuStep_premise? hr' hk' hf' with ⟨n', rfl, rfl, hfn⟩ | ⟨g, args, -, -, hfg⟩
+    · simp only [GFact.Fr.injEq, GTerm.fresh.injEq] at hfn
+      subst hfn
+      have h1 := ku_evalT_term hv
+      have h2 := ku_evalT_term hv'
+      obtain ⟨huw, huc⟩ := h.ku_arg hs₀
+      obtain ⟨huw', huc'⟩ := h.ku_arg hs₀'
+      have hres := h.res_eq_of_eval hfaith huw huc huw' huc' (h1.trans h2.symm)
+      have hl₁ := mem_logged (registry := registry) (cert := cert) (Ctx.mem_expand_of_mem hs₀ rfl)
+      have hl₂ := mem_logged (registry := registry) (cert := cert) (Ctx.mem_expand_of_mem hs₀' rfl)
+      rw [hres] at hl₁
+      have := classRep_eq_of_logged hm hl₁ hl₂
+      rw [hrep, hrep'] at this
+      exact ⟨by rw [this], rfl⟩
+    · cases hfg
+
+/-- **The term of a class's `KU` whose value is an application** is, after the definitions, an
+application of the same symbol to patterns whose values are the application's arguments, each
+its own normal form. -/
+theorem SolvedLaid.res_func (h : SolvedLaid registry X cert) {u : Sig.GTermPattern}
+    {s₀ : TimeMetaId} (hs₀ : Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X)
+    {g : Sig.FunSym} {args : List Sig.GTerm}
+    (hv : (GActionPattern.KU u).evalT registry.theory (valuation registry (readCtx X)) =
+      .KU (.func g args)) :
+    ∃ us, (leafView registry X cert).res u = .func g us ∧
+      args = us.map (·.eval (openNames registry (readCtx X))) ∧
+      ∀ a ∈ us, a.constructorOnly = true ∧
+        registry.theory.normTerm (a.eval (openNames registry (readCtx X))) =
+          a.eval (openNames registry (readCtx X)) := by
+  have hsh : Passes ShapeTest.scope (readCtx X) := h.shape.expand
+  obtain ⟨-, huc⟩ := h.ku_arg hs₀
+  have hθ : ∀ m, registry.theory.normTerm (openNames registry (readCtx X) m) =
+      openNames registry (readCtx X) m := by
+    intro m
+    obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound h.structural
+    unfold openNames
+    split
+    · exact hco _
+    · exact hfr _
+  have hres := hsh.resolveN_constructorOnly registry.theory
+    ((ctxDefs registry.theory (readCtx X)).length + 1) huc
+  have hv' := ku_evalT_term hv
+  rw [eval_valuation, normTerm_eval_of_constructorOnly h.structural hθ _ hres] at hv'
+  change ((leafView registry X cert).res u).eval _ = _ at hv'
+  change ((leafView registry X cert).res u).constructorOnly = true at hres
+  generalize (leafView registry X cert).res u = q at hv' hres ⊢
+  cases q with
+  | metaVar m =>
+      exfalso
+      simp only [GTermPattern.eval_metaVar] at hv'
+      unfold openNames at hv'
+      split at hv' <;> cases hv'
+  | fresh n => cases hv'
+  | const c => cases hv'
+  | func g' us =>
+      rw [GTermPattern.eval_func] at hv'
+      simp only [GTerm.func.injEq] at hv'
+      obtain ⟨rfl, rfl⟩ := hv'
+      refine ⟨us, rfl, rfl, fun a ha => ?_⟩
+      rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hres
+      exact ⟨hres.2 a ha, normTerm_eval_of_constructorOnly h.structural hθ a (hres.2 a ha)⟩
+
+/-- **No step of a solved leaf concludes the `KU` that a class without a node observes**, where
+the merges are done and every rule that concludes a `KU` logs it (`GRuleRegistry.kuLogged`): the
+node's step would log it too (`SolvedLaid.not_logged_by_node`). -/
+theorem SolvedLaid.not_concluded (h : SolvedLaid registry X cert)
+    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X) {r : Nat}
+    (hnone : (leafView registry X cert).steps.find? (·.1 == r) = none)
+    {u : Sig.GTermPattern} {s₀ : TimeMetaId}
+    (hs₀ : Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X)
+    (hr : classRep (slotClasses (readCtx X)) s₀.val = r) :
+    (leafView registry X cert).concluded (.KU ((leafView registry X cert).res u)) = false := by
+  refine Bool.eq_false_iff.mpr fun hc => ?_
+  obtain ⟨x, hx, hxc⟩ := List.any_eq_true.mp hc
+  obtain ⟨rr, hxs⟩ := View.mem_steps_of_mem_distinctSteps hx
+  obtain ⟨ha, hRa, -, -⟩ := View.mem_nodes_of_mem_steps hxs
+  obtain ⟨m, hmX, hm'⟩ := h.node_of_mem ha
+  simp only at ha hRa hm'
+  have hRm : x.2.1 = m.rule := hRa.trans (congrArg Node.rule hm')
+  simp only [View.conclusions, List.contains_iff_mem, List.mem_map] at hxc
+  obtain ⟨C, hC, hCe⟩ := hxc
+  rw [hRm] at hC
+  cases C with
+  | KU q =>
+      have hq := hkl _ (hnodes _ _ hmX) q hC
+      refine h.not_logged_by_node hfaith hau hm hnone hs₀ hr hmX hq ?_
+      -- the logged action's value is the class's `KU`'s
+      have hsub : q.subst x.2.2.inst = q.subst m.σ := by
+        refine GTermPattern.subst_congr q fun y hy => ?_
+        rw [hm']
+        exact inst_of_paramPatterns (Checker.Node.mem_params_of_conclusion (n := m) hC y
+          (by simpa [GFactPattern.metas] using hy))
+      simp only [View.resFact, resolveFact, GFactPattern.subst, GFactPattern.KU.injEq] at hCe
+      rw [hsub] at hCe
+      have hres : (leafView registry X cert).res (q.subst m.σ) =
+          (leafView registry X cert).res u := by
+        rw [View.res, resolveN_eq_subst]
+        exact hCe
+      simp only [GActionPattern.subst, GActionPattern.evalT, GActionPattern.eval,
+        registry.theory.normAction_eq, GAction.mapTerms, GAction.KU.injEq]
+      congr 1
+      exact eval_eq_of_res hres
+  | _ => simp [View.resFact, resolveFact, GFactPattern.subst] at hCe
+
+/-- An `orElse` that is `none` has a first option that is `none`. -/
+theorem orElse_eq_none_left {α : Type} {o : Option α} {f : Unit → Option α}
+    (h : o.orElse f = none) : o = none := by
+  cases o <;> simp_all [Option.orElse]
+
+/-- **The `KU` of an application that a class without a node observes is of a head the criteria
+split**, where the check's condition on attacker facts holds: it is not concluded by a step
+(`SolvedLaid.not_concluded`), so the check reads it as settled only where the criteria split its
+head (`kuStanding`), and the criteria have no union. -/
+theorem SolvedLaid.stepless_transparent (h : SolvedLaid registry X cert)
+    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X) {D : CriteriaData Sig}
+    (hexpl : explainedFailure registry D (leafView registry X cert) (readCtx X)
+      (cert.withNodes X) = none)
+    (hunions : D.unions = []) {r : Nat}
+    (hnone : (leafView registry X cert).steps.find? (·.1 == r) = none)
+    {u : Sig.GTermPattern} {s₀ : TimeMetaId}
+    (hs₀ : Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X)
+    (hr : classRep (slotClasses (readCtx X)) s₀.val = r) {g : Sig.FunSym}
+    {us : List Sig.GTermPattern} (hres : (leafView registry X cert).res u = .func g us) :
+    D.transparent.contains (g, us.length) = true := by
+  have hsa : (leafView registry X cert).stepAt s₀ = none := by
+    unfold View.stepAt
+    rw [Option.map_eq_none_iff]
+    have : (leafView registry X cert).rep s₀ = r := hr
+    rw [this]
+    exact hnone
+  have hnc := h.not_concluded hfaith hau hm hkl hnodes hnone hs₀ hr
+  rw [explainedFailure_eq, Option.map_eq_none_iff] at hexpl
+  have h1 := orElse_eq_none_left hexpl
+  have h2 := List.findSome?_eq_none_iff.mp h1 _ (Ctx.mem_expand_of_mem hs₀ rfl)
+  simp only [hsa, Option.isSome_none, Bool.false_eq_true, ↓reduceIte] at h2
+  -- the check reads the `KU` as settled
+  have hset : kuStanding registry (fun f n => D.transparent.contains (f, n) || D.unions.contains f)
+      (leafView registry X cert) (readCtx X) (cert.withNodes X) ensureFuel
+      ((leafView registry X cert).res u) = .settled := by
+    revert h2
+    cases kuStanding registry (fun f n => D.transparent.contains (f, n) || D.unions.contains f)
+      (leafView registry X cert) (readCtx X) (cert.withNodes X) ensureFuel
+      ((leafView registry X cert).res u) <;> simp
+  rw [hres, show ensureFuel = 63 + 1 from rfl, kuStanding] at hset
+  rw [hres] at hnc
+  simp only [recordedStanding, hnc, Bool.false_eq_true, ↓reduceIte] at hset
+  split at hset
+  · rename_i hcond
+    simp only [Bool.and_eq_true, Bool.or_eq_true, hunions, List.contains_nil,
+      Bool.false_eq_true, or_false] at hcond
+    exact hcond.1.1
+  · cases hset
+
+/-- **The resolution the merges and splits read is the check's**: the definitions of the leaf's
+expansion. -/
+theorem resolved_res (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
+    (Resolved.of registry (readCtx X)).res = (leafView registry X cert).res := by
+  unfold Resolved.of
+  rw [readCtx_readCtx]
+  rfl
+
+/-- **A logging the merges read is an observed `KU` of the leaf**, under what the definitions
+resolve its term to. -/
+theorem of_mem_logged {r t : Sig.GTermPattern} {s : TimeMetaId}
+    (h : (r, t, s) ∈ (Resolved.of registry (readCtx X)).logged) :
+    Constraint.formula (.atom true (.action (.KU t) s)) ∈ X ∧
+      r = (leafView registry X cert).res t := by
+  have hres := resolved_res registry X cert
+  unfold Resolved.of at h hres
+  rw [readCtx_readCtx] at h hres
+  obtain ⟨⟨A, s'⟩, hA, hAe⟩ := List.mem_filterMap.mp h
+  cases A with
+  | KU t' =>
+      simp only [Option.some.injEq, Prod.mk.injEq] at hAe
+      obtain ⟨rfl, rfl, rfl⟩ := hAe
+      obtain ⟨c, hc, hce⟩ := List.mem_filterMap.mp hA
+      cases c with
+      | formula φ =>
+          cases φ with
+          | atom b a =>
+              cases b <;> cases a <;> simp only [reduceCtorEq, Option.some.injEq,
+                Prod.mk.injEq] at hce
+              obtain ⟨rfl, rfl⟩ := hce
+              refine ⟨?_, by rw [← hres]⟩
+              rcases formula_of_mem_readCtx hc with hX | ⟨i, j, hij⟩
+              · exact hX
+              · cases hij
+          | _ => cases hce
+      | _ => cases hce
+  | _ => cases hAe
+
+/-- A term the merge's older loggings list is logged at an older slot. -/
+theorem older_logging {ctx : Ctx Sig} {j : TimeMetaId} {t' : Sig.GTermPattern}
+    {F : GActionPattern Sig × TimeMetaId → Option Sig.GTermPattern}
+    (h : t' ∈ (observedList ctx).filterMap F)
+    (hF : ∀ A i t, F (A, i) = some t → A = .KU t ∧ i.val < j.val) :
+    ∃ i, Constraint.formula (.atom true (.action (.KU t') i)) ∈ ctx ∧ i.val < j.val := by
+  obtain ⟨⟨A, i⟩, hA, hAe⟩ := List.mem_filterMap.mp h
+  obtain ⟨rfl, hlt⟩ := hF A i t' hAe
+  obtain ⟨c, hc, hce⟩ := List.mem_filterMap.mp hA
+  cases c with
+  | formula φ =>
+      cases φ with
+      | atom b a =>
+          cases b <;> cases a <;> simp only [reduceCtorEq, Option.some.injEq,
+            Prod.mk.injEq] at hce
+          obtain ⟨rfl, rfl⟩ := hce
+          exact ⟨_, hc, hlt⟩
+      | _ => cases hce
+  | _ => cases hce
+
+/-- **The arguments of a class's `KU` of a transparent application are logged before it**, where
+the eager splits are done (`eagerSplitMoves`) and the merges too: the oldest logging of the
+application is split (it is merged into no older one), so the `KU` of each argument is logged at
+a slot ordered before it (`splitDone`), and the oldest logging is in the class
+(`classRep_eq_of_logged`). -/
+theorem args_logged
+    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    {D : CriteriaData Sig}
+    (hsplit : eagerSplitMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = [])
+    {u : Sig.GTermPattern} {s₀ : TimeMetaId}
+    (hs₀ : Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X) {g : Sig.FunSym}
+    {us : List Sig.GTermPattern} (hres : (leafView registry X cert).res u = .func g us)
+    (htr : D.transparent.contains (g, us.length) = true)
+    (hargwise : registry.theory.argwise g = true) {l : Nat} (hl : l < us.length) :
+    ∃ t' p j, Constraint.formula (.atom true (.action (.KU t') p)) ∈ X ∧
+      (leafView registry X cert).res t' = us[l] ∧ Constraint.ltIdx p j ∈ readCtx X ∧
+      classRep (slotClasses (readCtx X)) j.val = classRep (slotClasses (readCtx X)) s₀.val := by
+  have hRres := resolved_res registry X cert
+  set logged := (Resolved.of registry (readCtx X)).logged with hlogged
+  have hu₀ : ((.func g us : Sig.GTermPattern), u, s₀) ∈ logged := by
+    have := mem_logged (registry := registry) (cert := cert) (Ctx.mem_expand_of_mem hs₀ rfl)
+    rwa [hres] at this
+  -- the oldest logging of the application
+  let S := (logged.filter fun x => x.1 == .func g us).map (·.2)
+  have hS : (u, s₀) ∈ S := List.mem_map.mpr ⟨_, List.mem_filter.mpr ⟨hu₀, by simp⟩, rfl⟩
+  obtain ⟨y₀, hmem₀, hle₀⟩ : ∃ y ∈ S, ∀ x ∈ S, y.2.val ≤ x.2.val := by
+    have hsome := foldl_oldest_isSome (g := fun m (x : Sig.GTermPattern × TimeMetaId) =>
+      match m with
+      | some (u, k) => if x.2.val < k.val then some (x.1, x.2) else some (u, k)
+      | none => some (x.1, x.2)) (fun _ => rfl) (fun _ _ _ => rfl) S none
+      (fun _ h => by rw [h] at hS; cases hS)
+    obtain ⟨⟨t, i⟩, hti⟩ := Option.isSome_iff_exists.mp hsome
+    obtain ⟨hmem, hle, -⟩ := foldl_oldest (fun _ => rfl) (fun _ _ _ => rfl) S none t i hti
+    exact ⟨(t, i), hmem.resolve_right (by simp), hle⟩
+  obtain ⟨x₀, hx₀, hx₀e⟩ := List.mem_map.mp hmem₀
+  obtain ⟨hx₀l, hx₀r⟩ := List.mem_filter.mp hx₀
+  obtain ⟨r₀, t₀, j₀⟩ := x₀
+  subst hx₀e
+  simp only [beq_iff_eq] at hx₀r
+  subst hx₀r
+  -- its class is the class's
+  have hcls := classRep_eq_of_logged hm hx₀l hu₀
+  -- the eager split of it is done
+  have hcond : (D.transparent.isEmpty && D.unions.isEmpty) = false := by
+    have : D.transparent ≠ [] := fun h' => by rw [h'] at htr; cases htr
+    simp [List.isEmpty_iff, this]
+  unfold eagerSplitMoves at hsplit
+  dsimp only at hsplit
+  simp only [hcond, Bool.false_eq_true, ↓reduceIte] at hsplit
+  have hentry := List.filterMap_eq_nil_iff.mp hsplit _ hx₀l
+  dsimp only at hentry
+  have htapp : transparentApp registry D (.func g us) = true := by
+    simp only [transparentApp, Bool.and_eq_true, List.any_eq_true, beq_iff_eq]
+    refine ⟨⟨(g, us.length), List.contains_iff_mem.mp htr, rfl, rfl⟩, hargwise⟩
+  simp only [htapp, ↓reduceIte] at hentry
+  -- it is merged into no older logging
+  have hnot : kuMergedAway registry D (readCtx (readCtx X)) t₀ j₀ = false := by
+    refine Bool.eq_false_iff.mpr fun hma => ?_
+    unfold kuMergedAway at hma
+    simp only [Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_true,
+      List.contains_iff_mem, List.any_eq_true, beq_iff_eq] at hma
+    obtain ⟨-, hne, hold⟩ := hma
+    -- an older logging of the application
+    have key : ∀ t' i, Constraint.formula (.atom true (.action (.KU t') i)) ∈ readCtx X →
+        i.val < j₀.val → (leafView registry X cert).res t' = .func g us → False := by
+      intro t' i hc hlt hrt
+      have hl' := mem_logged (registry := registry) (cert := cert) hc
+      rw [hrt] at hl'
+      have := hle₀ (t', i) (List.mem_map.mpr ⟨_, List.mem_filter.mpr ⟨hl', by simp⟩, rfl⟩)
+      simp only at this
+      omega
+    have hres₀ : (leafView registry X cert).res t₀ = .func g us := by
+      obtain ⟨-, hr₀⟩ := of_mem_logged (registry := registry) (cert := cert) hx₀l
+      exact hr₀.symm
+    rcases hold with hold | ⟨t', ht', hrt⟩
+    · obtain ⟨i, hc, hlt⟩ := older_logging hold (by
+        intro A i t hAt
+        cases A with
+        | KU t'' =>
+            simp only at hAt
+            split at hAt
+            · rename_i hcnd
+              simp only [Option.some.injEq] at hAt
+              subst hAt
+              simp only [decide_eq_true_eq] at hcnd
+              exact ⟨rfl, hcnd.1⟩
+            · cases hAt
+        | _ => simp at hAt)
+      rw [readCtx_readCtx, readCtx_readCtx] at hc
+      exact key t₀ i hc hlt hres₀
+    · obtain ⟨i, hc, hlt⟩ := older_logging ht' (by
+        intro A i t hAt
+        cases A with
+        | KU t'' =>
+            simp only at hAt
+            split at hAt
+            · rename_i hcnd
+              simp only [Option.some.injEq] at hAt
+              subst hAt
+              simp only [decide_eq_true_eq] at hcnd
+              exact ⟨rfl, hcnd.1⟩
+            · cases hAt
+        | _ => simp at hAt)
+      rw [readCtx_readCtx, readCtx_readCtx] at hc
+      refine key t' i hc hlt ?_
+      rw [← hres₀]
+      simpa [readCtx_readCtx, View.res, View.of] using hrt
+  have hdone := ite_eq_right_iff.mp hentry
+  simp only [hnot, Bool.not_false, Bool.and_true, Bool.not_eq_true', reduceCtorEq,
+    imp_false, Bool.not_eq_false] at hdone
+  · -- the split is done
+    -- the split's pattern, and the argument at `l`
+    obtain ⟨a, hargs, hra⟩ : ∃ as : List Sig.GTermPattern,
+        splitDone (Resolved.of registry (readCtx X)).res (readCtx (readCtx X)) logged
+          (.func g as) j₀ = true ∧ as.map (leafView registry X cert).res = us := by
+      cases t₀ with
+      | func g' as₀ =>
+          have hres₀ : (leafView registry X cert).res (.func g' as₀) = .func g us := by
+            obtain ⟨-, hr₀⟩ := of_mem_logged (registry := registry) (cert := cert) hx₀l
+            exact hr₀.symm
+          rw [View.res, resolveN_func_map] at hres₀
+          simp only [GTermPattern.func.injEq] at hres₀
+          obtain ⟨rfl, hmap⟩ := hres₀
+          exact ⟨as₀, hdone, hmap⟩
+      | _ =>
+          refine ⟨us, hdone, ?_⟩
+          -- a resolved application's arguments are resolved
+          have hidem := resolveN_ctxDefs_resolveN registry.theory (readCtx X) u
+          change (leafView registry X cert).res ((leafView registry X cert).res u) =
+            (leafView registry X cert).res u at hidem
+          rw [hres, View.res, resolveN_func_map] at hidem
+          simp only [GTermPattern.func.injEq, true_and] at hidem
+          exact hidem
+    have hlen : l < a.length := by rw [← hra] at hl; simpa using hl
+    unfold splitDone at hargs
+    have hall := List.all_eq_true.mp hargs _ (List.getElem_mem hlen)
+    unfold kuLoggedBefore at hall
+    obtain ⟨⟨r', t', p⟩, hp, hpc⟩ := List.any_eq_true.mp hall
+    simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem, readCtx_readCtx] at hpc
+    obtain ⟨hr', hlt⟩ := hpc
+    obtain ⟨hX, hr't⟩ := of_mem_logged (registry := registry) (cert := cert) hp
+    refine ⟨t', p, j₀, hX, ?_, hlt, hcls⟩
+    have hul : us[l] = (leafView registry X cert).res a[l] := by
+      subst hra
+      simp
+    rw [hul, ← hr't, hr', hRres]
+
+/-- **What the replay reads of the classes without a node holds** (`SteplessSupplied`), at a leaf
+that passes the check's conditions on supplies, observed actions, attacker facts, pairing and
+merges, whose names are faithful, with the invariant's actions and edges, on a registry whose
+rules that conclude or log a `KU` log or conclude it, where only `fr` concludes `Fr`: the step of
+such a class is the attacker's derivation of its `KU` (`SolvedLaid.stepless_kuStep`); a `gen_fresh`
+takes the `Fr` of the name in front (`SolvedLaid.prefix_fr`), at no other position
+(`SolvedLaid.genFresh_alone`); a construction rule takes the `KU` of the arguments, which the
+criteria's split logs before the class (`args_logged`) by steps that conclude them
+(`SolvedLaid.ku_concluded`). -/
+theorem SolvedLaid.steplessSupplied (h : SolvedLaid registry X cert)
+    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hu : EdgesUnified X)
+    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hsup : unsuppliedOccurrences X = []) (hfrfr : registry.frOnlyFromFr)
+    (hkl : registry.kuLogged) (hkc : registry.kuConcluded) (hnodes : NodesOfRegistry registry X)
+    {D : CriteriaData Sig}
+    (hexpl : explainedFailure registry D (leafView registry X cert) (readCtx X)
+      (cert.withNodes X) = none)
+    (hunions : D.unions = [])
+    (hsplit : eagerSplitMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = [])
+    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true) :
+    SteplessSupplied registry X cert := by
+  -- the step of a class without a node with a premise is the derivation of its `KU`
+  have hstep : ∀ r ∈ laidOrder X, (leafView registry X cert).steps.find? (·.1 == r) = none →
+      ∀ l f, (traceOfD registry (laidTrace registry X cert)).premise?
+        (laidPos registry X cert r) l = some f →
+      ∃ u s₀ t, Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X ∧
+        classRep (slotClasses (readCtx X)) s₀.val = r ∧
+        (GActionPattern.KU u).evalT registry.theory (valuation registry (readCtx X)) = .KU t ∧
+        (nodeNames registry X cert).contains t = false ∧
+        classStep registry X cert r = kuStep registry t := by
+    intro r hr hnone l f hf
+    cases hA : classAction? (readCtx X) (leafView registry X cert).cls r with
+    | none =>
+        exfalso
+        obtain ⟨R, hR, hst⟩ := h.stepAt (cert := cert) hr
+        rw [classStep_dummy hnone hA] at hR hst
+        rw [h.premise?_eq hst] at hf
+        have := ruleIndex_spec hR
+        simp only [decide_eq_true_eq] at this
+        subst this
+        rw [premisesOf_fr] at hf
+        cases hf
+    | some A =>
+        obtain ⟨u, s₀, t, -, hs₀, hrep, hv, ht, hk⟩ :=
+          h.stepless_kuStep hfaith hau hm hr hnone hA
+        exact ⟨u, s₀, t, hs₀, hrep, hv, ht, hk⟩
+  refine ⟨fun r hr hnone l f hf => ?_, fun r hr hnone l f hf hlin j' l' hf' => ?_⟩
+  · obtain ⟨u, s₀, t, hs₀, hrep, hv, -, hk⟩ := hstep r hr hnone l f hf
+    rcases h.kuStep_premise? hr hk hf with ⟨n, rfl, rfl, rfl⟩ | ⟨g, args, rfl, hl, rfl⟩
+    · -- the `Fr` of a name in front
+      obtain ⟨p, hp, hc⟩ := h.prefix_fr hr hnone hk
+      exact ⟨p, 0, by unfold laidPos; omega, hc⟩
+    · -- the `KU` of an argument, logged before the class
+      obtain ⟨us, hres, rfl, hnorm⟩ := h.res_func hs₀ hv
+      have htr := h.stepless_transparent hfaith hau hm hkl hnodes hexpl hunions hnone hs₀ hrep
+        hres
+      -- the application is at its arity, and of a constructor
+      have hp : (GActionPattern.KU u).passes ShapeTest.scope = true := h.shape _ hs₀
+      have huw : u.wellFormed = true := GTermPattern.wellFormed_of_scope (by simpa using hp)
+      have huc : u.constructorOnly = true :=
+        GTermPattern.constructorOnly_of_scope (by simpa using hp)
+      have hwf := h.shape.expand.resolveN_wellFormed registry.theory
+        ((ctxDefs registry.theory (readCtx X)).length + 1) huw
+      have hco := h.shape.expand.resolveN_constructorOnly registry.theory
+        ((ctxDefs registry.theory (readCtx X)).length + 1) huc
+      change ((leafView registry X cert).res u).wellFormed = true at hwf
+      change ((leafView registry X cert).res u).constructorOnly = true at hco
+      rw [hres] at hwf hco
+      simp only [GTermPattern.wellFormed, Bool.and_eq_true, beq_iff_eq] at hwf
+      rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at hco
+      have hlen : l < us.length := by rw [hwf.1]; exact hl
+      obtain ⟨t', p, j, hX, hrt, hlt, hcls⟩ := args_logged (registry := registry) (X := X)
+        (cert := cert) hm hsplit hs₀ hres htr (hargwise g (by simpa using hco.1)) hlen
+      obtain ⟨k, hc⟩ := h.ku_concluded hkc hX
+      refine ⟨(laidRealization registry X cert).iv p, k, ?_, ?_⟩
+      · have hj : j ∈ X.flatMap Constraint.freeSlots :=
+          freeSlot_mem_of_mem_readCtx hlt (by simp [Constraint.ltIdx, Constraint.freeSlots,
+            NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas])
+        have := h.lt_of_ltIdx hlt
+        rw [laidRealization_iv hj, hcls, hrep] at this
+        exact this
+      · rw [hc]
+        simp only [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+          GFact.mapTerms, GFact.KU.injEq, Option.some.injEq]
+        rw [eval_valuation]
+        change registry.theory.normTerm (((leafView registry X cert).res t').eval _) = _
+        rw [hrt]
+        simp [List.getD_eq_getElem?_getD, hlen]
+  · obtain ⟨u, s₀, t, hs₀, hrep, hv, ht, hk⟩ := hstep r hr hnone l f hf
+    rcases h.kuStep_premise? hr hk hf with ⟨n, rfl, rfl, rfl⟩ | ⟨g, args, rfl, hl, rfl⟩
+    · exact h.genFresh_alone hfaith hau hm hu hsup hfrfr hs₀ hrep hv ht hf'
+    · simp at hlin
+
+end Stepless
+
+end Tamalean.Core.Refutation.SolvedForm
