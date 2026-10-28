@@ -269,6 +269,30 @@ conditions: the criteria's forbidden patterns close them (`illegalCoerce`, `kdFr
 #guard firstFailure registry {} [] [.observed (.KU (mv 0)) ⟨0⟩, .observed (.KU (mv 0)) ⟨1⟩] {}
   matches some (.normalForm (.unmerged _))
 
+/-! ### A `KD` premise of a step
+
+A `KD` premise is explained by an edge or a chain into it, or by a step of a class the leaf
+orders before its step that concludes it, as the `coerce` that deconstruction before
+construction adds, or a graph source's case, comes after the step that concludes its `KD`.  A
+step that concludes it elsewhere does not explain it: nothing orders that step before the
+premise, and the trace read off the leaf could not supply it. -/
+
+/-- The condition on attacker facts, on its own: the goals it reads. -/
+private def attackerOf (ctx : Ctx S) : List (Goal S) :=
+  let cert := Certificate.withNodes {} ctx
+  let ctx := readCtx ctx
+  attackerGoals registry D (View.of registry ctx cert) ctx cert
+
+/-- A `coerce` at `#2`, whose premise `KD(?0)` a step of `irecv` at `#3` concludes. -/
+private def coerced : Ctx S :=
+  [.node ⟨2⟩ (Checker.Node.ofSubst (AttackerRules.coerce S) fun _ => mv 0)] ++
+    stepRecord (AttackerRules.irecv S) (fun _ => mv 0) ⟨3⟩
+
+-- nothing orders the step before the `coerce`: the premise is a goal
+#guard (attackerOf coerced).any (· matches .unexplained (.KD _) ⟨2⟩ (.premise 0))
+-- ordered before it, the step explains it
+#guard !(attackerOf (ltI 3 2 :: coerced)).any (· matches .unexplained (.KD _) ⟨2⟩ (.premise 0))
+
 /-! ### A `KD` of a message variable that a step concludes
 
 The failure above is what is left of a chain of deconstruction steps that reaches a message
