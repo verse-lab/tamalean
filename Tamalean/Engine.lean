@@ -16,6 +16,7 @@ import Tamalean.Engine.Normalized.ModuloTheory
 import Tamalean.Engine.Normalized.Node
 import Tamalean.Engine.Normalized.Registry
 import Tamalean.Engine.Normalized.RegistryEvidence
+import Tamalean.Engine.Normalized.StandardRegistry
 import Tamalean.Engine.Normalized.TraceEval
 import Tamalean.Engine.Normalized.Witness
 import Tamalean.Engine.Proof.Checker.Instantiate
@@ -63,6 +64,7 @@ import Tamalean.Engine.Proof.Sources.FreshSafeOnConstructors
 import Tamalean.Engine.Proof.Sources.GraphSources
 import Tamalean.Engine.Proof.Sources.GraphSourceCases
 import Tamalean.Engine.Proof.Sources.KeyedExtraction
+import Tamalean.Engine.Proof.Sources.KeyedMoves
 import Tamalean.Engine.Proof.Sources.RawSources
 import Tamalean.Engine.Proof.Sources.RegistrySources
 import Tamalean.Engine.Proof.Sources.SourceCases
@@ -73,6 +75,7 @@ import Tamalean.Engine.Proof.Uniqueness.LinearCollision
 import Tamalean.Engine.Search.Driver
 import Tamalean.Engine.Search.Elimination
 import Tamalean.Engine.Search.Goals
+import Tamalean.Engine.Search.Knowledge
 import Tamalean.Engine.Search.LeafHints
 import Tamalean.Engine.Search.MatchModulo
 import Tamalean.Engine.Search.PlanEncoding

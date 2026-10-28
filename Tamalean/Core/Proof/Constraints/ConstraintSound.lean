@@ -112,3 +112,32 @@ theorem Supply.ofCtx_append (new ctx : Ctx Sig) :
   rw [Nat.max_comm (ctxTermCeil new), Nat.max_comm (ctxSlotCeil new)]
 
 end Tamalean.Core.Refutation.Checker
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
+/-- Two lists of patterns that evaluate to one list evaluate, pair by pair, to one term: the
+argument equations of two facts that denote one ground fact (`sourceFactEquations`) hold. -/
+theorem zip_eval_eq_of_map_eval_eq
+    {as bs : List Sig.GTermPattern} {sourceVal queryVal : Sig.TermValuation}
+    (heq : as.map (GTermPattern.eval · sourceVal) =
+      bs.map (GTermPattern.eval · queryVal)) :
+    ∀ {a b}, (a, b) ∈ as.zip bs → a.eval sourceVal = b.eval queryVal := by
+  induction as generalizing bs with
+  | nil => simp
+  | cons a as ih =>
+      cases bs with
+      | nil => simp at heq
+      | cons b bs =>
+          simp only [List.map_cons] at heq
+          injection heq with hab htail
+          intro x y hmem
+          simp only [List.zip_cons_cons, List.mem_cons] at hmem
+          rcases hmem with hhead | htailMem
+          · injection hhead with hxa hyb
+            subst x; subst y
+            exact hab
+          · exact ih htail htailMem
+
+end Tamalean.Core

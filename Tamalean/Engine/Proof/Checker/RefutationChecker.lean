@@ -241,6 +241,23 @@ def unifiedRuleBody (lr : GLawfulProtocolRule Sig) (u : Unified Sig)
     (off : Nat) (p : TimeMetaId) : Ctx Sig :=
   matchedRuleBody lr u.1 off p ++ u.equations off
 
+/-- The argument equalities imposed when two fact patterns denote the same ground fact.
+Callers keep source and query metavariables in disjoint namespaces before invoking this function.
+
+Two fact patterns that denote one ground fact have equal arguments, position by position.
+The reduction that identifies two nodes of one step adds these equations, parameter by parameter
+(`nodeEq`).  A producer's conclusion against the fact it produces is another matter: there
+the rule's pattern is unified with the fact (`unifyFact`, `NodeBinding.lean`), which binds the
+rule's parameters where it can and keeps an equation only where it cannot, as for an open
+query `Out ?m` facing a structured conclusion `Out (senc psk body)`. -/
+def sourceFactEquations : GFactPattern Sig → GFactPattern Sig →
+    Option (List (Sig.GTermPattern × Sig.GTermPattern))
+  | .In a, .In b | .Out a, .Out b | .Fr a, .Fr b
+  | .KD a, .KD b | .KU a, .KU b => some [(a, b)]
+  | .ProtoFact s as, .ProtoFact t bs =>
+      if s = t && as.length = bs.length then some (as.zip bs) else none
+  | _, _ => none
+
 /-- The per-argument equations imposed when two action patterns denote the same
 ground action.  The action analogue of `sourceFactEquations`. -/
 def actionArgEquations : GActionPattern Sig → GActionPattern Sig →

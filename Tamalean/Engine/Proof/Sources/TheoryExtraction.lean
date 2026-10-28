@@ -1,4 +1,4 @@
-import Tamalean.Engine.Proof.Sources.KeyedExtraction
+import Tamalean.Engine.Proof.Sources.KeyedMoves
 import Tamalean.Engine.Proof.Constraints.OpenEquality
 import Tamalean.Engine.Proof.Sources.GraphSources
 import Tamalean.Engine.Proof.Checker.Exploit

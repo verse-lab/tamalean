@@ -55,6 +55,7 @@ import Tamalean.Core.Normalized.NodeSound
 import Tamalean.Core.Theory.NormalizationSpecSound
 import Tamalean.Core.ModuloE.EquationsSound
 import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Normalized.StandardRegistrySound
 import Tamalean.Core.Normalized.Providers
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.GoalReader
@@ -144,6 +145,7 @@ import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
 import Tamalean.Core.Proof.Sources.GraphSourceSplitSound
 import Tamalean.Core.Proof.Sources.SourceCasesSound
 import Tamalean.Core.Proof.Sources.SourceSetsSound
+import Tamalean.Core.Proof.Sources.TraceFacts
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Theory.SpineSpec
 import Tamalean.Core.Theory.SpineSubterm
