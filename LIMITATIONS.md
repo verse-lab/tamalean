@@ -2604,7 +2604,7 @@ solved check rests on: the check does not test what it gives. It is the central
 list of the invariants the search maintains: one structure with one documented
 field per invariant (`Invariant`, `Core/Search/Invariants.lean`), filled in one
 place (`Reached.invariant`), whose readers take its fields. The table below has
-one row per field, and `Test/Search/Completeness.lean` pins their number, 16,
+one row per field, and `Test/Search/Completeness.lean` pins their number, 17,
 so that the list and the structure cannot drift apart. Every field is proved by
 induction over `Reached`, from the scope. All but three rest on a framework: every
 case of every reduction is described once as pieces in front of its context,
@@ -2614,7 +2614,7 @@ obligation per kind of piece that writes a kind of constraint it constrains
 (its category), and every other piece keeps it for free
 (`Core/Search/Invariant/Pieces.lean`); the substitution of a definition and the
 rewriting of a term, which rewrite the whole context, have one obligation each,
-free for an invariant that reads only the context's graph. These thirteen run as
+free for an invariant that reads only the context's graph. These fourteen run as
 one conjunction, in one run of the generic theorem (`Reached.invariantOn`): the
 shape tests first, since a rewriting keeps the values of edges and actions, and
 what the invariants of formulas read, only in a context that passes them. Two
