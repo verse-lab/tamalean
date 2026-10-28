@@ -2602,16 +2602,19 @@ are just outside the statements. The search skips such moves (`acceptedMoves`,
 saturation's bindings and a rewriting's target, so the filter drops nothing they
 propose), which no lemma of the tests and examples proposes. The invariant is what the
 solved check rests on: the check does not test what it gives. Each conjunct is
-proved by induction over `Reached`, from the scope. Most conjuncts are proved with
-one lemma per checker. The shape tests and the two on chains (`Reached.shape`,
-`Reached.chainStarts`, `Reached.chainsAtKD`) rest on a framework instead: every case of every reduction is described once as
+proved by induction over `Reached`, from the scope. The conjuncts on loose
+records and on formulas are proved with one lemma per checker. The others (the
+shape tests, the conjuncts on nodes, edges, chains and normal-form conditions)
+rest on a framework instead: every case of every reduction is described once as
 pieces in front of its context, each with the data the checker built it from
 (`Core/Search/Invariant/Decompositions.lean`), so that an invariant gives one
 obligation per kind of piece that writes a kind of constraint it constrains, and
 every other piece keeps it for free (`Reached.holds`,
 `Core/Search/Invariant/Pieces.lean`); the substitution of a definition and the
 rewriting of a term, which rewrite the whole context, keep every invariant that
-reads only the context's graph.
+reads only the context's graph. An invariant that rests on another runs with it
+as one conjunction: the edges and actions keep their values under a rewriting
+only in a context that passes the shape tests (`Reached.unified`).
 Proved, in `Core/Search/Invariant/`: no step is recorded loosely, outside a node
 (`Reached.noRule`); every pattern, fact, action and rule of it passes the shape
 tests of the scope (`Reached.shape`, the field `shape`), a test that reads one
@@ -2635,7 +2638,7 @@ by rebuilding binary applications but no carrier states); no normal-form conditi
 (`Reached.noNormalForm`); every node is of a rule of the registry
 (`Reached.nodesOfRegistry`, from the attacker's rules the scope asks of the
 registry); every node's side
-conditions are recorded as sort conditions (`Reached.sidesRecorded`, where every
+conditions are recorded as sort conditions (`Reached.selfSided`, where every
 side condition of a rule is a sort condition on a variable, so that a
 substitution or a rewriting of a node's instance rewrites the recorded condition
 alike); every universal is guarded by actions other than `KU` and `Fresh`, or
@@ -2645,8 +2648,8 @@ instance whose substitution would capture a variable renames its binders apart
 first, which keeps it too, a rewriting keeps the metavariables of a pattern in a
 context without destructors, and no reduction makes up a universal); every edge joins two
 facts, and every node's action is observed at the node's slot as an action,
-that every solution of the context's equations makes one (`Reached.edgesUnified`,
-`Reached.actionsUnified`); every chain starts at the slot of a node of `irecv`
+that every solution of the context's equations makes one (`Reached.unified`);
+every chain starts at the slot of a node of `irecv`
 or of a deconstruction rule (`Reached.chainStarts`: only the case of
 `solvePremise` on a `KD` premise and the unfolding of a chain add a chain, each
 with that node); every chain runs from a node whose rule concludes a `KD` at the
@@ -2874,7 +2877,7 @@ and the checker accepts each such move with progress
 condition the leaf does not meet is closed by `sortConflict` or `sortedClash`
 (`leafCloses_of_sort`): it is one the leaf records, a side condition of a step's
 instance included, since every node's are (`sort_of_firstFailure`, from
-`Reached.sidesRecorded`), and a structural carrier, argument-wise at every
+`Reached.selfSided`), and a structural carrier, argument-wise at every
 constructor, judges its term without destructors after the same definitions
 (`not_sortUndecided`). A fresh name nodes of two classes take has a move, the
 eager `freshUnique`, where the search restates every consumption of it

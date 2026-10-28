@@ -117,6 +117,16 @@ theorem LocalInv.holds_and {I J : LocalInv Sig} {ctx : Ctx Sig} :
   ⟨fun h => ⟨fun c hc => (h c hc).1, fun c hc => (h c hc).2⟩,
     fun h c hc => ⟨h.1 c hc, h.2 c hc⟩⟩
 
+/-- **An invariant of nodes**: a node `n` at `#s` is good in `C` where `P C s n`, which only grows
+with the context.  It constrains nodes. -/
+def LocalInv.ofNodes (P : Ctx Sig → TimeMetaId → Node Sig → Prop)
+    (mono : ∀ {C C' : Ctx Sig} {s : TimeMetaId} {n : Node Sig}, P C s n → C ⊆ C' → P C' s n) :
+    LocalInv Sig where
+  Good C c := ∀ s n, c = .node s n → P C s n
+  mono h hC s n hc := mono (h s n hc) hC
+  cats k := k == .node
+  off {_ c} h s n hc := by subst hc; simp [Constraint.cat] at h
+
 /-! ## Pieces -/
 
 /-- **`ψ` is a conjunct or a disjunct of `φ`.** -/
@@ -504,6 +514,121 @@ theorem Piece.cats_spec (registry : GRuleRegistry Sig) [RegistryEvidence registr
       simp [Piece.cats, cat_copy h]
   | .imported _ _ _ _, _, _, _ => rfl
 
+/-! ## The nodes a piece adds -/
+
+/-- **The node `n` at `#s` exploits a premise, in `X`**: a node of `isend` or of `fr` at one
+pattern, with its side conditions and actions (`nodeBody`) in `X` (`exploitAt`). -/
+def ExploitNode (X : Ctx Sig) (s : TimeMetaId) (n : Node Sig) : Prop :=
+  ∃ t, (n = ⟨AttackerRules.isend Sig, [t]⟩ ∨ n = ⟨AttackerRules.fr Sig, [t]⟩) ∧ nodeBody n s ⊆ X
+
+/-- **A node of a body with its node's premises exploited** is the body's, or exploits a
+premise. -/
+theorem node_mem_withExploit (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {body : Ctx Sig} {base : Nat} {s : TimeMetaId} {n : Node Sig}
+    (h : Constraint.node s n ∈ withExploit registry body base) :
+    Constraint.node s n ∈ body ∨ ExploitNode (withExploit registry body base) s n := by
+  unfold withExploit at h ⊢
+  split at h
+  · rename_i s₀ n₀ rest
+    rcases List.mem_append.mp h with h | h
+    · exact .inl h
+    · refine .inr ?_
+      obtain ⟨⟨P, l⟩, hPl, h⟩ := List.mem_flatMap.mp h
+      have hsub : exploitAt registry s₀ base P l ⊆ (.node s₀ n₀ :: rest) ++
+          exploitPremises registry n₀ s₀ base := fun c hc =>
+        List.mem_append_right _ (List.mem_flatMap.mpr ⟨(P, l), hPl, hc⟩)
+      unfold exploitAt at h hsub
+      cases P with
+      | KU t =>
+          simp only at h
+          split at h
+          · simp [Constraint.observed, Constraint.ltIdx] at h
+          · cases h
+      | In t =>
+          simp only at h hsub
+          split at h
+          · rename_i hev
+            simp only [hev, ↓reduceIte] at hsub
+            simp only [nodeBody, List.cons_append, List.append_assoc, List.mem_cons,
+              Constraint.node.injEq, List.mem_append, List.mem_map, reduceCtorEq, and_false,
+              exists_false, Constraint.observed, Constraint.ltIdx, List.not_mem_nil,
+              or_false] at h
+            obtain ⟨rfl, rfl⟩ := h
+            exact ⟨t, .inl rfl, fun c hc => hsub (List.mem_append_left _ hc)⟩
+          · cases h
+      | Fr t =>
+          simp only at h hsub
+          split at h
+          · rename_i hev
+            simp only [hev, ↓reduceIte] at hsub
+            simp only [nodeBody, List.cons_append, List.append_assoc, List.mem_cons,
+              Constraint.node.injEq, List.mem_append, List.mem_map, reduceCtorEq, and_false,
+              exists_false, Constraint.observed, List.not_mem_nil, or_false] at h
+            obtain ⟨rfl, rfl⟩ := h
+            exact ⟨t, .inr rfl, fun c hc => hsub (List.mem_append_left _ hc)⟩
+          · cases h
+      | _ => cases h
+  · exact .inl h
+
+/-- **A node a step adds** is the node of the instance of its rule, at its slot, or exploits a
+premise. -/
+theorem Piece.node_mem_step (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {lr : GLawfulProtocolRule Sig} {u : Unified Sig} {off : Nat} {p : TimeMetaId} {base : Nat}
+    {s : TimeMetaId} {n : Node Sig}
+    (h : Constraint.node s n ∈ (Piece.step lr u off p base).denote registry) :
+    s = p ∧ n = Node.ofSubst lr (u.1.toSubstOffset off) ∨
+      ExploitNode ((Piece.step lr u off p base).denote registry) s n := by
+  have h : Constraint.node s n ∈ withExploit registry (unifiedRuleBody lr u off p) base := h
+  rcases node_mem_withExploit registry h with h | h
+  · refine .inl ?_
+    simp only [unifiedRuleBody, matchedRuleBody, Unified.equations, List.cons_append,
+      List.mem_cons, Constraint.node.injEq, List.mem_append, List.mem_map, List.mem_filterMap,
+      reduceCtorEq, and_false, exists_false, Constraint.observed, false_or] at h
+    rcases h with h | ⟨e, -, he⟩
+    · exact h
+    · split at he <;> cases he
+  · exact .inr h
+
+/-- **A node a recorded step adds** is the node of the instance of its rule, at its slot, or
+exploits a premise. -/
+theorem Piece.node_mem_recorded (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {lr : GLawfulProtocolRule Sig} {u : Unified Sig} {off : Nat} {d : TimeMetaId} {base : Nat}
+    {s : TimeMetaId} {n : Node Sig}
+    (h : Constraint.node s n ∈ (Piece.recorded lr u off d base).denote registry) :
+    s = d ∧ n = Node.ofSubst lr (u.1.toSubstOffset off) ∨
+      ExploitNode ((Piece.recorded lr u off d base).denote registry) s n := by
+  have h : Constraint.node s n ∈ withExploit registry (stepRecord lr (u.1.toSubstOffset off) d)
+      base ++ u.equations off := h
+  rcases List.mem_append.mp h with h | h
+  · rcases node_mem_withExploit registry h with h | ⟨t, ht, hsub⟩
+    · refine .inl ?_
+      simp only [stepRecord, List.mem_cons, Constraint.node.injEq, List.mem_map, reduceCtorEq,
+        and_false, exists_false, or_false] at h
+      exact h
+    · exact .inr ⟨t, ht, fun c hc => List.mem_append_left _ (hsub hc)⟩
+  · have := cat_unifiedEquations h
+    simp [Constraint.cat] at this
+
+/-- Renaming makes a node of a node, at the renamed slot, with the instance of its rule at the
+renamed patterns, and no other constraint one. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.rename_eq_node
+    {σ : TermMetaId → Sig.GTermPattern} {ρ : TimeMetaId → TimeMetaId} {c : Constraint Sig}
+    {s : TimeMetaId} {n₁ : Node Sig} (h : c.rename σ ρ = .node s n₁) :
+    ∃ s₀ n, c = .node s₀ n ∧ ρ s₀ = s ∧ n₁ = Node.ofSubst n.rule fun m => (n.σ m).subst σ := by
+  cases c <;> simp only [Constraint.rename, reduceCtorEq, Constraint.node.injEq] at h
+  obtain ⟨rfl, rfl⟩ := h
+  exact ⟨_, _, rfl, rfl, rfl⟩
+
+/-- **A node of a case of the source table** is a node of its leaf, rebuilt as the instance of its
+rule at the renamed patterns. -/
+theorem Piece.node_mem_imported (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {e : SourceEntry Sig} {next : Supply} {u : EntryUse Sig} {leaf : Ctx Sig} {s : TimeMetaId}
+    {n : Node Sig} (h : Constraint.node s n ∈ (Piece.imported e next u leaf).denote registry) :
+    ∃ s₀ n₀ θ, Constraint.node s₀ n₀ ∈ leaf ∧ n = Node.ofSubst n₀.rule θ := by
+  obtain ⟨c, hc, hce⟩ := List.mem_map.mp (List.mem_filter.mp h).1
+  obtain ⟨s₀, n₀, rfl, -, rfl⟩ := Constraint.rename_eq_node hce
+  exact ⟨s₀, n₀, _, hc, rfl⟩
+
 /-! ## The obligations of an invariant -/
 
 /-- **A piece keeps the invariant**: where it fits, in a context the invariant holds of, every
@@ -676,30 +801,46 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.replaceP_eq_edge
   | edge s' k' u' l' => simpa [Constraint.replaceP] using h
   | _ => simp [Constraint.replaceP] at h
 
+/-- Substituting a definition makes a node of a node, at its slot, with its instance substituted,
+and no other constraint one. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substitute_eq_node {T : GTheory Sig}
+    {x : TermMetaId} {t : Sig.GTermPattern} {c : Constraint Sig} {s : TimeMetaId} {n' : Node Sig}
+    (h : c.substitute T x t = .node s n') : ∃ n, c = .node s n ∧ n' = n.subst (substAt x t) := by
+  cases c <;> simp only [Constraint.substitute, reduceCtorEq, Constraint.node.injEq] at h
+  · obtain ⟨rfl, rfl⟩ := h
+    exact ⟨_, rfl, rfl⟩
+  · split at h <;> cases h
+  · split at h <;> cases h
+
+/-- Rewriting a term makes a node of a node, at its slot, with its instance rewritten, and no
+other constraint one. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.replaceP_eq_node
+    {p q : Sig.GTermPattern} {c : Constraint Sig} {s : TimeMetaId} {n' : Node Sig}
+    (h : c.replaceP p q = .node s n') : ∃ n, c = .node s n ∧ n' = n.replaceP p q := by
+  cases c with
+  | termCondition c => cases c <;> simp [Constraint.replaceP] at h
+  | node s₀ n₀ =>
+      simp only [Constraint.replaceP, Constraint.node.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact ⟨_, rfl, rfl⟩
+  | _ => simp [Constraint.replaceP] at h
+
 theorem shapeKept_substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
     ShapeKept (Constraint.substitute T x t) where
   edge _ _ _ _ _ := ⟨Constraint.substitute_eq_edge, by rintro rfl; rfl⟩
   chain _ _ _ _ _ := ⟨Constraint.substitute_eq_chain, by rintro rfl; rfl⟩
   node _ _ := ⟨_, rfl, rfl⟩
-  node_of c s n' h := by
-    cases c <;> simp only [Constraint.substitute, reduceCtorEq, Constraint.node.injEq] at h
-    · obtain ⟨rfl, rfl⟩ := h
-      exact ⟨_, rfl, rfl⟩
-    · split at h <;> cases h
-    · split at h <;> cases h
+  node_of _ _ _ h := by
+    obtain ⟨n, rfl, rfl⟩ := Constraint.substitute_eq_node h
+    exact ⟨n, rfl, rfl⟩
 
 theorem shapeKept_replaceP (p q : Sig.GTermPattern) : ShapeKept (Constraint.replaceP p q) where
   edge _ _ _ _ _ := ⟨Constraint.replaceP_eq_edge, by rintro rfl; rfl⟩
   chain _ _ _ _ _ := ⟨Constraint.replaceP_eq_chain, by rintro rfl; rfl⟩
   node _ _ := ⟨_, rfl, rfl⟩
-  node_of c s n' h := by
-    cases c with
-    | termCondition c => cases c <;> simp [Constraint.replaceP] at h
-    | node s₀ n =>
-        simp only [Constraint.replaceP, Constraint.node.injEq] at h
-        obtain ⟨rfl, rfl⟩ := h
-        exact ⟨_, rfl, rfl⟩
-    | _ => simp [Constraint.replaceP] at h
+  node_of _ _ _ h := by
+    obtain ⟨n, rfl, rfl⟩ := Constraint.replaceP_eq_node h
+    exact ⟨n, rfl, rfl⟩
 
 /-- **The frame rule for the rewrites**: an invariant that reads only the graph and constrains no
 equation is kept by both rewrites. -/
