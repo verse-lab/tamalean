@@ -4934,12 +4934,10 @@ statements from a seed hold of the lemma, the gap between the seed and the lemma
 /-- **The checks the scope asks of a seed** (`SeedScope`), as one Boolean the kernel evaluates:
 among them, that no public name of the seed has a prime (`Ctx.unprimedNamesB`), so that the
 names the construction gives open public variables are none of the lemma's, and that every
-application of it is at its symbol's arity (`Ctx.wellFormedB`).  That it records every step as a
-node (`Ctx.noRuleB`) follows from its formulas only (`Ctx.formulasOnlyB`): `SeedScope` does not
-read it. -/
+application of it is at its symbol's arity (`Ctx.wellFormedB`). -/
 def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig) (ctx : Ctx Sig) :
     Bool :=
-  ctx.noRuleB && ctx.formulasOnlyB && ctx.constructorOnlyB && ctx.guardedUniversalsB &&
+  ctx.formulasOnlyB && ctx.constructorOnlyB && ctx.guardedUniversalsB &&
     ctx.guardedExistentialsB T && ctx.decidedUniversalsB T && ctx.bindersOccurB &&
     ctx.unprimedNamesB && ctx.wellFormedB
 
@@ -4947,8 +4945,8 @@ def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig) (ct
 theorem SeedScope.of_seedScopeB {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (h : ctx.seedScopeB registry.theory = true) : SeedScope registry ctx := by
   simp only [Ctx.seedScopeB, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨-, h₂⟩, h₃⟩, h₄⟩, h₅⟩, h₆⟩, h₇⟩, h₈⟩, h₉⟩ := h
-  exact ⟨h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨h₁, h₂⟩, h₃⟩, h₄⟩, h₅⟩, h₆⟩, h₇⟩, h₈⟩ := h
+  exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈⟩
 
 /-- **The seeded lemmas of the context `certify` searches from**, for the lemma `φ` with the reused
 lemmas `lemmas`: its formulas that are one of `lemmas`, seeded, which the solved check exempts

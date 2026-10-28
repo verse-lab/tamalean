@@ -1056,8 +1056,7 @@ end MinimalPSK
 open Lean Meta Elab Tactic Tamalean.Core.Refutation.Interactive
   Tamalean.Core.Refutation.Checker in
 /-- `seed_in_scope` reports, as an error, the checks the scope asks of the context of the
-current refutation goal (`Ctx.seedScopeB`, `SeedScope`): it records every step as a node
-(`Ctx.noRuleB`, which the next check implies), has no constraint but formulas
+current refutation goal (`Ctx.seedScopeB`, `SeedScope`): it has no constraint but formulas
 (`Ctx.formulasOnlyB`), applies no destructor (`Ctx.constructorOnlyB`),
 its universals are guarded by actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`),
 its existentials are guarded as the witness evaluator decides them, with the registry's theory
@@ -1068,7 +1067,6 @@ elab "seed_in_scope" : tactic => do
   let g ← getMainGoal
   g.withContext do
     let (_, registry, _, ctx) ← parseInteractiveGoal g
-    let noRule ← kernelWhnf (← mkAppM ``Ctx.noRuleB #[ctx])
     let formulas ← kernelWhnf (← mkAppM ``Ctx.formulasOnlyB #[ctx])
     let noDestructor ← kernelWhnf (← mkAppM ``Ctx.constructorOnlyB #[ctx])
     let guarded ← kernelWhnf (← mkAppM ``Ctx.guardedUniversalsB #[ctx])
@@ -1078,11 +1076,11 @@ elab "seed_in_scope" : tactic => do
     let binders ← kernelWhnf (← mkAppM ``Ctx.bindersOccurB #[ctx])
     let names ← kernelWhnf (← mkAppM ``Ctx.unprimedNamesB #[ctx])
     let wellFormed ← kernelWhnf (← mkAppM ``Ctx.wellFormedB #[ctx])
-    throwError m!"noRule: {noRule}, formulas: {formulas}, noDestructor: {noDestructor}, \
+    throwError m!"formulas: {formulas}, noDestructor: {noDestructor}, \
       guarded: {guarded}, existentials: {existentials}, universals: {universals}, \
       binders: {binders}, names: {names}, wellFormed: {wellFormed}"
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
+/-- error: formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : Tamalean.Examples.Minimal.Properties.nonceSecrecyProperty := by
   refute_enter
@@ -1109,7 +1107,7 @@ example : FstLemma.registry.constructorOnlyB = true ∧
 observation, which a later definition makes `fst(⟨?1, ?2⟩)`, a term that is no normal form, and on
 which `certify` gets stuck. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: false, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
+/-- error: formulas: true, noDestructor: false, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = ⟨a, b⟩ ==> not (a = a)) := by
@@ -1118,7 +1116,7 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 
 /-! The same lemma without the pair, its first element written as itself, is in the scope. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
+/-- error: formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i & B(a) @ #i ==> not (a = a)) := by
@@ -1130,7 +1128,7 @@ public variables a leaf leaves open the names `A'`, `B'`, …, and the name `A'`
 be one of them.  No quoted name of Tamarin has a prime; the frontend takes a Lean string for a
 name too, and a Lean string can have one. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: false, wellFormed: true -/
+/-- error: formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: false, wellFormed: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i & B(a) @ #i ==> not (a = "A'")) := by
@@ -1147,7 +1145,7 @@ example : FstLemma.registry.attackerActionsAloneB = true := by decide +kernel
 /-! **A lemma whose negation has a universal guarded by `KU` is outside the scope**: the check
 does not decide such a universal. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: false, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
+/-- error: formulas: true, noDestructor: true, guarded: false, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i ==> Ex #j. KU(a) @ #j) := by
@@ -1171,7 +1169,7 @@ end
 has `∃y. ¬ Other(y) @ #i`, which no action and no equation guards, so the witness evaluator does
 not decide it; `certify` ends at a solved leaf whose trace is no attack. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: false, universals: true, binders: true, names: true, wellFormed: true -/
+/-- error: formulas: true, noDestructor: true, guarded: true, existentials: false, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))) := by
@@ -1181,7 +1179,7 @@ example : ModuloTheory.HoldsNonRedundant TimeEq.registry
 /-! An existential that only an equality guards is in the scope: `∃x` of the negation is guarded
 by `x = y`, through `y`, which `Act` guards, and `certify` refutes the lemma with an attack. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
+/-- error: formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All x y #i. Act(y) @ #i & x = y ==> Other(x) @ #i) := by
@@ -1190,7 +1188,7 @@ example : ModuloTheory.HoldsNonRedundant TimeEq.registry
 
 /-! So is a time point that only an equality with one bound further out guards. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
+/-- error: formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All a #i #j. Act(a) @ #i & #j = #i ==> Other(a) @ #j) := by
@@ -1208,7 +1206,7 @@ example : Tamalean.Examples.DH.DH.registry.unprimedNamesB = true := by decide +k
 /-- No rule of the Diffie–Hellman example logs a `KU` or a `K` together with another action. -/
 example : Tamalean.Examples.DH.DH.registry.attackerActionsAloneB = true := by decide +kernel
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
+/-- error: formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant Tamalean.Examples.DH.DH.registry
     Tamalean.Examples.DH.Properties.niAgreementInitFormula := by
@@ -1229,7 +1227,7 @@ private def falsumSeed : Ctx FstLemma.protocolSig :=
   [.formula (.exM .msg ⟨0⟩ (.exT ⟨0⟩
     (.and (.atom true (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩)) .ff)))]
 
-#guard falsumSeed.noRuleB && falsumSeed.formulasOnlyB && falsumSeed.constructorOnlyB &&
+#guard falsumSeed.formulasOnlyB && falsumSeed.constructorOnlyB &&
   falsumSeed.guardedUniversalsB && falsumSeed.guardedExistentialsB FstLemma.registry.theory &&
   falsumSeed.bindersOccurB && falsumSeed.unprimedNamesB
 
