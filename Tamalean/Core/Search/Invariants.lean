@@ -170,8 +170,10 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   noFactInState : NoFactInState ctx
   /-- **No step recorded loosely**: every `ruleAt` of the context's expansion is a node's
   (`NoRule`).  The loose records; not on the framework, with its own proof by one lemma per
-  checker (`Reached.noRule`): it goes with the loose constraint kinds.  Rests on the seed's
-  check (`SeedScope.noRule`). -/
+  checker (`Reached.noRule`): it goes with the loose constraint kinds.  Rests on the seed having
+  formulas only (`SeedScope.formulas`), and a source table's goals formulas and sort conditions
+  (`TableScope.goal_formulasAndSortsB`), which record no step loosely
+  (`noRule_of_formulasAndSortsB`). -/
   noRule : NoRule ctx
   /-- **Facts recorded loosely are tied**: every fact of a step the context records loosely, next
   to the step's node, is a fact of a node at its slot that every solution of the equations makes
@@ -271,8 +273,8 @@ def OnTable (registry : GRuleRegistry Sig) (table : List (SourceEntry Sig)) : Pr
 
 /-- **A context of formulas and sort conditions that passes the scope's checks keeps the
 invariant**, as the scope asks of a seed and of a source table's goal: it has no node, edge,
-chain or normal-form condition and no fact recorded loosely, its patterns pass the shape tests
-(`passes_scope_of_checks`), and its formulas the checks of their quantifiers and binders
+chain or normal-form condition, no step and no fact recorded loosely, its patterns pass the shape
+tests (`passes_scope_of_checks`), and its formulas the checks of their quantifiers and binders
 (`Ctx.guardedUniversalsB`, `Ctx.guardedExistentialsB`, `Ctx.decidedUniversalsB`,
 `Ctx.bindersOccurB`). -/
 theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
@@ -280,8 +282,8 @@ theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (hw : ctx.wellFormedB = true) (hn : ctx.unprimedNamesB = true)
     (hg : ctx.guardedUniversalsB = true)
     (he : ctx.guardedExistentialsB registry.theory = true)
-    (hd : ctx.decidedUniversalsB registry.theory = true) (hb : ctx.bindersOccurB = true)
-    (hr : NoRule ctx) : Invariant registry ctx where
+    (hd : ctx.decidedUniversalsB registry.theory = true) (hb : ctx.bindersOccurB = true) :
+    Invariant registry ctx where
   shape := passes_scope_of_checks hf hc hw hn
   nodesOfRegistry := nodesOfRegistry_of_formulasAndSortsB hf
   takersCover := takersCover_of_formulasAndSortsB hf
@@ -296,7 +298,7 @@ theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   noAdjacency := adjEdges_eq_nil_of_decided (decidedIn_of_seed he hd)
   bindersOccur := bindersIn_iff.mpr hb
   noFactInState := noFactInState_of_formulasAndSortsB hf
-  noRule := hr
+  noRule := noRule_of_formulasAndSortsB hf
   looseTied := looseTied_of_formulasAndSortsB hf
 
 end Invariant

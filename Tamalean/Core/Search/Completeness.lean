@@ -610,12 +610,10 @@ theorem TableScope.invariant (ht : TableScope registry table)
   have hf := ht.goal_formulasAndSortsB he
   refine ⟨hf, fun leaf hl => ?_⟩
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
-  refine hr.invariantOn hT hv hg hrules ha hsv hD (fun _ h => nomatch h)
+  exact hr.invariantOn hT hv hg hrules ha hsv hD (fun _ h => nomatch h)
     (Invariant.of_checks hf (ht.goal_constructorOnlyB he) (ht.goal_wellFormedB he)
       (ht.goal_unprimedNamesB he) (ht.goal_guardedUniversalsB he) (ht.decided e he).1
-      (ht.decided e he).2 (ht.binders e he) (noRule_of_noRuleB (List.all_eq_true.mpr fun c hc => ?_)))
-  have := List.all_eq_true.mp hf c hc
-  cases c <;> simp_all [Constraint.isFormulaOrSort]
+      (ht.decided e he).2 (ht.binders e he))
 
 /-- The empty table is in the scope. -/
 theorem TableScope.nil : TableScope registry [] :=
@@ -815,8 +813,7 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
     (M.tableScope.invariant M.theory.1 M.rulesPass M.attacker M.sides M.theory.2.1 M.theory.2.2)
     (Invariant.of_checks (formulasAndSortsB_of_formulasOnlyB S.seed.formulas)
       S.seed.noDestructor S.seed.wellFormed S.seed.names S.seed.guarded
-      S.seed.guardedExistentials S.seed.decidedUniversals S.seed.bindersOccur
-      (noRule_of_noRuleB S.seed.noRule))
+      S.seed.guardedExistentials S.seed.decidedUniversals S.seed.bindersOccur)
 
 /-- **The search's moves supply no name with a prime at the contexts the checker reaches**, on a
 model and a seed of the scope, whatever the criteria (`SearchNamesUnprimed`): every such context
