@@ -1,4 +1,4 @@
-import Tamalean.Core.Search.QuietSlots
+import Tamalean.Core.Search.SearchInstances
 import Tamalean.Core.Search.GuardsMatch
 import Tamalean.Core.Search.Invariant.DecidedFormulas
 
@@ -1749,7 +1749,7 @@ theorem openExistsFormula_covered (hctx : SlotsCovered ctx) (hdec : DecidedIn re
 universal's, and the slots its binders are bound to, slots of observations or the universal's
 free slots (`instanceObs_of_binds`). -/
 theorem instantiate_covered (hctx : SlotsCovered ctx) {φ : NNFFormula Sig} {σ : Bindings Sig}
-    {ρ : List (TimeMetaId × TimeMetaId)} (hi : InstanceAt ctx φ ρ)
+    {ρ : List (TimeMetaId × TimeMetaId)} (hi : InstanceBinds ctx φ ρ)
     (h : checkInstantiateReduction registry next ctx φ σ ρ = some cases) : CasesCovered cases := by
   unfold checkInstantiateReduction at h
   split at h
@@ -1768,7 +1768,7 @@ theorem instantiate_covered (hctx : SlotsCovered ctx) {φ : NNFFormula Sig} {σ 
       obtain ⟨hact, hfree⟩ := instantiateE_free hψ
       rcases hfree s hs with hs | ⟨i, hi', rfl⟩
       · exact (hctx _ hφ (hact ha) s hs).append
-      · rcases instanceObs_of_binds hi.2.2 i hi' with ⟨A, hA⟩ | hs
+      · rcases instanceObs_of_binds hi i hi' with ⟨A, hA⟩ | hs
         · exact (Anchored.observed (List.mem_append_right _ (observed_of_mem_expand hA))).covered
         · exact (hctx _ hφ (hact ha) _ hs).append
     · cases h
@@ -2034,7 +2034,7 @@ every free slot of a formula of the leaf with an action is covered.  This holds 
 without a group or a table of variants, without a source table or a graph source, where every
 context the checker reaches has its formulas decided by the witness evaluator: the search's
 instances bind slots of observations or free slots of the universal
-(`QuietWalk.instanceOK_of_mem_rankedMoves`), and every case of every reduction keeps the invariant
+(`SearchInstances.instanceOK_of_mem_rankedMoves`), and every case of every reduction keeps the invariant
 (`checkReductionFromR_covered`), the search's reduction being `checkReductionFromR`'s where there
 is no graph source (`checkReductionFromG_of_nil`). -/
 theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig}
@@ -2055,7 +2055,7 @@ theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig}
       rw [checkReductionFromG_of_nil hS] at hcs
       have hc : c ∈ cs := (List.mem_filter.mp (List.mem_of_getElem? hk)).1
       exact checkReductionFromR_covered registry hg hv D ht ih
-        (hdec _ (hl'.reached hsn)) (QuietWalk.instanceOK_of_mem_rankedMoves hg hv hmr) hcs c hc
+        (hdec _ (hl'.reached hsn)) (SearchInstances.instanceOK_of_mem_rankedMoves hg hv hmr) hcs c hc
 
 
 end Tamalean.Core.Refutation.Search

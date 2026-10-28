@@ -1,4 +1,4 @@
-import Tamalean.Core.Search.QuietSlots
+import Tamalean.Core.Search.SearchInstances
 import Tamalean.Core.Search.Invariant.Shape
 
 /-!
@@ -29,7 +29,7 @@ variable {Sig : GProtocolSignature} {test : Sig.GTerm → Bool}
 
 namespace SearchNames
 
-open FormulaMoves AttackerMoves QuietWalk
+open FormulaMoves AttackerMoves SearchInstances
 
 /-! ## The saturation's bindings -/
 
@@ -718,7 +718,7 @@ theorem dac_of_mem_completionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig
     · exact dac_of_mem_filterMap (fun _ _ h => by
         split at h
         · split at h
-          · obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h; rfl
+          · cases h; rfl
           · cases h
         · cases h) h
 
@@ -779,8 +779,8 @@ theorem dac_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} {D : Criteria
               · cases h; exact hraw _ _ _ hr
       | _ => cases h; exact hraw _ _ _ hr
 
-theorem dac_of_mem_supplyMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {r : Reduction Sig}
-    (h : r ∈ supplyMoves registry ctx) : r.dataPasses (.concrete test) = true := by
+theorem dac_of_mem_supplyMoves {ctx : Ctx Sig} {r : Reduction Sig}
+    (h : r ∈ supplyMoves ctx) : r.dataPasses (.concrete test) = true := by
   obtain ⟨s, l, rfl⟩ := mem_supplyMoves h
   rfl
 

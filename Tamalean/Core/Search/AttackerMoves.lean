@@ -31,16 +31,17 @@ provider's edge or a chain from a new step (`accept_solvePremise`).
 the solution of its receiving step's `Out` premise, or its next step, which the last tier takes
 past `chainDepthBound`.  The checker accepts the step where the first nodes at the chain's slots
 carry `KD` at its positions (`ChainAtKD`), which every chain of an open leaf has (from the
-invariant's `ChainsAtKD`).  The search reads a chain as waiting as the check reads it as settled
-(`chainWaitsAt?_eq_none`, in `ProgressMoves.lean`).
+invariant's `ChainsAtKD`).  The search reads a chain as waiting where the check reads its start
+as a message variable (`chainWaitsAt?_eq_none`, in `ProgressMoves.lean`), which, where the
+criteria order deconstruction before construction, the check reports as a `KD` of a message
+variable, not as an open chain.
 
-**An occurrence no step supplies** (`acceptedMoves_ne_nil_of_unsuppliedAt`): the search's last
-tier proposes a move for every goal of the reader that no step supplies an occurrence
-(`supplyMoves`), whatever the path's bookkeeping says: the solution of the occurrence's premise
-position.  The earlier tiers take the moves for the goals that the bookkeeping does not defer.  A
-premise position belongs to the first node at its slot, at a leaf that the leaf test leaves open,
-because one rule is recorded at a slot (`headPosition_of_leafCloses`).  A leaf that stores no fact
-in a state reports no other occurrence (`not_unsupplied_none`).
+**A premise position no step supplies** (`acceptedMoves_ne_nil_of_unsuppliedAt`): the search's
+last tier proposes a move for every such goal of the reader (`supplyMoves`), whatever the path's
+bookkeeping says: the solution of the premise position.  The earlier tiers take the moves for the
+goals that the bookkeeping does not defer.  A premise position belongs to the first node at its
+slot, at a leaf that the leaf test leaves open, because one rule is recorded at a slot
+(`headPosition_of_leafCloses`).
 
 **A `KU` or a `KD` nothing explains** (`acceptedMoves_ne_nil_of_explainMoves`): the search's last
 tier proposes a move for every goal of the reader that nothing explains (`explainMoves`), whatever
@@ -305,7 +306,7 @@ theorem dck_of_mem_completionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig
     · exact dck_of_mem_filterMap (fun _ _ h => by
         repeat' split at h
         all_goals (try cases h)
-        all_goals (obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h; rfl)) h
+        all_goals rfl) h
 
 /-- The split before a `KU` is chased supplies no data of its own: it splits a term of the
 context on its variants where it stands (`variants t t`). -/
@@ -400,26 +401,17 @@ theorem dck_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} {D : Criteria
               · cases h; exact hraw _ _ _ hr
       | _ => cases h; exact hraw _ _ _ hr
 
-/-- **A move for an occurrence that no step supplies** (`supplyMoves`) is the solution of a premise
-position (`premiseMove` is one too). -/
-theorem mem_supplyMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {r : Reduction Sig}
-    (h : r ∈ supplyMoves registry ctx) : ∃ s l, r = .solvePremise s l := by
+/-- **A move for a premise position that no edge ends at** (`supplyMoves`) is the solution of a
+premise position. -/
+theorem mem_supplyMoves {ctx : Ctx Sig} {r : Reduction Sig}
+    (h : r ∈ supplyMoves ctx) : ∃ s l, r = .solvePremise s l := by
   unfold supplyMoves at h
   obtain ⟨g, -, hg⟩ := List.mem_filterMap.mp h
   cases g with
-  | unsupplied F s pos =>
-      cases pos with
-      | some l =>
-          simp only [supplyMove, Option.some.injEq] at hg
-          exact ⟨s, l, hg.symm⟩
-      | none =>
-          simp only [supplyMove] at hg
-          split at hg
-          · cases hg
-          · unfold premiseMove at hg
-            obtain ⟨l, -, rfl⟩ := Option.map_eq_some_iff.mp hg
-            exact ⟨s, l, rfl⟩
-  | _ => simp [supplyMove] at hg
+  | unsupplied F s l =>
+      simp only [Option.some.injEq] at hg
+      exact ⟨s, l, hg.symm⟩
+  | _ => simp at hg
 
 /-- **A move for an observed action that the steps do not account for** (`actionMoves`) is its
 origin at its slot. -/
@@ -559,8 +551,8 @@ theorem dck_of_mem_provenanceMoves {registry : GRuleRegistry Sig} {D : CriteriaD
   obtain ⟨_, _, _, -, rfl⟩ := mem_provenanceMoves h
   rfl
 
-theorem dck_of_mem_supplyMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {r : Reduction Sig}
-    (h : r ∈ supplyMoves registry ctx) : r.dataChecked = true := by
+theorem dck_of_mem_supplyMoves {ctx : Ctx Sig} {r : Reduction Sig}
+    (h : r ∈ supplyMoves ctx) : r.dataChecked = true := by
   obtain ⟨s, l, rfl⟩ := mem_supplyMoves h
   rfl
 
@@ -925,13 +917,13 @@ theorem acceptedMoves_ne_nil_of_backstop {registry : GRuleRegistry Sig}
       · rename_i hne; exact hne hb
     · rename_i hne; exact hne hb
 
-/-- **A move for an occurrence that no step supplies, which the search accepts, is a move**: the
-search's last tier proposes one for every goal of the reader that no step supplies an occurrence
-(`supplyMoves`), after every other move. -/
+/-- **A move for a premise position that no edge ends at, which the search accepts, is a move**:
+the search's last tier proposes one for every such goal of the reader (`supplyMoves`), after
+every other move. -/
 theorem acceptedMoves_ne_nil_of_supplyMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    {m : Reduction Sig × List (Supply × Ctx Sig)} (hr : r ∈ supplyMoves registry ctx)
+    {m : Reduction Sig × List (Supply × Ctx Sig)} (hr : r ∈ supplyMoves ctx)
     (ha : searchAccept registry D next ctx r = some m) :
     acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
@@ -1133,12 +1125,9 @@ theorem explainedFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Cri
         | _ => cases hcv
     | _ => cases hcv
   · simp only [instanceFailure] at htv
-    rcases orElse_eq_some' htv with h1 | h2
-    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
-      cases c <;> simp only at hcv <;> (repeat' split at hcv) <;> cases hcv
-    · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
-      obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
-      split at h4 <;> cases h4
+    obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some htv
+    obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
+    split at h4 <;> cases h4
   · simp only [supplyFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
   · simp only [actionFailure_eq, Option.map_eq_some_iff] at htv
@@ -1186,7 +1175,7 @@ theorem chain_of_explainedFailure {registry : GRuleRegistry Sig} {D : CriteriaDa
     {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig} {s : TimeMetaId} {k : Nat}
     {t : TimeMetaId} {l : Nat}
     (h : explainedFailure registry D v ctx cert = some (.goal (.attacker (.openChainAt s k t l)))) :
-    Constraint.chain s k t l ∈ ctx ∧ chainSettled v ctx s k t l = false := by
+    Constraint.chain s k t l ∈ ctx ∧ chainSettled D.kdBeforeKu v ctx s k t l = false := by
   rw [explainedFailure_eq] at h
   dsimp only at h
   obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp h
@@ -1713,8 +1702,8 @@ theorem supplyFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Criter
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {f : PremiseFailure Sig}
     (h : firstFailure registry D lemmas ctx cert next = some (.goal (.premise f))) :
-    supplyFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
-      ctx = some (.goal (.premise f)) := by
+    supplyFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) ctx =
+      some (.goal (.premise f)) := by
   unfold firstFailure at h
   obtain ⟨t, ht, htv⟩ := firstOf_eq_some' h
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
@@ -1732,12 +1721,9 @@ theorem supplyFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Criter
         | _ => cases hcv
     | _ => cases hcv
   · simp only [instanceFailure] at htv
-    rcases orElse_eq_some' htv with h1 | h2
-    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
-      cases c <;> simp only at hcv <;> (repeat' split at hcv) <;> cases hcv
-    · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
-      obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
-      split at h4 <;> cases h4
+    obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some htv
+    obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
+    split at h4 <;> cases h4
   · exact htv
   · simp only [actionFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
@@ -1761,22 +1747,15 @@ theorem supplyFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Criter
   · simp only at htv
     split at htv <;> cases htv
 
-/-- The search reads the occurrences no step supplies off the context as the check does. -/
-theorem unsuppliedOccurrences_readCtx (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
-    unsuppliedOccurrences registry (readCtx ctx) ctx = unsuppliedOccurrences registry ctx ctx := by
-  unfold unsuppliedOccurrences
-  rw [readCtx_idem]
-
 open SolvedForm in
-/-- **An occurrence the check reports unsupplied is the first the search reads so**, with its
-position. -/
+/-- **A premise position the check reports unsupplied is the first the search reads so.** -/
 theorem head_unsupplied_of_leafFailure {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {F : GFactPattern Sig} {s : TimeMetaId}
-    {pos : Option Nat}
+    {pos : Nat}
     (h : leafFailure registry D lemmas l =
       .ok (some (.goal (.premise (.unsupplied F s pos))))) :
-    (unsuppliedOccurrences registry l.ctx l.ctx).head? = some (F, s, pos) := by
+    (unsuppliedOccurrences l.ctx).head? = some (F, s, pos) := by
   unfold leafFailure at h
   cases hc : certificate registry l with
   | error e => rw [hc] at h; cases h
@@ -1790,93 +1769,28 @@ theorem head_unsupplied_of_leafFailure {registry : GRuleRegistry Sig}
       rcases orElse_eq_some' hf with h1 | h2
       · obtain ⟨⟨F', s', pos'⟩, hx, he⟩ := Option.map_eq_some_iff.mp h1
         cases he
-        rw [← unsuppliedOccurrences_readCtx]
         exact hx
-      · dsimp only at h2
-        obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
-        split at h3 <;> cases h3
-/-- A premise position of a node of the context is a fact the expansion places in a state. -/
-theorem factInState_of_mem_nodePremisePositions {ctx : Ctx Sig} {t : TimeMetaId} {l : Nat}
-    {P : GFactPattern Sig} (h : (t, l, P) ∈ nodePremisePositions ctx) :
-    Constraint.factInState P t ∈ readCtx ctx := by
-  unfold nodePremisePositions at h
-  obtain ⟨c, hc, h⟩ := List.mem_flatMap.mp h
-  cases c with
-  | node t' n =>
-      obtain ⟨⟨P', l'⟩, hz, he⟩ := List.mem_map.mp h
-      simp only [Prod.mk.injEq] at he
-      obtain ⟨rfl, rfl, rfl⟩ := he
-      refine mem_readCtx_of_record hc ?_
-      simp only [Node.record, List.mem_cons, List.mem_append, List.mem_flatMap]
-      refine .inr (.inl ⟨P', List.fst_mem_of_mem_zipIdx hz, ?_⟩)
-      cases P' <;> simp [Node.recordPremise]
-  | _ => simp at h
+      · rcases orElse_eq_some' h2 with h2 | h2
+        · obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some h2
+          cases r <;> cases hr
+        · dsimp only at h2
+          obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
+          split at h3 <;> cases h3
 
-/-- **An occurrence no step supplies is a fact that the expansion places in a state**: at a
-premise position of a node at its slot with the fact, where it has one, and otherwise a fact a
-step concludes (a protocol fact or an output). -/
-theorem of_mem_unsuppliedOccurrences {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {F : GFactPattern Sig} {s : TimeMetaId} {pos : Option Nat}
-    (h : (F, s, pos) ∈ unsuppliedOccurrences registry ctx ctx) :
-    Constraint.factInState F s ∈ readCtx ctx ∧ (pos = none → stepConcluded F = true) ∧
-      ∀ l, pos = some l → (s, l, F) ∈ nodePremisePositions ctx := by
-  have hocc : ∀ (x : GFactPattern Sig × TimeMetaId) (p : _ → Bool),
-      x ∈ ((factInStateList (readCtx ctx)).filter fun x => stepConcluded x.1 && p x).eraseDups →
-      stepConcluded x.1 = true ∧ Constraint.factInState x.1 x.2 ∈ readCtx ctx := by
-    intro x p hx
-    obtain ⟨hx, hp⟩ := List.mem_filter.mp (List.mem_eraseDups.mp hx)
-    refine ⟨(Bool.and_eq_true _ _ ▸ hp).1, ?_⟩
-    obtain ⟨c, hc, hcv⟩ := List.mem_filterMap.mp hx
-    cases c <;> simp at hcv
-    rw [← hcv]
-    exact hc
-  -- an occurrence by counting has no position
-  have hcount : ∀ (L : List (GFactPattern Sig × TimeMetaId)),
-      (∀ x ∈ L, stepConcluded x.1 = true ∧ Constraint.factInState x.1 x.2 ∈ readCtx ctx) →
-      (F, s, pos) ∈ L.map (fun x => match x with | (F, s) => (F, s, (none : Option Nat))) →
-      Constraint.factInState F s ∈ readCtx ctx ∧ (pos = none → stepConcluded F = true) ∧
-        ∀ l, pos = some l → (s, l, F) ∈ nodePremisePositions ctx := by
-    intro L hL hx
-    obtain ⟨⟨F', s'⟩, hmem, he⟩ := List.mem_map.mp hx
-    simp only [Prod.mk.injEq] at he
-    obtain ⟨rfl, rfl, rfl⟩ := he
-    have h' := hL (F', s') hmem
-    exact ⟨h'.2, fun _ => h'.1, fun _ h => nomatch h⟩
-  have hedge : ∀ (cls : List (Nat × Nat)) (tg : List (Nat × Nat)),
-      (F, s, pos) ∈ (((nodePremisePositions ctx).filter fun x => byEdge x.2.2).filterMap
-        fun x => if tg.contains (classRep cls x.1.val, x.2.1) then none
-          else some (x.2.2, x.1, some x.2.1)) →
-      Constraint.factInState F s ∈ readCtx ctx ∧ (pos = none → stepConcluded F = true) ∧
-        ∀ l, pos = some l → (s, l, F) ∈ nodePremisePositions ctx := by
-    intro cls tg hx
-    obtain ⟨⟨t, l, P⟩, hp, hx⟩ := List.mem_filterMap.mp hx
+/-- **A premise position no step supplies is a premise position of a node of the context.** -/
+theorem of_mem_unsuppliedOccurrences {ctx : Ctx Sig}
+    {F : GFactPattern Sig} {s : TimeMetaId} {pos : Nat}
+    (h : (F, s, pos) ∈ unsuppliedOccurrences ctx) : (s, pos, F) ∈ nodePremisePositions ctx := by
+  unfold unsuppliedOccurrences at h
+  dsimp only at h
+  split at h
+  · cases h
+  · obtain ⟨⟨t, l, P⟩, hp, hx⟩ := List.mem_filterMap.mp h
     split at hx
     · cases hx
     · cases hx
-      have hp := (List.mem_filter.mp hp).1
-      exact ⟨factInState_of_mem_nodePremisePositions hp, (fun h => nomatch h),
-        fun l' hl' => by cases hl'; exact hp⟩
-  unfold unsuppliedOccurrences at h
-  simp only [List.partition_eq_filter_filter] at h
-  split at h
-  · dsimp only at h
-    split at h
-    · cases h
-    · simp only [List.nil_append] at h
-      refine hcount _ (fun x hx => ?_) h
-      simp only [List.mem_append] at hx
-      rcases hx with (hx | hx) | hx <;>
-        (repeat (replace hx := List.mem_of_mem_filter hx)) <;> exact hocc _ _ hx
-  · dsimp only at h
-    split at h
-    · exact hedge _ _ h
-    · simp only [List.mem_append] at h
-      rcases h with h | h
-      · exact hedge _ _ h
-      · refine hcount _ (fun x hx => ?_) h
-        simp only [List.mem_append] at hx
-        rcases hx with (hx | hx) | hx <;>
-          (repeat (replace hx := List.mem_of_mem_filter hx)) <;> exact hocc _ _ hx
+      exact (List.mem_filter.mp hp).1
+
 /-! ## The tiers that chase a fact -/
 
 /-- **The search proposes the chase of a tracked fact its gate lets through.** -/
@@ -1924,7 +1838,7 @@ theorem mem_chaseMoves_of_mem_producerMoves {registry : GRuleRegistry Sig}
   · exact .inl (.inl (.inl (.inr (List.mem_filter.mpr ⟨hm, by simp [hd]⟩))))
   · exact .inl (.inr (List.mem_filter.mpr ⟨hm, hd⟩))
 
-/-! ## An occurrence no step supplies -/
+/-! ## A premise position no step supplies -/
 
 /-- **A premise position without an edge has a move**: the search's last tier proposes its
 solution (`supplyMoves`, `solvePremise`) for every goal of the reader at a premise position,
@@ -1939,19 +1853,17 @@ theorem acceptedMoves_ne_nil_of_unsuppliedAt {registry : GRuleRegistry Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {F : GFactPattern Sig} {s : TimeMetaId}
     {k : Nat} (hb : l.next.Bounds l.ctx) (hcl : leafCloses registry l.ctx = false)
     (hf : SolvedForm.leafFailure registry D lemmas l =
-      .ok (some (.goal (.premise (.unsupplied F s (some k))))))
+      .ok (some (.goal (.premise (.unsupplied F s k)))))
     (hD : GraphTable D table) :
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   have hmem := List.mem_of_head? (head_unsupplied_of_leafFailure hf)
-  obtain ⟨-, -, hposOf⟩ := of_mem_unsuppliedOccurrences hmem
+  have hpos := of_mem_unsuppliedOccurrences hmem
   -- the reader's goal, whose move the last tier proposes
-  have hg : SolvedForm.Goal.unsupplied F s (some k) ∈
-      SolvedForm.unsuppliedGoals registry l.ctx l.ctx :=
-    List.mem_map.mpr ⟨(F, s, some k), hmem, rfl⟩
-  have hr : Reduction.solvePremise s k ∈ supplyMoves registry l.ctx :=
+  have hg : SolvedForm.Goal.unsupplied F s k ∈ SolvedForm.unsuppliedGoals l.ctx :=
+    List.mem_map.mpr ⟨(F, s, k), hmem, rfl⟩
+  have hr : Reduction.solvePremise s k ∈ supplyMoves l.ctx :=
     List.mem_filterMap.mpr ⟨_, hg, rfl⟩
-  obtain ⟨m, hm⟩ := accept_solvePremise (D := D) hD hb
-    (headPosition_of_leafCloses hcl (hposOf k rfl))
+  obtain ⟨m, hm⟩ := accept_solvePremise (D := D) hD hb (headPosition_of_leafCloses hcl hpos)
   exact acceptedMoves_ne_nil_of_supplyMoves hr hm
 
 /-- **A fact the expansion places in a state, which the context does not store, is a premise of a
@@ -1975,77 +1887,6 @@ theorem mem_nodePremisePositions_of_mem_readCtx {ctx : Ctx Sig} {F : GFactPatter
       exact List.mem_zipIdx_iff_getElem?.mpr (by rw [List.getElem?_eq_getElem hl, hget])
     · cases hC
   · cases he
-
-/-- **An occurrence by counting is at no premise position of a node with the fact**, where the
-check reads the fact by its edge (`byEdge`): `unsuppliedOccurrences` counts only the facts in a
-state that are no such premise (`edged`). -/
-theorem counted_not_position {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {F : GFactPattern Sig} {s : TimeMetaId} {k : Nat}
-    (h : (F, s, none) ∈ unsuppliedOccurrences registry ctx ctx)
-    (hk : (s, k, F) ∈ nodePremisePositions ctx) (hb : byEdge F = true) : False := by
-  have hpos : (s, k, F) ∈ (nodePremisePositions ctx).filter fun x => byEdge x.2.2 :=
-    List.mem_filter.mpr ⟨hk, hb⟩
-  -- a counted occurrence is a fact in a state that `p` keeps
-  have hocc : ∀ (p : GFactPattern Sig × TimeMetaId → Bool),
-      (F, s) ∈ ((factInStateList (readCtx ctx)).filter fun x => stepConcluded x.1 && p x).eraseDups →
-      p (F, s) = true := fun p hx => by
-    have := (List.mem_filter.mp (List.mem_eraseDups.mp hx)).2
-    simp only [Bool.and_eq_true] at this
-    exact this.2
-  -- the counting keeps the occurrence's fact and slot
-  have hcount : ∀ (L : List (GFactPattern Sig × TimeMetaId)),
-      (F, s, (none : Option Nat)) ∈ L.map (fun x => match x with | (F, s) => (F, s, none)) →
-      (F, s) ∈ L := fun L hx => by
-    obtain ⟨⟨F', s'⟩, hmem, he⟩ := List.mem_map.mp hx
-    simp only [Prod.mk.injEq] at he
-    obtain ⟨rfl, rfl, -⟩ := he
-    exact hmem
-  unfold unsuppliedOccurrences at h
-  simp only [List.partition_eq_filter_filter] at h
-  split at h
-  · rename_i hemp
-    exact absurd hemp (by rw [List.isEmpty_iff]; exact List.ne_nil_of_mem hpos)
-  · dsimp only at h
-    split at h
-    · obtain ⟨_, -, hx⟩ := List.mem_filterMap.mp h
-      split at hx <;> cases hx
-    · simp only [List.mem_append] at h
-      rcases h with h | h
-      · obtain ⟨_, -, hx⟩ := List.mem_filterMap.mp h
-        split at hx <;> cases hx
-      · have hx := hcount _ h
-        simp only [List.mem_append] at hx
-        have hin : (F, s) ∈ ((factInStateList (readCtx ctx)).filter fun x =>
-            stepConcluded x.1 && !(((nodePremisePositions ctx).filter fun x => byEdge x.2.2).map
-              (fun x => match x with | (t, _, P) => (P, t))).contains x).eraseDups := by
-          rcases hx with (hx | hx) | hx <;>
-            (repeat (replace hx := List.mem_of_mem_filter hx)) <;> exact hx
-        have hp := hocc _ hin
-        have hc : (((nodePremisePositions ctx).filter fun x => byEdge x.2.2).map
-            (fun x => match x with | (t, _, P) => (P, t))).contains (F, s) = true :=
-          List.contains_iff_mem.mpr (List.mem_map.mpr ⟨_, hpos, rfl⟩)
-        dsimp only at hp
-        rw [hc] at hp
-        exact absurd hp (by decide)
-
-/-- **A leaf that stores no fact in a state reports no occurrence by counting**: such an
-occurrence is a fact of a step (a protocol fact or an output) that the expansion places in a
-state (`of_mem_unsuppliedOccurrences`) at no premise position of a node there
-(`counted_not_position`), and a fact the leaf does not store is a node's premise
-(`mem_nodePremisePositions_of_mem_readCtx`). -/
-theorem not_unsupplied_none {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {F : GFactPattern Sig} {s : TimeMetaId}
-    (hf : SolvedForm.leafFailure registry D lemmas l =
-      .ok (some (.goal (.premise (.unsupplied F s none)))))
-    (hst : Constraint.factInState F s ∉ l.ctx) : False := by
-  have hmem := List.mem_of_head? (head_unsupplied_of_leafFailure hf)
-  obtain ⟨hF, hsc, -⟩ := of_mem_unsuppliedOccurrences hmem
-  obtain ⟨k, hk⟩ := mem_nodePremisePositions_of_mem_readCtx hF hst
-  have hb : byEdge F = true := by
-    have := hsc rfl
-    cases F <;> simp_all [stepConcluded, byEdge]
-  exact counted_not_position hmem hk hb
 
 /-! ## A `KU` or a `KD` nothing explains -/
 

@@ -61,7 +61,7 @@ import Tamalean.Core.Search.OrderMoves
 import Tamalean.Core.Search.ProvenanceMoves
 import Tamalean.Core.Search.FreshMoves
 import Tamalean.Core.Search.EquationMoves
-import Tamalean.Core.Search.QuietSlots
+import Tamalean.Core.Search.SearchInstances
 import Tamalean.Core.Search.CoveredSlots
 import Tamalean.Core.Search.GuardedSeed
 import Tamalean.Core.Search.SearchConcrete
@@ -83,7 +83,7 @@ import Tamalean.Core.Search.Invariant.SeedRealized
 import Tamalean.Core.Search.Invariant.ChainStarts
 import Tamalean.Core.Search.Invariant.ChainsAtKD
 import Tamalean.Core.Search.Invariant.BindersOccur
-import Tamalean.Core.Search.Invariant.ConsumptionsTied
+import Tamalean.Core.Search.Invariant.LooseTied
 import Tamalean.Core.Search.Invariant.TakersCover
 import Tamalean.Core.Search.Invariants
 import Tamalean.Core.Search.ProvidersSound

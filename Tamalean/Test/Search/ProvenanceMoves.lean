@@ -105,12 +105,12 @@ private def stored : Ctx S :=
 -- the check fails the leaf at the premise of `Send`, which it reads by its edge, and the leaf
 -- test leaves it open
 #guard firstFailure registry D [] stored {} matches
-  some (.goal (.premise (.unsupplied _ ⟨1⟩ (some 0))))
+  some (.goal (.premise (.unsupplied _ ⟨1⟩ 0)))
 #guard !leafCloses registry stored
 
 -- the moves for the premises without an edge: their solutions; those of `Send` and `Move`, which
 -- carry the variable, record where it comes from, and the search accepts them
-#guard (supplyMoves registry stored).map moveKey ==
+#guard (supplyMoves stored).map moveKey ==
   ["solvePremise #1 0", "solvePremise #3 0", "solvePremise #4 0"]
 #guard (provenanceMoves registry D stored).map moveKey ==
   ["solvePremise #1 0", "solvePremise #3 0"]
@@ -137,7 +137,7 @@ private def movesFrom : Nat → Ctx S → Memo S → List String × Bool
 -- where the path has chased the facts, the search's moves are the solutions of the premises, of
 -- its last tier
 #guard (acceptedMoves registry D stored chased).map (moveKey ·.1) ==
-  (supplyMoves registry stored).map moveKey
+  (supplyMoves stored).map moveKey
 
 -- the search solves `Send`'s premise and the new `Move` step's, which adds a `Store` step with
 -- the sending of what it receives (`withExploit`); the merge of the two loggings of `KU(?0)`

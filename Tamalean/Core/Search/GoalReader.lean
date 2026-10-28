@@ -130,12 +130,16 @@ theorem layoutFailure_eq (v : View Sig) (ctx : Ctx Sig) :
   simp only [apply_ite (Option.map Goal.failure)]
   rfl
 
-/-- The condition on supplies is the first occurrence that no step supplies, else the search for
-the first fresh name that steps of two classes take or generate. -/
-theorem supplyFailure_eq (registry : GRuleRegistry Sig) (v : View Sig) (ctx raw : Ctx Sig) :
-    supplyFailure registry v ctx raw =
-      (((unsuppliedOccurrences registry ctx raw).head?.map fun (F, s, l) =>
+/-- The condition on supplies is the first premise position that no edge ends at, else the first
+pair of edges that edge uniqueness makes one, else the search for the first fresh name that steps
+of two classes take or generate. -/
+theorem supplyFailure_eq (v : View Sig) (raw : Ctx Sig) :
+    supplyFailure v raw =
+      (((unsuppliedOccurrences raw).head?.map fun (F, s, l) =>
         PremiseFailure.unsupplied F s l).orElse fun _ =>
+      ((edgeUniqueMoves raw).findSome? fun r => match r with
+        | .edgeUnique e₁ e₂ => some (PremiseFailure.sharedEdge e₁ e₂)
+        | _ => none).orElse fun _ =>
       -- the fresh names the steps generate: the `Fr` an `fr` step concludes
       let generated := v.distinctSteps.flatMap fun (s, R, n) =>
         if R ≠ AttackerRules.fr Sig then [] else
@@ -145,16 +149,20 @@ theorem supplyFailure_eq (registry : GRuleRegistry Sig) (v : View Sig) (ctx raw 
       (unorderedPairs v.taken ++ unorderedPairs generated).findSome? fun ((t, s), (u, s')) =>
         if t == u && s != s' then some (.freshTwice t s s') else none).map
         fun f => .goal (.premise f) := by
-  simp only [supplyFailure, supplyGoals, unsuppliedGoals, freshGoals]
-  rw [head?_append_map, map_orElse]
+  simp only [supplyFailure, supplyGoals, unsuppliedGoals, sharedEdgeGoals, freshGoals]
+  rw [head?_append_map, head?_append_map, orElse_orElse, map_orElse, map_orElse]
   congr 1
-  · cases unsuppliedOccurrences registry ctx raw <;> rfl
+  · cases unsuppliedOccurrences raw <;> rfl
   · funext _
-    refine head?_filterMap_map (fun p => ?_) _
-    obtain ⟨⟨t, s⟩, ⟨u, s'⟩⟩ := p
-    simp only [apply_ite (Option.map Goal.failure),
-      apply_ite (Option.map fun f : PremiseFailure Sig => Failure.goal (.premise f))]
-    rfl
+    congr 1
+    · refine head?_filterMap_map (fun r => ?_) _
+      cases r <;> rfl
+    · funext _
+      refine head?_filterMap_map (fun p => ?_) _
+      obtain ⟨⟨t, s⟩, ⟨u, s'⟩⟩ := p
+      simp only [apply_ite (Option.map Goal.failure),
+        apply_ite (Option.map fun f : PremiseFailure Sig => Failure.goal (.premise f))]
+      rfl
 
 /-- The condition on observed actions is the search for the first action that the steps do not
 account for. -/
@@ -238,7 +246,7 @@ theorem explainedFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig
         | .formula (.atom true (.action (.KU t) s)) | .formula (.atom true (.action (.K t) s)) =>
             if (v.stepAt s).isSome then none else fail (.KU t) s (ku t)
         | .chain s k t l =>
-            if chainSettled v ctx s k t l then none else some (.openChainAt s k t l)
+            if chainSettled D.kdBeforeKu v ctx s k t l then none else some (.openChainAt s k t l)
         | _ => none).orElse fun _ =>
       -- the premises of the steps
       v.distinctSteps.findSome? fun (s, R, n) =>
@@ -377,38 +385,49 @@ theorem mergeFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v
     rfl
 
 /-- The condition on deconstruction before construction is the first pending ordering, else the
-search for the first `KD` of a variable that nothing sorts. -/
+search for the first `KD` of a variable that nothing sorts, in a state or as a recorded conclusion,
+else for the first chain that starts at one. -/
 theorem orderFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) :
     orderFailure registry D v ctx r =
       if !D.kdBeforeKu then none else
       (((kdBeforeKuMoves registry D ctx r).head?.map NormalFormFailure.unordered).orElse fun _ =>
-      ctx.findSome? fun c => match c with
+      (ctx.findSome? fun c => match c with
         | .factInState (.KD t) s | .conclusionAt (.KD t) s =>
             match v.res t with
             | .metaVar m =>
                 if v.fresh.contains m || v.pub.contains m.val then none
                 else some (.kdOfVariable t s)
             | _ => none
+        | _ => none).orElse fun _ =>
+      ctx.findSome? fun c => match c with
+        | .chain s k _ _ => (chainWaits v s k).map (NormalFormFailure.kdOfVariable · s)
         | _ => none).map .normalForm := by
   unfold orderFailure orderGoals
   cases !D.kdBeforeKu
   · simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [head?_append_map, map_orElse]
+    rw [head?_append_map, head?_append_map, orElse_orElse, map_orElse, map_orElse]
     congr 1
     · cases kdBeforeKuMoves registry D ctx r <;> rfl
     · funext _
-      refine head?_filterMap_map (fun c => ?_) _
-      cases c <;> try rfl
-      all_goals
-        rename_i F s
-        cases F <;> try rfl
-        rename_i t
+      congr 1
+      · refine head?_filterMap_map (fun c => ?_) _
+        cases c <;> try rfl
+        all_goals
+          rename_i F s
+          cases F <;> try rfl
+          rename_i t
+          dsimp only
+          cases v.res t <;> try rfl
+          simp only [apply_ite (Option.map Goal.failure),
+            apply_ite (Option.map fun f : NormalFormFailure Sig => Failure.normalForm f)]
+          rfl
+      · funext _
+        refine head?_filterMap_map (fun c => ?_) _
+        cases c <;> try rfl
+        rename_i s k _ _
         dsimp only
-        cases v.res t <;> try rfl
-        simp only [apply_ite (Option.map Goal.failure),
-          apply_ite (Option.map fun f : NormalFormFailure Sig => Failure.normalForm f)]
-        rfl
+        cases chainWaits v s k <;> rfl
   · rfl
 
 /-! ## A solved leaf has no open goal -/

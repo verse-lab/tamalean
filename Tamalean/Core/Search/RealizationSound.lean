@@ -33,9 +33,10 @@ construction's valuation (`Constraint.holdsB`).
 * **The constraints at a placed class** (`SolvedBuilt`, the facts a solved leaf and its built
   trace give): its nodes, premises and conclusions are the step's at its time point
   (`SolvedBuilt.holdsB_node`, `holdsB_premiseAt`, `holdsB_frPremise`, `holdsB_conclusionAt`),
-  the step there logs the actions it observes (`holdsB_action`), its facts in the state at a
-  class with a step are in the state there (`holdsB_factInState`), and its sort conditions hold
-  (`holdsB_termCondition`).  The realization the construction records reads its values and its
+  the step there logs the actions it observes (`holdsB_action`), its facts in a state are in the
+  state there (`holdsB_factInState`), and its sort conditions hold (`holdsB_termCondition`).  The
+  facts the leaf records loosely, next to a node, are the node's (`LooseOfStep`, from the
+  invariant of reached contexts): the solved check does not read them.  The realization the construction records reads its values and its
   time points off the state (`Built.realization_tv`, `Built.realization_iv`).
 -/
 
@@ -694,16 +695,6 @@ theorem Group.placedB_of_stepless {w : List (StepD Sig)} {g : Group Sig} {k : Na
       simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at hp
       exact ⟨p.1, p.2, rfl, hp.1, hp.2⟩
 
-/-- **A class without a step is placed where the state has the facts it places there.** -/
-theorem Group.stateHasB_of_placedB {w : List (StepD Sig)} {g : Group Sig} {k : Nat}
-    (hp : g.placedB registry w k = true) (hn : g.nodes = []) :
-    ∀ f ∈ g.facts, stateHasB registry w k f.2 = true := by
-  unfold Group.placedB at hp
-  rw [hn] at hp
-  simp only [List.isEmpty_nil, Bool.not_true, Bool.false_or, Bool.and_eq_true,
-    List.all_eq_true] at hp
-  exact hp.2
-
 /-- **A class with one step stands at a step of its rule**, with the step's values at the rule's
 parameters, up to the normalizer; and it has that one step only. -/
 theorem Group.placedAtStep_single {T : GTheory Sig} {g : Group Sig}
@@ -725,22 +716,6 @@ theorem Group.placedAtStep_single {T : GTheory Sig} {g : Group Sig}
 
 end Placed
 
-/-- A test that fails where no element passes it passes at an element. -/
-theorem exists_of_ite_any {α β : Type} {l : List α} {p : α → Bool} {o : β}
-    (h : (if l.any p = true then none else some o) = none) : ∃ x ∈ l, p x = true := by
-  split at h
-  · exact List.any_eq_true.mp ‹_›
-  · cases h
-
-/-- The condition on the steps' instances at the constraint `hc` of the leaf's expansion, as
-`x`, its match reduced. -/
-local macro "instance_at " h:term:max hc:term:max " as " x:ident : tactic =>
-  `(tactic| (have hI := ($h).noInstanceFailure
-             unfold instanceFailure at hI
-             simp only [Option.orElse_eq_or, Option.or_eq_none_iff] at hI
-             have $x := List.findSome?_eq_none_iff.mp hI.1 _ $hc
-             simp only at $x:ident))
-
 /-! ## The realization of a solved leaf, class by class -/
 
 section Realization
@@ -752,13 +727,28 @@ abbrev leafView (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate
     View Sig :=
   View.of registry (readCtx X) (cert.withNodes X)
 
+/-- **The facts the leaf records loosely are facts of the instances of its steps**, as the view `v`
+of its expansion `ctx` reads them, after the definitions: a premise, a fresh name taken and a fact
+in a state are a premise of the instance of a step of its slot's class, and a conclusion is a
+conclusion of one.  At a leaf the search reaches that passes the condition on equations, they are
+(`SolvedForm.looseOfStep_of_looseTied`, from the invariant's `LooseTied`). -/
+structure LooseOfStep (v : View Sig) (ctx : Ctx Sig) : Prop where
+  premiseAt : ∀ F s, Constraint.premiseAt F s ∈ ctx →
+    ∃ x ∈ v.stepsAt s, (v.premises x.1 x.2).contains (v.resFact F) = true
+  frPremise : ∀ t s, Constraint.frPremise t s ∈ ctx →
+    ∃ x ∈ v.stepsAt s, (v.premises x.1 x.2).contains (v.resFact (.Fr t)) = true
+  factInState : ∀ F s, Constraint.factInState F s ∈ ctx →
+    ∃ x ∈ v.stepsAt s, (v.premises x.1 x.2).contains (v.resFact F) = true
+  conclusionAt : ∀ F s, Constraint.conclusionAt F s ∈ ctx →
+    ∃ x ∈ v.stepsAt s, (v.conclusions x.1 x.2).contains (v.resFact F) = true
+
 /-- **A leaf the solved check accepts, with the state the construction ends with on it**: the
 certificate has no instance of its own (`certificate_nodes`), the construction assembled the
 classes `gs` of the leaf as the check reads it (`readCtx`, without equations between the
 instances of one step: `instanceEquations_eq_nil`) and keeps its invariant for them, the
-carrier is structural, the leaf applies no destructor, and the leaf passes the conditions of the
-check that the realization reads: equations and sorts, classes and instances, the steps'
-instances, and observed actions. -/
+carrier is structural, the leaf applies no destructor, its loose facts are its steps'
+(`LooseOfStep`), and the leaf passes the conditions of the check that the realization reads:
+equations and sorts, classes and instances, and observed actions. -/
 structure SolvedBuilt (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (X : Ctx Sig)
     (cert : Certificate Sig) (gs : List (Group Sig)) (s : Built Sig) : Prop where
   nodes : cert.nodes = []
@@ -769,8 +759,7 @@ structure SolvedBuilt (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (X :
   shape : Passes ShapeTest.scope X
   noEquationFailure : equationFailure registry (leafView registry X cert) (readCtx X) = none
   noClassFailure : classFailure registry (leafView registry X cert) = none
-  noInstanceFailure :
-    instanceFailure (leafView registry X cert) (readCtx X) (cert.withNodes X) = none
+  looseOfStep : LooseOfStep (leafView registry X cert) (readCtx X)
   noActionFailure : actionFailure registry (leafView registry X cert) (readCtx X) = none
 
 variable {X : Ctx Sig} {cert : Certificate Sig} {gs : List (Group Sig)} {s : Built Sig}
@@ -1145,8 +1134,7 @@ theorem holdsB_premiseAt {F : GFactPattern Sig} {t : TimeMetaId}
     (htv : ∀ m ∈ F.metas, tv m = valuation registry (readCtx X) m)
     (π : Nat → Nat → Option (Nat × Nat)) :
     (Constraint.premiseAt F t).holdsB registry s.steps.reverse tv iv π = true := by
-  instance_at h (Ctx.mem_expand_of_mem hc rfl) as hx
-  obtain ⟨⟨R, a⟩, hst, hF⟩ := exists_of_ite_any hx
+  obtain ⟨⟨R, a⟩, hst, hF⟩ := h.looseOfStep.premiseAt F t (Ctx.mem_expand_of_mem hc rfl)
   obtain ⟨st, hst', hmem⟩ := h.premise hp hst hF
   simp only [Constraint.holdsB]
   rw [stepB_eq h.rules hst', GFactPattern.evalT_congr registry.theory F htv]
@@ -1160,29 +1148,22 @@ theorem holdsB_frPremise {u : Sig.GTermPattern} {t : TimeMetaId}
     (htv : ∀ m ∈ u.metas, tv m = valuation registry (readCtx X) m)
     (π : Nat → Nat → Option (Nat × Nat)) :
     (Constraint.frPremise u t).holdsB registry s.steps.reverse tv iv π = true := by
-  instance_at h (Ctx.mem_expand_of_mem hc rfl) as hx
-  obtain ⟨⟨R, a⟩, hst, hF⟩ := exists_of_ite_any hx
+  obtain ⟨⟨R, a⟩, hst, hF⟩ := h.looseOfStep.frPremise u t (Ctx.mem_expand_of_mem hc rfl)
   obtain ⟨st, hst', hmem⟩ := h.premise hp hst hF
   simp only [Constraint.holdsB]
   rw [stepB_eq h.rules hst', GFactPattern.evalT_congr registry.theory (.Fr u) htv]
   exact List.contains_iff_mem.mpr hmem
 
-/-- **A fact the leaf places in the state at a slot of a class with a node is in the state at its
-time point**: it is a premise of the step there (the condition on instances), which fires in the
-state before it. -/
+/-- **A fact the leaf places in a state at a slot is in the state at its time point**: it is a
+premise of the step there (`LooseOfStep`), which fires in the state before it. -/
 theorem holdsB_factInState {F : GFactPattern Sig} {t : TimeMetaId}
     (hc : Constraint.factInState F t ∈ X) {iv : TimeValuation}
     (hp : (classRep (slotClasses X) t.val, iv t) ∈ s.points)
-    (hstep : ∃ t' n, Constraint.node t' n ∈ X ∧
-      classRep (slotClasses X) t'.val = classRep (slotClasses X) t.val)
     {tv : Sig.TermValuation}
     (htv : ∀ m ∈ F.metas, tv m = valuation registry (readCtx X) m)
     (π : Nat → Nat → Option (Nat × Nat)) :
     (Constraint.factInState F t).holdsB registry s.steps.reverse tv iv π = true := by
-  obtain ⟨⟨R₀, a₀⟩, hst₀⟩ := Option.isSome_iff_exists.mp (stepAt_isSome (registry := registry) (cert := cert) hstep)
-  instance_at h (Ctx.mem_expand_of_mem hc rfl) as hx
-  simp only [hst₀] at hx
-  obtain ⟨⟨R, a⟩, hst, hF⟩ := exists_of_ite_any hx
+  obtain ⟨⟨R, a⟩, hst, hF⟩ := h.looseOfStep.factInState F t (Ctx.mem_expand_of_mem hc rfl)
   obtain ⟨st, hst', hmem⟩ := h.premise hp hst hF
   obtain ⟨S, hS, hin⟩ := premise_mem_stateAtD h.sound.replays hst' hmem
   simp only [Constraint.holdsB, hS]
@@ -1204,34 +1185,8 @@ theorem stepAt_none {t : TimeMetaId}
   simp only [View.rep, View.of, beq_iff_eq] at hrep
   rw [← slotClasses_readCtx X, ← he1, hrep]
 
-/-- **A fact the leaf places in the state at a slot of a class without a node is in the state at
-its time point**: the class has no step in the construction, and a time point places such a
-class only where the state has its facts (`Group.placedB`). -/
-theorem holdsB_factInState_stepless {F : GFactPattern Sig} {t : TimeMetaId}
-    (hc : Constraint.factInState F t ∈ X) {iv : TimeValuation}
-    (hp : (classRep (slotClasses X) t.val, iv t) ∈ s.points)
-    (hnone : ∀ t' n, Constraint.node t' n ∈ X →
-      classRep (slotClasses X) t'.val ≠ classRep (slotClasses X) t.val)
-    {tv : Sig.TermValuation}
-    (htv : ∀ m ∈ F.metas, tv m = valuation registry (readCtx X) m)
-    (π : Nat → Nat → Option (Nat × Nat)) :
-    (Constraint.factInState F t).holdsB registry s.steps.reverse tv iv π = true := by
-  obtain ⟨nodes, hm, hpl⟩ := h.group hp
-  have hnil := group_nodes_nil (registry := registry) (h.stepAt_none hnone) hm
-  have hmem : (t.val, F.evalT registry.theory (valuation registry (readCtx X))) ∈
-      (Group.of registry.theory (readCtx X) (slotClasses (readCtx X))
-        (valuation registry (readCtx X)) nodes
-        (classRep (slotClasses (readCtx X)) t.val)).facts :=
-    List.mem_filterMap.mpr ⟨_, List.mem_reverse.mpr (Ctx.mem_expand_of_mem hc rfl), by simp⟩
-  have hs := Group.stateHasB_of_placedB hpl hnil _ hmem
-  unfold stateHasB at hs
-  simp only [Constraint.holdsB]
-  rw [GFactPattern.evalT_congr registry.theory F htv]
-  exact ((Bool.and_eq_true _ _).mp hs).2
-
 /-- **A conclusion the leaf records at a slot is a conclusion of the step at its time point**: of
-an instance of the class, as the condition on instances reads it, or, for a class without a
-step, of the step the class is placed at. -/
+an instance of the class (`LooseOfStep`). -/
 theorem holdsB_conclusionAt {F : GFactPattern Sig} {t : TimeMetaId}
     (hc : Constraint.conclusionAt F t ∈ X) {iv : TimeValuation}
     (hp : (classRep (slotClasses X) t.val, iv t) ∈ s.points) {tv : Sig.TermValuation}
@@ -1239,27 +1194,11 @@ theorem holdsB_conclusionAt {F : GFactPattern Sig} {t : TimeMetaId}
     (π : Nat → Nat → Option (Nat × Nat)) :
     (Constraint.conclusionAt F t).holdsB registry s.steps.reverse tv iv π = true := by
   have hcr : Constraint.conclusionAt F t ∈ readCtx X := Ctx.mem_expand_of_mem hc rfl
-  cases hsa : (leafView registry X cert).stepAt t with
-  | some p =>
-      instance_at h hcr as hx
-      obtain ⟨⟨R, a⟩, hst, hF⟩ := exists_of_ite_any hx
-      obtain ⟨st, hst', hmem⟩ := h.conclusion hp hst hF
-      simp only [Constraint.holdsB]
-      rw [stepB_eq h.rules hst', GFactPattern.evalT_congr registry.theory F htv]
-      exact List.contains_iff_mem.mpr hmem
-  | none =>
-      -- a class without a step: the step it is placed at concludes what it records
-      obtain ⟨nodes, hm, hpl⟩ := h.group hp
-      have hconc : (t.val, F.evalT registry.theory (valuation registry (readCtx X))) ∈
-          (Group.of registry.theory (readCtx X) (slotClasses (readCtx X))
-            (valuation registry (readCtx X)) nodes
-            (classRep (slotClasses (readCtx X)) t.val)).concluded :=
-        List.mem_filterMap.mpr ⟨_, List.mem_reverse.mpr hcr, by simp⟩
-      obtain ⟨r', st', hst', -, hcon⟩ := Group.placedB_of_stepless hpl
-        (group_nodes_nil hsa hm) (.inr (List.ne_nil_of_mem hconc))
-      simp only [Constraint.holdsB]
-      rw [stepB_eq h.rules hst', GFactPattern.evalT_congr registry.theory F htv]
-      exact List.contains_iff_mem.mpr (hcon _ hconc)
+  obtain ⟨⟨R, a⟩, hst, hF⟩ := h.looseOfStep.conclusionAt F t hcr
+  obtain ⟨st, hst', hmem⟩ := h.conclusion hp hst hF
+  simp only [Constraint.holdsB]
+  rw [stepB_eq h.rules hst', GFactPattern.evalT_congr registry.theory F htv]
+  exact List.contains_iff_mem.mpr hmem
 
 /-- **A sort condition of the leaf holds under the realization's values**, on a carrier whose
 constructors are structural (the condition on equations and sorts). -/

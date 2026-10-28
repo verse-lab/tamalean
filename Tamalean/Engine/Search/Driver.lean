@@ -20,82 +20,41 @@ variable {Sig : GProtocolSignature}
 
 /-! ## The later tiers: a leaf that is not yet a trace, and the deferred moves -/
 
-/-- **The occurrence moves**, for the goals of the reader that no step supplies an occurrence
-(`SolvedForm.unsuppliedGoals`, which the solved check reports from), of a fact pattern this path
+/-- **The occurrence moves**, for the goals of the reader at a premise position that no edge ends
+at (`SolvedForm.unsuppliedGoals`, which the solved check reports from), of a fact pattern this path
 has chased: the frontmost occurrence of a pattern is `producerMoves`' to chase, under its gates,
-and the others are chased here.
+and the others are solved here, at their positions.
 
-**A premise position is solved once per path**, whether or not the path chased its occurrence.
-A goal at a premise position of a node, which the check reads by its edge, is chased at its
-position, by `solvePremise`, and so is a protocol fact or an output (`positional`) at an open
-position of a node (`openPosition?`): the case's edge closes the position.  So a
-node with two premises of one linear fact, `[St(x), St(x)]`, gets both positions solved: they
-are two goals.  The search's last tier solves every such position, whatever the path chased
-(`supplyMoves`). -/
-def producerAtMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
-    List (Reduction Sig) :=
+**A premise position is solved once per path**, whether or not the path chased its occurrence:
+by `solvePremise`, whose case's edge closes the position.  So a node with two premises of one
+linear fact, `[St(x), St(x)]`, gets both positions solved: they are two goals.  The search's last
+tier solves every such position, whatever the path chased (`supplyMoves`). -/
+def producerAtMoves (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
   if memo.chased.isEmpty then [] else
-  (SolvedForm.unsuppliedGoals registry ctx ctx).filterMap fun g => match g with
-    | .unsupplied F s position =>
-        if memo.chased.contains F then
-          (position.or (if positional F then openPosition? ctx F s else none)).map
-            (.solvePremise s ·)
-        else none
+  (SolvedForm.unsuppliedGoals ctx).filterMap fun g => match g with
+    | .unsupplied F s l => if memo.chased.contains F then some (.solvePremise s l) else none
     | _ => none
 
 /-- **The moves for a leaf that is not yet a trace**, in the order they are tried: the
 equations on their substituted sides, the negated orderings, the actions observed at a step,
-and the occurrences without a supplier. -/
+and the premise positions without a supplier. -/
 def completionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
   resolvedEquationMoves registry ctx ++ notBeforeMoves ctx ++ stepActionMoves registry ctx
-    ++ producerAtMoves registry ctx memo
+    ++ producerAtMoves ctx memo
 
-/-- **A step of the context supplies the occurrence of `F` at `#s` modulo the theory**, where the
-check counts the occurrence (a fact at a slot without a node, not a linear fact that a step at
-`#s` consumes): a
-conclusion that the context records, at a class other than the class of `#s` that the orderings
-let come before it, is `F` with every argument `equated` after the definitions.  The check
-counts the steps that supply an occurrence by the facts as they are after the definitions
-(`unsuppliedOccurrences`), so such an occurrence can be a goal of the reader: `'g'^~a` where the
-step concludes `'g'^(~a·~k·~k⁻¹)`, say.  Another chase adds the same source cases at fresh names,
-and supplies it no better. -/
-def suppliedModulo (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F : GFactPattern Sig)
-    (s : TimeMetaId) : Bool :=
-  let rc := readCtx ctx
-  !(F.isLinear && rc.contains (.premiseAt F s)) &&
-    let defs := ctxDefs registry.theory rc
-    let cls := slotClasses rc
-    rc.any fun c => match c with
-      | .conclusionAt G p =>
-          classRep cls p.val != classRep cls s.val && !before rc s p &&
-            match sourceFactEquations G F with
-            | some eqs => eqs.all fun (a, b) => equated registry defs (defs.length + 1) a b
-            | none => false
-      | _ => false
-
-/-- **The move that answers a goal of the reader that no step supplies an occurrence**: for the
-premise position `l` of the node at `#s`, its solution there (`solvePremise s l`), whose every
-case adds the edge into it; for a fact at a slot without a node, its solution at an open position
-of a node there (`premiseMove`), where there is one.  None for such a fact that a step of the
-context supplies modulo the theory (`suppliedModulo`): the solution supplies it no better. -/
-def supplyMove (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
-    SolvedForm.Goal Sig → Option (Reduction Sig)
-  | .unsupplied _ s (some l) => some (.solvePremise s l)
-  | .unsupplied F s none =>
-      if suppliedModulo registry ctx F s then none else premiseMove ctx F s
-  | _ => none
-
-/-- **The moves for every occurrence that no step supplies**, one for each goal of the reader
-(`SolvedForm.unsuppliedGoals`), whatever the path's bookkeeping says (`supplyMove`), but for an
-occurrence that a step supplies modulo the theory (`suppliedModulo`).  The search's last tier
-proposes them last: the earlier tiers propose the moves for the goals that the bookkeeping does
-not defer (`producerMoves`, `producerAtMoves`), so these are the goals that it defers: an
-occurrence the path chased already, and a fact that the search does not track (`openPremises`:
-an edge solves every occurrence of the fact as the search reads the edges, or the fact is a copy
-under the renaming that the merges give). -/
-def supplyMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
-  (SolvedForm.unsuppliedGoals registry ctx ctx).filterMap (supplyMove registry ctx)
+/-- **The moves for every premise position that no edge ends at**, one for each goal of the
+reader (`SolvedForm.unsuppliedGoals`), whatever the path's bookkeeping says: its solution there
+(`solvePremise`), whose every case adds the edge into it.  The search's last tier proposes them
+last: the earlier tiers propose the moves for the goals that the bookkeeping does not defer
+(`producerMoves`, `producerAtMoves`), so these are the goals that it defers: a position whose
+fact the path chased already, and a fact that the search does not track (`openPremises`: an edge
+solves every occurrence of the fact as the search reads the edges, or the fact is a copy under
+the renaming that the merges give). -/
+def supplyMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
+  (SolvedForm.unsuppliedGoals ctx).filterMap fun g => match g with
+    | .unsupplied _ s l => some (.solvePremise s l)
+    | _ => none
 
 /-- **The moves for the observed actions at a step that no instance of the step's class logs**,
 one for each such goal of the reader (`SolvedForm.actionGoals`) at a slot with a rule: its origin
@@ -266,7 +225,7 @@ def backstopMoves (registry : GRuleRegistry Sig)
           | [] =>
               -- the occurrences that no step supplies, which the bookkeeping deferred, then
               -- the observed actions that the steps do not account for
-              match (supplyMoves registry ctx).filterMap accept with
+              match (supplyMoves ctx).filterMap accept with
               | [] =>
                   match (actionMoves registry ctx).filterMap accept with
                   -- the attacker facts that nothing explains
