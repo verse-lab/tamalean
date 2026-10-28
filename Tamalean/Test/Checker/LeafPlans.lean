@@ -39,7 +39,7 @@ nowhere. -/
 def contraCtx : Ctx protocolSig := [Constraint.observed regQ ⟨1⟩, Constraint.noAction regQ]
 
 /-- A leaf hinted to Lean's context is an obligation: the checker returns it. -/
-example : checkLeafPlan registry [] {} contraCtx (.leaf .lean) = some [contraCtx] := by decide
+example : checkLeafPlan registry {} contraCtx (.leaf .lean) = some [contraCtx] := by decide
 
 /-- Lean's context closes that obligation: `omega` and `grind`, with the translation lemmas. -/
 example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt contraCtx → False := by
@@ -47,16 +47,16 @@ example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt contraCtx �
 
 /-- A leaf hinted to a closer that does not close it (the clash of an equation, here) rejects the
 plan: the kernel evaluates the named closer and nothing else. -/
-example : checkLeafPlan registry [] {} contraCtx (.leaf (.closer .clashEquation)) = none := by
+example : checkLeafPlan registry {} contraCtx (.leaf (.closer .clashEquation)) = none := by
   decide
 
 /-- A leaf hinted to a forbidden pattern the criteria do not have rejects the plan too. -/
-example : checkLeafPlan registry [] {} contraCtx (.leaf (.closer (.pattern 0))) = none := by
+example : checkLeafPlan registry {} contraCtx (.leaf (.closer (.pattern 0))) = none := by
   decide
 
 /-- Cases and sub-plans must match in number: a leaf for a reduction that has none is a
 rejection. -/
-example : checkLeafPlan registry [] {} contraCtx
+example : checkLeafPlan registry {} contraCtx
     (.reduce (.freshUnique (mv 2)) [.leaf .lean]) = none := by decide
 
 /-! ## 2. A leaf the search judges closed and Lean's automation does not close
@@ -90,11 +90,10 @@ private def closeAsJudged (reason : Search.SearchCloser) (fallback : Option Name
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
-    let refs ← noRefs registry
     let some leaf ← evalCtxD (← mkAppM ``encodeCtx #[registry, ctx])
       | throwError "the leaf could not be encoded"
     try
-      discard <| closeWithLeafPlan "certify" g sig registry dt ctx htr hfu refs
+      discard <| closeWithLeafPlan "certify" g sig registry dt ctx htr hfu
         { plan := .leaf .lean, leaves := [leaf], reasons := [some reason],
           keep := [leaf.map fun _ => true], closers := [], nodes := 1, fallbacks := [fallback] }
     catch e =>

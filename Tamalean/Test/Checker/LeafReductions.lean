@@ -33,18 +33,18 @@ private def eq (a b : Nat) : Constraint sig := .formula (.atom true (.tEq ⟨a�
 private def ne (a b : Nat) : Constraint sig := .formula (.atom false (.tEq ⟨a⟩ ⟨b⟩))
 
 /-- `¬(#0 < #1)`: `#0 = #1`, or `#1 < #0`. -/
-example : checkReduction freeReg [] [nlt 0 1] (.splitNotBefore ⟨0⟩ ⟨1⟩) =
+example : checkReduction freeReg [nlt 0 1] (.splitNotBefore ⟨0⟩ ⟨1⟩) =
     some [[eq 0 1, nlt 0 1], [lt 1 0, nlt 0 1]] := by decide
 
 /-- The equality is recorded with its lesser slot first, as every slot equation is. -/
-example : checkReduction freeReg [] [nlt 1 0] (.splitNotBefore ⟨1⟩ ⟨0⟩) =
+example : checkReduction freeReg [nlt 1 0] (.splitNotBefore ⟨1⟩ ⟨0⟩) =
     some [[eq 0 1, nlt 1 0], [lt 0 1, nlt 1 0]] := by decide
 
 /-- It is refused without the negated ordering: for the ordering the other way round, and for
 the ordering itself. -/
-example : checkReduction freeReg [] [nlt 1 0] (.splitNotBefore ⟨0⟩ ⟨1⟩) = none := by decide
+example : checkReduction freeReg [nlt 1 0] (.splitNotBefore ⟨0⟩ ⟨1⟩) = none := by decide
 
-example : checkReduction freeReg [] [lt 0 1] (.splitNotBefore ⟨0⟩ ⟨1⟩) = none := by decide
+example : checkReduction freeReg [lt 0 1] (.splitNotBefore ⟨0⟩ ⟨1⟩) = none := by decide
 
 /-- Two slots with no order left: neither before the other, and not equal.  No closer reads
 that off the three atoms; after the split of one negated ordering both cases close, the first
@@ -53,12 +53,12 @@ def noOrderCtx : Ctx sig := [nlt 0 1, nlt 1 0, ne 0 1]
 
 example : checkCloserT freeReg noOrderCtx .contra = false := by decide
 
-example : checkPlan freeReg [] noOrderCtx (.reduce (.splitNotBefore ⟨0⟩ ⟨1⟩) []) = true := by
+example : checkPlan freeReg noOrderCtx (.reduce (.splitNotBefore ⟨0⟩ ⟨1⟩) []) = true := by
   decide
 
 /-- With the negated equality the other way round, the first case is closed at the leaf, by the
 closer that reads the classes of the slots. -/
-example : checkPlan freeReg [] [nlt 0 1, nlt 1 0, ne 1 0]
+example : checkPlan freeReg [nlt 0 1, nlt 1 0, ne 1 0]
     (.reduce (.splitNotBefore ⟨0⟩ ⟨1⟩) [.close .contra]) = true := by decide
 
 end NotBefore
@@ -81,7 +81,7 @@ substituted it is `<?0, g> = <<?0, g>, g>`, an equation between two pairs. -/
 def twiceDefined : Ctx sig :=
   [Constraint.eqTerm (mv 1) (pr (pr (mv 0) g) g), Constraint.eqTerm (mv 1) (pr (mv 0) g)]
 
-example : checkReduction freeReg [] twiceDefined (.decomposeTermEq (mv 1) (pr (pr (mv 0) g) g)) =
+example : checkReduction freeReg twiceDefined (.decomposeTermEq (mv 1) (pr (pr (mv 0) g) g)) =
     some [[Constraint.eqTerm (mv 0) (pr (mv 0) g), Constraint.eqTerm g g] ++ twiceDefined] := by
   decide
 
@@ -89,11 +89,11 @@ example : checkReduction freeReg [] twiceDefined (.decomposeTermEq (mv 1) (pr (p
 check closes the branch, which no closer does before the decomposition. -/
 example : checkCloserT freeReg twiceDefined .contra = false := by decide
 
-example : checkPlan freeReg [] twiceDefined
+example : checkPlan freeReg twiceDefined
     (.reduce (.decomposeTermEq (mv 1) (pr (pr (mv 0) g) g)) [.close .contra]) = true := by decide
 
 /-- The equation may be named in either orientation. -/
-example : (checkReduction freeReg [] twiceDefined
+example : (checkReduction freeReg twiceDefined
     (.decomposeTermEq (pr (pr (mv 0) g) g) (mv 1))).isSome = true := by decide
 
 /-- `?2 = ?1`, and then `?2 = <g, g>`: the second is no definition of `?2`, which has one, nor
@@ -103,7 +103,7 @@ def aliased : Ctx sig := [Constraint.eqTerm (mv 2) (pr g g), Constraint.eqTerm (
 
 example : resolveN (ctxDefs freeReg.theory aliased) 3 (mv 2) = mv 1 := by decide
 
-example : checkReduction freeReg [] aliased (.decomposeTermEq (mv 2) (pr g g)) =
+example : checkReduction freeReg aliased (.decomposeTermEq (mv 2) (pr g g)) =
     some [Constraint.eqTerm (mv 1) (pr g g) :: aliased] := by decide
 
 example : resolveN (ctxDefs freeReg.theory (Constraint.eqTerm (mv 1) (pr g g) :: aliased)) 3
@@ -111,7 +111,7 @@ example : resolveN (ctxDefs freeReg.theory (Constraint.eqTerm (mv 1) (pr g g) ::
 
 /-- An equation the context records between two applications is decomposed as it stands, as
 before. -/
-example : checkReduction freeReg []
+example : checkReduction freeReg
       [Constraint.eqTerm (pr (mv 0) g) (pr g (mv 1)), Constraint.eqTerm (mv 0) (mv 1)]
       (.decomposeTermEq (pr (mv 0) g) (pr g (mv 1))) =
     some [[Constraint.eqTerm (mv 0) g, Constraint.eqTerm g (mv 1),
@@ -121,19 +121,19 @@ example : checkReduction freeReg []
 /-- It is refused for an equation the context does not have; for substituted sides with two
 symbols; and for two applications of a symbol at which the theory does not normalize
 argument-wise: `g ∪ ?0 = ?0 ∪ g` holds for every `?0` under the AC carrier. -/
-example : checkReduction freeReg [] twiceDefined (.decomposeTermEq (mv 1) (pr g g)) = none := by
+example : checkReduction freeReg twiceDefined (.decomposeTermEq (mv 1) (pr g g)) = none := by
   decide
 
-example : checkReduction freeReg []
+example : checkReduction freeReg
     [Constraint.eqTerm (mv 1) (un g g), Constraint.eqTerm (mv 1) (pr g g)]
     (.decomposeTermEq (mv 1) (un g g)) = none := by decide
 
-example : checkReduction acReg []
+example : checkReduction acReg
     [Constraint.eqTerm (mv 1) (un (mv 0) g), Constraint.eqTerm (mv 1) (un g (mv 0))]
     (.decomposeTermEq (mv 1) (un (mv 0) g)) = none := by decide
 
 /-- Under the free theory the same equation is decomposed. -/
-example : (checkReduction freeReg []
+example : (checkReduction freeReg
     [Constraint.eqTerm (mv 1) (un (mv 0) g), Constraint.eqTerm (mv 1) (un g (mv 0))]
     (.decomposeTermEq (mv 1) (un (mv 0) g))).isSome = true := by decide
 

@@ -164,17 +164,17 @@ private def builtCtx : Ctx S :=
 
 /-- **`kdBeforeKu`'s one branch**: the step at `#0` is a `coerce`, since `senc` is no transparent
 head, whose premise is `KD(senc(?0, ?1))` in the state there. -/
-example : checkReductionR registry [] criteria.checkerData builtCtx (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) =
+example : checkReductionR registry criteria.checkerData builtCtx (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) =
     some [[.node ⟨0⟩ ⟨AttackerRules.coerce S, [cPat]⟩] ++ builtCtx] := by
   decide
 
 /-- The branch names two rules at `#0`, so the search over non-redundant traces closes it… -/
-example : checkPlanR registry [] criteria.checkerData builtCtx
+example : checkPlanR registry criteria.checkerData builtCtx
     (.reduce (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) []) = true := by
   decide
 
 /-- …and the checker over every trace rejects the reduction. -/
-example : checkReduction registry [] builtCtx (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) = none := by decide
+example : checkReduction registry builtCtx (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) = none := by decide
 
 theorem builtCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt builtCtx := by
@@ -224,13 +224,13 @@ private def orderDefCtx : Ctx S := Constraint.eqTerm w cPat :: orderTwoCtx
 
 /-- **The ordering applies**, under the term both resolve to: the step at `#0` is a `coerce`, whose
 premise is `KD(senc(?0, ?1))` in the state there. -/
-example : checkReductionR registry [] criteria.checkerData orderDefCtx
+example : checkReductionR registry criteria.checkerData orderDefCtx
     (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) =
       some [[.node ⟨0⟩ ⟨AttackerRules.coerce S, [cPat]⟩] ++ orderDefCtx] := by
   decide
 
 /-- Without the equation the two are of two terms, and the reduction is rejected. -/
-example : checkReductionR registry [] criteria.checkerData orderTwoCtx
+example : checkReductionR registry criteria.checkerData orderTwoCtx
     (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) = none := by
   decide
 
@@ -238,7 +238,7 @@ example : checkReductionR registry [] criteria.checkerData orderTwoCtx
 private def orderConclCtx : Ctx S :=
   [Constraint.eqTerm w cPat, Constraint.observed (.KU cPat) ⟨0⟩, .conclusionAt (.KD w) ⟨1⟩]
 
-example : checkReductionR registry [] criteria.checkerData orderConclCtx
+example : checkReductionR registry criteria.checkerData orderConclCtx
     (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) =
       some [[Constraint.ltIdx ⟨1⟩ ⟨0⟩, .node ⟨0⟩ ⟨AttackerRules.coerce S, [cPat]⟩] ++
         orderConclCtx] := by
@@ -277,12 +277,12 @@ private def varCtx : Ctx S := [Constraint.observed (.KU w) ⟨0⟩, .factInState
 
 /-- **The checker refuses an ordering after a `KD(?2)` in a state**: no step at `#0` need take
 it. -/
-example : checkReductionR registry [] criteria.checkerData varCtx (.kdBeforeKu w ⟨1⟩ ⟨0⟩) =
+example : checkReductionR registry criteria.checkerData varCtx (.kdBeforeKu w ⟨1⟩ ⟨0⟩) =
     none := by
   decide
 
 /-- Nor under a pattern that is `?2` after the context's definitions… -/
-example : checkReductionR registry [] criteria.checkerData
+example : checkReductionR registry criteria.checkerData
     [Constraint.eqTerm w (.metaVar ⟨3⟩), Constraint.observed (.KU w) ⟨0⟩,
       .factInState (.KD (.metaVar ⟨3⟩)) ⟨1⟩]
     (.kdBeforeKu (.metaVar ⟨3⟩) ⟨1⟩ ⟨0⟩) = none := by
@@ -291,14 +291,14 @@ example : checkReductionR registry [] criteria.checkerData
 /-- …or for a pair, a transparent application. -/
 private def pairPat : S.GTermPattern := .func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
 
-example : checkReductionR registry [] criteria.checkerData
+example : checkReductionR registry criteria.checkerData
     [Constraint.observed (.KU pairPat) ⟨0⟩, .factInState (.KD pairPat) ⟨1⟩]
     (.kdBeforeKu pairPat ⟨1⟩ ⟨0⟩) = none := by
   decide
 
 /-- **It adds the `coerce`**: for `senc(?0, ?1)`, the `coerce` at `#0`, whose premise is `KD` in
 the state there. -/
-example : checkReductionR registry [] criteria.checkerData
+example : checkReductionR registry criteria.checkerData
     [Constraint.observed (.KU cPat) ⟨0⟩, .factInState (.KD cPat) ⟨1⟩]
     (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) =
       some [[.node ⟨0⟩ ⟨AttackerRules.coerce S, [cPat]⟩,
@@ -306,7 +306,7 @@ example : checkReductionR registry [] criteria.checkerData
   decide
 
 /-- A `KD(?2)` that a step concludes still gives the order of the two steps, and nothing more. -/
-example : checkReductionR registry [] criteria.checkerData
+example : checkReductionR registry criteria.checkerData
     [Constraint.observed (.KU w) ⟨0⟩, .conclusionAt (.KD w) ⟨1⟩] (.kdBeforeKu w ⟨1⟩ ⟨0⟩) =
     some [[Constraint.ltIdx ⟨1⟩ ⟨0⟩, Constraint.observed (.KU w) ⟨0⟩,
       .conclusionAt (.KD w) ⟨1⟩]] := by

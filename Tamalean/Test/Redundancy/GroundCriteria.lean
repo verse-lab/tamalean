@@ -180,10 +180,10 @@ private def coerceCtx : Ctx S :=
     Constraint.observed (.KU sigPat) ⟨0⟩]
 
 /-- Over every trace no closer of the search closes it… -/
-example : checkPlan registry [] coerceCtx (.close .contra) = false := by decide
+example : checkPlan registry coerceCtx (.close .contra) = false := by decide
 
 /-- …over non-redundant traces `kdFresh` does. -/
-example : checkPlanR registry [] criteria.checkerData coerceCtx (.close .contra) = true := by
+example : checkPlanR registry criteria.checkerData coerceCtx (.close .contra) = true := by
   decide
 
 example : (criteria.patterns.filter fun p => p.check coerceCtx).map (·.name) = ["kdFresh"] := by
@@ -191,7 +191,7 @@ example : (criteria.patterns.filter fun p => p.check coerceCtx).map (·.name) = 
 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
-  checkLeafPlan_sound registry [] criteria (fun _ h => nomatch h) hv hn
+  checkLeafPlan_sound registry criteria hv hn
     (.leaf (.closer (.pattern 1))) coerceCtx [] (by decide) (by simp)
 
 end Send

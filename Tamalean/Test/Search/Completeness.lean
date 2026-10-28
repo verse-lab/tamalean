@@ -1081,10 +1081,6 @@ section MinimalPSK
 
 open Tamalean.Examples.Minimal.MinimalPSK
 
-/-- The source refinements `certify` reads for MinimalPSK: none, since the frontend registers the
-model's tables as its graph sources, which `certify` reads in their place. -/
-private abbrev refs : List (SourceRefinement registry) := []
-
 /-- The data `certify` runs with on MinimalPSK: its criteria's, the four built-in ones, with the
 model's table, computed with them, as graph sources. -/
 private abbrev D := ((HasRedundancyCriteria.criteria (registry := registry)).checkerData.withTable
@@ -1097,7 +1093,7 @@ variables, the attacker's rules and the construction rule of every constructor, 
 graph sources, every entry of it in the scope, which the
 kernel decides (`TableScope.of_scopeB`), symbol tables with every fact and action symbol, and no
 public name with a prime. -/
-theorem modelScope : ModelScope registry refs D where
+theorem modelScope : ModelScope registry D where
   theory := by decide +kernel
   rules := by decide +kernel
   attacker := by decide +kernel
@@ -1140,7 +1136,7 @@ private def nonceSecrecy : TraceFormula protocolSig :=
 (`LemmaScope`), with no reused lemma: the model's and the criteria's parts above, and the
 lemma's, which the kernel decides: it is closed, its seed passes the checks of the seed's part of
 the scope, the witness evaluator decides its negation, and it is guarded as Tamarin asks. -/
-example : LemmaScope registry refs D nonceSecrecy [] [registryPairingHead]
+example : LemmaScope registry D nonceSecrecy [] [registryPairingHead]
     (some registryFreshNames) (some registryDeconstructionFirst) where
   model := modelScope
   criteria := criteriaScope
@@ -1337,9 +1333,9 @@ private def walk : Nat → Supply → Ctx FstLemma.protocolSig → Memo FstLemma
     Option (Supply × Ctx FstLemma.protocolSig × Memo FstLemma.protocolSig)
   | 0, next, ctx, memo => some (next, ctx, memo)
   | n + 1, next, ctx, memo =>
-      match searchStep FstLemma.registry [] {} next ctx memo with
+      match searchStep FstLemma.registry {} next ctx memo with
       | .move r ((next', ctx') :: _) =>
-          walk n next' ctx' (Memo.step FstLemma.registry [] {} ctx memo r next)
+          walk n next' ctx' (Memo.step FstLemma.registry {} ctx memo r next)
       | _ => none
 
 /-! The search opens the two existentials and the conjunction; at the leaf with `⊥` its first
@@ -1348,10 +1344,10 @@ move is the instance of `⊥`, which has no case. -/
 #guard match walk 3 (Supply.ofCtx falsumSeed) falsumSeed {} with
   | some (next, ctx, memo) =>
       ctx.contains (.formula .ff) &&
-        (searchStep FstLemma.registry [] {} next ctx memo matches .move (.instantiate .ff [] []) [])
+        (searchStep FstLemma.registry {} next ctx memo matches .move (.instantiate .ff [] []) [])
   | none => false
 
-#guard (checkReduction FstLemma.registry [] [.formula .ff] (.instantiate .ff [] [])) == some []
+#guard (checkReduction FstLemma.registry [.formula .ff] (.instantiate .ff [] [])) == some []
 
 set_option tamalean.certifyStats true in
 /--

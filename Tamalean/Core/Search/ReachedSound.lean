@@ -43,11 +43,11 @@ where the first accepts none.  (At `solveAction` the second reads the source tab
 both the plan checker's reduction, which the search's pruning reads, reads the data's graph
 sources first, `checkReductionFromG`.) -/
 theorem prunedCasesR_of_prunedCases {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
+    {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)}
     (hr : ∀ s A, r ≠ .solveAction s A) (hr' : ∀ t l, r ≠ .solvePremise t l)
-    (h : prunedCases registry refs next ctx r = some cs) :
-    prunedCasesR registry refs D next ctx r = some cs := by
+    (h : prunedCases registry next ctx r = some cs) :
+    prunedCasesR registry D next ctx r = some cs := by
   cases r <;> first
     | exact h
     | exact absurd rfl (hr _ _)
@@ -228,10 +228,10 @@ theorem filter_singleton_pruned (registry : GRuleRegistry Sig) (c : Supply × Ct
 
 /-- **The substitution move is checked**, with its pruned case. -/
 theorem substitutionMove?_pruned {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : substitutionMove? registry D ctx next = some m) :
-    prunedCasesR registry refs D next ctx m.1 = some m.2 := by
+    prunedCasesR registry D next ctx m.1 = some m.2 := by
   unfold substitutionMove? at h
   split at h
   · cases h
@@ -256,10 +256,10 @@ theorem substitutionMove?_pruned {registry : GRuleRegistry Sig}
 
 /-- **The rewriting move is checked**, with its pruned case. -/
 theorem normalizationMove?_pruned {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : normalizationMove? registry ctx memo next = some m) :
-    prunedCasesR registry refs D next ctx m.1 = some m.2 := by
+    prunedCasesR registry D next ctx m.1 = some m.2 := by
   unfold normalizationMove? at h
   simp only at h
   split at h
@@ -279,10 +279,10 @@ theorem normalizationMove?_pruned {registry : GRuleRegistry Sig}
 
 /-- **The solution of an equation in a group is checked**, with its pruned case. -/
 theorem groupSolveMove?_pruned {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : groupSolveMove? registry ctx next = some m) :
-    prunedCasesR registry refs D next ctx m.1 = some m.2 := by
+    prunedCasesR registry D next ctx m.1 = some m.2 := by
   unfold groupSolveMove? at h
   obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some h
   split at hr
@@ -300,22 +300,22 @@ theorem groupSolveMove?_pruned {registry : GRuleRegistry Sig}
 /-- **The evaluation move is checked**, with its pruned cases: the fold keeps a move the checker
 accepts, with its cases, and the moves it folds over are no `solveAction`. -/
 theorem evaluationMove?_pruned {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : evaluationMove? registry refs ctx next = some m) :
-    prunedCasesR registry refs D next ctx m.1 = some m.2 := by
+    (h : evaluationMove? registry ctx next = some m) :
+    prunedCasesR registry D next ctx m.1 = some m.2 := by
   unfold evaluationMove? at h
   have key : ∀ (rs : List (Reduction Sig)),
       (∀ r ∈ rs, (∀ s A, r ≠ .solveAction s A) ∧ ∀ t l, r ≠ .solvePremise t l) →
       ∀ (best : Option (Reduction Sig × List (Supply × Ctx Sig))),
-      (∀ b, best = some b → prunedCasesR registry refs D next ctx b.1 = some b.2) →
+      (∀ b, best = some b → prunedCasesR registry D next ctx b.1 = some b.2) →
       ∀ b, rs.foldl (fun best r =>
-        match prunedCases registry refs next ctx r with
+        match prunedCases registry next ctx r with
         | some cases =>
             match best with
             | some (_, least) => if cases.length < least.length then some (r, cases) else best
             | none => some (r, cases)
-        | none => best) best = some b → prunedCasesR registry refs D next ctx b.1 = some b.2 := by
+        | none => best) best = some b → prunedCasesR registry D next ctx b.1 = some b.2 := by
     intro rs
     induction rs with
     | nil => exact fun _ best hb => hb
@@ -340,14 +340,14 @@ theorem evaluationMove?_pruned {registry : GRuleRegistry Sig}
 /-- A move of a list that `filterMap` keeps with the search's acceptance (`prunedCasesR`, the
 cases kept where they progress or where there are none) is checked, with those cases. -/
 theorem mem_filterMap_accept {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx rc : Ctx Sig}
+    {D : CriteriaData Sig} {ctx rc : Ctx Sig}
     {next : Supply} {rs : List (Reduction Sig)} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : m ∈ rs.filterMap fun r =>
-      match prunedCasesR registry refs D next ctx r with
+      match prunedCasesR registry D next ctx r with
       | some [] => some (r, [])
       | some ctxs => if progresses ctx ctxs rc then some (r, ctxs) else none
       | none => none) :
-    prunedCasesR registry refs D next ctx m.1 = some m.2 := by
+    prunedCasesR registry D next ctx m.1 = some m.2 := by
   obtain ⟨r, -, hr⟩ := List.mem_filterMap.mp h
   split at hr
   · rename_i hc
@@ -362,14 +362,14 @@ theorem mem_filterMap_accept {registry : GRuleRegistry Sig}
 /-- The checker accepts every move of the last tier (`backstopMoves`) with the cases that `accept`
 keeps, and an instance there with the cases that the saturation tier keeps. -/
 theorem mem_backstopMoves_accept {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx rc : Ctx Sig}
+    {D : CriteriaData Sig} {ctx rc : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ backstopMoves registry refs D ctx memo next fun r =>
-      match prunedCasesR registry refs D next ctx r with
+    (h : m ∈ backstopMoves registry D ctx memo next fun r =>
+      match prunedCasesR registry D next ctx r with
       | some [] => some (r, [])
       | some ctxs => if progresses ctx ctxs rc then some (r, ctxs) else none
       | none => none) :
-    prunedCasesR registry refs D next ctx m.1 = some m.2 := by
+    prunedCasesR registry D next ctx m.1 = some m.2 := by
   unfold backstopMoves at h
   split at h
   · rename_i m' hm'
@@ -383,14 +383,14 @@ theorem mem_backstopMoves_accept {registry : GRuleRegistry Sig}
 
 /-- The moves the bounds deferred are checked, with the cases `accept` keeps. -/
 theorem mem_deferredMoves_accept {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx rc : Ctx Sig}
+    {D : CriteriaData Sig} {ctx rc : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ deferredMoves registry refs D ctx memo next fun r =>
-      match prunedCasesR registry refs D next ctx r with
+    (h : m ∈ deferredMoves registry D ctx memo next fun r =>
+      match prunedCasesR registry D next ctx r with
       | some [] => some (r, [])
       | some ctxs => if progresses ctx ctxs rc then some (r, ctxs) else none
       | none => none) :
-    prunedCasesR registry refs D next ctx m.1 = some m.2 := by
+    prunedCasesR registry D next ctx m.1 = some m.2 := by
   unfold deferredMoves at h
   split at h
   · split at h
@@ -400,10 +400,10 @@ theorem mem_deferredMoves_accept {registry : GRuleRegistry Sig}
 
 /-- An eager collision the search takes is checked, with the cases it keeps. -/
 theorem collisionCases_pruned {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx rc : Ctx Sig}
+    {D : CriteriaData Sig} {ctx rc : Ctx Sig}
     {next : Supply} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)}
-    (h : collisionCases registry refs D next ctx r rc = some cs) :
-    prunedCasesR registry refs D next ctx r = some cs := by
+    (h : collisionCases registry D next ctx r rc = some cs) :
+    prunedCasesR registry D next ctx r = some cs := by
   have key : ∀ (b : Bool) (o : Option (List (Supply × Ctx Sig))),
       (if !b then none else
         match o with
@@ -430,10 +430,10 @@ rewriting, a solution in a group) keep its one case unless the closer closes it,
 the pruning leaves; those that ask the checker over every trace propose no `solveAction`, on
 which alone the two checkers differ. -/
 theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ acceptedMoves registry refs D ctx memo next) :
-    prunedCasesR registry refs D next ctx m.1 = some m.2 := by
+    (h : m ∈ acceptedMoves registry D ctx memo next) :
+    prunedCasesR registry D next ctx m.1 = some m.2 := by
   unfold acceptedMoves at h
   replace h := (List.mem_filter.mp h).1
   unfold rankedMoves at h
@@ -517,32 +517,32 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
 /-- **The data of every move the search takes apply no destructor**: `acceptedMoves` keeps no
 other (`Reduction.dataConstructorOnly`, the first of its tests, `Reduction.dataChecked`). -/
 theorem dataConstructorOnly_of_mem_acceptedMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ acceptedMoves registry refs D ctx memo next) : m.1.dataConstructorOnly = true :=
+    (h : m ∈ acceptedMoves registry D ctx memo next) : m.1.dataConstructorOnly = true :=
   (Bool.and_eq_true_iff.mp (List.mem_filter.mp h).2).1
 
 /-- **Every application of the data of every move the search takes is at its symbol's arity**:
 `acceptedMoves` keeps no other (`Reduction.dataWellFormed`, the second of its tests,
 `Reduction.dataChecked`). -/
 theorem dataWellFormed_of_mem_acceptedMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ acceptedMoves registry refs D ctx memo next) : m.1.dataWellFormed = true :=
+    (h : m ∈ acceptedMoves registry D ctx memo next) : m.1.dataWellFormed = true :=
   (Bool.and_eq_true_iff.mp (List.mem_filter.mp h).2).2
 
 /-- **The search's supplies bound its leaves**: the root's are its ceilings, and every case of a
 move the search takes is bounded by its supply (`checkReductionFromG_bounds`), the pruning only
 dropping cases. -/
 theorem SearchReachable.bounds {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l) : l.next.Bounds l.ctx := by
+    {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
+    {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l) : l.next.Bounds l.ctx := by
   induction hl with
   | root => exact Supply.ofCtx_bounds _
   | step _ _ hhead hk ih =>
       have hm := mem_acceptedMoves_pruned (List.mem_of_head? hhead)
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
-      exact checkReductionFromG_bounds registry refs D ih hcs _
+      exact checkReductionFromG_bounds registry D ih hcs _
         (List.mem_filter.mp (List.mem_of_getElem? hk)).1
 
 /-- **The search's moves supply no public name with a prime at the contexts the checker
@@ -551,20 +551,19 @@ reaches** from `ctx₀` (`Reduction.dataUnprimed`), as they apply no destructor
 on a model and a seed of the scope no context the checker reaches has such a name
 (`SearchNamesUnprimed.of_scope`, in `Completeness.lean`, from `SearchNames.lean`). -/
 def SearchNamesUnprimed (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx₀ : Ctx Sig) : Prop :=
+    (D : CriteriaData Sig) (ctx₀ : Ctx Sig) : Prop :=
   ∀ (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
-    (m : Reduction Sig × List (Supply × Ctx Sig)), Reached registry refs D ctx₀ ctx →
-      m ∈ acceptedMoves registry refs D ctx memo next → m.1.dataUnprimed = true
+    (m : Reduction Sig × List (Supply × Ctx Sig)), Reached registry D ctx₀ ctx →
+      m ∈ acceptedMoves registry D ctx memo next → m.1.dataUnprimed = true
 
 /-- **The leaves the search reaches are reached by the checker**, where its moves supply no name
 with a prime at the contexts the checker reaches (`SearchNamesUnprimed`): every move the search
 takes is one the plan checker accepts, with the cases the pruning keeps
 (`mem_acceptedMoves_pruned`), from a supply that bounds the leaf (`SearchReachable.bounds`). -/
 theorem SearchReachable.reached {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    (hs : SearchNamesUnprimed registry refs D ctx₀)
-    {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l) :
-    Reached registry refs D ctx₀ l.ctx := by
+    {D : CriteriaData Sig} {ctx₀ : Ctx Sig} (hs : SearchNamesUnprimed registry D ctx₀)
+    {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l) :
+    Reached registry D ctx₀ l.ctx := by
   induction hl with
   | root => exact .seed
   | step hl' _ hhead hk ih =>
@@ -581,13 +580,13 @@ source, which the step tactics do not read: it checks `checkReductionR`, the che
 context's ceilings, which bound it, which is the plan checker's where there is no graph source
 (`checkReductionFromG_of_nil`). -/
 theorem Reached.of_checkReductionR {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {r : Reduction Sig} {ctxs : List (Ctx Sig)} (hS : D.graphSources = [])
-    (hctx : Reached registry refs D ctx₀ ctx)
+    (hctx : Reached registry D ctx₀ ctx)
     (hr : r.dataConstructorOnly = true) (hn : r.dataUnprimed = true)
     (hw : r.dataWellFormed = true)
-    (h : checkReductionR registry refs D ctx r = some ctxs) :
-    ∀ c ∈ ctxs, Reached registry refs D ctx₀ c := by
+    (h : checkReductionR registry D ctx r = some ctxs) :
+    ∀ c ∈ ctxs, Reached registry D ctx₀ c := by
   intro c hc
   obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp h
   obtain ⟨c', hc', rfl⟩ := List.mem_map.mp hc
@@ -624,12 +623,12 @@ a reduction the checker over the traces the criteria keep accepts with the same 
 (`checkReductionFromR`).  So every argument about the cases of the checker carries over to the
 plan checker's with the arm for a table at the table's entries. -/
 theorem GraphTable.cases {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {D : CriteriaData Sig}
     {table : List (SourceEntry Sig)} (hD : GraphTable D table) {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (h : checkReductionFromG registry refs D next ctx r = some cases) :
+    (h : checkReductionFromG registry D next ctx r = some cases) :
     (∃ s A, r = .solveAction s A ∧ tableSolveActionCases? registry table next ctx s A = some cases)
-      ∨ checkReductionFromR registry refs D next ctx r = some cases := by
+      ∨ checkReductionFromR registry D next ctx r = some cases := by
   cases r with
   | solveAction s A =>
       simp only [checkReductionFromG, hD.sources,
@@ -655,11 +654,11 @@ sources, the cases they give on the table path (`graphActionCases?_graphSources`
 source or the table.  So every statement about the checker's cases, each conjunct's arm for a
 table included, is one about the plan checker's at the table's entries. -/
 theorem GraphTable.checkReductionFromG_eq {registry : GRuleRegistry Sig}
-    [RegistryEvidence registry] {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    [RegistryEvidence registry] {D : CriteriaData Sig}
     {table : List (SourceEntry Sig)} (hD : GraphTable D table) (next : Supply) (ctx : Ctx Sig)
     (r : Reduction Sig) :
-    checkReductionFromG registry refs D next ctx r =
-      checkReductionFromR registry refs (D.withTable table) next ctx r := by
+    checkReductionFromG registry D next ctx r =
+      checkReductionFromR registry (D.withTable table) next ctx r := by
   cases r with
   | solveAction s A =>
       simp only [checkReductionFromG, checkReductionFromR, hD.sources, hD.noTable,
@@ -682,11 +681,11 @@ have no name with a prime (`LeafPlan.dataUnprimed`) and have every application a
 (`LeafPlan.dataWellFormed`): each is a case of a reduction it accepts, case after case down the
 plan, and every case is bounded by its supply (`checkReductionFromG_bounds`). -/
 theorem checkLeafPlanFrom_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig} :
+    {D : CriteriaData Sig} {ctx₀ : Ctx Sig} :
     ∀ (p : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig)),
       p.dataConstructorOnly = true → p.dataUnprimed = true → p.dataWellFormed = true →
-      next.Bounds ctx → checkLeafPlanFrom registry refs D next ctx p = some leaves →
-      Reached registry refs D ctx₀ ctx → ∀ c ∈ leaves, Reached registry refs D ctx₀ c
+      next.Bounds ctx → checkLeafPlanFrom registry D next ctx p = some leaves →
+      Reached registry D ctx₀ ctx → ∀ c ∈ leaves, Reached registry D ctx₀ c
   | .leaf .lean, _, _, _, _, _, _, _, h, hctx => by
       simp only [checkLeafPlanFrom, Option.some.injEq] at h
       subst h
@@ -710,16 +709,16 @@ theorem checkLeafPlanFrom_reached {registry : GRuleRegistry Sig} [RegistryEviden
       · rename_i cs hcs
         exact checkLeafPlanListFrom_reached cs ps _ hd.2 hn.2 hw.2 h fun c hc =>
           ⟨.step hctx hd.1 hn.1 hw.1 hnext hcs hc,
-            checkReductionFromG_bounds registry refs D hnext hcs c hc⟩
+            checkReductionFromG_bounds registry D hnext hcs c hc⟩
 /-- Companion of `checkLeafPlanFrom_reached`: each case, with its sub-plan. -/
 theorem checkLeafPlanListFrom_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig} :
+    {D : CriteriaData Sig} {ctx₀ : Ctx Sig} :
     ∀ (cs : List (Supply × Ctx Sig)) (ps : List (LeafPlan Sig)) (leaves : List (Ctx Sig)),
       LeafPlan.dataConstructorOnlyList ps = true → LeafPlan.dataUnprimedList ps = true →
       LeafPlan.dataWellFormedList ps = true →
-      checkLeafPlanListFrom registry refs D cs ps = some leaves →
-      (∀ c ∈ cs, Reached registry refs D ctx₀ c.2 ∧ c.1.Bounds c.2) →
-      ∀ c ∈ leaves, Reached registry refs D ctx₀ c
+      checkLeafPlanListFrom registry D cs ps = some leaves →
+      (∀ c ∈ cs, Reached registry D ctx₀ c.2 ∧ c.1.Bounds c.2) →
+      ∀ c ∈ leaves, Reached registry D ctx₀ c
   | [], [], _, _, _, _, h, _ => by
       simp only [checkLeafPlanListFrom, Option.some.injEq] at h
       subst h
@@ -748,12 +747,11 @@ end
 the seed's ceilings, which bound it), where the data of its reductions apply no destructor, have
 no name with a prime and have every application at its arity. -/
 theorem checkLeafPlan_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    {p : LeafPlan Sig} {leaves : List (Ctx Sig)}
+    {D : CriteriaData Sig} {ctx₀ : Ctx Sig} {p : LeafPlan Sig} {leaves : List (Ctx Sig)}
     (hd : p.dataConstructorOnly = true) (hn : p.dataUnprimed = true)
     (hw : p.dataWellFormed = true)
-    (h : checkLeafPlan registry refs D ctx₀ p = some leaves) :
-    ∀ c ∈ leaves, Reached registry refs D ctx₀ c :=
+    (h : checkLeafPlan registry D ctx₀ p = some leaves) :
+    ∀ c ∈ leaves, Reached registry D ctx₀ c :=
   checkLeafPlanFrom_reached p _ ctx₀ leaves hd hn hw (Supply.ofCtx_bounds ctx₀) h .seed
 
 end Tamalean.Core.Refutation.Search

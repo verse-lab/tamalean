@@ -119,7 +119,7 @@ private def twoRules : Ctx S :=
 
 #guard failure twoRules matches some (.graph (.twoRules ..))
 #guard !leafCloses registry twoRules
-#guard acceptedMoves registry [] D twoRules {} matches [(.nodeEq ⟨0⟩ ⟨1⟩, [])]
+#guard acceptedMoves registry D twoRules {} matches [(.nodeEq ⟨0⟩ ⟨1⟩, [])]
 
 /-- `registerPsk` twice at `#0`, with one key `~psk`, its first parameter, for the agents `a`
 and `b`: the two instances cannot agree in their second parameter. -/
@@ -288,7 +288,7 @@ private def orderOf (ctx : Ctx S) : Option (SolvedForm.Failure S) :=
 -- the step alone: a `KD` of a variable that nothing constrains; the search's one move is the chain
 -- to the step's `KD` premise, which no source abstracts
 #guard orderOf decrypted matches some (.normalForm (.kdOfVariable ..))
-#guard (acceptedMoves registry DefaultSources.sources D decrypted {}).map
+#guard (acceptedMoves registry D decrypted {}).map
   (Search.reductionTag ·.1) == ["solvePremise"]
 -- with the variable's `KU` logged before the step: a move is pending, the ordering
 #guard orderOf knownBefore matches some (.normalForm (.unordered (.kdBeforeKu ..)))
@@ -299,9 +299,9 @@ private def movesFrom : Nat → Ctx S → Memo S → List String × Bool
   | 0, ctx, _ => ([], leafCloses registry ctx)
   | n + 1, ctx, memo =>
       if leafCloses registry ctx then ([], true) else
-      match acceptedMoves registry DefaultSources.sources D ctx memo with
+      match acceptedMoves registry D ctx memo with
       | (r, [c]) :: _ =>
-          let rest := movesFrom n c.2 (memo.update registry DefaultSources.sources D ctx r)
+          let rest := movesFrom n c.2 (memo.update registry D ctx r)
           (reductionTag r :: rest.1, rest.2)
       | _ => ([], false)
 
@@ -310,7 +310,7 @@ private def movesFrom : Nat → Ctx S → Memo S → List String × Bool
 
 /-- The same move as a plan, which the kernel checks: no non-redundant trace deconstructs a
 message to a variable whose `KU` the attacker had before. -/
-example : checkPlanR registry DefaultSources.sources D knownBefore
+example : checkPlanR registry D knownBefore
     (.reduce (.kdBeforeKu (mv 0) ⟨1⟩ ⟨0⟩) [.close .contra]) = true := by decide +kernel
 
 /-! ### The assembly -/
@@ -667,7 +667,7 @@ three `Fr` premises and two outputs, so two steps of it that the search identifi
 parameter by parameter (`Reduction.nodeEq`), where a merge fact by fact would keep two
 instances; a step of it that takes one fresh name at two of its premises is closed
 (`freshTwiceClash`).  The table is the summary of the sweep at the default fuel.  With the
-model's source as source refinements the search left 42 leaves open, two of them solved, each
+model's source in its former fact form the search left 42 leaves open, two of them solved, each
 with an attack; over the same source as a graph source it solves none, and the attack is
 expected back once the search handles xor as Tamarin does (`XorGap.lean`). -/
 

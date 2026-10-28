@@ -48,14 +48,14 @@ private def ctx2 : Ctx S :=
   [.formula (seed f2), .observed secretObs ⟨1⟩, .observed (.K (mv 4)) ⟨2⟩,
    .eqTerm (mv 4) (mv 3)]
 
-example : checkReduction registry [] ctx2 (.instantiate (seed f2) σ2 ρ2) =
+example : checkReduction registry ctx2 (.instantiate (seed f2) σ2 ρ2) =
     some [.formula reveal :: ctx2] := by decide
 
 /-- Without the definition the `K` guard survives: sound, and of no use to the search. -/
 private def ctx2' : Ctx S :=
   [.formula (seed f2), .observed secretObs ⟨1⟩, .observed (.K (mv 4)) ⟨2⟩]
 
-example : checkReduction registry [] ctx2' (.instantiate (seed f2) σ2 ρ2) =
+example : checkReduction registry ctx2' (.instantiate (seed f2) σ2 ρ2) =
     some [.formula (.or (.atom false (.action (.K (mv 3)) ⟨2⟩)) reveal) :: ctx2'] := by
   decide
 
@@ -71,7 +71,7 @@ private def ctx3 : Ctx S :=
   [.formula (seed f3), .observed secretObs ⟨1⟩, .observed (.K (mv 4)) ⟨2⟩,
    .eqTerm (mv 4) (mv 3)]
 
-example : checkReduction registry [] ctx3 (.instantiate (seed f3) σ2 ρ2) = some [] := by decide
+example : checkReduction registry ctx3 (.instantiate (seed f3) σ2 ρ2) = some [] := by decide
 
 /-! ## An ordering in the antecedent, refuted by the context's order -/
 
@@ -89,7 +89,7 @@ private def ctx4 : Ctx S :=
 private def honest : NNFFormula S :=
   .exT ⟨52⟩ (.atom true (.action (.ProtoAction .Honest [mv 7]) ⟨52⟩))
 
-example : checkReduction registry [] ctx4 (.instantiate (seed f4) [(⟨50⟩, mv 7)]
+example : checkReduction registry ctx4 (.instantiate (seed f4) [(⟨50⟩, mv 7)]
     [(⟨50⟩, ⟨3⟩), (⟨51⟩, ⟨5⟩)]) = some [.formula honest :: ctx4] := by decide
 
 /-! ## A universal left over from an earlier instantiation -/
@@ -107,11 +107,11 @@ private def ctx5 : Ctx S :=
    .observed (.ProtoAction .Commit [cst "I", cst "R", pr (mv 1) (pr (mv 9) (mv 3))]) ⟨8⟩,
    .eqTerm (mv 9) (mv 2)]
 
-example : checkReduction registry [] ctx5 (.instantiate inner [] [(⟨60⟩, ⟨8⟩)]) =
+example : checkReduction registry ctx5 (.instantiate inner [] [(⟨60⟩, ⟨8⟩)]) =
     some [.formula (.atom true (.tEq ⟨7⟩ ⟨8⟩)) :: ctx5] := by decide
 
 /-- With the goal's `#7 ≠ #8` in the context the residual is refuted as well. -/
-example : checkReduction registry [] (.neIdx ⟨7⟩ ⟨8⟩ :: ctx5)
+example : checkReduction registry (.neIdx ⟨7⟩ ⟨8⟩ :: ctx5)
     (.instantiate inner [] [(⟨60⟩, ⟨8⟩)]) =
     some [] := by decide
 
@@ -125,7 +125,7 @@ private def runObs : GActionPattern S :=
 
 private def ctx10 : Ctx S := [.formula (seed f10), .observed runObs ⟨4⟩]
 
-example : checkReduction registry [] ctx10 (.instantiate (seed f10)
+example : checkReduction registry ctx10 (.instantiate (seed f10)
     [(⟨50⟩, mv 1), (⟨51⟩, mv 2), (⟨52⟩, mv 3)] [(⟨50⟩, ⟨4⟩)]) =
     some [.formula (.exT ⟨51⟩ (.atom true (.action (.ProtoAction .Fresh [mv 3]) ⟨51⟩)))
       :: ctx10] := by
@@ -148,7 +148,7 @@ private def exBody : NNFFormula S :=
 private def ctxE : Ctx S := [.formula (.exT ⟨5⟩ exBody), .observed secretObs ⟨1⟩]
 
 /-- The witness slot is above every time variable of the context, bound ones included. -/
-example : checkReduction registry [] ctxE (.openExistsFormula (.exT ⟨5⟩ exBody)) =
+example : checkReduction registry ctxE (.openExistsFormula (.exT ⟨5⟩ exBody)) =
     some [.formula (.and (.atom true (.action (.ProtoAction .Reveal [mv 1]) ⟨7⟩))
       (.allT ⟨6⟩ (.atom false (.action (.K (mv 1)) ⟨6⟩)))) :: ctxE] := by decide
 
@@ -193,10 +193,10 @@ private def eqClause (p q : S.GTermPattern) : NNFFormula S :=
 private def ctxQ : Ctx S :=
   [.observed commitObs ⟨8⟩, .formula (.atom false (.mEq (mv 2) (mv 1)))]
 
-example : checkReduction registry [] (.formula (eqClause (mv 1) (mv 2)) :: ctxQ)
+example : checkReduction registry (.formula (eqClause (mv 1) (mv 2)) :: ctxQ)
     (.instantiate (eqClause (mv 1) (mv 2)) [] [(⟨60⟩, ⟨8⟩)]) = some [] := by decide
 
-example : checkReduction registry [] (.formula (eqClause (cst "R") (cst "I")) :: ctxQ)
+example : checkReduction registry (.formula (eqClause (cst "R") (cst "I")) :: ctxQ)
     (.instantiate (eqClause (cst "R") (cst "I")) [] [(⟨60⟩, ⟨8⟩)]) = some [] := by decide
 
 /-! ## A fresh-sorted message existential -/
@@ -204,7 +204,7 @@ example : checkReduction registry [] (.formula (eqClause (cst "R") (cst "I")) ::
 private def exF : NNFFormula S := .exM .fresh ⟨0⟩ (.atom true (.action (.Fresh (mv 0)) ⟨1⟩))
 
 /-- The witness is a new metavariable, with its sort's condition. -/
-example : checkReduction registry [] [.formula exF] (.openExistsMsg exF) =
+example : checkReduction registry [.formula exF] (.openExistsMsg exF) =
     some [[.formula (.atom true (.action (.Fresh (mv 1)) ⟨1⟩)),
       .termCondition (.isFresh (mv 1))] ++ [.formula exF]] := by decide
 
@@ -225,13 +225,13 @@ private def ctxD : Ctx S := [.formula (seed fD), .observed runObs ⟨4⟩]
 private def σD : Bindings S :=
   [(⟨53⟩, mv 3), (⟨52⟩, mv 2), (⟨51⟩, mv 1), (⟨50⟩, pr (pr (mv 1) (mv 2)) (mv 3))]
 
-example : checkReduction registry [] ctxD (.instantiate (seed fD) σD [(⟨50⟩, ⟨4⟩)]) =
+example : checkReduction registry ctxD (.instantiate (seed fD) σD [(⟨50⟩, ⟨4⟩)]) =
     some [.formula (.exT ⟨51⟩ (.atom true (.action (.ProtoAction .Fresh [mv 3]) ⟨51⟩)))
       :: ctxD] := by
   decide
 
 /-- Bindings that do not solve the equality leave its negation in the residual. -/
-example : checkReduction registry [] ctxD (.instantiate (seed fD)
+example : checkReduction registry ctxD (.instantiate (seed fD)
     [(⟨53⟩, mv 9), (⟨52⟩, mv 2), (⟨51⟩, mv 1), (⟨50⟩, pr (pr (mv 1) (mv 2)) (mv 3))]
     [(⟨50⟩, ⟨4⟩)]) =
     some [.formula (.or (.atom false (.mEq (pr (pr (mv 1) (mv 2)) (mv 3))
@@ -250,7 +250,7 @@ private def ctxF : Ctx S :=
 
 private def σF : Bindings S := [(⟨53⟩, mv 4), (⟨52⟩, mv 3), (⟨51⟩, mv 2), (⟨50⟩, mv 1)]
 
-example : checkReduction registry [] ctxF (.instantiate (seed fF) σF [(⟨51⟩, ⟨2⟩), (⟨50⟩, ⟨1⟩)]) =
+example : checkReduction registry ctxF (.instantiate (seed fF) σF [(⟨51⟩, ⟨2⟩), (⟨50⟩, ⟨1⟩)]) =
     some [.formula (.exM .msg ⟨54⟩ (.exT ⟨52⟩
       (.atom true (.action (.ProtoAction .Reveal [mv 54]) ⟨52⟩)))) :: ctxF] := by
   decide
@@ -261,7 +261,7 @@ private def fTE : TraceFormula S := tamarinFormula
 
 private def ctxTE : Ctx S := [.formula (seed fTE), .observed secretObs ⟨1⟩]
 
-example : checkReduction registry [] ctxTE (.instantiate (seed fTE)
+example : checkReduction registry ctxTE (.instantiate (seed fTE)
     [(⟨52⟩, mv 3), (⟨51⟩, mv 2), (⟨50⟩, mv 1)] [(⟨51⟩, ⟨1⟩), (⟨50⟩, ⟨1⟩)]) =
     some [.formula (.atom true (.action (.ProtoAction .Honest [mv 1]) ⟨1⟩)) :: ctxTE] := by
   decide
@@ -277,18 +277,18 @@ private def capF : NNFFormula S :=
 /-- A binding the inner `∃?51` would capture is accepted, with the binders of the disjunct renamed
 apart first, above every variable of the disjunct and of the binding (`?51` and `#51` to `?103`
 and `#103`); a capture-free one is accepted as it is. -/
-example : checkReduction registry []
+example : checkReduction registry
     [.formula capF, .observed (.ProtoAction .Reveal [mv 51]) ⟨1⟩] (.instantiate capF
     [(⟨50⟩, mv 51)] [(⟨50⟩, ⟨1⟩)]) =
     some [.formula (.exM .msg ⟨103⟩ (.exT ⟨103⟩
         (.atom true (.action (.ProtoAction .Secret [mv 51, mv 103, mv 103]) ⟨103⟩)))) ::
       [.formula capF, .observed (.ProtoAction .Reveal [mv 51]) ⟨1⟩]] := by decide
-example : (checkReduction registry []
+example : (checkReduction registry
     [.formula capF, .observed (.ProtoAction .Reveal [mv 9]) ⟨1⟩] (.instantiate capF
     [(⟨50⟩, mv 9)] [(⟨50⟩, ⟨1⟩)])).isSome = true := by decide
 
 /-- A formula the context does not hold is not instantiated. -/
-example : checkReduction registry [] [.observed (.ProtoAction .Reveal [mv 9]) ⟨1⟩]
+example : checkReduction registry [.observed (.ProtoAction .Reveal [mv 9]) ⟨1⟩]
     (.instantiate capF [(⟨50⟩, mv 9)] [(⟨50⟩, ⟨1⟩)]) = none := by decide
 
 /-! ## The instance the search takes
@@ -366,7 +366,7 @@ private def ctxN : Ctx S := [.formula (seed fN), .observed secretObs ⟨1⟩]
 example : isInstance (seed fN) [(⟨52⟩, mv 3), (⟨51⟩, mv 2), (⟨50⟩, mv 1)] [(⟨50⟩, ⟨1⟩)]
     (saturationMove? registry ctxN {}) = true := by decide
 
-example : checkReduction registry [] ctxN (.instantiate (seed fN)
+example : checkReduction registry ctxN (.instantiate (seed fN)
     [(⟨52⟩, mv 3), (⟨51⟩, mv 2), (⟨50⟩, mv 1)] [(⟨50⟩, ⟨1⟩)]) =
     some [.formula (.atom false (.mEq (mv 1) (mv 3))) :: ctxN] := by decide
 
@@ -384,7 +384,7 @@ private def ctxX : Ctx S := [.formula fX, .observed (.ProtoAction .Reveal [mv 1]
 example : (guardedOf fX).map (·.eqs) = some [.mEq (mv 51) (.func .h [mv 50])] := by decide
 example : isInstance fX [(⟨51⟩, .func .h [mv 1]), (⟨50⟩, mv 1)] [(⟨50⟩, ⟨2⟩)]
     (saturationMove? registry ctxX {}) = true := by decide
-example : checkReduction registry [] ctxX (.instantiate fX [(⟨51⟩, .func .h [mv 1]), (⟨50⟩, mv 1)]
+example : checkReduction registry ctxX (.instantiate fX [(⟨51⟩, .func .h [mv 1]), (⟨50⟩, mv 1)]
     [(⟨50⟩, ⟨2⟩)]) = some [] := by decide
 
 /-- `All x y #i. Reveal(x) @ #i ==> Ex #j. Reveal(y) @ #j`: `y` is guarded by no action and no

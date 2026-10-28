@@ -1959,12 +1959,12 @@ of variants, without a source table, from a context whose formulas the witness e
 where an instance binds what the search's do (`InstanceOK`). -/
 theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hg : registry.theory.groups = []) (hv : registry.theory.variants = [])
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ht : D.table = [])
+    (D : CriteriaData Sig) (ht : D.table = [])
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hctx : SlotsCovered ctx) (hdec : DecidedIn registry.theory ctx) (hi : InstanceOK ctx r)
-    (h : checkReductionFromR registry refs D next ctx r = some cases) : CasesCovered cases := by
+    (h : checkReductionFromR registry D next ctx r = some cases) : CasesCovered cases := by
   have from_ : ∀ {r : Reduction Sig}, InstanceOK ctx r →
-      checkReductionFrom registry refs next ctx r = some cases → CasesCovered cases := by
+      checkReductionFrom registry next ctx r = some cases → CasesCovered cases := by
     intro r hi h
     cases r with
     | substitute x t => exact substitute_covered hctx registry h
@@ -2038,23 +2038,23 @@ instances bind slots of observations or free slots of the universal
 (`checkReductionFromR_covered`), the search's reduction being `checkReductionFromR`'s where there
 is no graph source (`checkReductionFromG_of_nil`). -/
 theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
+    {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     (hg : registry.theory.groups = []) (hv : registry.theory.variants = []) (ht : D.table = [])
     (hS : D.graphSources = [])
-    (hdec : ∀ ctx, Reached registry refs D ctx₀ ctx → DecidedIn registry.theory ctx)
-    (hsn : SearchNamesUnprimed registry refs D ctx₀) (hseed : SlotsCovered ctx₀)
-    {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l) : SlotsCovered l.ctx := by
+    (hdec : ∀ ctx, Reached registry D ctx₀ ctx → DecidedIn registry.theory ctx)
+    (hsn : SearchNamesUnprimed registry D ctx₀) (hseed : SlotsCovered ctx₀)
+    {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l) : SlotsCovered l.ctx := by
   induction hl with
   | root => exact hseed
   | @step l r cases k c hl' _ hhead hk ih =>
       have hm := List.mem_of_head? hhead
-      have hmr : (r, cases) ∈ rankedMoves registry refs D l.ctx l.memo l.next := by
+      have hmr : (r, cases) ∈ rankedMoves registry D l.ctx l.memo l.next := by
         rw [← AttackerMoves.acceptedMoves_eq_rankedMoves]; exact hm
       have hpr := mem_acceptedMoves_pruned hm
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hpr
       rw [checkReductionFromG_of_nil hS] at hcs
       have hc : c ∈ cs := (List.mem_filter.mp (List.mem_of_getElem? hk)).1
-      exact checkReductionFromR_covered registry hg hv refs D ht ih
+      exact checkReductionFromR_covered registry hg hv D ht ih
         (hdec _ (hl'.reached hsn)) (QuietWalk.instanceOK_of_mem_rankedMoves hg hv hmr) hcs c hc
 
 

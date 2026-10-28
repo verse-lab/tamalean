@@ -198,20 +198,20 @@ private def splitCtx : Ctx S := [Constraint.observed (.KU pairPat) ⟨0⟩]
 
 /-- **Over non-redundant traces the pair splits** into its components' `KU`, logged at fresh
 slots before it: one branch. -/
-example : checkReductionR registry [] criteria.checkerData splitCtx (.kuImplicit pairPat ⟨0⟩) =
+example : checkReductionR registry criteria.checkerData splitCtx (.kuImplicit pairPat ⟨0⟩) =
     some [[Constraint.observed (.KU (one.toPattern)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
       Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++ splitCtx] :=
   rfl
 
 /-- The checker over every trace rejects the reduction… -/
-example : checkReduction registry [] splitCtx (.kuImplicit pairPat ⟨0⟩) = none := rfl
+example : checkReduction registry splitCtx (.kuImplicit pairPat ⟨0⟩) = none := rfl
 
 /-- …and so does the checker over the traces of criteria without the evidence. -/
-example : checkReductionR registry [] (RedundancyCriteria.none (registry := registry)).checkerData
+example : checkReductionR registry (RedundancyCriteria.none (registry := registry)).checkerData
     splitCtx (.kuImplicit pairPat ⟨0⟩) = none := rfl
 
 /-- A `KU` that is not logged in the context does not split. -/
-example : checkReductionR registry [] criteria.checkerData [] (.kuImplicit pairPat ⟨0⟩) = none :=
+example : checkReductionR registry criteria.checkerData [] (.kuImplicit pairPat ⟨0⟩) = none :=
   rfl
 
 /-- The reduction is one that needs non-redundant traces. -/
@@ -223,10 +223,10 @@ example : (.kuImplicit pairPat ⟨0⟩ : Reduction S).needsNonRedundant = true :
 private def coerceCtx : Ctx S := [.node ⟨0⟩ ⟨AttackerRules.coerce S, [pairPat]⟩]
 
 /-- The search over every trace cannot close it… -/
-example : checkPlan registry [] coerceCtx (.close .contra) = false := by decide
+example : checkPlan registry coerceCtx (.close .contra) = false := by decide
 
 /-- …the search over non-redundant traces can, by `illegalCoerce`. -/
-example : checkPlanR registry [] criteria.checkerData coerceCtx (.close .contra) = true := by
+example : checkPlanR registry criteria.checkerData coerceCtx (.close .contra) = true := by
   decide
 
 /-- The plan checker closes it by that pattern, the first of the criteria. -/
@@ -234,7 +234,7 @@ example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
-  checkLeafPlan_sound registry [] criteria (fun _ h => nomatch h) hv hn
+  checkLeafPlan_sound registry criteria hv hn
     (.leaf (.closer (.pattern 0))) coerceCtx [] (by decide) (by simp)
 
 /-! ## A pair behind a variable
@@ -252,13 +252,13 @@ private def coerceVarCtx : Ctx S :=
   [.node ⟨0⟩ ⟨AttackerRules.coerce S, [v]⟩, Constraint.observed (.KU v) ⟨0⟩]
 
 /-- Nothing closes it: `?1` may be any message… -/
-example : checkPlanR registry [] criteria.checkerData coerceVarCtx (.close .contra) = false := by
+example : checkPlanR registry criteria.checkerData coerceVarCtx (.close .contra) = false := by
   decide
 
 /-- …and with `?1 = <'1', ?0>` the step coerces a pair, which `illegalCoerce` closes. -/
 private def coercePairCtx : Ctx S := Constraint.eqTerm v pairPat :: coerceVarCtx
 
-example : checkPlanR registry [] criteria.checkerData coercePairCtx (.close .contra) = true := by
+example : checkPlanR registry criteria.checkerData coercePairCtx (.close .contra) = true := by
   decide
 
 example : (criteria.patterns.filter fun p => p.check coercePairCtx).map (·.name) =
@@ -266,40 +266,40 @@ example : (criteria.patterns.filter fun p => p.check coercePairCtx).map (·.name
   decide
 
 /-- With `?1 = h(?0)` it coerces no pair, and stays open. -/
-example : checkPlanR registry [] criteria.checkerData
+example : checkPlanR registry criteria.checkerData
     (Constraint.eqTerm v (.func .h [.metaVar ⟨0⟩]) :: coerceVarCtx) (.close .contra) = false := by
   decide
 
 /-- A recorded conclusion `KU(?1)` of a `coerce` is read after the definitions too; without the
 `coerce` its premise is no pattern. -/
-example : checkPlanR registry [] criteria.checkerData
+example : checkPlanR registry criteria.checkerData
     [Constraint.eqTerm v pairPat, .node ⟨0⟩ ⟨AttackerRules.coerce S, [.metaVar ⟨2⟩]⟩,
       .conclusionAt (.KU v) ⟨0⟩] (.close .contra) = true := by
   decide
-example : checkPlanR registry [] criteria.checkerData
+example : checkPlanR registry criteria.checkerData
     [Constraint.eqTerm v pairPat, .premiseAt (.KD v) ⟨0⟩] (.close .contra) = false := by
   decide
 
 theorem coercePairCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coercePairCtx :=
-  checkLeafPlan_sound registry [] criteria (fun _ h => nomatch h) hv hn
+  checkLeafPlan_sound registry criteria hv hn
     (.leaf (.closer (.pattern 0))) coercePairCtx [] (by decide) (by simp)
 
 /-- A logged `KU(?1)` at `#0`, with `?1 = <'1', ?0>`. -/
 private def splitVarCtx : Ctx S := [Constraint.eqTerm v pairPat, Constraint.observed (.KU v) ⟨0⟩]
 
 /-- **It splits as the pair it is**: one branch, with the components' `KU` before it. -/
-example : checkReductionR registry [] criteria.checkerData splitVarCtx (.kuImplicit pairPat ⟨0⟩) =
+example : checkReductionR registry criteria.checkerData splitVarCtx (.kuImplicit pairPat ⟨0⟩) =
     some [[Constraint.observed (.KU (one.toPattern)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
       Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++ splitVarCtx] := by
   decide
 
 /-- Without the equation `KU(?1)` is no pair's, and the reduction is rejected; a variable is
 never split as it stands. -/
-example : checkReductionR registry [] criteria.checkerData splitVarCtx.tail
+example : checkReductionR registry criteria.checkerData splitVarCtx.tail
     (.kuImplicit pairPat ⟨0⟩) = none := by
   decide
-example : checkReductionR registry [] criteria.checkerData splitVarCtx (.kuImplicit v ⟨0⟩) =
+example : checkReductionR registry criteria.checkerData splitVarCtx (.kuImplicit v ⟨0⟩) =
     none := by
   decide
 

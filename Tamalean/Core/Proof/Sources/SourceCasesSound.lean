@@ -51,23 +51,20 @@ open Tamalean.Core
 variable {Sig : GProtocolSignature}
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
-/-- **The certificate of an entry**, with the sources `refs` and the criteria's data `D`, over
-the valid traces `NR` keeps: the plan checker returns the entry's leaves for its plan on its
+/-- **The certificate of an entry**, with the criteria's data `D`, over the valid traces `NR` keeps: the plan checker returns the entry's leaves for its plan on its
 goal, and no valuation realizes a closed leaf on such a trace. -/
 structure SourceEntry.CheckedOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig)
-    (NR : GDetailedTrace Sig → Prop) (e : SourceEntry Sig) : Prop where
+    (D : CriteriaData Sig) (NR : GDetailedTrace Sig → Prop) (e : SourceEntry Sig) : Prop where
   /-- The plan checker returns the entry's leaves. -/
-  checks : checkLeafPlan registry refs D e.goal e.plan = some e.leafCtxs
+  checks : checkLeafPlan registry D e.goal e.plan = some e.leafCtxs
   /-- A closed leaf is contradictory on a valid trace that meets `NR`. -/
   closed : ∀ l ∈ e.closed, ∀ {dt : GDetailedTrace Sig}, registry.ValidTrace dt → NR dt →
     CtxRealized registry dt l → False
 
 /-- The certificate's first part from the kernel's evaluation (`SourceEntry.checks`). -/
 theorem SourceEntry.checks_eq {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {e : SourceEntry Sig}
-    (h : e.checks registry refs D = true) :
-    checkLeafPlan registry refs D e.goal e.plan = some e.leafCtxs :=
+    {D : CriteriaData Sig} {e : SourceEntry Sig} (h : e.checks registry D = true) :
+    checkLeafPlan registry D e.goal e.plan = some e.leafCtxs :=
   of_decide_eq_true h
 
 /-- A leaf of an entry is one of its cases or one of its closed leaves. -/
@@ -137,11 +134,9 @@ the renaming lemma puts it on the using context (`leaf_rename_holds`).  The cove
 (`SourceEntry.covers`) and the entry's certificate as a graph source
 (`SourceEntry.graphExtendsOn`) both rest on it. -/
 theorem SourceEntry.covers_of_goal (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
-    (hrefs : ∀ r ∈ refs, r.SoundOn R.NonRedundant)
-    (hext : ∀ r ∈ refs, r.ExtendsOn R.NonRedundant)
+    (R : RedundancyCriteria registry)
     [ReductionEvidence R] [ReductionEvidenceSound R] {e : SourceEntry Sig}
-    (he : e.CheckedOn registry refs R.checkerData R.NonRedundant)
+    (he : e.CheckedOn registry R.checkerData R.NonRedundant)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt)
     (hπ : Providers dt π) {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
     {u : EntryUse Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
@@ -154,7 +149,7 @@ theorem SourceEntry.covers_of_goal (registry : GRuleRegistry Sig) [RegistryEvide
     ∃ leaf ∈ e.cases, CaseExtends registry dt π next tv iv (e.caseAt next ctx u leaf) := by
   -- a leaf of the plan holds under an extension
   obtain ⟨leaf, hleaf, tv', iv', htv, hiv, hholds⟩ :=
-    checkLeafPlan_extends registry refs R hrefs hext hv hn hπ he.checks hgoal
+    checkLeafPlan_extends registry R hv hn hπ he.checks hgoal
   rcases SourceEntry.mem_cases_or_closed hleaf with hcase | hclosed
   swap
   · exact (he.closed leaf hclosed hv hn ⟨tv', iv', π, hπ, hholds⟩).elim
@@ -187,11 +182,9 @@ in the context's expansion, which holds (`Ctx.expand_holds`), so it holds at the
 (`goal_holds_at_use_of_found`), and the covering argument applies
 (`SourceEntry.covers_of_goal`). -/
 theorem SourceEntry.covers (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
-    (hrefs : ∀ r ∈ refs, r.SoundOn R.NonRedundant)
-    (hext : ∀ r ∈ refs, r.ExtendsOn R.NonRedundant)
+    (R : RedundancyCriteria registry)
     [ReductionEvidence R] [ReductionEvidenceSound R] {e : SourceEntry Sig}
-    (he : e.CheckedOn registry refs R.checkerData R.NonRedundant)
+    (he : e.CheckedOn registry R.checkerData R.NonRedundant)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt)
     (hπ : Providers dt π) {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
     {u : EntryUse Sig} {cases : List (Supply × Ctx Sig)}
@@ -212,7 +205,7 @@ theorem SourceEntry.covers (registry : GRuleRegistry Sig) [E : RegistryEvidence 
     (fun c => c.foundIn ctx.expand)
     (fun _ h => Constraint.foundIn_holds hexp h) hgoalAt
   obtain ⟨leaf, hcase, h⟩ :=
-    SourceEntry.covers_of_goal registry refs R hrefs hext he hv hn hπ hnext henv hknown hgoal
+    SourceEntry.covers_of_goal registry R he hv hn hπ hnext henv hknown hgoal
       hbelow hsafe
   exact ⟨_, List.mem_map_of_mem hcase, h⟩
 
@@ -220,9 +213,7 @@ theorem SourceEntry.covers (registry : GRuleRegistry Sig) [E : RegistryEvidence 
 no criteria (`RedundancyCriteria.none`, which keeps every trace), for sources certified over
 every trace, in the extending form too. -/
 theorem SourceEntry.covers_all (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
-    (hext : ∀ r ∈ refs, r.ExtendsOn fun _ => True) {e : SourceEntry Sig}
-    (he : e.CheckedOn registry refs
+    {e : SourceEntry Sig} (he : e.CheckedOn registry
       (RedundancyCriteria.none (registry := registry)).checkerData fun _ => True)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hπ : Providers dt π)
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {u : EntryUse Sig}
@@ -231,18 +222,16 @@ theorem SourceEntry.covers_all (registry : GRuleRegistry Sig) [RegistryEvidence 
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c :=
-  SourceEntry.covers registry refs RedundancyCriteria.none
-    (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) hext he hv trivial hπ hnext happ
+  SourceEntry.covers registry RedundancyCriteria.none
+    he hv trivial hπ hnext happ
     henv
 
 /-- **A realized context has a realized case of an entry that applies**: the covering theorem as
 a refutation reads it (`realized_of_caseExtends`). -/
 theorem SourceEntry.covers_realized (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
-    (hrefs : ∀ r ∈ refs, r.SoundOn R.NonRedundant)
-    (hext : ∀ r ∈ refs, r.ExtendsOn R.NonRedundant)
+    (R : RedundancyCriteria registry)
     [ReductionEvidence R] [ReductionEvidenceSound R] {e : SourceEntry Sig}
-    (he : e.CheckedOn registry refs R.checkerData R.NonRedundant)
+    (he : e.CheckedOn registry R.checkerData R.NonRedundant)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt)
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {u : EntryUse Sig}
     {cases : List (Supply × Ctx Sig)}
@@ -251,18 +240,16 @@ theorem SourceEntry.covers_realized (registry : GRuleRegistry Sig) [RegistryEvid
     ∃ c ∈ cases, CtxRealized registry dt c.2 :=
   let ⟨_, _, _, hπ, henv⟩ := hreal
   realized_of_caseExtends hπ
-    (SourceEntry.covers registry refs R hrefs hext he hv hn hπ hnext happ henv)
+    (SourceEntry.covers registry R he hv hn hπ hnext happ henv)
 
 /-- **A table covers an action goal** over the valid traces a model's criteria keep: where a
 table whose entries are all certified gives cases for the goal (`tableCasesAt?`), in a context
 that holds and that its supply bounds, one of them is in the extending form
 (`SourceEntry.covers`, of the entry that gave them). -/
 theorem tableCasesAt?_covers (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
-    (hrefs : ∀ r ∈ refs, r.SoundOn R.NonRedundant)
-    (hext : ∀ r ∈ refs, r.ExtendsOn R.NonRedundant)
+    (R : RedundancyCriteria registry)
     [ReductionEvidence R] [ReductionEvidenceSound R] {table : List (SourceEntry Sig)}
-    (htable : ∀ e ∈ table, e.CheckedOn registry refs R.checkerData R.NonRedundant)
+    (htable : ∀ e ∈ table, e.CheckedOn registry R.checkerData R.NonRedundant)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt)
     (hπ : Providers dt π) {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
     {s : TimeMetaId} {A : GActionPattern Sig} {cases : List (Supply × Ctx Sig)}
@@ -272,7 +259,7 @@ theorem tableCasesAt?_covers (registry : GRuleRegistry Sig) [RegistryEvidence re
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   obtain ⟨e, he, hcases⟩ := List.exists_of_findSome?_eq_some happ
   obtain ⟨u, _, hu⟩ := Option.bind_eq_some_iff.mp hcases
-  exact SourceEntry.covers registry refs R hrefs hext (htable e he) hv hn hπ hnext hu henv
+  exact SourceEntry.covers registry R (htable e he) hv hn hπ hnext hu henv
 
 /-! ## A table entry as a graph source -/
 
@@ -328,11 +315,9 @@ source (`GraphSource.ExtendsOn`) over the traces the criteria keep, from its cer
 (`goal_holds_at_use_of_found`, `Constraint.foundInCtx_holds`), and the covering argument of the
 entry applies (`SourceEntry.covers_of_goal`), as for the covering theorem. -/
 theorem SourceEntry.graphExtendsOn (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
-    (hrefs : ∀ r ∈ refs, r.SoundOn R.NonRedundant)
-    (hext : ∀ r ∈ refs, r.ExtendsOn R.NonRedundant)
+    (R : RedundancyCriteria registry)
     [ReductionEvidence R] [ReductionEvidenceSound R] {e : SourceEntry Sig}
-    (he : e.CheckedOn registry refs R.checkerData R.NonRedundant) (premise : Option Nat := none) :
+    (he : e.CheckedOn registry R.checkerData R.NonRedundant) (premise : Option Nat := none) :
     (e.toGraphSource premise).ExtendsOn registry R.NonRedundant := by
   intro dt hv hn π hπ next ctx hnext u cs hcs happ tv iv henv
   -- the entry's guard holds there, and the cases are its open leaves
@@ -347,47 +332,40 @@ theorem SourceEntry.graphExtendsOn (registry : GRuleRegistry Sig) [E : RegistryE
   obtain ⟨hknown, hgoal⟩ := goal_holds_at_use_of_found
     (fun c => c.foundInCtx ctx)
     (fun _ h => Constraint.foundInCtx_holds hv.1 henv h) hgoalAt
-  exact SourceEntry.covers_of_goal registry refs R hrefs hext he hv hn hπ hnext henv hknown hgoal
+  exact SourceEntry.covers_of_goal registry R he hv hn hπ hnext henv hknown hgoal
     hbelow hsafe
 
 /-- **A certified entry over every trace is a certified graph source over every trace**:
 `SourceEntry.graphExtendsOn` at the data of no criteria, which keeps every trace. -/
 theorem SourceEntry.graphExtendsOn_all (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
-    (hext : ∀ r ∈ refs, r.ExtendsOn fun _ => True) {e : SourceEntry Sig}
-    (he : e.CheckedOn registry refs
+    {e : SourceEntry Sig} (he : e.CheckedOn registry
       (RedundancyCriteria.none (registry := registry)).checkerData fun _ => True)
     (premise : Option Nat := none) :
     (e.toGraphSource premise).ExtendsOn registry fun _ => True :=
-  SourceEntry.graphExtendsOn registry refs RedundancyCriteria.none
-    (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) hext he premise
+  SourceEntry.graphExtendsOn registry RedundancyCriteria.none he premise
 
 /-- **A table of certified entries is certified as graph sources** (`SourceEntry.graphSources`),
 over the traces the criteria keep: each entry by its own certificate
 (`SourceEntry.graphExtendsOn`). -/
 theorem SourceEntry.graphSourcesExtendOn (registry : GRuleRegistry Sig)
-    [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    (R : RedundancyCriteria registry) (hrefs : ∀ r ∈ refs, r.SoundOn R.NonRedundant)
-    (hext : ∀ r ∈ refs, r.ExtendsOn R.NonRedundant) [ReductionEvidence R]
+    [RegistryEvidence registry] (R : RedundancyCriteria registry) [ReductionEvidence R]
     [ReductionEvidenceSound R] {table : List (SourceEntry Sig)}
-    (h : ∀ e ∈ table, e.CheckedOn registry refs R.checkerData R.NonRedundant) :
+    (h : ∀ e ∈ table, e.CheckedOn registry R.checkerData R.NonRedundant) :
     ∀ g ∈ SourceEntry.graphSources table, g.ExtendsOn registry R.NonRedundant := by
   intro g hg
   obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
-  exact SourceEntry.graphExtendsOn registry refs R hrefs hext (h e he)
+  exact SourceEntry.graphExtendsOn registry R (h e he)
 
 /-- **A table of entries certified over every trace is certified as graph sources over every
 trace** (`SourceEntry.graphExtendsOn_all`). -/
 theorem SourceEntry.graphSourcesExtendOn_all (registry : GRuleRegistry Sig)
-    [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    (hrefs : ∀ r ∈ refs, r.Sound) (hext : ∀ r ∈ refs, r.ExtendsOn fun _ => True)
-    {table : List (SourceEntry Sig)}
-    (h : ∀ e ∈ table, e.CheckedOn registry refs
+    [RegistryEvidence registry] {table : List (SourceEntry Sig)}
+    (h : ∀ e ∈ table, e.CheckedOn registry
       (RedundancyCriteria.none (registry := registry)).checkerData fun _ => True) :
     ∀ g ∈ SourceEntry.graphSources table, g.ExtendsOn registry fun _ => True := by
   intro g hg
   obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
-  exact SourceEntry.graphExtendsOn_all registry refs hrefs hext (h e he)
+  exact SourceEntry.graphExtendsOn_all registry (h e he)
 
 /-- **Where an entry gives cases at a use, it gives them as a graph source** (with its goal as an
 action goal, `SourceEntry.toGraphSource`): the same cases.  The entry's guard holds, so the
@@ -550,30 +528,26 @@ own data, which has no table, so no entry's plan reads one.  Each entry is a cer
 source (`SourceEntry.graphExtendsOn`), and a table of those covers its goals
 (`TableCoversOn.of_graphExtendsOn`). -/
 theorem SourceEntry.tableCoversOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (R : RedundancyCriteria registry)
-    (hrefs : ∀ r ∈ refs, r.SoundOn R.NonRedundant)
-    (hext : ∀ r ∈ refs, r.ExtendsOn R.NonRedundant)
+    (R : RedundancyCriteria registry)
     [ReductionEvidence R] [ReductionEvidenceSound R] {table : List (SourceEntry Sig)}
-    (htable : ∀ e ∈ table, e.CheckedOn registry refs R.checkerData R.NonRedundant) :
+    (htable : ∀ e ∈ table, e.CheckedOn registry R.checkerData R.NonRedundant) :
     TableCoversOn registry R.NonRedundant table :=
   TableCoversOn.of_graphExtendsOn fun e he =>
-    SourceEntry.graphExtendsOn registry refs R hrefs hext (htable e he)
+    SourceEntry.graphExtendsOn registry R (htable e he)
 
 /-- **A table whose entries are certified over every trace covers its goals on every valid
 trace**: `SourceEntry.tableCoversOn` at the data of no criteria, the certificate the checker
 over every trace takes (`checkLeafPlan_sound_all_table`). -/
 theorem SourceEntry.tableCoversOn_all (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
-    (hext : ∀ r ∈ refs, r.ExtendsOn fun _ => True) {table : List (SourceEntry Sig)}
-    (htable : ∀ e ∈ table, e.CheckedOn registry refs
+    {table : List (SourceEntry Sig)}
+    (htable : ∀ e ∈ table, e.CheckedOn registry
       (RedundancyCriteria.none (registry := registry)).checkerData fun _ => True) :
     TableCoversOn registry (fun _ => True) table :=
-  SourceEntry.tableCoversOn registry refs RedundancyCriteria.none
-    (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) hext htable
+  SourceEntry.tableCoversOn registry RedundancyCriteria.none htable
 
 /-- **The certificate of a source table over every trace** (`TableCoversOn` for the predicate
 that keeps every trace), as an instance a tactic finds (`DefaultSourceTable`), as
-`CertifiedSources` is the certificate of sources.  A model registers it with
+`CertifiedGraphSources` is the certificate of graph sources.  A model registers it with
 `SourceEntry.tableCoversOn_all` from its entries' certificates. -/
 class CertifiedSourceTable (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (table : List (SourceEntry Sig)) : Prop where

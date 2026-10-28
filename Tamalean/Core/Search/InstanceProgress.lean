@@ -301,10 +301,10 @@ constraint of the leaf itself, at a leaf whose certificate has no node of its ow
 the condition on equations, which is a premise or a fresh name taken that no step of its slot's
 class has as a premise after the definitions, a conclusion that none has as a conclusion, or a
 fact in a state at a slot whose class has a step, none of which has it as a premise. -/
-theorem notOfStep_cases {registry : GRuleRegistry Sig} {refs : List (SourceRefinement registry)}
+theorem notOfStep_cases {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
     {c : Constraint Sig}
-    (hf : leafFailure registry refs D lemmas l = .ok (some (.graph (.notOfStep c)))) :
+    (hf : leafFailure registry D lemmas l = .ok (some (.graph (.notOfStep c)))) :
     ∃ cert : Certificate Sig, cert.nodes = [] ∧
       equationFailure registry (View.of registry (readCtx l.ctx) (cert.withNodes l.ctx))
         (readCtx l.ctx) = none ∧ c ∈ l.ctx ∧
@@ -396,11 +396,10 @@ slot** (`OfNodeAt`), at a leaf the search reaches: the node's instance is a step
 class that has the fact, after the leaf's definitions (`premise_of_premiseOfNode`,
 `conclusion_of_conclusionOfNode`). -/
 theorem leafFailure_ne_notOfStep_of_ofNodeAt {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
     (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor l.ctx)
     {c : Constraint Sig} (hc : OfNodeAt l.ctx c) :
-    leafFailure registry refs D lemmas l ≠ .ok (some (.graph (.notOfStep c))) := by
+    leafFailure registry D lemmas l ≠ .ok (some (.graph (.notOfStep c))) := by
   intro hf
   obtain ⟨cert, -, heq, -, h⟩ := notOfStep_cases hf
   rcases h with ⟨F, s, rfl, hno⟩ | ⟨t, s, rfl, hno⟩ | ⟨F, s, rfl, hno⟩ | ⟨F, s, rfl, -, hno⟩
@@ -417,11 +416,10 @@ invariant of reached contexts): a constraint that is a fact of a node at its slo
 fact in a state is reported only at a slot whose class has a step, which is a node of the leaf
 (`node_of_stepAt`). -/
 theorem notOfStepUnanswered_of_leafFailure {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
     (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor l.ctx)
     (htied : ConsumptionsTied l.ctx) {c : Constraint Sig}
-    (hf : leafFailure registry refs D lemmas l = .ok (some (.graph (.notOfStep c)))) :
+    (hf : leafFailure registry D lemmas l = .ok (some (.graph (.notOfStep c)))) :
     NotOfStepUnanswered l.ctx c := by
   refine ⟨fun hc => leafFailure_ne_notOfStep_of_ofNodeAt hT hnd hc hf, ?_⟩
   obtain ⟨cert, hcn, -, hmem, h⟩ := notOfStep_cases hf

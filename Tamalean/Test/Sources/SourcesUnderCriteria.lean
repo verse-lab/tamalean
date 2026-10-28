@@ -233,7 +233,7 @@ private def refutedLeaf : Ctx S :=
 
 /-- The plan checker over every trace accepts the plan against the source, with that leaf… -/
 private theorem refutation_checks :
-    checkLeafPlan registry [] allData refutedCtx refutation = some [refutedLeaf] := by decide
+    checkLeafPlan registry allData refutedCtx refutation = some [refutedLeaf] := by decide
 
 /-- …which Lean's context closes, on every trace: `KU(?0)` logged, `?0` is `'c'`, and `KU('c')`
 logged nowhere… -/
@@ -259,7 +259,7 @@ theorem refutedCtx_realized : CtxRealized registry dt refutedCtx := by
 /-- **`hcByConstruction` is not certified over every trace**: with that certificate,
 `checkLeafPlan_sound_all_graph` would refute the context the trace above realizes. -/
 theorem hcByConstruction_not_sound : ¬ hcByConstruction.ExtendsOn registry fun _ => True :=
-  fun h => checkLeafPlan_sound_all_graph registry [] (fun _ h => nomatch h) []
+  fun h => checkLeafPlan_sound_all_graph registry []
     (@TableCoversOn.nil _ registry _ _) [hcByConstruction] (by simp only [List.mem_singleton, forall_eq]; exact h) dt_valid refutation
     refutedCtx [refutedLeaf] refutation_checks
     (by simp only [List.mem_singleton, forall_eq]; exact refutedLeaf_not_realized dt)
@@ -269,7 +269,7 @@ theorem hcByConstruction_not_sound : ¬ hcByConstruction.ExtendsOn registry fun 
 `checkLeafPlan_sound_graph` with the source's certificate over them. -/
 theorem refutedCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt refutedCtx :=
-  checkLeafPlan_sound_graph registry [] criteria (fun _ h => nomatch h) []
+  checkLeafPlan_sound_graph registry criteria []
     (@TableCoversOn.nil _ registry _ _) [hcByConstruction]
     (by simp only [List.mem_singleton, forall_eq]; exact hcByConstruction_extendsOn) hv hn
     refutation refutedCtx [refutedLeaf] (by decide)

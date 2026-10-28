@@ -87,17 +87,17 @@ KU(~?0): 3 cases, 15 closed leaves
 #guard sameAs sources (unfoldTable registry D)
 
 -- **The certificates**: of each entry, and of the table, over the traces the criteria keep.
-example : sources.entry0.CheckedOn registry [] D criteria.NonRedundant := sources.entry0_checked
-example : ∀ e ∈ sources, e.CheckedOn registry [] D criteria.NonRedundant := sources.checked
+example : sources.entry0.CheckedOn registry D criteria.NonRedundant := sources.entry0_checked
+example : ∀ e ∈ sources, e.CheckedOn registry D criteria.NonRedundant := sources.checked
 
 -- **The certificate gives what the completeness statements ask of a table** (`TableScope`): the
--- plan checker's verdict on each entry's plan from its goal, with no sources and data without a
+-- plan checker's verdict on each entry's plan from its goal, with data without a
 -- table or graph sources, so that the entry's leaves are contexts the checker reaches from its
 -- goal.  Every entry is of the scope (`SourceEntry.inScopeB`), that of a fresh name too, whose goal
 -- sorts it fresh: the using context has the sort condition as it is.
 example : ∀ e ∈ sources, ∃ (E : RegistryEvidence registry) (D' : CriteriaData S),
     D'.table = [] ∧ D'.graphSources = [] ∧
-      @checkLeafPlan S registry E [] D' e.goal e.plan = some e.leafCtxs :=
+      @checkLeafPlan S registry E D' e.goal e.plan = some e.leafCtxs :=
   fun e he => ⟨_, D, rfl, rfl, (sources.checked e he).checks⟩
 
 example : sources.map SourceEntry.inScopeB = [true, true, true] := by decide +kernel
@@ -146,7 +146,7 @@ KU(~?0): 3 cases, 17 closed leaves
 
 #guard sameAs sourcesAll (unfoldTable registry DAll)
 
-example : ∀ e ∈ sourcesAll, e.CheckedOn registry [] DAll fun _ => True := sourcesAll.checked
+example : ∀ e ∈ sourcesAll, e.CheckedOn registry DAll fun _ => True := sourcesAll.checked
 
 /-! ## An emitted entry at a use -/
 
@@ -191,7 +191,7 @@ of the emitted entry at the use is. -/
 theorem useCtx_covered {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) (hreal : CtxRealized registry dt useCtx) :
     ∃ c ∈ useCases, CtxRealized registry dt c.2 :=
-  SourceEntry.covers_realized registry [] criteria (by simp) (by simp) sources.entry0_checked
+  SourceEntry.covers_realized registry criteria sources.entry0_checked
     hv hn (Supply.ofCtx_bounds useCtx) (u := use) (by decide +kernel) hreal
 
 /-- The same from the table's certificate, in the extending form. -/
@@ -200,7 +200,7 @@ theorem useCtx_extends {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     {tv : S.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ useCtx, c.holds registry dt tv iv π) :
     ∃ c ∈ useCases, CaseExtends registry dt π (Supply.ofCtx useCtx) tv iv c :=
-  tableCasesAt?_covers registry [] criteria (by simp) (by simp) sources.checked hv hn hπ
+  tableCasesAt?_covers registry criteria sources.checked hv hn hπ
     (Supply.ofCtx_bounds useCtx) (s := ⟨2⟩) (A := .KU (sencP (mv 3) (mv 4))) (by decide +kernel)
     henv
 
@@ -214,7 +214,7 @@ theorem useCtx_extends_all {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     {tv : S.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ useCtx, c.holds registry dt tv iv π) :
     ∃ c ∈ useCasesAll, CaseExtends registry dt π (Supply.ofCtx useCtx) tv iv c :=
-  SourceEntry.covers_all registry [] (by simp) (by simp) sourcesAll.entry0_checked hv hπ
+  SourceEntry.covers_all registry sourcesAll.entry0_checked hv hπ
     (Supply.ofCtx_bounds useCtx) (u := use) (by decide +kernel) henv
 
 end MinimalExample

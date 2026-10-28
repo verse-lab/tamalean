@@ -169,7 +169,7 @@ term of a `coerce`: the order of the two slots, or, where the context has, as re
 `KU u` at `#j` and the `KD u` in the state at `#i` but not the conclusion `KD u` there, nothing
 more; with the `coerce` of a term of one. -/
 theorem kdBeforeKu_case {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {t u t' : Sig.GTermPattern} {i j : TimeMetaId} (hen : D.kdBeforeKu = true)
     (hoj : Constraint.observed (.KU t) j ∈ readCtx ctx)
     (hu : (Resolved.of registry (readCtx ctx)).res u = (Resolved.of registry (readCtx ctx)).res t)
@@ -178,7 +178,7 @@ theorem kdBeforeKu_case {registry : GRuleRegistry Sig}
     (hkd : Constraint.conclusionAt (.KD t') i ∈ readCtx ctx ∨
       Constraint.factInState (.KD t') i ∈ readCtx ctx ∧
         nonTransparentHead registry D.transparent u = true) :
-    ∃ pre : Ctx Sig, checkReductionFromR registry refs D next ctx (.kdBeforeKu u i j) =
+    ∃ pre : Ctx Sig, checkReductionFromR registry D next ctx (.kdBeforeKu u i j) =
         some [next.case (pre ++ coerceAtSlot registry D.transparent u j) ctx] ∧
       (pre = [Constraint.ltIdx i j] ∨
         (Constraint.conclusionAt (.KD t') i ∈ readCtx ctx →
@@ -198,7 +198,7 @@ theorem kdBeforeKu_case {registry : GRuleRegistry Sig}
 /-- **An ordering whose case is the order is accepted, with progress**, where the leaf lacks
 the order: a recorded conclusion at `#i`, which the checker reads as the conclusion. -/
 theorem accept_kdBeforeKu_order {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {t u t' : Sig.GTermPattern} {i j : TimeMetaId} (hen : D.kdBeforeKu = true)
     (hoj : Constraint.observed (.KU t) j ∈ readCtx ctx)
     (hu : (Resolved.of registry (readCtx ctx)).res u = (Resolved.of registry (readCtx ctx)).res t)
@@ -209,8 +209,8 @@ theorem accept_kdBeforeKu_order {registry : GRuleRegistry Sig}
       Constraint.conclusionAt (.KD u) i ∉ readCtx ctx ∧
       Constraint.factInState (.KD u) i ∈ readCtx ctx))
     (hlt : Constraint.ltIdx i j ∉ readCtx ctx) :
-    ∃ m', searchAccept registry refs D next ctx (.kdBeforeKu u i j) = some m' := by
-  obtain ⟨pre, hX, hXo⟩ := kdBeforeKu_case (refs := refs) (next := next) hen hoj hu hut (.inl hc)
+    ∃ m', searchAccept registry D next ctx (.kdBeforeKu u i j) = some m' := by
+  obtain ⟨pre, hX, hXo⟩ := kdBeforeKu_case (next := next) hen hoj hu hut (.inl hc)
   obtain rfl : pre = [Constraint.ltIdx i j] := hXo.resolve_right fun h => hmis (h hc)
   exact accept_of_progress hX (List.forall_mem_singleton.mpr
     (progresses_case (List.mem_append_left _ (List.mem_singleton_self _)) rfl hlt))
@@ -218,7 +218,7 @@ theorem accept_kdBeforeKu_order {registry : GRuleRegistry Sig}
 /-- **An ordering of a term of a `coerce` is accepted, with progress**, where the leaf lacks the
 `coerce` at `#j` of the move's pattern. -/
 theorem accept_kdBeforeKu_coerce {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {t u t' : Sig.GTermPattern} {i j : TimeMetaId} (hen : D.kdBeforeKu = true)
     (hoj : Constraint.observed (.KU t) j ∈ readCtx ctx)
     (hu : (Resolved.of registry (readCtx ctx)).res u = (Resolved.of registry (readCtx ctx)).res t)
@@ -228,8 +228,8 @@ theorem accept_kdBeforeKu_coerce {registry : GRuleRegistry Sig}
       Constraint.factInState (.KD t') i ∈ readCtx ctx)
     (hnt : nonTransparentHead registry D.transparent u = true)
     (hnew : Constraint.node j (Node.ofSubst (AttackerRules.coerce Sig) fun _ => u) ∉ ctx) :
-    ∃ m', searchAccept registry refs D next ctx (.kdBeforeKu u i j) = some m' := by
-  obtain ⟨pre, hX, -⟩ := kdBeforeKu_case (refs := refs) (next := next) hen hoj hu hut
+    ∃ m', searchAccept registry D next ctx (.kdBeforeKu u i j) = some m' := by
+  obtain ⟨pre, hX, -⟩ := kdBeforeKu_case (next := next) hen hoj hu hut
     (hkd.imp_right fun h => ⟨h, hnt⟩)
   have hcoerce : coerceAtSlot registry D.transparent u j =
       [.node j (Node.ofSubst (AttackerRules.coerce Sig) fun _ => u)] := by
@@ -267,10 +267,9 @@ slots, which the leaf lacks (`accept_kdBeforeKu_order`), or the `coerce` at the 
 where one of them is missing, under the conclusion's own pattern where the recorded facts would
 lead the checker to the `coerce` alone instead of the order (`OrderMisread`). -/
 theorem accept_of_kdBeforeKuMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {next : Supply} {m : Reduction Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig}
     (h : m ∈ kdBeforeKuMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx))) :
-    ∃ m', searchAccept registry refs D next ctx m = some m' := by
+    ∃ m', searchAccept registry D next ctx m = some m' := by
   -- the resolution the moves read leaves a resolved pattern alone
   have hidem : ∀ p, (Resolved.of registry (readCtx ctx)).res
       ((Resolved.of registry (readCtx ctx)).res p) = (Resolved.of registry (readCtx ctx)).res p :=

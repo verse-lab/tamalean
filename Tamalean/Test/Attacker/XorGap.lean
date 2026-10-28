@@ -26,7 +26,7 @@ default attacker now has Tamarin's `d_xor` (`AttackerRules.kdTheoryRule` at `xor
 position 0: `[KD x, KU y] --> [KD x ⊕ y]`, normalized), so `KD(<~s,~t>)` is derivable
 and the attack goes through.
 
-**`certify` found it** with the model's source as source refinements: the search failed on
+**`certify` found it** with the model's source in its former fact form: the search failed on
 `secret_s`, a trace was built from one of its open leaves, and the kernel checked that the trace
 is one of the model and violates the lemma.  The eleven steps:
 
@@ -171,7 +171,7 @@ def secret_s : Prop :=
 
 /-! ## The attack, expected back
 
-At Tamarin's verdict `certify` finds the attack, with the model's source as source refinements;
+At Tamarin's verdict `certify` found the attack, with the model's source in its former fact form;
 over its graph source (above), as every tactic reads sources now, it does not: the search runs out
 of fuel on a `KU` of an xor sum that grows by one output of `R` each round (the `KU`'s origin, a
 `coerce` whose chain from the output ends with `d_xor_0`, and the equation that step leaves,

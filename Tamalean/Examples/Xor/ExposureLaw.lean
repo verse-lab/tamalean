@@ -75,7 +75,7 @@ def graphSources : List (GraphSource protocolSig) :=
 
 open Tamalean.Core.Refutation.Checker in
 /-- The graph sources over every trace, which `certify_all_traces` reads. -/
-instance : DefaultGraphSources registry := ⟨graphSources, []⟩
+instance : DefaultGraphSources registry := ⟨graphSources⟩
 
 open Tamalean.Core.Refutation.Checker in
 /-- **The graph sources' certificate**: the analysis is an invariant of the model's rules, and
@@ -98,7 +98,7 @@ def graphSourcesUnderCriteria : List (GraphSource protocolSig) :=
     (ownOutputGraphCasesKU registry axioms (Tamalean.Theories.Xor.cancelMoves Fun.xor))]
 
 open Tamalean.Core.Refutation.Checker in
-instance : DefaultGraphSourcesUnderCriteria registry := ⟨graphSourcesUnderCriteria, []⟩
+instance : DefaultGraphSourcesUnderCriteria registry := ⟨graphSourcesUnderCriteria⟩
 
 /-- **The model's criteria have normal construction**, for the theory's symbols. -/
 theorem normalConstruction_of_nonRedundant (dt : GDetailedTrace protocolSig)

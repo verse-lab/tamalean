@@ -115,7 +115,7 @@ private def stored : Ctx S :=
 #guard (provenanceMoves registry D stored).map moveKey ==
   ["solvePremise #1 0", "solvePremise #3 0"]
 #guard (provenanceMoves registry D stored).all fun r =>
-  (searchAccept registry [] D (Supply.ofCtx stored) stored r).isSome
+  (searchAccept registry D (Supply.ofCtx stored) stored r).isSome
 
 /-- The path's bookkeeping, as the search has it when it has chased the two premises and the
 received message once. -/
@@ -128,15 +128,15 @@ private def movesFrom : Nat → Ctx S → Memo S → List String × Bool
   | 0, ctx, _ => ([], leafCloses registry ctx)
   | n + 1, ctx, memo =>
       if leafCloses registry ctx then ([], true) else
-      match acceptedMoves registry [] D ctx memo with
+      match acceptedMoves registry D ctx memo with
       | (r, [c]) :: _ =>
-          let rest := movesFrom n c.2 (memo.update registry [] D ctx r)
+          let rest := movesFrom n c.2 (memo.update registry D ctx r)
           (reductionTag r :: rest.1, rest.2)
       | _ => ([], false)
 
 -- where the path has chased the facts, the search's moves are the solutions of the premises, of
 -- its last tier
-#guard (acceptedMoves registry [] D stored chased).map (moveKey ·.1) ==
+#guard (acceptedMoves registry D stored chased).map (moveKey ·.1) ==
   (supplyMoves registry stored).map moveKey
 
 -- the search solves `Send`'s premise and the new `Move` step's, which adds a `Store` step with
@@ -177,9 +177,9 @@ private def movesFrom : Nat → Ctx S → Memo S → List String × Bool
   | 0, ctx, _ => ([], leafCloses registry ctx)
   | n + 1, ctx, memo =>
       if leafCloses registry ctx then ([], true) else
-      match acceptedMoves registry [] D ctx memo with
+      match acceptedMoves registry D ctx memo with
       | (r, [c]) :: _ =>
-          let rest := movesFrom n c.2 (memo.update registry [] D ctx r)
+          let rest := movesFrom n c.2 (memo.update registry D ctx r)
           (reductionTag r :: rest.1, rest.2)
       | _ => ([], false)
 
@@ -196,12 +196,11 @@ namespace Proofs
 /-- How many leaves of the search with `fuel` from `ctx` fail the check with a `KD` of a message
 variable and have no move. -/
 def stuckKD {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat)
-    (ctx : Ctx Sig) : Nat :=
-  match synthPlanE registry refs D fuel ctx with
+    (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Nat :=
+  match synthPlanE registry D fuel ctx with
   | .ok _ => 0
   | .error leaves => (leaves.filter fun l => !l.fuelOut &&
-      match SolvedForm.leafFailure registry refs D [] l with
+      match SolvedForm.leafFailure registry D [] l with
       | .ok (some (.normalForm (.kdOfVariable ..))) => true
       | _ => false).length
 
@@ -220,9 +219,8 @@ elab "stuck_kd_leaves " fuel:num : tactic => do
   let g ← getMainGoal
   g.withContext do
     let (_, registry, _, ctx) ← parseInteractiveGoal g
-    let refs ← noRefs registry
     throwError m!"{← evalNat (← mkAppM ``stuckKD
-      #[registry, refs, ← searchCriteria, mkNatLit fuel.getNat, ctx])}"
+      #[registry, ← searchCriteria, mkNatLit fuel.getNat, ctx])}"
 
 namespace S
 open StoreEcho

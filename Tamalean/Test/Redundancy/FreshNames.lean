@@ -179,7 +179,7 @@ side conditions, its action and its premises exploited: a `coerce` of `KD(h('c')
 name that is `h('c')`, which is no constant), or `ku_h` from `KU('c')`, logged before it.
 `gen_fresh` is no case: the `fr` node of its premise `Fr(h('c'))` sorts `h('c')` fresh, and the
 pruning closes it. -/
-example : checkReductionPruned registry [] goalCtx (.solveAction ⟨0⟩ (.KU hcPat)) =
+example : checkReductionPruned registry goalCtx (.solveAction ⟨0⟩ (.KU hcPat)) =
     some [
       [.node ⟨0⟩ (Node.ofSubst (AttackerRules.coerce S) fun _ => hcPat),
         .observed (.KU hcPat) ⟨0⟩] ++ goalCtx,
@@ -192,17 +192,17 @@ example : checkReductionPruned registry [] goalCtx (.solveAction ⟨0⟩ (.KU hc
 /-- The case of `pub` is not pruned, and the closer of sorts closes it: it reads the public name
 and its equation with a hash. -/
 example : sortedClash registry pubCase.expand = true ∧
-    checkPlan registry [] pubCase (.close .contra) = true := by decide
+    checkPlan registry pubCase (.close .contra) = true := by decide
 
 /-- The `coerce` branch, `KD(h('c'))` in the state before it. -/
 private def coerceCtx : Ctx S :=
   [.node ⟨0⟩ ⟨AttackerRules.coerce S, [hcPat]⟩, .observed (.KU hcPat) ⟨0⟩] ++ goalCtx
 
 /-- Over every trace no closer of the search closes it… -/
-example : checkPlan registry [] coerceCtx (.close .contra) = false := by decide
+example : checkPlan registry coerceCtx (.close .contra) = false := by decide
 
 /-- …over non-redundant traces `kdFresh` does. -/
-example : checkPlanR registry [] criteria.checkerData coerceCtx (.close .contra) = true := by
+example : checkPlanR registry criteria.checkerData coerceCtx (.close .contra) = true := by
   decide
 
 example : (criteria.patterns.filter fun p => p.check coerceCtx).map (·.name) = ["kdFresh"] := by
@@ -213,7 +213,7 @@ example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
-  checkLeafPlan_sound registry [] criteria (fun _ h => nomatch h) hv hn
+  checkLeafPlan_sound registry criteria hv hn
     (.leaf (.closer (.pattern 1))) coerceCtx [] (by decide) (by simp)
 
 /-! ## Terms that are not ground
@@ -229,18 +229,18 @@ private def hx : S.GTermPattern := .func .h [.metaVar ⟨0⟩]
 /-- `KD(h(?0))` in a state: `?0` may stand for a fresh name, so nothing closes it… -/
 private def kdOpenCtx : Ctx S := [.factInState (.KD hx) ⟨0⟩]
 
-example : checkPlanR registry [] criteria.checkerData kdOpenCtx (.close .contra) = false := by
+example : checkPlanR registry criteria.checkerData kdOpenCtx (.close .contra) = false := by
   decide
 
 /-- …nor when `?0` is fresh-sorted: then every instance has a fresh name… -/
-example : checkPlanR registry [] criteria.checkerData
+example : checkPlanR registry criteria.checkerData
     (.termCondition (.isFresh (.metaVar ⟨0⟩)) :: kdOpenCtx) (.close .contra) = false := by
   decide
 
 /-- …and `kdFresh` closes it when `?0` is public-sorted: `KD(h($A))`. -/
 private def kdPublicCtx : Ctx S := .termCondition (.isConst (.metaVar ⟨0⟩)) :: kdOpenCtx
 
-example : checkPlanR registry [] criteria.checkerData kdPublicCtx (.close .contra) = true := by
+example : checkPlanR registry criteria.checkerData kdPublicCtx (.close .contra) = true := by
   decide
 
 example : (criteria.patterns.filter fun p => p.check kdPublicCtx).map (·.name) = ["kdFresh"] := by
@@ -250,39 +250,39 @@ example : (criteria.patterns.filter fun p => p.check kdPublicCtx).map (·.name) 
 rename it to a public-sorted variable, `?1`… -/
 private def kdDefCtx : Ctx S := Constraint.eqTerm (.metaVar ⟨0⟩) (c.toPattern) :: kdOpenCtx
 
-example : checkPlanR registry [] criteria.checkerData kdDefCtx (.close .contra) = true := by
+example : checkPlanR registry criteria.checkerData kdDefCtx (.close .contra) = true := by
   decide
 
-example : checkPlanR registry [] criteria.checkerData
+example : checkPlanR registry criteria.checkerData
     ([Constraint.eqTerm (.metaVar ⟨0⟩) (.metaVar ⟨1⟩), .termCondition (.isConst (.metaVar ⟨1⟩))]
       ++ kdOpenCtx) (.close .contra) = true := by
   decide
 
 /-- …and not when they give it one with an unsorted variable, `h(?1)`, or with a fresh name. -/
-example : checkPlanR registry [] criteria.checkerData
+example : checkPlanR registry criteria.checkerData
     (Constraint.eqTerm (.metaVar ⟨0⟩) (.func .h [.metaVar ⟨1⟩]) :: kdOpenCtx)
     (.close .contra) = false := by
   decide
 
-example : checkPlanR registry [] criteria.checkerData
+example : checkPlanR registry criteria.checkerData
     (Constraint.eqTerm (.metaVar ⟨0⟩) (.fresh 0) :: kdOpenCtx)
     (.close .contra) = false := by
   decide
 
 /-- A variable the context defines as a term without a fresh name: `KD(?0)` with `?0 = h('c')`. -/
-example : checkPlanR registry [] criteria.checkerData
+example : checkPlanR registry criteria.checkerData
     [Constraint.eqTerm (.metaVar ⟨0⟩) hcPat, .factInState (.KD (.metaVar ⟨0⟩)) ⟨0⟩]
     (.close .contra) = true := by
   decide
 
 theorem kdPublicCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt kdPublicCtx :=
-  checkLeafPlan_sound registry [] criteria (fun _ h => nomatch h) hv hn
+  checkLeafPlan_sound registry criteria hv hn
     (.leaf (.closer (.pattern 1))) kdPublicCtx [] (by decide) (by simp)
 
 theorem kdDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt kdDefCtx :=
-  checkLeafPlan_sound registry [] criteria (fun _ h => nomatch h) hv hn
+  checkLeafPlan_sound registry criteria hv hn
     (.leaf (.closer (.pattern 1))) kdDefCtx [] (by decide) (by simp)
 
 /-! ## A lemma on `KU`, in Tamarin's reading -/

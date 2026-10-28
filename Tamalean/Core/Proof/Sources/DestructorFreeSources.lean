@@ -1,6 +1,8 @@
 import Tamalean.Core.Proof.Matching.MatchDom
 import Tamalean.Core.Normalized.DestructorFreeSound
-import Tamalean.Engine.Proof.Sources.SourceSets
+import Tamalean.Engine.Proof.Matching.CertCheck
+import Tamalean.Engine.Proof.Constraints.Constraint
+import Tamalean.Engine.Proof.Matching.MatchSound
 import Tamalean.Engine.Normalized.FormulaInst
 import Tamalean.Engine.Proof.Checker.Substitute
 import Tamalean.Engine.Proof.Checker.Normalize

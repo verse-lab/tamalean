@@ -37,20 +37,20 @@ private def formulaA : NNFFormula protocolSig := .atom true atomA
 private def formulaB : NNFFormula protocolSig := .atom true atomB
 private def notFormulaA : NNFFormula protocolSig := .atom false atomA
 
-example : checkPlan registry []
+example : checkPlan registry
     [.formula formulaA, .formula notFormulaA] (.close .contra) = true := by
   rfl
 
-example : checkPlan registry []
+example : checkPlan registry
     [.observed runningQ ⟨0⟩, .formula notFormulaA] (.close .contra) = true := by
   rfl
 
-example : checkPlan registry []
+example : checkPlan registry
     [.formula (.and formulaA formulaB), .formula notFormulaA]
     (.reduce (.decomposeFormula (.and formulaA formulaB)) []) = true := by
   rfl
 
-example : checkPlan registry []
+example : checkPlan registry
     [.formula (.or formulaA formulaB), .formula notFormulaA,
       .formula (.atom false atomB)]
     (.reduce (.decomposeFormula (.or formulaA formulaB)) []) = true := by
@@ -59,59 +59,6 @@ example : checkPlan registry []
 example :
     (TraceFormula.neg (.or (.action runningQ ⟨0⟩) (.action freshC ⟨1⟩))).toNNF true =
       NNFFormula.and (.atom false atomA) (.atom false atomB) := by rfl
-
-/-!
-## Source-refinement schema matching
-
-This deliberately uses the conservative source set for each instance; the point
-of the examples is applicability. One schema `KU(?0)` resolves queries with a
-renamed meta and with a structured term, while a `KD` query correctly falls back.
--/
-
-private def reversedSources {F : GFactPattern protocolSig}
-    (sources : Sources registry F) : Sources registry F where
-  rules := sources.rules.reverse
-
-private theorem reversedSources_sound {F : GFactPattern protocolSig}
-    {sources : Sources registry F} (h : sources.Sound) : (reversedSources sources).Sound where
-  subset := fun _ hr => h.subset (by simpa [reversedSources] using hr)
-  complete := by
-    intro dt htr k hk qv hproduces
-    simpa [reversedSources] using h.complete htr hk hproduces
-  refined := fun _ hr => nomatch hr
-
-private def anyKUSources : SourceRefinement registry where
-  pattern := .KU (mv 0)
-  sourcesFor := fun σ =>
-    reversedSources (registry.rawSources (.KU ((mv 0).subst σ.toSubst)))
-
-private instance : CertifiedSources [anyKUSources] := ⟨by
-  simp only [List.mem_singleton, forall_eq]
-  exact fun _ => reversedSources_sound (registry.rawSources_sound _)⟩
-
-example : (anyKUSources.resolve? (.KU (mv 17))).isSome = true := by
-  rfl
-
-example :
-    (anyKUSources.resolve? (.KU (pairP (mv 4) (constP "tag")))).isSome = true := by
-  rfl
-
-example : (anyKUSources.resolve? (.KD (mv 17))).isNone = true := by
-  rfl
-
-example :
-    (registry.resolveSources [anyKUSources] (.KU (mv 17))).rules =
-      (registry.rawSources (.KU (mv 17))).rules.reverse := by
-  rfl
-
-example :
-    (registry.resolveSources [anyKUSources] (.KD (mv 17))).rules =
-      (registry.rawSources (.KD (mv 17))).rules := by
-  rfl
-
-example (F : GFactPattern protocolSig) :
-    (registry.resolveSources [] F).rules = (registry.rawSources F).rules := by
-  rfl
 
 theorem running_implies_fresh_check_with_sources :
     tamarinProperty

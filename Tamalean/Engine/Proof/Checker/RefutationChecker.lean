@@ -64,7 +64,7 @@ no reduction scans the context for the next free name: one that needs a new slot
 takes it from the supply (`next.slot`, `next.term`).  Each of its cases is a context with its
 supply.  A case that adds constraints (`Supply.case`) has the supply raised above the names of
 what it adds, whether the reduction took them from the supply or its plan named them
-(`instantiate`'s bindings, a source refinement's cases).  So the supply only grows down a plan,
+(`instantiate`'s bindings, a source's cases).  So the supply only grows down a plan,
 and a name that leaves the context (`solveFor` drops the equation it solves) is not taken again.
 `checkReductionFrom` is the dispatch with a supply, which a plan threads from its root
 (`checkLeafPlanFrom`); `checkReduction` is one reduction on a context by itself, from its
@@ -597,10 +597,9 @@ def checkConsumerCollideReduction (registry : GRuleRegistry Sig) [E : RegistryEv
 The arms that need a fact about the registry's rules read it from the registry's evidence `E`
 (`RegistryEvidence`), which a model decides once: the uniqueness of fresh names (`freshUnique`,
 `chainUnique`, `consumerCollide`), where a `KD` premise comes from (`solvePremise`), and the
-exploitation of a new node's premises (`withExploit`).  No arm reads the source refinements
-`_refs`. -/
+exploitation of a new node's premises (`withExploit`). -/
 def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    (_refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig) :
+    (next : Supply) (ctx : Ctx Sig) :
     Reduction Sig → Option (List (Supply × Ctx Sig))
   | .freshUnique nPat => checkFreshUniqueReduction registry next ctx nPat
   | .splitEq a b => checkSplitEqReduction next ctx a b
@@ -646,9 +645,9 @@ def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
 (`Supply.ofCtx`), the cases without their supplies.  What a step tactic and a test check; a plan
 carries the supply down from its root (`checkLeafPlanFrom`). -/
 def checkReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (r : Reduction Sig) :
+    (ctx : Ctx Sig) (r : Reduction Sig) :
     Option (List (Ctx Sig)) :=
-  (checkReductionFrom registry refs (Supply.ofCtx ctx) ctx r).map caseCtxs
+  (checkReductionFrom registry (Supply.ofCtx ctx) ctx r).map caseCtxs
 
 /-- A message-universal negative action can refute an observed action when the
 negative pattern uses no term meta other than its bound message variable and
@@ -917,9 +916,8 @@ def checkCloserT (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Closer → Boo
 syntactic contra closer already discharges, on its expansion (`Ctx.expand`), needs no sub-plan —
 the checker infers it.  This is the branch list `checkPlanFrom` pairs sub-plans against. -/
 def checkReductionPrunedFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig)
-    (r : Reduction Sig) : Option (List (Supply × Ctx Sig)) :=
-  (checkReductionFrom registry refs next ctx r).map
+    (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Supply × Ctx Sig)) :=
+  (checkReductionFrom registry next ctx r).map
     (·.filter (fun br =>
       !checkCloserF registry.theory.freshSafe br.2.expand .contra
         registry.theory.constructorStructural))
@@ -927,9 +925,9 @@ def checkReductionPrunedFrom (registry : GRuleRegistry Sig) [RegistryEvidence re
 /-- `checkReduction` with the trivially-contradictory branches removed, for a context by itself:
 the contexts of `checkReductionPrunedFrom`'s cases, from the context's ceilings. -/
 def checkReductionPruned (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (r : Reduction Sig) :
+    (ctx : Ctx Sig) (r : Reduction Sig) :
     Option (List (Ctx Sig)) :=
-  (checkReduction registry refs ctx r).map
+  (checkReduction registry ctx r).map
     (·.filter (fun br =>
       !checkCloserF registry.theory.freshSafe br.expand .contra
         registry.theory.constructorStructural))
@@ -944,33 +942,30 @@ function, which recurses on `cases` directly (so each sub-`plan` is a subterm).
 -/
 
 mutual
-/-- The structural plan checker (see the note above), with the supply `next` of the context.
-`refs` supplies optional source-refinement schemas; an empty list uses conservative raw
-sources. -/
+/-- The structural plan checker (see the note above), with the supply `next` of the context. -/
 def checkPlanFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig) : Plan Sig → Bool
+    (next : Supply) (ctx : Ctx Sig) : Plan Sig → Bool
   | .close c => checkCloserT registry ctx.expand c
   | .reduce r cases =>
-      match checkReductionPrunedFrom registry refs next ctx r with
+      match checkReductionPrunedFrom registry next ctx r with
       | none => false
       | some ctxs =>
-          ctxs.length == cases.length && checkPlanListFrom registry refs ctxs cases
+          ctxs.length == cases.length && checkPlanListFrom registry ctxs cases
 /-- Companion of `checkPlanFrom`: zip the per-case contexts `ctxs`, with their supplies, against
 the sub-plans `cases` (recursing structurally on `cases`) and check each pair. -/
-def checkPlanListFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) :
+def checkPlanListFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry] :
     List (Supply × Ctx Sig) → List (Plan Sig) → Bool
   | _, [] => true
   | [], _ :: _ => false
   | c :: ctxs, plan :: plans =>
-      checkPlanFrom registry refs c.1 c.2 plan && checkPlanListFrom registry refs ctxs plans
+      checkPlanFrom registry c.1 c.2 plan && checkPlanListFrom registry ctxs plans
 end
 
 /-- The structural plan checker on a context by itself: `checkPlanFrom`, from the context's
 ceilings. -/
 def checkPlan (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (plan : Plan Sig) : Bool :=
-  checkPlanFrom registry refs (Supply.ofCtx ctx) ctx plan
+    (ctx : Ctx Sig) (plan : Plan Sig) : Bool :=
+  checkPlanFrom registry (Supply.ofCtx ctx) ctx plan
 
 /-- Decode the slot chosen by the `observed A ·` scan: it comes from an
 `observed A slot ∈ ctx`. -/

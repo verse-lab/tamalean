@@ -23,8 +23,8 @@ context does not have yet are added in front of it, with the supply raised above
 (`SourceEntry.caseAt`), as a case of a reduction is.  The entry gives its cases
 (`SourceEntry.casesAt?`) where the goal occurs in the context, the use is below the context's
 supply, the renaming is safe for every case, and the entry's guard holds
-(`SourceEntry.appliesAt`); elsewhere it declines with `none`, as a source refinement does
-(`RefinedSources.alternatives`).  The goal of a fresh name has `isFresh ?0`, which the using
+(`SourceEntry.appliesAt`); elsewhere it declines with `none`, as a graph source does
+(`GraphSource.cases`).  The goal of a fresh name has `isFresh ?0`, which the using
 context has as a sort condition: the side condition of the `fr` node that every step taking `Fr`
 of the name brings with it (`withExploit`), so that a case can leave it out (`Constraint.foundIn`).
 

@@ -1146,10 +1146,10 @@ destructor, for a reduction whose data apply none, over a structural carrier wit
 variants and without a group. -/
 theorem checkReductionFrom_tied (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (refs : List (SourceRefinement registry)) {next : Supply}
+    (hg : registry.theory.groups = []) {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx)
     (hctx : ConsumptionsTied ctx) (hr : r.dataConstructorOnly = true)
-    (h : checkReductionFrom registry refs next ctx r = some cases) : CasesTied cases := by
+    (h : checkReductionFrom registry next ctx r = some cases) : CasesTied cases := by
   cases r with
   | substitute x t => exact substitute_tied registry hctx h
   | solveFor l r x t =>
@@ -1196,11 +1196,11 @@ theorem checkReductionFrom_tied (registry : GRuleRegistry Sig) [RegistryEvidence
 conditions of `checkReductionFrom_tied`, where the source table's leaves keep it. -/
 theorem checkReductionFromR_tied (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (refs : List (SourceRefinement registry))
+    (hg : registry.theory.groups = [])
     (D : CriteriaData Sig) (ht : TableTied D.table) {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx)
     (hctx : ConsumptionsTied ctx) (hr : r.dataConstructorOnly = true)
-    (h : checkReductionFromR registry refs D next ctx r = some cases) : CasesTied cases := by
+    (h : checkReductionFromR registry D next ctx r = some cases) : CasesTied cases := by
   cases r with
   | kuImplicit t j =>
       simp only [checkReductionFromR] at h
@@ -1228,7 +1228,7 @@ theorem checkReductionFromR_tied (registry : GRuleRegistry Sig) [RegistryEvidenc
           exact (tableSolveActionCases?_tied registry ht hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_tied registry hT hv hg refs hnd hctx hr h
+      exact checkReductionFrom_tied registry hT hv hg hnd hctx hr h
 
 /-! ## The contexts the checker reaches -/
 
@@ -1247,18 +1247,17 @@ context the checker reaches applies a destructor (`Reached.noDestructor`) and th
 leaves keep it.  It holds for any sources and criteria data: a source case records no premise
 loosely. -/
 theorem Reached.consumptionsTied {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (hseed : ConsumptionsTied ctx₀) (hD : GraphTable D table)
     (ht : TableTied table)
-    (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
-    (h : Reached registry refs D ctx₀ ctx) : ConsumptionsTied ctx := by
+    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
+    (h : Reached registry D ctx₀ ctx) : ConsumptionsTied ctx := by
   induction h with
   | seed => exact hseed
   | step hr hd _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
-      exact checkReductionFromR_tied registry hT hv hg refs
+      exact checkReductionFromR_tied registry hT hv hg
         (D.withTable table) ht (hnd _ hr) ih hd hcs _ hc
 
 end Tamalean.Core.Refutation.Search

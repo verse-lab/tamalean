@@ -31,10 +31,10 @@ variable {Sig : GProtocolSignature}
 a leaf the leaf test leaves open, from a supply that bounds it: the solution of a premise position
 of a node (`accept_solvePremise`, at the first node of its slot, `headPosition_of_leafCloses`). -/
 theorem accept_of_provenanceMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {ctx : Ctx Sig}
     {next : Supply} {r : Reduction Sig} (hD : GraphTable D table) (hb : next.Bounds ctx)
     (hcl : leafCloses registry ctx = false) (h : r ∈ provenanceMoves registry D ctx) :
-    ∃ m, searchAccept registry refs D next ctx r = some m := by
+    ∃ m, searchAccept registry D next ctx r = some m := by
   obtain ⟨s, l, P, hp, rfl⟩ := mem_provenanceMoves h
   exact accept_solvePremise hD hb (headPosition_of_leafCloses hcl hp)
 
@@ -42,13 +42,13 @@ theorem accept_of_provenanceMoves {registry : GRuleRegistry Sig}
 move**: it accepts the move (`accept_of_provenanceMoves`), which its last tier proposes after
 every other move (`acceptedMoves_ne_nil_of_provenanceMoves`). -/
 theorem acceptedMoves_ne_nil_of_provenanceMoves_ne_nil {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (hD : GraphTable D table) (hb : next.Bounds ctx)
     (hcl : leafCloses registry ctx = false) (h : provenanceMoves registry D ctx ≠ []) :
-    acceptedMoves registry refs D ctx memo next ≠ [] := by
+    acceptedMoves registry D ctx memo next ≠ [] := by
   obtain ⟨r, rs, hrs⟩ := List.exists_cons_of_ne_nil h
   have hr : r ∈ provenanceMoves registry D ctx := hrs ▸ List.mem_cons_self
-  obtain ⟨m, hm⟩ := accept_of_provenanceMoves (refs := refs) hD hb hcl hr
+  obtain ⟨m, hm⟩ := accept_of_provenanceMoves hD hb hcl hr
   exact acceptedMoves_ne_nil_of_provenanceMoves hr hm
 
 end Tamalean.Core.Refutation.Search

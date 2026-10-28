@@ -214,8 +214,7 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
     hints := .abbrev, safety := .safe })
   let entry := mkConst name
   -- the plan checker's verdict, on the literal goal, plan and leaves: the kernel evaluates it
-  let refs := mkApp (mkConst ``List.nil [0]) (← mkAppM ``SourceRefinement #[T.registry])
-  let lhs := mkAppN (mkConst ``checkLeafPlan) #[sig, T.registry, T.A.E, refs, T.A.D, goalE, planE]
+  let lhs := mkAppN (mkConst ``checkLeafPlan) #[sig, T.registry, T.A.E, T.A.D, goalE, planE]
   let rhs := mkApp2 (mkConst ``Option.some [0]) (mkApp (mkConst ``List [0]) ctxTy)
     (listE ctxTy (leaves.toList.map (·.1)))
   let checks := suffixed "_checks"
@@ -232,7 +231,7 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
   -- the certificate
   let certName := `Tamalean.Core.Refutation.Checker.SourceEntry.CheckedOn
   let partial_ := mkAppN (mkConst (certName ++ `mk))
-    #[sig, T.registry, T.A.E, refs, T.A.D, T.NR, entry, mkConst checks]
+    #[sig, T.registry, T.A.E, T.A.D, T.NR, entry, mkConst checks]
   let .forallE _ closedTy _ _ ← whnf (← inferType partial_)
     | throwError "source_table: unexpected type of `SourceEntry.CheckedOn.mk`"
   let closedPf ← forallBoundedTelescope closedTy (some 5) fun xs _ => do
@@ -246,7 +245,7 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
     mkLambdaFVars xs (mkApp2 all l hl)
   addDecl (.thmDecl {
     name := suffixed "_checked", levelParams := []
-    type := mkAppN (mkConst certName) #[sig, T.registry, T.A.E, refs, T.A.D, T.NR, entry]
+    type := mkAppN (mkConst certName) #[sig, T.registry, T.A.E, T.A.D, T.NR, entry]
     value := mkApp partial_ closedPf })
   return { text := d.text, nodes := d.nodes
            cases := (leaves.filter (!·.2)).size - opened.size
@@ -327,11 +326,10 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
     addAndCompile (.defnDecl {
       name, levelParams := [], type := mkApp (mkConst ``List [0]) entryTy
       value := listE entryTy entries.toList, hints := .abbrev, safety := .safe })
-    let refs := mkApp (mkConst ``List.nil [0]) (← mkAppM ``SourceRefinement #[registry])
     let P ← withLocalDeclD `e entryTy fun e => do
       mkLambdaFVars #[e]
         (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.SourceEntry.CheckedOn)
-          #[sig, registry, A.E, refs, A.D, NR, e])
+          #[sig, registry, A.E, A.D, NR, e])
     let all ← mkMemForallOf entryTy P entries
       (kept.map fun k => mkConst (name ++ Name.mkSimple s!"entry{k}_checked"))
     addDecl (.thmDecl {

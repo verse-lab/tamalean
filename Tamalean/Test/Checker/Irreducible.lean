@@ -114,7 +114,7 @@ def openCtx : Ctx protocolSig := [eq (expP (mv 0) (mv 1)) (mv 2)]
 base is `DH-neutral`; the base is the irreducible `exp(?3, ?4)` and the tower collapses to `?3`,
 or is the irreducible `exp(?3, ?6)` with `?6 = ?4·?1`; or `exp(?0, ?1)` is irreducible. -/
 example :
-    checkReduction registry [] openCtx (.variants (expP (mv 0) (mv 1)) (mv 2)) = some
+    checkReduction registry openCtx (.variants (expP (mv 0) (mv 1)) (mv 2)) = some
       [ [eq (mv 1) oneP, eq (mv 0) (mv 2)] ++ openCtx,
         [eq (mv 0) neutralP, eq neutralP (mv 2)] ++ openCtx,
         [eq (mv 0) (expP (mv 3) (mv 4)), eq (multP (mv 4) (mv 1)) oneP,
@@ -126,33 +126,33 @@ example :
 
 /-- The equation may be recorded the other way round. -/
 example :
-    (checkReduction registry [] [eq (mv 2) (expP (mv 0) (mv 1))]
+    (checkReduction registry [eq (mv 2) (expP (mv 0) (mv 1))]
       (.variants (expP (mv 0) (mv 1)) (mv 2))).map (·.length) = some 5 := by decide
 
 /-- **The sorts leave cases out.**  A fresh exponent is not `one`: four cases.  (The case's
 argument pattern `one` has a head, which a fresh name never has: `variantPruned`.) -/
 example :
-    (checkReduction registry [] (isFresh 1 :: openCtx)
+    (checkReduction registry (isFresh 1 :: openCtx)
       (.variants (expP (mv 0) (mv 1)) (mv 2))).map (·.length) = some 4 := by decide
 
 /-- A public name as the base is neither `DH-neutral` nor an exponentiation: two cases, the
 exponent `one` and irreducible. -/
 example :
-    checkReduction registry [] [eq (expP g (mv 1)) (mv 2)] (.variants (expP g (mv 1)) (mv 2))
+    checkReduction registry [eq (expP g (mv 1)) (mv 2)] (.variants (expP g (mv 1)) (mv 2))
       = some
         [ [eq (mv 1) oneP, eq g (mv 2)] ++ [eq (expP g (mv 1)) (mv 2)],
           [.irreducible (expP g (mv 1))] ++ [eq (expP g (mv 1)) (mv 2)] ] := by decide
 
 /-- An exponentiation of two atoms is irreducible: one case. -/
 example :
-    checkReduction registry [] [isFresh 1, eq (expP g (mv 1)) (mv 2)]
+    checkReduction registry [isFresh 1, eq (expP g (mv 1)) (mv 2)]
       (.variants (expP g (mv 1)) (mv 2))
       = some [[.irreducible (expP g (mv 1)), isFresh 1, eq (expP g (mv 1)) (mv 2)]] := by decide
 
 /-- **An argument that need not evaluate to a normal form is named**: the product `?1·?2` as
 the exponent becomes `?5` in the last case, with its equation. -/
 example :
-    ((checkReduction registry [] [eq (expP g (multP (mv 1) (mv 2))) (mv 3)]
+    ((checkReduction registry [eq (expP g (multP (mv 1) (mv 2))) (mv 3)]
       (.variants (expP g (multP (mv 1) (mv 2))) (mv 3))).map (·.getLast?))
       = some (some [eq (multP (mv 1) (mv 2)) (mv 5), .irreducible (expP g (mv 5)),
           eq (expP g (mv 5)) (mv 3), eq (expP g (multP (mv 1) (mv 2))) (mv 3)]) := by decide
@@ -160,22 +160,22 @@ example :
 /-- **The side is read after the context's definitions**: `?0 = ?2` with `?0` defined as
 `exp('g', ?1)`. -/
 example :
-    (checkReduction registry [] [eq (mv 0) (mv 2), eq (mv 0) (expP g (mv 1))]
+    (checkReduction registry [eq (mv 0) (mv 2), eq (mv 0) (expP g (mv 1))]
       (.variants (mv 0) (mv 2))).map (·.length) = some 2 := by decide
 
 /-- Rejected: the equation is not the context's. -/
 example :
-    checkReduction registry [] openCtx (.variants (expP (mv 0) (mv 1)) (mv 3)) = none := by
+    checkReduction registry openCtx (.variants (expP (mv 0) (mv 1)) (mv 3)) = none := by
   decide
 
 /-- Rejected: the side is no exponentiation. -/
 example :
-    checkReduction registry [] [eq (pairP (mv 0) (mv 1)) (mv 2)]
+    checkReduction registry [eq (pairP (mv 0) (mv 1)) (mv 2)]
       (.variants (pairP (mv 0) (mv 1)) (mv 2)) = none := by decide
 
 /-- Rejected under a carrier with no table of variants (MinimalPSK's). -/
 example :
-    checkReduction Tamalean.Examples.Minimal.MinimalPSK.registry []
+    checkReduction Tamalean.Examples.Minimal.MinimalPSK.registry
       [Constraint.eqTerm (Tamalean.Examples.Minimal.Pattern.mv 0)
         (Tamalean.Examples.Minimal.Pattern.mv 1)]
       (.variants (Tamalean.Examples.Minimal.Pattern.mv 0)
@@ -192,7 +192,7 @@ def knownCtx : Ctx protocolSig := [.factInState (.KU (expP (mv 0) (mv 1))) ⟨0�
 
 /-- **The five cases**, each with the equation of its result with the application. -/
 example :
-    checkReduction registry [] knownCtx (.variants (expP (mv 0) (mv 1)) (expP (mv 0) (mv 1))) = some
+    checkReduction registry knownCtx (.variants (expP (mv 0) (mv 1)) (expP (mv 0) (mv 1))) = some
       [ [eq (mv 1) oneP, eq (mv 0) (expP (mv 0) (mv 1))] ++ knownCtx,
         [eq (mv 0) neutralP, eq neutralP (expP (mv 0) (mv 1))] ++ knownCtx,
         [eq (mv 0) (expP (mv 2) (mv 3)), eq (multP (mv 3) (mv 1)) oneP,
@@ -205,7 +205,7 @@ example :
 /-- **One case where the sorts leave one**: `'g'^?1` with `?1` a fresh name is irreducible, and
 the split says nothing more. -/
 example :
-    checkReduction registry [] [isFresh 1, .factInState (.KU (expP g (mv 1))) ⟨0⟩]
+    checkReduction registry [isFresh 1, .factInState (.KU (expP g (mv 1))) ⟨0⟩]
       (.variants (expP g (mv 1)) (expP g (mv 1)))
       = some [[.irreducible (expP g (mv 1)), isFresh 1, .factInState (.KU (expP g (mv 1))) ⟨0⟩]] := by
   decide
@@ -220,7 +220,7 @@ example :
   decide
 
 /-- Rejected: two patterns with no equation between them. -/
-example : checkReduction registry [] knownCtx (.variants (expP (mv 0) (mv 1)) (mv 2)) = none := by
+example : checkReduction registry knownCtx (.variants (expP (mv 0) (mv 1)) (mv 2)) = none := by
   decide
 
 end Variants
@@ -236,12 +236,12 @@ def twoExp : Ctx protocolSig :=
 /-- **The arguments are equal.**  (The checker's own decomposition refuses the equation:
 normalization is not argument-wise at `exp`.) -/
 example :
-    checkReduction registry [] twoExp
+    checkReduction registry twoExp
       (.irreducibleEq (expP g (mv 0)) (expP g (mv 1)) (expP g (mv 0)) (expP g (mv 1)))
       = some [[eq g g, eq (mv 0) (mv 1)] ++ twoExp] := by decide
 
 example :
-    checkReduction registry [] twoExp (.decomposeTermEq (expP g (mv 0)) (expP g (mv 1))) = none := by
+    checkReduction registry twoExp (.decomposeTermEq (expP g (mv 0)) (expP g (mv 1))) = none := by
   decide
 
 /-- **Through the definitions and the tower law**: the side `exp(?2, ?1)`, with `?2` defined as
@@ -253,13 +253,13 @@ def towerCtx : Ctx protocolSig :=
     eq (expP (mv 2) (mv 1)) (expP g (mv 6))]
 
 example :
-    checkReduction registry [] towerCtx
+    checkReduction registry towerCtx
       (.irreducibleEq (expP (mv 2) (mv 1)) (expP g (mv 6)) (expP (mv 3) (mv 5)) (expP g (mv 6)))
       = some [[eq (mv 3) g, eq (mv 5) (mv 6)] ++ towerCtx] := by decide
 
 /-- At any symbol: two irreducible pairs. -/
 example :
-    (checkReduction registry []
+    (checkReduction registry
       [.irreducible (pairP (mv 0) (mv 1)), .irreducible (pairP (mv 2) (mv 3)),
         eq (pairP (mv 0) (mv 1)) (pairP (mv 2) (mv 3))]
       (.irreducibleEq (pairP (mv 0) (mv 1)) (pairP (mv 2) (mv 3)) (pairP (mv 0) (mv 1))
@@ -269,20 +269,20 @@ example :
 /-- Rejected: one side is not said to be irreducible.  (`'g'^?0 = 'g'^?1` has the solution
 `?0 = ?1` only, but `exp(?2, ?0) = 'g'^?1` has others.) -/
 example :
-    checkReduction registry []
+    checkReduction registry
       [.irreducible (expP g (mv 1)), eq (expP (mv 2) (mv 0)) (expP g (mv 1))]
       (.irreducibleEq (expP (mv 2) (mv 0)) (expP g (mv 1)) (expP (mv 2) (mv 0)) (expP g (mv 1)))
       = none := by decide
 
 /-- Rejected: the irreducible pattern is not what the side denotes. -/
 example :
-    checkReduction registry [] (.irreducible (expP g (mv 7)) :: twoExp)
+    checkReduction registry (.irreducible (expP g (mv 7)) :: twoExp)
       (.irreducibleEq (expP g (mv 0)) (expP g (mv 1)) (expP g (mv 7)) (expP g (mv 1)))
       = none := by decide
 
 /-- Rejected: applications of two symbols. -/
 example :
-    checkReduction registry []
+    checkReduction registry
       [.irreducible (expP g (mv 0)), .irreducible (pairP (mv 1) (mv 2)),
         eq (expP g (mv 0)) (pairP (mv 1) (mv 2))]
       (.irreducibleEq (expP g (mv 0)) (pairP (mv 1) (mv 2)) (expP g (mv 0)) (pairP (mv 1) (mv 2)))
@@ -290,7 +290,7 @@ example :
 
 /-- Rejected: the equation is not the context's. -/
 example :
-    checkReduction registry [] [.irreducible (expP g (mv 0)), .irreducible (expP g (mv 1))]
+    checkReduction registry [.irreducible (expP g (mv 0)), .irreducible (expP g (mv 1))]
       (.irreducibleEq (expP g (mv 0)) (expP g (mv 1)) (expP g (mv 0)) (expP g (mv 1)))
       = none := by decide
 
@@ -312,18 +312,18 @@ def keyPlan : LeafPlan protocolSig :=
        .reduce (.irreducibleEq (expP g (mv 0)) (expP g (mv 1)) (expP g (mv 0)) (expP g (mv 1)))
         [.leaf .lean]]]
 
-example : (checkLeafPlan registry [] {} keyCtx keyPlan).map (·.length) = some 2 := by decide
+example : (checkLeafPlan registry {} keyCtx keyPlan).map (·.length) = some 2 := by decide
 
 /-- The last obligation is the context with what the three steps added, the definition
 `~0 = ?1` in front. -/
 example :
-    (checkLeafPlan registry [] {} keyCtx keyPlan).bind (·.getLast?) = some
+    (checkLeafPlan registry {} keyCtx keyPlan).bind (·.getLast?) = some
       ([eq g g, eq (mv 0) (mv 1), .irreducible (expP g (mv 1)), .irreducible (expP g (mv 0))]
         ++ keyCtx) := by decide
 
 /-- A plan with a case missing is rejected: the variants of `'g'^?1` have two. -/
 example :
-    checkLeafPlan registry [] {} keyCtx
+    checkLeafPlan registry {} keyCtx
       (.reduce (.variants (expP g (mv 0)) (expP g (mv 1)))
         [.reduce (.variants (expP g (mv 1)) (expP g (mv 0))) [.leaf .lean]]) = none := by
   decide
@@ -528,17 +528,17 @@ def fstCtx : Ctx protocolSig := [eq (fstP (mv 0)) (mv 1)]
 
 /-- **Two cases**: the argument is the pair `<?2, ?3>` and `?2 = ?1`, or `fst(?0)` is
 irreducible. -/
-example : checkReduction fstRegistry [] fstCtx (.variants (fstP (mv 0)) (mv 1)) = some
+example : checkReduction fstRegistry fstCtx (.variants (fstP (mv 0)) (mv 1)) = some
     [ [eq (mv 0) (pairP (mv 2) (mv 3)), eq (mv 2) (mv 1)] ++ fstCtx,
       [.irreducible (fstP (mv 0))] ++ fstCtx ] := by decide
 
 /-- A fresh name is no pair: one case. -/
 example :
-    (checkReduction fstRegistry [] (isFresh 0 :: fstCtx) (.variants (fstP (mv 0)) (mv 1))).map
+    (checkReduction fstRegistry (isFresh 0 :: fstCtx) (.variants (fstP (mv 0)) (mv 1))).map
       (·.length) = some 1 := by decide
 
 /-- Rejected under the model's own carrier, which has no table for `fst`. -/
-example : checkReduction registry [] fstCtx (.variants (fstP (mv 0)) (mv 1)) = none := by decide
+example : checkReduction registry fstCtx (.variants (fstP (mv 0)) (mv 1)) = none := by decide
 
 /-- The search's test: `fst` of a pair is not irreducible, by the table's first variant; without
 the table the test does not know it. -/
@@ -613,11 +613,11 @@ example : irreducibleHead registry
 
 /-- **A plan's leaf hinted to the closer**: the kernel evaluates it, and the plan leaves no
 obligation. -/
-example : checkLeafPlan registry [] {} vsPair (.leaf (.closer .irreducibleHead)) = some [] := by
+example : checkLeafPlan registry {} vsPair (.leaf (.closer .irreducibleHead)) = some [] := by
   decide
 
 /-- A leaf the closer does not close rejects the plan. -/
-example : checkLeafPlan registry [] {} vsNeutral (.leaf (.closer .irreducibleHead)) = none := by
+example : checkLeafPlan registry {} vsNeutral (.leaf (.closer .irreducibleHead)) = none := by
   decide
 
 /-- **What the kernel accepts, no trace realizes**, on every trace (`irreducibleHead_sound`). -/
@@ -665,7 +665,7 @@ def invConcludesExp : Ctx protocolSig :=
     eq (expP (mv 0) (mv 1)) (invP (mv 2))]
 
 /-- **Accepted**: one case, with the node's conclusion marked irreducible. -/
-example : checkReductionR registry [] R.checkerData invConcludesExp (.constructionNormal ⟨0⟩) =
+example : checkReductionR registry R.checkerData invConcludesExp (.constructionNormal ⟨0⟩) =
     some [.irreducible (invP (mv 2)) :: invConcludesExp] := by decide
 
 /-- The search's closer by heads then closes the case: an irreducible exponentiation is no
@@ -673,17 +673,17 @@ irreducible inverse. -/
 def invPlan : LeafPlan protocolSig :=
   .reduce (.constructionNormal ⟨0⟩) [.leaf (.closer .irreducibleHead)]
 
-example : checkLeafPlan registry [] R.checkerData invConcludesExp invPlan = some [] := by decide
+example : checkLeafPlan registry R.checkerData invConcludesExp invPlan = some [] := by decide
 
 /-- **What the kernel accepts, no trace the criteria keep realizes** (`checkLeafPlan_sound`). -/
 theorem invConcludesExp_unrealized {dt : GDetailedTrace protocolSig}
     (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) :
     CtxRealized registry dt invConcludesExp → False :=
-  checkLeafPlan_sound registry [] R (fun _ h => nomatch h) hv hn invPlan invConcludesExp []
+  checkLeafPlan_sound registry R hv hn invPlan invConcludesExp []
     (by decide) (fun _ h => nomatch h)
 
 /-- At a node of `ku_exp` too. -/
-example : checkReductionR registry [] R.checkerData
+example : checkReductionR registry R.checkerData
     [.node ⟨0⟩ (kuNode .exp [mv 0, mv 1])] (.constructionNormal ⟨0⟩) =
       some [[.irreducible (expP (mv 0) (mv 1)), .node ⟨0⟩ (kuNode .exp [mv 0, mv 1])]] := by
   decide
@@ -692,14 +692,14 @@ example : checkReductionR registry [] R.checkerData
 under normal values (`mult(?2, ?3)`, which is no normal form in the wrong order); at a slot
 without a node; and with the data of no criteria, over every trace, where a construction may
 cancel. -/
-example : checkReductionR registry [] R.checkerData
+example : checkReductionR registry R.checkerData
     [.node ⟨0⟩ (kuNode .exp [mv 0, multP (mv 2) (mv 3)])] (.constructionNormal ⟨0⟩) = none := by
   decide
 
-example : checkReductionR registry [] R.checkerData invConcludesExp (.constructionNormal ⟨1⟩) =
+example : checkReductionR registry R.checkerData invConcludesExp (.constructionNormal ⟨1⟩) =
     none := by decide
 
-example : checkReductionR registry [] {} invConcludesExp (.constructionNormal ⟨0⟩) = none := by
+example : checkReductionR registry {} invConcludesExp (.constructionNormal ⟨0⟩) = none := by
   decide
 
 end Constructions
@@ -806,7 +806,7 @@ theorem multVsExp_unrealized (dt : GDetailedTrace protocolSig) :
 
 /-- **Decomposition does not read it**: two products irreducible up to the arrangement of their
 factors are equal with their arguments swapped, `mult(a, b) = mult(b, a)`. -/
-example : checkReduction registry []
+example : checkReduction registry
     [.irreducibleAC (multP (mv 0) (mv 1)), .irreducibleAC (multP (mv 2) (mv 3)),
       eq (multP (mv 0) (mv 1)) (multP (mv 2) (mv 3))]
     (.irreducibleEq (multP (mv 0) (mv 1)) (multP (mv 2) (mv 3)) (multP (mv 0) (mv 1))
@@ -822,29 +822,29 @@ def multConcludesExp : Ctx protocolSig :=
 
 /-- **Accepted**: one case, with the node's conclusion irreducible up to the arrangement of its
 factors. -/
-example : checkReductionR registry [] R.checkerData multConcludesExp (.constructionNormal ⟨0⟩) =
+example : checkReductionR registry R.checkerData multConcludesExp (.constructionNormal ⟨0⟩) =
     some [.irreducibleAC (multP (mv 2) (mv 3)) :: multConcludesExp] := by decide
 
 /-- The closer by heads then closes the case: an irreducible exponentiation is no product. -/
 def multPlan : LeafPlan protocolSig :=
   .reduce (.constructionNormal ⟨0⟩) [.leaf (.closer .irreducibleHead)]
 
-example : checkLeafPlan registry [] R.checkerData multConcludesExp multPlan = some [] := by decide
+example : checkLeafPlan registry R.checkerData multConcludesExp multPlan = some [] := by decide
 
 /-- **What the kernel accepts, no trace the criteria keep realizes** (`checkLeafPlan_sound`). -/
 theorem multConcludesExp_unrealized {dt : GDetailedTrace protocolSig}
     (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) :
     CtxRealized registry dt multConcludesExp → False :=
-  checkLeafPlan_sound registry [] R (fun _ h => nomatch h) hv hn multPlan multConcludesExp []
+  checkLeafPlan_sound registry R hv hn multPlan multConcludesExp []
     (by decide) (fun _ h => nomatch h)
 
 /-- **Refused**: at a node of `ku_mult` whose argument is a product, which may be no normal form,
 and with the data of no criteria. -/
-example : checkReductionR registry [] R.checkerData
+example : checkReductionR registry R.checkerData
     [.node ⟨0⟩ (kuNode .mult [multP (mv 2) (mv 3), mv 1])] (.constructionNormal ⟨0⟩) = none := by
   decide
 
-example : checkReductionR registry [] {} multConcludesExp (.constructionNormal ⟨0⟩) = none := by
+example : checkReductionR registry {} multConcludesExp (.constructionNormal ⟨0⟩) = none := by
   decide
 
 /-- **The renaming at a use** reads the condition as it reads `irreducible` (§10). -/

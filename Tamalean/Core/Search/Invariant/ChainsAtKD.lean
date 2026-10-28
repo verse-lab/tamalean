@@ -312,9 +312,8 @@ end Checkers
 and without a group. -/
 theorem checkReductionFrom_atKDKept (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry)) {next : Supply}
-    {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (h : checkReductionFrom registry refs next ctx r = some cases) : AtKDKept ctx cases := by
+    {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
+    (h : checkReductionFrom registry next ctx r = some cases) : AtKDKept ctx cases := by
   cases r with
   | substitute x t => exact substitute_atKDKept registry h
   | solveFor l r x t =>
@@ -360,10 +359,9 @@ theorem checkReductionFrom_atKDKept (registry : GRuleRegistry Sig) [RegistryEvid
 conditions of `checkReductionFrom_atKDKept`, where the source table's leaves keep it. -/
 theorem checkReductionFromR_atKDKept (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig)
-    (ht : TableChainsAtKD D.table) {next : Supply}
+    (D : CriteriaData Sig) (ht : TableChainsAtKD D.table) {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (h : checkReductionFromR registry refs D next ctx r = some cases) :
+    (h : checkReductionFromR registry D next ctx r = some cases) :
     AtKDKept ctx cases := by
   cases r with
   | kuImplicit t j =>
@@ -392,7 +390,7 @@ theorem checkReductionFromR_atKDKept (registry : GRuleRegistry Sig) [RegistryEvi
           exact tableSolveActionCases?_atKDKept registry ht hi
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_atKDKept registry hv hg refs h
+      exact checkReductionFrom_atKDKept registry hv hg h
 
 /-! ## The contexts the checker reaches -/
 
@@ -402,16 +400,15 @@ node at its end whose rule has a `KD` premise at the chain's premise, over a car
 table of variants and without a group, where the seed's chains do and the source table's leaves
 keep it.  Every case of a checked reduction keeps it (`checkReductionFromR_atKDKept`). -/
 theorem Reached.chainsAtKD {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
     (hseed : ChainsAtKD ctx₀) (hD : GraphTable D table)
     (ht : TableChainsAtKD table)
-    (h : Reached registry refs D ctx₀ ctx) : ChainsAtKD ctx := by
+    (h : Reached registry D ctx₀ ctx) : ChainsAtKD ctx := by
   induction h with
   | seed => exact hseed
   | step _ _ _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
-      exact checkReductionFromR_atKDKept registry hv hg refs (D.withTable table) ht hcs _ hc ih
+      exact checkReductionFromR_atKDKept registry hv hg (D.withTable table) ht hcs _ hc ih
 
 end Tamalean.Core.Refutation.Search

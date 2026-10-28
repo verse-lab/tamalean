@@ -1286,10 +1286,10 @@ no destructor, for a reduction whose data apply none, over a structural carrier 
 of variants and without a group. -/
 theorem checkReductionFrom_unified (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (refs : List (SourceRefinement registry)) {next : Supply}
+    (hg : registry.theory.groups = []) {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx)
     (hctx : UnifiedIn ctx ctx) (hr : r.dataConstructorOnly = true)
-    (h : checkReductionFrom registry refs next ctx r = some cases) : CasesUnified cases := by
+    (h : checkReductionFrom registry next ctx r = some cases) : CasesUnified cases := by
   cases r with
   | substitute x t => exact substitute_unified registry hctx h
   | solveFor l r x t =>
@@ -1335,11 +1335,11 @@ theorem checkReductionFrom_unified (registry : GRuleRegistry Sig) [RegistryEvide
 conditions of `checkReductionFrom_unified`, where the source table's leaves keep them. -/
 theorem checkReductionFromR_unified (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (refs : List (SourceRefinement registry))
+    (hg : registry.theory.groups = [])
     (D : CriteriaData Sig) (ht : TableUnified D.table) {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx)
     (hctx : UnifiedIn ctx ctx) (hr : r.dataConstructorOnly = true)
-    (h : checkReductionFromR registry refs D next ctx r = some cases) : CasesUnified cases := by
+    (h : checkReductionFromR registry D next ctx r = some cases) : CasesUnified cases := by
   cases r with
   | kuImplicit t j =>
       simp only [checkReductionFromR] at h
@@ -1367,7 +1367,7 @@ theorem checkReductionFromR_unified (registry : GRuleRegistry Sig) [RegistryEvid
           exact (tableSolveActionCases?_unified registry ht hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_unified registry hT hv hg refs hnd hctx hr h
+      exact checkReductionFrom_unified registry hT hv hg hnd hctx hr h
 
 /-! ## The contexts the checker reaches -/
 
@@ -1385,43 +1385,40 @@ no context the checker reaches applies a destructor (`Reached.noDestructor`) and
 table's leaves keep them.  It holds for any sources and criteria data: what a source case adds
 keeps them by itself. -/
 theorem Reached.unified {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (hseed : UnifiedIn ctx₀ ctx₀) (hD : GraphTable D table)
     (ht : TableUnified table)
-    (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
-    (h : Reached registry refs D ctx₀ ctx) : UnifiedIn ctx ctx := by
+    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
+    (h : Reached registry D ctx₀ ctx) : UnifiedIn ctx ctx := by
   induction h with
   | seed => exact hseed
   | step hr hd _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
-      exact checkReductionFromR_unified registry hT hv hg refs
+      exact checkReductionFromR_unified registry hT hv hg
         (D.withTable table) ht (hnd _ hr) ih hd hcs _ hc
 
 /-- **Every edge of a context the checker reaches joins two facts that every solution of its
 equations makes one** (`EdgesUnified`), with the conditions of `Reached.unified`. -/
 theorem Reached.edgesUnified {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (hseed : UnifiedIn ctx₀ ctx₀) (hD : GraphTable D table)
     (ht : TableUnified table)
-    (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
-    (h : Reached registry refs D ctx₀ ctx) : EdgesUnified ctx :=
+    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
+    (h : Reached registry D ctx₀ ctx) : EdgesUnified ctx :=
   (h.unified hT hv hg hseed hD ht hnd).1
 
 /-- **Every node's actions of a context the checker reaches are observed at its slot**, each as
 an action every solution of its equations makes one with it (`ActionsUnified`), with the
 conditions of `Reached.unified`. -/
 theorem Reached.actionsUnified {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (hseed : UnifiedIn ctx₀ ctx₀) (hD : GraphTable D table)
     (ht : TableUnified table)
-    (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
-    (h : Reached registry refs D ctx₀ ctx) : ActionsUnified ctx :=
+    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
+    (h : Reached registry D ctx₀ ctx) : ActionsUnified ctx :=
   (h.unified hT hv hg hseed hD ht hnd).2
 
 end Tamalean.Core.Refutation.Search

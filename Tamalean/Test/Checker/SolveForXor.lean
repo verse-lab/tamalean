@@ -103,7 +103,7 @@ private def sums : Ctx S :=
     eq (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2))]
 
 /-- **A summand**: `?0 = ?3 ⊕ ~2 ⊕ ~1`, in front; the equation is gone, the rest stays. -/
-example : checkReduction registry [] sums
+example : checkReduction registry sums
     (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨0⟩
       (xorP (mv 3) (xorP (mv 2) (mv 1)))) = some
       [[eq (mv 0) (xorP (mv 3) (xorP (mv 2) (mv 1))),
@@ -113,7 +113,7 @@ example : checkReduction registry [] sums
 /-- **Either orientation**: a sum is its own inverse, so `l ⊕ r` is `r ⊕ l`, and the equation
 named the other way round has the same solution (where the sign of a coefficient makes
 Diffie–Hellman's reject it). -/
-example : checkReduction registry [] sums
+example : checkReduction registry sums
     (.solveFor (xorP (mv 3) (mv 2)) (xorP (mv 0) (mv 1)) ⟨0⟩
       (xorP (mv 3) (xorP (mv 2) (mv 1)))) = some
       [[eq (mv 0) (xorP (mv 3) (xorP (mv 2) (mv 1))),
@@ -121,7 +121,7 @@ example : checkReduction registry [] sums
   decide +kernel
 
 /-- **The other metavariable**, from the same equation: `?3 = ?0 ⊕ ~1 ⊕ ~2`. -/
-example : checkReduction registry [] sums
+example : checkReduction registry sums
     (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨3⟩
       (xorP (mv 0) (xorP (mv 1) (mv 2)))) = some
       [[eq (mv 3) (xorP (mv 0) (xorP (mv 1) (mv 2))),
@@ -129,56 +129,56 @@ example : checkReduction registry [] sums
   decide +kernel
 
 /-- **The unit**: `?0 ⊕ ~1 = zero` gives `?0 = ~1`. -/
-example : checkReduction registry [] [eq (xorP (mv 0) (mv 1)) zeroP]
+example : checkReduction registry [eq (xorP (mv 0) (mv 1)) zeroP]
     (.solveFor (xorP (mv 0) (mv 1)) zeroP ⟨0⟩ (mv 1)) = some [[eq (mv 0) (mv 1)]] := by
   decide +kernel
 
 /-- **A cancellation**: `?0 ⊕ ~1 = ~2 ⊕ ~1` gives `?0 = ~2`, the pad `~1` gone. -/
-example : checkReduction registry [] [eq (xorP (mv 0) (mv 1)) (xorP (mv 2) (mv 1))]
+example : checkReduction registry [eq (xorP (mv 0) (mv 1)) (xorP (mv 2) (mv 1))]
     (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 2) (mv 1)) ⟨0⟩ (mv 2)) = some
       [[eq (mv 0) (mv 2)]] := by decide +kernel
 
 /-- …and the solution is compared modulo the theory: `~2 ⊕ ~1 ⊕ ~1` is accepted too. -/
-example : checkReduction registry [] [eq (xorP (mv 0) (mv 1)) (xorP (mv 2) (mv 1))]
+example : checkReduction registry [eq (xorP (mv 0) (mv 1)) (xorP (mv 2) (mv 1))]
     (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 2) (mv 1)) ⟨0⟩
       (xorP (xorP (mv 2) (mv 1)) (mv 1))) = some
       [[eq (mv 0) (xorP (xorP (mv 2) (mv 1)) (mv 1))]] := by decide +kernel
 
 /-- **A metavariable three times**: `?0 ⊕ ?0 ⊕ ?0 = ~1` is `?0 = ~1`. -/
-example : checkReduction registry [] [eq (xorP (mv 0) (xorP (mv 0) (mv 0))) (mv 1)]
+example : checkReduction registry [eq (xorP (mv 0) (xorP (mv 0) (mv 0))) (mv 1)]
     (.solveFor (xorP (mv 0) (xorP (mv 0) (mv 0))) (mv 1) ⟨0⟩ (mv 1)) = some
       [[eq (mv 0) (mv 1)]] := by decide +kernel
 
 /-- **Rejected: a wrong solution.** -/
-example : checkReduction registry [] sums
+example : checkReduction registry sums
     (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨0⟩ (xorP (mv 3) (mv 2))) = none := by
   decide +kernel
 
 /-- **Rejected: the occurs check.**  `?0 ⊕ ?0 ⊕ ?3 ⊕ ~2 ⊕ ~1` is `?0`'s solution modulo the
 theory, but it mentions `?0`. -/
-example : checkReduction registry [] sums
+example : checkReduction registry sums
     (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨0⟩
       (xorP (xorP (mv 0) (mv 0)) (xorP (mv 3) (xorP (mv 2) (mv 1))))) = none := by
   decide +kernel
 
 /-- **Rejected: no such equation.** -/
-example : checkReduction registry [] sums
+example : checkReduction registry sums
     (.solveFor (xorP (mv 0) (mv 2)) (xorP (mv 3) (mv 1)) ⟨0⟩
       (xorP (mv 3) (xorP (mv 1) (mv 2)))) = none := by decide +kernel
 
 /-- **Rejected: a metavariable twice.**  `?0 ⊕ ?0 = ~1` says `zero = ~1`, of which `?0` is free:
 neither `~1` nor anything else passes the comparison. -/
-example : checkReduction registry [] [eq (xorP (mv 0) (mv 0)) (mv 1)]
+example : checkReduction registry [eq (xorP (mv 0) (mv 0)) (mv 1)]
     (.solveFor (xorP (mv 0) (mv 0)) (mv 1) ⟨0⟩ (mv 1)) = none := by decide +kernel
 
 /-- **Rejected: an occurrence inside a hash.**  `?0 ⊕ h(?0) = ~1`: the solution `~1 ⊕ h(?0)`
 mentions `?0`. -/
-example : checkReduction registry [] [eq (xorP (mv 0) (hP (mv 0))) (mv 1)]
+example : checkReduction registry [eq (xorP (mv 0) (hP (mv 0))) (mv 1)]
     (.solveFor (xorP (mv 0) (hP (mv 0))) (mv 1) ⟨0⟩ (xorP (mv 1) (hP (mv 0)))) = none := by
   decide +kernel
 
 /-- **Rejected: a carrier without groups.**  `Bags`' carrier over multiset union records none. -/
-example : checkReduction Bags.registry []
+example : checkReduction Bags.registry
     [Constraint.eqTerm (.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]
     (.solveFor (.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩) ⟨0⟩ (.metaVar ⟨2⟩)) =
       none := by decide +kernel
@@ -186,7 +186,7 @@ example : checkReduction Bags.registry []
 /-- **A sorted metavariable may be solved for**: the checker needs nothing of it.  The sort
 condition stays, about `~1`, which the definition makes a sum (the search does not take this
 step, §3). -/
-example : checkReduction registry [] sums
+example : checkReduction registry sums
     (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨1⟩
       (xorP (mv 3) (xorP (mv 2) (mv 0)))) = some
       [[eq (mv 1) (xorP (mv 3) (xorP (mv 2) (mv 0))),
@@ -199,7 +199,7 @@ private def chainEnd : Ctx S :=
   [isFresh (mv 0), isFresh (mv 2), eq (xorP (mv 0) (mv 1)) (hP (mv 2))]
 
 /-- **The end of a chain**: `?1 = ~0 ⊕ h(~2)`, in front; the equation is gone, the rest stays. -/
-example : checkReduction registry [] chainEnd
+example : checkReduction registry chainEnd
     (.solveFor (xorP (mv 0) (mv 1)) (hP (mv 2)) ⟨1⟩ (xorP (mv 0) (hP (mv 2)))) = some
       [[eq (mv 1) (xorP (mv 0) (hP (mv 2))), isFresh (mv 0), isFresh (mv 2)]] := by
   decide +kernel
@@ -272,7 +272,7 @@ private def asSolution :
 -- it first, whether or not the context knows `~1` and `~2` distinct: a sum of two names has two
 -- summands, modulo 2 none, and a name one (`Search.groupConflict`; §4 has the leaf closed in
 -- Lean's context)
-#guard (Search.acceptedMoves registry [] {}
+#guard (Search.acceptedMoves registry {}
   [isFresh (mv 1), isFresh (mv 2), isFresh (mv 3), eq (mv 3) (xorP (mv 1) (mv 2))] {}).all
   fun m => match m.1 with
     | .splitEq _ _ => true
@@ -284,7 +284,7 @@ private def asSolution :
     eq (mv 3) (xorP (mv 1) (mv 2))]
 
 -- where nothing else is accepted (no fact to chase), it is the move, and alone; it costs no fuel
-#guard ((Search.acceptedMoves registry [] {} sums.tail {}).map asSolution).map (·.isSome) == [true]
+#guard ((Search.acceptedMoves registry {} sums.tail {}).map asSolution).map (·.isSome) == [true]
 #guard (({} : Search.Memo S).freeStep registry sums
   (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨0⟩ (mv 3)))
 
@@ -306,7 +306,7 @@ private def cancelledPlan : LeafPlan S :=
 closed by `grind_leaf`. -/
 example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
     ¬ CtxRealized registry dt cancelled :=
-  checkLeafPlan_sound_all registry [] (by simp) hv cancelledPlan cancelled
+  checkLeafPlan_sound_all registry hv cancelledPlan cancelled
     [[eq (mv 0) (mv 3), neq (mv 0) (mv 3), isFresh (mv 1)]]
     (by decide +kernel) (by
       intro l hl

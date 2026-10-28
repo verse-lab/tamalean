@@ -43,13 +43,13 @@ private def lone : Ctx S := [.node ⟨0⟩ (use 0)]
 
 -- one case: a `Start` node at the new slot `#1`, the edge from its conclusion `0` to the premise
 -- `0` of `#0`, and its side conditions and actions
-#guard (checkReduction registry [] lone (.solvePremise ⟨0⟩ 0)).map (·.map fun br =>
+#guard (checkReduction registry lone (.solvePremise ⟨0⟩ 0)).map (·.map fun br =>
     (br.contains (.edge ⟨1⟩ 0 ⟨0⟩ 0), br.any fun c => match c with
       | .node s n => s == ⟨1⟩ && n.rule == Start
       | _ => false)) == some [(true, true)]
 -- no node at `#1`; no premise `1` of the node at `#0`
-#guard (checkReduction registry [] lone (.solvePremise ⟨1⟩ 0)).isNone
-#guard (checkReduction registry [] lone (.solvePremise ⟨0⟩ 1)).isNone
+#guard (checkReduction registry lone (.solvePremise ⟨1⟩ 0)).isNone
+#guard (checkReduction registry lone (.solvePremise ⟨0⟩ 1)).isNone
 
 /-! ## `edgeUnique` -/
 
@@ -58,10 +58,10 @@ private def twoConsumers : Ctx S :=
   [.edge ⟨2⟩ 0 ⟨0⟩ 0, .edge ⟨2⟩ 0 ⟨1⟩ 0, .node ⟨2⟩ start, .node ⟨0⟩ (use 0), .node ⟨1⟩ (use 1)]
 
 -- out of one linear conclusion: one premise, `#0 = #1`
-example : checkReduction registry [] twoConsumers (.edgeUnique (⟨2⟩, 0, ⟨0⟩, 0) (⟨2⟩, 0, ⟨1⟩, 0)) =
+example : checkReduction registry twoConsumers (.edgeUnique (⟨2⟩, 0, ⟨0⟩, 0) (⟨2⟩, 0, ⟨1⟩, 0)) =
     some [Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: twoConsumers] := by decide +kernel
 -- without the node that says the conclusion is linear: refused
-example : checkReduction registry [] (twoConsumers.take 2)
+example : checkReduction registry (twoConsumers.take 2)
     (.edgeUnique (⟨2⟩, 0, ⟨0⟩, 0) (⟨2⟩, 0, ⟨1⟩, 0)) = none := by decide +kernel
 
 /-- One `Use` step at `#0`, its premise supplied by `Start` steps at `#1` and `#2`. -/
@@ -69,15 +69,15 @@ private def twoProviders (k : Nat) : Ctx S :=
   [.edge ⟨1⟩ 0 ⟨0⟩ 0, .edge ⟨2⟩ k ⟨0⟩ 0, .node ⟨0⟩ (use 0)]
 
 -- into one premise: one conclusion, `#1 = #2`; from two conclusion indices, no case
-example : checkReduction registry [] (twoProviders 0)
+example : checkReduction registry (twoProviders 0)
     (.edgeUnique (⟨1⟩, 0, ⟨0⟩, 0) (⟨2⟩, 0, ⟨0⟩, 0)) =
       some [Constraint.eqIdx ⟨1⟩ ⟨2⟩ :: twoProviders 0] := by decide +kernel
-example : checkReduction registry [] (twoProviders 1)
+example : checkReduction registry (twoProviders 1)
     (.edgeUnique (⟨1⟩, 0, ⟨0⟩, 0) (⟨2⟩, 1, ⟨0⟩, 0)) = some [] := by decide +kernel
 -- an edge the context does not have; two edges that say nothing about each other
-example : checkReduction registry [] (twoProviders 0)
+example : checkReduction registry (twoProviders 0)
     (.edgeUnique (⟨1⟩, 0, ⟨0⟩, 0) (⟨3⟩, 0, ⟨0⟩, 0)) = none := by decide +kernel
-example : checkReduction registry [] [.edge ⟨1⟩ 0 ⟨0⟩ 0, .edge ⟨2⟩ 0 ⟨3⟩ 0]
+example : checkReduction registry [.edge ⟨1⟩ 0 ⟨0⟩ 0, .edge ⟨2⟩ 0 ⟨3⟩ 0]
     (.edgeUnique (⟨1⟩, 0, ⟨0⟩, 0) (⟨2⟩, 0, ⟨3⟩, 0)) = none := by decide +kernel
 
 -- the search proposes it where it says something new

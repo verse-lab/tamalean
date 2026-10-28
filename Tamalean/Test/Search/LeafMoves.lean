@@ -127,9 +127,8 @@ namespace Tamalean.Test.Search.LeafMoves
 leaves it leaves open, how many of them out of fuel, and how often each reduction is taken on
 the paths to them. -/
 def searchOutcome {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat)
-    (ctx : Ctx Sig) : String :=
-  match synthPlanE registry refs D fuel ctx with
+    (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : String :=
+  match synthPlanE registry D fuel ctx with
   | .ok _ => "the search finds a plan"
   | .error leaves =>
       let tags := leaves.flatMap fun l => l.path.map fun st => reductionTag st.move
@@ -152,9 +151,8 @@ elab "search_outcome " fuel:num : tactic => do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
-    let refs ← noRefs registry
     throwError (← evalString (← mkAppM ``searchOutcome
-      #[registry, refs, (← stepData "search_outcome" sig registry).D, mkNatLit fuel.getNat, ctx]))
+      #[registry, (← stepData "search_outcome" sig registry).D, mkNatLit fuel.getNat, ctx]))
 
 end Tamalean.Test.Search.LeafMoves
 
@@ -373,7 +371,7 @@ private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
 /-- The tags of the moves the search accepts at `ctx`, with the number of cases each leaves. -/
 private def accepted (ctx : Ctx S) : List (String × Nat) :=
-  (acceptedMoves registry [] {} ctx {}).map fun (r, cs) => (reductionTag r, cs.length)
+  (acceptedMoves registry {} ctx {}).map fun (r, cs) => (reductionTag r, cs.length)
 
 private def unordered : Ctx S :=
   [.formula (.atom false (.tLt ⟨0⟩ ⟨1⟩)), .node ⟨1⟩ ⟨RB, [mv 1]⟩, .node ⟨0⟩ ⟨RA, [mv 0]⟩,
@@ -422,10 +420,10 @@ private abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
 private def accepted (ctx : Ctx S) : List (String × Nat) :=
-  (acceptedMoves registry [] {} ctx {}).map fun (r, cs) => (reductionTag r, cs.length)
+  (acceptedMoves registry {} ctx {}).map fun (r, cs) => (reductionTag r, cs.length)
 
 private def step (ctx : Ctx S) : Ctx S :=
-  match acceptedMoves registry [] {} ctx {} with
+  match acceptedMoves registry {} ctx {} with
   | (_, [c]) :: _ => c.2
   | _ => ctx
 
@@ -486,7 +484,7 @@ with the equations of the arguments. -/
 #guard stepTags (.observed (.ProtoAction .Honest [mv 9]) ⟨0⟩ :: responder) == ["solveAction"]
 #guard stepTags (.observed (.ProtoAction .Secret [mv 7, mv 8, mv 9]) ⟨0⟩ :: responder) ==
   ["solveAction"]
-#guard (checkReduction registry [] (.observed (.ProtoAction .Secret [mv 7, mv 8, mv 9]) ⟨0⟩ ::
+#guard (checkReduction registry (.observed (.ProtoAction .Secret [mv 7, mv 8, mv 9]) ⟨0⟩ ::
   responder) (.solveAction ⟨0⟩ (.ProtoAction .Secret [mv 7, mv 8, mv 9]))).map List.length ==
   some 1
 

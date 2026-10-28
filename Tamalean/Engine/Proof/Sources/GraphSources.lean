@@ -245,22 +245,15 @@ def GraphSource.withCases (g : GraphSource Sig) (extra : EntryUse Sig → Ctx Si
 /-- **The graph sources of a registry**, certified over every trace (`CertifiedGraphSources`),
 which `certify_all_traces` hands to the search and to the plan checker with the criteria's data
 (`CriteriaData.withGraphSources`), and `certify` where the registry has no
-`DefaultGraphSourcesUnderCriteria`, and the source refinements they read beside them, without a
-`using` clause, in place of the registry's `DefaultSources` (`refs`, none unless the model names
-some): a model whose graph sources restate its source refinements keeps those for the tactics
-that read no graph source, the step tactics and the search for a trace.  No instance unless a
-model registers one. -/
+`DefaultGraphSourcesUnderCriteria`.  No instance unless a model registers one. -/
 class DefaultGraphSources (registry : GRuleRegistry Sig) where
   sources : List (GraphSource Sig)
-  refs : List (SourceRefinement registry) := []
 
 /-- **The graph sources of a registry under its redundancy criteria**, certified over the traces
 they keep (`CertifiedGraphSourcesOn`), which `certify` reads before the registry's
 `DefaultGraphSources`: the same sources without the cases the criteria rule out, which only
-`certify_all_traces` needs (`GraphSource.ExtendsOn.of_union`), and the source refinements read
-beside them (`refs`). -/
+`certify_all_traces` needs (`GraphSource.ExtendsOn.of_union`). -/
 class DefaultGraphSourcesUnderCriteria (registry : GRuleRegistry Sig) where
   sources : List (GraphSource Sig)
-  refs : List (SourceRefinement registry) := []
 
 end Tamalean.Core.Refutation.Checker

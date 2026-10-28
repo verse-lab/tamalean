@@ -9,7 +9,8 @@ import Tamalean.Core.Normalized.ModuloTheorySound
 import Tamalean.Core.Normalized.RegistrySound
 import Tamalean.Core.Normalized.WitnessSound
 import Tamalean.Core.NonRedundant.Redundancy
-import Tamalean.Core.Proof.Sources.SourceSetsSound
+import Tamalean.Core.Proof.Sources.TraceFacts
+import Tamalean.Engine.Proof.Checker.RefutationChecker
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
@@ -74,11 +75,6 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.CommutativeDeconstruction.Requirements, .inductive),
     (`Tamalean.Core.CertifiedLemma, .inductive),
     (`Tamalean.Core.CertifiedLemma.holds, .theorem),
-    (`Tamalean.Core.CertifiedSources, .inductive),
-    (`Tamalean.Core.CertifiedSources.sound, .theorem),
-    (`Tamalean.Core.CertifiedSources.soundOn, .theorem),
-    (`Tamalean.Core.CertifiedSourcesOn, .inductive),
-    (`Tamalean.Core.CertifiedSourcesOn.sound, .theorem),
     (`Tamalean.Core.FormulaAtom.eval, .definition),
     (`Tamalean.Core.FormulaAtom.evalT, .definition),
     (`Tamalean.Core.FullAttackerDiagnostic, .inductive),
@@ -165,7 +161,6 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.ReusableLemma.ofModuloHolds, .definition),
     (`Tamalean.Core.ReusableLemma.ofModuloHolds_holds, .theorem),
     (`Tamalean.Core.ReusableLemma.seed, .theorem),
-    (`Tamalean.Core.SourceRefinement.soundOn_append, .theorem),
     (`Tamalean.Core.TraceFormula.Holds, .definition),
     (`Tamalean.Core.TraceFormula.HoldsE, .definition),
     (`Tamalean.Core.TraceFormula.HoldsNonRedundant, .definition),

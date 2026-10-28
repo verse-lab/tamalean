@@ -210,14 +210,14 @@ theorem gated_declines : checkCloserF weakReg.theory.freshSafe ctx .contra = fal
 theorem checkerT_declines : checkCloserT weakReg ctx .contra = false := by decide
 
 /-- …and the plan checker refuses `close contra`. -/
-theorem checkPlan_declines : checkPlan weakReg [] ctx (.close .contra) = false := by decide
+theorem checkPlan_declines : checkPlan weakReg ctx (.close .contra) = false := by decide
 
 /-- …so the search judges the leaf closed by none of its closers (no hint), and a plan given by
 hand that ends there leaves it to Lean's context, where the plan checker returns it as an
 obligation. -/
 theorem leafHint_none : Refutation.Search.leafHint weakReg {} ctx = none := by decide
 
-theorem checkLeafPlan_keeps : checkLeafPlan weakReg [] {} ctx (.leaf .lean) = some [ctx] := by
+theorem checkLeafPlan_keeps : checkLeafPlan weakReg {} ctx (.leaf .lean) = some [ctx] := by
   decide
 
 /-! ## The context really is satisfiable -/

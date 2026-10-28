@@ -62,11 +62,11 @@ private def restating : CriteriaData S := { eagerSubstitution := false }
 /-- The tags of the moves the search accepts at `ctx` with the data `D`, with the number of cases
 each leaves. -/
 private def accepted (ctx : Ctx S) (D : CriteriaData S := restating) : List (String × Nat) :=
-  (acceptedMoves registry [] D ctx {}).map fun (r, cs) => (reductionTag r, cs.length)
+  (acceptedMoves registry D ctx {}).map fun (r, cs) => (reductionTag r, cs.length)
 
 /-- The context after the search's first accepted move at `ctx`, which leaves one case. -/
 private def step (ctx : Ctx S) (D : CriteriaData S := restating) : Ctx S :=
-  match acceptedMoves registry [] D ctx {} with
+  match acceptedMoves registry D ctx {} with
   | (_, [c]) :: _ => c.2
   | _ => ctx
 

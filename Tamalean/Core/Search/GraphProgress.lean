@@ -231,13 +231,12 @@ theorem firstFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Si
 /-- **The failure of an open leaf is its first condition's**, with the certificate its path
 gives. -/
 theorem firstFailure_of_leafFailure {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {f : Failure Sig}
-    (h : leafFailure registry refs D lemmas l = .ok (some f)) :
-    ∃ cert, certificate registry refs l = .ok cert ∧
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {f : Failure Sig}
+    (h : leafFailure registry D lemmas l = .ok (some f)) :
+    ∃ cert, certificate registry l = .ok cert ∧
       firstFailure registry D lemmas l.ctx cert l.next = some f := by
   unfold leafFailure at h
-  cases hc : certificate registry refs l with
+  cases hc : certificate registry l with
   | error e => rw [hc] at h; cases h
   | ok cert =>
       rw [hc] at h
@@ -463,15 +462,15 @@ theorem nodeEq_mem_nodeEqMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {s
 pair: one case, which adds the equations of their parameters; where one of them is not in the
 expansion yet, the collision tier takes it, with progress, or its case closes. -/
 theorem collisionCases_nodeEq {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
+    {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {s t : TimeMetaId} {a b : Checker.Node Sig} {x : TermMetaId}
     (hcls : s = t ∨ classRep (slotClasses ctx) s.val = classRep (slotClasses ctx) t.val)
     (hab : (a, b) ∈ nodePairs ctx s t) (hrule : ∀ p ∈ nodePairs ctx s t, p.1.rule = p.2.rule)
     (hx : x ∈ a.rule.rule.params) (hdiff : a.σ x ≠ b.σ x)
     (hnew : Constraint.eqTerm (a.σ x) (b.σ x) ∉ readCtx ctx) :
-    ∃ cases, collisionCases registry refs D next ctx (.nodeEq s t) (readCtx ctx) = some cases := by
+    ∃ cases, collisionCases registry D next ctx (.nodeEq s t) (readCtx ctx) = some cases := by
   obtain ⟨c, hck, E, hE, hk⟩ : ∃ c : Supply × Ctx Sig,
-      checkReductionFromR registry refs D next ctx (.nodeEq s t) = some [c] ∧
+      checkReductionFromR registry D next ctx (.nodeEq s t) = some [c] ∧
         ∃ E, c.2 = E ++ ctx ∧ Constraint.eqTerm (a.σ x) (b.σ x) ∈ E := by
     show ∃ c, checkNodeEqReduction next ctx s t = some [c] ∧ _
     unfold checkNodeEqReduction
@@ -625,11 +624,11 @@ theorem dataChecked_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : 
 move it accepts, alone, where no substitution and no rewriting into a normal form comes first, and
 none of these supplies data. -/
 theorem acceptedMoves_ne_nil_of_collision {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hr : r ∈ collisionMoves registry ctx next D.eagerSubstitution)
-    (hc : collisionCases registry refs D next ctx r (readCtx ctx) = some cases) :
-    acceptedMoves registry refs D ctx memo next ≠ [] := by
+    (hc : collisionCases registry D next ctx r (readCtx ctx) = some cases) :
+    acceptedMoves registry D ctx memo next ≠ [] := by
   unfold acceptedMoves rankedMoves
   split
   · rename_i m hm
@@ -652,7 +651,7 @@ collision tier proposes (the nodes at the two slots have one rule: two rules at 
 closed); its case adds the equation of the two patterns, which the leaf does not have, since it
 passed the condition on equations. -/
 theorem acceptedMoves_ne_nil_of_nodes {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    {D : CriteriaData Sig} {l : OpenLeaf Sig}
     {cert : Certificate Sig} {u w : TimeMetaId} {a b : Checker.Node Sig} {x : TermMetaId}
     (hopen : leafCloses registry l.ctx = false)
     (heq : equationFailure registry (View.of registry (readCtx l.ctx) cert) (readCtx l.ctx) = none)
@@ -660,7 +659,7 @@ theorem acceptedMoves_ne_nil_of_nodes {registry : GRuleRegistry Sig}
     (hR : a.rule = b.rule) (hx : x ∈ a.rule.rule.params)
     (hne : equated registry (ctxDefs registry.theory (readCtx l.ctx))
       ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) (a.σ x) (b.σ x) = false) :
-    acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
+    acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   have hcls := sameClass_of_mem_identifiedInstances hpair
   rw [readCtx_idem, slotClasses_readCtx] at hcls
   -- the nodes of a pair are at its two slots
@@ -683,7 +682,7 @@ theorem acceptedMoves_ne_nil_of_nodes {registry : GRuleRegistry Sig}
     cases this
   have hmove := nodeEqMove?_eq_some hab hx hne
   have hmem := nodeEq_mem_nodeEqMoves hpair hmove
-  obtain ⟨cases, hc⟩ := collisionCases_nodeEq (refs := refs) (D := D) (next := l.next) hcls hab
+  obtain ⟨cases, hc⟩ := collisionCases_nodeEq (D := D) (next := l.next) hcls hab
     hrule hx hdiff hnew
   exact acceptedMoves_ne_nil_of_collision
     (by simp only [collisionMoves, List.mem_append, hmem, true_or, or_true]) hc
@@ -739,11 +738,11 @@ patterns differ, and the two nodes are a pair of instances of one step: at one s
 twice, or at two of one class, in the order of their numbers.  So `nodeEq` on them is a move
 (`acceptedMoves_ne_nil_of_nodes`). -/
 theorem acceptedMoves_ne_nil_of_twoInstances {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {R : GLawfulProtocolRule Sig}
     {s t : TimeMetaId} (hopen : leafCloses registry l.ctx = false)
-    (hf : leafFailure registry refs D lemmas l = .ok (some (.graph (.twoInstances R s t)))) :
-    acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
+    (hf : leafFailure registry D lemmas l = .ok (some (.graph (.twoInstances R s t)))) :
+    acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
   have hcert : cert.nodes = [] := certificate_nodes hc
   obtain ⟨heq, hcl⟩ := classFailure_of_twoInstances hff
@@ -890,10 +889,10 @@ theorem openContra_of_disequation {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 /-- **No open leaf has a negated equation whose sides the check finds `equated`**: `openContra`,
 which the leaf test runs on the expansion, closes it (`openContra_of_disequation`). -/
 theorem leafFailure_ne_disequation {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} (hopen : leafCloses registry l.ctx = false)
     (a b : Sig.GTermPattern) :
-    leafFailure registry refs D lemmas l ≠ .ok (some (.equations (.disequation a b))) := by
+    leafFailure registry D lemmas l ≠ .ok (some (.equations (.disequation a b))) := by
   intro hf
   obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
   have ho := openContra_of_disequation (equationFailure_of_disequation hff)
@@ -972,9 +971,8 @@ theorem conclusions_contains_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig
 not of a node's record: a premise, a conclusion or a fact in the state that a node records is
 one of its own instance's, which is a step of its slot's class (`mem_stepsAt_of_node`). -/
 theorem mem_of_notOfStep {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {c : Constraint Sig}
-    (hf : leafFailure registry refs D lemmas l = .ok (some (.graph (.notOfStep c)))) :
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {c : Constraint Sig}
+    (hf : leafFailure registry D lemmas l = .ok (some (.graph (.notOfStep c)))) :
     c ∈ l.ctx := by
   obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
   have hi := instanceFailure_of_notOfStep hff
@@ -1206,11 +1204,11 @@ the definitions.  The step is a node of the leaf, whose action is observed at it
 action of one value with it after the definitions (`actionsObserved_of_actionsUnified`);
 `openContra` compares the observation with the negated action after the same definitions. -/
 theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {A : GActionPattern Sig} {s : TimeMetaId}
     (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor l.ctx)
     (hau : ActionsUnified l.ctx)
-    (hf : leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.negatedLogged A s)))))
+    (hf : leafFailure registry D lemmas l = .ok (some (.goal (.action (.negatedLogged A s)))))
     (hcls : (∃ t N, Constraint.node t N ∈ l.ctx ∧ sameSlot l.ctx t s = true) ∨
       ∃ B t, Constraint.observed B t ∈ readCtx l.ctx ∧ sameSlot l.ctx t s = true) :
     openContra registry (readCtx l.ctx) = true := by

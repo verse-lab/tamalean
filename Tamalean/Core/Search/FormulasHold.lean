@@ -214,16 +214,15 @@ theorem layout_of_layoutFailure {v : View Sig} {ctx : Ctx Sig} (h : layoutFailur
 the seeded lemmas are opened (`openedIn_of_formulaFailure`), and the slots of each of its
 negated orderings are one class or ordered (`layout_of_layoutFailure`), on its expansion. -/
 theorem formulas_of_leafFailure {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
-    (h : leafFailure registry refs D lemmas l = .ok none) :
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
+    (h : leafFailure registry D lemmas l = .ok none) :
     formulaFailure registry lemmas (readCtx l.ctx) l.next = none ∧
       ∀ i j, Constraint.formula (.atom false (.tLt i j)) ∈ readCtx l.ctx →
         classRep (slotClasses (readCtx l.ctx)) i.val =
           classRep (slotClasses (readCtx l.ctx)) j.val ∨
         before (readCtx l.ctx) j i = true ∨ before (readCtx l.ctx) i j = true := by
   unfold leafFailure at h
-  cases hc : certificate registry refs l with
+  cases hc : certificate registry l with
   | error e => simp [hc, Except.map] at h
   | ok cert =>
       rw [hc] at h

@@ -1435,17 +1435,17 @@ def emitSourceTables (registry : String) : CommandElabM Unit := do
   let R := s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {registry}))"
   emitCmd s!"source_table {T} for {registry}"
   emitCmd (s!"instance (priority := mid) : {ns}.DefaultGraphSourcesUnderCriteria {registry} :=\n" ++
-    s!"  ⟨{ns}.SourceEntry.graphSources {T}, []⟩")
+    s!"  ⟨{ns}.SourceEntry.graphSources {T}⟩")
   emitCmd (s!"instance : {ns}.CertifiedGraphSourcesOn {registry} {R}.NonRedundant\n" ++
     s!"    ({ns}.SourceEntry.graphSources {T}) :=\n" ++
-    s!"  ⟨{ns}.SourceEntry.graphSourcesExtendOn {registry} [] {R} (by simp) (by simp) " ++
+    s!"  ⟨{ns}.SourceEntry.graphSourcesExtendOn {registry} {R} " ++
     s!"{T}.checked⟩")
   emitCmd s!"set_option tamalean.sourceTableDepth 0 in\nsource_table_all_traces {TAll} for {registry}"
   emitCmd (s!"instance (priority := mid) : {ns}.DefaultGraphSources {registry} :=\n" ++
-    s!"  ⟨{ns}.SourceEntry.graphSources {TAll}, []⟩")
+    s!"  ⟨{ns}.SourceEntry.graphSources {TAll}⟩")
   emitCmd (s!"instance : {ns}.CertifiedGraphSources {registry}\n" ++
     s!"    ({ns}.SourceEntry.graphSources {TAll}) :=\n" ++
-    s!"  ⟨{ns}.SourceEntry.graphSourcesExtendOn_all {registry} [] (by simp) (by simp) " ++
+    s!"  ⟨{ns}.SourceEntry.graphSourcesExtendOn_all {registry} " ++
     s!"{TAll}.checked⟩")
 
 /-! ## The default sources of a model over multiset union -/
@@ -1560,7 +1560,7 @@ def emitExposureSources (registry unions : String)
       s!"{registry}_frFromFresh ({ns}.collapseLaw_of_freshSafeOnConstructors {fresh}) " ++
       s!"{table}_valid (fun _ => True) hv hn") do
     return
-  emitCmd (s!"instance (priority := mid) : {ck}.DefaultGraphSources {registry} := ⟨[{graph}], []⟩")
+  emitCmd (s!"instance (priority := mid) : {ck}.DefaultGraphSources {registry} := ⟨[{graph}]⟩")
   emitCmd (s!"instance : {ck}.CertifiedGraphSources {registry} [{graph}] :=\n" ++
     s!"  ⟨by simp only [List.mem_singleton, forall_eq]; intro _ hv hn; " ++
     s!"exact {graph}_extendsOn hv hn⟩")

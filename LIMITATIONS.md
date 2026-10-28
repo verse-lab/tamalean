@@ -22,33 +22,35 @@ semantics, and the theorem that makes them safe. Section 3.2 records Tamarin's c
 goals, which the search unfolds for the attacker facts no source abstracts, and the backstops
 it needs without Tamarin's normal-form conditions.
 
-## 1. Source refinements and matching
+## 1. Sources and matching
 
-### 1.1 Refinement matching is directional projection matching
+### 1.1 The use of a source is directional projection matching
 
-`SourceRefinement.resolve?` matches the refinement schema against the requested
-fact using `matchFactPat schema query []`.
+A graph source applies where its goal matches the goal it is asked about: an action source matches
+its goal's action against the logged action (`GraphSource.useAtAction?`, `matchActionPat goal
+query []`), a premise source its goal node's instance against the node's
+(`GraphSource.useAtPremise?`, `matchTermPatList`).
 
 This supports:
 
-- renaming schema metavariables, such as `KU(?0)` matching `KU(?17)`;
-- instantiating a schema metavariable with structure, such as `KU(?0)` matching
+- renaming the goal's metavariables, such as `KU(?0)` matching `KU(?17)`;
+- instantiating a metavariable of the goal with structure, such as `KU(?0)` matching
   `KU(senc(?4,?5))`;
-- repeated schema metavariables when the corresponding query subpatterns are
+- repeated metavariables of the goal when the corresponding query subpatterns are
   syntactically identical.
 
-It does not support a structured schema facing an open query metavariable. For
+It does not support a structured goal facing an open query metavariable. For
 example, this fails:
 
 ```text
-schema: KU(senc(?m, ?k))
-query:  KU(?x)
+goal:  KU(senc(?m, ?k))
+query: KU(?x)
 ```
 
-This is a safe incompleteness: failure selects the conservative `rawSources`
-fallback.
+This is a safe incompleteness: the source does not apply, and the reduction takes the cases of
+the next source, of the table, or of the rules.
 
-A nonlinear schema such as `pair(?x,?x)` does not match
+A nonlinear goal such as `pair(?x,?x)` does not match
 `pair(?a,?b)` by adding the query equation `?a = ?b`; it requires the two query
 subpatterns to be syntactically identical.
 
@@ -59,32 +61,25 @@ would impose a new equation:
 ?x = senc(?m, ?k)
 ```
 
-The current result type, `Sources registry F`, must cover producers for every
-valuation of `F`. Sources specific to encrypted terms do not cover arbitrary
-values of `?x`, so returning them for `KU(?x)` without recording the equation
-would be unsound.
+A source's certificate covers its goal where the goal occurs (`GraphSource.ExtendsOn`). Cases
+for encrypted terms do not cover arbitrary values of `?x`, so using them for `KU(?x)` without
+recording the equation would be unsound.
 
 A complete lift therefore needs one of the following:
 
-1. apply a structured refinement only after existing context constraints prove
+1. use a structured source only after existing context constraints prove
    that the query has the required shape; or
-2. let refinement resolution return certified conditional cases, each with
-   query-meta equations, and add those equations to the corresponding checker
-   branch.
+2. let the use of a source return the query-meta equations, and add them to each of its cases.
 
 The second design is closest to Tamarin preprocessing. It requires a syntactic
-unifier with separate schema/query namespaces, an occurs check, equation
+unifier with separate goal/query namespaces, an occurs check, equation
 constraints, a valuation soundness bridge, and checker support for applying the
 resulting substitution or retaining the equations.
-
-The existing `Bindings.toSubstOffset`, `freshVal`, and
-`toSubstOffset_eval` machinery handles fresh *schema* parameters and should be
-reusable. It does not currently solve or constrain query metavariables.
 
 ### 1.2 Matching is syntactic; comparison is modulo the theory
 
 Matching operates in the free term algebra: the projection matcher and
-refinement selection. There is no matching modulo associativity/commutativity,
+the use of a source. There is no matching modulo associativity/commutativity,
 Diffie-Hellman, XOR, multisets, or user rewrite equations, and no unification
 modulo them beyond the two things below: the unification of a new node with its
 goal, which is the part of unification that is valid for every carrier, and the
@@ -385,113 +380,75 @@ that the unification of a new node with its goal keeps (above) are constraints
 of the case, and the closer decides them modulo the theory (`checkCloserT`,
 §4).
 
-### 1.3 Refinement selection is first-match
+### 1.3 Source selection is first-match
 
-`resolveSources` selects the first matching refinement. There is currently no:
+`solveAction` and `solvePremise` take the cases of the first graph source that applies
+(`graphActionCases?`, `graphPremiseCases?`). There is currently no:
 
 - ambiguity or overlap diagnostic;
 - specificity ordering;
-- composition of multiple matching refinements;
+- composition of multiple matching sources;
 - preprocessing cache or indexing by the outer fact/function symbol.
 
-List ordering therefore determines which valid refinement is used. This affects
-performance and plan shape, but not soundness because every refinement a proof
+List ordering therefore determines which valid source is used. This affects
+performance and plan shape, but not soundness because every source a proof
 uses is certified for the traces the proof is about: over every trace
-(`SourceRefinement.Sound`, the hypothesis `∀ r ∈ refs, r.Sound` of
-`checkLeafPlan_sound_all`), or over the traces the model's redundancy criteria keep
-(`SourceRefinement.SoundOn R.NonRedundant`, the hypothesis of `checkLeafPlan_sound`
-and `checkReductionR_step`; below).
-
-The `sourcesFor` certificate is quantified over every `Bindings` value, rather
-than only substitutions actually returned by the matcher. This keeps the first
-interface simple but can make user proofs stronger and less ergonomic than
-necessary.
-
-The immediate rule-list contract `SourcesCovered` remains unconditional. A
-`Sources` value may additionally carry AND--OR source cases, certified with it
-(`Sources.Sound`, `RefinedSources.Sound`). The outer
-list is a disjunction; the `ingredientFacts` within each case are conjunctive.
-The high-level intuition is that a term might have been constructed by either
-case (thus, a disjunction) but requiring all ingredients of this case, i.e.,
-the case's ingredients. A case may also state term equations
-(`FactSourceCase.equations`), which its certificate proves with the facts. The
-checker materialises the facts and the equations itself, so a refinement cannot
-inject property-specific actions or contradictions. If a refinement declines a
-context with `none`, the checker falls back to the immediate covering rules.
+(`CertifiedGraphSources`, the hypothesis of `checkLeafPlan_sound_all_graph`), or over the traces
+the model's redundancy criteria keep (`CertifiedGraphSourcesOn R.NonRedundant`, the hypothesis of
+`checkLeafPlan_sound_graph`; below).
 
 **A certificate is over every trace, or over the traces the criteria keep.**
-`Sources.Sound`, `RefinedSources.Sound` and `SourceRefinement.Sound` are about
-every valid trace. `…SoundOn NR` is the same statement with one more hypothesis,
-`NR dt`, for a predicate `NR` on traces (`SourceSetsSound.lean`); for the traces
-a model's criteria `R` keep, `NR` is `R.NonRedundant` (§8). A source certified so
-may leave out the cases the criteria rule out. `…Sound` is the case of the
-predicate that keeps every trace (`…soundOn_true`), it gives `…SoundOn NR` for
-every `NR` (`….Sound.soundOn`), and a certificate over more traces gives one
-over fewer (`….SoundOn.weaken`). Which tactic takes which:
+`GraphSource.ExtendsOn NR` is about the valid traces a predicate `NR` on traces keeps; for every
+trace, `NR` keeps every trace, and for the traces a model's criteria `R` keep, `NR` is
+`R.NonRedundant` (§8). A source certified so may leave out the cases the criteria rule out
+(`GraphSource.ExtendsOn.of_union`), and a certificate over every trace gives one over the traces
+any predicate keeps (`CertifiedGraphSources.extendsOnOn`). Which tactic takes which:
 
 - `certify` and the tactics that take a plan or a step by hand work over
   non-redundant traces, and take either certificate: their proofs go through
-  `checkLeafPlan_sound` (a plan) or `checkReductionR_step` (a step), which take
-  `∀ r ∈ refs, r.SoundOn R.NonRedundant`;
+  `checkLeafPlan_sound_graph` (a plan) or the step's soundness, which take
+  the sources certified over the traces `R` keeps;
 - `certify_all_traces` proves a lemma over every trace and takes the
   certificate over every trace only: its proof goes through
-  `checkLeafPlan_sound_all`. Sources that have a certificate under the model's
+  `checkLeafPlan_sound_all_graph`. Sources that have a certificate under the model's
   criteria alone are refused before the search, by name.
 
 The plan check reads the sources as data and no certificate, so with a source
 that is sound under the criteria only, `checkLeafPlan` can accept a refutation of a
-context that a redundant trace realizes; the hypothesis of `checkLeafPlan_sound_all` is
+context that a redundant trace realizes; the hypothesis of `checkLeafPlan_sound_all_graph` is
 what keeps that out (`Tamalean/Test/Sources/SourcesUnderCriteria.lean` has the
 source, the context and the trace). Limits:
 
-- no source of the library is certified under criteria only: the library
-  defines no source refinement. The test's source is for one fact of one model,
-  with a proof by hand;
 - the certificate is for the criteria it names. A statement over explicit
   criteria `R'` (`TraceFormula.HoldsNonRedundant registry R' φ`) takes sources
   certified over the traces `R'` keeps, and a model's sources, certified under
   the model's criteria, have no certificate for it unless `R'` keeps fewer
-  traces and someone states that (`SoundOn.weaken`); the tactic then reports
+  traces and someone states that; the tactic then reports
   the missing certificate;
 - reusable lemmas have no counterpart yet: a lemma another search may seed has
   to hold on every valid trace (§8).
 
-Refinement selection still happens only after the directional schema matcher.
-Consequently, a broad schema such as `KU(?x)` is needed when the producer query
-is open; the refinement can then inspect the context. A structured schema such
-as `KU(senc(?m,?k))` is still not selected for `KU(?x)`. There is also only one
-selected refinement, with no composition/overlap diagnostics.
+Source selection still happens only after the directional matcher (§1.1).
+Consequently, a broad goal such as `KU(?x)` is needed when the query is open; the source can
+then inspect the context with its guard. A structured goal such as `KU(senc(?m,?k))` is still
+not selected for `KU(?x)`.
 
-Refinements are `SourceRefinement` values for a
-fact schema of any kind (`KU`, `KD`, or a protocol fact). The convenience
-`TermSourceRefinement` wrapper (`SourceSets.lean`, unused by the models) expands a
-`KU`-only term refinement, optionally with AND--OR cases, into a
-`SourceRefinement`.
+### 1.4 Which sources the tactics read
 
-### 1.4 No reduction reads a source refinement
-
-Refinement lists are threaded through `checkReduction`, `checkPlan` and their
-soundness theorems, but no reduction reads them: the one that did, the producer
-of a fact in a state (`producer`, and `producerAt` at a named slot), is gone,
-with the facts in a state outside a node it chased. Every premise is solved at
-its position in a node (`solvePremise`), and a `KU` at its logging
-(`solveAction`). No tactic passes a refinement: every tactic passes the empty list and
-reads the registry's graph sources and source tables (below), and a `using S`
-clause names handwritten graph sources (`List GraphSource`), which the tactics
-read in front of them. No tactic reads a registry's `DefaultSources` or
-`DefaultSourcesUnderCriteria`, and the frontend registers neither. A tactic that
+Every premise is solved at its position in a node (`solvePremise`), and a `KU` at its logging
+(`solveAction`). Every tactic reads the registry's graph sources and source tables (below), and a
+`using S` clause names handwritten graph sources (`List GraphSource`), which the tactics
+read in front of them. A tactic that
 closes a goal also needs the certificate of the graph sources of its `using`
 clause: an instance of `CertifiedGraphSources` for the list, or, for sources
 that only the model's criteria make sound, of `CertifiedGraphSourcesOn
 criteria.NonRedundant`, also part by part of an appended list;
-`certify_all_traces` refuses the second kind and names them. The refinement
-classes remain; the library defines no refinement.
+`certify_all_traces` refuses the second kind and names them.
 
 **Source tables are read by `solveAction`.** An entry of a source table
 (`SourceEntry`, `Sources/SourceCases.lean`) answers an action goal, `KU(t)`
-logged at a slot; its cases are contexts with nodes, edges and chains, where a refinement's are ingredient
-facts and equations (`FactSourceCase`). So a table is no `RefinedSources`, and it
-is not in the refinement list: the checker reads it from the criteria's data
+logged at a slot; its cases are contexts with nodes, edges and chains. The checker reads it
+from the criteria's data
 (`CriteriaData.table`, empty in `RedundancyCriteria.checkerData`), and
 `solveAction` at a slot without a node takes the cases of the first entry that
 applies there, the rules' elsewhere (`tableSolveActionCases?`). A plan that reads
@@ -569,7 +526,7 @@ the plan checker does: its cases are the plan checker's reduction's
 that a graph source applies to by `solveAction` (`originMove?`,
 `sourceApplies`), and the plan it returns is converted
 with the same cases (`Search.leafPlanOf`). On the Diffie–Hellman case study
-`certify`'s five plans have 217 nodes, against 250 with the source refinements
+`certify`'s five plans have 217 nodes, against 250 with the fact-form sources it had before
 and 316 with the constructions at the goal; no verdict changes. Not there yet:
 
 - the completeness statements are about data whose graph sources are the
@@ -595,7 +552,8 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
 
 ## 2. Default source analysis
 
-`rawSources F` is a proved conservative over-approximation: it retains every
+`rawSources F` (`Sources/TraceFacts.lean`, which hand proofs read) is a proved conservative
+over-approximation: it retains every
 registered rule with a conclusion that does not clash with `F` under the
 registry's theory (`GTheory.clashFact`). It is exhaustive but deliberately
 imprecise.
@@ -1050,9 +1008,7 @@ The structural refutation checker's attacker-deduction chase has these pieces:
 
 More fundamentally, raw KD deduction has cyclic symbolic shape: `KD(t)` may be
 produced from `KD(pair(t,x))`, which may itself come from a still larger carrier.
-No fixed finite plan tree uniformly unfolds all such traces. `CyclicCover.lean`
-proves the well-founded kernel for a finite cyclic cover (back-edges are
-sound because every followed premise lies before its producer). What bounds the
+No fixed finite plan tree uniformly unfolds all such traces. What bounds the
 chase in a proof is a source: the model's table of checked plans (§2), and, for a
 model over an equational builtin, graph sources from analyses checked over every
 rule (`ExposureCover`, `InvariantCover`, `KeyedOrigin`). A model over
@@ -1322,7 +1278,7 @@ What exists:
 The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
 `Search.chainMoves`, `Tamalean/Engine/Search/RefutationSearch.lean`):
 
-- an attacker fact that no source refinement abstracts in the context, which was a dead end
+- an attacker fact that no source abstracts in the context, which was a dead end
   ("no source"), is solved as Tamarin solves it: a `KU` that is no trivial goal (a message
   variable nothing constrains, a public name, an application the criteria split) by the
   rules that log it (`solveAction` on its logging, over the registry's rules: the construction
@@ -1344,7 +1300,7 @@ The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
   secrecy of `Y^~x` in `dh_received_key.spthy` is false, and `certify` finds the attack, where
   it stopped at `rawChaseBound` before, its first case, a `coerce`, followed through other
   sessions' shares (`Test/Spthy/DHReceivedKey.lean`). No plan of the examples and tests
-  changes. A `KU` that a source refinement abstracts is chased as before, and no other reader
+  changes. A `KU` that a source abstracts is chased as before, and no other reader
   of a head splits first: the chain step's clash test, the tests on patterns of normal
   deduction and the solved check read an unmarked application as possibly anything, as before.
   The completeness statements (§6.1) are unchanged: their scope's carrier has no table of
@@ -1948,7 +1904,7 @@ Limitations:
   fails, and what the search has for that condition: the fuel ran out (with the
   move the search would take next); a gate of the search withholds the move,
   which is a missing source (the fact, resolved through the leaf's definitions,
-  the step that consumes it, and the refinement that declined it) or a chain
+  and the step that consumes it) or a chain
   that waits at a message variable; the checker accepts a
   move that the search does not propose there; or the checker accepts no move,
   and the search is *stuck*, which the report says in that word, with the
@@ -4087,7 +4043,7 @@ There are three materially different targets:
    Implement two-sided metavariable bindings, namespaces/freshening, occurs
    checking, substitution composition, and soundness. Existing substitution and
    valuation lemmas reduce the proof burden.
-2. **Using structured refinements on open checker queries** — moderate to high.
+2. **Using structured sources on open checker queries** — moderate to high.
    In addition to unification, this requires conditional source cases and
    propagating query equations through contexts, reductions, plan checking, and
    soundness. This is the correct next design if Tamarin-style preprocessing is
@@ -4097,15 +4053,13 @@ There are three materially different targets:
    the certified normalizers (§7) decide equality modulo the theory, but the
    matcher is free-term and is not close to providing it accidentally.
 
-For the completed first secrecy theorem, the broad `KU(?x)` refinement inspects
-the honest freshness evidence exposed by the plan. The structured first-message
-refinement is selected later, once the plan has exposed that structured query.
-Conditional producer equations preserve non-projectable raw-source branches but
-do not make structured refinements selectable for an open query.
+A broad `KU(?x)` source inspects the context with its guard (the honest freshness evidence
+the plan has exposed, for a fresh name's entry). Conditional producer equations would make
+structured sources selectable for an open query.
 
 Producer premises, rule identity, side conditions, and producer ordering
 (`ltIdx`) now form a completed vertical slice. First-class conditional
-refinement selection with query-side substitution is larger because the
+source selection with query-side substitution is larger because the
 substitution must be threaded through the context and its soundness proof.
 Equational or variant unification is a separate, substantially larger research
 stage.

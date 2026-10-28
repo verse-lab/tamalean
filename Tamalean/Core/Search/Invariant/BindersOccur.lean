@@ -860,10 +860,10 @@ context that has them occurring and applies no destructor, over a structural car
 table of variants. -/
 theorem checkReductionFrom_binders (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (refs : List (SourceRefinement registry)) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hnd : NoDestructor ctx) (hctx : BindersIn ctx)
     (hr : r.dataConstructorOnly = true)
-    (h : checkReductionFrom registry refs next ctx r = some cases) : CasesBinders cases := by
+    (h : checkReductionFrom registry next ctx r = some cases) : CasesBinders cases := by
   cases r with
   | substitute x t => exact substitute_binders registry hctx h
   | solveFor l r x t => exact solveFor_binders registry hctx h
@@ -906,10 +906,10 @@ theorem checkReductionFrom_binders (registry : GRuleRegistry Sig) [RegistryEvide
 with the conditions of `checkReductionFrom_binders`, where the source table's leaves have. -/
 theorem checkReductionFromR_binders (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ht : TableBinders D.table)
+    (D : CriteriaData Sig) (ht : TableBinders D.table)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hnd : NoDestructor ctx) (hctx : BindersIn ctx) (hr : r.dataConstructorOnly = true)
-    (h : checkReductionFromR registry refs D next ctx r = some cases) :
+    (h : checkReductionFromR registry D next ctx r = some cases) :
     CasesBinders cases := by
   cases r with
   | kuImplicit t j =>
@@ -938,7 +938,7 @@ theorem checkReductionFromR_binders (registry : GRuleRegistry Sig) [RegistryEvid
           exact (tableSolveActionCases?_binders registry ht hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_binders registry hT hv refs hnd hctx hr h
+      exact checkReductionFrom_binders registry hT hv hnd hctx hr h
 
 /-! ## The reductions that keep the context -/
 
@@ -954,10 +954,10 @@ constraints in front**, each a formula whose binders occur or no formula, from a
 binders occur, over a carrier without a table of variants, where the source table's leaves have
 their binders occurring. -/
 theorem checkReductionFromR_adds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (hv : registry.theory.variants = []) (refs : List (SourceRefinement registry))
+    (hv : registry.theory.variants = [])
     (D : CriteriaData Sig) (ht : TableBinders D.table) {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hctx : BindersIn ctx)
-    (hr : r.rewritesCtx = false) (h : checkReductionFromR registry refs D next ctx r = some cases) :
+    (hr : r.rewritesCtx = false) (h : checkReductionFromR registry D next ctx r = some cases) :
     AddsBinders ctx cases := by
   cases r with
   | kuImplicit t j =>
@@ -1023,18 +1023,17 @@ carrier without a table of variants, from a seed whose binders occur and a sourc
 leaves' binders occur, given that no context the checker reaches applies a destructor
 (`Reached.noDestructor`). -/
 theorem Reached.bindersOccur {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hseed : ctx₀.bindersOccurB = true) (hD : GraphTable D table)
     (ht : TableBinders table)
-    (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
-    (h : Reached registry refs D ctx₀ ctx) : BindersIn ctx := by
+    (hnd : ∀ ctx, Reached registry D ctx₀ ctx → NoDestructor ctx)
+    (h : Reached registry D ctx₀ ctx) : BindersIn ctx := by
   induction h with
   | seed => exact bindersIn_iff.mpr hseed
   | step hr hd _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
-      exact checkReductionFromR_binders registry hT hv refs
+      exact checkReductionFromR_binders registry hT hv
         (D.withTable table) ht (hnd _ hr) ih hd hcs _ hc
 
 end Tamalean.Core.Refutation.Search

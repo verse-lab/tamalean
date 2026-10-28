@@ -650,10 +650,10 @@ end Checkers
 /-- **Every node of a case of a reduction covers its rule's parameters**, from a well-formed
 context whose nodes do, over a carrier without a table of variants. -/
 theorem checkReductionFrom_takersCover (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (hv : registry.theory.variants = []) (refs : List (SourceRefinement registry))
+    (hv : registry.theory.variants = [])
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hctx : TakersCoverIn ctx) (_hwf : WellFormed ctx)
-    (h : checkReductionFrom registry refs next ctx r = some cases) :
+    (h : checkReductionFrom registry next ctx r = some cases) :
     CasesTakersCover cases := by
   cases r with
   | substitute x t => exact substitute_takersCover registry hctx h
@@ -697,11 +697,11 @@ theorem checkReductionFrom_takersCover (registry : GRuleRegistry Sig) [RegistryE
 parameters**, with the conditions of `checkReductionFrom_takersCover`, whatever the source
 table. -/
 theorem checkReductionFromR_takersCover (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (hv : registry.theory.variants = []) (refs : List (SourceRefinement registry))
+    (hv : registry.theory.variants = [])
     (D : CriteriaData Sig) {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hctx : TakersCoverIn ctx)
     (hwf : WellFormed ctx)
-    (h : checkReductionFromR registry refs D next ctx r = some cases) :
+    (h : checkReductionFromR registry D next ctx r = some cases) :
     CasesTakersCover cases := by
   cases r with
   | kuImplicit t j =>
@@ -730,7 +730,7 @@ theorem checkReductionFromR_takersCover (registry : GRuleRegistry Sig) [Registry
           exact (tableSolveActionCases?_takersCover registry hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_takersCover registry hv refs hctx hwf h
+      exact checkReductionFrom_takersCover registry hv hctx hwf h
 
 /-! ## The contexts the checker reaches -/
 
@@ -738,17 +738,16 @@ theorem checkReductionFromR_takersCover (registry : GRuleRegistry Sig) [Registry
 rule's parameters** (`TakersCoverIn`, the form the induction carries), with the conditions of
 `Reached.takersCover`. -/
 theorem Reached.takersCoverIn {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hv : registry.theory.variants = [])
     (hseed : TakersCoverIn ctx₀) (hD : GraphTable D table)
-    (hwf : ∀ ctx, Reached registry refs D ctx₀ ctx → WellFormed ctx)
-    (h : Reached registry refs D ctx₀ ctx) : TakersCoverIn ctx := by
+    (hwf : ∀ ctx, Reached registry D ctx₀ ctx → WellFormed ctx)
+    (h : Reached registry D ctx₀ ctx) : TakersCoverIn ctx := by
   induction h with
   | seed => exact hseed
   | step hr _ _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
-      exact checkReductionFromR_takersCover registry hv refs (D.withTable table) ih
+      exact checkReductionFromR_takersCover registry hv (D.withTable table) ih
         (hwf _ hr) hcs _ hc
 
 /-- **Every node of a context the checker reaches covers its rule's parameters**, from a seed
@@ -758,12 +757,11 @@ reduction keeps it (`checkReductionFromR_takersCover`): every node a reduction a
 an instance of its rule, or a node of `fr` or `isend` at its one parameter; a substitution and a rewriting keep the length of a node's instance, and a renaming rebuilds the
 node as the node of an instance. -/
 theorem Reached.takersCover {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hv : registry.theory.variants = [])
     (hseed : TakersCoverIn ctx₀) (hD : GraphTable D table)
-    (hwf : ∀ ctx, Reached registry refs D ctx₀ ctx → WellFormed ctx)
-    (h : Reached registry refs D ctx₀ ctx) : TakersCover ctx :=
+    (hwf : ∀ ctx, Reached registry D ctx₀ ctx → WellFormed ctx)
+    (h : Reached registry D ctx₀ ctx) : TakersCover ctx :=
   (h.takersCoverIn hv hseed hD hwf).takersCover
 
 end Tamalean.Core.Refutation.Search

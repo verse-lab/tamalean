@@ -63,9 +63,9 @@ open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 /-- The step tags of the plan `certify` synthesizes at a refutation leaf, if it finds one, over
 the traces the criteria keep, with their data `D`. -/
 def synthTags {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+    (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Option (List String) :=
-  (Refutation.Search.synthPlan? registry refs D 26 ctx).map Refutation.Search.planTags
+  (Refutation.Search.synthPlan? registry D 26 ctx).map Refutation.Search.planTags
 
 open Lean Meta in
 private unsafe def evalTagsImpl (e : Expr) : MetaM (Option (List String)) := do
@@ -83,9 +83,8 @@ def leafPlanTags (tactic : String) : TacticM (List String) := do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
-    let refs ← noRefs registry
     match ← evalTags
-        (← mkAppM ``synthTags #[registry, refs, (← stepData tactic sig registry).D, ctx]) with
+        (← mkAppM ``synthTags #[registry, (← stepData tactic sig registry).D, ctx]) with
     | some tags => return tags
     | none => throwError "{tactic}: the search finds no plan here"
 

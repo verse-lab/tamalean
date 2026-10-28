@@ -41,9 +41,9 @@ theorem AddsGuarded.keeps {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 variants and without groups. -/
 theorem checkReductionFrom_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry)) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hctx : GuardedIn ctx) (_hnext : next.Bounds ctx)
-    (h : checkReductionFrom registry refs next ctx r = some cases) :
+    (h : checkReductionFrom registry next ctx r = some cases) :
     KeepsCtx registry ctx cases := by
   cases r with
   | substitute x t =>
@@ -101,10 +101,10 @@ conditions of `checkReductionFrom_keeps`, where the source table's leaves have t
 decided. -/
 theorem checkReductionFromR_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ht : TableGuarded D.table)
+    (D : CriteriaData Sig) (ht : TableGuarded D.table)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hctx : GuardedIn ctx) (hnext : next.Bounds ctx)
-    (h : checkReductionFromR registry refs D next ctx r = some cases) :
+    (h : checkReductionFromR registry D next ctx r = some cases) :
     KeepsCtx registry ctx cases := by
   cases r with
   | kuImplicit t j =>
@@ -133,7 +133,7 @@ theorem checkReductionFromR_keeps (registry : GRuleRegistry Sig) [RegistryEviden
           exact (tableSolveActionCases?_guarded registry ht hi).keeps
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_keeps registry hv hg refs hctx hnext h
+      exact checkReductionFrom_keeps registry hv hg hctx hnext h
 
 /-- **A realization of a context the checker reaches realizes the seed**, under the same
 valuations and provider assignment: every case of a reduction keeps its context
@@ -141,13 +141,12 @@ valuations and provider assignment: every case of a reduction keeps its context
 where the contexts the checker reaches and the source table's leaves have their universals
 decided (`Reached.guardedUniversals`). -/
 theorem Reached.holds_seed {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
     (hD : GraphTable D table)
     (ht : TableGuarded table)
-    (hgu : ∀ ctx, Reached registry refs D ctx₀ ctx → GuardedIn ctx)
-    (h : Reached registry refs D ctx₀ ctx) {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
+    (hgu : ∀ ctx, Reached registry D ctx₀ ctx → GuardedIn ctx)
+    (h : Reached registry D ctx₀ ctx) {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
     {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
     (hall : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ c ∈ ctx₀, c.holds registry dt tv iv π := by
@@ -157,7 +156,7 @@ theorem Reached.holds_seed {registry : GRuleRegistry Sig} [RegistryEvidence regi
   | step hr _ _ _ hb hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
       intro hall
-      exact ih (checkReductionFromR_keeps registry hv hg refs
+      exact ih (checkReductionFromR_keeps registry hv hg
         (D.withTable table) ht (hgu _ hr) hb hcs _ hc
         dt tv iv π hall)
 

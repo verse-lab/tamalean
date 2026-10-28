@@ -143,13 +143,13 @@ non-redundant trace is a trace, so such a goal may mention `KU`.
 
 **So do the sources a tactic may use.** A source says where a fact can come
 from, and its certificate says that its cases cover every producer: on every
-valid trace (`SourceRefinement.Sound`), or on the valid traces a model's criteria
-keep (`SourceRefinement.SoundOn R.NonRedundant`, `SourceSetsSound.lean`), where a
-source may leave out the cases the criteria rule out. `checkLeafPlan_sound` takes
+valid trace (`CertifiedGraphSources`), or on the valid traces a model's criteria
+keep (`CertifiedGraphSourcesOn R.NonRedundant`, `GraphSourcesSound.lean`), where a
+source may leave out the cases the criteria rule out. `checkLeafPlan_sound_graph` takes
 the second, which the first gives, so `certify` and the tactics that work by
-hand use sources of either kind, and a model's `DefaultSourcesUnderCriteria` in
-front of its `DefaultSources`. `checkLeafPlan_sound_all` takes the first, so
-`certify_all_traces` uses the `DefaultSources` alone and refuses a source
+hand use sources of either kind, a model's `DefaultGraphSourcesUnderCriteria` before
+its `DefaultGraphSources`. `checkLeafPlan_sound_all_graph` takes the first, so
+`certify_all_traces` uses the `DefaultGraphSources` alone and refuses a source
 certified under the criteria only.
 
 **The proof is deep (reified data), checked by reflection.** Inside the `check`
@@ -241,10 +241,10 @@ deconstruction steps, each a step of the context; the search takes both for an a
 no source abstracts). Those that rest on a
 fact about the registry's rules (the uniqueness of
 fresh names, `solvePremise` on a `KD` premise, the exploitation of a new node's premises) read it from the registry's evidence (`RegistryEvidence`),
-which the frontend decides once per model. For each, `checkReduction registry refs ctx r :
+which the frontend decides once per model. For each, `checkReduction registry ctx r :
 Option (List (Ctx Sig))` **computes the successor contexts** — including all
 fresh metavariables and time slots — or rejects. The fresh names come from a supply (`Supply`:
-the next metavariable and the next slot), which only grows: `checkReductionFrom registry refs
+the next metavariable and the next slot), which only grows: `checkReductionFrom registry
 next ctx r : Option (List (Supply × Ctx Sig))` takes the supply of its context and gives each
 case its own, the plan checker carries it down a plan from the ceilings of the plan's root
 (`checkLeafPlanFrom`), and `checkReduction` starts from the ceilings of its context. Every

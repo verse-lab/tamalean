@@ -136,17 +136,17 @@ private def twoGenerations : Ctx S := [frAt 0 (mv 0), frAt 1 (mv 0)]
 private def twoNames : Ctx S := [frAt 0 (mv 0), frAt 1 (mv 1)]
 
 /-- `freshUnique ?0` equates the two slots that generate `?0`. -/
-example : checkReduction registry [] twoGenerations (.freshUnique (mv 0)) =
+example : checkReduction registry twoGenerations (.freshUnique (mv 0)) =
     some [[Constraint.eqIdx ⟨0⟩ ⟨1⟩] ++ twoGenerations] := by decide +kernel
 
 /-- Where one step generates the name, the checker refuses it. -/
-example : checkReduction registry [] twoNames (.freshUnique (mv 0)) = none := by decide +kernel
-example : checkReduction registry [] [frAt 0 (mv 0)] (.freshUnique (mv 0)) = none := by
+example : checkReduction registry twoNames (.freshUnique (mv 0)) = none := by decide +kernel
+example : checkReduction registry [frAt 0 (mv 0)] (.freshUnique (mv 0)) = none := by
   decide +kernel
 
 /-- The names are compared after the context's definitions: an equation `?1 = ?0` makes the two
 steps generate one name. -/
-example : checkReduction registry [] (Constraint.eqTerm (mv 1) (mv 0) :: twoNames)
+example : checkReduction registry (Constraint.eqTerm (mv 1) (mv 0) :: twoNames)
     (.freshUnique (mv 0)) =
     some [[Constraint.eqIdx ⟨0⟩ ⟨1⟩, Constraint.eqTerm (mv 1) (mv 0)] ++ twoNames] := by
   decide +kernel
@@ -156,7 +156,7 @@ at `#2` and `#3`: `freshUnique ?0` equates the two that take it, and the two tha
 private def twoUses : Ctx S :=
   [.node ⟨0⟩ ⟨Use, [mv 0]⟩, .node ⟨1⟩ ⟨Use, [mv 0]⟩, frAt 2 (mv 0), frAt 3 (mv 0)]
 
-example : checkReduction registry [] twoUses (.freshUnique (mv 0)) =
+example : checkReduction registry twoUses (.freshUnique (mv 0)) =
     some [[Constraint.eqIdx ⟨0⟩ ⟨1⟩, Constraint.eqIdx ⟨2⟩ ⟨3⟩] ++ twoUses] := by decide +kernel
 
 /-- **No valid trace realizes two steps of `fr` of one name at two time points**: the two are one
@@ -174,7 +174,7 @@ example {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
 
 -- the search finds the name pending, and takes the move, with one case
 #guard pendingGenerated registry twoGenerations == [mv 0]
-#guard (acceptedMoves registry [] {} twoGenerations {}).map
+#guard (acceptedMoves registry {} twoGenerations {}).map
     (fun (r, cs) => (reductionTag r, cs.length)) == [("freshUnique", 1)]
 -- once the two slots are one, nothing is pending
 #guard pendingGenerated registry (Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: twoGenerations) == []

@@ -150,16 +150,16 @@ example : unionPatternParts Fun.mun unionPat = [.metaVar ⟨0⟩, .metaVar ⟨1�
 elements, logged at fresh slots before it: the name `?0`, which has a sort, and the public name
 `'c'`.  The message variable `?1` has no sort and may stand for a union, whose own `KU` need not
 be logged: it is not split on. -/
-example : checkReductionR registry [] criteria.checkerData splitCtx (.kuImplicit unionPat ⟨0⟩) =
+example : checkReductionR registry criteria.checkerData splitCtx (.kuImplicit unionPat ⟨0⟩) =
     some [[Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
       Constraint.observed (.KU (c.toPattern)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++ splitCtx] := by
   decide +kernel
 
 /-- The checker over every trace rejects the reduction… -/
-example : checkReduction registry [] splitCtx (.kuImplicit unionPat ⟨0⟩) = none := rfl
+example : checkReduction registry splitCtx (.kuImplicit unionPat ⟨0⟩) = none := rfl
 
 /-- …and so does the checker over the traces of criteria without the evidence. -/
-example : checkReductionR registry [] (RedundancyCriteria.none (registry := registry)).checkerData
+example : checkReductionR registry (RedundancyCriteria.none (registry := registry)).checkerData
     splitCtx (.kuImplicit unionPat ⟨0⟩) = none := by decide +kernel
 
 /-- `<?0, ?1>`, and `<?0, ?1> ++ ?2`: a pair and a message variable. -/
@@ -175,7 +175,7 @@ example (next : Supply) (ctx : Ctx S) (t : S.GTermPattern) (j : TimeMetaId) :
 
 /-- A pair under a union is an element: the union splits on it, and not on the message variable
 next to it. -/
-example : checkReductionR registry [] criteria.checkerData
+example : checkReductionR registry criteria.checkerData
     [Constraint.observed (.KU pairUnionPat) ⟨0⟩] (.kuImplicit pairUnionPat ⟨0⟩) =
     some [[Constraint.observed (.KU pairPat) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
       Constraint.observed (.KU pairUnionPat) ⟨0⟩]] := by
@@ -191,18 +191,18 @@ private def definedCtx : Ctx S :=
 
 /-- **A logging that is the union after the context's definitions splits as the union**, as a
 pair behind a variable does: Tamarin substitutes the equation before it splits. -/
-example : checkReductionR registry [] criteria.checkerData definedCtx (.kuImplicit definedPat ⟨0⟩) =
+example : checkReductionR registry criteria.checkerData definedCtx (.kuImplicit definedPat ⟨0⟩) =
     some [[Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
       Constraint.observed (.KU (c.toPattern)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++ definedCtx] := by
   decide +kernel
 
 /-- Without the equation `KU(?2)` is no union's, and the reduction is rejected; a variable is
 never split as it stands. -/
-example : checkReductionR registry [] criteria.checkerData definedCtx.tail
+example : checkReductionR registry criteria.checkerData definedCtx.tail
     (.kuImplicit definedPat ⟨0⟩) = none := by
   decide +kernel
 
-example : checkReductionR registry [] criteria.checkerData definedCtx
+example : checkReductionR registry criteria.checkerData definedCtx
     (.kuImplicit (.metaVar ⟨2⟩) ⟨0⟩) = none := by
   decide +kernel
 
@@ -244,7 +244,7 @@ example : (match Search.eagerSplitMoves registry criteria.checkerData nestedCtx 
     | _ => false) = true := by
   decide +kernel
 
-example : checkReductionR registry [] criteria.checkerData nestedCtx (.kuImplicit unionPat ⟨0⟩) =
+example : checkReductionR registry criteria.checkerData nestedCtx (.kuImplicit unionPat ⟨0⟩) =
     some [[Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
       Constraint.observed (.KU (.metaVar ⟨1⟩)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩,
       Constraint.observed (.KU (c.toPattern)) ⟨3⟩, Constraint.ltIdx ⟨3⟩ ⟨0⟩] ++ nestedCtx] := by
@@ -261,7 +261,7 @@ example : (Search.eagerSplitMoves registry criteria.checkerData
 /-- `?0 ++ ?1`, two message variables: the split adds nothing. -/
 private def partPat : S.GTermPattern := .func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
 
-example : checkReductionR registry [] criteria.checkerData
+example : checkReductionR registry criteria.checkerData
     [Constraint.observed (.KU partPat) ⟨0⟩] (.kuImplicit partPat ⟨0⟩) =
     some [[Constraint.observed (.KU partPat) ⟨0⟩]] := by
   decide +kernel

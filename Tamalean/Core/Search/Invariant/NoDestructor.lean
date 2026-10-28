@@ -1437,10 +1437,9 @@ no group. -/
 theorem checkReductionFrom_noDestructor (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hreg : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry))
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hctx : NoDestructor ctx) (hr : r.dataConstructorOnly = true)
-    (h : checkReductionFrom registry refs next ctx r = some cases) :
+    (h : checkReductionFrom registry next ctx r = some cases) :
     CasesNoDestructor cases := by
   cases r with
   | substitute x t => exact substitute_noDestructor registry hctx h
@@ -1489,11 +1488,10 @@ destructor, applies none**, from a context that applies none, with the scope's c
 theorem checkReductionFromR_noDestructor (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hreg : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ht : TableNoDestructor D.table)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hctx : NoDestructor ctx) (hr : r.dataConstructorOnly = true)
-    (h : checkReductionFromR registry refs D next ctx r = some cases) :
+    (h : checkReductionFromR registry D next ctx r = some cases) :
     CasesNoDestructor cases := by
   cases r with
   | kuImplicit t j =>
@@ -1522,7 +1520,7 @@ theorem checkReductionFromR_noDestructor (registry : GRuleRegistry Sig) [Registr
           exact (tableSolveActionCases?_noDestructor registry ht hctx hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_noDestructor registry hreg hv hg refs hctx hr h
+      exact checkReductionFrom_noDestructor registry hreg hv hg hctx hr h
 
 /-! ## The contexts the checker reaches -/
 
@@ -1534,19 +1532,18 @@ table of variants and without a group, with a source table whose leaves apply no
 Every reduction `Reached` follows has data without destructors, and each of its cases applies
 none (`checkReductionFromR_noDestructor`). -/
 theorem Reached.noDestructor {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hreg : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
     (hD : GraphTable D table)
     (ht : TableNoDestructor table)
-    (hseed : ctx₀.constructorOnlyB = true) (h : Reached registry refs D ctx₀ ctx) :
+    (hseed : ctx₀.constructorOnlyB = true) (h : Reached registry D ctx₀ ctx) :
     NoDestructor ctx := by
   induction h with
   | seed => exact noDestructor_iff.mpr hseed
   | step _ hr _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
-      exact checkReductionFromR_noDestructor registry hreg hv hg refs
+      exact checkReductionFromR_noDestructor registry hreg hv hg
         (D.withTable table) ht ih hr hcs _ hc
 
 end Tamalean.Core.Refutation.Search

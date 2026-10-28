@@ -125,7 +125,7 @@ deconstruction can bring to the root, and the message of an encryption is one, s
 for `KU(~s)` is that `Send` sent the encryption: as a graph source, a `coerce` of `~s` whose
 `KD` premise is open, and the step of `Send` before it.  The search solves the premise by a
 chain from a received output, which reaches `~s` only through the decryption, whose key `k`
-stays secret.  The source refinement this restates said only that `Send` sent it, which no
+stays secret.  The fact-form source this restates said only that `Send` sent it, which no
 trace could be built from, and `certify` stopped there. -/
 theorem secret_s : Lemmas.secret_s := by
   certify

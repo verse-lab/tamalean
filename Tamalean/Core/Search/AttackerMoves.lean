@@ -96,15 +96,14 @@ theorem dck_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {n
   dco_cases h
 
 theorem dck_of_evaluationMove? {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {ctx : Ctx Sig} {next : Supply}
-    {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : evaluationMove? registry refs ctx next = some m) : m.1.dataChecked = true := by
+    {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : evaluationMove? registry ctx next = some m) : m.1.dataChecked = true := by
   unfold evaluationMove? at h
   have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataChecked = true) →
       ∀ (best : Option (Reduction Sig × List (Supply × Ctx Sig))),
       (∀ b, best = some b → b.1.dataChecked = true) →
       ∀ b, rs.foldl (fun best r =>
-        match prunedCases registry refs next ctx r with
+        match prunedCases registry next ctx r with
         | some cases =>
             match best with
             | some (_, least) => if cases.length < least.length then some (r, cases) else best
@@ -566,12 +565,12 @@ theorem dck_of_mem_supplyMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {r
   rfl
 
 theorem dck_of_mem_backstopMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply}
     {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
     (ha : ∀ r m, accept r = some m → m.1 = r)
     {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ backstopMoves registry refs D ctx memo next accept) :
+    (h : m ∈ backstopMoves registry D ctx memo next accept) :
     m.1.dataChecked = true := by
   unfold backstopMoves at h
   have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataChecked = true) →
@@ -603,12 +602,12 @@ theorem dck_of_mem_backstopMoves {registry : GRuleRegistry Sig}
   · exact key _ (fun _ hr => dck_of_mem_chainMoves hr) h
 
 theorem dck_of_mem_deferredMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply}
     {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
     (ha : ∀ r m, accept r = some m → m.1 = r)
     {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ deferredMoves registry refs D ctx memo next accept) :
+    (h : m ∈ deferredMoves registry D ctx memo next accept) :
     m.1.dataChecked = true := by
   unfold deferredMoves at h
   have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataChecked = true) →
@@ -625,9 +624,9 @@ theorem dck_of_mem_deferredMoves {registry : GRuleRegistry Sig}
 
 /-- A move of a list the acceptance keeps is of the list. -/
 theorem mem_of_mem_filterMap_searchAccept {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
+    {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {rs : List (Reduction Sig)} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ rs.filterMap (searchAccept registry refs D next ctx)) : m.1 ∈ rs := by
+    (h : m ∈ rs.filterMap (searchAccept registry D next ctx)) : m.1 ∈ rs := by
   obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp h
   rw [searchAccept_fst hm]
   exact hr
@@ -636,11 +635,11 @@ theorem mem_of_mem_filterMap_searchAccept {registry : GRuleRegistry Sig}
 (`Reduction.dataChecked`: no destructor, every application at its arity): each generator proposes
 only such moves. -/
 theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ rankedMoves registry refs D ctx memo next) : m.1.dataChecked = true := by
+    (h : m ∈ rankedMoves registry D ctx memo next) : m.1.dataChecked = true := by
   have hacc : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataChecked = true) →
-      m ∈ rs.filterMap (searchAccept registry refs D next ctx) →
+      m ∈ rs.filterMap (searchAccept registry D next ctx) →
       m.1.dataChecked = true :=
     fun rs hrs hm => hrs _ (mem_of_mem_filterMap_searchAccept hm)
   unfold rankedMoves at h
@@ -721,9 +720,9 @@ theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig}
 
 /-- **The search's moves are `rankedMoves`'**: `acceptedMoves` keeps every one of them. -/
 theorem acceptedMoves_eq_rankedMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} :
-    acceptedMoves registry refs D ctx memo next = rankedMoves registry refs D ctx memo next :=
+    acceptedMoves registry D ctx memo next = rankedMoves registry D ctx memo next :=
   List.filter_eq_self.mpr fun _ h => dck_of_mem_rankedMoves h
 
 /-! ## The tiers of `rankedMoves` -/
@@ -731,17 +730,17 @@ theorem acceptedMoves_eq_rankedMoves {registry : GRuleRegistry Sig}
 /-- **Where `rankedMoves` offers no move, no tier from the chases on accepts one**: every tier
 before them offers its move alone where it has one, and so does every later tier where it accepts
 one. -/
-theorem tiers_eq_nil {registry : GRuleRegistry Sig} {refs : List (SourceRefinement registry)}
+theorem tiers_eq_nil {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
-    (h : rankedMoves registry refs D ctx memo next = []) :
+    (h : rankedMoves registry D ctx memo next = []) :
     (chaseMoves registry D ctx memo next).filterMap
-        (searchAccept registry refs D next ctx) = [] ∧
+        (searchAccept registry D next ctx) = [] ∧
       (completionMoves registry ctx memo).filterMap
-        (searchAccept registry refs D next ctx) = [] ∧
+        (searchAccept registry D next ctx) = [] ∧
       (rawAttackerMoves registry D ctx memo next).filterMap
-        (searchAccept registry refs D next ctx) = [] ∧
-      deferredMoves registry refs D ctx memo next
-        (searchAccept registry refs D next ctx) = [] := by
+        (searchAccept registry D next ctx) = [] ∧
+      deferredMoves registry D ctx memo next
+        (searchAccept registry D next ctx) = [] := by
   unfold rankedMoves at h
   split at h
   · cases h
@@ -805,47 +804,47 @@ theorem filterMap_ne_nil {α β : Type} {f : α → Option β} {l : List α} {a 
 
 /-- **A chase the search accepts is a move.** -/
 theorem acceptedMoves_ne_nil_of_chase {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hr : r ∈ chaseMoves registry D ctx memo next)
-    (ha : searchAccept registry refs D next ctx r = some m) :
-    acceptedMoves registry refs D ctx memo next ≠ [] := by
+    (ha : searchAccept registry D next ctx r = some m) :
+    acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   exact fun h => filterMap_ne_nil hr ha (tiers_eq_nil h).1
 
 /-- **A move for a leaf that is not yet a trace that the search accepts is a move.** -/
 theorem acceptedMoves_ne_nil_of_completion {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hr : r ∈ completionMoves registry ctx memo)
-    (ha : searchAccept registry refs D next ctx r = some m) :
-    acceptedMoves registry refs D ctx memo next ≠ [] := by
+    (ha : searchAccept registry D next ctx r = some m) :
+    acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   exact fun h => filterMap_ne_nil hr ha (tiers_eq_nil h).2.1
 
 /-- **A move on an attacker fact no source abstracts that the search accepts is a move.** -/
 theorem acceptedMoves_ne_nil_of_raw {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hr : r ∈ rawAttackerMoves registry D ctx memo next)
-    (ha : searchAccept registry refs D next ctx r = some m) :
-    acceptedMoves registry refs D ctx memo next ≠ [] := by
+    (ha : searchAccept registry D next ctx r = some m) :
+    acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   exact fun h => filterMap_ne_nil hr ha (tiers_eq_nil h).2.2.1
 
 /-- **A deferred chase the search accepts is a move**: one of `producerMoves` past the chase
 bound, or of `rawAttackerMoves`, both with `bounded := false`. -/
 theorem acceptedMoves_ne_nil_of_deferred {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hr : r ∈ producerMoves registry D ctx memo (bounded := false) ∨
       r ∈ rawAttackerMoves registry D ctx memo next (bounded := false))
-    (ha : searchAccept registry refs D next ctx r = some m) :
-    acceptedMoves registry refs D ctx memo next ≠ [] := by
+    (ha : searchAccept registry D next ctx r = some m) :
+    acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   intro h
   have hd := (tiers_eq_nil h).2.2.2
@@ -863,9 +862,9 @@ theorem acceptedMoves_ne_nil_of_deferred {registry : GRuleRegistry Sig}
 /-- **Where `rankedMoves` offers no move, the last tier offers none**: the search consults the last
 tier (`backstopMoves`) where it accepts no deferred chase. -/
 theorem backstopMoves_eq_nil {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} (h : rankedMoves registry refs D ctx memo next = []) :
-    backstopMoves registry refs D ctx memo next (searchAccept registry refs D next ctx) = [] := by
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} (h : rankedMoves registry D ctx memo next = []) :
+    backstopMoves registry D ctx memo next (searchAccept registry D next ctx) = [] := by
   have hd := (tiers_eq_nil h).2.2.2
   unfold deferredMoves at hd
   split at hd
@@ -877,10 +876,10 @@ theorem backstopMoves_eq_nil {registry : GRuleRegistry Sig}
 /-- **An instance past `reuseChainBound` is a move**: where no earlier tier offers a move, the last
 tier takes the instance alone, and the checker accepts it. -/
 theorem acceptedMoves_ne_nil_of_backstopInstance {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     (hs : saturationStep? registry ctx memo next (chainBound := false) = some r) :
-    acceptedMoves registry refs D ctx memo next ≠ [] := by
+    acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   intro h
   have hb := backstopMoves_eq_nil h
@@ -888,7 +887,7 @@ theorem acceptedMoves_ne_nil_of_backstopInstance {registry : GRuleRegistry Sig}
   split at hb
   · cases hb
   · rename_i hnone
-    have hc := FormulaMoves.checkReductionFrom_isSome_of_saturationStep? (refs := refs) hs
+    have hc := FormulaMoves.checkReductionFrom_isSome_of_saturationStep? hs
     obtain ⟨cs, hcs⟩ := Option.isSome_iff_exists.mp hc
     simp [hs, prunedCases, hcs] at hnone
 
@@ -898,14 +897,14 @@ of these, all with `backstops := false`:
 * the chase of a protocol state fact past `protoChaseBound` (`producerMoves`);
 * the chase of a `KU` by the rules past `rawChaseBound` (`rawAttackerMoves`). -/
 theorem acceptedMoves_ne_nil_of_backstop {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hr : r ∈ chainMoves registry ctx (backstops := false) ∨
       r ∈ producerMoves registry D ctx memo (bounded := false) (backstops := false) ∨
       r ∈ rawAttackerMoves registry D ctx memo next (bounded := false) (backstops := false))
-    (ha : searchAccept registry refs D next ctx r = some m) :
-    acceptedMoves registry refs D ctx memo next ≠ [] := by
+    (ha : searchAccept registry D next ctx r = some m) :
+    acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   intro h
   have hb := backstopMoves_eq_nil h
@@ -930,11 +929,11 @@ theorem acceptedMoves_ne_nil_of_backstop {registry : GRuleRegistry Sig}
 search's last tier proposes one for every goal of the reader that no step supplies an occurrence
 (`supplyMoves`), after every other move. -/
 theorem acceptedMoves_ne_nil_of_supplyMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)} (hr : r ∈ supplyMoves registry ctx)
-    (ha : searchAccept registry refs D next ctx r = some m) :
-    acceptedMoves registry refs D ctx memo next ≠ [] := by
+    (ha : searchAccept registry D next ctx r = some m) :
+    acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   intro h
   have hb := backstopMoves_eq_nil h
@@ -956,11 +955,11 @@ accepts, is a move**: the search's last tier proposes it for every such goal of 
 (`actionMoves`), after every other move but those for attacker facts and those that record where
 a message variable comes from. -/
 theorem acceptedMoves_ne_nil_of_actionMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)} (hr : r ∈ actionMoves registry ctx)
-    (ha : searchAccept registry refs D next ctx r = some m) :
-    acceptedMoves registry refs D ctx memo next ≠ [] := by
+    (ha : searchAccept registry D next ctx r = some m) :
+    acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   intro h
   have hb := backstopMoves_eq_nil h
@@ -983,12 +982,12 @@ theorem acceptedMoves_ne_nil_of_actionMoves {registry : GRuleRegistry Sig}
 the search's last tier proposes one for every such goal of the reader (`explainMoves`), after every
 other move but those that record where a message variable comes from. -/
 theorem acceptedMoves_ne_nil_of_explainMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hr : r ∈ explainMoves registry D ctx)
-    (ha : searchAccept registry refs D next ctx r = some m) :
-    acceptedMoves registry refs D ctx memo next ≠ [] := by
+    (ha : searchAccept registry D next ctx r = some m) :
+    acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   intro h
   have hb := backstopMoves_eq_nil h
@@ -1012,11 +1011,11 @@ theorem acceptedMoves_ne_nil_of_explainMoves {registry : GRuleRegistry Sig}
 /-- **A move that records where a message variable comes from, which the search accepts, is a
 move**: the search's last tier proposes the moves of `provenanceMoves` after every other move. -/
 theorem acceptedMoves_ne_nil_of_provenanceMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)} (hr : r ∈ provenanceMoves registry D ctx)
-    (ha : searchAccept registry refs D next ctx r = some m) :
-    acceptedMoves registry refs D ctx memo next ≠ [] := by
+    (ha : searchAccept registry D next ctx r = some m) :
+    acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   intro h
   have hb := backstopMoves_eq_nil h
@@ -1050,14 +1049,14 @@ theorem progresses_cons {ctx rc : Ctx Sig} {next : Supply} {k : Constraint Sig}
 progress.  The search's pruning reads the plan checker's reduction (`checkReductionFromG`), which
 is `checkReductionFromR`'s at a reduction other than `solveAction` and `solvePremise` (`hG`, by
 `rfl` there), and at those where the data has no graph source (`checkReductionFromG_of_nil`). -/
-theorem accept_of_progress {registry : GRuleRegistry Sig} {refs : List (SourceRefinement registry)}
+theorem accept_of_progress {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)}
-    (hc : checkReductionFromR registry refs D next ctx r = some cases)
+    (hc : checkReductionFromR registry D next ctx r = some cases)
     (hp : ∀ c ∈ cases, progresses ctx [c] (readCtx ctx) = true)
-    (hG : checkReductionFromG registry refs D next ctx r =
-      checkReductionFromR registry refs D next ctx r := by rfl) :
-    ∃ m, searchAccept registry refs D next ctx r = some m := by
+    (hG : checkReductionFromG registry D next ctx r =
+      checkReductionFromR registry D next ctx r := by rfl) :
+    ∃ m, searchAccept registry D next ctx r = some m := by
   unfold searchAccept prunedCasesR
   rw [hG, hc, Option.map_some]
   rcases progresses_filter hp (fun br => !prunedCase registry br.2) with h | h
@@ -1069,14 +1068,14 @@ theorem accept_of_progress {registry : GRuleRegistry Sig} {refs : List (SourceRe
 
 /-- **`accept_of_progress` where the plan checker is the checker over other data**, `D'`: a table's
 graph sources are the checker with the table (`GraphTable.checkReductionFromG_eq`). -/
-theorem accept_of_progress_of_eq {registry : GRuleRegistry Sig} {refs : List (SourceRefinement registry)}
+theorem accept_of_progress_of_eq {registry : GRuleRegistry Sig}
     {D D' : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)}
-    (hc : checkReductionFromR registry refs D' next ctx r = some cases)
+    (hc : checkReductionFromR registry D' next ctx r = some cases)
     (hp : ∀ c ∈ cases, progresses ctx [c] (readCtx ctx) = true)
-    (hG : checkReductionFromG registry refs D next ctx r =
-      checkReductionFromR registry refs D' next ctx r) :
-    ∃ m, searchAccept registry refs D next ctx r = some m := by
+    (hG : checkReductionFromG registry D next ctx r =
+      checkReductionFromR registry D' next ctx r) :
+    ∃ m, searchAccept registry D next ctx r = some m := by
   unfold searchAccept prunedCasesR
   rw [hG, hc, Option.map_some]
   rcases progresses_filter hp (fun br => !prunedCase registry br.2) with h | h
@@ -1167,14 +1166,14 @@ open SolvedForm in
 /-- **An attacker fact the check reports at an open leaf is the condition's failure** on the
 leaf's expansion, with the certificate its path replays into. -/
 theorem explainedFailure_of_leafFailure {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {f : AttackerFailure Sig}
-    (h : leafFailure registry refs D lemmas l = .ok (some (.goal (.attacker f)))) :
+    (h : leafFailure registry D lemmas l = .ok (some (.goal (.attacker f)))) :
     ∃ cert : Certificate Sig, explainedFailure registry D
       (View.of registry (readCtx l.ctx) (cert.withNodes l.ctx))
       (readCtx l.ctx) (cert.withNodes l.ctx) = some (.goal (.attacker f)) := by
   unfold leafFailure at h
-  cases hc : certificate registry refs l with
+  cases hc : certificate registry l with
   | error e => rw [hc] at h; cases h
   | ok cert =>
       rw [hc] at h
@@ -1368,10 +1367,10 @@ theorem edge_not_mem_of_openPosition {ctx : Ctx Sig} {F : GFactPattern Sig} {s :
 /-- **The solution of an open `Out` premise of a chain's receiving step is accepted**: every case
 adds an edge into it, which the context lacks. -/
 theorem accept_solvePremise_out {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {next : Supply}
+    {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {next : Supply}
     {ctx : Ctx Sig} {s : TimeMetaId} {P : GFactPattern Sig} (hD : GraphTable D table)
     (hP : chainOut? ctx s = some P) :
-    ∃ m, searchAccept registry refs D next ctx (.solvePremise s 0) = some m := by
+    ∃ m, searchAccept registry D next ctx (.solvePremise s 0) = some m := by
   unfold chainOut? at hP
   obtain ⟨n, hn, hP⟩ := Option.bind_eq_some_iff.mp hP
   split at hP
@@ -1408,11 +1407,11 @@ theorem accept_solvePremise_out {registry : GRuleRegistry Sig}
 edge from its start to its end, which the context lacks, and every step of a deconstruction rule
 adds the edge into the step and the chain from it, which the context does not both have. -/
 theorem accept_chainStep {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
+    {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat}
     (hc : Constraint.chain s k t l ∈ ctx) (hunf : chainUnfolded ctx s k t l = false)
     (hkd : ChainAtKD ctx s k t l) :
-    ∃ m, searchAccept registry refs D next ctx (.chainStep s k t l) = some m := by
+    ∃ m, searchAccept registry D next ctx (.chainStep s k t l) = some m := by
   obtain ⟨a, u, ha, hu⟩ := hkd
   unfold chainUnfolded at hunf
   simp only [Bool.or_eq_false_iff, List.any_eq_false] at hunf
@@ -1457,14 +1456,14 @@ premise, or its next step, among the chases (`chainMoves`), and the last tier ta
 past `chainDepthBound` (`backstopMoves`).  The search accepts the move.  (The check reads a chain
 as settled where the search reads it as waiting, `chainWaitsAt?`: `chainWaitsAt?_eq_none`.) -/
 theorem acceptedMoves_ne_nil_of_openChainAt {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {s : TimeMetaId} {k : Nat}
     {t : TimeMetaId} {i : Nat}
-    (hf : SolvedForm.leafFailure registry refs D lemmas l =
+    (hf : SolvedForm.leafFailure registry D lemmas l =
       .ok (some (.goal (.attacker (.openChainAt s k t i)))))
     (hwait : chainWaitsAt? registry l.ctx s k = none) (hkd : ChainAtKD l.ctx s k t i)
     (hD : GraphTable D table) :
-    acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
+    acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨cert, he⟩ := explainedFailure_of_leafFailure hf
   obtain ⟨hc, hns⟩ := chain_of_explainedFailure he
   have hraw := chain_mem_readCtx.mp hc
@@ -1475,12 +1474,12 @@ theorem acceptedMoves_ne_nil_of_openChainAt {registry : GRuleRegistry Sig}
   have hopen := mem_openChains hraw hunf
   cases hout : chainOut? l.ctx s with
   | some P =>
-      obtain ⟨m, hm⟩ := accept_solvePremise_out (registry := registry) (refs := refs) (D := D)
+      obtain ⟨m, hm⟩ := accept_solvePremise_out (registry := registry) (D := D)
         (next := l.next) hD hout
       exact acceptedMoves_ne_nil_of_chase
         (mem_chaseMoves_of_mem_chainMoves (solvePremise_mem_chainMoves hopen (by simp [hout]))) hm
   | none =>
-      obtain ⟨m, hm⟩ := accept_chainStep (registry := registry) (refs := refs) (D := D)
+      obtain ⟨m, hm⟩ := accept_chainStep (registry := registry) (D := D)
         (next := l.next) hraw hunf hkd
       by_cases hdepth : chainDepthBound ≤ chainDepth registry l.ctx t i
       · -- past `chainDepthBound`: the last tier
@@ -1563,10 +1562,10 @@ def PositionsAtHead (ctx : Ctx Sig) : Prop :=
 /-- **The solution of an open position is accepted**, where it is one of the first node at its
 slot: every case adds a step or a chain at a new slot. -/
 theorem accept_solvePremise {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {next : Supply}
+    {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {next : Supply}
     {ctx : Ctx Sig} {s : TimeMetaId} {l : Nat} (hD : GraphTable D table) (hb : next.Bounds ctx)
     (hhead : ∃ n, (nodesAt ctx s).head? = some n ∧ (n.premise? l).isSome = true) :
-    ∃ m, searchAccept registry refs D next ctx (.solvePremise s l) = some m := by
+    ∃ m, searchAccept registry D next ctx (.solvePremise s l) = some m := by
   obtain ⟨n, hn, hp⟩ := hhead
   obtain ⟨P, hP⟩ := Option.isSome_iff_exists.mp hp
   by_cases hkd : (RegistryEvidence.ofChecks registry).kdFromOutputs = true ∧
@@ -1700,11 +1699,11 @@ theorem mem_factInState_of_openPremises {registry : GRuleRegistry Sig} {ctx : Ct
 /-- **The search's move for a tracked occurrence is accepted**, where its open positions are
 the first nodes': the solution of the premise at its open position. -/
 theorem accept_premiseMove {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {D : CriteriaData Sig}
     {table : List (SourceEntry Sig)} {next : Supply} {ctx : Ctx Sig} {F : GFactPattern Sig}
     {s : TimeMetaId} {r : Reduction Sig} (hD : GraphTable D table) (hb : next.Bounds ctx)
     (hpos : PositionsAtHead ctx) (hr : premiseMove ctx F s = some r) :
-    ∃ m, searchAccept registry refs D next ctx r = some m := by
+    ∃ m, searchAccept registry D next ctx r = some m := by
   unfold premiseMove at hr
   obtain ⟨l, hl, rfl⟩ := Option.map_eq_some_iff.mp hr
   exact accept_solvePremise hD hb (hpos F s l hl)
@@ -1772,14 +1771,14 @@ open SolvedForm in
 /-- **An occurrence the check reports unsupplied is the first the search reads so**, with its
 position. -/
 theorem head_unsupplied_of_leafFailure {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {F : GFactPattern Sig} {s : TimeMetaId}
     {pos : Option Nat}
-    (h : leafFailure registry refs D lemmas l =
+    (h : leafFailure registry D lemmas l =
       .ok (some (.goal (.premise (.unsupplied F s pos))))) :
     (unsuppliedOccurrences registry l.ctx l.ctx).head? = some (F, s, pos) := by
   unfold leafFailure at h
-  cases hc : certificate registry refs l with
+  cases hc : certificate registry l with
   | error e => rw [hc] at h; cases h
   | ok cert =>
       rw [hc] at h
@@ -1936,13 +1935,13 @@ the leaf open, so that a premise position belongs to the first node at its slot
 (`headPosition_of_leafCloses`).  Where an earlier tier takes a move, the search has one all the
 more. -/
 theorem acceptedMoves_ne_nil_of_unsuppliedAt {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {F : GFactPattern Sig} {s : TimeMetaId}
     {k : Nat} (hb : l.next.Bounds l.ctx) (hcl : leafCloses registry l.ctx = false)
-    (hf : SolvedForm.leafFailure registry refs D lemmas l =
+    (hf : SolvedForm.leafFailure registry D lemmas l =
       .ok (some (.goal (.premise (.unsupplied F s (some k))))))
     (hD : GraphTable D table) :
-    acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
+    acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   have hmem := List.mem_of_head? (head_unsupplied_of_leafFailure hf)
   obtain ⟨-, -, hposOf⟩ := of_mem_unsuppliedOccurrences hmem
   -- the reader's goal, whose move the last tier proposes
@@ -2035,9 +2034,9 @@ state (`of_mem_unsuppliedOccurrences`) at no premise position of a node there
 (`counted_not_position`), and a fact the leaf does not store is a node's premise
 (`mem_nodePremisePositions_of_mem_readCtx`). -/
 theorem not_unsupplied_none {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {F : GFactPattern Sig} {s : TimeMetaId}
-    (hf : SolvedForm.leafFailure registry refs D lemmas l =
+    (hf : SolvedForm.leafFailure registry D lemmas l =
       .ok (some (.goal (.premise (.unsupplied F s none)))))
     (hst : Constraint.factInState F s ∉ l.ctx) : False := by
   have hmem := List.mem_of_head? (head_unsupplied_of_leafFailure hf)
@@ -2054,9 +2053,9 @@ open SolvedForm in
 /-- **What the check reports unexplained is a `KU` or a `KD`**: the condition on attacker facts
 reads those alone, an `In` and a logged `K` by the `KU` of their message. -/
 theorem unexplained_KU_or_KD {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {F : GFactPattern Sig} {s : TimeMetaId}
-    (h : leafFailure registry refs D lemmas l = .ok (some (.goal (.attacker (.unexplained F s))))) :
+    (h : leafFailure registry D lemmas l = .ok (some (.goal (.attacker (.unexplained F s))))) :
     (∃ t, F = .KU t) ∨ ∃ t, F = .KD t := by
   obtain ⟨cert, he⟩ := explainedFailure_of_leafFailure h
   rw [explainedFailure_eq] at he

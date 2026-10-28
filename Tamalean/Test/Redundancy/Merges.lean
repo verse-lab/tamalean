@@ -168,31 +168,31 @@ private def kuCtx : Ctx S := [Constraint.observed (.KU x) ⟨0⟩, Constraint.ob
 
 /-- **Over non-redundant traces the two loggings are one step**: one branch, which adds
 `#0 = #1`. -/
-example : checkReductionR registry [] criteria.checkerData kuCtx (.kuUnique x ⟨0⟩ ⟨1⟩) =
+example : checkReductionR registry criteria.checkerData kuCtx (.kuUnique x ⟨0⟩ ⟨1⟩) =
     some [Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: kuCtx] := rfl
 
 /-- The checker over every trace rejects the merge… -/
-example : checkReduction registry [] kuCtx (.kuUnique x ⟨0⟩ ⟨1⟩) = none := rfl
+example : checkReduction registry kuCtx (.kuUnique x ⟨0⟩ ⟨1⟩) = none := rfl
 
 /-- …and so does the checker over the traces of criteria without the evidence… -/
-example : checkReductionR registry [] (RedundancyCriteria.none (registry := registry)).checkerData
+example : checkReductionR registry (RedundancyCriteria.none (registry := registry)).checkerData
     kuCtx (.kuUnique x ⟨0⟩ ⟨1⟩) = none := rfl
 
 /-- …and a merge of a slot with itself, or with a slot the context does not log `KU(?0)` at. -/
-example : checkReductionR registry [] criteria.checkerData kuCtx (.kuUnique x ⟨0⟩ ⟨0⟩) = none :=
+example : checkReductionR registry criteria.checkerData kuCtx (.kuUnique x ⟨0⟩ ⟨0⟩) = none :=
   rfl
-example : checkReductionR registry [] criteria.checkerData kuCtx (.kuUnique x ⟨0⟩ ⟨2⟩) = none :=
+example : checkReductionR registry criteria.checkerData kuCtx (.kuUnique x ⟨0⟩ ⟨2⟩) = none :=
   rfl
 
 /-- Two steps at `#0` and at `#1` that both conclude `KD(?0)`. -/
 private def kdCtx : Ctx S := [.conclusionAt (.KD x) ⟨0⟩, .conclusionAt (.KD x) ⟨1⟩]
 
 /-- **Over non-redundant traces they are one step**… -/
-example : checkReductionR registry [] criteria.checkerData kdCtx (.kdUnique x ⟨0⟩ ⟨1⟩) =
+example : checkReductionR registry criteria.checkerData kdCtx (.kdUnique x ⟨0⟩ ⟨1⟩) =
     some [Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: kdCtx] := rfl
 
 /-- …and the checker over every trace rejects the merge. -/
-example : checkReduction registry [] kdCtx (.kdUnique x ⟨0⟩ ⟨1⟩) = none := rfl
+example : checkReduction registry kdCtx (.kdUnique x ⟨0⟩ ⟨1⟩) = none := rfl
 
 /-- Both merges need non-redundant traces. -/
 example : (.kuUnique x ⟨0⟩ ⟨1⟩ : Reduction S).needsNonRedundant = true := rfl
@@ -211,7 +211,7 @@ theorem distinctCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTra
   rstep (.kuUnique x ⟨0⟩ ⟨1⟩)
 
 /-- Over every trace no plan of this shape checks. -/
-example : checkPlan registry [] distinctCtx (.reduce (.kuUnique x ⟨0⟩ ⟨1⟩) []) = false := by
+example : checkPlan registry distinctCtx (.reduce (.kuUnique x ⟨0⟩ ⟨1⟩) []) = false := by
   decide
 
 /-! ## One message under two patterns
@@ -234,21 +234,21 @@ private def kuDefCtx : Ctx S := Constraint.eqTerm x hy :: kuTwoCtx
 example : resolveN (ctxDefs registry.theory kuDefCtx) 2 x = hy := by decide
 
 /-- **The two loggings are one step**, under either pattern: one branch, which adds `#0 = #1`. -/
-example : checkReductionR registry [] criteria.checkerData kuDefCtx (.kuUnique x ⟨0⟩ ⟨1⟩) =
+example : checkReductionR registry criteria.checkerData kuDefCtx (.kuUnique x ⟨0⟩ ⟨1⟩) =
     some [Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: kuDefCtx] := by decide
-example : checkReductionR registry [] criteria.checkerData kuDefCtx (.kuUnique hy ⟨0⟩ ⟨1⟩) =
+example : checkReductionR registry criteria.checkerData kuDefCtx (.kuUnique hy ⟨0⟩ ⟨1⟩) =
     some [Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: kuDefCtx] := by decide
 
 /-- Without the equation they are loggings of two terms, and nothing merges them. -/
-example : checkReductionR registry [] criteria.checkerData kuTwoCtx (.kuUnique x ⟨0⟩ ⟨1⟩) =
+example : checkReductionR registry criteria.checkerData kuTwoCtx (.kuUnique x ⟨0⟩ ⟨1⟩) =
     none := by
   decide
-example : checkReductionR registry [] criteria.checkerData kuTwoCtx (.kuUnique hy ⟨0⟩ ⟨1⟩) =
+example : checkReductionR registry criteria.checkerData kuTwoCtx (.kuUnique hy ⟨0⟩ ⟨1⟩) =
     none := by
   decide
 
 /-- Nor does the equation merge a logging with one of another term, `KU(h(?2))`. -/
-example : checkReductionR registry [] criteria.checkerData
+example : checkReductionR registry criteria.checkerData
     (Constraint.observed (.KU (.func .h [.metaVar ⟨2⟩])) ⟨2⟩ :: kuDefCtx)
     (.kuUnique x ⟨0⟩ ⟨2⟩) = none := by
   decide
@@ -286,7 +286,7 @@ private def kdDefCtx : Ctx S :=
   [Constraint.eqTerm x hy, .conclusionAt (.KD x) ⟨0⟩, .conclusionAt (.KD hy) ⟨1⟩]
 
 /-- **They are one step**… -/
-example : checkReductionR registry [] criteria.checkerData kdDefCtx (.kdUnique x ⟨0⟩ ⟨1⟩) =
+example : checkReductionR registry criteria.checkerData kdDefCtx (.kdUnique x ⟨0⟩ ⟨1⟩) =
     some [Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: kdDefCtx] := by decide
 
 /-- …which the search merges, and without the equation they are two. -/
@@ -294,7 +294,7 @@ example : (match Search.mergeMoves registry criteria.checkerData kdDefCtx with
     | [.kdUnique t i j] => t == x && i == ⟨0⟩ && j == ⟨1⟩
     | _ => false) = true := by
   decide
-example : checkReductionR registry [] criteria.checkerData kdDefCtx.tail (.kdUnique x ⟨0⟩ ⟨1⟩) =
+example : checkReductionR registry criteria.checkerData kdDefCtx.tail (.kdUnique x ⟨0⟩ ⟨1⟩) =
     none := by
   decide
 example : (Search.mergeMoves registry criteria.checkerData kdDefCtx.tail).isEmpty = true := by

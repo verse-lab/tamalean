@@ -1,4 +1,5 @@
-import Tamalean.Core.Proof.Sources.SourceSetsSound
+import Tamalean.Core.Proof.Sources.TraceFacts
+import Tamalean.Engine.Proof.Checker.RefutationChecker
 import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
 import Tamalean.Core.Normalized.FreshnessSound
 import Tamalean.Engine.Syntax.Attacker
@@ -16,7 +17,7 @@ sources lemma; we do the same, generically:
   also be consumed by the protocol step that produced `s` (handled via
   `fresh_consumed_unique`, in the assembly).
 
-Neither needs a `TermSourceRefinement`; both are protocol-independent facts about
+Neither needs a source of the model; both are protocol-independent facts about
 the fixed attacker rules.
 -/
 

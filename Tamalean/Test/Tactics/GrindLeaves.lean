@@ -125,7 +125,6 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
     let R? ← if overEveryTrace then pure none else pure (some (← recoverNonRedundantHyp).1)
     -- as `certify` runs the search: with the registry's graph sources where it has them
     let graph? ← graphSources? "#grind_leaves" registry R?
-    let refs ← noRefs registry
     let noCriteria ← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry]
     -- and with the flag of the registry's theory (`withTheoryLeaves`)
     let D ← withTheoryLeaves registry (← criteriaData (R?.getD noCriteria))
@@ -134,7 +133,7 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
       | none => pure D
     let fuel := tamalean.test.grindLeaves.fuel.get (← getOptions)
     let data ← match ← evalLeaves
-        (← mkAppM ``Search.leafPlanLeaves #[registry, refs, D, mkNatLit fuel, ctx]) with
+        (← mkAppM ``Search.leafPlanLeaves #[registry, D, mkNatLit fuel, ctx]) with
       | .ok d => pure d
       | .error e => throwError "#grind_leaves: {thm}: {e}"
     -- each leaf, a theorem of its own

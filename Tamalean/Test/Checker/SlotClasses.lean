@@ -140,7 +140,7 @@ example : checkCloserT freeReg betweenCtx .contra = true := by decide
 slot in between, whose two disjuncts the context refutes (`instantiate`).  The search proposes
 no such instance: the adjacency has no action and no equation for it to match. -/
 example :
-    checkReduction freeReg [] betweenCtx
+    checkReduction freeReg betweenCtx
       (.instantiate (.allT ⟨9⟩ (.or (.atom false (.tLt ⟨0⟩ ⟨9⟩)) (.atom false (.tLt ⟨9⟩ ⟨1⟩)))) []
       [(⟨9⟩, ⟨5⟩)]) = some [] := by decide
 
@@ -211,13 +211,13 @@ point, where the universal is false. -/
 def chainCtx : Ctx sig := [.formula chainUniversal, eq 1 2, eq 2 3, .observed runG ⟨3⟩]
 
 example :
-    checkReduction freeReg [] chainCtx (.instantiate chainUniversal [] [(⟨9⟩, ⟨3⟩)]) =
+    checkReduction freeReg chainCtx (.instantiate chainUniversal [] [(⟨9⟩, ⟨3⟩)]) =
       some [] := by
   decide
 
 /-- One equality short, the instance keeps the guard `¬(#1 = #3)`. -/
 example :
-    checkReduction freeReg [] (chainCtx.erase (eq 2 3))
+    checkReduction freeReg (chainCtx.erase (eq 2 3))
       (.instantiate chainUniversal [] [(⟨9⟩, ⟨3⟩)]) =
       some [.formula (.atom false (.tEq ⟨1⟩ ⟨3⟩)) :: chainCtx.erase (eq 2 3)] := by
   decide

@@ -316,7 +316,7 @@ example : D.patterns.map (· freshByExp) =
 example : checkCloserR registry { D with patterns := [] } freshByExp = false := by decide +kernel
 
 /-- So does the plan checker, at a leaf hinted to the pattern. -/
-example : checkLeafPlan registry [] D freshByExp (.leaf (.closer (.pattern 0))) = some [] := by
+example : checkLeafPlan registry D freshByExp (.leaf (.closer (.pattern 0))) = some [] := by
   decide +kernel
 
 /-- No valid non-redundant trace realizes it (`NamedCloser.check_sound` on the pattern). -/
@@ -363,7 +363,7 @@ case per rule that logs `KU`, each with the search's leaf test without the patte
 the pattern closes the constructions `ku_exp`, `ku_mult` and `ku_inv`, which nothing else closes;
 a clash of sorts closes the constructions of the constants `one` and `DH_neutral` and of a
 pair. -/
-example : ((checkReductionR registry [] D knowsFresh (.solveAction ⟨0⟩ (.KU (mv 0)))).getD []).map
+example : ((checkReductionR registry D knowsFresh (.solveAction ⟨0⟩ (.KU (mv 0)))).getD []).map
     (fun c => (stepRules c, checkCloserR registry { D with patterns := [] } c.expand,
       checkCloserR registry D c.expand)) =
     [(["coerce"], false, false), (["pub"], false, false), (["gen_fresh", "fr"], false, false),
@@ -512,7 +512,7 @@ example : ∀ ctx ∈ [
 
 /-- **The sources of a fresh name by the rules**: the pattern closes the construction `ku_xor`,
 which nothing else closes. -/
-example : ((checkReductionR registry [] D
+example : ((checkReductionR registry D
       [.observed (.KU (mv 0)) ⟨0⟩, .termCondition (.isFresh (mv 0))]
       (.solveAction ⟨0⟩ (.KU (mv 0)))).getD []).map
     (fun c => (stepRules c, checkCloserR registry { D with patterns := [] } c.expand,

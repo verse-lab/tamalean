@@ -171,14 +171,14 @@ private def coerceCtx : Ctx S := [.node ⟨0⟩ ⟨AttackerRules.coerce S, [mv 0
 /-- **The one case**: a node of `irecv` at the fresh slot `#1`, which receives the fresh message
 `?1` and concludes `KD(?1)`, recorded next to it, and the chain from that conclusion to the
 premise of the `coerce`. -/
-example : checkReductionR registry [] D coerceCtx (.solvePremise ⟨0⟩ 0) =
+example : checkReductionR registry D coerceCtx (.solvePremise ⟨0⟩ 0) =
     some [[.node ⟨1⟩ ⟨AttackerRules.irecv S, [mv 1]⟩, .conclusionAt (.KD (mv 1)) ⟨1⟩,
       .chain ⟨1⟩ 0 ⟨0⟩ 0] ++ coerceCtx] := by
   decide +kernel
 
 /-- Through the expansion: the receiving step's rule, its premise `Out(?1)`, a goal, its
 conclusion, and the chain followed by the ordering of its two ends. -/
-example : (checkReductionR registry [] D coerceCtx (.solvePremise ⟨0⟩ 0)).map
+example : (checkReductionR registry D coerceCtx (.solvePremise ⟨0⟩ 0)).map
     (·.map Ctx.expand) =
     some [[.ruleAt (AttackerRules.irecv S) ⟨1⟩, .factInState (.Out (mv 1)) ⟨1⟩,
       .premiseAt (.Out (mv 1)) ⟨1⟩, .conclusionAt (.KD (mv 1)) ⟨1⟩, .chain ⟨1⟩ 0 ⟨0⟩ 0,
@@ -189,13 +189,13 @@ example : (checkReductionR registry [] D coerceCtx (.solvePremise ⟨0⟩ 0)).ma
 /-- **Without the registry fact**, the premise has the cases of every rule that concludes a `KD`:
 `irecv` and the three deconstruction rules, each a node with the edge from its conclusion, as any
 premise has (the regress Tamarin avoids with the chain). -/
-example : (@checkReductionR S registry noFact [] D coerceCtx (.solvePremise ⟨0⟩ 0)).map
+example : (@checkReductionR S registry noFact D coerceCtx (.solvePremise ⟨0⟩ 0)).map
     (·.length) = some 4 := by
   decide +kernel
 
 /-- **The checker over every trace has it too**, with the same case. -/
-example : checkReduction registry [] coerceCtx (.solvePremise ⟨0⟩ 0) =
-    checkReductionR registry [] D coerceCtx (.solvePremise ⟨0⟩ 0) := by decide +kernel
+example : checkReduction registry coerceCtx (.solvePremise ⟨0⟩ 0) =
+    checkReductionR registry D coerceCtx (.solvePremise ⟨0⟩ 0) := by decide +kernel
 
 /-! ## `chainStep` -/
 
@@ -212,7 +212,7 @@ message to `?0` and the key to `?1`, with no equation.  The step concludes `KD(?
 next to the node, logs its key's `KU(?1)` before it, at `#5` (the exploitation of its premises),
 and the chain goes on from its conclusion.  The projections `kd_fst` and `kd_snd` are no case:
 their `KD` premise is a pair. -/
-example : checkReductionR registry [] D chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) =
+example : checkReductionR registry D chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) =
     some [[.edge ⟨0⟩ 0 ⟨1⟩ 0, Constraint.eqTerm (sencP (mv 0) (mv 1)) (mv 2)] ++ chainCtx,
       [.edge ⟨0⟩ 0 ⟨2⟩ 0, .node ⟨2⟩ ⟨kdSdec, [mv 0, mv 1]⟩, .conclusionAt (.KD (mv 0)) ⟨2⟩,
         .observed (.KU (mv 1)) ⟨5⟩, Constraint.ltIdx ⟨5⟩ ⟨2⟩, .chain ⟨2⟩ 0 ⟨1⟩ 0] ++
@@ -226,7 +226,7 @@ private def definedChainCtx : Ctx S :=
 
 /-- **The start is read after the context's definitions**: the cases are those of the chain from
 `KD(senc(?0, ?1))`, and the node of `kd_sdec` is the same. -/
-example : checkReductionR registry [] D definedChainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) =
+example : checkReductionR registry D definedChainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) =
     some [[.edge ⟨0⟩ 0 ⟨1⟩ 0, Constraint.eqTerm (sencP (mv 0) (mv 1)) (mv 2)] ++ definedChainCtx,
       [.edge ⟨0⟩ 0 ⟨2⟩ 0, .node ⟨2⟩ ⟨kdSdec, [mv 0, mv 1]⟩, .conclusionAt (.KD (mv 0)) ⟨2⟩,
         .observed (.KU (mv 1)) ⟨5⟩, Constraint.ltIdx ⟨5⟩ ⟨2⟩, .chain ⟨2⟩ 0 ⟨1⟩ 0] ++
@@ -235,7 +235,7 @@ example : checkReductionR registry [] D definedChainCtx (.chainStep ⟨0⟩ 0 �
 
 /-- **A chain whose two terms the theory tells apart does not end**: from a ciphertext to a pair,
 only `kd_sdec` is a case. -/
-example : (checkReductionR registry [] D
+example : (checkReductionR registry D
     [.chain ⟨0⟩ 0 ⟨1⟩ 0, .node ⟨0⟩ ⟨AttackerRules.irecv S, [sencP (mv 0) (mv 1)]⟩,
      .node ⟨1⟩ ⟨AttackerRules.coerce S, [.func .pair [mv 2, mv 3]]⟩]
     (.chainStep ⟨0⟩ 0 ⟨1⟩ 0)).map (·.map (·.take 2)) =
@@ -245,7 +245,7 @@ example : (checkReductionR registry [] D
 /-- **A chain from a message variable**: the checker accepts the step, with every deconstruction
 rule as a case next to the one in which the chain ends; Tamarin waits until the variable has a
 value. -/
-example : (checkReductionR registry [] D
+example : (checkReductionR registry D
     [.chain ⟨0⟩ 0 ⟨1⟩ 0, .node ⟨0⟩ ⟨AttackerRules.irecv S, [mv 0]⟩,
      .node ⟨1⟩ ⟨AttackerRules.coerce S, [mv 1]⟩]
     (.chainStep ⟨0⟩ 0 ⟨1⟩ 0)).map (·.length) = some 4 := by
@@ -253,27 +253,27 @@ example : (checkReductionR registry [] D
 
 /-- **Refused** without the chain, without a node at either end, and at a position that is no
 `KD`: conclusion `1` of `irecv` does not exist, and premise `0` of `irecv` is an `Out`. -/
-example : checkReductionR registry [] D chainCtx.tail (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) = none := by
+example : checkReductionR registry D chainCtx.tail (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) = none := by
   decide +kernel
-example : checkReductionR registry [] D (chainCtx.take 2) (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) = none := by
+example : checkReductionR registry D (chainCtx.take 2) (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) = none := by
   decide +kernel
-example : checkReductionR registry [] D
+example : checkReductionR registry D
     [.chain ⟨0⟩ 0 ⟨1⟩ 0, .node ⟨1⟩ ⟨AttackerRules.coerce S, [mv 2]⟩]
     (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) = none := by
   decide +kernel
-example : checkReductionR registry [] D (.chain ⟨0⟩ 1 ⟨1⟩ 0 :: chainCtx)
+example : checkReductionR registry D (.chain ⟨0⟩ 1 ⟨1⟩ 0 :: chainCtx)
     (.chainStep ⟨0⟩ 1 ⟨1⟩ 0) = none := by
   decide +kernel
-example : checkReductionR registry [] D (.chain ⟨1⟩ 0 ⟨0⟩ 0 :: chainCtx)
+example : checkReductionR registry D (.chain ⟨1⟩ 0 ⟨0⟩ 0 :: chainCtx)
     (.chainStep ⟨1⟩ 0 ⟨0⟩ 0) = none := by
   decide +kernel
 
 /-- **The checker over every trace** takes the step with the same cases, and the step needs no
 fact about the registry. -/
-example : checkReduction registry [] chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) =
-    checkReductionR registry [] D chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) := by decide +kernel
-example : @checkReduction S registry noFact [] chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) =
-    checkReduction registry [] chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) := by decide +kernel
+example : checkReduction registry chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) =
+    checkReductionR registry D chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) := by decide +kernel
+example : @checkReduction S registry noFact chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) =
+    checkReduction registry chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) := by decide +kernel
 
 /-! ## The equation of two patterns -/
 
@@ -311,7 +311,7 @@ private def chainOf (o g : S.GTermPattern) (i j : Nat) : Ctx S :=
 /-- The case of `kd_sdec` of `chainStep #i 0 #j 0` at `ctx`: the first after the case in which
 the chain ends. -/
 private def sdecCase (ctx : Ctx S) (i j : Nat) : Ctx S :=
-  ((checkReductionR registry [] D ctx (.chainStep ⟨i⟩ 0 ⟨j⟩ 0)).getD []).getD 1 []
+  ((checkReductionR registry D ctx (.chainStep ⟨i⟩ 0 ⟨j⟩ 0)).getD []).getD 1 []
 
 /-- **Two chains**, from the ciphertexts `senc(?0, ?1)` and `senc(m, ?1)` that the nodes at `#0`
 and at `#2` receive, each unfolded by its case of `kd_sdec`: the steps at `#4` and at `#8`
@@ -337,16 +337,16 @@ example : [Constraint.node ⟨4⟩ ⟨kdSdec, [mv 0, mv 1]⟩, .conclusionAt (.K
 /-- **The merge**: the two steps conclude one `KD`, of `?0`, so they are one step.  As recorded,
 and where the second step's conclusion is `KD(?0)` after the definitions. -/
 example : ∀ ctx ∈ [twoChains, twoChainsDefined],
-    checkReductionR registry [] D ctx (.kdUnique (mv 0) ⟨4⟩ ⟨8⟩) =
+    checkReductionR registry D ctx (.kdUnique (mv 0) ⟨4⟩ ⟨8⟩) =
       some [Constraint.eqIdx ⟨4⟩ ⟨8⟩ :: ctx] := by decide +kernel
 
 /-- Under the pattern the second step records, `?4`, as well: it is `?0` after the definitions,
 as the first step's is. -/
-example : checkReductionR registry [] D twoChainsDefined (.kdUnique (mv 4) ⟨4⟩ ⟨8⟩) =
+example : checkReductionR registry D twoChainsDefined (.kdUnique (mv 4) ⟨4⟩ ⟨8⟩) =
     some [Constraint.eqIdx ⟨4⟩ ⟨8⟩ :: twoChainsDefined] := by decide +kernel
 
 /-- Without the equation that defines `?4` they conclude two terms, and are not merged. -/
-example : checkReductionR registry [] D (twoChainsOf (mv 4)) (.kdUnique (mv 0) ⟨4⟩ ⟨8⟩) =
+example : checkReductionR registry D (twoChainsOf (mv 4)) (.kdUnique (mv 0) ⟨4⟩ ⟨8⟩) =
     none := by decide +kernel
 
 -- **The search proposes the merge**, the younger step into the older (next to the merge of the
@@ -376,7 +376,7 @@ example : oneStep.contains (.conclusionAt (.KD (mv 0)) ⟨2⟩) = true ∧
 that concludes its `KD` comes before the logging.  Nothing is said of the step at `#9`: the
 `KU` of a message variable is logged by any rule that logs one. -/
 example : ∀ ctx ∈ oneSteps,
-    checkReductionR registry [] D (Constraint.observed (.KU (mv 0)) ⟨9⟩ :: ctx)
+    checkReductionR registry D (Constraint.observed (.KU (mv 0)) ⟨9⟩ :: ctx)
       (.kdBeforeKu (mv 0) ⟨2⟩ ⟨9⟩) =
     some [Constraint.ltIdx ⟨2⟩ ⟨9⟩ :: Constraint.observed (.KU (mv 0)) ⟨9⟩ :: ctx] := by
   decide +kernel
@@ -413,7 +413,7 @@ example : nestedStep.contains (.conclusionAt (.KD (sencP (mv 0) (mv 1))) ⟨2⟩
 /-- **The ordering, of an application**: the step comes before the logging, and the step that
 logs the `KU` is a `coerce`. -/
 example : ∀ ctx ∈ [nestedStep, nestedStepDefined],
-    checkReductionR registry [] D (Constraint.observed (.KU (sencP (mv 0) (mv 1))) ⟨9⟩ :: ctx)
+    checkReductionR registry D (Constraint.observed (.KU (sencP (mv 0) (mv 1))) ⟨9⟩ :: ctx)
       (.kdBeforeKu (sencP (mv 0) (mv 1)) ⟨2⟩ ⟨9⟩) =
     some [[Constraint.ltIdx ⟨2⟩ ⟨9⟩, .node ⟨9⟩ ⟨AttackerRules.coerce S, [sencP (mv 0) (mv 1)]⟩] ++
       (Constraint.observed (.KU (sencP (mv 0) (mv 1))) ⟨9⟩ :: ctx)] := by
@@ -447,7 +447,7 @@ the chain ends is an obligation, and the case of `kd_sdec` is closed by the patt
 fresh-names criterion's, the second of the model's). -/
 example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
 
-example : (checkLeafPlan registry [] D (chainOf (sencP cP (mv 0)) (mv 1) 0 1)
+example : (checkLeafPlan registry D (chainOf (sencP cP (mv 0)) (mv 1) 0 1)
     (.reduce (.chainStep ⟨0⟩ 0 ⟨1⟩ 0)
       [.leaf .lean, .leaf (.closer (.pattern 1))])).map (·.length) = some 1 := by
   decide +kernel
@@ -514,7 +514,7 @@ has an entry for the `KU` of a fresh name, whose cases `solveAction` would take 
 table is left out. -/
 
 local instance (priority := high) : DefaultSourceTableUnderCriteria registry := ⟨[]⟩
-local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry := ⟨[], []⟩
+local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry := ⟨[]⟩
 
 /-- **`secret`**, which Tamarin 1.10.0 verifies.  The kernel checks the plan with an explicit leaf
 for every case, and `check_open` closes its leaves in Lean's context, the case of `pub` too, which
@@ -538,8 +538,6 @@ example : Search.planRender secretPlan =
       freshUnique []]" := by
   decide +kernel
 
-private abbrev refs : List (SourceRefinement registry) := DefaultSources.sources
-
 /-- The root of `secret`'s refutation, as `check` enters it. -/
 private def seed : Ctx S :=
   [.formula (.atom true (.action (.ProtoAction .Secret [mv 0]) ⟨0⟩)),
@@ -547,12 +545,12 @@ private def seed : Ctx S :=
 
 -- Given its explicit leaves, a closer of the search closes each, the leaf of `pub` too, a name
 -- sorted fresh and public (`Search.sortConflict`).
-#guard (Search.leafPlanData registry refs D seed secretPlan true).toOption.map
+#guard (Search.leafPlanData registry D seed secretPlan true).toOption.map
   (fun d => (d.reasons.filter (·.isNone)).length) == some 0
 
 /-- The case `k` of the reduction `r` at `ctx`. -/
 private def caseOf (ctx : Ctx S) (r : Reduction S) (k : Nat) : Ctx S :=
-  ((checkReductionPrunedR registry refs D ctx r).getD []).getD k []
+  ((checkReductionPrunedR registry D ctx r).getD []).getD k []
 
 /-- The context of the branch of `Wrap`, after the chain's step. -/
 private def wrapBranch : Ctx S :=
@@ -572,7 +570,7 @@ private def wrapBranch : Ctx S :=
 and is free. -/
 private def firstMove (ctx : Ctx S) (tag : String)
     (D' : CriteriaData S := D.withoutEagerSubstitution) : Bool :=
-  match Search.acceptedMoves registry refs D' ctx {} with
+  match Search.acceptedMoves registry D' ctx {} with
   | (r, [_]) :: _ => Search.reductionTag r == tag && ({} : Search.Memo S).freeStep registry ctx r
   | _ => false
 
@@ -622,7 +620,7 @@ section NoTable
 
 /-- The empty table, in place of the model's, which the frontend registers as graph sources. -/
 local instance (priority := high) : DefaultSourceTableUnderCriteria registry := ⟨[]⟩
-local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry := ⟨[], []⟩
+local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry := ⟨[]⟩
 
 set_option tamalean.certifyStats true in
 /--
@@ -687,9 +685,9 @@ private def coerceCtx : Ctx S := [.node ⟨0⟩ ⟨AttackerRules.coerce S, [mv 0
 /-- The case of `solvePremise` on its premise, and of it the case of `chainStep` for `kd_adec`
 (the first after the one in which the chain ends). -/
 private def sourced : Ctx S :=
-  ((checkReductionR registry [] D coerceCtx (.solvePremise ⟨0⟩ 0)).getD []).headD []
+  ((checkReductionR registry D coerceCtx (.solvePremise ⟨0⟩ 0)).getD []).headD []
 private def stepped : Ctx S :=
-  ((checkReductionR registry [] D sourced (.chainStep ⟨1⟩ 0 ⟨0⟩ 0)).getD []).getD 1 []
+  ((checkReductionR registry D sourced (.chainStep ⟨1⟩ 0 ⟨0⟩ 0)).getD []).getD 1 []
 
 example : stepped.contains (.edge ⟨1⟩ 0 ⟨2⟩ 0) = true ∧
     stepped.contains (.chain ⟨2⟩ 0 ⟨0⟩ 0) = true := by decide +kernel
@@ -801,7 +799,7 @@ section RulesOnly
 read and whose entries `solveAction` would take instead. -/
 
 local instance (priority := high) : DefaultSourceTableUnderCriteria registry := ⟨[]⟩
-local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry := ⟨[], []⟩
+local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry := ⟨[]⟩
 
 /-- **`secret`**, which Tamarin 1.10.0 verifies.  `check_open` closes the plan's leaves in Lean's
 context, the two of `pub` too, for the long-term key and for the secret: each is a fresh name that
@@ -828,7 +826,7 @@ section NoTable
 
 /-- The empty table, in place of the model's, which the frontend registers as graph sources. -/
 local instance (priority := high) : DefaultSourceTableUnderCriteria registry := ⟨[]⟩
-local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry := ⟨[], []⟩
+local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry := ⟨[]⟩
 
 set_option tamalean.certifyStats true in
 /--
@@ -929,11 +927,10 @@ elab "close_over_every_trace " p:term : tactic => do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
     let plan ← elabTerm p none
-    let refs ← mkAppOptM ``List.nil #[← mkAppM ``SourceRefinement #[registry]]
     let D ← criteriaData (← mkAppOptM ``RedundancyCriteria.none #[none, some registry])
-    match ← evalLeafPlan (← mkAppM ``Search.leafPlanData #[registry, refs, D, ctx, plan,
+    match ← evalLeafPlan (← mkAppM ``Search.leafPlanData #[registry, D, ctx, plan,
         toExpr true]) with
-    | .ok d => discard <| closeWithLeafPlan "got_origin" g sig registry dt ctx htr hfu refs d true
+    | .ok d => discard <| closeWithLeafPlan "got_origin" g sig registry dt ctx htr hfu d true
     | .error e => throwError e
   replaceMainGoal []
 
@@ -972,7 +969,7 @@ source_table_all_traces tableAll for registry
 
 local instance : DefaultSourceTable registry := ⟨tableAll⟩
 local instance : CertifiedSourceTable registry tableAll :=
-  ⟨SourceEntry.tableCoversOn_all registry [] (by simp) (by simp) tableAll.checked⟩
+  ⟨SourceEntry.tableCoversOn_all registry tableAll.checked⟩
 
 set_option tamalean.certifyStats true in
 /--

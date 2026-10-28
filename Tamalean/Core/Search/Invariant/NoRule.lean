@@ -5,9 +5,7 @@ import Tamalean.Core.Search.ReachedSound
 
 A context records a step as a node (`Constraint.node`), or loosely: its rule at its slot
 (`Constraint.ruleAt`), with no node there.  Every reduction that adds a step adds a node
-(`matchedRuleBody`, `stepRecord`, `nodeBody`, `coerceAtSlot`), and so does a source case for the
-step that builds its fact (`FactSourceCase.built`, `FactSourceCase.materializeBuilt`): no case
-records a step loosely (`FactSourceCase.noRule_added`).  So no context the checker reaches
+(`matchedRuleBody`, `stepRecord`, `nodeBody`, `coerceAtSlot`).  So no context the checker reaches
 records a step loosely (`Reached.noRule`), where the seed records none and the source table's
 leaves record none (`TableNoRule`): every step it records is a node, and every `ruleAt` of its
 expansion is a node's (`Ctx.expand`).
@@ -651,9 +649,8 @@ end Checkers
 
 /-- **Every case of a reduction records loosely no step but the context's.** -/
 theorem checkReductionFrom_rulesKept (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {next : Supply}
-    {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (h : checkReductionFrom registry refs next ctx r = some cases) : RulesKept ctx cases := by
+    {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
+    (h : checkReductionFrom registry next ctx r = some cases) : RulesKept ctx cases := by
   cases r with
   | substitute x t => exact substitute_rulesKept registry h
   | solveFor l r x t => exact solveFor_rulesKept registry h
@@ -686,10 +683,9 @@ theorem checkReductionFrom_rulesKept (registry : GRuleRegistry Sig) [RegistryEvi
 /-- **Every case of a reduction over the traces the criteria keep records loosely no step but
 the context's**, where the source table's leaves record none. -/
 theorem checkReductionFromR_rulesKept (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig)
-    (ht : TableNoRule D.table) {next : Supply}
+    (D : CriteriaData Sig) (ht : TableNoRule D.table) {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (h : checkReductionFromR registry refs D next ctx r = some cases) : RulesKept ctx cases := by
+    (h : checkReductionFromR registry D next ctx r = some cases) : RulesKept ctx cases := by
   cases r with
   | kuImplicit t j =>
       simp only [checkReductionFromR] at h
@@ -719,7 +715,7 @@ theorem checkReductionFromR_rulesKept (registry : GRuleRegistry Sig) [RegistryEv
           exact tableSolveActionCases?_rulesKept registry ht hi
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_rulesKept registry refs h
+      exact checkReductionFrom_rulesKept registry h
 
 /-! ## The contexts the checker reaches -/
 
@@ -728,16 +724,15 @@ expansion is a node's, where the seed records none and the source table's leaves
 Every case of a checked reduction records loosely no step but the context's
 (`checkReductionFromR_rulesKept`). -/
 theorem Reached.noRule {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hseed : NoRule ctx₀) (hD : GraphTable D table)
-    (ht : TableNoRule table) (h : Reached registry refs D ctx₀ ctx) :
+    (ht : TableNoRule table) (h : Reached registry D ctx₀ ctx) :
     NoRule ctx := by
   induction h with
   | seed => exact hseed
   | step _ _ _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
-      exact ih.of_rulesKept (checkReductionFromR_rulesKept registry refs
+      exact ih.of_rulesKept (checkReductionFromR_rulesKept registry
         (D.withTable table) ht hcs) hc
 
 end Tamalean.Core.Refutation.Search

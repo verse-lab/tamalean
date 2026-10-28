@@ -80,13 +80,12 @@ theorem openContra_of_negEq {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 leaf the leaf test does not close: its case `?a ≠ ?b` closes, the definitions making the two one,
 and its case `?a = ?b` restates the premise under `?b`, which the leaf lacks. -/
 theorem collisionCases_splitEq {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {next : Supply} {a b : TermMetaId} {u : TimeMetaId}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply} {a b : TermMetaId} {u : TimeMetaId}
     (hopen : leafCloses registry ctx = false)
     (hab : a ≠ b) (hdef : defsSubst (ctxDefs registry.theory (readCtx ctx)) a = .metaVar b)
     (ha : Constraint.frPremise (.metaVar a) u ∈ readCtx ctx)
     (hb : Constraint.frPremise (.metaVar b) u ∉ readCtx ctx) :
-    ∃ cases, collisionCases registry refs D next ctx (.splitEq a b) (readCtx ctx) =
+    ∃ cases, collisionCases registry D next ctx (.splitEq a b) (readCtx ctx) =
       some cases := by
   have hres : resolveN (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) (.metaVar a) =
@@ -105,7 +104,7 @@ theorem collisionCases_splitEq {registry : GRuleRegistry Sig}
     rw [List.singleton_append, readCtx_cons rfl rfl]
     exact hneg _ (fun c hc => List.mem_cons_of_mem _ hc) (ctxDefs_cons_neg _ _ _ _)
       List.mem_cons_self
-  have hc : checkReductionFrom registry refs next ctx (.splitEq a b) =
+  have hc : checkReductionFrom registry next ctx (.splitEq a b) =
       some [next.case (Constraint.eqTerm (.metaVar a) (.metaVar b) ::
           ctx.expand.filterMap (copyWith a b)) ctx,
         next.case [.formula (.atom false (.mEq (.metaVar a) (.metaVar b)))] ctx] := by
@@ -157,15 +156,14 @@ theorem mem_slotPairs_of_ne {x y : TimeMetaId} :
 /-- **Two slots of two classes that `freshUnique` equates give a move**: its one case adds the
 equality of the two, which the leaf lacks. -/
 theorem collisionCases_freshUnique_of_pair {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {next : Supply} {r : Sig.GTermPattern} {x y : TimeMetaId}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply} {r : Sig.GTermPattern} {x y : TimeMetaId}
     (hmem : (x, y) ∈ freshPairs registry ctx r)
     (hcls : classRep (slotClasses (readCtx ctx)) x.val ≠
       classRep (slotClasses (readCtx ctx)) y.val) :
-    ∃ cases, collisionCases registry refs D next ctx (.freshUnique r) (readCtx ctx) =
+    ∃ cases, collisionCases registry D next ctx (.freshUnique r) (readCtx ctx) =
       some cases := by
   -- the one case, which adds the equality of the two
-  have hc : checkReductionFromR registry refs D next ctx (.freshUnique r) =
+  have hc : checkReductionFromR registry D next ctx (.freshUnique r) =
       some [next.case ((freshPairs registry ctx r).map fun p => Constraint.eqIdx p.1 p.2) ctx] := by
     show checkFreshUniqueReduction registry next ctx r = _
     unfold checkFreshUniqueReduction
@@ -196,14 +194,13 @@ theorem collisionCases_freshUnique_of_pair {registry : GRuleRegistry Sig}
 checker's `freshUnique` adds the equality of every two of the slots that consume it, which the
 leaf lacks for these two. -/
 theorem collisionCases_freshUnique {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {next : Supply} {r : Sig.GTermPattern} {s t : TimeMetaId}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply} {r : Sig.GTermPattern} {s t : TimeMetaId}
     (hfr : registry.frFromFreshB = true)
     (h₁ : Constraint.frPremise r s ∈ readCtx ctx) (h₂ : Constraint.frPremise r t ∈ readCtx ctx)
     (hst : s ≠ t)
     (hcls : classRep (slotClasses (readCtx ctx)) s.val ≠
       classRep (slotClasses (readCtx ctx)) t.val) :
-    ∃ cases, collisionCases registry refs D next ctx (.freshUnique r) (readCtx ctx) =
+    ∃ cases, collisionCases registry D next ctx (.freshUnique r) (readCtx ctx) =
       some cases := by
   have hE : (RegistryEvidence.ofChecks registry).frFromFresh = true := hfr
   have hsL : s ∈ takingSlots registry ctx r := List.mem_filterMap.mpr ⟨_, h₁, by simp [sameNonce]⟩
@@ -220,12 +217,11 @@ theorem collisionCases_freshUnique {registry : GRuleRegistry Sig}
 move**: the checker's `freshUnique` on the name adds the equality of every two of the slots that
 generate it, which the leaf lacks for these two. -/
 theorem collisionCases_freshUnique_generated {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {next : Supply} {r : Sig.GTermPattern} {s t : TimeMetaId}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply} {r : Sig.GTermPattern} {s t : TimeMetaId}
     (h₁ : s ∈ generatingSlots registry ctx r) (h₂ : t ∈ generatingSlots registry ctx r)
     (hcls : classRep (slotClasses (readCtx ctx)) s.val ≠
       classRep (slotClasses (readCtx ctx)) t.val) :
-    ∃ cases, collisionCases registry refs D next ctx (.freshUnique r) (readCtx ctx) =
+    ∃ cases, collisionCases registry D next ctx (.freshUnique r) (readCtx ctx) =
       some cases := by
   have hst : s ≠ t := fun h => hcls (by rw [h])
   have hpair : ∀ x y, (x, y) ∈ slotPairs (generatingSlots registry ctx r) → x ≠ y →
@@ -339,10 +335,9 @@ slot that consumes it: a consumption recorded under a metavariable the definitio
 another is restated under that one (`splitEq`, which the search would take otherwise), down to
 the name; unless one is recorded under a pattern the search does not restate. -/
 theorem frPremise_of_resolved {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
-    (hs : registry.theory.constructorStructural = true)
+    {D : CriteriaData Sig} {l : OpenLeaf Sig} (hs : registry.theory.constructorStructural = true)
     (hopen : leafCloses registry l.ctx = false)
-    (hm : acceptedMoves registry refs D l.ctx l.memo l.next = [])
+    (hm : acceptedMoves registry D l.ctx l.memo l.next = [])
     {n : Sig.GTermPattern} {members : List (Sig.GTermPattern × TimeMetaId)}
     (hp : (n, members) ∈ pendingFresh registry (readCtx l.ctx))
     (hmem : ∀ p u, Constraint.frPremise p u ∈ readCtx l.ctx →
@@ -381,7 +376,7 @@ theorem frPremise_of_resolved {registry : GRuleRegistry Sig}
                   refine Classical.byContradiction fun hb => ?_
                   have hsplit := (mem_collisionMoves_of_pendingFresh (next := l.next)
                     (sub := D.eagerSubstitution) hs hp).2 a b u (hmem _ _ hfp hres) hσ hab hb
-                  obtain ⟨cs, hc⟩ := collisionCases_splitEq (refs := refs) (D := D)
+                  obtain ⟨cs, hc⟩ := collisionCases_splitEq (D := D)
                     (next := l.next) hopen hab hσ hfp hb
                   exact SolvedForm.acceptedMoves_ne_nil_of_collision hsplit hc hm
                 refine ih _ u hb ?_ ?_
@@ -474,12 +469,12 @@ theorem mem_generatingSlots_of_generatesAt {registry : GRuleRegistry Sig} {ctx :
 collision tier proposes `freshUnique` on the name (`pendingGenerated`), whose case adds the
 equality of the two slots, which the leaf lacks. -/
 theorem acceptedMoves_ne_nil_of_generated {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {n : Sig.GTermPattern} {s t : TimeMetaId}
     (hs : GeneratesAt registry ctx n s) (ht : GeneratesAt registry ctx n t)
     (hcls : classRep (slotClasses (readCtx ctx)) s.val ≠
       classRep (slotClasses (readCtx ctx)) t.val) :
-    acceptedMoves registry refs D ctx memo next ≠ [] := by
+    acceptedMoves registry D ctx memo next ≠ [] := by
   have hp := mem_pendingGenerated hs ht hcls
   have hlen : ¬(freshGenerations ctx).length < 2 := by
     intro hl
@@ -488,7 +483,7 @@ theorem acceptedMoves_ne_nil_of_generated {registry : GRuleRegistry Sig}
       simp [hl]
     rw [this] at hp
     cases hp
-  obtain ⟨cs, hc⟩ := collisionCases_freshUnique_generated (refs := refs) (D := D) (next := next)
+  obtain ⟨cs, hc⟩ := collisionCases_freshUnique_generated (D := D) (next := next)
     (mem_generatingSlots_of_generatesAt hs hlen) (mem_generatingSlots_of_generatesAt ht hlen) hcls
   exact SolvedForm.acceptedMoves_ne_nil_of_collision
     (mem_collisionMoves_of_pendingGenerated (next := next) (sub := D.eagerSubstitution) hp) hc

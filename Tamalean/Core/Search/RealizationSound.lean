@@ -551,8 +551,8 @@ section Instances
 /-- **A leaf's certificate has no instance of its own**: the instances are the leaf's nodes'
 (`Certificate.withNodes`). -/
 theorem certificate_nodes {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {l : OpenLeaf Sig} {cert : Certificate Sig}
-    (h : certificate registry refs l = .ok cert) : cert.nodes = [] := by
+    {l : OpenLeaf Sig} {cert : Certificate Sig}
+    (h : certificate registry l = .ok cert) : cert.nodes = [] := by
   simp only [certificate, Except.ok.injEq] at h
   subst h
   rfl

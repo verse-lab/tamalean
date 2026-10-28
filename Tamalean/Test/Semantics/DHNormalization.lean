@@ -1,6 +1,7 @@
 import Tamalean.Examples.DH.Model
 import Tamalean.Core.Proof.Constraints.ConstraintSound
-import Tamalean.Core.Proof.Sources.SourceSetsSound
+import Tamalean.Core.Proof.Sources.TraceFacts
+import Tamalean.Engine.Proof.Checker.RefutationChecker
 
 /-!
 # DH normalization at every semantic boundary

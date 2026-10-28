@@ -88,7 +88,7 @@ private def keys : Ctx S :=
     eq (multP (mv 0) (mv 1)) (multP (mv 3) (mv 2))]
 
 /-- **Coefficient `1`**: `?0 = ?3·~2·~1⁻¹`, in front; the equation is gone, the rest stays. -/
-example : checkReduction registry [] keys
+example : checkReduction registry keys
     (.solveFor (multP (mv 0) (mv 1)) (multP (mv 3) (mv 2)) ⟨0⟩
       (multP (mv 3) (multP (mv 2) (invP (mv 1))))) = some
       [[eq (mv 0) (multP (mv 3) (multP (mv 2) (invP (mv 1)))),
@@ -97,7 +97,7 @@ example : checkReduction registry [] keys
 
 /-- **Coefficient `-1`**: `?3` has coefficient `-1` in `?0·~1·(?3·~2)⁻¹`, and is solved from the
 equation named the other way round, `?3·~2 = ?0·~1`. -/
-example : checkReduction registry [] keys
+example : checkReduction registry keys
     (.solveFor (multP (mv 3) (mv 2)) (multP (mv 0) (mv 1)) ⟨3⟩
       (multP (mv 0) (multP (mv 1) (invP (mv 2))))) = some
       [[eq (mv 3) (multP (mv 0) (multP (mv 1) (invP (mv 2)))),
@@ -106,45 +106,45 @@ example : checkReduction registry [] keys
 
 /-- …and named as the context has it, the same solution is rejected: its coefficient there is
 `-1`. -/
-example : checkReduction registry [] keys
+example : checkReduction registry keys
     (.solveFor (multP (mv 0) (mv 1)) (multP (mv 3) (mv 2)) ⟨3⟩
       (multP (mv 0) (multP (mv 1) (invP (mv 2))))) = none := by decide +kernel
 
 /-- **An inverse**: `?0⁻¹·~1 = ~2` gives `?0 = ~1·~2⁻¹`. -/
-example : checkReduction registry [] [eq (multP (invP (mv 0)) (mv 1)) (mv 2)]
+example : checkReduction registry [eq (multP (invP (mv 0)) (mv 1)) (mv 2)]
     (.solveFor (mv 2) (multP (invP (mv 0)) (mv 1)) ⟨0⟩ (multP (mv 1) (invP (mv 2)))) = some
       [[eq (mv 0) (multP (mv 1) (invP (mv 2)))]] := by decide +kernel
 
 /-- **Rejected: a wrong solution.** -/
-example : checkReduction registry [] keys
+example : checkReduction registry keys
     (.solveFor (multP (mv 0) (mv 1)) (multP (mv 3) (mv 2)) ⟨0⟩ (multP (mv 3) (mv 2))) = none := by
   decide +kernel
 
 /-- **Rejected: the occurs check.**  `?0·?0⁻¹·?3·~2·~1⁻¹` is `?0`'s solution modulo the theory, but
 it mentions `?0`. -/
-example : checkReduction registry [] keys
+example : checkReduction registry keys
     (.solveFor (multP (mv 0) (mv 1)) (multP (mv 3) (mv 2)) ⟨0⟩
       (multP (multP (mv 0) (invP (mv 0))) (multP (mv 3) (multP (mv 2) (invP (mv 1)))))) =
     none := by decide +kernel
 
 /-- **Rejected: no such equation.** -/
-example : checkReduction registry [] keys
+example : checkReduction registry keys
     (.solveFor (multP (mv 0) (mv 2)) (multP (mv 3) (mv 1)) ⟨0⟩
       (multP (mv 3) (multP (mv 1) (invP (mv 2))))) = none := by decide +kernel
 
 /-- **Rejected: a coefficient `2`.**  `?0·?0 = ~1` has no solution without `?0`: neither `~1`
 nor anything else passes the comparison. -/
-example : checkReduction registry [] [eq (multP (mv 0) (mv 0)) (mv 1)]
+example : checkReduction registry [eq (multP (mv 0) (mv 0)) (mv 1)]
     (.solveFor (multP (mv 0) (mv 0)) (mv 1) ⟨0⟩ (mv 1)) = none := by decide +kernel
 
 /-- **Rejected: an occurrence inside an exponentiation.**  `?0·'g'^?0 = ~1`: the solution
 `~1·('g'^?0)⁻¹` mentions `?0`. -/
-example : checkReduction registry [] [eq (multP (mv 0) (expP g (mv 0))) (mv 1)]
+example : checkReduction registry [eq (multP (mv 0) (expP g (mv 0))) (mv 1)]
     (.solveFor (multP (mv 0) (expP g (mv 0))) (mv 1) ⟨0⟩
       (multP (mv 1) (invP (expP g (mv 0))))) = none := by decide +kernel
 
 /-- **Rejected: a carrier without groups.**  `Plain`'s free theory records none. -/
-example : checkReduction Plain.registry []
+example : checkReduction Plain.registry
     [Constraint.eqTerm (.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]
     (.solveFor (.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩) ⟨0⟩ (.metaVar ⟨2⟩)) =
       none := by decide +kernel
@@ -152,7 +152,7 @@ example : checkReduction Plain.registry []
 /-- **A sorted metavariable may be solved for**: the checker needs nothing of it.  The sort
 condition stays, about `~1`, which the definition makes a product (the search does not take this
 step, §3). -/
-example : checkReduction registry [] keys
+example : checkReduction registry keys
     (.solveFor (multP (mv 0) (mv 1)) (multP (mv 3) (mv 2)) ⟨1⟩
       (multP (mv 3) (multP (mv 2) (invP (mv 0))))) = some
       [[eq (mv 1) (multP (mv 3) (multP (mv 2) (invP (mv 0)))),
@@ -210,7 +210,7 @@ private def asSolution :
   [Constraint.eqTerm (.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]).isNone
 
 -- where nothing else is accepted (no fact to chase), it is the move, and alone; it costs no fuel
-#guard ((Search.acceptedMoves registry [] {} keys.tail {}).map asSolution).map (·.isSome) == [true]
+#guard ((Search.acceptedMoves registry {} keys.tail {}).map asSolution).map (·.isSome) == [true]
 #guard (({} : Search.Memo S).freeStep registry keys
   (.solveFor (multP (mv 0) (mv 1)) (multP (mv 3) (mv 2)) ⟨0⟩ (mv 3)))
 
@@ -233,7 +233,7 @@ private def cancelledPlan : LeafPlan S :=
 closed by `grind_leaf`. -/
 example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
     ¬ CtxRealized registry dt cancelled :=
-  checkLeafPlan_sound_all registry [] (by simp) hv cancelledPlan cancelled
+  checkLeafPlan_sound_all registry hv cancelledPlan cancelled
     [[eq (mv 0) (mv 3), .formula (.atom false (.mEq (mv 0) (mv 3))), isFresh (mv 1)]]
     (by decide +kernel) (by
       intro l hl
@@ -285,7 +285,7 @@ example : Supply.ofCtx dropping = ⟨10, 0⟩ := by decide +kernel
 
 /-- **The case keeps the supply.**  Its own ceilings are lower: a scan of it would give `?3` for
 the next metavariable. -/
-example : checkReductionFrom registry [] (Supply.ofCtx dropping) dropping solve =
+example : checkReductionFrom registry (Supply.ofCtx dropping) dropping solve =
     some [(⟨10, 0⟩, solved)] := by decide +kernel
 
 example : Supply.ofCtx solved = ⟨3, 0⟩ := by decide +kernel
@@ -298,17 +298,17 @@ private def droppingPlan : LeafPlan S :=
 private def droppingLeaf : Ctx S := .formula (.atom true (.mEq (mv 10) (mv 0))) :: solved
 
 /-- **Down a plan, a metavariable that left the context is not taken again.** -/
-example : checkLeafPlan registry [] (RedundancyCriteria.none (registry := registry)).checkerData
+example : checkLeafPlan registry (RedundancyCriteria.none (registry := registry)).checkerData
     dropping droppingPlan = some [droppingLeaf] := by decide +kernel
 
 /-- On the case by itself, as a step tactic checks a reduction, the supply is the case's
 ceilings, and the existential is opened at `?3`. -/
-example : checkReduction registry [] solved (.openExistsMsg someEq) =
+example : checkReduction registry solved (.openExistsMsg someEq) =
     some [.formula (.atom true (.mEq (mv 3) (mv 0))) :: solved] := by decide +kernel
 
 -- the search goes to the case with the case's supply, and takes its next move from it, as the
 -- plan checker will: the existential opened at `?10`
-#guard (Search.acceptedMoves registry [] {} solved {} ⟨10, 0⟩).head?.map (·.2) ==
+#guard (Search.acceptedMoves registry {} solved {} ⟨10, 0⟩).head?.map (·.2) ==
   some [(⟨11, 0⟩, droppingLeaf)]
 
 /-- **The plan is in the extending form**, with the solution in it: valuations under which the
@@ -321,7 +321,7 @@ example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt)
     ∃ tv' iv', (∀ m : TermMetaId, m.val < 10 → tv' m = tv m) ∧
       ∀ x ∈ droppingLeaf, x.holds registry dt tv' iv' π := by
   obtain ⟨leaf, hleaf, tv', iv', htv, -, h⟩ :=
-    checkLeafPlan_extends_all registry [] (by simp) (by simp) hv hπ (plan := droppingPlan)
+    checkLeafPlan_extends_all registry hv hπ (plan := droppingPlan)
       (ctx := dropping) (leaves := [droppingLeaf]) (by decide +kernel) henv
   rw [List.mem_singleton] at hleaf
   subst hleaf

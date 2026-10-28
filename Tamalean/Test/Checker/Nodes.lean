@@ -102,13 +102,13 @@ private def send' : Node S := ⟨i1Send, [mv 10, mv 11, mv 12, mv 13, mv 14]⟩
 private def twoSends : Ctx S := [.node ⟨1⟩ send, .node ⟨6⟩ send', Constraint.eqIdx ⟨1⟩ ⟨6⟩]
 
 /-- One case: the equations of the five parameters. -/
-example : checkReduction registry [] twoSends (.nodeEq ⟨1⟩ ⟨6⟩) =
+example : checkReduction registry twoSends (.nodeEq ⟨1⟩ ⟨6⟩) =
     some [[Constraint.eqTerm (constP "A") (mv 10), Constraint.eqTerm (mv 2) (mv 11),
       Constraint.eqTerm (constP "B") (mv 12), Constraint.eqTerm (mv 0) (mv 13),
       Constraint.eqTerm (mv 1) (mv 14)] ++ twoSends] := by decide +kernel
 
 /-- Two nodes at one slot, compared once: the same equations. -/
-example : checkReduction registry [] [.node ⟨1⟩ send, .node ⟨1⟩ send'] (.nodeEq ⟨1⟩ ⟨1⟩) =
+example : checkReduction registry [.node ⟨1⟩ send, .node ⟨1⟩ send'] (.nodeEq ⟨1⟩ ⟨1⟩) =
     some [[Constraint.eqTerm (constP "A") (mv 10), Constraint.eqTerm (mv 2) (mv 11),
       Constraint.eqTerm (constP "B") (mv 12), Constraint.eqTerm (mv 0) (mv 13),
       Constraint.eqTerm (mv 1) (mv 14), .node ⟨1⟩ send, .node ⟨1⟩ send']] := by decide +kernel
@@ -116,34 +116,34 @@ example : checkReduction registry [] [.node ⟨1⟩ send, .node ⟨1⟩ send'] (
 /-- Two rules at one time point: no case. -/
 private def twoRules : Ctx S := [.node ⟨1⟩ send, .node ⟨6⟩ register, Constraint.eqIdx ⟨1⟩ ⟨6⟩]
 
-example : checkReduction registry [] twoRules (.nodeEq ⟨1⟩ ⟨6⟩) = some [] := by decide +kernel
+example : checkReduction registry twoRules (.nodeEq ⟨1⟩ ⟨6⟩) = some [] := by decide +kernel
 
 -- refused: the context does not identify the slots; a slot without a node; one node at a slot
-example : checkReduction registry [] [.node ⟨1⟩ send, .node ⟨6⟩ send'] (.nodeEq ⟨1⟩ ⟨6⟩) =
+example : checkReduction registry [.node ⟨1⟩ send, .node ⟨6⟩ send'] (.nodeEq ⟨1⟩ ⟨6⟩) =
     none := by decide +kernel
-example : checkReduction registry [] twoSends (.nodeEq ⟨1⟩ ⟨2⟩) = none := by decide +kernel
-example : checkReduction registry [] twoSends (.nodeEq ⟨1⟩ ⟨1⟩) = none := by decide +kernel
+example : checkReduction registry twoSends (.nodeEq ⟨1⟩ ⟨2⟩) = none := by decide +kernel
+example : checkReduction registry twoSends (.nodeEq ⟨1⟩ ⟨1⟩) = none := by decide +kernel
 
 /-- The checker over non-redundant traces gives the same answers: `nodeEq` is sound on every
 trace. -/
-example : checkReductionR registry []
+example : checkReductionR registry
     (HasRedundancyCriteria.criteria (registry := registry)).checkerData twoRules
     (.nodeEq ⟨1⟩ ⟨6⟩) = some [] := by decide +kernel
 
 /-- **A refutation of one step**: `nodeEq` closes the context with two rules at one time
 point. -/
-example : checkPlan registry [] twoRules (.reduce (.nodeEq ⟨1⟩ ⟨6⟩) []) = true := by
+example : checkPlan registry twoRules (.reduce (.nodeEq ⟨1⟩ ⟨6⟩) []) = true := by
   decide +kernel
 
 /-- What it gives, through the plan checker: no valid trace realizes that context. -/
 example (dt : GDetailedTrace S) (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) :
     ¬ CtxRealized registry dt twoRules :=
-  checkLeafPlan_sound_all registry [] (by simp) ⟨htr, hfu⟩ (.reduce (.nodeEq ⟨1⟩ ⟨6⟩) [])
+  checkLeafPlan_sound_all registry ⟨htr, hfu⟩ (.reduce (.nodeEq ⟨1⟩ ⟨6⟩) [])
     twoRules [] (by decide +kernel) (by simp)
 
 /-- Two sends at one time point by two initiators: the case's equation `A = B` is refuted by the
 closer. -/
-example : checkPlan registry []
+example : checkPlan registry
     [.node ⟨1⟩ send, .node ⟨6⟩ ⟨i1Send, [constP "B", mv 11, mv 12, mv 13, mv 14]⟩,
       Constraint.eqIdx ⟨1⟩ ⟨6⟩]
     (.reduce (.nodeEq ⟨1⟩ ⟨6⟩) [.close .contra]) = true := by decide +kernel
@@ -182,7 +182,7 @@ private def nodes : Ctx S :=
   [.node ⟨0⟩ ⟨both, [mv 0, mv 1]⟩, .node ⟨1⟩ ⟨both, [mv 2, mv 3]⟩, Constraint.eqIdx ⟨0⟩ ⟨1⟩]
 
 /-- `nodeEq` equates both parameters. -/
-example : checkReduction registry [] nodes (.nodeEq ⟨0⟩ ⟨1⟩) =
+example : checkReduction registry nodes (.nodeEq ⟨0⟩ ⟨1⟩) =
     some [[Constraint.eqTerm (mv 0) (mv 2), Constraint.eqTerm (mv 1) (mv 3)] ++ nodes] := by
   decide +kernel
 

@@ -47,7 +47,7 @@ private def sendB : Node S := ⟨i1Send, [constP "B", mv 3, constP "A", mv 0, mv
 /-! ## What each reduction reads off a node -/
 
 /-- `freshUnique ?1`: the two nodes consume `Fr(?1)`, so their slots are one. -/
-example : checkReduction registry [] [.node ⟨1⟩ send, .node ⟨6⟩ sendB] (.freshUnique (mv 1)) =
+example : checkReduction registry [.node ⟨1⟩ send, .node ⟨6⟩ sendB] (.freshUnique (mv 1)) =
     some [[Constraint.eqIdx ⟨1⟩ ⟨6⟩, .node ⟨1⟩ send, .node ⟨6⟩ sendB]] := by decide +kernel
 
 /-- The context itself has no `Fr` premise: the expansion is what the reduction reads. -/
@@ -60,24 +60,24 @@ private def setupI : GFactPattern S := .ProtoFact .Setup_I [constP "A", mv 2, co
 /-- `solvePremise` on the node's premise `Setup_I(…)`, its position 0: one case, the producer
 `initA`, a node too, with the edge into the premise and the `fr` node of its fresh name (its `Fr`
 premise, exploited), which extends the context. -/
-example : (checkReduction registry [] [.node ⟨1⟩ send] (.solvePremise ⟨1⟩ 0)).map
+example : (checkReduction registry [.node ⟨1⟩ send] (.solvePremise ⟨1⟩ 0)).map
     (·.map fun br => (br.countP Constraint.isNode, br.contains (.edge ⟨2⟩ 0 ⟨1⟩ 0),
       br.getLast?)) =
       some [(3, true, some (.node ⟨1⟩ send))] := by decide +kernel
 
-example : (checkReduction registry [] [.node ⟨1⟩ send] (.solvePremise ⟨1⟩ 0)).map
+example : (checkReduction registry [.node ⟨1⟩ send] (.solvePremise ⟨1⟩ 0)).map
     (·.all fun br => br.expand.contains (.factInState setupI ⟨1⟩)) = some true := by
   decide +kernel
 
 /-- `solveAction` on an action of a node, next to it: one case, the node's action, which is
 the observed one. -/
-example : (checkReduction registry [] (.node ⟨1⟩ send :: send.actions.map (.observed · ⟨1⟩))
+example : (checkReduction registry (.node ⟨1⟩ send :: send.actions.map (.observed · ⟨1⟩))
     (.solveAction ⟨1⟩ (.ProtoAction .Fresh [mv 1]))).map List.length = some 1 := by
   decide +kernel
 
 /-- `solvePremise` on the `KD` premise of a node of `coerce`: one case, a node of `irecv` at `#5`
 and the chain from its conclusion to the premise, which later steps unfold. -/
-example : (checkReduction registry [] [.node ⟨4⟩ ⟨AttackerRules.coerce S, [m1]⟩]
+example : (checkReduction registry [.node ⟨4⟩ ⟨AttackerRules.coerce S, [m1]⟩]
     (.solvePremise ⟨4⟩ 0)).map (·.map (·.contains (.chain ⟨5⟩ 0 ⟨4⟩ 0))) = some [true] := by
   decide +kernel
 
@@ -90,14 +90,14 @@ private def collision : Ctx S :=
 /-- The plan: `freshUnique ?1`, then a leaf in Lean's context (`#1 = #6` against `#1 ≠ #6`). -/
 private def collisionPlan : LeafPlan S := .reduce (.freshUnique (mv 1)) [.leaf .lean]
 
-example : checkLeafPlan registry [] (RedundancyCriteria.none (registry := registry)).checkerData
+example : checkLeafPlan registry (RedundancyCriteria.none (registry := registry)).checkerData
     collision collisionPlan = some [Constraint.eqIdx ⟨1⟩ ⟨6⟩ :: collision] := by decide +kernel
 
 /-- No valid trace realizes the context: the checker's verdict, and the leaf closed by
 `grind_leaf` (its nodes realized as `Leaf.NodeAt`). -/
 example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
     ¬ CtxRealized registry dt collision :=
-  checkLeafPlan_sound_all registry [] (by simp) hv collisionPlan collision
+  checkLeafPlan_sound_all registry hv collisionPlan collision
     [Constraint.eqIdx ⟨1⟩ ⟨6⟩ :: collision] (by decide +kernel) (by
       intro l hl
       rw [List.mem_singleton] at hl
@@ -117,14 +117,14 @@ finds the action and its negation at one slot. -/
 example : NamedCloser.openContra.check registry {} denied = true := by decide +kernel
 
 /-- A leaf hinted to the closer is closed by the kernel's evaluation, with no obligation left. -/
-example : checkLeafPlan registry [] (RedundancyCriteria.none (registry := registry)).checkerData
+example : checkLeafPlan registry (RedundancyCriteria.none (registry := registry)).checkerData
     denied (.leaf (.closer .openContra)) = some [] := by decide +kernel
 
 /-- No valid trace realizes the context: the closer's soundness on the expansion, which a
 context realized on a valid trace realizes (`NamedCloser.check_sound`). -/
 example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
     ¬ CtxRealized registry dt denied :=
-  checkLeafPlan_sound_all registry [] (by simp) hv (.leaf (.closer .openContra)) denied []
+  checkLeafPlan_sound_all registry hv (.leaf (.closer .openContra)) denied []
     (by decide +kernel) (by simp)
 
 end Tamalean.Test.Checker.NodeReaders

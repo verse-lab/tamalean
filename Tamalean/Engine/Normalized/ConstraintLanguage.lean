@@ -7,9 +7,9 @@ import Tamalean.Engine.Syntax.Formula
 
 This module contains the single constraint representation shared by refutation
 plans, source analyses, and the verified checker, and what a constraint means on a trace
-(`Constraint.holds`, and `CtxRealized` for a context).  It deliberately sits below `SourceSets`
-and `RefutationChecker`: a certified source refinement may therefore describe a context
-reduction without introducing a parallel `SourceAnalysis` layer or a second logical language.
+(`Constraint.holds`, and `CtxRealized` for a context).  It deliberately sits below the sources
+and `RefutationChecker`: a certified source may therefore describe a context reduction without
+introducing a parallel `SourceAnalysis` layer or a second logical language.
 It needs only the formulas and traces of layer 2, so it sits in that layer, below the
 redundancy criteria, whose forbidden patterns are properties of contexts (`ForbiddenPattern`).
 
@@ -42,13 +42,12 @@ inductive Constraint (Sig : GProtocolSignature) where
   | termCondition (c : GTermCondition Sig.toGTermSignature)
   /-- The step at `slot` fires `rule`: how the expansion of a context reads a node
   (`Node.record`, `Ctx.expand`).  A context records a step as a node, with its instance; no
-  reduction adds a `ruleAt` to a context (a source case neither, `FactSourceCase.noRule_added`),
-  and the scope asks a seed to have none (`Ctx.noRuleB`). -/
+  reduction adds a `ruleAt` to a context, and the scope asks a seed to have none
+  (`Ctx.noRuleB`). -/
   | ruleAt (rule : GLawfulProtocolRule Sig) (slot : TimeMetaId)
   /-- `F` is a conclusion of the step at `slot`: how the expansion reads a protocol rule's node
-  (`Node.record`); a chain's step and a source case record an attacker step's next to its node
-  (`stepRecord`, `FactSourceCase.concluded`), for the merges and the ordering of a deconstruction
-  before a construction to read. -/
+  (`Node.record`); a chain's step records an attacker step's next to its node (`stepRecord`),
+  for the merges and the ordering of a deconstruction before a construction to read. -/
   | conclusionAt (F : GFactPattern Sig) (slot : TimeMetaId)
   /-- **A node**: the step at `slot` fires `n.rule`, with a valuation that agrees with `n`'s
   pattern at every parameter of the rule, up to the normalizer.  Its premises, conclusions,
@@ -204,8 +203,7 @@ def record (n : Node Sig) (slot : TimeMetaId) : Ctx Sig :=
 end Node
 
 /-- **A node with its side conditions and actions**, the constraints of a step a reduction adds:
-the node at `p`, its side conditions as sort conditions, its actions as observations at `p`.  A
-source case that records the step building its fact (`FactSourceCase.built`) adds the same. -/
+the node at `p`, its side conditions as sort conditions, its actions as observations at `p`. -/
 def nodeBody (n : Node Sig) (p : TimeMetaId) : Ctx Sig :=
   .node p n :: (n.sides.map .termCondition ++ n.actions.map (Constraint.observed · p))
 
@@ -234,9 +232,10 @@ itself: it has no node.  A reduction adds an edge or a chain only with a node (`
 def Ctx.expand (ctx : Ctx Sig) : Ctx Sig :=
   if ctx.any Constraint.isNode then ctx.flatMap Constraint.expandOne else ctx
 
-/-- **The context a source refinement reads** (`RefinedSources.alternatives`): its expansion,
-followed by its nodes.  A refinement reads loose records, a step's rule and its premises, so it
-reads the expansion.  The nodes stay so that the context it reads has every constraint of the
+/-- **The context a source reads** where it looks for a step (the exposure source's cases,
+`ExposureCover.graphCases`, and the guard of a fresh name's entry, `honestFreshGuard`): its
+expansion, followed by its nodes.  A source reads loose records, a step's rule and its premises,
+so it reads the expansion.  The nodes stay so that the context it reads has every constraint of the
 context, and its ceilings: the cases it gives extend the context itself.  A context without
 nodes is given as it is. -/
 def Ctx.sourceView (ctx : Ctx Sig) : Ctx Sig :=

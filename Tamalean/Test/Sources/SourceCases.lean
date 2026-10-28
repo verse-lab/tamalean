@@ -57,13 +57,13 @@ def plan : LeafPlan S :=
     [.reduce (.solvePremise ⟨0⟩ 0) [.leaf .lean], .leaf .lean, .leaf .lean, .leaf .lean]
 
 /-- The leaves the plan checker returns, with the criteria's data. -/
-def leaves : List (Ctx S) := (checkLeafPlan registry [] D goal plan).getD []
+def leaves : List (Ctx S) := (checkLeafPlan registry D goal plan).getD []
 
 /-- **The entry**: the cases of `pub` and `gen_fresh` are closed. -/
 def entry : SourceEntry S := { goal, plan, leaves := leaves.zip [false, true, true, false] }
 
 -- The plan checker returns the entry's leaves: what the kernel evaluates once per entry.
-example : entry.checks registry [] D = true := by decide +kernel
+example : entry.checks registry D = true := by decide +kernel
 
 #guard entry.cases.map render ==
   [["the step irecv(?2) at #1", "the conclusion KD(?2) at #1",
@@ -104,7 +104,7 @@ theorem closed_leaves : ∀ l ∈ entry.closed, ∀ {dt : GDetailedTrace S},
     exact genFresh_closed dt htr
 
 /-- **The entry's certificate over the traces the criteria keep.** -/
-theorem entry_checked : entry.CheckedOn registry [] D criteria.NonRedundant where
+theorem entry_checked : entry.CheckedOn registry D criteria.NonRedundant where
   checks := by decide +kernel
   closed := fun l hl _ hv _ => closed_leaves l hl hv.1
 
@@ -166,7 +166,7 @@ cases at the use is. -/
 theorem useCtx_covered {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) (hreal : CtxRealized registry dt useCtx) :
     ∃ c ∈ useCases, CtxRealized registry dt c.2 :=
-  SourceEntry.covers_realized registry [] criteria (by simp) (by simp) entry_checked hv hn
+  SourceEntry.covers_realized registry criteria entry_checked hv hn
     (Supply.ofCtx_bounds useCtx) (u := use) (by decide +kernel) hreal
 
 /-- The same in the extending form: a case holds under valuations that agree with the using
@@ -176,16 +176,16 @@ theorem useCtx_extends {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     {tv : S.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ useCtx, c.holds registry dt tv iv π) :
     ∃ c ∈ useCases, CaseExtends registry dt π (Supply.ofCtx useCtx) tv iv c :=
-  SourceEntry.covers registry [] criteria (by simp) (by simp) entry_checked hv hn hπ
+  SourceEntry.covers registry criteria entry_checked hv hn hπ
     (Supply.ofCtx_bounds useCtx) (u := use) (by decide +kernel) henv
 
 /-! ## Over every trace: the same entry, checked with the data of no criteria -/
 
 -- The plan checker returns the same leaves with the data of no criteria.
-example : checkLeafPlan registry [] DAll goal plan = some leaves := by decide +kernel
+example : checkLeafPlan registry DAll goal plan = some leaves := by decide +kernel
 
 /-- **The entry's certificate over every trace.** -/
-theorem entry_checked_all : entry.CheckedOn registry [] DAll fun _ => True where
+theorem entry_checked_all : entry.CheckedOn registry DAll fun _ => True where
   checks := by decide +kernel
   closed := fun l hl _ hv _ => closed_leaves l hl hv.1
 
@@ -195,7 +195,7 @@ theorem useCtx_extends_all {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     {tv : S.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ useCtx, c.holds registry dt tv iv π) :
     ∃ c ∈ useCases, CaseExtends registry dt π (Supply.ofCtx useCtx) tv iv c :=
-  SourceEntry.covers_all registry [] (by simp) (by simp) entry_checked_all hv hπ
+  SourceEntry.covers_all registry entry_checked_all hv hπ
     (Supply.ofCtx_bounds useCtx) (u := use) (by decide +kernel) henv
 
 /-! ## The guard of a fresh name's entry -/
@@ -208,7 +208,7 @@ def freshEntry : SourceEntry S :=
     leaves := [([Constraint.observed (.KU (mv 0)) ⟨0⟩, .termCondition (.isFresh (mv 0))], false)]
     guard := honestFreshGuard (mv 0) }
 
-example : freshEntry.checks registry [] D = true := by decide +kernel
+example : freshEntry.checks registry D = true := by decide +kernel
 
 /-- A context with the goal and no honest step: the name's `KU`, and the name fresh. -/
 def noStep : Ctx S :=
@@ -216,7 +216,7 @@ def noStep : Ctx S :=
 
 /-- The same with the step of `Sec` that takes `Fr` of the name: `Secret(?2) @ #0` solved. -/
 def withStep : Ctx S :=
-  ((checkReductionR registry [] D
+  ((checkReductionR registry D
     (Constraint.observed (.ProtoAction .Secret [mv 2]) ⟨0⟩ :: noStep)
     (.solveAction ⟨0⟩ (.ProtoAction .Secret [mv 2]))).getD []).headD []
 
@@ -255,7 +255,7 @@ example : (freshEntry.useAt? (.KU (mv 2)) ⟨1⟩).bind
   decide +kernel
 
 /-- The fresh name's entry, certified: its one leaf is its case. -/
-theorem freshEntry_checked : freshEntry.CheckedOn registry [] D criteria.NonRedundant where
+theorem freshEntry_checked : freshEntry.CheckedOn registry D criteria.NonRedundant where
   checks := by decide +kernel
   closed := fun l hl => by simp [freshEntry, SourceEntry.closed] at hl
 
@@ -266,7 +266,7 @@ theorem withStep_covered {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     ∃ c ∈ ((freshEntry.useAt? (.KU (mv 2)) ⟨1⟩).bind
       (freshEntry.casesAt? registry (Supply.ofCtx withStep) withStep)).getD [],
       CtxRealized registry dt c.2 :=
-  SourceEntry.covers_realized registry [] criteria (by simp) (by simp) freshEntry_checked hv hn
+  SourceEntry.covers_realized registry criteria freshEntry_checked hv hn
     (Supply.ofCtx_bounds withStep) (u := ⟨[(⟨0⟩, mv 2)], [(⟨0⟩, ⟨1⟩)]⟩)
     (by decide +kernel) hreal
 
@@ -276,7 +276,7 @@ theorem withStep_covered {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
 def table : List (SourceEntry S) := [entry]
 
 /-- The table's certificate, over the traces the criteria keep. -/
-theorem table_checked : ∀ e ∈ table, e.CheckedOn registry [] D criteria.NonRedundant := by
+theorem table_checked : ∀ e ∈ table, e.CheckedOn registry D criteria.NonRedundant := by
   intro e he
   rw [table, List.mem_singleton] at he
   exact he ▸ entry_checked
@@ -290,19 +290,19 @@ private def solveSenc : Reduction S := .solveAction ⟨2⟩ (.KU (sencP (mv 3) (
 
 -- **With the table, `solveAction` takes the entry's cases**: the two cases at the use, where the
 -- rules give four (`coerce`, `pub`, `gen_fresh`, `ku_senc`).
-example : checkLeafPlan registry [] (D.withTable table) useCtx usePlan =
+example : checkLeafPlan registry (D.withTable table) useCtx usePlan =
     some (useCases.map (·.2)) := by
   decide +kernel
-#guard (checkReductionR registry [] D useCtx solveSenc).map List.length == some 4
+#guard (checkReductionR registry D useCtx solveSenc).map List.length == some 4
 
 -- **The fall-back**: where no entry applies, the rules' cases, as without the table.  At
 -- `KU(?3) @ #1`, which no entry's goal matches:
-example : checkReductionR registry [] (D.withTable table) useCtx (.solveAction ⟨1⟩ (.KU (mv 3))) =
-    checkReductionR registry [] D useCtx (.solveAction ⟨1⟩ (.KU (mv 3))) := by
+example : checkReductionR registry (D.withTable table) useCtx (.solveAction ⟨1⟩ (.KU (mv 3))) =
+    checkReductionR registry D useCtx (.solveAction ⟨1⟩ (.KU (mv 3))) := by
   decide +kernel
 -- and at a slot with a node, `#2` in the entry's first case, where `coerce` logs the goal:
-example : checkReductionR registry [] (D.withTable table) (useCases.headD default).2 solveSenc =
-    checkReductionR registry [] D (useCases.headD default).2 solveSenc := by
+example : checkReductionR registry (D.withTable table) (useCases.headD default).2 solveSenc =
+    checkReductionR registry D (useCases.headD default).2 solveSenc := by
   decide +kernel
 
 /-- **The table in a proof**: the using context is refuted where both cases at the use are, by
@@ -312,8 +312,8 @@ theorem useCtx_by_table {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt)
     (hcases : ∀ c ∈ useCases, CtxRealized registry dt c.2 → False) :
     CtxRealized registry dt useCtx → False :=
-  checkLeafPlan_sound_table registry [] criteria (by simp) table
-    (SourceEntry.tableCoversOn registry [] criteria (by simp) (by simp) table_checked) hv hn
+  checkLeafPlan_sound_table registry criteria table
+    (SourceEntry.tableCoversOn registry criteria table_checked) hv hn
     usePlan useCtx (useCases.map (·.2)) (by decide +kernel) fun l hl => by
       obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
       exact hcases c hc
@@ -323,8 +323,8 @@ every trace (`checkLeafPlan_sound_all_table`, `SourceEntry.tableCoversOn_all`). 
 theorem useCtx_by_table_all {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hcases : ∀ c ∈ useCases, CtxRealized registry dt c.2 → False) :
     CtxRealized registry dt useCtx → False :=
-  checkLeafPlan_sound_all_table registry [] (by simp) table
-    (SourceEntry.tableCoversOn_all registry [] (by simp) (by simp) fun e he => by
+  checkLeafPlan_sound_all_table registry table
+    (SourceEntry.tableCoversOn_all registry fun e he => by
       rw [table, List.mem_singleton] at he
       exact he ▸ entry_checked_all)
     hv usePlan useCtx (useCases.map (·.2)) (by decide +kernel) fun l hl => by
@@ -338,7 +338,7 @@ section Tactic
 /-- The table, registered under the model's criteria, with its certificate. -/
 local instance : DefaultSourceTableUnderCriteria registry := ⟨table⟩
 local instance : CertifiedSourceTableOn registry criteria.NonRedundant table :=
-  ⟨SourceEntry.tableCoversOn registry [] criteria (by simp) (by simp) table_checked⟩
+  ⟨SourceEntry.tableCoversOn registry criteria table_checked⟩
 
 set_option tamalean.certifyStats true in
 /--

@@ -72,25 +72,24 @@ or `none` if it rejects the plan (a reduction does not apply, a reduction's case
 sub-plans differ in number, or a named closer does not close its leaf).  `next` is the supply of
 `ctx`; each case of a reduction is checked from its own. -/
 def checkLeafPlanFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
-    (ctx : Ctx Sig) : LeafPlan Sig → Option (List (Ctx Sig))
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig → Option (List (Ctx Sig))
   | .leaf .lean => some [ctx]
   | .leaf (.closer c) => if c.check registry D ctx then some [] else none
   | .reduce r cases =>
-      match checkReductionFromG registry refs D next ctx r with
+      match checkReductionFromG registry D next ctx r with
       | none => none
-      | some ctxs => checkLeafPlanListFrom registry refs D ctxs cases
+      | some ctxs => checkLeafPlanListFrom registry D ctxs cases
 /-- Companion of `checkLeafPlanFrom`: each case, from its supply, with its sub-plan, the
 obligations appended. -/
 def checkLeafPlanListFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
+    (D : CriteriaData Sig) :
     List (Supply × Ctx Sig) → List (LeafPlan Sig) → Option (List (Ctx Sig))
   | [], [] => some []
   | [], _ :: _ => none
   | _ :: _, [] => none
   | c :: ctxs, plan :: plans =>
-      match checkLeafPlanFrom registry refs D c.1 c.2 plan,
-          checkLeafPlanListFrom registry refs D ctxs plans with
+      match checkLeafPlanFrom registry D c.1 c.2 plan,
+          checkLeafPlanListFrom registry D ctxs plans with
       | some l₁, some l₂ => some (l₁ ++ l₂)
       | _, _ => none
 end
@@ -98,16 +97,14 @@ end
 /-- **The checker of a plan with explicit, hinted leaves**: `checkLeafPlanFrom`, from the
 ceilings of the root context (`Supply.ofCtx`), which are computed once. -/
 def checkLeafPlan (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (plan : LeafPlan Sig) : Option (List (Ctx Sig)) :=
-  checkLeafPlanFrom registry refs D (Supply.ofCtx ctx) ctx plan
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (plan : LeafPlan Sig) : Option (List (Ctx Sig)) :=
+  checkLeafPlanFrom registry D (Supply.ofCtx ctx) ctx plan
 
 /-- **The plan checker returns a table entry's leaves** for its plan on its goal
-(`SourceEntry`), with the sources `refs` and the criteria's data `D` (the data of no criteria:
+(`SourceEntry`), with the criteria's data `D` (the data of no criteria:
 the entry over every trace).  What the kernel evaluates once per entry. -/
 def SourceEntry.checks (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (e : SourceEntry Sig) :
-    Bool :=
-  decide (checkLeafPlan registry refs D e.goal e.plan = some e.leafCtxs)
+    (D : CriteriaData Sig) (e : SourceEntry Sig) : Bool :=
+  decide (checkLeafPlan registry D e.goal e.plan = some e.leafCtxs)
 
 end Tamalean.Core.Refutation.Checker
