@@ -13,7 +13,7 @@ theory-deconstruction and union-deconstruction rules of a model with an equation
 The producer classification of a standard registry is in `StandardRegistrySound.lean`.
 -/
 
-namespace Tamalean.Core.DerivedSources
+namespace Tamalean.Core.StandardRegistry
 
 open Tamalean.Core
 
@@ -40,17 +40,15 @@ default attacker rules for some rewrite axioms, the theory-deconstruction rules 
 (`AttackerRules.kdUnionRules`), followed by constructor-only rules that conclude no `KU`/`KD`
 fact directly (`protoConcludesNoAttacker`), with well-formed destructor axioms.  The `KU` producers are the same for every
 `thys` and `unions` (`coerce`/`pub`/`genFresh`/`kuApply`, see `ku_producer_classification`);
-the `KD` producers are `irecv`, the destruction rules of the axioms
-(`kd_producer_classification_with`), when `thys ≠ []` the theory-deconstruction rules, and
-when `unions ≠ []` the union-deconstruction rules.
+the `KD` producers are `irecv`, the destruction rules of the axioms, when `thys ≠ []` the
+theory-deconstruction rules, and when `unions ≠ []` the union-deconstruction rules.
 
 `unions` defaults to `[]`: only a model over multiset union has a union symbol.  A statement
 about a registry that is `StandardWith thys` is therefore about a registry **without union
 deconstruction**, and does not apply to a multiset model, whose registry is
-`StandardWith thys unions` for its union symbol.  The producer classifications and the
+`StandardWith thys unions` for its union symbol.  The producer classification and the
 induction over attacker knowledge (`KnowledgeInvariant.knowledge_induction`) are stated for
-every `unions`.  The source theorems built on them are not: each would need its own argument at
-a union deconstruction, which concludes `KD` of a part of its premise.
+every `unions`.
 
 Decidable for a concrete registry — `⟨by decide, _, _, _, rfl, by decide, by decide⟩`, or
 `by decide` outright. -/
@@ -71,13 +69,11 @@ of an attacker fact (any `KU`-producer is `coerce`/`pub`/`genFresh`/`kuApply`; a
 
 It is `StandardWith registry []`: every free-algebra registry is standard, a registry over an
 equational builtin (whose theory symbols generate `kdTheory` rules) is `StandardWith` its
-symbols instead.  The anchoring, keyed-extraction and derived-source layers — which read
-every `KD` fact as a deconstruction of an output — are stated for `Standard` registries:
-over a theory, `KD x^y` can be *built* by `d_exp`, and those layers' conclusions are false.
+symbols instead: over a theory, `KD x^y` can be *built* by `d_exp`.
 
 The conditions are **decidable** — `by decide` discharges `Standard` for any concrete
 registry of the `defaultAttackerRules ++ ps` shape. -/
 def _root_.Tamalean.Core.GRuleRegistry.Standard (registry : GRuleRegistry Sig) : Prop :=
   registry.StandardWith []
 
-end Tamalean.Core.DerivedSources
+end Tamalean.Core.StandardRegistry

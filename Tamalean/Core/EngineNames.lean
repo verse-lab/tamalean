@@ -19,7 +19,6 @@ import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
 import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
 import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
 import Tamalean.Core.Proof.Checker.RedundancyUnion
-import Tamalean.Core.Proof.Sources.RegistrySourcesSound
 import Tamalean.Core.Proof.Sources.SourceCasesSound
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Proof.Leaves.Lemmas

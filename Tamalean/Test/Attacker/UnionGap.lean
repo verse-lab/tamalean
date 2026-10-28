@@ -423,7 +423,8 @@ example : registry_exposureOpen = unionOpen := rfl
 example : registry_exposureTable =
     [⟨R, [(R, .func .mun [.metaVar ⟨0⟩, .const "a"], ⟨0⟩)]⟩] := rfl
 
-example : CertifiedSources [registry_exposureSource] := inferInstance
+example : Refutation.Checker.CertifiedGraphSources registry [registry_exposureGraphSource] :=
+  inferInstance
 
 /-! ## Axioms -/
 

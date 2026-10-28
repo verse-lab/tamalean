@@ -476,25 +476,25 @@ end Checkers
 theorem checkReductionFrom_namesUnprimed (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (hreg : RulesUnprimed registry)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry)) (hsrc : PrimeFreeSources refs)
+    (refs : List (SourceRefinement registry))
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hctx : NamesUnprimed ctx) (hr : r.dataUnprimed = true)
     (h : checkReductionFrom registry refs next ctx r = some cases) :
     CasesNamesUnprimed cases :=
   checkReductionFrom_allConcrete (test := GTerm.unprimed) registry hreg hv hg refs
-    hsrc.toAllConcreteSources hctx hr h
+    hctx hr h
 
 theorem checkReductionFromR_namesUnprimed (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (hreg : RulesUnprimed registry)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry)) (hsrc : PrimeFreeSources refs)
+    (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ht : TableNamesUnprimed D.table)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hctx : NamesUnprimed ctx) (hr : r.dataUnprimed = true)
     (h : checkReductionFromR registry refs D next ctx r = some cases) :
     CasesNamesUnprimed cases :=
   checkReductionFromR_allConcrete (test := GTerm.unprimed) registry hreg hv hg refs
-    hsrc.toAllConcreteSources D ht hctx hr h
+    D ht hctx hr h
 
 theorem NNFFormula.unprimed_eq_formulaArgs :
     ∀ φ : NNFFormula Sig, φ.unprimed = (SolvedForm.formulaArgs φ).all GTermPattern.unprimed :=
@@ -535,20 +535,19 @@ theorem rulesUnprimed_of_unprimedNamesB {registry : GRuleRegistry Sig}
 /-- **No context the checker reaches from a seed whose names have no prime has one**
 (`NamesUnprimed`): no public name of its nodes' instances, facts, actions, equations, sort
 conditions and formulas, and none of the rules of its nodes.  On a registry whose rules have none
-(`RulesUnprimed`), over a carrier without a table of variants and without a group, with sources
-that keep a context's names without a prime (`PrimeFreeSources`) and a source table whose leaves
-have none (`TableNamesUnprimed`).  Every reduction `Reached` follows has data without such a name
+(`RulesUnprimed`), over a carrier without a table of variants and without a group, with a source
+table whose leaves have none (`TableNamesUnprimed`).  Every reduction `Reached` follows has data without such a name
 (`Reduction.dataUnprimed`), and each of its cases has none
 (`checkReductionFromR_namesUnprimed`). -/
 theorem Reached.namesUnprimed {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {table : List (SourceEntry Sig)}
     (hreg : RulesUnprimed registry) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (hsrc : PrimeFreeSources refs)
+    (hg : registry.theory.groups = [])
     (hD : GraphTable D table)
     (ht : TableNamesUnprimed table) (hseed : NamesUnprimed ctx₀)
     (h : Reached registry refs D ctx₀ ctx) : NamesUnprimed ctx :=
-  Reached.allConcrete (test := GTerm.unprimed) hreg hv hg hsrc.toAllConcreteSources hD ht hseed
+  Reached.allConcrete (test := GTerm.unprimed) hreg hv hg hD ht hseed
     (fun _ hu => hu) h
 
 end Tamalean.Core.Refutation.Search

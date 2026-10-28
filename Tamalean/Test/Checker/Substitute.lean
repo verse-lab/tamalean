@@ -23,9 +23,8 @@ theory in which `Send` puts `'g'^~x` in a `Msg` that `Recv` reads as `Msg(X)`:
    `Msg('g'^?1)` at the same position, the edge is the edge, and the search still reads the
    premise as solved;
 3. **the search**: it proposes the substitution where the criteria's data asks for it, not for a
-   sorted metavariable defined as an application; its memo follows, and so does the explanation
-   of an attacker fact that the trace's construction reads; a substitution the plan below does
-   not need is dropped;
+   sorted metavariable defined as an application; its memo follows; a substitution the plan below
+   does not need is dropped;
 4. **in a proof**: a refutation the kernel checks, by a plan with the substitution; and a lemma
    of `Relay` step by step, where bare `chase` takes the substitution, under a binder of the
    negated goal too;
@@ -262,25 +261,6 @@ private def asSubstitution :
   let memo : Search.Memo S := { chased := [msg (mv 0)] }
   let memo' := Search.Memo.update registry [] {} solved memo (.substitute ⟨0⟩ (expP g (mv 1)))
   memo'.chased == [msg (expP g (mv 1))]
-
--- **the explanation of an attacker fact follows too** (`SolvedForm.Explanation.after`): the
--- source case that solved `KU(<?0, ?2>)` from `KU(?0)` is what the leaf records once it is
--- spelled as the substitution left the two facts, and a trace is built from the leaf with it
-#guard
-  let ctx : Ctx S :=
-    [.factInState (.KU (pairP (mv 0) (mv 2))) ⟨0⟩, .factInState (.KU (mv 0)) ⟨5⟩,
-      Constraint.ltIdx ⟨5⟩ ⟨0⟩, eq (mv 0) (expP g (mv 1))]
-  let e : SolvedForm.Explanation S :=
-    { fact := .KU (pairP (mv 0) (mv 2)), slot := ⟨0⟩, first := 5
-      case := { description := "pairing", ingredientFacts := [.KU (mv 0)] } }
-  let step : Search.PathStep S :=
-    { next := Supply.ofCtx ctx, ctx := ctx, move := .substitute ⟨0⟩ (expP g (mv 1)), case := 0,
-      cases := 1 }
-  match checkReduction registry [] ctx (.substitute ⟨0⟩ (expP g (mv 1))) with
-  | some [leaf] =>
-      e.recordedIn ctx && !e.recordedIn leaf && (e.after [step]).recordedIn leaf
-        && (e.after [step]).fact == .KU (pairP (expP g (mv 1)) (mv 2))
-  | _ => false
 
 -- **a substitution the plan below does not need is dropped**: `Got(?0) @ #0` against
 -- `¬Got(?1) @ #0` under `?1 = ?0` is a leaf the closers close as it is, resolving the definition

@@ -195,8 +195,7 @@ end SourceEntry
 
 /-- **The guard of the entry of a fresh name** whose goal is `KU(q)`: an honest step of the using
 context takes `Fr` of the use's pattern for `q` (`AtomicSources.honestFreshSlot?`), read on the
-context as a source refinement reads it (`Ctx.sourceView`).  The test of the atomic source
-(`AtomicSources.honestFreshKUAlternatives`), as it is. -/
+context's source view (`Ctx.sourceView`). -/
 def honestFreshGuard (q : Sig.GTermPattern) :
     (TermMetaId → Sig.GTermPattern) → Ctx Sig → Bool :=
   fun θ ctx => (AtomicSources.honestFreshSlot? (q.subst θ) ctx.sourceView).isSome

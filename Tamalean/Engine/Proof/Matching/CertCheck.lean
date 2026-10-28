@@ -37,13 +37,12 @@ instance to agree.  A carrier that folds a model's `equations:` into itself give
 Both of those are carrier-wide.  On a carrier that genuinely normalizes — the AC
 carriers of the equational builtins — `constructorStructural` is `false`, and the two
 disjuncts refuse *every* query, even `Gen(?0, ?1)`, which mentions no theory symbol at all.
-The third disjunct is **pattern-local** (the route `DerivedSources.anchoredGateAlong`
-takes for the anchored `KD` source): it asks only about the symbols that occur in the
+The third disjunct is **pattern-local**: it asks only about the symbols that occur in the
 query and in the registry patterns the soundness proof reads at the normalized valuation.
 
 * The carrier is argument-wise at every symbol `argwise` admits — the carrier-side law
-  `GTheory.ArgwiseFuncs`, supplied per theory (`GTheory.ofRTheory_argwiseFuncs` at
-  `R.isOpaque`, `GTheory.ofACSpec_argwiseFuncs` at the spec's undeclared symbols).  The
+  `GTheory.ArgwiseFuncs`, supplied per theory (`GTheory.ofACSpec_argwiseFuncs` at the spec's
+  undeclared symbols).  The
   gate reads the carrier's own `argwise`, whose law is the theory's `argwise_sound` field
   (`GTheory.argwiseFuncs_self`), so the gate stays a plain `Bool` on the registry,
   evaluated by `decide` inside stored plans with every call site and arity unchanged.
@@ -87,8 +86,7 @@ def GRuleRegistry.groundedCert (registry : GRuleRegistry Sig) : Bool :=
 
 /-! #### The pattern-local class
 
-`GTerm.argwiseAlongCert`/`GTermPattern.argwiseAlongCert` are `DerivedSources.argwiseAlong`
-verbatim (`GTerm.argwiseAlongCert_eq` in `RefutationChecker`): every function symbol occurring in the
+`GTerm.argwiseAlongCert`/`GTermPattern.argwiseAlongCert`: every function symbol occurring in the
 term satisfies `argwise`; metavariables and atoms pass.  `concreteNormal` adds the atom side,
 decided on the carrier. -/
 

@@ -11,7 +11,7 @@ the earlier ones passed.
 
 * **Two instances of one rule at one class of slots**, whose parameters the check does not find
   `equated`, have a move (`acceptedMoves_ne_nil_of_twoInstances`).  The instances of a search
-  leaf's certificate are its nodes' (`certificateOf_nodes`), so the two are nodes of the leaf; at a
+  leaf's certificate are its nodes' (`certificate_nodes`), so the two are nodes of the leaf; at a
   parameter where the check does not find them `equated` their patterns differ, so `nodeEqMove?`
   proposes `nodeEq` on their slots, among the eager collision moves (the nodes at the two slots
   have one rule: two rules at one slot are closed by the syntactic closer).  Its case adds the
@@ -734,7 +734,7 @@ theorem classFailure_of_twoInstances {registry : GRuleRegistry Sig} {D : Criteri
 
 /-- **Two instances of one rule at one class of slots, whose parameters the check does not find
 `equated`, have a move.**  The instances of a search leaf's certificate are its nodes'
-(`certificateOf_nodes`); at the parameter where the check does not find the two `equated`, their
+(`certificate_nodes`); at the parameter where the check does not find the two `equated`, their
 patterns differ, and the two nodes are a pair of instances of one step: at one slot, recorded
 twice, or at two of one class, in the order of their numbers.  So `nodeEq` on them is a move
 (`acceptedMoves_ne_nil_of_nodes`). -/
@@ -745,7 +745,7 @@ theorem acceptedMoves_ne_nil_of_twoInstances {registry : GRuleRegistry Sig}
     (hf : leafFailure registry refs D lemmas l = .ok (some (.graph (.twoInstances R s t)))) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
-  have hcert : cert.nodes = [] := certificateOf_nodes hc
+  have hcert : cert.nodes = [] := certificate_nodes hc
   obtain ⟨heq, hcl⟩ := classFailure_of_twoInstances hff
   obtain ⟨⟨r₁, R₁, s₁, n₁⟩, ⟨r₂, R₂, s₂, n₂⟩, hp, hr, hR, hsame⟩ := classFailure_twoInstances hcl
   simp only at hr hR hsame
@@ -1052,13 +1052,10 @@ theorem mem_of_notOfStep {registry : GRuleRegistry Sig}
       have hcon := conclusions_contains_of_node (registry := registry) (X := l.ctx) (cert := cert)
         (u := u) hP
       dsimp only at hdv
-      rw [hst] at hdv
       split at hdv
       · cases hdv
-      · split at hdv
-        · cases hdv
-        · rename_i hno
-          exact hno (List.any_eq_true.mpr ⟨_, hstep, hcon⟩)
+      · rename_i hno
+        exact hno (List.any_eq_true.mpr ⟨_, hstep, hcon⟩)
   · cases hdv
 
 /-! ## A negated action that its slot's class logs -/
@@ -1218,7 +1215,7 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
       ∃ B t, Constraint.observed B t ∈ readCtx l.ctx ∧ sameSlot l.ctx t s = true) :
     openContra registry (readCtx l.ctx) = true := by
   obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
-  have hcert : cert.nodes = [] := certificateOf_nodes hc
+  have hcert : cert.nodes = [] := certificate_nodes hc
   obtain ⟨heq, -, hact⟩ := actionFailure_of_negatedLogged hff
   -- the view, and the definitions and classes it reads
   generalize hv : View.of registry (readCtx l.ctx) (cert.withNodes l.ctx) = v at heq hact

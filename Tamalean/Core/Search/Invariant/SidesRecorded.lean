@@ -5,9 +5,8 @@ import Tamalean.Core.Search.Invariant.NodesOfRegistry
 
 A reduction that adds a node of a rule with side conditions adds them next to it, as sort
 conditions of the instance (`matchedRuleBody`, `nodeBody`); the other nodes it adds are of rules
-without side conditions: `fr`, `isend`, `irecv`, `coerce`, the construction rules `ku_f` a source
-case records its step with (`StepRecordingSources`), and the deconstruction rules a chain's step
-adds (`GProtocolRule.isDeconstruction`).  A substitution, a rewriting and a renaming rewrite a
+without side conditions: `fr`, `isend`, `irecv`, `coerce`, and the deconstruction rules a chain's
+step adds (`GProtocolRule.isDeconstruction`).  A substitution, a rewriting and a renaming rewrite a
 node's instance and the sort conditions alike, since every side condition of a rule of the
 registry is a sort condition on a variable (`GRuleRegistry.sidesOnVariablesB`): the condition of
 the node is the sort of one parameter's pattern.  So every node of a context the checker reaches
@@ -378,20 +377,6 @@ theorem selfSided_coerceAtSlot (registry : GRuleRegistry Sig) (heads : List (Sig
   split
   · exact SelfSided.node_cons (nodeSidesIn_of_nil rfl) (selfSided_of_noNode nofun)
   · exact selfSided_of_noNode nofun
-
-/-- **A case that records the attacker steps of its derivation builds its fact by a node of a
-rule without side conditions**: none, or `ku_f`. -/
-theorem built_sides_of_recordsSteps {F : GFactPattern Sig} {sc : FactSourceCase Sig}
-    (hr : sc.RecordsSteps F) : ∀ n ∈ sc.built, n.rule.rule.sideConditions = [] := by
-  intro n hn
-  unfold FactSourceCase.RecordsSteps at hr
-  split at hr
-  · rw [hr.2] at hn; cases hn
-  · rw [hr.2] at hn; cases hn
-  · rw [hr] at hn; cases hn; rfl
-  · rw [hr] at hn; cases hn
-  · rw [hr] at hn; cases hn
-  · exact hr.elim
 
 /-- The side conditions of the rules of a registry that passes its check are on variables. -/
 theorem onVariable_of_mem {registry : GRuleRegistry Sig} (h : registry.sidesOnVariablesB = true)
@@ -880,12 +865,11 @@ theorem tableSolveActionCases?_sided (registry : GRuleRegistry Sig) [RegistryEvi
 
 /-- **Every case of a reduction has its nodes' side conditions recorded**, from a context that
 has, on a registry whose side conditions are on variables, over a carrier without a table of
-variants and without a group, with sources whose rules are the registry's and that record their
-steps. -/
+variants and without a group. -/
 theorem checkReductionFrom_sided (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hsv : registry.sidesOnVariablesB = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (refs : List (SourceRefinement registry))
-    (_hsrc : DestructorFreeSources refs) (_hrec : StepRecordingSources refs) {next : Supply}
+    {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hctx : SelfSided ctx)
     (h : checkReductionFrom registry refs next ctx r = some cases) : CasesSided cases := by
   cases r with
@@ -935,7 +919,7 @@ have theirs. -/
 theorem checkReductionFromR_sided (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hsv : registry.sidesOnVariablesB = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (refs : List (SourceRefinement registry))
-    (hsrc : DestructorFreeSources refs) (hrec : StepRecordingSources refs) (D : CriteriaData Sig)
+    (D : CriteriaData Sig)
     (ht : TableSidesRecorded D.table) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hctx : SelfSided ctx)
     (h : checkReductionFromR registry refs D next ctx r = some cases) : CasesSided cases := by
@@ -966,7 +950,7 @@ theorem checkReductionFromR_sided (registry : GRuleRegistry Sig) [RegistryEviden
           exact tableSolveActionCases?_sided registry ht hctx hi
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_sided registry hsv hv hg refs hsrc hrec hctx h
+      exact checkReductionFrom_sided registry hsv hv hg refs hctx h
 
 /-! ## The contexts the checker reaches -/
 
@@ -976,32 +960,31 @@ theorem Reached.selfSided {registry : GRuleRegistry Sig} [RegistryEvidence regis
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {table : List (SourceEntry Sig)}
     (hsv : registry.sidesOnVariablesB = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (hsrc : DestructorFreeSources refs)
-    (hrec : StepRecordingSources refs) (hseed : SelfSided ctx₀) (hD : GraphTable D table)
+    (hg : registry.theory.groups = [])
+    (hseed : SelfSided ctx₀) (hD : GraphTable D table)
     (ht : TableSidesRecorded table)
     (h : Reached registry refs D ctx₀ ctx) : SelfSided ctx := by
   induction h with
   | seed => exact hseed
   | step _ _ _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
-      exact checkReductionFromR_sided registry hsv hv hg refs hsrc hrec
+      exact checkReductionFromR_sided registry hsv hv hg refs
         (D.withTable table) ht ih hcs _ hc
 
 /-- **Every node of a context the checker reaches has its side conditions recorded**, on a
 registry whose side conditions are on variables, over a carrier without a table of variants and
-without a group, with sources whose rules are the registry's and that record their steps, from
-a seed whose nodes have theirs recorded and a source table whose leaves have theirs recorded and
+without a group, from a seed whose nodes have theirs recorded and a source table whose leaves have theirs recorded and
 whose goals have no sort condition.  Every case of a checked reduction keeps them recorded
 (`checkReductionFromR_sided`). -/
 theorem Reached.sidesRecorded {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {table : List (SourceEntry Sig)}
     (hsv : registry.sidesOnVariablesB = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (hsrc : DestructorFreeSources refs)
-    (hrec : StepRecordingSources refs) (hseed : SelfSided ctx₀) (hD : GraphTable D table)
+    (hg : registry.theory.groups = [])
+    (hseed : SelfSided ctx₀) (hD : GraphTable D table)
     (ht : TableSidesRecorded table)
     (h : Reached registry refs D ctx₀ ctx) : SidesRecorded ctx :=
-  (h.selfSided hsv hv hg hsrc hrec hseed hD ht).sidesRecorded
+  (h.selfSided hsv hv hg hseed hD ht).sidesRecorded
 
 /-- A context without constraints but formulas and sort conditions (`Ctx.formulasAndSortsB`)
 is `SelfSided`. -/

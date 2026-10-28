@@ -1,6 +1,5 @@
 import Tamalean.Core
 import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Test.Sources.DerivedFamilies
 
 /-!
 # `minimal.spthy`, read as written
@@ -146,12 +145,6 @@ the initiator's registration and the responder's, which the search identifies.) 
 namespace MinimalExample
 
 open Tamalean.Core
-
--- the families derived from the registry, for the tests of the derivations
--- (`Tamalean/Test/Sources/DerivationCertificates.lean`); no tactic reads them
-derived_families registry
-  [Register_psk, Reveal_psk, Init_A, Init_B, I_1_send, R_1_receive, B_2_send, A_2_receive]
-  ([Fun.senc] : List Fun)
 
 /-- The graph sources are the source tables, with the criteria and over every trace. -/
 example : (Refutation.Checker.DefaultGraphSourcesUnderCriteria.sources (registry := registry)) =

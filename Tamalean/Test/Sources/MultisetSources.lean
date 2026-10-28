@@ -6,8 +6,8 @@ import Tamalean.Engine.Tactics.RefutationInteractive
 /-!
 # The default sources of a model over multiset union
 
-The frontend gives a model under `builtins: multiset` the sources of the exposure analysis
-(`Exposure.tableSources`, `emitExposureSources`): for the `KU` of a fresh name that a protocol
+The frontend gives a model under `builtins: multiset` the source of the exposure analysis
+(`Exposure.graphSource`, `emitExposureSources`): for the `KU` of a fresh name that a protocol
 rule drew, the outputs through which the name can reach the attacker.  The analysis follows a
 name through every rule, the attacker's union deconstruction `[KD(x ++ y)] --> [KD(x)]`
 included, by the converse of the carrier's exposure law at the union
@@ -24,7 +24,7 @@ written.  `tamarin-prover` 1.10.0 on them:
 What is checked here:
 
 * what the frontend registers: the open table, the carrier's two laws, the table of the analysis
-  as data with the kernel's check of it, the default sources and their covering certificate;
+  as data with the kernel's check of it, the graph source and its certificate;
 * `key_secret` and `hashed_secret`, proved by bare `certify`: a key that only encrypts, and a
   name sent only inside a hashed multiset, have no output through which they reach the attacker;
 * `secret_s`, which Tamarin verifies, the name sent inside a multiset encrypted under a secret
@@ -51,15 +51,15 @@ open Tamalean.Core Tamalean.Core.Exposure Tamalean.Core.Refutation.Interactive
 
 /-! ## What the frontend registers -/
 
-/-- The exposure source, as a source refinement for a `using` clause, matches every `KU` fact and
-refines the `KU` of a fresh name that a protocol rule drew… -/
-example : registry_exposureSource =
-    tableSources registry registry_exposureOpen registry_exposureLaw registry_unionExposure
-      registry_constsFixed registry_freshPayload registry_frFromFresh registry_exposureTable
-      registry_exposureTable_valid := rfl
+/-- The exposure source, a graph source of `KU` actions, refines the `KU` of a fresh name that a
+protocol rule drew… -/
+example : registry_exposureGraphSource =
+    Exposure.graphSource registry (fun f => protocolSig.isDestructor f) registry_exposureTable :=
+  rfl
 
-/-- …with their covering certificate. -/
-example : CertifiedSources [registry_exposureSource] := inferInstance
+/-- …with its certificate. -/
+example : Refutation.Checker.CertifiedGraphSources registry [registry_exposureGraphSource] :=
+  inferInstance
 
 /-- The open positions: both arguments of the union, the message of an encryption, which
 `sdec` projects, and both components of a pair; the key of an encryption and the argument of a
@@ -232,7 +232,8 @@ namespace GroundUnion
 
 open Tamalean.Core Tamalean.Core.Exposure
 
-example : CertifiedSources [baseRegistry_exposureSource] := inferInstance
+example : Refutation.Checker.CertifiedGraphSources baseRegistry
+    [baseRegistry_exposureGraphSource] := inferInstance
 
 /-- `S` draws two names, and neither reaches the attacker through an output: a signature hides
 its message (`signing` has no equation that extracts it) and `pk` its key. -/
@@ -274,10 +275,10 @@ info: 'Tamalean.Core.Exposure.strictSites_sound' depends on axioms: [propext, Qu
 #print axioms Tamalean.Core.Exposure.strictSites_sound
 
 /--
-info: 'Tamalean.Core.Exposure.tableSources_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Exposure.graphSource_extendsOn' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Exposure.tableSources_sound
+#print axioms Tamalean.Core.Exposure.graphSource_extendsOn
 
 /--
 info: 'Tamalean.Core.GTheory.UnionCarrier.unionExposure' depends on axioms: [propext, Quot.sound]

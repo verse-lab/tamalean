@@ -55,38 +55,6 @@ predicate that keeps every trace (`checkReduction_sound`).  No reduction reads t
 refinements the checker takes, nor their certificate.
 -/
 
-namespace Tamalean.Core
-
-variable {Sig : GProtocolSignature}
-
-/-! ### The pattern-local class, as a `PatternLaw`
-
-`CertCheck` states the law the gates' third disjunct rests on upstream of `DerivedSources`
-(`GTermPattern.normTerm_eval_of_argwiseNormal`); here it is packaged as the abstract
-`PatternLaw` the anchoring induction consumes, and the carrier-side obligation
-`GTheory.ArgwiseFuncs` is discharged for the certified rewrite carriers at their opacity
-gate — the same data `anchoredReceived_sound_ofRTheory` runs on. -/
-
-/-- The `argwise` field of `ArgwiseAt`, on its own: the widened gates decide the atom laws
-per pattern instead of assuming them of the carrier. -/
-theorem DerivedSources.ArgwiseAt.argwiseFuncs {T : GTheory Sig} {argwise : Sig.FunSym → Bool}
-    (h : DerivedSources.ArgwiseAt T argwise) : T.ArgwiseFuncs argwise :=
-  h.argwise
-
-/-- **A certified rewrite theory is argument-wise at its opacity gate** — the carrier-side
-obligation of the widened gates, discharged once for every `ofRTheory` carrier. -/
-theorem GTheory.ofRTheory_argwiseFuncs (R : RTheory Sig.toGTermSignature) :
-    (GTheory.ofRTheory R).ArgwiseFuncs R.isOpaque :=
-  (GTheory.ofRTheory_argwiseAt R).argwiseFuncs
-
-/-- The pattern-local class satisfies the abstract law. -/
-theorem GTermPattern.argwiseNormal_patternLaw (T : GTheory Sig) {argwise : Sig.FunSym → Bool}
-    (hfun : T.ArgwiseFuncs argwise) :
-    DerivedSources.PatternLaw T (GTermPattern.argwiseNormal T.normTerm argwise) :=
-  ⟨fun _ => rfl, fun ρ p hp => GTermPattern.normTerm_eval_of_argwiseNormal T hfun ρ p hp⟩
-
-end Tamalean.Core
-
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
@@ -203,38 +171,6 @@ it; these equalities pin each restatement to its original. -/
 /-- The inlined origination check of `CertCheck` is `GRuleRegistry.groundedB`. -/
 theorem GRuleRegistry.groundedCert_eq (registry : GRuleRegistry Sig) :
     registry.groundedCert = registry.groundedB := rfl
-
-/-- The restatement of `DerivedSources.argwiseAlong` in `CertCheck` is that function. -/
-theorem GTerm.argwiseAlongCert_eq {TSig : GTermSignature} (argwise : TSig.FunSym → Bool) :
-    ∀ t : GTerm TSig, t.argwiseAlongCert argwise = t.argwiseAlong argwise := by
-  intro t
-  induction t using GTerm.inductionOn with
-  | fresh n => rfl
-  | const c => rfl
-  | func f args ih =>
-      rw [GTerm.argwiseAlongCert_func, GTerm.argwiseAlong_func]
-      congr 1
-      induction args with
-      | nil => rfl
-      | cons a as ihl =>
-          simp only [List.all_cons]
-          rw [ih a (List.mem_cons_self ..),
-            ihl (fun q hq => ih q (List.mem_cons_of_mem _ hq))]
-
-theorem GTermPattern.argwiseAlongCert_eq {TSig : GTermSignature} (argwise : TSig.FunSym → Bool) :
-    ∀ p : GTermPattern TSig, p.argwiseAlongCert argwise = p.argwiseAlong argwise := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar m | fresh _ | const _ => rfl
-  | func f args ih =>
-      rw [GTermPattern.argwiseAlongCert_func, GTermPattern.argwiseAlong_func]
-      congr 1
-      induction args with
-      | nil => rfl
-      | cons a as ihl =>
-          simp only [List.all_cons]
-          rw [ih a (List.mem_cons_self ..),
-            ihl (fun q hq => ih q (List.mem_cons_of_mem _ hq))]
 
 /-! ## The action gate
 

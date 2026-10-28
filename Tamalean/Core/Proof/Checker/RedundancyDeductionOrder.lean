@@ -67,7 +67,7 @@ criterion, with one elimination (`freshStep`, `Builtin.deductionOrderFreshCriter
 
 namespace Tamalean.Core
 
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.DerivedSources
+open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
 open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff
   kuConcludedIn_iff kdConcludedIn_iff destruction? destruction?_spec readsKD readsKD_of_mem
   concludesKU concludesKD walkFuel KUShape kuArg? kdArg? kuArg?_eq_some kdArg?_eq_some)

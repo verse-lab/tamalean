@@ -1,16 +1,17 @@
 import Tamalean.Examples.DH.Modulo
-import Tamalean.Core.Proof.Sources.DerivedSourcesSound
+import Tamalean.Core.Normalized.StandardRegistrySound
+import Tamalean.Core.Proof.Sources.TraceFacts
 import Tamalean.Core.Proof.Sources.Deduction
 import Tamalean.Core.Theory.DestructorAlienHead
 import Tamalean.Core.Proof.Sources.TheorySources
 
 /-!
-# Source refinements for the signed-DH model, over Tamarin's full DH theory
+# Where a signed-DH term comes from, over Tamarin's full DH theory
 
 For `Model.lean`.  Over the full theory the one-step analysis "learned via `KD`, or built
 from the arguments" (which holds when exponents only commute) is false, because `exp(x, one) = x` and `(t^x)^inv(x) = t` let a
-construction step *collapse* to an earlier-known term.  The source lemma adds a third case,
-and this file packages all three as a `RefinedSources`.
+construction step *collapse* to an earlier-known term.  The source lemma adds a third case
+(`ku_opaque_sources_weak`).
 
 **What the carrier is now.**  A model's `equations:` block is no longer only a set of
 attacker rewrite rules: it is also folded into the registry's equational carrier, so
@@ -33,19 +34,15 @@ The collapse case is *not* eliminated here: were exponents only to commute it co
 destructor, and every non-destructor head is shape-safe), but that argument fails over the
 full theory, where `kuApply[exp]` is a genuine collapse step.
 
-**What the third case can and cannot say.**  Its witness is some earlier-known `u` having
-the queried term as a subterm.  A precise DH cover would list the shapes `u` can take —
-`t^e'` together with a cancelling `inv`, `inv(t)`, or a `mult`-product with `t` among its
-factors — but the last of these is not a finite set of *patterns*: matching `t * ?rest`
-needs AC matching, the engine's deferred component C.  So the case is stated as the
-strongest thing patterns can express today, a fresh metavariable: sound, but a branch
-the search cannot close.  This is exactly where Tamarin's per-builtin DH deduction rules
-and normal-form conditions do their work.
+**What the third case says.**  Its witness is some earlier-known `u` having the queried term as a
+subterm.  A precise DH cover would list the shapes `u` can take — `t^e'` together with a
+cancelling `inv`, `inv(t)`, or a `mult`-product with `t` among its factors — which is where
+Tamarin's per-builtin DH deduction rules and normal-form conditions do their work.
 -/
 
 namespace Tamalean.Examples.DH.SourcesGroup
 
-open Tamalean.Core Tamalean.Core.DerivedSources Tamalean.Examples.DH.Modulo
+open Tamalean.Core Tamalean.Core.StandardRegistry Tamalean.Examples.DH.Modulo
 -- This file works over the model **without** the ground verify equation: `registry` and
 -- `rtheory` below are `DH.baseRegistry` and `DH.baseRtheory` (same rules, the DH group and the
 -- six destructor equations).  `Modulo.groundExtension` carries the results to `DH.registry`.
@@ -53,9 +50,6 @@ open Tamalean.Examples.DH.DH hiding registry rtheory
 open Tamalean.Examples.DH.DH renaming baseRegistry → registry, baseRtheory → rtheory
 
 private abbrev Term := protocolSig.GTerm
-private abbrev TermPattern := protocolSig.GTermPattern
-
-private abbrev mv (i : Nat) : TermPattern := .metaVar ⟨i⟩
 
 /-- The generated registry has the standard attacker-prefix shape required by
 the generic producer classifiers — over the builtin's symbols, whose theory-deconstruction
@@ -84,135 +78,5 @@ theorem ku_opaque_sources_weak (f : Fun) (hf : rtheory.isOpaque f = true) (args 
         (registry.theory.normTerm (.func f args)).IsSubterm u :=
   Tamalean.Core.ku_opaque_sources_withDestructors registry_standard _ destructors _ _ rfl
     f hf args htr hpre hKU
-
-/-! ## Checked refinements for signatures and wire formats -/
-
-/-- The source alternatives for any combined-opaque constructor, over the full theory:
-three cases. -/
-def nonExpKUAlternatives (f : Fun) (args : List TermPattern)
-    (next : Refutation.Checker.Supply) :
-    Option (List (FactSourceCase protocolSig)) :=
-  some [
-    { description := s!"{protocolSig.funName f} learned via KD"
-      ingredientFacts := [.KD (.func f args)] },
-    { description := s!"{protocolSig.funName f} constructed from its arguments"
-      ingredientFacts := args.map GFactPattern.KU },
-    { description := s!"{protocolSig.funName f} collapsed out of an earlier-known term"
-      ingredientFacts := [.KU (.metaVar ⟨next.term⟩)] }]
-
-/-- Package `ku_opaque_sources_weak` in the source-refinement interface consumed by
-the checked search.  The third case introduces one fresh metavariable (the next of the
-context's supply) for the earlier-known term the query collapsed out of. -/
-def nonExpKURefined (f : Fun) (_hf : rtheory.isOpaque f = true) (args : List TermPattern) :
-    RefinedSources registry (.KU (.func f args)) where
-  alternatives := fun next _ => nonExpKUAlternatives f args next
-
-/-- The certificate of `nonExpKURefined`. -/
-theorem nonExpKURefined_sound (f : Fun) (hf : rtheory.isOpaque f = true) (args : List TermPattern) :
-    (nonExpKURefined f hf args).Sound := by
-  intro dt htr _hfu next ctx cases hnext hcases querySlot hknowledge hreal
-  simp only [nonExpKUAlternatives, Option.some.injEq] at hcases
-  subst cases
-  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-  obtain ⟨state, hpre, hKU⟩ := henv _ hknowledge
-  have hq : querySlot.val < Refutation.Checker.ctxSlotCeil ctx :=
-    Refutation.Checker.slot_lt_ctxSlotCeil hknowledge
-      (by simp [Refutation.Checker.Constraint.timeMetas])
-  have hKU' : GFact.KU
-      (registry.theory.normTerm (.func f (args.map (fun a => a.eval tv)))) ∈ state := by
-    simpa [GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
-      GFactPattern.eval, GTermPattern.eval_func] using hKU
-  rcases ku_opaque_sources_weak f hf _ htr hpre hKU'
-    with hKD | hargs | ⟨u, hu, hsub⟩
-  · refine ⟨
-      { description := s!"{protocolSig.funName f} learned via KD"
-        ingredientFacts := [.KD (.func f args)] }, by simp, ?_⟩
-    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext hq ?_ rfl
-    intro F hF
-    simp only [List.mem_singleton] at hF
-    subst F
-    simpa [ReachableFactBefore, GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
-      GFactPattern.eval, GTermPattern.eval_func,
-      registry.theory.normTerm_idempotent] using hKD
-  · refine ⟨
-      { description := s!"{protocolSig.funName f} constructed from its arguments"
-        ingredientFacts := args.map GFactPattern.KU }, by simp, ?_⟩
-    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext hq ?_ rfl
-    intro F hF
-    rw [List.mem_map] at hF
-    obtain ⟨a, ha, rfl⟩ := hF
-    have haEval : a.eval tv ∈ args.map (fun q => q.eval tv) :=
-      List.mem_map_of_mem ha
-    simpa [ReachableFactBefore, GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
-      GFactPattern.eval, registry.theory.normTerm_idempotent] using
-        hargs (a.eval tv) haEval
-  · -- collapsed out of `u`: one fresh metavariable, valued `u`
-    refine ⟨
-      { description := s!"{protocolSig.funName f} collapsed out of an earlier-known term"
-        ingredientFacts := [.KU (.metaVar ⟨next.term⟩)] },
-      by simp, ?_⟩
-    refine FactSourceCase.realized_of_reachable _ tv iv hπ henv hnext hq
-      (tv.set ⟨next.term⟩ u) ?_ ?_ rfl
-    · intro c hc id hid
-      have hlt := hnext.term_lt hc hid
-      simp only [TermValuation.set]
-      rw [ite_eq_right]
-      intro h; subst h; simp at hlt
-    · intro F hF
-      simp only [List.mem_singleton] at hF
-      subst F
-      simpa [ReachableFactBefore, GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
-        GFactPattern.eval, TermValuation.set, registry.theory.normTerm_idempotent] using hu
-
-/-- A reusable source schema for an applied combined-opaque constructor. -/
-def nonExpKUSources (f : Fun) (hf : rtheory.isOpaque f = true) (args : List TermPattern) :
-    SourceRefinement registry where
-  pattern := .KU (.func f args)
-  sourcesFor := fun σ =>
-    let args' := args.map (fun a => a.subst σ.toSubst)
-    let query := GFactPattern.KU (.func f args')
-    let result : Sources registry query :=
-      { registry.rawSources query with
-        refined := some (nonExpKURefined f hf args') }
-    by
-      simpa [query, args', GFactPattern.subst, GTermPattern.subst] using result
-
-
-/-- Signature construction/deconstruction sources, uniformly for `sign(m,k)`. -/
-def signatureKUSources : SourceRefinement registry :=
-  nonExpKUSources .sign (by decide) [mv 0, mv 1]
-
-/-- Transparent five-field wire-format sources. -/
-def formatKUSources : SourceRefinement registry :=
-  nonExpKUSources .format (by decide) [mv 0, mv 1, mv 2, mv 3, mv 4]
-
-/-- A source set cast along an equation of its queries is sound if it was. -/
-private theorem sound_mpr {F G : GFactPattern protocolSig} (hFG : F = G)
-    (h : Sources registry F = Sources registry G) {S : Sources registry G} (hS : S.Sound) :
-    (h.mpr S).Sound := by
-  subst hFG
-  exact hS
-
-/-- The certificate of `nonExpKUSources`. -/
-theorem nonExpKUSources_sound (f : Fun) (hf : rtheory.isOpaque f = true) (args : List TermPattern) :
-    (nonExpKUSources f hf args).Sound := by
-  intro σ
-  have hq : (GFactPattern.KU (.func f args)).subst σ.toSubst =
-      GFactPattern.KU (.func f (args.map fun a => a.subst σ.toSubst)) := by
-    simp [GFactPattern.subst, GTermPattern.subst]
-  dsimp only [nonExpKUSources]
-  refine sound_mpr hq ?_ ?_
-  exact (registry.rawSources_sound _).withRefined (nonExpKURefined_sound f hf _)
-
-/-- Source refinements for the signed-DH proof search over the full theory. -/
-def dhSources : List (SourceRefinement registry) :=
-  [signatureKUSources, formatKUSources]
-
-/-- **The signed-DH sources are sound.** -/
-theorem dhSources_sound : ∀ r ∈ dhSources, r.Sound := by
-  simp only [dhSources, List.mem_cons, List.not_mem_nil, or_false]
-  rintro r (rfl | rfl)
-  · exact nonExpKUSources_sound .sign (by decide) _
-  · exact nonExpKUSources_sound .format (by decide) _
 
 end Tamalean.Examples.DH.SourcesGroup

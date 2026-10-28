@@ -333,7 +333,7 @@ theorem notOfStep_cases {registry : GRuleRegistry Sig} {refs : List (SourceRefin
   · obtain ⟨_, h⟩ := equationFailure_eq_some h; cases h
   · rcases classFailure_eq_some h with ⟨_, _, _, _, h⟩ | ⟨_, _, _, h⟩ <;> cases h
   · obtain ⟨_, _, h⟩ := layoutFailure_eq_some h; cases h
-  · refine ⟨cert, certificateOf_nodes hcert, h0, hmem, ?_⟩
+  · refine ⟨cert, certificate_nodes hcert, h0, hmem, ?_⟩
     unfold instanceFailure at h
     rcases orElse_eq_some_cases h with h | ⟨-, h⟩
     swap
@@ -371,12 +371,10 @@ theorem notOfStep_cases {registry : GRuleRegistry Sig} {refs : List (SourceRefin
         dsimp only at hdv
         split at hdv
         · cases hdv
-        · split at hdv
-          · cases hdv
-          · rename_i hno
-            obtain rfl := hcd _ hdv
-            exact .inr (.inr (.inl ⟨F, s, rfl, fun ⟨R, n, hx, hp⟩ =>
-              none_of hno ⟨(R, n), hx, hp⟩⟩))
+        · rename_i hno
+          obtain rfl := hcd _ hdv
+          exact .inr (.inr (.inl ⟨F, s, rfl, fun ⟨R, n, hx, hp⟩ =>
+            none_of hno ⟨(R, n), hx, hp⟩⟩))
     | factInState F s =>
         dsimp only at hdv
         split at hdv

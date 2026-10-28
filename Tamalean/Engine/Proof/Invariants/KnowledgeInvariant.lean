@@ -1,4 +1,4 @@
-import Tamalean.Engine.Proof.Sources.DerivedSources
+import Tamalean.Engine.Normalized.StandardRegistry
 import Tamalean.Engine.Proof.Sources.SourceSets
 import Tamalean.Engine.Proof.Sources.ConsumeBridge
 import Tamalean.Engine.Normalized.Freshness
@@ -15,7 +15,7 @@ induction over attacker knowledge is stated for.  The proofs about these definit
 
 namespace Tamalean.Core.KnowledgeInvariant
 
-open Tamalean.Core Tamalean.Core.DerivedSources
+open Tamalean.Core Tamalean.Core.StandardRegistry
 
 variable {Sig : GProtocolSignature}
 

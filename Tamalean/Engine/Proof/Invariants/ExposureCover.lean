@@ -33,13 +33,7 @@ An exposing conclusion exposes `~n` in the value of some metavariable at a **sit
 * exposed in a premise the analysis follows (`strictSites`) — a back-edge;
 * the name of an `Fr` premise of a rule other than the one that consumed `Fr(~n)` — ruled out
   by fresh-name uniqueness;
-* otherwise **terminal**: a protocol output that the source case then records.
-
-A terminal site's case records how the attacker gets the name where that needs no key: when
-the rule pins the site to the name and deconstructions that need no key lead from the output's
-root to the site (the output itself, or a pair's projections), the case records the receipt,
-those deconstructions and the lift to `KU` (`siteCase`).  A site under a key, or under a symbol
-of the theory (an exponent under `exp`), records no derivation.
+* otherwise **terminal**: a protocol output, which a case of the source then has.
 
 The facts followed are the attacker's (`KU`, `KD`, `In`, `Out`) and the positions of protocol
 facts that never carry an exposing value (`cleanPositions`, a greatest fixpoint), so that
@@ -70,9 +64,9 @@ site of `Rs`'s analysis (`graphCases`).  The step at the goal is a `coerce`, who
 is left open, or a construction whose application can normalize to a fresh name, which the
 carrier says (`CollapseLaw`: a symbol it leaves out never does; under xor `x ⊕ y` can be `~n`).
 The witness is the site's step, as a node before the goal (`siteGraphCase`): the rule of the
-site, with the queried name at the site where the rule pins it fresh.  Where a case of the
-fact-state source records a derivation (`siteCase`), the graph source leaves the `coerce`'s `KD`
-premise open: what solves it is left to the search, and a leaf where it stays open is not solved.
+site, with the queried name at the site where the rule pins it fresh.  The `coerce`'s `KD`
+premise stays open: what solves it is left to the search, and a leaf where it stays open is not
+solved.
 With no collapsing symbol (`collapse := fun _ => false`) the source is the one for the traces
 normal construction keeps, where no construction at a symbol of the theory logs a name: the
 steps it leaves out are those `collapseStep` keeps.
@@ -306,97 +300,13 @@ def cleanPositions : List (Sig.FactSym × Nat) :=
 
 end Clean
 
-/-! ## The source refinement -/
+/-! ## The rule the context records at a slot -/
 
 /-- The rule the context records at `slot` (its first `ruleAt … slot`). -/
 def ruleAtSlot? (ctx : Ctx Sig) (slot : TimeMetaId) : Option (GLawfulProtocolRule Sig) :=
   (ctx.filterMap fun c => match c with
     | .ruleAt R s => if s = slot then some R else none
     | _ => none).head?
-
-/-- The renaming of a terminal site's pattern into the case: the site's metavariable is the
-queried name when the rule pins it fresh, every other metavariable goes above `off`. -/
-def siteSubst (t : Sig.GTermPattern) (off : Nat) (pinned : Bool) (m : TermMetaId) :
-    TermMetaId → Sig.GTermPattern :=
-  fun x => if pinned && decide (x = m) then t else .metaVar ⟨off + x.val⟩
-
-/-! ## Derivations that need no key -/
-
-section KeyFree
-
-variable (argw : Sig.FunSym → Bool) (rules : List (GLawfulProtocolRule Sig))
-
-/-- The index of a rule of `rules` that takes `KD` of an application of `f` to `k` arguments to
-`KD` of its argument `i`, from that premise alone: a deconstruction that needs no key, such as
-a pair's projection.  Its carrier's arguments are distinct metavariables, so it applies to every
-such application. -/
-def keyFreeRule? (f : Sig.FunSym) (k i : Nat) : Option Nat :=
-  rules.findIdx? fun R =>
-    R.rule.actions.isEmpty && R.rule.sideConditions.isEmpty &&
-      match R.rule.premises, R.rule.conclusions with
-      | [.KD (.func g ps)], [.KD (.metaVar y)] =>
-          decide (g = f) && decide (ps.length = k) && decide (ps[i]? = some (.metaVar y)) &&
-            ps.all (fun p => match p with
-              | .metaVar _ => true
-              | _ => false) && decide (ps.Nodup)
-      | _, _ => false
-
-mutual
-
-/-- The paths to the occurrences of `m` in a pattern along deconstructions that need no key
-(`keyFreeRule?`), each step the rule's index and the argument it selects: through argument-wise
-heads only, where the normal form of an instance keeps the pattern's head. -/
-def keyFreePaths (m : TermMetaId) : Sig.GTermPattern → List (List (Nat × Nat))
-  | .metaVar x => if x = m then [[]] else []
-  | .fresh _ | .const _ => []
-  | .func f ps => if argw f then keyFreeArgs m f ps.length 0 ps else []
-
-/-- The same through the arguments, from argument `i` on, of an application of `f` to `k`
-arguments. -/
-def keyFreeArgs (m : TermMetaId) (f : Sig.FunSym) (k : Nat) :
-    Nat → List Sig.GTermPattern → List (List (Nat × Nat))
-  | _, [] => []
-  | i, p :: ps =>
-      (match keyFreeRule? rules f k i with
-        | some r => (keyFreePaths m p).map ((r, i) :: ·)
-        | none => []) ++ keyFreeArgs m f k (i + 1) ps
-
-end
-
-end KeyFree
-
-/-- The source case of a terminal site: its output happened earlier.  Where the rule pins the
-site to the queried name and a path of deconstructions that need no key leads from the output's
-root to the site (`keyFreePaths`), the case records the derivation that receives the output,
-follows that path and lifts the name to `KU` (`extractLift`).  A site that only a key or an
-equation of the theory brings to the root, such as an exponent under `exp`, records none. -/
-def siteCase (argw : Sig.FunSym → Bool) (rules : List (GLawfulProtocolRule Sig))
-    (t : Sig.GTermPattern) (off : Nat)
-    (site : GLawfulProtocolRule Sig × Sig.GTermPattern × TermMetaId) : FactSourceCase Sig :=
-  let pinned := decide (GTermCondition.isFresh (.metaVar site.2.2) ∈ site.1.rule.sideConditions)
-  { description := s!"{site.1.rule.name} outputs it"
-    ingredientFacts := [.Out (site.2.1.subst (siteSubst t off pinned site.2.2))]
-    derivation := if pinned then
-        (keyFreePaths argw rules site.2.2 site.2.1).head?.map .extractLift
-      else none }
-
-/-- **The alternatives for `KU(t)`**, when the context pins `t` as a name an honest rule
-`Rs` consumed: one case per terminal site of the exposure analysis for `Rs`'s names. -/
-def exposureAlternatives (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
-    (unions : List Sig.FunSym) (t : Sig.GTermPattern) (next : Supply) (ctx : Ctx Sig) :
-    Option (List (FactSourceCase Sig)) :=
-  match AtomicSources.honestFreshSlot? t ctx with
-  | none => none
-  | some s =>
-    match ruleAtSlot? ctx s with
-    | none => none
-    | some Rs =>
-      let argw := registry.theory.argwise
-      let P := cleanPositions argw opn unions Rs registry.rules
-      if coverCheck argw opn unions P Rs registry.rules then
-        some ((terminalSites argw opn unions P Rs registry.rules).map
-          (siteCase argw registry.rules t next.term))
-      else none
 
 /-! ## Precomputed analyses
 
@@ -427,84 +337,6 @@ def exposureTable (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (unions : L
       if coverCheck argw opn unions P R rules then
         some ⟨R, terminalSites argw opn unions P R rules⟩
       else none
-
-/-- The alternatives for `KU(t)` read off a precomputed table. -/
-def tableAlternatives (registry : GRuleRegistry Sig) (table : List (ExposureEntry Sig))
-    (t : Sig.GTermPattern) (next : Supply) (ctx : Ctx Sig) : Option (List (FactSourceCase Sig)) :=
-  match AtomicSources.honestFreshSlot? t ctx with
-  | none => none
-  | some s =>
-    match ruleAtSlot? ctx s with
-    | none => none
-    | some Rs =>
-      -- the name comparison first: cheap, and it fails for every entry but one
-      match table.find? (fun e => e.rule.rule.name == Rs.rule.name && decide (e.rule = Rs)) with
-      | none => none
-      | some e => some (e.sites.map (siteCase registry.theory.argwise registry.rules t next.term))
-
-/-- **The exposure refinement** for `KU(t)`, from a precomputed table. -/
-def tableRefined (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
-    {unions : List Sig.FunSym} (_hlaw : ExposureLaw registry.theory opn)
-    (_hunion : UnionExposure registry.theory opn unions) (_hconst : ConstsFixed registry.theory)
-    (_hpayload : registry.freshPayloadCheck = true) (_hwf : registry.frFromFresh)
-    (table : List (ExposureEntry Sig))
-    (_htable : table.all (entryValid registry.theory.argwise opn unions registry.rules) = true)
-    (t : Sig.GTermPattern) : RefinedSources registry (.KU t) where
-  alternatives := tableAlternatives registry table t
-
-/-- **The exposure refinement** for `KU(t)`. -/
-def exposureRefined (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
-    {unions : List Sig.FunSym} (_hlaw : ExposureLaw registry.theory opn)
-    (_hunion : UnionExposure registry.theory opn unions) (_hconst : ConstsFixed registry.theory)
-    (_hpayload : registry.freshPayloadCheck = true) (_hwf : registry.frFromFresh)
-    (t : Sig.GTermPattern) : RefinedSources registry (.KU t) where
-  alternatives := exposureAlternatives registry opn unions t
-
-/-- Two refinements of one query, the second consulted when the first declines. -/
-def _root_.Tamalean.Core.RefinedSources.orElse {registry : GRuleRegistry Sig}
-    {F : GFactPattern Sig} (r₁ r₂ : RefinedSources registry F) : RefinedSources registry F where
-  alternatives := fun next ctx => match r₁.alternatives next ctx with
-    | some cases => some cases
-    | none => r₂.alternatives next ctx
-
-/-- A source for every `KU` query: the raw sources, with the given refinement. -/
-def kuSources (registry : GRuleRegistry Sig)
-    (refined : (t : Sig.GTermPattern) → RefinedSources registry (.KU t)) :
-    SourceRefinement registry where
-  pattern := .KU (.metaVar ⟨0⟩)
-  sourcesFor := fun σ =>
-    let t := (GTermPattern.metaVar ⟨0⟩ : Sig.GTermPattern).subst σ.toSubst
-    { registry.rawSources (GFactPattern.KU t) with refined := some (refined t) }
-
-/-- **The exposure source**: every `KU` query, refined when the context pins its term as a
-name an honest rule consumed and the analysis succeeds; otherwise the raw sources. -/
-def exposureSources (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
-    {unions : List Sig.FunSym} (hlaw : ExposureLaw registry.theory opn)
-    (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
-    (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh) :
-    SourceRefinement registry where
-  pattern := .KU (.metaVar ⟨0⟩)
-  sourcesFor := fun σ =>
-    let t := (GTermPattern.metaVar ⟨0⟩ : Sig.GTermPattern).subst σ.toSubst
-    let raw := registry.rawSources (GFactPattern.KU t)
-    { raw with
-      refined := some (exposureRefined registry opn hlaw hunion hconst hpayload hwf t) }
-
-/-- **The exposure source** from a precomputed table. -/
-def tableSources (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
-    {unions : List Sig.FunSym} (hlaw : ExposureLaw registry.theory opn)
-    (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
-    (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
-    (table : List (ExposureEntry Sig))
-    (htable : table.all (entryValid registry.theory.argwise opn unions registry.rules) = true) :
-    SourceRefinement registry where
-  pattern := .KU (.metaVar ⟨0⟩)
-  sourcesFor := fun σ =>
-    let t := (GTermPattern.metaVar ⟨0⟩ : Sig.GTermPattern).subst σ.toSubst
-    let raw := registry.rawSources (GFactPattern.KU t)
-    { raw with
-      refined :=
-        some (tableRefined registry opn hlaw hunion hconst hpayload hwf table htable t) }
 
 /-! ## The analysis as a graph source -/
 

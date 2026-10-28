@@ -1,5 +1,7 @@
 import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
-import Tamalean.Core.Proof.Sources.DerivedSourcesSound
+import Tamalean.Core.Normalized.StandardRegistrySound
+import Tamalean.Core.Proof.Sources.TraceFacts
+import Tamalean.Core.Proof.Sources.SourceSetsSound
 import Tamalean.Core.Proof.Sources.Deduction
 import Tamalean.Core.Normalized.FreshnessSound
 import Tamalean.Core.Theory.DestructorLayerSound
@@ -62,7 +64,7 @@ The definitions it is about are in `KnowledgeInvariant.lean`.
 
 namespace Tamalean.Core.KnowledgeInvariant
 
-open Tamalean.Core Tamalean.Core.DerivedSources
+open Tamalean.Core Tamalean.Core.StandardRegistry
 
 variable {Sig : GProtocolSignature}
 

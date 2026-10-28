@@ -43,9 +43,8 @@ because one rule is recorded at a slot (`headPosition_of_leafCloses`).  A leaf t
 in a state reports no other occurrence (`not_unsupplied_none`).
 
 **A `KU` or a `KD` nothing explains** (`acceptedMoves_ne_nil_of_explainMoves`): the search's last
-tier proposes a move for every goal of the reader that nothing explains (`explainMoves`), read with
-the explanations that the path's bookkeeping records, whatever else the bookkeeping, the criteria
-or the search's readings say: the origin of the logging of a `KU` premise in a state, and the
+tier proposes a move for every goal of the reader that nothing explains (`explainMoves`), whatever
+the bookkeeping, the criteria or the search's readings say: the origin of the logging of a `KU` premise in a state, and the
 solution at its premise position of the `KU`, of the `In` it is needed for, or of the `KD`, that
 the leaf places in a state (`positionMoves`); and, at a slot without a rule, the origin of a
 logged `KU` or `K` (`solveAction`).  Nothing else is reported unexplained but a `KU` or a `KD`
@@ -523,7 +522,7 @@ theorem mem_explainKDMoves {ctx rc : Ctx Sig} {t : Sig.GTermPattern} {s : TimeMe
 /-- **A move for an attacker fact that nothing explains** (`explainMoves`) is the solution of a
 premise position, or the origin of an action. -/
 theorem mem_explainMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {r : Reduction Sig} (h : r ∈ explainMoves registry D ctx memo) :
+    {r : Reduction Sig} (h : r ∈ explainMoves registry D ctx) :
     (∃ s l, r = .solvePremise s l) ∨ ∃ s A, r = .solveAction s A := by
   unfold explainMoves at h
   dsimp only at h
@@ -537,8 +536,8 @@ theorem mem_explainMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {
   · cases hg
 
 theorem dck_of_mem_explainMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {memo : Memo Sig} {r : Reduction Sig}
-    (h : r ∈ explainMoves registry D ctx memo) : r.dataChecked = true := by
+    {ctx : Ctx Sig} {r : Reduction Sig}
+    (h : r ∈ explainMoves registry D ctx) : r.dataChecked = true := by
   rcases mem_explainMoves h with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;> rfl
 
 /-- **A move that records where a message variable comes from** (`provenanceMoves`) is the
@@ -981,14 +980,13 @@ theorem acceptedMoves_ne_nil_of_actionMoves {registry : GRuleRegistry Sig}
     · rename_i hne; exact hne hb
 
 /-- **A move for an attacker fact that nothing explains, which the search accepts, is a move**:
-the search's last tier proposes one for every such goal of the reader (`explainMoves`), read with
-the explanations the path's bookkeeping records, after every other move but those that record
-where a message variable comes from. -/
+the search's last tier proposes one for every such goal of the reader (`explainMoves`), after every
+other move but those that record where a message variable comes from. -/
 theorem acceptedMoves_ne_nil_of_explainMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (hr : r ∈ explainMoves registry D ctx memo)
+    (hr : r ∈ explainMoves registry D ctx)
     (ha : searchAccept registry refs D next ctx r = some m) :
     acceptedMoves registry refs D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]

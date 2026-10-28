@@ -64,7 +64,7 @@ its elimination has no earlier criterion to keep.
 
 namespace Tamalean.Core
 
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.DerivedSources
+open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
 
 variable {Sig : GProtocolSignature}
 

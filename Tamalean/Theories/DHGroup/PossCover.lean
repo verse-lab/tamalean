@@ -15,8 +15,8 @@ base raised to a unit is possible).  `domain_sound` proves the classes' meaning 
 
 Per model, the data is the view (the DH symbols, the carrier's argument-wise heads, and the open
 positions read off the destructor rules by `destructorOpen`), the rules whose fresh names are
-honest, and a position table; `coverCheck` decides it.  `keyRefined` then refines `KU(t)`, for
-a tower `t` over a constant whose exponents are pinned honest names, to **no case at all**
+honest, and a position table; `coverCheck` decides it.  `keyGraphSource` then gives `KU(t)`, for
+a tower `t` over a constant whose exponents are pinned honest names, **no case at all**
 (`tower_secret`): that is how the search closes a DH key's secrecy.
 -/
 
@@ -630,15 +630,6 @@ def keyGuard (registry : GRuleRegistry Sig) (S : Symbols Sig.toGTermSignature)
   | some (_, xs) => decide (2 ≤ xs.length) && xs.all (ephSlotN names ctx)
   | none => false
 
-/-- **The DH-key closure**, derived: no source case at all. -/
-def keyRefined (registry : GRuleRegistry Sig) (V : View Sig)
-    (_hcar : DHCarrier registry.theory V.S) (_hargw : V.argw = registry.theory.argwise)
-    (names : List String) (P : PosTable Sig PC)
-    (_hcheck : coverCheck (domain V) names P registry.rules = true)
-    (_hpayload : registry.freshPayloadCheck = true) (_hwf : registry.frFromFresh)
-    (t : Sig.GTermPattern) : RefinedSources registry (.KU t) where
-  alternatives := fun _ ctx => if keyGuard registry V.S names ctx t then some [] else none
-
 /-- **An honest DH key is no attacker knowledge**: where a context that holds says that `t`, after
 its definitions, is a tower over a constant of at least two honest exponents (`keyGuard`), the
 attacker never knows `KU` of `t`'s value (`tower_secret`). -/
@@ -677,29 +668,8 @@ theorem keyGuard_secret (registry : GRuleRegistry Sig) (V : View Sig)
       (fun m hm => (hν m hm).1) (fun m hm => (hν m hm).2) _ hpre hKU
   · simp at hg
 
-/-- The certificate of `keyRefined`: an honest DH key is no attacker knowledge
-(`keyGuard_secret`). -/
-theorem keyRefined_sound (registry : GRuleRegistry Sig) (V : View Sig)
-    (hcar : DHCarrier registry.theory V.S) (hargw : V.argw = registry.theory.argwise)
-    (names : List String) (P : PosTable Sig PC)
-    (hcheck : coverCheck (domain V) names P registry.rules = true)
-    (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
-    (t : Sig.GTermPattern) :
-    (keyRefined registry V hcar hargw names P hcheck hpayload hwf t).Sound := by
-  intro dt htr hfu next ctx cases hnext hcases querySlot hknow hreal
-  dsimp only at hcases
-  split_ifs at hcases with hg
-  simp only [Option.some.injEq] at hcases
-  subst cases
-  exfalso
-  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-  obtain ⟨state, hpre, hKU⟩ := henv _ hknow
-  rw [KnowledgeInvariant.evalT_KU] at hKU
-  exact keyGuard_secret registry V hcar hargw names P hcheck hpayload hwf htr hfu henv hg hpre hKU
-
 /-- **The DH-key closure as a graph source** of `KU(?0)`: no case at all where the use's term
-for `?0` is an honest DH key (`keyGuard`, read on the context's source view as the fact-state
-source reads it) and the registry logs every `KU` it concludes (`RegistryEvidence.kuConcluded`);
+for `?0` is an honest DH key (`keyGuard`, read on the context's source view) and the registry logs every `KU` it concludes (`RegistryEvidence.kuConcluded`);
 it declines elsewhere. -/
 def keyGraphSource (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     (S : Symbols Sig.toGTermSignature) (names : List String) : GraphSource Sig where

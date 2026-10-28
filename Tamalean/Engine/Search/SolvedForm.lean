@@ -1,6 +1,5 @@
 import Tamalean.Engine.Search.RefutationSearch
 import Tamalean.Engine.Search.WitnessDiagnosis
-import Tamalean.Engine.Proof.Derivations.Derivation
 import Tamalean.Engine.Search.Knowledge
 import Tamalean.Engine.Normalized.ConstraintEval
 
@@ -20,9 +19,8 @@ by design; and every time point it records places its class (`Group.placedB`).  
 
 **What a leaf lacks, and the certificate.**  A context records each step as a node
 (`Constraint.node`): its rule and its instance, the patterns of the rule's parameters.  The
-certificate takes the instances from there (`Certificate.withNodes`).  The leaf's path
-(`OpenLeaf.path`) is replayed for the explanations of the steps that take a source case
-(`annotatedBranches`); no reduction takes one, so a certificate has no explanation.
+certificate takes the instances from there (`Certificate.withNodes`): it has no instance of its
+own.
 
 **The construction** (`build`):
 
@@ -42,18 +40,16 @@ certificate takes the instances from there (`Certificate.withNodes`).  The leaf'
    derivation starts from.  The layout tries such orders one after the other, its order of
    preference first, and keeps the first in which every class gets a time point
    (`scheduleBack`); where none does, it keeps the order of preference (`schedule`).
-4. *The assembly.*  Every attacker fact of the leaf, in layout order, by the derivation its
-   source case records (`DerivationShape.run`), through one knowledge state (`Knowledge`).  So
-   each message is derived once, and deconstruction comes before construction.  A step a case
-   records (`FactSourceCase.concluded`) is derived by the part of its derivation that makes it,
-   the extraction along a prefix of its path (`Explanation.steps`).  A fact no case solved gets
-   the generic step: `pub` for a public name, `fr` and `gen_fresh` for a name of the attacker's
-   own, the construction rule for an application whose arguments are derived.  A missing `Fr`
-   or `In` premise gets an inserted `fr` or `isend`.
+4. *The assembly.*  Every attacker fact of the leaf, in layout order, through one knowledge
+   state (`Knowledge`).  So each message is derived once, and deconstruction comes before
+   construction.  An attacker fact gets the generic step: `pub` for a public name, `fr` and
+   `gen_fresh` for a name of the attacker's own, the construction rule for an application whose
+   arguments are derived, the lift of a `KD` the trace has.  A missing `Fr` or `In` premise gets
+   an inserted `fr` or `isend`.
 
 A step is added only if it fires in the state built so far, so a failure names the first
 constraint of the leaf the trace cannot meet: a premise no step supplies, an attacker fact no
-case explains, a case that records no derivation, a fresh name two steps consume.
+step derives, a fresh name two steps consume.
 
 **The criteria, by design.**  A step is added only where the built-in criteria keep it after the
 trace so far (`admitsB`, read off the attacker facts the trace concludes), and where they would
@@ -82,8 +78,8 @@ recorded when the class is assembled:
   `coerce`'s; none where it is left out;
 * *a class without a step that observes an action*: the position of the step that logs the
   action: the `isend` added for a `K t`; the one step that derives `KU t`, or generates `t`;
-* *a class without a step that records a conclusion*, a step of a source case's derivation: the
-  position of the step that concluded it;
+* *a class without a step that records a conclusion*: the position of the step that concluded
+  it;
 * *a class that only places facts in a state, or that only orderings and negated time equalities
   mention*: a cut, the earliest one after the time point of every class the context orders
   before it at which the trace has concluded each of its facts (`Built.cut`): the greatest of the
@@ -292,11 +288,9 @@ structure Node (Sig : GProtocolSignature) where
   rule : GLawfulProtocolRule Sig
   params : List Sig.GTermPattern
 
-/-- **The certificate of a leaf**: the instances of its steps, and the explanations of the
-attacker facts a source case solved. -/
+/-- **The certificate of a leaf**: the instances of its steps. -/
 structure Certificate (Sig : GProtocolSignature) where
   nodes : List (Node Sig) := []
-  explanations : List (Explanation Sig) := []
 
 /-- The patterns of a rule's parameters `⟨0⟩, ⟨1⟩, …` under `subst`. -/
 def paramPatterns (lr : GLawfulProtocolRule Sig) (subst : TermMetaId → Sig.GTermPattern) :
@@ -315,101 +309,11 @@ def Certificate.withNodes (cert : Certificate Sig) (ctx : Ctx Sig) : Certificate
       | .node s n => some ⟨s, n.rule, paramPatterns n.rule n.σ⟩
       | _ => none).reverse }
 
-/-- **The branches of a reduction that takes a source case, annotated** with the case: none.  Every
-reduction's cases are the checker's, and every step one adds is a node, whose instance the
-certificate reads (`Certificate.withNodes`); no reduction takes a source refinement's case, which
-recorded a derivation of its own. -/
-def annotatedBranches (_registry : GRuleRegistry Sig) (_refs : List (SourceRefinement _registry))
-    (_next : Supply) (_ctx : Ctx Sig) (_r : Reduction Sig) :
-    Option (List (Explanation Sig × Ctx Sig)) :=
-  none
-
-/-- **The annotated branches are the checker's**: there are none. -/
-theorem annotatedBranches_ctx (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig)
-    (r : Reduction Sig) (brs : List (Explanation Sig × Ctx Sig))
-    (h : annotatedBranches registry refs next ctx r = some brs) :
-    (checkReductionFrom registry refs next ctx r).map caseCtxs = some (brs.map (·.2)) := by
-  simp [annotatedBranches] at h
-
-/-- The explanation the step `st` of a path adds to the certificate, `child` being the context
-its case leads to: that of the `st.case`-th of the branches that the search's pruning leaves
-(`prunedCase`, as `prunedCases` prunes).  The step is replayed from the supply the search had
-there (`PathStep.next`), so its branches are those the search took. -/
-def annotationOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (st : PathStep Sig) (child : Ctx Sig) : Except String (Option (Explanation Sig)) :=
-  match annotatedBranches registry refs st.next st.ctx st.move with
-  | none => .ok none
-  | some brs =>
-      let kept := brs.filter fun br => !prunedCase registry br.2
-      match kept[st.case]? with
-      | some (a, c) =>
-          if c.length == child.length then .ok (some a)
-          else .error "the leaf's path does not replay: a step's case is not the context that \
-            follows it"
-      | none => .error "the leaf's path does not replay: a step has no such case"
-
-/-- **The explanations the cases of a step add to the certificate**, one for each case the search's
-pruning leaves (`prunedCase`), in order: for the move `r` at `ctx`, whose supply is `next`, that
-takes a source case (`annotatedBranches`), each case's; for every other move, none.  The search
-computes them once for the step and gives each case its own (`goGreedyCases`, `Memo.withCase`),
-which is what the replay finds for the case (`annotationOf`). -/
-def caseExplanations (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) : List (Option (Explanation Sig)) :=
-  match annotatedBranches registry refs next ctx r with
-  | none => []
-  | some brs => (brs.filter fun br => !prunedCase registry br.2).map fun br => some br.1
-
-/-- **The explanation the `k`-th case of a step adds to the certificate** (`caseExplanations`). -/
-def caseExplanation (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) (k : Nat) : Option (Explanation Sig) :=
-  (caseExplanations registry refs next ctx r)[k]?.join
-
-/-- The slot of the `i`-th recorded conclusion of an explanation's case: after its ingredient
-facts' (`FactSourceCase.added`). -/
-def Explanation.concludedSlot (e : Explanation Sig) (i : Nat) : TimeMetaId :=
-  ⟨e.first + e.case.ingredientFacts.length + i⟩
-
-/-- **The explanations of an explanation's recorded conclusions**, each with its slot: the
-`i`-th, the `KD` of the `i`-th term of an extraction's path (`pathSteps`), is the extraction
-along the path's first `i` steps, from the same ingredient facts. -/
-def Explanation.steps (e : Explanation Sig) :
-    List (GFactPattern Sig × DerivationShape × TimeMetaId) :=
-  let prefixShape : Nat → Option DerivationShape := fun i => match e.case.derivation with
-    | some (.extract path) | some (.extractLift path) => some (.extract (path.take i))
-    | some (.extractModulo path) | some (.extractLiftModulo path) =>
-        some (.extractModulo (path.take i))
-    | _ => none
-  e.case.concluded.zipIdx.filterMap fun (G, i) =>
-    (prefixShape i).map fun d => (G, d, e.concludedSlot i)
-
-/-- The explanation as the steps `later` of the path leave it: with each definition they
-substitute (`Reduction.substitute`) substituted in it, and each term they rewrite
-(`Reduction.normalize`) rewritten in it, in their order.  The leaf records the explanation's
-fact and ingredients under the spelling those steps gave them (`Explanation.recordedIn`). -/
-def Explanation.after (e : Explanation Sig) (later : List (PathStep Sig)) : Explanation Sig :=
-  later.foldl (fun e st => e.afterMove st.move) e
-
-/-- The certificate of the path `path` to the leaf `leaf`: the explanations of its steps, each
-as the later steps of the path leave it (`Explanation.after`).  Its instances are the leaf's
-nodes (`Certificate.withNodes`). -/
-def certificateOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (leaf : Ctx Sig) : List (PathStep Sig) → Except String (Certificate Sig)
-  | [] => .ok {}
-  | st :: rest =>
-      let child := match rest with
-        | st' :: _ => st'.ctx
-        | [] => leaf
-      match certificateOf registry refs leaf rest, annotationOf registry refs st child with
-      | .ok cert, .ok (some e) =>
-          .ok { cert with explanations := e.after rest :: cert.explanations }
-      | .ok cert, .ok none => .ok cert
-      | .error e, _ | _, .error e => .error e
-
-/-- **The certificate of an open leaf**, recovered from its path. -/
-def certificate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (leaf : OpenLeaf Sig) : Except String (Certificate Sig) :=
-  certificateOf registry refs leaf.ctx leaf.path
+/-- **The certificate of an open leaf**: none of its own; the instances of its steps are its
+nodes' (`Certificate.withNodes`). -/
+def certificate (_registry : GRuleRegistry Sig) (_refs : List (SourceRefinement _registry))
+    (_leaf : OpenLeaf Sig) : Except String (Certificate Sig) :=
+  .ok {}
 
 /-! ## The valuation -/
 
@@ -569,8 +473,7 @@ structure Group (Sig : GProtocolSignature) where
   nodes : List (Nat × GLawfulProtocolRule Sig × StepD Sig) := []
   facts : List (Nat × GFact Sig) := []
   actions : List (Nat × GAction Sig) := []
-  /-- The conclusions the context records at the class: at a class without a step, those a
-  source case's derivation concludes (`FactSourceCase.concluded`). -/
+  /-- The conclusions the context records at the class. -/
   concluded : List (Nat × GFact Sig) := []
   /-- The classes the context orders before the class (an ordering `#a < #b` with `#b` in it),
   each by its least slot: the class itself, where the context orders it before itself. -/
@@ -690,25 +593,6 @@ def groups (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Si
 def classEdges (ctx : Ctx Sig) : List (Nat × Nat) :=
   (classOrderings ctx).eraseDups
 
-/-- **The orderings a source case's derivation relies on**, between classes: from the class of
-each of its ingredient slots (but those of the ingredients its building step logs, which the
-context does not place, `FactSourceCase.exploited`) to the class of each slot at which it
-records a conclusion or a step (`Explanation.recordedIn`).  The derivation reads its
-ingredients in the state, so its steps come after them, which the context does not record: it
-orders both before the fact the case explains, and not one before the other.  The layout
-prefers this order (`constructRead`); it does not ask it of the time points, which keep the
-context's orderings only. -/
-def derivationEdges (ctx : Ctx Sig) (cert : Certificate Sig) : List (Nat × Nat) :=
-  let cls := slotClasses ctx
-  (cert.explanations.flatMap fun e =>
-    let made := (List.range e.case.concluded.length).map (e.concludedSlot ·) ++
-      (if e.case.built.isNone then [] else [e.concludedSlot e.case.concluded.length])
-    (e.case.ingredientFacts.zipIdx.filter (!e.case.exploited ·.1)).flatMap fun (_, i) =>
-      made.filterMap fun t =>
-        let a := classRep cls (e.first + i)
-        let b := classRep cls t.val
-        if a == b then none else some (a, b)).eraseDups
-
 /-- Depth-first, the class `r` after the classes ordered before it. -/
 def visit (edges : List (Nat × Nat)) : Nat → Nat → List Nat → List Nat
   | 0, _, order => order
@@ -729,19 +613,10 @@ def layoutOrder (reps : List Nat) (edges : List (Nat × Nat)) : List Nat :=
 
 /-! ## The assembly -/
 
-/-- An explanation at the leaf's instance. -/
-structure Explained (Sig : GProtocolSignature) where
-  fact : GFact Sig
-  slot : Nat
-  source : String
-  shape : Option DerivationShape
-  ingredients : List (GFact Sig)
-
 /-- What the assembly reads. -/
 structure Env (Sig : GProtocolSignature) where
   registry : GRuleRegistry Sig
   D : CriteriaData Sig
-  explained : List (Explained Sig)
   /-- The fresh names a step of the leaf takes from a `Fr` premise: the attacker generates none
   of them himself. -/
   taken : List Sig.GTerm
@@ -1666,11 +1541,10 @@ def emitPiece (env : Env Sig) (at_ : String) (none_ : String) :
 most `fuel` nested derivations.
 
 * `KU t`: nothing if it is known; from public names if `t` has no fresh name;
-  the lift if `KD t` is known; else by its explanation, its ingredients first; else the generic
-  step: `fr` and `gen_fresh` for a fresh name no step of the leaf takes, the construction rule
-  for an application, its arguments first.
+  the lift if `KD t` is known; else the generic step: `fr` and `gen_fresh` for a fresh name no
+  step of the leaf takes, the construction rule for an application, its arguments first.
 * `KD t`: nothing if it is known, or if `t` has no fresh name and the criteria forbid its `KD`;
-  else by its explanation.
+  else no step derives it.
 * Any other fact is a step's to conclude: the layout waits for it.  An `In` premise has its
   sending step and an `Fr` premise its `fr` step as nodes of the leaf (`withExploit`), whose
   classes the layout places first. -/
@@ -1686,45 +1560,24 @@ def ensure (env : Env Sig) : Nat → String → GFact Sig → BuildM env Unit
         emitPiece env at_ s!"the registry lacks a rule to lift KD({t})"
           (liftKU env.registry env.D.transparent t s.known)
       else
-        match env.explained.find? (·.fact == .KU t) with
-        | some e =>
-            match e.shape with
-            | none => throw s!"{at_}: unverifiable: KU({t}) at #{e.slot} was solved by the \
-                source case \"{e.source}\", which records no derivation"
-            | some shape =>
-                e.ingredients.forM (ensure env fuel at_)
-                emitPiece env at_ s!"the source case \"{e.source}\" gives no derivation of \
-                  KU({t}) at this instance"
-                  (shape.run env.registry env.D (← get).1.known (.KU t) e.ingredients)
-        | none =>
-            match t with
-            | .func f args =>
-                args.forM fun a => ensure env fuel at_ (.KU a)
-                let K := (← get).1.known
-                emitPiece env at_ s!"KU({t}) is not explained, and the registry has no \
-                  construction rule for it"
-                  ((kuD? env.registry f args).map fun st => ([st], K))
-            | _ =>
-                if env.taken.contains t || s.generated.contains t then
-                  throw s!"{at_}: KU({t}) is not explained: no source case of the leaf derives it"
-                else
-                  emitRule env at_ (AttackerRules.fr Sig) [t]
-                  emitRule env at_ (AttackerRules.genFresh Sig) [t]
-  | fuel + 1, at_, .KD t => do
+        match t with
+        | .func f args =>
+            args.forM fun a => ensure env fuel at_ (.KU a)
+            let K := (← get).1.known
+            emitPiece env at_ s!"KU({t}) is not explained, and the registry has no \
+              construction rule for it"
+              ((kuD? env.registry f args).map fun st => ([st], K))
+        | _ =>
+            if env.taken.contains t || s.generated.contains t then
+              throw s!"{at_}: KU({t}) is not explained: no source case of the leaf derives it"
+            else
+              emitRule env at_ (AttackerRules.fr Sig) [t]
+              emitRule env at_ (AttackerRules.genFresh Sig) [t]
+  | _ + 1, at_, .KD t => do
       let s := (← get).1
       if s.known.kd.contains t then return
       if env.D.freshNames && t.freshFree then return
-      match env.explained.find? (·.fact == .KD t) with
-      | some e =>
-          match e.shape with
-          | none => throw s!"{at_}: unverifiable: KD({t}) at #{e.slot} was solved by the source \
-              case \"{e.source}\", which records no derivation"
-          | some shape =>
-              e.ingredients.forM (ensure env fuel at_)
-              emitPiece env at_ s!"the source case \"{e.source}\" gives no derivation of \
-                KD({t}) at this instance"
-                (shape.run env.registry env.D (← get).1.known (.KD t) e.ingredients)
-      | none => throw s!"{at_}: KD({t}) is not explained: no source case of the leaf derives it"
+      throw s!"{at_}: KD({t}) is not explained: no source case of the leaf derives it"
   | _ + 1, _, _ => pure ()
 
 /-- The nesting bound of the derivations: no leaf of the corpus comes near it. -/
@@ -1739,30 +1592,24 @@ def supplied : GFact Sig → Bool
 
 /-- **What the derivation of a fact still waits for**: the first fact a step of the leaf must
 conclude, and the state does not hold, among what `ensure` will need for `f`: `f` itself if a
-step must conclude it, and what the ingredients of the fact's explanation, or the arguments of
-an application it builds, wait for.  An output is waited for until the state holds it or its `KD`
-is known: an output the attacker has received was in the state, and a derivation that starts
-from it resumes from what is known.  `seen` lists the facts on the path from the first: a fact
-met again on its own path waits for nothing more than at its first visit, which goes on with
-its other ingredients, so the walk does not go round a cycle of explanations until the fuel
-runs out. -/
+step must conclude it, and what the arguments of an application it builds wait for.  An output
+is waited for until the state holds it or its `KD` is known: an output the attacker has received
+was in the state, and a derivation that starts from it resumes from what is known.  `seen` lists
+the facts on the path from the first: a fact met again on its own path waits for nothing more
+than at its first visit. -/
 def needs (env : Env Sig) (s : Built Sig) : Nat → List (GFact Sig) → GFact Sig → Option (GFact Sig)
   | 0, _, _ => none
   | fuel + 1, seen, f =>
       if seen.contains f then none else
       let seen := f :: seen
-      let ingredients := fun (e : Explained Sig) => e.ingredients.findSome? (needs env s fuel seen)
       match f with
       | .KU t =>
           if s.known.ku.contains t || t.freshFree || s.known.kd.contains t then none
           else
-            match env.explained.find? (·.fact == .KU t), t with
-            | some e, _ => ingredients e
-            | none, .func _ args => args.findSome? fun a => needs env s fuel seen (.KU a)
-            | none, _ => none
-      | .KD t =>
-          if s.known.kd.contains t then none
-          else (env.explained.find? (·.fact == .KD t)).bind ingredients
+            match t with
+            | .func _ args => args.findSome? fun a => needs env s fuel seen (.KU a)
+            | _ => none
+      | .KD _ => none
       | .Out o => if s.holds (.Out o) || s.known.kd.contains o then none else some (.Out o)
       | f => if s.holds f then none else some f
 
@@ -1837,8 +1684,8 @@ node, and the construction inserts none (a `K t` has its `isend` node, a `Fresh 
   leave it out;
 * a class without a step that observes an action: the position of the one step that derives
   the `KU t` of its first action;
-* a class without a step that records a conclusion, a step of a source case's derivation: the
-  position of the step that concluded its first;
+* a class without a step that records a conclusion: the position of the step that concluded its
+  first;
 * a class with none of these, whose slots stand for a state: its cut (`Built.cut`).
 
 Each only where it places the class (`setPoint`, `Group.placedB`). -/
@@ -2094,23 +1941,12 @@ def requiredReps (ctx : Ctx Sig) : List Nat :=
   (ctx.flatMap fun c => if needsTimePoint c then c.timeMetas else []).map fun t =>
     classRep (slotClasses ctx) t.val
 
-/-- **What the assembly reads of a context** `ctx` with the certificate `cert`, the valuation `tv`
-and the classes `gs` (`groups`): the explanations at the leaf's instance, each recorded
-conclusion of a case by the part of its derivation that makes it, and the fresh names the
-leaf's steps take. -/
-def Env.of (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (cert : Certificate Sig)
-    (tv : Sig.TermValuation) (gs : List (Group Sig)) : Env Sig :=
+/-- **What the assembly reads of a context** with the classes `gs` (`groups`): the fresh names
+the leaf's steps take. -/
+def Env.of (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (gs : List (Group Sig)) :
+    Env Sig :=
   let T := registry.theory
   { registry, D
-    explained := cert.explanations.map (fun e =>
-        { fact := e.fact.evalT T tv, slot := e.slot.val, source := e.case.description
-          shape := e.case.derivation
-          ingredients := e.case.ingredientFacts.map (·.evalT T tv) })
-      -- the recorded conclusions of a case, each by the part of its derivation that makes it
-      ++ cert.explanations.flatMap fun e => e.steps.map fun (G, shape, slot) =>
-        { fact := G.evalT T tv, slot := slot.val
-          source := e.case.description, shape := some shape
-          ingredients := e.case.ingredientFacts.map (·.evalT T tv) }
     taken := gs.flatMap fun g => g.nodes.flatMap fun (_, r, st) =>
       (premisesOf T r st.valuation).filterMap fun f => match f with
         | .Fr t => some t
@@ -2122,12 +1958,9 @@ def Env.of (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (cert : Certifi
 def preferred (gs : List (Group Sig)) (prefer : List (Nat × Nat)) : List (Group Sig) :=
   (layoutOrder (gs.map (·.rep)) prefer).filterMap fun r => gs.find? (·.rep == r)
 
-/-- **The construction's order of preference** on the context `ctx` with the certificate
-`cert`: the context's orderings, and those its source cases' derivations rely on
-(`derivationEdges`), so that the classes of a source case's ingredients come before the classes
-its derivation concludes at, and the derivation runs once its ingredients are in the state. -/
-def defaultPrefer (ctx : Ctx Sig) (cert : Certificate Sig) : List (Nat × Nat) :=
-  classEdges ctx ++ derivationEdges ctx cert
+/-- **The construction's order of preference** on the context `ctx`: the context's orderings. -/
+def defaultPrefer (ctx : Ctx Sig) (_cert : Certificate Sig) : List (Nat × Nat) :=
+  classEdges ctx
 
 /-- **The construction on a context's expansion `read`**, with the certificate `cert` that has the
 instances of its nodes (`constructSound`), the classes `required` it must place, and the
@@ -2146,7 +1979,7 @@ def constructReadWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (rea
   | .ok gs => do
   let edges := classEdges ctx
   let sorted := preferred gs (prefer ctx cert)
-  let env := Env.of registry D cert tv gs
+  let env := Env.of registry D gs
   let start : BuildState env := ⟨{}, Built.Sound.empty⟩
   match layoutSearch env edges required backtrack sorted start with
   | some st => pure ⟨st.1, gs, hgs, st.2⟩

@@ -55,7 +55,7 @@ The proofs about these definitions are in `RedundancyPairingSound.lean`.
 
 namespace Tamalean.Core
 
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.DerivedSources
+open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
 
 variable {Sig : GProtocolSignature}
 

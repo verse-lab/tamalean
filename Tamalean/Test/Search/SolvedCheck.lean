@@ -1,4 +1,3 @@
-import Tamalean.Test.Sources.DerivedFamilies
 import Tamalean.Test.Search.SolvedCheckHarness
 import Tamalean.Test.Search.LeafMoves
 import Tamalean.Test.Search.DeadEndsXor
@@ -78,11 +77,6 @@ private def failure (ctx : Ctx S) (cert : Certificate S := {}) :
 private def ltI (a b : Nat) : Constraint S := Constraint.ltIdx ⟨a⟩ ⟨b⟩
 private def eqI (a b : Nat) : Constraint S := Constraint.eqIdx ⟨a⟩ ⟨b⟩
 private def isFreshC (p : TermPattern) : Constraint S := .termCondition (.isFresh p)
-
-/-- A source case with no ingredient, as an explanation of `F` at `#0`. -/
-private def explained (F : GFactPattern S) (derivation : Option DerivationShape) :
-    Certificate S :=
-  { explanations := [⟨F, ⟨0⟩, { description := "by hand", ingredientFacts := [], derivation }, 1⟩] }
 
 /-! ### A solved leaf
 
@@ -226,8 +220,6 @@ private def twice : Ctx S :=
 -- a fresh name is no name of the attacker's own
 #guard failure [.observed (.KU (mv 0)) ⟨0⟩, isFreshC (mv 0)] matches
   some (.goal (.attacker (.unexplained ..)))
-#guard failure [.factInState (.KU (mv 0)) ⟨0⟩, isFreshC (mv 0)] (explained (.KU (mv 0)) none)
-  matches some (.goal (.attacker (.inexact ..)))
 -- an application of a constructor is a goal, as in Tamarin: a step of its construction rule, or a
 -- `coerce` with a chain, solves it, whether or not its arguments are derived
 #guard failure [.observed (.KU (hashP (mv 0))) ⟨0⟩] matches
@@ -260,8 +252,6 @@ conditions: the criteria's forbidden patterns close them (`illegalCoerce`, `kdFr
 #guard patternCloses D [.factInState (.KD (constP "c")) ⟨0⟩]
 #guard failure [.observed (.KU (mv 0)) ⟨0⟩, .observed (.KU (mv 0)) ⟨1⟩] matches
   some (.normalForm (.unmerged _))
-#guard failure [.factInState (.KD (mv 0)) ⟨0⟩] (explained (.KD (mv 0)) (some (.extract [])))
-  matches some (.normalForm (.kdOfVariable ..))
 -- without criteria, two loggings of one `KU` still fail: the construction derives it once
 #guard firstFailure registry {} [] [.observed (.KU (mv 0)) ⟨0⟩, .observed (.KU (mv 0)) ⟨1⟩] {}
   matches some (.normalForm (.unmerged _))
@@ -325,9 +315,9 @@ example : checkPlanR registry DefaultSources.sources D knownBefore
 
 /-! ### The assembly -/
 
--- a derivation that does not exist at the instance: a lift with nothing to lift
-#guard failure [.factInState (.KU (mv 0)) ⟨0⟩, isFreshC (mv 0)]
-  (explained (.KU (mv 0)) (some .lift)) matches some (.assembly _)
+-- a step the registry lacks: without `pub`, nothing builds the `KU` of a public name
+#guard firstFailure ({ rules := [], theory := registry.theory } : GRuleRegistry S) D []
+  [.observed (.KU (constP "c")) ⟨0⟩] {} matches some (.assembly _)
 
 /-! ### An action without a step
 
@@ -406,10 +396,9 @@ open Tamalean.Core Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPS
 /-! `Tamalean/Test/Search/AttackExtraction.lean`: the attacker knows a name he never sends; an
 initiator starts a run no responder commits to; nonce secrecy without its escape, every leaf of
 whose search is solved; `executable`, whose leaves are solved too; and a nonce some initiator
-generates.  Every trace built is one the criteria keep: the source cases record the attacker's
-steps of their derivations (`FactSourceCase.concluded`, `built`), so that a leaf in which the
-attacker decrypts the initiator's message, and builds the same message again for the responder,
-is closed by the ordering of deconstruction before construction. -/
+generates.  Every trace built is one the criteria keep: a leaf in which the attacker decrypts the
+initiator's message, and builds the same message again for the responder, is closed by the
+ordering of deconstruction before construction. -/
 
 /--
 error: 1 open leaf
@@ -623,8 +612,7 @@ namespace Tamalean.Test.Search.SolvedCheck.Xor
 
 open Tamalean.Core Tamalean.Test.Attacker Tamalean.Examples.Xor
 
-/-! The pair gap without its source: no source case solves the attacker's knowledge of the
-secret. -/
+/-! The pair gap without its source: nothing solves the attacker's knowledge of the secret. -/
 
 section Raw
 
@@ -1129,17 +1117,12 @@ example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #
 
 end Tamalean.Test.Search.SolvedCheck.TwoIn
 
-/-! ## A source case's derivation after its ingredients
+/-! ## Two steps with one output
 
 `A` outputs the hash of what it receives, and `B` receives a hash.  An open leaf of the first
-lemma has two `A` steps with the same output `h(c)`.  The attacker's source case for `h(c)` takes
-the output of the second `A` step from the state, deconstructs it and coerces it.  The leaf does
-not order the slot of that output before the derivation.  The construction prefers to place the
-second `A` step and the slot of its output before the derivation (`SolvedForm.derivationEdges`).
-Then a step lies between that slot and the step that sends `h(c)`, and every class gets a time
-point.  In `EchoTwice`, `C` receives `h(h(y))`, and some leaves have two such slots in a row.  The
-searches below read the sources derived from each registry (`derived_families`), whose cases
-record derivations; with the models' source tables no case records one. -/
+lemma has two `A` steps with the same output `h(c)`, from which the attacker can get `h(c)`.  In
+`EchoTwice`, `C` receives `h(h(y))`, and some leaves have two such steps in a row.  Every solved
+leaf builds a trace that realizes it. -/
 
 namespace Tamalean.Test.Search.SolvedCheck
 
@@ -1168,15 +1151,6 @@ rule C:
   --[ Fin(y) ]->
   [ ]
 end
-
--- the sources derived from the two registries, whose cases record derivations
-namespace EchoHash
-derived_families registry [A, B] ([Fun.h] : List Fun)
-end EchoHash
-
-namespace EchoTwice
-derived_families registry [A, C] ([Fun.h] : List Fun)
-end EchoTwice
 
 end Tamalean.Test.Search.SolvedCheck
 
@@ -1239,13 +1213,9 @@ end Tamalean.Test.Search.SolvedCheck.EchoTwice
 /-! ## The order of the classes, with backtracking
 
 The construction tries the orders of the classes, its order of preference first, until one gives
-every class a time point (`SolvedForm.scheduleBack`).  Here the order of preference is the leaf's
-orderings alone, as it was before the orderings of the source cases' derivations were added
-(`placement_table`).  With the sources derived from each model's registry as source refinements,
-whose cases record derivations, the first order refused a leaf of each model above, and
-backtracking found an order that gives every class a time point.  The tactics, and so these
-tables, read the models' source tables and graph sources, whose cases record no derivation: the
-first order places every leaf. -/
+every class a time point (`SolvedForm.scheduleBack`).  The tables compare the leaf's orderings
+alone, the backtracking and the order of preference (`placement_table`): the first order places
+every leaf of the models above. -/
 
 namespace Tamalean.Test.Search.SolvedCheck.EchoHash
 

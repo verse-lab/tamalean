@@ -15,8 +15,8 @@ criteria).
 
 **How the reader reads a leaf.**  It reads a context as the check does: through its expansion
 (`readCtx`), after its definitions (`ctxDefs`, `resolveN`), between the classes of its slots
-(`slotClasses`), with the instances of its nodes, and with the source cases of the certificate
-that its path replays into (`Certificate`).  The leaf as the reader sees it is a `View`.
+(`slotClasses`), and with the instances of its nodes (`Certificate`).  The leaf as the reader
+sees it is a `View`.
 
 **The goals, by kind**, in the order the solved check tests its conditions; each reader lists
 every goal of its kind, in the order the check finds them:
@@ -41,11 +41,10 @@ every goal of its kind, in the order the check finds them:
 * **the normal forms of the criteria** (`pairingGoals`, `mergeGoals`, `orderGoals`): a pending
   eager split, merge or ordering, and a `KD` of a message variable that nothing constrains.
 
-**What no move answers.**  The check reports four kinds in the same pass as goals of their
+**What no move answers.**  The check reports three kinds in the same pass as goals of their
 condition, so the reader lists them with the goals, and the check keeps its order:
 * a negated action that the step of its slot's class logs (`negatedLogged`); the closer
   `openContra` closes it at a class with a step or an observed action;
-* a fact that only a source case without a derivation solved (`inexact`);
 * a universal guarded by `KU` or `Fresh` (`unrecordedGuard`), which no leaf that the search
   reaches has;
 * a `KD` of a message variable (`kdOfVariable`), for which the search's last tier proposes only
@@ -163,35 +162,6 @@ def sameInstance (registry : GRuleRegistry Sig) (v : View Sig) (R : GLawfulProto
     (a b : Node Sig) : Bool :=
   R.rule.params.all fun m => equated registry v.defs (v.defs.length + 1) (a.inst m) (b.inst m)
 
-/-! ## What the source cases record -/
-
-/-- The context records what the explanation says: the fact at its slot, and the case's
-ingredient facts but those its building step logs (`FactSourceCase.exploited`), the steps it
-records and its equations.  `ctx` is read as an expansion, where the
-node of the step the case builds its fact with is its record, which has the node's rule at its
-slot. -/
-def Explanation.recordedIn (e : Explanation Sig) (ctx : Ctx Sig) : Bool :=
-  ctx.contains (.factInState e.fact e.slot) &&
-    (e.case.ingredientFacts.zipIdx.all fun (G, i) =>
-      e.case.exploited G || ctx.contains (.factInState G ⟨e.first + i⟩) &&
-        ctx.contains (Constraint.ltIdx ⟨e.first + i⟩ e.slot)) &&
-    (e.case.concluded.zipIdx.all fun (G, i) =>
-      ctx.contains (.conclusionAt G (e.concludedSlot i)) &&
-        ctx.contains (Constraint.ltIdx (e.concludedSlot i) e.slot)) &&
-    (e.case.built.all fun n =>
-      let s := e.concludedSlot e.case.concluded.length
-      ctx.contains (.ruleAt n.rule s) && ctx.contains (Constraint.ltIdx s e.slot)) &&
-    e.case.equations.all fun (a, b) => ctx.contains (Constraint.eqTerm a b)
-
-/-- **A source case of the certificate that the context records concludes `F` on its way**, `F`
-given after the definitions: one of the conclusions it records (`FactSourceCase.concluded`),
-which the part of its derivation that makes it derives (`Explanation.steps`).  At the slot `s`,
-if given: the recorded conclusion's slot is of the class of `s`. -/
-def concludedOnTheWay (v : View Sig) (ctx : Ctx Sig) (cert : Certificate Sig)
-    (F : GFactPattern Sig) (s : Option TimeMetaId := none) : Bool :=
-  cert.explanations.any fun e => e.recordedIn ctx &&
-    e.steps.any fun (G, _, t) => v.resFact G == F && s.all fun s => v.rep t == v.rep s
-
 /-- **The instance `n` of `R` logs the action `A`**, as the search reads the actions its steps
 bring (`Search.sameActionIn`): one of the rule's actions, under the instance, has `A`'s head,
 and its arguments are `A`'s, each `equated` after the definitions. -/
@@ -205,25 +175,16 @@ def logsAction (registry : GRuleRegistry Sig) (v : View Sig) (R : GLawfulProtoco
 
 /-- How an attacker fact stands at a leaf. -/
 inductive Standing where
-  /-- A step concludes it, a source case with a derivation solved it, or it is trivial. -/
+  /-- A step concludes it, or it is trivial. -/
   | settled
   /-- Nothing explains it. -/
   | unexplained
-  /-- Only the source case `case`, which records no derivation, solved it. -/
-  | inexact (case : String)
 
 /-- **How the fact `F` stands**, `F` given after the definitions: a step of the leaf concludes
-it, or a source case of the certificate that the context records solved it or concludes it on
-its way (`concludedOnTheWay`). -/
-def recordedStanding (v : View Sig) (ctx : Ctx Sig) (cert : Certificate Sig)
+it, or nothing explains it. -/
+def recordedStanding (v : View Sig) (_ctx : Ctx Sig) (_cert : Certificate Sig)
     (F : GFactPattern Sig) : Standing :=
-  if v.concluded F || concludedOnTheWay v ctx cert F then .settled
-  else
-    let es := cert.explanations.filter fun e => v.resFact e.fact == F && e.recordedIn ctx
-    match es.find? (·.case.derivation.isSome), es with
-    | some _, _ => .settled
-    | none, e :: _ => .inexact e.case.description
-    | none, [] => .unexplained
+  if v.concluded F then .settled else .unexplained
 
 /-- **How `KU r` stands**, `r` given after the definitions: as the leaf records
 (`recordedStanding`), or else trivial: a public name or a variable the leaf sorts public (`pub`);
@@ -316,9 +277,6 @@ inductive Goal (Sig : GProtocolSignature) where
   | negatedLogged (A : GActionPattern Sig) (s : TimeMetaId)
   /-- Nothing explains `F`, which the leaf needs at `#s` as `need` says. -/
   | unexplained (F : GFactPattern Sig) (s : TimeMetaId) (need : Need)
-  /-- Only the source case `case`, which records no derivation, solved `F`, which the leaf needs
-  at `#s` as `need` says. -/
-  | inexact (F : GFactPattern Sig) (s : TimeMetaId) (case : String) (need : Need)
   /-- The chain from conclusion `k` of `#s` to premise `l` of `#t` has not ended, was not
   unfolded, and starts at no message variable. -/
   | openChain (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
@@ -426,7 +384,6 @@ def standingGoal (F : GFactPattern Sig) (s : TimeMetaId) (need : Need) :
     Standing → Option (Goal Sig)
   | .settled => none
   | .unexplained => some (.unexplained F s need)
-  | .inexact case => some (.inexact F s case need)
 
 /-- **The attacker facts that nothing explains, and the open chains**: first what the context
 places in a state, logs at a slot without a step, or records as a chain, in its order; then the

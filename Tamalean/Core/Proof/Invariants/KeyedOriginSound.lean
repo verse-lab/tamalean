@@ -11,8 +11,9 @@ import Tamalean.Core.Theory.DestructorLayerSound
 # Where a keyed term comes from: the proofs
 
 That the classes the analysis computes mean what they say, that every carrier made of a certified
-theory and destructor equations qualifies, and the certificates of the keyed origin sources.  The
-code they are about is in `KeyedOrigin.lean`.
+theory and destructor equations qualifies, and where a keyed term comes from (`source_steps`),
+which the graph source's certificate reads (`KeyedOriginGraphSound.lean`).  The code they are
+about is in `KeyedOrigin.lean`.
 -/
 
 namespace Tamalean.Core.KeyedOrigin
@@ -367,7 +368,7 @@ theorem origin (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace S
           obtain ⟨_, _, _, htrans⟩ := hsteps.decompose hq
           exact htrans.side
         refine .inr ⟨q, hq, hqp, registry.step_theory htr hq, hside,
-          DerivedSources.kuApply_lawful hk.std (registry.rule_mem_of_traces htr hq) hrule, ?_,
+          StandardRegistry.kuApply_lawful hk.std (registry.rule_mem_of_traces htr hq) hrule, ?_,
           hku m (by simp), hku k (by simp)⟩
         rw [hargsEq, has, List.map_map]
         rfl
@@ -477,57 +478,6 @@ theorem origin (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace S
 
 /-! ## From the invariant to a source -/
 
-/-- Known terms are normal forms. -/
-theorem known_normal {dt : GDetailedTrace Sig} {q : Nat} {S : Sig.GTerm}
-    (hK : KnownAt registry dt q S) : registry.theory.normTerm S = S := by
-  rcases hK with ⟨s, hpre, h⟩ | ⟨s, hpre, h⟩
-  · have hn := hpre.state_normalized (initialState_normalized registry.theory)
-    have : registry.theory.normFact (GFact.KU S) = GFact.KU S := by
-      rcases h with h | h
-      · exact hn.1 _ h
-      · exact hn.2 _ h
-    simpa [GTheory.normFact_eq, GFact.mapTerms] using this
-  · have hn := hpre.state_normalized (initialState_normalized registry.theory)
-    have : registry.theory.normFact (GFact.KD S) = GFact.KD S := by
-      rcases h with h | h
-      · exact hn.1 _ h
-      · exact hn.2 _ h
-    simpa [GTheory.normFact_eq, GFact.mapTerms] using this
-
-/-- **The source.**  If `sym(m, k)` is attacker knowledge after `q` steps, then before `q` the
-attacker received an honest output `Out(sym(m, k))`, whose receipt concluded `KD(sym(m, k))`, or
-a step of `sym`'s construction rule built `sym(m, k)` from `KU(m)` and `KU(k)`. -/
-theorem source (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) (m k : Sig.GTerm) {q : Nat}
-    (hK : KnownAt registry dt q (.func V.sym [m, k])) :
-    (ReachableFactBefore registry dt q (GFact.Out (.func V.sym [m, k])) ∧
-      ConcludedBefore dt q (GFact.KD (.func V.sym [m, k]))) ∨
-    (ReachableFactBefore registry dt q (GFact.KU m) ∧
-      ReachableFactBefore registry dt q (GFact.KU k) ∧
-      ∃ b, ∃ hb : b < dt.length, b < q ∧ (dt[b]'hb).theory = registry.theory ∧
-        (dt[b]'hb).sideConditionsHold ∧
-        (dt[b]'hb).lawfulRule = AttackerRules.kuApplyLawful Sig V.sym ∧
-        (List.range (Sig.funArity V.sym)).map
-          (fun i => registry.theory.normTerm ((dt[b]'hb).valuation ⟨i⟩)) = [m, k]) := by
-  have hSn := known_normal hK
-  rw [hk.carrier.argw _ hk.carrier.sym_argw] at hSn
-  simp only [List.map_cons, List.map_nil, GTerm.func.injEq, List.cons.injEq, true_and,
-    and_true] at hSn
-  obtain ⟨hmn, hkn⟩ := hSn
-  rcases origin hk htr hfu m k q _ (.refl _) hK with
-    ⟨⟨i, hiq, s, hs, hmem⟩, q', hq', hq'q, -, hKD⟩ |
-      ⟨b, hb, hbq, hth, hside, hrule, hargs, hKUm, hKUk⟩
-  · refine .inl ⟨⟨i, hiq, s, hs, ?_⟩, q', hq', hq'q, hKD⟩
-    rw [GTheory.normFact_eq]
-    simpa [GFact.mapTerms, hk.carrier.argw _ hk.carrier.sym_argw, hmn, hkn] using hmem
-  · have hreach : ∀ t, registry.theory.normTerm t = t → KUAt registry dt b t →
-        ReachableFactBefore registry dt q (GFact.KU t) := by
-      rintro t htn ⟨s, hs, hmem⟩
-      refine ⟨b, hbq, s, hs, ?_⟩
-      rw [GTheory.normFact_eq]
-      simpa [GFact.mapTerms, htn] using hmem
-    exact .inr ⟨hreach m hmn hKUm, hreach k hkn hKUk, b, hb, hbq, hth, hside, hrule, hargs⟩
-
 /-- **The source, by its steps**: if `sym(m, k)` is attacker knowledge after `q` steps, then before
 `q` a step of `irecv` received the keyed term, the normal form of its parameter being
 `sym(m, k)`, or a step of `sym`'s construction rule built it at `m` and `k`.  What the graph
@@ -554,14 +504,11 @@ theorem source_steps (hk : Checked V registry thys axioms ps P) {dt : GDetailedT
     simpa [AttackerRules.x, AttackerRules.x_id] using hFe
   · exact .inr ⟨b, hb, hbq, hth, hside, hrule, hargs⟩
 
-/-! ## Packaged as source refinements -/
+/-! ## The keyed term's instance -/
 
 section Cases
 
-variable (hk : Checked V registry thys axioms ps P) (m k : Sig.GTermPattern)
-  {dt : GDetailedTrace Sig} {ctx : Ctx Sig} {querySlot : TimeMetaId} (tv : Sig.TermValuation)
-  (iv : TimeValuation) (hπ : Providers dt π) (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
-  {next : Supply} (hnext : next.Bounds ctx) (hq : querySlot.val < ctxSlotCeil ctx)
+variable (hk : Checked V registry thys axioms ps P) (m k : Sig.GTermPattern) (tv : Sig.TermValuation)
 
 include hk in
 /-- The keyed term's instance, normalized: `sym` of the normal forms of its message and key. -/
@@ -571,86 +518,7 @@ theorem eval_keyed :
   rw [GTermPattern.eval_func, hk.carrier.argw _ hk.carrier.sym_argw]
   simp
 
-include hk hπ henv hnext hq in
-/-- **The honest case is realized** where the attacker received the keyed term before the query:
-its output was in a state before, and its recorded conclusion, `KD(sym(m, k))`, was concluded by
-a step before. -/
-theorem sentCase_realize
-    (h : ReachableFactBefore registry dt (iv querySlot) (GFact.Out (.func V.sym
-          [registry.theory.normTerm (m.eval tv), registry.theory.normTerm (k.eval tv)])) ∧
-      ConcludedBefore dt (iv querySlot) (GFact.KD (.func V.sym
-          [registry.theory.normTerm (m.eval tv), registry.theory.normTerm (k.eval tv)]))) :
-    CtxRealized registry dt ((sentCase V.sym m k).materialize querySlot next.slot ctx) := by
-  refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext hq ?_ rfl ?_
-  · intro F hF
-    simp only [sentCase, List.mem_singleton] at hF
-    subst F
-    rw [evalT_Out, eval_keyed hk]
-    exact h.1
-  · intro F hF
-    simp only [sentCase, pathSteps, pathTerms, List.map_cons, List.map_nil,
-      List.mem_singleton] at hF
-    subst F
-    rw [evalT_KD, eval_keyed hk]
-    exact h.2
-
-include hπ henv hnext hq in
-/-- **The construction case is realized** where `KU(m)` and `KU(k)` were in states before
-the query and a step before it fired `sym`'s construction rule at `m` and `k`: that step is the
-node the case records (`BuiltBefore`). -/
-theorem builtCaseKU_realize
-    (h : ReachableFactBefore registry dt (iv querySlot)
-        (GFact.KU (registry.theory.normTerm (m.eval tv))) ∧
-      ReachableFactBefore registry dt (iv querySlot)
-        (GFact.KU (registry.theory.normTerm (k.eval tv))) ∧
-      ∃ b, ∃ hb : b < dt.length, b < iv querySlot ∧ (dt[b]'hb).theory = registry.theory ∧
-        (dt[b]'hb).sideConditionsHold ∧
-        (dt[b]'hb).lawfulRule = AttackerRules.kuApplyLawful Sig V.sym ∧
-        (List.range (Sig.funArity V.sym)).map
-          (fun i => registry.theory.normTerm ((dt[b]'hb).valuation ⟨i⟩)) =
-          [registry.theory.normTerm (m.eval tv), registry.theory.normTerm (k.eval tv)]) :
-    CtxRealized registry dt ((builtCaseKU V.sym m k).materialize querySlot next.slot ctx) := by
-  refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext hq ?_ rfl
-    (fun _ h => by cases h) ?_
-  · intro F hF
-    simp only [builtCaseKU, List.mem_cons, List.not_mem_nil, or_false] at hF
-    rcases hF with rfl | rfl
-    · rw [evalT_KU]; exact h.1
-    · rw [evalT_KU]; exact h.2.1
-  · intro n hn
-    simp only [builtCaseKU, Option.mem_def, Option.some.injEq] at hn
-    subst hn
-    obtain ⟨b, hb, hbq, hth, hside, hrule, hargs⟩ := h.2.2
-    exact builtBefore_kuApply hb hbq hth hside hrule (by rw [hargs]; simp)
-
 end Cases
-
-/-- The certificate of `refinedKU`: the attacker received the keyed term, or built it. -/
-theorem refinedKU_sound (hk : Checked V registry thys axioms ps P) (m k : Sig.GTermPattern) :
-    (refinedKU hk m k).Sound := by
-  intro dt htr hfu next ctx cs hnext hcs querySlot hknow hreal
-  simp only [Option.some.injEq] at hcs
-  subst cs
-  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-  obtain ⟨state, hpre, hF⟩ := henv _ hknow
-  have hq : querySlot.val < ctxSlotCeil ctx :=
-    slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])
-  rw [evalT_KU, eval_keyed hk] at hF
-  rcases source hk htr hfu _ _ (.inl ⟨state, hpre, hF⟩) with h | h
-  · exact ⟨_, List.mem_cons_self .., sentCase_realize hk m k tv iv hπ henv hnext hq h⟩
-  · exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _),
-      builtCaseKU_realize m k tv iv hπ henv hnext hq h⟩
-
-/-- The certificate of `originKU`. -/
-theorem originKU_sound (hk : Checked V registry thys axioms ps P) : (originKU hk).Sound :=
-  fun _ => (registry.rawSources_sound _).withRefined (refinedKU_sound hk _ _)
-
-/-- **The keyed-origin sources are sound.** -/
-theorem sources_sound (hk : Checked V registry thys axioms ps P) :
-    ∀ r ∈ sources hk, r.Sound := by
-  simp only [sources, List.mem_singleton]
-  rintro r rfl
-  exact originKU_sound hk
 
 end Origin
 

@@ -18,11 +18,8 @@ seed of the scope (`Scope`), each proved from structures of hypotheses, one for 
   it, and the search's steps as its model's (`synthPlanE_leaves`, `synthPlanE_more_fuel`), use the
   standard axioms only: the gaps are hypotheses, and nothing else is assumed;
 * that the scope is not empty: MinimalPSK (`Tamalean/Examples/Minimal/MinimalPSK.lean`), with the
-  data of its criteria and its default sources, meets the model's part (`ModelScope`): its
-  sources are exact, record their attacker steps, keep a context without destructors and its
-  names without a prime (`ExactSources`, `StepRecordingSources`, `DestructorFreeSources`,
-  `PrimeFreeSources`, the instances the frontend registers); its criteria meet the criteria's
-  part (`CriteriaScope`), and the same data with the search's substitution off, for measurements,
+  data of its criteria and its source table, meets the model's part (`ModelScope`); its criteria
+  meet the criteria's part (`CriteriaScope`), and the same data with the search's substitution off, for measurements,
   do not; and the seed of one of its lemmas meets the seed's part (`SeedScope`);
 * that a lemma that applies a destructor, mentions `KU`, has an existential without a guard
   the witness evaluator reads, or a name with a prime, is outside the scope: its seed fails the
@@ -188,26 +185,6 @@ info: 'Tamalean.Core.Refutation.Search.certifyData_trace' depends on axioms: [pr
 -/
 #guard_msgs in
 #print axioms certifyData_trace
-
-/--
-info: 'Tamalean.Core.Refutation.Search.SearchReachable.certificate' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms SearchReachable.certificate
-
-/--
-info: 'Tamalean.Core.Refutation.SolvedForm.certificateOf_derivation' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.certificateOf_derivation
-
-/--
-info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_inexact' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms leafFailure_ne_inexact
 
 /--
 info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_eager' depends on axioms: [propext,
@@ -545,14 +522,6 @@ info: 'Tamalean.Core.Refutation.Search.SearchNamesUnprimed.of_scope' depends on 
 #print axioms SearchNamesUnprimed.of_scope
 
 /--
-info: 'Tamalean.Core.RegistrySources.derivedDefaultSourcesStructural_primeFree' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms RegistrySources.derivedDefaultSourcesStructural_primeFree
-
-/--
 info: 'Tamalean.Core.Refutation.Search.Reached.takersCover' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -887,14 +856,6 @@ info: 'Tamalean.Core.Refutation.Search.kdPlaced_of_leafFailure' depends on axiom
 #print axioms kdPlaced_of_leafFailure
 
 /--
-info: 'Tamalean.Core.Refutation.Search.SearchReachable.certificate_eq' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms SearchReachable.certificate_eq
-
-/--
 info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_unexplained' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -1132,10 +1093,8 @@ private abbrev D := ((HasRedundancyCriteria.criteria (registry := registry)).che
 
 /-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants or
 groups, argument-wise at every constructor, rules without destructors whose side conditions are on
-variables, the attacker's rules and the construction rule of every constructor, exact sources that
-record the attacker steps of their derivations, keep a context without destructors, its names
-without a prime and its applications at their arities (none: `certify` reads the model's tables in
-their place), its table as its graph sources, every entry of it in the scope, which the
+variables, the attacker's rules and the construction rule of every constructor, its table as its
+graph sources, every entry of it in the scope, which the
 kernel decides (`TableScope.of_scopeB`), symbol tables with every fact and action symbol, and no
 public name with a prime. -/
 theorem modelScope : ModelScope registry refs D where
@@ -1144,8 +1103,6 @@ theorem modelScope : ModelScope registry refs D where
   attacker := by decide +kernel
   inFromSend := by decide +kernel
   frFromFresh := by decide +kernel
-  sources := ⟨ExactSources.nil, StepRecordingSources.nil, DestructorFreeSources.nil,
-    PrimeFreeSources.nil, WellFormedSources.nil⟩
   sides := by decide +kernel
   argwise := fun f => by cases f <;> decide +kernel
   graphTable := ⟨registry_sourceTable,

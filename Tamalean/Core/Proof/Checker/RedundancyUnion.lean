@@ -65,7 +65,7 @@ The criterion is decidable on a concrete trace (`elementsFirst_iff_take`).
 
 namespace Tamalean.Core
 
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.DerivedSources
+open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
   Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}

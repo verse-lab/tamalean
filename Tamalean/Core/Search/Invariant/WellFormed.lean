@@ -24,8 +24,7 @@ reduction itself: the bindings of an instance and the target of a rewriting.  Th
 not ask anything of those; `Reached` follows only reductions whose data are well formed
 (`Reduction.dataWellFormed`), and the search proposes no other.  The model's source table adds
 patterns of its own: the scope takes of it that its leaves keep a context well formed
-(`TableWellFormed`).  No reduction reads the source refinements, whose hypothesis
-(`WellFormedSources`) the statements still take.  The carrier has no table of variants and no
+(`TableWellFormed`).  The carrier has no table of variants and no
 group, so the reductions that read one accept nothing.
 
 **The normal form.**  No reduction in the scope writes a normal form it computes: a rewriting
@@ -1371,10 +1370,10 @@ end Checkers
 
 /-- **Every case of a reduction whose data are well formed is well formed**, from a context that
 applies none, on a registry whose rules apply none and whose carrier has no table of variants and
-no group, with sources that keep a context well formed. -/
+no group. -/
 theorem checkReductionFrom_wellFormed (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry)) (_hsrc : WellFormedSources refs)
+    (refs : List (SourceRefinement registry))
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hctx : WellFormed ctx) (hr : r.dataWellFormed = true)
     (h : checkReductionFrom registry refs next ctx r = some cases) :
@@ -1425,8 +1424,7 @@ is well formed**, from a well-formed context, with the scope's conditions of
 `checkReductionFrom_wellFormed`, and a source table whose leaves are well formed. -/
 theorem checkReductionFromR_wellFormed (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (refs : List (SourceRefinement registry)) (hsrc : WellFormedSources refs)
-    (D : CriteriaData Sig) (ht : TableWellFormed D.table)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ht : TableWellFormed D.table)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hctx : WellFormed ctx) (hr : r.dataWellFormed = true)
     (h : checkReductionFromR registry refs D next ctx r = some cases) :
@@ -1458,22 +1456,21 @@ theorem checkReductionFromR_wellFormed (registry : GRuleRegistry Sig) [RegistryE
           exact (tableSolveActionCases?_wellFormed registry ht hctx hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_wellFormed registry hv hg refs hsrc hctx hr h
+      exact checkReductionFrom_wellFormed registry hv hg refs hctx hr h
 
 /-! ## The contexts the checker reaches -/
 
 /-- **Every context the checker reaches from a well-formed seed is well formed** (`WellFormed`):
 every pattern of its nodes' instances, facts, actions, equations, sort conditions and formulas
 applies each symbol at its arity.  Over a carrier without a table of variants and without a group,
-with sources that keep a context well formed (`WellFormedSources`) and a source table whose leaves
-are well formed (`TableWellFormed`), on any registry: its rules are well formed by their validity.
+with a source table whose leaves are well formed (`TableWellFormed`), on any registry: its rules are well formed by their validity.
 Every reduction `Reached` follows has well-formed data, and each of its cases is well formed
 (`checkReductionFromR_wellFormed`). -/
 theorem Reached.wellFormed {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {table : List (SourceEntry Sig)}
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (hsrc : WellFormedSources refs) (hD : GraphTable D table)
+    (hD : GraphTable D table)
     (ht : TableWellFormed table)
     (hseed : ctx₀.wellFormedB = true) (h : Reached registry refs D ctx₀ ctx) :
     WellFormed ctx := by
@@ -1481,7 +1478,7 @@ theorem Reached.wellFormed {registry : GRuleRegistry Sig} [RegistryEvidence regi
   | seed => exact wellFormed_iff.mpr hseed
   | step _ _ _ hr _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
-      exact checkReductionFromR_wellFormed registry hv hg refs hsrc
+      exact checkReductionFromR_wellFormed registry hv hg refs
         (D.withTable table) ht ih hr hcs _ hc
 
 end Tamalean.Core.Refutation.Search

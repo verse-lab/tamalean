@@ -1,4 +1,5 @@
-import Tamalean.Core.Proof.Sources.DerivedSourcesSound
+import Tamalean.Core.Normalized.StandardRegistrySound
+import Tamalean.Core.Proof.Sources.TraceFacts
 import Tamalean.Core.Proof.Sources.Deduction
 import Tamalean.Core.Theory.RTheorySound
 import Tamalean.Core.Theory.TheorySound
@@ -26,7 +27,7 @@ theory is argument-wise at a symbol.
 
 namespace Tamalean.Core
 
-open Tamalean.Core.DerivedSources
+open Tamalean.Core.StandardRegistry
 
 variable {Sig : GProtocolSignature}
 
@@ -151,7 +152,7 @@ end Tamalean.Core
 
 namespace Tamalean.Core
 
-open Tamalean.Core.DerivedSources
+open Tamalean.Core.StandardRegistry
 
 variable {Sig : GProtocolSignature}
 

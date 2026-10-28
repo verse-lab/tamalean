@@ -26,9 +26,8 @@ within one case are conjunctive ingredient facts, which a case may relate by ter
 The checker, rather than the refinement, turns those facts and equations into constraints.
 Consequently a refinement can expose only source facts and equations between terms -- it
 cannot inject an arbitrary property-specific consequence into a plan context.  A case may also
-name the derivation it stands for (`DerivationShape`), which no checker reads, and record the
-attacker steps of that derivation (`FactSourceCase.concluded`, `built`), which its certificate
-covers as it covers the ingredient facts.
+record attacker steps (`FactSourceCase.concluded`, `built`), which its certificate covers as it
+covers the ingredient facts.
 
 **Data and certificates.**  The search and the checker read only the data: `Sources`,
 `RefinedSources` and `SourceRefinement` are plain data, and every bundle that builds them is a
@@ -58,110 +57,45 @@ variable {Sig : GProtocolSignature}
 
 open Refutation.Checker
 
-/-- **The derivation a source case stands for**: how the attacker gets the queried fact from the
-case's ingredient facts.  It is first-order data, and it is a shape, not a list of steps: the
-steps depend on the instance (`DerivationShape.steps`, `Derivation.lean`), since the same case
-coerces a ciphertext, takes a pair apart and rebuilds it, and builds a term without fresh names
-from public names. -/
-inductive DerivationShape where
-  /-- `ku_f` from the ingredients `KU a₁, …, KU aₙ`. -/
-  | construct
-  /-- Ingredient 0 is `KD t`: lift it to `KU t`. -/
-  | lift
-  /-- Ingredient 0 is `Out o`, the others the keys' `KU`: `irecv`, then one deconstruction step
-  per element of `path` (the index of the rule in the registry, and the argument it selects),
-  down to `KD` of the position. -/
-  | extract (path : List (Nat × Nat))
-  /-- `extract path`, then lift the position to `KU`. -/
-  | extractLift (path : List (Nat × Nat))
-  /-- An extraction whose path may cross a symbol of the equational theory.  Ingredient 0 is
-  `Out o`, the others the keys' `KU`: `irecv`, then one deconstruction step per element of
-  `path`, down to `KD` of the position.  An element is the index of a rule in the registry, and
-  the keys that are the rule's `KU` premises, in the rule's order, where the term it
-  deconstructs does not determine them: their indices among the ingredient facts after the
-  output.  A projection or a decryption names none.  A deconstruction rule of the theory does:
-  `d_xor_0`, `[KD x, KU y] --> [KD x ⊕ y]`, with `x` the current term and `y` a key, cancels
-  `y` out of the sum.  The step takes `KD` of the current term to `KD` of what the rule
-  concludes at that instance. -/
-  | extractModulo (path : List (Nat × List Nat))
-  /-- `extractModulo path`, then lift the position to `KU`. -/
-  | extractLiftModulo (path : List (Nat × List Nat))
-  deriving DecidableEq, Repr
-
-/-- The shape is an extraction modulo the equations: its path may cross a symbol of the theory.
-The certificates of the recorded derivations (`DerivationSound.lean`) are for the other
-shapes. -/
-def DerivationShape.modulo : DerivationShape → Bool
-  | .extractModulo _ | .extractLiftModulo _ => true
-  | _ => false
-
-/-- **The terms an extraction path passes through**, from the output `o` to the position it
-reaches, both included: each element of the path selects an argument (its second component) of
-the term before.  A path that selects no argument there ends early. -/
-def pathTerms {TSig : GTermSignature} : GTermPattern TSig → List (Nat × Nat) →
-    List (GTermPattern TSig)
-  | p, [] => [p]
-  | p, (_, i) :: rest => p :: match p with
-      | .func _ args => match args[i]? with
-        | some a => pathTerms a rest
-        | none => []
-      | _ => []
-
-/-- **The attacker facts the steps of an extraction conclude**: the `KD` of every term its path
-passes through (`pathTerms`), from the output it receives (`irecv`) to the position it reaches,
-each deconstruction step's conclusion in between. -/
-def pathSteps {Sig : GProtocolSignature} (o : Sig.GTermPattern) (path : List (Nat × Nat)) :
-    List (GFactPattern Sig) :=
-  (pathTerms o path).map .KD
-
 /-- One named conjunctive fact-source case.  A list of `FactSourceCase`s is
 interpreted as an OR, while `ingredientFacts` is interpreted as an AND.  Facts
 in the same case may share term metavariables (for example
 `Out (senc ⟨1,s⟩ k)` and `KU k`).  `description` is diagnostic metadata and
 does not affect materialization or soundness.
 
-`equations` and `derivation` make a case say exactly when and how it yields the queried fact.
-The equations are part of the case: the checker materializes them with the facts.  The
-derivation is data no checker reads; a case without one (`none`) covers its fact without saying
-how the fact comes about, which is no error.
+`equations` make a case say exactly when it yields the queried fact: the checker materializes
+them with the facts.
 
-`concluded` and `built` record the attacker's steps of the derivation in the context.
+`concluded` and `built` record attacker steps in the context.
 `concluded`: the attacker facts a step concludes before the query, each a recorded conclusion
-(`conclusionAt`) at a slot of its own; an extraction records the `KD` of every term its path
-passes through.  `built`: the step that builds the queried `KU` where the derivation names its
-rule, a construction's `ku_f`: a node at a slot of its own, the rule with its instance (the
+(`conclusionAt`) at a slot of its own.  `built`: the step that builds the queried `KU`, a
+construction's `ku_f`: a node at a slot of its own, the rule with its instance (the
 arguments), with its actions there (it logs `KU` of the term), before the query, as a reduction
 adds a step (`nodeBody`).  So the merges and the ordering of deconstruction before
-construction, which read recorded conclusions, logged `KU` and the rules at the slots, see them
-(`FactSourceCase.RecordsSteps`, `DerivationSound.lean`), and the step's premises are the node's.
-The search does not chase a recorded conclusion: it is no fact the case needs, but one its
-derivation makes. -/
+construction, which read recorded conclusions, logged `KU` and the rules at the slots, see them,
+and the step's premises are the node's.  The search does not chase a recorded conclusion: it is
+no fact the case needs. -/
 structure FactSourceCase (Sig : GProtocolSignature) where
   description : String
   ingredientFacts : List (GFactPattern Sig)
   /-- Equations the case holds with: where the query has a variable facing structure. -/
   equations : List (Sig.GTermPattern × Sig.GTermPattern) := []
-  /-- How the queried fact comes about from the ingredients; `none`: the case records none. -/
-  derivation : Option DerivationShape := none
-  /-- Attacker facts a step concludes before the query: those the derivation concludes on its
-  way to the queried fact. -/
+  /-- Attacker facts a step concludes before the query. -/
   concluded : List (GFactPattern Sig) := []
-  /-- The step that builds the queried `KU`, where the derivation names its rule: the node of
-  its instance, which logs the `KU` before the query. -/
+  /-- The step that builds the queried `KU`: the node of its instance, which logs the `KU`
+  before the query. -/
   built : Option (Node Sig) := none
   deriving DecidableEq
 
 namespace FactSourceCase
 
 /-- Human-readable rendering used when inspecting computed source alternatives: the ingredient
-facts, the equations, and a flag on a case that records no derivation. -/
+facts and the equations. -/
 def toString (sourceCase : FactSourceCase Sig) : String :=
   let facts := sourceCase.ingredientFacts.map (·.toString)
     ++ sourceCase.equations.map fun e => s!"{e.1.toString} = {e.2.toString}"
   let body := String.intercalate " ∧ " facts
-  let shown :=
-    if body.isEmpty then sourceCase.description else s!"{sourceCase.description}: {body}"
-  if sourceCase.derivation.isSome then shown else s!"{shown} (no recorded derivation)"
+  if body.isEmpty then sourceCase.description else s!"{sourceCase.description}: {body}"
 
 instance : ToString (FactSourceCase Sig) := ⟨toString⟩
 
@@ -266,7 +200,7 @@ structure RefinedSources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) w
 /-- **A refinement with further cases in front of its own**, where it gives any.  The cases
 `extra` need not cover anything: a list that covers still covers with more cases
 (`RefinedSources.Sound.withCases`).  They are for cases that say more than the covering ones,
-such as a recorded derivation, and that the search should try first; they read the context, and
+and that the search should try first; they read the context, and
 take no new name. -/
 def RefinedSources.withCases {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
     (R : RefinedSources registry F) (extra : Ctx Sig → List (FactSourceCase Sig)) :

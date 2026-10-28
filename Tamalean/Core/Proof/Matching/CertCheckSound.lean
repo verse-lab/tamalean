@@ -17,8 +17,7 @@ variable {Sig : GProtocolSignature}
 
 /-! #### The pattern-local class
 
-`GTerm.argwiseAlongCert`/`GTermPattern.argwiseAlongCert` are `DerivedSources.argwiseAlong`
-verbatim (`GTerm.argwiseAlongCert_eq` in `RefutationChecker`): every function symbol occurring in the
+`GTerm.argwiseAlongCert`/`GTermPattern.argwiseAlongCert`: every function symbol occurring in the
 term satisfies `argwise`; metavariables and atoms pass.  `concreteNormal` adds the atom side,
 decided on the carrier. -/
 
@@ -107,12 +106,10 @@ end GTermPattern
 
 The carrier-side obligation, its trivial and per-theory instances, and the one law the
 soundness proofs consume: on the class, normalizing an instance is instantiating at the
-normalized valuation.  Stated here, upstream of `DerivedSources`; `RefutationChecker`
-packages it as a `DerivedSources.PatternLaw`. -/
+normalized valuation. -/
 
-/-- Normalization is argument-wise at every symbol `argwise` admits — the `argwise` field
-of `DerivedSources.ArgwiseAt` on its own.  The atom laws are not needed: the class decides
-them per pattern (`GTermPattern.concreteNormal`). -/
+/-- Normalization is argument-wise at every symbol `argwise` admits.  The atom laws are not
+needed: the class decides them per pattern (`GTermPattern.concreteNormal`). -/
 def GTheory.ArgwiseFuncs (T : GTheory Sig) (argwise : Sig.FunSym → Bool) : Prop :=
   ∀ f : Sig.FunSym, argwise f = true → ∀ args : List Sig.GTerm,
     T.normTerm (.func f args) = .func f (args.map T.normTerm)

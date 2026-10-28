@@ -7,21 +7,13 @@ import Tamalean.Engine.Proof.Checker.Normalize
 import Tamalean.Engine.Proof.Checker.Rename
 
 /-!
-# Patterns, rules and sources without destructors
+# Patterns, rules and contexts without destructors
 
 A pattern applies no destructor symbol when none occurs in it (`GTermPattern.constructorOnly`);
 a constraint, a context or a rule when none of their patterns does (`Constraint.constructorOnly`,
 `Ctx.constructorOnlyB`, `ruleConstructorOnly`).  This module has what keeps such patterns so: a
 substitution whose values apply none (`SubstNoDestructor`), a rewriting into a pattern without
 one, a match against a pattern without one, and the nodes and records of rules without one.
-
-It also states the requirement on a model's sources that keeps a context without destructors,
-which the completeness statements take (`Search.Scope`, `Search.Reached.noDestructor`): every
-case a refinement gives, for a fact and a context without destructors, applies none, and the
-sources' rules are the registry's (`DestructorFreeSources`).  It is decided per model, as
-`ExactSources` is, by instances: those below cover the empty list and appends, and the frontend
-registers one for the sources it derives
-(`RegistrySources.derivedDefaultSourcesStructural_destructorFree`).
 -/
 
 namespace Tamalean.Core
@@ -501,97 +493,3 @@ theorem Constraint.constructorOnly_rename {σ : TermMetaId → Sig.GTermPattern}
   | irreducible p | irreducibleAC p => exact GTermPattern.constructorOnly_subst hσ p hc
 
 end Tamalean.Core.Refutation.Checker
-
-namespace Tamalean.Core
-
-
-open Tamalean.Core.Refutation.Checker
-
-/-- **A case of a source applies no destructor**: its equations, its ingredient facts, the
-conclusions it records and the node of the step it builds its fact with, what it adds to a
-context (`FactSourceCase.added`). -/
-def FactSourceCase.NoDestructor (c : FactSourceCase Sig) : Prop :=
-  (∀ e ∈ c.equations, e.1.constructorOnly = true ∧ e.2.constructorOnly = true) ∧
-    (∀ F ∈ c.ingredientFacts, F.constructorOnly = true) ∧
-    (∀ F ∈ c.concluded, F.constructorOnly = true) ∧ ∀ n ∈ c.built, n.constructorOnly = true
-
-/-- **A refined source query keeps a context without destructors**: on a registry whose rules
-apply none, every case it gives for a fact and a context without destructors, from any supply,
-applies none. -/
-def RefinedSources.KeepsNoDestructor {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
-    (R : RefinedSources registry F) : Prop :=
-  registry.constructorOnlyB = true → registry.sidesConstructorOnlyB = true →
-    F.constructorOnly = true → ∀ (next : Supply) (ctx : Ctx Sig)
-      (cases : List (FactSourceCase Sig)), ctx.constructorOnlyB = true →
-        R.alternatives next ctx = some cases → ∀ c ∈ cases, c.NoDestructor
-
-/-- **A source set keeps a context without destructors**: its rules are the registry's, and its
-refinement, if any, keeps one. -/
-def Sources.KeepsNoDestructor {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
-    (S : Sources registry F) : Prop :=
-  (∀ lr ∈ S.rules, lr ∈ registry.rules) ∧ ∀ R ∈ S.refined, R.KeepsNoDestructor
-
-/-- **A source-refinement schema keeps a context without destructors** when the source set it
-gives for every matcher substitution does. -/
-def SourceRefinement.KeepsNoDestructor {registry : GRuleRegistry Sig}
-    (r : SourceRefinement registry) : Prop :=
-  ∀ σ, (r.sourcesFor σ).KeepsNoDestructor
-
-/-- **Sources that keep a context without destructors**, found by instance search: every
-refinement of `refs` does (`SourceRefinement.KeepsNoDestructor`).  A requirement of the scope of
-the completeness statements (`Search.Scope`), as `ExactSources` is. -/
-class DestructorFreeSources {registry : GRuleRegistry Sig}
-    (refs : List (SourceRefinement registry)) : Prop where
-  keeps : ∀ r ∈ refs, r.KeepsNoDestructor
-
-instance DestructorFreeSources.nil {registry : GRuleRegistry Sig} :
-    DestructorFreeSources ([] : List (SourceRefinement registry)) :=
-  ⟨fun _ h => nomatch h⟩
-
-instance DestructorFreeSources.append {registry : GRuleRegistry Sig}
-    {refs refs' : List (SourceRefinement registry)} [h : DestructorFreeSources refs]
-    [h' : DestructorFreeSources refs'] : DestructorFreeSources (refs ++ refs') :=
-  ⟨fun r hr => (List.mem_append.mp hr).elim (h.keeps r) (h'.keeps r)⟩
-
-/-- The raw sources keep a context without destructors: their rules are the registry's, and they
-have no refinement. -/
-theorem GRuleRegistry.rawSources_keepsNoDestructor (registry : GRuleRegistry Sig)
-    (F : GFactPattern Sig) : (registry.rawSources F).KeepsNoDestructor :=
-  ⟨fun _ h => List.mem_of_mem_filter h, fun _ h => nomatch h⟩
-
-/-- **The raw sources, refined under a condition, keep a context without destructors** when the
-refinement does. -/
-theorem GRuleRegistry.rawSources_dite_keepsNoDestructor (registry : GRuleRegistry Sig)
-    (F : GFactPattern Sig) {c : Prop} [Decidable c] {R : c → RefinedSources registry F}
-    (hR : ∀ h, (R h).KeepsNoDestructor) :
-    (if h : c then ({ registry.rawSources F with refined := some (R h) } : Sources registry F)
-      else registry.rawSources F).KeepsNoDestructor := by
-  by_cases h : c
-  · rw [dite_eq_left h]
-    exact ⟨fun _ hm => List.mem_of_mem_filter hm, fun _ hm => Option.some.inj hm ▸ hR h⟩
-  · rw [dite_eq_right h]
-    exact registry.rawSources_keepsNoDestructor F
-
-/-- **The source set a list that keeps a context without destructors resolves a query to keeps
-one**: the first schema that matches gives it, and the raw sources keep one. -/
-theorem GRuleRegistry.resolveSources_keepsNoDestructor (registry : GRuleRegistry Sig) :
-    ∀ {refs : List (SourceRefinement registry)}, (∀ r ∈ refs, r.KeepsNoDestructor) →
-      ∀ F, (registry.resolveSources refs F).KeepsNoDestructor
-  | [], _, F => registry.rawSources_keepsNoDestructor F
-  | r :: rest, hrefs, F => by
-      have cast : ∀ {G : GFactPattern Sig} (heq : G = F) (S' : Sources registry G),
-          S'.KeepsNoDestructor → (heq ▸ S' : Sources registry F).KeepsNoDestructor := by
-        intro G heq S' hS'
-        subst heq
-        exact hS'
-      simp only [GRuleRegistry.resolveSources]
-      split
-      · rename_i sources h
-        unfold SourceRefinement.resolve? at h
-        split at h
-        · exact nomatch h
-        · exact Option.some.inj h ▸ cast _ _ (hrefs r (List.mem_cons_self ..) _)
-      · exact registry.resolveSources_keepsNoDestructor
-          (fun r' hr' => hrefs r' (List.mem_cons_of_mem _ hr')) F
-
-end Tamalean.Core
