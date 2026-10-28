@@ -1426,7 +1426,7 @@ theorem checkReductionFromR_tied (registry : GRuleRegistry Sig) [RegistryEvidenc
   | kuUnique t i j => exact (kuUnique_noLoose registry h).tied.cases hctx
   | kdUnique t i j => exact (kdUnique_noLoose registry h).tied.cases hctx
   | kdBeforeKu t i j => exact (kdBeforeKu_noLoose registry h).tied.cases hctx
-  | constructionNormal s => exact absurd hv (checkConstructionNormalReduction_eq_some h).1
+  | constructionNormal s => exact absurd ⟨hv, hg⟩ (checkConstructionNormalReduction_eq_some h).1
   | solveAction s A =>
       simp only [checkReductionFromR] at h
       cases hi : tableSolveActionCases? registry D.table next ctx s A with

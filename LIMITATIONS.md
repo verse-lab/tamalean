@@ -303,7 +303,13 @@ What this is, and is not:
   them: under normal deduction `exp` and `inv`; and irreducible up to the
   arrangement of AC factors (`irreducibleAC`) at the symbols whose normal
   applications are their own normal forms up to that arrangement: under normal
-  deduction `mult`. A normal product is a `mult` node whose factors are those of
+  deduction `mult`, and `⊕` under xor. The checker accepts the reduction over a
+  carrier with a table of variants or a recorded group (Diffie-Hellman's, xor's);
+  its soundness does not read that gate, which keeps the carriers with neither
+  without normal-form conditions (`Invariant.noNormalForm`). A normal sum is a sum of
+  two terms that share no summand, neither `zero`, so its summands are theirs
+  (`Xor.DeductionCarrier.xflat_xor_perm`) and its normal form is its canonical
+  arrangement (`Xor.DeductionCarrier.normal_xor_acCanon`). A normal product is a `mult` node whose factors are those of
   its two arguments (`DHGroup.normal_mult`), so its normal form is its
   canonical arrangement (`DHGroup.DHCarrier.normal_mult_acCanon`): at most one
   argument has a denominator, so the normal form has the arguments' inverses
@@ -1354,7 +1360,9 @@ before, and the fuel ends a path that keeps taking such moves:
   derivation it has goes through new deconstruction steps (normal construction's route), which
   can form the same shape again. For Diffie-Hellman they are one criterion, normal deduction,
   proved for the models that pass the multiplication restriction, which have it among their
-  criteria (§8): its forbidden patterns close the case of a rule Tamarin does not have
+  criteria (§8); for xor too, for the models without ground equations (§8), whose patterns
+  close `d_xor_1`, a `d_xor_0` on a term with one summand and a `d_xor_0` directly after
+  another. Under Diffie-Hellman its forbidden patterns close the case of a rule Tamarin does not have
   (`d_exp_1`, `d_mult_0`, `d_mult_1`), of `d_exp_0` on a term that is no exponentiation and of
   `d_inv_0` on one that is no inverse, and of a `d_exp_0` directly after another. A chain from
   an output of such a model takes one `d_exp_0` at most before it ends: from `'g'^~x` it
@@ -1369,7 +1377,11 @@ before, and the fuel ends a path that keeps taking such moves:
   two kinds of chains only in its last tier, and the fuel ends such a chain:
   - a chain whose start has a message variable as its base, such as `?X^~y`, where `d_inv_0` and
     `d_exp_0` can alternate, since the tests on patterns cannot tell what `?X` is;
-  - a chain through `d_xor`, for which the criterion is not proved;
+  - a chain through `d_xor`: normal deduction under xor ends it after one `d_xor_0`
+    (`kdTwice`), but the step leaves its key open, the chain's end solves for it
+    (`solveFor`) as the received sum plus the target, and the search takes that sum from
+    another output, one summand larger each round. Tamarin's split of the key by the
+    summands it cancels, which the criterion makes sound, is not there yet;
 - `rawLeafBound` (8): open leaves below the first such move of a path. Past this budget,
   `certify`'s search explores each later case by the steps that cost no fuel only
   (`goGreedyBudget`). The search drops no case. Each later case ends in one of three ways: the
@@ -1393,8 +1405,8 @@ What does not exist:
   chain of `n` steps is `n` nodes of a plan; no source table is built from chains;
 - of Tamarin's normal-form conditions on chains, the clause of `forbiddenEdge` for two
   exponentiations is a forbidden pattern of the models with normal deduction (`kdTwice`, §8),
-  and the `illegalCoerce` end case one of every model. Its clause for xor's rules and the
-  computed rules of a chain from a union are not there. Its test of the root symbols a chain's
+  and so is its clause for xor's rules under xor; the `illegalCoerce` end case is one of every
+  model. Its clause for the computed rules of a chain from a union is not there. Its test of the root symbols a chain's
   end can have (`hasImpossibleChain`) is proved under Diffie–Hellman but read by no closer:
   on a trace with normal deduction a chain from `KD(o)` ends at a term at an accessible
   position of `o`, or at an exponentiation of the base of one (`DHGroup.chainEnd_of_deconPath`,
@@ -2638,7 +2650,7 @@ into the using context.
 | `actionsUnified` | every node's action is observed at its slot, as an action every solution of the equations makes one with it | nodes | with the edges, one invariant: a step, a recorded step, a `coerce`, an edge, a case of the table; both rewrites | the shape tests, for a rewriting |
 | `edgesUnified` | every edge joins two facts that every solution of the equations makes one | edges | with the actions | the shape tests, for a rewriting |
 | `kuPremisesLogged` | for every `KU` premise of a node, an action observed at a slot ordered before the node (by an ordering, an edge or a chain) that every solution of the equations makes one with the premise's `KU`, from which the trace read off a leaf supplies the premise | nodes | a step and a recorded step (their node's `KU` premises, and those of the `isend` exploiting an `In` premise), a `coerce` (it has none), a case of the table; both rewrites | the evidence that every rule concluding a `KU` logs it, the search's on a model of the scope (`ModelScope.kuLogged`) and a source table's (`TableScope.checked`); the shape tests, for a rewriting |
-| `noNormalForm` | no normal-form condition | normal forms | a case of the table; both rewrites | no table of variants (`ModelScope.theory`) |
+| `noNormalForm` | no normal-form condition | normal forms | a case of the table; both rewrites | no table of variants and no group (`ModelScope.theory`) |
 | `chainStarts` | every chain starts at a node of `irecv` or of a deconstruction rule | chains | a chain, a case of the table | |
 | `chainsAtKD` | every chain runs between positions of its nodes that carry `KD` | chains | a chain, a case of the table | |
 | `guardedUniversals` | every universal is guarded by actions other than `KU` and `Fresh`, or states that no step lies between two slots | formulas | a part, an opened existential, an instance, a case of the table; both rewrites | the seed (`SeedScope.guarded`); the shape tests, for a rewriting |
@@ -2771,7 +2783,7 @@ An open leaf that fails the solved check, by the group of its failure
 sorts and on the constraint graph have no gap left): a move answers it, a closer of the search
 closes it, or no open leaf fails so ("never"). A reducible instance of a normal-form condition
 is proved never to occur in the scope (`leafFailure_ne_reducible`: no
-normal-form condition without a table of variants, `Invariant.noNormalForm`), and
+normal-form condition without a table of variants and a group, `Invariant.noNormalForm`), and
 so is a universal guarded by `KU` or `Fresh` (`leafFailure_ne_unrecordedGuard`:
 every universal of a reached context is one the check decides,
 `Invariant.guardedUniversals`), and a `⊥` has a move, its instance with no
@@ -3148,7 +3160,7 @@ which default sources the frontend registers for them (§3):
 | no equational builtin, no ground equation | – | – | ✓ | ✓ | ✓ | ✓ | ✓ | – | derived from the registry |
 | ground equations, no equational builtin | – | – | ✓ | ✓ | ✓, unless a rule takes a variable from below a ground equation's head alone | ✓ | ✓ | – | derived, for the model without its ground equations |
 | multiset union, with or without ground equations | – | – | ✓ | ✓, of pairs and of unions | ✓, on top of union elements, unless a rule takes a variable from below a ground equation's head alone | ✓ | – | ✓ | the exposure analysis's (with ground equations: for the model without them) |
-| Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ under Diffie-Hellman, when every rule passes the multiplication restriction | ✓ | ✓ | ✓ under Diffie-Hellman, with deconstruction before construction, unless a rule takes a variable from below a symbol of the group, a destructor or a ground equation's head alone | ✓ | ✓ under Diffie-Hellman with normal deduction | – | none: the model's file registers its analyses |
+| Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ under Diffie-Hellman, when every rule passes the multiplication restriction; under xor, without ground equations (for the model without them otherwise), when every rule that reads `KD` is one the elimination covers | ✓ | ✓ | ✓ under Diffie-Hellman, with deconstruction before construction, unless a rule takes a variable from below a symbol of the group, a destructor or a ground equation's head alone | ✓ | ✓ under Diffie-Hellman with normal deduction | – | none: the model's file registers its analyses |
 
 Pairing is Tamarin's
 normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).
@@ -3353,7 +3365,8 @@ deconstruction at one reads a `KD` the theory admits (the rules Tamarin has a no
 variant for); and no deconstruction at a symbol of a declared list reads the `KD` that an
 earlier one at that symbol concluded (Tamarin's `forbiddenEdge`, stated on facts). A model
 over Diffie-Hellman whose rules pass the multiplication restriction has it among its
-criteria, right after normal construction and before pairing; no other model has it. The
+criteria, right after normal construction and before pairing, and so does a model over xor
+whose rules that read `KD` its elimination covers (below); no other model has it. The
 elimination (`NormalDeduction.eliminate`,
 `RedundancyDeductionSimulation.lean`) is the papers' induction (CSF'12, extended version,
 Lemma 1; CSF'18, Theorem 1): a fold over the trace that builds the new trace alongside and
@@ -3400,6 +3413,35 @@ criterion would lose traces: after `Out(~a*~b)` and `Out(~b)` the attacker knows
 deconstruction of the product (`Tamalean/Test/Redundancy/NormalDeduction.lean`, where the
 kernel evaluates the elimination on traces).
 
+Under xor (`Theories/Xor/Deduction.lean`, `DeductionClosure.lean`, `NormalDeduction.lean`)
+the tests are Tamarin's two xor deconstruction rules instantiated in normal form, read on
+Tamalean's `d_xor_0`, which has the steps of both: the received sum and the key share a
+summand, and the sum has one the key has not. With `y` the common summands, `x` the rest of
+the sum and `z` the rest of the key, that is `[KD(x⊕y), KU(y)] --> [KD(x)]` where `z` is
+empty and `[KD(x⊕y), KU(y⊕z)] --> [KD(x⊕z)]` otherwise. There is no deconstruction at the
+second argument, none follows another, and a construction's arguments are not `zero` and
+share no summand. The closure is by the **leaves** of the known terms, read off the run: a
+term whose `KD` the run first concludes by `d_xor_0`, or whose `KU` (and no `KD`) it first
+concludes by `ku_xor`, has the leaves of that step's two premises; `zero` has none; every
+other known term is its own leaf, and is extracted (the run has its `KD`, which no
+`d_xor_0` of the run concludes, since the run derives nothing twice) or has one summand
+(`pub`, `gen_fresh` and the constructions of other symbols conclude no sum). The sum of a
+list of leaves is made known by induction on the list: take a summand `σ` of the sum and a
+leaf `ℓ` that has it, and make the sum `v` of the others known; then `ku_xor(v, ℓ)` where
+they share no summand, and `d_xor_0(ℓ, v)` otherwise, which is admitted, since they share
+one and `σ` stays, on an `ℓ` with two summands, which is therefore extracted and which no
+xor deconstruction concluded (none of the block's does: each concludes a term that was not
+known). The argument is in no paper: CSF'18 proves the closure in its Theorem 1 by another
+induction. The requirements (`Xor.DeductionRequirements`) are normal construction's, the
+carrier's laws (`Xor.DeductionCarrier`: xor's bag law, normal forms that are xor-canonical,
+the AC engine at `⊕` as the carrier's AC canonicalization; proved for xor with the model's
+destructor equations), that the theory symbols are `⊕` and `zero`, and that every rule that
+reads `KD` is one the elimination covers. There is no restriction on the protocol's rules.
+On a trace that takes `d_xor_0(~a⊕~b, ~b⊕~c)` and then `d_xor_0(~a⊕~c, ~c)` on its
+conclusion, the counterpart takes `d_xor_0(~b⊕~c, ~c)` and `d_xor_0(~a⊕~b, ~b)`, each on a
+received sum (`Tamalean/Test/Redundancy/NormalDeductionXor.lean`, where the kernel evaluates
+the elimination on traces).
+
 Among a model's criteria normal deduction is a `RedundancyStep` on top of normal
 construction (`NormalDeduction.step`, `RedundancyDeductionCriteria.lean`), whose criterion
 its elimination's result meets, since normal deduction implies it. The eliminations after
@@ -3421,8 +3463,8 @@ tests on the patterns of a context (`NormalDeduction.PatternTests`; Diffie-Hellm
 `Theories/DHGroup/DeductionPatterns.lean`):
 
 - `kdUnadmittedRule`: a step of a deconstruction rule of the theory that has no admitted
-  instance. Under Diffie-Hellman `d_exp_1`, `d_mult_0` and `d_mult_1`, whatever their
-  arguments;
+  instance. Under Diffie-Hellman `d_exp_1`, `d_mult_0` and `d_mult_1`, under xor `d_xor_1`,
+  whatever their arguments;
 - `kdUnadmittedPremise`: a node of a deconstruction rule whose `KD` premise, after the
   context's definitions, has no admitted instance: under `d_exp_0` a term that is no
   exponentiation, under `d_inv_0` one that is no inverse. A pattern stands for the normal
@@ -3436,9 +3478,13 @@ tests on the patterns of a context (`NormalDeduction.PatternTests`; Diffie-Hellm
   exponentiations over a base off the layer, whose normal form is the base or an
   exponentiation of it whatever the exponents are (`DHGroup.towerBase`,
   `DeductionRequirements.tower_normal`). It accepts no application of `mult`, of `inv` to an
-  open term, or of a destructor, and no metavariable without a sort;
+  open term, or of a destructor, and no metavariable without a sort. Under xor, under
+  `d_xor_0`, a term with at most one summand (`Xor.atMostOne`): a term off the layer, or
+  `zero`. A key that shares a summand with it cancels all of it. This ends a chain from a
+  received nonce at its first link;
 - `kdTwice`: an edge of the context from the conclusion of `d_exp_0` into the `KD` premise
-  of another `d_exp_0`, Tamarin's `forbiddenEdge` for two exponentiation rules. It reads the
+  of another `d_exp_0`, Tamarin's `forbiddenEdge` for two exponentiation rules, and under xor
+  of `d_xor_0` into `d_xor_0`. It reads the
   edge: two such steps that the context only orders are not closed, since the later one may
   read a `KD` that a third step concluded. A realized edge says that the two facts are one
   and that its source is the earlier step, which is what the criterion excludes;
@@ -3447,7 +3493,11 @@ tests on the patterns of a context (`NormalDeduction.PatternTests`; Diffie-Hellm
   layer or `DH_neutral`, or whose exponent is `one`; `ku_mult` with an argument `one`;
   `ku_inv` of an inverse of a term off the layer, or of `one`. It reads the node's
   arguments, not the term the step logs: `ku_exp('g'^~x, ?k)` logs what the normal
-  `ku_exp('g', ~x*?k)` logs.
+  `ku_exp('g', ~x*?k)` logs. Under xor, `ku_xor` with an argument `zero`, with two equal
+  arguments, or with a term of a known kind (an application of an argument-wise symbol, a
+  name, a term the context sorts) that is a summand, once, of the other, whose other summands
+  are apart from it by heads and sorts (`Xor.summandOf`); and by the term it logs, `ku_xor`
+  equated with a term that has at most one summand, which no normal sum is.
 
 The second and the fourth read which pattern stands at which parameter of a rule. A node
 says that and its loose record does not, so the plan checker and the search now hand a
@@ -3472,6 +3522,31 @@ not, each by a rule that fails the restriction (`P2` of `FbPrec`, which publishe
 product `'g'^~x * ~y`, and models the tests write to fail it); one more, whose rule reads
 below the head of a ground equation, has it for its registry without the equation only. The
 24 of Tamarin's CSF'12 examples over Diffie-Hellman have it.
+
+For a model over `xor` the frontend emits xor's requirements (`emitXorNormalDeduction`), whose
+two checks, the symbols and the rules that read `KD`, the kernel decides once per registry.
+The carrier's laws are proved for xor with the model's destructor equations, not with ground
+equations: a model with ground equations has the criterion for its registry without them
+(the one the search runs on) and not for its full registry. Of the repository's registries
+over xor, 16 have it, LAK06's and XorGap's among them, and the full registries of the two
+models with ground equations do not. A model that fails a check keeps the criteria it had
+(`Builtin.withCommutative`).
+
+What it changes in a search, under xor. No plan of the 97 files whose `certify` statistics are
+compared changes (158 plans, attacks and witnesses, among them those of LAK06 and of the other
+models over xor), and no verdict. The patterns close what a failing search took before: for
+`[Fr(~x)] --[Secret(~x)]-> [Out(h(~x))]` over `xor`, the secrecy of `~x` ran out of fuel in a
+regress through `d_xor_0` from `h(~x)`, whose chain's end solved for the key, and is now proved
+by a plan of 17 nodes (`kdUnadmittedPremise` closes the chain from the hash at its first link,
+`Tamalean/Test/Redundancy/NormalDeductionXor.lean`). LAK06's READER search loses the same loop
+on a reader's nonce: it now finds the reader's received value as a sum of five names, as
+Tamarin does, and runs out of fuel splitting pairs of those names (`splitEq`), where Tamarin
+splits the attacker's knowledge of a sum into the parts it is built from. XorGap's search still
+runs out of fuel in its regress (with 60 open leaves besides, where there were 67): its
+`d_xor_0` reads a sum that some keys admit, and the chain's end solves for the key, which
+Tamarin's split of the key by the summands it cancels does not leave open; that split, which
+the criterion makes sound, is not there yet. The two failing searches take longer, 13.1 s for
+11.8 s and 7.9 s for 5.7 s of their files' time.
 
 What it changes in a search. No plan of the repository's examples and tests changes, for a
 model over Diffie-Hellman or any other (171 plans, 45 attacks and 15 witnesses, as
@@ -3501,7 +3576,7 @@ the 44 reports list, 101 were of the first kind and 50 of the second, and now 4 
 NAXOS examples, where the exponent of the irreducible pattern is `one` by the group's law
 and not as written.
 
-Not done: xor, which needs its own tests and its own closure of the known terms; Tamarin's
+Not done: Tamarin's
 other conditions on these rules (N7; the chain that starts at a variable the attacker
 already knows; the conditions on products and inverses on the `KU` side); and
 recording that the conclusion of a construction node and the `KD` premise of `d_exp_0` are

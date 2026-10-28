@@ -89,18 +89,19 @@ theorem freshUnique_cases [RegistryEvidence registry] {n : Sig.GTermPattern}
 
 /-- **The one case of the normal-form condition of a construction node**: the context with one
 normal-form condition in front, strict or up to the arrangement of AC factors, over a carrier with
-a table of variants. -/
+a table of variants or a recorded group. -/
 theorem checkConstructionNormalReduction_eq_some {registry : GRuleRegistry Sig}
     {syms symsAC : List Sig.FunSym} {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId}
     {cases : List (Supply × Ctx Sig)}
     (h : checkConstructionNormalReduction registry syms symsAC next ctx s = some cases) :
-    registry.theory.variants ≠ [] ∧ ∃ p, cases = [next.case [.irreducible p] ctx] ∨
-      cases = [next.case [.irreducibleAC p] ctx] := by
+    ¬ (registry.theory.variants = [] ∧ registry.theory.groups = []) ∧
+      ∃ p, cases = [next.case [.irreducible p] ctx] ∨
+        cases = [next.case [.irreducibleAC p] ctx] := by
   unfold checkConstructionNormalReduction at h
   split at h
   · cases h
   rename_i hv
-  refine ⟨fun h' => hv (by simp [h']), ?_⟩
+  refine ⟨fun ⟨h₁, h₂⟩ => hv (by simp [h₁, h₂]), ?_⟩
   cases hc : constructionNormalAt? registry syms symsAC ctx s with
   | none => rw [hc] at h; cases h
   | some c =>

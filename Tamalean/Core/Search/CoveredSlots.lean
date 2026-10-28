@@ -2021,7 +2021,7 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
   | kuUnique t i j => exact (kuUnique_plain registry h).cases hctx
   | kdUnique t i j => exact (kdUnique_plain registry h).cases hctx
   | kdBeforeKu t i j => exact (kdBeforeKu_plain registry h).cases hctx
-  | constructionNormal s => exact absurd hv (checkConstructionNormalReduction_eq_some h).1
+  | constructionNormal s => exact absurd ⟨hv, hg⟩ (checkConstructionNormalReduction_eq_some h).1
   | solveAction s A =>
       simp only [checkReductionFromR, ht, tableSolveActionCases?] at h
       exact (solveAction_plain registry h).cases hctx

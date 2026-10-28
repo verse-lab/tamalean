@@ -10,3 +10,7 @@ import Tamalean.Theories.Xor.Exposure
 import Tamalean.Theories.Xor.Extraction
 import Tamalean.Theories.Xor.Swap
 import Tamalean.Theories.Xor.Leaves
+import Tamalean.Theories.Xor.Deduction
+import Tamalean.Theories.Xor.DeductionClosure
+import Tamalean.Theories.Xor.DeductionPatterns
+import Tamalean.Theories.Xor.NormalDeduction
