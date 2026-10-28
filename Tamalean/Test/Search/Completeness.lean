@@ -993,20 +993,25 @@ private abbrev D := ((HasRedundancyCriteria.criteria (registry := registry)).che
 
 /-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants or
 groups, argument-wise at every constructor, rules without destructors whose side conditions are on
-variables, the attacker's rules and the construction rule of every constructor, its table as its
-graph sources, every entry of it in the scope, which the
-kernel decides (`TableScope.of_scopeB`), symbol tables with every fact and action symbol, and no
-public name with a prime. -/
+variables, Tamarin's intruder (the attacker's rules, `pub` and `gen_fresh`, the construction rule
+of every constructor, each rule concluding a `KU` logging it and each logging a `KU` concluding
+it, `fr` the only rule concluding `Fr`), its table as its graph sources, every entry of it in the
+scope, checked with the model's evidence, which the kernel decides (`TableScope.of_scopeB`),
+symbol tables with every fact and action symbol, and no public name with a prime. -/
 theorem modelScope : ModelScope registry D where
   theory := by decide +kernel
   rules := by decide +kernel
   attacker := by decide +kernel
   inFromSend := by decide +kernel
   frFromFresh := by decide +kernel
+  nameRules := by decide +kernel
+  kuLogged := by decide +kernel
+  kuConcluded := by decide +kernel
+  frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
   argwise := fun f => by cases f <;> decide +kernel
   graphTable := ⟨registry_sourceTable,
-    TableScope.of_scopeB rfl rfl (fun e he => (registry_sourceTable.checked e he).checks)
+    TableScope.of_scopeB rfl rfl (fun e he => (registry_sourceTable.checked e he).checks) rfl
       (by decide +kernel),
     ⟨rfl, rfl, by decide +kernel⟩⟩
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
@@ -1609,7 +1614,7 @@ def documentedFields (n : Name) : MetaM (Nat × Nat) := do
   let documented ← fields.filterM fun f => return (← findDocString? env (n ++ f)).isSome
   return (fields.size, documented.size)
 
-/-- info: (16, 16) -/
+/-- info: (17, 17) -/
 #guard_msgs in
 #eval documentedFields ``Invariant
 

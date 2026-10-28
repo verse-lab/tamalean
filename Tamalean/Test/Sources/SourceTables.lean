@@ -92,13 +92,14 @@ example : ∀ e ∈ sources, e.CheckedOn registry D criteria.NonRedundant := sou
 
 -- **The certificate gives what the completeness statements ask of a table** (`TableScope`): the
 -- plan checker's verdict on each entry's plan from its goal, with data without a
--- table or graph sources, so that the entry's leaves are contexts the checker reaches from its
--- goal.  Every entry is of the scope (`SourceEntry.inScopeB`), that of a fresh name too, whose goal
--- sorts it fresh: the using context has the sort condition as it is.
+-- table or graph sources and the model's evidence, which logs a node's `KU` premises, so that the
+-- entry's leaves are contexts the checker reaches from its goal.  Every entry is of the scope
+-- (`SourceEntry.inScopeB`), that of a fresh name too, whose goal sorts it fresh: the using
+-- context has the sort condition as it is.
 example : ∀ e ∈ sources, ∃ (E : RegistryEvidence registry) (D' : CriteriaData S),
-    D'.table = [] ∧ D'.graphSources = [] ∧
+    E.kuLogged = true ∧ D'.table = [] ∧ D'.graphSources = [] ∧
       @checkLeafPlan S registry E D' e.goal e.plan = some e.leafCtxs :=
-  fun e he => ⟨_, D, rfl, rfl, (sources.checked e he).checks⟩
+  fun e he => ⟨_, D, rfl, rfl, rfl, (sources.checked e he).checks⟩
 
 example : sources.map SourceEntry.inScopeB = [true, true, true] := by decide +kernel
 
@@ -110,7 +111,7 @@ example : sources.map SourceEntry.recordsGoalStepB = [true, true, true] := by de
 -- **The table is in the scope**, by the test `source_table` asks the kernel of every entry
 -- (`SourceEntry.scopeB`, `Search.TableScope.of_scopeB`).
 example : Search.TableScope registry sources :=
-  Search.TableScope.of_scopeB rfl rfl (fun e he => (sources.checked e he).checks)
+  Search.TableScope.of_scopeB rfl rfl (fun e he => (sources.checked e he).checks) rfl
     (by decide +kernel)
 
 -- The entry of a fresh name has the guard of the atomic source: it declines where no honest

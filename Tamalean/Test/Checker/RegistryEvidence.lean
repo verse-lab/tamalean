@@ -19,7 +19,9 @@ themselves, evaluated where they are read (`RegistryEvidence.ofChecks`).  What i
 * **the record of three models**, MinimalPSK, Diffie–Hellman and xor: the instance found is the
   frontend's, its Booleans are literals and all `true`, and the facts follow as propositions;
 * **every model the frontend builds in the modules this file imports passes every check**,
-  `inOnlyFromSendB` among them, read off the instances in the environment;
+  `inOnlyFromSendB` among them, read off the instances in the environment, and has `pub` and
+  `gen_fresh`: so it has Tamarin's intruder, as the scope of the completeness statements asks
+  (`ModelScope`);
 * **the reductions read the record**: with a record that leaves a fact out, the exploitation of
   a node's premise that needs it adds nothing (`exploitAt`), and the reduction that needs it is
   rejected, on a registry that has the fact;
@@ -106,6 +108,21 @@ run_meta do
   let failed := records.filter (!·.2)
   unless failed.isEmpty do
     throwError "these registries fail a check: {failed.map (·.1)}"
+
+/-! Each of those registries has the attacker's rules that derive a name, `pub` and `gen_fresh`
+(`GRuleRegistry.nameRulesB`), which the scope asks for (`ModelScope.nameRules`): the frontend
+builds every registry with the default attacker's rules (`defaultAttackerRules`). -/
+
+run_meta do
+  let mut failed := #[]
+  for (c, ci) in (← getEnv).constants.toList do
+    unless ci.type.isAppOf ``RegistryEvidence do continue
+    let args := ci.type.getAppArgs
+    let names := mkApp2 (mkConst ``GRuleRegistry.nameRulesB) args[0]! args[1]!
+    unless ← unsafe evalExpr Bool (mkConst ``Bool) names do
+      failed := failed.push c
+  unless failed.isEmpty do
+    throwError "these registries lack `pub` or `gen_fresh`: {failed}"
 
 /-! ## The reductions read the record -/
 

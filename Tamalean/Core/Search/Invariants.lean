@@ -4,6 +4,7 @@ import Tamalean.Core.Search.Invariant.ChainsAtKD
 import Tamalean.Core.Search.Invariant.DecidedFormulas
 import Tamalean.Core.Search.Invariant.BindersOccur
 import Tamalean.Core.Search.Invariant.NoFactInState
+import Tamalean.Core.Search.Invariant.KULogged
 import Tamalean.Core.Search.FormulaMoves
 
 /-!
@@ -82,13 +83,13 @@ holds at every context the checker reaches from a seed of the scope (`Reached.in
 every leaf of a source table of the scope (`TableScope.invariant`).  Each field gives its meaning,
 its category, the pieces with an obligation (the frame rule keeps the others), and what it rests
 on beyond a carrier that is structural, without a table of variants and without a group
-(`ModelScope.theory`).  The edges, the actions and the facts recorded loosely are stated over
-every solution of the equations (`Unifies`), and not after the context's definitions, which
-change as the context grows: at a leaf that passes the check's condition on equations they give
-that edges join and actions are observed after the definitions, as the construction reads the
-leaf (`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`), and
-that a fact recorded loosely is one of its node's instance
-(`SolvedForm.looseOfStep_of_looseTied`). -/
+(`ModelScope.theory`).  The edges, the actions, the loggings of the `KU` premises and the facts
+recorded loosely are stated over every solution of the equations (`Unifies`), and not after the
+context's definitions, which change as the context grows: at a leaf that passes the check's
+condition on equations they give that edges join and actions are observed after the definitions,
+as the construction reads the leaf (`SolvedForm.edgesJoin_of_edgesUnified`,
+`SolvedForm.actionsObserved_of_actionsUnified`), and that a fact recorded loosely is one of its
+node's instance (`SolvedForm.looseOfStep_of_looseTied`). -/
 structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   /-- **The shape tests**: every pattern, fact, action and rule of the context passes the tests of
   the scope (`ShapeTest.scope`).  It applies no destructor, so its patterns are normal forms over
@@ -126,6 +127,18 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   /-- **Edges joined**: every edge joins a conclusion and a premise that every solution of the
   context's equations makes one.  Edges; one invariant with the actions above. -/
   edgesUnified : EdgesUnified ctx
+  /-- **`KU` premises logged before their node**: for every `KU` premise of a node, the context
+  observes, at a slot ordered before the node's (by an ordering, an edge or a chain), an action
+  that every solution of the context's equations makes one with the premise's `KU`
+  (`KUPremisesLogged`), so that the trace read off a leaf supplies the premise from the step at
+  that slot.  Nodes; a step and a recorded step, which log their node's `KU` premises and those of
+  the `isend` exploiting an `In` premise (`exploitAt`), a `coerce`, which has none, and a case of
+  the table (`kuLogged_keeps`); a rewriting where the shape tests hold (`kuLogged_rewrites`).
+  Rests on the registry's evidence saying that every rule concluding `KU p` logs it
+  (`RegistryEvidence.kuLogged`, which the search's evidence decides by
+  `GRuleRegistry.kuLoggedB`: `ModelScope.kuLogged`), and so on a source table's evidence
+  (`TableScope.checked`). -/
+  kuPremisesLogged : KUPremisesLogged ctx
   /-- **No normal-form condition**.  Normal forms; a case of the table (`noNormalForm_keeps`).
   Rests on a carrier without a table of variants (`ModelScope.theory`). -/
   noNormalForm : NoNormalFormCondition ctx
@@ -191,45 +204,47 @@ records that keep their own proofs, the shape tests first, with the formulas dec
 statements that no step lies between two slots, which is `decidedFormulas` and `noAdjacency`. -/
 def conjunction (registry : GRuleRegistry Sig) : LocalInv Sig :=
   (shapeInv ShapeTest.scope).and <| (nodesOfRegistryInv registry).and <| takersCoverInv.and <|
-    sidesRecordedInv.and <| unifiedInv.and <| noNormalFormInv.and <| chainStartsInv.and <|
-    chainsAtKDInv.and <| guardedInv.and <| (decidedInv registry.theory false).and <|
-    bindersInv.and noFactInStateInv
+    sidesRecordedInv.and <| unifiedInv.and <| kuLoggedInv.and <| noNormalFormInv.and <|
+    chainStartsInv.and <| chainsAtKDInv.and <| guardedInv.and <|
+    (decidedInv registry.theory false).and <| bindersInv.and noFactInStateInv
 
 theorem holds_conjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} :
     (conjunction registry).Holds ctx ↔ Passes ShapeTest.scope ctx ∧
       NodesOfRegistry registry ctx ∧ TakersCover ctx ∧ SelfSided ctx ∧ UnifiedIn ctx ctx ∧
-      NoNormalFormCondition ctx ∧ ChainStarts ctx ∧ ChainsAtKD ctx ∧ GuardedIn ctx ∧
-      DecidedIn registry.theory false ctx ∧ BindersIn ctx ∧ NoFactInState ctx := by
+      KUPremisesLogged ctx ∧ NoNormalFormCondition ctx ∧ ChainStarts ctx ∧ ChainsAtKD ctx ∧
+      GuardedIn ctx ∧ DecidedIn registry.theory false ctx ∧ BindersIn ctx ∧ NoFactInState ctx := by
   simp only [conjunction, LocalInv.holds_and, holds_nodesOfRegistryInv, holds_takersCoverInv,
-    holds_sidesRecordedInv, holds_unifiedInv, holds_noNormalFormInv, holds_chainStartsInv,
-    holds_chainsAtKDInv, holds_guardedInv, holds_decidedInv, holds_bindersInv,
+    holds_sidesRecordedInv, holds_unifiedInv, holds_kuLoggedInv, holds_noNormalFormInv,
+    holds_chainStartsInv, holds_chainsAtKDInv, holds_guardedInv, holds_decidedInv, holds_bindersInv,
     holds_noFactInStateInv]
   exact Iff.rfl
 
 theorem toConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} (h : Invariant registry ctx) :
     (conjunction registry).Holds ctx :=
   holds_conjunction.mpr ⟨h.shape, h.nodesOfRegistry, h.takersCover, h.sidesRecorded,
-    ⟨h.edgesUnified, h.actionsUnified⟩, h.noNormalForm, h.chainStarts, h.chainsAtKD,
-    guardedIn_iff.mpr h.guardedUniversals, decidedIn_false_of_adjEdges h.decidedFormulas
-      h.noAdjacency, h.bindersOccur, h.noFactInState⟩
+    ⟨h.edgesUnified, h.actionsUnified⟩, h.kuPremisesLogged, h.noNormalForm, h.chainStarts,
+    h.chainsAtKD, guardedIn_iff.mpr h.guardedUniversals,
+    decidedIn_false_of_adjEdges h.decidedFormulas h.noAdjacency, h.bindersOccur, h.noFactInState⟩
 
 theorem ofConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (h : (conjunction registry).Holds ctx) (hr : NoRule ctx) (ht : LooseTied ctx) :
     Invariant registry ctx :=
-  have ⟨hs, hn, hc, hsr, hu, hnf, hcs, hck, hg, hd, hb, hfs⟩ := holds_conjunction.mp h
+  have ⟨hs, hn, hc, hsr, hu, hku, hnf, hcs, hck, hg, hd, hb, hfs⟩ := holds_conjunction.mp h
   { shape := hs, nodesOfRegistry := hn, takersCover := hc, sidesRecorded := hsr,
-    actionsUnified := hu.2, edgesUnified := hu.1, noNormalForm := hnf, chainStarts := hcs,
+    actionsUnified := hu.2, edgesUnified := hu.1, kuPremisesLogged := hku, noNormalForm := hnf,
+    chainStarts := hcs,
     chainsAtKD := hck, guardedUniversals := guardedIn_iff.mp hg, decidedFormulas := hd.weaken,
     noAdjacency := adjEdges_eq_nil_of_decided hd, bindersOccur := hb, noFactInState := hfs,
     noRule := hr, looseTied := ht }
 
 /-- **Every piece keeps the conjunction**: each conjunct's obligations, on a registry whose rules
 pass the shape tests, with the attacker's rules, and whose side conditions are sort conditions on
-variables, with a source table whose leaves keep it. -/
-theorem keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+variables, with evidence that every rule concluding a `KU` logs it, and with a source table whose
+leaves keep it. -/
+theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     {table : List (SourceEntry Sig)} (hrules : RulesPass ShapeTest.scope registry)
     (ha : AttackerRulesIn registry) (hsv : registry.sidesOnVariablesB = true)
-    (ht : (conjunction registry).OnTable table) :
+    (hku : E.kuLogged = true) (ht : (conjunction registry).OnTable table) :
     ∀ p : Piece Sig, p.Keeps registry table (conjunction registry) := fun p =>
   have h₁ := ht.right
   have h₂ := h₁.right.right
@@ -242,12 +257,14 @@ theorem keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     Piece.Keeps.and (takersCover_keeps registry table p) <|
     Piece.Keeps.and (sidesRecorded_keeps registry hsv h₂.left p) <|
     Piece.Keeps.and (unified_keeps registry h₂.right.left p) <|
-    Piece.Keeps.and (noNormalForm_keeps registry h₃.left p) <|
-    Piece.Keeps.and (chainStarts_keeps registry h₃.right.left p) <|
-    Piece.Keeps.and (chainsAtKD_keeps registry h₄.left p) <|
-    Piece.Keeps.and (guarded_keeps registry h₄.right.left p) <|
-    Piece.Keeps.and (decided_keeps registry h₅.left p) <|
-    Piece.Keeps.and (binders_keeps registry h₆.left p) (noFactInState_keeps registry h₆.right p)
+    Piece.Keeps.and (kuLogged_keeps registry hku h₃.left p) <|
+    Piece.Keeps.and (noNormalForm_keeps registry h₃.right.left p) <|
+    Piece.Keeps.and (chainStarts_keeps registry h₄.left p) <|
+    Piece.Keeps.and (chainsAtKD_keeps registry h₄.right.left p) <|
+    Piece.Keeps.and (guarded_keeps registry h₅.left p) <|
+    Piece.Keeps.and (decided_keeps registry h₆.left p) <|
+    Piece.Keeps.and (binders_keeps registry h₆.right.left p)
+      (noFactInState_keeps registry h₆.right.right p)
 
 /-- **Both rewrites keep the conjunction**, over a structural carrier: the shape tests by
 themselves, the invariants of the graph for free, and the others where the shape tests hold. -/
@@ -259,6 +276,7 @@ theorem rewrites (registry : GRuleRegistry Sig)
     (takersCover_rewrites registry).rewritesWhere.and <|
     (sidesRecorded_rewrites registry).rewritesWhere.and <|
     (unified_rewrites registry hT).and <|
+    (kuLogged_rewrites registry hT).and <|
     (noNormalForm_rewrites registry).rewritesWhere.and <|
     (LocalInv.Rewrites.of_shape chainStartsInv_keptByShape rfl).rewritesWhere.and <|
     (LocalInv.Rewrites.of_shape chainsAtKDInv_keptByShape rfl).rewritesWhere.and <|
@@ -290,6 +308,7 @@ theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   sidesRecorded := selfSided_of_formulasAndSortsB hf
   actionsUnified := (unifiedIn_of_formulasAndSortsB hf).2
   edgesUnified := (unifiedIn_of_formulasAndSortsB hf).1
+  kuPremisesLogged := kuPremisesLogged_of_formulasAndSortsB hf
   noNormalForm := noNormalForm_of_formulasAndSortsB hf
   chainStarts := chainStarts_of_formulasAndSortsB hf
   chainsAtKD := chainsAtKD_of_formulasAndSortsB hf
@@ -308,19 +327,19 @@ source table whose leaves keep it: one run of the generic theorem on the conjunc
 (`Reached.holds`), and the two invariants of the loose records beside it, which read the shape
 tests of every context the run reaches.  Over a structural carrier without a table of variants and
 without a group, on a registry whose rules pass the shape tests of the scope, with the attacker's
-rules, and whose side conditions are sort conditions on variables, where the data's graph sources
-are the table's entries. -/
-theorem Reached.invariantOn {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+rules, and whose side conditions are sort conditions on variables, with evidence that every rule
+concluding a `KU` logs it, where the data's graph sources are the table's entries. -/
+theorem Reached.invariantOn {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (hrules : RulesPass ShapeTest.scope registry)
     (ha : registry.attackerRulesB = true) (hsv : registry.sidesOnVariablesB = true)
-    (hD : GraphTable D table) (ht : Invariant.OnTable registry table)
+    (hku : E.kuLogged = true) (hD : GraphTable D table) (ht : Invariant.OnTable registry table)
     (hseed : Invariant registry ctx₀) (h : Reached registry D ctx₀ ctx) :
     Invariant registry ctx :=
   have hall : ∀ ctx, Reached registry D ctx₀ ctx → (Invariant.conjunction registry).Holds ctx :=
     fun _ hc => hc.holds hv hg hD
-      (Invariant.keeps registry hrules (.of_attackerRulesB ha) hsv
+      (Invariant.keeps registry hrules (.of_attackerRulesB ha) hsv hku
         fun e he => ⟨(ht e he).1, fun leaf hl => ((ht e he).2 leaf hl).toConjunction⟩)
       (Invariant.rewrites registry hT) hseed.toConjunction
   .ofConjunction (hall _ h)
