@@ -19,8 +19,8 @@ the conclusion's own pattern where the recorded ones would mislead it (`OrderMis
 Where none is pending, a leaf that orders a `KU` of a message variable before a step it
 records concluding the variable's `KD`, or with it, is closed: its orderings have a cycle
 (`cyclicOrder_of_kuBeforeKD`), which the leaf test finds (`cyclicOrder_of_cycle`).  This is
-Tamarin's forbidden chain from a message variable, the part of the solved check's failure
-`kdOfVariable` that is proved.
+Tamarin's forbidden chain from a message variable, the cycle the walk of the solved check's
+failure `kdOfVariable` ends in (`VariableWalk.lean`).
 -/
 
 namespace Tamalean.Core.Refutation.Search

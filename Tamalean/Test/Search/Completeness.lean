@@ -1599,10 +1599,6 @@ lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/
 
 /-- info: (1, 1) -/
 #guard_msgs in
-#eval markedFields ``NormalFormMoves
-
-/-- info: (1, 1) -/
-#guard_msgs in
 #eval markedFields ``TraceMoves
 
 /-! ## The central list of invariants -/
