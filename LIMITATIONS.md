@@ -2601,7 +2601,16 @@ are just outside the statements. The search skips such moves (`acceptedMoves`,
 saturation's bindings and a rewriting's target, so the filter drops nothing they
 propose), which no lemma of the tests and examples proposes. The invariant is what the
 solved check rests on: the check does not test what it gives. Each conjunct is
-proved by induction over `Reached`, one lemma per checker, from the scope.
+proved by induction over `Reached`, from the scope. Most conjuncts are proved with
+one lemma per checker. The two on chains (`Reached.chainStarts`, `Reached.chainsAtKD`)
+rest on a framework instead: every case of every reduction is described once as
+pieces in front of its context, each with the data the checker built it from
+(`Core/Search/Invariant/Decompositions.lean`), so that an invariant gives one
+obligation per kind of piece that writes a kind of constraint it constrains, and
+every other piece keeps it for free (`Reached.holds`,
+`Core/Search/Invariant/Pieces.lean`); the substitution of a definition and the
+rewriting of a term, which rewrite the whole context, keep every invariant that
+reads only the context's graph.
 Proved, in `Core/Search/Invariant/`: no step is recorded loosely, outside a node
 (`Reached.noRule`); no pattern applies a destructor (`Reached.noDestructor`);
 no normal-form condition, where the carrier has no table of variants

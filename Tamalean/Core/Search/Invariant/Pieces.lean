@@ -1,0 +1,779 @@
+import Tamalean.Core.Search.ReachedSound
+
+/-!
+# The invariants of the contexts the checker reaches, piece by piece
+
+Every invariant of the contexts the checker reaches (`Reached`) says that each constraint of a
+context is good in it, where goodness only grows with the context, and constrains only some kinds
+of constraints (`LocalInv`).  Every case of a reduction in the scope is a few **pieces** in front
+of the context (`Piece`): a part of a formula, equations, time atoms, a step of a rule with its
+premises exploited, an edge, a chain, a case of the source table, and a few more.  Each piece is
+its construction data, the arguments of the function the checker builds it with (`Piece.denote`),
+and what the checker read them off (`Piece.Fits`): the formula of the context it is a part of, the
+premise or action a rule's pattern was unified with, the chain it continues.  The two reductions
+that rewrite the whole context are the exception (`Rewritten`).
+
+So an invariant is kept by every reduction once it is kept by every piece (`Piece.Keeps`) and by
+the two rewrites (`LocalInv.Rewrites`): `ReductionCase.holds`, and `Reached.holds` in
+`Decompositions.lean`, which also has the lemma per reduction that each of its cases is so (the
+reduction's decomposition).  A piece that writes no constraint of the kinds an invariant
+constrains keeps it for free (`Piece.keeps_of_framed`, the frame rule): the kinds are the
+categories (`Category`), and a piece writes the categories `Piece.cats` lists
+(`Piece.cats_spec`).  An invariant that reads only the graph of a context, its nodes' slots and
+rules, its edges and chains, is kept by both rewrites for free too (`LocalInv.Rewrites.of_shape`).
+-/
+
+namespace Tamalean.Core.Refutation.Search
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+
+variable {Sig : GProtocolSignature}
+
+/-! ## Categories -/
+
+/-- **A kind of constraint**: equations, negated or not; actions, observed or negated; orderings
+and equalities of time points; every other formula; sort conditions; nodes; edges; chains; the
+loose records of a step (a rule, a premise, a conclusion or a fact in the state); and normal-form
+conditions.  Atoms are apart from the other formulas: no binder and no universal is an atom. -/
+inductive Category where
+  | equation | action | time | formula | sort | node | edge | chain | loose | normal
+  deriving DecidableEq, Repr
+
+/-- Every category. -/
+def Category.all : List Category :=
+  [.equation, .action, .time, .formula, .sort, .node, .edge, .chain, .loose, .normal]
+
+theorem Category.mem_all (k : Category) : k ∈ Category.all := by
+  cases k <;> simp [Category.all]
+
+/-- The category of a constraint. -/
+def _root_.Tamalean.Core.Refutation.Checker.Constraint.cat : Constraint Sig → Category
+  | .formula (.atom _ (.mEq _ _)) => .equation
+  | .formula (.atom _ (.action _ _)) => .action
+  | .formula (.atom _ (.tLt _ _)) | .formula (.atom _ (.tEq _ _)) => .time
+  | .formula _ => .formula
+  | .termCondition _ => .sort
+  | .node _ _ => .node
+  | .edge _ _ _ _ => .edge
+  | .chain _ _ _ _ => .chain
+  | .frPremise _ _ | .factInState _ _ | .premiseAt _ _ | .ruleAt _ _ | .conclusionAt _ _ => .loose
+  | .irreducible _ | .irreducibleAC _ => .normal
+
+theorem cat_formula (φ : NNFFormula Sig) :
+    (Constraint.formula φ).cat = .equation ∨ (Constraint.formula φ).cat = .action ∨
+      (Constraint.formula φ).cat = .time ∨ (Constraint.formula φ).cat = .formula := by
+  cases φ with
+  | atom b a => cases a <;> simp [Constraint.cat]
+  | _ => simp [Constraint.cat]
+
+theorem cat_atom (b : Bool) (a : FormulaAtom Sig) :
+    (Constraint.formula (.atom b a)).cat = .equation ∨
+      (Constraint.formula (.atom b a)).cat = .action ∨
+      (Constraint.formula (.atom b a)).cat = .time := by
+  cases a <;> simp [Constraint.cat]
+
+/-- A formula is an equation, an action, a time atom or another formula. -/
+theorem formula_cats (φ : NNFFormula Sig) (k : Category) (hk : (Constraint.formula φ).cat = k) :
+    (k == .equation || k == .action || k == .time || k == .formula) = true := by
+  subst hk
+  rcases cat_formula φ with h | h | h | h <;> simp [h]
+
+/-! ## An invariant -/
+
+/-- **An invariant of the contexts the checker reaches**: every constraint of a context is good in
+the context (`Holds`).  Goodness only grows with the context, and a constraint outside the
+categories the invariant constrains is good. -/
+structure LocalInv (Sig : GProtocolSignature) where
+  /-- The constraint is good in the context. -/
+  Good : Ctx Sig → Constraint Sig → Prop
+  /-- Goodness only grows with the context. -/
+  mono : ∀ {C C' : Ctx Sig} {c : Constraint Sig}, Good C c → C ⊆ C' → Good C' c
+  /-- The categories the invariant constrains. -/
+  cats : Category → Bool
+  /-- A constraint of another category is good. -/
+  off : ∀ {C : Ctx Sig} {c : Constraint Sig}, cats c.cat = false → Good C c
+
+/-- **The invariant holds of the context**: each of its constraints is good in it. -/
+def LocalInv.Holds (I : LocalInv Sig) (ctx : Ctx Sig) : Prop := ∀ c ∈ ctx, I.Good ctx c
+
+/-- **Constraints that are good in the context with them keep the invariant.** -/
+theorem LocalInv.holds_append (I : LocalInv Sig) {X ctx : Ctx Sig} (h : I.Holds ctx)
+    (hX : ∀ d ∈ X, I.Good (X ++ ctx) d) : I.Holds (X ++ ctx) := fun c hc => by
+  rcases List.mem_append.mp hc with hc | hc
+  · exact hX c hc
+  · exact I.mono (h c hc) fun _ hd => List.mem_append_right _ hd
+
+/-- **The conjunction of two invariants**: both goodnesses, in the categories of either. -/
+def LocalInv.and (I J : LocalInv Sig) : LocalInv Sig where
+  Good C c := I.Good C c ∧ J.Good C c
+  mono h hC := ⟨I.mono h.1 hC, J.mono h.2 hC⟩
+  cats k := I.cats k || J.cats k
+  off h := by
+    simp only [Bool.or_eq_false_iff] at h
+    exact ⟨I.off h.1, J.off h.2⟩
+
+theorem LocalInv.holds_and {I J : LocalInv Sig} {ctx : Ctx Sig} :
+    (I.and J).Holds ctx ↔ I.Holds ctx ∧ J.Holds ctx :=
+  ⟨fun h => ⟨fun c hc => (h c hc).1, fun c hc => (h c hc).2⟩,
+    fun h c hc => ⟨h.1 c hc, h.2 c hc⟩⟩
+
+/-! ## Pieces -/
+
+/-- **`ψ` is a conjunct or a disjunct of `φ`.** -/
+inductive PartOf : NNFFormula Sig → NNFFormula Sig → Prop
+  | andL {a b : NNFFormula Sig} : PartOf a (.and a b)
+  | andR {a b : NNFFormula Sig} : PartOf b (.and a b)
+  | orL {a b : NNFFormula Sig} : PartOf a (.or a b)
+  | orR {a b : NNFFormula Sig} : PartOf b (.or a b)
+
+/-- **The pieces a case is built of**, each as the data the checker builds it from. -/
+inductive Piece (Sig : GProtocolSignature) where
+  /-- The conjunct or disjunct `ψ` of the context's formula `φ`. -/
+  | part (φ ψ : NNFFormula Sig)
+  /-- The body of the context's `∃#bound. body`, with `#bound` renamed to the new slot `#p`
+  (`openExistsGeneral`). -/
+  | openSlot (bound : TimeMetaId) (body : NNFFormula Sig) (p : TimeMetaId)
+  /-- The atom `a` of sign `b` of the conjunction `body` of the context's `∃#bound. body`, with
+  `#bound` renamed to the new slot `#p` (`conjSignedAtoms`). -/
+  | openAtom (bound : TimeMetaId) (body : NNFFormula Sig) (p : TimeMetaId) (b : Bool)
+      (a : FormulaAtom Sig)
+  /-- The body of the context's `∃x:s. body`, with `x` renamed to the new `?k`, and the sort of
+  `?k` (`sortConditions`). -/
+  | openMsg (s : VarSort) (x : TermMetaId) (body : NNFFormula Sig) (k : TermMetaId)
+  /-- The residual `ψ` of the context's formula `φ` instantiated at the plan's bindings `σ` and
+  `ρ` (`instantiateE`). -/
+  | inst (φ : NNFFormula Sig) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId))
+      (ψ : NNFFormula Sig)
+  /-- The equations of the pairs `E`, or with `b = false` their negations. -/
+  | eqs (b : Bool) (E : List (Sig.GTermPattern × Sig.GTermPattern))
+  /-- `#i` before `#j`. -/
+  | before (i j : TimeMetaId)
+  /-- `#i` and `#j` are one time point (`Constraint.eqIdx`). -/
+  | same (i j : TimeMetaId)
+  /-- The context's action `A` at `#p`, with `src` rewritten into `dst`. -/
+  | rewritten (A : GActionPattern Sig) (src dst : Sig.GTermPattern) (p : TimeMetaId)
+  /-- `KU t` logged at the new slot `#p`, before `#j`. -/
+  | logged (t : Sig.GTermPattern) (p j : TimeMetaId)
+  /-- A step of the rule `lr` at `#p` for a goal: the node of the instance the unification `u` of
+  one of the rule's patterns with the goal gives, renamed above `off`, with its side conditions and
+  actions, the equations the unification kept (`unifiedRuleBody`), and its premises exploited at
+  slots from `base` (`withExploit`). -/
+  | step (lr : GLawfulProtocolRule Sig) (u : Unified Sig) (off : Nat) (p : TimeMetaId) (base : Nat)
+  /-- A step of the rule `lr` at `#d`, recorded with its conclusions (`stepRecord`), at the
+  instance the unification `u` gives, renamed above `off`, its premises exploited at slots from
+  `base`, and the equations the unification kept. -/
+  | recorded (lr : GLawfulProtocolRule Sig) (u : Unified Sig) (off : Nat) (d : TimeMetaId)
+      (base : Nat)
+  /-- A step of `coerce` at `#j` that turns the `KD` of `t` into its `KU` (`coerceAtSlot`). -/
+  | coerce (t : Sig.GTermPattern) (j : TimeMetaId)
+  /-- The edge from conclusion `k` of `#s` to premise `l` of `#t`. -/
+  | edge (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
+  /-- The chain from the conclusion of `#d` to premise `l` of `#t`. -/
+  | chain (d t : TimeMetaId) (l : Nat)
+  /-- The copy `c` of a constraint `c₀` of the context's expansion with metavariables replaced
+  (`copyWith`, `copyAssigned`). -/
+  | copy (c₀ c : Constraint Sig)
+  /-- The case `leaf` of the source table's entry `e` at the use `u`, renamed above the supply
+  `next`, without the goal's constraints (`SourceEntry.caseAt`). -/
+  | imported (e : SourceEntry Sig) (next : Supply) (u : EntryUse Sig) (leaf : Ctx Sig)
+
+/-- **The constraints of a piece**, as the checker builds them from its data. -/
+def Piece.denote (registry : GRuleRegistry Sig) [RegistryEvidence registry] :
+    Piece Sig → Ctx Sig
+  | .part _ ψ => [.formula ψ]
+  | .openSlot bound body p =>
+      [.formula (body.subst (fun y => .metaVar y) fun j => if j = bound then p else j)]
+  | .openAtom bound _ p b a => [.formula (.atom b (a.renameSlot bound p))]
+  | .openMsg s x body k => .formula (body.subst (openMsgSubst x k) id) :: sortConditions s k
+  | .inst _ _ _ ψ => [.formula ψ]
+  | .eqs b E => E.map fun e => .formula (.atom b (.mEq e.1 e.2))
+  | .before i j => [Constraint.ltIdx i j]
+  | .same i j => [Constraint.eqIdx i j]
+  | .rewritten A src dst p => [Constraint.observed (A.replaceP src dst) p]
+  | .logged t p j => [Constraint.observed (.KU t) p, Constraint.ltIdx p j]
+  | .step lr u off p base => withExploit registry (unifiedRuleBody lr u off p) base
+  | .recorded lr u off d base =>
+      withExploit registry (stepRecord lr (u.1.toSubstOffset off) d) base ++ u.equations off
+  | .coerce t j => [.node j (Node.ofSubst (AttackerRules.coerce Sig) fun _ => t)]
+  | .edge s k t l => [.edge s k t l]
+  | .chain d t l => [.chain d 0 t l]
+  | .copy _ c => [c]
+  | .imported e next u leaf =>
+      (leaf.map (e.renameAt next u)).filter fun c => !(e.goal.map (e.renameAt next u)).contains c
+
+/-- **The categories a piece writes** (`Piece.cats_spec`). -/
+def Piece.cats : Piece Sig → Category → Bool
+  | .part _ _, k | .openSlot _ _ _, k | .inst _ _ _ _, k =>
+      k == .equation || k == .action || k == .time || k == .formula
+  | .openAtom _ _ _ _ _, k => k == .equation || k == .action || k == .time
+  | .openMsg _ _ _ _, k => k == .equation || k == .action || k == .time || k == .formula ||
+      k == .sort
+  | .eqs _ _, k => k == .equation
+  | .before _ _, k | .same _ _, k => k == .time
+  | .rewritten _ _ _ _, k => k == .action
+  | .logged _ _ _, k => k == .action || k == .time
+  | .step _ _ _ _ _, k => k == .node || k == .sort || k == .action || k == .time ||
+      k == .equation || k == .edge
+  | .recorded _ _ _ _ _, k => k == .node || k == .loose || k == .sort || k == .action ||
+      k == .time || k == .equation || k == .edge
+  | .coerce _ _, k => k == .node
+  | .edge _ _ _ _, k => k == .edge
+  | .chain _ _ _, k => k == .chain
+  | .copy _ _, k => k == .loose
+  | .imported _ _ _ _, _ => true
+
+/-! ## What the checker read a piece's data off -/
+
+/-- The pattern `t` after the definitions of the context `ctx` (`ctxDefs`), as the checker reads
+patterns that it compares or decomposes. -/
+def afterDefs (T : GTheory Sig) (ctx : Ctx Sig) (t : Sig.GTermPattern) : Sig.GTermPattern :=
+  resolveN (ctxDefs T ctx) ((ctxDefs T ctx).length + 1) t
+
+/-- **The context logs `KU w` at `#j`**: as it is, or after the definitions of the context's
+expansion, as the eager splitting and the ordering of a `KD` before a `KU` read it. -/
+def KULoggedAt (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (w : Sig.GTermPattern)
+    (j : TimeMetaId) : Prop :=
+  Constraint.observed (.KU w) j ∈ ctx.expand ∨
+    logsKUAfter (afterDefs registry.theory ctx.expand) ctx.expand
+      (afterDefs registry.theory ctx.expand w) j = true
+
+/-- **Where the pairs of equations come from**, in the context `ctx`. -/
+inductive EqsFrom (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+    Bool → List (Sig.GTermPattern × Sig.GTermPattern) → Prop
+  /-- The arguments of the two sides of the context's equation `l = r`, two applications of one
+  symbol as they are or after the context's definitions (`decomposeTermEq`). -/
+  | args {l r : Sig.GTermPattern} {f : Sig.FunSym} {as bs : List Sig.GTermPattern} :
+      (Constraint.eqTerm l r ∈ ctx ∨ Constraint.eqTerm r l ∈ ctx) →
+      (l = .func f as ∧ r = .func f bs ∨
+        afterDefs registry.theory ctx l = .func f as ∧
+          afterDefs registry.theory ctx r = .func f bs) →
+      EqsFrom registry ctx true (as.zip bs)
+  /-- The context's equation `l = r` after its definitions (`decomposeResolved`). -/
+  | resolved {l r : Sig.GTermPattern} :
+      (Constraint.eqTerm l r ∈ ctx ∨ Constraint.eqTerm r l ∈ ctx) →
+      EqsFrom registry ctx true
+        [(afterDefs registry.theory ctx l, afterDefs registry.theory ctx r)]
+  /-- Pairs of metavariables (`splitEq`, `splitAtoms`). -/
+  | names {b : Bool} {E : List (Sig.GTermPattern × Sig.GTermPattern)} :
+      (∀ e ∈ E, (∃ x, e.1 = .metaVar x) ∧ ∃ y, e.2 = .metaVar y) → EqsFrom registry ctx b E
+  /-- The parameters of the pairs of nodes the context records at `#s` and `#t` (`nodeEq`). -/
+  | params {s t : TimeMetaId} :
+      EqsFrom registry ctx true
+        ((nodePairs ctx s t).flatMap fun p => p.1.paramEquations p.2).eraseDups
+  /-- The arguments of an action `a` of the first node at `#s` and of the action `A` the context
+  observes there, those that differ (`solveAction` at a node). -/
+  | actions {s : TimeMetaId} {n : Node Sig} {a A : GActionPattern Sig}
+      {E : List (Sig.GTermPattern × Sig.GTermPattern)} :
+      (nodesAt ctx s).head? = some n → a ∈ n.actions → Constraint.observed A s ∈ ctx.expand →
+      actionArgEquations a A = some E → EqsFrom registry ctx true (E.filter fun e => e.1 != e.2)
+  /-- The parts of the `KD` conclusion `a` at the start and the `KD` premise `w` at the end of
+  the context's chain after its definitions (`unifyParts`), where the chain ends. -/
+  | ends {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat} {a w : Sig.GTermPattern}
+      {E : List (Sig.GTermPattern × Sig.GTermPattern)} :
+      Constraint.chain s k t l ∈ ctx →
+      ((nodesAt ctx s).head?).bind (·.conclusion? k) = some (.KD a) →
+      ((nodesAt ctx t).head?).bind (·.premise? l) = some (.KD w) →
+      unifyParts registry.theory (afterDefs registry.theory ctx a)
+        (afterDefs registry.theory ctx w) = some E →
+      EqsFrom registry ctx true E
+  /-- The arguments of two patterns the context says are normal forms, applications of one
+  symbol (`irreducibleEq`). -/
+  | irreducible {f : Sig.FunSym} {as bs : List Sig.GTermPattern} :
+      Constraint.irreducible (.func f as) ∈ ctx → Constraint.irreducible (.func f bs) ∈ ctx →
+      EqsFrom registry ctx true (as.zip bs)
+
+/-- **The goal a step of a rule is for**, in the context `ctx` with the supply `next`: premise `l`
+of the first node at `#t`, which conclusion `k` of the rule is unified with, at the new slot
+`#p` (`solvePremise`); or the action `A` the context observes at `#p`, a slot without a node,
+which an action of the rule is unified with (`solveAction`). -/
+inductive StepGoal (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+    (lr : GLawfulProtocolRule Sig) (u : Unified Sig) (off : Nat) (p : TimeMetaId) (base : Nat) :
+    Prop
+  | premise {t : TimeMetaId} {l k : Nat} {n : Node Sig} {P fp : GFactPattern Sig} :
+      (nodesAt ctx t).head? = some n → n.premise? l = some P → lr.rule.conclusions[k]? = some fp →
+      unifyFact registry.theory (sortedParams lr) fp P = some u →
+      off = max (metaCeil P.metas) next.term → p = ⟨next.slot⟩ → base = next.slot + 1 →
+      StepGoal registry next ctx lr u off p base
+  | action {A ap : GActionPattern Sig} :
+      Constraint.observed A p ∈ ctx.expand → (nodesAt ctx p).head? = none →
+      ap ∈ lr.rule.actions → unifyAction registry.theory (sortedParams lr) ap A = some u →
+      off = max (metaCeil A.metas) next.term → base = next.slot →
+      StepGoal registry next ctx lr u off p base
+
+/-- **Where an edge comes from**, in the context `ctx`, as part of the case `C`. -/
+inductive EdgeFrom (registry : GRuleRegistry Sig) (ctx C : Ctx Sig) :
+    TimeMetaId → Nat → TimeMetaId → Nat → Prop
+  /-- Conclusion `k` of the new step of `lr` at `#p` provides premise `l` of the first node at
+  `#t`, by the unification `u` of the two facts; the step and the unification's equations are in
+  the case (`solvePremise`). -/
+  | provides {lr : GLawfulProtocolRule Sig} {u : Unified Sig} {off : Nat} {p t : TimeMetaId}
+      {k l : Nat} {n : Node Sig} {P fp : GFactPattern Sig} :
+      (nodesAt ctx t).head? = some n → n.premise? l = some P → lr.rule.conclusions[k]? = some fp →
+      unifyFact registry.theory (sortedParams lr) fp P = some u →
+      Constraint.node p (Node.ofSubst lr (u.1.toSubstOffset off)) ∈ C → u.equations off ⊆ C →
+      EdgeFrom registry ctx C p k t l
+  /-- The context's chain from conclusion `k` of `#s` to premise `l` of `#t` ends there; the
+  equations between the parts of its two `KD`s are in the case (`chainStep`). -/
+  | ends {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat} {a w : Sig.GTermPattern}
+      {E : List (Sig.GTermPattern × Sig.GTermPattern)} :
+      Constraint.chain s k t l ∈ ctx →
+      ((nodesAt ctx s).head?).bind (·.conclusion? k) = some (.KD a) →
+      ((nodesAt ctx t).head?).bind (·.premise? l) = some (.KD w) →
+      unifyParts registry.theory (afterDefs registry.theory ctx a)
+        (afterDefs registry.theory ctx w) = some E →
+      E.map (fun e => Constraint.eqTerm e.1 e.2) ⊆ C →
+      EdgeFrom registry ctx C s k t l
+  /-- The context's chain from conclusion `k` of `#s` goes on into the `KD` premise `kd` of the
+  new step of the deconstruction rule `lr` at `#d`, by the unification `u` of that premise with
+  the chain's `KD` after the context's definitions; the step and the unification's equations are
+  in the case (`chainStep`). -/
+  | unfolds {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat} {a : Sig.GTermPattern}
+      {lr : GLawfulProtocolRule Sig} {u : Unified Sig} {off : Nat} {d : TimeMetaId} {kd : Nat}
+      {carrier : Sig.GTermPattern} :
+      Constraint.chain s k t l ∈ ctx →
+      ((nodesAt ctx s).head?).bind (·.conclusion? k) = some (.KD a) →
+      lr.rule.premises[kd]? = some (.KD carrier) →
+      unifyTerm registry.theory (sortedParams lr) carrier (afterDefs registry.theory ctx a)
+        ([], []) = some u →
+      Constraint.node d (Node.ofSubst lr (u.1.toSubstOffset off)) ∈ C →
+      u.equations off ⊆ C →
+      EdgeFrom registry ctx C s k d kd
+
+/-- **What the checker read a piece's data off**, in the context `ctx` with the supply `next` and
+the source table `table`, as a piece of the case `C`. -/
+def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (table : List (SourceEntry Sig)) (next : Supply) (ctx C : Ctx Sig) : Piece Sig → Prop
+  | .part φ ψ => Constraint.formula φ ∈ ctx ∧ PartOf ψ φ
+  | .openSlot bound body p => Constraint.formula (.exT bound body) ∈ ctx ∧ p = ⟨next.slot⟩ ∧
+      body.captureFree (fun y => .metaVar y) (fun j => if j = bound then p else j) = true
+  | .openAtom bound body p b a => Constraint.formula (.exT bound body) ∈ ctx ∧
+      p = ⟨next.slot⟩ ∧ (b, a) ∈ (conjSignedAtoms body).getD []
+  | .openMsg s x body k => Constraint.formula (.exM s x body) ∈ ctx ∧ k = ⟨next.term⟩ ∧
+      body.captureFree (openMsgSubst x k) id = true
+  | .inst φ σ ρ ψ => Constraint.formula φ ∈ ctx ∧
+      instantiateE registry (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+        ctx.expand φ σ ρ = some ψ
+  | .eqs b E => EqsFrom registry ctx b E
+  | .before _ _ | .same _ _ => True
+  | .rewritten A src dst p => Constraint.observed A p ∈ ctx.expand ∧
+      (Constraint.eqTerm src dst ∈ ctx ∨ Constraint.eqTerm dst src ∈ ctx)
+  | .logged t p j => next.slot ≤ p.val ∧ ∃ w, KULoggedAt registry ctx w j ∧
+      ((∃ f as, w = .func f as ∧ t ∈ as) ∨ ∃ u, t ∈ unionPatternParts u w)
+  | .step lr u off p base => lr ∈ registry.rules ∧ StepGoal registry next ctx lr u off p base
+  | .recorded lr u off d base => d = ⟨next.slot⟩ ∧ base = next.slot + 1 ∧ off = next.term ∧
+      (lr = AttackerRules.irecv Sig ∧ u = ([], []) ∨
+        lr ∈ registry.rules ∧ lr.rule.isDeconstruction = true ∧
+          ∃ (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) (a : Sig.GTermPattern) (kd : Nat)
+              (carrier : Sig.GTermPattern), Constraint.chain s k t l ∈ ctx ∧
+            ((nodesAt ctx s).head?).bind (·.conclusion? k) = some (.KD a) ∧
+            lr.rule.premises[kd]? = some (GFactPattern.KD carrier) ∧
+            unifyTerm registry.theory (sortedParams lr) carrier
+              (afterDefs registry.theory ctx a) ([], []) = some u)
+  | .coerce t j => KULoggedAt registry ctx t j
+  | .edge s k t l => EdgeFrom registry ctx C s k t l
+  | .chain d t l =>
+      (∃ lr θ, Constraint.node d (Node.ofSubst lr θ) ∈ C ∧
+        (lr = AttackerRules.irecv Sig ∨ lr.rule.isDeconstruction = true)) ∧
+      ∃ n w, (nodesAt ctx t).head? = some n ∧ n.premise? l = some (GFactPattern.KD w)
+  | .copy c₀ c => c₀ ∈ ctx.expand ∧
+      ((∃ a b, copyWith a b c₀ = some c) ∨ ∃ A, copyAssigned A c₀ = some c)
+  | .imported e n u leaf => n = next ∧ e ∈ table ∧ leaf ∈ e.cases ∧
+      e.appliesAt registry next ctx u = true ∧ ∃ A s, e.useAt? A s = some u
+
+/-! ## The categories a piece writes -/
+
+theorem cat_exploitAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {s : TimeMetaId} {base : Nat} {P : GFactPattern Sig} {l : Nat} {c : Constraint Sig}
+    (hc : c ∈ exploitAt registry s base P l) :
+    c.cat = .node ∨ c.cat = .sort ∨ c.cat = .action ∨ c.cat = .time ∨ c.cat = .edge := by
+  unfold exploitAt at hc
+  cases P with
+  | KU t =>
+      simp only at hc
+      split at hc
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+        rcases hc with rfl | rfl <;> simp [Constraint.cat, Constraint.observed, Constraint.ltIdx]
+      · cases hc
+  | In t =>
+      simp only at hc
+      split at hc
+      · simp only [nodeBody, List.cons_append, List.append_assoc, List.mem_cons,
+          List.mem_append, List.mem_map, List.not_mem_nil, or_false] at hc
+        rcases hc with rfl | ⟨_, -, rfl⟩ | ⟨_, -, rfl⟩ | rfl | rfl | rfl <;>
+          simp [Constraint.cat, Constraint.observed, Constraint.ltIdx]
+      · cases hc
+  | Fr t =>
+      simp only at hc
+      split at hc
+      · simp only [nodeBody, List.cons_append, List.append_assoc, List.mem_cons,
+          List.mem_append, List.mem_map, List.not_mem_nil, or_false] at hc
+        rcases hc with rfl | ⟨_, -, rfl⟩ | ⟨_, -, rfl⟩ | rfl <;>
+          simp [Constraint.cat, Constraint.observed]
+      · cases hc
+  | _ => simp at hc
+
+/-- A constraint a body with its node's premises exploited adds is the body's, or a node, a sort
+condition, an action, a time atom or an edge. -/
+theorem cat_withExploit (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {body : Ctx Sig} {base : Nat} {c : Constraint Sig} (hc : c ∈ withExploit registry body base) :
+    c ∈ body ∨ c.cat = .node ∨ c.cat = .sort ∨ c.cat = .action ∨ c.cat = .time ∨
+      c.cat = .edge := by
+  unfold withExploit at hc
+  split at hc
+  · rcases List.mem_append.mp hc with hc | hc
+    · exact .inl hc
+    · simp only [exploitPremises, List.mem_flatMap] at hc
+      obtain ⟨⟨P, l⟩, -, hc⟩ := hc
+      exact .inr (cat_exploitAt registry hc)
+  · exact .inl hc
+
+theorem cat_unifiedEquations {u : Unified Sig} {off : Nat} {c : Constraint Sig}
+    (hc : c ∈ u.equations off) : c.cat = .equation := by
+  simp only [Unified.equations, List.mem_filterMap] at hc
+  obtain ⟨e, -, he⟩ := hc
+  split at he
+  · cases he
+  · cases he; rfl
+
+theorem cat_copy {c₀ c : Constraint Sig}
+    (h : (∃ a b, copyWith a b c₀ = some c) ∨ ∃ A, copyAssigned A c₀ = some c) :
+    c.cat = .loose := by
+  rcases h with ⟨a, b, h⟩ | ⟨A, h⟩
+  · unfold copyWith at h
+    split at h <;> (try split at h) <;> first | (cases h; rfl) | cases h
+  · unfold copyAssigned at h
+    split at h <;> (try split at h) <;> first | (cases h; rfl) | cases h
+
+/-- **Every constraint of a piece that fits is in a category the piece writes.** -/
+theorem Piece.cats_spec (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {table : List (SourceEntry Sig)} {next : Supply} {ctx C : Ctx Sig} :
+    ∀ {p : Piece Sig}, p.Fits registry table next ctx C →
+      ∀ d ∈ p.denote registry, p.cats d.cat = true
+  | .part _ _, _, d, hd | .openSlot _ _ _, _, d, hd | .inst _ _ _ _, _, d, hd => by
+      simp only [Piece.denote, List.mem_singleton] at hd; subst hd
+      exact formula_cats _ _ rfl
+  | .openAtom bound _ p b a, _, d, hd => by
+      simp only [Piece.denote, List.mem_singleton] at hd; subst hd
+      rcases cat_atom b (a.renameSlot bound p) with h | h | h <;> simp [Piece.cats, h]
+  | .openMsg s _ _ _, _, d, hd => by
+      simp only [Piece.denote, List.mem_cons] at hd
+      rcases hd with rfl | hd
+      · simp only [Piece.cats, formula_cats _ _ rfl, Bool.true_or]
+      · unfold sortConditions at hd
+        cases s <;> simp at hd <;> subst hd <;> simp [Piece.cats, Constraint.cat]
+  | .eqs _ _, _, d, hd => by
+      obtain ⟨e, -, rfl⟩ := List.mem_map.mp hd
+      simp [Piece.cats, Constraint.cat]
+  | .before _ _, _, d, hd => by
+      simp only [Piece.denote, List.mem_singleton] at hd; subst hd
+      simp [Piece.cats, Constraint.cat, Constraint.ltIdx]
+  | .same i j, _, d, hd => by
+      simp only [Piece.denote, List.mem_singleton] at hd; subst hd
+      unfold Constraint.eqIdx; split <;> simp [Piece.cats, Constraint.cat]
+  | .rewritten _ _ _ _, _, d, hd => by
+      simp only [Piece.denote, List.mem_singleton] at hd; subst hd
+      simp [Piece.cats, Constraint.cat, Constraint.observed]
+  | .logged _ _ _, _, d, hd => by
+      simp only [Piece.denote, List.mem_cons, List.not_mem_nil, or_false] at hd
+      rcases hd with rfl | rfl <;> simp [Piece.cats, Constraint.cat, Constraint.observed,
+        Constraint.ltIdx]
+  | .step lr u off p base, _, d, hd => by
+      have hd : d ∈ withExploit registry (unifiedRuleBody lr u off p) base := hd
+      rcases cat_withExploit registry hd with hd | h | h | h | h | h
+      · simp only [unifiedRuleBody, matchedRuleBody, List.cons_append, List.mem_cons,
+          List.mem_append, List.mem_map] at hd
+        rcases hd with rfl | (⟨_, -, rfl⟩ | ⟨_, -, rfl⟩) | hd
+        · simp [Piece.cats, Constraint.cat]
+        · simp [Piece.cats, Constraint.cat]
+        · simp [Piece.cats, Constraint.cat, Constraint.observed]
+        · simp [Piece.cats, cat_unifiedEquations hd]
+      all_goals simp [Piece.cats, h]
+  | .recorded lr u off d base, _, c, hc => by
+      rcases List.mem_append.mp hc with hc | hc
+      · rcases cat_withExploit registry hc with hc | h | h | h | h | h
+        · simp only [stepRecord, List.mem_cons, List.mem_map] at hc
+          rcases hc with rfl | ⟨_, -, rfl⟩ <;> simp [Piece.cats, Constraint.cat]
+        all_goals simp [Piece.cats, h]
+      · simp [Piece.cats, cat_unifiedEquations hc]
+  | .coerce _ _, _, d, hd | .edge _ _ _ _, _, d, hd | .chain _ _ _, _, d, hd => by
+      simp only [Piece.denote, List.mem_singleton] at hd; subst hd
+      simp [Piece.cats, Constraint.cat]
+  | .copy _ _, hf, d, hd => by
+      simp only [Piece.denote, List.mem_singleton] at hd; subst hd
+      obtain ⟨-, h⟩ := hf
+      simp [Piece.cats, cat_copy h]
+  | .imported _ _ _ _, _, _, _ => rfl
+
+/-! ## The obligations of an invariant -/
+
+/-- **A piece keeps the invariant**: where it fits, in a context the invariant holds of, every
+constraint it adds is good in a case that has the context and the piece. -/
+def Piece.Keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (table : List (SourceEntry Sig)) (I : LocalInv Sig) (p : Piece Sig) : Prop :=
+  ∀ {next : Supply} {ctx C : Ctx Sig}, p.Fits registry table next ctx C → I.Holds ctx →
+    ctx ⊆ C → p.denote registry ⊆ C → ∀ d ∈ p.denote registry, I.Good C d
+
+/-- **The piece writes no category the invariant constrains**, decided category by category. -/
+def Piece.framed (p : Piece Sig) (cats : Category → Bool) : Bool :=
+  Category.all.all fun k => !(p.cats k && cats k)
+
+/-- **The frame rule**: a piece that writes no category an invariant constrains keeps it. -/
+theorem Piece.keeps_of_framed (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (table : List (SourceEntry Sig)) {I : LocalInv Sig} {p : Piece Sig}
+    (h : p.framed I.cats = true) : p.Keeps registry table I := fun hf _ _ _ d hd => by
+  refine I.off ?_
+  have hk := List.all_eq_true.mp h d.cat (Category.mem_all _)
+  rw [Piece.cats_spec registry hf d hd] at hk
+  simpa using hk
+
+/-- **A conjunction is kept by a piece that keeps both invariants**: each obligation of the
+conjunction is the two invariants' obligations. -/
+theorem Piece.Keeps.and {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {table : List (SourceEntry Sig)} {I J : LocalInv Sig} {p : Piece Sig}
+    (hI : p.Keeps registry table I) (hJ : p.Keeps registry table J) :
+    p.Keeps registry table (I.and J) := fun hf h hctx hp d hd =>
+  ⟨hI hf (LocalInv.holds_and.mp h).1 hctx hp d hd, hJ hf (LocalInv.holds_and.mp h).2 hctx hp d hd⟩
+
+/-! ## A case of pieces -/
+
+/-- **A case built of pieces**: the pieces `ps` in front of the context, each fitting, with the
+supply raised above them (`Supply.case`). -/
+def Decomposed (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (table : List (SourceEntry Sig)) (next : Supply) (ctx : Ctx Sig) (c : Supply × Ctx Sig) :
+    Prop :=
+  ∃ ps : List (Piece Sig), c = next.case (ps.flatMap (·.denote registry)) ctx ∧
+    ∀ p ∈ ps, p.Fits registry table next ctx c.2
+
+theorem Decomposed.case {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {table : List (SourceEntry Sig)} {next : Supply} {ctx : Ctx Sig} (ps : List (Piece Sig))
+    (hps : ∀ p ∈ ps, p.Fits registry table next ctx
+      (ps.flatMap (·.denote registry) ++ ctx)) :
+    Decomposed registry table next ctx (next.case (ps.flatMap (·.denote registry)) ctx) :=
+  ⟨ps, rfl, hps⟩
+
+/-- **A case built of pieces that keep the invariant keeps it.** -/
+theorem Decomposed.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {table : List (SourceEntry Sig)} {I : LocalInv Sig}
+    (hk : ∀ p : Piece Sig, p.Keeps registry table I) {next : Supply} {ctx : Ctx Sig}
+    {c : Supply × Ctx Sig} (hd : Decomposed registry table next ctx c) (h : I.Holds ctx) :
+    I.Holds c.2 := by
+  obtain ⟨ps, rfl, hfit⟩ := hd
+  refine I.holds_append h fun d hd => ?_
+  obtain ⟨p, hp, hdp⟩ := List.mem_flatMap.mp hd
+  exact hk p (hfit p hp) h (fun e he => List.mem_append_right _ he)
+    (fun e he => List.mem_append_left _ (List.mem_flatMap.mpr ⟨p, hp, he⟩)) d hdp
+
+/-! ## The rewrites of the whole context -/
+
+/-- **A definition the checker substitutes**: `?x` does not occur in `t`, and the context records
+the equation of `?x` with `t`, in either orientation, and nothing is put in front; or the context
+has it below symbols at which the carrier normalizes argument-wise (`ctxEqPairs`), and the case
+states it in front (`X`). -/
+def SubstituteFits (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (x : TermMetaId)
+    (t : Sig.GTermPattern) (X : Ctx Sig) : Prop :=
+  x ∉ t.metas ∧
+    ((Constraint.eqTerm (.metaVar x) t ∈ ctx ∨ Constraint.eqTerm t (.metaVar x) ∈ ctx) ∧ X = [] ∨
+      ((.metaVar x, t) ∈ ctxEqPairs registry.theory ctx ∨
+        (t, .metaVar x) ∈ ctxEqPairs registry.theory ctx) ∧
+        X = [Constraint.eqTerm (.metaVar x) t])
+
+/-- **A rewriting the checker accepts**: every metavariable of `q` is one of `p`, and the two are
+equal modulo the theory (`openEq`). -/
+def NormalizeFits (registry : GRuleRegistry Sig) (p q : Sig.GTermPattern) : Prop :=
+  (∀ m ∈ q.metas, m ∈ p.metas) ∧ openEq registry.theory p q = true
+
+/-- **A case that rewrites the whole context `ctx`**: a definition of the context substituted
+into every constraint (`Constraint.substitute`), with the definition in front where the context
+has it only below symbols; or a term rewritten into one of its value (`Constraint.replaceP`). -/
+inductive Rewritten (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Ctx Sig → Prop
+  | substitute {x : TermMetaId} {t : Sig.GTermPattern} {X : Ctx Sig} :
+      SubstituteFits registry ctx x t X →
+      Rewritten registry ctx (X ++ ctx.map (Constraint.substitute registry.theory x t))
+  | normalize {p q : Sig.GTermPattern} :
+      NormalizeFits registry p q → Rewritten registry ctx (ctx.map (Constraint.replaceP p q))
+
+/-- **The obligations of an invariant for the two rewrites of the whole context.** -/
+structure LocalInv.Rewrites (registry : GRuleRegistry Sig) (I : LocalInv Sig) : Prop where
+  /-- A definition substituted, with the definition in front or not. -/
+  substitute : ∀ {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} {X : Ctx Sig},
+    SubstituteFits registry ctx x t X → I.Holds ctx →
+      I.Holds (X ++ ctx.map (Constraint.substitute registry.theory x t))
+  /-- A term rewritten. -/
+  normalize : ∀ {ctx : Ctx Sig} {p q : Sig.GTermPattern}, NormalizeFits registry p q →
+    I.Holds ctx → I.Holds (ctx.map (Constraint.replaceP p q))
+
+theorem Rewritten.holds {registry : GRuleRegistry Sig} {I : LocalInv Sig}
+    (hr : I.Rewrites registry) {ctx C : Ctx Sig} (h : Rewritten registry ctx C)
+    (hI : I.Holds ctx) : I.Holds C := by
+  cases h with
+  | substitute hf => exact hr.substitute hf hI
+  | normalize hf => exact hr.normalize hf hI
+
+theorem LocalInv.Rewrites.and {registry : GRuleRegistry Sig} {I J : LocalInv Sig}
+    (hI : I.Rewrites registry) (hJ : J.Rewrites registry) : (I.and J).Rewrites registry where
+  substitute hf h := LocalInv.holds_and.mpr
+    ⟨hI.substitute hf (LocalInv.holds_and.mp h).1, hJ.substitute hf (LocalInv.holds_and.mp h).2⟩
+  normalize hf h := LocalInv.holds_and.mpr
+    ⟨hI.normalize hf (LocalInv.holds_and.mp h).1, hJ.normalize hf (LocalInv.holds_and.mp h).2⟩
+
+/-! ### The frame rule for the rewrites -/
+
+/-- **A map of constraints that keeps the graph**: it keeps every edge and chain and makes no
+other constraint one, and it keeps the slot and the rule of every node and makes no other
+constraint a node.  Both rewrites are such maps (`shapeKept_substitute`, `shapeKept_replaceP`). -/
+structure ShapeKept (f : Constraint Sig → Constraint Sig) : Prop where
+  edge : ∀ c s k t l, f c = .edge s k t l ↔ c = .edge s k t l
+  chain : ∀ c s k t l, f c = .chain s k t l ↔ c = .chain s k t l
+  node : ∀ s n, ∃ n', f (.node s n) = .node s n' ∧ n'.rule = n.rule
+  node_of : ∀ c s n', f c = .node s n' → ∃ n, c = .node s n ∧ n'.rule = n.rule
+
+/-- **The invariant reads only the graph**: a map that keeps the graph keeps goodness. -/
+def LocalInv.KeptByShape (I : LocalInv Sig) : Prop :=
+  ∀ f : Constraint Sig → Constraint Sig, ShapeKept f →
+    ∀ {C : Ctx Sig} {c : Constraint Sig}, I.Good C c → I.Good (C.map f) (f c)
+
+theorem LocalInv.holds_map {I : LocalInv Sig} (hI : I.KeptByShape)
+    {f : Constraint Sig → Constraint Sig} (hf : ShapeKept f) {ctx : Ctx Sig}
+    (h : I.Holds ctx) : I.Holds (ctx.map f) := fun _ hc => by
+  obtain ⟨c, hc', rfl⟩ := List.mem_map.mp hc
+  exact hI f hf (h c hc')
+
+/-- Substituting a definition makes no other constraint a chain. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substitute_eq_chain {T : GTheory Sig}
+    {x : TermMetaId} {t : Sig.GTermPattern} {c : Constraint Sig} {s : TimeMetaId} {k : Nat}
+    {u : TimeMetaId} {l : Nat} (h : c.substitute T x t = .chain s k u l) : c = .chain s k u l := by
+  cases c <;> simp only [Constraint.substitute, reduceCtorEq] at h
+  · exact h ▸ rfl
+  · split at h <;> cases h
+  · split at h <;> cases h
+
+/-- Rewriting a term makes no other constraint a chain. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.replaceP_eq_chain
+    {p q : Sig.GTermPattern} {c : Constraint Sig} {s : TimeMetaId} {k : Nat} {u : TimeMetaId}
+    {l : Nat} (h : c.replaceP p q = .chain s k u l) : c = .chain s k u l := by
+  cases c with
+  | termCondition c => cases c <;> simp [Constraint.replaceP] at h
+  | chain s' k' u' l' => simpa [Constraint.replaceP] using h
+  | _ => simp [Constraint.replaceP] at h
+
+/-- Substituting a definition makes no other constraint an edge. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substitute_eq_edge {T : GTheory Sig}
+    {x : TermMetaId} {t : Sig.GTermPattern} {c : Constraint Sig} {s : TimeMetaId} {k : Nat}
+    {u : TimeMetaId} {l : Nat} (h : c.substitute T x t = .edge s k u l) : c = .edge s k u l := by
+  cases c <;> simp only [Constraint.substitute, reduceCtorEq] at h
+  · exact h ▸ rfl
+  · split at h <;> cases h
+  · split at h <;> cases h
+
+/-- Rewriting a term makes no other constraint an edge. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.replaceP_eq_edge
+    {p q : Sig.GTermPattern} {c : Constraint Sig} {s : TimeMetaId} {k : Nat} {u : TimeMetaId}
+    {l : Nat} (h : c.replaceP p q = .edge s k u l) : c = .edge s k u l := by
+  cases c with
+  | termCondition c => cases c <;> simp [Constraint.replaceP] at h
+  | edge s' k' u' l' => simpa [Constraint.replaceP] using h
+  | _ => simp [Constraint.replaceP] at h
+
+theorem shapeKept_substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
+    ShapeKept (Constraint.substitute T x t) where
+  edge _ _ _ _ _ := ⟨Constraint.substitute_eq_edge, by rintro rfl; rfl⟩
+  chain _ _ _ _ _ := ⟨Constraint.substitute_eq_chain, by rintro rfl; rfl⟩
+  node _ _ := ⟨_, rfl, rfl⟩
+  node_of c s n' h := by
+    cases c <;> simp only [Constraint.substitute, reduceCtorEq, Constraint.node.injEq] at h
+    · obtain ⟨rfl, rfl⟩ := h
+      exact ⟨_, rfl, rfl⟩
+    · split at h <;> cases h
+    · split at h <;> cases h
+
+theorem shapeKept_replaceP (p q : Sig.GTermPattern) : ShapeKept (Constraint.replaceP p q) where
+  edge _ _ _ _ _ := ⟨Constraint.replaceP_eq_edge, by rintro rfl; rfl⟩
+  chain _ _ _ _ _ := ⟨Constraint.replaceP_eq_chain, by rintro rfl; rfl⟩
+  node _ _ := ⟨_, rfl, rfl⟩
+  node_of c s n' h := by
+    cases c with
+    | termCondition c => cases c <;> simp [Constraint.replaceP] at h
+    | node s₀ n =>
+        simp only [Constraint.replaceP, Constraint.node.injEq] at h
+        obtain ⟨rfl, rfl⟩ := h
+        exact ⟨_, rfl, rfl⟩
+    | _ => simp [Constraint.replaceP] at h
+
+/-- **The frame rule for the rewrites**: an invariant that reads only the graph and constrains no
+equation is kept by both rewrites. -/
+theorem LocalInv.Rewrites.of_shape {registry : GRuleRegistry Sig} {I : LocalInv Sig}
+    (hI : I.KeptByShape) (heq : I.cats .equation = false) : I.Rewrites registry where
+  substitute {ctx x t X} hf h := by
+    refine I.holds_append (I.holds_map hI (shapeKept_substitute _ x t) h) fun d hd => I.off ?_
+    rcases hf.2 with ⟨-, rfl⟩ | ⟨-, rfl⟩
+    · cases hd
+    · rw [List.mem_singleton.mp hd]
+      exact heq
+  normalize _ h := I.holds_map hI (shapeKept_replaceP _ _) h
+
+/-! ## Every case of a reduction -/
+
+/-- **A case of a reduction in the scope**: pieces in front of the context, or a rewrite of the
+whole context. -/
+def ReductionCase (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (table : List (SourceEntry Sig)) (next : Supply) (ctx : Ctx Sig) (c : Supply × Ctx Sig) :
+    Prop :=
+  Decomposed registry table next ctx c ∨ Rewritten registry ctx c.2
+
+/-- **A case of a reduction keeps every invariant that its pieces and the rewrites keep.** -/
+theorem ReductionCase.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {table : List (SourceEntry Sig)} {I : LocalInv Sig}
+    (hk : ∀ p : Piece Sig, p.Keeps registry table I) (hr : I.Rewrites registry) {next : Supply}
+    {ctx : Ctx Sig} {c : Supply × Ctx Sig} (h : ReductionCase registry table next ctx c)
+    (hI : I.Holds ctx) : I.Holds c.2 :=
+  h.elim (fun hd => hd.holds hk hI) fun hw => hw.holds hr hI
+
+/-! ## The reductions without a case in the scope -/
+
+section NoCase
+
+variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
+
+theorem variantsOf_eq_none {T : GTheory Sig} (hv : T.variants = []) (f : Sig.FunSym) (n : Nat) :
+    variantsOf T f n = none := by
+  simp [variantsOf, hv]
+
+theorem solveFor_eq_none (hg : registry.theory.groups = []) {l r : Sig.GTermPattern}
+    {x : TermMetaId} {t : Sig.GTermPattern} :
+    checkSolveForReduction registry next ctx l r x t = none := by
+  simp [checkSolveForReduction, hg]
+
+theorem variants_eq_none (hv : registry.theory.variants = []) {l r : Sig.GTermPattern} :
+    checkVariantsReduction registry next ctx l r = none := by
+  unfold checkVariantsReduction
+  split
+  · dsimp only
+    split
+    · rw [variantsOf_eq_none hv]
+    · rfl
+  · rfl
+
+theorem defVariants_eq_none (hv : registry.theory.variants = []) {x : TermMetaId}
+    {t : Sig.GTermPattern} : checkDefVariantsReduction registry next ctx x t = none := by
+  unfold checkDefVariantsReduction
+  simp only []
+  split
+  · split
+    · rw [variantsOf_eq_none hv]
+    · rfl
+  · rfl
+
+theorem sortVariants_eq_none (hv : registry.theory.variants = [])
+    {c : GTermCondition Sig.toGTermSignature} :
+    checkSortVariantsReduction registry next ctx c = none := by
+  unfold checkSortVariantsReduction
+  split
+  · dsimp only
+    split
+    · rw [variantsOf_eq_none hv]
+    · rfl
+  · rfl
+
+end NoCase
+
+end Tamalean.Core.Refutation.Search

@@ -1,4 +1,5 @@
 import Tamalean.Core.Search.Invariant.NoRule
+import Tamalean.Core.Search.Invariant.Pieces
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 import Tamalean.Core.Proof.Checker.NodeEqSound
@@ -843,10 +844,6 @@ theorem logsKUAfter_noDestructor (T : GTheory Sig) {X : Ctx Sig} (hX : NoDestruc
     exact constructorOnly_of_resolveN _ _ t (hct.2 ▸ hX.resolveN T _ hco)
   · cases hct
 
-theorem variantsOf_eq_none {T : GTheory Sig} (hv : T.variants = []) (f : Sig.FunSym) (n : Nat) :
-    variantsOf T f n = none := by
-  simp [variantsOf, hv]
-
 theorem mem_instancePairs {α : Type} {same : Bool} {xs ys : List α} {p : α × α}
     (h : p ∈ instancePairs same xs ys) : p.1 ∈ xs ∧ (p.2 ∈ xs ∨ p.2 ∈ ys) := by
   unfold instancePairs at h
@@ -1277,42 +1274,6 @@ theorem substitute_noDestructor (hctx : NoDestructor ctx) {x : TermMetaId} {t : 
           simp only [Constraint.constructorOnly_eqTerm, Bool.and_eq_true]; exact ⟨rfl, ht⟩,
           noDestructor_nil⟩, hsub t ht⟩
       · cases h
-
-theorem solveFor_eq_none (hg : registry.theory.groups = []) {l r : Sig.GTermPattern}
-    {x : TermMetaId} {t : Sig.GTermPattern} :
-    checkSolveForReduction registry next ctx l r x t = none := by
-  simp [checkSolveForReduction, hg]
-
-theorem variants_eq_none (hv : registry.theory.variants = []) {l r : Sig.GTermPattern} :
-    checkVariantsReduction registry next ctx l r = none := by
-  unfold checkVariantsReduction
-  split
-  · dsimp only
-    split
-    · rw [variantsOf_eq_none hv]
-    · rfl
-  · rfl
-
-theorem defVariants_eq_none (hv : registry.theory.variants = []) {x : TermMetaId}
-    {t : Sig.GTermPattern} : checkDefVariantsReduction registry next ctx x t = none := by
-  unfold checkDefVariantsReduction
-  simp only []
-  split
-  · split
-    · rw [variantsOf_eq_none hv]
-    · rfl
-  · rfl
-
-theorem sortVariants_eq_none (hv : registry.theory.variants = [])
-    {c : GTermCondition Sig.toGTermSignature} :
-    checkSortVariantsReduction registry next ctx c = none := by
-  unfold checkSortVariantsReduction
-  split
-  · dsimp only
-    split
-    · rw [variantsOf_eq_none hv]
-    · rfl
-  · rfl
 
 theorem normalize_noDestructor (hctx : NoDestructor ctx) {p q : Sig.GTermPattern}
     (hpq : (!p.constructorOnly || q.constructorOnly) = true)

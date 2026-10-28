@@ -69,6 +69,8 @@ import Tamalean.Core.Search.CoveredSlots
 import Tamalean.Core.Search.GuardedSeed
 import Tamalean.Core.Search.SearchNames
 import Tamalean.Core.Search.Invariant.NoRule
+import Tamalean.Core.Search.Invariant.Pieces
+import Tamalean.Core.Search.Invariant.Decompositions
 import Tamalean.Core.Search.Invariant.NoDestructor
 import Tamalean.Core.Search.Invariant.WellFormed
 import Tamalean.Core.Search.Invariant.NamesUnprimed

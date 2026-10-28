@@ -15,7 +15,8 @@ accepts, or a failure only where the fuel ran out (`certifyData_never_stuck`), o
 seed of the scope (`Scope`), each proved from structures of hypotheses, one for each known gap.  This file checks
 
 * that the statements, the reachability they rest on, the conjuncts of the invariant proved over
-  it, and the search's steps as its model's (`synthPlanE_leaves`, `synthPlanE_more_fuel`), use the
+  it, the decomposition of every reduction into pieces and the preservation it gives
+  (`checkReductionFromG_decomposition`, `Reached.holds`), and the search's steps as its model's (`synthPlanE_leaves`, `synthPlanE_more_fuel`), use the
   standard axioms only: the gaps are hypotheses, and nothing else is assumed;
 * that the scope is not empty: MinimalPSK (`Tamalean/Examples/Minimal/MinimalPSK.lean`), with the
   data of its criteria and its source table, meets the model's part (`ModelScope`); its criteria
@@ -486,6 +487,18 @@ info: 'Tamalean.Core.Refutation.Search.Reached.chainsAtKD' depends on axioms: [p
 -/
 #guard_msgs in
 #print axioms Reached.chainsAtKD
+
+/--
+info: 'Tamalean.Core.Refutation.Search.checkReductionFromG_decomposition' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms checkReductionFromG_decomposition
+
+/--
+info: 'Tamalean.Core.Refutation.Search.Reached.holds' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.holds
 
 /--
 info: 'Tamalean.Core.Refutation.Search.chainAtKD_of_leafCloses' depends on axioms: [propext, Classical.choice, Quot.sound]
