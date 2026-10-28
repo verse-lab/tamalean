@@ -87,7 +87,7 @@ cases record a step at their goal's slot, and no table on the table path (`Table
 `GraphTable`), symbol tables with every fact and action symbol (`TablesComplete`), no
 public name of a rule with a prime, which no quoted name of Tamarin has and every name the
 construction gives an open public variable has (`ModelScope`).  The seed, the context the search
-starts from: it records every step as a node, has no constraint but formulas, applies no
+starts from: it has no constraint but formulas, so it records every step as a node, applies no
 destructor, its universals are guarded by actions other than `KU` and `Fresh`, its existentials
 and universals are guarded as the witness evaluator reads them, every binder of its formulas
 occurs in its body, and no public name of it has a prime (`SeedScope`):
@@ -610,12 +610,10 @@ theorem TableScope.invariant (ht : TableScope registry table)
   have hf := ht.goal_formulasAndSortsB he
   refine ⟨hf, fun leaf hl => ?_⟩
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
-  refine hr.invariantOn hT hv hg hrules ha hsv hD (fun _ h => nomatch h)
+  exact hr.invariantOn hT hv hg hrules ha hsv hD (fun _ h => nomatch h)
     (Invariant.of_checks hf (ht.goal_constructorOnlyB he) (ht.goal_wellFormedB he)
       (ht.goal_unprimedNamesB he) (ht.goal_guardedUniversalsB he) (ht.decided e he).1
-      (ht.decided e he).2 (ht.binders e he) (noRule_of_noRuleB (List.all_eq_true.mpr fun c hc => ?_)))
-  have := List.all_eq_true.mp hf c hc
-  cases c <;> simp_all [Constraint.isFormulaOrSort]
+      (ht.decided e he).2 (ht.binders e he))
 
 /-- The empty table is in the scope. -/
 theorem TableScope.nil : TableScope registry [] :=
@@ -732,10 +730,9 @@ with the lemmas seeded into it, as the tactic builds it (`Seed.certifySeed`, `en
 registry `registry`, whose theory the witness evaluator reads.  Each field is decided on the seed
 (`Ctx.seedScopeB`). -/
 structure SeedScope (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) : Prop where
-  /-- It records every step as a node (`Ctx.noRuleB`). -/
-  noRule : ctx₀.noRuleB = true
   /-- It has no constraint but formulas (`Ctx.formulasOnlyB`), as `enterSeed` builds it: no
-  node and no normal-form condition. -/
+  node, no normal-form condition, and no step recorded loosely, so that it records every step as
+  a node (`noRule_of_formulasAndSortsB`). -/
   formulas : ctx₀.formulasOnlyB = true
   /-- It applies no destructor (`Ctx.constructorOnlyB`): a lemma such as
   `All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = <a, b> ==> not (a = a)` is outside. -/
@@ -815,8 +812,7 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
     (M.tableScope.invariant M.theory.1 M.rulesPass M.attacker M.sides M.theory.2.1 M.theory.2.2)
     (Invariant.of_checks (formulasAndSortsB_of_formulasOnlyB S.seed.formulas)
       S.seed.noDestructor S.seed.wellFormed S.seed.names S.seed.guarded
-      S.seed.guardedExistentials S.seed.decidedUniversals S.seed.bindersOccur
-      (noRule_of_noRuleB S.seed.noRule))
+      S.seed.guardedExistentials S.seed.decidedUniversals S.seed.bindersOccur)
 
 /-- **The search's moves supply no name with a prime at the contexts the checker reaches**, on a
 model and a seed of the scope, whatever the criteria (`SearchNamesUnprimed`): every such context
@@ -4941,7 +4937,7 @@ names the construction gives open public variables are none of the lemma's, and 
 application of it is at its symbol's arity (`Ctx.wellFormedB`). -/
 def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig) (ctx : Ctx Sig) :
     Bool :=
-  ctx.noRuleB && ctx.formulasOnlyB && ctx.constructorOnlyB && ctx.guardedUniversalsB &&
+  ctx.formulasOnlyB && ctx.constructorOnlyB && ctx.guardedUniversalsB &&
     ctx.guardedExistentialsB T && ctx.decidedUniversalsB T && ctx.bindersOccurB &&
     ctx.unprimedNamesB && ctx.wellFormedB
 
@@ -4949,8 +4945,8 @@ def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig) (ct
 theorem SeedScope.of_seedScopeB {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (h : ctx.seedScopeB registry.theory = true) : SeedScope registry ctx := by
   simp only [Ctx.seedScopeB, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨h₁, h₂⟩, h₃⟩, h₄⟩, h₅⟩, h₆⟩, h₇⟩, h₈⟩, h₉⟩ := h
-  exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨h₁, h₂⟩, h₃⟩, h₄⟩, h₅⟩, h₆⟩, h₇⟩, h₈⟩ := h
+  exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈⟩
 
 /-- **The seeded lemmas of the context `certify` searches from**, for the lemma `φ` with the reused
 lemmas `lemmas`: its formulas that are one of `lemmas`, seeded, which the solved check exempts

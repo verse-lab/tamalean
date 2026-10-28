@@ -124,6 +124,14 @@ def NoRule (ctx : Ctx Sig) : Prop := ∀ c ∈ ctx, c.isRuleAt = false
 theorem noRule_of_noRuleB {ctx : Ctx Sig} (h : ctx.noRuleB = true) : NoRule ctx := fun c hc => by
   simpa using List.all_eq_true.mp h c hc
 
+/-- A context without constraints but formulas and sort conditions (`Ctx.formulasAndSortsB`)
+records no step loosely: a seed of formulas only (`Ctx.formulasOnlyB`) and a source table's goal
+are so. -/
+theorem noRule_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
+    NoRule ctx := fun c hc => by
+  have := List.all_eq_true.mp h c hc
+  cases c <;> simp_all [Constraint.isFormulaOrSort, Constraint.isRuleAt]
+
 theorem NoRule.not_mem {X : Ctx Sig} (h : NoRule X) (R : GLawfulProtocolRule Sig)
     (s : TimeMetaId) : Constraint.ruleAt R s ∉ X := fun hm => by
   have := h _ hm
