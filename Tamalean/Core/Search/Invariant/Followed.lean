@@ -1,0 +1,110 @@
+import Tamalean.Core.Search.Invariant.Unified
+
+/-!
+# Every step without actions of a context the checker reaches is followed by an edge or a chain
+
+A field of the invariant of reached contexts (`Invariant.followed`): every node whose rule logs
+no action has an edge or a chain from its slot (`Followed`).  The checker adds a step for an
+action it observes, a rule that logs it (`solveAction`), or for a premise, with the edge from the
+step's conclusion to the premise (`solvePremise`); a recorded step comes with the chain from its
+conclusion (`kdPremiseBranch`, `chainStep`); the steps of `isend` and `fr` that exploit a
+premise, and a `coerce`, log an action.  So a step without actions is there for a fact it
+concludes, which a later step reads.
+
+At a leaf where the check fails on a `KD` of a message variable in a state, this is what leads
+from the step whose premise it is to a later step that reads the variable, until a `coerce`,
+whose `KU` of it the merges identify with the `KU` the attacker sent it in
+(`Search.VariableWalk`).
+
+The invariant is one of the framework's (`followedInv`, in the category of nodes).  A step and a
+recorded step say what their case adds with them (`Piece.Fits`); a `coerce` and the exploitations
+log an action; a case of the source table renames a leaf that keeps it; and both rewrites keep a
+node's slot and rule, its edges and its chains (`LocalInv.Rewrites.of_shape`).
+-/
+
+namespace Tamalean.Core.Refutation.Search
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+
+variable {Sig : GProtocolSignature}
+
+/-- **The node `n` at `#s` is followed in `C`** where its rule logs no action: `C` has an edge or
+a chain from `#s`. -/
+def FollowedIn (C : Ctx Sig) (s : TimeMetaId) (n : Node Sig) : Prop :=
+  n.rule.rule.actions = [] →
+    ∃ k t l, Constraint.edge s k t l ∈ C ∨ Constraint.chain s k t l ∈ C
+
+theorem FollowedIn.mono {C D : Ctx Sig} {s : TimeMetaId} {n : Node Sig} (h : FollowedIn C s n)
+    (hCD : C ⊆ D) : FollowedIn D s n := fun ha => by
+  obtain ⟨k, t, l, h | h⟩ := h ha
+  · exact ⟨k, t, l, .inl (hCD h)⟩
+  · exact ⟨k, t, l, .inr (hCD h)⟩
+
+/-- **Every node whose rule logs no action has an edge or a chain from its slot.** -/
+def Followed (ctx : Ctx Sig) : Prop :=
+  ∀ s n, Constraint.node s n ∈ ctx → FollowedIn ctx s n
+
+/-- A context without constraints but formulas and sort conditions has no node. -/
+theorem followed_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
+    Followed ctx := fun _ _ hn => by
+  simpa [Constraint.isFormulaOrSort] using List.all_eq_true.mp h _ hn
+
+/-- **The invariant**: a node is good where it is followed.  It constrains nodes. -/
+def followedInv : LocalInv Sig := .ofNodes FollowedIn fun h hC => h.mono hC
+
+theorem holds_followedInv {ctx : Ctx Sig} : (followedInv (Sig := Sig)).Holds ctx ↔ Followed ctx :=
+  ⟨fun h s n hn => h _ hn s n rfl, fun h _ hc s n he => h s n (he ▸ hc)⟩
+
+/-- **The node of a premise's exploitation logs an action**: `isend` logs `K`, `fr` logs
+`Fresh`. -/
+theorem ExploitNode.actions_ne_nil {X : Ctx Sig} {s : TimeMetaId} {n : Node Sig}
+    (h : ExploitNode X s n) : n.rule.rule.actions ≠ [] := by
+  obtain ⟨t, rfl | rfl, -⟩ := h <;> simp [AttackerRules.isend, AttackerRules.fr]
+
+/-- **Every piece keeps the invariant**: a step of a rule without actions comes with the edge from
+it, a recorded step with the chain from its conclusion; the exploitations and a `coerce` log an
+action; a case of the table renames a leaf that keeps it; every other piece adds no node. -/
+theorem followed_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {table : List (SourceEntry Sig)} (ht : followedInv.OnTable table) :
+    ∀ p : Piece Sig, p.Keeps registry table followedInv := by
+  intro p
+  cases p
+  case step lr u off p base =>
+    rintro _ _ _ hf _ _ _ c hc s n rfl ha
+    rcases Piece.node_mem_step registry hc with ⟨rfl, rfl⟩ | h
+    · obtain ⟨k, t, l, he⟩ := hf.2.2 ha
+      exact ⟨k, t, l, .inl he⟩
+    · exact absurd ha h.actions_ne_nil
+  case recorded lr u off d base =>
+    rintro _ _ _ hf _ _ _ c hc s n rfl ha
+    rcases Piece.node_mem_recorded registry hc with ⟨rfl, rfl⟩ | h
+    · obtain ⟨t, l, hch⟩ := hf.2.2.2.2
+      exact ⟨0, t, l, .inr hch⟩
+    · exact absurd ha h.actions_ne_nil
+  case coerce t j =>
+    rintro _ _ _ _ _ _ _ c hc s n rfl ha
+    simp only [Piece.denote, List.mem_singleton, Constraint.node.injEq] at hc
+    obtain ⟨-, rfl⟩ := hc
+    simp [Node.ofSubst, AttackerRules.coerce] at ha
+  case imported e n u leaf =>
+    rintro _ _ _ hf _ _ hp c hc s n₁ rfl ha
+    obtain ⟨-, he, hleaf, -⟩ := hf
+    obtain ⟨hgoal, hleaves⟩ := ht e he
+    obtain ⟨d, hd, hde⟩ := List.mem_map.mp (List.mem_filter.mp hc).1
+    obtain ⟨s₀, n₀, rfl, rfl, rfl⟩ := Constraint.rename_eq_node hde
+    obtain ⟨k, t, l, h | h⟩ := hleaves leaf hleaf _ hd s₀ n₀ rfl ha
+    · exact ⟨k, _, l, .inl (hp (caseAt_keep hgoal h rfl))⟩
+    · exact ⟨k, _, l, .inr (hp (caseAt_keep hgoal h rfl))⟩
+  all_goals exact Piece.keeps_of_framed registry table rfl
+
+/-- **The invariant reads only the graph**: a map that keeps a node's slot and rule, an edge and a
+chain keeps it. -/
+theorem followedInv_keptByShape : (followedInv (Sig := Sig)).KeptByShape := by
+  intro f hf C c h s n hc ha
+  obtain ⟨n₀, rfl, hr⟩ := hf.node_of c s n hc
+  rw [hr] at ha
+  obtain ⟨k, t, l, he | he⟩ := h s n₀ rfl ha
+  · exact ⟨k, t, l, .inl (List.mem_map.mpr ⟨_, he, (hf.edge _ s k t l).mpr rfl⟩)⟩
+  · exact ⟨k, t, l, .inr (List.mem_map.mpr ⟨_, he, (hf.chain _ s k t l).mpr rfl⟩)⟩
+
+end Tamalean.Core.Refutation.Search
