@@ -48,6 +48,7 @@ import Tamalean.Core.ModuloE.EquationsSound
 import Tamalean.Core.Normalized.Origination
 import Tamalean.Core.Normalized.StandardRegistrySound
 import Tamalean.Core.Normalized.Providers
+import Tamalean.Core.Normalized.ProvidersReplay
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.GoalReader
 import Tamalean.Core.Search.SeedSound

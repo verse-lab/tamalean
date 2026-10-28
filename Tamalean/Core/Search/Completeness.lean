@@ -141,7 +141,10 @@ at a position of its own (`SolvedForm.laidPos`), and gives every slot the leaf n
 position (`SolvedForm.laidRealization_iv`, `BuiltFromSolved.timed`); two classes have two
 (`SolvedForm.laidPos_inj`).  The check's last condition decides that the trace replays,
 generates each fresh name once, meets the criteria and keeps the leaf's statements that no step
-lies between two slots (`SolvedForm.traceFailure`, `SolvedForm.trace_of_traceFailure`).  That
+lies between two slots (`SolvedForm.traceFailure`, `SolvedForm.trace_of_traceFailure`); the last
+holds whatever the trace, since no context the checker reaches from a seed of the scope has such
+a statement (`Invariant.noAdjacency`): the witness evaluator decides none, so neither a seed nor
+a source table's goal of the scope has one, and no reduction adds one.  That
 at those time points the trace realizes the leaf's nodes, premises, conclusions, observed
 actions, sort conditions, and facts in the state, and an edge goes forward between two facts that
 are one (`BuiltFromSolved.holdsB`, `BuiltFromSolved.edge_lt`, `BuiltFromSolved.edge_facts`, from
@@ -917,9 +920,14 @@ theorem BuiltFromSolved.solvedBuilt {registry : GRuleRegistry Sig}
   unfold leafFailure at hsolved
   rw [hc] at hsolved
   simp only [Except.map, Except.ok.injEq] at hsolved
-  obtain ⟨hrep, hfr, hnr, hadj⟩ := trace_of_traceFailure (traceFailure_of_firstFailure hsolved)
+  obtain ⟨hrep, hfr, hnr, -⟩ := trace_of_traceFailure (traceFailure_of_firstFailure hsolved)
   simp only [firstFailure, firstOf_cons_eq_none] at hsolved
   obtain ⟨he, hcl, -, -, -, hact, -⟩ := hsolved
+  -- the leaf says of no two slots that no step lies between them
+  have hadj : ∀ e ∈ adjEdges (readCtx l.ctx), (laidRealization registry l.ctx cert).iv e.2 ≤
+      (laidRealization registry l.ctx cert).iv e.1 + 1 := fun e he' => by
+    rw [ho.invariant.noAdjacency] at he'
+    cases he'
   exact ⟨cert, ⟨certificate_nodes hc, hrep, hT, ho.invariant.shape, he, hcl,
     looseOfStep_of_looseTied hT ho.invariant.shape he ho.invariant.looseTied, hact,
     ho.cyclicOrder_eq_false, ho.slotEqClash_eq_false, hadj⟩, rfl, rfl, hfr, hnr⟩
@@ -1047,7 +1055,7 @@ theorem BuiltFromSolved.formulas {registry : GRuleRegistry Sig}
     (Constraint.formula ψ).holdsB registry w rz.tv rz.iv π = true := by
   have hd := ((hB.1.reachable.reached (SearchNamesUnprimed.of_scope S)
    ).invariant S).decidedFormulas _ hψ
-  simp only [Constraint.decOK, Bool.or_eq_true] at hd
+  simp only [Constraint.decOK, Bool.true_and, Bool.or_eq_true] at hd
   show formulaB registry.theory (labelsD registry w) rz.tv rz.iv ψ = true
   rw [← labelsOf_traceOfD]
   exact formulaB_of_evalT hd hhold
@@ -1180,7 +1188,8 @@ the seeded lemmas `lemmas`.  Each field is a check of the trace the construction
 solved leaf, on that trace.  The check's last condition decides three of the five checks
 `Builtin.realized_of_realizesB` composes on the trace read off the leaf's graph: it replays,
 generates each fresh name once and meets the built-in criteria (`SolvedForm.traceFailure`), and
-that it keeps the leaf's statements that no step lies between two slots.  Every slot of the leaf
+that it keeps the leaf's statements that no step lies between two slots, of which a leaf of the
+scope has none (`Invariant.noAdjacency`).  Every slot of the leaf
 has the time point of its class, and two classes have two (`SolvedForm.laidRealization_iv`,
 `SolvedForm.laidPos_inj`).  The realization at the leaf's steps, the facts it records next to
 them, its observed actions and its sort conditions is proved (`BuiltFromSolved.holdsB`: the facts
@@ -4502,10 +4511,16 @@ structure TraceMoves (registry : GRuleRegistry Sig)
   the `KU` that exploitation put before it, and every linear conclusion one consumer), generates
   each fresh name once (the leaf's `fr` steps take one name each, the attacker's own names and
   the dummies are new), meets the criteria (the leaf's merges and orderings are done, and the
-  construction's names are faithful), and keeps the statements that no step lies between two
-  slots (which the depth-first order does not ensure; the leaf's orderings and the saturation
-  of those statements do, where they are saturated).  No model is known where it fails.
-  Discharged by those proofs. -/
+  construction's names are faithful).  The statements that no step lies between two slots,
+  which the depth-first order does not keep, need no proof: a leaf the statements are about has
+  none (`Invariant.noAdjacency`).  It fails on two models of the scope
+  (`Tamalean/Test/Search/ReadOffGaps.lean`): one whose registry has an attacker rule that
+  concludes a `KU` it does not log fails `kuLoggedB`, so the search, whose evidence is the
+  checks, logs no `KU` premise of a node before it (`exploitAt`), and the trace read off a leaf
+  has no step that derives the `KU` of a public name a sending step takes, although the attack
+  exists; one whose registry has no `pub` has the `KU` of a public name called trivial, which no
+  rule derives, at a leaf no trace realizes.  Discharged by those proofs, on a scope that
+  excludes the two. -/
   blocked : ∀ l why, OpenReachable registry D ctx₀ l →
     leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l
 

@@ -3,6 +3,7 @@ import Tamalean.Core.Search.Invariant.TakersCover
 import Tamalean.Core.Search.Invariant.ChainsAtKD
 import Tamalean.Core.Search.Invariant.DecidedFormulas
 import Tamalean.Core.Search.Invariant.BindersOccur
+import Tamalean.Core.Search.FormulaMoves
 
 /-!
 # The invariants of the contexts the checker reaches
@@ -13,7 +14,7 @@ kind of constraint it constrains (its category, `Category`), the pieces it has a
 and the conditions of the scope it rests on.  `LIMITATIONS.md` (§6.1) lists the same fields as a
 table, and `Test/Search/Completeness.lean` pins their number.
 
-All fields but two are invariants of the framework (`Invariant/Pieces.lean`).  Each gives a
+All fields but three are invariants of the framework (`Invariant/Pieces.lean`).  Each gives a
 goodness of a constraint in a context (`LocalInv`) and one obligation per kind of piece that writes
 a category it constrains; the frame rule keeps every other piece (`Piece.keeps_of_framed`).  They
 run as one conjunction (`Invariant.conjunction`), in one run of the generic theorem
@@ -21,7 +22,10 @@ run as one conjunction (`Invariant.conjunction`), in one run of the generic theo
 values of the edges and actions and what the formula invariants read only in a context that passes
 them (`LocalInv.RewritesWhere`).  The two invariants of the loose records of a step (`noRule`,
 `looseTied`) keep their own proofs, one lemma per checker: they go with the loose
-constraint kinds.
+constraint kinds.  That no formula says that no step lies between two slots (`noAdjacency`) has
+no obligations of its own: the run proves the formulas decided without such statements, which is
+the two fields `decidedFormulas` and `noAdjacency` (`decidedIn_false_of_adjEdges`,
+`adjEdges_eq_nil_of_decided`).
 
 So a new invariant is one field here, one conjunct of `Invariant.conjunction` with its line in
 `Invariant.keeps` and `Invariant.rewrites`, its obligations, one row of the table in
@@ -36,6 +40,39 @@ namespace Tamalean.Core.Refutation.Search
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
+
+/-- **A context whose formulas are decided without statements that no step lies between two slots
+says of no two slots that no step lies between them** (`adjEdges` of its expansion): the
+expansion adds orderings only (`formula_mem_of_mem_readCtx`). -/
+theorem adjEdges_eq_nil_of_decided {T : GTheory Sig} {ctx : Ctx Sig} (hd : DecidedIn T false ctx) :
+    adjEdges (readCtx ctx) = [] := by
+  refine List.eq_nil_iff_forall_not_mem.mpr fun e he => ?_
+  obtain ⟨c, hc, hce⟩ := List.mem_filterMap.mp he
+  split at hce
+  · rcases formula_mem_of_mem_readCtx hc with hc | ⟨s, t, hst⟩
+    · have := hd _ hc
+      simp [Constraint.decOK, TraceEval.decidesB, TraceEval.negTimeGuards,
+        TraceEval.preferGuards] at this
+    · cases hst
+  · cases hce
+
+/-- **Formulas decided, of a context that says of no two slots that no step lies between them,
+are decided without such statements.** -/
+theorem decidedIn_false_of_adjEdges {T : GTheory Sig} {ctx : Ctx Sig} (hd : DecidedIn T true ctx)
+    (hadj : adjEdges (readCtx ctx) = []) : DecidedIn T false ctx := fun c hc => by
+  cases c with
+  | formula φ =>
+      have h := hd _ hc
+      simp only [Constraint.decOK, Bool.true_and, Bool.or_eq_true] at h
+      rcases h with h | h
+      · exact Constraint.decOK_of_decidesB h
+      · obtain ⟨⟨a, b⟩, hab⟩ := Option.isSome_iff_exists.mp h
+        obtain ⟨k, rfl, ha, hb⟩ := Witness.adjacentSlots?_eq_some hab
+        have hm : (a, b) ∈ adjEdges (readCtx ctx) :=
+          List.mem_filterMap.mpr ⟨_, Ctx.mem_expand_of_mem hc rfl, by simp [ha, hb]⟩
+        rw [hadj] at hm
+        cases hm
+  | _ => rfl
 
 /-- **The invariant of the contexts the checker reaches**, one field per invariant: what the
 solved check and the progress lemmas rest on, so that the check does not test it.  Every field
@@ -105,10 +142,18 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   guardedUniversals : GuardedUniversals ctx
   /-- **Formulas decided**: every formula is one the witness evaluator decides, or a statement
   that no step lies between two slots.  Formulas; the same pieces (`decided_keeps`,
-  `decided_rewrites`).  Rests on the seed's quantifiers having the guards the evaluator reads
-  (`SeedScope.guardedExistentials`, `SeedScope.decidedUniversals`), and those of a source table's
-  goals (`TableScope.decided`). -/
-  decidedFormulas : DecidedIn registry.theory ctx
+  `decided_rewrites`), run without such statements (`decidedInv registry.theory false`), which
+  gives this field and `noAdjacency`.  Rests on the seed's quantifiers having the guards the
+  evaluator reads (`SeedScope.guardedExistentials`, `SeedScope.decidedUniversals`), and those of
+  a source table's goals (`TableScope.decided`). -/
+  decidedFormulas : DecidedIn registry.theory true ctx
+  /-- **No adjacency**: the context says of no two slots that no step lies between them
+  (`adjEdges` of its expansion), so that the trace read off a leaf keeps every such statement of
+  the leaf, whatever its order.  Formulas; no obligations of its own: such a statement,
+  `∀#k. ¬(#a < #k) ∨ ¬(#k < #b)`, has no guard the witness evaluator reads its time point from, so
+  neither the seed nor a source table's goal has one, and the run of `decidedFormulas` without
+  them gives it (`adjEdges_eq_nil_of_decided`).  Rests on what `decidedFormulas` rests on. -/
+  noAdjacency : adjEdges (readCtx ctx) = []
   /-- **Binders occur**: every binder of a formula occurs in its body, so that opening an
   existential is capture-free and adds a new constraint.  Formulas; the same pieces
   (`binders_keeps`, `binders_rewrites`).  Rests on the seed's binders (`SeedScope.bindersOccur`)
@@ -131,17 +176,18 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
 namespace Invariant
 
 /-- **The invariants on the framework, as one conjunction**: every field but the two of the loose
-records, the shape tests first. -/
+records, the shape tests first, with the formulas decided without statements that no step lies
+between two slots, which is `decidedFormulas` and `noAdjacency`. -/
 def conjunction (registry : GRuleRegistry Sig) : LocalInv Sig :=
   (shapeInv ShapeTest.scope).and <| (nodesOfRegistryInv registry).and <| takersCoverInv.and <|
     sidesRecordedInv.and <| unifiedInv.and <| noNormalFormInv.and <| chainStartsInv.and <|
-    chainsAtKDInv.and <| guardedInv.and <| (decidedInv registry.theory).and bindersInv
+    chainsAtKDInv.and <| guardedInv.and <| (decidedInv registry.theory false).and bindersInv
 
 theorem holds_conjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} :
     (conjunction registry).Holds ctx ↔ Passes ShapeTest.scope ctx ∧
       NodesOfRegistry registry ctx ∧ TakersCover ctx ∧ SelfSided ctx ∧ UnifiedIn ctx ctx ∧
       NoNormalFormCondition ctx ∧ ChainStarts ctx ∧ ChainsAtKD ctx ∧ GuardedIn ctx ∧
-      DecidedIn registry.theory ctx ∧ BindersIn ctx := by
+      DecidedIn registry.theory false ctx ∧ BindersIn ctx := by
   simp only [conjunction, LocalInv.holds_and, holds_nodesOfRegistryInv, holds_takersCoverInv,
     holds_sidesRecordedInv, holds_unifiedInv, holds_noNormalFormInv, holds_chainStartsInv,
     holds_chainsAtKDInv, holds_guardedInv, holds_decidedInv, holds_bindersInv]
@@ -151,7 +197,8 @@ theorem toConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} (h : Invari
     (conjunction registry).Holds ctx :=
   holds_conjunction.mpr ⟨h.shape, h.nodesOfRegistry, h.takersCover, h.sidesRecorded,
     ⟨h.edgesUnified, h.actionsUnified⟩, h.noNormalForm, h.chainStarts, h.chainsAtKD,
-    guardedIn_iff.mpr h.guardedUniversals, h.decidedFormulas, h.bindersOccur⟩
+    guardedIn_iff.mpr h.guardedUniversals, decidedIn_false_of_adjEdges h.decidedFormulas
+      h.noAdjacency, h.bindersOccur⟩
 
 theorem ofConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (h : (conjunction registry).Holds ctx) (hr : NoRule ctx) (ht : LooseTied ctx) :
@@ -159,8 +206,9 @@ theorem ofConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   have ⟨hs, hn, hc, hsr, hu, hnf, hcs, hck, hg, hd, hb⟩ := holds_conjunction.mp h
   { shape := hs, nodesOfRegistry := hn, takersCover := hc, sidesRecorded := hsr,
     actionsUnified := hu.2, edgesUnified := hu.1, noNormalForm := hnf, chainStarts := hcs,
-    chainsAtKD := hck, guardedUniversals := guardedIn_iff.mp hg, decidedFormulas := hd,
-    bindersOccur := hb, noRule := hr, looseTied := ht }
+    chainsAtKD := hck, guardedUniversals := guardedIn_iff.mp hg, decidedFormulas := hd.weaken,
+    noAdjacency := adjEdges_eq_nil_of_decided hd, bindersOccur := hb, noRule := hr,
+    looseTied := ht }
 
 /-- **Every piece keeps the conjunction**: each conjunct's obligations, on a registry whose rules
 pass the shape tests, with the attacker's rules, and whose side conditions are sort conditions on
@@ -231,6 +279,7 @@ theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   chainsAtKD := chainsAtKD_of_formulasAndSortsB hf
   guardedUniversals := hg
   decidedFormulas := decidedIn_of_seed he hd
+  noAdjacency := adjEdges_eq_nil_of_decided (decidedIn_of_seed he hd)
   bindersOccur := bindersIn_iff.mpr hb
   noRule := hr
   looseTied := looseTied_of_formulasAndSortsB hf

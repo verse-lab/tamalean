@@ -813,7 +813,7 @@ carrier is structural, the leaf applies no destructor, its loose facts are its s
 (`LooseOfStep`), it passes the conditions of the check that the realization reads (equations and
 sorts, classes and instances, observed actions), the closers do not close it on a cycle of
 orderings or on a negated time equality inside one class, and the trace keeps its statements that
-no step lies between two slots (the check's last condition). -/
+no step lies between two slots (a leaf of the scope has none, `Search.Invariant.noAdjacency`). -/
 structure SolvedBuilt (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
     Prop where
   nodes : cert.nodes = []
