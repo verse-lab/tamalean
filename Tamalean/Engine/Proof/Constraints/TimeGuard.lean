@@ -9,8 +9,8 @@ Such a universal is contradicted by an observed `Corrupt(B') @ #s`, with `B'` eq
 modulo the theory, when the context orders `#s` strictly before `#i`.
 
 `before ctx s i` decides that ordering from the context's `#a < #b` and `#a = #b` atoms, and
-from its statements that no step lies strictly between two slots (`Constraint.adjacent`, which
-`kuFact` records): with nothing between `#a` and `#b`, every `#x < #b` is at or before `#a`,
+from its statements that no step lies strictly between two slots (`Constraint.adjacent`): with
+nothing between `#a` and `#b`, every `#x < #b` is at or before `#a`,
 and every `#y > #a` at or after `#b`.  It closes the set of slots reachable from `#s` (at or
 after it, and strictly after it) under those relations, a bounded number of rounds.
 `timeGuardClash` is the leaf closer; it compares the actions as `openContra` does (equations
@@ -24,8 +24,7 @@ keeps the negated atom as the guarded formula `∀. #j < #i ⇒ ⊥` (`gnotAtom`
 
 And it refutes an adjacency (`adjacentClash`): a context that says no step lies between `#a`
 and `#b`, and orders a slot strictly between them, orders `#a` or `#b` before itself.  Tamarin
-has no such statement: it solves a `KU` action at its own node, where `kuFact` here places the
-fact right after it.
+has no such statement.
 
 The closers are the search's judgement that a leaf is closed: the kernel does not evaluate them,
 and a leaf they close is closed in Lean's context.  The proof about `before`, which the
@@ -53,7 +52,7 @@ def eqEdges (ctx : Ctx Sig) : List (TimeMetaId × TimeMetaId) :=
     | _ => none
 
 /-- The context's statements that no step lies strictly between `#a` and `#b`
-(`Constraint.adjacent`, which `kuFact` records), as the pairs `(a, b)`. -/
+(`Constraint.adjacent`), as the pairs `(a, b)`. -/
 def adjEdges (ctx : Ctx Sig) : List (TimeMetaId × TimeMetaId) :=
   ctx.filterMap fun c => match c with
     | .formula (.allT k (.or (.atom false (.tLt a k')) (.atom false (.tLt k'' b)))) =>

@@ -14,9 +14,9 @@ of the context, an exclusion lemma whose every disjunct is refuted (the branch c
 ordering in the antecedent refuted by the context's order, a universal left over from an
 earlier instantiation, whose free metavariables stay fixed, a lemma with a single guard,
 equations refuted by the context, and equalities in a lemma's antecedent, Tamarin's equality
-guards.  They also pin the steps around it (`kuLog`, `kuFact`, `openExistsFormula`,
-`openExistsMsg`), what each rejects, which formulas are guarded as Tamarin requires, and which
-instance the search takes (`saturationMove?`).
+guards.  They also pin the steps around it (`openExistsFormula`, `openExistsMsg`), what each
+rejects, which formulas are guarded as Tamarin requires, and which instance the search takes
+(`saturationMove?`).
 -/
 
 namespace Tamalean.Test.Reuse.Checker
@@ -131,15 +131,14 @@ example : checkReduction registry [] ctx10 (.instantiate (seed f10)
       :: ctx10] := by
   decide
 
-/-! ## A reachable `KU` logged as an action, and a time existential opened whole -/
+/-! ## The registry's facts about `KU`, and a time existential opened whole -/
 
-/-- Every rule of the model that concludes `KU p` logs the action `KU p`. -/
+/-- Every rule of the model that concludes `KU p` logs the action `KU p`, every rule that logs it
+concludes it, and only `isend` concludes `In`: a node's `KU` premise is logged before it, and its
+`In` premise gets its sending step (`withExploit`). -/
 example : registry.kuLoggedB = true := by decide
-
-private def ctxK : Ctx S := [.factInState (.KU (mv 3)) ⟨2⟩, .observed secretObs ⟨1⟩]
-
-example : checkReduction registry [] ctxK (.kuLog (mv 3) ⟨2⟩) =
-    some [[.observed (.KU (mv 3)) ⟨3⟩, .ltIdx ⟨3⟩ ⟨2⟩] ++ ctxK] := by decide
+example : registry.kuConcludedB = true := by decide
+example : registry.inOnlyFromSendB = true := by decide
 
 /-- `∃#5. Reveal(?1)@#5 ∧ ∀#6. ¬K(?1)@#6`: a body that is not a conjunction of atoms. -/
 private def exBody : NNFFormula S :=
@@ -153,26 +152,14 @@ example : checkReduction registry [] ctxE (.openExistsFormula (.exT ⟨5⟩ exBo
     some [.formula (.and (.atom true (.action (.ProtoAction .Reveal [mv 1]) ⟨7⟩))
       (.allT ⟨6⟩ (.atom false (.action (.K (mv 1)) ⟨6⟩)))) :: ctxE] := by decide
 
-/-! ## A logged `KU` is reachable after its step; a received message was sent -/
+/-! ## What an adjacency gives the ordering
 
-example : registry.kuConcludedB = true := by decide
-example : registry.inOnlyFromSendB = true := by decide
-
-private def ctxL : Ctx S := [.observed (.KU (mv 3)) ⟨2⟩]
-
-/-- The reachable `KU(?3)` sits at `#3`, right after `#2`: no step lies between them (the bound
-`#4` is above every slot of the context). -/
-example : checkReduction registry [] ctxL (.kuFact (mv 3) ⟨2⟩) =
-    some [[.factInState (.KU (mv 3)) ⟨3⟩, .ltIdx ⟨2⟩ ⟨3⟩, Constraint.adjacent ⟨2⟩ ⟨3⟩ ⟨4⟩]
-      ++ ctxL] := by decide
-
-/-! ## What the adjacency `kuFact` records gives the ordering
-
-A step `#9` before the reachable `KU` at `#3` is at or before the logged `KU` at `#2`, so a
-step `#14` before `#9`, and `#9` itself before a step `#7` after `#2`, are strictly before `#2`
-and `#7`; a step `#7` after `#2` is at or after `#3`, so `#3` is before a step `#11` after `#7`.
-Without the adjacency none of these orderings holds (`ctxA.tail`), and it gives no strict one
-where only `≤` follows. -/
+The statement that no step lies between `#2` and `#3` (`Constraint.adjacent`, its bound `#4`
+above every slot of the context): a step `#9` before `#3` is at or before `#2`, so a step `#14`
+before `#9`, and `#9` itself before a step `#7` after `#2`, are strictly before `#2` and `#7`; a
+step `#7` after `#2` is at or after `#3`, so `#3` is before a step `#11` after `#7`.  Without the
+adjacency none of these orderings holds (`ctxA.tail`), and it gives no strict one where only `≤`
+follows. -/
 
 private def ctxA : Ctx S :=
   [Constraint.adjacent ⟨2⟩ ⟨3⟩ ⟨4⟩, .ltIdx ⟨2⟩ ⟨3⟩, .ltIdx ⟨9⟩ ⟨3⟩, .ltIdx ⟨14⟩ ⟨9⟩,
@@ -187,7 +174,7 @@ example : before ctxA.tail ⟨3⟩ ⟨11⟩ = false := by decide
 example : before ctxA ⟨9⟩ ⟨2⟩ = false := by decide
 example : before ctxA ⟨7⟩ ⟨3⟩ = false := by decide
 
-/-- A reveal ordered before the reachable `KU` meets a time guard on the logged one. -/
+/-- A reveal ordered before `#3` meets a time guard on `#2`. -/
 private def ctxT : Ctx S :=
   [.observed (.ProtoAction .Reveal [mv 1]) ⟨14⟩,
    .formula (.allT ⟨5⟩ (.or (.atom false (.action (.ProtoAction .Reveal [mv 1]) ⟨5⟩))
@@ -303,12 +290,6 @@ example : (checkReduction registry []
 /-- A formula the context does not hold is not instantiated. -/
 example : checkReduction registry [] [.observed (.ProtoAction .Reveal [mv 9]) ⟨1⟩]
     (.instantiate capF [(⟨50⟩, mv 9)] [(⟨50⟩, ⟨1⟩)]) = none := by decide
-
-/-- `kuLog` needs a reachable `KU`, `kuFact` a logged one. -/
-example : checkReduction registry [] [.observed (.KU (mv 3)) ⟨2⟩] (.kuLog (mv 3) ⟨2⟩) = none := by
-  decide
-example : checkReduction registry [] [.factInState (.KU (mv 3)) ⟨2⟩] (.kuFact (mv 3) ⟨2⟩) =
-    none := by decide
 
 /-! ## The instance the search takes
 

@@ -27,8 +27,7 @@ The reductions keep the property, as they keep the universals the check decides
 * A substitution of a definition is capture-checked too (`Checker.substFormula`).
 * A rewriting (`normalize`) in a context without destructors over a structural carrier rewrites
   a pattern into one with the same metavariables (`metas_iff_of_openEq`).
-* The one universal a reduction makes up states that no step lies between two slots (`kuFact`).
-  Its bound slot occurs in its body.
+* No reduction makes up a universal.
 
 So every binder of a context the checker reaches occurs in its body (`Reached.bindersOccur`),
 from a seed whose binders occur and a source table whose leaves' binders occur.
@@ -239,12 +238,6 @@ theorem instantiateE_bindersOccur {registry : GRuleRegistry Sig}
 
 /-! ## The statement that no step lies between two slots -/
 
-/-- **The bound slot of the adjacency statement `kuFact` adds occurs in its body.** -/
-theorem adjacent_bindersOK (j p k : TimeMetaId) :
-    (Constraint.adjacent j p k : Constraint Sig).bindersOK = true := by
-  simp [Constraint.adjacent, Constraint.bindersOK, NNFFormula.bindersOccur,
-    NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas]
-
 /-! ## Contexts whose binders occur -/
 
 section
@@ -391,42 +384,6 @@ theorem bindersIn_coerceAtSlot (registry : GRuleRegistry Sig)
   unfold coerceAtSlot
   split <;> simp
 
-theorem bindersIn_materializeFrom (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      BindersIn (FactSourceCase.materializeFrom q k Fs)
-  | _, [] => bindersIn_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeFrom, bindersIn_cons,
-        Constraint.bindersOK_factInState, Constraint.bindersOK_ltIdx, true_and]
-      exact bindersIn_materializeFrom q (k + 1) Fs
-
-theorem bindersIn_materializeConcluded (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      BindersIn (FactSourceCase.materializeConcluded q k Fs)
-  | _, [] => bindersIn_nil
-  | k, _ :: Fs => by
-      simp only [FactSourceCase.materializeConcluded, bindersIn_cons,
-        Constraint.bindersOK_conclusionAt, Constraint.bindersOK_ltIdx, true_and]
-      exact bindersIn_materializeConcluded q (k + 1) Fs
-
-/-- **A source case adds no formula with a binder**: what it adds are facts in a state, recorded
-conclusions, equations and the node of the step that builds its fact. -/
-theorem bindersIn_added (sc : FactSourceCase Sig)
-    (q : TimeMetaId) (k : Nat) : BindersIn (sc.added q k) := by
-  simp only [FactSourceCase.added, bindersIn_append, bindersIn_map,
-    Constraint.bindersOK_eqTerm, implies_true, true_and]
-  refine ⟨⟨bindersIn_materializeFrom _ _ _, bindersIn_materializeConcluded _ _ _⟩, ?_⟩
-  cases sc.built with
-  | none => exact bindersIn_nil
-  | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
-
-/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
-(`bindersIn_added`), and the exploitation of its building step's premises. -/
-theorem bindersIn_checked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) : BindersIn (sc.checked registry q k) :=
-  FactSourceCase.forall_checked registry (bindersIn_added sc q k) fun s nd _ =>
-    bindersIn_exploitPremises registry nd s _
-
 /-! ## Each reduction keeps the binders occurring -/
 
 /-- **Every case puts constraints in front of the context, each a formula whose binders occur or
@@ -491,19 +448,6 @@ theorem nodeActionBranches_binders (n : Node Sig) (A : GActionPattern Sig) :
   · obtain ⟨eqs, -, rfl⟩ := Option.map_eq_some_iff.mp ha
     exact ⟨_, rfl, by simp⟩
 
-theorem producerBranches_binders [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry))
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsBinders ctx (producerBranches registry refs next ctx F slot) := fun c hc => by
-  simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
-  obtain ⟨lr, -, fp, -, hfp⟩ := hc
-  split at hfp
-  · cases hfp
-  · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
-    exact ⟨_, rfl, bindersIn_cons.mpr
-        ⟨rfl, bindersIn_withExploit _ (bindersIn_unifiedRuleBody _ _ _ _)
-      _⟩⟩
-
 theorem solvePremiseBranches_binders [RegistryEvidence registry] (P : GFactPattern Sig)
     (t : TimeMetaId) (l : Nat) :
     AddsBinders ctx (solvePremiseBranches registry next ctx P t l) := fun c hc => by
@@ -515,19 +459,6 @@ theorem solvePremiseBranches_binders [RegistryEvidence registry] (P : GFactPatte
     exact ⟨_, rfl, bindersIn_cons.mpr
         ⟨rfl, bindersIn_withExploit _ (bindersIn_unifiedRuleBody _ _ _ _)
       _⟩⟩
-
-theorem producerCases_binders [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
-    AddsBinders ctx (producerCases registry refs next ctx F slot) := by
-  unfold producerCases
-  split
-  · split
-    · intro c hc
-      simp only [refinedSourceBranches, List.mem_map] at hc
-      obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, bindersIn_checked registry _ _ _⟩
-    · exact producerBranches_binders registry refs F slot
-  · exact producerBranches_binders registry refs F slot
 
 theorem freshUnique_binders [RegistryEvidence registry] {n : Sig.GTermPattern}
     (h : checkFreshUniqueReduction registry next ctx n = some cases) : AddsBinders ctx cases := by
@@ -612,43 +543,6 @@ theorem openExistsMsg_binders (hctx : BindersIn ctx) {φ : NNFFormula Sig}
     · cases h
   · cases h
 
-theorem kuLog_binders [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) : AddsBinders ctx cases := by
-  unfold checkKuLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsBinders.case (by simp)
-
-theorem kuFact_binders [RegistryEvidence registry] {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : checkKuFactReduction registry next ctx t j = some cases) : AddsBinders ctx cases := by
-  unfold checkKuFactReduction at h
-  split at h
-  · cases h
-    refine AddsBinders.case (by
-      simp only [bindersIn_cons, bindersIn_nil, and_true, Constraint.bindersOK_factInState,
-        Constraint.bindersOK_ltIdx, true_and]
-      exact adjacent_bindersOK _ _ _)
-  · cases h
-
-theorem producer_binders [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) : AddsBinders ctx cases := by
-  unfold checkProducerReduction at h
-  split at h
-  · cases h
-    exact producerCases_binders registry refs F _
-  · cases h
-
-theorem producerAt_binders [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {F : GFactPattern Sig} {slot : TimeMetaId}
-    (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    AddsBinders ctx cases := by
-  unfold checkProducerAtReduction at h
-  split at h
-  · cases h
-    exact producerCases_binders registry refs F _
-  · cases h
-
 theorem openExistsAction_binders {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsBinders ctx cases := by
   unfold checkOpenExistsAction at h
@@ -681,13 +575,6 @@ theorem rewriteObserved_binders {A : GActionPattern Sig} {src dst : Sig.GTermPat
     (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
     AddsBinders ctx cases := by
   unfold checkRewriteObservedReduction at h
-  repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsBinders.case (by simp)
-
-theorem rewriteFact_binders {F : GFactPattern Sig} {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) : AddsBinders ctx cases := by
-  unfold checkRewriteFactReduction at h
   repeat' split at h
   all_goals (try cases h)
   all_goals exact AddsBinders.case (by simp)
@@ -978,8 +865,6 @@ theorem checkReductionFrom_binders (registry : GRuleRegistry Sig) [RegistryEvide
     (hr : r.dataConstructorOnly = true)
     (h : checkReductionFrom registry refs next ctx r = some cases) : CasesBinders cases := by
   cases r with
-  | producer F => exact (producer_binders registry refs h).cases hctx
-  | producerAt F slot => exact (producerAt_binders registry refs h).cases hctx
   | substitute x t => exact substitute_binders registry hctx h
   | solveFor l r x t => exact solveFor_binders registry hctx h
   | defVariants x t =>
@@ -1001,7 +886,6 @@ theorem checkReductionFrom_binders (registry : GRuleRegistry Sig) [RegistryEvide
   | openExistsAction φ => exact (openExistsAction_binders h).cases hctx
   | decomposeFormula φ => exact (decomposeFormula_binders hctx h).cases hctx
   | rewriteObserved A src dst => exact (rewriteObserved_binders h).cases hctx
-  | rewriteFact F src dst => exact (rewriteFact_binders h).cases hctx
   | decomposeTermEq l r => exact (decomposeTermEq_binders registry h).cases hctx
   | openExistsFormula φ => exact (openExistsFormula_binders hctx h).cases hctx
   | chainUnique A n chain off => exact (chainUnique_binders registry h).cases hctx
@@ -1010,8 +894,6 @@ theorem checkReductionFrom_binders (registry : GRuleRegistry Sig) [RegistryEvide
   | splitAtoms l r => exact (splitAtoms_binders registry h).cases hctx
   | instantiate φ σ ρ => exact (instantiate_binders registry hctx h).cases hctx
   | openExistsMsg φ => exact (openExistsMsg_binders hctx h).cases hctx
-  | kuLog t s => exact (kuLog_binders registry h).cases hctx
-  | kuFact t j => exact (kuFact_binders registry h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_binders h).cases hctx
   | nodeEq s t => exact (nodeEq_binders h).cases hctx
   | solvePremise t l => exact (solvePremise_binders registry h).cases hctx
@@ -1115,13 +997,10 @@ theorem checkReductionFromR_adds (registry : GRuleRegistry Sig) [RegistryEvidenc
       have h' : checkVariantsReduction registry next ctx l r = some cases := h
       rw [variants_eq_none registry hv] at h'
       cases h'
-  | producer F => exact producer_binders registry refs h
-  | producerAt F slot => exact producerAt_binders registry refs h
   | freshUnique n => exact freshUnique_binders registry h
   | openExistsAction φ => exact openExistsAction_binders h
   | decomposeFormula φ => exact decomposeFormula_binders hctx h
   | rewriteObserved A src dst => exact rewriteObserved_binders h
-  | rewriteFact F src dst => exact rewriteFact_binders h
   | decomposeTermEq l r => exact decomposeTermEq_binders registry h
   | openExistsFormula φ => exact openExistsFormula_binders hctx h
   | chainUnique A n chain off => exact chainUnique_binders registry h
@@ -1130,8 +1009,6 @@ theorem checkReductionFromR_adds (registry : GRuleRegistry Sig) [RegistryEvidenc
   | splitAtoms l r => exact splitAtoms_binders registry h
   | instantiate φ σ ρ => exact instantiate_binders registry hctx h
   | openExistsMsg φ => exact openExistsMsg_binders hctx h
-  | kuLog t s => exact kuLog_binders registry h
-  | kuFact t j => exact kuFact_binders registry h
   | splitNotBefore i j => exact splitNotBefore_binders h
   | nodeEq s t => exact nodeEq_binders h
   | solvePremise t l => exact solvePremise_binders registry h

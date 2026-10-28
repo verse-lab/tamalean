@@ -42,12 +42,10 @@ variants and without groups. -/
 theorem checkReductionFrom_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
     (refs : List (SourceRefinement registry)) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
-    {cases : List (Supply × Ctx Sig)} (hctx : GuardedIn ctx) (hnext : next.Bounds ctx)
+    {cases : List (Supply × Ctx Sig)} (hctx : GuardedIn ctx) (_hnext : next.Bounds ctx)
     (h : checkReductionFrom registry refs next ctx r = some cases) :
     KeepsCtx registry ctx cases := by
   cases r with
-  | producer F => exact (producer_guarded registry refs h).keeps
-  | producerAt F slot => exact (producerAt_guarded registry refs h).keeps
   | substitute x t =>
       intro c hc dt tv iv π hall
       obtain ⟨c', rfl, hiff⟩ :=
@@ -82,7 +80,6 @@ theorem checkReductionFrom_keeps (registry : GRuleRegistry Sig) [RegistryEvidenc
   | openExistsAction φ => exact (openExistsAction_guarded h).keeps
   | decomposeFormula φ => exact (decomposeFormula_guarded hctx h).keeps
   | rewriteObserved A src dst => exact (rewriteObserved_guarded h).keeps
-  | rewriteFact F src dst => exact (rewriteFact_guarded h).keeps
   | decomposeTermEq l r => exact (decomposeTermEq_guarded registry h).keeps
   | openExistsFormula φ => exact (openExistsFormula_guarded hctx h).keeps
   | chainUnique A n chain off => exact (chainUnique_guarded registry h).keeps
@@ -91,8 +88,6 @@ theorem checkReductionFrom_keeps (registry : GRuleRegistry Sig) [RegistryEvidenc
   | splitAtoms l r => exact (splitAtoms_guarded registry h).keeps
   | instantiate φ σ ρ => exact (instantiate_guarded registry hctx h).keeps
   | openExistsMsg φ => exact (openExistsMsg_guarded hctx h).keeps
-  | kuLog t s => exact (kuLog_guarded registry h).keeps
-  | kuFact t j => exact (kuFact_guarded registry hnext h).keeps
   | splitNotBefore i j => exact (splitNotBefore_guarded h).keeps
   | nodeEq s t => exact (nodeEq_guarded h).keeps
   | solvePremise t l => exact (solvePremise_guarded registry h).keeps

@@ -105,12 +105,10 @@ inductive FmlD where
   deriving Inhabited, Repr
 
 inductive RedD where
-  | producer (F : FactD)
   | freshUnique (n : PatD)
   | openExistsAction (f : FmlD)
   | decomposeFormula (f : FmlD)
   | rewriteObserved (A : ActD) (src dst : PatD)
-  | rewriteFact (F : FactD) (src dst : PatD)
   | decomposeTermEq (a b : PatD)
   | openExistsFormula (f : FmlD)
   | chainUnique (A : ActD) (n : PatD) (chain : List FactD) (off : Nat)
@@ -119,13 +117,10 @@ inductive RedD where
   | splitAtoms (l r : PatD)
   | instantiate (φ : FmlD) (σ : List (Nat × PatD)) (ρ : List (Nat × Nat))
   | openExistsMsg (φ : FmlD)
-  | kuLog (t : PatD) (s : Nat)
-  | kuFact (t : PatD) (j : Nat)
   | kuImplicit (t : PatD) (j : Nat)
   | kuUnique (t : PatD) (i j : Nat)
   | kdUnique (t : PatD) (i j : Nat)
   | kdBeforeKu (t : PatD) (i j : Nat)
-  | producerAt (F : FactD) (slot : Nat)
   | splitNotBefore (i j : Nat)
   | nodeEq (s t : Nat)
   | solvePremise (t l : Nat)
@@ -263,7 +258,6 @@ def encFml (registry : GRuleRegistry Sig) : NNFFormula Sig → Option FmlD
   | .exT i f => (encFml registry f).map (.exT i.val)
 
 def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
-  | .producer F => (encFact registry F).map .producer
   | .splitEq a b => some (.splitEq a.val b.val)
   | .consumerCollide n chain off => do
       let x ← encPat Sig n; let cs ← chain.mapM (encFact registry)
@@ -275,13 +269,10 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
       let σ' ← σ.mapM fun (m, p) => (encPat Sig p).map (m.val, ·)
       some (.instantiate f σ' (ρ.map fun (i, s) => (i.val, s.val)))
   | .openExistsMsg φ => (encFml registry φ).map .openExistsMsg
-  | .kuLog t s => (encPat Sig t).map (.kuLog · s.val)
-  | .kuFact t j => (encPat Sig t).map (.kuFact · j.val)
   | .kuImplicit t j => (encPat Sig t).map (.kuImplicit · j.val)
   | .kuUnique t i j => (encPat Sig t).map (.kuUnique · i.val j.val)
   | .kdUnique t i j => (encPat Sig t).map (.kdUnique · i.val j.val)
   | .kdBeforeKu t i j => (encPat Sig t).map (.kdBeforeKu · i.val j.val)
-  | .producerAt F slot => (encFact registry F).map (.producerAt · slot.val)
   | .splitNotBefore i j => some (.splitNotBefore i.val j.val)
   | .chainStep s k t l => some (.chainStep s.val k t.val l)
   | .constructionNormal s => some (.constructionNormal s.val)
@@ -310,9 +301,6 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .rewriteObserved A s d => do
       let a ← encAction registry A; let x ← encPat Sig s; let y ← encPat Sig d
       some (.rewriteObserved a x y)
-  | .rewriteFact F s d => do
-      let f ← encFact registry F; let x ← encPat Sig s; let y ← encPat Sig d
-      some (.rewriteFact f x y)
   | .decomposeTermEq a b => do
       let x ← encPat Sig a; let y ← encPat Sig b; some (.decomposeTermEq x y)
   | .openExistsFormula f => (encFml registry f).map .openExistsFormula
@@ -559,8 +547,7 @@ theorem encRed_isSome (r : Reduction Sig) : (encRed registry r).isSome = true :=
       rw [mapM_eq_some chain (g := encFactT (registry := registry)) (encFact_eq_some ht)]
       rfl
   | sortVariants c => cases c <;> simp [encRed, encPat_eq_some]
-  | _ => simp [encRed, encPat_eq_some, encFact_eq_some ht, encAction_eq_some ht,
-      encFml_eq_some ht, hfl]
+  | _ => simp [encRed, encPat_eq_some, encAction_eq_some ht, encFml_eq_some ht, hfl]
 
 /-- **A constraint encodes**, where the tables have every symbol and its rule is the
 registry's. -/

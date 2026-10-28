@@ -1362,8 +1362,7 @@ theorem checkReductionR_extends (hext : ∀ r ∈ refs, r.ExtendsOn R.NonRedunda
 /-- **A reduction over non-redundant traces, from a supply, keeps a context realized** on a valid
 trace the criteria keep: a realized context that its supply bounds has a realized case that its
 supply bounds.  A reduction that needs non-redundant traces has a case in the extending form, by
-`hn` with the criteria's evidence for it (`checkReductionFromR_caseExtends_of_needs`); `producer`
-and `producerAt` use `hn` with the sources' certificate (`checkReductionFrom_soundOn`); the cases
+`hn` with the criteria's evidence for it (`checkReductionFromR_caseExtends_of_needs`); the cases
 `solveAction` takes from the source table `T`, the table's certificate (`TableCoversOn`). -/
 theorem checkReductionFromR_sound (T : List (SourceEntry Sig))
     (htable : TableCoversOn registry R.NonRedundant T) {dt : GDetailedTrace Sig}

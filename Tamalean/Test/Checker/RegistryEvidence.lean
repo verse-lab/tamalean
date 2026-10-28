@@ -20,8 +20,9 @@ themselves, evaluated where they are read (`RegistryEvidence.ofChecks`).  What i
   frontend's, its Booleans are literals and all `true`, and the facts follow as propositions;
 * **every model the frontend builds in the modules this file imports passes every check**,
   `inOnlyFromSendB` among them, read off the instances in the environment;
-* **the reductions read the record**: with a record that leaves a fact out, the reduction that
-  needs it is rejected, on a registry that has the fact;
+* **the reductions read the record**: with a record that leaves a fact out, the exploitation of
+  a node's premise that needs it adds nothing (`exploitAt`), and the reduction that needs it is
+  rejected, on a registry that has the fact;
 * **a registry built by hand** has the checks as its record;
 * **a check that fails**: a rule other than `isend` that concludes an `In` fails
   `inOnlyFromSendB`, its record says so, and a received message gets no sending step there
@@ -131,19 +132,15 @@ private def noFrFromFresh : RegistryEvidence registry where
   frFromFresh := false
   frFromFresh_sound := nofun
 
-/-- A reachable `KU(?0)` at `#0`. -/
-private def kuCtx : Ctx S := [.factInState (.KU (mv 0)) ⟨0⟩]
-
-/-- With the frontend's record, `kuLog` is accepted, and a node's `In` premise gets its sending
-step (`exploitAt`)… -/
-example : (checkReduction registry [] kuCtx (.kuLog (mv 0) ⟨0⟩)).isSome = true := by
-  decide +kernel
+/-- With the frontend's record, a node's `KU` premise is logged before it, and its `In` premise
+gets its sending step (`exploitAt`)… -/
+example : exploitAt registry ⟨0⟩ 1 (.KU (mv 0)) 0 =
+    [Constraint.observed (.KU (mv 0)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩] := by decide +kernel
 example : (exploitAt registry ⟨0⟩ 1 (.In (mv 0)) 0).isEmpty = false := by decide +kernel
 
-/-- …and with a record that leaves the fact out, on the same registry, it is not, and the premise
-gets none: the reductions read the record, and evaluate no check. -/
-example : @checkReduction S registry noKuLogged [] kuCtx (.kuLog (mv 0) ⟨0⟩) = none := by
-  decide +kernel
+/-- …and with a record that leaves the fact out, on the same registry, neither premise gets
+anything: the reductions read the record, and evaluate no check. -/
+example : @exploitAt S registry noKuLogged ⟨0⟩ 1 (.KU (mv 0)) 0 = [] := by decide +kernel
 example : @exploitAt S registry noInOnlyFromSend ⟨0⟩ 1 (.In (mv 0)) 0 = [] := by decide +kernel
 
 /-- The same for the uniqueness of a fresh name, which two steps take. -/

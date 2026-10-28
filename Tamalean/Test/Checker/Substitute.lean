@@ -21,7 +21,7 @@ theory in which `Send` puts `'g'^~x` in a `Msg` that `Recv` reads as `Msg(X)`:
 2. **a node and an edge**: `solvePremise` on `Recv`'s premise `Msg(?0)` adds the `Send` node, the
    edge and the definition `'g'^?1 = ?0`.  After the substitution the node's premise is
    `Msg('g'^?1)` at the same position, the edge is the edge, and the search still reads the
-   premise as solved; a fact restated along the equation (`rewriteFact`) is a premise to chase;
+   premise as solved;
 3. **the search**: it proposes the substitution where the criteria's data asks for it, not for a
    sorted metavariable defined as an application; its memo follows, and so does the explanation
    of an attacker fact that the trace's construction reads; a substitution the plan below does
@@ -217,14 +217,6 @@ example : ((nodesAt substituted ⟨0⟩).head?.bind (·.premise? 0), substituted
 #guard (Search.solvedOccurrences substituted).contains (msg (expP g (mv 1)), ⟨0⟩)
 #guard (Search.openPosition? substituted (msg (expP g (mv 1))) ⟨0⟩).isNone
 
-/-- **A fact restated along the equation is a fact of its own**: `rewriteFact` adds
-`Msg('g'^?1)` in the state at `#0`, which no edge solves, and the search has it to chase. -/
-example : checkReduction registry [] solved (.rewriteFact (msg (mv 0)) (mv 0) (expP g (mv 1))) =
-    some [.factInState (msg (expP g (mv 1))) ⟨0⟩ :: solved] := by decide +kernel
-
-#guard (Search.openPremises registry (.factInState (msg (expP g (mv 1))) ⟨0⟩ :: solved))
-  == [(msg (expP g (mv 1)), ⟨0⟩)]
-
 end Nodes
 
 /-! ## 3. The search -/
@@ -302,15 +294,15 @@ private def asSubstitution :
   | .close _ => true
   | _ => false
 
--- **a step below it that names the new spelling is spelled as before**: the chase of
--- `Msg('g'^?1)` is that of `Msg(?0)` on the context without the substitution, which has the
--- fact so and takes the step; the checker decides whether the plan then checks (`respell`)
+-- **a step below it that names the new spelling is spelled as before**: the origin of
+-- `Got('g'^?1)` is that of `Got(?0)` on the context without the substitution, which has the
+-- action so and takes the step; the checker decides whether the plan then checks (`respell`)
 #guard
-  match Search.respellReduction ⟨0⟩ (expP g (mv 1)) (.producerAt (msg (expP g (mv 1))) ⟨0⟩) with
-  | .producerAt F s => F == msg (mv 0) && s == ⟨0⟩
+  match Search.respellReduction ⟨0⟩ (expP g (mv 1)) (.solveAction ⟨0⟩ (got (expP g (mv 1)))) with
+  | .solveAction s A => A == got (mv 0) && s == ⟨0⟩
   | _ => false
-#guard (checkReduction registry [] solved (.producerAt (msg (expP g (mv 1))) ⟨0⟩)).isNone
-#guard (checkReduction registry [] solved (.producerAt (msg (mv 0)) ⟨0⟩)).isSome
+#guard (checkReduction registry [] solved (.solveAction ⟨0⟩ (got (expP g (mv 1))))).isNone
+#guard (checkReduction registry [] solved (.solveAction ⟨0⟩ (got (mv 0)))).isSome
 
 end Search
 
@@ -385,8 +377,8 @@ The key of a `Secret` is `?2`, which the step that logs it defines as `exp(?9, ?
 substitution the search works on `KU(exp(?9, ?8))`, and the substitutions themselves are dropped
 from the plan it hands the kernel where the steps below them check on the context as it was
 (`Search.respell`).  The search reads the model's graph sources, whose source for an honest key
-reads the key after the context's definitions: so with or without substitution it restates no
-fact (`rewriteFact`), and `certify`'s two plans below are the same. -/
+reads the key after the context's definitions: so `certify`'s two plans below, with and without
+substitution, are the same. -/
 
 section EndToEnd
 
@@ -395,13 +387,7 @@ open Tamalean.Test.Reuse.Lemmas
 
 example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
   refute_enter
-  guard_plan_lacks "rewriteFact" "rewriteObserved"
-  certify_leaf
-
-set_option tamalean.certifySubstitution false in
-example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
-  refute_enter
-  guard_plan_lacks "rewriteFact"
+  guard_plan_lacks "rewriteObserved"
   certify_leaf
 
 set_option tamalean.certifyStats true in

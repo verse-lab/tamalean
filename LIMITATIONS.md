@@ -92,8 +92,8 @@ first steps for Diffie-Hellman and xor. No finite-variant preprocessing is
 implemented.
 
 **Unification of a new node with its goal: what every carrier allows, and no
-more.** A reduction that adds a node for a goal (`producer`, `producerAt`,
-`solveAction`, `solvePremise`, `chainStep`)
+more.** A reduction that adds a node for a goal (`solveAction`, `solvePremise`,
+`chainStep`)
 unifies the rule's pattern with the goal
 (`Engine/Proof/Checker/NodeBinding.lean`), as Tamarin does when it inserts a
 node:
@@ -476,12 +476,14 @@ fact schema of any kind (`KU`, `KD`, or a protocol fact). The convenience
 `KU`-only term refinement, optionally with AND--OR cases, into a
 `SourceRefinement`.
 
-### 1.4 Refinements are used only by fact-producer reductions
+### 1.4 No reduction reads a source refinement
 
 Refinement lists are threaded through `checkReduction`, `checkPlan` and their
-soundness theorems. A `producer F` reduction first tries the selected AND--OR
-refinement and otherwise branches over `(registry.resolveSources refs F).rules`.
-No tactic passes a refinement any more: every tactic passes the empty list and
+soundness theorems, but no reduction reads them: the one that did, the producer
+of a fact in a state (`producer`, and `producerAt` at a named slot), is gone,
+with the facts in a state outside a node it chased. Every premise is solved at
+its position in a node (`solvePremise`), and a `KU` at its logging
+(`solveAction`). No tactic passes a refinement: every tactic passes the empty list and
 reads the registry's graph sources and source tables (below), and a `using S`
 clause names handwritten graph sources (`List GraphSource`), which the tactics
 read in front of them. No tactic reads a registry's `DefaultSources` or
@@ -495,14 +497,9 @@ classes and the families derived from a registry (`RegistrySources.lean`, §3)
 remain, but only tests read the families, and they register them with
 `derived_families` (`Test/Sources/DerivedFamilies.lean`).
 
-Refinements do not currently affect action-origin enumeration or other
-reductions, and the selected rules still require the producer reduction to scan
-their conclusions for matching instances.
-
-**Source tables are read by `solveAction`, not by `producer`.** An entry of a
-source table (`SourceEntry`, `Sources/SourceCases.lean`) answers an action goal,
-`KU(t)` logged at a slot, where a refinement answers a fact in a state; its cases
-are contexts with nodes, edges and chains, where a refinement's are ingredient
+**Source tables are read by `solveAction`.** An entry of a source table
+(`SourceEntry`, `Sources/SourceCases.lean`) answers an action goal, `KU(t)`
+logged at a slot; its cases are contexts with nodes, edges and chains, where a refinement's are ingredient
 facts and equations (`FactSourceCase`). So a table is no `RefinedSources`, and it
 is not in the refinement list: the checker reads it from the criteria's data
 (`CriteriaData.table`, empty in `RedundancyCriteria.checkerData`), and
@@ -1054,17 +1051,16 @@ secret. The recursive `Covered` abstraction exists separately.
 
 The structural refutation checker's attacker-deduction chase has these pieces:
 
-- matched `producer` branches now expose their actions and substituted premises;
-  `Fr` premises additionally receive a `frPremise` view, so ordinary producer
-  recursion and freshness collisions are expressible;
-- matched producer and action-origin branches expose rule identity and
-  substituted side conditions, in addition to actions and premises;
-- a producer's conclusion is unified with the fact (§1.2): its parameters that
-  face a part of the fact are bound to it, the others are renamed above the
-  context's metavariables, and the equations the unification keeps are exposed;
-- producer branches record that the producer came strictly before the consumer
-  (`ltIdx`), and refined source cases place each ingredient fact before the
-  query the same way (`FactSourceCase.materializeFrom`).
+- the branches of `solvePremise` and `solveAction` expose the rule identity, the
+  substituted side conditions, the actions and the premises of the step they add;
+  `Fr` premises additionally receive a `frPremise` view, so freshness collisions
+  are expressible;
+- the conclusion of the step that supplies a premise is unified with the premise
+  (§1.2): its parameters that face a part of the premise are bound to it, the
+  others are renamed above the context's metavariables, and the equations the
+  unification keeps are exposed;
+- the edge that a branch of `solvePremise` adds orders the supplying step before
+  the consumer.
 
 More fundamentally, raw KD deduction has cyclic symbolic shape: `KD(t)` may be
 produced from `KD(pair(t,x))`, which may itself come from a still larger carrier.
@@ -1463,12 +1459,6 @@ What exists:
   models over multiset union: the fact is about the registry, the reductions read no
   criterion, and the union deconstruction `d_mun` has the shape of a deconstruction
   rule;
-- a `KD` in a state that is no node's premise, which a source case with a `KD`
-  ingredient leaves, is chased as any fact in a state: `producer` by the rules that
-  conclude `KD`, a node of `irecv` or of a deconstruction rule, whose `KD` premise
-  `solvePremise` then solves by a chain. The search does not propose that chase: it
-  solves a `KD` only as a premise of a node, by its chain, also in its last tier where
-  nothing explains the `KD` (`explainMoves`);
 - `Reduction.chainStep s k t l`: the chain ends, an edge from its start to its end,
   with the equations between the parts of the two `KD` terms; or its first link goes
   into the `KD` premise of a step of one of the registry's deconstruction rules, one
@@ -1691,8 +1681,8 @@ Currently supported:
 - equality introduced by the fresh-uniqueness reduction;
 - contradiction between an observed `P`/`Q` pair and the or-shaped escape
   `∀ X : msg. ∀ #r. ¬P(X)@r ∨ ¬Q(X)@i` at a shared syntactic witness;
-- rewriting an observation or a reachable fact along a context
-  equation (`rewriteObserved`, `rewriteFact`), and decomposing a function-headed
+- rewriting an observation along a context equation (`rewriteObserved`), and
+  decomposing a function-headed
   equation into per-argument equations (`decomposeTermEq`). An equation one
   side of which the context records as no application is read after the
   context's own equations are substituted as definitions: `?y = h(h(?x))` next
@@ -1722,18 +1712,9 @@ Currently supported:
   formula (a seeded lemma, or a universal of the negated goal) at bindings the
   plan supplies, dropping the disjuncts the context refutes and closing the
   branch when none remain (`instantiate`);
-- moving attacker knowledge between facts and actions: a reachable `KU t` was
-  logged as the action `KU t` (`kuLog`), and a logged `KU t` is reachable
-  right after it, with no step in between (`kuFact`, recording
-  `Constraint.adjacent`), each under a fact about the registry's rules that the
-  frontend decides once per model and both checkers read (`RegistryEvidence`), as
-  the uniqueness of fresh names reads that only `fr` concludes `Fr`. A received
-  `In t` needs no reduction: its sending step comes with its node (below);
 - equality introduced by the certified linear-lineage collision
   (`chainUnique` over `chainCollision_sound`), and by two consumers of such a
   lineage (`consumerCollide`);
-- the producer of a fact at a slot the plan names (`producerAt`), where
-  `producer` takes the frontmost occurrence of the fact;
 - an action solved at its slot (`solveAction`), Tamarin's two arms: at a slot
   with no node, a case per action of a rule that can be it, the rule's node at
   the slot; at a node, a case per action of the node, with the equations of the
@@ -1742,18 +1723,16 @@ Currently supported:
   inserts a node: a `KU` premise is logged before the step, an `In` premise gets
   the `isend` step that sent it (its edge, and its own `KU` logged before it), and
   an `Fr` premise the `fr` step that generated it (its edge), each under a fact
-  about the registry's rules (`kuLogged`, `inOnlyFromSend`, `frOnlyFromFr`). The
-  step a source case builds its fact with (a construction's `ku_f`,
-  `FactSourceCase.built`) is exploited too (`FactSourceCase.checked`), and the
-  case no longer places its arguments' `KU` in a state as well;
+  about the registry's rules (`kuLogged`, `inOnlyFromSend`, `frOnlyFromFr`) that
+  the frontend decides once per model and both checkers read (`RegistryEvidence`),
+  as the uniqueness of fresh names reads that only `fr` concludes `Fr`;
 - the premise of a node by its position (`solvePremise`): a node of the
   providing step at a fresh slot, and an edge from its conclusion to the
   premise (`Constraint.edge`), which names the trace's provider of the premise
   (`Providers`); and edge uniqueness (`edgeUnique`), as Tamarin enforces it:
   two edges into one premise come from one conclusion, for every premise, and
-  two out of one linear conclusion go to one premise. The search solves so the
-  premises of protocol facts that no source refinement resolves, and the
-  others through their facts (`producer`);
+  two out of one linear conclusion go to one premise. The search solves every
+  premise of a node so;
 - merging two instances of a rule the context identifies as one step: the two
   nodes parameter by parameter (`nodeEq`), as Tamarin unifies two instances
   position by position;
@@ -1796,7 +1775,7 @@ Currently supported:
   its `=` atoms identify, as `#i < #j`, `#j < #k`, `#k = #i` (`cyclicOrder`,
   Tamarin's contradiction `Cyclic`). It reads the `<` and `=` atoms only;
 - a slot the context orders strictly between two slots it says no step lies
-  between (`Constraint.adjacent`, which `kuFact` records): one of the two is
+  between (`Constraint.adjacent`): one of the two is
   then ordered before itself by `before` (`adjacentClash`). The orderings must
   name the two slots as they stand: an adjacency whose slots the orderings
   reach only through an `=` atom is not refuted;
@@ -1843,7 +1822,7 @@ Currently missing:
   does not order is not split into the two orders, as Tamarin splits it: the
   trace built from a leaf gives two such slots two positions, in either order;
 - congruence closure for message equalities: an equation is used one at a time
-  (`rewriteObserved`, `rewriteFact`, `decomposeTermEq`), substituted as the
+  (`rewriteObserved`, `decomposeTermEq`), substituted as the
   definition of a metavariable by the closer that reads it (`openContra`), or
   substituted into the context by a plan's step (`substitute`, one definition
   at a time). So the occurs check reads an
@@ -2887,7 +2866,7 @@ states an adjacency (`Reached.guardedUniversals`: the openings and substitutions
 of formulas are capture-checked and keep what the check reads of a universal, an
 instance whose substitution would capture a variable renames its binders apart
 first, which keeps it too, a rewriting keeps the metavariables of a pattern in a
-context without destructors, and the slot `kuFact` binds is new); every edge joins two
+context without destructors, and no reduction makes up a universal); every edge joins two
 facts, and every node's action is observed at the node's slot as an action,
 that every solution of the context's equations makes one (`Reached.edgesUnified`,
 `Reached.actionsUnified`); every chain starts at the slot of a node of `irecv`
@@ -2969,9 +2948,8 @@ its context, or says what it says); and every binder of a formula of a reached
 context occurs in its body (`Reached.bindersOccur`, in
 `Core/Search/Invariant/BindersOccur.lean`: the openings and substitutions are
 capture-checked and keep the bound variables of every atom, an instance whose
-substitution would capture renames its binders by injective maps first, a
-rewriting keeps the metavariables of a pattern, and the bound slot of the
-statement `kuFact` adds occurs in its body).
+substitution would capture renames its binders by injective maps first, and a
+rewriting keeps the metavariables of a pattern).
 
 **The construction** (`SolvedForm.lean`) carries an invariant of its state with
 its proof (`SolvedForm.Built.Sound`): the trace it builds, from any leaf,
@@ -3017,8 +2995,8 @@ only where it keeps the leaf's orderings with those recorded before
 (`SolvedForm.orderedB`, carried by its state), only where no class the leaf
 separates from the slot's class by a negated time equality has it
 (`SolvedForm.apartB`, carried by its state too), and only where it leaves no
-step between two slots the leaf says are adjacent (`Constraint.adjacent`, which
-`kuFact` adds): the class of the later slot gets its time point only where the
+step between two slots the leaf says are adjacent (`Constraint.adjacent`): the
+class of the later slot gets its time point only where the
 earlier's has one, at most one before it (`SolvedForm.adjacentB`), so these
 statements hold on the trace (`SolvedBuilt.adjacent`). A guarded universal of
 a solved leaf holds on the trace at every value of its binders at which the

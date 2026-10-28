@@ -7,8 +7,8 @@ import Tamalean.Examples.Minimal.CertifiedProofs
 `[reuse]` lemmas, and the search treats them as Tamarin's simplifier does: at every node, before
 any other move, it instantiates a lemma whose guard matches (`Reduction.instantiate`).  The guard
 is every action of the lemma's antecedent, matched at once against the branch's observations,
-also through the branch's equations; a reachable `KU t` counts too, once it is logged as the
-action `KU t` it must have been (`Reduction.kuLog`).  The instance's consequence is then opened
+also through the branch's equations; a node's `KU` premise counts too: it is logged as an action
+when the node is added (`withExploit`).  The instance's consequence is then opened
 (`openExistsMsg`, `openExistsFormula`), and a disjunction that genuinely branches waits until
 the protocol moves are done.
 
@@ -31,10 +31,9 @@ the attacker knows the key, has no such restatement.
 * `secrecy_KU`, whose guard is two actions (`Secret(A, B, s) @ #i & KU(s) @ #j`), proves nonce
   secrecy itself in seven steps (the search without it takes 88): the branch's `K(s)` becomes a
   logged `KU(s)`, which completes the guard.  `secrecy_KU` is itself found by the search: its
-  antecedent's logged `KU(s)` is solved through the sources of the reachable `KU(s)`
-  (`Reduction.kuFact`), as Tamarin solves a `KU` action.  That fact is recorded right after the
-  action, with no step between them, so a consequent ordered against the action's time is in
-  reach too (`secrecy_KU_ordered`).
+  antecedent's logged `KU(s)` is solved by its origin (`solveAction`), as Tamarin solves a `KU`
+  action.  The step that logs it is at the action's time, so a consequent ordered against that
+  time is in reach too (`secrecy_KU_ordered`).
 * `certify_leaf` takes a `with` clause as `certify` does.
 * A model can register lemmas that every bare `certify` or `certify_leaf` seeds
   (`DefaultLemmas`).
@@ -45,7 +44,8 @@ the attacker knows the key, has no such restatement.
   universals, one over two messages ruling out `Running`, one ruling out `KU` of the key, and
   the search closes its branches through their instances, as Tamarin's `S_∀` does with the
   goal's own formulas: the received ciphertext's branch by an instance, the constructed one by
-  logging the key's `KU` (`Reduction.kuLog`).  Seeded into the responder's
+  the key's `KU`, which is logged before the construction step (`withExploit`).  Seeded into
+  the responder's
   agreement, the lemma's guard matches the `KU` of the received first message, which the step
   that sent it logs: the checker adds that step with the responder's node (`withExploit`), as
   Tamarin adds the sending node of an `In` premise.
@@ -164,9 +164,9 @@ def secrecyKU : ReusableLemma registry :=
   ReusableLemma.ofModuloHolds (show ModuloTheory.Holds registry _ from secrecy_KU)
 
 /-- An initiator's nonce is known to the attacker only after a reveal of the initiator's key:
-the reveal is ordered before the knowledge action `KU(n) @ #j`.  `kuFact` records that the
-reachable `KU(n)` it solves is right after `#j`, with no step between them, so the reveal its
-sources find before that fact lies strictly before `#j`.  The same statement over every
+the reveal is ordered before the knowledge action `KU(n) @ #j`.  The origin of the action
+(`solveAction`) puts the step that logs `KU(n)` at `#j` itself, so the reveal its sources find
+before that step lies strictly before `#j`.  The same statement over every
 `Secret` is false: the responder accepts whatever nonce arrives under its key, so an attacker
 who knows a public name, then reveals the key and sends the name encrypted under it, makes the
 responder claim as secret a name the attacker knew before any reveal.
@@ -232,8 +232,8 @@ and the negated consequent `∀X #r. ¬Reveal(X) @ #r ∨ ¬Honest(X) @ #i ∨ �
 Tamarin's simplifier does.  The lemma's instance gives a reveal of an honest agent, but not its
 order against `#j`; the `KU(n)` action does.  Its `n` is the initiator's fresh nonce, and the
 search solves the `KU` of a fresh value with the action goals, before the protocol's premises
-(Tamarin ranks such fresh-knows goals before every other `KU` goal): the sources of the
-reachable `KU(n)` (`Reduction.kuFact`) find the reveal of the session's key, ordered before `#j`,
+(Tamarin ranks such fresh-knows goals before every other `KU` goal): the origin of the logged
+`KU(n)` (`solveAction`) finds the reveal of the session's key, ordered before `#j`,
 and the instance of the negated consequent at that reveal closes the branch.  Solved after the
 premises, as the other `KU` actions are, it came too late: the search chased the initiator's
 received message first, into other sessions, and failed. -/

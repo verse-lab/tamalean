@@ -32,10 +32,7 @@ a chain's steps.
 Both are sound on every trace of the registry, and both checkers accept them (`checkReduction`).
 The case of a `KD` premise needs that only `irecv` and deconstruction rules conclude `KD`
 (`GRuleRegistry.kdFromOutputs`), which the registry's evidence records
-(`RegistryEvidence.kdFromOutputs`); a chain's step needs no fact about the registry.  A `KD` in
-a state that is no node's premise, as a source case written by hand may leave, is chased as any
-fact: `producer` and `producerAt`, whose cases by the rules are a node of `irecv` or of a
-deconstruction rule, whose `KD` premise `solvePremise` then solves by a chain.
+(`RegistryEvidence.kdFromOutputs`); a chain's step needs no fact about the registry.
 
 The proofs about these definitions are in `KdChainsSound.lean`.
 -/

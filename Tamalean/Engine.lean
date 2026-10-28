@@ -48,7 +48,6 @@ import Tamalean.Engine.Proof.Invariants.ExposureCover
 import Tamalean.Engine.Proof.Invariants.InvariantCover
 import Tamalean.Engine.Proof.Invariants.KeyedOrigin
 import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
-import Tamalean.Engine.Proof.Invariants.KuLog
 import Tamalean.Engine.Proof.Invariants.TheoryExposure
 import Tamalean.Engine.Proof.Matching.CertCheck
 import Tamalean.Engine.Proof.Matching.Match

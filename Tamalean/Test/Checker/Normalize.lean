@@ -361,7 +361,7 @@ example : moved twoSpellings =
 #guard (Search.Memo.update registry [] {} twoSpellings {}
   (.normalize cancelling (mv 3))).normalizations == 1
 #guard (Search.Memo.update registry [] {} twoSpellings {} (.substitute ⟨0⟩ (mv 1))).rewritten
-#guard !(Search.Memo.update registry [] {} twoSpellings rewrote (.kuLog (mv 1) ⟨0⟩)).rewritten
+#guard !(Search.Memo.update registry [] {} twoSpellings rewrote (.freshUnique (mv 1))).rewritten
 
 end Search
 

@@ -70,16 +70,6 @@ theorem nodeActionBranches_cases (n : Node Sig) (A : GActionPattern Sig) :
   · obtain ⟨eqs, -, rfl⟩ := Option.map_eq_some_iff.mp ha
     exact ⟨_, rfl⟩
 
-theorem producerBranches_cases [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
-    CasesOf next ctx (producerBranches registry refs next ctx F slot) := fun c hc => by
-  simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
-  obtain ⟨lr, -, fp, -, hfp⟩ := hc
-  split at hfp
-  · cases hfp
-  · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
-    exact ⟨_, rfl⟩
-
 theorem solvePremiseBranches_cases [RegistryEvidence registry] (P : GFactPattern Sig)
     (t : TimeMetaId) (l : Nat) :
     CasesOf next ctx (solvePremiseBranches registry next ctx P t l) := fun c hc => by
@@ -89,19 +79,6 @@ theorem solvePremiseBranches_cases [RegistryEvidence registry] (P : GFactPattern
   · cases hfp
   · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
     exact ⟨_, rfl⟩
-
-theorem producerCases_cases [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
-    CasesOf next ctx (producerCases registry refs next ctx F slot) := by
-  unfold producerCases
-  split
-  · split
-    · intro c hc
-      simp only [refinedSourceBranches, List.mem_map] at hc
-      obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl⟩
-    · exact producerBranches_cases registry refs F slot
-  · exact producerBranches_cases registry refs F slot
 
 theorem freshUnique_cases [RegistryEvidence registry] {n : Sig.GTermPattern}
     (h : checkFreshUniqueReduction registry next ctx n = some cases) : CasesOf next ctx cases := by
@@ -209,40 +186,6 @@ theorem openExistsMsg_cases {φ : NNFFormula Sig}
   all_goals (try cases h)
   exact CasesOf.case
 
-theorem kuLog_cases [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) : CasesOf next ctx cases := by
-  unfold checkKuLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact CasesOf.case
-
-theorem kuFact_cases [RegistryEvidence registry] {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : checkKuFactReduction registry next ctx t j = some cases) : CasesOf next ctx cases := by
-  unfold checkKuFactReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact CasesOf.case
-
-theorem producer_cases [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) : CasesOf next ctx cases :=
-        by
-  unfold checkProducerReduction at h
-  split at h
-  · cases h
-    exact producerCases_cases registry refs F _
-  · cases h
-
-theorem producerAt_cases [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    {F : GFactPattern Sig} {slot : TimeMetaId}
-    (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    CasesOf next ctx cases := by
-  unfold checkProducerAtReduction at h
-  split at h
-  · cases h
-    exact producerCases_cases registry refs F _
-  · cases h
-
 theorem openExistsAction_cases {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : CasesOf next ctx cases := by
   unfold checkOpenExistsAction at h
@@ -262,13 +205,6 @@ theorem rewriteObserved_cases {A : GActionPattern Sig} {src dst : Sig.GTermPatte
     (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
     CasesOf next ctx cases := by
   unfold checkRewriteObservedReduction at h
-  repeat' split at h
-  all_goals (try cases h)
-  all_goals exact CasesOf.case
-
-theorem rewriteFact_cases {F : GFactPattern Sig} {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) : CasesOf next ctx cases := by
-  unfold checkRewriteFactReduction at h
   repeat' split at h
   all_goals (try cases h)
   all_goals exact CasesOf.case
@@ -489,8 +425,6 @@ theorem checkReductionFrom_bounds (registry : GRuleRegistry Sig) [RegistryEviden
     {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
     (h : checkReductionFrom registry refs next ctx r = some cases) : CasesBounded cases := by
   cases r with
-  | producer F => exact (producer_cases registry refs h).bounded hnext
-  | producerAt F slot => exact (producerAt_cases registry refs h).bounded hnext
   | substitute x t => exact fun c hc => (substitute_bounds hnext h c hc).2.2
   | solveFor l r x t => exact solveFor_bounded registry hnext h
   | defVariants x t => exact defVariants_bounded registry hnext h
@@ -502,7 +436,6 @@ theorem checkReductionFrom_bounds (registry : GRuleRegistry Sig) [RegistryEviden
   | openExistsAction φ => exact (openExistsAction_cases h).bounded hnext
   | decomposeFormula φ => exact (decomposeFormula_cases h).bounded hnext
   | rewriteObserved A src dst => exact (rewriteObserved_cases h).bounded hnext
-  | rewriteFact F src dst => exact (rewriteFact_cases h).bounded hnext
   | decomposeTermEq l r => exact (decomposeTermEq_cases registry h).bounded hnext
   | openExistsFormula φ => exact (openExistsFormula_cases h).bounded hnext
   | chainUnique A n chain off => exact (chainUnique_cases registry h).bounded hnext
@@ -511,8 +444,6 @@ theorem checkReductionFrom_bounds (registry : GRuleRegistry Sig) [RegistryEviden
   | splitAtoms l r => exact (splitAtoms_cases registry h).bounded hnext
   | instantiate φ σ ρ => exact (instantiate_cases registry h).bounded hnext
   | openExistsMsg φ => exact (openExistsMsg_cases h).bounded hnext
-  | kuLog t s => exact (kuLog_cases registry h).bounded hnext
-  | kuFact t j => exact (kuFact_cases registry h).bounded hnext
   | splitNotBefore i j => exact (splitNotBefore_cases h).bounded hnext
   | nodeEq s t => exact (nodeEq_cases h).bounded hnext
   | solvePremise t l => exact (solvePremise_cases registry h).bounded hnext

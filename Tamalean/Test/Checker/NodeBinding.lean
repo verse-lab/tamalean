@@ -35,8 +35,6 @@ which are evaluated:
 * **the equations a unification leaves** (`Unified.equations`): a bound parameter replaced by
   its pattern, an unbound one renamed above the offset, an equation of a pattern with itself
   dropped, in the order of the rule's pattern;
-* **a reduction's node**: the producer of a public key in the Diffie-Hellman model binds the
-  agent and keeps the equation of the key, whose secret is renamed;
 * the axioms of the soundness theorems.
 -/
 
@@ -311,33 +309,6 @@ example : unifyTerm psk [] (pairP (mv 0) (sdecP (mv 0) (constP "k")))
 example : (unifyTerm psk [] (pairP (mv 0) (sdecP (mv 0) (constP "k")))
     (pairP (mv 5) (sdecP (mv 5) (constP "k"))) nothing).map (·.equations 10) = some [] := by
   decide +kernel
-
-/-! ## A reduction's node, modulo Diffie-Hellman
-
-`Register_key`, `[Fr(~skA)] --> [!Sk($A, ~skA), !Pubk($A, pk(~skA)), Out(pk(~skA))]`, as the
-producer of `!Pubk(?0, ?1)`.  The agent `$A` faces `?0` and is bound to it: the node is
-`Register_key[?2, ?0]`, and its side condition is about `?0`.  The key `pk(~skA)` faces the
-context's `?1`, which is no parameter of the rule: the secret is renamed to `?2` and the equation
-`pk(?2) = ?1` is kept, as the definition of `?1`.  The carrier is not structural at its
-constructors, and the binding does not ask it to be. -/
-
-section DiffieHellman
-open Tamalean.Examples.DH
-
-example : toString DH.Register_key.rule =
-    "Register_key: [Fr(?0)] --[]-> [Sk(?1, ?0), Pubk(?1, pk(?0)), Out(pk(?0))]" := by
-  decide +kernel
-
-example : checkReduction DH.registry [] [.factInState (.ProtoFact .Pubk [gv 0, gv 1]) ⟨0⟩]
-    (.producer (.ProtoFact .Pubk [gv 0, gv 1])) =
-    some [[Constraint.ltIdx ⟨1⟩ ⟨0⟩, .node ⟨1⟩ ⟨DH.Register_key, [gv 2, gv 0]⟩,
-      .termCondition (.isFresh (gv 2)), .termCondition (.isConst (gv 0)),
-      Constraint.eqTerm (.func .pk [gv 2]) (gv 1),
-      .node ⟨2⟩ ⟨AttackerRules.fr G, [gv 2]⟩, .termCondition (.isFresh (gv 2)),
-      Constraint.observed (.Fresh (gv 2)) ⟨2⟩, .edge ⟨2⟩ 0 ⟨1⟩ 0,
-      .factInState (.ProtoFact .Pubk [gv 0, gv 1]) ⟨0⟩]] := by decide +kernel
-
-end DiffieHellman
 
 /-! ## Axioms -/
 

@@ -1,6 +1,10 @@
 import Tamalean.Engine.Proof.Invariants.KeyedOrigin
 import Tamalean.Core.Proof.Invariants.InvariantCoverSound
-import Tamalean.Core.Proof.Invariants.KuLogSound
+import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Core.Proof.Constraints.Extending
+import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 import Tamalean.Core.Theory.DestructorLayerSound
 
 /-!

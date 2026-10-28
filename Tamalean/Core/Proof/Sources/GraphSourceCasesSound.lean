@@ -1,7 +1,11 @@
 import Tamalean.Engine.Proof.Sources.GraphSourceCases
 import Tamalean.Core.Proof.Sources.SourceCasesSound
 import Tamalean.Core.Proof.Checker.ExploitSound
-import Tamalean.Core.Proof.Invariants.KuLogSound
+import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Core.Proof.Constraints.Extending
+import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 
 /-!
 # The cases of a graph source that an invariant proves: the proofs

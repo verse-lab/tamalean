@@ -672,12 +672,10 @@ end
 
 /-- One-word tag per reduction, for compact plan rendering. -/
 def reductionTag : Reduction Sig → String
-  | .producer _ => "producer"
   | .freshUnique _ => "freshUnique"
   | .openExistsAction _ => "openExistsAction"
   | .decomposeFormula _ => "decomposeFormula"
   | .rewriteObserved _ _ _ => "rewriteObserved"
-  | .rewriteFact _ _ _ => "rewriteFact"
   | .decomposeTermEq _ _ => "decomposeTermEq"
   | .openExistsFormula _ => "openExistsFormula"
   | .chainUnique _ _ _ _ => "chainUnique"
@@ -686,13 +684,10 @@ def reductionTag : Reduction Sig → String
   | .splitAtoms _ _ => "splitAtoms"
   | .instantiate _ _ _ => "instantiate"
   | .openExistsMsg _ => "openExistsMsg"
-  | .kuLog _ _ => "kuLog"
-  | .kuFact _ _ => "kuFact"
   | .kuImplicit _ _ => "kuImplicit"
   | .kuUnique _ _ _ => "kuUnique"
   | .kdUnique _ _ _ => "kdUnique"
   | .kdBeforeKu _ _ _ => "kdBeforeKu"
-  | .producerAt _ _ => "producerAt"
   | .splitNotBefore _ _ => "splitNotBefore"
   | .chainStep _ _ _ _ => "chainStep"
   | .constructionNormal _ => "constructionNormal"
@@ -913,12 +908,10 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
     | .metaVar m' => m'
     | _ => m
   fun r => match r with
-  | .producer F => .producer (rf F)
   | .freshUnique n => .freshUnique (rp n)
   | .openExistsAction φ => .openExistsAction (rφ φ)
   | .decomposeFormula φ => .decomposeFormula (rφ φ)
   | .rewriteObserved A src dst => .rewriteObserved (ra A) (rp src) (rp dst)
-  | .rewriteFact F src dst => .rewriteFact (rf F) (rp src) (rp dst)
   | .decomposeTermEq l r => .decomposeTermEq (rp l) (rp r)
   | .openExistsFormula φ => .openExistsFormula (rφ φ)
   | .chainUnique A n chain off => .chainUnique (ra A) (rp n) (chain.map rf) off
@@ -927,13 +920,10 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .splitAtoms l r => .splitAtoms (rp l) (rp r)
   | .instantiate φ σ ρ => .instantiate (rφ φ) (σ.map fun (m, p) => (m, rp p)) ρ
   | .openExistsMsg φ => .openExistsMsg (rφ φ)
-  | .kuLog p s => .kuLog (rp p) s
-  | .kuFact p j => .kuFact (rp p) j
   | .kuImplicit p j => .kuImplicit (rp p) j
   | .kuUnique p i j => .kuUnique (rp p) i j
   | .kdUnique p i j => .kdUnique (rp p) i j
   | .kdBeforeKu p i j => .kdBeforeKu (rp p) i j
-  | .producerAt F s => .producerAt (rf F) s
   | .chainStep s k u l => .chainStep s k u l
   | .constructionNormal s => .constructionNormal s
   | .solveAction s A => .solveAction s (ra A)

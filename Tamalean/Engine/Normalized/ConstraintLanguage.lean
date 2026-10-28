@@ -121,6 +121,12 @@ meaningful, so there is no canonicalization. -/
 def ltIdx (s t : TimeMetaId) : Constraint Sig :=
   .formula (.atom true (.tLt s t))
 
+/-- No step lies strictly between `s` and `t`: `∀#k. ¬(#s < #k) ∨ ¬(#k < #t)`, the bound `k`
+distinct from both.  The ordering reasoning (`before`, `adjEdges`) reads it off as `#x ≤ #s` for
+every `#x < #t` of the context, and `#t ≤ #y` for every `#s < #y`. -/
+def adjacent (s t k : TimeMetaId) : Constraint Sig :=
+  .formula (.allT k (.or (.atom false (.tLt s k)) (.atom false (.tLt k t))))
+
 /-- A conditional free-term equation.  Producer splitting uses this when a
 structured conclusion can equal an open query but directional projection
 matching cannot instantiate the query metavariables. -/

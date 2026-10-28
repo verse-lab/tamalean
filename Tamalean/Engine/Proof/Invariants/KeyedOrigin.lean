@@ -1,5 +1,6 @@
 import Tamalean.Engine.Proof.Invariants.InvariantCover
-import Tamalean.Engine.Proof.Invariants.KuLog
+import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
+import Tamalean.Engine.Normalized.RegistryEvidence
 import Tamalean.Engine.Proof.Sources.GraphSourceCases
 import Tamalean.Engine.Theory.DestructorLayer
 

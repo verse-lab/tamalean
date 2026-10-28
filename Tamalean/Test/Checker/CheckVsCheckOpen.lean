@@ -155,12 +155,13 @@ plan stops there, at one leaf.
 def commitQA : GActionPattern protocolSig :=
   .ProtoAction .Commit [constP "I", constP "R", pairP (pairP (mv 0) (mv 1)) (mv 2)]
 
-/-- The chase: both observations to their emitters, the commit's state fact to its producer
-`i1Send`, and the collision of the two consumers of `Fr t`. -/
+/-- The chase: both observations to their emitters, the commit step's state fact, its premise 0,
+to its producer `i1Send` (`solvePremise`, with the edge between the two), and the collision of
+the two consumers of `Fr t`. -/
 def runningBeforeCommitPlan : Refutation.Plan protocolSig :=
   .reduce (.solveAction ⟨0⟩ runningQ)
     [.reduce (.solveAction ⟨1⟩ commitQA)
-      [.reduce (.producer (.ProtoFact .St_I_1 [mv 0, mv 8, mv 1, mv 10, mv 2]))
+      [.reduce (.solvePremise ⟨1⟩ 0)
         [.reduce (.freshUnique (mv 2))
           [.close .contra]]]]
 

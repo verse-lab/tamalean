@@ -195,7 +195,7 @@ def materializeBuilt (querySlot : TimeMetaId) (slot : Nat) : Option (Node Sig) â
 /-- **An ingredient that the case's building step logs**: a `KU` premise of the node of `built`.
 The checker exploits that node's premises when it adds it (`withExploit`), as Tamarin does: the
 `KU` of each is logged before the node, so the case does not place it in a state as well
-(`materializeKept`, `FactSourceCase.checked`). -/
+(`materializeKept`). -/
 def exploited (sourceCase : FactSourceCase Sig) (G : GFactPattern Sig) : Bool :=
   (G matches .KU _) && sourceCase.built.any fun n => n.premises.contains G
 
