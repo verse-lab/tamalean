@@ -29,7 +29,11 @@ jobs:
             echo "$bad"
             exit 1
           fi
+      # The downloads below take under a minute each when the servers answer (30 s for the
+      # packages, up to a minute for Mathlib's build).  A server that did not answer kept four runs
+      # waiting for 69 minutes, so each download step stops after a few minutes and fails the job.
       - name: Install elan
+        timeout-minutes: 3
         run: |
           curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
@@ -37,11 +41,13 @@ jobs:
       # `lake-manifest.json`, and builds nothing.  The cache below restores files into Mathlib's
       # checkout, so the checkout has to exist first.
       - name: Fetch the packages' sources
+        timeout-minutes: 5
         run: lake env true
       # The cache holds what this repository builds itself: its own build directory, and Mathlib's
       # cache tool.  Mathlib's own build is not in it.  It is 6.7 GB, of which this project imports
       # about 0.9 GB, and Mathlib's server has it: the next step fetches the part we need.
       - name: Restore the build cache
+        timeout-minutes: 5
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -55,6 +61,7 @@ jobs:
       # import.  The list is every module of a dependency that a source file of this repository
       # imports, read from the sources, so it follows what a branch imports.
       - name: Fetch Mathlib's build of the modules we import
+        timeout-minutes: 5
         run: |
           mods=$(git ls-files '*.lean' | xargs grep -hoE \
             '^[[:space:]]*(public[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(all[[:space:]]+)?(Mathlib|Batteries|Aesop|Qq|Plausible|ProofWidgets|ImportGraph|LeanSearchClient|Cli)[A-Za-z0-9_.]*' \
