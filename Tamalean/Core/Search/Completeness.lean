@@ -2,6 +2,7 @@ import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.RealizationSound
 import Tamalean.Core.Search.LaidReplay
 import Tamalean.Core.Search.SteplessSupplied
+import Tamalean.Core.Search.LaidFresh
 import Tamalean.Core.Search.LayoutSound
 import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.LooseOfStep
