@@ -4477,12 +4477,13 @@ structure TraceMoves (registry : GRuleRegistry Sig)
   assignment, every premise with an edge its edge's source, a `KU` premise of a node the step of
   the class of the `KU` that exploitation put before it (`Invariant.kuPremisesLogged`), the
   premises of a class without a node the `fr` in front or the steps that log the arguments the
-  criteria's split logs, and every linear conclusion one consumer.  What is left is that the
-  check gives that `KD` premise an earlier step (`SolvedForm.KDSupplied`: it reads a `KD` premise
+  criteria's split logs, and every linear conclusion one consumer.  That it generates each fresh
+  name once is proved (`SolvedForm.SolvedLaid.freshUnique`: the leaf's `fr` steps take one name
+  each, and the attacker's own names and the dummies are new).  What is left is that the check
+  gives that `KD` premise an earlier step (`SolvedForm.KDSupplied`: it reads a `KD` premise
   without an edge or a chain as settled by any step that concludes it, unordered), and that the
-  trace generates each fresh name once (the leaf's `fr` steps take one name each, the attacker's
-  own names and the dummies are new) and meets the criteria (the leaf's merges and orderings are
-  done, and the construction's names are faithful).  The statements that no step lies between
+  trace meets the criteria (the leaf's merges and orderings are done, and the construction's
+  names are faithful).  The statements that no step lies between
   two slots, which the depth-first order does not keep, need no proof: a leaf the statements are
   about has none (`Invariant.noAdjacency`).
   It fails on two models outside the scope, which asks for Tamarin's intruder

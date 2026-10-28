@@ -812,6 +812,12 @@ info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.edgesProvided' depends on 
 #print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.edgesProvided
 
 /--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.freshUnique' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.freshUnique
+
+/--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.realizesB' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
