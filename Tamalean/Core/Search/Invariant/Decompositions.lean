@@ -884,7 +884,7 @@ theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig)
   | kuUnique t i j => exact d (kuUnique_decomposition registry h)
   | kdUnique t i j => exact d (kdUnique_decomposition registry h)
   | kdBeforeKu t i j => exact d (kdBeforeKu_decomposition registry h)
-  | constructionNormal s => exact absurd hv (checkConstructionNormalReduction_eq_some h).1
+  | constructionNormal s => exact absurd ⟨hv, hg⟩ (checkConstructionNormalReduction_eq_some h).1
   | solveAction s A =>
       simp only [checkReductionFromR] at h
       cases hi : tableSolveActionCases? registry D.table next ctx s A with
