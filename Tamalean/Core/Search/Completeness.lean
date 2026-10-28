@@ -660,12 +660,6 @@ theorem TableScope.of_scopeB {E : RegistryEvidence registry} {D : CriteriaData S
 
 end TableScope
 
-/-- **The registry has the attacker's rules that derive a name**: `pub`, for a public name, and
-`gen_fresh`, for a fresh one. -/
-def _root_.Tamalean.Core.GRuleRegistry.nameRulesB (registry : GRuleRegistry Sig) : Bool :=
-  decide (AttackerRules.pub Sig ∈ registry.rules) &&
-    decide (AttackerRules.genFresh Sig ∈ registry.rules)
-
 /-- **The model's part of the scope**: the registry `registry`, with the data `D` its search runs
 with, whatever criteria they are the data of (those are `CriteriaScope`,
 which `Scope` adds).  Each field is decided once per model.  Its attacker is Tamarin's intruder:

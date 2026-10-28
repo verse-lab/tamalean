@@ -716,7 +716,9 @@ def stuckReason (D : CriteriaData Sig) : SolvedForm.Failure Sig → Option Strin
 
 /-- **Where a leaf is outside the scope the solved check is designed for**
 (`Search.Scope`): a model with an equational builtin, or a rule that applies a destructor, or
-without the attacker's rules the checker builds nodes of; criteria other than the four built-in
+without the attacker's rules the checker builds nodes of, or whose attacker is not Tamarin's
+intruder (no `pub` or `gen_fresh`, a rule that concludes a `KU` it does not log or logs one it does
+not conclude, a rule other than `fr` that concludes `Fr`); criteria other than the four built-in
 ones (pairing, fresh names, the merges, deconstruction before construction); a leaf that records
 a step loosely, applies a destructor (a lemma's `fst(x)`, say), has a universal guarded by
 `KU` or without a guard, or an existential without a guard the witness evaluator reads; a public
@@ -739,6 +741,14 @@ def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
     else ["the model's attacker rules are not those the checker builds steps of"]
   let alone := if registry.attackerActionsAloneB then []
     else ["a rule of the model logs a `KU` or a `K` together with another action"]
+  let names := if registry.nameRulesB then []
+    else ["the model's attacker has no `pub` or no `gen_fresh`, so a name's `KU` may have no rule"]
+  let kuLogged := if registry.kuLoggedB then []
+    else ["a rule of the model concludes a `KU` it does not log"]
+  let kuConcluded := if registry.kuConcludedB then []
+    else ["a rule of the model logs a `KU` it does not conclude"]
+  let fresh := if registry.frOnlyFromFrB then []
+    else ["a rule of the model other than `fr` concludes `Fr`"]
   let criteria :=
     if D.kuUnique && D.kdUnique && D.kdBeforeKu && D.freshNames && !D.transparent.isEmpty then []
     else if !D.kuUnique && !D.kdUnique && !D.kdBeforeKu && !D.freshNames
@@ -750,11 +760,11 @@ def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
     else ["the leaf has a universal guarded by `KU` (or the built-in `Fresh`), or without a guard"]
   let exGuards := if ctx.guardedExistentialsB T then []
     else ["the leaf has an existential without a guard the witness evaluator reads"]
-  let names := if ctx.unprimedNamesB && registry.unprimedNamesB then []
+  let primes := if ctx.unprimedNamesB && registry.unprimedNamesB then []
     else ["a public name of the leaf or of the model's rules has a prime, as the names the \
       construction gives the variables a leaf leaves open have"]
-  steps ++ terms ++ guards ++ exGuards ++ names ++ builtin ++ rules ++
-    attacker ++ alone ++ criteria
+  steps ++ terms ++ guards ++ exGuards ++ primes ++ builtin ++ rules ++
+    attacker ++ names ++ kuLogged ++ kuConcluded ++ fresh ++ alone ++ criteria
 
 /-- The line of a report on the scope, when the leaf is outside it. -/
 def scopeLine (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :

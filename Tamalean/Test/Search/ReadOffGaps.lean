@@ -112,6 +112,9 @@ def seed : Ctx S := [.observed (.ProtoAction .A [.const "c"]) ⟨0⟩]
 #guard leaves reg D 40 seed == [(false, some "the trace", ["isend", "P"], false)]
 #guard moves reg D 40 seed == [false]
 
+-- a report on that leaf says why it is outside the scope
+#guard scopeNotes reg D seed == ["a rule of the model concludes a `KU` it does not log"]
+
 -- an attack
 #guard (replayD reg [⟨reg.rules.findIdx (·.name == "pub"), [.const "c"]⟩,
   ⟨reg.rules.findIdx (·.name == "isend"), [.const "c"]⟩,
@@ -143,6 +146,10 @@ def reg : GRuleRegistry S :=
 -- one open leaf that fails the last condition only: its trace has a step of no rule
 #guard leaves reg NoKuLog.D 40 NoKuLog.seed ==
   [(false, some "the trace", ["none", "isend", "P"], false)]
+
+-- a report on that leaf says why it is outside the scope
+#guard scopeNotes reg NoKuLog.D NoKuLog.seed ==
+  ["the model's attacker has no `pub` or no `gen_fresh`, so a name's `KU` may have no rule"]
 #guard moves reg NoKuLog.D 40 NoKuLog.seed == [false]
 
 end NoPub

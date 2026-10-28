@@ -293,4 +293,10 @@ def _root_.Tamalean.Core.GRuleRegistry.attackerRulesB (registry : GRuleRegistry 
     && decide (AttackerRules.coerce Sig ∈ registry.rules)
     && (AttackerRules.kuApplyRules Sig).all fun lr => decide (lr ∈ registry.rules)
 
+/-- **The registry has the attacker's rules that derive a name**: `pub`, for a public name, and
+`gen_fresh`, for a fresh one. -/
+def _root_.Tamalean.Core.GRuleRegistry.nameRulesB (registry : GRuleRegistry Sig) : Bool :=
+  decide (AttackerRules.pub Sig ∈ registry.rules) &&
+    decide (AttackerRules.genFresh Sig ∈ registry.rules)
+
 end Tamalean.Core.Refutation.Search
