@@ -1548,8 +1548,9 @@ theorem kdBeforeKu_plain {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact
-    AddsPlain.case (plainIn_cons.mpr ⟨by simp, plainIn_coerceAtSlot _ _ _ _⟩)
+  all_goals first
+    | exact AddsPlain.case (plainIn_cons.mpr ⟨by simp, plainIn_coerceAtSlot _ _ _ _⟩)
+    | exact AddsPlain.case (plainIn_coerceAtSlot _ _ _ _)
 
 
 

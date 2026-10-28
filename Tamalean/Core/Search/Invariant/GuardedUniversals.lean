@@ -996,7 +996,10 @@ theorem kdBeforeKu_guarded {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact AddsGuarded.case (guardedIn_cons.mpr ⟨by simp, guardedIn_coerceAtSlot _ _ _ _⟩)
+  all_goals exact AddsGuarded.case (by
+    first
+    | exact guardedIn_coerceAtSlot _ _ _ _
+    | exact guardedIn_cons.mpr ⟨by simp, guardedIn_coerceAtSlot _ _ _ _⟩)
 
 
 theorem substitute_guarded {x : TermMetaId} {t : Sig.GTermPattern} (hctx : GuardedIn ctx)

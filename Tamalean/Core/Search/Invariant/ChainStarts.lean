@@ -746,7 +746,10 @@ theorem kdBeforeKu_noChain {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact AddsNoChain.case (noChain_cons.mpr ⟨by simp, noChain_coerceAtSlot _ _ _ _⟩)
+  all_goals exact AddsNoChain.case (by
+    first
+    | exact noChain_coerceAtSlot _ _ _ _
+    | exact noChain_cons.mpr ⟨by simp, noChain_coerceAtSlot _ _ _ _⟩)
 
 /-- **The leaves of a source table keep the invariant**, and the entries' goals have no
 constraint but formulas, so that a case leaves out none of a leaf's nodes.  The empty table is

@@ -126,6 +126,6 @@ theorem running_implies_fresh_check_with_sources :
     tamarinProperty
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  certify using [anyKUSources]
+  certify
 
 end Tamalean.Test.Checker.MinimalPSKChecks

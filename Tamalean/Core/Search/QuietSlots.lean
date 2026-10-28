@@ -23,9 +23,9 @@ free slots only (`Constraint.freeSlots`): an instance whose binders are renamed 
 under names the context may use.  A quiet slot is in a class of its own, without a node
 (`QuietSlot.classRep_ne`).
 
-The one other reduction that puts a fact in a state, `kdBeforeKu`, puts the `KD` at the slot of
-a logged `KU` only with the `coerce` it adds there, whose premise the `KD` is
-(`kdBeforeKu_case_placed`), as Tamarin adds the `coerce` node of a `KU` with its `KD` premise.
+The ordering of a `KD` in a state before a logged `KU` adds the `coerce` at the slot of the `KU`,
+whose premise is a `KD` there (`kdBeforeKu_case_placed`), as Tamarin adds the `coerce` node of a
+`KU` with its `KD` premise.
 A received message is no fact at a fresh slot: the checker adds its sending step, with its `KU`
 logged, with the node that receives it (`withExploit`), as Tamarin does.
 
@@ -1143,14 +1143,12 @@ theorem kd_mem_coerce_premises (t : Sig.GTermPattern) :
   simp [Node.premises, Node.ofSubst, AttackerRules.coerce, Node.paramCeil, Node.σ,
     GFactPattern.subst]
 
-/-- The case of an ordering of deconstruction before construction: the order, or the `KD` in the
-state at the slot of the logged `KU`, which the checker adds only for a term of a `coerce`
-(`nonTransparentHead`), with the `coerce` there; that `KD` is the `coerce`'s premise. -/
+/-- The case of an ordering of deconstruction before construction: the order, or nothing, with
+the `coerce` at the slot of the logged `KU` for a term of a `coerce` (`nonTransparentHead`). -/
 theorem kdBeforeKu_case_placed {heads : List (Sig.FunSym × Nat)} {t : Sig.GTermPattern}
-    {i j : TimeMetaId} {X₀ : Constraint Sig} (hj : LoudIn ctx j)
-    (hX₀ : X₀ = Constraint.ltIdx i j ∨
-      X₀ = Constraint.factInState (.KD t) j ∧ nonTransparentHead registry heads t = true) :
-    AddsPlaced next ctx [next.case (X₀ :: coerceAtSlot registry heads t j) ctx] := by
+    {i j : TimeMetaId} {pre : Ctx Sig} (hj : LoudIn ctx j)
+    (hpre : pre = [Constraint.ltIdx i j] ∨ pre = []) :
+    AddsPlaced next ctx [next.case (pre ++ coerceAtSlot registry heads t j) ctx] := by
   have hcoerce : ∀ x ∈ coerceAtSlot registry heads t j, x.isFact = false ∧
       ∀ u ∈ x.timeMetas, u = j := by
     intro x hx
@@ -1159,19 +1157,16 @@ theorem kdBeforeKu_case_placed {heads : List (Sig.FunSym × Nat)} {t : Sig.GTerm
     · rw [List.mem_singleton.mp hx]
       exact ⟨rfl, fun u hu => by simpa [Constraint.timeMetas] using hu⟩
     · cases hx
+  have hpre' : ∀ x ∈ pre, x = Constraint.ltIdx i j := by
+    rcases hpre with rfl | rfl <;> simp
   refine AddsPlaced.case (KeepsQuiet.of_loud fun x hx u hu hk => ?_) (fun F s hm => ?_)
-  · rcases List.mem_cons.mp hx with rfl | hx
-    · rcases hX₀ with rfl | ⟨rfl, -⟩ <;> cases hk
+  · rcases List.mem_append.mp hx with hx | hx
+    · rw [hpre' x hx] at hk
+      cases hk
     · rw [(hcoerce x hx).2 u hu]
       exact .inl hj
-  · rcases List.mem_cons.mp hm with hm | hm
-    · rcases hX₀ with rfl | ⟨rfl, hnt⟩
-      · cases hm
-      · cases hm
-        -- the premise of the `coerce` the case adds at `#j`
-        refine .inl ⟨_, _, List.mem_append_left _ (List.mem_cons_of_mem _ ?_),
-          kd_mem_coerce_premises t, fun _ _ => rfl⟩
-        simp [coerceAtSlot, hnt]
+  · rcases List.mem_append.mp hm with hm | hm
+    · cases hpre' _ hm
     · have := (hcoerce _ hm).1
       cases this
 
@@ -1187,12 +1182,10 @@ theorem kdBeforeKu_placed {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
     · rename_i hlog
       have hj := (loudIn_of_logsKUAfter hlog).1
       split at h
-      · cases h; exact kdBeforeKu_case_placed registry hj (.inl rfl)
+      · cases h; exact kdBeforeKu_case_placed (pre := [_]) registry hj (.inl rfl)
       · split at h
-        · rename_i hkd
-          cases h
-          exact kdBeforeKu_case_placed (i := i) registry hj
-            (.inr ⟨rfl, ((Bool.and_eq_true _ _).mp hkd).1⟩)
+        · cases h
+          exact kdBeforeKu_case_placed (i := i) (pre := []) registry hj (.inr rfl)
         · cases h
     · cases h
   unfold checkKdBeforeKuReduction at h
@@ -1201,12 +1194,10 @@ theorem kdBeforeKu_placed {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
     · rename_i hobs
       have hj := loudIn_observed (List.contains_iff_mem.mp hobs)
       split at h
-      · cases h; exact kdBeforeKu_case_placed registry hj (.inl rfl)
+      · cases h; exact kdBeforeKu_case_placed (pre := [_]) registry hj (.inl rfl)
       · split at h
-        · rename_i hkd
-          cases h
-          exact kdBeforeKu_case_placed (i := i) registry hj
-            (.inr ⟨rfl, ((Bool.and_eq_true _ _).mp hkd).1⟩)
+        · cases h
+          exact kdBeforeKu_case_placed (i := i) (pre := []) registry hj (.inr rfl)
         · exact after h
     · exact after h
   · cases h

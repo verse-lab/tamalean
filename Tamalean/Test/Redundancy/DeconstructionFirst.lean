@@ -29,10 +29,10 @@ What is checked here:
 * one message under two patterns: a logged `KU(?2)` is ordered after `KD(senc(?0, ?1))` once the
   context has `?2 = senc(?0, ?1)`, by the checker and by the search, and not without the
   equation;
-* a `KD` in a state only with its `coerce`, as Tamarin adds it: the checker refuses `KD(?2)` in
-  the state at the slot of a logged `KU(?2)`, which no step there would take (as recorded, after
-  the definitions, and for a pair too), and accepts `KD(senc(?0, ?1))` there with the `coerce`
-  whose premise it is;
+* a `KD` in a state gives the `coerce`, as Tamarin adds it: the checker refuses an ordering after
+  `KD(?2)` in a state, since no step at the slot of the logged `KU(?2)` need take it (as recorded,
+  after the definitions, and for a pair too), and for `KD(senc(?0, ?1))` adds the `coerce` there,
+  whose premise is that `KD` in the state there;
 * `KU(senc(m, k)) @ #i & Echoed(senc(m, k)) @ #j ==> #i < #j`, which Tamarin 1.10.0 verifies,
   proved by `certify` as an explicit statement over non-redundant traces, and false over every
   trace; what makes it true there is the merges, as in Tamarin's proof, since no lemma's truth
@@ -162,11 +162,10 @@ private def builtStep : Constraint S :=
 private def builtCtx : Ctx S :=
   [builtStep, Constraint.observed (.KU cPat) ⟨0⟩, .factInState (.KD cPat) ⟨1⟩]
 
-/-- **`kdBeforeKu`'s one branch**: `KD(senc(?0, ?1))` is in the state at `#0` too, and the step
-at `#0` is a `coerce`, since `senc` is no transparent head. -/
+/-- **`kdBeforeKu`'s one branch**: the step at `#0` is a `coerce`, since `senc` is no transparent
+head, whose premise is `KD(senc(?0, ?1))` in the state there. -/
 example : checkReductionR registry [] criteria.checkerData builtCtx (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) =
-    some [[.factInState (.KD cPat) ⟨0⟩, .node ⟨0⟩ ⟨AttackerRules.coerce S, [cPat]⟩] ++
-      builtCtx] := by
+    some [[.node ⟨0⟩ ⟨AttackerRules.coerce S, [cPat]⟩] ++ builtCtx] := by
   decide
 
 /-- The branch names two rules at `#0`, so the search over non-redundant traces closes it… -/
@@ -223,12 +222,11 @@ private def orderTwoCtx : Ctx S :=
 /-- …and one, once the context has `?2 = senc(?0, ?1)`. -/
 private def orderDefCtx : Ctx S := Constraint.eqTerm w cPat :: orderTwoCtx
 
-/-- **The ordering applies**, under the term both resolve to: `KD(senc(?0, ?1))` is in the state
-at `#0`, and the step there is a `coerce`. -/
+/-- **The ordering applies**, under the term both resolve to: the step at `#0` is a `coerce`, whose
+premise is `KD(senc(?0, ?1))` in the state there. -/
 example : checkReductionR registry [] criteria.checkerData orderDefCtx
     (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) =
-      some [[.factInState (.KD cPat) ⟨0⟩, .node ⟨0⟩ ⟨AttackerRules.coerce S, [cPat]⟩] ++
-        orderDefCtx] := by
+      some [[.node ⟨0⟩ ⟨AttackerRules.coerce S, [cPat]⟩] ++ orderDefCtx] := by
   decide
 
 /-- Without the equation the two are of two terms, and the reduction is rejected. -/
@@ -265,25 +263,25 @@ theorem orderDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTra
   intro hreal; revert hreal
   rstep (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩)
 
-/-! ## A `KD` in a state only with its `coerce`
+/-! ## A `KD` in a state: the `coerce`
 
 Tamarin solves a `KU` by `coerce` by adding the node `[KD(t)] --[KU(t)]-> [KU(t)]`, whose premise
-`KD(t)` becomes a goal: it has no fact in a state that no step takes.  Nor has the checker: it
-adds `KD(t)` in the state at the slot of the logged `KU(t)` only with the `coerce` there, whose
-premise it is, for a term of one (an application of a head that is not transparent).  The step
-that logs the `KU` of a message variable, or of a pair, need not be a `coerce`, so there the
-checker adds no `KD` in the state. -/
+`KD(t)` becomes a goal: it has no fact in a state that no step takes.  Nor has the checker: for a
+`KD(t)` in a state before the logged `KU(t)` it adds the `coerce` at the slot of the `KU`, for a
+term of one (an application of a head that is not transparent), and nothing else; the `coerce`'s
+premise is `KD(t)` in the state there.  The step that logs the `KU` of a message variable, or of a
+pair, need not be a `coerce`, so there the checker adds nothing. -/
 
 /-- `KU(?2)` logged at `#0`, and `KD(?2)` in the state at `#1`. -/
 private def varCtx : Ctx S := [Constraint.observed (.KU w) ⟨0⟩, .factInState (.KD w) ⟨1⟩]
 
-/-- **The checker refuses the `KD` without its `coerce`**: `KD(?2)` in the state at `#0`, which no
-step there would take. -/
+/-- **The checker refuses an ordering after a `KD(?2)` in a state**: no step at `#0` need take
+it. -/
 example : checkReductionR registry [] criteria.checkerData varCtx (.kdBeforeKu w ⟨1⟩ ⟨0⟩) =
     none := by
   decide
 
-/-- Nor does it add it under a pattern that is `?2` after the context's definitions… -/
+/-- Nor under a pattern that is `?2` after the context's definitions… -/
 example : checkReductionR registry [] criteria.checkerData
     [Constraint.eqTerm w (.metaVar ⟨3⟩), Constraint.observed (.KU w) ⟨0⟩,
       .factInState (.KD (.metaVar ⟨3⟩)) ⟨1⟩]
@@ -298,12 +296,12 @@ example : checkReductionR registry [] criteria.checkerData
     (.kdBeforeKu pairPat ⟨1⟩ ⟨0⟩) = none := by
   decide
 
-/-- **It accepts the `KD` with its `coerce`**: for `senc(?0, ?1)`, `KD` in the state at `#0` and
-the `coerce` there, whose premise it is. -/
+/-- **It adds the `coerce`**: for `senc(?0, ?1)`, the `coerce` at `#0`, whose premise is `KD` in
+the state there. -/
 example : checkReductionR registry [] criteria.checkerData
     [Constraint.observed (.KU cPat) ⟨0⟩, .factInState (.KD cPat) ⟨1⟩]
     (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) =
-      some [[.factInState (.KD cPat) ⟨0⟩, .node ⟨0⟩ ⟨AttackerRules.coerce S, [cPat]⟩,
+      some [[.node ⟨0⟩ ⟨AttackerRules.coerce S, [cPat]⟩,
         Constraint.observed (.KU cPat) ⟨0⟩, .factInState (.KD cPat) ⟨1⟩]] := by
   decide
 

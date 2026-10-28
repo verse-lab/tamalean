@@ -945,8 +945,7 @@ schema's refinement")
       (s!"no source for {what} {pr.fact F}{at_}",
         consumer ++
         [s!"{why}, and {refused}",
-         "add a `SourceRefinement` for it and pass it via `using` (or extend the context so a \
-refinement's guard fires)"] ++ notSolved)
+         "add a graph source for it and pass it via `using`"] ++ notSolved)
   | .withheld g (.notAccepted r) =>
       (s!"the checker does not accept the search's move for {g.render pr}: \
 {moveText pr pr ctx r}", notSolved)

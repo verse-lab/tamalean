@@ -877,6 +877,23 @@ theorem coerceCase_unified {heads : List (Sig.FunSym × Nat)} {t : Sig.GTermPatt
     exact ⟨B, List.mem_append_right _ hB, hu.mono fun _ hc => List.mem_append_right _ hc⟩
   · exact unifiedIn_nil
 
+/-- **The case of an ordering after a `KD` in a state**: the `coerce` alone, as above. -/
+theorem coerceOnly_unified {heads : List (Sig.FunSym × Nat)} {t : Sig.GTermPattern}
+    {j : TimeMetaId} (hobs : ∃ B, Constraint.observed B j ∈ ctx ∧ ActsUnified ctx (.KU t) B) :
+    AddsUnified ctx [next.case (coerceAtSlot registry heads t j) ctx] := by
+  refine AddsUnified.case ?_
+  unfold coerceAtSlot
+  split
+  · refine ⟨fun _ _ _ _ he => by simp at he, fun s n hn => ?_⟩
+    simp only [List.mem_singleton, Constraint.node.injEq] at hn
+    obtain ⟨rfl, rfl⟩ := hn
+    intro A hA
+    rw [coerce_actions, List.mem_singleton] at hA
+    subst hA
+    obtain ⟨B, hB, hu⟩ := hobs
+    exact ⟨B, List.mem_append_right _ hB, hu.mono fun _ hc => List.mem_append_right _ hc⟩
+  · exact unifiedIn_nil
+
 /-- The context logs `KU t` at `#j` as it records it. -/
 theorem obs_of_contains {t : Sig.GTermPattern} {j : TimeMetaId}
     (h : ctx.expand.contains (Constraint.observed (.KU t) j) = true) :
@@ -915,7 +932,7 @@ theorem kdBeforeKuAfter_unified {heads : List (Sig.FunSym × Nat)} {t : Sig.GTer
       exact coerceCase_unified registry (by simp) hobs
     · split at h
       · cases h
-        exact coerceCase_unified registry (by simp) hobs
+        exact coerceOnly_unified registry hobs
       · cases h
   · cases h
 
@@ -932,7 +949,7 @@ theorem kdBeforeKu_unified {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
         exact coerceCase_unified registry (by simp) (obs_of_contains hm)
       · split at h
         · cases h
-          exact coerceCase_unified registry (by simp) (obs_of_contains hm)
+          exact coerceOnly_unified registry (obs_of_contains hm)
         · exact kdBeforeKuAfter_unified registry h
     · exact kdBeforeKuAfter_unified registry h
   · cases h

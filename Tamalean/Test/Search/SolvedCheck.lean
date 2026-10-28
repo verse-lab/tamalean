@@ -675,18 +675,18 @@ example : XorPairGap.secret_s := by
 end Raw
 
 /-! The pair gap with the source its model states (`Tamalean/Test/Attacker/XorGap.lean`),
-whose cases record derivations through xor: `certify` finds the attack there.  The rule has
+whose cases record derivations through xor, as a graph source.  The rule has
 three `Fr` premises and two outputs, so two steps of it that the search identifies are merged
 parameter by parameter (`Reduction.nodeEq`), where a merge fact by fact would keep two
 instances; a step of it that takes one fresh name at two of its premises is closed
-(`freshTwiceClash`).  The search leaves 42 leaves open, so the table is the summary of the sweep
-at the default fuel: two leaves are solved, each with an attack.  In the second the attacker's
-`KU(~m)` is solved by the exposure case "R outputs it", the output `~m` itself, which records its
-receipt and lift; before that case recorded a derivation, the leaf was unverifiable. -/
+(`freshTwiceClash`).  The table is the summary of the sweep at the default fuel.  With the
+model's source as source refinements the search left 42 leaves open, two of them solved, each
+with an attack; over the same source as a graph source it solves none, and the attack is
+expected back once the search handles xor as Tamarin does (`XorGap.lean`). -/
 
 /--
-error:   fuel 26: 42 open, 2 solved, 2 with a trace, 0 of them rejected
-in all: 42 open leaves, 2 solved, 2 with a trace, 0 of them rejected by the check
+error:   fuel 26: 67 open, 0 solved, 0 with a trace, 0 of them rejected
+in all: 67 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -695,7 +695,7 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 set_option maxHeartbeats 400000 in
 example : XorPairGap.secret_s := by
   unfold XorPairGap.secret_s
-  solved_sweep 26 26 using [XorPairGap.Sources.source]
+  solved_sweep 26 26 using XorPairGap.Sources.graphSources
 
 /-! LAK06, whose source refines the attacker's knowledge of an honest fresh name only: nothing
 explains his knowledge of a hash. -/
@@ -1207,7 +1207,7 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; l
 -/
 #guard_msgs in
 example : tamarinProperty All y #i #j. Fin(y) @ #i & Got(y) @ #j ==> #i < #j := by
-  solved_table using DefaultSources.sources
+  solved_table
 
 /--
 error: 2 open leaves
@@ -1217,7 +1217,7 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; l
 -/
 #guard_msgs in
 example : tamarinProperty All x #i. Got(x) @ #i ==> not (Ex #j. K(h(x)) @ #j) := by
-  solved_table using DefaultSources.sources
+  solved_table
 
 end Tamalean.Test.Search.SolvedCheck.EchoHash
 
@@ -1235,7 +1235,7 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; l
 -/
 #guard_msgs in
 example : tamarinProperty All x #i. Got(x) @ #i ==> not (Ex #j. Fin(x) @ #j) := by
-  solved_table using DefaultSources.sources
+  solved_table
 
 /--
 error: 4 open leaves
@@ -1247,7 +1247,7 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; l
 -/
 #guard_msgs in
 example : tamarinProperty All x #i #j. Fin(x) @ #i & Got(x) @ #j ==> #i < #j := by
-  solved_table using DefaultSources.sources
+  solved_table
 
 end Tamalean.Test.Search.SolvedCheck.EchoTwice
 
@@ -1256,11 +1256,11 @@ end Tamalean.Test.Search.SolvedCheck.EchoTwice
 The construction tries the orders of the classes, its order of preference first, until one gives
 every class a time point (`SolvedForm.scheduleBack`).  Here the order of preference is the leaf's
 orderings alone, as it was before the orderings of the source cases' derivations were added
-(`placement_table`), with the sources derived from each model's registry, whose cases record
-derivations (`derived_families`): the first order refuses a leaf of each model above, and
-backtracking finds an order that gives every class a time point, whose trace realizes the leaf.
-(With the models' source tables, which every tactic reads, no case records a derivation, and the
-first order places every leaf.) -/
+(`placement_table`).  With the sources derived from each model's registry as source refinements,
+whose cases record derivations, the first order refused a leaf of each model above, and
+backtracking found an order that gives every class a time point.  The tactics, and so these
+tables, read the models' source tables and graph sources, whose cases record no derivation: the
+first order places every leaf. -/
 
 namespace Tamalean.Test.Search.SolvedCheck.EchoHash
 
@@ -1268,12 +1268,12 @@ open Tamalean.Core
 
 /--
 error: 2 open leaves
-  1. the leaf's orderings alone: refused (no step of the trace stands for the class of #2: the trace had what its step concludes from another step, or the criteria put another step in its place or left it out); with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
+  1. the leaf's orderings alone: placed, realizes yes; with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
   2. the leaf's orderings alone: placed, realizes yes; with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
 -/
 #guard_msgs in
 example : tamarinProperty All y #i #j. Fin(y) @ #i & Got(y) @ #j ==> #i < #j := by
-  placement_table using DefaultSources.sources
+  placement_table
 
 end Tamalean.Test.Search.SolvedCheck.EchoHash
 
@@ -1283,25 +1283,25 @@ open Tamalean.Core
 
 /--
 error: 4 open leaves
-  1. the leaf's orderings alone: refused (no step of the trace stands for the class of #10: the trace had what its step concludes from another step, or the criteria put another step in its place or left it out); with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
+  1. the leaf's orderings alone: placed, realizes yes; with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
   2. the leaf's orderings alone: placed, realizes yes; with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
-  3. the leaf's orderings alone: refused (no step of the trace stands for the class of #4: the trace had what its step concludes from another step, or the criteria put another step in its place or left it out); with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
+  3. the leaf's orderings alone: placed, realizes yes; with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
   4. the leaf's orderings alone: placed, realizes yes; with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
 -/
 #guard_msgs in
 example : tamarinProperty All x #i. Got(x) @ #i ==> not (Ex #j. Fin(x) @ #j) := by
-  placement_table using DefaultSources.sources
+  placement_table
 
 /--
 error: 4 open leaves
-  1. the leaf's orderings alone: refused (no step of the trace stands for the class of #9: the trace had what its step concludes from another step, or the criteria put another step in its place or left it out); with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
+  1. the leaf's orderings alone: placed, realizes yes; with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
   2. the leaf's orderings alone: placed, realizes yes; with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
-  3. the leaf's orderings alone: refused (no step of the trace stands for the class of #3: the trace had what its step concludes from another step, or the criteria put another step in its place or left it out); with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
+  3. the leaf's orderings alone: placed, realizes yes; with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
   4. the leaf's orderings alone: placed, realizes yes; with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
 -/
 #guard_msgs in
 example : tamarinProperty All x #i #j. Fin(x) @ #i & Got(x) @ #j ==> #i < #j := by
-  placement_table using DefaultSources.sources
+  placement_table
 
 end Tamalean.Test.Search.SolvedCheck.EchoTwice
 

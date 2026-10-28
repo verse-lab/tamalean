@@ -1380,8 +1380,7 @@ theorem kdBeforeKuAfter_noDestructor (hctx : NoDestructor ctx) {heads : List (Si
         coerceAtSlot_noDestructor registry heads ht j⟩)
     · split at h
       · cases h
-        exact AddsNoDestructor.case (noDestructor_cons.mpr ⟨ht,
-          coerceAtSlot_noDestructor registry heads ht j⟩)
+        exact AddsNoDestructor.case (coerceAtSlot_noDestructor registry heads ht j)
       · cases h
   · cases h
 
@@ -1400,8 +1399,7 @@ theorem kdBeforeKu_noDestructor (hctx : NoDestructor ctx) {enabled : Bool}
           coerceAtSlot_noDestructor registry heads ht j⟩)
       · split at h
         · cases h
-          exact AddsNoDestructor.case (noDestructor_cons.mpr ⟨ht,
-            coerceAtSlot_noDestructor registry heads ht j⟩)
+          exact AddsNoDestructor.case (coerceAtSlot_noDestructor registry heads ht j)
         · exact kdBeforeKuAfter_noDestructor registry hctx h
     · exact kdBeforeKuAfter_noDestructor registry hctx h
   · cases h

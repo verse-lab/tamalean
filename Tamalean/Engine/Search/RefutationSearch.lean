@@ -1107,7 +1107,7 @@ otherwise.
 
 **The checker reads the facts as recorded first** (`checkKdBeforeKuReduction`): a `KU u` at `#j`
 and a `KD u` in the state at `#i`, both under the move's pattern `u`, a term of a `coerce`, give
-it the `KD` in the state at `#j`, before it looks for a conclusion `KD` at `#i` after the
+it the `coerce` at `#j` alone, before it looks for a conclusion `KD` at `#i` after the
 definitions.  Where the move means the order after a conclusion that the context records at
 `#i` under another pattern only, it is proposed under that pattern (`misread`), so that the
 checker adds the order (for a term of no `coerce` it adds the order under either pattern); and
@@ -1139,7 +1139,7 @@ def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
     let coerced := ctx.contains (.ruleAt (AttackerRules.coerce Sig) j)
     kds.filterMap fun (r', t', i, inState) =>
       if r' != r || i == j then none else
-      -- what the move adds is there: the `coerce`, and the `KD` in the state at `#j` or the order
+      -- what the move adds is there: the `coerce`, with its `KD` in the state at `#j`, or the order
       let done := coerced &&
         (if inState then kds.any fun (r'', _, i', st) => st && i' == j && r'' == r
           else ctx.contains (Constraint.ltIdx i j))

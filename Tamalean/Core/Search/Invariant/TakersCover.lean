@@ -728,8 +728,10 @@ theorem kdBeforeKu_takersCover {enabled : Bool} {heads : List (Sig.FunSym × Nat
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals
-    exact AddsTakersCover.case (takersCoverIn_cons.mpr ⟨by simp, takersCoverIn_coerceAtSlot _ _ _⟩)
+  all_goals exact AddsTakersCover.case (by
+    first
+    | exact takersCoverIn_coerceAtSlot _ _ _
+    | exact takersCoverIn_cons.mpr ⟨by simp, takersCoverIn_coerceAtSlot _ _ _⟩)
 
 theorem substitute_takersCover {x : TermMetaId} {t : Sig.GTermPattern}
     (hctx : TakersCoverIn ctx)

@@ -90,7 +90,7 @@ private def closeAsJudged (reason : Search.SearchCloser) (fallback : Option Name
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
-    let refs ← elabRefs registry none
+    let refs ← noRefs registry
     let some leaf ← evalCtxD (← mkAppM ``encodeCtx #[registry, ctx])
       | throwError "the leaf could not be encoded"
     try

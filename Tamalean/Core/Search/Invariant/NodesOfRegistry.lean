@@ -743,7 +743,10 @@ theorem kdBeforeKu_nodesIn (ha : AttackerRulesIn registry) {enabled : Bool}
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact AddsNodesIn.case (nodesIn_cons.mpr ⟨by simp, nodesIn_coerceAtSlot ha _ _ _⟩)
+  all_goals exact AddsNodesIn.case (by
+    first
+    | exact nodesIn_coerceAtSlot ha _ _ _
+    | exact nodesIn_cons.mpr ⟨by simp, nodesIn_coerceAtSlot ha _ _ _⟩)
 
 theorem substitute_nodesIn {x : TermMetaId} {t : Sig.GTermPattern}
     (hctx : NodesIn registry ctx)

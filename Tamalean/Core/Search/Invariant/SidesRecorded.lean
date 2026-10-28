@@ -839,8 +839,10 @@ theorem kdBeforeKu_sided {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact AddsSided.case (SelfSided.cons_noNode (by simp)
-    (selfSided_coerceAtSlot _ _ _ _))
+  all_goals exact AddsSided.case (by
+    first
+    | exact selfSided_coerceAtSlot _ _ _ _
+    | exact SelfSided.cons_noNode (by simp) (selfSided_coerceAtSlot _ _ _ _))
 
 theorem substitute_sided {x : TermMetaId} {t : Sig.GTermPattern} (hctx : SelfSided ctx)
     (h : checkSubstituteReduction registry next ctx x t = some cases) : CasesSided cases := by

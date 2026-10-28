@@ -206,7 +206,7 @@ private def renamedSeed (tacticName : String) (what? : Option Ident)
         ctx₀]
   | _, _, _ => pure ctx₀
 
-/-- `solved_table [fuel] [using refs] [with lemmas]` runs the search of `certify` on the goal, an
+/-- `solved_table [fuel] [using S] [with lemmas]` runs the search of `certify` on the goal, an
 all-traces lemma, and reports, as an error, a line for each open leaf: whether the solved check
 accepts it, whether a trace is built from it, and whether the kernel accepts the witness check
 of that trace against the lemma's negation, finds that the built-in criteria keep the trace, and
@@ -238,9 +238,10 @@ elab_rules : tactic
     let g ← getMainGoal
     g.withContext do
       let (sig, registry, _, ctx₀) ← parseInteractiveGoal g
-      let refsExpr ← elabRefs registry refsStx?
+      let refsExpr ← noRefs registry
       let lemmasExpr ← elabLemmas registry lemmasStx?
-      let D := (← stepData "solved_table" sig registry).D
+      let D := (← stepData "solved_table" sig registry
+        (← elabUsing sig refsStx?)).D
       let ctx ← renamedSeed "solved_table" what? a? b? ctx₀
       let some rows ← evalRows (← mkAppM ``leafRows
           #[registry, refsExpr, D, lemmasExpr, mkNatLit fuel, ctx, ψ])
@@ -316,7 +317,7 @@ elab_rules : tactic
     let g ← getMainGoal
     g.withContext do
       let (sig, registry, _, ctx₀) ← parseInteractiveGoal g
-      let refsExpr ← elabRefs registry none
+      let refsExpr ← noRefs registry
       let lemmasExpr ← elabLemmas registry none
       let D := (← stepData "solved_table" sig registry).D
       let ctx ← renamedSeed "solved_summary" what? a? b? ctx₀
@@ -332,7 +333,7 @@ elab_rules : tactic
         {(solved.filter good).length}; other leaves that do so: \
         {(rows.filter fun r => r.failure.isSome && good r).length}"
 
-/-- `solved_sweep lo hi [using refs] [with lemmas]` runs the search of `certify` on the goal with
+/-- `solved_sweep lo hi [using S] [with lemmas]` runs the search of `certify` on the goal with
 every fuel from `lo` to `hi`, and reports, as an error, a line for each: how many leaves it
 leaves open, how many the solved check accepts, how many give a trace the kernel accepts as a
 violation of the lemma that the criteria keep and that realizes its leaf (the three verdicts of
@@ -361,9 +362,10 @@ elab_rules : tactic
     let g ← getMainGoal
     g.withContext do
       let (sig, registry, _, ctx) ← parseInteractiveGoal g
-      let refsExpr ← elabRefs registry refsStx?
+      let refsExpr ← noRefs registry
       let lemmasExpr ← elabLemmas registry lemmasStx?
-      let D := (← stepData "solved_table" sig registry).D
+      let D := (← stepData "solved_table" sig registry
+        (← elabUsing sig refsStx?)).D
       -- one line for each run of fuel values with one outcome
       let mut runs : Array (Nat × Nat × String) := #[]
       let mut sound := true
@@ -457,7 +459,7 @@ private unsafe def evalStringsImpl (e : Expr) : MetaM (Option (List String)) := 
 @[implemented_by evalStringsImpl]
 private def evalStrings (_e : Expr) : MetaM (Option (List String)) := return none
 
-/-- `placement_table [fuel] [using refs]` runs the search of `certify` on the goal, an all-traces
+/-- `placement_table [fuel] [using S]` runs the search of `certify` on the goal, an all-traces
 lemma, and reports, as an error, a line for each open leaf: whether the construction gives every
 class a time point with the leaf's orderings alone as its order of preference, first without and
 then with backtracking, and with its own order of preference without backtracking
@@ -477,8 +479,9 @@ elab_rules : tactic
     let g ← getMainGoal
     g.withContext do
       let (sig, registry, _, ctx) ← parseInteractiveGoal g
-      let refsExpr ← elabRefs registry refsStx?
-      let D := (← stepData "solved_table" sig registry).D
+      let refsExpr ← noRefs registry
+      let D := (← stepData "solved_table" sig registry
+        (← elabUsing sig refsStx?)).D
       let some rows ← evalStrings (← mkAppM ``placementRows
           #[registry, refsExpr, D, mkNatLit fuel, ctx])
         | throwError "placement_table: the search finds a plan"

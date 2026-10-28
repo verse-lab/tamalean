@@ -712,7 +712,10 @@ theorem kdBeforeKu_adds {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact AddsNoRule.case (noRule_cons.mpr ⟨by simp, noRule_coerceAtSlot _ _ _ _⟩)
+  all_goals exact AddsNoRule.case (by
+    first
+    | exact noRule_coerceAtSlot _ _ _ _
+    | exact noRule_cons.mpr ⟨by simp, noRule_coerceAtSlot _ _ _ _⟩)
 
 /-- **The leaves of a source table record every step as a node**: no leaf of the plan of any
 entry, which a case renames into the using context, records one loosely (`NoRule`).  The empty

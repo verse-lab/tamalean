@@ -1311,8 +1311,7 @@ theorem kdBeforeKuAfter_allConcrete (hctx : AllConcrete test ctx) {heads : List 
         coerceAtSlot_allConcrete registry heads ht j⟩)
     · split at h
       · cases h
-        exact AddsAllConcrete.case (allConcrete_cons.mpr ⟨ht,
-          coerceAtSlot_allConcrete registry heads ht j⟩)
+        exact AddsAllConcrete.case (coerceAtSlot_allConcrete registry heads ht j)
       · cases h
   · cases h
 
@@ -1331,8 +1330,7 @@ theorem kdBeforeKu_allConcrete (hctx : AllConcrete test ctx) {enabled : Bool}
           coerceAtSlot_allConcrete registry heads ht j⟩)
       · split at h
         · cases h
-          exact AddsAllConcrete.case (allConcrete_cons.mpr ⟨ht,
-            coerceAtSlot_allConcrete registry heads ht j⟩)
+          exact AddsAllConcrete.case (coerceAtSlot_allConcrete registry heads ht j)
         · exact kdBeforeKuAfter_allConcrete registry hctx h
     · exact kdBeforeKuAfter_allConcrete registry hctx h
   · cases h
