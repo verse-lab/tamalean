@@ -98,7 +98,7 @@ theorem chainStarts_keeps (registry : GRuleRegistry Sig) [RegistryEvidence regis
     subst hc
     simp only [Constraint.chain.injEq] at he
     obtain ⟨rfl, -, -, -⟩ := he
-    obtain ⟨⟨lr, θ, hn, hr⟩, -⟩ := hf
+    obtain ⟨⟨lr, θ, hn, hr, -⟩, -⟩ := hf
     exact ⟨_, hn, hr⟩
   case imported e n u leaf =>
     intro _ _ _ hf _ _ hsub c hc s k t l he

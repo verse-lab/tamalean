@@ -61,6 +61,15 @@ theorem node_mem_withExploit_stepRecord (registry : GRuleRegistry Sig) [Registry
     Constraint.node d (Node.ofSubst lr σ) ∈ withExploit registry (stepRecord lr σ d) base := by
   simp [withExploit, stepRecord]
 
+/-- A conclusion of a step's record is among what `withExploit` adds with it. -/
+theorem conclusionAt_mem_withExploit_stepRecord (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] {lr : GLawfulProtocolRule Sig} {σ : TermMetaId → Sig.GTermPattern}
+    {d : TimeMetaId} {base : Nat} {F : GFactPattern Sig}
+    (hF : F ∈ (Node.ofSubst lr σ).conclusions) :
+    Constraint.conclusionAt F d ∈ withExploit registry (stepRecord lr σ d) base := by
+  simp only [withExploit, stepRecord]
+  exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_map_of_mem hF))
+
 /-- Pieces of one constraint each. -/
 theorem flatMap_map_denote {α : Type} (L : List α) (f : α → Piece Sig) (g : α → Constraint Sig)
     (h : ∀ a, (f a).denote registry = [g a]) :
@@ -504,7 +513,9 @@ theorem actionOriginBranches_decomposition {s : TimeMetaId} {A : GActionPattern 
   · cases hc
   · obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp hc
     exact Decomposed.one (.step lr u (max (metaCeil A.metas) next.term) s next.slot) rfl
-      ⟨hlr, StepGoal.action hA hn hap hu rfl rfl⟩ _ List.mem_cons_self
+      ⟨hlr, StepGoal.action hA hn hap hu rfl rfl,
+        fun h => absurd (h ▸ hap : ap ∈ ([] : List (GActionPattern Sig))) List.not_mem_nil⟩
+      _ List.mem_cons_self
 
 theorem solveAction_decomposition {s : TimeMetaId} {A : GActionPattern Sig}
     (h : checkSolveActionReduction registry next ctx s A = some cases) :
@@ -547,7 +558,7 @@ theorem solvePremiseBranches_decomposition {t : TimeMetaId} {l : Nat} {n : Node 
       · exact List.mem_append_left _ (List.mem_cons_of_mem _ (hbody List.mem_cons_self))
       · intro e he
         exact List.mem_append_left _ (List.mem_cons_of_mem _ (hbody (List.mem_append_right _ he)))
-    · exact ⟨hlr, .premise hn hP hk hu rfl rfl rfl⟩
+    · exact ⟨hlr, .premise hn hP hk hu rfl rfl rfl, fun _ => ⟨k, t, l, List.mem_cons_self⟩⟩
 
 theorem solvePremise_decomposition {t : TimeMetaId} {l : Nat}
     (h : checkSolvePremiseReduction registry next ctx t l = some cases) :
@@ -570,9 +581,10 @@ theorem solvePremise_decomposition {t : TimeMetaId} {l : Nat}
           rfl
         · simp only [List.mem_cons, List.not_mem_nil, or_false]
           rintro p (rfl | rfl)
-          · exact ⟨rfl, rfl, rfl, .inl ⟨rfl, rfl⟩⟩
+          · exact ⟨rfl, rfl, rfl, .inl ⟨rfl, rfl⟩, t, l, by simp⟩
           · exact ⟨⟨_, _, List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self),
-              .inl rfl⟩, n, w, hn, hP⟩
+              .inl rfl, fun F hF => List.mem_append_left _ (List.mem_append_left _
+                (List.mem_cons_of_mem _ (List.mem_map_of_mem hF)))⟩, n, w, hn, hP⟩
       · cases h
         exact solvePremiseBranches_decomposition registry hn hP
     · cases h
@@ -630,9 +642,12 @@ theorem chainStep_decomposition {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l :
                   exact List.mem_append_left _ (List.mem_cons_of_mem _
                     (List.mem_append_left _ (List.mem_append_right _ he)))
               · exact ⟨rfl, rfl, rfl, .inr ⟨hlr, hdec, s, k, t, l, a, kd, carrier, hch, ha,
-                  hPkd, hfound⟩⟩
+                  hPkd, hfound⟩, t, l, by simp⟩
               · exact ⟨⟨lr, _, List.mem_append_left _ (List.mem_cons_of_mem _
-                  (List.mem_append_left _ (List.mem_append_left _ hnode))), .inr hdec⟩,
+                  (List.mem_append_left _ (List.mem_append_left _ hnode))), .inr hdec,
+                  fun F hF => List.mem_append_left _ (List.mem_cons_of_mem _
+                    (List.mem_append_left _ (List.mem_append_left _
+                      (conclusionAt_mem_withExploit_stepRecord registry hF))))⟩,
                   m, w, hm, hmw⟩
           · cases hP
         · cases hc

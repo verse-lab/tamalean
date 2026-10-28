@@ -788,7 +788,7 @@ theorem unified_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   case recorded lr u off d base =>
     intro _ _ _ hf _ _ hp
     have hact : lr.rule.actions = [] := by
-      rcases hf.2.2.2 with ⟨rfl, -⟩ | ⟨-, hdec, -⟩
+      rcases hf.2.2.2.1 with ⟨rfl, -⟩ | ⟨-, hdec, -⟩
       · rfl
       · exact actions_of_isDeconstruction hdec
     exact (unifiedIn_append.mpr ⟨unifiedIn_withExploit registry (unifiedIn_stepRecord hact)
