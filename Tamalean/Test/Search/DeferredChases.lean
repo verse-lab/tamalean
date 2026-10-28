@@ -2,24 +2,25 @@ import Tamalean.Core
 import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
-# Chases past the chase bound and the last-resort bound
+# Chases past the chase bound
 
-The search chases facts of one shape `chaseBound` times on a path, and facts whose schema is a
-last resort `lastResortBound` times, before it defers the rest (`Search.PremiseGate.deferred`):
-it takes a deferred chase only where it accepts no other move, the last tier of
-`Search.acceptedMoves` (`Search.deferredMoves`), and the chase costs fuel.  So a search that
-succeeds without such chases takes the steps it took before, and one that needs them takes them,
-until its fuel runs out.  Two models with no equational builtin, whose lemmas hold, and that
-`certify` proves at its default fuel; before the bounds deferred, they withheld the chase, and
-the search ended there:
+The search chases facts of one shape `chaseBound` times on a path before it defers the rest
+(`Search.PremiseGate.deferred`): it takes a deferred chase only where it accepts no other move,
+the last tier of `Search.acceptedMoves` (`Search.deferredMoves`), and the chase costs fuel.  So
+a search that succeeds without such chases takes the steps it took before, and one that needs
+them takes them, until its fuel runs out.  Two models with no equational builtin, whose lemmas
+hold, and that `certify` proves at its default fuel; before the bounds deferred, they withheld
+the chase, and the search ended there:
 
 * **`KeyChain`**: three symmetric keys, each encrypting the next, the last never sent.  That the
   secret stays secret needs the attacker's knowledge of three fresh names on one path, the
-  secret's and two keys' (`KU(~s)`, `KU(~k1)`, `KU(~k2)`): the third is past `chaseBound`;
+  secret's and two keys' (`KU(~s)`, `KU(~k1)`, `KU(~k2)`);
 * **`TwoHashes`**: a rule that takes the hashes of two names, one the attacker learns and one it
-  never does.  That the rule never fires needs two chases through the last-resort schema of a
-  hash, `KU(h(~a))`, which the attacker builds, and `KU(h(~b))`: the second is past
-  `lastResortBound`.
+  never does.  That the rule never fires needs the attacker's knowledge of two hashes,
+  `KU(h(~a))`, which the attacker builds, and `KU(h(~b))`.
+
+With the model's source table, the search takes the origin of each such `KU` through the table
+(`solveAction`), which no bound defers.
 -/
 
 namespace Tamalean.Test.Search.DeferredChases
@@ -67,8 +68,8 @@ info: certify: census: freshUnique 7, solveAction 5, substitute 4, openExistsAct
 -/
 #guard_msgs in
 open KeyChain in
-/-- **The secret of `KeyChain` stays secret**: the search chases `KU` of a fresh name a third
-time on a path, past `chaseBound`. -/
+/-- **The secret of `KeyChain` stays secret**: the search takes the origin of `KU` of a fresh
+name three times on a path. -/
 theorem keyChain_secret :
     tamarinProperty All s #i. Secret(s) @ #i ==> not (Ex #j. K(s) @ #j) := by
   certify
@@ -81,8 +82,7 @@ info: certify: census: solveAction 5, freshUnique 3, solvePremise 2, substitute 
 -/
 #guard_msgs in
 open TwoHashes in
-/-- **`Rel` never fires**: the search chases a second hash through its last-resort schema, past
-`lastResortBound`. -/
+/-- **`Rel` never fires**: the search takes the origins of the two hashes. -/
 theorem twoHashes_rel : tamarinProperty All a #i. Rel(a) @ #i ==> Ex #j. Zed(a) @ #j := by
   certify
 

@@ -64,9 +64,9 @@ theorem running_implies_fresh_auto :
 /-!
 ## Source-guarded goals
 
-`refute_enter using refs` reflects source-refined goals correctly (same
+`refute_enter using S` reflects source-refined goals correctly (same
 front-end as `check … using`), and `chase`/`refute` thread `using` down to the
-source-abstraction guard `hasRefinement`.  `refute` asks the search once, compiled, for
+search, which reads the graph sources `S` in front of the model's.  `refute` asks the search once, compiled, for
 the whole refutation and replays its answer: each subtree the search closes becomes one
 plan the kernel checks, and only the steps above a stuck leaf are taken one by one.  On a
 goal the search closes outright, such as full nonce secrecy, it costs what `certify_leaf`

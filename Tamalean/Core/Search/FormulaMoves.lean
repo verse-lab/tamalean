@@ -38,7 +38,7 @@ leaf the search reaches, or that no such leaf fails so (`Completeness.lean`, `Go
   (`FormulaMoves.saturationMove?_isSome_of_uninstantiated`), over a structural carrier.  The
   check asks the saturation on the leaf's expansion, from an empty path, with the seeded lemmas
   not instantiated but read, as the search reads them, as formulas the leaf has; the search's
-  last tier asks it on the leaf, with no instance taken and no logging done.  The two read one
+  last tier asks it on the leaf, with no instance taken.  The two read one
   context (a context's expansion has its definitions, `ctxDefs_expand`), and every match the
   check accepts, the search's last tier walks and accepts.
 -/
@@ -395,18 +395,11 @@ theorem dck_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
   split at h
   · cases h
   simp only [List.mem_append] at h
-  rcases h with (((h | h) | h) | h) | h
+  rcases h with (h | h) | h
   · unfold mergeMoves at h
     simp only [List.mem_append] at h
     rcases h with h | h <;> (split at h <;> [skip; cases h]) <;>
       (obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl)
-  · unfold mergeLogMoves at h
-    split at h
-    · cases h
-    · exact dck_of_mem_filterMap (fun _ _ h => by
-        repeat' (first | split at h | dsimp only at h)
-        all_goals (try cases h)
-        all_goals rfl) h
   · unfold kdBeforeKuMoves at h
     dsimp only at h
     split at h
@@ -418,20 +411,10 @@ theorem dck_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
         repeat' split at h
         all_goals (try cases h)
         all_goals rfl) h
-  · unfold orderLogMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    split at h
-    · cases h
-    exact dck_of_mem_filterMap (fun _ _ h => by
-      repeat' split at h
-      all_goals (try cases h)
-      all_goals rfl) h
   · unfold eagerSplitMoves at h
     split at h
     · cases h
-    · rcases List.mem_append.mp h with h | h <;> exact dck_of_mem_filterMap (fun _ _ h => by
+    · exact dck_of_mem_filterMap (fun _ _ h => by
         repeat' (first | split at h | dsimp only at h)
         all_goals (try cases h)
         all_goals rfl) h
@@ -485,16 +468,14 @@ theorem dck_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   split at h
   · cases h
   obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
-  obtain ⟨_, _, _, h⟩ := findGuardMatch_eq_some _ _ _ _ h
+  obtain ⟨_, _, h⟩ := findGuardMatch_eq_some _ _ _ h
   obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
   repeat' split at h
   all_goals (try cases h)
-  all_goals first
-    | rfl
-    | (rw [dataChecked_instantiate]; exact eq_true_of_not_not ‹_›)
+  all_goals (rw [dataChecked_instantiate]; exact eq_true_of_not_not ‹_›)
 
-/-- **The checker accepts the saturation move**: the logging of a `KU` and the sending of an
-`In` are taken where it does, and an instance where it is useful, which asks the checker. -/
+/-- **The checker accepts the saturation move**: an instance is taken where it is useful, which
+asks the checker. -/
 theorem checkReductionFrom_isSome_of_saturationMove? {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {ctx : Ctx Sig} {memo : Memo Sig}
     {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
@@ -505,11 +486,10 @@ theorem checkReductionFrom_isSome_of_saturationMove? {registry : GRuleRegistry S
   split at h
   · cases h
   obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
-  obtain ⟨_, _, _, h⟩ := findGuardMatch_eq_some _ _ _ _ h
+  obtain ⟨_, _, h⟩ := findGuardMatch_eq_some _ _ _ h
   obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
   repeat' split at h
   all_goals (try cases h)
-  all_goals (try (simp only [checkReductionFrom]; assumption))
   have key : ∀ {φ g σ ρ}, usefulInstance registry next ctx φ g σ ρ = true →
       (checkInstantiateReduction registry next ctx φ σ ρ).isSome = true := by
     intro φ g σ ρ hu
@@ -548,7 +528,7 @@ theorem checkReductionFrom_isSome_of_saturationStep? {registry : GRuleRegistry S
   · exact checkReductionFrom_isSome_of_saturationMove? h
 
 /-- **The saturation step finds nothing only where the call the check reads finds nothing**:
-the call without the path's instances and loggings (`Memo.unbooked`). -/
+the call without the path's instances (`Memo.unbooked`). -/
 theorem saturationMove?_unbooked_eq_none {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool}
     (h : saturationStep? registry ctx memo next chainBound = none) :
@@ -606,7 +586,7 @@ theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig}
     (h : acceptedMoves registry refs D ctx memo next = []) :
     ((saturationStep? registry ctx memo next).bind fun r =>
         (prunedCases registry refs next ctx r).map fun ctxs => [(r, ctxs)]) = none ∧
-      ∀ m ∈ (chaseMoves registry refs D ctx memo next).filterMap
+      ∀ m ∈ (chaseMoves registry D ctx memo next).filterMap
         (searchAccept registry refs D next ctx), m.1.dataChecked = false := by
   have hall := List.filter_eq_nil_iff.mp h
   unfold rankedMoves at hall
@@ -668,7 +648,7 @@ theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig}
 theorem acceptedMoves_ne_nil_of_chase {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    (hr : r ∈ chaseMoves registry refs D ctx memo next) (hd : r.dataChecked = true)
+    (hr : r ∈ chaseMoves registry D ctx memo next) (hd : r.dataChecked = true)
     (ha : (searchAccept registry refs D next ctx r).isSome = true) :
     acceptedMoves registry refs D ctx memo next ≠ [] := fun h => by
   obtain ⟨m, hm⟩ := Option.isSome_iff_exists.mp ha
@@ -678,7 +658,7 @@ theorem acceptedMoves_ne_nil_of_chase {registry : GRuleRegistry Sig}
 
 /-- **An instance the search's saturation finds is a move**: the tier before the chases, where no
 earlier one offers a move, takes it alone, the checker accepting it; with the path's bookkeeping
-or, where that finds none, without its instances and loggings (`saturationStep?`). -/
+or, where that finds none, without its instances (`saturationStep?`). -/
 theorem acceptedMoves_ne_nil_of_saturation {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
@@ -764,9 +744,9 @@ theorem mem_formulaMoves {ctx : Ctx Sig} {memo : Memo Sig} {φ : NNFFormula Sig}
 /-- **A formula move is a chase**: the formula moves come among the chases, those `deferSplit`
 puts last included. -/
 theorem mem_chaseMoves_of_mem_formulaMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig} (h : r ∈ formulaMoves ctx memo) :
-    r ∈ chaseMoves registry refs D ctx memo next := by
+    r ∈ chaseMoves registry D ctx memo next := by
   unfold chaseMoves
   generalize kuDiscipline registry ctx _ = kd
   obtain ⟨origins, freshKU, kuOrigins⟩ := kd
@@ -1000,12 +980,12 @@ theorem acceptedMoves_ne_nil_of_falsum {registry : GRuleRegistry Sig}
 
 The check asks the saturation for the next instance on the leaf's expansion, from an empty path,
 without `reuseChainBound`, and with the seeded lemmas not instantiated (`formulaGoals`).  The
-search's last tier asks it on the leaf, with no instance taken and no logging done
+search's last tier asks it on the leaf, with no instance taken
 (`Memo.unbooked`), past `reuseChainBound` and `dealCap` (`saturationStep?`).  The two calls read
 one context: an expansion is its own expansion, the checker reads a context's definitions and
 refutations off its expansion (`ctxDefs_expand`), and an instance asks the checker about a
 universal of the context, which its expansion has too (`usefulInstance_readCtx`).  Neither has
-taken an instance or a logging.  The check's universals are among the search's, it matches them
+taken an instance.  The check's universals are among the search's, it matches them
 against the same observations, and over a structural carrier both match a guard syntactically,
 so `dealCap` is never reached.  So where the check finds an instance, the search's last tier
 finds a move (`saturationMove?_isSome_of_uninstantiated`). -/
@@ -1030,18 +1010,6 @@ theorem usefulInstance_readCtx {registry : GRuleRegistry Sig} {next : Supply} {X
   rcases I with _ | ψ
   · rfl
   · cases ψ <;> rfl
-
-/-- The logging of a `KU` is accepted on a context's expansion where it is on the context: the
-checker reads the fact off the expansion. -/
-theorem checkKuLogReduction_isSome_readCtx {registry : GRuleRegistry Sig}
-    [RegistryEvidence registry] {next : Supply} {X : Ctx Sig} {t : Sig.GTermPattern}
-    {s : TimeMetaId} :
-    (checkKuLogReduction registry next (readCtx X) t s).isSome =
-      (checkKuLogReduction registry next X t s).isSome := by
-  unfold checkKuLogReduction
-  rw [show (readCtx X).expand = readCtx X from readCtx_readCtx' X,
-    show X.expand = readCtx X from rfl]
-  split <;> rfl
 
 /-- **The matcher reads an equation guard alike whatever `capped` says, where it matches
 syntactically** (`modE` false): only the matching modulo the theory reads it. -/
@@ -1097,25 +1065,24 @@ theorem matchEqGuards_capped {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
 observations**, whatever the matching modulo the theory, where the continuation `p'` accepts
 what `p` accepts: the walk over `obs'` passes the matches of the walk over `obs`. -/
 theorem findGuardMatch_isSome_of_sub {α β : Type}
-    {obs obs' : List (GActionPattern Sig × TimeMetaId × ObsSrc Sig ×
-      Option (Thunk (GActionPattern Sig)))}
+    {obs obs' : List (GActionPattern Sig × TimeMetaId × Option (Thunk (GActionPattern Sig)))}
     {modE modE' : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig)}
     {same same' : Bindings Sig → Bindings Sig → Bool}
-    {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → List (ObsSrc Sig) → Option α}
-    {p' : Bindings Sig → List (TimeMetaId × TimeMetaId) → List (ObsSrc Sig) → Option β}
-    (hnone : ∀ o ∈ obs, o.2.2.2 = none) (hsub : ∀ o ∈ obs, o ∈ obs')
-    (hp : ∀ σ ρ virt, (p σ ρ virt).isSome = true → (p' σ ρ virt).isSome = true) :
+    {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → Option α}
+    {p' : Bindings Sig → List (TimeMetaId × TimeMetaId) → Option β}
+    (hnone : ∀ o ∈ obs, o.2.2 = none) (hsub : ∀ o ∈ obs, o ∈ obs')
+    (hp : ∀ σ ρ, (p σ ρ).isSome = true → (p' σ ρ).isSome = true) :
     ∀ (gs : List (GActionPattern Sig × TimeMetaId)) (σ : Bindings Sig)
-      (ρ : List (TimeMetaId × TimeMetaId)) (virt : List (ObsSrc Sig)),
-      (findGuardMatch obs modE same p gs σ ρ virt).isSome = true →
-        (findGuardMatch obs' modE' same' p' gs σ ρ virt).isSome = true
-  | [], σ, ρ, virt, h => by
+      (ρ : List (TimeMetaId × TimeMetaId)),
+      (findGuardMatch obs modE same p gs σ ρ).isSome = true →
+        (findGuardMatch obs' modE' same' p' gs σ ρ).isSome = true
+  | [], σ, ρ, h => by
       simp only [findGuardMatch] at h ⊢
-      exact hp σ ρ virt h
-  | (G, i) :: gs, σ, ρ, virt, h => by
+      exact hp σ ρ h
+  | (G, i) :: gs, σ, ρ, h => by
       simp only [findGuardMatch, List.findSome?_isSome_iff] at h ⊢
-      obtain ⟨⟨A, s, src, An⟩, hmem, h⟩ := h
-      refine ⟨(A, s, src, An), hsub _ hmem, ?_⟩
+      obtain ⟨⟨A, s, An⟩, hmem, h⟩ := h
+      refine ⟨(A, s, An), hsub _ hmem, ?_⟩
       obtain rfl : An = none := hnone _ hmem
       dsimp only at h ⊢
       split at h
@@ -1127,7 +1094,7 @@ theorem findGuardMatch_isSome_of_sub {α β : Type}
       · rename_i b hb
         obtain ⟨σ', hσ', hb⟩ := Option.bind_eq_some_iff.mp hb
         have ih := findGuardMatch_isSome_of_sub (modE' := modE') (same' := same') hnone hsub hp
-          gs σ' _ _ (by rw [hb]; rfl)
+          gs σ' _ (by rw [hb]; rfl)
         split
         · rfl
         · rename_i hnone'
@@ -1139,7 +1106,7 @@ theorem findGuardMatch_isSome_of_sub {α β : Type}
 /-- **Where the check finds an instance, the search's last tier finds a move**, over a
 structural carrier: the saturation asked as the check asks it, on the expansion of `X` from an
 empty path with the universals `exempt` not instantiated, finds a move only where the search's
-last tier, on `X` with no instance taken and no logging done, finds one.  The two read one
+last tier, on `X` with no instance taken, finds one.  The two read one
 context, the check's universals are among the search's, and both match their guards against
 the same observations, syntactically; each match the check accepts, the search accepts. -/
 theorem saturationMove?_isSome_of_exempt {registry : GRuleRegistry Sig} {X : Ctx Sig}
@@ -1175,20 +1142,18 @@ theorem saturationMove?_isSome_of_exempt {registry : GRuleRegistry Sig} {X : Ctx
   rw [List.findSome?_isSome_iff]
   refine ⟨(φ, g), List.mem_filter.mpr ⟨hcl', by simp⟩, ?_⟩
   dsimp only at hx ⊢
-  refine findGuardMatch_isSome_of_sub ?_ (fun o ho => ho) ?_ _ _ _ _ (by rw [hx]; rfl)
+  refine findGuardMatch_isSome_of_sub ?_ (fun o ho => ho) ?_ _ _ _ (by rw [hx]; rfl)
   · -- the carrier is structural: no observation has a normal form to match
     intro o ho
     obtain ⟨a, -, rfl⟩ := List.mem_map.mp ho
     rfl
-  · intro σ ρ virt hp
+  · intro σ ρ hp
     rw [matchEqGuards_capped true false] at hp
     rw [List.findSome?_isSome_iff] at hp ⊢
     obtain ⟨⟨σ', ρ'⟩, hm, hy⟩ := hp
     refine ⟨⟨σ', ρ'⟩, hm, ?_⟩
-    rcases virt with _ | ⟨_ | ⟨t, s⟩, rest⟩ <;> dsimp only at hy ⊢
-    · rwa [usefulInstance_readCtx hφX] at hy
-    · rwa [usefulInstance_readCtx hφX] at hy
-    · rwa [checkKuLogReduction_isSome_readCtx] at hy
+    dsimp only at hy ⊢
+    rwa [usefulInstance_readCtx hφX] at hy
 
 /-- **The check reports a guarded universal with a new instance only where the saturation, asked
 as the check asks it, finds one**: on the context, from an empty path, without
@@ -1219,7 +1184,7 @@ theorem formulaFailure_uninstantiated {registry : GRuleRegistry Sig}
 
 /-- **A guarded universal with an instance the check finds has one the search's last tier
 finds**, over a structural carrier: the check's call of the saturation finds a move only where
-the search's last tier, with no instance taken and no logging done, finds one
+the search's last tier, with no instance taken, finds one
 (`saturationMove?_isSome_of_exempt`).  The seeded lemmas are formulas of the leaf for both: an
 instance whose result one of them is, or one of whose disjuncts one of them makes true, is new
 to neither. -/

@@ -138,9 +138,9 @@ structure CriteriaData (Sig : GProtocolSignature) where
   theoryLeaves : Bool := false
   /-- The search substitutes a definition of the context as soon as it has one
   (`Reduction.substitute`, `Search.substitutionMove?`), as Tamarin applies the substitution of
-  its equation store, where it would otherwise restate facts and observations along the
-  equation.  It does so for every model.  No checker reads it, and the reduction is a plan's to
-  use under any theory; `false` keeps the search that restates facts along an equation, for
+  its equation store, where it would otherwise restate observations along the equation.  It
+  does so for every model.  No checker reads it, and the reduction is a plan's to use under any
+  theory; `false` keeps the search that restates observations along an equation, for
   measurements (`tamalean.certifySubstitution`). -/
   eagerSubstitution : Bool := true
   /-- The source table whose cases `solveAction` takes at a slot without a node, where an entry
@@ -168,8 +168,8 @@ has a lemma set for Lean's context. -/
 def CriteriaData.withTheoryLeaves (D : CriteriaData Sig) : CriteriaData Sig :=
   { D with theoryLeaves := true }
 
-/-- The same data without `eagerSubstitution`: the search that restates facts along an equation
-instead of substituting definitions, for measurements (`tamalean.certifySubstitution`). -/
+/-- The same data without `eagerSubstitution`: the search that restates observations along an
+equation instead of substituting definitions, for measurements (`tamalean.certifySubstitution`). -/
 def CriteriaData.withoutEagerSubstitution (D : CriteriaData Sig) : CriteriaData Sig :=
   { D with eagerSubstitution := false }
 

@@ -110,7 +110,7 @@ private def stored : Ctx S :=
 
 -- the moves for the premises without an edge: their solutions; those of `Send` and `Move`, which
 -- carry the variable, record where it comes from, and the search accepts them
-#guard (supplyMoves registry [] stored).map moveKey ==
+#guard (supplyMoves registry stored).map moveKey ==
   ["solvePremise #1 0", "solvePremise #3 0", "solvePremise #4 0"]
 #guard (provenanceMoves registry D stored).map moveKey ==
   ["solvePremise #1 0", "solvePremise #3 0"]
@@ -120,8 +120,7 @@ private def stored : Ctx S :=
 /-- The path's bookkeeping, as the search has it when it has chased the two premises and the
 received message once. -/
 private def chased : Memo S :=
-  { chased := [.ProtoFact .T [mv 0], .ProtoFact .S [mv 0], .In (mv 0)]
-    chasedAt := [(.ProtoFact .T [mv 0], ⟨1⟩), (.ProtoFact .S [mv 0], ⟨3⟩), (.In (mv 0), ⟨4⟩)] }
+  { chased := [.ProtoFact .T [mv 0], .ProtoFact .S [mv 0], .In (mv 0)] }
 
 /-- The kinds of the moves the search takes from `ctx`, each the first it accepts and of one case,
 until the leaf closes or it has none (at most `n`); and whether the leaf closes. -/
@@ -138,7 +137,7 @@ private def movesFrom : Nat → Ctx S → Memo S → List String × Bool
 -- where the path has chased the facts, the search's moves are the solutions of the premises, of
 -- its last tier
 #guard (acceptedMoves registry [] D stored chased).map (moveKey ·.1) ==
-  (supplyMoves registry [] stored).map moveKey
+  (supplyMoves registry stored).map moveKey
 
 -- the search solves `Send`'s premise and the new `Move` step's, which adds a `Store` step with
 -- the sending of what it receives (`withExploit`); the merge of the two loggings of `KU(?0)`

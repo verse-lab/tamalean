@@ -737,17 +737,18 @@ theorem unexplained_mem_attackerGoals {registry : GRuleRegistry Sig}
 
 /-- **A `KU` that nothing explains has a move**, at a leaf whose certificate is the one its
 bookkeeping records, which places the `KU` (`KUPlaced`), from a supply that bounds the leaf, where
-the leaf test leaves it open, every case of the sources adds a fact or a step, and every entry of
-the source table has a goal of formulas and a node at the goal's slot in every case.  The move is
-in the search's last tier (`explainMoves`): the chase of the `KU`, or of the `In` it is needed for,
-that the leaf places in a state (`premiseMove`), or, at a slot without a rule, the origin of a
-logged `KU` or `K` (`solveAction`, by the rules or by an entry of the table:
+the leaf test leaves it open, the leaf stores no fact in a state (every one is a node's premise,
+`mem_nodePremisePositions_of_mem_readCtx`), and every entry of the source table has a goal of
+formulas and a node at the goal's slot in every case.  The move is in the search's last tier
+(`explainMoves`): the solution of the premise position of the `KU`, or of the `In` it is needed
+for, that the leaf places in a state (`positionMoves`, `solvePremise`), or, at a slot without a
+rule, the origin of a logged `KU` or `K` (`solveAction`, by the rules or by an entry of the table:
 `accept_solveAction_table`). -/
 theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
     (hb : l.next.Bounds l.ctx) (hcl : leafCloses registry l.ctx = false)
-    (hsrc : ∀ F, SourcesAddSlots registry refs l.next l.ctx F)
+    (hst : ∀ F s, Constraint.factInState F s ∉ l.ctx)
     (htable : ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ e.recordsGoalStepB = true)
     (hD : GraphTable D table)
     (hcert : SolvedForm.certificate registry refs l = .ok { explanations := l.memo.explanations })
@@ -756,23 +757,29 @@ theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
     (hp : KUPlaced l t s) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨need, hg⟩ := unexplained_mem_attackerGoals hcert hf
-  have hmem : ∀ r ∈ explainKUMoves refs l.ctx (readCtx l.ctx) t s,
-      r ∈ explainMoves registry refs D l.ctx l.memo l.next := fun r hr => by
+  have hmem : ∀ r ∈ explainKUMoves registry l.ctx (readCtx l.ctx) t s,
+      r ∈ explainMoves registry D l.ctx l.memo := fun r hr => by
     unfold explainMoves
     exact List.mem_flatMap.mpr ⟨_, hg, hr⟩
-  have hpos := positionsAtHead_of_leafCloses hcl
   have hin : ∀ (c : Constraint Sig), c ∈ readCtx l.ctx → (readCtx l.ctx).contains c = true :=
     fun _ h => List.contains_iff_mem.mpr h
+  -- a fact in a state is a node's premise, whose solution is accepted
+  have hpos : ∀ F, Constraint.factInState F s ∈ readCtx l.ctx →
+      ∃ k, (s, k, F) ∈ nodePremisePositions l.ctx ∧
+        ∃ m, searchAccept registry refs D l.next l.ctx (.solvePremise s k) = some m := by
+    intro F h
+    obtain ⟨k, hk⟩ := mem_nodePremisePositions_of_mem_readCtx h (hst F s)
+    exact ⟨k, hk, accept_solvePremise hD hb (headPosition_of_leafCloses hcl hk)⟩
   rcases hp with h | h | ⟨h, hr⟩ | ⟨h, hr⟩
-  · obtain ⟨m, hm⟩ := accept_premiseMove (D := D) hD hb hpos (hsrc _) h
+  · obtain ⟨k, hk, m, hm⟩ := hpos _ h
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
     simp only [explainKUMoves, hin _ h, ite_true]
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-      List.mem_cons_self))
-  · obtain ⟨m, hm⟩ := accept_premiseMove (D := D) hD hb hpos (hsrc _) h
+      (mem_positionMoves_of_mem hk)))
+  · obtain ⟨k, hk, m, hm⟩ := hpos _ h
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
     simp only [explainKUMoves, hin _ h, ite_true]
-    exact List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)
+    exact List.mem_append_left _ (List.mem_append_right _ (mem_positionMoves_of_mem hk))
   · obtain ⟨m, hm⟩ := accept_solveAction_table (refs := refs) (D := D) (next := l.next) h hr
       htable hD
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
@@ -786,36 +793,32 @@ theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
 
 /-- **A `KD` that nothing explains has a move**, at a leaf whose certificate is the one its
 bookkeeping records, which places the `KD` in a state at its slot, from a supply that bounds the
-leaf, where the leaf test leaves it open and every case of the sources adds a fact or a step.  The
-move is in the search's last tier (`explainMoves`): the chase of the `KD` (`premiseMove`), by its
-source refinement, or by the rules, whose cases add a step of `irecv` or of a deconstruction rule
-that concludes it. -/
+leaf, where the leaf test leaves it open and the leaf stores no fact in a state.  The move is in
+the search's last tier (`explainMoves`): the solution of the premise position of the node whose
+premise the `KD` is (`positionMoves`, `solvePremise`), by its chain. -/
 theorem acceptedMoves_ne_nil_of_unexplainedKD {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
     (hb : l.next.Bounds l.ctx) (hcl : leafCloses registry l.ctx = false)
-    (hsrc : SourcesAddSlots registry refs l.next l.ctx (.KD t))
+    (hst : ∀ F s, Constraint.factInState F s ∉ l.ctx)
     (hcert : SolvedForm.certificate registry refs l = .ok { explanations := l.memo.explanations })
     (hf : SolvedForm.leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KD t) s)))))
     (hp : Constraint.factInState (.KD t) s ∈ readCtx l.ctx) (hD : GraphTable D table) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨need, hg⟩ := unexplained_mem_attackerGoals hcert hf
-  obtain ⟨m, hm⟩ := accept_premiseMove (D := D) hD hb (positionsAtHead_of_leafCloses hcl) hsrc
-    hp
-  have hr : premiseMove refs l.ctx (.KD t) s ∈
-      explainKDMoves registry refs l.ctx (readCtx l.ctx) l.next t s need := by
+  obtain ⟨k, hk⟩ := mem_nodePremisePositions_of_mem_readCtx hp (hst _ _)
+  obtain ⟨m, hm⟩ := accept_solvePremise (refs := refs) (D := D) (next := l.next) hD hb
+    (headPosition_of_leafCloses hcl hk)
+  have hr : Reduction.solvePremise s k ∈ explainKDMoves l.ctx (readCtx l.ctx) t s need := by
     have hc : (readCtx l.ctx).contains (.factInState (.KD t) s) = true :=
       List.contains_iff_mem.mpr hp
+    have hpm := List.mem_append_right (kdPositionMoves l.ctx t s) (mem_positionMoves_of_mem hk)
     unfold explainKDMoves
     simp only [hc, ite_true]
     cases need with
-    | premise k =>
-        dsimp only
-        split
-        · exact List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)
-        · exact List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self)
-    | _ => exact List.mem_append_right _ List.mem_cons_self
+    | premise k' => exact List.mem_cons_of_mem _ hpm
+    | _ => exact hpm
   refine acceptedMoves_ne_nil_of_explainMoves ?_ hm
   unfold explainMoves
   exact List.mem_flatMap.mpr ⟨_, hg, hr⟩

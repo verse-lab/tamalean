@@ -2334,18 +2334,11 @@ theorem ia_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Si
   split at h
   · cases h
   simp only [List.mem_append] at h
-  rcases h with (((h | h) | h) | h) | h
+  rcases h with (h | h) | h
   · unfold mergeMoves at h
     simp only [List.mem_append] at h
     rcases h with h | h <;> (split at h <;> [skip; cases h]) <;>
       (obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; trivial)
-  · unfold mergeLogMoves at h
-    split at h
-    · cases h
-    · exact ia_of_mem_filterMap (fun _ _ h => by
-        repeat' (first | split at h | dsimp only at h)
-        all_goals (try cases h)
-        all_goals trivial) h
   · unfold kdBeforeKuMoves at h
     dsimp only at h
     split at h
@@ -2357,20 +2350,10 @@ theorem ia_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Si
         repeat' split at h
         all_goals (try cases h)
         all_goals trivial) h
-  · unfold orderLogMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    split at h
-    · cases h
-    exact ia_of_mem_filterMap (fun _ _ h => by
-      repeat' split at h
-      all_goals (try cases h)
-      all_goals trivial) h
   · unfold eagerSplitMoves at h
     split at h
     · cases h
-    · rcases List.mem_append.mp h with h | h <;> exact ia_of_mem_filterMap (fun _ _ h => by
+    · exact ia_of_mem_filterMap (fun _ _ h => by
         repeat' (first | split at h | dsimp only at h)
         all_goals (try cases h)
         all_goals trivial) h
@@ -2625,98 +2608,68 @@ theorem matchEqGuards_slots {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {m
 observations it matches; where it matches only observations of the context, those of the
 context. -/
 theorem findGuardMatch_slots {α : Type}
-    {obs : List (GActionPattern Sig × TimeMetaId × ObsSrc Sig ×
-      Option (Thunk (GActionPattern Sig)))}
+    {obs : List (GActionPattern Sig × TimeMetaId × Option (Thunk (GActionPattern Sig)))}
     {modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig)}
     {same : Bindings Sig → Bindings Sig → Bool}
-    {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → List (ObsSrc Sig) → Option α} {a : α}
-    {P : TimeMetaId → Prop} (hobs : ∀ o ∈ obs, o.2.2.1 = ObsSrc.real → P o.2.1) :
+    {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → Option α} {a : α}
+    {P : TimeMetaId → Prop} (hobs : ∀ o ∈ obs, P o.2.1) :
     ∀ (gs : List (GActionPattern Sig × TimeMetaId)) (σ : Bindings Sig)
-      (ρ : List (TimeMetaId × TimeMetaId)) (virt : List (ObsSrc Sig)),
-      (∀ v ∈ virt, v ≠ ObsSrc.real) → (virt = [] → ∀ e ∈ ρ, P e.2) →
-      findGuardMatch obs modE same p gs σ ρ virt = some a →
-      ∃ σ' ρ' virt', p σ' ρ' virt' = some a ∧ (∀ v ∈ virt', v ≠ ObsSrc.real) ∧
-        (virt' = [] → ∀ e ∈ ρ', P e.2)
-  | [], σ, ρ, virt, hv, hρ, h => ⟨σ, ρ, virt, by simpa [findGuardMatch] using h, hv, hρ⟩
-  | (G, i) :: gs, σ, ρ, virt, hv, hρ, h => by
+      (ρ : List (TimeMetaId × TimeMetaId)), (∀ e ∈ ρ, P e.2) →
+      findGuardMatch obs modE same p gs σ ρ = some a →
+      ∃ σ' ρ', p σ' ρ' = some a ∧ ∀ e ∈ ρ', P e.2
+  | [], σ, ρ, hρ, h => ⟨σ, ρ, by simpa [findGuardMatch] using h, hρ⟩
+  | (G, i) :: gs, σ, ρ, hρ, h => by
       simp only [findGuardMatch] at h
-      obtain ⟨⟨A, s, src, An⟩, hmem, h⟩ := List.exists_of_findSome?_eq_some h
+      obtain ⟨⟨A, s, An⟩, hmem, h⟩ := List.exists_of_findSome?_eq_some h
       dsimp only at h
       -- what the next level is given
-      have hv' : ∀ v ∈ (match src with | .real => virt | _ => src :: virt), v ≠ ObsSrc.real := by
-        intro v hvm
-        cases src with
-        | real => exact hv v hvm
-        | ku t s' =>
-            rcases List.mem_cons.mp hvm with rfl | hvm
-            · exact nofun
-            · exact hv v hvm
-      have hρ' : (match src with | .real => virt | _ => src :: virt) = [] →
-          ∀ e ∈ (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ), P e.2 := by
-        intro hnil e he
-        cases src with
-        | real =>
-            have hs : P s := hobs _ hmem rfl
-            split at he
-            · exact hρ hnil e he
-            · rcases List.mem_cons.mp he with rfl | he
-              · exact hs
-              · exact hρ hnil e he
-        | ku t s' => cases hnil
+      have hρ' : ∀ e ∈ (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ), P e.2 := by
+        intro e he
+        have hs : P s := hobs _ hmem
+        split at he
+        · exact hρ e he
+        · rcases List.mem_cons.mp he with rfl | he
+          · exact hs
+          · exact hρ e he
       split at h
       · cases h
       · split at h
         · rename_i b hb
           cases h
           obtain ⟨σ', -, hσ'⟩ := Option.bind_eq_some_iff.mp hb
-          exact findGuardMatch_slots hobs gs _ _ _ hv' hρ' hσ'
+          exact findGuardMatch_slots hobs gs _ _ hρ' hσ'
         · obtain ⟨An', -, h⟩ := Option.bind_eq_some_iff.mp h
           obtain ⟨σ', -, h⟩ := List.exists_of_findSome?_eq_some h
-          exact findGuardMatch_slots hobs gs _ _ _ hv' hρ' h
+          exact findGuardMatch_slots hobs gs _ _ hρ' h
 
 /-- **The slots the matching of action guards binds, and the binders it binds**: as
 `findGuardMatch_slots`, and every binder of the bindings is one `K` admits, every binder the
 bindings had stays bound, and every guard's slot is bound. -/
 theorem findGuardMatch_spec {α : Type}
-    {obs : List (GActionPattern Sig × TimeMetaId × ObsSrc Sig ×
-      Option (Thunk (GActionPattern Sig)))}
+    {obs : List (GActionPattern Sig × TimeMetaId × Option (Thunk (GActionPattern Sig)))}
     {modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig)}
     {same : Bindings Sig → Bindings Sig → Bool}
-    {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → List (ObsSrc Sig) → Option α} {a : α}
-    {P K : TimeMetaId → Prop} (hobs : ∀ o ∈ obs, o.2.2.1 = ObsSrc.real → P o.2.1) :
+    {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → Option α} {a : α}
+    {P K : TimeMetaId → Prop} (hobs : ∀ o ∈ obs, P o.2.1) :
     ∀ (gs : List (GActionPattern Sig × TimeMetaId)) (σ : Bindings Sig)
-      (ρ : List (TimeMetaId × TimeMetaId)) (virt : List (ObsSrc Sig)),
-      (∀ v ∈ virt, v ≠ ObsSrc.real) → (virt = [] → ∀ e ∈ ρ, P e.2) → (∀ e ∈ ρ, K e.1) →
-      (∀ q ∈ gs, K q.2) → findGuardMatch obs modE same p gs σ ρ virt = some a →
-      ∃ σ' ρ' virt', p σ' ρ' virt' = some a ∧ (∀ v ∈ virt', v ≠ ObsSrc.real) ∧
-        (virt' = [] → ∀ e ∈ ρ', P e.2) ∧ (∀ e ∈ ρ', K e.1) ∧
+      (ρ : List (TimeMetaId × TimeMetaId)), (∀ e ∈ ρ, P e.2) → (∀ e ∈ ρ, K e.1) →
+      (∀ q ∈ gs, K q.2) → findGuardMatch obs modE same p gs σ ρ = some a →
+      ∃ σ' ρ', p σ' ρ' = some a ∧ (∀ e ∈ ρ', P e.2) ∧ (∀ e ∈ ρ', K e.1) ∧
         (∀ k, (∃ e ∈ ρ, e.1 = k) → ∃ e ∈ ρ', e.1 = k) ∧ (∀ q ∈ gs, ∃ e ∈ ρ', e.1 = q.2)
-  | [], σ, ρ, virt, hv, hρ, hK, _, h =>
-      ⟨σ, ρ, virt, by simpa [findGuardMatch] using h, hv, hρ, hK, fun _ hk => hk, nofun⟩
-  | (G, i) :: gs, σ, ρ, virt, hv, hρ, hK, hgs, h => by
+  | [], σ, ρ, hρ, hK, _, h =>
+      ⟨σ, ρ, by simpa [findGuardMatch] using h, hρ, hK, fun _ hk => hk, nofun⟩
+  | (G, i) :: gs, σ, ρ, hρ, hK, hgs, h => by
       simp only [findGuardMatch] at h
-      obtain ⟨⟨A, s, src, An⟩, hmem, h⟩ := List.exists_of_findSome?_eq_some h
+      obtain ⟨⟨A, s, An⟩, hmem, h⟩ := List.exists_of_findSome?_eq_some h
       dsimp only at h
-      have hv' : ∀ v ∈ (match src with | .real => virt | _ => src :: virt), v ≠ ObsSrc.real := by
-        intro v hvm
-        cases src with
-        | real => exact hv v hvm
-        | ku t s' =>
-            rcases List.mem_cons.mp hvm with rfl | hvm
-            · exact nofun
-            · exact hv v hvm
-      have hρ' : (match src with | .real => virt | _ => src :: virt) = [] →
-          ∀ e ∈ (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ), P e.2 := by
-        intro hnil e he
-        cases src with
-        | real =>
-            have hs : P s := hobs _ hmem rfl
-            split at he
-            · exact hρ hnil e he
-            · rcases List.mem_cons.mp he with rfl | he
-              · exact hs
-              · exact hρ hnil e he
-        | ku t s' => cases hnil
+      have hρ' : ∀ e ∈ (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ), P e.2 := by
+        intro e he
+        have hs : P s := hobs _ hmem
+        split at he
+        · exact hρ e he
+        · rcases List.mem_cons.mp he with rfl | he
+          · exact hs
+          · exact hρ e he
       have hi : K i := hgs (G, i) List.mem_cons_self
       have hK' : ∀ e ∈ (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ), K e.1 := by
         intro e he
@@ -2740,16 +2693,14 @@ theorem findGuardMatch_spec {α : Type}
         · exact ⟨(i, s), List.mem_cons_self, rfl⟩
       have hgs' : ∀ q ∈ gs, K q.2 := fun q hq => hgs q (List.mem_cons_of_mem _ hq)
       have finish : ∀ σ₁, findGuardMatch obs modE same p gs σ₁
-          (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ)
-          (match src with | .real => virt | _ => src :: virt) = some a →
-          ∃ σ' ρ' virt', p σ' ρ' virt' = some a ∧ (∀ v ∈ virt', v ≠ ObsSrc.real) ∧
-            (virt' = [] → ∀ e ∈ ρ', P e.2) ∧ (∀ e ∈ ρ', K e.1) ∧
+          (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ) = some a →
+          ∃ σ' ρ', p σ' ρ' = some a ∧ (∀ e ∈ ρ', P e.2) ∧ (∀ e ∈ ρ', K e.1) ∧
             (∀ k, (∃ e ∈ ρ, e.1 = k) → ∃ e ∈ ρ', e.1 = k) ∧
             (∀ q ∈ (G, i) :: gs, ∃ e ∈ ρ', e.1 = q.2) := by
         intro σ₁ hσ₁
-        obtain ⟨σ', ρ', virt', hp, hvv, hPP, hKK, hkk, hqq⟩ :=
-          findGuardMatch_spec hobs gs σ₁ _ _ hv' hρ' hK' hgs' hσ₁
-        refine ⟨σ', ρ', virt', hp, hvv, hPP, hKK, fun k hk => hkk k (hsub k hk), fun q hq => ?_⟩
+        obtain ⟨σ', ρ', hp, hPP, hKK, hkk, hqq⟩ :=
+          findGuardMatch_spec hobs gs σ₁ _ hρ' hK' hgs' hσ₁
+        refine ⟨σ', ρ', hp, hPP, hKK, fun k hk => hkk k (hsub k hk), fun q hq => ?_⟩
         rcases List.mem_cons.mp hq with rfl | hq
         · exact hkk i hikey
         · exact hqq q hq
@@ -3076,37 +3027,27 @@ theorem guardedOf_eqs_free {φ : NNFFormula Sig} {g : Guarded Sig} (h : guardedO
   · obtain ⟨d, hd, hda⟩ := List.mem_filterMap.mp (mem_bindingEqs ha)
     exact (key d (mem_disjuncts_of_split (.inr hd)) hda).symm
 
-/-- An observation of the saturation that comes from the context is an observation of the
-context, at its slot. -/
+/-- An observation of the saturation is an observation of the context, at its slot. -/
 theorem observed_of_mem_reuseObs {rc : Ctx Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
-    {n : Nat} {o : GActionPattern Sig × TimeMetaId × ObsSrc Sig × Bool}
-    (h : o ∈ reuseObs rc defs n) (hr : o.2.2.1 = ObsSrc.real) :
+    {n : Nat} {o : GActionPattern Sig × TimeMetaId × Bool}
+    (h : o ∈ reuseObs rc defs n) :
     ∃ A, Constraint.observed A o.2.1 ∈ readCtx rc := by
   unfold reuseObs at h
   dsimp only at h
-  rcases List.mem_append.mp h with h | h
-  · obtain ⟨⟨A, s⟩, hAs, ho⟩ := List.mem_flatMap.mp h
-    have hobs : Constraint.observed A s ∈ readCtx rc := by
-      obtain ⟨c, hc, hcs⟩ := List.mem_filterMap.mp hAs
-      split at hcs
-      · cases hcs; exact hc
-      · cases hcs
-    dsimp only at ho
-    split at ho
-    · rw [List.mem_singleton.mp ho]; exact ⟨A, hobs⟩
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-      rcases ho with rfl | rfl <;> exact ⟨A, hobs⟩
-  · obtain ⟨⟨F, s⟩, -, ho⟩ := List.mem_flatMap.mp h
-    dsimp only at ho
-    split at ho
-    · split at ho
-      · cases ho
-      · rw [List.mem_singleton.mp ho] at hr; cases hr
-    · cases ho
+  obtain ⟨⟨A, s⟩, hAs, ho⟩ := List.mem_flatMap.mp h
+  have hobs : Constraint.observed A s ∈ readCtx rc := by
+    obtain ⟨c, hc, hcs⟩ := List.mem_filterMap.mp hAs
+    split at hcs
+    · cases hcs; exact hc
+    · cases hcs
+  dsimp only at ho
+  split at ho
+  · rw [List.mem_singleton.mp ho]; exact ⟨A, hobs⟩
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+    rcases ho with rfl | rfl <;> exact ⟨A, hobs⟩
 
 /-- **The instance the saturation proposes binds slots of observations of the context, or of
-the formula**: the guards match observations of the context, and only those, where the move is
-the instance and not a logging (`findGuardMatch_spec`); the equation guards bind slots already
+the formula**: the guards match observations of the context (`findGuardMatch_spec`); the equation guards bind slots already
 bound or slots of the guards (`matchEqGuards_slots`), which are the formula's (`guardedOf_eqs`),
 free where they are no binder (`matchEqGuards_vals`, `guardedOf_eqs_free`).  Every action guard's
 slot is bound by the match, and both sides of every equation guard of two slots by the passes,
@@ -3127,41 +3068,28 @@ theorem ia_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     obtain ⟨rfl, rfl⟩ := heq
     exact hg'
   dsimp only at h
-  obtain ⟨σ', ρ', virt', hp, hvirt, hρ', hK, -, hgk⟩ := findGuardMatch_spec
+  obtain ⟨σ', ρ', hp, hρ', hK, -, hgk⟩ := findGuardMatch_spec
     (P := fun t => (LoudIn ctx t ∨ t ∈ φ.timeMetas) ∧
       ((∃ A, Constraint.observed A t ∈ readCtx ctx) ∨ t ∈ φ.freeTimeMetas))
-    (K := (· ∈ g.is)) (fun o ho hr => by
-      obtain ⟨⟨A₀, s, src, e⟩, ho', rfl⟩ := List.mem_map.mp ho
-      obtain ⟨A, hA⟩ := observed_of_mem_reuseObs (List.mem_filter.mp ho').1 hr
+    (K := (· ∈ g.is)) (fun o ho => by
+      obtain ⟨⟨A₀, s, e⟩, ho', rfl⟩ := List.mem_map.mp ho
+      obtain ⟨A, hA⟩ := observed_of_mem_reuseObs (List.mem_filter.mp ho').1
       rw [SolvedForm.readCtx_idem] at hA
-      exact ⟨.inl (loudIn_observed hA), .inl ⟨A, hA⟩⟩) _ _ [] [] nofun nofun nofun
+      exact ⟨.inl (loudIn_observed hA), .inl ⟨A, hA⟩⟩) _ _ [] nofun nofun
     (guardedOf_guards_is hg) h
   obtain ⟨⟨σ'', ρ''⟩, hm, hr⟩ := List.exists_of_findSome?_eq_some hp
-  split at hr
-  · split at hr
-    · cases hr
-    · split at hr
-      · cases hr; trivial
-      · cases hr
-  · rename_i hku
-    have hnil : virt' = [] := by
-      rcases virt' with _ | ⟨v, rest⟩
-      · rfl
-      · cases v with
-        | real => exact absurd rfl (hvirt _ List.mem_cons_self)
-        | ku t s => exact (hku t s rest rfl).elim
-    simp only [Option.ite_none_left_eq_some, Option.ite_none_right_eq_some] at hr
-    obtain ⟨-, -, -, -, hr⟩ := hr
-    cases hr
-    obtain ⟨hk, hfix⟩ := matchEqGuardsFrom_keys _ g.eqs σ' ρ' (σ'', ρ'') hm
-    exact ⟨.inl (guardedOf_keepsQuiet hg),
-      matchEqGuards_slots (P := fun t => LoudIn ctx t ∨ t ∈ φ.timeMetas) g.eqs σ' ρ'
-        (fun e he => (hρ' hnil e he).1)
-        (fun a ha t ht => Or.inr (guardedOf_eqs hg a ha t ht)) σ'' ρ'' hm,
-      (matchEqGuards_vals (P := fun t => (∃ A, Constraint.observed A t ∈ readCtx ctx) ∨
-          t ∈ φ.freeTimeMetas) g.eqs σ' ρ' ⟨fun e he => (hρ' hnil e he).2, hK⟩
-        (fun a ha t ht => (guardedOf_eqs_free hg a ha t ht).imp_right Or.inr) σ'' ρ'' hm).1,
-      .inr ⟨g, hg, fun q hq => hk q.2 (hgk q hq), fun a ha u v hav => hfix a ha u v hav⟩⟩
+  simp only [Option.ite_none_left_eq_some, Option.ite_none_right_eq_some] at hr
+  obtain ⟨-, -, -, -, hr⟩ := hr
+  cases hr
+  obtain ⟨hk, hfix⟩ := matchEqGuardsFrom_keys _ g.eqs σ' ρ' (σ'', ρ'') hm
+  exact ⟨.inl (guardedOf_keepsQuiet hg),
+    matchEqGuards_slots (P := fun t => LoudIn ctx t ∨ t ∈ φ.timeMetas) g.eqs σ' ρ'
+      (fun e he => (hρ' e he).1)
+      (fun a ha t ht => Or.inr (guardedOf_eqs hg a ha t ht)) σ'' ρ'' hm,
+    (matchEqGuards_vals (P := fun t => (∃ A, Constraint.observed A t ∈ readCtx ctx) ∨
+        t ∈ φ.freeTimeMetas) g.eqs σ' ρ' ⟨fun e he => (hρ' e he).2, hK⟩
+      (fun a ha t ht => (guardedOf_eqs_free hg a ha t ht).imp_right Or.inr) σ'' ρ'' hm).1,
+    .inr ⟨g, hg, fun q hq => hk q.2 (hgk q hq), fun a ha u v hav => hfix a ha u v hav⟩⟩
 
 theorem ia_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
@@ -3231,38 +3159,23 @@ theorem ia_of_mem_actionOriginMoves {settled : Sig.GTermPattern → TimeMetaId �
       · cases h
       · exact ho _ _ _ h) h
 
-theorem ia_of_mem_rewriteFactMoves {ctx : Ctx Sig} {renames : Bool}
-    {ρ : List (TermMetaId × TermMetaId)} {explained : List (GFactPattern Sig)} {r : Reduction Sig}
-    (h : r ∈ rewriteFactMoves ctx renames ρ explained) : InstanceOK ctx r := by
-  unfold rewriteFactMoves at h
-  dsimp only at h
-  obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
-  split at h
-  · cases h
-  · exact ia_of_mem_filterMap (fun _ _ h => by ia_cases h) h
+theorem ia_premiseMove {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId}
+    {r : Reduction Sig} (h : premiseMove ctx F s = some r) : InstanceOK ctx r := by
+  unfold premiseMove at h
+  obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h
+  trivial
 
-theorem ia_premiseMove {registry : GRuleRegistry Sig} {refs : List (SourceRefinement registry)}
-    {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId} :
-    InstanceOK ctx (premiseMove refs ctx F s) := by
-  unfold premiseMove
-  split
-  · trivial
-  · split <;> trivial
-
-theorem ia_of_mem_producerMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
-    (h : r ∈ producerMoves registry refs D ctx memo next bounded backstops) :
+theorem ia_of_mem_producerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {bounded backstops : Bool} {r : Reduction Sig}
+    (h : r ∈ producerMoves registry D ctx memo bounded backstops) :
     InstanceOK ctx r := by
   unfold producerMoves at h
   dsimp only at h
-  obtain ⟨_, -, rfl⟩ := List.mem_map.mp h
-  exact ia_premiseMove
+  exact ia_of_mem_filterMap (fun _ _ h => ia_premiseMove h) h
 
-theorem ia_of_mem_chaseMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem ia_of_mem_chaseMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    (h : r ∈ chaseMoves registry refs D ctx memo next) : InstanceOK ctx r := by
+    (h : r ∈ chaseMoves registry D ctx memo next) : InstanceOK ctx r := by
   unfold chaseMoves at h
   generalize hkd : kuDiscipline registry ctx _ = kd at h
   obtain ⟨origins, freshKU, kuOrigins⟩ := kd
@@ -3280,10 +3193,9 @@ theorem ia_of_mem_chaseMoves {registry : GRuleRegistry Sig}
     intro x hx
     have hx := mem_of_partition hdg hx
     simp only [List.mem_append] at hx
-    rcases hx with ((hx | hx) | hx) | hx
+    rcases hx with (hx | hx) | hx
     · exact hk x (.inl hx)
     · exact hk x (.inr (.inl hx))
-    · exact ia_of_mem_rewriteFactMoves hx
     · exact ia_of_mem_producerMoves hx
   simp only [List.mem_append] at h
   rcases h with (((((h | h) | h) | h) | h) | h) | h
@@ -3295,20 +3207,8 @@ theorem ia_of_mem_chaseMoves {registry : GRuleRegistry Sig}
   · exact hm r (.inl h)
   · exact hf r (.inl h)
 
-theorem ia_of_mem_lastResortMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
-    (h : r ∈ lastResortMoves registry refs D ctx memo next bounded backstops) :
-    InstanceOK ctx r := by
-  unfold lastResortMoves at h
-  dsimp only at h
-  split at h
-  · cases h
-  · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; trivial
-
-theorem ia_of_mem_completionMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {ctx : Ctx Sig} {memo : Memo Sig}
-    {r : Reduction Sig} (h : r ∈ completionMoves registry refs ctx memo) :
+theorem ia_of_mem_completionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {memo : Memo Sig}
+    {r : Reduction Sig} (h : r ∈ completionMoves registry ctx memo) :
     InstanceOK ctx r := by
   unfold completionMoves at h
   simp only [List.mem_append] at h
@@ -3331,14 +3231,12 @@ theorem ia_of_mem_completionMoves {registry : GRuleRegistry Sig}
   · unfold producerAtMoves at h
     split at h
     · cases h
-    · exact ia_of_mem_filterMap (fun _ _ h => by ia_cases h) h
-
-/-- The logging of a `KU` for a source table is no instance. -/
-theorem ia_of_tableKuLog? {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {next : Supply} {t : Sig.GTermPattern} {s : TimeMetaId} {r : Reduction Sig}
-    (h : tableKuLog? registry D next ctx t s = some (some r)) : InstanceOK ctx r := by
-  unfold tableKuLog? at h
-  ia_cases h
+    · exact ia_of_mem_filterMap (fun _ _ h => by
+        split at h
+        · split at h
+          · obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h; trivial
+          · cases h
+        · cases h) h
 
 /-- A split on variants is no instance. -/
 theorem ia_of_kuSplit? {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
@@ -3350,10 +3248,10 @@ theorem ia_of_kuSplit? {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
   all_goals (try cases h)
   all_goals trivial
 
-theorem ia_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem ia_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
-    (h : r ∈ rawAttackerMoves registry refs D ctx memo next bounded backstops) :
+    (h : r ∈ rawAttackerMoves registry D ctx memo next bounded backstops) :
     InstanceOK ctx r := by
   unfold rawAttackerMoves at h
   rcases List.mem_append.mp h with h | h
@@ -3361,7 +3259,7 @@ theorem ia_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
   · exact AttackerMoves.of_mem_rawLogged (P := InstanceOK ctx) (fun _ _ => trivial)
       (fun _ _ h => ia_of_kuSplit? h) h
   refine ia_of_mem_filterMap (fun ⟨F, s⟩ r h => ?_) h
-  have hraw : ∀ F s r, rawAttackerMove? registry refs D ctx F s = some r →
+  have hraw : ∀ F s r, rawAttackerMove? registry D ctx F s = some r →
       InstanceOK ctx r := by
     intro F s r h
     unfold rawAttackerMove? at h
@@ -3374,19 +3272,14 @@ theorem ia_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
       · cases h
       · split at h
         · cases h
-        · cases h
-          split
-          · trivial
-          · exact ia_premiseMove
+        · obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h; trivial
     · cases h
-  have hlog : ∀ t s r, tableKuLog? registry D next ctx t s = some (some r) →
-      InstanceOK ctx r := fun _ _ _ h => ia_of_tableKuLog? h
   have hsplit : ∀ t r, kuSplit? registry D ctx memo t = some r → InstanceOK ctx r :=
     fun _ _ h => ia_of_kuSplit? h
   dsimp only at h
   simp only [Option.ite_none_left_eq_some] at h
   obtain ⟨-, -, h⟩ := h
-  cases hr : rawAttackerMove? registry refs D ctx F s with
+  cases hr : rawAttackerMove? registry D ctx F s with
   | none => rw [hr] at h; cases F <;> cases h
   | some r' =>
       rw [hr] at h
@@ -3398,13 +3291,9 @@ theorem ia_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
           | none =>
               rw [hk] at h
               dsimp only at h
-              cases ht : tableKuLog? registry D next ctx t s with
-              | none => rw [ht] at h; cases h; exact hraw _ _ _ hr
-              | some o =>
-                  rw [ht] at h
-                  cases o with
-                  | none => cases h
-                  | some r'' => cases h; exact hlog _ _ _ ht
+              split at h
+              · cases h
+              · cases h; exact hraw _ _ _ hr
       | _ => cases h; exact hraw _ _ _ hr
 
 theorem ia_of_mem_backstopMoves {registry : GRuleRegistry Sig}
@@ -3434,26 +3323,18 @@ theorem ia_of_mem_backstopMoves {registry : GRuleRegistry Sig}
       · split at h
         · split at h
           · split at h
-            · split at h
-              · refine key _ (fun _ hr => ?_) h
-                obtain ⟨_, _, _, -, rfl⟩ := AttackerMoves.mem_provenanceMoves hr
-                trivial
-              · refine key _ (fun _ hr => ?_) h
-                rcases AttackerMoves.mem_explainMoves hr with
-                  ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩
-                · trivial
-                · exact ia_premiseMove
-                · trivial
-                · trivial
             · refine key _ (fun _ hr => ?_) h
-              obtain ⟨_, _, rfl⟩ := AttackerMoves.mem_actionMoves hr
+              obtain ⟨_, _, _, -, rfl⟩ := AttackerMoves.mem_provenanceMoves hr
               trivial
+            · refine key _ (fun _ hr => ?_) h
+              rcases AttackerMoves.mem_explainMoves hr with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;> trivial
           · refine key _ (fun _ hr => ?_) h
-            rcases AttackerMoves.mem_supplyMoves hr with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩
-            · trivial
-            · exact ia_premiseMove
-        · exact key _ (fun _ hr => ia_of_mem_rawAttackerMoves hr) h
-      · exact key _ (fun _ hr => ia_of_mem_lastResortMoves hr) h
+            obtain ⟨_, _, rfl⟩ := AttackerMoves.mem_actionMoves hr
+            trivial
+        · refine key _ (fun _ hr => ?_) h
+          obtain ⟨_, _, rfl⟩ := AttackerMoves.mem_supplyMoves hr
+          trivial
+      · exact key _ (fun _ hr => ia_of_mem_rawAttackerMoves hr) h
     · exact key _ (fun _ hr => ia_of_mem_producerMoves hr) h
   · exact key _ (fun _ hr => ia_of_mem_chainMoves hr) h
 
@@ -3474,10 +3355,8 @@ theorem ia_of_mem_deferredMoves {registry : GRuleRegistry Sig}
     exact hrs r hr
   split at h
   · split at h
-    · split at h
-      · exact ia_of_mem_backstopMoves ha h
-      · exact key _ (fun _ hr => ia_of_mem_rawAttackerMoves hr) h
-    · exact key _ (fun _ hr => ia_of_mem_lastResortMoves hr) h
+    · exact ia_of_mem_backstopMoves ha h
+    · exact key _ (fun _ hr => ia_of_mem_rawAttackerMoves hr) h
   · exact key _ (fun _ hr => ia_of_mem_producerMoves hr) h
 
 /-- The substitution the search takes is no instance. -/
@@ -3582,7 +3461,7 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr'
     rw [List.mem_singleton.mp h]
     exact ia_of_saturationStep? hr
-  have hchase := hacc (chaseMoves registry refs D ctx memo next)
+  have hchase := hacc (chaseMoves registry D ctx memo next)
     fun _ hr => ia_of_mem_chaseMoves hr
   split at h
   · rcases List.mem_append.mp h with h | h
@@ -3600,11 +3479,9 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
         cases hm'
       split at h
       · split at h
-        · split at h
-          · exact ia_of_mem_deferredMoves (fun _ _ h => searchAccept_fst h) h
-          · exact hacc _ (fun _ hr => ia_of_mem_rawAttackerMoves hr) h
-        · exact hacc _ (fun _ hr => ia_of_mem_completionMoves hr) h
-      · exact hacc _ (fun _ hr => ia_of_mem_lastResortMoves hr) h
+        · exact ia_of_mem_deferredMoves (fun _ _ h => searchAccept_fst h) h
+        · exact hacc _ (fun _ hr => ia_of_mem_rawAttackerMoves hr) h
+      · exact hacc _ (fun _ hr => ia_of_mem_completionMoves hr) h
     · exact hacc _ (fun _ hr => by rw [variantEquationMoves_eq_nil hv] at hr; cases hr) h
   · rcases List.mem_append.mp h with h | h
     · split at h

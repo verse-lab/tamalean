@@ -55,8 +55,7 @@ What is checked here, by the kernel:
   the ordering of such a step before a logging of the term's `KU` (`kdBeforeKu`) and the
   fresh-names pattern (`kdFresh`) read the conclusion of the step `chainStep` adds, as recorded
   and, where an equation of the context defines its metavariable, after the context's
-  definitions; and the search proposes the merge, the ordering, for a message variable too, and
-  the logging of the `KU` the ordering needs;
+  definitions; and the search proposes the merge and the ordering, for a message variable too;
 * **the cases against the trace**: the attack on `secret_no_escape` of `chain_aenc.spthy`
   realizes the case of `solvePremise` and the case of `chainStep` for `kd_adec`, and the cases
   of `producer` and `solvePremise` for a `KD` in a state, under valuations and a provider
@@ -428,22 +427,11 @@ example : ∀ ctx ∈ oneSteps,
 #guard (Search.kdBeforeKuMoves registry D
   [Constraint.observed (.KU (mv 0)) ⟨9⟩, .factInState (.KD (mv 0)) ⟨2⟩]).isEmpty
 
--- **The logging the ordering needs**: with `KU(?0)` in the state at `#9`, the search logs the
--- `KU` (a received message has its sending step, with its `KU` logged, from the moment its node
--- is added, `withExploit`)…
+-- **No logging**: with `KU(?0)` in the state at `#9`, the search proposes no eager move for it;
+-- the `KU` of a received message is logged with its sending step from the moment its node is
+-- added (`withExploit`).
 #guard oneSteps.all fun ctx =>
-  (Search.eagerMoves registry D (.factInState (.KU (mv 0)) ⟨9⟩ :: ctx)
-    matches [.kuLog (.metaVar ⟨0⟩) ⟨9⟩])
-
--- …and no more once it is there, or where no step concludes the `KD` of that message.
-#guard oneSteps.all fun ctx => (Search.orderLogMoves registry D
-  ([Constraint.observed (.KU (mv 0)) ⟨8⟩, Constraint.ltIdx ⟨8⟩ ⟨9⟩,
-    .factInState (.KU (mv 0)) ⟨9⟩] ++ ctx)).isEmpty
-#guard oneSteps.all fun ctx => (Search.orderLogMoves registry D
-  ([Constraint.observed (.K (mv 0)) ⟨8⟩, Constraint.ltIdx ⟨8⟩ ⟨9⟩,
-    .factInState (.In (mv 0)) ⟨9⟩] ++ ctx)).isEmpty
-#guard oneSteps.all fun ctx =>
-  (Search.eagerMoves registry D (.factInState (.KU (mv 2)) ⟨9⟩ :: ctx)).isEmpty
+  (Search.eagerMoves registry D (.factInState (.KU (mv 0)) ⟨9⟩ :: ctx)).isEmpty
 
 /-- A chain from `senc(senc(?0, ?1), ?2)`, unfolded by `kd_sdec`: the step at `#2` concludes
 `KD(senc(?0, ?1))`. -/

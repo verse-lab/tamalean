@@ -93,18 +93,17 @@ inductive RealRun (S : GActionPattern Sig → TimeMetaId → Prop) :
 
 /-- **A matcher that finds nothing finds nothing at the end of any run**: where `findGuardMatch`
 returns `none`, its continuation returns `none` at the bindings every run through observations of
-the list ends with, with no observation still to be added. -/
+the list ends with. -/
 theorem findGuardMatch_eq_none_of_run {α : Type}
-    {obs : List (GActionPattern Sig × TimeMetaId × ObsSrc Sig ×
-      Option (Thunk (GActionPattern Sig)))}
+    {obs : List (GActionPattern Sig × TimeMetaId × Option (Thunk (GActionPattern Sig)))}
     {modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig)}
     {same : Bindings Sig → Bindings Sig → Bool}
-    {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → List (ObsSrc Sig) → Option α}
+    {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → Option α}
     {S : GActionPattern Sig → TimeMetaId → Prop}
-    (hS : ∀ A s, S A s → ∃ An, (A, s, ObsSrc.real, An) ∈ obs)
+    (hS : ∀ A s, S A s → ∃ An, (A, s, An) ∈ obs)
     {gs : List (GActionPattern Sig × TimeMetaId)} {σ σf : Bindings Sig}
     {ρ ρf : List (TimeMetaId × TimeMetaId)} (hr : RealRun S gs σ ρ σf ρf)
-    (h : findGuardMatch obs modE same p gs σ ρ [] = none) : p σf ρf [] = none := by
+    (h : findGuardMatch obs modE same p gs σ ρ = none) : p σf ρf = none := by
   induction hr with
   | nil => simpa [findGuardMatch] using h
   | @cons G i gs σ σ' σf ρ ρf A s hA hhead hρ hm _ ih =>
@@ -144,16 +143,16 @@ def ObsReal (ctx : Ctx Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : 
 definitions. -/
 theorem mem_reuseObs_of_obsReal {ctx : Ctx Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
     {n : Nat} {A : GActionPattern Sig} {s : TimeMetaId} (h : ObsReal ctx defs n A s) :
-    ∃ e, (A, s, ObsSrc.real, e) ∈ reuseObs ctx defs n := by
+    ∃ e, (A, s, e) ∈ reuseObs ctx defs n := by
   unfold reuseObs
-  simp only [List.mem_append, List.mem_flatMap]
+  simp only [List.mem_flatMap]
   rcases h with h | ⟨A', h, rfl⟩
   · by_cases hA : resolveAct defs n A = A
-    · exact ⟨true, .inl ⟨(A, s), h, by simp [hA]⟩⟩
-    · exact ⟨false, .inl ⟨(A, s), h, by simp [hA]⟩⟩
+    · exact ⟨true, ⟨(A, s), h, by simp [hA]⟩⟩
+    · exact ⟨false, ⟨(A, s), h, by simp [hA]⟩⟩
   · by_cases hA : resolveAct defs n A' = A'
-    · exact ⟨true, .inl ⟨(A', s), h, by simp [hA]⟩⟩
-    · exact ⟨true, .inl ⟨(A', s), h, by simp [hA]⟩⟩
+    · exact ⟨true, ⟨(A', s), h, by simp [hA]⟩⟩
+    · exact ⟨true, ⟨(A', s), h, by simp [hA]⟩⟩
 
 /-- **The free variables of a guarded universal's guards**, bound to what the definitions resolve
 them to, as the saturation starts its match (`saturationMove?`). -/
@@ -207,7 +206,7 @@ theorem usefulInstance_eq_false {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {
     rename_i hany
     exfalso
     simp only [Bool.not_eq_true', Bool.or_eq_false_iff] at hany
-    obtain ⟨⟨hnone, hobs⟩, -⟩ := hany
+    obtain ⟨hnone, hobs⟩ := hany
     generalize hgs : g.guards = gs at hrun
     cases hrun with
     | nil =>
@@ -233,7 +232,7 @@ theorem usefulInstance_eq_false {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {
           fun (_, g) => g.guards.map (·.1)).any (·.sameHead A) = true)
       (fun A s ⟨hA, hc⟩ => by
         obtain ⟨e, he⟩ := mem_reuseObs_of_obsReal hA
-        refine ⟨none, List.mem_map.mpr ⟨(A, s, ObsSrc.real, e), List.mem_filter.mpr ⟨he, hc⟩,
+        refine ⟨none, List.mem_map.mpr ⟨(A, s, e), List.mem_filter.mpr ⟨he, hc⟩,
           ?_⟩⟩
         simp)
       (hrun.mono fun G hG A s hA hh => ⟨hA, hcand G hG A hh⟩) h1

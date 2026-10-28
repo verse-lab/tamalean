@@ -635,13 +635,7 @@ theorem compoundKUFlat_along_sound (registry : GRuleRegistry Sig)
 /-- **One schema per constructor symbol**: `KU(f(?0, …, ?n-1))`, refined by
 `compoundKUFlat_along` when the matched query is built from symbols the carrier is argument-wise
 at, raw otherwise.  List it after any schema that should take precedence for one symbol, and
-before a catch-all `KU(?0)` schema, which would otherwise shadow it.
-
-The schemas are a last resort for the search (`SourceRefinement.lastResort`): a `KU` of a pair
-or a hash is chased only where no other move applies, and at most `lastResortBound` times on a
-path.  This is not Tamarin's ranking (see the module doc): it keeps the extracted cases, which
-Tamarin has no counterpart of for a pair, out of proofs that do not need them.  Chased eagerly,
-they lengthen MinimalPSK's injective agreement from 30 to 182 steps. -/
+before a catch-all `KU(?0)` schema, which would otherwise shadow it. -/
 def compoundKUSchemas (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (ps : List (GLawfulProtocolRule Sig))
@@ -666,8 +660,7 @@ def compoundKUSchemas (registry : GRuleRegistry Sig)
           { raw with
               refined := some (compoundKUFlat_along registry axioms ps hrules hps hdecon
                 hpayload hflat hal hwfout atomic hatomOK horacle t hokt) }
-        else raw
-      lastResort := true }
+        else raw }
 
 /-- The certificate of `compoundKUSchemas`. -/
 theorem compoundKUSchemas_sound (registry : GRuleRegistry Sig)

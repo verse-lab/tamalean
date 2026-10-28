@@ -352,8 +352,8 @@ message variable that nothing constrains (`?5`); one on a fresh value (`?3`, fre
 condition) among the action goals, before the premises; the others after the premises. -/
 example :
     let (others, fresh, rest) := kuDiscipline registry [.termCondition (.isFresh (mv 3))]
-      [.kuFact (.func .h [mv 3]) ⟨1⟩, .kuFact (mv 5) ⟨2⟩, .kuFact (mv 3) ⟨3⟩,
-        .solveAction ⟨7⟩ commitObs]
+      [.solveAction ⟨1⟩ (.KU (.func .h [mv 3])), .solveAction ⟨2⟩ (.KU (mv 5)),
+        .solveAction ⟨3⟩ (.KU (mv 3)), .solveAction ⟨7⟩ commitObs]
     others.length = 1 ∧ fresh.map kuOriginOf = [some (mv 3)] ∧
       rest.map kuOriginOf = [some (.func .h [mv 3])] := by
   decide

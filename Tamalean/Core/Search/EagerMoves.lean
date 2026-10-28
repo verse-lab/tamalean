@@ -8,19 +8,14 @@ import Tamalean.Core.NonRedundant.DeconstructionFirst
 The solved check fails a leaf with a pending merge (`Failure.unmerged`) or a pending split
 (`Failure.unsplit`) when the eager moves the search proposes on the leaf, read after its
 definitions, are not done: the merges of two loggings of one `KU` or two conclusions of one `KD`
-(`mergeMoves`), the loggings a merge needs (`mergeLogMoves`), and the splits of a logged `KU` of
-a transparent application with the loggings they need (`eagerSplitMoves`).  Where the search has
-no move the check reads the leaf as it is, so it calls these generators as the search does
-(`eagerMoves`); this file shows that the search accepts every move they propose, with progress
-(`accept_of_mergeMoves`, `accept_of_mergeLogMoves`, `accept_of_eagerSplitMoves`), so that
+(`mergeMoves`), and the splits of a logged `KU` of a transparent application
+(`eagerSplitMoves`).  Where the search has no move the check reads the leaf as it is, so it calls
+these generators as the search does (`eagerMoves`); this file shows that the search accepts every
+move they propose, with progress (`accept_of_mergeMoves`, `accept_of_eagerSplitMoves`), so that
 the eager tier offers one (`acceptedMoves_ne_nil_of_eager`).
 
 * **A merge** adds the equality of two slots, which `mergePairs` proposes only where the leaf
   lacks it, and the checker reads the two facts after the definitions as the generator does.
-* **A logging** (`kuLog`) adds the `KU` logged at a new slot before the reachable one, where
-  every rule that concludes `KU` logs it, which the requirements of deconstruction before
-  construction give (`kuLoggedB_of_deconstructionFirst`); the leaf has no logging of the term
-  before the slot, so it lacks one of the two.
 * **A split** (`kuImplicit`) is under the recorded application, or under the resolved pattern,
   which the definitions leave alone (`resolveN_ctxDefs_resolveN`): the checker finds the logging
   either way; and the leaf lacks the logging of one argument before the split's slot.
@@ -40,19 +35,16 @@ variable {Sig : GProtocolSignature}
 
 /-! ## The eager tier -/
 
-/-- The merges, the loggings they need and the eager splits are eager moves, where the criteria
-merge logged `KU`. -/
+/-- The merges and the eager splits are eager moves, where the criteria merge logged `KU`. -/
 theorem mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {r : Reduction Sig} (hD : D.kuUnique = true)
     (h : r ∈ mergeMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) ∨
-      r ∈ mergeLogMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) ∨
       r ∈ eagerSplitMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx))) :
     r ∈ eagerMoves registry D ctx := by
   unfold eagerMoves
   simp only [hD, Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte, List.mem_append]
-  rcases h with h | h | h
-  · exact .inl (.inl (.inl (.inl h)))
-  · exact .inl (.inl (.inl (.inr h)))
+  rcases h with h | h
+  · exact .inl (.inl h)
   · exact .inr h
 
 /-! ## The logged `KU` after the definitions -/
@@ -363,56 +355,6 @@ theorem accept_kdUnique {registry : GRuleRegistry Sig}
         concludesKDAfter_of_mem hoj (hρj ▸ hρi)⟩) hc
   · exact progresses_cons (isNode_eqIdx i j) (by simpa using hne)
 
-/-- **Where the registry passes deconstruction before construction's requirements, every rule
-that concludes `KU` logs it**: such a rule is `coerce`, `pub`, `gen_fresh` or a construction
-rule. -/
-theorem kuLoggedB_of_deconstructionFirst {registry : GRuleRegistry Sig}
-    (hr : DeconstructionFirst.Requirements registry) : registry.kuLoggedB = true := by
-  unfold GRuleRegistry.kuLoggedB
-  refine List.all_eq_true.mpr fun lr hlr => List.all_eq_true.mpr fun fp hfp => ?_
-  cases fp with
-  | KU p =>
-      have hku : DeconstructionFirst.concludesKU lr.rule = true :=
-        List.any_eq_true.mpr ⟨_, hfp, rfl⟩
-      rcases DeconstructionFirst.ku_classified (hr.ruleOk hlr) hku with rfl | rfl | rfl | ⟨f, -, hf⟩
-      · simp only [AttackerRules.coerce, List.mem_singleton, GFactPattern.KU.injEq] at hfp ⊢
-        simp [hfp]
-      · simp only [AttackerRules.pub, List.mem_singleton, GFactPattern.KU.injEq] at hfp ⊢
-        simp [hfp]
-      · simp only [AttackerRules.genFresh, List.mem_singleton, GFactPattern.KU.injEq] at hfp ⊢
-        simp [hfp]
-      · rw [hf] at hfp ⊢
-        simp only [AttackerRules.kuApplyRule, List.mem_singleton, GFactPattern.KU.injEq] at hfp ⊢
-        simp [hfp]
-  | _ => rfl
-
-/-- **A logging of a reachable `KU` that the eager moves propose is accepted, with progress**,
-where every rule that concludes `KU` logs it: the checker adds the `KU` logged at a new slot
-before, and the leaf has no logging of the term before the slot. -/
-theorem accept_kuLog {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {next : Supply} {t : Sig.GTermPattern} {s : TimeMetaId} (hku : registry.kuLoggedB = true)
-    (hF : Constraint.factInState (.KU t) s ∈ readCtx ctx)
-    (hnot : kuLoggedBefore (readCtx ctx) (Resolved.of registry (readCtx ctx)).logged
-      ((Resolved.of registry (readCtx ctx)).res t) s = false) :
-    ∃ m', searchAccept registry refs D next ctx (.kuLog t s) = some m' := by
-  have hc : checkReductionFromR registry refs D next ctx (.kuLog t s) =
-      some [next.case [Constraint.observed (.KU t) ⟨next.slot⟩,
-        Constraint.ltIdx ⟨next.slot⟩ s] ctx] := by
-    simp only [checkReductionFromR, checkReductionFrom, checkKuLogReduction]
-    have : ((RegistryEvidence.ofChecks registry).kuLogged &&
-        ctx.expand.contains (.factInState (.KU t) s)) = true := by
-      simp only [Bool.and_eq_true]
-      exact ⟨hku, by simpa [readCtx] using hF⟩
-    rw [this]
-    rfl
-  refine accept_of_progress hc (List.forall_mem_singleton.mpr ?_)
-  by_cases ho : Constraint.observed (.KU t) ⟨next.slot⟩ ∈ readCtx ctx
-  · refine progresses_case (k := Constraint.ltIdx ⟨next.slot⟩ s) (by simp) rfl fun hl => ?_
-    have := List.any_eq_false.mp hnot _ (mem_logged_of ho)
-    simp [hl] at this
-  · exact progresses_case (by simp) rfl ho
-
 /-- The split of a logged `KU` adds, for each argument, its `KU` logged at a slot and that slot
 before the split's. -/
 theorem mem_kuImplicitAdded {c : Nat} {j : TimeMetaId} {a : Sig.GTermPattern} :
@@ -510,41 +452,17 @@ theorem accept_of_mergeMoves {registry : GRuleRegistry Sig}
       exact accept_kdUnique hD hp
     · cases h
 
-/-- **Every logging of a merge the search proposes is accepted, with progress**, where every rule
-that concludes `KU` logs it (`accept_kuLog`). -/
-theorem accept_of_mergeLogMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {next : Supply} {m : Reduction Sig} (hku : registry.kuLoggedB = true)
-    (h : m ∈ mergeLogMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx))) :
-    ∃ m', searchAccept registry refs D next ctx m = some m' := by
-  unfold mergeLogMoves at h
-  simp only [SolvedForm.readCtx_idem] at h
-  split at h
-  · cases h
-  obtain ⟨⟨F, s⟩, hF, hm⟩ := List.mem_filterMap.mp h
-  dsimp only at hm
-  split at hm
-  · split at hm
-    · rename_i hc
-      cases hm
-      simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc
-      exact accept_kuLog hku (factInState_of_mem_factInStateList hF) hc.2
-    · cases hm
-  · cases hm
-
 /-- **Every eager split the search proposes is accepted, with progress**, where the criteria
-split no union and every rule that concludes `KU` logs it: a split (`accept_kuImplicit`) or the
-logging of a reachable `KU` it needs (`accept_kuLog`). -/
+split no union (`accept_kuImplicit`). -/
 theorem accept_of_eagerSplitMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {next : Supply} {m : Reduction Sig} (hun : D.unions = []) (hku : registry.kuLoggedB = true)
+    {next : Supply} {m : Reduction Sig} (hun : D.unions = [])
     (h : m ∈ eagerSplitMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx))) :
     ∃ m', searchAccept registry refs D next ctx m = some m' := by
   unfold eagerSplitMoves at h
   simp only [SolvedForm.readCtx_idem] at h
   split at h
   · cases h
-  rcases List.mem_append.mp h with h | h
   · obtain ⟨⟨ρ, t, j⟩, hl, hm⟩ := List.mem_filterMap.mp h
     -- the split is under the recorded application, or under the resolved pattern
     have key : ∀ u, (u = ρ ∨ (u = t ∧ ∃ f as, t = .func f as)) →
@@ -579,17 +497,6 @@ theorem accept_of_eagerSplitMoves {registry : GRuleRegistry Sig}
     | func f as => exact key _ (.inr ⟨rfl, f, as, rfl⟩) hm
     | metaVar _ => exact key _ (.inl rfl) hm
     | fresh _ | const _ => exact key _ (.inl rfl) hm
-  · obtain ⟨⟨F, s⟩, hF, hm⟩ := List.mem_filterMap.mp h
-    dsimp only at hm
-    split at hm
-    · rename_i t
-      split at hm
-      · rename_i hc
-        cases hm
-        simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc
-        exact accept_kuLog hku (factInState_of_mem_factInStateList hF) hc.2
-      · cases hm
-    · cases hm
 
 /-- A pair `mergePairs` proposes on the logged `KU` is a merge move. -/
 theorem kuUnique_mem_mergeMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}

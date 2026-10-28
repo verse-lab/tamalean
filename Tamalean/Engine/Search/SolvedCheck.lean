@@ -121,13 +121,12 @@ Tamarin's counterpart:
    `insertAction` does; the criterion itself, that the elements of a union are known before it,
    is not tested here.
 10. **Merges.**  No two slots log one `KU`, or conclude one `KD`, that the context does not
-    identify (`Search.mergeMoves`, `Search.mergeLogMoves`).  Tamarin: `N5`.  Two slots without a
+    identify (`Search.mergeMoves`).  Tamarin: `N5`.  Two slots without a
     step that log one `KU` fail it whatever the criteria: the construction derives a message
     once.
 11. **Deconstruction before construction.**  Every `KD` of a term is ordered before every
-    logging of its `KU`, which is a `coerce` (`Search.kdBeforeKuMoves`), and the `KU` of a
-    message whose `KD` a step concludes is logged for that (`Search.orderLogMoves`); and no `KD`
-    of a message variable that nothing constrains: such a variable is a name of the attacker's
+    logging of its `KU`, which is a `coerce` (`Search.kdBeforeKuMoves`); and no `KD` of a
+    message variable that nothing constrains: such a variable is a name of the attacker's
     own, whose `KU` comes first.  Tamarin: `N6`, and the forbidden chain from a message variable
     (`hasForbiddenChain`).
 12. **The assembly.**  The construction runs (`SolvedForm.constructPlaced`): the layout ends,
@@ -474,7 +473,7 @@ def pairingFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : 
   (pairingGoals registry D ctx r).head?.map Goal.failure
 
 /-- **Merges.**  Tamarin: `N5`.  The moves the criteria's merges leave pending
-(`mergeMoves`, `mergeLogMoves`); and, whatever the criteria, two classes of slots without a step
+(`mergeMoves`); and, whatever the criteria, two classes of slots without a step
 that log one `KU`: the construction derives a message once, so it has one step for the two
 (`mergeGoals`). -/
 def mergeFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
@@ -482,7 +481,7 @@ def mergeFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View
   (mergeGoals registry D v ctx r).head?.map Goal.failure
 
 /-- **Deconstruction before construction.**  Tamarin: `N6`, and the forbidden chain from a
-message variable.  The moves the ordering leaves pending (`kdBeforeKuMoves`, `orderLogMoves`);
+message variable.  The moves the ordering leaves pending (`kdBeforeKuMoves`);
 and a `KD` of a message variable that nothing sorts (`orderGoals`). -/
 def orderFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : Option (Failure Sig) :=

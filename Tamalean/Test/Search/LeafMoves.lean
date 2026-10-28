@@ -14,10 +14,10 @@ each, a lemma on a small model whose search needs it, and the move on a small co
 * **two instances of one rule at one step** (`nodeEq`): `Quiet`'s rule has no conclusion,
   so no conclusion equates two instances of it;
 * **an occurrence of a fact that no step supplies** (`solvePremise` at a second premise
-  position, `producerAt` for a fact a node does not have as a premise): two steps consume one
-  linear fact pattern, and the search chases a pattern once.  `Twice`'s lemma is false, and its
-  attack has two producers.  One step with two premises of one linear fact gets both positions
-  solved: `TwoPremises`'s lemma holds, and `TwoSuppliers`'s is false;
+  position): two steps consume one linear fact pattern, and the search chases a pattern once.
+  `Twice`'s lemma is false, and its attack has two producers.  One step with two premises of one
+  linear fact gets both positions solved: `TwoPremises`'s lemma holds, and `TwoSuppliers`'s is
+  false;
 * **a negated ordering the context leaves open** (`splitNotBefore`): the trace's layout reads
   the orderings, and no negated one.  On `Apart` one lemma is false, with an attack in the
   order the split gives, and one holds, by the split;
@@ -214,11 +214,12 @@ example : tamarinProperty All x #i #j. Used(x) @ #i & Used(x) @ #j
   rstep (.solveAction ⟨1⟩ (.ProtoAction .Used [.metaVar ⟨0⟩]))
   chase St 2
 
-/-! On a small context: two steps consume `St(?0)`, at `#0` and at `#1`, and one `Start`,
-ordered before `#1`, concludes it.  More steps consume the fact than conclude it, so its
-occurrences have no supplier, the one without a producer before it first.  `producerAt` is
-proposed for a pattern the path has chased (the frontmost occurrence of one it has not is
-`producer`'s), and a second `Start` supplies both. -/
+/-! On a small context: two `Use` steps consume `St(?0)`, at `#0` and at `#1`, and one `Start`,
+ordered before `#1`, concludes it.  No edge ends at a premise of the two `Use` steps, so the check
+reads both occurrences as goals at their premise positions.  The search solves both at their
+positions (`solvePremise`) for a pattern the path has chased (`producerAtMoves`; the frontmost
+occurrence of a pattern it has not chased is `producerMoves`' to solve), and an edge into each
+position supplies both. -/
 
 private abbrev S := protocolSig
 private def st (n : Nat) : GFactPattern S := .ProtoFact .St [.metaVar ⟨n⟩]
@@ -229,44 +230,30 @@ generated it and the edge into its `Fr` premise, as a reduction adds the node (`
 private def startAt (s f n : Nat) : Ctx S :=
   [.node ⟨s⟩ ⟨Start, [mv n, mv 0]⟩, .node ⟨f⟩ ⟨AttackerRules.fr S, [mv n]⟩, .edge ⟨f⟩ 0 ⟨s⟩ 0]
 
-/-- A `Start` step at `#2`, a node, which concludes `St(?0)`, and `St(?0)` consumed at `#1` and
-at `#0`: in the state there, and a premise of the step there. -/
+/-- A `Start` step at `#2`, a node, which concludes `St(?0)`, and two `Use` steps, nodes at `#1`
+and at `#0`, each with the premise `St(?0)`. -/
 private def twoUses : Ctx S :=
   [Constraint.ltIdx ⟨2⟩ ⟨1⟩] ++ startAt 2 4 1 ++
-  [.factInState (st 0) ⟨1⟩, .premiseAt (st 0) ⟨1⟩,
-   .factInState (st 0) ⟨0⟩, .premiseAt (st 0) ⟨0⟩]
+  [.node ⟨1⟩ ⟨Use, [mv 0]⟩, .node ⟨0⟩ ⟨Use, [mv 0]⟩]
 
-#guard unsuppliedOccurrences registry twoUses == [(st 0, ⟨0⟩, none), (st 0, ⟨1⟩, none)]
-#guard (producerAtMoves registry [] twoUses { chased := [st 0] }).map reductionTag ==
-  ["producerAt", "producerAt"]
-#guard (producerAtMoves registry [] twoUses {}).isEmpty
-#guard (unsuppliedOccurrences registry (startAt 3 5 2 ++ twoUses)).isEmpty
-
-/-! An occurrence is chased once per path before the last tier.  The path's bookkeeping records
-the occurrence each chase takes (`Memo.chasedAt`): `producer` the frontmost, `#1` here, and
-`producerAt` the one it names.  `producerAt` is proposed here for an occurrence no chase has
-taken. -/
-
-private def chasedSlots (memo : Memo S) : List Nat := memo.chasedAt.map (·.2.val)
-
-private def proposedSlots (memo : Memo S) : List Nat :=
-  (producerAtMoves registry [] twoUses memo).filterMap fun r => match r with
-    | .producerAt _ s => some s.val
+/-- The premise positions that the moves solve, as slot and position. -/
+private def positions (moves : List (Reduction S)) : List (Nat × Nat) :=
+  moves.filterMap fun r => match r with
+    | .solvePremise s l => some (s.val, l)
     | _ => none
 
-#guard chasedSlots (Memo.update registry [] {} twoUses {} (.producer (st 0))) == [1]
-#guard chasedSlots (Memo.update registry [] {} twoUses {} (.producerAt (st 0) ⟨0⟩)) == [0]
-#guard proposedSlots { chased := [st 0] } == [0, 1]
-#guard proposedSlots (Memo.update registry [] {} twoUses {} (.producer (st 0))) == [0]
-#guard proposedSlots { chased := [st 0], chasedAt := [(st 0, ⟨0⟩), (st 0, ⟨1⟩)] } == []
+#guard unsuppliedOccurrences registry twoUses == [(st 0, ⟨1⟩, some 0), (st 0, ⟨0⟩, some 0)]
+#guard positions (producerAtMoves registry twoUses { chased := [st 0] }) == [(1, 0), (0, 0)]
+#guard (producerAtMoves registry twoUses {}).isEmpty
+#guard (unsuppliedOccurrences registry
+  ([.edge ⟨2⟩ 0 ⟨1⟩ 0, .edge ⟨3⟩ 0 ⟨0⟩ 0] ++ startAt 3 5 2 ++ twoUses)).isEmpty
 
-/-! The bookkeeping only defers a chase: the search's last tier proposes a move for every
-occurrence that no step supplies, whatever the path chased (`supplyMoves`): `producer` at the
-frontmost occurrence, `#1`, and `producerAt` at the other. -/
-#guard (supplyMoves registry [] twoUses).map reductionTag == ["producerAt", "producer"]
+/-! The search's last tier proposes a move for every occurrence that no step supplies, whatever
+the path chased (`supplyMoves`): the solution of each premise position. -/
+#guard positions (supplyMoves registry twoUses) == [(1, 0), (0, 0)]
 
 /-! The move is a proof step: it costs fuel. -/
-#guard !({} : Memo S).freeStep registry twoUses (.producerAt (st 0) ⟨0⟩)
+#guard !({} : Memo S).freeStep registry twoUses (.solvePremise ⟨0⟩ 0)
 
 end Tamalean.Test.Search.LeafMoves.Twice
 
@@ -291,7 +278,7 @@ private def st (n : Nat) : GFactPattern S := .ProtoFact .St [.metaVar ⟨n⟩]
 private def useNode : Ctx S := [.node ⟨0⟩ ⟨Use, [.metaVar ⟨0⟩]⟩]
 
 #guard unsuppliedOccurrences registry useNode == [(st 0, ⟨0⟩, some 0), (st 0, ⟨0⟩, some 1)]
-#guard (supplyMoves registry [] useNode).map (fun r => match r with
+#guard (supplyMoves registry useNode).map (fun r => match r with
   | .solvePremise s l => some (s.val, l)
   | _ => none) == [some (0, 0), some (0, 1)]
 
@@ -406,9 +393,7 @@ namespace Tamalean.Test.Search.LeafMoves.Quiet
 /-! The negated lemma has `Act(n)` at two time points and their equality: two instances of `R`
 at one step.  `R` concludes nothing, so no conclusion equates them; `nodeEq` equates their
 parameters, edge uniqueness makes the two `fr` steps one and the two `isend` steps one, and the
-leaf is the trace with one `R` step and one `isend`.  (The premise `In` of the second instance,
-which its `isend` supplies, is not restated under the first instance's name: its copy would be
-chased again, which added a third `isend`.) -/
+leaf is the trace with one `R` step and one `isend`. -/
 
 /--
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma

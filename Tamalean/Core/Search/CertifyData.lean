@@ -347,7 +347,7 @@ theorem goGreedyBudget_kept (registry : GRuleRegistry Sig)
             exact ⟨.step hreach hd hdu hdw hnext hcs hc',
               checkReductionFromG_bounds registry refs D hnext hcs c hc'⟩
           have hcase := goGreedyCases_kept registry refs D hsn
-            (if budget.isNone && rawMove registry refs D ctx next r then some rawLeafBound
+            (if budget.isNone && rawMove registry D ctx next r then some rawLeafBound
               else budget) fuel' (Memo.step registry refs D ctx memo r next)
             (SolvedForm.caseExplanations registry refs next ctx r) cases hcs
           simp only at h
@@ -366,7 +366,7 @@ theorem goGreedyBudget_kept (registry : GRuleRegistry Sig)
                   subs[i]? = some q → planKept registry refs D c.1 c.2 q = true := by
                 intro i c q hc' hq
                 have hi : (goGreedyCases registry refs D
-                    (if budget.isNone && rawMove registry refs D ctx next r then some rawLeafBound
+                    (if budget.isNone && rawMove registry D ctx next r then some rawLeafBound
                       else budget) fuel' (Memo.step registry refs D ctx memo r next)
                       (SolvedForm.caseExplanations registry refs next ctx r) cases).1[i]? =
                     some (.ok q) := by

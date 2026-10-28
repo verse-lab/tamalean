@@ -191,16 +191,17 @@ def secret_s : Prop :=
 
 At Tamarin's verdict `certify` finds the attack, with the model's source as source refinements;
 over its graph source (above), as every tactic reads sources now, it does not: the search runs out
-of fuel restating a `KU` along an equation between sums, which only an xor-aware unification
-solves.  The attack is expected back once the search handles xor as Tamarin does; until then this
-pins what `certify` does. -/
+of fuel on a `KU` of an xor sum that grows by one output of `R` each round (the `KU`'s origin, a
+`coerce` whose chain from the output ends with `d_xor_0`, and the equation that step leaves,
+solved for the rest of the sum, whose `KU` is the next round's).  The attack is expected back
+once the search handles xor as Tamarin does; until then this pins what `certify` does. -/
 
 /--
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: rewrite KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8)
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `origin KU 1` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), ~?30), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)), pair(~?28, ~?29)))
   raise it (`certify 52`) or continue by hand
-  the leaf is not solved: equations and sorts: the equation xor(xor(pair(~?0, ~?2), ~?3), ?8) = ~?0 does not hold once the leaf's definitions are substituted: xor(xor(pair(~?0, ~?2), ~?3), ?8) ≠ ~?0
-attack extraction: no trace could be built from this leaf: the step at #3 (coerce): KD(~0) is not explained: no source case of the leaf derives it (and none of the other 66 open leaves gives one)
-path from the goal (32 steps):
+  the leaf is not solved: attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), ~?30), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)), pair(~?28, ~?29))), needed at #60: no step of the leaf concludes it, and no source case solved it
+attack extraction: no trace could be built from this leaf: KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~0, ~3), ~12), ~18), ~24), ~30), pair(~0, ~2)), pair(~10, ~11)), pair(~16, ~17)), pair(~22, ~23)), pair(~28, ~29))) at #63: KU(~0) is not explained: no source case of the leaf derives it (and none of the other 67 open leaves gives one)
+path from the goal (46 steps):
   1. open the witness of (∃#1. K(~?0) @ #1) → K(~?0) @ #2
   2. `origin K` — the step that emitted K(~?0) → isend at #2
   3. `origin Secret` — the step that emitted Secret(~?0) → R at #0
@@ -213,26 +214,40 @@ path from the goal (32 steps):
   10. the edges #15.0 → #9.2 and #8.0 → #0.2 are one edge: one provider for a premise, one consumer for a linear conclusion → #8 = #15
   11. the chain (#10, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #16
   12. the chain (#16, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 1 of 5
-  13. rewrite KU(~?0) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(~?0, ~?2), ~?3), ?8)) at #2
-  14. rewrite KU(xor(xor(pair(~?0, ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
-  15. rewrite KU(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
-  16. rewrite KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
-  17. rewrite KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
-  18. rewrite KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
-  19. rewrite KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
-  20. rewrite KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
-  21. rewrite KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
-  22. rewrite KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
-  23. rewrite KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
-  24. rewrite KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
-  25. rewrite KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
-  26. rewrite KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
-  27. rewrite KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
-  28. rewrite KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
-  29. rewrite KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
-  30. rewrite KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
-  31. rewrite KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
-  32. rewrite KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) along ~?0 = xor(xor(pair(~?0, ~?2), ~?3), ?8) → KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)) at #2
+  13. solve xor(xor(pair(~?0, ~?2), ~?3), xor(xor(~?0, ~?3), pair(~?0, ~?2))) = ~?0 for ?8: ?8 = xor(xor(~?0, ~?3), pair(~?0, ~?2))
+  14. substitute xor(xor(~?0, ~?3), pair(~?0, ~?2)) for ?8, which the context defines so
+  15. `origin KU 1` — the step that emitted KU(xor(xor(~?0, ~?3), pair(~?0, ~?2))) → case 1 of 6: coerce at #19
+  16. `chase KD 1` — case-split the sources of KD(xor(xor(~?0, ~?3), pair(~?0, ~?2))) → irecv at #20
+  17. `chase Out 1` — case-split the sources of Out(xor(pair(~?10, ~?11), ~?12)) → case 1 of 2: R at #21
+  18. substitute xor(pair(~?10, ~?11), ~?12) for ?9, which the context defines so
+  19. the chain (#20, 0) ~~> (#19, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #27
+  20. the chain (#27, 0) ~~> (#19, 0) ends there, or takes a deconstruction step → case 1 of 5
+  21. solve xor(xor(pair(~?10, ~?11), ~?12), xor(xor(xor(xor(~?0, ~?3), ~?12), pair(~?0, ~?2)), pair(~?10, ~?11))) = xor(xor(~?0, ~?3), pair(~?0, ~?2)) for ?14: ?14 = xor(xor(xor(xor(~?0, ~?3), ~?12), pair(~?0, ~?2)), pair(~?10, ~?11))
+  22. substitute xor(xor(xor(xor(~?0, ~?3), ~?12), pair(~?0, ~?2)), pair(~?10, ~?11)) for ?14, which the context defines so
+  23. `origin KU 1` — the step that emitted KU(xor(xor(xor(xor(~?0, ~?3), ~?12), pair(~?0, ~?2)), pair(~?10, ~?11))) → case 1 of 6: coerce at #30
+  24. `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(~?0, ~?3), ~?12), pair(~?0, ~?2)), pair(~?10, ~?11))) → irecv at #31
+  25. `chase Out 1` — case-split the sources of Out(xor(pair(~?16, ~?17), ~?18)) → case 1 of 2: R at #32
+  26. substitute xor(pair(~?16, ~?17), ~?18) for ?15, which the context defines so
+  27. the chain (#31, 0) ~~> (#30, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #38
+  28. the chain (#38, 0) ~~> (#30, 0) ends there, or takes a deconstruction step → case 1 of 5
+  29. solve xor(xor(pair(~?16, ~?17), ~?18), xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17))) = xor(xor(xor(xor(~?0, ~?3), ~?12), pair(~?0, ~?2)), pair(~?10, ~?11)) for ?20: ?20 = xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17))
+  30. substitute xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)) for ?20, which the context defines so
+  31. `origin KU 1` — the step that emitted KU(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17))) → case 1 of 6: coerce at #41
+  32. `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17))) → irecv at #42
+  33. `chase Out 1` — case-split the sources of Out(xor(pair(~?22, ~?23), ~?24)) → case 1 of 2: R at #43
+  34. substitute xor(pair(~?22, ~?23), ~?24) for ?21, which the context defines so
+  35. the chain (#42, 0) ~~> (#41, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #49
+  36. the chain (#49, 0) ~~> (#41, 0) ends there, or takes a deconstruction step → case 1 of 5
+  37. solve xor(xor(pair(~?22, ~?23), ~?24), xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23))) = xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)) for ?26: ?26 = xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23))
+  38. substitute xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)) for ?26, which the context defines so
+  39. `origin KU 1` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23))) → case 1 of 6: coerce at #52
+  40. `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23))) → irecv at #53
+  41. `chase Out 1` — case-split the sources of Out(xor(pair(~?28, ~?29), ~?30)) → case 1 of 2: R at #54
+  42. substitute xor(pair(~?28, ~?29), ~?30) for ?27, which the context defines so
+  43. the chain (#53, 0) ~~> (#52, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #60
+  44. the chain (#60, 0) ~~> (#52, 0) ends there, or takes a deconstruction step → case 1 of 5
+  45. solve xor(xor(pair(~?28, ~?29), ~?30), xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), ~?30), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)), pair(~?28, ~?29))) = xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)) for ?32: ?32 = xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), ~?30), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)), pair(~?28, ~?29))
+  46. substitute xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), ~?30), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)), pair(~?28, ~?29)) for ?32, which the context defines so
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #4 = #11  fr
@@ -244,42 +259,137 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #8 = #15  fr
     actions:  FreshBuiltin(~?3)
     ⤷ before #0  [Fr(~?0) ?, Fr(~?2) ?, Fr(~?3) ?]
-■ #19  KU(?8)
-    ⤷ before #16  [KD(xor(pair(~?0, ~?2), ~?3)) ?, KU(?8)]
+■ #22  fr
+    actions:  FreshBuiltin(~?10)
+    ⤷ before #21  [Fr(~?10) ?, Fr(~?11) ?, Fr(~?12) ?]
+■ #24  fr
+    actions:  FreshBuiltin(~?11)
+    ⤷ before #21  [Fr(~?10) ?, Fr(~?11) ?, Fr(~?12) ?]
+■ #26  fr
+    actions:  FreshBuiltin(~?12)
+    ⤷ before #21  [Fr(~?10) ?, Fr(~?11) ?, Fr(~?12) ?]
+■ #33  fr
+    actions:  FreshBuiltin(~?16)
+    ⤷ before #32  [Fr(~?16) ?, Fr(~?17) ?, Fr(~?18) ?]
+■ #35  fr
+    actions:  FreshBuiltin(~?17)
+    ⤷ before #32  [Fr(~?16) ?, Fr(~?17) ?, Fr(~?18) ?]
+■ #37  fr
+    actions:  FreshBuiltin(~?18)
+    ⤷ before #32  [Fr(~?16) ?, Fr(~?17) ?, Fr(~?18) ?]
+■ #44  fr
+    actions:  FreshBuiltin(~?22)
+    ⤷ before #43  [Fr(~?22) ?, Fr(~?23) ?, Fr(~?24) ?]
+■ #46  fr
+    actions:  FreshBuiltin(~?23)
+    ⤷ before #43  [Fr(~?22) ?, Fr(~?23) ?, Fr(~?24) ?]
+■ #48  fr
+    actions:  FreshBuiltin(~?24)
+    ⤷ before #43  [Fr(~?22) ?, Fr(~?23) ?, Fr(~?24) ?]
+■ #55  fr
+    actions:  FreshBuiltin(~?28)
+    ⤷ before #54  [Fr(~?28) ?, Fr(~?29) ?, Fr(~?30) ?]
+■ #57  fr
+    actions:  FreshBuiltin(~?29)
+    ⤷ before #54  [Fr(~?28) ?, Fr(~?29) ?, Fr(~?30) ?]
+■ #59  fr
+    actions:  FreshBuiltin(~?30)
+    ⤷ before #54  [Fr(~?28) ?, Fr(~?29) ?, Fr(~?30) ?]
+■ #63  KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), ~?30), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)), pair(~?28, ~?29)))
+    ⤷ before #60  [KD(xor(pair(~?28, ~?29), ~?30)) ?, KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), ~?30), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)), pair(~?28, ~?29)))]
 ■ #0 = #9  R
     consumes: Fr(~?0), Fr(~?2), Fr(~?3)
     actions:  Secret(~?0)
     ⤷ before #10  [Out(xor(pair(~?0, ~?2), ~?3))]
+■ #21  R
+    consumes: Fr(~?10), Fr(~?11), Fr(~?12)
+    actions:  Secret(~?10)
+    ⤷ before #20  [Out(xor(pair(~?10, ~?11), ~?12))]
+■ #32  R
+    consumes: Fr(~?16), Fr(~?17), Fr(~?18)
+    actions:  Secret(~?16)
+    ⤷ before #31  [Out(xor(pair(~?16, ~?17), ~?18))]
+■ #43  R
+    consumes: Fr(~?22), Fr(~?23), Fr(~?24)
+    actions:  Secret(~?22)
+    ⤷ before #42  [Out(xor(pair(~?22, ~?23), ~?24))]
+■ #54  R
+    consumes: Fr(~?28), Fr(~?29), Fr(~?30)
+    actions:  Secret(~?28)
+    ⤷ before #53  [Out(xor(pair(~?28, ~?29), ~?30))]
 ■ #10  irecv
     consumes: Out(xor(pair(~?0, ~?2), ~?3))
-    ⤷ before #16  [KD(xor(pair(~?0, ~?2), ~?3)) ?]
+    ⤷ before #16  [KD(xor(pair(~?0, ~?2), ~?3))]
     ⤷ before #3  [KD(~?0) ?]
+■ #20  irecv
+    consumes: Out(xor(pair(~?10, ~?11), ~?12))
+    ⤷ before #27  [KD(xor(pair(~?10, ~?11), ~?12))]
+    ⤷ before #19  [KD(xor(xor(~?0, ~?3), pair(~?0, ~?2))) ?]
+■ #31  irecv
+    consumes: Out(xor(pair(~?16, ~?17), ~?18))
+    ⤷ before #38  [KD(xor(pair(~?16, ~?17), ~?18))]
+    ⤷ before #30  [KD(xor(xor(xor(xor(~?0, ~?3), ~?12), pair(~?0, ~?2)), pair(~?10, ~?11))) ?]
+■ #42  irecv
+    consumes: Out(xor(pair(~?22, ~?23), ~?24))
+    ⤷ before #49  [KD(xor(pair(~?22, ~?23), ~?24))]
+    ⤷ before #41  [KD(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17))) ?]
+■ #53  irecv
+    consumes: Out(xor(pair(~?28, ~?29), ~?30))
+    ⤷ before #60  [KD(xor(pair(~?28, ~?29), ~?30)) ?]
+    ⤷ before #52  [KD(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23))) ?]
+■ #60  d_xor_0
+    consumes: KD(xor(pair(~?28, ~?29), ~?30)), KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), ~?30), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)), pair(~?28, ~?29)))
+    ⤷ before #52  [KD(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23))) ?]
+■ #52  coerce
+    consumes: KD(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)))
+    actions:  KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)))
+    ⤷ before #49  [KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)))]
+■ #49  d_xor_0
+    consumes: KD(xor(pair(~?22, ~?23), ~?24)), KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)))
+    ⤷ before #41  [KD(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17))) ?]
+■ #41  coerce
+    consumes: KD(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)))
+    actions:  KU(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)))
+    ⤷ before #38  [KU(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)))]
+■ #38  d_xor_0
+    consumes: KD(xor(pair(~?16, ~?17), ~?18)), KU(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)))
+    ⤷ before #30  [KD(xor(xor(xor(xor(~?0, ~?3), ~?12), pair(~?0, ~?2)), pair(~?10, ~?11))) ?]
+■ #30  coerce
+    consumes: KD(xor(xor(xor(xor(~?0, ~?3), ~?12), pair(~?0, ~?2)), pair(~?10, ~?11)))
+    actions:  KU(xor(xor(xor(xor(~?0, ~?3), ~?12), pair(~?0, ~?2)), pair(~?10, ~?11)))
+    ⤷ before #27  [KU(xor(xor(xor(xor(~?0, ~?3), ~?12), pair(~?0, ~?2)), pair(~?10, ~?11)))]
+■ #27  d_xor_0
+    consumes: KD(xor(pair(~?10, ~?11), ~?12)), KU(xor(xor(xor(xor(~?0, ~?3), ~?12), pair(~?0, ~?2)), pair(~?10, ~?11)))
+    ⤷ before #19  [KD(xor(xor(~?0, ~?3), pair(~?0, ~?2))) ?]
+■ #19  coerce
+    consumes: KD(xor(xor(~?0, ~?3), pair(~?0, ~?2)))
+    actions:  KU(xor(xor(~?0, ~?3), pair(~?0, ~?2)))
+    ⤷ before #16  [KU(xor(xor(~?0, ~?3), pair(~?0, ~?2)))]
 ■ #16  d_xor_0
-    consumes: KD(xor(pair(~?0, ~?2), ~?3)), KU(?8)
+    consumes: KD(xor(pair(~?0, ~?2), ~?3)), KU(xor(xor(~?0, ~?3), pair(~?0, ~?2)))
     ⤷ before #3  [KD(~?0) ?]
 ■ #3  coerce
     consumes: KD(~?0)
     actions:  KU(~?0)
-    ⤷ before #2  [KU(~?0), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(~?0, ~?2), ~?3), ?8))]
+    ⤷ before #2  [KU(~?0)]
 ■ #2  isend
     consumes: KU(~?0)
     actions:  K(~?0)
-    in state: KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(xor(xor(pair(~?0, ~?2), ~?3), ?8), ~?2), ~?3), ?8)), KU(xor(xor(pair(~?0, ~?2), ~?3), ?8))
-constraints: xor(xor(pair(~?0, ~?2), ~?3), ?8) = ~?0; (#16, 0) ~~> (#3, 0); (#10, 0) ~~> (#3, 0); (∃#1. K(~?0) @ #1)
-66 other open leaves, in the search's order:
-  - out of fuel: this path used up its fuel; the search's next move there: rewrite KU(xor(xor(xor(xor(xor(xor(~?3, ~?14), ~?20), pair(xor(xor(pair(~?30, ~?31), ~?32), ?34), ~?2)), pair(?9, ?10)), pair(~?12, ~?13)), pair(~?18, ~?19))) along xor(xor(pair(~?30, ~?31), ~?32), ?34) = xor(xor(pair(~?30, ~?31), ~?32), ?34)
-  - out of fuel: this path used up its fuel; the search's next move there: `chase KD 1` — case-split the sources of KD(xor(xor(~?32, pair(~?30, ~?31)), pair(?35, ?36)))
-  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(~?3, ~?14), ~?20), ~?26), pair(~?0, ~?2)), pair(?9, ?10)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)))
-  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(~?3, ~?14), ~?20), ~?26), pair(~?0, ~?2)), pair(?9, ?10)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)))
-  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(~?32, ?37), pair(~?30, ~?31)), pair(?35, ?36)))
-  - out of fuel: this path used up its fuel; the search's next move there: `chase KD 1` — case-split the sources of KD(xor(xor(~?32, pair(~?30, ~?31)), pair(?35, ?36)))
-  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(~?3, ~?14), ~?20), ~?26), pair(~?0, ~?2)), pair(?9, ?10)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(~?3, ~?14), ~?20), ~?26), pair(~?0, ~?2)), pair(?9, ?10)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(~?32, ?37), pair(~?30, ~?31)), pair(?35, ?36)))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#65, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#54, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `chase KD 10` — case-split the sources of KD(~?0)
-  … and 54 more
+constraints: (#60, 0) ~~> (#52, 0); (#53, 0) ~~> (#52, 0); (#49, 0) ~~> (#41, 0); (#42, 0) ~~> (#41, 0); (#38, 0) ~~> (#30, 0); (#31, 0) ~~> (#30, 0); (#27, 0) ~~> (#19, 0); (#20, 0) ~~> (#19, 0); (#16, 0) ~~> (#3, 0); (#10, 0) ~~> (#3, 0); (∃#1. K(~?0) @ #1)
+67 other open leaves, in the search's order:
+  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 1` — the step that emitted KU(xor(xor(~?30, pair(~?28, ~?29)), pair(?33, ?34)))
+  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 1` — the step that emitted KU(xor(xor(~?30, pair(~?28, ~?29)), pair(?33, ?34)))
+  - out of fuel: this path used up its fuel; the search's next move there: the chain (#64, 0) ~~> (#52, 0) ends there, or takes a deconstruction step
+  - out of fuel: this path used up its fuel; the search's next move there: case split on ~?0 = ~?12
+  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 1` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), ~?27), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)))
+  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 1` — the step that emitted KU(xor(~?27, pair(?32, ?33)))
+  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 1` — the step that emitted KU(xor(~?27, pair(?32, ?33)))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#64, 0) ~~> (#52, 0) ends there, or takes a deconstruction step
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: case split on ~?0 = ~?3
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: case split on ~?0 = ~?3
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), ?27), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 1` — the step that emitted KU(xor(xor(~?24, pair(~?22, ~?23)), pair(?27, ?28)))
+  … and 55 more
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in

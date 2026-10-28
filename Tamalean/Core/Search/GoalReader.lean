@@ -360,20 +360,16 @@ theorem pairingFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) 
 theorem mergeFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) :
     mergeFailure registry D v ctx r =
-      (((mergeMoves registry D ctx r).head?.orElse fun _ =>
-        (mergeLogMoves registry D ctx r).head?).orElse fun _ =>
+      ((mergeMoves registry D ctx r).head?.orElse fun _ =>
       let logged := r.logged.filter fun (_, _, s) => (v.stepAt s).isNone
       (unorderedPairs logged).findSome? fun ((t, _, s), (t', p', s')) =>
         if t == t' && v.rep s != v.rep s' then
           some (if s.val < s'.val then .kuUnique p' s s' else .kuUnique p' s' s)
         else none).map fun m => .normalForm (.unmerged m) := by
   simp only [mergeFailure, mergeGoals]
-  rw [head?_append_map, head?_append_map, map_orElse, map_orElse]
+  rw [head?_append_map, map_orElse]
   congr 1
-  · congr 1
-    · cases mergeMoves registry D ctx r <;> rfl
-    · funext _
-      cases mergeLogMoves registry D ctx r <;> rfl
+  · cases mergeMoves registry D ctx r <;> rfl
   · funext _
     refine head?_filterMap_map (fun p => ?_) _
     obtain ⟨⟨t, _, s⟩, ⟨t', p', s'⟩⟩ := p
@@ -387,8 +383,7 @@ theorem orderFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v
     (ctx : Ctx Sig) (r : Resolved Sig) :
     orderFailure registry D v ctx r =
       if !D.kdBeforeKu then none else
-      ((((kdBeforeKuMoves registry D ctx r).head?.orElse fun _ =>
-        (orderLogMoves registry D ctx r).head?).map NormalFormFailure.unordered).orElse fun _ =>
+      (((kdBeforeKuMoves registry D ctx r).head?.map NormalFormFailure.unordered).orElse fun _ =>
       ctx.findSome? fun c => match c with
         | .factInState (.KD t) s | .conclusionAt (.KD t) s =>
             match v.res t with
@@ -400,9 +395,9 @@ theorem orderFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v
   unfold orderFailure orderGoals
   cases !D.kdBeforeKu
   · simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [head?_append_map, head?_append_map, map_orElse, map_orElse, map_orElse]
+    rw [head?_append_map, map_orElse]
     congr 1
-    · cases kdBeforeKuMoves registry D ctx r <;> cases orderLogMoves registry D ctx r <;> rfl
+    · cases kdBeforeKuMoves registry D ctx r <;> rfl
     · funext _
       refine head?_filterMap_map (fun c => ?_) _
       cases c <;> try rfl
