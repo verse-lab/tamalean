@@ -26,8 +26,9 @@ reads a match (`MatchRead`).
   of the body, holds; at the others the guards hold, and the saturation reads a match there.
 
 The saturation reads a match at every value of a universal's binders at which its guards hold on
-the built trace (`MatchRead`) where what is left of it holds (`GuardsLeft`, `GuardsMatch.lean`):
-`ConstructionGaps.guardsMatched` in `Tamalean/Core/Search/Completeness.lean`.
+the built trace (`MatchRead`) where the leaf observes each action guard's action at a slot of the
+guard's time point (`matchRead_of_guardsObserved`, `GuardsMatch.lean`), which the trace read off a
+solved leaf gives (`SolvedBuilt.guardsObservedAt`, `GuardsObserved.lean`).
 -/
 
 namespace Tamalean.Core.Refutation.SolvedForm

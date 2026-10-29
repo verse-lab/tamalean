@@ -41,7 +41,8 @@ slots, and `certify` proves the lemma in three steps.
   `'P0'` violates it.  The negation has `∀#1. ¬Got('P0') @ #1` and the observation `Got(?0)`,
   which the guard does not match, since `?0` has no definition, so the check finds the universal
   saturated.  The construction gave `?0` the name `P0`, as in `SolvedNames`, and the built trace
-  falsified the universal.  This was where the gap on the universals, now `ConstructionGaps.guardsMatched`, failed.
+  falsified the universal.  This was where the gap on the universals failed, later
+  `ConstructionGaps.guardsMatched`, which is now proved and removed (`BuiltFromSolved.matchRead`).
 
 The construction now gives the `i`-th public variable a leaf leaves open the `i`-th column name
 followed by a prime: `A'`, `B'`, …, `Z'`, `AA'`, … (`SolvedForm.publicName`).  No quoted name of
@@ -167,7 +168,8 @@ pass reads `y = z`.  So the saturation takes the instance at `x = y = z = 'c'`, 
 proves the lemmas in both orders.  While the matcher read the equation guards in one pass, in
 order, it returned no match at `y = z`, and `certify` ended at a solved leaf whose built trace
 falsified the universal; the lemmas are in the scope of the completeness statements, and this
-was where `ConstructionGaps.guardsMatched` failed. -/
+was where the gap `ConstructionGaps.guardsMatched` failed, which is now proved and removed
+(`BuiltFromSolved.matchRead`). -/
 
 example : Lemmas.in_order := by certify
 
@@ -192,7 +194,8 @@ kept `¬(#0 = #3)`, and the search found it of no use.  With the fuel for three 
 ended at that leaf, which the solved check accepted (`A()` and `C()` are observed at the class of
 the step of `R`, which logs them), and the trace built from it, one step of `R`, falsified the
 universal: "the trace built from this leaf is no attack".  The lemma is in the scope of the
-completeness statements, and this was where `ConstructionGaps.guardsMatched` failed.  With more
+completeness statements, and this was where the gap `ConstructionGaps.guardsMatched` failed, which
+is now proved and removed (`BuiltFromSolved.matchRead`).  With more
 fuel the search also solved `C() @ #4`, a slot the leaf equates with `#0` directly.  Tamarin
 verifies the lemma: it substitutes the equalities. -/
 
