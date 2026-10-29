@@ -16,7 +16,7 @@ the closers the search tests first, and the layout's positions, except for the f
 below.
 
 * **Atoms.**  An observed action and an equation hold where the realization is proved
-  (`SolvedBuilt.holdsB_action`, `SolvedBuilt.evalT_equation`).  A time equality `#i = #j` holds:
+  (`SolvedLaid.holdsB_action`, `SolvedBuilt.evalT_equation`).  A time equality `#i = #j` holds:
   the two slots are one class (`classRep_eq_of_tEq`), and the realization gives every slot of a
   class the class's position (`laidRealization_iv_eq_of_classRep`).  An ordering `#i < #j`, the
   leaf's or one an edge or a chain of it adds, holds: the layout lays the classes out in an order
@@ -338,7 +338,7 @@ theorem not_lt_of_notBefore {iv : TimeValuation} {ctx : Ctx Sig} {i j : TimeMeta
     cases this
 
 /-- **An observed action of a solved leaf holds on the built trace**, where its slot has a time
-point: the step there logs it (`SolvedBuilt.holdsB_action`). -/
+point: the step there logs it (`SolvedLaid.holdsB_action`). -/
 theorem SolvedBuilt.evalT_action (h : SolvedBuilt registry X cert)
     {A : GActionPattern Sig} {t : TimeMetaId}
     (hc : Constraint.formula (.atom true (.action A t)) ∈ readCtx X) :
@@ -1260,7 +1260,7 @@ theorem SolvedBuilt.evalT_ne_of_notAction (h : SolvedBuilt registry X cert)
 
 /-- **A negated action of a solved leaf at a class with a node holds on the built trace**, where
 the construction's names are faithful (`OpenNamesFaithful`): the step at the class's time point
-is the class's step (`SolvedBuilt.stepOf`), every action of which the leaf observes at the
+is the class's step (`SolvedLaid.stepOf`), every action of which the leaf observes at the
 node's slot (`actionsObserved_of_actionsUnified`, from the invariant of reached contexts); an
 action of it with the negated action's value would be equal to the negated action as an open
 action (`actOpenEq_of_evalT_eq`), so the closer `openContra`, which the search tests first, would

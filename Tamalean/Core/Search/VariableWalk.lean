@@ -42,47 +42,6 @@ the earlier logging, a cycle; any other step that reads the `KD` of a variable l
 starts at a recorded `KD x`.
 -/
 
-namespace Tamalean.Core.Refutation.Search
-
-open Tamalean.Core.Refutation.SolvedForm
-
-variable {Sig : GProtocolSignature}
-
-/-- **A step the check keeps for its class is a step of its view.** -/
-theorem View.mem_steps_of_mem_distinctSteps {v : View Sig}
-    {e : TimeMetaId × GLawfulProtocolRule Sig × SolvedForm.Node Sig} (he : e ∈ v.distinctSteps) :
-    ∃ r, (r, e.2.1, e.1, e.2.2) ∈ v.steps := by
-  have key : ∀ (l : List (Nat × GLawfulProtocolRule Sig × TimeMetaId × SolvedForm.Node Sig))
-      (acc : List (Nat × TimeMetaId × GLawfulProtocolRule Sig × SolvedForm.Node Sig)),
-      (∀ x ∈ l, x ∈ v.steps) → (∀ y ∈ acc, (y.1, y.2.2.1, y.2.1, y.2.2.2) ∈ v.steps) →
-      ∀ y ∈ l.foldl (fun (acc : List (Nat × TimeMetaId × GLawfulProtocolRule Sig ×
-          SolvedForm.Node Sig)) x =>
-        match x with
-        | (r, R, s, n) => if acc.any (·.1 == r) then acc else acc ++ [(r, s, R, n)]) acc,
-        (y.1, y.2.2.1, y.2.1, y.2.2.2) ∈ v.steps := by
-    intro l
-    induction l with
-    | nil => exact fun _ _ h => h
-    | cons x l ih =>
-        intro acc hl hacc
-        rw [List.foldl_cons]
-        refine ih _ (fun x' hx' => hl x' (List.mem_cons_of_mem _ hx')) ?_
-        obtain ⟨r, R, s, n⟩ := x
-        dsimp only
-        split
-        · exact hacc
-        · intro y hy
-          rcases List.mem_append.mp hy with hy | hy
-          · exact hacc y hy
-          · rw [List.mem_singleton] at hy
-            subst hy
-            exact hl _ List.mem_cons_self
-  unfold View.distinctSteps at he
-  obtain ⟨y, hy, rfl⟩ := List.mem_map.mp he
-  exact ⟨y.1, key _ [] (fun _ h => h) nofun y hy⟩
-
-end Tamalean.Core.Refutation.Search
-
 namespace Tamalean.Core.Refutation.Search.VariableWalk
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

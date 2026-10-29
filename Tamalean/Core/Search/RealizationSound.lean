@@ -24,17 +24,19 @@ under the construction's valuation (`Constraint.holdsB`).
   where normalization fixes names.
 * **The positions** (`mem_layoutOrder`, `laidPos_inj`, `laidRealization_iv`): every class is laid
   out, two classes have two positions, and every slot of the leaf has its class's.
-* **The constraints at a class** (`SolvedBuilt`, the facts a solved leaf and its trace give):
-  the step at a class with a node is the step of its first node (`classStep`), one rule instance
-  with every other of the class (`SolvedBuilt.evalInst`, the condition on classes and instances);
+* **The constraints at a class** (`SolvedLaid`, the facts a solved leaf and its trace give,
+  whose steps are of rules of the registry, whether or not the trace replays; `SolvedBuilt`, where
+  it replays): the step at a class with a node is the step of its first node (`classStep`), one rule instance
+  with every other of the class (`SolvedLaid.evalInst`, the condition on classes and instances);
   so the leaf's nodes, premises and conclusions are the step's at their slot's time point
-  (`SolvedBuilt.holdsB_node`, `holdsB_premiseAt`, `holdsB_frPremise`, `holdsB_conclusionAt`),
+  (`SolvedLaid.holdsB_node`, `holdsB_premiseAt`, `holdsB_frPremise`, `holdsB_conclusionAt`),
   the step there logs the actions the class observes (`holdsB_action`; at a class without a node,
-  the step the layout finds that logs them, `loggingStep`), its facts in a state are in the state
-  there (`holdsB_factInState`), and its sort conditions hold (`holdsB_termCondition`).  The facts
-  the leaf records loosely, next to a node, are the node's (`LooseOfStep`, from the invariant of
-  reached contexts): the solved check does not read them.  A step the registry has no rule for is
-  one no replay fires, so on a trace that replays every class has the step it asks for.
+  the step the layout finds that logs them, `loggingStep`, `action_logged`), and its sort
+  conditions hold (`holdsB_termCondition`); where the trace replays, its facts in a state are in
+  the state there (`SolvedBuilt.holdsB_factInState`).  The facts the leaf records loosely, next to
+  a node, are the node's (`LooseOfStep`, from the invariant of reached contexts): the solved check
+  does not read them.  A step the registry has no rule for is one no replay fires, so on a trace
+  that replays every class has the step it asks for (`rules_of_replayFromD`).
 -/
 namespace Tamalean.Core.Refutation.SolvedForm
 
@@ -398,6 +400,40 @@ theorem sameInstance_of_classFailure {v : View Sig} (h : classFailure registry v
     exact ⟨hR, .inl hs⟩
   · obtain ⟨hR, hs⟩ := key y x hp hr.symm
     exact ⟨hR.symm, .inr hs⟩
+
+
+/-- **A step the check keeps for its class is a step of its view.** -/
+theorem View.mem_steps_of_mem_distinctSteps {v : View Sig}
+    {e : TimeMetaId × GLawfulProtocolRule Sig × Node Sig} (he : e ∈ v.distinctSteps) :
+    ∃ r, (r, e.2.1, e.1, e.2.2) ∈ v.steps := by
+  have key : ∀ (l : List (Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig))
+      (acc : List (Nat × TimeMetaId × GLawfulProtocolRule Sig × Node Sig)),
+      (∀ x ∈ l, x ∈ v.steps) → (∀ y ∈ acc, (y.1, y.2.2.1, y.2.1, y.2.2.2) ∈ v.steps) →
+      ∀ y ∈ l.foldl (fun (acc : List (Nat × TimeMetaId × GLawfulProtocolRule Sig ×
+          Node Sig)) x =>
+        match x with
+        | (r, R, s, n) => if acc.any (·.1 == r) then acc else acc ++ [(r, s, R, n)]) acc,
+        (y.1, y.2.2.1, y.2.1, y.2.2.2) ∈ v.steps := by
+    intro l
+    induction l with
+    | nil => exact fun _ _ h => h
+    | cons x l ih =>
+        intro acc hl hacc
+        rw [List.foldl_cons]
+        refine ih _ (fun x' hx' => hl x' (List.mem_cons_of_mem _ hx')) ?_
+        obtain ⟨r, R, s, n⟩ := x
+        dsimp only
+        split
+        · exact hacc
+        · intro y hy
+          rcases List.mem_append.mp hy with hy | hy
+          · exact hacc y hy
+          · rw [List.mem_singleton] at hy
+            subst hy
+            exact hl _ List.mem_cons_self
+  unfold View.distinctSteps at he
+  obtain ⟨y, hy, rfl⟩ := List.mem_map.mp he
+  exact ⟨y.1, key _ [] (fun _ h => h) nofun y hy⟩
 
 end View
 
@@ -807,17 +843,18 @@ structure LooseOfStep (v : View Sig) (ctx : Ctx Sig) : Prop where
   conclusionAt : ∀ F s, Constraint.conclusionAt F s ∈ ctx →
     ∃ x ∈ v.stepsAt s, (v.conclusions x.1 x.2).contains (v.resFact F) = true
 
-/-- **A leaf the solved check accepts, with the trace read off its graph**: the certificate has no
-instance of its own (`certificate_nodes`), the trace replays (the check's last condition), the
-carrier is structural, the leaf applies no destructor, its loose facts are its steps'
-(`LooseOfStep`), it passes the conditions of the check that the realization reads (equations and
-sorts, classes and instances, observed actions), the closers do not close it on a cycle of
-orderings or on a negated time equality inside one class, and the trace keeps its statements that
-no step lies between two slots (a leaf of the scope has none, `Search.Invariant.noAdjacency`). -/
-structure SolvedBuilt (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
+/-- **A leaf the solved check accepts, with the trace read off its graph, whose steps are of rules
+of the registry**: the certificate has no instance of its own (`certificate_nodes`), every step of
+the trace is of a rule of the registry, the carrier is structural, the leaf passes the shape tests
+of the scope, its loose facts are its steps' (`LooseOfStep`), it passes the conditions of the
+check that the realization reads (equations and sorts, classes and instances, observed actions),
+and the closers do not close it on a cycle of orderings or on a negated time equality inside one
+class.  What the realization of its steps reads (`SolvedLaid.stepOf`, `SolvedLaid.premise`, …),
+which does not need the trace to replay. -/
+structure SolvedLaid (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
     Prop where
   nodes : cert.nodes = []
-  replays : (replayD registry (laidTrace registry X cert)).isSome = true
+  rules : ∀ st ∈ laidTrace registry X cert, (registry.rules[st.rule]?).isSome = true
   structural : registry.theory.constructorStructural = true
   shape : Passes ShapeTest.scope X
   noEquationFailure : equationFailure registry (leafView registry X cert) (readCtx X) = none
@@ -826,6 +863,13 @@ structure SolvedBuilt (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certi
   noActionFailure : actionFailure registry (leafView registry X cert) (readCtx X) = none
   acyclic : cyclicOrder (readCtx X) = false
   noSlotEqClash : slotEqClash (readCtx X) = false
+
+/-- **A leaf the solved check accepts, with the trace read off its graph** (`SolvedLaid`), whose
+trace replays (the check's last condition), and keeps its statements that no step lies between
+two slots (a leaf of the scope has none, `Search.Invariant.noAdjacency`). -/
+structure SolvedBuilt (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
+    Prop extends SolvedLaid registry X cert where
+  replays : (replayD registry (laidTrace registry X cert)).isSome = true
   adjacent : ∀ e ∈ adjEdges (readCtx X),
     (laidRealization registry X cert).iv e.2 ≤ (laidRealization registry X cert).iv e.1 + 1
 
@@ -870,14 +914,10 @@ theorem slotClasses_readCtx (ctx : Ctx Sig) : slotClasses (readCtx ctx) = slotCl
     all_goals simp [Constraint.expandOne]
   · rfl
 
-namespace SolvedBuilt
+namespace SolvedLaid
 
-variable (h : SolvedBuilt registry X cert)
+variable (h : SolvedLaid registry X cert)
 include h
-
-/-- Every step of the built trace is of a rule of the registry. -/
-theorem rules : ∀ st ∈ laidTrace registry X cert, (registry.rules[st.rule]?).isSome = true :=
-  rules_of_replayFromD _ _ h.replays
 
 /-- **The step at the position of a laid-out class** is the class's, of a rule of the registry. -/
 theorem stepAt {r : Nat} (hr : r ∈ laidOrder X) :
@@ -1167,25 +1207,8 @@ theorem holdsB_frPremise {u : Sig.GTermPattern} {t : TimeMetaId}
   rw [stepB_eq h.rules hst', GFactPattern.evalT_congr registry.theory (.Fr u) htv]
   exact List.contains_iff_mem.mpr hmem
 
-/-- **A fact the leaf places in a state at a slot is in the state at its time point**: it is a
-premise of the step there (`LooseOfStep`), which fires in the state before it. -/
-theorem holdsB_factInState {F : GFactPattern Sig} {t : TimeMetaId}
-    (hc : Constraint.factInState F t ∈ X) {tv : Sig.TermValuation}
-    (htv : ∀ m ∈ F.metas, tv m = valuation registry (readCtx X) m)
-    (π : Nat → Nat → Option (Nat × Nat)) :
-    (Constraint.factInState F t).holdsB registry (laidTrace registry X cert) tv
-      (laidRealization registry X cert).iv π = true := by
-  obtain ⟨⟨R, a⟩, hst, hF⟩ := h.looseOfStep.factInState F t (Ctx.mem_expand_of_mem hc rfl)
-  obtain ⟨st, hst', hmem⟩ := h.premise (List.mem_flatMap.mpr ⟨_, hc, by
-    simp [Constraint.freeSlots, Constraint.timeMetas]⟩) hst hF
-  obtain ⟨S₀, hS₀⟩ := Option.isSome_iff_exists.mp h.replays
-  obtain ⟨S, hS, hin⟩ := premise_mem_stateAtD hS₀ hst' hmem
-  simp only [Constraint.holdsB, hS]
-  rw [GFactPattern.evalT_congr registry.theory F htv]
-  exact hin
-
 /-- **A slot of a class with no node of the leaf has no instance the check reads**: the check's
-steps are the leaf's nodes (`SolvedBuilt.node_of_mem`). -/
+steps are the leaf's nodes (`SolvedLaid.node_of_mem`). -/
 theorem stepAt_none {t : TimeMetaId}
     (hnone : ∀ t' n, Constraint.node t' n ∈ X →
       classRep (slotClasses X) t'.val ≠ classRep (slotClasses X) t.val) :
@@ -1259,29 +1282,17 @@ theorem stepless_logged {A : GActionPattern Sig} {t : TimeMetaId}
 of the class logs it (the condition on observed actions), or, for a class without a step, the step
 the layout gives the class logs the first action the class observes (`loggingStep`), which is the
 action after the definitions. -/
-theorem holdsB_action {A : GActionPattern Sig} {t : TimeMetaId}
-    (hc : Constraint.formula (.atom true (.action A t)) ∈ X) {tv : Sig.TermValuation}
-    (htv : ∀ m ∈ A.metas, tv m = valuation registry (readCtx X) m)
-    (π : Nat → Nat → Option (Nat × Nat)) :
-    (Constraint.formula (.atom true (.action A t))).holdsB registry (laidTrace registry X cert)
-      tv (laidRealization registry X cert).iv π = true := by
+theorem action_logged {A : GActionPattern Sig} {t : TimeMetaId}
+    (hc : Constraint.formula (.atom true (.action A t)) ∈ X) :
+    ∃ R st, stepRuleAt? registry (laidTrace registry X cert)
+      ((laidRealization registry X cert).iv t) = some (R, st) ∧
+      A.evalT registry.theory (valuation registry (readCtx X)) ∈
+        (stepView registry.theory R st).label := by
   have hcr : Constraint.formula (.atom true (.action A t)) ∈ readCtx X :=
     Ctx.mem_expand_of_mem hc rfl
   have ht : t ∈ X.flatMap Constraint.freeSlots := List.mem_flatMap.mpr ⟨_, hc, by
     simp [Constraint.freeSlots, NNFFormula.freeTimeMetas, FormulaAtom.toTrace,
       TraceFormula.timeMetas]⟩
-  -- the step that logs the action, with its label
-  suffices hlog : ∃ R st, stepRuleAt? registry (laidTrace registry X cert)
-      ((laidRealization registry X cert).iv t) = some (R, st) ∧
-      A.evalT registry.theory (valuation registry (readCtx X)) ∈
-        (stepView registry.theory R st).label by
-    obtain ⟨R, st, hst, hmem⟩ := hlog
-    have hL : (labelsD registry (laidTrace registry X cert))[
-        (laidRealization registry X cert).iv t]? = some (stepView registry.theory R st).label := by
-      simp [labelsD, List.getElem?_map, getElem?_instances h.rules, hst, stepView]
-    simp only [Constraint.holdsB, formulaB, adjacentSlots?, TraceEval.evalG, TraceEval.atomB,
-      ite_true, hL]
-    rw [GActionPattern.evalT_congr registry.theory A htv, List.contains_iff_mem.mpr hmem]
   cases hsa : (leafView registry X cert).stepAt t with
   | some p =>
       have hA := h.noActionFailure
@@ -1338,6 +1349,22 @@ theorem holdsB_action {A : GActionPattern Sig} {t : TimeMetaId}
           (fun C => registry.theory.normAction (C.eval (openNames registry (readCtx X)))) hBA
       rw [← hev]
       exact List.contains_iff_mem.mp hlogs
+
+/-- **An observed action of the leaf holds on the trace at its slot's time point**: the step there
+logs it (`action_logged`). -/
+theorem holdsB_action {A : GActionPattern Sig} {t : TimeMetaId}
+    (hc : Constraint.formula (.atom true (.action A t)) ∈ X) {tv : Sig.TermValuation}
+    (htv : ∀ m ∈ A.metas, tv m = valuation registry (readCtx X) m)
+    (π : Nat → Nat → Option (Nat × Nat)) :
+    (Constraint.formula (.atom true (.action A t))).holdsB registry (laidTrace registry X cert)
+      tv (laidRealization registry X cert).iv π = true := by
+  obtain ⟨R, st, hst, hmem⟩ := h.action_logged hc
+  have hL : (labelsD registry (laidTrace registry X cert))[
+      (laidRealization registry X cert).iv t]? = some (stepView registry.theory R st).label := by
+    simp [labelsD, List.getElem?_map, getElem?_instances h.rules, hst, stepView]
+  simp only [Constraint.holdsB, formulaB, adjacentSlots?, TraceEval.evalG, TraceEval.atomB,
+    ite_true, hL]
+  rw [GActionPattern.evalT_congr registry.theory A htv, List.contains_iff_mem.mpr hmem]
 
 /-- **The step at the time point of a node's slot is the node's rule**, with values that agree
 with the node's instance at the rule's parameters, up to the normalizer. -/
@@ -1403,6 +1430,30 @@ theorem edge_facts {s₁ t₁ : TimeMetaId} {k l : Nat} (hu : EdgesUnified X)
   unfold GFactPattern.evalT
   rw [fact_eval_valuation, fact_eval_valuation]
   exact congrArg registry.theory.normFact (hFG (openNames registry (readCtx X)))
+
+end SolvedLaid
+
+namespace SolvedBuilt
+
+variable (h : SolvedBuilt registry X cert)
+include h
+
+/-- **A fact the leaf places in a state at a slot is in the state at its time point**: it is a
+premise of the step there (`LooseOfStep`), which fires in the state before it. -/
+theorem holdsB_factInState {F : GFactPattern Sig} {t : TimeMetaId}
+    (hc : Constraint.factInState F t ∈ X) {tv : Sig.TermValuation}
+    (htv : ∀ m ∈ F.metas, tv m = valuation registry (readCtx X) m)
+    (π : Nat → Nat → Option (Nat × Nat)) :
+    (Constraint.factInState F t).holdsB registry (laidTrace registry X cert) tv
+      (laidRealization registry X cert).iv π = true := by
+  obtain ⟨⟨R, a⟩, hst, hF⟩ := h.looseOfStep.factInState F t (Ctx.mem_expand_of_mem hc rfl)
+  obtain ⟨st, hst', hmem⟩ := h.premise (List.mem_flatMap.mpr ⟨_, hc, by
+    simp [Constraint.freeSlots, Constraint.timeMetas]⟩) hst hF
+  obtain ⟨S₀, hS₀⟩ := Option.isSome_iff_exists.mp h.replays
+  obtain ⟨S, hS, hin⟩ := premise_mem_stateAtD hS₀ hst' hmem
+  simp only [Constraint.holdsB, hS]
+  rw [GFactPattern.evalT_congr registry.theory F htv]
+  exact hin
 
 end SolvedBuilt
 

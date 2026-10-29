@@ -1,5 +1,8 @@
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.RealizationSound
+import Tamalean.Core.Search.LaidReplay
+import Tamalean.Core.Search.SteplessSupplied
+import Tamalean.Core.Search.LaidFresh
 import Tamalean.Core.Search.LayoutSound
 import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.LooseOfStep
@@ -965,9 +968,21 @@ theorem BuiltFromSolved.solvedBuilt {registry : GRuleRegistry Sig}
       (laidRealization registry l.ctx cert).iv e.1 + 1 := fun e he' => by
     rw [ho.invariant.noAdjacency] at he'
     cases he'
-  exact ⟨cert, ⟨certificate_nodes hc, hrep, hT, ho.invariant.shape, he, hcl,
-    looseOfStep_of_looseTied hT ho.invariant.shape he ho.invariant.looseTied, hact,
-    ho.cyclicOrder_eq_false, ho.slotEqClash_eq_false, hadj⟩, rfl, rfl, hfr, hnr⟩
+  have hB : SolvedBuilt registry l.ctx cert :=
+    { nodes := certificate_nodes hc
+      rules := rules_of_replayFromD _ _ hrep
+      structural := hT
+      shape := ho.invariant.shape
+      noEquationFailure := he
+      noClassFailure := hcl
+      looseOfStep := looseOfStep_of_looseTied hT ho.invariant.shape he
+        ho.invariant.looseTied
+      noActionFailure := hact
+      acyclic := ho.cyclicOrder_eq_false
+      noSlotEqClash := ho.slotEqClash_eq_false
+      replays := hrep
+      adjacent := hadj }
+  exact ⟨cert, hB, rfl, rfl, hfr, hnr⟩
 
 /-- **Every slot of a solved leaf's constraints has a time point** in the realization of the
 built trace: the position of its class (`SolvedForm.laidRealization_iv`). -/
@@ -1025,7 +1040,7 @@ theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig}
 
 /-- **An edge of a solved leaf joins two facts of one value on the built trace**: conclusion `k`
 of the step at its source's time point is premise `l` of the step at its target's
-(`SolvedForm.SolvedBuilt.edge_facts`, from the invariant of reached contexts,
+(`SolvedForm.SolvedLaid.edge_facts`, from the invariant of reached contexts,
 `Invariant.edgesUnified`). -/
 theorem BuiltFromSolved.edge_facts {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
@@ -4455,15 +4470,22 @@ structure TraceMoves (registry : GRuleRegistry Sig)
   search and no failure: whether the trace is one is decided.  Before, a construction assembled
   the trace message by message, kept the criteria by construction, and backtracked over the
   orders of the classes (up to 970 000 attempts on one leaf of the corpus); the field asked that
-  some order give every class a time point.  What is left is the proof that the trace read off a
-  solved leaf replays (every premise has its edge's source or, for a `KU`, a step of the class of
-  the `KU` that exploitation put before it, and every linear conclusion one consumer), generates
-  each fresh name once (the leaf's `fr` steps take one name each, the attacker's own names and
-  the dummies are new), meets the criteria (the leaf's merges and orderings are done, and the
-  construction's names are faithful).  The statements that no step lies between two slots,
-  which the depth-first order does not keep, need no proof: a leaf the statements are about has
-  none (`Invariant.noAdjacency`).  The `KU` logging a premise reads is there: every `KU` premise
-  of a node has a `KU` logged at a slot ordered before the node (`Invariant.kuPremisesLogged`).
+  some order give every class a time point.  That the trace replays is proved from the check's
+  conditions and the invariant, where every `KD` premise of a node without an edge into it has an
+  earlier step that concludes it (`SolvedForm.SolvedLaid.replays_of`, with
+  `SolvedForm.SolvedLaid.steplessSupplied`): the providers read off the leaf are a provider
+  assignment, every premise with an edge its edge's source, a `KU` premise of a node the step of
+  the class of the `KU` that exploitation put before it (`Invariant.kuPremisesLogged`), the
+  premises of a class without a node the `fr` in front or the steps that log the arguments the
+  criteria's split logs, and every linear conclusion one consumer.  That it generates each fresh
+  name once is proved (`SolvedForm.SolvedLaid.freshUnique`: the leaf's `fr` steps take one name
+  each, and the attacker's own names and the dummies are new).  What is left is that the check
+  gives that `KD` premise an earlier step (`SolvedForm.KDSupplied`: it reads a `KD` premise
+  without an edge or a chain as settled by any step that concludes it, unordered), and that the
+  trace meets the criteria (the leaf's merges and orderings are done, and the construction's
+  names are faithful).  The statements that no step lies between
+  two slots, which the depth-first order does not keep, need no proof: a leaf the statements are
+  about has none (`Invariant.noAdjacency`).
   It fails on two models outside the scope, which asks for Tamarin's intruder
   (`Tamalean/Test/Search/ReadOffGaps.lean`): one whose registry has an attacker rule that
   concludes a `KU` it does not log fails `kuLoggedB` (`ModelScope.kuLogged`), so the search,
