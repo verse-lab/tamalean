@@ -129,8 +129,8 @@ are a table's entries, the plan checker is the checker with the table
 **The gaps.**  No statement is proved outright.  Each is proved from hypotheses, one for each gap
 between what the code does and what the statement needs, collected in structures by what they are
 about: the construction (`ConstructionGaps`), and the moves, one structure for each group of failures
-of the check that has a gap left (`GoalMoves`, `TraceMoves`; the failures on equations and
-sorts, on the constraint graph and on the normal forms of the criteria have none).  The
+of the check that has a gap left (`TraceMoves`; the failures on equations and sorts, on the
+constraint graph, on the goals and on the normal forms of the criteria have none).  The
 statements from a seed take the witness evaluator's step from the seed to the lemma as a hypothesis
 too (`EvaluatorGap`), which the statement about the lemma does not need; and every statement takes
 the precondition that the seeded lemmas hold on every valid trace (`LemmasHold`).  Each field's docstring starts with `TODO (completeness gap):`
@@ -256,8 +256,9 @@ sides they leave alone (`resolved_of_eager`), which the closers close: two appli
 head have one arity, the leaf being well formed (`Invariant.shape`).  That
 an action observed at a step
 that no instance of its class logs has a move, its origin, which the search's last tier proposes
-for every such goal of the reader at a slot with a node, unless it is a `KU` or a `K` at a slot
-without a rule (`hasMove_of_foreignAction`).  That two rules at one class of slots have a move: at one slot the
+for every such goal of the reader at a slot with a node, and, where the criteria merge two
+loggings of one `KU`, as the built-in ones do, for a `KU` or a `K` at a slot without a rule
+(`hasMove_of_foreignAction`).  That two rules at one class of slots have a move: at one slot the
 closer closes the leaf, at two the eager collision tier takes `nodeEq`, which the checker accepts
 with no case (`hasMove_of_twoRules`).  And, in `Driver.lean`, that the leaves the search fails with
 are leaves of `SearchReachable`, at which it has no move or a move that costs fuel, and that a
@@ -3049,8 +3050,12 @@ of the class logs as the search reads the actions a step brought (`ActionFailure
 `sameActionIn`, which `logsAction` reads alike), and proposes its origin, `solveAction`, which
 the checker reads off the slot's node: each case equates the action with one of the node's,
 argument by argument, and adds an equation the leaf lacks, since the node's instance does not
-log it.  At a slot without a rule, the action's origin is a chase
-(`acceptedMoves_ne_nil_of_actionWithoutStep`). -/
+log it.  At a slot without a rule, the origin of an action other than a `KU` is a chase
+(`acceptedMoves_ne_nil_of_actionWithoutStep`), and that of a `KU` the search's last tier proposes
+where the criteria merge two loggings of one `KU` (`actionMoves`, `knowledgeOrigin`): the check
+reports a `KU` there at a class with a step, or at a class without one where another observed
+action differs from it, and each case of its origin adds a step at the slot, where the leaf has
+none. -/
 
 /-- A pattern is equated with itself. -/
 theorem equated_self {registry : GRuleRegistry Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
@@ -3137,39 +3142,84 @@ theorem equationFailure_eq_none {registry : GRuleRegistry Sig} {D : CriteriaData
       obtain ⟨e, rfl⟩ := SolvedForm.equationFailure_eq_some hE
       exact absurd h.symm (hf e)
 
-/-- **The search does not answer the action `A` observed at `#s`**, which no instance of its
-class logs: a `KU` or a `K` at a slot without a rule, or an action at a class without a node.
-Everywhere else the search proposes its origin (`hasMove_of_foreignAction`). -/
-def ForeignUnanswered (ctx : Ctx Sig) (A : GActionPattern Sig) (s : TimeMetaId) : Prop :=
-  ((∀ R, Constraint.ruleAt R s ∉ readCtx ctx) ∧ ((∃ t, A = .KU t) ∨ (∃ t, A = .K t))) ∨
-    (∀ t n, Constraint.node t n ∈ ctx →
-      classRep (slotClasses (readCtx ctx)) t.val ≠ classRep (slotClasses (readCtx ctx)) s.val)
+/-- **`hasRuleAt` reads no rule at a slot where the context records none.** -/
+theorem hasRuleAt_eq_false {ctx : Ctx Sig} {s : TimeMetaId}
+    (h : ∀ R, Constraint.ruleAt R s ∉ ctx) : hasRuleAt ctx s = false := by
+  cases hr : hasRuleAt ctx s
+  · rfl
+  · obtain ⟨c, hc, hcs⟩ := List.any_eq_true.mp hr
+    split at hcs
+    · rename_i R u
+      rw [of_decide_eq_true hcs] at hc
+      exact absurd hc (h R)
+    · cases hcs
 
-/-- **An action observed at a step, none of whose instances logs it, has a move**, unless the
-search does not answer it (`ForeignUnanswered`), where every entry of the source table has a goal
-of formulas and records a step at its goal's slot in every case.  At a slot with a node, the move
-is its origin, which the search's last tier proposes for every such goal of the reader
-(`actionMoves`), whatever the earlier tiers propose: the checker reads the origin off the node,
-and each of its cases adds an equation that the leaf lacks.  At a slot without a rule, the origin
-of an action other than a `KU` or a `K` is a chase, by the rules or by an entry of the table. -/
+/-- **A rule the expansion of a leaf without loose rules records at a slot is a node's there.** -/
+theorem node_of_ruleAt {ctx : Ctx Sig} (hnr : NoRule ctx) {R : GLawfulProtocolRule Sig}
+    {s : TimeMetaId} (hR : Constraint.ruleAt R s ∈ readCtx ctx) :
+    ∃ n, Constraint.node s n ∈ ctx := by
+  rcases Ctx.mem_expand hR with h | ⟨u, n, hn, hr'⟩ | ⟨_, _, _, _, _, hr'⟩
+  · exact absurd h (hnr.not_mem R s)
+  · simp only [Node.record, List.mem_cons, List.mem_append, List.mem_map,
+      List.mem_flatMap] at hr'
+    rcases hr' with hr' | ⟨F, -, hF⟩ | ⟨_, -, hr'⟩
+    · cases hr'
+      exact ⟨n, hn⟩
+    · unfold Node.recordPremise at hF
+      split at hF <;> simp only [List.mem_cons, List.not_mem_nil, or_false] at hF <;>
+        rcases hF with hF | hF <;> cases hF
+    · cases hr'
+  · cases hr'
+
+/-- **The search accepts the origin of a `KU` or a `K` at a slot without a rule**, and its last
+tier proposes it, where the criteria merge two loggings of one `KU` and the reader reports the
+action foreign there (`actionMoves`, `knowledgeOrigin`): every case of the origin adds a step at
+the slot (`accept_solveAction_table`). -/
+theorem acceptedMoves_ne_nil_of_knowledgeOrigin {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {ctx : Ctx Sig} {memo : Memo Sig}
+    {next : Supply} {A : GActionPattern Sig} {s : TimeMetaId}
+    (hobs : Constraint.observed A s ∈ readCtx ctx)
+    (hnr : ∀ R, Constraint.ruleAt R s ∉ readCtx ctx)
+    (htable : ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ e.recordsGoalStepB = true)
+    (hD : GraphTable D table)
+    (hmem : Reduction.solveAction s A ∈ actionMoves registry D ctx) :
+    acceptedMoves registry D ctx memo next ≠ [] := by
+  obtain ⟨m, hm⟩ := accept_solveAction_table (D := D) (next := next) hobs (hasRuleAt_eq_false hnr)
+    htable hD
+  exact AttackerMoves.acceptedMoves_ne_nil_of_actionMoves hmem hm
+
+/-- **An action observed at a step, none of whose instances logs it, has a move**, where the
+criteria merge two loggings of one `KU` and every entry of the source table has a goal of
+formulas and records a step at its goal's slot in every case.  The move is its origin, which
+the search's last tier proposes for every such goal of the reader at a slot with a rule, and for
+a `KU` or a `K` at a slot without one (`actionMoves`), whatever the earlier tiers propose.  At a
+slot with a node, the checker reads the origin off the node, and each of its cases adds an
+equation that the leaf lacks.  At a slot without a rule, each case of the origin adds a step at
+the slot, by the rules or by an entry of the table; the origin of an action other than a `KU` is
+a chase, too.  The reader reports a `KU` at a class without a step where another observed
+action differs from it: its slot has no rule either. -/
 theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {cert : Certificate Sig}
     {A : GActionPattern Sig} {s : TimeMetaId} (hnr : NoRule l.ctx)
     (htable : ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ e.recordsGoalStepB = true)
-    (hD : GraphTable D table) (hcert : cert.nodes = [])
+    (hD : GraphTable D table) (hcert : cert.nodes = []) (hku : D.kuUnique = true)
     (hff : firstFailure registry D lemmas l.ctx cert l.next =
-      some (.goal (.action (.foreignAction A s))))
-    (hu : ¬ForeignUnanswered l.ctx A s) : HasMove registry D l := by
+      some (.goal (.action (.foreignAction A s)))) : HasMove registry D l := by
   intro hm
   have he := equationFailure_eq_none hff fun _ => nofun
   have ha : actionFailure registry (View.of registry (readCtx l.ctx) (cert.withNodes l.ctx))
       (readCtx l.ctx) = some (.goal (.action (.foreignAction A s))) := by
     rcases firstFailure_cases hff with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
     all_goals first | exact h | failure_of_other_condition h
-  -- the reader's goal, whose origin the search's last tier proposes at a slot with a rule
-  have hmem : hasRuleAt (readCtx l.ctx) s = true →
+  -- the reader's goal, whose origin the search's last tier proposes at a slot with a rule, and
+  -- for a `KU` at a slot without one
+  have hmem : (hasRuleAt (readCtx l.ctx) s = true ∨ ∃ t, A = .KU t) →
       Reduction.solveAction s A ∈ actionMoves registry D l.ctx := fun hrule => by
+    have hc : (hasRuleAt (readCtx l.ctx) s || knowledgeOrigin D A) = true := by
+      rcases hrule with h | ⟨t, rfl⟩
+      · simp [h]
+      · simp [knowledgeOrigin, hku]
     have hv : View.of registry (readCtx l.ctx) (cert.withNodes l.ctx) =
         View.of registry (readCtx l.ctx) (({} : Certificate Sig).withNodes l.ctx) := by
       simp only [View.of, View.instances, Certificate.withNodes, hcert]
@@ -3180,7 +3230,7 @@ theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
     cases g <;> simp only [Goal.failure, Failure.goal.injEq, GoalFailure.action.injEq,
       ActionFailure.foreignAction.injEq, reduceCtorEq] at hge
     obtain ⟨rfl, rfl⟩ := hge
-    exact List.mem_filterMap.mpr ⟨_, List.mem_of_head? hg, by simp [hrule]⟩
+    exact List.mem_filterMap.mpr ⟨_, List.mem_of_head? hg, by simp [hc]⟩
   -- every equation of the leaf is equated
   have heq : ∀ p q, Constraint.eqTerm p q ∈ readCtx l.ctx →
       equated registry (ctxDefs registry.theory (readCtx l.ctx))
@@ -3214,19 +3264,7 @@ theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
       by_cases hr : ∃ R, Constraint.ruleAt R s ∈ readCtx l.ctx
       · -- a rule at the slot: a node's
         obtain ⟨R, hR⟩ := hr
-        obtain ⟨n₀, hn₀⟩ : ∃ n₀, Constraint.node s n₀ ∈ l.ctx := by
-          rcases Ctx.mem_expand hR with h | ⟨u, n, hn, hr'⟩ | ⟨_, _, _, _, _, hr'⟩
-          · exact absurd h (hnr.not_mem R s)
-          · simp only [Node.record, List.mem_cons, List.mem_append, List.mem_map,
-              List.mem_flatMap] at hr'
-            rcases hr' with hr' | ⟨F, -, hF⟩ | ⟨_, -, hr'⟩
-            · cases hr'
-              exact ⟨n, hn⟩
-            · unfold Node.recordPremise at hF
-              split at hF <;> simp only [List.mem_cons, List.not_mem_nil, or_false] at hF <;>
-                rcases hF with hF | hF <;> cases hF
-            · cases hr'
-          · cases hr'
+        obtain ⟨n₀, hn₀⟩ := node_of_ruleAt hnr hR
         have hrule : hasRuleAt (readCtx l.ctx) s = true :=
           List.any_eq_true.mpr ⟨_, hR, by simp⟩
         -- the checker reads the origin off the slot's node, and each case adds what the leaf
@@ -3254,7 +3292,7 @@ theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
             ite_true, hn₁, Option.map_some]
         refine (Option.isSome_iff_exists.mp (FormulaMoves.searchAccept_isSome hcases
           (FormulaMoves.progresses_filter (fun c hcase => ?_) _))).elim fun _ ha =>
-            AttackerMoves.acceptedMoves_ne_nil_of_actionMoves (hmem hrule) ha hm
+            AttackerMoves.acceptedMoves_ne_nil_of_actionMoves (hmem (.inl hrule)) ha hm
         obtain ⟨a, ha, hca⟩ := List.mem_filterMap.mp hcase
         split at hca
         · cases hca
@@ -3276,28 +3314,32 @@ theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
             simp [hkr]
           rw [heq _ _ hk] at hne
           cases hne
-      · -- no rule at the slot: its origin is a chase
+      · -- no rule at the slot: the origin of a `KU`, which the last tier proposes, and that of
+        -- another action, a chase
         replace hr : ∀ R, Constraint.ruleAt R s ∉ readCtx l.ctx := fun R h => hr ⟨R, h⟩
-        have hku : ∀ t, A ≠ .KU t := fun t h => hu (.inl ⟨hr, .inl ⟨t, h⟩⟩)
-        exact acceptedMoves_ne_nil_of_actionWithoutStep hc hku hr htable hD hm
-    · -- no step in the class: the class has no node
+        by_cases hk : ∃ t, A = .KU t
+        · exact acceptedMoves_ne_nil_of_knowledgeOrigin hc hr htable hD (hmem (.inr hk)) hm
+        · exact acceptedMoves_ne_nil_of_actionWithoutStep hc (fun t h => hk ⟨t, h⟩) hr htable hD
+            hm
+    · -- no step in the class: a `KU`, at a slot without a rule, since the class has no node
       rename_i hst
-      have hs' : s' = s := by
+      obtain ⟨t, rfl, rfl, rfl⟩ : ∃ t, A' = .KU t ∧ A = .KU t ∧ s = s' := by
         split at hcf
         · split at hcf
           · cases hcf
           · cases hcf
-            rfl
+            exact ⟨_, rfl, rfl, rfl⟩
         · cases hcf
-      subst hs'
-      refine hu (.inr fun t n hn hrep => ?_)
-      have hmem := mem_withNodes_of_node (cert := cert) hn
-      unfold View.stepAt at hst
-      rw [Option.map_eq_none_iff, List.find?_eq_none] at hst
-      refine hst (classRep (slotClasses (readCtx l.ctx)) t.val, n.rule, t,
-        ⟨t, n.rule, paramPatterns n.rule n.σ⟩) ?_ (by simp [View.rep, View.of, hrep])
-      simp only [View.of, View.instances, List.mem_map, List.mem_reverse]
-      exact ⟨_, ⟨_, hmem, rfl⟩, rfl⟩
+      have hr : ∀ R, Constraint.ruleAt R s ∉ readCtx l.ctx := fun R hR => by
+        obtain ⟨n, hn⟩ := node_of_ruleAt hnr hR
+        have hmem := mem_withNodes_of_node (cert := cert) hn
+        unfold View.stepAt at hst
+        rw [Option.map_eq_none_iff, List.find?_eq_none] at hst
+        refine hst (classRep (slotClasses (readCtx l.ctx)) s.val, n.rule, s,
+          ⟨s, n.rule, paramPatterns n.rule n.σ⟩) ?_ (by simp [View.rep, View.of])
+        simp only [View.of, View.instances, List.mem_map, List.mem_reverse]
+        exact ⟨_, ⟨_, hmem, rfl⟩, rfl⟩
+      exact acceptedMoves_ne_nil_of_knowledgeOrigin hc hr htable hD (hmem (.inr ⟨t, rfl⟩)) hm
   · split at hcf <;> (repeat' split at hcf) <;> cases hcf
   · cases hcf
 
@@ -4354,34 +4396,6 @@ theorem resolved_of_eager {registry : GRuleRegistry Sig}
         (by rw [hopen]; simp)
   exact ⟨side p (.inl rfl), side q (.inr rfl)⟩
 
-/-- **The gaps on the open goals** (`SolvedForm.GoalFailure`): premises, actions and attacker
-facts, for the search from `ctx₀` with the seeded lemmas `lemmas`.  Every failure on formulas has
-a move, or does not occur at an open leaf the search reaches (`FormulaMoves.lean`). -/
-structure GoalMoves (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **an action observed at a step that no instance of its class logs
-  has a move, where the search does not answer it** (`ForeignUnanswered`).  Otherwise the move is
-  proved (`hasMove_of_foreignAction`).  At a slot with a node, the search's last tier proposes the
-  action's origin (`solveAction`) for every such goal of the reader (`actionMoves`), whatever the
-  earlier tiers propose, and each of the checker's cases, which equate it with one of the node's
-  actions, adds an equation the leaf lacks.  At a slot without a rule, the origin of an action
-  other than a `KU` or a `K` is a chase, by the rules or by an entry of the source table, which
-  the scope asks to record a step at its goal's slot.  What is left: a `KU` or a `K` at a slot
-  without a rule, whose class has a step or another observed action that differs from it.  The
-  search takes the origin of such a `KU` where a source applies to it (`originMove?`), as
-  Tamarin does, and takes no origin of it where the leaf has that `KU` after the slot already.
-  The checker accepts the origin by the rules (`solveAction`) there too.  With that origin in the
-  search's last tier, `certify` no longer finds the attack on `known_late`
-  (`Test/Search/ReportedTraces.lean`): the search closes the case where the leaf logs the `KU`
-  at the slot of the `Start` step, from whose leaf the construction builds the attack today, and
-  the leaf of the other case fails the check on two loggings of one `KU`, which the search does
-  not merge where the criteria do not.  No model is known in the scope where it fails.
-  Discharged by that origin in the last tier, once the search answers two loggings of one `KU`
-  whatever the criteria. -/
-  foreignAction : ∀ l A s, OpenReachable registry D ctx₀ l →
-    leafFailure registry D lemmas l = .ok (some (.goal (.action (.foreignAction A s)))) →
-    ForeignUnanswered l.ctx A s → HasMove registry D l
-
 /-- **The gap on the trace read off a leaf's graph**, for the search from `ctx₀` with the seeded
 lemmas `lemmas`. -/
 structure TraceMoves (registry : GRuleRegistry Sig)
@@ -4452,7 +4466,8 @@ between sides the definitions leave alone where the search substitutes them, as 
 (`resolved_of_eager`), and two applications of one head having one arity in a well-formed leaf
 (`Invariant.shape`); and an
 action observed at a step that no instance logs has its origin, which the search's last tier
-proposes at a slot with a node, where the search answers it (`hasMove_of_foreignAction`); and two
+proposes at a slot with a node, and for a `KU` or a `K` at a slot without a rule, the criteria
+merging two loggings of one `KU`, as the scope's do (`hasMove_of_foreignAction`); and two
 rules at one class of slots have `nodeEq`
 (`hasMove_of_twoRules`); and a formula the leaf has not opened has its opening
 (`FormulaMoves.acceptedMoves_ne_nil_of_unopened`, `acceptedMoves_ne_nil_of_unopened_msg`),
@@ -4497,7 +4512,6 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (S : Scope registry D ctx₀ heads fresh order)
-    (goal : GoalMoves registry D lemmas ctx₀)
     (asm : TraceMoves registry D lemmas ctx₀)
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
     (hopen : searchCloses registry D l.next l.ctx = false) {f : SolvedForm.Failure Sig}
@@ -4571,13 +4585,13 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       | action f =>
           cases f with
           | foreignAction A s =>
-              by_cases hu : ForeignUnanswered l.ctx A s
-              · exact goal.foreignAction l A s ho hf hu
-              · obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
-                exact hasMove_of_foreignAction ho.invariant.noRule
-                  (fun e he => ⟨S.model.tableScope.goal_formulasAndSortsB he,
-                    S.model.tableScope.recordsGoalStepB he⟩) S.model.graphTableOf
-                  (certificate_nodes hc) hff hu
+              -- the criteria merge two loggings of one `KU`: the search's last tier proposes
+              -- the action's origin
+              obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
+              exact hasMove_of_foreignAction ho.invariant.noRule
+                (fun e he => ⟨S.model.tableScope.goal_formulasAndSortsB he,
+                  S.model.tableScope.recordsGoalStepB he⟩) S.model.graphTableOf
+                (certificate_nodes hc) S.criteria.kuUnique hff
           | actionWithoutStep A s =>
               obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
               obtain ⟨hobs, hku, hstep⟩ := actionWithoutStep_of_firstFailure hff
@@ -4704,7 +4718,6 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
     (S : Scope registry D ctx₀ heads fresh order)
     (cons : ConstructionGaps registry D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry D lemmas ctx₀ φ)
-    (goal : GoalMoves registry D lemmas ctx₀)
     (asm : TraceMoves registry D lemmas ctx₀) (fuel : Nat) :
     (∃ p, synthPlanE registry D fuel ctx₀ = .ok p) ∨
       ∃ ls, synthPlanE registry D fuel ctx₀ = .error ls ∧ ls ≠ [] ∧
@@ -4723,7 +4736,7 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
             cases f with
             | some f =>
                 exact absurd hnone
-                  (hreach.move_of_unsolved S goal asm hopen hf)
+                  (hreach.move_of_unsolved S asm hopen hf)
             | none =>
                 exact hreach.attack_of_solved S cons hlem eval hopen hf
       · exact .inl hfuel
@@ -4800,7 +4813,6 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
     (S : Scope registry D ctx₀ heads fresh order)
     (cons : ConstructionGaps registry D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry D lemmas ctx₀ φ)
-    (goal : GoalMoves registry D lemmas ctx₀)
     (asm : TraceMoves registry D lemmas ctx₀) (fuel : Nat)
     (seeded : List (ReusableLemma registry)) (raise : String) (builtinCriteria : Bool)
     (noun : String) (probablyFalse : List String) :
@@ -4826,7 +4838,7 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
       exact .inr (.inl ⟨w, d, text, hw, ha, rfl⟩)
   | failure msg =>
       refine .inr (.inr ?_)
-      rcases synthPlanE_never_stuck S cons hlem eval goal asm fuel with
+      rcases synthPlanE_never_stuck S cons hlem eval asm fuel with
         ⟨p, hp⟩ | ⟨ls, hls, hne, hall⟩
       · -- a plan the search finds is converted and encoded: the answer is a plan
         obtain ⟨d, hd⟩ := synthPlanE_leafPlanData S hp
@@ -5002,7 +5014,6 @@ theorem certify_never_stuck {registry : GRuleRegistry Sig}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (S : LemmaScope registry D φ lemmas heads fresh order) (hL : ∀ L ∈ lemmas, L.Holds)
     (cons : ConstructionGaps registry D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
-    (goal : GoalMoves registry D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
     (asm : TraceMoves registry D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
     (fuel : Nat) (raise : String) (builtinCriteria : Bool) (noun : String)
     (probablyFalse : List String) :
@@ -5019,7 +5030,7 @@ theorem certify_never_stuck {registry : GRuleRegistry Sig}
         certifyData registry D lemmas fuel (Seed.certifySeed φ lemmas) raise
           (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .failure msg) :=
   certifyData_never_stuck S.scope cons (LemmasHold.of_reused hL _)
-    (EvaluatorGap.of_certifySeed S.closed S.negationDecided) goal asm fuel lemmas
+    (EvaluatorGap.of_certifySeed S.closed S.negationDecided) asm fuel lemmas
     raise builtinCriteria noun probablyFalse
 
 end Tamalean.Core.Refutation.Search
