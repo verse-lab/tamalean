@@ -23,7 +23,9 @@ What a theory has to supply beyond `NormalizerCert`:
   the strong one (`x ⊕ 0 = x` at `x := ~n`), so `GTheory.ofRTheory` sets
   `freshSafe := false`;
 * `gated` — which heads keep their shape, and which are argument-wise, under `norm top`,
-  so the checker's clash test is sound (`ClashGated.lean`);
+  so the checker's clash test is sound (`ClashGated.lean`); and optionally `towerHead`, the
+  symbols of the theory whose towers over an atom stay in the tower (`TowerTop`), which the clash
+  test reads too;
 * `subtermNormal` — a subterm of a normal form is a normal form, which every theory proves
   from its constructor's `TopCanon` (`Normalization.isNormalized_of_subterm`), and which the
   destructor and ground layers keep.
@@ -70,6 +72,14 @@ structure RTheory (TSig : GTermSignature) where
   shapeSafe : TSig.FunSym → Bool
   /-- the gates are sound for `norm top` -/
   gated : GTermPattern.GatedShape (norm top) isOpaque shapeSafe
+  /-- symbols of the theory whose towers over an atom normalize into the tower over that atom
+  (Diffie–Hellman's `exp`), which the clash test separates from other heads
+  (`GTermPattern.towerApart`) -/
+  towerHead : TSig.FunSym → Bool := fun _ => false
+  towerHead_sound :
+      ∀ f, towerHead f = true → isOpaque f = false ∧ GTermPattern.TowerTop top f := by
+    intro f h
+    simp at h
   /-- whether the alien-head law is known: a symbol of the theory yields an opaque-headed
   result only by exposing a subterm of an argument -/
   alienHead : Bool := false

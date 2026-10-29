@@ -549,6 +549,16 @@ theorem destrTop_variants {V : SymbolVariants TSig} (h : V ∈ R.variants) :
     List.all_eq_true]
   exact ⟨hmono _ hsym, fun c hc' p hp => patInTheory_mono hmono p (hpats c hc' p hp)⟩
 
+omit hc in
+/-- **The layer keeps the tower heads**: a tower head is a symbol of the theory, so it has no
+destructor rule, and the combined constructor is `R`'s there. -/
+theorem destrTop_towerHead (f : TSig.FunSym) (h : R.towerHead f = true) :
+    destrOpaque R D f = false ∧ GTermPattern.TowerTop (destrTop R D) f := by
+  obtain ⟨hop, ht⟩ := R.towerHead_sound f h
+  refine ⟨by simp [destrOpaque, hop], fun a ha w e => ?_⟩
+  simp only [destrTop, ruleFor_of_inTheory R D hd hop]
+  exact ht a ha w e
+
 /-- **The combined rewrite theory**: `R`'s AC part, `R`'s rules together with the destructor
 equations, and the combined constructor — certified. -/
 def _root_.Tamalean.Core.RTheory.withDestructors : RTheory TSig where
@@ -568,6 +578,8 @@ def _root_.Tamalean.Core.RTheory.withDestructors : RTheory TSig where
   isOpaque := destrOpaque R D
   shapeSafe := destrShapeSafe R D
   gated := destrTop_gated R D hc hd
+  towerHead := R.towerHead
+  towerHead_sound := destrTop_towerHead R D hd
   alienHead := true
   alienHead_sound := fun _ => destrTop_opaque_occurs R D hc hd
   variants := R.variants

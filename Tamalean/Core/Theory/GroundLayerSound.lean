@@ -619,6 +619,16 @@ theorem groundTop_variants {V : SymbolVariants TSig} (h : V ∈ B.variants) :
     List.all_eq_true]
   exact ⟨hmono _ hsym, fun c hc' p hp => patInTheory_mono hmono p (hpats c hc' p hp)⟩
 
+omit hB in
+/-- **The layer keeps the tower heads**: a tower head is a symbol of `B`'s theory, so it has no
+ground rule, and the combined constructor is `B`'s there. -/
+theorem groundTop_towerHead (f : TSig.FunSym) (h : B.towerHead f = true) :
+    groundOpaque B G f = false ∧ GTermPattern.TowerTop (groundTop B G) f := by
+  obtain ⟨hop, ht⟩ := B.towerHead_sound f h
+  refine ⟨by simp [groundOpaque, hop], fun a ha w e => ?_⟩
+  simp only [groundTop, ruleFor_of_not_opaque B G hG hop]
+  exact ht a ha w e
+
 /-- **The combined rewrite theory**: `B`'s AC part, `B`'s rules together with the ground
 equations, and the combined constructor — certified. -/
 def _root_.Tamalean.Core.RTheory.withGround : RTheory TSig where
@@ -638,6 +648,8 @@ def _root_.Tamalean.Core.RTheory.withGround : RTheory TSig where
   isOpaque := groundOpaque B G
   shapeSafe := groundShapeSafe B G
   gated := groundTop_gated B G hB hG
+  towerHead := B.towerHead
+  towerHead_sound := groundTop_towerHead B G hG
   variants := B.variants
   variants_sound := fun _ h => groundTop_variants B G hB hG h
   groups := B.groups

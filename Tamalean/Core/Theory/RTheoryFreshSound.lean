@@ -53,8 +53,8 @@ def ofRTheoryFresh (R : RTheory Sig.toGTermSignature)
   normFunc_congr := R.rNorm_func_congr
   normFact_eq := fun _ => rfl
   normAction_eq := fun _ => rfl
-  clashTerm := GTermPattern.clashGated R.rNorm R.isOpaque R.shapeSafe
-  clashTerm_sound := GTermPattern.clashGated_sound R.gated
+  clashTerm := GTermPattern.clashGated R.rNorm R.isOpaque R.shapeSafe R.towerHead
+  clashTerm_sound := GTermPattern.clashGated_sound R.gated R.rNorm_towerLaw
   freshSubstStable := R.rNorm_freshSubstStable
   atomsFixed := R.rNorm_atomsFixed
   subtermNormal := R.subtermNormal
