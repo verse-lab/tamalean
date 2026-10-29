@@ -110,7 +110,7 @@ theorem chainsAtKD_keeps (registry : GRuleRegistry Sig) [RegistryEvidence regist
     subst hc
     simp only [Constraint.chain.injEq] at he
     obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-    obtain ⟨⟨lr, θ, hn, hr⟩, m, w, hm, hmw⟩ := hf
+    obtain ⟨⟨lr, θ, hn, hr, -⟩, m, w, hm, hmw⟩ := hf
     exact ⟨⟨_, hn, ChainStartRule.concludesKDAt hr θ⟩, m, hctx (mem_nodesAt (List.mem_of_mem_head? hm)),
       kdPremiseAt_of_premise? hmw⟩
   case imported e n u leaf =>

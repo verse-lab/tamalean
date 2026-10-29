@@ -90,7 +90,7 @@ theorem nodesOfRegistry_keeps (registry : GRuleRegistry Sig) [RegistryEvidence r
   case recorded lr u off d base =>
     rintro _ _ _ hf _ _ _ c hc s n rfl
     rcases Piece.node_mem_recorded registry hc with ⟨-, rfl⟩ | h
-    · rcases hf.2.2.2 with ⟨rfl, -⟩ | ⟨hlr, -⟩
+    · rcases hf.2.2.2.1 with ⟨rfl, -⟩ | ⟨hlr, -⟩
       · exact ha.irecv
       · exact hlr
     · exact h.rule_mem ha

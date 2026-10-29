@@ -2340,12 +2340,11 @@ Limitations:
     (`provenanceMoves`): an edge into a premise that carries the variable (an
     output, a persistent fact, an `Fr` or a `KD`); a received message has its
     sending step, with its `KU` logged, from the moment its node is added. Where
-    those
-    moves are done and the leaf still orders no `KU` of the variable before a
-    step that concludes its `KD`, the leaf is stuck there (deconstruction
-    before construction; stuck). No model of the scope is known to reach such
-    a leaf; a rule that binds a variable of an output in no premise, which the
-    scope excludes, does;
+    those moves are done, a leaf of the scope has a cycle of orderings, which
+    the closer closes (`VariableWalk.cyclicOrder_of_kdOfVariable`, §6.1). A
+    rule that binds a variable of an output in no premise, which the scope
+    excludes, leaves the leaf stuck there (deconstruction before
+    construction; stuck);
   - an equation between two applications of a symbol at which the theory does
     not normalize argument-wise (Diffie–Hellman's exponentiation, xor) that
     neither the open comparison nor a split on fresh names settles, nor the
@@ -2616,7 +2615,7 @@ solved check rests on: the check does not test what it gives. It is the central
 list of the invariants the search maintains: one structure with one documented
 field per invariant (`Invariant`, `Core/Search/Invariants.lean`), filled in one
 place (`Reached.invariant`), whose readers take its fields. The table below has
-one row per field, and `Test/Search/Completeness.lean` pins their number, 17,
+one row per field, and `Test/Search/Completeness.lean` pins their number, 19,
 so that the list and the structure cannot drift apart. Every field is proved by
 induction over `Reached`, from the scope. All but three rest on a framework: every
 case of every reduction is described once as pieces in front of its context,
@@ -2626,7 +2625,7 @@ obligation per kind of piece that writes a kind of constraint it constrains
 (its category), and every other piece keeps it for free
 (`Core/Search/Invariant/Pieces.lean`); the substitution of a definition and the
 rewriting of a term, which rewrite the whole context, have one obligation each,
-free for an invariant that reads only the context's graph. These fourteen run as
+free for an invariant that reads only the context's graph. These sixteen run as
 one conjunction, in one run of the generic theorem (`Reached.invariantOn`): the
 shape tests first, since a rewriting keeps the values of edges and actions, and
 what the invariants of formulas read, only in a context that passes them. Two
@@ -2653,6 +2652,8 @@ into the using context.
 | `noNormalForm` | no normal-form condition | normal forms | a case of the table; both rewrites | no table of variants and no group (`ModelScope.theory`) |
 | `chainStarts` | every chain starts at a node of `irecv` or of a deconstruction rule | chains | a chain, a case of the table | |
 | `chainsAtKD` | every chain runs between positions of its nodes that carry `KD` | chains | a chain, a case of the table | |
+| `followed` | every node whose rule logs no action has an edge or a chain from its slot: the checker adds such a step for a premise, with the edge into it, or as the start of a chain | nodes | a step and a recorded step (which say what their case adds with them), a `coerce` (it logs an action), a case of the table | |
+| `startsRecorded` | the step every chain starts at has its conclusion there recorded next to its node, as a fact every solution of the equations makes one with the conclusion, which the merges and the ordering moves read | chains | a chain (which records its start's conclusions in its case), a case of the table; both rewrites | the shape tests, for a rewriting |
 | `guardedUniversals` | every universal is guarded by actions other than `KU` and `Fresh`, or states that no step lies between two slots | formulas | a part, an opened existential, an instance, a case of the table; both rewrites | the seed (`SeedScope.guarded`); the shape tests, for a rewriting |
 | `decidedFormulas` | every formula is one the witness evaluator decides, or states that no step lies between two slots | formulas | the same | the seed and the table's goals (`SeedScope.guardedExistentials`, `SeedScope.decidedUniversals`, `TableScope.decided`); the shape tests, for a rewriting |
 | `noAdjacency` | no formula says that no step lies between two slots (`∀#k. ¬(#a < #k) ∨ ¬(#k < #b)`, `adjEdges`), so that the trace read off a leaf keeps every such statement of the leaf, whatever its order | formulas | none of its own: the run proves the formulas decided without such statements, which gives this field with `decidedFormulas` | what `decidedFormulas` rests on: the witness evaluator decides no such statement, so the seed and the table's goals have none |
@@ -2776,11 +2777,13 @@ A chain of a solved leaf has ended or was unfolded (`chainUnfolded_of_solved`):
 the check reads a chain that starts at a message variable as a `KD` of one, where
 the criteria order deconstruction before construction, and as open otherwise.
 So it holds where the edges do (`BuiltFromSolved.holdsB_chain`); what Tamarin
-reads as a chain waiting at a variable is the gap `kdOfVariable` below.
+reads as a chain waiting at a variable is a `KD` of a message variable, which
+no open leaf of the scope fails the check with once the moves that record where
+the variable comes from are done (below).
 
 An open leaf that fails the solved check, by the group of its failure
-(`GoalMoves`, `NormalFormMoves`, `TraceMoves`; the failures on equations and
-sorts and on the constraint graph have no gap left): a move answers it, a closer of the search
+(`GoalMoves`, `TraceMoves`; the failures on equations and sorts, on the
+constraint graph and on the normal forms of the criteria have no gap left): a move answers it, a closer of the search
 closes it, or no open leaf fails so ("never"). A reducible instance of a normal-form condition
 is proved never to occur in the scope (`leafFailure_ne_reducible`: no
 normal-form condition without a table of variants and a group, `Invariant.noNormalForm`), and
@@ -2851,7 +2854,28 @@ a premise that carries the variable, and the sending of a received message that
 carries it),
 and the checker accepts each such move with progress
 (`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`,
-`Tamalean/Core/Search/ProvenanceMoves.lean`). A sort
+`Tamalean/Core/Search/ProvenanceMoves.lean`). Where these moves are done, the
+leaf has a cycle of orderings, which `cyclicOrder` closes
+(`VariableWalk.cyclicOrder_of_kdOfVariable`,
+`Tamalean/Core/Search/VariableWalk.lean`): from a step that carries the
+variable, a walk back along the leaf's orderings, which have no cycle, reaches
+the variable's `KU` before the step. The rules bind the variable in a premise
+or sort it (`GRuleRegistry.Grounded`, which fresh names ask of the model), and
+the check reads a sorted variable as constrained; a premise the check reads by
+its edge has its edge, a `KD` premise its edge or its chain (the moves are
+done), which ends in an edge or starts at a `KD` of another such variable, and
+a `KU` premise its logging before the step (`Invariant.kuPremisesLogged`). A
+logged `KU` of a term with the variable is the variable's own, or logged by a
+step of its class, or settled: concluded by a step, whose logging the merges
+put in the class, or split, its arguments logged before it, or merged into an
+older logging. Where a step records a conclusion `KD` of the variable, the
+start of a chain among them (`Invariant.startsRecorded`), no ordering move is
+pending, so the conclusion comes before that logging: a cycle. Where the `KD`
+is in a state, the premise of a step, the step reads the `KD` of a variable: a
+`coerce`, whose `KU` of it the merges put in the class of the earlier logging,
+or a step without actions (the requirements of deconstruction before
+construction), from which an edge or a chain leads on (`Invariant.followed`),
+to a later such step or to a chain that waits at the variable. A sort
 condition the leaf does not meet is closed by `sortConflict` or `sortedClash`
 (`leafCloses_of_sort`): it is one the leaf records, a side condition of a step's
 instance included, since every node's are (`sort_of_firstFailure`, from
@@ -2925,7 +2949,6 @@ excludes (`Tamalean/Test/Search/ReadOffGaps.lean`).
 | Hypothesis | The gap |
 |---|---|
 | `foreignAction` | a move for a `KU` or a `K` observed at a slot without a rule whose class has a step, or at a class without a node where another observed action differs from it (`ForeignUnanswered`): the search takes the origin of such a `KU` where a source applies to it (`originMove?`), and not where the leaf has that `KU` after the slot already. The checker accepts the origin by the rules there too, but with it in the search's last tier `certify` loses the attack on `known_late` (`Test/Search/ReportedTraces.lean`): the leaf the attack is built from today is closed, and the leaf of the other case fails the check on two loggings of one `KU`, which the search does not merge where the criteria do not. Every other such action is proved to have a move, its origin, which the search's last tier proposes at a slot with a node (`actionMoves`) |
-| `kdOfVariable` | a move for a `KD` of a free message variable that the leaf orders after no `KU` of it (`KUBeforeKD`), in a state, as a recorded conclusion or at the start of a chain, where the check reads it by position (a chain that starts at a message variable, Tamarin's forbidden chain, which no solved system has), at a leaf where the moves that record where such a variable comes from are done (`provenanceMoves` proposes none): every output, persistent fact, `Fr` or `KD` premise that carries the variable has an edge or a chain into it (a received message has its sending step, with its `KU` logged, as a node). Where such a move is pending, the search takes it, and the checker accepts it with progress (`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`); where the leaf orders a `KU` of the variable before a step that concludes the `KD`, the leaf is closed (`leafCloses_of_kuBeforeKD`). Left is the proof that a leaf where the moves are done orders such a `KU`: a walk back along its orderings, through the variables of the rules, which the scope's groundedness binds in premises (`GRuleRegistry.Grounded`), to a received message. A rule that binds a variable of an output in no premise, `[] --> [!St(x)]`, makes the search stop at such a leaf, and the scope excludes it (`Test/Search/ProvenanceMoves.lean`) |
 | `blocked` | that the trace read off a leaf whose constraints pass the check is one, or a move at the leaf: it replays, generates each fresh name once, meets the criteria, and keeps the leaf's statements that no step lies between two slots (`SolvedForm.traceFailure`, the check's last condition). The construction reads the trace off the graph and cannot fail (`SolvedForm.laidTrace`), and the check decides the trace. What is left is the proof that the trace read off a solved leaf passes: that every premise has its edge's source, or for a `KU` a step of the class of the `KU` that exploitation put before it, and every linear conclusion one consumer; that the leaf's `fr` steps take one name each and the attacker's own names and the dummies are new; and that the leaf's merges and orderings, with the construction's faithful names, give the criteria.  The statements that no step lies between two slots, which the depth-first order does not keep, need no proof: a leaf of the scope has none (`Invariant.noAdjacency`). The `KU` logging a premise reads is there: every `KU` premise of a node has a `KU` logged at a slot ordered before the node (`Invariant.kuPremisesLogged`). It fails on two models outside the scope, which asks for Tamarin's intruder (`Tamalean/Test/Search/ReadOffGaps.lean`): a registry with an attacker rule that concludes a `KU` it does not log fails `kuLoggedB` (`ModelScope.kuLogged`), so the search, whose evidence is the checks, logs no `KU` premise before its node, and the trace read off a leaf has no step that derives the `KU` of a public name a sending step takes, although the attack exists; and a registry without `pub` (`ModelScope.nameRules`) has the `KU` of a public name called trivial, which no rule derives, at a leaf no trace realizes. Before, a construction assembled the trace message by message and backtracked over the orders of the classes, up to 970 000 attempts on one leaf of the corpus, and the field asked that some order give every class a time point |
 
 The never-stuck statement takes none more, nor does the statement on what

@@ -24,6 +24,7 @@ import Tamalean.Core.Search.CertifyData
 import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Search.AttackerMoves
 import Tamalean.Core.Search.ProvenanceMoves
+import Tamalean.Core.Search.VariableWalk
 import Tamalean.Core.Search.OpeningMoves
 import Tamalean.Core.Search.SeedSound
 import Tamalean.Core.Search.GuardedSeed
@@ -124,8 +125,8 @@ are a table's entries, the plan checker is the checker with the table
 **The gaps.**  No statement is proved outright.  Each is proved from hypotheses, one for each gap
 between what the code does and what the statement needs, collected in structures by what they are
 about: the construction (`ConstructionGaps`), and the moves, one structure for each group of failures
-of the check that has a gap left (`GoalMoves`, `NormalFormMoves`, `TraceMoves`; the failures
-on equations and sorts and on the constraint graph have none).  The
+of the check that has a gap left (`GoalMoves`, `TraceMoves`; the failures on equations and
+sorts, on the constraint graph and on the normal forms of the criteria have none).  The
 statements from a seed take the witness evaluator's step from the seed to the lemma as a hypothesis
 too (`EvaluatorGap`), which the statement about the lemma does not need; and every statement takes
 the precondition that the seeded lemmas hold on every valid trace (`LemmasHold`).  Each field's docstring starts with `TODO (completeness gap):`
@@ -223,11 +224,17 @@ accepts every move they propose, with progress (`EagerMoves.lean`; a split under
 pattern needs that the definitions leave it alone, `resolveN_ctxDefs_resolveN`, from
 `Resolution.lean`); and so has a pending ordering, which the search proposes under the pattern
 the checker reads as it means it (`hasMove_of_unordered`, `OrderMoves.lean`).  That a `KD` of a
-message variable concluded after a `KU` of it, as the leaf orders them, is closed: the ordering of
-the conclusion before the logging closes a cycle (`leafCloses_of_kuBeforeKD`, Tamarin's forbidden
-chain); and that, where a move that records where such a variable comes from is pending, the
-search has a move: its last tier proposes the move, and the checker accepts it with progress
-(`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`, `ProvenanceMoves.lean`).  That a sort
+message variable has a move or is closed: where a move that records where such a variable comes
+from is pending, its last tier proposes the move, and the checker accepts it with progress
+(`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`, `ProvenanceMoves.lean`); where these moves are
+done, the leaf has a cycle of orderings, which the leaf test closes
+(`VariableWalk.cyclicOrder_of_kdOfVariable`, `VariableWalk.lean`).  A walk back from a step that
+carries the variable, along the leaf's edges, chains and loggings, reaches the variable's `KU`
+before the step: the rules bind the variable in a premise (`GRuleRegistry.Grounded`), the premise
+has its edge, its chain or its logging, and a logged `KU` of a term with the variable is split,
+merged or built by a step.  The ordering of a recorded conclusion `KD` of the variable before
+that logging (Tamarin's forbidden chain), or the merge of two loggings of its `KU`, closes the
+cycle.  That a sort
 condition the leaf does not meet is closed (`leafCloses_of_sort`): it is one
 the leaf records, since every node's side conditions are (`sort_of_firstFailure`), and the
 search's closers judge its term after the same definitions (`not_sortUndecided`).  That a fresh
@@ -2648,39 +2655,6 @@ theorem not_sortUndecided {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       rw [hargwise f (by simpa using hco.1)] at hu
       cases hu
 
-/-- **A step the check keeps for its class is a step of its view.** -/
-theorem View.mem_steps_of_mem_distinctSteps {v : View Sig}
-    {e : TimeMetaId × GLawfulProtocolRule Sig × SolvedForm.Node Sig} (he : e ∈ v.distinctSteps) :
-    ∃ r, (r, e.2.1, e.1, e.2.2) ∈ v.steps := by
-  have key : ∀ (l : List (Nat × GLawfulProtocolRule Sig × TimeMetaId × SolvedForm.Node Sig))
-      (acc : List (Nat × TimeMetaId × GLawfulProtocolRule Sig × SolvedForm.Node Sig)),
-      (∀ x ∈ l, x ∈ v.steps) → (∀ y ∈ acc, (y.1, y.2.2.1, y.2.1, y.2.2.2) ∈ v.steps) →
-      ∀ y ∈ l.foldl (fun (acc : List (Nat × TimeMetaId × GLawfulProtocolRule Sig ×
-          SolvedForm.Node Sig)) x =>
-        match x with
-        | (r, R, s, n) => if acc.any (·.1 == r) then acc else acc ++ [(r, s, R, n)]) acc,
-        (y.1, y.2.2.1, y.2.1, y.2.2.2) ∈ v.steps := by
-    intro l
-    induction l with
-    | nil => exact fun _ _ h => h
-    | cons x l ih =>
-        intro acc hl hacc
-        rw [List.foldl_cons]
-        refine ih _ (fun x' hx' => hl x' (List.mem_cons_of_mem _ hx')) ?_
-        obtain ⟨r, R, s, n⟩ := x
-        dsimp only
-        split
-        · exact hacc
-        · intro y hy
-          rcases List.mem_append.mp hy with hy | hy
-          · exact hacc y hy
-          · rw [List.mem_singleton] at hy
-            subst hy
-            exact hl _ List.mem_cons_self
-  unfold View.distinctSteps at he
-  obtain ⟨y, hy, rfl⟩ := List.mem_map.mp he
-  exact ⟨y.1, key _ [] (fun _ h => h) nofun y hy⟩
-
 /-- **A sort failure is a condition the leaf records and does not meet**, at a leaf whose
 certificate has no instance of its own and whose nodes have their side conditions recorded: a
 side condition of a step's instance is then a condition of the leaf, which the condition on
@@ -4464,51 +4438,6 @@ structure GoalMoves (registry : GRuleRegistry Sig)
     leafFailure registry D lemmas l = .ok (some (.goal (.action (.foreignAction A s)))) →
     ForeignUnanswered l.ctx A s → HasMove registry D l
 
-/-- **The gaps on the normal forms of the criteria** (`SolvedForm.NormalFormFailure`), for the
-search from `ctx₀` with the seeded lemmas `lemmas`. -/
-structure NormalFormMoves (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **a `KD` of a message variable nothing constrains has a move, at a
-  leaf that orders no `KU` of the variable before a step that concludes the `KD`, where the moves
-  that record where such variables come from are done** (`KUBeforeKD`, `provenanceMoves`).  The
-  check reads such a `KD` in a state, as a recorded conclusion, and at the start of every chain,
-  by position: a chain that starts at a message variable is Tamarin's forbidden chain, which a
-  solved system does not have, so the realization of a solved leaf's chains needs nothing more
-  (`chainUnfolded_of_solved`).  Two cases are proved.
-  * Where the leaf orders a `KU` of the variable, logged at another slot, before a step that it
-    records concluding the `KD` (`conclusionAt`), or with it, the leaf is closed
-    (`leafCloses_of_kuBeforeKD`).  No ordering move is pending, so the conclusion is ordered before
-    every logging of the `KU` (`kdBeforeKuMoves`), which closes a cycle (`cyclicOrder`).  This is Tamarin's forbidden chain
-    from a message variable (`hasForbiddenChain`).
-  * Where a move that records where a variable of such a `KD` comes from is pending, the search
-    takes it (`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`).  The search's last tier proposes
-    the solution of a premise of a step that carries the variable, where no edge and no chain ends
-    at the premise (an output, a persistent protocol fact, an `Fr` or a `KD`)
-    (`provenanceMoves`).  The checker accepts each move with progress
-    (`accept_of_provenanceMoves`).  A received message has its sending step, with its `KU`
-    logged, from the moment its node is added (`withExploit`).
-  What is left is a leaf where these moves are done.  There, every premise of a step that carries
-  such a variable has an edge or a chain into it, or is a linear protocol fact, which the check
-  reads by edges, or a `KU`.  The claim is that such a leaf orders a `KU` of a variable of these goals before a step that
-  concludes its `KD`, so that the leaf test closes it.  The argument walks back from such a step
-  along the leaf's orderings, which have no cycle at an open leaf.  The scope's rules bind every
-  variable of a conclusion in a premise, or sort it (`GRuleRegistry.Grounded`, which the
-  fresh-names criterion asks of the model), so a premise of each step on the way carries the
-  variable.  Its edge or its chain leads back to an earlier step that carries the variable, or that
-  concludes the `KD` of another such variable, until the walk reaches a received message.  The eager
-  moves then log the variable's `KU` before the message's sending: the ordering's loggings for the
-  variable itself, the splits for a pair, and the merges for a message that a step builds.  The
-  proof is not written.  Along the walk it needs that the facts at the two ends of an edge are one
-  after the definitions, and how each rule of the attacker concludes a `KU`.  No model of the scope is known where it fails: the search finds a plan for echoes that receive a
-  pair, that store what they receive in a persistent fact, or that bind the variable by an `Fr`
-  (`Tamalean/Test/Search/ProvenanceMoves.lean`).  A rule that binds a variable of an output in no
-  premise, `[] --> [!St(x)]`, makes the search stop at such a leaf, and the scope excludes such a
-  rule.  Discharged by the proof of the walk. -/
-  kdOfVariable : ∀ l t s, OpenReachable registry D ctx₀ l →
-    leafFailure registry D lemmas l = .ok (some (.normalForm (.kdOfVariable t s))) →
-    ¬KUBeforeKD registry (readCtx l.ctx) t → provenanceMoves registry D l.ctx = [] →
-    HasMove registry D l
-
 /-- **The gap on the trace read off a leaf's graph**, for the search from `ctx₀` with the seeded
 lemmas `lemmas`. -/
 structure TraceMoves (registry : GRuleRegistry Sig)
@@ -4558,9 +4487,10 @@ normal-form condition (`leafFailure_ne_reducible`); an undecided negated orderin
 (`acceptedMoves_ne_nil_of_notBefore`), and so have an action at a slot without a step, by the
 rules or by the source table (`acceptedMoves_ne_nil_of_actionWithoutStep`), a pending eager
 split (`hasMove_of_unsplit`), a pending merge (`hasMove_of_unmerged`), and a pending
-ordering (`hasMove_of_unordered`); a `KD` of a message variable that the leaf concludes after a
-`KU` of it is closed (`leafCloses_of_kuBeforeKD`), and one where a move that records where the
-variable comes from is pending has that move (`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`);
+ordering (`hasMove_of_unordered`); a `KD` of a message variable where a move that records where
+the variable comes from is pending has that move (`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`),
+and one where these moves are done is closed: the walk back from a step that carries the variable
+to its `KU` closes a cycle of orderings (`VariableWalk.cyclicOrder_of_kdOfVariable`);
 a sort condition the leaf does not meet is
 closed (`leafCloses_of_sort`); and a fresh name nodes of two classes take has a move, where the
 search restates every consumption of it (`hasMove_of_freshTwice`), which it does where it
@@ -4617,7 +4547,6 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (S : Scope registry D ctx₀ heads fresh order)
     (goal : GoalMoves registry D lemmas ctx₀)
-    (nf : NormalFormMoves registry D lemmas ctx₀)
     (asm : TraceMoves registry D lemmas ctx₀)
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
     (hopen : searchCloses registry D l.next l.ctx = false) {f : SolvedForm.Failure Sig}
@@ -4775,13 +4704,19 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           exact hasMove_of_unordered S.criteria.kuUnique
             (orderFailure_of_firstFailure hff)
       | kdOfVariable t s =>
-          by_cases hk : KUBeforeKD registry (readCtx l.ctx) t
-          · exact closed (leafCloses_of_kuBeforeKD hf hk)
+          by_cases hp : provenanceMoves registry D l.ctx = []
+          · -- the moves that record where the variable comes from are done: the walk back from
+            -- its `KD` to its `KU` closes a cycle of orderings
+            obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
+            have hcyc := VariableWalk.cyclicOrder_of_kdOfVariable S.model.theory.1
+              S.model.argwise (fresh.get S.criteria.freshNames.1).grounded
+              (fun _ h => (order.get S.criteria.kdBeforeKu.1).ruleOk h)
+              (GRuleRegistry.kuLogged_of_B S.model.kuLogged) S.criteria.kuUnique
+              S.criteria.unions ho.invariant (certificate_nodes hc) hff hp
+            exact closed (by unfold leafCloses; simp [hcyc])
           · -- a move that records where a variable comes from, where one is pending
-            by_cases hp : provenanceMoves registry D l.ctx = []
-            · exact nf.kdOfVariable l t s ho hf hk hp
-            · exact acceptedMoves_ne_nil_of_provenanceMoves_ne_nil S.model.graphTableOf hl.bounds
-                (leafCloses_eq_false hopen) hp
+            exact acceptedMoves_ne_nil_of_provenanceMoves_ne_nil S.model.graphTableOf hl.bounds
+              (leafCloses_eq_false hopen) hp
   | trace why => exact asm.blocked l why ho hf
 
 /-! ## Where the search ends -/
@@ -4819,7 +4754,6 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
     (cons : ConstructionGaps registry D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry D lemmas ctx₀ φ)
     (goal : GoalMoves registry D lemmas ctx₀)
-    (nf : NormalFormMoves registry D lemmas ctx₀)
     (asm : TraceMoves registry D lemmas ctx₀) (fuel : Nat) :
     (∃ p, synthPlanE registry D fuel ctx₀ = .ok p) ∨
       ∃ ls, synthPlanE registry D fuel ctx₀ = .error ls ∧ ls ≠ [] ∧
@@ -4838,7 +4772,7 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
             cases f with
             | some f =>
                 exact absurd hnone
-                  (hreach.move_of_unsolved S goal nf asm hopen hf)
+                  (hreach.move_of_unsolved S goal asm hopen hf)
             | none =>
                 exact hreach.attack_of_solved S cons hlem eval hopen hf
       · exact .inl hfuel
@@ -4916,7 +4850,6 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
     (cons : ConstructionGaps registry D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry D lemmas ctx₀ φ)
     (goal : GoalMoves registry D lemmas ctx₀)
-    (nf : NormalFormMoves registry D lemmas ctx₀)
     (asm : TraceMoves registry D lemmas ctx₀) (fuel : Nat)
     (seeded : List (ReusableLemma registry)) (raise : String) (builtinCriteria : Bool)
     (noun : String) (probablyFalse : List String) :
@@ -4942,7 +4875,7 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
       exact .inr (.inl ⟨w, d, text, hw, ha, rfl⟩)
   | failure msg =>
       refine .inr (.inr ?_)
-      rcases synthPlanE_never_stuck S cons hlem eval goal nf asm fuel with
+      rcases synthPlanE_never_stuck S cons hlem eval goal asm fuel with
         ⟨p, hp⟩ | ⟨ls, hls, hne, hall⟩
       · -- a plan the search finds is converted and encoded: the answer is a plan
         obtain ⟨d, hd⟩ := synthPlanE_leafPlanData S hp
@@ -5119,7 +5052,6 @@ theorem certify_never_stuck {registry : GRuleRegistry Sig}
     (S : LemmaScope registry D φ lemmas heads fresh order) (hL : ∀ L ∈ lemmas, L.Holds)
     (cons : ConstructionGaps registry D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
     (goal : GoalMoves registry D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
-    (nf : NormalFormMoves registry D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
     (asm : TraceMoves registry D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
     (fuel : Nat) (raise : String) (builtinCriteria : Bool) (noun : String)
     (probablyFalse : List String) :
@@ -5136,7 +5068,7 @@ theorem certify_never_stuck {registry : GRuleRegistry Sig}
         certifyData registry D lemmas fuel (Seed.certifySeed φ lemmas) raise
           (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .failure msg) :=
   certifyData_never_stuck S.scope cons (LemmasHold.of_reused hL _)
-    (EvaluatorGap.of_certifySeed S.closed S.negationDecided) goal nf asm fuel lemmas
+    (EvaluatorGap.of_certifySeed S.closed S.negationDecided) goal asm fuel lemmas
     raise builtinCriteria noun probablyFalse
 
 end Tamalean.Core.Refutation.Search

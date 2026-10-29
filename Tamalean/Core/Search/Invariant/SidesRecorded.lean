@@ -294,7 +294,7 @@ theorem sidesRecorded_keeps (registry : GRuleRegistry Sig) [RegistryEvidence reg
   case recorded lr u off d base =>
     rintro _ _ _ hf _ _ hp c hc s n rfl
     rcases Piece.node_mem_recorded registry hc with ⟨-, rfl⟩ | h
-    · rcases hf.2.2.2 with ⟨rfl, -⟩ | ⟨-, hdec, -⟩
+    · rcases hf.2.2.2.1 with ⟨rfl, -⟩ | ⟨-, hdec, -⟩
       · exact nodeSidesIn_of_nil rfl
       · exact nodeSidesIn_of_nil (sideConditions_of_isDeconstruction hdec)
     · exact h.sides hp

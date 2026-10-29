@@ -1353,11 +1353,11 @@ theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
         · exact unionPatternParts_passes u w hwp t ht
       exact passes_cons.mpr ⟨htp, passes_cons.mpr ⟨rfl, passes_nil⟩⟩
   | step lr u off p base =>
-      obtain ⟨hlr, hg⟩ := hf
+      obtain ⟨hlr, hg, -⟩ := hf
       have hlp := hrules lr hlr
       exact withExploit_passes registry (unifiedRuleBody_passes hlp (hg.passes hctx hlp) off p) base
   | recorded lr u off d base =>
-      obtain ⟨-, -, -, h⟩ := hf
+      obtain ⟨-, -, -, h, -⟩ := hf
       have hu : lr.rule.passes P = true ∧ UnifiedPasses P u := by
         rcases h with ⟨rfl, rfl⟩ | ⟨hlr, -, s, k, t, l, a, kd, carrier, -, ha, hkd, hu⟩
         · exact ⟨irecv_passes, .nil⟩

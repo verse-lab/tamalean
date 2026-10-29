@@ -60,6 +60,7 @@ import Tamalean.Core.Search.Resolution
 import Tamalean.Core.Search.EagerMoves
 import Tamalean.Core.Search.OrderMoves
 import Tamalean.Core.Search.ProvenanceMoves
+import Tamalean.Core.Search.VariableWalk
 import Tamalean.Core.Search.FreshMoves
 import Tamalean.Core.Search.EquationMoves
 import Tamalean.Core.Search.SearchInstances
@@ -84,6 +85,8 @@ import Tamalean.Core.Search.Invariant.DecidedFormulas
 import Tamalean.Core.Search.Invariant.SeedRealized
 import Tamalean.Core.Search.Invariant.ChainStarts
 import Tamalean.Core.Search.Invariant.ChainsAtKD
+import Tamalean.Core.Search.Invariant.Followed
+import Tamalean.Core.Search.Invariant.StartsRecorded
 import Tamalean.Core.Search.Invariant.BindersOccur
 import Tamalean.Core.Search.Invariant.NoFactInState
 import Tamalean.Core.Search.Invariant.LooseTied

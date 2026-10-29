@@ -14,10 +14,9 @@ every premise position of a node is one of the first node at its slot
 step with the step that receives it (`withExploit`).
 
 Where the leaf has a `KD` of a message variable that nothing constrains and the moves are done, it
-records where the variable comes from as far as the edges and the chains go.  That
-such a leaf orders a `KU` of the variable before a step that concludes its `KD`, which closes it
-(`leafCloses_of_kuBeforeKD`), is the field `NormalFormMoves.kdOfVariable` of
-`Completeness.lean`.
+records where the variable comes from as far as the edges and the chains go, and it has a cycle of
+orderings, which the leaf test closes: the walk back from a step that carries the variable to its
+`KU` (`VariableWalk.cyclicOrder_of_kdOfVariable`).
 -/
 
 namespace Tamalean.Core.Refutation.Search

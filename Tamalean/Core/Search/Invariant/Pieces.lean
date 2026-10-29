@@ -363,7 +363,10 @@ inductive EdgeFrom (registry : GRuleRegistry Sig) (ctx C : Ctx Sig) :
       EdgeFrom registry ctx C s k d kd
 
 /-- **What the checker read a piece's data off**, in the context `ctx` with the supply `next` and
-the source table `table`, as a piece of the case `C`. -/
+the source table `table`, as a piece of the case `C`.  Of the three pieces that add the step a
+case is for, it also says what the case adds with it: a step of a rule without actions comes with
+the edge from it (`solvePremise`), a recorded step with the chain from its conclusion, and a chain
+with its start's conclusions recorded (`stepRecord`). -/
 def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (table : List (SourceEntry Sig)) (next : Supply) (ctx C : Ctx Sig) : Piece Sig → Prop
   | .part φ ψ => Constraint.formula φ ∈ ctx ∧ PartOf ψ φ
@@ -382,7 +385,8 @@ def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
       (Constraint.eqTerm src dst ∈ ctx ∨ Constraint.eqTerm dst src ∈ ctx)
   | .logged t p j => next.slot ≤ p.val ∧ ∃ w, KULoggedAt registry ctx w j ∧
       ((∃ f as, w = .func f as ∧ t ∈ as) ∨ ∃ u, t ∈ unionPatternParts u w)
-  | .step lr u off p base => lr ∈ registry.rules ∧ StepGoal registry next ctx lr u off p base
+  | .step lr u off p base => lr ∈ registry.rules ∧ StepGoal registry next ctx lr u off p base ∧
+      (lr.rule.actions = [] → ∃ k t l, Constraint.edge p k t l ∈ C)
   | .recorded lr u off d base => d = ⟨next.slot⟩ ∧ base = next.slot + 1 ∧ off = next.term ∧
       (lr = AttackerRules.irecv Sig ∧ u = ([], []) ∨
         lr ∈ registry.rules ∧ lr.rule.isDeconstruction = true ∧
@@ -391,12 +395,14 @@ def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
             ((nodesAt ctx s).head?).bind (·.conclusion? k) = some (.KD a) ∧
             lr.rule.premises[kd]? = some (GFactPattern.KD carrier) ∧
             unifyTerm registry.theory (sortedParams lr) carrier
-              (afterDefs registry.theory ctx a) ([], []) = some u)
+              (afterDefs registry.theory ctx a) ([], []) = some u) ∧
+      ∃ t l, Constraint.chain d 0 t l ∈ C
   | .coerce t j => KULoggedAt registry ctx t j
   | .edge s k t l => EdgeFrom registry ctx C s k t l
   | .chain d t l =>
       (∃ lr θ, Constraint.node d (Node.ofSubst lr θ) ∈ C ∧
-        (lr = AttackerRules.irecv Sig ∨ lr.rule.isDeconstruction = true)) ∧
+        (lr = AttackerRules.irecv Sig ∨ lr.rule.isDeconstruction = true) ∧
+        ∀ F ∈ (Node.ofSubst lr θ).conclusions, Constraint.conclusionAt F d ∈ C) ∧
       ∃ n w, (nodesAt ctx t).head? = some n ∧ n.premise? l = some (GFactPattern.KD w)
   | .copy c₀ c => c₀ ∈ ctx.expand ∧
       ((∃ a b, copyWith a b c₀ = some c) ∨ ∃ A, copyAssigned A c₀ = some c)

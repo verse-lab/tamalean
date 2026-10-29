@@ -1599,10 +1599,6 @@ lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/
 
 /-- info: (1, 1) -/
 #guard_msgs in
-#eval markedFields ``NormalFormMoves
-
-/-- info: (1, 1) -/
-#guard_msgs in
 #eval markedFields ``TraceMoves
 
 /-! ## The central list of invariants -/
@@ -1614,7 +1610,7 @@ def documentedFields (n : Name) : MetaM (Nat × Nat) := do
   let documented ← fields.filterM fun f => return (← findDocString? env (n ++ f)).isSome
   return (fields.size, documented.size)
 
-/-- info: (17, 17) -/
+/-- info: (19, 19) -/
 #guard_msgs in
 #eval documentedFields ``Invariant
 
