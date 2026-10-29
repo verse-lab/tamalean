@@ -5,6 +5,7 @@ import Tamalean.Core.Search.SteplessSupplied
 import Tamalean.Core.Search.LaidFresh
 import Tamalean.Core.Search.LaidKD
 import Tamalean.Core.Search.LaidRules
+import Tamalean.Core.Search.LaidCriteria
 import Tamalean.Core.Search.LayoutSound
 import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.LooseOfStep
@@ -180,7 +181,12 @@ unfoldings, under every provider assignment that names the providers of the leaf
 (`EdgesProvided`).  That the providers the construction reads off a solved leaf are such a
 provider assignment (`BuiltFromSolved.edgeProviders`, from `SolvedForm.SolvedLaid.providers` and
 `SolvedForm.SolvedLaid.edgesProvided`, in `LaidReplay.lean`), where the criteria include the
-built-in ones and no union elements.  That the realization check
+built-in ones and no union elements.  That at a leaf that fails only the check's last condition
+the trace meets pairing, fresh names, the `KU` merge and the second half of deconstruction before
+construction (`OpenReachable.nonRedundantB_of_trace`, from `SolvedForm.SolvedLaid.nonRedundantB_of`,
+in `LaidCriteria.lean`): two steps of one value are two patterns of the leaf one after the
+definitions, through the construction's faithful names, which the leaf's merges, its orderings or
+the forbidden patterns of pairing and of fresh names rule out.  That the realization check
 finds a formula of a leaf the search reaches true where it holds (`BuiltFromSolved.formulas`):
 every formula of a context the checker reaches from a seed of the scope is one the witness
 evaluator decides, or a statement that no step lies between two slots
@@ -424,6 +430,8 @@ theorem conditions_of_firstFailure_trace {registry : GRuleRegistry Sig}
       pairingFailure registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = none ∧
       mergeFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx))
         (readCtx ctx) (Resolved.of registry (readCtx ctx)) = none ∧
+      orderFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx))
+        (readCtx ctx) (Resolved.of registry (readCtx ctx)) = none ∧
       openGoals registry D lemmas ctx cert next = [] := by
   unfold firstFailure at h
   dsimp only at h
@@ -455,7 +463,7 @@ theorem conditions_of_firstFailure_trace {registry : GRuleRegistry Sig}
   obtain ⟨hp, hn⟩ := firstOf_cons_eq_none.mp hn
   obtain ⟨hm, hn⟩ := firstOf_cons_eq_none.mp hn
   obtain ⟨ho, -⟩ := firstOf_cons_eq_none.mp hn
-  refine ⟨he, hc, hi, hs, ha, hx, hp, hm, ?_⟩
+  refine ⟨he, hc, hi, hs, ha, hx, hp, hm, ho, ?_⟩
   simp only [classFailure, layoutFailure, supplyFailure, actionFailure, explainedFailure,
     formulaFailure, pairingFailure, mergeFailure, orderFailure] at hc hl hs ha hx hf hp hm ho
   simp only [openGoals, eq_nil_of_head?_map_eq_none' hc, eq_nil_of_head?_map_eq_none' hl,
@@ -1950,6 +1958,17 @@ theorem mergePairs_nil_of_mergeFailure {registry : GRuleRegistry Sig} {D : Crite
   simp only [hku, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff,
     readCtx_readCtx] at hmm
   exact hmm.1
+
+/-- **The orderings of deconstruction before construction are done where the check's condition
+on them holds**, for criteria that order deconstruction first. -/
+theorem kdBeforeKuMoves_nil_of_orderFailure {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig}
+    (hen : D.kdBeforeKu = true) (h : orderFailure registry D v ctx r = none) :
+    kdBeforeKuMoves registry D ctx r = [] := by
+  rw [orderFailure_eq] at h
+  simp only [hen, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
+  exact List.head?_eq_none_iff.mp
+    (Option.map_eq_none_iff.mp (orElse_eq_none_left (Option.map_eq_none_iff.mp h)))
 
 /-- **The eager splits are done where the check's condition on them holds.** -/
 theorem eagerSplitMoves_nil_of_pairingFailure {registry : GRuleRegistry Sig}
@@ -4637,6 +4656,41 @@ theorem resolved_of_eager {registry : GRuleRegistry Sig}
         (by rw [hopen]; simp)
   exact ⟨side p (.inl rfl), side q (.inr rfl)⟩
 
+/-- **A leaf that fails only the check's last condition is laid**, on a model and a seed of the scope
+over any criteria: it passes the conditions the realization lemmas read
+(`SolvedForm.conditions_of_firstFailure_trace`), the closers leave it open, and the laid steps are
+of rules of the registry (`SolvedForm.SolvedPre.rules_of`). -/
+theorem OpenReachable.solvedLaid_of_trace {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+    (S : AnyCriteriaScope registry D ctx₀) {l : OpenLeaf Sig}
+    (ho : OpenReachable registry D ctx₀ l) {cert : Certificate Sig}
+    (hc : certificate registry l = .ok cert) {why : String}
+    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.trace why)) :
+    SolvedLaid registry l.ctx cert := by
+  have M := S.model
+  have hinv := ho.invariant
+  have hT := M.theory.1
+  obtain ⟨he, hcl, hi, -, hact, hexpl, -, hmerge, -, -⟩ := conditions_of_firstFailure_trace hff
+  have hmerges := mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge
+  have hpre : SolvedPre registry l.ctx cert :=
+    { nodes := certificate_nodes hc
+      structural := hT
+      shape := hinv.shape
+      noEquationFailure := he
+      noClassFailure := hcl
+      looseOfStep := looseOfStep_of_looseTied hT hinv.shape he hinv.looseTied
+      noActionFailure := hact
+      acyclic := ho.cyclicOrder_eq_false
+      noSlotEqClash := ho.slotEqClash_eq_false }
+  exact
+    { toSolvedPre := hpre
+      rules := hpre.rules_of (AttackerRulesIn.of_attackerRulesB M.attacker) M.nameRules
+        (openNamesFaithful_of_unprimedNamesB M.names hinv.shape.expand.unprimedNamesB)
+        hinv.actionsUnified hmerges (GRuleRegistry.kuLogged_of_B M.kuLogged)
+        hinv.nodesOfRegistry hinv.sidesRecorded.sidesRecorded
+        (GRuleRegistry.frFromFresh_of_B M.frFromFresh)
+        (GRuleRegistry.frOnlyFromFr_of_B M.frOnlyFromFr) hi hexpl }
+
 /-- **At a leaf that fails only the check's last condition, the trace read off its graph fails only
 in the criteria**: it replays, generates each fresh name once, and keeps the leaf's statements that
 no step lies between two slots, on a model and a seed of the scope over any criteria.
@@ -4659,7 +4713,7 @@ theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
   have M := S.model
   have hinv := ho.invariant
   have hT := M.theory.1
-  obtain ⟨he, hcl, hi, hsup, hact, hexpl, hpair, hmerge, hg⟩ :=
+  obtain ⟨-, -, hi, hsup, -, hexpl, hpair, hmerge, -, hg⟩ :=
     conditions_of_firstFailure_trace hff
   obtain ⟨hunsup, hshared, hfg⟩ := supplies_of_supplyFailure hsup
   have hsplits := eagerSplitMoves_nil_of_pairingFailure hpair
@@ -4674,20 +4728,7 @@ theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
   have hu := hinv.edgesUnified
   have hsides := hinv.sidesRecorded.sidesRecorded
   -- the realization lemmas apply: the laid steps are of rules of the registry
-  have hpre : SolvedPre registry l.ctx cert :=
-    { nodes := certificate_nodes hc
-      structural := hT
-      shape := hinv.shape
-      noEquationFailure := he
-      noClassFailure := hcl
-      looseOfStep := looseOfStep_of_looseTied hT hinv.shape he hinv.looseTied
-      noActionFailure := hact
-      acyclic := ho.cyclicOrder_eq_false
-      noSlotEqClash := ho.slotEqClash_eq_false }
-  have h : SolvedLaid registry l.ctx cert :=
-    { toSolvedPre := hpre
-      rules := hpre.rules_of (AttackerRulesIn.of_attackerRulesB M.attacker) M.nameRules hfaith
-        hinv.actionsUnified hmerges hkl hinv.nodesOfRegistry hsides hfF hfrfr hi hexpl }
+  have h := ho.solvedLaid_of_trace S hc hff
   -- the trace replays, and generates each fresh name once
   have hKD := h.kdSupplied hu (fun _ _ _ _ hcc => chainUnfolded_of_openGoals hg hcc) hexpl
   have hSL := h.steplessSupplied hfaith hinv.actionsUnified hu hmerges hunsup hfrfr hkl hkc
@@ -4704,35 +4745,74 @@ theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
     simp only [htr', Option.isNone_some, Bool.false_eq_true, ↓reduceIte, hfr, Bool.not_true,
       hnr, hinv.noAdjacency, List.find?_nil, Option.map_none, reduceCtorEq] at htr
 
+/-- **At a leaf that fails only the check's last condition, the trace read off its graph meets the
+built-in criteria where it meets the part the leaf does not give** (`SolvedForm.RecordedKD`: the
+`KD` merge, and no `KD` after a `KU` of its term), on a model and a seed of the scope: pairing,
+fresh names, the `KU` merge and the rest of deconstruction before construction hold
+(`SolvedForm.SolvedLaid.nonRedundantB_of`).  The leaf's merges and orderings are done (the check's
+conditions on them), its chains have ended or were unfolded, its steps without actions are followed
+(`Invariant.followed`), it records no step loosely (`Invariant.noRule`), the forbidden patterns of
+pairing and of fresh names leave it open, and the model's rules pass the requirements of
+deconstruction before construction. -/
+theorem OpenReachable.nonRedundantB_of_trace {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)}
+    (S : Scope registry D ctx₀ heads fresh order) {l : OpenLeaf Sig}
+    (ho : OpenReachable registry D ctx₀ l) {cert : Certificate Sig}
+    (hc : certificate registry l = .ok cert) {why : String}
+    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.trace why))
+    (hrest : RecordedKD registry (laidTrace registry l.ctx cert)) :
+    nonRedundantB registry D (laidTrace registry l.ctx cert) = true := by
+  have M := S.model
+  have hinv := ho.invariant
+  obtain ⟨-, -, -, -, -, -, -, hmerge, hord, hg⟩ := conditions_of_firstFailure_trace hff
+  have hpat : patternCloses D l.ctx = false := by
+    have := ho.isOpen
+    unfold searchCloses at this
+    simp only [Bool.or_eq_false_iff] at this
+    exact this.1.2
+  exact (ho.solvedLaid_of_trace S.toAnyCriteriaScope hc hff).nonRedundantB_of
+    (openNamesFaithful_of_unprimedNamesB M.names hinv.shape.expand.unprimedNamesB)
+    hinv.actionsUnified (mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge)
+    hinv.edgesUnified hinv.followed (fun _ _ _ _ hcc => chainUnfolded_of_openGoals hg hcc)
+    (fun _ h => (order.get S.criteria.kdBeforeKu.1).ruleOk h)
+    (GRuleRegistry.kuLogged_of_B M.kuLogged) M.actionsAlone hinv.noRule M.argwise
+    S.criteria.transparent S.criteria.illegalCoerce S.criteria.kdFresh hpat
+    S.criteria.kdBeforeKu.2 (kdBeforeKuMoves_nil_of_orderFailure S.criteria.kdBeforeKu.2 hord)
+    hrest
+
 /-- **The gap on the trace read off a leaf's graph**, for the search from `ctx₀` with the seeded
 lemmas `lemmas`. -/
 structure TraceMoves (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **on a leaf whose constraints pass the check, the trace read off
-  its graph meets the criteria, or the leaf has a move** (`Witness.nonRedundantB`, the criteria's
-  part of the check's last condition, `SolvedForm.traceFailure`).  The construction reads the
-  trace off the leaf's graph (`SolvedForm.laidTrace`), as Meier's thesis (Theorem 5) and Schmidt's
-  (Theorem 3.36) read a trace off a solved constraint system: every class of slots is one step at
-  a position of its own, a class with a node its node's step, a class without one that observes a
-  `KU` the attacker's derivation of it (`pub`, `gen_fresh` after an `fr` in front, the
-  construction rule of an application), a class with neither a dummy `fr` of a name of its own,
-  in the depth-first order of the leaf's orderings (`SolvedForm.layoutOrder`).  There is no search
-  and no failure: whether the trace is one is decided.  The rest of the check's last condition is
-  proved (`OpenReachable.nonRedundantB_eq_false`): at a leaf that fails only that condition the
-  laid steps are of rules of the registry (`SolvedForm.SolvedPre.rules_of`); the trace replays,
-  its providers read off the leaf being a provider assignment (`SolvedForm.SolvedLaid.replays_of`:
-  every premise with an edge has its edge's source, every `KD` premise of a node an edge,
-  `SolvedForm.SolvedLaid.kdSupplied`, the premises of a class without a node the `fr` in front or
-  the steps that log the arguments the criteria's split logs,
-  `SolvedForm.SolvedLaid.steplessSupplied`, and every linear conclusion one consumer); it
-  generates each fresh name once (`SolvedForm.SolvedLaid.freshUnique`); and the leaf has no
-  statement that no step lies between two slots (`Invariant.noAdjacency`).  What is left is that
-  the trace meets the criteria: the leaf's merges and orderings are done, and the construction's
-  names are faithful.  Discharged by that proof, which removes the field. -/
+  /-- TODO (completeness gap): **on a leaf that fails only the check's last condition, the trace
+  read off its graph derives each `KD` once, and concludes no `KD` after a step concluding the `KU`
+  of its term, or the leaf has a move** (`SolvedForm.RecordedKD`: the `KD` merge and the first half
+  of deconstruction before construction, two of the built-in criteria that the check's last
+  condition decides on the trace, `Witness.nonRedundantB`, `SolvedForm.traceFailure`).  The
+  construction reads the trace off the leaf's graph (`SolvedForm.laidTrace`), as Meier's thesis
+  (Theorem 5) and Schmidt's (Theorem 3.36) read a trace off a solved constraint system.  The rest of
+  the check's last condition is proved: the trace replays, generates each fresh name once, and
+  keeps the leaf's statements that no step lies between two slots
+  (`OpenReachable.nonRedundantB_eq_false`); and it meets pairing, fresh names, the `KU` merge and
+  the second half of deconstruction before construction (`OpenReachable.nonRedundantB_of_trace`),
+  through the construction's faithful names, the leaf's merges and orderings being done.  What is
+  left reads the `KD` conclusions of the steps, and the leaf's merges and orderings read only those
+  it records (`conclusionAt`, in `mergeMoves` and `kdBeforeKuMoves`): it records the conclusion of
+  an attacker's step where the step starts a chain or is a step of one (`Node.recordedConclusions`,
+  `Invariant.startsRecorded`).  Where the registry's evidence says that only `irecv` and
+  deconstructions conclude `KD` (`RegistryEvidence.kdFromOutputs`), the checker solves a `KD`
+  premise by a chain, so every step that concludes a `KD` records it; otherwise `solvePremise`
+  adds the providing step with an edge and no record, and the scope asks that evidence neither of
+  the model's search (`ModelScope`) nor of a source table's plans (`TableScope.checked`).  No model
+  of the scope is known where it fails.  Discharged by an invariant that every node concluding a
+  `KD` records it, under that evidence, which the scope would then ask for; or by merges and
+  orderings that read the nodes' conclusions. -/
   blocked : ∀ l why, OpenReachable registry D ctx₀ l →
     leafFailure registry D lemmas l = .ok (some (.trace why)) →
       (∀ cert, certificate registry l = .ok cert →
-        nonRedundantB registry D (laidTrace registry l.ctx cert) = true) ∨ HasMove registry D l
+        RecordedKD registry (laidTrace registry l.ctx cert)) ∨ HasMove registry D l
 
 /-- **Progress.**  At a leaf the search reaches from `ctx₀` and leaves open, that fails the
 solved check, `acceptedMoves` offers a move, which the search takes: the search is never stuck
@@ -4982,7 +5062,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       · exfalso
         obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
         have hnr := ho.nonRedundantB_eq_false S.toAnyCriteriaScope hc hff
-        rw [hcrit cert hc] at hnr
+        rw [ho.nonRedundantB_of_trace S hc hff (hcrit cert hc)] at hnr
         cases hnr
       · exact hmove
 
