@@ -806,6 +806,28 @@ info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.kdSupplied' depends on axi
 #print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.kdSupplied
 
 /--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedPre.rules_of' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedPre.rules_of
+
+/--
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.edgeProviders' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.Search.BuiltFromSolved.edgeProviders
+
+/--
+info: 'Tamalean.Core.Refutation.Search.OpenReachable.nonRedundantB_eq_false' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.Search.OpenReachable.nonRedundantB_eq_false
+
+/--
 info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.steplessSupplied' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
