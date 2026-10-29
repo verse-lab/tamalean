@@ -3,6 +3,7 @@ import Tamalean.Core.Search.RealizationSound
 import Tamalean.Core.Search.LaidReplay
 import Tamalean.Core.Search.SteplessSupplied
 import Tamalean.Core.Search.LaidFresh
+import Tamalean.Core.Search.LaidKD
 import Tamalean.Core.Search.LayoutSound
 import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.LooseOfStep
@@ -4422,11 +4423,14 @@ structure TraceMoves (registry : GRuleRegistry Sig)
   premises of a class without a node the `fr` in front or the steps that log the arguments the
   criteria's split logs, and every linear conclusion one consumer.  That it generates each fresh
   name once is proved (`SolvedForm.SolvedLaid.freshUnique`: the leaf's `fr` steps take one name
-  each, and the attacker's own names and the dummies are new).  What is left is that the check
-  gives that `KD` premise an earlier step (`SolvedForm.KDSupplied`: it reads a `KD` premise
-  without an edge or a chain as settled by any step that concludes it, unordered), and that the
-  trace meets the criteria (the leaf's merges and orderings are done, and the construction's
-  names are faithful).  The statements that no step lies between
+  each, and the attacker's own names and the dummies are new).  That `KD` premise has an earlier
+  step too (`SolvedForm.SolvedLaid.kdSupplied`): the check reads a `KD` premise as explained only
+  by an edge or a chain into it, and a chain into it ends in an edge into it where the leaf's
+  chains have ended or were unfolded (`SolvedForm.SolvedLaid.edge_of_chain`).  What is left is to
+  assemble these at a leaf that fails only the last condition (the realization lemmas take the
+  rule of every laid step from the replay, `SolvedForm.SolvedLaid.rules`), and that the trace
+  meets the criteria (the leaf's merges and orderings are done, and the construction's names are
+  faithful).  The statements that no step lies between
   two slots, which the depth-first order does not keep, need no proof: a leaf the statements are
   about has none (`Invariant.noAdjacency`).
   It fails on two models outside the scope, which asks for Tamarin's intruder
