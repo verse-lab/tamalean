@@ -2752,26 +2752,54 @@ saturation proposing nothing there, so the instance is not useful
 disjuncts are instances of the universal's body, or makes one of them true
 (`validIn`); at values at which a guard is false, its negation holds. The
 saturation reads such a match at every value of the binders at which the guards
-hold, where what is left of it holds (`SolvedForm.GuardsLeft`,
-`SolvedForm.matchRead_of_guardsLeft`, `Tamalean/Core/Search/GuardsMatch.lean`):
-two resolved patterns of the leaf with one value under the construction's
-faithful names are one
-(`SolvedForm.eq_of_eval_openNames`), and the syntactic matcher finds the
-bindings, through the action guards and then through the equation guards,
-whatever their order: it reads them in passes, each pass reading the guards one
-side of which has its binders bound, and the equation guards of a universal
-that `guardedOf` reads as guarded bind its binders in some order
-(`SolvedForm.mem_matchEqGuards_of_guardedOf`); an equation guard between two time
-points holds at slots of one class, which the checker refutes (`sameSlot`), since
-the layout gives two slots one time point exactly where they are one class
-(`SolvedForm.laidRealization_iv_eq_iff`).
+hold (`BuiltFromSolved.matchRead`, proved). The leaf observes each action
+guard's action at a slot of its binder's time point
+(`SolvedForm.SolvedBuilt.guardsObservedAt`,
+`Tamalean/Core/Search/GuardsObserved.lean`): a guard is no `KU` and no `Fresh`
+(`Invariant.guardedUniversals`), and every step of the trace that logs another
+action is the step of a class with a node, whose actions the leaf observes at
+the node's slot (`Invariant.actionsUnified`), since the steps in front and the
+dummy steps are `fr` steps, and the step of a class without a node logs the
+`KU` the class observes and nothing else (`ModelScope.actionsAlone`). Two
+resolved patterns of the leaf with one value under the construction's faithful
+names are one (`SolvedForm.eq_of_eval_openNames`), so the syntactic matcher
+finds the bindings, through the action guards and then through the equation
+guards, whatever their order: it reads them in passes, each pass reading the
+guards one side of which has its binders bound, and the equation guards of a
+universal that `guardedOf` reads as guarded bind its binders in some order
+(`SolvedForm.mem_matchEqGuards_of_guardedOf`). The checker reads the instance
+at the match (`SolvedForm.instanceRead_of_bindsAt`,
+`Tamalean/Core/Search/GuardsMatch.lean`): an action guard's instance is, after
+the definitions, the observation it was matched against, at the same slot,
+which refutes it; the two sides of an equation guard between two messages are
+one after the definitions; and an equation guard between two time points holds
+at slots of one class, which the checker refutes (`sameSlot`), since the layout
+gives two slots one time point exactly where they are one class
+(`SolvedForm.laidRealization_iv_eq_iff`). This was the gap `guardsMatched`.
+Before it was proved, the matcher's and the checker's readings failed on leaves
+of the scope, which the tests keep: `SolvedGuardOrder` in
+`Test/Search/SolvedFormulas.lean`, the true lemma `All a #i. A(a) @ #i ==> Ex x
+y z #j. B(x) @ #j & y = z & y = x & z = x` over `P: [ ] --[ A('d'), B('c')
+]-> [ ]`, while the matcher read the equation guards in one pass, in order;
+`SolvedUniversal` there, while the saturation did not match a guard after the
+definitions; `SolvedUniversalNames` there, `Pub: [ ] --[ Got($x), Cs('A', …,
+'Z', 'A1', 'P0') ]-> [ ]` with `All x #i. Got(x) @ #i ==> Ex #j. Got('P0') @
+#j`, while the construction gave the open public variable the name `P0`, which
+the rules mention (it now gives it `A'`); `SolvedEqChain` there, the true lemma
+`All #i. A() @ #i & (All #x. B() @ #x & #x = #i ==> F) ==> not (Ex #k #j. D()
+@ #k & C() @ #j & #k = #j & #j = #i)` over `R: [ ] --[ A(), B(), C(), D() ]->
+[ ]`, while the checker refuted a time equality only where the leaf had that
+equality; and `CaptureLater`, `CaptureInner` and `MinimalPSK` in
+`Test/Search/CaptureAvoiding.lean`, while the checker rejected an instance
+whose substitution would capture a variable (it now renames the binders apart,
+`NNFFormula.substApart`). `SolvedTwoSends` there, with two receipts of one
+message and a universal guarded by `K`, realizes its leaf.
 
 The trace built from a solved leaf (`ConstructionGaps`):
 
 | Hypothesis | The gap | Where it fails today |
 |---|---|---|
 | `edgeProviders` | the leaf's edges name the providers of a provider assignment of it, at their time points (under such an assignment the trace realizes the edges and the chains: proved, `BuiltFromSolved.holdsB_edge`, `BuiltFromSolved.holdsB_chain`, with the order of the time points, `BuiltFromSolved.edge_lt`, and the facts at the ends, `BuiltFromSolved.edge_facts`); the construction reads the providers off the graph (an edge's source, else the first earlier conclusion of the fact), which the realization check decides; what is left is that the replay consumes along the edges, a linear conclusion into one premise | no model known |
-| `guardsMatched` | what is left of the saturation's reading of a match of each guarded universal of the leaf at every value of its binders at which its guards hold on it (`SolvedForm.GuardsLeft`), where the construction's names are faithful (they are at every leaf the search reaches, `Invariant.shape`, `openNamesFaithful_of_unprimedNamesB`, proved) and the seeded lemmas hold on every valid trace (`LemmasHold`, which the field takes); that the saturation then reads a match is proved (`BuiltFromSolved.matchRead`, `SolvedForm.MatchRead`: two resolved patterns of the leaf with one value under the faithful names are one, and the syntactic matcher finds the bindings at the binders' values), and so is that the universal then holds (`SolvedBuilt.evalT_universal`; where the leaf has the instance's residual, or one of its disjuncts holds there, only as a seeded lemma, which the check reads as a formula of the leaf, it holds since the seeded lemmas hold), and that the statements that no step lies between two slots hold (`SolvedBuilt.noneBetween`), and that an equation guard between two time points holds at slots of one class, which the checker refutes (`sameSlot`): the layout gives two slots one time point exactly where they are one class (`SolvedForm.laidRealization_iv_eq_iff`). Left: every step of the trace with an action a guard matches is the step of a class with a node or one that observes its `K`, the steps the construction adds included, so that the leaf observes each guard's action at a slot of its binder's time point (`SolvedForm.GuardsObservedAt`); and the checker refutes the equation guards between two messages of the instance at the match (`SolvedForm.InstanceRead`). The checker gives every instance a residual: where a binder of the body would capture a variable of the match, it renames the binders apart first (`NNFFormula.substApart`) | no model in the scope known. (`SolvedGuardOrder` in `Test/Search/SolvedFormulas.lean`, the true lemma `All a #i. A(a) @ #i ==> Ex x y z #j. B(x) @ #j & y = z & y = x & z = x` over `P: [ ] --[ A('d'), B('c') ]-> [ ]`, failed while the matcher of the equation guards (`matchEqGuards`) read them in one pass, in order: the negation's universal has the equation `y = z` before the equations that bind its sides, the matcher returned no match there, and `certify` ended at a solved leaf whose built trace falsified the universal. The matcher now reads the equation guards in passes, and `certify` proves the lemma with the equations in either order. `SolvedUniversal` in `Test/Search/SolvedFormulas.lean` failed while the saturation did not match a guard after the definitions, and `SolvedUniversalNames` there, `Pub: [ ] --[ Got($x), Cs('A', …, 'Z', 'A1', 'P0') ]-> [ ]` with `All x #i. Got(x) @ #i ==> Ex #j. Got('P0') @ #j`, while the construction gave the open public variable the name `P0`, which the rules mention; the saturation now matches after the definitions, the construction gives the variable the name `A'`, and `certify` finds both attacks. `SolvedTwoSends` there, with two receipts of one message and a universal guarded by `K`, realizes its leaf: the search gives each `In` premise its own sending step. `SolvedEqChain` there, the true lemma `All #i. A() @ #i & (All #x. B() @ #x & #x = #i ==> F) ==> not (Ex #k #j. D() @ #k & C() @ #j & #k = #j & #j = #i)` over `R: [ ] --[ A(), B(), C(), D() ]-> [ ]`, failed while the checker refuted a time equality only where the leaf had that equality: with the fuel for three steps, `certify` ended at a solved leaf with `#3 = #4`, `#4 = #0` and the step of `R` at `#3`, whose instance of the universal kept the guard `¬(#0 = #3)`, and the built trace falsified the universal. The instance now closes the branch, and `certify 3` proves the lemma. `CaptureLater`, `CaptureInner` and `MinimalPSK` in `Test/Search/CaptureAvoiding.lean`, seeds of real lemmas with a free name renamed to the number of an inner binder, which the statements from a seed admit, failed while the checker rejected an instance whose substitution would capture a variable: the saturation skipped it, and the search missed the attack of the false `All #b. B('c') @ #b ==> Ex #j. B('c') @ #j & (All #k. C('c') @ #k ==> #k < #j)` over `PB: [ ] --[ B('c') ]-> [ ]` and `PC: [ ] --[ C('c') ]-> [ ]`, missed the proof of a true lemma, and on MinimalPSK accepted 8 solved leaves whose trace failed the witness check. The checker now renames the binders apart, and the search finds the attack, the proof and only real attacks) |
 
 A chain of a solved leaf has ended or was unfolded (`chainUnfolded_of_solved`):
 the check reads a chain that starts at a message variable as a `KD` of one, where
