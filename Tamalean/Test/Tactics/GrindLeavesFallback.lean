@@ -15,8 +15,8 @@ So here the Diffie–Hellman model of `Examples/DH` gets a lemma set that states
 `LeafTheory` instance of higher priority than the frontend's, with no `grind` attribute.  The
 search still sends the theory's leaves to Lean's context, where `grind` now has the translation
 lemmas alone.  Those do not identify `(g^x)^y` with `(g^y)^x` (`grind` sees `T.normTerm` as an
-uninterpreted function): of the plan of `ni_agreement_init`, the leaf `openContra` judges closed
-falls back to that closer, and `certify` proves the lemma.
+uninterpreted function): of the plan of `ni_agreement_init`, the two leaves `openContra` judges
+closed fall back to that closer, and `certify` proves the lemma.
 -/
 
 namespace Tamalean.Test.Tactics.GrindLeavesFallback
@@ -31,17 +31,17 @@ local instance (priority := high) noLemmaSet :
   attrs := []
 
 /--
-info: Tamalean.Examples.DH.Certified.niAgreementInit_base: 5 leaves; 5 in Lean's context, 4 closed; 1 by the fallback to its reflected closer: 2 (openContra)
-total: 5 leaves; 5 in Lean's context, 4 closed, 1 by the fallback; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
+info: Tamalean.Examples.DH.Certified.niAgreementInit_base: 8 leaves; 8 in Lean's context, 6 closed; 2 by the fallback to its reflected closer: 2 (openContra), 5 (openContra)
+total: 8 leaves; 8 in Lean's context, 6 closed, 2 by the fallback; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [Tamalean.Examples.DH.Certified.niAgreementInit_base]
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 19 nodes, 5 leaves (4 closed in Lean's context, 1 by a reflected closer as a fallback: openContra ×1), 0 eager splits, 1 merges, checked over non-redundant traces
+info: certify: plan of 23 nodes, 8 leaves (6 closed in Lean's context, 2 by a reflected closer as a fallback: openContra ×2), 0 eager splits, 1 merges, checked over non-redundant traces
 ---
-info: certify: census: solvePremise 6, solveAction 3, decomposeFormula 2, freshUnique 1, kuUnique 1, nodeEq 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solvePremise 7, solveAction 3, decomposeFormula 2, freshUnique 1, kuUnique 1, nodeEq 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- `ni_agreement_init` over the base model, by `certify`, with the lemma set that states

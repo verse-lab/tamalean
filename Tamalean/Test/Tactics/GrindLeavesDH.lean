@@ -29,9 +29,9 @@ namespace Tamalean.Test.Tactics.GrindLeavesDH
 open Tamalean.Examples.DH.Certified
 
 /--
-info: niAgreementInit_base: 5 leaves, all in Lean's context and closed
-forwardSecrecy_base: 8 leaves, all in Lean's context and closed
-total: 13 leaves; 13 in Lean's context, all closed; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
+info: niAgreementInit_base: 8 leaves, all in Lean's context and closed
+forwardSecrecy_base: 12 leaves, all in Lean's context and closed
+total: 20 leaves; 20 in Lean's context, all closed; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [niAgreementInit_base, forwardSecrecy_base]
