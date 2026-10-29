@@ -38,7 +38,9 @@ This file has
 * **the same on searches cut short** (`solved_sweep`): a search stopped at every fuel value
   leaves open the leaves of a search in progress.  On a lemma that holds, none of them is
   solved; on a false one, the solved ones are those with a trace, but for leaves of the two
-  searches above;
+  searches above, and for one leaf of a secrecy search cut at fuel 7 that has a trace and that
+  the check rejects: a `KD` premise of a step there has no edge or chain into it yet, and the
+  check asks for one, as Tamarin asks for its chain;
 * **a model of its own** (`Vault`), whose attacks need a decryption, a projection and a hash:
   the same tables, and an attack that needs a third chase of a fact of one shape on a path,
   which the search takes past `chaseBound`; a leaf in which one step takes a fresh name twice,
@@ -942,11 +944,13 @@ example :
 /--
 error:   fuel 0 to 2: 1 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 3 to 6: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 7: 4 open, 1 solved, 1 with a trace, 0 of them rejected
-  fuel 8: 5 open, 3 solved, 3 with a trace, 0 of them rejected
-  fuel 9: 5 open, 4 solved, 4 with a trace, 0 of them rejected
-  fuel 10 to 26: 5 open, 5 solved, 5 with a trace, 0 of them rejected
-in all: 110 open leaves, 93 solved, 93 with a trace, 0 of them rejected by the check
+  fuel 7: 4 open, 0 solved, 1 with a trace, 1 of them rejected
+  fuel 8: 5 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 9: 7 open, 3 solved, 3 with a trace, 0 of them rejected
+  fuel 10: 8 open, 5 solved, 5 with a trace, 0 of them rejected
+  fuel 11: 7 open, 5 solved, 5 with a trace, 0 of them rejected
+  fuel 12 to 26: 5 open, 5 solved, 5 with a trace, 0 of them rejected
+in all: 117 open leaves, 90 solved, 91 with a trace, 1 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
