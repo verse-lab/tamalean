@@ -1000,9 +1000,30 @@ theorem expGroup_law : (expGroup S).Law (norm (top S)) := by
   · simp only [SymbolGroup.mulT, SymbolGroup.unitT, expGroup, hm, ho]
     exact gmul_one_left_of_canon S (canon_norm S a)
 
+/-- **`exp` is a tower head**: over an atom `a`, `a^e` is `a` (where `e` is `one`) or `a^e`, and
+`(a^w)^e` is `a^w`, `a` or `a^(w*e)`, whatever `w` and `e`: never a signature, a pair or another
+name. -/
+theorem top_towerTop : GTermPattern.TowerTop (top S) S.exp := by
+  intro a ha w e
+  simp only [top_exp, DHMonoid.expTop, GTermPattern.InTower]
+  refine ⟨?_, ?_⟩
+  · split
+    · exact .inl rfl
+    · split
+      · rename_i h; subst h; cases ha
+      · cases a with
+        | func _ _ => cases ha
+        | _ => exact .inr ⟨e, rfl⟩
+  · by_cases he : e = .func S.one []
+    · simp only [he, ↓reduceIte]; exact .inr ⟨w, rfl⟩
+    · simp only [he, ↓reduceIte, GTerm.func.injEq, List.cons_ne_nil, and_false]
+      split
+      · exact .inl rfl
+      · exact .inr ⟨_, rfl⟩
+
 /-- **The DH group as a rewrite theory modulo AC.**  It records the variants of exponentiation
 (`RTheory.variants`, `expVariants`), with their law, and the group of exponents
-(`RTheory.groups`, `expGroup`), with its law. -/
+(`RTheory.groups`, `expGroup`), with its law, and its tower head `exp` (`top_towerTop`). -/
 def rtheory (S : Symbols TSig) : RTheory TSig where
   ac := AC.acSpec₁ S.mult
   rules := rules S
@@ -1015,6 +1036,10 @@ def rtheory (S : Symbols TSig) : RTheory TSig where
   isOpaque := opaqueGate S
   shapeSafe := shapeGate S
   gated := gatedShape S
+  towerHead f := decide (f = S.exp)
+  towerHead_sound f h := by
+    obtain rfl : f = S.exp := by simpa using h
+    exact ⟨by simp [opaqueGate], top_towerTop S⟩
   variants := [expVariants S]
   variants_sound _ h := by
     rw [List.mem_singleton] at h
