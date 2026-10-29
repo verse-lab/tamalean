@@ -89,8 +89,8 @@ Tamarin's counterpart:
    logged at a slot without a step, or for an `In` premise no step concludes) is concluded by a
    step of the leaf, or, for `KU`, trivial: a public name, a message variable that nothing constrains, or an
    application of a head the criteria split (a transparent constructor, a union) whose
-   arguments' `KU` stand so; a `KD` premise of a step into which the leaf has an edge or a chain
-   is explained by it.  Every chain between two positions (`Constraint.chain`) has ended (the
+   arguments' `KU` stand so; but a `KD` premise of a step has an edge or a chain into it, which
+   orders its provider before it (Tamarin: a `KD` premise is solved by a chain).  Every chain between two positions (`Constraint.chain`) has ended (the
    edge from its start to its end) or was unfolded (an edge from its start into a step, and the
    chain from that step); otherwise it is open (`openChainAt`), but for a chain that starts at a
    message variable after the definitions where the criteria order deconstruction before
@@ -409,8 +409,8 @@ def actionFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) 
 /-! ## Attacker facts -/
 
 /-- **Attacker facts.**  Tamarin: no open `KU` goal, and no open chain.  A `KD` premise of a step
-into which the leaf has an edge or a chain is explained by it; the chain condition is the
-chain's own (`attackerGoals`). -/
+is explained only by an edge or a chain into it; the chain condition is the chain's own
+(`attackerGoals`). -/
 def explainedFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (cert : Certificate Sig) : Option (Failure Sig) :=
   (attackerGoals registry D v ctx cert).head?.map Goal.failure

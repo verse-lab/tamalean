@@ -424,9 +424,13 @@ def standingGoal (F : GFactPattern Sig) (s : TimeMetaId) (need : Need) :
 
 /-- **The attacker facts that nothing explains, and the open chains**: first what the context
 places in a state, logs at a slot without a step, or records as a chain, in its order; then the
-premises of the steps, step by step, position by position.  A `KD` premise of a step into which
-the leaf has an edge or a chain is explained by it.  A fact stands as `recordedStanding` and
-`kuStanding` say, with the heads that the criteria split (`D`). -/
+premises of the steps, step by step, position by position.  A `KD` premise of a step is
+explained only by an edge or a chain into it, as in Tamarin, where a `KD` premise is solved by a
+chain: that a step of the leaf concludes the `KD` somewhere does not order that step before the
+premise.  So the `coerce` that deconstruction before construction puts at a logged `KU`
+(`coerceAtSlot`) leaves its premise a goal, which the search solves by its chain, and the merges
+identify the chain's last step with the step that concludes the `KD`.  Any other fact stands as
+`recordedStanding` and `kuStanding` say, with the heads that the criteria split (`D`). -/
 def attackerGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (cert : Certificate Sig) : List (Goal Sig) :=
   let split := fun (f : Sig.FunSym) (n : Nat) =>
@@ -453,9 +457,7 @@ def attackerGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : Vie
   v.distinctSteps.flatMap fun (s, R, n) =>
     (R.rule.premises.map (·.subst n.inst)).zipIdx.filterMap fun (F, l) => match F with
       | .KU t => standingGoal F s (.premise l) (ku t)
-      | .KD _ =>
-          if linked s l then none
-          else standingGoal F s (.premise l) (recordedStanding v ctx cert (v.resFact F))
+      | .KD _ => if linked s l then none else some (.unexplained F s (.premise l))
       | .In t =>
           if v.concluded (v.resFact F) then none else standingGoal (.KU t) s (.premise l) (ku t)
       | _ => none
