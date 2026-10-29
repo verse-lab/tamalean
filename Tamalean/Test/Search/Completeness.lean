@@ -800,6 +800,12 @@ info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.replays_of' depends on axi
 #print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.replays_of
 
 /--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.kdSupplied' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.kdSupplied
+
+/--
 info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.steplessSupplied' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
