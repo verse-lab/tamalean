@@ -38,6 +38,10 @@ seed of the scope (`Scope`), each proved from structures of hypotheses, one for 
   Tamarin, and the lemma's scope, refuse its lemma; and that the seed of a guarded lemma covers its
   slots, through a time equation of its antecedent too (`SlotsCovered`,
   `SlotsCovered.of_certifySeed`), which the statements no longer need;
+* that a false lemma of the scope, whose leaf observes a `KU` at a slot without a rule, of the
+  class of a step that does not log it, has a move there: the origin of the `KU`, which the
+  search's last tier proposes where the criteria merge two loggings of one `KU`, and whose cases
+  close;
 * how many gaps each structure has, and that every one is marked: its docstring starts with
   `TODO (completeness gap):`.  `LIMITATIONS.md` lists them (§6.1), with the same counts; a gap
   that is proved and removed changes the count here;
@@ -1615,6 +1619,114 @@ example : ¬SlotsCovered ([Constraint.observed (.ProtoAction .A []) ⟨0⟩,
 
 end NegSlot
 
+/-! ## A `KU` at a slot without a rule, whose class has a step
+
+A run starts with a fresh name, and a public name the attacker sends is accepted (the model of
+`known_late` in `Tamalean/Test/Search/ReportedTraces.lean`, here with the built-in criteria).  The
+lemma that the attacker knows an accepted name before any run starts is false, and it is in the
+scope: it mentions `KU` in its antecedent only, so its seed observes `KU(x) @ #j`.  The search
+splits its negation's `¬(#j < #i)`.  In the case `#j = #i`, once the two loggings of `KU(x)` are
+merged, the leaf observes the `KU` at slots without a rule, of the class of the `Start` step, which
+does not log it (`ActionFailure.foreignAction`).  The search's last tier proposes the origin of
+each there, since the built-in criteria merge two loggings of one `KU` (`actionMoves`,
+`knowledgeOrigin`), and every case of the origin closes.  Before, the search took no origin of
+such a `KU`, and stopped at that leaf without a move.  The leaf of the other case, `#i < #j`, is
+solved, and `certify` reports its trace. -/
+
+section KnownLate
+
+tamarin_theory KnownLate
+rule Start:
+  [ Fr(~n) ]
+  --[ Started(~n) ]->
+  [ ]
+rule Accept:
+  [ In($x) ]
+  --[ Accepted($x) ]->
+  [ ]
+end
+
+open KnownLate Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+  Tamalean.Core.Refutation.SolvedForm
+
+/-- The data `certify` runs with on the model: its criteria's, the four built-in ones. -/
+private abbrev knownD := (HasRedundancyCriteria.criteria (registry := registry)).checkerData
+
+/-- **The model is in the scope**, with the empty source table. -/
+theorem knownLateModelScope : ModelScope registry knownD where
+  theory := by decide +kernel
+  rules := by decide +kernel
+  attacker := by decide +kernel
+  inFromSend := by decide +kernel
+  frFromFresh := by decide +kernel
+  nameRules := by decide +kernel
+  kuLogged := by decide +kernel
+  kuConcluded := by decide +kernel
+  frOnlyFromFr := by decide +kernel
+  sides := by decide +kernel
+  argwise := fun f => by cases f <;> decide +kernel
+  graphTable := ⟨[], ⟨nofun, nofun, nofun, nofun⟩, GraphTable.nil rfl rfl⟩
+  tables := ⟨nofun, fun a => by cases a <;> decide +kernel⟩
+  names := by decide +kernel
+  actionsAlone := by decide +kernel
+
+/-- The attacker knows an accepted name before any run starts: false. -/
+private def knownFirst : TraceFormula protocolSig :=
+  tamarinFormula All n x #i #j #k. Started(n) @ #i & Accepted(x) @ #k & KU(x) @ #j ==> #j < #i
+
+/-- **The lemma is in the scope of the statement about a lemma** (`LemmaScope`), with no reused
+lemma. -/
+example : LemmaScope registry knownD knownFirst [] [registryPairingHead]
+    (some registryFreshNames) (some registryDeconstructionFirst) where
+  model := knownLateModelScope
+  criteria := CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
+  closed := by decide +kernel
+  seed := by decide +kernel
+  negationDecided := by decide +kernel
+  guarded := by decide +kernel
+
+/-- The search from the seed of `knownFirst` with `fuel`, and each of its open leaves: whether its
+path ran out of fuel, the condition of the solved check it fails first, whether that is a `KU`
+observed at a slot without a rule, and the tags of the moves the last tier proposes for its
+observed actions (`actionMoves`), with the criteria's data and with the same data without the
+merge of two loggings of one `KU`. -/
+private def knownLeaves (fuel : Nat) :
+    List (Bool × Option String × Bool × List String × List String) :=
+  match synthPlanE registry knownD fuel (Seed.seedOf knownFirst) with
+  | .ok _ => []
+  | .error ls => ls.map fun l =>
+      (l.fuelOut, (leafFailure registry knownD [] l).toOption.bind (·.map (·.condition)),
+        (match leafFailure registry knownD [] l with
+          | .ok (some (.goal (.action (.foreignAction (.KU _) s)))) => !hasRuleAt (readCtx l.ctx) s
+          | _ => false),
+        (actionMoves registry knownD l.ctx).map reductionTag,
+        (actionMoves registry { knownD with kuUnique := false } l.ctx).map reductionTag)
+
+-- with the fuel for three steps, the search stops at the leaf of the case `#j = #i`, which fails
+-- the check with a `KU` at a slot without a rule: the last tier proposes the origins of the two
+-- loggings, with the criteria's merge, and none without it
+#guard knownLeaves 3 == [(true, some "observed actions", true, ["solveAction", "solveAction"], []),
+  (false, none, false, [], [])]
+-- with more, the search closes that case: the one open leaf left is solved
+#guard knownLeaves 40 == [(false, none, false, [], [])]
+
+/--
+error: certify: the lemma is false over non-redundant traces: the search found an attack, and the
+kernel checked that it is a trace of the model that violates the lemma's formula and passes the
+model's redundancy criteria, the built-in ones, which `Witness.nonRedundantB` decides
+attack trace (5 steps; ~n is a fresh name, $c a public name):
+  0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  1. Start: [Fr(~0)] --[Started(~0)]-> []
+  2. pub: [] --[KU($A')]-> [KU($A')]
+  3. isend: [KU($A')] --[K($A')]-> [In($A')]
+  4. Accept: [In($A')] --[Accepted($A')]-> []
+-/
+#guard_msgs in
+example : ModuloTheory.HoldsNonRedundant registry knownFirst := by
+  certify
+
+end KnownLate
+
 /-! ## The gaps -/
 
 /-- The fields of the structure `n`, and how many of them are marked as a gap: their docstring
@@ -1636,10 +1748,6 @@ lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/
 /-- info: (1, 0) -/
 #guard_msgs in
 #eval markedFields ``EvaluatorGap
-
-/-- info: (1, 1) -/
-#guard_msgs in
-#eval markedFields ``GoalMoves
 
 /-- info: (1, 1) -/
 #guard_msgs in

@@ -56,20 +56,37 @@ def supplyMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
     | .unsupplied _ s l => some (.solvePremise s l)
     | _ => none
 
+/-- **The search's last tier takes the origin of the action `A` at a slot without a rule**
+(`actionMoves`): `A` is a `KU` or a `K`, and the criteria's data `D` merge two loggings of one
+`KU` (`CriteriaData.kuUnique`). -/
+def knowledgeOrigin (D : CriteriaData Sig) : GActionPattern Sig → Bool
+  | .KU _ | .K _ => D.kuUnique
+  | _ => false
+
 /-- **The moves for the observed actions at a step that no instance of the step's class logs**,
-one for each such goal of the reader (`SolvedForm.actionGoals`) at a slot with a rule: its origin
-there (`solveAction`), whose cases equate it with an action of the slot's node.  The earlier tiers
-propose the origin of such an action (`stepActionMoves`), except where an attacker's rule at its
-slot could log it; the search's last tier proposes these moves last.  (A `KU` or a `K` at a slot
-without a rule gets its origin from `originMove?`, as Tamarin solves it, through the reachable
-`KU`.)  The reader reads no certificate for these goals but the instances of the context's
-nodes. -/
-def actionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+one for each such goal of the reader (`SolvedForm.actionGoals`): its origin (`solveAction`).  At
+a slot with a rule, the origin's cases equate the action with one of the slot's node.  The
+earlier tiers propose the origin of such an action (`stepActionMoves`), except where an
+attacker's rule at its slot could log it; the search's last tier proposes these moves last.
+
+At a slot without a rule, a `KU` or a `K` gets its origin here too, where the criteria's data
+`D` merge two loggings of one `KU` (`CriteriaData.kuUnique`, which the built-in criteria have):
+the cases of the rules that log it, or of the entry of the source table that applies, each with
+a step at the slot.  The earlier tiers take the origin of such a `KU` only where a source applies
+to it (`originMove?`), as Tamarin does.  Where the criteria do not merge, the search does not
+propose it, and keeps the attacks it finds: on `known_late` (`Test/Search/ReportedTraces.lean`),
+whose criteria are not the built-in ones, the origin would close the case whose leaf the attack
+is built from, and the attack would come from the leaf of the other case, which logs one `KU`
+twice with no merge, a longer trace that derives the name twice.  The reader reads no
+certificate for these goals but the instances of the context's nodes. -/
+def actionMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+    List (Reduction Sig) :=
   let rc := readCtx ctx
   (SolvedForm.actionGoals registry
       (SolvedForm.View.of registry rc (({} : SolvedForm.Certificate Sig).withNodes ctx)) rc).filterMap
     fun g => match g with
-      | .foreignAction A s => if hasRuleAt rc s then some (.solveAction s A) else none
+      | .foreignAction A s =>
+          if hasRuleAt rc s || knowledgeOrigin D A then some (.solveAction s A) else none
       | _ => none
 
 /-- **The solutions of the premise `F` of the nodes at `#s`**, at each of their positions with it,
@@ -193,7 +210,8 @@ first group in which `accept` keeps a move:
 * the move for each occurrence that no step supplies, which the path's bookkeeping deferred
   (`supplyMoves`);
 * the origin of each action observed at a step that no instance of the step's class logs, at a
-  slot with a rule, which the earlier tiers did not propose (`actionMoves`);
+  slot with a rule, and of such a `KU` or `K` at a slot without one where the criteria merge two
+  loggings of one `KU`, which the earlier tiers did not propose (`actionMoves`);
 * the move for each `KU` and `KD` that nothing explains, which the bookkeeping, the criteria or
   the search's readings deferred (`explainMoves`);
 * the moves that record where a message variable comes from, at a leaf with a `KD` of a message
@@ -227,7 +245,7 @@ def backstopMoves (registry : GRuleRegistry Sig)
               -- the observed actions that the steps do not account for
               match (supplyMoves ctx).filterMap accept with
               | [] =>
-                  match (actionMoves registry ctx).filterMap accept with
+                  match (actionMoves registry D ctx).filterMap accept with
                   -- the attacker facts that nothing explains
                   | [] =>
                       match (explainMoves registry D ctx).filterMap accept with

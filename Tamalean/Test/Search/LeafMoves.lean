@@ -496,7 +496,7 @@ private def coerced : Ctx S :=
   .observed (.KU (mv 9)) ⟨0⟩ :: matchedRuleBody (AttackerRules.coerce S) [] 100 ⟨0⟩
 
 #guard stepTags coerced == []
-#guard (actionMoves registry coerced).map reductionTag == ["solveAction"]
+#guard (actionMoves registry {} coerced).map reductionTag == ["solveAction"]
 
 end Tamalean.Test.Search.LeafMoves.Minimal
 

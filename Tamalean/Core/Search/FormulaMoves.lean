@@ -9,7 +9,8 @@ The solved check tests the formulas of a leaf last of its goals (`SolvedForm.for
 conjunction, a disjunction or an existential not opened, or `⊥` (`unopened`); a universal guarded
 by `KU` or by the built-in `Fresh` (`unrecordedGuard`); a guarded universal with a new instance
 (`uninstantiated`).  The completeness statements ask, of each, that a move answers it at an open
-leaf the search reaches, or that no such leaf fails so (`Completeness.lean`, `GoalMoves`).
+leaf the search reaches, or that no such leaf fails so (`Completeness.lean`,
+`SearchReachable.move_of_unsolved`).
 
 * **A failure of the formula condition is the check's on the leaf's expansion**
   (`firstFailure_eq_formula`): no other condition reports one.
