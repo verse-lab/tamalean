@@ -20,7 +20,9 @@ Where the step at the goal's slot logs `KU(sym(m, k))`:
   honest output of the keyed term, a step of `irecv` (the step itself logs a `KU`, which `irecv`
   does not), or its construction, a step of `sym`'s construction rule (which the step itself is
   not);
-* the case of that step and that witness holds (`goalStepCase_holds`, `witnessCase_holds`).
+* the case of that step and that witness holds (`goalStepCase_holds`, `witnessCase_holds`).  The
+  case in front where the witness's receipt supplies the `coerce`'s `KD` premise by an edge
+  (`directCase`) is not needed: the witness's case covers it.
 
 **For the traces normal construction keeps** the source without the builtin's symbols at the goal
 (`collapse := false`) is certified (`graphSource_optimized_extendsOn`), from the certificate above
@@ -147,6 +149,20 @@ theorem kuSym_arity {T : GTheory Sig} {ρ : Sig.TermValuation} {m k : Sig.GTerm}
     (AttackerRules.kuApplyLawful Sig V.sym).rule.premises.length = 2 := by
   have hlen : Sig.funArity V.sym = 2 := by simpa using congrArg List.length hargs
   simp [AttackerRules.kuApplyLawful, AttackerRules.kuApplyRule, hlen]
+
+/-- A case `directCase` gives is the step at the goal, the witness's receipt, and the edges. -/
+theorem eq_of_mem_directCase [RegistryEvidence registry]
+    {st : GLawfulProtocolRule Sig × Sig.GTermPattern} {c : Ctx Sig}
+    (hc : c ∈ directCase registry V st) :
+    c = goalStepCase registry (keyedTerm V) st.2 st.1 2 6 ++
+      (irecvWitness registry V ++ directEdges st.1) := by
+  unfold directCase at hc
+  generalize hd : directEdges st.1 = cs at hc
+  cases cs with
+  | nil => cases hc
+  | cons _ _ =>
+      simp only [List.mem_singleton] at hc
+      rw [hc, List.append_assoc]
 
 /-- **The keyed origin as a graph source covers its goal on the goal's names**, over every
 trace.  See the module's introduction for the argument. -/
@@ -301,7 +317,8 @@ theorem graphSource_goalCoversOn [E : RegistryEvidence registry]
             subst hx
             decide⟩
     refine ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨_, hstep,
-      List.mem_cons_self ..⟩), tv', iv₂, fun x hx => htv' x (hgoalT x hx), fun x hx => ?_, hall⟩
+      List.mem_append_right _ (List.mem_cons_self ..)⟩), tv', iv₂,
+      fun x hx => htv' x (hgoalT x hx), fun x hx => ?_, hall⟩
     rw [hgoalS x hx, hiv₂0]
   · -- the construction of the keyed term, before the step
     have hbi : b < i₀ := by
@@ -325,7 +342,7 @@ theorem graphSource_goalCoversOn [E : RegistryEvidence registry]
         · rw [kuSym_arity hbargs] at h
           omega⟩
     refine ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨_, hstep,
-      List.mem_cons_of_mem _ (List.mem_singleton_self _)⟩), tv', iv₂,
+      List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))⟩), tv', iv₂,
       fun x hx => htv' x (hgoalT x hx), fun x hx => ?_, hall⟩
     rw [hgoalS x hx, hiv₂0]
 
@@ -388,10 +405,27 @@ theorem graphSource_optimized_extendsOn [E : RegistryEvidence registry]
             mem_goalSteps_of_keep hst
               (keyedCollapseStep_of_keyedStep (keep_of_mem_goalSteps hst) (by simpa using hk'))
           refine .inr ⟨?_, fun x hx => ?_⟩
-          · rcases hc with rfl | rfl
+          · rcases hc with hc | rfl | rfl
+            · rw [eq_of_mem_directCase hc]
+              exact constructionAtGoal_of_goalStep hsteps hst'
             · exact constructionAtGoal_of_goalStep hsteps hst'
             · exact constructionAtGoal_of_goalStep hsteps hst'
-          · rcases hc with rfl | rfl
+          · rcases hc with hc | rfl | rfl
+            · rw [eq_of_mem_directCase hc] at hx
+              rcases List.mem_append.mp hx with hx | hx
+              · exact goalStepCase_binderFree registry x hx
+              · rcases List.mem_append.mp hx with hx | hx
+                · simp only [irecvWitness] at hx
+                  rcases List.mem_append.mp hx with hx | hx
+                  · exact witnessCase_binderFree registry x hx
+                  · simp only [List.mem_singleton] at hx
+                    subst hx
+                    rfl
+                · simp only [directEdges, List.mem_filterMap] at hx
+                  obtain ⟨⟨P, l⟩, -, hP⟩ := hx
+                  cases P <;> simp at hP
+                  subst hP
+                  rfl
             · rcases List.mem_append.mp hx with hx | hx
               · exact goalStepCase_binderFree registry x hx
               · simp only [irecvWitness] at hx
