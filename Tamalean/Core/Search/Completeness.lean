@@ -21,6 +21,7 @@ import Tamalean.Core.Search.Invariant.ChainsAtKD
 import Tamalean.Core.Search.FormulasHold
 import Tamalean.Core.Search.UniversalsHold
 import Tamalean.Core.Search.GuardsMatch
+import Tamalean.Core.Search.GuardsObserved
 import Tamalean.Core.Search.Invariant.Unified
 import Tamalean.Core.Search.Driver
 import Tamalean.Core.Search.CertifyData
