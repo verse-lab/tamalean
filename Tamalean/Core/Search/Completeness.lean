@@ -626,7 +626,8 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
     simp [freshNamesStep, Core.kdFresh, ForbiddenPattern.ofFactResolved]
   eagerSubstitution := rfl
 
-/-- **An entry of a source table of the scope**: its goal is as the scope asks a seed to be, with
+/-- **An entry of a source table of the scope**: it has no seeds (`SourceEntry.seeds`), so its plan
+starts from its goal alone, and its goal is as the scope asks a seed to be, with
 no constraint but formulas and sort conditions (`Ctx.formulasAndSortsB`), no destructor, its
 universals decided, no public name with a prime and every application at its arity (`SeedScope`),
 and the data of its plan's reductions apply no destructor, have no name with a prime and have
@@ -636,9 +637,9 @@ entry also contains a node at the slot of the goal (`SourceEntry.recordsGoalStep
 of a precomputed source of Tamarin does.  So a case of the table at an action goal adds the step
 that the goal lacks (`accept_solveAction_table`).  The test is decided once per entry. -/
 def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.inScopeB (e : SourceEntry Sig) : Bool :=
-  e.goal.formulasAndSortsB && e.goal.constructorOnlyB && e.goal.guardedUniversalsB &&
-    e.plan.dataPasses .noDestructor && e.recordsGoalStepB && e.goal.unprimedNamesB &&
-    e.plan.dataPasses (.concrete GTerm.unprimed) && e.goal.wellFormedB &&
+  e.seeds.isEmpty && e.goal.formulasAndSortsB && e.goal.constructorOnlyB &&
+    e.goal.guardedUniversalsB && e.plan.dataPasses .noDestructor && e.recordsGoalStepB &&
+    e.goal.unprimedNamesB && e.plan.dataPasses (.concrete GTerm.unprimed) && e.goal.wellFormedB &&
     e.plan.dataPasses .wellFormed
 
 /-- **The source table's part of the scope**: each entry is a checked plan, the kernel's verdict
@@ -688,11 +689,18 @@ section TableScope
 
 variable {registry : GRuleRegistry Sig} {table : List (SourceEntry Sig)}
 
+/-- An entry of a table of the scope has no seeds. -/
+theorem TableScope.seeds_nil (ht : TableScope registry table) {e : SourceEntry Sig}
+    (he : e ∈ table) : e.seeds = [] := by
+  have := ht.entries e he
+  simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
+  exact List.isEmpty_iff.mp this.1.1.1.1.1.1.1.1.1
+
 theorem TableScope.goal_formulasAndSortsB (ht : TableScope registry table) {e : SourceEntry Sig}
     (he : e ∈ table) : e.goal.formulasAndSortsB = true := by
   have := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
-  exact this.1.1.1.1.1.1.1.1
+  exact this.1.1.1.1.1.1.1.1.2
 
 theorem TableScope.goal_constructorOnlyB (ht : TableScope registry table) {e : SourceEntry Sig}
     (he : e ∈ table) : e.goal.constructorOnlyB = true := by

@@ -62,6 +62,9 @@ structure SourceEntry (Sig : GProtocolSignature) where
   leaves : List (Ctx Sig × Bool)
   /-- Whether the entry applies at a use, besides the goal occurring there. -/
   guard : (TermMetaId → Sig.GTermPattern) → Ctx Sig → Bool := fun _ _ => true
+  /-- Closed formulas, proved lemmas seeded, for the plan to start with in front of the goal;
+  none unless an entry sets them. -/
+  seeds : List (NNFFormula Sig) := []
 
 namespace SourceEntry
 

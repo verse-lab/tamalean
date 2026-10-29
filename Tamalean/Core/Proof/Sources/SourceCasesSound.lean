@@ -452,7 +452,7 @@ theorem SourceEntry.casesAt?_toGraphSource_eq {registry : GRuleRegistry Sig}
 theorem SourceEntry.useAtAction?_toGraphSource (e : SourceEntry Sig) (A : GActionPattern Sig)
     (s : TimeMetaId) : e.toGraphSource.useAtAction? A s = e.useAt? A s := by
   have h : e.toGraphSource.goalAction? = e.goalAction? := by
-    rcases e with ⟨goal, plan, leaves, guard⟩
+    rcases e with ⟨goal, plan, leaves, guard, seeds⟩
     simp only [GraphSource.goalAction?, SourceEntry.goalAction?, SourceEntry.toGraphSource]
     split <;> split <;> simp_all
   unfold GraphSource.useAtAction? SourceEntry.useAt?

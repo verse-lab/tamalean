@@ -212,7 +212,8 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
   let entryTy := mkApp (mkConst ``SourceEntry) sig
   addAndCompile (.defnDecl {
     name, levelParams := [], type := entryTy
-    value := mkAppN (mkConst ``SourceEntry.mk) #[sig, goalE, planE, leavesE, guardE]
+    value := mkAppN (mkConst ``SourceEntry.mk) #[sig, goalE, planE, leavesE, guardE,
+      mkApp (mkConst ``List.nil [0]) (mkApp (mkConst ``NNFFormula) sig)]
     hints := .abbrev, safety := .safe })
   let entry := mkConst name
   -- the plan checker's verdict, on the literal goal, plan and leaves: the kernel evaluates it
