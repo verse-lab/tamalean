@@ -2810,8 +2810,8 @@ no open leaf of the scope fails the check with once the moves that record where
 the variable comes from are done (below).
 
 An open leaf that fails the solved check, by the group of its failure
-(`GoalMoves`, `TraceMoves`; the failures on equations and sorts, on the
-constraint graph and on the normal forms of the criteria have no gap left): a move answers it, a closer of the search
+(`TraceMoves`; the failures on equations and sorts, on the constraint graph, on
+the goals and on the normal forms of the criteria have no gap left): a move answers it, a closer of the search
 closes it, or no open leaf fails so ("never"). A reducible instance of a normal-form condition
 is proved never to occur in the scope (`leafFailure_ne_reducible`: no
 normal-form condition without a table of variants and a group, `Invariant.noNormalForm`), and
@@ -2947,8 +2947,20 @@ observed at a
 step that no instance of its class logs has a move, its origin: at a slot with
 a node the search's last tier proposes it for every such goal of the goal
 reader (`actionMoves`), and each of its cases adds an equation the leaf lacks;
-at a slot without a rule, the origin of an action other than a `KU` or a `K` is
-a chase (`hasMove_of_foreignAction`). Two rules at one
+at a slot without a rule, the origin of an action other than a `KU` is a chase,
+and the last tier proposes the origin of a `KU` or a `K` there too, where the
+criteria merge two loggings of one `KU`, as the built-in ones do
+(`knowledgeOrigin`): each case adds a step at the slot, by the rules or by an
+entry of the source table (`hasMove_of_foreignAction`). Before, the search took
+the origin of such a `KU` only where a source applies to it, and was stuck at a
+leaf of the scope: the lemma that the attacker knows an accepted name before
+any run starts, whose leaf observes the `KU` of the name at the class of the
+step that starts the run (`Tamalean/Test/Search/Completeness.lean`). Where the criteria do not merge,
+the search does not propose it, and keeps the attacks it finds: on `known_late`
+(`Test/Search/ReportedTraces.lean`), whose criteria are not the built-in ones,
+the origin would close the case whose leaf the attack is built from, and the
+attack would come from the leaf of the other case, which logs one `KU` twice
+with no merge: six steps that derive the name twice, instead of five. Two rules at one
 class of slots have a move: at one slot the closer closes the leaf, at two the
 search takes `nodeEq`, which the checker accepts with no case
 (`hasMove_of_twoRules`; the search proposes `nodeEq` for two nodes of different
@@ -2970,13 +2982,12 @@ fact in a state (`Invariant.noFactInState`), so that every fact in a state is a
 premise of a node, which the move solves at its position
 (`acceptedMoves_ne_nil_of_unexplained`, `…_of_unexplainedKD`, in
 `Tamalean/Core/Search/ProgressMoves.lean`).
-The rows below say what is left. No model in the scope is known where any of them
-fails; `blocked` fails on two models outside it, which the scope's intruder
-excludes (`Tamalean/Test/Search/ReadOffGaps.lean`).
+The row below says what is left. No model in the scope is known where it
+fails; it fails on two models outside it, which the scope's intruder excludes
+(`Tamalean/Test/Search/ReadOffGaps.lean`).
 
 | Hypothesis | The gap |
 |---|---|
-| `foreignAction` | a move for a `KU` or a `K` observed at a slot without a rule whose class has a step, or at a class without a node where another observed action differs from it (`ForeignUnanswered`): the search takes the origin of such a `KU` where a source applies to it (`originMove?`), and not where the leaf has that `KU` after the slot already. The checker accepts the origin by the rules there too, but with it in the search's last tier `certify` loses the attack on `known_late` (`Test/Search/ReportedTraces.lean`): the leaf the attack is built from today is closed, and the leaf of the other case fails the check on two loggings of one `KU`, which the search does not merge where the criteria do not. Every other such action is proved to have a move, its origin, which the search's last tier proposes at a slot with a node (`actionMoves`) |
 | `blocked` | that the trace read off a leaf whose constraints pass the check is one, or a move at the leaf: it replays, generates each fresh name once, meets the criteria, and keeps the leaf's statements that no step lies between two slots (`SolvedForm.traceFailure`, the check's last condition). The construction reads the trace off the graph and cannot fail (`SolvedForm.laidTrace`), and the check decides the trace. That the trace replays is proved from the check's conditions and the invariant, where every `KD` premise of a node without an edge into it has an earlier step that concludes it (`SolvedLaid.replays_of`, `SolvedLaid.steplessSupplied`, in `Tamalean/Core/Search/LaidReplay.lean` and `SteplessSupplied.lean`): every premise with an edge has its edge's source, a `KU` premise of a node a step of the class of the `KU` that exploitation put before it (`Invariant.kuPremisesLogged`), a class without a node the `fr` in front or the steps that log its arguments, which the criteria's split logs before it, and every linear conclusion one consumer, by edge uniqueness. That it generates each fresh name once is proved too (`SolvedLaid.freshUnique`, in `LaidFresh.lean`): the leaf's `fr` steps take one name each, and the attacker's own names and the dummies are new. What is left is that the check gives that `KD` premise an earlier step (`KDSupplied`: it reads a `KD` premise without an edge or a chain as settled by any step that concludes it, unordered), and that the leaf's merges and orderings, with the construction's faithful names, give the criteria.  The statements that no step lies between two slots, which the depth-first order does not keep, need no proof: a leaf of the scope has none (`Invariant.noAdjacency`). It fails on two models outside the scope, which asks for Tamarin's intruder (`Tamalean/Test/Search/ReadOffGaps.lean`): a registry with an attacker rule that concludes a `KU` it does not log fails `kuLoggedB` (`ModelScope.kuLogged`), so the search, whose evidence is the checks, logs no `KU` premise before its node, and the trace read off a leaf has no step that derives the `KU` of a public name a sending step takes, although the attack exists; and a registry without `pub` (`ModelScope.nameRules`) has the `KU` of a public name called trivial, which no rule derives, at a leaf no trace realizes. Before, a construction assembled the trace message by message and backtracked over the orders of the classes, up to 970 000 attempts on one leaf of the corpus, and the field asked that some order give every class a time point |
 
 The never-stuck statement takes none more, nor does the statement on what
