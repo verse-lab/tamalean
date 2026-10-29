@@ -1744,10 +1744,6 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
     return ((← findDocString? env (n ++ f)).getD "").startsWith "TODO (completeness gap):"
   return (fields.size, marked.size)
 
-/-- info: (1, 1) -/
-#guard_msgs in
-#eval markedFields ``ConstructionGaps
-
 /-! `EvaluatorGap` is a hypothesis of the statements from a seed only: the statement about the
 lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/
 

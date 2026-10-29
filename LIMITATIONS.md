@@ -2428,15 +2428,15 @@ and the proof trusts the Lean compiler.)
 leaves the search reaches (`SearchReachable`) and does not close at once: a
 solved leaf yields an attack, and every other open leaf has a move
 (`SearchReachable.move_of_unsolved`). The first comes in two forms. The general
-one, whatever the criteria the search runs with
+one, whatever the criteria the search runs with on top of the built-in ones
 (`SearchReachable.attack_of_solved_anyCriteria`, on `AnyCriteriaScope`): the
 trace built from the leaf passes the witness check against the lemma's
 negation and is a valid trace that realizes the leaf, so that the lemma is
 false over every trace and, where the bridge of §8 applies, over the traces
 any criteria keep (`SearchReachable.not_holds_of_solved_anyCriteria`); it is
 the statement for the criteria `Witness.nonRedundantB` does not decide (normal
-deduction and normal construction, commutative deconstruction, union
-elements), once their carriers are in the scope. The strong one, where the
+deduction and normal construction, commutative deconstruction), once their
+carriers are in the scope. The strong one, where the
 search runs with the built-in criteria (`SearchReachable.attack_of_solved`, on
 `Scope`): the trace also passes those criteria and they keep it, so that the
 lemma is false over the traces they keep whatever its formula
@@ -2504,7 +2504,25 @@ count of each structure.
 **The scope** (`Scope`), decided per model and per seed: a model, a seed, and
 the criteria. The model and the seed are the scope over any criteria
 (`AnyCriteriaScope`), on which the invariant and the general form of the attack
-hold. The model (`ModelScope`): a carrier without an equational builtin (structural,
+hold, where the criteria include the four built-in ones with their forbidden
+patterns and no union elements (`BuiltinIncluded`): Tamarin's normal-form
+conditions are criteria of every model, and a model can only add criteria on top
+of them. Two searches are outside it, future work:
+
+- `certify_all_traces`, whose search runs without the built-in criteria (it
+  proves lemmas over every trace and reports no attack). Covering it needs a
+  search that handles two loggings of one `KU` without the merges: the check
+  counts a `KU` as settled only by a step ordered before it, and the search
+  gives each logging its own derivation. That is also the way to attack traces
+  from `certify_all_traces`. Example: the leaf `Unmerged` in
+  `Tamalean/Test/Search/ReadOffGaps.lean`, with no criteria, whose trace read
+  off the graph does not replay, and which has no move.
+- a union-element criterion, that of multiset union: the trace read off a
+  solved leaf derives a class without a node that observes a `KU` by the
+  construction of its term (`SolvedForm.kuStep`), whose two arguments the
+  criterion's split does not log (it logs the union's elements). The model's
+  carrier has no union today (`ModelScope.theory`); the condition is revisited
+  when the statements cover the builtin equational theories. The model (`ModelScope`): a carrier without an equational builtin (structural,
 argument-wise at every constructor, no table of variants, no group), rules that apply no destructor, in their patterns and
 their side conditions (`GRuleRegistry.constructorOnlyB`,
 `sidesConstructorOnlyB`), whose side conditions are sort conditions on
@@ -2803,11 +2821,15 @@ whose substitution would capture a variable (it now renames the binders apart,
 `NNFFormula.substApart`). `SolvedTwoSends` there, with two receipts of one
 message and a universal guarded by `K`, realizes its leaf.
 
-The trace built from a solved leaf (`ConstructionGaps`):
-
-| Hypothesis | The gap | Where it fails today |
-|---|---|---|
-| `edgeProviders` | the leaf's edges name the providers of a provider assignment of it, at their time points (under such an assignment the trace realizes the edges and the chains: proved, `BuiltFromSolved.holdsB_edge`, `BuiltFromSolved.holdsB_chain`, with the order of the time points, `BuiltFromSolved.edge_lt`, and the facts at the ends, `BuiltFromSolved.edge_facts`); the construction reads the providers off the graph (an edge's source, else the first earlier conclusion of the fact), which the realization check decides; what is left is that the replay consumes along the edges, a linear conclusion into one premise | no model known |
+The trace built from a solved leaf has no gap left. Its providers, read off the
+leaf's edges, are a provider assignment of it that names the providers of the
+edges (`BuiltFromSolved.edgeProviders`, from `SolvedLaid.providers` and
+`SolvedLaid.edgesProvided`): every premise with an edge has its source, every
+`KD` premise of a node has an edge, a class without a node has its premises
+supplied by the criteria's split and the steps in front, and every linear
+conclusion has one consumer. Under it the trace realizes the edges and the chains
+(`BuiltFromSolved.holdsB_edge`, `BuiltFromSolved.holdsB_chain`). This was the
+gap `edgeProviders`.
 
 A chain of a solved leaf has ended or was unfolded (`chainUnfolded_of_solved`):
 the check reads a chain that starts at a message variable as a `KD` of one, where
