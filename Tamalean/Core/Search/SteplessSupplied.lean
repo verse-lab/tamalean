@@ -216,7 +216,7 @@ theorem mem_logged {c : Sig.GTermPattern} {s : TimeMetaId}
 
 /-- The term of an observed `KU` of the leaf is within the construction's names, and applies no
 destructor. -/
-theorem SolvedLaid.ku_arg (h : SolvedLaid registry X cert) {c : Sig.GTermPattern}
+theorem SolvedPre.ku_arg (h : SolvedPre registry X cert) {c : Sig.GTermPattern}
     {s : TimeMetaId} (hX : Constraint.formula (.atom true (.action (.KU c) s)) ∈ X) :
     PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) c ∧
       c.constructorOnly = true := by
@@ -230,7 +230,7 @@ the definitions**, where the construction's names are faithful: the valuation is
 resolution under the names of the open variables (`eval_valuation`), a resolved pattern without
 destructors has a normal value, and two resolved patterns of one value under faithful names are
 one (`eq_of_eval_openNames`). -/
-theorem SolvedLaid.res_eq_of_eval (h : SolvedLaid registry X cert)
+theorem SolvedPre.res_eq_of_eval (h : SolvedPre registry X cert)
     (hfaith : OpenNamesFaithful registry (readCtx X)) {c u : Sig.GTermPattern}
     (hcw : PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) c)
     (hcc : c.constructorOnly = true)
@@ -275,7 +275,7 @@ variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- **The first action a class without a node observes is a `KU`**, the leaf's, where the check's
 condition on observed actions holds: any other action at a slot without a step is a goal. -/
-theorem SolvedLaid.stepless_action (h : SolvedLaid registry X cert) {r : Nat}
+theorem SolvedPre.stepless_action (h : SolvedPre registry X cert) {r : Nat}
     (hnone : (leafView registry X cert).steps.find? (·.1 == r) = none) {A : GActionPattern Sig}
     (hA : classAction? (readCtx X) (leafView registry X cert).cls r = some A) :
     ∃ u s₀, A = .KU u ∧ Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X ∧
@@ -316,9 +316,9 @@ theorem SolvedLaid.stepless_action (h : SolvedLaid registry X cert) {r : Nat}
 
 /-- **No node's step logs the `KU` that a class without a node observes**, where the merges are
 done and the construction's names are faithful: the node's slot observes the action
-(`ActionsUnified`), of the same term after the definitions (`SolvedLaid.res_eq_of_eval`), so in
+(`ActionsUnified`), of the same term after the definitions (`SolvedPre.res_eq_of_eval`), so in
 the same class (`classRep_eq_of_logged`), which has no node. -/
-theorem SolvedLaid.not_logged_by_node (h : SolvedLaid registry X cert)
+theorem SolvedPre.not_logged_by_node (h : SolvedPre registry X cert)
     (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = []) {r : Nat}
     (hnone : (leafView registry X cert).steps.find? (·.1 == r) = none)
@@ -357,7 +357,7 @@ theorem SolvedLaid.not_logged_by_node (h : SolvedLaid registry X cert)
 /-- **The step of a class without a node is the attacker's derivation of the `KU` it observes**
 (`kuStep`), of a term no node's step generates, where the merges are done and the construction's
 names are faithful: `loggingStep` finds no copy of a node's step that logs it
-(`SolvedLaid.not_logged_by_node`), and the step is of a rule of the registry. -/
+(`SolvedPre.not_logged_by_node`), and the step is of a rule of the registry. -/
 theorem SolvedLaid.stepless_kuStep (h : SolvedLaid registry X cert)
     (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = []) {r : Nat}
@@ -508,7 +508,7 @@ theorem ku_evalT_term {T : GTheory Sig} {u : Sig.GTermPattern} {tv : Sig.TermVal
 
 /-- **A class's `gen_fresh` takes its `Fr` at no other position of the trace**: another class
 without a node that takes it derives the same name, so it observes a `KU` of the same term after
-the definitions (`SolvedLaid.res_eq_of_eval`), in the same class (`classRep_eq_of_logged`); and
+the definitions (`SolvedPre.res_eq_of_eval`), in the same class (`classRep_eq_of_logged`); and
 a node's step that takes it has an edge from a node's `fr` (the check's condition on supplies,
 and only `fr` concludes `Fr`), whose step generates the name, which no class's derivation
 takes (`SolvedLaid.stepless_kuStep`). -/
@@ -632,7 +632,7 @@ theorem SolvedLaid.genFresh_alone (h : SolvedLaid registry X cert)
 /-- **The term of a class's `KU` whose value is an application** is, after the definitions, an
 application of the same symbol to patterns whose values are the application's arguments, each
 its own normal form. -/
-theorem SolvedLaid.res_func (h : SolvedLaid registry X cert) {u : Sig.GTermPattern}
+theorem SolvedPre.res_func (h : SolvedPre registry X cert) {u : Sig.GTermPattern}
     {s₀ : TimeMetaId} (hs₀ : Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X)
     {g : Sig.FunSym} {args : List Sig.GTerm}
     (hv : (GActionPattern.KU u).evalT registry.theory (valuation registry (readCtx X)) =
@@ -677,8 +677,8 @@ theorem SolvedLaid.res_func (h : SolvedLaid registry X cert) {u : Sig.GTermPatte
 
 /-- **No step of a solved leaf concludes the `KU` that a class without a node observes**, where
 the merges are done and every rule that concludes a `KU` logs it (`GRuleRegistry.kuLogged`): the
-node's step would log it too (`SolvedLaid.not_logged_by_node`). -/
-theorem SolvedLaid.not_concluded (h : SolvedLaid registry X cert)
+node's step would log it too (`SolvedPre.not_logged_by_node`). -/
+theorem SolvedPre.not_concluded (h : SolvedPre registry X cert)
     (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X) {r : Nat}
@@ -726,7 +726,7 @@ theorem orElse_eq_none_left {α : Type} {o : Option α} {f : Unit → Option α}
 
 /-- **The `KU` of an application that a class without a node observes is of a head the criteria
 split**, where the check's condition on attacker facts holds: it is not concluded by a step
-(`SolvedLaid.not_concluded`), so the check reads it as settled only where the criteria split its
+(`SolvedPre.not_concluded`), so the check reads it as settled only where the criteria split its
 head (`kuStanding`), and the criteria have no union. -/
 theorem SolvedLaid.stepless_transparent (h : SolvedLaid registry X cert)
     (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)

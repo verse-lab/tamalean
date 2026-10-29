@@ -15,7 +15,7 @@ at the node's slot.
 * **The steps in front and the dummy steps** are `fr` steps of fresh names (`prefixSteps`,
   `dummyStep`), which log a `Fresh` alone (`fresh_of_fr_label`).
 * **The step of a class without a node that observes an action** logs it, a `KU` (the check's
-  condition on observed actions, `SolvedLaid.stepless_action`), and so nothing else, every rule
+  condition on observed actions, `SolvedPre.stepless_action`), and so nothing else, every rule
   that logs a `KU` logging nothing else (`GRuleRegistry.attackerActionsAloneB`); the construction
   adds no step of its own that logs anything else (`SolvedBuilt.node_of_logged`).
 * **The step of a class with a node** is the step of every node of the class
@@ -95,7 +95,7 @@ theorem SolvedLaid.label_cases (h : SolvedLaid registry X cert) {j : Nat}
 `Fresh` is at the time point of a node of the leaf**: a step in front and the dummy step of a
 class without a node and without an observed action are `fr` steps, which log a `Fresh`
 (`mem_prefixSteps`, `classStep_dummy`); the step of a class without a node that observes an
-action logs it, a `KU` (`SolvedLaid.stepless_action`, `SolvedBuilt.evalT_action`), and so
+action logs it, a `KU` (`SolvedPre.stepless_action`, `SolvedBuilt.evalT_action`), and so
 nothing else, where every rule that logs a `KU` logs nothing else
 (`label_eq_of_attackerActionsAlone`); and a class with a node has the node's slot
 (`SolvedLaid.node_of_find?`). -/
@@ -167,7 +167,7 @@ theorem SolvedBuilt.node_of_logged (h : SolvedBuilt registry X cert)
 construction's valuation: the step is the node's (`SolvedLaid.stepOfNode`), its action the node's
 action under the valuation (`node_action`), which the leaf observes at the node's slot as one
 that every solution of the equations makes one with it (`ActionsUnified`), the valuation among
-them (`SolvedLaid.unifies`). -/
+them (`SolvedPre.unifies`). -/
 theorem SolvedLaid.observed_of_node (h : SolvedLaid registry X cert) (hau : ActionsUnified X)
     {s : TimeMetaId} {n : Checker.Node Sig} (hn : Constraint.node s n ∈ X)
     {l : List (GAction Sig)}
