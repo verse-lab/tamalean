@@ -384,6 +384,79 @@ theorem traceFailure_of_firstFailure_trace {registry : GRuleRegistry Sig}
       cases hg
   · exact htv
 
+/-- `firstOf` passes over a test that reports no failure of the kind it returns. -/
+theorem firstOf_cons_of_ne {α : Type} {t : Unit → Option α} {ts : List (Unit → Option α)}
+    {a : α} (h : firstOf (t :: ts) = some a) (hne : ∀ b, t () = some b → b ≠ a) :
+    t () = none ∧ firstOf ts = some a := by
+  rcases firstOf_cons_eq_some_iff.mp h with h' | h'
+  · exact absurd rfl (hne a h')
+  · exact h'
+
+private theorem eq_nil_of_head?_map_eq_none' {α β : Type} {g : α → β} {l : List α}
+    (h : l.head?.map g = none) : l = [] := by
+  cases l with
+  | nil => rfl
+  | cons a l => cases h
+
+/-- **A context that fails the solved check at its last condition only passes every other
+one**: each earlier condition reports a failure of another kind (`traceFailure_of_firstFailure_trace`),
+so none reports one, and the context has no open goal (as `openGoals_eq_nil` reads a solved one). -/
+theorem conditions_of_firstFailure_trace {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig}
+    {cert : Certificate Sig} {next : Supply} {why : String}
+    (h : firstFailure registry D lemmas ctx cert next = some (.trace why)) :
+    equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
+        (readCtx ctx) = none ∧
+      classFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx)) = none ∧
+      instanceFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) = none ∧
+      supplyFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) ctx = none ∧
+      actionFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
+        (readCtx ctx) = none ∧
+      explainedFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx))
+        (readCtx ctx) (cert.withNodes ctx) = none ∧
+      pairingFailure registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = none ∧
+      mergeFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx))
+        (readCtx ctx) (Resolved.of registry (readCtx ctx)) = none ∧
+      openGoals registry D lemmas ctx cert next = [] := by
+  unfold firstFailure at h
+  dsimp only at h
+  obtain ⟨he, h⟩ := firstOf_cons_of_ne h fun b hb hba => by
+    subst hba; obtain ⟨_, hg⟩ := equationFailure_eq_some hb; cases hg
+  obtain ⟨hc, h⟩ := firstOf_cons_of_ne h fun b hb hba => by
+    subst hba
+    rcases classFailure_eq_some hb with ⟨_, _, _, _, hg⟩ | ⟨_, _, _, hg⟩ <;> cases hg
+  obtain ⟨hl, h⟩ := firstOf_cons_of_ne h fun b hb hba => by
+    subst hba; obtain ⟨_, _, hg⟩ := layoutFailure_eq_some hb; cases hg
+  obtain ⟨hi, h⟩ := firstOf_cons_of_ne h fun b hb hba => by
+    subst hba; obtain ⟨_, hg⟩ := instanceFailure_eq_some hb; cases hg
+  obtain ⟨hs, h⟩ := firstOf_cons_of_ne h fun b hb hba => by
+    subst hba; obtain ⟨_, hg⟩ := supplyFailure_eq_some hb; cases hg
+  obtain ⟨ha, h⟩ := firstOf_cons_of_ne h fun b hb hba => by
+    subst hba; obtain ⟨_, hg⟩ := actionFailure_eq_some hb; cases hg
+  obtain ⟨hx, h⟩ := firstOf_cons_of_ne h fun b hb hba => by
+    subst hba; obtain ⟨_, hg⟩ := explainedFailure_eq_some hb; cases hg
+  obtain ⟨hf, h⟩ := firstOf_cons_of_ne h fun b hb hba => by
+    subst hba; obtain ⟨_, hg⟩ := formulaFailure_eq_some hb; cases hg
+  obtain ⟨hn, -⟩ := firstOf_cons_of_ne h fun b hb hba => by
+    subst hba
+    obtain ⟨u, hu, huf⟩ := exists_of_firstOf_eq_some hb
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hu
+    rcases hu with rfl | rfl | rfl
+    · obtain ⟨_, hg⟩ := pairingFailure_eq_some huf; cases hg
+    · obtain ⟨_, hg⟩ := mergeFailure_eq_some huf; cases hg
+    · obtain ⟨_, hg⟩ := orderFailure_eq_some huf; cases hg
+  obtain ⟨hp, hn⟩ := firstOf_cons_eq_none.mp hn
+  obtain ⟨hm, hn⟩ := firstOf_cons_eq_none.mp hn
+  obtain ⟨ho, -⟩ := firstOf_cons_eq_none.mp hn
+  refine ⟨he, hc, hi, hs, ha, hx, hp, hm, ?_⟩
+  simp only [classFailure, layoutFailure, supplyFailure, actionFailure, explainedFailure,
+    formulaFailure, pairingFailure, mergeFailure, orderFailure] at hc hl hs ha hx hf hp hm ho
+  simp only [openGoals, eq_nil_of_head?_map_eq_none' hc, eq_nil_of_head?_map_eq_none' hl,
+    eq_nil_of_head?_map_eq_none' hs, eq_nil_of_head?_map_eq_none' ha,
+    eq_nil_of_head?_map_eq_none' hx, eq_nil_of_head?_map_eq_none' hf,
+    eq_nil_of_head?_map_eq_none' hp, eq_nil_of_head?_map_eq_none' hm,
+    eq_nil_of_head?_map_eq_none' ho, List.append_nil]
+
 end Tamalean.Core.Refutation.SolvedForm
 
 namespace Tamalean.Core.Refutation.Search
@@ -1677,6 +1750,38 @@ theorem chainUnfolded_of_solved {registry : GRuleRegistry Sig} {D : CriteriaData
   · exact chainUnfolded_of_readCtx_eq_true hu
   · -- a chain that waits at a variable: its start is a goal of the last condition
     exfalso
+    obtain ⟨hk, hw⟩ := Bool.and_eq_true_iff.mp hw
+    unfold orderGoals at hord
+    simp only [hk, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+      List.append_eq_nil_iff] at hord
+    have := List.filterMap_eq_nil_iff.mp hord.2 _ hcr
+    simp only [Option.map_eq_none_iff] at this
+    rw [this] at hw
+    cases hw
+
+/-- **Every chain of a context without an open goal has ended or was unfolded**, as of a solved
+leaf (`chainUnfolded_of_solved`), for a context that fails only the check's last condition too
+(`conditions_of_firstFailure_trace`). -/
+theorem chainUnfolded_of_openGoals {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    (hg : SolvedForm.openGoals registry D lemmas ctx cert next = [])
+    {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
+    (hc : Constraint.chain s k t i ∈ ctx) : chainUnfolded ctx s k t i = true := by
+  simp only [SolvedForm.openGoals, List.append_eq_nil_iff] at hg
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, hatt⟩, -⟩, -⟩, -⟩, hord⟩ := hg
+  have hcr : Constraint.chain s k t i ∈ readCtx ctx := Ctx.mem_expand_of_mem hc rfl
+  have hset : chainSettled D.kdBeforeKu
+      (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) s k t i = true := by
+    unfold attackerGoals at hatt
+    simp only [List.append_eq_nil_iff] at hatt
+    have := List.filterMap_eq_nil_iff.mp hatt.1 _ hcr
+    by_contra hns
+    simp only [Bool.not_eq_true] at hns
+    simp [hns] at this
+  unfold chainSettled at hset
+  rcases Bool.or_eq_true_iff.mp hset with hu | hw
+  · exact chainUnfolded_of_readCtx_eq_true hu
+  · exfalso
     obtain ⟨hk, hw⟩ := Bool.and_eq_true_iff.mp hw
     unfold orderGoals at hord
     simp only [hk, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
