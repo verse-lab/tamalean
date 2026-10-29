@@ -497,8 +497,14 @@ application can normalize to `t` (`CollapseLaw`: `exp`, `mult` and `inv` under
 Diffie–Hellman, `⊕` under xor), and before it the witness the invariant finds, a
 node with its premises exploited: the step of the rule that output the name at
 a terminal site, for the exposure analysis; the receipt of an honest output of
-the keyed term or its construction, for the keyed origin. An honest
-Diffie–Hellman key has no case. Each certificate is the invariant's proof,
+the keyed term or its construction, for the keyed origin. The witness need not
+supply the `coerce`'s `KD` premise: the attacker can extract the term from
+another output that carries it (Alice's signed message in `dh.spthy` carries the
+`Y` she received), or take it apart with a key it knew, and the invariant says
+only that the witness comes before the goal. So the keyed origin puts in front
+the case in which the witness's receipt supplies that premise by an edge
+(`KeyedOrigin.directCase`), which the witness's case covers, and which an honest
+run takes. An honest Diffie–Hellman key has no case. Each certificate is the invariant's proof,
 which finds the witness in the trace (`exposure_origin`,
 `KeyedOrigin.source_steps`, `keyGuard_secret`), with the renaming lemma
 (`GraphSource.extendsOn_of_goalCoversOn`, `GraphSourceCasesSound.lean`). On
