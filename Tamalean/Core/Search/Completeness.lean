@@ -3169,7 +3169,7 @@ theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
     all_goals first | exact h | failure_of_other_condition h
   -- the reader's goal, whose origin the search's last tier proposes at a slot with a rule
   have hmem : hasRuleAt (readCtx l.ctx) s = true →
-      Reduction.solveAction s A ∈ actionMoves registry l.ctx := fun hrule => by
+      Reduction.solveAction s A ∈ actionMoves registry D l.ctx := fun hrule => by
     have hv : View.of registry (readCtx l.ctx) (cert.withNodes l.ctx) =
         View.of registry (readCtx l.ctx) (({} : Certificate Sig).withNodes l.ctx) := by
       simp only [View.of, View.instances, Certificate.withNodes, hcert]

@@ -415,8 +415,8 @@ theorem mem_supplyMoves {ctx : Ctx Sig} {r : Reduction Sig}
 
 /-- **A move for an observed action that the steps do not account for** (`actionMoves`) is its
 origin at its slot. -/
-theorem mem_actionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {r : Reduction Sig}
-    (h : r ∈ actionMoves registry ctx) : ∃ s A, r = .solveAction s A := by
+theorem mem_actionMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {r : Reduction Sig} (h : r ∈ actionMoves registry D ctx) : ∃ s A, r = .solveAction s A := by
   unfold actionMoves at h
   obtain ⟨g, -, hg⟩ := List.mem_filterMap.mp h
   cases g with
@@ -949,7 +949,7 @@ a message variable comes from. -/
 theorem acceptedMoves_ne_nil_of_actionMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    {m : Reduction Sig × List (Supply × Ctx Sig)} (hr : r ∈ actionMoves registry ctx)
+    {m : Reduction Sig × List (Supply × Ctx Sig)} (hr : r ∈ actionMoves registry D ctx)
     (ha : searchAccept registry D next ctx r = some m) :
     acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]

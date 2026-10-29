@@ -31,7 +31,8 @@ every goal of its kind, in the order the check finds them:
   from these goals (`Search.producerAtMoves`, `Search.supplyMoves`);
 * **observed actions** (`actionGoals`): an action that the step of its slot's class does not
   log, and an action other than a `KU` or a `K` at a class without a step.  The search's last
-  tier takes the origin of every action of the first kind at a slot with a rule from these goals
+  tier takes the origin of every action of the first kind at a slot with a rule from these goals,
+  and of a `KU` or a `K` at a slot without one where the criteria merge two loggings of one `KU`
   (`Search.actionMoves`);
 * **attacker facts** (`attackerGoals`): a `KU` or a `KD` that nothing explains, with where the
   leaf needs it (`Need`), and a chain that is open: one that has not ended and was not unfolded,
