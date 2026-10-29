@@ -1253,13 +1253,16 @@ leaf true where it holds (`BuiltFromSolved.formulas`), that an edge goes forward
 where its seeded lemmas do and the saturation reads a match of each guarded universal at the
 values at which its guards hold (`BuiltFromSolved.evalT_formulas`), and the seeded lemmas hold
 where the statements' precondition says they hold on every valid trace (`LemmasHold`): the built
-trace is one (`BuiltFromSolved.validTrace`); the saturation reads those matches where what is
-left of them holds (`BuiltFromSolved.matchRead`).  A chain of a solved leaf has ended or was
-unfolded (`chainUnfolded_of_solved`: the check reads a chain that starts at a message variable as
-a `KD` of one, Tamarin's forbidden chain), so it holds where the edges do
-(`BuiltFromSolved.holdsB_chain`).  So what is left of it is that the leaf's edges name the
-providers of a provider assignment of the trace (`edgeProviders`) and what is left of the
-saturation's reading of those matches (`guardsMatched`).  Each is a gap, to be proved and
+trace is one (`BuiltFromSolved.validTrace`); and the saturation reads those matches
+(`BuiltFromSolved.matchRead`): the leaf observes each action guard's action at a slot of its
+binder's time point, since a step of the built trace that logs an action a guard can match is the
+step of a node, whose actions the leaf observes at its slot
+(`SolvedForm.SolvedBuilt.guardsObservedAt`), and the checker reads the instance at the match
+(`SolvedForm.instanceRead_of_bindsAt`).  A chain of
+a solved leaf has ended or was unfolded (`chainUnfolded_of_solved`: the check reads a chain that
+starts at a message variable as a `KD` of one, Tamarin's forbidden chain), so it holds where the
+edges do (`BuiltFromSolved.holdsB_chain`).  So what is left of it is that the leaf's edges name
+the providers of a provider assignment of the trace (`edgeProviders`), a gap, to be proved and
 removed. -/
 structure ConstructionGaps (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
@@ -1281,90 +1284,6 @@ structure ConstructionGaps (registry : GRuleRegistry Sig)
     ∃ π₀, Providers (traceOfD registry w) π₀ ∧
       ∀ s k t i, Constraint.edge s k t i ∈ l.ctx → s ∈ rz.times.map Prod.fst →
         t ∈ rz.times.map Prod.fst → π₀ (rz.iv t) i = some (rz.iv s, k)
-  /-- TODO (completeness gap): **what is left of the saturation's reading of a match of a guarded
-  universal of the leaf, at every value of its binders at which its guards hold on the built
-  trace**: the leaf observes each action guard's action at a slot of its binder's time point
-  (`SolvedForm.GuardsObservedAt`), for the universals that are no seeded lemma, where the
-  construction's names for the variables the leaf leaves open are faithful
-  (`SolvedForm.OpenNamesFaithful`), as they are at every leaf the search reaches (proved: no name
-  of such a leaf has a prime, `Invariant.shape`, nor one of the rules, `ModelScope.names`,
-  so `SolvedForm.openNamesFaithful_of_unprimedNamesB` applies), and where the seeded lemmas hold
-  on every valid trace (`LemmasHold`, the precondition of the statements).
-  A match the saturation reads (`MatchRead`) is a run of the guards' matcher through the leaf's
-  observations, after its definitions too, extended to the equation guards, whose instance binds
-  no destructor and has every guard refuted, at bindings with the binders' values.  The universal
-  then holds (proved, `SolvedForm.SolvedBuilt.evalT_universal`): the solved check finds the saturation proposing nothing (`saturationMove?`), so the instance at
-  the match is not useful (`SolvedForm.usefulInstance_eq_false`), and the leaf has its residual,
-  whose disjuncts are instances of the universal's body, or one of the residual's disjuncts holds
-  in the leaf (`validIn`, `SolvedForm.validIn_evalT`); at values at which a guard is false, its
-  negation, a disjunct of the body, holds.  The check reads the seeded lemmas, as the search does,
-  as formulas the leaf has (`saturationMove?`, whose `exempt` it gives them): where the leaf has
-  the residual, or the disjunct that holds, only as a seeded lemma, it holds on the built trace, a
-  valid trace (`BuiltFromSolved.validTrace`), since the seeded lemmas hold on every valid trace,
-  which the field takes (`LemmasHold`).  The saturation matches a guard after the context's
-  definitions: it binds a free variable of a guard to what they resolve it to (`resolveN`), as
-  the observations are matched after them (`reuseObs`).  Before it did, the universals failed in
-  the scope (`SolvedUniversal` in `Tamalean/Test/Search/SolvedFormulas.lean`): with the rules
-  `P: [ ] --[ Pa('c') ]-> [ S('c') ]` and `Q: [ S(n) ] --[ E(n) ]-> [ ]`, the search on
-  `All n #i #j #a #b. E(n) @ #i & E(n) @ #j & Pa(n) @ #a & Pa(n) @ #b ==> #a = #b | (Ex #p.
-  Pa(n) @ #p & not(#p = #a) & not(#p = #b))` reached a solved leaf with five steps of `P` and
-  the universal `∀#4. ¬Pa(?0) @ #4 ∨ #4 = #2 ∨ #4 = #3`, where `?0 = 'c'`, which the built trace
-  falsified at the three steps of `P` chased for `S`.  They also failed in the scope through the
-  construction's names, before they had primes: with the rule
-  `Pub: [ ] --[ Got($x), Cs('A', …, 'Z', 'A1', 'P0') ]-> [ ]`, the search on the false lemma
-  `All x #i. Got(x) @ #i ==> Ex #j. Got('P0') @ #j` reaches a solved leaf with the observation
-  `Got(?0)` and the universal `∀#1. ¬Got('P0') @ #1`, which the guard does not match, since `?0`
-  has no definition.  The construction gave `?0` the name `P0`, which the rules mention, and the
-  built trace falsified the universal.  It now gives `?0` the name `A'`
-  (`SolvedForm.publicName`: no quoted name of Tamarin has a prime), and `certify` reports the
-  attack (`SolvedUniversalNames` in `Tamalean/Test/Search/SolvedFormulas.lean`).
-  The match at the binders' values is proved from what is left (`BuiltFromSolved.matchRead`, from
-  `SolvedForm.matchRead_of_guardsObserved`): two resolved patterns of the leaf with one value under the
-  construction's faithful names are one (`SolvedForm.eq_of_eval_openNames`), and the syntactic
-  matcher finds the
-  bindings, through the action guards (`SolvedForm.realRun_of_observed`) and then the equation
-  guards, whatever their order (`SolvedForm.mem_matchEqGuards_of_guardedOf`): the matcher reads
-  them in passes (`matchEqGuards`), each pass reading the guards one side of which has its
-  binders bound, and the equation guards of a universal `guardedOf` reads as guarded bind its
-  binders from the binders of its action guards, in some order
-  (`SolvedForm.eqsBind_of_guardedOf`); every binder is in a guard
-  (`SolvedForm.binders_of_guardedOf`).  While the matcher read the equation guards
-  in one pass, in order, this failed in the scope (`SolvedGuardOrder` in
-  `Tamalean/Test/Search/SolvedFormulas.lean`): with the rules `P: [ ] --[ A('d'), B('c') ]-> [ ]`
-  and `Q: [ ] --[ C('e') ]-> [ ]`, the true lemma `All a #i. A(a) @ #i ==> Ex x y z #j. B(x) @ #j
-  & y = z & y = x & z = x` has the universal `∀x y z #j. ¬B(x) @ #j ∨ y ≠ z ∨ y ≠ x ∨ z ≠ x` in
-  its negation, whose equation `y = z` the matcher read before `y = x` and `z = x` bound its
-  sides; the saturation never took the instance at `x = y = z = 'c'`, and `certify` ended at a
-  solved leaf whose built trace falsified the universal.  `certify` now proves the lemma in both
-  orders.  What is left:
-  * every step of the built trace with an action that a guard can match is the step of a class
-    with a node, whose actions the leaf observes at its slot (`Invariant.actionsUnified`): an
-    `isend` too, whose node comes with every `In` premise (`withExploit`), or answers a `K` the
-    leaf observes at a slot without a step (`solveAction`); the construction adds no `isend` of
-    its own, an `fr` only for a fresh name of the attacker's own or a dummy name, whose `Fresh`
-    no guard of the scope reads, and the attacker's derivation of a `KU` only at a class that
-    observes it; so the leaf observes each action guard's action at a slot of its binder's time
-    point, one slot for each binder (`SolvedForm.GuardsObservedAt`).
-  The checker reads the instance at the match (proved, `SolvedForm.instanceRead_of_bindsAt`): an
-  action guard's instance is, after the definitions, the observation it was matched against, at
-  the same slot, which refutes it, and the two sides of an equation guard between two messages are
-  one after the definitions, which refutes its negation (`refutedIn`).  The checker gives every
-  instance a residual: where a binder of the universal's body would capture a variable of the
-  match, it renames the binders apart first (`NNFFormula.substApart`).  While it rejected such an
-  instance, the saturation skipped it, and seeds that the statements from a seed admit missed an
-  attack and a proof (`Tamalean/Test/Search/CaptureAvoiding.lean`).  An equation guard between
-  two time points is proved: the checker refutes it where the leaf's time equalities make its two
-  slots one class (`sameSlot`), as Tamarin, which substitutes such slots into one, and the layout
-  gives two slots one time point exactly where they are one class
-  (`SolvedForm.laidRealization_iv_eq_iff`), so the guard holds on the built trace at slots of one
-  class (`SolvedForm.matchRead_of_guardsObserved`).
-  Discharged by a proof of what is left. -/
-  guardsMatched : ∀ l w rz, BuiltFromSolved registry D lemmas ctx₀ l w rz →
-    OpenNamesFaithful registry (readCtx l.ctx) → LemmasHold registry lemmas →
-    ∀ ψ g, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
-      guardedOf ψ = some g → ∀ v w', GuardsHoldAt registry.theory (traceOfD registry w) g rz.tv
-        rz.iv v w' →
-          ∃ slot, GuardsObservedAt registry.theory (readCtx l.ctx) g rz.tv rz.iv v w' slot
 
 /-- **The step from a trace that realizes a solved leaf to an attack**: the witness evaluator on
 the lemma's negation, for the search from `ctx₀`, the seed of the negation of `φ`, with the
@@ -1812,24 +1731,30 @@ theorem BuiltFromSolved.holdsB_chain {registry : GRuleRegistry Sig}
         | _ => simp at hcp
 
 /-- **The saturation reads a match of a guarded universal of a solved leaf at every value of its
-binders at which its guards hold on the built trace** (`MatchRead`), where what is left of it holds
-(`GuardsObservedAt`, what `ConstructionGaps.guardsMatched` asks): the leaf applies no
-destructor (`Invariant`), the construction's names are faithful, and the realization gives each
-variable of the leaf the construction's value (`SolvedForm.matchRead_of_guardsObserved`). -/
+binders at which its guards hold on the built trace** (`MatchRead`): the leaf observes each action
+guard's action at a slot of its binder's time point (`SolvedForm.SolvedBuilt.guardsObservedAt`:
+the guards are no `KU` and no `Fresh`, the invariant's `GuardedUniversals`, and a step of the
+built trace that logs another action is a node's, whose actions the leaf observes at its slot, the
+invariant's `ActionsUnified`, every rule that logs a `KU` logging nothing else), so the matcher
+finds the match there and the checker reads the instance there
+(`SolvedForm.matchRead_of_guardsObserved`), where the leaf applies no destructor (`Invariant`),
+the construction's names are faithful, and the realization gives each variable of the leaf the
+construction's value. -/
 theorem BuiltFromSolved.matchRead {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    (halone : registry.attackerActionsAloneB = true)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
     (hfaith : OpenNamesFaithful registry (readCtx l.ctx)) {ψ : NNFFormula Sig} {g : Guarded Sig}
     (hψ : Constraint.formula ψ ∈ readCtx l.ctx) (hg : guardedOf ψ = some g)
     {v : TermMetaId → Sig.GTerm} {w' : TimeMetaId → Nat}
-    (hG : GuardsHoldAt registry.theory (traceOfD registry w) g rz.tv rz.iv v w')
-    (hleft : ∃ slot, GuardsObservedAt registry.theory (readCtx l.ctx) g rz.tv rz.iv v w' slot) :
+    (hG : GuardsHoldAt registry.theory (traceOfD registry w) g rz.tv rz.iv v w') :
     MatchRead registry (readCtx l.ctx) ψ g rz.tv rz.iv v w' := by
   have hinv := hB.1.invariant
-  obtain ⟨slot, hobs⟩ := hleft
-  obtain ⟨cert, -, rfl, rfl, -⟩ := hB.solvedBuilt hT
+  obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hT
+  obtain ⟨slot, hobs⟩ := h.guardsObservedAt hinv.actionsUnified halone
+    (guards_of_guardedUniversals hinv.guardedUniversals hψ hg) (binders_of_guardedOf hg).2.2 hG
   exact matchRead_of_guardsObserved hT hinv.shape hfaith
     (fun m hm => laidRealization_tv hm) hψ hg hG
     (fun a b ha hb he => by
@@ -1865,8 +1790,7 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
   | formula ψ =>
       exact hB.formulas S hc (hB.evalT_formulas hT S.model.names S.model.actionsAlone
         (fun ψ hψ _ => hlem ψ hψ _ (hB.validTrace hT) rz.tv rz.iv)
-        (fun ψ g hψ hl hg v w' hG => hB.matchRead hT hfaith hψ hg hG
-          (cons.guardsMatched l w rz hB hfaith hlem ψ g hψ hl hg v w' hG)) ψ
+        (fun ψ g hψ _ hg v w' hG => hB.matchRead hT S.model.actionsAlone hfaith hψ hg hG) ψ
         (Ctx.mem_expand_of_mem hc rfl)) π
   | edge s k t i => exact hB.holdsB_edge hT hedges hc
   | chain s k t i => exact hB.holdsB_chain hT hinv.chainStarts hedges hc

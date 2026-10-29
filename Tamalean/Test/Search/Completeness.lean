@@ -886,6 +886,14 @@ info: 'Tamalean.Core.Refutation.SolvedForm.instanceRead_of_bindsAt' depends on a
 #print axioms Tamalean.Core.Refutation.SolvedForm.instanceRead_of_bindsAt
 
 /--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.guardsObservedAt' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.guardsObservedAt
+
+/--
 info: 'Tamalean.Core.Refutation.SolvedForm.eq_of_eval_openNames' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
@@ -1618,7 +1626,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
     return ((← findDocString? env (n ++ f)).getD "").startsWith "TODO (completeness gap):"
   return (fields.size, marked.size)
 
-/-- info: (2, 2) -/
+/-- info: (1, 1) -/
 #guard_msgs in
 #eval markedFields ``ConstructionGaps
 
