@@ -676,12 +676,16 @@ structure TableScope (registry : GRuleRegistry Sig) (table : List (SourceEntry S
   does. -/
   binders : ∀ e ∈ table, e.goal.bindersOccurB = true
 
-/-- An open leaf of an entry is one of the leaves the plan checker returns for it. -/
+/-- An open leaf of an entry without seeds is one of the leaves the plan checker returns for
+it. -/
 theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.mem_leafCtxs_of_mem_cases
-    {e : SourceEntry Sig} {leaf : Ctx Sig} (h : leaf ∈ e.cases) : leaf ∈ e.leafCtxs := by
+    {e : SourceEntry Sig} (h₀ : e.seeds = []) {leaf : Ctx Sig} (h : leaf ∈ e.cases) :
+    leaf ∈ e.leafCtxs := by
   obtain ⟨⟨l, b⟩, hl, hlb⟩ := List.mem_filterMap.mp h
   cases b
   · cases hlb
+    simp only [SourceEntry.unseed, h₀, List.map_nil, List.contains_nil, Bool.not_false,
+      List.filter_true]
     exact List.mem_map_of_mem hl
   · cases hlb
 
@@ -748,7 +752,7 @@ theorem TableScope.reached (ht : TableScope registry table) {e : SourceEntry Sig
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at hin
   exact ⟨E, D, hku, hkd, GraphTable.nil hD hS, checkLeafPlan_reached
     (LeafPlan.dataPasses_scope hin.1.1.1.1.1.2 hin.1.1.2 hin.2) hchk leaf
-    (SourceEntry.mem_leafCtxs_of_mem_cases hl)⟩
+    (SourceEntry.mem_leafCtxs_of_mem_cases (ht.seeds_nil he) hl)⟩
 
 /-- **Every leaf of a table of the scope keeps the invariant**, and the goals have no constraint but
 formulas and sort conditions: a leaf is a context the checker reaches from its entry's goal,
@@ -783,16 +787,24 @@ def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.scopeB (T : GTheory Sig)
     e.goal.bindersOccurB
 
 /-- **A table of checked entries that pass the test is in the scope** (`SourceEntry.scopeB`):
-each entry's leaves are the plan checker's with data without a table or graph sources, under
+each entry's leaves are the plan checker's from its start (`SourceEntry.start`, the first part of
+its certificate, `SourceEntry.CheckedOn.checks`) with data without a table or graph sources, under
 evidence that every rule concluding a `KU` logs it, as `source_table` computes and certifies them
-with the model's evidence. -/
+with the model's evidence.  An entry that passes the test has no seeds, so its start is its
+goal. -/
 theorem TableScope.of_scopeB {E : RegistryEvidence registry} {D : CriteriaData Sig}
     (hD : D.table = []) (hS : D.graphSources = [])
-    (hc : ∀ e ∈ table, @checkLeafPlan Sig registry E D e.goal e.plan = some e.leafCtxs)
+    (hc : ∀ e ∈ table, @checkLeafPlan Sig registry E D e.start e.plan = some e.leafCtxs)
     (hku : E.kuLogged = true) (hkd : E.kdFromOutputs = true)
     (hs : table.all (·.scopeB registry.theory) = true) :
     TableScope registry table where
-  checked e he := ⟨E, D, hku, hkd, hD, hS, hc e he⟩
+  checked e he := by
+    have := List.all_eq_true.mp hs e he
+    simp only [SourceEntry.scopeB, SourceEntry.inScopeB, Bool.and_eq_true] at this
+    have h₀ : e.seeds = [] := List.isEmpty_iff.mp this.1.1.1.1.1.1.1.1.1.1.1.1
+    have hc := hc e he
+    rw [SourceEntry.start, h₀, List.map_nil, List.nil_append] at hc
+    exact ⟨E, D, hku, hkd, hD, hS, hc⟩
   entries e he := by
     have := List.all_eq_true.mp hs e he
     simp only [SourceEntry.scopeB, Bool.and_eq_true] at this

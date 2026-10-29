@@ -100,11 +100,11 @@ def checkLeafPlan (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (plan : LeafPlan Sig) : Option (List (Ctx Sig)) :=
   checkLeafPlanFrom registry D (Supply.ofCtx ctx) ctx plan
 
-/-- **The plan checker returns a table entry's leaves** for its plan on its goal
-(`SourceEntry`), with the criteria's data `D` (the data of no criteria:
+/-- **The plan checker returns a table entry's leaves** for its plan on its goal with its seeds
+in front (`SourceEntry.start`), with the criteria's data `D` (the data of no criteria:
 the entry over every trace).  What the kernel evaluates once per entry. -/
 def SourceEntry.checks (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (e : SourceEntry Sig) : Bool :=
-  decide (checkLeafPlan registry D e.goal e.plan = some e.leafCtxs)
+  decide (checkLeafPlan registry D e.start e.plan = some e.leafCtxs)
 
 end Tamalean.Core.Refutation.Checker

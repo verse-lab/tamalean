@@ -1,15 +1,18 @@
 import Tamalean.Engine.Proof.Sources.SourceCases
 import Tamalean.Core.Proof.Checker.RenameSound
 import Tamalean.Core.Proof.Sources.GraphSourcesSound
+import Tamalean.Core.Proof.Checker.LemmaReuseSound
 
 /-!
 # Source tables: the covering theorem
 
 **The certificate of an entry** (`SourceEntry.CheckedOn`): the plan checker, run on the entry's
-goal with its plan, returns the entry's leaves, and no valuation realizes a closed leaf on a
-valid trace of the set the certificate is over.  The first is one evaluation by the kernel
+goal with its seeds in front (`SourceEntry.start`) and its plan, returns the entry's leaves; no
+valuation realizes a closed leaf on a valid trace of the set the certificate is over; and every
+seed holds on each such trace, under every valuation.  The first is one evaluation by the kernel
 (`SourceEntry.checks`); the second is one obligation per closed leaf, of the kind every plan
-leaves to Lean's context (`checkLeafPlan_sound`).
+leaves to Lean's context (`checkLeafPlan_sound`); the third cites the theorem of each seeded
+lemma (`ReusableLemma.seeded_holds`), and an entry without seeds has it at once.
 
 **The covering theorem** (`SourceEntry.covers`): an entry so certified with a model's criteria
 covers its goal at every use, on the valid traces the criteria keep.  Where the entry gives cases
@@ -18,10 +21,11 @@ for a context that holds (`SourceEntry.casesAt?`), one of them is in the extendi
 its supply is at least the context's and bounds it.  That is the form a case of every reduction
 has (`checkReductionFromR_caseExtends`), so the cases of an entry compose with the reductions of
 a plan as theirs do.  The goal holds at the use under the use's patterns and slots
-(`Constraint.rename_holds`); the plan checker in the extending form gives a leaf that holds
-(`checkLeafPlan_extends`); a closed leaf would be realized; an open one is a case, and the
-renaming lemma puts it on the using context (`leaf_rename_holds`).  A normal-form condition of
-the goal, which the using context has, gives every metavariable under it a pattern with a
+(`Constraint.rename_holds`), and so do the seeds, which hold under every valuation, so the
+plan's start does; the plan checker in the extending form gives a leaf that holds
+(`checkLeafPlan_extends`); a closed leaf would be realized; an open one without the seeds is a
+case, and the renaming lemma puts it on the using context (`leaf_rename_holds`).  A normal-form
+condition of the goal, which the using context has, gives every metavariable under it a pattern with a
 normal-form instance there (`Irreducible.of_subst_meta`, the carrier's subterm law), so a case's
 normal-form condition on such a metavariable renames whatever the use's pattern is
 (`SourceEntry.normalMetas`).
@@ -51,29 +55,66 @@ open Tamalean.Core
 variable {Sig : GProtocolSignature}
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
-/-- **The certificate of an entry**, with the criteria's data `D`, over the valid traces `NR` keeps: the plan checker returns the entry's leaves for its plan on its
-goal, and no valuation realizes a closed leaf on such a trace. -/
+/-- **The certificate of an entry**, with the criteria's data `D`, over the valid traces `NR`
+keeps: the plan checker returns the entry's leaves for its plan on its goal with its seeds in
+front (`SourceEntry.start`), no valuation realizes a closed leaf on such a trace, and each seed
+holds on such a trace under every valuation.  An entry without seeds needs no proof of the
+last. -/
 structure SourceEntry.CheckedOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (NR : GDetailedTrace Sig → Prop) (e : SourceEntry Sig) : Prop where
   /-- The plan checker returns the entry's leaves. -/
-  checks : checkLeafPlan registry D e.goal e.plan = some e.leafCtxs
+  checks : checkLeafPlan registry D e.start e.plan = some e.leafCtxs
   /-- A closed leaf is contradictory on a valid trace that meets `NR`. -/
   closed : ∀ l ∈ e.closed, ∀ {dt : GDetailedTrace Sig}, registry.ValidTrace dt → NR dt →
     CtxRealized registry dt l → False
+  /-- Each seed holds on a valid trace that meets `NR`, under every valuation. -/
+  seedsHold : ∀ φ ∈ e.seeds, ∀ {dt : GDetailedTrace Sig}, registry.ValidTrace dt → NR dt →
+    ∀ (tv : Sig.TermValuation) (iv : TimeValuation), φ.evalT registry.theory dt tv iv := by
+    intro _ h; cases h
 
 /-- The certificate's first part from the kernel's evaluation (`SourceEntry.checks`). -/
 theorem SourceEntry.checks_eq {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {e : SourceEntry Sig} (h : e.checks registry D = true) :
-    checkLeafPlan registry D e.goal e.plan = some e.leafCtxs :=
+    checkLeafPlan registry D e.start e.plan = some e.leafCtxs :=
   of_decide_eq_true h
 
-/-- A leaf of an entry is one of its cases or one of its closed leaves. -/
+/-- **A seeded lemma that holds is a seed's certificate**: the lemma with its variables moved up
+(`ReusableLemma.seeded`) holds on every valid trace, under every valuation, as the lemma does
+(`NNFFormula.evalT_shift_closed`). -/
+theorem _root_.Tamalean.Core.ReusableLemma.seeded_holds {registry : GRuleRegistry Sig}
+    (L : ReusableLemma registry) (hL : L.Holds) (offM offT : Nat) {NR : GDetailedTrace Sig → Prop}
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (_ : NR dt)
+    (tv : Sig.TermValuation) (iv : TimeValuation) :
+    (L.seeded offM offT).evalT registry.theory dt tv iv :=
+  (NNFFormula.evalT_shift_closed registry.theory dt L.closed offM offT tv iv).mpr
+    (hL hv.1 hv.2 tv iv)
+
+/-- A leaf of an entry, without the seeds, is one of its cases, or it is one of its closed
+leaves. -/
 theorem SourceEntry.mem_cases_or_closed {e : SourceEntry Sig} {l : Ctx Sig}
-    (h : l ∈ e.leafCtxs) : l ∈ e.cases ∨ l ∈ e.closed := by
+    (h : l ∈ e.leafCtxs) : e.unseed l ∈ e.cases ∨ l ∈ e.closed := by
   obtain ⟨⟨l', b⟩, hmem, rfl⟩ := List.mem_map.mp h
   cases b with
   | false => exact .inl (List.mem_filterMap.mpr ⟨_, hmem, by simp⟩)
   | true => exact .inr (List.mem_filterMap.mpr ⟨_, hmem, by simp⟩)
+
+/-- **The start of an entry holds where its goal does**, on a trace where its seeds hold: the seeds
+under every valuation, the goal under these. -/
+theorem SourceEntry.start_holds {registry : GRuleRegistry Sig} {e : SourceEntry Sig}
+    {dt : GDetailedTrace Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (hseeds : ∀ φ ∈ e.seeds, φ.evalT registry.theory dt tv iv)
+    (hgoal : ∀ c ∈ e.goal, c.holds registry dt tv iv π) :
+    ∀ c ∈ e.start, c.holds registry dt tv iv π := by
+  intro c hc
+  rcases List.mem_append.mp hc with hc | hc
+  · obtain ⟨φ, hφ, rfl⟩ := List.mem_map.mp hc
+    exact hseeds φ hφ
+  · exact hgoal c hc
+
+/-- The constraints of a leaf without the seeds are the leaf's. -/
+theorem SourceEntry.mem_of_mem_unseed {e : SourceEntry Sig} {l : Ctx Sig} {c : Constraint Sig}
+    (h : c ∈ e.unseed l) : c ∈ l :=
+  (List.mem_filter.mp h).1
 
 /-- **What is found in an expansion that holds, holds** (`Constraint.foundIn`): a constraint of
 the expansion. -/
@@ -128,10 +169,11 @@ extending form too, then in a context that its supply `next` bounds and that hol
 provider assignment of the trace, where the goal holds under the use's patterns and slots, the
 use's pattern for each metavariable under the goal's normal-form conditions has a normal-form
 instance, the use is below the supply and the renaming is safe for every case, one of the entry's
-cases at the use is in the extending form.  The plan checker in the extending form gives a leaf
-that holds (`checkLeafPlan_extends`); a closed leaf would be realized; an open one is a case, and
-the renaming lemma puts it on the using context (`leaf_rename_holds`).  The covering theorem
-(`SourceEntry.covers`) and the entry's certificate as a graph source
+cases at the use is in the extending form.  The seeds hold under every valuation, so the plan's
+start holds; the plan checker in the extending form gives a leaf that holds
+(`checkLeafPlan_extends`); a closed leaf would be realized; an open one without the seeds is a
+case, and the renaming lemma puts it on the using context (`leaf_rename_holds`).  The covering
+theorem (`SourceEntry.covers`) and the entry's certificate as a graph source
 (`SourceEntry.graphExtendsOn`) both rest on it. -/
 theorem SourceEntry.covers_of_goal (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (R : RedundancyCriteria registry)
@@ -147,12 +189,27 @@ theorem SourceEntry.covers_of_goal (registry : GRuleRegistry Sig) [RegistryEvide
       (fun x => iv (u.slotOf x)) π)
     (hbelow : e.useBelow next u = true) (hsafe : e.casesSafe registry.theory next u = true) :
     ∃ leaf ∈ e.cases, CaseExtends registry dt π next tv iv (e.caseAt next ctx u leaf) := by
-  -- a leaf of the plan holds under an extension
-  obtain ⟨leaf, hleaf, tv', iv', htv, hiv, hholds⟩ :=
-    checkLeafPlan_extends registry R hv hn hπ he.checks hgoal
-  rcases SourceEntry.mem_cases_or_closed hleaf with hcase | hclosed
+  -- a leaf of the plan holds under an extension: the seeds hold, so the plan's start does
+  obtain ⟨raw, hraw, tv', iv', htv₀, hiv₀, hraw'⟩ :=
+    checkLeafPlan_extends registry R hv hn hπ he.checks
+      (SourceEntry.start_holds (fun φ hφ => he.seedsHold φ hφ hv hn _ _) hgoal)
+  rcases SourceEntry.mem_cases_or_closed hraw with hcase | hclosed
   swap
-  · exact (he.closed leaf hclosed hv hn ⟨tv', iv', π, hπ, hholds⟩).elim
+  · exact (he.closed raw hclosed hv hn ⟨tv', iv', π, hπ, hraw'⟩).elim
+  -- the case is the leaf without the seeds, which holds where the leaf does; the extension
+  -- agrees below the start's ceilings, which are at least the goal's
+  obtain ⟨leaf, hleaf⟩ : ∃ leaf, leaf = e.unseed raw := ⟨_, rfl⟩
+  rw [← hleaf] at hcase
+  have hholds : ∀ c ∈ leaf, c.holds registry dt tv' iv' π :=
+    fun c hc => hraw' c (SourceEntry.mem_of_mem_unseed (hleaf ▸ hc))
+  have htv : ∀ m : TermMetaId, m.val < ctxTermCeil e.goal → tv' m = (u.termOf m).eval tv :=
+    fun m hm => htv₀ m (by
+      rw [SourceEntry.start, ctxTermCeil_append]
+      exact Nat.lt_of_lt_of_le hm (Nat.le_max_right _ _))
+  have hiv : ∀ x : TimeMetaId, x.val < ctxSlotCeil e.goal → iv' x = iv (u.slotOf x) :=
+    fun x hx => hiv₀ x (by
+      rw [SourceEntry.start, ctxSlotCeil_append]
+      exact Nat.lt_of_lt_of_le hx (Nat.le_max_right _ _))
   -- the use is below the supply
   simp only [SourceEntry.useBelow, Bool.and_eq_true, List.all_eq_true, List.mem_range,
     decide_eq_true_eq] at hbelow

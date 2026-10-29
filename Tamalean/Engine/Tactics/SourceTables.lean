@@ -20,7 +20,8 @@ command rebuilds each entry as a literal term and emits:
 
 * `T.entry<k>`, the entry (`SourceEntry`), a definition;
 * `T.entry<k>_checks`, the plan checker's verdict `checkLeafPlan … = some leaves` on the literal
-  goal, plan and leaves, proved by reflexivity: the kernel evaluates the checker;
+  start (the entry's goal, as the entry has no seeds), plan and leaves, proved by reflexivity: the
+  kernel evaluates the checker;
 * `T.entry<k>_closed<j>`, one theorem per closed leaf: no valuation realizes it on a valid trace
   (one the criteria keep), proved in Lean's context as `certify` proves a plan's leaves
   (`Leaf.closeLeaf`), on the part of the leaf the search says its contradiction is in;
@@ -168,15 +169,21 @@ private structure EntryStats where
 
 /-- **Emit one entry** `d` of a table as `name` (`T.entry<k>`), with its certificate
 `name_checked`: the closed leaves first, each a theorem `name_closed<j>` or, where Lean's
-automation does not close it, emitted open; then the entry, the plan checker's verdict on it
-(`name_checks`, which the kernel evaluates), and the certificate from these. -/
+automation does not close it, emitted open; then the entry, without seeds, the plan checker's
+verdict on it (`name_checks`, which the kernel evaluates), and the certificate from these. -/
 private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name : Name)
     (d : Search.EntryData) : TermElabM EntryStats := do
   let sig := T.sig
   let cTy := mkApp (mkConst ``Constraint) sig
   let ctxTy := mkApp (mkConst ``Ctx) sig
   let suffixed := fun (s : String) => name.appendAfter s
-  let goalE := listE cTy (← d.goal.mapM fun c => constraintE sc T.registry c)
+  let goalCs ← d.goal.mapM fun c => constraintE sc T.registry c
+  let goalE := listE cTy goalCs
+  -- no seeds: the plan starts from the goal
+  let seedCs : List Expr := []
+  let fmlTy := mkApp (mkConst ``NNFFormula) sig
+  let seedsE := listE fmlTy (seedCs.map (·.appArg!))
+  let startE := listE cTy (seedCs ++ goalCs)
   let planE ← leafPlanE sc d.plan
   -- the closed leaves, in Lean's context
   let t₀ ← IO.monoMsNow
@@ -212,12 +219,11 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
   let entryTy := mkApp (mkConst ``SourceEntry) sig
   addAndCompile (.defnDecl {
     name, levelParams := [], type := entryTy
-    value := mkAppN (mkConst ``SourceEntry.mk) #[sig, goalE, planE, leavesE, guardE,
-      mkApp (mkConst ``List.nil [0]) (mkApp (mkConst ``NNFFormula) sig)]
+    value := mkAppN (mkConst ``SourceEntry.mk) #[sig, goalE, planE, leavesE, guardE, seedsE]
     hints := .abbrev, safety := .safe })
   let entry := mkConst name
-  -- the plan checker's verdict, on the literal goal, plan and leaves: the kernel evaluates it
-  let lhs := mkAppN (mkConst ``checkLeafPlan) #[sig, T.registry, T.A.E, T.A.D, goalE, planE]
+  -- the plan checker's verdict, on the literal start, plan and leaves: the kernel evaluates it
+  let lhs := mkAppN (mkConst ``checkLeafPlan) #[sig, T.registry, T.A.E, T.A.D, startE, planE]
   let rhs := mkApp2 (mkConst ``Option.some [0]) (mkApp (mkConst ``List [0]) ctxTy)
     (listE ctxTy (leaves.toList.map (·.1)))
   let checks := suffixed "_checks"
@@ -246,10 +252,19 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
       mkAppN (mkConst thm) (#[dt, htr, hfu] ++ if T.criteria?.isSome then #[hn] else #[])
     let all ← mkMemForall T.registry dt sig (closedThms.map (·.1)) pfs
     mkLambdaFVars xs (mkApp2 all l hl)
+  -- the entry has no seeds
+  let .forallE _ seedsTy _ _ ← whnf (← inferType (mkApp partial_ closedPf))
+    | throwError "source_table: unexpected type of `SourceEntry.CheckedOn.mk`"
+  let seedsPf ← forallBoundedTelescope (← whnf seedsTy.consumeTypeAnnotations) (some 2)
+      fun xs body => do
+    let #[φ, _] := xs
+      | throwError "source_table: unexpected statement of `SourceEntry.CheckedOn.seedsHold`"
+    let P ← mkLambdaFVars #[φ] body
+    mkMemForallOf fmlTy P #[] #[]
   addDecl (.thmDecl {
     name := suffixed "_checked", levelParams := []
     type := mkAppN (mkConst certName) #[sig, T.registry, T.A.E, T.A.D, T.NR, entry]
-    value := mkApp partial_ closedPf })
+    value := mkApp2 partial_ closedPf seedsPf })
   return { text := d.text, nodes := d.nodes
            cases := (leaves.filter (!·.2)).size - opened.size
            proved := closedThms.size, opened := opened.toList
