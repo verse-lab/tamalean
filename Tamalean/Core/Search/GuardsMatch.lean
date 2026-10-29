@@ -10,9 +10,10 @@ at every value of its binders at which its guards hold (`MatchRead`, `Universals
 match the saturation reads is a run of a syntactic matcher: each action guard against an
 observation of the leaf, after its definitions (`findGuardMatch`, `matchActionPat`), then the
 equation guards, in passes until it has read each of them (`matchEqGuards`).  This file proves
-that the matcher finds the match at the binders' values, where the leaf observes each action
-guard's action at a slot of the guard's time point (`matchRead_of_guardsLeft`).  What is left of
-`MatchRead` is then stated by `GuardsLeft`.
+that the matcher finds the match at the binders' values, and that the checker reads the instance
+there, where the leaf observes each action guard's action at a slot of the guard's time point
+(`matchRead_of_guardsObserved`), which the trace read off a solved leaf gives
+(`SolvedBuilt.guardsObservedAt`, `GuardsObserved.lean`).
 
 * **Values to patterns.**  The construction's names for the variables a leaf leaves open are
   faithful (`OpenNamesFaithful`): two variables get two names, none of which a pattern of the leaf
@@ -37,6 +38,16 @@ guard's action at a slot of the guard's time point (`matchRead_of_guardsLeft`). 
   binders bound so far, so the passes read every guard (`mem_matchEqGuards_of_bind`).  Every
   binder of a guarded universal is in an action guard or an equation guard
   (`binders_of_guardedOf`), so the match binds them all (`mem_matchEqGuards_of_guardedOf`).
+* **The instance.**  At the match, the instance of each guard after the definitions has the
+  guard's value at the binders' values and is within the construction's base and names
+  (`subst_instSubst_eval`, `patWithin_resolveN_instSubst`): the construction's valuation gives a
+  variable of a pattern a binder is bound to its name (`Bindable.valuation_eq`; a variable the
+  definitions define is the leaf's, `ctxDefs_key_mem`).  So an action guard's instance is, after
+  the definitions, the observation it was matched against (`eqAct_of_eval_openNames`), at the
+  same slot (`lookupSlot_matchEqGuards`), which refutes it, and the residual does not keep it
+  (`disjuncts_contains_eq_false`); and the two sides of an equation guard between messages, which
+  holds there, are one after the definitions, which refutes its negation
+  (`instanceRead_of_bindsAt`).
 
 The order of the equation guards does not matter: in `∀x y z #i. ¬B(x) @ #i ∨ y ≠ z ∨ y ≠ x ∨
 z ≠ x ∨ …`, the first pass leaves `y = z`, whose sides have binders that no guard before it binds,
@@ -1608,12 +1619,34 @@ theorem alignArgwise_of (P : Sig.GTermPattern → Prop)
           · simp at he
         · simp at he
 
-/-- **The definitions of a context keep a property of the sides of its equations** that their
-arguments keep: a definition is a part of an equation (`orientWith_side`). -/
-theorem ctxDefs_of (T : GTheory Sig) {ctx : Ctx Sig} (P : Sig.GTermPattern → Prop)
+/-- The variable a definition read off an equation defines is one of its sides. -/
+theorem orientWith_key {defs : List (TermMetaId × Sig.GTermPattern)}
+    {e : Sig.GTermPattern × Sig.GTermPattern} {d : TermMetaId × Sig.GTermPattern}
+    (h : orientWith defs e = some d) : .metaVar d.1 = e.1 ∨ .metaVar d.1 = e.2 := by
+  obtain ⟨l, r⟩ := e
+  unfold orientWith at h
+  split at h
+  · rename_i heq
+    simp only [Prod.mk.injEq] at heq
+    obtain ⟨rfl, rfl⟩ := heq
+    split_ifs at h <;> cases h <;> simp
+  · rename_i heq
+    cases h
+    simp only [Prod.mk.injEq] at heq
+    exact .inl heq.1.symm
+  · rename_i heq
+    cases h
+    simp only [Prod.mk.injEq] at heq
+    exact .inr heq.2.symm
+  · cases h
+
+/-- **The definitions of a context keep a property of the sides of its equations**, and so do the
+variables they define, where the property is kept by the arguments of an application: a definition
+and its variable are parts of an equation (`orientWith_side`, `orientWith_key`). -/
+theorem ctxDefs_both_of (T : GTheory Sig) {ctx : Ctx Sig} (P : Sig.GTermPattern → Prop)
     (hP : ∀ f as, P (.func f as) → ∀ a ∈ as, P a)
     (h : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx → P a ∧ P b) :
-    ∀ d ∈ ctxDefs T ctx, P d.2 := by
+    ∀ d ∈ ctxDefs T ctx, P d.2 ∧ P (.metaVar d.1) := by
   have hpairs : ∀ e ∈ (ctxEqPairs T ctx).reverse, P e.1 ∧ P e.2 := by
     intro e he
     rw [List.mem_reverse] at he
@@ -1628,8 +1661,8 @@ theorem ctxDefs_of (T : GTheory Sig) {ctx : Ctx Sig} (P : Sig.GTermPattern → P
   generalize (ctxEqPairs T ctx).reverse = es at hpairs
   suffices ∀ (es : List (Sig.GTermPattern × Sig.GTermPattern))
       (defs : List (TermMetaId × Sig.GTermPattern)),
-      (∀ e ∈ es, P e.1 ∧ P e.2) → (∀ d ∈ defs, P d.2) →
-      ∀ d ∈ es.foldl addDef defs, P d.2 from this es [] hpairs (by simp)
+      (∀ e ∈ es, P e.1 ∧ P e.2) → (∀ d ∈ defs, P d.2 ∧ P (.metaVar d.1)) →
+      ∀ d ∈ es.foldl addDef defs, P d.2 ∧ P (.metaVar d.1) from this es [] hpairs (by simp)
   intro es
   induction es with
   | nil => intro defs _ hd; exact hd
@@ -1644,10 +1677,38 @@ theorem ctxDefs_of (T : GTheory Sig) {ctx : Ctx Sig} (P : Sig.GTermPattern → P
         split_ifs at hdm
         · exact hd d hdm
         · rcases List.mem_cons.mp hdm with rfl | hdm
-          · rcases orientWith_side hor with h1 | h1
-            · rw [h1]; exact (hes e List.mem_cons_self).1
-            · rw [h1]; exact (hes e List.mem_cons_self).2
+          · have he := hes e List.mem_cons_self
+            refine ⟨?_, ?_⟩
+            · rcases orientWith_side hor with h1 | h1
+              · rw [h1]; exact he.1
+              · rw [h1]; exact he.2
+            · rcases orientWith_key hor with h1 | h1
+              · rw [h1]; exact he.1
+              · rw [h1]; exact he.2
           · exact hd d hdm
+
+/-- **The definitions of a context keep a property of the sides of its equations** that their
+arguments keep: a definition is a part of an equation (`ctxDefs_both_of`). -/
+theorem ctxDefs_of (T : GTheory Sig) {ctx : Ctx Sig} (P : Sig.GTermPattern → Prop)
+    (hP : ∀ f as, P (.func f as) → ∀ a ∈ as, P a)
+    (h : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx → P a ∧ P b) :
+    ∀ d ∈ ctxDefs T ctx, P d.2 :=
+  fun d hd => (ctxDefs_both_of T P hP h d hd).1
+
+/-- **Every variable a leaf's definitions define is a variable of the leaf.** -/
+theorem ctxDefs_key_mem (T : GTheory Sig) (X : Ctx Sig) :
+    ∀ d ∈ ctxDefs T (readCtx X), d.1 ∈ X.flatMap Constraint.termMetas := by
+  intro d hd
+  have := ctxDefs_both_of T (ctx := readCtx X)
+    (fun q => ∀ m ∈ q.metas, m ∈ X.flatMap Constraint.termMetas)
+    (fun f as h a ha m hm => h m (by
+      simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩))
+    (fun a b hab => ⟨fun m hm => meta_mem_of_formula_mem_readCtx hab (by
+        simp [Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
+          TraceFormula.termMetas, hm]), fun m hm => meta_mem_of_formula_mem_readCtx hab (by
+        simp [Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
+          TraceFormula.termMetas, hm])⟩) d hd
+  exact this.2 d.1 (by simp)
 
 end Patterns
 
@@ -1667,7 +1728,302 @@ theorem lookup_guardFree {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat
   unfold guardFree
   exact lookup_map_pair _ _ (List.mem_eraseDups.mpr (List.mem_filter.mpr ⟨hy, by simpa using hyx⟩))
 
-/-! ## What is left, and the match -/
+/-! ## The instance at a match of values -/
+
+section Instance
+
+variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {tv : Sig.TermValuation}
+
+/-- **The construction's valuation gives a variable of a pattern the matcher may bind its name**:
+a variable the leaf's definitions leave alone resolves to itself, and one they define is a
+variable of the leaf (`ctxDefs_key_mem`), where `tv` is the valuation, which gives it its name
+(`Bindable.named`). -/
+theorem Bindable.valuation_eq {r : Sig.GTermPattern}
+    (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry (readCtx X) m)
+    (hr : Bindable registry (readCtx X) tv r) :
+    ∀ m ∈ r.metas, valuation registry (readCtx X) m = openNames registry (readCtx X) m := by
+  intro m hm
+  cases hd : (ctxDefs registry.theory (readCtx X)).find? (fun d => d.1 == m) with
+  | some d =>
+      have hdm : d.1 = m := by simpa using List.find?_some hd
+      have hmX := ctxDefs_key_mem registry.theory X d (List.mem_of_find?_eq_some hd)
+      rw [hdm] at hmX
+      rw [← htv m hmX]
+      exact hr.named m hm
+  | none =>
+      have hfix : (GTermPattern.metaVar m : Sig.GTermPattern).subst
+          (defsSubst (ctxDefs registry.theory (readCtx X))) = .metaVar m := by
+        simp [defsSubst, hd]
+      simp only [valuation]
+      rw [resolveN_of_fixed hfix]
+      rfl
+
+/-- **The instance of a binder at the bindings has the binder's value**, under the construction's
+valuation: a binder bound to a pattern the matcher may bind, at the binder's value
+(`BindsAt`, `Bindable.valuation_eq`), and a variable of the leaf no binder names, at its own. -/
+theorem instSubst_eval_valuation (hT : registry.theory.constructorStructural = true)
+    (hsh : Passes ShapeTest.scope (readCtx X))
+    (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry (readCtx X) m)
+    {xs : List TermMetaId} {v : TermMetaId → Sig.GTerm} {σ : Bindings Sig}
+    (hσ : BindsAt registry (readCtx X) tv (guardVal registry.theory xs tv v) σ) {m : TermMetaId}
+    (hb : m ∈ xs → (σ.lookup m).isSome = true) (hx : m ∉ xs → m ∈ X.flatMap Constraint.termMetas) :
+    (instSubst xs (σ.filter fun b => xs.contains b.1) m).eval (valuation registry (readCtx X)) =
+      guardVal registry.theory xs tv v m := by
+  by_cases hm : m ∈ xs
+  · obtain ⟨r, hr⟩ := Option.isSome_iff_exists.mp (hb hm)
+    have hsub : instSubst xs (σ.filter fun b => xs.contains b.1) m = r := by
+      simp only [instSubst, hm, ↓reduceIte, Bindings.toSubst]
+      rw [lookup_filter_of_mem hm, hr]
+      rfl
+    obtain ⟨hrB, hrv⟩ := hσ _ (Bindings.mem_of_lookup hr)
+    rw [hsub, GTermPattern.eval_congr r (hrB.valuation_eq htv)]
+    exact hrv
+  · have hsub : instSubst xs (σ.filter fun b => xs.contains b.1) m = .metaVar m := by
+      simp only [instSubst, hm, ↓reduceIte]
+    rw [hsub]
+    simp only [GTermPattern.eval_metaVar, guardVal, overM, hm, ↓reduceIte]
+    rw [htv m (hx hm), normTerm_eq_of_constructorOnly hT _ (valuation_constructorOnly hsh m)]
+
+/-- **A pattern under the instance of the bindings has the pattern's value at the binders'
+values**, under the construction's valuation (`instSubst_eval_valuation`). -/
+theorem subst_instSubst_eval (hT : registry.theory.constructorStructural = true)
+    (hsh : Passes ShapeTest.scope (readCtx X))
+    (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry (readCtx X) m)
+    {xs : List TermMetaId} {v : TermMetaId → Sig.GTerm} {σ : Bindings Sig}
+    (hσ : BindsAt registry (readCtx X) tv (guardVal registry.theory xs tv v) σ)
+    (hb : ∀ x ∈ xs, (σ.lookup x).isSome = true) {p : Sig.GTermPattern}
+    (hp : ∀ m ∈ p.metas, m ∈ X.flatMap Constraint.termMetas) :
+    (p.subst (instSubst xs (σ.filter fun b => xs.contains b.1))).eval
+        (valuation registry (readCtx X)) = p.eval (guardVal registry.theory xs tv v) := by
+  rw [GTermPattern.eval_subst]
+  exact GTermPattern.eval_congr p fun m hm =>
+    instSubst_eval_valuation hT hsh htv hσ (hb m) fun _ => hp m hm
+
+/-- **A pattern within the construction's base and names stays so under the instance of
+bindings within them, and after the definitions.** -/
+theorem patWithin_resolveN_instSubst
+    (hdefsW : ∀ d ∈ ctxDefs registry.theory (readCtx X),
+      PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) d.2)
+    {xs : List TermMetaId} {σ : Bindings Sig}
+    (hσ : ∀ b ∈ σ, PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) b.2)
+    {p : Sig.GTermPattern}
+    (hp : PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) p) (k : Nat) :
+    PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X))
+      (resolveN (ctxDefs registry.theory (readCtx X)) k
+        (p.subst (instSubst xs (σ.filter fun b => xs.contains b.1)))) := by
+  refine patWithin_resolveN hdefsW k _ (patWithin_subst (fun m => ?_) p hp)
+  have hvar : PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X))
+      (GTermPattern.metaVar m : Sig.GTermPattern) := ⟨Nat.zero_le _, by simp [patConsts]⟩
+  simp only [instSubst]
+  split
+  · simp only [Bindings.toSubst]
+    cases hl : Bindings.lookup (σ.filter fun b => xs.contains b.1) m with
+    | none => exact hvar
+    | some r => exact hσ _ (List.mem_of_mem_filter (Bindings.mem_of_lookup hl))
+  · exact hvar
+
+/-- **Two actions within the construction's base and the names used are one where the
+construction's names give them one value**, those names being faithful
+(`eq_of_eval_openNames`, argument by argument). -/
+theorem eqAct_of_eval_openNames (hfaith : OpenNamesFaithful registry (readCtx X)) :
+    ∀ A B : GActionPattern Sig,
+      (∀ p ∈ actionArgs A, PatWithin (openBase registry (readCtx X))
+        (usedNames registry (readCtx X)) p) →
+      (∀ p ∈ actionArgs B, PatWithin (openBase registry (readCtx X))
+        (usedNames registry (readCtx X)) p) →
+      A.eval (openNames registry (readCtx X)) = B.eval (openNames registry (readCtx X)) →
+        A = B := by
+  have key : ∀ xs ys : List Sig.GTermPattern,
+      (∀ p ∈ xs, PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) p) →
+      (∀ p ∈ ys, PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) p) →
+      xs.map (·.eval (openNames registry (readCtx X))) =
+        ys.map (·.eval (openNames registry (readCtx X))) → xs = ys := by
+    intro xs
+    induction xs with
+    | nil => intro ys _ _ h; cases ys with
+      | nil => rfl
+      | cons _ _ => simp at h
+    | cons x xs ih =>
+        intro ys hx hy h
+        cases ys with
+        | nil => simp at h
+        | cons y ys =>
+            simp only [List.map_cons, List.cons.injEq] at h
+            rw [eq_of_eval_openNames hfaith x y (hx x List.mem_cons_self)
+                (hy y List.mem_cons_self) h.1,
+              ih ys (fun p hp => hx p (List.mem_cons_of_mem _ hp))
+                (fun p hp => hy p (List.mem_cons_of_mem _ hp)) h.2]
+  intro A B hA hB h
+  cases A <;> cases B <;> simp only [GActionPattern.eval, reduceCtorEq, GAction.Fresh.injEq,
+    GAction.K.injEq, GAction.KU.injEq, GAction.ProtoAction.injEq] at h
+  case Fresh.Fresh t u | K.K t u | KU.KU t u =>
+    rw [eq_of_eval_openNames hfaith t u (hA t (by simp [actionArgs]))
+      (hB u (by simp [actionArgs])) h]
+  case ProtoAction.ProtoAction a as b bs =>
+    obtain ⟨rfl, hm⟩ := h
+    rw [key as bs (fun p hp => hA p (by simpa [actionArgs] using hp))
+      (fun p hp => hB p (by simpa [actionArgs] using hp)) hm]
+
+/-- **The matcher keeps the slot it bound a time binder to**: at an equation guard between
+messages it keeps the slots, and at one between time points it binds only a binder it has not
+bound (`matchEqGuard`). -/
+theorem lookupSlot_matchEqGuards {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {modE : Bool}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
+    {is : List TimeMetaId} {capped : Bool} (es : List (FormulaAtom Sig)) (σ : Bindings Sig)
+    (ρ : List (TimeMetaId × TimeMetaId)) {k : TimeMetaId} (hk : ρ.any (·.1 == k) = true) :
+    ∀ r ∈ matchEqGuards T acs modE defs n xs is capped es σ ρ,
+      lookupSlot r.2 k = lookupSlot ρ k := by
+  have key := SearchInstances.matchEqGuards_inv (T := T) (acs := acs) (modE := modE) (defs := defs) (n := n)
+    (xs := xs) (is := is) (capped := capped) (E := fun _ => True)
+    (I := fun _ ρ' => ρ'.any (·.1 == k) = true ∧ lookupSlot ρ' k = lookupSlot ρ k)
+    (fun e σ' ρ' bs _ hI hm b hb => ?_) es σ ρ (fun _ _ => trivial) ⟨hk, rfl⟩
+  · exact fun r hr => (key r hr).2
+  obtain ⟨hany, hlk⟩ := hI
+  cases e with
+  | mEq s t =>
+      have : b.2 = ρ' := by
+        simp only [matchEqGuard] at hm
+        split at hm
+        · cases hm; simp at hb; rw [hb]
+        · split at hm
+          · cases hm
+          · cases hm
+            obtain ⟨c, -, rfl⟩ := List.mem_map.mp hb
+            rfl
+      rw [this]; exact ⟨hany, hlk⟩
+  | tEq i j =>
+      rw [matchEqGuard_tEq] at hm
+      have hne : ∀ j', ρ'.any (·.1 == j') = false → j' ≠ k := by
+        rintro j' hj rfl; rw [hany] at hj; cases hj
+      have hcons : ∀ j' s, ρ'.any (·.1 == j') = false →
+          ((j', s) :: ρ').any (·.1 == k) = true ∧ lookupSlot ((j', s) :: ρ') k = lookupSlot ρ k := by
+        intro j' s hj
+        have hjk := hne j' hj
+        refine ⟨by simp [hany], ?_⟩
+        rw [← hlk]
+        simp [lookupSlot, hjk]
+      split at hm
+      · cases hm; rw [List.mem_singleton.mp hb]; exact ⟨hany, hlk⟩
+      · rename_i hfix
+        split at hm
+        · cases hm
+          rw [List.mem_singleton.mp hb]
+          refine hcons j _ ?_
+          simp only [Bool.and_eq_true, not_and] at hfix
+          rename_i hi
+          have := hfix hi
+          simp only [Bool.or_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true, not_or] at this
+          exact Bool.eq_false_iff.mpr this.2
+        · split at hm
+          · cases hm
+            rw [List.mem_singleton.mp hb]
+            rename_i hi hj
+            refine hcons i _ ?_
+            simp only [Bool.or_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true, not_or] at hi
+            exact Bool.eq_false_iff.mpr hi.2
+          · cases hm
+  | action _ _ | tLt _ _ =>
+      simp only [matchEqGuard, Option.some.injEq] at hm
+      subst hm
+      rw [List.mem_singleton.mp hb]
+      exact ⟨hany, hlk⟩
+
+/-- **A formula whose instance, with its binders renamed apart and its time equalities put in
+order, is a negated action is that negated action under the substitution**: renaming apart and
+ordering change no atom but a time equality. -/
+theorem subst_eq_of_canonTEqAll_substApart {d : NNFFormula Sig}
+    {σ : TermMetaId → Sig.GTermPattern} {ρ : TimeMetaId → TimeMetaId}
+    {G : GActionPattern Sig} {s : TimeMetaId}
+    (h : canonTEqAll (d.substApart σ ρ) = .atom false (.action G s)) :
+    d.subst σ ρ = .atom false (.action G s) := by
+  unfold NNFFormula.substApart at h
+  split at h
+  · cases d with
+    | atom b a =>
+        cases a with
+        | action A i =>
+            simpa [NNFFormula.subst, FormulaAtom.subst, canonTEqAll, canonTEq] using h
+        | tEq i j =>
+            simp only [NNFFormula.subst, FormulaAtom.subst, canonTEqAll, canonTEq] at h
+            split at h <;> cases h
+        | tLt i j | mEq p q =>
+            simp [NNFFormula.subst, FormulaAtom.subst, canonTEqAll, canonTEq] at h
+    | _ => simp [NNFFormula.subst, canonTEqAll] at h
+  · cases d with
+    | atom b a =>
+        simp [NNFFormula.captureFree] at *
+    | _ => simp [NNFFormula.subst, NNFFormula.mapVars, canonTEqAll] at h
+
+/-- **The residual of an instance keeps no negated action the checker refutes**: the checker
+drops every disjunct of the body whose instance it refutes (`instantiateE`), and a disjunct whose
+instance is a negated action is that instance (`subst_eq_of_canonTEqAll_substApart`). -/
+theorem disjuncts_contains_eq_false {registry : GRuleRegistry Sig}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {own : Ctx Sig}
+    {φ ψ : NNFFormula Sig} {σb : Bindings Sig} {ρb : List (TimeMetaId × TimeMetaId)}
+    (hinst : instantiateE registry defs n own φ σb ρb = some ψ) {G : GActionPattern Sig}
+    {s : TimeMetaId} (hr : refutedIn registry defs n own (.atom false (.action G s)) = true) :
+    ψ.disjuncts.contains (.atom false (.action G s)) = false := by
+  unfold instantiateE at hinst
+  dsimp only at hinst
+  set σs := instSubst φ.peelAll.1 σb
+  set ρs := instSlots φ.peelAll.2.1 ρb
+  set kept := φ.peelAll.2.2.disjuncts.filter fun d =>
+    !refutedIn registry defs n own (d.subst σs ρs) with hkept
+  have hψ : ψ = orList (kept.map (canonTEqAll ∘ (·.substApart σs ρs))) :=
+    (Option.some.inj hinst).symm
+  cases hc : ψ.disjuncts.contains (.atom false (.action G s))
+  · rfl
+  · exfalso
+    have hmem := List.contains_iff_mem.mp hc
+    by_cases hnil : kept.map (canonTEqAll ∘ (·.substApart σs ρs)) = []
+    · rw [hψ, hnil] at hmem
+      simp [orList, NNFFormula.disjuncts] at hmem
+    · have hor : ∀ d ∈ kept.map (canonTEqAll ∘ (·.substApart σs ρs)), ∀ a b, d ≠ .or a b := by
+        intro d hd
+        obtain ⟨d', hd', rfl⟩ := List.mem_map.mp hd
+        exact canonTEqAll_ne_or (NNFFormula.substApart_ne_or
+          (NNFFormula.not_or_of_mem_disjuncts (List.mem_filter.mp hd').1) σs ρs)
+      rw [hψ, disjuncts_orList hnil hor] at hmem
+      obtain ⟨d, hd, hde⟩ := List.mem_map.mp hmem
+      have hsub := subst_eq_of_canonTEqAll_substApart hde
+      have hk := (List.mem_filter.mp hd).2
+      rw [hsub, hr] at hk
+      cases hk
+
+end Instance
+
+/-- An equation the matcher reads as a guard is between two messages or two time points. -/
+theorem negEqAtom?_kind {d : NNFFormula Sig} {a : FormulaAtom Sig} (h : negEqAtom? d = some a) :
+    (∃ s t, a = .mEq s t) ∨ ∃ i j, a = .tEq i j := by
+  unfold negEqAtom? at h
+  split at h <;> cases h
+  · exact .inl ⟨_, _, rfl⟩
+  · exact .inr ⟨_, _, rfl⟩
+
+/-- **An equation guard of a guarded universal is between two messages or two time points.** -/
+theorem eqs_kind_of_guardedOf {φ : NNFFormula Sig} {g : Guarded Sig} (h : guardedOf φ = some g) :
+    ∀ a ∈ g.eqs, (∃ s t, a = .mEq s t) ∨ ∃ i j, a = .tEq i j := by
+  unfold guardedOf at h
+  generalize hp : φ.peelAll = pa at h
+  obtain ⟨xs, is, body⟩ := pa
+  dsimp only at h
+  simp only [Option.ite_none_left_eq_some, Option.ite_none_right_eq_some] at h
+  obtain ⟨-, -, -, h⟩ := h
+  have hg := (Option.some.inj h).symm
+  subst hg
+  intro a ha
+  rcases List.mem_append.mp ha with ha | ha
+  · obtain ⟨d, -, hda⟩ := List.mem_filterMap.mp ha
+    exact negEqAtom?_kind hda
+  · obtain ⟨d, -, hda⟩ := List.mem_filterMap.mp (SearchInstances.mem_bindingEqs ha)
+    exact negEqAtom?_kind hda
+
+/-- The arguments of an action under a substitution are its arguments under it. -/
+theorem actionArgs_subst (θ : TermMetaId → Sig.GTermPattern) :
+    ∀ A : GActionPattern Sig, actionArgs (A.subst θ) = (actionArgs A).map (·.subst θ)
+  | .Fresh _ | .K _ | .KU _ | .ProtoAction _ _ => rfl
+
+/-! ## The match, and the instance there -/
 
 section Read
 
@@ -1712,7 +2068,7 @@ def timeEqGuard : FormulaAtom Sig → Bool
 the saturation's test of a useful instance reads it: no action guard is left in the residual
 (`instantiateE`), and it refutes each equation guard between two messages (`refutedIn`).  An
 equation guard between two time points it refutes where the two slots are one class
-(`sameSlot`), which the time points of the built trace say (`matchRead_of_guardsLeft`).  The part of
+(`sameSlot`), which the time points of the built trace say (`matchRead_of_guardsObserved`).  The part of
 `MatchRead` that reads the checker.  The checker gives every instance a residual, with its binders
 renamed apart where one would capture a variable (`instantiateE_isSome`). -/
 def InstanceRead (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula Sig)
@@ -1748,37 +2104,117 @@ theorem matchRead_of_matchAt {own : Ctx Sig} {φ : NNFFormula Sig} {g : Guarded 
       simp only [NNFFormula.subst, FormulaAtom.subst, refutedIn, ht i j ha, Bool.true_or]
   | _ => simpa [timeEqGuard] using this
 
-/-- **What is left of the saturation's reading of a match** of the guarded universal `φ` (its
-guards `g`) at the values `v`, `w` of its binders, in the context `own`:
-* the leaf observes the action of each action guard, at a slot of the guard's time point, one slot
-  for each binder (`GuardsObservedAt`);
-* the checker reads the instance at every match the saturation reads at those slots
-  (`InstanceRead`): it leaves no action guard in the residual and refutes each equation guard
-  between two messages.
-The match itself is proved (`matchRead_of_guardsLeft`), whatever the order of the equation
-guards. -/
-def GuardsLeft (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula Sig)
-    (g : Guarded Sig) (tv : Sig.TermValuation) (iv : TimeValuation) (v : TermMetaId → Sig.GTerm)
-    (w : TimeMetaId → Nat) : Prop :=
-  ∃ slot : TimeMetaId → TimeMetaId,
-    GuardsObservedAt registry.theory own g tv iv v w slot ∧
-    ∀ σ₁ σ ρ₁ ρ, MatchAt registry own g tv iv v w σ₁ σ ρ₁ ρ → (∀ b ∈ ρ₁, b.2 = slot b.1) →
-      InstanceRead registry own φ g σ ρ
+/-- **The checker reads the instance of a guarded universal at a match of its guards at the
+binders' values** (`InstanceRead`), at bindings that bind each binder to a pattern the matcher may
+bind with the binder's value (`BindsAt`), and slot bindings that bind the time point of each
+action guard to the slot of the observation that has its value, where the construction's names
+are faithful.
+* An action guard's instance has, after the definitions, the value of the observation after them,
+  both within the construction's base and names, so the two are one (`eqAct_of_eval_openNames`):
+  the observation, at the guard's slot, refutes it (`refutedIn`, `atomEquiv`), and the residual
+  does not keep it (`disjuncts_contains_eq_false`).
+* An equation guard between two messages holds at the binders' values: its two sides' instances
+  have one value, so they are one after the definitions (`eq_of_eval_openNames`), which
+  `refutedIn` reads as refuting the guard's negation. -/
+theorem instanceRead_of_bindsAt {X : Ctx Sig} {tv : Sig.TermValuation}
+    (hT : registry.theory.constructorStructural = true)
+    (hsh : Passes ShapeTest.scope (readCtx X)) (hfaith : OpenNamesFaithful registry (readCtx X))
+    (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry (readCtx X) m)
+    (hdefsW : ∀ d ∈ ctxDefs registry.theory (readCtx X),
+      PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) d.2)
+    {φ : NNFFormula Sig} {g : Guarded Sig} (hg : guardedOf φ = some g)
+    {dt : GDetailedTrace Sig} {iv : TimeValuation} {v : TermMetaId → Sig.GTerm}
+    {w : TimeMetaId → Nat}
+    (hguard : ∀ p ∈ g.guards, (∀ q ∈ actionArgs p.1, PatWithin (openBase registry (readCtx X))
+        (usedNames registry (readCtx X)) q) ∧ ∀ m ∈ p.1.metas, m ∈ X.flatMap Constraint.termMetas)
+    (heqg : ∀ e ∈ g.eqs, (∀ q ∈ eqSides e,
+        PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) q ∧
+          q.constructorOnly = true ∧ q.wellFormed = true) ∧
+      ∀ m ∈ e.toTrace.termMetas, m ∈ X.flatMap Constraint.termMetas)
+    (hheq : ∀ a ∈ g.eqs, a.evalT registry.theory dt (guardVal registry.theory g.xs tv v)
+      (overT g.is w iv))
+    {slot : TimeMetaId → TimeMetaId}
+    (hobs : ∀ p ∈ g.guards, ∃ A, (A, slot p.2) ∈ observedList (readCtx X) ∧
+      (∀ a ∈ actionArgs (resolveAct (ctxDefs registry.theory (readCtx X))
+        ((ctxDefs registry.theory (readCtx X)).length + 1) A),
+          PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) a) ∧
+      p.1.eval (guardVal registry.theory g.xs tv v) =
+        (resolveAct (ctxDefs registry.theory (readCtx X))
+          ((ctxDefs registry.theory (readCtx X)).length + 1) A).eval
+            (openNames registry (readCtx X)))
+    {σ : Bindings Sig} {ρ : List (TimeMetaId × TimeMetaId)}
+    (hσ : BindsAt registry (readCtx X) tv (guardVal registry.theory g.xs tv v) σ)
+    (hallM : ∀ x ∈ g.xs, (σ.lookup x).isSome = true)
+    (hslot : ∀ p ∈ g.guards, instSlots g.is ρ p.2 = slot p.2) :
+    InstanceRead registry (readCtx X) φ g σ ρ := by
+  set defs := ctxDefs registry.theory (readCtx X) with hdefs
+  set n := defs.length + 1 with hn
+  set σs := instSubst g.xs (σ.filter fun b => g.xs.contains b.1) with hσs
+  have hσW : ∀ b ∈ σ, PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X))
+      b.2 := fun b hb => (hσ b hb).1.within
+  have hθ := normTerm_guardVal (T := registry.theory) g.xs tv v
+  intro ψ hinst
+  refine ⟨List.all_eq_true.mpr fun p hp => ?_, List.all_eq_true.mpr fun a ha => ?_⟩
+  · -- an action guard: the observation at its slot refutes its instance
+    obtain ⟨G, i⟩ := p
+    obtain ⟨A, hA, hAw, hAv⟩ := hobs _ hp
+    obtain ⟨hGw, hGm⟩ := hguard _ hp
+    have hres : resolveAct defs n (G.subst σs) = resolveAct defs n A := by
+      refine eqAct_of_eval_openNames hfaith _ _ (fun q hq => ?_) hAw ?_
+      · rw [actionArgs_resolveAct, actionArgs_subst, List.map_map] at hq
+        obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
+        exact patWithin_resolveN_instSubst hdefsW hσW (hGw q₀ hq₀) n
+      · rw [← act_eval_valuation, GActionPattern.eval_subst, ← hAv]
+        exact GActionPattern.eval_congr G fun m hm =>
+          instSubst_eval_valuation hT hsh htv hσ (hallM m) fun _ => hGm m hm
+    have href : refutedIn registry defs n (readCtx X)
+        (.atom false (.action (G.subst σs) (instSlots g.is ρ i))) = true := by
+      rw [hslot _ hp]
+      simp only [refutedIn, Bool.false_or]
+      refine List.any_eq_true.mpr ⟨_, mem_of_observedList hA, ?_⟩
+      simp [atomEquiv, hres]
+    show (!ψ.disjuncts.contains (.atom false (.action (G.subst σs) (instSlots g.is ρ i)))) = true
+    rw [disjuncts_contains_eq_false hinst href]
+    rfl
+  · -- an equation guard
+    rcases eqs_kind_of_guardedOf hg a ha with ⟨s, t, rfl⟩ | ⟨i, j, rfl⟩
+    · obtain ⟨hsides, hm⟩ := heqg _ ha
+      obtain ⟨hsw, hsc, -⟩ := hsides s (by simp [eqSides])
+      obtain ⟨htw, htc, -⟩ := hsides t (by simp [eqSides])
+      have hval := hheq _ ha
+      simp only [FormulaAtom.evalT, GTheory.TermEq,
+        normTerm_eval_of_constructorOnly hT hθ s hsc,
+        normTerm_eval_of_constructorOnly hT hθ t htc] at hval
+      have hres : resolveN defs n (s.subst σs) = resolveN defs n (t.subst σs) := by
+        refine eq_of_eval_openNames hfaith _ _ (patWithin_resolveN_instSubst hdefsW hσW hsw n)
+          (patWithin_resolveN_instSubst hdefsW hσW htw n) ?_
+        rw [← eval_valuation, ← eval_valuation,
+          subst_instSubst_eval hT hsh htv hσ hallM fun m hm' => hm m (by
+            simp [FormulaAtom.toTrace, TraceFormula.termMetas, hm']),
+          subst_instSubst_eval hT hsh htv hσ hallM fun m hm' => hm m (by
+            simp [FormulaAtom.toTrace, TraceFormula.termMetas, hm']), hval]
+      show (timeEqGuard (.mEq s t) || refutedIn registry defs n (readCtx X)
+        ((NNFFormula.atom false (.mEq s t)).subst σs (instSlots g.is ρ))) = true
+      simp only [timeEqGuard, Bool.false_or, NNFFormula.subst, FormulaAtom.subst, refutedIn, hres]
+      simp
+    · simp [timeEqGuard]
 
 /-- **The saturation reads a match of a guarded universal of a leaf at the values of its binders at
-which its guards hold** (`MatchRead`), where what is left of it holds (`GuardsLeft`), at a leaf
-that applies no destructor, where the construction's names are faithful, over a structural
-carrier, under a valuation `tv` that gives each variable of the leaf the construction's value,
-at a well-formed leaf, so that the bindings are well formed, as the saturation tests them.
+which its guards hold** (`MatchRead`), where the leaf observes each action guard's action at a slot
+of the guard's time point (`GuardsObservedAt`), at a leaf that applies no destructor, where the
+construction's names are faithful, over a structural carrier, under a valuation `tv` that gives
+each variable of the leaf the construction's value, at a well-formed leaf, so that the bindings
+are well formed, as the saturation tests them.
 * The guards' free variables are bound to what the leaf's definitions resolve them to
   (`guardFree`), patterns the matcher may bind, with their values.
 * Each action guard has the value of an observation of the leaf, after the definitions, at the
   slot of its binder (`GuardsObservedAt`), so the guards' matcher runs through these observations
   (`realRun_of_observed`).
 * The matcher extends the run to the equation guards, whatever their order, and binds every
-  binder, at its value (`mem_matchEqGuards_of_guardedOf`); and the checker reads the instance
-  there (`GuardsLeft`). -/
-theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+  binder, at its value (`mem_matchEqGuards_of_guardedOf`), keeping the slots of the action guards
+  (`lookupSlot_matchEqGuards`); and the checker reads the instance there
+  (`instanceRead_of_bindsAt`). -/
+theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     {dt : GDetailedTrace Sig} {φ : NNFFormula Sig} {g : Guarded Sig}
     {v : TermMetaId → Sig.GTerm} {w : TimeMetaId → Nat}
     (hT : registry.theory.constructorStructural = true)
@@ -1788,9 +2224,9 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
     (hhold : GuardsHoldAt registry.theory dt g tv iv v w)
     (hiv : ∀ a b, a ∈ X.flatMap Constraint.freeSlots → b ∈ X.flatMap Constraint.freeSlots →
       iv a = iv b → sameSlot (readCtx X) a b = true)
-    (hleft : GuardsLeft registry (readCtx X) φ g tv iv v w) :
+    {slot : TimeMetaId → TimeMetaId}
+    (hobs : GuardsObservedAt registry.theory (readCtx X) g tv iv v w slot) :
     MatchRead registry (readCtx X) φ g tv iv v w := by
-  obtain ⟨slot, hobs, hread⟩ := hleft
   -- the leaf as the check reads it
   have hdO : Passes ShapeTest.scope (readCtx X) := hsh.expand
   have hdW : ∀ c ∈ readCtx X, c.wellFormed = true := hsh.expand.wellFormed
@@ -2023,7 +2459,30 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
     obtain ⟨hj, hjv'⟩ := hslot j (by simp [NNFFormula.timeMetas, NNFFormula.toTrace,
       FormulaAtom.toTrace, TraceFormula.timeMetas])
     exact hiv _ _ hi hj (by rw [hiv', hjv']; exact hval)
-  exact matchRead_of_matchAt hMA (hread σ₁ σ ρ₁ ρ hMA hslot) htime
+  -- the match keeps the slots of the action guards
+  have hslotρ : ∀ p ∈ g.guards, instSlots g.is ρ p.2 = slot p.2 := by
+    intro p hp
+    have hk := hany₁ p hp
+    rw [show instSlots g.is ρ p.2 = lookupSlot ρ p.2 by simp [instSlots, hgs p hp],
+      lookupSlot_matchEqGuards g.eqs σ₁ ρ₁ hk (σ, ρ) hmem]
+    unfold lookupSlot
+    cases hf : ρ₁.find? (fun q => q.1 == p.2) with
+    | none =>
+        obtain ⟨c, hc, hck⟩ := List.any_eq_true.mp hk
+        exact absurd hck (by simpa using List.find?_eq_none.mp hf c hc)
+    | some c =>
+        have hck : c.1 = p.2 := by simpa using List.find?_some hf
+        simp only
+        rw [hslot c (List.mem_of_find?_eq_some hf), hck]
+  -- the checker reads the instance there
+  have hread : InstanceRead registry (readCtx X) φ g σ ρ :=
+    instanceRead_of_bindsAt hT hdO hfaith htv hdefsW hg
+      (fun p hp => ⟨(hguard p hp).2.1, (hguard p hp).2.2⟩) heqg hhold.2
+      (fun p hp => by
+        obtain ⟨A, hA, hb, hv⟩ := hobs' p hp
+        exact ⟨A, by rw [hown] at hA; exact hA, fun a ha => (hb a ha).within, hv⟩)
+      hσ hallM hslotρ
+  exact matchRead_of_matchAt hMA hread htime
 
 end Read
 
