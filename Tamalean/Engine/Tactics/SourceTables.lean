@@ -20,12 +20,13 @@ command rebuilds each entry as a literal term and emits:
 
 * `T.entry<k>`, the entry (`SourceEntry`), a definition;
 * `T.entry<k>_checks`, the plan checker's verdict `checkLeafPlan … = some leaves` on the literal
-  start (the entry's goal, as the entry has no seeds), plan and leaves, proved by reflexivity: the
-  kernel evaluates the checker;
+  start (the entry's seeds, if it has any, in front of its goal), plan and leaves, proved by
+  reflexivity: the kernel evaluates the checker;
 * `T.entry<k>_closed<j>`, one theorem per closed leaf: no valuation realizes it on a valid trace
   (one the criteria keep), proved in Lean's context as `certify` proves a plan's leaves
   (`Leaf.closeLeaf`), on the part of the leaf the search says its contradiction is in;
-* `T.entry<k>_checked`, the entry's certificate (`SourceEntry.CheckedOn`), from these;
+* `T.entry<k>_checked`, the entry's certificate (`SourceEntry.CheckedOn`), from these and, for
+  each seed, the proof given that it holds;
 * `T`, the table, the list of its entries, and `T.checked`, the certificate of each of them: the
   hypothesis of `tableCasesAt?_covers`.
 
@@ -47,6 +48,11 @@ Over a theory that is no destructor layer over free constructors (`GTheory.const
 is false: an equational builtin), the theory's own deconstruction rules apply to any term it
 does not tell apart, the chains multiply up to the search's bound, and the table is too large to
 use.  The command refuses such a registry.
+
+**Seeds.**  The commands compute every entry from its bare goal: they seed no lemma.  The
+emission takes an entry with seeds as well (`emitEntry`): the kernel checks its plan from the
+seeds and the goal, and its certificate takes, for each seed, a proof the caller gives that it
+holds.
 
 `certify` and `certify_all_traces` read a table registered as a model's default
 (`DefaultSourceTableUnderCriteria`, `DefaultSourceTable`, with their certificates
@@ -169,18 +175,24 @@ private structure EntryStats where
 
 /-- **Emit one entry** `d` of a table as `name` (`T.entry<k>`), with its certificate
 `name_checked`: the closed leaves first, each a theorem `name_closed<j>` or, where Lean's
-automation does not close it, emitted open; then the entry, without seeds, the plan checker's
-verdict on it (`name_checks`, which the kernel evaluates), and the certificate from these. -/
+automation does not close it, emitted open; then the entry, the plan checker's verdict on it from
+its seeds and its goal (`name_checks`, which the kernel evaluates), and the certificate from
+these.  `seedsHold` has, for each seed of the entry in its order, a proof that it holds on every
+valid trace of the certificate's set, under every valuation (`SourceEntry.CheckedOn.seedsHold`):
+the theorem of the lemma seeded (`ReusableLemma.seeded_holds`). -/
 private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name : Name)
-    (d : Search.EntryData) : TermElabM EntryStats := do
+    (d : Search.EntryData) (seedsHold : Array Expr := #[]) : TermElabM EntryStats := do
   let sig := T.sig
   let cTy := mkApp (mkConst ``Constraint) sig
   let ctxTy := mkApp (mkConst ``Ctx) sig
   let suffixed := fun (s : String) => name.appendAfter s
+  unless seedsHold.size == d.seeds.length do
+    throwError "source_table: the entry of {d.text} has {d.seeds.length} seeds, and \
+      {seedsHold.size} proofs that they hold"
   let goalCs ← d.goal.mapM fun c => constraintE sc T.registry c
   let goalE := listE cTy goalCs
-  -- no seeds: the plan starts from the goal
-  let seedCs : List Expr := []
+  -- the seeds, as formula constraints in front of the goal, where the plan starts
+  let seedCs ← d.seeds.mapM fun c => constraintE sc T.registry c
   let fmlTy := mkApp (mkConst ``NNFFormula) sig
   let seedsE := listE fmlTy (seedCs.map (·.appArg!))
   let startE := listE cTy (seedCs ++ goalCs)
@@ -252,7 +264,7 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
       mkAppN (mkConst thm) (#[dt, htr, hfu] ++ if T.criteria?.isSome then #[hn] else #[])
     let all ← mkMemForall T.registry dt sig (closedThms.map (·.1)) pfs
     mkLambdaFVars xs (mkApp2 all l hl)
-  -- the entry has no seeds
+  -- each seed holds, by the proof given for it
   let .forallE _ seedsTy _ _ ← whnf (← inferType (mkApp partial_ closedPf))
     | throwError "source_table: unexpected type of `SourceEntry.CheckedOn.mk`"
   let seedsPf ← forallBoundedTelescope (← whnf seedsTy.consumeTypeAnnotations) (some 2)
@@ -260,7 +272,7 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
     let #[φ, _] := xs
       | throwError "source_table: unexpected statement of `SourceEntry.CheckedOn.seedsHold`"
     let P ← mkLambdaFVars #[φ] body
-    mkMemForallOf fmlTy P #[] #[]
+    mkMemForallOf fmlTy P (seedCs.map (·.appArg!)).toArray seedsHold
   addDecl (.thmDecl {
     name := suffixed "_checked", levelParams := []
     type := mkAppN (mkConst certName) #[sig, T.registry, T.A.E, T.A.D, T.NR, entry]
