@@ -551,7 +551,14 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   that register other graph sources, the invariant sources of Diffie–Hellman,
   xor and multiset union, are outside the scope (they are outside it by their
   carrier too); an entry is computed and checked with data that has no graph
-  source (`TableScope.checked`);
+  source (`TableScope.checked`), and from its goal alone, without seeds
+  (`SourceEntry.inScopeB`);
+- an entry may start from its goal with proved lemmas in front, its seeds,
+  whose instances its plan may take and which its cases leave out
+  (`SourceEntry.seeds`); its certificate cites each lemma's theorem
+  (`SourceEntry.CheckedOn.seedsHold`). `source_table` computes no such entry:
+  it seeds nothing, and the unfolding does not instantiate a seed where a chain
+  waits at a message variable, as Tamarin's refined sources do;
 - no precomputed goal for a protocol premise (Tamarin's `protoGoals`): the format
   admits a premise goal, and a checked plan on it is an entry, but no table has
   one, and the premises of protocol facts are solved by the rules;
@@ -2555,7 +2562,7 @@ construction gives the public variables a solved leaf leaves open the names
 a `KU` or a `K` together with another action (`GRuleRegistry.attackerActionsAloneB`,
 Tamarin's reserved names: no protocol rule logs `K` or `KU`, and each of the
 attacker's rules logs one action), and a source
-table of checked plans: each entry's
+table of checked plans: each entry has no seeds, and its
 leaves are the plan checker's on its plan from its goal, with no sources and
 criteria data without a table, under evidence that every rule concluding a `KU`
 logs it and that only `irecv` and the deconstruction rules conclude `KD` (the first part of the certificate `source_table` emits, with the
