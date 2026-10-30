@@ -46,6 +46,11 @@ theorem equations_freshFree (R : RTheory TSig) : R.equations.freshFree = true :=
 theorem rNorm_freshSubstStable (R : RTheory TSig) : FreshSubstStable R.rNorm :=
   R.rNorm_isNormalizingFor.freshSubstStable R.equations_freshFree
 
+/-- **The tower law** of every tower head, for the theory's normalizer. -/
+theorem rNorm_towerLaw (R : RTheory TSig) (f : TSig.FunSym) (h : R.towerHead f = true) :
+    GTermPattern.TowerLaw R.rNorm f :=
+  GTermPattern.towerLaw_of_top (R.towerHead_sound f h).2
+
 theorem rNorm_atomsFixed (R : RTheory TSig) :
     (∀ n, R.rNorm (.fresh n) = .fresh n) ∧ ∀ c, R.rNorm (.const c) = .const c :=
   ⟨fun n => by simp [RTheory.rNorm], fun c => by simp [RTheory.rNorm]⟩
@@ -84,7 +89,7 @@ variable {Sig : GProtocolSignature}
 
 /-- **A rewrite theory modulo AC as a theory carrier.**  `freshSafe := false`: a theory
 with rules (unit, nilpotence, destructors) only satisfies the weak freshness law.  The
-clash test is the gated one, with the theory's own gates. -/
+clash test is the gated one, with the theory's own gates and tower heads. -/
 def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   normTerm := R.rNorm
   normFact := GFact.mapTerms R.rNorm
@@ -97,8 +102,8 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   normAction_eq := fun _ => rfl
   argwise := R.isOpaque
   argwise_sound := R.gated.argwise
-  clashTerm := GTermPattern.clashGated R.rNorm R.isOpaque R.shapeSafe
-  clashTerm_sound := GTermPattern.clashGated_sound R.gated
+  clashTerm := GTermPattern.clashGated R.rNorm R.isOpaque R.shapeSafe R.towerHead
+  clashTerm_sound := GTermPattern.clashGated_sound R.gated R.rNorm_towerLaw
   freshSubstStable := R.rNorm_freshSubstStable
   atomsFixed := R.rNorm_atomsFixed
   subtermNormal := R.subtermNormal

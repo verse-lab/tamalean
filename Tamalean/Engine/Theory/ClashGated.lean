@@ -20,6 +20,13 @@ flags that say which of `clash`'s disjuncts survive normalization at a head:
 Two names clash where they differ: `N` fixes names.
 `GatedShape` packages exactly the facts `clashGated_sound` needs about `N`.
 
+A third flag, `tower f`, adds what a theory knows of a symbol that is neither: a **tower** of `f`
+over an atom `a`, `f(…f(f(a, e₁), e₂)…, eₙ)`, normalizes to `a` or to `f(a, w)` (`TowerLaw`).
+Diffie–Hellman's `exp` is one: `'g'^x` is `'g'` (where `x` is `1`) or an exponentiation of
+`'g'`, never a signature, a pair or another name.  So a tower clashes with a name other than its
+atom, with an application of a shape-safe head other than `f`, and with a tower over another atom
+(`towerApart`), as Tamarin's unification modulo the theory finds no unifier there.
+
 Pure AC (`AC.acNorm`) preserves the top shape at every head (`AC.topShape_acNorm`) but
 is argument-wise only away from its declared heads (`AC.acNorm_func_id`): that is
 `AC.acClash`.
@@ -43,24 +50,72 @@ structure GatedShape (N : GTerm TSig → GTerm TSig)
   argwise : ∀ f, isOpaque f = true → ∀ args, N (.func f args) = .func f (args.map N)
   opaque_shape : ∀ f, isOpaque f = true → shapeSafe f = true
 
+/-- `t` is in the tower of `f` over `a`: `a` itself, or `f(a, w)`. -/
+def InTower (f : TSig.FunSym) (a t : GTerm TSig) : Prop := t = a ∨ ∃ w, t = .func f [a, w]
+
+/-- **The tower law of `f`** for `N`: an application of `f` whose first argument normalizes into
+the tower over an atom normalizes into it too, whatever the second argument. -/
+def TowerLaw (N : GTerm TSig → GTerm TSig) (f : TSig.FunSym) : Prop :=
+  ∀ a : GTerm TSig, (match a with | .func _ _ => false | _ => true) = true →
+    ∀ b e, InTower f a (N b) → InTower f a (N (.func f [b, e]))
+
+/-- **The tower law of `f`, for a normalizing constructor**: `f` applied to an atom `a`, or to
+`f(a, w)`, gives a term in the tower over `a`, whatever `w` and the second argument.  A layer of
+equations whose heads are not `f` keeps it (the constructor is the same at `f`), and it gives the
+`TowerLaw` of `norm top` (`towerLaw_of_top`). -/
+def TowerTop (top : Normalization.NormConstructor TSig) (f : TSig.FunSym) : Prop :=
+  ∀ a : GTerm TSig, (match a with | .func _ _ => false | _ => true) = true → ∀ w e,
+    InTower f a (top f [a, e]) ∧ InTower f a (top f [.func f [a, w], e])
+
+/-- The atom at the bottom of a tower of `f`: a name is its own, and `f(b, e)` has `b`'s. -/
+def towerAtom (f : TSig.FunSym) : GTermPattern TSig → Option (GTerm TSig)
+  | .fresh n => some (.fresh n)
+  | .const c => some (.const c)
+  | .func g [b, _] => if g = f then towerAtom f b else none
+  | _ => none
+
+/-- **`p`, a tower of a `tower` symbol `f`, is apart from `q`**: `q` is a tower of `f` (or a name)
+over another atom, or an application of a shape-safe head other than `f`. -/
+def towerApart (shapeSafe tower : TSig.FunSym → Bool) (p q : GTermPattern TSig) : Bool :=
+  match p with
+  | .func f _ =>
+      tower f &&
+        match towerAtom f p with
+        | some a =>
+            (match towerAtom f q with
+              | some a' => decide (a ≠ a')
+              | none => false)
+            || (match q with
+              | .func g _ => shapeSafe g && decide (g ≠ f)
+              | _ => false)
+        | none => false
+  | _ => false
+
 mutual
 /-- **`clash`, gated.**  Head/arity disjuncts fire only at `shapeSafe` heads; the
-argument-wise disjunct only at `isOpaque` heads; two names clash where they differ. -/
-def clashGated (N : GTerm TSig → GTerm TSig) (isOpaque shapeSafe : TSig.FunSym → Bool) :
+argument-wise disjunct only at `isOpaque` heads; two names clash where they differ; a tower of a
+`tower` head clashes where `towerApart` says so, either way round. -/
+def clashGated (N : GTerm TSig → GTerm TSig) (isOpaque shapeSafe tower : TSig.FunSym → Bool) :
     GTermPattern TSig → GTermPattern TSig → Bool
   | .fresh n, .fresh m => decide (n ≠ m)
   | .const s, .const s' => decide (s ≠ s')
   | .fresh _, .const _ | .const _, .fresh _ => true
   | .func f xs, .func g ys =>
       (shapeSafe f && shapeSafe g && (decide (f ≠ g) || decide (xs.length ≠ ys.length)))
-        || (isOpaque f && decide (f = g) && clashGatedList N isOpaque shapeSafe xs ys)
-  | .fresh _, .func g _ | .const _, .func g _ | .func g _, .fresh _ | .func g _, .const _ =>
-      shapeSafe g
+        || (isOpaque f && decide (f = g) && clashGatedList N isOpaque shapeSafe tower xs ys)
+        || towerApart shapeSafe tower (.func f xs) (.func g ys)
+        || towerApart shapeSafe tower (.func g ys) (.func f xs)
+  | .fresh n, .func g ys => shapeSafe g || towerApart shapeSafe tower (.func g ys) (.fresh n)
+  | .const c, .func g ys => shapeSafe g || towerApart shapeSafe tower (.func g ys) (.const c)
+  | .func g ys, .fresh n => shapeSafe g || towerApart shapeSafe tower (.func g ys) (.fresh n)
+  | .func g ys, .const c => shapeSafe g || towerApart shapeSafe tower (.func g ys) (.const c)
   | _, _ => false
 
-def clashGatedList (N : GTerm TSig → GTerm TSig) (isOpaque shapeSafe : TSig.FunSym → Bool) :
+def clashGatedList (N : GTerm TSig → GTerm TSig)
+    (isOpaque shapeSafe tower : TSig.FunSym → Bool) :
     List (GTermPattern TSig) → List (GTermPattern TSig) → Bool
-  | x :: xs, y :: ys => clashGated N isOpaque shapeSafe x y || clashGatedList N isOpaque shapeSafe xs ys
+  | x :: xs, y :: ys =>
+      clashGated N isOpaque shapeSafe tower x y || clashGatedList N isOpaque shapeSafe tower xs ys
   | _, _ => false
 end
 
@@ -84,9 +139,10 @@ end GTermPattern
 namespace AC
 
 /-- **The AC clash**: shape-safe everywhere (`topShape_acNorm`), argument-wise away
-from the declared heads (`acNorm_func_id`). -/
+from the declared heads (`acNorm_func_id`), no towers. -/
 def acClash (A : ACSpec TSig) : GTermPattern TSig → GTermPattern TSig → Bool :=
   GTermPattern.clashGated (acNorm A) (fun f => (A.declFor f).isNone) (fun _ => true)
+    (fun _ => false)
 
 end AC
 

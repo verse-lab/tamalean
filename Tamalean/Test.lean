@@ -114,6 +114,7 @@ import Tamalean.Test.Theories.DHGroundLayer
 import Tamalean.Test.Theories.DHGroupFreshSubterm
 import Tamalean.Test.Theories.DHGroupKeys
 import Tamalean.Test.Theories.DHObstacles
+import Tamalean.Test.Theories.DHTowerClash
 import Tamalean.Test.Theories.DestructorConservative
 import Tamalean.Test.Theories.NormalizationSpec
 import Tamalean.Test.Theories.RTheoryFresh

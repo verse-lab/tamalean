@@ -151,22 +151,23 @@ example :
 once the definition is substituted. -/
 example : variantEquationMoves registry tower {} = [] := by decide
 
-/-- The five cases. -/
+/-- The four cases: none where the base is `DH-neutral`, which the clash test tells apart from
+`'g'^~2` (`GTermPattern.towerApart`). -/
 def towerCases : List (Ctx protocolSig) :=
   (checkReduction registry tower (.defVariants ⟨0⟩ (expP (expP g (mv 2)) (mv 4)))).getD []
 
-example : towerCases.length = 5 := by decide
+example : towerCases.length = 4 := by decide
 
-/-- **The base is `DH-neutral`, the tower stays, or `exp(?5, ?4)` is irreducible**: closed as
-they stand.  The fresh name is now equated with a constant or with an irreducible
-exponentiation, where `variants` would leave it defined as the tower. -/
-example : (towerCases.map (leafCloses registry)) = [false, true, false, true, true] := by decide
+/-- **The tower stays, or `exp(?5, ?4)` is irreducible**: closed as they stand.  The fresh name
+is now equated with an irreducible exponentiation, where `variants` would leave it defined as the
+tower. -/
+example : (towerCases.map (leafCloses registry)) = [false, false, true, true] := by decide
 
 /-- With `variants` the test on irreducible applications reads `~0` as the tower, and does not
-close the fourth case. -/
+close the third case. -/
 example :
     ((checkReduction registry tower (.variants (expP (expP g (mv 2)) (mv 4)) (mv 0))).getD []).map
-      (irreducibleClash registry) = [false, false, false, false, true] := by decide
+      (irreducibleClash registry) = [false, false, false, true] := by decide
 
 /-- **The exponent is `one`, or the tower collapses**: the search goes on with the moves it
 has (a substitution; the variants of `'g'^~2` and a decomposition), to a leaf where a fresh name
@@ -195,15 +196,14 @@ example : leafCloses registry sortedTower = false := by decide
 
 example : (evaluationMoves registry sortedTower).map reductionTag = ["sortVariants"] := by decide
 
-/-- Its five cases have the condition on the variant's result, and not on the tower: on `?5`
-(with `?4 = one`), on `DH-neutral`, on `?5` (the base of `'g'^~2`), and on the irreducible
-`exp(?5, ?8)` and `exp(?5, ?4)`. -/
+/-- Its four cases have the condition on the variant's result, and not on the tower: on `?5`
+(with `?4 = one`), on `?5` (the base of `'g'^~2`), and on the irreducible `exp(?5, ?8)` and
+`exp(?5, ?4)`; none on `DH-neutral`, which the clash test tells apart from `'g'^~2`. -/
 example :
     ((checkReduction registry sortedTower
       (.sortVariants (.isFresh (expP (expP g (mv 2)) (mv 4))))).getD []).map
         (·.filter fun c => c matches .termCondition _)
       = [ [isFresh 5, isFresh 2],
-          [.termCondition (.isFresh neutralP), isFresh 2],
           [isFresh 5, isFresh 2],
           [.termCondition (.isFresh (expP (mv 5) (mv 8))), isFresh 2],
           [.termCondition (.isFresh (expP (mv 5) (mv 4))), isFresh 2] ] := by decide
@@ -245,21 +245,22 @@ example : leafCloses registry named = false := by decide
 
 example : (evaluationMoves registry named).map reductionTag = ["defVariants"] := by decide
 
-/-- The four cases (a fresh exponent is not `one`). -/
+/-- The three cases (a fresh exponent is not `one`, and the base `'g'^~0` is not `DH-neutral`, as
+the clash test tells). -/
 def namedCases : List (Ctx protocolSig) :=
   (checkReduction registry named (.defVariants ⟨5⟩ (expP (expP g (mv 0)) (mv 1)))).getD []
 
-/-- **The base is `DH-neutral`, the tower stays, or `exp(?7, ~1)` is irreducible**: closed as
-they stand: `?5` is now defined as an irreducible exponentiation, and an exponentiation over one
-is not irreducible (`rewritingVariant`).  In the second case the tower collapses, and the search
-goes on with the moves it has. -/
-example : namedCases.map (leafCloses registry) = [true, false, true, true] := by decide
+/-- **The tower stays, or `exp(?7, ~1)` is irreducible**: closed as they stand: `?5` is now
+defined as an irreducible exponentiation, and an exponentiation over one is not irreducible
+(`rewritingVariant`).  In the first case the tower collapses, and the search goes on with the
+moves it has. -/
+example : namedCases.map (leafCloses registry) = [false, true, true] := by decide
 
-/-- With `variants`, `?5` stays defined as the tower, and the test does not see the third
+/-- With `variants`, `?5` stays defined as the tower, and the test does not see the second
 case. -/
 example :
     ((checkReduction registry named (.variants (expP (expP g (mv 0)) (mv 1)) (mv 5))).getD []).map
-      (leafCloses registry) = [true, false, false, true] := by decide
+      (leafCloses registry) = [false, false, true] := by decide
 
 example (dt : GDetailedTrace protocolSig) (htr : registry.DetailedTraces dt)
     (hfu : dt.FreshUnique)

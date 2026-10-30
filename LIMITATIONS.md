@@ -1265,9 +1265,13 @@ What exists:
   with the equations between the parts of the two `KD` terms; or its first link goes
   into the `KD` premise of a step of one of the registry's deconstruction rules, one
   case per rule whose `KD` premise the theory does not tell apart from the chain's
-  start: the rule's node at a new slot, unified with the start (`NodeBinding.lean`),
-  its conclusion recorded next to it, its `KU` premises logged before it, the edge into
-  its `KD` premise and the chain from its conclusion. The merge of two `KD`
+  start (under Diffie-Hellman it tells a tower of exponentiations over a name or a
+  constant, such as `('g'^~x)^?k`, apart from a signature, a `format`, a pair, another
+  name and a tower over another one, as Tamarin's unification modulo the theory finds no
+  unifier there: `towerApart`, proved from the theory's tower law): the rule's node at a
+  new slot, unified with the start (`NodeBinding.lean`), its conclusion recorded next to
+  it, its `KU` premises logged before it, the edge into its `KD` premise and the chain
+  from its conclusion. The merge of two `KD`
   conclusions, the ordering of a deconstruction before a construction, the fresh-names
   pattern and the cycle closer read such a step, each on the term after the context's
   definitions;
@@ -1381,7 +1385,9 @@ before, and the fuel ends a path that keeps taking such moves:
   (`d_exp_1`, `d_mult_0`, `d_mult_1`), of `d_exp_0` on a term that is no exponentiation and of
   `d_inv_0` on one that is no inverse, and of a `d_exp_0` directly after another. A chain from
   an output of such a model takes one `d_exp_0` at most before it ends: from `'g'^~x` it
-  reaches `('g'^~x)^?k`, and neither `d_exp_0` nor `d_inv_0` follows. On the 44 lemmas of
+  reaches `('g'^~x)^?k`, and neither `d_exp_0` nor `d_inv_0` follows; nor does a step of a
+  destructor rule, or an end at a signature, a `format` or a pair, since the theory tells
+  those apart from that tower (`Test/Theories/DHTowerClash.lean`). On the 44 lemmas of
   Tamarin's CSF'12 examples over Diffie-Hellman, 42 searches stopped at this bound before and
   none does now; the chain steps on the paths to their leaves are `d_exp_0` and the two
   projections alone.

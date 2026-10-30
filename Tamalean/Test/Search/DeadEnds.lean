@@ -561,10 +561,13 @@ its end, an exponentiation, is to be a fresh name, and the variants of the expon
 no case (the splits of `DefVariants`).  After a third step of the theory's deconstruction rules
 (at `#21`, after `d_exp_0` at `#13` and again at `#17`; the chain-depth bound counts those three
 steps, and not the projection before them) the search defers a chain's next step to its last
-tier, and takes the step there.  In the report's leaf the chain takes the first projection of the
-exponentiation (`kd_fst` at `#25`).  The variants of the exponentiation leave a case in which the
-search substitutes and decomposes one equation in turn until its fuel runs out.  Every other leaf runs out of fuel
-too: past eight open leaves the search explores a case by the steps that cost no fuel only.
+tier, and takes the step there.  It takes no projection there: the theory tells a tower of
+exponentiations over `'g'` apart from a pair (`GTermPattern.towerApart`).  In the report's leaf
+the chain takes `d_exp_0` twice more (at `#25` and `#29`) and ends at the secret, which it defines
+as the tower; the search splits the tower's exponentiations on their variants one by one, and
+its fuel runs out where the secret is `('g'^~x)^(~x⁻¹)`, before the split that shows it is
+`'g'`, no fresh name.  Every other leaf runs out of fuel too: past eight open leaves the search
+explores a case by the steps that cost no fuel only.
 
 The pair's second component is a product of two exponents, outside an exponent, so `Share` fails
 the multiplication restriction (`DHGroup.multRestrictedB`): a criterion that rests on the
@@ -577,78 +580,99 @@ tamarin_theory_file "../Spthy/spthy/chain_exp.spthy"
   ["Share"]
 
 /--
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: substitute inv(?11) for ?15, which the context defines so
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: split the definition ?0 = exp(exp($g, ~?4), inv(~?4)) on the variants of exp(exp($g, ~?4), inv(~?4))
   raise it (`certify 52`) or continue by hand
-  the leaf is not solved: equations and sorts: the equation ?16 = pair(?12, ?13) does not hold once the leaf's definitions are substituted: exp(exp($g, ~?4), ?7) ≠ pair(?12, ?13)
-attack extraction: the trace built from this leaf is no attack: step 12 (ku_inv) cannot fire: its premise KU(~11) is not in the state (and none of the other 30 open leaves gives one)
-path from the goal (44 steps):
-  1. open the witness of (∃#1. K(~?0) @ #1) → K(~?0) @ #2
-  2. `origin K` — the step that emitted K(~?0) → isend at #2
-  3. `origin Secret` — the step that emitted Secret(~?0) → Share at #0
-  4. `origin KU` — the step that emitted KU(~?0) → case 1 of 9: coerce at #3
-  5. `chase KD` — case-split the sources of KD(~?0) → irecv at #7
+  the leaf is not solved: equations and sorts: exp(exp($g, ~?4), inv(~?4)) is no fresh name, and the leaf sorts it fresh
+attack extraction: the trace built from this leaf is no attack: step 2 (fr) cannot fire: its parameter $g is not a fresh name (and none of the other 35 open leaves gives one)
+path from the goal (61 steps):
+  1. open the witness of (∃#1. K(exp(exp($g, ~?4), inv(~?4))) @ #1) → K(exp(exp($g, ~?4), inv(~?4))) @ #2
+  2. `origin K` — the step that emitted K(exp(exp($g, ~?4), inv(~?4))) → isend at #2
+  3. `origin Secret` — the step that emitted Secret(exp(exp($g, ~?4), inv(~?4))) → Share at #0
+  4. `origin KU` — the step that emitted KU(exp(exp($g, ~?4), inv(~?4))) → case 1 of 9: coerce at #3
+  5. `chase KD` — case-split the sources of KD(exp(exp($g, ~?4), inv(~?4))) → irecv at #7
   6. `chase Out` — case-split the sources of Out(pair(exp($g, ~?4), mult(~?4, ~?5))) → Share at #8
   7. substitute pair(exp($g, ~?4), mult(~?4, ~?5)) for ?3, which the context defines so
   8. the chain (#7, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 8: kd_fst at #12
-  9. the chain (#12, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 4 of 8: d_exp_0 at #13
-  10. the chain (#13, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 4 of 8: d_exp_0 at #17
-  11. the chain (#17, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 4 of 8: d_exp_0 at #21
-  12. the chain (#21, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 8: kd_fst at #25
-  13. split exp(exp(exp(exp($g, ~?4), ?7), inv(?11)), ?11) = pair(?12, ?13) on the variants of exp(exp(exp(exp($g, ~?4), ?7), inv(?11)), ?11) → case 3 of 5
-  14. substitute pair(?12, ?13) for ?14, which the context defines so
-  15. solve mult(inv(?11), ?11) = one() for ?15: ?15 = inv(?11)
-  16. substitute inv(?11) for ?15, which the context defines so
-  17. split exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11)) on the variants of exp(exp(exp($g, ~?4), ?7), inv(?11)) → case 5 of 5
-  18. substitute exp(exp($g, ~?4), ?7) for ?16, which the context defines so
-  19. decompose exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11)) as the irreducible exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11))
-  20. substitute inv(?11) for ?15, which the context defines so
-  21. substitute exp(exp($g, ~?4), ?7) for ?16, which the context defines so
-  22. substitute inv(?11) for ?9, which the context defines so
-  23. decompose exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11)) as the irreducible exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11))
-  24. substitute inv(?11) for ?15, which the context defines so
-  25. substitute exp(exp($g, ~?4), ?7) for ?16, which the context defines so
-  26. decompose exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11)) as the irreducible exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11))
-  27. substitute inv(?11) for ?15, which the context defines so
-  28. substitute exp(exp($g, ~?4), ?7) for ?16, which the context defines so
-  29. decompose exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11)) as the irreducible exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11))
-  30. substitute inv(?11) for ?15, which the context defines so
-  31. substitute exp(exp($g, ~?4), ?7) for ?16, which the context defines so
-  32. decompose exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11)) as the irreducible exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11))
-  33. substitute inv(?11) for ?15, which the context defines so
-  34. substitute exp(exp($g, ~?4), ?7) for ?16, which the context defines so
-  35. decompose exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11)) as the irreducible exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11))
-  36. substitute inv(?11) for ?15, which the context defines so
-  37. substitute exp(exp($g, ~?4), ?7) for ?16, which the context defines so
-  38. decompose exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11)) as the irreducible exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11))
-  39. substitute inv(?11) for ?15, which the context defines so
-  40. substitute exp(exp($g, ~?4), ?7) for ?16, which the context defines so
-  41. decompose exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11)) as the irreducible exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11))
-  42. substitute inv(?11) for ?15, which the context defines so
-  43. substitute exp(exp($g, ~?4), ?7) for ?16, which the context defines so
-  44. decompose exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11)) as the irreducible exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11))
+  9. the chain (#12, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #13
+  10. the chain (#13, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #17
+  11. the chain (#17, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #21
+  12. the chain (#21, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #25
+  13. the chain (#25, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #29
+  14. the chain (#29, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 1 of 6
+  15. split the definition ?0 = exp(exp(exp(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)), ?11), inv(?15)), ?15) on the variants of exp(exp(exp(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)), ?11), inv(?15)), ?15) → case 2 of 4
+  16. substitute exp(exp($g, ~?4), inv(~?4)) for ?16, which the context defines so
+  17. solve mult(inv(?15), ?15) = one() for ?17: ?17 = inv(?15)
+  18. substitute inv(?15) for ?17, which the context defines so
+  19. split exp(exp(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)), ?11), inv(?15)) = exp(exp(exp($g, ~?4), inv(~?4)), inv(?15)) on the variants of exp(exp(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)), ?11), inv(?15)) → case 4 of 4
+  20. substitute exp(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)), ?11) for ?18, which the context defines so
+  21. decompose exp(exp(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)), ?11), inv(?15)) = exp(exp(exp($g, ~?4), inv(~?4)), inv(?15)) as the irreducible exp($g, inv(?15)) = exp(exp(exp($g, ~?4), inv(~?4)), inv(?15))
+  22. substitute inv(?15) for ?17, which the context defines so
+  23. substitute exp(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)), ?11) for ?18, which the context defines so
+  24. substitute inv(?15) for ?13, which the context defines so
+  25. split the definition ?18 = exp(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)), ?11) on the variants of exp(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)), ?11) → case 2 of 4
+  26. substitute $g for ?19, which the context defines so
+  27. solve mult(inv(?11), ?11) = one() for ?20: ?20 = inv(?11)
+  28. substitute inv(?11) for ?20, which the context defines so
+  29. split exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)) = exp($g, inv(?11)) on the variants of exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)) → case 4 of 4
+  30. substitute exp(exp($g, ~?4), inv(~?4)) for ?21, which the context defines so
+  31. decompose exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)) = exp($g, inv(?11)) as the irreducible exp($g, inv(?11)) = exp($g, inv(?11))
+  32. substitute inv(?11) for ?20, which the context defines so
+  33. substitute exp(exp($g, ~?4), inv(~?4)) for ?21, which the context defines so
+  34. substitute inv(?11) for ?9, which the context defines so
+  35. substitute exp(exp($g, ~?4), inv(~?4)) for ?18, which the context defines so
+  36. split the definition ?0 = exp(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)), ?11) on the variants of exp(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)), ?11) → case 2 of 4
+  37. substitute exp(exp($g, ~?4), inv(~?4)) for ?22, which the context defines so
+  38. solve mult(inv(?11), ?11) = one() for ?23: ?23 = inv(?11)
+  39. substitute inv(?11) for ?23, which the context defines so
+  40. decompose exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)) = exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)) as the irreducible exp($g, inv(?11)) = exp(exp(exp($g, ~?4), inv(~?4)), inv(?11))
+  41. substitute exp(exp($g, ~?4), inv(~?4)) for ?21, which the context defines so
+  42. substitute inv(?11) for ?9, which the context defines so
+  43. split the definition ?21 = exp(exp($g, ~?4), inv(~?4)) on the variants of exp(exp($g, ~?4), inv(~?4)) → case 2 of 4
+  44. substitute $g for ?24, which the context defines so
+  45. solve mult(~?4, inv(~?4)) = one() for ?25: ?25 = inv(inv(~?4))
+  46. substitute inv(inv(~?4)) for ?25, which the context defines so
+  47. split exp($g, ~?4) = exp($g, inv(inv(~?4))) on the variants of exp($g, ~?4)
+  48. decompose exp($g, ~?4) = exp($g, inv(inv(~?4))) as the irreducible exp($g, ~?4) = exp($g, ~?4)
+  49. substitute inv(inv(~?4)) for ?25, which the context defines so
+  50. substitute $g for ?21, which the context defines so
+  51. solve ~?4 = inv(inv(~?4)) for ?7: ?7 = inv(~?4)
+  52. substitute inv(~?4) for ?7, which the context defines so
+  53. rewrite inv(inv(?4)) as ?4, which is equal to it modulo the theory
+  54. substitute ~?4 for ?25, which the context defines so
+  55. split the definition ?18 = exp(exp($g, ~?4), inv(~?4)) on the variants of exp(exp($g, ~?4), inv(~?4)) → case 2 of 4
+  56. substitute $g for ?26, which the context defines so
+  57. substitute inv(~?4) for ?28, which the context defines so
+  58. solve mult(~?4, inv(~?4)) = one() for ?27: ?27 = ~?4
+  59. substitute ~?4 for ?27, which the context defines so
+  60. decompose exp($g, ~?4) = exp($g, ~?4) as the irreducible exp($g, ~?4) = exp($g, ~?4)
+  61. substitute $g for ?18, which the context defines so
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #4  fr
-    actions:  FreshBuiltin(~?0)
-    ⤷ before #0  [Fr(~?0) ?, Fr(~?2) ?]
+    actions:  FreshBuiltin(exp(exp($g, ~?4), inv(~?4)))
+    ⤷ before #0  [Fr(exp(exp($g, ~?4), inv(~?4))) ?, Fr(~?2) ?]
 ■ #6  fr
     actions:  FreshBuiltin(~?2)
-    ⤷ before #0  [Fr(~?0) ?, Fr(~?2) ?]
+    ⤷ before #0  [Fr(exp(exp($g, ~?4), inv(~?4))) ?, Fr(~?2) ?]
 ■ #9  fr
     actions:  FreshBuiltin(~?4)
     ⤷ before #8  [Fr(~?4) ?, Fr(~?5) ?]
 ■ #11  fr
     actions:  FreshBuiltin(~?5)
     ⤷ before #8  [Fr(~?4) ?, Fr(~?5) ?]
-■ #16  KU(?7)
-    ⤷ before #13  [KD(exp($g, ~?4)) ?, KU(?7)]
+■ #16  KU(inv(~?4))
+    ⤷ before #13  [KD(exp($g, ~?4)) ?, KU(inv(~?4))]
 ■ #20  KU(inv(?11))
-    ⤷ before #17  [KD(exp(exp($g, ~?4), ?7)) ?, KU(inv(?11))]
+    ⤷ before #17  [KD(exp(exp($g, ~?4), inv(~?4))) ?, KU(inv(?11))]
 ■ #24  KU(?11)
-    ⤷ before #21  [KD(exp(exp(exp($g, ~?4), ?7), inv(?11))) ?, KU(?11)]
+    ⤷ before #21  [KD(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11))) ?, KU(?11)]
+■ #28  KU(inv(?15))
+    ⤷ before #25  [KD(exp(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)), ?11)) ?, KU(inv(?15))]
+■ #32  KU(?15)
+    ⤷ before #29  [KD(exp(exp(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)), ?11), inv(?15))) ?, KU(?15)]
 ■ #0  Share
-    consumes: Fr(~?0), Fr(~?2)
-    actions:  Secret(~?0)
+    consumes: Fr(exp(exp($g, ~?4), inv(~?4))), Fr(~?2)
+    actions:  Secret(exp(exp($g, ~?4), inv(~?4)))
 ■ #8  Share
     consumes: Fr(~?4), Fr(~?5)
     actions:  Secret(~?4)
@@ -656,48 +680,52 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #7  irecv
     consumes: Out(pair(exp($g, ~?4), mult(~?4, ~?5)))
     ⤷ before #12  [KD(pair(exp($g, ~?4), mult(~?4, ~?5)))]
-    ⤷ before #3  [KD(~?0) ?]
+    ⤷ before #3  [KD(exp(exp($g, ~?4), inv(~?4))) ?]
 ■ #12  kd_fst
     consumes: KD(pair(exp($g, ~?4), mult(~?4, ~?5)))
     ⤷ before #13  [KD(exp($g, ~?4)) ?]
-    ⤷ before #3  [KD(~?0) ?]
+    ⤷ before #3  [KD(exp(exp($g, ~?4), inv(~?4))) ?]
 ■ #13  d_exp_0
-    consumes: KD(exp($g, ~?4)), KU(?7)
-    ⤷ before #17  [KD(exp(exp($g, ~?4), ?7)) ?]
-    ⤷ before #3  [KD(~?0) ?]
+    consumes: KD(exp($g, ~?4)), KU(inv(~?4))
+    ⤷ before #17  [KD(exp(exp($g, ~?4), inv(~?4))) ?]
+    ⤷ before #3  [KD(exp(exp($g, ~?4), inv(~?4))) ?]
 ■ #17  d_exp_0
-    consumes: KD(exp(exp($g, ~?4), ?7)), KU(inv(?11))
-    ⤷ before #21  [KD(exp(exp(exp($g, ~?4), ?7), inv(?11))) ?]
-    ⤷ before #3  [KD(~?0) ?]
+    consumes: KD(exp(exp($g, ~?4), inv(~?4))), KU(inv(?11))
+    ⤷ before #21  [KD(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11))) ?]
+    ⤷ before #3  [KD(exp(exp($g, ~?4), inv(~?4))) ?]
 ■ #21  d_exp_0
-    consumes: KD(exp(exp(exp($g, ~?4), ?7), inv(?11))), KU(?11)
-    ⤷ before #25  [KD(pair(?12, ?13))]
-    ⤷ before #3  [KD(~?0) ?]
-■ #25  kd_fst
-    consumes: KD(pair(?12, ?13))
-    ⤷ before #3  [KD(~?0) ?]
+    consumes: KD(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11))), KU(?11)
+    ⤷ before #25  [KD(exp(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)), ?11)) ?]
+    ⤷ before #3  [KD(exp(exp($g, ~?4), inv(~?4))) ?]
+■ #25  d_exp_0
+    consumes: KD(exp(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)), ?11)), KU(inv(?15))
+    ⤷ before #29  [KD(exp(exp(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)), ?11), inv(?15))) ?]
+    ⤷ before #3  [KD(exp(exp($g, ~?4), inv(~?4))) ?]
+■ #29  d_exp_0
+    consumes: KD(exp(exp(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)), ?11), inv(?15))), KU(?15)
+    ⤷ before #3  [KD(exp(exp($g, ~?4), inv(~?4))) ?]
 ■ #3  coerce
-    consumes: KD(~?0)
-    actions:  KU(~?0)
-    ⤷ before #2  [KU(~?0)]
+    consumes: KD(exp(exp($g, ~?4), inv(~?4)))
+    actions:  KU(exp(exp($g, ~?4), inv(~?4)))
+    ⤷ before #2  [KU(exp(exp($g, ~?4), inv(~?4)))]
 ■ #2  isend
-    consumes: KU(~?0)
-    actions:  K(~?0)
-constraints: exp(exp($g, ~?4), ?7) = pair(?12, ?13); irreducible exp(exp(exp($g, ~?4), ?7), inv(?11)); exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11)); irreducible exp(pair(?12, ?13), inv(?11)); pair(?12, ?13) = exp(exp(exp(exp($g, ~?4), ?7), inv(?11)), ?11); (#25, 0) ~~> (#3, 0); (#21, 0) ~~> (#3, 0); (#17, 0) ~~> (#3, 0); (#13, 0) ~~> (#3, 0); (#12, 0) ~~> (#3, 0); (#7, 0) ~~> (#3, 0); (∃#1. K(~?0) @ #1)
-30 other open leaves, in the search's order:
-  - out of fuel: this path used up its fuel; the search's next move there: substitute inv(?11) for ?15, which the context defines so
-  - out of fuel: this path used up its fuel; the search's next move there: decompose exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?14, ?15), inv(?11)) as the irreducible exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?14, ?15), inv(?11))
-  - out of fuel: this path used up its fuel; the search's next move there: decompose exp(exp(exp($g, ~?4), ?7), inv(?13)) = exp(pair(?14, ?15), inv(?13)) as the irreducible exp(exp(exp($g, ~?4), ?7), inv(?13)) = exp(pair(?14, ?15), inv(?13))
-  - out of fuel: this path used up its fuel; the search's next move there: substitute exp(exp($g, ~?4), ?7) for ?22, which the context defines so
-  - out of fuel: this path used up its fuel; the search's next move there: substitute exp(exp(exp($g, ~?4), ?7), ?9) for ?18, which the context defines so
-  - out of fuel: this path used up its fuel; the search's next move there: decompose exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?14, ?15), inv(?11)) as the irreducible exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?14, ?15), inv(?11))
-  - out of fuel: this path used up its fuel; the search's next move there: decompose exp(exp(exp($g, ~?4), ?7), inv(?13)) = exp(pair(?14, ?15), inv(?13)) as the irreducible exp(exp(exp($g, ~?4), ?7), inv(?13)) = exp(pair(?14, ?15), inv(?13))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: decompose exp(?18, mult(?19, ?11)) = exp(pair(?14, ?15), inv(?13)) as the irreducible exp(?18, mult(?19, ?11)) = exp(pair(?14, ?15), inv(?13))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: decompose exp(exp(exp(exp($g, ~?4), ?7), ?9), ?11) = exp(pair(?14, ?15), inv(?13)) as the irreducible exp(exp(exp(exp($g, ~?4), ?7), ?9), ?11) = exp(pair(?14, ?15), inv(?13))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#29, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#29, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#29, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
-  … and 18 more
+    consumes: KU(exp(exp($g, ~?4), inv(~?4)))
+    actions:  K(exp(exp($g, ~?4), inv(~?4)))
+constraints: irreducible exp($g, ~?4); irreducible exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)); irreducible exp($g, inv(?11)); irreducible exp($g, inv(?15)); exp(exp(exp(exp(exp($g, ~?4), inv(~?4)), inv(?11)), ?11), inv(?15)) = exp(exp(exp($g, ~?4), inv(~?4)), inv(?15)); irreducible exp(exp(exp($g, ~?4), inv(~?4)), inv(?15)); (#29, 0) ~~> (#3, 0); (#25, 0) ~~> (#3, 0); (#21, 0) ~~> (#3, 0); (#17, 0) ~~> (#3, 0); (#13, 0) ~~> (#3, 0); (#12, 0) ~~> (#3, 0); (#7, 0) ~~> (#3, 0); isFresh(exp(exp($g, ~?4), inv(~?4))); (∃#1. K(exp(exp($g, ~?4), inv(~?4))) @ #1)
+35 other open leaves, in the search's order:
+  - out of fuel: this path used up its fuel; the search's next move there: split exp($g, ~?4) = exp(~?0, ~?4) on the ways to identify its nonces
+  - out of fuel: this path used up its fuel; the search's next move there: split exp($g, ~?4) = exp(~?0, ~?4) on the ways to identify its nonces
+  - out of fuel: this path used up its fuel; the search's next move there: decompose exp(exp($g, ~?4), ?7) = exp(~?0, mult(~?4, ?7)) as the irreducible exp($g, mult(~?4, ?7)) = exp(~?0, mult(~?4, ?7))
+  - out of fuel: this path used up its fuel; the search's next move there: split exp($g, ~?4) = exp(~?0, ~?4) on the ways to identify its nonces
+  - out of fuel: this path used up its fuel; the search's next move there: decompose exp(exp($g, ~?4), ?7) = exp(~?0, mult(~?4, ?7)) as the irreducible exp($g, mult(~?4, ?7)) = exp(~?0, mult(~?4, ?7))
+  - out of fuel: this path used up its fuel; the search's next move there: decompose exp(exp(exp($g, ~?4), ?7), ?9) = exp(~?0, mult(mult(~?4, ?7), ?9)) as the irreducible exp($g, mult(mult(~?4, ?7), ?9)) = exp(~?0, mult(mult(~?4, ?7), ?9))
+  - out of fuel: this path used up its fuel; the search's next move there: split the definition ?21 = exp(exp($g, ~?4), inv(~?4)) on the variants of exp(exp($g, ~?4), inv(~?4))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: split exp(exp(exp(exp(exp(exp($g, ~?4), ?7), ?9), ?11), ?13), ?15) = exp(~?0, inv(?17)) on the variants of exp(exp(exp(exp(exp(exp($g, ~?4), ?7), ?9), ?11), ?13), ?15)
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#37, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#37, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#37, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#37, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
+  … and 23 more
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
