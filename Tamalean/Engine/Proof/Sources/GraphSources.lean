@@ -47,8 +47,9 @@ applies at the premise (`graphPremiseCases?`); `none` leaves the goal to the tab
 (`checkReductionFromG`, `RedundancyChecker.lean`).
 
 **A table entry is a graph source** (`SourceEntry.toGraphSource`): its goal, as an action goal or
-as the premise goal of the node it starts with, and its open leaves as its cases where its guard
-holds.  Its certificate as a graph source follows from its own (`SourceEntry.graphExtendsOn`).
+as the premise goal of the node it starts with, and its cases (its open leaves, without its
+seeds) where its guard holds.  Its certificate as a graph source follows from its own
+(`SourceEntry.graphExtendsOn`).
 
 The certificate of a graph source (`GraphSource.ExtendsOn`) and the covering of its goal by the
 cases the checker reads are in `GraphSourcesSound.lean`; a table entry's certificate as a graph
@@ -219,7 +220,8 @@ def graphPremiseCases? (registry : GRuleRegistry Sig) [RegistryEvidence registry
 
 /-- **A table entry as a graph source**: its goal, as an action goal (`premise := none`, the
 default) or as the premise goal of the node its goal starts with (`premise := some l`), and as
-its cases its open leaves (`SourceEntry.cases`), whatever the use, where its guard holds. -/
+its cases its open leaves without its seeds (`SourceEntry.cases`), whatever the use, where its
+guard holds. -/
 def SourceEntry.toGraphSource (e : SourceEntry Sig) (premise : Option Nat := none) :
     GraphSource Sig where
   goal := e.goal

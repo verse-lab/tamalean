@@ -69,6 +69,11 @@ unfolding gives the test with it (`Unfolded.reasons`).
 An entry is computed with a model's criteria data, or with the data of no criteria, where its
 plan is one over every trace.
 
+**Seeds.**  The unfolding may start from the goal with proved lemmas in front (`unfoldEntry` with
+`seeds`, `SourceEntry.start`): the bounded search that ends a branch may take their instances, as
+`certify`'s search takes those of the lemmas it seeds.  The entry records them, and its cases
+leave them out.  A model's table is computed without seeds (`unfoldTable`).
+
 **For the elaborator.**  The command that emits a model's table (`source_table`,
 `Tactics/SourceTables.lean`) gets the table as signature-independent data (`EntryData`,
 `unfoldTableData`), as the tactics get a plan (`LeafPlanData`), and rebuilds it as literal
@@ -310,16 +315,20 @@ structure Unfolded (Sig : GProtocolSignature) where
   dropped : Nat
 
 /-- **The entry of the bare goal `goal`**, with the criteria's data `D` (the data of no criteria:
-the entry over every trace): the unfolding from the goal's ceilings, the supply the plan checker
-starts from.  `fuel` is the bounded search's on each branch where the unfolding ends, and `depth`
-bounds the edges through which protocol-fact premises are followed.  The entry of a fresh name
-has the guard of the atomic source (`goalGuard`). -/
+the entry over every trace): the unfolding from the goal with the seeds `seeds` in front
+(`SourceEntry.start`; none by default), from its ceilings, the supply the plan checker starts
+from.  The seeds are closed formulas, proved lemmas seeded above the goal's names
+(`ReusableLemma.seeded`), which the bounded search may instantiate where it drops a branch.
+`fuel` is the bounded search's on each branch where the unfolding ends, and `depth` bounds the
+edges through which protocol-fact premises are followed.  The entry of a fresh name has the guard
+of the atomic source (`goalGuard`). -/
 def unfoldEntry (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (goal : Ctx Sig)
-    (fuel : Nat := 0) (depth : Nat := 4) : Unfolded Sig :=
-  let (plan, acc) := unfoldFrom registry D fuel depth {} (Supply.ofCtx goal) goal
+    (fuel : Nat := 0) (depth : Nat := 4) (seeds : List (NNFFormula Sig) := []) : Unfolded Sig :=
+  let start := ({ goal, plan := .leaf .lean, leaves := [], seeds } : SourceEntry Sig).start
+  let (plan, acc) := unfoldFrom registry D fuel depth {} (Supply.ofCtx start) start
   let leaves := acc.leaves.toList
   { entry := { goal, plan, leaves := leaves.map fun l => (l.1, l.2.isSome),
-               guard := goalGuard goal }
+               guard := goalGuard goal, seeds }
     reasons := leaves.map (·.2), closed := acc.closed, dropped := acc.dropped }
 
 /-- **A model's table**: the entry of each of its goals (`tableGoals`). -/
@@ -442,12 +451,14 @@ def Unfolded.render (registry : GRuleRegistry Sig) (u : Unfolded Sig) : List Str
 The table as the command that emits it reads it: signature-independent data, evaluated compiled
 and rebuilt there as literal terms, as a plan is (`LeafPlanData`). -/
 
-/-- **An entry for the elaborator**: its goal, its plan and its leaves, encoded, in the plan's
-order; for each leaf the test that judged it closed (`none`: a case) and the mask of the
-constraints a proof of its contradiction reads (`leafKeepWide`); the fresh name of the goal, whose
-entry has the atomic source's guard; the goal printed; and the unfolding's counters. -/
+/-- **An entry for the elaborator**: its goal, its seeds as formula constraints, its plan and its
+leaves, encoded, in the plan's order; for each leaf the test that judged it closed (`none`: a
+case) and the mask of the constraints a proof of its contradiction reads (`leafKeepWide`); the
+fresh name of the goal, whose entry has the atomic source's guard; the goal printed; and the
+unfolding's counters. -/
 structure EntryData where
   goal : List Checker.ConstraintD
+  seeds : List Checker.ConstraintD := []
   plan : Checker.LeafPlanD
   leaves : List (List Checker.ConstraintD)
   reasons : List (Option SearchCloser)
@@ -464,12 +475,13 @@ def Unfolded.data? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (u : Un
     Option EntryData := do
   let e := u.entry
   let goal ← Checker.encodeCtx registry e.goal
+  let seeds ← Checker.encodeCtx registry (e.seeds.map Constraint.formula)
   let plan ← Checker.encodeLeafPlan registry e.plan
   let leaves ← e.leafCtxs.mapM (Checker.encodeCtx registry)
   let fresh ← match goalFreshName? e.goal with
     | some q => (Checker.encPat Sig q).map some
     | none => some none
-  some { goal, plan, leaves, reasons := u.reasons
+  some { goal, seeds, plan, leaves, reasons := u.reasons
          keep := (e.leafCtxs.zip u.reasons).map fun (l, r) => leafKeepWide registry D r l
          fresh, text := goalText registry e.goal, closed := u.closed, dropped := u.dropped
          nodes := leafPlanSize e.plan }

@@ -32,6 +32,13 @@ of the name brings with it (`withExploit`), so that a case can leave it out (`Co
 no certificate reads it.  The entry of a fresh name has the guard of today's atomic source
 (`honestFreshGuard`): an honest step of the context takes `Fr` of the query.
 
+**Seeds.**  An entry's plan may start from its goal with closed formulas in front of it, its
+**seeds** (`SourceEntry.seeds`, `SourceEntry.start`): proved lemmas, seeded as a refutation seeds
+them (`ReusableLemma.seed`), which the plan can instantiate.  The leaves the plan checker returns
+have them, and the cases leave them out (`SourceEntry.unseed`): a seed holds on every trace the
+entry's certificate is over, which certifies it, so a use need not add it.  An entry has no seeds
+unless it sets them; without seeds, its plan starts from its goal.
+
 A table is a list of entries; the cases of an action goal are those of the first entry that
 applies to it (`tableCasesAt?`), and `none` leaves the goal to the rules.  The checker reads a
 table from the criteria's data (`CriteriaData.table`): `solveAction` at a slot without a node
@@ -48,30 +55,43 @@ open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
 
-/-- **An entry of a source table**: the bare goal, the plan run on it, and the leaves the plan
-checker returns for the plan on the goal, in the plan's order, each with whether it is closed
-(contradictory: an obligation, and no case).  The guard, given the use's patterns for the goal's
-metavariables and the using context, says whether the entry applies there; it is `true`
-everywhere unless an entry sets it. -/
+/-- **An entry of a source table**: the bare goal, the plan run on it with the seeds in front
+(`SourceEntry.start`), and the leaves the plan checker returns for the plan there, in the plan's
+order, each with whether it is closed (contradictory: an obligation, and no case).  The guard,
+given the use's patterns for the goal's metavariables and the using context, says whether the
+entry applies there; it is `true` everywhere unless an entry sets it.  The seeds are closed
+formulas, proved lemmas seeded, which the plan may instantiate; none unless an entry sets them. -/
 structure SourceEntry (Sig : GProtocolSignature) where
   /-- The bare goal. -/
   goal : Ctx Sig
-  /-- The plan run on the goal, with a leaf for every case. -/
+  /-- The plan run on the goal with the seeds, with a leaf for every case. -/
   plan : LeafPlan Sig
-  /-- The leaves of the plan on the goal, in its order; `true`: closed. -/
+  /-- The leaves of the plan on the goal with the seeds, in its order; `true`: closed. -/
   leaves : List (Ctx Sig × Bool)
   /-- Whether the entry applies at a use, besides the goal occurring there. -/
   guard : (TermMetaId → Sig.GTermPattern) → Ctx Sig → Bool := fun _ _ => true
+  /-- The formulas the plan starts with in front of the goal, each of which holds on every trace
+  the entry's certificate is over (`SourceEntry.CheckedOn`); the cases leave them out. -/
+  seeds : List (NNFFormula Sig) := []
 
 namespace SourceEntry
+
+/-- **The context the plan starts from**: the seeds, as formulas, in front of the goal.  An entry
+without seeds starts from its goal. -/
+def start (e : SourceEntry Sig) : Ctx Sig :=
+  e.seeds.map Constraint.formula ++ e.goal
+
+/-- **A leaf without the seeds**: its constraints but the seeds' formulas. -/
+def unseed (e : SourceEntry Sig) (leaf : Ctx Sig) : Ctx Sig :=
+  leaf.filter fun c => !(e.seeds.map Constraint.formula).contains c
 
 /-- The contexts of the entry's leaves, as the plan checker returns them. -/
 def leafCtxs (e : SourceEntry Sig) : List (Ctx Sig) :=
   e.leaves.map (·.1)
 
-/-- **The cases of the entry**: its open leaves. -/
+/-- **The cases of the entry**: its open leaves, without the seeds (`unseed`). -/
 def cases (e : SourceEntry Sig) : List (Ctx Sig) :=
-  e.leaves.filterMap fun l => if l.2 then none else some l.1
+  e.leaves.filterMap fun l => if l.2 then none else some (e.unseed l.1)
 
 /-- **The closed leaves of the entry**: the obligations of its certificate. -/
 def closed (e : SourceEntry Sig) : List (Ctx Sig) :=

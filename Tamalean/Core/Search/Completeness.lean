@@ -626,7 +626,8 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
     simp [freshNamesStep, Core.kdFresh, ForbiddenPattern.ofFactResolved]
   eagerSubstitution := rfl
 
-/-- **An entry of a source table of the scope**: its goal is as the scope asks a seed to be, with
+/-- **An entry of a source table of the scope**: it has no seeds (`SourceEntry.seeds`), so its plan
+starts from its goal alone, and its goal is as the scope asks a seed to be, with
 no constraint but formulas and sort conditions (`Ctx.formulasAndSortsB`), no destructor, its
 universals decided, no public name with a prime and every application at its arity (`SeedScope`),
 and the data of its plan's reductions apply no destructor, have no name with a prime and have
@@ -636,9 +637,9 @@ entry also contains a node at the slot of the goal (`SourceEntry.recordsGoalStep
 of a precomputed source of Tamarin does.  So a case of the table at an action goal adds the step
 that the goal lacks (`accept_solveAction_table`).  The test is decided once per entry. -/
 def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.inScopeB (e : SourceEntry Sig) : Bool :=
-  e.goal.formulasAndSortsB && e.goal.constructorOnlyB && e.goal.guardedUniversalsB &&
-    e.plan.dataPasses .noDestructor && e.recordsGoalStepB && e.goal.unprimedNamesB &&
-    e.plan.dataPasses (.concrete GTerm.unprimed) && e.goal.wellFormedB &&
+  e.seeds.isEmpty && e.goal.formulasAndSortsB && e.goal.constructorOnlyB &&
+    e.goal.guardedUniversalsB && e.plan.dataPasses .noDestructor && e.recordsGoalStepB &&
+    e.goal.unprimedNamesB && e.plan.dataPasses (.concrete GTerm.unprimed) && e.goal.wellFormedB &&
     e.plan.dataPasses .wellFormed
 
 /-- **The source table's part of the scope**: each entry is a checked plan, the kernel's verdict
@@ -675,12 +676,16 @@ structure TableScope (registry : GRuleRegistry Sig) (table : List (SourceEntry S
   does. -/
   binders : ∀ e ∈ table, e.goal.bindersOccurB = true
 
-/-- An open leaf of an entry is one of the leaves the plan checker returns for it. -/
+/-- An open leaf of an entry without seeds is one of the leaves the plan checker returns for
+it. -/
 theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.mem_leafCtxs_of_mem_cases
-    {e : SourceEntry Sig} {leaf : Ctx Sig} (h : leaf ∈ e.cases) : leaf ∈ e.leafCtxs := by
+    {e : SourceEntry Sig} (h₀ : e.seeds = []) {leaf : Ctx Sig} (h : leaf ∈ e.cases) :
+    leaf ∈ e.leafCtxs := by
   obtain ⟨⟨l, b⟩, hl, hlb⟩ := List.mem_filterMap.mp h
   cases b
   · cases hlb
+    simp only [SourceEntry.unseed, h₀, List.map_nil, List.contains_nil, Bool.not_false,
+      List.filter_true]
     exact List.mem_map_of_mem hl
   · cases hlb
 
@@ -688,11 +693,18 @@ section TableScope
 
 variable {registry : GRuleRegistry Sig} {table : List (SourceEntry Sig)}
 
+/-- An entry of a table of the scope has no seeds. -/
+theorem TableScope.seeds_nil (ht : TableScope registry table) {e : SourceEntry Sig}
+    (he : e ∈ table) : e.seeds = [] := by
+  have := ht.entries e he
+  simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
+  exact List.isEmpty_iff.mp this.1.1.1.1.1.1.1.1.1
+
 theorem TableScope.goal_formulasAndSortsB (ht : TableScope registry table) {e : SourceEntry Sig}
     (he : e ∈ table) : e.goal.formulasAndSortsB = true := by
   have := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
-  exact this.1.1.1.1.1.1.1.1
+  exact this.1.1.1.1.1.1.1.1.2
 
 theorem TableScope.goal_constructorOnlyB (ht : TableScope registry table) {e : SourceEntry Sig}
     (he : e ∈ table) : e.goal.constructorOnlyB = true := by
@@ -740,7 +752,7 @@ theorem TableScope.reached (ht : TableScope registry table) {e : SourceEntry Sig
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at hin
   exact ⟨E, D, hku, hkd, GraphTable.nil hD hS, checkLeafPlan_reached
     (LeafPlan.dataPasses_scope hin.1.1.1.1.1.2 hin.1.1.2 hin.2) hchk leaf
-    (SourceEntry.mem_leafCtxs_of_mem_cases hl)⟩
+    (SourceEntry.mem_leafCtxs_of_mem_cases (ht.seeds_nil he) hl)⟩
 
 /-- **Every leaf of a table of the scope keeps the invariant**, and the goals have no constraint but
 formulas and sort conditions: a leaf is a context the checker reaches from its entry's goal,
@@ -775,16 +787,24 @@ def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.scopeB (T : GTheory Sig)
     e.goal.bindersOccurB
 
 /-- **A table of checked entries that pass the test is in the scope** (`SourceEntry.scopeB`):
-each entry's leaves are the plan checker's with data without a table or graph sources, under
+each entry's leaves are the plan checker's from its start (`SourceEntry.start`, the first part of
+its certificate, `SourceEntry.CheckedOn.checks`) with data without a table or graph sources, under
 evidence that every rule concluding a `KU` logs it, as `source_table` computes and certifies them
-with the model's evidence. -/
+with the model's evidence.  An entry that passes the test has no seeds, so its start is its
+goal. -/
 theorem TableScope.of_scopeB {E : RegistryEvidence registry} {D : CriteriaData Sig}
     (hD : D.table = []) (hS : D.graphSources = [])
-    (hc : ∀ e ∈ table, @checkLeafPlan Sig registry E D e.goal e.plan = some e.leafCtxs)
+    (hc : ∀ e ∈ table, @checkLeafPlan Sig registry E D e.start e.plan = some e.leafCtxs)
     (hku : E.kuLogged = true) (hkd : E.kdFromOutputs = true)
     (hs : table.all (·.scopeB registry.theory) = true) :
     TableScope registry table where
-  checked e he := ⟨E, D, hku, hkd, hD, hS, hc e he⟩
+  checked e he := by
+    have := List.all_eq_true.mp hs e he
+    simp only [SourceEntry.scopeB, SourceEntry.inScopeB, Bool.and_eq_true] at this
+    have h₀ : e.seeds = [] := List.isEmpty_iff.mp this.1.1.1.1.1.1.1.1.1.1.1.1
+    have hc := hc e he
+    rw [SourceEntry.start, h₀, List.map_nil, List.nil_append] at hc
+    exact ⟨E, D, hku, hkd, hD, hS, hc⟩
   entries e he := by
     have := List.all_eq_true.mp hs e he
     simp only [SourceEntry.scopeB, Bool.and_eq_true] at this
