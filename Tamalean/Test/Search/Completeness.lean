@@ -42,9 +42,8 @@ seed of the scope (`Scope`), each proved from structures of hypotheses, one for 
   class of a step that does not log it, has a move there: the origin of the `KU`, which the
   search's last tier proposes where the criteria merge two loggings of one `KU`, and whose cases
   close;
-* how many gaps each structure has, and that every one is marked: its docstring starts with
-  `TODO (completeness gap):`.  `LIMITATIONS.md` lists them (§6.1), with the same counts; a gap
-  that is proved and removed changes the count here;
+* that no gap is left: no hypothesis of the statements is marked as one (its docstring would
+  start with `TODO (completeness gap):`), and `LIMITATIONS.md` (§6.1) lists none;
 * how many invariants the central list has (`Invariant`, one field per invariant the search
   maintains), and that each field is documented.  `LIMITATIONS.md` lists them (§6.1), one row
   each; an invariant added or removed changes the count here.
@@ -1791,9 +1790,23 @@ lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/
 #guard_msgs in
 #eval markedFields ``EvaluatorGap
 
-/-- info: (1, 1) -/
+/-- The declarations of the statements' namespace whose docstring starts with
+`TODO (completeness gap):`: a hypothesis of a statement that is a gap. -/
+def markedGaps : MetaM (List Name) := do
+  let env ← getEnv
+  let mut out := []
+  for (n, _) in env.constants.toList do
+    if (`Tamalean.Core.Refutation.Search).isPrefixOf n then
+      if ((← findDocString? env n).getD "").startsWith "TODO (completeness gap):" then
+        out := n :: out
+  return out
+
+/-! No gap is left: the statements take no hypothesis on the moves, nor on the trace read off a
+leaf. -/
+
+/-- info: [] -/
 #guard_msgs in
-#eval markedFields ``TraceMoves
+#eval markedGaps
 
 /-! ## The central list of invariants -/
 

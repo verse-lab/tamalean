@@ -3,12 +3,13 @@ import Tamalean.Core.Search.LaidRules
 import Tamalean.Core.Search.GuardsObserved
 import Tamalean.Core.Search.Invariant.Followed
 import Tamalean.Core.Search.VariableWalk
+import Tamalean.Core.Search.Invariant.KDRecorded
 
 /-!
 # The trace read off a leaf meets the built-in criteria
 
 The solved check's last condition decides the built-in criteria on the trace read off a leaf
-(`Witness.nonRedundantB`).  This file proves most of them from the leaf's other conditions
+(`Witness.nonRedundantB`).  This file proves them from the leaf's other conditions
 (`SolvedLaid.nonRedundantB_of`): each criterion reduces "two steps of the trace with one value" to
 "two patterns of the leaf one after the definitions", through the construction's faithful names
 (`SolvedPre.res_eq_of_eval`), and then to a condition of the check or a closer.
@@ -39,13 +40,13 @@ Then, criterion by criterion:
   variable carrier, to a `coerce` (`SolvedLaid.forward`), whose `KU` the merges put in the class of
   the later step.
 
-**What is left** (`RecordedKD`): the `KD` merge, and the first half of deconstruction before
-construction (no `KD` after a `KU` of its term).  The leaf's merges and orderings read the `KD`
-conclusions the leaf records (`conclusionAt`), and the leaf records the conclusion of an
-attacker's step only where it starts a chain or is a step of one (`Node.recordedConclusions`).  A
-`KD` premise solved by an edge from a step (`solvePremise` where the registry's evidence does not
-say that only `irecv` and deconstructions conclude `KD`) has a conclusion the leaf does not
-record, which no merge and no ordering reads.
+* **the `KD` merge**: the leaf records every conclusion `KD` of its nodes (`KDRecorded`, an
+  invariant where the evidence says that only `irecv` and the deconstruction rules conclude `KD`),
+  so two positions that conclude one `KD` record it at two slots, which the merges put in one
+  class (`SolvedLaid.kd_unique`);
+* **deconstruction before construction, its first half**: a `KD` after a `KU` of its term is
+  recorded, and no ordering move is pending, so the leaf orders the `KD` first
+  (`SolvedLaid.kdAfterKu`).
 -/
 
 namespace Tamalean.Core.Witness
@@ -138,6 +139,14 @@ theorem laidRealization_iv_observed {A : GActionPattern Sig} {s : TimeMetaId}
 /-- The time point of a node's slot is its class's position. -/
 theorem laidRealization_iv_node {n : Checker.Node Sig} {s : TimeMetaId}
     (hs : Constraint.node s n ∈ X) :
+    (laidRealization registry X cert).iv s =
+      laidPos registry X cert (classRep (slotClasses (readCtx X)) s.val) :=
+  laidRealization_iv (List.mem_flatMap.mpr ⟨_, hs, by
+    simp [Constraint.freeSlots, Constraint.timeMetas]⟩)
+
+/-- The time point of a slot with a recorded conclusion is its class's position. -/
+theorem laidRealization_iv_conclusionAt {F : GFactPattern Sig} {s : TimeMetaId}
+    (hs : Constraint.conclusionAt F s ∈ X) :
     (laidRealization registry X cert).iv s =
       laidPos registry X cert (classRep (slotClasses (readCtx X)) s.val) :=
   laidRealization_iv (List.mem_flatMap.mpr ⟨_, hs, by
@@ -1137,23 +1146,217 @@ theorem SolvedLaid.deconstructionFirst (h : SolvedLaid registry X cert)
       hi hj hkd hku htr)
   · exact .inr rfl
 
+/-! ## The `KD` merge, and no `KD` after a `KU` -/
+
+/-- **A `KD` the trace read off a leaf concludes is recorded at a slot laid out at its position**,
+where the leaf records every conclusion `KD` of its nodes (`KDRecorded`): the step is a node's
+(`SolvedLaid.position_cases`), whose conclusion the leaf records at its slot as a fact of one value
+under every solution of its equations, the construction's valuation among them. -/
+theorem SolvedLaid.kd_recorded (h : SolvedLaid registry X cert)
+    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hkr : KDRecorded X)
+    {j : Nat} {R : GLawfulProtocolRule Sig} {st : StepD Sig}
+    (hj : stepRuleAt? registry (laidTrace registry X cert) j = some (R, st)) {t : Sig.GTerm}
+    (ht : GFact.KD t ∈ conclusionsOf registry.theory R st.valuation) :
+    ∃ q s, Constraint.conclusionAt (.KD q) s ∈ X ∧
+      (laidRealization registry X cert).iv s = j ∧
+      registry.theory.normTerm (q.eval (valuation registry (readCtx X))) = t := by
+  rcases h.position_cases hfaith hau hm hj with rfl | ⟨s, n, hn, hiv, rfl, hag⟩ |
+      ⟨u, s₀, t₀, -, -, -, rfl, hR⟩
+  · simp [conclusionsOf, AttackerRules.fr, GFactPattern.evalT, GFactPattern.eval,
+      registry.theory.normFact_eq, GFact.mapTerms] at ht
+  · obtain ⟨P, hP, hPt⟩ := List.mem_map.mp ht
+    obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp hP
+    have hPv := evalT_of_node (registry := registry) (X := X) (n := n)
+      (Checker.Node.mem_params_of_conclusion hP) (fun x hx => hag x hx)
+    cases P with
+    | KD c =>
+        have hck : n.conclusion? k = some (.KD (c.subst n.σ)) := by
+          simp [Checker.Node.conclusion?, hk, GFactPattern.subst]
+        obtain ⟨G, hG, hu⟩ := hkr s n hn k _ hck
+        have hev := hu _ h.unifies
+        cases G with
+        | KD q =>
+            refine ⟨q, s, hG, hiv, ?_⟩
+            simp only [GFactPattern.eval, GFact.KD.injEq] at hev
+            rw [hPv] at hPt
+            simpa [GFactPattern.subst, GFactPattern.evalT, GFactPattern.eval,
+              registry.theory.normFact_eq, GFact.mapTerms, hev] using hPt
+        | _ => simp [GFactPattern.eval] at hev
+    | _ =>
+        simp [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+          GFact.mapTerms] at hPt
+  · obtain ⟨-, hku⟩ := kuStep_rule hR
+    obtain ⟨t', ht', -⟩ := hku _ _ ht
+    cases ht'
+
+/-- **The conclusions `KD` the merges read**: every conclusion `KD` the leaf's expansion records,
+with what its pattern resolves to, and its slot (`mergeMoves`). -/
+def kdConcludedList (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+    List (Sig.GTermPattern × Sig.GTermPattern × TimeMetaId) :=
+  ctx.filterMap fun c => match c with
+    | .conclusionAt (.KD t) s => some ((Resolved.of registry ctx).res t, t, s)
+    | _ => none
+
+/-- **The merges of two conclusions of one `KD` are done where no merge move is pending.** -/
+theorem kdMergePairs_nil {D : CriteriaData Sig} (hkd : D.kdUnique = true)
+    (h : mergeMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = []) :
+    mergePairs (readCtx X) (kdConcludedList registry (readCtx X)) = [] := by
+  unfold mergeMoves at h
+  simp only [readCtx_idem, hkd, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff] at h
+  exact h.2
+
+/-- A recorded conclusion `KD` is one the merges read. -/
+theorem mem_kdConcludedList {q : Sig.GTermPattern} {s : TimeMetaId}
+    (h : Constraint.conclusionAt (.KD q) s ∈ readCtx X) :
+    ((Resolved.of registry (readCtx X)).res q, q, s) ∈ kdConcludedList registry (readCtx X) :=
+  List.mem_filterMap.mpr ⟨_, h, rfl⟩
+
+/-- The term of a recorded conclusion `KD` of the leaf is within the construction's names, and
+applies no destructor. -/
+theorem SolvedPre.kd_arg (h : SolvedPre registry X cert) {q : Sig.GTermPattern} {s : TimeMetaId}
+    (hX : Constraint.conclusionAt (.KD q) s ∈ X) :
+    PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) q ∧
+      q.constructorOnly = true := by
+  refine ⟨patWithin_of_constraintArgs registry (Ctx.mem_expand_of_mem hX rfl) (by
+    simp [constraintArgs, factArgs]), ?_⟩
+  have hp := h.shape _ hX
+  exact GTermPattern.constructorOnly_of_scope (by simpa [Constraint.passes] using hp)
+
+/-- **One position of the trace read off a leaf concludes a `KD`**, where the leaf records every
+conclusion `KD` of its nodes and the merges of two conclusions of one `KD` are done: two positions
+that conclude it record it at two slots (`SolvedLaid.kd_recorded`), of one term after the
+definitions, which the merges put in one class, laid out at one position. -/
+theorem SolvedLaid.kd_unique (h : SolvedLaid registry X cert)
+    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hkr : KDRecorded X)
+    (hkm : mergePairs (readCtx X) (kdConcludedList registry (readCtx X)) = [])
+    {i j : Nat} {R₁ R₂ : GLawfulProtocolRule Sig} {st₁ st₂ : StepD Sig}
+    (hi : stepRuleAt? registry (laidTrace registry X cert) i = some (R₁, st₁))
+    (hj : stepRuleAt? registry (laidTrace registry X cert) j = some (R₂, st₂)) {t : Sig.GTerm}
+    (ht₁ : GFact.KD t ∈ conclusionsOf registry.theory R₁ st₁.valuation)
+    (ht₂ : GFact.KD t ∈ conclusionsOf registry.theory R₂ st₂.valuation) : i = j := by
+  obtain ⟨q₁, s₁, hs₁, hiv₁, hv₁⟩ := h.kd_recorded hfaith hau hm hkr hi ht₁
+  obtain ⟨q₂, s₂, hs₂, hiv₂, hv₂⟩ := h.kd_recorded hfaith hau hm hkr hj ht₂
+  obtain ⟨hw₁, hc₁⟩ := h.kd_arg hs₁
+  obtain ⟨hw₂, hc₂⟩ := h.kd_arg hs₂
+  have hres := h.res_eq_of_eval hfaith hw₁ hc₁ hw₂ hc₂ (hv₁.trans hv₂.symm)
+  have hRes : (Resolved.of registry (readCtx X)).res = (leafView registry X cert).res := by
+    rw [Resolved.of_res]; rfl
+  have hl₁ := mem_kdConcludedList (registry := registry) (Ctx.mem_expand_of_mem hs₁ rfl)
+  have hl₂ := mem_kdConcludedList (registry := registry) (Ctx.mem_expand_of_mem hs₂ rfl)
+  rw [hRes, hres] at hl₁
+  rw [hRes] at hl₂
+  have hrep := classRep_eq_of_logged hkm hl₁ hl₂
+  rw [← hiv₁, ← hiv₂, laidRealization_iv_conclusionAt hs₁, laidRealization_iv_conclusionAt hs₂,
+    hrep]
+
+/-- **The `KD` merge holds on the trace read off a leaf** (`SolvedLaid.kd_unique`). -/
+theorem SolvedLaid.kdMerged (h : SolvedLaid registry X cert)
+    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hkr : KDRecorded X)
+    (hkm : mergePairs (readCtx X) (kdConcludedList registry (readCtx X)) = []) :
+    pairwiseOrderedB (mergedPairB isKDFact) (views registry (laidTrace registry X cert)) =
+      true := by
+  refine pairwiseOrderedB_of_getElem? fun i j a b hij ha hb => ?_
+  obtain ⟨R₁, st₁, hi, rfl⟩ := h.view_of_getElem? ha
+  obtain ⟨R₂, st₂, hj, rfl⟩ := h.view_of_getElem? hb
+  simp only [mergedPairB, List.all_eq_true]
+  intro f hf
+  cases f with
+  | KD t =>
+      cases hc : (stepView registry.theory R₁ st₁).conclusions.contains (.KD t)
+      · simp
+      · exact absurd (h.kd_unique hfaith hau hm hkr hkm hi hj (List.contains_iff_mem.mp hc) hf)
+          (Nat.ne_of_lt hij)
+  | _ => simp [isKDFact]
+
+/-- **Where no ordering is pending, a recorded conclusion `KD` comes before every logging of the
+`KU` of its term at another slot**, whatever the term: for a term that is no non-transparent
+application (`ltIdx_of_kdBeforeKuMoves_nil`), and for one that is, where the move asks the
+ordering with the `coerce` (`kdBeforeKuMoves`). -/
+theorem ltIdx_of_kdBeforeKuMoves_nil_of_concluded {D : CriteriaData Sig}
+    (hen : D.kdBeforeKu = true)
+    (h : kdBeforeKuMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = [])
+    {u a : Sig.GTermPattern} {i j : TimeMetaId}
+    (hc : Constraint.conclusionAt (.KD u) i ∈ readCtx X)
+    (hj : Constraint.observed (.KU a) j ∈ readCtx X)
+    (hua : (Resolved.of registry (readCtx X)).res a = (Resolved.of registry (readCtx X)).res u)
+    (hij : i ≠ j) :
+    Constraint.ltIdx i j ∈ readCtx X := by
+  cases hnt : nonTransparentHead registry D.transparent ((Resolved.of registry (readCtx X)).res u)
+  · exact ltIdx_of_kdBeforeKuMoves_nil hen h hc hj hua hnt hij
+  · have hk : ((Resolved.of registry (readCtx X)).res u, u, i, false) ∈
+        (readCtx X).filterMap fun c => match c with
+          | .factInState (.KD t) i => some ((Resolved.of registry (readCtx X)).res t, t, i, true)
+          | .conclusionAt (.KD t) i =>
+              some ((Resolved.of registry (readCtx X)).res t, t, i, false)
+          | _ => none :=
+      List.mem_filterMap.mpr ⟨_, hc, rfl⟩
+    unfold kdBeforeKuMoves at h
+    simp only [readCtx_idem, hen, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
+    split at h
+    · rename_i hemp
+      exact absurd (List.isEmpty_iff.mp hemp ▸ hk) List.not_mem_nil
+    have hl := List.flatMap_eq_nil_iff.mp h _ (mem_logged_of hj)
+    simp only [hua, hnt, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hl
+    have hn := List.filterMap_eq_nil_iff.mp hl _ hk
+    by_contra hno
+    simp [hij] at hn
+    exact hno hn.2
+
+/-- **No `KD` after a `KU` of its term on the trace read off a leaf** (the first half of
+deconstruction before construction), where the leaf records every conclusion `KD` of its nodes
+and no ordering is pending: the `KU` is observed at a slot laid out at its position
+(`SolvedLaid.ku_observed`), the `KD` recorded at one laid out at its own
+(`SolvedLaid.kd_recorded`), of one term after the definitions, and the leaf orders the `KD` first
+(`ltIdx_of_kdBeforeKuMoves_nil_of_concluded`). -/
+theorem SolvedLaid.kdAfterKu (h : SolvedLaid registry X cert)
+    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
+    (hkr : KDRecorded X) {D : CriteriaData Sig} (hen : D.kdBeforeKu = true)
+    (hmoves : kdBeforeKuMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = []) :
+    pairwiseOrderedB kdAfterKuPairB (views registry (laidTrace registry X cert)) = true := by
+  refine pairwiseOrderedB_of_getElem? fun i j a b hij ha hb => ?_
+  obtain ⟨R₁, st₁, hi, rfl⟩ := h.view_of_getElem? ha
+  obtain ⟨R₂, st₂, hj, rfl⟩ := h.view_of_getElem? hb
+  simp only [kdAfterKuPairB, List.all_eq_true]
+  intro f hf
+  cases f with
+  | KU t =>
+      cases hc : (stepView registry.theory R₂ st₂).conclusions.contains (.KD t)
+      · simpa using hc
+      · exfalso
+        obtain ⟨u, si, hsi, hivi, hvi⟩ := h.ku_observed hfaith hau hm hkl halone hi hf
+        obtain ⟨q, sj, hsj, hivj, hvj⟩ :=
+          h.kd_recorded hfaith hau hm hkr hj (List.contains_iff_mem.mp hc)
+        obtain ⟨huw, huc⟩ := h.ku_arg hsi
+        obtain ⟨hqw, hqc⟩ := h.kd_arg hsj
+        have hres := h.res_eq_of_eval hfaith huw huc hqw hqc (hvi.trans hvj.symm)
+        have hRes : (Resolved.of registry (readCtx X)).res = (leafView registry X cert).res := by
+          rw [Resolved.of_res]; rfl
+        by_cases hji : sj = si
+        · subst hji
+          omega
+        · have hlt := h.lt_of_ltIdx (ltIdx_of_kdBeforeKuMoves_nil_of_concluded hen hmoves
+            (Ctx.mem_expand_of_mem hsj rfl) (Ctx.mem_expand_of_mem hsi rfl)
+            (by rw [hRes]; exact hres) hji)
+          omega
+  | _ => rfl
+
 /-! ## The criteria on the trace read off a leaf -/
 
-/-- **What the leaf does not give of the built-in criteria on the trace read off it**: the `KD`
-merge (no step derives a `KD` an earlier step concluded), and the first half of deconstruction
-before construction (no step concludes a `KD` after a step concluding the `KU` of its term).  The
-leaf's merges and orderings read the `KD` conclusions it records, and it records the conclusion of
-an attacker's step only where the step starts a chain or is a step of one. -/
-def RecordedKD (registry : GRuleRegistry Sig) (w : List (StepD Sig)) : Prop :=
-  pairwiseOrderedB (mergedPairB isKDFact) (views registry w) = true ∧
-    pairwiseOrderedB kdAfterKuPairB (views registry w) = true
-
-/-- **The trace read off a leaf meets the built-in criteria**, where it meets the part the leaf
-does not give (`RecordedKD`): pairing (`SolvedLaid.noTransparentCoerce`), fresh names
-(`SolvedLaid.kdFreshNamed`), the `KU` merge (`SolvedLaid.kuMerged`) and deconstruction before
-construction (`SolvedLaid.deconstructionFirst`) hold at a leaf whose merges and orderings are done,
-that no forbidden pattern of pairing or of fresh names closes, on a model whose rules pass the
-requirements of deconstruction before construction. -/
+/-- **The trace read off a leaf meets the built-in criteria**: pairing
+(`SolvedLaid.noTransparentCoerce`), fresh names (`SolvedLaid.kdFreshNamed`), the `KU` merge
+(`SolvedLaid.kuMerged`), the `KD` merge (`SolvedLaid.kdMerged`) and deconstruction before
+construction (`SolvedLaid.kdAfterKu`, `SolvedLaid.deconstructionFirst`), at a leaf whose merges
+and orderings are done, that records every conclusion `KD` of its nodes, that no forbidden pattern
+of pairing or of fresh names closes, on a model whose rules pass the requirements of
+deconstruction before construction. -/
 theorem SolvedLaid.nonRedundantB_of (h : SolvedLaid registry X cert)
     (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
@@ -1161,22 +1364,24 @@ theorem SolvedLaid.nonRedundantB_of (h : SolvedLaid registry X cert)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
-    (hnr : NoRule X)
+    (hnr : NoRule X) (hkr : KDRecorded X)
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
     {D : CriteriaData Sig} {heads : List (TransparentHead registry)}
     (htr : D.transparent = heads.map fun h => (h.f, h.arity))
     (hic : ForbiddenPattern.resolvedStepCheck registry.theory (illegalCoerceShape registry heads) ∈
       D.patterns)
     (hkf : ForbiddenPattern.resolvedFactCheck registry.theory kdFreshShape ∈ D.patterns)
-    (hpat : patternCloses D X = false) (hen : D.kdBeforeKu = true)
-    (hmoves : kdBeforeKuMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = [])
-    (hrest : RecordedKD registry (laidTrace registry X cert)) :
+    (hpat : patternCloses D X = false) (hkdu : D.kdUnique = true)
+    (hmerge : mergeMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = [])
+    (hen : D.kdBeforeKu = true)
+    (hmoves : kdBeforeKuMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = []) :
     nonRedundantB registry D (laidTrace registry X cert) = true := by
   simp only [nonRedundantB, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true']
   exact ⟨⟨⟨⟨h.noTransparentCoerce hfaith hau hm htr hic hpat,
     .inr (h.kdFreshNamed hfaith hau hm hu hfo hun hok hkf hpat)⟩,
-    .inr (h.kuMerged hfaith hau hm hkl halone)⟩, .inr hrest.1⟩,
+    .inr (h.kuMerged hfaith hau hm hkl halone)⟩,
+    .inr (h.kdMerged hfaith hau hm hkr (kdMergePairs_nil hkdu hmerge))⟩,
     .inr (h.deconstructionFirst hfaith hau hm hu hfo hun hok hkl halone hnr hargwise hen hmoves
-      hrest.2)⟩
+      (h.kdAfterKu hfaith hau hm hkl halone hkr hen hmoves))⟩
 
 end Tamalean.Core.Refutation.SolvedForm
