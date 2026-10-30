@@ -183,9 +183,9 @@ theorem visit_spec {E : List (Nat × Nat)} {h : Nat → Nat}
               rcases List.mem_cons.mp hq with rfl | hq
               · exact hpre₂.subset hm₁
               · exact hm₂ q hq
-        have hpreds : ∀ p ∈ ((E.filter (·.2 == r)).map (·.1)).mergeSort, (p, r) ∈ E := by
+        have hpreds : ∀ p ∈ sortLE ((E.filter (·.2 == r)).map (·.1)), (p, r) ∈ E := by
           intro p hp
-          obtain ⟨e, he, rfl⟩ := List.mem_map.mp (List.mem_mergeSort.mp hp)
+          obtain ⟨e, he, rfl⟩ := List.mem_map.mp (mem_sortLE.mp hp)
           obtain ⟨he, her⟩ := List.mem_filter.mp he
           rw [← beq_iff_eq.mp her]
           exact he
@@ -194,11 +194,11 @@ theorem visit_spec {E : List (Nat × Nat)} {h : Nat → Nat}
         · rename_i hr'
           exact ⟨⟨hl, hn', hpre⟩, List.contains_iff_mem.mp hr'⟩
         · rename_i hr'
-          have hr'' : r ∉ ((E.filter (·.2 == r)).map (·.1)).mergeSort.foldl
+          have hr'' : r ∉ (sortLE ((E.filter (·.2 == r)).map (·.1))).foldl
               (fun order p => visit E fuel p order) O := fun h => hr' (List.contains_iff_mem.mpr h)
           refine ⟨⟨hl.append hr'' fun x hx => hall x ?_, ?_, hpre.trans (List.prefix_append _ _)⟩,
             List.mem_append_right _ (List.mem_singleton.mpr rfl)⟩
-          · exact List.mem_mergeSort.mpr (List.mem_map.mpr
+          · exact mem_sortLE.mpr (List.mem_map.mpr
               ⟨(x, r), List.mem_filter.mpr ⟨hx, beq_self_eq_true r⟩, rfl⟩)
           · exact List.nodup_append.mpr ⟨hn', by simp, fun a ha b hb hab => by
               rw [List.mem_singleton.mp hb] at hab
@@ -308,7 +308,7 @@ theorem mem_classReps_of_classOrderings {ctx : Ctx Sig} {x y : Nat}
     obtain ⟨rfl, rfl⟩ := hcxy
     have hs : ∀ u ∈ [s, t],
         classRep (slotClasses ctx) u.val ∈ classReps ctx (slotClasses ctx) :=
-      fun u hu => List.mem_mergeSort.mpr (List.mem_eraseDups.mpr (List.mem_map.mpr
+      fun u hu => mem_sortLE.mpr (List.mem_eraseDups.mpr (List.mem_map.mpr
         ⟨u, List.mem_flatMap.mpr ⟨_, hc, by simpa [Constraint.timeMetas, NNFFormula.timeMetas,
           NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas, Constraint.freeSlots, NNFFormula.freeTimeMetas] using hu⟩, rfl⟩))
     exact ⟨hs _ (by simp), hs _ (by simp)⟩

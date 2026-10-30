@@ -199,7 +199,7 @@ theorem nodup_eraseDups {α : Type} [BEq α] [LawfulBEq α] :
 /-- **The names of the attacker's own the construction generates in front are distinct.** -/
 theorem ownNamesOf_nodup (d : LayoutData Sig) : (ownNamesOf registry d).Nodup := by
   unfold ownNamesOf
-  exact (nodup_eraseDups _ _ le_rfl).perm (List.mergeSort_perm _ _).symm
+  exact (nodup_eraseDups _ _ le_rfl).perm (perm_sortLE _).symm
 
 /-- **A pattern of the leaf takes no name above the dummies' base.** -/
 theorem lt_dummyBase {p : Sig.GTermPattern} (hp : p ∈ X.flatMap constraintArgs) {n : Nat}
@@ -221,7 +221,7 @@ theorem SolvedLaid.ownName (h : SolvedLaid registry X cert)
       ∃ p ∈ X.flatMap constraintArgs,
         registry.theory.normTerm (p.eval (valuation registry X)) = .fresh n := by
   unfold ownNamesOf at hn
-  rw [List.mem_mergeSort, List.mem_eraseDups] at hn
+  rw [mem_sortLE, List.mem_eraseDups] at hn
   obtain ⟨r, hr, hrn⟩ := List.mem_filterMap.mp hn
   obtain ⟨hr, hnone⟩ := List.mem_filter.mp hr
   simp only [Option.isNone_iff_eq_none] at hnone

@@ -1,3 +1,4 @@
+import Tamalean.Engine.Syntax.Evaluated
 import Tamalean.Engine.Search.Goals
 
 /-!
@@ -184,7 +185,7 @@ def ownNamesOf (registry : GRuleRegistry Sig) (d : LayoutData Sig) : List Nat :=
       match st.vals with
       | [.fresh n] => some n
       | _ => none
-    else none).eraseDups.mergeSort
+    else none).eraseDups |> sortLE
 
 /-- **The steps in front**: `fr` of each name of the attacker's own a class consumes. -/
 def prefixOf (registry : GRuleRegistry Sig) (d : LayoutData Sig) : List (StepD Sig) :=

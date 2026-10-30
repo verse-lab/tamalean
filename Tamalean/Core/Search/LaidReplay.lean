@@ -61,7 +61,7 @@ theorem visit_nodup (E : List (Nat × Nat)) :
           induction ps with
           | nil => exact fun _ h => h
           | cons p ps ih => exact fun O₀ h₀ => ih _ (visit_nodup E fuel p O₀ h₀)
-        have h' := hfold (((E.filter (·.2 == r)).map (·.1)).mergeSort) O h
+        have h' := hfold (sortLE ((E.filter (·.2 == r)).map (·.1))) O h
         split
         · exact h'
         · rename_i hr

@@ -619,7 +619,7 @@ theorem rep_mem_laidOrder {X : Ctx Sig} {t : TimeMetaId}
   unfold laidOrder
   refine mem_layoutOrder ?_
   unfold classReps
-  rw [List.mem_mergeSort, List.mem_eraseDups]
+  rw [mem_sortLE, List.mem_eraseDups]
   exact List.mem_map.mpr ⟨t, ht, rfl⟩
 
 variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}

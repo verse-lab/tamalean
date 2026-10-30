@@ -355,12 +355,12 @@ def destructionWalk (rhs : Sig.GTermPattern) :
       | none => []
       | some t =>
           (if t ≠ rhs ∧ rhs ∉ uprems ++ as.eraseIdx i then
-            [{ name := s!"kd_{i}{pd}{funs}", carrier := t, keys := uprems ++ as.eraseIdx i }]
+            [{ name := s!"kd_{natNumeral i}{pd}{funs}", carrier := t, keys := uprems ++ as.eraseIdx i }]
             else []) ++
           match t with
           | .func g bs =>
               destructionWalk rhs (uprems ++ as.eraseIdx i) s!"{funs}_{Sig.funName g}"
-                s!"_{i}{pd}" bs rest
+                s!"_{natNumeral i}{pd}" bs rest
           | _ => []
 
 /-- Tamarin's destruction rules for the equation `rule` with a right-hand side that is not
@@ -379,7 +379,7 @@ def deeperDestructions (rule : GRewriteRule Sig.toGTermSignature) : List (Destru
         match rule.args[i]? with
         | some (.func g bs) =>
             destructionWalk Sig rule.rhs (rule.args.eraseIdx i)
-              s!"_{Sig.funName rule.head}_{Sig.funName g}" s!"_{i}" bs rest
+              s!"_{Sig.funName rule.head}_{Sig.funName g}" s!"_{natNumeral i}" bs rest
         | _ => []
 
 /-- Is the equation's outermost destruction rule `kdApplyRule`?  For a right-hand side that is
@@ -768,7 +768,7 @@ rule Tamalean would prove lemmas Tamarin refutes.
 def kdTheoryRule (f : Sig.FunSym) (i : Nat) : GProtocolRule Sig :=
   let args : List Sig.GTermPattern :=
     (List.range (Sig.funArity f)).map fun k => .metaVar ⟨k⟩
-  { name := s!"d_{Sig.funName f}_{i}"
+  { name := s!"d_{Sig.funName f}_{natNumeral i}"
     params := (List.range (Sig.funArity f)).map (⟨·⟩)
     premises := (List.range (Sig.funArity f)).map fun k =>
       if k = i then .KD (.metaVar ⟨k⟩) else .KU (.metaVar ⟨k⟩)

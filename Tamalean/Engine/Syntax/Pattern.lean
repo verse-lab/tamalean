@@ -468,10 +468,10 @@ end
 mutual
 
 def toString : GTermPattern TSig → String
-  | .metaVar id => s!"?{id.val}"
-  | .fresh n => s!"~{n}"
+  | .metaVar id => s!"?{natNumeral id.val}"
+  | .fresh n => s!"~{natNumeral n}"
   | .const s => s!"${s}"
-  | .func f args => s!"{TSig.funName f}({String.intercalate ", " (toStringList args)})"
+  | .func f args => s!"{TSig.funName f}({joinSep ", " (toStringList args)})"
 
 def toStringList : List (GTermPattern TSig) → List String
   | [] => []
@@ -754,7 +754,7 @@ def toString : GFactPattern Sig → String
   | .KD t => s!"KD({t})"
   | .KU t => s!"KU({t})"
   | .ProtoFact s args =>
-    s!"{Sig.factName s}({String.intercalate ", " (args.map GTermPattern.toString)})"
+    s!"{Sig.factName s}({joinSep ", " (args.map GTermPattern.toString)})"
 
 instance : ToString (GFactPattern Sig) := ⟨toString⟩
 
@@ -885,7 +885,7 @@ def toString : GActionPattern Sig → String
   | .K t => s!"K({t})"
   | .KU t => s!"KU({t})"
   | .ProtoAction a args =>
-    s!"{Sig.actionName a}({String.intercalate ", " (args.map GTermPattern.toString)})"
+    s!"{Sig.actionName a}({joinSep ", " (args.map GTermPattern.toString)})"
 
 instance : ToString (GActionPattern Sig) := ⟨toString⟩
 

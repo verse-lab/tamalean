@@ -566,7 +566,7 @@ theorem isPub_of_openNames {m : TermMetaId}
     obtain ⟨hlt, hget, -⟩ := List.idxOf?_eq_some_iff.mp hi
     have hmem := hget ▸ List.getElem_mem hlt
     simp only [publicVars] at hmem
-    rw [List.mem_mergeSort] at hmem
+    rw [mem_sortLE] at hmem
     obtain ⟨c, hc, hcm⟩ := List.mem_filterMap.mp (List.mem_eraseDups.mp hmem)
     cases c with
     | termCondition tc =>

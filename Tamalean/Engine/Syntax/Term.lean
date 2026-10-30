@@ -1,4 +1,5 @@
 import Lean
+import Tamalean.Engine.Syntax.Evaluated
 
 /-!
 # Terms over a user-declared function signature
@@ -182,9 +183,9 @@ end
 mutual
 
 def toString : GTerm TSig → String
-  | .fresh n => s!"~{n}"
+  | .fresh n => s!"~{natNumeral n}"
   | .const s => s!"${s}"
-  | .func f args => s!"{TSig.funName f}({String.intercalate ", " (toStringList args)})"
+  | .func f args => s!"{TSig.funName f}({joinSep ", " (toStringList args)})"
 
 def toStringList : List (GTerm TSig) → List String
   | [] => []

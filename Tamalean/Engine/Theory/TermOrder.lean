@@ -1,3 +1,4 @@
+import Tamalean.Engine.Syntax.Evaluated
 import Tamalean.Engine.Syntax.Term
 
 /-!
@@ -49,7 +50,7 @@ def funIdx (TSig : GTermSignature) (f : TSig.FunSym) : Nat := TSig.funSymbols.id
 mutual
 def cmp : GTerm TSig → GTerm TSig → Ordering
   | .fresh n, .fresh m => compare n m
-  | .const s, .const s' => compare s s'
+  | .const s, .const s' => strCmp s s'
   | .func f as, .func g bs => (compare (funIdx TSig f) (funIdx TSig g)).then (cmpList as bs)
   | .fresh _, _ => .lt
   | _, .fresh _ => .gt

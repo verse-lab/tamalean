@@ -2775,7 +2775,7 @@ theorem leafCloses_of_sort {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) q = .metaVar m →
       (View.of registry (readCtx ctx) cert).pub.contains m.val = true := by
     intro q m hq hqm
-    simp only [View.of, publicVars, List.contains_iff_mem, List.mem_mergeSort,
+    simp only [View.of, publicVars, List.contains_iff_mem, mem_sortLE,
       List.mem_eraseDups]
     exact List.mem_filterMap.mpr ⟨_, hq, by simp [hqm]⟩
   have hpub' : ∀ m : TermMetaId,
@@ -2784,7 +2784,7 @@ theorem leafCloses_of_sort {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
         resolveN (ctxDefs registry.theory (readCtx ctx))
           ((ctxDefs registry.theory (readCtx ctx)).length + 1) q = .metaVar m := by
     intro m hm'
-    simp only [View.of, publicVars, List.contains_iff_mem, List.mem_mergeSort,
+    simp only [View.of, publicVars, List.contains_iff_mem, mem_sortLE,
       List.mem_eraseDups] at hm'
     obtain ⟨d, hd, hdm⟩ := List.mem_filterMap.mp hm'
     split at hdm
