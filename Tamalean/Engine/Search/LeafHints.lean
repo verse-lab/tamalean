@@ -205,8 +205,8 @@ def openContraSyn (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
 /-- **Whether Lean's automation closes what the closer closes on `ctx`**, on the realized leaf,
 with the translation lemmas `tamalean_leaf` and the lemma set of the registry's theory: every
 closer but the forbidden patterns and the step that takes one fresh name twice (the realized leaf
-states a node by the loose record of its premises, where two premises with one fact are one
-hypothesis), and of those that compare terms modulo the theory
+states a node by its rule and its premises, `Leaf.looseOf`, where two premises with one fact are
+one hypothesis), and of those that compare terms modulo the theory
 (`clashEquation`, `openContra`, `atomDistinctClash`) only
 
 * those of a theory with a lemma set for Lean's context (`CriteriaData.theoryLeaves`: the
@@ -416,11 +416,11 @@ def leafPlanSizeList : List (LeafPlan Sig) → Nat
 end
 
 
-/-- A constraint about a step's facts: a fact in a state, a premise or a conclusion of a step, a
-consumed fresh name, or a node (the step's rule instance, `Constraint.node`).  No closer reads
-one. -/
+/-- A constraint about a step's facts: a conclusion of a step, or a node (the step's rule
+instance, `Constraint.node`).  No closer reads one but the syntactic closer, which compares two
+nodes' rules. -/
 def stateConstraint : Constraint Sig → Bool
-  | .factInState .. | .premiseAt .. | .conclusionAt .. | .frPremise .. | .node .. => true
+  | .conclusionAt .. | .node .. => true
   | _ => false
 
 /-- **The constraints of a leaf a proof in Lean's context reads at most**: all but those about a

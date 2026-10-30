@@ -328,9 +328,6 @@ end
 its index in the registry's rule list. -/
 inductive ConstraintD where
   | formula (φ : FmlD)
-  | frPremise (n : PatD) (slot : Nat)
-  | factInState (F : FactD) (slot : Nat)
-  | premiseAt (F : FactD) (slot : Nat)
   | isFresh (t : PatD)
   | isConst (t : PatD)
   | conclusionAt (F : FactD) (slot : Nat)
@@ -343,9 +340,6 @@ inductive ConstraintD where
 
 def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option ConstraintD
   | .formula φ => (encFml registry φ).map .formula
-  | .frPremise n s => (encPat Sig n).map (.frPremise · s.val)
-  | .factInState F s => (encFact registry F).map (.factInState · s.val)
-  | .premiseAt F s => (encFact registry F).map (.premiseAt · s.val)
   | .termCondition (.isFresh t) => (encPat Sig t).map .isFresh
   | .termCondition (.isConst t) => (encPat Sig t).map .isConst
   | .conclusionAt F s => (encFact registry F).map (.conclusionAt · s.val)
@@ -552,8 +546,6 @@ theorem encConstraint_isSome {c : Constraint Sig} (hc : c.RuleIn registry) :
     (encConstraint registry c).isSome = true := by
   cases c with
   | formula φ => rw [encConstraint, eq_some_getD (encFml_isSome ht φ)]; rfl
-  | factInState F s => rw [encConstraint, eq_some_getD (encFact_isSome ht F)]; rfl
-  | premiseAt F s => rw [encConstraint, eq_some_getD (encFact_isSome ht F)]; rfl
   | conclusionAt F s => rw [encConstraint, eq_some_getD (encFact_isSome ht F)]; rfl
   | termCondition t => cases t <;> simp [encConstraint, encPat_eq_some]
   | node s n =>

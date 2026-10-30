@@ -264,8 +264,7 @@ def formulaArgs : NNFFormula Sig → List Sig.GTermPattern
 /-- The term patterns of a constraint. -/
 def constraintArgs : Constraint Sig → List Sig.GTermPattern
   | .formula φ => formulaArgs φ
-  | .frPremise n _ => [n]
-  | .factInState F _ | .premiseAt F _ | .conclusionAt F _ => factArgs F
+  | .conclusionAt F _ => factArgs F
   | .termCondition (.isFresh t) | .termCondition (.isConst t) => [t]
   | .node _ n => n.rule.rule.params.map n.σ
   | .edge _ _ _ _ | .chain _ _ _ _ => []

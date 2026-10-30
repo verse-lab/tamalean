@@ -500,7 +500,7 @@ def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
      fun _ => instanceFailure v,
      fun _ => supplyFailure v raw,
      fun _ => actionFailure registry v ctx,
-     fun _ => explainedFailure registry D v ctx cert,
+     fun _ => explainedFailure registry D v raw cert,
      fun _ => formulaFailure registry lemmas ctx next,
      fun _ =>
        let r := Resolved.of registry ctx
