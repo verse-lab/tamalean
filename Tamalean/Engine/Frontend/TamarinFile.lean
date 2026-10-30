@@ -46,6 +46,9 @@ symbol (`f(<t⃗>, u)`, or `f(t, u)` for one element, with `u` a term without in
 blocks, and `XOR` or `⊕` for xor.  The accepted items are `builtins:`,
 `functions:`, `equations:`, `rule` (also `rule (modulo E)`/`(modulo AC)`, as `tamarin-prover`
 saves it) and `lemma`, and `section{* … *}` / `text{* … *}` blocks, which are documentation.
+Tamarin's preprocessor is read as Tamarin reads it, between items and after a lemma's proof
+script: `#ifdef` (with `not`, `&`, `|` and parentheses over flags), `#else`, `#endif` and
+`#define`, with the flags of no `-D` option (see "The preprocessor" below).
 What has no meaning for the model is accepted and skipped: the proof script after a lemma (in
 the files `tamarin-prover` saves), fact annotations (`[+]`, `[-]`, `[no_precomp]`), the rule
 attributes `color`/`colour` and `no_derivcheck`, and the lemma attributes `sources`, `reuse`,
@@ -75,7 +78,7 @@ A construct the core cannot represent is an error naming it, never skipped: rest
 subterm relation (`<<`, `⊏`), macros, the nat sort (`%x`, `natural-numbers`), fresh constants
 (`~'n'`), private and destructor function attributes, the builtins the frontend lacks,
 `heuristic:`, `tactic:`, `options:`, `export`, processes (`process:`, top-level `let`),
-equivalence lemmas and the preprocessor (`#ifdef`).  Errors are reported as
+equivalence lemmas and `#include`.  Errors are reported as
 `path:line:column: message`, with the line and column of the `.spthy` file.
 
 Lake does not see a file a command reads.  The library whose modules read `.spthy` files
@@ -695,13 +698,143 @@ def unsupportedItem : String → Option String
   | "configuration" => some "`configuration:` is not supported"
   | _ => none
 
-/-- The next tokens start a top-level item, or end the theory: the shapes after which a
-proof script (which is skipped) cannot continue. -/
+/-! ### The preprocessor
+
+Tamarin's preprocessor is part of its parser (`addItems` in `Theory/Text/Parser.hs`): where an
+item may start, it reads `#define F`, after which the flag `F` is defined; `#ifdef φ`, with `φ` a
+formula over flags (`not`/`¬`, then `&`/`∧`, then `|`/`∨`, and parentheses, which
+`tamarin-prover` 1.12 does not read yet); `#else`; `#endif`; and `#include "file"`.  A flag is defined by a `#define` above or by `tamarin-prover -D`; the
+reader has no `-D`, so it reads a file as `tamarin-prover` without `-D` does.
+
+When `φ` holds, the items up to `#else` or `#endif` are read, and after `#else` everything up to
+the first `#endif` is skipped.  When it does not, everything up to the first `#else` or
+`#endif` is skipped, and after `#else` the items up to `#endif` are read.  Tamarin skips
+characters, not items (`manyTill anyChar` and `parseelse`), so the first `#else` or `#endif`
+ends what is skipped, also one of a nested `#ifdef` (whose own `#endif` then closes the
+enclosing one) and one inside a comment or a string.  The reader skips the same characters, and
+rejects a file where that `#else` or `#endif` is inside a comment, a string or a text block,
+since Tamarin reads on from the middle of it.  It also rejects `#include` (it reads one file),
+and the spellings Tamarin reads apart: a directive's name run together with what follows
+(`#ifdefA`, read as `#ifdef A`) and a flag whose name begins with `not` (`notA`, read as
+`not A`). -/
+
+/-- The names of the preprocessor's directives. -/
+def directiveNames : List String := ["ifdef", "else", "endif", "define", "include"]
+
+/-- `t` and `t1` start a preprocessor directive: `#` and, with no space between, a name that
+begins with a directive's name, as Tamarin matches it. -/
+def isDirective (t t1 : Token) : Bool :=
+  isSym t "#" && t1.kind == .ident && t1.pos == t.stop && directiveNames.any (t1.val.startsWith ·)
+
+/-- Tamarin's white space from offset `i` on: blanks, `//` comments and nested `/* … */`
+comments; `none` at a block comment that does not end. -/
+partial def skipBlanks (cs : Array Char) (i : Nat) : Option Nat :=
+  if i ≥ cs.size then some i
+  else if cs[i]!.isWhitespace then skipBlanks cs (i + 1)
+  else if spellsAt cs i "//" then skipBlanks cs (scanWhile cs cs.size (· != '\n') i)
+  else if spellsAt cs i "/*" then (skipComment cs cs.size 1 (i + 2)).bind (skipBlanks cs)
+  else some i
+
+/-- Where Tamarin stops skipping the branch of an `#ifdef` whose formula does not hold
+(`parseelse`): from offset `i`, the first `#` followed, after white space, by `else` or
+`endif`.  The offset of that `#`, the offset of the name, and whether it is `else`. -/
+partial def scanElseEndif (cs : Array Char) (i : Nat) : Option (Nat × Nat × Bool) :=
+  let q := scanWhile cs cs.size (· != '#') i
+  if q ≥ cs.size then none
+  else match skipBlanks cs (q + 1) with
+    | none => scanElseEndif cs (q + 1)
+    | some r =>
+      if spellsAt cs r "else" then some (q, r, true)
+      else if spellsAt cs r "endif" then some (q, r, false)
+      else scanElseEndif cs r
+
+/-- Where Tamarin stops skipping after the `#else` of a branch it read
+(`manyTill anyChar (try (symbol_ "#endif"))`): from offset `i`, the first `#endif`. -/
+def scanEndif (cs : Array Char) (i : Nat) : Option (Nat × Nat × Bool) :=
+  (scanPast cs cs.size "#endif" i).map fun j => (j - 6, j - 5, false)
+
+/-- Skip what Tamarin's preprocessor skips, from the next token on: after `#else` in a branch
+that was read (`afterElse`), up to the first `#endif`; otherwise, in the branch of an `#ifdef`
+whose formula does not hold, up to the first `#else` or `#endif`.  Whether it stopped at
+`#else`. -/
+def skipBranch (cs : Array Char) (afterElse : Bool) : P Bool := do
+  let start ← peek
+  let scan := if afterElse then scanEndif cs start.pos else scanElseEndif cs start.pos
+  let some (q, r, isElse) := scan
+    | failAt start (if afterElse then "`#else` without `#endif`"
+        else "`#ifdef` without `#else` or `#endif`")
+  let s ← get
+  let some k := (List.range' s.i (s.toks.size - s.i)).find? fun k =>
+      s.toks[k]!.pos == q && isSym s.toks[k]! "#"
+    | throw (q, "Tamarin's preprocessor stops skipping at this `#`, which is inside a comment, \
+        a string or a text block, and reads on from there: not supported")
+  let name := s.toks[k + 1]!
+  let want := if isElse then "else" else "endif"
+  unless name.kind == .ident && name.pos == r && name.val == want do
+    failAt name s!"Tamarin's preprocessor reads `#{name.val}` here as `#{want}` followed by \
+      `{name.val.drop want.length}`: not supported"
+  set { s with i := k + 2 }
+  return isElse
+
+/-- A flag's name, after `#define` or in the formula of an `#ifdef`: an identifier, as Tamarin
+reads one there. -/
+def pFlagName : P String := do
+  let t ← expectIdent "a flag"
+  if t.val.startsWith "_" || t.val.contains '.' then
+    failAt t s!"`{t.val}` is not a flag: Tamarin's flags are letters, digits and `_`, starting \
+      with a letter or digit"
+  if ["in", "let", "rule", "diff"].contains t.val then
+    failAt t s!"`{t.val}` is not a flag: Tamarin reserves it"
+  return t.val
+
+mutual
+
+/-- The formula of an `#ifdef`, evaluated over the flags `defined`: disjunctions of
+conjunctions of possibly negated flags and parenthesized formulas (`flagdisjuncts`). -/
+partial def pFlagOr (defined : List String) : P Bool := do
+  let mut v ← pFlagAnd defined
+  while isSym (← peek) "|" || isSym (← peek) "∨" do
+    discard advance
+    let w ← pFlagAnd defined
+    v := v || w
+  return v
+
+partial def pFlagAnd (defined : List String) : P Bool := do
+  let mut v ← pFlagNot defined
+  while isSym (← peek) "&" || isSym (← peek) "∧" do
+    discard advance
+    let w ← pFlagNot defined
+    v := v && w
+  return v
+
+partial def pFlagNot (defined : List String) : P Bool := do
+  let t ← peek
+  if isSym t "¬" || isKw t "not" then
+    discard advance
+    return !(← pFlagAtom defined)
+  pFlagAtom defined
+
+partial def pFlagAtom (defined : List String) : P Bool := do
+  let t ← peek
+  if isSym t "(" then
+    discard advance
+    let v ← pFlagOr defined
+    discard (expectSym ")")
+    return v
+  if t.kind == .ident && t.val.startsWith "not" && t.val != "not" then
+    failAt t s!"Tamarin reads the flag `{t.val}` as `not {t.val.drop 3}`: not supported"
+  return defined.contains (← pFlagName)
+
+end
+
+/-- The next tokens start a top-level item or a preprocessor directive, or end the theory: the
+shapes after which a proof script (which is skipped) cannot continue. -/
 def atItemStart : P Bool := do
   let t ← peek
   let t1 ← peekAt 1
   let t2 ← peekAt 2
   if t.kind == .eof then return true
+  if isDirective t t1 then return true
   unless t.kind == .ident do return false
   match t.val with
   | "end" => return t1.kind == .eof
@@ -770,10 +903,42 @@ def pTheory (cs : Array Char) : P Theory := do
   discard (expectKw "begin")
   let mut items : Array Syntax := #[]
   let mut lemmas : Array LemmaDecl := #[]
+  -- the preprocessor: the flags `#define` defined, and the branches being read, innermost
+  -- first: `true` for the part before `#else`, `false` for the part after it
+  let mut flags : List String := []
+  let mut branches : List Bool := []
   repeat
     let t ← peek
     if isKw t "end" then break
-    if isSym t "#" then failAt t "preprocessor directives (`#ifdef`, …) are not supported"
+    if isSym t "#" then
+      let d ← peekAt 1
+      let some name := (if isDirective t d then directiveNames.find? (d.val.startsWith ·)
+          else none)
+        | failAt t "expected an item or `end`, found `#`: the preprocessor's directives are \
+            `#ifdef`, `#else`, `#endif`, `#define` and `#include`"
+      unless d.val == name do
+        failAt d s!"Tamarin's preprocessor reads `#{d.val}` as `#{name} \
+          {d.val.drop name.length}`: not supported"
+      discard advance
+      discard advance
+      match d.val with
+      | "define" => flags := (← pFlagName) :: flags
+      | "ifdef" =>
+          if ← pFlagOr flags then branches := true :: branches
+          else if ← skipBranch cs false then branches := false :: branches
+      | "else" =>
+          match branches with
+          | true :: rest =>
+              discard (skipBranch cs true)
+              branches := rest
+          | false :: _ => failAt t "a second `#else` for one `#ifdef`"
+          | [] => failAt t "`#else` without `#ifdef`"
+      | "endif" =>
+          match branches with
+          | _ :: rest => branches := rest
+          | [] => failAt t "`#endif` without `#ifdef`"
+      | _ => failAt t "`#include` is not supported: the reader reads a single file"
+      continue
     unless t.kind == .ident do failAt t s!"expected an item or `end`, found {describe t}"
     if let some why := unsupportedItem t.val then failAt t s!"`{t.val}`: {why}"
     discard advance
@@ -816,6 +981,7 @@ def pTheory (cs : Array Char) : P Theory := do
         unless b.kind == .text do failAt b s!"expected `{t.val}\{* … *}`"
         discard advance
     | other => failAt t s!"unexpected `{other}`: expected an item or `end`"
+  unless branches.isEmpty do failAt (← peek) "`#ifdef` without `#endif`"
   discard (expectKw "end")
   let e ← peek
   unless e.kind == .eof do failAt e s!"unexpected {describe e} after the theory's `end`"

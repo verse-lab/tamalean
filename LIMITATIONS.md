@@ -1900,7 +1900,10 @@ reported at its `path:line:column`, never skipped: among others restrictions,
 `last(#i)`, predicates, the subterm relation, macros, the nat sort, processes,
 equivalence lemmas, a lemma quantifier over fresh or public names, and a
 reducible function symbol in a lemma term (the module doc of
-`TamarinFile.lean` has the full list).
+`TamarinFile.lean` has the full list). Tamarin's preprocessor (`#ifdef`,
+`#else`, `#endif`, `#define`) is read as `tamarin-prover` reads it without
+`-D` (the reader has no such option), so a flag is defined only by a
+`#define` in the file; `#include` is an error.
 
 The legacy `tamarin_check` tactic path, which accepted a different fragment
 with its own certificate format, has been removed; refutation plans are the
