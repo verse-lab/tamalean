@@ -137,7 +137,7 @@ path from the goal (51 steps):
   17. `origin KU 1` — the step that emitted KU(sign(format($0, $?1, $?0, exp($g, ~?15), exp($g, ~?8)), ~?6)) → case 1 of 4: coerce at #26
   18. `chase Out 1` — case-split the sources of Out(sign(format($0, $?1, $?0, exp($g, ~?15), exp($g, ~?8)), ~?6)) → case 2 of 2: Bob_recvAndSend at #38
   19. KU(exp($g, ~?15)) logged at #14 and #44: one step, #14 = #44 → #14 = #44
-  20. split exp($g, ~?21) = exp($g, ~?8) on the ways to identify its nonces
+  20. split exp($g, ~?21) = exp($g, ~?8) on the ways to identify its nonces → ~?8 = ~?8
   21. substitute ~?8 for ?21, which the context defines so
   22. `collide 8` — the steps that take Fr(~?8) coincide, and so do those that generate it
   23. #8 and #38 are one step: its nodes have one rule, and equal parameters
@@ -151,7 +151,7 @@ path from the goal (51 steps):
   31. `chase Out 1` — case-split the sources of Out(exp($g, ~?15)) → case 3 of 5: Alice_send at #46
   32. substitute exp($g, ~?15) for ?22, which the context defines so
   33. the chain (#45, 0) ~~> (#44, 0) ends there, or takes a deconstruction step → case 1 of 6
-  34. split exp($g, ~?28) = exp($g, ~?15) on the ways to identify its nonces
+  34. split exp($g, ~?28) = exp($g, ~?15) on the ways to identify its nonces → ~?15 = ~?15
   35. substitute ~?15 for ?28, which the context defines so
   36. `collide 15` — the steps that take Fr(~?15) coincide, and so do those that generate it
   37. #27 and #46 are one step: its nodes have one rule, and equal parameters
@@ -214,7 +214,7 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: Fr(~?10), Sk($?0, ~?7), Pubk($?1, pk(~?6))
     ⤷ before #27  [Setup_Alice(~?10, $?0, $?1, ~?7, ~?6)]
 ■ #27 = #46  Alice_send
-    consumes: Fr(~?15), Setup_Alice(~?10, $?0, $?1, ~?7, ~?6)
+    consumes: Setup_Alice(~?10, $?0, $?1, ~?7, ~?6), Fr(~?15)
     ⤷ before #45  [Out(exp($g, ~?15))]
     ⤷ before #22  [St_Alice_1(~?10, $?0, $?1, ~?7, ~?6, ~?15)]
 ■ #45  irecv
@@ -229,7 +229,7 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  K(exp($g, ~?15))
     ⤷ before #8  [In(exp($g, ~?15))]
 ■ #8 = #38  Bob_recvAndSend
-    consumes: Fr(~?8), Setup_Bob(~?3, $?1, $?0, ~?6, ~?7), In(exp($g, ~?15))
+    consumes: Setup_Bob(~?3, $?1, $?0, ~?6, ~?7), Fr(~?8), In(exp($g, ~?15))
     actions:  OUT_BOB(format($0, $?1, $?0, exp($g, ~?15), exp($g, ~?8))), Running($I, $R, pair($?0, pair($?1, exp(exp($g, ~?15), ~?8))))
     ⤷ before #37  [Out(sign(format($0, $?1, $?0, exp($g, ~?15), exp($g, ~?8)), ~?6))]
     ⤷ before #0  [St_Bob_1(~?3, $?1, $?0, ~?6, ~?7, ~?8, exp($g, ~?15))]
