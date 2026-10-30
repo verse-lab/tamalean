@@ -1,0 +1,23 @@
+theory IfdefAfterLemma
+begin
+
+/* `#ifdef` right after a lemma: Tamarin reads it as a preprocessor directive, not as the
+   lemma's proof script.  `LEAK` is not defined, so the rule `Leak` and the lemma below it are
+   not part of the model, and the `#else` part is. */
+
+builtins: symmetric-encryption
+
+rule Setup: [ Fr(~k) ] --[ Setup(~k) ]-> [ !Key(~k) ]
+
+rule Send: [ !Key(k), Fr(~m) ] --[ Sent(~m) ]-> [ Out(senc(~m, k)) ]
+
+lemma secret: "All m #i. Sent(m) @ #i ==> not (Ex #j. K(m) @ #j)"
+#ifdef LEAK
+rule Leak: [ !Key(k) ] --[ Leaked(k) ]-> [ Out(k) ]
+
+lemma leak_reachable: exists-trace "Ex k #i. Leaked(k) @ #i"
+#else
+lemma sent_reachable: exists-trace "Ex m #i. Sent(m) @ #i"
+#endif
+
+end

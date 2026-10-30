@@ -28,6 +28,8 @@ import Tamalean.Test.Spthy.MinimalSpthy
   as `rule (modulo E)`, the signature spelled out alphabetically instead of `builtins:`,
   indexed variables `x.1`, Unicode formulas, and a proof script after every lemma.  It reads
   to the same protocol rules and the same lemma formulas as `minimal.spthy` itself;
+* `ifdef_after_lemma.spthy` — an `#ifdef … #else … #endif` right after a lemma, its flag not
+  defined; `ifdef_after_lemma_defined.spthy` is the same file with `#define` for the flag;
 * `err_*.spthy` — constructs the core cannot represent, and what Tamarin rejects.  Each error
   names the construct and the file position.  Two of them have a quoted name with a newline and
   with a prime, which no quoted name can contain.
@@ -226,6 +228,108 @@ example : Lemmas.injective_agreement_A =
           | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := rfl
 
 end MinimalExample
+
+/-! ## The preprocessor
+
+`tamarin-prover` (1.12) reads the rules `Setup` and `Send` and the lemmas `secret` and
+`sent_reachable` from `ifdef_after_lemma.spthy`, where the flag `LEAK` is not defined, and
+`Setup`, `Send`, `Leak`, `secret` and `leak_reachable` from `ifdef_after_lemma_defined.spthy`,
+where it is.  The reader reads the same.  It used to take the directives after a lemma for the
+lemma's proof script, and read both branches. -/
+
+tamarin_theory_file "spthy/ifdef_after_lemma.spthy"
+tamarin_theory_file "spthy/ifdef_after_lemma_defined.spthy"
+
+example : IfdefAfterLemma.registry.names.filter (["Setup", "Send", "Leak"].contains ·) =
+    ["Setup", "Send"] := rfl
+
+example : IfdefAfterLemmaDefined.registry.names.filter (["Setup", "Send", "Leak"].contains ·) =
+    ["Setup", "Send", "Leak"] := rfl
+
+/-- The rules and the lemmas the reader reads from the theory `src`, by name, or its error. -/
+def readNames (src : String) : String :=
+  let cs := src.toList.toArray
+  match Frontend.Spthy.readTheory cs with
+  | .ok thy =>
+      let rules := thy.items.filterMap fun i =>
+        if i.getKind == ``Frontend.itemRule then some i[0][1].getId.toString else none
+      s!"rules {rules.toList}, lemmas {(thy.lemmas.map (·.name)).toList}"
+  | .error (i, msg) => s!"error at {Frontend.Spthy.showPos cs i}: {msg}"
+
+/-- info: Tamalean.Test.Spthy.SpthyReader.IfdefAfterLemma.Lemmas.sent_reachable : Prop -/
+#guard_msgs in
+#check IfdefAfterLemma.Lemmas.sent_reachable
+
+/-- error: Unknown identifier `IfdefAfterLemma.Lemmas.leak_reachable` -/
+#guard_msgs in
+#check IfdefAfterLemma.Lemmas.leak_reachable
+
+/-- error: Unknown identifier `IfdefAfterLemmaDefined.Lemmas.sent_reachable` -/
+#guard_msgs in
+#check IfdefAfterLemmaDefined.Lemmas.sent_reachable
+
+/--
+info: Tamalean.Test.Spthy.SpthyReader.IfdefAfterLemmaDefined.Lemmas.leak_reachable : Prop
+-/
+#guard_msgs in
+#check IfdefAfterLemmaDefined.Lemmas.leak_reachable
+
+/-! The same after a proof script, as `tamarin-prover` saves a file, and with the `#else` part
+skipped. -/
+
+/-- info: "rules [A, B], lemmas [l, m]" -/
+#guard_msgs in
+#eval readNames "theory T begin\nrule A: [ ] --[ A() ]-> [ ]\n\
+  lemma l: \"All #i. A() @ #i ==> F\"\nsimplify\nby contradiction\n\
+  #define X\n#ifdef X\nrule B: [ ] --> [ ]\nlemma m: \"T\"\n#else\nrule C: [ ] --> [ ]\n#endif\n\
+  end"
+
+/-! Flag formulas: `not`, `&`, `|`, their Unicode spellings, and parentheses (which
+`tamarin-prover` 1.12 rejects and its development version reads).  An `#ifdef` inside a branch
+that is read is read in turn. -/
+
+/-- info: "rules [R1, R3, R4, R6], lemmas []" -/
+#guard_msgs in
+#eval readNames "theory T begin\n#define B\n\
+  #ifdef not A & (B | C)\nrule R1: [ ] --> [ ]\n#endif\n\
+  #ifdef ¬B ∨ A\nrule R2: [ ] --> [ ]\n#else\nrule R3: [ ] --> [ ]\n#endif\n\
+  #ifdef B\nrule R4: [ ] --> [ ]\n#ifdef A\nrule R5: [ ] --> [ ]\n#endif\nrule R6: [ ] --> [ ]\n\
+  #endif\nend"
+
+/-! Tamarin skips characters: in a branch it skips, the first `#` followed by `else` or `endif`
+ends it, white space between them allowed.  So in a skipped branch, a nested `#ifdef`'s
+`#endif` ends the outer one, whose own `#endif` is then left over: Tamarin 1.12 rejects the
+second file below, as the reader does. -/
+
+/-- info: "rules [R2], lemmas []" -/
+#guard_msgs in
+#eval readNames "theory T begin\n#ifdef A\nrule R1: [ ] --> [ ]\n#   else\nrule R2: [ ] --> [ ]\n\
+  #endif\nend"
+
+/-- info: "error at 6:1: `#endif` without `#ifdef`" -/
+#guard_msgs in
+#eval readNames "theory T begin\n#ifdef A\n#ifdef B\nrule R1: [ ] --> [ ]\n#endif\n#endif\nend"
+
+/-! The reader rejects what Tamarin reads in a way it does not follow: a skipped branch that a
+`#endif` inside a comment ends (Tamarin then reads on from inside the comment), a directive's
+name run together with a flag (Tamarin reads `#ifdefA` as `#ifdef A`), a flag starting with
+`not` (Tamarin reads `notA` as `not A`), and `#include`. -/
+
+/-- info: "error at 4:7: Tamarin's preprocessor stops skipping at this `#`, which is inside a comment, a string or a text block, and reads on from there: not supported" -/
+#guard_msgs in
+#eval readNames "theory T begin\n#ifdef A\nrule R1: [ ] --> [ ]\n// no #endif here\n#endif\nend"
+
+/-- info: "error at 2:2: Tamarin's preprocessor reads `#ifdefA` as `#ifdef A`: not supported" -/
+#guard_msgs in
+#eval readNames "theory T begin\n#ifdefA\nrule R1: [ ] --> [ ]\n#endif\nend"
+
+/-- info: "error at 2:8: Tamarin reads the flag `notA` as `not A`: not supported" -/
+#guard_msgs in
+#eval readNames "theory T begin\n#ifdef notA\nrule R1: [ ] --> [ ]\n#endif\nend"
+
+/-- info: "error at 3:1: `#include` is not supported: the reader reads a single file" -/
+#guard_msgs in
+#eval readNames "theory T begin\nlemma l: \"T\"\n#include \"more.splib\"\nend"
 
 /-! ## Rejections -/
 
