@@ -101,40 +101,6 @@ theorem mem_freeTimeMetas_peelAllAux : ∀ (φ : NNFFormula Sig) (xs : List Term
 
 end SearchInstances
 
-theorem timeMetas_or (l r : NNFFormula Sig) :
-    (NNFFormula.or l r).timeMetas = l.timeMetas ++ r.timeMetas := by
-  simp [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas]
-
-
-theorem mem_timeMetas_of_mem_disjuncts : ∀ {φ d : NNFFormula Sig}, d ∈ φ.disjuncts →
-    ∀ {y : TimeMetaId}, y ∈ d.timeMetas → y ∈ φ.timeMetas
-  | .or l r, d, hd, y, hy => by
-      simp only [NNFFormula.disjuncts, List.mem_append] at hd
-      rw [timeMetas_or, List.mem_append]
-      exact hd.imp (fun hd => mem_timeMetas_of_mem_disjuncts hd hy)
-        (fun hd => mem_timeMetas_of_mem_disjuncts hd hy)
-  | .tt, d, hd, _, hy | .ff, d, hd, _, hy | .atom _ _, d, hd, _, hy | .and _ _, d, hd, _, hy
-  | .allM _ _ _, d, hd, _, hy | .exM _ _ _, d, hd, _, hy | .allT _ _, d, hd, _, hy
-  | .exT _ _, d, hd, _, hy => by
-      simp only [NNFFormula.disjuncts, List.mem_singleton] at hd
-      subst hd; exact hy
-
-theorem mem_timeMetas_peelAllAux : ∀ (φ : NNFFormula Sig) (xs : List TermMetaId)
-    (is : List TimeMetaId) {y : TimeMetaId}, y ∈ (φ.peelAllAux xs is).2.2.timeMetas →
-    y ∈ φ.timeMetas
-  | .allM .msg x b, xs, is, y, h => by
-      simp only [NNFFormula.peelAllAux] at h
-      simpa [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas] using
-        mem_timeMetas_peelAllAux b _ _ h
-  | .allT i b, xs, is, y, h => by
-      simp only [NNFFormula.peelAllAux] at h
-      simpa [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas] using
-        mem_timeMetas_peelAllAux b _ _ h
-  | .allM .fresh _ _, _, _, _, h | .allM .pub _ _, _, _, _, h | .tt, _, _, _, h
-  | .ff, _, _, _, h | .atom _ _, _, _, _, h | .and _ _, _, _, _, h | .or _ _, _, _, _, h
-  | .exM _ _ _, _, _, _, h | .exT _ _, _, _, _, h => by
-      simpa [NNFFormula.peelAllAux] using h
-
 theorem mem_freeTimeMetas_orList : ∀ {L : List (NNFFormula Sig)} {y : TimeMetaId},
     y ∈ (orList L).freeTimeMetas → ∃ d ∈ L, y ∈ d.freeTimeMetas
   | [], _, h => by simp [orList, NNFFormula.freeTimeMetas] at h
@@ -379,31 +345,6 @@ theorem mem_disjuncts_of_split {body d : NNFFormula Sig}
   | or l r => simp only [NNFFormula.disjuncts, List.mem_append]; exact h
   | _ => simp_all [NNFFormula.disjuncts]
 
-/-- **The slots of the equation guards of a guarded universal are slots of the formula.** -/
-theorem guardedOf_eqs {φ : NNFFormula Sig} {g : Guarded Sig} (h : guardedOf φ = some g) :
-    ∀ a ∈ g.eqs, ∀ t ∈ (NNFFormula.atom false a).timeMetas, t ∈ φ.timeMetas := by
-  unfold guardedOf at h
-  generalize hp : φ.peelAll = pa at h
-  obtain ⟨xs, is, body⟩ := pa
-  dsimp only at h
-  have hbody : ∀ t ∈ body.timeMetas, t ∈ φ.timeMetas := fun t ht => by
-    have : body = (φ.peelAllAux [] []).2.2 := by
-      simp only [NNFFormula.peelAll] at hp; rw [hp]
-    rw [this] at ht
-    exact mem_timeMetas_peelAllAux φ [] [] ht
-  simp only [Option.ite_none_left_eq_some, Option.ite_none_right_eq_some] at h
-  obtain ⟨-, -, -, h⟩ := h
-  have hg := (Option.some.inj h).symm
-  subst hg
-  intro a ha t ht
-  rcases List.mem_append.mp ha with ha | ha
-  · obtain ⟨d, hd, hda⟩ := List.mem_filterMap.mp ha
-    rw [← negEqAtom?_some hda] at ht
-    exact hbody t (mem_timeMetas_of_mem_disjuncts (mem_disjuncts_of_split (.inl hd)) ht)
-  · obtain ⟨d, hd, hda⟩ := List.mem_filterMap.mp (mem_bindingEqs ha)
-    rw [← negEqAtom?_some hda] at ht
-    exact hbody t (mem_timeMetas_of_mem_disjuncts (mem_disjuncts_of_split (.inr hd)) ht)
-
 /-- The slot a binder is bound to: itself, or one of the bindings'. -/
 theorem lookupSlot_cases (ρ : List (TimeMetaId × TimeMetaId)) (i : TimeMetaId) :
     lookupSlot ρ i = i ∨ ∃ e ∈ ρ, lookupSlot ρ i = e.2 := by
@@ -482,73 +423,6 @@ theorem matchEqGuards_inv {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {mod
     (hE : ∀ e ∈ es, E e) (hI : I σ ρ) :
     ∀ r ∈ matchEqGuards T acs modE defs n xs is capped es σ ρ, I r.1 r.2 :=
   matchEqGuardsFrom_inv hstep _ es σ ρ hE hI
-
-/-- **The slots the matcher binds at an equation guard**: slots it was given, or the guard's. -/
-theorem matchEqGuard_slots {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {modE : Bool}
-    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
-    {is : List TimeMetaId} {capped : Bool} {P : TimeMetaId → Prop} {e : FormulaAtom Sig}
-    {σ : Bindings Sig} {ρ : List (TimeMetaId × TimeMetaId)}
-    {bs : List (Bindings Sig × List (TimeMetaId × TimeMetaId))}
-    (he : ∀ t ∈ (NNFFormula.atom false e).timeMetas, P t) (hρ : ∀ c ∈ ρ, P c.2)
-    (h : matchEqGuard T acs modE defs n xs is capped σ ρ e = some bs) :
-    ∀ b ∈ bs, ∀ c ∈ b.2, P c.2 := by
-  have hlook : ∀ k, P k → P (lookupSlot ρ k) := fun k hk => by
-    rcases lookupSlot_cases ρ k with h | ⟨c, hc, h⟩
-    · rw [h]; exact hk
-    · rw [h]; exact hρ c hc
-  cases e with
-  | mEq s t =>
-      simp only [matchEqGuard] at h
-      split at h
-      · cases h
-        simpa using hρ
-      · split at h
-        · cases h
-        · cases h
-          intro b hb
-          obtain ⟨σ', -, rfl⟩ := List.mem_map.mp hb
-          exact hρ
-  | tEq i j =>
-      have hi : P i := he i (by
-        simp [NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas])
-      have hj : P j := he j (by
-        simp [NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas])
-      simp only [matchEqGuard] at h
-      split at h
-      · cases h
-        simpa using hρ
-      · split at h
-        · cases h
-          intro b hb c hc
-          rw [List.mem_singleton.mp hb] at hc
-          rcases List.mem_cons.mp hc with rfl | hc
-          · exact hlook i hi
-          · exact hρ c hc
-        · split at h
-          · cases h
-            intro b hb c hc
-            rw [List.mem_singleton.mp hb] at hc
-            rcases List.mem_cons.mp hc with rfl | hc
-            · exact hlook j hj
-            · exact hρ c hc
-          · cases h
-  | action _ _ | tLt _ _ =>
-      simp only [matchEqGuard, Option.some.injEq] at h
-      subst h
-      simpa using hρ
-
-/-- **The slots the matching of equation guards binds**: slots it was given, or slots of the
-guards (`matchEqGuard_slots`, `matchEqGuards_inv`). -/
-theorem matchEqGuards_slots {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {modE : Bool}
-    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
-    {is : List TimeMetaId} {capped : Bool} {P : TimeMetaId → Prop}
-    (es : List (FormulaAtom Sig)) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId))
-    (hρ : ∀ e ∈ ρ, P e.2) (hes : ∀ a ∈ es, ∀ t ∈ (NNFFormula.atom false a).timeMetas, P t)
-    (σ' : Bindings Sig) (ρ' : List (TimeMetaId × TimeMetaId))
-    (h : (σ', ρ') ∈ matchEqGuards T acs modE defs n xs is capped es σ ρ) : ∀ e ∈ ρ', P e.2 :=
-  matchEqGuards_inv (E := fun a => ∀ t ∈ (NNFFormula.atom false a).timeMetas, P t)
-    (I := fun _ ρ => ∀ c ∈ ρ, P c.2) (fun _ _ _ _ he hρ hm => matchEqGuard_slots he hρ hm)
-    es σ ρ hes hρ (σ', ρ') h
 
 /-- **The slots the matching of action guards binds**: slots it was given, or slots of the
 observations it matches; where it matches only observations of the context, those of the

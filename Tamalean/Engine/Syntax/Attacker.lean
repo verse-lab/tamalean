@@ -477,10 +477,6 @@ theorem positions_func {sub : GTermPattern TSig} {f : TSig.FunSym}
   · simp at h; exact absurd h hp
   · exact h
 
-/-- A term's only position in itself is the root. -/
-theorem positions_self (sub : GTermPattern TSig) : positions sub sub = [[]] := by
-  cases sub <;> simp [positions]
-
 end Positions
 
 /-! ### What the walk emits -/
@@ -731,84 +727,6 @@ theorem kdRulesOf_actions {ax : GLawfulRewriteRule Sig.toGTermSignature}
   rcases mem_kdRulesOf Sig h with ⟨-, rfl⟩ | ⟨d, -, hr, -⟩
   · rfl
   · rw [hr]; rfl
-
-/-! ### Right-hand sides directly below their carrier's root -/
-
-/-- Once the right-hand side is among the siblings met, the walk emits nothing more. -/
-theorem destructionWalk_eq_nil_of_mem {rhs : Sig.GTermPattern} :
-    ∀ (pos : List Nat) (uprems : List Sig.GTermPattern) (funs pd : String)
-      (as : List Sig.GTermPattern), rhs ∈ uprems →
-      destructionWalk Sig rhs uprems funs pd as pos = [] := by
-  intro pos
-  induction pos with
-  | nil => intros; simp [destructionWalk]
-  | cons i rest ih =>
-      intro uprems funs pd as hmem
-      rw [destructionWalk]
-      split
-      · rfl
-      · split
-        · rfl
-        · rename_i t _
-          have hmem' : rhs ∈ uprems ++ as.eraseIdx i := List.mem_append_left _ hmem
-          rw [ite_eq_right (fun h => h.2 hmem'), List.nil_append]
-          split
-          · exact ih _ _ _ _ hmem'
-          · rfl
-
-/-- **No rule below the root** for an axiom whose right-hand side is a variable standing
-directly in its one carrier `g(c₁, …, cₙ)`: the walk down any other occurrence of it meets
-that argument as a sibling.  Every builtin's equation has this shape. -/
-theorem pathDestructions_eq_nil_of_flat {rule : GRewriteRule Sig.toGTermSignature}
-    {g : Sig.FunSym} {cargs : List Sig.GTermPattern} {y : TermMetaId} {i : Nat}
-    (hfilter : rule.args.filter (rule.rhs.occursIn ·) = [.func g cargs])
-    (hrhs : rule.rhs = .metaVar y) (hi : cargs[i]? = some (.metaVar y)) :
-    pathDestructions Sig rule = [] := by
-  have hne : rule.rhs.metas.isEmpty = false := by rw [hrhs]; rfl
-  rw [pathDestructions, ite_eq_right (by simp [hne]), hfilter]
-  dsimp only
-  rw [deeperDestructions, List.flatMap_eq_nil_iff]
-  intro pos hpos
-  obtain ⟨i₀, rest, a, rfl, -, ha, hrest⟩ := mem_positionsList hpos
-  rw [Nat.sub_zero] at ha
-  -- the argument the position runs through contains the rhs, so it is the carrier
-  have hacar : a = .func g cargs := by
-    have hmem : a ∈ rule.args.filter (rule.rhs.occursIn ·) :=
-      List.mem_filter.mpr ⟨List.mem_of_getElem? ha, occursIn_of_mem_positions a hrest⟩
-    rw [hfilter] at hmem
-    exact List.mem_singleton.mp hmem
-  subst hacar
-  simp only [ha]
-  -- one level down: the child on the path is not `y` itself, so `y` is a sibling
-  cases rest with
-  | nil => simp [destructionWalk]
-  | cons j rest' =>
-      rw [destructionWalk]
-      split
-      · rfl
-      · rename_i hne'
-        have hpos' := positions_func hrest (List.cons_ne_nil j rest')
-        obtain ⟨j', rest'', t, hjeq, -, ht, hrest'⟩ := mem_positionsList hpos'
-        obtain ⟨rfl, rfl⟩ := List.cons.inj hjeq
-        rw [Nat.sub_zero] at ht
-        rw [ht]
-        dsimp only
-        have hty : t ≠ .metaVar y := by
-          intro h
-          subst h
-          rw [← hrhs, positions_self] at hrest'
-          simp only [List.mem_singleton] at hrest'
-          exact hne' (by simp [hrest'])
-        have hij : i ≠ j := by
-          intro h; subst h; rw [hi] at ht; exact hty (Option.some.inj ht).symm
-        have hy : rule.rhs ∈ rule.args.eraseIdx i₀ ++ cargs.eraseIdx j := by
-          refine List.mem_append_right _ ?_
-          rw [hrhs, List.mem_eraseIdx_iff_getElem?]
-          exact ⟨i, hij, hi⟩
-        rw [ite_eq_right (fun h => h.2 hy), List.nil_append]
-        split
-        · exact destructionWalk_eq_nil_of_mem Sig _ _ _ _ _ hy
-        · rfl
 
 /-- **Theory deconstruction** at one symbol `f` of the model's equational theory and one
 argument position `i`:
