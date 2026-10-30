@@ -578,8 +578,8 @@ def mkSymCtx (tacticName : String) (sig registry : Expr) : MetaM SymCtx := do
     rules := symbolTableE sig registry 3
     peeled := ← IO.mkRef peeled }
 
-/-- A constraint the search returns, rebuilt as a literal term; the rule of a `ruleAt` or of a
-node is resolved in the registry's rule list. -/
+/-- A constraint the search returns, rebuilt as a literal term; the rule of a node is resolved in
+the registry's rule list. -/
 def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD → MetaM Expr
   | .formula φ => do return mkAppN (mkConst ``Constraint.formula) #[sc.sig, ← fmlE sc φ]
   | .frPremise n s => do
@@ -594,9 +594,6 @@ def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD → MetaM 
   | .isConst t => do
       return mkAppN (mkConst ``Constraint.termCondition)
         #[sc.sig, mkAppN (mkConst ``GTermCondition.isConst) #[sc.tsig, ← patE sc t]]
-  | .ruleAt rule s => do
-      let rules := mkAppN (mkConst ``GRuleRegistry.rules) #[sc.sig, registry]
-      return mkAppN (mkConst ``Constraint.ruleAt) #[sc.sig, ← symAt sc 3 rules rule, timeE s]
   | .conclusionAt F s => do
       return mkAppN (mkConst ``Constraint.conclusionAt) #[sc.sig, ← factE sc F, timeE s]
   | .node s rule inst => do

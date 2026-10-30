@@ -161,7 +161,7 @@ def layoutData (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate 
   { view, read, tv, copies
     taken := nodeNamesOf registry copies
     base := dummyBaseOf registry X tv
-    order := layoutOrder (classReps read (slotClasses read)) (classEdges read) }
+    order := layoutOrder (classReps X (slotClasses read)) (classEdges read) }
 
 /-- **The step of the class `r`**: its node's (`nodeStep`); for a class without a node that
 observes an action, a step that logs it (`loggingStep`); for a class with neither, a dummy `fr`
@@ -228,7 +228,7 @@ def classStep (r : Nat) : StepD Sig :=
 /-- **The classes of the leaf, in the order they are laid out**: depth-first over the orderings
 of its expansion (`layoutOrder`), which has the ordering of every edge and every chain. -/
 def laidOrder : List Nat :=
-  layoutOrder (classReps (readCtx X) (slotClasses (readCtx X))) (classEdges (readCtx X))
+  layoutOrder (classReps X (slotClasses (readCtx X))) (classEdges (readCtx X))
 
 /-- **The steps in front** (`prefixOf`). -/
 def prefixSteps : List (StepD Sig) :=

@@ -86,7 +86,7 @@ def actionMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx
       (SolvedForm.View.of registry rc (({} : SolvedForm.Certificate Sig).withNodes ctx)) rc).filterMap
     fun g => match g with
       | .foreignAction A s =>
-          if hasRuleAt rc s || knowledgeOrigin D A then some (.solveAction s A) else none
+          if hasRuleAt ctx s || knowledgeOrigin D A then some (.solveAction s A) else none
       | _ => none
 
 /-- **The solutions of the premise `F` of the nodes at `#s`**, at each of their positions with it,
@@ -107,12 +107,12 @@ def explainKUMoves (registry : GRuleRegistry Sig) (ctx rc : Ctx Sig) (t : Sig.GT
     (s : TimeMetaId) : List (Reduction Sig) :=
   (if rc.contains (.factInState (.KU t) s) then
       (let defs := ctxDefs registry.theory rc
-       match loggedKUBefore? rc (resolveN defs (defs.length + 1)) t s with
+       match loggedKUBefore? ctx rc (resolveN defs (defs.length + 1)) t s with
        | some (p, t') => [Reduction.solveAction p (.KU t')]
        | none => []) ++ positionMoves ctx (.KU t) s
     else []) ++
     (if rc.contains (.factInState (.In t) s) then positionMoves ctx (.In t) s else []) ++
-    if hasRuleAt rc s then [] else
+    if hasRuleAt ctx s then [] else
       (if rc.contains (.observed (.KU t) s) then [.solveAction s (.KU t)] else []) ++
         (if rc.contains (.observed (.K t) s) then [.solveAction s (.K t)] else [])
 
@@ -176,7 +176,7 @@ def provenanceMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
   let rc := readCtx ctx
   let v := SolvedForm.View.of registry rc (({} : SolvedForm.Certificate Sig).withNodes ctx)
   -- the variables of the reader's goals of a `KD` of a message variable
-  let vars := (SolvedForm.orderGoals registry D v rc (Resolved.of registry rc)).filterMap
+  let vars := (SolvedForm.orderGoals registry D v ctx (Resolved.of registry rc)).filterMap
     fun g => match g with
       | .kdOfVariable t _ =>
           match v.res t with
@@ -977,7 +977,7 @@ at a slot without a rule, where no source of the data `D` solves it (`sourceAppl
 def rawMove (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (next : Supply) : Reduction Sig → Bool
   | .solveAction s (.KU t) =>
-      !hasRuleAt (readCtx ctx) s && !sourceApplies registry D next ctx s t
+      !hasRuleAt ctx s && !sourceApplies registry D next ctx s t
   | .solvePremise t l =>
       match ((nodesAt ctx t).head?).bind (·.premise? l) with
       | some (.KD _) | some (.Out _) => true

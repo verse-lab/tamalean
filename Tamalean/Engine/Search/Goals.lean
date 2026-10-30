@@ -519,12 +519,14 @@ def mergeGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View S
 /-- **The pending orderings, and the `KD` of a variable**, for criteria that order deconstruction
 before construction: the orderings (`kdBeforeKuMoves`); then every `KD` of a message variable that
 nothing sorts, in a state or as a recorded conclusion; then every chain that starts at a message
-variable (`chainWaits`), its start read by position. -/
+variable (`chainWaits`), its start read by position.  It is given the context itself, and reads
+its expansion (`readCtx`), and its nodes. -/
 def orderGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : List (Goal Sig) :=
   if !D.kdBeforeKu then [] else
+  let rc := readCtx ctx
   (kdBeforeKuMoves registry D ctx r).map Goal.unordered ++
-    ctx.filterMap (fun c => match c with
+    rc.filterMap (fun c => match c with
       | .factInState (.KD t) s | .conclusionAt (.KD t) s =>
           match v.res t with
           | .metaVar m =>
@@ -532,7 +534,7 @@ def orderGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View S
               else some (Goal.kdOfVariable t s)
           | _ => none
       | _ => none) ++
-    ctx.filterMap fun c => match c with
+    rc.filterMap fun c => match c with
       | .chain s k _ _ => (chainWaits v s k).map (Goal.kdOfVariable · s)
       | _ => none
 
@@ -554,6 +556,6 @@ def openGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   classGoals registry v ++ layoutGoals v ctx ++ supplyGoals v raw ++
     actionGoals registry v ctx ++ attackerGoals registry D v ctx cert ++
     formulaGoals registry lemmas ctx next ++ pairingGoals registry D ctx r ++
-    mergeGoals registry D v ctx r ++ orderGoals registry D v ctx r
+    mergeGoals registry D v ctx r ++ orderGoals registry D v raw r
 
 end Tamalean.Core.Refutation.SolvedForm

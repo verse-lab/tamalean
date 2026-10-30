@@ -324,8 +324,8 @@ end
 
 /-! ## A context -/
 
-/-- A constraint, with every signature-specific leaf replaced by an index; the rule of a
-`ruleAt` or of a node is its index in the registry's rule list. -/
+/-- A constraint, with every signature-specific leaf replaced by an index; the rule of a node is
+its index in the registry's rule list. -/
 inductive ConstraintD where
   | formula (φ : FmlD)
   | frPremise (n : PatD) (slot : Nat)
@@ -333,7 +333,6 @@ inductive ConstraintD where
   | premiseAt (F : FactD) (slot : Nat)
   | isFresh (t : PatD)
   | isConst (t : PatD)
-  | ruleAt (rule : Nat) (slot : Nat)
   | conclusionAt (F : FactD) (slot : Nat)
   | node (slot : Nat) (rule : Nat) (inst : List PatD)
   | edge (src k tgt l : Nat)
@@ -349,7 +348,6 @@ def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option Con
   | .premiseAt F s => (encFact registry F).map (.premiseAt · s.val)
   | .termCondition (.isFresh t) => (encPat Sig t).map .isFresh
   | .termCondition (.isConst t) => (encPat Sig t).map .isConst
-  | .ruleAt rule s => (registry.rules.findIdx? fun r => decide (r = rule)).map (.ruleAt · s.val)
   | .conclusionAt F s => (encFact registry F).map (.conclusionAt · s.val)
   | .node s n => do
       let r ← registry.rules.findIdx? fun r => decide (r = n.rule)
@@ -407,10 +405,9 @@ their symbol enums are their rules' symbols.  Decided once per model. -/
 def TablesComplete (registry : GRuleRegistry Sig) : Prop :=
   (∀ s : Sig.FactSym, s ∈ factSyms registry) ∧ (∀ a : Sig.ActionSym, a ∈ actionSyms registry)
 
-/-- The constraint is no loose step and no node, or its rule is one of the registry's: the rule
-of a step a constraint names is transported as its index there. -/
+/-- The constraint is no node, or its rule is one of the registry's: the rule of a step a
+constraint names is transported as its index there. -/
 def Constraint.RuleIn (registry : GRuleRegistry Sig) : Constraint Sig → Prop
-  | .ruleAt rule _ => rule ∈ registry.rules
   | .node _ n => n.rule ∈ registry.rules
   | _ => True
 
@@ -559,17 +556,14 @@ theorem encConstraint_isSome {c : Constraint Sig} (hc : c.RuleIn registry) :
   | premiseAt F s => rw [encConstraint, eq_some_getD (encFact_isSome ht F)]; rfl
   | conclusionAt F s => rw [encConstraint, eq_some_getD (encFact_isSome ht F)]; rfl
   | termCondition t => cases t <;> simp [encConstraint, encPat_eq_some]
-  | ruleAt rule s =>
-      rw [encConstraint, eq_some_getD (findIdx?_eq_isSome (α := GLawfulProtocolRule Sig) hc)]
-      rfl
   | node s n =>
       rw [encConstraint, eq_some_getD (findIdx?_eq_isSome (α := GLawfulProtocolRule Sig) hc),
         eq_some_getD (encPatList_isSome Sig n.inst)]
       rfl
   | _ => simp [encConstraint, encPat_eq_some]
 
-/-- **A context encodes**, where the tables have every symbol and the rule of each of its loose
-steps and nodes is the registry's. -/
+/-- **A context encodes**, where the tables have every symbol and the rule of each of its nodes is
+the registry's. -/
 theorem encodeCtx_isSome {ctx : Ctx Sig} (hc : ∀ c ∈ ctx, c.RuleIn registry) :
     (encodeCtx registry ctx).isSome = true :=
   mapM_isSome ctx fun c h => encConstraint_isSome ht (hc c h)

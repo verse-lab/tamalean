@@ -219,7 +219,7 @@ def openGoals (registry : GRuleRegistry Sig)
           -- a logged `KU` that no source solves is solved with the premises, by the rules
           match A with
           | .KU t =>
-              if (loggedKUGoals rc).contains (t, s) then
+              if (loggedKUGoals ctx rc).contains (t, s) then
                 match rawLoggedKUMove? registry D ctx t s with
                 | some m => status m
                 | none => .trivial
@@ -341,7 +341,7 @@ def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
       | .KU t =>
           (if rc.contains (Constraint.observed (.KU t) s) then [Reduction.solveAction s (.KU t)]
             else []) ++
-          match loggedKUBefore? rc id t s with
+          match loggedKUBefore? ctx rc id t s with
           | some (p, t') => [Reduction.solveAction p (.KU t')]
           | none => []
       | .KD _ =>
@@ -528,11 +528,11 @@ def moveText (pr raw : Printer Sig) (ctx : Ctx Sig) (r : Reduction Sig) : String
     | _ => stepText pr ctx r
   if t.isEmpty then d else s!"`{t}` — {d}"
 
-/-- The leaf as a report draws it: its expansion (`readCtx`), without the equations that define a
-metavariable (the printer substitutes them) and without the sort conditions on metavariables (it
-marks them). -/
+/-- The leaf as a report draws it: its expansion followed by its nodes (`Ctx.sourceView`), without
+the equations that define a metavariable (the printer substitutes them) and without the sort
+conditions on metavariables (it marks them). -/
 def displayCtx (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Ctx Sig :=
-  let ctx := readCtx ctx
+  let ctx := ctx.sourceView
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   ctx.filter fun c => match c with
@@ -556,10 +556,10 @@ def GoalKey.render (pr : Printer Sig) : GoalKey Sig → String
   | .equation l r => s!"{pr.pat l} = {pr.pat r}"
   | .chain s k t l => s!"the chain (#{s.val}, {k}) ~~> (#{t.val}, {l})"
 
-/-- The rule instance at `slot`, if the context has one. -/
+/-- The rule instance at `slot`, if the context has one: the rule of its first node there. -/
 def ruleAtSlot (ctx : Ctx Sig) (slot : TimeMetaId) : Option (GLawfulProtocolRule Sig) :=
-  (readCtx ctx).findSome? fun c => match c with
-    | .ruleAt R q => if q == slot then some R else none
+  ctx.findSome? fun c => match c with
+    | .node q n => if q == slot then some n.rule else none
     | _ => none
 
 /-- The rule instances the step at `slot` feeds, following a happens-before edge to a slot with
@@ -582,18 +582,19 @@ the steps its conclusion feeds; or, at a slot without a step (an ingredient of a
 the steps it is needed before. -/
 def consumerText (pr : Printer Sig) (ctx : Ctx Sig) (F : GFactPattern Sig) (s : TimeMetaId) :
     Option String :=
+  let whole := ctx
   let ctx := readCtx ctx
   let feeds := fun (xs : List String) => String.join (xs.map (", which feeds " ++ ·))
-  match ruleAtSlot ctx s with
+  match ruleAtSlot whole s with
   | some R =>
       let consumed := ctx.any fun c => match c with
         | .premiseAt F' q => q == s && pr.fact F' == pr.fact F
         | _ => false
-      let tail := if R.role matches .attacker then feedsFrom ctx ctx.length s else []
+      let tail := if R.role matches .attacker then feedsFrom whole ctx.length s else []
       some ((if consumed then s!"consumed by {R.rule.name} at #{s.val}"
         else s!"needed by {R.rule.name} at #{s.val}") ++ feeds tail)
   | none =>
-      match feedsFrom ctx ctx.length s with
+      match feedsFrom whole ctx.length s with
       | [] => none
       | x :: xs => some (s!"needed before {x}" ++ feeds xs)
 
@@ -628,7 +629,6 @@ def constraintText (pr : Printer Sig) : Constraint Sig → String
   | .premiseAt F s => s!"the premise {pr.fact F} at #{s.val}"
   | .frPremise n s => s!"the premise Fr({pr.pat n}) at #{s.val}"
   | .conclusionAt F s => s!"the conclusion {pr.fact F} at #{s.val}"
-  | .ruleAt R s => s!"{R.name} at #{s.val}"
   | .termCondition c => toString c
   | .node s n => s!"the step {n.rule.name}({pr.pats (n.rule.rule.params.map n.σ)}) at #{s.val}"
   | .edge s k t l => s!"the edge from conclusion {k} at #{s.val} to premise {l} at #{t.val}"
@@ -638,7 +638,7 @@ def constraintText (pr : Printer Sig) : Constraint Sig → String
 
 /-- The slot of a constraint that is at one. -/
 def constraintSlot? : Constraint Sig → Option TimeMetaId
-  | .factInState _ s | .premiseAt _ s | .frPremise _ s | .conclusionAt _ s | .ruleAt _ s
+  | .factInState _ s | .premiseAt _ s | .frPremise _ s | .conclusionAt _ s
   | .node s _ => some s
   | _ => none
 
@@ -754,7 +754,6 @@ def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
     else if !D.kuUnique && !D.kdUnique && !D.kdBeforeKu && !D.freshNames
         && D.transparent.isEmpty then ["the search runs without redundancy criteria"]
     else ["the criteria are not the four built-in ones"]
-  let steps := if ctx.noRuleB then [] else ["the leaf records a step loosely, not as a node"]
   let terms := if ctx.constructorOnlyB then [] else ["a pattern of the leaf applies a destructor"]
   let guards := if ctx.guardedUniversalsB then []
     else ["the leaf has a universal guarded by `KU` (or the built-in `Fresh`), or without a guard"]
@@ -763,7 +762,7 @@ def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
   let primes := if ctx.unprimedNamesB && registry.unprimedNamesB then []
     else ["a public name of the leaf or of the model's rules has a prime, as the names the \
       construction gives the variables a leaf leaves open have"]
-  steps ++ terms ++ guards ++ exGuards ++ primes ++ builtin ++ rules ++
+  terms ++ guards ++ exGuards ++ primes ++ builtin ++ rules ++
     attacker ++ names ++ kuLogged ++ kuConcluded ++ fresh ++ alone ++ criteria
 
 /-- The line of a report on the scope, when the leaf is outside it. -/
@@ -900,9 +899,8 @@ def pickFailure (registry : GRuleRegistry Sig)
 /-- What a case of a step added, in a few words: the rule instance it introduces, else the
 facts a source case needs, else the formula it adds. -/
 def caseSummary (pr : Printer Sig) (added : Ctx Sig) : String :=
-  let added := readCtx added
   match added.findSome? (fun c => match c with
-      | .ruleAt R s => some s!"{R.rule.name} at #{s.val}"
+      | .node s n => some s!"{n.rule.rule.name} at #{s.val}"
       | _ => none) with
   | some s => s
   | none =>

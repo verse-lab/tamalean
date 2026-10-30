@@ -267,7 +267,6 @@ def constraintArgs : Constraint Sig → List Sig.GTermPattern
   | .frPremise n _ => [n]
   | .factInState F _ | .premiseAt F _ | .conclusionAt F _ => factArgs F
   | .termCondition (.isFresh t) | .termCondition (.isConst t) => [t]
-  | .ruleAt _ _ => []
   | .node _ n => n.rule.rule.params.map n.σ
   | .edge _ _ _ _ | .chain _ _ _ _ => []
   | .irreducible p | .irreducibleAC p => [p]

@@ -447,7 +447,8 @@ def mergeFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View
 
 /-- **Deconstruction before construction.**  Tamarin: `N6`, and the forbidden chain from a
 message variable.  The moves the ordering leaves pending (`kdBeforeKuMoves`);
-and a `KD` of a message variable that nothing sorts (`orderGoals`). -/
+and a `KD` of a message variable that nothing sorts (`orderGoals`).  It is given the context
+itself. -/
 def orderFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : Option (Failure Sig) :=
   (orderGoals registry D v ctx r).head?.map Goal.failure
@@ -506,7 +507,7 @@ def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
        firstOf
          [fun _ => pairingFailure registry D ctx r,
           fun _ => mergeFailure registry D v ctx r,
-          fun _ => orderFailure registry D v ctx r],
+          fun _ => orderFailure registry D v raw r],
      fun _ => traceFailure registry D raw cert₀]
 
 /-- **The context is solved**: it fails no condition of the solved check. -/
