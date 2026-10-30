@@ -5366,8 +5366,8 @@ from the seed of `φ` (`Seed.certifySeed`, which `certify` searches from) answer
 * or a trace on which the Boolean the kernel evaluates before the tactic reports an attack is true
   (`Wanted.accepts`: the witness check against `φ`'s negation, and the built-in criteria where
   `builtinCriteria`), so that `φ` is false;
-* or a failure, and then only where the search ran out of fuel at every leaf it failed with: with
-  enough fuel, it finds a plan or an attack.
+* or a failure, and then only where the search ran out of fuel at every leaf it failed with. More
+  fuel may give a plan or an attack, or the search may not end: termination is not claimed.
 
 The gap between the seed and the lemma is closed (`EvaluatorGap.of_certifySeed`), and the seeded
 lemmas hold on every valid trace (`LemmasHold.of_reused`), and no other hypothesis is left
