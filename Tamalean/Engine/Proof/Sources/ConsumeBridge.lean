@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Matching.CertCheck
-import Tamalean.Engine.Normalized.Linearity
+module
+
+public import Tamalean.Engine.Proof.Matching.CertCheck
+public import Tamalean.Engine.Normalized.Linearity
 
 /-!
 # Action→premise consumption bridge
@@ -17,6 +19,8 @@ linearity (`filterLinear`) is an *optional* corollary, which the linear-fact col
 
 The proofs about these definitions are in `ConsumeBridgeSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

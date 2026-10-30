@@ -1,5 +1,9 @@
-import Tamalean.Core
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # The constraints a leaf's proof reads
@@ -11,6 +15,8 @@ constraints, then single ones, are turned off as long as the test still closes t
 tests check the shrinking on masks, and the two masks of a leaf that `sortedClash` closes among
 constraints the clash does not read.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Search.LeafMasks
 
@@ -45,11 +51,11 @@ namespace Leaf
 
 open Hashed
 
-private abbrev S := protocolSig
-private abbrev Pat := S.GTermPattern
+abbrev S := protocolSig
+abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
-private abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
+abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 
 /-- `?1` is a fresh name and the hash `h(?2)`, which `sortedClash` refutes, among constraints the

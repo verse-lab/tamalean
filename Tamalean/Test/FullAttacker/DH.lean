@@ -1,9 +1,17 @@
-import Tamalean.Core
-import Tamalean.Test.Semantics.RenamingInvariance
-import Tamalean.Test.Frontend.Builtins
-import Tamalean.Test.Frontend.GroundEquations
-import Tamalean.Theories.DHGroup
-import Tamalean.Examples.DH
+module
+
+public import Tamalean.Core
+public import Tamalean.Test.Semantics.RenamingInvariance
+public import Tamalean.Test.Frontend.Builtins
+public import Tamalean.Test.Frontend.GroundEquations
+public import Tamalean.Theories.DHGroup
+public import Tamalean.Examples.DH
+meta import Tamalean.Core
+meta import Tamalean.Test.Semantics.RenamingInvariance
+meta import Tamalean.Test.Frontend.Builtins
+meta import Tamalean.Test.Frontend.GroundEquations
+meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Examples.DH
 
 /-!
 # The bridge to the full attacker over Diffie-Hellman
@@ -17,6 +25,8 @@ comes from the normal-construction evidence the frontend emits
 (`DestructorConstructions.KUOrigin.of_normalConstruction`).  The Diffie-Hellman case study meets
 them, and `dh.spthy`'s `ni_agreement_init` holds against the full attacker.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.FullAttacker.DH
 

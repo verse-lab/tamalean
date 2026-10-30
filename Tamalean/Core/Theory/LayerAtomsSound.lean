@@ -1,5 +1,7 @@
-import Tamalean.Engine.Theory.LayerAtoms
-import Tamalean.Core.Theory.DestructorLayerSound
+module
+
+public import Tamalean.Engine.Theory.LayerAtoms
+public import Tamalean.Core.Theory.DestructorLayerSound
 
 /-!
 # Layer atoms: what a theory's normalizer can bring to the root
@@ -28,6 +30,8 @@ Instances: `Tamalean.Theories.DHGroup.top_layerAtomsClosed` and
 
 The definitions it is about are in `LayerAtoms.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

@@ -1,5 +1,7 @@
-import Tamalean.Core.Search.Invariant.GuardedUniversals
-import Tamalean.Core.Search.Invariant.SidesRecorded
+module
+
+public import Tamalean.Core.Search.Invariant.GuardedUniversals
+public import Tamalean.Core.Search.Invariant.SidesRecorded
 
 /-!
 # The solutions of a context's equations
@@ -43,6 +45,8 @@ carrier without variants and groups, the scope of the completeness statements.  
 equational theory replaces it by its semantic version, the two sides' values equal modulo the
 theory; the lemmas about each reduction keep their structure.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

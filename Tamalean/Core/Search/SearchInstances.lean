@@ -1,6 +1,8 @@
-import Tamalean.Core.Search.UnifiedFacts
-import Tamalean.Core.Search.OpeningMoves
-import Tamalean.Core.Search.ProgressMoves
+module
+
+public import Tamalean.Core.Search.UnifiedFacts
+public import Tamalean.Core.Search.OpeningMoves
+public import Tamalean.Core.Search.ProgressMoves
 
 /-!
 # The slots the search's instances bind
@@ -13,6 +15,8 @@ the guards' matcher that proof needs, which `UniversalsHold.lean` and `SearchCon
 read too.  `CoveredSlots.lean` reads it: the search keeps the slots of a seed's formulas
 covered.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

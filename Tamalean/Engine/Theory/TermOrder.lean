@@ -1,5 +1,7 @@
-import Tamalean.Engine.Syntax.Evaluated
-import Tamalean.Engine.Syntax.Term
+module
+
+public import Tamalean.Engine.Syntax.Evaluated
+public import Tamalean.Engine.Syntax.Term
 
 /-!
 # A total order on ground terms
@@ -25,6 +27,8 @@ supply.
 
 The proofs about these definitions are in `TermOrderSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.TermOrder
 

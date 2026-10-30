@@ -1,8 +1,10 @@
-import Tamalean.Engine.Proof.Checker.Substitute
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
-import Tamalean.Core.Normalized.FormulaInstSound
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Proof.Constraints.Extending
+module
+
+public import Tamalean.Engine.Proof.Checker.Substitute
+public import Tamalean.Core.Proof.Constraints.IrreducibleSound
+public import Tamalean.Core.Normalized.FormulaInstSound
+public import Tamalean.Core.Normalized.NodeSound
+public import Tamalean.Core.Proof.Constraints.Extending
 
 /-!
 # Substituting a definition: the proofs
@@ -38,6 +40,8 @@ metavariables it had or those of `t`, which are the defining equation's.
 
 The code they are about is in `Substitute.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

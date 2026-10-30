@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Sources.SourceCases
-import Tamalean.Engine.Proof.Checker.NodeEq
+module
+
+public import Tamalean.Engine.Proof.Sources.SourceCases
+public import Tamalean.Engine.Proof.Checker.NodeEq
 
 /-!
 # Graph sources: a goal and its cases, each a part of a constraint graph
@@ -55,6 +57,8 @@ The certificate of a graph source (`GraphSource.ExtendsOn`) and the covering of 
 cases the checker reads are in `GraphSourcesSound.lean`; a table entry's certificate as a graph
 source is in `SourceCasesSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

@@ -1,4 +1,6 @@
-import Tamalean.Theories.Xor.Composable
+module
+
+public import Tamalean.Theories.Xor.Composable
 
 /-!
 # The xor bag law at a combined carrier
@@ -18,6 +20,8 @@ These are the arithmetic in which a protocol proof solves an xor equation betwee
 forms by case analysis on summands (`Tamalean/Examples/Xor/AgreementTag.lean`).  Generic over
 `xr zr` and `D`; nothing here mentions a protocol.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.Xor
 

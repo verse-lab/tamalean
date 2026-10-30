@@ -1,5 +1,9 @@
-import Tamalean.Examples.Xor.Secrecy
-import Tamalean.Core.Proof.Invariants.FreshOrigin
+module
+
+public import Tamalean.Examples.Xor.Secrecy
+public import Tamalean.Core.Proof.Invariants.FreshOrigin
+meta import Tamalean.Examples.Xor.Secrecy
+meta import Tamalean.Core.Proof.Invariants.FreshOrigin
 
 /-!
 # LAK06: state provenance and the fresh-origin law
@@ -19,6 +23,8 @@ import Tamalean.Core.Proof.Invariants.FreshOrigin
   its state facts (provenance), or off its `In` (the induction hypothesis).  The xor sums in
   the outputs are split by `subterm_xor`, the subterm instance of the xor layer-atom law.
 -/
+
+@[expose] public section
 
 open Tamalean.Core Tamalean.Core.KnowledgeInvariant Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (subterm_theory_head)

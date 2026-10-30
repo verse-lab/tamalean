@@ -1,8 +1,15 @@
-import Tamalean.Examples.DH.Model
-import Tamalean.Core.Proof.Checker.LemmaReuseSound
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-import Tamalean.Engine.Search.RefutationSearch
-import Tamalean.Core
+module
+
+public import Tamalean.Examples.DH.Model
+public import Tamalean.Core.Proof.Checker.LemmaReuseSound
+public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Engine.Search.RefutationSearch
+public import Tamalean.Core
+meta import Tamalean.Examples.DH.Model
+meta import Tamalean.Core.Proof.Checker.LemmaReuseSound
+meta import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+meta import Tamalean.Engine.Search.RefutationSearch
+meta import Tamalean.Core
 
 /-!
 # Reuse modulo the DH theory
@@ -24,6 +31,8 @@ contexts' terms write `^` explicitly, which a Tamarin formula may not (`^` is re
 `dhReducibleFunSig`; `Theory/Tools/Wellformedness.hs`): they stand for what a well-formed lemma
 meets after solving (`LemmasDH.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Reuse.CheckerDH
 

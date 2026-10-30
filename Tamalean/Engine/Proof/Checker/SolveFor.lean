@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Constraints.OpenEquality
+module
+
+public import Tamalean.Engine.Proof.Constraints.OpenEquality
 
 /-!
 # Solving an equation in a group for a metavariable
@@ -35,6 +37,8 @@ solves an equation in any group a carrier records, xor's included (its own inver
 
 The proofs about these definitions are in `SolveForSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

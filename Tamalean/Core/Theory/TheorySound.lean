@@ -1,9 +1,11 @@
-import Tamalean.Engine.Theory.Theory
-import Tamalean.Core.Theory.ClashSound
-import Tamalean.Core.Theory.ClashGatedSound
-import Tamalean.Core.Theory.ACNormalizeSpec
-import Tamalean.Core.Theory.NormalizationSpecSound
-import Tamalean.Core.Theory.FreshSubstSound
+module
+
+public import Tamalean.Engine.Theory.Theory
+public import Tamalean.Core.Theory.ClashSound
+public import Tamalean.Core.Theory.ClashGatedSound
+public import Tamalean.Core.Theory.ACNormalizeSpec
+public import Tamalean.Core.Theory.NormalizationSpecSound
+public import Tamalean.Core.Theory.FreshSubstSound
 
 /-!
 # A protocol's equational theory: the proofs
@@ -12,6 +14,8 @@ The laws of the theory carrier (`GTheory`) and the carriers built on the AC engi
 normalizer (`GTheory.ofACSpec`, `ofNormalizer`), with the payoff of normalizing at fact level.  The
 code they are about is in `Theory.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

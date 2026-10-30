@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Constraints.Constraint
+module
+
+public import Tamalean.Engine.Proof.Constraints.Constraint
 
 /-!
 # Closing a branch on a contradictory *equation*, modulo the theory
@@ -31,6 +33,8 @@ wiring, and the closer's own soundness statement, are `checkCloserT` there.
 
 The proofs about these definitions are in `ClashCloserSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

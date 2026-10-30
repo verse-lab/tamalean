@@ -1,5 +1,9 @@
-import Tamalean.Examples.Xor.Model
-import Tamalean.Examples.Xor.Properties
+module
+
+public import Tamalean.Examples.Xor.Model
+public import Tamalean.Examples.Xor.Properties
+meta import Tamalean.Examples.Xor.Model
+meta import Tamalean.Examples.Xor.Properties
 
 /-!
 # The LAK06 model, pinned down
@@ -8,6 +12,8 @@ What the frontend generates for `LAK06.spthy` (`Tamalean/Examples/Xor/Model.lean
 theory rules, the carrier and its equations, the axioms and the rules' metavariables; and what
 the property DSL makes of two of its lemmas (`Tamalean/Examples/Xor/Properties.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Frontend.XorModel
 

@@ -1,7 +1,13 @@
-import Tamalean.Examples.DH.PossibilityLaw
-import Tamalean.Examples.DH.Properties
-import Tamalean.Examples.DH.Modulo
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Examples.DH.PossibilityLaw
+public import Tamalean.Examples.DH.Properties
+public import Tamalean.Examples.DH.Modulo
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Examples.DH.PossibilityLaw
+meta import Tamalean.Examples.DH.Properties
+meta import Tamalean.Examples.DH.Modulo
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # Reusing a lemma modulo the DH theory
@@ -42,6 +48,8 @@ same shape.)
 All are proved over `DH.baseRegistry` and transferred to the upstream model `DH.registry`
 (`Modulo.holds_of_base`), as the lemmas of `Certified.lean` are.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Reuse.LemmasDH
 

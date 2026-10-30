@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.Invariant.ChainStarts
+module
+
+public import Tamalean.Core.Search.Invariant.ChainStarts
 
 /-!
 # Every chain of a context the checker reaches runs between two positions that carry `KD`
@@ -23,6 +25,8 @@ checker accepts the chain's next step (`chainAtKD_of_leafCloses`, in `Completene
 The invariant is one of the framework's (`chainsAtKDInv`, in the category of chains), as the one
 for the chains' starts (`ChainStarts.lean`) is.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

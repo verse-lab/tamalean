@@ -1,6 +1,8 @@
-import Tamalean.Engine.Normalized.Registry
-import Tamalean.Engine.Syntax.Formula
-import Tamalean.Engine.Normalized.DestructorFree
+module
+
+public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Syntax.Formula
+public import Tamalean.Engine.Normalized.DestructorFree
 
 /-!
 # Instantiating formulas: renaming, substitution, guarded instantiation
@@ -17,6 +19,8 @@ The normalization lemmas at the top of `FormulaInstSound.lean` moved there from
 
 The proofs about these definitions are in `FormulaInstSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

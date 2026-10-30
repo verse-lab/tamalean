@@ -1,6 +1,8 @@
-import Tamalean.Core.Proof.Checker.RedundancyNormal
-import Tamalean.Core.Proof.Checker.RedundancyFreshSound
-import Tamalean.Core.NonRedundant.Known
+module
+
+public import Tamalean.Core.Proof.Checker.RedundancyNormal
+public import Tamalean.Core.Proof.Checker.RedundancyFreshSound
+public import Tamalean.Core.NonRedundant.Known
 
 /-!
 # Normal deduction at a theory's symbols: the criterion, and what a theory supplies
@@ -49,6 +51,8 @@ The elimination itself, a simulation of the attacker step by step, is in
 `RedundancyDeductionSimulation.lean`; the criterion among a model's criteria, with its forbidden
 patterns, in `RedundancyDeductionCriteria.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

@@ -1,6 +1,11 @@
-import Tamalean.Core
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Core.Normalized.TraceReplay
+module
+
+public import Tamalean.Core
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Core.Normalized.TraceReplay
+meta import Tamalean.Core
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core.Normalized.TraceReplay
 
 /-!
 # Deconstruction below the root
@@ -20,6 +25,8 @@ files, each checked against the rule list Tamarin 1.10 shows for it:
   rule another one makes redundant.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Spthy.DeepDestructors
 
 open Tamalean.Core
@@ -36,17 +43,17 @@ example : (registry.rules.filter (·.rule.name.startsWith "kd_")).map (toString 
      "kd_fst: [KD(pair(?0, ?1))] --[]-> [KD(?0)]",
      "kd_snd: [KD(pair(?0, ?1))] --[]-> [KD(?1)]"] := by decide +kernel
 
-private abbrev Term := protocolSig.GTerm
+abbrev Term := protocolSig.GTerm
 
-private def s : Term := .fresh 0
-private def k : Term := .fresh 1
+def s : Term := .fresh 0
+def k : Term := .fresh 1
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-private def vals (ts : List Term) : protocolSig.TermValuation :=
+def vals (ts : List Term) : protocolSig.TermValuation :=
   fun id => ts.getD id.val (.const "undef")
 
 /-- `kd_0_0_dec_enc`, the rule below the root of `dec`'s equation. -/
-private def kdDecEnc : GLawfulProtocolRule protocolSig :=
+def kdDecEnc : GLawfulProtocolRule protocolSig :=
   ⟨AttackerRules.kdRule protocolSig decAxiom.rule.rhs
       { name := "kd_0_0_dec_enc", carrier := .func .g [.metaVar ⟨0⟩],
         keys := [.metaVar ⟨1⟩, .metaVar ⟨1⟩] },

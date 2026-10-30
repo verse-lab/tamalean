@@ -1,4 +1,6 @@
-import Tamalean.Theories.DHGroup.Deduction
+module
+
+public import Tamalean.Theories.DHGroup.Deduction
 
 /-!
 # Normal deduction under Diffie–Hellman: the known terms are closed under the theory's symbols
@@ -32,6 +34,8 @@ the criterion of normal deduction.  It is the theory's part of the criterion's e
 
 `DeductionRequirements registry S` is what a registry must satisfy, and `closure` the result.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup
 

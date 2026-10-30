@@ -1,8 +1,15 @@
-import Tamalean.Examples.Xor.ExposureLaw
-import Tamalean.Examples.Xor.Properties
-import Tamalean.Core.Proof.Invariants.KnowledgeAtom
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Theories.Xor.Atoms
+module
+
+public import Tamalean.Examples.Xor.ExposureLaw
+public import Tamalean.Examples.Xor.Properties
+public import Tamalean.Core.Proof.Invariants.KnowledgeAtom
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Theories.Xor.Atoms
+meta import Tamalean.Examples.Xor.ExposureLaw
+meta import Tamalean.Examples.Xor.Properties
+meta import Tamalean.Core.Proof.Invariants.KnowledgeAtom
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Theories.Xor.Atoms
 
 /-!
 # LAK06: `helpingSecrecy`
@@ -24,6 +31,8 @@ analysis of the model's rules finds no output through which `~k` can reach the a
   (`Exposure.entry_secret`): once a `setup` step has consumed `Fr(~k)`, the attacker never
   knows a term exposing `~k`.  `noninjectiveagreementTAG` (`AgreementTag.lean`) uses it.
 -/
+
+@[expose] public section
 
 open Tamalean.Core Tamalean.Core.KnowledgeInvariant Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xorLayer)

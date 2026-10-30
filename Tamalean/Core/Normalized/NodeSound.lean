@@ -1,5 +1,7 @@
-import Tamalean.Core.Normalized.ConstraintLanguageSound
-import Tamalean.Core.Normalized.RegistrySound
+module
+
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
+public import Tamalean.Core.Normalized.RegistrySound
 
 /-!
 # Nodes: the substitution lemma, node uniqueness, and the expansion
@@ -25,6 +27,8 @@ one instance.  The code it is about is in `Node.lean` and `ConstraintLanguage.le
   the state before it, and a conclusion of a node is one of its step, whatever the node's rule.
 * **The expansion** (`Ctx.expand_holds`): a realized context realizes its expansion.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

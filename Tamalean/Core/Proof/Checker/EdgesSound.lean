@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Checker.Edges
-import Tamalean.Core.Proof.Checker.NodeEqSound
+module
+
+public import Tamalean.Engine.Proof.Checker.Edges
+public import Tamalean.Core.Proof.Checker.NodeEqSound
 
 /-!
 # Soundness of edge uniqueness
@@ -12,6 +14,8 @@ it supplies, which are one (`Providers.linear_supplies_one`).  The conclusion is
 the node at its step says so: the node's conclusion pattern there is linear, and evaluation keeps
 the head of a fact.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

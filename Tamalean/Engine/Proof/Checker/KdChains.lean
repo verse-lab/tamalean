@@ -1,9 +1,11 @@
-import Tamalean.Engine.Proof.Constraints.OpenEquality
-import Tamalean.Engine.Syntax.Attacker
-import Tamalean.Engine.Syntax.Deconstruction
-import Tamalean.Engine.Normalized.RegistryEvidence
-import Tamalean.Engine.Proof.Checker.Exploit
-import Tamalean.Engine.Proof.Checker.NodeBinding
+module
+
+public import Tamalean.Engine.Proof.Constraints.OpenEquality
+public import Tamalean.Engine.Syntax.Attacker
+public import Tamalean.Engine.Syntax.Deconstruction
+public import Tamalean.Engine.Normalized.RegistryEvidence
+public import Tamalean.Engine.Proof.Checker.Exploit
+public import Tamalean.Engine.Proof.Checker.NodeBinding
 
 /-!
 # Where a `KD` comes from: chains of deconstruction steps
@@ -36,6 +38,8 @@ The case of a `KD` premise needs that only `irecv` and deconstruction rules conc
 
 The proofs about these definitions are in `KdChainsSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

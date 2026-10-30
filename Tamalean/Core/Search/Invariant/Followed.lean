@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.Invariant.Unified
+module
+
+public import Tamalean.Core.Search.Invariant.Unified
 
 /-!
 # Every step without actions of a context the checker reaches is followed by an edge or a chain
@@ -21,6 +23,8 @@ recorded step say what their case adds with them (`Piece.Fits`); a `coerce` and 
 log an action; a case of the source table renames a leaf that keeps it; and both rewrites keep a
 node's slot and rule, its edges and its chains (`LocalInv.Rewrites.of_shape`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

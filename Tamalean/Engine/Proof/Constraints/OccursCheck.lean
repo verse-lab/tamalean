@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Constraints.OpenEquality
+module
+
+public import Tamalean.Engine.Proof.Constraints.OpenEquality
 
 /-!
 # Closing a branch on an equation no term satisfies: the occurs check
@@ -31,6 +33,8 @@ The closer is the search's judgement that a leaf is closed: the kernel does not 
 a leaf it closes is closed in Lean's context, where the sizes of terms refute such an equation
 (`Leaves/Lemmas.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

@@ -1,5 +1,9 @@
-import Tamalean.Core
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # A step that takes one fresh name twice
@@ -21,6 +25,8 @@ evidence that only `fr` concludes `Fr`.  On contexts written by hand below: two 
 name, two with two names, and two names that the context's equation identifies.  The kernel
 evaluates it, and its soundness theorem refutes the first context on every valid trace.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Spthy
 

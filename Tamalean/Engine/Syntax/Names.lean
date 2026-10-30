@@ -1,5 +1,7 @@
-import Tamalean.Engine.Syntax.Formula
-import Tamalean.Engine.Syntax.Rule
+module
+
+public import Tamalean.Engine.Syntax.Formula
+public import Tamalean.Engine.Syntax.Rule
 
 /-!
 # Public names without a prime
@@ -15,6 +17,8 @@ pattern, a fact, a formula or a rule has no public name with a prime when every 
 `GTerm.unprimed`: the shape test `ShapeTest.concrete GTerm.unprimed`, one of the scope's
 (`ShapeTest.scope`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

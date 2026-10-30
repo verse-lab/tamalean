@@ -1,5 +1,7 @@
-import Tamalean.Theories.DHGroup.Composable
-import Tamalean.Core.Theory.LayerAtomsSound
+module
+
+public import Tamalean.Theories.DHGroup.Composable
+public import Tamalean.Core.Theory.LayerAtomsSound
 
 /-!
 # DH-layer atoms: normalization rearranges and cancels them, never invents one
@@ -34,6 +36,8 @@ bag's atoms (`atoms_genc`), those atoms are layer-reachable in the arguments
 (`atoms_of_gflat`), and the exponent layer only ever returns its base, its exponent, or an
 `exp` node over them (`atoms_expTop`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup
 

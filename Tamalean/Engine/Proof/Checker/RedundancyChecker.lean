@@ -1,9 +1,11 @@
-import Tamalean.Engine.Proof.Checker.RefutationChecker
-import Tamalean.Engine.Proof.Sources.SourceCases
-import Tamalean.Engine.Proof.Sources.GraphSources
-import Tamalean.Engine.NonRedundant.GuardedInvariance
-import Tamalean.Engine.Normalized.ModuloTheory
-import Tamalean.Engine.Normalized.ConstraintLanguage
+module
+
+public import Tamalean.Engine.Proof.Checker.RefutationChecker
+public import Tamalean.Engine.Proof.Sources.SourceCases
+public import Tamalean.Engine.Proof.Sources.GraphSources
+public import Tamalean.Engine.NonRedundant.GuardedInvariance
+public import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Engine.Normalized.ConstraintLanguage
 
 /-!
 # The reductions over non-redundant traces
@@ -74,6 +76,8 @@ leaf for every case (`Search.leafPlanOf`) and check that.
 
 The proofs about these definitions are in `RedundancyCheckerSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation
 

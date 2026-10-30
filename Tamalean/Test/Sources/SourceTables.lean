@@ -1,6 +1,11 @@
-import Tamalean.Core
-import Tamalean.Theories.DHGroup
-import Tamalean.Engine.Tactics.SourceTables
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.DHGroup
+public import Tamalean.Engine.Tactics.SourceTables
+meta import Tamalean.Core
+meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Engine.Tactics.SourceTables
 
 /-!
 # Source tables: a model's table computed, emitted and certified
@@ -27,6 +32,8 @@ in Lean's context, and from these the entry's certificate (`SourceEntry.CheckedO
   deconstruction rules of its own.
 -/
 
+@[expose] public section
+
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.Search
 
@@ -40,7 +47,7 @@ tamarin_theory_file "../Spthy/spthy/dh_exponent.spthy"
 
 /-- Print an emitted table: per entry its goal, its cases and its closed leaves, and one line per
 case in the comparison form (`Search.caseView`). -/
-private def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+private meta def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
     (table : List (SourceEntry Sig)) : IO Unit := do
   for e in table do
     IO.println s!"{goalText registry e.goal}: {plural e.cases.length "case" "cases"}, \
@@ -55,13 +62,13 @@ private def sameAs {Sig : GProtocolSignature} (table : List (SourceEntry Sig))
 
 namespace MinimalExample
 
-private abbrev S := protocolSig
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
-private abbrev D : CriteriaData S := criteria.checkerData
-private abbrev DAll : CriteriaData S :=
+abbrev S := protocolSig
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev D : CriteriaData S := criteria.checkerData
+abbrev DAll : CriteriaData S :=
   (RedundancyCriteria.none (registry := registry)).checkerData
-private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-private def sencP (m k : S.GTermPattern) : S.GTermPattern := .func .senc [m, k]
+def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
+def sencP (m k : S.GTermPattern) : S.GTermPattern := .func .senc [m, k]
 
 /-! ## The table with the model's criteria -/
 
@@ -225,7 +232,7 @@ end MinimalExample
 
 namespace ChainWrapped
 
-private abbrev D : CriteriaData protocolSig :=
+abbrev D : CriteriaData protocolSig :=
   (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
 source_table sources for registry
@@ -265,7 +272,7 @@ end ChainWrapped
 
 namespace ChainAenc
 
-private abbrev D : CriteriaData protocolSig :=
+abbrev D : CriteriaData protocolSig :=
   (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
 source_table sources for registry
@@ -310,7 +317,7 @@ end ChainAenc
 
 namespace Deep
 
-private abbrev D : CriteriaData protocolSig :=
+abbrev D : CriteriaData protocolSig :=
   (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
 source_table sources for registry

@@ -1,7 +1,9 @@
-import Tamalean.Engine.Theory.RTheory
-import Tamalean.Engine.Theory.DestructorLayer
-import Tamalean.Engine.Theory.Spine
-import Tamalean.Engine.Theory.NormalizationSpec
+module
+
+public import Tamalean.Engine.Theory.RTheory
+public import Tamalean.Engine.Theory.DestructorLayer
+public import Tamalean.Engine.Theory.Spine
+public import Tamalean.Engine.Theory.NormalizationSpec
 
 /-!
 # Freshness of rewrite carriers: the syntactic test
@@ -10,6 +12,8 @@ import Tamalean.Engine.Theory.NormalizationSpec
 (`GTermPattern.neverFresh`), and the empty destructor rules
 (`DestructorRules.empty`).  The proofs about these definitions are in `RTheoryFreshSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

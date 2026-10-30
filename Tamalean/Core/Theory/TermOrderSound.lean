@@ -1,5 +1,7 @@
-import Tamalean.Engine.Theory.TermOrder
-import Mathlib.Data.List.Basic
+module
+
+public import Tamalean.Engine.Theory.TermOrder
+public import Mathlib.Data.List.Basic
 
 /-!
 # The term order: the proofs
@@ -7,6 +9,8 @@ import Mathlib.Data.List.Basic
 That the order on ground terms is a total order: `cmp` is antisymmetric, transitive and decides
 equality.  The code they are about is in `TermOrder.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.TermOrder
 

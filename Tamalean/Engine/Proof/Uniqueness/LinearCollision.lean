@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Sources.ConsumeBridge
-import Tamalean.Engine.Proof.Uniqueness.LineageCheck
+module
+
+public import Tamalean.Engine.Proof.Sources.ConsumeBridge
+public import Tamalean.Engine.Proof.Uniqueness.LineageCheck
 
 /-!
 # Linear-fact collision: injective uniqueness for any lineage depth
@@ -23,6 +25,8 @@ terms) are reconciled through the *producer*, not the consumer.
 
 The proofs about these definitions are in `LinearCollisionSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

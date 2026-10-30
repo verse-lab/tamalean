@@ -1,6 +1,11 @@
-import Tamalean.Core
-import Tamalean.Engine.Tactics.LeafAutomation
-import Tamalean.Examples.Minimal.ExampleTraces
+module
+
+public import Tamalean.Core
+public import Tamalean.Engine.Tactics.LeafAutomation
+public import Tamalean.Examples.Minimal.ExampleTraces
+meta import Tamalean.Core
+meta import Tamalean.Engine.Tactics.LeafAutomation
+meta import Tamalean.Examples.Minimal.ExampleTraces
 
 /-!
 # Nodes
@@ -32,13 +37,15 @@ by hand.  What is checked, each by the kernel:
 * the axioms.
 -/
 
+@[expose] public section
+
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker Tamalean.Core.Witness
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Pattern Tamalean.Examples.Minimal.ExampleTraces.HappyPath
 
 namespace Tamalean.Test.Checker.Nodes
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 
 /-- The first message, with the key `?0` and the nonce `?1`. -/
 private def m1 : TermPattern := sencP (pairP (constP "1") (mv 1)) (mv 0)
@@ -68,12 +75,12 @@ example : send.sides = [.isFresh (mv 1)] := by decide +kernel
 /-- The valuations of the evaluator's test: the key `~0`, the nonce `~3` and the initiator's
 session `~1`; `#0` the key's registration (step 1), `#1` the initiator's send (step 7), `#3` the
 attacker's `coerce` of the first message (step 9). -/
-private def r : Realization S :=
+def r : Realization S :=
   { terms := [(⟨0⟩, .fresh 0), (⟨1⟩, .fresh 3), (⟨2⟩, .fresh 1)]
     times := [(⟨0⟩, 1), (⟨1⟩, 7), (⟨2⟩, 8), (⟨3⟩, 9), (⟨4⟩, 10), (⟨5⟩, 40)]
     providers := Tamalean.Core.Refutation.SolvedForm.readProviders registry happyRun [] }
 
-private abbrev holds (c : Constraint S) : Bool := c.holdsB registry happyRun r.tv r.iv r.π
+abbrev holds (c : Constraint S) : Bool := c.holdsB registry happyRun r.tv r.iv r.π
 
 /-- The key's registration: `registerPsk` has the parameters `psk`, `A`, `B`. -/
 private def register : Node S := ⟨registerPsk, [mv 0, constP "A", constP "B"]⟩
@@ -170,7 +177,7 @@ end
 
 namespace NodeBoth
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
 /-- The rule. -/

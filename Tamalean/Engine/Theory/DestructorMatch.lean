@@ -1,4 +1,6 @@
-import Tamalean.Engine.Syntax.Pattern
+module
+
+public import Tamalean.Engine.Syntax.Pattern
 
 /-!
 # Matching a constructor pattern against a ground term
@@ -18,6 +20,8 @@ compare by plain equality.
 
 The proofs about these definitions are in `DestructorMatchSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

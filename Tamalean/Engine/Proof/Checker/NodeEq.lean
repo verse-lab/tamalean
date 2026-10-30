@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Constraints.SlotClasses
+module
+
+public import Tamalean.Engine.Proof.Constraints.SlotClasses
 
 /-!
 # Two nodes at one time point: `nodeEq`
@@ -20,6 +22,8 @@ It is complete: a node names its parameters, so there is nothing to match; the f
 steps would be one only where the rule has a single pattern either can be an instance of.  It is
 sound on every trace (`nodeEq_sound`, in `NodeEqSound.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

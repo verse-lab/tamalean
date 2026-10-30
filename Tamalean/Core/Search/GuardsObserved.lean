@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.SteplessSupplied
+module
+
+public import Tamalean.Core.Search.SteplessSupplied
 
 /-!
 # The trace read off a solved leaf logs a guard's action where the leaf observes it
@@ -23,6 +25,8 @@ at the node's slot.
   every solution of its equations makes one with them (`ActionsUnified`), the construction's
   valuation among them (`SolvedLaid.observed_of_node`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

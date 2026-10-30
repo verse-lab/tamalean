@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Constraints.Irreducible
-import Tamalean.Engine.Normalized.FormulaInst
+module
+
+public import Tamalean.Engine.Proof.Constraints.Irreducible
+public import Tamalean.Engine.Normalized.FormulaInst
 
 /-!
 # Substituting a definition
@@ -46,6 +48,8 @@ two positions of two nodes' rules, and a premise it solves is that position unde
 
 The proofs about these definitions are in `SubstituteSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

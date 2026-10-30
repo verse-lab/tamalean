@@ -1,4 +1,6 @@
-import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+module
+
+public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 
 /-!
 # Closing `knowledge_induction` at a fresh atom
@@ -27,6 +29,8 @@ Also here: `ku_label_conclusion` (a logged `KU t` is a concluded `KU t`), and `C
 
 Nothing in this file mentions a protocol or a theory.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.KnowledgeInvariant
 

@@ -1,4 +1,6 @@
-import Tamalean.Engine.Syntax.Pattern
+module
+
+public import Tamalean.Engine.Syntax.Pattern
 
 /-!
 # A group at symbols, as a law of a normalizer
@@ -38,6 +40,8 @@ tactics states it.
 Only a normalizer is mentioned, so it sits in the engine, below the carrier, and a theory's group
 is in the theory's library.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

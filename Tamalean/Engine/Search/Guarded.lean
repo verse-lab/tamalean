@@ -1,4 +1,6 @@
-import Tamalean.Engine.Search.Seed
+module
+
+public import Tamalean.Engine.Search.Seed
 
 /-!
 # Guarded lemmas, as Tamarin checks them
@@ -25,6 +27,8 @@ Tamarin opens a block with fresh variables, which a name of the formula here doe
 check asks the variables of a block to be distinct (`blockGuardedB`), which a block of Tamarin's
 has, since a variable shadowed inside its own block occurs nowhere and is unguarded.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Seed
 

@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Constraints.SortedClash
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+module
+
+public import Tamalean.Engine.Proof.Constraints.SortedClash
+public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 
 /-!
 # Terms that cannot have the required shape: the proofs
@@ -7,6 +9,8 @@ import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 The soundness of the closer for a term that cannot have the shape the context requires.  The code
 they are about is in `SortedClash.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

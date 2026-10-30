@@ -1,4 +1,7 @@
-import Tamalean.Engine.Tactics.RefutationTactic
+module
+
+public import Tamalean.Engine.Tactics.RefutationTactic
+public meta import Tamalean.Engine.Tactics.RefutationTactic
 
 /-!
 # Closing a leaf in Lean's context
@@ -38,6 +41,8 @@ is the hypothesis context, and the solvers are `omega` and `grind`.
 Soundness comes from the kernel alone: a tactic here may fail, and it never makes a goal
 closable that is not a theorem.
 -/
+
+public meta section
 
 namespace Tamalean.Core.Refutation.Leaf
 
@@ -763,7 +768,7 @@ private def traceHyps (g : MVarId) : MetaM (Array (FVarId × Name)) := g.withCon
 /-- Give the trace of a leaf goal and its hypotheses accessible names (`dt`, `htr`, `hfu`,
 `hnonredundant`), for a leaf finished by hand: the entry of a lemma introduces them
 inaccessible. -/
-private def nameTraceHyps (g : MVarId) : MetaM MVarId := do
+def nameTraceHyps (g : MVarId) : MetaM MVarId := do
   let mut g := g
   -- the trace is the argument of `CtxRealized` in the target
   if let .forallE _ dom _ _ ← instantiateMVars (← g.getType) then

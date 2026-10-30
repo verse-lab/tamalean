@@ -1,7 +1,9 @@
-import Tamalean.Engine.Search.Seed
-import Tamalean.Core.Proof.Checker.InstantiateSound
-import Tamalean.Core.NonRedundant.Redundancy
-import Tamalean.Core.Normalized.NodeSound
+module
+
+public import Tamalean.Engine.Search.Seed
+public import Tamalean.Core.Proof.Checker.InstantiateSound
+public import Tamalean.Core.NonRedundant.Redundancy
+public import Tamalean.Core.Normalized.NodeSound
 
 /-!
 # The seed of a lemma: the proofs
@@ -25,6 +27,8 @@ The proof follows `seedOf`:
   time points' values (`solveTimeEqs_sound`), and the slots cover every time point a conjunct or
   the consequent mentions (`mem_slotPositions`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Seed
 

@@ -1,4 +1,8 @@
-import Tamalean.Theories.ACU
+module
+
+public import Tamalean.Theories.ACU
+
+@[expose] public section
 
 open Tamalean.Core
 

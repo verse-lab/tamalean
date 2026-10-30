@@ -1,6 +1,8 @@
-import Tamalean.Core.Search.Invariant.RenameSim
-import Tamalean.Core.Search.Invariant.Shape
-import Tamalean.Core.Proof.Constraints.Extending
+module
+
+public import Tamalean.Core.Search.Invariant.RenameSim
+public import Tamalean.Core.Search.Invariant.Shape
+public import Tamalean.Core.Proof.Constraints.Extending
 
 /-!
 # Every universal of a context the checker reaches is one the check decides
@@ -18,6 +20,8 @@ structural carrier, rewrites a pattern into one with the same metavariables
 (`metas_iff_of_openEq`), so it runs where the shape tests hold (`guarded_rewrites`).  No piece
 makes up a universal.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

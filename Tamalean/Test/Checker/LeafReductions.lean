@@ -1,6 +1,11 @@
-import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
-import Tamalean.Examples.Minimal.MinimalPSK
-import Tamalean.Test.Checker.OpenEquality
+module
+
+public import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
+public import Tamalean.Examples.Minimal.MinimalPSK
+public import Tamalean.Test.Checker.OpenEquality
+meta import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
+meta import Tamalean.Examples.Minimal.MinimalPSK
+meta import Tamalean.Test.Checker.OpenEquality
 
 /-!
 # The reductions for a leaf that is not yet a trace: regression examples
@@ -17,6 +22,8 @@ where it must refuse.
 The searches that need them are in `Tamalean/Test/Search/LeafMoves.lean`.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Checker.LeafReductions
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -28,9 +35,9 @@ section NotBefore
 open Tamalean.Test.Checker.OpenEquality (sig freeReg)
 
 private def lt (a b : Nat) : Constraint sig := Constraint.ltIdx ⟨a⟩ ⟨b⟩
-private def nlt (a b : Nat) : Constraint sig := .formula (.atom false (.tLt ⟨a⟩ ⟨b⟩))
+def nlt (a b : Nat) : Constraint sig := .formula (.atom false (.tLt ⟨a⟩ ⟨b⟩))
 private def eq (a b : Nat) : Constraint sig := .formula (.atom true (.tEq ⟨a⟩ ⟨b⟩))
-private def ne (a b : Nat) : Constraint sig := .formula (.atom false (.tEq ⟨a⟩ ⟨b⟩))
+def ne (a b : Nat) : Constraint sig := .formula (.atom false (.tEq ⟨a⟩ ⟨b⟩))
 
 /-- `¬(#0 < #1)`: `#0 = #1`, or `#1 < #0`. -/
 example : checkReduction freeReg [nlt 0 1] (.splitNotBefore ⟨0⟩ ⟨1⟩) =
@@ -69,10 +76,10 @@ section Resolved
 
 open Tamalean.Test.Checker.OpenEquality (sig freeReg acReg)
 
-private abbrev P := sig.GTermPattern
-private def mv (i : Nat) : P := .metaVar ⟨i⟩
-private def g : P := .const "g"
-private def pr (s t : P) : P := .func .pair [s, t]
+abbrev P := sig.GTermPattern
+def mv (i : Nat) : P := .metaVar ⟨i⟩
+def g : P := .const "g"
+def pr (s t : P) : P := .func .pair [s, t]
 private def un (s t : P) : P := .func .mun [s, t]
 
 /-- `?1 = <?0, g>`, and then `?1 = <<?0, g>, g>`.  The first defines `?1`, so the second is no

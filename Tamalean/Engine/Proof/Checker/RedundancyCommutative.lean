@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Checker.RedundancyPairing
+module
+
+public import Tamalean.Engine.Proof.Checker.RedundancyPairing
 
 /-!
 # Deconstruction at a commutative symbol: the redundancy criterion of the second argument
@@ -35,6 +37,8 @@ construction's elimination inserts deconstruction steps at any argument (`kdRout
 
 The proofs about these definitions are in `RedundancyCommutativeSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Constraints.OpenEquality
+module
+
+public import Tamalean.Engine.Proof.Constraints.OpenEquality
 
 /-!
 # Closing a branch on a term that cannot have the required shape
@@ -30,6 +32,8 @@ Two shapes close a branch:
 
 The proofs about these definitions are in `SortedClashSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

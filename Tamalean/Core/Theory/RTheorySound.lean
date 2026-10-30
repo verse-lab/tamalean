@@ -1,7 +1,9 @@
-import Tamalean.Engine.Theory.RTheory
-import Tamalean.Core.Theory.ACNormalizeSpec
-import Tamalean.Core.Theory.ClashGatedSound
-import Tamalean.Core.Theory.TheorySound
+module
+
+public import Tamalean.Engine.Theory.RTheory
+public import Tamalean.Core.Theory.ACNormalizeSpec
+public import Tamalean.Core.Theory.ClashGatedSound
+public import Tamalean.Core.Theory.TheorySound
 
 /-!
 # Rewriting modulo AC: the proofs
@@ -9,6 +11,8 @@ import Tamalean.Core.Theory.TheorySound
 A rewrite theory modulo AC as a theory carrier (`GTheory.ofRTheory`, `RTheory.ofAC`), with its laws.
 The code they are about is in `RTheory.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

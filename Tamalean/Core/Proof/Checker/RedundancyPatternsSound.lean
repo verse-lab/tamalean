@@ -1,8 +1,10 @@
-import Tamalean.Engine.Proof.Checker.RedundancyPatterns
-import Tamalean.Core.NonRedundant.Redundancy
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Normalized.NodeSound
+module
+
+public import Tamalean.Engine.Proof.Checker.RedundancyPatterns
+public import Tamalean.Core.NonRedundant.Redundancy
+public import Tamalean.Core.Normalized.Origination
+public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+public import Tamalean.Core.Normalized.NodeSound
 
 /-!
 # Forbidden patterns for the three criterion shapes
@@ -49,6 +51,8 @@ context's expansion (`Ctx.expand`), which a realized context realizes (`Ctx.expa
 
 The definitions it is about are in `RedundancyPatterns.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

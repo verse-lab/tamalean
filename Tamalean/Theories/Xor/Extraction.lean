@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Sources.TheoryExtraction
+module
+
+public import Tamalean.Engine.Proof.Sources.TheoryExtraction
 
 /-!
 # The moves through xor
@@ -10,6 +12,8 @@ rule `d_xor_0`, `[KD x, KU y] --> [KD x ⊕ y]` (`AttackerRules.kdTheoryRule`), 
 `cancelMoves` says so as data, for the cases of a graph source that extract a name through xor
 (`TheoryExtraction.ownOutputGraphCases`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.Xor
 

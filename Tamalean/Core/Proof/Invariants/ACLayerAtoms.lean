@@ -1,6 +1,8 @@
-import Tamalean.Core.Proof.Invariants.TheoryExposureSound
-import Tamalean.Core.Theory.ACComposable
-import Tamalean.Core.Theory.UnionNormalForm
+module
+
+public import Tamalean.Core.Proof.Invariants.TheoryExposureSound
+public import Tamalean.Core.Theory.ACComposable
+public import Tamalean.Core.Theory.UnionNormalForm
 
 /-!
 # The AC engine never invents a layer atom
@@ -22,6 +24,8 @@ position of the union symbol is open (`exposes_iff_bag`).  That is the law by wh
 analysis (`ExposureCover`) follows the attacker's union deconstruction from its conclusion into
 its premise.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.AC
 

@@ -1,5 +1,9 @@
-import Tamalean.Core.Normalized.DestructorFreeSound
-import Tamalean.Core.Theory.DestructorConservativeSound
+module
+
+public import Tamalean.Core.Normalized.DestructorFreeSound
+public import Tamalean.Core.Theory.DestructorConservativeSound
+
+@[expose] public section
 
 namespace Tamalean.Core
 

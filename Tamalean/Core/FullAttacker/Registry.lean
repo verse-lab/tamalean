@@ -1,4 +1,6 @@
-import Tamalean.Core.Normalized.ModuloTheorySound
+module
+
+public import Tamalean.Core.Normalized.ModuloTheorySound
 
 /-!
 # The full attacker: an attacker that also applies destructors
@@ -34,6 +36,8 @@ and every trace of the registry is a trace of the full registry (`Inclusion.lean
 What this does not provide yet: that removing the destructor constructions changes no lemma of a
 class of formulas, the bridge from the full registry back to the registry.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

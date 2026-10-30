@@ -1,6 +1,8 @@
-import Tamalean.Engine.Proof.Invariants.ExposureCover
-import Tamalean.Core.Proof.Sources.AtomicSourcesSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+module
+
+public import Tamalean.Engine.Proof.Invariants.ExposureCover
+public import Tamalean.Core.Proof.Sources.AtomicSourcesSound
+public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 
 /-!
 # Where an honest fresh name can reach the attacker: the proofs
@@ -10,6 +12,8 @@ argument-wise heads, and through a union by the converse law `UnionExposure`), a
 analysis behind the exposure source.  The code they are about is in `ExposureCover.lean`, and the
 graph source's certificate is in `ExposureGraphSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Exposure
 

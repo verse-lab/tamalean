@@ -1,6 +1,11 @@
-import Tamalean.Theories.DHGroup.DeductionOrder
-import Tamalean.Examples.DH.Model
-import Tamalean.Test.Spthy.DHExponent
+module
+
+public import Tamalean.Theories.DHGroup.DeductionOrder
+public import Tamalean.Examples.DH.Model
+public import Tamalean.Test.Spthy.DHExponent
+meta import Tamalean.Theories.DHGroup.DeductionOrder
+meta import Tamalean.Examples.DH.Model
+meta import Tamalean.Test.Spthy.DHExponent
 
 /-!
 # Deconstruction before construction under Diffie–Hellman, end to end
@@ -29,12 +34,14 @@ reads a `KD` the attacker built first is answered by the group's block
 * the theorems on a trace, and the proofs' axioms.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Redundancy.DeductionOrder
 
 open Tamalean.Core Tamalean.Core.Frontend Tamalean.Theories.DHGroup
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-private def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
+def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
   fun id => ts.getD id.val (.const "undef")
 
 /-- The names of the rules of a trace's steps. -/
@@ -53,10 +60,10 @@ namespace Echo
 
 open DhEcho
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
-private abbrev transparent := transparentTerm registry [registryPairingHead]
+abbrev S := protocolSig
+abbrev Term := S.GTerm
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev transparent := transparentTerm registry [registryPairingHead]
 
 /-- **The requirements**, as the frontend emits them: normal deduction's, the commutative
 criterion's, and that the carrier's commutative symbols are the group's, which the kernel
@@ -82,18 +89,18 @@ example : Refutation.Checker.ReductionEvidence.transparent (R := criteria) = [(.
     Refutation.Checker.ReductionEvidence.kdUnique (R := criteria) = true ∧
     Refutation.Checker.ReductionEvidence.kdBeforeKu (R := criteria) = true := by decide
 
-private def nf (t : Term) : Term := registry.theory.normTerm t
-private def a : Term := .fresh 0
-private def b : Term := .fresh 1
-private def g : Term := .const "g"
-private def ga : Term := nf (.func .exp [g, a])
-private def gab : Term := nf (.func .exp [ga, b])
+def nf (t : Term) : Term := registry.theory.normTerm t
+def a : Term := .fresh 0
+def b : Term := .fresh 1
+def g : Term := .const "g"
+def ga : Term := nf (.func .exp [g, a])
+def gab : Term := nf (.func .exp [ga, b])
 
 /-! ### An exponentiation the attacker built, echoed -/
 
 /-- The attacker builds `'g'^~a` and sends it; the protocol echoes it; he receives it, takes
 `d_exp_0('g'^~a, ~b)` with a name of his own, coerces the result and sends it. -/
-private def echoed : GDetailedTrace S := registry.traceOf
+def echoed : GDetailedTrace S := registry.traceOf
   [(AttackerRules.fr S, vals [a]), (AttackerRules.genFresh S, vals [a]),
    (AttackerRules.pub S, vals [g]), (AttackerRules.kuApply S .exp (by decide), vals [g, a]),
    (AttackerRules.isend S, vals [ga]), (Echo, vals [ga]), (AttackerRules.irecv S, vals [ga]),

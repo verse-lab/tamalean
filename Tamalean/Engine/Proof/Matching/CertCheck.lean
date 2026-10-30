@@ -1,8 +1,10 @@
-import Tamalean.Engine.Syntax.Pattern
-import Tamalean.Engine.Proof.Matching.MatchSound
-import Tamalean.Engine.Theory.Clash
-import Tamalean.Engine.Normalized.Registry
-import Tamalean.Engine.Proof.Matching.Unify
+module
+
+public import Tamalean.Engine.Syntax.Pattern
+public import Tamalean.Engine.Proof.Matching.MatchSound
+public import Tamalean.Engine.Theory.Clash
+public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Proof.Matching.Unify
 
 /-!
 # The carrier gate
@@ -16,6 +18,8 @@ they buy.
 
 The proofs about these definitions are in `CertCheckSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

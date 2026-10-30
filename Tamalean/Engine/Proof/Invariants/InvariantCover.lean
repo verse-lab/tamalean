@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Invariants.ExposureCover
-import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
+module
+
+public import Tamalean.Engine.Proof.Invariants.ExposureCover
+public import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
 
 /-!
 # A forward invariant over every rule, checked once per model
@@ -29,6 +31,8 @@ The table is data, computed by the untrusted `leastTable` and re-checked by `cov
 
 The proofs about these definitions are in `InvariantCoverSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.InvariantCover
 

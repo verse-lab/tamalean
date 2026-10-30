@@ -1,4 +1,6 @@
-import Lean
+module
+
+public import Lean
 
 /-!
 # Multiset union's lemma set for the leaf tactics
@@ -6,6 +8,8 @@ import Lean
 The `grind` attribute of the lemmas in `Leaves.lean`.  A model hands it to the leaf tactics with
 its `Leaf.LeafTheory` instance (`Multiset.leafTheory`), together with `tamalean_ac` for the union.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.Multiset
 

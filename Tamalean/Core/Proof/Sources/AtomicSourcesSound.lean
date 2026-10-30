@@ -1,8 +1,10 @@
-import Tamalean.Engine.Proof.Sources.AtomicSources
-import Tamalean.Core.Normalized.StandardRegistrySound
-import Tamalean.Core.Proof.Sources.TraceFacts
-import Tamalean.Core.Normalized.FreshnessSound
-import Tamalean.Core.Proof.Sources.Deduction
+module
+
+public import Tamalean.Engine.Proof.Sources.AtomicSources
+public import Tamalean.Core.Normalized.StandardRegistrySound
+public import Tamalean.Core.Proof.Sources.TraceFacts
+public import Tamalean.Core.Normalized.FreshnessSound
+public import Tamalean.Core.Proof.Sources.Deduction
 
 /-!
 # The context guard of an honest fresh name: the proofs
@@ -10,6 +12,8 @@ import Tamalean.Core.Proof.Sources.Deduction
 What the guard says of the context it finds a slot in.  The code it is about is in
 `AtomicSources.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.AtomicSources
 

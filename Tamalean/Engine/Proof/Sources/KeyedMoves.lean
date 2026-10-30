@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Sources.AtomicSources
-import Tamalean.Engine.Syntax.Attacker
+module
+
+public import Tamalean.Engine.Proof.Sources.AtomicSources
+public import Tamalean.Engine.Syntax.Attacker
 
 /-!
 # Keyed moves: where a destructor extracts, and which keys it needs
@@ -11,6 +13,8 @@ is `moveRules`.  The walks over an output's pattern that collect what the moves 
 (`TheoryExtraction`), and so does the context guard of a fresh name that returns the consumer
 rule a context records (`honestFreshSlotRule?`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Keyed
 

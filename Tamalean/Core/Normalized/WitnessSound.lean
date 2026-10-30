@@ -1,7 +1,9 @@
-import Tamalean.Engine.Normalized.Witness
-import Tamalean.Core.Normalized.TraceEvalSound
-import Tamalean.Core.Normalized.TraceReplay
-import Tamalean.Core.Normalized.ModuloTheorySound
+module
+
+public import Tamalean.Engine.Normalized.Witness
+public import Tamalean.Core.Normalized.TraceEvalSound
+public import Tamalean.Core.Normalized.TraceReplay
+public import Tamalean.Core.Normalized.ModuloTheorySound
 
 /-!
 # Witness traces, checked by evaluation: soundness
@@ -21,6 +23,8 @@ an exists-trace lemma and `ModuloTheory.not_holds_of_witness` for an attack on a
 modulo the registry's equations, and `sat_of_check` and `not_holds_of_check` in the checker's
 semantics.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Witness
 

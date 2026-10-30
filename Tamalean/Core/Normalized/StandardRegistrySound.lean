@@ -1,5 +1,7 @@
-import Tamalean.Engine.Normalized.StandardRegistry
-import Tamalean.Core.Normalized.Origination
+module
+
+public import Tamalean.Engine.Normalized.StandardRegistry
+public import Tamalean.Core.Normalized.Origination
 
 /-!
 # Standard registries: the producer classification
@@ -9,6 +11,8 @@ concludes a `KU` fact fired `coerce`, `pub`, `genFresh` or a construction rule `
 (`ku_producer_classification`), and the rule of a construction step is the attacker's `ku_f`
 (`kuApply_lawful`): the protocol rules conclude no attacker fact.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.StandardRegistry
 

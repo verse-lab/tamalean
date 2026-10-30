@@ -1,6 +1,8 @@
-import Tamalean.Core.Theory.DestructorAlienHead
-import Tamalean.Theories.Xor.Composable
-import Tamalean.Theories.DHGroup.Composable
+module
+
+public import Tamalean.Core.Theory.DestructorAlienHead
+public import Tamalean.Theories.Xor.Composable
+public import Tamalean.Theories.DHGroup.Composable
 
 /-!
 # Sanity: the alien-head law holds for every composable builtin, with no per-theory proof
@@ -14,6 +16,8 @@ not a per-theory obligation.
 This lives here, not in `Tamalean.Core`, because the direction of the dependency is core →
 theories: core keeps the engine only, and the theories are its clients.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Theories.AlienHeadSanity
 

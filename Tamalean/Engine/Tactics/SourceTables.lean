@@ -1,5 +1,9 @@
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Engine.Search.SourceUnfold
+module
+
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Engine.Search.SourceUnfold
+public meta import Tamalean.Engine.Tactics.RefutationInteractive
+public meta import Tamalean.Engine.Search.SourceUnfold
 
 /-!
 # A model's source table, with its certificate
@@ -58,6 +62,8 @@ holds.
 (`DefaultSourceTableUnderCriteria`, `DefaultSourceTable`, with their certificates
 `CertifiedSourceTableOn`, `CertifiedSourceTable`, from `T.checked` by `SourceEntry.tableCoversOn`).
 -/
+
+public meta section
 
 /-- **Measurements**, off by default: with `set_option tamalean.sourceTableStats true`, the
 commands that emit a source table log, per entry, its cases, its closed leaves proved and those

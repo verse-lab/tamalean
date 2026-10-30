@@ -1,8 +1,10 @@
-import Tamalean.Engine.Proof.Matching.CertCheck
-import Tamalean.Engine.Normalized.DestructorFree
-import Tamalean.Engine.Theory.DestructorConservative
-import Tamalean.Engine.Normalized.Freshness
-import Tamalean.Engine.Proof.Sources.ConsumeBridge
+module
+
+public import Tamalean.Engine.Proof.Matching.CertCheck
+public import Tamalean.Engine.Normalized.DestructorFree
+public import Tamalean.Engine.Theory.DestructorConservative
+public import Tamalean.Engine.Normalized.Freshness
+public import Tamalean.Engine.Proof.Sources.ConsumeBridge
 
 /-!
 # The lineage cover: the registry checks
@@ -10,6 +12,8 @@ import Tamalean.Engine.Proof.Sources.ConsumeBridge
 The decidable registry checks of a lineage link (`lineageCoverCheck`) and of variable origination
 and constructor-only rules (`GRuleRegistry.groundedB`).  The proofs about these definitions are in `LineageCheckSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

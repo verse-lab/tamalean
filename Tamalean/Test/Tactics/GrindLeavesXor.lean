@@ -1,7 +1,13 @@
-import Tamalean.Examples.Xor.Model
-import Tamalean.Test.Reuse.LemmasXor
-import Tamalean.Test.Redundancy.NormalConstruction
-import Tamalean.Test.Tactics.GrindLeaves
+module
+
+public import Tamalean.Examples.Xor.Model
+public import Tamalean.Test.Reuse.LemmasXor
+public import Tamalean.Test.Redundancy.NormalConstruction
+public import Tamalean.Test.Tactics.GrindLeaves
+meta import Tamalean.Examples.Xor.Model
+meta import Tamalean.Test.Reuse.LemmasXor
+meta import Tamalean.Test.Redundancy.NormalConstruction
+meta import Tamalean.Test.Tactics.GrindLeaves
 
 /-!
 # xor: leaves in Lean's context
@@ -15,6 +21,8 @@ name), equal by association and order (the AC module), and equal by nilpotence o
 sum's polynomial over `BitVec 1`, in `grind`'s ring solver of characteristic 2).  Each
 `fail_if_success` pins that the lemmas are needed.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Tactics.GrindLeavesXor
 

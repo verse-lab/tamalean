@@ -1,5 +1,7 @@
-import Tamalean.Theories.Xor.DeductionPatterns
-import Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
+module
+
+public import Tamalean.Theories.Xor.DeductionPatterns
+public import Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
 
 /-!
 # Normal deduction under xor: the elimination
@@ -42,6 +44,8 @@ are those with normal deduction (`Builtin.deductionCriteria` at `requirements`),
 forbidden patterns run the tests of `DeductionPatterns.lean`.  A model that fails a check keeps
 the criteria without it.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.Xor
 

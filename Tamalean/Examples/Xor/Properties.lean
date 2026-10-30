@@ -1,5 +1,9 @@
-import Tamalean.Examples.Xor.Model
-import Tamalean.Core
+module
+
+public import Tamalean.Examples.Xor.Model
+public import Tamalean.Core
+meta import Tamalean.Examples.Xor.Model
+meta import Tamalean.Core
 
 /-!
 # LAK06: the four upstream lemmas, stated
@@ -31,26 +35,28 @@ hash only modulo xor (`~r0 ⊕ ~r0 = zero`, `zero` a unit); `attack_needs_xor` r
 raw syntax differs.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Examples.Xor.Properties
 
 open Tamalean.Core Tamalean.Examples.Xor.LAK06
 
 /-! ## The xor step of the READER attack, on the generated rules -/
 
-private abbrev Term := protocolSig.GTerm
-private def kT : Term := .fresh 0
-private def r0T : Term := .fresh 1
-private def r1T : Term := .fresh 2
-private def cT : Term := .const "c"
-private def xorT (a b : Term) : Term := .func .xor [a, b]
-private def hT (a : Term) : Term := .func .h [a]
-private def pairT (a b : Term) : Term := .func .pair [a, b]
-private def vals (ts : List Term) : protocolSig.TermValuation :=
+abbrev Term := protocolSig.GTerm
+def kT : Term := .fresh 0
+def r0T : Term := .fresh 1
+def r1T : Term := .fresh 2
+def cT : Term := .const "c"
+def xorT (a b : Term) : Term := .func .xor [a, b]
+def hT (a : Term) : Term := .func .h [a]
+def pairT (a b : Term) : Term := .func .pair [a, b]
+def vals (ts : List Term) : protocolSig.TermValuation :=
   fun id => ts.getD id.val (.const "undef")
-private def dfltF : GFactPattern protocolSig := .Out (.const "undef")
+def dfltF : GFactPattern protocolSig := .Out (.const "undef")
 
 /-- What the attacker sends the reader as `r1`: `~r0 ⊕ "c" ⊕ ~r1`. -/
-private def attR1 : Term := xorT r0T (xorT cT r1T)
+def attR1 : Term := xorT r0T (xorT cT r1T)
 
 /-- The tag's `Out` in `tag1` at `k := ~0, r1 := ~2, r0 := "c"`. -/
 theorem tag1_out :

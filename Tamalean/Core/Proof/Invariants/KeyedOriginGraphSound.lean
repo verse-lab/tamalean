@@ -1,6 +1,8 @@
-import Tamalean.Core.Proof.Invariants.KeyedOriginSound
-import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
-import Tamalean.Core.Proof.Sources.GraphSourceSplitSound
+module
+
+public import Tamalean.Core.Proof.Invariants.KeyedOriginSound
+public import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
+public import Tamalean.Core.Proof.Sources.GraphSourceSplitSound
 
 /-!
 # The keyed origin as a graph source: the proof
@@ -33,6 +35,8 @@ Where the step at the goal's slot logs `KU(sym(m, k))`:
 
 The code is in `KeyedOrigin.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.KeyedOrigin
 

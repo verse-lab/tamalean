@@ -1,4 +1,6 @@
-import Lean
+module
+
+public import Lean
 
 /-!
 # The Diffie–Hellman group's lemma set for the leaf tactics
@@ -7,6 +9,8 @@ The `grind` attributes of the lemmas in `Leaves.lean`.  A model hands them to th
 its `Leaf.LeafTheory` instance (`DHGroup.leafTheory`), together with `tamalean_ac` for `mult`; the
 second only for a leaf the search judged closed by the degrees of the group of exponents.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup
 

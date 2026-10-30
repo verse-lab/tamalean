@@ -1,7 +1,9 @@
-import Tamalean.Engine.Proof.Sources.FreshSafeOnConstructors
-import Tamalean.Core.Theory.RTheoryFreshSound
-import Tamalean.Core.Normalized.ConstructorLaws
-import Tamalean.Core.Proof.Sources.AtomicSourcesSound
+module
+
+public import Tamalean.Engine.Proof.Sources.FreshSafeOnConstructors
+public import Tamalean.Core.Theory.RTheoryFreshSound
+public import Tamalean.Core.Normalized.ConstructorLaws
+public import Tamalean.Core.Proof.Sources.AtomicSourcesSound
 
 /-!
 # Freshness on constructors: the proofs
@@ -9,6 +11,8 @@ import Tamalean.Core.Proof.Sources.AtomicSourcesSound
 The conditional freshness law from `ConstructorStructural` and for rewrite carriers.  The code
 they are about is in `FreshSafeOnConstructors.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

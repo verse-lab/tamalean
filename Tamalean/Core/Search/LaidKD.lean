@@ -1,5 +1,7 @@
-import Tamalean.Core.Search.SteplessSupplied
-import Tamalean.Core.Search.AttackerMoves
+module
+
+public import Tamalean.Core.Search.SteplessSupplied
+public import Tamalean.Core.Search.AttackerMoves
 
 /-!
 # The `KD` premises of a laid leaf's nodes are supplied
@@ -12,6 +14,8 @@ chains order on the trace (`SolvedLaid.edge_lt`, `SolvedLaid.lt_of_ltIdx`).  So 
 of a node has an entry among the leaf's edges, and the replay's hypothesis on them holds
 (`SolvedLaid.kdSupplied`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Constraints.AtomDistinct
+module
+
+public import Tamalean.Engine.Proof.Constraints.AtomDistinct
 
 /-!
 # Splitting an equation over nonces on the ways to identify them
@@ -20,6 +22,8 @@ the same value — is among the enumerated ones (`assignments_complete`).
 
 The proofs about these definitions are in `AtomPartitionSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

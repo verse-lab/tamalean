@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Checker.Instantiate
+module
+
+public import Tamalean.Engine.Proof.Checker.Instantiate
 
 /-!
 # Matching a guard modulo the theory, for the search
@@ -55,6 +57,8 @@ with `x = a ⊕ b`).  Unlike Maude, it also gives up, returning no matchers, in 
   in the search's last tier (`backstopMoves`).  Spines and depths are bounded by the size of the terms (`patSize`), so no term is
 too long or too deep to be matched.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

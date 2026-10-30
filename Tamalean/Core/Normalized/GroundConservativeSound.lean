@@ -1,6 +1,8 @@
-import Tamalean.Engine.Normalized.GroundConservative
-import Tamalean.Core.Theory.GroundLayerSound
-import Tamalean.Core.Normalized.ModuloTheorySound
+module
+
+public import Tamalean.Engine.Normalized.GroundConservative
+public import Tamalean.Core.Theory.GroundLayerSound
+public import Tamalean.Core.Normalized.ModuloTheorySound
 
 /-!
 # Conservativity of the ground layer: the proofs
@@ -9,6 +11,8 @@ The witness check, ground extensions (`GroundExtension`) and the simulation of a
 registry by one of the registry with the ground layer.  The code they are about is in
 `GroundConservative.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

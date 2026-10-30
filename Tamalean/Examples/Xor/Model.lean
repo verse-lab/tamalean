@@ -1,5 +1,9 @@
-import Tamalean.Core
-import Tamalean.Theories.Xor
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.Xor
+meta import Tamalean.Core
+meta import Tamalean.Theories.Xor
 
 /-!
 # LAK06: the model
@@ -52,6 +56,8 @@ All are lexical or forced by the frontend.  None changes a rule, an equation or 
   `[reuse]` and `[use_induction]` are Tamarin proof-search hints with no counterpart here.
   The upstream file has no `restriction`s, so the rule set is transliterated one to one.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Examples.Xor
 

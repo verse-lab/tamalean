@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.Invariant.NodesOfRegistry
+module
+
+public import Tamalean.Core.Search.Invariant.NodesOfRegistry
 
 /-!
 # Every side condition of a node of a context the checker reaches is recorded
@@ -19,6 +21,8 @@ parameter's pattern is recorded.  It is one of the framework's (`sidesRecordedIn
 category of nodes): a node is good where its side conditions are recorded in the context, and
 every piece that adds a node adds its side conditions next to it.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

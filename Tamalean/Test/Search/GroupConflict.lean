@@ -1,7 +1,13 @@
-import Tamalean.Core
-import Tamalean.Theories.DHGroup
-import Tamalean.Theories.Xor
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.DHGroup
+public import Tamalean.Theories.Xor
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Theories.Xor
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # Group terms against atoms
@@ -25,6 +31,8 @@ over Diffie–Hellman with a hash, and of one over xor:
    fresh against `~1·~2·~3⁻¹`, of degree `1`, which is `~1` where `~2` is `~3`, and on which
    the search splits; under xor, `~0 = ~1 ⊕ ~2 ⊕ ~3`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Search.GroupConflict
 
@@ -61,8 +69,8 @@ namespace DH
 
 open Hashed
 
-private abbrev S := protocolSig
-private abbrev Pat := S.GTermPattern
+abbrev S := protocolSig
+abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 private def g : Pat := .const "g"
@@ -70,7 +78,7 @@ private def expP (b e : Pat) : Pat := .func .exp [b, e]
 private def multP (a b : Pat) : Pat := .func .mult [a, b]
 private def invP (a : Pat) : Pat := .func .inv [a]
 private def hP (a : Pat) : Pat := .func .h [a]
-private abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
+abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 private def isConst (t : Pat) : Constraint S := .termCondition (.isConst t)
 private def fresh (ks : List Nat) : Ctx S := ks.map (isFresh ∘ mv)
@@ -136,14 +144,14 @@ namespace Xor
 
 open Summed
 
-private abbrev S := protocolSig
-private abbrev Pat := S.GTermPattern
+abbrev S := protocolSig
+abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 private def xorP (a b : Pat) : Pat := .func .xor [a, b]
 private def pairP (a b : Pat) : Pat := .func .pair [a, b]
 private def hP (a : Pat) : Pat := .func .h [a]
-private abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
+abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 private def fresh (ks : List Nat) : Ctx S := ks.map (isFresh ∘ mv)
 

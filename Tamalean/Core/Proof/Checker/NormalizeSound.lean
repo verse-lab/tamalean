@@ -1,6 +1,8 @@
-import Tamalean.Engine.Proof.Checker.Normalize
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Proof.Constraints.Extending
+module
+
+public import Tamalean.Engine.Proof.Checker.Normalize
+public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+public import Tamalean.Core.Proof.Constraints.Extending
 
 /-!
 # Rewriting a term of a context into its normal form: the proofs
@@ -31,6 +33,8 @@ has the metavariables it had, and the slots it had.
 
 The code they are about is in `Normalize.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

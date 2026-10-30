@@ -1,6 +1,8 @@
-import Tamalean.Engine.Normalized.Freshness
-import Tamalean.Core.Normalized.LinearitySound
-import Tamalean.Core.Normalized.Origination
+module
+
+public import Tamalean.Engine.Normalized.Freshness
+public import Tamalean.Core.Normalized.LinearitySound
+public import Tamalean.Core.Normalized.Origination
 
 /-!
 # Freshness bridge: a fresh fact is consumed at most once
@@ -36,6 +38,8 @@ at two of its premises (`fresh_consumed_once`).
 
 The definitions it is about are in `Freshness.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

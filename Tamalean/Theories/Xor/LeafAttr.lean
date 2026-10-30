@@ -1,4 +1,6 @@
-import Lean
+module
+
+public import Lean
 
 /-!
 # xor's lemma set for the leaf tactics
@@ -7,6 +9,8 @@ The `grind` attributes of the lemmas in `Leaves.lean`.  A model hands them to th
 its `Leaf.LeafTheory` instance (`Xor.leafTheory`), together with `tamalean_ac` for `⊕`; the second
 only for a leaf the search judged closed by the degrees of the group of xor.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.Xor
 

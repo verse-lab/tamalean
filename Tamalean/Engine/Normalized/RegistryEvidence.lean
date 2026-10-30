@@ -1,6 +1,8 @@
-import Tamalean.Engine.Syntax.Attacker
-import Tamalean.Engine.Syntax.Deconstruction
-import Tamalean.Engine.Normalized.Freshness
+module
+
+public import Tamalean.Engine.Syntax.Attacker
+public import Tamalean.Engine.Syntax.Deconstruction
+public import Tamalean.Engine.Normalized.Freshness
 
 /-!
 # Facts about a registry's rules, decided once
@@ -24,6 +26,8 @@ read.
 The record is no part of the redundancy criteria's data: the facts are about the registry, and
 the checker over every trace, which has no criteria, needs them as much as the other.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

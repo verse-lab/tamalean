@@ -1,6 +1,8 @@
-import Tamalean.Core.Proof.Constraints.ConstraintSound
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Proof.Matching.CertCheckSound
+module
+
+public import Tamalean.Core.Proof.Constraints.ConstraintSound
+public import Tamalean.Core.Normalized.NodeSound
+public import Tamalean.Core.Proof.Matching.CertCheckSound
 
 /-!
 # Facts of a trace below a bound
@@ -11,6 +13,8 @@ bound is an instance of a node (`BuiltBefore`), whose node, side conditions and 
 (`nodeBody_holds_of_builtBefore`), and the rules that cover the producers of a fact
 (`Sources.producer`, `GRuleRegistry.rawSources_sound`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

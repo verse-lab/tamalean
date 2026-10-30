@@ -1,7 +1,13 @@
-import Tamalean.Core
-import Tamalean.Theories.Multiset
-import Tamalean.Theories.Xor
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.Multiset
+public import Tamalean.Theories.Xor
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Theories.Multiset
+meta import Tamalean.Theories.Xor
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # The default sources of a model over multiset union
@@ -40,6 +46,8 @@ What is checked here:
 * a multiset model with a ground equation: the model without it has the sources;
 * the proofs' axioms.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Sources
 

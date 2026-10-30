@@ -1,5 +1,9 @@
-import Tamalean.Core.Theory.BagCountSound
-import Tamalean.Engine.Theory.ACNormalize
+module
+
+public import Tamalean.Core.Theory.BagCountSound
+public import Tamalean.Engine.Theory.ACNormalize
+
+@[expose] public section
 
 open Tamalean.Core
 

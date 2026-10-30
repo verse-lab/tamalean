@@ -1,8 +1,15 @@
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-import Tamalean.Core.Proof.Leaves.Lemmas
-import Tamalean.Engine.Tactics.LeafAutomation
-import Tamalean.Examples.Minimal.Pattern
-import Tamalean.Test.Checker.OpenEquality
+module
+
+public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Core.Proof.Leaves.Lemmas
+public import Tamalean.Engine.Tactics.LeafAutomation
+public import Tamalean.Examples.Minimal.Pattern
+public import Tamalean.Test.Checker.OpenEquality
+meta import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+meta import Tamalean.Core.Proof.Leaves.Lemmas
+meta import Tamalean.Engine.Tactics.LeafAutomation
+meta import Tamalean.Examples.Minimal.Pattern
+meta import Tamalean.Test.Checker.OpenEquality
 
 /-!
 # The occurs check: regression examples
@@ -19,6 +26,8 @@ closed in Lean's context, by the sizes of terms (the last section).
   it declines under the AC carrier and fires under the free theory.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Checker.OccursCheck
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -31,7 +40,7 @@ open Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
 
 private def hP (a : TermPattern) : TermPattern := .func .h [a]
 
-private def sdecP (a k : TermPattern) : TermPattern := .func .sdec [a, k]
+def sdecP (a k : TermPattern) : TermPattern := .func .sdec [a, k]
 
 private def fstP (a : TermPattern) : TermPattern := .func .fst [a]
 

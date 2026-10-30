@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.Invariant.Decompositions
+module
+
+public import Tamalean.Core.Search.Invariant.Decompositions
 
 /-!
 # Every chain of a context the checker reaches starts at a step that concludes a `KD`
@@ -20,6 +22,8 @@ pieces that add a chain record the node of the step it starts at (`Piece.Fits`),
 source table renames a leaf that keeps it, every other piece writes no chain, and the two
 rewrites keep a chain and a node's rule (`LocalInv.Rewrites.of_shape`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

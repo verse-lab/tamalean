@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Checker.NodeEq
-import Tamalean.Engine.Normalized.Linearity
+module
+
+public import Tamalean.Engine.Proof.Checker.NodeEq
+public import Tamalean.Engine.Normalized.Linearity
 
 /-!
 # Edge uniqueness: `edgeUnique`
@@ -22,6 +24,8 @@ their positions.  Where the indices that must be equal differ there is no case, 
 closed; otherwise one case adds the equality of the two other time points, which `nodeEq` then
 reads.  It is sound on every trace (`edgeUnique_sound`, in `EdgesSound.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

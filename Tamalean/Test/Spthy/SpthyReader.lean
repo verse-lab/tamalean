@@ -1,7 +1,13 @@
-import Tamalean.Core
-import Tamalean.Theories.DHGroup
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Test.Spthy.MinimalSpthy
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.DHGroup
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Test.Spthy.MinimalSpthy
+meta import Tamalean.Core
+meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Test.Spthy.MinimalSpthy
 
 /-!
 # The `.spthy` reader: builtins, formulas, rejections
@@ -34,6 +40,8 @@ import Tamalean.Test.Spthy.MinimalSpthy
   names the construct and the file position.  Two of them have a quoted name with a newline and
   with a prime, which no quoted name can contain.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Spthy.SpthyReader
 
@@ -85,7 +93,7 @@ tamarin_theory_file "spthy/formulas.spthy"
 
 namespace SpthyFormulas
 
-private abbrev start (n i : Nat) : TraceFormula protocolSig :=
+abbrev start (n i : Nat) : TraceFormula protocolSig :=
   .action (.ProtoAction .Start [.metaVar ⟨n⟩]) ⟨i⟩
 
 /-- `&` and `|` associate to the left and `&` binds tighter; `F` is false; `i < j` is a
@@ -465,7 +473,7 @@ model or a lemma with a prime in such a name is outside the scope of the complet
 tests a lemma with `"A'"`). -/
 
 /-- The error of the parser on the command `src`, or `ok`. -/
-def commandError (src : String) : Lean.Elab.Command.CommandElabM String := do
+meta def commandError (src : String) : Lean.Elab.Command.CommandElabM String := do
   match Lean.Parser.runParserCategory (← Lean.getEnv) `command src with
   | .ok _ => return "ok"
   | .error e => return e

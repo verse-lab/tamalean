@@ -1,5 +1,9 @@
-import Tamalean.Core
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # The trace `certify` reports: its redundancy elimination
@@ -22,6 +26,8 @@ did.  This file pins that down on a model of two rules and criteria of its own:
   violates it because the attacker learns the name late, its redundancy elimination does not,
   and `certify` proves the negation by the trace as built, with a note that says so.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Search.ReportedTraces
 
@@ -176,12 +182,12 @@ namespace Tamalean.Test.Search.ReportedTraces.PubLate
 
 open Tamalean.Core Tamalean.Test.Search.ReportedTraces
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 
 /-! ## A bridgeable lemma: the eliminated trace is reported -/
 
 /-- No name is accepted after a run starts: false.  Bridgeable. -/
-private abbrev acceptedFirst : TraceFormula S :=
+abbrev acceptedFirst : TraceFormula S :=
   tamarinFormula All n x #i #j. Started(n) @ #i & Accepted(x) @ #j ==> #j < #i
 
 example : acceptedFirst.bridgeableB = true := by decide
@@ -229,7 +235,7 @@ local instance (priority := high) declared : HasRedundancyCriteria registry :=
   ⟨pubFirstCriteria registry⟩
 
 /-- The attacker knows an accepted name before any run starts: false.  It mentions `KU`. -/
-private abbrev knownFirst : TraceFormula S :=
+abbrev knownFirst : TraceFormula S :=
   tamarinFormula All n x #i #j #k. Started(n) @ #i & Accepted(x) @ #k & KU(x) @ #j ==> #j < #i
 
 example : knownFirst.bridgeableB = false := by decide

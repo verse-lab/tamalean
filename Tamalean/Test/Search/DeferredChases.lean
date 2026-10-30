@@ -1,5 +1,9 @@
-import Tamalean.Core
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # Chases past the chase bound
@@ -22,6 +26,8 @@ the chase, and the search ended there:
 With the model's source table, the search takes the origin of each such `KU` through the table
 (`solveAction`), which no bound defers.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Search.DeferredChases
 

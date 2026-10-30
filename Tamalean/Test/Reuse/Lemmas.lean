@@ -1,4 +1,7 @@
-import Tamalean.Examples.Minimal.CertifiedProofs
+module
+
+public import Tamalean.Examples.Minimal.CertifiedProofs
+meta import Tamalean.Examples.Minimal.CertifiedProofs
 
 /-!
 # Reusing proved lemmas
@@ -51,6 +54,8 @@ the attacker knows the key, has no such restatement.
   Tamarin adds the sending node of an `In` premise.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Reuse.Lemmas
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.Interactive
@@ -62,24 +67,24 @@ open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
 /-- The step tags of the plan `certify` synthesizes at a refutation leaf, if it finds one, over
 the traces the criteria keep, with their data `D`. -/
-def synthTags {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+meta def synthTags {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Option (List String) :=
   (Refutation.Search.synthPlan? registry D 26 ctx).map Refutation.Search.planTags
 
 open Lean Meta in
-private unsafe def evalTagsImpl (e : Expr) : MetaM (Option (List String)) := do
+meta unsafe def evalTagsImpl (e : Expr) : MetaM (Option (List String)) := do
   evalExpr (Option (List String)) (← mkAppM ``Option #[← mkAppM ``List #[mkConst ``String]]) e
 
 open Lean Meta in
 @[implemented_by evalTagsImpl]
-private def evalTags (_e : Expr) : MetaM (Option (List String)) := return none
+meta def evalTags (_e : Expr) : MetaM (Option (List String)) := return none
 
 open Lean Meta Elab Tactic in
 /-- The step tags of the plan synthesized at the current refutation leaf, with the registry's
 source tables and graph sources, as the step tactics read them (`stepData`); an error if the
 search finds no plan.  The search runs compiled; the goal is left for the proof. -/
-def leafPlanTags (tactic : String) : TacticM (List String) := do
+meta def leafPlanTags (tactic : String) : TacticM (List String) := do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g

@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.Invariant.NodesOfRegistry
+module
+
+public import Tamalean.Core.Search.Invariant.NodesOfRegistry
 
 /-!
 # Every node covers its rule's parameters
@@ -25,6 +27,8 @@ fewer arguments than its arity; the construction step of such a query takes no f
 premises of `ku_f` being `KU` facts.  With every context well formed, no query does, and the
 statement holds of every node.  The name (`TakersCover`) is #248's.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

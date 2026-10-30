@@ -1,4 +1,6 @@
-import Tamalean.Engine.Syntax.Pattern
+module
+
+public import Tamalean.Engine.Syntax.Pattern
 
 /-!
 # Evaluation determinacy
@@ -18,6 +20,8 @@ valuation must agree — on the action's metas — with the bindings the matcher
 extracted.  Premises whose metas are covered by the action are thereby
 determined, which is exactly what backward search chases.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

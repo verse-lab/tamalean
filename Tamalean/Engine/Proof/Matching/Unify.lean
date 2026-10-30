@@ -1,6 +1,8 @@
-import Tamalean.Engine.Proof.Matching.Match
-import Tamalean.Engine.Proof.Matching.MatchSound
-import Tamalean.Engine.Syntax.Pattern
+module
+
+public import Tamalean.Engine.Proof.Matching.Match
+public import Tamalean.Engine.Proof.Matching.MatchSound
+public import Tamalean.Engine.Syntax.Pattern
 
 /-!
 # Unification chasing: introducing fresh metas for unmatched parameters
@@ -24,6 +26,8 @@ with which the checker's reductions introduce fresh metas.
 
 The proofs about these definitions are in `UnifySound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

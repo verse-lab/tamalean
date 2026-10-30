@@ -1,7 +1,13 @@
-import Tamalean.Theories.DHGroup.NormalDeduction
-import Tamalean.Examples.DH.Model
-import Tamalean.Test.Spthy.DHExponent
-import Tamalean.Test.Redundancy.NormalConstruction
+module
+
+public import Tamalean.Theories.DHGroup.NormalDeduction
+public import Tamalean.Examples.DH.Model
+public import Tamalean.Test.Spthy.DHExponent
+public import Tamalean.Test.Redundancy.NormalConstruction
+meta import Tamalean.Theories.DHGroup.NormalDeduction
+meta import Tamalean.Examples.DH.Model
+meta import Tamalean.Test.Spthy.DHExponent
+meta import Tamalean.Test.Redundancy.NormalConstruction
 
 /-!
 # Normal deduction under Diffie–Hellman, end to end
@@ -50,12 +56,14 @@ kernel:
 * the theorems on a trace, and the proofs' axioms.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Redundancy.NormalDeduction
 
 open Tamalean.Core Tamalean.Core.Frontend Tamalean.Theories.DHGroup
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-private def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
+def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
   fun id => ts.getD id.val (.const "undef")
 
 /-- The names of the rules of a trace's steps. -/
@@ -73,8 +81,8 @@ namespace Names
 
 open DhNames
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
+abbrev S := protocolSig
+abbrev Term := S.GTerm
 
 /-- **The requirements**, as the frontend emits them, each decided by the kernel but for the
 carrier's laws: normal construction's, the multiplication restriction, the five symbols, and
@@ -83,21 +91,21 @@ example : registryNormalDeduction =
     ⟨registryNormalConstruction, ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩,
       by decide +kernel, by decide +kernel⟩ := rfl
 
-private abbrev requirements : DeductionRequirements registry theorySymbols :=
+abbrev requirements : DeductionRequirements registry theorySymbols :=
   registryNormalDeduction
 
-private def nf (t : Term) : Term := registry.theory.normTerm t
-private def a : Term := .fresh 0
-private def b : Term := .fresh 1
-private def h : Term := .fresh 2
-private def g : Term := .const "g"
-private def ga : Term := nf (.func .exp [g, a])
+def nf (t : Term) : Term := registry.theory.normTerm t
+def a : Term := .fresh 0
+def b : Term := .fresh 1
+def h : Term := .fresh 2
+def g : Term := .const "g"
+def ga : Term := nf (.func .exp [g, a])
 private def ab : Term := nf (.func .mult [a, b])
 private def ib : Term := nf (.func .inv [b])
 private def hab : Term := nf (.func .exp [h, ab])
 private def ha : Term := nf (.func .exp [h, a])
-private def gab : Term := nf (.func .exp [ga, b])
-private def gabh : Term := nf (.func .exp [gab, h])
+def gab : Term := nf (.func .exp [ga, b])
+def gabh : Term := nf (.func .exp [gab, h])
 
 /-! ### The tests -/
 
@@ -128,7 +136,7 @@ example : admits theorySymbols .exp 0 ga [b] = true ∧ admits theorySymbols .ex
 /-! ### The traces -/
 
 /-- The attacker receives the three names and `'g'^~a`, and coerces `~a` and `~b`. -/
-private def received : List (GLawfulProtocolRule S × S.TermValuation) :=
+def received : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(AttackerRules.fr S, vals [a]), (AttackerRules.fr S, vals [b]), (AttackerRules.fr S, vals [h]),
    (Leak, vals [a, b, h]),
    (AttackerRules.irecv S, vals [a]), (AttackerRules.irecv S, vals [b]),
@@ -146,7 +154,7 @@ private def regress : GDetailedTrace S := registry.traceOf (received ++
 
 /-- **Two exponentiations on a received exponentiation**: `d_exp_0('g'^~a, ~b)` and
 `d_exp_0('g'^(~a*~b), ~h)`; the result is sent to the protocol. -/
-private def chain : GDetailedTrace S := registry.traceOf (received ++
+def chain : GDetailedTrace S := registry.traceOf (received ++
   [(AttackerRules.coerce S, vals [h]),
    (AttackerRules.kdTheory S .exp 0 (by decide), vals [ga, b]),
    (AttackerRules.kdTheory S .exp 0 (by decide), vals [gab, h]),
@@ -231,7 +239,7 @@ example : (requirements.eliminate chain).kuFreeLabels.getLast? =
 
 /-! ### The criterion among the model's criteria -/
 
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 /-- **The traces the model's criteria keep**: normal construction, normal deduction right after
 it, no coerced pair, the merges, no step of the deconstruction rule at the second argument of
@@ -275,13 +283,13 @@ namespace Patterns
 
 open DhNames Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-private abbrev S := protocolSig
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
-private abbrev D : CriteriaData S := criteria.checkerData
-private def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
-private def expP (a b : S.GTermPattern) : S.GTermPattern := .func .exp [a, b]
+abbrev S := protocolSig
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev D : CriteriaData S := criteria.checkerData
+def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
+def expP (a b : S.GTermPattern) : S.GTermPattern := .func .exp [a, b]
 private def pairP (a b : S.GTermPattern) : S.GTermPattern := .func .pair [a, b]
-private def g : S.GTermPattern := .const "g"
+def g : S.GTermPattern := .const "g"
 
 /-- The model's patterns: normal construction's, normal deduction's four, pairing's, the
 second argument's and fresh names'. -/
@@ -294,7 +302,7 @@ private def closing (ctx : Ctx S) : List String :=
   (criteria.patterns.filter (·.check ctx)).map (·.name)
 
 /-- A node of the deconstruction rule of `f` at position `i`, at `#s`. -/
-private def dAt (f : Fun) (i : Nat) (inst : List S.GTermPattern) (s : TimeMetaId)
+def dAt (f : Fun) (i : Nat) (inst : List S.GTermPattern) (s : TimeMetaId)
     (hf : S.isDestructor f = false := by decide) : Ctx S :=
   [.node s ⟨AttackerRules.kdTheory S f i hf, inst⟩]
 
@@ -373,11 +381,11 @@ example : ∀ ctx ∈ [
 /-! ### `kdTwice` -/
 
 /-- Two deconstructions in a row on `'g'^?0`: `d_exp_0` with `?1` at `#1`, and `d` at `#2`. -/
-private def after (second : Ctx S) (link : List (Constraint S)) : Ctx S :=
+def after (second : Ctx S) (link : List (Constraint S)) : Ctx S :=
   dAt .exp 0 [expP g (mv 0), mv 1] ⟨1⟩ ++ second ++ link
 
 /-- `d_exp_0` at `#1` supplies the `KD` premise of `d_exp_0` at `#2`. -/
-private def twiceCtx : Ctx S :=
+def twiceCtx : Ctx S :=
   after (dAt .exp 0 [expP (expP g (mv 0)) (mv 1), mv 2] ⟨2⟩) [.edge ⟨1⟩ 0 ⟨2⟩ 0]
 
 /-- **An edge from the conclusion of `d_exp_0` into the `KD` premise of `d_exp_0`.** -/
@@ -532,17 +540,17 @@ namespace Restricted
 
 open DhRestricted
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
+abbrev S := protocolSig
+abbrev Term := S.GTerm
 
-private abbrev requirements : DeductionRequirements registry theorySymbols :=
+abbrev requirements : DeductionRequirements registry theorySymbols :=
   registryNormalDeduction
 
-private def nf (t : Term) : Term := registry.theory.normTerm t
+def nf (t : Term) : Term := registry.theory.normTerm t
 private def w : Term := .fresh 0
-private def h : Term := .fresh 1
+def h : Term := .fresh 1
 private def e : Term := .fresh 2
-private def f : Term := .fresh 3
+def f : Term := .fresh 3
 private def c : Term := .fresh 4
 private def iw : Term := nf (.func .inv [w])
 private def B : Term := nf (.func .exp [.func .exp [iw, e], f])
@@ -614,18 +622,18 @@ namespace Deep
 
 open DhDeep
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
+abbrev S := protocolSig
+abbrev Term := S.GTerm
 
 /-- The model's destruction rules are Tamarin's two for the equation, `kd_dec` and
 `kd_0_0_dec_enc`; the walk down the carrier of the first is closed by the second, so the
 frontend's requirements exist. -/
-private abbrev requirements : DeductionRequirements registry theorySymbols :=
+abbrev requirements : DeductionRequirements registry theorySymbols :=
   registryNormalDeduction
 
-private def nf (t : Term) : Term := registry.theory.normTerm t
-private def s : Term := .fresh 0
-private def k : Term := .fresh 1
+def nf (t : Term) : Term := registry.theory.normTerm t
+def s : Term := .fresh 0
+def k : Term := .fresh 1
 private def gs : Term := .func .g [s]
 private def ct : Term := .func .enc [gs, k]
 private def ik : Term := nf (.func .inv [k])
@@ -692,13 +700,13 @@ namespace Product
 
 open DhProduct
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
+abbrev S := protocolSig
+abbrev Term := S.GTerm
 
-private def nf (t : Term) : Term := registry.theory.normTerm t
-private def a : Term := .fresh 0
-private def b : Term := .fresh 1
-private def h : Term := .fresh 2
+def nf (t : Term) : Term := registry.theory.normTerm t
+def a : Term := .fresh 0
+def b : Term := .fresh 1
+def h : Term := .fresh 2
 private def ab : Term := nf (.func .mult [a, b])
 private def ib : Term := nf (.func .inv [b])
 private def hab : Term := nf (.func .exp [h, ab])
@@ -752,14 +760,14 @@ namespace ProductBase
 
 open DhProductBase
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
+abbrev S := protocolSig
+abbrev Term := S.GTerm
 
-private def nf (t : Term) : Term := registry.theory.normTerm t
-private def a : Term := .fresh 0
-private def b : Term := .fresh 1
-private def h : Term := .fresh 2
-private def k : Term := .fresh 3
+def nf (t : Term) : Term := registry.theory.normTerm t
+def a : Term := .fresh 0
+def b : Term := .fresh 1
+def h : Term := .fresh 2
+def k : Term := .fresh 3
 private def l : Term := .fresh 4
 private def ab : Term := nf (.func .mult [a, b])
 private def kl : Term := nf (.func .mult [k, l])

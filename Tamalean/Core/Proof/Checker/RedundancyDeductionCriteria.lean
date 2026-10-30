@@ -1,5 +1,7 @@
-import Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
-import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
+module
+
+public import Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
+public import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
 
 /-!
 # Normal deduction among a model's criteria
@@ -42,6 +44,8 @@ context.  A pattern of a context stands for its instances' normal forms, and an 
 theory symbol to open terms may normalize to anything, so the theory's tests on patterns decide
 what they can and accept nothing else.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

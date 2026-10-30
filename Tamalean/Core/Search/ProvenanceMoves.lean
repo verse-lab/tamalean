@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.OrderMoves
+module
+
+public import Tamalean.Core.Search.OrderMoves
 
 /-!
 # The moves that record where a message variable comes from
@@ -18,6 +20,8 @@ records where the variable comes from as far as the edges and the chains go, and
 orderings, which the leaf test closes: the walk back from a step that carries the variable to its
 `KU` (`VariableWalk.cyclicOrder_of_kdOfVariable`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

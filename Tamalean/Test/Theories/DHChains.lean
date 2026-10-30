@@ -1,5 +1,9 @@
-import Tamalean.Theories.DHGroup.Chains
-import Tamalean.Examples.DH.Model
+module
+
+public import Tamalean.Theories.DHGroup.Chains
+public import Tamalean.Examples.DH.Model
+meta import Tamalean.Theories.DHGroup.Chains
+meta import Tamalean.Examples.DH.Model
 
 /-!
 # The heads of normal forms, and where a Diffie–Hellman chain may end
@@ -20,6 +24,8 @@ What is checked here, by the kernel:
   table's law, and the law and the soundness of `chainMayReach` apply to its traces;
 * the open positions of the table are the accessible ones, and the proofs' axioms.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Theories.DHChains
 
@@ -45,15 +51,15 @@ namespace Chains
 
 open DhChains
 
-private abbrev S := protocolSig
-private abbrev P := S.GTermPattern
-private abbrev T := registry.theory
-private abbrev H := heads theorySymbols
+abbrev S := protocolSig
+abbrev P := S.GTermPattern
+abbrev T := registry.theory
+abbrev H := heads theorySymbols
 
-private def mv (n : Nat) : P := .metaVar ⟨n⟩
-private def g : P := .const "g"
-private def expP (b e : P) : P := .func .exp [b, e]
-private def multP (a b : P) : P := .func .mult [a, b]
+def mv (n : Nat) : P := .metaVar ⟨n⟩
+def g : P := .const "g"
+def expP (b e : P) : P := .func .exp [b, e]
+def multP (a b : P) : P := .func .mult [a, b]
 private def invP (a : P) : P := .func .inv [a]
 private def pairP (a b : P) : P := .func .pair [a, b]
 private def hP (a : P) : P := .func .h [a]
@@ -162,7 +168,7 @@ theorem chainEnd {dt : GDetailedTrace S} (htr : registry.DetailedTraces dt)
   chainEnd_of_deconPath registryNormalDeduction (by decide +kernel) htr hn hpath ho ht
 
 /-- The valuation of `?0` and `?1` at the names `~x` and `~y`. -/
-private def names (x y : Nat) : S.TermValuation := fun m => .fresh (if m.val = 0 then x else y)
+def names (x y : Nat) : S.TermValuation := fun m => .fresh (if m.val = 0 then x else y)
 
 /-- **No chain from `'g'^(~x*~y)` on the model's traces ends at a product.** -/
 theorem no_product {dt : GDetailedTrace S} (htr : registry.DetailedTraces dt)
@@ -189,7 +195,7 @@ namespace FreeHeads
 
 open Free
 
-private abbrev P := protocolSig.GTermPattern
+abbrev P := protocolSig.GTermPattern
 
 /-- **The free carrier is argument-wise at every symbol**, so the table that rules nothing out
 decides every root by the pattern's head. -/
@@ -220,7 +226,7 @@ section Positions
 
 open DhChains
 
-private abbrev Tm := protocolSig.GTerm
+abbrev Tm := protocolSig.GTerm
 
 /-- The base of an exponentiation is open, its exponent is not. -/
 example : (heads theorySymbols).Open (.fresh 1 : Tm) (.func .exp [.fresh 1, .fresh 2]) :=

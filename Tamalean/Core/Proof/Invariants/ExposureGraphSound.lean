@@ -1,12 +1,14 @@
-import Tamalean.Core.Proof.Invariants.ExposureCoverSound
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Proof.Constraints.ConstraintSound
-import Tamalean.Core.Proof.Constraints.ExpandSound
-import Tamalean.Core.Proof.Constraints.Extending
-import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
-import Tamalean.Core.Proof.Sources.GraphSourceSplitSound
-import Tamalean.Core.Proof.Sources.FreshSafeOnConstructorsSound
+module
+
+public import Tamalean.Core.Proof.Invariants.ExposureCoverSound
+public import Tamalean.Core.Normalized.Origination
+public import Tamalean.Core.Proof.Constraints.ConstraintSound
+public import Tamalean.Core.Proof.Constraints.ExpandSound
+public import Tamalean.Core.Proof.Constraints.Extending
+public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+public import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
+public import Tamalean.Core.Proof.Sources.GraphSourceSplitSound
+public import Tamalean.Core.Proof.Sources.FreshSafeOnConstructorsSound
 
 /-!
 # The exposure analysis as a graph source: the proof
@@ -41,6 +43,8 @@ model's check makes one at a symbol of the theory (`stepsAreTheoryConstructions`
 would conclude the goal's term, a name, off the theory's layer (`onLayer_of_constructionAtGoal`).
 The code is in `ExposureCover.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Exposure
 

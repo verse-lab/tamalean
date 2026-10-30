@@ -1,8 +1,10 @@
-import Tamalean.Engine.Proof.Invariants.InvariantCover
-import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
-import Tamalean.Engine.Normalized.RegistryEvidence
-import Tamalean.Engine.Proof.Sources.GraphSourceCases
-import Tamalean.Engine.Theory.DestructorLayer
+module
+
+public import Tamalean.Engine.Proof.Invariants.InvariantCover
+public import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
+public import Tamalean.Engine.Normalized.RegistryEvidence
+public import Tamalean.Engine.Proof.Sources.GraphSourceCases
+public import Tamalean.Engine.Theory.DestructorLayer
 
 /-!
 # Where a keyed term comes from, derived from the rules
@@ -71,6 +73,8 @@ keyed term (`keyedCollapseStep`).
 The proofs about these definitions are in `KeyedOriginSound.lean`, and the graph source's
 certificate in `KeyedOriginGraphSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.KeyedOrigin
 

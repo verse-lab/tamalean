@@ -1,8 +1,10 @@
-import Tamalean.Theories.DHGroup.Theory
-import Tamalean.Theories.DHGroup.LeafAttr
-import Tamalean.Core.Proof.Leaves.Lemmas
-import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Core.Theory.GroundLayerSound
+module
+
+public import Tamalean.Theories.DHGroup.Theory
+public import Tamalean.Theories.DHGroup.LeafAttr
+public import Tamalean.Core.Proof.Leaves.Lemmas
+public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Core.Theory.GroundLayerSound
 
 /-!
 # The Diffie–Hellman group's lemmas for the leaf tactics
@@ -29,6 +31,8 @@ builds over the DH group, with the model's destructor and ground equations layer
 `ACAt` at `mult` and the instances of `opN`, as the `Leaf.LeafTheory` instance the frontend
 emits for a model; each lemma starts its pattern with the fact, so it fires only on such a leaf.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup
 

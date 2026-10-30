@@ -1,6 +1,8 @@
-import Tamalean.Engine.Theory.ACNormalize
-import Tamalean.Engine.Theory.ClashGated
-import Tamalean.Engine.Theory.Theory
+module
+
+public import Tamalean.Engine.Theory.ACNormalize
+public import Tamalean.Engine.Theory.ClashGated
+public import Tamalean.Engine.Theory.Theory
 
 /-!
 # Rewriting modulo AC: the upper layer of `E = R ⊎ AC`
@@ -40,6 +42,8 @@ has definitionally the same `normTerm` as `GTheory.ofACSpec A`.
 
 The proofs about these definitions are in `RTheorySound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

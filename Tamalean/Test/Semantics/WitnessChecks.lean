@@ -1,4 +1,7 @@
-import Tamalean.Examples.Minimal.ExampleTraces
+module
+
+public import Tamalean.Examples.Minimal.ExampleTraces
+meta import Tamalean.Examples.Minimal.ExampleTraces
 
 /-!
 # Witness traces: the evaluator and the tactic, on the happy path
@@ -14,25 +17,27 @@ and its messages on witnesses that fail.
 tests, on normalized labels, are in `Tamalean/Examples/DH/Modulo.lean`.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Semantics.WitnessChecks
 
 open Tamalean.Core Tamalean.Core.TraceEval Tamalean.Core.Witness Tamalean.Examples.Minimal.MinimalPSK
   Tamalean.Examples.Minimal.ExampleTraces.HappyPath
 
 /-- The labels of the happy path. -/
-private abbrev L : Labels protocolSig := labelsD registry happyRun
+abbrev L : Labels protocolSig := labelsD registry happyRun
 
 /-- The evaluator on a closed formula. -/
-private abbrev ev (φ : TraceFormula protocolSig) : Option Bool :=
+abbrev ev (φ : TraceFormula protocolSig) : Option Bool :=
   evalG registry.theory L (φ.toNNF true) (TraceFormula.dummyTV protocolSig) TraceFormula.dummyIV
 
-private abbrev x : TermMetaId := ⟨0⟩
-private abbrev y : TermMetaId := ⟨1⟩
-private abbrev z : TermMetaId := ⟨2⟩
-private abbrev i : TimeMetaId := ⟨0⟩
-private abbrev j : TimeMetaId := ⟨1⟩
-private abbrev cA : protocolSig.GTermPattern := .const "A"
-private abbrev cB : protocolSig.GTermPattern := .const "B"
+abbrev x : TermMetaId := ⟨0⟩
+abbrev y : TermMetaId := ⟨1⟩
+abbrev z : TermMetaId := ⟨2⟩
+abbrev i : TimeMetaId := ⟨0⟩
+abbrev j : TimeMetaId := ⟨1⟩
+abbrev cA : protocolSig.GTermPattern := .const "A"
+abbrev cB : protocolSig.GTermPattern := .const "B"
 
 example : L.length = 17 := by decide +kernel
 
@@ -161,7 +166,7 @@ example : ev (.exM .msg x (.exM .msg y (.and (.mEq (.metaVar x) (.metaVar y))
 
 /-! ## The witness check -/
 
-private abbrev finish : TraceFormula protocolSig := .exT i (.action (.ProtoAction .Finish []) i)
+abbrev finish : TraceFormula protocolSig := .exT i (.action (.ProtoAction .Finish []) i)
 
 example : check registry finish happyRun = true := by decide +kernel
 

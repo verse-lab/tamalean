@@ -1,6 +1,8 @@
-import Tamalean.Engine.Search.Reachable
-import Tamalean.Core.Proof.Checker.SubstituteSound
-import Tamalean.Core.Proof.Checker.NormalizeSound
+module
+
+public import Tamalean.Engine.Search.Reachable
+public import Tamalean.Core.Proof.Checker.SubstituteSound
+public import Tamalean.Core.Proof.Checker.NormalizeSound
 
 /-!
 # Every case of a checked reduction is bounded by its supply
@@ -17,6 +19,8 @@ in `ReachedSound.lean`), which the contexts the checker reaches ask of their red
 One lemma per checker: almost every case is `next.case X ctx` for the context `ctx` and its
 supply `next` (`CasesOf`); the rewritings have their own bound lemmas.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

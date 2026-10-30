@@ -1,5 +1,7 @@
-import Tamalean.Core.Search.Invariant.GuardedUniversals
-import Tamalean.Core.Search.Invariant.EvalGuardSim
+module
+
+public import Tamalean.Core.Search.Invariant.GuardedUniversals
+public import Tamalean.Core.Search.Invariant.EvalGuardSim
 
 /-!
 # Every formula of a context the checker reaches is one the witness evaluator decides
@@ -26,6 +28,8 @@ neither a seed nor a source table's goal of the scope has one.  The invariant ta
 admits such statements (`adj`); the run takes it without them, which gives that no context the
 checker reaches from a seed of the scope has one (`Invariant.noAdjacency`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

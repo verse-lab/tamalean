@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Matching.Match
+module
+
+public import Tamalean.Engine.Proof.Matching.Match
 
 /-!
 # Matcher soundness
@@ -17,6 +19,8 @@ fact/action, the rule's premises become queries over the property's variables.
 Only this *soundness* direction is needed (a successful match is faithful);
 completeness of the matcher is not required for proof-soundness.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

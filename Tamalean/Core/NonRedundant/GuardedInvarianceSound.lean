@@ -1,5 +1,7 @@
-import Tamalean.Engine.NonRedundant.GuardedInvariance
-import Tamalean.Core.Normalized.FormulaInstSound
+module
+
+public import Tamalean.Engine.NonRedundant.GuardedInvariance
+public import Tamalean.Core.Normalized.FormulaInstSound
 
 /-!
 # Guarded formulas cannot see `KU` actions or silent steps: the proofs
@@ -16,6 +18,8 @@ by actions and equalities this is Tamarin's `remainingUnguarded` read semantical
 (`remainingUnguarded_sound`): an action marks a visible position, a time point bound further out
 is at one by the induction, and a time point equal to a visible one is visible.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

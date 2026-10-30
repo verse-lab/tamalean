@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Constraints.TimeGuard
-import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+module
+
+public import Tamalean.Engine.Proof.Constraints.TimeGuard
+public import Tamalean.Core.Proof.Constraints.AtomDistinctSound
 
 /-!
 # The ordering of time points, read off a context: the proofs
@@ -9,6 +11,8 @@ context's ordering refutes (`refutedIn`).  The closers on time points of `TimeGu
 search's judgement, and no proof reads them: a leaf they close is closed in Lean's context, where
 `omega` decides its time points.  The code is in `TimeGuard.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

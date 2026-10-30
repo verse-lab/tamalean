@@ -1,5 +1,9 @@
-import Tamalean.Test.Search.LeafMoves
-import Tamalean.Engine.Search.SearchGoals
+module
+
+public import Tamalean.Test.Search.LeafMoves
+public import Tamalean.Engine.Search.SearchGoals
+meta import Tamalean.Test.Search.LeafMoves
+meta import Tamalean.Engine.Search.SearchGoals
 
 /-!
 # The untrusted readers read a node through the context's expansion
@@ -26,13 +30,15 @@ consumes `St(x)` and logs `Used(x)`):
 What the checker accepts on such a context is tested in `Tamalean/Test/Checker/NodeReaders.lean`.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Search.NodeReaders
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Search Tamalean.Core.Witness Tamalean.Core.Refutation.Graph
 open Tamalean.Test.Search.LeafMoves.Twice
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 private def st (n : Nat) : GFactPattern S := .ProtoFact .St [mv n]
 

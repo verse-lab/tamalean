@@ -1,8 +1,10 @@
-import Tamalean.Engine.Proof.Checker.RedundancyChecker
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-import Tamalean.Core.Proof.Sources.GraphSourcesSound
-import Tamalean.Core.NonRedundant.TraceSurgery
-import Tamalean.Core.Theory.UnionNormalForm
+module
+
+public import Tamalean.Engine.Proof.Checker.RedundancyChecker
+public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Core.Proof.Sources.GraphSourcesSound
+public import Tamalean.Core.NonRedundant.TraceSurgery
+public import Tamalean.Core.Theory.UnionNormalForm
 
 /-!
 # The plan checker over non-redundant traces: the proofs
@@ -41,6 +43,8 @@ reduction is `checkReductionFromR`'s, which reads no graph source
 (`checkReductionFromR_withGraphSources`), and its theorems apply
 (`checkReductionFromG_caseExtends`, `checkReductionFromG_sound`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

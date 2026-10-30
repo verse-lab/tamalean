@@ -1,6 +1,8 @@
-import Tamalean.Engine.Syntax.Attacker
-import Tamalean.Engine.Normalized.Linearity
-import Tamalean.Engine.Normalized.Registry
+module
+
+public import Tamalean.Engine.Syntax.Attacker
+public import Tamalean.Engine.Normalized.Linearity
+public import Tamalean.Engine.Normalized.Registry
 
 /-!
 # Freshness: the registry checks
@@ -13,6 +15,8 @@ decides the property (`frFromFresh_of_B`) is proved here, since the registry's e
 (`RegistryEvidence.ofChecks`); the other proofs about these definitions are in
 `FreshnessSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

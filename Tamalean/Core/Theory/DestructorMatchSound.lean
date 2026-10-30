@@ -1,4 +1,6 @@
-import Tamalean.Engine.Theory.DestructorMatch
+module
+
+public import Tamalean.Engine.Theory.DestructorMatch
 
 /-!
 # Matching a constructor pattern against a ground term: the proofs
@@ -6,6 +8,8 @@ import Tamalean.Engine.Theory.DestructorMatch
 The soundness and completeness of destructor matching.  The code they are about is in
 `DestructorMatch.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

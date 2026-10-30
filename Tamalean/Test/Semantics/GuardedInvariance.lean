@@ -1,7 +1,13 @@
-import Tamalean.Examples.Minimal.MinimalPSK
-import Tamalean.Core.Normalized.TraceReplay
-import Tamalean.Core.NonRedundant.GuardedInvarianceSound
-import Tamalean.Core
+module
+
+public import Tamalean.Examples.Minimal.MinimalPSK
+public import Tamalean.Core.Normalized.TraceReplay
+public import Tamalean.Core.NonRedundant.GuardedInvarianceSound
+public import Tamalean.Core
+meta import Tamalean.Examples.Minimal.MinimalPSK
+meta import Tamalean.Core.Normalized.TraceReplay
+meta import Tamalean.Core.NonRedundant.GuardedInvarianceSound
+meta import Tamalean.Core
 
 /-!
 # Guarded formulas cannot see `KU` actions or silent steps: examples
@@ -21,11 +27,13 @@ formula that fails it tells apart two traces with the same `kuFreeLabels`.
 The lemma needs no valid trace, and these traces are not: they are lists of MinimalPSK's steps.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Semantics.GuardedInvariance
 
 open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 
 private def A : Term := .const "A"
 private def B : Term := .const "B"

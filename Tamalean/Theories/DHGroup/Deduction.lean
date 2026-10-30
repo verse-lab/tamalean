@@ -1,5 +1,7 @@
-import Tamalean.Theories.DHGroup.FactorInvariant
-import Tamalean.Core.Proof.Checker.RedundancyDeduction
+module
+
+public import Tamalean.Theories.DHGroup.FactorInvariant
+public import Tamalean.Core.Proof.Checker.RedundancyDeduction
 
 /-!
 # Normal deduction under Diffie–Hellman: the tests, and the normal forms they read
@@ -30,6 +32,8 @@ numerator (`inv_numerator_nil`); what a normal application at each symbol is
 (`normal_mult`, `normal_inv`, `normal_exp`), and that it lies on the theory's layer
 (`onLayer_of_normalApp`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup
 

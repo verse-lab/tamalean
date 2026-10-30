@@ -1,5 +1,9 @@
-import Tamalean.Examples.DH.ExposureLaw
-import Tamalean.Examples.DH.SourcesGroup
+module
+
+public import Tamalean.Examples.DH.ExposureLaw
+public import Tamalean.Examples.DH.SourcesGroup
+meta import Tamalean.Examples.DH.ExposureLaw
+meta import Tamalean.Examples.DH.SourcesGroup
 
 /-!
 # The signature source: this model's counterpart of Tamarin's `types [sources]`
@@ -36,6 +40,8 @@ The source is a graph source of `KU(sign(m, k))` (`KeyedOrigin.graphSource`, whi
 `c_sign`.  A `KD` of a signature falls to the other sources: no plan of the five security lemmas
 (`Certified.lean`) asks for one.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Examples.DH.SignatureCheck
 

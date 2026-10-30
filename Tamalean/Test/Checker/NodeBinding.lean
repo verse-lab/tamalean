@@ -1,8 +1,15 @@
-import Tamalean.Examples.Minimal.MinimalPSK
-import Tamalean.Core
-import Tamalean.Engine.Search.RefutationSearch
-import Tamalean.Examples.Minimal.Pattern
-import Tamalean.Examples.DH.Model
+module
+
+public import Tamalean.Examples.Minimal.MinimalPSK
+public import Tamalean.Core
+public import Tamalean.Engine.Search.RefutationSearch
+public import Tamalean.Examples.Minimal.Pattern
+public import Tamalean.Examples.DH.Model
+meta import Tamalean.Examples.Minimal.MinimalPSK
+meta import Tamalean.Core
+meta import Tamalean.Engine.Search.RefutationSearch
+meta import Tamalean.Examples.Minimal.Pattern
+meta import Tamalean.Examples.DH.Model
 
 /-!
 # Unifying a new node with its goal
@@ -38,13 +45,15 @@ which are evaluated:
 * the axioms of the soundness theorems.
 -/
 
+@[expose] public section
+
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Pattern
 
 namespace Tamalean.Test.Checker.NodeBinding
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 
 /-- The free theory: its normalizer is the identity, and it is argument-wise at every symbol. -/
 private def free : GTheory S := GTheory.free S
@@ -179,7 +188,7 @@ example : ∀ T ∈ [free, nowhere, psk],
 section DiffieHellman
 open Tamalean.Examples.DH
 
-private abbrev G := DH.protocolSig
+abbrev G := DH.protocolSig
 private def gv (n : Nat) : G.GTermPattern := .metaVar ⟨n⟩
 private def expP (b e : G.GTermPattern) : G.GTermPattern := .func .exp [b, e]
 private def g : G.GTermPattern := .const "g"

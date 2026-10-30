@@ -1,4 +1,7 @@
-import Tamalean.Examples.DH.Properties
+module
+
+public import Tamalean.Examples.DH.Properties
+meta import Tamalean.Examples.DH.Properties
 
 /-!
 # The DH model: the two roles' keys, raw and modulo DH
@@ -7,13 +10,15 @@ Alice's and Bob's spellings of the shared key differ as syntax and agree modulo 
 hand-written terms and on the observations of the generated rules.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Theories.DHGroupKeys
 
 open Tamalean.Core Tamalean.Examples.DH.DH
 
 /-! ## Raw syntax, and equality modulo DH -/
 
-private def gT : protocolSig.GTerm := .const "g"
+def gT : protocolSig.GTerm := .const "g"
 
 /-- The initiator's key after an honest run: `Y^x` with `Y = "g"^y`. -/
 def aliceKey (x y : protocolSig.GTerm) : protocolSig.GTerm :=
@@ -46,27 +51,27 @@ example :
 Not an assertion about two hand-written terms: the honest run is instantiated on
 the rules the frontend produced, and the two actions it emits are computed. -/
 
-private def agentA : protocolSig.GTerm := .const "A"
-private def agentB : protocolSig.GTerm := .const "B"
+def agentA : protocolSig.GTerm := .const "A"
+def agentB : protocolSig.GTerm := .const "B"
 /-- Alice's exponent `~x`. -/
-private def xT : protocolSig.GTerm := .fresh 0
+def xT : protocolSig.GTerm := .fresh 0
 /-- Bob's exponent `~y`. -/
-private def yT : protocolSig.GTerm := .fresh 1
-private def gPow (e : protocolSig.GTerm) : protocolSig.GTerm := .func .exp [gT, e]
+def yT : protocolSig.GTerm := .fresh 1
+def gPow (e : protocolSig.GTerm) : protocolSig.GTerm := .func .exp [gT, e]
 
 /-- `Alice_recvAndSend` in the honest run: `ridA ?0, A ?1, B ?2, skA ?3, skB ?4,
 x ?5, Y ?6`, with the responder's honest `Y = "g"^~y`. -/
-private def aliceVal : protocolSig.TermValuation := fun id =>
+def aliceVal : protocolSig.TermValuation := fun id =>
   ([.fresh 2, agentA, agentB, .fresh 3, .fresh 4, xT, gPow yT] :
     List protocolSig.GTerm).getD id.val (.const "undef")
 
 /-- `Bob_recvAndSend` in the same run: `ridB ?0, B ?1, A ?2, skB ?3, skA ?4,
 y ?5, X ?6`, with the initiator's honest `X = "g"^~x`. -/
-private def bobVal : protocolSig.TermValuation := fun id =>
+def bobVal : protocolSig.TermValuation := fun id =>
   ([.fresh 5, agentB, agentA, .fresh 4, .fresh 3, yT, gPow xT] :
     List protocolSig.GTerm).getD id.val (.const "undef")
 
-private def dfltAct : GActionPattern protocolSig := .ProtoAction .Commit []
+def dfltAct : GActionPattern protocolSig := .ProtoAction .Commit []
 
 -- the action positions the two theorems below select
 example : Alice_recvAndSendRule.actions.length = 4 := rfl

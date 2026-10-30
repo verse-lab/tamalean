@@ -1,9 +1,13 @@
-import Tamalean.Engine.Search.RefutationGraph
-import Tamalean.Engine.Tactics.RefutationInteractive
-import ProofWidgets.Component.HtmlDisplay
-import ProofWidgets.Component.OfRpcMethod
-import ProofWidgets.Component.MakeEditLink
-import ProofWidgets.Component.Panel.Basic
+module
+
+public import Tamalean.Engine.Search.RefutationGraph
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import ProofWidgets.Component.HtmlDisplay
+public import ProofWidgets.Component.OfRpcMethod
+public import ProofWidgets.Component.MakeEditLink
+public import ProofWidgets.Component.Panel.Basic
+public meta import Tamalean.Engine.Search.RefutationGraph
+public meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # A Tamarin-style view of the refutation state
@@ -42,6 +46,8 @@ evaluated through the same compiled `evalExpr` bridge as `certify`'s outcome
 messages.  The graph model, its text rendering and the rendering of a move as its
 tactic are `RefutationGraph`'s, which the search's dead-end reports use too.
 -/
+
+public meta section
 
 namespace Tamalean.Core.Refutation.Interactive.Visualize
 

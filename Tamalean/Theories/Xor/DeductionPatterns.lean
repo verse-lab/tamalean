@@ -1,4 +1,6 @@
-import Tamalean.Theories.Xor.DeductionClosure
+module
+
+public import Tamalean.Theories.Xor.DeductionClosure
 
 /-!
 # Normal deduction under xor: the tests on patterns
@@ -28,6 +30,8 @@ pattern's summands at the root (`psummands`), and of each summand its kind (`Ato
 application of a constructor the carrier normalizes argument-wise, a literal name or constant,
 or a term the context sorts as a fresh name or a public constant.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.Xor
 

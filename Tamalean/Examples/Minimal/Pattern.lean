@@ -1,5 +1,9 @@
-import Tamalean.Engine.Syntax.Pattern
-import Tamalean.Examples.Minimal.MinimalPSK
+module
+
+public import Tamalean.Engine.Syntax.Pattern
+public import Tamalean.Examples.Minimal.MinimalPSK
+meta import Tamalean.Engine.Syntax.Pattern
+meta import Tamalean.Examples.Minimal.MinimalPSK
 
 /-!
 # MinimalPSK: pattern helpers
@@ -8,6 +12,8 @@ Term patterns over the MinimalPSK signature, and the helpers the tests build the
 plans and contexts.  The smoke tests of the pattern layer are in
 `Tamalean/Test/Semantics/Patterns.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Examples.Minimal.Pattern
 

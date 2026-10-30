@@ -1,4 +1,6 @@
-import Tamalean.Engine.Syntax.Names
+module
+
+public import Tamalean.Engine.Syntax.Names
 
 /-!
 # Tests on the shape of patterns
@@ -22,6 +24,8 @@ The first two tests are the core definitions `GTermPattern.constructorOnly` and
 semantics, the rules' validity and the frontend read; the bridges below say so
 (`GTermPattern.passes_noDestructor`, `GTermPattern.passes_wellFormed`, …).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

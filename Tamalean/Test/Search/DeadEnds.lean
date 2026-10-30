@@ -1,8 +1,15 @@
-import Tamalean.Test.Attacker.XorGap
-import Tamalean.Theories.DHGroup
-import Tamalean.Examples.Minimal.Properties
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Engine.Tactics.RefutationVisualize
+module
+
+public import Tamalean.Test.Attacker.XorGap
+public import Tamalean.Theories.DHGroup
+public import Tamalean.Examples.Minimal.Properties
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Engine.Tactics.RefutationVisualize
+meta import Tamalean.Test.Attacker.XorGap
+meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Engine.Tactics.RefutationVisualize
 
 /-!
 # Dead ends: what a failed search says
@@ -84,6 +91,8 @@ certificate for the steps of its leaf; the leaf of the last test has no step, an
 does not prove, `refute` leaves the subtree open.  The leaves the search is stuck at for a gap it is known
 to have, and the check on every open leaf of these searches, are in `SolvedCheck.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Search.DeadEnds
 

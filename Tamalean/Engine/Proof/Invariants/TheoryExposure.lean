@@ -1,5 +1,7 @@
-import Tamalean.Engine.Theory.LayerAtoms
-import Tamalean.Engine.Proof.Invariants.InvariantCover
+module
+
+public import Tamalean.Engine.Theory.LayerAtoms
+public import Tamalean.Engine.Proof.Invariants.InvariantCover
 
 /-!
 # The open table of a theory with destructors
@@ -9,6 +11,8 @@ destructor rule's way to its result (`DestructorRules.openPositions`), the table
 exposure table against by `decide`.  The proofs about these definitions are in
 `TheoryExposureSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Exposure
 

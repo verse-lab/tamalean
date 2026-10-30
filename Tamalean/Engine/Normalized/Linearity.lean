@@ -1,4 +1,6 @@
-import Tamalean.Engine.Normalized.Registry
+module
+
+public import Tamalean.Engine.Normalized.Registry
 
 /-!
 # Linear facts
@@ -6,6 +8,8 @@ import Tamalean.Engine.Normalized.Registry
 `GFactPattern.isLinear`: a fact pattern whose head is a linear fact, decided structurally.  The
 proofs about these definitions are in `LinearitySound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

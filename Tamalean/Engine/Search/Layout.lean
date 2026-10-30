@@ -1,5 +1,7 @@
-import Tamalean.Engine.Syntax.Evaluated
-import Tamalean.Engine.Search.Goals
+module
+
+public import Tamalean.Engine.Syntax.Evaluated
+public import Tamalean.Engine.Search.Goals
 
 /-!
 # The trace of a leaf, read off its constraint graph
@@ -38,6 +40,8 @@ check's last condition (`SolvedCheck.lean`) and by the witness check.
   the `Fr` of a name generated in front, by the first earlier conclusion of its fact.  Untrusted
   data: `Witness.realizesB` decides it.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

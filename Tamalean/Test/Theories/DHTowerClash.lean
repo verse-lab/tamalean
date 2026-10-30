@@ -1,4 +1,7 @@
-import Tamalean.Examples.DH.Model
+module
+
+public import Tamalean.Examples.DH.Model
+meta import Tamalean.Examples.DH.Model
 
 /-!
 # Diffie–Hellman: a tower of exponentiations over a name is apart from other heads
@@ -25,13 +28,15 @@ What is checked here:
 * the axioms of the soundness theorems.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Theories.DHTowerClash
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.DH
 
-private abbrev G := DH.protocolSig
-private abbrev P := G.GTermPattern
-private abbrev T := DH.registry.theory
+abbrev G := DH.protocolSig
+abbrev P := G.GTermPattern
+abbrev T := DH.registry.theory
 
 private def mv (n : Nat) : P := .metaVar ⟨n⟩
 private def g : P := .const "g"

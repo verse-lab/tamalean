@@ -1,9 +1,11 @@
-import Tamalean.Core.Search.ProvenanceMoves
-import Tamalean.Core.Search.ProgressMoves
-import Tamalean.Core.Search.UnifiedFacts
-import Tamalean.Core.Search.RealizationSound
-import Tamalean.Core.Search.LayoutSound
-import Tamalean.Core.Search.Invariants
+module
+
+public import Tamalean.Core.Search.ProvenanceMoves
+public import Tamalean.Core.Search.ProgressMoves
+public import Tamalean.Core.Search.UnifiedFacts
+public import Tamalean.Core.Search.RealizationSound
+public import Tamalean.Core.Search.LayoutSound
+public import Tamalean.Core.Search.Invariants
 
 /-!
 # A `KD` of a message variable at a leaf where the moves that record its way are done
@@ -41,6 +43,8 @@ the earlier logging, a cycle; any other step that reads the `KD` of a variable l
 (`Invariant.followed`), into a later step with the `KD` of `x` in its state, or as a chain that
 starts at a node that concludes `KD x`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search.VariableWalk
 

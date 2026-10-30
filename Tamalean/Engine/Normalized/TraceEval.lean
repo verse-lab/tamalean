@@ -1,5 +1,7 @@
-import Tamalean.Engine.Normalized.Registry
-import Tamalean.Engine.Syntax.Formula
+module
+
+public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Syntax.Formula
 
 /-!
 # Evaluating a formula on a concrete trace
@@ -32,6 +34,8 @@ guarded variable, and then the equality admits its values at each value that var
 admit (`guardsUnder`).  So a chain of equalities that ends at an action, or at a variable bound
 further out, guards a variable, in either orientation and in any order of the quantifiers.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.TraceEval
 

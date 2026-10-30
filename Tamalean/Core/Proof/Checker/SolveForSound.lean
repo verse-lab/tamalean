@@ -1,7 +1,9 @@
-import Tamalean.Engine.Proof.Checker.SolveFor
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
-import Tamalean.Core.Proof.Constraints.Extending
-import Tamalean.Core.Theory.GroupsSound
+module
+
+public import Tamalean.Engine.Proof.Checker.SolveFor
+public import Tamalean.Core.Proof.Constraints.IrreducibleSound
+public import Tamalean.Core.Proof.Constraints.Extending
+public import Tamalean.Core.Theory.GroupsSound
 
 /-!
 # Solving an equation in a group for a metavariable: the proofs
@@ -26,6 +28,8 @@ takes its new metavariables from the supply, above `?9`, and not from the case's
 
 The code they are about is in `SolveFor.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

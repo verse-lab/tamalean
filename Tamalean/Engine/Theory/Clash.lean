@@ -1,4 +1,6 @@
-import Tamalean.Engine.Syntax.Pattern
+module
+
+public import Tamalean.Engine.Syntax.Pattern
 
 /-!
 # Sound refutation: when two patterns can never coincide
@@ -16,6 +18,8 @@ case-splitting over the whole registry.
 
 The proofs about these definitions are in `ClashSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

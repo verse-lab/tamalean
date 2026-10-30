@@ -1,6 +1,8 @@
-import Tamalean.Engine.Proof.Sources.AtomicSources
-import Tamalean.Engine.Proof.Sources.GraphSourceCases
-import Tamalean.Engine.Proof.Constraints.OpenEquality
+module
+
+public import Tamalean.Engine.Proof.Sources.AtomicSources
+public import Tamalean.Engine.Proof.Sources.GraphSourceCases
+public import Tamalean.Engine.Proof.Constraints.OpenEquality
 
 /-!
 # Where an honest fresh name can reach the attacker
@@ -74,6 +76,8 @@ steps it leaves out are those `collapseStep` keeps.
 The proofs about these definitions are in `ExposureCoverSound.lean`, and those about the graph
 source in `ExposureGraphSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Exposure
 

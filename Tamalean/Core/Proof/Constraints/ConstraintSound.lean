@@ -1,6 +1,8 @@
-import Tamalean.Engine.Proof.Constraints.Constraint
-import Tamalean.Core.Normalized.ConstraintLanguageSound
-import Tamalean.Core.Proof.Matching.UnifySound
+module
+
+public import Tamalean.Engine.Proof.Constraints.Constraint
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
+public import Tamalean.Core.Proof.Matching.UnifySound
 
 /-!
 # The ceilings of a refutation context, and the supply of new names: the proofs
@@ -15,6 +17,8 @@ reduction then takes the new names it would take from the context's ceilings.
 
 The code they are about is in `Constraint.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

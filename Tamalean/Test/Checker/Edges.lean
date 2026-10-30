@@ -1,5 +1,9 @@
-import Tamalean.Core
-import Tamalean.Test.Search.LeafMoves
+module
+
+public import Tamalean.Core
+public import Tamalean.Test.Search.LeafMoves
+meta import Tamalean.Core
+meta import Tamalean.Test.Search.LeafMoves
 
 /-!
 # Edges
@@ -23,12 +27,14 @@ An edge (`Constraint.edge s k t l`) says that conclusion `k` of the step at `#s`
 * the axioms.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Checker.Edges
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker Tamalean.Core.Witness
 open Tamalean.Test.Search.LeafMoves.Twice
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
 /-- `Use` consuming `St(?0)`, and one consuming `St(?1)`. -/

@@ -1,5 +1,7 @@
-import Tamalean.Core.Normalized.Providers
-import Tamalean.Core.Normalized.WitnessSound
+module
+
+public import Tamalean.Core.Normalized.Providers
+public import Tamalean.Core.Normalized.WitnessSound
 
 /-!
 # A witness with a provider assignment replays
@@ -17,6 +19,8 @@ in a state that has its linear premises, since its linear premises and those of 
 it are, one to one, conclusions of the steps before it (`count_premises_le`); and a persistent
 premise is a conclusion of an earlier step, which the state keeps.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Witness
 

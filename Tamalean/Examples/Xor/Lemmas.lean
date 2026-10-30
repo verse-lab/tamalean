@@ -1,6 +1,11 @@
-import Tamalean.Examples.Xor.Traces
-import Tamalean.Examples.Xor.Secrecy
-import Tamalean.Examples.Xor.AgreementTag
+module
+
+public import Tamalean.Examples.Xor.Traces
+public import Tamalean.Examples.Xor.Secrecy
+public import Tamalean.Examples.Xor.AgreementTag
+meta import Tamalean.Examples.Xor.Traces
+meta import Tamalean.Examples.Xor.Secrecy
+meta import Tamalean.Examples.Xor.AgreementTag
 
 /-!
 # The four lemmas of `LAK06.spthy`, settled as Tamarin settles them
@@ -42,6 +47,8 @@ layer-atom law as construction at `xor` (`Tamalean.Theories.Xor.theory_head_clos
 
 Every theorem below has axioms `[propext, Classical.choice, Quot.sound]`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Examples.Xor.Lemmas
 

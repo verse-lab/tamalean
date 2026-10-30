@@ -1,7 +1,13 @@
-import Tamalean.Examples.Xor.Carrier
-import Tamalean.Theories.Xor.Exposure
-import Tamalean.Theories.Xor.Extraction
-import Tamalean.Core.Proof.Invariants.ExposureGraphSound
+module
+
+public import Tamalean.Examples.Xor.Carrier
+public import Tamalean.Theories.Xor.Exposure
+public import Tamalean.Theories.Xor.Extraction
+public import Tamalean.Core.Proof.Invariants.ExposureGraphSound
+meta import Tamalean.Examples.Xor.Carrier
+meta import Tamalean.Theories.Xor.Exposure
+meta import Tamalean.Theories.Xor.Extraction
+meta import Tamalean.Core.Proof.Invariants.ExposureGraphSound
 
 /-!
 # LAK06's carrier, for the generic exposure analysis
@@ -24,6 +30,8 @@ source has the cases extracted from the outputs of the step that generated the n
 the attacker gets the name out of the output.  The
 reader's challenge is its own output, and the tag's nonce is projected out of the tag's reply.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Examples.Xor.LAK06.ExposureLaw
 

@@ -1,6 +1,11 @@
-import Tamalean.Examples.Xor.ExposureLaw
-import Tamalean.Examples.Xor.Properties
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Examples.Xor.ExposureLaw
+public import Tamalean.Examples.Xor.Properties
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Examples.Xor.ExposureLaw
+meta import Tamalean.Examples.Xor.Properties
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # LAK06: reusing a lemma modulo xor
@@ -31,6 +36,8 @@ in the kernel, on hand-built contexts: nilpotence under pairs, the unit, and a g
 structure whose variable takes the rest of an xor by AC matching.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Reuse.LemmasXor
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.Xor Tamalean.Examples.Xor.LAK06
@@ -58,7 +65,7 @@ section Matching
 
 open Tamalean.Core.Refutation.Search
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 private def cst (s : String) : S.GTermPattern := .const s
 private def xr (a b : S.GTermPattern) : S.GTermPattern := .func Fun.xor [a, b]

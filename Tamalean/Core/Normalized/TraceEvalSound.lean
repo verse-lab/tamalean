@@ -1,5 +1,7 @@
-import Tamalean.Engine.Normalized.TraceEval
-import Tamalean.Core.Normalized.TraceFormula
+module
+
+public import Tamalean.Engine.Normalized.TraceEval
+public import Tamalean.Core.Normalized.TraceFormula
 
 /-!
 # Evaluating a formula on a concrete trace: soundness
@@ -21,6 +23,8 @@ variables bound between the quantifier and the subformula.  So a guard through a
 bound inside is complete: `y`'s own guards do not read the guarded variable, and admit `y`'s value
 whatever the quantifier gives it (`mem_cands_subst`, `admits_subst`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.TraceEval
 

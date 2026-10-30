@@ -1,10 +1,12 @@
-import Tamalean.Engine.Syntax.Evaluated
-import Tamalean.Engine.Search.Driver
-import Tamalean.Engine.Search.LeafHints
-import Tamalean.Engine.Search.RefutationGraph
-import Tamalean.Engine.Search.SolvedCheck
-import Tamalean.Engine.Search.Reachable
-import Tamalean.Engine.Proof.Checker.LemmaReuse
+module
+
+public import Tamalean.Engine.Syntax.Evaluated
+public import Tamalean.Engine.Search.Driver
+public import Tamalean.Engine.Search.LeafHints
+public import Tamalean.Engine.Search.RefutationGraph
+public import Tamalean.Engine.Search.SolvedCheck
+public import Tamalean.Engine.Search.Reachable
+public import Tamalean.Engine.Proof.Checker.LemmaReuse
 
 /-!
 # Why a search fails: the solved check, the goal table, and the dead ends
@@ -77,6 +79,8 @@ the search is stuck at, a missing source, a chain that waits at a variable, a mo
 last (`reportVerdicts`).  Everything here is untrusted and display only: it decides no move, so
 the search's choices, and the plans it emits, are what they were.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

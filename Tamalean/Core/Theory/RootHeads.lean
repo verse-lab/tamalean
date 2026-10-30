@@ -1,4 +1,6 @@
-import Tamalean.Core.Theory.GroundLayerSound
+module
+
+public import Tamalean.Core.Theory.GroundLayerSound
 
 /-!
 # Root heads: when normalization never brings an argument-wise head to the root
@@ -30,6 +32,8 @@ holds:
 Diffie-Hellman and xor fail it, as they should: `(<a, b>^x)^(x⁻¹) = <a, b>` and
 `(<a, b> ⊕ c) ⊕ c = <a, b>` bring a pair to the root of an exponentiation or a sum.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

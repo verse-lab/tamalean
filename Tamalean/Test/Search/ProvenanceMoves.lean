@@ -1,7 +1,13 @@
-import Tamalean.Core.Search.ProvenanceMoves
-import Tamalean.Core.Search.VariableWalk
-import Tamalean.Examples.Minimal.Properties
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core.Search.ProvenanceMoves
+public import Tamalean.Core.Search.VariableWalk
+public import Tamalean.Examples.Minimal.Properties
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core.Search.ProvenanceMoves
+meta import Tamalean.Core.Search.VariableWalk
+meta import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # The moves that record where a message variable comes from
@@ -30,6 +36,8 @@ leaf once the leaf records that way.  The search's last tier proposes the moves 
 * the axioms of the theorems that the search accepts the moves, and that a leaf where they are
   done has a cycle of orderings (`VariableWalk.cyclicOrder_of_kdOfVariable`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Search.ProvenanceMoves
 
@@ -86,8 +94,8 @@ namespace Stored
 
 open StoreEcho
 
-private abbrev S := protocolSig
-private abbrev D : CriteriaData S :=
+abbrev S := protocolSig
+abbrev D : CriteriaData S :=
   (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
@@ -154,8 +162,8 @@ namespace Paired
 
 open PairEcho
 
-private abbrev S := protocolSig
-private abbrev D : CriteriaData S :=
+abbrev S := protocolSig
+abbrev D : CriteriaData S :=
   (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
@@ -207,11 +215,11 @@ def stuckKD {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
       | _ => false).length
 
 open Lean Meta in
-private unsafe def evalNatImpl (e : Expr) : MetaM Nat := evalExpr Nat (mkConst ``Nat) e
+private meta unsafe def evalNatImpl (e : Expr) : MetaM Nat := evalExpr Nat (mkConst ``Nat) e
 
 open Lean Meta in
 @[implemented_by evalNatImpl]
-private def evalNat (_e : Expr) : MetaM Nat := return 0
+private meta def evalNat (_e : Expr) : MetaM Nat := return 0
 
 open Lean Meta Elab Tactic in
 /-- `stuck_kd_leaves fuel` reports, as an error, how many leaves of the search with `fuel`, with

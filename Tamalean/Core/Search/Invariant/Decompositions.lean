@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.Invariant.Pieces
+module
+
+public import Tamalean.Core.Search.Invariant.Pieces
 
 /-!
 # Every case of a reduction, as pieces
@@ -14,6 +16,8 @@ every piece and both rewrites keep is then kept by every reduction the checker a
 
 The decompositions unfold each checker once; no invariant unfolds one.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

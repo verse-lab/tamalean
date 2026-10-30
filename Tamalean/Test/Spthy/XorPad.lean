@@ -1,7 +1,13 @@
-import Tamalean.Core
-import Tamalean.Theories.Xor
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Test.Tactics.GrindLeaves
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.Xor
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Test.Tactics.GrindLeaves
+meta import Tamalean.Core
+meta import Tamalean.Theories.Xor
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Test.Tactics.GrindLeaves
 
 /-!
 # Equations between sums, solved modulo xor
@@ -19,6 +25,8 @@ exists-trace one by a trace the search builds.  For `Digest`, `h(?z) = ~m' ⊕ ~
 once the pad is a name: the search chases the pad first, the leaf is closed as it stands, and
 the summands' multiplicities of xor's lemma set refute it in Lean's context.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Spthy
 

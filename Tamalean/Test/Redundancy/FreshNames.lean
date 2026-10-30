@@ -1,5 +1,275 @@
-import Tamalean.Test.Redundancy.Pairing
-import Tamalean.Test.Frontend.GroundEquations
+module
+
+public import Tamalean.Test.Redundancy.Pairing
+public import Tamalean.Test.Frontend.GroundEquations
+meta import Tamalean.Test.Redundancy.Pairing
+meta import Tamalean.Test.Frontend.GroundEquations
+import all Tamalean.Core
+import all Tamalean.Core.EngineNames
+import all Tamalean.Core.FullAttacker.Bridge
+import all Tamalean.Core.FullAttacker.Inclusion
+import all Tamalean.Core.FullAttacker.Instance
+import all Tamalean.Core.FullAttacker.Origin
+import all Tamalean.Core.FullAttacker.Registry
+import all Tamalean.Core.FullAttacker.RenamingInvarianceSound
+import all Tamalean.Core.FullAttacker.Requirements
+import all Tamalean.Core.FullAttacker.Simulation
+import all Tamalean.Core.FullAttacker.Swap
+import all Tamalean.Core.FullAttacker.Union
+import all Tamalean.Core.ModuloE.EquationsSound
+import all Tamalean.Core.ModuloE.QuotientSemantics
+import all Tamalean.Core.NonRedundant.DeconstructionFirst
+import all Tamalean.Core.NonRedundant.GuardedInvarianceSound
+import all Tamalean.Core.NonRedundant.Known
+import all Tamalean.Core.NonRedundant.Merges
+import all Tamalean.Core.NonRedundant.Redundancy
+import all Tamalean.Core.NonRedundant.TraceSurgery
+import all Tamalean.Core.Normalized.ConstraintEvalSound
+import all Tamalean.Core.Normalized.ConstraintLanguageSound
+import all Tamalean.Core.Normalized.Constructible
+import all Tamalean.Core.Normalized.ConstructorLaws
+import all Tamalean.Core.Normalized.DeconChain
+import all Tamalean.Core.Normalized.DestructorFreeSound
+import all Tamalean.Core.Normalized.FormulaInstSound
+import all Tamalean.Core.Normalized.FreshnessSound
+import all Tamalean.Core.Normalized.GroundConservativeSound
+import all Tamalean.Core.Normalized.LinearitySound
+import all Tamalean.Core.Normalized.ModuloTheorySound
+import all Tamalean.Core.Normalized.NodeSound
+import all Tamalean.Core.Normalized.Origination
+import all Tamalean.Core.Normalized.Providers
+import all Tamalean.Core.Normalized.ProvidersReplay
+import all Tamalean.Core.Normalized.QuotientTransfer
+import all Tamalean.Core.Normalized.RegistrySound
+import all Tamalean.Core.Normalized.Semantics
+import all Tamalean.Core.Normalized.StandardRegistrySound
+import all Tamalean.Core.Normalized.TraceEvalDecided
+import all Tamalean.Core.Normalized.TraceEvalSound
+import all Tamalean.Core.Normalized.TraceFormula
+import all Tamalean.Core.Normalized.TraceReplay
+import all Tamalean.Core.Normalized.UnionDeconstruction
+import all Tamalean.Core.Normalized.WellFormed
+import all Tamalean.Core.Normalized.WitnessSound
+import all Tamalean.Core.Proof.Checker.DefVariantsSound
+import all Tamalean.Core.Proof.Checker.EdgesSound
+import all Tamalean.Core.Proof.Checker.ExploitSound
+import all Tamalean.Core.Proof.Checker.InstantiateSound
+import all Tamalean.Core.Proof.Checker.KdChainsSound
+import all Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
+import all Tamalean.Core.Proof.Checker.LemmaReuseSound
+import all Tamalean.Core.Proof.Checker.NodeBindingSound
+import all Tamalean.Core.Proof.Checker.NodeEqSound
+import all Tamalean.Core.Proof.Checker.NormalizeSound
+import all Tamalean.Core.Proof.Checker.RedundancyBuiltin
+import all Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+import all Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
+import all Tamalean.Core.Proof.Checker.RedundancyDeduction
+import all Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
+import all Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
+import all Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
+import all Tamalean.Core.Proof.Checker.RedundancyFreshSound
+import all Tamalean.Core.Proof.Checker.RedundancyNormal
+import all Tamalean.Core.Proof.Checker.RedundancyPairingSound
+import all Tamalean.Core.Proof.Checker.RedundancyPatternsSound
+import all Tamalean.Core.Proof.Checker.RedundancyUnion
+import all Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import all Tamalean.Core.Proof.Checker.RenameSound
+import all Tamalean.Core.Proof.Checker.SolveForSound
+import all Tamalean.Core.Proof.Checker.SubstituteSound
+import all Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import all Tamalean.Core.Proof.Constraints.AtomPartitionSound
+import all Tamalean.Core.Proof.Constraints.ClashCloserSound
+import all Tamalean.Core.Proof.Constraints.ConstraintSound
+import all Tamalean.Core.Proof.Constraints.ExpandSound
+import all Tamalean.Core.Proof.Constraints.Extending
+import all Tamalean.Core.Proof.Constraints.FreshTwiceSound
+import all Tamalean.Core.Proof.Constraints.HeadsSound
+import all Tamalean.Core.Proof.Constraints.IrreducibleSound
+import all Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import all Tamalean.Core.Proof.Constraints.SlotClassesSound
+import all Tamalean.Core.Proof.Constraints.SortedClashSound
+import all Tamalean.Core.Proof.Constraints.TimeGuardSound
+import all Tamalean.Core.Proof.Invariants.ACLayerAtoms
+import all Tamalean.Core.Proof.Invariants.ExposureCoverSound
+import all Tamalean.Core.Proof.Invariants.ExposureGraphSound
+import all Tamalean.Core.Proof.Invariants.FreshOrigin
+import all Tamalean.Core.Proof.Invariants.InvariantCoverSound
+import all Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
+import all Tamalean.Core.Proof.Invariants.KeyedOriginSound
+import all Tamalean.Core.Proof.Invariants.KnowledgeAtom
+import all Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+import all Tamalean.Core.Proof.Invariants.TheoryExposureSound
+import all Tamalean.Core.Proof.Leaves.ACOp
+import all Tamalean.Core.Proof.Leaves.Attr
+import all Tamalean.Core.Proof.Leaves.Lemmas
+import all Tamalean.Core.Proof.Leaves.Realize
+import all Tamalean.Core.Proof.Leaves.Theory
+import all Tamalean.Core.Proof.Matching.CertCheckSound
+import all Tamalean.Core.Proof.Matching.Determinacy
+import all Tamalean.Core.Proof.Matching.MatchDom
+import all Tamalean.Core.Proof.Matching.UnifySound
+import all Tamalean.Core.Proof.Matching.ValuationsBridge
+import all Tamalean.Core.Proof.Sources.AtomicSourcesSound
+import all Tamalean.Core.Proof.Sources.ConsumeBridgeSound
+import all Tamalean.Core.Proof.Sources.Deduction
+import all Tamalean.Core.Proof.Sources.FreshSafeOnConstructorsSound
+import all Tamalean.Core.Proof.Sources.GraphSourceCasesSound
+import all Tamalean.Core.Proof.Sources.GraphSourceSplitSound
+import all Tamalean.Core.Proof.Sources.GraphSourcesSound
+import all Tamalean.Core.Proof.Sources.SourceCasesSound
+import all Tamalean.Core.Proof.Sources.TheorySources
+import all Tamalean.Core.Proof.Sources.TraceFacts
+import all Tamalean.Core.Proof.Uniqueness.Lineage
+import all Tamalean.Core.Proof.Uniqueness.LineageCheckSound
+import all Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
+import all Tamalean.Core.Search.AttackerMoves
+import all Tamalean.Core.Search.CaseSupply
+import all Tamalean.Core.Search.CertifyData
+import all Tamalean.Core.Search.Completeness
+import all Tamalean.Core.Search.CoveredSlots
+import all Tamalean.Core.Search.Driver
+import all Tamalean.Core.Search.EagerMoves
+import all Tamalean.Core.Search.EdgeMoves
+import all Tamalean.Core.Search.EquationMoves
+import all Tamalean.Core.Search.FormulaMoves
+import all Tamalean.Core.Search.FormulasHold
+import all Tamalean.Core.Search.FreshMoves
+import all Tamalean.Core.Search.GoalReader
+import all Tamalean.Core.Search.GraphProgress
+import all Tamalean.Core.Search.GuardedSeed
+import all Tamalean.Core.Search.GuardsMatch
+import all Tamalean.Core.Search.GuardsObserved
+import all Tamalean.Core.Search.Invariant.BindersOccur
+import all Tamalean.Core.Search.Invariant.ChainStarts
+import all Tamalean.Core.Search.Invariant.ChainsAtKD
+import all Tamalean.Core.Search.Invariant.DecidedFormulas
+import all Tamalean.Core.Search.Invariant.Decompositions
+import all Tamalean.Core.Search.Invariant.EvalGuardSim
+import all Tamalean.Core.Search.Invariant.Followed
+import all Tamalean.Core.Search.Invariant.GuardSim
+import all Tamalean.Core.Search.Invariant.GuardedUniversals
+import all Tamalean.Core.Search.Invariant.InstanceSim
+import all Tamalean.Core.Search.Invariant.KULogged
+import all Tamalean.Core.Search.Invariant.NoNormalForm
+import all Tamalean.Core.Search.Invariant.NodesOfRegistry
+import all Tamalean.Core.Search.Invariant.Pieces
+import all Tamalean.Core.Search.Invariant.RenameSim
+import all Tamalean.Core.Search.Invariant.SeedRealized
+import all Tamalean.Core.Search.Invariant.Shape
+import all Tamalean.Core.Search.Invariant.SidesRecorded
+import all Tamalean.Core.Search.Invariant.TakersCover
+import all Tamalean.Core.Search.Invariant.Unified
+import all Tamalean.Core.Search.Invariant.Unifiers
+import all Tamalean.Core.Search.Invariants
+import all Tamalean.Core.Search.LaidCriteria
+import all Tamalean.Core.Search.LaidFresh
+import all Tamalean.Core.Search.LaidKD
+import all Tamalean.Core.Search.LaidReplay
+import all Tamalean.Core.Search.LaidRules
+import all Tamalean.Core.Search.LayoutSound
+import all Tamalean.Core.Search.OpeningMoves
+import all Tamalean.Core.Search.OrderMoves
+import all Tamalean.Core.Search.ProgressMoves
+import all Tamalean.Core.Search.ProvenanceMoves
+import all Tamalean.Core.Search.ReachedSound
+import all Tamalean.Core.Search.RealizationSound
+import all Tamalean.Core.Search.Resolution
+import all Tamalean.Core.Search.SearchConcrete
+import all Tamalean.Core.Search.SearchInstances
+import all Tamalean.Core.Search.SeedSound
+import all Tamalean.Core.Search.SolvedFormSound
+import all Tamalean.Core.Search.SteplessSupplied
+import all Tamalean.Core.Search.UnifiedFacts
+import all Tamalean.Core.Search.UniversalsHold
+import all Tamalean.Core.Search.VariableWalk
+import all Tamalean.Core.Theory.ACComposable
+import all Tamalean.Core.Theory.ACNormalizeSpec
+import all Tamalean.Core.Theory.BagCountSound
+import all Tamalean.Core.Theory.Canon
+import all Tamalean.Core.Theory.ClashGatedSound
+import all Tamalean.Core.Theory.ClashSound
+import all Tamalean.Core.Theory.DestructorAlienHead
+import all Tamalean.Core.Theory.DestructorConservativeSound
+import all Tamalean.Core.Theory.DestructorLayerSound
+import all Tamalean.Core.Theory.DestructorMatchSound
+import all Tamalean.Core.Theory.FreshSubstSound
+import all Tamalean.Core.Theory.FreshSubtermSound
+import all Tamalean.Core.Theory.GroundLayerSound
+import all Tamalean.Core.Theory.GroupsSound
+import all Tamalean.Core.Theory.LayerAtomsSound
+import all Tamalean.Core.Theory.NormalizationSpecSound
+import all Tamalean.Core.Theory.RTheoryFreshSound
+import all Tamalean.Core.Theory.RTheorySound
+import all Tamalean.Core.Theory.RootHeads
+import all Tamalean.Core.Theory.SortedInsertSound
+import all Tamalean.Core.Theory.SpineSpec
+import all Tamalean.Core.Theory.SpineSubterm
+import all Tamalean.Core.Theory.TermOrderSound
+import all Tamalean.Core.Theory.TheorySound
+import all Tamalean.Core.Theory.UnionNormalForm
+import all Tamalean.Core.Theory.VariantsSound
+import all Tamalean.Examples.Minimal.CertifiedProofs
+import all Tamalean.Examples.Minimal.MinimalPSK
+import all Tamalean.Examples.Minimal.Pattern
+import all Tamalean.Examples.Minimal.Properties
+import all Tamalean.Test.Frontend.Builtins
+import all Tamalean.Test.Frontend.GroundEquations
+import all Tamalean.Test.Redundancy.Pairing
+import all Tamalean.Test.Reuse.Lemmas
+import all Tamalean.Theories.ACU
+import all Tamalean.Theories.DHGroup
+import all Tamalean.Theories.DHGroup.Atoms
+import all Tamalean.Theories.DHGroup.Chains
+import all Tamalean.Theories.DHGroup.Composable
+import all Tamalean.Theories.DHGroup.Conservative
+import all Tamalean.Theories.DHGroup.Deduction
+import all Tamalean.Theories.DHGroup.DeductionClosure
+import all Tamalean.Theories.DHGroup.DeductionOrder
+import all Tamalean.Theories.DHGroup.DeductionPatterns
+import all Tamalean.Theories.DHGroup.Exposure
+import all Tamalean.Theories.DHGroup.FactorInvariant
+import all Tamalean.Theories.DHGroup.Factors
+import all Tamalean.Theories.DHGroup.FreshNames
+import all Tamalean.Theories.DHGroup.FreshSubterm
+import all Tamalean.Theories.DHGroup.Heads
+import all Tamalean.Theories.DHGroup.LeafAttr
+import all Tamalean.Theories.DHGroup.Leaves
+import all Tamalean.Theories.DHGroup.MultRestricted
+import all Tamalean.Theories.DHGroup.NormalDeduction
+import all Tamalean.Theories.DHGroup.Normalize
+import all Tamalean.Theories.DHGroup.NormalizeSpec
+import all Tamalean.Theories.DHGroup.PossCover
+import all Tamalean.Theories.DHGroup.Possible
+import all Tamalean.Theories.DHGroup.Signed
+import all Tamalean.Theories.DHGroup.Swap
+import all Tamalean.Theories.DHGroup.Theory
+import all Tamalean.Theories.DHMonoid.Normalize
+import all Tamalean.Theories.DHMonoid.NormalizeSpec
+import all Tamalean.Theories.DHMonoid.Theory
+import all Tamalean.Theories.Multiset
+import all Tamalean.Theories.Multiset.Attacker
+import all Tamalean.Theories.Multiset.Exposure
+import all Tamalean.Theories.Multiset.LeafAttr
+import all Tamalean.Theories.Multiset.Leaves
+import all Tamalean.Theories.Multiset.NormalForm
+import all Tamalean.Theories.Multiset.Theory
+import all Tamalean.Theories.Xor
+import all Tamalean.Theories.Xor.Atoms
+import all Tamalean.Theories.Xor.Bag
+import all Tamalean.Theories.Xor.Composable
+import all Tamalean.Theories.Xor.Deduction
+import all Tamalean.Theories.Xor.DeductionClosure
+import all Tamalean.Theories.Xor.DeductionPatterns
+import all Tamalean.Theories.Xor.Exposure
+import all Tamalean.Theories.Xor.Extraction
+import all Tamalean.Theories.Xor.FreshSubterm
+import all Tamalean.Theories.Xor.LeafAttr
+import all Tamalean.Theories.Xor.Leaves
+import all Tamalean.Theories.Xor.NormalDeduction
+import all Tamalean.Theories.Xor.Normalize
+import all Tamalean.Theories.Xor.NormalizeSpec
+import all Tamalean.Theories.Xor.Swap
+import all Tamalean.Theories.Xor.Theory
 
 /-!
 # The fresh-names criterion end to end
@@ -31,6 +301,8 @@ What is checked here, in a model whose one rule sends `h('c')`:
 * the proofs' axioms.
 -/
 
+@[expose] public section
+
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.Interactive
   Tamalean.Examples.Minimal
@@ -45,11 +317,11 @@ end
 
 open FreshNamesModel
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 
 /-! ## The model's criteria -/
 
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 /-- The model passes the requirements of fresh names (the frontend decided them: variable
 origination through the premise positions its carrier keeps, `pub` and every construction rule,
@@ -107,20 +379,20 @@ example : (HasRedundancyCriteria.criteria
 
 /-! ## The elimination on a concrete trace -/
 
-private def c : S.GTerm := .const "c"
-private def hc : S.GTerm := .func .h [c]
+def c : S.GTerm := .const "c"
+def hc : S.GTerm := .func .h [c]
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-private def vals (ts : List S.GTerm) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
+def vals (ts : List S.GTerm) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
 
 /-- The protocol sends `h('c')`; the attacker receives it and coerces it, so it logs `KU(h('c'))`
 with no `KU('c')` before. -/
-private def received : List (GLawfulProtocolRule S × S.TermValuation) :=
+def received : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(Publish, vals []),
    (AttackerRules.irecv S, vals [hc]),
    (AttackerRules.coerce S, vals [hc])]
 
-private def dt : GDetailedTrace S := registry.traceOf received
+def dt : GDetailedTrace S := registry.traceOf received
 
 /-- The run is a run of the model. -/
 example : (registry.replay received).isSome = true := by decide
@@ -161,10 +433,10 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 
 /-! ## The branches of solving `KU(h('c'))` -/
 
-private def hcPat : S.GTermPattern := .func .h [c.toPattern]
+def hcPat : S.GTermPattern := .func .h [c.toPattern]
 
 /-- A logged `KU(h('c'))` at `#0`. -/
-private def goalCtx : Ctx S := [Constraint.observed (.KU hcPat) ⟨0⟩]
+def goalCtx : Ctx S := [Constraint.observed (.KU hcPat) ⟨0⟩]
 
 /-- The case of `pub`: its parameter has a sort and faces an application, so the unification
 does not bind it (`unifyTerm`).  The node is of a public name `?0`, with the equation
@@ -195,7 +467,7 @@ example : sortedClash registry pubCase.expand = true ∧
     checkPlan registry pubCase (.close .contra) = true := by decide
 
 /-- The `coerce` branch, `KD(h('c'))` in the state before it. -/
-private def coerceCtx : Ctx S :=
+def coerceCtx : Ctx S :=
   [.node ⟨0⟩ ⟨AttackerRules.coerce S, [hcPat]⟩, .observed (.KU hcPat) ⟨0⟩] ++ goalCtx
 
 /-- Over every trace no closer of the search closes it… -/
@@ -224,11 +496,11 @@ message (`neverContainsFreshPriv`).  A public-sorted variable stands for a publi
 pattern reads `t` after the context's definitions, with the context's public-sorted
 metavariables. -/
 
-private def hx : S.GTermPattern := .func .h [.metaVar ⟨0⟩]
+def hx : S.GTermPattern := .func .h [.metaVar ⟨0⟩]
 
 /-- `KD(h(?0))` in a state, the premise of a `coerce`: `?0` may stand for a fresh name, so nothing
 closes it… -/
-private def kdOpenCtx : Ctx S := [.node ⟨0⟩ ⟨AttackerRules.coerce S, [hx]⟩]
+def kdOpenCtx : Ctx S := [.node ⟨0⟩ ⟨AttackerRules.coerce S, [hx]⟩]
 
 example : checkPlanR registry criteria.checkerData kdOpenCtx (.close .contra) = false := by
   decide
@@ -239,7 +511,7 @@ example : checkPlanR registry criteria.checkerData
   decide
 
 /-- …and `kdFresh` closes it when `?0` is public-sorted: `KD(h($A))`. -/
-private def kdPublicCtx : Ctx S := .termCondition (.isConst (.metaVar ⟨0⟩)) :: kdOpenCtx
+def kdPublicCtx : Ctx S := .termCondition (.isConst (.metaVar ⟨0⟩)) :: kdOpenCtx
 
 example : checkPlanR registry criteria.checkerData kdPublicCtx (.close .contra) = true := by
   decide
@@ -249,7 +521,7 @@ example : (criteria.patterns.filter fun p => p.check kdPublicCtx).map (·.name) 
 
 /-- So it does when the context's equations give `?0` a value without a fresh name, `'c'`, or
 rename it to a public-sorted variable, `?1`… -/
-private def kdDefCtx : Ctx S := Constraint.eqTerm (.metaVar ⟨0⟩) (c.toPattern) :: kdOpenCtx
+def kdDefCtx : Ctx S := Constraint.eqTerm (.metaVar ⟨0⟩) (c.toPattern) :: kdOpenCtx
 
 example : checkPlanR registry criteria.checkerData kdDefCtx (.close .contra) = true := by
   decide
@@ -290,7 +562,7 @@ theorem kdDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace 
 
 /-- `All #i. KU(h('c')) @ #i ==> Ex #j. KU('c') @ #j & #j < #i`, written as a formula term (the
 property DSL asks for a message variable in the `All` prefix, and this lemma has none). -/
-private abbrev kuHc : TraceFormula S :=
+abbrev kuHc : TraceFormula S :=
   .allT ⟨0⟩ (.imp (.action (.KU (.func .h [.const "c"])) ⟨0⟩)
     (.exT ⟨1⟩ (.and (.action (.KU (.const "c")) ⟨1⟩) (.tLt ⟨1⟩ ⟨0⟩))))
 
@@ -328,7 +600,7 @@ theorem ku_h_c_fails : ¬ ModuloTheory.Holds registry kuHc := by
 
 open Lean Meta in
 /-- The constants the proof of `thm` mentions, through the auxiliary declarations it made. -/
-private partial def proofConstants (thm : Name) : MetaM NameSet := do
+private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
   let rec go (n : Name) (acc : NameSet) : MetaM NameSet := do
     let some info := (← getEnv).find? n | return acc
     let some v := info.value? (allowOpaque := true) | return acc

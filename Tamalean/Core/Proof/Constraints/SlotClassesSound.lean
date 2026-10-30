@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Constraints.SlotClasses
-import Tamalean.Core.Proof.Constraints.ConstraintSound
+module
+
+public import Tamalean.Engine.Proof.Constraints.SlotClasses
+public import Tamalean.Core.Proof.Constraints.ConstraintSound
 
 /-!
 # The classes of slots: the proofs
@@ -11,6 +13,8 @@ slots of one class are one time point (`sameSlot_sound`).
 The cycle and slot-equality closers of `SlotClasses.lean` are the search's judgement, and no proof
 reads them.  The code is in `SlotClasses.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

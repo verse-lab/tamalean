@@ -1,7 +1,9 @@
-import Tamalean.Engine.Theory.RTheoryFresh
-import Tamalean.Engine.Normalized.DestructorFree
-import Tamalean.Engine.Theory.DestructorConservative
-import Tamalean.Engine.Proof.Sources.AtomicSources
+module
+
+public import Tamalean.Engine.Theory.RTheoryFresh
+public import Tamalean.Engine.Normalized.DestructorFree
+public import Tamalean.Engine.Theory.DestructorConservative
+public import Tamalean.Engine.Proof.Sources.AtomicSources
 
 /-! # The freshness law a destructor carrier *does* satisfy
 
@@ -36,6 +38,8 @@ one-disjunct source lemma is false, not merely unproved.
 
 The proofs about these definitions are in `FreshSafeOnConstructorsSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

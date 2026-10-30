@@ -1,5 +1,9 @@
-import Tamalean.Theories.Multiset.Attacker
-import Tamalean.Core.Proof.Checker.RedundancyUnion
+module
+
+public import Tamalean.Theories.Multiset.Attacker
+public import Tamalean.Core.Proof.Checker.RedundancyUnion
+
+@[expose] public section
 
 open Tamalean.Core
 

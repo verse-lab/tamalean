@@ -1,7 +1,11 @@
-import Tamalean.Examples.Minimal.CertifiedProofs
-import Tamalean.Examples.Minimal.ExampleTraces
-import Tamalean.Examples.Minimal.MinimalPSK
-import Tamalean.Examples.Minimal.Pattern
-import Tamalean.Examples.Minimal.Properties
-import Tamalean.Examples.Minimal.SpthyLemmas
-import Tamalean.Examples.Minimal.TacticShowcase
+module
+
+public import Tamalean.Examples.Minimal.CertifiedProofs
+public import Tamalean.Examples.Minimal.ExampleTraces
+public import Tamalean.Examples.Minimal.MinimalPSK
+public import Tamalean.Examples.Minimal.Pattern
+public import Tamalean.Examples.Minimal.Properties
+public import Tamalean.Examples.Minimal.SpthyLemmas
+public import Tamalean.Examples.Minimal.TacticShowcase
+
+@[expose] public section

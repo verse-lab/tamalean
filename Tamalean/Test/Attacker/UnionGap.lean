@@ -1,6 +1,11 @@
-import Tamalean.Core
-import Tamalean.Theories.Multiset
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.Multiset
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Theories.Multiset
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # The union deconstruction gap, closed: Tamarin's attack on `secret_s`, kernel-checked
@@ -60,6 +65,8 @@ What is checked here:
   without it; its sources are the model's default sources, which the frontend registers;
 * the proofs' axioms.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Attacker
 
@@ -185,10 +192,10 @@ example : AttackerRules.kdUnionRules protocolSig [] = [] := rfl
 
 namespace Splits
 
-private abbrev Term := protocolSig.GTerm
-private abbrev N : Term → Term := registry.theory.normTerm
+abbrev Term := protocolSig.GTerm
+abbrev N : Term → Term := registry.theory.normTerm
 
-private def a : Term := .fresh 1
+def a : Term := .fresh 1
 private def b : Term := .fresh 2
 private def c : Term := .fresh 3
 private def un (x y : Term) : Term := .func .mun [x, y]
@@ -253,13 +260,13 @@ example : Lemmas.secret_s =
 
 namespace Attack
 
-private abbrev Term := protocolSig.GTerm
+abbrev Term := protocolSig.GTerm
 
-private def sT : Term := .fresh 0
-private def aT : Term := .const "a"
+def sT : Term := .fresh 0
+def aT : Term := .const "a"
 
 /-- The output, `~s ++ 'a'`, as the registry normalizes it. -/
-private def C : Term := registry.theory.normTerm (.func .mun [sT, aT])
+def C : Term := registry.theory.normTerm (.func .mun [sT, aT])
 
 /-- **The attack**, the six steps of the module doc. -/
 def attack : List (Witness.StepD protocolSig) := Witness.ofNamed registry

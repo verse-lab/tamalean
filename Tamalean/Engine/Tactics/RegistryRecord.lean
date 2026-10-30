@@ -1,5 +1,9 @@
-import Tamalean.Engine.Tactics.LeafAutomation
-import Tamalean.Engine.Search.PlanEncoding
+module
+
+public import Tamalean.Engine.Tactics.LeafAutomation
+public import Tamalean.Engine.Search.PlanEncoding
+public meta import Tamalean.Engine.Tactics.LeafAutomation
+public meta import Tamalean.Engine.Search.PlanEncoding
 
 /-!
 # What `certify` evaluates once per model
@@ -36,6 +40,8 @@ The record holds terms the kernel computed, and the tactics put them into the pr
 the kernel's answers in without the record.  The kernel checks the proof in either case, so a
 record can make a tactic fail but never make a proof wrong.
 -/
+
+public meta section
 
 namespace Tamalean.Core.Refutation.Interactive
 

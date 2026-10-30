@@ -1,5 +1,7 @@
-import Tamalean.Engine.Normalized.Witness
-import Tamalean.Engine.Search.RefutationGraph
+module
+
+public import Tamalean.Engine.Normalized.Witness
+public import Tamalean.Engine.Search.RefutationGraph
 
 /-!
 # Why a witness fails the check
@@ -12,6 +14,8 @@ from 0, as the positions of the trace.
 It is untrusted and words messages only: those of the tactic `witness` on a witness that fails,
 and those about a trace built from a leaf of a failed search (`SolvedForm.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Witness
 

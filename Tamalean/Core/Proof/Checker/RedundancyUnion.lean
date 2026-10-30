@@ -1,5 +1,7 @@
-import Tamalean.Core.Proof.Checker.RedundancyBuiltin
-import Tamalean.Core.Normalized.UnionDeconstruction
+module
+
+public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
+public import Tamalean.Core.Normalized.UnionDeconstruction
 
 /-!
 # Union elements: the redundancy criterion of a union
@@ -62,6 +64,8 @@ Tamarin's solver, which never applies `c_union`, sees none (`LIMITATIONS.md`, §
 
 The criterion is decidable on a concrete trace (`elementsFirst_iff_take`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

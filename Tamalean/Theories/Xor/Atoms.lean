@@ -1,5 +1,7 @@
-import Tamalean.Theories.Xor.Composable
-import Tamalean.Core.Theory.LayerAtomsSound
+module
+
+public import Tamalean.Theories.Xor.Composable
+public import Tamalean.Core.Theory.LayerAtomsSound
 
 /-!
 # xor-layer atoms: normalization cancels them, never invents one
@@ -27,6 +29,8 @@ not `xr`/`zr`.
   (`subterm_theory_head`).  Exposure goes through the generic law instead
   (`Tamalean.Theories.Xor.Exposure`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.Xor
 

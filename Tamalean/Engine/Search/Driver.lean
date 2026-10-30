@@ -1,4 +1,6 @@
-import Tamalean.Engine.Search.Goals
+module
+
+public import Tamalean.Engine.Search.Goals
 
 /-!
 # The search's driver: its tiers, its fuel and its loop
@@ -11,6 +13,8 @@ deferred (`deferredMoves`) and the moves the loop backstops deferred (`backstopM
 the fuel (`Memo.freeStep`, `Memo.step`); and it runs the greedy search (`goGreedyBudget`,
 `synthPlanE`), which emits a minimal plan, and the step tactics' outline (`outline`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

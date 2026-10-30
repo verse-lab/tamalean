@@ -1,6 +1,8 @@
-import Tamalean.Engine.Theory.Groups
-import Tamalean.Core.ModuloE.EquationsSound
-import Tamalean.Engine.Theory.NormalizationSpec
+module
+
+public import Tamalean.Engine.Theory.Groups
+public import Tamalean.Core.ModuloE.EquationsSound
+public import Tamalean.Engine.Theory.NormalizationSpec
 
 /-!
 # A group at symbols: the proofs
@@ -11,6 +13,8 @@ congruence: an equation `a = b` makes `a · b⁻¹` the unit (`Law.div_eq_unit`)
 identifies what the one below identifies (`Law.of_coarser`), which a faithful normalizer of a
 larger list of equations does (`Law.of_isNormalizingFor`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

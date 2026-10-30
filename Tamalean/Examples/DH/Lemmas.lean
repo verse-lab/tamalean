@@ -1,6 +1,11 @@
-import Tamalean.Examples.DH.Modulo
-import Tamalean.Examples.DH.Types
-import Tamalean.Examples.DH.Certified
+module
+
+public import Tamalean.Examples.DH.Modulo
+public import Tamalean.Examples.DH.Types
+public import Tamalean.Examples.DH.Certified
+meta import Tamalean.Examples.DH.Modulo
+meta import Tamalean.Examples.DH.Types
+meta import Tamalean.Examples.DH.Certified
 
 /-!
 # The seven lemmas of `dh.spthy`, proved
@@ -56,6 +61,8 @@ every destructor symbol, as Tamarin's has (`c_fst`, `c_extract`, …).
 
 Every theorem below has axioms `[propext, Classical.choice, Quot.sound]`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Examples.DH.Lemmas
 

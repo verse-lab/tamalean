@@ -1,5 +1,7 @@
-import Tamalean.Engine.Theory.Variants
-import Tamalean.Core.Theory.Canon
+module
+
+public import Tamalean.Engine.Theory.Variants
+public import Tamalean.Core.Theory.Canon
 
 /-!
 # The variants of a symbol through a layer
@@ -13,6 +15,8 @@ the theory's symbols as the theory does.  That is why a rewrite theory states th
 closed set of normal forms (`SymbolVariants.CoverIn`), from which the carrier's own law follows
 (`CoverIn.cover`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

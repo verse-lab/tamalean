@@ -1,6 +1,11 @@
-import Tamalean.Core
-import Tamalean.Engine.Tactics.LeafAutomation
-import Tamalean.Examples.Minimal.ExampleTraces
+module
+
+public import Tamalean.Core
+public import Tamalean.Engine.Tactics.LeafAutomation
+public import Tamalean.Examples.Minimal.ExampleTraces
+meta import Tamalean.Core
+meta import Tamalean.Engine.Tactics.LeafAutomation
+meta import Tamalean.Examples.Minimal.ExampleTraces
 
 /-!
 # The checker's reductions read nodes through the expansion
@@ -26,13 +31,15 @@ The reflected closers a leaf's hint names read the expansion too.  A comparison 
 kernel evaluates `NamedCloser.check`, and the refutation is `checkLeafPlan_sound_all`'s.
 -/
 
+@[expose] public section
+
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Pattern
 
 namespace Tamalean.Test.Checker.NodeReaders
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 
 /-- The first message, with the key `?0` and the nonce `?1`. -/
 private def m1 : TermPattern := sencP (pairP (constP "1") (mv 1)) (mv 0)

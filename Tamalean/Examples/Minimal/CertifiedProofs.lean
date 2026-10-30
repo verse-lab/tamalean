@@ -1,5 +1,9 @@
-import Tamalean.Examples.Minimal.Properties
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Examples.Minimal.Properties
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # The corpus, proved automatically **and** kernel-checked
@@ -44,6 +48,8 @@ searches for a proof of its negation, builds the 17-step happy path from a leaf 
 search, and the kernel checks that trace (under 0.1 s).  This file is the regression of the
 derived sources: a lemma that needed a hand-written source, plan or trace would fail here.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Examples.Minimal.CertifiedProofs
 

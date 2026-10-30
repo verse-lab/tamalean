@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Sources.GraphSources
-import Tamalean.Engine.Proof.Checker.Exploit
+module
+
+public import Tamalean.Engine.Proof.Sources.GraphSources
+public import Tamalean.Engine.Proof.Checker.Exploit
 
 /-!
 # The cases of a graph source that an invariant proves
@@ -42,6 +44,8 @@ The proofs about these definitions are in `GraphSourceCasesSound.lean` and
 `GraphSourceSplitSound.lean`; the sources that use them are in `ExposureCover.lean`,
 `KeyedOrigin.lean` and the theories' packages.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

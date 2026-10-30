@@ -1,116 +1,120 @@
-import Tamalean.Engine.Frontend.DSL
-import Tamalean.Engine.Frontend.TamarinFile
-import Tamalean.Engine.Frontend.TamarinFrontend
-import Tamalean.Engine.FullAttacker.RenamingInvariance
-import Tamalean.Engine.ModuloE.Equations
-import Tamalean.Engine.NonRedundant.GuardedInvariance
-import Tamalean.Engine.Normalized.ConstraintEval
-import Tamalean.Engine.Normalized.ConstraintLanguage
-import Tamalean.Engine.Normalized.DestructorFree
-import Tamalean.Engine.Normalized.FormulaInst
-import Tamalean.Engine.Normalized.Freshness
-import Tamalean.Engine.Normalized.GroundConservative
-import Tamalean.Engine.Normalized.Linearity
-import Tamalean.Engine.Normalized.ModuloTheory
-import Tamalean.Engine.Normalized.Node
-import Tamalean.Engine.Normalized.Registry
-import Tamalean.Engine.Normalized.RegistryEvidence
-import Tamalean.Engine.Normalized.StandardRegistry
-import Tamalean.Engine.Normalized.TraceEval
-import Tamalean.Engine.Normalized.Witness
-import Tamalean.Engine.Proof.Checker.Instantiate
-import Tamalean.Engine.Proof.Checker.KdChains
-import Tamalean.Engine.Proof.Checker.LeafPlanChecker
-import Tamalean.Engine.Proof.Checker.LemmaReuse
-import Tamalean.Engine.Proof.Checker.NodeEq
-import Tamalean.Engine.Proof.Checker.Edges
-import Tamalean.Engine.Proof.Checker.Exploit
-import Tamalean.Engine.Proof.Checker.RedundancyChecker
-import Tamalean.Engine.Proof.Checker.RedundancyCommutative
-import Tamalean.Engine.Proof.Checker.RedundancyFresh
-import Tamalean.Engine.Proof.Checker.RedundancyPairing
-import Tamalean.Engine.Proof.Checker.RedundancyPatterns
-import Tamalean.Engine.Proof.Checker.Refutation
-import Tamalean.Engine.Proof.Checker.RefutationChecker
-import Tamalean.Engine.Proof.Constraints.AtomDistinct
-import Tamalean.Engine.Proof.Constraints.AtomPartition
-import Tamalean.Engine.Proof.Constraints.ClashCloser
-import Tamalean.Engine.Proof.Constraints.Constraint
-import Tamalean.Engine.Proof.Constraints.FreshTwice
-import Tamalean.Engine.Proof.Constraints.Heads
-import Tamalean.Engine.Proof.Constraints.OccursCheck
-import Tamalean.Engine.Proof.Constraints.OpenEquality
-import Tamalean.Engine.Proof.Constraints.SlotClasses
-import Tamalean.Engine.Proof.Constraints.SortedClash
-import Tamalean.Engine.Proof.Constraints.TimeGuard
-import Tamalean.Engine.Proof.Invariants.ExposureCover
-import Tamalean.Engine.Proof.Invariants.InvariantCover
-import Tamalean.Engine.Proof.Invariants.KeyedOrigin
-import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
-import Tamalean.Engine.Proof.Invariants.TheoryExposure
-import Tamalean.Engine.Proof.Matching.CertCheck
-import Tamalean.Engine.Proof.Matching.Match
-import Tamalean.Engine.Proof.Matching.MatchSound
-import Tamalean.Engine.Proof.Matching.Unify
-import Tamalean.Engine.Proof.Sources.AtomicSources
-import Tamalean.Engine.Proof.Sources.ConsumeBridge
-import Tamalean.Engine.Proof.Sources.FreshSafeOnConstructors
-import Tamalean.Engine.Proof.Sources.GraphSources
-import Tamalean.Engine.Proof.Sources.GraphSourceCases
-import Tamalean.Engine.Proof.Sources.KeyedMoves
-import Tamalean.Engine.Proof.Sources.SourceCases
-import Tamalean.Engine.Proof.Sources.TheoryExtraction
-import Tamalean.Engine.Proof.Uniqueness.LineageCheck
-import Tamalean.Engine.Proof.Uniqueness.LinearCollision
-import Tamalean.Engine.Search.Driver
-import Tamalean.Engine.Search.Elimination
-import Tamalean.Engine.Search.Goals
-import Tamalean.Engine.Search.LeafHints
-import Tamalean.Engine.Search.MatchModulo
-import Tamalean.Engine.Search.PlanEncoding
-import Tamalean.Engine.Search.Reachable
-import Tamalean.Engine.Search.RefutationGraph
-import Tamalean.Engine.Search.RefutationSearch
-import Tamalean.Engine.Search.SearchGoals
-import Tamalean.Engine.Search.Seed
-import Tamalean.Engine.Search.Guarded
-import Tamalean.Engine.Search.SolvedCheck
-import Tamalean.Engine.Search.SolvedForm
-import Tamalean.Engine.Search.SourceUnfold
-import Tamalean.Engine.Search.WitnessDiagnosis
-import Tamalean.Engine.Syntax.Attacker
-import Tamalean.Engine.Syntax.Deconstruction
-import Tamalean.Engine.Syntax.Evaluated
-import Tamalean.Engine.Syntax.Formula
-import Tamalean.Engine.Syntax.Names
-import Tamalean.Engine.Syntax.Pattern
-import Tamalean.Engine.Syntax.Rewrite
-import Tamalean.Engine.Syntax.Rule
-import Tamalean.Engine.Syntax.Shape
-import Tamalean.Engine.Syntax.Signature
-import Tamalean.Engine.Syntax.Term
-import Tamalean.Engine.Tactics.LeafAutomation
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Engine.Tactics.RefutationTactic
-import Tamalean.Engine.Tactics.RefutationVisualize
-import Tamalean.Engine.Tactics.RegistryRecord
-import Tamalean.Engine.Tactics.SourceTables
-import Tamalean.Engine.Tactics.WitnessTactic
-import Tamalean.Engine.Theory.ACNormalize
-import Tamalean.Engine.Theory.BagCount
-import Tamalean.Engine.Theory.Clash
-import Tamalean.Engine.Theory.ClashGated
-import Tamalean.Engine.Theory.DestructorConservative
-import Tamalean.Engine.Theory.DestructorLayer
-import Tamalean.Engine.Theory.DestructorMatch
-import Tamalean.Engine.Theory.FreshSubst
-import Tamalean.Engine.Theory.FreshSubterm
-import Tamalean.Engine.Theory.GroundLayer
-import Tamalean.Engine.Theory.LayerAtoms
-import Tamalean.Engine.Theory.NormalizationSpec
-import Tamalean.Engine.Theory.RTheory
-import Tamalean.Engine.Theory.RTheoryFresh
-import Tamalean.Engine.Theory.SortedInsert
-import Tamalean.Engine.Theory.Spine
-import Tamalean.Engine.Theory.TermOrder
-import Tamalean.Engine.Theory.Theory
+module
+
+public import Tamalean.Engine.Frontend.DSL
+public import Tamalean.Engine.Frontend.TamarinFile
+public import Tamalean.Engine.Frontend.TamarinFrontend
+public import Tamalean.Engine.FullAttacker.RenamingInvariance
+public import Tamalean.Engine.ModuloE.Equations
+public import Tamalean.Engine.NonRedundant.GuardedInvariance
+public import Tamalean.Engine.Normalized.ConstraintEval
+public import Tamalean.Engine.Normalized.ConstraintLanguage
+public import Tamalean.Engine.Normalized.DestructorFree
+public import Tamalean.Engine.Normalized.FormulaInst
+public import Tamalean.Engine.Normalized.Freshness
+public import Tamalean.Engine.Normalized.GroundConservative
+public import Tamalean.Engine.Normalized.Linearity
+public import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Engine.Normalized.Node
+public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.RegistryEvidence
+public import Tamalean.Engine.Normalized.StandardRegistry
+public import Tamalean.Engine.Normalized.TraceEval
+public import Tamalean.Engine.Normalized.Witness
+public import Tamalean.Engine.Proof.Checker.Instantiate
+public import Tamalean.Engine.Proof.Checker.KdChains
+public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
+public import Tamalean.Engine.Proof.Checker.LemmaReuse
+public import Tamalean.Engine.Proof.Checker.NodeEq
+public import Tamalean.Engine.Proof.Checker.Edges
+public import Tamalean.Engine.Proof.Checker.Exploit
+public import Tamalean.Engine.Proof.Checker.RedundancyChecker
+public import Tamalean.Engine.Proof.Checker.RedundancyCommutative
+public import Tamalean.Engine.Proof.Checker.RedundancyFresh
+public import Tamalean.Engine.Proof.Checker.RedundancyPairing
+public import Tamalean.Engine.Proof.Checker.RedundancyPatterns
+public import Tamalean.Engine.Proof.Checker.Refutation
+public import Tamalean.Engine.Proof.Checker.RefutationChecker
+public import Tamalean.Engine.Proof.Constraints.AtomDistinct
+public import Tamalean.Engine.Proof.Constraints.AtomPartition
+public import Tamalean.Engine.Proof.Constraints.ClashCloser
+public import Tamalean.Engine.Proof.Constraints.Constraint
+public import Tamalean.Engine.Proof.Constraints.FreshTwice
+public import Tamalean.Engine.Proof.Constraints.Heads
+public import Tamalean.Engine.Proof.Constraints.OccursCheck
+public import Tamalean.Engine.Proof.Constraints.OpenEquality
+public import Tamalean.Engine.Proof.Constraints.SlotClasses
+public import Tamalean.Engine.Proof.Constraints.SortedClash
+public import Tamalean.Engine.Proof.Constraints.TimeGuard
+public import Tamalean.Engine.Proof.Invariants.ExposureCover
+public import Tamalean.Engine.Proof.Invariants.InvariantCover
+public import Tamalean.Engine.Proof.Invariants.KeyedOrigin
+public import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
+public import Tamalean.Engine.Proof.Invariants.TheoryExposure
+public import Tamalean.Engine.Proof.Matching.CertCheck
+public import Tamalean.Engine.Proof.Matching.Match
+public import Tamalean.Engine.Proof.Matching.MatchSound
+public import Tamalean.Engine.Proof.Matching.Unify
+public import Tamalean.Engine.Proof.Sources.AtomicSources
+public import Tamalean.Engine.Proof.Sources.ConsumeBridge
+public import Tamalean.Engine.Proof.Sources.FreshSafeOnConstructors
+public import Tamalean.Engine.Proof.Sources.GraphSources
+public import Tamalean.Engine.Proof.Sources.GraphSourceCases
+public import Tamalean.Engine.Proof.Sources.KeyedMoves
+public import Tamalean.Engine.Proof.Sources.SourceCases
+public import Tamalean.Engine.Proof.Sources.TheoryExtraction
+public import Tamalean.Engine.Proof.Uniqueness.LineageCheck
+public import Tamalean.Engine.Proof.Uniqueness.LinearCollision
+public import Tamalean.Engine.Search.Driver
+public import Tamalean.Engine.Search.Elimination
+public import Tamalean.Engine.Search.Goals
+public import Tamalean.Engine.Search.LeafHints
+public import Tamalean.Engine.Search.MatchModulo
+public import Tamalean.Engine.Search.PlanEncoding
+public import Tamalean.Engine.Search.Reachable
+public import Tamalean.Engine.Search.RefutationGraph
+public import Tamalean.Engine.Search.RefutationSearch
+public import Tamalean.Engine.Search.SearchGoals
+public import Tamalean.Engine.Search.Seed
+public import Tamalean.Engine.Search.Guarded
+public import Tamalean.Engine.Search.SolvedCheck
+public import Tamalean.Engine.Search.SolvedForm
+public import Tamalean.Engine.Search.SourceUnfold
+public import Tamalean.Engine.Search.WitnessDiagnosis
+public import Tamalean.Engine.Syntax.Attacker
+public import Tamalean.Engine.Syntax.Deconstruction
+public import Tamalean.Engine.Syntax.Evaluated
+public import Tamalean.Engine.Syntax.Formula
+public import Tamalean.Engine.Syntax.Names
+public import Tamalean.Engine.Syntax.Pattern
+public import Tamalean.Engine.Syntax.Rewrite
+public import Tamalean.Engine.Syntax.Rule
+public import Tamalean.Engine.Syntax.Shape
+public import Tamalean.Engine.Syntax.Signature
+public import Tamalean.Engine.Syntax.Term
+public import Tamalean.Engine.Tactics.LeafAutomation
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Engine.Tactics.RefutationTactic
+public import Tamalean.Engine.Tactics.RefutationVisualize
+public import Tamalean.Engine.Tactics.RegistryRecord
+public import Tamalean.Engine.Tactics.SourceTables
+public import Tamalean.Engine.Tactics.WitnessTactic
+public import Tamalean.Engine.Theory.ACNormalize
+public import Tamalean.Engine.Theory.BagCount
+public import Tamalean.Engine.Theory.Clash
+public import Tamalean.Engine.Theory.ClashGated
+public import Tamalean.Engine.Theory.DestructorConservative
+public import Tamalean.Engine.Theory.DestructorLayer
+public import Tamalean.Engine.Theory.DestructorMatch
+public import Tamalean.Engine.Theory.FreshSubst
+public import Tamalean.Engine.Theory.FreshSubterm
+public import Tamalean.Engine.Theory.GroundLayer
+public import Tamalean.Engine.Theory.LayerAtoms
+public import Tamalean.Engine.Theory.NormalizationSpec
+public import Tamalean.Engine.Theory.RTheory
+public import Tamalean.Engine.Theory.RTheoryFresh
+public import Tamalean.Engine.Theory.SortedInsert
+public import Tamalean.Engine.Theory.Spine
+public import Tamalean.Engine.Theory.TermOrder
+public import Tamalean.Engine.Theory.Theory
+
+@[expose] public section

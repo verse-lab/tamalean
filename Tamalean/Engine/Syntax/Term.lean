@@ -1,5 +1,7 @@
-import Lean
-import Tamalean.Engine.Syntax.Evaluated
+module
+
+public import Lean
+public import Tamalean.Engine.Syntax.Evaluated
 
 /-!
 # Terms over a user-declared function signature
@@ -17,6 +19,8 @@ theories (pairing, symmetric encryption, hashing) a protocol can opt into.
 Arities are a well-formedness check (`GTerm.wellFormed`), not enforced by the
 types.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

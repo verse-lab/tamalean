@@ -1,6 +1,8 @@
-import Tamalean.Engine.Theory.DestructorConservative
-import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Core.Theory.ACComposable
+module
+
+public import Tamalean.Engine.Theory.DestructorConservative
+public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Core.Theory.ACComposable
 
 /-!
 # L1: the destructor layer is conservative on destructor-free terms
@@ -24,6 +26,8 @@ the free-algebra arguments used to be needed.
 
 The definitions it is about are in `DestructorConservative.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

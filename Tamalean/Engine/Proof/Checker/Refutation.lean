@@ -1,11 +1,13 @@
-import Tamalean.Engine.Proof.Matching.CertCheck
-import Tamalean.Engine.Proof.Constraints.Constraint
-import Tamalean.Engine.Proof.Matching.MatchSound
-import Tamalean.Engine.Proof.Sources.ConsumeBridge
-import Tamalean.Engine.Normalized.Freshness
-import Tamalean.Engine.Syntax.Attacker
-import Tamalean.Engine.Normalized.Registry
-import Tamalean.Engine.Syntax.Formula
+module
+
+public import Tamalean.Engine.Proof.Matching.CertCheck
+public import Tamalean.Engine.Proof.Constraints.Constraint
+public import Tamalean.Engine.Proof.Matching.MatchSound
+public import Tamalean.Engine.Proof.Sources.ConsumeBridge
+public import Tamalean.Engine.Normalized.Freshness
+public import Tamalean.Engine.Syntax.Attacker
+public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Syntax.Formula
 
 /-!
 # Refutation plans: a generic constraint-refutation framework
@@ -118,6 +120,8 @@ The framework is unchanged across these; only the plans (and the solver's search
 differ.  This file fixes the **datatypes** (the Phase-A→B contract); the replay
 checker and the solver build against them.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation
 

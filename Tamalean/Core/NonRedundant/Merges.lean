@@ -1,4 +1,6 @@
-import Tamalean.Core.NonRedundant.TraceSurgery
+module
+
+public import Tamalean.Core.NonRedundant.TraceSurgery
 
 /-!
 # The merges: the attacker derives each piece of knowledge once
@@ -38,6 +40,8 @@ through their evidence (`Refutation.Checker.ReductionEvidence`): on a non-redund
 steps logging `KU u` are one step (`kuLogged_unique`, with `GRuleRegistry.kuLogDerivesB`), and two
 steps concluding `KD u` are one step (`kdConcluded_unique`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

@@ -1,6 +1,8 @@
-import Tamalean.Engine.Theory.Spine
-import Tamalean.Core.Theory.NormalizationSpecSound
-import Tamalean.Core.Theory.SortedInsertSound
+module
+
+public import Tamalean.Engine.Theory.Spine
+public import Tamalean.Core.Theory.NormalizationSpecSound
+public import Tamalean.Core.Theory.SortedInsertSound
 
 /-!
 # The spine algebra
@@ -16,6 +18,8 @@ This was an earlier DH normalizer's spec, plus two shape lemmas from its determi
 matching: the development never used anything about DH beyond the name of its symbol, which
 keeps its historical binder name `exp` here.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Spine
 

@@ -1,4 +1,7 @@
-import Tamalean.Engine.Frontend.TamarinFrontend
+module
+
+public import Tamalean.Engine.Frontend.TamarinFrontend
+public meta import Tamalean.Engine.Frontend.TamarinFrontend
 
 /-!
 # Reading a Tamarin `.spthy` file: `tamarin_theory_file`
@@ -87,6 +90,8 @@ listed in the library's `needs`), so that a change to one rebuilds that library'
 `Tamalean.Test` does this for `minimal.spthy` and its test fixtures.  A module that reads a
 `.spthy` file from a library without such a declaration is not rebuilt when the file changes.
 -/
+
+public meta section
 
 namespace Tamalean.Core.Frontend.Spthy
 

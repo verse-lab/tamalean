@@ -1,7 +1,9 @@
-import Tamalean.Core.Normalized.DeconChain
-import Tamalean.Core.NonRedundant.Merges
-import Tamalean.Core.Normalized.Constructible
-import Tamalean.Core.Normalized.FreshnessSound
+module
+
+public import Tamalean.Core.Normalized.DeconChain
+public import Tamalean.Core.NonRedundant.Merges
+public import Tamalean.Core.Normalized.Constructible
+public import Tamalean.Core.Normalized.FreshnessSound
 
 /-!
 # Deconstruction before construction: Tamarin's normal-form condition N6
@@ -54,6 +56,8 @@ needs is proved here as a trace fact (`kdBeforeKu_of_deconstructionFirst`): on a
 trace, a step concluding `KD u` comes before a step logging `KU u`, which is a `coerce` unless `u`
 is transparent.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

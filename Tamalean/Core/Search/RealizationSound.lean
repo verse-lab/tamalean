@@ -1,6 +1,8 @@
-import Tamalean.Core.Search.SolvedFormSound
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Search.GoalReader
+module
+
+public import Tamalean.Core.Search.SolvedFormSound
+public import Tamalean.Core.Normalized.NodeSound
+public import Tamalean.Core.Search.GoalReader
 
 /-!
 # The realization of a solved leaf: what the layout and the solved check give
@@ -33,6 +35,8 @@ under the construction's valuation (`Constraint.holdsB`).
   hold (`holdsB_termCondition`).  A step the registry has no rule for is one no replay fires, so
   on a trace that replays every class has the step it asks for (`rules_of_replayFromD`).
 -/
+
+@[expose] public section
 namespace Tamalean.Core.Refutation.SolvedForm
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

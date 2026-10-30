@@ -1,7 +1,9 @@
-import Tamalean.Engine.Proof.Sources.SourceCases
-import Tamalean.Core.Proof.Checker.RenameSound
-import Tamalean.Core.Proof.Sources.GraphSourcesSound
-import Tamalean.Core.Proof.Checker.LemmaReuseSound
+module
+
+public import Tamalean.Engine.Proof.Sources.SourceCases
+public import Tamalean.Core.Proof.Checker.RenameSound
+public import Tamalean.Core.Proof.Sources.GraphSourcesSound
+public import Tamalean.Core.Proof.Checker.LemmaReuseSound
 
 /-!
 # Source tables: the covering theorem
@@ -47,6 +49,8 @@ graph source (`SourceEntry.casesAt?_toGraphSource`), so a table whose entries ar
 sources covers its goals (`TableCoversOn.of_graphExtendsOn`), which is how the table's certificate
 is proved (`SourceEntry.tableCoversOn`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

@@ -1,10 +1,14 @@
-import Tamalean.Engine.Theory.Clash
+module
+
+public import Tamalean.Engine.Theory.Clash
 
 /-!
 # Patterns that can never coincide: the proofs
 
 The soundness of `clash` on action and fact patterns.  The code they are about is in `Clash.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

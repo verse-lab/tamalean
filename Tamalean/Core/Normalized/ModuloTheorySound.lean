@@ -1,5 +1,7 @@
-import Tamalean.Engine.Normalized.ModuloTheory
-import Tamalean.Core.Normalized.QuotientTransfer
+module
+
+public import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Core.Normalized.QuotientTransfer
 
 /-!
 # The equations a registry's theorems are about
@@ -27,6 +29,8 @@ empty one.
 
 The definitions it is about are in `ModuloTheory.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

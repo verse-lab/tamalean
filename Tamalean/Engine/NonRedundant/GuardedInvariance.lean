@@ -1,4 +1,6 @@
-import Tamalean.Engine.Normalized.FormulaInst
+module
+
+public import Tamalean.Engine.Normalized.FormulaInst
 
 /-!
 # Guarded formulas cannot see `KU` actions or silent steps
@@ -37,6 +39,8 @@ every trace, and a counterexample on any trace yields a non-redundant one.
 
 The proofs about these definitions are in `GuardedInvarianceSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

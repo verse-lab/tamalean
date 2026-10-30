@@ -1,6 +1,11 @@
-import Tamalean.Core
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Engine.Search.SourceUnfold
+module
+
+public import Tamalean.Core
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Engine.Search.SourceUnfold
+meta import Tamalean.Core
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Engine.Search.SourceUnfold
 
 /-!
 # Tables of checked plans: the unfolding of a bare goal
@@ -48,6 +53,8 @@ On `self_feed.spthy`, where `Loop: [A(x)] --> [A(h(x)), Out(x)]` is the only rul
 from that step, so it stays a goal of the case at every depth, as in Tamarin's sources.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Sources.SourceUnfold
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -58,7 +65,7 @@ tamarin_theory_file "../Spthy/spthy/chain_wrapped.spthy"
 tamarin_theory_file "../Spthy/spthy/self_feed.spthy"
 
 /-- Print a table in the comparison form. -/
-private def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+private meta def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
     (table : List (Unfolded Sig)) : IO Unit := do
   for u in table do
     for l in u.render registry do IO.println l
@@ -73,7 +80,7 @@ private def closedLeaves {Sig : GProtocolSignature} (table : List (Unfolded Sig)
 namespace MinimalExample
 
 /-- The criteria's data of the model. -/
-private abbrev D : CriteriaData protocolSig :=
+abbrev D : CriteriaData protocolSig :=
   (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
 /-- The table with the model's criteria, and the table over every trace. -/
@@ -177,7 +184,7 @@ end MinimalExample
 namespace ChainWrapped
 
 /-- The criteria's data of the model. -/
-private abbrev D : CriteriaData protocolSig :=
+abbrev D : CriteriaData protocolSig :=
   (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
 #guard (unfoldTable registry D).all (·.entry.checks registry D)
@@ -224,7 +231,7 @@ end ChainWrapped
 namespace SelfFeed
 
 /-- The criteria's data of the model. -/
-private abbrev D : CriteriaData protocolSig :=
+abbrev D : CriteriaData protocolSig :=
   (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
 #guard (unfoldTable registry D).all (·.entry.checks registry D)

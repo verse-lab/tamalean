@@ -1,8 +1,10 @@
-import Tamalean.Engine.Proof.Uniqueness.LineageCheck
-import Tamalean.Core.Proof.Matching.CertCheckSound
-import Tamalean.Core.Normalized.ConstructorLaws
-import Tamalean.Core.Proof.Uniqueness.Lineage
-import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
+module
+
+public import Tamalean.Engine.Proof.Uniqueness.LineageCheck
+public import Tamalean.Core.Proof.Matching.CertCheckSound
+public import Tamalean.Core.Normalized.ConstructorLaws
+public import Tamalean.Core.Proof.Uniqueness.Lineage
+public import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
 
 /-!
 # Decidable lineage cover: per-step `linProduces ≤ linConsumes` from a registry check
@@ -31,6 +33,8 @@ used to sit in `RefutationChecker`, which is downstream of this file).
 
 The definitions it is about are in `LineageCheck.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

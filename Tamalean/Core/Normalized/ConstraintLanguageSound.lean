@@ -1,7 +1,9 @@
-import Tamalean.Engine.Normalized.ConstraintLanguage
-import Tamalean.Core.Normalized.DeconChain
-import Tamalean.Core.Normalized.TraceFormula
-import Tamalean.Core.Normalized.Providers
+module
+
+public import Tamalean.Engine.Normalized.ConstraintLanguage
+public import Tamalean.Core.Normalized.DeconChain
+public import Tamalean.Core.Normalized.TraceFormula
+public import Tamalean.Core.Normalized.Providers
 
 /-!
 # What a constraint means on a trace
@@ -24,6 +26,8 @@ conclusion `k` of the step at `#s` supplies premise `l` of the step at `#t` when
 one, `#s` is before `#t`, and `π` names that conclusion as the premise's provider; a chain
 between two positions reads it at each of its links.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

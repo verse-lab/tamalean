@@ -1,4 +1,7 @@
-import Tamalean.Core
+module
+
+public import Tamalean.Core
+meta import Tamalean.Core
 
 /-!
 # MinimalPSK, written in the Tamarin frontend
@@ -39,6 +42,8 @@ Every downstream file — patterns, sources, plans, properties, tactic demos —
 against the names *this block* declares, which are also the names the tactics, the
 `visualize` graph and the panel print (`chase St_R_1`, `origin Secret`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Examples.Minimal
 

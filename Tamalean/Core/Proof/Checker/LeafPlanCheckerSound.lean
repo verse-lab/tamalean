@@ -1,12 +1,14 @@
-import Tamalean.Engine.Proof.Checker.LeafPlanChecker
-import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-import Tamalean.Core.Proof.Leaves.Lemmas
-import Tamalean.Core.Proof.Constraints.ClashCloserSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Proof.Constraints.AtomDistinctSound
-import Tamalean.Core.Proof.Constraints.FreshTwiceSound
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Search.SeedSound
+module
+
+public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
+public import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+public import Tamalean.Core.Proof.Leaves.Lemmas
+public import Tamalean.Core.Proof.Constraints.ClashCloserSound
+public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+public import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+public import Tamalean.Core.Proof.Constraints.FreshTwiceSound
+public import Tamalean.Core.Normalized.NodeSound
+public import Tamalean.Core.Search.SeedSound
 
 /-!
 # The plan checker: the proofs
@@ -61,6 +63,8 @@ The module imports the leaf tactics' lemma set (`Leaves/Lemmas.lean`): a file th
 proof by `checkLeafPlan_sound` has what the tactics close its obligations with.  The code it is
 about is in `LeafPlanChecker.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

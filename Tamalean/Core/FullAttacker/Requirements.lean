@@ -1,8 +1,10 @@
-import Tamalean.Core.FullAttacker.Swap
-import Tamalean.Core.FullAttacker.Registry
-import Tamalean.Core.NonRedundant.DeconstructionFirst
-import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Core.Theory.GroundLayerSound
+module
+
+public import Tamalean.Core.FullAttacker.Swap
+public import Tamalean.Core.FullAttacker.Registry
+public import Tamalean.Core.NonRedundant.DeconstructionFirst
+public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Core.Theory.GroundLayerSound
 
 /-!
 # What the bridge to the full attacker needs of a model
@@ -48,6 +50,8 @@ deconstruction steps of `KUOrigin`) it fires the covering deconstruction rule an
 where he built the term himself it descends into its arguments, which he then knows.  The
 decisions read the simulated state, not the original trace.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

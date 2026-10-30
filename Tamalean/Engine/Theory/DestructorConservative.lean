@@ -1,6 +1,8 @@
-import Tamalean.Engine.Theory.DestructorLayer
-import Tamalean.Engine.Theory.Spine
-import Tamalean.Engine.Theory.NormalizationSpec
+module
+
+public import Tamalean.Engine.Theory.DestructorLayer
+public import Tamalean.Engine.Theory.Spine
+public import Tamalean.Engine.Theory.NormalizationSpec
 
 /-!
 # Destructor-free terms
@@ -8,6 +10,8 @@ import Tamalean.Engine.Theory.NormalizationSpec
 `destrFree`: no subterm of a term, a fact or an action is headed by a symbol carrying a destructor
 rule.  The proofs about these definitions are in `DestructorConservativeSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

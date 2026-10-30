@@ -1,4 +1,6 @@
-import Tamalean.Core.Theory.NormalizationSpecSound
+module
+
+public import Tamalean.Core.Theory.NormalizationSpecSound
 
 /-!
 # Canonical terms of a normalizing constructor
@@ -19,6 +21,8 @@ generically in the constructor `nm`, together with what follows from it:
 `TopCanon` is what a theory discharges; `Canon` is what the combination of theories
 (`DestructorLayer.lean`) reasons with.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Normalization
 

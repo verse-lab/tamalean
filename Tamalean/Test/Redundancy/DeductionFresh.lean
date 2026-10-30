@@ -1,6 +1,11 @@
-import Tamalean.Theories.DHGroup.FreshNames
-import Tamalean.Examples.DH.Model
-import Tamalean.Test.Spthy.DHExponent
+module
+
+public import Tamalean.Theories.DHGroup.FreshNames
+public import Tamalean.Examples.DH.Model
+public import Tamalean.Test.Spthy.DHExponent
+meta import Tamalean.Theories.DHGroup.FreshNames
+meta import Tamalean.Examples.DH.Model
+meta import Tamalean.Test.Spthy.DHExponent
 
 /-!
 # Fresh names under Diffie–Hellman, end to end
@@ -40,13 +45,15 @@ the kernel:
 * the proofs' axioms.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Redundancy.DeductionFresh
 
 open Tamalean.Core Tamalean.Core.Frontend Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Theories.DHGroup
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-private def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
+def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
   fun id => ts.getD id.val (.const "undef")
 
 /-- The names of the rules of a trace's steps. -/
@@ -66,10 +73,10 @@ namespace Fresh
 
 open DhFresh
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
-private abbrev transparent := transparentTerm registry [registryPairingHead]
+abbrev S := protocolSig
+abbrev Term := S.GTerm
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev transparent := transparentTerm registry [registryPairingHead]
 
 /-- **The requirements**, as the frontend emits them: fresh names' check of the rules without
 the part on the rules that read `KD`, which the kernel decides, the carrier's construction laws,
@@ -104,14 +111,14 @@ example : criteria.patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
       "illegalCoerce", "kdSecondArgument", "kdFresh"] := by decide +kernel
 
-private def nf (t : Term) : Term := registry.theory.normTerm t
-private def c : Term := .const "c"
-private def g : Term := .const "g"
+def nf (t : Term) : Term := registry.theory.normTerm t
+def c : Term := .const "c"
+def g : Term := .const "g"
 private def n : Term := .fresh 0
-private def x : Term := .fresh 1
+def x : Term := .fresh 1
 private def nc : Term := .func .pair [n, c]
-private def gx : Term := nf (.func .exp [g, x])
-private def ix : Term := nf (.func .inv [x])
+def gx : Term := nf (.func .exp [g, x])
+def ix : Term := nf (.func .inv [x])
 
 /-! ### A public name in clear -/
 
@@ -158,7 +165,7 @@ example : (registry.replayFrom initialState (criteria.eliminate pair)).isSome = 
 
 /-- The protocol sends `'g'^~x` and `inv(~x)`; the attacker receives both, coerces the inverse,
 takes `d_exp_0('g'^~x, inv(~x))`, which concludes `KD('g')`, coerces it and sends it. -/
-private def dexp : GDetailedTrace S := registry.traceOf
+def dexp : GDetailedTrace S := registry.traceOf
   [(AttackerRules.fr S, vals [x]), (Gen, vals [x]), (AttackerRules.irecv S, vals [gx]),
    (AttackerRules.irecv S, vals [ix]), (AttackerRules.coerce S, vals [ix]),
    (AttackerRules.kdTheory S .exp 0 (by decide), vals [gx, ix]),
@@ -197,10 +204,10 @@ theorem eliminate_dexp : registry.ValidTrace (criteria.eliminate dexp) ∧
 
 /-! ### The pattern -/
 
-private abbrev D : CriteriaData S := criteria.checkerData
+abbrev D : CriteriaData S := criteria.checkerData
 
 /-- A step of `irecv` that receives `'c'`, as a chain records it: the node and its conclusion. -/
-private def recvConst : Ctx S :=
+def recvConst : Ctx S :=
   stepRecord (AttackerRules.irecv S) (fun _ => .const "c") ⟨0⟩
 
 /-- **A step that concludes `KD` of a public name** is forbidden: `kdFresh`, the last pattern,
@@ -227,10 +234,10 @@ namespace Publish
 
 open DhPublish
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 
 /-- `All #i. KU(h('c')) @ #i ==> Ex #j. KU('c') @ #j & #j < #i`, written as a formula term. -/
-private abbrev kuHc : TraceFormula S :=
+abbrev kuHc : TraceFormula S :=
   .allT ⟨0⟩ (.imp (.action (.KU (.func .h [.const "c"])) ⟨0⟩)
     (.exT ⟨1⟩ (.and (.action (.KU (.const "c")) ⟨1⟩) (.tLt ⟨1⟩ ⟨0⟩))))
 

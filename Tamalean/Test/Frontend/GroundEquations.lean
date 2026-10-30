@@ -1,6 +1,11 @@
-import Tamalean.Core
-import Tamalean.Core.Normalized.GroundConservativeSound
-import Tamalean.Theories.DHGroup
+module
+
+public import Tamalean.Core
+public import Tamalean.Core.Normalized.GroundConservativeSound
+public import Tamalean.Theories.DHGroup
+meta import Tamalean.Core
+meta import Tamalean.Core.Normalized.GroundConservativeSound
+meta import Tamalean.Theories.DHGroup
 
 /-!
 # Frontend: equations with a ground right-hand side
@@ -29,6 +34,8 @@ least implicit pairing's `fst` and `snd`), so the base has one of two shapes:
 The rejection test pins the error for an equation that is neither a destructor equation nor
 a ground one.
 -/
+
+@[expose] public section
 
 open Tamalean.Core Tamalean.Core.Frontend
 

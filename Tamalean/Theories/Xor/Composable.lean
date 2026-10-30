@@ -1,6 +1,8 @@
-import Tamalean.Theories.Xor.Theory
-import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Core.Theory.SpineSubterm
+module
+
+public import Tamalean.Theories.Xor.Theory
+public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Core.Theory.SpineSubterm
 
 /-!
 # xor is composable
@@ -8,6 +10,8 @@ import Tamalean.Core.Theory.SpineSubterm
 `xorTheory xr zr` satisfies the destructor layer's `Composable` obligations, so
 `builtins: xor` combines with a model's own destructor equations.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.Xor
 

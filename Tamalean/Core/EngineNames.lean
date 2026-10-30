@@ -1,29 +1,57 @@
-import Tamalean.Engine.Tactics.RefutationVisualize
-import Tamalean.Engine.Tactics.WitnessTactic
-import Tamalean.Engine.Tactics.SourceTables
-import Tamalean.Engine.Frontend.TamarinFile
-import Tamalean.Engine.Frontend.DSL
-import Tamalean.Core.ModuloE.QuotientSemantics
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Normalized.ModuloTheorySound
-import Tamalean.Core.Normalized.RegistrySound
-import Tamalean.Core.Normalized.WitnessSound
-import Tamalean.Core.NonRedundant.Redundancy
-import Tamalean.Core.Proof.Sources.TraceFacts
-import Tamalean.Engine.Proof.Checker.RefutationChecker
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
-import Tamalean.Core.Proof.Checker.LemmaReuseSound
-import Tamalean.Core.Proof.Checker.RedundancyBuiltin
-import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
-import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
-import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
-import Tamalean.Core.Proof.Checker.RedundancyUnion
-import Tamalean.Core.Proof.Sources.SourceCasesSound
-import Tamalean.Core.Search.SolvedFormSound
-import Tamalean.Core.Proof.Leaves.Lemmas
-import Tamalean.Core.FullAttacker.Instance
+module
+
+public import Tamalean.Engine.Tactics.RefutationVisualize
+public import Tamalean.Engine.Tactics.WitnessTactic
+public import Tamalean.Engine.Tactics.SourceTables
+public import Tamalean.Engine.Frontend.TamarinFile
+public import Tamalean.Engine.Frontend.DSL
+public import Tamalean.Core.ModuloE.QuotientSemantics
+public import Tamalean.Core.Normalized.Origination
+public import Tamalean.Core.Normalized.ModuloTheorySound
+public import Tamalean.Core.Normalized.RegistrySound
+public import Tamalean.Core.Normalized.WitnessSound
+public import Tamalean.Core.NonRedundant.Redundancy
+public import Tamalean.Core.Proof.Sources.TraceFacts
+public import Tamalean.Engine.Proof.Checker.RefutationChecker
+public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+public import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
+public import Tamalean.Core.Proof.Checker.LemmaReuseSound
+public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
+public import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
+public import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
+public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
+public import Tamalean.Core.Proof.Checker.RedundancyUnion
+public import Tamalean.Core.Proof.Sources.SourceCasesSound
+public import Tamalean.Core.Search.SolvedFormSound
+public import Tamalean.Core.Proof.Leaves.Lemmas
+public import Tamalean.Core.FullAttacker.Instance
+meta import Tamalean.Engine.Tactics.RefutationVisualize
+meta import Tamalean.Engine.Tactics.WitnessTactic
+meta import Tamalean.Engine.Tactics.SourceTables
+meta import Tamalean.Engine.Frontend.TamarinFile
+meta import Tamalean.Engine.Frontend.DSL
+meta import Tamalean.Core.ModuloE.QuotientSemantics
+meta import Tamalean.Core.Normalized.Origination
+meta import Tamalean.Core.Normalized.ModuloTheorySound
+meta import Tamalean.Core.Normalized.RegistrySound
+meta import Tamalean.Core.Normalized.WitnessSound
+meta import Tamalean.Core.NonRedundant.Redundancy
+meta import Tamalean.Core.Proof.Sources.TraceFacts
+meta import Tamalean.Engine.Proof.Checker.RefutationChecker
+meta import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+meta import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+meta import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
+meta import Tamalean.Core.Proof.Checker.LemmaReuseSound
+meta import Tamalean.Core.Proof.Checker.RedundancyBuiltin
+meta import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
+meta import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
+meta import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
+meta import Tamalean.Core.Proof.Checker.RedundancyUnion
+meta import Tamalean.Core.Proof.Sources.SourceCasesSound
+meta import Tamalean.Core.Search.SolvedFormSound
+meta import Tamalean.Core.Proof.Leaves.Lemmas
+meta import Tamalean.Core.FullAttacker.Instance
 
 /-!
 # The proof library's constants that the tactics name
@@ -46,6 +74,8 @@ built:
 
 So a typo in a literal fails the build, as an unknown constant in a double-backtick name does.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.EngineNames
 
@@ -188,7 +218,7 @@ def isMetaModule (m : Name) : Bool :=
 
 /-- The names a value quotes with literals: `Name.mkStr` and `Name.mkNum` chains, the
 constructors, and `Name.mkStr1` … `Name.mkStr8`. -/
-partial def quotedName? (e : Expr) : Option Name := do
+meta partial def quotedName? (e : Expr) : Option Name := do
   let some c := e.getAppFn.constName? | none
   let args := e.getAppArgs
   if c == ``Name.anonymous && args.isEmpty then return .anonymous
@@ -206,7 +236,7 @@ partial def quotedName? (e : Expr) : Option Name := do
   none
 
 /-- Every name literal in `e`. -/
-def quotedNames (e : Expr) : Array Name :=
+meta def quotedNames (e : Expr) : Array Name :=
   go e #[]
 where
   go (e : Expr) (acc : Array Name) : Array Name :=

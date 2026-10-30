@@ -1,5 +1,9 @@
-import Tamalean.Theories.Xor.NormalDeduction
-import Tamalean.Test.Redundancy.NormalConstruction
+module
+
+public import Tamalean.Theories.Xor.NormalDeduction
+public import Tamalean.Test.Redundancy.NormalConstruction
+meta import Tamalean.Theories.Xor.NormalDeduction
+meta import Tamalean.Test.Redundancy.NormalConstruction
 
 /-!
 # Normal deduction under xor, end to end
@@ -35,12 +39,14 @@ kernel:
 * the theorems on a trace, and the proofs' axioms.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Redundancy.NormalDeductionXor
 
 open Tamalean.Core Tamalean.Core.Frontend Tamalean.Theories.Xor
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-private def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
+def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
   fun id => ts.getD id.val (.const "undef")
 
 /-- The names of the rules of a trace's steps. -/
@@ -58,8 +64,8 @@ namespace Names
 
 open XorNames
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
+abbrev S := protocolSig
+abbrev Term := S.GTerm
 
 /-- **The requirements**, as the frontend emits them, each decided by the kernel but for the
 carrier's laws: normal construction's, the two symbols, and the rules that read `KD`. -/
@@ -67,17 +73,17 @@ example : registryNormalDeduction =
     ⟨registryNormalConstruction, deductionCarrier_withDestructors _ _ _ _ _, by decide +kernel,
       by decide +kernel⟩ := rfl
 
-private abbrev requirements : DeductionRequirements registry .xor .zero :=
+abbrev requirements : DeductionRequirements registry .xor .zero :=
   registryNormalDeduction
 
-private def nf (t : Term) : Term := registry.theory.normTerm t
-private def a : Term := .fresh 0
-private def b : Term := .fresh 1
-private def c : Term := .fresh 2
-private def zero : Term := .func .zero []
-private def ab : Term := nf (.func .xor [a, b])
-private def bc : Term := nf (.func .xor [b, c])
-private def ac : Term := nf (.func .xor [a, c])
+def nf (t : Term) : Term := registry.theory.normTerm t
+def a : Term := .fresh 0
+def b : Term := .fresh 1
+def c : Term := .fresh 2
+def zero : Term := .func .zero []
+def ab : Term := nf (.func .xor [a, b])
+def bc : Term := nf (.func .xor [b, c])
+def ac : Term := nf (.func .xor [a, c])
 
 /-! ### The tests -/
 
@@ -103,7 +109,7 @@ example : admits Fun.xor Fun.zero Fun.xor 0 ab [b] = true ∧
 /-! ### The traces -/
 
 /-- The attacker receives `~a⊕~b`, `~b⊕~c` and `~c`. -/
-private def received : List (GLawfulProtocolRule S × S.TermValuation) :=
+def received : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(AttackerRules.fr S, vals [a]), (AttackerRules.fr S, vals [b]), (AttackerRules.fr S, vals [c]),
    (Leak, vals [a, b, c]),
    (AttackerRules.irecv S, vals [ab]), (AttackerRules.irecv S, vals [bc]),
@@ -111,7 +117,7 @@ private def received : List (GLawfulProtocolRule S × S.TermValuation) :=
 
 /-- **Two xor deconstructions in a row**: `d_xor_0(~a⊕~b, ~b⊕~c)`, which concludes `~a⊕~c`, and
 `d_xor_0(~a⊕~c, ~c)` on it; the attacker sends `~a`. -/
-private def twice : GDetailedTrace S := registry.traceOf (received ++
+def twice : GDetailedTrace S := registry.traceOf (received ++
   [(AttackerRules.coerce S, vals [bc]),
    (AttackerRules.kdTheory S .xor 0 (by decide), vals [ab, bc]),
    (AttackerRules.coerce S, vals [c]),
@@ -194,7 +200,7 @@ example : registry.ValidTrace (requirements.eliminate twice) ∧
 
 /-! ### The criterion among the model's criteria -/
 
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 /-- **The traces the model's criteria keep**: normal construction, normal deduction right after
 it, no coerced pair, the merges, and no step of the deconstruction rule at the second argument
@@ -236,11 +242,11 @@ namespace Patterns
 
 open XorNames Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-private abbrev S := protocolSig
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
-private abbrev D : CriteriaData S := criteria.checkerData
-private def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
-private def xorP (a b : S.GTermPattern) : S.GTermPattern := .func .xor [a, b]
+abbrev S := protocolSig
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev D : CriteriaData S := criteria.checkerData
+def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
+def xorP (a b : S.GTermPattern) : S.GTermPattern := .func .xor [a, b]
 private def hP (a : S.GTermPattern) : S.GTermPattern := .func .h [a]
 private def zeroP : S.GTermPattern := .func .zero []
 
@@ -255,7 +261,7 @@ private def closing (ctx : Ctx S) : List String :=
   (criteria.patterns.filter (·.check ctx)).map (·.name)
 
 /-- A node of the deconstruction rule of `f` at position `i`, at `#s`. -/
-private def dAt (f : Fun) (i : Nat) (inst : List S.GTermPattern) (s : TimeMetaId)
+def dAt (f : Fun) (i : Nat) (inst : List S.GTermPattern) (s : TimeMetaId)
     (hf : S.isDestructor f = false := by decide) : Ctx S :=
   [.node s ⟨AttackerRules.kdTheory S f i hf, inst⟩]
 
@@ -299,11 +305,11 @@ example : ∀ ctx ∈ [
 /-! ### `kdTwice` -/
 
 /-- Two xor deconstructions in a row: `d_xor_0` on `?0⊕?1` at `#1`, and `d_xor_0` at `#2`. -/
-private def after (link : List (Constraint S)) : Ctx S :=
+def after (link : List (Constraint S)) : Ctx S :=
   dAt .xor 0 [xorP (mv 0) (mv 1), mv 2] ⟨1⟩ ++ dAt .xor 0 [mv 3, mv 4] ⟨2⟩ ++ link
 
 /-- `d_xor_0` at `#1` supplies the `KD` premise of `d_xor_0` at `#2`. -/
-private def twiceCtx : Ctx S := after [.edge ⟨1⟩ 0 ⟨2⟩ 0]
+def twiceCtx : Ctx S := after [.edge ⟨1⟩ 0 ⟨2⟩ 0]
 
 /-- **An edge from the conclusion of `d_xor_0` into the `KD` premise of `d_xor_0`**: Tamarin's
 `forbiddenEdge` for `d_xor`. -/

@@ -1,6 +1,11 @@
-import Tamalean.Examples.Xor.Model
-import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-import Tamalean.Core.Proof.Invariants.FreshOrigin
+module
+
+public import Tamalean.Examples.Xor.Model
+public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+public import Tamalean.Core.Proof.Invariants.FreshOrigin
+meta import Tamalean.Examples.Xor.Model
+meta import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+meta import Tamalean.Core.Proof.Invariants.FreshOrigin
 
 /-!
 # LAK06: the registry and its carrier
@@ -19,6 +24,8 @@ Facts about the generated registry that every proof file uses.
   `withDestructors_theory_normFreshSubterm` at xor), and both destructor axioms project onto
   a direct argument of a normalized `pair` (`registry_projectsSubterm`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Examples.Xor.LAK06
 

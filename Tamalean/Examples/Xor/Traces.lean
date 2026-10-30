@@ -1,4 +1,7 @@
-import Tamalean.Examples.Xor.Properties
+module
+
+public import Tamalean.Examples.Xor.Properties
+meta import Tamalean.Examples.Xor.Properties
 
 /-!
 # LAK06: the two lemmas settled by a concrete trace
@@ -25,35 +28,37 @@ projections: `witness` goes through `ModuloTheory.not_holds_of_witness` and
 a trace.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Examples.Xor.Traces
 
 open Tamalean.Core Tamalean.Examples.Xor.LAK06
 
 /-! ## Common vocabulary -/
 
-private abbrev Term := protocolSig.GTerm
-private abbrev N : Term → Term := registry.theory.normTerm
+abbrev Term := protocolSig.GTerm
+abbrev N : Term → Term := registry.theory.normTerm
 
-private def kT : Term := .fresh 0
-private def r0T : Term := .fresh 1
-private def r1T : Term := .fresh 2
-private def cT : Term := .const "c"
-private def xorT (a b : Term) : Term := .func .xor [a, b]
-private def hT (a : Term) : Term := .func .h [a]
-private def pairT (a b : Term) : Term := .func .pair [a, b]
+def kT : Term := .fresh 0
+def r0T : Term := .fresh 1
+def r1T : Term := .fresh 2
+def cT : Term := .const "c"
+def xorT (a b : Term) : Term := .func .xor [a, b]
+def hT (a : Term) : Term := .func .h [a]
+def pairT (a b : Term) : Term := .func .pair [a, b]
 
 /-! ## The READER attack (Tamarin: `noninjectiveagreementREADER` falsified, 13 steps) -/
 
 namespace Attack
 
 /-- The tag's hash when it is sent `r0 := "c"`. -/
-private def H1 : Term := N (hT (xorT (xorT cT r1T) kT))
+def H1 : Term := N (hT (xorT (xorT cT r1T) kT))
 /-- The tag's output `<~r1, h("c" ⊕ ~r1 ⊕ ~k)>`. -/
-private def tagOut : Term := N (pairT r1T (hT (xorT (xorT cT r1T) kT)))
-private def X1 : Term := N (xorT r0T cT)
+def tagOut : Term := N (pairT r1T (hT (xorT (xorT cT r1T) kT)))
+def X1 : Term := N (xorT r0T cT)
 /-- What the attacker sends the reader as `r1`: `~r0 ⊕ "c" ⊕ ~r1`. -/
-private def R1 : Term := N (xorT X1 r1T)
-private def rdrIn : Term := N (pairT R1 H1)
+def R1 : Term := N (xorT X1 r1T)
+def rdrIn : Term := N (pairT R1 H1)
 
 /-- **The attack**: the reader's challenge and the tag's answer to `"c"`, combined. -/
 def attack : List (Witness.StepD protocolSig) := Witness.ofNamed registry
@@ -76,9 +81,9 @@ theorem noninjectiveagreementREADER_falsified : ¬ Properties.noninjectiveagreem
 namespace Exec
 
 /-- The tag's honest output `<~r1, h(~r0 ⊕ ~r1 ⊕ ~k)>`. -/
-private def tagOut : Term := N (pairT r1T (hT (xorT (xorT r0T r1T) kT)))
+def tagOut : Term := N (pairT r1T (hT (xorT (xorT r0T r1T) kT)))
 /-- The reader's confirmation `h(h(~r0 ⊕ ~r1 ⊕ ~k) ⊕ ~k ⊕ ~r0)`. -/
-private def rdrOut : Term := N (hT (xorT (xorT (hT (xorT (xorT r0T r1T) kT)) kT) r0T))
+def rdrOut : Term := N (hT (xorT (xorT (hT (xorT (xorT r0T r1T) kT)) kT) r0T))
 
 /-- **The honest run**, each message relayed by the attacker. -/
 def run : List (Witness.StepD protocolSig) := Witness.ofNamed registry

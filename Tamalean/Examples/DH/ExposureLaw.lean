@@ -1,5 +1,9 @@
-import Tamalean.Examples.DH.Types
-import Tamalean.Theories.DHGroup.Exposure
+module
+
+public import Tamalean.Examples.DH.Types
+public import Tamalean.Theories.DHGroup.Exposure
+meta import Tamalean.Examples.DH.Types
+meta import Tamalean.Theories.DHGroup.Exposure
 
 /-!
 # The model's carrier, for the generic exposure analysis
@@ -15,6 +19,8 @@ the message of `sign`, every field of a five-field `format`), and the law is
 The law is a fact about the equational theory, not about the protocol's rules; nothing here
 is a proof: the model supplies the analysis's result as data, checked by `decide`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Examples.DH.ExposureLaw
 

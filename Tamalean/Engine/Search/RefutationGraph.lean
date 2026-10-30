@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Checker.RefutationChecker
+module
+
+public import Tamalean.Engine.Proof.Checker.RefutationChecker
 
 /-!
 # The graph model of a refutation context, and its text rendering
@@ -21,6 +23,8 @@ it.  Every rendering takes a `Printer`, how it prints term patterns: the visuali
 `toString`, a dead end's resolves them through the leaf's definitions and marks their sorts.
 Display only: nothing here is trusted.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Graph
 
@@ -125,7 +129,7 @@ structure Graph where
 /-- The head symbol of a rendered fact/action, e.g. `"Psk"` from `"Psk(?1, ?0)"`. -/
 def headOfStr (s : String) : String := (s.takeWhile (· != '(')).copy
 
-private structure Raw where
+structure Raw where
   ruleAts : List (Nat × String × List String) := []
   prems : List (Nat × String) := []
   facts : List (Nat × String) := []
@@ -135,7 +139,7 @@ private structure Raw where
   nes : List (Nat × Nat) := []
   notes : List String := []
 
-private def collect (pr : Printer Sig) : Ctx Sig → Raw
+def collect (pr : Printer Sig) : Ctx Sig → Raw
   | [] => {}
   | c :: rest =>
     let r := collect pr rest
@@ -170,7 +174,7 @@ private def collect (pr : Printer Sig) : Ctx Sig → Raw
 /-! ## Equality classes, edges, layers -/
 
 /-- Merge slots into `=`-classes (small contexts: quadratic union is fine). -/
-private def groupsOf (slots : List Nat) (eqs : List (Nat × Nat)) : List (List Nat) :=
+def groupsOf (slots : List Nat) (eqs : List (Nat × Nat)) : List (List Nat) :=
   let init := slots.eraseDups.map ([·])
   eqs.foldl (init := init) fun gs (a, b) =>
     let ga := (gs.find? (·.contains a)).getD [a]
@@ -178,18 +182,18 @@ private def groupsOf (slots : List Nat) (eqs : List (Nat × Nat)) : List (List N
     if ga == gb then gs
     else (ga ++ gb) :: gs.filter (fun g => g != ga && g != gb)
 
-private def repOf (gs : List (List Nat)) (s : Nat) : Nat :=
+def repOf (gs : List (List Nat)) (s : Nat) : Nat :=
   match gs.find? (·.contains s) with
   | some [] | none => s
   | some (x :: xs) => xs.foldl Nat.min x
 
-private def lookupAll (xs : List (Nat × String)) (g : List Nat) : List String :=
+def lookupAll (xs : List (Nat × String)) (g : List Nat) : List String :=
   ((xs.filter (fun p => g.contains p.1)).map (·.2)).eraseDups
 
 /-- Kahn layering over the happens-before edges, producers first.  Fuelled by
 the node count; on a (semantically impossible) cycle the remainder becomes one
 final layer. -/
-private def layersOf : Nat → List Nat → List (Nat × Nat) → List (List Nat)
+def layersOf : Nat → List Nat → List (Nat × Nat) → List (List Nat)
   | 0, rem, _ => if rem.isEmpty then [] else [rem]
   | fuel + 1, rem, es =>
     if rem.isEmpty then []
@@ -316,7 +320,7 @@ def identOf (s : String) : String :=
 /-- Candidate occurrences of facts for `chase <head> <n>`, in context order — mirrors `ctxFacts`
 + `pickMatch`, which select by the registry's own name, exactly: the premises of the context's
 nodes, in the state at their slots, as the search and the step tactics read them. -/
-private def occurrenceCandidates (ctx : Ctx Sig) (head : String) :
+def occurrenceCandidates (ctx : Ctx Sig) (head : String) :
     List (GFactPattern Sig × TimeMetaId) :=
   ctx.flatMap fun
     | .node s n => n.premises.filterMap fun F =>
@@ -325,14 +329,14 @@ private def occurrenceCandidates (ctx : Ctx Sig) (head : String) :
 
 /-- The slot of the first occurrence of the fact `F` in a state, in context order: the occurrence
 `chase F` takes without an index. -/
-private def frontSlot? (F : GFactPattern Sig) (ctx : Ctx Sig) : Option TimeMetaId :=
+def frontSlot? (F : GFactPattern Sig) (ctx : Ctx Sig) : Option TimeMetaId :=
   (ctx.flatMap fun c => match c with
     | .node slot n => if n.premises.contains F then [slot] else []
     | _ => []).head?
 
 /-- The observations whose action has the head `head`, with their slots, in the order the
 `origin` tactic numbers them. -/
-private def observationCandidates (ctx : Ctx Sig) (head : String) :
+def observationCandidates (ctx : Ctx Sig) (head : String) :
     List (GActionPattern Sig × TimeMetaId) :=
   ctx.expand.filterMap fun
     | .formula (.atom true (.action A s)) =>
@@ -341,7 +345,7 @@ private def observationCandidates (ctx : Ctx Sig) (head : String) :
 
 /-- The 1-based disambiguation index the named tactic needs (empty when the
 name alone is unambiguous). -/
-private def idxSuffix [BEq α] (cands : List α) (x : α) : String :=
+def idxSuffix [BEq α] (cands : List α) (x : α) : String :=
   if cands.length ≤ 1 then ""
   else match cands.findIdx? (· == x) with
     | some i => s!" {i + 1}"

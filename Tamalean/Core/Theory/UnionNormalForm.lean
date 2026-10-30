@@ -1,5 +1,7 @@
-import Tamalean.Core.Theory.ACComposable
-import Tamalean.Core.Theory.RootHeads
+module
+
+public import Tamalean.Core.Theory.ACComposable
+public import Tamalean.Core.Theory.RootHeads
 
 /-!
 # The normal form of a union
@@ -31,6 +33,8 @@ The law is proved once for every rewrite theory in which `u` is such a symbol:
   a ground head normalizes to itself or to a constant.
 * `RTheory.UnionAt.carrier`: the two together are the carrier's law.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

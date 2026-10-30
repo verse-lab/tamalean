@@ -1,8 +1,15 @@
-import Tamalean.Engine.Proof.Checker.RefutationChecker
-import Tamalean.Engine.Normalized.ModuloTheory
-import Tamalean.Engine.Proof.Checker.RedundancyChecker
-import Tamalean.Engine.FullAttacker.RenamingInvariance
-import Tamalean.Engine.Search.Seed
+module
+
+public import Tamalean.Engine.Proof.Checker.RefutationChecker
+public import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Engine.Proof.Checker.RedundancyChecker
+public import Tamalean.Engine.FullAttacker.RenamingInvariance
+public import Tamalean.Engine.Search.Seed
+public meta import Tamalean.Engine.Proof.Checker.RefutationChecker
+public meta import Tamalean.Engine.Normalized.ModuloTheory
+public meta import Tamalean.Engine.Proof.Checker.RedundancyChecker
+public meta import Tamalean.Engine.FullAttacker.RenamingInvariance
+public meta import Tamalean.Engine.Search.Seed
 
 /-!
 # Entering a property goal: the seed of a refutation
@@ -42,6 +49,8 @@ consequent and seeded as formulas.  Its timepoint equalities are solved first, b
 substitution, as Tamarin solves an equation between temporal variables: each distinct timepoint
 has one slot (`prepareAntecedent`).
 -/
+
+public meta section
 
 /-- **Report the goals whose seed is reflected**, off by default: with
 `set_option tamalean.seedReport true`, `certify` and `certify_all_traces` log each goal whose seed

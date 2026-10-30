@@ -1,4 +1,6 @@
-import Tamalean.Core.Normalized.NodeSound
+module
+
+public import Tamalean.Core.Normalized.NodeSound
 
 /-!
 # A leaf's constraints as hypotheses
@@ -43,6 +45,8 @@ a literal context each `realC cₖ` unfolds, by computation alone, to a proposit
 states those propositions as they unfold and leaves their check to the kernel, so no `simp`
 runs.  Nothing here depends on the plan or on the checker.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Leaf
 

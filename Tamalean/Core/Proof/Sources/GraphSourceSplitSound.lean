@@ -1,5 +1,7 @@
-import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
-import Tamalean.Core.Proof.Checker.RedundancyNormal
+module
+
+public import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
+public import Tamalean.Core.Proof.Checker.RedundancyNormal
 
 /-!
 # A graph source for the traces the criteria keep, from one over every trace
@@ -27,6 +29,8 @@ The cases the sources build have no binder (`goalStepCase_binderFree`, `witnessC
 and the steps a source leaves out are constructions at symbols of the theory where a model's
 check says so (`stepsAreTheoryConstructions_spec`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

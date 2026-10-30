@@ -1,5 +1,9 @@
-import Tamalean.Core.Normalized.Semantics
-import Tamalean.Examples.Minimal.Pattern
+module
+
+public import Tamalean.Core.Normalized.Semantics
+public import Tamalean.Examples.Minimal.Pattern
+meta import Tamalean.Core.Normalized.Semantics
+meta import Tamalean.Examples.Minimal.Pattern
 
 /-!
 # MinimalPSK: the happy path
@@ -11,6 +15,8 @@ built-in `Fresh` label and of the redundancy criteria run on it
 proved by it: `certify` builds a run of its own (`CertifiedProofs.lean`).  The smoke tests of the
 attacker's `fr` step are in `Tamalean/Test/Semantics/FrStep.lean`.
 -/
+
+@[expose] public section
 
 -- ============================================================================
 -- The happy path: a complete protocol run
@@ -30,16 +36,16 @@ namespace Tamalean.Examples.Minimal.ExampleTraces.HappyPath
 
 open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
 
-private def A : Term := .const "A"
-private def B : Term := .const "B"
-private def psk : Term := .fresh 0
-private def sidA : Term := .fresh 1
-private def sidB : Term := .fresh 2
-private def n : Term := .fresh 3
+def A : Term := .const "A"
+def B : Term := .const "B"
+def psk : Term := .fresh 0
+def sidA : Term := .fresh 1
+def sidB : Term := .fresh 2
+def n : Term := .fresh 3
 /-- First protocol message: `senc(<$1, n>, psk)`. -/
-private def m1 : Term := sencT (pairT (.const "1") n) psk
+def m1 : Term := sencT (pairT (.const "1") n) psk
 /-- Second protocol message: `senc(<$2, h(n)>, psk)`. -/
-private def m2 : Term := sencT (pairT (.const "2") (hashT n)) psk
+def m2 : Term := sencT (pairT (.const "2") (hashT n)) psk
 
 /-- **The seventeen steps**, each a rule of the registry and the values of its parameters. -/
 def happyRun : List (Witness.StepD protocolSig) := Witness.ofNamed registry

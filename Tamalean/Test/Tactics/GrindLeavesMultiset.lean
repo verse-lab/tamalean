@@ -1,6 +1,11 @@
-import Tamalean.Test.Redundancy.UnionElements
-import Tamalean.Test.Redundancy.Pairing
-import Tamalean.Test.Tactics.GrindLeaves
+module
+
+public import Tamalean.Test.Redundancy.UnionElements
+public import Tamalean.Test.Redundancy.Pairing
+public import Tamalean.Test.Tactics.GrindLeaves
+meta import Tamalean.Test.Redundancy.UnionElements
+meta import Tamalean.Test.Redundancy.Pairing
+meta import Tamalean.Test.Tactics.GrindLeaves
 
 /-!
 # Multiset union: leaves in Lean's context
@@ -14,6 +19,8 @@ association and order (the AC module), and a union distinct from another union (
 multiplicities: cancellation), from one of its parts (the sizes), from a pair or a fresh name
 (`headOf`).  Each `fail_if_success` pins that the lemmas are needed.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Tactics.GrindLeavesMultiset
 

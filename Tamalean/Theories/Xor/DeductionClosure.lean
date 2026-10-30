@@ -1,4 +1,6 @@
-import Tamalean.Theories.Xor.Deduction
+module
+
+public import Tamalean.Theories.Xor.Deduction
 
 /-!
 # Normal deduction under xor: the known terms are closed under `⊕`
@@ -39,6 +41,8 @@ another induction (its Lemma 3); this one reads the run instead.
 result.  The blocks are data, which the kernel evaluates in the criterion's elimination; the
 recursions take their fuel from the run's length and the leaves' number.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.Xor
 

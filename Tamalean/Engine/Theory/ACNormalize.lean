@@ -1,5 +1,7 @@
-import Tamalean.Engine.Theory.Spine
-import Tamalean.Engine.Theory.NormalizationSpec
+module
+
+public import Tamalean.Engine.Theory.Spine
+public import Tamalean.Engine.Theory.NormalizationSpec
 
 /-!
 # The AC engine's data layer: many symbols, one normalizer
@@ -30,6 +32,8 @@ Structural recursion only, and the recursion position is a literal: a computed
 recursion argument is rejected by the structural-recursion checker, and well-founded
 recursion does not reduce in the kernel.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.AC
 

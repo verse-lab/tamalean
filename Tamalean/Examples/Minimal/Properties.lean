@@ -1,5 +1,9 @@
-import Tamalean.Core
-import Tamalean.Examples.Minimal.Pattern
+module
+
+public import Tamalean.Core
+public import Tamalean.Examples.Minimal.Pattern
+meta import Tamalean.Core
+meta import Tamalean.Examples.Minimal.Pattern
 
 /-!
 # MinimalPSK: nonce secrecy, stated
@@ -9,6 +13,8 @@ tutorial (`TacticShowcase.lean`) and the tests prove: `nonceSecrecyProperty`, wh
 `minimal.spthy`'s `nonce_secrecy`, and `nonceSecrecyWoHonestyProperty`, with the weaker escape.
 The protocol's other lemmas are stated where they are proved, in `CertifiedProofs.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Examples.Minimal.Properties
 

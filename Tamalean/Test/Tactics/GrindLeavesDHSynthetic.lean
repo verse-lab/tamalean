@@ -1,4 +1,7 @@
-import Tamalean.Examples.DH.Model
+module
+
+public import Tamalean.Examples.DH.Model
+meta import Tamalean.Examples.DH.Model
 
 /-!
 # Diffie–Hellman leaves the corpus does not have yet
@@ -11,6 +14,8 @@ hypotheses, and closed by `grind` with the translation lemmas and the DH group's
 (`Theories/DHGroup/Leaves.lean`).  The `fail_if_success` checks pin what each needs: the
 coefficient map for terms that differ, the AC module for terms that are equal.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Tactics.GrindLeavesDHSynthetic
 

@@ -1,6 +1,11 @@
-import Tamalean.Core
-import Tamalean.Theories.DHGroup
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.DHGroup
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # The record of a registry
@@ -19,6 +24,8 @@ does not evaluate them again for each goal.  These tests check:
 * that `certify` proves a lemma over a recorded registry.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Tactics.RegistryRecordTest
 
 tamarin_theory_file "../Spthy/spthy/two_fresh.spthy"
@@ -29,7 +36,7 @@ open Tamalean.Core Tamalean.Core.Refutation.Interactive
 
 /-- The record of the registry `e` in one line: the number of entries of each of its tables, and
 whether each table is, by the kernel, the list of the recorded entries; or that it has none. -/
-def describeRecord (e : Expr) : MetaM MessageData := do
+meta def describeRecord (e : Expr) : MetaM MessageData := do
   let some r ← registryRecord? e | return m!"{e}: no record"
   let sig := (← whnfR (← inferType e)).appArg!
   let mut parts : Array MessageData := #[]

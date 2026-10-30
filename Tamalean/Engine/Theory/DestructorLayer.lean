@@ -1,7 +1,9 @@
-import Tamalean.Engine.Theory.RTheory
-import Tamalean.Engine.Theory.NormalizationSpec
-import Tamalean.Engine.Theory.DestructorMatch
-import Tamalean.Engine.Syntax.Rewrite
+module
+
+public import Tamalean.Engine.Theory.RTheory
+public import Tamalean.Engine.Theory.NormalizationSpec
+public import Tamalean.Engine.Theory.DestructorMatch
+public import Tamalean.Engine.Syntax.Rewrite
 
 /-!
 # The destructor layer: a certified theory plus the model's own equations
@@ -31,6 +33,8 @@ obligation reduces to `R`'s.
 
 The proofs about these definitions are in `DestructorLayerSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

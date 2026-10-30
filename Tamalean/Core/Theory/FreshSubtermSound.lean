@@ -1,6 +1,8 @@
-import Tamalean.Engine.Theory.FreshSubterm
-import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Core.Theory.ACComposable
+module
+
+public import Tamalean.Engine.Theory.FreshSubterm
+public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Core.Theory.ACComposable
 
 /-!
 # Normalization never invents a fresh atom — not even as a subterm
@@ -37,6 +39,8 @@ normalizer that fixes the atoms, `~n ⊑ nrm t → ~n ⊑ t` for *every* term `t
 
 The definitions it is about are in `FreshSubterm.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

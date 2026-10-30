@@ -1,6 +1,8 @@
-import Tamalean.Core.Search.FormulasHold
-import Tamalean.Core.Search.SearchInstances
-import Tamalean.Core.Search.Invariant.GuardedUniversals
+module
+
+public import Tamalean.Core.Search.FormulasHold
+public import Tamalean.Core.Search.SearchInstances
+public import Tamalean.Core.Search.Invariant.GuardedUniversals
 
 /-!
 # The universals of a solved leaf on the built trace
@@ -30,6 +32,8 @@ the built trace (`MatchRead`) where the leaf observes each action guard's action
 guard's time point (`matchRead_of_guardsObserved`, `GuardsMatch.lean`), which the trace read off a
 solved leaf gives (`SolvedBuilt.guardsObservedAt`, `GuardsObserved.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

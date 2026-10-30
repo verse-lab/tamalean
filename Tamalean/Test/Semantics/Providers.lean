@@ -1,7 +1,13 @@
-import Tamalean.Core.Normalized.Providers
-import Tamalean.Core.Normalized.WitnessSound
-import Tamalean.Examples.Minimal.ExampleTraces
-import Tamalean.Test.Search.LeafMoves
+module
+
+public import Tamalean.Core.Normalized.Providers
+public import Tamalean.Core.Normalized.WitnessSound
+public import Tamalean.Examples.Minimal.ExampleTraces
+public import Tamalean.Test.Search.LeafMoves
+meta import Tamalean.Core.Normalized.Providers
+meta import Tamalean.Core.Normalized.WitnessSound
+meta import Tamalean.Examples.Minimal.ExampleTraces
+meta import Tamalean.Test.Search.LeafMoves
 
 /-!
 # The provider assignment of a trace
@@ -20,6 +26,8 @@ earlier conclusion with its fact, no linear conclusion twice.  Here, by `decide 
   what an edge will use to identify the two consumers of one linear fact;
 * a premise has one provider (`Providers.provider_unique`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Semantics.Providers
 

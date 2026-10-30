@@ -1,4 +1,6 @@
-import Tamalean.Core.Proof.Checker.RedundancyDeduction
+module
+
+public import Tamalean.Core.Proof.Checker.RedundancyDeduction
 
 /-!
 # Normal deduction at a theory's symbols: the elimination
@@ -41,6 +43,8 @@ criterion concludes; its counterpart has `KU(~h^~y)`.
   (`Requirements.normalConstruction_of_normalDeduction`).  None takes an earlier criterion as a
   hypothesis.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

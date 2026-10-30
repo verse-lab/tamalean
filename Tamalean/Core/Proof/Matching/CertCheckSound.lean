@@ -1,8 +1,10 @@
-import Tamalean.Engine.Proof.Matching.CertCheck
-import Tamalean.Core.Proof.Matching.ValuationsBridge
-import Tamalean.Core.Theory.ClashSound
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Proof.Matching.UnifySound
+module
+
+public import Tamalean.Engine.Proof.Matching.CertCheck
+public import Tamalean.Core.Proof.Matching.ValuationsBridge
+public import Tamalean.Core.Theory.ClashSound
+public import Tamalean.Core.Normalized.Origination
+public import Tamalean.Core.Proof.Matching.UnifySound
 
 /-!
 # The carrier gate: the proofs
@@ -10,6 +12,8 @@ import Tamalean.Core.Proof.Matching.UnifySound
 The laws the gates of syntactic matching rest on, and that no gate is narrower than the flag it
 replaced.  The code they are about is in `CertCheck.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

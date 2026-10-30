@@ -1,5 +1,7 @@
-import Tamalean.Engine.Search.SolvedCheck
-import Tamalean.Engine.Search.Driver
+module
+
+public import Tamalean.Engine.Search.SolvedCheck
+public import Tamalean.Engine.Search.Driver
 
 /-!
 # The leaves the search reaches, and those the checker reaches
@@ -36,6 +38,8 @@ attacker's rules the checker and the source cases build nodes of
 (`GRuleRegistry.sidesOnVariablesB`), and no rule that logs a `KU` or a `K` together with another
 action (`GRuleRegistry.attackerActionsAloneB`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

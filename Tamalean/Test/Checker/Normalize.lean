@@ -1,7 +1,13 @@
-import Tamalean.Core
-import Tamalean.Theories.DHGroup
-import Tamalean.Theories.Xor
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.DHGroup
+public import Tamalean.Theories.Xor
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Theories.Xor
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # Rewriting a term of a context into its normal form
@@ -31,6 +37,8 @@ Diffie–Hellman theory, and `Pads`, one over xor:
 7. **in a proof**: a refutation the kernel checks, by a plan with the step;
 8. the axioms of the soundness theorems.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Checker.Normalize
 
@@ -62,8 +70,8 @@ section DH
 
 open Keys
 
-private abbrev S := protocolSig
-private abbrev Pat := S.GTermPattern
+abbrev S := protocolSig
+abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 private def g : Pat := .const "g"
@@ -71,7 +79,7 @@ private def expP (b e : Pat) : Pat := .func .exp [b, e]
 private def multP (a b : Pat) : Pat := .func .mult [a, b]
 private def invP (a : Pat) : Pat := .func .inv [a]
 private def hP (a : Pat) : Pat := .func .h [a]
-private abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
+abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 private def ikey (t : Pat) : GActionPattern S := .ProtoAction .IKey [t]
 
@@ -168,8 +176,8 @@ section Xor
 
 open Pads
 
-private abbrev SX := protocolSig
-private abbrev PatX := SX.GTermPattern
+abbrev SX := protocolSig
+abbrev PatX := SX.GTermPattern
 
 private def mx (k : Nat) : PatX := .metaVar ⟨k⟩
 private def xorP (a b : PatX) : PatX := .func .xor [a, b]

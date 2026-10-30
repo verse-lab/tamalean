@@ -1,4 +1,6 @@
-import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
+module
+
+public import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
 
 /-!
 # Deconstruction before construction with normal deduction: the elimination
@@ -64,6 +66,8 @@ theory symbol in a normal form is a normal application, which the theory proves 
 from `FreshRequirements`).  Deconstruction before construction with fresh names is then one
 criterion, with one elimination (`freshStep`, `Builtin.deductionOrderFreshCriteria`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

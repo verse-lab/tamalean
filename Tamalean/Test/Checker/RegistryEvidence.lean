@@ -1,10 +1,19 @@
-import Tamalean.Core
-import Tamalean.Examples.Minimal.MinimalPSK
-import Tamalean.Examples.DH.Model
-import Tamalean.Examples.Xor.Model
-import Tamalean.Test.Frontend.Builtins
-import Tamalean.Test.Frontend.GroundEquations
-import Tamalean.Test.Spthy.DeepDestructors
+module
+
+public import Tamalean.Core
+public import Tamalean.Examples.Minimal.MinimalPSK
+public import Tamalean.Examples.DH.Model
+public import Tamalean.Examples.Xor.Model
+public import Tamalean.Test.Frontend.Builtins
+public import Tamalean.Test.Frontend.GroundEquations
+public import Tamalean.Test.Spthy.DeepDestructors
+meta import Tamalean.Core
+meta import Tamalean.Examples.Minimal.MinimalPSK
+meta import Tamalean.Examples.DH.Model
+meta import Tamalean.Examples.Xor.Model
+meta import Tamalean.Test.Frontend.Builtins
+meta import Tamalean.Test.Frontend.GroundEquations
+meta import Tamalean.Test.Spthy.DeepDestructors
 
 /-!
 # The registry's evidence
@@ -30,6 +39,8 @@ themselves, evaluated where they are read (`RegistryEvidence.ofChecks`).  What i
   `inOnlyFromSendB`, its record says so, and a received message gets no sending step there
   (`exploitAt`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Checker.RegistryEvidence
 
@@ -91,7 +102,7 @@ Diffie–Hellman, xor and multiset union, with ground equations, and with equati
 carrier's root. -/
 
 /-- The records in the environment, the frontend's: their names and whether every fact holds. -/
-def frontendRecords : MetaM (List (Name × Bool)) := do
+meta def frontendRecords : MetaM (List (Name × Bool)) := do
   let mut out := []
   for (c, ci) in (← getEnv).constants.toList do
     unless ci.type.isAppOf ``RegistryEvidence do continue
@@ -126,7 +137,7 @@ run_meta do
 
 /-! ## The reductions read the record -/
 
-private abbrev S := Tamalean.Examples.Minimal.MinimalPSK.protocolSig
+abbrev S := Tamalean.Examples.Minimal.MinimalPSK.protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
 section Reads

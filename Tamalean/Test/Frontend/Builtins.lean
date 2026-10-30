@@ -1,7 +1,13 @@
-import Tamalean.Core
-import Tamalean.Theories.DHGroup
-import Tamalean.Theories.Xor
-import Tamalean.Theories.Multiset
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.DHGroup
+public import Tamalean.Theories.Xor
+public import Tamalean.Theories.Multiset
+meta import Tamalean.Core
+meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Theories.Xor
+meta import Tamalean.Theories.Multiset
 
 /-!
 # Frontend builtins: one small `tamarin_theory` per equational builtin
@@ -21,6 +27,8 @@ term is read off the generated rule and normalized by `registry.theory.normTerm`
 The error tests pin the frontend's rejections: two equational builtins, an unknown
 builtin, and operators used without their builtin.
 -/
+
+@[expose] public section
 
 open Tamalean.Core Tamalean.Core.Frontend
 

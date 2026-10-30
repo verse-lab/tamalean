@@ -1,5 +1,7 @@
-import Tamalean.Core.Proof.Matching.Determinacy
-import Tamalean.Engine.Proof.Matching.MatchSound
+module
+
+public import Tamalean.Core.Proof.Matching.Determinacy
+public import Tamalean.Engine.Proof.Matching.MatchSound
 
 /-!
 # Valuations bridge: from a producing step's valuation to the property valuation
@@ -23,6 +25,8 @@ chase, or the consequent to emit) satisfies
 sees equals the next query under the property valuation.  This is precisely the
 binding extraction the hand proof did by bespoke `simp`; here it is generic.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

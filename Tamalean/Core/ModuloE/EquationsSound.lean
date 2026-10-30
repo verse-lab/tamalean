@@ -1,4 +1,6 @@
-import Tamalean.Engine.ModuloE.Equations
+module
+
+public import Tamalean.Engine.ModuloE.Equations
 
 /-!
 # Equality modulo `E`: the proofs
@@ -6,6 +8,8 @@ import Tamalean.Engine.ModuloE.Equations
 `EquationalEq.mono`: equality modulo a list of equations is equality modulo every larger list.  The
 code they are about is in `Equations.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Normalization
 

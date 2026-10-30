@@ -1,6 +1,8 @@
-import Tamalean.Engine.Proof.Invariants.InvariantCover
-import Tamalean.Core.Proof.Invariants.ExposureCoverSound
-import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+module
+
+public import Tamalean.Engine.Proof.Invariants.InvariantCover
+public import Tamalean.Core.Proof.Invariants.ExposureCoverSound
+public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 
 /-!
 # A forward invariant checked once per model: the proofs
@@ -8,6 +10,8 @@ import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 That the environment is sound, that every step keeps the invariant, and so that it holds on every
 valid trace.  The code they are about is in `InvariantCover.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.InvariantCover
 

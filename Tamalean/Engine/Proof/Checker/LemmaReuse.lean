@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Checker.Instantiate
-import Tamalean.Engine.Normalized.ModuloTheory
+module
+
+public import Tamalean.Engine.Proof.Checker.Instantiate
+public import Tamalean.Engine.Normalized.ModuloTheory
 
 /-!
 # Reusing proved lemmas in a refutation
@@ -30,6 +32,8 @@ not seeded again (`seededIn`).  The step-by-step tactics seed nothing.
 The proofs about these definitions are in `LemmaReuseSound.lean`.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Core
 
 open Refutation.Checker
@@ -59,7 +63,7 @@ def seeded (L : ReusableLemma registry) (offM offT : Nat) : NNFFormula Sig :=
   L.formula.mapVars (shiftM offM) (shiftT offT)
 
 /-- How far `φ`'s binders of one kind sit above `L`'s (`0` when either has none). -/
-private def binderOffset (ofL ofφ : List Nat) : Nat :=
+def binderOffset (ofL ofφ : List Nat) : Nat :=
   match ofL.min?, ofφ.min? with
   | some a, some b => b - a
   | _, _ => 0

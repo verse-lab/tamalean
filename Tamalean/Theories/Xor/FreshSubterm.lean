@@ -1,5 +1,7 @@
-import Tamalean.Theories.Xor.Composable
-import Tamalean.Core.Theory.FreshSubtermSound
+module
+
+public import Tamalean.Theories.Xor.Composable
+public import Tamalean.Core.Theory.FreshSubtermSound
 
 /-!
 # The subterm freshness law for xor
@@ -13,6 +15,8 @@ As for the DH group, there is no new per-theory argument: the parity list is a s
 arguments' flattened atoms — `xorTheory_alien_subterm` in `Composable.lean` — and the generic
 `RTheory.Composable.normFreshSubterm` reads the law off it.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.Xor
 

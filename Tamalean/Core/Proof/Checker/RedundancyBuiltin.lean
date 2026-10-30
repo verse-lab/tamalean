@@ -1,7 +1,9 @@
-import Tamalean.Core.Proof.Checker.RedundancyFreshSound
-import Tamalean.Core.Proof.Checker.RedundancyNormal
-import Tamalean.Core.NonRedundant.Merges
-import Tamalean.Core.NonRedundant.DeconstructionFirst
+module
+
+public import Tamalean.Core.Proof.Checker.RedundancyFreshSound
+public import Tamalean.Core.Proof.Checker.RedundancyNormal
+public import Tamalean.Core.NonRedundant.Merges
+public import Tamalean.Core.NonRedundant.DeconstructionFirst
 
 /-!
 # The built-in redundancy criteria
@@ -73,6 +75,8 @@ of deconstruction before construction here: its theory deconstructions conclude 
 their `KD` premise.  Deconstruction before construction comes on top of them with another
 elimination (`Builtin.deductionOrderCriteria`, `RedundancyDeductionOrder.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

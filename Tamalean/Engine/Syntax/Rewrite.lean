@@ -1,4 +1,6 @@
-import Tamalean.Engine.Syntax.Pattern
+module
+
+public import Tamalean.Engine.Syntax.Pattern
 
 /-!
 # Rewrite rules: convergent interpretations of destructor symbols
@@ -46,6 +48,8 @@ the syntactic one.  Lifting the limitation (terms modulo the rewrite system,
 variant-based matching) is a planned later stage; the axiom data defined here
 is exactly the input that machinery needs.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

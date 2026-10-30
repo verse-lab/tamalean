@@ -1,5 +1,7 @@
-import Tamalean.Engine.Search.Driver
-import Tamalean.Engine.Proof.Checker.LeafPlanChecker
+module
+
+public import Tamalean.Engine.Search.Driver
+public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 
 /-!
 # The leaves of a plan: explicit, each with a hint
@@ -52,6 +54,8 @@ on it.  The closer accepts the leaf: the test that judged it closed is the kerne
 kernel has no generic closer: one that `omega` and `grind` do not close is an error of the tactic,
 which names the test (the oracle and the automation disagree).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation
 

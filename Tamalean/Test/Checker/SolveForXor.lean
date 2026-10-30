@@ -1,7 +1,13 @@
-import Tamalean.Core
-import Tamalean.Theories.Xor
-import Tamalean.Theories.Multiset
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.Xor
+public import Tamalean.Theories.Multiset
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Theories.Xor
+meta import Tamalean.Theories.Multiset
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # Solving an equation in the group of xor for a metavariable
@@ -33,6 +39,8 @@ under Diffie–Hellman.  On `Pads` below, a model over Tamarin's xor theory:
    `zero`, `~x ⊕ ~y = ~x ⊕ ~z` for distinct `~y`, `~z`, and a sum of two names equal to a hash;
 5. the axioms of the group's law.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Checker.SolveForXor
 
@@ -68,14 +76,14 @@ end
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Pads
 
-private abbrev S := protocolSig
-private abbrev Pat := S.GTermPattern
+abbrev S := protocolSig
+abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 private def xorP (a b : Pat) : Pat := .func .xor [a, b]
 private def zeroP : Pat := .func .zero []
 private def hP (a : Pat) : Pat := .func .h [a]
-private abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
+abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 private def neq (a b : Pat) : Constraint S := .formula (.atom false (.mEq a b))
 

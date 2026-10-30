@@ -1,6 +1,8 @@
-import Tamalean.Core.Search.SearchInstances
-import Tamalean.Core.Search.GuardsMatch
-import Tamalean.Core.Search.Invariant.DecidedFormulas
+module
+
+public import Tamalean.Core.Search.SearchInstances
+public import Tamalean.Core.Search.GuardsMatch
+public import Tamalean.Core.Search.Invariant.DecidedFormulas
 
 /-!
 # The slots of a formula with an action are covered on the search's paths
@@ -42,6 +44,8 @@ The checker instantiates a universal at any slot, so the invariant does not hold
 context it reaches: `Reached` is the wrong induction.  Nor does it hold on a path through a case of
 a source table, whose leaves are any checked plan's.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

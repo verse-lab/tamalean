@@ -1,4 +1,6 @@
-import Tamalean.Theories.DHGroup.Leaves
+module
+
+public import Tamalean.Theories.DHGroup.Leaves
 
 /-!
 # Accessible products: what normalization does to their factors
@@ -33,6 +35,8 @@ the DH group (`DHGroup.top`) and the layers a model puts on it.
 `FactorCarrier` states the law of a registry's carrier, and holds of every carrier the frontend
 builds over the DH group (`OverDH.factorCarrier`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup
 

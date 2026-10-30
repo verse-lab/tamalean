@@ -1,6 +1,11 @@
-import Tamalean.Test.Redundancy.Pairing
-import Tamalean.Theories.DHGroup
-import Tamalean.Theories.Xor
+module
+
+public import Tamalean.Test.Redundancy.Pairing
+public import Tamalean.Theories.DHGroup
+public import Tamalean.Theories.Xor
+meta import Tamalean.Test.Redundancy.Pairing
+meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Theories.Xor
 
 /-!
 # Normal construction end to end
@@ -55,6 +60,8 @@ What is checked here, for both:
 * the proofs' axioms.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Redundancy.NormalConstruction
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -83,7 +90,7 @@ rule Gen: [Fr(~n)] --[Secret(~n)]-> []
 end
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-private def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
+def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
   fun id => ts.getD id.val (.const "undef")
 
 /-- Construction steps at a symbol of the theory whose conclusion is a layer atom: what the
@@ -106,10 +113,10 @@ namespace DhCase
 
 open DhPairLeak
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
-private abbrev inT : Fun → Bool := registryNormalConstruction.inT
+abbrev S := protocolSig
+abbrev Term := S.GTerm
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev inT : Fun → Bool := registryNormalConstruction.inT
 
 /-- The model passes the requirements, so its criteria start with normal construction, for the
 symbols of the DH theory: `exp`, `mult`, `inv`, `one` and `DH_neutral`. -/
@@ -144,15 +151,15 @@ an equational builtin; the merges too. -/
 example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide
 example : ReductionEvidence.kuUnique (R := criteria) = true := by decide
 
-private def n : Term := .fresh 0
-private def k : Term := .fresh 1
-private def pr : Term := .func .pair [.const "1", n]
-private def c : Term := .func .exp [pr, k]
-private def ik : Term := .func .inv [k]
+def n : Term := .fresh 0
+def k : Term := .fresh 1
+def pr : Term := .func .pair [.const "1", n]
+def c : Term := .func .exp [pr, k]
+def ik : Term := .func .inv [k]
 
 /-- The attacker receives `<'1', ~n>^~k` and `~k`, coerces both, builds `inv(~k)`, and cancels:
 `ku_exp(<'1', ~n>^~k, inv(~k))` concludes `KU(<'1', ~n>)`. -/
-private def cancel : List (GLawfulProtocolRule S × S.TermValuation) :=
+def cancel : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(AttackerRules.fr S, vals [n]),
    (AttackerRules.fr S, vals [k]),
    (Leak, vals [n, k]),
@@ -163,7 +170,7 @@ private def cancel : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.kuApply S .inv (by decide), vals [k]),
    (AttackerRules.kuApply S .exp (by decide), vals [c, ik])]
 
-private def dt : GDetailedTrace S := registry.traceOf cancel
+def dt : GDetailedTrace S := registry.traceOf cancel
 
 /-- The run is a run of the model… -/
 example : (registry.replay cancel).isSome = true := by decide +kernel
@@ -239,7 +246,7 @@ example : (normalEliminate registry inT (registry.traceOf rebuilt)).map (·.lawf
 
 /-! ### A lemma on `KU`, in Tamarin's reading -/
 
-private abbrev kuPair : TraceFormula S :=
+abbrev kuPair : TraceFormula S :=
   tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j
 
 /-- **`KU(<'1', x>) ⇒ KU(x)` over the non-redundant traces of a DH model**: no construction
@@ -291,19 +298,19 @@ example : ¬ ModuloTheory.HoldsNonRedundant registry
 
 /-! ### The forbidden pattern `kuOffLayer` -/
 
-private abbrev D : CriteriaData S := criteria.checkerData
-private def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
-private def expP (a b : S.GTermPattern) : S.GTermPattern := .func .exp [a, b]
+abbrev D : CriteriaData S := criteria.checkerData
+def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
+def expP (a b : S.GTermPattern) : S.GTermPattern := .func .exp [a, b]
 
 /-- A step of `ku_exp` on `a` and `b` at `#s`, `[KU(a), KU(b)] --[KU(a^b)]-> [KU(a^b)]`, as a
 reduction that adds it records it: its node, and the `KU` it logs. -/
-private def expAt (a b : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
+def expAt (a b : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
   [.node s ⟨AttackerRules.kuApply S .exp (by decide), [a, b]⟩,
     Constraint.observed (.KU (expP a b)) s]
 
 /-- **`ku_exp` concluding a fresh name**: the step `ku_exp(?1, ?2)` at `#1`, with `?1^?2 = ?0`
 for a fresh name `?0`. -/
-private def freshByExp : Ctx S :=
+def freshByExp : Ctx S :=
   Constraint.eqTerm (expP (mv 1) (mv 2)) (mv 0) :: .termCondition (.isFresh (mv 0)) ::
     expAt (mv 1) (mv 2) ⟨1⟩
 
@@ -379,10 +386,10 @@ namespace XorCase
 
 open XorPairLeak
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
-private abbrev inT : Fun → Bool := registryNormalConstruction.inT
+abbrev S := protocolSig
+abbrev Term := S.GTerm
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev inT : Fun → Bool := registryNormalConstruction.inT
 
 /-- The symbols of the xor theory: `⊕` and `zero`. -/
 example : [Fun.xor, .zero, .pair].map inT = [true, true, false] := by decide
@@ -397,14 +404,14 @@ example (dt : GDetailedTrace S) :
 
 example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide
 
-private def n : Term := .fresh 0
-private def k : Term := .fresh 1
-private def pr : Term := .func .pair [.const "1", n]
-private def c : Term := registry.theory.normTerm (.func .xor [pr, k])
+def n : Term := .fresh 0
+def k : Term := .fresh 1
+def pr : Term := .func .pair [.const "1", n]
+def c : Term := registry.theory.normTerm (.func .xor [pr, k])
 
 /-- The attacker receives `<'1', ~n> ⊕ ~k` and `~k`, coerces both, and cancels:
 `ku_xor(<'1', ~n> ⊕ ~k, ~k)` concludes `KU(<'1', ~n>)`. -/
-private def cancel : List (GLawfulProtocolRule S × S.TermValuation) :=
+def cancel : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(AttackerRules.fr S, vals [n]),
    (AttackerRules.fr S, vals [k]),
    (Leak, vals [n, k]),
@@ -414,7 +421,7 @@ private def cancel : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.coerce S, vals [k]),
    (AttackerRules.kuApply S .xor (by decide), vals [c, k])]
 
-private def dt : GDetailedTrace S := registry.traceOf cancel
+def dt : GDetailedTrace S := registry.traceOf cancel
 
 example : (registry.replay cancel).isSome = true := by decide +kernel
 
@@ -452,7 +459,7 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
   let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
   ⟨hv, hn⟩
 
-private abbrev kuPair : TraceFormula S :=
+abbrev kuPair : TraceFormula S :=
   tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j
 
 /-- **`KU(<'1', x>) ⇒ KU(x)` over the non-redundant traces of an xor model**, in one split. -/
@@ -480,18 +487,18 @@ theorem ku_pair_component_fails : ¬ ModuloTheory.Holds registry kuPair := by
 
 /-! ### The forbidden pattern `kuOffLayer` -/
 
-private abbrev D : CriteriaData S := criteria.checkerData
-private def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
-private def xorP (a b : S.GTermPattern) : S.GTermPattern := .func .xor [a, b]
+abbrev D : CriteriaData S := criteria.checkerData
+def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
+def xorP (a b : S.GTermPattern) : S.GTermPattern := .func .xor [a, b]
 
 /-- A step of `ku_xor` on `a` and `b` at `#s`, with the `KU` it logs. -/
-private def xorAt (a b : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
+def xorAt (a b : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
   [.node s ⟨AttackerRules.kuApply S .xor (by decide), [a, b]⟩,
     Constraint.observed (.KU (xorP a b)) s]
 
 /-- **`ku_xor` concluding a fresh name**: the step `ku_xor(?1, ?2)` at `#1`, with `?1 ⊕ ?2 = ?0`
 for a fresh name `?0`. -/
-private def freshByXor : Ctx S :=
+def freshByXor : Ctx S :=
   Constraint.eqTerm (xorP (mv 1) (mv 2)) (mv 0) :: .termCondition (.isFresh (mv 0)) ::
     xorAt (mv 1) (mv 2) ⟨1⟩
 

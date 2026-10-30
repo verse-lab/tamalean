@@ -1,7 +1,9 @@
-import Tamalean.Theories.Multiset.NormalForm
-import Tamalean.Theories.Multiset.LeafAttr
-import Tamalean.Core.Proof.Leaves.Lemmas
-import Tamalean.Core.Theory.BagCountSound
+module
+
+public import Tamalean.Theories.Multiset.NormalForm
+public import Tamalean.Theories.Multiset.LeafAttr
+public import Tamalean.Core.Proof.Leaves.Lemmas
+public import Tamalean.Core.Theory.BagCountSound
 
 /-!
 # Multiset union's lemmas for the leaf tactics
@@ -24,6 +26,8 @@ model's destructor and ground layers).  `leafTheory` packages it, with `ACAt` an
 `opN`, as the `Leaf.LeafTheory` instance the frontend emits for a model over `multiset`.  Each
 lemma starts its pattern with the fact, so it fires only on such a leaf.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.Multiset
 

@@ -1,7 +1,9 @@
-import Tamalean.Core.Proof.Leaves.Attr
-import Tamalean.Core.Proof.Leaves.Realize
-import Tamalean.Core.Theory.ACNormalizeSpec
-import Tamalean.Core.ModuloE.EquationsSound
+module
+
+public import Tamalean.Core.Proof.Leaves.Attr
+public import Tamalean.Core.Proof.Leaves.Realize
+public import Tamalean.Core.Theory.ACNormalizeSpec
+public import Tamalean.Core.ModuloE.EquationsSound
 
 /-!
 # An associative-commutative symbol for `grind`'s AC module
@@ -18,6 +20,8 @@ A theory's `Leaf.LeafTheory` fact states `ACAt T f` and the two instances; the l
 `opN T f`, which the AC module then normalizes.  So `x·y` and `y·x`, or `(a ++ b) ++ c` and
 `a ++ (c ++ b)`, are one term for `grind`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Leaf
 

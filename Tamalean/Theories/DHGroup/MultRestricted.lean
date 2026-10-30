@@ -1,5 +1,7 @@
-import Tamalean.Theories.DHGroup.Normalize
-import Tamalean.Engine.Normalized.DestructorFree
+module
+
+public import Tamalean.Theories.DHGroup.Normalize
+public import Tamalean.Engine.Normalized.DestructorFree
 
 /-!
 # The multiplication restriction, as a check on a registry's rules
@@ -64,6 +66,8 @@ conclusion too, admits no product in a conclusion, and takes an inverse or an ex
 premise as a whole.  Here `mult` is among the symbols of the theory in a premise, as in the
 paper's definition, so that a product there exposes no factor.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup
 

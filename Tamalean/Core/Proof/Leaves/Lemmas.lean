@@ -1,8 +1,10 @@
-import Tamalean.Core.Proof.Leaves.Realize
-import Tamalean.Core.Proof.Leaves.Attr
-import Tamalean.Core.Proof.Leaves.Theory
-import Tamalean.Core.Proof.Leaves.ACOp
-import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+module
+
+public import Tamalean.Core.Proof.Leaves.Realize
+public import Tamalean.Core.Proof.Leaves.Attr
+public import Tamalean.Core.Proof.Leaves.Theory
+public import Tamalean.Core.Proof.Leaves.ACOp
+public import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 
 /-!
 # The translation lemmas of the leaf tactics
@@ -60,6 +62,8 @@ set of its own, which a model hands to the leaf tactics with a `LeafTheory` inst
 (`Theory.lean`; the Diffie–Hellman group's is `Theories/DHGroup/Leaves.lean`), and an AC symbol
 goes to `grind`'s AC module through its normal form (`ACOp.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Leaf
 

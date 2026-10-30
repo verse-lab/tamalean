@@ -1,6 +1,8 @@
-import Tamalean.Engine.Search.Guarded
-import Tamalean.Core.Search.SeedSound
-import Tamalean.Core.Search.CoveredSlots
+module
+
+public import Tamalean.Engine.Search.Guarded
+public import Tamalean.Core.Search.SeedSound
+public import Tamalean.Core.Search.CoveredSlots
 
 /-!
 # The seed of a guarded lemma covers its slots
@@ -29,6 +31,8 @@ The proof follows the seed's construction:
 * **`reflectFormula`, `toNNF`, `canonTEqAll`**: a free slot of a formula of the seed is the slot of
   a free time point of the conjunct it comes from (`mem_freeTimes_reflectFormula`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Seed
 

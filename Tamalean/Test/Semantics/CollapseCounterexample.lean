@@ -1,10 +1,14 @@
-import Tamalean.Core.Normalized.DestructorFreeSound
+module
+
+public import Tamalean.Core.Normalized.DestructorFreeSound
 
 /-!
 # Why some law about the normalizer is still needed
 
 A counterexample for `Tamalean/Core/Normalized/DestructorFreeSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Semantics.CollapseCounterexample
 

@@ -1,4 +1,6 @@
-import Tamalean.Engine.Theory.DestructorLayer
+module
+
+public import Tamalean.Engine.Theory.DestructorLayer
 
 /-!
 # Layer atoms
@@ -7,6 +9,8 @@ import Tamalean.Engine.Theory.DestructorLayer
 theory's normalizer can bring to the root.  The proofs about these definitions are in
 `LayerAtomsSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

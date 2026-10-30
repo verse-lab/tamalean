@@ -1,7 +1,13 @@
-import Tamalean.Examples.DH.SignatureCheck
-import Tamalean.Theories.DHGroup.PossCover
-import Tamalean.Core.Proof.Invariants.ExposureGraphSound
-import Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
+module
+
+public import Tamalean.Examples.DH.SignatureCheck
+public import Tamalean.Theories.DHGroup.PossCover
+public import Tamalean.Core.Proof.Invariants.ExposureGraphSound
+public import Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
+meta import Tamalean.Examples.DH.SignatureCheck
+meta import Tamalean.Theories.DHGroup.PossCover
+meta import Tamalean.Core.Proof.Invariants.ExposureGraphSound
+meta import Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
 
 /-!
 # The model's DH exponents, for the generic possibility analysis
@@ -22,6 +28,8 @@ Nothing here is a proof about the protocol.  The resulting graph source (`keyGra
 closes `KU` of an honest DH key with no case, where Tamarin splits `KU('g'^(~x*~y))` into 35 precomputed source
 cases per role and closes each.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Examples.DH.PossibilityLaw
 

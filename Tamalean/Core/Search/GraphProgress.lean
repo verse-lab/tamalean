@@ -1,5 +1,7 @@
-import Tamalean.Core.Search.RealizationSound
-import Tamalean.Core.Proof.Checker.NodeEqSound
+module
+
+public import Tamalean.Core.Search.RealizationSound
+public import Tamalean.Core.Proof.Checker.NodeEqSound
 
 /-!
 # Progress at failures of the solved check
@@ -26,6 +28,8 @@ the earlier ones passed.
   definitions (`actionsObserved_of_actionsUnified`, from the invariant), or the leaf observes the
   action in the class; `openContra` compares the two, at two slots of one class (`sameSlot`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

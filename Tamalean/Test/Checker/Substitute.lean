@@ -1,8 +1,15 @@
-import Tamalean.Core
-import Tamalean.Theories.DHGroup
-import Tamalean.Examples.DH.Certified
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Test.Reuse.Lemmas
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.DHGroup
+public import Tamalean.Examples.DH.Certified
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Test.Reuse.Lemmas
+meta import Tamalean.Core
+meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Examples.DH.Certified
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Test.Reuse.Lemmas
 
 /-!
 # Substituting a definition
@@ -33,6 +40,8 @@ theory in which `Send` puts `'g'^~x` in a `Msg` that `Recv` reads as `Msg(X)`:
 6. the axioms of the soundness theorem.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Checker.Substitute
 
 open Tamalean.Core.Frontend
@@ -52,17 +61,17 @@ end
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Relay
 
-private abbrev S := protocolSig
-private abbrev Pat := S.GTermPattern
+abbrev S := protocolSig
+abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
-private def g : Pat := .const "g"
+def g : Pat := .const "g"
 private def expP (b e : Pat) : Pat := .func .exp [b, e]
 private def multP (a b : Pat) : Pat := .func .mult [a, b]
 private def pairP (a b : Pat) : Pat := .func .pair [a, b]
 private def msg (t : Pat) : GFactPattern S := .ProtoFact .Msg [t]
 private def got (t : Pat) : GActionPattern S := .ProtoAction .Got [t]
-private abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
+abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 
 /-! ## 1. The reduction -/
@@ -316,7 +325,7 @@ example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
 
 /-- What `Recv` reads is a registered exponentiation: `X = 'g'^x` for an `x` that `Send`
 logged. -/
-private abbrev gotKey : TraceFormula S :=
+abbrev gotKey : TraceFormula S :=
   tamarinFormula All X #i. Got(X) @ #i ==> Ex x #j. Sent(x) @ #j & X = exp("g", x)
 
 /-! **Step by step.**  After the premise `Msg(?0)` is solved the context has the definition

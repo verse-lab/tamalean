@@ -1,4 +1,6 @@
-import Tamalean.Core.FullAttacker.Registry
+module
+
+public import Tamalean.Core.FullAttacker.Registry
 
 /-!
 # Every trace of a registry is a trace of its full registry
@@ -25,6 +27,8 @@ registry.  For every formula, with no side condition:
 and the same over normalized traces (`TraceFormula.…`).  The converse directions hold for a class
 of formulas only, and are not proved here.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

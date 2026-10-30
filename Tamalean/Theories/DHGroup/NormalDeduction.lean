@@ -1,5 +1,7 @@
-import Tamalean.Theories.DHGroup.DeductionPatterns
-import Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
+module
+
+public import Tamalean.Theories.DHGroup.DeductionPatterns
+public import Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
 
 /-!
 # Normal deduction under Diffie–Hellman: the elimination
@@ -45,6 +47,8 @@ deduction (`Builtin.deductionCriteria` at `requirements`), whose forbidden patte
 tests of `DeductionPatterns.lean`, with deconstruction before construction on top
 (`DeductionOrder.lean`).  A model that fails a check keeps the criteria without it.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup
 

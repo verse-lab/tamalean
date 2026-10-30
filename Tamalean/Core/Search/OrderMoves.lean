@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.EagerMoves
+module
+
+public import Tamalean.Core.Search.EagerMoves
 
 /-!
 # The ordering moves the search has at a leaf that is not solved
@@ -22,6 +24,8 @@ records concluding the variable's `KD`, or with it, is closed: its orderings hav
 Tamarin's forbidden chain from a message variable, the cycle the walk of the solved check's
 failure `kdOfVariable` ends in (`VariableWalk.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

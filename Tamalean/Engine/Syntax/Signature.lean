@@ -1,4 +1,6 @@
-import Tamalean.Engine.Syntax.Term
+module
+
+public import Tamalean.Engine.Syntax.Term
 
 /-!
 # Protocol signatures and generic facts
@@ -27,6 +29,8 @@ Arities are a well-formedness check (`GFact.wellFormed`), not enforced by the
 types: facts with the wrong number of arguments simply never arise from
 well-formed schemas and never match anything.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

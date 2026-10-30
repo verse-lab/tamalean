@@ -1,6 +1,8 @@
-import Tamalean.Engine.Normalized.ConstraintEval
-import Tamalean.Core.Normalized.ConstraintLanguageSound
-import Tamalean.Core.Normalized.WitnessSound
+module
+
+public import Tamalean.Engine.Normalized.ConstraintEval
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
+public import Tamalean.Core.Normalized.WitnessSound
 
 /-!
 # Evaluating a constraint on a witness: soundness
@@ -23,6 +25,8 @@ Each constraint is read off one part of the witness, and each part is the trace'
 Nothing asks the witness to replay: a state is read only where the steps before it fire, and
 `holdsB` is false elsewhere.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Witness
 

@@ -1,4 +1,6 @@
-import Tamalean.Engine.Syntax.Pattern
+module
+
+public import Tamalean.Engine.Syntax.Pattern
 
 /-!
 # Protocol rules
@@ -36,6 +38,8 @@ validity: the invariants that every term of a trace is destructor-free and well-
 and the attacker the frontend generates has it (`AttackerRules.defaultAttackerRules_constructorOnly`),
 but an attacker rule that applies a destructor symbol, as Tamarin's attacker may, is a lawful rule.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

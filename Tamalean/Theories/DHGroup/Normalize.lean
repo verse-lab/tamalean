@@ -1,4 +1,8 @@
-import Tamalean.Theories.DHMonoid.Normalize
+module
+
+public import Tamalean.Theories.DHMonoid.Normalize
+
+@[expose] public section
 
 open Tamalean.Core
 

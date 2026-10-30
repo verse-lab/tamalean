@@ -1,4 +1,6 @@
-import Lean
+module
+
+public import Lean
 
 /-!
 # The lemma set of the leaf tactics
@@ -8,6 +10,8 @@ carry it, and the leaf tactics (`grind_leaf`, `check_open`) call `grind only [ta
 so that what closes a leaf is this explicit list, the leaf's hypotheses and `grind`'s built-in
 theories, and nothing `grind` happens to know from Lean's or Mathlib's own `@[grind]` lemmas.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Leaf
 

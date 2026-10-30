@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.Invariant.Unified
+module
+
+public import Tamalean.Core.Search.Invariant.Unified
 
 /-!
 # Every `KU` premise of a node is logged before the node, under every solution of the equations
@@ -31,6 +33,8 @@ The invariant is one of the framework's (`kuLoggedInv`, in the category of nodes
 * a case of the source table renames a leaf that keeps it: an ordering of the leaf that the goal
   has, the case leaves out, and the using context has in its expansion (`SourceEntry.goalAt`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

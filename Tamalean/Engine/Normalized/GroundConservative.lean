@@ -1,6 +1,8 @@
-import Tamalean.Engine.Theory.GroundLayer
-import Tamalean.Engine.Normalized.ModuloTheory
-import Tamalean.Engine.Syntax.Attacker
+module
+
+public import Tamalean.Engine.Theory.GroundLayer
+public import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Engine.Syntax.Attacker
 
 /-!
 # Conservativity of the ground layer
@@ -55,6 +57,8 @@ quantifier inside the body would put a `regB` normal form there.
 
 The proofs about these definitions are in `GroundConservativeSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

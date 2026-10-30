@@ -1,6 +1,11 @@
-import Tamalean.Core
-import Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # The signature source in a model where the attacker takes signatures apart
@@ -26,6 +31,8 @@ The model supplies data only: the view, the positions that never hold a signatur
 frontend's (`KeyedOrigin.Carrier.ofWithDestructors` over the empty theory).  Every check is
 decided.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Sources.SignatureSource
 

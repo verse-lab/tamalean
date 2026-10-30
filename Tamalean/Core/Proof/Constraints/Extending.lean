@@ -1,4 +1,6 @@
-import Tamalean.Core.Proof.Constraints.ExpandSound
+module
+
+public import Tamalean.Core.Proof.Constraints.ExpandSound
 
 /-!
 # Extending a valuation above a context's supply
@@ -22,6 +24,8 @@ That a realized context has a realized case, which is what a refutation needs of
 corollary: a case in the extending form is realized (`CaseExtends.realized`,
 `realized_of_caseExtends`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 
