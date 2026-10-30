@@ -163,16 +163,13 @@ theorem resolveN_eq_subst (defs : List (TermMetaId × Sig.GTermPattern)) (k : Na
 
 /-! ## The expansion has the context's equations and observations -/
 
-/-- **A positive atom of the expansion that is no ordering is one of the context**: a node's record
-has no formula, and what an edge or a chain adds is an ordering. -/
+/-- **A positive atom of the expansion that is no ordering is one of the context**: what an edge or
+a chain adds is an ordering. -/
 theorem mem_of_mem_expand_atom {ctx : Ctx Sig} {a : FormulaAtom Sig} (ha : ∀ i j, a ≠ .tLt i j)
     (h : Constraint.formula (.atom true a) ∈ ctx.expand) :
     Constraint.formula (.atom true a) ∈ ctx := by
-  rcases Ctx.mem_expand h with h | ⟨s, n, -, h⟩ | ⟨s, k, t, l, -, he⟩
+  rcases Ctx.mem_expand h with h | ⟨s, k, t, l, -, he⟩
   · exact h
-  · simp only [Node.record, List.mem_map] at h
-    obtain ⟨F, -, hF⟩ := h
-    cases hF
   · simp only [Constraint.ltIdx, Constraint.formula.injEq, NNFFormula.atom.injEq, true_and] at he
     exact absurd he (ha s t)
 

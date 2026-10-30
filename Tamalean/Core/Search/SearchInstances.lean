@@ -1,4 +1,4 @@
-import Tamalean.Core.Search.LooseOfStep
+import Tamalean.Core.Search.UnifiedFacts
 import Tamalean.Core.Search.OpeningMoves
 import Tamalean.Core.Search.ProgressMoves
 

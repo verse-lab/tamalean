@@ -38,7 +38,7 @@ variable {Sig : GProtocolSignature}
 /-- The merges and the eager splits are eager moves, where the criteria merge logged `KU`. -/
 theorem mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {r : Reduction Sig} (hD : D.kuUnique = true)
-    (h : r ∈ mergeMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) ∨
+    (h : r ∈ mergeMoves registry D ctx (Resolved.of registry (readCtx ctx)) ∨
       r ∈ eagerSplitMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx))) :
     r ∈ eagerMoves registry D ctx := by
   unfold eagerMoves
@@ -82,21 +82,22 @@ theorem mem_logged_of {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {a : Sig.GT
   simp only [Resolved.of, SolvedForm.readCtx_idem]
   exact List.mem_filterMap.mpr ⟨(.KU a, s), List.mem_filterMap.mpr ⟨_, h, rfl⟩, rfl⟩
 
-/-- A recorded conclusion `KD` the merges read is one the expansion records, with what its
-pattern resolves to. -/
+/-- A conclusion `KD` the merges read is one of a node, whatever its rule, with what its pattern
+resolves to. -/
 theorem mem_concludedKD {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {ρ a : Sig.GTermPattern}
-    {s : TimeMetaId}
-    (h : (ρ, a, s) ∈ (readCtx ctx).filterMap fun c => match c with
-      | .conclusionAt (.KD t) s => some ((Resolved.of registry (readCtx ctx)).res t, t, s)
-      | _ => none) :
-    Constraint.conclusionAt (.KD a) s ∈ readCtx ctx ∧
-      ρ = (Resolved.of registry (readCtx ctx)).res a := by
-  obtain ⟨c, hc, hcs⟩ := List.mem_filterMap.mp h
-  split at hcs
-  · simp only [Option.some.injEq, Prod.mk.injEq] at hcs
-    obtain ⟨rfl, rfl, rfl⟩ := hcs
-    exact ⟨hc, rfl⟩
-  · cases hcs
+    {s : TimeMetaId} (h : (ρ, a, s) ∈ concludedKD (Resolved.of registry (readCtx ctx)) ctx) :
+    ctx.hasConclusion (.KD a) s = true ∧ ρ = (Resolved.of registry (readCtx ctx)).res a := by
+  obtain ⟨c, hc, hcs⟩ := List.mem_flatMap.mp h
+  cases c with
+  | node s' n =>
+      obtain ⟨F, hF, hFs⟩ := List.mem_filterMap.mp hcs
+      cases F with
+      | KD t =>
+          simp only [Option.some.injEq, Prod.mk.injEq] at hFs
+          obtain ⟨rfl, rfl, rfl⟩ := hFs
+          exact ⟨hasConclusion_of_mem hc hF, rfl⟩
+      | _ => simp at hFs
+  | _ => cases hcs
 
 /-! ## The pairs the merges propose -/
 
@@ -285,20 +286,21 @@ theorem logsKUAfter_of_mem {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {a b :
   simp only [Constraint.observed, decide_true, Bool.true_and, decide_eq_true_eq]
   exact hab
 
-/-- The leaf records at `#i` a conclusion `KD` of a pattern its definitions resolve as `a`. -/
+/-- A node of the leaf at `#i` concludes `KD` of a pattern its definitions resolve as `a`. -/
 theorem concludesKDAfter_of_mem {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {a b : Sig.GTermPattern} {i : TimeMetaId}
-    (h : Constraint.conclusionAt (.KD a) i ∈ readCtx ctx)
+    (h : ctx.hasConclusion (.KD a) i = true)
     (hab : (Resolved.of registry (readCtx ctx)).res a =
       (Resolved.of registry (readCtx ctx)).res b) :
     concludesKDAfter (resolveN (ctxDefs registry.theory ctx.expand)
-      ((ctxDefs registry.theory ctx.expand).length + 1)) ctx.expand
+      ((ctxDefs registry.theory ctx.expand).length + 1)) ctx
       (resolveN (ctxDefs registry.theory ctx.expand)
         ((ctxDefs registry.theory ctx.expand).length + 1) b) i = true := by
   rw [Resolved.of_res] at hab
-  refine List.any_eq_true.mpr ⟨_, h, ?_⟩
-  simp only [decide_true, Bool.true_and, decide_eq_true_eq]
-  exact hab
+  obtain ⟨n, hn, hF⟩ := exists_of_hasConclusion h
+  refine List.any_eq_true.mpr ⟨_, hn, ?_⟩
+  simp only [decide_true, Bool.true_and]
+  exact List.any_eq_true.mpr ⟨_, hF, decide_eq_true hab⟩
 
 /-- **A merge of two loggings of one `KU` that the eager moves propose is accepted, with
 progress**: the checker reads the two loggings after the definitions, as the moves do, and adds
@@ -327,9 +329,8 @@ progress**, as for `KU` (`accept_kuUnique`). -/
 theorem accept_kdUnique {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {t : Sig.GTermPattern} {i j : TimeMetaId} (hD : D.kdUnique = true)
-    (h : (t, i, j) ∈ mergePairs (readCtx ctx) ((readCtx ctx).filterMap fun c => match c with
-      | .conclusionAt (.KD t) s => some ((Resolved.of registry (readCtx ctx)).res t, t, s)
-      | _ => none)) :
+    (h : (t, i, j) ∈ mergePairs (readCtx ctx)
+      (concludedKD (Resolved.of registry (readCtx ctx)) ctx)) :
     ∃ m', searchAccept registry D next ctx (.kdUnique t i j) = some m' := by
   obtain ⟨ρ, tj, hj, hi, hlt, hne⟩ := mem_mergePairs h
   obtain ⟨hoj, hρj⟩ := mem_concludedKD hj
@@ -426,10 +427,9 @@ theorem accept_kuImplicit {registry : GRuleRegistry Sig}
 `accept_kdUnique`). -/
 theorem accept_of_mergeMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig}
-    (h : m ∈ mergeMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx))) :
+    (h : m ∈ mergeMoves registry D ctx (Resolved.of registry (readCtx ctx))) :
     ∃ m', searchAccept registry D next ctx m = some m' := by
   unfold mergeMoves at h
-  simp only [SolvedForm.readCtx_idem] at h
   rcases List.mem_append.mp h with h | h
   · split at h
     · rename_i hD
@@ -491,9 +491,9 @@ theorem accept_of_eagerSplitMoves {registry : GRuleRegistry Sig}
 theorem kuUnique_mem_mergeMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {t : Sig.GTermPattern} {i j : TimeMetaId} (hD : D.kuUnique = true)
     (h : (t, i, j) ∈ mergePairs (readCtx ctx) (Resolved.of registry (readCtx ctx)).logged) :
-    .kuUnique t i j ∈ mergeMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) := by
+    .kuUnique t i j ∈ mergeMoves registry D ctx (Resolved.of registry (readCtx ctx)) := by
   unfold mergeMoves
-  simp only [SolvedForm.readCtx_idem, hD, ↓reduceIte, List.mem_append, List.mem_map]
+  simp only [hD, ↓reduceIte, List.mem_append, List.mem_map]
   exact .inl ⟨(t, i, j), h, rfl⟩
 
 /-- **Two loggings of one `KU` at two classes of slots have a merge the search takes**: the
@@ -508,13 +508,13 @@ theorem exists_mergeMove_of_twoLoggings {registry : GRuleRegistry Sig}
     (h' : (ρ, a', s') ∈ (Resolved.of registry (readCtx ctx)).logged)
     (hcls : classRep (slotClasses (readCtx ctx)) s.val ≠
       classRep (slotClasses (readCtx ctx)) s'.val) :
-    ∃ m ∈ mergeMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)),
+    ∃ m ∈ mergeMoves registry D ctx (Resolved.of registry (readCtx ctx)),
       ∃ m', searchAccept registry D next ctx m = some m' := by
   have aux : ∀ {a a' : Sig.GTermPattern} {s s' : TimeMetaId},
       (ρ, a, s) ∈ (Resolved.of registry (readCtx ctx)).logged →
       (ρ, a', s') ∈ (Resolved.of registry (readCtx ctx)).logged → s.val < s'.val →
       classRep (slotClasses (readCtx ctx)) s.val ≠ classRep (slotClasses (readCtx ctx)) s'.val →
-      ∃ m ∈ mergeMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)),
+      ∃ m ∈ mergeMoves registry D ctx (Resolved.of registry (readCtx ctx)),
         ∃ m', searchAccept registry D next ctx m = some m' := by
     intro a a' s s' h h' hlt hcls
     obtain ⟨tₒ, o, hom, hos, hmin, hor⟩ := mergePairs_oldest (ctx := readCtx ctx) h h' hlt

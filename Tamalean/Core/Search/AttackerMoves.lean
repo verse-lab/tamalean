@@ -1207,22 +1207,13 @@ theorem chain_of_explainedFailure {registry : GRuleRegistry Sig} {D : CriteriaDa
 
 /-! ## Edges and chains in the expansion -/
 
-/-- No constraint of a node's record is an edge or a chain. -/
-theorem not_edge_chain_mem_record {n : Node Sig} {p : TimeMetaId} {c : Constraint Sig}
-    (hc : c ∈ n.record p) :
-    (∀ s k t l, c ≠ .edge s k t l) ∧ (∀ s k t l, c ≠ .chain s k t l) := by
-  simp only [Node.record, List.mem_map] at hc
-  obtain ⟨F, -, rfl⟩ := hc
-  exact ⟨fun _ _ _ _ h => (nomatch h), fun _ _ _ _ h => (nomatch h)⟩
-
 /-- An edge is in the expansion exactly where it is in the context. -/
 theorem edge_mem_readCtx {ctx : Ctx Sig} {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat} :
     Constraint.edge s k t l ∈ readCtx ctx ↔ Constraint.edge s k t l ∈ ctx := by
   refine ⟨fun h => ?_, fun h => Ctx.mem_expand_of_mem h rfl⟩
   have h' : Constraint.edge s k t l ∈ ctx.expand := h
-  rcases Ctx.mem_expand h' with h1 | ⟨p, n, -, h1⟩ | ⟨_, _, _, _, _, h1⟩
+  rcases Ctx.mem_expand h' with h1 | ⟨_, _, _, _, _, h1⟩
   · exact h1
-  · exact absurd rfl ((not_edge_chain_mem_record h1).1 s k t l)
   · simp [Constraint.ltIdx] at h1
 
 /-- A chain is in the expansion exactly where it is in the context. -/
@@ -1230,9 +1221,8 @@ theorem chain_mem_readCtx {ctx : Ctx Sig} {s : TimeMetaId} {k : Nat} {t : TimeMe
     Constraint.chain s k t l ∈ readCtx ctx ↔ Constraint.chain s k t l ∈ ctx := by
   refine ⟨fun h => ?_, fun h => Ctx.mem_expand_of_mem h rfl⟩
   have h' : Constraint.chain s k t l ∈ ctx.expand := h
-  rcases Ctx.mem_expand h' with h1 | ⟨p, n, -, h1⟩ | ⟨_, _, _, _, _, h1⟩
+  rcases Ctx.mem_expand h' with h1 | ⟨_, _, _, _, _, h1⟩
   · exact h1
-  · exact absurd rfl ((not_edge_chain_mem_record h1).2 s k t l)
   · simp [Constraint.ltIdx] at h1
 
 /-- A chain the expansion has not unfolded is not unfolded in the context: its edges and chains
@@ -1483,10 +1473,7 @@ theorem isNode_eq_false_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig}
   split at hc
   · obtain ⟨d, -, hd⟩ := List.mem_flatMap.mp hc
     cases d with
-    | node s n =>
-        simp only [Constraint.expandOne, Node.record, List.mem_map] at hd
-        obtain ⟨F, -, rfl⟩ := hd
-        rfl
+    | node s n => simp [Constraint.expandOne] at hd
     | edge s k t l =>
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
@@ -1494,7 +1481,7 @@ theorem isNode_eq_false_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig}
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
     | formula _ | termCondition _
-    | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
+    | irreducible _ | irreducibleAC _ =>
         rw [List.mem_singleton.mp hd]; rfl
   · rename_i hn
     cases hcn : c.isNode
@@ -1504,14 +1491,6 @@ theorem isNode_eq_false_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig}
 /-- The expansion of an expansion is itself. -/
 theorem readCtx_idem (ctx : Ctx Sig) : readCtx (readCtx ctx) = readCtx ctx :=
   Ctx.expand_eq_self fun _ hc => isNode_eq_false_of_mem_readCtx hc
-
-/-- A constraint of the record of a node of the context is one of its expansion. -/
-theorem mem_readCtx_of_record {ctx : Ctx Sig} {t : TimeMetaId} {n : Node Sig} {c : Constraint Sig}
-    (hn : Constraint.node t n ∈ ctx) (hc : c ∈ n.record t) : c ∈ readCtx ctx := by
-  simp only [readCtx, Ctx.expand]
-  simp only [show ctx.any Constraint.isNode = true from List.any_eq_true.mpr ⟨_, hn, rfl⟩,
-    ↓reduceIte]
-  exact List.mem_flatMap.mpr ⟨_, hn, hc⟩
 
 /-! ## A case at a new slot progresses -/
 
@@ -1847,6 +1826,30 @@ theorem mem_nodePremisePositions_of_premise {ctx : Ctx Sig} {F : GFactPattern Si
 theorem hasPremise_of_mem {ctx : Ctx Sig} {s : TimeMetaId} {n : Node Sig} {F : GFactPattern Sig}
     (hn : Constraint.node s n ∈ ctx) (hF : F ∈ n.premises) : ctx.hasPremise F s = true :=
   List.any_eq_true.mpr ⟨_, hn, by simp [hF]⟩
+
+/-- **A conclusion of a node of the context is one of a step of it** (`Ctx.hasConclusion`). -/
+theorem hasConclusion_of_mem {ctx : Ctx Sig} {s : TimeMetaId} {n : Node Sig}
+    {F : GFactPattern Sig} (hn : Constraint.node s n ∈ ctx) (hF : F ∈ n.conclusions) :
+    ctx.hasConclusion F s = true :=
+  List.any_eq_true.mpr ⟨_, hn, by simp [hF]⟩
+
+/-- **Conclusion `k` of a node of the context is one of a step of it.** -/
+theorem hasConclusion_of_conclusion? {ctx : Ctx Sig} {s : TimeMetaId} {n : Node Sig} {k : Nat}
+    {F : GFactPattern Sig} (hn : Constraint.node s n ∈ ctx) (hk : n.conclusion? k = some F) :
+    ctx.hasConclusion F s = true := by
+  obtain ⟨C₀, hC₀, rfl⟩ := Option.map_eq_some_iff.mp hk
+  exact hasConclusion_of_mem hn (List.mem_map_of_mem (List.mem_of_getElem? hC₀))
+
+/-- **A conclusion of a step of the context is one of a node there.** -/
+theorem exists_of_hasConclusion {ctx : Ctx Sig} {s : TimeMetaId} {F : GFactPattern Sig}
+    (h : ctx.hasConclusion F s = true) : ∃ n, Constraint.node s n ∈ ctx ∧ F ∈ n.conclusions := by
+  obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp h
+  cases c with
+  | node s' n =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.contains_iff_mem] at hb
+      obtain ⟨rfl, hF⟩ := hb
+      exact ⟨n, hc, hF⟩
+  | _ => simp at hb
 
 /-- **A premise a node of the context has at a slot is at a premise position of a node there.** -/
 theorem mem_nodePremisePositions_of_hasPremise {ctx : Ctx Sig} {F : GFactPattern Sig}

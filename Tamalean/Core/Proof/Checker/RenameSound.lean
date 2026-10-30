@@ -88,8 +88,6 @@ theorem Constraint.rename_holds (registry : GRuleRegistry Sig) (dt : GDetailedTr
   | termCondition cond =>
       simp only [Constraint.rename, Constraint.holds]
       exact GTermCondition.evalT_subst registry.theory σ cond tv
-  | conclusionAt F s =>
-      simp only [Constraint.rename, Constraint.holds, fact_evalT_subst]
   | node s n =>
       simp only [Constraint.rename, Constraint.holds]
       refine exists_congr fun _ => and_congr Iff.rfl (forall₂_congr fun x hx => ?_)

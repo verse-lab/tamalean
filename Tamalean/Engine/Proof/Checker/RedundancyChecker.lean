@@ -195,10 +195,11 @@ the context satisfies (`resolveN_sound`).  The definitions are computed in the s
 only, and once.
 
 Each reduction below reads the context's expansion (`Ctx.expand`), so that a step a node records
-is read with what stands next to the node: its `KU` actions, its side conditions, and the `KD`
-conclusions of a chain's step; a step's premises, in the state before it, are its node's
-(`Ctx.hasPremise`).  The case it adds extends the context itself.  On a context without nodes
-the expansion is the context. -/
+is read with what stands next to the node: its `KU` actions and its side conditions; a step's
+premises, in the state before it, and its conclusions are its node's (`Ctx.hasPremise`,
+`Ctx.hasConclusion`), whatever its rule, as Tamarin reads them off the node's rule instance.  The
+case it adds extends the context itself.  On a context without nodes the expansion is the
+context. -/
 
 /-- The context logs at `#j` the `KU` of a pattern that `res` takes to `t`. -/
 def logsKUAfter (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig)
@@ -207,11 +208,14 @@ def logsKUAfter (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig)
     | .formula (.atom true (.action (.KU a) s)) => decide (s = j) && decide (res a = t)
     | _ => false
 
-/-- The context records at `#i` a conclusion `KD` of a pattern that `res` takes to `t`. -/
+/-- The context has at `#i` a step that concludes `KD` of a pattern that `res` takes to `t`: a
+node at `#i` has it as a conclusion, whatever its rule. -/
 def concludesKDAfter (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (i : TimeMetaId) : Bool :=
   ctx.any fun c => match c with
-    | .conclusionAt (.KD a) s => decide (s = i) && decide (res a = t)
+    | .node s n => decide (s = i) && n.conclusions.any fun F => match F with
+        | .KD a => decide (res a = t)
+        | _ => false
     | _ => false
 
 /-- The context has in the state at `#i` the `KD` of a pattern that `res` takes to `t`: a node at
@@ -353,12 +357,10 @@ def checkKdUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (next
     (ctx : Ctx Sig) (t : Sig.GTermPattern) (i j : TimeMetaId) :
     Option (List (Supply × Ctx Sig)) :=
   if enabled && decide (i ≠ j) &&
-      ((ctx.expand.contains (Constraint.conclusionAt (.KD t) i)
-          && ctx.expand.contains (Constraint.conclusionAt (.KD t) j)) ||
+      ((ctx.hasConclusion (.KD t) i && ctx.hasConclusion (.KD t) j) ||
         (let defs := ctxDefs registry.theory ctx.expand
           let res := resolveN defs (defs.length + 1)
-          concludesKDAfter res ctx.expand (res t) i &&
-            concludesKDAfter res ctx.expand (res t) j)) then
+          concludesKDAfter res ctx (res t) i && concludesKDAfter res ctx (res t) j)) then
     some [next.case [Constraint.eqIdx i j] ctx]
   else none
 
@@ -367,7 +369,7 @@ def checkKdUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (next
 Tamarin's simplifier orders a node concluding `KD m` before a node with the action `KU m`
 (`exploitUniqueMsgOrder`, `Theory/Constraint/Solver/Simplify.hs`, the constraint rule N6): on the
 traces where the attacker deconstructs a message before he constructs it, that is the order they
-come in.  The reduction adds it from a recorded conclusion `KD t` (as `#i < #j`).  When `t` is an
+come in.  The reduction adds it from a conclusion `KD t` of a node (as `#i < #j`).  When `t` is an
 application of a symbol the normalizer keeps argument-wise and not of a transparent head of the
 evidence, it adds that the step at `#j` is a `coerce`, which solves the `KU`; so it does from
 `KD t` in the state at a slot, and then that `coerce` is all it adds: its premise is `KD t` in the
@@ -390,8 +392,8 @@ def coerceAtSlot (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat
     [.node j (Node.ofSubst (AttackerRules.coerce Sig) fun _ => t)]
   else []
 
-/-- `kdBeforeKu t i j` for a logged `KU` at `#j` and a `KD` at `#i` that the context's expansion
-records under patterns that are `t` after its definitions.  A `KD` in a state gives the case
+/-- `kdBeforeKu t i j` for a `KU` the context's expansion logs at `#j` and a `KD` a node at `#i`
+concludes, under patterns that are `t` after its definitions.  A `KD` in a state gives the case
 only for a term of a `coerce` (`nonTransparentHead`): the `coerce` at `#j`. -/
 def kdBeforeKuAfter (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat))
     (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern) (i j : TimeMetaId) :
@@ -399,7 +401,7 @@ def kdBeforeKuAfter (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × 
   let defs := ctxDefs registry.theory ctx.expand
   let res := resolveN defs (defs.length + 1)
   if logsKUAfter res ctx.expand (res t) j then
-    if concludesKDAfter res ctx.expand (res t) i then
+    if concludesKDAfter res ctx (res t) i then
       some [next.case (Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ctx]
     else if nonTransparentHead registry heads t && holdsKDAfter res ctx (res t) i then
       some [next.case (coerceAtSlot registry heads t j) ctx]
@@ -417,7 +419,7 @@ def checkKdBeforeKuReduction (registry : GRuleRegistry Sig) (enabled : Bool)
     (i j : TimeMetaId) : Option (List (Supply × Ctx Sig)) :=
   if enabled then
     if ctx.expand.contains (Constraint.observed (.KU t) j) then
-      if ctx.expand.contains (.conclusionAt (.KD t) i) then
+      if ctx.hasConclusion (.KD t) i then
         some [next.case (Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ctx]
       else if nonTransparentHead registry heads t && ctx.hasPremise (.KD t) i then
         some [next.case (coerceAtSlot registry heads t j) ctx]

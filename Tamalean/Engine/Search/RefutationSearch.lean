@@ -77,9 +77,9 @@ its plans as `checkPlanR` does (`planChecksR`).  With the empty data a plan neit
 merges and closes no leaf by a pattern, so it is one `checkPlan` accepts.  The step tactics' search (`nodeStep`,
 `outline`) closes leaves by the checker's closer only.
 
-**Nodes.**  The search reads a context through its expansion (`readCtx`, `Ctx.expand`), so a
-step that a node records is read as a step recorded loosely: its rule, its actions, its premises
-and its conclusions.  Its judgments read the expansion too: the leaf closers, the pruning of the
+**Nodes.**  The search reads a step's rule, premises and conclusions off its node, and the rest of
+a context through its expansion (`readCtx`, `Ctx.expand`), where a node's actions and side
+conditions stand.  Its judgments read the expansion too: the leaf closers, the pruning of the
 cases (`prunedCases`), and the plan checks of the minimization (`planChecks`, `planChecksR`).
 The contexts it moves between, and the cases the checker computes, are the contexts as they are.
 
@@ -99,8 +99,8 @@ variable {Sig : GProtocolSignature}
 A context records a step as a node (`Constraint.node`: a rule and an instance of it).  Every move
 generator, every judgment of the search (its closers, its pruning, its plan checks), the solved
 check, the trace's construction and the graph read a context through its expansion (`Ctx.expand`),
-in which a node is its loose record (`Node.record`), a protocol rule's conclusions; a step's rule
-and premises are read off its node.  What the checker computes from a context, its cases, is
+which drops its nodes; a step's rule, premises and conclusions are read off its node, whatever its
+rule.  What the checker computes from a context, its cases, is
 computed from the context as it is, and so are the search's states and its paths.  Its progress test
 reads both: a node is new when the context lacks it, any other constraint when the expansion does
 (`progresses`).
@@ -115,9 +115,9 @@ on one context (`acceptedMoves`, `saturationMove?`, `chaseMoves`, `producerMoves
 `groupSolveMove?`, `substitutionMove?`) take the supply last, with the context's ceilings as its
 default; the search passes it. -/
 
-/-- **The context as the search reads it**: its expansion (`Ctx.expand`), every node replaced by its
-loose record, so that a scan sees the side conditions, the actions and the conclusions of a node,
-whose rule and premises are read off the node itself; the checker reads it so too.  A context
+/-- **The context as the search reads it**: its expansion (`Ctx.expand`), every node dropped, so
+that a scan sees the side conditions and the actions of a node, whose rule, premises and
+conclusions are read off the node itself; the checker reads it so too.  A context
 without a node is its own expansion, returned as it is (`Ctx.expand` tests first): the search reads
 a context dozens of times at each of its nodes. -/
 @[inline] def readCtx (ctx : Ctx Sig) : Ctx Sig := ctx.expand
@@ -337,11 +337,11 @@ def planChecksListR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 end
 
 /-- **The criteria forbid deconstructing `t`**: a forbidden pattern of theirs closes the context
-that only records `KD t` as a conclusion of a step, so no trace they keep has a step that
-concludes `KD t` (the fresh-names criterion's `kdFresh`, for a ground `t` without fresh names).
-Over every trace nothing is forbidden. -/
+that only has a step that concludes `KD t`, the receipt of `t` (a node of `irecv`), so no trace
+they keep has such a step (the fresh-names criterion's `kdFresh`, for a ground `t` without fresh
+names).  Over every trace nothing is forbidden. -/
 def kdForbidden (D : CriteriaData Sig) (t : Sig.GTermPattern) : Bool :=
-  patternCloses D [.conclusionAt (.KD t) ⟨0⟩]
+  patternCloses D [.node ⟨0⟩ (Node.ofSubst (AttackerRules.irecv Sig) fun _ => t)]
 
 /-! ## Context scans (read-only views of the constraint store)
 
@@ -869,20 +869,30 @@ def mergePairs (ctx : Ctx Sig)
     | some (t, i) => if ctx.contains (Constraint.eqIdx i j) then none else some (t, i, j)
     | none => none
 
+/-- **The conclusions `KD` of the context's nodes**, whatever their rules, each with what it
+resolves to under `v`, its pattern and its slot, in the context's order. -/
+def concludedKD (v : Resolved Sig) (ctx : Ctx Sig) :
+    List (Sig.GTermPattern × Sig.GTermPattern × TimeMetaId) :=
+  ctx.flatMap fun c => match c with
+    | .node s n => n.conclusions.filterMap fun F => match F with
+      | .KD t => some (v.res t, t, s)
+      | _ => none
+    | _ => []
+
 /-- **The merge moves**: `kuUnique t i j` for every logged `KU` at `#j` with an older logging
 `#i` of the same term after the context's definitions, `#i` the oldest and `t` the pattern
-recorded there, not merged yet; and `kdUnique t i j` likewise for the recorded conclusions `KD`;
-each when the criteria's evidence enables it. -/
+recorded there, not merged yet; and `kdUnique t i j` likewise for the conclusions `KD` of the
+nodes, whatever their rule (`concludedKD`); each when the criteria's evidence enables it.  It is
+given the context itself: it reads the expansion (`readCtx`), and the nodes. -/
 def mergeMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
+  let whole := ctx
   let ctx := readCtx ctx
   let ku := if D.kuUnique then
       (mergePairs ctx v.logged).map fun (t, i, j) => Reduction.kuUnique t i j
     else []
   let kd := if D.kdUnique then
-      (mergePairs ctx (ctx.filterMap fun c => match c with
-        | .conclusionAt (.KD t) s => some (v.res t, t, s)
-        | _ => none)).map fun (t, i, j) => Reduction.kdUnique t i j
+      (mergePairs ctx (concludedKD v whole)).map fun (t, i, j) => Reduction.kdUnique t i j
     else []
   ku ++ kd
 
@@ -912,25 +922,20 @@ def eagerSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
     else none
 
 /-- **The `KD` the ordering moves read**, each with what it resolves to under `v`, its pattern,
-its slot, and whether it is in a state (a premise of a node) or a conclusion the context's
-expansion records (a protocol rule's, or one a chain's step records next to its node), in the
-expansion's order. -/
+its slot, and whether it is in a state (a premise of a node) or a conclusion of a node, whatever
+its rule, in the context's order. -/
 def kdRecords (v : Resolved Sig) (ctx : Ctx Sig) :
     List (Sig.GTermPattern × Sig.GTermPattern × TimeMetaId × Bool) :=
   let kd := fun (inState : Bool) (F : GFactPattern Sig) (i : TimeMetaId) => match F with
     | .KD t => some (v.res t, t, i, inState)
     | _ => none
   ctx.flatMap fun c => match c with
-    | .node i n => n.premises.filterMap (kd true · i) ++ (n.record i).filterMap fun c =>
-        match c with
-        | .conclusionAt F _ => kd false F i
-        | _ => none
-    | .conclusionAt F i => (kd false F i).toList
+    | .node i n => n.premises.filterMap (kd true · i) ++ n.conclusions.filterMap (kd false · i)
     | _ => []
 
 /-- **The ordering moves** (deconstruction before construction): `kdBeforeKu t i j` for every
 logged `KU` at `#j` and every `KD` of the same term after the context's definitions that the
-context has in a state, or as a recorded conclusion, at another slot `#i`, when the criteria's
+context has in a state, or as a conclusion of a node, at another slot `#i`, when the criteria's
 evidence enables it, unless the context already has what the move adds.
 
 * For a `KD` in a state, the term is an application the evidence says is no transparent one
@@ -942,7 +947,8 @@ evidence enables it, unless the context already has what the move adds.
   adds the order of the two steps and nothing else.  Tamarin orders every node with a `KD m`
   conclusion before the node with the action `KU m`, whatever `m` is (`exploitUniqueMsgOrder`),
   and that is how it closes a chain that reaches a message the attacker knew before: the order
-  has a cycle.  Only a step that the chain reductions add records such a conclusion
+  has a cycle.  Where the registry's evidence says that only `irecv` and the deconstruction
+  rules conclude `KD`, only a step that the chain reductions add has such a conclusion
   (`stepRecord`).
 
 The move is proposed at a slot whose step is known too, as Tamarin orders every `KD` conclusion
@@ -954,8 +960,8 @@ otherwise.
 **The checker reads the facts as recorded first** (`checkKdBeforeKuReduction`): a `KU u` at `#j`
 and a `KD u` in the state at `#i`, both under the move's pattern `u`, a term of a `coerce`, give
 it the `coerce` at `#j`, before it looks for a conclusion `KD` at `#i` after the definitions.
-Where the move means the order after a conclusion that the context records at `#i` under another
-pattern only, it is proposed under that pattern (`misread`), so that the
+Where the move means the order after a conclusion that a node at `#i` has under another pattern
+only, it is proposed under that pattern (`misread`), so that the
 checker adds the order (for a term of no `coerce` it adds the order under either pattern); and
 for a term of a `coerce`, only where the step at `#j` is a `coerce` already, since otherwise the
 `coerce` is what the move adds.  It is given the context itself: it reads the expansion
@@ -969,10 +975,10 @@ def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
   if kds.isEmpty then [] else
   -- those a step concludes: the ordering is for every term there
   let concluded := kds.filter fun (_, _, _, inState) => !inState
-  -- the checker, under the pattern `u`, would read a `KD` in the state at `#i` where the context
-  -- records the conclusion at `#i` under another pattern only
+  -- the checker, under the pattern `u`, would read a `KD` in the state at `#i` where a node at `#i`
+  -- has the conclusion under another pattern only
   let misread := fun (u : Sig.GTermPattern) (i j : TimeMetaId) =>
-    ctx.contains (Constraint.observed (.KU u) j) && !ctx.contains (.conclusionAt (.KD u) i) &&
+    ctx.contains (Constraint.observed (.KU u) j) && !whole.hasConclusion (.KD u) i &&
       whole.hasPremise (.KD u) i
   v.logged.flatMap fun (r, t, j) =>
     if !nonTransparentHead registry D.transparent r then
@@ -1009,7 +1015,7 @@ def eagerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
   if !D.kuUnique && !D.kdUnique && !D.kdBeforeKu && D.transparent.isEmpty && D.unions.isEmpty
   then [] else
   let v := Resolved.of registry ctx
-  mergeMoves registry D ctx v ++ kdBeforeKuMoves registry D whole v ++
+  mergeMoves registry D whole v ++ kdBeforeKuMoves registry D whole v ++
     eagerSplitMoves registry D ctx v
 
 /-! ## The data a move supplies
@@ -1605,14 +1611,14 @@ def freshUniqueMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
     | s :: rest => if rest.any (· ≠ s) then some (.freshUnique n) else none
     | [] => none
 
-/-- The pairs of distinct recorded conclusions of one shape at steps the context identifies
+/-- The pairs of distinct conclusions of one shape of the nodes at steps the context identifies
 (the same slot, or `#s = #t`), one orientation per unordered pair, the newer conclusion first. -/
 def identifiedConclusions (ctx : Ctx Sig) :
     List ((GFactPattern Sig × TimeMetaId) × (GFactPattern Sig × TimeMetaId)) :=
+  let concls := ctx.flatMap fun c => match c with
+    | .node s n => n.conclusions.map (·, s)
+    | _ => []
   let ctx := readCtx ctx
-  let concls := ctx.filterMap fun c => match c with
-    | .conclusionAt F s => some (F, s)
-    | _ => none
   let teqs := ctx.filterMap fun c => match c with
     | .formula (.atom true (.tEq s t)) => some (s, t)
     | _ => none
@@ -1625,7 +1631,7 @@ def identifiedConclusions (ctx : Ctx Sig) :
       else none
 
 /-- **The renaming the merges of a context give**: once `nodeEq` has equated the parameters of
-two nodes of one step (or the context equates two recorded conclusions of steps it identifies,
+two nodes of one step (or the context equates two conclusions of steps it identifies,
 `identifiedConclusions`), the metavariables at one position of the two, also under the heads at
 which the carrier normalizes argument-wise, are two names of one parameter of one rule
 instance.  The renaming sends each such metavariable to the oldest of its names, and lists only
@@ -1636,7 +1642,7 @@ def mergeRenaming (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
   let ctx := readCtx ctx
   let equated := fun (a b : Sig.GTermPattern) =>
     ctx.contains (Constraint.eqTerm a b) || ctx.contains (Constraint.eqTerm b a)
-  let concluded := (identifiedConclusions ctx).flatMap fun ((F, _), (G, _)) =>
+  let concluded := (identifiedConclusions raw).flatMap fun ((F, _), (G, _)) =>
     ((sourceFactEquations F G).getD []).filter fun (a, b) => equated a b
   -- the parameters of two nodes of one step, which `nodeEq` equated
   let nodes := raw.filterMap fun c => match c with
@@ -1836,14 +1842,17 @@ def isAttackerFact : GFactPattern Sig → Bool
   | .KU _ | .KD _ => true
   | _ => false
 
-/-- **The context records a step that concludes `KD t`**, after its definitions: a recorded
-conclusion (`conclusionAt`), of a node a chain added.  `ctx` is read as it is given. -/
+/-- **The context has a step that concludes `KD t`**, after its definitions: a conclusion of a
+node, whatever its rule.  `ctx` is the context itself; its definitions are read off its expansion
+(`readCtx`). -/
 def kdConcludedIn (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : Sig.GTermPattern) : Bool :=
-  let concluded := ctx.filterMap fun c => match c with
-    | .conclusionAt (.KD u) _ => some u
-    | _ => none
+  let concluded := ctx.flatMap fun c => match c with
+    | .node _ n => n.conclusions.filterMap fun F => match F with
+      | .KD u => some u
+      | _ => none
+    | _ => []
   if concluded.isEmpty then false else
-  let defs := ctxDefs registry.theory ctx
+  let defs := ctxDefs registry.theory (readCtx ctx)
   let res := resolveN defs (defs.length + 1)
   concluded.any fun u => res u == res t
 
@@ -1855,8 +1864,7 @@ the context concludes (`kdConcludedIn`) is no goal either: the step supplies it.
 def premiseGate (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (F : GFactPattern Sig) (bounded : Bool := true)
     (backstops : Bool := true) : PremiseGate :=
-  let ctx := readCtx ctx
-  if (match F with | .KU t => splitsKU registry D ctx t | _ => false) then .split else
+  if (match F with | .KU t => splitsKU registry D (readCtx ctx) t | _ => false) then .split else
   if (match F with | .KD t => kdConcludedIn registry ctx t | _ => false) then .chased else
   match memo.chaseGate F (wide := !registry.theory.constructorStructural) bounded backstops with
   | .chase => if isAttackerFact F then .noSource else .chase
@@ -2084,27 +2092,27 @@ def chaseByPosition? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F : GFactPa
 
 /-- **The move for an attacker fact no source abstracts**, the occurrence `F` at `slot` of the
 open premises, if it is a goal: a `KD` premise of a node, by the chain to it (`solvePremise` at
-its open position); a `KU` that is no trivial goal and that no step of the context concludes, by
-the origin of its logging before `slot` (`loggedKUBefore?`, `solveAction`), whose cases are the
-rules that log it, as Tamarin solves a `KU` goal (its construction rule, or a `coerce` with its
-`KD` premise); none where the context logs it nowhere before `slot`.  A `KD` that a step of the
-context concludes, after the definitions, is no goal either. -/
+its open position); a `KU` that is no trivial goal, by the origin of its logging before `slot`
+(`loggedKUBefore?`, `solveAction`), whose cases are the rules that log it, as Tamarin solves a `KU` goal (its construction rule, or a `coerce` with its
+`KD` premise); none where the context logs it nowhere before `slot`.  A `KD` that a node of the
+context concludes, whatever its rule, after the definitions, is no goal either. -/
 def rawAttackerMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (F : GFactPattern Sig) (slot : TimeMetaId) : Option (Reduction Sig) :=
   let rc := readCtx ctx
   let defs := ctxDefs registry.theory rc
   let n := defs.length + 1
   let res := resolveN defs n
-  -- a step of the context concludes the `KD` or the `KU` of the term
-  let concluded := fun (kd : Bool) (t : Sig.GTermPattern) => rc.any fun c => match c with
-    | .conclusionAt (.KD u) _ => kd && res u == res t
-    | .conclusionAt (.KU u) _ => !kd && res u == res t
+  -- a node of the context concludes the `KD` of the term
+  let concluded := fun (t : Sig.GTermPattern) => ctx.any fun c => match c with
+    | .node _ n => n.conclusions.any fun F => match F with
+      | .KD u => res u == res t
+      | _ => false
     | _ => false
   match F with
-  | .KD t => if concluded true t then none else (openPosition? ctx F slot).map (.solvePremise slot ·)
+  | .KD t => if concluded t then none else (openPosition? ctx F slot).map (.solvePremise slot ·)
   | .KU t =>
       if unconstrainedMeta defs n (freshMetasR defs n rc) t || publicName defs n t
-        || splitsKU registry D rc t || concluded false t then none
+        || splitsKU registry D rc t then none
       else
         match res t with
         | .const _ => none
@@ -2125,19 +2133,15 @@ def loggedKUGoals (ctx rc : Ctx Sig) : List (Sig.GTermPattern × TimeMetaId) :=
 
 /-- **The move for a logged `KU t` at `s` that no source solves** (`loggedKUGoals`), if it is a
 goal: its origin by the rules that log it (`solveAction`), as Tamarin solves a `KU` goal, for a
-`KU` that is no trivial goal and that no step of the context concludes, as for a `KU` premise
-(`rawAttackerMove?`). -/
+`KU` that is no trivial goal, as for a `KU` premise (`rawAttackerMove?`). -/
 def rawLoggedKUMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (s : TimeMetaId) : Option (Reduction Sig) :=
   let rc := readCtx ctx
   let defs := ctxDefs registry.theory rc
   let n := defs.length + 1
   let res := resolveN defs n
-  let concluded := rc.any fun c => match c with
-    | .conclusionAt (.KU u) _ => res u == res t
-    | _ => false
   if unconstrainedMeta defs n (freshMetasR defs n rc) t || publicName defs n t
-    || splitsKU registry D rc t || concluded then none
+    || splitsKU registry D rc t then none
   else
     match res t with
     | .const _ => none
@@ -2765,10 +2769,10 @@ one, `SearchGoals.pendingCollisions`): no trace has both, and no trace can be bu
 that does (`SolvedForm.build`).
 
 The moves cost no fuel (`Memo.freeStep`) and end: none of them adds a slot, a metavariable, a
-recorded conclusion or an observation, each is taken only when it adds a constraint the context
+node or an observation, each is taken only when it adds a constraint the context
 does not hold, and what they can add is a finite set — the equations between the slots of the
-context, and the equations between the arguments of its recorded conclusions, premises and
-observed actions.
+context, and the equations between the arguments of its nodes' conclusions and premises and of
+its observed actions.
 
 **After a merge.**  The checker keeps equations and does not substitute them, so the younger of
 two merged steps stays in the context, with the facts that mention its parameters, under its own
@@ -3001,10 +3005,6 @@ def constraintAnyMeta (p : TermMetaId → Bool) : Constraint Sig → Bool
   | .formula φ => formulaAnyMeta p φ
   | .termCondition (.isFresh a) | .termCondition (.isConst a)
   | .irreducible a | .irreducibleAC a => patAnyMeta p a
-  | .conclusionAt F _ =>
-      match F with
-      | .In a | .Out a | .Fr a | .KD a | .KU a => patAnyMeta p a
-      | .ProtoFact _ as => patAnyMetaList p as
   | .node _ n => patAnyMetaList p n.inst
   | .edge _ _ _ _ | .chain _ _ _ _ => false
 
@@ -3091,8 +3091,8 @@ whatever is rewritten.
 **Not a term a rule's own pattern builds.**  A node's premise is its rule's pattern under its
 instance, which the context stores nowhere, so the checker's reduction reaches the entries of
 the instance and no term that the rule builds over them: with `Y^~x` in the rule and `'g'^~b`
-for `Y`, the fact reads `('g'^~b)^~x` whatever is rewritten.  A fact recorded next to the node
-is spelled as the node reads it.  Rewriting that term where the context does record it would
+for `Y`, the fact reads `('g'^~b)^~x` whatever is rewritten.  An action next to the node is
+spelled as the node reads it.  Rewriting that term where the context does record it would
 spell the two apart, which is what the rewriting is there to mend.  So a term is rewritten only
 where rewriting each node's facts gives what rewriting its instance gives (`commutesAt`), and
 where it is not, its arguments are tried.  Above, the product inside `Y`'s pattern is rewritten
@@ -3100,11 +3100,6 @@ to `~c`, in the instance and in the facts alike, and the tower `('g'^~c)^~x` sta
 
 The path's bookkeeping follows (`Memo.replaceP`), as under a substitution.  The step costs no
 fuel while the path has taken fewer than its context has constraints (`Memo.freeStep`). -/
-
-/-- The patterns of a fact. -/
-def factPatterns : GFactPattern Sig → List Sig.GTermPattern
-  | .In a | .Out a | .Fr a | .KD a | .KU a => [a]
-  | .ProtoFact _ as => as
 
 /-- The patterns of a formula's atoms, under its binders too. -/
 def formulaPatterns : NNFFormula Sig → List Sig.GTermPattern
@@ -3123,7 +3118,6 @@ as it is written. -/
 def constraintPatterns : Constraint Sig → List Sig.GTermPattern
   | .formula φ => formulaPatterns φ
   | .termCondition (.isFresh a) | .termCondition (.isConst a) => [a]
-  | .conclusionAt F _ => factPatterns F
   | .node _ n => n.inst
   | .irreducible _ | .irreducibleAC _ | .edge _ _ _ _ | .chain _ _ _ _ => []
 

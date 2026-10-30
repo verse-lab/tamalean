@@ -264,7 +264,6 @@ def formulaArgs : NNFFormula Sig → List Sig.GTermPattern
 /-- The term patterns of a constraint. -/
 def constraintArgs : Constraint Sig → List Sig.GTermPattern
   | .formula φ => formulaArgs φ
-  | .conclusionAt F _ => factArgs F
   | .termCondition (.isFresh t) | .termCondition (.isConst t) => [t]
   | .node _ n => n.rule.rule.params.map n.σ
   | .edge _ _ _ _ | .chain _ _ _ _ => []
@@ -299,7 +298,10 @@ def publicName (i : Nat) : String :=
 
 /-- **The names of the variables a leaf's definitions leave open**: a public name if the context
 sorts the variable public (`publicVars`), a fresh name otherwise.  The fresh name of `?m` is
-`~(b + m)`, with `b` above every fresh name of the context and the rules.  The `i`-th variable the
+`~(b + m)`, with `b` above every fresh name of the context and the rules.  The construction gives
+it the leaf itself (`valuation registry X`), not its expansion, so that `b` is above the fresh
+names of the nodes' instances too, whose facts the expansion does not list; the definitions and
+the public variables are the expansion's either way.  The `i`-th variable the
 context sorts public, in the order of `publicVars`, gets the `i`-th primed name (`publicName`):
 `A'`, `B'`, and so on.  The names are not tested against those of the context and the rules: they
 are distinct from every name without a prime, which is every name a model and a lemma read from

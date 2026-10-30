@@ -218,9 +218,9 @@ theorem mem_logged {c : Sig.GTermPattern} {s : TimeMetaId}
 destructor. -/
 theorem SolvedPre.ku_arg (h : SolvedPre registry X cert) {c : Sig.GTermPattern}
     {s : TimeMetaId} (hX : Constraint.formula (.atom true (.action (.KU c) s)) ∈ X) :
-    PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) c ∧
+    PatWithin (openBase registry X) (usedNames registry X) c ∧
       c.constructorOnly = true := by
-  refine ⟨patWithin_of_constraintArgs registry (Ctx.mem_expand_of_mem hX rfl) (by
+  refine ⟨patWithin_of_constraintArgs registry hX (by
     simp [constraintArgs, formulaArgs, actionArgs]), ?_⟩
   have hp : (GActionPattern.KU c).passes ShapeTest.scope = true := h.shape _ hX
   exact GTermPattern.constructorOnly_of_scope (by simpa using hp)
@@ -231,33 +231,33 @@ resolution under the names of the open variables (`eval_valuation`), a resolved 
 destructors has a normal value, and two resolved patterns of one value under faithful names are
 one (`eq_of_eval_openNames`). -/
 theorem SolvedPre.res_eq_of_eval (h : SolvedPre registry X cert)
-    (hfaith : OpenNamesFaithful registry (readCtx X)) {c u : Sig.GTermPattern}
-    (hcw : PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) c)
+    (hfaith : OpenNamesFaithful registry X) {c u : Sig.GTermPattern}
+    (hcw : PatWithin (openBase registry X) (usedNames registry X) c)
     (hcc : c.constructorOnly = true)
-    (huw : PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) u)
+    (huw : PatWithin (openBase registry X) (usedNames registry X) u)
     (huc : u.constructorOnly = true)
-    (hcu : registry.theory.normTerm (c.eval (valuation registry (readCtx X))) =
-      registry.theory.normTerm (u.eval (valuation registry (readCtx X)))) :
+    (hcu : registry.theory.normTerm (c.eval (valuation registry X)) =
+      registry.theory.normTerm (u.eval (valuation registry X))) :
     (leafView registry X cert).res c = (leafView registry X cert).res u := by
   have hsh : Passes ShapeTest.scope (readCtx X) := h.shape.expand
   have hw : ∀ d ∈ readCtx X, ∀ p ∈ constraintArgs d,
-      PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) p :=
-    fun d hd p hp => patWithin_of_constraintArgs registry hd hp
+      PatWithin (openBase registry X) (usedNames registry X) p :=
+    fun d hd p hp => patWithin_of_mem_readCtx registry hd hp
   have hdefsW : ∀ d ∈ ctxDefs registry.theory (readCtx X),
-      PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) d.2 :=
+      PatWithin (openBase registry X) (usedNames registry X) d.2 :=
     patWithin_ctxDefs registry.theory fun a b hab =>
       ⟨hw _ hab a (by simp [constraintArgs, formulaArgs]),
         hw _ hab b (by simp [constraintArgs, formulaArgs])⟩
   -- the names of the open variables are normal forms
-  have hθ : ∀ m, registry.theory.normTerm (openNames registry (readCtx X) m) =
-      openNames registry (readCtx X) m := by
+  have hθ : ∀ m, registry.theory.normTerm (openNames registry X m) =
+      openNames registry X m := by
     intro m
     obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound h.structural
     unfold openNames
     split
     · exact hco _
     · exact hfr _
-  rw [eval_valuation, eval_valuation,
+  rw [eval_valuation_leaf, eval_valuation_leaf,
     normTerm_eval_of_constructorOnly h.structural hθ _
       (hsh.resolveN_constructorOnly registry.theory _ hcc),
     normTerm_eval_of_constructorOnly h.structural hθ _
@@ -319,7 +319,7 @@ done and the construction's names are faithful: the node's slot observes the act
 (`ActionsUnified`), of the same term after the definitions (`SolvedPre.res_eq_of_eval`), so in
 the same class (`classRep_eq_of_logged`), which has no node. -/
 theorem SolvedPre.not_logged_by_node (h : SolvedPre registry X cert)
-    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = []) {r : Nat}
     (hnone : (leafView registry X cert).steps.find? (·.1 == r) = none)
     {u : Sig.GTermPattern} {s₀ : TimeMetaId}
@@ -328,8 +328,8 @@ theorem SolvedPre.not_logged_by_node (h : SolvedPre registry X cert)
     {s₁ : TimeMetaId} {m : Checker.Node Sig} (hn : Constraint.node s₁ m ∈ X)
     {q : Sig.GTermPattern} (hq : GActionPattern.KU q ∈ m.rule.rule.actions)
     (hval : ((GActionPattern.KU q).subst m.σ).evalT registry.theory
-        (valuation registry (readCtx X)) =
-      (GActionPattern.KU u).evalT registry.theory (valuation registry (readCtx X))) : False := by
+        (valuation registry X) =
+      (GActionPattern.KU u).evalT registry.theory (valuation registry X)) : False := by
   obtain ⟨C, hC, hAC⟩ := hau s₁ m hn _ (List.mem_map.mpr ⟨_, hq, rfl⟩)
   have hev := hAC _ h.unifies
   cases C with
@@ -359,14 +359,14 @@ theorem SolvedPre.not_logged_by_node (h : SolvedPre registry X cert)
 names are faithful: `loggingStep` finds no copy of a node's step that logs it
 (`SolvedPre.not_logged_by_node`), and the step is of a rule of the registry. -/
 theorem SolvedLaid.stepless_kuStep (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = []) {r : Nat}
     (hr : r ∈ laidOrder X)
     (hnone : (leafView registry X cert).steps.find? (·.1 == r) = none) {A : GActionPattern Sig}
     (hA : classAction? (readCtx X) (leafView registry X cert).cls r = some A) :
     ∃ u s₀ t, A = .KU u ∧ Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X ∧
       classRep (slotClasses (readCtx X)) s₀.val = r ∧
-      (GActionPattern.KU u).evalT registry.theory (valuation registry (readCtx X)) = .KU t ∧
+      (GActionPattern.KU u).evalT registry.theory (valuation registry X) = .KU t ∧
       (nodeNames registry X cert).contains t = false ∧
       classStep registry X cert r = kuStep registry t := by
   obtain ⟨u, s₀, rfl, hs₀, hrep⟩ := h.stepless_action hnone hA
@@ -375,7 +375,7 @@ theorem SolvedLaid.stepless_kuStep (h : SolvedLaid registry X cert)
     h.rules _ (List.mem_of_getElem? (laidTrace_getElem? hr))
   rw [hcs] at hrule ⊢
   rcases loggingStep_cases registry (nodeSteps registry X cert) (nodeNames registry X cert)
-      ((GActionPattern.KU u).evalT registry.theory (valuation registry (readCtx X))) with
+      ((GActionPattern.KU u).evalT registry.theory (valuation registry X)) with
     hn | ⟨t, ht, htk, hk⟩ | hc
   · rw [hn] at hrule
     simp [noStep] at hrule
@@ -397,8 +397,8 @@ theorem SolvedLaid.stepless_kuStep (h : SolvedLaid registry X cert)
     have hRm : e.2.1 = m.rule := hRa.trans (congrArg Node.rule hm')
     -- the node's action, under the leaf's valuation
     have hag : ∀ x ∈ m.rule.rule.params, registry.theory.normTerm
-        ((nodeStep registry (valuation registry (readCtx X)) e.2.1 e.2.2.2).valuation x) =
-          registry.theory.normTerm ((m.σ x).eval (valuation registry (readCtx X))) := by
+        ((nodeStep registry (valuation registry X) e.2.1 e.2.2.2).valuation x) =
+          registry.theory.normTerm ((m.σ x).eval (valuation registry X)) := by
       intro x hx
       rw [nodeStep_valuation hm' hx, hm', inst_of_paramPatterns hx]
     have hB' : B ∈ m.rule.rule.actions := hRm ▸ hB
@@ -513,14 +513,14 @@ a node's step that takes it has an edge from a node's `fr` (the check's conditio
 and only `fr` concludes `Fr`), whose step generates the name, which no class's derivation
 takes (`SolvedLaid.stepless_kuStep`). -/
 theorem SolvedLaid.genFresh_alone (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hu : EdgesUnified X) (hsup : unsuppliedOccurrences X = [])
     (hfrfr : registry.frOnlyFromFr) {r : Nat}
     {u : Sig.GTermPattern} {s₀ : TimeMetaId}
     (hs₀ : Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X)
     (hrep : classRep (slotClasses (readCtx X)) s₀.val = r) {n : Nat}
-    (hv : (GActionPattern.KU u).evalT registry.theory (valuation registry (readCtx X)) =
+    (hv : (GActionPattern.KU u).evalT registry.theory (valuation registry X) =
       .KU (.fresh n))
     (htaken : (nodeNames registry X cert).contains (.fresh n) = false) {j' l' : Nat}
     (hf' : (traceOfD registry (laidTrace registry X cert)).premise? j' l' =
@@ -635,17 +635,17 @@ its own normal form. -/
 theorem SolvedPre.res_func (h : SolvedPre registry X cert) {u : Sig.GTermPattern}
     {s₀ : TimeMetaId} (hs₀ : Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X)
     {g : Sig.FunSym} {args : List Sig.GTerm}
-    (hv : (GActionPattern.KU u).evalT registry.theory (valuation registry (readCtx X)) =
+    (hv : (GActionPattern.KU u).evalT registry.theory (valuation registry X) =
       .KU (.func g args)) :
     ∃ us, (leafView registry X cert).res u = .func g us ∧
-      args = us.map (·.eval (openNames registry (readCtx X))) ∧
+      args = us.map (·.eval (openNames registry X)) ∧
       ∀ a ∈ us, a.constructorOnly = true ∧
-        registry.theory.normTerm (a.eval (openNames registry (readCtx X))) =
-          a.eval (openNames registry (readCtx X)) := by
+        registry.theory.normTerm (a.eval (openNames registry X)) =
+          a.eval (openNames registry X) := by
   have hsh : Passes ShapeTest.scope (readCtx X) := h.shape.expand
   obtain ⟨-, huc⟩ := h.ku_arg hs₀
-  have hθ : ∀ m, registry.theory.normTerm (openNames registry (readCtx X) m) =
-      openNames registry (readCtx X) m := by
+  have hθ : ∀ m, registry.theory.normTerm (openNames registry X m) =
+      openNames registry X m := by
     intro m
     obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound h.structural
     unfold openNames
@@ -655,7 +655,7 @@ theorem SolvedPre.res_func (h : SolvedPre registry X cert) {u : Sig.GTermPattern
   have hres := hsh.resolveN_constructorOnly registry.theory
     ((ctxDefs registry.theory (readCtx X)).length + 1) huc
   have hv' := ku_evalT_term hv
-  rw [eval_valuation, normTerm_eval_of_constructorOnly h.structural hθ _ hres] at hv'
+  rw [eval_valuation_leaf, normTerm_eval_of_constructorOnly h.structural hθ _ hres] at hv'
   change ((leafView registry X cert).res u).eval _ = _ at hv'
   change ((leafView registry X cert).res u).constructorOnly = true at hres
   generalize (leafView registry X cert).res u = q at hv' hres ⊢
@@ -679,7 +679,7 @@ theorem SolvedPre.res_func (h : SolvedPre registry X cert) {u : Sig.GTermPattern
 the merges are done and every rule that concludes a `KU` logs it (`GRuleRegistry.kuLogged`): the
 node's step would log it too (`SolvedPre.not_logged_by_node`). -/
 theorem SolvedPre.not_concluded (h : SolvedPre registry X cert)
-    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X) {r : Nat}
     (hnone : (leafView registry X cert).steps.find? (·.1 == r) = none)
@@ -729,7 +729,7 @@ split**, where the check's condition on attacker facts holds: it is not conclude
 (`SolvedPre.not_concluded`), so the check reads it as settled only where the criteria split its
 head (`kuStanding`), and the criteria have no union. -/
 theorem SolvedLaid.stepless_transparent (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X) {D : CriteriaData Sig}
     (hexpl : explainedFailure registry D (leafView registry X cert) X
@@ -985,7 +985,7 @@ takes the `Fr` of the name in front (`SolvedLaid.prefix_fr`), at no other positi
 criteria's split logs before the class (`args_logged`) by steps that conclude them
 (`SolvedLaid.ku_concluded`). -/
 theorem SolvedLaid.steplessSupplied (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
     (hu : EdgesUnified X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hsup : unsuppliedOccurrences X = []) (hfrfr : registry.frOnlyFromFr)
@@ -1003,7 +1003,7 @@ theorem SolvedLaid.steplessSupplied (h : SolvedLaid registry X cert)
         (laidPos registry X cert r) l = some f →
       ∃ u s₀ t, Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X ∧
         classRep (slotClasses (readCtx X)) s₀.val = r ∧
-        (GActionPattern.KU u).evalT registry.theory (valuation registry (readCtx X)) = .KU t ∧
+        (GActionPattern.KU u).evalT registry.theory (valuation registry X) = .KU t ∧
         (nodeNames registry X cert).contains t = false ∧
         classStep registry X cert r = kuStep registry t := by
     intro r hr hnone l f hf
@@ -1060,7 +1060,7 @@ theorem SolvedLaid.steplessSupplied (h : SolvedLaid registry X cert)
       · rw [hc]
         simp only [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
           GFact.mapTerms, GFact.KU.injEq, Option.some.injEq]
-        rw [eval_valuation]
+        rw [eval_valuation_leaf]
         change registry.theory.normTerm (((leafView registry X cert).res t').eval _) = _
         rw [hrt]
         simp [List.getD_eq_getElem?_getD, hlen]

@@ -36,9 +36,9 @@ definitions** (`ctxDefs`, `resolveN`) and **between the classes of its slots**
 (`slotClasses`), and take the instances from the leaf's **certificate**
 (`SolvedForm.Certificate`), its nodes'.
 
-**Nodes.**  The conditions read a context through its expansion (`readCtx`, `Ctx.expand`), as the
-search does: a step a node records (`Constraint.node`) is read as a step recorded loosely, its
-rule, side conditions, actions, premises and conclusions, and its instance is the node's
+**Nodes.**  The conditions read a context as the search does: a step a node records
+(`Constraint.node`) is read off the node, its rule, premises and conclusions, its side conditions
+and actions next to it in the expansion (`readCtx`, `Ctx.expand`), and its instance is the node's
 (`Certificate.withNodes`).
 
 **The leaf as it is.**  Two steps a leaf identifies are one step of a trace, and Tamarin equates
@@ -64,9 +64,7 @@ Tamarin's counterpart:
 3. **The layout.**  Every negated ordering is decided, by its slots being one class or by the
    context's orderings (`before`).  Tamarin: `S_{¬,⋖}`.
 4. **The steps' instances.**  The instance of every step meets its rule's side conditions.
-   Tamarin: a node is a rule instance.  (A premise, a fresh name taken, a conclusion and a fact in
-   a state that the context records loosely next to a node are the node's, at its slot: the
-   invariant of reached contexts, `Search.LooseTied`.)
+   Tamarin: a node is a rule instance, whose premises and conclusions are read off it.
 5. **Supplies.**  Every premise of a node but a `KU` and a `KD` (a protocol fact, linear or
    persistent, an output, a received message or a fresh name) has an edge into it
    (`Search.unsuppliedOccurrences`); no two edges go into one premise from two conclusions, nor
@@ -119,7 +117,7 @@ Tamarin's counterpart:
     `Fr`.
 11. **Deconstruction before construction.**  Every `KD` of a term is ordered before every
     logging of its `KU`, which is a `coerce` (`Search.kdBeforeKuMoves`); and no `KD` of a
-    message variable that nothing constrains, in a state, as a recorded conclusion, or at the
+    message variable that nothing constrains, in a state, as a node's conclusion, or at the
     start of a chain, read there by position: such a variable is a name of the attacker's own,
     whose `KU` comes first.  Tamarin: `N6`, and the forbidden chain from a message variable
     (`hasForbiddenChain`): a solved system has no chain that starts at a message variable.
@@ -245,7 +243,7 @@ inductive NormalFormFailure (Sig : GProtocolSignature) where
   step concludes is not logged: the move `r` is pending. -/
   | unordered (r : Reduction Sig)
   /-- `KD t` is at `#s`, for a message variable `t` that nothing constrains: a name of the
-  attacker's own.  In a state, as a recorded conclusion, or at the start of a chain. -/
+  attacker's own.  In a state, as a node's conclusion, or at the start of a chain. -/
   | kdOfVariable (t : Sig.GTermPattern) (s : TimeMetaId)
 
 /-- **Why a leaf is not solved**, grouped by what answers it: one constructor for each way a
@@ -440,7 +438,8 @@ def pairingFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : 
 /-- **Merges.**  Tamarin: `N5`.  The moves the criteria's merges leave pending
 (`mergeMoves`); and, whatever the criteria, two classes of slots without a step
 that log one `KU` (`mergeGoals`): the trace read off the leaf would derive the message at each,
-a name of the attacker's own by two `gen_fresh` of its one `Fr`. -/
+a name of the attacker's own by two `gen_fresh` of its one `Fr`.  It is given the context
+itself, whose nodes the merges of `KD` read. -/
 def mergeFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : Option (Failure Sig) :=
   (mergeGoals registry D v ctx r).head?.map Goal.failure
@@ -506,7 +505,7 @@ def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
        let r := Resolved.of registry ctx
        firstOf
          [fun _ => pairingFailure registry D ctx r,
-          fun _ => mergeFailure registry D v ctx r,
+          fun _ => mergeFailure registry D v raw r,
           fun _ => orderFailure registry D v raw r],
      fun _ => traceFailure registry D raw cert₀]
 

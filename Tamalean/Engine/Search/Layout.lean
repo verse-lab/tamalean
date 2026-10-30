@@ -156,7 +156,7 @@ def layoutData (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate 
     LayoutData Sig :=
   let read := readCtx X
   let view := View.of registry read (cert.withNodes X)
-  let tv := valuation registry read
+  let tv := valuation registry X
   let copies := nodeStepsOf registry view tv
   { view, read, tv, copies
     taken := nodeNamesOf registry copies
@@ -211,7 +211,7 @@ variable (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig)
 
 /-- The steps of the leaf's nodes, under its valuation, in the order of the view. -/
 def nodeSteps : List (StepD Sig) :=
-  nodeStepsOf registry (leafView registry X cert) (valuation registry (readCtx X))
+  nodeStepsOf registry (leafView registry X cert) (valuation registry X)
 
 /-- The fresh names the steps of the leaf's nodes generate (their built-in `Fresh`). -/
 def nodeNames : List Sig.GTerm :=
@@ -219,7 +219,7 @@ def nodeNames : List Sig.GTerm :=
 
 /-- **The first fresh index above every name of the leaf's values** (`dummyBaseOf`). -/
 def dummyBase : Nat :=
-  dummyBaseOf registry X (valuation registry (readCtx X))
+  dummyBaseOf registry X (valuation registry X)
 
 /-- **The step of the class `r`** of the leaf (`classStepOf`). -/
 def classStep (r : Nat) : StepD Sig :=

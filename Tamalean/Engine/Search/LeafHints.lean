@@ -416,11 +416,10 @@ def leafPlanSizeList : List (LeafPlan Sig) → Nat
 end
 
 
-/-- A constraint about a step's facts: a conclusion of a step, or a node (the step's rule
-instance, `Constraint.node`).  No closer reads one but the syntactic closer, which compares two
-nodes' rules. -/
+/-- A constraint about a step's facts: a node (the step's rule instance, `Constraint.node`).  No
+closer reads one but the syntactic closer, which compares two nodes' rules. -/
 def stateConstraint : Constraint Sig → Bool
-  | .conclusionAt .. | .node .. => true
+  | .node .. => true
   | _ => false
 
 /-- **The constraints of a leaf a proof in Lean's context reads at most**: all but those about a

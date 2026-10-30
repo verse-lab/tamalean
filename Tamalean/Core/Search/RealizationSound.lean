@@ -27,14 +27,11 @@ under the construction's valuation (`Constraint.holdsB`).
   whose steps are of rules of the registry, whether or not the trace replays; `SolvedBuilt`, where
   it replays): the step at a class with a node is the step of its first node (`classStep`), one rule instance
   with every other of the class (`SolvedPre.evalInst`, the condition on classes and instances);
-  so the leaf's nodes and conclusions are the step's at their slot's time point
-  (`SolvedLaid.holdsB_node`, `holdsB_conclusionAt`), the step there logs the actions the class
-  observes (`holdsB_action`; at a class without a node, the step the layout finds that logs them,
-  `loggingStep`, `action_logged`), and its sort conditions hold (`holdsB_termCondition`).  The
-  conclusions the leaf records loosely, next to a node, are the node's (`LooseOfStep`, from the
-  invariant of reached contexts): the solved check does not read them.  A step the registry has no
-  rule for is one no replay fires, so on a trace that replays every class has the step it asks for
-  (`rules_of_replayFromD`).
+  so the leaf's nodes are the step's at their slot's time point (`SolvedLaid.holdsB_node`), the
+  step there logs the actions the class observes (`holdsB_action`; at a class without a node, the
+  step the layout finds that logs them, `loggingStep`, `action_logged`), and its sort conditions
+  hold (`holdsB_termCondition`).  A step the registry has no rule for is one no replay fires, so
+  on a trace that replays every class has the step it asks for (`rules_of_replayFromD`).
 -/
 namespace Tamalean.Core.Refutation.SolvedForm
 
@@ -156,39 +153,91 @@ theorem act_eval_valuation (A : GActionPattern Sig) :
   rw [resolveAct_eq_subst, GActionPattern.eval_subst]
   rfl
 
+/-- The definitions of a leaf are its expansion's (`ctxDefs_expand`). -/
+theorem ctxDefs_readCtx (T : GTheory Sig) (X : Ctx Sig) : ctxDefs T (readCtx X) = ctxDefs T X :=
+  ctxDefs_expand T X
+
+/-- **A pattern under the valuation of a leaf** is what the definitions of the leaf's expansion,
+which are the leaf's, resolve it to, under the names of the open variables, which the leaf gives
+(`eval_valuation`, `ctxDefs_readCtx`). -/
+theorem eval_valuation_leaf (X : Ctx Sig) (p : Sig.GTermPattern) :
+    p.eval (valuation registry X) =
+      (resolveN (ctxDefs registry.theory (readCtx X))
+        ((ctxDefs registry.theory (readCtx X)).length + 1) p).eval (openNames registry X) := by
+  rw [eval_valuation, ctxDefs_readCtx]
+
+/-- The same for a fact pattern (`fact_eval_valuation`). -/
+theorem fact_eval_valuation_leaf (X : Ctx Sig) (F : GFactPattern Sig) :
+    F.eval (valuation registry X) =
+      (resolveFact (ctxDefs registry.theory (readCtx X))
+        ((ctxDefs registry.theory (readCtx X)).length + 1) F).eval (openNames registry X) := by
+  rw [fact_eval_valuation, ctxDefs_readCtx]
+
+/-- The same for an action pattern (`act_eval_valuation`). -/
+theorem act_eval_valuation_leaf (X : Ctx Sig) (A : GActionPattern Sig) :
+    A.eval (valuation registry X) =
+      (resolveAct (ctxDefs registry.theory (readCtx X))
+        ((ctxDefs registry.theory (readCtx X)).length + 1) A).eval (openNames registry X) := by
+  rw [act_eval_valuation, ctxDefs_readCtx]
+
+/-- **What a reader of the constraints but nodes and orderings reads off the expansion** it reads
+off the context: the expansion drops the nodes and adds orderings. -/
+theorem filterMap_expand {β : Type} (g : Constraint Sig → Option β)
+    (hn : ∀ s n, g (.node s n) = none) (hl : ∀ s t, g (Constraint.ltIdx s t) = none)
+    (X : Ctx Sig) : X.expand.filterMap g = X.filterMap g := by
+  have key : ∀ L : Ctx Sig, (L.flatMap Constraint.expandOne).filterMap g = L.filterMap g := by
+    intro L
+    induction L with
+    | nil => rfl
+    | cons c L ih =>
+        rw [List.flatMap_cons, List.filterMap_append, ih]
+        cases c <;> simp only [Constraint.expandOne, List.filterMap_cons, List.filterMap_nil, hn,
+          hl] <;> (try split) <;> simp
+  rcases Ctx.expand_eq_flatMap_or X with he | he <;> rw [he]
+  exact key X
+
+/-- **The variables a leaf sorts public are its expansion's**: the expansion keeps every sort
+condition, in order, and adds none. -/
+theorem publicVars_readCtx (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (X : Ctx Sig) :
+    publicVars defs n (readCtx X) = publicVars defs n X := by
+  unfold publicVars
+  rw [show readCtx X = X.expand from rfl,
+    filterMap_expand _ (fun _ _ => rfl) (fun _ _ => rfl)]
+
 end Valuation
 
 /-- **Two patterns the solved check finds equal after the definitions have one value** under the
 construction's valuation, the valuation of the context the check reads. -/
-theorem eval_eq_of_res {registry : GRuleRegistry Sig} {read : Ctx Sig} {cert : Certificate Sig}
-    {p q : Sig.GTermPattern} (h : (View.of registry read cert).res p =
-      (View.of registry read cert).res q) :
-    p.eval (valuation registry read) = q.eval (valuation registry read) := by
-  rw [eval_valuation, eval_valuation]
-  exact congrArg (·.eval (openNames registry read)) h
+theorem eval_eq_of_res {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+    {p q : Sig.GTermPattern} (h : (View.of registry (readCtx X) cert).res p =
+      (View.of registry (readCtx X) cert).res q) :
+    p.eval (valuation registry X) = q.eval (valuation registry X) := by
+  rw [eval_valuation, eval_valuation, ← ctxDefs_readCtx]
+  exact congrArg (·.eval (openNames registry X)) h
 
 /-- **Two facts the solved check finds equal after the definitions have one value** under the
 construction's valuation. -/
-theorem evalT_eq_of_resFact {registry : GRuleRegistry Sig} {read : Ctx Sig}
+theorem evalT_eq_of_resFact {registry : GRuleRegistry Sig} {X : Ctx Sig}
     {cert : Certificate Sig} {F G : GFactPattern Sig}
-    (h : (View.of registry read cert).resFact F = (View.of registry read cert).resFact G) :
-    F.evalT registry.theory (valuation registry read) =
-      G.evalT registry.theory (valuation registry read) := by
+    (h : (View.of registry (readCtx X) cert).resFact F =
+      (View.of registry (readCtx X) cert).resFact G) :
+    F.evalT registry.theory (valuation registry X) =
+      G.evalT registry.theory (valuation registry X) := by
   unfold GFactPattern.evalT
-  rw [fact_eval_valuation, fact_eval_valuation]
-  exact congrArg (fun F => registry.theory.normFact (F.eval (openNames registry read))) h
+  rw [fact_eval_valuation, fact_eval_valuation, ← ctxDefs_readCtx]
+  exact congrArg (fun F => registry.theory.normFact (F.eval (openNames registry X))) h
 
 /-- **Two patterns without destructors that the solved check equates** (`Search.equated`: one
 pattern after the definitions, or equal as open terms) have one value under the construction's
 valuation, over a structural carrier (`eval_eq_of_openEq`). -/
-theorem eval_eq_of_equated {registry : GRuleRegistry Sig} {read : Ctx Sig}
-    (hT : registry.theory.constructorStructural = true) (hsh : Passes ShapeTest.scope read)
+theorem eval_eq_of_equated {registry : GRuleRegistry Sig} {X : Ctx Sig}
+    (hT : registry.theory.constructorStructural = true) (hsh : Passes ShapeTest.scope (readCtx X))
     {a b : Sig.GTermPattern} (ha : a.passes ShapeTest.scope = true)
     (hb : b.passes ShapeTest.scope = true)
-    (h : equated registry (ctxDefs registry.theory read)
-      ((ctxDefs registry.theory read).length + 1) a b = true) :
-    a.eval (valuation registry read) = b.eval (valuation registry read) := by
-  rw [eval_valuation, eval_valuation]
+    (h : equated registry (ctxDefs registry.theory (readCtx X))
+      ((ctxDefs registry.theory (readCtx X)).length + 1) a b = true) :
+    a.eval (valuation registry X) = b.eval (valuation registry X) := by
+  rw [eval_valuation, eval_valuation, ← ctxDefs_readCtx]
   simp only [equated, Bool.or_eq_true, beq_iff_eq] at h
   rcases h with h | h
   · rw [h]
@@ -208,14 +257,14 @@ theorem equated_comm {registry : GRuleRegistry Sig} {defs : List (TermMetaId × 
 /-- **A sort condition the solved check finds met holds** under the construction's valuation, on
 a carrier whose constructors are structural: what its term resolves to is a name of its sort, or
 a variable the valuation gives a name of that sort. -/
-theorem condB_of_sortMet {registry : GRuleRegistry Sig} {read : Ctx Sig} {cert : Certificate Sig}
-    (hs : registry.theory.constructorStructural = true)
-    {c : GTermCondition Sig.toGTermSignature} (h : sortMet (View.of registry read cert) c = true) :
-    condB registry.theory (valuation registry read) c = true := by
+theorem condB_of_sortMet {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+    (hs : registry.theory.constructorStructural = true) {c : GTermCondition Sig.toGTermSignature}
+    (h : sortMet (View.of registry (readCtx X) cert) c = true) :
+    condB registry.theory (valuation registry X) c = true := by
   obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound hs
   cases c with
   | isFresh p =>
-      simp only [sortMet, View.res, View.of] at h
+      simp only [sortMet, View.res, View.of, ctxDefs_readCtx, publicVars_readCtx] at h
       simp only [condB, eval_valuation]
       split at h
       · rename_i m hm
@@ -228,7 +277,7 @@ theorem condB_of_sortMet {registry : GRuleRegistry Sig} {read : Ctx Sig} {cert :
         simp [hfr]
       · cases h
   | isConst p =>
-      simp only [sortMet, View.res, View.of] at h
+      simp only [sortMet, View.res, View.of, ctxDefs_readCtx, publicVars_readCtx] at h
       simp only [condB, eval_valuation]
       split at h
       · rename_i m hm
@@ -532,24 +581,12 @@ theorem mem_layoutOrder {reps : List Nat} {E : List (Nat × Nat)} {r : Nat} (hr 
         · exact h2 x hx
   exact (key _ []).2 r (List.mem_append_right _ hr)
 
-/-- **A slot a constraint of a leaf's expansion names is one the leaf names**: the record of a
-node is at its slot, and the ordering of an edge or a chain is between its slots. -/
+/-- **A slot a constraint of a leaf's expansion names is one the leaf names**: the ordering of an
+edge or a chain is between its slots. -/
 theorem freeSlot_mem_of_mem_readCtx {X : Ctx Sig} {c : Constraint Sig} (hc : c ∈ readCtx X)
     {t : TimeMetaId} (ht : t ∈ c.freeSlots) : t ∈ X.flatMap Constraint.freeSlots := by
-  rcases Ctx.mem_expand hc with hc' | ⟨s, n, hn, hcn⟩ | ⟨s, k, u, l, he, rfl⟩
+  rcases Ctx.mem_expand hc with hc' | ⟨s, k, u, l, he, rfl⟩
   · exact List.mem_flatMap.mpr ⟨c, hc', ht⟩
-  · have hts : t = s := by
-      have h' : t ∈ c.timeMetas := by
-        cases c with
-        | formula φ =>
-            exfalso
-            simp only [Node.record, List.mem_map] at hcn
-            obtain ⟨F, -, hF⟩ := hcn
-            cases hF
-        | _ => exact ht
-      exact Node.record_timeMetas hcn h'
-    subst hts
-    exact List.mem_flatMap.mpr ⟨_, hn, by simp [Constraint.freeSlots, Constraint.timeMetas]⟩
   · simp only [Constraint.ltIdx, Constraint.freeSlots, NNFFormula.freeTimeMetas,
       FormulaAtom.toTrace, TraceFormula.timeMetas, List.mem_cons, List.not_mem_nil,
       or_false] at ht
@@ -641,8 +678,8 @@ theorem mem_laidRealization_times {t : TimeMetaId} (ht : t ∈ X.flatMap Constra
 
 /-- **The realization's value of a metavariable of the leaf** is the valuation's. -/
 theorem laidRealization_tv {m : TermMetaId} (hm : m ∈ X.flatMap Constraint.termMetas) :
-    (laidRealization registry X cert).tv m = valuation registry (readCtx X) m := by
-  have hmem : (m, valuation registry (readCtx X) m) ∈ (laidRealization registry X cert).terms :=
+    (laidRealization registry X cert).tv m = valuation registry X m := by
+  have hmem : (m, valuation registry X m) ∈ (laidRealization registry X cert).terms :=
     List.mem_map.mpr ⟨m, List.mem_eraseDups.mpr hm, rfl⟩
   unfold Realization.tv
   cases hf : (laidRealization registry X cert).terms.find? (·.1 == m) with
@@ -742,7 +779,7 @@ theorem classStep_node {X : Ctx Sig} {cert : Certificate Sig} {r : Nat}
     {e : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig}
     (h : (leafView registry X cert).steps.find? (·.1 == r) = some e) :
     classStep registry X cert r =
-      nodeStep registry (valuation registry (readCtx X)) e.2.1 e.2.2.2 := by
+      nodeStep registry (valuation registry X) e.2.1 e.2.2.2 := by
   obtain ⟨r₀, R₀, s₀, n₀⟩ := e
   unfold classStep classStepOf layoutData
   simp only [h]
@@ -753,7 +790,7 @@ theorem classStep_action {X : Ctx Sig} {cert : Certificate Sig} {r : Nat}
     {A : GActionPattern Sig} (h : (leafView registry X cert).steps.find? (·.1 == r) = none)
     (hA : classAction? (readCtx X) (leafView registry X cert).cls r = some A) :
     classStep registry X cert r = loggingStep registry (nodeSteps registry X cert)
-      (nodeNames registry X cert) (A.evalT registry.theory (valuation registry (readCtx X))) := by
+      (nodeNames registry X cert) (A.evalT registry.theory (valuation registry X)) := by
   unfold classStep classStepOf layoutData
   simp only [h, hA, nodeSteps, nodeNames]
 
@@ -787,19 +824,11 @@ section Realization
 
 variable {registry : GRuleRegistry Sig}
 
-/-- **The conclusions the leaf records loosely are conclusions of the instances of its steps**, as
-the view `v` of its expansion `ctx` reads them, after the definitions: each is a conclusion of the
-instance of a step of its slot's class.  At a leaf the search reaches that passes the condition on
-equations, they are (`SolvedForm.looseOfStep_of_looseTied`, from the invariant's `LooseTied`). -/
-structure LooseOfStep (v : View Sig) (ctx : Ctx Sig) : Prop where
-  conclusionAt : ∀ F s, Constraint.conclusionAt F s ∈ ctx →
-    ∃ x ∈ v.stepsAt s, (v.conclusions x.1 x.2).contains (v.resFact F) = true
-
 /-- **A leaf the solved check accepts, with the trace read off its graph**, before the rules of its
 steps: the certificate has no instance of its own (`certificate_nodes`), the carrier is
-structural, the leaf passes the shape tests of the scope, its loose facts are its steps'
-(`LooseOfStep`), it passes the conditions of the check that the realization reads (equations and
-sorts, classes and instances, observed actions), and the closers do not close it on a cycle of
+structural, the leaf passes the shape tests of the scope, it passes the conditions of the check
+that the realization reads (equations and sorts, classes and instances, observed actions), and
+the closers do not close it on a cycle of
 orderings or on a negated time equality inside one class.  What the steps of the classes without a
 node read (`SolvedPre.stepless_action`, `SolvedPre.not_concluded`), from which the rules of all
 the steps follow where the trace fails (`SolvedPre.rules_of`). -/
@@ -810,7 +839,6 @@ structure SolvedPre (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certifi
   shape : Passes ShapeTest.scope X
   noEquationFailure : equationFailure registry (leafView registry X cert) (readCtx X) = none
   noClassFailure : classFailure registry (leafView registry X cert) = none
-  looseOfStep : LooseOfStep (leafView registry X cert) (readCtx X)
   noActionFailure : actionFailure registry (leafView registry X cert) (readCtx X) = none
   acyclic : cyclicOrder (readCtx X) = false
   noSlotEqClash : slotEqClash (readCtx X) = false
@@ -854,9 +882,7 @@ theorem slotClasses_readCtx (ctx : Ctx Sig) : slotClasses (readCtx ctx) = slotCl
     cases c
     case node s n =>
       refine hfix (fun b d hd => ?_) cls
-      simp only [Constraint.expandOne, Node.record, List.mem_map] at hd
-      obtain ⟨_, -, rfl⟩ := hd
-      rfl
+      simp [Constraint.expandOne] at hd
     case edge s k t l =>
       refine hfix (fun b d hd => ?_) cls
       simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
@@ -891,8 +917,8 @@ theorem evalInst {e₁ e₂ : Nat × GLawfulProtocolRule Sig × TimeMetaId × No
     (h₁ : e₁ ∈ (leafView registry X cert).steps) (h₂ : e₂ ∈ (leafView registry X cert).steps)
     (hr : e₁.1 = e₂.1) :
     e₁.2.1 = e₂.2.1 ∧ ∀ x ∈ e₁.2.1.rule.params,
-      (e₁.2.2.2.inst x).eval (valuation registry (readCtx X)) =
-        (e₂.2.2.2.inst x).eval (valuation registry (readCtx X)) := by
+      (e₁.2.2.2.inst x).eval (valuation registry X) =
+        (e₂.2.2.2.inst x).eval (valuation registry X) := by
   obtain ⟨hR, hs⟩ := sameInstance_of_classFailure h.noClassFailure h₁ h₂ hr
   have hc₁ := h.inst_passes (View.mem_nodes_of_mem_steps h₁).1
   have hc₂ := h.inst_passes (View.mem_nodes_of_mem_steps h₂).1
@@ -942,7 +968,7 @@ theorem stepOf {t : TimeMetaId} (ht : t ∈ X.flatMap Constraint.freeSlots)
     ∃ st, stepRuleAt? registry (laidTrace registry X cert)
         ((laidRealization registry X cert).iv t) = some (R, st) ∧
       ∀ x ∈ R.rule.params, registry.theory.normTerm
-        ((a.inst x).eval (valuation registry (readCtx X))) =
+        ((a.inst x).eval (valuation registry X)) =
           registry.theory.normTerm (st.valuation x) := by
   -- the entry of the view
   obtain ⟨e, he, hee⟩ := List.mem_filterMap.mp hst
@@ -967,7 +993,7 @@ theorem stepOf {t : TimeMetaId} (ht : t ∈ X.flatMap Constraint.freeSlots)
   simp only at he₀r hRe hinst
   subst hRe
   have hcs : classStep registry X cert r =
-      nodeStep registry (valuation registry (readCtx X)) R n₀ := classStep_node he₀
+      nodeStep registry (valuation registry X) R n₀ := classStep_node he₀
   have hmem : r ∈ laidOrder X := by
     rw [hr]
     exact rep_mem_laidOrder ht
@@ -990,13 +1016,13 @@ step that agrees with the instance at the rule's parameters, up to the normalize
 theorem evalT_of_resFact {R : GLawfulProtocolRule Sig} {P F : GFactPattern Sig}
     (hP : ∀ x ∈ P.metas, x ∈ R.rule.params) {a : Node Sig} {ρ : Sig.TermValuation}
     (hagree : ∀ x ∈ R.rule.params, registry.theory.normTerm
-      ((a.inst x).eval (valuation registry (readCtx X))) = registry.theory.normTerm (ρ x))
+      ((a.inst x).eval (valuation registry X)) = registry.theory.normTerm (ρ x))
     (hF : (leafView registry X cert).resFact (P.subst a.inst) =
       (leafView registry X cert).resFact F) :
-    F.evalT registry.theory (valuation registry (readCtx X)) = P.evalT registry.theory ρ := by
+    F.evalT registry.theory (valuation registry X) = P.evalT registry.theory ρ := by
   rw [← evalT_eq_of_resFact hF]
   have := GFactPattern.evalT_congr_normal registry.theory P (ρ₁ := fun x =>
-    (a.inst x).eval (valuation registry (readCtx X))) (ρ₂ := ρ)
+    (a.inst x).eval (valuation registry X)) (ρ₂ := ρ)
     fun x hx => hagree x (hP x hx)
   unfold GFactPattern.evalT at this ⊢
   rw [GFactPattern.eval_subst]
@@ -1011,7 +1037,7 @@ theorem premise {t : TimeMetaId} (ht : t ∈ X.flatMap Constraint.freeSlots)
       ((leafView registry X cert).resFact F) = true) :
     ∃ st, stepRuleAt? registry (laidTrace registry X cert)
         ((laidRealization registry X cert).iv t) = some (R, st) ∧
-      F.evalT registry.theory (valuation registry (readCtx X)) ∈
+      F.evalT registry.theory (valuation registry X) ∈
         premisesOf registry.theory R st.valuation := by
   obtain ⟨st, hst', hagree⟩ := h.stepOf ht hst
   obtain ⟨P, hP, hPF⟩ := List.mem_map.mp (List.contains_iff_mem.mp hF)
@@ -1029,7 +1055,7 @@ theorem conclusion {t : TimeMetaId} (ht : t ∈ X.flatMap Constraint.freeSlots)
       ((leafView registry X cert).resFact F) = true) :
     ∃ st, stepRuleAt? registry (laidTrace registry X cert)
         ((laidRealization registry X cert).iv t) = some (R, st) ∧
-      F.evalT registry.theory (valuation registry (readCtx X)) ∈
+      F.evalT registry.theory (valuation registry X) ∈
         conclusionsOf registry.theory R st.valuation := by
   obtain ⟨st, hst', hagree⟩ := h.stepOf ht hst
   obtain ⟨P, hP, hPF⟩ := List.mem_map.mp (List.contains_iff_mem.mp hF)
@@ -1047,7 +1073,7 @@ theorem action {t : TimeMetaId} (ht : t ∈ X.flatMap Constraint.freeSlots)
     (hlog : logsAction registry (leafView registry X cert) R a A = true) :
     ∃ st, stepRuleAt? registry (laidTrace registry X cert)
         ((laidRealization registry X cert).iv t) = some (R, st) ∧
-      A.evalT registry.theory (valuation registry (readCtx X)) ∈
+      A.evalT registry.theory (valuation registry X) ∈
         (stepView registry.theory R st).label := by
   obtain ⟨st, hst', hagree⟩ := h.stepOf ht hst
   refine ⟨st, hst', ?_⟩
@@ -1080,17 +1106,17 @@ theorem action {t : TimeMetaId} (ht : t ∈ X.flatMap Constraint.freeSlots)
     have hPc : (P.subst a.inst).passes ShapeTest.scope = true :=
       GActionPattern.passes_subst hsub P ((GProtocolRule.passes_iff.mp hrc).2.1 P hP)
     have hc := actionArgEquations_passes heqs hPc hA
-    have hev : (P.subst a.inst).eval (valuation registry (readCtx X)) =
-        A.eval (valuation registry (readCtx X)) :=
+    have hev : (P.subst a.inst).eval (valuation registry X) =
+        A.eval (valuation registry X) :=
       eval_eq_of_actionArgEquations heqs fun e he =>
         eval_eq_of_equated h.structural h.shape.expand (hc e he).1 (hc e he).2
           (List.all_eq_true.mp hPA e he)
-    have hA' : A.evalT registry.theory (valuation registry (readCtx X)) =
+    have hA' : A.evalT registry.theory (valuation registry X) =
         P.evalT registry.theory st.valuation := by
       unfold GActionPattern.evalT
       rw [← hev, GActionPattern.eval_subst]
       have := GActionPattern.evalT_congr_normal registry.theory P (ρ₁ := fun x =>
-        (a.inst x).eval (valuation registry (readCtx X))) (ρ₂ := st.valuation)
+        (a.inst x).eval (valuation registry X)) (ρ₂ := st.valuation)
         fun x hx => hagree x (Checker.Node.mem_params_of_action (n := ⟨R, []⟩) hP x hx)
       unfold GActionPattern.evalT at this
       exact this
@@ -1121,7 +1147,7 @@ theorem stepAt_isSome {t : TimeMetaId}
 values at the rule's parameters, up to the normalizer. -/
 theorem holdsB_node {t : TimeMetaId} {n : Checker.Node Sig} (hc : Constraint.node t n ∈ X)
     {tv : Sig.TermValuation}
-    (htv : ∀ m ∈ n.metas, tv m = valuation registry (readCtx X) m)
+    (htv : ∀ m ∈ n.metas, tv m = valuation registry X m)
     (π : Nat → Nat → Option (Nat × Nat)) :
     (Constraint.node t n).holdsB registry (laidTrace registry X cert) tv
       (laidRealization registry X cert).iv π = true := by
@@ -1154,27 +1180,11 @@ theorem stepAt_none {t : TimeMetaId}
   simp only [View.rep, View.of, beq_iff_eq] at hrep
   rw [← slotClasses_readCtx X, ← he1, hrep]
 
-/-- **A conclusion the leaf records at a slot is a conclusion of the step at its time point**: of
-an instance of the class (`LooseOfStep`). -/
-theorem holdsB_conclusionAt {F : GFactPattern Sig} {t : TimeMetaId}
-    (hc : Constraint.conclusionAt F t ∈ X) {tv : Sig.TermValuation}
-    (htv : ∀ m ∈ F.metas, tv m = valuation registry (readCtx X) m)
-    (π : Nat → Nat → Option (Nat × Nat)) :
-    (Constraint.conclusionAt F t).holdsB registry (laidTrace registry X cert) tv
-      (laidRealization registry X cert).iv π = true := by
-  have hcr : Constraint.conclusionAt F t ∈ readCtx X := Ctx.mem_expand_of_mem hc rfl
-  obtain ⟨⟨R, a⟩, hst, hF⟩ := h.looseOfStep.conclusionAt F t hcr
-  obtain ⟨st, hst', hmem⟩ := h.conclusion (List.mem_flatMap.mpr ⟨_, hc, by
-    simp [Constraint.freeSlots, Constraint.timeMetas]⟩) hst hF
-  simp only [Constraint.holdsB]
-  rw [stepB_eq h.rules hst', GFactPattern.evalT_congr registry.theory F htv]
-  exact List.contains_iff_mem.mpr hmem
-
 /-- **A sort condition of the leaf holds under the realization's values**, on a carrier whose
 constructors are structural (the condition on equations and sorts). -/
 theorem holdsB_termCondition {c : GTermCondition Sig.toGTermSignature}
     (hc : Constraint.termCondition c ∈ X) {tv : Sig.TermValuation}
-    (htv : ∀ m ∈ c.metas, tv m = valuation registry (readCtx X) m)
+    (htv : ∀ m ∈ c.metas, tv m = valuation registry X m)
     (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)) :
     (Constraint.termCondition c).holdsB registry (laidTrace registry X cert) tv iv π = true := by
   have hE := h.noEquationFailure
@@ -1218,7 +1228,7 @@ theorem action_logged {A : GActionPattern Sig} {t : TimeMetaId}
     (hc : Constraint.formula (.atom true (.action A t)) ∈ X) :
     ∃ R st, stepRuleAt? registry (laidTrace registry X cert)
       ((laidRealization registry X cert).iv t) = some (R, st) ∧
-      A.evalT registry.theory (valuation registry (readCtx X)) ∈
+      A.evalT registry.theory (valuation registry X) ∈
         (stepView registry.theory R st).label := by
   have hcr : Constraint.formula (.atom true (.action A t)) ∈ readCtx X :=
     Ctx.mem_expand_of_mem hc rfl
@@ -1261,7 +1271,7 @@ theorem action_logged {A : GActionPattern Sig} {t : TimeMetaId}
         List.mem_of_head? hB
       have hcs : classStep registry X cert (classRep (slotClasses (readCtx X)) t.val) =
           loggingStep registry (nodeSteps registry X cert) (nodeNames registry X cert)
-            (B.evalT registry.theory (valuation registry (readCtx X))) := by
+            (B.evalT registry.theory (valuation registry X)) := by
         have hact : classAction? (readCtx X) (leafView registry X cert).cls
             (classRep (slotClasses (readCtx X)) t.val) = some B := by
           rw [← hrep, classAction?_rep]
@@ -1273,12 +1283,12 @@ theorem action_logged {A : GActionPattern Sig} {t : TimeMetaId}
       rw [hR] at hlogs
       -- `B` is one with `A` after the definitions
       have hBA := h.stepless_logged hcr hsa B hBl
-      have hev : B.evalT registry.theory (valuation registry (readCtx X)) =
-          A.evalT registry.theory (valuation registry (readCtx X)) := by
+      have hev : B.evalT registry.theory (valuation registry X) =
+          A.evalT registry.theory (valuation registry X) := by
         unfold GActionPattern.evalT
-        rw [act_eval_valuation, act_eval_valuation]
+        rw [act_eval_valuation, act_eval_valuation, ← ctxDefs_readCtx]
         exact congrArg
-          (fun C => registry.theory.normAction (C.eval (openNames registry (readCtx X)))) hBA
+          (fun C => registry.theory.normAction (C.eval (openNames registry X))) hBA
       rw [← hev]
       exact List.contains_iff_mem.mp hlogs
 
@@ -1286,7 +1296,7 @@ theorem action_logged {A : GActionPattern Sig} {t : TimeMetaId}
 logs it (`action_logged`). -/
 theorem holdsB_action {A : GActionPattern Sig} {t : TimeMetaId}
     (hc : Constraint.formula (.atom true (.action A t)) ∈ X) {tv : Sig.TermValuation}
-    (htv : ∀ m ∈ A.metas, tv m = valuation registry (readCtx X) m)
+    (htv : ∀ m ∈ A.metas, tv m = valuation registry X m)
     (π : Nat → Nat → Option (Nat × Nat)) :
     (Constraint.formula (.atom true (.action A t))).holdsB registry (laidTrace registry X cert)
       tv (laidRealization registry X cert).iv π = true := by
@@ -1304,7 +1314,7 @@ theorem stepOfNode {t : TimeMetaId} {n : Checker.Node Sig} (hc : Constraint.node
     ∃ st, stepRuleAt? registry (laidTrace registry X cert)
         ((laidRealization registry X cert).iv t) = some (n.rule, st) ∧
       ∀ x ∈ n.rule.rule.params, registry.theory.normTerm (st.valuation x) =
-        registry.theory.normTerm ((n.σ x).eval (valuation registry (readCtx X))) := by
+        registry.theory.normTerm ((n.σ x).eval (valuation registry X)) := by
   have he := View.mem_steps_of_mem_nodes (registry := registry) (ctx := readCtx X)
     (mem_withNodes_of_node (cert := cert) hc)
   have hst : (n.rule, (⟨t, n.rule, paramPatterns n.rule n.σ⟩ : Node Sig)) ∈
@@ -1320,9 +1330,9 @@ the node's fact under the construction's valuation. -/
 theorem evalT_of_node {n : Checker.Node Sig} {P : GFactPattern Sig}
     (hP : ∀ x ∈ P.metas, x ∈ n.rule.rule.params) {ρ : Sig.TermValuation}
     (hagree : ∀ x ∈ n.rule.rule.params, registry.theory.normTerm (ρ x) =
-      registry.theory.normTerm ((n.σ x).eval (valuation registry (readCtx X)))) :
+      registry.theory.normTerm ((n.σ x).eval (valuation registry X))) :
     P.evalT registry.theory ρ =
-      (P.subst n.σ).evalT registry.theory (valuation registry (readCtx X)) := by
+      (P.subst n.σ).evalT registry.theory (valuation registry X) := by
   rw [GFactPattern.evalT_congr_normal registry.theory P fun x hx => hagree x (hP x hx)]
   unfold GFactPattern.evalT
   rw [GFactPattern.eval_subst]
@@ -1348,20 +1358,20 @@ theorem edge_facts {s₁ t₁ : TimeMetaId} {k l : Nat} (hu : EdgesUnified X)
   obtain ⟨C, hC, rfl⟩ := Option.map_eq_some_iff.mp hF
   obtain ⟨P, hP, rfl⟩ := Option.map_eq_some_iff.mp hG
   have hCk : (conclusionsOf registry.theory n.rule st.valuation)[k]? =
-      some ((C.subst n.σ).evalT registry.theory (valuation registry (readCtx X))) := by
+      some ((C.subst n.σ).evalT registry.theory (valuation registry X)) := by
     simp only [conclusionsOf, List.getElem?_map, hC, Option.map_some]
     rw [evalT_of_node (fun x hx =>
       Checker.Node.mem_params_of_conclusion (List.mem_of_getElem? hC) x hx) hag]
   have hPl : (premisesOf registry.theory n'.rule st'.valuation)[l]? =
-      some ((P.subst n'.σ).evalT registry.theory (valuation registry (readCtx X))) := by
+      some ((P.subst n'.σ).evalT registry.theory (valuation registry X)) := by
     simp only [premisesOf, List.getElem?_map, hP, Option.map_some]
     rw [evalT_of_node (fun x hx =>
       Checker.Node.mem_params_of_premise (List.mem_of_getElem? hP) x hx) hag']
   rw [hCk, hPl]
   simp only [decide_eq_true_eq]
   unfold GFactPattern.evalT
-  rw [fact_eval_valuation, fact_eval_valuation]
-  exact congrArg registry.theory.normFact (hFG (openNames registry (readCtx X)))
+  rw [fact_eval_valuation, fact_eval_valuation, ← ctxDefs_readCtx]
+  exact congrArg registry.theory.normFact (hFG (openNames registry X))
 
 end SolvedLaid
 

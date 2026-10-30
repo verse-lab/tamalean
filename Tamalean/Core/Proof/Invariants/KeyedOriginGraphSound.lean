@@ -295,27 +295,12 @@ theorem graphSource_goalCoversOn [E : RegistryEvidence registry]
     obtain ⟨iv₂, hiv₂0, hall⟩ := hcase (irecvWitness registry V) r hri ⟨iv₁, by
       rw [hiv₁ ⟨0⟩ (by decide)]; simp [iv₀], fun c hc => by
         simp only [irecvWitness] at hc
-        rcases List.mem_append.mp hc with hc | hc
-        · refine ⟨hwit c hc, fun x hx => ?_⟩
-          rcases witnessCase_slot registry hc hx with rfl | rfl | ⟨-, h⟩
-          · decide
-          · decide
-          · simp [AttackerRules.irecv] at h
-            omega
-        · simp only [List.mem_singleton] at hc
-          subst hc
-          refine ⟨⟨by rw [hiv₁ ⟨1⟩ (by decide)]; simpa [iv₀] using hr, ?_⟩, fun x hx => ?_⟩
-          · -- the receipt concludes the keyed term's `KD`
-            have h1 : iv₁ ⟨1⟩ = r := by rw [hiv₁ ⟨1⟩ (by decide)]; simp [iv₀]
-            simp only [h1]
-            refine GStep.mem_conclusion.mpr ⟨.KD AttackerRules.x, by
-              rw [hirecv]; simp [AttackerRules.irecv], ?_⟩
-            rw [hrT, evalT_KD, evalT_KD, hkey tv' (htv' ⟨0⟩ (by decide))
-              (htv' ⟨1⟩ (by decide))]
-            simpa [AttackerRules.x, AttackerRules.x_id] using hrv
-          · simp only [Constraint.timeMetas, List.mem_singleton] at hx
-            subst hx
-            decide⟩
+        refine ⟨hwit c hc, fun x hx => ?_⟩
+        rcases witnessCase_slot registry hc hx with rfl | rfl | ⟨-, h⟩
+        · decide
+        · decide
+        · simp [AttackerRules.irecv] at h
+          omega⟩
     refine ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨_, hstep,
       List.mem_append_right _ (List.mem_cons_self ..)⟩), tv', iv₂,
       fun x hx => htv' x (hgoalT x hx), fun x hx => ?_, hall⟩
@@ -416,11 +401,7 @@ theorem graphSource_optimized_extendsOn [E : RegistryEvidence registry]
               · exact goalStepCase_binderFree registry x hx
               · rcases List.mem_append.mp hx with hx | hx
                 · simp only [irecvWitness] at hx
-                  rcases List.mem_append.mp hx with hx | hx
-                  · exact witnessCase_binderFree registry x hx
-                  · simp only [List.mem_singleton] at hx
-                    subst hx
-                    rfl
+                  exact witnessCase_binderFree registry x hx
                 · simp only [directEdges, List.mem_filterMap] at hx
                   obtain ⟨⟨P, l⟩, -, hP⟩ := hx
                   cases P <;> simp at hP
@@ -429,11 +410,7 @@ theorem graphSource_optimized_extendsOn [E : RegistryEvidence registry]
             · rcases List.mem_append.mp hx with hx | hx
               · exact goalStepCase_binderFree registry x hx
               · simp only [irecvWitness] at hx
-                rcases List.mem_append.mp hx with hx | hx
-                · exact witnessCase_binderFree registry x hx
-                · simp only [List.mem_singleton] at hx
-                  subst hx
-                  rfl
+                exact witnessCase_binderFree registry x hx
             · rcases List.mem_append.mp hx with hx | hx
               · exact goalStepCase_binderFree registry x hx
               · exact witnessCase_binderFree registry x hx
@@ -448,7 +425,7 @@ theorem graphSource_optimized_extendsOn [E : RegistryEvidence registry]
         (∀ x ∈ ((graphSource registry V false).caseAt next ctx e c).2,
           x.holds registry dt tv iv π) → False := by
     intro dt hv hn π _ next ctx e c hc hgoalAt tv iv hall
-    have hlayer := onLayer_of_constructionAtGoal (q := keyedTerm V) rfl hv.1 (hNR dt hn) hc.1
+    have hlayer := onLayer_of_constructionAtGoal (q := keyedTerm V) rfl (hNR dt hn) hc.1
       hgoalAt hall
     rw [eval_keyed hk] at hlayer
     simp [onLayer, hsym] at hlayer

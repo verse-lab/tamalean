@@ -702,6 +702,6 @@ theorem keyGraphSource_extendsOn (registry : GRuleRegistry Sig) [E : RegistryEvi
     KnowledgeInvariant.evalT_actKU, GTermPattern.eval_metaVar] at hobs
   obtain ⟨state, hpre, hKU⟩ := kuLogged_known hkc hv.1 hobs
   exact keyGuard_secret registry V hcar hargw names P hcheck hpayload hwf hv.1 hv.2
-    (Ctx.sourceView_holds hv.1 henv) hg hpre hKU
+    (Ctx.sourceView_holds henv) hg hpre hKU
 
 end Tamalean.Theories.DHGroup.PossCover

@@ -80,10 +80,10 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRul
     False := by
   cases c with
   | clashEquation =>
-      exact clashEquation_sound registry ctx.expand h (CtxRealized.expand hv.1 hreal)
-  | openContra => exact openContra_sound registry ctx.expand h (CtxRealized.expand hv.1 hreal)
+      exact clashEquation_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | openContra => exact openContra_sound registry ctx.expand h (CtxRealized.expand hreal)
   | atomDistinct =>
-      exact atomDistinctClash_sound registry ctx.expand h (CtxRealized.expand hv.1 hreal)
+      exact atomDistinctClash_sound registry ctx.expand h (CtxRealized.expand hreal)
   | freshTwice =>
       obtain ⟨tv, iv, π, _, henv⟩ := hreal
       exact freshTwiceClash_sound registry hv.1 hv.2 h henv
@@ -95,7 +95,7 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRul
         exact q.sound hv hn ctx h hreal
       · exact absurd h (by simp)
   | irreducibleHead =>
-      exact irreducibleHead_sound registry ctx.expand h (CtxRealized.expand hv.1 hreal)
+      exact irreducibleHead_sound registry ctx.expand h (CtxRealized.expand hreal)
 
 /-- A named closer reads no source table. -/
 theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_withTable

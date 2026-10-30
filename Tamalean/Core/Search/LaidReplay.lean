@@ -236,7 +236,7 @@ theorem SolvedPre.nodeStep_sides (h : SolvedPre registry X cert)
     {e : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig}
     (he : e ∈ (leafView registry X cert).steps) :
     e.2.1.rule.sideConditions.all (condB registry.theory
-      (nodeStep registry (valuation registry (readCtx X)) e.2.1 e.2.2.2).valuation) = true := by
+      (nodeStep registry (valuation registry X) e.2.1 e.2.2.2).valuation) = true := by
   obtain ⟨x, hx, hxe⟩ := View.exists_distinctSteps_of_mem_steps he
   obtain ⟨hR, hagree⟩ := h.evalInst he hxe rfl
   -- the check finds the first instance's side conditions met
@@ -258,7 +258,7 @@ theorem SolvedPre.nodeStep_sides (h : SolvedPre registry X cert)
     rw [this, hm]
   refine List.all_eq_true.mpr fun c hc => ?_
   have hcx : c ∈ x.2.1.rule.sideConditions := by simpa [hR] using hc
-  have hc' := condB_of_sortMet (read := readCtx X) (cert := cert.withNodes X) h.structural
+  have hc' := condB_of_sortMet (X := X) (cert := cert.withNodes X) h.structural
     (hmet c hcx)
   rw [condB_subst] at hc'
   rw [← hc']
@@ -345,7 +345,7 @@ theorem SolvedLaid.sides (h : SolvedLaid registry X cert)
             rw [classStep_action hf hA] at hR ⊢
             rcases loggingStep_cases registry (nodeSteps registry X cert)
                 (nodeNames registry X cert)
-                (A.evalT registry.theory (valuation registry (readCtx X))) with
+                (A.evalT registry.theory (valuation registry X)) with
               hn | ⟨t, -, -, hk⟩ | hc
             · rw [hn] at hR
               simp [noStep] at hR
@@ -727,7 +727,7 @@ theorem SolvedLaid.ku_concluded (h : SolvedLaid registry X cert) (hkc : registry
     (hc : Constraint.formula (.atom true (.action (.KU u) t)) ∈ X) :
     ∃ k, (traceOfD registry (laidTrace registry X cert)).conclusion?
         ((laidRealization registry X cert).iv t) k =
-      some ((GFactPattern.KU u).evalT registry.theory (valuation registry (readCtx X))) := by
+      some ((GFactPattern.KU u).evalT registry.theory (valuation registry X)) := by
   obtain ⟨R, st, hst, hmem⟩ := h.action_logged hc
   have hR : R ∈ registry.rules := by
     unfold stepRuleAt? at hst
@@ -735,8 +735,8 @@ theorem SolvedLaid.ku_concluded (h : SolvedLaid registry X cert) (hkc : registry
     obtain ⟨R', hR', h'⟩ := Option.map_eq_some_iff.mp hR
     cases h'
     exact List.mem_of_getElem? hR'
-  have hku : (GActionPattern.KU u).evalT registry.theory (valuation registry (readCtx X)) =
-      .KU (registry.theory.normTerm (u.eval (valuation registry (readCtx X)))) := by
+  have hku : (GActionPattern.KU u).evalT registry.theory (valuation registry X) =
+      .KU (registry.theory.normTerm (u.eval (valuation registry X))) := by
     simp [GActionPattern.evalT, GActionPattern.eval, registry.theory.normAction_eq,
       GAction.mapTerms]
   rw [hku] at hmem
@@ -757,9 +757,13 @@ variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
 /-- **The construction's valuation solves the leaf's equations**, at a leaf that passes the
 condition on equations (`unifies_resolve`). -/
 theorem SolvedPre.unifies (h : SolvedPre registry X cert) :
-    Unifies (valuation registry (readCtx X)) X :=
-  unifies_resolve (cert := cert.withNodes X) h.structural h.shape h.noEquationFailure
-    (openNames registry (readCtx X))
+    Unifies (valuation registry X) X := by
+  have hv : valuation registry X = fun m =>
+      ((leafView registry X cert).res (.metaVar m)).eval (openNames registry X) :=
+    funext fun m => eval_valuation_leaf registry X (.metaVar m)
+  rw [hv]
+  exact unifies_resolve (cert := cert.withNodes X) h.structural h.shape h.noEquationFailure
+    (openNames registry X)
 
 /-- **The premise of the trace at a node's slot** is the node's premise under the construction's
 valuation (`SolvedLaid.stepOfNode`). -/
@@ -768,7 +772,7 @@ theorem SolvedLaid.node_premise? (h : SolvedLaid registry X cert) {s₀ : TimeMe
     (hP : m.rule.rule.premises[l]? = some P) :
     (traceOfD registry (laidTrace registry X cert)).premise?
         ((laidRealization registry X cert).iv s₀) l =
-      some ((P.subst m.σ).evalT registry.theory (valuation registry (readCtx X))) := by
+      some ((P.subst m.σ).evalT registry.theory (valuation registry X)) := by
   obtain ⟨st, hst, hag⟩ := h.stepOfNode hn
   rw [h.premise?_eq hst, premisesOf, List.getElem?_map, hP, Option.map_some]
   rw [evalT_of_node (fun x hx =>
@@ -784,7 +788,7 @@ theorem SolvedLaid.kuPremise_supplied (h : SolvedLaid registry X cert)
     {t : Sig.GTermPattern} (hl : m.premise? l = some (.KU t)) :
     ∃ i k, i < (laidRealization registry X cert).iv s₀ ∧
       (traceOfD registry (laidTrace registry X cert)).conclusion? i k =
-        some ((GFactPattern.KU t).evalT registry.theory (valuation registry (readCtx X))) := by
+        some ((GFactPattern.KU t).evalT registry.theory (valuation registry X)) := by
   obtain ⟨B, j', hB, hu, ho⟩ := hku s₀ m hn l t hl
   have hev := hu _ h.unifies
   cases B with
@@ -929,7 +933,7 @@ def KDSupplied (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate 
       none →
     ∃ i k, i < (laidRealization registry X cert).iv s₀ ∧
       (traceOfD registry (laidTrace registry X cert)).conclusion? i k =
-        some ((GFactPattern.KD t).evalT registry.theory (valuation registry (readCtx X)))
+        some ((GFactPattern.KD t).evalT registry.theory (valuation registry X))
 
 /-- **Every premise without an entry among the leaf's edges has an earlier conclusion of its
 fact**: at a class with a node, a premise the check reads by its edge has one

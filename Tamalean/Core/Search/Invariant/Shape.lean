@@ -463,24 +463,12 @@ theorem passes_eqTerms {eqs : List (Sig.GTermPattern × Sig.GTermPattern)}
     simp only [Constraint.passes_eqTerm, Bool.and_eq_true]
     exact h e he
 
-/-- **The loose record of a node passes the test** where the node does. -/
-theorem Node.record_passes {n : Node Sig} (hn : n.passes P = true) (s : TimeMetaId) :
-    Passes P (n.record s) := by
-  intro c hc
-  simp only [Node.record, List.mem_map] at hc
-  obtain ⟨F, hF, rfl⟩ := hc
-  unfold Node.recordedConclusions at hF
-  split at hF
-  · cases hF
-  · exact Node.conclusion_passes hn hF
-
-/-- **The expansion of a context that passes the test passes it**: a node's record does where the
-node does (`Node.record_passes`). -/
+/-- **The expansion of a context that passes the test passes it**: it drops the nodes and adds
+orderings. -/
 theorem Passes.expand {ctx : Ctx Sig} (h : Passes P ctx) : Passes P ctx.expand := by
   intro c hc
-  rcases Ctx.mem_expand hc with hc | ⟨s, n, hn, hc⟩ | ⟨s, k, t, l, -, rfl⟩
+  rcases Ctx.mem_expand hc with hc | ⟨s, k, t, l, -, rfl⟩
   · exact h c hc
-  · exact Node.record_passes (h _ hn) s c hc
   · rfl
 
 theorem Constraint.passes_substitute (T : GTheory Sig) {x : TermMetaId} {t : Sig.GTermPattern}
@@ -499,7 +487,6 @@ theorem Constraint.passes_substitute (T : GTheory Sig) {x : TermMetaId} {t : Sig
       · split
         · exact NNFFormula.passes_subst φ id hθ hc
         · exact hc
-  | conclusionAt F s => exact GFactPattern.passes_subst hθ F hc
   | termCondition c => exact GTermCondition.passes_subst hθ c hc
   | node s n => exact Node.passes_subst hc hθ
   | edge => exact hc
@@ -531,7 +518,6 @@ theorem Constraint.passes_replaceP {p q : Sig.GTermPattern}
   intro c hc
   cases c with
   | formula φ => exact replaceFormula_passes h φ hc
-  | conclusionAt F s => exact GFactPattern.passes_replaceP h F hc
   | termCondition c => cases c <;> exact GTermPattern.passes_replaceP h _ hc
   | node s n => exact Node.passes_replaceP hc h
   | edge => exact hc
@@ -562,7 +548,6 @@ theorem Constraint.passes_rename {σ : TermMetaId → Sig.GTermPattern} (hσ : S
   intro c hc
   cases c with
   | formula φ => exact NNFFormula.passes_subst φ ρ hσ hc
-  | conclusionAt F s => exact GFactPattern.passes_subst hσ F hc
   | termCondition c => exact GTermCondition.passes_subst hσ c hc
   | node s n =>
       exact Node.passes_ofSubst (Node.passes_iff.mp hc).1 fun m =>
@@ -876,8 +861,7 @@ theorem withExploit_passes (registry : GRuleRegistry Sig) [RegistryEvidence regi
 theorem stepRecord_passes {lr : GLawfulProtocolRule Sig} {σ : TermMetaId → Sig.GTermPattern}
     (hlr : lr.rule.passes P = true) (hσ : SubstPasses P σ) (d : TimeMetaId) :
     Passes P (stepRecord lr σ d) := by
-  have hn := Node.passes_ofSubst hlr hσ
-  exact passes_cons.mpr ⟨hn, passes_map fun F hF => Node.conclusion_passes hn hF⟩
+  exact passes_cons.mpr ⟨Node.passes_ofSubst hlr hσ, fun _ h => nomatch h⟩
 
 /-! ## What a reduction reads off the context -/
 
@@ -1517,9 +1501,6 @@ theorem constraintArgs_passes_concrete {c : Constraint Sig}
   cases c with
   | formula φ =>
       have h' := (NNFFormula.passes_concrete φ).symm.trans h
-      exact List.all_eq_true.mp h' p hp
-  | conclusionAt F _ =>
-      have h' := factArgs_passes_concrete.trans h
       exact List.all_eq_true.mp h' p hp
   | termCondition cond =>
       cases cond <;>

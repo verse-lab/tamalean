@@ -121,13 +121,13 @@ theorem witnessCase_binderFree (registry : GRuleRegistry Sig) [RegistryEvidence 
 /-- **The goal holds at the use** where it occurs in a context that holds (`GraphSource.goalAt`). -/
 theorem GraphSource.goal_holds_of_goalAt {registry : GRuleRegistry Sig}
     [RegistryEvidence registry] {g : GraphSource Sig} {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt) {ctx : Ctx Sig} {u : EntryUse Sig}
+    {ctx : Ctx Sig} {u : EntryUse Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) (h : g.goalAt registry ctx u = true) :
     ∀ c ∈ g.goal,
       c.holds registry dt (fun m => (u.termOf m).eval tv) (fun x => iv (u.slotOf x)) π :=
   (goal_holds_at_use_of_found (fun c => c.foundInCtx ctx)
-    (fun _ h => Constraint.foundInCtx_holds htr henv h) h).2
+    (fun _ h => Constraint.foundInCtx_holds henv h) h).2
 
 /-- Two sources with one goal rename a case alike at a use. -/
 theorem GraphSource.caseAt_eq_of_goal {g u : GraphSource Sig} (h : u.goal = g.goal) :
@@ -203,7 +203,7 @@ a symbol of the theory at `#0`, and the case holds with the using context, where
 occurs, the step at the use's slot logs the goal's term, which it then concludes, on the layer. -/
 theorem onLayer_of_constructionAtGoal {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {inT : Sig.FunSym → Bool} {q : Sig.GTermPattern} {g : GraphSource Sig}
-    (hgoal : g.goal = kuGoal q) {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+    (hgoal : g.goal = kuGoal q) {dt : GDetailedTrace Sig}
     (hn : normalConstructionCriterion inT dt) {next : Supply} {ctx : Ctx Sig} {e : EntryUse Sig}
     {c : Ctx Sig} (hc : ConstructionAtGoal inT c) (hgoalAt : g.goalAt registry ctx e = true)
     {tv : Sig.TermValuation} {iv : TimeValuation}
@@ -216,7 +216,7 @@ theorem onLayer_of_constructionAtGoal {registry : GRuleRegistry Sig} [RegistryEv
       simp only [GraphSource.caseAt, Supply.case]
       exact List.mem_append_right _ hx)
   -- the goal at the use: the step at the use's slot logs the goal's term
-  have hobs := GraphSource.goal_holds_of_goalAt htr henv hgoalAt _
+  have hobs := GraphSource.goal_holds_of_goalAt henv hgoalAt _
     (by rw [hgoal]; exact List.mem_singleton_self _)
   simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
     KnowledgeInvariant.evalT_actKU] at hobs

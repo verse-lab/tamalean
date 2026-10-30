@@ -54,7 +54,7 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 instance: one under which `σ`'s pattern of each parameter of the rule has the step's value,
 up to the normalizer.  The record is the step's node. -/
 theorem stepRecord_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt) (σ : TermMetaId → Sig.GTermPattern) (d : TimeMetaId)
+    (σ : TermMetaId → Sig.GTermPattern) (d : TimeMetaId)
     (tv : Sig.TermValuation) (iv : TimeValuation) {j : Nat} (hj : j < dt.length)
     (hivd : iv d = j)
     (hag : ∀ x ∈ (dt[j]'hj).lawfulRule.rule.params,
@@ -67,11 +67,9 @@ theorem stepRecord_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
     ⟨hj, rfl, fun x hx => by
       rw [Node.ofSubst_σ (lr := (dt[iv d]'hj).lawfulRule) hx]; exact hag x hx⟩
   intro x hx
-  simp only [stepRecord, Node.conclusions, List.map_map, List.mem_cons, List.mem_map,
-    Function.comp_apply] at hx
-  rcases hx with rfl | ⟨C, hC, rfl⟩
-  · exact hn
-  · exact Node.conclusion_holds htr hn hC
+  rw [stepRecord, List.mem_singleton] at hx
+  subst hx
+  exact hn
 
 /-! ## The equation of two patterns -/
 
@@ -225,7 +223,7 @@ theorem kdPremiseBranch_extends (registry : GRuleRegistry Sig) (hB : registry.kd
   rcases hx with (hx | rfl) | hx
   · -- the receiving step's node and conclusion: its parameter is the output
     rw [← hir] at hx
-    refine stepRecord_holds registry htr _ _ tv' iv' hr hivr (fun y hy => ?_) x hx
+    refine stepRecord_holds registry _ _ tv' iv' hr hivr (fun y hy => ?_) x hx
     rw [hir] at hy
     simp only [AttackerRules.irecv, List.mem_singleton] at hy
     subst hy
@@ -379,17 +377,18 @@ theorem chainStepAtBranches_extends (registry : GRuleRegistry Sig) [RegistryEvid
       obtain ⟨_, hsteps⟩ := id htr
       obtain ⟨_, _, _, htrans⟩ := hsteps.decompose hd
       -- the step's record, with its `KU` premises logged before it at the slots after `#d`
-      have hrec := stepRecord_holds (π := π) registry htr
+      have hrec := stepRecord_holds (π := π) registry
         (found.1.toSubstOffset (next.term)) _ tv' iv' hd hivd (fun y _ => by
           simpa using (hrenT (.metaVar y)).symm)
       have hrecSlots : ∀ x ∈ stepRecord (dt[d]'hd).lawfulRule
           (found.1.toSubstOffset (next.term)) ⟨next.slot⟩,
           ∀ y ∈ x.timeMetas, y.val < next.slot + 1 := by
         intro x hx y hy
-        simp only [stepRecord, List.mem_cons, List.mem_map] at hx
-        rcases hx with rfl | ⟨_, _, rfl⟩ <;>
-          simp only [Constraint.timeMetas, List.mem_singleton] at hy <;> subst hy <;>
-          exact Nat.lt_succ_self _
+        rw [stepRecord, List.mem_singleton] at hx
+        subst hx
+        simp only [Constraint.timeMetas, List.mem_singleton] at hy
+        subst hy
+        exact Nat.lt_succ_self _
       obtain ⟨iv'', hagree, hex⟩ := withExploit_extends registry htr hπ hrec hrecSlots
       have hivs' : iv'' s = i := by rw [hagree s (by omega), hivs]
       have hivt' : iv'' t = j := by rw [hagree t (by omega), hivt]

@@ -288,12 +288,11 @@ def keyedCollapseStep (V : View Sig) (R : GLawfulProtocolRule Sig) : Sig.GTermPa
 abbrev keyedTerm (V : View Sig) : Sig.GTermPattern := .func V.sym [mv 0, mv 1]
 
 /-- **The witness of a received keyed term**: the step of `irecv` at `#1`, before the goal, that
-received the honest output `Out(sym(?0, ?1))`, whose premise the case leaves open, and its
-conclusion `KD(sym(?0, ?1))` next to it, as a chain's step records it (`stepRecord`). -/
+received the honest output `Out(sym(?0, ?1))`, whose premise the case leaves open; its node
+concludes `KD(sym(?0, ?1))`, as a chain's step does (`stepRecord`). -/
 def irecvWitness (registry : GRuleRegistry Sig) [RegistryEvidence registry] (V : View Sig) :
     Ctx Sig :=
-  witnessCase registry (AttackerRules.irecv Sig) (fun _ => keyedTerm V) ⟨1⟩ 2 ++
-    [.conclusionAt (.KD (keyedTerm V)) ⟨1⟩]
+  witnessCase registry (AttackerRules.irecv Sig) (fun _ => keyedTerm V) ⟨1⟩ 2
 
 /-- **The witness of a built keyed term**: the step of `sym`'s construction rule at `#1`, before
 the goal, at `?0` and `?1`, its `KU` premises logged before it. -/

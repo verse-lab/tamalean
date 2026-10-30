@@ -94,7 +94,6 @@ def Constraint.replaceP (p q : Sig.GTermPattern) : Constraint Sig → Constraint
   | .formula φ => .formula (replaceFormula p q φ)
   | .termCondition (.isFresh t) => .termCondition (.isFresh (t.replaceP p q))
   | .termCondition (.isConst t) => .termCondition (.isConst (t.replaceP p q))
-  | .conclusionAt F s => .conclusionAt (F.replaceP p q) s
   | .node s n => .node s (n.replaceP p q)
   | .edge s k u l => .edge s k u l
   | .chain s k u l => .chain s k u l

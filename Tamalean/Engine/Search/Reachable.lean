@@ -125,8 +125,7 @@ def _root_.Tamalean.Core.Refutation.Checker.Constraint.isFormula : Constraint Si
   | _ => false
 
 /-- **The context has no constraint but formulas**: the lemma's negation and the seeded lemmas,
-as `enterSeed` builds a seed.  So it has no node, no edge, no step recorded loosely and no
-normal-form condition. -/
+as `enterSeed` builds a seed.  So it has no node, no edge and no normal-form condition. -/
 def _root_.Tamalean.Core.Refutation.Checker.Ctx.formulasOnlyB (ctx : Ctx Sig) : Bool :=
   ctx.all Constraint.isFormula
 
@@ -137,7 +136,7 @@ def _root_.Tamalean.Core.Refutation.Checker.Constraint.isFormulaOrSort : Constra
 
 /-- **The context has no constraint but formulas and sort conditions**: the goal of a source
 table's entry, which for a fresh name is `KU(?0)` with `isFresh ?0`.  Like a context of formulas
-only, it has no node, no edge, no step recorded loosely and no normal-form condition. -/
+only, it has no node, no edge and no normal-form condition. -/
 def _root_.Tamalean.Core.Refutation.Checker.Ctx.formulasAndSortsB (ctx : Ctx Sig) : Bool :=
   ctx.all Constraint.isFormulaOrSort
 

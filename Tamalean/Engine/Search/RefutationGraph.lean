@@ -12,8 +12,7 @@ it and a description (`stepText`).
 
 A context is read through its expansion (`Ctx.expand`) and its nodes (`Ctx.sourceView`), as
 the search reads it: a node (`Constraint.node`) is drawn with its rule and its premises, in the
-state at it, the conclusions its loose record has, and its actions and side conditions, which
-stand next to it.
+state at it, and its actions and side conditions, which stand next to it.
 
 This is the part of the visualizer (`RefutationVisualize`) that needs no widgets, in a namespace
 of its own: the visualizer draws the same graph as SVG and lists the applicable steps with it,
@@ -108,8 +107,6 @@ structure Node where
   actions : List String := []
   /-- Facts in the state at this slot beyond the premise view. -/
   facts : List String := []
-  /-- Conclusions recorded at a slot without a rule (`conclusionAt`). -/
-  concluded : List String := []
   deriving Repr, Inhabited
 
 /-- The rendered graph: nodes in happens-before layers plus labelled edges and
@@ -132,7 +129,6 @@ private structure Raw where
   ruleAts : List (Nat × String × List String) := []
   prems : List (Nat × String) := []
   facts : List (Nat × String) := []
-  concls : List (Nat × String) := []
   acts : List (Nat × String) := []
   lts : List (Nat × Nat) := []
   eqs : List (Nat × Nat) := []
@@ -145,9 +141,6 @@ private def collect (pr : Printer Sig) : Ctx Sig → Raw
     let r := collect pr rest
     match c with
     | .termCondition c => { r with notes := pr.cond c :: r.notes }
-    -- a step's conclusions are drawn from its rule; at a slot without one, they are the steps a
-    -- source case records, drawn as such
-    | .conclusionAt F s => { r with concls := (s.val, pr.fact F) :: r.concls }
     -- a node: its rule and its premises, in the state at its slot (`buildGraph` reads the
     -- context's expansion followed by its nodes, `Ctx.sourceView`)
     | .node s n =>
@@ -214,7 +207,7 @@ def buildGraphWith (pr : Printer Sig) (ctx : Ctx Sig) : Graph :=
   let r := collect pr ctx
   let slots :=
     (r.ruleAts.map (·.1)) ++ (r.prems.map (·.1)) ++ (r.facts.map (·.1)) ++
-    (r.concls.map (·.1)) ++ (r.acts.map (·.1)) ++ r.lts.map (·.1) ++ r.lts.map (·.2) ++
+    (r.acts.map (·.1)) ++ r.lts.map (·.1) ++ r.lts.map (·.2) ++
     r.eqs.map (·.1) ++ r.eqs.map (·.2) ++ r.nes.map (·.1) ++ r.nes.map (·.2)
   let gs := groupsOf slots.eraseDups r.eqs
   let nodes := gs.map fun g =>
@@ -227,8 +220,7 @@ def buildGraphWith (pr : Printer Sig) (ctx : Ctx Sig) : Graph :=
       premises := prems
       actions := lookupAll r.acts g
       -- the premise view usually re-lists the in-state fact; show only the rest
-      facts := facts.filter (fun f => !prems.contains f)
-      concluded := if ras.isEmpty then lookupAll r.concls g else [] : Node }
+      facts := facts.filter (fun f => !prems.contains f) : Node }
   let reps := nodes.map fun n => (n.slots.headD 0)
   let edgePairs := (r.lts.map fun (a, b) => (repOf gs a, repOf gs b)).eraseDups
     |>.filter fun (a, b) => a != b
@@ -300,8 +292,6 @@ def renderText (g : Graph) : String := Id.run do
         out := out ++ s!"    actions:  {String.intercalate ", " n.actions}\n"
       unless n.facts.isEmpty do
         out := out ++ s!"    in state: {String.intercalate ", " n.facts}\n"
-      unless n.concluded.isEmpty do
-        out := out ++ s!"    concludes: {String.intercalate ", " n.concluded}\n"
       for (a, b, labels) in g.edges do
         if a == rep then
           let lab := if labels.isEmpty then "" else s!"  [{String.intercalate ", " labels}]"

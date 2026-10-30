@@ -371,7 +371,6 @@ theorem ruleAtSlot?_mem {ctx : Ctx Sig} {slot : TimeMetaId} {R : GLawfulProtocol
         exact ⟨n, hc, rfl⟩
       · simp at hcR
   | formula _ | termCondition _
-  | conclusionAt _ _
   | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ => simp at hcR
 
 private theorem evalT_Fr (T : GTheory Sig) (k : Sig.GTermPattern) (tv : Sig.TermValuation) :

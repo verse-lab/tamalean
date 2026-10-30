@@ -51,16 +51,14 @@ step, so that whatever adds the same step (a reduction here, a source case that 
 adds the same constraint. -/
 
 /-- **The record of a step** at `#d`: the node of the instance of the rule `lr` whose parameters
-`σ` gives, and its conclusions next to it.  Its premises are the node's, read through the
-context's expansion; its conclusions are recorded loose, since a node's record has a protocol
-rule's only (`Node.recordedConclusions`) and the readers of a chain's steps read theirs (the
-merges, the ordering of a deconstruction before a construction).  The rules it is used for,
+`σ` gives.  Its premises and its conclusions are the node's, which every reader of a step reads
+(the merges, the ordering of a deconstruction before a construction).  The rules it is used for,
 `irecv` and the deconstruction rules, have no action and no side condition.  Every premise of
 the node is a fact in the state at it, the `KD` one of a chain's step too, which the step before
 supplies: a node records no link (Tamarin's edge). -/
 def stepRecord (lr : GLawfulProtocolRule Sig) (σ : TermMetaId → Sig.GTermPattern)
     (d : TimeMetaId) : Ctx Sig :=
-  .node d (Node.ofSubst lr σ) :: (Node.ofSubst lr σ).conclusions.map (.conclusionAt · d)
+  [.node d (Node.ofSubst lr σ)]
 
 /-! ## The equation of two patterns -/
 
@@ -94,7 +92,7 @@ def unifyParts (T : GTheory Sig) (l r : Sig.GTermPattern) :
 
 /-- **The case of `solvePremise t l` on a `KD` premise**: a step of `irecv` at a fresh slot `#r`,
 which receives a fresh message `?o` (`stepRecord`: its node, whose premise `Out ?o` is left a
-goal, and its conclusion `KD ?o`), and the chain from that conclusion to premise `l` of the node
+goal and whose conclusion is `KD ?o`), and the chain from that conclusion to premise `l` of the node
 at `#t`, which orders `#r` before `#t`.  Tamarin's `solvePremise` for a `KD` premise (`Goals.hs`)
 adds the same node and chain goal, and solves the node's `Out` premise at once; here that is the
 next reduction, `solvePremise #r 0`. -/
@@ -114,9 +112,9 @@ def kdPremiseBranch (next : Supply) (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) :
   whose pattern the theory does not tell apart from `a`: the rule's node at a fresh slot `#d`,
   from the unification of that premise with `a` (`unifyTerm`: the rule's parameters that face a
   part of `a` are that part in the instance, and only the equations the unification kept are
-  recorded), its conclusions next to it (`stepRecord`) and its `KU` premises logged before it
-  (`withExploit`), the edge from conclusion `k` of `#s` to premise `kd` of `#d`, and the chain
-  from its conclusion to premise `l` of `#t`.
+  recorded; `stepRecord`) and its `KU` premises logged before it (`withExploit`), the edge from
+  conclusion `k` of `#s` to premise `kd` of `#d`, and the chain from its conclusion to premise
+  `l` of `#t`.
 
 Tamarin's `solveChain` (`Goals.hs`) has these cases: the edge from the chain's start to its end,
 and, for each deconstruction rule, a new node whose `KD` premise the start is linked to, with the

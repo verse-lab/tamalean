@@ -79,7 +79,6 @@ def Constraint.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPatte
     Constraint Sig → Constraint Sig
   | .formula φ => .formula (substFormula x t φ)
   | .termCondition c => .termCondition (c.subst (substAt x t))
-  | .conclusionAt F s => .conclusionAt (F.subst (substAt x t)) s
   | .node s n => .node s (n.subst (substAt x t))
   | .edge s k u l => .edge s k u l
   | .chain s k u l => .chain s k u l

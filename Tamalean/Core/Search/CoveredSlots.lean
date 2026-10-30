@@ -1040,9 +1040,6 @@ section
 @[simp] theorem Constraint.plain_termCondition (c : GTermCondition Sig.toGTermSignature) :
     (Constraint.termCondition c : Constraint Sig).plain = true := rfl
 
-@[simp] theorem Constraint.plain_conclusionAt (F : GFactPattern Sig) (s : TimeMetaId) :
-    (Constraint.conclusionAt F s).plain = true := rfl
-
 @[simp] theorem Constraint.plain_edge (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) :
     (Constraint.edge s k t l : Constraint Sig).plain = true := rfl
 

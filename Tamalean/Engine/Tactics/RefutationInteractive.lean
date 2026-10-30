@@ -588,8 +588,6 @@ def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD → MetaM 
   | .isConst t => do
       return mkAppN (mkConst ``Constraint.termCondition)
         #[sc.sig, mkAppN (mkConst ``GTermCondition.isConst) #[sc.tsig, ← patE sc t]]
-  | .conclusionAt F s => do
-      return mkAppN (mkConst ``Constraint.conclusionAt) #[sc.sig, ← factE sc F, timeE s]
   | .node s rule inst => do
       let rules := mkAppN (mkConst ``GRuleRegistry.rules) #[sc.sig, registry]
       let n := mkAppN (mkConst ``Tamalean.Core.Refutation.Checker.Node.mk)
@@ -1573,9 +1571,8 @@ private def actionHeadName (A : Expr) : MetaM (Option Name) := do
   | _ => return none
 
 /-- The constraints of the literal context as the step tactics name them: those of its
-expansion (`Ctx.expand`), where a node is its loose record, as the checker reads them.  A
-constraint of a node's record is an application of the record's functions to the node, whose
-parts the readers below reduce through the kernel. -/
+expansion (`Ctx.expand`), which drops the nodes, as the checker reads them; the readers below
+reduce their parts through the kernel. -/
 private def readConstraints (ctx : Expr) : MetaM (Array Expr) := do
   let cs ← peelList ctx
   if ← cs.anyM (fun c => return (← kernelWhnf c).isAppOf ``Constraint.node) then

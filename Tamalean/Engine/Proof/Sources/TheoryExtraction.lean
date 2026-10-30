@@ -149,7 +149,7 @@ def ownOutputGraphCases (registry : GRuleRegistry Sig) [RegistryEvidence registr
                 let o := p.subst σ
                 some (nodeBody lift ⟨0⟩ ++ withExploit registry (nodeBody (Node.ofSubst R σ) ⟨1⟩) 3 ++
                   nodeBody (Node.ofSubst (AttackerRules.irecv Sig) fun _ => o) ⟨2⟩ ++
-                  [.conclusionAt (.KD o) ⟨2⟩, .edge ⟨1⟩ k ⟨2⟩ 0, .chain ⟨2⟩ 0 ⟨0⟩ 0])
+                  [.edge ⟨1⟩ k ⟨2⟩ 0, .chain ⟨2⟩ 0 ⟨0⟩ 0])
           | _ => none
 
 /-- `ownOutputGraphCases` at the use's term for `?0`: what `GraphSource.withCases` takes for a

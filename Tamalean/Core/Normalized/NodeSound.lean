@@ -20,8 +20,10 @@ one instance.  The code it is about is in `Node.lean` and `ConstraintLanguage.le
   step's premise at that position, and likewise its conclusion.
 * **Node uniqueness** (`node_unique`): two nodes at one time point have one rule, and their
   parameters are equal modulo the theory.
-* **The expansion** (`Node.record_holds`, `Ctx.expand_holds`): on a valid trace, a node's loose
-  record holds, so a realized context realizes its expansion.
+* **The facts of a node's step** (`Node.premise_mem`, `Node.conclusion_mem`,
+  `Ctx.hasPremise_inState`, `Ctx.hasConclusion_mem`): a premise of a node is one of its step, in
+  the state before it, and a conclusion of a node is one of its step, whatever the node's rule.
+* **The expansion** (`Ctx.expand_holds`): a realized context realizes its expansion.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -243,17 +245,18 @@ theorem node_unique {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
   refine ⟨hr, fun x hx => ?_⟩
   rw [← ha₁ x hx, ha₂ x (hr ▸ hx)]
 
-/-! ## The expansion -/
+/-! ## The facts of a node's step -/
 
-/-- **A conclusion of a node is one of its step**: the conclusion `C` of the node's rule, under
-the node's instance. -/
-theorem Node.conclusion_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+/-- **A conclusion of a node is one of its step**: the conclusion of the node's rule, under the
+node's instance, whatever the rule.  Tamarin reads a node's conclusions off its rule instance. -/
+theorem Node.conclusion_mem {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv π)
-    {C : GFactPattern Sig} (hC : C ∈ n.rule.rule.conclusions) :
-    (Constraint.conclusionAt (C.subst n.σ) slot).holds registry dt tv iv π := by
+    {F : GFactPattern Sig} (hF : F ∈ n.conclusions) :
+    ∃ h : iv slot < dt.length, F.evalT registry.theory tv ∈ (dt[iv slot]'h).conclusion := by
   obtain ⟨h, hrule, hag⟩ := hn
   have hT : (dt[iv slot]'h).theory = registry.theory := registry.step_theory htr h
+  obtain ⟨C, hC, rfl⟩ := List.mem_map.mp hF
   refine ⟨h, ?_⟩
   rw [node_fact registry.theory hag C (Node.mem_params_of_conclusion hC), GStep.mem_conclusion,
     hrule, hT]
@@ -322,32 +325,25 @@ theorem Ctx.hasPremise_inState {registry : GRuleRegistry Sig} {dt : GDetailedTra
       exact Node.premise_inState htr (henv _ hc) hF
   | _ => simp at hb
 
-/-- **A node's loose record holds** on a valid trace: its recorded conclusions are those the node
-names. -/
-theorem Node.record_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+/-- **A conclusion a node of a realized context has at a slot is one of the step there.** -/
+theorem Ctx.hasConclusion_mem {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
-    {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv π) :
-    ∀ c ∈ n.record slot, c.holds registry dt tv iv π := by
-  obtain ⟨h, hrule, hag⟩ := hn
-  have hT : (dt[iv slot]'h).theory = registry.theory := registry.step_theory htr h
-  have hconcl : ∀ C ∈ n.recordedConclusions, C ∈ n.conclusions := by
-    intro C hC
-    unfold Node.recordedConclusions at hC
-    split at hC
-    · simp at hC
-    · exact hC
-  intro c hc
-  simp only [Node.record, List.mem_map] at hc
-  obtain ⟨C', hC', rfl⟩ := hc
-  obtain ⟨C, hC, rfl⟩ := List.mem_map.mp (hconcl C' hC')
-  refine ⟨h, ?_⟩
-  rw [node_fact registry.theory hag C (Node.mem_params_of_conclusion hC), GStep.mem_conclusion,
-    hrule, hT]
-  exact ⟨C, hC, rfl⟩
+    {ctx : Ctx Sig} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {F : GFactPattern Sig}
+    {slot : TimeMetaId} (h : ctx.hasConclusion F slot = true) :
+    ∃ h : iv slot < dt.length, F.evalT registry.theory tv ∈ (dt[iv slot]'h).conclusion := by
+  obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp h
+  cases c with
+  | node s n =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.contains_iff_mem] at hb
+      obtain ⟨rfl, hF⟩ := hb
+      exact Node.conclusion_mem htr (henv _ hc) hF
+  | _ => simp at hb
 
-/-- **The expansion, constraint by constraint**: a node's record in place of the node, an edge
-followed by its ordering, every other constraint itself (`Constraint.expandOne`); or, for a
-context without nodes, the context. -/
+/-! ## The expansion -/
+
+/-- **The expansion, constraint by constraint**: a node dropped, an edge followed by its ordering,
+every other constraint itself (`Constraint.expandOne`); or, for a context without nodes, the
+context. -/
 theorem Ctx.expand_eq_flatMap_or (ctx : Ctx Sig) :
     ctx.expand = ctx.flatMap Constraint.expandOne ∨ ctx.expand = ctx := by
   unfold Ctx.expand
@@ -377,12 +373,11 @@ theorem chain_lt {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
   simpa [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using
     DeconPath.lt h
 
-/-- **A realized context realizes its expansion**, on a valid trace, under the same valuations:
-every node's loose record holds (`Node.record_holds`), and the ordering of every edge and every
-chain (`edge_lt`, `chain_lt`). -/
+/-- **A realized context realizes its expansion**, under the same valuations: the ordering of
+every edge and every chain holds (`edge_lt`, `chain_lt`), and the expansion drops the nodes. -/
 theorem Ctx.expand_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
-    {ctx : Ctx Sig} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ c ∈ ctx.expand, c.holds registry dt tv iv π := by
   intro c hc
   rcases Ctx.expand_eq_flatMap_or ctx with he | he
@@ -391,7 +386,7 @@ theorem Ctx.expand_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
   rw [he, List.mem_flatMap] at hc
   obtain ⟨d, hd, hc⟩ := hc
   cases d with
-  | node s n => exact Node.record_holds htr (henv _ hd) c hc
+  | node s n => simp [Constraint.expandOne] at hc
   | edge s k t l =>
       simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hc
       rcases hc with rfl | rfl
@@ -402,17 +397,16 @@ theorem Ctx.expand_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
       rcases hc with rfl | rfl
       · exact henv _ hd
       · exact chain_lt (henv _ hd)
-  | formula _ | termCondition _
-  | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
+  | formula _ | termCondition _ | irreducible _ | irreducibleAC _ =>
       rw [List.mem_singleton.mp hc]
       exact henv _ hd
 
-/-- A context realized on a valid trace has its expansion realized. -/
+/-- A realized context has its expansion realized. -/
 theorem CtxRealized.expand {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt) {ctx : Ctx Sig} (h : CtxRealized registry dt ctx) :
+    {ctx : Ctx Sig} (h : CtxRealized registry dt ctx) :
     CtxRealized registry dt ctx.expand :=
   let ⟨tv, iv, π, hπ, henv⟩ := h
-  ⟨tv, iv, π, hπ, Ctx.expand_holds htr henv⟩
+  ⟨tv, iv, π, hπ, Ctx.expand_holds henv⟩
 
 /-- The expansion of a context without nodes is the context. -/
 theorem Ctx.expand_eq_self {ctx : Ctx Sig} (h : ∀ c ∈ ctx, c.isNode = false) :

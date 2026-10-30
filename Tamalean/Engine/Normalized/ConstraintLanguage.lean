@@ -38,14 +38,11 @@ facts needed by protocol and source reductions. -/
 inductive Constraint (Sig : GProtocolSignature) where
   | formula (phi : NNFFormula Sig)
   | termCondition (c : GTermCondition Sig.toGTermSignature)
-  /-- `F` is a conclusion of the step at `slot`: how the expansion reads a protocol rule's node
-  (`Node.record`); a chain's step records an attacker step's next to its node (`stepRecord`),
-  for the merges and the ordering of a deconstruction before a construction to read. -/
-  | conclusionAt (F : GFactPattern Sig) (slot : TimeMetaId)
   /-- **A node**: the step at `slot` fires `n.rule`, with a valuation that agrees with `n`'s
   pattern at every parameter of the rule, up to the normalizer.  Its premises, conclusions,
-  actions and side conditions are read off the rule's lists through the instance (`Node`).
-  Tamarin's node of a constraint system (`sNodes`), with its rule instance. -/
+  actions and side conditions are read off the rule's lists through the instance (`Node`), by
+  every reader, whatever the rule.  Tamarin's node of a constraint system (`sNodes`), with its
+  rule instance, off which Tamarin reads a node's conclusions too. -/
   | node (slot : TimeMetaId) (n : Node Sig)
   /-- **An edge**: conclusion `k` of the step at `src` supplies premise `l` of the step at `tgt`,
   as the trace's provider assignment says (`Providers`): the two facts are one, and the source is
@@ -128,7 +125,6 @@ def eqTerm (a b : Sig.GTermPattern) : Constraint Sig :=
 def termMetas : Constraint Sig → List TermMetaId
   | .formula phi => phi.termMetas
   | .termCondition c => c.metas
-  | .conclusionAt F _ => F.metas
   | .node _ n => n.metas
   | .edge _ _ _ _ => []
   | .chain _ _ _ _ => []
@@ -138,7 +134,6 @@ def termMetas : Constraint Sig → List TermMetaId
 def timeMetas : Constraint Sig → List TimeMetaId
   | .formula phi => phi.timeMetas
   | .termCondition _ => []
-  | .conclusionAt _ s => [s]
   | .node s _ => [s]
   | .edge s _ t _ => [s, t]
   | .chain s _ t _ => [s, t]
@@ -149,20 +144,18 @@ end Constraint
 
 abbrev Ctx (Sig : GProtocolSignature) := List (Constraint Sig)
 
-/-! ## The facts of a node's step, and its loose record
+/-! ## The facts of a node's step
 
 A context records a step as a node, with its rule and its instance; its side conditions and its
 actions stand next to it: every reduction that adds a node adds them too, as Tamarin keeps a
-node's action atoms.  The readers of a step's rule and premises read the node: each premise is in
-the state before the step and a premise of it (`Node.premises`), an `Fr` premise consumed
-(`Node.freshTaken`), the others taken from the state (`Node.consumed`); a context has a step with
-a premise at a slot where one of its nodes there does (`Ctx.hasPremise`).  `Node.record` is the
-rest, the record of a protocol rule's conclusions (`conclusionAt`), and `Ctx.expand` replaces
-every node of a context by it.  So the expansion and the context differ in the steps: the context
-has a node, with its rule, its instance and its premises, where the expansion has the conclusions
-it records.  A reader of loose constraints that reads `ctx.expand` sees the conclusions that
-nodes record as it sees the others: a realized context realizes its expansion (`Ctx.expand_holds`,
-in `NodeSound.lean`), and the expansion of a context without nodes is the context. -/
+node's action atoms.  The readers of a step's rule, premises and conclusions read the node: each
+premise is in the state before the step and a premise of it (`Node.premises`), an `Fr` premise
+consumed (`Node.freshTaken`), the others taken from the state (`Node.consumed`), and each
+conclusion is one of the step (`Node.conclusions`); a context has a step with a premise, or a
+conclusion, at a slot where one of its nodes there does (`Ctx.hasPremise`, `Ctx.hasConclusion`).
+Every node's conclusions are read so, whatever its rule, as Tamarin reads a node's conclusions off
+its rule instance.  The expansion of a context (`Ctx.expand`) drops its nodes: a reader of the
+other constraints reads it, and a reader of steps reads the nodes of the context itself. -/
 
 namespace Node
 
@@ -180,19 +173,6 @@ def consumed (n : Node Sig) : List (GFactPattern Sig) :=
     | .Fr _ => false
     | _ => true
 
-/-- The conclusions a node's loose record has: a protocol rule's.  The attacker's steps are not
-merged by what they conclude, and recording theirs would only grow every context; a reduction
-that reads an attacker step's conclusions records them next to its node (`stepRecord`, for the
-steps of a chain). -/
-def recordedConclusions (n : Node Sig) : List (GFactPattern Sig) :=
-  if n.rule.role = .attacker then [] else n.conclusions
-
-/-- **The loose record of a node** at `slot`: its recorded conclusions (`recordedConclusions`).
-Its rule and its premises are the node's.  Its side conditions and its actions are not in it:
-they stand next to the node, as sort conditions and observations (`matchedRuleBody`). -/
-def record (n : Node Sig) (slot : TimeMetaId) : Ctx Sig :=
-  n.recordedConclusions.map (.conclusionAt · slot)
-
 end Node
 
 /-- **A step of the context has the premise `F` at `slot`**: a node there has it, so `F` is in the
@@ -200,6 +180,13 @@ state before the step. -/
 def Ctx.hasPremise (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : Bool :=
   ctx.any fun c => match c with
     | .node s n => decide (s = slot) && n.premises.contains F
+    | _ => false
+
+/-- **A step of the context has the conclusion `F` at `slot`**: a node there has it, whatever its
+rule. -/
+def Ctx.hasConclusion (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : Bool :=
+  ctx.any fun c => match c with
+    | .node s n => decide (s = slot) && n.conclusions.contains F
     | _ => false
 
 /-- **A node with its side conditions and actions**, the constraints of a step a reduction adds:
@@ -212,19 +199,19 @@ def Constraint.isNode : Constraint Sig → Bool
   | .node _ _ => true
   | _ => false
 
-/-- The loose reading of a constraint (`Ctx.expand`): a node is its loose record, an edge or a
-chain is itself and the ordering of its two steps, which every reader of orderings reads (Tamarin
-orders the two ends of a chain as those of an edge, `rawEdgeRel`), and every other constraint is
-itself. -/
+/-- The reading of a constraint by the readers of everything but steps (`Ctx.expand`): a node is
+dropped, an edge or a chain is itself and the ordering of its two steps, which every reader of
+orderings reads (Tamarin orders the two ends of a chain as those of an edge, `rawEdgeRel`), and
+every other constraint is itself. -/
 def Constraint.expandOne : Constraint Sig → Ctx Sig
-  | .node s n => n.record s
+  | .node _ _ => []
   | .edge s k t l => [.edge s k t l, .ltIdx s t]
   | .chain s k t l => [.chain s k t l, .ltIdx s t]
   | c => [c]
 
-/-- **The expansion of a context**: every node replaced by its loose record (`Node.record`), every
-edge and every chain followed by the ordering it implies, every other constraint kept
-(`Ctx.expand_eq_flatMap`).  A context without nodes is its own expansion, and is returned as it
+/-- **The expansion of a context**: every node dropped (a reader of steps reads the context's
+nodes), every edge and every chain followed by the ordering it implies, every other constraint
+kept (`Ctx.expand_eq_flatMap`).  A context without nodes is its own expansion, and is returned as it
 is, not copied: the checker's readers read every context through it, and the test is one pass
 over the context where the copy is one pass and a list.  So the expansion of an expansion is
 itself: it has no node.  A reduction adds an edge or a chain only with a node (`solvePremise`,
@@ -235,10 +222,10 @@ def Ctx.expand (ctx : Ctx Sig) : Ctx Sig :=
 /-- **The context a reader of steps reads**: its expansion, followed by its nodes.  The sources
 that look for a step read it (the exposure source's cases, `ExposureCover.graphCases`, and the
 guard of a fresh name's entry, `honestFreshGuard`), and so does the search's syntactic closer
-(`checkCloserF`), which compares the rules of two steps at one time point.  A step's rule and its
-premises are its node's.  The nodes stay so that the context it reads has every constraint of the
-context, and its ceilings: the cases a source gives extend the context itself.  A context without
-nodes is given as it is. -/
+(`checkCloserF`), which compares the rules of two steps at one time point.  A step's rule, its
+premises and its conclusions are its node's.  The nodes stay so that the context it reads has
+every constraint of the context, and its ceilings: the cases a source gives extend the context
+itself.  A context without nodes is given as it is. -/
 def Ctx.sourceView (ctx : Ctx Sig) : Ctx Sig :=
   if ctx.any Constraint.isNode then ctx.expand ++ ctx.filter Constraint.isNode else ctx
 
@@ -264,7 +251,6 @@ def Node.constructorOnly (n : Node Sig) : Bool :=
 /-- **The constraint applies no destructor symbol**, in any pattern it has. -/
 def Constraint.constructorOnly : Constraint Sig → Bool
   | .formula φ => φ.constructorOnly
-  | .conclusionAt F _ => F.constructorOnly
   | .termCondition c => c.constructorOnly
   | .node _ n => n.constructorOnly
   | .edge .. | .chain .. => true
@@ -292,7 +278,6 @@ def Node.wellFormed (n : Node Sig) : Bool :=
 action it has, a node's instance included. -/
 def Constraint.wellFormed : Constraint Sig → Bool
   | .formula φ => φ.wellFormed
-  | .conclusionAt F _ => F.wellFormed
   | .termCondition c => c.wellFormed
   | .node _ n => n.wellFormed
   | .edge .. | .chain .. => true
@@ -318,7 +303,6 @@ def Node.passes (P : ShapeTest Sig) (n : Node Sig) : Bool :=
 /-- **The constraint passes the test**, in every pattern, fact, action and rule it has. -/
 def Constraint.passes (P : ShapeTest Sig) : Constraint Sig → Bool
   | .formula φ => φ.passes P
-  | .conclusionAt F _ => F.passes P
   | .termCondition c => c.passes P
   | .node _ n => n.passes P
   | .edge .. | .chain .. => true
@@ -340,7 +324,6 @@ theorem Constraint.passes_noDestructor (c : Constraint Sig) :
   cases c with
   | formula φ => exact NNFFormula.passes_noDestructor φ
   | irreducible n | irreducibleAC n => exact GTermPattern.passes_noDestructor n
-  | conclusionAt F _ => exact GFactPattern.passes_noDestructor F
   | termCondition c => exact GTermCondition.passes_noDestructor c
   | node _ n => exact Node.passes_noDestructor n
   | edge _ _ _ _ | chain _ _ _ _ => rfl
@@ -358,7 +341,6 @@ theorem Constraint.passes_wellFormed (c : Constraint Sig) :
   cases c with
   | formula φ => exact NNFFormula.passes_wellFormed φ
   | irreducible n | irreducibleAC n => exact GTermPattern.passes_wellFormed n
-  | conclusionAt F _ => exact GFactPattern.passes_wellFormed F
   | termCondition c => exact GTermCondition.passes_wellFormed c
   | node _ n => exact Node.passes_wellFormed n
   | edge _ _ _ _ | chain _ _ _ _ => rfl
@@ -374,7 +356,6 @@ theorem Constraint.passes_inf {P Q : ShapeTest Sig} (c : Constraint Sig) :
   cases c with
   | formula φ => exact NNFFormula.passes_inf φ
   | irreducible n | irreducibleAC n => exact GTermPattern.passes_inf n
-  | conclusionAt F _ => exact GFactPattern.passes_inf F
   | termCondition c => exact GTermCondition.passes_inf c
   | node _ n => exact Node.passes_inf n
   | edge _ _ _ _ | chain _ _ _ _ => rfl

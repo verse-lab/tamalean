@@ -416,13 +416,13 @@ theorem kdOfVariableGoal_KD {v : View Sig} {t : Sig.GTermPattern} {s : TimeMetaI
   unfold kdOfVariableGoal
   simp only [ht, hu.1, hu.2, Bool.or_false, Bool.false_eq_true, ↓reduceIte]
 
-/-- **A goal of the `KD` of a variable** is of a premise of a node, or of a conclusion of the
-expansion, whose term resolves to a metavariable neither fresh nor public. -/
+/-- **A goal of the `KD` of a variable** is of a premise or of a conclusion of a node, whose term
+resolves to a metavariable neither fresh nor public. -/
 theorem mem_kdOfVariableGoals {v : View Sig} {ctx : Ctx Sig} {g : Goal Sig}
     (h : g ∈ kdOfVariableGoals v ctx) :
     ∃ t s m, g = .kdOfVariable t s ∧
       ((∃ n, Constraint.node s n ∈ ctx ∧ GFactPattern.KD t ∈ n.premises) ∨
-        Constraint.conclusionAt (.KD t) s ∈ readCtx ctx) ∧
+        ∃ n, Constraint.node s n ∈ ctx ∧ GFactPattern.KD t ∈ n.conclusions) ∧
       v.res t = .metaVar m ∧ v.fresh.contains m = false ∧ v.pub.contains m.val = false := by
   obtain ⟨c, hc, hcg⟩ := List.mem_flatMap.mp h
   cases c with
@@ -431,26 +431,9 @@ theorem mem_kdOfVariableGoals {v : View Sig} {ctx : Ctx Sig} {g : Goal Sig}
       · obtain ⟨F, hF, hFg⟩ := List.mem_filterMap.mp hcg
         obtain ⟨t, m, rfl, rfl, hm⟩ := kdOfVariableGoal_eq_some hFg
         exact ⟨t, s, m, rfl, .inl ⟨n, hc, hF⟩, hm⟩
-      · obtain ⟨d, hd, hdg⟩ := List.mem_filterMap.mp hcg
-        cases d with
-        | conclusionAt F s' =>
-            obtain ⟨t, m, rfl, rfl, hm⟩ := kdOfVariableGoal_eq_some hdg
-            have hs : s' = s := by
-              simp only [Node.record, List.mem_map, Constraint.conclusionAt.injEq] at hd
-              obtain ⟨_, _, _, h⟩ := hd
-              exact h.symm
-            subst hs
-            exact ⟨t, s', m, rfl, .inr (Ctx.mem_expand_of_record hc hd), hm⟩
-        | _ => cases hdg
-  | conclusionAt F s =>
-      obtain ⟨g', hg', rfl⟩ : ∃ g', kdOfVariableGoal v F s = some g' ∧ g' = g := by
-        cases hk : kdOfVariableGoal v F s with
-        | none => simp [hk] at hcg
-        | some g' =>
-            simp only [hk, Option.toList, List.mem_singleton] at hcg
-            exact ⟨g', rfl, hcg.symm⟩
-      obtain ⟨t, m, rfl, rfl, hm⟩ := kdOfVariableGoal_eq_some hg'
-      exact ⟨t, s, m, rfl, .inr (Ctx.mem_expand_of_mem hc rfl), hm⟩
+      · obtain ⟨F, hF, hFg⟩ := List.mem_filterMap.mp hcg
+        obtain ⟨t, m, rfl, rfl, hm⟩ := kdOfVariableGoal_eq_some hFg
+        exact ⟨t, s, m, rfl, .inr ⟨n, hc, hF⟩, hm⟩
   | _ => cases hcg
 
 /-- **The goal of a `KD` of a variable that a node has as a premise.** -/
@@ -462,22 +445,14 @@ theorem kdOfVariableGoals_of_premise {v : View Sig} {ctx : Ctx Sig} {s : TimeMet
   List.mem_flatMap.mpr ⟨_, hn, List.mem_append_left _
     (List.mem_filterMap.mpr ⟨_, hF, kdOfVariableGoal_KD ht hu⟩)⟩
 
-/-- **The goal of a `KD` of a variable that the expansion records as a conclusion.** -/
+/-- **The goal of a `KD` of a variable that a node has as a conclusion.** -/
 theorem kdOfVariableGoals_of_conclusion {v : View Sig} {ctx : Ctx Sig} {s : TimeMetaId}
-    {t : Sig.GTermPattern} {m : TermMetaId} (h : Constraint.conclusionAt (.KD t) s ∈ readCtx ctx)
-    (ht : v.res t = .metaVar m)
+    {n : Checker.Node Sig} {t : Sig.GTermPattern} {m : TermMetaId} (hn : Constraint.node s n ∈ ctx)
+    (hF : GFactPattern.KD t ∈ n.conclusions) (ht : v.res t = .metaVar m)
     (hu : v.fresh.contains m = false ∧ v.pub.contains m.val = false) :
-    Goal.kdOfVariable t s ∈ kdOfVariableGoals v ctx := by
-  rcases Ctx.mem_expand h with h | ⟨s', n, hn, hr⟩ | ⟨_, _, _, _, _, he⟩
-  · exact List.mem_flatMap.mpr ⟨_, h, by simp [kdOfVariableGoal_KD ht hu]⟩
-  · have hs : s = s' := by
-      simp only [Node.record, List.mem_map, Constraint.conclusionAt.injEq] at hr
-      obtain ⟨_, _, _, h⟩ := hr
-      exact h.symm
-    subst hs
-    exact List.mem_flatMap.mpr ⟨_, hn, List.mem_append_right _
-      (List.mem_filterMap.mpr ⟨_, hr, kdOfVariableGoal_KD ht hu⟩)⟩
-  · cases he
+    Goal.kdOfVariable t s ∈ kdOfVariableGoals v ctx :=
+  List.mem_flatMap.mpr ⟨_, hn, List.mem_append_right _
+    (List.mem_filterMap.mpr ⟨_, hF, kdOfVariableGoal_KD ht hu⟩)⟩
 
 /-- **The failure of a `KD` of a variable that nothing sorts**, at `#s`: of a fact `KD t` whose
 term resolves to a metavariable neither fresh nor public. -/
@@ -503,14 +478,11 @@ theorem kdOfVariableGoal_failure (v : View Sig) (F : GFactPattern Sig) (s : Time
     apply_ite (Option.map fun f : NormalFormFailure Sig => Failure.normalForm f)]
   rfl
 
-/-- The `KD` facts of variables the condition reads: in a state (a premise of a node), as a
-conclusion the expansion records of a node, or as one the context stores. -/
+/-- The `KD` facts of variables the condition reads: in a state (a premise of a node), or as a
+conclusion of a node, whatever its rule. -/
 def kdVarFailureIn (v : View Sig) : Constraint Sig → Option (NormalFormFailure Sig)
   | .node s n => (n.premises.findSome? (kdVarFailure v · s)).orElse fun _ =>
-      (n.record s).findSome? fun c => match c with
-        | .conclusionAt F _ => kdVarFailure v F s
-        | _ => none
-  | .conclusionAt F s => kdVarFailure v F s
+      n.conclusions.findSome? (kdVarFailure v · s)
   | _ => none
 
 /-- The first goal of the `KD` of a variable, as a failure, is the search for it. -/
@@ -528,16 +500,11 @@ theorem kdOfVariableGoals_failure (v : View Sig) (ctx : Ctx Sig) :
     congr 1
     · exact head?_filterMap_map (fun F => kdOfVariableGoal_failure v F s) _
     · funext _
-      refine head?_filterMap_map (fun c => ?_) _
-      cases c <;> try rfl
-      exact kdOfVariableGoal_failure v _ s
-  case conclusionAt F s =>
-    simp only [kdVarFailureIn, Option.head?_toList]
-    exact kdOfVariableGoal_failure v F s
+      exact head?_filterMap_map (fun F => kdOfVariableGoal_failure v F s) _
 
 /-- The condition on deconstruction before construction is the first pending ordering, else the
-search for the first `KD` of a variable that nothing sorts, in a state or as a recorded conclusion
-(`kdVarFailureIn`), else for the first chain that starts at one. -/
+search for the first `KD` of a variable that nothing sorts, in a state or as a conclusion of a
+node (`kdVarFailureIn`), else for the first chain that starts at one. -/
 theorem orderFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) :
     orderFailure registry D v ctx r =
@@ -565,13 +532,12 @@ theorem orderFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v
         cases chainWaits v s k <;> rfl
   · rfl
 
-/-- **A `KD` of a variable the condition reports is a premise of a node, or a conclusion of the
-expansion.** -/
+/-- **A `KD` of a variable the condition reports is a premise or a conclusion of a node.** -/
 theorem kdVarFailureIn_eq_some {v : View Sig} {ctx : Ctx Sig} {g : NormalFormFailure Sig}
     (h : ctx.findSome? (kdVarFailureIn v) = some g) :
     ∃ t s m, g = .kdOfVariable t s ∧
       ((∃ n, Constraint.node s n ∈ ctx ∧ GFactPattern.KD t ∈ n.premises) ∨
-        Constraint.conclusionAt (.KD t) s ∈ readCtx ctx) ∧
+        ∃ n, Constraint.node s n ∈ ctx ∧ GFactPattern.KD t ∈ n.conclusions) ∧
       v.res t = .metaVar m ∧ v.fresh.contains m = false ∧ v.pub.contains m.val = false := by
   have h' := kdOfVariableGoals_failure v ctx
   rw [h, Option.map_some] at h'
@@ -639,3 +605,33 @@ theorem traceFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Si
         exact ⟨_, rfl⟩
 
 end Tamalean.Core.Refutation.SolvedForm
+
+namespace Tamalean.Core.Refutation.Search
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+
+variable {Sig : GProtocolSignature}
+
+/-! ## The definitions of a context's expansion -/
+
+/-- The expansion of a context has its equations, in its order. -/
+theorem ctxEqPairs_expand (T : GTheory Sig) (ctx : Ctx Sig) :
+    ctxEqPairs T ctx.expand = ctxEqPairs T ctx := by
+  rcases Ctx.expand_eq_flatMap_or ctx with he | he
+  swap
+  · rw [he]
+  rw [he]
+  unfold ctxEqPairs
+  rw [List.flatMap_assoc]
+  congr 1
+  funext c
+  cases c
+  case node s n => rfl
+  all_goals simp [Constraint.expandOne, Constraint.ltIdx]
+
+/-- The definitions of a context are its expansion's. -/
+theorem ctxDefs_expand (T : GTheory Sig) (ctx : Ctx Sig) :
+    ctxDefs T ctx.expand = ctxDefs T ctx := by
+  simp only [ctxDefs, ctxEqPairs_expand]
+
+end Tamalean.Core.Refutation.Search

@@ -122,11 +122,8 @@ chain of it adds: a node's record has no formula. -/
 theorem formula_of_mem_readCtx {X : Ctx Sig} {ψ : NNFFormula Sig}
     (h : Constraint.formula ψ ∈ readCtx X) :
     Constraint.formula ψ ∈ X ∨ ∃ i j, ψ = .atom true (.tLt i j) := by
-  rcases Ctx.mem_expand h with h | ⟨s, n, -, h⟩ | ⟨s, k, t, l, -, he⟩
+  rcases Ctx.mem_expand h with h | ⟨s, k, t, l, -, he⟩
   · exact .inl h
-  · simp only [Node.record, List.mem_map] at h
-    obtain ⟨F, -, hF⟩ := h
-    cases hF
   · simp only [Constraint.ltIdx, Constraint.formula.injEq] at he
     exact .inr ⟨s, t, he⟩
 
@@ -134,11 +131,8 @@ theorem formula_of_mem_readCtx {X : Ctx Sig} {ψ : NNFFormula Sig}
 none, its side conditions standing next to it. -/
 theorem termCondition_of_mem_readCtx {X : Ctx Sig} {c : GTermCondition Sig.toGTermSignature}
     (h : Constraint.termCondition c ∈ readCtx X) : Constraint.termCondition c ∈ X := by
-  rcases Ctx.mem_expand h with h | ⟨s, n, -, h⟩ | ⟨s, k, t, l, -, he⟩
+  rcases Ctx.mem_expand h with h | ⟨s, k, t, l, -, he⟩
   · exact h
-  · simp only [Node.record, List.mem_map] at h
-    obtain ⟨F, -, hF⟩ := h
-    cases hF
   · cases he
 
 /-- **A slot of a constraint of a context's expansion is a slot of the context.** -/
@@ -375,10 +369,10 @@ theorem SolvedBuilt.evalT_equation (h : SolvedBuilt registry X cert)
   have hsh := h.shape _ hX
   simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace,
     TraceFormula.passes, Bool.and_eq_true] at hsh
-  have hv : a.eval (valuation registry (readCtx X)) = b.eval (valuation registry (readCtx X)) :=
-    eval_eq_of_equated (read := readCtx X) h.structural h.shape.expand hsh.1 hsh.2 heq
+  have hv : a.eval (valuation registry X) = b.eval (valuation registry X) :=
+    eval_eq_of_equated (X := X) h.structural h.shape.expand hsh.1 hsh.2 heq
   have htv : ∀ m ∈ a.metas ++ b.metas, (laidRealization registry X cert).tv m =
-      valuation registry (readCtx X) m := fun m hm =>
+      valuation registry X m := fun m hm =>
     laidRealization_tv (List.mem_flatMap.mpr ⟨_, hX, by
       simpa [Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
         TraceFormula.termMetas] using hm⟩)
@@ -942,6 +936,38 @@ theorem patWithin_of_constraintArgs (registry : GRuleRegistry Sig) {ctx : Ctx Si
   exact ⟨le_foldl_max (fun p => p.freshCeil) _ 0 hmem,
     fun c hcm => List.mem_flatMap.mpr ⟨p, hmem, hcm⟩⟩
 
+/-- **A pattern of a rule of the registry is within the construction's base and the names
+used.** -/
+theorem patWithin_of_ruleArgs (registry : GRuleRegistry Sig) {ctx : Ctx Sig}
+    {lr : GLawfulProtocolRule Sig} (hr : lr ∈ registry.rules) {p : Sig.GTermPattern}
+    (hp : p ∈ ruleArgs lr) : PatWithin (openBase registry ctx) (usedNames registry ctx) p := by
+  have hmem : p ∈ ctx.flatMap constraintArgs ++ registry.rules.flatMap ruleArgs :=
+    List.mem_append_right _ (List.mem_flatMap.mpr ⟨lr, hr, hp⟩)
+  exact ⟨le_foldl_max (fun p => p.freshCeil) _ 0 hmem,
+    fun c hcm => List.mem_flatMap.mpr ⟨p, hmem, hcm⟩⟩
+
+/-- **A substitution keeps a pattern within `B` and `U` where what it substitutes for the
+pattern's variables is.** -/
+theorem patWithin_subst_of {B : Nat} {U : List String} {σ : TermMetaId → Sig.GTermPattern}
+    (p : Sig.GTermPattern) (hp : PatWithin B U p) (hσ : ∀ m ∈ p.metas, PatWithin B U (σ m)) :
+    PatWithin B U (p.subst σ) := by
+  have he : p.subst σ = p.subst fun m => if m ∈ p.metas then σ m else .metaVar m :=
+    GTermPattern.subst_congr p fun m hm => by simp [hm]
+  rw [he]
+  refine patWithin_subst (fun m => ?_) p hp
+  split
+  · exact hσ m ‹_›
+  · exact ⟨Nat.zero_le _, by simp [patConsts]⟩
+
+/-- **A pattern of the expansion of a leaf is within the leaf's names**: a constraint of the
+expansion is one of the leaf, or an ordering, which has no pattern. -/
+theorem patWithin_of_mem_readCtx (registry : GRuleRegistry Sig) {X : Ctx Sig}
+    {c : Constraint Sig} (hc : c ∈ readCtx X) {p : Sig.GTermPattern} (hp : p ∈ constraintArgs c) :
+    PatWithin (openBase registry X) (usedNames registry X) p := by
+  rcases Ctx.mem_expand hc with hc | ⟨s, k, t, l, -, rfl⟩
+  · exact patWithin_of_constraintArgs registry hc hp
+  · simp [Constraint.ltIdx, constraintArgs, formulaArgs] at hp
+
 /-- **Two patterns of a leaf without destructors that the check does not equate have two values**
 under the construction's valuation, where its names are faithful (`OpenNamesFaithful`): their
 encodings differ (`openEq` compares their normal forms), and the
@@ -1029,6 +1055,16 @@ theorem valuation_constructorOnly (hsh : Passes ShapeTest.scope X) (m : TermMeta
     (valuation registry X m).constructorOnly = true := by
   refine GTermPattern.eval_constructorOnly (fun m' => ?_) _
     (hsh.resolveN_constructorOnly registry.theory _ (p := .metaVar m) rfl)
+  rcases openNames_cases registry X m' with ⟨c, hc⟩ | hc <;> rw [hc] <;> rfl
+
+/-- **The construction's valuation of a leaf whose expansion passes the scope's tests applies no
+destructor** (`valuation_constructorOnly`, the leaf's definitions being its expansion's). -/
+theorem valuation_constructorOnly_leaf (hsh : Passes ShapeTest.scope (readCtx X)) (m : TermMetaId) :
+    (valuation registry X m).constructorOnly = true := by
+  have hp := hsh.resolveN_constructorOnly registry.theory
+    ((ctxDefs registry.theory (readCtx X)).length + 1) (p := .metaVar m) rfl
+  rw [ctxDefs_readCtx] at hp
+  refine GTermPattern.eval_constructorOnly (fun m' => ?_) _ hp
   rcases openNames_cases registry X m' with ⟨c, hc⟩ | hc <;> rw [hc] <;> rfl
 
 /-- **Two patterns of a leaf without destructors that the construction's valuation gives one
@@ -1156,7 +1192,7 @@ are faithful (`OpenNamesFaithful`): the check finds its sides not `equated` (its
 equations), so the valuation gives them two values (`eval_ne_of_not_equated`), which a
 structural carrier does not identify. -/
 theorem SolvedBuilt.evalT_disequation (h : SolvedBuilt registry X cert)
-    (hfaith : OpenNamesFaithful registry (readCtx X)) {a b : Sig.GTermPattern}
+    (hfaith : OpenNamesFaithful registry X) {a b : Sig.GTermPattern}
     (hc : Constraint.formula (.atom false (.mEq a b)) ∈ readCtx X) :
     (NNFFormula.atom false (.mEq a b)).evalT registry.theory (traceOfD registry (laidTrace registry X cert))
       (laidRealization registry X cert).tv (laidRealization registry X cert).iv := by
@@ -1180,24 +1216,24 @@ theorem SolvedBuilt.evalT_disequation (h : SolvedBuilt registry X cert)
   simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace,
     TraceFormula.passes, Bool.and_eq_true] at hsh
   have hw : ∀ c ∈ readCtx X, ∀ p ∈ constraintArgs c,
-      PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) p :=
-    fun c hc p hp => patWithin_of_constraintArgs registry hc hp
-  have hv := eval_ne_of_not_equated h.shape.expand hfaith
-    (fun a b hab => ⟨hw _ hab a (by simp [constraintArgs, formulaArgs]),
-      hw _ hab b (by simp [constraintArgs, formulaArgs])⟩)
+      PatWithin (openBase registry X) (usedNames registry X) p :=
+    fun c hc p hp => patWithin_of_mem_readCtx registry hc hp
+  have hv := eval_ne_of_not_equated h.shape hfaith
+    (fun a b hab => ⟨patWithin_of_constraintArgs registry hab (p := a)
+        (by simp [constraintArgs, formulaArgs]),
+      patWithin_of_constraintArgs registry hab (p := b) (by simp [constraintArgs, formulaArgs])⟩)
     (GTermPattern.constructorOnly_of_scope hsh.1) (GTermPattern.constructorOnly_of_scope hsh.2)
     (hw _ hc a (by simp [constraintArgs, formulaArgs]))
-    (hw _ hc b (by simp [constraintArgs, formulaArgs])) hne
+    (hw _ hc b (by simp [constraintArgs, formulaArgs])) (by rw [← ctxDefs_readCtx]; exact hne)
   -- the realization's values are the valuation's, normal forms
   have htv : ∀ m ∈ a.metas ++ b.metas, (laidRealization registry X cert).tv m =
-      valuation registry (readCtx X) m := fun m hm =>
+      valuation registry X m := fun m hm =>
     laidRealization_tv (List.mem_flatMap.mpr ⟨_, hX, by
       simpa [Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
         TraceFormula.termMetas] using hm⟩)
   have ha := GTermPattern.eval_congr a fun m hm => htv m (List.mem_append_left _ hm)
   have hb := GTermPattern.eval_congr b fun m hm => htv m (List.mem_append_right _ hm)
-  have hval := valuation_constructorOnly (registry := registry) (X := readCtx X)
-    h.shape.expand
+  have hval := valuation_constructorOnly (registry := registry) (X := X) h.shape
   simp only [NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq, ha, hb]
   rw [normTerm_eq_of_constructorOnly h.structural _
       (GTermPattern.eval_constructorOnly hval a (GTermPattern.constructorOnly_of_scope hsh.1)),
@@ -1217,14 +1253,14 @@ are faithful (`OpenNamesFaithful`): two actions of one value are equal as open a
 definitions (`actOpenEq_of_evalT_eq`), so the closer `openContra`, which the search tests first,
 would close the leaf. -/
 theorem SolvedBuilt.evalT_ne_of_notAction (h : SolvedBuilt registry X cert)
-    (hfaith : OpenNamesFaithful registry (readCtx X))
+    (hfaith : OpenNamesFaithful registry X)
     (hopen : openContra registry (readCtx X) = false)
     {A : GActionPattern Sig} {u : TimeMetaId}
     (hX : Constraint.formula (.atom false (.action A u)) ∈ X)
     {B : GActionPattern Sig} {t' : TimeMetaId} (hB : Constraint.observed B t' ∈ X)
     (hrep : classRep (slotClasses X) t'.val = classRep (slotClasses X) u.val) :
-    B.evalT registry.theory (valuation registry (readCtx X)) ≠
-      A.evalT registry.theory (valuation registry (readCtx X)) := by
+    B.evalT registry.theory (valuation registry X) ≠
+      A.evalT registry.theory (valuation registry X) := by
   intro hBA
   have hc : Constraint.formula (.atom false (.action A u)) ∈ readCtx X :=
     Ctx.mem_expand_of_mem hX rfl
@@ -1235,13 +1271,16 @@ theorem SolvedBuilt.evalT_ne_of_notAction (h : SolvedBuilt registry X cert)
   simp only [Constraint.observed, Constraint.constructorOnly, NNFFormula.constructorOnly,
     FormulaAtom.toTrace, TraceFormula.constructorOnly] at hBnd hAnd
   have hw : ∀ c ∈ readCtx X, ∀ p ∈ constraintArgs c,
-      PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) p :=
-    fun c hc p hp => patWithin_of_constraintArgs registry hc hp
-  have hact := actOpenEq_of_evalT_eq h.structural h.shape.expand hfaith
-    (fun a b hab => ⟨hw _ hab a (by simp [constraintArgs, formulaArgs]),
-      hw _ hab b (by simp [constraintArgs, formulaArgs])⟩) hBnd hAnd
+      PatWithin (openBase registry X) (usedNames registry X) p :=
+    fun c hc p hp => patWithin_of_mem_readCtx registry hc hp
+  have hact := actOpenEq_of_evalT_eq h.structural h.shape hfaith
+    (fun a b hab => ⟨patWithin_of_constraintArgs registry hab (p := a)
+        (by simp [constraintArgs, formulaArgs]),
+      patWithin_of_constraintArgs registry hab (p := b) (by simp [constraintArgs, formulaArgs])⟩)
+    hBnd hAnd
     (fun p hp => hw _ hBr p (by simpa [Constraint.observed, constraintArgs, formulaArgs] using hp))
     (fun p hp => hw _ hc p (by simpa [constraintArgs, formulaArgs] using hp)) hBA
+  rw [← ctxDefs_readCtx] at hact
   have hob : (B, t') ∈ obsActions (readCtx X) := List.mem_filterMap.mpr ⟨_, hBr, rfl⟩
   have hng : (A, u) ∈ negActions (readCtx X) := List.mem_filterMap.mpr ⟨_, hc, rfl⟩
   have hsame : sameSlot (readCtx X) t' u = true := by
@@ -1263,7 +1302,7 @@ action of it with the negated action's value would be equal to the negated actio
 action (`actOpenEq_of_evalT_eq`), so the closer `openContra`, which the search tests first, would
 close the leaf. -/
 theorem SolvedBuilt.evalT_notAction (h : SolvedBuilt registry X cert)
-    (hfaith : OpenNamesFaithful registry (readCtx X))
+    (hfaith : OpenNamesFaithful registry X)
     (hu : ActionsUnified X) (hopen : openContra registry (readCtx X) = false)
     {A : GActionPattern Sig} {u : TimeMetaId}
     (hc : Constraint.formula (.atom false (.action A u)) ∈ readCtx X)
@@ -1301,9 +1340,9 @@ theorem SolvedBuilt.evalT_notAction (h : SolvedBuilt registry X cert)
   -- the action of the step is the node's, which the leaf observes at the node's slot
   have hPm : ∀ x ∈ P.metas, x ∈ m.rule.rule.params := Checker.Node.mem_params_of_action hP
   have hev : P.evalT registry.theory st.valuation =
-      (P.subst m.σ).evalT registry.theory (valuation registry (readCtx X)) := by
+      (P.subst m.σ).evalT registry.theory (valuation registry X) := by
     rw [GActionPattern.evalT_congr_normal registry.theory P (ρ₁ := st.valuation)
-      (ρ₂ := fun x => (m.σ x).eval (valuation registry (readCtx X))) (fun x hx => by
+      (ρ₂ := fun x => (m.σ x).eval (valuation registry X)) (fun x hx => by
         have := hagree x (hPm x hx)
         rw [inst_of_paramPatterns (hPm x hx)] at this
         exact this.symm)]
@@ -1312,18 +1351,18 @@ theorem SolvedBuilt.evalT_notAction (h : SolvedBuilt registry X cert)
   obtain ⟨B, hB, hAB⟩ := actionsObserved_of_actionsUnified (cert := cert.withNodes X)
     h.structural h.shape h.noEquationFailure hu t' m hm _
     (List.mem_map.mpr ⟨P, hP, rfl⟩)
-  have hPB : (P.subst m.σ).eval (valuation registry (readCtx X)) =
-      B.eval (valuation registry (readCtx X)) := by
-    rw [act_eval_valuation, act_eval_valuation]
+  have hPB : (P.subst m.σ).eval (valuation registry X) =
+      B.eval (valuation registry X) := by
+    rw [act_eval_valuation, act_eval_valuation, ← ctxDefs_readCtx]
     exact hAB _
   have hAv : A.evalT registry.theory (laidRealization registry X cert).tv =
-      A.evalT registry.theory (valuation registry (readCtx X)) :=
+      A.evalT registry.theory (valuation registry X) :=
     GActionPattern.evalT_congr registry.theory A fun m hm => laidRealization_tv
       (List.mem_flatMap.mpr ⟨_, hX, by
         simpa [Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace,
           FormulaAtom.toTrace, TraceFormula.termMetas] using hm⟩)
-  have hBA : B.evalT registry.theory (valuation registry (readCtx X)) =
-      A.evalT registry.theory (valuation registry (readCtx X)) := by
+  have hBA : B.evalT registry.theory (valuation registry X) =
+      A.evalT registry.theory (valuation registry X) := by
     rw [← hAv, ← hPA, hev]
     unfold GActionPattern.evalT
     rw [hPB]
@@ -1365,7 +1404,7 @@ or a `K` logs nothing else (`GRuleRegistry.attackerActionsAloneB`).
   name's `Fresh` alone: the negated action's value is another action, or the `Fresh` of a name
   below it. -/
 theorem SolvedBuilt.evalT_notAction_stepless (h : SolvedBuilt registry X cert)
-    (hfaith : OpenNamesFaithful registry (readCtx X))
+    (hfaith : OpenNamesFaithful registry X)
     (halone : registry.attackerActionsAloneB = true)
     (hopen : openContra registry (readCtx X) = false)
     {A : GActionPattern Sig} {u : TimeMetaId}
@@ -1386,7 +1425,7 @@ theorem SolvedBuilt.evalT_notAction_stepless (h : SolvedBuilt registry X cert)
   have htv : ∀ (P : GActionPattern Sig) (c : Constraint Sig), c ∈ X →
       (∀ m ∈ P.metas, m ∈ c.termMetas) →
       P.evalT registry.theory (laidRealization registry X cert).tv =
-        P.evalT registry.theory (valuation registry (readCtx X)) :=
+        P.evalT registry.theory (valuation registry X) :=
     fun P c hcX hm => GActionPattern.evalT_congr registry.theory P fun m hm' =>
       laidRealization_tv (List.mem_flatMap.mpr ⟨c, hcX, hm m hm'⟩)
   cases hlg : loggedAt (leafView registry X cert) (readCtx X) u with
@@ -1502,14 +1541,14 @@ theorem SolvedBuilt.evalT_notAction_stepless (h : SolvedBuilt registry X cert)
       | Fresh p =>
           rw [htv _ _ hX (fun m hm => by simpa [Constraint.termMetas, NNFFormula.termMetas,
               NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.termMetas] using hm)] at hAl
-          have hval : registry.theory.normTerm (p.eval (valuation registry (readCtx X))) =
+          have hval : registry.theory.normTerm (p.eval (valuation registry X)) =
               .fresh (dummyBase registry X + classRep (slotClasses (readCtx X)) u.val) := by
             simpa [GActionPattern.evalT, GTheory.normAction_eq, GActionPattern.eval,
               GAction.mapTerms] using hAl
-          have hle : (registry.theory.normTerm (p.eval (valuation registry (readCtx X)))).freshCeil
+          have hle : (registry.theory.normTerm (p.eval (valuation registry X))).freshCeil
               ≤ dummyBase registry X :=
             le_foldl_max (fun p : Sig.GTermPattern =>
-              (registry.theory.normTerm (p.eval (valuation registry (readCtx X)))).freshCeil)
+              (registry.theory.normTerm (p.eval (valuation registry X))).freshCeil)
               (X.flatMap constraintArgs) 0
               (List.mem_flatMap.mpr ⟨_, hX, by simp [constraintArgs, formulaArgs, actionArgs]⟩)
           rw [hval] at hle
@@ -1616,7 +1655,7 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry X cert)
         before (readCtx X) j i = true ∨ before (readCtx X) i j = true)
     (hclash : orderClash (readCtx X) = false)
     (hopen : openContra registry (readCtx X) = false) (hu : ActionsUnified X)
-    (hnames : registry.unprimedNamesB = true) (hnx : (readCtx X).unprimedNamesB = true)
+    (hnames : registry.unprimedNamesB = true) (hnx : X.unprimedNamesB = true)
     (halone : registry.attackerActionsAloneB = true)
     (hlem : ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx X →
       ψ.evalT registry.theory (traceOfD registry (laidTrace registry X cert))

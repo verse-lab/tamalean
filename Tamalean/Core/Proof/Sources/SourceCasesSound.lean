@@ -257,7 +257,7 @@ theorem SourceEntry.covers (registry : GRuleRegistry Sig) [E : RegistryEvidence 
   obtain rfl := Option.some.inj happ
   simp only [SourceEntry.appliesAt, Bool.and_eq_true] at happlies
   obtain ⟨⟨⟨hgoalAt, hbelow⟩, hsafe⟩, _⟩ := happlies
-  have hexp := Ctx.expand_holds hv.1 henv
+  have hexp := Ctx.expand_holds henv
   obtain ⟨hknown, hgoal⟩ := goal_holds_at_use_of_found
     (fun c => c.foundIn ctx.expand)
     (fun _ h => Constraint.foundIn_holds hexp h) hgoalAt
@@ -320,19 +320,16 @@ theorem tableCasesAt?_covers (registry : GRuleRegistry Sig) [RegistryEvidence re
 
 /-! ## A table entry as a graph source -/
 
-/-- **No constraint of an expansion is a node**: a node is read as its loose record, an edge or a
-chain as itself and its ordering, every other constraint as itself; a context without a node is
-its own expansion. -/
+/-- **No constraint of an expansion is a node**: a node is dropped, an edge or a chain read as
+itself and its ordering, every other constraint as itself; a context without a node is its own
+expansion. -/
 theorem Ctx.isNode_eq_false_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig}
     (hc : c ∈ ctx.expand) : c.isNode = false := by
   unfold Ctx.expand at hc
   split at hc
   · obtain ⟨d, -, hd⟩ := List.mem_flatMap.mp hc
     cases d with
-    | node s n =>
-        simp only [Constraint.expandOne, Node.record, List.mem_map] at hd
-        obtain ⟨F, -, rfl⟩ := hd
-        rfl
+    | node s n => simp [Constraint.expandOne] at hd
     | edge s k t l =>
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
@@ -340,7 +337,7 @@ theorem Ctx.isNode_eq_false_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig}
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
     | formula _ | termCondition _
-    | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
+    | irreducible _ | irreducibleAC _ =>
         rw [List.mem_singleton.mp hd]; rfl
   · rename_i hn
     cases hcn : c.isNode
@@ -351,14 +348,14 @@ theorem Ctx.isNode_eq_false_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig}
 the context, and what is found in the context's expansion, which holds too (`Ctx.expand_holds`,
 `Constraint.foundIn_holds`). -/
 theorem Constraint.foundInCtx_holds {registry : GRuleRegistry Sig}
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {ctx : Ctx Sig}
+    {dt : GDetailedTrace Sig} {ctx : Ctx Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {c : Constraint Sig}
     (h : c.foundInCtx ctx = true) : c.holds registry dt tv iv π := by
   unfold Constraint.foundInCtx at h
   split at h
   · exact henv c (List.contains_iff_mem.mp h)
-  · exact Constraint.foundIn_holds (Ctx.expand_holds htr henv) h
+  · exact Constraint.foundIn_holds (Ctx.expand_holds henv) h
 
 /-- **A certified entry is a certified graph source** (`SourceEntry.toGraphSource`), with its goal
 as an action goal or as the premise goal of the node it starts with: its certificate as a graph
@@ -384,7 +381,7 @@ theorem SourceEntry.graphExtendsOn (registry : GRuleRegistry Sig) [E : RegistryE
   obtain ⟨⟨hgoalAt, hbelow⟩, hsafe⟩ := happ
   obtain ⟨hknown, hgoal⟩ := goal_holds_at_use_of_found
     (fun c => c.foundInCtx ctx)
-    (fun _ h => Constraint.foundInCtx_holds hv.1 henv h) hgoalAt
+    (fun _ h => Constraint.foundInCtx_holds henv h) hgoalAt
   exact SourceEntry.covers_of_goal registry R he hv hn hπ hnext henv hknown hgoal
     hbelow hsafe
 

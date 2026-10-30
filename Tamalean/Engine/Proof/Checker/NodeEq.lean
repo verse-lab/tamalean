@@ -17,8 +17,8 @@ and compares every node at `s` with every node at `t` (every two nodes at `s`, w
   parameter where the two differ (`Node.paramEquations`).
 
 It is complete: a node names its parameters, so there is nothing to match; the facts of the two
-steps' loose records would be one only where the rule has a single pattern either can be an
-instance of.  It is sound on every trace (`nodeEq_sound`, in `NodeEqSound.lean`).
+steps would be one only where the rule has a single pattern either can be an instance of.  It is
+sound on every trace (`nodeEq_sound`, in `NodeEqSound.lean`).
 -/
 
 namespace Tamalean.Core.Refutation.Checker
