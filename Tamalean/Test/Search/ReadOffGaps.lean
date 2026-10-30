@@ -6,10 +6,10 @@ import Tamalean.Core.Search.Completeness
 # Leaves whose trace read off the graph is no trace
 
 The solved check's last condition decides that the trace read off a leaf's graph
-(`SolvedForm.laidTrace`) replays (`SolvedForm.traceFailure`); the gap `TraceMoves.blocked` asks
-that a leaf the search reaches and leaves open, which passes the check's other conditions but not
-that one, has a move.  This file has three leaves that pass the other conditions and whose trace
-does not replay, at which the search has no move:
+(`SolvedForm.laidTrace`) replays (`SolvedForm.traceFailure`); on a model and a seed of the scope
+it does, at a leaf that passes the check's other conditions
+(`OpenReachable.nonRedundantB_eq_false`).  This file has three leaves that pass the other
+conditions and whose trace does not replay, at which the search has no move:
 
 * **`KU` premises not logged** (`NoKuLog`): the model `P: [ In(x) ] --[ A(x) ]-> [ ]`, its
   registry with one more attacker rule, `badku: [] --[]-> [KU('z')]`, which concludes a `KU` it
@@ -35,7 +35,8 @@ The first two are outside the scope of the completeness statements, which asks f
 intruder: rules that derive every name (`pub`, `gen_fresh`), each logging and concluding the `KU`
 it derives, which Tamarin's are, and with which it always logs a node's `KU` premises before the
 node.  Each passes every other check of the model's part of the scope, so they are the reason for
-the two checks: with the model's own criteria `blocked` fails on them.  The third is outside it
+the two checks: with the model's own criteria the search has no move at a leaf that fails only the
+check's last condition.  The third is outside it
 (no criteria), where the general form of the attack
 (`SearchReachable.attack_of_solved_anyCriteria`) needs the decided condition.
 -/

@@ -1953,7 +1953,7 @@ Limitations:
   the definition on which a solved-form theorem (a solved leaf has a valid
   non-redundant trace that realizes it, and gives an attack) and progress (a
   leaf that is neither solved nor closed has a move the search takes) are
-  stated, each with the gaps that remain as hypotheses (§6.1). Of the first,
+  stated, for the scope of §6.1, where no gap remains. Of the first,
   the last step is proved. The construction records, with its trace, how the trace realizes
   the leaf (`SolvedForm.buildRealized`, a `Witness.Realization`: the value of
   each metavariable of the context, and the time point of each of its slots,
@@ -2407,8 +2407,9 @@ Limitations:
   `witness` names the quantifier it does not decide. Sources lemmas and
   invariant proofs (`dh.spthy`'s `types`, LAK06's `noninjectiveagreementTAG`) are
   proved by hand;
-- there is no completeness theorem without hypotheses: the two statements of
-  §6.1 take every known gap as one;
+- the completeness statements of §6.1 hold for their scope only (a structural
+  carrier, Tamarin's intruder, the built-in criteria, a guarded lemma), and rest
+  on the kernel's acceptance of the plan's leaves by `omega` and `grind`;
 - plans refer to exact syntactic formulas and patterns, so changes in reflection
   order, binder numbering, or normalization can require plan updates;
 - source branch ordering follows registry/source-list ordering and therefore
@@ -2447,8 +2448,7 @@ leaf at least, and at each it has a move that costs fuel, or the leaf gives
 an attack. No bound of the search withholds a move (§3.2): past each bound,
 the search defers the move to a later tier (`deferredMoves`,
 `backstopMoves`), and it explores every case of a step, past the leaf budget
-with no fuel (`goGreedyCases_length`). So each gap below is a leaf at which
-the search has no move at all. The search is a total function, structural on its fuel and on its
+with no fuel (`goGreedyCases_length`). The search is a total function, structural on its fuel and on its
 run of steps that cost none (at most `freeRunBound` in a row), and the leaves
 it fails with are leaves of `SearchReachable` (`synthPlanE_leaves`, in
 `Tamalean/Core/Search/Driver.lean`, proved); with more fuel it gives the
@@ -2494,12 +2494,12 @@ of the scope as checks the kernel decides on the lemma (`LemmaScope`). The seede
 lemmas, which the solved check exempts, hold on the built trace where the
 reused lemmas hold on every valid trace (`LemmasHold`, `LemmasHold.of_reused`:
 the certificates `certify` takes; trivially where none is reused), a
-precondition of the statements, not a gap. Each statement is proved
-from hypotheses, one for each gap, every one a field marked
-`TODO (completeness gap)` with the smallest model where it fails today and
-what would discharge it. A gap is closed by proving its field and removing
-it, and its row below; `Tamalean/Test/Search/Completeness.lean` pins the
-count of each structure.
+precondition of the statements, not a gap. No gap is left for the scope: the
+statements take no hypothesis on the moves, the construction or the trace read
+off a leaf (below). A gap found later would be a hypothesis of the statements, a
+field marked `TODO (completeness gap)` with the smallest model where it fails
+and what would discharge it, listed here; `Tamalean/Test/Search/Completeness.lean`
+pins that none is marked.
 
 **The scope** (`Scope`), decided per model and per seed: a model, a seed, and
 the criteria. The model and the seed are the scope over any criteria
@@ -2537,7 +2537,14 @@ search logs every `KU` premise of a node before the node, as Tamarin does
 (without `pub`, or with an attacker rule `[] --[]-> [KU('z')]` that concludes a
 `KU` it does not log, the search leaves a leaf whose trace is no trace without a
 move, `Tamalean/Test/Search/ReadOffGaps.lean`; every registry the frontend builds
-has Tamarin's intruder, `Test/Checker/RegistryEvidence.lean`), symbol
+has Tamarin's intruder, `Test/Checker/RegistryEvidence.lean`), only `irecv` and
+the deconstruction rules concluding `KD` (`kdFromOutputsB`), so that the search
+solves a `KD` premise by a chain from a received output and records the `KD`
+every step concludes, which the merges and the ordering moves read (a registry
+with another rule that concludes a `KD`, such as `[KU x] --> [KD x]` in
+`Test/Checker/Chains.lean`, is outside: there `solvePremise` adds the step that
+concludes a `KD` premise with an edge and no record; every model the frontend
+reads passes, its intruder being Tamarin's), symbol
 tables, harvested from the rules, with every
 fact and action symbol of the signature, so that a plan and a context reach
 the tactic (`TablesComplete`; the frontend's models have them, their enums
@@ -2551,7 +2558,7 @@ attacker's rules logs one action), and a source
 table of checked plans: each entry's
 leaves are the plan checker's on its plan from its goal, with no sources and
 criteria data without a table, under evidence that every rule concluding a `KU`
-logs it (the first part of the certificate `source_table` emits, with the
+logs it and that only `irecv` and the deconstruction rules conclude `KD` (the first part of the certificate `source_table` emits, with the
 model's evidence), its goal is as a seed is (no constraint but formulas, no
 destructor, its universals decided, no public name with a prime, every application
 at its arity; every binder of its formulas occurs in its body), its plan's data
@@ -2641,7 +2648,7 @@ solved check rests on: the check does not test what it gives. It is the central
 list of the invariants the search maintains: one structure with one documented
 field per invariant (`Invariant`, `Core/Search/Invariants.lean`), filled in one
 place (`Reached.invariant`), whose readers take its fields. The table below has
-one row per field, and `Test/Search/Completeness.lean` pins their number, 19,
+one row per field, and `Test/Search/Completeness.lean` pins their number, 20,
 so that the list and the structure cannot drift apart. Every field is proved by
 induction over `Reached`, from the scope. All but three rest on a framework: every
 case of every reduction is described once as pieces in front of its context,
@@ -2651,7 +2658,7 @@ obligation per kind of piece that writes a kind of constraint it constrains
 (its category), and every other piece keeps it for free
 (`Core/Search/Invariant/Pieces.lean`); the substitution of a definition and the
 rewriting of a term, which rewrite the whole context, have one obligation each,
-free for an invariant that reads only the context's graph. These sixteen run as
+free for an invariant that reads only the context's graph. These seventeen run as
 one conjunction, in one run of the generic theorem (`Reached.invariantOn`): the
 shape tests first, since a rewriting keeps the values of edges and actions, and
 what the invariants of formulas read, only in a context that passes them. Two
@@ -2680,6 +2687,7 @@ into the using context.
 | `chainsAtKD` | every chain runs between positions of its nodes that carry `KD` | chains | a chain, a case of the table | |
 | `followed` | every node whose rule logs no action has an edge or a chain from its slot: the checker adds such a step for a premise, with the edge into it, or as the start of a chain | nodes | a step and a recorded step (which say what their case adds with them), a `coerce` (it logs an action), a case of the table | |
 | `startsRecorded` | the step every chain starts at has its conclusion there recorded next to its node, as a fact every solution of the equations makes one with the conclusion, which the merges and the ordering moves read | chains | a chain (which records its start's conclusions in its case), a case of the table; both rewrites | the shape tests, for a rewriting |
+| `kdRecorded` | every conclusion `KD` of a node is recorded next to it (`conclusionAt`), as a fact every solution of the equations makes one with it, which the merges and the ordering moves read, so that the trace read off a leaf derives each `KD` once and concludes no `KD` after the `KU` of its term | nodes | a step (of no rule that concludes a `KD`: a goal's step is none where the evidence's chain solves a `KD` premise), a recorded step (`stepRecord`), a `coerce`, a case of the table; both rewrites | the evidence that only `irecv` and the deconstruction rules conclude `KD`, the search's on a model of the scope (`ModelScope.kdFromOutputs`) and a source table's (`TableScope.checked`); the shape tests, for a rewriting |
 | `guardedUniversals` | every universal is guarded by actions other than `KU` and `Fresh`, or states that no step lies between two slots | formulas | a part, an opened existential, an instance, a case of the table; both rewrites | the seed (`SeedScope.guarded`); the shape tests, for a rewriting |
 | `decidedFormulas` | every formula is one the witness evaluator decides, or states that no step lies between two slots | formulas | the same | the seed and the table's goals (`SeedScope.guardedExistentials`, `SeedScope.decidedUniversals`, `TableScope.decided`); the shape tests, for a rewriting |
 | `noAdjacency` | no formula says that no step lies between two slots (`∀#k. ¬(#a < #k) ∨ ¬(#k < #b)`, `adjEdges`), so that the trace read off a leaf keeps every such statement of the leaf, whatever its order | formulas | none of its own: the run proves the formulas decided without such statements, which gives this field with `decidedFormulas` | what `decidedFormulas` rests on: the witness evaluator decides no such statement, so the seed and the table's goals have none |
@@ -2742,7 +2750,10 @@ its class's position (`SolvedForm.laidRealization_iv`, `BuiltFromSolved.timed`).
 That the trace replays, generates each fresh name once, meets the criteria and
 leaves no step between two slots the leaf says are adjacent is the solved
 check's last condition (`SolvedForm.traceFailure`), decided on the trace; a leaf
-that fails it is a case of `blocked` below.  The last of these holds on every
+that fails only it is none of the scope: the trace read off it replays,
+generates each fresh name once, and meets the criteria
+(`OpenReachable.nonRedundantB_eq_false`, `OpenReachable.nonRedundantB_of_trace`,
+below).  The last of these holds on every
 leaf of the scope, which says of no two slots that no step lies between them
 (`Invariant.noAdjacency`), so the realization reads only the first three. The trace realizes the leaf's nodes,
 premises, conclusions, observed actions, sort conditions, and facts in a state
@@ -2839,9 +2850,8 @@ reads as a chain waiting at a variable is a `KD` of a message variable, which
 no open leaf of the scope fails the check with once the moves that record where
 the variable comes from are done (below).
 
-An open leaf that fails the solved check, by the group of its failure
-(`TraceMoves`; the failures on equations and sorts, on the constraint graph, on
-the goals and on the normal forms of the criteria have no gap left): a move answers it, a closer of the search
+An open leaf that fails the solved check, by the group of its failure (no group
+has a gap left): a move answers it, a closer of the search
 closes it, or no open leaf fails so ("never"). A reducible instance of a normal-form condition
 is proved never to occur in the scope (`leafFailure_ne_reducible`: no
 normal-form condition without a table of variants and a group, `Invariant.noNormalForm`), and
@@ -3012,16 +3022,47 @@ fact in a state (`Invariant.noFactInState`), so that every fact in a state is a
 premise of a node, which the move solves at its position
 (`acceptedMoves_ne_nil_of_unexplained`, `…_of_unexplainedKD`, in
 `Tamalean/Core/Search/ProgressMoves.lean`).
-The row below says what is left. No model in the scope is known where it
-fails; it fails on two models outside it, which the scope's intruder excludes
-(`Tamalean/Test/Search/ReadOffGaps.lean`).
+No gap is left on the moves. At a leaf that fails only the check's last
+condition, the trace read off the leaf (`SolvedForm.laidTrace`, which cannot
+fail) replays, generates each fresh name once and keeps the leaf's adjacencies
+(`OpenReachable.nonRedundantB_eq_false`): the laid steps are of rules of the
+registry (`SolvedPre.rules_of`, in `Tamalean/Core/Search/LaidRules.lean`); every
+premise with an edge has its edge's source, every `KD` premise of a node has an
+edge (`SolvedLaid.kdSupplied`, in `LaidKD.lean`), a `KU` premise of a node a step
+of the class of the `KU` that exploitation put before it, a class without a node
+the `fr` in front or the steps that log its arguments (`SolvedLaid.steplessSupplied`),
+and every linear conclusion one consumer; it generates each fresh name once
+(`SolvedLaid.freshUnique`, in `LaidFresh.lean`); and the leaf has no adjacency
+(`Invariant.noAdjacency`). And it meets the built-in criteria
+(`OpenReachable.nonRedundantB_of_trace`, from `SolvedLaid.nonRedundantB_of`, in
+`LaidCriteria.lean`): two steps of one value are two patterns of the leaf that are
+one after the definitions, through the construction's faithful names. A `KU` a
+step concludes is observed at a slot of its class, and a `KD` recorded at one
+(`Invariant.kdRecorded`), so the merges put two such steps in one class (both
+merges), and the orderings put a `KD` before every `KU` of its term (the first
+half of deconstruction before construction); a `KD` a step concludes is a node's,
+which logs nothing, so an edge leaves it (`Invariant.followed`) into a `KD`
+premise the leaf records in a state, and a `coerce` of a transparent application
+and a `KD` of a term without a fresh name are closed by their forbidden patterns
+(pairing, fresh names); and a step after a `KD` that concludes the `KU` of its
+term is a `coerce`, or the term is transparent, since for an application the
+orderings are done, and a name's `KD` is passed on to a `coerce` in the class of
+the `KU` (`SolvedLaid.forward`). So no leaf fails only the trace check. Two
+models outside the scope, which asks for Tamarin's intruder, have leaves whose
+trace does not replay and no move (`Tamalean/Test/Search/ReadOffGaps.lean`): a
+registry with an attacker rule that concludes a `KU` it does not log fails
+`kuLoggedB` (`ModelScope.kuLogged`), so the search, whose evidence is the checks,
+logs no `KU` premise before its node, and the trace read off a leaf has no step
+that derives the `KU` of a public name a sending step takes, although the attack
+exists; and a registry without `pub` (`ModelScope.nameRules`) has the `KU` of a
+public name called trivial, which no rule derives, at a leaf no trace realizes.
+Before, a construction assembled the trace message by message and backtracked
+over the orders of the classes, up to 970 000 attempts on one leaf of the
+corpus; the last gap, `blocked`, asked that the trace read off a leaf meet the
+criteria.
 
-| Hypothesis | The gap |
-|---|---|
-| `blocked` | that the trace read off a leaf whose constraints pass the check meets the criteria, or a move at the leaf (`Witness.nonRedundantB`, the criteria's part of the check's last condition, `SolvedForm.traceFailure`). The construction reads the trace off the graph and cannot fail (`SolvedForm.laidTrace`), and the check decides the trace. The rest of the check's last condition is proved at a leaf of the scope that fails only it (`OpenReachable.nonRedundantB_eq_false`): the laid steps are of rules of the registry (`SolvedPre.rules_of`, in `Tamalean/Core/Search/LaidRules.lean`: a class without a node logs a `KU` that no node's step generates, which the attacker's derivation of the term logs); the trace replays (`SolvedLaid.replays_of`, in `LaidReplay.lean`): every premise with an edge has its edge's source, every `KD` premise of a node has an edge (`SolvedLaid.kdSupplied`, in `LaidKD.lean`), a `KU` premise of a node a step of the class of the `KU` that exploitation put before it (`Invariant.kuPremisesLogged`), a class without a node the `fr` in front or the steps that log its arguments, which the criteria's split logs before it (`SolvedLaid.steplessSupplied`, in `SteplessSupplied.lean`), and every linear conclusion one consumer, by edge uniqueness; it generates each fresh name once (`SolvedLaid.freshUnique`, in `LaidFresh.lean`); and the leaf has no statement that no step lies between two slots (`Invariant.noAdjacency`). What is left is that the leaf's merges and orderings, with the construction's faithful names, give the criteria. It fails on two models outside the scope, which asks for Tamarin's intruder (`Tamalean/Test/Search/ReadOffGaps.lean`): a registry with an attacker rule that concludes a `KU` it does not log fails `kuLoggedB` (`ModelScope.kuLogged`), so the search, whose evidence is the checks, logs no `KU` premise before its node, and the trace read off a leaf has no step that derives the `KU` of a public name a sending step takes, although the attack exists; and a registry without `pub` (`ModelScope.nameRules`) has the `KU` of a public name called trivial, which no rule derives, at a leaf no trace realizes. Before, a construction assembled the trace message by message and backtracked over the orders of the classes, up to 970 000 attempts on one leaf of the corpus, and the field asked that some order give every class a time point |
-
-The never-stuck statement takes none more, nor does the statement on what
-`certify` gets.
+The never-stuck statement takes no hypothesis on the moves either, nor does the
+statement on what `certify` gets.
 
 Outside the statements, and assumed of `certify`: that `omega` and `grind`
 close every leaf the plan hands to Lean's context (or its fallback closer

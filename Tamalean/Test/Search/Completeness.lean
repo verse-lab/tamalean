@@ -42,9 +42,8 @@ seed of the scope (`Scope`), each proved from structures of hypotheses, one for 
   class of a step that does not log it, has a move there: the origin of the `KU`, which the
   search's last tier proposes where the criteria merge two loggings of one `KU`, and whose cases
   close;
-* how many gaps each structure has, and that every one is marked: its docstring starts with
-  `TODO (completeness gap):`.  `LIMITATIONS.md` lists them (§6.1), with the same counts; a gap
-  that is proved and removed changes the count here;
+* that no gap is left: no hypothesis of the statements is marked as one (its docstring would
+  start with `TODO (completeness gap):`), and `LIMITATIONS.md` (§6.1) lists none;
 * how many invariants the central list has (`Invariant`, one field per invariant the search
   maintains), and that each field is documented.  `LIMITATIONS.md` lists them (§6.1), one row
   each; an invariant added or removed changes the count here.
@@ -828,6 +827,22 @@ info: 'Tamalean.Core.Refutation.Search.OpenReachable.nonRedundantB_eq_false' dep
 #print axioms Tamalean.Core.Refutation.Search.OpenReachable.nonRedundantB_eq_false
 
 /--
+info: 'Tamalean.Core.Refutation.Search.OpenReachable.nonRedundantB_of_trace' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.Search.OpenReachable.nonRedundantB_of_trace
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.nonRedundantB_of' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.nonRedundantB_of
+
+/--
 info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.steplessSupplied' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -1082,13 +1097,14 @@ theorem modelScope : ModelScope registry D where
   frFromFresh := by decide +kernel
   nameRules := by decide +kernel
   kuLogged := by decide +kernel
+  kdFromOutputs := by decide +kernel
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
   argwise := fun f => by cases f <;> decide +kernel
   graphTable := ⟨registry_sourceTable,
     TableScope.of_scopeB rfl rfl (fun e he => (registry_sourceTable.checked e he).checks) rfl
-      (by decide +kernel),
+      rfl (by decide +kernel),
     ⟨rfl, rfl, by decide +kernel⟩⟩
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
@@ -1689,6 +1705,7 @@ theorem knownLateModelScope : ModelScope registry knownD where
   frFromFresh := by decide +kernel
   nameRules := by decide +kernel
   kuLogged := by decide +kernel
+  kdFromOutputs := by decide +kernel
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
@@ -1773,9 +1790,23 @@ lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/
 #guard_msgs in
 #eval markedFields ``EvaluatorGap
 
-/-- info: (1, 1) -/
+/-- The declarations of the statements' namespace whose docstring starts with
+`TODO (completeness gap):`: a hypothesis of a statement that is a gap. -/
+def markedGaps : MetaM (List Name) := do
+  let env ← getEnv
+  let mut out := []
+  for (n, _) in env.constants.toList do
+    if (`Tamalean.Core.Refutation.Search).isPrefixOf n then
+      if ((← findDocString? env n).getD "").startsWith "TODO (completeness gap):" then
+        out := n :: out
+  return out
+
+/-! No gap is left: the statements take no hypothesis on the moves, nor on the trace read off a
+leaf. -/
+
+/-- info: [] -/
 #guard_msgs in
-#eval markedFields ``TraceMoves
+#eval markedGaps
 
 /-! ## The central list of invariants -/
 
@@ -1786,7 +1817,7 @@ def documentedFields (n : Name) : MetaM (Nat × Nat) := do
   let documented ← fields.filterM fun f => return (← findDocString? env (n ++ f)).isSome
   return (fields.size, documented.size)
 
-/-- info: (19, 19) -/
+/-- info: (20, 20) -/
 #guard_msgs in
 #eval documentedFields ``Invariant
 

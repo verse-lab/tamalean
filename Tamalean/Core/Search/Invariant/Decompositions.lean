@@ -514,7 +514,11 @@ theorem actionOriginBranches_decomposition {s : TimeMetaId} {A : GActionPattern 
   · obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp hc
     exact Decomposed.one (.step lr u (max (metaCeil A.metas) next.term) s next.slot) rfl
       ⟨hlr, StepGoal.action hA hn hap hu rfl rfl,
-        fun h => absurd (h ▸ hap : ap ∈ ([] : List (GActionPattern Sig))) List.not_mem_nil⟩
+        fun h => absurd (h ▸ hap : ap ∈ ([] : List (GActionPattern Sig))) List.not_mem_nil,
+        fun hkd => Bool.eq_false_iff.mpr fun hc => by
+          have := (kd_rule_of_kdFromOutputs hkd hlr hc).1
+          rw [this] at hap
+          cases hap⟩
       _ List.mem_cons_self
 
 theorem solveAction_decomposition {s : TimeMetaId} {A : GActionPattern Sig}
@@ -536,7 +540,9 @@ theorem solveAction_decomposition {s : TimeMetaId} {A : GActionPattern Sig}
 /-- **`solvePremise` by the rules**: one case per rule and conclusion of it that can be the
 premise, the step of the rule at a new slot and the edge from that conclusion to the premise. -/
 theorem solvePremiseBranches_decomposition {t : TimeMetaId} {l : Nat} {n : Node Sig}
-    {P : GFactPattern Sig} (hn : (nodesAt ctx t).head? = some n) (hP : n.premise? l = some P) :
+    {P : GFactPattern Sig} (hn : (nodesAt ctx t).head? = some n) (hP : n.premise? l = some P)
+    (hkdP : (‹RegistryEvidence registry›.kdFromOutputs &&
+      (DeconstructionFirst.kdArg? P).isSome) = false) :
     ∀ c ∈ solvePremiseBranches registry next ctx P t l, Decomposed registry table next ctx c := by
   intro c hc
   simp only [solvePremiseBranches, List.mem_flatMap, List.mem_filterMap] at hc
@@ -558,7 +564,17 @@ theorem solvePremiseBranches_decomposition {t : TimeMetaId} {l : Nat} {n : Node 
       · exact List.mem_append_left _ (List.mem_cons_of_mem _ (hbody List.mem_cons_self))
       · intro e he
         exact List.mem_append_left _ (List.mem_cons_of_mem _ (hbody (List.mem_append_right _ he)))
-    · exact ⟨hlr, .premise hn hP hk hu rfl rfl rfl, fun _ => ⟨k, t, l, List.mem_cons_self⟩⟩
+    · refine ⟨hlr, .premise hn hP hk hu rfl rfl rfl, fun _ => ⟨k, t, l, List.mem_cons_self⟩,
+        fun hkd => Bool.eq_false_iff.mpr fun hc => ?_⟩
+      -- the rule concludes one `KD`, so the premise is a `KD`, which the chain solves instead
+      obtain ⟨-, ρ, hρ⟩ := kd_rule_of_kdFromOutputs hkd hlr hc
+      rw [hρ] at hk
+      obtain ⟨rfl, rfl⟩ : k = 0 ∧ fp = .KD ρ := by
+        match k, hk with
+        | 0, h => exact ⟨rfl, (Option.some.inj h).symm⟩
+        | _ + 1, h => simp at h
+      cases P <;> simp [unifyFact] at hu
+      simp [hkd, DeconstructionFirst.kdArg?] at hkdP
 
 theorem solvePremise_decomposition {t : TimeMetaId} {l : Nat}
     (h : checkSolvePremiseReduction registry next ctx t l = some cases) :
@@ -585,8 +601,9 @@ theorem solvePremise_decomposition {t : TimeMetaId} {l : Nat}
           · exact ⟨⟨_, _, List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self),
               .inl rfl, fun F hF => List.mem_append_left _ (List.mem_append_left _
                 (List.mem_cons_of_mem _ (List.mem_map_of_mem hF)))⟩, n, w, hn, hP⟩
-      · cases h
-        exact solvePremiseBranches_decomposition registry hn hP
+      · rename_i hkd
+        cases h
+        exact solvePremiseBranches_decomposition registry hn hP (Bool.eq_false_iff.mpr hkd)
     · cases h
   · cases h
 

@@ -366,7 +366,10 @@ inductive EdgeFrom (registry : GRuleRegistry Sig) (ctx C : Ctx Sig) :
 the source table `table`, as a piece of the case `C`.  Of the three pieces that add the step a
 case is for, it also says what the case adds with it: a step of a rule without actions comes with
 the edge from it (`solvePremise`), a recorded step with the chain from its conclusion, and a chain
-with its start's conclusions recorded (`stepRecord`). -/
+with its start's conclusions recorded (`stepRecord`).  A step a goal adds is of no rule that
+concludes a `KD`, where the evidence says that only `irecv` and the deconstruction rules conclude
+one: `solveAction` adds steps of rules with actions, and `solvePremise` solves a `KD` premise by a
+chain then (`kdPremiseBranch`). -/
 def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (table : List (SourceEntry Sig)) (next : Supply) (ctx C : Ctx Sig) : Piece Sig → Prop
   | .part φ ψ => Constraint.formula φ ∈ ctx ∧ PartOf ψ φ
@@ -386,7 +389,9 @@ def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   | .logged t p j => next.slot ≤ p.val ∧ ∃ w, KULoggedAt registry ctx w j ∧
       ((∃ f as, w = .func f as ∧ t ∈ as) ∨ ∃ u, t ∈ unionPatternParts u w)
   | .step lr u off p base => lr ∈ registry.rules ∧ StepGoal registry next ctx lr u off p base ∧
-      (lr.rule.actions = [] → ∃ k t l, Constraint.edge p k t l ∈ C)
+      (lr.rule.actions = [] → ∃ k t l, Constraint.edge p k t l ∈ C) ∧
+      (‹RegistryEvidence registry›.kdFromOutputs = true →
+        DeconstructionFirst.concludesKD lr.rule = false)
   | .recorded lr u off d base => d = ⟨next.slot⟩ ∧ base = next.slot + 1 ∧ off = next.term ∧
       (lr = AttackerRules.irecv Sig ∧ u = ([], []) ∨
         lr ∈ registry.rules ∧ lr.rule.isDeconstruction = true ∧
@@ -539,6 +544,24 @@ theorem Piece.cats_spec (registry : GRuleRegistry Sig) [RegistryEvidence registr
 pattern, with its side conditions and actions (`nodeBody`) in `X` (`exploitAt`). -/
 def ExploitNode (X : Ctx Sig) (s : TimeMetaId) (n : Node Sig) : Prop :=
   ∃ t, (n = ⟨AttackerRules.isend Sig, [t]⟩ ∨ n = ⟨AttackerRules.fr Sig, [t]⟩) ∧ nodeBody n s ⊆ X
+
+/-- **A rule that concludes a `KD`, where the evidence says that only `irecv` and the
+deconstruction rules conclude one, logs nothing and concludes one `KD`.** -/
+theorem kd_rule_of_kdFromOutputs {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
+    (hkd : E.kdFromOutputs = true) {lr : GLawfulProtocolRule Sig} (hlr : lr ∈ registry.rules)
+    (h : DeconstructionFirst.concludesKD lr.rule = true) :
+    lr.rule.actions = [] ∧ ∃ ρ, lr.rule.conclusions = [.KD ρ] := by
+  rcases E.kdFromOutputs_sound hkd lr hlr h with rfl | hd
+  · exact ⟨rfl, _, rfl⟩
+  · unfold GProtocolRule.isDeconstruction DeconstructionFirst.destruction? at hd
+    split at hd
+    · rename_i hcond
+      split at hd
+      · rename_i ρ c hconc _
+        simp only [Bool.and_eq_true, List.isEmpty_iff] at hcond
+        exact ⟨hcond.1.1, ρ, hconc⟩
+      · simp at hd
+    · simp at hd
 
 /-- **A node of a body with its node's premises exploited** is the body's, or exploits a
 premise. -/
