@@ -1016,8 +1016,8 @@ The structural refutation checker's attacker-deduction chase has these pieces:
 
 - the branches of `solvePremise` and `solveAction` expose the rule identity, the
   substituted side conditions, the actions and the premises of the step they add;
-  `Fr` premises additionally receive a `frPremise` view, so freshness collisions
-  are expressible;
+  the `Fr` premises of a node are the fresh names it takes (`Node.freshTaken`), so
+  freshness collisions are expressible;
 - the conclusion of the step that supplies a premise is unified with the premise
   (§1.2): its parameters that face a part of the premise are bound to it, the
   others are renamed above the context's metavariables, and the equations the
@@ -2002,9 +2002,8 @@ Limitations:
   `Witness.realizesB` decides every constraint of a context on a witness,
   under given valuations, as `Constraint.holds` states it
   (`Tamalean/Engine/Normalized/ConstraintEval.lean`; sound by
-  `Witness.ctxRealized_of_realizesB`): a fact in a state on the state the
-  replay reaches, what a step has on the step, a sort condition on the normal
-  form, and a formula by the witness evaluator (below), so a formula with a
+  `Witness.ctxRealized_of_realizesB`): what a step has on the step, a sort
+  condition on the normal form, and a formula by the witness evaluator (below), so a formula with a
   quantifier that evaluator does not decide is not found to hold. One more
   formula is decided, by what it says: that no step lies between two slots
   (the second is at most one after the first). The time points are the
@@ -2665,7 +2664,7 @@ solved check rests on: the check does not test what it gives. It is the central
 list of the invariants the search maintains: one structure with one documented
 field per invariant (`Invariant`, `Core/Search/Invariants.lean`), filled in one
 place (`Reached.invariant`), whose readers take its fields. The table below has
-one row per field, and `Test/Search/Completeness.lean` pins their number, 19,
+one row per field, and `Test/Search/Completeness.lean` pins their number, 18,
 so that the list and the structure cannot drift apart. Every field is proved by
 induction over `Reached`, from the scope. All but three rest on a framework: every
 case of every reduction is described once as pieces in front of its context,
@@ -2675,13 +2674,12 @@ obligation per kind of piece that writes a kind of constraint it constrains
 (its category), and every other piece keeps it for free
 (`Core/Search/Invariant/Pieces.lean`); the substitution of a definition and the
 rewriting of a term, which rewrite the whole context, have one obligation each,
-free for an invariant that reads only the context's graph. These seventeen run as
+free for an invariant that reads only the context's graph. These sixteen run as
 one conjunction, in one run of the generic theorem (`Reached.invariantOn`): the
 shape tests first, since a rewriting keeps the values of edges and actions, and
 what the invariants of formulas read, only in a context that passes them. One
 invariant of the loose records of a step (`looseTied`) keeps its own proof, one
-lemma per checker: it goes with the loose constraint kinds. Another, that no
-context stores a fact in a state, is on the framework. That no formula says that
+lemma per checker: it goes with the loose constraint kind. That no formula says that
 no step lies between two slots (`noAdjacency`) has no obligations of its own:
 the run proves the formulas decided without such statements (the witness
 evaluator decides none, so neither the seed nor a source table's goal of the
@@ -2709,8 +2707,7 @@ into the using context.
 | `decidedFormulas` | every formula is one the witness evaluator decides, or states that no step lies between two slots | formulas | the same | the seed and the table's goals (`SeedScope.guardedExistentials`, `SeedScope.decidedUniversals`, `TableScope.decided`); the shape tests, for a rewriting |
 | `noAdjacency` | no formula says that no step lies between two slots (`∀#k. ¬(#a < #k) ∨ ¬(#k < #b)`, `adjEdges`), so that the trace read off a leaf keeps every such statement of the leaf, whatever its order | formulas | none of its own: the run proves the formulas decided without such statements, which gives this field with `decidedFormulas` | what `decidedFormulas` rests on: the witness evaluator decides no such statement, so the seed and the table's goals have none |
 | `bindersOccur` | every binder of a formula occurs in its body | formulas | the same | the seed and the table's goals (`SeedScope.bindersOccur`, `TableScope.binders`); the shape tests, for a rewriting |
-| `noFactInState` | no fact is stored in a state (`factInState`), so that every fact in a state the expansion reads is a premise of a node | loose records | a recorded step, a copy, a case of the table; both rewrites | the seed and the table's goals (`SeedScope.formulas`, `TableScope.goal_formulasAndSortsB`) |
-| `looseTied` | every fact recorded loosely next to a node, a premise or a fresh name taken that `splitEq` or `splitAtoms` restates along the equations it adds, and a conclusion that the record of a chain's step puts next to its node, is a fact of a node at its slot that every solution makes one with it | loose records | not on the framework: one lemma per checker | the shape tests |
+| `looseTied` | every conclusion recorded loosely next to a node (`conclusionAt`), as the record of a chain's step puts it next to its node, is a conclusion of a node at its slot that every solution makes one with it | loose records | not on the framework: one lemma per checker | the shape tests |
 
 The shape tests read one leaf, or one application by its symbol and number of
 arguments, at a time, so that one development keeps every such test
@@ -2737,7 +2734,7 @@ rewriting in a context that passes the shape tests, which keeps the
 metavariables of a pattern. #248 stated `takersCover` for the nodes that take a
 fresh name only, since a query could apply `f` to fewer arguments than its
 arity; the name is its. The
-edges, the actions and the premises recorded loosely are stated over the
+edges, the actions and the conclusions recorded loosely are stated over the
 solutions of the
 equations, and not after the context's definitions: those change as the context
 grows, and an edge's two facts need not be equal after them on a context no
@@ -2772,9 +2769,9 @@ generates each fresh name once, and meets the criteria
 below).  The last of these holds on every
 leaf of the scope, which says of no two slots that no step lies between them
 (`Invariant.noAdjacency`), so the realization reads only the first three. The trace realizes the leaf's nodes,
-premises, conclusions, observed actions, sort conditions, and facts in a state
+conclusions, observed actions and sort conditions
 (`BuiltFromSolved.holdsB`, `Tamalean/Core/Search/RealizationSound.lean`): the
-facts the leaf records loosely, next to a node, are the node's
+conclusions the leaf records loosely, next to a node, are the node's
 (`SolvedForm.LooseOfStep`, from `Reached.looseTied`,
 `Tamalean/Core/Search/LooseOfStep.lean`); the step of a class with a node is the
 step of its first node (`SolvedForm.classStep`), one rule instance with every
@@ -2966,13 +2963,12 @@ instance included, since every node's are (`sort_of_firstFailure`, from
 `Invariant.sidesRecorded`), and a structural carrier, argument-wise at every
 constructor, judges its term without destructors after the same definitions
 (`not_sortUndecided`). A fresh name nodes of two classes take has a move, the
-eager `freshUnique`, where the search restates every consumption of it
-recorded under a metavariable the definitions rename
-(`splitEq`) (`hasMove_of_freshTwice`, `Tamalean/Core/Search/FreshMoves.lean`).
-The search, which substitutes definitions as the scope asks, leaves no other
-consumption at a leaf without a move (`not_unrestatedFresh_of_eager`): a
-consumption under a pattern the definitions change mentions a defined
-metavariable, which the node that records the consumption mentions too, since
+eager `freshUnique`, where every node takes it as it stands
+(`hasMove_of_freshTwice`, `Tamalean/Core/Search/FreshMoves.lean`).
+The search, which substitutes definitions as the scope asks, leaves no node that
+takes it under another pattern at a leaf without a move
+(`not_unrestatedFresh_of_eager`): a pattern the definitions change mentions a
+defined metavariable, which the node mentions too, since
 its instance covers its rule's parameters (`Invariant.takersCover`), so that the
 substitution of the definition is a move, or the metavariable is sorted and
 defined as an application, which the closers close. A fresh name that two
@@ -3029,13 +3025,12 @@ such goal of the goal reader, whatever the path's bookkeeping says
 A `KU` or a `KD` that nothing explains has a move: the search's last tier
 proposes one for every such goal of the goal reader (`explainMoves`), which reads
 the leaf as the check does: the origin of the logging of a `KU`
-in a state, the solution at its premise position of the `KU`, of the `In` it is
-needed for, or of the `KD`, that the leaf places in a state, and, at a slot
-without a rule, the origin of a logged `KU` or `K` (`solveAction`, by the rules or
-by an entry of the source table). Every `KU` and `KD` the check reports is placed
-so (`kuPlaced_of_leafFailure`, `kdPlaced_of_leafFailure`), and no leaf stores a
-fact in a state (`Invariant.noFactInState`), so that every fact in a state is a
-premise of a node, which the move solves at its position
+premise, the solution at its premise position of the `KU`, of the `In` it is
+needed for, or of the `KD`, that a node of the leaf has as a premise, and, at a
+slot without a rule, the origin of a logged `KU` or `K` (`solveAction`, by the
+rules or by an entry of the source table). Every `KU` and `KD` the check reports
+is placed so (`kuPlaced_of_leafFailure`, `kdPlaced_of_leafFailure`): a premise of
+a node, which the move solves at its position
 (`acceptedMoves_ne_nil_of_unexplained`, `…_of_unexplainedKD`, in
 `Tamalean/Core/Search/ProgressMoves.lean`).
 No gap is left on the moves. At a leaf that fails only the check's last
@@ -4047,7 +4042,7 @@ after the context's definitions (`ofStepResolved`, `ofFactResolved`: the shape i
 given the substitution of the definitions, and the test of the context's
 public-sorted metavariables, and its author proves it sound for every substitution
 that keeps the value of every pattern; a fact is read where the context places it
-in a state and where it records it as a conclusion of a step, and its author's
+in a state, a premise of a node, and where it records it as a conclusion of a step, and its author's
 statement is that no step concludes it), and for a term whose `KU` a step logs
 (`ofLoggedResolved`: read after the definitions and off the terms the context's
 equations equate it with, with the test of the terms the context sorts; an attacker's
