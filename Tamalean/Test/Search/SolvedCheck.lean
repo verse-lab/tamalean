@@ -173,10 +173,8 @@ between are not conditions: the leaf closer closes each (`cyclicOrder`, `orderCl
 
 /-! ### The steps' instances
 
-The check reads a step's side conditions, and nothing a leaf records loosely next to a node: on
-the leaves the check is for, a conclusion recorded so is a node's at its slot (`Search.LooseTied`,
-a conjunct of the invariant of reached contexts), and the realization reads it as such
-(`SolvedForm.LooseOfStep`). -/
+The check reads a step's side conditions, and its rule, premises and conclusions off its node, as
+the realization does. -/
 
 /-- `registerPsk` at `#0`, as the reduction that introduces the step records it: a node, with its
 side conditions and its actions, and its `Fr` premise exploited (`withExploit`): the `fr` step at
@@ -282,15 +280,15 @@ private def decrypted : Ctx S :=
 /-- The attacker logs `KU(?0)` at `#0`, before the step. -/
 private def knownBefore : Ctx S := [.observed (.KU (mv 0)) ⟨0⟩, ltI 0 1] ++ decrypted
 
-#guard decrypted.expand.contains (.conclusionAt (.KD (mv 0)) ⟨1⟩)
+#guard decrypted.hasConclusion (.KD (mv 0)) ⟨1⟩
 
 /-- The check's condition on deconstruction before construction, on its own: the first
 condition these two contexts fail is an earlier one, since nothing in them concludes the `KD`
 the step reads. -/
 private def orderOf (ctx : Ctx S) : Option (SolvedForm.Failure S) :=
   let cert := Certificate.withNodes {} ctx
-  let ctx := readCtx ctx
-  orderFailure registry D (View.of registry ctx cert) ctx (.of registry ctx)
+  let read := readCtx ctx
+  orderFailure registry D (View.of registry read cert) ctx (.of registry read)
 
 #guard failure decrypted {} matches some (.goal (.attacker (.unexplained ..)))
 -- the step alone: a `KD` of a variable that nothing constrains; the search's one move is the chain

@@ -270,10 +270,11 @@ example : checkPlanR registry criteria.checkerData
     (Constraint.eqTerm v (.func .h [.metaVar ⟨0⟩]) :: coerceVarCtx) (.close .contra) = false := by
   decide
 
-/-- A recorded conclusion `KU(?1)` of a `coerce` is read after the definitions too. -/
+/-- The node of a `coerce` of `?1` alone, without its logged `KU(?1)`, is read after the
+definitions too: its premise `KD(?1)` and its conclusion `KU(?1)`, read off the node. -/
 example : checkPlanR registry criteria.checkerData
-    [Constraint.eqTerm v pairPat, .node ⟨0⟩ ⟨AttackerRules.coerce S, [.metaVar ⟨2⟩]⟩,
-      .conclusionAt (.KU v) ⟨0⟩] (.close .contra) = true := by
+    [Constraint.eqTerm v pairPat, .node ⟨0⟩ ⟨AttackerRules.coerce S, [v]⟩] (.close .contra) =
+      true := by
   decide
 
 theorem coercePairCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)

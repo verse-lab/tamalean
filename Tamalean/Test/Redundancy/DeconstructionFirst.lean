@@ -238,9 +238,11 @@ example : checkReductionR registry criteria.checkerData orderTwoCtx
     (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) = none := by
   decide
 
-/-- A recorded conclusion `KD(?2)` at `#1` is read the same way, and gives the order. -/
+/-- A conclusion `KD(?2)` of a node at `#1`, the receipt of `?2`, is read the same way, and gives
+the order. -/
 private def orderConclCtx : Ctx S :=
-  [Constraint.eqTerm w cPat, Constraint.observed (.KU cPat) ⟨0⟩, .conclusionAt (.KD w) ⟨1⟩]
+  [Constraint.eqTerm w cPat, Constraint.observed (.KU cPat) ⟨0⟩,
+    .node ⟨1⟩ ⟨AttackerRules.irecv S, [w]⟩]
 
 example : checkReductionR registry criteria.checkerData orderConclCtx
     (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) =
@@ -311,9 +313,10 @@ example : checkReductionR registry criteria.checkerData
 
 /-- A `KD(?2)` that a step concludes still gives the order of the two steps, and nothing more. -/
 example : checkReductionR registry criteria.checkerData
-    [Constraint.observed (.KU w) ⟨0⟩, .conclusionAt (.KD w) ⟨1⟩] (.kdBeforeKu w ⟨1⟩ ⟨0⟩) =
+    [Constraint.observed (.KU w) ⟨0⟩, .node ⟨1⟩ ⟨AttackerRules.irecv S, [w]⟩]
+    (.kdBeforeKu w ⟨1⟩ ⟨0⟩) =
     some [[Constraint.ltIdx ⟨1⟩ ⟨0⟩, Constraint.observed (.KU w) ⟨0⟩,
-      .conclusionAt (.KD w) ⟨1⟩]] := by
+      .node ⟨1⟩ ⟨AttackerRules.irecv S, [w]⟩]] := by
   decide
 
 /-- The search proposes no ordering for the `KD(?2)` in a state. -/

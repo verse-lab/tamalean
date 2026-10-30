@@ -22,11 +22,10 @@ by hand.  What is checked, each by the kernel:
 * **two steps of one rule at one time point**: a rule `[In(x), In(y)] --> [Got(x)]` and two of
   its steps as nodes; `nodeEq` equates both parameters, although either `In` premise of the one
   step could be an instance of either pattern of the other;
-* **the expansion**: the loose record of a node (`Node.record`) is its rule, its premises and its
-  recorded conclusions, and its side conditions and actions stand next to a node; a context of
-  nodes the happy path realizes has its expansion
-  realized, decided by the evaluator and by the theorem (`CtxRealized.expand`); a context
-  without nodes is its own expansion;
+* **the expansion**: it drops a node, whose rule, premises and conclusions are read off it, and
+  its side conditions and actions stand next to it; a context of nodes the happy path realizes
+  has its expansion realized, decided by the evaluator and by the theorem
+  (`CtxRealized.expand`); a context without nodes is its own expansion;
 * **a leaf with nodes, in Lean's context**: `realize` states a node as `Leaf.NodeAt`, its rule and
   the realized values of its parameters, and two nodes of two rules at one time point are a
   contradiction there;
@@ -186,8 +185,8 @@ example : checkReduction registry nodes (.nodeEq ⟨0⟩ ⟨1⟩) =
     some [[Constraint.eqTerm (mv 0) (mv 2), Constraint.eqTerm (mv 1) (mv 3)] ++ nodes] := by
   decide +kernel
 
-/-- The loose record of the nodes: none, the rule concluding nothing.  Their rules and their
-premises are the nodes', and their actions would stand next to them. -/
+/-- The expansion drops the nodes.  Their rules, premises and conclusions are the nodes', and their
+actions would stand next to them. -/
 example : Ctx.expand nodes = [Constraint.eqIdx ⟨0⟩ ⟨1⟩] := by decide +kernel
 
 end NodeBoth
@@ -198,11 +197,14 @@ end NodeBoth
 private def steps : Ctx S :=
   [.node ⟨0⟩ register, .node ⟨1⟩ send, .node ⟨3⟩ coerce1, Constraint.ltIdx ⟨0⟩ ⟨1⟩]
 
-/-- The record of the initiator's send: its conclusions.  Its rule and its premises are the
-node's, and its side condition and its actions are not in it. -/
-example : send.record ⟨1⟩ =
-    [.conclusionAt (.ProtoFact .St_I_1 [constP "A", mv 2, constP "B", mv 0, mv 1]) ⟨1⟩,
-     .conclusionAt (.Out m1) ⟨1⟩] := by decide +kernel
+/-- The conclusions of the initiator's send, read off its node: its rule's, under its
+instance. -/
+example : send.conclusions =
+    [.ProtoFact .St_I_1 [constP "A", mv 2, constP "B", mv 0, mv 1], .Out m1] := by
+  decide +kernel
+
+/-- The expansion drops the nodes, and keeps the ordering. -/
+example : Ctx.expand steps = [Constraint.ltIdx ⟨0⟩ ⟨1⟩] := by decide +kernel
 
 /-- Its premises, in the state before the step: the setup, and the fresh name it takes. -/
 example : send.premises =
@@ -213,11 +215,10 @@ example : send.premises =
 example : realizesB registry happyRun r.tv r.iv r.π steps = true := by decide +kernel
 example : realizesB registry happyRun r.tv r.iv r.π (Ctx.expand steps) = true := by decide +kernel
 
-/-- The theorem: a context realized on a valid trace has its expansion realized. -/
+/-- The theorem: a realized context has its expansion realized. -/
 example : CtxRealized registry happyPath (Ctx.expand steps) :=
-  CtxRealized.expand (traces_of_replayD (by decide +kernel))
-    (ctxRealized_of_realizesB (tv := r.tv) (iv := r.iv) (π := r.π) (by decide +kernel)
-      (by decide +kernel))
+  CtxRealized.expand (ctxRealized_of_realizesB (tv := r.tv) (iv := r.iv) (π := r.π)
+    (by decide +kernel) (by decide +kernel))
 
 /-- A context without nodes is its own expansion. -/
 example : Ctx.expand ([Constraint.ltIdx ⟨0⟩ ⟨1⟩, .observed (.KU (mv 1)) ⟨1⟩] : Ctx S) =
@@ -258,8 +259,7 @@ info: 'Tamalean.Core.Refutation.Checker.nodeEq_sound' depends on axioms: [propex
 #print axioms nodeEq_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.Ctx.expand_holds' depends on axioms: [propext,
-Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.Ctx.expand_holds' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Ctx.expand_holds

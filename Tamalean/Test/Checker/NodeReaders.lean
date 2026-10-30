@@ -6,8 +6,8 @@ import Tamalean.Examples.Minimal.ExampleTraces
 # The checker's reductions read nodes through the expansion
 
 Here contexts with nodes are written by hand, on MinimalPSK, and each reduction below finds what
-it reads in the loose record of a node (`Node.record`, `Ctx.expand`), not in the context itself,
-or, for an action, next to the node:
+it reads of a step in the step's node, and, for an action, next to the node, in the context's
+expansion (`Ctx.expand`):
 
 * `freshUnique` reads the `Fr` premises of two nodes of the initiator's send that take one nonce,
   and identifies their slots;

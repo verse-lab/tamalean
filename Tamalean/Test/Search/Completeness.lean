@@ -431,12 +431,6 @@ info: 'Tamalean.Core.Refutation.Search.chainAtKD_of_leafCloses' depends on axiom
 #print axioms chainAtKD_of_leafCloses
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.looseTied' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Reached.looseTied
-
-/--
 info: 'Tamalean.Core.Refutation.Search.SearchNames.dac_of_mem_acceptedMoves' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -643,14 +637,6 @@ info: 'Tamalean.Core.Refutation.SolvedForm.leafFailure_ne_disequation' depends o
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.leafFailure_ne_disequation
-
-/--
-info: 'Tamalean.Core.Refutation.SolvedForm.looseOfStep_of_looseTied' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.looseOfStep_of_looseTied
 
 /--
 info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_sharedEdge' depends on axioms: [propext,
@@ -1811,7 +1797,7 @@ def documentedFields (n : Name) : MetaM (Nat × Nat) := do
   let documented ← fields.filterM fun f => return (← findDocString? env (n ++ f)).isSome
   return (fields.size, documented.size)
 
-/-- info: (18, 18) -/
+/-- info: (15, 15) -/
 #guard_msgs in
 #eval documentedFields ``Invariant
 

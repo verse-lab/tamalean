@@ -5,11 +5,12 @@ import Tamalean.Engine.Search.SearchGoals
 # The untrusted readers read a node through the context's expansion
 
 A context may record a step as a node (`Constraint.node`: a rule and an instance of it).  The
-search, its judgments, the solved check, the trace's construction and the graph read a context
-through its expansion (`Search.readCtx`, `Ctx.expand`), in which a node is its loose record
-(`Node.record`), its side conditions and actions standing next to it as the reductions write
-them.  On `Twice` (`Tamalean/Test/Search/LeafMoves.lean`: `Start` takes `Fr(~n)` and
-concludes `St($A)`, `Use` consumes `St(x)` and logs `Used(x)`):
+search, its judgments, the solved check, the trace's construction and the graph read a step's
+rule, premises and conclusions off its node, and the rest through the context's expansion
+(`Search.readCtx`, `Ctx.expand`), which drops the nodes, their side conditions and actions
+standing next to them as the reductions write them.  On `Twice`
+(`Tamalean/Test/Search/LeafMoves.lean`: `Start` takes `Fr(~n)` and concludes `St($A)`, `Use`
+consumes `St(x)` and logs `Used(x)`):
 
 * the expansion: a context without a node is read as it is;
 * the move generators read a node's premise as an open premise to chase, and its action as the
@@ -20,7 +21,7 @@ concludes `St($A)`, `Use` consumes `St(x)` and logs `Used(x)`):
   (`Certificate.withNodes`);
 * the construction builds the trace of that leaf, which replays and realizes the leaf, its
   nodes decided as nodes (`Witness.realizesB`);
-* the graph draws the nodes from their records.
+* the graph draws the nodes.
 
 What the checker accepts on such a context is tested in `Tamalean/Test/Checker/NodeReaders.lean`.
 -/
@@ -58,13 +59,13 @@ private def fed : Ctx S :=
 /-! ## The expansion -/
 
 #guard lone == matchedRuleBody Use [] 0 ⟨0⟩
-#guard readCtx lone == use.record ⟨0⟩ ++ lone.tail
+#guard readCtx lone == lone.tail
 #guard readCtx fed == fed.expand
--- a node records its rule's conclusions: `Use` has none, `Start` one
-#guard (use.record ⟨0⟩).isEmpty
-#guard (start.record ⟨1⟩).length == 1
+-- a node's conclusions are its rule's: `Use` has none, `Start` one
+#guard use.conclusions.isEmpty
+#guard start.conclusions.length == 1
 -- a context without a node is read as it is
-#guard readCtx (start.record ⟨1⟩) == start.record ⟨1⟩
+#guard readCtx lone.tail == lone.tail
 
 /-! ## The search -/
 

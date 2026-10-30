@@ -55,11 +55,10 @@ private def psk : GFactPattern S := .ProtoFact .Psk [constP "A", constP "B", mv 
 private def register : Node S := ⟨registerPsk, [mv 0, constP "A", constP "B"]⟩
 
 /-- A constraint of every kind but an edge and a chain: the step that registers the key, a node,
-with its conclusion and its action next to it; the key's sort; the attacker's knowledge of the
+with its action next to it; the key's sort; the attacker's knowledge of the
 first message, logged at a step; an ordering; and a universal. -/
 private def ctx : Ctx S :=
   [.node ⟨0⟩ register,
-   .conclusionAt psk ⟨0⟩,
    .observed (.ProtoAction .Register [constP "A", constP "B", mv 0]) ⟨0⟩,
    .termCondition (.isFresh (mv 0)),
    Constraint.ltIdx ⟨0⟩ ⟨1⟩,
@@ -72,10 +71,9 @@ example : realizesB registry happyRun r.tv r.iv r.π ctx = true := by decide +ke
 
 /-! ## Constraints it does not satisfy -/
 
--- a step of another instance, and a conclusion that is not the step's
+-- a step of another instance
 example : holds (.node ⟨0⟩ ⟨registerPsk, [mv 1, constP "A", constP "B"]⟩) = false := by
   decide +kernel
-example : holds (.conclusionAt (.Fr (mv 0)) ⟨0⟩) = false := by decide +kernel
 -- an action the step does not log, and a sort the key does not have
 example : holds (.observed (.ProtoAction .Reveal [constP "A"]) ⟨0⟩) = false := by
   decide +kernel
