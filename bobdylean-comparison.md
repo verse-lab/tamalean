@@ -306,8 +306,8 @@ In principle yes, in practice a large addition, and probably not the best trade.
   clauses" as future work. Backward search is on their roadmap.
 * Practical blocker for *depending* on their code in either direction: Lean v4.33.0 with
   the module system and `grind` versus our v4.26.0 with mathlib, when this was written.
-  Since then we are on v4.35.0 and the code that runs (`Tamalean.Engine`) needs no Mathlib,
-  which narrows the gap to the module system and the Mathlib our proofs and models import.
+  Since then we are on v4.35.0, the code that runs (`Tamalean.Engine`) needs no Mathlib, and
+  every file is a module, which narrows the gap to the Mathlib our proofs and models import.
   Restating beats depending
   — `NormalizationSpec.lean` and `NormalizationSpecSound.lean` are their metatheory over our
   terms, and that worked.
