@@ -124,11 +124,9 @@ theorem formula_of_mem_readCtx {X : Ctx Sig} {ψ : NNFFormula Sig}
     Constraint.formula ψ ∈ X ∨ ∃ i j, ψ = .atom true (.tLt i j) := by
   rcases Ctx.mem_expand h with h | ⟨s, n, -, h⟩ | ⟨s, k, t, l, -, he⟩
   · exact .inl h
-  · simp only [Node.record, reduceCtorEq, List.mem_append, List.mem_flatMap,
-      List.mem_map] at h
-    rcases h with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
-    · cases F <;> simp [Node.recordPremise] at hF
-    · cases hF
+  · simp only [Node.record, List.mem_map] at h
+    obtain ⟨F, -, hF⟩ := h
+    cases hF
   · simp only [Constraint.ltIdx, Constraint.formula.injEq] at he
     exact .inr ⟨s, t, he⟩
 
@@ -138,11 +136,9 @@ theorem termCondition_of_mem_readCtx {X : Ctx Sig} {c : GTermCondition Sig.toGTe
     (h : Constraint.termCondition c ∈ readCtx X) : Constraint.termCondition c ∈ X := by
   rcases Ctx.mem_expand h with h | ⟨s, n, -, h⟩ | ⟨s, k, t, l, -, he⟩
   · exact h
-  · simp only [Node.record, reduceCtorEq, List.mem_append, List.mem_flatMap,
-      List.mem_map] at h
-    rcases h with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
-    · cases F <;> simp [Node.recordPremise] at hF
-    · cases hF
+  · simp only [Node.record, List.mem_map] at h
+    obtain ⟨F, -, hF⟩ := h
+    cases hF
   · cases he
 
 /-- **A slot of a constraint of a context's expansion is a slot of the context.** -/

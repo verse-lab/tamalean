@@ -227,9 +227,7 @@ theorem ia_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   rcases h with ((((h | h) | h) | h) | h) | h
   · obtain ⟨⟨_, members⟩, -, h⟩ := List.mem_flatMap.mp h
     split at h
-    · rcases List.mem_append.mp h with h | h
-      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; trivial
-      · rw [List.mem_singleton.mp h]; trivial
+    · rw [List.mem_singleton.mp h]; trivial
     · split at h
       · rw [List.mem_singleton.mp h]; trivial
       · cases h

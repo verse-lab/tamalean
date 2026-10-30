@@ -732,7 +732,7 @@ theorem SolvedLaid.stepless_transparent (h : SolvedLaid registry X cert)
     (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X) {D : CriteriaData Sig}
-    (hexpl : explainedFailure registry D (leafView registry X cert) (readCtx X)
+    (hexpl : explainedFailure registry D (leafView registry X cert) X
       (cert.withNodes X) = none)
     (hunions : D.unions = []) {r : Nat}
     (hnone : (leafView registry X cert).steps.find? (·.1 == r) = none)
@@ -750,7 +750,7 @@ theorem SolvedLaid.stepless_transparent (h : SolvedLaid registry X cert)
   have hnc := h.not_concluded hfaith hau hm hkl hnodes hnone hs₀ hr
   rw [explainedFailure_eq, Option.map_eq_none_iff] at hexpl
   have h1 := orElse_eq_none_left hexpl
-  have h2 := List.findSome?_eq_none_iff.mp h1 _ (Ctx.mem_expand_of_mem hs₀ rfl)
+  have h2 := List.findSome?_eq_none_iff.mp h1 _ hs₀
   simp only [hsa, Option.isSome_none, Bool.false_eq_true, ↓reduceIte] at h2
   -- the check reads the `KU` as settled
   have hset : kuStanding registry (fun f n => D.transparent.contains (f, n) || D.unions.contains f)
@@ -991,7 +991,7 @@ theorem SolvedLaid.steplessSupplied (h : SolvedLaid registry X cert)
     (hsup : unsuppliedOccurrences X = []) (hfrfr : registry.frOnlyFromFr)
     (hkl : registry.kuLogged) (hkc : registry.kuConcluded) (hnodes : NodesOfRegistry registry X)
     {D : CriteriaData Sig}
-    (hexpl : explainedFailure registry D (leafView registry X cert) (readCtx X)
+    (hexpl : explainedFailure registry D (leafView registry X cert) X
       (cert.withNodes X) = none)
     (hunions : D.unions = [])
     (hsplit : eagerSplitMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = [])

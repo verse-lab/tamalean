@@ -331,7 +331,7 @@ theorem goGreedyBudget_kept (registry : GRuleRegistry Sig)
       exact searchStep_closes_kept hs
   | stuck => rw [goGreedyBudget_stuck hs] at h; cases h
   | move r cases =>
-      cases hf : fuelAfter (memo.freeStep registry ctx r) fuel with
+      cases hf : fuelAfter (memo.freeStep ctx r) fuel with
       | none => rw [goGreedyBudget_outOfFuel hs hf] at h; cases h
       | some fuel' =>
           rw [goGreedyBudget_move hs hf] at h

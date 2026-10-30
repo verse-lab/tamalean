@@ -14,8 +14,7 @@ under the construction's valuation (`Constraint.holdsB`).
 
 * **A built trace, position by position** (`getElem?_instances`, `stepB_eq`): every step of a
   trace that replays is of a rule of the registry (`rules_of_replayFromD`), so the trace's rule
-  instances are its steps; and a step of a trace that replays fires in the state before it, which
-  holds its premises (`premise_mem_stateAtD`).
+  instances are its steps.
 * **Evaluation reads a pattern after the definitions** (`eval_valuation`, `evalT_eq_of_resFact`,
   `eval_eq_of_equated`): the valuation of a leaf is that of what its definitions resolve each
   metavariable to, so two patterns the check finds equal after the definitions, or equal as open
@@ -28,14 +27,12 @@ under the construction's valuation (`Constraint.holdsB`).
   whose steps are of rules of the registry, whether or not the trace replays; `SolvedBuilt`, where
   it replays): the step at a class with a node is the step of its first node (`classStep`), one rule instance
   with every other of the class (`SolvedPre.evalInst`, the condition on classes and instances);
-  so the leaf's nodes, premises and conclusions are the step's at their slot's time point
-  (`SolvedLaid.holdsB_node`, `holdsB_premiseAt`, `holdsB_frPremise`, `holdsB_conclusionAt`),
-  the step there logs the actions the class observes (`holdsB_action`; at a class without a node,
-  the step the layout finds that logs them, `loggingStep`, `action_logged`), and its sort
-  conditions hold (`holdsB_termCondition`); where the trace replays, its facts in a state are in
-  the state there (`SolvedBuilt.holdsB_factInState`).  The facts the leaf records loosely, next to
-  a node, are the node's (`LooseOfStep`, from the invariant of reached contexts): the solved check
-  does not read them.  A step the registry has no rule for is one no replay fires, so on a trace
+  so the leaf's nodes and conclusions are the step's at their slot's time point
+  (`SolvedLaid.holdsB_node`, `holdsB_conclusionAt`), the step there logs the actions the class
+  observes (`holdsB_action`; at a class without a node, the step the layout finds that logs them,
+  `loggingStep`, `action_logged`), and its sort conditions hold (`holdsB_termCondition`).  The
+  conclusions the leaf records loosely, next to a node, are the node's (`LooseOfStep`, from the
+  invariant of reached contexts): the solved check does not read them.  A step the registry has no rule for is one no replay fires, so on a trace
   that replays every class has the step it asks for (`rules_of_replayFromD`).
 -/
 namespace Tamalean.Core.Refutation.SolvedForm
@@ -115,41 +112,6 @@ theorem fires_of_replayFromD :
               obtain ⟨S, S', hS, hS'⟩ := fires_of_replayFromD w s' k hrep h'
               exact ⟨S, S', by simp [statesFromD, hr₀, hf, hS], hS'⟩
         · simp at hrep
-
-/-- **A premise of a step that fires is in the state it fires in.** -/
-theorem premise_mem_of_fireD {T : GTheory Sig} {S S' : StateD Sig} {r : GLawfulProtocolRule Sig}
-    {ρ : Sig.TermValuation} {f : GFact Sig} (h : fireD T S r ρ = some S')
-    (hf : f ∈ premisesOf T r ρ) : (S.linear.contains f || S.persistent.contains f) = true := by
-  unfold fireD at h
-  split at h
-  · rename_i hfires
-    simp only [firesB, Bool.and_eq_true, List.all_eq_true] at hfires
-    obtain ⟨⟨-, hpers⟩, hlin⟩ := hfires
-    cases hp : f.isPersistent
-    · -- a linear premise: the state has as many as the step consumes, so at least one
-      have hl : f ∈ linearOf (premisesOf T r ρ) := List.mem_filter.mpr ⟨hf, by simp [hp]⟩
-      simp only [subMultisetB, List.all_eq_true, decide_eq_true_eq] at hlin
-      have hc := hlin f hl
-      have h1 : 0 < (linearOf (premisesOf T r ρ)).count f := List.count_pos_iff.mpr hl
-      have : f ∈ S.linear := List.count_pos_iff.mp (by omega)
-      simp [this]
-    · rw [hpers f (List.mem_filter.mpr ⟨hf, hp⟩), Bool.or_true]
-  · cases h
-
-/-- **A premise of a step of a built trace is in the state at its position**, as `factInState`
-reads it. -/
-theorem premise_mem_stateAtD {w : List (StepD Sig)} {S₀ : StateD Sig}
-    (hrep : replayD registry w = some S₀) {k : Nat} {r : GLawfulProtocolRule Sig}
-    {st : StepD Sig} (h : stepRuleAt? registry w k = some (r, st)) {f : GFact Sig}
-    (hf : f ∈ premisesOf registry.theory r st.valuation) :
-    ∃ S, stateAtD registry w k = some S ∧
-      (S.linear.contains f || S.persistent.contains f) = true := by
-  obtain ⟨S, S', hS, hfire⟩ := fires_of_replayFromD w ⟨[], []⟩ k
-    (by simp [replayD] at hrep; simp [hrep]) h
-  refine ⟨S, ?_, premise_mem_of_fireD hfire hf⟩
-  unfold stateAtD
-  rw [Nat.min_eq_left (Nat.le_of_lt (lt_length_of_stepRuleAt? h))]
-  exact hS
 
 end Trace
 
@@ -580,11 +542,9 @@ theorem freeSlot_mem_of_mem_readCtx {X : Ctx Sig} {c : Constraint Sig} (hc : c �
         cases c with
         | formula φ =>
             exfalso
-            simp only [Node.record, reduceCtorEq, List.mem_append,
-              List.mem_flatMap, List.mem_map] at hcn
-            rcases hcn with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
-            · cases F <;> simp [Node.recordPremise] at hF
-            · cases hF
+            simp only [Node.record, List.mem_map] at hcn
+            obtain ⟨F, -, hF⟩ := hcn
+            cases hF
         | _ => exact ht
       exact Node.record_timeMetas hcn h'
     subst hts
@@ -826,18 +786,11 @@ section Realization
 
 variable {registry : GRuleRegistry Sig}
 
-/-- **The facts the leaf records loosely are facts of the instances of its steps**, as the view `v`
-of its expansion `ctx` reads them, after the definitions: a premise, a fresh name taken and a fact
-in a state are a premise of the instance of a step of its slot's class, and a conclusion is a
-conclusion of one.  At a leaf the search reaches that passes the condition on equations, they are
-(`SolvedForm.looseOfStep_of_looseTied`, from the invariant's `LooseTied`). -/
+/-- **The conclusions the leaf records loosely are conclusions of the instances of its steps**, as
+the view `v` of its expansion `ctx` reads them, after the definitions: each is a conclusion of the
+instance of a step of its slot's class.  At a leaf the search reaches that passes the condition on
+equations, they are (`SolvedForm.looseOfStep_of_looseTied`, from the invariant's `LooseTied`). -/
 structure LooseOfStep (v : View Sig) (ctx : Ctx Sig) : Prop where
-  premiseAt : ∀ F s, Constraint.premiseAt F s ∈ ctx →
-    ∃ x ∈ v.stepsAt s, (v.premises x.1 x.2).contains (v.resFact F) = true
-  frPremise : ∀ t s, Constraint.frPremise t s ∈ ctx →
-    ∃ x ∈ v.stepsAt s, (v.premises x.1 x.2).contains (v.resFact (.Fr t)) = true
-  factInState : ∀ F s, Constraint.factInState F s ∈ ctx →
-    ∃ x ∈ v.stepsAt s, (v.premises x.1 x.2).contains (v.resFact F) = true
   conclusionAt : ∀ F s, Constraint.conclusionAt F s ∈ ctx →
     ∃ x ∈ v.stepsAt s, (v.conclusions x.1 x.2).contains (v.resFact F) = true
 
@@ -900,13 +853,9 @@ theorem slotClasses_readCtx (ctx : Ctx Sig) : slotClasses (readCtx ctx) = slotCl
     cases c
     case node s n =>
       refine hfix (fun b d hd => ?_) cls
-      simp only [Constraint.expandOne, Node.record, List.mem_append, List.mem_map,
-        List.mem_flatMap] at hd
-      rcases hd with ⟨F, -, hF⟩ | ⟨_, -, rfl⟩
-      · unfold Node.recordPremise at hF
-        split at hF <;> simp only [List.mem_cons, List.not_mem_nil, or_false] at hF <;>
-          rcases hF with rfl | rfl <;> rfl
-      · rfl
+      simp only [Constraint.expandOne, Node.record, List.mem_map] at hd
+      obtain ⟨_, -, rfl⟩ := hd
+      rfl
     case edge s k t l =>
       refine hfix (fun b d hd => ?_) cls
       simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
@@ -1189,35 +1138,6 @@ theorem holdsB_node {t : TimeMetaId} {n : Checker.Node Sig} (hc : Constraint.nod
   rw [← hagree x hx, inst_of_paramPatterns hx,
     GTermPattern.eval_congr (n.σ x) fun m hm => htv m (Checker.Node.mem_metas_of_param hx hm)]
 
-/-- **A premise the leaf records at a slot is a premise of the step at its time point.** -/
-theorem holdsB_premiseAt {F : GFactPattern Sig} {t : TimeMetaId}
-    (hc : Constraint.premiseAt F t ∈ X) {tv : Sig.TermValuation}
-    (htv : ∀ m ∈ F.metas, tv m = valuation registry (readCtx X) m)
-    (π : Nat → Nat → Option (Nat × Nat)) :
-    (Constraint.premiseAt F t).holdsB registry (laidTrace registry X cert) tv
-      (laidRealization registry X cert).iv π = true := by
-  obtain ⟨⟨R, a⟩, hst, hF⟩ := h.looseOfStep.premiseAt F t (Ctx.mem_expand_of_mem hc rfl)
-  obtain ⟨st, hst', hmem⟩ := h.premise (List.mem_flatMap.mpr ⟨_, hc, by
-    simp [Constraint.freeSlots, Constraint.timeMetas]⟩) hst hF
-  simp only [Constraint.holdsB]
-  rw [stepB_eq h.rules hst', GFactPattern.evalT_congr registry.theory F htv]
-  exact List.contains_iff_mem.mpr hmem
-
-/-- **A fresh-name premise the leaf records at a slot is a premise of the step at its time
-point.** -/
-theorem holdsB_frPremise {u : Sig.GTermPattern} {t : TimeMetaId}
-    (hc : Constraint.frPremise u t ∈ X) {tv : Sig.TermValuation}
-    (htv : ∀ m ∈ u.metas, tv m = valuation registry (readCtx X) m)
-    (π : Nat → Nat → Option (Nat × Nat)) :
-    (Constraint.frPremise u t).holdsB registry (laidTrace registry X cert) tv
-      (laidRealization registry X cert).iv π = true := by
-  obtain ⟨⟨R, a⟩, hst, hF⟩ := h.looseOfStep.frPremise u t (Ctx.mem_expand_of_mem hc rfl)
-  obtain ⟨st, hst', hmem⟩ := h.premise (List.mem_flatMap.mpr ⟨_, hc, by
-    simp [Constraint.freeSlots, Constraint.timeMetas]⟩) hst hF
-  simp only [Constraint.holdsB]
-  rw [stepB_eq h.rules hst', GFactPattern.evalT_congr registry.theory (.Fr u) htv]
-  exact List.contains_iff_mem.mpr hmem
-
 /-- **A slot of a class with no node of the leaf has no instance the check reads**: the check's
 steps are the leaf's nodes (`SolvedLaid.node_of_mem`). -/
 theorem stepAt_none {t : TimeMetaId}
@@ -1443,30 +1363,6 @@ theorem edge_facts {s₁ t₁ : TimeMetaId} {k l : Nat} (hu : EdgesUnified X)
   exact congrArg registry.theory.normFact (hFG (openNames registry (readCtx X)))
 
 end SolvedLaid
-
-namespace SolvedBuilt
-
-variable (h : SolvedBuilt registry X cert)
-include h
-
-/-- **A fact the leaf places in a state at a slot is in the state at its time point**: it is a
-premise of the step there (`LooseOfStep`), which fires in the state before it. -/
-theorem holdsB_factInState {F : GFactPattern Sig} {t : TimeMetaId}
-    (hc : Constraint.factInState F t ∈ X) {tv : Sig.TermValuation}
-    (htv : ∀ m ∈ F.metas, tv m = valuation registry (readCtx X) m)
-    (π : Nat → Nat → Option (Nat × Nat)) :
-    (Constraint.factInState F t).holdsB registry (laidTrace registry X cert) tv
-      (laidRealization registry X cert).iv π = true := by
-  obtain ⟨⟨R, a⟩, hst, hF⟩ := h.looseOfStep.factInState F t (Ctx.mem_expand_of_mem hc rfl)
-  obtain ⟨st, hst', hmem⟩ := h.premise (List.mem_flatMap.mpr ⟨_, hc, by
-    simp [Constraint.freeSlots, Constraint.timeMetas]⟩) hst hF
-  obtain ⟨S₀, hS₀⟩ := Option.isSome_iff_exists.mp h.replays
-  obtain ⟨S, hS, hin⟩ := premise_mem_stateAtD hS₀ hst' hmem
-  simp only [Constraint.holdsB, hS]
-  rw [GFactPattern.evalT_congr registry.theory F htv]
-  exact hin
-
-end SolvedBuilt
 
 end Realization
 

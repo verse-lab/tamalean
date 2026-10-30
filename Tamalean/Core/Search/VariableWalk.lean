@@ -116,11 +116,9 @@ theorem edge_mem_of_mem_readCtx {s t : TimeMetaId} {k l : Nat}
     (h : Constraint.edge s k t l ∈ readCtx X) : Constraint.edge s k t l ∈ X := by
   rcases Ctx.mem_expand h with h | ⟨_, n, -, h⟩ | ⟨_, _, _, _, -, h⟩
   · exact h
-  · simp only [Checker.Node.record, reduceCtorEq, List.mem_append, List.mem_flatMap,
-      List.mem_map] at h
-    rcases h with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
-    · cases F <;> simp [Checker.Node.recordPremise] at hF
-    · cases hF
+  · simp only [Checker.Node.record, List.mem_map] at h
+    obtain ⟨F, -, hF⟩ := h
+    cases hF
   · cases h
 
 /-- A chain of the expansion is one of the context. -/
@@ -128,11 +126,9 @@ theorem chain_mem_of_mem_readCtx {s t : TimeMetaId} {k l : Nat}
     (h : Constraint.chain s k t l ∈ readCtx X) : Constraint.chain s k t l ∈ X := by
   rcases Ctx.mem_expand h with h | ⟨_, n, -, h⟩ | ⟨_, _, _, _, -, h⟩
   · exact h
-  · simp only [Checker.Node.record, reduceCtorEq, List.mem_append, List.mem_flatMap,
-      List.mem_map] at h
-    rcases h with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
-    · cases F <;> simp [Checker.Node.recordPremise] at hF
-    · cases hF
+  · simp only [Checker.Node.record, List.mem_map] at h
+    obtain ⟨F, -, hF⟩ := h
+    cases hF
   · cases h
 
 end Orderings
@@ -221,7 +217,7 @@ structure Leaf (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (X : Ctx Si
   classes : classFailure registry (view registry X) = none
   unsupplied : unsuppliedOccurrences X = []
   actions : actionGoals registry (view registry X) (readCtx X) = []
-  attacker : attackerGoals registry D (view registry X) (readCtx X)
+  attacker : attackerGoals registry D (view registry X) X
     (({} : Certificate Sig).withNodes X) = []
   splits : eagerSplitMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = []
   merges : mergeMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = []
@@ -390,14 +386,10 @@ theorem unconstrained_of_mem_goalVars {m : TermMetaId} (h : m ∈ goalVars regis
   · rcases List.mem_append.mp hg with hg | hg
     · obtain ⟨r, -, rfl⟩ := List.mem_map.mp hg
       cases hgm
-    · obtain ⟨c, -, hc⟩ := List.mem_filterMap.mp hg
-      cases c <;> (try simp only at hc) <;> (repeat' split at hc) <;> (try cases hc)
-      all_goals
-        simp only [‹(view registry X).res _ = _›, Option.some.injEq] at hgm
-        subst hgm
-        have hne := ‹¬_›
-        simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hne
-        exact hne
+    · obtain ⟨t, s, m', rfl, -, hres, hne⟩ := SolvedForm.mem_kdOfVariableGoals hg
+      simp only [hres, Option.some.injEq] at hgm
+      subst hgm
+      exact hne
   · obtain ⟨c, -, hc⟩ := List.mem_filterMap.mp hg
     cases c <;> (try simp only at hc) <;> (try cases hc)
     obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp hc
@@ -413,11 +405,11 @@ theorem unconstrained_of_mem_goalVars {m : TermMetaId} (h : m ∈ goalVars regis
       simpa using hun
     · cases hun
 
-/-- **The variable of a `KD` in a state or recorded as a conclusion is one of the goals'**, where
-the leaf sorts it neither fresh nor public. -/
+/-- **The variable of a `KD` in a state (a premise of a node) or recorded as a conclusion is one
+of the goals'**, where the leaf sorts it neither fresh nor public. -/
 theorem mem_goalVars_of_kd (hen : D.kdBeforeKu = true) {t : Sig.GTermPattern} {s : TimeMetaId}
     {m : TermMetaId}
-    (hc : Constraint.factInState (.KD t) s ∈ readCtx X ∨
+    (hc : (∃ n, Constraint.node s n ∈ X ∧ GFactPattern.KD t ∈ n.premises) ∨
       Constraint.conclusionAt (.KD t) s ∈ readCtx X)
     (ht : (view registry X).res t = .metaVar m)
     (hu : (view registry X).fresh.contains m = false ∧
@@ -427,13 +419,9 @@ theorem mem_goalVars_of_kd (hen : D.kdBeforeKu = true) {t : Sig.GTermPattern} {s
   unfold SolvedForm.orderGoals
   simp only [hen, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   refine List.mem_append_left _ (List.mem_append_right _ ?_)
-  have h₁ : m ∉ (view registry X).fresh := fun h =>
-    absurd (List.contains_iff_mem.mpr h) (by rw [hu.1]; decide)
-  have h₂ : m.val ∉ (view registry X).pub := fun h =>
-    absurd (List.contains_iff_mem.mpr h) (by rw [hu.2]; decide)
-  rcases hc with hc | hc
-  · exact List.mem_filterMap.mpr ⟨_, hc, by simp [ht, h₁, h₂]⟩
-  · exact List.mem_filterMap.mpr ⟨_, hc, by simp [ht, h₁, h₂]⟩
+  rcases hc with ⟨n, hn, hF⟩ | hc
+  · exact SolvedForm.kdOfVariableGoals_of_premise hn hF ht hu
+  · exact SolvedForm.kdOfVariableGoals_of_conclusion hc ht hu
 
 /-- **The variable a chain waits at is one of the goals'.** -/
 theorem mem_goalVars_of_waits (hen : D.kdBeforeKu = true) {s t : TimeMetaId} {k l : Nat}
@@ -524,9 +512,11 @@ theorem settled_of_logged {b : Sig.GTermPattern} {j : TimeMetaId}
       ((view registry X).res b) = .settled := by
   have h := L.attacker
   unfold attackerGoals at h
-  have hb' : Constraint.formula (.atom true (.action (.KU b) j)) ∈ readCtx X := hb
-  have hn := List.filterMap_eq_nil_iff.mp (List.append_eq_nil_iff.mp h).1 _ hb'
-  simp only [hs, Option.isSome_none, Bool.false_eq_true, ↓reduceIte] at hn
+  have hb' : Constraint.formula (.atom true (.action (.KU b) j)) ∈ X :=
+    mem_of_mem_expand_atom (fun _ _ => nofun) hb
+  have hn := List.flatMap_eq_nil_iff.mp (List.append_eq_nil_iff.mp h).1 _ hb'
+  simp only [hs, Option.isSome_none, Bool.false_eq_true, ↓reduceIte,
+    Option.toList_eq_nil_iff] at hn
   unfold standingGoal at hn
   split at hn
   · assumption
@@ -938,9 +928,8 @@ theorem chain_ends : ∀ (n : Nat) {s t : TimeMetaId} {k l : Nat},
       have hset : chainSettled D.kdBeforeKu (view registry X) (readCtx X) s k t l = true := by
         have h := L.attacker
         unfold attackerGoals at h
-        have hn' := List.filterMap_eq_nil_iff.mp (List.append_eq_nil_iff.mp h).1 _
-          (Ctx.mem_expand_of_mem hc rfl)
-        simp only [ite_eq_left_iff, reduceCtorEq, imp_false] at hn'
+        have hn' := List.flatMap_eq_nil_iff.mp (List.append_eq_nil_iff.mp h).1 _ hc
+        simp only [Option.toList_eq_nil_iff, ite_eq_left_iff, reduceCtorEq, imp_false] at hn'
         exact not_not.mp hn'
       unfold chainSettled at hset
       rcases Bool.or_eq_true_iff.mp hset with hu | hw
@@ -1389,9 +1378,8 @@ theorem chain_settled {s t : TimeMetaId} {k l : Nat} (hc : Constraint.chain s k 
       (chainWaits (view registry X) s k).isSome = true := by
   have h := L.attacker
   unfold attackerGoals at h
-  have hn := List.filterMap_eq_nil_iff.mp (List.append_eq_nil_iff.mp h).1 _
-    (Ctx.mem_expand_of_mem hc rfl)
-  simp only [ite_eq_left_iff, reduceCtorEq, imp_false] at hn
+  have hn := List.flatMap_eq_nil_iff.mp (List.append_eq_nil_iff.mp h).1 _ hc
+  simp only [Option.toList_eq_nil_iff, ite_eq_left_iff, reduceCtorEq, imp_false] at hn
   have hset := not_not.mp hn
   unfold chainSettled at hset
   rcases Bool.or_eq_true_iff.mp hset with h | h
@@ -1559,54 +1547,16 @@ theorem false_of_orderFailure {t : Sig.GTermPattern} {s : TimeMetaId}
   rcases orElse_eq_some_cases hg with hg | ⟨-, hg⟩
   · cases hg
   rcases orElse_eq_some_cases hg with hg | ⟨-, hg⟩
-  · -- a `KD` in a state, or a recorded conclusion
-    obtain ⟨c, hc, hcv⟩ := List.exists_of_findSome?_eq_some hg
-    have key : ∃ m, (Constraint.factInState (.KD t) s ∈ readCtx X ∨
-        Constraint.conclusionAt (.KD t) s ∈ readCtx X) ∧
-        (view registry X).res t = .metaVar m ∧ (view registry X).fresh.contains m = false ∧
-        (view registry X).pub.contains m.val = false := by
-      cases c with
-      | factInState F s' =>
-          cases F <;> simp only [reduceCtorEq] at hcv
-          · rename_i t'
-            split at hcv
-            · rename_i m' hm'
-              split at hcv
-              · cases hcv
-              · rename_i hne
-                simp only [Option.some.injEq, NormalFormFailure.kdOfVariable.injEq] at hcv
-                obtain ⟨rfl, rfl⟩ := hcv
-                simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hne
-                exact ⟨m', .inl hc, hm', hne⟩
-            · cases hcv
-      | conclusionAt F s' =>
-          cases F <;> simp only [reduceCtorEq] at hcv
-          · rename_i t'
-            split at hcv
-            · rename_i m' hm'
-              split at hcv
-              · cases hcv
-              · rename_i hne
-                simp only [Option.some.injEq, NormalFormFailure.kdOfVariable.injEq] at hcv
-                obtain ⟨rfl, rfl⟩ := hcv
-                simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hne
-                exact ⟨m', .inr hc, hm', hne⟩
-            · cases hcv
-      | _ => simp at hcv
-    obtain ⟨m, hc, hres, hne⟩ := key
+  · -- a `KD` in a state (a premise of a node), or a recorded conclusion
+    obtain ⟨t', s', m, heq, hc, hres, hne⟩ := SolvedForm.kdVarFailureIn_eq_some hg
+    simp only [NormalFormFailure.kdOfVariable.injEq] at heq
+    obtain ⟨rfl, rfl⟩ := heq
     have hm : m ∈ goalVars registry D X := mem_goalVars_of_kd L.kdBeforeKu hc hres hne
-    rcases hc with hc | hc
-    · obtain ⟨x, hx, hcont⟩ := hloose.factInState _ _ hc
-      obtain ⟨u, N, hN, hu, rfl⟩ := node_of_stepsAt hx
-      obtain ⟨l, P, hl, hP⟩ := premise_of_view hcont
-      rw [resFact_KD, hres] at hP
-      cases P with
-      | KD w =>
-          rw [resFact_KD] at hP
-          simp only [GFactPattern.KD.injEq] at hP
-          have hku := (L.walk_at hm u).1 N l _ hN hl (by rw [metas_resFact_KD, hP]; simp)
-          exact L.forward _ (Nat.le_refl _) hN hl hP hm hku
-      | _ => simp [View.resFact, resolveFact, GFactPattern.subst] at hP
+    rcases hc with ⟨n, hn, hF⟩ | hc
+    · obtain ⟨l, hl⟩ := List.mem_iff_getElem?.mp hF
+      rw [← Checker.Node.premise?_eq_getElem?] at hl
+      have hku := (L.walk_at hm s).1 n l _ hn hl (by rw [metas_resFact_KD, hres]; simp)
+      exact L.forward _ (Nat.le_refl _) hn hl hres hm hku
     · obtain ⟨x, hx, hcont⟩ := hloose.conclusionAt _ _ hc
       obtain ⟨u, N, hN, hu, rfl⟩ := node_of_stepsAt hx
       obtain ⟨k, C, hk, hC⟩ := conclusion_of_view hcont
@@ -1636,7 +1586,7 @@ theorem passes_of_kdOfVariable {registry : GRuleRegistry Sig} {D : CriteriaData 
     classFailure registry (view registry X) = none ∧
     supplyFailure (view registry X) X = none ∧
     actionFailure registry (view registry X) (readCtx X) = none ∧
-    explainedFailure registry D (view registry X) (readCtx X)
+    explainedFailure registry D (view registry X) X
       (({} : Certificate Sig).withNodes X) = none ∧
     pairingFailure registry D (readCtx X) (Resolved.of registry (readCtx X)) = none ∧
     mergeFailure registry D (view registry X) (readCtx X) (Resolved.of registry (readCtx X)) =
@@ -1721,7 +1671,7 @@ theorem cyclicOrder_of_kdOfVariable {registry : GRuleRegistry Sig} {D : Criteria
   have hactions : actionGoals registry (view registry X) (readCtx X) = [] := by
     unfold actionFailure at hact
     simpa only [Option.map_eq_none_iff, List.head?_eq_none_iff] using hact
-  have hattacker : attackerGoals registry D (view registry X) (readCtx X)
+  have hattacker : attackerGoals registry D (view registry X) X
       (({} : Certificate Sig).withNodes X) = [] := by
     unfold explainedFailure at hexp
     simpa only [Option.map_eq_none_iff, List.head?_eq_none_iff] using hexp

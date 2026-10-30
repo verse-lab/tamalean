@@ -120,8 +120,8 @@ theorem collisionCases_edgeUnique {registry : GRuleRegistry Sig}
         exact progresses_case List.mem_cons_self (isNode_eqIdx t t') (hin ht)
       · exact ⟨[], by simp [hl], fun _ h => nomatch h⟩
   unfold collisionCases
-  simp only [prunedCasesR, checkReductionFromG, hc, Option.map_some, Bool.not_true,
-    Bool.false_eq_true, ↓reduceIte]
+  simp only [prunedCasesR, checkReductionFromG, hc, Option.map_some, 
+    ]
   rcases progresses_filter hprog (fun br => !prunedCase registry br.2) with h | h
   · simp [h]
   · generalize List.filter _ _ = F at h ⊢

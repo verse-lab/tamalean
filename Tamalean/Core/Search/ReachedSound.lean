@@ -404,24 +404,20 @@ theorem collisionCases_pruned {registry : GRuleRegistry Sig}
     {next : Supply} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)}
     (h : collisionCases registry D next ctx r rc = some cs) :
     prunedCasesR registry D next ctx r = some cs := by
-  have key : ∀ (b : Bool) (o : Option (List (Supply × Ctx Sig))),
-      (if !b then none else
-        match o with
+  have key : ∀ (o : Option (List (Supply × Ctx Sig))),
+      (match o with
         | some [] => some []
         | some cases => if progresses ctx cases rc then some cases else none
         | none => none) = some cs → o = some cs := by
-    intro b o h
-    cases b
-    · simp at h
-    · simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
-      rcases o with _ | _ | ⟨c, cs'⟩
-      · cases h
+    intro o h
+    rcases o with _ | _ | ⟨c, cs'⟩
+    · cases h
+    · exact h
+    · simp only at h
+      split at h
       · exact h
-      · simp only at h
-        split at h
-        · exact h
-        · cases h
-  exact key _ _ h
+      · cases h
+  exact key _ h
 
 /-- **Every move the search takes is checked**: each move `acceptedMoves` offers comes with the
 cases the checker over the traces the criteria keep gives it, without those the syntactic closer

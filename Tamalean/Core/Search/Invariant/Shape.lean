@@ -467,15 +467,12 @@ theorem passes_eqTerms {eqs : List (Sig.GTermPattern × Sig.GTermPattern)}
 theorem Node.record_passes {n : Node Sig} (hn : n.passes P = true) (s : TimeMetaId) :
     Passes P (n.record s) := by
   intro c hc
-  simp only [Node.record, List.mem_append, List.mem_flatMap, List.mem_map] at hc
-  rcases hc with ⟨F, hF, hc⟩ | ⟨F, hF, rfl⟩
-  · have hFc := Node.premise_passes hn hF
-    cases F <;> simp only [Node.recordPremise, List.mem_cons, List.not_mem_nil, or_false] at hc <;>
-      rcases hc with rfl | rfl <;> exact hFc
-  · unfold Node.recordedConclusions at hF
-    split at hF
-    · cases hF
-    · exact Node.conclusion_passes hn hF
+  simp only [Node.record, List.mem_map] at hc
+  obtain ⟨F, hF, rfl⟩ := hc
+  unfold Node.recordedConclusions at hF
+  split at hF
+  · cases hF
+  · exact Node.conclusion_passes hn hF
 
 /-- **The expansion of a context that passes the test passes it**: a node's record does where the
 node does (`Node.record_passes`). -/
@@ -502,8 +499,7 @@ theorem Constraint.passes_substitute (T : GTheory Sig) {x : TermMetaId} {t : Sig
       · split
         · exact NNFFormula.passes_subst φ id hθ hc
         · exact hc
-  | frPremise n s => exact GTermPattern.passes_subst hθ n hc
-  | factInState F s | premiseAt F s | conclusionAt F s => exact GFactPattern.passes_subst hθ F hc
+  | conclusionAt F s => exact GFactPattern.passes_subst hθ F hc
   | termCondition c => exact GTermCondition.passes_subst hθ c hc
   | node s n => exact Node.passes_subst hc hθ
   | edge => exact hc
@@ -535,8 +531,7 @@ theorem Constraint.passes_replaceP {p q : Sig.GTermPattern}
   intro c hc
   cases c with
   | formula φ => exact replaceFormula_passes h φ hc
-  | frPremise n s => exact GTermPattern.passes_replaceP h n hc
-  | factInState F s | premiseAt F s | conclusionAt F s => exact GFactPattern.passes_replaceP h F hc
+  | conclusionAt F s => exact GFactPattern.passes_replaceP h F hc
   | termCondition c => cases c <;> exact GTermPattern.passes_replaceP h _ hc
   | node s n => exact Node.passes_replaceP hc h
   | edge => exact hc
@@ -567,8 +562,7 @@ theorem Constraint.passes_rename {σ : TermMetaId → Sig.GTermPattern} (hσ : S
   intro c hc
   cases c with
   | formula φ => exact NNFFormula.passes_subst φ ρ hσ hc
-  | frPremise n s => exact GTermPattern.passes_subst hσ n hc
-  | factInState F s | premiseAt F s | conclusionAt F s => exact GFactPattern.passes_subst hσ F hc
+  | conclusionAt F s => exact GFactPattern.passes_subst hσ F hc
   | termCondition c => exact GTermCondition.passes_subst hσ c hc
   | node s n =>
       exact Node.passes_ofSubst (Node.passes_iff.mp hc).1 fun m =>
@@ -1003,34 +997,6 @@ theorem unionPatternParts_passes (u : Sig.FunSym) :
   | .func _ [_], hp, q, hq | .func _ (_ :: _ :: _ :: _), hp, q, hq => by
       simp only [unionPatternParts, List.mem_singleton] at hq; subst hq; exact hp
 
-theorem copyWith_passes {a b : TermMetaId} {c d : Constraint Sig} (hc : c.passes P = true)
-    (h : copyWith a b c = some d) : d.passes P = true := by
-  have hθ : SubstPasses P (metaSubst1 (Sig := Sig) a b) := fun m => by
-    unfold metaSubst1; split <;> rfl
-  unfold copyWith at h
-  split at h
-  · split at h
-    · cases h; exact GTermPattern.passes_subst hθ _ hc
-    · cases h
-  · split at h
-    · cases h; exact GFactPattern.passes_subst hθ _ hc
-    · cases h
-  · cases h
-
-theorem copyAssigned_passes {A : List (TermMetaId × TermMetaId)} {c d : Constraint Sig}
-    (hc : c.passes P = true) (h : copyAssigned A c = some d) : d.passes P = true := by
-  have hθ : SubstPasses P (assignSubst (Sig := Sig) A) := fun m => by
-    unfold assignSubst; rfl
-  unfold copyAssigned at h
-  split at h
-  · split at h
-    · cases h; exact GTermPattern.passes_subst hθ _ hc
-    · cases h
-  · split at h
-    · cases h; exact GFactPattern.passes_subst hθ _ hc
-    · cases h
-  · cases h
-
 /-! ## Instances of a formula -/
 
 theorem passes_peelAllAux (φ : NNFFormula Sig) :
@@ -1370,13 +1336,6 @@ theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
         passes_nil⟩
   | edge s k t l => exact passes_cons.mpr ⟨rfl, passes_nil⟩
   | chain d t l => exact passes_cons.mpr ⟨rfl, passes_nil⟩
-  | copy c₀ c =>
-      obtain ⟨hc₀, h⟩ := hf
-      have h₀ := hctx.expand _ hc₀
-      refine passes_cons.mpr ⟨?_, passes_nil⟩
-      rcases h with ⟨a, b, h⟩ | ⟨A, h⟩
-      · exact copyWith_passes h₀ h
-      · exact copyAssigned_passes h₀ h
   | imported e n u leaf =>
       obtain ⟨rfl, he, hleaf, happ, A, s, hu⟩ := hf
       have hθ := useAt_passes hctx happ hu
@@ -1559,10 +1518,7 @@ theorem constraintArgs_passes_concrete {c : Constraint Sig}
   | formula φ =>
       have h' := (NNFFormula.passes_concrete φ).symm.trans h
       exact List.all_eq_true.mp h' p hp
-  | frPremise n _ =>
-      simp only [SolvedForm.constraintArgs, List.mem_singleton] at hp
-      subst hp; exact h
-  | factInState F _ | premiseAt F _ | conclusionAt F _ =>
+  | conclusionAt F _ =>
       have h' := factArgs_passes_concrete.trans h
       exact List.all_eq_true.mp h' p hp
   | termCondition cond =>
