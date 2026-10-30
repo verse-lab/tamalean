@@ -14,7 +14,7 @@ realized contexts; the constructors here reduce it to a statement about steps, i
 criteria come in (`TraceSurgery.lean`):
 
 * `ForbiddenPattern.ofStep`, for a criterion on single steps (`StepLocal`): the context names a
-  step (`ruleAt r j`) whose rule, with the premises and conclusions the context records at the
+  step (a node at `j`) whose rule, with the premises and conclusions the context records at the
   same slot (`premiseAt P j`, `conclusionAt C j`), has a shape the criterion rules out;
   `ForbiddenPattern.ofStepResolved` is the same for a shape that reads terms after the context's
   definitions;
@@ -80,13 +80,13 @@ def StepMatches (registry : GRuleRegistry Sig) (st : GStep Sig) (tv : Sig.TermVa
   st.lawfulRule = r ∧ (∀ P ∈ Ps, P.evalT registry.theory tv ∈ st.premise) ∧
     ∀ C ∈ Cs, C.evalT registry.theory tv ∈ st.conclusion
 
-/-- A step a realized context names, with what the context records at its slot. -/
+/-- A step a realized node names, with what a realized context records at its slot. -/
 theorem stepMatches_of_holds {ctx : Ctx Sig} {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
     {iv : TimeValuation} (hreal : ∀ c ∈ ctx, c.holds registry dt tv iv π)
-    {r : GLawfulProtocolRule Sig} {j : TimeMetaId} (hr : Constraint.ruleAt r j ∈ ctx) :
+    {n : Node Sig} {j : TimeMetaId} (hn : (Constraint.node j n).holds registry dt tv iv π) :
     ∃ h : iv j < dt.length,
-      StepMatches registry dt[iv j] tv r (premisesAt ctx j) (conclusionsAt ctx j) := by
-  obtain ⟨h, hrule⟩ := hreal _ hr
+      StepMatches registry dt[iv j] tv n.rule (premisesAt ctx j) (conclusionsAt ctx j) := by
+  obtain ⟨h, hrule, -⟩ := hn
   refine ⟨h, hrule, fun P hP => ?_, fun C hC => ?_⟩
   · obtain ⟨_, hm⟩ := hreal _ (mem_premisesAt hP)
     exact hm
@@ -101,17 +101,17 @@ def ofStep (name : String) (bad : StepShape Sig)
       bad r Ps Cs = true → StepMatches registry st tv r Ps Cs → False) :
     ForbiddenPattern registry NR where
   name := name
-  check ctx := ctx.expand.any fun c => match c with
-    | .ruleAt r j => bad r (premisesAt ctx.expand j) (conclusionsAt ctx.expand j)
+  check ctx := ctx.any fun c => match c with
+    | .node j n => bad n.rule (premisesAt ctx.expand j) (conclusionsAt ctx.expand j)
     | _ => false
   sound {dt} hv hn ctx hchk hreal := by
-    obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
-    have hreal := Ctx.expand_holds hv.1 hreal
+    obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+    have hreal := Ctx.expand_holds hv.1 henv
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     cases c with
-    | ruleAt r j =>
-        obtain ⟨h, hm⟩ := stepMatches_of_holds hreal hc
-        exact sound hn _ (List.getElem_mem h) tv r _ _ hb hm
+    | node j n =>
+        obtain ⟨h, hm⟩ := stepMatches_of_holds hreal (henv _ hc)
+        exact sound hn _ (List.getElem_mem h) tv n.rule _ _ hb hm
     | _ => simp at hb
 
 /-- **A forbidden step, read after the context's definitions**, for a criterion on single steps:
@@ -128,13 +128,13 @@ def ofStepResolved (name : String) (bad : ResolvedStepShape Sig)
   name := name
   check := resolvedStepCheck registry.theory bad
   sound {dt} hv hn ctx hchk hreal := by
-    obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
-    have hreal := Ctx.expand_holds hv.1 hreal
+    obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+    have hreal := Ctx.expand_holds hv.1 henv
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     cases c with
-    | ruleAt r j =>
-        obtain ⟨h, hm⟩ := stepMatches_of_holds hreal hc
-        exact sound hn _ (List.getElem_mem h) tv _ r _ _
+    | node j n =>
+        obtain ⟨h, hm⟩ := stepMatches_of_holds hreal (henv _ hc)
+        exact sound hn _ (List.getElem_mem h) tv _ n.rule _ _
           (resolveN_sound registry.theory tv (ctxDefs_sound registry hreal) _) hb hm
     | _ => simp at hb
 
@@ -256,8 +256,8 @@ def ofLoggedResolved (name : String) (rule : GLawfulProtocolRule Sig → Bool)
   name := name
   check := resolvedLogCheck registry.theory rule bad
   sound {dt} hv hn ctx hchk hreal := by
-    obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
-    have hreal := Ctx.expand_holds hv.1 hreal
+    obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+    have hreal := Ctx.expand_holds hv.1 henv
     have hres := fun p => resolveN_sound registry.theory tv (ctxDefs_sound registry hreal)
       ((ctxDefs registry.theory ctx.expand).length + 1) p
     have hsorted : ∀ p, (((sortedTerms ctx.expand).map fun p =>
@@ -271,10 +271,10 @@ def ofLoggedResolved (name : String) (rule : GLawfulProtocolRule Sig → Bool)
       exact sortedTerms_sound hreal q hq
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     cases c with
-    | ruleAt r j =>
+    | node j n =>
         simp only [Bool.and_eq_true, List.any_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hb
         obtain ⟨hrule, t, ht, hb⟩ := hb
-        obtain ⟨h, hr⟩ := hreal _ hc
+        obtain ⟨h, hr, -⟩ := henv _ hc
         -- the step logs `KU` of the value of `t`
         have hlog : GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'h).label := by
           have ho := hreal _ (mem_loggedKUAt ht)
@@ -312,29 +312,37 @@ def ofPair (name : String)
     ForbiddenPattern registry NR where
   name := name
   check ctx := ctx.expand.any fun c => match c with
-    | .formula (.atom true (.tLt i j)) => ctx.expand.any fun c₁ => match c₁ with
-        | .ruleAt r₁ i' => i' == i && ctx.expand.any fun c₂ => match c₂ with
-            | .ruleAt r₂ j' => j' == j &&
-                bad (r₁, premisesAt ctx.expand i, conclusionsAt ctx.expand i)
-                  (r₂, premisesAt ctx.expand j, conclusionsAt ctx.expand j)
+    | .formula (.atom true (.tLt i j)) => ctx.any fun c₁ => match c₁ with
+        | .node i' n₁ => i' == i && ctx.any fun c₂ => match c₂ with
+            | .node j' n₂ => j' == j &&
+                bad (n₁.rule, premisesAt ctx.expand i, conclusionsAt ctx.expand i)
+                  (n₂.rule, premisesAt ctx.expand j, conclusionsAt ctx.expand j)
             | _ => false
         | _ => false
     | _ => false
   sound {dt} hv hn ctx hchk hreal := by
-    obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
-    have hreal := Ctx.expand_holds hv.1 hreal
+    obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+    have hreal := Ctx.expand_holds hv.1 henv
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
-    rcases c with phi | _ | _ | _ | _ | _ | _ <;> try simp at hb
-    rcases phi with _ | _ | ⟨_ | _, _ | ⟨i, j⟩ | _ | _⟩ | _ | _ | _ | _ | _ | _ <;> try simp at hb
-    obtain ⟨c₁, hc₁, hb₁⟩ := hb
-    rcases c₁ with _ | _ | _ | _ | _ | ⟨r₁, i'⟩ | _ <;> try simp at hb₁
-    obtain ⟨rfl, c₂, hc₂, hb₂⟩ := hb₁
-    rcases c₂ with _ | _ | _ | _ | _ | ⟨r₂, j'⟩ | _ <;> try simp at hb₂
-    obtain ⟨rfl, hbad⟩ := hb₂
-    have hlt : iv i' < iv j' := hreal _ hc
-    obtain ⟨h₁, hm₁⟩ := stepMatches_of_holds hreal hc₁
-    obtain ⟨h₂, hm₂⟩ := stepMatches_of_holds hreal hc₂
-    exact sound hn _ _ h₁ h₂ hlt tv r₁ _ _ r₂ _ _ hbad hm₁ hm₂
+    cases c with
+    | formula phi =>
+      rcases phi with _ | _ | ⟨_ | _, _ | ⟨i, j⟩ | _ | _⟩ | _ | _ | _ | _ | _ | _ <;> try simp at hb
+      obtain ⟨c₁, hc₁, hb₁⟩ := hb
+      cases c₁ with
+      | node i' n₁ =>
+        simp only [Bool.and_eq_true, beq_iff_eq, List.any_eq_true] at hb₁
+        obtain ⟨rfl, c₂, hc₂, hb₂⟩ := hb₁
+        cases c₂ with
+        | node j' n₂ =>
+          simp only [Bool.and_eq_true, beq_iff_eq] at hb₂
+          obtain ⟨rfl, hbad⟩ := hb₂
+          have hlt : iv i' < iv j' := hreal _ hc
+          obtain ⟨h₁, hm₁⟩ := stepMatches_of_holds hreal (henv _ hc₁)
+          obtain ⟨h₂, hm₂⟩ := stepMatches_of_holds hreal (henv _ hc₂)
+          exact sound hn _ _ h₁ h₂ hlt tv n₁.rule _ _ n₂.rule _ _ hbad hm₁ hm₂
+        | _ => simp at hb₂
+      | _ => simp at hb₁
+    | _ => simp at hb
 
 /-- **A forbidden node, read after the context's definitions**, for a criterion on single steps
 that reads the argument at a position of the step's rule: a context with a node `bad` accepts,
@@ -393,22 +401,21 @@ def ofEdge (name : String) (bad : EdgeShape Sig)
   check := edgeCheck bad
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
-    have hreal := Ctx.expand_holds hv.1 hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     cases c with
     | edge s k t l =>
         obtain ⟨c₁, hc₁, hb₁⟩ := List.any_eq_true.mp hb
         cases c₁ with
-        | ruleAt r₁ s' =>
+        | node s' n₁ =>
             simp only [Bool.and_eq_true, beq_iff_eq, List.any_eq_true] at hb₁
             obtain ⟨rfl, c₂, hc₂, hb₂⟩ := hb₁
             cases c₂ with
-            | ruleAt r₂ t' =>
+            | node t' n₂ =>
                 simp only [Bool.and_eq_true, beq_iff_eq] at hb₂
                 obtain ⟨rfl, hbad⟩ := hb₂
                 obtain ⟨f, hlt, hcf, hpf, -⟩ := hreal _ hc
-                obtain ⟨h₁, hr₁⟩ := hreal _ hc₁
-                obtain ⟨h₂, hr₂⟩ := hreal _ hc₂
+                obtain ⟨h₁, hr₁, -⟩ := hreal _ hc₁
+                obtain ⟨h₂, hr₂, -⟩ := hreal _ hc₂
                 obtain ⟨_, hcf⟩ := GDetailedTrace.conclusion?_eq_some.mp hcf
                 obtain ⟨_, hpf⟩ := GDetailedTrace.premise?_eq_some.mp hpf
                 exact sound hn _ _ h₁ h₂ hlt k l f (by rw [hr₁, hr₂]; exact hbad) hcf hpf

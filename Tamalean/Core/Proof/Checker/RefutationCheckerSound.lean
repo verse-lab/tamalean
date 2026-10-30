@@ -98,7 +98,7 @@ theorem copyWith_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
       cases h
       simp only [Constraint.holds] at hc ⊢
       rw [evalT_metaSubst1 registry.theory hab F]; exact hc
-  | factInState _ _ | formula _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
+  | factInState _ _ | formula _ | termCondition _ | conclusionAt _ _
       | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ =>
       simp [copyWith] at h
 
@@ -152,7 +152,7 @@ theorem copyAssigned_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
       cases h
       simp only [Constraint.holds] at hc ⊢
       rw [evalT_subst_congr registry.theory hσ F]; exact hc
-  | factInState _ _ | formula _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
+  | factInState _ _ | formula _ | termCondition _ | conclusionAt _ _
       | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ =>
       simp [copyAssigned] at h
 
@@ -1797,7 +1797,7 @@ theorem takingSlots_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Si
       simpa [GFactPattern.evalT, registry.theory.normFact_eq, GFact.mapTerms,
         GFactPattern.eval, hval] using hm
     · simp only [hn] at hc0eq; exact absurd hc0eq (by simp)
-  | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
+  | formula _ | factInState _ _ | premiseAt _ _ | termCondition _
   | conclusionAt _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _
   | irreducible _ | irreducibleAC _ => simp at hc0eq
 
@@ -1838,7 +1838,7 @@ theorem mem_freshGenerations {ctx : Ctx Sig} {t : Sig.GTermPattern} {s : TimeMet
       obtain ⟨rfl, rfl⟩ := hpair
       exact ⟨n, hc, ht'⟩
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
-  | ruleAt _ _ | conclusionAt _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _
+  | conclusionAt _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _
   | irreducibleAC _ => cases hcs
 
 /-- **A slot of `generatingSlots` is that of a node that generates the name**, after the
@@ -1939,7 +1939,7 @@ private theorem observed_scan_mem {ctx : Ctx Sig} {A : GActionPattern Sig} {u : 
   rw [List.mem_filterMap] at hu
   obtain ⟨c0, hc0mem, hc0eq⟩ := hu
   cases c0 with
-  | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
+  | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
   | conclusionAt _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _
   | irreducible _ | irreducibleAC _ => simp at hc0eq
   | formula phi =>

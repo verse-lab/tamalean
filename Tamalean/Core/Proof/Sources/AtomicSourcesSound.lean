@@ -26,12 +26,12 @@ theorem ne_genFresh_of_isGenFreshRule_false {R : GLawfulProtocolRule Sig}
   rw [isGenFreshRule, heq] at h
   simp at h
 
-/-- What the guard witnesses: the `Fr` consumption constraint, and a recorded non-`gen_fresh`
+/-- What the guard witnesses: the `Fr` consumption constraint, and a node of a non-`gen_fresh`
 rule at the same slot. -/
 theorem honestFreshSlot_mem {t : Sig.GTermPattern} {ctx : Ctx Sig} {slot : TimeMetaId}
     (h : honestFreshSlot? t ctx = some slot) :
     Constraint.frPremise t slot ∈ ctx ∧
-      ∃ R, Constraint.ruleAt R slot ∈ ctx ∧ isGenFreshRule R = false := by
+      ∃ n, Constraint.node slot n ∈ ctx ∧ isGenFreshRule n.rule = false := by
   have hmem := List.mem_of_mem_head? h
   rw [List.mem_filterMap] at hmem
   obtain ⟨c, hc, heq⟩ := hmem
@@ -46,16 +46,16 @@ theorem honestFreshSlot_mem {t : Sig.GTermPattern} {ctx : Ctx Sig} {slot : TimeM
         obtain ⟨rfl, hany⟩ := hcond
         obtain ⟨c', hc', hc'eq⟩ := List.any_eq_true.mp hany
         cases c' with
-        | ruleAt R slot'' =>
+        | node slot'' n =>
             simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at hc'eq
             obtain ⟨rfl, hgf⟩ := hc'eq
-            exact ⟨hc, R, hc', hgf⟩
+            exact ⟨hc, n, hc', hgf⟩
         | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
-            | conclusionAt _ _ | node _ _
+            | conclusionAt _ _
             | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ =>
             simp at hc'eq
       next _ => simp at heq
-  | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
+  | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | conclusionAt _ _
       | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ => simp at heq
 
 /-- The guard really does witness an honest freshness use. -/
@@ -66,7 +66,7 @@ theorem honestFreshUse_of_slot {registry : GRuleRegistry Sig} {dt : GDetailedTra
     HonestFreshUse dt (registry.theory.normTerm (t.eval tv)) := by
   obtain ⟨hfr, R, hrule, hgf⟩ := honestFreshSlot_mem h
   obtain ⟨hlen, hfrPrem⟩ := henv _ hfr
-  obtain ⟨_hlen', hruleEq⟩ := henv _ hrule
+  obtain ⟨_hlen', hruleEq, -⟩ := henv _ hrule
   refine ⟨iv slot, hlen, ?_, ?_⟩
   · simpa [GFactPattern.evalT, registry.theory.normFact_eq,
       GFactPattern.eval, GFact.mapTerms] using hfrPrem

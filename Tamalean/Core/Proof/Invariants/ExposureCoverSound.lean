@@ -354,24 +354,24 @@ theorem exposure_origin (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
       obtain ⟨q, hq, hqp, hterminal, -⟩ := ih p hpi hbefore hgBefore hgFocus
       exact ⟨q, hq, Nat.lt_trans hqp hpi, hterminal, .inl (by omega)⟩
 
-/-! ## The rule the context records at a slot -/
+/-! ## The rule of the node the context records at a slot -/
 
 theorem ruleAtSlot?_mem {ctx : Ctx Sig} {slot : TimeMetaId} {R : GLawfulProtocolRule Sig}
-    (h : ruleAtSlot? ctx slot = some R) : Constraint.ruleAt R slot ∈ ctx := by
+    (h : ruleAtSlot? ctx slot = some R) : ∃ n, Constraint.node slot n ∈ ctx ∧ n.rule = R := by
   have hmem := List.mem_of_mem_head? h
   rw [List.mem_filterMap] at hmem
   obtain ⟨c, hc, hcR⟩ := hmem
   cases c with
-  | ruleAt R' s =>
+  | node s n =>
       simp only at hcR
       split at hcR
       · rename_i hs
         cases hcR
         rw [hs] at hc
-        exact hc
+        exact ⟨n, hc, rfl⟩
       · simp at hcR
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
-  | conclusionAt _ _ | node _ _
+  | conclusionAt _ _
   | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ => simp at hcR
 
 private theorem evalT_Fr (T : GTheory Sig) (k : Sig.GTermPattern) (tv : Sig.TermValuation) :

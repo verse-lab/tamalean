@@ -40,7 +40,7 @@ as it did.  Three kinds of constraint are, or may be, left as they are:
   `?x` in every fact and node of the context.  The defining equation stays, so a reader that
   resolves definitions still reads such a formula as it did.
 
-Constraints that name no term (`edge`, `chain`, `ruleAt`) are untouched: an edge or a chain is
+Constraints that name no term (`edge`, `chain`) are untouched: an edge or a chain is
 two positions of two nodes' rules, and a premise it solves is that position under the substituted instance
 (`Node.subst`).
 
@@ -82,7 +82,6 @@ def Constraint.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPatte
   | .factInState F s => .factInState (F.subst (substAt x t)) s
   | .premiseAt F s => .premiseAt (F.subst (substAt x t)) s
   | .termCondition c => .termCondition (c.subst (substAt x t))
-  | .ruleAt r s => .ruleAt r s
   | .conclusionAt F s => .conclusionAt (F.subst (substAt x t)) s
   | .node s n => .node s (n.subst (substAt x t))
   | .edge s k u l => .edge s k u l

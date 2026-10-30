@@ -69,17 +69,17 @@ def moveRules (registry : GRuleRegistry Sig)
     registry.rules.findIdx fun r =>
       AttackerRules.subsumes Sig r.rule (AttackerRules.kdApplyRule Sig ax.rule)
 
-/-- The context guard, returning the recorded consumer rule as well: a slot consuming `Fr t`
-under a recorded non-`gen_fresh` rule. -/
+/-- The context guard, returning the consumer rule as well: a slot consuming `Fr t` where the
+context has a node of a non-`gen_fresh` rule. -/
 def honestFreshSlotRule? (t : Sig.GTermPattern) (ctx : Ctx Sig) :
     Option (TimeMetaId × GLawfulProtocolRule Sig) :=
   (ctx.filterMap fun c => match c with
     | .frPremise t' slot =>
         if t' = t then
           (ctx.filterMap fun c' => match c' with
-            | .ruleAt R slot' =>
-                if decide (slot' = slot) && !AtomicSources.isGenFreshRule R then
-                  some (slot, R)
+            | .node slot' n =>
+                if decide (slot' = slot) && !AtomicSources.isGenFreshRule n.rule then
+                  some (slot, n.rule)
                 else none
             | _ => none).head?
         else none

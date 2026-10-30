@@ -103,10 +103,8 @@ theorem Node.recordPremise_metas {s : TimeMetaId} {F : GFactPattern Sig} {c : Co
 /-- **The slots of a node's record** are the node's slot. -/
 theorem Node.record_timeMetas {n : Node Sig} {s : TimeMetaId} {c : Constraint Sig}
     (hc : c ∈ n.record s) {u : TimeMetaId} (hu : u ∈ c.timeMetas) : u = s := by
-  simp only [Node.record, List.mem_cons, List.mem_append, List.mem_map,
-    List.mem_flatMap] at hc
-  rcases hc with rfl | ⟨F, _, hc⟩ | ⟨_, _, rfl⟩
-  · simpa [Constraint.timeMetas] using hu
+  simp only [Node.record, List.mem_append, List.mem_map, List.mem_flatMap] at hc
+  rcases hc with ⟨F, _, hc⟩ | ⟨_, _, rfl⟩
   · exact (Node.recordPremise_metas hc).1 u hu
   · simpa [Constraint.timeMetas] using hu
 
@@ -120,10 +118,9 @@ theorem Node.record_termMetas {n : Node Sig} {s : TimeMetaId} {c : Constraint Si
     split at hC
     · simp at hC
     · exact hC
-  simp only [Node.record, Node.premises, List.mem_cons, List.mem_append, List.mem_map,
+  simp only [Node.record, Node.premises, List.mem_append, List.mem_map,
     List.mem_flatMap] at hc
-  rcases hc with rfl | ⟨_, ⟨P, hP, rfl⟩, hc⟩ | ⟨C', hC', rfl⟩
-  · simp [Constraint.termMetas] at hm
+  rcases hc with ⟨_, ⟨P, hP, rfl⟩, hc⟩ | ⟨C', hC', rfl⟩
   · obtain ⟨x, hx, hmx⟩ :=
       GFactPattern.mem_metas_subst_of n.σ P ((Node.recordPremise_metas hc).2 m hm)
     exact Node.mem_metas_of_param (Node.mem_params_of_premise hP x hx) hmx
@@ -157,7 +154,7 @@ theorem Ctx.mem_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.expa
       rcases hc with rfl | rfl
       · exact .inl hd
       · exact .inr (.inr ⟨s, k, t, l, .inr hd, rfl⟩)
-  | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
+  | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
   | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
       rw [List.mem_singleton.mp hc]
       exact .inl hd
@@ -194,7 +191,7 @@ theorem Ctx.mem_expand_of_mem {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ c
   | node s n => simp [Constraint.isNode] at hn
   | edge s k t l => exact List.mem_cons_self ..
   | chain s k t l => exact List.mem_cons_self ..
-  | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
+  | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
   | conclusionAt _ _ | irreducible _ | irreducibleAC _ => exact List.mem_singleton_self _
 
 /-! ## The source view -/

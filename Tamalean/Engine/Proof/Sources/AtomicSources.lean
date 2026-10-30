@@ -32,13 +32,13 @@ in the direction used below: different names imply different rules. -/
 def isGenFreshRule (R : GLawfulProtocolRule Sig) : Bool :=
   decide (R.rule.name = (AttackerRules.genFresh Sig).rule.name)
 
-/-- A context slot that consumes `Fr t` under a rule the context records, and that rule is not
+/-- A context slot that consumes `Fr t` where the context has a node whose rule is not
 `gen_fresh`.  This is the framework's stand-in for Tamarin's `~`-sorted query variable. -/
 def honestFreshSlot? (t : Sig.GTermPattern) (ctx : Ctx Sig) : Option TimeMetaId :=
   (ctx.filterMap fun c => match c with
     | .frPremise t' slot =>
         if t' = t && ctx.any (fun c' => match c' with
-            | .ruleAt R slot' => decide (slot' = slot) && !isGenFreshRule R
+            | .node slot' n => decide (slot' = slot) && !isGenFreshRule n.rule
             | _ => false) then
           some slot
         else none

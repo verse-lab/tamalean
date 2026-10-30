@@ -302,10 +302,10 @@ end Clean
 
 /-! ## The rule the context records at a slot -/
 
-/-- The rule the context records at `slot` (its first `ruleAt … slot`). -/
+/-- The rule of the first node the context records at `slot`. -/
 def ruleAtSlot? (ctx : Ctx Sig) (slot : TimeMetaId) : Option (GLawfulProtocolRule Sig) :=
   (ctx.filterMap fun c => match c with
-    | .ruleAt R s => if s = slot then some R else none
+    | .node s n => if s = slot then some n.rule else none
     | _ => none).head?
 
 /-! ## Precomputed analyses

@@ -11,8 +11,9 @@ patterns it records at a slot (`premisesAt`, `conclusionsAt`), and the step shap
 given by (`StepShape`).
 
 A pattern reads the context's expansion (`Ctx.expand`): a step that a node records reads as the
-loose record of its instance, its rule, premises and recorded conclusions at its slot, and its
-premises in the state there; a chain's step has its conclusions next to its node.  On a context without nodes the expansion is the context.
+loose record of its instance, its premises and recorded conclusions at its slot, and its premises
+in the state there; a chain's step has its conclusions next to its node.  A step's rule is its
+node's, which a pattern reads off the context itself.  On a context without nodes the expansion is the context.
 
 A context keeps its equations and does not substitute them, so a pattern it records can stand for
 more than it shows: `KD(?x)` with `?x = <a, b>` among the equations is `KD` of a pair.  A shape
@@ -68,16 +69,16 @@ to the terms its test depends on. -/
 abbrev ResolvedStepShape (Sig : GProtocolSignature) :=
   (Sig.GTermPattern → Sig.GTermPattern) → StepShape Sig
 
-/-- **The check of a forbidden step read after the context's definitions**: the context's
-expansion names a step (`ruleAt r j`) whose rule, with the premises and conclusions it records at
-the slot, has a shape `bad` accepts under the substitution of the context's definitions.  The
-definitions are computed when `bad` first applies the substitution, and once. -/
+/-- **The check of a forbidden step read after the context's definitions**: the context has a
+node at a slot whose rule, with the premises and conclusions its expansion records at the slot,
+has a shape `bad` accepts under the substitution of the context's definitions.  The definitions
+are computed when `bad` first applies the substitution, and once. -/
 def resolvedStepCheck (T : GTheory Sig) (bad : ResolvedStepShape Sig) (ctx : Ctx Sig) : Bool :=
   let ex := ctx.expand
   let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ex
-  ex.any fun c => match c with
-    | .ruleAt r j =>
-        bad (fun p => resolveN defs.get (defs.get.length + 1) p) r (premisesAt ex j)
+  ctx.any fun c => match c with
+    | .node j n =>
+        bad (fun p => resolveN defs.get (defs.get.length + 1) p) n.rule (premisesAt ex j)
           (conclusionsAt ex j)
     | _ => false
 
@@ -128,8 +129,8 @@ context sorts, which stand for a fresh name or a public constant. -/
 abbrev SortedTermShape (Sig : GProtocolSignature) :=
   (Sig.GTermPattern → Bool) → Sig.GTermPattern → Bool
 
-/-- **The check of a forbidden logged term read after the context's definitions**: the context's
-expansion names a step (`ruleAt r j`) of a rule `rule` accepts, and logs at its slot the `KU` of
+/-- **The check of a forbidden logged term read after the context's definitions**: the context has
+a node of a rule `rule` accepts, and logs at its slot the `KU` of
 a term (`KU t @ #j`) that `bad` accepts after the substitution of the context's definitions, or
 that a positive equation of the context (`ctxEqPairs`) equates with a term `bad` accepts, both
 sides after the substitution.  `bad` is given the test of the terms the context sorts
@@ -144,9 +145,9 @@ def resolvedLogCheck (T : GTheory Sig) (rule : GLawfulProtocolRule Sig → Bool)
   let eqs : Thunk (List (Sig.GTermPattern × Sig.GTermPattern)) :=
     Thunk.mk fun _ => (ctxEqPairs T ex).map fun e => (res e.1, res e.2)
   let off := fun p => bad (fun q => sorted.get.contains q) p
-  ex.any fun c => match c with
-    | .ruleAt r j =>
-        rule r && (loggedKUAt ex j).any fun t =>
+  ctx.any fun c => match c with
+    | .node j n =>
+        rule n.rule && (loggedKUAt ex j).any fun t =>
           off (res t) || eqs.get.any fun e =>
             (decide (e.1 = res t) && off e.2) || (decide (e.2 = res t) && off e.1)
     | _ => false
@@ -175,15 +176,14 @@ and the rule of the step it enters, with the position of the premise. -/
 abbrev EdgeShape (Sig : GProtocolSignature) :=
   GLawfulProtocolRule Sig × Nat → GLawfulProtocolRule Sig × Nat → Bool
 
-/-- **The check of a forbidden edge**: the context's expansion has an edge (`edge s k t l`)
-between two steps it names (`ruleAt r₁ s`, `ruleAt r₂ t`), whose rules, with the positions of
-the conclusion and of the premise, `bad` accepts. -/
+/-- **The check of a forbidden edge**: the context has an edge (`edge s k t l`) between two steps
+it has nodes of (at `s` and at `t`), whose rules, with the positions of the conclusion and of the
+premise, `bad` accepts. -/
 def edgeCheck (bad : EdgeShape Sig) (ctx : Ctx Sig) : Bool :=
-  let ex := ctx.expand
-  ex.any fun c => match c with
-    | .edge s k t l => ex.any fun c₁ => match c₁ with
-        | .ruleAt r₁ s' => s' == s && ex.any fun c₂ => match c₂ with
-            | .ruleAt r₂ t' => t' == t && bad (r₁, k) (r₂, l)
+  ctx.any fun c => match c with
+    | .edge s k t l => ctx.any fun c₁ => match c₁ with
+        | .node s' n₁ => s' == s && ctx.any fun c₂ => match c₂ with
+            | .node t' n₂ => t' == t && bad (n₁.rule, k) (n₂.rule, l)
             | _ => false
         | _ => false
     | _ => false

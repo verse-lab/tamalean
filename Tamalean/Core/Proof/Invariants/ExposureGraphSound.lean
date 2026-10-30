@@ -200,7 +200,9 @@ theorem graphSource_goalCoversOn (registry : GRuleRegistry Sig) [E : RegistryEvi
     have := hsfr
     rw [evalT_Fr, hn] at this
     exact this
-  obtain ⟨_, hsrule⟩ := hview _ (ruleAtSlot?_mem hRs)
+  obtain ⟨nRs, hnRs, hnRsR⟩ := ruleAtSlot?_mem hRs
+  obtain ⟨_, hsrule, -⟩ := hview _ hnRs
+  rw [hnRsR] at hsrule
   -- the goal: the name logged as `KU` at the use's slot, by a step of a rule `nameStep` keeps
   have hobs := hgoal _ (List.mem_singleton_self _)
   simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,

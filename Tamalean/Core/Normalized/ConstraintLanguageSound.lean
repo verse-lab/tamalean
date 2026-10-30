@@ -108,8 +108,6 @@ def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       ∃ h : iv slot < dt.length,
         F.evalT registry.theory tv ∈ (dt[iv slot]'h).premise
   | .termCondition c => c.evalT registry.theory tv
-  | .ruleAt rule slot =>
-      ∃ h : iv slot < dt.length, (dt[iv slot]'h).lawfulRule = rule
   | .conclusionAt F slot =>
       ∃ h : iv slot < dt.length,
         F.evalT registry.theory tv ∈ (dt[iv slot]'h).conclusion
@@ -135,7 +133,6 @@ theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | factInState F slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | premiseAt F slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | termCondition _ => simp [holds]
-  | ruleAt rule slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | conclusionAt F slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | node slot n => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | edge s k t l =>
@@ -162,7 +159,6 @@ theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       simp only [holds]
       rw [GFactPattern.evalT_congr registry.theory F h]
   | termCondition condition => exact condition.evalT_congr registry.theory h
-  | ruleAt _ _ => simp [holds]
   | conclusionAt F slot =>
       simp only [holds]
       rw [GFactPattern.evalT_congr registry.theory F h]

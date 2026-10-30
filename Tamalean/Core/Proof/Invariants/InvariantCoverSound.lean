@@ -244,11 +244,11 @@ theorem ephSlotN_sound {registry : GRuleRegistry Sig} (hpayload : registry.fresh
     simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at hcm
     obtain ⟨rfl, d, hd, hdm⟩ := hcm
     split at hdm
-    · rename_i r s'
+    · rename_i s' nd
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hdm
       obtain ⟨rfl, hr⟩ := hdm
       obtain ⟨hlt, hmem⟩ := henv _ hc
-      obtain ⟨_, hrule⟩ := henv _ hd
+      obtain ⟨_, hrule, -⟩ := henv _ hd
       have hmem' : GFact.Fr (registry.theory.normTerm (tv m')) ∈
           filterLinear (dt[iv s']'hlt).premise := by
         simpa [KnowledgeInvariant.evalT_Fr] using hmem

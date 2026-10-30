@@ -48,9 +48,9 @@ instance the reduction found (`matchedRuleBody` here; `stepRecord` for the steps
 `coerceAtSlot` for a `coerce` the criteria order).  Its side conditions and its
 actions stand next to it, as the reductions read them most.  No reduction but `nodeEq` reads a
 node as such.  Each reads the context through its expansion (`Ctx.expand`, every node replaced by
-its loose record) wherever it reads what a node records: a step's rule (`ruleAt`), its premises
-(`premiseAt`, `frPremise`, `factInState`), its conclusions (`conclusionAt`), its actions
-(observations) and its side conditions (sort conditions).  What a node never records (equations,
+its loose record) wherever it reads what a node records: a step's premises (`premiseAt`,
+`frPremise`, `factInState`), its conclusions (`conclusionAt`), its actions (observations) and its
+side conditions (sort conditions).  What a node never records (equations,
 orderings, the formulas the reductions open or instantiate, chains) it reads off the context
 itself, which the expansion leaves as it is.  Every case extends the context itself, with fresh
 slots and metavariables from its supply, so a node stays a node; the case of `substitute` is
@@ -507,11 +507,9 @@ def checkSplitAtomsReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx
       (resolveN defs n l) (resolveN defs n r)).map (·.map (assignmentBranch next ctx))
   else none
 
-/-- The rule the context records at `slot` (its first `ruleAt … slot`). -/
+/-- The rule of the first node the context records at `slot`. -/
 def ruleAtSlot? (ctx : Ctx Sig) (slot : TimeMetaId) : Option (GLawfulProtocolRule Sig) :=
-  (ctx.filterMap fun c => match c with
-    | .ruleAt R s => if s = slot then some R else none
-    | _ => none).head?
+  (nodesAt ctx slot).head?.map (·.rule)
 
 /-- The `splitNotBefore i j` reduction: the context has `¬(#i < #j)`; then `#i = #j`, or
 `#j < #i`. -/
@@ -757,19 +755,19 @@ def checkUniversalNegativeOrEscape (ctx : Ctx Sig) :
           | _ => false
   | _ => false
 
-/-- Two different rule identities assigned to time slots known equal are
-inconsistent.  Both orientations of the equality endpoints are accepted. -/
+/-- Two nodes of different rules at time slots known equal are inconsistent.  Both orientations
+of the equality endpoints are accepted. -/
 def checkRuleMismatchAtEqualSlots (ctx : Ctx Sig) : Bool :=
   ctx.any fun c => match c with
     | .formula (.atom true (.tEq left right)) =>
         ctx.any fun d => match d with
-          | .ruleAt rule ruleSlot =>
+          | .node ruleSlot n =>
               ctx.any fun e => match e with
-                | .ruleAt other otherSlot =>
+                | .node otherSlot m =>
                     decide
                       (((ruleSlot = left ∧ otherSlot = right) ∨
                         (ruleSlot = right ∧ otherSlot = left)) ∧
-                        other ≠ rule)
+                        m.rule ≠ n.rule)
                 | _ => false
           | _ => false
     | _ => false
@@ -785,9 +783,10 @@ def isUnivNegShape : Constraint Sig → Bool
 signed atoms close directly; a positive action atom also closes against a
 universally quantified negative action, optionally underneath one message
 universal whose bound variable accounts for every meta in the negative action;
-two distinct rules cannot both have fired at the same trace slot; and a fresh
+two nodes of distinct rules cannot both have fired at the same trace slot; and a fresh
 term cannot equal a function application.  Rule mismatch also closes when the
-two symbolic slots are related by a positive time equality. -/
+two symbolic slots are related by a positive time equality.  It reads the nodes of what it is
+given: a caller gives it a context's expansion followed by its nodes (`Ctx.sourceView`). -/
 def checkCloser (ctx : Ctx Sig) : Closer → Bool
   | .contra =>
       (ctx.any fun c => match c with
@@ -797,10 +796,10 @@ def checkCloser (ctx : Ctx Sig) : Closer → Bool
         | .formula (.atom true (.action A _)) => checkUniversalNegativeAction A d
         | _ => false)
       || (ctx.any fun c => match c with
-        | .ruleAt rule slot =>
+        | .node slot n =>
             ctx.any fun d => match d with
-              | .ruleAt other otherSlot =>
-                  decide (otherSlot = slot ∧ other ≠ rule)
+              | .node otherSlot m =>
+                  decide (otherSlot = slot ∧ m.rule ≠ n.rule)
               | _ => false
         | _ => false)
       || (ctx.any fun c => match c with
@@ -844,10 +843,10 @@ def checkCloserF (fs : Bool) (ctx : Ctx Sig) (closer : Closer) (cs : Bool := fal
         | .formula (.atom true (.action A _)) => checkUniversalNegativeAction A d
         | _ => false)
       || (ctx.any fun c => match c with
-        | .ruleAt rule slot =>
+        | .node slot n =>
             ctx.any fun d => match d with
-              | .ruleAt other otherSlot =>
-                  decide (otherSlot = slot ∧ other ≠ rule)
+              | .node otherSlot m =>
+                  decide (otherSlot = slot ∧ m.rule ≠ n.rule)
               | _ => false
         | _ => false)
       || (ctx.any fun c => match c with
@@ -894,32 +893,38 @@ the whole check of the file, the search included, which runs them at every node)
 pruning filter each would run on every branch of every reduction, in the kernel.  Measured
 there on the same proofs, in the same count: the slot-equality test alone, one scan of the
 context, 4% and 15% more; the cycle test 16% and 19%; the occurs check 1% and 13%; the three
-together 20% and 31%. -/
+together 20% and 31%.
+
+It is given the context itself: `checkCloser`'s disjuncts read the context's expansion followed by
+its nodes (`Ctx.sourceView`), whose rules they compare, and every other one the expansion. -/
 def checkCloserT (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Closer → Bool
   | .contra =>
-      checkCloserF registry.theory.freshSafe ctx .contra registry.theory.constructorStructural
-        || clashEquation registry ctx
-        || openContra registry ctx
-        || sortedClash registry ctx
-        || atomDistinctClash registry ctx
-        || timeGuardClash registry ctx
-        || orderClash ctx
-        || cyclicOrder ctx
-        || slotEqClash ctx
-        || adjacentClash ctx
-        || occursClash registry ctx
-        || irreducibleClash registry ctx
+      let ex := ctx.expand
+      checkCloserF registry.theory.freshSafe ctx.sourceView .contra
+          registry.theory.constructorStructural
+        || clashEquation registry ex
+        || openContra registry ex
+        || sortedClash registry ex
+        || atomDistinctClash registry ex
+        || timeGuardClash registry ex
+        || orderClash ex
+        || cyclicOrder ex
+        || slotEqClash ex
+        || adjacentClash ex
+        || occursClash registry ex
+        || irreducibleClash registry ex
 
 /-! Focused computation checks for the two logical forms above. -/
 
 /-- `checkReductionFrom` with the trivially-contradictory branches removed: a branch the
-syntactic contra closer already discharges, on its expansion (`Ctx.expand`), needs no sub-plan —
+syntactic contra closer already discharges, on its expansion and nodes (`Ctx.sourceView`), needs
+no sub-plan —
 the checker infers it.  This is the branch list `checkPlanFrom` pairs sub-plans against. -/
 def checkReductionPrunedFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Supply × Ctx Sig)) :=
   (checkReductionFrom registry next ctx r).map
     (·.filter (fun br =>
-      !checkCloserF registry.theory.freshSafe br.2.expand .contra
+      !checkCloserF registry.theory.freshSafe br.2.sourceView .contra
         registry.theory.constructorStructural))
 
 /-- `checkReduction` with the trivially-contradictory branches removed, for a context by itself:
@@ -929,7 +934,7 @@ def checkReductionPruned (registry : GRuleRegistry Sig) [RegistryEvidence regist
     Option (List (Ctx Sig)) :=
   (checkReduction registry ctx r).map
     (·.filter (fun br =>
-      !checkCloserF registry.theory.freshSafe br.expand .contra
+      !checkCloserF registry.theory.freshSafe br.sourceView .contra
         registry.theory.constructorStructural))
 
 /-!
@@ -945,7 +950,7 @@ mutual
 /-- The structural plan checker (see the note above), with the supply `next` of the context. -/
 def checkPlanFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) : Plan Sig → Bool
-  | .close c => checkCloserT registry ctx.expand c
+  | .close c => checkCloserT registry ctx c
   | .reduce r cases =>
       match checkReductionPrunedFrom registry next ctx r with
       | none => false
@@ -998,7 +1003,7 @@ theorem observed_slot_mem {ctx : Ctx Sig} {A : GActionPattern Sig}
   | factInState _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | ruleAt _ _ | conclusionAt _ _ | node _ _
+  | conclusionAt _ _ | node _ _
   | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ => simp at hc0eq
 
 end Tamalean.Core.Refutation.Checker
