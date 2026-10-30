@@ -94,9 +94,9 @@ example (registry : GRuleRegistry Sig) (f : Sig.FunSym) (as : List Sig.GTermPatt
 /-! Focused computations of a step's node, the origin of an action at a slot without one
 (`actionOriginBranches`, as `solveAction` takes it): the step is a node at the action's slot, with
 its side conditions and its actions next to it, and its premises exploited at the slots after it:
-a `KU` premise is logged before the step, an `Fr` premise gets an `fr` node and an edge.  Through
-the expansion, ordinary premises are `factInState`, and fresh premises additionally retain their
-linear view.  An attacker's step records no conclusion. -/
+a `KU` premise is logged before the step, an `Fr` premise gets an `fr` node and an edge.  The
+expansion has nothing of an attacker's step: its premises are its node's, and it records no
+conclusion. -/
 
 example :
     let t : Sig.GTermPattern := .const "m"
@@ -114,8 +114,7 @@ example :
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
     (caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩)).map Ctx.expand =
-      [[.factInState (.KU t) ⟨0⟩, .premiseAt (.KU t) ⟨0⟩,
-        .observed (.K t) ⟨0⟩, .observed (.KU t) ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩,
+      [[.observed (.K t) ⟨0⟩, .observed (.KU t) ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩,
         .observed A ⟨0⟩]] := by
   rfl
 
@@ -125,7 +124,7 @@ example :
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.genFresh Sig] }
     (caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩)).map Ctx.expand =
-      [[.factInState (.Fr t) ⟨0⟩, .frPremise t ⟨0⟩, .observed (.KU t) ⟨0⟩,
+      [[.observed (.KU t) ⟨0⟩,
         .termCondition (.isFresh t),
         .observed (.Fresh t) ⟨1⟩, .edge ⟨1⟩ 0 ⟨0⟩ 0, .ltIdx ⟨1⟩ ⟨0⟩,
         .observed A ⟨0⟩]] := by

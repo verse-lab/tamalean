@@ -343,17 +343,13 @@ example : Lemmas.exponent_secret := by
 /-! ## The axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkDefVariantsReduction_sound' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkDefVariantsReduction_sound' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkDefVariantsReduction_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkSortVariantsReduction_sound' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkSortVariantsReduction_sound' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkSortVariantsReduction_sound

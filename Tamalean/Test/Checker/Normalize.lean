@@ -85,29 +85,27 @@ private def tower : Pat := expP (expP g (mv 1)) (mv 2)
 
 /-- **A cancelling product**: every occurrence is rewritten, in a fact and in an equation. -/
 example : checkReduction registry
-    [.factInState (.Out (expP g product)) ⟨0⟩, eq (mv 5) product] (.normalize product (mv 3)) =
-    some [[.factInState (.Out (expP g (mv 3))) ⟨0⟩, eq (mv 5) (mv 3)]] := by decide +kernel
+    [.conclusionAt (.Out (expP g product)) ⟨0⟩, eq (mv 5) product] (.normalize product (mv 3)) =
+    some [[.conclusionAt (.Out (expP g (mv 3))) ⟨0⟩, eq (mv 5) (mv 3)]] := by decide +kernel
 
 /-- **A tower**, by itself and below a hash. -/
 example : checkReduction registry
-    [.factInState (.Out tower) ⟨0⟩, .factInState (.Out (hP tower)) ⟨1⟩]
+    [.conclusionAt (.Out tower) ⟨0⟩, .conclusionAt (.Out (hP tower)) ⟨1⟩]
     (.normalize tower (expP g (multP (mv 1) (mv 2)))) =
-    some [[.factInState (.Out (expP g (multP (mv 1) (mv 2)))) ⟨0⟩,
-      .factInState (.Out (hP (expP g (multP (mv 1) (mv 2))))) ⟨1⟩]] := by decide +kernel
+    some [[.conclusionAt (.Out (expP g (multP (mv 1) (mv 2)))) ⟨0⟩,
+      .conclusionAt (.Out (hP (expP g (multP (mv 1) (mv 2))))) ⟨1⟩]] := by decide +kernel
 
-/-- **Every kind of constraint that names a term**: a fresh premise, a premise, a conclusion, a
-sort condition, an observation, and a formula under a binder.  The
+/-- **Every kind of constraint that names a term**: a conclusion, a sort condition, an
+observation, and a formula under a binder.  The
 binder is of `?1`, a variable of the term: the equality holds under every valuation, so nothing
 is captured.  A constraint that names no term stays. -/
 example : checkReduction registry
-    [.frPremise tower ⟨0⟩, .premiseAt (.In tower) ⟨0⟩, .conclusionAt (.Out tower) ⟨0⟩,
+    [.conclusionAt (.Out tower) ⟨0⟩,
       isFresh tower, Constraint.observed (ikey tower) ⟨0⟩,
       .formula (.allM .msg ⟨1⟩ (.atom false (.action (ikey tower) ⟨0⟩))),
       .edge ⟨0⟩ 0 ⟨1⟩ 0]
     (.normalize tower (expP g (multP (mv 1) (mv 2)))) =
-    some [[.frPremise (expP g (multP (mv 1) (mv 2))) ⟨0⟩,
-      .premiseAt (.In (expP g (multP (mv 1) (mv 2)))) ⟨0⟩,
-      .conclusionAt (.Out (expP g (multP (mv 1) (mv 2)))) ⟨0⟩,
+    some [[.conclusionAt (.Out (expP g (multP (mv 1) (mv 2)))) ⟨0⟩,
       isFresh (expP g (multP (mv 1) (mv 2))),
       Constraint.observed (ikey (expP g (multP (mv 1) (mv 2)))) ⟨0⟩,
       .formula (.allM .msg ⟨1⟩
@@ -117,27 +115,27 @@ example : checkReduction registry
 /-- **A normal-form condition is left as it is**: it is about its pattern as written.  The fact
 next to it is rewritten. -/
 example : checkReduction registry
-    [.irreducible (expP g product), .factInState (.Out (expP g product)) ⟨0⟩]
+    [.irreducible (expP g product), .conclusionAt (.Out (expP g product)) ⟨0⟩]
     (.normalize product (mv 3)) =
-    some [[.irreducible (expP g product), .factInState (.Out (expP g (mv 3))) ⟨0⟩]] := by
+    some [[.irreducible (expP g product), .conclusionAt (.Out (expP g (mv 3))) ⟨0⟩]] := by
   decide +kernel
 
 /-! ## 2. What it rejects, and what it accepts -/
 
 /-- **Rejected: two terms that are not equal.** -/
-example : checkReduction registry [.factInState (.Out product) ⟨0⟩]
+example : checkReduction registry [.conclusionAt (.Out product) ⟨0⟩]
     (.normalize product (mv 2)) = none := by decide +kernel
 
 /-- **Rejected: a replacement with a metavariable the term lacks**, though the two are equal
 modulo the theory: `?3` as the product. -/
-example : checkReduction registry [.factInState (.Out (mv 3)) ⟨0⟩]
+example : checkReduction registry [.conclusionAt (.Out (mv 3)) ⟨0⟩]
     (.normalize (mv 3) product) = none := by decide +kernel
 
 /-- **Accepted: a replacement that is no normal form.**  The check asks that the two are equal,
 not that the second is normal: here the normal form is rewritten into the tower. -/
-example : checkReduction registry [.factInState (.Out (expP g (multP (mv 1) (mv 2)))) ⟨0⟩]
+example : checkReduction registry [.conclusionAt (.Out (expP g (multP (mv 1) (mv 2)))) ⟨0⟩]
     (.normalize (expP g (multP (mv 1) (mv 2))) tower) =
-    some [[.factInState (.Out tower) ⟨0⟩]] := by decide +kernel
+    some [[.conclusionAt (.Out tower) ⟨0⟩]] := by decide +kernel
 
 /-! ## 3. A node -/
 
@@ -179,22 +177,22 @@ private def hX (a : PatX) : PatX := .func .h [a]
 
 /-- **A sum with a repeated summand**: `(?0 ⊕ ?1) ⊕ ?1` is `?0`. -/
 example : checkReduction registry
-    [.factInState (.Out (hX (xorP (xorP (mx 0) (mx 1)) (mx 1)))) ⟨0⟩]
+    [.conclusionAt (.Out (hX (xorP (xorP (mx 0) (mx 1)) (mx 1)))) ⟨0⟩]
     (.normalize (xorP (xorP (mx 0) (mx 1)) (mx 1)) (mx 0)) =
-    some [[.factInState (.Out (hX (mx 0))) ⟨0⟩]] := by decide +kernel
+    some [[.conclusionAt (.Out (hX (mx 0))) ⟨0⟩]] := by decide +kernel
 
 /-- **A sum that is the unit**: `?1 ⊕ ?1` is `zero`. -/
-example : checkReduction registry [.factInState (.Out (xorP (mx 1) (mx 1))) ⟨0⟩]
+example : checkReduction registry [.conclusionAt (.Out (xorP (mx 1) (mx 1))) ⟨0⟩]
     (.normalize (xorP (mx 1) (mx 1)) zeroP) =
-    some [[.factInState (.Out zeroP) ⟨0⟩]] := by decide +kernel
+    some [[.conclusionAt (.Out zeroP) ⟨0⟩]] := by decide +kernel
 
 /-- **Summands out of order**: `?1 ⊕ ?0` is no normal form, and `?0 ⊕ ?1` is its. -/
-example : checkReduction registry [.factInState (.Out (xorP (mx 1) (mx 0))) ⟨0⟩]
+example : checkReduction registry [.conclusionAt (.Out (xorP (mx 1) (mx 0))) ⟨0⟩]
     (.normalize (xorP (mx 1) (mx 0)) (xorP (mx 0) (mx 1))) =
-    some [[.factInState (.Out (xorP (mx 0) (mx 1))) ⟨0⟩]] := by decide +kernel
+    some [[.conclusionAt (.Out (xorP (mx 0) (mx 1))) ⟨0⟩]] := by decide +kernel
 
 /-- **Rejected**: `?0 ⊕ ?1` is not `?0`. -/
-example : checkReduction registry [.factInState (.Out (xorP (mx 0) (mx 1))) ⟨0⟩]
+example : checkReduction registry [.conclusionAt (.Out (xorP (mx 0) (mx 1))) ⟨0⟩]
     (.normalize (xorP (mx 0) (mx 1)) (mx 0)) = none := by decide +kernel
 
 end Xor
@@ -239,7 +237,7 @@ open Pads in
 
 open Pads in
 /-- **Rejected: a replacement that reads back with a metavariable the term lacks.** -/
-example : checkReduction registry [.factInState (.Out (mx 3)) ⟨0⟩]
+example : checkReduction registry [.conclusionAt (.Out (mx 3)) ⟨0⟩]
     (.normalize (mx 3) (xorP (xorP (mx 3) (mx 9)) (mx 9))) = none := by decide +kernel
 
 end Readback
@@ -269,24 +267,24 @@ private def moved (ctx : Ctx S) : Option (Ctx S) :=
 
 -- no term is looked for on a path whose last step rewrote nothing
 #guard (Search.normalizationMove? registry
-  [.factInState (.Out (expP g cancelling)) ⟨0⟩] {}).isNone
+  [.conclusionAt (.Out (expP g cancelling)) ⟨0⟩] {}).isNone
 -- after a step that rewrote the context: the product, with its normal form
 #guard (Search.normalizationMove? registry
-  [.factInState (.Out (expP g cancelling)) ⟨0⟩] rewrote).bind asRewrite
+  [.conclusionAt (.Out (expP g cancelling)) ⟨0⟩] rewrote).bind asRewrite
     == some (cancelling, mv 3, 1)
 -- below a hash, at which the carrier normalizes argument-wise, the term is the same
 #guard (Search.normalizationMove? registry
-  [.factInState (.Out (hP (expP g cancelling))) ⟨0⟩] rewrote).bind asRewrite
+  [.conclusionAt (.Out (hP (expP g cancelling))) ⟨0⟩] rewrote).bind asRewrite
     == some (cancelling, mv 3, 1)
 -- a normal term: no move
 #guard (Search.normalizationMove? registry
-  [.factInState (.Out (expP (mv 0) (mv 2))) ⟨0⟩] rewrote).isNone
+  [.conclusionAt (.Out (expP (mv 0) (mv 2))) ⟨0⟩] rewrote).isNone
 
 -- innermost first: of a product in a product, the inner one, then the outer one
 #guard (Search.normalizationMove? registry
-  [.factInState (.Out product) ⟨0⟩] rewrote).bind asRewrite
+  [.conclusionAt (.Out product) ⟨0⟩] rewrote).bind asRewrite
     == some (multP (mv 1) (multP (multP (mv 2) (mv 3)) (invP (mv 1))), multP (mv 2) (mv 3), 1)
-#guard ((moved [.factInState (.Out product) ⟨0⟩]).bind fun c =>
+#guard ((moved [.conclusionAt (.Out product) ⟨0⟩]).bind fun c =>
     (Search.normalizationMove? registry c rewrote).bind asRewrite)
     == some (multP (multP (mv 2) (mv 3)) (invP (mv 2)), mv 3, 1)
 
@@ -295,13 +293,13 @@ private def moved (ctx : Ctx S) : Option (Ctx S) :=
 #guard !openNormal registry.theory (multP (mv 8) (mv 3))
 #guard Search.rearranges (multP (mv 8) (mv 3)) (Search.normPat registry.theory (multP (mv 8) (mv 3)))
 #guard (Search.normalizationMove? registry
-  [.factInState (.Out (expP g (multP (mv 8) (mv 3)))) ⟨0⟩] rewrote).isNone
+  [.conclusionAt (.Out (expP g (multP (mv 8) (mv 3)))) ⟨0⟩] rewrote).isNone
 -- a cancellation and a tower are no rearrangements
 #guard !Search.rearranges cancelling (mv 3)
 #guard !Search.rearranges tower (expP g (multP (mv 1) (mv 2)))
 
 -- a tower that no node builds is rewritten
-#guard (Search.normalizationMove? registry [.factInState (.Out tower) ⟨0⟩] rewrote).bind asRewrite
+#guard (Search.normalizationMove? registry [.conclusionAt (.Out tower) ⟨0⟩] rewrote).bind asRewrite
   == some (tower, expP g (multP (mv 1) (mv 2)), 1)
 -- a tower that the rule's own pattern builds over the instance is not: the observation next to
 -- the node would be spelled apart from the action the node has
@@ -330,10 +328,10 @@ example : (initNode (expP g (mv 3))).actions = [ikey (hP (expP (expP g (mv 3)) (
   Search.normalizationMove? registry c rewrote).isNone
 
 /-- **A fact recorded under one spelling, where a node has the term under the other.**  The
-state at `#1` has `KU(('g'^(?1·(?3·?1⁻¹)))^?2)`; the node at `#0` has `('g'^?3)^?2` in its
+conclusion recorded at `#1` is `KU(('g'^(?1·(?3·?1⁻¹)))^?2)`; the node at `#0` has `('g'^?3)^?2` in its
 action, by its rule.  The two terms have one value, and are two patterns. -/
 private def twoSpellings : Ctx S :=
-  [.factInState (.KU (expP (expP g cancelling) (mv 2))) ⟨1⟩,
+  [.conclusionAt (.KU (expP (expP g cancelling) (mv 2))) ⟨1⟩,
     Constraint.observed (ikey (hP (expP (expP g (mv 3)) (mv 2)))) ⟨0⟩,
     .node ⟨0⟩ (initNode (expP g (mv 3)))]
 
@@ -341,7 +339,7 @@ private def twoSpellings : Ctx S :=
 as the node has it.  Rewritten outermost first, the fact's tower over the product would be
 `'g'^(?2·?3)`, and the node's would stay. -/
 example : moved twoSpellings =
-    some [.factInState (.KU (expP (expP g (mv 3)) (mv 2))) ⟨1⟩,
+    some [.conclusionAt (.KU (expP (expP g (mv 3)) (mv 2))) ⟨1⟩,
       Constraint.observed (ikey (hP (expP (expP g (mv 3)) (mv 2)))) ⟨0⟩,
       .node ⟨0⟩ (initNode (expP g (mv 3)))] := by decide +kernel
 
@@ -354,7 +352,7 @@ example : moved twoSpellings =
 #guard !((Search.acceptedMoves registry {} twoSpellings {}).map
   (Search.reductionTag ·.1)).contains "normalize"
 -- it costs no fuel
-#guard rewrote.freeStep registry twoSpellings (.normalize cancelling (mv 3))
+#guard rewrote.freeStep twoSpellings (.normalize cancelling (mv 3))
 -- a rewriting, a substitution or the solution of an equation in a group asks for the next
 -- look; any other step ends it
 #guard (Search.Memo.update registry {} twoSpellings {} (.normalize cancelling (mv 3))).rewritten
@@ -397,23 +395,19 @@ end Proofs
 /-! ## 8. Axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.normalize_extends' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.normalize_extends' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms normalize_extends
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkNormalizeReduction_iff' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkNormalizeReduction_iff' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkNormalizeReduction_iff
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkNormalizeReduction_sound' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkNormalizeReduction_sound' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkNormalizeReduction_sound

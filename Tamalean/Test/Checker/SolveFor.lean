@@ -82,9 +82,9 @@ example : Plain.registry.theory.groups.length = 0 := by decide +kernel
 
 section Reduction
 
-/-- `?0·~1 = ?3·~2`, with a fact and sort conditions next to it: the exponents of two keys. -/
+/-- `?0·~1 = ?3·~2`, with an action and sort conditions next to it: the exponents of two keys. -/
 private def keys : Ctx S :=
-  [.factInState (.Out (expP g (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2),
+  [.observed (.K (expP g (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2),
     eq (multP (mv 0) (mv 1)) (multP (mv 3) (mv 2))]
 
 /-- **Coefficient `1`**: `?0 = ?3·~2·~1⁻¹`, in front; the equation is gone, the rest stays. -/
@@ -92,7 +92,7 @@ example : checkReduction registry keys
     (.solveFor (multP (mv 0) (mv 1)) (multP (mv 3) (mv 2)) ⟨0⟩
       (multP (mv 3) (multP (mv 2) (invP (mv 1))))) = some
       [[eq (mv 0) (multP (mv 3) (multP (mv 2) (invP (mv 1)))),
-        .factInState (.Out (expP g (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
+        .observed (.K (expP g (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
   decide +kernel
 
 /-- **Coefficient `-1`**: `?3` has coefficient `-1` in `?0·~1·(?3·~2)⁻¹`, and is solved from the
@@ -101,7 +101,7 @@ example : checkReduction registry keys
     (.solveFor (multP (mv 3) (mv 2)) (multP (mv 0) (mv 1)) ⟨3⟩
       (multP (mv 0) (multP (mv 1) (invP (mv 2))))) = some
       [[eq (mv 3) (multP (mv 0) (multP (mv 1) (invP (mv 2)))),
-        .factInState (.Out (expP g (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
+        .observed (.K (expP g (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
   decide +kernel
 
 /-- …and named as the context has it, the same solution is rejected: its coefficient there is
@@ -156,7 +156,7 @@ example : checkReduction registry keys
     (.solveFor (multP (mv 0) (mv 1)) (multP (mv 3) (mv 2)) ⟨1⟩
       (multP (mv 3) (multP (mv 2) (invP (mv 0))))) = some
       [[eq (mv 1) (multP (mv 3) (multP (mv 2) (invP (mv 0)))),
-        .factInState (.Out (expP g (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
+        .observed (.K (expP g (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
   decide +kernel
 
 end Reduction
@@ -211,7 +211,7 @@ private def asSolution :
 
 -- where nothing else is accepted (no fact to chase), it is the move, and alone; it costs no fuel
 #guard ((Search.acceptedMoves registry {} keys.tail {}).map asSolution).map (·.isSome) == [true]
-#guard (({} : Search.Memo S).freeStep registry keys
+#guard (({} : Search.Memo S).freeStep keys
   (.solveFor (multP (mv 0) (mv 1)) (multP (mv 3) (mv 2)) ⟨0⟩ (mv 3)))
 
 end Search
@@ -333,7 +333,7 @@ end Supply
 /-! ## 6. Axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.solveFor_extends' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.solveFor_extends' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms solveFor_extends
@@ -345,15 +345,13 @@ info: 'Tamalean.Core.Refutation.Checker.checkLeafPlan_extends_all' depends on ax
 #print axioms checkLeafPlan_extends_all
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkSolveForReduction_sound' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkSolveForReduction_sound' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkSolveForReduction_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkSolveForReduction_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkSolveForReduction_iff' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkSolveForReduction_iff

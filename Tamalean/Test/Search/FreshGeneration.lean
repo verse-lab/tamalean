@@ -170,7 +170,7 @@ example {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     decide +kernel
   have hne := henv _ List.mem_cons_self
   simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] at hne
-  exact hne (freshPairs_sound registry hv.1 hv.2 henv (Ctx.expand_holds hv.1 henv) hp)
+  exact hne (freshPairs_sound registry hv.1 hv.2 henv hp)
 
 -- the search finds the name pending, and takes the move, with one case
 #guard pendingGenerated registry twoGenerations == [mv 0]

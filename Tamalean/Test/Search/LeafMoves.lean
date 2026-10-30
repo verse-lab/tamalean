@@ -251,7 +251,7 @@ the path chased (`supplyMoves`): the solution of each premise position. -/
 #guard positions (supplyMoves twoUses) == [(1, 0), (0, 0)]
 
 /-! The move is a proof step: it costs fuel. -/
-#guard !({} : Memo S).freeStep registry twoUses (.solvePremise ⟨0⟩ 0)
+#guard !({} : Memo S).freeStep twoUses (.solvePremise ⟨0⟩ 0)
 
 end Tamalean.Test.Search.LeafMoves.Twice
 
@@ -380,7 +380,7 @@ private def unordered : Ctx S :=
 
 #guard accepted unordered == [("splitNotBefore", 1)]
 #guard accepted (Constraint.ltIdx ⟨1⟩ ⟨0⟩ :: unordered) == []
-#guard !({} : Memo S).freeStep registry unordered (.splitNotBefore ⟨0⟩ ⟨1⟩)
+#guard !({} : Memo S).freeStep unordered (.splitNotBefore ⟨0⟩ ⟨1⟩)
 
 end Tamalean.Test.Search.LeafMoves.Apart
 
@@ -430,15 +430,15 @@ private def step (ctx : Ctx S) : Ctx S :=
 private def twoInstances : Ctx S :=
   matchedRuleBody R [(⟨0⟩, mv 0)] 1 ⟨1⟩ ++ matchedRuleBody R [] 0 ⟨0⟩
 
-#guard twoInstances.expand.contains (.premiseAt (.In (mv 2)) ⟨1⟩)
-#guard twoInstances.expand.contains (.premiseAt (.In (mv 1)) ⟨0⟩)
+#guard twoInstances.hasPremise (.In (mv 2)) ⟨1⟩
+#guard twoInstances.hasPremise (.In (mv 1)) ⟨0⟩
 #guard (identifiedInstances twoInstances).isEmpty
 #guard accepted twoInstances == [("freshUnique", 1)]
 #guard identifiedInstances (step twoInstances) == [(⟨0⟩, ⟨1⟩)]
 #guard accepted (step twoInstances) == [("nodeEq", 1)]
 #guard (step (step twoInstances)).contains (Constraint.eqTerm (mv 1) (mv 2))
 #guard (nodeEqMoves registry (step (step twoInstances))).isEmpty
-#guard ({} : Memo S).freeStep registry (step twoInstances) (.nodeEq ⟨0⟩ ⟨1⟩)
+#guard ({} : Memo S).freeStep (step twoInstances) (.nodeEq ⟨0⟩ ⟨1⟩)
 
 end Tamalean.Test.Search.LeafMoves.Quiet
 

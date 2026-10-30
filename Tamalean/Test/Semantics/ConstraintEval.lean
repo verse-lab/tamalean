@@ -51,35 +51,30 @@ private def psk : GFactPattern S := .ProtoFact .Psk [constP "A", constP "B", mv 
 
 /-! ## A context the happy path realizes -/
 
-/-- A constraint of every kind but a node, an edge and a chain: the step that registers the key,
-with its premise, its conclusion and its action; the key's sort; the persistent key and the output of the
-first message in a state; the attacker's knowledge of that message, logged at a step and in the
-state right after it; an ordering; a universal; and the initiator's last state, beyond the
-trace. -/
+/-- The step that registers the key, `registerPsk` with the key `?0`, `A` and `B`. -/
+private def register : Node S := ⟨registerPsk, [mv 0, constP "A", constP "B"]⟩
+
+/-- A constraint of every kind but an edge and a chain: the step that registers the key, a node,
+with its conclusion and its action next to it; the key's sort; the attacker's knowledge of the
+first message, logged at a step; an ordering; and a universal. -/
 private def ctx : Ctx S :=
-  [.frPremise (mv 0) ⟨0⟩,
-   .premiseAt (.Fr (mv 0)) ⟨0⟩,
-   .factInState (.Fr (mv 0)) ⟨0⟩,
+  [.node ⟨0⟩ register,
    .conclusionAt psk ⟨0⟩,
    .observed (.ProtoAction .Register [constP "A", constP "B", mv 0]) ⟨0⟩,
    .termCondition (.isFresh (mv 0)),
    Constraint.ltIdx ⟨0⟩ ⟨1⟩,
-   .factInState psk ⟨1⟩,
-   .factInState (.Out m1) ⟨2⟩,
    .observed (.KU m1) ⟨3⟩,
-   .factInState (.KU m1) ⟨4⟩,
    Constraint.ltIdx ⟨3⟩ ⟨4⟩,
    Constraint.adjacent ⟨3⟩ ⟨4⟩ ⟨9⟩,
-   .formula (.allT ⟨9⟩ (.atom false (.action (.ProtoAction .Reveal [constP "A"]) ⟨9⟩))),
-   .factInState (.ProtoFact .St_I_2 [constP "A", mv 2, constP "B", mv 0, mv 1]) ⟨5⟩]
+   .formula (.allT ⟨9⟩ (.atom false (.action (.ProtoAction .Reveal [constP "A"]) ⟨9⟩)))]
 
 example : realizesB registry happyRun r.tv r.iv r.π ctx = true := by decide +kernel
 
 /-! ## Constraints it does not satisfy -/
 
--- a premise and a conclusion that are not the step's
-example : holds (.frPremise (mv 1) ⟨0⟩) = false := by decide +kernel
-example : holds (.premiseAt psk ⟨0⟩) = false := by decide +kernel
+-- a step of another instance, and a conclusion that is not the step's
+example : holds (.node ⟨0⟩ ⟨registerPsk, [mv 1, constP "A", constP "B"]⟩) = false := by
+  decide +kernel
 example : holds (.conclusionAt (.Fr (mv 0)) ⟨0⟩) = false := by decide +kernel
 -- an action the step does not log, and a sort the key does not have
 example : holds (.observed (.ProtoAction .Reveal [constP "A"]) ⟨0⟩) = false := by
@@ -87,10 +82,6 @@ example : holds (.observed (.ProtoAction .Reveal [constP "A"]) ⟨0⟩) = false 
 example : holds (.termCondition (.isConst (mv 0))) = false := by decide +kernel
 -- an ordering against the time points
 example : holds (Constraint.ltIdx ⟨1⟩ ⟨0⟩) = false := by decide +kernel
--- a linear fact, after the step that consumes it: the first message is received at step 8
-example : holds (.factInState (.Out m1) ⟨3⟩) = false := by decide +kernel
--- a persistent fact, before the step that concludes it
-example : holds (.factInState (.KU m1) ⟨3⟩) = false := by decide +kernel
 -- a universal with a counterexample: the key is registered
 example : holds (.formula (.allT ⟨9⟩ (.atom false
     (.action (.ProtoAction .Register [constP "A", constP "B", mv 0]) ⟨9⟩)))) = false := by
@@ -114,11 +105,10 @@ example : holds (Constraint.adjacent ⟨3⟩ ⟨4⟩ ⟨4⟩) = false := by deci
 
 /-! ## Beyond the trace
 
-A time point beyond the trace is the state after the last step, for a fact in a state (the
-last constraint of the context above, at 40), and no step, for what a step has. -/
+A time point beyond the trace has a state, the state after the last step, and no step. -/
 
 example : (stateAtD registry happyRun 40).isSome = true := by decide +kernel
-example : holds (.premiseAt psk ⟨5⟩) = false := by decide +kernel
+example : holds (.node ⟨5⟩ register) = false := by decide +kernel
 
 /-! ## A valid non-redundant trace that realizes the context -/
 

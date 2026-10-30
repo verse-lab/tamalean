@@ -153,6 +153,10 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 
 private def cPat : S.GTermPattern := .func .senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
 
+/-- `KD(t)` in the state at `#s`: the premise of a `coerce` there. -/
+private def kdIn (t : S.GTermPattern) (s : Nat) : Constraint S :=
+  .node ⟨s⟩ ⟨AttackerRules.coerce S, [t]⟩
+
 /-- The attacker's construction of `senc(?0, ?1)`, a node. -/
 private def builtStep : Constraint S :=
   .node ⟨0⟩ (Node.ofSubst (AttackerRules.kuApply S .senc (by decide)) fun m => .metaVar m)
@@ -160,7 +164,7 @@ private def builtStep : Constraint S :=
 /-- A context in which the attacker logs `KU(senc(?0, ?1))` at `#0` by constructing it, while
 `KD(senc(?0, ?1))` is in the state at `#1`. -/
 private def builtCtx : Ctx S :=
-  [builtStep, Constraint.observed (.KU cPat) ⟨0⟩, .factInState (.KD cPat) ⟨1⟩]
+  [builtStep, Constraint.observed (.KU cPat) ⟨0⟩, kdIn cPat 1]
 
 /-- **`kdBeforeKu`'s one branch**: the step at `#0` is a `coerce`, since `senc` is no transparent
 head, whose premise is `KD(senc(?0, ?1))` in the state there. -/
@@ -187,7 +191,7 @@ theorem builtCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace 
 `KD(senc(?0, ?1))` in the state at `#1`, the search orders the two (and takes it first and alone,
 as Tamarin's simplifier adds the ordering). -/
 example : (match Search.kdBeforeKuMoves registry criteria.checkerData
-    [Constraint.observed (.KU cPat) ⟨0⟩, .factInState (.KD cPat) ⟨1⟩] with
+    [Constraint.observed (.KU cPat) ⟨0⟩, kdIn cPat 1] with
     | [.kdBeforeKu t i j] => t == cPat && i == ⟨1⟩ && j == ⟨0⟩
     | _ => false) = true := by
   decide
@@ -204,7 +208,7 @@ example : (match Search.kdBeforeKuMoves registry criteria.checkerData builtCtx w
 state there, there is no move. -/
 example : (Search.kdBeforeKuMoves registry criteria.checkerData
     [.node ⟨0⟩ ⟨AttackerRules.coerce S, [cPat]⟩,
-      Constraint.observed (.KU cPat) ⟨0⟩, .factInState (.KD cPat) ⟨1⟩]).isEmpty = true := by
+      Constraint.observed (.KU cPat) ⟨0⟩, kdIn cPat 1]).isEmpty = true := by
   decide
 
 /-! ## One message under two patterns
@@ -217,7 +221,7 @@ private def w : S.GTermPattern := .metaVar ⟨2⟩
 
 /-- `KU(?2)` logged at `#0` and `KD(senc(?0, ?1))` in the state at `#1`: two terms… -/
 private def orderTwoCtx : Ctx S :=
-  [Constraint.observed (.KU w) ⟨0⟩, .factInState (.KD cPat) ⟨1⟩]
+  [Constraint.observed (.KU w) ⟨0⟩, kdIn cPat 1]
 
 /-- …and one, once the context has `?2 = senc(?0, ?1)`. -/
 private def orderDefCtx : Ctx S := Constraint.eqTerm w cPat :: orderTwoCtx
@@ -273,7 +277,7 @@ premise is `KD(t)` in the state there.  The step that logs the `KU` of a message
 pair, need not be a `coerce`, so there the checker adds nothing. -/
 
 /-- `KU(?2)` logged at `#0`, and `KD(?2)` in the state at `#1`. -/
-private def varCtx : Ctx S := [Constraint.observed (.KU w) ⟨0⟩, .factInState (.KD w) ⟨1⟩]
+private def varCtx : Ctx S := [Constraint.observed (.KU w) ⟨0⟩, kdIn w 1]
 
 /-- **The checker refuses an ordering after a `KD(?2)` in a state**: no step at `#0` need take
 it. -/
@@ -284,7 +288,7 @@ example : checkReductionR registry criteria.checkerData varCtx (.kdBeforeKu w �
 /-- Nor under a pattern that is `?2` after the context's definitions… -/
 example : checkReductionR registry criteria.checkerData
     [Constraint.eqTerm w (.metaVar ⟨3⟩), Constraint.observed (.KU w) ⟨0⟩,
-      .factInState (.KD (.metaVar ⟨3⟩)) ⟨1⟩]
+      kdIn (.metaVar ⟨3⟩) 1]
     (.kdBeforeKu (.metaVar ⟨3⟩) ⟨1⟩ ⟨0⟩) = none := by
   decide
 
@@ -292,17 +296,17 @@ example : checkReductionR registry criteria.checkerData
 private def pairPat : S.GTermPattern := .func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
 
 example : checkReductionR registry criteria.checkerData
-    [Constraint.observed (.KU pairPat) ⟨0⟩, .factInState (.KD pairPat) ⟨1⟩]
+    [Constraint.observed (.KU pairPat) ⟨0⟩, kdIn pairPat 1]
     (.kdBeforeKu pairPat ⟨1⟩ ⟨0⟩) = none := by
   decide
 
 /-- **It adds the `coerce`**: for `senc(?0, ?1)`, the `coerce` at `#0`, whose premise is `KD` in
 the state there. -/
 example : checkReductionR registry criteria.checkerData
-    [Constraint.observed (.KU cPat) ⟨0⟩, .factInState (.KD cPat) ⟨1⟩]
+    [Constraint.observed (.KU cPat) ⟨0⟩, kdIn cPat 1]
     (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩) =
       some [[.node ⟨0⟩ ⟨AttackerRules.coerce S, [cPat]⟩,
-        Constraint.observed (.KU cPat) ⟨0⟩, .factInState (.KD cPat) ⟨1⟩]] := by
+        Constraint.observed (.KU cPat) ⟨0⟩, kdIn cPat 1]] := by
   decide
 
 /-- A `KD(?2)` that a step concludes still gives the order of the two steps, and nothing more. -/

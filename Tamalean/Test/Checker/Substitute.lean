@@ -72,27 +72,27 @@ section Reduction
 /-- `?0` is defined as `'g'^?1`; a fact, an observation, a sort condition and another equation
 mention it. -/
 private def defined : Ctx S :=
-  [.factInState (msg (mv 0)) ⟨0⟩, Constraint.observed (got (pairP (mv 0) (mv 2))) ⟨0⟩,
+  [.conclusionAt (msg (mv 0)) ⟨0⟩, Constraint.observed (got (pairP (mv 0) (mv 2))) ⟨0⟩,
     isFresh (mv 0), eq (mv 2) (mv 0), eq (mv 0) (expP g (mv 1))]
 
 /-- **Every other constraint has `'g'^?1` for `?0`; the defining equation stays.** -/
 example : checkReduction registry defined (.substitute ⟨0⟩ (expP g (mv 1))) = some
-    [[.factInState (msg (expP g (mv 1))) ⟨0⟩,
+    [[.conclusionAt (msg (expP g (mv 1))) ⟨0⟩,
       Constraint.observed (got (pairP (expP g (mv 1)) (mv 2))) ⟨0⟩,
       isFresh (expP g (mv 1)), eq (mv 2) (expP g (mv 1)), eq (mv 0) (expP g (mv 1))]] := by
   decide +kernel
 
 /-- The equation may be recorded the other way round. -/
-example : checkReduction registry [.factInState (msg (mv 0)) ⟨0⟩, eq (expP g (mv 1)) (mv 0)]
+example : checkReduction registry [.conclusionAt (msg (mv 0)) ⟨0⟩, eq (expP g (mv 1)) (mv 0)]
     (.substitute ⟨0⟩ (expP g (mv 1))) = some
-      [[.factInState (msg (expP g (mv 1))) ⟨0⟩, eq (expP g (mv 1)) (mv 0)]] := by decide +kernel
+      [[.conclusionAt (msg (expP g (mv 1))) ⟨0⟩, eq (expP g (mv 1)) (mv 0)]] := by decide +kernel
 
 /-- **An equation the context has only below a pair** defines `?0` too (`ctxEqPairs`, where the
 context's definitions are read from); the case states it, in front. -/
 example : checkReduction registry
-    [.factInState (msg (mv 0)) ⟨0⟩, eq (pairP (mv 0) (mv 2)) (pairP (expP g (mv 1)) (mv 3))]
+    [.conclusionAt (msg (mv 0)) ⟨0⟩, eq (pairP (mv 0) (mv 2)) (pairP (expP g (mv 1)) (mv 3))]
     (.substitute ⟨0⟩ (expP g (mv 1))) = some
-      [[eq (mv 0) (expP g (mv 1)), .factInState (msg (expP g (mv 1))) ⟨0⟩,
+      [[eq (mv 0) (expP g (mv 1)), .conclusionAt (msg (expP g (mv 1))) ⟨0⟩,
         eq (pairP (expP g (mv 1)) (mv 2)) (pairP (expP g (mv 1)) (mv 3))]] := by decide +kernel
 
 /-- **Rejected: the occurs check.**  `?0` occurs in the pattern. -/
@@ -116,9 +116,9 @@ example : checkReduction registry [eq (expP (mv 0) (mv 2)) (expP (expP g (mv 1))
 normal form, and `exp('g'^?1, ?2)` never is one (the tower law); the fact next to it is
 replaced. -/
 example : checkReduction registry
-    [.irreducible (expP (mv 0) (mv 2)), .factInState (msg (mv 0)) ⟨0⟩, eq (mv 0) (expP g (mv 1))]
+    [.irreducible (expP (mv 0) (mv 2)), .conclusionAt (msg (mv 0)) ⟨0⟩, eq (mv 0) (expP g (mv 1))]
     (.substitute ⟨0⟩ (expP g (mv 1))) = some
-      [[.irreducible (expP (mv 0) (mv 2)), .factInState (msg (expP g (mv 1))) ⟨0⟩,
+      [[.irreducible (expP (mv 0) (mv 2)), .conclusionAt (msg (expP g (mv 1))) ⟨0⟩,
         eq (mv 0) (expP g (mv 1))]] := by decide +kernel
 
 /-- It is replaced under a definition whose instance is a normal form whenever the values are:
@@ -140,9 +140,9 @@ private def bound : NNFFormula S :=
 /-- **A formula whose binder would capture the replacement is left as it is**: `?0` is defined
 with the context's `?5`, which the formula binds.  The fact next to it is replaced. -/
 example : checkReduction registry
-    [.formula bound, .factInState (msg (mv 0)) ⟨0⟩, eq (mv 0) (pairP (mv 5) (mv 1))]
+    [.formula bound, .conclusionAt (msg (mv 0)) ⟨0⟩, eq (mv 0) (pairP (mv 5) (mv 1))]
     (.substitute ⟨0⟩ (pairP (mv 5) (mv 1))) = some
-      [[.formula bound, .factInState (msg (pairP (mv 5) (mv 1))) ⟨0⟩,
+      [[.formula bound, .conclusionAt (msg (pairP (mv 5) (mv 1))) ⟨0⟩,
         eq (mv 0) (pairP (mv 5) (mv 1))]] := by decide +kernel
 
 /-- Under a binder of another variable, `?0` is replaced. -/
@@ -164,7 +164,7 @@ example : checkReduction registry
 substituted context as the leaf's obligation. -/
 example : checkLeafPlan registry {} defined
     (.reduce (.substitute ⟨0⟩ (expP g (mv 1))) [.leaf .lean]) = some
-      [[.factInState (msg (expP g (mv 1))) ⟨0⟩,
+      [[.conclusionAt (msg (expP g (mv 1))) ⟨0⟩,
         Constraint.observed (got (pairP (expP g (mv 1)) (mv 2))) ⟨0⟩,
         isFresh (expP g (mv 1)), eq (mv 2) (expP g (mv 1)), eq (mv 0) (expP g (mv 1))]] := by
   decide +kernel
@@ -245,16 +245,16 @@ private def asSubstitution :
 -- once substituted, there is none: `?0` occurs in its defining equation only
 #guard (Search.substitutionMove? registry eager substituted).isNone
 -- it costs no fuel
-#guard (({} : Search.Memo S).freeStep registry solved (.substitute ⟨0⟩ (expP g (mv 1))))
+#guard (({} : Search.Memo S).freeStep solved (.substitute ⟨0⟩ (expP g (mv 1))))
 
 -- **a sorted metavariable defined as an application keeps its equation**: the closers read
 -- `~?0 = 'g'^?1` as a fresh name against an exponentiation
 #guard (Search.substitutionMove? registry eager
-  [.factInState (msg (mv 0)) ⟨0⟩, isFresh (mv 0), eq (mv 0) (expP g (mv 1))]).isNone
+  [.conclusionAt (msg (mv 0)) ⟨0⟩, isFresh (mv 0), eq (mv 0) (expP g (mv 1))]).isNone
 -- defined as another metavariable, it is substituted, and the sort is the other's
 #guard (Search.substitutionMove? registry eager
-  [.factInState (msg (mv 1)) ⟨0⟩, isFresh (mv 1), eq (mv 1) (mv 0)]).bind asSubstitution ==
-    some (1, mv 0, [[.factInState (msg (mv 0)) ⟨0⟩, isFresh (mv 0), eq (mv 1) (mv 0)]])
+  [.conclusionAt (msg (mv 1)) ⟨0⟩, isFresh (mv 1), eq (mv 1) (mv 0)]).bind asSubstitution ==
+    some (1, mv 0, [[.conclusionAt (msg (mv 0)) ⟨0⟩, isFresh (mv 0), eq (mv 1) (mv 0)]])
 
 -- **the memo follows**: a fact the path has chased is chased under the new spelling
 #guard
@@ -396,25 +396,19 @@ end EndToEnd
 /-! ## 6. Axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkSubstituteReduction_sound' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkSubstituteReduction_sound' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkSubstituteReduction_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkSubstituteReduction_iff' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkSubstituteReduction_iff' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkSubstituteReduction_iff
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.Constraint.substitute_holds' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.Constraint.substitute_holds' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Constraint.substitute_holds

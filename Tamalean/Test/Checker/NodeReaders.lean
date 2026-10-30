@@ -50,9 +50,8 @@ private def sendB : Node S := ⟨i1Send, [constP "B", mv 3, constP "A", mv 0, mv
 example : checkReduction registry [.node ⟨1⟩ send, .node ⟨6⟩ sendB] (.freshUnique (mv 1)) =
     some [[Constraint.eqIdx ⟨1⟩ ⟨6⟩, .node ⟨1⟩ send, .node ⟨6⟩ sendB]] := by decide +kernel
 
-/-- The context itself has no `Fr` premise: the expansion is what the reduction reads. -/
-example : ([.node ⟨1⟩ send, .node ⟨6⟩ sendB] : Ctx S).all
-    (fun c => match c with | .frPremise .. => false | _ => true) = true := by decide
+/-- The reduction reads the fresh names the nodes take (`Node.freshTaken`). -/
+example : send.freshTaken = [mv 1] ∧ sendB.freshTaken = [mv 1] := by decide +kernel
 
 /-- The setup the send consumes, a premise of the node. -/
 private def setupI : GFactPattern S := .ProtoFact .Setup_I [constP "A", mv 2, constP "B", mv 0]
@@ -66,7 +65,7 @@ example : (checkReduction registry [.node ⟨1⟩ send] (.solvePremise ⟨1⟩ 0
       some [(3, true, some (.node ⟨1⟩ send))] := by decide +kernel
 
 example : (checkReduction registry [.node ⟨1⟩ send] (.solvePremise ⟨1⟩ 0)).map
-    (·.all fun br => br.expand.contains (.factInState setupI ⟨1⟩)) = some true := by
+    (·.all fun br => br.hasPremise setupI ⟨1⟩) = some true := by
   decide +kernel
 
 /-- `solveAction` on an action of a node, next to it: one case, the node's action, which is
