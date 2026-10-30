@@ -196,7 +196,7 @@ theorem dck_of_mem_actionOriginMoves {settled : Sig.GTermPattern → TimeMetaId 
     (h : r ∈ actionOriginMoves settled ctx kdF tab) : r.dataChecked = true := by
   unfold actionOriginMoves at h
   dsimp only at h
-  have ho : ∀ A s r, originMove? settled (readCtx ctx) A s (.solveAction s A) kdF tab =
+  have ho : ∀ A s r, originMove? settled ctx A s (.solveAction s A) kdF tab =
       some r → r.dataChecked = true := by
     intro A s r h
     unfold originMove? at h
@@ -346,7 +346,7 @@ theorem of_mem_rawLogged {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {
     {memo : Memo Sig} {P : Reduction Sig → Prop} (hsa : ∀ s A, P (.solveAction s A))
     (hks : ∀ t r, kuSplit? registry D ctx memo t = some r → P r) {c : Prop} [Decidable c]
     {r : Reduction Sig}
-    (h : r ∈ (if c then [] else (loggedKUGoals (readCtx ctx)).filterMap fun (t, s) =>
+    (h : r ∈ (if c then [] else (loggedKUGoals ctx (readCtx ctx)).filterMap fun (t, s) =>
       (rawLoggedKUMove? registry D ctx t s).map fun r =>
         (kuSplit? registry D ctx memo t).getD r)) : P r := by
   split at h
@@ -1209,9 +1209,8 @@ theorem chain_of_explainedFailure {registry : GRuleRegistry Sig} {D : CriteriaDa
 theorem not_edge_chain_mem_record {n : Node Sig} {p : TimeMetaId} {c : Constraint Sig}
     (hc : c ∈ n.record p) :
     (∀ s k t l, c ≠ .edge s k t l) ∧ (∀ s k t l, c ≠ .chain s k t l) := by
-  simp only [Node.record, List.mem_cons, List.mem_append, List.mem_flatMap, List.mem_map] at hc
-  rcases hc with rfl | ⟨F, -, hF⟩ | ⟨F, -, rfl⟩
-  · exact ⟨fun _ _ _ _ h => (nomatch h), fun _ _ _ _ h => (nomatch h)⟩
+  simp only [Node.record, List.mem_append, List.mem_flatMap, List.mem_map] at hc
+  rcases hc with ⟨F, -, hF⟩ | ⟨F, -, rfl⟩
   · cases F <;> simp only [Node.recordPremise, List.mem_cons, List.not_mem_nil, or_false] at hF <;>
       rcases hF with rfl | rfl <;>
       exact ⟨fun _ _ _ _ h => (nomatch h), fun _ _ _ _ h => (nomatch h)⟩
@@ -1487,10 +1486,9 @@ theorem isNode_eq_false_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig}
   · obtain ⟨d, -, hd⟩ := List.mem_flatMap.mp hc
     cases d with
     | node s n =>
-        simp only [Constraint.expandOne, Node.record, List.mem_cons, List.mem_append,
+        simp only [Constraint.expandOne, Node.record, List.mem_append,
           List.mem_flatMap, List.mem_map] at hd
-        rcases hd with rfl | ⟨F, -, hF⟩ | ⟨F, -, rfl⟩
-        · rfl
+        rcases hd with ⟨F, -, hF⟩ | ⟨F, -, rfl⟩
         · cases F <;> simp only [Node.recordPremise, List.mem_cons, List.not_mem_nil,
             or_false] at hF <;> rcases hF with rfl | rfl <;> rfl
         · rfl
@@ -1500,7 +1498,7 @@ theorem isNode_eq_false_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig}
     | chain s k t l =>
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
-    | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
+    | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
     | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
         rw [List.mem_singleton.mp hd]; rfl
   · rename_i hn
@@ -1585,22 +1583,22 @@ theorem accept_solvePremise {registry : GRuleRegistry Sig}
         exact progresses_of_fresh hb List.mem_cons_self (d := ⟨next.slot⟩)
           (by simp [Constraint.timeMetas]) (Nat.le_refl _)
 
-/-- **At a leaf the leaf test leaves open, one rule is recorded at each slot**: two rules at one
-slot close the leaf (`checkCloser`). -/
-theorem ruleAt_unique_of_leafCloses {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (h : leafCloses registry ctx = false) {R R' : GLawfulProtocolRule Sig} {s : TimeMetaId}
-    (hR : Constraint.ruleAt R s ∈ readCtx ctx) (hR' : Constraint.ruleAt R' s ∈ readCtx ctx) :
-    R' = R := by
+/-- **At a leaf the leaf test leaves open, the nodes at one slot are of one rule**: two rules at
+one slot close the leaf (`checkCloser`). -/
+theorem rule_unique_of_leafCloses {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (h : leafCloses registry ctx = false) {n n' : Node Sig} {s : TimeMetaId}
+    (hR : Constraint.node s n ∈ ctx) (hR' : Constraint.node s n' ∈ ctx) :
+    n'.rule = n.rule := by
   unfold leafCloses at h
   simp only [Bool.or_eq_false_iff] at h
   have hc := h.1.1.1.1.1.1.1.1.1.1.1.1.1.1
   simp only [checkCloserF, Bool.or_eq_false_iff] at hc
   have h3 := hc.1.1.1.1.2
   rw [List.any_eq_false] at h3
-  have := h3 _ hR
+  have := h3 _ (Ctx.mem_sourceView_of_mem hR)
   simp only [List.any_eq_true, not_exists, not_and] at this
   by_contra hne
-  exact this _ hR' (by simp [hne])
+  exact this _ (Ctx.mem_sourceView_of_mem hR') (by simp [hne])
 
 /-- **At a leaf the leaf test leaves open, every premise position of a node is one of the first
 node at its slot**: the nodes at one slot are of one rule. -/
@@ -1635,11 +1633,7 @@ theorem headPosition_of_leafCloses {registry : GRuleRegistry Sig} {ctx : Ctx Sig
               · rename_i hu0
                 cases hcv
                 subst hu0
-                have hr0 : Constraint.ruleAt n0.rule u0 ∈ readCtx ctx :=
-                  mem_readCtx_of_record hc0 (by simp [Node.record])
-                have hr' : Constraint.ruleAt n'.rule u0 ∈ readCtx ctx :=
-                  mem_readCtx_of_record hc (by simp [Node.record])
-                have hrule := ruleAt_unique_of_leafCloses h hr' hr0
+                have hrule := rule_unique_of_leafCloses h hc hc0
                 unfold Node.premise?
                 rw [hrule]
                 simp only [Node.premises, List.length_map] at hlt
@@ -1873,10 +1867,9 @@ theorem mem_nodePremisePositions_of_mem_readCtx {ctx : Ctx Sig} {F : GFactPatter
     (hn : Constraint.factInState F s ∉ ctx) : ∃ l, (s, l, F) ∈ nodePremisePositions ctx := by
   rcases Ctx.mem_expand h with h | ⟨s', n, hnode, hrec⟩ | ⟨_, _, _, _, _, he⟩
   · exact absurd h hn
-  · simp only [Node.record, List.mem_cons, List.mem_append, List.mem_flatMap,
+  · simp only [Node.record, List.mem_append, List.mem_flatMap,
       List.mem_map] at hrec
-    rcases hrec with hrec | ⟨P, hP, hrec⟩ | ⟨_, -, hC⟩
-    · cases hrec
+    rcases hrec with ⟨P, hP, hrec⟩ | ⟨_, -, hC⟩
     · have hPF : P = F ∧ s' = s := by
         cases P <;> simp [Node.recordPremise] at hrec <;> exact ⟨hrec.1.symm, hrec.2.symm⟩
       obtain ⟨rfl, rfl⟩ := hPF
@@ -1929,19 +1922,17 @@ theorem unexplained_KU_or_KD {registry : GRuleRegistry Sig}
 
 /-! ## The origin of a logged `KU` at a slot without a step -/
 
-/-- A slot at which the expansion records no rule has no node. -/
+/-- A slot at which `hasRuleAt` reads no rule has no node. -/
 theorem node_not_mem_of_hasRuleAt {ctx : Ctx Sig} {s : TimeMetaId}
-    (h : hasRuleAt (readCtx ctx) s = false) (n : Node Sig) : Constraint.node s n ∉ ctx := by
+    (h : hasRuleAt ctx s = false) (n : Node Sig) : Constraint.node s n ∉ ctx := by
   intro hn
-  have hr : Constraint.ruleAt n.rule s ∈ readCtx ctx :=
-    mem_readCtx_of_record hn (by simp [Node.record])
-  have : hasRuleAt (readCtx ctx) s = true :=
-    List.any_eq_true.mpr ⟨_, hr, by simp⟩
+  have : hasRuleAt ctx s = true :=
+    List.any_eq_true.mpr ⟨_, hn, by simp⟩
   rw [h] at this
   cases this
 
 theorem nodesAt_eq_nil_of_hasRuleAt {ctx : Ctx Sig} {s : TimeMetaId}
-    (h : hasRuleAt (readCtx ctx) s = false) : nodesAt ctx s = [] := by
+    (h : hasRuleAt ctx s = false) : nodesAt ctx s = [] := by
   cases hn : nodesAt ctx s with
   | nil => rfl
   | cons n ns =>
@@ -1971,7 +1962,7 @@ theorem progresses_of_mem_node {ctx rc : Ctx Sig} {next : Supply} {k : Constrain
 node**. -/
 theorem checkSolveActionReduction_of_hasRuleAt {registry : GRuleRegistry Sig} {next : Supply}
     {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
-    (hobs : Constraint.observed A s ∈ readCtx ctx) (hr : hasRuleAt (readCtx ctx) s = false) :
+    (hobs : Constraint.observed A s ∈ readCtx ctx) (hr : hasRuleAt ctx s = false) :
     checkSolveActionReduction registry next ctx s A =
       some (actionOriginBranches registry next ctx A s) := by
   unfold checkSolveActionReduction
@@ -1983,7 +1974,7 @@ theorem checkSolveActionReduction_of_hasRuleAt {registry : GRuleRegistry Sig} {n
 the case adds a node at the slot, and the context contains no node there. -/
 theorem actionOriginBranches_progress {registry : GRuleRegistry Sig} {next : Supply}
     {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
-    (hr : hasRuleAt (readCtx ctx) s = false) :
+    (hr : hasRuleAt ctx s = false) :
     ∀ c ∈ actionOriginBranches registry next ctx A s, progresses ctx [c] (readCtx ctx) = true := by
   intro c hc
   unfold actionOriginBranches at hc
@@ -2002,7 +1993,7 @@ theorem mem_actionOriginMoves {settled : Sig.GTermPattern → TimeMetaId → Boo
     {tab : Sig.GTermPattern → TimeMetaId → Bool}
     {A : GActionPattern Sig} {s : TimeMetaId} {r : Reduction Sig}
     (hobs : Constraint.observed A s ∈ readCtx ctx)
-    (h : originMove? settled (readCtx ctx) A s (.solveAction s A) kdF tab = some r) :
+    (h : originMove? settled ctx A s (.solveAction s A) kdF tab = some r) :
     r ∈ actionOriginMoves settled ctx kdF tab := by
   unfold actionOriginMoves
   dsimp only
@@ -2088,8 +2079,8 @@ rule.  Every `KU` the check reports unexplained is placed so (`kuPlaced_of_leafF
 def KUPlaced (l : OpenLeaf Sig) (t : Sig.GTermPattern) (s : TimeMetaId) : Prop :=
   Constraint.factInState (.KU t) s ∈ readCtx l.ctx ∨
     Constraint.factInState (.In t) s ∈ readCtx l.ctx ∨
-    (Constraint.observed (.KU t) s ∈ readCtx l.ctx ∧ hasRuleAt (readCtx l.ctx) s = false) ∨
-    (Constraint.observed (.K t) s ∈ readCtx l.ctx ∧ hasRuleAt (readCtx l.ctx) s = false)
+    (Constraint.observed (.KU t) s ∈ readCtx l.ctx ∧ hasRuleAt l.ctx s = false) ∨
+    (Constraint.observed (.K t) s ∈ readCtx l.ctx ∧ hasRuleAt l.ctx s = false)
 
 end AttackerMoves
 

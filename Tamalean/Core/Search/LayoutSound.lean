@@ -315,17 +315,20 @@ theorem mem_classReps_of_classOrderings {ctx : Ctx Sig} {x y : Nat}
   · cases hcxy
 
 /-- **The layout follows every ordering of a context the cycle closer leaves open**: the
-depth-first order of the classes of its slots (`layoutOrder`, as the construction takes it, over
-`classEdges`) lays the class of an ordering's earlier slot out before its later one's.  An
+depth-first order of classes `reps` that has the classes of the context's orderings
+(`layoutOrder`, as the construction takes it, over `classEdges`; the classes of the leaf's slots,
+`mem_classReps_of_classOrderings`) lays the class of an ordering's earlier slot out before its
+later one's.  An
 ordering it does not follow lies on a cycle (`reach_of_layoutOrder`), which the closer finds
 (`cyclicCore_of_reach`). -/
-theorem layoutOrder_follows {ctx : Ctx Sig} (hc : cyclicOrder ctx = false) {a b : Nat}
+theorem layoutOrder_follows {ctx : Ctx Sig} (hc : cyclicOrder ctx = false) {reps : List Nat}
+    (hreps : ∀ x y, (x, y) ∈ classOrderings ctx → x ∈ reps ∧ y ∈ reps) {a b : Nat}
     (hab : (a, b) ∈ classEdges ctx) :
-    (layoutOrder (classReps ctx (slotClasses ctx)) (classEdges ctx)).idxOf a <
-      (layoutOrder (classReps ctx (slotClasses ctx)) (classEdges ctx)).idxOf b := by
+    (layoutOrder reps (classEdges ctx)).idxOf a <
+      (layoutOrder reps (classEdges ctx)).idxOf b := by
   refine Classical.byContradiction fun hlt => ?_
   obtain ⟨x, hx⟩ := reach_of_layoutOrder
-    (fun x y hxy => mem_classReps_of_classOrderings (List.mem_eraseDups.mp hxy)) hab hlt
+    (fun x y hxy => hreps x y (List.mem_eraseDups.mp hxy)) hab hlt
   have hx' : Relation.TransGen (Ordered (classOrderings ctx)) x x :=
     Relation.TransGen.mono (fun _ _ huw => List.mem_eraseDups.mp huw) x x hx
   have := cyclicCore_of_reach hx'

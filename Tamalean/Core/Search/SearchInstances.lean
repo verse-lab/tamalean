@@ -1088,7 +1088,7 @@ theorem ia_of_mem_actionOriginMoves {settled : Sig.GTermPattern → TimeMetaId �
     (h : r ∈ actionOriginMoves settled ctx kdF tab) : InstanceOK ctx r := by
   unfold actionOriginMoves at h
   dsimp only at h
-  have ho : ∀ A s r, originMove? settled (readCtx ctx) A s (.solveAction s A) kdF tab =
+  have ho : ∀ A s r, originMove? settled ctx A s (.solveAction s A) kdF tab =
       some r → InstanceOK ctx r := by
     intro A s r h
     unfold originMove? at h

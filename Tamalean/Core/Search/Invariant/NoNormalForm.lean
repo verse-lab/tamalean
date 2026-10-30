@@ -1,5 +1,4 @@
 import Tamalean.Core.Search.Invariant.Shape
-import Tamalean.Core.Search.Invariant.NoRule
 
 /-!
 # No context the checker reaches has a normal-form condition, without a table of variants

@@ -33,7 +33,7 @@ variable {Sig : GProtocolSignature}
 /-- The ordering moves are eager moves, where the criteria merge logged `KU`. -/
 theorem mem_eagerMoves_of_order {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {r : Reduction Sig} (hD : D.kuUnique = true)
-    (h : r ∈ kdBeforeKuMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx))) :
+    (h : r ∈ kdBeforeKuMoves registry D ctx (Resolved.of registry (readCtx ctx))) :
     r ∈ eagerMoves registry D ctx := by
   unfold eagerMoves
   simp only [hD, Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte, List.mem_append]
@@ -41,13 +41,10 @@ theorem mem_eagerMoves_of_order {registry : GRuleRegistry Sig} {D : CriteriaData
 
 /-! ## What a node of the context records -/
 
-/-- The `coerce` of `u` records its rule and its premise `KD u` at its slot. -/
+/-- The `coerce` of `u` records its premise `KD u` at its slot. -/
 theorem coerce_record (u : Sig.GTermPattern) (j : TimeMetaId) :
-    Constraint.ruleAt (AttackerRules.coerce Sig) j ∈
-        (Node.ofSubst (AttackerRules.coerce Sig) fun _ => u).record j ∧
-      Constraint.factInState (.KD u) j ∈
-        (Node.ofSubst (AttackerRules.coerce Sig) fun _ => u).record j := by
-  refine ⟨by simp [Node.record, Node.ofSubst], ?_⟩
+    Constraint.factInState (.KD u) j ∈
+      (Node.ofSubst (AttackerRules.coerce Sig) fun _ => u).record j := by
   simp [Node.record, Node.ofSubst, Node.premises, AttackerRules.coerce, Node.paramCeil,
     Node.σ, Node.recordPremise, GFactPattern.subst]
 
@@ -268,14 +265,14 @@ where one of them is missing, under the conclusion's own pattern where the recor
 lead the checker to the `coerce` alone instead of the order (`OrderMisread`). -/
 theorem accept_of_kdBeforeKuMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig}
-    (h : m ∈ kdBeforeKuMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx))) :
+    (h : m ∈ kdBeforeKuMoves registry D ctx (Resolved.of registry (readCtx ctx))) :
     ∃ m', searchAccept registry D next ctx m = some m' := by
   -- the resolution the moves read leaves a resolved pattern alone
   have hidem : ∀ p, (Resolved.of registry (readCtx ctx)).res
       ((Resolved.of registry (readCtx ctx)).res p) = (Resolved.of registry (readCtx ctx)).res p :=
     fun p => by rw [Resolved.of_res]; exact resolveN_ctxDefs_resolveN _ _ p
   unfold kdBeforeKuMoves at h
-  simp only [SolvedForm.readCtx_idem] at h
+  dsimp only at h
   split at h
   · cases h
   rename_i hen
@@ -286,10 +283,11 @@ theorem accept_of_kdBeforeKuMoves {registry : GRuleRegistry Sig}
   obtain ⟨hoj, hρ⟩ := mem_logged hl
   -- the `coerce` at `#j` of `u`, if the context has it, is a `coerce` there with `KD u`
   have hnode : ∀ u, Constraint.node j (Node.ofSubst (AttackerRules.coerce Sig) fun _ => u) ∈ ctx →
-      Constraint.ruleAt (AttackerRules.coerce Sig) j ∈ readCtx ctx ∧
+      (nodesAt ctx j).any (·.rule == AttackerRules.coerce Sig) = true ∧
         Constraint.factInState (.KD u) j ∈ readCtx ctx := fun u hn =>
-    ⟨mem_readCtx_of_record hn (coerce_record u j).1,
-      mem_readCtx_of_record hn (coerce_record u j).2⟩
+    ⟨List.any_eq_true.mpr ⟨Node.ofSubst (AttackerRules.coerce Sig) fun _ => u,
+      List.mem_filterMap.mpr ⟨_, hn, by simp⟩, by simp [Node.ofSubst]⟩,
+      mem_readCtx_of_record hn (coerce_record u j)⟩
   split at hm
   · -- a term no `coerce` is of: the order after a recorded conclusion
     obtain ⟨⟨r', t', i, st⟩, hk, hm⟩ := List.mem_filterMap.mp hm
@@ -335,7 +333,7 @@ theorem accept_of_kdBeforeKuMoves {registry : GRuleRegistry Sig}
         refine accept_kdBeforeKu_coerce hen hoj hpu (by rw [hpu, ← hρ, hρ']) (.inr hF) hpnt
           fun hn => hdone ?_
         obtain ⟨hR, hF'⟩ := hnode _ hn
-        simp only [List.contains_iff_mem.mpr hR, Bool.true_and]
+        simp only [hR, Bool.true_and]
         refine List.any_eq_true.mpr ⟨_, List.mem_filterMap.mpr ⟨_, hF', rfl⟩, ?_⟩
         dsimp only
         rw [hpu, ← hρ]
@@ -353,13 +351,13 @@ theorem accept_of_kdBeforeKuMoves {registry : GRuleRegistry Sig}
         have hut : (Resolved.of registry (readCtx ctx)).res u₀ =
             (Resolved.of registry (readCtx ctx)).res t' := by rw [hpu, ← hρ, hρ']
         -- the leaf lacks the order where it has the `coerce` at `#j`
-        have hlt : Constraint.ruleAt (AttackerRules.coerce Sig) j ∈ readCtx ctx →
+        have hlt : (nodesAt ctx j).any (·.rule == AttackerRules.coerce Sig) = true →
             Constraint.ltIdx i j ∉ readCtx ctx := fun hR hl => hdone (by
-          rw [List.contains_iff_mem.mpr hR, List.contains_iff_mem.mpr hl]; rfl)
+          rw [hR, List.contains_iff_mem.mpr hl]; rfl)
         split
         · -- under the conclusion's pattern, where the step at `#j` is a `coerce`: the order
           rename_i hsw
-          have hR := List.contains_iff_mem.mp ((Bool.and_eq_true _ _).mp hsw).1
+          have hR := ((Bool.and_eq_true _ _).mp hsw).1
           exact accept_kdBeforeKu_order hen hoj (hρ'.symm.trans hρ) rfl hC (fun h' => h'.2.1 hC)
             (hlt hR)
         · -- under `u₀`: the `coerce`, where the leaf lacks it, else the order
@@ -369,7 +367,7 @@ theorem accept_of_kdBeforeKuMoves {registry : GRuleRegistry Sig}
           · obtain ⟨hR, -⟩ := hnode _ hn
             refine accept_kdBeforeKu_order hen hoj hpu hut hC (fun h' => hsw ?_) (hlt hR)
             rw [Bool.and_eq_true]
-            exact ⟨List.contains_iff_mem.mpr hR, misread_iff.mpr h'⟩
+            exact ⟨hR, misread_iff.mpr h'⟩
           · exact accept_kdBeforeKu_coerce hen hoj hpu hut (.inl hC) hpnt hn
 
 /-! ## A cycle of orderings
@@ -467,7 +465,7 @@ simplifier's ordering (N6) and `Cyclic` close as well. -/
 context orders the two slots. -/
 theorem ltIdx_of_kdBeforeKuMoves_nil {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} (hen : D.kdBeforeKu = true)
-    (h : kdBeforeKuMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = [])
+    (h : kdBeforeKuMoves registry D ctx (Resolved.of registry (readCtx ctx)) = [])
     {u a : Sig.GTermPattern} {i j : TimeMetaId}
     (hc : Constraint.conclusionAt (.KD u) i ∈ readCtx ctx)
     (hj : Constraint.observed (.KU a) j ∈ readCtx ctx)
@@ -484,7 +482,7 @@ theorem ltIdx_of_kdBeforeKuMoves_nil {registry : GRuleRegistry Sig} {D : Criteri
         | _ => none :=
     List.mem_filterMap.mpr ⟨_, hc, rfl⟩
   unfold kdBeforeKuMoves at h
-  simp only [SolvedForm.readCtx_idem, hen, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
+  simp only [hen, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
   split at h
   · rename_i hemp
     exact absurd (List.isEmpty_iff.mp hemp ▸ hk) List.not_mem_nil
@@ -517,7 +515,7 @@ the logging of the `KU` (`ltIdx_of_kdBeforeKuMoves_nil`) closes a cycle with the
 lead from the `KU` back to the conclusion. -/
 theorem cyclicOrder_of_kuBeforeKD {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {t : Sig.GTermPattern} (hen : D.kdBeforeKu = true)
-    (hmoves : kdBeforeKuMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = [])
+    (hmoves : kdBeforeKuMoves registry D ctx (Resolved.of registry (readCtx ctx)) = [])
     (hnt : nonTransparentHead registry D.transparent
       ((Resolved.of registry (readCtx ctx)).res t) = false)
     (h : KUBeforeKD registry (readCtx ctx) t) :

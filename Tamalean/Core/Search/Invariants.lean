@@ -19,16 +19,15 @@ kind of constraint it constrains (its category, `Category`), the pieces it has a
 and the conditions of the scope it rests on.  `LIMITATIONS.md` (§6.1) lists the same fields as a
 table, and `Test/Search/Completeness.lean` pins their number.
 
-All fields but three are invariants of the framework (`Invariant/Pieces.lean`).  Each gives a
+All fields but one are invariants of the framework (`Invariant/Pieces.lean`).  Each gives a
 goodness of a constraint in a context (`LocalInv`) and one obligation per kind of piece that writes
 a category it constrains; the frame rule keeps every other piece (`Piece.keeps_of_framed`).  They
 run as one conjunction (`Invariant.conjunction`), in one run of the generic theorem
 (`Reached.holds`, in `Reached.invariantOn`).  The shape tests come first: a rewriting keeps the
 values of the edges and actions and what the formula invariants read only in a context that passes
-them (`LocalInv.RewritesWhere`).  Two invariants of the loose records of a step (`noRule`,
-`looseTied`) keep their own proofs, one lemma per checker: they go with the loose
-constraint kinds.  The third, that no context stores a fact in a state (`noFactInState`), is on the
-framework.  That no formula says that no step lies between two slots (`noAdjacency`) has
+them (`LocalInv.RewritesWhere`).  One invariant of the loose records of a step (`looseTied`) keeps
+its own proof, one lemma per checker: it goes with the loose constraint kinds.  Another, that no
+context stores a fact in a state (`noFactInState`), is on the framework.  That no formula says that no step lies between two slots (`noAdjacency`) has
 no obligations of its own: the run proves the formulas decided without such statements, which is
 the two fields `decidedFormulas` and `noAdjacency` (`decidedIn_false_of_adjEdges`,
 `adjEdges_eq_nil_of_decided`).
@@ -206,13 +205,6 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   formulas only (`SeedScope.formulas`), and a source table's goals formulas and sort conditions
   (`TableScope.goal_formulasAndSortsB`). -/
   noFactInState : NoFactInState ctx
-  /-- **No step recorded loosely**: every `ruleAt` of the context's expansion is a node's
-  (`NoRule`).  The loose records; not on the framework, with its own proof by one lemma per
-  checker (`Reached.noRule`): it goes with the loose constraint kinds.  Rests on the seed having
-  formulas only (`SeedScope.formulas`), and a source table's goals formulas and sort conditions
-  (`TableScope.goal_formulasAndSortsB`), which record no step loosely
-  (`noRule_of_formulasAndSortsB`). -/
-  noRule : NoRule ctx
   /-- **Facts recorded loosely are tied**: every fact of a step the context records loosely, next
   to the step's node, is a fact of a node at its slot that every solution of the equations makes
   one with it (`LooseTied`): a premise, a fresh name taken and a fact in a state (copies that
@@ -224,8 +216,8 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
 
 namespace Invariant
 
-/-- **The invariants on the framework, as one conjunction**: every field but the two of the loose
-records that keep their own proofs, the shape tests first, with the formulas decided without
+/-- **The invariants on the framework, as one conjunction**: every field but the one of the loose
+records that keeps its own proof, the shape tests first, with the formulas decided without
 statements that no step lies between two slots, which is `decidedFormulas` and `noAdjacency`. -/
 def conjunction (registry : GRuleRegistry Sig) : LocalInv Sig :=
   (shapeInv ShapeTest.scope).and <| (nodesOfRegistryInv registry).and <| takersCoverInv.and <|
@@ -255,7 +247,7 @@ theorem toConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} (h : Invari
     h.followed, h.startsRecorded, h.kdRecorded⟩
 
 theorem ofConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (h : (conjunction registry).Holds ctx) (hr : NoRule ctx) (ht : LooseTied ctx) :
+    (h : (conjunction registry).Holds ctx) (ht : LooseTied ctx) :
     Invariant registry ctx :=
   have ⟨hs, hn, hc, hsr, hu, hku, hnf, hcs, hck, hg, hd, hb, hfs, hfo, hsr', hkr⟩ :=
     holds_conjunction.mp h
@@ -265,7 +257,7 @@ theorem ofConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     chainsAtKD := hck, followed := hfo, startsRecorded := hsr', kdRecorded := hkr,
     guardedUniversals := guardedIn_iff.mp hg, decidedFormulas := hd.weaken,
     noAdjacency := adjEdges_eq_nil_of_decided hd, bindersOccur := hb, noFactInState := hfs,
-    noRule := hr, looseTied := ht }
+    looseTied := ht }
 
 /-- **Every piece keeps the conjunction**: each conjunct's obligations, on a registry whose rules
 pass the shape tests, with the attacker's rules, and whose side conditions are sort conditions on
@@ -357,15 +349,14 @@ theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   noAdjacency := adjEdges_eq_nil_of_decided (decidedIn_of_seed he hd)
   bindersOccur := bindersIn_iff.mpr hb
   noFactInState := noFactInState_of_formulasAndSortsB hf
-  noRule := noRule_of_formulasAndSortsB hf
   looseTied := looseTied_of_formulasAndSortsB hf
 
 end Invariant
 
 /-- **The invariant holds at every context the checker reaches** from a seed that keeps it, with a
 source table whose leaves keep it: one run of the generic theorem on the conjunction
-(`Reached.holds`), and the two invariants of the loose records beside it, which read the shape
-tests of every context the run reaches.  Over a structural carrier without a table of variants and
+(`Reached.holds`), and the invariant of the loose records beside it, which reads the shape tests
+of every context the run reaches.  Over a structural carrier without a table of variants and
 without a group, on a registry whose rules pass the shape tests of the scope, with the attacker's
 rules, and whose side conditions are sort conditions on variables, with evidence that every rule
 concluding a `KU` logs it and that only `irecv` and the deconstruction rules conclude `KD`, where
@@ -385,7 +376,6 @@ theorem Reached.invariantOn {registry : GRuleRegistry Sig} [E : RegistryEvidence
         fun e he => ⟨(ht e he).1, fun leaf hl => ((ht e he).2 leaf hl).toConjunction⟩)
       (Invariant.rewrites registry hT) hseed.toConjunction
   .ofConjunction (hall _ h)
-    (h.noRule hseed.noRule hD fun e he leaf hl => ((ht e he).2 leaf hl).noRule)
     (h.looseTied hT hv hg hseed.looseTied hD
       (fun e he => ⟨(ht e he).1, fun leaf hl => ((ht e he).2 leaf hl).looseTied⟩)
       fun _ hc => (LocalInv.holds_and.mp (hall _ hc)).1)

@@ -1034,9 +1034,6 @@ section
     (Constraint.neIdx s t : Constraint Sig).plain = true := by
   unfold Constraint.neIdx; split <;> rfl
 
-@[simp] theorem Constraint.plain_ruleAt (R : GLawfulProtocolRule Sig) (s : TimeMetaId) :
-    (Constraint.ruleAt R s).plain = true := rfl
-
 @[simp] theorem Constraint.plain_node (s : TimeMetaId) (n : Node Sig) :
     (Constraint.node s n).plain = true := rfl
 

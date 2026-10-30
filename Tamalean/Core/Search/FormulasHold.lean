@@ -124,8 +124,8 @@ theorem formula_of_mem_readCtx {X : Ctx Sig} {ψ : NNFFormula Sig}
     Constraint.formula ψ ∈ X ∨ ∃ i j, ψ = .atom true (.tLt i j) := by
   rcases Ctx.mem_expand h with h | ⟨s, n, -, h⟩ | ⟨s, k, t, l, -, he⟩
   · exact .inl h
-  · simp only [Node.record, List.mem_cons, reduceCtorEq, List.mem_append, List.mem_flatMap,
-      List.mem_map, false_or] at h
+  · simp only [Node.record, reduceCtorEq, List.mem_append, List.mem_flatMap,
+      List.mem_map] at h
     rcases h with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
     · cases F <;> simp [Node.recordPremise] at hF
     · cases hF
@@ -138,8 +138,8 @@ theorem termCondition_of_mem_readCtx {X : Ctx Sig} {c : GTermCondition Sig.toGTe
     (h : Constraint.termCondition c ∈ readCtx X) : Constraint.termCondition c ∈ X := by
   rcases Ctx.mem_expand h with h | ⟨s, n, -, h⟩ | ⟨s, k, t, l, -, he⟩
   · exact h
-  · simp only [Node.record, List.mem_cons, reduceCtorEq, List.mem_append, List.mem_flatMap,
-      List.mem_map, false_or] at h
+  · simp only [Node.record, reduceCtorEq, List.mem_append, List.mem_flatMap,
+      List.mem_map] at h
     rcases h with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
     · cases F <;> simp [Node.recordPremise] at hF
     · cases hF
@@ -260,7 +260,8 @@ theorem SolvedBuilt.lt_of_tLt (h : SolvedBuilt registry X cert) {i j : TimeMetaI
   obtain ⟨hi, hj⟩ := slots_of_atom hc (.inl rfl)
   rw [laidRealization_iv hi, laidRealization_iv hj]
   unfold laidPos laidOrder
-  have := layoutOrder_follows h.acyclic (a := classRep (slotClasses (readCtx X)) i.val)
+  have := layoutOrder_follows h.acyclic (fun _ _ h => mem_classReps_of_classOrderings_readCtx h)
+    (a := classRep (slotClasses (readCtx X)) i.val)
     (b := classRep (slotClasses (readCtx X)) j.val) (by
       unfold classEdges classOrderings
       exact List.mem_eraseDups.mpr (List.mem_filterMap.mpr ⟨_, hc, rfl⟩))

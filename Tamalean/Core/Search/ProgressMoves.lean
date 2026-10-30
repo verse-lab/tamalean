@@ -409,8 +409,8 @@ theorem notBefore_mem_of_mem_readCtx {ctx : Ctx Sig} {i j : TimeMetaId}
     Constraint.formula (.atom false (.tLt i j)) ∈ ctx := by
   rcases Ctx.mem_expand h with h | ⟨s, n, -, hr⟩ | ⟨s, k, t, l, -, he⟩
   · exact h
-  · simp only [Node.record, List.mem_cons, List.mem_append, List.mem_flatMap, List.mem_map,
-      reduceCtorEq, false_or] at hr
+  · simp only [Node.record, List.mem_append, List.mem_flatMap, List.mem_map,
+      reduceCtorEq] at hr
     rcases hr with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
     · cases F <;> simp [Node.recordPremise] at hF
     · cases hF
@@ -535,7 +535,7 @@ each of them adds a node at the slot too (`actionOriginBranches_progress`). -/
 theorem accept_solveAction_table {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {next : Supply}
     {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
-    (hobs : Constraint.observed A s ∈ readCtx ctx) (hr : hasRuleAt (readCtx ctx) s = false)
+    (hobs : Constraint.observed A s ∈ readCtx ctx) (hr : hasRuleAt ctx s = false)
     (htable : ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ e.recordsGoalStepB = true)
     (hD : GraphTable D table) :
     ∃ m, searchAccept registry D next ctx (.solveAction s A) = some m := by
@@ -583,25 +583,25 @@ theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {A : GActionPattern Sig} {s : TimeMetaId}
     (hobs : Constraint.observed A s ∈ readCtx ctx) (hku : ∀ t, A ≠ .KU t)
-    (hnr : ∀ R, Constraint.ruleAt R s ∉ readCtx ctx)
+    (hnr : ∀ n, Constraint.node s n ∉ ctx)
     (htable : ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ e.recordsGoalStepB = true)
     (hD : GraphTable D table) :
     acceptedMoves registry D ctx memo next ≠ [] := by
-  have hnoRule : hasRuleAt (readCtx ctx) s = false := by
-    cases h : hasRuleAt (readCtx ctx) s
+  have hnoRule : hasRuleAt ctx s = false := by
+    cases h : hasRuleAt ctx s
     · rfl
     · obtain ⟨c, hc, hcs⟩ := List.any_eq_true.mp h
       split at hcs
-      · rename_i R u
+      · rename_i u n
         rw [of_decide_eq_true hcs] at hc
-        exact absurd hc (hnr R)
+        exact absurd hc (hnr n)
       · cases hcs
   obtain ⟨m, hm⟩ := accept_solveAction_table (D := D) (next := next) hobs hnoRule
     htable hD
   refine AttackerMoves.acceptedMoves_ne_nil_of_chase (mem_chaseMoves_of_origin
     (mem_actionOriginMoves hobs ?_) (fun p hp => ?_)) hm
   · unfold originMove?
-    rw [AttackerMoves.readCtx_idem, ite_eq_right (by rw [hnoRule]; decide)]
+    rw [ite_eq_right (by rw [hnoRule]; decide)]
     cases A with
     | KU t => exact absurd rfl (hku t)
     | _ => rfl
