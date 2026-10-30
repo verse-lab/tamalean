@@ -662,9 +662,11 @@ structure TableScope (registry : GRuleRegistry Sig) (table : List (SourceEntry S
   /-- Each entry's leaves are the plan checker's on its plan from its goal, with criteria data
   without a table or graph sources, and with evidence that every rule concluding a `KU` logs it,
   as the model's (`ModelScope.kuLogged`), so that the checker logged the `KU` premises of the
-  leaves' nodes (`Invariant.kuPremisesLogged`). -/
+  leaves' nodes (`Invariant.kuPremisesLogged`), and that only `irecv` and the deconstruction rules
+  conclude `KD` (`ModelScope.kdFromOutputs`), so that the checker recorded every conclusion `KD`
+  of the leaves' nodes (`Invariant.kdRecorded`). -/
   checked : ∀ e ∈ table, ∃ (E : RegistryEvidence registry) (D : CriteriaData Sig),
-    E.kuLogged = true ∧ D.table = [] ∧ D.graphSources = [] ∧
+    E.kuLogged = true ∧ E.kdFromOutputs = true ∧ D.table = [] ∧ D.graphSources = [] ∧
       @checkLeafPlan Sig registry E D e.goal e.plan = some e.leafCtxs
   /-- Each entry is in the scope (`SourceEntry.inScopeB`). -/
   entries : ∀ e ∈ table, e.inScopeB = true
@@ -734,11 +736,12 @@ the empty table, `GraphTable`): the plan checker returns them for the entry's pl
 theorem TableScope.reached (ht : TableScope registry table) {e : SourceEntry Sig} (he : e ∈ table)
     {leaf : Ctx Sig} (hl : leaf ∈ e.cases) :
     ∃ (E : RegistryEvidence registry) (D : CriteriaData Sig),
-      E.kuLogged = true ∧ GraphTable D [] ∧ @Reached Sig registry E D e.goal leaf := by
-  obtain ⟨E, D, hku, hD, hS, hchk⟩ := ht.checked e he
+      E.kuLogged = true ∧ E.kdFromOutputs = true ∧ GraphTable D [] ∧
+        @Reached Sig registry E D e.goal leaf := by
+  obtain ⟨E, D, hku, hkd, hD, hS, hchk⟩ := ht.checked e he
   have hin := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at hin
-  exact ⟨E, D, hku, GraphTable.nil hD hS, checkLeafPlan_reached
+  exact ⟨E, D, hku, hkd, GraphTable.nil hD hS, checkLeafPlan_reached
     (LeafPlan.dataPasses_scope hin.1.1.1.1.1.2 hin.1.1.2 hin.2) hchk leaf
     (SourceEntry.mem_leafCtxs_of_mem_cases hl)⟩
 
@@ -753,8 +756,8 @@ theorem TableScope.invariant (ht : TableScope registry table)
     (hg : registry.theory.groups = []) : Invariant.OnTable registry table := fun e he => by
   have hf := ht.goal_formulasAndSortsB he
   refine ⟨hf, fun leaf hl => ?_⟩
-  obtain ⟨E, D, hku, hD, hr⟩ := ht.reached he hl
-  refine hr.invariantOn hT hv hg hrules ha hsv hku hD (fun _ h => nomatch h)
+  obtain ⟨E, D, hku, hkd, hD, hr⟩ := ht.reached he hl
+  refine hr.invariantOn hT hv hg hrules ha hsv hku hkd hD (fun _ h => nomatch h)
     (Invariant.of_checks hf (ht.goal_constructorOnlyB he) (ht.goal_wellFormedB he)
       (ht.goal_unprimedNamesB he) (ht.goal_guardedUniversalsB he) (ht.decided e he).1
       (ht.decided e he).2 (ht.binders e he))
@@ -781,9 +784,10 @@ with the model's evidence. -/
 theorem TableScope.of_scopeB {E : RegistryEvidence registry} {D : CriteriaData Sig}
     (hD : D.table = []) (hS : D.graphSources = [])
     (hc : ∀ e ∈ table, @checkLeafPlan Sig registry E D e.goal e.plan = some e.leafCtxs)
-    (hku : E.kuLogged = true) (hs : table.all (·.scopeB registry.theory) = true) :
+    (hku : E.kuLogged = true) (hkd : E.kdFromOutputs = true)
+    (hs : table.all (·.scopeB registry.theory) = true) :
     TableScope registry table where
-  checked e he := ⟨E, D, hku, hD, hS, hc e he⟩
+  checked e he := ⟨E, D, hku, hkd, hD, hS, hc e he⟩
   entries e he := by
     have := List.all_eq_true.mp hs e he
     simp only [SourceEntry.scopeB, Bool.and_eq_true] at this
@@ -804,7 +808,8 @@ with, whatever criteria they are the data of (those are `CriteriaScope`,
 which `Scope` adds).  Each field is decided once per model.  Its attacker is Tamarin's intruder:
 the rules the checker builds nodes of, those that derive a name, and the construction rules,
 each logging and concluding the `KU` it derives (`attacker`, `inFromSend`, `frFromFresh`,
-`nameRules`, `kuLogged`, `kuConcluded`, `frOnlyFromFr`). -/
+`nameRules`, `kuLogged`, `kuConcluded`, `frOnlyFromFr`), and only `irecv` and the
+deconstruction rules concluding `KD` (`kdFromOutputs`). -/
 structure ModelScope (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) : Prop where
   /-- The carrier: no equational builtin, so its constructors are structural, and it has no
@@ -844,6 +849,15 @@ structure ModelScope (registry : GRuleRegistry Sig)
   and leaves a leaf whose trace does not replay without a move
   (`Test/Search/ReadOffGaps.lean`). -/
   kuLogged : registry.kuLoggedB = true
+  /-- **Only `irecv` and the deconstruction rules conclude `KD`** (`GRuleRegistry.kdFromOutputsB`),
+  as in Tamarin's intruder, where a message the attacker deconstructs comes from an output.  The
+  search's evidence then solves a `KD` premise by a chain from a received output
+  (`kdPremiseBranch`), which records the conclusion of every step on it, so that the merges and the
+  ordering moves read every `KD` a step concludes (`Invariant.kdRecorded`).  A registry with
+  another rule that concludes a `KD`, such as `[KU x] --> [KD x]` (`Test/Checker/Chains.lean`), is
+  outside: there `solvePremise` adds the step that concludes a `KD` premise with an edge and no
+  record, which neither the merges nor the ordering moves read. -/
+  kdFromOutputs : registry.kdFromOutputsB = true
   /-- **Every rule that logs `KU p` concludes `KU p`** (`GRuleRegistry.kuConcludedB`), as each of
   Tamarin's intruder rules does: the step at the slot where a node's `KU` premise is logged has
   the `KU` in the state after it. -/
@@ -990,9 +1004,10 @@ the model's source table, whose leaves keep it because they are contexts the che
 their goals (`TableScope.invariant`). -/
 theorem Reached.invariant {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (S : AnyCriteriaScope registry D ctx₀)
-    (hku : E.kuLogged = true) (h : Reached registry D ctx₀ ctx) : Invariant registry ctx :=
+    (hku : E.kuLogged = true) (hkd : E.kdFromOutputs = true) (h : Reached registry D ctx₀ ctx) :
+    Invariant registry ctx :=
   have M := S.model
-  h.invariantOn M.theory.1 M.theory.2.1 M.theory.2.2 M.rulesPass M.attacker M.sides hku
+  h.invariantOn M.theory.1 M.theory.2.1 M.theory.2.2 M.rulesPass M.attacker M.sides hku hkd
     M.graphTableOf
     (M.tableScope.invariant M.theory.1 M.rulesPass M.attacker M.sides M.theory.2.1 M.theory.2.2)
     (Invariant.of_checks (formulasAndSortsB_of_formulasOnlyB S.seed.formulas)
@@ -1009,8 +1024,8 @@ theorem SearchNamesUnprimed.of_scope {registry : GRuleRegistry Sig}
     (S : AnyCriteriaScope registry D ctx₀) : SearchNamesUnprimed registry D ctx₀ :=
   fun _ _ _ _ hr hm =>
     SearchNames.dac_of_mem_acceptedMoves S.model.theory.1
-      (hr.invariant S S.model.kuLogged).shape.unprimed
-      (hr.invariant S S.model.kuLogged).shape hm
+      (hr.invariant S S.model.kuLogged S.model.kdFromOutputs).shape.unprimed
+      (hr.invariant S S.model.kuLogged S.model.kdFromOutputs).shape hm
 
 /-! ## The leaves the statements are about -/
 
@@ -1033,7 +1048,8 @@ theorem OpenReachable.of_search {registry : GRuleRegistry Sig}
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
     (hopen : searchCloses registry D l.next l.ctx = false) :
     OpenReachable registry D ctx₀ l :=
-  ⟨hl, hopen, (hl.reached (SearchNamesUnprimed.of_scope S)).invariant S S.model.kuLogged⟩
+  ⟨hl, hopen, (hl.reached (SearchNamesUnprimed.of_scope S)).invariant S S.model.kuLogged
+    S.model.kdFromOutputs⟩
 
 /-! ## A solved leaf yields an attack -/
 
@@ -1264,7 +1280,7 @@ theorem BuiltFromSolved.formulas {registry : GRuleRegistry Sig}
     (π : Nat → Nat → Option (Nat × Nat)) :
     (Constraint.formula ψ).holdsB registry w rz.tv rz.iv π = true := by
   have hd := ((hB.1.reachable.reached (SearchNamesUnprimed.of_scope S)
-   ).invariant S S.model.kuLogged).decidedFormulas _ hψ
+   ).invariant S S.model.kuLogged S.model.kdFromOutputs).decidedFormulas _ hψ
   simp only [Constraint.decOK, Bool.true_and, Bool.or_eq_true] at hd
   show formulaB registry.theory (labelsD registry w) rz.tv rz.iv ψ = true
   rw [← labelsOf_traceOfD]
@@ -5009,7 +5025,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                 exact FormulaMoves.acceptedMoves_ne_nil_of_falsum hf
               · cases hp : opensWithProgress φ
                 · exact acceptedMoves_ne_nil_of_unopened_msg
-                    (fun _ h => (h.invariant S.toAnyCriteriaScope S.model.kuLogged).bindersOccur)
+                    (fun _ h => (h.invariant S.toAnyCriteriaScope S.model.kuLogged
+                      S.model.kdFromOutputs).bindersOccur)
                     (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
                     hl hf hφ hp
                 · exact FormulaMoves.acceptedMoves_ne_nil_of_unopened hl.bounds hf hp
@@ -5139,7 +5156,7 @@ theorem synthPlanE_leaves_ruleIn {registry : GRuleRegistry Sig}
     ∀ x ∈ acc.leanLeaves, ∀ c ∈ x.1, c.RuleIn registry := by
   intro x hx c hc
   have hi := (synthPlanE_leaves_reached (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
-    h hlp x hx).invariant S.toAnyCriteriaScope S.model.kuLogged
+    h hlp x hx).invariant S.toAnyCriteriaScope S.model.kuLogged S.model.kdFromOutputs
   cases c with
   | ruleAt rule s =>
       have := hi.noRule _ hc

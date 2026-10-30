@@ -72,7 +72,7 @@ theorem followed_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry
   case step lr u off p base =>
     rintro _ _ _ hf _ _ _ c hc s n rfl ha
     rcases Piece.node_mem_step registry hc with ⟨rfl, rfl⟩ | h
-    · obtain ⟨k, t, l, he⟩ := hf.2.2 ha
+    · obtain ⟨k, t, l, he⟩ := hf.2.2.1 ha
       exact ⟨k, t, l, .inl he⟩
     · exact absurd ha h.actions_ne_nil
   case recorded lr u off d base =>

@@ -1098,13 +1098,14 @@ theorem modelScope : ModelScope registry D where
   frFromFresh := by decide +kernel
   nameRules := by decide +kernel
   kuLogged := by decide +kernel
+  kdFromOutputs := by decide +kernel
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
   argwise := fun f => by cases f <;> decide +kernel
   graphTable := ⟨registry_sourceTable,
     TableScope.of_scopeB rfl rfl (fun e he => (registry_sourceTable.checked e he).checks) rfl
-      (by decide +kernel),
+      rfl (by decide +kernel),
     ⟨rfl, rfl, by decide +kernel⟩⟩
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
@@ -1705,6 +1706,7 @@ theorem knownLateModelScope : ModelScope registry knownD where
   frFromFresh := by decide +kernel
   nameRules := by decide +kernel
   kuLogged := by decide +kernel
+  kdFromOutputs := by decide +kernel
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
@@ -1802,7 +1804,7 @@ def documentedFields (n : Name) : MetaM (Nat × Nat) := do
   let documented ← fields.filterM fun f => return (← findDocString? env (n ++ f)).isSome
   return (fields.size, documented.size)
 
-/-- info: (19, 19) -/
+/-- info: (20, 20) -/
 #guard_msgs in
 #eval documentedFields ``Invariant
 
