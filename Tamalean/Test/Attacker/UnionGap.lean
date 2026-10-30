@@ -442,7 +442,7 @@ info: 'Tamalean.Test.Attacker.UnionGap.secret_s_attack' depends on axioms: [prop
 #print axioms secret_s_attack
 
 /--
-info: 'Tamalean.Core.AttackerRules.kdUnionStep_instance' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.AttackerRules.kdUnionStep_instance' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms AttackerRules.kdUnionStep_instance
