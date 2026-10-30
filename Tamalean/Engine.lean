@@ -51,7 +51,6 @@ import Tamalean.Engine.Proof.Invariants.TheoryExposure
 import Tamalean.Engine.Proof.Matching.CertCheck
 import Tamalean.Engine.Proof.Matching.Match
 import Tamalean.Engine.Proof.Matching.MatchSound
-import Tamalean.Engine.Proof.Matching.ReplayCert
 import Tamalean.Engine.Proof.Matching.Unify
 import Tamalean.Engine.Proof.Sources.AtomicSources
 import Tamalean.Engine.Proof.Sources.ConsumeBridge

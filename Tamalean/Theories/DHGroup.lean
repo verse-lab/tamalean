@@ -3,7 +3,6 @@ import Tamalean.Theories.DHGroup.Signed
 import Tamalean.Theories.DHGroup.NormalizeSpec
 import Tamalean.Theories.DHGroup.Theory
 import Tamalean.Theories.DHGroup.Conservative
-import Tamalean.Theories.DHGroup.Sources
 import Tamalean.Theories.DHGroup.Composable
 import Tamalean.Theories.DHGroup.FreshSubterm
 import Tamalean.Theories.DHGroup.Atoms

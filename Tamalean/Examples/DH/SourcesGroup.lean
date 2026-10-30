@@ -20,9 +20,8 @@ attacker rewrite rules: it is also folded into the registry's equational carrier
     rtheory         = RTheory.withDestructors (DHGroup.rtheory theorySymbols) destructors …
 
 i.e. `E` is Tamarin's own `diffie-hellman` theory *together with* this model's six
-destructor equations (`extract`, `ex1`–`ex5`).  So the theory-specific
-`DHGroup.ku_opaque_sources`, which asks for `registry.theory = DHGroup.theory …`, no longer
-applies; its generic replacement for combined carriers is
+destructor equations (`extract`, `ex1`–`ex5`).  So a source lemma that asks for
+`registry.theory = DHGroup.theory …` does not apply; the generic one for combined carriers is
 `Tamalean.Core.ku_opaque_sources_withDestructors`, packaged as `ku_opaque_sources_weak`
 below.  Its conclusion is the same three-way one, and its side condition is the *combined*
 gate `rtheory.isOpaque f = true` — normalization is argument-wise at `f` — which holds away
