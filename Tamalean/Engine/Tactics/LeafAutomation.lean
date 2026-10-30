@@ -67,8 +67,8 @@ structure Cache where
   groupAttrs : IO.Ref (Array String)
   /-- The facts a leaf of a group conflict gets besides (`argwiseFacts`), once computed. -/
   groupFacts : IO.Ref (Option (Array (Name × Expr × Expr)))
-  /-- The loose record of each node (`Node.record`), as literal constraints: the leaves of one
-  plan share most of their nodes. -/
+  /-- The facts of each node's step (`Leaf.looseOf`), as literals: the leaves of one plan share
+  most of their nodes. -/
   records : IO.Ref (Std.HashMap Expr (Array Expr))
 
 /-- An empty cache. -/
@@ -412,10 +412,6 @@ private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
       | GTermCondition.isFresh _ p => mkAppM ``GTerm.IsFresh #[← bTerm b env p]
       | GTermCondition.isConst _ p => mkAppM ``GTerm.IsConst #[← bTerm b env p]
       | _ => throwError "realize: expected a literal side condition{indentExpr cond}"
-  | Constraint.ruleAt _ rule slot =>
-      unless (← b.rules.get).contains rule do b.rules.modify (·.push rule)
-      return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.RuleAt) b.sig b.dt rule
-        (← bTime b env slot)
   | Constraint.node sig slot n =>
       let n ← literal n
       match_expr n with
@@ -456,6 +452,39 @@ private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
       let t ← bEval b p
       mkEq (b.normTerm t) (b.acCanon t)
   | _ => throwError "realize: expected a literal constraint{indentExpr c}"
+
+/-- `Leaf.Loose.real registry dt nv iv l`, unfolded: a fact of a node's step, stated as the
+translation lemmas read it.  (The leaf's facts are of the proof library, which this module does
+not import: they are named, not referred to.) -/
+private def bLoose (b : Builder) (l : Expr) : MetaM Expr := do
+  let env : Env := {}
+  let l ← literal l
+  let args := l.getAppArgs
+  if l.isAppOfArity `Tamalean.Core.Refutation.Leaf.Loose.rule 3 then
+    let rule := args[1]!
+    unless (← b.rules.get).contains rule do b.rules.modify (·.push rule)
+    return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.RuleAt) b.sig b.dt rule (← bTime b env args[2]!)
+  else if l.isAppOfArity `Tamalean.Core.Refutation.Leaf.Loose.state 3 then
+    return mkApp5 (mkConst `Tamalean.Core.Refutation.Leaf.InState) b.sig b.registry b.dt
+      (← bFact b env args[1]!) (← bTime b env args[2]!)
+  else if l.isAppOfArity `Tamalean.Core.Refutation.Leaf.Loose.prem 3 then
+    return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.PremAt) b.sig b.dt (← bFact b env args[1]!)
+      (← bTime b env args[2]!)
+  else if l.isAppOfArity `Tamalean.Core.Refutation.Leaf.Loose.fresh 3 then
+    return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.LinPremAt) b.sig b.dt
+      (mkApp2 (mkConst ``GFact.Fr) args[0]! (← bTerm b env args[1]!)) (← bTime b env args[2]!)
+  else if l.isAppOfArity `Tamalean.Core.Refutation.Leaf.Loose.conc 3 then
+    return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.ConcAt) b.sig b.dt (← bFact b env args[1]!)
+      (← bTime b env args[2]!)
+  else throwError "realize: expected a literal fact of a step{indentExpr l}"
+
+/-- `Leaf.Item.real registry dt nv iv π x`, unfolded: a constraint (`bConstraint`) or a fact of a
+node's step (`bLoose`). -/
+private def bItem (b : Builder) (x : Expr) : MetaM Expr := do
+  let x ← literal x
+  if x.isAppOfArity `Tamalean.Core.Refutation.Leaf.Item.con 2 then bConstraint b x.appArg!
+  else if x.isAppOfArity `Tamalean.Core.Refutation.Leaf.Item.loose 2 then bLoose b x.appArg!
+  else throwError "realize: expected a literal item{indentExpr x}"
 
 /-- The two slots of an adjacency `∀ k, ¬(#a < k) ∨ ¬(k < #b)` (`Constraint.adjacent`). -/
 private def adjacency? (c : Expr) : MetaM (Option (Expr × Expr)) := do
@@ -504,22 +533,28 @@ with it by evaluation. -/
 @[implemented_by evalRuleNameImpl]
 private def evalRuleName (_e : Expr) : MetaM (Option String) := return none
 
-/-- The loose record of the node constraint `c` (`Constraint.node sig slot n`), as literal
-constraints, computed by the kernel once per cache.  Its `ruleAt` names the rule as the node
-does, not as the projection of the node the record computes. -/
+/-- The facts of the step of the node constraint `c` (`Constraint.node sig slot n`), as literal
+items (`Leaf.looseOf`, each as `Leaf.Item.loose`), computed by the kernel once per cache.  Its
+rule names the rule as the node does, not as the projection of the node the list computes. -/
 private def recordOf (cache : Cache) (sig c : Expr) : MetaM (Array Expr) := do
   if let some r := (← cache.records.get).get? c then return r
   let r ← match_expr c with
     | Constraint.node _ slot n =>
-        let rec_ ← peelList (← literalCtx sig (mkApp3 (mkConst ``Node.record) sig n slot))
-        match_expr (← literal n) with
-        | Node.mk _ lr _ =>
-            rec_.mapM fun d => do
-              match_expr d with
-              | Constraint.ruleAt _ _ s => return mkApp3 (mkConst ``Constraint.ruleAt) sig lr s
-              | _ => return d
-        | _ => pure rec_
-    | _ => pure #[c]
+        let facts ← peelList (mkApp3 (mkConst `Tamalean.Core.Refutation.Leaf.looseOf) sig n slot)
+        let lr? ← match_expr (← literal n) with
+          | Node.mk _ lr _ => pure (some lr)
+          | _ => pure none
+        facts.mapM fun d => do
+          let d ← kernelWhnf d
+          let d ← match lr? with
+            | some lr =>
+                if d.isAppOfArity `Tamalean.Core.Refutation.Leaf.Loose.rule 3 then
+                  pure (mkApp3 (mkConst `Tamalean.Core.Refutation.Leaf.Loose.rule) sig lr
+                    (← kernelNormalize d.appArg!))
+                else kernelNormalize d
+            | none => kernelNormalize d
+          return mkApp2 (mkConst `Tamalean.Core.Refutation.Leaf.Item.loose) sig d
+    | _ => pure #[mkApp2 (mkConst `Tamalean.Core.Refutation.Leaf.Item.con) sig c]
   cache.records.modify (·.insert c r)
   return r
 
@@ -541,43 +576,39 @@ kernel checks, when it checks the proof, that they are the unfolding.  The crite
 certificates the leaf gets are those of its `hnonredundant`, if it has one; `cache` keeps what
 the kernel evaluated across the leaves of one registry.
 
-A leaf with nodes (`Constraint.node`) is realized through its expansion (`Ctx.expand`), every
-node as its loose record, which the automation's lemmas are about: on a valid trace a realized
-leaf realizes its expansion (`CtxRealized.expand`, with the leaf's `htr`).  The expansion is
-computed by the kernel into a literal context, which is the expansion by evaluation, a node's
-record once per cache. -/
+A leaf with nodes (`Constraint.node`) is realized item by item (`Leaf.items`,
+`Leaf.itemsRealized_elim`, with the leaf's `htr`): every node as the facts of its step
+(`Leaf.looseOf`), which the automation's lemmas are about, and every edge and every chain followed
+by the ordering of its two slots.  The items are computed by the kernel into a literal list, which
+is the leaf's items by evaluation, a node's facts once per cache. -/
 partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withContext do
   let (sig, registry, dt, lit) ← parseInteractiveGoal g
   let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
   let cons ← peelList lit
-  -- a leaf with nodes: its expansion
+  -- a leaf with nodes, on a valid trace: its items
   let hasNode ← cons.anyM fun c => return (← literal c).isAppOf ``Constraint.node
-  if hasNode then
-    if let some htr ← traceHypOf? `Tamalean.Core.GRuleRegistry.DetailedTraces then
-      -- the expansion, literal: every node by its record, computed once per cache, and every
-      -- edge and every chain followed by the ordering of its two slots
-      let mut out : Array Expr := #[]
-      for c in cons do
-        let c' ← literal c
-        out := out ++ (← if c'.isAppOf ``Constraint.node then recordOf cache sig c'
-          else if c'.isAppOfArity ``Constraint.edge 5
-              || c'.isAppOfArity ``Constraint.chain 5 then
-            let args := c'.getAppArgs
-            pure #[c, mkApp3 (mkConst ``Constraint.ltIdx) sig args[1]! args[3]!]
-          else pure #[c])
-      let expanded ← mkListLit (← mkAppM ``Constraint #[sig]) out.toList
-      let realized := fun (l : Expr) =>
-        mkAppN (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized) #[sig, registry, dt, l]
-      let m ← mkFreshExprSyntheticOpaqueMVar (← mkArrow (realized expanded) (mkConst ``False))
-      g.assign (← withLocalDeclD `h (realized lit) fun h => do
-        mkLambdaFVars #[h] (mkApp m (mkAppN
-          (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized.expand)
-          #[sig, registry, dt, htr, lit, h])))
-      return ← realizeLeaf cache m.mvarId!
-  -- `ctxRealized_elim`, with its hypothesis as the new goal
+  let htr? ← if hasNode then traceHypOf? `Tamalean.Core.GRuleRegistry.DetailedTraces
+    else pure none
+  -- the items, literal: every node as the facts of its step, computed once per cache, and every
+  -- edge and every chain followed by the ordering of its two slots; or the constraints
+  let mut elems : Array Expr := #[]
+  if htr?.isSome then
+    for c in cons do
+      let c' ← literal c
+      elems := elems ++ (← if c'.isAppOf ``Constraint.node then recordOf cache sig c'
+        else if c'.isAppOfArity ``Constraint.edge 5
+            || c'.isAppOfArity ``Constraint.chain 5 then
+          let args := c'.getAppArgs
+          let con := fun c => mkApp2 (mkConst `Tamalean.Core.Refutation.Leaf.Item.con) sig c
+          pure #[con c, con (mkApp3 (mkConst ``Constraint.ltIdx) sig args[1]! args[3]!)]
+        else pure #[mkApp2 (mkConst `Tamalean.Core.Refutation.Leaf.Item.con) sig c])
+  else
+    elems := cons
+  -- `ctxRealized_elim` (or `itemsRealized_elim`), with its hypothesis as the new goal
   let valTy := mkApp (mkConst ``GProtocolSignature.TermValuation) sig
   let natE := mkConst ``Nat
   let piTy ← mkArrow natE (← mkArrow natE (← mkAppM ``Option #[← mkAppM ``Prod #[natE, natE]]))
+  let itemsLit ← mkListLit (mkApp (mkConst `Tamalean.Core.Refutation.Leaf.Item) sig) elems.toList
   let mTy ← withLocalDeclD `nv valTy fun nv =>
     withLocalDeclD `iv (mkConst ``TimeValuation) fun iv =>
     withLocalDeclD `π piTy fun π => do
@@ -585,12 +616,21 @@ partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withCon
         let nx := mkApp nv x
         mkForallFVars #[x] (← mkEq (mkApp3 (mkConst ``GTheory.normTerm) sig theory nx) nx)
       let hπTy := mkApp3 (mkConst `Tamalean.Core.Providers) sig dt π
-      let imp := mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.RealImp)
-        #[sig, registry, dt, nv, iv, π, mkConst ``False, lit]
+      let imp := if htr?.isSome then
+          mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.ItemImp)
+            #[sig, registry, dt, nv, iv, π, mkConst ``False, itemsLit]
+        else
+          mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.RealImp)
+            #[sig, registry, dt, nv, iv, π, mkConst ``False, lit]
       mkForallFVars #[nv, iv, π] (← mkArrow hπTy (← mkArrow hnvTy imp))
   let m ← mkFreshExprSyntheticOpaqueMVar mTy
-  g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_elim)
-    #[sig, registry, dt, lit, m])
+  match htr? with
+  | some htr =>
+      g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.itemsRealized_elim)
+        #[sig, registry, dt, htr, lit, m])
+  | none =>
+      g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_elim)
+        #[sig, registry, dt, lit, m])
   let (fvs, g1) ← m.mvarId!.introN 5 [`nv, `iv, `π, `hπ, `hnv]
   g1.withContext do
     let b : Builder := {
@@ -598,10 +638,15 @@ partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withCon
       pi := .fvar fvs[2]!, rules := ← IO.mkRef #[] }
     -- the constraints, unfolded
     let mut props : Array Expr := #[]
-    for c in cons do
-      props := props.push (← try bConstraint b c catch e =>
+    for c in elems do
+      props := props.push (← try (if htr?.isSome then bItem b c else bConstraint b c) catch e =>
         throwError "realize: constraint {props.size} of the leaf{indentExpr c}\n\
           cannot be realized: {e.toMessageData}")
+    -- the constraints the items are, at their positions (for the adjacencies)
+    let consAt : Array (Option Expr) ← elems.mapM fun x => do
+      if htr?.isNone then return some x
+      let x ← literal x
+      return if x.isAppOfArity `Tamalean.Core.Refutation.Leaf.Item.con 2 then some x.appArg! else none
     let target ← props.foldrM (fun p acc => mkArrow p acc) (mkConst ``False)
     let g2 ← g1.replaceTargetDefEq target
     let names := (List.range props.size).map fun k => Name.mkSimple s!"h{k}"
@@ -624,7 +669,8 @@ partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withCon
         g ← g.withContext <| assertIntro g (Name.mkSimple s!"hrule{k}") ty
           (← mkExpectedTypeHint (← mkEqRefl v) ty)
     -- every adjacency, as arithmetic
-    for c in cons, h in hs, k in [0:cons.size] do
+    for c? in consAt, h in hs, k in [0:consAt.size] do
+      let some c := c? | continue
       if let some (a, b') ← adjacency? c then
         let ia := mkApp b.iv a
         let ib := mkApp b.iv b'
