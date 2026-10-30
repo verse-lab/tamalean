@@ -2062,9 +2062,8 @@ Limitations:
     from two conclusions, or out of one linear conclusion into two premises, that
     the leaf does not identify are a failure of their own, which the eager
     `edgeUnique` answers, as Tamarin's `enforceEdgeUniqueness` keeps a solved
-    system free of them. It reads nothing a leaf records loosely next to a node:
-    by the invariant of reached contexts, those are the node's
-    (`Reached.looseTied`). The construction inserts no `isend` of its own,
+    system free of them. It reads a step's facts off its node. The construction
+    inserts no `isend` of its own,
     and an `fr` only in front, for a name of the attacker's own, and for a
     class with neither a node nor an observed action: an `Fr` or an `In`
     premise brings its step as a node, and a `K` at a slot without a step is a
@@ -2664,9 +2663,9 @@ solved check rests on: the check does not test what it gives. It is the central
 list of the invariants the search maintains: one structure with one documented
 field per invariant (`Invariant`, `Core/Search/Invariants.lean`), filled in one
 place (`Reached.invariant`), whose readers take its fields. The table below has
-one row per field, and `Test/Search/Completeness.lean` pins their number, 18,
+one row per field, and `Test/Search/Completeness.lean` pins their number, 15,
 so that the list and the structure cannot drift apart. Every field is proved by
-induction over `Reached`, from the scope. All but three rest on a framework: every
+induction over `Reached`, from the scope. All but one rest on a framework: every
 case of every reduction is described once as pieces in front of its context,
 each with the data the checker built it from
 (`Core/Search/Invariant/Decompositions.lean`), so that an invariant gives one
@@ -2674,12 +2673,10 @@ obligation per kind of piece that writes a kind of constraint it constrains
 (its category), and every other piece keeps it for free
 (`Core/Search/Invariant/Pieces.lean`); the substitution of a definition and the
 rewriting of a term, which rewrite the whole context, have one obligation each,
-free for an invariant that reads only the context's graph. These sixteen run as
+free for an invariant that reads only the context's graph. These fourteen run as
 one conjunction, in one run of the generic theorem (`Reached.invariantOn`): the
 shape tests first, since a rewriting keeps the values of edges and actions, and
-what the invariants of formulas read, only in a context that passes them. One
-invariant of the loose records of a step (`looseTied`) keeps its own proof, one
-lemma per checker: it goes with the loose constraint kind. That no formula says that
+what the invariants of formulas read, only in a context that passes them. That no formula says that
 no step lies between two slots (`noAdjacency`) has no obligations of its own:
 the run proves the formulas decided without such statements (the witness
 evaluator decides none, so neither the seed nor a source table's goal of the
@@ -2701,13 +2698,10 @@ into the using context.
 | `chainStarts` | every chain starts at a node of `irecv` or of a deconstruction rule | chains | a chain, a case of the table | |
 | `chainsAtKD` | every chain runs between positions of its nodes that carry `KD` | chains | a chain, a case of the table | |
 | `followed` | every node whose rule logs no action has an edge or a chain from its slot: the checker adds such a step for a premise, with the edge into it, or as the start of a chain | nodes | a step and a recorded step (which say what their case adds with them), a `coerce` (it logs an action), a case of the table | |
-| `startsRecorded` | the step every chain starts at has its conclusion there recorded next to its node, as a fact every solution of the equations makes one with the conclusion, which the merges and the ordering moves read | chains | a chain (which records its start's conclusions in its case), a case of the table; both rewrites | the shape tests, for a rewriting |
-| `kdRecorded` | every conclusion `KD` of a node is recorded next to it (`conclusionAt`), as a fact every solution of the equations makes one with it, which the merges and the ordering moves read, so that the trace read off a leaf derives each `KD` once and concludes no `KD` after the `KU` of its term | nodes | a step (of no rule that concludes a `KD`: a goal's step is none where the evidence's chain solves a `KD` premise), a recorded step (`stepRecord`), a `coerce`, a case of the table; both rewrites | the evidence that only `irecv` and the deconstruction rules conclude `KD`, the search's on a model of the scope (`ModelScope.kdFromOutputs`) and a source table's (`TableScope.checked`); the shape tests, for a rewriting |
 | `guardedUniversals` | every universal is guarded by actions other than `KU` and `Fresh`, or states that no step lies between two slots | formulas | a part, an opened existential, an instance, a case of the table; both rewrites | the seed (`SeedScope.guarded`); the shape tests, for a rewriting |
 | `decidedFormulas` | every formula is one the witness evaluator decides, or states that no step lies between two slots | formulas | the same | the seed and the table's goals (`SeedScope.guardedExistentials`, `SeedScope.decidedUniversals`, `TableScope.decided`); the shape tests, for a rewriting |
 | `noAdjacency` | no formula says that no step lies between two slots (`∀#k. ¬(#a < #k) ∨ ¬(#k < #b)`, `adjEdges`), so that the trace read off a leaf keeps every such statement of the leaf, whatever its order | formulas | none of its own: the run proves the formulas decided without such statements, which gives this field with `decidedFormulas` | what `decidedFormulas` rests on: the witness evaluator decides no such statement, so the seed and the table's goals have none |
 | `bindersOccur` | every binder of a formula occurs in its body | formulas | the same | the seed and the table's goals (`SeedScope.bindersOccur`, `TableScope.binders`); the shape tests, for a rewriting |
-| `looseTied` | every conclusion recorded loosely next to a node (`conclusionAt`), as the record of a chain's step puts it next to its node, is a conclusion of a node at its slot that every solution makes one with it | loose records | not on the framework: one lemma per checker | the shape tests |
 
 The shape tests read one leaf, or one application by its symbol and number of
 arguments, at a time, so that one development keeps every such test
@@ -2733,10 +2727,8 @@ renames the binders apart first where one would capture, and so does a
 rewriting in a context that passes the shape tests, which keeps the
 metavariables of a pattern. #248 stated `takersCover` for the nodes that take a
 fresh name only, since a query could apply `f` to fewer arguments than its
-arity; the name is its. The
-edges, the actions and the conclusions recorded loosely are stated over the
-solutions of the
-equations, and not after the context's definitions: those change as the context
+arity; the name is its. The edges and the actions are stated over the solutions
+of the equations, and not after the context's definitions: those change as the context
 grows, and an edge's two facts need not be equal after them on a context no
 closer closes (where the context defines `?x` as `f(?w)`, `solvePremise` at a
 premise `F(?x)` by a rule concluding `F(f(z))` records `f(?z') = ?x`, which the
@@ -2769,11 +2761,8 @@ generates each fresh name once, and meets the criteria
 below).  The last of these holds on every
 leaf of the scope, which says of no two slots that no step lies between them
 (`Invariant.noAdjacency`), so the realization reads only the first three. The trace realizes the leaf's nodes,
-conclusions, observed actions and sort conditions
-(`BuiltFromSolved.holdsB`, `Tamalean/Core/Search/RealizationSound.lean`): the
-conclusions the leaf records loosely, next to a node, are the node's
-(`SolvedForm.LooseOfStep`, from `Reached.looseTied`,
-`Tamalean/Core/Search/LooseOfStep.lean`); the step of a class with a node is the
+whose conclusions are read off their rule instances, observed actions and sort conditions
+(`BuiltFromSolved.holdsB`, `Tamalean/Core/Search/RealizationSound.lean`): the step of a class with a node is the
 step of its first node (`SolvedForm.classStep`), one rule instance with every
 other node of the class (the check's condition on classes and instances); the
 step of a class without a node that observes a `KU` logs it, or the trace does
@@ -2949,9 +2938,8 @@ a `KU` premise its logging before the step (`Invariant.kuPremisesLogged`). A
 logged `KU` of a term with the variable is the variable's own, or logged by a
 step of its class, or settled: concluded by a step, whose logging the merges
 put in the class, or split, its arguments logged before it, or merged into an
-older logging. Where a step records a conclusion `KD` of the variable, the
-start of a chain among them (`Invariant.startsRecorded`), no ordering move is
-pending, so the conclusion comes before that logging: a cycle. Where the `KD`
+older logging. Where a node concludes `KD` of the variable, the start of a
+chain among them (`Invariant.chainStarts`), no ordering move is pending, so the conclusion comes before that logging: a cycle. Where the `KD`
 is in a state, the premise of a step, the step reads the `KD` of a variable: a
 `coerce`, whose `KU` of it the merges put in the class of the earlier logging,
 or a step without actions (the requirements of deconstruction before
@@ -3047,9 +3035,10 @@ and every linear conclusion one consumer; it generates each fresh name once
 (`Invariant.noAdjacency`). And it meets the built-in criteria
 (`OpenReachable.nonRedundantB_of_trace`, from `SolvedLaid.nonRedundantB_of`, in
 `LaidCriteria.lean`): two steps of one value are two patterns of the leaf that are
-one after the definitions, through the construction's faithful names. A `KU` a
-step concludes is observed at a slot of its class, and a `KD` recorded at one
-(`Invariant.kdRecorded`), so the merges put two such steps in one class (both
+one after the definitions, through the construction's faithful names (which
+lie above every name of the leaf, its nodes' instances included). A `KU` a
+step concludes is observed at a slot of its class, and a `KD` is a node's
+conclusion at one, so the merges put two such steps in one class (both
 merges), and the orderings put a `KD` before every `KU` of its term (the first
 half of deconstruction before construction); a `KD` a step concludes is a node's,
 which logs nothing, so an edge leaves it (`Invariant.followed`) into a `KD`
@@ -3644,9 +3633,9 @@ tests on the patterns of a context (`NormalDeduction.PatternTests`; Diffie-Hellm
   equated with a term that has at most one summand, which no normal sum is.
 
 The second and the fourth read which pattern stands at which parameter of a rule. A node
-says that and its loose record does not, so the plan checker and the search now hand a
+says that and the expansion does not, so the plan checker and the search now hand a
 forbidden pattern the context itself, where they handed it the expansion
-(`NamedCloser.check`, `Search.patternCloses`); the patterns that read loose records expand
+(`NamedCloser.check`, `Search.patternCloses`); the patterns that read the expansion expand
 what they are given, as before, and the two new constructors are
 `ForbiddenPattern.ofNode` and `ForbiddenPattern.ofEdge` (`RedundancyPatternsSound.lean`).
 
