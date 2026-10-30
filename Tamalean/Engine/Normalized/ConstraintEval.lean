@@ -151,16 +151,6 @@ def Constraint.holdsB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
     (tv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)) :
     Constraint Sig → Bool
   | .formula φ => formulaB registry.theory (labelsD registry w) tv iv φ
-  | .frPremise n s => stepB registry w (iv s) fun r ρ =>
-      (premisesOf registry.theory r ρ).contains ((GFactPattern.Fr n).evalT registry.theory tv)
-  | .factInState F s =>
-      match stateAtD registry w (iv s) with
-      | some st =>
-          st.linear.contains (F.evalT registry.theory tv) ||
-            st.persistent.contains (F.evalT registry.theory tv)
-      | none => false
-  | .premiseAt F s => stepB registry w (iv s) fun r ρ =>
-      (premisesOf registry.theory r ρ).contains (F.evalT registry.theory tv)
   | .termCondition c => condB registry.theory tv c
   | .conclusionAt F s => stepB registry w (iv s) fun r ρ =>
       (conclusionsOf registry.theory r ρ).contains (F.evalT registry.theory tv)

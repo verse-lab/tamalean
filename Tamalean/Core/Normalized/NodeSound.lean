@@ -259,24 +259,77 @@ theorem Node.conclusion_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrac
     hrule, hT]
   exact ⟨C, hC, rfl⟩
 
-/-- **A node's loose record holds** on a valid trace: the premises of the step (in the state before
-it, and as premises of it) and its recorded conclusions are those the node names. -/
+/-- The premise of a node at a position is its list's. -/
+theorem Node.premise?_eq_getElem? (n : Node Sig) (l : Nat) : n.premise? l = n.premises[l]? := by
+  simp [Node.premise?, Node.premises, List.getElem?_map]
+
+/-- A fresh name a node takes is the term of one of its `Fr` premises. -/
+theorem Node.fr_mem_premises_of_freshTaken {n : Node Sig} {t : Sig.GTermPattern}
+    (h : t ∈ n.freshTaken) : GFactPattern.Fr t ∈ n.premises := by
+  unfold Node.freshTaken at h
+  obtain ⟨F, hF, hFt⟩ := List.mem_filterMap.mp h
+  cases F with
+  | Fr u =>
+      cases hFt
+      exact List.mem_map.mpr ⟨_, hF, rfl⟩
+  | _ => cases hFt
+
+/-- A premise a node takes from the state is one of its premises. -/
+theorem Node.mem_premises_of_consumed {n : Node Sig} {F : GFactPattern Sig}
+    (h : F ∈ n.consumed) : F ∈ n.premises :=
+  (List.mem_filter.mp h).1
+
+/-- **A premise of a node is one of its step**: the premise of the node's rule, under the node's
+instance. -/
+theorem Node.premise_mem {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
+    {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv π)
+    {P : GFactPattern Sig} (hP : P ∈ n.premises) :
+    ∃ h : iv slot < dt.length, P.evalT registry.theory tv ∈ (dt[iv slot]'h).premise := by
+  obtain ⟨h, hrule, hag⟩ := hn
+  have hT : (dt[iv slot]'h).theory = registry.theory := registry.step_theory htr h
+  obtain ⟨P₀, hP₀, rfl⟩ := List.mem_map.mp hP
+  refine ⟨h, ?_⟩
+  rw [node_fact registry.theory hag P₀ (Node.mem_params_of_premise hP₀), GStep.mem_premise,
+    hrule, hT]
+  exact ⟨P₀, hP₀, rfl⟩
+
+/-- **A premise of a node is in the state before its step**, on a valid trace: the step takes
+it from there. -/
+theorem Node.premise_inState {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
+    {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv π)
+    {P : GFactPattern Sig} (hP : P ∈ n.premises) :
+    ∃ s, GSteps registry initialState (dt.take (iv slot)) s ∧
+      P.evalT registry.theory tv ∈ s := by
+  obtain ⟨h, hmem⟩ := Node.premise_mem htr hn hP
+  obtain ⟨_, hsteps⟩ := htr
+  obtain ⟨s₁, _, hpre, ht⟩ := hsteps.decompose h
+  exact ⟨s₁, hpre, ht.premise_avail _ hmem⟩
+
+/-- **A premise a node of a realized context has at a slot is in the state before its step.** -/
+theorem Ctx.hasPremise_inState {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
+    {ctx : Ctx Sig} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {F : GFactPattern Sig}
+    {slot : TimeMetaId} (h : ctx.hasPremise F slot = true) :
+    ∃ s, GSteps registry initialState (dt.take (iv slot)) s ∧
+      F.evalT registry.theory tv ∈ s := by
+  obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp h
+  cases c with
+  | node s n =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.contains_iff_mem] at hb
+      obtain ⟨rfl, hF⟩ := hb
+      exact Node.premise_inState htr (henv _ hc) hF
+  | _ => simp at hb
+
+/-- **A node's loose record holds** on a valid trace: its recorded conclusions are those the node
+names. -/
 theorem Node.record_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv π) :
     ∀ c ∈ n.record slot, c.holds registry dt tv iv π := by
-  have htheory := fun h => registry.step_theory htr (i := iv slot) h
   obtain ⟨h, hrule, hag⟩ := hn
-  obtain ⟨_, hsteps⟩ := htr
-  obtain ⟨s₁, _, hpre, ht⟩ := hsteps.decompose h
-  have hT : (dt[iv slot]'h).theory = registry.theory := htheory h
-  -- a premise of the rule, substituted, is a premise of the step, available before it
-  have hprem : ∀ P ∈ n.rule.rule.premises,
-      (P.subst n.σ).evalT registry.theory tv ∈ (dt[iv slot]'h).premise := by
-    intro P hP
-    rw [node_fact registry.theory hag P (Node.mem_params_of_premise hP), GStep.mem_premise,
-      hrule, hT]
-    exact ⟨P, hP, rfl⟩
+  have hT : (dt[iv slot]'h).theory = registry.theory := registry.step_theory htr h
   have hconcl : ∀ C ∈ n.recordedConclusions, C ∈ n.conclusions := by
     intro C hC
     unfold Node.recordedConclusions at hC
@@ -284,34 +337,13 @@ theorem Node.record_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Si
     · simp at hC
     · exact hC
   intro c hc
-  simp only [Node.record, Node.premises, List.flatMap_map, List.mem_append,
-    List.mem_map, List.mem_flatMap] at hc
-  rcases hc with ⟨P, hP, hc⟩ | ⟨C', hC', rfl⟩
-  · -- a premise: in the state before the step, and a premise of it
-    have hmem := hprem P hP
-    have hstate : Constraint.holds registry dt tv iv π (.factInState (P.subst n.σ) slot) :=
-      ⟨s₁, hpre, ht.premise_avail _ hmem⟩
-    cases P with
-    | Fr p =>
-        simp only [GFactPattern.subst, Node.recordPremise, List.mem_cons, List.not_mem_nil,
-          or_false] at hc
-        rcases hc with rfl | rfl
-        · exact hstate
-        · refine ⟨h, Multiset.mem_filter.mpr ⟨hmem, ?_⟩⟩
-          simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
-            GFact.mapTerms]
-    | In _ | Out _ | KD _ | KU _ | ProtoFact _ _ =>
-        simp only [GFactPattern.subst, Node.recordPremise, List.mem_cons, List.not_mem_nil,
-          or_false] at hc
-        rcases hc with rfl | rfl
-        · exact hstate
-        · exact ⟨h, hmem⟩
-  · -- a recorded conclusion
-    obtain ⟨C, hC, rfl⟩ := List.mem_map.mp (hconcl C' hC')
-    refine ⟨h, ?_⟩
-    rw [node_fact registry.theory hag C (Node.mem_params_of_conclusion hC), GStep.mem_conclusion,
-      hrule, hT]
-    exact ⟨C, hC, rfl⟩
+  simp only [Node.record, List.mem_map] at hc
+  obtain ⟨C', hC', rfl⟩ := hc
+  obtain ⟨C, hC, rfl⟩ := List.mem_map.mp (hconcl C' hC')
+  refine ⟨h, ?_⟩
+  rw [node_fact registry.theory hag C (Node.mem_params_of_conclusion hC), GStep.mem_conclusion,
+    hrule, hT]
+  exact ⟨C, hC, rfl⟩
 
 /-- **The expansion, constraint by constraint**: a node's record in place of the node, an edge
 followed by its ordering, every other constraint itself (`Constraint.expandOne`); or, for a
@@ -370,7 +402,7 @@ theorem Ctx.expand_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
       rcases hc with rfl | rfl
       · exact henv _ hd
       · exact chain_lt (henv _ hd)
-  | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
+  | formula _ | termCondition _
   | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
       rw [List.mem_singleton.mp hc]
       exact henv _ hd

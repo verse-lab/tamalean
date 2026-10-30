@@ -237,37 +237,41 @@ theorem ephSlotN_sound {registry : GRuleRegistry Sig} (hpayload : registry.fresh
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {m : TermMetaId}
     (h : ephSlotN names ctx m = true) :
     ∃ n, registry.theory.normTerm (tv m) = .fresh n ∧ EphUse names dt n := by
-  simp only [ephSlotN, List.any_eq_true] at h
-  obtain ⟨c, hc, hcm⟩ := h
-  split at hcm
-  · rename_i m' s
-    simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at hcm
-    obtain ⟨rfl, d, hd, hdm⟩ := hcm
-    split at hdm
-    · rename_i s' nd
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at hdm
-      obtain ⟨rfl, hr⟩ := hdm
-      obtain ⟨hlt, hmem⟩ := henv _ hc
-      obtain ⟨_, hrule, -⟩ := henv _ hd
-      have hmem' : GFact.Fr (registry.theory.normTerm (tv m')) ∈
-          filterLinear (dt[iv s']'hlt).premise := by
-        simpa [KnowledgeInvariant.evalT_Fr] using hmem
-      have hfresh : (registry.theory.normTerm (tv m')).IsFresh := by
-        have htr' := htr
-        obtain ⟨_final, hsteps⟩ := htr'
-        obtain ⟨state0, _state1, hpre0, htransition⟩ := hsteps.decompose hlt
-        exact reachable_Fr_isFresh registry hpayload hpre0
-          (htransition.premise_avail _ (Multiset.mem_filter.mp hmem').1)
-      obtain ⟨n, hn⟩ : ∃ n, registry.theory.normTerm (tv m') = .fresh n := by
-        revert hfresh
-        cases registry.theory.normTerm (tv m') with
-        | fresh n => intro _; exact ⟨n, rfl⟩
-        | const _ => intro h; simp [GTerm.IsFresh] at h
-        | func _ _ => intro h; simp [GTerm.IsFresh] at h
-      rw [hn] at hmem'
-      exact ⟨n, hn, iv s', hlt, hmem', by rw [hrule]; exact hr⟩
-    · simp at hdm
-  · simp at hcm
+  obtain ⟨c, hc, hcm⟩ := List.any_eq_true.mp h
+  cases c with
+  | node s k =>
+    obtain ⟨t, ht, htm⟩ := List.any_eq_true.mp hcm
+    split at htm
+    · rename_i m'
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at htm
+      obtain ⟨rfl, d, hd, hdm⟩ := htm
+      split at hdm
+      · rename_i s' nd
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at hdm
+        obtain ⟨rfl, hr⟩ := hdm
+        obtain ⟨hlt, hmem0⟩ := Node.premise_mem htr (henv _ hc)
+          (Node.fr_mem_premises_of_freshTaken ht)
+        obtain ⟨_, hrule, -⟩ := henv _ hd
+        have hmem' : GFact.Fr (registry.theory.normTerm (tv m')) ∈
+            filterLinear (dt[iv s']'hlt).premise :=
+          Multiset.mem_filter.mpr ⟨by simpa [KnowledgeInvariant.evalT_Fr] using hmem0, rfl⟩
+        have hfresh : (registry.theory.normTerm (tv m')).IsFresh := by
+          have htr' := htr
+          obtain ⟨_final, hsteps⟩ := htr'
+          obtain ⟨state0, _state1, hpre0, htransition⟩ := hsteps.decompose hlt
+          exact reachable_Fr_isFresh registry hpayload hpre0
+            (htransition.premise_avail _ (Multiset.mem_filter.mp hmem').1)
+        obtain ⟨n, hn⟩ : ∃ n, registry.theory.normTerm (tv m') = .fresh n := by
+          revert hfresh
+          cases registry.theory.normTerm (tv m') with
+          | fresh n => intro _; exact ⟨n, rfl⟩
+          | const _ => intro h; simp [GTerm.IsFresh] at h
+          | func _ _ => intro h; simp [GTerm.IsFresh] at h
+        rw [hn] at hmem'
+        exact ⟨n, hn, iv s', hlt, hmem', by rw [hrule]; exact hr⟩
+      · simp at hdm
+    · simp at htm
+  | _ => simp at hcm
 
 end Context
 

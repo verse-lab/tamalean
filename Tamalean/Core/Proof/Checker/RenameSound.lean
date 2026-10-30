@@ -85,14 +85,6 @@ theorem Constraint.rename_holds (registry : GRuleRegistry Sig) (dt : GDetailedTr
       show (φ.subst σ ρ).evalT registry.theory dt tv iv ↔ _
       rw [NNFFormula.evalT_subst registry.theory dt φ σ ρ tv iv hsafe]
       exact (NNFFormula.evalT_normalizeTv registry.theory dt φ _ _).symm
-  | frPremise n s =>
-      simp only [Constraint.rename, Constraint.holds]
-      rw [show GFactPattern.Fr (n.subst σ) = (GFactPattern.Fr n).subst σ from rfl,
-        fact_evalT_subst]
-  | factInState F s =>
-      simp only [Constraint.rename, Constraint.holds, fact_evalT_subst]
-  | premiseAt F s =>
-      simp only [Constraint.rename, Constraint.holds, fact_evalT_subst]
   | termCondition cond =>
       simp only [Constraint.rename, Constraint.holds]
       exact GTermCondition.evalT_subst registry.theory σ cond tv

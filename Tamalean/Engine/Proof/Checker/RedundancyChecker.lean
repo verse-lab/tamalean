@@ -195,10 +195,10 @@ the context satisfies (`resolveN_sound`).  The definitions are computed in the s
 only, and once.
 
 Each reduction below reads the context's expansion (`Ctx.expand`), so that a step a node records
-is read as its loose record, its rule and its premises in the state, with what stands next to
-the node: its `KU` actions, its side conditions, and the `KD` conclusions of a chain's step.  The
-case it adds extends the context itself.  On a context without
-nodes the expansion is the context. -/
+is read with what stands next to the node: its `KU` actions, its side conditions, and the `KD`
+conclusions of a chain's step; a step's premises, in the state before it, are its node's
+(`Ctx.hasPremise`).  The case it adds extends the context itself.  On a context without nodes
+the expansion is the context. -/
 
 /-- The context logs at `#j` the `KU` of a pattern that `res` takes to `t`. -/
 def logsKUAfter (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig)
@@ -214,11 +214,14 @@ def concludesKDAfter (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Si
     | .conclusionAt (.KD a) s => decide (s = i) && decide (res a = t)
     | _ => false
 
-/-- The context has in the state at `#i` the `KD` of a pattern that `res` takes to `t`. -/
+/-- The context has in the state at `#i` the `KD` of a pattern that `res` takes to `t`: a node at
+`#i` has it as a premise. -/
 def holdsKDAfter (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (i : TimeMetaId) : Bool :=
   ctx.any fun c => match c with
-    | .factInState (.KD a) s => decide (s = i) && decide (res a = t)
+    | .node s n => decide (s = i) && n.premises.any fun F => match F with
+        | .KD a => decide (res a = t)
+        | _ => false
     | _ => false
 
 /-! ## Eager splitting of transparent constructor applications -/
@@ -398,7 +401,7 @@ def kdBeforeKuAfter (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × 
   if logsKUAfter res ctx.expand (res t) j then
     if concludesKDAfter res ctx.expand (res t) i then
       some [next.case (Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ctx]
-    else if nonTransparentHead registry heads t && holdsKDAfter res ctx.expand (res t) i then
+    else if nonTransparentHead registry heads t && holdsKDAfter res ctx (res t) i then
       some [next.case (coerceAtSlot registry heads t j) ctx]
     else none
   else none
@@ -416,8 +419,7 @@ def checkKdBeforeKuReduction (registry : GRuleRegistry Sig) (enabled : Bool)
     if ctx.expand.contains (Constraint.observed (.KU t) j) then
       if ctx.expand.contains (.conclusionAt (.KD t) i) then
         some [next.case (Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ctx]
-      else if nonTransparentHead registry heads t &&
-          ctx.expand.contains (.factInState (.KD t) i) then
+      else if nonTransparentHead registry heads t && ctx.hasPremise (.KD t) i then
         some [next.case (coerceAtSlot registry heads t j) ctx]
       else kdBeforeKuAfter registry heads next ctx t i j
     else kdBeforeKuAfter registry heads next ctx t i j

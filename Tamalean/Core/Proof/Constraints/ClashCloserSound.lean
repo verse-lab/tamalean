@@ -23,7 +23,7 @@ theorem clashEqConstraint_sound (registry : GRuleRegistry Sig)
     {c : Constraint Sig} (hc : c.holds registry dt tv iv π)
     (hchk : clashEqConstraint registry.theory c = true) : False := by
   cases c with
-  | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
+  | termCondition _
       | conclusionAt _ _ | node _ _
       | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ =>
       simp [clashEqConstraint] at hchk

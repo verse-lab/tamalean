@@ -69,12 +69,12 @@ def moveRules (registry : GRuleRegistry Sig)
     registry.rules.findIdx fun r =>
       AttackerRules.subsumes Sig r.rule (AttackerRules.kdApplyRule Sig ax.rule)
 
-/-- The context guard, returning the consumer rule as well: a slot consuming `Fr t` where the
-context has a node of a non-`gen_fresh` rule. -/
+/-- The context guard, returning the consumer rule as well: a slot whose node consumes `Fr t`
+where the context has a node of a non-`gen_fresh` rule. -/
 def honestFreshSlotRule? (t : Sig.GTermPattern) (ctx : Ctx Sig) :
     Option (TimeMetaId × GLawfulProtocolRule Sig) :=
-  (ctx.filterMap fun c => match c with
-    | .frPremise t' slot =>
+  (ctx.flatMap fun c => match c with
+    | .node slot m => m.freshTaken.filterMap fun t' =>
         if t' = t then
           (ctx.filterMap fun c' => match c' with
             | .node slot' n =>
@@ -83,6 +83,6 @@ def honestFreshSlotRule? (t : Sig.GTermPattern) (ctx : Ctx Sig) :
                 else none
             | _ => none).head?
         else none
-    | _ => none).head?
+    | _ => []).head?
 
 end Tamalean.Core.Keyed

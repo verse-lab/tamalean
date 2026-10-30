@@ -186,7 +186,7 @@ theorem graphSource_goalCoversOn (registry : GRuleRegistry Sig) [E : RegistryEvi
   rw [herule] at hcheck hsites
   -- the name, and the honest step that consumed it
   have hview := Ctx.sourceView_holds htr henv
-  have huse := AtomicSources.honestFreshUse_of_slot hview hslot
+  have huse := AtomicSources.honestFreshUse_of_slot htr hview hslot
   have hfresh := HonestFreshUse.isFresh hpayload htr huse
   obtain ⟨n, hn⟩ : ∃ n, registry.theory.normTerm ((u.termOf ⟨0⟩).eval tv) = .fresh n := by
     revert hfresh
@@ -194,8 +194,7 @@ theorem graphSource_goalCoversOn (registry : GRuleRegistry Sig) [E : RegistryEvi
     | fresh n => intro _; exact ⟨n, rfl⟩
     | const _ => intro h; simp [GTerm.IsFresh] at h
     | func _ _ => intro h; simp [GTerm.IsFresh] at h
-  obtain ⟨hfr, -⟩ := AtomicSources.honestFreshSlot_mem hslot
-  obtain ⟨hslen, hsfr⟩ := hview _ hfr
+  obtain ⟨hslen, hsfr⟩ := AtomicSources.honestFreshSlot_fr htr hview hslot
   have hsfr' : GFact.Fr (GTerm.fresh n) ∈ filterLinear (dt[iv s]'hslen).premise := by
     have := hsfr
     rw [evalT_Fr, hn] at this
@@ -513,7 +512,7 @@ theorem graphSource_optimized_extendsOn (registry : GRuleRegistry Sig)
         simp only [GraphSource.caseAt, Supply.case]
         exact List.mem_append_right _ hx)
     have hview := Ctx.sourceView_holds hv.1 henv
-    have huse := AtomicSources.honestFreshUse_of_slot hview hslot
+    have huse := AtomicSources.honestFreshUse_of_slot hv.1 hview hslot
     have hfresh : (registry.theory.normTerm ((e.termOf ⟨0⟩).eval tv)).IsFresh :=
       HonestFreshUse.isFresh hpayload hv.1 huse
     cases hT : registry.theory.normTerm ((e.termOf ⟨0⟩).eval tv) with

@@ -97,16 +97,6 @@ def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)) :
     Constraint Sig → Prop
   | .formula phi => phi.evalT registry.theory dt tv iv
-  | .frPremise n slot =>
-      ∃ h : iv slot < dt.length,
-        (GFactPattern.Fr n).evalT registry.theory tv ∈
-          filterLinear (dt[iv slot]'h).premise
-  | .factInState F slot =>
-      ∃ s, GSteps registry initialState (dt.take (iv slot)) s ∧
-        F.evalT registry.theory tv ∈ s
-  | .premiseAt F slot =>
-      ∃ h : iv slot < dt.length,
-        F.evalT registry.theory tv ∈ (dt[iv slot]'h).premise
   | .termCondition c => c.evalT registry.theory tv
   | .conclusionAt F slot =>
       ∃ h : iv slot < dt.length,
@@ -129,9 +119,6 @@ theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     c.holds registry dt tv iv₁ π ↔ c.holds registry dt tv iv₂ π := by
   cases c with
   | formula phi => exact phi.evalT_congr_iv registry.theory dt tv h
-  | frPremise n slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
-  | factInState F slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
-  | premiseAt F slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | termCondition _ => simp [holds]
   | conclusionAt F slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | node slot n => simp only [holds]; rw [h slot (by simp [timeMetas])]
@@ -149,15 +136,6 @@ theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     c.holds registry dt tv₁ iv π ↔ c.holds registry dt tv₂ iv π := by
   cases c with
   | formula phi => exact phi.evalT_congr_tv registry.theory dt iv h
-  | frPremise n slot =>
-      simp only [holds]
-      rw [GFactPattern.evalT_congr registry.theory (.Fr n) h]
-  | factInState F slot =>
-      simp only [holds]
-      rw [GFactPattern.evalT_congr registry.theory F h]
-  | premiseAt F slot =>
-      simp only [holds]
-      rw [GFactPattern.evalT_congr registry.theory F h]
   | termCondition condition => exact condition.evalT_congr registry.theory h
   | conclusionAt F slot =>
       simp only [holds]

@@ -10,10 +10,10 @@ What a forbidden pattern of a criterion on steps reads off a context: the premis
 patterns it records at a slot (`premisesAt`, `conclusionsAt`), and the step shapes the patterns are
 given by (`StepShape`).
 
-A pattern reads the context's expansion (`Ctx.expand`): a step that a node records reads as the
-loose record of its instance, its premises and recorded conclusions at its slot, and its premises
-in the state there; a chain's step has its conclusions next to its node.  A step's rule is its
-node's, which a pattern reads off the context itself.  On a context without nodes the expansion is the context.
+A pattern reads the context's nodes and expansion (`Ctx.expand`): a step that a node records reads
+as its rule and its premises (`Node.premises`, in the state at its slot), and the conclusions the
+expansion records at its slot: a protocol rule's, and those a chain's step has next to its node.
+On a context without nodes the expansion is the context.
 
 A context keeps its equations and does not substitute them, so a pattern it records can stand for
 more than it shows: `KD(?x)` with `?x = <a, b>` among the equations is `KD` of a pair.  A shape
@@ -48,11 +48,12 @@ variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
 
 namespace ForbiddenPattern
 
-/-- The premise patterns a context records at slot `j` (`premiseAt P j`). -/
+/-- The premise patterns a context's nodes at slot `j` take from the state (`Node.consumed`): all
+but their fresh names. -/
 def premisesAt (ctx : Ctx Sig) (j : TimeMetaId) : List (GFactPattern Sig) :=
-  ctx.filterMap fun c => match c with
-    | .premiseAt P j' => if j' = j then some P else none
-    | _ => none
+  ctx.flatMap fun c => match c with
+    | .node j' n => if j' = j then n.consumed else []
+    | _ => []
 
 /-- The conclusion patterns a context records at slot `j` (`conclusionAt C j`). -/
 def conclusionsAt (ctx : Ctx Sig) (j : TimeMetaId) : List (GFactPattern Sig) :=
@@ -70,15 +71,16 @@ abbrev ResolvedStepShape (Sig : GProtocolSignature) :=
   (Sig.GTermPattern → Sig.GTermPattern) → StepShape Sig
 
 /-- **The check of a forbidden step read after the context's definitions**: the context has a
-node at a slot whose rule, with the premises and conclusions its expansion records at the slot,
-has a shape `bad` accepts under the substitution of the context's definitions.  The definitions
-are computed when `bad` first applies the substitution, and once. -/
+node at a slot whose rule, with the premises its nodes there take (`premisesAt`) and the
+conclusions its expansion records at the slot, has a shape `bad` accepts under the substitution
+of the context's definitions.  The definitions are computed when `bad` first applies the
+substitution, and once. -/
 def resolvedStepCheck (T : GTheory Sig) (bad : ResolvedStepShape Sig) (ctx : Ctx Sig) : Bool :=
   let ex := ctx.expand
   let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ex
   ctx.any fun c => match c with
     | .node j n =>
-        bad (fun p => resolveN defs.get (defs.get.length + 1) p) n.rule (premisesAt ex j)
+        bad (fun p => resolveN defs.get (defs.get.length + 1) p) n.rule (premisesAt ctx j)
           (conclusionsAt ex j)
     | _ => false
 
@@ -95,19 +97,24 @@ constants. -/
 abbrev ResolvedFactShape (Sig : GProtocolSignature) :=
   (Sig.GTermPattern → Sig.GTermPattern) → (TermMetaId → Bool) → GFactPattern Sig → Bool
 
-/-- **The check of a forbidden fact read after the context's definitions**: the context's
-expansion places in a state (`factInState F j`), or records as a conclusion of a step
-(`conclusionAt F j`), a fact `bad` accepts, under the substitution of the context's definitions
-and with the test of its public-sorted metavariables (`constMetas`, and what the definitions
-rename them to, `closeUnderDefs`).  Each is computed when `bad` first reads it, and once. -/
+/-- **The check of a forbidden fact read after the context's definitions**: a node of the context
+has as a premise, in the state at its slot, or the context's expansion records as a conclusion of
+a step (`conclusionAt F j`), a fact `bad` accepts, under the substitution of the context's
+definitions and with the test of its public-sorted metavariables (`constMetas`, and what the
+definitions rename them to, `closeUnderDefs`).  Each is computed when `bad` first reads it, and
+once. -/
 def resolvedFactCheck (T : GTheory Sig) (bad : ResolvedFactShape Sig) (ctx : Ctx Sig) : Bool :=
   let ex := ctx.expand
   let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ex
   let pub : Thunk (List TermMetaId) := Thunk.mk fun _ =>
     closeUnderDefs defs.get (defs.get.length + 1) (constMetas ex)
+  let ok := fun F => bad (fun p => resolveN defs.get (defs.get.length + 1) p)
+    (fun m => pub.get.contains m) F
+  (ctx.any fun c => match c with
+    | .node _ n => n.premises.any ok
+    | _ => false) ||
   ex.any fun c => match c with
-    | .factInState F _ | .conclusionAt F _ =>
-        bad (fun p => resolveN defs.get (defs.get.length + 1) p) (fun m => pub.get.contains m) F
+    | .conclusionAt F _ => ok F
     | _ => false
 
 /-- The terms whose `KU` a context logs at slot `j` (`KU t @ #j` observed). -/

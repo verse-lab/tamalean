@@ -369,8 +369,10 @@ theorem concludesKDAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv 
     exact ho
   · simp at hb
 
-/-- The same for a `KD` in a state: the state before `#i` holds `KD` of the value of `t`. -/
-theorem holdsKDAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+/-- The same for a `KD` in a state: the state before `#i` holds `KD` of the value of `t`, a
+premise of a node at `#i`. -/
+theorem holdsKDAfter_sound (htr : registry.DetailedTraces dt)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {res : Sig.GTermPattern → Sig.GTermPattern}
     (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
     {t : Sig.GTermPattern} {i : TimeMetaId} (h : holdsKDAfter res ctx (res t) i = true) :
@@ -378,13 +380,19 @@ theorem holdsKDAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
       GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ s := by
   obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp h
   split at hb
-  · rename_i a s
+  · rename_i s n
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
-    obtain ⟨rfl, ha⟩ := hb
-    have ho := henv _ hc
-    simp only [Constraint.holds, evalT_KD] at ho
-    rw [← hres t, ← ha, hres a]
-    exact ho
+    obtain ⟨rfl, hany⟩ := hb
+    obtain ⟨F, hF, hFb⟩ := List.any_eq_true.mp hany
+    split at hFb
+    · rename_i a
+      simp only [decide_eq_true_eq] at hFb
+      obtain ⟨st, hst, hmem⟩ := Node.premise_inState htr (henv _ hc) hF
+      refine ⟨st, hst, ?_⟩
+      simp only [evalT_KD] at hmem
+      rw [← hres t, ← hFb, hres a]
+      exact hmem
+    · simp at hFb
   · simp at hb
 
 /-- The substitution of a realized context's definitions keeps the value of every pattern. -/
@@ -981,7 +989,7 @@ theorem kdBeforeKu_extends (registry : GRuleRegistry Sig) {enabled : Bool}
         simp only [Option.some.injEq] at h
         subst h
         exact hcase _ (kdBeforeKu_inState hord hv hn henv hku'
-          (holdsKDAfter_sound hex (resolveN_ctxDefs_sound hex _)
+          (holdsKDAfter_sound hv.1 henv (resolveN_ctxDefs_sound hex _)
             ((Bool.and_eq_true _ _).mp hkd).2))
       · simp at h
   split at hred
@@ -1003,8 +1011,8 @@ theorem kdBeforeKu_extends (registry : GRuleRegistry Sig) {enabled : Bool}
         rename_i hfi
         simp only [Option.some.injEq] at hred
         subst hred
-        have hf := hex _ (List.contains_iff_mem.mp ((Bool.and_eq_true _ _).mp hfi).2)
-        simp only [Constraint.holds, evalT_KD] at hf
+        have hf := Ctx.hasPremise_inState hv.1 henv ((Bool.and_eq_true _ _).mp hfi).2
+        simp only [evalT_KD] at hf
         exact hcase _ (kdBeforeKu_inState hord hv hn henv ho hf)
       · exact hafter _ hred
   · exact hafter _ hred

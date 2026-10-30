@@ -78,9 +78,6 @@ An edge, a chain by positions and a step's rule name no term. -/
 def Constraint.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
     Constraint Sig → Constraint Sig
   | .formula φ => .formula (substFormula x t φ)
-  | .frPremise n s => .frPremise (n.subst (substAt x t)) s
-  | .factInState F s => .factInState (F.subst (substAt x t)) s
-  | .premiseAt F s => .premiseAt (F.subst (substAt x t)) s
   | .termCondition c => .termCondition (c.subst (substAt x t))
   | .conclusionAt F s => .conclusionAt (F.subst (substAt x t)) s
   | .node s n => .node s (n.subst (substAt x t))

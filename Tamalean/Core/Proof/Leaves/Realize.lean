@@ -298,9 +298,6 @@ def realC (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (nv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)) :
     Constraint Sig → Prop
   | .formula φ => realF registry dt φ nv iv
-  | .frPremise n slot => LinPremAt dt (.Fr (realTerm registry.theory nv n)) (iv slot)
-  | .factInState F slot => InState registry dt (realFact registry.theory nv F) (iv slot)
-  | .premiseAt F slot => PremAt dt (realFact registry.theory nv F) (iv slot)
   | .termCondition (.isFresh p) => (realTerm registry.theory nv p).IsFresh
   | .termCondition (.isConst p) => (realTerm registry.theory nv p).IsConst
   | .conclusionAt F slot => ConcAt dt (realFact registry.theory nv F) (iv slot)
@@ -318,12 +315,6 @@ theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     realC registry dt (nvOf registry.theory tv) iv π c ↔ c.holds registry dt tv iv π := by
   cases c with
   | formula φ => exact realF_iff registry dt φ tv iv
-  | frPremise n slot =>
-      simp only [realC, Constraint.holds, LinPremAt]
-      rw [show GFact.Fr (realTerm registry.theory (nvOf registry.theory tv) n)
-        = realFact registry.theory (nvOf registry.theory tv) (.Fr n) from rfl, realFact_eq]
-  | factInState F slot => simp only [realC, Constraint.holds, InState, realFact_eq]
-  | premiseAt F slot => simp only [realC, Constraint.holds, PremAt, realFact_eq]
   | termCondition c =>
       cases c <;> simp only [realC, Constraint.holds, GTermCondition.evalT, realTerm_eq]
   | conclusionAt F slot => simp only [realC, Constraint.holds, ConcAt, realFact_eq]
@@ -545,7 +536,7 @@ theorem itemsRealized_elim {registry : GRuleRegistry Sig} {dt : GDetailedTrace S
         rcases hx with rfl | rfl
         · exact hcon _ hc
         · exact (realC_iff registry dt tv iv π _).mpr (chain_lt (henv _ hc))
-    | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
+    | formula _ | termCondition _
     | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
         rw [List.mem_singleton.mp hx]
         exact hcon _ hc
