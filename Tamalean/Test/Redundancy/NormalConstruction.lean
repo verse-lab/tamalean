@@ -364,8 +364,8 @@ the pattern closes the constructions `ku_exp`, `ku_mult` and `ku_inv`, which not
 a clash of sorts closes the constructions of the constants `one` and `DH_neutral` and of a
 pair. -/
 example : ((checkReductionR registry D knowsFresh (.solveAction ⟨0⟩ (.KU (mv 0)))).getD []).map
-    (fun c => (stepRules c, checkCloserR registry { D with patterns := [] } c.expand,
-      checkCloserR registry D c.expand)) =
+    (fun c => (stepRules c, checkCloserR registry { D with patterns := [] } c,
+      checkCloserR registry D c)) =
     [(["coerce"], false, false), (["pub"], false, false), (["gen_fresh", "fr"], false, false),
       (["ku_exp"], false, true), (["ku_mult"], false, true), (["ku_inv"], false, true),
       (["ku_one"], true, true), (["ku_DH_neutral"], true, true), (["ku_pair"], true, true)] := by
@@ -521,8 +521,8 @@ which nothing else closes. -/
 example : ((checkReductionR registry D
       [.observed (.KU (mv 0)) ⟨0⟩, .termCondition (.isFresh (mv 0))]
       (.solveAction ⟨0⟩ (.KU (mv 0)))).getD []).map
-    (fun c => (stepRules c, checkCloserR registry { D with patterns := [] } c.expand,
-      checkCloserR registry D c.expand)) =
+    (fun c => (stepRules c, checkCloserR registry { D with patterns := [] } c,
+      checkCloserR registry D c)) =
     [(["coerce"], false, false), (["pub"], false, false), (["gen_fresh", "fr"], false, false),
       (["ku_xor"], false, true), (["ku_zero"], true, true), (["ku_pair"], true, true)] := by
   decide +kernel

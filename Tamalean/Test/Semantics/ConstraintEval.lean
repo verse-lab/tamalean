@@ -51,14 +51,13 @@ private def psk : GFactPattern S := .ProtoFact .Psk [constP "A", constP "B", mv 
 
 /-! ## A context the happy path realizes -/
 
-/-- A constraint of every kind but a chain: the step that registers the key, with its rule, its
-premise, its conclusion and its action; the key's sort; the persistent key and the output of the
+/-- A constraint of every kind but a node, an edge and a chain: the step that registers the key,
+with its premise, its conclusion and its action; the key's sort; the persistent key and the output of the
 first message in a state; the attacker's knowledge of that message, logged at a step and in the
 state right after it; an ordering; a universal; and the initiator's last state, beyond the
 trace. -/
 private def ctx : Ctx S :=
-  [.ruleAt registerPsk ⟨0⟩,
-   .frPremise (mv 0) ⟨0⟩,
+  [.frPremise (mv 0) ⟨0⟩,
    .premiseAt (.Fr (mv 0)) ⟨0⟩,
    .factInState (.Fr (mv 0)) ⟨0⟩,
    .conclusionAt psk ⟨0⟩,
@@ -78,8 +77,7 @@ example : realizesB registry happyRun r.tv r.iv r.π ctx = true := by decide +ke
 
 /-! ## Constraints it does not satisfy -/
 
--- another rule at the step, a premise and a conclusion that are not the step's
-example : holds (.ruleAt revealPsk ⟨0⟩) = false := by decide +kernel
+-- a premise and a conclusion that are not the step's
 example : holds (.frPremise (mv 1) ⟨0⟩) = false := by decide +kernel
 example : holds (.premiseAt psk ⟨0⟩) = false := by decide +kernel
 example : holds (.conclusionAt (.Fr (mv 0)) ⟨0⟩) = false := by decide +kernel
@@ -120,7 +118,6 @@ A time point beyond the trace is the state after the last step, for a fact in a 
 last constraint of the context above, at 40), and no step, for what a step has. -/
 
 example : (stateAtD registry happyRun 40).isSome = true := by decide +kernel
-example : holds (.ruleAt a2Receive ⟨5⟩) = false := by decide +kernel
 example : holds (.premiseAt psk ⟨5⟩) = false := by decide +kernel
 
 /-! ## A valid non-redundant trace that realizes the context -/
