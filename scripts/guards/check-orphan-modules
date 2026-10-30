@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Fail when a Lean file under a library's directory is not part of the build.
+
+The libraries are the `lean_lib` targets of `lakefile.toml`. A library's root modules are its
+`roots` (by default its name), or every module its `globs` match (`M.*`: `M` and every module
+below it; `M.+`: every module below `M`; `M`: `M` itself). The build compiles the root modules and
+everything they import; a Lean file under a root's directory that none of them reaches is an
+orphan: no build reads it, so nothing checks it. Needs no build: it reads the `import` lines.
+(As Veir's `Tools/check-orphan-modules`, with globs.)
+"""
+
+import pathlib
+import re
+import sys
+import tomllib
+
+REPO = pathlib.Path(__file__).resolve().parent.parent.parent
+IMPORT = re.compile(r"^(?:public\s+)?(?:meta\s+)?import(?:\s+all)?\s+([A-Za-z_][A-Za-z0-9_.']*)")
+HEADER = re.compile(r"^(?:module|prelude|set_option)\b")
+
+
+def strip_comments(text):
+    """Remove Lean line comments and nested block comments."""
+    output, depth, i = [], 0, 0
+    while i < len(text):
+        if text.startswith("/-", i):
+            depth += 1
+            i += 2
+        elif depth and text.startswith("-/", i):
+            depth -= 1
+            i += 2
+        elif not depth and text.startswith("--", i):
+            i = text.find("\n", i)
+            if i < 0:
+                break
+        else:
+            if not depth or text[i] == "\n":
+                output.append(text[i])
+            i += 1
+    return "".join(output)
+
+
+def imports(path):
+    result = []
+    for line in strip_comments(path.read_text(encoding="utf-8")).splitlines():
+        line = line.strip()
+        if match := IMPORT.match(line):
+            result.append(match.group(1))
+        elif line and not HEADER.match(line):
+            break
+    return result
+
+
+def module_path(module, source_dir):
+    return source_dir.joinpath(*module.split(".")).with_suffix(".lean")
+
+
+def modules_below(module, source_dir):
+    """Every module of a Lean file in the directory of `module`, at any depth."""
+    directory = module_path(module, source_dir).with_suffix("")
+    return {".".join(p.relative_to(source_dir).with_suffix("").parts): p
+            for p in directory.rglob("*.lean")}
+
+
+def main():
+    config = tomllib.loads((REPO / "lakefile.toml").read_text(encoding="utf-8"))
+    package_dir = REPO / config.get("srcDir", ".")
+    modules, roots = {}, []
+    for target in config.get("lean_lib", []):
+        source_dir = package_dir / target.get("srcDir", ".")
+        if "globs" in target:
+            for glob in target["globs"]:
+                base = glob.removesuffix(".*").removesuffix(".+")
+                below = modules_below(base, source_dir)
+                modules.update(below)
+                roots.extend(below)
+                if not glob.endswith(".+") and module_path(base, source_dir).is_file():
+                    modules[base] = module_path(base, source_dir)
+                    roots.append(base)
+        else:
+            for root in target.get("roots", [target["name"]]):
+                if module_path(root, source_dir).is_file():
+                    modules[root] = module_path(root, source_dir)
+                modules.update(modules_below(root, source_dir))
+                roots.append(root)
+    reached, pending = set(), list(roots)
+    while pending:
+        module = pending.pop()
+        if module in reached or module not in modules:
+            continue
+        reached.add(module)
+        pending.extend(imports(modules[module]))
+    orphans = sorted(modules.keys() - reached)
+    for module in orphans:
+        print(f"error: {modules[module].relative_to(REPO)} is not part of the build: "
+              f"no library root imports {module}")
+    return 1 if orphans else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

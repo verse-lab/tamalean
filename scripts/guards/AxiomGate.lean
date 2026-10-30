@@ -17,13 +17,11 @@ or on an `axiom` of our own.
 It reads the axioms off the declarations' types and values, along the edges `#print axioms`
 follows, and does not trust the axiom lists Lean records in the `.olean` files: those leave out
 some of the axioms a walk finds (in the tree of 2026-10-30, `propext` for 138 declarations, none
-of them a disallowed axiom).  The walk is `axiomMasks` of `Fingerprint.lean`, with the set of
-disallowed axioms in place of a bit mask.
+of them a disallowed axiom).
 
 It imports every module that `lake build` (the `defaultTargets` of `lakefile.toml`, by root
-module in `libRoots`) and `lake test` (every module under `Tamalean/Test/`) build, and fails as
-well when a Lean file under `Tamalean/` is not among them: no build reads such a file, so
-nothing would check it.
+module in `libRoots`) and `lake test` (every module under `Tamalean/Test/`) build.  That every Lean
+file under `Tamalean/` is among them is checked before the build (`check-orphan-modules`).
 
 A run takes about 10 seconds (6 to 11 measured): 2 to 4 to load the `.olean` files, the rest
 for the walk over the 90,000 constants the declarations reach.
@@ -144,14 +142,6 @@ def main : IO UInt32 := do
   let files ← modulesUnder "Tamalean"
   let env ← importModules ((libRoots ++ files.filter isTestModule).map ({ module := · })) {}
   let mut failed := false
-  -- Every file under `Tamalean/` is built, so the walk below sees its declarations.
-  let built : NameSet := .ofArray env.header.moduleNames
-  let unbuilt := files.filter (!built.contains ·)
-  unless unbuilt.isEmpty do
-    failed := true
-    IO.println s!"axiom gate: {unbuilt.size} Lean file(s) under Tamalean/ that neither \
-      `lake build` nor `lake test` builds (import each from its library's root module):"
-    for m in unbuilt do IO.println s!"  {m}"
   -- Every declaration of a module under `Tamalean/`, and the disallowed axioms it reaches.
   let ours := env.constants.toList.filterMap fun (n, _) => do
     let mod ← env.header.moduleNames[(← env.getModuleIdxFor? n).toNat]?

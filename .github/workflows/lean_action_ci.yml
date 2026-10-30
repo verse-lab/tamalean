@@ -12,6 +12,11 @@ jobs:
     runs-on: codebuild-tamalean-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v7
+      # Every Lean file under a library's directory is part of the build: some root module of the
+      # libraries of `lakefile.toml` (the tests' by their glob) imports it, directly or not.  A file
+      # no build reads is checked by nothing.  Reads the `import` lines only, in a second.
+      - name: Every Lean file is part of the build
+        run: python3 scripts/guards/check-orphan-modules
       # Tamalean.Engine is compiled to native code, and Lake compiles a precompiled module's imports
       # from other packages along with it, a whole library at a time: a Mathlib import there would
       # compile Mathlib before the build itself could fail.  This check fails in seconds instead.
@@ -93,8 +98,8 @@ jobs:
       - name: Test
         run: if lake check-test; then lake test --wfail; fi
       # Every declaration of a module under `Tamalean/` depends on `propext`, `Classical.choice`
-      # and `Quot.sound` at most: no `sorry`, no `native_decide`, no axiom of our own.  It also
-      # fails on a Lean file that neither the build nor the tests read.  About 10 seconds.
+      # and `Quot.sound` at most: no `sorry`, no `native_decide`, no axiom of our own.  About 10
+      # seconds.
       - name: Axioms
         run: lake env lean --run scripts/guards/AxiomGate.lean
       - name: Disk usage

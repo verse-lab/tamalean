@@ -165,5 +165,4 @@ the library: the AC-with-unit layer used by xor and the DH monoid.
 | File | Purpose |
 |------|---------|
 | `minimal.spthy` | Reference Tamarin specification of MinimalPSK |
-| `scripts/guards/` | The axiom check CI runs (`AxiomGate.lean`), a regression fingerprint of the built tree, the tests included (`Fingerprint.lean`), and a script comparing two runs (`compare.py`) |
-| `scripts/restructure/` | The generator of the move into layer folders, of the move under `Tamalean/` and of the move of the tests into `Tamalean/Test/` (`move.py`), with its tables of old and new module names (`module-map.tsv`, `engine-map.tsv`), of old and new library names (`root-map.tsv`) and of the tests' old and new names (`test-map.tsv`) |
+| `scripts/guards/` | The checks CI runs: that every Lean file is part of the build (`check-orphan-modules`), and the axiom check (`AxiomGate.lean`) |
