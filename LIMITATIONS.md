@@ -1329,8 +1329,10 @@ The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
 - the solved check: every chain has ended or was unfolded (`chainSettled`); a chain that
   starts at a message variable is, where the criteria order deconstruction before
   construction, a `KD` of a message variable at its start, read there by position
-  (`orderGoals`), Tamarin's forbidden chain, which no solved system has; a `KD` premise into
-  which an edge or a chain leads is explained;
+  (`orderGoals`), Tamarin's forbidden chain, which no solved system has; a `KD` premise of a
+  step is explained only by an edge or a chain into it, as in Tamarin, where a `KD` premise is
+  solved by a chain: that some step of the leaf concludes the `KD` does not order that step
+  before the premise (`attackerGoals`);
 - `certify` proves `secret` of `chain_wrapped.spthy` (23 nodes) and of `chain_aenc.spthy` (77
   nodes), finds the attacks on `secret_no_escape` and on `secret` of `deep.spthy` and the witness
   of `secret_reachable`, and `certify_all_traces` proves `got_origin` (9 nodes), each as Tamarin

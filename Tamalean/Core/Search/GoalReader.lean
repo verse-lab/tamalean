@@ -218,7 +218,8 @@ theorem standingGoal_failure (F : GFactPattern Sig) (s : TimeMetaId) (need : Nee
   cases st <;> rfl
 
 /-- The condition on attacker facts is the search for the first fact that nothing explains, or
-the first open chain, in the context, else among the premises of the steps. -/
+the first open chain, in the context, else among the premises of the steps: a `KD` premise
+without an edge or a chain into it is unexplained. -/
 theorem explainedFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (cert : Certificate Sig) :
     explainedFailure registry D v ctx cert =
@@ -249,8 +250,7 @@ theorem explainedFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig
       v.distinctSteps.findSome? fun (s, R, n) =>
         (R.rule.premises.map (·.subst n.inst)).zipIdx.findSome? fun (F, l) => match F with
           | .KU t => fail F s (ku t)
-          | .KD _ =>
-              if linked s l then none else fail F s (recordedStanding v ctx cert (v.resFact F))
+          | .KD _ => if linked s l then none else some (.unexplained F s)
           | .In t => if v.concluded (v.resFact F) then none else fail (.KU t) s (ku t)
           | _ => none).map fun f => .goal (.attacker f) := by
   simp only [explainedFailure, attackerGoals]
