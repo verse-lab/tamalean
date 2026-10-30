@@ -29,6 +29,21 @@ jobs:
             echo "$bad"
             exit 1
           fi
+      # With `set_option tamalean.nativeCheck true` (a development mode), compiled code checks a
+      # plan in place of the kernel, so the proof rests on the compiler.  Only the option's own
+      # test sets it, on `example`s, with the warning pinned.  The axiom gate below also rejects a
+      # declaration whose proof went this way; this check names the line, before anything builds.
+      # A backtick before `set_option` marks a mention in a comment.
+      - name: No `tamalean.nativeCheck` outside its own test
+        run: |
+          bad=$({ git grep -nE '(^|[^`])set_option[[:space:]]+tamalean\.nativeCheck' -- '*.lean' \
+                    ':!Tamalean/Test/Tactics/NativeCheck.lean'
+                  git grep -n 'nativeCheck' -- 'lakefile.*'; } || true)
+          if [ -n "$bad" ]; then
+            echo "tamalean.nativeCheck makes a proof rest on the Lean compiler; do not set it:"
+            echo "$bad"
+            exit 1
+          fi
       # The downloads below take under a minute each when the servers answer (30 s for the
       # packages, up to a minute for Mathlib's build).  A server that did not answer kept four runs
       # waiting for 69 minutes, so each download step stops after a few minutes and fails the job.
@@ -68,11 +83,20 @@ jobs:
             | awk '{print $NF}' | sort -u)
           echo "$mods"
           if [ -n "$mods" ]; then lake exe cache get $mods; fi
+      # `--wfail` fails the build on a warning (a `sorry` among them), also on one that Lake replays
+      # from the cache for a module it does not rebuild.  A warning a test pins with
+      # `#guard_msgs` is not logged, so it does not count.  (Lean's option `warningAsError` would
+      # turn those into errors too, and break the two that `Test/Tactics/NativeCheck.lean` pins.)
       - name: Build
-        run: lake build
+        run: lake build --wfail
       # A test driver, once the package configures one, builds the tests.
       - name: Test
-        run: if lake check-test; then lake test; fi
+        run: if lake check-test; then lake test --wfail; fi
+      # Every declaration of a module under `Tamalean/` depends on `propext`, `Classical.choice`
+      # and `Quot.sound` at most: no `sorry`, no `native_decide`, no axiom of our own.  It also
+      # fails on a Lean file that neither the build nor the tests read.  About 10 seconds.
+      - name: Axioms
+        run: lake env lean --run scripts/guards/AxiomGate.lean
       - name: Disk usage
         if: always()
         run: |

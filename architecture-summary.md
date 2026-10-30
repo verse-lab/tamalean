@@ -379,7 +379,9 @@ search code appears in any proof term. All shipped theorems are axiom-clean:
 `set_option tamalean.nativeCheck true` (a development mode, off by default),
 the tactics that close a goal with a plan have compiled code check it instead
 of the kernel, so the proof trusts the Lean compiler — `#print axioms` lists a
-`native_decide` axiom, and every use logs a warning. No shipped theorem uses it.
+`native_decide` axiom, and every use logs a warning. No shipped theorem uses it: CI
+checks the axioms of every declaration (`scripts/guards/AxiomGate.lean`) and rejects the
+option outside its own test.
 
 ## 5. Performance analysis
 

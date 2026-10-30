@@ -38,7 +38,11 @@ lake test     # the tests
 
 `lake build` builds the libraries and `lake test` the test library `Tamalean.Test`, as in Mathlib
 and Batteries: a test passes when its module compiles, its `#guard_msgs` included.  The CI
-workflow runs both.
+workflow runs both with `--wfail`, so that a warning (a `sorry` among them) fails it, and then
+`lake env lean --run scripts/guards/AxiomGate.lean`, which fails when a declaration of a module
+under `Tamalean/` depends on an axiom other than `propext`, `Classical.choice` and `Quot.sound`
+(`sorry`, `native_decide`, an axiom of our own).  It also rejects
+`set_option tamalean.nativeCheck` outside the option's own test.
 
 `Tamalean.Engine`, the library of everything the plan search, the checker and the tactics
 run, is compiled to native code (`precompileModules`), so the plan search that `certify`
@@ -161,5 +165,5 @@ the library: the AC-with-unit layer used by xor and the DH monoid.
 | File | Purpose |
 |------|---------|
 | `minimal.spthy` | Reference Tamarin specification of MinimalPSK |
-| `scripts/guards/` | A regression fingerprint of the built tree, the tests included (`Fingerprint.lean`) and a script comparing two runs (`compare.py`) |
+| `scripts/guards/` | The axiom check CI runs (`AxiomGate.lean`), a regression fingerprint of the built tree, the tests included (`Fingerprint.lean`), and a script comparing two runs (`compare.py`) |
 | `scripts/restructure/` | The generator of the move into layer folders, of the move under `Tamalean/` and of the move of the tests into `Tamalean/Test/` (`move.py`), with its tables of old and new module names (`module-map.tsv`, `engine-map.tsv`), of old and new library names (`root-map.tsv`) and of the tests' old and new names (`test-map.tsv`) |
