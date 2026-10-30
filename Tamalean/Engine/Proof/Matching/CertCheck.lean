@@ -1,4 +1,3 @@
-import Tamalean.Engine.Proof.Matching.ReplayCert
 import Tamalean.Engine.Syntax.Pattern
 import Tamalean.Engine.Proof.Matching.MatchSound
 import Tamalean.Engine.Theory.Clash
