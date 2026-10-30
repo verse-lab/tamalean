@@ -40,8 +40,9 @@ check accepts is not proved here.  The check's last condition decides that it re
 each fresh name once and passes the criteria (`SolvedForm.traceFailure`), and it realizes a solved
 leaf's constraints at its steps (`RealizationSound.lean`); `SearchReachable.attack_of_solved`
 (`Tamalean/Core/Search/Completeness.lean`) composes this with those, and with each other check of
-the trace built from a solved leaf as a hypothesis of its own (`ConstructionGaps`), and
-`SearchReachable.attack_of_solved_anyCriteria` the same without the criteria.
+the trace built from a solved leaf, the providers read off its edges among them
+(`BuiltFromSolved.edgeProviders`), and `SearchReachable.attack_of_solved_anyCriteria` the same
+without the criteria's check.
 
 **What the construction reads of a leaf's edges and actions.**  The construction reads a leaf
 after its definitions (`SolvedForm.View.res`, `resFact`, `resAct`).  The invariant of reached

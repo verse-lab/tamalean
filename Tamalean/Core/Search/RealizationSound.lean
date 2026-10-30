@@ -27,7 +27,7 @@ under the construction's valuation (`Constraint.holdsB`).
 * **The constraints at a class** (`SolvedLaid`, the facts a solved leaf and its trace give,
   whose steps are of rules of the registry, whether or not the trace replays; `SolvedBuilt`, where
   it replays): the step at a class with a node is the step of its first node (`classStep`), one rule instance
-  with every other of the class (`SolvedLaid.evalInst`, the condition on classes and instances);
+  with every other of the class (`SolvedPre.evalInst`, the condition on classes and instances);
   so the leaf's nodes, premises and conclusions are the step's at their slot's time point
   (`SolvedLaid.holdsB_node`, `holdsB_premiseAt`, `holdsB_frPremise`, `holdsB_conclusionAt`),
   the step there logs the actions the class observes (`holdsB_action`; at a class without a node,
@@ -843,18 +843,17 @@ structure LooseOfStep (v : View Sig) (ctx : Ctx Sig) : Prop where
   conclusionAt : ∀ F s, Constraint.conclusionAt F s ∈ ctx →
     ∃ x ∈ v.stepsAt s, (v.conclusions x.1 x.2).contains (v.resFact F) = true
 
-/-- **A leaf the solved check accepts, with the trace read off its graph, whose steps are of rules
-of the registry**: the certificate has no instance of its own (`certificate_nodes`), every step of
-the trace is of a rule of the registry, the carrier is structural, the leaf passes the shape tests
-of the scope, its loose facts are its steps' (`LooseOfStep`), it passes the conditions of the
-check that the realization reads (equations and sorts, classes and instances, observed actions),
-and the closers do not close it on a cycle of orderings or on a negated time equality inside one
-class.  What the realization of its steps reads (`SolvedLaid.stepOf`, `SolvedLaid.premise`, …),
-which does not need the trace to replay. -/
-structure SolvedLaid (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
+/-- **A leaf the solved check accepts, with the trace read off its graph**, before the rules of its
+steps: the certificate has no instance of its own (`certificate_nodes`), the carrier is
+structural, the leaf passes the shape tests of the scope, its loose facts are its steps'
+(`LooseOfStep`), it passes the conditions of the check that the realization reads (equations and
+sorts, classes and instances, observed actions), and the closers do not close it on a cycle of
+orderings or on a negated time equality inside one class.  What the steps of the classes without a
+node read (`SolvedPre.stepless_action`, `SolvedPre.not_concluded`), from which the rules of all
+the steps follow where the trace fails (`SolvedPre.rules_of`). -/
+structure SolvedPre (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
     Prop where
   nodes : cert.nodes = []
-  rules : ∀ st ∈ laidTrace registry X cert, (registry.rules[st.rule]?).isSome = true
   structural : registry.theory.constructorStructural = true
   shape : Passes ShapeTest.scope X
   noEquationFailure : equationFailure registry (leafView registry X cert) (readCtx X) = none
@@ -863,6 +862,14 @@ structure SolvedLaid (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certif
   noActionFailure : actionFailure registry (leafView registry X cert) (readCtx X) = none
   acyclic : cyclicOrder (readCtx X) = false
   noSlotEqClash : slotEqClash (readCtx X) = false
+
+/-- **A leaf the solved check accepts, with the trace read off its graph, whose steps are of rules
+of the registry** (`SolvedPre`, and every step of the trace is of a rule of the registry).  What
+the realization of its steps reads (`SolvedLaid.stepOf`, `SolvedLaid.premise`, …), which does not
+need the trace to replay. -/
+structure SolvedLaid (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
+    Prop extends SolvedPre registry X cert where
+  rules : ∀ st ∈ laidTrace registry X cert, (registry.rules[st.rule]?).isSome = true
 
 /-- **A leaf the solved check accepts, with the trace read off its graph** (`SolvedLaid`), whose
 trace replays (the check's last condition), and keeps its statements that no step lies between
@@ -914,20 +921,10 @@ theorem slotClasses_readCtx (ctx : Ctx Sig) : slotClasses (readCtx ctx) = slotCl
     all_goals simp [Constraint.expandOne]
   · rfl
 
-namespace SolvedLaid
+namespace SolvedPre
 
-variable (h : SolvedLaid registry X cert)
+variable (h : SolvedPre registry X cert)
 include h
-
-/-- **The step at the position of a laid-out class** is the class's, of a rule of the registry. -/
-theorem stepAt {r : Nat} (hr : r ∈ laidOrder X) :
-    ∃ R, registry.rules[(classStep registry X cert r).rule]? = some R ∧
-      stepRuleAt? registry (laidTrace registry X cert) (laidPos registry X cert r) =
-        some (R, classStep registry X cert r) := by
-  have hmem : classStep registry X cert r ∈ laidTrace registry X cert :=
-    List.mem_of_getElem? (laidTrace_getElem? hr)
-  obtain ⟨R, hR⟩ := Option.isSome_iff_exists.mp (h.rules _ hmem)
-  exact ⟨R, hR, by rw [stepRuleAt?_laidPos hr, hR]; rfl⟩
 
 /-- An instance of the certificate is a node of the leaf. -/
 theorem node_of_mem {a : Node Sig} (ha : a ∈ (cert.withNodes X).nodes) :
@@ -959,6 +956,23 @@ theorem evalInst {e₁ e₂ : Nat × GLawfulProtocolRule Sig × TimeMetaId × No
   · simp only [sameInstance, List.all_eq_true] at hs
     exact (eval_eq_of_equated h.structural h.shape.expand (hc₂ x) (hc₁ x)
       (hs x (hR ▸ hx))).symm
+
+end SolvedPre
+
+namespace SolvedLaid
+
+variable (h : SolvedLaid registry X cert)
+include h
+
+/-- **The step at the position of a laid-out class** is the class's, of a rule of the registry. -/
+theorem stepAt {r : Nat} (hr : r ∈ laidOrder X) :
+    ∃ R, registry.rules[(classStep registry X cert r).rule]? = some R ∧
+      stepRuleAt? registry (laidTrace registry X cert) (laidPos registry X cert r) =
+        some (R, classStep registry X cert r) := by
+  have hmem : classStep registry X cert r ∈ laidTrace registry X cert :=
+    List.mem_of_getElem? (laidTrace_getElem? hr)
+  obtain ⟨R, hR⟩ := Option.isSome_iff_exists.mp (h.rules _ hmem)
+  exact ⟨R, hR, by rw [stepRuleAt?_laidPos hr, hR]; rfl⟩
 
 omit h in
 /-- **The step of the node of an instance of the certificate**: at a parameter of the node's rule,

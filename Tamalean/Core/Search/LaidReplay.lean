@@ -229,9 +229,9 @@ theorem condB_of_name {T : GTheory Sig} (hT : T.constructorStructural = true)
 /-- **The step of an instance the check reads meets its rule's side conditions**, where the
 check's condition on the steps' instances holds: the condition reads the first instance of each
 class (`View.distinctSteps`), with which every instance of the class is one under the
-construction's valuation (`SolvedLaid.evalInst`), and a sort condition the check finds met holds
+construction's valuation (`SolvedPre.evalInst`), and a sort condition the check finds met holds
 (`condB_of_sortMet`). -/
-theorem SolvedLaid.nodeStep_sides (h : SolvedLaid registry X cert)
+theorem SolvedPre.nodeStep_sides (h : SolvedPre registry X cert)
     (hinst : instanceFailure (leafView registry X cert) = none)
     {e : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig}
     (he : e ∈ (leafView registry X cert).steps) :
@@ -265,7 +265,7 @@ theorem SolvedLaid.nodeStep_sides (h : SolvedLaid registry X cert)
   refine condB_congr fun y hy => ?_
   have hyp : y ∈ e.2.1.rule.params :=
     Checker.Node.mem_params_of_side (n := ⟨e.2.1, []⟩) hc y hy
-  rw [nodeStep_valuation hm (hRm ▸ hyp)]
+  rw [SolvedLaid.nodeStep_valuation hm (hRm ▸ hyp)]
   exact hagree y hyp
 
 /-- **The step `loggingStep` finds** is the step of no rule, the attacker's derivation of a `KU`
@@ -305,7 +305,7 @@ theorem loggingStep_cases (registry : GRuleRegistry Sig) (copies : List (StepD S
   · exact .inr hcopy
 
 /-- **Every step of the trace read off a solved leaf meets its rule's side conditions**: a step
-in front is an `fr` of a fresh name, a class's step a node's (`SolvedLaid.nodeStep_sides`), the
+in front is an `fr` of a fresh name, a class's step a node's (`SolvedPre.nodeStep_sides`), the
 attacker's derivation of a name (`pub` of a public name, `gen_fresh`) or a construction rule,
 which has none, a copy of a node's step, or a dummy `fr` of a fresh name. -/
 theorem SolvedLaid.sides (h : SolvedLaid registry X cert)
@@ -755,7 +755,7 @@ variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- **The construction's valuation solves the leaf's equations**, at a leaf that passes the
 condition on equations (`unifies_resolve`). -/
-theorem SolvedLaid.unifies (h : SolvedLaid registry X cert) :
+theorem SolvedPre.unifies (h : SolvedPre registry X cert) :
     Unifies (valuation registry (readCtx X)) X :=
   unifies_resolve (cert := cert.withNodes X) h.structural h.shape h.noEquationFailure
     (openNames registry (readCtx X))

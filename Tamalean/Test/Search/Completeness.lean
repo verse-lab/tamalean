@@ -800,6 +800,34 @@ info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.replays_of' depends on axi
 #print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.replays_of
 
 /--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.kdSupplied' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.kdSupplied
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedPre.rules_of' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedPre.rules_of
+
+/--
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.edgeProviders' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.Search.BuiltFromSolved.edgeProviders
+
+/--
+info: 'Tamalean.Core.Refutation.Search.OpenReachable.nonRedundantB_eq_false' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.Search.OpenReachable.nonRedundantB_eq_false
+
+/--
 info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.steplessSupplied' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -1737,10 +1765,6 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
   let marked ← fields.filterM fun f => do
     return ((← findDocString? env (n ++ f)).getD "").startsWith "TODO (completeness gap):"
   return (fields.size, marked.size)
-
-/-- info: (1, 1) -/
-#guard_msgs in
-#eval markedFields ``ConstructionGaps
 
 /-! `EvaluatorGap` is a hypothesis of the statements from a seed only: the statement about the
 lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/

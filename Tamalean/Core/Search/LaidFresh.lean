@@ -313,7 +313,7 @@ theorem SolvedLaid.mem_nodeNames (h : SolvedLaid registry X cert) {r : Nat}
 /-- **Two classes whose nodes are `fr` steps generate two names**, where the check finds no fresh
 name that steps of two classes generate (`freshGoals`) and the construction's names are
 faithful: their first steps are `fr` steps of the check's view, one instance each with the
-class's step (`SolvedLaid.evalInst`), whose `Fr` would be of one term after the
+class's step (`SolvedPre.evalInst`), whose `Fr` would be of one term after the
 definitions. -/
 theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
     (hfaith : OpenNamesFaithful registry (readCtx X))
