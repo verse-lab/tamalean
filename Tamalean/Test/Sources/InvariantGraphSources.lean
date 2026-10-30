@@ -128,9 +128,10 @@ private def keyedRules : List (List String) :=
       | _ => none
 
 -- For each step that can log `KU(sign(m, k))` at the goal, the receipt of an honest output and the
--- construction of the signature before it; and the construction at the goal.
+-- construction of the signature before it; and the construction at the goal.  In front, for the
+-- `coerce`, the receipt that supplies its `KD` premise by an edge.
 #guard keyedRules ==
-  [["coerce", "irecv"], ["coerce", "ku_sign"],
+  [["coerce", "irecv"], ["coerce", "irecv"], ["coerce", "ku_sign"],
    ["ku_exp", "irecv"], ["ku_exp", "ku_sign"],
    ["ku_mult", "irecv"], ["ku_mult", "ku_sign"],
    ["ku_inv", "irecv"], ["ku_inv", "ku_sign"],
@@ -147,7 +148,7 @@ example : CertifiedGraphSources baseRegistry PossibilityLaw.graphSources := infe
     c.filterMap fun d => match d with
       | .node _ n => some n.rule.rule.name
       | _ => none) ==
-  [["coerce", "irecv"], ["coerce", "ku_sign"], ["ku_sign"]]
+  [["coerce", "irecv"], ["coerce", "irecv"], ["coerce", "ku_sign"], ["ku_sign"]]
 
 /-- The model registers them for its criteria, with their certificate over the traces the criteria
 keep. -/

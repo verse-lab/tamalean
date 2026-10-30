@@ -59,9 +59,14 @@ whose `KD` premise is left open, or a construction at a symbol of the builtin, w
 can normalize to the keyed term.  For such a step the invariant gives a witness before it: the
 receipt of an honest output of the keyed term, a node of `irecv` whose `Out` premise the search
 solves (`irecvWitness`), or the construction of the keyed term, a node of `sym`'s construction
-rule (`builtWitness`).  Without the constructions at the builtin's symbols at the goal
-(`collapse := false`) the source is the one for the traces normal construction keeps, where no
-construction at a symbol of the theory logs the keyed term (`keyedCollapseStep`).
+rule (`builtWitness`).  The witness need not supply the `coerce`'s `KD` premise: the attacker can
+extract the keyed term from another output that carries it (Alice's signed message carries the
+`Y` she received), or take it apart with a key it knew.  So in front of those cases is the one
+where the witness's receipt supplies that premise, by an edge (`directCase`): it says no more than
+the receipt's case, which covers it, and it is the case an honest run takes.  Without the
+constructions at the builtin's symbols at the goal (`collapse := false`) the source is the one for
+the traces normal construction keeps, where no construction at a symbol of the theory logs the
+keyed term (`keyedCollapseStep`).
 
 The proofs about these definitions are in `KeyedOriginSound.lean`, and the graph source's
 certificate in `KeyedOriginGraphSound.lean`.
@@ -303,13 +308,33 @@ def constructedCase (registry : GRuleRegistry Sig) [RegistryEvidence registry] (
   withExploit registry (nodeBody (Node.ofSubst (AttackerRules.kuApplyLawful Sig V.sym)
     fun x => .metaVar x) ⟨0⟩) 1
 
+/-- **The edges from the witness's receipt** at `#1` into the `KD` premises of the rule `R`'s
+step at the goal. -/
+def directEdges (R : GLawfulProtocolRule Sig) : Ctx Sig :=
+  R.rule.premises.zipIdx.filterMap fun (P, l) => match P with
+    | .KD _ => some (.edge ⟨1⟩ 0 ⟨0⟩ l)
+    | _ => none
+
+/-- **The keyed term received and coerced at the goal**, for a step at the goal with a `KD`
+premise (the `coerce`): the step (`goalStepCase`), the receipt of an honest output of the keyed
+term at `#1` (`irecvWitness`), and the edge from that receipt's conclusion into the premise
+(`directEdges`), the chain into it solved to its one link; no case for a step without a `KD`
+premise.  The receipt's case of `keyedGraphCases` contains it. -/
+def directCase (registry : GRuleRegistry Sig) [RegistryEvidence registry] (V : View Sig)
+    (st : GLawfulProtocolRule Sig × Sig.GTermPattern) : List (Ctx Sig) :=
+  match directEdges st.1 with
+  | [] => []
+  | es => [goalStepCase registry (keyedTerm V) st.2 st.1 2 6 ++ irecvWitness registry V ++ es]
+
 /-- **The cases of the graph source**: for every step at the goal that `keyedStep` keeps, with its
-parameters from `?2` up and its premises exploited from `#6` up (above the witness's), one case
-with the receipt of an honest output before it, and one with the construction of the keyed term
-before it; and the construction of the keyed term at the goal. -/
+parameters from `?2` up and its premises exploited from `#6` up (above the witness's), the
+`directCase` where it has a `KD` premise, one case with the receipt of an honest output before
+it, and one with the construction of the keyed term before it; and the construction of the keyed
+term at the goal. -/
 def keyedGraphCases (registry : GRuleRegistry Sig) [RegistryEvidence registry] (V : View Sig)
     (collapse : Bool) : List (Ctx Sig) :=
   ((goalSteps registry (keyedStep V collapse)).flatMap fun st =>
+    directCase registry V st ++
     [goalStepCase registry (keyedTerm V) st.2 st.1 2 6 ++ irecvWitness registry V,
      goalStepCase registry (keyedTerm V) st.2 st.1 2 6 ++ builtWitness registry V]) ++
   [constructedCase registry V]
