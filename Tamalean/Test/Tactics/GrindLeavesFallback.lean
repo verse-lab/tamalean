@@ -31,15 +31,15 @@ local instance (priority := high) noLemmaSet :
   attrs := []
 
 /--
-info: Tamalean.Examples.DH.Certified.niAgreementInit_base: 8 leaves; 8 in Lean's context, 6 closed; 2 by the fallback to its reflected closer: 2 (openContra), 5 (openContra)
-total: 8 leaves; 8 in Lean's context, 6 closed, 2 by the fallback; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
+info: Tamalean.Examples.DH.Certified.niAgreementInit_base: 6 leaves; 6 in Lean's context, 4 closed; 2 by the fallback to its reflected closer: 1 (openContra), 3 (openContra)
+total: 6 leaves; 6 in Lean's context, 4 closed, 2 by the fallback; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [Tamalean.Examples.DH.Certified.niAgreementInit_base]
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 23 nodes, 8 leaves (6 closed in Lean's context, 2 by a reflected closer as a fallback: openContra ×2), 0 eager splits, 1 merges, checked over non-redundant traces
+info: certify: plan of 21 nodes, 6 leaves (4 closed in Lean's context, 2 by a reflected closer as a fallback: openContra ×2), 0 eager splits, 1 merges, checked over non-redundant traces
 ---
 info: certify: census: solvePremise 7, solveAction 3, decomposeFormula 2, freshUnique 1, kuUnique 1, nodeEq 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
