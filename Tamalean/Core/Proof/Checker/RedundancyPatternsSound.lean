@@ -19,11 +19,11 @@ criteria come in (`TraceSurgery.lean`):
   rules out;
   `ForbiddenPattern.ofStepResolved` is the same for a shape that reads terms after the context's
   definitions;
-* `ForbiddenPattern.ofFact`, for a fact no reachable state of a non-redundant trace holds: a node
-  of the context has it as a premise, in the state before its step;
-  `ForbiddenPattern.ofFactResolved`, for a fact no step of a non-redundant trace concludes: a node
-  has it as a premise, or the context records it as a conclusion of a step (`conclusionAt F j`), and the shape reads the fact's terms after the
-  context's definitions, with the context's public-sorted metavariables;
+* `ForbiddenPattern.ofFact`, for a fact no reachable state of a non-redundant trace holds: a node of
+  the context has it as a premise, in the state before its step; `ForbiddenPattern.ofFactResolved`,
+  for a fact no step of a non-redundant trace concludes: a node has it as a premise, or the context
+  records it as a conclusion of a step (`conclusionAt F j`), and the shape reads the fact's terms
+  after the context's definitions, with the context's public-sorted metavariables;
 * `ForbiddenPattern.ofLoggedResolved`, for a criterion on what single steps log: the context
   names a step and logs at its slot the `KU` of a term (`KU t @ #j`) that the criterion rules
   out for a step of that rule; the shape reads the term after the context's definitions, and the

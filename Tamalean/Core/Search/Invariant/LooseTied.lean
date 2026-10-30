@@ -772,10 +772,10 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Node.conclusions_rename (n : Nod
   exact List.mem_iff_getElem?.mpr ⟨k, h₂⟩
 
 /-- **A case of an entry keeps the conjunct**, where the entry's leaf does and its goal has no
-constraint but formulas: the case renames the leaf's nodes and conclusions alike, keeps every
-node and conclusion, and leaves out only constraints of the goal, renamed, which the using context has
-(`SourceEntry.goalAt`).  A solution of the case gives, through the renaming, a solution of the
-leaf. -/
+constraint but formulas: the case renames the leaf's nodes and conclusions alike, keeps every node
+and conclusion, and leaves out only constraints of the goal, renamed, which the using context has
+(`SourceEntry.goalAt`).  A solution of the case gives, through the renaming, a solution of the leaf.
+-/
 theorem tiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {e : SourceEntry Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
     (hgoal : e.goal.formulasAndSortsB = true) (hgoalAt : e.goalAt registry ctx u = true)

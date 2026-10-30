@@ -789,8 +789,8 @@ theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
 
 /-- **A `KD` that nothing explains has a move**, at a leaf with a node that has the `KD` as a
 premise at its slot, from a supply that bounds the leaf, where the leaf test leaves it open.  The
-move is in the search's last tier (`explainMoves`): the solution of the premise position of the node whose
-premise the `KD` is (`positionMoves`, `solvePremise`), by its chain. -/
+move is in the search's last tier (`explainMoves`): the solution of the premise position of the node
+whose premise the `KD` is (`positionMoves`, `solvePremise`), by its chain. -/
 theorem acceptedMoves_ne_nil_of_unexplainedKD {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}

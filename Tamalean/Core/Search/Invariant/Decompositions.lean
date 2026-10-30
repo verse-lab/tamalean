@@ -195,9 +195,11 @@ theorem splitAtoms_decomposition {l r : Sig.GTermPattern}
     obtain ⟨A, -, rfl⟩ := List.mem_map.mp hc
     unfold assignmentBranch
     refine Decomposed.single
-      [.eqs true ((A.filter fun p => decide (p.1 ≠ p.2)).map fun p => (.metaVar p.1, .metaVar p.2)),
-        .eqs false ((repsOf A).flatMap fun a => ((repsOf A).filter fun b => decide (a.val < b.val)).map
-          fun b => (.metaVar a, .metaVar b))] ?_ ?_ _ List.mem_cons_self
+      [.eqs true ((A.filter fun p => decide (p.1 ≠ p.2)).map
+          fun p => (.metaVar p.1, .metaVar p.2)),
+        .eqs false ((repsOf A).flatMap fun a =>
+          ((repsOf A).filter fun b => decide (a.val < b.val)).map
+            fun b => (.metaVar a, .metaVar b))] ?_ ?_ _ List.mem_cons_self
     · simp [Piece.denote, Function.comp_def, List.map_flatMap, Constraint.eqTerm]
     · simp only [List.mem_cons, List.not_mem_nil, or_false]
       rintro p (rfl | rfl)

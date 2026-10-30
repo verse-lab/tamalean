@@ -446,7 +446,9 @@ theorem mem_kdOfVariableGoals {v : View Sig} {ctx : Ctx Sig} {g : Goal Sig}
       obtain ⟨g', hg', rfl⟩ : ∃ g', kdOfVariableGoal v F s = some g' ∧ g' = g := by
         cases hk : kdOfVariableGoal v F s with
         | none => simp [hk] at hcg
-        | some g' => simp only [hk, Option.toList, List.mem_singleton] at hcg; exact ⟨g', rfl, hcg.symm⟩
+        | some g' =>
+            simp only [hk, Option.toList, List.mem_singleton] at hcg
+            exact ⟨g', rfl, hcg.symm⟩
       obtain ⟨t, m, rfl, rfl, hm⟩ := kdOfVariableGoal_eq_some hg'
       exact ⟨t, s, m, rfl, .inr (Ctx.mem_expand_of_mem hc rfl), hm⟩
   | _ => cases hcg

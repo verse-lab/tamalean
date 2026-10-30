@@ -98,11 +98,12 @@ def positionMoves (ctx : Ctx Sig) (F : GFactPattern Sig) (s : TimeMetaId) :
     if t == s && P == F then some (.solvePremise s l) else none
 
 /-- **The moves for a `KU` that nothing explains**, which the leaf needs at `#s`: for the `KU t`
-that a node of `ctx` has as a premise at `#s` (`rc` is the expansion of `ctx`), the origin of its logging before `#s`
-(`loggedKUBefore?`, `solveAction`), as the search solves it (`rawAttackerMove?`), then its
-solution at the premise positions of the nodes there (`positionMoves`); the same solution for the
-`In t` it places there; and, at a slot where the expansion records no rule, the origin of the
-`KU t` and of the `K t` of a sending step logged there (`solveAction`). -/
+that a node of `ctx` has as a premise at `#s` (`rc` is the expansion of `ctx`), the origin of its
+logging before `#s` (`loggedKUBefore?`, `solveAction`), as the search solves it
+(`rawAttackerMove?`), then its solution at the premise positions of the nodes there
+(`positionMoves`); the same solution for the `In t` it places there; and, at a slot where the
+expansion records no rule, the origin of the `KU t` and of the `K t` of a sending step logged there
+(`solveAction`). -/
 def explainKUMoves (registry : GRuleRegistry Sig) (ctx rc : Ctx Sig) (t : Sig.GTermPattern)
     (s : TimeMetaId) : List (Reduction Sig) :=
   (if ctx.hasPremise (.KU t) s then

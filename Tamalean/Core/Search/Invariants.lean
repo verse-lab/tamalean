@@ -18,17 +18,17 @@ kind of constraint it constrains (its category, `Category`), the pieces it has a
 and the conditions of the scope it rests on.  `LIMITATIONS.md` (§6.1) lists the same fields as a
 table, and `Test/Search/Completeness.lean` pins their number.
 
-All fields but one are invariants of the framework (`Invariant/Pieces.lean`).  Each gives a
-goodness of a constraint in a context (`LocalInv`) and one obligation per kind of piece that writes
-a category it constrains; the frame rule keeps every other piece (`Piece.keeps_of_framed`).  They
-run as one conjunction (`Invariant.conjunction`), in one run of the generic theorem
-(`Reached.holds`, in `Reached.invariantOn`).  The shape tests come first: a rewriting keeps the
-values of the edges and actions and what the formula invariants read only in a context that passes
-them (`LocalInv.RewritesWhere`).  One invariant of the loose records of a step (`looseTied`) keeps
-its own proof, one lemma per checker: it goes with the loose constraint kind.  That no formula says
-that no step lies between two slots (`noAdjacency`) has no obligations of its own: the run proves the formulas decided without such statements, which is
-the two fields `decidedFormulas` and `noAdjacency` (`decidedIn_false_of_adjEdges`,
-`adjEdges_eq_nil_of_decided`).
+All fields but one are invariants of the framework (`Invariant/Pieces.lean`).  Each gives a goodness
+of a constraint in a context (`LocalInv`) and one obligation per kind of piece that writes a
+category it constrains; the frame rule keeps every other piece (`Piece.keeps_of_framed`).  They run
+as one conjunction (`Invariant.conjunction`), in one run of the generic theorem (`Reached.holds`, in
+`Reached.invariantOn`).  The shape tests come first: a rewriting keeps the values of the edges and
+actions and what the formula invariants read only in a context that passes them
+(`LocalInv.RewritesWhere`).  One invariant of the loose records of a step (`looseTied`) keeps its
+own proof, one lemma per checker: it goes with the loose constraint kind.  That no formula says that
+no step lies between two slots (`noAdjacency`) has no obligations of its own: the run proves the
+formulas decided without such statements, which is the two fields `decidedFormulas` and
+`noAdjacency` (`decidedIn_false_of_adjEdges`, `adjEdges_eq_nil_of_decided`).
 
 So a new invariant is one field here, one conjunct of `Invariant.conjunction` with its line in
 `Invariant.keeps` and `Invariant.rewrites`, its obligations, one row of the table in
@@ -77,17 +77,17 @@ theorem decidedIn_false_of_adjEdges {T : GTheory Sig} {ctx : Ctx Sig} (hd : Deci
         cases hm
   | _ => rfl
 
-/-- **The invariant of the contexts the checker reaches**, one field per invariant: what the
-solved check and the progress lemmas rest on, so that the check does not test it.  Every field
-holds at every context the checker reaches from a seed of the scope (`Reached.invariant`), and at
-every leaf of a source table of the scope (`TableScope.invariant`).  Each field gives its meaning,
-its category, the pieces with an obligation (the frame rule keeps the others), and what it rests
-on beyond a carrier that is structural, without a table of variants and without a group
+/-- **The invariant of the contexts the checker reaches**, one field per invariant: what the solved
+check and the progress lemmas rest on, so that the check does not test it.  Every field holds at
+every context the checker reaches from a seed of the scope (`Reached.invariant`), and at every leaf
+of a source table of the scope (`TableScope.invariant`).  Each field gives its meaning, its
+category, the pieces with an obligation (the frame rule keeps the others), and what it rests on
+beyond a carrier that is structural, without a table of variants and without a group
 (`ModelScope.theory`).  The edges, the actions, the loggings of the `KU` premises and the
-conclusions recorded loosely are stated over every solution of the equations (`Unifies`), and not after the
-context's definitions, which change as the context grows: at a leaf that passes the check's
-condition on equations they give that edges join and actions are observed after the definitions,
-as the construction reads the leaf (`SolvedForm.edgesJoin_of_edgesUnified`,
+conclusions recorded loosely are stated over every solution of the equations (`Unifies`), and not
+after the context's definitions, which change as the context grows: at a leaf that passes the
+check's condition on equations they give that edges join and actions are observed after the
+definitions, as the construction reads the leaf (`SolvedForm.edgesJoin_of_edgesUnified`,
 `SolvedForm.actionsObserved_of_actionsUnified`), and that a conclusion recorded loosely is one of
 its node's instance (`SolvedForm.looseOfStep_of_looseTied`). -/
 structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where

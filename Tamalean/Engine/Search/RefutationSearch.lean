@@ -96,13 +96,13 @@ variable {Sig : GProtocolSignature}
 
 /-! ## Reading a context
 
-A context records a step as a node (`Constraint.node`: a rule and an instance of it).  Every
-move generator, every judgment of the search (its closers, its pruning, its plan checks), the
-solved check, the trace's construction and the graph read a context through its expansion
-(`Ctx.expand`), in which a node is its loose record (`Node.record`), a protocol rule's
-conclusions; a step's rule and premises are read off its node.  What the checker computes from a context, its cases, is computed from the
-context as it is, and so are the search's states and its paths.  Its progress test reads both: a
-node is new when the context lacks it, any other constraint when the expansion does
+A context records a step as a node (`Constraint.node`: a rule and an instance of it).  Every move
+generator, every judgment of the search (its closers, its pruning, its plan checks), the solved
+check, the trace's construction and the graph read a context through its expansion (`Ctx.expand`),
+in which a node is its loose record (`Node.record`), a protocol rule's conclusions; a step's rule
+and premises are read off its node.  What the checker computes from a context, its cases, is
+computed from the context as it is, and so are the search's states and its paths.  Its progress test
+reads both: a node is new when the context lacks it, any other constraint when the expansion does
 (`progresses`).
 
 **New names.**  The plan checker carries a supply of new slots and metavariables down a plan,
@@ -115,11 +115,11 @@ on one context (`acceptedMoves`, `saturationMove?`, `chaseMoves`, `producerMoves
 `groupSolveMove?`, `substitutionMove?`) take the supply last, with the context's ceilings as its
 default; the search passes it. -/
 
-/-- **The context as the search reads it**: its expansion (`Ctx.expand`), every node replaced by
-its loose record, so that a scan sees the side conditions, the actions and the conclusions of a
-node, whose rule and premises are read off the node itself; the checker reads it so too.  A context without a node is its own
-expansion, returned as it is (`Ctx.expand` tests first): the search reads a context dozens of
-times at each of its nodes. -/
+/-- **The context as the search reads it**: its expansion (`Ctx.expand`), every node replaced by its
+loose record, so that a scan sees the side conditions, the actions and the conclusions of a node,
+whose rule and premises are read off the node itself; the checker reads it so too.  A context
+without a node is its own expansion, returned as it is (`Ctx.expand` tests first): the search reads
+a context dozens of times at each of its nodes. -/
 @[inline] def readCtx (ctx : Ctx Sig) : Ctx Sig := ctx.expand
 
 /-- **A sort condition no term meets**, after the context's definitions: a term the context

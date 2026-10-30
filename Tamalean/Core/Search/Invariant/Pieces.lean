@@ -31,9 +31,10 @@ variable {Sig : GProtocolSignature}
 
 /-! ## Categories -/
 
-/-- **A kind of constraint**: equations, negated or not; actions, observed or negated; orderings
-and equalities of time points; every other formula; sort conditions; nodes; edges; chains; the
-loose records of a step (a conclusion, `conclusionAt`); and normal-form conditions.  Atoms are apart from the other formulas: no binder and no universal is an atom. -/
+/-- **A kind of constraint**: equations, negated or not; actions, observed or negated; orderings and
+equalities of time points; every other formula; sort conditions; nodes; edges; chains; the loose
+records of a step (a conclusion, `conclusionAt`); and normal-form conditions.  Atoms are apart from
+the other formulas: no binder and no universal is an atom. -/
 inductive Category where
   | equation | action | time | formula | sort | node | edge | chain | loose | normal
   deriving DecidableEq, Repr

@@ -46,12 +46,12 @@ slot, at a leaf that the leaf test leaves open, because one rule is recorded at 
 **A `KU` or a `KD` nothing explains** (`acceptedMoves_ne_nil_of_explainMoves`): the search's last
 tier proposes a move for every goal of the reader that nothing explains (`explainMoves`), whatever
 the bookkeeping, the criteria or the search's readings say: the origin of the logging of a `KU`
-premise, and the solution at its premise position of the `KU`, of the `In` it is needed for, or
-of the `KD`, that a node of the leaf has as a premise (`positionMoves`); and, at a slot without a rule, the origin of a
-logged `KU` or `K` (`solveAction`).  Nothing else is reported unexplained but a `KU` or a `KD`
-(`unexplained_KU_or_KD`).  `ProgressMoves.lean` proves the moves
-(`acceptedMoves_ne_nil_of_unexplained`, `…_of_unexplainedKD`), and `Completeness.lean` that the
-leaf places every such fact in one of those ways (`KUPlaced`, `kuPlaced_of_leafFailure`,
+premise, and the solution at its premise position of the `KU`, of the `In` it is needed for, or of
+the `KD`, that a node of the leaf has as a premise (`positionMoves`); and, at a slot without a rule,
+the origin of a logged `KU` or `K` (`solveAction`).  Nothing else is reported unexplained but a `KU`
+or a `KD` (`unexplained_KU_or_KD`).  `ProgressMoves.lean` proves the moves
+(`acceptedMoves_ne_nil_of_unexplained`, `…_of_unexplainedKD`), and `Completeness.lean` that the leaf
+places every such fact in one of those ways (`KUPlaced`, `kuPlaced_of_leafFailure`,
 `kdPlaced_of_leafFailure`).
 -/
 

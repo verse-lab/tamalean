@@ -9,12 +9,12 @@ of deconstruction before construction, read after its definitions, are not done:
 leaf's expansion as the search does (`eagerMoves`); this file shows that the search accepts every
 move it proposes, with progress (`accept_of_kdBeforeKuMoves`).
 
-An ordering (`kdBeforeKu`) adds the order of a recorded conclusion `KD` before the slot of the
-`KU`, or, for a `KD` in a state (a premise of a node), the `coerce` at the slot of the `KU` of a
-term of one, whose premise is a `KD` there; the generator proposes it only where the leaf lacks it, and under a
-pattern that the checker reads as the generator means it (`checkKdBeforeKu_eq`): the checker
-reads the facts as recorded before it reads them after the definitions, and the generator takes
-the conclusion's own pattern where the recorded ones would mislead it (`OrderMisread`).
+An ordering (`kdBeforeKu`) adds the order of a recorded conclusion `KD` before the slot of the `KU`,
+or, for a `KD` in a state (a premise of a node), the `coerce` at the slot of the `KU` of a term of
+one, whose premise is a `KD` there; the generator proposes it only where the leaf lacks it, and
+under a pattern that the checker reads as the generator means it (`checkKdBeforeKu_eq`): the checker
+reads the facts as recorded before it reads them after the definitions, and the generator takes the
+conclusion's own pattern where the recorded ones would mislead it (`OrderMisread`).
 
 Where none is pending, a leaf that orders a `KU` of a message variable before a step it
 records concluding the variable's `KD`, or with it, is closed: its orderings have a cycle

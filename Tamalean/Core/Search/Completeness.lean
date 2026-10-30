@@ -4072,12 +4072,12 @@ theorem kdPlaced_of_leafFailure {registry : GRuleRegistry Sig}
 
 Where the search substitutes a context's definitions as soon as it has them
 (`CriteriaData.eagerSubstitution`), a leaf at which it has no move has no definition left to
-substitute: the substitution is the search's first tier (`substitutionMove?`).  A fresh name that
-a node takes under a pattern its definitions change mentions a defined metavariable `?x`, and so
-does the node's instance: every node has an instance that covers its rule's parameters, at every
-context the checker reaches (`Invariant.takersCover`).  Then either the substitution of `?x`'s definition `t`
-is pending, a move, or `?x` is a sorted metavariable defined as an application, which the closers
-close (`leafCloses_of_sort`). -/
+substitute: the substitution is the search's first tier (`substitutionMove?`).  A fresh name that a
+node takes under a pattern its definitions change mentions a defined metavariable `?x`, and so does
+the node's instance: every node has an instance that covers its rule's parameters, at every context
+the checker reaches (`Invariant.takersCover`).  Then either the substitution of `?x`'s definition
+`t` is pending, a move, or `?x` is a sorted metavariable defined as an application, which the
+closers close (`leafCloses_of_sort`). -/
 
 /-- A pattern that its definitions change has a defined metavariable. -/
 theorem exists_hasDef_of_resolveN_ne {defs : List (TermMetaId × Sig.GTermPattern)}

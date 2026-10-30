@@ -32,8 +32,9 @@ under the construction's valuation (`Constraint.holdsB`).
   observes (`holdsB_action`; at a class without a node, the step the layout finds that logs them,
   `loggingStep`, `action_logged`), and its sort conditions hold (`holdsB_termCondition`).  The
   conclusions the leaf records loosely, next to a node, are the node's (`LooseOfStep`, from the
-  invariant of reached contexts): the solved check does not read them.  A step the registry has no rule for is one no replay fires, so on a trace
-  that replays every class has the step it asks for (`rules_of_replayFromD`).
+  invariant of reached contexts): the solved check does not read them.  A step the registry has no
+  rule for is one no replay fires, so on a trace that replays every class has the step it asks for
+  (`rules_of_replayFromD`).
 -/
 namespace Tamalean.Core.Refutation.SolvedForm
 
