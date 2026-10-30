@@ -26,6 +26,16 @@ public import Tamalean.Core.Proof.Sources.SourceCasesSound
 public import Tamalean.Core.Search.SolvedFormSound
 public import Tamalean.Core.Proof.Leaves.Lemmas
 public import Tamalean.Core.FullAttacker.Instance
+import all Tamalean.Engine.Frontend.DSL
+import all Tamalean.Engine.Frontend.TamarinFile
+import all Tamalean.Engine.Frontend.TamarinFrontend
+import all Tamalean.Engine.Tactics.LeafAutomation
+import all Tamalean.Engine.Tactics.RefutationInteractive
+import all Tamalean.Engine.Tactics.RefutationTactic
+import all Tamalean.Engine.Tactics.RefutationVisualize
+import all Tamalean.Engine.Tactics.RegistryRecord
+import all Tamalean.Engine.Tactics.SourceTables
+import all Tamalean.Engine.Tactics.WitnessTactic
 meta import Tamalean.Engine.Tactics.RefutationVisualize
 meta import Tamalean.Engine.Tactics.WitnessTactic
 meta import Tamalean.Engine.Tactics.SourceTables
@@ -258,14 +268,25 @@ run_meta do
     match env.find? n with
     | none => throwError "the tactics name `{n}`, which does not exist"
     | some ci =>
-      unless kindOf ci == some k do
+      -- a module exports a theorem as an axiom: the kind it was declared with
+      let kind := match getOriginalConstKind? env n with
+        | some .thm => some .theorem
+        | some .defn => some .definition
+        | _ => kindOf ci
+      unless kind == some k do
         throwError "the tactics name `{n}` as a {repr k}, which it is not"
   for (c, ci) in env.constants.toList do
     let some idx := env.getModuleIdxFor? c | continue
     unless isMetaModule env.header.moduleNames[idx.toNat]! do continue
     -- a matcher on a name literal quotes its prefixes, and a hygienic name is no constant
     if (c.toString.splitOn ".match_").length > 1 || c.hasMacroScopes then continue
-    let some v := ci.value? | continue
+    let some v := ci.value? |
+      -- a definition of the tactics or the frontend, whose bodies their modules do not
+      -- expose, from a module this module does not `import all`: its literals would go
+      -- unchecked
+      if isMarkedMeta env c && getOriginalConstKind? env c == some .defn then
+        throwError "the value of `{c}` is not visible here: `import all` its module"
+      continue
     for q in quotedNames v do
       unless (`Tamalean.Core).isPrefixOf q && !q.hasMacroScopes do continue
       -- a quotation also records the namespaces its identifiers could denote

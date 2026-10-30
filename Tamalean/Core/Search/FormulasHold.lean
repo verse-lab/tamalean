@@ -173,16 +173,10 @@ theorem openedIn_of_formulaFailure {registry : GRuleRegistry Sig}
           if openedIn ctx (ctx.flatMap Constraint.timeMetas).eraseDups φ then none
           else some (FormulaFailure.unopened φ)
       | _ => none) = none := by
-    revert h
-    cases (ctx.filter fun c => match c with
-      | .formula φ => !lemmas.contains φ
-      | _ => true).findSome? (fun c => match c with
-      | .formula φ =>
-          if openedIn ctx (ctx.flatMap Constraint.timeMetas).eraseDups φ then none
-          else some (FormulaFailure.unopened φ)
-      | _ => none) with
-    | none => intro _; rfl
-    | some _ => intro h; simp [Option.orElse] at h
+    have key : ∀ (o : Option (FormulaFailure Sig)) (f : Unit → Option (FormulaFailure Sig)),
+        o.orElse f = none → o = none := by
+      intro o f; cases o <;> simp [Option.orElse]
+    exact key _ _ h
   have := List.findSome?_eq_none_iff.mp h₁ _ (List.mem_filter.mpr ⟨hφ, by simp only; rw [hl]; rfl⟩)
   simp only at this
   split at this

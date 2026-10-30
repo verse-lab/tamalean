@@ -253,7 +253,8 @@ open Lean Elab Term Meta in
 elab "formula_of% " l:ident : term => do
   let n ← realizeGlobalConstNoOverloadWithInfo l
   let ci ← getConstInfo n
-  let mut e := if ci.isThm then ci.type else mkConst n (ci.levelParams.map mkLevelParam)
+  -- a module sees an imported theorem as an axiom: the kind it was declared with
+  let mut e := if ci.isThm || wasOriginallyTheorem (← getEnv) n then ci.type else mkConst n (ci.levelParams.map mkLevelParam)
   for _ in [0:64] do
     if e.isAppOfArity ``Tamalean.Core.TraceFormula.HoldsE 4 ||
         e.isAppOfArity ``Tamalean.Core.TraceFormula.SatE 4 then

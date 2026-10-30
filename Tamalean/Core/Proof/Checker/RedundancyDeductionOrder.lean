@@ -984,7 +984,8 @@ theorem skippableKU_iff {acc : GDetailedTrace Sig} {st : GStep Sig}
     cases C <;> simp [evalT_KU, evalT_KD, evalT_In, evalT_Out, evalT_Fr, evalT_ProtoFact]
   simp only [skippableKU, Bool.and_eq_true, List.all_eq_true, GStep.label, GStep.conclusion,
     Multiset.mem_coe, List.mem_map, forall_exists_index, and_imp, forall_apply_eq_imp_iff₂,
-    GActionPattern.evalT_isKU, hC]
+    GActionPattern.evalT_isKU]
+  exact and_congr Iff.rfl (forall₂_congr fun C _ => hC C)
 
 variable (hr : NormalDeduction.Requirements registry)
   (hcd : CommutativeDeconstruction.Requirements registry)

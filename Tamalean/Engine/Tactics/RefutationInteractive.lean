@@ -8,6 +8,7 @@ public import Tamalean.Engine.Search.SearchGoals
 public import Tamalean.Engine.Search.Elimination
 public import Tamalean.Engine.Search.SolvedForm
 public import Tamalean.Engine.Proof.Checker.LemmaReuse
+public import Lean.Meta.Native
 public meta import Tamalean.Engine.Tactics.LeafAutomation
 public meta import Tamalean.Engine.Tactics.RegistryRecord
 public meta import Tamalean.Engine.Tactics.WitnessTactic

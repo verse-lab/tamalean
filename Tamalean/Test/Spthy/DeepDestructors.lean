@@ -37,7 +37,7 @@ namespace Deep
 
 /-- The attacker's deconstruction rules: Tamarin's `d_0_dec` and `d_0_0_dec_enc`, then implicit
 pairing's projections. -/
-example : (registry.rules.filter (·.rule.name.startsWith "kd_")).map (toString ·.rule) =
+example : (registry.rules.filter ("kd_".toList.isPrefixOf ·.rule.name.toList)).map (toString ·.rule) =
     ["kd_dec: [KD(enc(g(?0), ?1)), KU(?1)] --[]-> [KD(?0)]",
      "kd_0_0_dec_enc: [KD(g(?0)), KU(?1), KU(?1)] --[]-> [KD(?0)]",
      "kd_fst: [KD(pair(?0, ?1))] --[]-> [KD(?0)]",
@@ -120,7 +120,7 @@ gone, since `leak`'s concludes the same from fewer premises.  Below `keyed`'s ro
 rules; of two identical rules minimization keeps the later, so here they carry `keyed`'s names
 (Tamarin's `d_0_0_keyed_c` and `d_1_0_keyed_c`), and in Tamarin, which orders the equations
 alphabetically, `mc`'s. -/
-example : (registry.rules.filter (·.rule.name.startsWith "kd_")).map (toString ·.rule) =
+example : (registry.rules.filter ("kd_".toList.isPrefixOf ·.rule.name.toList)).map (toString ·.rule) =
     ["kd_leak: [KD(senc(?0, ?1))] --[]-> [KD(?0)]",
      "kd_dup: [KD(c(?0, h(?0)))] --[]-> [KD(?0)]",
      "kd_keyed: [KD(c(c(?0, ?1), h(?0)))] --[]-> [KD(?0)]",

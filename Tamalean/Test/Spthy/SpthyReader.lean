@@ -255,7 +255,7 @@ example : IfdefAfterLemmaDefined.registry.names.filter (["Setup", "Send", "Leak"
     ["Setup", "Send", "Leak"] := rfl
 
 /-- The rules and the lemmas the reader reads from the theory `src`, by name, or its error. -/
-def readNames (src : String) : String :=
+meta def readNames (src : String) : String :=
   let cs := src.toList.toArray
   match Frontend.Spthy.readTheory cs with
   | .ok thy =>
@@ -431,7 +431,7 @@ that no prime closes.  Tamarin 1.10.0 rejects both files below too: at the newli
 `s` after `'it'`. -/
 
 /-- The quoted names the reader's lexer reads from `src`, or its error. -/
-def quotedNames (src : String) : String :=
+meta def quotedNames (src : String) : String :=
   let cs := src.toList.toArray
   match Frontend.Spthy.lexFrom cs cs.size 0 #[] with
   | .ok toks => toString ((toks.toList.filter (·.kind == .quoted)).map (·.val))
