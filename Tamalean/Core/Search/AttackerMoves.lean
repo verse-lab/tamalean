@@ -87,11 +87,6 @@ macro "dco_cases " h:ident : tactic =>
 
 Those of the tiers before the chases are proved in `FormulaMoves.lean`. -/
 
-/-- What `dedupFirst` keeps is in the list. -/
-theorem mem_of_mem_dedupFirst {α β : Type} [BEq α] {x : α × β} {l : List (α × β)}
-    (h : x ∈ dedupFirst l) : x ∈ l :=
-  mem_of_mem_dedupFirstAux h
-
 theorem dck_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : groupSolveMove? registry ctx next = some m) :
@@ -820,41 +815,6 @@ theorem acceptedMoves_ne_nil_of_completion {registry : GRuleRegistry Sig}
   rw [acceptedMoves_eq_rankedMoves]
   exact fun h => filterMap_ne_nil hr ha (tiers_eq_nil h).2.1
 
-/-- **A move on an attacker fact no source abstracts that the search accepts is a move.** -/
-theorem acceptedMoves_ne_nil_of_raw {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (hr : r ∈ rawAttackerMoves registry D ctx memo next)
-    (ha : searchAccept registry D next ctx r = some m) :
-    acceptedMoves registry D ctx memo next ≠ [] := by
-  rw [acceptedMoves_eq_rankedMoves]
-  exact fun h => filterMap_ne_nil hr ha (tiers_eq_nil h).2.2.1
-
-/-- **A deferred chase the search accepts is a move**: one of `producerMoves` past the chase
-bound, or of `rawAttackerMoves`, both with `bounded := false`. -/
-theorem acceptedMoves_ne_nil_of_deferred {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (hr : r ∈ producerMoves registry D ctx memo (bounded := false) ∨
-      r ∈ rawAttackerMoves registry D ctx memo next (bounded := false))
-    (ha : searchAccept registry D next ctx r = some m) :
-    acceptedMoves registry D ctx memo next ≠ [] := by
-  rw [acceptedMoves_eq_rankedMoves]
-  intro h
-  have hd := (tiers_eq_nil h).2.2.2
-  unfold deferredMoves at hd
-  split at hd
-  · rename_i hp
-    split at hd
-    · rename_i hraw
-      rcases hr with hr | hr
-      · exact filterMap_ne_nil hr ha hp
-      · exact filterMap_ne_nil hr ha hraw
-    · rename_i hne; exact hne hd
-  · rename_i hne; exact hne hd
-
 /-- **Where `rankedMoves` offers no move, the last tier offers none**: the search consults the last
 tier (`backstopMoves`) where it accepts no deferred chase. -/
 theorem backstopMoves_eq_nil {registry : GRuleRegistry Sig}
@@ -1510,19 +1470,7 @@ theorem progresses_of_fresh {next : Supply} {ctx : Ctx Sig} (hb : next.Bounds ct
     List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
   exact ⟨k, hk, by cases k.isNode <;> simp [h1, h2]⟩
 
-theorem ltIdx_timeMetas (s t : TimeMetaId) :
-    s ∈ (Constraint.ltIdx s t : Constraint Sig).timeMetas := by
-  simp [Constraint.ltIdx, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
-    FormulaAtom.toTrace, TraceFormula.timeMetas]
-
 /-! ## The chase of a fact is accepted -/
-
-/-- **Every open position is one of the first node at its slot**: the position `solvePremise`
-reads, where the search proposes it.  A slot with two nodes whose first lacks a premise position
-of another fails it. -/
-def PositionsAtHead (ctx : Ctx Sig) : Prop :=
-  ∀ F s l, openPosition? ctx F s = some l →
-    ∃ n, (nodesAt ctx s).head? = some n ∧ (n.premise? l).isSome = true
 
 /-- **The solution of an open position is accepted**, where it is one of the first node at its
 slot: every case adds a step or a chain at a new slot. -/
@@ -1620,32 +1568,6 @@ theorem headPosition_of_leafCloses {registry : GRuleRegistry Sig} {ctx : Ctx Sig
           | _ => cases hcv
   | _ => simp at hmem
 
-/-- **At a leaf the leaf test leaves open, every open position is one of the first node at its
-slot** (`headPosition_of_leafCloses`). -/
-theorem positionsAtHead_of_leafCloses {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (h : leafCloses registry ctx = false) : PositionsAtHead ctx := by
-  intro F s l hl
-  unfold openPosition? at hl
-  obtain ⟨⟨t', l', P'⟩, hx, hl'⟩ := Option.map_eq_some_iff.mp hl
-  have hp := List.find?_some hx
-  simp only [Bool.and_eq_true, beq_iff_eq] at hp
-  have hmem := List.mem_of_find?_eq_some hx
-  rw [hp.1.1] at hmem
-  simp only at hl'
-  subst hl'
-  exact headPosition_of_leafCloses h hmem
-
-/-- **The search's move for a tracked occurrence is accepted**, where its open positions are
-the first nodes': the solution of the premise at its open position. -/
-theorem accept_premiseMove {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig}
-    {table : List (SourceEntry Sig)} {next : Supply} {ctx : Ctx Sig} {F : GFactPattern Sig}
-    {s : TimeMetaId} {r : Reduction Sig} (hD : GraphTable D table) (hb : next.Bounds ctx)
-    (hpos : PositionsAtHead ctx) (hr : premiseMove ctx F s = some r) :
-    ∃ m, searchAccept registry D next ctx r = some m := by
-  unfold premiseMove at hr
-  obtain ⟨l, hl, rfl⟩ := Option.map_eq_some_iff.mp hr
-  exact accept_solvePremise hD hb (hpos F s l hl)
 open SolvedForm in
 /-- **A failure of the condition on supplies is the condition's own**. -/
 theorem supplyFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
@@ -1742,51 +1664,6 @@ theorem of_mem_unsuppliedOccurrences {ctx : Ctx Sig}
       exact (List.mem_filter.mp hp).1
 
 /-! ## The tiers that chase a fact -/
-
-/-- **The search proposes the chase of a tracked fact its gate lets through.** -/
-theorem premiseMove_mem_producerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {memo : Memo Sig} {bounded : Bool} {F : GFactPattern Sig} {s : TimeMetaId}
-    {r : Reduction Sig} (hF : (F, s) ∈ openPremises registry ctx)
-    (hg : premiseGate registry D (readCtx ctx) memo F bounded = .chase)
-    (hFr : ∀ u, F ≠ .Fr u) (hr : premiseMove ctx F s = some r) :
-    r ∈ producerMoves registry D ctx memo bounded := by
-  unfold producerMoves
-  simp only [List.partition_eq_filter_filter]
-  refine List.mem_filterMap.mpr ⟨(F, s), ?_, hr⟩
-  have hall : (F, s) ∈ (openPremises registry ctx).filter fun x =>
-      premiseGate registry D (readCtx ctx) memo x.1 bounded matches .chase :=
-    List.mem_filter.mpr ⟨hF, by simp [hg]⟩
-  have hrest : (F, s) ∈ List.filter (not ∘ fun x =>
-      match x.1 with
-      | GFactPattern.Fr _ => true
-      | _ => false) ((openPremises registry ctx).filter fun x =>
-        premiseGate registry D (readCtx ctx) memo x.1 bounded matches .chase) :=
-    List.mem_filter.mpr ⟨hall, by simp only [Function.comp_apply]; rfl⟩
-  split
-  · exact List.mem_append_left _ hrest
-  · refine List.mem_append_left _ ?_
-    cases F with
-    | ProtoFact f as => exact List.mem_append_left _ (List.mem_filter.mpr ⟨hrest, rfl⟩)
-    | _ => exact List.mem_append_right _ (List.mem_filter.mpr ⟨hrest, rfl⟩)
-
-/-- **A chase of `producerMoves` is a chase.** -/
-theorem mem_chaseMoves_of_mem_producerMoves {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    (h : r ∈ producerMoves registry D ctx memo) :
-    r ∈ chaseMoves registry D ctx memo next := by
-  unfold chaseMoves
-  generalize kuDiscipline registry ctx _ = kd
-  obtain ⟨origins, freshKU, kuOrigins⟩ := kd
-  generalize List.partition _ (formulaMoves ctx memo) = fe
-  obtain ⟨late, early⟩ := fe
-  dsimp only
-  simp only [List.partition_eq_filter_filter, List.mem_append]
-  have hm : r ∈ origins ++ freshKU ++ producerMoves registry D ctx memo :=
-    List.mem_append_right _ h
-  cases hd : memo.derivedTarget ctx r
-  · exact .inl (.inl (.inl (.inr (List.mem_filter.mpr ⟨hm, by simp [hd]⟩))))
-  · exact .inl (.inr (List.mem_filter.mpr ⟨hm, hd⟩))
 
 /-! ## A premise position no step supplies -/
 

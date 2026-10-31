@@ -1673,12 +1673,6 @@ def edgeTargets (ctx : Ctx Sig) (cls : List (Nat × Nat)) : List (Nat × Nat) :=
     | .edge _ _ t l => some (classRep cls t.val, l)
     | _ => none
 
-/-- A premise the search solves by position where its node has it at an open position, also in
-the later tiers: a protocol fact or an output. -/
-def positional : GFactPattern Sig → Bool
-  | .ProtoFact _ _ | .Out _ => true
-  | _ => false
-
 /-- **The open position of an occurrence**: a premise position of a node at `slot` whose premise
 is `F` and that no edge of the context ends at (in the class of `slot`). -/
 def openPosition? (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : Option Nat :=

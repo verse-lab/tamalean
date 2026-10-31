@@ -442,17 +442,6 @@ theorem _root_.Tamalean.Core.GActionPattern.eval_replaceP_of_scope {T : GTheory 
       (GTermPattern.constructorOnly_of_scope hp)
       (GTermPattern.constructorOnly_of_scope (Reduction.normalize_scope hpq hp)) hc θ) A
 
-theorem _root_.Tamalean.Core.GFactPattern.eval_replaceP_of_scope {T : GTheory Sig}
-    (hT : T.constructorStructural = true) {p q : Sig.GTermPattern}
-    (hpq : (Reduction.normalize p q).dataPasses ShapeTest.scope = true)
-    (hc : openEq T p q = true) (θ : Sig.TermValuation) (F : GFactPattern Sig)
-    (hF : F.passes ShapeTest.scope = true) : (F.replaceP p q).eval θ = F.eval θ := by
-  cases hp : p.passes ShapeTest.scope
-  · rw [GFactPattern.replaceP_of_passes hp F hF]
-  · exact GFactPattern.replaceP_eval (eval_eq_of_openEq hT
-      (GTermPattern.constructorOnly_of_scope hp)
-      (GTermPattern.constructorOnly_of_scope (Reduction.normalize_scope hpq hp)) hc θ) F
-
 /-- **A solution of a rewritten context that passes the shape tests of the scope solves the
 context**, over a structural carrier: the rewriting keeps the value of both sides of each of its
 equations (`GTermPattern.eval_replaceP_of_scope`). -/
@@ -516,10 +505,6 @@ theorem unifiedIn_replaceP {registry : GRuleRegistry Sig}
     exact hu θ (hU θ hθ)
 
 /-! ## The source table -/
-
-theorem rename_isFormula (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId)
-    (c : Constraint Sig) : (c.rename σ ρ).isFormula = c.isFormula := by
-  cases c <;> rfl
 
 theorem rename_isFormulaOrSort (σ : TermMetaId → Sig.GTermPattern)
     (ρ : TimeMetaId → TimeMetaId) (c : Constraint Sig) :
@@ -601,16 +586,6 @@ theorem renamed_goal_mem_expand (registry : GRuleRegistry Sig) [RegistryEvidence
   rw [hr] at hfound
   simp only [Constraint.foundIn] at hfound
   exact List.contains_iff_mem.mp hfound.2
-
-/-- **A goal's positive atom, renamed into a case, is the using context's**, where the entry
-applies there: it is in the context's expansion (`renamed_goal_mem_expand`), and an atom that is
-no ordering is so in the context. -/
-theorem renamed_goal_mem (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {e : SourceEntry Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig}
-    (hgoalAt : e.goalAt registry ctx u = true) {g : Constraint Sig} (hg : g ∈ e.goal)
-    {a' : FormulaAtom Sig} (hga : e.renameAt next u g = .formula (.atom true a'))
-    (hlt : ∀ i j, a' ≠ .tLt i j) : Constraint.formula (.atom true a') ∈ ctx :=
-  mem_of_mem_expand_atom hlt (renamed_goal_mem_expand registry hgoalAt hg hga)
 
 section CaseAt
 

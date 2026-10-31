@@ -130,30 +130,6 @@ def nonRedundantB (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (w : Lis
     (!D.kdUnique || pairwiseOrderedB (mergedPairB isKDFact) vs) &&
     (!D.kdBeforeKu || pairwiseOrderedB (deconstructionFirstPairB D.transparent) vs)
 
-/-- **The built-in criteria on single steps, decided on a witness** (the first two conjuncts of
-`nonRedundantB`): no `coerce` of an application of a transparent head, and, under fresh names,
-no `KD` of a term without a fresh name. -/
-def stepLocalB (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (w : List (StepD Sig)) :
-    Bool :=
-  let vs := views registry w
-  vs.all (noTransparentCoerceB D.transparent) && (!D.freshNames || vs.all kdHasFreshNameB)
-
-/-- **The built-in criteria between two steps, decided on a witness** (the last three conjuncts
-of `nonRedundantB`): no `KU` and no `KD` fact derived twice, and deconstruction before
-construction. -/
-def betweenStepsB (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (w : List (StepD Sig)) :
-    Bool :=
-  let vs := views registry w
-  (!D.kuUnique || pairwiseOrderedB (mergedPairB isKUFact) vs) &&
-    (!D.kdUnique || pairwiseOrderedB (mergedPairB isKDFact) vs) &&
-    (!D.kdBeforeKu || pairwiseOrderedB (deconstructionFirstPairB D.transparent) vs)
-
-/-- The built-in criteria on a witness are those on single steps and those between steps. -/
-theorem nonRedundantB_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
-    (w : List (StepD Sig)) :
-    nonRedundantB registry D w = (stepLocalB registry D w && betweenStepsB registry D w) := by
-  simp only [nonRedundantB, stepLocalB, betweenStepsB, Bool.and_assoc]
-
 /-- The first pair of steps, with their positions, that `rel` does not relate. -/
 def firstUnordered {α : Type} (rel : α → α → Bool) (l : List α) : Option (Nat × Nat) :=
   l.zipIdx.findSome? fun (a, i) =>

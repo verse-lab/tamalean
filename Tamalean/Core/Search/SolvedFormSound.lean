@@ -366,22 +366,6 @@ theorem resolveAct_eq_subst (defs : List (TermMetaId × Sig.GTermPattern)) (k : 
     resolveAct defs k A = A.subst fun m => resolveN defs k (.metaVar m) := by
   cases A <;> simp only [resolveAct, GActionPattern.subst, ← resolveN_eq_subst]
 
-/-- **A leaf that passes the solved check passes its condition on equations**, the first of its
-tests, with the certificate the leaf's path gives. -/
-theorem equationFailure_of_leafFailure {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
-    (h : leafFailure registry D lemmas l = .ok none) :
-    ∃ cert, certificate registry l = .ok cert ∧
-      equationFailure registry (View.of registry (readCtx l.ctx) (cert.withNodes l.ctx))
-        (readCtx l.ctx) = none := by
-  unfold leafFailure at h
-  cases hc : certificate registry l with
-  | error e => simp [hc, Except.map] at h
-  | ok cert =>
-      simp only [hc, Except.map, Except.ok.injEq] at h
-      simp only [firstFailure, firstOf_cons_eq_none] at h
-      exact ⟨cert, rfl, h.1⟩
-
 /-- **Every positive equation of a leaf that passes the condition on equations has its sides
 equated after the definitions** (`Search.equated`), as the condition tests them. -/
 theorem equated_of_equationFailure {registry : GRuleRegistry Sig} {v : View Sig} {ctx : Ctx Sig}

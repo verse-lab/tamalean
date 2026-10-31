@@ -602,21 +602,6 @@ theorem not_mem_sorted {m : TermMetaId} (hm : m ∈ goalVars registry D X) {p : 
     · cases hs
 
 omit L in
-/-- **A premise of a step the check reads at a class is a premise of a node there**, after the
-definitions. -/
-theorem premise_of_view {u : TimeMetaId} {N : Checker.Node Sig} {G : GFactPattern Sig}
-    (h : ((view registry X).premises N.rule ⟨u, N.rule, paramPatterns N.rule N.σ⟩).contains G
-      = true) :
-    ∃ l P, N.premise? l = some P ∧ (view registry X).resFact P = G := by
-  obtain ⟨P₀, hP₀, rfl⟩ := List.mem_map.mp (List.contains_iff_mem.mp h)
-  obtain ⟨l, hl, hlP⟩ := List.getElem_of_mem hP₀
-  refine ⟨l, P₀.subst N.σ, by
-    simp only [Checker.Node.premise?, List.getElem?_eq_getElem hl, hlP, Option.map_some], ?_⟩
-  congr 1
-  exact (GFactPattern.subst_congr P₀ fun m hm =>
-    inst_of_paramPatterns (Checker.Node.mem_params_of_premise (n := N) hP₀ m hm)).symm
-
-omit L in
 /-- **A conclusion of a step the check reads at a class is a conclusion of a node there**, after
 the definitions. -/
 theorem conclusion_of_view {u : TimeMetaId} {N : Checker.Node Sig} {G : GFactPattern Sig}

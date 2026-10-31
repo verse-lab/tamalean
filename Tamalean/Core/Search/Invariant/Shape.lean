@@ -153,18 +153,6 @@ theorem GTermCondition.passes_subst {θ : TermMetaId → Sig.GTermPattern} (hθ 
     (c.subst θ).passes P = true := by
   cases c <;> exact GTermPattern.passes_subst hθ _ hc
 
-theorem GFactPattern.passes_replaceP {src dst : Sig.GTermPattern}
-    (h : src.passes P = true → dst.passes P = true) (F : GFactPattern Sig)
-    (hF : F.passes P = true) : (F.replaceP src dst).passes P = true := by
-  cases F with
-  | ProtoFact s args =>
-      simp only [GFactPattern.replaceP, GFactPattern.passes_ProtoFact, Bool.and_eq_true,
-        List.all_eq_true, List.mem_map, List.length_map] at hF ⊢
-      refine ⟨hF.1, ?_⟩
-      rintro _ ⟨q, hq, rfl⟩
-      exact GTermPattern.passes_replaceP h q (hF.2 q hq)
-  | _ => exact GTermPattern.passes_replaceP h _ hF
-
 theorem GActionPattern.passes_replaceP {src dst : Sig.GTermPattern}
     (h : src.passes P = true → dst.passes P = true) (A : GActionPattern Sig)
     (hA : A.passes P = true) : (A.replaceP src dst).passes P = true := by
@@ -176,18 +164,6 @@ theorem GActionPattern.passes_replaceP {src dst : Sig.GTermPattern}
       rintro _ ⟨q, hq, rfl⟩
       exact GTermPattern.passes_replaceP h q (hA.2 q hq)
   | _ => exact GTermPattern.passes_replaceP h _ hA
-
-theorem GFactPattern.replaceP_of_passes {src dst : Sig.GTermPattern}
-    (hsrc : src.passes P = false) (F : GFactPattern Sig) (hF : F.passes P = true) :
-    F.replaceP src dst = F := by
-  cases F with
-  | ProtoFact s args =>
-      simp only [GFactPattern.passes_ProtoFact, Bool.and_eq_true, List.all_eq_true] at hF
-      simp only [GFactPattern.replaceP, GFactPattern.ProtoFact.injEq, true_and]
-      rw [List.map_congr_left fun q hq => GTermPattern.replaceP_of_passes hsrc q (hF.2 q hq),
-        List.map_id']
-  | _ =>
-      simp only [GFactPattern.replaceP, GTermPattern.replaceP_of_passes hsrc _ hF]
 
 theorem GActionPattern.replaceP_of_passes {src dst : Sig.GTermPattern}
     (hsrc : src.passes P = false) (A : GActionPattern Sig) (hA : A.passes P = true) :

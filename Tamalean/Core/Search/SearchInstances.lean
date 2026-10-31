@@ -201,8 +201,7 @@ proposes no instance but `⊥`'s, which binds nothing (`instanceOK_of_mem_ranked
 namespace SearchInstances
 
 open FormulaMoves (mem_of_mem_dedupFirstAux searchAccept searchAccept_fst)
-open AttackerMoves (mem_of_mem_dedupFirst mem_of_mem_kuDiscipline mem_of_partition
-  mem_of_mem_filterMap_searchAccept)
+open AttackerMoves (mem_of_mem_kuDiscipline mem_of_partition mem_of_mem_filterMap_searchAccept)
 open OpeningMoves (groupSolveMove?_eq_none variantEquationMoves_eq_nil evaluationMove?_eq_none)
 
 /-- Splits a hypothesis `h : (match … with …) = some r` down to its cases, and closes each:
@@ -426,47 +425,9 @@ theorem matchEqGuards_inv {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {mod
     ∀ r ∈ matchEqGuards T acs modE defs n xs is capped es σ ρ, I r.1 r.2 :=
   matchEqGuardsFrom_inv hstep _ es σ ρ hE hI
 
-/-- **The slots the matching of action guards binds**: slots it was given, or slots of the
-observations it matches; where it matches only observations of the context, those of the
-context. -/
-theorem findGuardMatch_slots {α : Type}
-    {obs : List (GActionPattern Sig × TimeMetaId × Option (Thunk (GActionPattern Sig)))}
-    {modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig)}
-    {same : Bindings Sig → Bindings Sig → Bool}
-    {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → Option α} {a : α}
-    {P : TimeMetaId → Prop} (hobs : ∀ o ∈ obs, P o.2.1) :
-    ∀ (gs : List (GActionPattern Sig × TimeMetaId)) (σ : Bindings Sig)
-      (ρ : List (TimeMetaId × TimeMetaId)), (∀ e ∈ ρ, P e.2) →
-      findGuardMatch obs modE same p gs σ ρ = some a →
-      ∃ σ' ρ', p σ' ρ' = some a ∧ ∀ e ∈ ρ', P e.2
-  | [], σ, ρ, hρ, h => ⟨σ, ρ, by simpa [findGuardMatch] using h, hρ⟩
-  | (G, i) :: gs, σ, ρ, hρ, h => by
-      simp only [findGuardMatch] at h
-      obtain ⟨⟨A, s, An⟩, hmem, h⟩ := List.exists_of_findSome?_eq_some h
-      dsimp only at h
-      -- what the next level is given
-      have hρ' : ∀ e ∈ (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ), P e.2 := by
-        intro e he
-        have hs : P s := hobs _ hmem
-        split at he
-        · exact hρ e he
-        · rcases List.mem_cons.mp he with rfl | he
-          · exact hs
-          · exact hρ e he
-      split at h
-      · cases h
-      · split at h
-        · rename_i b hb
-          cases h
-          obtain ⟨σ', -, hσ'⟩ := Option.bind_eq_some_iff.mp hb
-          exact findGuardMatch_slots hobs gs _ _ hρ' hσ'
-        · obtain ⟨An', -, h⟩ := Option.bind_eq_some_iff.mp h
-          obtain ⟨σ', -, h⟩ := List.exists_of_findSome?_eq_some h
-          exact findGuardMatch_slots hobs gs _ _ hρ' h
-
-/-- **The slots the matching of action guards binds, and the binders it binds**: as
-`findGuardMatch_slots`, and every binder of the bindings is one `K` admits, every binder the
-bindings had stays bound, and every guard's slot is bound. -/
+/-- **The slots the matching of action guards binds, and the binders it binds**: slots it was
+given, or slots of the observations it matches; every binder of the bindings is one `K` admits,
+every binder the bindings had stays bound, and every guard's slot is bound. -/
 theorem findGuardMatch_spec {α : Type}
     {obs : List (GActionPattern Sig × TimeMetaId × Option (Thunk (GActionPattern Sig)))}
     {modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig)}

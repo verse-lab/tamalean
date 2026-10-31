@@ -17,8 +17,7 @@ under the construction's valuation (`Constraint.holdsB`).
 * **A built trace, position by position** (`getElem?_instances`, `stepB_eq`): every step of a
   trace that replays is of a rule of the registry (`rules_of_replayFromD`), so the trace's rule
   instances are its steps.
-* **Evaluation reads a pattern after the definitions** (`eval_valuation`, `evalT_eq_of_resFact`,
-  `eval_eq_of_equated`): the valuation of a leaf is that of what its definitions resolve each
+* **Evaluation reads a pattern after the definitions** (`eval_valuation`, `eval_eq_of_equated`): the valuation of a leaf is that of what its definitions resolve each
   metavariable to, so two patterns the check finds equal after the definitions, or equal as open
   terms over a structural carrier without destructors, have one value.  And a sort condition the
   check finds met holds (`condB_of_sortMet`), on a carrier whose constructors are structural,
@@ -86,34 +85,6 @@ theorem lt_length_of_stepRuleAt? {w : List (StepD Sig)} {k : Nat}
   cases hw : w[k]? with
   | none => simp [hw] at h
   | some _ => exact (List.getElem?_eq_some_iff.mp hw).1
-
-/-- **A step of a witness that replays fires in the state of the replay before it.** -/
-theorem fires_of_replayFromD :
-    ∀ (w : List (StepD Sig)) (s : StateD Sig) (k : Nat) {r : GLawfulProtocolRule Sig}
-      {st : StepD Sig}, (replayFromD registry s w).isSome = true →
-      stepRuleAt? registry w k = some (r, st) →
-      ∃ S S', (statesFromD registry s w)[k]? = some S ∧
-        fireD registry.theory S r st.valuation = some S'
-  | [], _, _, _, _, _, h => by simp [stepRuleAt?] at h
-  | st₀ :: w, s, k, r, st, hrep, h => by
-      simp only [replayFromD] at hrep
-      split at hrep
-      · simp at hrep
-      · rename_i r₀ hr₀
-        split at hrep
-        · rename_i s' hf
-          cases k with
-          | zero =>
-              simp only [stepRuleAt?, List.getElem?_cons_zero, Option.bind_some, hr₀,
-                Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
-              obtain ⟨rfl, rfl⟩ := h
-              exact ⟨s, s', by simp [statesFromD], hf⟩
-          | succ k =>
-              have h' : stepRuleAt? registry w k = some (r, st) := by
-                simpa [stepRuleAt?] using h
-              obtain ⟨S, S', hS, hS'⟩ := fires_of_replayFromD w s' k hrep h'
-              exact ⟨S, S', by simp [statesFromD, hr₀, hf, hS], hS'⟩
-        · simp at hrep
 
 end Trace
 
@@ -218,18 +189,6 @@ theorem eval_eq_of_res {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Cert
     p.eval (valuation registry X) = q.eval (valuation registry X) := by
   rw [eval_valuation, eval_valuation, ← ctxDefs_readCtx]
   exact congrArg (·.eval (openNames registry X)) h
-
-/-- **Two facts the solved check finds equal after the definitions have one value** under the
-construction's valuation. -/
-theorem evalT_eq_of_resFact {registry : GRuleRegistry Sig} {X : Ctx Sig}
-    {cert : Certificate Sig} {F G : GFactPattern Sig}
-    (h : (View.of registry (readCtx X) cert).resFact F =
-      (View.of registry (readCtx X) cert).resFact G) :
-    F.evalT registry.theory (valuation registry X) =
-      G.evalT registry.theory (valuation registry X) := by
-  unfold GFactPattern.evalT
-  rw [fact_eval_valuation, fact_eval_valuation, ← ctxDefs_readCtx]
-  exact congrArg (fun F => registry.theory.normFact (F.eval (openNames registry X))) h
 
 /-- **Two patterns without destructors that the solved check equates** (`Search.equated`: one
 pattern after the definitions, or equal as open terms) have one value under the construction's
@@ -514,12 +473,6 @@ theorem inst_passes_of_node {t : TimeMetaId} {n : Checker.Node Sig}
     exact Node.σ_passes h _
   · rw [List.getElem?_eq_none (by simpa using hlt)]
     rfl
-
-/-- A context with a node is read through the records of its constraints. -/
-theorem readCtx_eq_flatMap {X : Ctx Sig} {t : TimeMetaId} {n : Checker.Node Sig}
-    (h : Constraint.node t n ∈ X) : readCtx X = X.flatMap Constraint.expandOne := by
-  have hany : X.any Constraint.isNode = true := List.any_eq_true.mpr ⟨_, h, rfl⟩
-  simp only [readCtx, Ctx.expand, hany, ite_true]
 
 end Instances
 
@@ -849,7 +802,7 @@ structure SolvedPre (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certifi
 
 /-- **A leaf the solved check accepts, with the trace read off its graph, whose steps are of rules
 of the registry** (`SolvedPre`, and every step of the trace is of a rule of the registry).  What
-the realization of its steps reads (`SolvedLaid.stepOf`, `SolvedLaid.premise`, …), which does not
+the realization of its steps reads (`SolvedLaid.stepOf`, `SolvedLaid.action`, …), which does not
 need the trace to replay. -/
 structure SolvedLaid (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
     Prop extends SolvedPre registry X cert where
@@ -1013,61 +966,6 @@ theorem stepOf {t : TimeMetaId} (ht : t ∈ X.flatMap Constraint.freeSlots)
   have hmr : R = m.rule := hR₀.trans (congrArg Node.rule hm)
   rw [hinst x hx, nodeStep_valuation hm (hmr ▸ hx)]
 
-omit h in
-/-- **A pattern of a rule's fact, read through an instance the check finds equal to `F` after the
-definitions**: under the construction's valuation, `F` is the rule's fact under the values of a
-step that agrees with the instance at the rule's parameters, up to the normalizer. -/
-theorem evalT_of_resFact {R : GLawfulProtocolRule Sig} {P F : GFactPattern Sig}
-    (hP : ∀ x ∈ P.metas, x ∈ R.rule.params) {a : Node Sig} {ρ : Sig.TermValuation}
-    (hagree : ∀ x ∈ R.rule.params, registry.theory.normTerm
-      ((a.inst x).eval (valuation registry X)) = registry.theory.normTerm (ρ x))
-    (hF : (leafView registry X cert).resFact (P.subst a.inst) =
-      (leafView registry X cert).resFact F) :
-    F.evalT registry.theory (valuation registry X) = P.evalT registry.theory ρ := by
-  rw [← evalT_eq_of_resFact hF]
-  have := GFactPattern.evalT_congr_normal registry.theory P (ρ₁ := fun x =>
-    (a.inst x).eval (valuation registry X)) (ρ₂ := ρ)
-    fun x hx => hagree x (hP x hx)
-  unfold GFactPattern.evalT at this ⊢
-  rw [GFactPattern.eval_subst]
-  exact this
-
-/-- **A premise the check reads at an instance of a slot's class is a premise of the step at its
-time point.** -/
-theorem premise {t : TimeMetaId} (ht : t ∈ X.flatMap Constraint.freeSlots)
-    {R : GLawfulProtocolRule Sig} {a : Node Sig}
-    (hst : (R, a) ∈ (leafView registry X cert).stepsAt t) {F : GFactPattern Sig}
-    (hF : ((leafView registry X cert).premises R a).contains
-      ((leafView registry X cert).resFact F) = true) :
-    ∃ st, stepRuleAt? registry (laidTrace registry X cert)
-        ((laidRealization registry X cert).iv t) = some (R, st) ∧
-      F.evalT registry.theory (valuation registry X) ∈
-        premisesOf registry.theory R st.valuation := by
-  obtain ⟨st, hst', hagree⟩ := h.stepOf ht hst
-  obtain ⟨P, hP, hPF⟩ := List.mem_map.mp (List.contains_iff_mem.mp hF)
-  refine ⟨st, hst', ?_⟩
-  rw [evalT_of_resFact (fun x hx => Checker.Node.mem_params_of_premise (n := ⟨R, []⟩) hP x hx)
-    hagree hPF]
-  exact List.mem_map.mpr ⟨P, hP, rfl⟩
-
-/-- **A conclusion the check reads at an instance of a slot's class is a conclusion of the step
-at its time point.** -/
-theorem conclusion {t : TimeMetaId} (ht : t ∈ X.flatMap Constraint.freeSlots)
-    {R : GLawfulProtocolRule Sig} {a : Node Sig}
-    (hst : (R, a) ∈ (leafView registry X cert).stepsAt t) {F : GFactPattern Sig}
-    (hF : ((leafView registry X cert).conclusions R a).contains
-      ((leafView registry X cert).resFact F) = true) :
-    ∃ st, stepRuleAt? registry (laidTrace registry X cert)
-        ((laidRealization registry X cert).iv t) = some (R, st) ∧
-      F.evalT registry.theory (valuation registry X) ∈
-        conclusionsOf registry.theory R st.valuation := by
-  obtain ⟨st, hst', hagree⟩ := h.stepOf ht hst
-  obtain ⟨P, hP, hPF⟩ := List.mem_map.mp (List.contains_iff_mem.mp hF)
-  refine ⟨st, hst', ?_⟩
-  rw [evalT_of_resFact
-    (fun x hx => Checker.Node.mem_params_of_conclusion (n := ⟨R, []⟩) hP x hx) hagree hPF]
-  exact List.mem_map.mpr ⟨P, hP, rfl⟩
-
 /-- **An action an instance of a slot's class logs, as the check reads it** (`logsAction`), is
 logged by the step at the slot's time point. -/
 theorem action {t : TimeMetaId} (ht : t ∈ X.flatMap Constraint.freeSlots)
@@ -1127,25 +1025,6 @@ theorem action {t : TimeMetaId} (ht : t ∈ X.flatMap Constraint.freeSlots)
     rw [hA']
     exact List.mem_map.mpr ⟨P, hP, rfl⟩
   · cases hPA
-
-omit h in
-/-- **A slot of a class with a node of the leaf has an instance the check reads.** -/
-theorem stepAt_isSome {t : TimeMetaId}
-    (hstep : ∃ t' n, Constraint.node t' n ∈ X ∧
-      classRep (slotClasses X) t'.val = classRep (slotClasses X) t.val) :
-    ((leafView registry X cert).stepAt t).isSome = true := by
-  obtain ⟨t', n, hn, hrep⟩ := hstep
-  have he := View.mem_steps_of_mem_nodes (registry := registry) (ctx := readCtx X)
-    (mem_withNodes_of_node (cert := cert) hn)
-  unfold View.stepAt
-  cases hf : (leafView registry X cert).steps.find?
-      (fun x => x.1 == (leafView registry X cert).rep t) with
-  | none =>
-      refine absurd (List.find?_eq_none.mp hf _ he) ?_
-      simp only [View.rep, View.of, beq_iff_eq, not_not]
-      rw [slotClasses_readCtx]
-      exact hrep
-  | some _ => rfl
 
 /-- **A node of the leaf is the step at its slot's time point**: its rule, with its instance's
 values at the rule's parameters, up to the normalizer. -/
