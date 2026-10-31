@@ -11,7 +11,7 @@ The running example, stated once — as a `tamarin_theory` block that reads like
 needs: the `Fun`/`Fact`/`Action` symbol enums, the `GProtocolSignature`, the destructor
 axioms, one `GProtocolRule`/`GLawfulProtocolRule` per rule, and the `GRuleRegistry`
 (`defaultAttackerRules … ++ protocol rules`), and the registry's source tables, computed from
-it.  Nothing here is trusted: every generated rule's `valid` field is discharged by `rfl`,
+it.  Nothing here is trusted but the translation itself: every generated rule's `valid` field is discharged by `rfl`,
 exactly as a hand-written rule's was, the tables carry their certificates, and the smoke tests of
 `Tamalean/Test/Frontend/MinimalPSKSmoke.lean` pin the generated signature down symbol by symbol.
 

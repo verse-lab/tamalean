@@ -121,8 +121,9 @@ A variable's *sort marker* is what generates the rule's side conditions: `~x` yi
 `.isFresh`, `$x` yields `.isConst`, a bare `x` yields neither.  Metavariable ids are
 assigned by first occurrence, scanning premises, then actions, then conclusions.
 
-Untrusted front-end: everything it emits is re-checked (`GProtocolRule.valid` by `rfl`)
-exactly as a hand-written protocol would be.  Generated names live in `namespace <Name>`,
+The front-end is trusted for what a model means: everything it emits is re-checked
+(`GProtocolRule.valid` by `rfl`) exactly as a hand-written protocol would be, which says that a
+rule is well formed, not that it is the theory's.  Generated names live in `namespace <Name>`,
 and the Lean constructors are named *exactly* as the theory names them (`Fact.St_R_1`,
 `Action.Running`) — the one spelling the tactics, `visualize` and the panel all print.
 When an equational builtin is present, its certified rewrite theory is the base of the

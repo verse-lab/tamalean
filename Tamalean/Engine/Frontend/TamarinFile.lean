@@ -28,8 +28,8 @@ a stuck term cannot change (`TraceFormula.stuckInvariantB`).  Of its conditions,
 below leave two open: the lemma must not mention `KU`, and an action must guard each of its
 time points.  A lemma against the full attacker mentions the attacker through `K` only; one on
 `KU` is read and stated as any other, and the tactics refuse it, with the ways to state it by
-hand against the registry's attacker (over its non-redundant traces, which is Tamarin's reading
-of it, or over every trace).  An exists-trace lemma, and the negation of a lemma, are proved by
+hand against the registry's attacker (over its non-redundant traces, Tamalean's counterpart of
+Tamarin's reading of it, or over every trace).  An exists-trace lemma, and the negation of a lemma, are proved by
 a trace of the registry's attacker, which is one of the full attacker's, whatever they mention.
 
 `φ'` is the formula as a `TraceFormula`, built exactly as `tamarinProperty` builds it: the
