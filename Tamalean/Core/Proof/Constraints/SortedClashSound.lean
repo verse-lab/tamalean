@@ -6,8 +6,9 @@ public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 /-!
 # Terms that cannot have the required shape: the proofs
 
-The soundness of the closer for a term that cannot have the shape the context requires.  The code
-they are about is in `SortedClash.lean`.
+The soundness of the closer for a term that cannot have the shape the context requires, and of
+the test for a sort condition no term meets (`sortConflict_sound`).  The code they are about is in
+`SortedClash.lean`.
 -/
 
 @[expose] public section
@@ -245,5 +246,57 @@ theorem sortedClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Si
     rcases hclash with h | h
     · exact headClash_sound registry.theory hat h (by rw [ha, hb]; exact heq)
     · exact headClash_sound registry.theory hat h (by rw [ha, hb]; exact heq.symm)
+
+
+/-! ## A sort condition no term meets -/
+
+/-- **Soundness of `sortConflict`.**  No term is both a fresh and a public name, and a closed
+term has one value, whose normal form is the name it is. -/
+theorem sortConflict_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (ctx : Ctx Sig) (hchk : sortConflict registry ctx = true)
+    (hreal : CtxRealized registry dt ctx) : False := by
+  obtain ⟨tv, iv, π, -, henv⟩ := hreal
+  have hres := resolveN_sound registry.theory tv (ctxDefs_sound registry henv)
+    ((ctxDefs registry.theory ctx).length + 1)
+  simp only [sortConflict, Bool.or_eq_true, Bool.and_eq_true, List.any_eq_true] at hchk
+  rcases hchk with ⟨-, c, hc, hcc⟩ | ⟨c, hc, hcc⟩
+  · -- one term sorted fresh and public
+    split at hcc
+    · rename_i p
+      simp only [List.contains_iff_mem, List.mem_filterMap] at hcc
+      obtain ⟨c', hc', hc'p⟩ := hcc
+      split at hc'p
+      · rename_i p'
+        have hf : (registry.theory.normTerm (p'.eval tv)).IsFresh := henv _ hc'
+        have hk : (registry.theory.normTerm (p.eval tv)).IsConst := henv _ hc
+        rw [← hres p', Option.some.inj hc'p, hres p] at hf
+        exact hf.not_const hk
+      · simp at hc'p
+    · simp at hcc
+  · -- a closed term sorted as the other kind of name than its normal form
+    split at hcc
+    · rename_i cond
+      obtain ⟨hclosed, hm⟩ := Bool.and_eq_true _ _ ▸ hcc
+      have hcond : cond.evalT registry.theory tv := henv _ hc
+      have hq : (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+          (condPattern cond)).eval tv
+          = (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+            (condPattern cond)).eval fun _ => .const "" :=
+        GTermPattern.eval_congr _ fun id hid => by
+          simp only [List.isEmpty_iff] at hclosed
+          simp [hclosed] at hid
+      split at hm
+      · rename_i p s heq
+        simp only [GTermCondition.evalT] at hcond
+        simp only [condPattern] at hq heq
+        rw [← hres p, hq, heq] at hcond
+        exact hcond
+      · rename_i p n heq
+        simp only [GTermCondition.evalT] at hcond
+        simp only [condPattern] at hq heq
+        rw [← hres p, hq, heq] at hcond
+        exact hcond
+      · simp at hm
+    · simp at hcc
 
 end Tamalean.Core.Refutation.Checker
