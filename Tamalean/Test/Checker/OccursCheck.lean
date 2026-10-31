@@ -1,11 +1,13 @@
 module
 
 public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Core.Proof.Constraints.OccursCheckSound
 public import Tamalean.Core.Proof.Leaves.Lemmas
 public import Tamalean.Engine.Tactics.LeafAutomation
 public import Tamalean.Examples.Minimal.Pattern
 public import Tamalean.Test.Checker.OpenEquality
 meta import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+meta import Tamalean.Core.Proof.Constraints.OccursCheckSound
 meta import Tamalean.Core.Proof.Leaves.Lemmas
 meta import Tamalean.Engine.Tactics.LeafAutomation
 meta import Tamalean.Examples.Minimal.Pattern
@@ -154,5 +156,11 @@ tree, and a term is larger than its arguments (`Leaf.size_arg2_1`, `grind_leaf`)
 open Tamalean.Examples.Minimal.MinimalPSK in
 example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt occursCtx → False := by
   grind_leaf
+
+open Tamalean.Examples.Minimal.MinimalPSK in
+/-- …and so it is by the closer's soundness, the kernel evaluating the test
+(`occursClash_sound`). -/
+example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt occursCtx → False :=
+  occursClash_sound registry occursCtx (by decide)
 
 end Tamalean.Test.Checker.OccursCheck

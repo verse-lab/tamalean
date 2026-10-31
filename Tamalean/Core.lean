@@ -9,6 +9,7 @@ public import Tamalean.Core.Theory.Canon
 public import Tamalean.Core.Proof.Matching.CertCheckSound
 public import Tamalean.Core.Theory.ClashSound
 public import Tamalean.Core.Proof.Constraints.ClashCloserSound
+public import Tamalean.Core.Proof.Constraints.OccursCheckSound
 public import Tamalean.Core.Theory.ClashGatedSound
 public import Tamalean.Core.Proof.Constraints.ConstraintSound
 public import Tamalean.Core.Proof.Constraints.ExpandSound

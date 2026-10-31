@@ -31,7 +31,7 @@ the definitions are read from (`ctxEqPairs`: split along argument-wise heads), s
 
 The closer is the search's judgement that a leaf is closed: the kernel does not evaluate it, and
 a leaf it closes is closed in Lean's context, where the sizes of terms refute such an equation
-(`Leaves/Lemmas.lean`).
+(`Leaves/Lemmas.lean`).  Its soundness is proved in `OccursCheckSound.lean`.
 -/
 
 @[expose] public section
