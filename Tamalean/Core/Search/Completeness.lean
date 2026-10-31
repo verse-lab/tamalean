@@ -67,10 +67,11 @@ from them, and a fourth, of what `certify` gets, from the third:
   (`OutOfFuel`: it has a move there, which costs fuel) or gives an attack (`AttackAt`).
 * **`certify` is never stuck** (`certifyData_never_stuck`).  With any fuel, what the search answers
   `certify` (`certifyData`) is the plan it found, converted with a hinted leaf for every case
-  (`leafPlanData`); or a trace on which the Boolean the kernel evaluates before an attack is
-  reported is true (`Wanted.accepts`); or a failure only where every leaf it failed with ran out
-  of fuel.  What `certifyData` takes of the search is proved (`CertifyData.lean`), with no gap
-  more.
+  (`leafPlanData`), which the kernel's plan checker accepts with the leaves the plan hands to
+  Lean's context as its obligations (`checkLeafPlan_leafPlanOf`); or a trace on which the Boolean
+  the kernel evaluates before an attack is reported is true (`Wanted.accepts`); or a failure only
+  where every leaf it failed with ran out of fuel.  What `certifyData` takes of the search is
+  proved (`CertifyData.lean`), with no gap more.
 * **`certify` is never stuck on a lemma** (`certify_never_stuck`).  The four statements above start
   from any seed `ctx₀`.  `certify` searches from the seed of the lemma `φ` it is given
   (`Seed.certifySeed`: `Seed.seedOf φ`, with the reused lemmas seeded into it), which a trace of
@@ -277,11 +278,12 @@ failure has one (`synthPlanE_leaves`); and that with more fuel it gives the same
 ran out of fuel (`synthPlanE_more_fuel`): the same plan, or the same failure at leaves without a
 move.
 
-**Outside the statements.**  They stop where the tactic takes `certifyData`'s answer: that the
-kernel accepts the plan, its leaves closed in Lean's context by `omega` and `grind` or by their
-fallback closers (`LeafHints`), is assumed of `certify`, not stated, and so are the resources the
-search and the kernel take.  `certifyData` picks a trace by the Boolean the kernel evaluates
-(`SearchGoals.leafTrace`, `Wanted.accepts`), so nothing is assumed of that choice.
+**Outside the statements.**  They stop at the obligations of the plan the checker accepts: that
+`omega` and `grind` close the leaves the plan hands to Lean's context, or their fallback closers
+accept them (`LeafHints`), is assumed of `certify`, not stated, and so are the tactic's rebuilding
+of the data as the terms the kernel checks and the resources the search and the kernel take.
+`certifyData` picks a trace by the Boolean the kernel evaluates (`SearchGoals.leafTrace`,
+`Wanted.accepts`), so nothing is assumed of that choice.
 
 **Other classes.**  The statements are for the scope above.  Beyond it, the gaps change:
 * *a ground equation* (`signing`, `revealing-signing`): the carrier is not structural, and its
@@ -5061,7 +5063,10 @@ answers `certify` when asked for an attack on the lemma `φ` (`certifyData`, wit
 negation wanted, that the built-in criteria keep where `builtinCriteria`) is
 
 * a plan, `leafPlanData`'s of the plan the search found, with an explicit leaf for every case and
-  every leaf hinted, which the tactic hands the kernel's plan checker;
+  every leaf hinted, which the tactic hands the kernel's plan checker; the data encode the plan
+  `leafPlanOf` converts and the leaves it hands to Lean's context, and the plan checker accepts
+  that plan with exactly those leaves, in their order, as its obligations
+  (`checkLeafPlan_leafPlanOf`): the goals the tactic closes in Lean's context;
 * or a trace, encoded, on which the Boolean the kernel evaluates before the tactic reports it is
   true (`Wanted.accepts`: the witness check against `φ`'s negation, and the built-in criteria
   where `builtinCriteria`), so that the lemma is false: over every trace
@@ -5075,13 +5080,15 @@ negation wanted, that the built-in criteria keep where `builtinCriteria`) is
 
 Proved from the search's statement (`synthPlanE_never_stuck`), and from what
 `certifyData` is proved to take of the search: its plan, converted and encoded
-(`synthPlanE_leafPlanData`), and the trace of a leaf that gives an attack (`certifyData_trace`).
+(`synthPlanE_leafPlanData`) into a plan the checker accepts (`leafPlanData_accepted`), and the
+trace of a leaf that gives an attack (`certifyData_trace`).
 
-**Nothing is assumed of `grind` here**: `certifyData` only produces data.  That the kernel accepts
-the plan, its leaves closed in Lean's context by `omega` and `grind` (or by their fallback
-closers), is the tactic's (`closeWithLeafPlan`), outside the statement: the claim that `certify`
-proves the lemma, reports a kernel-checked attack, or runs out of fuel rests on it, and on the
-resources the search and the kernel take (`LIMITATIONS.md` §6.1). -/
+**Nothing is assumed of `grind` here**: the statement stops at the obligations.  That `omega` and
+`grind` close every leaf the plan hands to Lean's context (or their fallback closers accept it) is
+the tactic's (`closeWithLeafPlan`), outside the statement, and so is the rebuilding of the data as
+the terms the kernel checks: the claim that `certify` proves the lemma, reports a kernel-checked
+attack, or runs out of fuel rests on them, and on the resources the search and the kernel take
+(`LIMITATIONS.md` §6.1). -/
 theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
@@ -5092,10 +5099,14 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
     (fuel : Nat)
     (seeded : List (ReusableLemma registry)) (raise : String) (builtinCriteria : Bool)
     (noun : String) (probablyFalse : List String) :
-    (∃ p d, synthPlanE registry D fuel ctx₀ = .ok p ∧
+    (∃ p d lp acc, synthPlanE registry D fuel ctx₀ = .ok p ∧
         leafPlanData registry D ctx₀ p = .ok d ∧
         certifyData registry D seeded fuel ctx₀ raise (some ⟨φ.neg, builtinCriteria, noun⟩)
-          probablyFalse = .plan d) ∨
+          probablyFalse = .plan d ∧
+        leafPlanOf registry D false {} (Supply.ofCtx ctx₀) ctx₀ p = some (lp, acc) ∧
+        encodeLeafPlan registry lp = some d.plan ∧
+        (acc.leanLeaves.map Prod.fst).mapM (encodeCtx registry) = some d.leaves ∧
+        checkLeafPlan registry D ctx₀ lp = some (acc.leanLeaves.map Prod.fst)) ∨
       (∃ w d text, encodeWitness w = some d ∧
         Wanted.accepts registry D ⟨φ.neg, builtinCriteria, noun⟩ w = true ∧
         certifyData registry D seeded fuel ctx₀ raise (some ⟨φ.neg, builtinCriteria, noun⟩)
@@ -5108,7 +5119,8 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
       (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse with
   | plan d =>
       obtain ⟨p, hp, hd⟩ := certifyData_plan hc
-      exact .inl ⟨p, d, hp, hd, rfl⟩
+      obtain ⟨lp, acc, hlp, henc, hleaves, hchk⟩ := leafPlanData_accepted hd
+      exact .inl ⟨p, d, lp, acc, hp, hd, rfl, hlp, henc, hleaves, hchk⟩
   | trace d text =>
       obtain ⟨w, hw, ha⟩ := certifyData_trace_accepts hc
       exact .inr (.inl ⟨w, d, text, hw, ha, rfl⟩)
@@ -5274,7 +5286,10 @@ certificates `certify` takes; trivially where none is reused), and with any fuel
 from the seed of `φ` (`Seed.certifySeed`, which `certify` searches from) answers `certify`
 (`certifyData`) is
 
-* a plan, which the tactic hands the kernel's plan checker, and which proves `φ`;
+* a plan, which the tactic hands the kernel's plan checker, and which the checker accepts with the
+  leaves the plan hands to Lean's context as its obligations; once the tactic proves those in
+  Lean's context, `checkLeafPlan_sound` and the meaning of the seed (`Seed.seedOf_spec`) give
+  `φ`;
 * or a trace on which the Boolean the kernel evaluates before the tactic reports an attack is true
   (`Wanted.accepts`: the witness check against `φ`'s negation, and the built-in criteria where
   `builtinCriteria`), so that `φ` is false;
@@ -5291,10 +5306,16 @@ theorem certify_never_stuck {registry : GRuleRegistry Sig}
     (S : LemmaScope registry D φ lemmas heads fresh order) (hL : ∀ L ∈ lemmas, L.Holds)
     (fuel : Nat) (raise : String) (builtinCriteria : Bool) (noun : String)
     (probablyFalse : List String) :
-    (∃ p d, synthPlanE registry D fuel (Seed.certifySeed φ lemmas) = .ok p ∧
+    (∃ p d lp acc, synthPlanE registry D fuel (Seed.certifySeed φ lemmas) = .ok p ∧
         leafPlanData registry D (Seed.certifySeed φ lemmas) p = .ok d ∧
         certifyData registry D lemmas fuel (Seed.certifySeed φ lemmas) raise
-          (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .plan d) ∨
+          (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .plan d ∧
+        leafPlanOf registry D false {} (Supply.ofCtx (Seed.certifySeed φ lemmas))
+          (Seed.certifySeed φ lemmas) p = some (lp, acc) ∧
+        encodeLeafPlan registry lp = some d.plan ∧
+        (acc.leanLeaves.map Prod.fst).mapM (encodeCtx registry) = some d.leaves ∧
+        checkLeafPlan registry D (Seed.certifySeed φ lemmas) lp =
+          some (acc.leanLeaves.map Prod.fst)) ∨
       (∃ w d text, encodeWitness w = some d ∧
         Wanted.accepts registry D ⟨φ.neg, builtinCriteria, noun⟩ w = true ∧
         certifyData registry D lemmas fuel (Seed.certifySeed φ lemmas) raise
