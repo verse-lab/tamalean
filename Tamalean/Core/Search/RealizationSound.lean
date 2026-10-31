@@ -606,7 +606,7 @@ theorem mem_classReps_of_classOrderings_readCtx {X : Ctx Sig} {x y : Nat}
     obtain ⟨rfl, rfl⟩ := hcxy
     have hs : ∀ u ∈ [s, t], classRep (slotClasses (readCtx X)) u.val ∈
         classReps X (slotClasses (readCtx X)) :=
-      fun u hu => List.mem_mergeSort.mpr (List.mem_eraseDups.mpr (List.mem_map.mpr
+      fun u hu => mem_sortLE.mpr (List.mem_eraseDups.mpr (List.mem_map.mpr
         ⟨u, freeSlot_mem_of_mem_readCtx hc (by simpa [Constraint.freeSlots,
           NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas] using hu), rfl⟩))
     exact ⟨hs _ (by simp), hs _ (by simp)⟩
