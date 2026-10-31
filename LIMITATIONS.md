@@ -1682,7 +1682,8 @@ leaf that only one of two tests of a theory closes: the irreducibility test
 beyond the comparison of heads (`irreducibleClash`) and a group term no term it
 is equated with or sorted as meets (`groupConflict`). These have no reflected
 closer yet, and fire only over a theory with a table of variants or a group
-(Diffie–Hellman, xor), outside the completeness statements' scope (§6.1). So do `certify_all_traces`, `certify_leaf`, `check`, `rclose`, the
+(Diffie–Hellman, xor), outside the completeness statements' scope, where no plan
+of `certify` has a leaf in Lean's context (§6.1, `synthPlanE_leanLeaves_nil`). So do `certify_all_traces`, `certify_leaf`, `check`, `rclose`, the
 combinators that close a leaf by a plan of the search (`chase`, `close_suffix`,
 `saturate`, `refute`) and the source-table command; the step tactics (`rstep`,
 `chase`, `origin`, `collide`) close every case of their reduction the search's
@@ -2393,9 +2394,9 @@ Limitations:
   invariant proofs (`dh.spthy`'s `types`, LAK06's `noninjectiveagreementTAG`) are
   proved by hand;
 - the completeness statements of §6.1 hold for their scope only (a structural
-  carrier, Tamarin's intruder, the built-in criteria, a guarded lemma), and stop
-  at the obligations of the plan the kernel checks, which they do not yet state
-  to be none;
+  carrier, Tamarin's intruder, the built-in criteria, a guarded lemma); there the
+  plan the kernel checks has no obligation, so they state that `certify` proves
+  the lemma (`certify_proves`), but not that its search ends;
 - plans refer to exact syntactic formulas and patterns, so changes in reflection
   order, binder numbering, or normalization can require plan updates;
 - source branch ordering follows registry/source-list ordering and therefore
@@ -2467,7 +2468,15 @@ hands to Lean's context, in their order, which the data encode as the goals
 the tactic closes there (`checkLeafPlan_leafPlanOf`, `leafPlanData_accepted`):
 the conversion walks the plan as the checker does, and a leaf it hints to a
 reflected closer is one that closer accepts on the constraints at the positions
-the hint names (`leafHint_closer_check`); every open leaf is tried for a trace
+the hint names (`leafHint_closer_check`); the conversion hands a leaf to Lean's
+context only where the oracle hints it there (`leafPlanOf_leanLeaves`), where
+only the irreducibility test beyond heads or the group conflict closes it, and
+neither fires at a context the checker reaches from a seed of the scope, which
+has no normal-form condition (`Invariant.noNormalForm`: the carrier has no table
+of variants), over a carrier without a group (`leafHint_ne_lean`), so that the
+plan hands none there and the checker accepts it with no obligation
+(`synthPlanE_leanLeaves_nil`; the statement says so: `d.leaves = []` and
+`checkLeafPlan … = some []`); every open leaf is tried for a trace
 (`mem_leavesByPriority`), a trace is taken exactly when the kernel's
 Boolean is true on it (`leafTrace_eq_ok`), and a trace always encodes
 (`encodeWitness_isSome`), so that a leaf that gives an attack makes
@@ -2487,8 +2496,16 @@ of the scope as checks the kernel decides on the lemma (`LemmaScope`). The seede
 lemmas, which the solved check exempts, hold on the built trace where the
 reused lemmas hold on every valid trace (`LemmasHold`, `LemmasHold.of_reused`:
 the certificates `certify` takes; trivially where none is reused), a
-precondition of the statements, not a gap. No gap is left for the scope: the
-statements take no hypothesis on the moves, the construction or the trace read
+precondition of the statements, not a gap. With the soundness theorem of the
+plan checker (`checkLeafPlan_sound_graph`), the plan disjunct is the lemma
+itself: where the data the search runs with are those of criteria `R` with a
+source table and graph sources whose certificates the checker's soundness
+theorem takes, as `certify` runs, `certify_proves` states that `certify`
+proves the lemma over the traces `R` keeps, reports an attack the kernel's
+check accepts, or runs out of fuel, with nothing proved in Lean's context
+(`certifyData_plan_refutes` for the seed); MinimalPSK's nonce secrecy is an
+instance (`Tamalean/Test/Search/Completeness.lean`). No gap is left for the
+scope: the statements take no hypothesis on the moves, the construction or the trace read
 off a leaf (below). A gap found later would be a hypothesis of the statements, a
 field marked `TODO (completeness gap)` with the smallest model where it fails
 and what would discharge it, listed here; `Tamalean/Test/Search/Completeness.lean`
@@ -3043,20 +3060,19 @@ criteria.
 The never-stuck statement takes no hypothesis on the moves either, nor does the
 statement on what `certify` gets.
 
-Outside the statements, and assumed of `certify`: that `omega` and `grind`
-close every leaf the plan hands to Lean's context (those leaves are the
-obligations of the plan the checker accepts), and the resources the search and
-the kernel take. Nothing is assumed of `grind` in the statements, which stop at
-those obligations. The search's oracle hands Lean's context only a leaf that the
-irreducibility test beyond the comparison of heads or the group conflict closes,
-the two tests without a reflected closer, neither of which fires in a context
-of the scope; every other leaf goes to the reflected closer of its test, which
-the kernel evaluates. That the converted plan of a lemma of the scope has no
-obligation is not stated yet. The tactic's rebuilding of
-the data as literal terms is not verified either: a wrong term is one the
-kernel refuses, never a theorem. The statements read the registry's evidence
-as the checks themselves (`RegistryEvidence.ofChecks`), as the search does;
-the kernel checks the plan with the model's record (`RegistryEvidence.decided`),
+Nothing is assumed of `omega` or `grind`. The search's oracle hands Lean's
+context only a leaf that the irreducibility test beyond the comparison of heads
+or the group conflict closes, the two tests without a reflected closer, neither
+of which fires in a context of the scope (`leafHint_ne_lean`); every other leaf
+goes to the reflected closer of its test, which the kernel evaluates. So the
+converted plan of a lemma of the scope hands no leaf to Lean's context, and the
+checker accepts it with no obligation (`synthPlanE_leanLeaves_nil`,
+`certify_never_stuck`), which proves the lemma (`certify_proves`). Outside the
+statements, and assumed of `certify`: the resources the search and the kernel
+take, and the tactic's rebuilding of the data as literal terms, which is not
+verified: a wrong term is one the kernel refuses, never a theorem. The
+statements read the registry's evidence as the checks themselves
+(`RegistryEvidence.ofChecks`), as the search does; the kernel checks the plan with the model's record (`RegistryEvidence.decided`),
 which the frontend fills with the values the kernel computes for the checks.
 A record that holds the checks' values is the checks' own record
 (`RegistryEvidence.eq_ofChecks`). A check the kernel cannot evaluate is

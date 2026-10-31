@@ -31,7 +31,8 @@ The two tests of a theory with a table of variants or a group, the test on irred
 applications beyond the comparison of heads (`irreducibleClash`) and a group term no term it is
 equated with or sorted as meets (`groupConflict`), have no reflected closer yet: a leaf only they
 close is closed in Lean's context, by `omega` and `grind` with the theory's lemma set
-(Diffie–Hellman, xor).  Neither fires in the completeness statements' scope.
+(Diffie–Hellman, xor).  Neither fires in the completeness statements' scope (`leafHint_ne_lean`),
+so the plan `certify` gets there hands no leaf to Lean's context (`synthPlanE_leanLeaves_nil`).
 -/
 
 @[expose] public section
