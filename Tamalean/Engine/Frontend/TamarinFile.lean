@@ -1,7 +1,9 @@
 module
 
 public import Tamalean.Engine.Frontend.TamarinFrontend
+public import Tamalean.Engine.Search.Guarded
 public meta import Tamalean.Engine.Frontend.TamarinFrontend
+public meta import Tamalean.Engine.Search.Guarded
 
 /-!
 # Reading a Tamarin `.spthy` file: `tamarin_theory_file`
@@ -17,6 +19,13 @@ and in addition one Lean statement per lemma, in `namespace NAME.Lemmas`:
   `tamarinProperty` produces, so a proof reads `theorem l : NAME.Lemmas.l := by certify`;
 * an exists-trace lemma `lemma l: exists-trace "φ"` becomes
   `ModuloTheory.Sat registry.withDestructorConstructions φ'`.
+
+In a theory with restrictions, the lemmas are stated over the traces they admit, as in Tamarin:
+`ModuloTheory.HoldsUnder registry.withDestructorConstructions restrictions φ'` and
+`ModuloTheory.SatUnder …` (`Tamalean/Core/NonRedundant/Restrictions.lean`), where
+`NAME.restrictions` lists the restrictions, each a definition `NAME.Restrictions.r`.  Every
+restriction applies to every lemma, wherever it is in the file.  The tactics prove such a lemma as
+the lemma of one formula, the restrictions' conjunction implying `φ'` (or conjoined with it).
 
 Both are **against the full attacker**, which applies every function symbol, destructors
 included, as Tamarin's attacker does (`registry.withDestructorConstructions`: the registry's
@@ -48,7 +57,10 @@ symbol (`f(<t⃗>, u)`, or `f(t, u)` for one element, with `u` a term without in
 `senc{m}k ^ x` is `senc(m, k) ^ x`), the rule arrows `-->` and `--[ … ]->`, `let … in`
 blocks, and `XOR` or `⊕` for xor.  The accepted items are `builtins:`,
 `functions:`, `equations:`, `rule` (also `rule (modulo E)`/`(modulo AC)`, as `tamarin-prover`
-saves it) and `lemma`, and `section{* … *}` / `text{* … *}` blocks, which are documentation.
+saves it), `lemma`, `restriction` and `axiom` (Tamarin's retired spelling of `restriction`, with an
+info message, as Tamarin warns), and `section{* … *}` / `text{* … *}` blocks, which are
+documentation.  An embedded restriction `_restrict(φ)` among a rule's actions is desugared as
+Tamarin desugars it (see "Embedded restrictions" below).
 Tamarin's preprocessor is read as Tamarin reads it, between items and after a lemma's proof
 script: `#ifdef` (with `not`, `&`, `|` and parentheses over flags), `#else`, `#endif` and
 `#define`, with the flags of no `-D` option (see "The preprocessor" below).
@@ -72,12 +84,15 @@ it), and an error if no rule has it.  The built-in action `GAction.Fresh` that t
 Several of the lemma checks of Tamarin's wellformedness check are errors here: a variable no
 quantifier binds, a quantifier over fresh (`~x`) or public (`$x`) names, an action no rule has,
 and a reducible function symbol in a term (the head of an equation: a destructor such as
-`sdec` or `fst`, or a ground equation's head such as `verify`).
+`sdec` or `fst`, or a ground equation's head such as `verify`).  A restriction gets the same
+checks, but for an action no rule has, which no trace has: its atoms are read as `F`, with an
+info message (Tamarin accepts it, with at most a warning).  An unguarded restriction is an error:
+Tamarin aborts on it when it proves.
 
 ## What is not read
 
-A construct the core cannot represent is an error naming it, never skipped: restrictions
-(`restriction`, `axiom`), `last(#i)`, predicates (`predicates:` and predicate atoms), the
+A construct the core cannot represent is an error naming it, never skipped: the diff-mode
+restriction attributes `[left]`, `[right]`, `[both]`, `last(#i)`, predicates (`predicates:` and predicate atoms), the
 subterm relation (`<<`, `⊏`), macros, the nat sort (`%x`, `natural-numbers`), fresh constants
 (`~'n'`), private and destructor function attributes, the builtins the frontend lacks,
 `heuristic:`, `tactic:`, `options:`, `export`, processes (`process:`, top-level `let`),
@@ -453,52 +468,6 @@ def pRuleAttrs : P Unit := do
     if isSym (← peek) "," then discard advance else break
   discard (expectSym "]")
 
-/-- `rule NAME[attrs]: let … in [prems] --[acts]-> [concls]` (or `-->`), after `rule`, as the
-`ruleActStx`/`ruleNoActStx` node of the `tamarin_theory` grammar. -/
-def pRule (kw : Token) : P Syntax := do
-  -- `rule (modulo E) NAME:` and `(modulo AC)`, as `tamarin-prover` prints and saves rules
-  if isSym (← peek) "(" then
-    discard advance
-    discard (expectKw "modulo")
-    let m ← expectIdent "`E` or `AC`"
-    unless m.val == "E" || m.val == "AC" do failAt m s!"expected `E` or `AC`, found `{m.val}`"
-    discard (expectSym ")")
-  let name ← expectIdent "a rule name"
-  if isSym (← peek) "[" then pRuleAttrs
-  let colon ← expectSym ":"
-  let letNode ← if isKw (← peek) "let" then do
-      let l ← advance
-      let mut binds := #[]
-      while !isKw (← peek) "in" do
-        let x ← expectIdent "a `let` binding `x = t`, or `in`"
-        let eq ← expectSym "="
-        binds := binds.push (mkNode ``letBind #[identOf x, atomOf eq, ← pTerm])
-      let inTok ← advance
-      if binds.isEmpty then failAt inTok "a `let` block needs at least one binding"
-      pure (mkNullNode #[atomOf l, mkNullNode binds, atomOf inTok])
-    else pure mkNullNode
-  let lb ← expectSym "["
-  let prems ← pFacts false "]"
-  let rb ← expectSym "]"
-  let arrow ← peek
-  if isSym arrow "-->" then
-    discard advance
-    let lb2 ← expectSym "["
-    let concls ← pFacts false "]"
-    let rb2 ← expectSym "]"
-    return mkNode ``ruleNoActStx #[atomOf kw, identOf name, atomOf colon, letNode, atomOf lb,
-      commaSep prems, atomOf rb "] -->", atomOf lb2, commaSep concls, atomOf rb2]
-  unless isSym arrow "--[" do failAt arrow s!"expected `-->` or `--[`, found {describe arrow}"
-  discard advance
-  let acts ← pFacts true "]->"
-  let close ← expectSym "]->"
-  let lb2 ← expectSym "["
-  let concls ← pFacts false "]"
-  let rb2 ← expectSym "]"
-  return mkNode ``ruleActStx #[atomOf kw, identOf name, atomOf colon, letNode, atomOf lb,
-    commaSep prems, atomOf rb "] --[", commaSep acts, atomOf close, atomOf lb2,
-    commaSep concls, atomOf rb2]
-
 /-! ### Lemma formulas -/
 
 /-- A timepoint variable occurrence: its name and offset. -/
@@ -669,6 +638,251 @@ partial def fAtom : P Fml := do
 
 end
 
+/-! ### Embedded restrictions
+
+A rule's action `_restrict(φ)` is sugar, which Tamarin removes as it reads the rule
+(`liftedAddProtoRule` in `Theory/Text/Parser.hs`, `fromRuleRestriction` and `rewrite` in
+`Theory/Model/Restriction.hs`), and the reader removes it the same way.  The `k`-th
+`_restrict(φ)` of rule `R` becomes the action `Restr_R_k(t⃗)`, appended to the rule's actions,
+and the restriction
+
+    restriction Restr_R_k: "All x #NOW x.1 …. Restr_R_k(x, x.1, …) @ #NOW ==> φ'"
+
+where `φ'` is `φ` with the rule's `let` bindings applied and every term `φ` mentions rewritten
+(`rewrite`): a variable of the rule, and a function application whose arguments mention variables
+of the rule but none of `φ`'s own quantifiers, is replaced by a new variable (`x`, `x.1`, …, one
+per occurrence, in the order of the formula), and moves into the action `t⃗`; an application
+whose arguments mention both is rewritten argument by argument; anything else stays.  A tuple is
+a nest of pairs (`<a, b, c>` is `<a, <b, c>>`), as in Tamarin.  `#NOW` is the time point of the
+rule's step.  The restriction's variables are bound in Tamarin's order (`x`, `#NOW`, `x.1`, …).
+
+Two cases make Tamarin build what the core cannot represent, and are errors: `#NOW` more than
+once (Tamarin puts the occurrences after the first into the action, a time point as an argument
+of a rule's action), and a term of the associative-commutative operators (`*`, `⊕`, `+`) that
+mentions both kinds of variable (Tamarin rewrites its flattened, sorted arguments).  So is
+`_restrict` in a rule modulo AC, which Tamarin refuses. -/
+
+/-- The state of the rewriting: the terms moved into the action so far, in order, and the number
+of free occurrences of `#NOW`. -/
+structure Rewritten where
+  moved : Array Syntax := #[]
+  nows : Nat := 0
+
+abbrev RW := StateT Rewritten (Except String)
+
+/-- The new variable that replaces the `k`-th moved term, `x`, `x.1`, … in Tamarin's printout.
+Here it is named apart from every variable of a `.spthy` file (whose names are ASCII), so that no
+quantifier of `φ` can capture it. -/
+def restrVar (k : Nat) : String := s!"ρ{k}"
+
+/-- `t` with the rule's `let` bindings applied to the variables no quantifier of `φ` binds
+(`bound`), as Tamarin applies them to `φ`. -/
+partial def expandLets (lets : List (String × Syntax)) (bound : List String) (t : Syntax) :
+    Except String Syntax := do
+  if t.getKind == ``varT then
+    let x := t[0].getId.toString
+    if bound.contains x then return t
+    let some u := lets.lookup x | return t
+    let u ← expandLets lets [] u
+    if let some y := (collectKind ``varT u).find? (bound.contains ·[0].getId.toString) then
+      throw s!"`_restrict`: the `let` binding of `{x}` mentions `{y[0].getId}`, which a \
+        quantifier of the formula binds where `{x}` occurs: not supported"
+    return u
+  match t with
+  | .node info k args => return .node info k (← args.mapM (expandLets lets bound))
+  | _ => return t
+
+/-- Whether `t` mentions a variable of the rule, and whether it mentions a variable a quantifier
+of `φ` binds (`bound`); the names in `consts` are constants. -/
+def ruleAndBoundVars (consts bound : List String) (t : Syntax) : Bool × Bool :=
+  let vars := collectKind ``varT t |>.map (·[0].getId.toString)
+  (vars.any (fun x => !bound.contains x && !consts.contains x) ||
+      !(collectKind ``freshT t).isEmpty || !(collectKind `tamt.pseudo.antiquot t).isEmpty,
+    vars.any bound.contains)
+
+/-- Tamarin's `rewrite` on a term whose `let` bindings are applied. -/
+partial def rewriteTerm (consts bound : List String) (t : Syntax) : RW Syntax := do
+  let (rule, bnd) := ruleAndBoundVars consts bound t
+  if !rule then return t
+  if t.getKind == ``parenT then return ← rewriteTerm consts bound t[1]
+  let k := t.getKind
+  if !bnd || k == ``varT || k == ``freshT || k == `tamt.pseudo.antiquot then
+    let s ← get
+    set { s with moved := s.moved.push t }
+    let x := restrVar s.moved.size
+    return mkNode ``varT #[.ident .none x.toRawSubstring (.mkSimple x) []]
+  if k == ``appT then
+    let args ← t[2].getSepArgs.mapM (rewriteTerm consts bound)
+    return t.setArg 2 (commaSep args)
+  if k == ``expT then
+    return (t.setArg 0 (← rewriteTerm consts bound t[0])).setArg 2 (← rewriteTerm consts bound t[2])
+  if k == ``tupleT then
+    let es := t[1].getSepArgs
+    if h : es.size = 1 then return ← rewriteTerm consts bound es[0]
+    -- `<a, b, c>` is `<a, <b, c>>`
+    let rest := if h : es.size = 2 then es[1] else t.setArg 1 (commaSep (es.extract 1))
+    return t.setArg 1 (commaSep #[← rewriteTerm consts bound es[0]!,
+      ← rewriteTerm consts bound rest])
+  throw "`_restrict`: a term of `*`, `⊕` or `+` that mentions both a variable of the rule and \
+    one of the formula's quantifiers: Tamarin's rewriting of its flattened arguments is not \
+    supported"
+
+/-- The occurrences of `#NOW` that no quantifier of `φ` binds (`nodes`) are counted. -/
+def noteNow (nodes : List String) (r : NodeRef) : RW Unit :=
+  if r.name == "NOW" && !nodes.contains "NOW" then modify fun s => { s with nows := s.nows + 1 }
+  else pure ()
+
+/-- `t` with the `let` bindings applied, rewritten (`rewriteTerm`). -/
+def rewriteArg (consts : List String) (lets : List (String × Syntax)) (bound : List String)
+    (t : Syntax) : RW Syntax := do
+  match expandLets lets bound t with
+  | .ok t => rewriteTerm consts bound t
+  | .error m => throw m
+
+/-- Tamarin's `rewrite` on `φ`, with the rule's `let` bindings and constants; `bound` and `nodes`
+are the message variables and time points `φ`'s quantifiers bind there. -/
+partial def rewriteFml (consts : List String) (lets : List (String × Syntax))
+    (bound nodes : List String) : Fml → RW Fml
+  | .action n b args time pos => do
+      noteNow nodes time
+      return .action n b (← args.mapM (rewriteArg consts lets bound)) time pos
+  | .less a b => do noteNow nodes a; noteNow nodes b; return .less a b
+  | .nodeEq a b => do noteNow nodes a; noteNow nodes b; return .nodeEq a b
+  | .termEq a b => do
+      let a ← rewriteArg consts lets bound a
+      return .termEq a (← rewriteArg consts lets bound b)
+  | .neg φ => do return .neg (← rewriteFml consts lets bound nodes φ)
+  | .and φ ψ => do
+      let φ ← rewriteFml consts lets bound nodes φ
+      return .and φ (← rewriteFml consts lets bound nodes ψ)
+  | .or φ ψ => do
+      let φ ← rewriteFml consts lets bound nodes φ
+      return .or φ (← rewriteFml consts lets bound nodes ψ)
+  | .imp φ ψ => do
+      let φ ← rewriteFml consts lets bound nodes φ
+      return .imp φ (← rewriteFml consts lets bound nodes ψ)
+  | .iff φ ψ => do
+      let φ ← rewriteFml consts lets bound nodes φ
+      return .iff φ (← rewriteFml consts lets bound nodes ψ)
+  | .quant all bs body => do
+      let bound := (bs.filter (!·.2)).toList.map (·.1.val) ++ bound
+      let nodes := (bs.filter (·.2)).toList.map (·.1.val) ++ nodes
+      return .quant all bs (← rewriteFml consts lets bound nodes body)
+  | φ => return φ
+
+/-- **Tamarin's desugaring of `_restrict(φ)`**, the `k`-th of rule `rule`, written at `at_`: the
+action `Restr_rule_k(t⃗)` for the rule, and the restriction's formula. -/
+def desugarRestrict (consts : List String) (lets : List (String × Syntax)) (rule : String)
+    (k : Nat) (at_ : Token) (φ : Fml) : Except String (Syntax × Fml) := do
+  let (φ', s) ← (rewriteFml consts lets [] [] φ).run {}
+  if s.nows > 1 then
+    throw s!"`_restrict`: `#NOW` occurs {s.nows} times; Tamarin then puts the occurrences after \
+      the first into the rule's action, as time points, which a rule's action cannot have"
+  let name := s!"Restr_{rule}_{k}"
+  let tok (v : String) : Token := { at_ with val := v }
+  let xs := (List.range s.moved.size).map fun i => tok (restrVar i)
+  let act := mkNode ``actStx #[identOf (tok name), atomOf at_ "(", commaSep s.moved,
+    atomOf at_ ")"]
+  -- Tamarin's order of the variables: `x`, `#NOW`, `x.1`, …
+  let binders := match xs with
+    | [] => #[(tok "NOW", true)]
+    | x :: rest => #[(x, false), (tok "NOW", true)] ++ (rest.map (·, false)).toArray
+  let guard := Fml.action name false (xs.map fun x => mkNode ``varT #[identOf x]).toArray
+    { name := "NOW", pos := at_.pos } at_.pos
+  return (act, .quant true binders (.imp guard φ'))
+
+/-- A restriction of the file: a `restriction` (or `axiom`) item, or an embedded restriction
+desugared (`desugarRestrict`). -/
+structure RestrictionDecl where
+  name : String
+  pos : Nat
+  formula : Fml
+  /-- the formula as written, for the generated definition's documentation -/
+  source : String
+  /-- the rule of an embedded restriction -/
+  ofRule : Option String := none
+  deriving Inhabited
+
+/-! ### Rules -/
+
+/-- `rule NAME[attrs]: let … in [prems] --[acts]-> [concls]` (or `-->`), after `rule`, as the
+`ruleActStx`/`ruleNoActStx` node of the `tamarin_theory` grammar, with its embedded restrictions
+desugared (`desugarRestrict`; `consts` are the theory's constants so far). -/
+def pRule (cs : Array Char) (consts : List String) (kw : Token) :
+    P (Syntax × Array RestrictionDecl) := do
+  -- `rule (modulo E) NAME:` and `(modulo AC)`, as `tamarin-prover` prints and saves rules
+  let mut moduloAC := false
+  if isSym (← peek) "(" then
+    discard advance
+    discard (expectKw "modulo")
+    let m ← expectIdent "`E` or `AC`"
+    unless m.val == "E" || m.val == "AC" do failAt m s!"expected `E` or `AC`, found `{m.val}`"
+    moduloAC := m.val == "AC"
+    discard (expectSym ")")
+  let name ← expectIdent "a rule name"
+  if isSym (← peek) "[" then pRuleAttrs
+  let colon ← expectSym ":"
+  let mut lets : List (String × Syntax) := []
+  let letNode ← if isKw (← peek) "let" then do
+      let l ← advance
+      let mut binds := #[]
+      while !isKw (← peek) "in" do
+        let x ← expectIdent "a `let` binding `x = t`, or `in`"
+        let eq ← expectSym "="
+        let b : Syntax := mkNode ``letBind #[identOf x, atomOf eq, ← pTerm]
+        binds := binds.push b
+        lets := (b[0].getId.toString, b[2]) :: lets
+      let inTok ← advance
+      if binds.isEmpty then failAt inTok "a `let` block needs at least one binding"
+      pure (mkNullNode #[atomOf l, mkNullNode binds, atomOf inTok])
+    else pure mkNullNode
+  let lb ← expectSym "["
+  let prems ← pFacts false "]"
+  let rb ← expectSym "]"
+  let arrow ← peek
+  if isSym arrow "-->" then
+    discard advance
+    let lb2 ← expectSym "["
+    let concls ← pFacts false "]"
+    let rb2 ← expectSym "]"
+    return (mkNode ``ruleNoActStx #[atomOf kw, identOf name, atomOf colon, letNode, atomOf lb,
+      commaSep prems, atomOf rb "] -->", atomOf lb2, commaSep concls, atomOf rb2], #[])
+  unless isSym arrow "--[" do failAt arrow s!"expected `-->` or `--[`, found {describe arrow}"
+  discard advance
+  -- the actions, and the embedded restrictions `_restrict(φ)` among them, whose actions Tamarin
+  -- appends to the rule's
+  let mut acts : Array Syntax := #[]
+  let mut restrActs : Array Syntax := #[]
+  let mut restrs : Array RestrictionDecl := #[]
+  unless isSym (← peek) "]->" do
+    repeat
+      let t ← peek
+      if isKw t "_restrict" && isSym (← peekAt 1) "(" then
+        if moduloAC then
+          failAt t "`_restrict` in a rule modulo AC: Tamarin refuses embedded restrictions in \
+            explicit AC variants"
+        discard advance
+        discard advance
+        let start := (← peek).pos
+        let φ ← fIff
+        let c ← expectSym ")"
+        let k := restrs.size + 1
+        match desugarRestrict consts lets name.val k t φ with
+        | .ok (act, formula) =>
+            restrActs := restrActs.push act
+            restrs := restrs.push (.mk s!"Restr_{name.val}_{k}" t.pos formula
+              (String.ofList (cs.extract start c.pos).toList) (some name.val))
+        | .error msg => failAt t msg
+      else acts := acts.push (← pFact true)
+      if isSym (← peek) "," then discard advance else break
+  let close ← expectSym "]->"
+  let lb2 ← expectSym "["
+  let concls ← pFacts false "]"
+  let rb2 ← expectSym "]"
+  return (mkNode ``ruleActStx #[atomOf kw, identOf name, atomOf colon, letNode, atomOf lb,
+    commaSep prems, atomOf rb "] --[", commaSep (acts ++ restrActs), atomOf close, atomOf lb2,
+    commaSep concls, atomOf rb2], restrs)
+
 /-! ### The theory -/
 
 /-- One lemma of the file. -/
@@ -681,17 +895,19 @@ structure LemmaDecl where
   source : String
   deriving Inhabited
 
-/-- A read theory: its name, its items as `tamitem` syntax nodes, and its lemmas. -/
+/-- A read theory: its name, its items as `tamitem` syntax nodes, its lemmas, its restrictions
+(named and embedded, in the order of the file), and the notes for the user (Tamarin's warnings
+about what the reader accepts), with their offsets. -/
 structure Theory where
   name : String
   items : Array Syntax
   lemmas : Array LemmaDecl
+  restrictions : Array RestrictionDecl := #[]
+  notes : Array ReadError := #[]
 
 /-- The top-level items the core cannot represent (or the reader does not accept), with the
 reason given in the error. -/
 def unsupportedItem : String → Option String
-  | "restriction" | "axiom" =>
-      some "restrictions are not supported: the core has no trace restrictions"
   | "predicates" | "predicate" => some "predicates are not supported"
   | "macros" => some "macros are not supported"
   | "heuristic" | "tactic" => some "proof-search heuristics and tactics are not supported"
@@ -867,6 +1083,32 @@ def pLemmaAttrs : P Unit := do
     if isSym (← peek) "," then discard advance else break
   discard (expectSym "]")
 
+/-- A formula `"φ"`, of a `what`: the formula and its string token. -/
+def pFormulaString (cs : Array Char) (what : String) : P (Fml × Token) := do
+  let s ← peek
+  unless s.kind == .str do failAt s s!"expected the {what}'s formula `\"…\"`, found {describe s}"
+  discard advance
+  let toks ← match lexFrom cs s.stop s.pos #[] with
+    | .ok toks => pure toks
+    | .error e => throw e
+  match (fIff <* (do
+        let t ← peek
+        unless t.kind == .eof do failAt t s!"unexpected {describe t} in the formula")).run'
+      { toks } with
+    | .ok f => return (f, s)
+    | .error e => throw e
+
+/-- `restriction NAME: "φ"`, after `restriction` (or `axiom`). -/
+def pRestriction (cs : Array Char) : P RestrictionDecl := do
+  let name ← expectIdent "a restriction name"
+  let t ← peek
+  if isSym t "[" then
+    failAt t "restriction attributes (`[left]`, `[right]`, `[both]`) are for observational \
+      equivalence, which the reader does not read"
+  discard (expectSym ":")
+  let (formula, s) ← pFormulaString cs "restriction"
+  return { name := name.val, pos := name.pos, formula, source := s.val }
+
 /-- `lemma NAME[attrs]: [all-traces | exists-trace] "φ"`, after `lemma`. -/
 def pLemma (cs : Array Char) : P LemmaDecl := do
   let name ← expectIdent "a lemma name"
@@ -882,22 +1124,28 @@ def pLemma (cs : Array Char) : P LemmaDecl := do
     -- one word, as in Tamarin: no space or comment inside `all-traces`, `exists-trace`
     unless q.stop == d.pos && d.stop == w.pos do
       failAt q s!"expected `{q.val}-{w.val}` written as one word"
-  let s ← peek
-  unless s.kind == .str do failAt s s!"expected the lemma's formula `\"…\"`, found {describe s}"
-  discard advance
-  let toks ← match lexFrom cs s.stop s.pos #[] with
-    | .ok toks => pure toks
-    | .error e => throw e
-  let formula ← match (fIff <* (do
-        let t ← peek
-        unless t.kind == .eof do failAt t s!"unexpected {describe t} in the formula")).run'
-      { toks } with
-    | .ok f => pure f
-    | .error e => throw e
+  let (formula, s) ← pFormulaString cs "lemma"
   -- A proof script (`simplify`, `solve( … )`, `case …`, `qed`, `by sorry`, as in the files
   -- `tamarin-prover` saves) is Tamarin's proof, not part of the model: skip it.
   while !(← atItemStart) do discard advance
   return { name := name.val, pos := name.pos, existsTrace, formula, source := s.val }
+
+/-- The constants of the items read so far: the nullary function symbols the builtins and
+`functions:` declare, and the equational builtins' constants. -/
+def constsOf (items : Array Syntax) : List String := Id.run do
+  let mut cs : List String := []
+  for it in items do
+    if it.getKind == ``itemBuiltin then
+      for b in it[2].getSepArgs do
+        let name := builtinNameOf b
+        if let some (syms, _) := signatureBuiltin name then
+          cs := cs ++ (syms.filter (·.2 == 0)).map (·.1)
+        if let some (syms, consts) := equationalBuiltin name then
+          cs := cs ++ consts ++ (syms.filter (·.2 == 0)).map (·.1)
+    else if it.getKind == ``itemFuncs then
+      for fd in it[2].getSepArgs do
+        if fd[2].isNatLit? == some 0 then cs := fd[0].getId.toString :: cs
+  return cs
 
 /-- A whole theory: `theory NAME begin … end`. -/
 def pTheory (cs : Array Char) : P Theory := do
@@ -908,6 +1156,8 @@ def pTheory (cs : Array Char) : P Theory := do
   discard (expectKw "begin")
   let mut items : Array Syntax := #[]
   let mut lemmas : Array LemmaDecl := #[]
+  let mut restrictions : Array RestrictionDecl := #[]
+  let mut notes : Array ReadError := #[]
   -- the preprocessor: the flags `#define` defined, and the branches being read, innermost
   -- first: `true` for the part before `#else`, `false` for the part after it
   let mut flags : List String := []
@@ -979,7 +1229,15 @@ def pTheory (cs : Array Char) : P Theory := do
           let e ← expectSym "="
           return mkNode ``eqStx #[l, atomOf e, ← pTerm]
         items := items.push (mkNode ``itemEqs #[atomOf t, atomOf c, commaSep eqs])
-    | "rule" => items := items.push (mkNode ``itemRule #[← pRule t])
+    | "rule" =>
+        let (rule, restrs) ← pRule cs (constsOf items) t
+        items := items.push (mkNode ``itemRule #[rule])
+        restrictions := restrictions ++ restrs
+    | "restriction" | "axiom" =>
+        if t.val == "axiom" then
+          notes := notes.push (t.pos, "`axiom` is Tamarin's retired spelling of `restriction`, \
+            read as one (Tamarin warns about it)")
+        restrictions := restrictions.push (← pRestriction cs)
     | "lemma" => lemmas := lemmas.push (← pLemma cs)
     | "section" | "text" =>
         let b ← peek
@@ -990,7 +1248,11 @@ def pTheory (cs : Array Char) : P Theory := do
   discard (expectKw "end")
   let e ← peek
   unless e.kind == .eof do failAt e s!"unexpected {describe e} after the theory's `end`"
-  return { name := name.val, items, lemmas }
+  -- as in Tamarin, two restrictions of one name are an error, an embedded one's included
+  for r in restrictions, k in [0:restrictions.size] do
+    if restrictions[:k].toArray.any (·.name == r.name) then
+      throw (r.pos, s!"a second restriction named `{r.name}`")
+  return { name := name.val, items, lemmas, restrictions, notes }
 
 /-- Read a whole `.spthy` file. -/
 def readTheory (cs : Array Char) : Except ReadError Theory := do
@@ -1009,11 +1271,11 @@ structure Env where
 quantifier binds (or a declared constant), and no symbol may be reducible, that is head an
 equation (a destructor such as `sdec`, or a ground equation's head such as `verify`), since
 Tamarin's wellformedness check allows only irreducible symbols in formulas. -/
-def genLemmaTerm (env : Env) (stx : Syntax) : GenM String := do
+def genLemmaTerm (env : Env) (stx : Syntax) (what : String := "lemma") : GenM String := do
   let t ← get
   for n in collectKind ``freshT stx ++ collectKind `tamt.pseudo.antiquot stx do
     let x := s!"{n[0].getAtomVal}{(if n.getKind == ``freshT then n[1] else n[2]).getId}"
-    throwErrorAt n "tamarin_theory_file: `{x}` is not bound: a lemma quantifies over message \
+    throwErrorAt n "tamarin_theory_file: `{x}` is not bound: a {what} quantifies over message \
       variables `x` (Tamarin's wellformedness check)"
   for n in collectKind ``varT stx do
     let x := n[0].getId.toString
@@ -1024,14 +1286,14 @@ def genLemmaTerm (env : Env) (stx : Syntax) : GenM String := do
   for n in collectKind ``appT stx do
     let f := n[0].getId.toString
     if t.destructors.contains f || t.groundHeads.contains f then
-      throwErrorAt n[0] "tamarin_theory_file: the reducible function symbol `{f}` in a lemma: \
+      throwErrorAt n[0] "tamarin_theory_file: the reducible function symbol `{f}` in a {what}: \
         Tamarin's wellformedness check allows only irreducible function symbols in formulas"
   let vars : Std.HashMap String Nat :=
     env.msgs.reverse.foldl (fun m (x, k) => m.insert x k) {}
   let before := t.funOrder.size
   let s ← genTerm {} vars stx
   unless (← get).funOrder.size == before do
-    throwErrorAt stx "tamarin_theory_file: a tuple in a lemma, but the theory has no `pair`"
+    throwErrorAt stx "tamarin_theory_file: a tuple in a {what}, but the theory has no `pair`"
   return s
 
 def timeIdOf (env : Env) (r : NodeRef) : GenM Nat := do
@@ -1041,17 +1303,25 @@ def timeIdOf (env : Env) (r : NodeRef) : GenM Nat := do
       throwErrorAt (refAt r.pos) "tamarin_theory_file: the timepoint `#{r.name}` is not bound \
         by a quantifier"
 
+/-- How a formula is generated: for a lemma or a restriction (`what`, which errors name); with
+`placeholder`, an action no rule has is read as the attacker's knowledge of each of its arguments at
+its time point (`K(t₁) @ #i ∧ … ∧ ⊤`, or `K('·') @ #i` without arguments), which guards the same
+variables, as the formula for Tamarin's guardedness check only. -/
+structure FmlOpts where
+  what : String := "lemma"
+  placeholder : Bool := false
+
 /-- The `TraceFormula` term of a lemma formula.  `nv`/`nt` are the next free message and
 timepoint identifiers: a quantifier block gives its binders the next ones, in order, and the
 formulas below it continue from there; the two sides of a connective start from the same
 values.  This is `tamarinProperty`'s numbering, so a lemma it can state gets the same term. -/
-partial def genFml (env : Env) (nv nt : Nat) : Fml → GenM String
+partial def genFml (o : FmlOpts) (env : Env) (nv nt : Nat) : Fml → GenM String
   | .tt => return "TraceFormula.tt"
   | .ff => return "TraceFormula.ff"
   | .action name bang args time pos => do
       let t ← get
       let tid ← timeIdOf env time
-      let argStrs ← args.mapM (genLemmaTerm env)
+      let argStrs ← args.mapM (genLemmaTerm env · o.what)
       let pat ←
         if name == "K" || name == "KU" then do
           if bang && name == "K" then
@@ -1061,11 +1331,16 @@ partial def genFml (env : Env) (nv nt : Nat) : Fml → GenM String
           pure s!"GActionPattern.{name} ({argStrs[0]!})"
         else do
           if bang then
-            throwErrorAt (refAt pos) s!"tamarin_theory_file: `!{name}` in a lemma: only the \
+            throwErrorAt (refAt pos) s!"tamarin_theory_file: `!{name}` in a {o.what}: only the \
               attacker's `!KU` is written with `!`"
           match t.actArity.get? name with
           | none =>
-              throwErrorAt (refAt pos) s!"tamarin_theory_file: the lemma refers to the action \
+              if o.placeholder then
+                let ks := if argStrs.isEmpty then #["GActionPattern.K (.const \"·\")"]
+                  else argStrs.map (s!"GActionPattern.K ({·})")
+                return ks.foldr (init := "TraceFormula.tt") fun k acc =>
+                  s!"(TraceFormula.and (TraceFormula.action ({k}) ⟨{tid}⟩) {acc})"
+              throwErrorAt (refAt pos) s!"tamarin_theory_file: the {o.what} refers to the action \
                 `{name}`, which no rule of the theory has (Tamarin's wellformedness check)"
           | some n =>
               unless n == args.size do
@@ -1079,16 +1354,16 @@ partial def genFml (env : Env) (nv nt : Nat) : Fml → GenM String
       return s!"(TraceFormula.tEq ⟨{← timeIdOf env a}⟩ ⟨{← timeIdOf env b}⟩)"
   | .termEq a b => do
       return s!"(TraceFormula.mEq ({← genLemmaTerm env a}) ({← genLemmaTerm env b}))"
-  | .neg φ => do return s!"(TraceFormula.neg {← genFml env nv nt φ})"
+  | .neg φ => do return s!"(TraceFormula.neg {← genFml o env nv nt φ})"
   | .and φ ψ => do
-      return s!"(TraceFormula.and {← genFml env nv nt φ} {← genFml env nv nt ψ})"
+      return s!"(TraceFormula.and {← genFml o env nv nt φ} {← genFml o env nv nt ψ})"
   | .or φ ψ => do
-      return s!"(TraceFormula.or {← genFml env nv nt φ} {← genFml env nv nt ψ})"
+      return s!"(TraceFormula.or {← genFml o env nv nt φ} {← genFml o env nv nt ψ})"
   | .imp φ ψ => do
-      return s!"(TraceFormula.imp {← genFml env nv nt φ} {← genFml env nv nt ψ})"
+      return s!"(TraceFormula.imp {← genFml o env nv nt φ} {← genFml o env nv nt ψ})"
   | .iff φ ψ => do
-      let a ← genFml env nv nt φ
-      let b ← genFml env nv nt ψ
+      let a ← genFml o env nv nt φ
+      let b ← genFml o env nv nt ψ
       return s!"(TraceFormula.and (TraceFormula.imp {a} {b}) (TraceFormula.imp {b} {a}))"
   | .quant all bs body => do
       let mut env := env
@@ -1104,11 +1379,52 @@ partial def genFml (env : Env) (nv nt : Nat) : Fml → GenM String
           env := { env with msgs := (x.val, nv) :: env.msgs }
           ids := ids.push (false, nv)
           nv := nv + 1
-      let mut s ← genFml env nv nt body
+      let mut s ← genFml o env nv nt body
       for (isNode, k) in ids.reverse do
         s := if isNode then s!"(TraceFormula.{if all then "allT" else "exT"} ⟨{k}⟩ {s})"
           else s!"(TraceFormula.{if all then "allM" else "exM"} VarSort.msg ⟨{k}⟩ {s})"
       return s
+
+/-- The actions a formula mentions, with their offsets. -/
+def Fml.actions : Fml → List (String × Nat)
+  | .action n _ _ _ p => [(n, p)]
+  | .neg φ | .quant _ _ φ => φ.actions
+  | .and φ ψ | .or φ ψ | .imp φ ψ | .iff φ ψ => φ.actions ++ ψ.actions
+  | _ => []
+
+/-- `¬ φ`, a constant folded. -/
+def Fml.negate : Fml → Fml
+  | .tt => .ff
+  | .ff => .tt
+  | φ => .neg φ
+
+/-- `φ` with every atom of the actions `names` read as `F`, since no trace has them, and the
+constants this makes folded where a connective or a quantifier (over a non-empty domain) has a
+constant value: a formula with the same value on every trace of the model. -/
+def Fml.dropActions (names : List String) : Fml → Fml
+  | .action n b args t p => if names.contains n then .ff else .action n b args t p
+  | .neg φ => (φ.dropActions names).negate
+  | .and φ ψ => match φ.dropActions names, ψ.dropActions names with
+    | .ff, _ | _, .ff => .ff
+    | .tt, χ | χ, .tt => χ
+    | φ, ψ => .and φ ψ
+  | .or φ ψ => match φ.dropActions names, ψ.dropActions names with
+    | .tt, _ | _, .tt => .tt
+    | .ff, χ | χ, .ff => χ
+    | φ, ψ => .or φ ψ
+  | .imp φ ψ => match φ.dropActions names, ψ.dropActions names with
+    | .ff, _ | _, .tt => .tt
+    | .tt, χ => χ
+    | φ, ψ => .imp φ ψ
+  | .iff φ ψ => match φ.dropActions names, ψ.dropActions names with
+    | .tt, χ | χ, .tt => χ
+    | .ff, χ | χ, .ff => χ.negate
+    | φ, ψ => .iff φ ψ
+  | .quant all bs φ => match φ.dropActions names with
+    | .tt => .tt
+    | .ff => .ff
+    | φ => .quant all bs φ
+  | φ => φ
 
 /-- Text to splice into a doc comment, every comment delimiter in it broken by a space: a
 closing one would end the comment, an opening one start a nested one. -/
@@ -1133,6 +1449,22 @@ def relocate (path : String) (cs : Array Char) (cmd : Syntax) (ex : Exception) :
       | none => return .error cmd (m!"{path}: " ++ msg)
   | other => return other
 
+/-- Whether the formula `src`, a `TraceFormula protocolSig` term of the theory being generated,
+is guarded as Tamarin asks of a restriction (`TraceFormula.guardedB`), decided by the kernel. -/
+def guardedFormula (src : String) : CommandElabM Bool := do
+  let src := s!"TraceFormula.guardedB ({src} : TraceFormula protocolSig)"
+  let stx ← match Parser.runParserCategory (← getEnv) `term src "<tamarin_theory_file>" with
+    | .ok stx => pure stx
+    | .error e => throwError "tamarin_theory_file: could not read the generated term:\n{src}\n\n\
+        error: {e}"
+  liftTermElabM do
+    let e ← Term.elabTermEnsuringType stx (mkConst ``Bool)
+    Term.synthesizeSyntheticMVarsNoPostponing
+    match Kernel.whnf (← getEnv) (← getLCtx) (← instantiateMVars e) with
+    | .ok v => return v.isConstOf ``Bool.true
+    | .error _ => throwError "tamarin_theory_file: the kernel did not decide whether a \
+        restriction is guarded:\n{src}"
+
 /-- `tamarin_theory_file "model.spthy"` — the theory in a Tamarin file, read with Tamarin's
 syntax; the path is relative to the directory of the Lean file.  See the module
 documentation. -/
@@ -1151,26 +1483,78 @@ elab_rules : command
         | .ok thy => pure thy
         | .error (pos, msg) => throwError "{rel}:{showPos cs pos}: tamarin_theory_file: {msg}"
       let cmd ← getRef
+      let at_ (p : Nat) : String := s!"{rel}:{showPos cs p}: tamarin_theory_file"
+      for (p, msg) in thy.notes do logInfo m!"{at_ p}: {msg}"
       let tables ← withRef .missing <|
         elabTheory (.mkSimple thy.name) thy.items (relocate rel cs cmd)
+      -- each restriction: the formula Tamarin's guardedness check reads, the actions it names that
+      -- no rule has, and the formula it is read as
+      let restrs : GenM (Array (RestrictionDecl × String × List (String × Nat) × Fml × String)) :=
+        thy.restrictions.mapM fun r => do
+          let t ← get
+          let unknown := r.formula.actions.filter fun (n, _) =>
+            n != "K" && n != "KU" && !t.actArity.contains n
+          let check ← genFml { what := "restriction", placeholder := true } {} 0 0 r.formula
+          let φ := if unknown.isEmpty then r.formula
+            else r.formula.dropActions (unknown.map (·.1))
+          return (r, check, unknown, φ, ← genFml { what := "restriction" } {} 0 0 φ)
+      let restricted := !thy.restrictions.isEmpty
+      let names := ", ".intercalate (thy.restrictions.toList.map (s!"`{·.name}`"))
       let stmts : GenM (Array String) := thy.lemmas.mapM fun l => do
-        let φ ← genFml {} 0 0 l.formula
+        let φ ← genFml {} {} 0 0 l.formula
         let (kind, stmt) := if l.existsTrace then ("exists-trace", "ModuloTheory.Sat")
           else ("all-traces", "ModuloTheory.Holds")
-        -- against the full attacker, as `tamarinProperty` states a lemma
+        -- against the full attacker, as `tamarinProperty` states a lemma; under the theory's
+        -- restrictions, if it has any
+        let (under, stmt, rs) := if restricted then
+            (s!", under the restrictions {names}", stmt ++ "Under", "restrictions\n    ")
+          else ("", stmt, "")
         return s!"/-- `{noCommentDelims rel}`, lemma `{l.name}` ({kind}), against the full \
-            attacker:\n\n" ++
+            attacker{under}:\n\n" ++
           s!"{docText l.source}\n-/\n" ++
           s!"abbrev {ctorId l.name} : Prop :=\n  {stmt}\n    " ++
-          s!"(Tamalean.Core.GRuleRegistry.withDestructorConstructions registry)\n    {φ}"
-      let (defs, _) ← withRef .missing do
-        try stmts.run tables catch ex => throw (← relocate rel cs cmd ex)
-      unless defs.isEmpty do
+          s!"(Tamalean.Core.GRuleRegistry.withDestructorConstructions registry)\n    {rs}{φ}"
+      let ((rdefs, defs), _) ← withRef .missing do
+        try (do return (← restrs, ← stmts)).run tables
+        catch ex => throw (← relocate rel cs cmd ex)
+      unless defs.isEmpty && rdefs.isEmpty do
         emitCmd s!"namespace {thy.name}"
         emitCmd "open Tamalean.Core"
+      -- Tamarin aborts when it proves under an unguarded restriction
+      for (r, check, _) in rdefs do
+        unless ← guardedFormula check do
+          emitCmd s!"end {thy.name}"
+          throwError "{at_ r.pos}: the restriction `{r.name}` is not guarded, as Tamarin \
+            requires (`formulaToGuarded`): Tamarin aborts on it when it proves a lemma"
+      unless rdefs.isEmpty do
+        let mut kept : Array String := #[]
+        emitCmd "namespace Restrictions"
+        for (r, _, unknown, φ, φStr) in rdefs do
+          for (n, p) in unknown do
+            logInfo m!"{at_ p}: the restriction `{r.name}` names the action `{n}`, which no rule \
+              of the theory has, so that no trace has it: it is read with `F` in place of its \
+              atoms{if φ matches .tt then ", holds on every trace, and is left out of \
+              `restrictions`" else ""} (Tamarin accepts such a restriction, with at most a \
+              warning)"
+          let what := match r.ofRule with
+            | some rule => s!"`{noCommentDelims rel}`, restriction `{r.name}`, embedded in rule \
+                `{rule}` as `_restrict(φ)` and desugared as Tamarin does (`{r.name}(…)` appended \
+                to the rule's actions), with `φ`"
+            | none => s!"`{noCommentDelims rel}`, restriction `{r.name}`"
+          emitCmd (s!"/-- {what}:\n\n{docText r.source}\n-/\n" ++
+            s!"def {ctorId r.name} : TraceFormula protocolSig :=\n  {φStr}")
+          unless φ matches .tt do kept := kept.push s!"Restrictions.{ctorId r.name}"
+        emitCmd "end Restrictions"
+        emitCmd (s!"/-- The restrictions of `{noCommentDelims rel}`: the theory's traces are \
+            those of the model on which they all hold (`ModuloTheory.AdmittedTraces`), and its \
+            lemmas are stated over them. -/\n" ++
+          s!"def restrictions : List (TraceFormula protocolSig) :=\n  \
+            [{", ".intercalate kept.toList}]")
+      unless defs.isEmpty do
         emitCmd "namespace Lemmas"
         for d in defs do emitCmd d
         emitCmd "end Lemmas"
+      unless defs.isEmpty && rdefs.isEmpty do
         emitCmd s!"end {thy.name}"
 
 end Tamalean.Core.Frontend.Spthy

@@ -348,12 +348,6 @@ error: spthy/err_undeclared.spthy:4:41: tamarin_theory: undeclared function symb
 tamarin_theory_file "spthy/err_undeclared.spthy"
 
 /--
-error: spthy/err_restriction.spthy:4:1: tamarin_theory_file: `restriction`: restrictions are not supported: the core has no trace restrictions
--/
-#guard_msgs in
-tamarin_theory_file "spthy/err_restriction.spthy"
-
-/--
 error: spthy/err_last.spthy:4:58: tamarin_theory_file: `last(#i)` is not supported: the core's trace formulas have no last-timepoint atom
 -/
 #guard_msgs in
