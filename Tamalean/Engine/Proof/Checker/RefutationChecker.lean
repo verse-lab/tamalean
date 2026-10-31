@@ -47,11 +47,12 @@ which the recursive `checkPlan` will dispatch to and the tactic can call directl
 instance the reduction found (`matchedRuleBody` here; `stepRecord` for the steps of a chain,
 `coerceAtSlot` for a `coerce` the criteria order).  Its side conditions and its
 actions stand next to it, as the reductions read them most.  No reduction but `nodeEq` reads a
-node as such.  A step's rule and premises are its node's, which the reductions read off the
-context's nodes (`Node.freshTaken`, `Node.consumed`, `Ctx.hasPremise`).  Each reads the context
-through its expansion (`Ctx.expand`, every node replaced by its loose record) wherever it reads
-what a node records next to it: a protocol rule's conclusions (`conclusionAt`), its actions
-(observations) and its side conditions (sort conditions).  What a node never records (equations,
+node as such.  A step's rule, premises and conclusions are its node's, whatever its rule, which
+the reductions read off the context's nodes (`Node.freshTaken`, `Node.consumed`,
+`Ctx.hasPremise`, `Ctx.hasConclusion`), as Tamarin reads them off a node's rule instance.  Each
+reads the context through its expansion (`Ctx.expand`, every node dropped) wherever it reads what
+a node records next to it: its actions (observations) and its side conditions (sort
+conditions).  What a node never records (equations,
 orderings, the formulas the reductions open or instantiate, chains) it reads off the context
 itself, which the expansion leaves as it is.  Every case extends the context itself, with fresh
 slots and metavariables from its supply, so a node stays a node; the case of `substitute` is
@@ -975,7 +976,6 @@ theorem observed_slot_mem {ctx : Ctx Sig} {A : GActionPattern Sig}
     | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ =>
         simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | conclusionAt _ _ | node _ _
-  | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ => simp at hc0eq
+  | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ => simp at hc0eq
 
 end Tamalean.Core.Refutation.Checker

@@ -1739,9 +1739,9 @@ a variable the leaf's definitions leave alone resolves to itself, and one they d
 variable of the leaf (`ctxDefs_key_mem`), where `tv` is the valuation, which gives it its name
 (`Bindable.named`). -/
 theorem Bindable.valuation_eq {r : Sig.GTermPattern}
-    (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry (readCtx X) m)
-    (hr : Bindable registry (readCtx X) tv r) :
-    ∀ m ∈ r.metas, valuation registry (readCtx X) m = openNames registry (readCtx X) m := by
+    (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry X m)
+    (hr : Bindable registry X tv r) :
+    ∀ m ∈ r.metas, valuation registry X m = openNames registry X m := by
   intro m hm
   cases hd : (ctxDefs registry.theory (readCtx X)).find? (fun d => d.1 == m) with
   | some d =>
@@ -1755,7 +1755,7 @@ theorem Bindable.valuation_eq {r : Sig.GTermPattern}
           (defsSubst (ctxDefs registry.theory (readCtx X))) = .metaVar m := by
         simp [defsSubst, hd]
       simp only [valuation]
-      rw [resolveN_of_fixed hfix]
+      rw [← ctxDefs_readCtx, resolveN_of_fixed hfix]
       rfl
 
 /-- **The instance of a binder at the bindings has the binder's value**, under the construction's
@@ -1763,11 +1763,11 @@ valuation: a binder bound to a pattern the matcher may bind, at the binder's val
 (`BindsAt`, `Bindable.valuation_eq`), and a variable of the leaf no binder names, at its own. -/
 theorem instSubst_eval_valuation (hT : registry.theory.constructorStructural = true)
     (hsh : Passes ShapeTest.scope (readCtx X))
-    (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry (readCtx X) m)
+    (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry X m)
     {xs : List TermMetaId} {v : TermMetaId → Sig.GTerm} {σ : Bindings Sig}
-    (hσ : BindsAt registry (readCtx X) tv (guardVal registry.theory xs tv v) σ) {m : TermMetaId}
+    (hσ : BindsAt registry X tv (guardVal registry.theory xs tv v) σ) {m : TermMetaId}
     (hb : m ∈ xs → (σ.lookup m).isSome = true) (hx : m ∉ xs → m ∈ X.flatMap Constraint.termMetas) :
-    (instSubst xs (σ.filter fun b => xs.contains b.1) m).eval (valuation registry (readCtx X)) =
+    (instSubst xs (σ.filter fun b => xs.contains b.1) m).eval (valuation registry X) =
       guardVal registry.theory xs tv v m := by
   by_cases hm : m ∈ xs
   · obtain ⟨r, hr⟩ := Option.isSome_iff_exists.mp (hb hm)
@@ -1782,19 +1782,19 @@ theorem instSubst_eval_valuation (hT : registry.theory.constructorStructural = t
       simp only [instSubst, hm, ↓reduceIte]
     rw [hsub]
     simp only [GTermPattern.eval_metaVar, guardVal, overM, hm, ↓reduceIte]
-    rw [htv m (hx hm), normTerm_eq_of_constructorOnly hT _ (valuation_constructorOnly hsh m)]
+    rw [htv m (hx hm), normTerm_eq_of_constructorOnly hT _ (valuation_constructorOnly_leaf hsh m)]
 
 /-- **A pattern under the instance of the bindings has the pattern's value at the binders'
 values**, under the construction's valuation (`instSubst_eval_valuation`). -/
 theorem subst_instSubst_eval (hT : registry.theory.constructorStructural = true)
     (hsh : Passes ShapeTest.scope (readCtx X))
-    (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry (readCtx X) m)
+    (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry X m)
     {xs : List TermMetaId} {v : TermMetaId → Sig.GTerm} {σ : Bindings Sig}
-    (hσ : BindsAt registry (readCtx X) tv (guardVal registry.theory xs tv v) σ)
+    (hσ : BindsAt registry X tv (guardVal registry.theory xs tv v) σ)
     (hb : ∀ x ∈ xs, (σ.lookup x).isSome = true) {p : Sig.GTermPattern}
     (hp : ∀ m ∈ p.metas, m ∈ X.flatMap Constraint.termMetas) :
     (p.subst (instSubst xs (σ.filter fun b => xs.contains b.1))).eval
-        (valuation registry (readCtx X)) = p.eval (guardVal registry.theory xs tv v) := by
+        (valuation registry X) = p.eval (guardVal registry.theory xs tv v) := by
   rw [GTermPattern.eval_subst]
   exact GTermPattern.eval_congr p fun m hm =>
     instSubst_eval_valuation hT hsh htv hσ (hb m) fun _ => hp m hm
@@ -1803,16 +1803,16 @@ theorem subst_instSubst_eval (hT : registry.theory.constructorStructural = true)
 bindings within them, and after the definitions.** -/
 theorem patWithin_resolveN_instSubst
     (hdefsW : ∀ d ∈ ctxDefs registry.theory (readCtx X),
-      PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) d.2)
+      PatWithin (openBase registry X) (usedNames registry X) d.2)
     {xs : List TermMetaId} {σ : Bindings Sig}
-    (hσ : ∀ b ∈ σ, PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) b.2)
+    (hσ : ∀ b ∈ σ, PatWithin (openBase registry X) (usedNames registry X) b.2)
     {p : Sig.GTermPattern}
-    (hp : PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) p) (k : Nat) :
-    PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X))
+    (hp : PatWithin (openBase registry X) (usedNames registry X) p) (k : Nat) :
+    PatWithin (openBase registry X) (usedNames registry X)
       (resolveN (ctxDefs registry.theory (readCtx X)) k
         (p.subst (instSubst xs (σ.filter fun b => xs.contains b.1)))) := by
   refine patWithin_resolveN hdefsW k _ (patWithin_subst (fun m => ?_) p hp)
-  have hvar : PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X))
+  have hvar : PatWithin (openBase registry X) (usedNames registry X)
       (GTermPattern.metaVar m : Sig.GTermPattern) := ⟨Nat.zero_le _, by simp [patConsts]⟩
   simp only [instSubst]
   split
@@ -1825,19 +1825,19 @@ theorem patWithin_resolveN_instSubst
 /-- **Two actions within the construction's base and the names used are one where the
 construction's names give them one value**, those names being faithful
 (`eq_of_eval_openNames`, argument by argument). -/
-theorem eqAct_of_eval_openNames (hfaith : OpenNamesFaithful registry (readCtx X)) :
+theorem eqAct_of_eval_openNames (hfaith : OpenNamesFaithful registry X) :
     ∀ A B : GActionPattern Sig,
-      (∀ p ∈ actionArgs A, PatWithin (openBase registry (readCtx X))
-        (usedNames registry (readCtx X)) p) →
-      (∀ p ∈ actionArgs B, PatWithin (openBase registry (readCtx X))
-        (usedNames registry (readCtx X)) p) →
-      A.eval (openNames registry (readCtx X)) = B.eval (openNames registry (readCtx X)) →
+      (∀ p ∈ actionArgs A, PatWithin (openBase registry X)
+        (usedNames registry X) p) →
+      (∀ p ∈ actionArgs B, PatWithin (openBase registry X)
+        (usedNames registry X) p) →
+      A.eval (openNames registry X) = B.eval (openNames registry X) →
         A = B := by
   have key : ∀ xs ys : List Sig.GTermPattern,
-      (∀ p ∈ xs, PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) p) →
-      (∀ p ∈ ys, PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) p) →
-      xs.map (·.eval (openNames registry (readCtx X))) =
-        ys.map (·.eval (openNames registry (readCtx X))) → xs = ys := by
+      (∀ p ∈ xs, PatWithin (openBase registry X) (usedNames registry X) p) →
+      (∀ p ∈ ys, PatWithin (openBase registry X) (usedNames registry X) p) →
+      xs.map (·.eval (openNames registry X)) =
+        ys.map (·.eval (openNames registry X)) → xs = ys := by
     intro xs
     induction xs with
     | nil => intro ys _ _ h; cases ys with
@@ -2118,17 +2118,17 @@ are faithful.
   `refutedIn` reads as refuting the guard's negation. -/
 theorem instanceRead_of_bindsAt {X : Ctx Sig} {tv : Sig.TermValuation}
     (hT : registry.theory.constructorStructural = true)
-    (hsh : Passes ShapeTest.scope (readCtx X)) (hfaith : OpenNamesFaithful registry (readCtx X))
-    (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry (readCtx X) m)
+    (hsh : Passes ShapeTest.scope (readCtx X)) (hfaith : OpenNamesFaithful registry X)
+    (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry X m)
     (hdefsW : ∀ d ∈ ctxDefs registry.theory (readCtx X),
-      PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) d.2)
+      PatWithin (openBase registry X) (usedNames registry X) d.2)
     {φ : NNFFormula Sig} {g : Guarded Sig} (hg : guardedOf φ = some g)
     {dt : GDetailedTrace Sig} {iv : TimeValuation} {v : TermMetaId → Sig.GTerm}
     {w : TimeMetaId → Nat}
-    (hguard : ∀ p ∈ g.guards, (∀ q ∈ actionArgs p.1, PatWithin (openBase registry (readCtx X))
-        (usedNames registry (readCtx X)) q) ∧ ∀ m ∈ p.1.metas, m ∈ X.flatMap Constraint.termMetas)
+    (hguard : ∀ p ∈ g.guards, (∀ q ∈ actionArgs p.1, PatWithin (openBase registry X)
+        (usedNames registry X) q) ∧ ∀ m ∈ p.1.metas, m ∈ X.flatMap Constraint.termMetas)
     (heqg : ∀ e ∈ g.eqs, (∀ q ∈ eqSides e,
-        PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) q ∧
+        PatWithin (openBase registry X) (usedNames registry X) q ∧
           q.constructorOnly = true ∧ q.wellFormed = true) ∧
       ∀ m ∈ e.toTrace.termMetas, m ∈ X.flatMap Constraint.termMetas)
     (hheq : ∀ a ∈ g.eqs, a.evalT registry.theory dt (guardVal registry.theory g.xs tv v)
@@ -2137,20 +2137,20 @@ theorem instanceRead_of_bindsAt {X : Ctx Sig} {tv : Sig.TermValuation}
     (hobs : ∀ p ∈ g.guards, ∃ A, (A, slot p.2) ∈ observedList (readCtx X) ∧
       (∀ a ∈ actionArgs (resolveAct (ctxDefs registry.theory (readCtx X))
         ((ctxDefs registry.theory (readCtx X)).length + 1) A),
-          PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) a) ∧
+          PatWithin (openBase registry X) (usedNames registry X) a) ∧
       p.1.eval (guardVal registry.theory g.xs tv v) =
         (resolveAct (ctxDefs registry.theory (readCtx X))
           ((ctxDefs registry.theory (readCtx X)).length + 1) A).eval
-            (openNames registry (readCtx X)))
+            (openNames registry X))
     {σ : Bindings Sig} {ρ : List (TimeMetaId × TimeMetaId)}
-    (hσ : BindsAt registry (readCtx X) tv (guardVal registry.theory g.xs tv v) σ)
+    (hσ : BindsAt registry X tv (guardVal registry.theory g.xs tv v) σ)
     (hallM : ∀ x ∈ g.xs, (σ.lookup x).isSome = true)
     (hslot : ∀ p ∈ g.guards, instSlots g.is ρ p.2 = slot p.2) :
     InstanceRead registry (readCtx X) φ g σ ρ := by
   set defs := ctxDefs registry.theory (readCtx X) with hdefs
   set n := defs.length + 1 with hn
   set σs := instSubst g.xs (σ.filter fun b => g.xs.contains b.1) with hσs
-  have hσW : ∀ b ∈ σ, PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X))
+  have hσW : ∀ b ∈ σ, PatWithin (openBase registry X) (usedNames registry X)
       b.2 := fun b hb => (hσ b hb).1.within
   have hθ := normTerm_guardVal (T := registry.theory) g.xs tv v
   intro ψ hinst
@@ -2164,7 +2164,7 @@ theorem instanceRead_of_bindsAt {X : Ctx Sig} {tv : Sig.TermValuation}
       · rw [actionArgs_resolveAct, actionArgs_subst, List.map_map] at hq
         obtain ⟨q₀, hq₀, rfl⟩ := List.mem_map.mp hq
         exact patWithin_resolveN_instSubst hdefsW hσW (hGw q₀ hq₀) n
-      · rw [← act_eval_valuation, GActionPattern.eval_subst, ← hAv]
+      · rw [← act_eval_valuation_leaf, GActionPattern.eval_subst, ← hAv]
         exact GActionPattern.eval_congr G fun m hm =>
           instSubst_eval_valuation hT hsh htv hσ (hallM m) fun _ => hGm m hm
     have href : refutedIn registry defs n (readCtx X)
@@ -2188,7 +2188,7 @@ theorem instanceRead_of_bindsAt {X : Ctx Sig} {tv : Sig.TermValuation}
       have hres : resolveN defs n (s.subst σs) = resolveN defs n (t.subst σs) := by
         refine eq_of_eval_openNames hfaith _ _ (patWithin_resolveN_instSubst hdefsW hσW hsw n)
           (patWithin_resolveN_instSubst hdefsW hσW htw n) ?_
-        rw [← eval_valuation, ← eval_valuation,
+        rw [← eval_valuation_leaf, ← eval_valuation_leaf,
           subst_instSubst_eval hT hsh htv hσ hallM fun m hm' => hm m (by
             simp [FormulaAtom.toTrace, TraceFormula.termMetas, hm']),
           subst_instSubst_eval hT hsh htv hσ hallM fun m hm' => hm m (by
@@ -2218,8 +2218,8 @@ theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv :
     {dt : GDetailedTrace Sig} {φ : NNFFormula Sig} {g : Guarded Sig}
     {v : TermMetaId → Sig.GTerm} {w : TimeMetaId → Nat}
     (hT : registry.theory.constructorStructural = true)
-    (hsh : Passes ShapeTest.scope X) (hfaith : OpenNamesFaithful registry (readCtx X))
-    (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry (readCtx X) m)
+    (hsh : Passes ShapeTest.scope X) (hfaith : OpenNamesFaithful registry X)
+    (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry X m)
     (hφ : Constraint.formula φ ∈ readCtx X) (hg : guardedOf φ = some g)
     (hhold : GuardsHoldAt registry.theory dt g tv iv v w)
     (hiv : ∀ a b, a ∈ X.flatMap Constraint.freeSlots → b ∈ X.flatMap Constraint.freeSlots →
@@ -2232,10 +2232,10 @@ theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv :
   have hdW : ∀ c ∈ readCtx X, c.wellFormed = true := hsh.expand.wellFormed
   have hown : readCtx (readCtx X) = readCtx X := readCtx_readCtx X
   have hw : ∀ c ∈ readCtx X, ∀ p ∈ constraintArgs c,
-      PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) p :=
-    fun c hc p hp => patWithin_of_constraintArgs registry hc hp
+      PatWithin (openBase registry X) (usedNames registry X) p :=
+    fun c hc p hp => patWithin_of_mem_readCtx registry hc hp
   have hdefsW : ∀ d ∈ ctxDefs registry.theory (readCtx X),
-      PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) d.2 :=
+      PatWithin (openBase registry X) (usedNames registry X) d.2 :=
     patWithin_ctxDefs registry.theory fun a b hab =>
       ⟨hw _ hab a (by simp [constraintArgs, formulaArgs]),
         hw _ hab b (by simp [constraintArgs, formulaArgs])⟩
@@ -2252,10 +2252,10 @@ theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv :
           TraceFormula.termMetas, hm])⟩
   -- what the leaf's definitions resolve a pattern of the leaf to is one the matcher may bind
   have hres : ∀ p : Sig.GTermPattern,
-      PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) p →
+      PatWithin (openBase registry X) (usedNames registry X) p →
       p.constructorOnly = true → p.wellFormed = true →
       (∀ m ∈ p.metas, m ∈ X.flatMap Constraint.termMetas) →
-      Bindable registry (readCtx X) tv (resolveN (ctxDefs registry.theory (readCtx X))
+      Bindable registry X tv (resolveN (ctxDefs registry.theory (readCtx X))
         ((ctxDefs registry.theory (readCtx X)).length + 1) p) := by
     intro p hpw hc hf hm
     refine ⟨patWithin_resolveN hdefsW _ p hpw, hdO.resolveN_constructorOnly registry.theory _ hc,
@@ -2268,7 +2268,7 @@ theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv :
       metaVar_of_subst_eq_self _ (resolveN_fixed (ctxDefs_acyclic _ _) p) m hm'
     rw [htv m hmX]
     simp only [valuation]
-    rw [resolveN_of_fixed (q := .metaVar m) (by simpa using hfix)]
+    rw [← ctxDefs_readCtx, resolveN_of_fixed (q := .metaVar m) (by simpa using hfix)]
     rfl
   -- the guards' valuation
   have hθ := normTerm_guardVal (T := registry.theory) g.xs tv v
@@ -2276,8 +2276,8 @@ theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv :
   obtain ⟨-, -, -, hgd, hge⟩ := guardedOf_spec hg
   obtain ⟨-, -, hgs⟩ := binders_of_guardedOf hg
   have hdis : ∀ d ∈ φ.peelAll.2.2.disjuncts, d.constructorOnly = true ∧
-      (∀ p ∈ formulaArgs d, PatWithin (openBase registry (readCtx X))
-        (usedNames registry (readCtx X)) p) ∧
+      (∀ p ∈ formulaArgs d, PatWithin (openBase registry X)
+        (usedNames registry X) p) ∧
       (∀ m ∈ d.termMetas, m ∈ X.flatMap Constraint.termMetas) ∧ d.wellFormed = true := by
     intro d hd
     have hφc : φ.passes .noDestructor = true :=
@@ -2293,15 +2293,15 @@ theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv :
       rwa [NNFFormula.peelAll, formulaArgs_peelAllAux] at this
     · exact termMetas_peelAllAux φ [] [] m (termMetas_of_mem_disjuncts hd m hm)
   have hguard : ∀ p ∈ g.guards, p.1.constructorOnly = true ∧
-      (∀ q ∈ actionArgs p.1, PatWithin (openBase registry (readCtx X))
-        (usedNames registry (readCtx X)) q) ∧ ∀ m ∈ p.1.metas, m ∈ X.flatMap Constraint.termMetas :=
+      (∀ q ∈ actionArgs p.1, PatWithin (openBase registry X)
+        (usedNames registry X) q) ∧ ∀ m ∈ p.1.metas, m ∈ X.flatMap Constraint.termMetas :=
     fun p hp => by
       obtain ⟨hc, hpw, hm, -⟩ := hdis _ (hgd p hp)
       exact ⟨hc, fun q hq => hpw q hq, fun m hm' => hm m (by
         simpa [NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
           TraceFormula.termMetas] using hm')⟩
   have heqg : ∀ e ∈ g.eqs, (∀ q ∈ eqSides e,
-      PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) q ∧
+      PatWithin (openBase registry X) (usedNames registry X) q ∧
         q.constructorOnly = true ∧ q.wellFormed = true) ∧
       ∀ m ∈ e.toTrace.termMetas, m ∈ X.flatMap Constraint.termMetas :=
     fun e he => by
@@ -2320,7 +2320,7 @@ theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv :
           · exact ⟨hpw _ (by simp [formulaArgs]), hc.2, hdw.2⟩
       | _ => simp [eqSides] at hq
   -- the guards' free variables, bound to what the definitions resolve them to
-  have hGF : BindsAt registry (readCtx X) tv (guardVal registry.theory g.xs tv v)
+  have hGF : BindsAt registry X tv (guardVal registry.theory g.xs tv v)
       (guardFree (ctxDefs registry.theory (readCtx X))
         ((ctxDefs registry.theory (readCtx X)).length + 1) g) := by
     intro b hb
@@ -2337,16 +2337,16 @@ theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv :
       ?_⟩
     have hyx' : y ∉ g.xs := by simpa using hyx
     simp only [guardVal, overM, hyx', ↓reduceIte]
-    rw [htv y hyX, normTerm_eq_of_constructorOnly hT _ (valuation_constructorOnly hdO y)]
-    rfl
+    rw [htv y hyX, normTerm_eq_of_constructorOnly hT _ (valuation_constructorOnly_leaf hdO y)]
+    exact (eval_valuation_leaf registry X (.metaVar y)).symm
   -- the observations of the action guards, after the definitions, have the guards' values
-  have hobs' : ∀ p ∈ g.guards, ∃ A, (A, slot p.2) ∈ observedList (readCtx (readCtx X)) ∧
+  have hobs' : ∀ p ∈ g.guards, ∃ A, (A, slot p.2) ∈ observedList (readCtx X) ∧
       (∀ a ∈ actionArgs (resolveAct (ctxDefs registry.theory (readCtx X))
-        ((ctxDefs registry.theory (readCtx X)).length + 1) A), Bindable registry (readCtx X) tv a) ∧
+        ((ctxDefs registry.theory (readCtx X)).length + 1) A), Bindable registry X tv a) ∧
       p.1.eval (guardVal registry.theory g.xs tv v) =
         (resolveAct (ctxDefs registry.theory (readCtx X))
           ((ctxDefs registry.theory (readCtx X)).length + 1) A).eval
-            (openNames registry (readCtx X)) := by
+            (openNames registry X) := by
     intro p hp
     obtain ⟨-, A, hA, hAv⟩ := hobs p hp
     have hAc := mem_of_observedList hA
@@ -2356,7 +2356,7 @@ theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv :
       meta_mem_of_formula_mem_readCtx hAc (by
         simpa [Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
           TraceFormula.termMetas] using hm)
-    refine ⟨A, by rw [hown]; exact hA, ?_, ?_⟩
+    refine ⟨A, hA, ?_, ?_⟩
     · rw [actionArgs_resolveAct]
       intro a ha
       obtain ⟨a₀, ha₀, rfl⟩ := List.mem_map.mp ha
@@ -2364,13 +2364,13 @@ theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv :
         (actionArgs_constructorOnly hAd a₀ ha₀) (actionArgs_wellFormed hAw a₀ ha₀) fun m hm => hAX m (by
           rw [GActionPattern.metas_eq_actionArgs]
           exact List.mem_flatMap.mpr ⟨a₀, ha₀, hm⟩)
-    · have hvn : ∀ m, registry.theory.normTerm (valuation registry (readCtx X) m) =
-          valuation registry (readCtx X) m := fun m =>
-        normTerm_eq_of_constructorOnly hT _ (valuation_constructorOnly hdO m)
+    · have hvn : ∀ m, registry.theory.normTerm (valuation registry X m) =
+          valuation registry X m := fun m =>
+        normTerm_eq_of_constructorOnly hT _ (valuation_constructorOnly_leaf hdO m)
       rw [← evalT_eq_eval_of_constructorOnly hT hθ p.1 (hguard p hp).1, ← hAv,
         GActionPattern.evalT_congr registry.theory A (fun m hm => htv m (hAX m hm)),
         evalT_eq_eval_of_constructorOnly hT hvn A hAd]
-      exact act_eval_valuation registry (readCtx X) A
+      exact act_eval_valuation_leaf registry X A
   -- the run of the action guards
   obtain ⟨σ₁, ρ₁, hrun, hσ₁, hs₁, hb₁, hρ₁, hany₁, -⟩ := realRun_of_observed (tv := tv) hfaith
     g.guards _ [] (fun p hp => (hguard p hp).2.1) hobs' hGF (by simp)
@@ -2384,7 +2384,7 @@ theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv :
     · exact ⟨hgs p hp, (hobs p hp).1⟩
   -- the equation guards, whatever their order: every binder is bound, at its value
   obtain ⟨σ, ρ, hmem, hσ, hρ, -, hallM, hallT⟩ := mem_matchEqGuards_of_guardedOf
-    (own := readCtx X) (tv := tv) (acs := Thunk.mk fun _ => acSymbols registry.theory)
+    (own := X) (tv := tv) (acs := Thunk.mk fun _ => acSymbols registry.theory)
     (defs := ctxDefs registry.theory (readCtx X))
     (n := (ctxDefs registry.theory (readCtx X)).length + 1) (capped := true) hT hfaith hθ hg
     (fun e he => (heqg e he).1) hhold.2
@@ -2399,7 +2399,11 @@ theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv :
       obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hi
       exact hany₁ p hp) hσ₁ hρ₁'
   have hMA : MatchAt registry (readCtx X) g tv iv v w σ₁ σ ρ₁ ρ := by
-    refine ⟨hrun, hmem, ?_, fun x hx => ?_, fun i hi => ?_⟩
+    have hobs : ObsReal X = ObsReal (readCtx X) := by
+      funext defs n A s
+      unfold ObsReal
+      rw [hown]
+    refine ⟨hobs ▸ hrun, hmem, ?_, fun x hx => ?_, fun i hi => ?_⟩
     · refine List.all_eq_true.mpr fun b hb => ?_
       have hbB := (hσ b (List.mem_of_mem_filter hb)).1
       simp [hbB.ctor, hbB.wf]
@@ -2480,7 +2484,7 @@ theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv :
       (fun p hp => ⟨(hguard p hp).2.1, (hguard p hp).2.2⟩) heqg hhold.2
       (fun p hp => by
         obtain ⟨A, hA, hb, hv⟩ := hobs' p hp
-        exact ⟨A, by rw [hown] at hA; exact hA, fun a ha => (hb a ha).within, hv⟩)
+        exact ⟨A, hA, fun a ha => (hb a ha).within, hv⟩)
       hσ hallM hslotρ
   exact matchRead_of_matchAt hMA hread htime
 

@@ -32,16 +32,16 @@ variable {Sig : GProtocolSignature}
 /-! ## Categories -/
 
 /-- **A kind of constraint**: equations, negated or not; actions, observed or negated; orderings and
-equalities of time points; every other formula; sort conditions; nodes; edges; chains; the loose
-records of a step (a conclusion, `conclusionAt`); and normal-form conditions.  Atoms are apart from
+equalities of time points; every other formula; sort conditions; nodes; edges; chains; and
+normal-form conditions.  Atoms are apart from
 the other formulas: no binder and no universal is an atom. -/
 inductive Category where
-  | equation | action | time | formula | sort | node | edge | chain | loose | normal
+  | equation | action | time | formula | sort | node | edge | chain | normal
   deriving DecidableEq, Repr
 
 /-- Every category. -/
 def Category.all : List Category :=
-  [.equation, .action, .time, .formula, .sort, .node, .edge, .chain, .loose, .normal]
+  [.equation, .action, .time, .formula, .sort, .node, .edge, .chain, .normal]
 
 theorem Category.mem_all (k : Category) : k ∈ Category.all := by
   cases k <;> simp [Category.all]
@@ -56,7 +56,6 @@ def _root_.Tamalean.Core.Refutation.Checker.Constraint.cat : Constraint Sig → 
   | .node _ _ => .node
   | .edge _ _ _ _ => .edge
   | .chain _ _ _ _ => .chain
-  | .conclusionAt _ _ => .loose
   | .irreducible _ | .irreducibleAC _ => .normal
 
 theorem cat_formula (φ : NNFFormula Sig) :
@@ -182,8 +181,8 @@ inductive Piece (Sig : GProtocolSignature) where
   actions, the equations the unification kept (`unifiedRuleBody`), and its premises exploited at
   slots from `base` (`withExploit`). -/
   | step (lr : GLawfulProtocolRule Sig) (u : Unified Sig) (off : Nat) (p : TimeMetaId) (base : Nat)
-  /-- A step of the rule `lr` at `#d`, recorded with its conclusions (`stepRecord`), at the
-  instance the unification `u` gives, renamed above `off`, its premises exploited at slots from
+  /-- A step of the rule `lr` at `#d`, recorded as its node (`stepRecord`), at the instance the
+  unification `u` gives, renamed above `off`, its premises exploited at slots from
   `base`, and the equations the unification kept. -/
   | recorded (lr : GLawfulProtocolRule Sig) (u : Unified Sig) (off : Nat) (d : TimeMetaId)
       (base : Nat)
@@ -233,8 +232,8 @@ def Piece.cats : Piece Sig → Category → Bool
   | .logged _ _ _, k => k == .action || k == .time
   | .step _ _ _ _ _, k => k == .node || k == .sort || k == .action || k == .time ||
       k == .equation || k == .edge
-  | .recorded _ _ _ _ _, k => k == .node || k == .loose || k == .sort || k == .action ||
-      k == .time || k == .equation || k == .edge
+  | .recorded _ _ _ _ _, k => k == .node || k == .sort || k == .action || k == .time ||
+      k == .equation || k == .edge
   | .coerce _ _, k => k == .node
   | .edge _ _ _ _, k => k == .edge
   | .chain _ _ _, k => k == .chain
@@ -361,7 +360,7 @@ inductive EdgeFrom (registry : GRuleRegistry Sig) (ctx C : Ctx Sig) :
 the source table `table`, as a piece of the case `C`.  Of the three pieces that add the step a
 case is for, it also says what the case adds with it: a step of a rule without actions comes with
 the edge from it (`solvePremise`), a recorded step with the chain from its conclusion, and a chain
-with its start's conclusions recorded (`stepRecord`).  A step a goal adds is of no rule that
+with the node of its start (`stepRecord`).  A step a goal adds is of no rule that
 concludes a `KD`, where the evidence says that only `irecv` and the deconstruction rules conclude
 one: `solveAction` adds steps of rules with actions, and `solvePremise` solves a `KD` premise by a
 chain then (`kdPremiseBranch`). -/
@@ -401,8 +400,7 @@ def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   | .edge s k t l => EdgeFrom registry ctx C s k t l
   | .chain d t l =>
       (∃ lr θ, Constraint.node d (Node.ofSubst lr θ) ∈ C ∧
-        (lr = AttackerRules.irecv Sig ∨ lr.rule.isDeconstruction = true) ∧
-        ∀ F ∈ (Node.ofSubst lr θ).conclusions, Constraint.conclusionAt F d ∈ C) ∧
+        (lr = AttackerRules.irecv Sig ∨ lr.rule.isDeconstruction = true)) ∧
       ∃ n w, (nodesAt ctx t).head? = some n ∧ n.premise? l = some (GFactPattern.KD w)
   | .imported e n u leaf => n = next ∧ e ∈ table ∧ leaf ∈ e.cases ∧
       e.appliesAt registry next ctx u = true ∧ ∃ A s, e.useAt? A s = some u
@@ -509,8 +507,9 @@ theorem Piece.cats_spec (registry : GRuleRegistry Sig) [RegistryEvidence registr
   | .recorded lr u off d base, _, c, hc => by
       rcases List.mem_append.mp hc with hc | hc
       · rcases cat_withExploit registry hc with hc | h | h | h | h | h
-        · simp only [stepRecord, List.mem_cons, List.mem_map] at hc
-          rcases hc with rfl | ⟨_, -, rfl⟩ <;> simp [Piece.cats, Constraint.cat]
+        · rw [stepRecord, List.mem_singleton] at hc
+          subst hc
+          simp [Piece.cats, Constraint.cat]
         all_goals simp [Piece.cats, h]
       · simp [Piece.cats, cat_unifiedEquations hc]
   | .coerce _ _, _, d, hd | .edge _ _ _ _, _, d, hd | .chain _ _ _, _, d, hd => by
@@ -624,8 +623,7 @@ theorem Piece.node_mem_recorded (registry : GRuleRegistry Sig) [RegistryEvidence
   rcases List.mem_append.mp h with h | h
   · rcases node_mem_withExploit registry h with h | ⟨t, ht, hsub⟩
     · refine .inl ?_
-      simp only [stepRecord, List.mem_cons, Constraint.node.injEq, List.mem_map, reduceCtorEq,
-        and_false, exists_false, or_false] at h
+      simp only [stepRecord, List.mem_singleton, Constraint.node.injEq] at h
       exact h
     · exact .inr ⟨t, ht, fun c hc => List.mem_append_left _ (hsub hc)⟩
   · have := cat_unifiedEquations h

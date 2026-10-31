@@ -98,9 +98,6 @@ def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     Constraint Sig → Prop
   | .formula phi => phi.evalT registry.theory dt tv iv
   | .termCondition c => c.evalT registry.theory tv
-  | .conclusionAt F slot =>
-      ∃ h : iv slot < dt.length,
-        F.evalT registry.theory tv ∈ (dt[iv slot]'h).conclusion
   | .node slot n =>
       ∃ h : iv slot < dt.length, (dt[iv slot]'h).lawfulRule = n.rule ∧
         ∀ x ∈ n.rule.rule.params,
@@ -120,7 +117,6 @@ theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   cases c with
   | formula phi => exact phi.evalT_congr_iv registry.theory dt tv h
   | termCondition _ => simp [holds]
-  | conclusionAt F slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | node slot n => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | edge s k t l =>
       simp only [holds]
@@ -137,9 +133,6 @@ theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   cases c with
   | formula phi => exact phi.evalT_congr_tv registry.theory dt iv h
   | termCondition condition => exact condition.evalT_congr registry.theory h
-  | conclusionAt F slot =>
-      simp only [holds]
-      rw [GFactPattern.evalT_congr registry.theory F h]
   | node slot n =>
       simp only [holds]
       refine exists_congr fun hs => and_congr_right fun _ => forall₂_congr fun x hx => ?_

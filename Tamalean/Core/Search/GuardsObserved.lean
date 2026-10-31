@@ -174,7 +174,7 @@ theorem SolvedLaid.observed_of_node (h : SolvedLaid registry X cert) (hau : Acti
     (hl : (labelsD registry (laidTrace registry X cert))[(laidRealization registry X cert).iv s]? =
       some l) {a : GAction Sig} (ha : a ∈ l) :
     ∃ C, Constraint.observed C s ∈ X ∧
-      C.evalT registry.theory (valuation registry (readCtx X)) = a := by
+      C.evalT registry.theory (valuation registry X) = a := by
   obtain ⟨st, hst, hagree⟩ := h.stepOfNode hn
   obtain ⟨R, st', hst', rfl⟩ := h.label_cases hl
   rw [hst] at hst'

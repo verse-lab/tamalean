@@ -320,7 +320,7 @@ inductive Goal (Sig : GProtocolSignature) where
   /-- The ordering `r` is pending. -/
   | unordered (r : Reduction Sig)
   /-- The leaf has `KD t` at `#s`, for a message variable `t` that nothing constrains: in a state,
-  as a recorded conclusion, or at the start of a chain from conclusion `k` of `#s`. -/
+  as a node's conclusion, or at the start of a chain from conclusion `k` of `#s`. -/
   | kdOfVariable (t : Sig.GTermPattern) (s : TimeMetaId)
 
 /-! ## The constraint graph -/
@@ -510,7 +510,8 @@ def pairingGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ct
   (eagerSplitMoves registry D ctx r).map Goal.unsplit
 
 /-- **The pending merges**: those of the criteria (`mergeMoves`); and, whatever
-the criteria, the merge of two classes of slots without a step that log one `KU`. -/
+the criteria, the merge of two classes of slots without a step that log one `KU`.  It is given the
+context itself, whose nodes the merges of `KD` read. -/
 def mergeGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : List (Goal Sig) :=
   let logged := r.logged.filter fun (_, _, s) => (v.stepAt s).isNone
@@ -533,20 +534,16 @@ def kdOfVariableGoal (v : View Sig) (F : GFactPattern Sig) (s : TimeMetaId) : Op
   | _ => none
 
 /-- **The `KD` of message variables that nothing sorts** (`kdOfVariableGoal`): in a state (a
-premise of a node), or as a conclusion the context's expansion records, in the expansion's
-order. -/
+premise of a node), or as a conclusion of a node, whatever its rule, in the context's order. -/
 def kdOfVariableGoals (v : View Sig) (ctx : Ctx Sig) : List (Goal Sig) :=
   ctx.flatMap fun c => match c with
     | .node s n => n.premises.filterMap (kdOfVariableGoal v · s) ++
-        (n.record s).filterMap fun c => match c with
-          | .conclusionAt F _ => kdOfVariableGoal v F s
-          | _ => none
-    | .conclusionAt F s => (kdOfVariableGoal v F s).toList
+        n.conclusions.filterMap (kdOfVariableGoal v · s)
     | _ => []
 
 /-- **The pending orderings, and the `KD` of a variable**, for criteria that order deconstruction
 before construction: the orderings (`kdBeforeKuMoves`); then every `KD` of a message variable that
-nothing sorts, in a state or as a recorded conclusion (`kdOfVariableGoals`); then every chain that
+nothing sorts, in a state or as a conclusion (`kdOfVariableGoals`); then every chain that
 starts at a message variable (`chainWaits`), its start read by position.  It is given the context
 itself, and reads its expansion (`readCtx`), and its nodes. -/
 def orderGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
@@ -576,6 +573,6 @@ def openGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   classGoals registry v ++ layoutGoals v ctx ++ supplyGoals v raw ++
     actionGoals registry v ctx ++ attackerGoals registry D v raw cert ++
     formulaGoals registry lemmas ctx next ++ pairingGoals registry D ctx r ++
-    mergeGoals registry D v ctx r ++ orderGoals registry D v raw r
+    mergeGoals registry D v raw r ++ orderGoals registry D v raw r
 
 end Tamalean.Core.Refutation.SolvedForm

@@ -116,8 +116,7 @@ theorem unifiedIn_stepRecord {lr : GLawfulProtocolRule Sig} {σ : TermMetaId →
     {d : TimeMetaId} (h : lr.rule.actions = []) : UnifiedIn C (stepRecord lr σ d) := by
   refine ⟨fun s k t l he => ?_, fun s n' hn => ?_⟩
   · simp [stepRecord] at he
-  · simp only [stepRecord, List.mem_cons, Constraint.node.injEq, List.mem_map, reduceCtorEq,
-      and_false, exists_false, or_false] at hn
+  · simp only [stepRecord, List.mem_singleton, Constraint.node.injEq] at hn
     obtain ⟨rfl, rfl⟩ := hn
     exact actionsLogged_of_nil (by rw [Node.actions_ofSubst, h]; rfl)
 

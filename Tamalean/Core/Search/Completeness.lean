@@ -8,7 +8,7 @@ import Tamalean.Core.Search.LaidRules
 import Tamalean.Core.Search.LaidCriteria
 import Tamalean.Core.Search.LayoutSound
 import Tamalean.Core.Search.GraphProgress
-import Tamalean.Core.Search.LooseOfStep
+import Tamalean.Core.Search.UnifiedFacts
 import Tamalean.Core.Search.EdgeMoves
 import Tamalean.Core.Search.CoveredSlots
 import Tamalean.Core.Search.SearchConcrete
@@ -117,9 +117,8 @@ do, the last where the context has no such name, `SearchNamesUnprimed.of_scope`)
 solved check rests on.  It is the central list of the invariants the search maintains, one
 documented field per invariant (`Invariant`, `Invariants.lean`), proved by induction over
 `Reached` from the scope: one run of the framework's generic theorem on their conjunction
-(`Reached.invariantOn`), and beside it the two invariants of the loose records, which keep proofs
-of their own.  The edges, the actions, the loggings of the `KU` premises and the facts recorded
-loosely are stated over the solutions of the equations, not after the context's definitions,
+(`Reached.invariantOn`).  The edges, the actions and the loggings of the `KU` premises are stated
+over the solutions of the equations, not after the context's definitions,
 which change as the context grows; at a solved leaf they give the forms the construction reads
 (`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`), and one
 fact after the definitions (`SolvedForm.resFact_eq_of_factsUnified`).  Every field is proved:
@@ -158,8 +157,7 @@ a source table's goal of the scope has one, and no reduction adds one.  That
 at those time points the trace realizes the leaf's nodes, premises, conclusions, observed
 actions, sort conditions, and facts in the state, and an edge goes forward between two facts that
 are one (`BuiltFromSolved.holdsB`, `BuiltFromSolved.edge_lt`, `BuiltFromSolved.edge_facts`, from
-`RealizationSound.lean`): the facts the leaf records loosely, next to a node, are the node's
-(`SolvedForm.LooseOfStep`, from the invariant's `LooseTied`, in `LooseOfStep.lean`); the step of a
+`RealizationSound.lean`): a node's facts are read off its rule instance; the step of a
 class with a node is its node's (`SolvedForm.classStep`), one rule instance with every other node
 of the class (the check's condition on classes and instances), so that the solved check's
 conditions on equations and sorts, classes and instances and observed actions relate the leaf's
@@ -247,7 +245,7 @@ done, the leaf has a cycle of orderings, which the leaf test closes
 carries the variable, along the leaf's edges, chains and loggings, reaches the variable's `KU`
 before the step: the rules bind the variable in a premise (`GRuleRegistry.Grounded`), the premise
 has its edge, its chain or its logging, and a logged `KU` of a term with the variable is split,
-merged or built by a step.  The ordering of a recorded conclusion `KD` of the variable before
+merged or built by a step.  The ordering of a node's conclusion `KD` of the variable before
 that logging (Tamarin's forbidden chain), or the merge of two loggings of its `KU`, closes the
 cycle.  That a sort
 condition the leaf does not meet is closed (`leafCloses_of_sort`): it is one
@@ -426,7 +424,7 @@ theorem conditions_of_firstFailure_trace {registry : GRuleRegistry Sig}
         ctx (cert.withNodes ctx) = none ∧
       pairingFailure registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = none ∧
       mergeFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx))
-        (readCtx ctx) (Resolved.of registry (readCtx ctx)) = none ∧
+        ctx (Resolved.of registry (readCtx ctx)) = none ∧
       orderFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx))
         ctx (Resolved.of registry (readCtx ctx)) = none ∧
       openGoals registry D lemmas ctx cert next = [] := by
@@ -661,8 +659,7 @@ structure TableScope (registry : GRuleRegistry Sig) (table : List (SourceEntry S
   without a table or graph sources, and with evidence that every rule concluding a `KU` logs it,
   as the model's (`ModelScope.kuLogged`), so that the checker logged the `KU` premises of the
   leaves' nodes (`Invariant.kuPremisesLogged`), and that only `irecv` and the deconstruction rules
-  conclude `KD` (`ModelScope.kdFromOutputs`), so that the checker recorded every conclusion `KD`
-  of the leaves' nodes (`Invariant.kdRecorded`). -/
+  conclude `KD`, as the model's (`ModelScope.kdFromOutputs`). -/
   checked : ∀ e ∈ table, ∃ (E : RegistryEvidence registry) (D : CriteriaData Sig),
     E.kuLogged = true ∧ E.kdFromOutputs = true ∧ D.table = [] ∧ D.graphSources = [] ∧
       @checkLeafPlan Sig registry E D e.goal e.plan = some e.leafCtxs
@@ -765,8 +762,8 @@ theorem TableScope.invariant (ht : TableScope registry table)
     (hg : registry.theory.groups = []) : Invariant.OnTable registry table := fun e he => by
   have hf := ht.goal_formulasAndSortsB he
   refine ⟨hf, fun leaf hl => ?_⟩
-  obtain ⟨E, D, hku, hkd, hD, hr⟩ := ht.reached he hl
-  refine hr.invariantOn hT hv hg hrules ha hsv hku hkd hD (fun _ h => nomatch h)
+  obtain ⟨E, D, hku, -, hD, hr⟩ := ht.reached he hl
+  refine hr.invariantOn hT hv hg hrules ha hsv hku hD (fun _ h => nomatch h)
     (Invariant.of_checks hf (ht.goal_constructorOnlyB he) (ht.goal_wellFormedB he)
       (ht.goal_unprimedNamesB he) (ht.goal_guardedUniversalsB he) (ht.decided e he).1
       (ht.decided e he).2 (ht.binders e he))
@@ -869,11 +866,10 @@ structure ModelScope (registry : GRuleRegistry Sig)
   /-- **Only `irecv` and the deconstruction rules conclude `KD`** (`GRuleRegistry.kdFromOutputsB`),
   as in Tamarin's intruder, where a message the attacker deconstructs comes from an output.  The
   search's evidence then solves a `KD` premise by a chain from a received output
-  (`kdPremiseBranch`), which records the conclusion of every step on it, so that the merges and the
-  ordering moves read every `KD` a step concludes (`Invariant.kdRecorded`).  A registry with
-  another rule that concludes a `KD`, such as `[KU x] --> [KD x]` (`Test/Checker/Chains.lean`), is
-  outside: there `solvePremise` adds the step that concludes a `KD` premise with an edge and no
-  record, which neither the merges nor the ordering moves read. -/
+  (`kdPremiseBranch`).  No proof of the statements reads this field since the merges and the
+  ordering moves read the conclusions of every node off its rule instance; a registry with
+  another rule that concludes a `KD`, such as `[KU x] --> [KD x]` (`Test/Checker/Chains.lean`),
+  stays outside the scope all the same. -/
   kdFromOutputs : registry.kdFromOutputsB = true
   /-- **Every rule that logs `KU p` concludes `KU p`** (`GRuleRegistry.kuConcludedB`), as each of
   Tamarin's intruder rules does: the step at the slot where a node's `KU` premise is logged has
@@ -934,7 +930,7 @@ registry `registry`, whose theory the witness evaluator reads.  Each field is de
 (`Ctx.seedScopeB`). -/
 structure SeedScope (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) : Prop where
   /-- It has no constraint but formulas (`Ctx.formulasOnlyB`), as `enterSeed` builds it: no
-  node, no normal-form condition, and no fact recorded loosely. -/
+  node and no normal-form condition. -/
   formulas : ctx₀.formulasOnlyB = true
   /-- It applies no destructor (`Ctx.constructorOnlyB`): a lemma such as
   `All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = <a, b> ==> not (a = a)` is outside. -/
@@ -1020,10 +1016,10 @@ the model's source table, whose leaves keep it because they are contexts the che
 their goals (`TableScope.invariant`). -/
 theorem Reached.invariant {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (S : AnyCriteriaScope registry D ctx₀)
-    (hku : E.kuLogged = true) (hkd : E.kdFromOutputs = true) (h : Reached registry D ctx₀ ctx) :
+    (hku : E.kuLogged = true) (h : Reached registry D ctx₀ ctx) :
     Invariant registry ctx :=
   have M := S.model
-  h.invariantOn M.theory.1 M.theory.2.1 M.theory.2.2 M.rulesPass M.attacker M.sides hku hkd
+  h.invariantOn M.theory.1 M.theory.2.1 M.theory.2.2 M.rulesPass M.attacker M.sides hku
     M.graphTableOf
     (M.tableScope.invariant M.theory.1 M.rulesPass M.attacker M.sides M.theory.2.1 M.theory.2.2)
     (Invariant.of_checks (formulasAndSortsB_of_formulasOnlyB S.seed.formulas)
@@ -1040,8 +1036,8 @@ theorem SearchNamesUnprimed.of_scope {registry : GRuleRegistry Sig}
     (S : AnyCriteriaScope registry D ctx₀) : SearchNamesUnprimed registry D ctx₀ :=
   fun _ _ _ _ hr hm =>
     SearchNames.dac_of_mem_acceptedMoves S.model.theory.1
-      (hr.invariant S S.model.kuLogged S.model.kdFromOutputs).shape.unprimed
-      (hr.invariant S S.model.kuLogged S.model.kdFromOutputs).shape hm
+      (hr.invariant S S.model.kuLogged).shape.unprimed
+      (hr.invariant S S.model.kuLogged).shape hm
 
 /-! ## The leaves the statements are about -/
 
@@ -1064,8 +1060,7 @@ theorem OpenReachable.of_search {registry : GRuleRegistry Sig}
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
     (hopen : searchCloses registry D l.next l.ctx = false) :
     OpenReachable registry D ctx₀ l :=
-  ⟨hl, hopen, (hl.reached (SearchNamesUnprimed.of_scope S)).invariant S S.model.kuLogged
-    S.model.kdFromOutputs⟩
+  ⟨hl, hopen, (hl.reached (SearchNamesUnprimed.of_scope S)).invariant S S.model.kuLogged⟩
 
 /-! ## A solved leaf yields an attack -/
 
@@ -1150,8 +1145,6 @@ theorem BuiltFromSolved.checked {registry : GRuleRegistry Sig}
       shape := ho.invariant.shape
       noEquationFailure := he
       noClassFailure := hcl
-      looseOfStep := looseOfStep_of_looseTied hT ho.invariant.shape he
-        ho.invariant.looseTied
       noActionFailure := hact
       acyclic := ho.cyclicOrder_eq_false
       noSlotEqClash := ho.slotEqClash_eq_false
@@ -1184,12 +1177,11 @@ theorem BuiltFromSolved.timed {registry : GRuleRegistry Sig}
   obtain ⟨cert, -, -, rfl⟩ := hB.laid
   exact fun c hc t ht => mem_laidRealization_times (List.mem_flatMap.mpr ⟨c, hc, ht⟩)
 
-/-- **The constraints of a context a step at their slot realizes**: its nodes, premises, conclusions
-and facts in a state, and the actions it observes at a slot. -/
+/-- **The constraints of a context a step at their slot realizes**: its nodes, and the actions it
+observes at a slot. -/
 def placesAtSlots : Constraint Sig → Bool
   | .formula (.atom true (.action _ _)) => true
-  | .node .. | .conclusionAt .. =>
-      true
+  | .node .. => true
   | _ => false
 
 /-- **The trace built from a solved leaf realizes its constraints of steps and sorts**, under
@@ -1207,7 +1199,7 @@ theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig}
     c.holdsB registry w rz.tv rz.iv π = true := by
   obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hT
   have htv : ∀ m ∈ c.termMetas, (laidRealization registry l.ctx cert).tv m =
-      valuation registry (readCtx l.ctx) m := fun m hm =>
+      valuation registry l.ctx m := fun m hm =>
     laidRealization_tv (List.mem_flatMap.mpr ⟨c, hc, hm⟩)
   cases c with
   | formula ψ =>
@@ -1220,7 +1212,6 @@ theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig}
             | (rcases hk with hk | ⟨_, hk⟩ <;> cases hk)
       | _ => rcases hk with hk | ⟨_, hk⟩ <;> cases hk
   | termCondition cond => exact h.holdsB_termCondition hc htv _ _
-  | conclusionAt F t => exact h.holdsB_conclusionAt hc htv _
   | node t n => exact h.holdsB_node hc htv _
   | edge | chain | irreducible | irreducibleAC => rcases hk with hk | ⟨_, hk⟩ <;> cases hk
 
@@ -1292,7 +1283,7 @@ theorem BuiltFromSolved.formulas {registry : GRuleRegistry Sig}
     (π : Nat → Nat → Option (Nat × Nat)) :
     (Constraint.formula ψ).holdsB registry w rz.tv rz.iv π = true := by
   have hd := ((hB.1.reachable.reached (SearchNamesUnprimed.of_scope S)
-   ).invariant S S.model.kuLogged S.model.kdFromOutputs).decidedFormulas _ hψ
+   ).invariant S S.model.kuLogged).decidedFormulas _ hψ
   simp only [Constraint.decOK, Bool.true_and, Bool.or_eq_true] at hd
   show formulaB registry.theory (labelsD registry w) rz.tv rz.iv ψ = true
   rw [← labelsOf_traceOfD]
@@ -1322,11 +1313,11 @@ theorem BuiltFromSolved.holdsB_equation {registry : GRuleRegistry Sig}
   have hsh := h.shape _ hc
   simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace,
     TraceFormula.passes, Bool.and_eq_true] at hsh
-  have hv : a.eval (valuation registry (readCtx l.ctx)) =
-      b.eval (valuation registry (readCtx l.ctx)) :=
-    eval_eq_of_equated (read := readCtx l.ctx) hT h.shape.expand hsh.1 hsh.2 heq
+  have hv : a.eval (valuation registry l.ctx) =
+      b.eval (valuation registry l.ctx) :=
+    eval_eq_of_equated (X := l.ctx) hT h.shape.expand hsh.1 hsh.2 heq
   have htv : ∀ m ∈ a.metas ++ b.metas,
-      (laidRealization registry l.ctx cert).tv m = valuation registry (readCtx l.ctx) m :=
+      (laidRealization registry l.ctx cert).tv m = valuation registry l.ctx m :=
     fun m hm => laidRealization_tv (List.mem_flatMap.mpr ⟨_, hc, by
       simpa [Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
         TraceFormula.termMetas] using hm⟩)
@@ -1389,7 +1380,7 @@ theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
   have hclash := hB.1.orderClash_eq_false
   have hopen := hB.1.openContra_eq_false
   have hu := hB.1.invariant.actionsUnified
-  have hnx := hB.1.invariant.shape.expand.unprimedNamesB
+  have hnx := hB.1.invariant.shape.unprimedNamesB
   have hguard := hB.1.invariant.guardedUniversals
   obtain ⟨hform, hlay⟩ := formulas_of_leafFailure hB.2.1
   obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hT
@@ -1914,7 +1905,7 @@ theorem BuiltFromSolved.matchRead {registry : GRuleRegistry Sig}
     {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
     (halone : registry.attackerActionsAloneB = true)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
-    (hfaith : OpenNamesFaithful registry (readCtx l.ctx)) {ψ : NNFFormula Sig} {g : Guarded Sig}
+    (hfaith : OpenNamesFaithful registry l.ctx) {ψ : NNFFormula Sig} {g : Guarded Sig}
     (hψ : Constraint.formula ψ ∈ readCtx l.ctx) (hg : guardedOf ψ = some g)
     {v : TermMetaId → Sig.GTerm} {w' : TimeMetaId → Nat}
     (hG : GuardsHoldAt registry.theory (traceOfD registry w) g rz.tv rz.iv v w') :
@@ -1972,11 +1963,11 @@ theorem supplies_of_supplyFailure {registry : GRuleRegistry Sig} {X : Ctx Sig}
 /-- **The merge moves are done where the check's condition on them holds.** -/
 theorem mergeMoves_nil_of_mergeFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {X : Ctx Sig} {v : View Sig}
-    (hmerge : mergeFailure registry D v (readCtx X) (Resolved.of registry (readCtx X)) = none) :
-    mergeMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = [] := by
+    (hmerge : mergeFailure registry D v X (Resolved.of registry (readCtx X)) = none) :
+    mergeMoves registry D X (Resolved.of registry (readCtx X)) = [] := by
   rw [mergeFailure_eq] at hmerge
   have hm := Option.map_eq_none_iff.mp hmerge
-  cases h' : (mergeMoves registry D (readCtx X) (Resolved.of registry (readCtx X))).head? with
+  cases h' : (mergeMoves registry D X (Resolved.of registry (readCtx X))).head? with
   | none => exact List.head?_eq_none_iff.mp h'
   | some r => rw [h'] at hm; cases hm
 
@@ -1984,13 +1975,12 @@ theorem mergeMoves_nil_of_mergeFailure {registry : GRuleRegistry Sig} {D : Crite
 loggings of one `KU`. -/
 theorem mergePairs_nil_of_mergeFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {X : Ctx Sig} {cert : Certificate Sig} (hku : D.kuUnique = true)
-    (hmerge : mergeFailure registry D (leafView registry X cert) (readCtx X)
+    (hmerge : mergeFailure registry D (leafView registry X cert) X
       (Resolved.of registry (readCtx X)) = none) :
     mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [] := by
   have hmm := mergeMoves_nil_of_mergeFailure hmerge
   unfold mergeMoves at hmm
-  simp only [hku, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff,
-    readCtx_readCtx] at hmm
+  simp only [hku, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff] at hmm
   exact hmm.1
 
 /-- **The orderings of deconstruction before construction are done where the check's condition
@@ -2047,8 +2037,8 @@ theorem BuiltFromSolved.edgeProviders {registry : GRuleRegistry Sig}
   have hkc := GRuleRegistry.kuConcluded_of_B M.kuConcluded
   have hkl := GRuleRegistry.kuLogged_of_B M.kuLogged
   have hfrfr := GRuleRegistry.frOnlyFromFr_of_B M.frOnlyFromFr
-  have hfaith : OpenNamesFaithful registry (readCtx l.ctx) :=
-    openNamesFaithful_of_unprimedNamesB M.names hinv.shape.expand.unprimedNamesB
+  have hfaith : OpenNamesFaithful registry l.ctx :=
+    openNamesFaithful_of_unprimedNamesB M.names hinv.shape.unprimedNamesB
   have hu := hinv.edgesUnified
   -- every `KD` premise of a node has an edge, and the classes without a node are supplied
   have hKD := h.toSolvedLaid.kdSupplied hu (fun _ _ _ _ hc => chainUnfolded_of_solved hsolved hc)
@@ -2065,8 +2055,8 @@ steps, the facts it records next to them, observed actions and sort conditions a
 (`BuiltFromSolved.holdsB`), so are its edges, and its chains, every one of which has ended or was
 unfolded (`BuiltFromSolved.holdsB_edge`, `BuiltFromSolved.holdsB_chain`), and that its formulas
 are found true where they hold (`BuiltFromSolved.formulas`); the seeded lemmas hold on the built
-trace, a valid trace (`LemmasHold`, `BuiltFromSolved.validTrace`), and the leaf has no loose step
-and no normal-form condition (`Invariant`).  On a model and a seed of the scope, over any criteria
+trace, a valid trace (`LemmasHold`, `BuiltFromSolved.validTrace`), and the leaf has no
+normal-form condition (`Invariant`).  On a model and a seed of the scope, over any criteria
 that include the built-in ones. -/
 theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
@@ -2077,8 +2067,8 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
     ∃ π, Providers (traceOfD registry w) π ∧ realizesB registry w rz.tv rz.iv π l.ctx = true := by
   have hT := S.model.theory.1
   have hinv := hB.1.invariant
-  have hfaith : OpenNamesFaithful registry (readCtx l.ctx) :=
-    openNamesFaithful_of_unprimedNamesB S.model.names hinv.shape.expand.unprimedNamesB
+  have hfaith : OpenNamesFaithful registry l.ctx :=
+    openNamesFaithful_of_unprimedNamesB S.model.names hinv.shape.unprimedNamesB
   obtain ⟨π, hπ, hfix⟩ := hB.edgeProviders S
   have hedges : EdgesProvided l.ctx rz π := fun s k t i hc =>
     hfix s k t i hc (hB.edge_placed hc).1 (hB.edge_placed hc).2
@@ -2316,22 +2306,16 @@ theorem firstFailure_ne_reducible {registry : GRuleRegistry Sig} {D : CriteriaDa
         split at hcv
         · cases hcv
         · cases hcv
-          rcases Ctx.mem_expand hc with hc | ⟨s, n, -, hc⟩ | ⟨s, k, t, l, -, he⟩
+          rcases Ctx.mem_expand hc with hc | ⟨s, k, t, l, -, he⟩
           · exact (h _).1 hc
-          · simp only [Node.record, List.mem_map] at hc
-            obtain ⟨F, -, hF⟩ := hc
-            cases hF
           · cases he
     | irreducibleAC q =>
         simp only at hcv
         split at hcv
         · cases hcv
         · cases hcv
-          rcases Ctx.mem_expand hc with hc | ⟨s, n, -, hc⟩ | ⟨s, k, t, l, -, he⟩
+          rcases Ctx.mem_expand hc with hc | ⟨s, k, t, l, -, he⟩
           · exact (h _).2 hc
-          · simp only [Node.record, List.mem_map] at hc
-            obtain ⟨F, -, hF⟩ := hc
-            cases hF
           · cases he
     | _ => cases hcv
   · simp only [classFailure_eq, Option.map_eq_some_iff] at htv
@@ -2405,7 +2389,7 @@ theorem firstFailure_cases {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
         ctx (cert.withNodes ctx) = some f ∨
       formulaFailure registry lemmas (readCtx ctx) next = some f ∨
       pairingFailure registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = some f ∨
-      mergeFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
+      mergeFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx)) ctx
         (Resolved.of registry (readCtx ctx)) = some f ∨
       orderFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx)) ctx
         (Resolved.of registry (readCtx ctx)) = some f ∨
@@ -2517,7 +2501,7 @@ theorem mergeFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Criteri
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {m : Reduction Sig}
     (h : firstFailure registry D lemmas ctx cert next = some (.normalForm (.unmerged m))) :
-    mergeFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
+    mergeFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx)) ctx
       (Resolved.of registry (readCtx ctx)) = some (.normalForm (.unmerged m)) := by
   rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
   all_goals first | exact h | failure_of_other_condition h
@@ -2547,7 +2531,7 @@ theorem hasMove_of_unmerged {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {l : OpenLeaf Sig}
     {v : View Sig} {m : Reduction Sig} (hD : D.kuUnique = true)
     (hv : v.cls = slotClasses (readCtx l.ctx))
-    (h : mergeFailure registry D v (readCtx l.ctx) (Resolved.of registry (readCtx l.ctx)) =
+    (h : mergeFailure registry D v l.ctx (Resolved.of registry (readCtx l.ctx)) =
       some (.normalForm (.unmerged m))) :
     HasMove registry D l := by
   unfold HasMove
@@ -2658,14 +2642,14 @@ theorem kdOfVariable_of_firstFailure {registry : GRuleRegistry Sig} {D : Criteri
 
 /-- **A `KD` of a message variable concluded after a `KU` of it closes the leaf** (Tamarin's
 forbidden chain): where the check fails the leaf with a `KD` of a message variable, no ordering
-move is pending, so a recorded conclusion of the variable's `KD` comes before every logging of its
+move is pending, so a node's conclusion of the variable's `KD` comes before every logging of its
 `KU` at another slot; a logged `KU` that the leaf orders before the conclusion, or with it
 (`KUBeforeKD`), closes a cycle of orderings (`cyclicOrder_of_kuBeforeKD`). -/
 theorem leafCloses_of_kuBeforeKD {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
     (hf : leafFailure registry D lemmas l = .ok (some (.normalForm (.kdOfVariable t s))))
-    (h : KUBeforeKD registry (readCtx l.ctx) t) : leafCloses registry l.ctx = true := by
+    (h : KUBeforeKD registry l.ctx t) : leafCloses registry l.ctx = true := by
   obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
   obtain ⟨hen, hmoves, m, hm⟩ := kdOfVariable_of_firstFailure hff
   have hnt : nonTransparentHead registry D.transparent
@@ -4276,9 +4260,6 @@ theorem constraintAnyMeta_mono {p q : TermMetaId → Bool} (hpq : ∀ m, p m = t
   | termCondition cond => cases cond <;> exact patAnyMeta_mono hpq _ h
   | irreducible a => exact patAnyMeta_mono hpq a h
   | irreducibleAC a => exact patAnyMeta_mono hpq a h
-  | conclusionAt F _ =>
-      cases F <;> simp only [constraintAnyMeta] at h ⊢ <;>
-        first | exact patAnyMeta_mono hpq _ h | exact patAnyMetaList_mono hpq _ h
   | node _ n => exact patAnyMetaList_mono hpq _ h
   | edge _ _ _ _ | chain _ _ _ _ => exact h
 
@@ -4641,14 +4622,13 @@ theorem OpenReachable.solvedLaid_of_trace {registry : GRuleRegistry Sig}
       shape := hinv.shape
       noEquationFailure := he
       noClassFailure := hcl
-      looseOfStep := looseOfStep_of_looseTied hT hinv.shape he hinv.looseTied
       noActionFailure := hact
       acyclic := ho.cyclicOrder_eq_false
       noSlotEqClash := ho.slotEqClash_eq_false }
   exact
     { toSolvedPre := hpre
       rules := hpre.rules_of (AttackerRulesIn.of_attackerRulesB M.attacker) M.nameRules
-        (openNamesFaithful_of_unprimedNamesB M.names hinv.shape.expand.unprimedNamesB)
+        (openNamesFaithful_of_unprimedNamesB M.names hinv.shape.unprimedNamesB)
         hinv.actionsUnified hmerges (GRuleRegistry.kuLogged_of_B M.kuLogged)
         hinv.nodesOfRegistry hinv.sidesRecorded.sidesRecorded
         (GRuleRegistry.frFromFresh_of_B M.frFromFresh)
@@ -4686,8 +4666,8 @@ theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
   have hkl := GRuleRegistry.kuLogged_of_B M.kuLogged
   have hfrfr := GRuleRegistry.frOnlyFromFr_of_B M.frOnlyFromFr
   have hfF := GRuleRegistry.frFromFresh_of_B M.frFromFresh
-  have hfaith : OpenNamesFaithful registry (readCtx l.ctx) :=
-    openNamesFaithful_of_unprimedNamesB M.names hinv.shape.expand.unprimedNamesB
+  have hfaith : OpenNamesFaithful registry l.ctx :=
+    openNamesFaithful_of_unprimedNamesB M.names hinv.shape.unprimedNamesB
   have hu := hinv.edgesUnified
   have hsides := hinv.sidesRecorded.sidesRecorded
   -- the realization lemmas apply: the laid steps are of rules of the registry
@@ -4712,9 +4692,8 @@ theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
 built-in criteria**, on a model and a seed of the scope: pairing, fresh names, both merges and
 deconstruction before construction hold (`SolvedForm.SolvedLaid.nonRedundantB_of`).  The leaf's
 merges and orderings are done (the check's conditions on them), its chains have ended or were
-unfolded, its steps without actions are followed (`Invariant.followed`), it records every
-conclusion `KD` of its nodes (`Invariant.kdRecorded`), the
-forbidden patterns of pairing and of fresh names leave it open, and the model's rules pass the
+unfolded, its steps without actions are followed (`Invariant.followed`), the forbidden patterns
+of pairing and of fresh names leave it open, and the model's rules pass the
 requirements of deconstruction before construction. -/
 theorem OpenReachable.nonRedundantB_of_trace {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
@@ -4734,11 +4713,11 @@ theorem OpenReachable.nonRedundantB_of_trace {registry : GRuleRegistry Sig}
     simp only [Bool.or_eq_false_iff] at this
     exact this.1.2
   exact (ho.solvedLaid_of_trace S.toAnyCriteriaScope hc hff).nonRedundantB_of
-    (openNamesFaithful_of_unprimedNamesB M.names hinv.shape.expand.unprimedNamesB)
+    (openNamesFaithful_of_unprimedNamesB M.names hinv.shape.unprimedNamesB)
     hinv.actionsUnified (mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge)
     hinv.edgesUnified hinv.followed (fun _ _ _ _ hcc => chainUnfolded_of_openGoals hg hcc)
     (fun _ h => (order.get S.criteria.kdBeforeKu.1).ruleOk h)
-    (GRuleRegistry.kuLogged_of_B M.kuLogged) M.actionsAlone hinv.kdRecorded M.argwise
+    (GRuleRegistry.kuLogged_of_B M.kuLogged) M.actionsAlone M.argwise
     S.criteria.transparent S.criteria.illegalCoerce S.criteria.kdFresh hpat S.criteria.kdUnique
     (mergeMoves_nil_of_mergeFailure hmerge)
     S.criteria.kdBeforeKu.2 (kdBeforeKuMoves_nil_of_orderFailure S.criteria.kdBeforeKu.2 hord)
@@ -4934,8 +4913,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                 exact FormulaMoves.acceptedMoves_ne_nil_of_falsum hf
               · cases hp : opensWithProgress φ
                 · exact acceptedMoves_ne_nil_of_unopened_msg
-                    (fun _ h => (h.invariant S.toAnyCriteriaScope S.model.kuLogged
-                      S.model.kdFromOutputs).bindersOccur)
+                    (fun _ h => (h.invariant S.toAnyCriteriaScope S.model.kuLogged).bindersOccur)
                     (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
                     hl hf hφ hp
                 · exact FormulaMoves.acceptedMoves_ne_nil_of_unopened hl.bounds hf hp
@@ -5061,7 +5039,7 @@ theorem synthPlanE_leaves_ruleIn {registry : GRuleRegistry Sig}
     ∀ x ∈ acc.leanLeaves, ∀ c ∈ x.1, c.RuleIn registry := by
   intro x hx c hc
   have hi := (synthPlanE_leaves_reached (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
-    h hlp x hx).invariant S.toAnyCriteriaScope S.model.kuLogged S.model.kdFromOutputs
+    h hlp x hx).invariant S.toAnyCriteriaScope S.model.kuLogged
   cases c with
   | node s n => exact hi.nodesOfRegistry s n hc
   | _ => trivial

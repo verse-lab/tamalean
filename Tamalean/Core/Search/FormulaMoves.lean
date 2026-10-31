@@ -148,39 +148,10 @@ ends of an edge or a chain: the record of a node has no formula. -/
 theorem formula_mem_of_mem_readCtx {ctx : Ctx Sig} {φ : NNFFormula Sig}
     (h : Constraint.formula φ ∈ readCtx ctx) :
     Constraint.formula φ ∈ ctx ∨ ∃ s t, φ = .atom true (.tLt s t) := by
-  rcases Ctx.mem_expand h with h | ⟨s, n, -, h⟩ | ⟨s, k, t, l, -, he⟩
+  rcases Ctx.mem_expand h with h | ⟨s, k, t, l, -, he⟩
   · exact .inl h
-  · simp only [Node.record, List.mem_map] at h
-    obtain ⟨F, -, hF⟩ := h
-    cases hF
   · simp only [Constraint.ltIdx, Constraint.formula.injEq] at he
     exact .inr ⟨s, t, he⟩
-
-/-! ## The definitions of a context's expansion -/
-
-/-- The expansion of a context has its equations, in its order. -/
-theorem ctxEqPairs_expand (T : GTheory Sig) (ctx : Ctx Sig) :
-    ctxEqPairs T ctx.expand = ctxEqPairs T ctx := by
-  rcases Ctx.expand_eq_flatMap_or ctx with he | he
-  swap
-  · rw [he]
-  rw [he]
-  unfold ctxEqPairs
-  rw [List.flatMap_assoc]
-  congr 1
-  funext c
-  cases c
-  case node s n =>
-    refine List.flatMap_eq_nil_iff.mpr fun d hd => ?_
-    simp only [Constraint.expandOne, Node.record, List.mem_map] at hd
-    obtain ⟨_, -, rfl⟩ := hd
-    rfl
-  all_goals simp [Constraint.expandOne, Constraint.ltIdx]
-
-/-- The definitions of a context are its expansion's. -/
-theorem ctxDefs_expand (T : GTheory Sig) (ctx : Ctx Sig) :
-    ctxDefs T ctx.expand = ctxDefs T ctx := by
-  simp only [ctxDefs, ctxEqPairs_expand]
 
 /-! ## No universal guarded by `KU` or `Fresh` -/
 
@@ -698,10 +669,7 @@ private theorem isNode_of_mem_readCtx' {ctx : Ctx Sig} {c : Constraint Sig} (hc 
   split at hc
   · obtain ⟨d, -, hd⟩ := List.mem_flatMap.mp hc
     cases d with
-    | node s n =>
-        simp only [Constraint.expandOne, Node.record, List.mem_map] at hd
-        obtain ⟨F, -, rfl⟩ := hd
-        rfl
+    | node s n => simp [Constraint.expandOne] at hd
     | edge s k t l =>
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
@@ -709,7 +677,7 @@ private theorem isNode_of_mem_readCtx' {ctx : Ctx Sig} {c : Constraint Sig} (hc 
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
     | formula _ | termCondition _
-    | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
+    | irreducible _ | irreducibleAC _ =>
         rw [List.mem_singleton.mp hd]; rfl
   · rename_i hn
     cases hcn : c.isNode

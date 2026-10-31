@@ -26,7 +26,7 @@ What is checked here:
   the evidence;
 * one message under two patterns: `KU(?0)` and `KU(h(?1))` logged at two slots are merged once
   the context has `?0 = h(?1)`, by the checker and by the search, and not without the equation;
-  likewise two recorded conclusions `KD`;
+  likewise two conclusions `KD` of two receiving steps;
 * `KU(x) @ #i & KU(x) @ #j ⇒ #i = #j`, Tamarin's N5↑ read as a lemma, proved by `certify` as an
   explicit statement over non-redundant traces, in one merge; over every trace it is false (the
   attacker may build a term twice): stated there, `certify` refuses it and says how to state
@@ -184,8 +184,12 @@ example : checkReductionR registry criteria.checkerData kuCtx (.kuUnique x ⟨0�
 example : checkReductionR registry criteria.checkerData kuCtx (.kuUnique x ⟨0⟩ ⟨2⟩) = none :=
   rfl
 
+/-- The step at `#s` that receives `t`, a node of `irecv`, which concludes `KD(t)`. -/
+private def kdAt (t : S.GTermPattern) (s : TimeMetaId) : Constraint S :=
+  .node s (Node.ofSubst (AttackerRules.irecv S) fun _ => t)
+
 /-- Two steps at `#0` and at `#1` that both conclude `KD(?0)`. -/
-private def kdCtx : Ctx S := [.conclusionAt (.KD x) ⟨0⟩, .conclusionAt (.KD x) ⟨1⟩]
+private def kdCtx : Ctx S := [kdAt x ⟨0⟩, kdAt x ⟨1⟩]
 
 /-- **Over non-redundant traces they are one step**… -/
 example : checkReductionR registry criteria.checkerData kdCtx (.kdUnique x ⟨0⟩ ⟨1⟩) =
@@ -283,7 +287,7 @@ theorem kuDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace 
 
 /-- Two steps that conclude `KD(?0)` and `KD(h(?1))`, with `?0 = h(?1)`. -/
 private def kdDefCtx : Ctx S :=
-  [Constraint.eqTerm x hy, .conclusionAt (.KD x) ⟨0⟩, .conclusionAt (.KD hy) ⟨1⟩]
+  [Constraint.eqTerm x hy, kdAt x ⟨0⟩, kdAt hy ⟨1⟩]
 
 /-- **They are one step**… -/
 example : checkReductionR registry criteria.checkerData kdDefCtx (.kdUnique x ⟨0⟩ ⟨1⟩) =

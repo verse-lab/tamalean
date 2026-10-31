@@ -46,10 +46,10 @@ open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-- **The named reflected closer**, on `ctx` (`pattern k` the `k`-th forbidden pattern of the
-criteria, false when there is none), read through the context's expansion (`Ctx.expand`): a
-closer sees the steps that nodes record as the loose constraints it reads.  A forbidden pattern
-is given the context itself: it expands what it is given (`ForbiddenPattern`), or reads its
-nodes, which say what stands at each position of a rule and which the expansion has no more; so
+criteria, false when there is none), read through the context's expansion (`Ctx.expand`), next to
+which the nodes stand.  A forbidden pattern is given the context itself: it expands what it is
+given (`ForbiddenPattern`), and reads its nodes, which say what stands at each position of a rule
+and which the expansion has no more; so
 is the closer for a step that takes one fresh name twice (`freshTwiceClash`), which reads the
 nodes' `Fr` premises and the registry's evidence.  So the kernel's closer is, on every context,
 the test of the search that names it (`Search.SearchCloser.holds_named`). -/

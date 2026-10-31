@@ -144,7 +144,7 @@ same term after the definitions (`SolvedPre.res_eq_of_eval`), a metavariable the
 or a fresh name, which the check reads as settled only by a step that concludes it, and none does
 (`SolvedPre.not_concluded`). -/
 theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
-    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X) (hsides : SidesRecorded X)
     (hfF : registry.frFromFresh) (hfo : registry.frOnlyFromFr)
@@ -155,7 +155,7 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
     {u : Sig.GTermPattern} {s₀ : TimeMetaId}
     (hs₀ : Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X)
     (hr : classRep (slotClasses (readCtx X)) s₀.val = r) {t : Sig.GTerm}
-    (hv : (GActionPattern.KU u).evalT registry.theory (valuation registry (readCtx X)) = .KU t) :
+    (hv : (GActionPattern.KU u).evalT registry.theory (valuation registry X) = .KU t) :
     (nodeNames registry X cert).contains t = false := by
   refine Bool.eq_false_iff.mpr fun htk => ?_
   obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound h.structural
@@ -217,7 +217,7 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
           simp [Checker.Node.sides, hmr, AttackerRules.fr, GTermCondition.subst,
             GTermPattern.subst])
       -- the class's `KU` is of the parameter's pattern, after the definitions
-      have hpw := patWithin_of_constraintArgs registry (Ctx.mem_expand_of_mem hsideX rfl)
+      have hpw := patWithin_of_constraintArgs registry hsideX
         (p := m.σ AttackerRules.x_id) (by simp [constraintArgs])
       have hpc : (m.σ AttackerRules.x_id).constructorOnly = true :=
         GTermPattern.constructorOnly_of_scope (by
@@ -247,8 +247,8 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
       rw [show ensureFuel = 63 + 1 from rfl, kuStanding] at hset
       simp only [recordedStanding, hnc, Bool.false_eq_true, ↓reduceIte] at hset
       -- its value, under the construction's names
-      have hθ : ∀ m, registry.theory.normTerm (openNames registry (readCtx X) m) =
-          openNames registry (readCtx X) m := by
+      have hθ : ∀ m, registry.theory.normTerm (openNames registry X m) =
+          openNames registry X m := by
         intro m
         unfold openNames
         split
@@ -258,7 +258,7 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
       have hres' := hsh.resolveN_constructorOnly registry.theory
         ((ctxDefs registry.theory (readCtx X)).length + 1) huc
       have hv' := ku_evalT_term hv
-      rw [eval_valuation, normTerm_eval_of_constructorOnly h.structural hθ _ hres'] at hv'
+      rw [eval_valuation_leaf, normTerm_eval_of_constructorOnly h.structural hθ _ hres'] at hv'
       change ((leafView registry X cert).res u).eval _ = _ at hv'
       rw [← hres] at hset hv'
       -- the pattern is a metavariable the leaf sorts fresh
@@ -280,7 +280,7 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
           · cases hv'
           · rename_i hn
             simp only [List.idxOf?_eq_none_iff] at hn
-            exact hn (by simpa [View.of] using hp)
+            exact hn (by simpa [View.of, ctxDefs_readCtx, publicVars_readCtx] using hp)
         -- sorted fresh: the pattern is a metavariable sorted fresh, which resolves to it
         have hfk : (leafView registry X cert).fresh.contains k = true := by
           have hkres : resolveN (ctxDefs registry.theory (readCtx X))
@@ -306,7 +306,7 @@ the check's conditions before its last, on a model with Tamarin's intruder: see 
 introduction. -/
 theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hatt : AttackerRulesIn registry)
     (hnames : registry.nameRulesB = true)
-    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X) (hsides : SidesRecorded X)
     (hfF : registry.frFromFresh) (hfo : registry.frOnlyFromFr)
@@ -336,8 +336,8 @@ theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hatt : AttackerRules
             rw [classStep_action hf hA]
             obtain ⟨u, s₀, rfl, hs₀, hrep⟩ := h.stepless_action hf hA
             have hv : (GActionPattern.KU u).evalT registry.theory
-                (valuation registry (readCtx X)) =
-                .KU (registry.theory.normTerm (u.eval (valuation registry (readCtx X)))) := by
+                (valuation registry X) =
+                .KU (registry.theory.normTerm (u.eval (valuation registry X))) := by
               simp [GActionPattern.evalT, GActionPattern.eval, registry.theory.normAction_eq,
                 GAction.mapTerms]
             rw [hv]
@@ -345,7 +345,7 @@ theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hatt : AttackerRules
               (h.not_taken hfaith hau hm hkl hnodes hsides hfF hfo hinst hexpl hf hs₀ hrep hv)
               (logsB_kuStep h.structural hatt hnames ?_))
             -- the term: a name, or an application of a constructor at its arity
-            generalize ht : registry.theory.normTerm (u.eval (valuation registry (readCtx X))) =
+            generalize ht : registry.theory.normTerm (u.eval (valuation registry X)) =
               t at hv
             cases t with
             | const c => exact .inl ⟨c, rfl⟩

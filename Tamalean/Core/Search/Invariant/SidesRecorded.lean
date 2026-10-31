@@ -229,11 +229,8 @@ theorem termCondition_mem_caseAt (registry : GRuleRegistry Sig) [RegistryEvidenc
         rw [hr] at hfound
         have hx : Constraint.termCondition d ∈ ctx.expand := by
           simpa [Constraint.foundIn] using hfound.2
-        rcases Ctx.mem_expand hx with h | ⟨s, n, -, h⟩ | ⟨s, k, t, l, -, h⟩
+        rcases Ctx.mem_expand hx with h | ⟨s, k, t, l, -, h⟩
         · exact h
-        · simp only [Node.record, List.mem_map] at h
-          obtain ⟨F, -, hF⟩ := h
-          cases hF
         · simp [Constraint.ltIdx] at h
     | _ => simp [SourceEntry.renameAt, Constraint.rename] at hge
 

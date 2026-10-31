@@ -644,7 +644,7 @@ theorem resolvesTransparent_sound {tv : Sig.TermValuation}
 
 /-- **Tamarin's `illegalCoerce`** (in `solveChain`, `Theory/Constraint/Solver/Goals.hs`: "contradicts
 normal form condition N2"): a context that names a `coerce` step of a transparent application,
-read after the context's definitions off the step's recorded conclusion `KU` or premise `KD`, is
+read after the context's definitions off the node's conclusion `KU` or premise `KD`, is
 realized by no trace the criterion keeps. -/
 def illegalCoerce :
     ForbiddenPattern registry (fun dt => True ∧ pairingCriterion registry heads dt) :=

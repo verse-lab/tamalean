@@ -300,7 +300,6 @@ def realC (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | .formula φ => realF registry dt φ nv iv
   | .termCondition (.isFresh p) => (realTerm registry.theory nv p).IsFresh
   | .termCondition (.isConst p) => (realTerm registry.theory nv p).IsConst
-  | .conclusionAt F slot => ConcAt dt (realFact registry.theory nv F) (iv slot)
   | .node slot n =>
       NodeAt registry.theory dt n.rule
         (n.rule.rule.params.map fun x => (x, realTerm registry.theory nv (n.σ x))) (iv slot)
@@ -317,7 +316,6 @@ theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | formula φ => exact realF_iff registry dt φ tv iv
   | termCondition c =>
       cases c <;> simp only [realC, Constraint.holds, GTermCondition.evalT, realTerm_eq]
-  | conclusionAt F slot => simp only [realC, Constraint.holds, ConcAt, realFact_eq]
   | node slot n => simp only [realC, Constraint.holds, NodeAt, List.forall_mem_map, realTerm_eq]
   | edge s k t l =>
       simp only [realC, Constraint.holds, EdgeAt]
@@ -398,10 +396,10 @@ def loosePremise (slot : TimeMetaId) : GFactPattern Sig → List (Loose Sig)
   | F => [.state F slot, .prem F slot]
 
 /-- **The facts of the step a node records** at `slot`: its rule, its premises (`loosePremise`),
-and the conclusions of a protocol rule (`Node.recordedConclusions`), in that order. -/
+and its conclusions, whatever its rule (`Node.conclusions`), in that order. -/
 def looseOf (n : Node Sig) (slot : TimeMetaId) : List (Loose Sig) :=
   .rule n.rule slot ::
-    (n.premises.flatMap (loosePremise slot) ++ n.recordedConclusions.map (.conc · slot))
+    (n.premises.flatMap (loosePremise slot) ++ n.conclusions.map (.conc · slot))
 
 /-- **The facts of a node hold** on a valid trace, over the normal forms of the valuation that
 realizes the node. -/
@@ -420,12 +418,6 @@ theorem looseOf_real {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     rw [node_fact registry.theory hag P (Node.mem_params_of_premise hP), GStep.mem_premise,
       hrule, hT h]
     exact ⟨P, hP, rfl⟩
-  have hconcl : ∀ C ∈ n.recordedConclusions, C ∈ n.conclusions := by
-    intro C hC
-    unfold Node.recordedConclusions at hC
-    split at hC
-    · simp at hC
-    · exact hC
   intro l hl
   simp only [looseOf, Node.premises, List.flatMap_map, List.mem_cons, List.mem_append,
     List.mem_map, List.mem_flatMap] at hl
@@ -457,8 +449,8 @@ theorem looseOf_real {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
           exact hstate
         · simp only [Loose.real, PremAt, realFact_eq]
           exact ⟨h, hmem⟩
-  · -- a recorded conclusion
-    obtain ⟨C, hC, rfl⟩ := List.mem_map.mp (hconcl C' hC')
+  · -- a conclusion
+    obtain ⟨C, hC, rfl⟩ := List.mem_map.mp hC'
     refine ⟨h, ?_⟩
     rw [realFact_eq, node_fact registry.theory hag C (Node.mem_params_of_conclusion hC),
       GStep.mem_conclusion, hrule, hT h]
@@ -536,8 +528,7 @@ theorem itemsRealized_elim {registry : GRuleRegistry Sig} {dt : GDetailedTrace S
         rcases hx with rfl | rfl
         · exact hcon _ hc
         · exact (realC_iff registry dt tv iv π _).mpr (chain_lt (henv _ hc))
-    | formula _ | termCondition _
-    | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
+    | formula _ | termCondition _ | irreducible _ | irreducibleAC _ =>
         rw [List.mem_singleton.mp hx]
         exact hcon _ hc
   · obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hx

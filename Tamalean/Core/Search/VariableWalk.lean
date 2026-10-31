@@ -1,6 +1,6 @@
 import Tamalean.Core.Search.ProvenanceMoves
 import Tamalean.Core.Search.ProgressMoves
-import Tamalean.Core.Search.LooseOfStep
+import Tamalean.Core.Search.UnifiedFacts
 import Tamalean.Core.Search.RealizationSound
 import Tamalean.Core.Search.LayoutSound
 import Tamalean.Core.Search.Invariants
@@ -9,7 +9,7 @@ import Tamalean.Core.Search.Invariants
 # A `KD` of a message variable at a leaf where the moves that record its way are done
 
 The solved check fails a leaf with a `KD` of a message variable that nothing constrains
-(`kdOfVariable`): in a state, as a recorded conclusion, or at the start of a chain.  Where the moves
+(`kdOfVariable`): in a state, as a node's conclusion, or at the start of a chain.  Where the moves
 that record where such variables come from are done (`provenanceMoves`), this file shows that the
 leaf has a cycle of orderings, so that the leaf test closes it (`cyclicOrder_of_kdOfVariable`).  It
 is Meier's argument that a solved system has no deconstruction chain that starts at a message
@@ -31,15 +31,15 @@ check reads it as settled: concluded by a step, which the merges put in its clas
 application the criteria split, whose arguments' `KU` the eager splits log before it (or which the
 merges merged into an older logging of it).  So the walk ends at the `KU` of `x`, before the step.
 
-**The cycle.**  Where a step records a conclusion `KD x` (as a step of a chain does, and the start
-of every chain, `Invariant.startsRecorded`), no ordering move is pending, so the conclusion comes
-before every logging of the `KU` of `x` (`ltIdx_of_kdBeforeKuMoves_nil`): with the walk, a cycle.
+**The cycle.**  Where a node concludes `KD x` (as a step of a chain does, and the start of every
+chain, `Invariant.chainStarts`), no ordering move is pending, so the conclusion comes before every
+logging of the `KU` of `x` (`ltIdx_of_kdBeforeKuMoves_nil`): with the walk, a cycle.
 Where `KD x` is in a state, a premise of a step, the walk from it gives the `KU` of `x` before the
 step, and the step leads on: a `coerce` logs the `KU` of `x`, which the merges put in the class of
 the earlier logging, a cycle; any other step that reads the `KD` of a variable logs no action
 (the requirements of deconstruction before construction), so an edge or a chain leaves it
 (`Invariant.followed`), into a later step with the `KD` of `x` in its state, or as a chain that
-starts at a recorded `KD x`.
+starts at a node that concludes `KD x`.
 -/
 
 namespace Tamalean.Core.Refutation.Search.VariableWalk
@@ -114,21 +114,15 @@ theorem ord_of_orderedIn {s t u : TimeMetaId} {n : Checker.Node Sig} (hn : Const
 /-- An edge of the expansion is one of the context. -/
 theorem edge_mem_of_mem_readCtx {s t : TimeMetaId} {k l : Nat}
     (h : Constraint.edge s k t l ∈ readCtx X) : Constraint.edge s k t l ∈ X := by
-  rcases Ctx.mem_expand h with h | ⟨_, n, -, h⟩ | ⟨_, _, _, _, -, h⟩
+  rcases Ctx.mem_expand h with h | ⟨_, _, _, _, -, h⟩
   · exact h
-  · simp only [Checker.Node.record, List.mem_map] at h
-    obtain ⟨F, -, hF⟩ := h
-    cases hF
   · cases h
 
 /-- A chain of the expansion is one of the context. -/
 theorem chain_mem_of_mem_readCtx {s t : TimeMetaId} {k l : Nat}
     (h : Constraint.chain s k t l ∈ readCtx X) : Constraint.chain s k t l ∈ X := by
-  rcases Ctx.mem_expand h with h | ⟨_, n, -, h⟩ | ⟨_, _, _, _, -, h⟩
+  rcases Ctx.mem_expand h with h | ⟨_, _, _, _, -, h⟩
   · exact h
-  · simp only [Checker.Node.record, List.mem_map] at h
-    obtain ⟨F, -, hF⟩ := h
-    cases hF
   · cases h
 
 end Orderings
@@ -220,7 +214,7 @@ structure Leaf (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (X : Ctx Si
   attacker : attackerGoals registry D (view registry X) X
     (({} : Certificate Sig).withNodes X) = []
   splits : eagerSplitMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = []
-  merges : mergeMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = []
+  merges : mergeMoves registry D X (Resolved.of registry (readCtx X)) = []
   orderings : kdBeforeKuMoves registry D X (Resolved.of registry (readCtx X)) = []
   provenance : provenanceMoves registry D X = []
   acyclic : cyclicOrder (readCtx X) = false
@@ -405,12 +399,12 @@ theorem unconstrained_of_mem_goalVars {m : TermMetaId} (h : m ∈ goalVars regis
       simpa using hun
     · cases hun
 
-/-- **The variable of a `KD` in a state (a premise of a node) or recorded as a conclusion is one
-of the goals'**, where the leaf sorts it neither fresh nor public. -/
+/-- **The variable of a `KD` in a state (a premise of a node) or a conclusion of a node is one of
+the goals'**, where the leaf sorts it neither fresh nor public. -/
 theorem mem_goalVars_of_kd (hen : D.kdBeforeKu = true) {t : Sig.GTermPattern} {s : TimeMetaId}
     {m : TermMetaId}
     (hc : (∃ n, Constraint.node s n ∈ X ∧ GFactPattern.KD t ∈ n.premises) ∨
-      Constraint.conclusionAt (.KD t) s ∈ readCtx X)
+      ∃ n, Constraint.node s n ∈ X ∧ GFactPattern.KD t ∈ n.conclusions)
     (ht : (view registry X).res t = .metaVar m)
     (hu : (view registry X).fresh.contains m = false ∧
       (view registry X).pub.contains m.val = false) :
@@ -419,9 +413,9 @@ theorem mem_goalVars_of_kd (hen : D.kdBeforeKu = true) {t : Sig.GTermPattern} {s
   unfold SolvedForm.orderGoals
   simp only [hen, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   refine List.mem_append_left _ (List.mem_append_right _ ?_)
-  rcases hc with ⟨n, hn, hF⟩ | hc
+  rcases hc with ⟨n, hn, hF⟩ | ⟨n, hn, hF⟩
   · exact SolvedForm.kdOfVariableGoals_of_premise hn hF ht hu
-  · exact SolvedForm.kdOfVariableGoals_of_conclusion hc ht hu
+  · exact SolvedForm.kdOfVariableGoals_of_conclusion hn hF ht hu
 
 /-- **The variable a chain waits at is one of the goals'.** -/
 theorem mem_goalVars_of_waits (hen : D.kdBeforeKu = true) {s t : TimeMetaId} {k l : Nat}
@@ -798,8 +792,7 @@ theorem rep_eq_of_logged {r a a' : Sig.GTermPattern} {s s' : TimeMetaId}
     (h' : (r, a', s') ∈ (Resolved.of registry (readCtx X)).logged) : rep X s = rep X s' := by
   have hm := L.merges
   unfold mergeMoves at hm
-  simp only [L.kuUnique, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff,
-    readCtx_idem] at hm
+  simp only [L.kuUnique, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff] at hm
   have hpairs := hm.1
   -- one of the two is the older
   have key : ∀ {a a' : Sig.GTermPattern} {s s' : TimeMetaId},
@@ -829,11 +822,11 @@ theorem rep_eq_of_logged {r a a' : Sig.GTermPattern} {s s' : TimeMetaId}
   · rw [show s = s' from TimeMetaId.eq_of_val_eq heq]
   · exact (key h' h hgt).symm
 
-/-- **A recorded conclusion `KD` of a variable after a logging of its `KU` closes a cycle**: no
-ordering move is pending, so the conclusion comes before the logging
+/-- **A conclusion `KD` of a variable, of a node, after a logging of its `KU` closes a cycle**:
+no ordering move is pending, so the conclusion comes before the logging
 (`ltIdx_of_kdBeforeKuMoves_nil`). -/
 theorem false_of_recorded {u b : Sig.GTermPattern} {i j : TimeMetaId} {z : TermMetaId}
-    (hc : Constraint.conclusionAt (.KD u) i ∈ readCtx X)
+    (hc : X.hasConclusion (.KD u) i = true)
     (hu : (view registry X).res u = .metaVar z)
     (hb : Constraint.observed (.KU b) j ∈ readCtx X) (hbz : (view registry X).res b = .metaVar z)
     (hji : Relation.TransGen (Ord X) (rep X j) (rep X i)) : False := by
@@ -857,8 +850,8 @@ theorem mem_stepsAt_of_stepAt {s : TimeMetaId} {x : GLawfulProtocolRule Sig × S
   exact ⟨_, hmem, by simp only at hr ⊢; rw [hr]; rfl⟩
 
 /-- **A chain that waits at a variable, at a leaf where the walk holds at its start, closes a
-cycle**: its start records the conclusion `KD` of the variable (`Invariant.startsRecorded`), and
-the walk gives the variable's `KU` before it. -/
+cycle**: a node at its start concludes the `KD` of the variable (`Invariant.chainStarts`), and the
+walk gives the variable's `KU` before it. -/
 theorem false_of_waits {s t : TimeMetaId} {k l : Nat} {u : Sig.GTermPattern}
     (hout : ∀ m ∈ goalVars registry D X, OutputsWalk registry X m s)
     (hc : Constraint.chain s k t l ∈ X) (hw : chainWaits (view registry X) s k = some u) :
@@ -881,8 +874,8 @@ theorem false_of_waits {s t : TimeMetaId} {k l : Nat} {u : Sig.GTermPattern}
     · rename_i z hz
       have hzg : z ∈ goalVars registry D X :=
         mem_goalVars_of_waits L.kdBeforeKu (Ctx.mem_expand_of_mem hc rfl) hw hz
-      -- the start's recorded conclusion
-      obtain ⟨n₀, hn₀, hrec⟩ := L.inv.startsRecorded s k t l hc
+      -- the start's node, which concludes the variable's `KD`
+      obtain ⟨n₀, hn₀, -⟩ := L.inv.chainStarts s k t l hc
       obtain ⟨hR, -⟩ := L.same_class hN₁ hn₀ hu₁
       have hC₀' : n₀.rule.rule.conclusions[k]? = some C₀ := by rw [hR]; exact hC₀
       have hres : (view registry X).resFact (C₀.subst n₀.σ) = .KD (.metaVar z) := by
@@ -895,16 +888,14 @@ theorem false_of_waits {s t : TimeMetaId} {k l : Nat} {u : Sig.GTermPattern}
         rw [this, resFact_KD, hz]
       have hconc : n₀.conclusion? k = some (C₀.subst n₀.σ) := by
         simp only [Checker.Node.conclusion?, hC₀', Option.map_some]
-      obtain ⟨G, hG, hGu⟩ := hrec _ hconc
-      have hGz := (L.resFact_eq hGu).symm.trans hres
-      cases G with
-      | KD u' =>
-          rw [resFact_KD] at hGz
-          simp only [GFactPattern.KD.injEq] at hGz
-          obtain ⟨b, j, hb, hbz, hj⟩ := (hout z hzg).1 n₀ k _ hn₀ hconc
-            (by rw [hres]; simp [GFactPattern.metas_KD])
-          exact L.false_of_recorded (Ctx.mem_expand_of_mem hG rfl) hGz hb hbz hj
-      | _ => simp [View.resFact, resolveFact, GFactPattern.subst] at hGz
+      obtain ⟨b, j, hb, hbz, hj⟩ := (hout z hzg).1 n₀ k _ hn₀ hconc
+        (by rw [hres]; simp [GFactPattern.metas_KD])
+      cases C₀ with
+      | KD c =>
+          simp only [GFactPattern.subst, resFact_KD, GFactPattern.KD.injEq] at hres
+          exact L.false_of_recorded (AttackerMoves.hasConclusion_of_conclusion? hn₀ hconc) hres
+            hb hbz hj
+      | _ => simp [GFactPattern.subst] at hC₀e
     · cases hun
   · cases hxu
 
@@ -1537,8 +1528,6 @@ done**: from each of the check's goals of it, the walk closes a cycle. -/
 theorem false_of_orderFailure {t : Sig.GTermPattern} {s : TimeMetaId}
     (hf : orderFailure registry D (view registry X) X
       (Resolved.of registry (readCtx X)) = some (.normalForm (.kdOfVariable t s))) : False := by
-  have hloose := looseOfStep_of_looseTied (cert := {}) L.structural L.shape L.equations
-    L.inv.looseTied
   rw [orderFailure_eq] at hf
   simp only [L.kdBeforeKu, Bool.not_true, Bool.false_eq_true, ↓reduceIte, L.orderings,
     List.head?_nil, Option.map_none] at hf
@@ -1547,7 +1536,7 @@ theorem false_of_orderFailure {t : Sig.GTermPattern} {s : TimeMetaId}
   rcases orElse_eq_some_cases hg with hg | ⟨-, hg⟩
   · cases hg
   rcases orElse_eq_some_cases hg with hg | ⟨-, hg⟩
-  · -- a `KD` in a state (a premise of a node), or a recorded conclusion
+  · -- a `KD` in a state (a premise of a node), or a conclusion of a node
     obtain ⟨t', s', m, heq, hc, hres, hne⟩ := SolvedForm.kdVarFailureIn_eq_some hg
     simp only [NormalFormFailure.kdOfVariable.injEq] at heq
     obtain ⟨rfl, rfl⟩ := heq
@@ -1557,14 +1546,14 @@ theorem false_of_orderFailure {t : Sig.GTermPattern} {s : TimeMetaId}
       rw [← Checker.Node.premise?_eq_getElem?] at hl
       have hku := (L.walk_at hm s).1 n l _ hn hl (by rw [metas_resFact_KD, hres]; simp)
       exact L.forward _ (Nat.le_refl _) hn hl hres hm hku
-    · obtain ⟨x, hx, hcont⟩ := hloose.conclusionAt _ _ hc
-      obtain ⟨u, N, hN, hu, rfl⟩ := node_of_stepsAt hx
-      obtain ⟨k, C, hk, hC⟩ := conclusion_of_view hcont
-      have hku := (L.walk_at hm u).2.1.1 N k C hN hk
-        (by rw [hC, resFact_KD, hres]; simp [GFactPattern.metas_KD])
-      rw [hu] at hku
-      obtain ⟨b, j, hb, hbm, htr⟩ := hku
-      exact L.false_of_recorded hc hres hb hbm htr
+    · obtain ⟨n, hn, hF⟩ := hc
+      obtain ⟨C₀, hC₀, hC₀e⟩ := List.mem_map.mp hF
+      obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp hC₀
+      have hk' : n.conclusion? k = some (.KD t) := by
+        simp only [Checker.Node.conclusion?, hk, Option.map_some, hC₀e]
+      obtain ⟨b, j, hb, hbm, htr⟩ := (L.walk_at hm s).2.1.1 n k _ hn hk'
+        (by rw [resFact_KD, hres]; simp [GFactPattern.metas_KD])
+      exact L.false_of_recorded (AttackerMoves.hasConclusion_of_mem hn hF) hres hb hbm htr
   · -- a chain that waits at a variable
     obtain ⟨c, hc, hcv⟩ := List.exists_of_findSome?_eq_some hg
     cases c <;> (try simp only at hcv) <;> (try cases hcv)
@@ -1589,7 +1578,7 @@ theorem passes_of_kdOfVariable {registry : GRuleRegistry Sig} {D : CriteriaData 
     explainedFailure registry D (view registry X) X
       (({} : Certificate Sig).withNodes X) = none ∧
     pairingFailure registry D (readCtx X) (Resolved.of registry (readCtx X)) = none ∧
-    mergeFailure registry D (view registry X) (readCtx X) (Resolved.of registry (readCtx X)) =
+    mergeFailure registry D (view registry X) X (Resolved.of registry (readCtx X)) =
       none ∧
     orderFailure registry D (view registry X) X (Resolved.of registry (readCtx X)) =
       some (.normalForm (.kdOfVariable t s)) := by
@@ -1682,10 +1671,10 @@ theorem cyclicOrder_of_kdOfVariable {registry : GRuleRegistry Sig} {D : Criteria
       unfold eagerSplitMoves
       simp [hemp]
     · exact List.head?_eq_none_iff.mp (Option.map_eq_none_iff.mp hpair)
-  have hmerges : mergeMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = [] := by
+  have hmerges : mergeMoves registry D X (Resolved.of registry (readCtx X)) = [] := by
     rw [mergeFailure_eq] at hmerge
     have := Option.map_eq_none_iff.mp hmerge
-    cases h : (mergeMoves registry D (readCtx X) (Resolved.of registry (readCtx X))).head? with
+    cases h : (mergeMoves registry D X (Resolved.of registry (readCtx X))).head? with
     | none => exact List.head?_eq_none_iff.mp h
     | some r => rw [h] at this; cases this
   cases hc : cyclicOrder (readCtx X)

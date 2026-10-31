@@ -407,11 +407,8 @@ record, whose formulas are actions, and the orderings of edges and chains. -/
 theorem notBefore_mem_of_mem_readCtx {ctx : Ctx Sig} {i j : TimeMetaId}
     (h : Constraint.formula (.atom false (.tLt i j)) ∈ readCtx ctx) :
     Constraint.formula (.atom false (.tLt i j)) ∈ ctx := by
-  rcases Ctx.mem_expand h with h | ⟨s, n, -, hr⟩ | ⟨s, k, t, l, -, he⟩
+  rcases Ctx.mem_expand h with h | ⟨s, k, t, l, -, he⟩
   · exact h
-  · simp only [Node.record, List.mem_map] at hr
-    obtain ⟨F, -, hF⟩ := hr
-    cases hF
   · cases he
 
 /-- **A negated ordering the leaf leaves undecided has a move**: its split, which the completion

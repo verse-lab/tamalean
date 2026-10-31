@@ -61,15 +61,6 @@ theorem node_mem_withExploit_stepRecord (registry : GRuleRegistry Sig) [Registry
     Constraint.node d (Node.ofSubst lr σ) ∈ withExploit registry (stepRecord lr σ d) base := by
   simp [withExploit, stepRecord]
 
-/-- A conclusion of a step's record is among what `withExploit` adds with it. -/
-theorem conclusionAt_mem_withExploit_stepRecord (registry : GRuleRegistry Sig)
-    [RegistryEvidence registry] {lr : GLawfulProtocolRule Sig} {σ : TermMetaId → Sig.GTermPattern}
-    {d : TimeMetaId} {base : Nat} {F : GFactPattern Sig}
-    (hF : F ∈ (Node.ofSubst lr σ).conclusions) :
-    Constraint.conclusionAt F d ∈ withExploit registry (stepRecord lr σ d) base := by
-  simp only [withExploit, stepRecord]
-  exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_map_of_mem hF))
-
 /-- Pieces of one constraint each. -/
 theorem flatMap_map_denote {α : Type} (L : List α) (f : α → Piece Sig) (g : α → Constraint Sig)
     (h : ∀ a, (f a).denote registry = [g a]) :
@@ -567,8 +558,7 @@ theorem solvePremise_decomposition {t : TimeMetaId} {l : Nat}
           rintro p (rfl | rfl)
           · exact ⟨rfl, rfl, rfl, .inl ⟨rfl, rfl⟩, t, l, by simp⟩
           · exact ⟨⟨_, _, List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self),
-              .inl rfl, fun F hF => List.mem_append_left _ (List.mem_append_left _
-                (List.mem_cons_of_mem _ (List.mem_map_of_mem hF)))⟩, n, w, hn, hP⟩
+              .inl rfl⟩, n, w, hn, hP⟩
       · rename_i hkd
         cases h
         exact solvePremiseBranches_decomposition registry hn hP (Bool.eq_false_iff.mpr hkd)
@@ -629,10 +619,7 @@ theorem chainStep_decomposition {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l :
               · exact ⟨rfl, rfl, rfl, .inr ⟨hlr, hdec, s, k, t, l, a, kd, carrier, hch, ha,
                   hPkd, hfound⟩, t, l, by simp⟩
               · exact ⟨⟨lr, _, List.mem_append_left _ (List.mem_cons_of_mem _
-                  (List.mem_append_left _ (List.mem_append_left _ hnode))), .inr hdec,
-                  fun F hF => List.mem_append_left _ (List.mem_cons_of_mem _
-                    (List.mem_append_left _ (List.mem_append_left _
-                      (conclusionAt_mem_withExploit_stepRecord registry hF))))⟩,
+                  (List.mem_append_left _ (List.mem_append_left _ hnode))), .inr hdec⟩,
                   m, w, hm, hmw⟩
           · cases hP
         · cases hc

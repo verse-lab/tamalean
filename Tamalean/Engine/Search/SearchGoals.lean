@@ -625,7 +625,6 @@ by name, and what fails there. -/
 /-- A constraint, printed for a report. -/
 def constraintText (pr : Printer Sig) : Constraint Sig → String
   | .formula φ => pr.formula φ
-  | .conclusionAt F s => s!"the conclusion {pr.fact F} at #{s.val}"
   | .termCondition c => toString c
   | .node s n => s!"the step {n.rule.name}({pr.pats (n.rule.rule.params.map n.σ)}) at #{s.val}"
   | .edge s k t l => s!"the edge from conclusion {k} at #{s.val} to premise {l} at #{t.val}"
@@ -635,7 +634,7 @@ def constraintText (pr : Printer Sig) : Constraint Sig → String
 
 /-- The slot of a constraint that is at one. -/
 def constraintSlot? : Constraint Sig → Option TimeMetaId
-  | .conclusionAt _ s | .node s _ => some s
+  | .node s _ => some s
   | _ => none
 
 /-- **What fails** at a leaf that is not solved: the condition, by name, and the constraint that
@@ -715,9 +714,9 @@ def stuckReason (D : CriteriaData Sig) : SolvedForm.Failure Sig → Option Strin
 without the attacker's rules the checker builds nodes of, or whose attacker is not Tamarin's
 intruder (no `pub` or `gen_fresh`, a rule that concludes a `KU` it does not log or logs one it does
 not conclude, a rule other than `fr` that concludes `Fr`); criteria other than the four built-in
-ones (pairing, fresh names, the merges, deconstruction before construction); a leaf that records
-a step loosely, applies a destructor (a lemma's `fst(x)`, say), has a universal guarded by
-`KU` or without a guard, or an existential without a guard the witness evaluator reads; a public
+ones (pairing, fresh names, the merges, deconstruction before construction); a leaf that applies
+a destructor (a lemma's `fst(x)`, say), has a universal guarded by `KU` or without a guard, or an
+existential without a guard the witness evaluator reads; a public
 name of the leaf or of the rules with a prime, which no quoted name of Tamarin has and every name
 the construction gives an open public variable has; a rule that logs a `KU` or a `K` together
 with another action.  Each is

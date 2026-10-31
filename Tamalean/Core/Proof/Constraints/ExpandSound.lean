@@ -4,13 +4,12 @@ import Tamalean.Core.Proof.Constraints.ConstraintSound
 /-!
 # The slots and metavariables of a context's expansion
 
-The checker's reductions read a context through its expansion (`Ctx.expand`, every node replaced
-by its loose record), and add to the context itself, with fresh slots and metavariables taken
-above the context's ceilings (`ctxSlotCeil`, `ctxTermCeil`).  What they read is below those
-ceilings too: a constraint of the expansion is one of the context, or one of the record of a
-node of it (`Ctx.mem_expand`), which mentions the node's slot and metavariables of the node's
-parameters only (`Node.record_timeMetas`, `Node.record_termMetas`, from the rule's scoping); so
-a slot of the expansion is one of the context (`Ctx.slot_of_mem_expand`).  So
+The checker's reductions read a context through its expansion (`Ctx.expand`, every node dropped),
+and add to the context itself, with fresh slots and metavariables taken above the context's
+ceilings (`ctxSlotCeil`, `ctxTermCeil`).  What they read is below those ceilings too: a
+constraint of the expansion is one of the context, or the ordering of an edge or a chain of it
+(`Ctx.mem_expand`); so a slot of the expansion is one of the context
+(`Ctx.slot_of_mem_expand`).  So
 `slot_lt_ctxSlotCeil` and `le_ctxTermCeil_of_mem` hold of the expansion's constraints
 (`slot_lt_ctxSlotCeil_expand`, `le_ctxTermCeil_of_mem_expand`).
 
@@ -82,7 +81,7 @@ theorem GTermCondition.mem_metas_subst_of (σ : TermMetaId → Sig.GTermPattern)
       simp only [GTermCondition.subst, GTermCondition.metas] at h ⊢
       exact GTermPattern.mem_metas_subst_of σ p h
 
-/-! ## The constraints of a node's record -/
+/-! ## The metavariables of a node -/
 
 /-- A metavariable of a parameter's pattern is one the node mentions. -/
 theorem Node.mem_metas_of_param {n : Node Sig} {x m : TermMetaId}
@@ -90,37 +89,12 @@ theorem Node.mem_metas_of_param {n : Node Sig} {x m : TermMetaId}
   simp only [Node.metas, List.mem_flatMap]
   exact ⟨x, hx, hm⟩
 
-/-- **The slots of a node's record** are the node's slot. -/
-theorem Node.record_timeMetas {n : Node Sig} {s : TimeMetaId} {c : Constraint Sig}
-    (hc : c ∈ n.record s) {u : TimeMetaId} (hu : u ∈ c.timeMetas) : u = s := by
-  simp only [Node.record, List.mem_map] at hc
-  obtain ⟨_, _, rfl⟩ := hc
-  simpa [Constraint.timeMetas] using hu
-
-/-- **The metavariables of a node's record** are the node's: those of its parameters'
-patterns. -/
-theorem Node.record_termMetas {n : Node Sig} {s : TimeMetaId} {c : Constraint Sig}
-    (hc : c ∈ n.record s) {m : TermMetaId} (hm : m ∈ c.termMetas) : m ∈ n.metas := by
-  have hconcl : ∀ C ∈ n.recordedConclusions, C ∈ n.conclusions := by
-    intro C hC
-    unfold Node.recordedConclusions at hC
-    split at hC
-    · simp at hC
-    · exact hC
-  simp only [Node.record, List.mem_map] at hc
-  obtain ⟨C', hC', rfl⟩ := hc
-  obtain ⟨C, hC, rfl⟩ := List.mem_map.mp (hconcl C' hC')
-  obtain ⟨x, hx, hmx⟩ := GFactPattern.mem_metas_subst_of n.σ C (by
-    simpa [Constraint.termMetas] using hm)
-  exact Node.mem_metas_of_param (Node.mem_params_of_conclusion hC x hx) hmx
-
 /-! ## The expansion -/
 
-/-- A constraint of the expansion is one of the context, one of the record of a node of it, or
-the ordering of an edge or of a chain of it. -/
+/-- A constraint of the expansion is one of the context, or the ordering of an edge or of a chain
+of it. -/
 theorem Ctx.mem_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.expand) :
-    c ∈ ctx ∨ (∃ s n, Constraint.node s n ∈ ctx ∧ c ∈ n.record s) ∨
-      ∃ s k t l, (Constraint.edge s k t l ∈ ctx ∨ Constraint.chain s k t l ∈ ctx) ∧
+    c ∈ ctx ∨ ∃ s k t l, (Constraint.edge s k t l ∈ ctx ∨ Constraint.chain s k t l ∈ ctx) ∧
         c = Constraint.ltIdx s t := by
   rcases Ctx.expand_eq_flatMap_or ctx with he | he
   swap
@@ -128,29 +102,27 @@ theorem Ctx.mem_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.expa
   rw [he, List.mem_flatMap] at hc
   obtain ⟨d, hd, hc⟩ := hc
   cases d with
-  | node s n => exact .inr (.inl ⟨s, n, hd, hc⟩)
+  | node s n => simp [Constraint.expandOne] at hc
   | edge s k t l =>
       simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hc
       rcases hc with rfl | rfl
       · exact .inl hd
-      · exact .inr (.inr ⟨s, k, t, l, .inl hd, rfl⟩)
+      · exact .inr ⟨s, k, t, l, .inl hd, rfl⟩
   | chain s k t l =>
       simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hc
       rcases hc with rfl | rfl
       · exact .inl hd
-      · exact .inr (.inr ⟨s, k, t, l, .inr hd, rfl⟩)
-  | formula _ | termCondition _
-  | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
+      · exact .inr ⟨s, k, t, l, .inr hd, rfl⟩
+  | formula _ | termCondition _ | irreducible _ | irreducibleAC _ =>
       rw [List.mem_singleton.mp hc]
       exact .inl hd
 
-/-- **A slot of the expansion is a slot of the context**: the record of a node is at its slot,
-and the ordering of an edge or a chain is between its slots. -/
+/-- **A slot of the expansion is a slot of the context**: the ordering of an edge or a chain is
+between its slots. -/
 theorem Ctx.slot_of_mem_expand {ctx : Ctx Sig} {x : Constraint Sig} {j : TimeMetaId}
     (hx : x ∈ ctx.expand) (hj : j ∈ x.timeMetas) : ∃ y ∈ ctx, j ∈ y.timeMetas := by
-  rcases Ctx.mem_expand hx with hx | ⟨s, n, hn, hx⟩ | ⟨s, k, t, l, he, rfl⟩
+  rcases Ctx.mem_expand hx with hx | ⟨s, k, t, l, he, rfl⟩
   · exact ⟨x, hx, hj⟩
-  · exact ⟨_, hn, by rw [Node.record_timeMetas hx hj]; simp [Constraint.timeMetas]⟩
   · simp only [Constraint.ltIdx, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
       FormulaAtom.toTrace, TraceFormula.timeMetas, List.mem_cons, List.not_mem_nil,
       or_false] at hj
@@ -176,15 +148,7 @@ theorem Ctx.mem_expand_of_mem {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ c
   | node s n => simp [Constraint.isNode] at hn
   | edge s k t l => exact List.mem_cons_self ..
   | chain s k t l => exact List.mem_cons_self ..
-  | formula _ | termCondition _
-  | conclusionAt _ _ | irreducible _ | irreducibleAC _ => exact List.mem_singleton_self _
-
-/-- A constraint of a node's record is one of the expansion. -/
-theorem Ctx.mem_expand_of_record {ctx : Ctx Sig} {s : TimeMetaId} {n : Node Sig}
-    {c : Constraint Sig} (hn : Constraint.node s n ∈ ctx) (hc : c ∈ n.record s) :
-    c ∈ ctx.expand := by
-  rw [Ctx.expand_eq_flatMap (List.any_eq_true.mpr ⟨_, hn, rfl⟩), List.mem_flatMap]
-  exact ⟨_, hn, hc⟩
+  | formula _ | termCondition _ | irreducible _ | irreducibleAC _ => exact List.mem_singleton_self _
 
 /-! ## The source view -/
 
@@ -218,15 +182,15 @@ theorem Ctx.mem_sourceView {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.
     · exact .inr (List.mem_filter.mp h).1
   · exact .inr hc
 
-/-- **A realized context realizes its source view**, on a valid trace, under the same
-valuations (`Ctx.expand_holds`). -/
+/-- **A realized context realizes its source view**, under the same valuations
+(`Ctx.expand_holds`). -/
 theorem Ctx.sourceView_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
-    {ctx : Ctx Sig} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ c ∈ ctx.sourceView, c.holds registry dt tv iv π := by
   intro c hc
   rcases Ctx.mem_sourceView hc with h | h
-  · exact Ctx.expand_holds htr henv c h
+  · exact Ctx.expand_holds henv c h
   · exact henv c h
 
 theorem foldr_max_le {l : List Nat} {b : Nat} (h : ∀ v ∈ l, v < b) :
@@ -264,10 +228,8 @@ theorem ctxSlotCeil_sourceView (ctx : Ctx Sig) :
 /-- **A metavariable of the expansion is below the context's term ceiling.** -/
 theorem le_ctxTermCeil_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.expand)
     {id : TermMetaId} (hid : id ∈ c.termMetas) : id.val < ctxTermCeil ctx := by
-  rcases Ctx.mem_expand hc with hc | ⟨u, n, hn, hc⟩ | ⟨s, k, t, l, _, rfl⟩
+  rcases Ctx.mem_expand hc with hc | ⟨s, k, t, l, _, rfl⟩
   · exact le_ctxTermCeil_of_mem hc hid
-  · have hm := Node.record_termMetas hc hid
-    exact le_ctxTermCeil_of_mem hn (by simpa [Constraint.termMetas] using hm)
   · simp [Constraint.ltIdx, Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace,
       FormulaAtom.toTrace, TraceFormula.termMetas] at hid
 

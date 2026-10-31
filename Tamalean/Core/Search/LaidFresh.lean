@@ -99,7 +99,7 @@ theorem SolvedLaid.fresh_cases (h : SolvedLaid registry X cert)
         ((∃ e, (leafView registry X cert).steps.find? (·.1 == r) = some e ∧
             e.2.1 = AttackerRules.fr Sig ∧
             x = registry.theory.normTerm
-              ((e.2.2.2.inst AttackerRules.x_id).eval (valuation registry (readCtx X)))) ∨
+              ((e.2.2.2.inst AttackerRules.x_id).eval (valuation registry X))) ∨
          ((leafView registry X cert).steps.find? (·.1 == r) = none ∧
             classAction? (readCtx X) (leafView registry X cert).cls r = none ∧
             x = .fresh (dummyBase registry X + r))) := by
@@ -203,10 +203,10 @@ theorem ownNamesOf_nodup (d : LayoutData Sig) : (ownNamesOf registry d).Nodup :=
 
 /-- **A pattern of the leaf takes no name above the dummies' base.** -/
 theorem lt_dummyBase {p : Sig.GTermPattern} (hp : p ∈ X.flatMap constraintArgs) {n : Nat}
-    (hn : registry.theory.normTerm (p.eval (valuation registry (readCtx X))) = .fresh n) :
+    (hn : registry.theory.normTerm (p.eval (valuation registry X)) = .fresh n) :
     n < dummyBase registry X := by
   have := le_foldl_max (fun p => (registry.theory.normTerm
-    (p.eval (valuation registry (readCtx X)))).freshCeil) _ 0 hp
+    (p.eval (valuation registry X))).freshCeil) _ 0 hp
   simp only [hn, GTerm.freshCeil] at this
   unfold dummyBase dummyBaseOf
   omega
@@ -214,12 +214,12 @@ theorem lt_dummyBase {p : Sig.GTermPattern} (hp : p ∈ X.flatMap constraintArgs
 /-- **A name of the attacker's own is the name a class without a node derives with `gen_fresh`**:
 the class observes a `KU` of it, of a pattern of the leaf, and no node's step generates it. -/
 theorem SolvedLaid.ownName (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = []) {n : Nat}
     (hn : n ∈ ownNamesOf registry (layoutData registry X cert)) :
     (GTerm.fresh n) ∉ nodeNames registry X cert ∧
       ∃ p ∈ X.flatMap constraintArgs,
-        registry.theory.normTerm (p.eval (valuation registry (readCtx X))) = .fresh n := by
+        registry.theory.normTerm (p.eval (valuation registry X)) = .fresh n := by
   unfold ownNamesOf at hn
   rw [List.mem_mergeSort, List.mem_eraseDups] at hn
   obtain ⟨r, hr, hrn⟩ := List.mem_filterMap.mp hn
@@ -316,16 +316,16 @@ faithful: their first steps are `fr` steps of the check's view, one instance eac
 class's step (`SolvedPre.evalInst`), whose `Fr` would be of one term after the
 definitions. -/
 theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry (readCtx X))
+    (hfaith : OpenNamesFaithful registry X)
     (hfg : freshGoals (leafView registry X cert) = []) (hsides : SidesRecorded X) {r r' : Nat}
     {e e' : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig}
     (hf : (leafView registry X cert).steps.find? (·.1 == r) = some e)
     (hf' : (leafView registry X cert).steps.find? (·.1 == r') = some e')
     (hR : e.2.1 = AttackerRules.fr Sig) (hR' : e'.2.1 = AttackerRules.fr Sig)
     (hv : registry.theory.normTerm ((e.2.2.2.inst AttackerRules.x_id).eval
-        (valuation registry (readCtx X))) =
+        (valuation registry X)) =
       registry.theory.normTerm ((e'.2.2.2.inst AttackerRules.x_id).eval
-        (valuation registry (readCtx X)))) : r = r' := by
+        (valuation registry X))) : r = r' := by
   refine Classical.byContradiction fun hne => ?_
   have he := List.mem_of_find?_eq_some hf
   have he' := List.mem_of_find?_eq_some hf'
@@ -345,7 +345,7 @@ theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
   have hpat : ∀ {y : TimeMetaId × GLawfulProtocolRule Sig × Node Sig} {c : Nat},
       (c, y.2.1, y.1, y.2.2) ∈ (leafView registry X cert).steps →
       y.2.1 = AttackerRules.fr Sig →
-      PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X))
+      PatWithin (openBase registry X) (usedNames registry X)
         (y.2.2.inst AttackerRules.x_id) ∧
       (y.2.2.inst AttackerRules.x_id).constructorOnly = true := by
     intro y c hy hy1
@@ -359,7 +359,7 @@ theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
     have hsc := hsides _ m hmX (.isFresh (m.σ AttackerRules.x_id)) (by
       simp only [Checker.Node.sides, List.mem_map]
       exact ⟨.isFresh AttackerRules.x, by rw [hmr]; simp [AttackerRules.fr], rfl⟩)
-    refine patWithin_of_constraintArgs registry (Ctx.mem_expand_of_mem hsc rfl) ?_
+    refine patWithin_of_constraintArgs registry hsc ?_
     rw [hm, inst_of_paramPatterns hxm]
     simp [constraintArgs]
   obtain ⟨hw, hc⟩ := hpat hxs hRx.symm
@@ -417,7 +417,7 @@ base (`SolvedLaid.ownName`), two classes whose nodes are `fr` steps generate two
 (`SolvedLaid.node_node`), a node's name is below the dummies' base, and two dummies have two. -/
 theorem SolvedLaid.freshUnique (h : SolvedLaid registry X cert)
     (hfF : registry.frFromFresh) (hfo : registry.frOnlyFromFr)
-    (hfaith : OpenNamesFaithful registry (readCtx X)) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hfg : freshGoals (leafView registry X cert) = []) (hsides : SidesRecorded X) :
     freshUniqueB (labelsD registry (laidTrace registry X cert)) = true := by
@@ -449,7 +449,7 @@ theorem SolvedLaid.freshUnique (h : SolvedLaid registry X cert)
       (r' : Nat), (leafView registry X cert).steps.find? (·.1 == r) = some e →
       e.2.1 = AttackerRules.fr Sig →
       registry.theory.normTerm ((e.2.2.2.inst AttackerRules.x_id).eval
-        (valuation registry (readCtx X))) = .fresh (dummyBase registry X + r') → False := by
+        (valuation registry X)) = .fresh (dummyBase registry X + r') → False := by
     intro r e r' hf hR hv
     have := lt_dummyBase (h.node_name hf hR) hv
     omega

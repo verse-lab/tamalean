@@ -76,7 +76,7 @@ structure GraphSource (Sig : GProtocolSignature) where
 
 /-- **A constraint of a goal is found in the using context**: a node among the context's nodes,
 any other in the context's expansion, as `Constraint.foundIn` finds it there.  The expansion has
-no node: it reads a node as its loose record. -/
+no node: it drops them. -/
 def Constraint.foundInCtx (ctx : Ctx Sig) (c : Constraint Sig) : Bool :=
   if c.isNode then ctx.contains c else c.foundIn ctx.expand
 

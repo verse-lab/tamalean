@@ -25,9 +25,9 @@ Diffie–Hellman theory, and `Pads`, one over xor:
    metavariable the term lacks, which the reduction rejects;
 6. **the search**: it looks for a term to rewrite only after a step that rewrote the context;
    innermost first, and not into a rearrangement of the term; it rewrites a term inside a
-   node's instance, in the instance and in the facts alike, and leaves a term the node's rule
-   builds over the instance, so that a fact recorded under one spelling and a node that has the
-   term under the other meet at one pattern; the move is taken alone, at no fuel;
+   node's instance, in the instance and in the observations alike, and leaves a term the node's
+   rule builds over the instance, so that an observation under one spelling and a node that has
+   the term under the other meet at one pattern; the move is taken alone, at no fuel;
 7. **in a proof**: a refutation the kernel checks, by a plan with the step;
 8. the axioms of the soundness theorems.
 -/
@@ -83,59 +83,60 @@ private def product : Pat :=
 /-- `('g'^?1)^?2`, which is `'g'^(?1·?2)`. -/
 private def tower : Pat := expP (expP g (mv 1)) (mv 2)
 
-/-- **A cancelling product**: every occurrence is rewritten, in a fact and in an equation. -/
+/-- **A cancelling product**: every occurrence is rewritten, in an observation and in an
+equation. -/
 example : checkReduction registry
-    [.conclusionAt (.Out (expP g product)) ⟨0⟩, eq (mv 5) product] (.normalize product (mv 3)) =
-    some [[.conclusionAt (.Out (expP g (mv 3))) ⟨0⟩, eq (mv 5) (mv 3)]] := by decide +kernel
+    [Constraint.observed (.K (expP g product)) ⟨0⟩, eq (mv 5) product] (.normalize product (mv 3)) =
+    some [[Constraint.observed (.K (expP g (mv 3))) ⟨0⟩, eq (mv 5) (mv 3)]] := by decide +kernel
 
 /-- **A tower**, by itself and below a hash. -/
 example : checkReduction registry
-    [.conclusionAt (.Out tower) ⟨0⟩, .conclusionAt (.Out (hP tower)) ⟨1⟩]
+    [Constraint.observed (.K tower) ⟨0⟩, Constraint.observed (.K (hP tower)) ⟨1⟩]
     (.normalize tower (expP g (multP (mv 1) (mv 2)))) =
-    some [[.conclusionAt (.Out (expP g (multP (mv 1) (mv 2)))) ⟨0⟩,
-      .conclusionAt (.Out (hP (expP g (multP (mv 1) (mv 2))))) ⟨1⟩]] := by decide +kernel
+    some [[Constraint.observed (.K (expP g (multP (mv 1) (mv 2)))) ⟨0⟩,
+      Constraint.observed (.K (hP (expP g (multP (mv 1) (mv 2))))) ⟨1⟩]] := by decide +kernel
 
-/-- **Every kind of constraint that names a term**: a conclusion, a sort condition, an
-observation, and a formula under a binder.  The
+/-- **Every kind of constraint that names a term**: observations, a sort condition and a formula
+under a binder.  The
 binder is of `?1`, a variable of the term: the equality holds under every valuation, so nothing
 is captured.  A constraint that names no term stays. -/
 example : checkReduction registry
-    [.conclusionAt (.Out tower) ⟨0⟩,
+    [Constraint.observed (.K tower) ⟨0⟩,
       isFresh tower, Constraint.observed (ikey tower) ⟨0⟩,
       .formula (.allM .msg ⟨1⟩ (.atom false (.action (ikey tower) ⟨0⟩))),
       .edge ⟨0⟩ 0 ⟨1⟩ 0]
     (.normalize tower (expP g (multP (mv 1) (mv 2)))) =
-    some [[.conclusionAt (.Out (expP g (multP (mv 1) (mv 2)))) ⟨0⟩,
+    some [[Constraint.observed (.K (expP g (multP (mv 1) (mv 2)))) ⟨0⟩,
       isFresh (expP g (multP (mv 1) (mv 2))),
       Constraint.observed (ikey (expP g (multP (mv 1) (mv 2)))) ⟨0⟩,
       .formula (.allM .msg ⟨1⟩
         (.atom false (.action (ikey (expP g (multP (mv 1) (mv 2)))) ⟨0⟩))),
       .edge ⟨0⟩ 0 ⟨1⟩ 0]] := by decide +kernel
 
-/-- **A normal-form condition is left as it is**: it is about its pattern as written.  The fact
-next to it is rewritten. -/
+/-- **A normal-form condition is left as it is**: it is about its pattern as written.  The
+observation next to it is rewritten. -/
 example : checkReduction registry
-    [.irreducible (expP g product), .conclusionAt (.Out (expP g product)) ⟨0⟩]
+    [.irreducible (expP g product), Constraint.observed (.K (expP g product)) ⟨0⟩]
     (.normalize product (mv 3)) =
-    some [[.irreducible (expP g product), .conclusionAt (.Out (expP g (mv 3))) ⟨0⟩]] := by
+    some [[.irreducible (expP g product), Constraint.observed (.K (expP g (mv 3))) ⟨0⟩]] := by
   decide +kernel
 
 /-! ## 2. What it rejects, and what it accepts -/
 
 /-- **Rejected: two terms that are not equal.** -/
-example : checkReduction registry [.conclusionAt (.Out product) ⟨0⟩]
+example : checkReduction registry [Constraint.observed (.K product) ⟨0⟩]
     (.normalize product (mv 2)) = none := by decide +kernel
 
 /-- **Rejected: a replacement with a metavariable the term lacks**, though the two are equal
 modulo the theory: `?3` as the product. -/
-example : checkReduction registry [.conclusionAt (.Out (mv 3)) ⟨0⟩]
+example : checkReduction registry [Constraint.observed (.K (mv 3)) ⟨0⟩]
     (.normalize (mv 3) product) = none := by decide +kernel
 
 /-- **Accepted: a replacement that is no normal form.**  The check asks that the two are equal,
 not that the second is normal: here the normal form is rewritten into the tower. -/
-example : checkReduction registry [.conclusionAt (.Out (expP g (multP (mv 1) (mv 2)))) ⟨0⟩]
+example : checkReduction registry [Constraint.observed (.K (expP g (multP (mv 1) (mv 2)))) ⟨0⟩]
     (.normalize (expP g (multP (mv 1) (mv 2))) tower) =
-    some [[.conclusionAt (.Out tower) ⟨0⟩]] := by decide +kernel
+    some [[Constraint.observed (.K tower) ⟨0⟩]] := by decide +kernel
 
 /-! ## 3. A node -/
 
@@ -177,22 +178,22 @@ private def hX (a : PatX) : PatX := .func .h [a]
 
 /-- **A sum with a repeated summand**: `(?0 ⊕ ?1) ⊕ ?1` is `?0`. -/
 example : checkReduction registry
-    [.conclusionAt (.Out (hX (xorP (xorP (mx 0) (mx 1)) (mx 1)))) ⟨0⟩]
+    [Constraint.observed (.K (hX (xorP (xorP (mx 0) (mx 1)) (mx 1)))) ⟨0⟩]
     (.normalize (xorP (xorP (mx 0) (mx 1)) (mx 1)) (mx 0)) =
-    some [[.conclusionAt (.Out (hX (mx 0))) ⟨0⟩]] := by decide +kernel
+    some [[Constraint.observed (.K (hX (mx 0))) ⟨0⟩]] := by decide +kernel
 
 /-- **A sum that is the unit**: `?1 ⊕ ?1` is `zero`. -/
-example : checkReduction registry [.conclusionAt (.Out (xorP (mx 1) (mx 1))) ⟨0⟩]
+example : checkReduction registry [Constraint.observed (.K (xorP (mx 1) (mx 1))) ⟨0⟩]
     (.normalize (xorP (mx 1) (mx 1)) zeroP) =
-    some [[.conclusionAt (.Out zeroP) ⟨0⟩]] := by decide +kernel
+    some [[Constraint.observed (.K zeroP) ⟨0⟩]] := by decide +kernel
 
 /-- **Summands out of order**: `?1 ⊕ ?0` is no normal form, and `?0 ⊕ ?1` is its. -/
-example : checkReduction registry [.conclusionAt (.Out (xorP (mx 1) (mx 0))) ⟨0⟩]
+example : checkReduction registry [Constraint.observed (.K (xorP (mx 1) (mx 0))) ⟨0⟩]
     (.normalize (xorP (mx 1) (mx 0)) (xorP (mx 0) (mx 1))) =
-    some [[.conclusionAt (.Out (xorP (mx 0) (mx 1))) ⟨0⟩]] := by decide +kernel
+    some [[Constraint.observed (.K (xorP (mx 0) (mx 1))) ⟨0⟩]] := by decide +kernel
 
 /-- **Rejected**: `?0 ⊕ ?1` is not `?0`. -/
-example : checkReduction registry [.conclusionAt (.Out (xorP (mx 0) (mx 1))) ⟨0⟩]
+example : checkReduction registry [Constraint.observed (.K (xorP (mx 0) (mx 1))) ⟨0⟩]
     (.normalize (xorP (mx 0) (mx 1)) (mx 0)) = none := by decide +kernel
 
 end Xor
@@ -237,7 +238,7 @@ open Pads in
 
 open Pads in
 /-- **Rejected: a replacement that reads back with a metavariable the term lacks.** -/
-example : checkReduction registry [.conclusionAt (.Out (mx 3)) ⟨0⟩]
+example : checkReduction registry [Constraint.observed (.K (mx 3)) ⟨0⟩]
     (.normalize (mx 3) (xorP (xorP (mx 3) (mx 9)) (mx 9))) = none := by decide +kernel
 
 end Readback
@@ -267,24 +268,24 @@ private def moved (ctx : Ctx S) : Option (Ctx S) :=
 
 -- no term is looked for on a path whose last step rewrote nothing
 #guard (Search.normalizationMove? registry
-  [.conclusionAt (.Out (expP g cancelling)) ⟨0⟩] {}).isNone
+  [Constraint.observed (.K (expP g cancelling)) ⟨0⟩] {}).isNone
 -- after a step that rewrote the context: the product, with its normal form
 #guard (Search.normalizationMove? registry
-  [.conclusionAt (.Out (expP g cancelling)) ⟨0⟩] rewrote).bind asRewrite
+  [Constraint.observed (.K (expP g cancelling)) ⟨0⟩] rewrote).bind asRewrite
     == some (cancelling, mv 3, 1)
 -- below a hash, at which the carrier normalizes argument-wise, the term is the same
 #guard (Search.normalizationMove? registry
-  [.conclusionAt (.Out (hP (expP g cancelling))) ⟨0⟩] rewrote).bind asRewrite
+  [Constraint.observed (.K (hP (expP g cancelling))) ⟨0⟩] rewrote).bind asRewrite
     == some (cancelling, mv 3, 1)
 -- a normal term: no move
 #guard (Search.normalizationMove? registry
-  [.conclusionAt (.Out (expP (mv 0) (mv 2))) ⟨0⟩] rewrote).isNone
+  [Constraint.observed (.K (expP (mv 0) (mv 2))) ⟨0⟩] rewrote).isNone
 
 -- innermost first: of a product in a product, the inner one, then the outer one
 #guard (Search.normalizationMove? registry
-  [.conclusionAt (.Out product) ⟨0⟩] rewrote).bind asRewrite
+  [Constraint.observed (.K product) ⟨0⟩] rewrote).bind asRewrite
     == some (multP (mv 1) (multP (multP (mv 2) (mv 3)) (invP (mv 1))), multP (mv 2) (mv 3), 1)
-#guard ((moved [.conclusionAt (.Out product) ⟨0⟩]).bind fun c =>
+#guard ((moved [Constraint.observed (.K product) ⟨0⟩]).bind fun c =>
     (Search.normalizationMove? registry c rewrote).bind asRewrite)
     == some (multP (multP (mv 2) (mv 3)) (invP (mv 2)), mv 3, 1)
 
@@ -293,14 +294,14 @@ private def moved (ctx : Ctx S) : Option (Ctx S) :=
 #guard !openNormal registry.theory (multP (mv 8) (mv 3))
 #guard Search.rearranges (multP (mv 8) (mv 3)) (Search.normPat registry.theory (multP (mv 8) (mv 3)))
 #guard (Search.normalizationMove? registry
-  [.conclusionAt (.Out (expP g (multP (mv 8) (mv 3)))) ⟨0⟩] rewrote).isNone
+  [Constraint.observed (.K (expP g (multP (mv 8) (mv 3)))) ⟨0⟩] rewrote).isNone
 -- a cancellation and a tower are no rearrangements
 #guard !Search.rearranges cancelling (mv 3)
 #guard !Search.rearranges tower (expP g (multP (mv 1) (mv 2)))
 
 -- a tower that no node builds is rewritten
-#guard (Search.normalizationMove? registry [.conclusionAt (.Out tower) ⟨0⟩] rewrote).bind asRewrite
-  == some (tower, expP g (multP (mv 1) (mv 2)), 1)
+#guard (Search.normalizationMove? registry [Constraint.observed (.K tower) ⟨0⟩] rewrote).bind
+    asRewrite == some (tower, expP g (multP (mv 1) (mv 2)), 1)
 -- a tower that the rule's own pattern builds over the instance is not: the observation next to
 -- the node would be spelled apart from the action the node has
 #guard (Search.normalizationMove? registry
@@ -327,19 +328,19 @@ example : (initNode (expP g (mv 3))).actions = [ikey (hP (expP (expP g (mv 3)) (
 #guard ((moved towerOverProduct).bind fun c =>
   Search.normalizationMove? registry c rewrote).isNone
 
-/-- **A fact recorded under one spelling, where a node has the term under the other.**  The
-conclusion recorded at `#1` is `KU(('g'^(?1·(?3·?1⁻¹)))^?2)`; the node at `#0` has `('g'^?3)^?2` in its
+/-- **An observation under one spelling, where a node has the term under the other.**  The
+observation at `#1` is `K(('g'^(?1·(?3·?1⁻¹)))^?2)`; the node at `#0` has `('g'^?3)^?2` in its
 action, by its rule.  The two terms have one value, and are two patterns. -/
 private def twoSpellings : Ctx S :=
-  [.conclusionAt (.KU (expP (expP g cancelling) (mv 2))) ⟨1⟩,
+  [Constraint.observed (.K (expP (expP g cancelling) (mv 2))) ⟨1⟩,
     Constraint.observed (ikey (hP (expP (expP g (mv 3)) (mv 2)))) ⟨0⟩,
     .node ⟨0⟩ (initNode (expP g (mv 3)))]
 
-/-- After the move they are one pattern: the product is rewritten, and the fact has the tower
-as the node has it.  Rewritten outermost first, the fact's tower over the product would be
+/-- After the move they are one pattern: the product is rewritten, and the observation has the
+tower as the node has it.  Rewritten outermost first, its tower over the product would be
 `'g'^(?2·?3)`, and the node's would stay. -/
 example : moved twoSpellings =
-    some [.conclusionAt (.KU (expP (expP g (mv 3)) (mv 2))) ⟨1⟩,
+    some [Constraint.observed (.K (expP (expP g (mv 3)) (mv 2))) ⟨1⟩,
       Constraint.observed (ikey (hP (expP (expP g (mv 3)) (mv 2)))) ⟨0⟩,
       .node ⟨0⟩ (initNode (expP g (mv 3)))] := by decide +kernel
 

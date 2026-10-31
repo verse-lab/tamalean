@@ -208,7 +208,8 @@ inductive Reduction (Sig : GProtocolSignature) where
   `KD` fact once (N5↓); enabled by `ReductionEvidence.kdUnique`. -/
   | kdUnique (t : Sig.GTermPattern) (i j : TimeMetaId)
   /-- **Deconstruction before construction of one term**: the context's `KU t` logged at `#j`,
-  with `KD t` concluded by the step at `#i` (`conclusionAt`), comes after that `KD t`: `#i < #j`.
+  with `KD t` concluded by the step at `#i` (a conclusion of a node there), comes after that
+  `KD t`: `#i < #j`.
   When `t` is an application of a symbol the normalizer keeps argument-wise and not of a
   transparent head of the evidence, the step at `#j` is a `coerce` (a node of `coerce` at `#j`);
   so it is too when `KD t` is in the state at `#i` (a premise of a node there), and the

@@ -60,9 +60,9 @@ concludes `KD t` for a term `t` without a fresh name.
   names and over public-sorted variables only (`KD(h($A))`; `KD(?x)` with `?x = h('c')` among
   the equations).  Such a fact in a state is the premise of a `coerce` that logged `KU t`: a
   refutation that asks where a logged `KU t` came from has that branch closed by the checker
-  over non-redundant traces.  As a recorded conclusion it is what the criterion states: the
-  step of a chain of deconstruction steps (`KdChains.lean`) that concludes it is one the
-  criterion keeps no trace with, as Tamarin's test reads the conclusions of its nodes.
+  over non-redundant traces.  As a node's conclusion it is what the criterion states: the step
+  that concludes it, of a chain of deconstruction steps (`KdChains.lean`) or any other, is one
+  the criterion keeps no trace with, as Tamarin's test reads the conclusions of its nodes.
 
 The package comes after pairing among the built-in criteria (`Builtin.criteria`): its
 elimination inserts only `pub` and `ku_f` steps, so it keeps pairing's criterion (no

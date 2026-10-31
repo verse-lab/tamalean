@@ -64,7 +64,6 @@ def realizes (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (w : List (StepD Sig
       let pr := leafPrinter registry ctx
       let what := match c with
         | .formula φ => pr.formula φ
-        | .conclusionAt F s => s!"the conclusion {pr.fact F} at #{s.val}"
         | .termCondition c => toString c
         | .node s n =>
             s!"the step {n.rule.name}({pr.pats (n.rule.rule.params.map n.σ)}) at #{s.val}"

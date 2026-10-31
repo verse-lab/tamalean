@@ -15,15 +15,14 @@ criteria come in (`TraceSurgery.lean`):
 
 * `ForbiddenPattern.ofStep`, for a criterion on single steps (`StepLocal`): the context names a
   step (a node at `j`) whose rule, with the premises its nodes at the same slot take from the
-  state and the conclusions it records there (`conclusionAt C j`), has a shape the criterion
-  rules out;
+  state and their conclusions, has a shape the criterion rules out;
   `ForbiddenPattern.ofStepResolved` is the same for a shape that reads terms after the context's
   definitions;
 * `ForbiddenPattern.ofFact`, for a fact no reachable state of a non-redundant trace holds: a node of
   the context has it as a premise, in the state before its step; `ForbiddenPattern.ofFactResolved`,
-  for a fact no step of a non-redundant trace concludes: a node has it as a premise, or the context
-  records it as a conclusion of a step (`conclusionAt F j`), and the shape reads the fact's terms
-  after the context's definitions, with the context's public-sorted metavariables;
+  for a fact no step of a non-redundant trace concludes: a node has it as a premise or as a
+  conclusion, and the shape reads the fact's terms after the context's definitions, with the
+  context's public-sorted metavariables;
 * `ForbiddenPattern.ofLoggedResolved`, for a criterion on what single steps log: the context
   names a step and logs at its slot the `KU` of a term (`KU t @ #j`) that the criterion rules
   out for a step of that rule; the shape reads the term after the context's definitions, and the
@@ -44,9 +43,9 @@ criteria come in (`TraceSurgery.lean`):
 
 Each takes a shape test `bad`, evaluated by the kernel, and the author's proof that no trace
 meeting the criteria has a step (a fact, a pair of steps) of that shape.  `StepMatches` says what
-"of that shape" means for a step.  Each reads a step's rule and premises off its node, and the
-conclusions the context records off its expansion (`Ctx.expand`); on a valid trace a realized
-context realizes its expansion (`Ctx.expand_holds`).
+"of that shape" means for a step.  Each reads a step's rule, premises and conclusions off its
+node, whatever its rule (`Node.premise_mem`, `Node.conclusion_mem`), and the rest off the
+context's expansion (`Ctx.expand`), which a realized context realizes (`Ctx.expand_holds`).
 
 The definitions it is about are in `RedundancyPatterns.lean`.
 -/
@@ -75,11 +74,17 @@ theorem mem_premisesAt {ctx : Ctx Sig} {j : TimeMetaId} {P : GFactPattern Sig}
   | _ => cases he
 
 theorem mem_conclusionsAt {ctx : Ctx Sig} {j : TimeMetaId} {C : GFactPattern Sig}
-    (h : C ∈ conclusionsAt ctx j) : Constraint.conclusionAt C j ∈ ctx := by
-  obtain ⟨c, hc, he⟩ := List.mem_filterMap.mp h
-  cases c <;> simp at he
-  obtain ⟨rfl, rfl⟩ := he
-  exact hc
+    (h : C ∈ conclusionsAt ctx j) : ∃ n, Constraint.node j n ∈ ctx ∧ C ∈ n.conclusions := by
+  obtain ⟨c, hc, he⟩ := List.mem_flatMap.mp h
+  cases c with
+  | node j' n =>
+      dsimp only at he
+      split at he
+      · rename_i hj
+        subst hj
+        exact ⟨n, hc, he⟩
+      · cases he
+  | _ => cases he
 
 /-- The step fires `r`, and has the premises `Ps` and the conclusions `Cs` under `tv`. -/
 def StepMatches (registry : GRuleRegistry Sig) (st : GStep Sig) (tv : Sig.TermValuation)
@@ -88,20 +93,20 @@ def StepMatches (registry : GRuleRegistry Sig) (st : GStep Sig) (tv : Sig.TermVa
     ∀ C ∈ Cs, C.evalT registry.theory tv ∈ st.conclusion
 
 /-- A step a realized node names, with the premises the nodes of a realized context take at its
-slot and the conclusions its expansion records there. -/
+slot and their conclusions. -/
 theorem stepMatches_of_holds {ctx : Ctx Sig} {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
     {iv : TimeValuation} (htr : registry.DetailedTraces dt)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {n : Node Sig} {j : TimeMetaId} (hn : (Constraint.node j n).holds registry dt tv iv π) :
     ∃ h : iv j < dt.length,
-      StepMatches registry dt[iv j] tv n.rule (premisesAt ctx j) (conclusionsAt ctx.expand j) := by
-  have hreal := Ctx.expand_holds htr henv
+      StepMatches registry dt[iv j] tv n.rule (premisesAt ctx j) (conclusionsAt ctx j) := by
   obtain ⟨h, hrule, -⟩ := hn
   refine ⟨h, hrule, fun P hP => ?_, fun C hC => ?_⟩
   · obtain ⟨n', hn', hP'⟩ := mem_premisesAt hP
     obtain ⟨_, hm⟩ := Node.premise_mem htr (henv _ hn') hP'
     exact hm
-  · obtain ⟨_, hm⟩ := hreal _ (mem_conclusionsAt hC)
+  · obtain ⟨n', hn', hC'⟩ := mem_conclusionsAt hC
+    obtain ⟨_, hm⟩ := Node.conclusion_mem htr (henv _ hn') hC'
     exact hm
 
 /-- **A forbidden step**, for a criterion on single steps: a context that names a step whose
@@ -113,7 +118,7 @@ def ofStep (name : String) (bad : StepShape Sig)
     ForbiddenPattern registry NR where
   name := name
   check ctx := ctx.any fun c => match c with
-    | .node j n => bad n.rule (premisesAt ctx j) (conclusionsAt ctx.expand j)
+    | .node j n => bad n.rule (premisesAt ctx j) (conclusionsAt ctx j)
     | _ => false
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
@@ -139,7 +144,7 @@ def ofStepResolved (name : String) (bad : ResolvedStepShape Sig)
   check := resolvedStepCheck registry.theory bad
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-    have hreal := Ctx.expand_holds hv.1 henv
+    have hreal := Ctx.expand_holds henv
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     cases c with
     | node j n =>
@@ -181,10 +186,9 @@ theorem constMetas_sound {ctx : Ctx Sig} {dt : GDetailedTrace Sig} {tv : Sig.Ter
   · simp at he
 
 /-- **A forbidden fact, read after the context's definitions**: a context with a node that has as
-a premise, in the state before its step, or that records as a conclusion of a step, a fact `bad`
-accepts; the shape test is given the
-substitution of the context's definitions and the test of its public-sorted metavariables
-(`resolvedFactCheck`).  The author proves that no step of a trace meeting the criteria concludes
+a premise, in the state before its step, or as a conclusion, a fact `bad` accepts; the shape test
+is given the substitution of the context's definitions and the test of its public-sorted
+metavariables (`resolvedFactCheck`).  The author proves that no step of a trace meeting the criteria concludes
 a fact `bad` accepts under a substitution `res` that keeps the value of every pattern and a test
 `isPub` of metavariables valued as public constants; those of a realized context are such
 (`resolveN_sound`, `constMetas_sound`).  A fact in a state was concluded by a step
@@ -201,7 +205,7 @@ def ofFactResolved (name : String) (bad : ResolvedFactShape Sig)
   check := resolvedFactCheck registry.theory bad
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-    have hreal := Ctx.expand_holds hv.1 henv
+    have hreal := Ctx.expand_holds henv
     have hdefs := ctxDefs_sound registry hreal
     have hpub : ∀ m, (closeUnderDefs (ctxDefs registry.theory ctx.expand)
         ((ctxDefs registry.theory ctx.expand).length + 1) (constMetas ctx.expand)).contains m =
@@ -212,23 +216,20 @@ def ofFactResolved (name : String) (bad : ResolvedFactShape Sig)
         (constMetas_sound hreal) m (List.contains_iff_mem.mp hmem)
     have hres := fun p => resolveN_sound registry.theory tv hdefs
       ((ctxDefs registry.theory ctx.expand).length + 1) p
-    rcases Bool.or_eq_true_iff.mp hchk with hchk | hchk
-    · -- a premise of a node, in the state before its step: a step concluded it
-      obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
-      cases c with
-      | node j n =>
+    obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
+    cases c with
+    | node j n =>
+        rcases Bool.or_eq_true_iff.mp hb with hb | hb
+        · -- a premise of a node, in the state before its step: a step concluded it
           obtain ⟨F, hF, hbF⟩ := List.any_eq_true.mp hb
           obtain ⟨s, hs, hm⟩ := Node.premise_inState hv.1 (henv _ hc) hF
           obtain ⟨k, hk, -, hck, -, -⟩ := fact_origin hs hm
           exact sound hn tv _ _ hres hpub F hbF _ (List.getElem_mem hk) hck
-      | _ => simp at hb
-    · -- a conclusion the expansion records
-      obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
-      cases c with
-      | conclusionAt F j =>
-          obtain ⟨h, hm⟩ := hreal _ hc
-          exact sound hn tv _ _ hres hpub F hb _ (List.getElem_mem h) hm
-      | _ => simp at hb
+        · -- a conclusion of a node: one of its step
+          obtain ⟨F, hF, hbF⟩ := List.any_eq_true.mp hb
+          obtain ⟨h, hm⟩ := Node.conclusion_mem hv.1 (henv _ hc) hF
+          exact sound hn tv _ _ hres hpub F hbF _ (List.getElem_mem h) hm
+    | _ => simp at hb
 
 theorem mem_loggedKUAt {ctx : Ctx Sig} {j : TimeMetaId} {t : Sig.GTermPattern}
     (h : t ∈ loggedKUAt ctx j) : Constraint.observed (.KU t) j ∈ ctx := by
@@ -276,7 +277,7 @@ def ofLoggedResolved (name : String) (rule : GLawfulProtocolRule Sig → Bool)
   check := resolvedLogCheck registry.theory rule bad
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-    have hreal := Ctx.expand_holds hv.1 henv
+    have hreal := Ctx.expand_holds henv
     have hres := fun p => resolveN_sound registry.theory tv (ctxDefs_sound registry hreal)
       ((ctxDefs registry.theory ctx.expand).length + 1) p
     have hsorted : ∀ p, (((sortedTerms ctx.expand).map fun p =>
@@ -334,14 +335,14 @@ def ofPair (name : String)
     | .formula (.atom true (.tLt i j)) => ctx.any fun c₁ => match c₁ with
         | .node i' n₁ => i' == i && ctx.any fun c₂ => match c₂ with
             | .node j' n₂ => j' == j &&
-                bad (n₁.rule, premisesAt ctx i, conclusionsAt ctx.expand i)
-                  (n₂.rule, premisesAt ctx j, conclusionsAt ctx.expand j)
+                bad (n₁.rule, premisesAt ctx i, conclusionsAt ctx i)
+                  (n₂.rule, premisesAt ctx j, conclusionsAt ctx j)
             | _ => false
         | _ => false
     | _ => false
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-    have hreal := Ctx.expand_holds hv.1 henv
+    have hreal := Ctx.expand_holds henv
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     cases c with
     | formula phi =>
@@ -386,7 +387,7 @@ def ofNode (name : String) (bad : ResolvedNodeShape Sig)
   check := resolvedNodeCheck registry.theory bad
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
-    have hex := Ctx.expand_holds hv.1 hreal
+    have hex := Ctx.expand_holds hreal
     have hres := fun p => resolveN_sound registry.theory tv (ctxDefs_sound registry hex)
       ((ctxDefs registry.theory ctx.expand).length + 1) p
     have hsorted : ∀ p, (((sortedTerms ctx).map fun p =>

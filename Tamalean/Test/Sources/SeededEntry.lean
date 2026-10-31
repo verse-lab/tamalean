@@ -114,8 +114,7 @@ example : entry.checks registry D = true := by decide +kernel
   [["the edge from conclusion 0 at #3 to premise 0 at #2", "the step Send(?4, ?5) at #3",
       "isFresh(?5)", "Sent(?5) @ #3", "senc(?5, ?4) = ?3", "the step fr(?5) at #6", "isFresh(?5)",
       "FreshBuiltin(?5) @ #6", "the edge from conclusion 0 at #6 to premise 1 at #3",
-      "the step irecv(?3) at #2", "the conclusion KD(?3) at #2",
-      "the chain from conclusion 0 at #2 to premise 0 at #0",
+      "the step irecv(?3) at #2", "the chain from conclusion 0 at #2 to premise 0 at #0",
       "the step coerce(senc(?0, ?1)) at #0", "KU(senc(?0, ?1)) @ #0", "KU(senc(?0, ?1)) @ #0"],
     ["the step ku_senc(?0, ?1) at #0", "KU(senc(?0, ?1)) @ #0", "KU(?0) @ #2", "#2 < #0",
       "KU(?1) @ #4", "#4 < #0", "KU(senc(?0, ?1)) @ #0"]]
@@ -198,7 +197,7 @@ example : entry.casesAt? registry (Supply.ofCtx useCtx) useCtx use = some useCas
       "the step Send(?7, ?8) at #5", "isFresh(?8)", "Sent(?8) @ #5", "senc(?8, ?7) = ?6",
       "the step fr(?8) at #8", "isFresh(?8)", "FreshBuiltin(?8) @ #8",
       "the edge from conclusion 0 at #8 to premise 1 at #5", "the step irecv(?6) at #4",
-      "the conclusion KD(?6) at #4", "the chain from conclusion 0 at #4 to premise 0 at #2",
+      "the chain from conclusion 0 at #4 to premise 0 at #2",
       "the step coerce(senc(?3, ?4)) at #2", "KU(senc(?3, ?4)) @ #2", "KU(?3) @ #1"]),
     (⟨5, 7⟩, ["the step ku_senc(?3, ?4) at #2", "KU(?3) @ #4", "#4 < #2", "KU(?4) @ #6",
       "#6 < #2", "KU(senc(?3, ?4)) @ #2", "KU(?3) @ #1"])]

@@ -13,7 +13,7 @@ by `t` in every other constraint.  Tamarin applies the substitution of its equat
 whole constraint system (`substSystem`).  On `Relay` below, a model over Tamarin's Diffie–Hellman
 theory in which `Send` puts `'g'^~x` in a `Msg` that `Recv` reads as `Msg(X)`:
 
-1. **the reduction**, by the kernel: what it replaces (a fact, an observation, a sort condition,
+1. **the reduction**, by the kernel: what it replaces (observations, a sort condition,
    another equation), that the defining equation stays, an equation the context has only below a
    pair; and what it rejects or leaves as it is: the occurs check, no definition, an equation
    below `exp` (which is no definition), the normal-form condition under a definition that is no
@@ -69,30 +69,31 @@ private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 
 section Reduction
 
-/-- `?0` is defined as `'g'^?1`; a fact, an observation, a sort condition and another equation
+/-- `?0` is defined as `'g'^?1`; two observations, a sort condition and another equation
 mention it. -/
 private def defined : Ctx S :=
-  [.conclusionAt (msg (mv 0)) ⟨0⟩, Constraint.observed (got (pairP (mv 0) (mv 2))) ⟨0⟩,
+  [Constraint.observed (got (mv 0)) ⟨1⟩, Constraint.observed (got (pairP (mv 0) (mv 2))) ⟨0⟩,
     isFresh (mv 0), eq (mv 2) (mv 0), eq (mv 0) (expP g (mv 1))]
 
 /-- **Every other constraint has `'g'^?1` for `?0`; the defining equation stays.** -/
 example : checkReduction registry defined (.substitute ⟨0⟩ (expP g (mv 1))) = some
-    [[.conclusionAt (msg (expP g (mv 1))) ⟨0⟩,
+    [[Constraint.observed (got (expP g (mv 1))) ⟨1⟩,
       Constraint.observed (got (pairP (expP g (mv 1)) (mv 2))) ⟨0⟩,
       isFresh (expP g (mv 1)), eq (mv 2) (expP g (mv 1)), eq (mv 0) (expP g (mv 1))]] := by
   decide +kernel
 
 /-- The equation may be recorded the other way round. -/
-example : checkReduction registry [.conclusionAt (msg (mv 0)) ⟨0⟩, eq (expP g (mv 1)) (mv 0)]
+example : checkReduction registry [Constraint.observed (got (mv 0)) ⟨1⟩, eq (expP g (mv 1)) (mv 0)]
     (.substitute ⟨0⟩ (expP g (mv 1))) = some
-      [[.conclusionAt (msg (expP g (mv 1))) ⟨0⟩, eq (expP g (mv 1)) (mv 0)]] := by decide +kernel
+      [[Constraint.observed (got (expP g (mv 1))) ⟨1⟩, eq (expP g (mv 1)) (mv 0)]] := by
+  decide +kernel
 
 /-- **An equation the context has only below a pair** defines `?0` too (`ctxEqPairs`, where the
 context's definitions are read from); the case states it, in front. -/
 example : checkReduction registry
-    [.conclusionAt (msg (mv 0)) ⟨0⟩, eq (pairP (mv 0) (mv 2)) (pairP (expP g (mv 1)) (mv 3))]
+    [Constraint.observed (got (mv 0)) ⟨1⟩, eq (pairP (mv 0) (mv 2)) (pairP (expP g (mv 1)) (mv 3))]
     (.substitute ⟨0⟩ (expP g (mv 1))) = some
-      [[eq (mv 0) (expP g (mv 1)), .conclusionAt (msg (expP g (mv 1))) ⟨0⟩,
+      [[eq (mv 0) (expP g (mv 1)), Constraint.observed (got (expP g (mv 1))) ⟨1⟩,
         eq (pairP (expP g (mv 1)) (mv 2)) (pairP (expP g (mv 1)) (mv 3))]] := by decide +kernel
 
 /-- **Rejected: the occurs check.**  `?0` occurs in the pattern. -/
@@ -113,12 +114,13 @@ example : checkReduction registry [eq (expP (mv 0) (mv 2)) (expP (expP g (mv 1))
 
 /-- **The normal-form condition is left as it is under a definition that is no normal form**:
 `irreducible (exp(?0, ?2))` says that the instance under the normal forms of the values is a
-normal form, and `exp('g'^?1, ?2)` never is one (the tower law); the fact next to it is
+normal form, and `exp('g'^?1, ?2)` never is one (the tower law); the observation next to it is
 replaced. -/
 example : checkReduction registry
-    [.irreducible (expP (mv 0) (mv 2)), .conclusionAt (msg (mv 0)) ⟨0⟩, eq (mv 0) (expP g (mv 1))]
+    [.irreducible (expP (mv 0) (mv 2)), Constraint.observed (got (mv 0)) ⟨1⟩,
+      eq (mv 0) (expP g (mv 1))]
     (.substitute ⟨0⟩ (expP g (mv 1))) = some
-      [[.irreducible (expP (mv 0) (mv 2)), .conclusionAt (msg (expP g (mv 1))) ⟨0⟩,
+      [[.irreducible (expP (mv 0) (mv 2)), Constraint.observed (got (expP g (mv 1))) ⟨1⟩,
         eq (mv 0) (expP g (mv 1))]] := by decide +kernel
 
 /-- It is replaced under a definition whose instance is a normal form whenever the values are:
@@ -138,11 +140,11 @@ private def bound : NNFFormula S :=
   .allM .msg ⟨5⟩ (.atom false (.action (got (pairP (mv 0) (mv 5))) ⟨0⟩))
 
 /-- **A formula whose binder would capture the replacement is left as it is**: `?0` is defined
-with the context's `?5`, which the formula binds.  The fact next to it is replaced. -/
+with the context's `?5`, which the formula binds.  The observation next to it is replaced. -/
 example : checkReduction registry
-    [.formula bound, .conclusionAt (msg (mv 0)) ⟨0⟩, eq (mv 0) (pairP (mv 5) (mv 1))]
+    [.formula bound, Constraint.observed (got (mv 0)) ⟨1⟩, eq (mv 0) (pairP (mv 5) (mv 1))]
     (.substitute ⟨0⟩ (pairP (mv 5) (mv 1))) = some
-      [[.formula bound, .conclusionAt (msg (pairP (mv 5) (mv 1))) ⟨0⟩,
+      [[.formula bound, Constraint.observed (got (pairP (mv 5) (mv 1))) ⟨1⟩,
         eq (mv 0) (pairP (mv 5) (mv 1))]] := by decide +kernel
 
 /-- Under a binder of another variable, `?0` is replaced. -/
@@ -164,7 +166,7 @@ example : checkReduction registry
 substituted context as the leaf's obligation. -/
 example : checkLeafPlan registry {} defined
     (.reduce (.substitute ⟨0⟩ (expP g (mv 1))) [.leaf .lean]) = some
-      [[.conclusionAt (msg (expP g (mv 1))) ⟨0⟩,
+      [[Constraint.observed (got (expP g (mv 1))) ⟨1⟩,
         Constraint.observed (got (pairP (expP g (mv 1)) (mv 2))) ⟨0⟩,
         isFresh (expP g (mv 1)), eq (mv 2) (expP g (mv 1)), eq (mv 0) (expP g (mv 1))]] := by
   decide +kernel
@@ -250,11 +252,11 @@ private def asSubstitution :
 -- **a sorted metavariable defined as an application keeps its equation**: the closers read
 -- `~?0 = 'g'^?1` as a fresh name against an exponentiation
 #guard (Search.substitutionMove? registry eager
-  [.conclusionAt (msg (mv 0)) ⟨0⟩, isFresh (mv 0), eq (mv 0) (expP g (mv 1))]).isNone
+  [Constraint.observed (got (mv 0)) ⟨1⟩, isFresh (mv 0), eq (mv 0) (expP g (mv 1))]).isNone
 -- defined as another metavariable, it is substituted, and the sort is the other's
 #guard (Search.substitutionMove? registry eager
-  [.conclusionAt (msg (mv 1)) ⟨0⟩, isFresh (mv 1), eq (mv 1) (mv 0)]).bind asSubstitution ==
-    some (1, mv 0, [[.conclusionAt (msg (mv 0)) ⟨0⟩, isFresh (mv 0), eq (mv 1) (mv 0)]])
+  [Constraint.observed (got (mv 1)) ⟨1⟩, isFresh (mv 1), eq (mv 1) (mv 0)]).bind asSubstitution ==
+    some (1, mv 0, [[Constraint.observed (got (mv 0)) ⟨1⟩, isFresh (mv 0), eq (mv 1) (mv 0)]])
 
 -- **the memo follows**: a fact the path has chased is chased under the new spelling
 #guard

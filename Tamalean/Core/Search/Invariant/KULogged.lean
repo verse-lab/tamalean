@@ -62,14 +62,12 @@ theorem OrderedIn.map {C : Ctx Sig} {j s : TimeMetaId} (h : OrderedIn C j s)
   · exact .inr ⟨k, l, .inl (he k l ▸ List.mem_map_of_mem h)⟩
   · exact .inr ⟨k, l, .inr (hc k l ▸ List.mem_map_of_mem h)⟩
 
-/-- **An ordering of the expansion orders the context**: a node's record has no formula. -/
+/-- **An ordering of the expansion orders the context**: it is one of the context, or the ordering
+of an edge or a chain. -/
 theorem OrderedIn.of_mem_expand {C : Ctx Sig} {j s : TimeMetaId}
     (h : Constraint.ltIdx j s ∈ C.expand) : OrderedIn C j s := by
-  rcases Ctx.mem_expand h with h | ⟨s', n, -, h⟩ | ⟨a, k, b, l, he, hab⟩
+  rcases Ctx.mem_expand h with h | ⟨a, k, b, l, he, hab⟩
   · exact .inl h
-  · simp only [Node.record, List.mem_map] at h
-    obtain ⟨F, -, hF⟩ := h
-    cases hF
   · simp only [Constraint.ltIdx, Constraint.formula.injEq, NNFFormula.atom.injEq,
       FormulaAtom.tLt.injEq, true_and] at hab
     obtain ⟨rfl, rfl⟩ := hab
@@ -272,13 +270,12 @@ theorem head_unifiedRuleBody {lr : GLawfulProtocolRule Sig} {u : Unified Sig} {o
   · rfl
   · split at he <;> cases he
 
-/-- The record of a step with its conclusions has one node, its first constraint. -/
+/-- The record of a step is one node, its first constraint. -/
 theorem head_stepRecord {lr : GLawfulProtocolRule Sig} {σ : TermMetaId → Sig.GTermPattern}
     {d s : TimeMetaId} {n : Node Sig} (h : Constraint.node s n ∈ stepRecord lr σ d) :
     (stepRecord lr σ d).head? = some (.node s n) := by
-  simp only [stepRecord, List.mem_cons, Constraint.node.injEq, List.mem_map, reduceCtorEq,
-    and_false, exists_false, or_false] at h
-  obtain ⟨rfl, rfl⟩ := h
+  rw [stepRecord, List.mem_singleton] at h
+  rw [h]
   rfl
 
 /-- The action `KU` of a pattern and of another have one value where the facts `KU` do. -/

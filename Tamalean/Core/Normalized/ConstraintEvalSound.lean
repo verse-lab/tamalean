@@ -267,12 +267,6 @@ theorem Constraint.holds_of_holdsB {registry : GRuleRegistry Sig} {w : List (Ste
   | formula φ =>
       exact evalT_of_formulaB (by rw [labelsOf_traceOfD]; exact h)
   | termCondition c => exact (condB_iff _ _ c).mp h
-  | conclusionAt F s =>
-      simp only [Constraint.holdsB] at h
-      obtain ⟨r, ρ, hk, hst, ht⟩ := stepB_spec h
-      refine ⟨hk, ?_⟩
-      rw [hst]
-      exact List.contains_iff_mem.mp ht
   | node s n =>
       simp only [Constraint.holdsB] at h
       obtain ⟨r, ρ, hk, hst, ht⟩ := stepB_spec h

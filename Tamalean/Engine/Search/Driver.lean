@@ -282,9 +282,8 @@ def deferredMoves (registry : GRuleRegistry Sig)
 /-! ## Driver -/
 
 /-- Progress guard: at least one successor contributes a constraint the context does not
-have: a node it does not have, or another constraint that is not in its expansion, where a node
-is its loose record (`readCtx`, which a caller that has it passes as `rc`).  A loose fact a node
-of the context records is no progress.  Sound because every checker branch has the shape
+have: a node it does not have, or another constraint that is not in its expansion (`readCtx`,
+which a caller that has it passes as `rc`).  Sound because every checker branch has the shape
 `newStuff ++ ctx`, but that of `substitute`, which the search takes by a test of its own
 (`substitutionMove?`: the case differs from the context). -/
 def progresses (ctx : Ctx Sig) (cases : List (Supply × Ctx Sig)) (rc : Ctx Sig := readCtx ctx) :

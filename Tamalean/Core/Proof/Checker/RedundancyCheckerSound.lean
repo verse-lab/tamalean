@@ -350,24 +350,30 @@ theorem logsKUAfter_slot {res : Sig.GTermPattern → Sig.GTermPattern} {t : Sig.
         TraceFormula.timeMetas]⟩
   · simp at hb
 
-/-- The same for a recorded conclusion `KD`: the step at `#i` concludes `KD` of the value of
-`t`. -/
-theorem concludesKDAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+/-- The same for a conclusion `KD` of a node, whatever its rule: the step at `#i` concludes `KD`
+of the value of `t` (`Node.conclusion_mem`). -/
+theorem concludesKDAfter_sound (htr : registry.DetailedTraces dt)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {res : Sig.GTermPattern → Sig.GTermPattern}
     (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
     {t : Sig.GTermPattern} {i : TimeMetaId} (h : concludesKDAfter res ctx (res t) i = true) :
     ∃ hi : iv i < dt.length,
       GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv i]'hi).conclusion := by
   obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp h
-  split at hb
-  · rename_i a s
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
-    obtain ⟨rfl, ha⟩ := hb
-    have ho := henv _ hc
-    simp only [Constraint.holds, evalT_KD] at ho
-    rw [← hres t, ← ha, hres a]
-    exact ho
-  · simp at hb
+  cases c with
+  | node s n =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
+      obtain ⟨rfl, hb⟩ := hb
+      obtain ⟨F, hF, hb⟩ := List.any_eq_true.mp hb
+      cases F with
+      | KD a =>
+          simp only [decide_eq_true_eq] at hb
+          have ho := Node.conclusion_mem htr (henv _ hc) hF
+          simp only [evalT_KD] at ho
+          rw [← hres t, ← hb, hres a]
+          exact ho
+      | _ => simp at hb
+  | _ => simp at hb
 
 /-- The same for a `KD` in a state: the state before `#i` holds `KD` of the value of `t`, a
 premise of a node at `#i`. -/
@@ -507,7 +513,7 @@ theorem kuImplicit_extends (registry : GRuleRegistry Sig)
     simp only [Option.some.injEq] at hred
     subst hred
     -- the reduction reads the context's expansion
-    have hex := Ctx.expand_holds hv.1 henv
+    have hex := Ctx.expand_holds henv
     -- the logged `KU (f(…))` at `#j`, as recorded or after the definitions, with its arguments
     -- normalized one by one
     have hobs' : ∃ hj : iv j < dt.length,
@@ -671,7 +677,7 @@ theorem kuUnion_extends (registry : GRuleRegistry Sig) (unions : List Sig.FunSym
   subst hred
   obtain ⟨hcar, hsplit⟩ := hev u hu
   -- the reduction reads the context's expansion
-  have hex := Ctx.expand_holds hv.1 henv
+  have hex := Ctx.expand_holds henv
   -- the logged `KU` of the union's normal form at `#j`, as recorded or after the definitions, a
   -- union whose elements were logged before
   have hobs' : ∃ hj : iv j < dt.length,
@@ -749,7 +755,7 @@ theorem kuUnique_extends (registry : GRuleRegistry Sig) {enabled : Bool}
   simp only [Option.some.injEq] at hred
   subst hred
   -- the reduction reads the context's expansion
-  have hex := Ctx.expand_holds hv.1 henv
+  have hex := Ctx.expand_holds henv
   -- both slots log `KU` of the value of `t`
   have hboth : (∃ hi : iv i < dt.length,
         GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv i]'hi).label) ∧
@@ -782,9 +788,10 @@ theorem checkKuUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : B
   realized_of_caseExtends hπ (kuUnique_extends registry hev hv hn hnext hred henv)
 
 /-- **The merge of two conclusions `KD`, extending the valuation**, on the traces the evidence
-covers (`KDUnique`), for two conclusions the context records under the reduction's pattern or
-under patterns that are it after the context's definitions: the two steps are one under the
-context's valuations. -/
+covers (`KDUnique`), for two conclusions of nodes of the context, whatever their rules, under the
+reduction's pattern or under patterns that are it after the context's definitions: the two steps
+are one under the context's valuations.  `KDUnique` is about every two steps of the trace, so it
+needs nothing about the rules that conclude `KD`. -/
 theorem kdUnique_extends (registry : GRuleRegistry Sig) {enabled : Bool}
     {NR : GDetailedTrace Sig → Prop} (hev : enabled = true → KDUnique registry NR)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) {next : Supply}
@@ -799,24 +806,24 @@ theorem kdUnique_extends (registry : GRuleRegistry Sig) {enabled : Bool}
   split at hred
   case isFalse => simp at hred
   case isTrue hg =>
-  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, List.contains_iff_mem] at hg
+  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hg
   obtain ⟨⟨hen, -⟩, hrec⟩ := hg
   simp only [Option.some.injEq] at hred
   subst hred
   -- the reduction reads the context's expansion
-  have hex := Ctx.expand_holds hv.1 henv
+  have hex := Ctx.expand_holds henv
   -- both steps conclude `KD` of the value of `t`
   have hboth : (∃ hi : iv i < dt.length,
         GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv i]'hi).conclusion) ∧
       ∃ hj : iv j < dt.length,
         GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'hj).conclusion := by
     rcases hrec with ⟨hi, hj⟩ | ⟨hi, hj⟩
-    · have hci := hex _ hi
-      have hcj := hex _ hj
-      simp only [Constraint.holds, evalT_KD] at hci hcj
+    · have hci := Ctx.hasConclusion_mem hv.1 henv hi
+      have hcj := Ctx.hasConclusion_mem hv.1 henv hj
+      simp only [evalT_KD] at hci hcj
       exact ⟨hci, hcj⟩
-    · exact ⟨concludesKDAfter_sound hex (resolveN_ctxDefs_sound hex _) hi,
-        concludesKDAfter_sound hex (resolveN_ctxDefs_sound hex _) hj⟩
+    · exact ⟨concludesKDAfter_sound hv.1 henv (resolveN_ctxDefs_sound hex _) hi,
+        concludesKDAfter_sound hv.1 henv (resolveN_ctxDefs_sound hex _) hj⟩
   obtain ⟨⟨hi', hki⟩, hj', hkj⟩ := hboth
   have heq := hev hen dt hv hn _ _ hi' hj' _ hki hkj
   exact ⟨_, List.mem_singleton_self _, .cons hnext henv (Constraint.eqIdx_holds heq)⟩
@@ -943,9 +950,11 @@ theorem kdBeforeKu_inState (hord : KDBeforeKU registry NR heads) (hv : registry.
 end Ordering
 
 /-- **The ordering of a deconstruction before a construction, extending the valuation**, on the
-traces the evidence covers (`KDBeforeKU`), for a `KU` and a `KD` the context records under the
-reduction's pattern or under patterns that are it after the context's definitions: its case holds
-under the context's valuations (`kdBeforeKu_concluded`, `kdBeforeKu_inState`). -/
+traces the evidence covers (`KDBeforeKU`), for a `KU` the context logs and a `KD` a node of it
+has, as a conclusion whatever its rule or in the state, under the reduction's pattern or under
+patterns that are it after the context's definitions: its case holds under the context's
+valuations (`kdBeforeKu_concluded`, `kdBeforeKu_inState`).  `KDBeforeKU` is about every two steps
+of the trace, so it needs nothing about the rules that conclude `KD`. -/
 theorem kdBeforeKu_extends (registry : GRuleRegistry Sig) {enabled : Bool}
     {heads : List (Sig.FunSym × Nat)} {NR : GDetailedTrace Sig → Prop}
     (hev : enabled = true → KDBeforeKU registry NR heads)
@@ -963,7 +972,7 @@ theorem kdBeforeKu_extends (registry : GRuleRegistry Sig) {enabled : Bool}
   case isTrue hen =>
   have hord := hev hen
   -- the reduction reads the context's expansion
-  have hex := Ctx.expand_holds hv.1 henv
+  have hex := Ctx.expand_holds henv
   -- a case that holds under the context's valuations, with every constraint of the context
   have hcase : ∀ new : Ctx Sig, (∀ c ∈ new ++ ctx, c.holds registry dt tv iv π) →
       ∃ c ∈ [next.case new ctx], CaseExtends registry dt π next tv iv c := fun new h =>
@@ -983,7 +992,7 @@ theorem kdBeforeKu_extends (registry : GRuleRegistry Sig) {enabled : Bool}
       simp only [Option.some.injEq] at h
       subst h
       exact hcase _ (kdBeforeKu_concluded hord hv hn henv hku'
-        (concludesKDAfter_sound hex (resolveN_ctxDefs_sound hex _) hkd))
+        (concludesKDAfter_sound hv.1 henv (resolveN_ctxDefs_sound hex _) hkd))
     · split at h
       · rename_i hkd
         simp only [Option.some.injEq] at h
@@ -999,12 +1008,12 @@ theorem kdBeforeKu_extends (registry : GRuleRegistry Sig) {enabled : Bool}
     simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
       evalT_actKU] at ho
     split at hred
-    · -- a recorded conclusion `KD t` at `#i`
+    · -- a conclusion `KD t` of a node at `#i`
       rename_i hci
       simp only [Option.some.injEq] at hred
       subst hred
-      have hc := hex _ (List.contains_iff_mem.mp hci)
-      simp only [Constraint.holds, evalT_KD] at hc
+      have hc := Ctx.hasConclusion_mem hv.1 henv hci
+      simp only [evalT_KD] at hc
       exact hcase _ (kdBeforeKu_concluded hord hv hn henv ho hc)
     · split at hred
       · -- `KD t` in the state at `#i`, for a term of a `coerce`

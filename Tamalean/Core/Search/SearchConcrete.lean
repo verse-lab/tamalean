@@ -243,11 +243,6 @@ theorem constructorOnly_of_mem_constraintPatterns {c : Constraint Sig}
   | termCondition cond =>
       cases cond <;>
         (simp only [constraintPatterns, List.mem_singleton] at hp; subst hp; exact hc)
-  | conclusionAt F s =>
-      cases F <;> simp only [constraintPatterns, factPatterns, List.mem_singleton] at hp <;>
-        first
-          | (subst hp; exact hc)
-          | exact List.all_eq_true.mp hc _ hp
   | node s n =>
       simp only [constraintPatterns] at hp
       simp only [Constraint.constructorOnly, Node.constructorOnly, Bool.and_eq_true,

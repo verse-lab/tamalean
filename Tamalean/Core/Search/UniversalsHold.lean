@@ -47,10 +47,7 @@ theorem isNode_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ r
   split at hc
   · obtain ⟨d, -, hd⟩ := List.mem_flatMap.mp hc
     cases d with
-    | node s n =>
-        simp only [Constraint.expandOne, Node.record, List.mem_map] at hd
-        obtain ⟨F, -, rfl⟩ := hd
-        rfl
+    | node s n => simp [Constraint.expandOne] at hd
     | edge s k t l =>
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
@@ -58,7 +55,7 @@ theorem isNode_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ r
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
     | formula _ | termCondition _
-    | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
+    | irreducible _ | irreducibleAC _ =>
         rw [List.mem_singleton.mp hd]; rfl
   · rename_i hn
     cases hcn : c.isNode

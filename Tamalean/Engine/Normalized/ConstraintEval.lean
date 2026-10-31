@@ -152,8 +152,6 @@ def Constraint.holdsB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
     Constraint Sig → Bool
   | .formula φ => formulaB registry.theory (labelsD registry w) tv iv φ
   | .termCondition c => condB registry.theory tv c
-  | .conclusionAt F s => stepB registry w (iv s) fun r ρ =>
-      (conclusionsOf registry.theory r ρ).contains (F.evalT registry.theory tv)
   | .node s n => stepB registry w (iv s) fun r ρ =>
       decide (r = n.rule) && n.rule.rule.params.all fun x =>
         decide (registry.theory.normTerm (ρ x) = registry.theory.normTerm ((n.σ x).eval tv))

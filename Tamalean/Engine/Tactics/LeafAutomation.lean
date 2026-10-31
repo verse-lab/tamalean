@@ -394,9 +394,6 @@ private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
   let c ← literal c
   match_expr c with
   | Constraint.formula _ φ => bFormula b env φ
-  | Constraint.conclusionAt _ F slot =>
-      return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.ConcAt) b.sig b.dt
-        (← bFact b env F) (← bTime b env slot)
   | Constraint.termCondition _ cond =>
       let cond ← literal cond
       match_expr cond with

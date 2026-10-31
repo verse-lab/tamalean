@@ -538,7 +538,7 @@ theorem checkReduction_eq_some {registry : GRuleRegistry Sig} [RegistryEvidence 
 /-- **`instantiate`, extending the valuation**: the residual of the instantiated universal holds
 under the context's valuations (`instantiateE_sound`). -/
 theorem instantiate_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
+    (hπ : Providers dt π)
     {next : Supply} {ctx : Ctx Sig} {φ : NNFFormula Sig} {σ : Bindings Sig}
     {ρ : List (TimeMetaId × TimeMetaId)}
     {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
@@ -550,7 +550,7 @@ theorem instantiate_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace 
   split_ifs at hred with hm
   have hφ : φ.evalT registry.theory dt tv iv := henv (.formula φ) (by simpa using hm)
   have hdefs := ctxDefs_sound registry henv
-  have hview := Ctx.expand_holds htr henv
+  have hview := Ctx.expand_holds henv
   split at hred
   · rename_i hres
     exact absurd (instantiateE_sound registry dt hres tv iv hdefs hπ hview hφ)
@@ -565,14 +565,13 @@ theorem instantiate_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace 
 /-- **Soundness of an instantiation**: a realized context realizes the residual
 (`instantiate_extends`). -/
 theorem checkInstantiateReduction_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt)
     {next : Supply} (ctx : Ctx Sig) (φ : NNFFormula Sig) (σ : Bindings Sig)
     (ρ : List (TimeMetaId × TimeMetaId))
     (cases : List (Supply × Ctx Sig)) (hnext : next.Bounds ctx)
     (hred : checkInstantiateReduction registry next ctx φ σ ρ = some cases)
     (hreal : CtxRealized registry dt ctx) : ∃ c ∈ cases, CtxRealized registry dt c.2 :=
   let ⟨_, _, _, hπ, henv⟩ := hreal
-  realized_of_caseExtends hπ (instantiate_extends registry htr hπ hnext hred henv)
+  realized_of_caseExtends hπ (instantiate_extends registry hπ hnext hred henv)
 
 /-- **Realisation of a rule body.**  With the step at `iv slot` firing, under a valuation `tv`
 that gives the instance (a pattern of the rule, with each parameter replaced as the bindings say
@@ -1726,7 +1725,7 @@ theorem mem_freshGenerations {ctx : Ctx Sig} {t : Sig.GTermPattern} {s : TimeMet
       obtain ⟨rfl, rfl⟩ := hpair
       exact ⟨n, hc, ht'⟩
   | formula _ | termCondition _
-  | conclusionAt _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _
+  | edge _ _ _ _ | chain _ _ _ _ | irreducible _
   | irreducibleAC _ => cases hcs
 
 /-- **A slot of `generatingSlots` is that of a node that generates the name**, after the
@@ -1826,7 +1825,7 @@ private theorem observed_scan_mem {ctx : Ctx Sig} {A : GActionPattern Sig} {u : 
   obtain ⟨c0, hc0mem, hc0eq⟩ := hu
   cases c0 with
   | termCondition _
-  | conclusionAt _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _
+  | node _ _ | edge _ _ _ _ | chain _ _ _ _
   | irreducible _ | irreducibleAC _ => simp at hc0eq
   | formula phi =>
     cases phi with
@@ -1911,7 +1910,7 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   -- what the reductions read: the context's expansion, which holds under the valuations too
-  have hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π := Ctx.expand_holds htr henv
+  have hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π := Ctx.expand_holds henv
   cases r with
   | freshUnique nPat => exact freshUnique_extends registry htr hfu hnext hred henv
   | openExistsAction phi => exact openExistsAction_extends registry hnext hred henv
@@ -1925,7 +1924,7 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
   | consumerCollide nPat chain off =>
       exact consumerCollide_extends registry htr hfu hnext hred henv
   | splitAtoms l r => exact splitAtoms_extends registry hnext hred henv hview
-  | instantiate φ σ ρ => exact instantiate_extends registry htr hπ hnext hred henv
+  | instantiate φ σ ρ => exact instantiate_extends registry hπ hnext hred henv
   | openExistsMsg φ => exact openExistsMsg_extends registry hnext hred henv
   | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
   | constructionNormal _ =>

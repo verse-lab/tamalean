@@ -330,7 +330,6 @@ inductive ConstraintD where
   | formula (φ : FmlD)
   | isFresh (t : PatD)
   | isConst (t : PatD)
-  | conclusionAt (F : FactD) (slot : Nat)
   | node (slot : Nat) (rule : Nat) (inst : List PatD)
   | edge (src k tgt l : Nat)
   | chain (src k tgt l : Nat)
@@ -342,7 +341,6 @@ def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option Con
   | .formula φ => (encFml registry φ).map .formula
   | .termCondition (.isFresh t) => (encPat Sig t).map .isFresh
   | .termCondition (.isConst t) => (encPat Sig t).map .isConst
-  | .conclusionAt F s => (encFact registry F).map (.conclusionAt · s.val)
   | .node s n => do
       let r ← registry.rules.findIdx? fun r => decide (r = n.rule)
       let ps ← encPatList Sig n.inst
@@ -391,7 +389,7 @@ end
 A pattern always encodes, its function symbols indexing the signature's complete enumeration; a
 fact, an action, a formula, a reduction and a plan with explicit leaves encode where the
 registry's tables have every symbol (`TablesComplete`); and a constraint encodes then where the
-rule of its loose step or of its node is one of the registry's (`Constraint.RuleIn`). -/
+rule of its node is one of the registry's (`Constraint.RuleIn`). -/
 
 /-- **The registry's tables have every symbol**: every fact symbol and every action symbol of the
 signature occurs in one of its rules (`factSyms`, `actionSyms`).  The frontend's models have it:
@@ -546,7 +544,6 @@ theorem encConstraint_isSome {c : Constraint Sig} (hc : c.RuleIn registry) :
     (encConstraint registry c).isSome = true := by
   cases c with
   | formula φ => rw [encConstraint, eq_some_getD (encFml_isSome ht φ)]; rfl
-  | conclusionAt F s => rw [encConstraint, eq_some_getD (encFact_isSome ht F)]; rfl
   | termCondition t => cases t <;> simp [encConstraint, encPat_eq_some]
   | node s n =>
       rw [encConstraint, eq_some_getD (findIdx?_eq_isSome (α := GLawfulProtocolRule Sig) hc),
