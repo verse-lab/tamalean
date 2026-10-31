@@ -1,7 +1,7 @@
 # Current limitations
 
 This document records the known limitations of the active stack, `Tamalean.Engine` and
-`Tamalean.Core` (with `Tamalean.Theories` and the example libraries), as of 2026-09-30.
+`Tamalean.Core` (with `Tamalean.Theories` and the example libraries), as of 2026-10-31.
 
 The distinction between the following statuses matters:
 
@@ -461,7 +461,7 @@ applies there, the rules' elsewhere (`tableSolveActionCases?`). A plan that read
 a table is proved by `checkLeafPlan_sound_table` (`…_all_table` over every
 trace), which takes the table's certificate (`TableCoversOn`, given by
 `SourceEntry.tableCoversOn` from its entries' `CheckedOn`); the step tactics
-check with the criteria's own data and read no table.
+read the table too, as `certify`'s plans do (`applyReductionCore`).
 
 **Graph sources: the format, the checker, and the sources an invariant proves.** A source in
 the form of a part of a constraint graph (`GraphSource`,
@@ -677,9 +677,10 @@ What each model still needs, besides goals in normal form (above):
   before the generic `KU` source;
 - [ ] **xor, LAK06** (`Examples/Xor`: the `ExposureLaw` sources, `Secrecy.lean`,
   `Lemmas.lean`; `Test/Reuse/LemmasXor.lean`, `Test/Attacker/XorGap.lean`,
-  `Test/Search/DeadEndsXor.lean`): the
-  criterion that no `d_xor` follows a `d_xor`, without which a chain through
-  `d_xor` has no bound and the table is refused;
+  `Test/Search/DeadEndsXor.lean`): a bound on a chain through `d_xor`, without
+  which the table is refused; the criterion that no `d_xor` follows a `d_xor`
+  exists (normal deduction's `kdTwice`), but the step leaves its key open, so
+  the chain still has no bound (§3.2);
 - [ ] **multiset union**: every model under `builtins: multiset`, whose
   frontend registers the exposure analysis's source (`emitExposureSources`):
   `multiset_secrecy.spthy`, `multiset_forward.spthy`, `union_elements.spthy`,
@@ -796,11 +797,10 @@ model, none of them in a lemma stated over every trace that does not mention
   solver extends a deconstruction chain from the `KD` of a union by one
   element at a time (`solveChain`); Tamalean's `d_mun` concludes every
   sub-multiset, as the rule does modulo AC. No lemma's verdict depends on it
-  (the rule logs nothing, and a `KD` fact is in no lemma), and no search
-  chases a `KD` through a union: a multiset model's sources are the exposure
-  analysis's, which name outputs and no deconstruction chain (below), and the
-  checker's chain reductions, whose case for `d_mun` covers every split of the
-  union, are steps of plans written by hand (§3.2).
+  (the rule logs nothing, and a `KD` fact is in no lemma). A search can
+  chase a `KD` through a union: it solves the `KD` premise of a `coerce` by a
+  chain from a received output, which can take `d_mun`, and such a chain has
+  no bound (below; §3.2).
 
 Tamarin also gives the attacker a construction rule for every public function
 symbol, destructors included (`c_sdec`, `c_fst`, …). So its attacker can build
@@ -1080,8 +1080,8 @@ What a multiset model's sources do not do, each of which stops `certify`:
 - **No source for the `KU` or `KD` of anything else.** The `KU` of a pair or
   of a union is split, and needs none. The `KU` of another application
   (`senc(…)`, `h(…)`) and every `KD` have none, as in a model over
-  Diffie-Hellman or xor, and `certify`, which refuses raw sources for attacker
-  facts, stops there.
+  Diffie-Hellman or xor, and `certify` solves them by the rules
+  (`rawAttackerMoves`), until its bounds or its fuel stop it.
 - **No extraction through a union.** The cases extracted from the outputs of
   a name's own step through a symbol of the theory (`TheoryExtraction`, which
   the xor models put in front of their exposure source's) are not registered
@@ -1328,7 +1328,7 @@ The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
   deduction and the solved check read an unmarked application as possibly anything, as before.
   The completeness statements (§6.1) are unchanged: their scope's carrier has no table of
   variants, over which no `KU` is split (`AttackerMoves.kuSplit?_eq_none`), and the split
-  supplies no data of its own (`AttackerMoves.dco_of_kuSplit?`);
+  supplies no data of its own (`AttackerMoves.dck_of_kuSplit?`);
 - the chains of a context are goals ranked before every other chase, as in Tamarin: the
   receiving node's `Out` premise first (`solvePremise`, by an edge), then the chain's first
   link (`chainStep`). A chain whose start is a message variable after the definitions waits;
@@ -1344,9 +1344,10 @@ The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
   step is explained only by an edge or a chain into it, as in Tamarin, where a `KD` premise is
   solved by a chain: that some step of the leaf concludes the `KD` does not order that step
   before the premise (`attackerGoals`);
-- `certify` proves `secret` of `chain_wrapped.spthy` (23 nodes) and of `chain_aenc.spthy` (77
-  nodes), finds the attacks on `secret_no_escape` and on `secret` of `deep.spthy` and the witness
-  of `secret_reachable`, and `certify_all_traces` proves `got_origin` (9 nodes), each as Tamarin
+- `certify` proves `secret` of `chain_wrapped.spthy` (9 nodes with the model's source table, 22
+  by the rules alone) and of `chain_aenc.spthy` (23 and 65 nodes), finds the attacks on
+  `secret_no_escape` and on `secret` of `deep.spthy` and the witness
+  of `secret_reachable`, and `certify_all_traces` proves `got_origin` (5 nodes), each as Tamarin
   does (`Test/Checker/Chains.lean`). On the raw sources alone `certify` proves
   `runningImpliesFresh` of `minimal.spthy` (72 nodes) and the
   corollary of nonce secrecy without it (`Test/Reuse/Lemmas.lean`).
@@ -1962,15 +1963,16 @@ Limitations:
   of each step, which the context's nodes give). The context is read
   as it is: two instances of one rule at one step are one where their
   parameters are equal after the definitions, modulo the theory, as the
-  search equates two nodes (`nodeEq`), and the construction takes two steps
-  whose values have one normal form for one step (`SolvedForm.sameStep`).
+  search equates two nodes (`nodeEq`), and the construction lays each class
+  of slots out as one step (`SolvedForm.laidTrace`).
   It is meant to say that the leaf describes a non-redundant trace that the
-  trace's construction builds. **That is not proved outright**: the check is
-  the definition on which a solved-form theorem (a solved leaf has a valid
+  trace's construction builds. In the scope of §6.1 that is proved
+  (`SearchReachable.attack_of_solved`, `…_anyCriteria`): the check is
+  the definition on which the solved-form theorem (a solved leaf has a valid
   non-redundant trace that realizes it, and gives an attack) and progress (a
   leaf that is neither solved nor closed has a move the search takes) are
-  stated, for the scope of §6.1, where no gap remains. Of the first,
-  the last step is proved. The construction records, with its trace, how the trace realizes
+  stated, and no gap remains. The theorem's last step is this: the
+  construction records, with its trace, how the trace realizes
   the leaf (`SolvedForm.buildRealized`, a `Witness.Realization`: the value of
   each metavariable of the context, and the time point of each of its slots,
   below), and a trace that replays, generates each fresh name once, passes
@@ -1983,9 +1985,9 @@ Limitations:
   by the solved check's last condition, on the trace (`SolvedForm.traceFailure`);
   that it realizes the leaf's steps, observed actions and sort conditions,
   and its formulas but for the seeded lemmas and the
-  universals (§6.1). What is not
-  proved is that it realizes the rest of the context on every leaf the solved
-  check accepts. Two models in the scope had a solved leaf whose trace
+  universals (§6.1). Outside the scope, it is not
+  proved that the trace realizes the rest of the context on every leaf the
+  solved check accepts. Two models in the scope had a solved leaf whose trace
   falsified a formula of it, both through a public name the construction
   drew: a disequation and a universal it violated
   (`Tamalean/Test/Search/SolvedFormulas.lean`, which also pins a model whose
@@ -1996,9 +1998,9 @@ Limitations:
   `Tamalean/Test/Search/SolvedCheck.lean` tests that on every
   open leaf of the corpus: every leaf the check accepts builds a trace on
   which the kernel evaluates them to true, and the witness check against the
-  lemma's negation too. A report's "solved" therefore still means "probably
-  false, a candidate attack": what makes an attack is the kernel's check of
-  the trace `certify` builds.
+  lemma's negation too. Outside the scope, a report's "solved" therefore still
+  means "probably false, a candidate attack". In every case, what makes an
+  attack is the kernel's check of the trace `certify` builds.
   `Witness.realizesB` decides every constraint of a context on a witness,
   under given valuations, as `Constraint.holds` states it
   (`Tamalean/Engine/Normalized/ConstraintEval.lean`; sound by
@@ -2047,15 +2049,17 @@ Limitations:
   construction; and that the trace read off the leaf's graph replays,
   generates each fresh name once, meets the criteria and keeps the leaf's
   statements that no step lies between two slots. A failure is one
-  of 24 kinds in five groups, by what answers it (`SolvedForm.Failure`):
+  of 23 kinds in five groups, by what answers it (`SolvedForm.Failure`):
   equations and sorts, the constraint graph, the goals (premises, actions,
   attacker facts, formulas), the normal forms of the criteria, and the
   trace. Where it differs from Tamarin's
   notion of a solved constraint system:
-  - it is laxer on `KU` of a constructor application other than a pair, which
-    is an open goal in Tamarin until a rule solves it: here it is trivial when
-    its arguments' `KU` are settled, since its construction rule then derives
-    it;
+  - with criteria written by hand that split another head than a pair, one
+    with a projection for every argument (`TransparentHead`), it is laxer on
+    `KU` of an application of that head, which is an open goal in Tamarin until
+    a rule solves it: here it is settled when its arguments' `KU` are
+    (`kuStanding`). The `KU` of an application of any other constructor is a
+    goal, as in Tamarin;
   - it reads every premise of a node but a `KU` and a `KD` by its edge (a
     protocol fact, linear or persistent, an output, a received message, a fresh
     name), and a failure names the premise position; two edges into one premise
@@ -2322,13 +2326,12 @@ Limitations:
     source is the exposure analysis's (§3), and no cases are extracted through a
     union as they are through xor
     (`Tamalean/Test/Attacker/UnionGap.lean` has the report on the four-line
-    model, and its attack by `witness`). LAK06's `executable` and the attack on its
-    `noninjectiveagreementREADER` stop at the attacker's knowledge of a hash,
-    `KU(h(…))`, for which a model with a builtin has no source (the exposure
-    source refines `KU` of an honest fresh name only), and the attack also needs
-    the reader's nonce chosen as a sum of others: an equation between sums,
-    which the search solves for a variable where it reaches one (§1.2), and
-    does not reach here;
+    model, and its attack by `witness`). LAK06's `executable` is a trace written
+    out by hand, and `certify` does not find the attack on its
+    `noninjectiveagreementREADER`: it solves the attacker's knowledge of a hash,
+    `KU(h(…))`, by the rules, and finds the reader's received value as a sum of
+    names, as Tamarin does, but runs out of fuel
+    (`Tamalean/Test/Search/DeadEndsXor.lean`; §8);
   - a leaf at a bound or out of fuel is tried like any other, and usually has
     a premise that no step supplies;
   - the trace is checked against the lemma by the witness evaluator, in the
@@ -3131,7 +3134,9 @@ Consequences:
 - protocol rules must encode successful destructor use through constructor
   patterns;
 - equality is equality of normal forms, but matching is syntactic (§1.2);
-- variant-based matching and rewriting are absent;
+- matching and rewriting are not variant-based: only an equation with an
+  application of a symbol that has a table of variants is split on its
+  variants (§1.2);
 - a model's own equations must be subterm-convergent destructor axioms
   (`GRewriteRule.valid`) or have a ground right-hand side, one equation per
   head, and a model has at most one equational builtin.
@@ -3187,7 +3192,11 @@ components instead of coercing it, derives each message once, and so on. In
 Tamalean's terms these are *redundancy criteria*, and the traces a model's
 criteria keep are its *non-redundant* traces: Tamarin's normal-form conditions
 (CSF'12, §V-C, N1–N7) are redundancy criteria in this sense, and its normal
-dependency graphs are the non-redundant traces.
+dependency graphs are the non-redundant traces of its attacker under them. A
+Tamalean model's built-in criteria are not exactly those conditions (below), and
+the registry's attacker has no construction rule for a destructor (§3), so no
+theorem relates the model's non-redundant traces to Tamarin's normal dependency
+graphs.
 
 A lemma written with `tamarinProperty` or read from a `.spthy` file is stated
 over every trace of the full attacker (`ModuloTheory.Holds
@@ -3235,8 +3244,8 @@ and names the reason and two ways forward:
 
 - state the lemma over the model's non-redundant traces,
   `ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)` (`Redundancy.lean`;
-  `Tamalean/Test/Redundancy/NonRedundantTraces.lean` has examples), which is
-  Tamarin's reading of it. There is no DSL or `.spthy` syntax for it: a lemma
+  `Tamalean/Test/Redundancy/NonRedundantTraces.lean` has examples), Tamalean's
+  counterpart of Tamarin's reading of it. There is no DSL or `.spthy` syntax for it: a lemma
   with `KU` read from a file stays a statement over every trace of the full
   attacker, which no tactic takes, and its
   statement over non-redundant traces is written by hand. It refers to the
@@ -4126,12 +4135,10 @@ it, which no pattern closes: `certify` fails on
 criteria that has the construction alone (§1.3,
 `Tamalean/Test/Sources/SourcesUnderCriteria.lean`). The search of the step
 tactics (`chase`, `refute`) closes leaves by the search's closer only; `certify_leaf`
-closes the rest. `certify` merges two recorded conclusions `KD` of one term too, but
-the search's reductions record the conclusions of protocol steps only, so this merge
-never fires in a search today (a hand-written plan can use it), and neither does the
-ordering of a concluded `KD` of a variable: it is taken
-on a context that has a step of a chain, which only a plan written by hand builds
-(§3.2).
+closes the rest. `certify` merges two recorded conclusions `KD` of one term too, whatever
+the nodes' rules (`mergeMoves`), among them the deconstruction steps of the chains the
+search unfolds (§3.2), where the ordering of a concluded `KD` of a variable is taken
+too.
 What these tests still do not read, so that an open leaf can have it:
 - terms are compared as patterns after substitution, not modulo the equations: two
   loggings of terms that are equal only modulo Diffie-Hellman or xor are not merged
@@ -4237,8 +4244,8 @@ A broad `KU(?x)` source inspects the context with its guard (the honest freshnes
 the plan has exposed, for a fresh name's entry). Conditional producer equations would make
 structured sources selectable for an open query.
 
-Producer premises, rule identity, side conditions, and producer ordering
-(`ltIdx`) now form a completed vertical slice. First-class conditional
+A step's rule, premises and conclusions are read off its node, and two steps
+are ordered by `ltIdx`. First-class conditional
 source selection with query-side substitution is larger because the
 substitution must be threaded through the context and its soundness proof.
 Equational or variant unification is a separate, substantially larger research
