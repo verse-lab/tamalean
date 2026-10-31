@@ -257,16 +257,18 @@ import all Tamalean.Theories.Xor.Normalize
 `SearchReachable.attack_of_solved_anyCriteria`), that every other leaf the search leaves open
 has a move (`SearchReachable.move_of_unsolved`), and so that the search is never stuck
 (`synthPlanE_never_stuck`), and that `certify`'s answer is a plan the kernel's plan checker accepts
-with the leaves in Lean's context as its obligations, a trace the kernel's check accepts, or a
-failure only where the fuel ran out (`certifyData_never_stuck`), on a model and a
-seed of the scope (`Scope`), each proved from structures of hypotheses, one for each known gap.  This file checks
+with no obligation, a trace the kernel's check accepts, or a failure only where the fuel ran out
+(`certifyData_never_stuck`), on a model and a seed of the scope (`Scope`), so that `certify`
+proves the lemma, reports an attack, or runs out of fuel (`certify_proves`), each proved from
+structures of hypotheses, one for each known gap.  This file checks
 
 * that the statements, the reachability they rest on, the conjuncts of the invariant proved over
   it, the decomposition of every reduction into pieces and the preservation it gives
   (`checkReductionFromG_decomposition`, `Reached.holds`), the search's steps as its model's
   (`synthPlanE_leaves`, `synthPlanE_more_fuel`), and the plan checker's acceptance of the
-  converted plan (`checkLeafPlan_leafPlanOf`), use the standard axioms only: the gaps are
-  hypotheses, and nothing else is assumed;
+  converted plan with no leaf in Lean's context (`checkLeafPlan_leafPlanOf`,
+  `synthPlanE_leanLeaves_nil`), use the standard axioms only: the gaps are hypotheses, and
+  nothing else is assumed;
 * that the scope is not empty: MinimalPSK (`Tamalean/Examples/Minimal/MinimalPSK.lean`), with the
   data of its criteria and its source table, meets the model's part (`ModelScope`); its criteria
   meet the criteria's part (`CriteriaScope`), and the same data with the search's substitution off, for measurements,
@@ -280,7 +282,9 @@ seed of the scope (`Scope`), each proved from structures of hypotheses, one for 
   the search closes `⊥` by its instance with no binding;
 * that MinimalPSK's nonce secrecy is a lemma of the scope of the statement about the lemma
   (`LemmaScope`, `certify_never_stuck`), which asks of the lemma checks the kernel decides, Tamarin's
-  guardedness among them (`TraceFormula.guardedB`);
+  guardedness among them (`TraceFormula.guardedB`), and that the statement that `certify` proves
+  it, reports an attack, or runs out of fuel applies to it, with the data and the table
+  certificate `certify` runs with (`certify_proves`);
 * that a closed lemma whose time point has no guard has a seed with a negated action at a slot
   that nothing guards, which the seed does not cover and the lemma's scope excludes, as Tamarin
   does; that a seed with a negated action at a slot that only a disjunction guards covers it, while
@@ -403,6 +407,18 @@ info: 'Tamalean.Core.Refutation.Search.certify_never_stuck' depends on axioms: [
 #print axioms certify_never_stuck
 
 /--
+info: 'Tamalean.Core.Refutation.Search.certify_proves' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms certify_proves
+
+/--
+info: 'Tamalean.Core.Refutation.Search.certifyData_plan_refutes' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms certifyData_plan_refutes
+
+/--
 info: 'Tamalean.Core.Refutation.Search.EvaluatorGap.of_certifySeed' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -449,6 +465,12 @@ info: 'Tamalean.Core.Refutation.Search.leafPlanData_accepted' depends on axioms:
 -/
 #guard_msgs in
 #print axioms leafPlanData_accepted
+
+/--
+info: 'Tamalean.Core.Refutation.Search.synthPlanE_leanLeaves_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms synthPlanE_leanLeaves_nil
 
 /--
 info: 'Tamalean.Core.Refutation.Search.certifyData_trace' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -1379,7 +1401,7 @@ private def nonceSecrecy : TraceFormula protocolSig :=
 (`LemmaScope`), with no reused lemma: the model's and the criteria's parts above, and the
 lemma's, which the kernel decides: it is closed, its seed passes the checks of the seed's part of
 the scope, the witness evaluator decides its negation, and it is guarded as Tamarin asks. -/
-example : LemmaScope registry D nonceSecrecy [] [registryPairingHead]
+private theorem nonceSecrecyScope : LemmaScope registry D nonceSecrecy [] [registryPairingHead]
     (some registryFreshNames) (some registryDeconstructionFirst) where
   model := modelScope
   criteria := criteriaScope
@@ -1387,6 +1409,23 @@ example : LemmaScope registry D nonceSecrecy [] [registryPairingHead]
   seed := by decide +kernel
   negationDecided := by decide +kernel
   guarded := by decide +kernel
+
+/-- MinimalPSK's evidence, the Booleans the kernel decided for the checks, is the checks' own
+record, which the statements read (`RegistryEvidence.eq_ofChecks`). -/
+private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
+  RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+/-- **`certify` proves MinimalPSK's nonce secrecy, reports an attack on it, or runs out of
+fuel**, whatever the fuel (`certify_proves`): the data `certify` runs with are the criteria's own
+with the model's table as graph sources, which the table's certificate certifies
+(`registry_sourceTable.checked`, `SourceEntry.graphSourcesExtendOn`).  So the hypotheses of the
+statement that `certify` proves the lemma hold of a model and a lemma of the scope. -/
+example (fuel : Nat) := certify_proves nonceSecrecyScope (by simp) HasRedundancyCriteria.criteria
+  Tamalean.Core.Refutation.Checker.TableCoversOn.nil
+  (G := Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
+  (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
+    registry_sourceTable.checked) rfl fuel "" true "attack" []
 
 end MinimalPSK
 
