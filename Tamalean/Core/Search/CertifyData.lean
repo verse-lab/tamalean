@@ -45,10 +45,14 @@ two loses nothing the search found:
   asks `witnessData`, which answers `certifyData`'s answer or a trace on which that Boolean is
   true (`witnessData_cases`).
 
-The statements stop at the obligations: the leaves hinted to Lean's context, those only a test of
-a theory without a reflected closer closes (`LeafTest.irreducible`, `LeafTest.groupConflict`).
-That `omega` and `grind` close them is the tactic's, and so is the rebuilding of the data as the
-terms the kernel checks: nothing here says they succeed.  The search and the conversion read the
+* **The leaves in Lean's context are the oracle's.**  The conversion records every leaf with the
+  oracle's hint (`leafPlanOf_hinted`), so a leaf it hands to Lean's context is one only a test of
+  a theory without a reflected closer closes (`leafPlanOf_leanLeaves`: `LeafTest.irreducible`,
+  `LeafTest.groupConflict`).  Neither fires in the scope of the completeness statements, so their
+  plans hand none there (`synthPlanE_leanLeaves_nil`, in `Completeness.lean`).
+
+The rebuilding of the data as the terms the kernel checks is the tactic's: nothing here says it
+succeeds, and a wrong term is one the kernel refuses.  The search and the conversion read the
 registry's evidence as the checks themselves (`RegistryEvidence.ofChecks`), and so do the
 statements.  The kernel checks with the model's record, which is the same record where its
 Booleans are the checks' values (`RegistryEvidence.eq_ofChecks`), as the frontend records them.
@@ -945,6 +949,147 @@ theorem _root_.Tamalean.Core.RegistryEvidence.eq_ofChecks {registry : GRuleRegis
   simp only at hkd hku hkc hio hff hfo
   subst hkd hku hkc hio hff hfo
   rfl
+
+/-! ## The leaves the converted plan hands to Lean's context
+
+The conversion of a plan the search found records every leaf with the oracle's hint
+(`leafPlanOf_hinted`), so a leaf it hands to Lean's context is one the oracle hints there
+(`leafPlanOf_leanLeaves`): no reflected closer closes it, and a test of a theory with a table of
+variants or a group does.  `Completeness.lean` shows that neither test fires on a context the
+checker reaches from a seed of the scope, so that the converted plan hands no leaf to Lean's
+context (`synthPlanE_leanLeaves_nil`). -/
+
+/-- Recording a leaf with the oracle's hint keeps every recorded leaf hinted. -/
+theorem LeafAcc.mem_add_hinted {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {acc : LeafAcc Sig} {h : LeafHint} {c : LeafTest} {ctx : Ctx Sig}
+    (hh : leafHint registry D ctx = some (h, c)) {x : Ctx Sig × LeafHint × Option LeafTest}
+    (hx : x ∈ (acc.add h (some c) ctx).leaves.toList) :
+    x ∈ acc.leaves.toList ∨ ∃ c, leafHint registry D x.1 = some (x.2.1, c) ∧ x.2.2 = some c := by
+  simp only [LeafAcc.add, Array.toList_push, List.mem_append, List.mem_singleton] at hx
+  rcases hx with hx | rfl
+  · exact .inl hx
+  · exact .inr ⟨c, hh, rfl⟩
+
+/-- **A case the syntactic closer closes is recorded with the oracle's hint**; the other cases as
+`ih` says. -/
+theorem leafPlanOfList_hinted_pruned {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {br : Supply × Ctx Sig} {brs : List (Supply × Ctx Sig)} {ps : List (Plan Sig)}
+    {acc acc' : LeafAcc Sig} {lps : List (LeafPlan Sig)}
+    (hp : prunedCase registry br.2 = true)
+    (h : leafPlanOfList registry D false acc (br :: brs) ps = some (lps, acc'))
+    (ih : ∀ acc₀ lps₀ acc₀', leafPlanOfList registry D false acc₀ brs ps = some (lps₀, acc₀') →
+      ∀ x ∈ acc₀'.leaves.toList, x ∈ acc₀.leaves.toList ∨
+        ∃ c, leafHint registry D x.1 = some (x.2.1, c) ∧ x.2.2 = some c) :
+    ∀ x ∈ acc'.leaves.toList, x ∈ acc.leaves.toList ∨
+      ∃ c, leafHint registry D x.1 = some (x.2.1, c) ∧ x.2.2 = some c := by
+  unfold leafPlanOfList at h
+  simp only [hp, ite_true] at h
+  cases hh : leafHint registry D br.2 with
+  | none => simp [hh] at h
+  | some hc =>
+      obtain ⟨hh', c⟩ := hc
+      cases hr : leafPlanOfList registry D false (acc.add hh' (some c) br.2) brs ps with
+      | none => simp [hh, hr] at h
+      | some res =>
+          obtain ⟨subs, acc''⟩ := res
+          simp only [hh, hr, Option.bind_eq_bind, Option.bind_some, Option.some.injEq,
+            Prod.mk.injEq] at h
+          obtain ⟨-, rfl⟩ := h
+          intro x hx
+          rcases ih _ subs acc'' hr x hx with hx | hx
+          · exact LeafAcc.mem_add_hinted hh hx
+          · exact .inr hx
+
+mutual
+/-- **Every leaf `leafPlanOf` records is hinted by the oracle**, for a plan not given by hand: it
+is recorded with the oracle's hint (`leafHint`) and the test that judged it closed. -/
+theorem leafPlanOf_hinted {registry : GRuleRegistry Sig} {D : CriteriaData Sig} :
+    ∀ (p : Plan Sig) (acc : LeafAcc Sig) (next : Supply) (ctx : Ctx Sig) (lp : LeafPlan Sig)
+      (acc' : LeafAcc Sig),
+      leafPlanOf registry D false acc next ctx p = some (lp, acc') →
+      ∀ x ∈ acc'.leaves.toList, x ∈ acc.leaves.toList ∨
+        ∃ c, leafHint registry D x.1 = some (x.2.1, c) ∧ x.2.2 = some c
+  | .close _, acc, next, ctx, lp, acc', h => by
+      simp only [leafPlanOf] at h
+      split at h
+      · rename_i hh c hl
+        cases h
+        exact fun x hx => LeafAcc.mem_add_hinted hl hx
+      · simp at h
+  | .reduce r cases, acc, next, ctx, lp, acc', h => by
+      simp only [leafPlanOf] at h
+      cases hcs : checkReductionFromG registry D next ctx r with
+      | none => simp [hcs] at h
+      | some cs =>
+          cases hl : leafPlanOfList registry D false acc cs cases with
+          | none => simp [hcs, hl] at h
+          | some res =>
+              obtain ⟨subs, acc''⟩ := res
+              simp only [hcs, hl, Option.bind_eq_bind, Option.bind_some, Option.some.injEq,
+                Prod.mk.injEq] at h
+              obtain ⟨-, rfl⟩ := h
+              exact leafPlanOfList_hinted cs cases acc subs acc'' hl
+termination_by p => (sizeOf p, 0)
+/-- Companion of `leafPlanOf_hinted`: the cases, the pruned ones leaves. -/
+theorem leafPlanOfList_hinted {registry : GRuleRegistry Sig} {D : CriteriaData Sig} :
+    ∀ (cs : List (Supply × Ctx Sig)) (ps : List (Plan Sig)) (acc : LeafAcc Sig)
+      (lps : List (LeafPlan Sig)) (acc' : LeafAcc Sig),
+      leafPlanOfList registry D false acc cs ps = some (lps, acc') →
+      ∀ x ∈ acc'.leaves.toList, x ∈ acc.leaves.toList ∨
+        ∃ c, leafHint registry D x.1 = some (x.2.1, c) ∧ x.2.2 = some c
+  | [], [], acc, lps, acc', h => by
+      simp only [leafPlanOfList, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨-, rfl⟩ := h
+      exact fun x hx => .inl hx
+  | [], _ :: _, _, _, _, h => by simp [leafPlanOfList] at h
+  | br :: brs, [], acc, lps, acc', h => by
+      by_cases hp : prunedCase registry br.2 = true
+      · exact leafPlanOfList_hinted_pruned hp h fun acc₀ lps₀ acc₀' h₀ =>
+          leafPlanOfList_hinted brs [] acc₀ lps₀ acc₀' h₀
+      · have hp' : prunedCase registry br.2 = false := by simpa using hp
+        simp [leafPlanOfList, hp'] at h
+  | br :: brs, p :: ps, acc, lps, acc', h => by
+      by_cases hp : prunedCase registry br.2 = true
+      · exact leafPlanOfList_hinted_pruned hp h fun acc₀ lps₀ acc₀' h₀ =>
+          leafPlanOfList_hinted brs (p :: ps) acc₀ lps₀ acc₀' h₀
+      · have hp' : prunedCase registry br.2 = false := by simpa using hp
+        simp only [leafPlanOfList, hp', Bool.false_eq_true, ite_false] at h
+        cases hsub : leafPlanOf registry D false acc br.1 br.2 p with
+        | none => simp [hsub] at h
+        | some res₁ =>
+            obtain ⟨sub, acc₁⟩ := res₁
+            cases hr : leafPlanOfList registry D false acc₁ brs ps with
+            | none => simp [hsub, hr] at h
+            | some res₂ =>
+                obtain ⟨subs, acc₂⟩ := res₂
+                simp only [hsub, hr, Option.bind_eq_bind, Option.bind_some,
+                  Option.some.injEq, Prod.mk.injEq] at h
+                obtain ⟨-, rfl⟩ := h
+                intro x hx
+                rcases leafPlanOfList_hinted brs ps acc₁ subs acc₂ hr x hx with hx | hx
+                · exact leafPlanOf_hinted p acc br.1 br.2 sub acc₁ hsub x hx
+                · exact .inr hx
+termination_by cs ps => (sizeOf ps, cs.length)
+end
+
+/-- **A leaf the converted plan hands to Lean's context is one the oracle hints there**, for a
+plan not given by hand: the oracle hints `.lean` only where no reflected closer closes the leaf,
+and the irreducibility test beyond heads or the group conflict does (`leafHint`). -/
+theorem leafPlanOf_leanLeaves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {next : Supply} {ctx : Ctx Sig} {p : Plan Sig} {lp : LeafPlan Sig} {acc : LeafAcc Sig}
+    (h : leafPlanOf registry D false {} next ctx p = some (lp, acc)) :
+    ∀ x ∈ acc.leanLeaves, ∃ c, leafHint registry D x.1 = some (.lean, c) := by
+  intro x hx
+  simp only [LeafAcc.leanLeaves, List.mem_filterMap] at hx
+  obtain ⟨⟨l, hh, r⟩, hmem, hx⟩ := hx
+  rcases leafPlanOf_hinted p {} next ctx lp acc h _ hmem with hm | ⟨c, hc, -⟩
+  · simp at hm
+  · split at hx
+    · rename_i hl
+      cases hx
+      rw [beq_iff_eq.mp hl] at hc
+      exact ⟨c, hc⟩
+    · cases hx
 
 /-! ## An attack the search reaches is reported -/
 
