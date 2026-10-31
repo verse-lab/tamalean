@@ -39,8 +39,7 @@ the completeness statements' scope (`SourceEntry.scopeB`: its goal of formulas a
 conditions, its plan's data, a node at the goal's slot in every case, …).  An entry that is not
 is emitted with its certificate but left out of `T`, and the search solves its goal by the rules;
 so every table the command emits is in the scope (`TableScope.of_scopeB`), where the model's
-evidence says that only `irecv` and the deconstruction rules conclude `KD`, as it does for every
-model the frontend reads.
+evidence says that every rule concluding a `KU` logs it.
 
 **A leaf Lean's automation does not close.**  The search judges a leaf closed by a test of its
 own, which nothing checks.  A leaf it judges closed that `omega` and `grind` do not close is

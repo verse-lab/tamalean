@@ -662,10 +662,9 @@ structure TableScope (registry : GRuleRegistry Sig) (table : List (SourceEntry S
   /-- Each entry's leaves are the plan checker's on its plan from its goal, with criteria data
   without a table or graph sources, and with evidence that every rule concluding a `KU` logs it,
   as the model's (`ModelScope.kuLogged`), so that the checker logged the `KU` premises of the
-  leaves' nodes (`Invariant.kuPremisesLogged`), and that only `irecv` and the deconstruction rules
-  conclude `KD`, as the model's (`ModelScope.kdFromOutputs`). -/
+  leaves' nodes (`Invariant.kuPremisesLogged`). -/
   checked : ∀ e ∈ table, ∃ (E : RegistryEvidence registry) (D : CriteriaData Sig),
-    E.kuLogged = true ∧ E.kdFromOutputs = true ∧ D.table = [] ∧ D.graphSources = [] ∧
+    E.kuLogged = true ∧ D.table = [] ∧ D.graphSources = [] ∧
       @checkLeafPlan Sig registry E D e.goal e.plan = some e.leafCtxs
   /-- Each entry is in the scope (`SourceEntry.inScopeB`). -/
   entries : ∀ e ∈ table, e.inScopeB = true
@@ -746,12 +745,11 @@ the empty table, `GraphTable`): the plan checker returns them for the entry's pl
 theorem TableScope.reached (ht : TableScope registry table) {e : SourceEntry Sig} (he : e ∈ table)
     {leaf : Ctx Sig} (hl : leaf ∈ e.cases) :
     ∃ (E : RegistryEvidence registry) (D : CriteriaData Sig),
-      E.kuLogged = true ∧ E.kdFromOutputs = true ∧ GraphTable D [] ∧
-        @Reached Sig registry E D e.goal leaf := by
-  obtain ⟨E, D, hku, hkd, hD, hS, hchk⟩ := ht.checked e he
+      E.kuLogged = true ∧ GraphTable D [] ∧ @Reached Sig registry E D e.goal leaf := by
+  obtain ⟨E, D, hku, hD, hS, hchk⟩ := ht.checked e he
   have hin := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at hin
-  exact ⟨E, D, hku, hkd, GraphTable.nil hD hS, checkLeafPlan_reached
+  exact ⟨E, D, hku, GraphTable.nil hD hS, checkLeafPlan_reached
     (LeafPlan.dataPasses_scope hin.1.1.1.1.1.2 hin.1.1.2 hin.2) hchk leaf
     (SourceEntry.mem_leafCtxs_of_mem_cases (ht.seeds_nil he) hl)⟩
 
@@ -766,7 +764,7 @@ theorem TableScope.invariant (ht : TableScope registry table)
     (hg : registry.theory.groups = []) : Invariant.OnTable registry table := fun e he => by
   have hf := ht.goal_formulasAndSortsB he
   refine ⟨hf, fun leaf hl => ?_⟩
-  obtain ⟨E, D, hku, -, hD, hr⟩ := ht.reached he hl
+  obtain ⟨E, D, hku, hD, hr⟩ := ht.reached he hl
   refine hr.invariantOn hT hv hg hrules ha hsv hku hD (fun _ h => nomatch h)
     (Invariant.of_checks hf (ht.goal_constructorOnlyB he) (ht.goal_wellFormedB he)
       (ht.goal_unprimedNamesB he) (ht.goal_guardedUniversalsB he) (ht.decided e he).1
@@ -796,8 +794,7 @@ goal. -/
 theorem TableScope.of_scopeB {E : RegistryEvidence registry} {D : CriteriaData Sig}
     (hD : D.table = []) (hS : D.graphSources = [])
     (hc : ∀ e ∈ table, @checkLeafPlan Sig registry E D e.start e.plan = some e.leafCtxs)
-    (hku : E.kuLogged = true) (hkd : E.kdFromOutputs = true)
-    (hs : table.all (·.scopeB registry.theory) = true) :
+    (hku : E.kuLogged = true) (hs : table.all (·.scopeB registry.theory) = true) :
     TableScope registry table where
   checked e he := by
     have := List.all_eq_true.mp hs e he
@@ -805,7 +802,7 @@ theorem TableScope.of_scopeB {E : RegistryEvidence registry} {D : CriteriaData S
     have h₀ : e.seeds = [] := List.isEmpty_iff.mp this.1.1.1.1.1.1.1.1.1.1.1.1
     have hc := hc e he
     rw [SourceEntry.start, h₀, List.map_nil, List.nil_append] at hc
-    exact ⟨E, D, hku, hkd, hD, hS, hc⟩
+    exact ⟨E, D, hku, hD, hS, hc⟩
   entries e he := by
     have := List.all_eq_true.mp hs e he
     simp only [SourceEntry.scopeB, Bool.and_eq_true] at this
@@ -826,8 +823,12 @@ with, whatever criteria they are the data of (those are `CriteriaScope`,
 which `Scope` adds).  Each field is decided once per model.  Its attacker is Tamarin's intruder:
 the rules the checker builds nodes of, those that derive a name, and the construction rules,
 each logging and concluding the `KU` it derives (`attacker`, `inFromSend`, `frFromFresh`,
-`nameRules`, `kuLogged`, `kuConcluded`, `frOnlyFromFr`), and only `irecv` and the
-deconstruction rules concluding `KD` (`kdFromOutputs`). -/
+`nameRules`, `kuLogged`, `kuConcluded`, `frOnlyFromFr`).  It asks nothing of the rules that
+conclude `KD`: the merges and the ordering moves read the conclusions of every node off its rule
+instance, and where the registry's evidence does not say that only `irecv` and the deconstruction
+rules conclude `KD` (`RegistryEvidence.kdFromOutputs`), `solvePremise` on a `KD` premise has a case
+per rule that concludes it, as on any premise.  So a registry with a rule such as
+`[KU x] --> [KD x]` is in it (`Test/Checker/Chains.lean`). -/
 structure ModelScope (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) : Prop where
   /-- The carrier: no equational builtin, so its constructors are structural, and it has no
@@ -867,14 +868,6 @@ structure ModelScope (registry : GRuleRegistry Sig)
   and leaves a leaf whose trace does not replay without a move
   (`Test/Search/ReadOffGaps.lean`). -/
   kuLogged : registry.kuLoggedB = true
-  /-- **Only `irecv` and the deconstruction rules conclude `KD`** (`GRuleRegistry.kdFromOutputsB`),
-  as in Tamarin's intruder, where a message the attacker deconstructs comes from an output.  The
-  search's evidence then solves a `KD` premise by a chain from a received output
-  (`kdPremiseBranch`).  No proof of the statements reads this field since the merges and the
-  ordering moves read the conclusions of every node off its rule instance; a registry with
-  another rule that concludes a `KD`, such as `[KU x] --> [KD x]` (`Test/Checker/Chains.lean`),
-  stays outside the scope all the same. -/
-  kdFromOutputs : registry.kdFromOutputsB = true
   /-- **Every rule that logs `KU p` concludes `KU p`** (`GRuleRegistry.kuConcludedB`), as each of
   Tamarin's intruder rules does: the step at the slot where a node's `KU` premise is logged has
   the `KU` in the state after it. -/
