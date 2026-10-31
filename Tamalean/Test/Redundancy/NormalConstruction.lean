@@ -323,7 +323,8 @@ example : D.patterns.map (· freshByExp) =
 example : checkCloserR registry { D with patterns := [] } freshByExp = false := by decide +kernel
 
 /-- So does the plan checker, at a leaf hinted to the pattern. -/
-example : checkLeafPlan registry D freshByExp (.leaf (.closer (.pattern 0))) = some [] := by
+example : checkLeafPlan registry D freshByExp (.leaf (.closer (.pattern 0) [0, 1, 2, 3])) =
+    some [] := by
   decide +kernel
 
 /-- No valid non-redundant trace realizes it (`NamedCloser.check_sound` on the pattern). -/

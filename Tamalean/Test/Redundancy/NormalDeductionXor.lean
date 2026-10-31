@@ -366,12 +366,12 @@ example : ∀ ctx ∈ [
 /-- **The plan checker closes a leaf hinted to each of the four**, on the context with its
 nodes. -/
 example : checkLeafPlan registry D (dAt .xor 1 [mv 0, mv 1] ⟨1⟩)
-      (.leaf (.closer (.pattern 1))) = some [] ∧
+      (.leaf (.closer (.pattern 1) [0])) = some [] ∧
     checkLeafPlan registry D (dAt .xor 0 [hP (mv 0), mv 2] ⟨1⟩)
-      (.leaf (.closer (.pattern 2))) = some [] ∧
-    checkLeafPlan registry D twiceCtx (.leaf (.closer (.pattern 3))) = some [] ∧
+      (.leaf (.closer (.pattern 2) [0])) = some [] ∧
+    checkLeafPlan registry D twiceCtx (.leaf (.closer (.pattern 3) [0, 1, 2])) = some [] ∧
     checkLeafPlan registry D (kuAt .xor [zeroP, mv 1] ⟨1⟩)
-      (.leaf (.closer (.pattern 4))) = some [] := by
+      (.leaf (.closer (.pattern 4) [0])) = some [] := by
   decide +kernel
 
 /-- **No valid trace the criteria keep realizes two xor deconstructions in a row**
@@ -394,7 +394,7 @@ example : checkReductionR registry D kuXorCtx (.constructionNormal ⟨0⟩) =
 example : checkLeafPlan registry D
     (.termCondition (.isFresh (mv 2)) :: Constraint.eqTerm (xorP (mv 0) (mv 1)) (mv 2) ::
       kuXorCtx)
-    (.reduce (.constructionNormal ⟨0⟩) [.leaf (.closer .irreducibleHead)]) = some [] := by
+    (.reduce (.constructionNormal ⟨0⟩) [.leaf (.closer .irreducibleHead [0, 1, 2])]) = some [] := by
   decide
 
 end Patterns

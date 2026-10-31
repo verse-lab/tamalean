@@ -619,14 +619,14 @@ example : irreducibleHead registry
     [.irreducible (expP (mv 0) (mv 1)), .irreducible (mv 2), eq (mv 2) (expP (mv 3) (mv 4)),
       eq (expP (mv 0) (mv 1)) (mv 2)] = false := by decide
 
-/-- **A plan's leaf hinted to the closer**: the kernel evaluates it, and the plan leaves no
-obligation. -/
-example : checkLeafPlan registry {} vsPair (.leaf (.closer .irreducibleHead)) = some [] := by
-  decide
+/-- **A plan's leaf hinted to the closer**: the kernel evaluates it on the constraints at the
+positions the hint names, both here, and the plan leaves no obligation. -/
+example : checkLeafPlan registry {} vsPair (.leaf (.closer .irreducibleHead [0, 1])) = some [] :=
+  by decide
 
 /-- A leaf the closer does not close rejects the plan. -/
-example : checkLeafPlan registry {} vsNeutral (.leaf (.closer .irreducibleHead)) = none := by
-  decide
+example : checkLeafPlan registry {} vsNeutral (.leaf (.closer .irreducibleHead [0, 1])) = none :=
+  by decide
 
 /-- **What the kernel accepts, no trace realizes**, on every trace (`irreducibleHead_sound`). -/
 theorem vsPair_unrealized (dt : GDetailedTrace protocolSig) :
@@ -677,9 +677,10 @@ example : checkReductionR registry R.checkerData invConcludesExp (.constructionN
     some [.irreducible (invP (mv 2)) :: invConcludesExp] := by decide
 
 /-- The search's closer by heads then closes the case: an irreducible exponentiation is no
-irreducible inverse. -/
+irreducible inverse.  It reads the case's two normal-form conditions and its equation, at the
+positions 0, 2 and 3. -/
 def invPlan : LeafPlan protocolSig :=
-  .reduce (.constructionNormal ⟨0⟩) [.leaf (.closer .irreducibleHead)]
+  .reduce (.constructionNormal ⟨0⟩) [.leaf (.closer .irreducibleHead [0, 2, 3])]
 
 example : checkLeafPlan registry R.checkerData invConcludesExp invPlan = some [] := by decide
 
@@ -835,7 +836,7 @@ example : checkReductionR registry R.checkerData multConcludesExp (.construction
 
 /-- The closer by heads then closes the case: an irreducible exponentiation is no product. -/
 def multPlan : LeafPlan protocolSig :=
-  .reduce (.constructionNormal ⟨0⟩) [.leaf (.closer .irreducibleHead)]
+  .reduce (.constructionNormal ⟨0⟩) [.leaf (.closer .irreducibleHead [0, 2, 3])]
 
 example : checkLeafPlan registry R.checkerData multConcludesExp multPlan = some [] := by decide
 

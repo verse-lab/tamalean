@@ -124,13 +124,13 @@ example : NamedCloser.openContra.check registry {} denied = true := by decide +k
 
 /-- A leaf hinted to the closer is closed by the kernel's evaluation, with no obligation left. -/
 example : checkLeafPlan registry (RedundancyCriteria.none (registry := registry)).checkerData
-    denied (.leaf (.closer .openContra)) = some [] := by decide +kernel
+    denied (.leaf (.closer .openContra [2, 3])) = some [] := by decide +kernel
 
 /-- No valid trace realizes the context: the closer's soundness on the expansion, which a
 context realized on a valid trace realizes (`NamedCloser.check_sound`). -/
 example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
     ¬ CtxRealized registry dt denied :=
-  checkLeafPlan_sound_all registry hv (.leaf (.closer .openContra)) denied []
+  checkLeafPlan_sound_all registry hv (.leaf (.closer .openContra [2, 3])) denied []
     (by decide +kernel) (by simp)
 
 end Tamalean.Test.Checker.NodeReaders

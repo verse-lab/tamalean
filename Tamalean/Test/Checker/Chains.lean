@@ -751,7 +751,7 @@ example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
 
 example : (checkLeafPlan registry D (chainOf (sencP cP (mv 0)) (mv 1) 0 1)
     (.reduce (.chainStep ⟨0⟩ 0 ⟨1⟩ 0)
-      [.leaf .lean, .leaf (.closer (.pattern 1))])).map (·.length) = some 1 := by
+      [.leaf .lean, .leaf (.closer (.pattern 1) [1])])).map (·.length) = some 1 := by
   decide +kernel
 
 /-- A `KD` conclusion of a node, of a ground term without a fresh name: the receipt of it. -/

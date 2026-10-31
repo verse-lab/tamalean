@@ -486,7 +486,7 @@ example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
   checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 1))) coerceCtx [] (by decide) (by simp)
+    (.leaf (.closer (.pattern 1) [0])) coerceCtx [] (by decide) (by simp)
 
 /-! ## Terms that are not ground
 
@@ -551,12 +551,12 @@ example : checkPlanR registry criteria.checkerData
 theorem kdPublicCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt kdPublicCtx :=
   checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 1))) kdPublicCtx [] (by decide) (by simp)
+    (.leaf (.closer (.pattern 1) [0, 1])) kdPublicCtx [] (by decide) (by simp)
 
 theorem kdDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt kdDefCtx :=
   checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 1))) kdDefCtx [] (by decide) (by simp)
+    (.leaf (.closer (.pattern 1) [0, 1])) kdDefCtx [] (by decide) (by simp)
 
 /-! ## A lemma on `KU`, in Tamarin's reading -/
 
