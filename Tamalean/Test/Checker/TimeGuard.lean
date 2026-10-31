@@ -51,4 +51,14 @@ example : orderClash orderCtx = true := by decide
 example : orderClash (orderCtx.erase (.formula (.atom true (.tEq ⟨0⟩ ⟨2⟩)))) = false := by
   decide
 
+/-! ## Soundness
+
+A context the closers judge closed has no realization; the kernel evaluates the test. -/
+
+example (dt : GDetailedTrace sig) : CtxRealized acReg dt guardedCtx → False :=
+  timeGuardClash_sound acReg guardedCtx (by decide)
+
+example (dt : GDetailedTrace sig) : CtxRealized acReg dt orderCtx → False :=
+  orderClash_sound acReg orderCtx (by decide)
+
 end Tamalean.Test.Checker.TimeGuard
