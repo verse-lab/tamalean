@@ -13,7 +13,7 @@ meta import Tamalean.Core
   the registry's default lemmas;
 * runs `certify`'s search, compiled, and gives its plan an explicit leaf for every case as
   `certify` does (`Search.leafPlanLeaves`, `Search.leafPlanOf`): every leaf, those the search's
-  oracle sends to Lean's context and those it sends to a reflected closer (`Search.leafHint`);
+  oracle sends to a reflected closer and those it sends to Lean's context (`Search.leafHint`);
 * states each leaf as a theorem of its own, `∀ dt, registry.DetailedTraces dt → dt.FreshUnique →
   [R.NonRedundant dt →] CtxRealized registry dt leaf → False`, and proves it with the leaf
   tactics alone (`Leaf.realizeLeaf`, then `Leaf.closeRealized`: `omega`, then `grind` with the
@@ -22,15 +22,15 @@ meta import Tamalean.Core
   kernel checks each theorem when it is added, and the harness checks that it depends on no axiom
   but `propext`, `Classical.choice` and `Quot.sound`.
 
-So it tests the lemma set and the oracle together: a leaf the oracle sends to Lean's context and
-the tactics do not close is what makes `certify` fail, unless a reflected closer judged it closed,
-which `certify` then falls back to (`Search.LeafPlanData.fallBack`); the harness names the first
-kind (`NOT CLOSED`) and the second (`by the fallback`), each with its closer.  A leaf the oracle
-sends to a reflected closer is tried too, and named with that closer, and with `closed` when the
-tactics close it all the same (the oracle is conservative there).  The files that use it pin that
-log.  The lemmas themselves are not proved again: their files prove them by
-`certify`.  The leaves come out of the search as data (`Checker.ConstraintD`) and are rebuilt
-as literal terms here (`ctxLiteral`), as `certify` rebuilds them.
+So it tests the lemma set, which hand proofs (`grind_leaf`, `check_open`) and the leaves of a test
+of a theory without a reflected closer rely on, against the leaves of `certify`'s plans, and the
+oracle with it: a leaf the oracle sends to Lean's context that the tactics do not close is what
+makes `certify` fail, and the harness names it (`NOT CLOSED`).  `certify` closes every other
+leaf by the reflected closer of its test; the harness counts those by closer, tries the tactics
+on them too, and names each they do not close.  The files that use it pin that log.  The lemmas
+themselves are not proved again: their files prove them by `certify`.  The leaves come out of the
+search as data (`Checker.ConstraintD`) and are rebuilt as literal terms here (`ctxLiteral`), as
+`certify` rebuilds them.
 
 Three options are for measurements: `tamalean.test.grindLeaves.timing` logs, for each leaf, its
 size and what its realization, its closer (with the heartbeats it spent) and the kernel's check
@@ -73,16 +73,16 @@ variable {Sig : GProtocolSignature}
 /-! ## The leaves of a plan, as data -/
 
 meta unsafe def evalLeavesImpl (e : Expr) :
-    MetaM (Except String (List (List ConstraintD × LeafHint × Search.SearchCloser))) := do
-  evalExpr (Except String (List (List ConstraintD × LeafHint × Search.SearchCloser)))
+    MetaM (Except String (List (List ConstraintD × LeafHint × Search.LeafTest))) := do
+  evalExpr (Except String (List (List ConstraintD × LeafHint × Search.LeafTest)))
     (← mkAppM ``Except #[mkConst ``String, ← mkAppM ``List #[← mkAppM ``Prod
       #[← mkAppM ``List #[mkConst ``ConstraintD], ← mkAppM ``Prod #[mkConst ``LeafHint,
-        mkConst ``Search.SearchCloser]]]]) e
+        mkConst ``Search.LeafTest]]]]) e
 
 /-- Evaluate `Search.leafPlanLeaves …` with the engine's compiled code. -/
 @[implemented_by evalLeavesImpl]
 meta def evalLeaves (_e : Expr) :
-    MetaM (Except String (List (List ConstraintD × LeafHint × Search.SearchCloser))) :=
+    MetaM (Except String (List (List ConstraintD × LeafHint × Search.LeafTest))) :=
   return .error "not evaluated"
 
 /-! ## Proving the leaves -/
@@ -107,7 +107,7 @@ closer that judged it closed, and whether the leaf tactics close it. -/
 structure LeafOutcome where
   idx : Nat
   lean : Bool
-  closer : Search.SearchCloser
+  closer : Search.LeafTest
   closed : Bool
 
 /-- What happened to the leaves of one lemma. -/
@@ -131,8 +131,7 @@ meta def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : T
     -- as `certify` runs the search: with the registry's graph sources where it has them
     let graph? ← graphSources? "#grind_leaves" registry R?
     let noCriteria ← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry]
-    -- and with the flag of the registry's theory (`withTheoryLeaves`)
-    let D ← withTheoryLeaves registry (← criteriaData (R?.getD noCriteria))
+    let D ← withSearchOptions (← criteriaData (R?.getD noCriteria))
     let D ← match graph? with
       | some G => pure (← withGraphData sig registry D none G).1
       | none => pure D
@@ -208,40 +207,34 @@ meta def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : T
         throwError "#grind_leaves: {thm}: a leaf's proof depends on the axiom {a}"
     out.set { res with axioms := (allowed.filter axioms.contains).toArray }
 
-/-- A leaf the oracle sends to Lean's context that the tactics do not close, and that `certify`
-falls back to its reflected closer for: the test that judged it closed is one
-(`Search.LeafPlanData.fallbacks`). -/
-meta def LeafOutcome.fallsBack (o : LeafOutcome) : Bool :=
-  o.lean && !o.closed && o.closer.named?.isSome
+/-- How often each test of `ts` occurs, as text: `syntactic ×11, openContra ×4`. -/
+meta def testCounts (ts : List Search.LeafTest) : String :=
+  let names := ts.map (·.name)
+  ", ".intercalate (names.eraseDups.map fun n => s!"{n} ×{(names.filter (· == n)).length}")
 
-/-- One lemma's line of the log: how many leaves, how many the oracle sends to Lean's context and
-whether the tactics close them (a leaf they do not close is named, with the closer that judged it
-closed, and `NOT CLOSED`, or among those `by the fallback` when that closer is a reflected one),
-and the leaves it sends to a reflected closer, each with that closer (and `closed` when the
-tactics close it all the same). -/
+/-- One lemma's line of the log: how many leaves; how many the oracle sends to Lean's context and
+whether the tactics close them (a leaf they do not close is named, with the test that judged it
+closed, and `NOT CLOSED`); how many it sends to a reflected closer, counted by closer, and whether
+the tactics close those too (a leaf they do not close is named, with its closer). -/
 meta def Result.render (id : Name) (r : Result) : String :=
   let n := r.outcomes.size
   let lean := r.outcomes.filter (·.lean)
-  let open_ := lean.filter (!·.closed)
-  let failed := open_.filter (!·.fallsBack) |>.toList.map fun o =>
+  let refl := r.outcomes.filter (!·.lean)
+  let failed := lean.filter (!·.closed) |>.toList.map fun o =>
     s!"{o.idx} ({o.closer.name}) NOT CLOSED"
-  let fallback := open_.filter (·.fallsBack) |>.toList.map fun o =>
-    s!"{o.idx} ({o.closer.name})"
-  let refl := r.outcomes.filter (!·.lean) |>.toList.map fun o =>
-    s!"{o.idx} ({o.closer.name}{if o.closed then ", closed" else ""})"
-  if lean.size == n && open_.isEmpty then
+  let leanPart := if lean.isEmpty then ""
+    else if failed.isEmpty then s!"; {lean.size} in Lean's context, all closed"
+    else s!"; {lean.size} in Lean's context, {lean.size - failed.length} closed: \
+      {", ".intercalate failed}"
+  let open_ := refl.filter (!·.closed) |>.toList.map fun o => s!"{o.idx} ({o.closer.name})"
+  let reflPart := if refl.isEmpty then ""
+    else s!"; {refl.size} by a reflected closer ({testCounts (refl.toList.map (·.closer))}), \
+      {if open_.isEmpty then "all closed by the leaf tactics too"
+        else s!"the leaf tactics close {refl.size - open_.length}, not {", ".intercalate open_}"}"
+  if refl.isEmpty && failed.isEmpty then
     s!"{id}: {Search.plural n "leaf" "leaves"}, {if n == 1 then "" else "all "}in Lean's context \
       and closed"
-  else
-    let leanPart := if open_.isEmpty then s!"{lean.size} in Lean's context, all closed"
-      else s!"{lean.size} in Lean's context, {lean.size - open_.size} closed\
-        {if failed.isEmpty then "" else ": " ++ ", ".intercalate failed}"
-    let fallbackPart := if fallback.isEmpty then ""
-      else s!"; {fallback.length} by the fallback to its reflected closer: \
-        {", ".intercalate fallback}"
-    let reflPart := if refl.isEmpty then ""
-      else s!"; {refl.length} by a reflected closer: {", ".intercalate refl}"
-    s!"{id}: {Search.plural n "leaf" "leaves"}; {leanPart}{fallbackPart}{reflPart}"
+  else s!"{id}: {Search.plural n "leaf" "leaves"}{leanPart}{reflPart}"
 
 /-- `#grind_leaves certify [thm₁, …] certify_all_traces [thm₁', …]`: prove every leaf of the plans
 `certify` (and `certify_all_traces`) find for these lemmas with the leaf tactics, and log what
@@ -274,12 +267,10 @@ meta def elabGrindLeaves : CommandElab := fun stx => do
   let lean := all.filter (·.lean)
   let refl := all.filter (!·.lean)
   let leanClosed := (lean.filter (·.closed)).size
-  let fallback := (all.filter (·.fallsBack)).size
   let leanPart := if leanClosed == lean.size then s!"{lean.size} in Lean's context, all closed"
     else s!"{lean.size} in Lean's context, {leanClosed} closed"
-  let fallbackPart := if fallback == 0 then "" else s!", {fallback} by the fallback"
   logInfo m!"{"\n".intercalate lines.toList}\n\
-    total: {all.size} leaves; {leanPart}{fallbackPart}; {refl.size} by a reflected closer, of \
-    which the leaf tactics close {(refl.filter (·.closed)).size}; axioms: {axs}"
+    total: {all.size} leaves; {leanPart}; {refl.size} by a reflected closer, of which the leaf \
+    tactics close {(refl.filter (·.closed)).size}; axioms: {axs}"
 
 end Tamalean.Test.Tactics.GrindLeaves

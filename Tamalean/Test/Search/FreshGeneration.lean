@@ -81,7 +81,7 @@ theorem generated_once :
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 4 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 4 nodes, 1 leaf, by a reflected closer: syntactic ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: solveAction 2, freshUnique 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -103,7 +103,7 @@ theorem generated_unordered :
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 4 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 4 nodes, 1 leaf, by a reflected closer: cyclicOrder ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: solveAction 2, freshUnique 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/

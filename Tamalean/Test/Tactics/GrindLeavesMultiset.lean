@@ -12,8 +12,8 @@ meta import Tamalean.Test.Tactics.GrindLeaves
 
 The frontend emits multiset union's `Leaf.LeafTheory` instance for every model over `multiset`
 (`Multiset.leafTheory`).  Every leaf of the plans `certify` finds for the multiset lemmas of the
-tests closes in Lean's context (`#grind_leaves`); the corpus's multiset leaves need no more than
-the translation lemmas, so the theory's lemmas are pinned on leaves stated by hand over the model
+tests, which `certify` closes by the reflected closer of its test, closes in Lean's context too
+(`#grind_leaves`); the corpus's multiset leaves need no more than the translation lemmas, so the theory's lemmas are pinned on leaves stated by hand over the model
 of `union_elements.spthy`, with the facts of its instance as hypotheses: two unions equal by
 association and order (the AC module), and a union distinct from another union (the
 multiplicities: cancellation), from one of its parts (the sizes), from a pair or a fresh name
@@ -30,10 +30,10 @@ open Tamalean.Test.Redundancy.UnionElements
 set_option linter.unusedVariables false
 
 /--
-info: Tamalean.Test.Redundancy.UnionElements.element_before_union: 1 leaf, in Lean's context and closed
-Tamalean.Test.Redundancy.UnionElements.public_element_before_union: 1 leaf, in Lean's context and closed
-Tamalean.Test.Redundancy.Pairing.mset_ku_pair_component: 1 leaf, in Lean's context and closed
-total: 3 leaves; 3 in Lean's context, all closed; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
+info: Tamalean.Test.Redundancy.UnionElements.element_before_union: 1 leaf; 1 by a reflected closer (timeGuardClash ×1), all closed by the leaf tactics too
+Tamalean.Test.Redundancy.UnionElements.public_element_before_union: 1 leaf; 1 by a reflected closer (timeGuardClash ×1), all closed by the leaf tactics too
+Tamalean.Test.Redundancy.Pairing.mset_ku_pair_component: 1 leaf; 1 by a reflected closer (syntactic ×1), all closed by the leaf tactics too
+total: 3 leaves; 0 in Lean's context, all closed; 3 by a reflected closer, of which the leaf tactics close 3; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [Tamalean.Test.Redundancy.UnionElements.element_before_union,

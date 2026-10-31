@@ -12,15 +12,16 @@ meta import Tamalean.Engine.Tactics.SourceTables
 
 `source_table T for registry` computes a model's table of checked plans with compiled code and
 emits it with its certificate (`Engine/Tactics/SourceTables.lean`): every entry a definition, the
-plan checker's verdict on it a theorem the kernel evaluates, every closed leaf a theorem proved
-in Lean's context, and from these the entry's certificate (`SourceEntry.CheckedOn`).
+plan checker's verdict on it a theorem the kernel evaluates, with the reflected closer of every
+leaf the search judges closed, and from these the entry's certificate (`SourceEntry.CheckedOn`).
 `source_table_all_traces` does the same with the data of no criteria, over every trace.
 
 * **`minimal.spthy`**, the running example: with the criteria, the three entries of
   `KU(senc(t1, t2))`, `KU(h(t))` and `KU(~t)`, with the cases of Tamarin's sources (three, two
-  and three), and 35 closed leaves, all proved; over every trace, the pair's entry too, and 47
-  closed leaves, two of them the branches of the fresh name's entry in which the name would be
-  a public constant.  The emitted entries are the unfolding's, and their certificates have the
+  and three), and no closed leaf in Lean's context: the search judges each closed by a test whose
+  reflected closer the entry's plan names; over every trace, the pair's entry too, and in the
+  fresh name's entry the branches in which the name would be a public constant, closed by
+  `sortConflict`.  The emitted entries are the unfolding's, and their certificates have the
   axioms of an ordinary proof.
 * **An emitted entry at a use**: the cases of the entry of `KU(senc(?0, ?1))` at
   `KU(senc(?3, ?4)) @ #2`, which the kernel computes (`SourceEntry.casesAt?`), with their steps
@@ -50,8 +51,9 @@ case in the comparison form (`Search.caseView`). -/
 private meta def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
     (table : List (SourceEntry Sig)) : IO Unit := do
   for e in table do
-    IO.println s!"{goalText registry e.goal}: {plural e.cases.length "case" "cases"}, \
-      {plural e.closed.length "closed leaf" "closed leaves"}"
+    IO.println s!"{goalText registry e.goal}: {plural e.cases.length "case" "cases"}\
+      {if e.closed.isEmpty then ""
+        else s!", {plural e.closed.length "closed leaf" "closed leaves"} in Lean's context"}"
     for c in e.cases do IO.println s!"  {(caseView registry c).render}"
 
 /-- Whether the emitted table is the unfolding's: goal by goal and leaf by leaf, every leaf the
@@ -75,14 +77,14 @@ def sencP (m k : S.GTermPattern) : S.GTermPattern := .func .senc [m, k]
 source_table sources for registry
 
 /--
-info: KU(senc(?0, ?1)): 3 cases, 10 closed leaves
+info: KU(senc(?0, ?1)): 3 cases
   KU(senc(pair($1, ~?7), ~?1)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?1)) | premises from Init_A, Register_psk | open KU: —
   KU(senc(pair($2, h(?7)), ~?1)) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?1)) | premises from R_1_receive, Init_B, Register_psk | open KU: senc(pair($1, ?7), ~?1)
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
-KU(h(?0)): 2 cases, 10 closed leaves
+KU(h(?0)): 2 cases
   KU(h(?0)) by coerce | B_2_send sends Out(senc(pair($2, h(?0)), ~?5)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec, kd_snd | open KU: senc(pair($1, ?0), ~?5), ~?5
   KU(h(?0)) by ku_h | open KU: — | KU that is no goal: ?0
-KU(~?0): 3 cases, 15 closed leaves
+KU(~?0): 3 cases
   KU(~?0) by coerce | Reveal_psk sends Out(~?0) | premises from Register_psk | open KU: —
   KU(~?0) by coerce | I_1_send sends Out(senc(pair($1, ~?0), ~?5)) | premises from Init_A, Register_psk | chain kd_sdec, kd_snd | open KU: ~?5
   KU(~?0) by gen_fresh | open KU: —
@@ -135,18 +137,18 @@ example : (sources.entry2.useAt? (.KU (mv 2)) ⟨1⟩).bind
 source_table_all_traces sourcesAll for registry
 
 /--
-info: KU(senc(?0, ?1)): 3 cases, 10 closed leaves
+info: KU(senc(?0, ?1)): 3 cases
   KU(senc(pair($1, ~?7), ~?1)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?1)) | premises from Init_A, Register_psk | open KU: —
   KU(senc(pair($2, h(?7)), ~?1)) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?1)) | premises from R_1_receive, Init_B, Register_psk | open KU: senc(pair($1, ?7), ~?1)
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
-KU(h(?0)): 2 cases, 10 closed leaves
+KU(h(?0)): 2 cases
   KU(h(?0)) by coerce | B_2_send sends Out(senc(pair($2, h(?0)), ~?5)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec, kd_snd | open KU: senc(pair($1, ?0), ~?5), ~?5
   KU(h(?0)) by ku_h | open KU: — | KU that is no goal: ?0
-KU(pair(?0, ?1)): 3 cases, 10 closed leaves
+KU(pair(?0, ?1)): 3 cases
   KU(pair($1, ~?1)) by coerce | I_1_send sends Out(senc(pair($1, ~?1), ~?6)) | premises from Init_A, Register_psk | chain kd_sdec | open KU: ~?6
   KU(pair($2, h(?7))) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?6)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec | open KU: senc(pair($1, ?7), ~?6), ~?6
   KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
-KU(~?0): 3 cases, 17 closed leaves
+KU(~?0): 3 cases
   KU(~?0) by coerce | Reveal_psk sends Out(~?0) | premises from Register_psk | open KU: —
   KU(~?0) by coerce | I_1_send sends Out(senc(pair($1, ~?0), ~?5)) | premises from Init_A, Register_psk | chain kd_sdec, kd_snd | open KU: ~?5
   KU(~?0) by gen_fresh | open KU: —
@@ -238,10 +240,10 @@ source_table sources for registry
 source_table_all_traces sourcesAll for registry
 
 /--
-info: KU(senc(?0, ?1)): 2 cases, 7 closed leaves
+info: KU(senc(?0, ?1)): 2 cases
   KU(senc(?0, ~?1)) by coerce | Wrap sends Out(senc(?0, ~?1)) | premises from Setup | open KU: — | KU that is no goal: ?0
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
-KU(~?0): 2 cases, 8 closed leaves
+KU(~?0): 2 cases
   KU(~?0) by coerce | Setup sends Out(~?0) | open KU: —
   KU(~?0) by gen_fresh | open KU: —
 -/
@@ -249,14 +251,14 @@ KU(~?0): 2 cases, 8 closed leaves
 #eval printTable registry sources
 
 /--
-info: KU(senc(?0, ?1)): 3 cases, 6 closed leaves
+info: KU(senc(?0, ?1)): 3 cases
   KU(senc(?0, ~?1)) by coerce | Wrap sends Out(senc(?0, ~?1)) | premises from Setup | open KU: — | KU that is no goal: ?0
   KU(senc(?0, ?1)) by coerce | Wrap sends Out(senc(?3, ~?4)) | premises from Setup | chain kd_sdec | open KU: ~?4 | KU that is no goal: ?3 | chain left: (#7, 0) ~~> (#0, 0) waits at ?3
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
-KU(pair(?0, ?1)): 2 cases, 6 closed leaves
+KU(pair(?0, ?1)): 2 cases
   KU(pair(?0, ?1)) by coerce | Wrap sends Out(senc(?3, ~?4)) | premises from Setup | chain kd_sdec | open KU: ~?4 | KU that is no goal: ?3 | chain left: (#7, 0) ~~> (#0, 0) waits at ?3
   KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
-KU(~?0): 3 cases, 7 closed leaves
+KU(~?0): 3 cases
   KU(~?0) by coerce | Setup sends Out(~?0) | open KU: —
   KU(~?0) by coerce | Wrap sends Out(senc(?2, ~?3)) | premises from Setup | chain kd_sdec | open KU: ~?3 | KU that is no goal: ?2 | chain left: (#7, 0) ~~> (#0, 0) waits at ?2
   KU(~?0) by gen_fresh | open KU: —
@@ -278,13 +280,13 @@ source_table sources for registry
 source_table_all_traces sourcesAll for registry
 
 /--
-info: KU(aenc(?0, ?1)): 2 cases, 10 closed leaves
+info: KU(aenc(?0, ?1)): 2 cases
   KU(aenc(~?0, pk(~?6))) by coerce | Send sends Out(aenc(~?0, pk(~?6))) | premises from Register | open KU: —
   KU(aenc(?0, ?1)) by ku_aenc | open KU: — | KU that is no goal: ?1, ?0
-KU(pk(?0)): 2 cases, 10 closed leaves
+KU(pk(?0)): 2 cases
   KU(pk(~?0)) by coerce | Register sends Out(pk(~?0)) | open KU: —
   KU(pk(?0)) by ku_pk | open KU: — | KU that is no goal: ?0
-KU(~?0): 3 cases, 12 closed leaves
+KU(~?0): 3 cases
   KU(~?0) by coerce | Reveal sends Out(~?0) | premises from Register | open KU: —
   KU(~?0) by coerce | Send sends Out(aenc(~?0, pk(~?5))) | premises from Register | chain kd_adec | open KU: ~?5
   KU(~?0) by gen_fresh | open KU: —
@@ -293,15 +295,15 @@ KU(~?0): 3 cases, 12 closed leaves
 #eval printTable registry sources
 
 /--
-info: KU(aenc(?0, ?1)): 2 cases, 10 closed leaves
+info: KU(aenc(?0, ?1)): 2 cases
   KU(aenc(~?0, pk(~?6))) by coerce | Send sends Out(aenc(~?0, pk(~?6))) | premises from Register | open KU: —
   KU(aenc(?0, ?1)) by ku_aenc | open KU: — | KU that is no goal: ?1, ?0
-KU(pk(?0)): 2 cases, 10 closed leaves
+KU(pk(?0)): 2 cases
   KU(pk(~?0)) by coerce | Register sends Out(pk(~?0)) | open KU: —
   KU(pk(?0)) by ku_pk | open KU: — | KU that is no goal: ?0
-KU(pair(?0, ?1)): 1 case, 10 closed leaves
+KU(pair(?0, ?1)): 1 case
   KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
-KU(~?0): 3 cases, 12 closed leaves
+KU(~?0): 3 cases
   KU(~?0) by coerce | Reveal sends Out(~?0) | premises from Register | open KU: —
   KU(~?0) by coerce | Send sends Out(aenc(~?0, pk(~?5))) | premises from Register | chain kd_adec | open KU: ~?5
   KU(~?0) by gen_fresh | open KU: —
@@ -323,12 +325,12 @@ source_table sources for registry
 source_table_all_traces sourcesAll for registry
 
 /--
-info: KU(g(?0)): 2 cases, 12 closed leaves
+info: KU(g(?0)): 2 cases
   KU(g(~?0)) by coerce | Setup sends Out(g(~?0)) | open KU: —
   KU(g(?0)) by ku_g | open KU: — | KU that is no goal: ?0
-KU(enc(?0, ?1)): 1 case, 12 closed leaves
+KU(enc(?0, ?1)): 1 case
   KU(enc(?0, ?1)) by ku_enc | open KU: — | KU that is no goal: ?1, ?0
-KU(~?0): 3 cases, 13 closed leaves
+KU(~?0): 3 cases
   KU(~?0) by coerce | Setup sends Out(g(~?0)) | chain kd_0_0_dec_enc | open KU: — | KU that is no goal: ?5, ?5
   KU(~?0) by coerce | Setup sends Out(~?0) | open KU: —
   KU(~?0) by gen_fresh | open KU: —
@@ -337,14 +339,14 @@ KU(~?0): 3 cases, 13 closed leaves
 #eval printTable registry sources
 
 /--
-info: KU(g(?0)): 2 cases, 12 closed leaves
+info: KU(g(?0)): 2 cases
   KU(g(~?0)) by coerce | Setup sends Out(g(~?0)) | open KU: —
   KU(g(?0)) by ku_g | open KU: — | KU that is no goal: ?0
-KU(enc(?0, ?1)): 1 case, 12 closed leaves
+KU(enc(?0, ?1)): 1 case
   KU(enc(?0, ?1)) by ku_enc | open KU: — | KU that is no goal: ?1, ?0
-KU(pair(?0, ?1)): 1 case, 12 closed leaves
+KU(pair(?0, ?1)): 1 case
   KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
-KU(~?0): 3 cases, 13 closed leaves
+KU(~?0): 3 cases
   KU(~?0) by coerce | Setup sends Out(g(~?0)) | chain kd_0_0_dec_enc | open KU: — | KU that is no goal: ?5, ?5
   KU(~?0) by coerce | Setup sends Out(~?0) | open KU: —
   KU(~?0) by gen_fresh | open KU: —

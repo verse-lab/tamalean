@@ -20,10 +20,10 @@ or heads, which the realization and the carrier's alien-head law (`Leaf.alien_he
   the branch (`openContra`), which the tower law (`DHGroup.dh_tower`) and `grind`'s AC module on
   `mult` (`Leaf.opN`) identify.
 
-The model's `Leaf.LeafTheory` instance, which the frontend emits for a model over
-`diffie-hellman` (`DHGroup.leafTheory`), gives `grind` the DH group's lemma set, and the oracle
-then sends those leaves to Lean's context too (`CriteriaData.theoryLeaves`): every leaf goes
-there, on the constraints its closing test needs (`Search.leafKeep`), and closes.  The model's
+`certify` closes every leaf by the reflected closer of the test that closes it.  The model's
+`Leaf.LeafTheory` instance, which the frontend emits for a model over `diffie-hellman`
+(`DHGroup.leafTheory`), gives `grind` the DH group's lemma set, with which the leaf tactics close
+every leaf too, on the constraints its closing test needs (`Search.leafKeep`).  The model's
 graph sources for its criteria have no case of a construction at `exp`, `mult` or `inv` at the
 goal, which normal construction rules out (`DefaultGraphSourcesUnderCriteria`).
 -/
@@ -35,9 +35,9 @@ namespace Tamalean.Test.Tactics.GrindLeavesDH
 open Tamalean.Examples.DH.Certified
 
 /--
-info: niAgreementInit_base: 6 leaves, all in Lean's context and closed
-forwardSecrecy_base: 8 leaves, all in Lean's context and closed
-total: 14 leaves; 14 in Lean's context, all closed; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
+info: niAgreementInit_base: 6 leaves; 6 by a reflected closer (sortedClash ×2, openContra ×3, syntactic ×1), all closed by the leaf tactics too
+forwardSecrecy_base: 8 leaves; 8 by a reflected closer (sortedClash ×4, syntactic ×2, timeGuardClash ×2), all closed by the leaf tactics too
+total: 14 leaves; 0 in Lean's context, all closed; 14 by a reflected closer, of which the leaf tactics close 14; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [niAgreementInit_base, forwardSecrecy_base]

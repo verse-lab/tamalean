@@ -97,9 +97,9 @@ close them: all in Lean's context, those of the irreducibility test (`irreducibl
 second plan has none. -/
 
 /--
-info: used_registered: 2 leaves, all in Lean's context and closed
+info: used_registered: 2 leaves; 2 by a reflected closer (atomDistinctClash ×1, openContra ×1), all closed by the leaf tactics too
 no_other_base: 0 leaves, all in Lean's context and closed
-total: 2 leaves; 2 in Lean's context, all closed; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
+total: 2 leaves; 0 in Lean's context, all closed; 2 by a reflected closer, of which the leaf tactics close 2; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [used_registered, no_other_base]

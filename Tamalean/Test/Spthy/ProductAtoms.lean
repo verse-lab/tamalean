@@ -35,7 +35,8 @@ equals only where two names are one.  Before the search read the degrees of a gr
   stuck, and is closed now.
   `~a·k1·k2⁻¹`, read by a fresh name, was stuck too: it is the name `~a` where the keys are one,
   which the search now splits on, so the lemma is proved and the exists-trace lemma has a trace.
-  Two of its leaves, where the names are distinct, fall back to their reflected closers: the
+  Two of its leaves, where the names are distinct, are closed by their reflected closers
+  (`openContra`, `atomDistinctClash`), for which the leaf tactics are no substitute: the
   Diffie–Hellman group's lemma set does not tell Lean's context that `~a·k1·k2⁻¹` over three
   distinct names is no name.  `~a·~b·~c⁻¹` over three names that one step takes, read by a fresh
   name, is a name only where two of them are one, and then the step takes one fresh name twice:
@@ -44,6 +45,11 @@ equals only where two names are one.  Before the search read the degrees of a gr
 * `spthy/xor_sum_atoms.spthy`: `~a ⊕ h(~b)` read by a fresh name and `<~a, ~b> ⊕ ~c` by a pair,
   both of degree `0` modulo 2, and `~a ⊕ ~b ⊕ ~c` read by a hash, of degree `0` at the hashes,
   were stuck, and are closed now.
+
+A leaf only the degrees of a group close (`groupConflict`) has no reflected closer yet: `certify`
+closes it in Lean's context, by `grind` with the group's lemmas on degrees.  The logs of
+`#grind_leaves` count those leaves (in Lean's context) apart from the others (by a reflected
+closer).
 -/
 
 @[expose] public section
@@ -83,10 +89,10 @@ do not close them, and trying takes the command past the default heartbeats. -/
 
 /--
 info: no_name: 0 leaves, all in Lean's context and closed
-no_hash: 4 leaves; 1 in Lean's context, all closed; 3 by a reflected closer: 0 (freshTwiceClash), 1 (freshTwiceClash), 2 (freshTwiceClash)
+no_hash: 4 leaves; 1 in Lean's context, all closed; 3 by a reflected closer (freshTwiceClash ×3), the leaf tactics close 0, not 0 (freshTwiceClash), 1 (freshTwiceClash), 2 (freshTwiceClash)
 no_hash_odd: 2 leaves, all in Lean's context and closed
-read_mixed: 3 leaves, all in Lean's context and closed
-total: 9 leaves; 6 in Lean's context, all closed; 3 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
+read_mixed: 3 leaves; 3 by a reflected closer (openContra ×2, syntactic ×1), all closed by the leaf tactics too
+total: 9 leaves; 3 in Lean's context, all closed; 6 by a reflected closer, of which the leaf tactics close 3; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 set_option maxHeartbeats 400000 in
@@ -164,9 +170,9 @@ theorem no_triple : Lemmas.no_triple := by
 info: recovered_generated: 0 leaves, all in Lean's context and closed
 no_name: 1 leaf, in Lean's context and closed
 no_hash: 1 leaf, in Lean's context and closed
-read_mixed: 4 leaves; 4 in Lean's context, 2 closed; 2 by the fallback to its reflected closer: 1 (openContra), 3 (atomDistinctClash)
-no_triple: 4 leaves; 1 in Lean's context, 0 closed; 1 by the fallback to its reflected closer: 3 (atomDistinctClash); 3 by a reflected closer: 0 (freshTwiceClash), 1 (freshTwiceClash), 2 (freshTwiceClash)
-total: 10 leaves; 7 in Lean's context, 4 closed, 3 by the fallback; 3 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
+read_mixed: 4 leaves; 4 by a reflected closer (syntactic ×2, openContra ×1, atomDistinctClash ×1), the leaf tactics close 2, not 1 (openContra), 3 (atomDistinctClash)
+no_triple: 4 leaves; 4 by a reflected closer (freshTwiceClash ×3, atomDistinctClash ×1), the leaf tactics close 0, not 0 (freshTwiceClash), 1 (freshTwiceClash), 2 (freshTwiceClash), 3 (atomDistinctClash)
+total: 10 leaves; 2 in Lean's context, all closed; 8 by a reflected closer, of which the leaf tactics close 2; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [recovered_generated, no_name, no_hash, read_mixed, no_triple]

@@ -82,10 +82,10 @@ info: 'Tamalean.Test.Spthy.DHExponentProduct.recovered_generated' depends on axi
 them. -/
 
 /--
-info: unblinded_registered: 5 leaves; 3 in Lean's context, all closed; 2 by a reflected closer: 1 (irreducibleHead, closed), 3 (irreducibleHead, closed)
-recovered_generated: 3 leaves; 2 in Lean's context, all closed; 1 by a reflected closer: 1 (irreducibleHead, closed)
+info: unblinded_registered: 5 leaves; 5 by a reflected closer (atomDistinctClash ×2, irreducibleHead ×2, openContra ×1), all closed by the leaf tactics too
+recovered_generated: 3 leaves; 1 in Lean's context, all closed; 2 by a reflected closer (irreducibleHead ×1, openContra ×1), all closed by the leaf tactics too
 no_single_exponent: 0 leaves, all in Lean's context and closed
-total: 8 leaves; 5 in Lean's context, all closed; 3 by a reflected closer, of which the leaf tactics close 3; axioms: propext, Classical.choice, Quot.sound
+total: 8 leaves; 1 in Lean's context, all closed; 7 by a reflected closer, of which the leaf tactics close 7; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [unblinded_registered, recovered_generated, no_single_exponent]

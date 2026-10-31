@@ -194,7 +194,7 @@ section Plan
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 21 nodes, 6 leaves, all closed in Lean's context, 1 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 21 nodes, 6 leaves, all by a reflected closer: syntactic ×4, openContra ×1, clashEquation ×1, 1 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: freshUnique 3, solveAction 3, solvePremise 3, substitute 2, decomposeFormula 1, kuImplicit 1, nodeEq 1, rewriteObserved 1; 2 substitute steps right after a source case or table entry; 10 nodes below a fresh name's source, 2 of them below a freshUnique at its case
 -/

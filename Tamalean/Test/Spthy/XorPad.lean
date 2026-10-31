@@ -75,10 +75,10 @@ info: 'Tamalean.Test.Spthy.XorPad.receivable' depends on axioms: [propext, Class
 them. -/
 
 /--
-info: received_sent: 1 leaf, in Lean's context and closed
-one_recipient: 2 leaves, all in Lean's context and closed
-no_digest: 1 leaf, in Lean's context and closed
-total: 4 leaves; 4 in Lean's context, all closed; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
+info: received_sent: 1 leaf; 1 by a reflected closer (openContra ×1), all closed by the leaf tactics too
+one_recipient: 2 leaves; 2 by a reflected closer (openContra ×1, syntactic ×1), all closed by the leaf tactics too
+no_digest: 1 leaf; 1 by a reflected closer (sortedClash ×1), all closed by the leaf tactics too
+total: 4 leaves; 0 in Lean's context, all closed; 4 by a reflected closer, of which the leaf tactics close 4; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [received_sent, one_recipient, no_digest]

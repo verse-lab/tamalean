@@ -908,7 +908,7 @@ example : (SolvedForm.firstFailure registry D [] [.chain ⟨0⟩ 0 ⟨1⟩ 0] {}
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 9 nodes, 2 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 9 nodes, 2 leaves, all by a reflected closer: syntactic ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: solveAction 3, freshUnique 2, openExistsAction 1, substitute 1; 1 substitute steps right after a source case or table entry; 5 nodes below a fresh name's source, 2 of them below a freshUnique at its case
 -/
@@ -927,7 +927,7 @@ local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry :=
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 22 nodes, 10 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 22 nodes, 10 leaves, all by a reflected closer: syntactic ×8, cyclicOrder ×1, sortConflict ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: solveAction 3, chainStep 2, freshUnique 2, solvePremise 2, kdBeforeKu 1, openExistsAction 1, substitute 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -1114,7 +1114,7 @@ end RulesOnly
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 23 nodes, 5 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 23 nodes, 5 leaves, all by a reflected closer: syntactic ×4, openContra ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: freshUnique 6, solveAction 4, substitute 4, nodeEq 2, decomposeFormula 1, openExistsAction 1; 4 substitute steps right after a source case or table entry; 18 nodes below a fresh name's source, 2 of them below a freshUnique at its case
 -/
@@ -1133,7 +1133,7 @@ local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry :=
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 65 nodes, 29 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 65 nodes, 29 leaves, all by a reflected closer: syntactic ×26, openContra ×1, sortConflict ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: chainStep 8, solvePremise 7, substitute 7, freshUnique 6, solveAction 4, nodeEq 2, decomposeFormula 1, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -1253,7 +1253,7 @@ theorem got_origin : ModuloTheory.Holds registry gotOriginFormula := by
 
 set_option tamalean.certifyStats true in
 /--
-info: certify_all_traces: plan of 5 nodes, 2 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over every trace
+info: certify_all_traces: plan of 5 nodes, 2 leaves, all by a reflected closer: timeGuardClash ×2, 0 eager splits, 0 merges, checked over every trace
 ---
 info: certify_all_traces: census: solveAction 2, decomposeFormula 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -1276,7 +1276,7 @@ local instance : CertifiedSourceTable registry tableAll :=
 
 set_option tamalean.certifyStats true in
 /--
-info: certify_all_traces: plan of 5 nodes, 2 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over every trace
+info: certify_all_traces: plan of 5 nodes, 2 leaves, all by a reflected closer: timeGuardClash ×2, 0 eager splits, 0 merges, checked over every trace
 ---
 info: certify_all_traces: census: solveAction 2, decomposeFormula 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -1378,7 +1378,7 @@ namespace ChainNested
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 12 nodes, 3 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: freshUnique 3, solveAction 3, substitute 2, openExistsAction 1; 2 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 2 of them below a freshUnique at its case
 -/
