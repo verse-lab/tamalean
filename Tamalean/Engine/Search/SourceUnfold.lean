@@ -259,7 +259,7 @@ def unfoldMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : N
 case (`none`) or a closed leaf with the test that judged it closed; the branches closed at once,
 and those the search dropped with a plan. -/
 structure UnfoldAcc (Sig : GProtocolSignature) where
-  leaves : Array (Ctx Sig × Option SearchCloser) := #[]
+  leaves : Array (Ctx Sig × Option LeafTest) := #[]
   closed : Nat := 0
   dropped : Nat := 0
 
@@ -269,7 +269,7 @@ instance : Inhabited (LeafPlan Sig) := ⟨.leaf .lean⟩
 
 /-- Record a closed leaf, hinted `h` and judged closed by `c`: one the plan checker returns when
 it is hinted to Lean's context. -/
-def UnfoldAcc.close (acc : UnfoldAcc Sig) (h : LeafHint) (c : SearchCloser) (ctx : Ctx Sig) :
+def UnfoldAcc.close (acc : UnfoldAcc Sig) (h : LeafHint) (c : LeafTest) (ctx : Ctx Sig) :
     UnfoldAcc Sig :=
   if h == .lean then { acc with leaves := acc.leaves.push (ctx, some c) } else acc
 
@@ -314,7 +314,7 @@ order, that test (`none`: a case); the branches closed at once, and those the se
 with a plan. -/
 structure Unfolded (Sig : GProtocolSignature) where
   entry : SourceEntry Sig
-  reasons : List (Option SearchCloser)
+  reasons : List (Option LeafTest)
   closed : Nat
   dropped : Nat
 
@@ -465,7 +465,7 @@ structure EntryData where
   seeds : List Checker.ConstraintD := []
   plan : Checker.LeafPlanD
   leaves : List (List Checker.ConstraintD)
-  reasons : List (Option SearchCloser)
+  reasons : List (Option LeafTest)
   keep : List (List Bool)
   fresh : Option Checker.PatD
   text : String

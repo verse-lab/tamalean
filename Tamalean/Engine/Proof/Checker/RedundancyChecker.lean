@@ -136,10 +136,6 @@ structure CriteriaData (Sig : GProtocolSignature) where
   freshNames : Bool := false
   /-- The union symbols whose logged `KU` the checker splits into the elements'. -/
   unions : List Sig.FunSym := []
-  /-- The registry's theory has a lemma set for Lean's context (a `Leaf.LeafTheory` instance), so
-  the search's oracle sends the leaves only a closer of the theory closes there.  No checker
-  reads it: the tactics set it on the search's copy (`Search.leafHint`). -/
-  theoryLeaves : Bool := false
   /-- The search substitutes a definition of the context as soon as it has one
   (`Reduction.substitute`, `Search.substitutionMove?`), as Tamarin applies the substitution of
   its equation store, where it would otherwise restate observations along the equation.  It
@@ -166,11 +162,6 @@ structure CriteriaData (Sig : GProtocolSignature) where
 its leaves by the checker's own closer and never by a pattern. -/
 def CriteriaData.withoutPatterns (D : CriteriaData Sig) : CriteriaData Sig :=
   { D with patterns := [] }
-
-/-- The same data with `theoryLeaves` set: what the search runs with on a registry whose theory
-has a lemma set for Lean's context. -/
-def CriteriaData.withTheoryLeaves (D : CriteriaData Sig) : CriteriaData Sig :=
-  { D with theoryLeaves := true }
 
 /-- The same data without `eagerSubstitution`: the search that restates observations along an
 equation instead of substituting definitions, for measurements (`tamalean.certifySubstitution`). -/

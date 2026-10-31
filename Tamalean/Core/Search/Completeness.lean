@@ -278,10 +278,13 @@ failure has one (`synthPlanE_leaves`); and that with more fuel it gives the same
 ran out of fuel (`synthPlanE_more_fuel`): the same plan, or the same failure at leaves without a
 move.
 
-**Outside the statements.**  They stop at the obligations of the plan the checker accepts: that
-`omega` and `grind` close the leaves the plan hands to Lean's context, or their fallback closers
-accept them (`LeafHints`), is assumed of `certify`, not stated, and so are the tactic's rebuilding
-of the data as the terms the kernel checks and the resources the search and the kernel take.
+**Outside the statements.**  They stop at the obligations of the plan the checker accepts.  The
+oracle hints every leaf to the reflected closer of the test that closes it, which the checker
+evaluates, but a leaf only the irreducibility test beyond heads or the group conflict closes,
+which have no reflected closer and fire in no context of the scope: such a leaf is handed to
+Lean's context (`LeafHints`).  That `omega` and `grind` close the leaves the plan hands there is
+assumed of `certify`, not stated, and so are the tactic's rebuilding of the data as the terms the
+kernel checks and the resources the search and the kernel take.
 `certifyData` picks a trace by the Boolean the kernel evaluates (`SearchGoals.leafTrace`,
 `Wanted.accepts`), so nothing is assumed of that choice.
 
@@ -5084,8 +5087,9 @@ Proved from the search's statement (`synthPlanE_never_stuck`), and from what
 trace of a leaf that gives an attack (`certifyData_trace`).
 
 **Nothing is assumed of `grind` here**: the statement stops at the obligations.  That `omega` and
-`grind` close every leaf the plan hands to Lean's context (or their fallback closers accept it) is
-the tactic's (`closeWithLeafPlan`), outside the statement, and so is the rebuilding of the data as
+`grind` close every leaf the plan hands to Lean's context (a leaf only a test of a theory with a
+table of variants or a group closes) is the tactic's (`closeWithLeafPlan`), outside the
+statement, and so is the rebuilding of the data as
 the terms the kernel checks: the claim that `certify` proves the lemma, reports a kernel-checked
 attack, or runs out of fuel rests on them, and on the resources the search and the kernel take
 (`LIMITATIONS.md` §6.1). -/
