@@ -544,9 +544,13 @@ private def namedCloserE : NamedCloser → Expr
   | .pattern k => mkApp (mkConst ``NamedCloser.pattern) (natE k)
   | .irreducibleHead => mkConst ``NamedCloser.irreducibleHead
 
+/-- The positions a leaf hinted to a reflected closer names, as a literal list. -/
+private def positionsE (keep : List Nat) : Expr :=
+  listE (mkConst ``Nat) (keep.map natE)
+
 private def leafHintE : LeafHint → Expr
   | .lean => mkConst ``LeafHint.lean
-  | .closer c => mkApp (mkConst ``LeafHint.closer) (namedCloserE c)
+  | .closer c keep => mkApp2 (mkConst ``LeafHint.closer) (namedCloserE c) (positionsE keep)
 
 /-- A plan with explicit leaves the search returns, rebuilt as a literal term. -/
 partial def leafPlanE (sc : SymCtx) : Checker.LeafPlanD → MetaM Expr
@@ -1193,9 +1197,10 @@ leaf is proved first from the constraints the test that judged it closed needs
 its wider part only when those are not enough (`Search.leafKeepWide`).  The search judged every one of them closed.  One that `omega` and `grind`
 do not close **falls back** to its
 reflected closer, when it has one (`Search.LeafPlanData.fallbacks`: a leaf a closer modulo an
-equational theory judged closed) and the kernel's evaluator accepts the leaf by it
-(`kernelAccepts`): the plan hints the leaf to that closer instead (`Search.LeafPlanData.fallBack`),
-and the kernel evaluates it there again when it checks the plan.  Any other is an error, with its
+equational theory judged closed) and the kernel's evaluator accepts the constraints of the leaf
+the test needs by it (`kernelAccepts`, on the positions the fallback names): the plan hints the
+leaf to that closer on those positions instead (`Search.LeafPlanData.fallBack`), and the kernel
+evaluates it there again when it checks the plan.  Any other is an error, with its
 constraints realized (`gapError`).  Returns the plan as checked, its fallbacks taken.  `certify`,
 `certify_leaf`, `rclose` and the combinators close a leaf so.
 
@@ -1234,11 +1239,14 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
     with
     | (.closed, wide) => if wide then provedWide := provedWide + 1
     | (.failed realized _, _) =>
-        let some c := (data.fallbacks[lg.index]?).join
+        let some (c, keep) := (data.fallbacks[lg.index]?).join
           | throwError gapError tactic lg.index obs.size lg.reason realized
+        -- the closer on the constraints the test needs, as the plan checker evaluates it
         let (ok, _) ← kernelAccepts
           (mkAppN (mkConst ``NamedCloser.check)
-            #[sig, registry, A.E, A.D, ob.leaf, namedCloserE c])
+            #[sig, registry, A.E, A.D,
+              mkAppN (mkConst ``Ctx.atPositions) #[sig, ob.leaf, positionsE keep],
+              namedCloserE c])
         unless ok do throwError gapError tactic lg.index obs.size lg.reason realized (some c)
         failed := failed.push lg.index
   let data := if failed.isEmpty then data else data.fallBack failed.toList
