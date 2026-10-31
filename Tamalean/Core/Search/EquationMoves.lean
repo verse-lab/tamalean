@@ -441,7 +441,7 @@ theorem occursPair_of_unread {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {m :
   | func f as =>
       have ho := occursBelow_of_mem_metas hargwise _ hco hmR
       simp only [GTermPattern.occursBelow, Bool.and_eq_true] at ho
-      simp [occursPair, ho.1, ho.2]
+      simpa [occursPair, ho.1] using ho.2
 
 /-- **The heads of two patterns clash as `sortedClash` reads them**: one has a head at which the
 carrier normalizes argument-wise, and the other's normal form is never headed so (`headClash`),

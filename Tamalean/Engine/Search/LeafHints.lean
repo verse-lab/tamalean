@@ -68,9 +68,18 @@ namespace Tamalean.Core.Refutation
 
 /-- The name of the reflected closer, as the checker calls the test. -/
 def NamedCloser.name : NamedCloser → String
+  | .syntactic => "syntactic"
   | .clashEquation => "clashEquation"
   | .openContra => "openContra"
+  | .sortedClash => "sortedClash"
   | .atomDistinct => "atomDistinctClash"
+  | .timeGuard => "timeGuardClash"
+  | .order => "orderClash"
+  | .cyclic => "cyclicOrder"
+  | .slotEq => "slotEqClash"
+  | .adjacent => "adjacentClash"
+  | .occurs => "occursClash"
+  | .sortConflict => "sortConflict"
   | .freshTwice => "freshTwiceClash"
   | .pattern k => s!"forbidden pattern {k}"
   | .irreducibleHead => "irreducibleHead"

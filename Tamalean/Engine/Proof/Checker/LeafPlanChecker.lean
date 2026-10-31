@@ -12,16 +12,18 @@ leaf is closed:
 * `lean`: the leaf is an obligation.  The checker collects its context, and the soundness theorem
   (`checkLeafPlan_sound`, in the proof library) asks for a proof that no valuation realizes it on
   the trace.  The tactics prove each such obligation in Lean's context, with `omega` and `grind`
-  on the leaf's constraints as hypotheses (`Leaf.closeLeaf`, `LeafAutomation.lean`).
+  on the leaf's constraints as hypotheses (`Leaf.closeLeaf`, `LeafAutomation.lean`): a leaf of a
+  plan by hand that no test of the search closes, or one that only a test of a theory with a
+  table of variants or a group closes, which has no reflected closer yet.
 * `closer c keep`: the kernel evaluates the one reflected closer `c` the hint names
   (`NamedCloser.check`) on the leaf's constraints at the positions `keep` (`Ctx.atPositions`),
-  and nothing else; a leaf it does not close so rejects the plan.  Only the comparisons modulo
-  an equational theory, a step that takes one fresh name twice, the criteria's forbidden
-  patterns and the closer of irreducible applications by heads (`irreducibleHead`) are such
-  closers.  The search names the constraints the closer needs (`Search.leafKeep`), one to eight
-  on the examples' plans, of leaves of up to some two hundred: on a Diffie–Hellman leaf of 155
-  to 188 constraints `openContra` takes 28 to 34 ms on the whole leaf and 5 to 6 ms on the three
-  it needs.
+  and nothing else; a leaf it does not close so rejects the plan.  Every other test the search
+  closes a leaf by is such a closer.  The search names the constraints the closer needs
+  (`Search.leafKeep`), one to eight on the examples' plans, of leaves of up to some two hundred:
+  on a Diffie–Hellman leaf of 155 to 188 constraints `openContra` takes 28 to 34 ms on the whole
+  leaf and 5 to 6 ms on the three it needs, and on a leaf of MinimalPSK's nonce secrecy of 168
+  constraints the syntactic closer takes 5.0 s on the whole leaf and 2.6 ms on the three it
+  needs.
 
 The reductions are checked unpruned (`checkReductionFromG`): no closer runs on a case that is not
 a leaf.  `solveAction` and `solvePremise` take the cases of the data's graph sources first, where
@@ -39,8 +41,8 @@ parameters of a goal.
 
 A plan as the search finds it or as it is written by hand (`Plan`, whose reductions omit the cases
 the search judges closed at once) is given its explicit leaves and hints by untrusted code
-(`Search.leafPlanOf`); the closers that judgement uses (`checkCloserF`, `checkCloserT`,
-`checkCloserR`) are the search's, and the kernel does not run them.
+(`Search.leafPlanOf`): the kernel runs only the closer a leaf's hint names, on the constraints
+the hint names.
 
 The proofs about these definitions are in `LeafPlanCheckerSound.lean`.
 -/
@@ -53,19 +55,32 @@ open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
 
-/-- **The named reflected closer**, on `ctx` (`pattern k` the `k`-th forbidden pattern of the
-criteria, false when there is none), read through the context's expansion (`Ctx.expand`), next to
-which the nodes stand.  A forbidden pattern is given the context itself: it expands what it is
-given (`ForbiddenPattern`), and reads its nodes, which say what stands at each position of a rule
-and which the expansion has no more; so
-is the closer for a step that takes one fresh name twice (`freshTwiceClash`), which reads the
-nodes' `Fr` premises and the registry's evidence.  So the kernel's closer is, on every context,
-the test of the search that names it (`Search.SearchCloser.holds_named`). -/
+/-- **The named reflected closer**, on `ctx`: the search's test it is named for, as the search
+defines it (`Search.leafCloses`), read through the context's expansion (`Ctx.expand`), next to which
+the nodes stand.  The syntactic closer reads the expansion followed by the nodes
+(`Ctx.sourceView`), whose rules it compares, with the freshness flags of the registry's theory.
+A forbidden pattern (`pattern k`, the `k`-th of the criteria, false when there is none) is given
+the context itself: it expands what it is given (`ForbiddenPattern`), and reads its nodes, which
+say what stands at each position of a rule and which the expansion has no more; so is the closer
+for a step that takes one fresh name twice (`freshTwiceClash`), which reads the nodes' `Fr`
+premises and the registry's evidence.  So the kernel's closer is, on every context, the test of
+the search that it names (`Search.LeafTest.holds`). -/
 def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (D : CriteriaData Sig) (ctx : Ctx Sig) : NamedCloser → Bool
+  | .syntactic =>
+      checkCloserF registry.theory.freshSafe ctx.sourceView .contra
+        registry.theory.constructorStructural
   | .clashEquation => clashEquation registry ctx.expand
   | .openContra => openContra registry ctx.expand
+  | .sortedClash => sortedClash registry ctx.expand
   | .atomDistinct => atomDistinctClash registry ctx.expand
+  | .timeGuard => timeGuardClash registry ctx.expand
+  | .order => orderClash ctx.expand
+  | .cyclic => cyclicOrder ctx.expand
+  | .slotEq => slotEqClash ctx.expand
+  | .adjacent => adjacentClash ctx.expand
+  | .occurs => occursClash registry ctx.expand
+  | .sortConflict => sortConflict registry ctx.expand
   | .freshTwice => freshTwiceClash registry ctx
   | .pattern k =>
       match D.patterns[k]? with

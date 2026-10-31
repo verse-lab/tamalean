@@ -537,9 +537,18 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.normalize) #[sc.sig, ← patE sc p, ← patE sc q]
 
 private def namedCloserE : NamedCloser → Expr
+  | .syntactic => mkConst ``NamedCloser.syntactic
   | .clashEquation => mkConst ``NamedCloser.clashEquation
   | .openContra => mkConst ``NamedCloser.openContra
+  | .sortedClash => mkConst ``NamedCloser.sortedClash
   | .atomDistinct => mkConst ``NamedCloser.atomDistinct
+  | .timeGuard => mkConst ``NamedCloser.timeGuard
+  | .order => mkConst ``NamedCloser.order
+  | .cyclic => mkConst ``NamedCloser.cyclic
+  | .slotEq => mkConst ``NamedCloser.slotEq
+  | .adjacent => mkConst ``NamedCloser.adjacent
+  | .occurs => mkConst ``NamedCloser.occurs
+  | .sortConflict => mkConst ``NamedCloser.sortConflict
   | .freshTwice => mkConst ``NamedCloser.freshTwice
   | .pattern k => mkApp (mkConst ``NamedCloser.pattern) (natE k)
   | .irreducibleHead => mkConst ``NamedCloser.irreducibleHead
