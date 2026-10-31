@@ -1,0 +1,5 @@
+theory ErrRestrictionDiff
+begin
+rule R: [ In(x) ] --[ A(x) ]-> [ ]
+restriction once [left]: "All x #i #j. A(x) @ #i & A(x) @ #j ==> #i = #j"
+end

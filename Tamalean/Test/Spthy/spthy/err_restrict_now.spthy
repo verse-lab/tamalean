@@ -1,0 +1,5 @@
+theory ErrRestrictNow
+begin
+rule R: [ In(x) ] --[ _restrict(All #j. A(x) @ #j ==> #j < #NOW | #j = #NOW) ]-> [ ]
+rule S: [ In(x) ] --[ A(x) ]-> [ ]
+end

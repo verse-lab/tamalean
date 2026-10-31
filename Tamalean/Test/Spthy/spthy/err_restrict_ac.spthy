@@ -1,0 +1,4 @@
+theory ErrRestrictAC
+begin
+rule (modulo AC) R: [ In(x) ] --[ _restrict(x = 'a') ]-> [ ]
+end

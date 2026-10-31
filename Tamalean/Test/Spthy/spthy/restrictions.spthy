@@ -1,0 +1,46 @@
+theory Restricted
+begin
+
+builtins: hashing
+
+rule Setup:
+  [ Fr(~k) ] --> [ !Key(~k) ]
+
+rule Send:
+  [ !Key(k), Fr(~m) ] --[ Sent(~m) ]-> [ Out(<~m, h(<k, ~m>)>) ]
+
+rule Recv:
+  [ !Key(k), In(<m, t>) ] --[ Eq(t, h(<k, m>)), Accept(m) ]-> [ ]
+
+rule Gen:
+  [ Fr(~n) ] --[ Once('gen'), Gen(~n) ]-> [ Out(~n) ]
+
+rule Ping:
+  [ In(x) ] --[ Ping(x) ]-> [ ]
+
+rule Pong:
+  [ In(x) ] --[ Pong(x) ]-> [ ]
+
+restriction Equality: "All a b #j. Eq(a, b) @ #j ==> a = b"
+
+// Tamarin's retired spelling
+axiom OnlyOnce: "All x #p #q. Once(x) @ #p & Once(x) @ #q ==> #p = #q"
+
+restriction PongFirst: "All x #i. Ping(x) @ #i ==> Ex #j. Pong(x) @ #j & #j < #i"
+
+// true under `Equality` only
+lemma auth: "All m #i. Accept(m) @ #i ==> Ex #s. Sent(m) @ #s & #s < #i"
+
+// true under `OnlyOnce` only
+lemma one_gen: "All a b #i #j. Gen(a) @ #i & Gen(b) @ #j ==> #i = #j"
+
+// true under `PongFirst` only
+lemma pong_first: "All x #i. Ping(x) @ #i ==> Ex #j. Pong(x) @ #j"
+
+// an admitted trace: its `Eq` has equal arguments
+lemma accepted: exists-trace "Ex m #i. Accept(m) @ #i"
+
+// false: one step of `Gen` is admitted
+lemma no_gen: "All a #i. Gen(a) @ #i ==> F"
+
+end

@@ -1,0 +1,5 @@
+theory ErrUnguarded
+begin
+rule S: [ Fr(~n) ] --[ A(~n) ]-> [ Out(~n) ]
+restriction bad: "All x #i. not (A(x) @ #i)"
+end
