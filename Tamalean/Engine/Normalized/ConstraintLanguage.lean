@@ -41,11 +41,6 @@ inductive Constraint (Sig : GProtocolSignature) where
   | factInState (F : GFactPattern Sig) (slot : TimeMetaId)
   | premiseAt (F : GFactPattern Sig) (slot : TimeMetaId)
   | termCondition (c : GTermCondition Sig.toGTermSignature)
-  /-- The step at `slot` fires `rule`: how the expansion of a context reads a node
-  (`Node.record`, `Ctx.expand`).  A context records a step as a node, with its instance; no
-  reduction adds a `ruleAt` to a context, and the scope asks a seed to have none
-  (`Ctx.noRuleB`). -/
-  | ruleAt (rule : GLawfulProtocolRule Sig) (slot : TimeMetaId)
   /-- `F` is a conclusion of the step at `slot`: how the expansion reads a protocol rule's node
   (`Node.record`); a chain's step records an attacker step's next to its node (`stepRecord`),
   for the merges and the ordering of a deconstruction before a construction to read. -/
@@ -139,7 +134,6 @@ def termMetas : Constraint Sig → List TermMetaId
   | .factInState F _ => F.metas
   | .premiseAt F _ => F.metas
   | .termCondition c => c.metas
-  | .ruleAt _ _ => []
   | .conclusionAt F _ => F.metas
   | .node _ n => n.metas
   | .edge _ _ _ _ => []
@@ -151,7 +145,6 @@ def timeMetas : Constraint Sig → List TimeMetaId
   | .formula phi => phi.timeMetas
   | .frPremise _ s | .factInState _ s | .premiseAt _ s => [s]
   | .termCondition _ => []
-  | .ruleAt _ s => [s]
   | .conclusionAt _ s => [s]
   | .node s _ => [s]
   | .edge s _ t _ => [s, t]
@@ -165,15 +158,15 @@ abbrev Ctx (Sig : GProtocolSignature) := List (Constraint Sig)
 
 /-! ## The expansion of a node into loose constraints
 
-The readers of a context read a step by loose constraints: its rule (`ruleAt`), its side
-conditions, its actions (observations), each premise as a fact in the state there and as a
-premise of the step (`factInState` and `premiseAt`, or `frPremise` for `Fr`), and, for a protocol
-rule, its conclusions (`conclusionAt`).  A context records the step as a node; the side
-conditions and the actions stand next to it: every reduction that adds a node adds them too, as
-Tamarin keeps a node's action atoms.  `Node.record` is the rest, the record of a node's rule,
-premises and conclusions, and `Ctx.expand` replaces every node of a context by it.  So the
-expansion and the context differ in the steps: the context has a node, with its instance, where
-the expansion has its rule and its facts, without the instance.  A reader of loose constraints
+The readers of a context read a step by loose constraints: its side conditions, its actions
+(observations), each premise as a fact in the state there and as a premise of the step
+(`factInState` and `premiseAt`, or `frPremise` for `Fr`), and, for a protocol rule, its
+conclusions (`conclusionAt`).  A context records the step as a node; the side conditions and the
+actions stand next to it: every reduction that adds a node adds them too, as Tamarin keeps a
+node's action atoms.  `Node.record` is the rest, the record of a node's premises and conclusions,
+and `Ctx.expand` replaces every node of a context by it.  So the expansion and the context differ
+in the steps: the context has a node, with its rule and its instance, where the expansion has its
+facts.  A reader of a step's rule reads the node, in the context.  A reader of loose constraints
 that reads `ctx.expand` sees the steps that nodes record as it sees the others: a realized context
 realizes its expansion (`Ctx.expand_holds`, in `NodeSound.lean`), and the expansion of a context
 without nodes is the context. -/
@@ -193,13 +186,12 @@ steps of a chain). -/
 def recordedConclusions (n : Node Sig) : List (GFactPattern Sig) :=
   if n.rule.role = .attacker then [] else n.conclusions
 
-/-- **The loose record of a node** at `slot`: its rule, its premises (`recordPremise`) and its
-recorded conclusions (`recordedConclusions`), in that order.  Its side conditions and its actions
-are not in it: they stand next to the node, as sort conditions and observations
+/-- **The loose record of a node** at `slot`: its premises (`recordPremise`) and its recorded
+conclusions (`recordedConclusions`), in that order.  Its rule is the node's.  Its side conditions
+and its actions are not in it: they stand next to the node, as sort conditions and observations
 (`matchedRuleBody`). -/
 def record (n : Node Sig) (slot : TimeMetaId) : Ctx Sig :=
-  .ruleAt n.rule slot ::
-    (n.premises.flatMap (recordPremise slot) ++ n.recordedConclusions.map (.conclusionAt · slot))
+  n.premises.flatMap (recordPremise slot) ++ n.recordedConclusions.map (.conclusionAt · slot)
 
 end Node
 
@@ -233,12 +225,13 @@ itself: it has no node.  A reduction adds an edge or a chain only with a node (`
 def Ctx.expand (ctx : Ctx Sig) : Ctx Sig :=
   if ctx.any Constraint.isNode then ctx.flatMap Constraint.expandOne else ctx
 
-/-- **The context a source reads** where it looks for a step (the exposure source's cases,
-`ExposureCover.graphCases`, and the guard of a fresh name's entry, `honestFreshGuard`): its
-expansion, followed by its nodes.  A source reads loose records, a step's rule and its premises,
-so it reads the expansion.  The nodes stay so that the context it reads has every constraint of the
-context, and its ceilings: the cases it gives extend the context itself.  A context without
-nodes is given as it is. -/
+/-- **The context a reader of steps reads**: its expansion, followed by its nodes.  The sources
+that look for a step read it (the exposure source's cases, `ExposureCover.graphCases`, and the
+guard of a fresh name's entry, `honestFreshGuard`), and so does the search's syntactic closer
+(`checkCloserF`), which compares the rules of two steps at one time point.  A reader of loose
+records, a step's premises, reads the expansion, and a step's rule is its node's.  The nodes stay
+so that the context it reads has every constraint of the context, and its ceilings: the cases a
+source gives extend the context itself.  A context without nodes is given as it is. -/
 def Ctx.sourceView (ctx : Ctx Sig) : Ctx Sig :=
   if ctx.any Constraint.isNode then ctx.expand ++ ctx.filter Constraint.isNode else ctx
 
@@ -267,7 +260,6 @@ def Constraint.constructorOnly : Constraint Sig → Bool
   | .frPremise n _ => n.constructorOnly
   | .factInState F _ | .premiseAt F _ | .conclusionAt F _ => F.constructorOnly
   | .termCondition c => c.constructorOnly
-  | .ruleAt R _ => ruleConstructorOnly R
   | .node _ n => n.constructorOnly
   | .edge .. | .chain .. => true
   | .irreducible p | .irreducibleAC p => p.constructorOnly
@@ -297,7 +289,6 @@ def Constraint.wellFormed : Constraint Sig → Bool
   | .frPremise n _ => n.wellFormed
   | .factInState F _ | .premiseAt F _ | .conclusionAt F _ => F.wellFormed
   | .termCondition c => c.wellFormed
-  | .ruleAt _ _ => true
   | .node _ n => n.wellFormed
   | .edge .. | .chain .. => true
   | .irreducible p | .irreducibleAC p => p.wellFormed
@@ -325,7 +316,6 @@ def Constraint.passes (P : ShapeTest Sig) : Constraint Sig → Bool
   | .frPremise n _ => n.passes P
   | .factInState F _ | .premiseAt F _ | .conclusionAt F _ => F.passes P
   | .termCondition c => c.passes P
-  | .ruleAt R _ => R.rule.passes P
   | .node _ n => n.passes P
   | .edge .. | .chain .. => true
   | .irreducible p | .irreducibleAC p => p.passes P
@@ -348,9 +338,6 @@ theorem Constraint.passes_noDestructor (c : Constraint Sig) :
   | frPremise n _ | irreducible n | irreducibleAC n => exact GTermPattern.passes_noDestructor n
   | factInState F _ | premiseAt F _ | conclusionAt F _ => exact GFactPattern.passes_noDestructor F
   | termCondition c => exact GTermCondition.passes_noDestructor c
-  | ruleAt R _ =>
-      simp only [Constraint.passes, Constraint.constructorOnly, ruleConstructorOnly,
-        GProtocolRule.passes_noDestructor]
   | node _ n => exact Node.passes_noDestructor n
   | edge _ _ _ _ | chain _ _ _ _ => rfl
 
@@ -369,7 +356,6 @@ theorem Constraint.passes_wellFormed (c : Constraint Sig) :
   | frPremise n _ | irreducible n | irreducibleAC n => exact GTermPattern.passes_wellFormed n
   | factInState F _ | premiseAt F _ | conclusionAt F _ => exact GFactPattern.passes_wellFormed F
   | termCondition c => exact GTermCondition.passes_wellFormed c
-  | ruleAt R _ => exact GLawfulProtocolRule.passes_wellFormed R
   | node _ n => exact Node.passes_wellFormed n
   | edge _ _ _ _ | chain _ _ _ _ => rfl
 
@@ -386,7 +372,6 @@ theorem Constraint.passes_inf {P Q : ShapeTest Sig} (c : Constraint Sig) :
   | frPremise n _ | irreducible n | irreducibleAC n => exact GTermPattern.passes_inf n
   | factInState F _ | premiseAt F _ | conclusionAt F _ => exact GFactPattern.passes_inf F
   | termCondition c => exact GTermCondition.passes_inf c
-  | ruleAt R _ => exact GProtocolRule.passes_inf R.rule
   | node _ n => exact Node.passes_inf n
   | edge _ _ _ _ | chain _ _ _ _ => rfl
 

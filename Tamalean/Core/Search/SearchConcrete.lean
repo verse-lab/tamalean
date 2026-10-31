@@ -256,7 +256,7 @@ theorem constructorOnly_of_mem_constraintPatterns {c : Constraint Sig}
       simp only [Constraint.constructorOnly, Node.constructorOnly, Bool.and_eq_true,
         List.all_eq_true] at hc
       exact hc.2 p hp
-  | irreducible _ | irreducibleAC _ | ruleAt _ _ | edge _ _ _ _ | chain _ _ _ _ =>
+  | irreducible _ | irreducibleAC _ | edge _ _ _ _ | chain _ _ _ _ =>
       simp [constraintPatterns] at hp
 
 /-- **A pattern without destructors has no subterm to rewrite** over a structural carrier: it is
@@ -630,7 +630,7 @@ theorem dac_of_mem_actionOriginMoves {settled : Sig.GTermPattern → TimeMetaId 
     (h : r ∈ actionOriginMoves settled ctx kdF tab) : r.dataPasses (.concrete test) = true := by
   unfold actionOriginMoves at h
   dsimp only at h
-  have ho : ∀ A s r, originMove? settled (readCtx ctx) A s (.solveAction s A) kdF tab =
+  have ho : ∀ A s r, originMove? settled ctx A s (.solveAction s A) kdF tab =
       some r → r.dataPasses (.concrete test) = true := by
     intro A s r h
     unfold originMove? at h

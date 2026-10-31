@@ -56,7 +56,7 @@ def _root_.Tamalean.Core.Refutation.Checker.Constraint.cat : Constraint Sig → 
   | .node _ _ => .node
   | .edge _ _ _ _ => .edge
   | .chain _ _ _ _ => .chain
-  | .frPremise _ _ | .factInState _ _ | .premiseAt _ _ | .ruleAt _ _ | .conclusionAt _ _ => .loose
+  | .frPremise _ _ | .factInState _ _ | .premiseAt _ _ | .conclusionAt _ _ => .loose
   | .irreducible _ | .irreducibleAC _ => .normal
 
 theorem cat_formula (φ : NNFFormula Sig) :

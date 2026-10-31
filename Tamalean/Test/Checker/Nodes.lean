@@ -186,13 +186,11 @@ example : checkReduction registry nodes (.nodeEq ⟨0⟩ ⟨1⟩) =
     some [[Constraint.eqTerm (mv 0) (mv 2), Constraint.eqTerm (mv 1) (mv 3)] ++ nodes] := by
   decide +kernel
 
-/-- The loose record of the nodes: their rules and their premises.  Their actions would stand
-next to them. -/
+/-- The loose record of the nodes: their premises.  Their rules are the nodes', and their actions
+would stand next to them. -/
 example : Ctx.expand nodes =
-    [.ruleAt both ⟨0⟩,
-     .factInState (.In (mv 0)) ⟨0⟩, .premiseAt (.In (mv 0)) ⟨0⟩,
+    [.factInState (.In (mv 0)) ⟨0⟩, .premiseAt (.In (mv 0)) ⟨0⟩,
      .factInState (.In (mv 1)) ⟨0⟩, .premiseAt (.In (mv 1)) ⟨0⟩,
-     .ruleAt both ⟨1⟩,
      .factInState (.In (mv 2)) ⟨1⟩, .premiseAt (.In (mv 2)) ⟨1⟩,
      .factInState (.In (mv 3)) ⟨1⟩, .premiseAt (.In (mv 3)) ⟨1⟩,
      Constraint.eqIdx ⟨0⟩ ⟨1⟩] := by decide +kernel
@@ -205,12 +203,11 @@ end NodeBoth
 private def steps : Ctx S :=
   [.node ⟨0⟩ register, .node ⟨1⟩ send, .node ⟨3⟩ coerce1, Constraint.ltIdx ⟨0⟩ ⟨1⟩]
 
-/-- The record of the initiator's send: its rule, its premises, in the state and as premises of
-the step (the `Fr` as consumed), and its conclusions.  Its side condition and its actions are not
-in it. -/
+/-- The record of the initiator's send: its premises, in the state and as premises of the step
+(the `Fr` as consumed), and its conclusions.  Its rule is the node's, and its side condition and
+its actions are not in it. -/
 example : send.record ⟨1⟩ =
-    [.ruleAt i1Send ⟨1⟩,
-     .factInState (.ProtoFact .Setup_I [constP "A", mv 2, constP "B", mv 0]) ⟨1⟩,
+    [.factInState (.ProtoFact .Setup_I [constP "A", mv 2, constP "B", mv 0]) ⟨1⟩,
      .premiseAt (.ProtoFact .Setup_I [constP "A", mv 2, constP "B", mv 0]) ⟨1⟩,
      .factInState (.Fr (mv 1)) ⟨1⟩, .frPremise (mv 1) ⟨1⟩,
      .conclusionAt (.ProtoFact .St_I_1 [constP "A", mv 2, constP "B", mv 0, mv 1]) ⟨1⟩,

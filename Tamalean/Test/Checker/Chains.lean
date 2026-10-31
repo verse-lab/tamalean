@@ -176,13 +176,13 @@ example : checkReductionR registry D coerceCtx (.solvePremise ⟨0⟩ 0) =
       .chain ⟨1⟩ 0 ⟨0⟩ 0] ++ coerceCtx] := by
   decide +kernel
 
-/-- Through the expansion: the receiving step's rule, its premise `Out(?1)`, a goal, its
-conclusion, and the chain followed by the ordering of its two ends. -/
+/-- Through the expansion: the receiving step's premise `Out(?1)`, a goal, its conclusion, and the
+chain followed by the ordering of its two ends. -/
 example : (checkReductionR registry D coerceCtx (.solvePremise ⟨0⟩ 0)).map
     (·.map Ctx.expand) =
-    some [[.ruleAt (AttackerRules.irecv S) ⟨1⟩, .factInState (.Out (mv 1)) ⟨1⟩,
+    some [[.factInState (.Out (mv 1)) ⟨1⟩,
       .premiseAt (.Out (mv 1)) ⟨1⟩, .conclusionAt (.KD (mv 1)) ⟨1⟩, .chain ⟨1⟩ 0 ⟨0⟩ 0,
-      Constraint.ltIdx ⟨1⟩ ⟨0⟩, .ruleAt (AttackerRules.coerce S) ⟨0⟩,
+      Constraint.ltIdx ⟨1⟩ ⟨0⟩,
       .factInState (.KD (mv 0)) ⟨0⟩, .premiseAt (.KD (mv 0)) ⟨0⟩]] := by
   decide +kernel
 

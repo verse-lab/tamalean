@@ -505,12 +505,6 @@ theorem readCtx_eq_flatMap {X : Ctx Sig} {t : TimeMetaId} {n : Checker.Node Sig}
   have hany : X.any Constraint.isNode = true := List.any_eq_true.mpr ⟨_, h, rfl⟩
   simp only [readCtx, Ctx.expand, hany, ite_true]
 
-/-- **A node of the leaf has its rule recorded at its slot**, in the leaf's expansion. -/
-theorem ruleAt_mem_readCtx {X : Ctx Sig} {t : TimeMetaId} {n : Checker.Node Sig}
-    (h : Constraint.node t n ∈ X) : Constraint.ruleAt n.rule t ∈ readCtx X := by
-  rw [readCtx_eq_flatMap h]
-  exact List.mem_flatMap.mpr ⟨_, h, by simp [Constraint.expandOne, Node.record]⟩
-
 end Instances
 
 /-! ## The positions of the layout
@@ -575,21 +569,6 @@ theorem mem_layoutOrder {reps : List Nat} {E : List (Nat × Nat)} {r : Nat} (hr 
         · exact h2 x hx
   exact (key _ []).2 r (List.mem_append_right _ hr)
 
-/-- **A slot a leaf names is one its expansion names**: a node's record has the node's rule at its
-slot. -/
-theorem slot_mem_readCtx_of_mem {X : Ctx Sig} {t : TimeMetaId}
-    (ht : t ∈ X.flatMap Constraint.freeSlots) : t ∈ (readCtx X).flatMap Constraint.freeSlots := by
-  obtain ⟨c, hc, htc⟩ := List.mem_flatMap.mp ht
-  cases hn : c.isNode
-  · exact List.mem_flatMap.mpr ⟨c, Ctx.mem_expand_of_mem hc hn, htc⟩
-  · cases c with
-    | node s n =>
-        simp only [Constraint.freeSlots, Constraint.timeMetas, List.mem_singleton] at htc
-        subst htc
-        exact List.mem_flatMap.mpr ⟨_, ruleAt_mem_readCtx hc,
-          by simp [Constraint.freeSlots, Constraint.timeMetas]⟩
-    | _ => simp [Constraint.isNode] at hn
-
 /-- **A slot a constraint of a leaf's expansion names is one the leaf names**: the record of a
 node is at its slot, and the ordering of an edge or a chain is between its slots. -/
 theorem freeSlot_mem_of_mem_readCtx {X : Ctx Sig} {c : Constraint Sig} (hc : c ∈ readCtx X)
@@ -601,8 +580,8 @@ theorem freeSlot_mem_of_mem_readCtx {X : Ctx Sig} {c : Constraint Sig} (hc : c �
         cases c with
         | formula φ =>
             exfalso
-            simp only [Node.record, List.mem_cons, reduceCtorEq, List.mem_append,
-              List.mem_flatMap, List.mem_map, false_or] at hcn
+            simp only [Node.record, reduceCtorEq, List.mem_append,
+              List.mem_flatMap, List.mem_map] at hcn
             rcases hcn with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
             · cases F <;> simp [Node.recordPremise] at hF
             · cases hF
@@ -616,6 +595,25 @@ theorem freeSlot_mem_of_mem_readCtx {X : Ctx Sig} {c : Constraint Sig} (hc : c �
     rcases he with he | he <;> rcases ht with rfl | rfl <;>
       exact List.mem_flatMap.mpr ⟨_, he, by simp [Constraint.freeSlots, Constraint.timeMetas]⟩
 
+/-- **The classes of the orderings of a leaf's expansion are laid out**: their slots are the
+leaf's. -/
+theorem mem_classReps_of_classOrderings_readCtx {X : Ctx Sig} {x y : Nat}
+    (h : (x, y) ∈ classOrderings (readCtx X)) :
+    x ∈ classReps X (slotClasses (readCtx X)) ∧ y ∈ classReps X (slotClasses (readCtx X)) := by
+  unfold classOrderings at h
+  obtain ⟨c, hc, hcxy⟩ := List.mem_filterMap.mp h
+  split at hcxy
+  · rename_i s t
+    simp only [Option.some.injEq, Prod.mk.injEq] at hcxy
+    obtain ⟨rfl, rfl⟩ := hcxy
+    have hs : ∀ u ∈ [s, t], classRep (slotClasses (readCtx X)) u.val ∈
+        classReps X (slotClasses (readCtx X)) :=
+      fun u hu => List.mem_mergeSort.mpr (List.mem_eraseDups.mpr (List.mem_map.mpr
+        ⟨u, freeSlot_mem_of_mem_readCtx hc (by simpa [Constraint.freeSlots,
+          NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas] using hu), rfl⟩))
+    exact ⟨hs _ (by simp), hs _ (by simp)⟩
+  · cases hcxy
+
 /-- **The class of every slot of a leaf is laid out.** -/
 theorem rep_mem_laidOrder {X : Ctx Sig} {t : TimeMetaId}
     (ht : t ∈ X.flatMap Constraint.freeSlots) :
@@ -624,7 +622,7 @@ theorem rep_mem_laidOrder {X : Ctx Sig} {t : TimeMetaId}
   refine mem_layoutOrder ?_
   unfold classReps
   rw [List.mem_mergeSort, List.mem_eraseDups]
-  exact List.mem_map.mpr ⟨t, slot_mem_readCtx_of_mem ht, rfl⟩
+  exact List.mem_map.mpr ⟨t, ht, rfl⟩
 
 variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
 
@@ -902,10 +900,9 @@ theorem slotClasses_readCtx (ctx : Ctx Sig) : slotClasses (readCtx ctx) = slotCl
     cases c
     case node s n =>
       refine hfix (fun b d hd => ?_) cls
-      simp only [Constraint.expandOne, Node.record, List.mem_cons, List.mem_append, List.mem_map,
+      simp only [Constraint.expandOne, Node.record, List.mem_append, List.mem_map,
         List.mem_flatMap] at hd
-      rcases hd with rfl | ⟨F, -, hF⟩ | ⟨_, -, rfl⟩
-      · rfl
+      rcases hd with ⟨F, -, hF⟩ | ⟨_, -, rfl⟩
       · unfold Node.recordPremise at hF
         split at hF <;> simp only [List.mem_cons, List.not_mem_nil, or_false] at hF <;>
           rcases hF with rfl | rfl <;> rfl

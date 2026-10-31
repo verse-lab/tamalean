@@ -121,7 +121,6 @@ theorem Constraint.replaceP_holds (registry : GRuleRegistry Sig) (dt : GDetailed
         GFactPattern.evalT_replaceP registry.theory (h tv)]
   | termCondition c =>
       cases c <;> simp only [Constraint.replaceP, Constraint.holds, GTermCondition.evalT, ht]
-  | ruleAt r s => exact Iff.rfl
   | conclusionAt F s =>
       simp only [Constraint.replaceP, Constraint.holds,
         GFactPattern.evalT_replaceP registry.theory (h tv)]
@@ -265,7 +264,6 @@ theorem Constraint.mem_termMetas_replaceP {p q : Sig.GTermPattern}
   | factInState F s | premiseAt F s | conclusionAt F s =>
       exact GFactPattern.mem_metas_replaceP hq F hm
   | termCondition cond => cases cond <;> exact GTermPattern.mem_metas_replaceP hq _ hm
-  | ruleAt r s => exact hm
   | node s n =>
       simp only [Constraint.replaceP, Constraint.termMetas, Node.metas, List.mem_flatMap]
         at hm ⊢
@@ -286,7 +284,7 @@ theorem Constraint.timeMetas_replaceP (p q : Sig.GTermPattern) (c : Constraint S
   cases c with
   | formula φ => exact formula_timeMetas_replace p q φ
   | termCondition cond => cases cond <;> rfl
-  | frPremise _ _ | factInState _ _ | premiseAt _ _ | ruleAt _ _ | conclusionAt _ _
+  | frPremise _ _ | factInState _ _ | premiseAt _ _ | conclusionAt _ _
   | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ => rfl
 
 /-! ## The reduction -/

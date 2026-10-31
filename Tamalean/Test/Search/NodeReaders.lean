@@ -60,7 +60,7 @@ private def fed : Ctx S :=
 #guard lone == matchedRuleBody Use [] 0 ⟨0⟩
 #guard readCtx lone == use.record ⟨0⟩ ++ lone.tail
 #guard readCtx fed == fed.expand
-#guard (use.record ⟨0⟩).length == 3
+#guard (use.record ⟨0⟩).length == 2
 -- a context without a node is read as it is
 #guard readCtx (use.record ⟨0⟩) == use.record ⟨0⟩
 
@@ -100,9 +100,6 @@ private def chased (ctx : Ctx S) : List (GFactPattern S) :=
   | _ => false
 -- a `Start` feeds it: solved, with the nodes' instances
 #guard SolvedForm.solvedB registry {} [] fed {}
--- the nodes' loose records alone record the steps loosely, outside the scope of the check, which
--- asks every step to be a node, with the node's instance
-#guard !fed.expand.noRuleB
 
 /-! ## The construction -/
 
@@ -133,7 +130,7 @@ constraints: ?0 = ?2; isFresh(?1); isConst(?2)
 #guard_msgs in
 #eval IO.print (renderText (buildGraph fed))
 
--- a node is drawn as its loose record is
-#guard renderText (buildGraph lone) == renderText (buildGraph lone.expand)
+-- a node is drawn with its rule, and its loose record
+#guard ((renderText (buildGraph lone)).splitOn "■ #0  Use\n").length == 2
 
 end Tamalean.Test.Search.NodeReaders

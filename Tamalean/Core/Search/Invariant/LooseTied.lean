@@ -80,10 +80,6 @@ def Constraint.isLoose : Constraint Sig → Bool
 @[simp] theorem Constraint.isLoose_termCondition (c : GTermCondition Sig.toGTermSignature) :
     (Constraint.termCondition c : Constraint Sig).isLoose = false := rfl
 
-
-@[simp] theorem Constraint.isLoose_ruleAt (R : GLawfulProtocolRule Sig) (s : TimeMetaId) :
-    (Constraint.ruleAt R s).isLoose = false := rfl
-
 @[simp] theorem Constraint.isLoose_node (s : TimeMetaId) (n : Node Sig) :
     (Constraint.node s n).isLoose = false := rfl
 
@@ -320,8 +316,8 @@ theorem LooseTiedIn.append_self {X ctx : Ctx Sig} (hX : LooseTiedIn (X ++ ctx) X
 /-- A premise in a node's record is one of the node's, at the node's slot. -/
 theorem premiseAt_of_mem_record {n : Node Sig} {s s' : TimeMetaId} {F : GFactPattern Sig}
     (h : Constraint.premiseAt F s' ∈ n.record s) : s' = s ∧ F ∈ n.premises := by
-  simp only [Node.record, List.mem_cons, reduceCtorEq, List.mem_append, List.mem_flatMap,
-    List.mem_map, false_or] at h
+  simp only [Node.record, reduceCtorEq, List.mem_append, List.mem_flatMap,
+    List.mem_map] at h
   rcases h with ⟨G, hG, hm⟩ | ⟨G, -, hm⟩
   · unfold Node.recordPremise at hm
     split at hm
@@ -335,8 +331,8 @@ theorem premiseAt_of_mem_record {n : Node Sig} {s s' : TimeMetaId} {F : GFactPat
 /-- A fresh name a node's record consumes is a premise `Fr` of the node, at the node's slot. -/
 theorem frPremise_of_mem_record {n : Node Sig} {s s' : TimeMetaId} {t : Sig.GTermPattern}
     (h : Constraint.frPremise t s' ∈ n.record s) : s' = s ∧ GFactPattern.Fr t ∈ n.premises := by
-  simp only [Node.record, List.mem_cons, reduceCtorEq, List.mem_append, List.mem_flatMap,
-    List.mem_map, false_or] at h
+  simp only [Node.record, reduceCtorEq, List.mem_append, List.mem_flatMap,
+    List.mem_map] at h
   rcases h with ⟨G, hG, hm⟩ | ⟨G, -, hm⟩
   · unfold Node.recordPremise at hm
     split at hm
@@ -371,8 +367,8 @@ theorem LooseTied.frPremise_expand {ctx : Ctx Sig} (h : LooseTied ctx)
 /-- A fact in the state in a node's record is a premise of the node, at the node's slot. -/
 theorem factInState_of_mem_record {n : Node Sig} {s s' : TimeMetaId} {F : GFactPattern Sig}
     (h : Constraint.factInState F s' ∈ n.record s) : s' = s ∧ F ∈ n.premises := by
-  simp only [Node.record, List.mem_cons, reduceCtorEq, List.mem_append, List.mem_flatMap,
-    List.mem_map, false_or] at h
+  simp only [Node.record, reduceCtorEq, List.mem_append, List.mem_flatMap,
+    List.mem_map] at h
   rcases h with ⟨G, hG, hm⟩ | ⟨G, -, hm⟩
   · unfold Node.recordPremise at hm
     split at hm
@@ -389,8 +385,8 @@ theorem factInState_of_mem_record {n : Node Sig} {s s' : TimeMetaId} {F : GFactP
 /-- A conclusion in a node's record is one of the node's, at the node's slot. -/
 theorem conclusionAt_of_mem_record {n : Node Sig} {s s' : TimeMetaId} {F : GFactPattern Sig}
     (h : Constraint.conclusionAt F s' ∈ n.record s) : s' = s ∧ F ∈ n.conclusions := by
-  simp only [Node.record, List.mem_cons, reduceCtorEq, List.mem_append, List.mem_flatMap,
-    List.mem_map, false_or] at h
+  simp only [Node.record, List.mem_append, List.mem_flatMap,
+    List.mem_map] at h
   rcases h with ⟨G, -, hm⟩ | ⟨G, hG, hm⟩
   · unfold Node.recordPremise at hm
     split at hm <;> simp at hm

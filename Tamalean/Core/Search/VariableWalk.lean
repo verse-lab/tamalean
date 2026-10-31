@@ -63,7 +63,7 @@ abbrev Ord (X : Ctx Sig) (a b : Nat) : Prop := (a, b) ∈ classOrderings (readCt
 
 /-- The position of a class in the layout of the leaf's classes. -/
 def pos (X : Ctx Sig) (a : Nat) : Nat :=
-  (layoutOrder (classReps (readCtx X) (slotClasses (readCtx X))) (classEdges (readCtx X))).idxOf a
+  (layoutOrder (classReps X (slotClasses (readCtx X))) (classEdges (readCtx X))).idxOf a
 
 /-! ## Orderings -/
 
@@ -74,7 +74,8 @@ variable {X : Ctx Sig}
 /-- **The layout follows the leaf's orderings**, where they have no cycle. -/
 theorem pos_lt (hc : cyclicOrder (readCtx X) = false) {a b : Nat} (h : Ord X a b) :
     pos X a < pos X b :=
-  layoutOrder_follows hc (List.mem_eraseDups.mpr h)
+  layoutOrder_follows hc (fun _ _ h => mem_classReps_of_classOrderings_readCtx h)
+    (List.mem_eraseDups.mpr h)
 
 theorem pos_lt_of_trans (hc : cyclicOrder (readCtx X) = false) {a b : Nat}
     (h : Relation.TransGen (Ord X) a b) : pos X a < pos X b := by
@@ -115,8 +116,8 @@ theorem edge_mem_of_mem_readCtx {s t : TimeMetaId} {k l : Nat}
     (h : Constraint.edge s k t l ∈ readCtx X) : Constraint.edge s k t l ∈ X := by
   rcases Ctx.mem_expand h with h | ⟨_, n, -, h⟩ | ⟨_, _, _, _, -, h⟩
   · exact h
-  · simp only [Checker.Node.record, List.mem_cons, reduceCtorEq, List.mem_append, List.mem_flatMap,
-      List.mem_map, false_or] at h
+  · simp only [Checker.Node.record, reduceCtorEq, List.mem_append, List.mem_flatMap,
+      List.mem_map] at h
     rcases h with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
     · cases F <;> simp [Checker.Node.recordPremise] at hF
     · cases hF
@@ -127,8 +128,8 @@ theorem chain_mem_of_mem_readCtx {s t : TimeMetaId} {k l : Nat}
     (h : Constraint.chain s k t l ∈ readCtx X) : Constraint.chain s k t l ∈ X := by
   rcases Ctx.mem_expand h with h | ⟨_, n, -, h⟩ | ⟨_, _, _, _, -, h⟩
   · exact h
-  · simp only [Checker.Node.record, List.mem_cons, reduceCtorEq, List.mem_append, List.mem_flatMap,
-      List.mem_map, false_or] at h
+  · simp only [Checker.Node.record, reduceCtorEq, List.mem_append, List.mem_flatMap,
+      List.mem_map] at h
     rcases h with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
     · cases F <;> simp [Checker.Node.recordPremise] at hF
     · cases hF
@@ -224,7 +225,7 @@ structure Leaf (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (X : Ctx Si
     (({} : Certificate Sig).withNodes X) = []
   splits : eagerSplitMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = []
   merges : mergeMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = []
-  orderings : kdBeforeKuMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = []
+  orderings : kdBeforeKuMoves registry D X (Resolved.of registry (readCtx X)) = []
   provenance : provenanceMoves registry D X = []
   acyclic : cyclicOrder (readCtx X) = false
 
@@ -366,7 +367,7 @@ end Leaf
 record where they come from read them (`provenanceMoves`). -/
 def goalVars (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (X : Ctx Sig) :
     List TermMetaId :=
-  (SolvedForm.orderGoals registry D (view registry X) (readCtx X)
+  (SolvedForm.orderGoals registry D (view registry X) X
     (Resolved.of registry (readCtx X))).filterMap fun g => match g with
     | .kdOfVariable t _ =>
         match (view registry X).res t with
@@ -1401,7 +1402,7 @@ theorem chain_settled {s t : TimeMetaId} {k l : Nat} (hc : Constraint.chain s k 
 omit L in
 /-- The layout's position of a class is at most the number of classes it lays out. -/
 theorem pos_le (a : Nat) :
-    pos X a ≤ (layoutOrder (classReps (readCtx X) (slotClasses (readCtx X)))
+    pos X a ≤ (layoutOrder (classReps X (slotClasses (readCtx X)))
       (classEdges (readCtx X))).length :=
   List.idxOf_le_length
 
@@ -1413,7 +1414,7 @@ an edge or a chain from it (`Invariant.followed`): into the `KD` of the variable
 later step, or a chain that waits at it. -/
 theorem forward : ∀ (n : Nat) {u : TimeMetaId} {N : Checker.Node Sig} {l : Nat}
     {w : Sig.GTermPattern} {m : TermMetaId},
-    (layoutOrder (classReps (readCtx X) (slotClasses (readCtx X)))
+    (layoutOrder (classReps X (slotClasses (readCtx X)))
       (classEdges (readCtx X))).length - pos X (rep X u) ≤ n →
     Constraint.node u N ∈ X → N.premise? l = some (.KD w) →
     (view registry X).res w = .metaVar m → m ∈ goalVars registry D X →
@@ -1546,7 +1547,7 @@ theorem forward : ∀ (n : Nat) {u : TimeMetaId} {N : Checker.Node Sig} {l : Nat
 /-- **A `KD` of a message variable is no failure of a leaf where the moves that record its way are
 done**: from each of the check's goals of it, the walk closes a cycle. -/
 theorem false_of_orderFailure {t : Sig.GTermPattern} {s : TimeMetaId}
-    (hf : orderFailure registry D (view registry X) (readCtx X)
+    (hf : orderFailure registry D (view registry X) X
       (Resolved.of registry (readCtx X)) = some (.normalForm (.kdOfVariable t s))) : False := by
   have hloose := looseOfStep_of_looseTied (cert := {}) L.structural L.shape L.equations
     L.inv.looseTied
@@ -1640,7 +1641,7 @@ theorem passes_of_kdOfVariable {registry : GRuleRegistry Sig} {D : CriteriaData 
     pairingFailure registry D (readCtx X) (Resolved.of registry (readCtx X)) = none ∧
     mergeFailure registry D (view registry X) (readCtx X) (Resolved.of registry (readCtx X)) =
       none ∧
-    orderFailure registry D (view registry X) (readCtx X) (Resolved.of registry (readCtx X)) =
+    orderFailure registry D (view registry X) X (Resolved.of registry (readCtx X)) =
       some (.normalForm (.kdOfVariable t s)) := by
   unfold firstFailure at h
   dsimp only at h
@@ -1704,7 +1705,7 @@ theorem cyclicOrder_of_kdOfVariable {registry : GRuleRegistry Sig} {D : Criteria
     cases h : D.kdBeforeKu
     · simp [h] at hord
     · rfl
-  have horder : kdBeforeKuMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = [] := by
+  have horder : kdBeforeKuMoves registry D X (Resolved.of registry (readCtx X)) = [] := by
     rw [orderFailure_eq] at hord
     simp only [hen, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hord
     obtain ⟨g, hg, heq'⟩ := Option.map_eq_some_iff.mp hord

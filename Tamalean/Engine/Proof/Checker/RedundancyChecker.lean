@@ -592,14 +592,14 @@ def checkReductionG (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   (checkReductionFromG registry D (Supply.ofCtx ctx) ctx r).map caseCtxs
 
 /-- `checkReductionFromR` with the cases the syntactic closer closes removed, on their
-expansions, as `checkReductionPrunedFrom` removes them and the search prunes them
+expansions and nodes (`Ctx.sourceView`), as `checkReductionPrunedFrom` removes them and the search prunes them
 (`Search.prunedCasesR`).  The kernel does not run it. -/
 def checkReductionPrunedFromR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Supply × Ctx Sig)) :=
   (checkReductionFromR registry D next ctx r).map
     (·.filter (fun br =>
-      !checkCloserF registry.theory.freshSafe br.2.expand .contra
+      !checkCloserF registry.theory.freshSafe br.2.sourceView .contra
         registry.theory.constructorStructural))
 
 /-- `checkReductionR` with the cases the syntactic closer closes removed, for a context by
@@ -608,7 +608,7 @@ def checkReductionPrunedR (registry : GRuleRegistry Sig) [RegistryEvidence regis
     (D : CriteriaData Sig) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Ctx Sig)) :=
   (checkReductionR registry D ctx r).map
     (·.filter (fun br =>
-      !checkCloserF registry.theory.freshSafe br.expand .contra
+      !checkCloserF registry.theory.freshSafe br.sourceView .contra
         registry.theory.constructorStructural))
 
 /-- The leaf closer over the traces the criteria keep, with their data `D`: `checkCloserT`, or
@@ -619,11 +619,11 @@ deconstruction of a message without fresh names, say) contributes a decidable ch
 (`ForbiddenPattern.check`), a disjunct next to `checkCloserT`, with its proof that no
 non-redundant trace realizes a context it accepts (`ForbiddenPattern.sound`).  The search judges
 leaves closed by it; the kernel runs a pattern only as the reflected closer a leaf's hint names
-(`NamedCloser.pattern`).  The leaf closer reads the context's expansion; a pattern is given the
-context itself, whose expansion or whose nodes it reads. -/
+(`NamedCloser.pattern`).  The leaf closer and a pattern are given the context itself, whose
+expansion or whose nodes they read. -/
 def checkCloserR (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (ctx : Ctx Sig) : Bool :=
-  checkCloserT registry ctx.expand .contra || D.patterns.any fun p => p ctx
+  checkCloserT registry ctx .contra || D.patterns.any fun p => p ctx
 
 mutual
 /-- A plan judgement over non-redundant traces: `checkPlanFrom`, with

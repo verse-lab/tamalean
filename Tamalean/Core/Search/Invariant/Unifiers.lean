@@ -170,8 +170,8 @@ theorem mem_of_mem_expand_atom {ctx : Ctx Sig} {a : FormulaAtom Sig} (ha : ∀ i
     Constraint.formula (.atom true a) ∈ ctx := by
   rcases Ctx.mem_expand h with h | ⟨s, n, -, h⟩ | ⟨s, k, t, l, -, he⟩
   · exact h
-  · simp only [Node.record, List.mem_cons, reduceCtorEq, List.mem_append, List.mem_flatMap,
-      List.mem_map, false_or] at h
+  · simp only [Node.record, reduceCtorEq, List.mem_append, List.mem_flatMap,
+      List.mem_map] at h
     rcases h with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
     · cases F <;> simp [Node.recordPremise] at hF
     · cases hF

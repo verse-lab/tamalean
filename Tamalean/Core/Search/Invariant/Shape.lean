@@ -467,9 +467,8 @@ theorem passes_eqTerms {eqs : List (Sig.GTermPattern × Sig.GTermPattern)}
 theorem Node.record_passes {n : Node Sig} (hn : n.passes P = true) (s : TimeMetaId) :
     Passes P (n.record s) := by
   intro c hc
-  simp only [Node.record, List.mem_cons, List.mem_append, List.mem_flatMap, List.mem_map] at hc
-  rcases hc with rfl | ⟨F, hF, hc⟩ | ⟨F, hF, rfl⟩
-  · exact (Node.passes_iff.mp hn).1
+  simp only [Node.record, List.mem_append, List.mem_flatMap, List.mem_map] at hc
+  rcases hc with ⟨F, hF, hc⟩ | ⟨F, hF, rfl⟩
   · have hFc := Node.premise_passes hn hF
     cases F <;> simp only [Node.recordPremise, List.mem_cons, List.not_mem_nil, or_false] at hc <;>
       rcases hc with rfl | rfl <;> exact hFc
@@ -506,7 +505,6 @@ theorem Constraint.passes_substitute (T : GTheory Sig) {x : TermMetaId} {t : Sig
   | frPremise n s => exact GTermPattern.passes_subst hθ n hc
   | factInState F s | premiseAt F s | conclusionAt F s => exact GFactPattern.passes_subst hθ F hc
   | termCondition c => exact GTermCondition.passes_subst hθ c hc
-  | ruleAt r s => exact hc
   | node s n => exact Node.passes_subst hc hθ
   | edge => exact hc
   | chain => exact hc
@@ -540,7 +538,6 @@ theorem Constraint.passes_replaceP {p q : Sig.GTermPattern}
   | frPremise n s => exact GTermPattern.passes_replaceP h n hc
   | factInState F s | premiseAt F s | conclusionAt F s => exact GFactPattern.passes_replaceP h F hc
   | termCondition c => cases c <;> exact GTermPattern.passes_replaceP h _ hc
-  | ruleAt r s => exact hc
   | node s n => exact Node.passes_replaceP hc h
   | edge => exact hc
   | chain => exact hc
@@ -573,7 +570,6 @@ theorem Constraint.passes_rename {σ : TermMetaId → Sig.GTermPattern} (hσ : S
   | frPremise n s => exact GTermPattern.passes_subst hσ n hc
   | factInState F s | premiseAt F s | conclusionAt F s => exact GFactPattern.passes_subst hσ F hc
   | termCondition c => exact GTermCondition.passes_subst hσ c hc
-  | ruleAt r s => exact hc
   | node s n =>
       exact Node.passes_ofSubst (Node.passes_iff.mp hc).1 fun m =>
         GTermPattern.passes_subst hσ _ (Node.σ_passes hc m)
@@ -1579,7 +1575,7 @@ theorem constraintArgs_passes_concrete {c : Constraint Sig}
   | irreducible q | irreducibleAC q =>
       simp only [SolvedForm.constraintArgs, List.mem_singleton] at hp
       subst hp; exact h
-  | ruleAt _ _ | edge _ _ _ _ | chain _ _ _ _ => simp [SolvedForm.constraintArgs] at hp
+  | edge _ _ _ _ | chain _ _ _ _ => simp [SolvedForm.constraintArgs] at hp
 
 /-- **No public name of a context that passes the scope's tests has a prime**: it passes the
 scope's check of names (`Ctx.unprimedNamesB`). -/

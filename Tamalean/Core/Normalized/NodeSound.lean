@@ -259,9 +259,8 @@ theorem Node.conclusion_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrac
     hrule, hT]
   exact ⟨C, hC, rfl⟩
 
-/-- **A node's loose record holds** on a valid trace: the rule of the step, its premises (in the
-state before it, and as premises of it) and its recorded conclusions are those the node
-names. -/
+/-- **A node's loose record holds** on a valid trace: the premises of the step (in the state before
+it, and as premises of it) and its recorded conclusions are those the node names. -/
 theorem Node.record_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv π) :
@@ -285,10 +284,9 @@ theorem Node.record_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Si
     · simp at hC
     · exact hC
   intro c hc
-  simp only [Node.record, Node.premises, List.flatMap_map, List.mem_cons, List.mem_append,
+  simp only [Node.record, Node.premises, List.flatMap_map, List.mem_append,
     List.mem_map, List.mem_flatMap] at hc
-  rcases hc with rfl | ⟨P, hP, hc⟩ | ⟨C', hC', rfl⟩
-  · exact ⟨h, hrule⟩
+  rcases hc with ⟨P, hP, hc⟩ | ⟨C', hC', rfl⟩
   · -- a premise: in the state before the step, and a premise of it
     have hmem := hprem P hP
     have hstate : Constraint.holds registry dt tv iv π (.factInState (P.subst n.σ) slot) :=
@@ -372,7 +370,7 @@ theorem Ctx.expand_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
       rcases hc with rfl | rfl
       · exact henv _ hd
       · exact chain_lt (henv _ hd)
-  | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
+  | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
   | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
       rw [List.mem_singleton.mp hc]
       exact henv _ hd

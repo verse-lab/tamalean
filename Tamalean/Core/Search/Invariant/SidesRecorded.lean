@@ -231,8 +231,8 @@ theorem termCondition_mem_caseAt (registry : GRuleRegistry Sig) [RegistryEvidenc
           simpa [Constraint.foundIn] using hfound.2
         rcases Ctx.mem_expand hx with h | ⟨s, n, -, h⟩ | ⟨s, k, t, l, -, h⟩
         · exact h
-        · simp only [Node.record, List.mem_cons, reduceCtorEq, List.mem_append, List.mem_flatMap,
-            List.mem_map, false_or] at h
+        · simp only [Node.record, reduceCtorEq, List.mem_append, List.mem_flatMap,
+            List.mem_map] at h
           rcases h with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
           · cases F <;> simp [Node.recordPremise] at hF
           · cases hF

@@ -293,12 +293,6 @@ theorem Constraint.holds_of_holdsB {registry : GRuleRegistry Sig} {w : List (Ste
       rw [hst]
       exact List.contains_iff_mem.mp ht
   | termCondition c => exact (condB_iff _ _ c).mp h
-  | ruleAt rule s =>
-      simp only [Constraint.holdsB] at h
-      obtain ⟨r, ρ, hk, hst, ht⟩ := stepB_spec h
-      refine ⟨hk, ?_⟩
-      rw [hst]
-      exact of_decide_eq_true ht
   | conclusionAt F s =>
       simp only [Constraint.holdsB] at h
       obtain ⟨r, ρ, hk, hst, ht⟩ := stepB_spec h

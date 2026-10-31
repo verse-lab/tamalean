@@ -162,7 +162,6 @@ def Constraint.holdsB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
   | .premiseAt F s => stepB registry w (iv s) fun r ρ =>
       (premisesOf registry.theory r ρ).contains (F.evalT registry.theory tv)
   | .termCondition c => condB registry.theory tv c
-  | .ruleAt rule s => stepB registry w (iv s) fun r _ => decide (r = rule)
   | .conclusionAt F s => stepB registry w (iv s) fun r ρ =>
       (conclusionsOf registry.theory r ρ).contains (F.evalT registry.theory tv)
   | .node s n => stepB registry w (iv s) fun r ρ =>

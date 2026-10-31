@@ -114,8 +114,7 @@ example :
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
     (caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩)).map Ctx.expand =
-      [[.ruleAt (AttackerRules.isend Sig) ⟨0⟩,
-        .factInState (.KU t) ⟨0⟩, .premiseAt (.KU t) ⟨0⟩,
+      [[.factInState (.KU t) ⟨0⟩, .premiseAt (.KU t) ⟨0⟩,
         .observed (.K t) ⟨0⟩, .observed (.KU t) ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩,
         .observed A ⟨0⟩]] := by
   rfl
@@ -126,9 +125,8 @@ example :
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.genFresh Sig] }
     (caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩)).map Ctx.expand =
-      [[.ruleAt (AttackerRules.genFresh Sig) ⟨0⟩,
-        .factInState (.Fr t) ⟨0⟩, .frPremise t ⟨0⟩, .observed (.KU t) ⟨0⟩,
-        .ruleAt (AttackerRules.fr Sig) ⟨1⟩, .termCondition (.isFresh t),
+      [[.factInState (.Fr t) ⟨0⟩, .frPremise t ⟨0⟩, .observed (.KU t) ⟨0⟩,
+        .termCondition (.isFresh t),
         .observed (.Fresh t) ⟨1⟩, .edge ⟨1⟩ 0 ⟨0⟩ 0, .ltIdx ⟨1⟩ ⟨0⟩,
         .observed A ⟨0⟩]] := by
   rfl
@@ -159,7 +157,7 @@ example (t : Sig.GTerm) :
 
 example :
     checkCloser
-      (Ctx.expand [.node ⟨0⟩ ⟨AttackerRules.pub Sig, [.metaVar ⟨0⟩]⟩,
+      (Ctx.sourceView [.node ⟨0⟩ ⟨AttackerRules.pub Sig, [.metaVar ⟨0⟩]⟩,
         .node ⟨0⟩ ⟨AttackerRules.genFresh Sig, [.metaVar ⟨1⟩]⟩])
       .contra = true := by
   rfl
@@ -174,7 +172,7 @@ example (f : Sig.FunSym) :
 
 example :
     checkCloser
-      (Ctx.expand [.formula (.atom true (.tEq ⟨0⟩ ⟨1⟩)),
+      (Ctx.sourceView [.formula (.atom true (.tEq ⟨0⟩ ⟨1⟩)),
         .node ⟨0⟩ ⟨AttackerRules.pub Sig, [.metaVar ⟨0⟩]⟩,
         .node ⟨1⟩ ⟨AttackerRules.genFresh Sig, [.metaVar ⟨1⟩]⟩])
       .contra = true := by
@@ -183,7 +181,7 @@ example :
 /-! **Tripwires.**  At every registry whose theory is `freshSafe` — every registry
 built with the default free theory, as here at generic rules — the freshness gate reduces
 away by iota, so branch pruning is *definitionally* what it was before the gate existed, on the
-branch's expansion, and stored plans cannot move.  The plan checker's closer adds the six registry-aware
+branch's expansion and nodes, and stored plans cannot move.  The plan checker's closer adds the six registry-aware
 disjuncts of `checkCloserT`, the ones on time points and the one on irreducible applications.
 If any of these stops being `rfl`, stop. -/
 
@@ -191,14 +189,15 @@ example (rs : List (GLawfulProtocolRule Sig))
     (ctx : Ctx Sig) (r : Reduction Sig) :
     checkReductionPruned ({ rules := rs } : GRuleRegistry Sig) ctx r
       = (checkReduction { rules := rs } ctx r).map
-          (·.filter (fun br => !checkCloser br.expand .contra)) := rfl
+          (·.filter (fun br => !checkCloser br.sourceView .contra)) := rfl
 
 example (rs : List (GLawfulProtocolRule Sig)) (ctx : Ctx Sig) :
+    let ex := ctx.expand
     checkCloserT ({ rules := rs } : GRuleRegistry Sig) ctx .contra
-      = (checkCloser ctx .contra || clashEquation { rules := rs } ctx
-          || openContra { rules := rs } ctx || sortedClash { rules := rs } ctx
-          || atomDistinctClash { rules := rs } ctx || timeGuardClash { rules := rs } ctx
-          || orderClash ctx || cyclicOrder ctx || slotEqClash ctx || adjacentClash ctx
-          || occursClash { rules := rs } ctx || irreducibleClash { rules := rs } ctx) := rfl
+      = (checkCloser ctx.sourceView .contra || clashEquation { rules := rs } ex
+          || openContra { rules := rs } ex || sortedClash { rules := rs } ex
+          || atomDistinctClash { rules := rs } ex || timeGuardClash { rules := rs } ex
+          || orderClash ex || cyclicOrder ex || slotEqClash ex || adjacentClash ex
+          || occursClash { rules := rs } ex || irreducibleClash { rules := rs } ex) := rfl
 
 end Tamalean.Test.Checker.RefutationChecker

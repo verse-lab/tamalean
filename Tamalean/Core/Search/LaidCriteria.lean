@@ -513,9 +513,9 @@ theorem kd_premise_mem_readCtx {d : TimeMetaId} {n : Checker.Node Sig}
     exact List.mem_map.mpr ⟨P, List.mem_of_getElem? hP, hPe⟩
   rw [readCtx_eq_flatMap hn]
   constructor <;> refine List.mem_flatMap.mpr ⟨_, hn, ?_⟩ <;>
-    simp only [Constraint.expandOne, Node.record, List.mem_cons, List.mem_append,
+    simp only [Constraint.expandOne, Node.record, List.mem_append,
       List.mem_flatMap, List.mem_map] <;>
-    exact .inr (.inl ⟨_, hmem, by simp [Node.recordPremise]⟩)
+    exact .inl ⟨_, hmem, by simp [Node.recordPremise]⟩
 
 /-- **A value without fresh names is of a pattern without fresh names**, at values of its
 variables without fresh names. -/
@@ -731,7 +731,7 @@ theorem SolvedLaid.noTransparentCoerce (h : SolvedLaid registry X cert)
               have hcl : ForbiddenPattern.resolvedStepCheck registry.theory
                   (illegalCoerceShape registry heads) X = true := by
                 unfold ForbiddenPattern.resolvedStepCheck
-                refine List.any_eq_true.mpr ⟨_, ruleAt_mem_readCtx hn, ?_⟩
+                refine List.any_eq_true.mpr ⟨_, hn, ?_⟩
                 simp only [illegalCoerceShape, ← hR, decide_true, Bool.true_and, Bool.or_eq_true,
                   List.any_eq_true]
                 refine .inr ⟨.KD (n.σ AttackerRules.x_id), List.mem_filterMap.mpr ⟨_, hpr, by simp⟩, ?_⟩
@@ -826,26 +826,11 @@ theorem SolvedLaid.edge_into_kd (h : SolvedLaid registry X cert) (hu : EdgesUnif
       simp [GFactPattern.subst, GFactPattern.evalT, GFactPattern.eval,
         registry.theory.normFact_eq, GFact.mapTerms] at hPv
 
-/-- **A rule recorded at a slot of the leaf's expansion is a node's there**, where the leaf records
-no step loosely (`NoRule`). -/
-theorem node_of_ruleAt (hnr : NoRule X) {R : GLawfulProtocolRule Sig} {s : TimeMetaId}
-    (h : Constraint.ruleAt R s ∈ readCtx X) : ∃ n, Constraint.node s n ∈ X ∧ n.rule = R := by
-  rcases Ctx.mem_expand h with hX | ⟨s', n, hn, hc⟩ | ⟨_, _, _, _, -, hc⟩
-  · have := hnr _ hX
-    simp at this
-  · simp only [Node.record, List.mem_cons, Constraint.ruleAt.injEq, List.mem_append,
-      List.mem_flatMap, List.mem_map] at hc
-    rcases hc with ⟨rfl, rfl⟩ | ⟨F, -, hF⟩ | ⟨F, -, hF⟩
-    · exact ⟨n, hn, rfl⟩
-    · cases F <;> simp [Node.recordPremise] at hF
-    · cases hF
-  · cases hc
-
 /-- **Where no ordering is pending, a `KD` of a non-transparent application in the state of a
 step comes with a `coerce` at every other slot that logs the `KU` of its term**
 (`kdBeforeKuMoves`). -/
 theorem coerced_of_kdBeforeKuMoves_nil {D : CriteriaData Sig} (hen : D.kdBeforeKu = true)
-    (h : kdBeforeKuMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = [])
+    (h : kdBeforeKuMoves registry D X (Resolved.of registry (readCtx X)) = [])
     {w a : Sig.GTermPattern} {i j : TimeMetaId}
     (hc : Constraint.factInState (.KD w) i ∈ readCtx X)
     (hj : Constraint.observed (.KU a) j ∈ readCtx X)
@@ -853,7 +838,7 @@ theorem coerced_of_kdBeforeKuMoves_nil {D : CriteriaData Sig} (hen : D.kdBeforeK
     (hnt : nonTransparentHead registry D.transparent
       ((Resolved.of registry (readCtx X)).res w) = true)
     (hij : i ≠ j) :
-    Constraint.ruleAt (AttackerRules.coerce Sig) j ∈ readCtx X := by
+    ∃ n, Constraint.node j n ∈ X ∧ n.rule = AttackerRules.coerce Sig := by
   have hk : ((Resolved.of registry (readCtx X)).res w, w, i, true) ∈
       (readCtx X).filterMap fun c => match c with
         | .factInState (.KD t) i => some ((Resolved.of registry (readCtx X)).res t, t, i, true)
@@ -862,7 +847,7 @@ theorem coerced_of_kdBeforeKuMoves_nil {D : CriteriaData Sig} (hen : D.kdBeforeK
         | _ => none :=
     List.mem_filterMap.mpr ⟨_, hc, rfl⟩
   unfold kdBeforeKuMoves at h
-  simp only [readCtx_idem, hen, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
+  simp only [hen, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
   split at h
   · rename_i hemp
     exact absurd (List.isEmpty_iff.mp hemp ▸ hk) List.not_mem_nil
@@ -870,9 +855,12 @@ theorem coerced_of_kdBeforeKuMoves_nil {D : CriteriaData Sig} (hen : D.kdBeforeK
   simp only [hwa, hnt, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hl
   have hn := List.filterMap_eq_nil_iff.mp hl _ hk
   -- the move is pending unless the slot of the `KU` has the `coerce`
-  by_contra hno
-  simp [hij] at hn
-  exact hno hn.1
+  have hco : (nodesAt X j).any (·.rule == AttackerRules.coerce Sig) = true := by
+    by_contra hno
+    simp only [Bool.not_eq_true] at hno
+    simp [hij, hno] at hn
+  obtain ⟨n, hn, hr⟩ := List.any_eq_true.mp hco
+  exact ⟨n, mem_nodesAt hn, by simpa using hr⟩
 
 /-- **The walk closed from a pattern that is no application is the identity**: a destruction whose
 `KD` premise is no application concludes it. -/
@@ -1025,10 +1013,9 @@ theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
-    (hnr : NoRule X)
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
     {D : CriteriaData Sig} (hen : D.kdBeforeKu = true)
-    (hmoves : kdBeforeKuMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = [])
+    (hmoves : kdBeforeKuMoves registry D X (Resolved.of registry (readCtx X)) = [])
     {i j : Nat} {Ri Rj : GLawfulProtocolRule Sig} {sti stj : StepD Sig}
     (hi : stepRuleAt? registry (laidTrace registry X cert) i = some (Ri, sti))
     (hj : stepRuleAt? registry (laidTrace registry X cert) j = some (Rj, stj)) {t : Sig.GTerm}
@@ -1110,7 +1097,7 @@ theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert)
           rw [hRes]; exact hres
         have hco' := coerced_of_kdBeforeKuMoves_nil hen hmoves hfs
           (Ctx.mem_expand_of_mem hs rfl) hwa hnt hds
-        obtain ⟨n', hn', hn'r⟩ := node_of_ruleAt hnr hco'
+        obtain ⟨n', hn', hn'r⟩ := hco'
         exact hco ((hstep hn').trans hn'r)
   | fresh _ =>
       exact h.forward hfaith hau hm hu hfo hun hok hj hco hs hivj hut (by simp) _ d n₂ l w
@@ -1128,10 +1115,9 @@ theorem SolvedLaid.deconstructionFirst (h : SolvedLaid registry X cert)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
-    (hnr : NoRule X)
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
     {D : CriteriaData Sig} (hen : D.kdBeforeKu = true)
-    (hmoves : kdBeforeKuMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = [])
+    (hmoves : kdBeforeKuMoves registry D X (Resolved.of registry (readCtx X)) = [])
     (hfirst : pairwiseOrderedB kdAfterKuPairB (views registry (laidTrace registry X cert)) =
       true) :
     pairwiseOrderedB (deconstructionFirstPairB D.transparent)
@@ -1142,7 +1128,7 @@ theorem SolvedLaid.deconstructionFirst (h : SolvedLaid registry X cert)
   obtain ⟨Ri, sti, hi, rfl⟩ := h.view_of_getElem? ha
   obtain ⟨Rj, stj, hj, rfl⟩ := h.view_of_getElem? hb
   cases htr : transparentB D.transparent t
-  · exact .inl (h.coerce_of_ku_kd hfaith hau hm hu hfo hun hok hkl halone hnr hargwise hen hmoves
+  · exact .inl (h.coerce_of_ku_kd hfaith hau hm hu hfo hun hok hkl halone hargwise hen hmoves
       hi hj hkd hku htr)
   · exact .inr rfl
 
@@ -1280,7 +1266,7 @@ application (`ltIdx_of_kdBeforeKuMoves_nil`), and for one that is, where the mov
 ordering with the `coerce` (`kdBeforeKuMoves`). -/
 theorem ltIdx_of_kdBeforeKuMoves_nil_of_concluded {D : CriteriaData Sig}
     (hen : D.kdBeforeKu = true)
-    (h : kdBeforeKuMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = [])
+    (h : kdBeforeKuMoves registry D X (Resolved.of registry (readCtx X)) = [])
     {u a : Sig.GTermPattern} {i j : TimeMetaId}
     (hc : Constraint.conclusionAt (.KD u) i ∈ readCtx X)
     (hj : Constraint.observed (.KU a) j ∈ readCtx X)
@@ -1297,7 +1283,7 @@ theorem ltIdx_of_kdBeforeKuMoves_nil_of_concluded {D : CriteriaData Sig}
           | _ => none :=
       List.mem_filterMap.mpr ⟨_, hc, rfl⟩
     unfold kdBeforeKuMoves at h
-    simp only [readCtx_idem, hen, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
+    simp only [hen, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
     split at h
     · rename_i hemp
       exact absurd (List.isEmpty_iff.mp hemp ▸ hk) List.not_mem_nil
@@ -1306,7 +1292,8 @@ theorem ltIdx_of_kdBeforeKuMoves_nil_of_concluded {D : CriteriaData Sig}
     have hn := List.filterMap_eq_nil_iff.mp hl _ hk
     by_contra hno
     simp [hij] at hn
-    exact hno hn.2
+    obtain ⟨_, -, -, hlt⟩ := hn
+    exact hno hlt
 
 /-- **No `KD` after a `KU` of its term on the trace read off a leaf** (the first half of
 deconstruction before construction), where the leaf records every conclusion `KD` of its nodes
@@ -1319,7 +1306,7 @@ theorem SolvedLaid.kdAfterKu (h : SolvedLaid registry X cert)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
     (hkr : KDRecorded X) {D : CriteriaData Sig} (hen : D.kdBeforeKu = true)
-    (hmoves : kdBeforeKuMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = []) :
+    (hmoves : kdBeforeKuMoves registry D X (Resolved.of registry (readCtx X)) = []) :
     pairwiseOrderedB kdAfterKuPairB (views registry (laidTrace registry X cert)) = true := by
   refine pairwiseOrderedB_of_getElem? fun i j a b hij ha hb => ?_
   obtain ⟨R₁, st₁, hi, rfl⟩ := h.view_of_getElem? ha
@@ -1364,7 +1351,7 @@ theorem SolvedLaid.nonRedundantB_of (h : SolvedLaid registry X cert)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
-    (hnr : NoRule X) (hkr : KDRecorded X)
+    (hkr : KDRecorded X)
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
     {D : CriteriaData Sig} {heads : List (TransparentHead registry)}
     (htr : D.transparent = heads.map fun h => (h.f, h.arity))
@@ -1374,14 +1361,14 @@ theorem SolvedLaid.nonRedundantB_of (h : SolvedLaid registry X cert)
     (hpat : patternCloses D X = false) (hkdu : D.kdUnique = true)
     (hmerge : mergeMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = [])
     (hen : D.kdBeforeKu = true)
-    (hmoves : kdBeforeKuMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = []) :
+    (hmoves : kdBeforeKuMoves registry D X (Resolved.of registry (readCtx X)) = []) :
     nonRedundantB registry D (laidTrace registry X cert) = true := by
   simp only [nonRedundantB, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true']
   exact ⟨⟨⟨⟨h.noTransparentCoerce hfaith hau hm htr hic hpat,
     .inr (h.kdFreshNamed hfaith hau hm hu hfo hun hok hkf hpat)⟩,
     .inr (h.kuMerged hfaith hau hm hkl halone)⟩,
     .inr (h.kdMerged hfaith hau hm hkr (kdMergePairs_nil hkdu hmerge))⟩,
-    .inr (h.deconstructionFirst hfaith hau hm hu hfo hun hok hkl halone hnr hargwise hen hmoves
+    .inr (h.deconstructionFirst hfaith hau hm hu hfo hun hok hkl halone hargwise hen hmoves
       (h.kdAfterKu hfaith hau hm hkl halone hkr hen hmoves))⟩
 
 end Tamalean.Core.Refutation.SolvedForm

@@ -1496,7 +1496,7 @@ Currently supported:
 - contradiction between an observed action and
   `∀ X : msg. ∀ #i. ¬A(X)@i` when the negative action's metas are exactly the
   bound message variable;
-- contradiction between two distinct `ruleAt` constraints at the same slot;
+- contradiction between two nodes of distinct rules at the same slot;
 - equality introduced by the fresh-uniqueness reduction;
 - contradiction between an observed `P`/`Q` pair and the or-shaped escape
   `∀ X : msg. ∀ #r. ¬P(X)@r ∨ ¬Q(X)@i` at a shared syntactic witness;
@@ -2665,7 +2665,7 @@ solved check rests on: the check does not test what it gives. It is the central
 list of the invariants the search maintains: one structure with one documented
 field per invariant (`Invariant`, `Core/Search/Invariants.lean`), filled in one
 place (`Reached.invariant`), whose readers take its fields. The table below has
-one row per field, and `Test/Search/Completeness.lean` pins their number, 20,
+one row per field, and `Test/Search/Completeness.lean` pins their number, 19,
 so that the list and the structure cannot drift apart. Every field is proved by
 induction over `Reached`, from the scope. All but three rest on a framework: every
 case of every reduction is described once as pieces in front of its context,
@@ -2678,10 +2678,10 @@ rewriting of a term, which rewrite the whole context, have one obligation each,
 free for an invariant that reads only the context's graph. These seventeen run as
 one conjunction, in one run of the generic theorem (`Reached.invariantOn`): the
 shape tests first, since a rewriting keeps the values of edges and actions, and
-what the invariants of formulas read, only in a context that passes them. Two
-invariants of the loose records of a step keep their own proofs, one lemma per
-checker: they go with the loose constraint kinds. The third, that no context
-stores a fact in a state, is on the framework. That no formula says that
+what the invariants of formulas read, only in a context that passes them. One
+invariant of the loose records of a step (`looseTied`) keeps its own proof, one
+lemma per checker: it goes with the loose constraint kinds. Another, that no
+context stores a fact in a state, is on the framework. That no formula says that
 no step lies between two slots (`noAdjacency`) has no obligations of its own:
 the run proves the formulas decided without such statements (the witness
 evaluator decides none, so neither the seed nor a source table's goal of the
@@ -2710,7 +2710,6 @@ into the using context.
 | `noAdjacency` | no formula says that no step lies between two slots (`∀#k. ¬(#a < #k) ∨ ¬(#k < #b)`, `adjEdges`), so that the trace read off a leaf keeps every such statement of the leaf, whatever its order | formulas | none of its own: the run proves the formulas decided without such statements, which gives this field with `decidedFormulas` | what `decidedFormulas` rests on: the witness evaluator decides no such statement, so the seed and the table's goals have none |
 | `bindersOccur` | every binder of a formula occurs in its body | formulas | the same | the seed and the table's goals (`SeedScope.bindersOccur`, `TableScope.binders`); the shape tests, for a rewriting |
 | `noFactInState` | no fact is stored in a state (`factInState`), so that every fact in a state the expansion reads is a premise of a node | loose records | a recorded step, a copy, a case of the table; both rewrites | the seed and the table's goals (`SeedScope.formulas`, `TableScope.goal_formulasAndSortsB`) |
-| `noRule` | no step is recorded loosely, outside a node | loose records | not on the framework: one lemma per checker | the seed and the table's goals (`SeedScope.formulas`, `TableScope.goal_formulasAndSortsB`) |
 | `looseTied` | every fact recorded loosely next to a node, a premise or a fresh name taken that `splitEq` or `splitAtoms` restates along the equations it adds, and a conclusion that the record of a chain's step puts next to its node, is a fact of a node at its slot that every solution makes one with it | loose records | not on the framework: one lemma per checker | the shape tests |
 
 The shape tests read one leaf, or one application by its symbol and number of
@@ -2783,8 +2782,8 @@ other node of the class (the check's condition on classes and instances); the
 step of a class without a node that observes a `KU` logs it, or the trace does
 not replay (`SolvedForm.loggingStep`); and the check's conditions on equations
 and sorts, classes and instances, the steps' instances and observed actions
-relate the leaf's patterns to that step's values. The leaf has no step outside
-a node and no normal-form condition (the invariant), and the two facts of each
+relate the leaf's patterns to that step's values. The leaf has no normal-form
+condition (the invariant), and the two facts of each
 of its edges are one on the trace (`BuiltFromSolved.edge_facts`, from
 `SolvedForm.edgesJoin_of_edgesUnified`), the source's time point before the
 target's (`BuiltFromSolved.edge_lt`): the layout's depth-first order of the

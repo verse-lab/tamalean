@@ -96,7 +96,6 @@ theorem Constraint.rename_holds (registry : GRuleRegistry Sig) (dt : GDetailedTr
   | termCondition cond =>
       simp only [Constraint.rename, Constraint.holds]
       exact GTermCondition.evalT_subst registry.theory σ cond tv
-  | ruleAt r s => exact Iff.rfl
   | conclusionAt F s =>
       simp only [Constraint.rename, Constraint.holds, fact_evalT_subst]
   | node s n =>

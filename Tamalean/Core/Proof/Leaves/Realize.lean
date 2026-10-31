@@ -1,4 +1,4 @@
-import Tamalean.Core.Normalized.ConstraintLanguageSound
+import Tamalean.Core.Normalized.NodeSound
 
 /-!
 # A leaf's constraints as hypotheses
@@ -303,7 +303,6 @@ def realC (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | .premiseAt F slot => PremAt dt (realFact registry.theory nv F) (iv slot)
   | .termCondition (.isFresh p) => (realTerm registry.theory nv p).IsFresh
   | .termCondition (.isConst p) => (realTerm registry.theory nv p).IsConst
-  | .ruleAt rule slot => RuleAt dt rule (iv slot)
   | .conclusionAt F slot => ConcAt dt (realFact registry.theory nv F) (iv slot)
   | .node slot n =>
       NodeAt registry.theory dt n.rule
@@ -327,7 +326,6 @@ theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | premiseAt F slot => simp only [realC, Constraint.holds, PremAt, realFact_eq]
   | termCondition c =>
       cases c <;> simp only [realC, Constraint.holds, GTermCondition.evalT, realTerm_eq]
-  | ruleAt rule slot => rfl
   | conclusionAt F slot => simp only [realC, Constraint.holds, ConcAt, realFact_eq]
   | node slot n => simp only [realC, Constraint.holds, NodeAt, List.forall_mem_map, realTerm_eq]
   | edge s k t l =>
@@ -370,6 +368,189 @@ theorem ctxRealized_elim {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
   rintro ⟨tv, iv, π, hπ, henv⟩
   exact (h (nvOf registry.theory tv) iv π hπ (nvOf_normal _ tv)).elim
     fun c hc => (realC_iff registry dt tv iv π c).mpr (henv c hc)
+
+/-! ## What a node says of its step, fact by fact
+
+A node says that the step at its slot fires its rule with its instance.  The translation lemmas
+of `Lemmas.lean` are about the step's facts one by one: its rule (`RuleAt`), a fact in the state
+before it (`InState`), a premise of it (`PremAt`), a fresh name it consumes (`LinPremAt`), a
+conclusion of it (`ConcAt`).  The leaf tactics state these facts of every node of a leaf, as
+hypotheses for `grind` (`looseOf`): its rule, each premise in the state and as a premise of the
+step (an `Fr` premise as consumed), and, for a protocol rule, each conclusion.  A leaf is realized
+item by item (`items`): every node as these facts, every edge and every chain followed by the
+ordering of its two slots, every other constraint as itself, which is what the context's
+constraints say on a valid trace (`itemsRealized_elim`). -/
+
+/-- **A fact of a step a node records**, as the leaf tactics state it: the step fires a rule
+(`rule`), has a fact in the state before it (`state`), takes a premise (`prem`), consumes a fresh
+name (`fresh`), or concludes a fact (`conc`). -/
+inductive Loose (Sig : GProtocolSignature) where
+  | rule (r : GLawfulProtocolRule Sig) (slot : TimeMetaId)
+  | state (F : GFactPattern Sig) (slot : TimeMetaId)
+  | prem (F : GFactPattern Sig) (slot : TimeMetaId)
+  | fresh (t : Sig.GTermPattern) (slot : TimeMetaId)
+  | conc (F : GFactPattern Sig) (slot : TimeMetaId)
+
+/-- **What a fact of a step says about the trace**, over a valuation of normal forms. -/
+def Loose.real (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+    (nv : Sig.TermValuation) (iv : TimeValuation) : Loose Sig → Prop
+  | .rule r slot => RuleAt dt r (iv slot)
+  | .state F slot => InState registry dt (realFact registry.theory nv F) (iv slot)
+  | .prem F slot => PremAt dt (realFact registry.theory nv F) (iv slot)
+  | .fresh t slot => LinPremAt dt (.Fr (realTerm registry.theory nv t)) (iv slot)
+  | .conc F slot => ConcAt dt (realFact registry.theory nv F) (iv slot)
+
+/-- The facts of a node's premise `F` at `slot`: `F` in the state there, and `F` a premise of the
+step (an `Fr` premise as consumed). -/
+def loosePremise (slot : TimeMetaId) : GFactPattern Sig → List (Loose Sig)
+  | .Fr t => [.state (.Fr t) slot, .fresh t slot]
+  | F => [.state F slot, .prem F slot]
+
+/-- **The facts of the step a node records** at `slot`: its rule, its premises (`loosePremise`),
+and the conclusions of a protocol rule (`Node.recordedConclusions`), in that order. -/
+def looseOf (n : Node Sig) (slot : TimeMetaId) : List (Loose Sig) :=
+  .rule n.rule slot ::
+    (n.premises.flatMap (loosePremise slot) ++ n.recordedConclusions.map (.conc · slot))
+
+/-- **The facts of a node hold** on a valid trace, over the normal forms of the valuation that
+realizes the node. -/
+theorem looseOf_real {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
+    {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv π) :
+    ∀ l ∈ looseOf n slot, l.real registry dt (nvOf registry.theory tv) iv := by
+  have hT : ∀ h, (dt[iv slot]'h).theory = registry.theory := fun h => registry.step_theory htr h
+  obtain ⟨h, hrule, hag⟩ := hn
+  obtain ⟨_, hsteps⟩ := htr
+  obtain ⟨s₁, _, hpre, ht⟩ := hsteps.decompose h
+  -- a premise of the rule, substituted, is a premise of the step, available before it
+  have hprem : ∀ P ∈ n.rule.rule.premises,
+      (P.subst n.σ).evalT registry.theory tv ∈ (dt[iv slot]'h).premise := by
+    intro P hP
+    rw [node_fact registry.theory hag P (Node.mem_params_of_premise hP), GStep.mem_premise,
+      hrule, hT h]
+    exact ⟨P, hP, rfl⟩
+  have hconcl : ∀ C ∈ n.recordedConclusions, C ∈ n.conclusions := by
+    intro C hC
+    unfold Node.recordedConclusions at hC
+    split at hC
+    · simp at hC
+    · exact hC
+  intro l hl
+  simp only [looseOf, Node.premises, List.flatMap_map, List.mem_cons, List.mem_append,
+    List.mem_map, List.mem_flatMap] at hl
+  rcases hl with rfl | ⟨P, hP, hl⟩ | ⟨C', hC', rfl⟩
+  · exact ⟨h, hrule⟩
+  · -- a premise: in the state before the step, and a premise of it
+    have hmem := hprem P hP
+    have hstate : InState registry dt ((P.subst n.σ).evalT registry.theory tv) (iv slot) :=
+      ⟨s₁, hpre, ht.premise_avail _ hmem⟩
+    cases P with
+    | Fr p =>
+        simp only [GFactPattern.subst, loosePremise, List.mem_cons, List.not_mem_nil,
+          or_false] at hl
+        rcases hl with rfl | rfl
+        · simp only [Loose.real, realFact_eq]
+          exact hstate
+        · simp only [Loose.real, LinPremAt]
+          rw [show GFact.Fr (realTerm registry.theory (nvOf registry.theory tv) (p.subst n.σ))
+            = realFact registry.theory (nvOf registry.theory tv) (.Fr (p.subst n.σ)) from rfl,
+            realFact_eq]
+          refine ⟨h, Multiset.mem_filter.mpr ⟨hmem, ?_⟩⟩
+          simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+            GFact.mapTerms]
+    | In _ | Out _ | KD _ | KU _ | ProtoFact _ _ =>
+        simp only [GFactPattern.subst, loosePremise, List.mem_cons, List.not_mem_nil,
+          or_false] at hl
+        rcases hl with rfl | rfl
+        · simp only [Loose.real, realFact_eq]
+          exact hstate
+        · simp only [Loose.real, PremAt, realFact_eq]
+          exact ⟨h, hmem⟩
+  · -- a recorded conclusion
+    obtain ⟨C, hC, rfl⟩ := List.mem_map.mp (hconcl C' hC')
+    refine ⟨h, ?_⟩
+    rw [realFact_eq, node_fact registry.theory hag C (Node.mem_params_of_conclusion hC),
+      GStep.mem_conclusion, hrule, hT h]
+    exact ⟨C, hC, rfl⟩
+
+/-- **An item of a leaf as the tactics realize it**: a constraint, or a fact of a node's step. -/
+inductive Item (Sig : GProtocolSignature) where
+  | con (c : Constraint Sig)
+  | loose (l : Loose Sig)
+
+/-- What an item says about the trace. -/
+def Item.real (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+    (nv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)) :
+    Item Sig → Prop
+  | .con c => realC registry dt nv iv π c
+  | .loose l => l.real registry dt nv iv
+
+/-- **A leaf, item by item**: every node as the facts of its step (`looseOf`), every edge and
+every chain followed by the ordering of its two slots, every other constraint as itself; a
+context without nodes, constraint by constraint. -/
+def items (ctx : Ctx Sig) : List (Item Sig) :=
+  if ctx.any Constraint.isNode then
+    ctx.flatMap fun c => match c with
+      | .node s n => (looseOf n s).map .loose
+      | .edge s k t l => [.con (.edge s k t l), .con (.ltIdx s t)]
+      | .chain s k t l => [.con (.chain s k t l), .con (.ltIdx s t)]
+      | c => [.con c]
+  else ctx.map .con
+
+/-- `x₁.real → … → xₙ.real → goal`, for the items `[x₁, …, xₙ]`. -/
+def ItemImp (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+    (nv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat))
+    (goal : Prop) : List (Item Sig) → Prop
+  | [] => goal
+  | x :: xs => x.real registry dt nv iv π → ItemImp registry dt nv iv π goal xs
+
+theorem ItemImp.elim {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {nv : Sig.TermValuation} {iv : TimeValuation} {goal : Prop} :
+    ∀ {xs : List (Item Sig)}, ItemImp registry dt nv iv π goal xs →
+      (∀ x ∈ xs, x.real registry dt nv iv π) → goal
+  | [], h, _ => h
+  | x :: _, h, hall =>
+      ItemImp.elim (h (hall x (List.mem_cons_self ..)))
+        fun d hd => hall d (List.mem_cons_of_mem _ hd)
+
+/-- **The realization of a leaf item by item**, on a valid trace: a context is realized on no
+trace `dt` as soon as its items (`items`), read over every valuation of normal forms, every
+valuation of time points and every provider assignment of the trace, are contradictory.  Every
+constraint of the context holds, every fact of a node's step does (`looseOf_real`), and so does
+the ordering of every edge and every chain (`edge_lt`, `chain_lt`). -/
+theorem itemsRealized_elim {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) {ctx : Ctx Sig}
+    (h : ∀ (nv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)),
+      Providers dt π → (∀ x, registry.theory.normTerm (nv x) = nv x) →
+        ItemImp registry dt nv iv π False (items ctx)) :
+    CtxRealized registry dt ctx → False := by
+  rintro ⟨tv, iv, π, hπ, henv⟩
+  have hcon : ∀ c ∈ ctx, (Item.con c).real registry dt (nvOf registry.theory tv) iv π :=
+    fun c hc => (realC_iff registry dt tv iv π c).mpr (henv c hc)
+  refine (h (nvOf registry.theory tv) iv π hπ (nvOf_normal _ tv)).elim fun x hx => ?_
+  unfold items at hx
+  split at hx
+  · obtain ⟨c, hc, hx⟩ := List.mem_flatMap.mp hx
+    cases c with
+    | node s n =>
+        obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hx
+        exact looseOf_real htr (henv _ hc) l hl
+    | edge s k t l =>
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+        rcases hx with rfl | rfl
+        · exact hcon _ hc
+        · exact (realC_iff registry dt tv iv π _).mpr (edge_lt (henv _ hc))
+    | chain s k t l =>
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+        rcases hx with rfl | rfl
+        · exact hcon _ hc
+        · exact (realC_iff registry dt tv iv π _).mpr (chain_lt (henv _ hc))
+    | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
+    | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
+        rw [List.mem_singleton.mp hx]
+        exact hcon _ hc
+  · obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hx
+    exact hcon c hc
 
 /-- **A leaf from a part of it.**  A context realized on a trace realizes every sublist of it: a
 leaf is refuted by refuting the constraints of it that its contradiction is among.  `certify`

@@ -68,7 +68,6 @@ def realizes (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (w : List (StepD Sig
         | .premiseAt F s => s!"the premise {pr.fact F} at #{s.val}"
         | .frPremise n s => s!"the premise Fr({pr.pat n}) at #{s.val}"
         | .conclusionAt F s => s!"the conclusion {pr.fact F} at #{s.val}"
-        | .ruleAt R s => s!"{R.name} at #{s.val}"
         | .termCondition c => toString c
         | .node s n =>
             s!"the step {n.rule.name}({pr.pats (n.rule.rule.params.map n.σ)}) at #{s.val}"

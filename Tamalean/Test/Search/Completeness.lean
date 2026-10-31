@@ -332,12 +332,6 @@ info: 'Tamalean.Core.Refutation.Search.checkLeafPlan_reached' depends on axioms:
 #print axioms checkLeafPlan_reached
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.noRule' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Reached.noRule
-
-/--
 info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_reducible' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -1742,7 +1736,7 @@ private def knownLeaves (fuel : Nat) :
   | .error ls => ls.map fun l =>
       (l.fuelOut, (leafFailure registry knownD [] l).toOption.bind (·.map (·.condition)),
         (match leafFailure registry knownD [] l with
-          | .ok (some (.goal (.action (.foreignAction (.KU _) s)))) => !hasRuleAt (readCtx l.ctx) s
+          | .ok (some (.goal (.action (.foreignAction (.KU _) s)))) => !hasRuleAt l.ctx s
           | _ => false),
         (actionMoves registry knownD l.ctx).map reductionTag,
         (actionMoves registry { knownD with kuUnique := false } l.ctx).map reductionTag)
@@ -1817,7 +1811,7 @@ def documentedFields (n : Name) : MetaM (Nat × Nat) := do
   let documented ← fields.filterM fun f => return (← findDocString? env (n ++ f)).isSome
   return (fields.size, documented.size)
 
-/-- info: (20, 20) -/
+/-- info: (19, 19) -/
 #guard_msgs in
 #eval documentedFields ``Invariant
 

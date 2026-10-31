@@ -594,7 +594,8 @@ theorem SolvedLaid.lt_of_ltIdx (h : SolvedLaid registry X cert) {i j : TimeMetaI
       NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas])
   rw [laidRealization_iv hi, laidRealization_iv hj]
   unfold laidPos laidOrder
-  have := layoutOrder_follows h.acyclic (a := classRep (slotClasses (readCtx X)) i.val)
+  have := layoutOrder_follows h.acyclic (fun _ _ h => mem_classReps_of_classOrderings_readCtx h)
+    (a := classRep (slotClasses (readCtx X)) i.val)
     (b := classRep (slotClasses (readCtx X)) j.val) (by
       unfold classEdges classOrderings
       exact List.mem_eraseDups.mpr (List.mem_filterMap.mpr ⟨_, hc, rfl⟩))

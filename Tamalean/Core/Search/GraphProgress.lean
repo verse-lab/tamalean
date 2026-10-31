@@ -235,10 +235,9 @@ theorem isNode_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ re
   · obtain ⟨d, -, hd⟩ := List.mem_flatMap.mp hc
     cases d with
     | node s n =>
-        simp only [Constraint.expandOne, Node.record, List.mem_cons, List.mem_append,
+        simp only [Constraint.expandOne, Node.record, List.mem_append,
           List.mem_flatMap, List.mem_map] at hd
-        rcases hd with rfl | ⟨F, -, hF⟩ | ⟨F, -, rfl⟩
-        · rfl
+        rcases hd with ⟨F, -, hF⟩ | ⟨F, -, rfl⟩
         · cases F <;> simp only [Node.recordPremise, List.mem_cons, List.not_mem_nil,
             or_false] at hF <;> rcases hF with rfl | rfl <;> rfl
         · rfl
@@ -248,7 +247,7 @@ theorem isNode_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ re
     | chain s k t l =>
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
-    | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
+    | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
     | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
         rw [List.mem_singleton.mp hd]; rfl
   · rename_i hn
@@ -265,31 +264,31 @@ theorem readCtx_idem (ctx : Ctx Sig) : readCtx (readCtx ctx) = readCtx ctx :=
 theorem TimeMetaId.eq_of_val_eq : ∀ {a b : TimeMetaId}, a.val = b.val → a = b
   | ⟨_⟩, ⟨_⟩, rfl => rfl
 
-/-- **No two rules at one slot of an open leaf**: the syntactic closer reads them. -/
+/-- **No two rules at one slot of an open leaf**: the syntactic closer reads its nodes. -/
 theorem rule_eq_of_leafCloses {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (hopen : leafCloses registry ctx = false) {R R' : GLawfulProtocolRule Sig} {s : TimeMetaId}
-    (h : Constraint.ruleAt R s ∈ readCtx ctx) (h' : Constraint.ruleAt R' s ∈ readCtx ctx) :
-    R = R' := by
+    (hopen : leafCloses registry ctx = false) {n n' : Checker.Node Sig} {s : TimeMetaId}
+    (h : Constraint.node s n ∈ ctx) (h' : Constraint.node s n' ∈ ctx) :
+    n.rule = n'.rule := by
   apply Classical.byContradiction
   intro hne
-  have hc : checkCloserF registry.theory.freshSafe (readCtx ctx) .contra
+  have hc : checkCloserF registry.theory.freshSafe ctx.sourceView .contra
       registry.theory.constructorStructural = true := by
     unfold checkCloserF
     simp only [Bool.or_eq_true]
     left; left; left; left; right
-    exact List.any_eq_true.mpr ⟨_, h, List.any_eq_true.mpr ⟨_, h',
-      decide_eq_true ⟨rfl, Ne.symm hne⟩⟩⟩
+    exact List.any_eq_true.mpr ⟨_, Ctx.mem_sourceView_of_mem h, List.any_eq_true.mpr
+      ⟨_, Ctx.mem_sourceView_of_mem h', decide_eq_true ⟨rfl, Ne.symm hne⟩⟩⟩
   have : leafCloses registry ctx = true := by
     unfold leafCloses
     simp [hc]
   rw [hopen] at this
   cases this
 
-/-- Two slots, in the order of their numbers, each with a rule in the expansion, of one class of
-its slot equations, are a pair of instances of one step. -/
-theorem mem_identifiedInstances_of_lt {X : Ctx Sig} {R R' : GLawfulProtocolRule Sig}
-    {s t : TimeMetaId} (hs : Constraint.ruleAt R s ∈ readCtx X)
-    (ht : Constraint.ruleAt R' t ∈ readCtx X) (hlt : s.val < t.val)
+/-- Two slots, in the order of their numbers, each with a node, of one class of the slot
+equations of the context's expansion, are a pair of instances of one step. -/
+theorem mem_identifiedInstances_of_lt {X : Ctx Sig} {n n' : Checker.Node Sig}
+    {s t : TimeMetaId} (hs : Constraint.node s n ∈ X)
+    (ht : Constraint.node t n' ∈ X) (hlt : s.val < t.val)
     (hcls : classRep (slotClasses (readCtx X)) s.val =
       classRep (slotClasses (readCtx X)) t.val) :
     (s, t) ∈ identifiedInstances X := by
@@ -320,28 +319,28 @@ theorem mem_identifiedInstances_of_lt {X : Ctx Sig} {R R' : GLawfulProtocolRule 
           (List.mem_filterMap.mpr ⟨_, ht, rfl⟩), ?_⟩⟩))
       simp [hlt, hcls]
 
-/-- A slot at which the expansion records a rule twice, once in each of two parts, is a pair of
+/-- A slot at which the context records two nodes, one in each of two parts, is a pair of
 instances of one step with itself. -/
 theorem mem_identifiedInstances_self {X : Ctx Sig} {s : TimeMetaId}
-    {R R' : GLawfulProtocolRule Sig} {Y Z : Ctx Sig} (hYZ : readCtx X = Y ++ Z)
-    (hY : Constraint.ruleAt R s ∈ Y) (hZ : Constraint.ruleAt R' s ∈ Z) :
+    {n n' : Checker.Node Sig} {Y Z : Ctx Sig} (hYZ : X = Y ++ Z)
+    (hY : Constraint.node s n ∈ Y) (hZ : Constraint.node s n' ∈ Z) :
     (s, s) ∈ identifiedInstances X := by
   let f : Constraint Sig → Option TimeMetaId := fun c => match c with
-    | .ruleAt _ s => some s
+    | .node s _ => some s
     | _ => none
-  have hcount : 2 ≤ ((readCtx X).filterMap f).count s := by
+  have hcount : 2 ≤ (X.filterMap f).count s := by
     rw [hYZ, List.filterMap_append, List.count_append]
     have h₁ : 0 < (Y.filterMap f).count s :=
       List.count_pos_iff.mpr (List.mem_filterMap.mpr ⟨_, hY, rfl⟩)
     have h₂ : 0 < (Z.filterMap f).count s :=
       List.count_pos_iff.mpr (List.mem_filterMap.mpr ⟨_, hZ, rfl⟩)
     omega
-  have hlen : 2 ≤ ((readCtx X).filterMap f).length :=
+  have hlen : 2 ≤ (X.filterMap f).length :=
     Nat.le_trans hcount (List.count_le_length)
-  have hs : s ∈ (readCtx X).filterMap f :=
+  have hs : s ∈ X.filterMap f :=
     List.count_pos_iff.mp (Nat.lt_of_lt_of_le (by decide) hcount)
-  have htwice : (s, s) ∈ ((((readCtx X).filterMap f).eraseDups).filter
-      fun u => 1 < ((readCtx X).filterMap f).count u).map fun u => (u, u) :=
+  have htwice : (s, s) ∈ (((X.filterMap f).eraseDups).filter
+      fun u => 1 < (X.filterMap f).count u).map fun u => (u, u) :=
     List.mem_map.mpr ⟨s, List.mem_filter.mpr ⟨List.mem_eraseDups.mpr hs,
       decide_eq_true (Nat.lt_of_lt_of_le (by decide) hcount)⟩, rfl⟩
   unfold identifiedInstances
@@ -396,11 +395,6 @@ theorem exists_split_of_ne {α : Type} {x y : α} :
       exact ⟨z :: X, Y, rfl, h.imp (fun h => ⟨List.mem_cons_of_mem _ h.1, h.2⟩)
         (fun h => ⟨List.mem_cons_of_mem _ h.1, h.2⟩)⟩
 
-/-- A node's record names its rule at its slot. -/
-theorem ruleAt_mem_flatMap_expandOne {X : Ctx Sig} {s : TimeMetaId} {n : Checker.Node Sig}
-    (h : Constraint.node s n ∈ X) : Constraint.ruleAt n.rule s ∈ X.flatMap Constraint.expandOne :=
-  List.mem_flatMap.mpr ⟨_, h, by simp [Constraint.expandOne, Node.record]⟩
-
 /-- **`nodeEqMove?` proposes `nodeEq`** on two slots where a pair of nodes has patterns at a
 parameter that the definitions do not equate. -/
 theorem nodeEqMove?_eq_some {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
@@ -427,13 +421,13 @@ theorem nodeEqMove?_eq_some {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 /-- `nodeEq` on a pair of instances of one step that `nodeEqMove?` proposes is an instance
 move. -/
 theorem nodeEq_mem_nodeEqMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {s t : TimeMetaId}
-    (hpair : (s, t) ∈ identifiedInstances (readCtx ctx))
+    (hpair : (s, t) ∈ identifiedInstances ctx)
     (hm : nodeEqMove? registry ctx (ctxDefs registry.theory (readCtx ctx)) s t =
       some (.nodeEq s t)) :
     Reduction.nodeEq s t ∈ nodeEqMoves registry ctx := by
   unfold nodeEqMoves
   dsimp only
-  cases hi : identifiedInstances (readCtx ctx) with
+  cases hi : identifiedInstances ctx with
   | nil => rw [hi] at hpair; cases hpair
   | cons q qs =>
       dsimp only
@@ -637,13 +631,13 @@ theorem acceptedMoves_ne_nil_of_nodes {registry : GRuleRegistry Sig}
     {cert : Certificate Sig} {u w : TimeMetaId} {a b : Checker.Node Sig} {x : TermMetaId}
     (hopen : leafCloses registry l.ctx = false)
     (heq : equationFailure registry (View.of registry (readCtx l.ctx) cert) (readCtx l.ctx) = none)
-    (hpair : (u, w) ∈ identifiedInstances (readCtx l.ctx)) (hab : (a, b) ∈ nodePairs l.ctx u w)
+    (hpair : (u, w) ∈ identifiedInstances l.ctx) (hab : (a, b) ∈ nodePairs l.ctx u w)
     (hR : a.rule = b.rule) (hx : x ∈ a.rule.rule.params)
     (hne : equated registry (ctxDefs registry.theory (readCtx l.ctx))
       ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) (a.σ x) (b.σ x) = false) :
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   have hcls := sameClass_of_mem_identifiedInstances hpair
-  rw [readCtx_idem, slotClasses_readCtx] at hcls
+  rw [slotClasses_readCtx] at hcls
   -- the nodes of a pair are at its two slots
   have hat : ∀ p ∈ nodePairs l.ctx u w,
       Constraint.node u p.1 ∈ l.ctx ∧ Constraint.node w p.2 ∈ l.ctx := fun p hp => by
@@ -652,8 +646,7 @@ theorem acceptedMoves_ne_nil_of_nodes {registry : GRuleRegistry Sig}
   obtain ⟨ha, hb⟩ := hat _ hab
   have hrule : ∀ p ∈ nodePairs l.ctx u w, p.1.rule = p.2.rule := fun p hp => by
     obtain ⟨h₁, h₂⟩ := hat p hp
-    rw [rule_eq_of_leafCloses hopen (ruleAt_mem_readCtx h₁) (ruleAt_mem_readCtx ha),
-      rule_eq_of_leafCloses hopen (ruleAt_mem_readCtx h₂) (ruleAt_mem_readCtx hb), hR]
+    rw [← rule_eq_of_leafCloses hopen ha h₁, ← rule_eq_of_leafCloses hopen hb h₂, hR]
   have hdiff : a.σ x ≠ b.σ x := fun h => by
     rw [h] at hne
     simp [equated] at hne
@@ -758,12 +751,10 @@ theorem acceptedMoves_ne_nil_of_twoInstances {registry : GRuleRegistry Sig}
     · rw [equated_comm h] at hne; cases hne
   have hcls : classRep (slotClasses (readCtx l.ctx)) n₁.slot.val =
       classRep (slotClasses (readCtx l.ctx)) n₂.slot.val := hr
-  have hra := ruleAt_mem_readCtx hNa
-  have hrb := ruleAt_mem_readCtx hNb
   have hxb' : x ∈ Nb.rule.rule.params := hRab ▸ hx
   by_cases hst : n₁.slot = n₂.slot
   · -- one slot, with two nodes of one rule: the slot is a pair with itself
-    rw [← hst] at hNb hrb
+    rw [← hst] at hNb
     have hNab : Na ≠ Nb := fun h => by
       subst h
       simp [equated] at hne
@@ -771,15 +762,10 @@ theorem acceptedMoves_ne_nil_of_twoInstances {registry : GRuleRegistry Sig}
       cases h
       exact hNab rfl
     obtain ⟨Y, Z, hYZ, hsplit⟩ := exists_split_of_ne hNa hNb hcne
-    have hexp : readCtx (readCtx l.ctx) = Y.flatMap Constraint.expandOne ++
-        Z.flatMap Constraint.expandOne := by
-      rw [readCtx_idem, readCtx_eq_flatMap hNa, hYZ, List.flatMap_append]
-    have hpair : (n₁.slot, n₁.slot) ∈ identifiedInstances (readCtx l.ctx) := by
+    have hpair : (n₁.slot, n₁.slot) ∈ identifiedInstances l.ctx := by
       rcases hsplit with ⟨hY, hZ⟩ | ⟨hY, hZ⟩
-      · exact mem_identifiedInstances_self hexp (ruleAt_mem_flatMap_expandOne hY)
-          (ruleAt_mem_flatMap_expandOne hZ)
-      · exact mem_identifiedInstances_self hexp (ruleAt_mem_flatMap_expandOne hY)
-          (ruleAt_mem_flatMap_expandOne hZ)
+      · exact mem_identifiedInstances_self hYZ hY hZ
+      · exact mem_identifiedInstances_self hYZ hY hZ
     have hmem : ∀ N, Constraint.node n₁.slot N ∈ l.ctx → N ∈ nodesAt l.ctx n₁.slot := fun N hN =>
       List.mem_filterMap.mpr ⟨_, hN, by simp⟩
     rcases mem_unorderedPairs_of_ne (hmem _ hNa) (hmem _ hNb) hNab with hab | hab
@@ -796,13 +782,9 @@ theorem acceptedMoves_ne_nil_of_twoInstances {registry : GRuleRegistry Sig}
         exact List.mem_flatMap.mpr ⟨_, List.mem_filterMap.mpr ⟨_, hA, by simp⟩,
           List.mem_map.mpr ⟨_, List.mem_filterMap.mpr ⟨_, hB, by simp⟩, rfl⟩⟩
     rcases Nat.lt_or_gt_of_ne hval with hlt | hlt
-    · have hpair := mem_identifiedInstances_of_lt (X := readCtx l.ctx)
-        (by rw [readCtx_idem]; exact hra) (by rw [readCtx_idem]; exact hrb) hlt
-        (by rw [readCtx_idem]; exact hcls)
+    · have hpair := mem_identifiedInstances_of_lt (X := l.ctx) hNa hNb hlt hcls
       exact acceptedMoves_ne_nil_of_nodes hopen heq hpair (hnp hst hNa hNb) hRab hx hne
-    · have hpair := mem_identifiedInstances_of_lt (X := readCtx l.ctx)
-        (by rw [readCtx_idem]; exact hrb) (by rw [readCtx_idem]; exact hra) hlt
-        (by rw [readCtx_idem]; exact hcls.symm)
+    · have hpair := mem_identifiedInstances_of_lt (X := l.ctx) hNb hNa hlt hcls.symm
       exact acceptedMoves_ne_nil_of_nodes hopen heq hpair (hnp (Ne.symm hst) hNb hNa) hRab.symm
         hxb' hne'
 

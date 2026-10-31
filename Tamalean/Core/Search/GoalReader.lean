@@ -388,8 +388,9 @@ theorem orderFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v
     (ctx : Ctx Sig) (r : Resolved Sig) :
     orderFailure registry D v ctx r =
       if !D.kdBeforeKu then none else
+      let rc := readCtx ctx
       (((kdBeforeKuMoves registry D ctx r).head?.map NormalFormFailure.unordered).orElse fun _ =>
-      (ctx.findSome? fun c => match c with
+      (rc.findSome? fun c => match c with
         | .factInState (.KD t) s | .conclusionAt (.KD t) s =>
             match v.res t with
             | .metaVar m =>
@@ -397,7 +398,7 @@ theorem orderFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v
                 else some (.kdOfVariable t s)
             | _ => none
         | _ => none).orElse fun _ =>
-      ctx.findSome? fun c => match c with
+      rc.findSome? fun c => match c with
         | .chain s k _ _ => (chainWaits v s k).map (NormalFormFailure.kdOfVariable · s)
         | _ => none).map .normalForm := by
   unfold orderFailure orderGoals

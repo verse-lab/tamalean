@@ -97,7 +97,7 @@ everything the context knows about it. -/
 structure Node where
   /-- The merged slot ids, ascending; the head is the representative. -/
   slots : List Nat := []
-  /-- Rule names pinned by `ruleAt` (normally zero or one). -/
+  /-- Rule names of the nodes at these slots (normally zero or one). -/
   rules : List String := []
   /-- Head symbols of the pinned rules' conclusions (for edge labelling). -/
   conclHeads : List String := []
@@ -143,9 +143,6 @@ private def collect (pr : Printer Sig) : Ctx Sig → Raw
   | c :: rest =>
     let r := collect pr rest
     match c with
-    | .ruleAt R s =>
-      let heads := R.rule.conclusions.map fun c => headOfStr (toString c)
-      { r with ruleAts := (s.val, R.rule.name, heads) :: r.ruleAts }
     | .premiseAt F s => { r with prems := (s.val, pr.fact F) :: r.prems }
     | .frPremise n s => { r with prems := (s.val, s!"Fr({pr.pat n})") :: r.prems }
     | .factInState F s => { r with facts := (s.val, pr.fact F) :: r.facts }
@@ -153,9 +150,11 @@ private def collect (pr : Printer Sig) : Ctx Sig → Raw
     -- a step's conclusions are drawn from its rule; at a slot without one, they are the steps a
     -- source case records, drawn as such
     | .conclusionAt F s => { r with concls := (s.val, pr.fact F) :: r.concls }
-    -- a node: none reaches here, `buildGraphWith` reads the context's expansion, in which a
-    -- node is its loose record
-    | .node _ _ => r
+    -- a node: its rule (`buildGraph` reads the context's expansion, in which a node is its loose
+    -- record, followed by its nodes, `Ctx.sourceView`)
+    | .node s n =>
+      let heads := n.rule.rule.conclusions.map fun c => headOfStr (toString c)
+      { r with ruleAts := (s.val, n.rule.rule.name, heads) :: r.ruleAts }
     -- an edge: its ordering follows it in the expansion, which draws it
     | .edge _ _ _ _ => r
     -- a chain between two positions: a note, as Tamarin prints it; its ordering follows it in
@@ -206,10 +205,10 @@ private def layersOf : Nat → List Nat → List (Nat × Nat) → List (List Nat
           layersOf fuel (rem.filter (fun n => !ready.contains n))
             (es.filter (fun e => !ready.contains e.1))
 
-/-- Build the Tamarin-style graph from a constraint context, printing terms with `pr`.  The
-context is read through its expansion (`Ctx.expand`). -/
+/-- Build the Tamarin-style graph from a constraint context as it is given, printing terms with
+`pr`: a caller gives it a context's expansion followed by its nodes (`Ctx.sourceView`). -/
 def buildGraphWith (pr : Printer Sig) (ctx : Ctx Sig) : Graph :=
-  let r := collect pr ctx.expand
+  let r := collect pr ctx
   let slots :=
     (r.ruleAts.map (·.1)) ++ (r.prems.map (·.1)) ++ (r.facts.map (·.1)) ++
     (r.concls.map (·.1)) ++ (r.acts.map (·.1)) ++ r.lts.map (·.1) ++ r.lts.map (·.2) ++
@@ -261,7 +260,7 @@ def buildGraphWith (pr : Printer Sig) (ctx : Ctx Sig) : Graph :=
     notes := notes ++ neNotes }
 
 /-- Build the Tamarin-style graph from a constraint context. -/
-def buildGraph (ctx : Ctx Sig) : Graph := buildGraphWith .plain ctx
+def buildGraph (ctx : Ctx Sig) : Graph := buildGraphWith .plain ctx.sourceView
 
 /-! ## Text rendering -/
 

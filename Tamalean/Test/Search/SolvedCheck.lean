@@ -178,10 +178,6 @@ the leaves the check is for, a premise, a fresh name taken, a fact in a state an
 recorded so are a node's at its slot (`Search.LooseTied`, a conjunct of the invariant of reached
 contexts), and the realization reads them as such (`SolvedForm.LooseOfStep`). -/
 
--- a step recorded loosely is outside the scope the check is for: its leaves record every step
--- as a node
-#guard !Ctx.noRuleB [Constraint.ruleAt registerPsk ⟨0⟩]
-
 /-- `registerPsk` at `#0`, as the reduction that introduces the step records it: a node, with its
 side conditions and its actions, and its `Fr` premise exploited (`withExploit`): the `fr` step at
 `#10` that generated the name, with its edge. -/

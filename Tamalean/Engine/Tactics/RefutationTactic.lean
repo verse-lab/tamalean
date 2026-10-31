@@ -1358,14 +1358,12 @@ partial def kernelNormalize (e : Expr) : MetaM Expr := do
   return mkAppN fn newArgs
 
 /-- Reduce one leaf constraint to the constructor form the step tactics and the leaf
-tactics read (`Leaf.realizeLeaf` states its meaning from it).  The rule of a `ruleAt` and of a
-node is exempt: it is an opaque atom to the leaf automation, and normalizing it would inflate
-every occurrence into a full rule literal. -/
+tactics read (`Leaf.realizeLeaf` states its meaning from it).  The rule of a node is exempt: it
+is an opaque atom to the leaf automation, and normalizing it would inflate every occurrence into
+a full rule literal. -/
 private def literalConstraint (c : Expr) : MetaM Expr := do
   let c ← kernelWhnf c
   match_expr c with
-  | Constraint.ruleAt sig lr slot =>
-      return mkAppN c.getAppFn #[sig, lr, ← kernelNormalize slot]
   | Constraint.node sig slot n =>
       let n ← kernelWhnf n
       let n ← match_expr n with

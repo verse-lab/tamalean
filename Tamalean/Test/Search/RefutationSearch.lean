@@ -22,14 +22,14 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 variable {Sig : GProtocolSignature}
 
 /-- **Tripwire.**  `leafCloses` is `checkCloserT` written out (calling `checkCloserT` itself
-from the interpreted search measured 14% slower on MinimalPSK), on the context's expansion
-(`readCtx`), and the sort and the group conflicts, which no reflected closer reads and Lean's
+from the interpreted search measured 14% slower on MinimalPSK), on the context, and the sort and
+the group conflicts on its expansion (`readCtx`), which no reflected closer reads and Lean's
 automation closes (`sortConflict`, `groupConflict`), and, on the context itself, whose nodes it
 reads, the reflected closer for a step that takes one fresh name twice (`freshTwiceClash`); if the
 checker's closer changes, this stops being `rfl`. -/
 example (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     leafCloses registry ctx =
-      (Checker.checkCloserT registry (readCtx ctx) .contra || sortConflict registry (readCtx ctx)
+      (Checker.checkCloserT registry ctx .contra || sortConflict registry (readCtx ctx)
         || groupConflict registry (readCtx ctx) || Checker.freshTwiceClash registry ctx) :=
   rfl
 

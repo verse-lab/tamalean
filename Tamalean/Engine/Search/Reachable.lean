@@ -26,9 +26,7 @@ no graph source.  The invariant the solved check rests on is stated over these c
 it covers every leaf the check is asked of.
 
 The second half of the module has the checks of the scope the statements are for, most of
-which a report reads (`Search.scopeNotes`): a seed and a leaf record every step as a node
-(`Ctx.noRuleB`),
-a seed has no constraint but formulas (`Ctx.formulasOnlyB`), their universals are guarded by
+which a report reads (`Search.scopeNotes`): a seed has no constraint but formulas (`Ctx.formulasOnlyB`), their universals are guarded by
 actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`), their existentials and universals
 are guarded as the witness evaluator reads them (`Ctx.guardedExistentialsB`,
 `Ctx.decidedUniversalsB`), no public name of a context or of a registry's rules has a prime
@@ -120,16 +118,6 @@ def _root_.Tamalean.Core.Refutation.LeafPlan.dataPassesList (P : ShapeTest Sig) 
 end
 
 /-! ## The scope's checks on a context and a registry -/
-
-/-- The constraint is a step's rule, as a context records it loosely (`ruleAt`). -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.isRuleAt : Constraint Sig → Bool
-  | .ruleAt _ _ => true
-  | _ => false
-
-/-- **The context records every step as a node**: no constraint is a step's rule recorded
-loosely (`ruleAt`).  Every `ruleAt` of its expansion is then a node's (`Ctx.expand`). -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.noRuleB (ctx : Ctx Sig) : Bool :=
-  ctx.all fun c => !c.isRuleAt
 
 /-- The constraint is a formula. -/
 def _root_.Tamalean.Core.Refutation.Checker.Constraint.isFormula : Constraint Sig → Bool
