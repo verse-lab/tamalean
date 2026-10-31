@@ -165,12 +165,6 @@ def extend (R : RedundancyCriteria registry) (S : RedundancyStep registry R.NonR
       (S.labels _ hv₁ hn₁).trans hl₁⟩
   patterns := R.patterns.map (·.weaken fun _ h => h.1) ++ S.patterns
 
-/-- The same criteria without their forbidden patterns, which keep the same traces.  The plan
-search checks with the data of the criteria without their patterns
-(`Refutation.Checker.CriteriaData.withoutPatterns`). -/
-def withoutPatterns (R : RedundancyCriteria registry) : RedundancyCriteria registry :=
-  { R with patterns := [] }
-
 end RedundancyCriteria
 
 /-- **A model's redundancy criteria**, registered once.  The tactics refute a bridgeable lemma of a
@@ -234,13 +228,6 @@ one.  Left to right is `holdsNonRedundant_of_holds`. -/
 theorem RedundancyCriteria.holds_iff_of_eliminate_id (R : RedundancyCriteria registry)
     (h : ∀ dt, R.eliminate dt = dt) : φ.Holds registry ↔ φ.HoldsNonRedundant registry R := by
   refine ⟨TraceFormula.holdsNonRedundant_of_holds, fun hn dt htr hfu => hn dt ⟨htr, hfu⟩ ?_⟩
-  have := (R.eliminate_spec dt ⟨htr, hfu⟩).2.1
-  rwa [h] at this
-
-/-- The same for witnesses.  Right to left is `sat_of_satNonRedundant`. -/
-theorem RedundancyCriteria.sat_iff_of_eliminate_id (R : RedundancyCriteria registry)
-    (h : ∀ dt, R.eliminate dt = dt) : φ.Sat registry ↔ φ.SatNonRedundant registry R := by
-  refine ⟨fun ⟨dt, htr, hfu, hφ⟩ => ⟨dt, ⟨htr, hfu⟩, ?_, hφ⟩, TraceFormula.sat_of_satNonRedundant⟩
   have := (R.eliminate_spec dt ⟨htr, hfu⟩).2.1
   rwa [h] at this
 
@@ -316,10 +303,6 @@ theorem RedundancyCriteria.holds_iff_none :
     φ.Holds registry ↔ φ.HoldsNonRedundant registry RedundancyCriteria.none :=
   RedundancyCriteria.none.holds_iff_of_eliminate_id fun _ => rfl
 
-theorem RedundancyCriteria.sat_iff_none :
-    φ.Sat registry ↔ φ.SatNonRedundant registry RedundancyCriteria.none :=
-  RedundancyCriteria.none.sat_iff_of_eliminate_id fun _ => rfl
-
 end Statements
 
 /-! ## The statements over a model's criteria -/
@@ -386,12 +369,6 @@ theorem holds_iff_holdsNonRedundant_of_eliminate_id (_hb : φ.bridgeableB = true
     (h : ∀ dt, H.criteria.eliminate dt = dt) :
     Holds registry φ ↔ φ.HoldsNonRedundant registry H.criteria :=
   (holds_iff registry φ).trans (H.criteria.holds_iff_of_eliminate_id h)
-
-/-- The bridge for witnesses, with the same side condition. -/
-theorem sat_iff_satNonRedundant_of_eliminate_id (_hb : φ.bridgeableB = true)
-    (h : ∀ dt, H.criteria.eliminate dt = dt) :
-    Sat registry φ ↔ φ.SatNonRedundant registry H.criteria :=
-  (sat_iff registry φ).trans (H.criteria.sat_iff_of_eliminate_id h)
 
 end ModuloTheory
 
