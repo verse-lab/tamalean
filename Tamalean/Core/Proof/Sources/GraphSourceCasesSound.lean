@@ -144,11 +144,6 @@ theorem timeMetas_ltIdx' (s t : TimeMetaId) :
   simp [Constraint.ltIdx, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
     FormulaAtom.toTrace, TraceFormula.timeMetas]
 
-theorem timeMetas_eqTerm' (a b : Sig.GTermPattern) :
-    (Constraint.eqTerm a b).timeMetas = [] := by
-  simp [Constraint.eqTerm, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
-    FormulaAtom.toTrace, TraceFormula.timeMetas]
-
 /-- Every constraint of a node's body is at the node's slot. -/
 theorem nodeBody_slot {n : Node Sig} {p : TimeMetaId} {c : Constraint Sig}
     (hc : c ∈ nodeBody n p) {x : TimeMetaId} (hx : x ∈ c.timeMetas) : x = p := by

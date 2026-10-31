@@ -44,8 +44,7 @@ The third disjunct is **pattern-local**: it asks only about the symbols that occ
 query and in the registry patterns the soundness proof reads at the normalized valuation.
 
 * The carrier is argument-wise at every symbol `argwise` admits — the carrier-side law
-  `GTheory.ArgwiseFuncs`, supplied per theory (`GTheory.ofACSpec_argwiseFuncs` at the spec's
-  undeclared symbols).  The
+  `GTheory.ArgwiseFuncs`.  The
   gate reads the carrier's own `argwise`, whose law is the theory's `argwise_sound` field
   (`GTheory.argwiseFuncs_self`), so the gate stays a plain `Bool` on the registry,
   evaluated by `decide` inside stored plans with every call site and arity unchanged.
@@ -61,7 +60,7 @@ query and in the registry patterns the soundness proof reads at the normalized v
 
 The gate is therefore the destructor-free triple *or* that pattern-local condition.  The
 free theory is argument-wise at every symbol and normalizes to the identity, so the second
-disjunct is `true` there for every query (`certActionGate_free`, `certFactGate_free`) — a
+disjunct is `true` there for every query — a
 free model passes exactly as it did under the deleted identity-normalizing flag.
 `chainUnique` reads `certActionGate` (`actionConsumesFactCheckCS`, `ConsumeBridge`), whose
 disjuncts are cashed in in `RefutationCheckerSound`, and the lineage checks read
@@ -89,29 +88,9 @@ def GRuleRegistry.groundedCert (registry : GRuleRegistry Sig) : Bool :=
 
 /-! #### The pattern-local class
 
-`GTerm.argwiseAlongCert`/`GTermPattern.argwiseAlongCert`: every function symbol occurring in the
-term satisfies `argwise`; metavariables and atoms pass.  `concreteNormal` adds the atom side,
-decided on the carrier. -/
-
-namespace GTerm
-
-variable {TSig : GTermSignature}
-
-mutual
-
-/-- Every function symbol in the ground term satisfies `argwise`; atoms pass. -/
-def argwiseAlongCert (argwise : TSig.FunSym → Bool) : GTerm TSig → Bool
-  | .fresh _ => true
-  | .const _ => true
-  | .func f args => argwise f && argwiseAlongListCert argwise args
-
-def argwiseAlongListCert (argwise : TSig.FunSym → Bool) : List (GTerm TSig) → Bool
-  | [] => true
-  | t :: ts => argwiseAlongCert argwise t && argwiseAlongListCert argwise ts
-
-end
-
-end GTerm
+`GTermPattern.argwiseAlongCert`: every function symbol occurring in the pattern satisfies
+`argwise`; metavariables and atoms pass.  `concreteNormal` adds the atom side, decided on the
+carrier. -/
 
 namespace GTermPattern
 
@@ -209,7 +188,7 @@ def GRuleRegistry.conclusionsArgwiseNormal (registry : GRuleRegistry Sig)
 pattern-local condition along `argwise` (see the section docstring).  The trailing parameter
 defaults to the carrier's own `argwise`, which is `fun _ => true` for the free theory — so
 the gate is vacuously open exactly where the deleted identity-normalizing flag used to
-short-circuit it (`GTermPattern.argwiseAlongCert_all`). -/
+short-circuit it. -/
 def certActionGate (registry : GRuleRegistry Sig) (Q : GActionPattern Sig)
     (argwise : Sig.FunSym → Bool := registry.theory.argwise) : Bool :=
   (registry.theory.constructorStructural && registry.groundedCert && Q.constructorOnly)

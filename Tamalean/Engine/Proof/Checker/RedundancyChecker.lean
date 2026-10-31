@@ -10,7 +10,7 @@ public import Tamalean.Engine.Normalized.ConstraintLanguage
 /-!
 # The reductions over non-redundant traces
 
-`checkReduction` takes a reduction step on every valid trace (`checkReduction_sound`).  On the
+`checkReduction` takes a reduction step on every valid trace (`checkReductionFrom_soundOn`).  On the
 traces a model's redundancy criteria keep more is sound: what a criterion rules out can be used to
 split or order a branch, as Tamarin's constraint solver does (eager pair splitting, the merges of
 repeated knowledge, the ordering of deconstruction before construction).  `checkReductionR` is the

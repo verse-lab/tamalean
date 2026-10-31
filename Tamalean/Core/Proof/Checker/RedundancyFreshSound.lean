@@ -10,7 +10,7 @@ public import Tamalean.Core.Normalized.Constructible
 The fresh-names criterion (`freshNamesCriterion`), what it needs of a registry
 (`FreshNames.Requirements`), its redundancy elimination (`freshEliminate`) and the proofs that it
 keeps traces valid, establishes the criterion and keeps the labels without `KU` actions and
-pairing's criterion, the forbidden pattern `kdFresh`, and the package (`freshNames`).  The code
+pairing's criterion, the forbidden pattern `kdFresh`, and the package (`freshNamesStep`).  The code
 they are about is in `RedundancyFresh.lean`.
 -/
 
@@ -1064,14 +1064,6 @@ def freshNamesStep (hr : Requirements registry) (Pre : GDetailedTrace Sig → Pr
   preserves := hpre
   labels _ hv _ := kuFreeLabels_freshEliminate hr hv.1
   patterns := [kdFresh hr.laws]
-
-/-- **Fresh names after pairing**, as the built-in criteria assemble them: its elimination keeps
-pairing's criterion, since it inserts no `coerce`. -/
-def freshNames (heads : List (TransparentHead registry)) (hr : Requirements registry) :
-    RedundancyStep registry
-      (RedundancyCriteria.none.extend (pairing registry heads)).NonRedundant :=
-  freshNamesStep registry hr _ fun _ _ hn =>
-    ⟨trivial, pairingCriterion_freshEliminate heads hn.2⟩
 
 end Package
 

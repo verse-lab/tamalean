@@ -45,7 +45,7 @@ separate hypothesis of the soundness lemma (as for `actionConsumesFactCheckCS`).
 The leading conjunct is the **carrier gate** `certFactGate`: the conditional law
 (structural carrier, variable-originating registry, constructor-built `Lm`) *or* the
 pattern-local condition on `Lm` and the same-head registry conclusions.  A free carrier
-passes outright (`certFactGate_free`), and so does a carrier that folds a model's
+passes outright, and so does a carrier that folds a model's
 `equations:` into itself — its soundness (below) concluding about the **normalized**
 instances, which is all such a carrier pins. -/
 def lineageCoverCheck (registry : GRuleRegistry Sig) (Lm Lprev : GFactPattern Sig) : Bool :=

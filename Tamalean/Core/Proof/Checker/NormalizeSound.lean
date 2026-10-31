@@ -180,14 +180,6 @@ theorem GTermPattern.mem_metas_map_replaceP {p q : Sig.GTermPattern}
   obtain ⟨_, ⟨a, ha, rfl⟩, hma⟩ := hm
   exact ⟨a, ha, GTermPattern.mem_metas_replaceP hq a hma⟩
 
-/-- The same, for a fact pattern. -/
-theorem GFactPattern.mem_metas_replaceP {p q : Sig.GTermPattern}
-    (hq : ∀ m ∈ q.metas, m ∈ p.metas) {m : TermMetaId} (F : GFactPattern Sig)
-    (hm : m ∈ (F.replaceP p q).metas) : m ∈ F.metas := by
-  cases F with
-  | In t | Out t | Fr t | KD t | KU t => exact GTermPattern.mem_metas_replaceP hq t hm
-  | ProtoFact s args => exact GTermPattern.mem_metas_map_replaceP hq hm
-
 /-- The same, for an action pattern. -/
 theorem GActionPattern.mem_metas_replaceP {p q : Sig.GTermPattern}
     (hq : ∀ m ∈ q.metas, m ∈ p.metas) {m : TermMetaId} (A : GActionPattern Sig.toGActionSignature)

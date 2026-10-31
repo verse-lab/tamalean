@@ -714,17 +714,6 @@ theorem openExistsGeneral_extends (registry : GRuleRegistry Sig) {dt : GDetailed
     have hjp := hfresh _ hm j (NNFFormula.mem_timeMetas_of_free _ hfree)
     simp [ρ, TimeValuation.set, hjb, hjp]
 
-theorem openExistsGeneral_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    {next : Supply} {ctx : Ctx Sig} {bound : TimeMetaId} {body : NNFFormula Sig}
-    {cases : List (Supply × Ctx Sig)}
-    (hm : Constraint.formula (.exT bound body) ∈ ctx)
-    (hnext : next.Bounds ctx)
-    (h : openExistsGeneral next ctx bound body = some cases) (tv : Sig.TermValuation)
-    (iv : TimeValuation) (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ c ∈ cases, CtxRealized registry dt c.2 :=
-  realized_of_caseExtends hπ (openExistsGeneral_extends registry hm hnext h henv)
-
 end Refutation.Checker
 
 end Tamalean.Core

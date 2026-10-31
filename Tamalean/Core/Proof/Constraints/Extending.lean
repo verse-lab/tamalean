@@ -75,16 +75,6 @@ theorem Supply.Bounds.slot_lt_expand {next : Supply} {ctx : Ctx Sig} (hnext : ne
     s.val < next.slot :=
   Nat.lt_of_lt_of_le (slot_lt_ctxSlotCeil_expand hc hs) hnext.2
 
-/-- **A supply that bounds a context bounds its source view**: the constraints of the source view
-are those of the context and of its expansion. -/
-theorem Supply.Bounds.sourceView {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) :
-    next.Bounds ctx.sourceView :=
-  .of_lt
-    (fun _ hc _ hm =>
-      (Ctx.mem_sourceView hc).elim (hnext.term_lt_expand · hm) (hnext.term_lt · hm))
-    (fun _ hc _ hs =>
-      (Ctx.mem_sourceView hc).elim (hnext.slot_lt_expand · hs) (hnext.slot_lt · hs))
-
 /-- **A constraint of the context holds under valuations that agree below its supply.** -/
 theorem holds_of_agree {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)

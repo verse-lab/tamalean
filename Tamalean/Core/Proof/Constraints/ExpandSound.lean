@@ -17,8 +17,7 @@ constraint of the expansion is one of the context, or the ordering of an edge or
 
 A source that looks for a step reads the context's source view (`Ctx.sourceView`), its expansion followed
 by its nodes: it has every constraint of the context (`Ctx.mem_sourceView_of_mem`), holds where
-the context does (`Ctx.sourceView_holds`), and has the context's slot ceiling
-(`ctxSlotCeil_sourceView`).
+the context does (`Ctx.sourceView_holds`).
 -/
 
 @[expose] public section
@@ -166,16 +165,6 @@ theorem Ctx.mem_sourceView_of_mem {ctx : Ctx Sig} {c : Constraint Sig} (hc : c �
     | false => exact List.mem_append_left _ (Ctx.mem_expand_of_mem hc hn)
   · exact hc
 
-/-- A constraint of the expansion is one of the source view. -/
-theorem Ctx.mem_sourceView_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig}
-    (hc : c ∈ ctx.expand) : c ∈ ctx.sourceView := by
-  unfold Ctx.sourceView
-  split
-  · exact List.mem_append_left _ hc
-  · next hn =>
-      unfold Ctx.expand at hc
-      simpa [hn] using hc
-
 /-- A constraint of the source view is one of the expansion, or of the context. -/
 theorem Ctx.mem_sourceView {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.sourceView) :
     c ∈ ctx.expand ∨ c ∈ ctx := by
@@ -215,19 +204,6 @@ theorem ctxSlotCeil_le_of {ctx : Ctx Sig} {b : Nat}
   obtain ⟨c, hc, hv⟩ := List.mem_flatMap.mp hv
   obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hv
   exact h c hc s hs
-
-/-- **The source view has the context's slot ceiling.** -/
-theorem ctxSlotCeil_sourceView (ctx : Ctx Sig) :
-    ctxSlotCeil ctx.sourceView = ctxSlotCeil ctx := by
-  apply Nat.le_antisymm
-  · apply ctxSlotCeil_le_of
-    intro c hc s hs
-    rcases Ctx.mem_sourceView hc with h | h
-    · exact slot_lt_ctxSlotCeil_expand h hs
-    · exact slot_lt_ctxSlotCeil h hs
-  · apply ctxSlotCeil_le_of
-    intro c hc s hs
-    exact slot_lt_ctxSlotCeil (Ctx.mem_sourceView_of_mem hc) hs
 
 /-- **A metavariable of the expansion is below the context's term ceiling.** -/
 theorem le_ctxTermCeil_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.expand)

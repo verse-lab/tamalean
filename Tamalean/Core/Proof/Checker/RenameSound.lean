@@ -34,14 +34,6 @@ open Tamalean.Core
 variable {Sig : GProtocolSignature}
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
-/-- A fact pattern substituted by `σ` has under `tv` the value it has under `σ`'s patterns'
-values. -/
-theorem fact_evalT_subst (T : GTheory Sig) (σ : TermMetaId → Sig.GTermPattern)
-    (F : GFactPattern Sig) (tv : Sig.TermValuation) :
-    (F.subst σ).evalT T tv = F.evalT T (fun m => (σ m).eval tv) := by
-  unfold GFactPattern.evalT
-  rw [GFactPattern.eval_subst]
-
 /-- A normal-form condition substituted by `σ` holds under `tv` exactly when it does under `σ`'s
 patterns' values, when the substitute of each of its metavariables has a normal-form instance
 under the normal forms of `tv`'s values. -/

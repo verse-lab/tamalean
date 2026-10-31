@@ -20,7 +20,7 @@ The reductions that need non-redundant traces are proved in the form that extend
 application or of a union) logs the arguments' `KU` at new slots from the context's supply; the
 merges (`kuUnique`, `kdUnique`) and the ordering (`kdBeforeKu`) add what holds under the
 context's valuations.  So one reduction over non-redundant traces has a case in that form
-(`checkReductionFromR_caseExtends`, `checkReductionR_extends`), under the hypothesis of
+(`checkReductionFromR_caseExtends`), under the hypothesis of
 `checkReductionFrom_caseExtendsOn` for the sources; that a realized context has a realized case
 (`checkReductionFromR_sound`, `checkReductionR_sound`) does not need it.
 
@@ -270,32 +270,6 @@ instance ReductionEvidence.extend_sound {registry : GRuleRegistry Sig}
     fun g hg => (h.constructionNormal_sound g hg).weaken fun _ h => h.1,
     fun g hg => (h.constructionNormalAC_sound g hg).weaken fun _ h => h.1⟩
 
-/-- …and of the same criteria without their forbidden patterns, which keep the same traces. -/
-instance ReductionEvidence.withoutPatterns {registry : GRuleRegistry Sig}
-    {R : RedundancyCriteria registry} [e : ReductionEvidence R] :
-    ReductionEvidence R.withoutPatterns where
-  transparent := e.transparent
-  kuUnique := e.kuUnique
-  kdUnique := e.kdUnique
-  kdBeforeKu := e.kdBeforeKu
-  freshNames := e.freshNames
-  unions := e.unions
-  constructionNormal := e.constructionNormal
-  constructionNormalAC := e.constructionNormalAC
-
-instance ReductionEvidence.withoutPatterns_sound {registry : GRuleRegistry Sig}
-    {R : RedundancyCriteria registry} [e : ReductionEvidence R] [h : ReductionEvidenceSound R] :
-    @ReductionEvidenceSound Sig registry R.withoutPatterns ReductionEvidence.withoutPatterns :=
-  ⟨h.transparent_sound, h.kuUnique_sound, h.kdUnique_sound, h.kdBeforeKu_sound, h.unions_sound,
-    h.constructionNormal_sound, h.constructionNormalAC_sound⟩
-
-/-- The criteria contribute to the checker over non-redundant traces: a forbidden pattern, or
-evidence for a reduction. -/
-def _root_.Tamalean.Core.RedundancyCriteria.hasHooks {registry : GRuleRegistry Sig}
-    (R : RedundancyCriteria registry) [e : ReductionEvidence R] : Bool :=
-  !R.patterns.isEmpty || !e.transparent.isEmpty || e.kuUnique || e.kdUnique || e.kdBeforeKu ||
-    !e.unions.isEmpty || !e.constructionNormal.isEmpty || !e.constructionNormalAC.isEmpty
-
 /-! ## What the checker reads from the criteria -/
 
 /-- **The data the checker reads from the criteria `R`** and their evidence: the checks of their
@@ -470,18 +444,6 @@ theorem kuImplicitAdded_extends {registry : GRuleRegistry Sig} {dt : GDetailedTr
   · simp only [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
     rw [hiv', hjv]
     exact hlt
-
-/-- **The context with the logged `KU` of `as` at fresh slots before `#j` is realized**, when each
-was logged before the step of `#j` (`kuImplicitAdded_extends`). -/
-theorem realized_kuImplicitAdded {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
-    {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {tv : Sig.TermValuation}
-    {iv : TimeValuation} (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {j : TimeMetaId} {x : Constraint Sig}
-    (hx : x ∈ ctx) (hjx : j ∈ x.timeMetas) (as : List Sig.GTermPattern)
-    (hw : ∀ m (hm : m < as.length), ∃ k, ∃ hk : k < dt.length, k < iv j ∧
-      GAction.KU (registry.theory.normTerm ((as[m]).eval tv)) ∈ (dt[k]'hk).label) :
-    CtxRealized registry dt (kuImplicitAdded next.slot j 0 as ++ ctx) :=
-  (kuImplicitAdded_extends hnext henv hx hjx as hw).realized hπ
 
 /-- The slot of an observation occurs in it. -/
 theorem mem_timeMetas_observed (A : GActionPattern Sig) (j : TimeMetaId) :
@@ -1181,11 +1143,6 @@ theorem checkReductionFromR_eq {next : Supply} {ctx : Ctx Sig} {r : Reduction Si
   | solveAction s A => simp only [checkReductionFromR, hD, tableSolveActionCases?]; rfl
   | _ => first | rfl | simp [Reduction.needsNonRedundant] at h
 
-theorem checkReductionR_eq {ctx : Ctx Sig} {r : Reduction Sig} (hD : D.table = [])
-    (h : r.needsNonRedundant = false) :
-    checkReductionR registry D ctx r = checkReduction registry ctx r := by
-  rw [checkReductionR, checkReduction, checkReductionFromR_eq registry D hD h]
-
 /-- **A reduction other than `solveAction` reads no source table**: it is checked with the data
 and a table as with the data. -/
 theorem checkReductionFromR_withTable {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
@@ -1348,27 +1305,6 @@ theorem checkReductionFromR_caseExtends
     exact checkReductionFrom_caseExtendsOn registry hv.1 hv.2 hn hπ hnext hred
       henv
 
-/-- **Reduction soundness over non-redundant traces in the extending form**, for a reduction
-checked on a context by itself: on a valid trace the criteria keep, valuations under which the
-context holds, with a provider assignment of the trace, extend to valuations under which one of
-the cases holds, with the same provider assignment; the two agree below the context's ceilings,
-the supply the reduction is checked from (`checkReductionFromR_caseExtends`). -/
-theorem checkReductionR_extends
-    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
-    (hn : R.NonRedundant dt) (hπ : Providers dt π) {ctx : Ctx Sig} {r : Reduction Sig}
-    {ctxs : List (Ctx Sig)} (hred : checkReductionR registry R.checkerData ctx r = some ctxs)
-    {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, ∃ tv' iv',
-      (∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m) ∧
-      (∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x) ∧
-      ∀ x ∈ ctx', x.holds registry dt tv' iv' π :=
-  let ⟨_, hred, hctxs⟩ := checkReductionR_eq_some hred
-  let ⟨c, hmem, _, _, _, h⟩ :=
-    checkReductionFromR_caseExtends registry R [] TableCoversOn.nil hv hn hπ
-      (Supply.ofCtx_bounds ctx) hred henv
-  ⟨c.2, hctxs ▸ mem_caseCtxs hmem, h⟩
-
 /-- **A reduction over non-redundant traces, from a supply, keeps a context realized** on a valid
 trace the criteria keep: a realized context that its supply bounds has a realized case that its
 supply bounds.  A reduction that needs non-redundant traces has a case in the extending form, by
@@ -1517,21 +1453,5 @@ theorem checkReductionFromG_sound (T : List (SourceEntry Sig))
   exact hrest r hred
 
 end Sound
-
-/-- **Reduction soundness over every trace in the extending form**: with the data of no criteria,
-for sources certified over every trace, in the extending form over every trace too. -/
-theorem checkReductionR_extends_all (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hπ : Providers dt π)
-    {ctx : Ctx Sig} {r : Reduction Sig} {ctxs : List (Ctx Sig)}
-    (hred : checkReductionR registry
-      (RedundancyCriteria.none (registry := registry)).checkerData ctx r = some ctxs)
-    {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, ∃ tv' iv',
-      (∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m) ∧
-      (∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x) ∧
-      ∀ x ∈ ctx', x.holds registry dt tv' iv' π :=
-  checkReductionR_extends registry RedundancyCriteria.none
-    hv trivial hπ hred henv
 
 end Tamalean.Core.Refutation.Checker

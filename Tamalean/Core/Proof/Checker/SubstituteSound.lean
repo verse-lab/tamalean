@@ -72,14 +72,6 @@ theorem subst_substAt_eval (T : GTheory Sig) {tv : Sig.TermValuation} {x : TermM
   rw [GTermPattern.eval_subst]
   exact normTerm_eval_congr T p fun y _ => substAt_eval T h y
 
-/-- The same, for a fact pattern. -/
-theorem evalT_subst_substAt (T : GTheory Sig) {tv : Sig.TermValuation} {x : TermMetaId}
-    {t : Sig.GTermPattern} (h : T.normTerm (t.eval tv) = T.normTerm (tv x))
-    (F : GFactPattern Sig) : (F.subst (substAt x t)).evalT T tv = F.evalT T tv := by
-  rw [show (F.subst (substAt x t)).evalT T tv = F.evalT T (fun y => (substAt x t y).eval tv) by
-    unfold GFactPattern.evalT; rw [GFactPattern.eval_subst]]
-  exact GFactPattern.evalT_congr_normal T F fun y _ => substAt_eval T h y
-
 /-- The same, for a sort condition. -/
 theorem condition_subst_substAt (T : GTheory Sig) {tv : Sig.TermValuation} {x : TermMetaId}
     {t : Sig.GTermPattern} (h : T.normTerm (t.eval tv) = T.normTerm (tv x))

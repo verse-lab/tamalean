@@ -22,35 +22,6 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## Heads of normal forms -/
 
-@[simp] theorem hasHeadSubList_eq (g : Sig.FunSym) (ts : List Sig.GTerm) :
-    hasHeadSubList g ts = ts.any (hasHeadSub g) := by
-  induction ts with
-  | nil => rfl
-  | cons t ts ih => simp [hasHeadSubList, ih]
-
-theorem hasHeadSub_func (g f : Sig.FunSym) (args : List Sig.GTerm) :
-    hasHeadSub g (.func f args) = (decide (f = g) || args.any (hasHeadSub g)) := by
-  rw [show hasHeadSub g (.func f args) = (decide (f = g) || hasHeadSubList g args) from rfl,
-    hasHeadSubList_eq]
-
-/-- No `g`-headed subterm, as computed. -/
-theorem hasHeadSub_sound (g : Sig.FunSym) :
-    ∀ t : Sig.GTerm, hasHeadSub g t = false → ∀ bs, ¬ (GTerm.func g bs).IsSubterm t := by
-  intro t
-  induction t using GTerm.inductionOn with
-  | fresh n => intro _ bs h; exact GTerm.IsSubterm.not_fresh h
-  | const c => intro _ bs h; exact GTerm.IsSubterm.not_const h
-  | func f args ih =>
-      intro hf bs h
-      rw [hasHeadSub_func, Bool.or_eq_false_iff, decide_eq_false_iff_not] at hf
-      obtain ⟨hfg, hargs⟩ := hf
-      cases h with
-      | refl => exact hfg rfl
-      | func ha hsub =>
-          exact ih _ ha (by
-            rw [List.any_eq_false] at hargs
-            simpa using hargs _ ha) bs hsub
-
 /-! ## What a pattern's normal form may look like -/
 
 /-- A term whose normal form is an atom. -/

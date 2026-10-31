@@ -95,32 +95,9 @@ def matchActionPat : GActionPattern Sig → GActionPattern Sig → Bindings Sig 
 -- ============================================================================
 
 /-- A backward-search source: a registered rule that can produce the queried
-fact/action, together with the parameter bindings the match determined.  The
-subgoals it introduces are computed on demand by `Source.subgoals`. -/
+fact/action, together with the parameter bindings the match determined. -/
 structure Source (Sig : GProtocolSignature) where
   rule : GLawfulProtocolRule Sig
   bindings : Bindings Sig
-
-/-- The new queries this source introduces: the rule's premises with the match
-bindings substituted in (parameters left undetermined remain as the rule's own
-meta IDs). -/
-def Source.subgoals (src : Source Sig) : List (GFactPattern Sig) :=
-  src.rule.rule.premises.map (·.subst src.bindings.toSubst)
-
-/-- All registry rules that can emit an action matching `query`, each with the
-bindings the match determined. -/
-def GRuleRegistry.actionSources (registry : GRuleRegistry Sig)
-    (query : GActionPattern Sig) : List (Source Sig) :=
-  registry.rules.flatMap fun lr =>
-    lr.rule.actions.filterMap fun ap =>
-      (matchActionPat ap query []).map fun σ => ⟨lr, σ⟩
-
-/-- All registry rules that can conclude a fact matching `query`, each with the
-bindings the match determined. -/
-def GRuleRegistry.factSources (registry : GRuleRegistry Sig)
-    (query : GFactPattern Sig) : List (Source Sig) :=
-  registry.rules.flatMap fun lr =>
-    lr.rule.conclusions.filterMap fun fp =>
-      (matchFactPat fp query []).map fun σ => ⟨lr, σ⟩
 
 end Tamalean.Core

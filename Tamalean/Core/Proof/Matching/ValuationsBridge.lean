@@ -66,11 +66,4 @@ theorem factTarget_eval {σ : Bindings Sig} {qv val : Sig.TermValuation}
     tp.eval val = (tp.subst σ.toSubst).eval qv := by
   rw [GFactPattern.eval_subst]; exact GFactPattern.eval_congr tp hagree
 
-/-- An action target whose metas the agreement covers re-expresses as the next
-query under `qv`. -/
-theorem actionTarget_eval {σ : Bindings Sig} {qv val : Sig.TermValuation}
-    {tp : GActionPattern Sig} (hagree : ∀ id ∈ tp.metas, val id = (σ.toSubst id).eval qv) :
-    tp.eval val = (tp.subst σ.toSubst).eval qv := by
-  rw [GActionPattern.eval_subst]; exact GActionPattern.eval_congr tp hagree
-
 end Tamalean.Core
