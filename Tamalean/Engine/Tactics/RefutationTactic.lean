@@ -843,6 +843,80 @@ private def replaceByMpr (g : MVarId) (h : Expr) : MetaM MVarId := do
   g.assign (← mkAppM ``Iff.mpr #[h, g'])
   return g'.mvarId!
 
+/-! ### Restrictions -/
+
+/-- The statements under restrictions (`Tamalean/Core/NonRedundant/Restrictions.lean`), each with
+the theorem that states it as the statement of one formula without them, and whether that formula
+is `restricted` (all-traces) rather than `admitted` (exists-trace). -/
+private def underStatements : List (Name × Name × Bool) :=
+  [(`Tamalean.Core.ModuloTheory.HoldsUnder, `Tamalean.Core.ModuloTheory.holdsUnder_iff, true),
+   (`Tamalean.Core.ModuloTheory.SatUnder, `Tamalean.Core.ModuloTheory.satUnder_iff, false),
+   (`Tamalean.Core.TraceFormula.HoldsUnder, `Tamalean.Core.TraceFormula.holdsUnder_iff, true),
+   (`Tamalean.Core.TraceFormula.SatUnder, `Tamalean.Core.TraceFormula.satUnder_iff, false),
+   (`Tamalean.Core.TraceFormula.HoldsNonRedundantUnder,
+    `Tamalean.Core.TraceFormula.holdsNonRedundantUnder_iff, true),
+   (`Tamalean.Core.TraceFormula.SatNonRedundantUnder,
+    `Tamalean.Core.TraceFormula.satNonRedundantUnder_iff, false)]
+
+/-- The elements of a list, unfolding definitions until it is a literal, or `none`. -/
+private partial def listElems? (e : Expr) : MetaM (Option (List Expr)) := do
+  let e ← whnfD e
+  if e.isAppOfArity ``List.nil 1 then return some []
+  if e.isAppOfArity ``List.cons 3 then
+    return (← listElems? e.appArg!).map (e.appFn!.appArg! :: ·)
+  return none
+
+/-- The conjunction of the restrictions `Rs`, as `TraceFormula.conj` builds it. -/
+private def conjFormula (sig : Expr) : List Expr → Expr
+  | [] => mkApp (mkConst ``TraceFormula.tt) sig
+  | [r] => r
+  | r :: rs => mkApp3 (mkConst ``TraceFormula.and) sig r (conjFormula sig rs)
+
+/-- The formula `TraceFormula.restricted Rs φ` (`restricted`) or `TraceFormula.admitted Rs φ`,
+written out over the elements `Rs` of the restrictions' list: `φ` for none, else their
+conjunction implying `φ`, or conjoined with it. -/
+private def underFormula (sig : Expr) (restricted : Bool) (Rs : List Expr) (φ : Expr) : Expr :=
+  if Rs.isEmpty then φ
+  else mkApp3 (mkConst (if restricted then ``TraceFormula.imp else ``TraceFormula.and)) sig
+    (conjFormula sig Rs) φ
+
+/-- Unfold the head of a statement until it is one of `underStatements`' (or nothing unfolds). -/
+private partial def exposeUnder (e : Expr) : MetaM Expr := do
+  if underStatements.any (e.isAppOf ·.1) then return e
+  match ← unfoldDefinition? e with
+  | some e' => exposeUnder e'
+  | none => return e
+
+/-- **Take a statement under restrictions, or its negation, to the statement of one formula**:
+`ModuloTheory.HoldsUnder registry Rs φ` becomes `ModuloTheory.Holds registry (φ.restricted Rs)`
+through `ModuloTheory.holdsUnder_iff`, and so for each statement of `underStatements`, with the
+formula written out over the restrictions, which are its antecedent, or conjuncts (`underFormula`;
+the goal changes by unfolding only).  Every tactic then reads the restrictions as part of the
+lemma: formulas of its seed, and evaluated by the kernel's check of a trace.  Every other goal
+is returned as it is. -/
+def enterRestrictions (g : MVarId) : MetaM MVarId := do
+  let t ← instantiateMVars (← g.getType)
+  let (neg, s) := if t.isAppOfArity ``Not 1 then (true, t.appArg!) else (false, t)
+  let s ← exposeUnder s
+  let some (_, thm, restricted) := underStatements.find? (s.isAppOf ·.1) | return g
+  let h ← mkConstWithFreshMVarLevels thm
+  let (args, _, ty) ← forallMetaTelescopeReducing (← inferType h)
+  let some (a, b) := ty.app2? ``Iff | throwError "check: expected an equivalence{indentExpr ty}"
+  unless ← isDefEq a s do throwError "check: the goal is not the statement{indentExpr a}"
+  let iff ← instantiateMVars (mkAppN h args)
+  let b ← instantiateMVars b
+  -- the formula, the last argument of the statement, written out over the restrictions
+  let some Rs ← listElems? (← instantiateMVars args[args.size - 2]!)
+    | throwError "the restrictions of this statement are not a list the tactics can read\
+        {indentExpr args[args.size - 2]!}"
+  let sig ← instantiateMVars args[0]!
+  let φ ← instantiateMVars args[args.size - 1]!
+  let b := mkApp b.appFn! (underFormula sig restricted Rs φ)
+  let g' ← mkFreshExprSyntheticOpaqueMVar (if neg then mkNot b else b) (← g.getTag)
+  g.assign (← if neg then mkAppM ``mt #[← mkAppM ``Iff.mp #[iff], g']
+    else mkAppM ``Iff.mpr #[iff, g'])
+  return g'.mvarId!
+
 /-! ### The full attacker -/
 
 /-- The registry whose full registry `registry` is (`GRuleRegistry.withDestructorConstructions
@@ -1125,9 +1199,11 @@ the bridge, where it applies, and an error that says what to do where it does no
 a goal is entered over"); over every trace (`overEveryTrace`, for `certify_all_traces`),
 `φ.Holds registry`, `ModuloTheory.Holds registry φ` through `ModuloTheory.holds_iff`, which is
 where the registry's faithfulness to its equations is spent.  A lemma against the full attacker is
-taken to the registry's attacker first (`enterFullAttacker`). -/
+taken to the registry's attacker first (`enterFullAttacker`), and a lemma under restrictions is first
+the lemma of one formula (`enterRestrictions`). -/
 def checkerGoal (tactic : String) (overEveryTrace : Bool) (g : MVarId) :
     Lean.Elab.Tactic.TacticM MVarId := do
+  let g ← enterRestrictions g
   let g ← enterFullAttacker tactic overEveryTrace g
   unless overEveryTrace do
     return ← nonRedundantTarget tactic g (← readStatement (← g.getType))

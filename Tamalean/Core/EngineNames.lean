@@ -11,6 +11,7 @@ public import Tamalean.Core.Normalized.ModuloTheorySound
 public import Tamalean.Core.Normalized.RegistrySound
 public import Tamalean.Core.Normalized.WitnessSound
 public import Tamalean.Core.NonRedundant.Redundancy
+public import Tamalean.Core.NonRedundant.Restrictions
 public import Tamalean.Core.Proof.Sources.TraceFacts
 public import Tamalean.Engine.Proof.Checker.RefutationChecker
 public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
@@ -47,6 +48,7 @@ meta import Tamalean.Core.Normalized.ModuloTheorySound
 meta import Tamalean.Core.Normalized.RegistrySound
 meta import Tamalean.Core.Normalized.WitnessSound
 meta import Tamalean.Core.NonRedundant.Redundancy
+meta import Tamalean.Core.NonRedundant.Restrictions
 meta import Tamalean.Core.Proof.Sources.TraceFacts
 meta import Tamalean.Engine.Proof.Checker.RefutationChecker
 meta import Tamalean.Core.Proof.Checker.RefutationCheckerSound
@@ -138,14 +140,18 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.HasRedundancyCriteria.criteria, .definition),
     (`Tamalean.Core.ModuloTheory.Holds, .definition),
     (`Tamalean.Core.ModuloTheory.HoldsNonRedundant, .definition),
+    (`Tamalean.Core.ModuloTheory.HoldsUnder, .definition),
     (`Tamalean.Core.ModuloTheory.Sat, .definition),
     (`Tamalean.Core.ModuloTheory.SatNonRedundant, .definition),
+    (`Tamalean.Core.ModuloTheory.SatUnder, .definition),
     (`Tamalean.Core.ModuloTheory.holds_iff, .theorem),
     (`Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant, .theorem),
+    (`Tamalean.Core.ModuloTheory.holdsUnder_iff, .theorem),
     (`Tamalean.Core.ModuloTheory.holds_withDestructorConstructions_iff, .theorem),
     (`Tamalean.Core.ModuloTheory.not_holds_of_witness, .theorem),
     (`Tamalean.Core.ModuloTheory.not_holds_withDestructorConstructions_of_not_holds, .theorem),
     (`Tamalean.Core.ModuloTheory.sat_of_witness, .theorem),
+    (`Tamalean.Core.ModuloTheory.satUnder_iff, .theorem),
     (`Tamalean.Core.ModuloTheory.sat_withDestructorConstructions_of_sat, .theorem),
     (`Tamalean.Core.NNFFormula.eval, .definition),
     (`Tamalean.Core.NNFFormula.evalT, .definition),
@@ -205,13 +211,21 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.TraceFormula.HoldsE, .definition),
     (`Tamalean.Core.TraceFormula.HoldsNonRedundant, .definition),
     (`Tamalean.Core.TraceFormula.HoldsNonRedundant.intro, .theorem),
+    (`Tamalean.Core.TraceFormula.HoldsNonRedundantUnder, .definition),
+    (`Tamalean.Core.TraceFormula.HoldsUnder, .definition),
     (`Tamalean.Core.TraceFormula.Sat, .definition),
     (`Tamalean.Core.TraceFormula.SatE, .definition),
     (`Tamalean.Core.TraceFormula.SatNonRedundant, .definition),
+    (`Tamalean.Core.TraceFormula.SatNonRedundantUnder, .definition),
+    (`Tamalean.Core.TraceFormula.SatUnder, .definition),
     (`Tamalean.Core.TraceFormula.destructorNames, .definition),
     (`Tamalean.Core.TraceFormula.evalT, .definition),
+    (`Tamalean.Core.TraceFormula.holdsNonRedundantUnder_iff, .theorem),
+    (`Tamalean.Core.TraceFormula.holdsUnder_iff, .theorem),
     (`Tamalean.Core.TraceFormula.holds_withDestructorConstructions_iff, .theorem),
     (`Tamalean.Core.TraceFormula.not_holds_withDestructorConstructions_of_not_holds, .theorem),
+    (`Tamalean.Core.TraceFormula.satNonRedundantUnder_iff, .theorem),
+    (`Tamalean.Core.TraceFormula.satUnder_iff, .theorem),
     (`Tamalean.Core.TraceFormula.sat_withDestructorConstructions_of_sat, .theorem),
     (`Tamalean.Core.TraceFormula.toNNF_evalT, .theorem),
     (`Tamalean.Core.Witness.not_holdsNonRedundant_of_check, .theorem),
