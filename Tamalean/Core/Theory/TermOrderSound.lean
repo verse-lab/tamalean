@@ -276,11 +276,6 @@ theorem le_trans {a b c : GTerm TSig} (h₁ : le a b = true) (h₂ : le b c = tr
     | eq => rw [← (cmp_eq_iff b c).mp hbc, hab]; simp
     | lt => rw [cmp_lt_trans a b c hab hbc]; simp
 
-/-- `le_antisymm`, with the terms explicit — the form the sorted-list lemmas take as a
-hypothesis. -/
-theorem le_antisymm' : ∀ a b : GTerm TSig, le a b = true → le b a = true → a = b :=
-  fun _ _ h₁ h₂ => le_antisymm h₁ h₂
-
 /-- `le_trans`, with the terms explicit. -/
 theorem le_trans' : ∀ a b c : GTerm TSig, le a b = true → le b c = true → le a c = true :=
   fun _ _ _ h₁ h₂ => le_trans h₁ h₂

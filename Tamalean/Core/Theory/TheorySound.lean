@@ -110,12 +110,6 @@ def ofACSpec (A : AC.ACSpec Sig.toGTermSignature) : GTheory Sig where
   acCanon := AC.acNorm A
   acCanon_law := ⟨AC.acNorm_head A, AC.acNorm_idempotent A⟩
 
-/-- Outside the declared AC symbols, the AC carrier normalizes argumentwise. -/
-theorem ofACSpec_normFunc_argwise (A : AC.ACSpec Sig.toGTermSignature) {f : Sig.FunSym}
-    (h : A.declFor f = none) (args : List Sig.GTerm) :
-    (ofACSpec A).normTerm (.func f args) = .func f (args.map (ofACSpec A).normTerm) :=
-  AC.acNorm_func_id A f args (Or.inl h)
-
 /-- Build a theory from the one user-facing operation: a certified idempotent
 term normalizer.  The framework lifts it over facts and actions.  Generic
 projection matching stays disabled unless a separately verified theory-aware
@@ -183,7 +177,7 @@ theorem freshSafe_of_flag (T : GTheory Sig) (h : T.freshSafe = true) : T.FreshSa
 
 /-- Equality modulo a theory is represented operationally by equality of normal
 forms.  For concrete theories this definition is connected to their equation closure
-(see `ofACSpec_termEq_iff` below). -/
+where a model's `ModuloTheory` is built (`ModuloTheory.ofCarrier`). -/
 def TermEq (T : GTheory Sig) (s t : Sig.GTerm) : Prop :=
   T.normTerm s = T.normTerm t
 
@@ -229,11 +223,6 @@ theorem normAction_normalized (T : GTheory Sig) (a : GAction Sig) :
 @[simp] theorem free_termEq_iff (s t : Sig.GTerm) :
     (free Sig).TermEq s t ↔ s = t := by
   rfl
-
-/-- The AC carrier represents precisely the equation closure of its spec. -/
-theorem ofACSpec_termEq_iff (A : AC.ACSpec Sig.toGTermSignature) (s t : Sig.GTerm) :
-    (ofACSpec A).TermEq s t ↔ Normalization.EquationalEq A.equations s t :=
-  (AC.acNorm_isNormalizingFor A s t).symm
 
 end GTheory
 
@@ -289,25 +278,6 @@ theorem GActionPattern.evalT_replaceP (T : GTheory Sig)
       exact GTermPattern.evalT_replaceP T h p
   | ProtoAction a args =>
       simp only [GActionPattern.replaceP, GActionPattern.eval, GAction.mapTerms,
-        List.map_map]
-      congr 1
-      simpa [Function.comp_def, GTermPattern.evalT] using
-        List.map_congr_left (l := args) (fun p _ => GTermPattern.evalT_replaceP T h p)
-
-/-- Fact-level lifting of `GTermPattern.evalT_replaceP`. -/
-theorem GFactPattern.evalT_replaceP (T : GTheory Sig)
-    {src dst : Sig.GTermPattern} {tv : Sig.TermValuation}
-    (h : T.TermEq (src.eval tv) (dst.eval tv)) (F : GFactPattern Sig) :
-    (F.replaceP src dst).evalT T tv = F.evalT T tv := by
-  unfold GFactPattern.evalT
-  rw [T.normFact_eq, T.normFact_eq]
-  cases F with
-  | In p | Out p | Fr p | KD p | KU p =>
-      simp only [GFactPattern.replaceP, GFactPattern.eval, GFact.mapTerms]
-      congr 1
-      exact GTermPattern.evalT_replaceP T h p
-  | ProtoFact f args =>
-      simp only [GFactPattern.replaceP, GFactPattern.eval, GFact.mapTerms,
         List.map_map]
       congr 1
       simpa [Function.comp_def, GTermPattern.evalT] using

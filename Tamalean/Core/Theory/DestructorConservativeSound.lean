@@ -80,14 +80,6 @@ theorem destrTop_conservative (R : RTheory TSig) (D : DestructorRules TSig) :
         List.map_congr_left fun a ha => destrTop_conservative R D a (hargs a ha)
       rw [norm_func, norm_func, hmap, destrTop_of_none R D hf]
 
-/-- The same statement for the combined theory as an `RTheory` (needs the composability
-side conditions only to build the theory). -/
-theorem withDestructors_rNorm_eq (R : RTheory TSig) (D : DestructorRules TSig)
-    (hc : R.Composable) (hd : D.DisjointFrom R) (t : GTerm TSig)
-    (ht : destrFree D t = true) :
-    (RTheory.withDestructors R D hc hd).rNorm t = R.rNorm t :=
-  destrTop_conservative R D t ht
-
 /-! ## The free base: the combined normalizer is the identity -/
 
 /-- The free base theory: no AC declarations, no rules. -/

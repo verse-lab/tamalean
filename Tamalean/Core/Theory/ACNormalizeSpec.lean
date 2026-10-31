@@ -17,8 +17,7 @@ What does **not** need `NormalizerCert` comes first:
 * `topShape_acTop` / `topShape_acNorm` — normalization never changes a head or an
   arity.  This is what keeps `clash`'s head and arity disjuncts sound modulo the
   theory, and what `acTop_not_fresh` (no constructor application ever normalizes to an
-  atom) and `not_app_acNorm` come from: the sorted bag has at least two elements
-  (`insertAll_bag_length`).
+  atom) comes from: the sorted bag has at least two elements (`insertAll_bag_length`).
 * `acNorm_func_id` — where normalization is argument-wise, hence injective.
 
 The `NormalizerCert` proof goes through the structural invariant `Canon A`, which asks that
@@ -253,12 +252,6 @@ theorem acNorm_not_fresh (A : ACSpec TSig) (f : TSig.FunSym) (args : List (GTerm
     ¬ (acNorm A (.func f args)).IsFresh := by
   rw [acNorm_func]; exact acTop_not_fresh A f _
 
-/-- Normalizing preserves "is not a binary `f` application", for any `f`. -/
-theorem not_app_acNorm (A : ACSpec TSig) (f : TSig.FunSym) {t : GTerm TSig}
-    (h : ¬ Spine.IsApp f t) : ¬ Spine.IsApp f (acNorm A t) := by
-  rw [isApp_iff_topShape, topShape_acNorm]
-  rwa [isApp_iff_topShape] at h
-
 /-! ## §B  Where normalization is argument-wise -/
 
 /-- Away from a declared binary head, `acNorm` distributes over arguments — hence is
@@ -450,7 +443,7 @@ sorted, and each of its elements is canonical and not an `f`-application.
 
 The step case is where the fixed-point hypothesis is spent: `acTop_ac` writes the
 canonical `f(a,b)` as `rebuild f c (x :: cs)` over the sorted union of the two
-sub-bags, `rebuild_inj`'s companion `spineOf_rebuild` then reads that very list back
+sub-bags, `spineOf_rebuild` then reads that very list back
 off as the bag — legitimately, because the union's elements come from the sub-bags,
 which the induction hypothesis says are not `f`-applications. -/
 theorem canon_bag_ac (A : ACSpec TSig) {f : TSig.FunSym} {d : SpineDecl TSig}

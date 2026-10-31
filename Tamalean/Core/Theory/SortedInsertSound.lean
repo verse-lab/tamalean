@@ -34,67 +34,6 @@ theorem sortedInsert_length (x : GTerm TSig) (l : List (GTerm TSig)) :
   | cons c cs ih =>
       by_cases h : le x c <;> simp [sortedInsert_cons, h, ih]
 
-theorem mem_sortedInsert {a x : GTerm TSig} {l : List (GTerm TSig)} :
-    a ∈ sortedInsert x l ↔ a = x ∨ a ∈ l := by
-  induction l with
-  | nil => simp
-  | cons c cs ih =>
-      by_cases h : le x c
-      · simp [sortedInsert_cons, h]
-      · simp only [sortedInsert_cons, ite_eq_right h, List.mem_cons, ih]
-        exact or_left_comm
-
-/-! ## Commutativity of insertion -/
-
-section Order
-
-variable (hTotal : ∀ a b : GTerm TSig, le a b = true ∨ le b a = true)
-
-variable (hAnti : ∀ {a b : GTerm TSig}, le a b = true → le b a = true → a = b)
-
-variable (hTrans : ∀ {a b c : GTerm TSig}, le a b = true → le b c = true → le a c = true)
-
-include hTotal hAnti hTrans in
-theorem sortedInsert_comm_of (x y : GTerm TSig) (l : List (GTerm TSig)) :
-    sortedInsert y (sortedInsert x l) = sortedInsert x (sortedInsert y l) := by
-  induction l with
-  | nil =>
-      by_cases hxy : le x y = true
-      · by_cases hyx : le y x = true
-        · have : x = y := hAnti hxy hyx
-          subst this; rfl
-        · simp [sortedInsert_cons, hxy, hyx]
-      · have hyx : le y x = true := by
-          rcases hTotal x y with h | h
-          · exact absurd h hxy
-          · exact h
-        simp [sortedInsert_cons, hxy, hyx]
-  | cons c cs ih =>
-      by_cases hxc : le x c = true
-      · by_cases hyc : le y c = true
-        · -- both go in front of `c`
-          by_cases hxy : le x y = true
-          · by_cases hyx : le y x = true
-            · have : x = y := hAnti hxy hyx
-              subst this; rfl
-            · simp [sortedInsert_cons, hxc, hyc, hxy, hyx]
-          · have hyx : le y x = true := by
-              rcases hTotal x y with h | h
-              · exact absurd h hxy
-              · exact h
-            simp [sortedInsert_cons, hxc, hyc, hxy, hyx]
-        · -- `x` in front of `c`, `y` behind it; transitivity forces `¬ le y x`
-          have hyx : le y x ≠ true := fun h => hyc (hTrans h hxc)
-          simp [sortedInsert_cons, hxc, hyc, hyx]
-      · by_cases hyc : le y c = true
-        · -- symmetric
-          have hxy : le x y ≠ true := fun h => hxc (hTrans h hyc)
-          simp [sortedInsert_cons, hxc, hyc, hxy]
-        · -- both behind `c`
-          simp [sortedInsert_cons, hxc, hyc, ih]
-
-end Order
-
 /-! ## Sorted lists -/
 
 -- The predicate is named after its namespace; Mathlib's linter for repeated namespace
@@ -157,42 +96,6 @@ theorem sortedInsert_sorted
         rcases sortedInsert_mem hz with h | h
         · exact h ▸ hyx
         · exact hs.1 z h
-
-private theorem cons_eq_append_of_all_eq {y : GTerm TSig} :
-    ∀ {ys : List (GTerm TSig)}, (∀ z ∈ ys, z = y) → y :: ys = ys ++ [y]
-  | [], _ => rfl
-  | z :: zs, h => by
-      have hz : z = y := h z (by simp)
-      subst hz
-      have ih := cons_eq_append_of_all_eq (ys := zs) (fun w hw => h w (by simp [hw]))
-      simpa using congrArg (List.cons z) ih
-
-/-- Inserting an element that is at least everything in a sorted list appends it.
-Uses antisymmetry of `le` (for the ties). -/
-theorem sortedInsert_eq_append
-    (hanti : ∀ a b : GTerm TSig, le a b = true → le b a = true → a = b)
-    {a : GTerm TSig} : ∀ {l : List (GTerm TSig)}, Sorted l → (∀ y ∈ l, le y a = true) →
-      sortedInsert a l = l ++ [a]
-  | [], _, _ => rfl
-  | y :: ys, hs, hle => by
-      rw [sorted_cons] at hs
-      rw [sortedInsert]
-      split
-      · rename_i hay
-        have hya : le y a = true := hle y (by simp)
-        have hEq : a = y := hanti _ _ hay hya
-        subst hEq
-        have hall : ∀ z ∈ ys, z = a := fun z hz => hanti _ _ (hle z (by simp [hz])) (hs.1 z hz)
-        simpa using congrArg (List.cons a) (cons_eq_append_of_all_eq hall)
-      · have ih := sortedInsert_eq_append hanti hs.2 (fun z hz => hle z (by simp [hz]))
-        simpa using congrArg (List.cons y) ih
-
-/-! ## The concrete order -/
-
-/-- `sortedInsert` commutes — `sortedInsert_comm_of` with `TermOrder`'s facts supplied. -/
-theorem sortedInsert_comm (x y : GTerm TSig) (l : List (GTerm TSig)) :
-    sortedInsert y (sortedInsert x l) = sortedInsert x (sortedInsert y l) :=
-  sortedInsert_comm_of le_total le_antisymm le_trans x y l
 
 /-! ## Inserting a whole list: sorted lists as canonical multisets -/
 

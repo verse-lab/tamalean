@@ -9,8 +9,8 @@ public import Tamalean.Core.Theory.SortedInsertSound
 
 Everything one binary symbol's spine needs, generic in the symbol:
 
-* the `spineOf`/`rebuild` algebra (`rebuild_spineOf`, `spineOf_rebuild`, `rebuild_inj`,
-  the `not_expApp_*` shape facts);
+* the `spineOf`/`rebuild` algebra (`rebuild_spineOf`, `spineOf_rebuild`, the `not_expApp_*`
+  shape facts);
 * `eq_swap_last`, the reordering equation `swapEq f` — `f(f(b,x),y) = f(f(b,y),x)` — at
   arbitrary terms.
 
@@ -86,26 +86,6 @@ theorem spineOf_of_not_expApp (exp : TSig.FunSym) {t : GTerm TSig}
       · exact absurd ⟨b, e, by rw [hf]⟩ h
       · simp [spineOf, hf]
   | .func f (x :: y :: z :: rest) => rfl
-
-theorem spineOf_fst_not_expApp (exp : TSig.FunSym) (t : GTerm TSig) :
-    ¬ IsApp exp (spineOf exp t).1 := by
-  induction t using GTerm.inductionOn with
-  | fresh n => rintro ⟨a, b, h⟩; simp at h
-  | const s => rintro ⟨a, b, h⟩; simp at h
-  | func f args ih =>
-      rcases args with _ | ⟨b0, _ | ⟨e0, _ | ⟨x, rest⟩⟩⟩
-      · rintro ⟨a, b, h⟩; simp at h
-      · rintro ⟨a, b, h⟩; simp at h
-      · by_cases hf : f = exp
-        · subst hf
-          have hb := ih b0 (by simp)
-          rw [spineOf_exp]
-          exact hb
-        · rw [spineOf, ite_eq_right hf]
-          rintro ⟨a, b, h⟩
-          simp at h
-          exact hf h.1
-      · rintro ⟨a, b, h⟩; simp at h
 
 theorem rebuild_spineOf (exp : TSig.FunSym) (t : GTerm TSig) :
     rebuild exp (spineOf exp t).1 (spineOf exp t).2 = t := by
@@ -186,12 +166,6 @@ theorem snocRec {α : Type _} {motive : List α → Prop} (nil : motive [])
     | nil => exact nil
     | cons a r ih => simpa [List.reverse_cons] using snoc r.reverse a ih
   simpa using key l.reverse
-
-/-- Consequently `rebuild` is injective in its exponent list. -/
-theorem rebuild_inj (exp : TSig.FunSym) {base : GTerm TSig} (h : ¬ IsApp exp base)
-    {l m : List (GTerm TSig)} (heq : rebuild exp base l = rebuild exp base m) : l = m := by
-  have h1 := congrArg (fun p => Prod.snd p) (heq ▸ (spineOf_rebuild exp h l))
-  exact (by simpa [spineOf_rebuild exp h m] using h1 : m = l).symm
 
 /-- The head shape that is not a spine application. -/
 theorem not_expApp_func (exp f : TSig.FunSym) (args : List (GTerm TSig))

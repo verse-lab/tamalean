@@ -84,18 +84,6 @@ def wellFormed : GTermCondition TSig → Bool
 def constructorOnly : GTermCondition TSig → Bool
   | .isFresh t | .isConst t => t.constructorOnly
 
-/-- The condition only depends on the valuation's values at its metas. -/
-theorem eval_congr {tv₁ tv₂ : TermValuation TSig} (c : GTermCondition TSig)
-    (h : ∀ id ∈ c.metas, tv₁ id = tv₂ id) : c.eval tv₁ ↔ c.eval tv₂ := by
-  cases c with
-  | isFresh t => rw [eval, eval, GTermPattern.eval_congr t h]
-  | isConst t => rw [eval, eval, GTermPattern.eval_congr t h]
-
-theorem eval_subst (σ : TermMetaId → GTermPattern TSig) (c : GTermCondition TSig)
-    (tv : TermValuation TSig) :
-    (c.subst σ).eval tv ↔ c.eval (fun id => (σ id).eval tv) := by
-  cases c <;> rw [subst, eval, eval, GTermPattern.eval_subst]
-
 def toString : GTermCondition TSig → String
   | .isFresh t => s!"isFresh({t})"
   | .isConst t => s!"isConst({t})"

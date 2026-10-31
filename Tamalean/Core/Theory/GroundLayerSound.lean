@@ -765,9 +765,6 @@ theorem withGround_opaque_occurs :
       (fun f => !(RTheory.withGround B G hB hG).isOpaque f) :=
   groundTop_opaque_occurs B G hB hG
 
-theorem withGround_normFreshSubterm : NormFreshSubterm (RTheory.withGround B G hB hG).rNorm :=
-  groundTop_normFreshSubterm B G hB hG
-
 end Layer
 
 /-! ## At the protocol carrier -/

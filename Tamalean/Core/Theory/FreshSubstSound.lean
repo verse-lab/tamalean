@@ -59,21 +59,6 @@ theorem substFresh_substFresh (σ τ : Nat → GTerm TSig) :
     (GTerm.func f args).freshFree = args.all freshFree := by
   rw [show (GTerm.func f args).freshFree = freshFreeList args from rfl, freshFreeList_eq]
 
-/-- Replacing fresh atoms leaves a fresh-free term alone. -/
-theorem substFresh_of_freshFree (σ : Nat → GTerm TSig) :
-    ∀ t : GTerm TSig, t.freshFree = true → t.substFresh σ = t := by
-  intro t
-  induction t using GTerm.inductionOn with
-  | fresh n => intro h; simp [freshFree] at h
-  | const s => intro _; rfl
-  | func f args ih =>
-      intro h
-      rw [freshFree_func, List.all_eq_true] at h
-      rw [substFresh_func]
-      congr 1
-      have hid : ∀ a ∈ args, substFresh σ a = id a := fun a ha => ih a ha (h a ha)
-      rw [List.map_congr_left hid, List.map_id]
-
 @[simp] theorem freshBelowList_eq (bound : Nat) (ts : List (GTerm TSig)) :
     freshBelowList bound ts = ts.all (freshBelow bound) := by
   induction ts with
@@ -85,23 +70,6 @@ theorem substFresh_of_freshFree (σ : Nat → GTerm TSig) :
   rw [show (GTerm.func f args).freshBelow bound = freshBelowList bound args from rfl,
     freshBelowList_eq]
 
-/-- A replacement that is the identity below `bound` leaves a term with all atoms below
-`bound` alone. -/
-theorem substFresh_of_freshBelow {σ : Nat → GTerm TSig} {bound : Nat}
-    (hσ : ∀ n, n < bound → σ n = .fresh n) :
-    ∀ t : GTerm TSig, t.freshBelow bound = true → t.substFresh σ = t := by
-  intro t
-  induction t using GTerm.inductionOn with
-  | fresh n => intro h; simpa [freshBelow] using hσ n (by simpa [freshBelow] using h)
-  | const s => intro _; rfl
-  | func f args ih =>
-      intro h
-      rw [freshBelow_func, List.all_eq_true] at h
-      rw [substFresh_func]
-      congr 1
-      have hid : ∀ a ∈ args, substFresh σ a = id a := fun a ha => ih a ha (h a ha)
-      rw [List.map_congr_left hid, List.map_id]
-
 theorem freshCeil_le_of_mem {t : GTerm TSig} :
     ∀ {ts : List (GTerm TSig)}, t ∈ ts → t.freshCeil ≤ freshCeilList ts
   | [], h => by simp at h
@@ -110,19 +78,6 @@ theorem freshCeil_le_of_mem {t : GTerm TSig} :
       rcases List.mem_cons.mp h with rfl | h
       · exact Nat.le_max_left _ _
       · exact Nat.le_trans (freshCeil_le_of_mem h) (Nat.le_max_right _ _)
-
-/-- Every fresh atom lies below the ceiling. -/
-theorem freshBelow_of_freshCeil_le {bound : Nat} :
-    ∀ t : GTerm TSig, t.freshCeil ≤ bound → t.freshBelow bound = true := by
-  intro t
-  induction t using GTerm.inductionOn with
-  | fresh n => intro h; simp only [freshBelow, freshCeil] at h ⊢; exact decide_eq_true (by omega)
-  | const s => intro _; rfl
-  | func f args ih =>
-      intro h
-      rw [freshBelow_func, List.all_eq_true]
-      intro a ha
-      exact ih a ha (Nat.le_trans (freshCeil_le_of_mem ha) h)
 
 end GTerm
 

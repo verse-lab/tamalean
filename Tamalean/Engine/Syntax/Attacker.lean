@@ -939,7 +939,7 @@ theory rules — that is the "no theory rules" hypothesis, carried by the defaul
 
 `unions` defaults to `[]` in the same way: only a model over multiset union passes a
 symbol, and a lemma stated over `defaultAttackerRules Sig axioms thys` is a lemma about
-registries *without* union deconstruction (`defaultAttackerRules_unions_nil`). -/
+registries *without* union deconstruction. -/
 def defaultAttackerRules (Sig : GProtocolSignature)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (thys : List Sig.FunSym := []) (unions : List Sig.FunSym := []) :
@@ -951,31 +951,6 @@ def defaultAttackerRules (Sig : GProtocolSignature)
     ++ AttackerRules.kdApplyRules Sig axioms
     ++ AttackerRules.kdTheoryRules Sig thys
     ++ AttackerRules.kdUnionRules Sig unions
-
-/-- Without theory symbols the default attacker is the Dolev-Yao core, construction and
-axiom destruction — the list before theory deconstruction existed. -/
-theorem defaultAttackerRules_nil (Sig : GProtocolSignature)
-    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) :
-    defaultAttackerRules Sig axioms =
-      [AttackerRules.fr Sig, AttackerRules.coerce Sig, AttackerRules.pub Sig,
-       AttackerRules.genFresh Sig, AttackerRules.isend Sig, AttackerRules.irecv Sig,
-       AttackerRules.iequality Sig]
-        ++ AttackerRules.kuApplyRules Sig
-        ++ AttackerRules.kdApplyRules Sig axioms := by
-  simp [defaultAttackerRules]
-
-/-- Without union symbols the default attacker ends with the theory-deconstruction rules — the
-list before union deconstruction existed. -/
-theorem defaultAttackerRules_unions_nil (Sig : GProtocolSignature)
-    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) (thys : List Sig.FunSym) :
-    defaultAttackerRules Sig axioms thys =
-      [AttackerRules.fr Sig, AttackerRules.coerce Sig, AttackerRules.pub Sig,
-       AttackerRules.genFresh Sig, AttackerRules.isend Sig, AttackerRules.irecv Sig,
-       AttackerRules.iequality Sig]
-        ++ AttackerRules.kuApplyRules Sig
-        ++ AttackerRules.kdApplyRules Sig axioms
-        ++ AttackerRules.kdTheoryRules Sig thys := by
-  simp [defaultAttackerRules]
 
 /-! ## The default attacker is constructor-only
 
