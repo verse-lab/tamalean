@@ -2493,7 +2493,12 @@ a total function, converts such a plan, every leaf hinted, the oracle's
 tests being the search's (`synthPlanE_leafPlanOf`); the leaves it hands to
 Lean's context are contexts the checker reaches, whose nodes are of the
 registry's rules, so that the plan and those leaves encode
-(`synthPlanE_leafPlanData`); every open leaf is tried for a trace
+(`synthPlanE_leafPlanData`); the kernel's plan checker accepts the converted
+plan, and the obligations it returns are exactly the leaves the conversion
+hands to Lean's context, in their order, which the data encode as the goals
+the tactic closes there (`checkLeafPlan_leafPlanOf`, `leafPlanData_accepted`):
+the conversion walks the plan as the checker does, and a leaf it hints to a
+reflected closer is one that closer accepts; every open leaf is tried for a trace
 (`mem_leavesByPriority`), a trace is taken exactly when the kernel's
 Boolean is true on it (`leafTrace_eq_ok`), and a trace always encodes
 (`encodeWitness_isSome`), so that a leaf that gives an attack makes
@@ -3070,12 +3075,19 @@ The never-stuck statement takes no hypothesis on the moves either, nor does the
 statement on what `certify` gets.
 
 Outside the statements, and assumed of `certify`: that `omega` and `grind`
-close every leaf the plan hands to Lean's context (or its fallback closer
-does), so that the kernel accepts the plan, and the resources the search and
-the kernel take. `certifyData` only produces data: nothing is assumed of
-`grind` in the statements, which stop where the tactic takes the data. The
-tactic's rebuilding of the data as literal terms is not verified either: a
-wrong term is one the kernel refuses, never a theorem.
+close every leaf the plan hands to Lean's context, or that its fallback
+closer accepts it (those leaves are the obligations of the plan the checker
+accepts), and the resources the search and the kernel take. Nothing is
+assumed of `grind` in the statements, which stop at those obligations. The tactic's rebuilding of
+the data as literal terms is not verified either: a wrong term is one the
+kernel refuses, never a theorem. The statements read the registry's evidence
+as the checks themselves (`RegistryEvidence.ofChecks`), as the search does;
+the kernel checks the plan with the model's record (`RegistryEvidence.decided`),
+which the frontend fills with the values the kernel computes for the checks.
+A record that holds the checks' values is the checks' own record
+(`RegistryEvidence.eq_ofChecks`). A check the kernel cannot evaluate is
+recorded `false`, which only turns reductions off: the kernel may then refuse
+a plan the search found, and never accepts a wrong one.
 Below an attacker move by the rules or a chain, the search explores a
 step's cases with fuel while their open leaves stay within `rawLeafBound`. It
 explores the later cases by the steps that cost no fuel only, and it fails, out
