@@ -119,6 +119,7 @@ public import Tamalean.Core.Proof.Checker.RedundancyPairingSound
 public import Tamalean.Core.Proof.Checker.RedundancyPatternsSound
 public import Tamalean.Core.Proof.Checker.RedundancyUnion
 public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Core.Proof.Checker.SyntacticCloserSound
 public import Tamalean.Core.Proof.Checker.RenameSound
 public import Tamalean.Core.Proof.Leaves.Lemmas
 public import Tamalean.Core.Normalized.RegistrySound

@@ -36,7 +36,9 @@ public import Tamalean.Core.Normalized.ConstructorLaws
 
 The soundness of every reduction of the checker, over the valid traces a predicate keeps and over
 every trace.  The plan checker is `checkLeafPlan` (`LeafPlanCheckerSound.lean`); the leaf closers
-of `RefutationChecker.lean` are the search's judgement, which no proof reads.
+of `RefutationChecker.lean` are the search's judgement, whose soundness is proved apart: the
+syntactic closer in `SyntacticCloserSound.lean`, the others with their constraints
+(`Constraints/*Sound.lean`).
 The code they are about is in `RefutationChecker.lean`.
 
 Every reduction is proved in the form that **extends the valuation** (`…_extends`,
