@@ -70,10 +70,6 @@ theorem constructorOnly_iff (registry : GRuleRegistry Sig) :
     registry.constructorOnlyB = true ↔ registry.ConstructorOnly := by
   simp [constructorOnlyB, ConstructorOnly]
 
-theorem constructorOnly_of_constructorOnlyB {registry : GRuleRegistry Sig}
-    (h : registry.constructorOnlyB = true) : registry.ConstructorOnly :=
-  (constructorOnly_iff registry).mp h
-
 instance (registry : GRuleRegistry Sig) : Decidable registry.ConstructorOnly :=
   decidable_of_iff _ (constructorOnly_iff registry)
 
@@ -125,15 +121,5 @@ theorem GRuleRegistry.rules_constructorOnly_of_default_protocol
   · exact AttackerRules.defaultAttackerRules_constructorOnly Sig axioms thys unions lr h
   · exact GRuleRegistry.rules_constructorOnly_of_protocol
       (fun r hr => of_decide_eq_true (List.all_eq_true.mp hrole r hr)) lr h
-
-/-- …in particular when they are protocol rules, which rule validity makes constructor-only:
-every registry the `tamarin_theory` frontend generates. -/
-theorem GRuleRegistry.constructorOnly_of_default_protocol {registry : GRuleRegistry Sig}
-    {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys unions : List Sig.FunSym}
-    {protoRules : List (GLawfulProtocolRule Sig)}
-    (hrules : registry.rules = defaultAttackerRules Sig axioms thys unions ++ protoRules)
-    (hrole : ∀ lr ∈ protoRules, lr.role = .protocol) : registry.ConstructorOnly :=
-  GRuleRegistry.constructorOnly_of_default hrules
-    (GRuleRegistry.rules_constructorOnly_of_protocol hrole)
 
 end Tamalean.Core

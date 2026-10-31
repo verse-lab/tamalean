@@ -129,22 +129,6 @@ theorem GTermPattern.destructorFree_eval {tv : TermValuation TSig} :
       exact ih q hq (hc.2 q hq) fun m hmq =>
         hm m (by simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨q, hq, hmq⟩)
 
-theorem GTermPattern.destructorFree_of_eval {tv : TermValuation TSig} :
-    ∀ p : GTermPattern TSig, (p.eval tv).DestructorFree →
-      ∀ m ∈ p.metas, (tv m).DestructorFree := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar m' => intro h m hm; simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
-                  subst hm; exact h
-  | fresh _ | const _ => intro _ m hm; simp at hm
-  | func f args ih =>
-      intro h m hm
-      simp only [GTermPattern.eval_func, GTerm.DestructorFree, GTerm.constructorOnly_func,
-        Bool.and_eq_true, List.all_eq_true, List.mem_map] at h
-      simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
-      obtain ⟨q, hq, hmq⟩ := hm
-      exact ih q hq (h.2 _ ⟨q, hq, rfl⟩) m hmq
-
 /-- A metavariable's value is a subterm of any instance of a pattern that mentions it.
 (The same statement as `Tamalean.Core.eval_subterm_of_mem_metas` in `DestructorMatch.lean`,
 reproved here so this file stands alone.) -/
@@ -181,12 +165,6 @@ def GState.DestructorFree (s : GState Sig) : Prop := ∀ f ∈ s, f.DestructorFr
 def GTheory.PreservesDestructorFree (T : GTheory Sig) : Prop :=
   ∀ t : Sig.GTerm, t.DestructorFree → (T.normTerm t).DestructorFree
 
-/-- Normalization never *hides* a destructor occurrence.  **This is the law L2.lean
-assumed and this file discards**: it is false as soon as the carrier folds in a
-destructor equation `sdec(senc(m,k),k) = m`. -/
-def GTheory.ReflectsDestructorFree (T : GTheory Sig) : Prop :=
-  ∀ t : Sig.GTerm, (T.normTerm t).DestructorFree → t.DestructorFree
-
 /-- **The replacement law.**  Normalization may erase a destructor — that is what a
 destructor equation is *for* — but it must not erase one that a metavariable of a
 **constructor-built** pattern still carries in its own normal form.
@@ -201,13 +179,6 @@ def GTheory.ReflectsDestructorFreeAtMetas (T : GTheory Sig) : Prop :=
   ∀ p : Sig.GTermPattern, p.constructorOnly = true → ∀ ρ : Sig.TermValuation,
     (T.normTerm (p.eval ρ)).DestructorFree →
       ∀ m ∈ p.metas, (T.normTerm (ρ m)).DestructorFree
-
-/-- **The old law implies the new one** — so every instance L2.lean could discharge is
-still covered. -/
-theorem GTheory.reflectsAtMetas_of_reflects (T : GTheory Sig)
-    (hpres : T.PreservesDestructorFree) (hrefl : T.ReflectsDestructorFree) :
-    T.ReflectsDestructorFreeAtMetas :=
-  fun p _ _ρ h m hm => hpres _ (GTermPattern.destructorFree_of_eval p (hrefl _ h) m hm)
 
 /-- **The law a destructor carrier discharges.**  Normalization is argument-wise at every
 symbol that is not declared a destructor.  A destructor equation has a destructor head, so
@@ -602,10 +573,9 @@ theorem GSteps.destructorFree {registry : GRuleRegistry Sig}
   constructor-built pattern still carries in its own normal form**.
 
 The third hypothesis is what `L2.lean`'s `ReflectsDestructorFree` becomes once a carrier
-is allowed to fold in destructor equations; it is implied by the old law
-(`GTheory.reflectsAtMetas_of_reflects`) and, independently, by argument-wise
-normalization at constructor symbols (`GTheory.reflectsAtMetas_of_argwise`), which is
-what the destructor layer certifies (§11). -/
+is allowed to fold in destructor equations; it is implied by argument-wise normalization at
+constructor symbols (`GTheory.reflectsAtMetas_of_argwise`), which a structural carrier has
+(`GTheory.ConstructorStructural.reflectsAtMetas`). -/
 theorem reachable_destructorFree {registry : GRuleRegistry Sig}
     (hpres : registry.theory.PreservesDestructorFree)
     (hrefl : registry.theory.ReflectsDestructorFreeAtMetas)
@@ -643,42 +613,6 @@ theorem trace_destructorFree_of_structural {registry : GRuleRegistry Sig}
     (hpre : GSteps registry initialState tr state) :
     ∀ ra ∈ tr, ∀ a ∈ ra.label, ∀ t ∈ a.terms, t.DestructorFree :=
   trace_destructorFree hstr.preservesDestructorFree hstr.reflectsAtMetas hgr hpre
-
-/-- **Nothing L2.lean proved is lost.**  This is literally `L2.lean`'s
-`reachable_destructorFree`, re-derived: its `ReflectsDestructorFree` hypothesis implies
-the new one, so every model it covered is still covered. -/
-theorem reachable_destructorFree_of_reflects {registry : GRuleRegistry Sig}
-    (hpres : registry.theory.PreservesDestructorFree)
-    (hrefl : registry.theory.ReflectsDestructorFree)
-    (hgr : registry.Grounded)
-    {tr : GDetailedTrace Sig} {state : GState Sig}
-    (hpre : GSteps registry initialState tr state) :
-    ∀ F ∈ state, ∀ t ∈ F.terms, t.DestructorFree :=
-  reachable_destructorFree hpres (GTheory.reflectsAtMetas_of_reflects _ hpres hrefl) hgr hpre
-
-theorem trace_destructorFree_of_reflects {registry : GRuleRegistry Sig}
-    (hpres : registry.theory.PreservesDestructorFree)
-    (hrefl : registry.theory.ReflectsDestructorFree)
-    (hgr : registry.Grounded)
-    {tr : GDetailedTrace Sig} {state : GState Sig}
-    (hpre : GSteps registry initialState tr state) :
-    ∀ ra ∈ tr, ∀ a ∈ ra.label, ∀ t ∈ a.terms, t.DestructorFree :=
-  trace_destructorFree hpres (GTheory.reflectsAtMetas_of_reflects _ hpres hrefl) hgr hpre
-
-/-- Where the statement has no content: a signature that declares no destructor at all
-(today's default, and what every shipped model still uses) makes `DestructorFree`
-universally true — which is also why `ReflectsDestructorFree` was cheap for those models,
-and why the question only becomes real once a model declares its destructors. -/
-theorem GTerm.destructorFree_of_no_destructors
-    (h : ∀ f : TSig.FunSym, TSig.isDestructor f = false) (t : GTerm TSig) :
-    t.DestructorFree := by
-  induction t using GTerm.inductionOn with
-  | fresh n => rfl
-  | const s => rfl
-  | func f args ih =>
-      rw [GTerm.DestructorFree, GTerm.constructorOnly_func, h f, Bool.not_false,
-        Bool.true_and, List.all_eq_true]
-      exact fun a ha => ih a ha
 
 /-- Trace-level form. -/
 theorem GRuleRegistry.detailedTrace_destructorFree {registry : GRuleRegistry Sig}
@@ -884,61 +818,5 @@ theorem GRuleRegistry.grounded_of_default {registry : GRuleRegistry Sig}
   rcases hlr with h | h
   · exact AttackerRules.defaultAttackerRules_grounded Sig axioms thys unions lr h
   · exact hproto lr h
-
--- ============================================================================
--- §11  The destructor carrier discharges `ConstructorStructural`
--- ============================================================================
-
-/-- **A certified rewrite theory is structural wherever its opacity gate says so.**
-`RTheory.gated` *is* `fresh`/`const`/`argwise`; all the model has to check is that the gate
-covers every non-destructor symbol. -/
-theorem GTheory.ofRTheory_constructorStructural (R : RTheory Sig.toGTermSignature)
-    (hop : ∀ f : Sig.FunSym, Sig.isDestructor f = false → R.isOpaque f = true) :
-    (GTheory.ofRTheory R).ConstructorStructural where
-  fresh := R.gated.fresh
-  const := R.gated.const
-  argwise := fun f hf args => R.gated.argwise f (hop f hf) args
-
-/-- **The migration target.**  Folding a model's destructor equations into a certified base
-theory keeps the law, provided every non-destructor symbol is opaque for the base and
-carries no destructor rule — two `decide`-able conditions per model.  Note what is *not*
-assumed: nothing whatsoever about what the normalizer does at a destructor head, which is
-exactly the freedom `GTheory.ReflectsDestructorFree` denied. -/
-theorem GTheory.withDestructors_constructorStructural
-    (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
-    (hc : R.Composable) (hd : D.DisjointFrom R)
-    (hop : ∀ f : Sig.FunSym, Sig.isDestructor f = false →
-      R.isOpaque f = true ∧ D.ruleFor f = none) :
-    (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).ConstructorStructural :=
-  GTheory.ofRTheory_constructorStructural _ fun f hf => by
-    obtain ⟨h1, h2⟩ := hop f hf
-    simp [RTheory.withDestructors, destrOpaque, h1, h2]
-
-/-- **L2 for a model whose theory is "a certified base plus destructor equations".** -/
-theorem reachable_destructorFree_of_destructorLayer {registry : GRuleRegistry Sig}
-    {R : RTheory Sig.toGTermSignature} {D : DestructorRules Sig.toGTermSignature}
-    {hc : R.Composable} {hd : D.DisjointFrom R}
-    (hT : registry.theory = GTheory.ofRTheory (RTheory.withDestructors R D hc hd))
-    (hop : ∀ f : Sig.FunSym, Sig.isDestructor f = false →
-      R.isOpaque f = true ∧ D.ruleFor f = none)
-    (hgr : registry.Grounded)
-    {tr : GDetailedTrace Sig} {state : GState Sig}
-    (hpre : GSteps registry initialState tr state) :
-    ∀ F ∈ state, ∀ t ∈ F.terms, t.DestructorFree :=
-  reachable_destructorFree_of_structural
-    (hT ▸ GTheory.withDestructors_constructorStructural R D hc hd hop) hgr hpre
-
-theorem trace_destructorFree_of_destructorLayer {registry : GRuleRegistry Sig}
-    {R : RTheory Sig.toGTermSignature} {D : DestructorRules Sig.toGTermSignature}
-    {hc : R.Composable} {hd : D.DisjointFrom R}
-    (hT : registry.theory = GTheory.ofRTheory (RTheory.withDestructors R D hc hd))
-    (hop : ∀ f : Sig.FunSym, Sig.isDestructor f = false →
-      R.isOpaque f = true ∧ D.ruleFor f = none)
-    (hgr : registry.Grounded)
-    {tr : GDetailedTrace Sig} {state : GState Sig}
-    (hpre : GSteps registry initialState tr state) :
-    ∀ ra ∈ tr, ∀ a ∈ ra.label, ∀ t ∈ a.terms, t.DestructorFree :=
-  trace_destructorFree_of_structural
-    (hT ▸ GTheory.withDestructors_constructorStructural R D hc hd hop) hgr hpre
 
 end Tamalean.Core
