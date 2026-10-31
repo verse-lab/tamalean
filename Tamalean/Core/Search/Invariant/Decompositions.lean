@@ -78,32 +78,6 @@ theorem flatMap_map_denote {α : Type} (L : List α) (f : α → Piece Sig) (g :
   | nil => rfl
   | cons a L ih => simp [h, ih]
 
-/-- The copies of the constraints of `L` that `f` copies, as pieces. -/
-theorem flatMap_copies (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (f : Constraint Sig → Option (Constraint Sig)) :
-    ∀ L : Ctx Sig, (L.filterMap fun c₀ => (f c₀).map (Piece.copy c₀)).flatMap
-      (·.denote registry) = L.filterMap f
-  | [] => rfl
-  | c₀ :: L => by
-      have ih := flatMap_copies registry f L
-      cases h : f c₀ with
-      | none => simpa only [List.filterMap_cons, h, Option.map_none] using ih
-      | some c =>
-          simp only [List.filterMap_cons, h, Option.map_some, List.flatMap_cons]
-          rw [ih]
-          rfl
-
-theorem fits_copies {L : Ctx Sig} {f : Constraint Sig → Option (Constraint Sig)}
-    {C : Ctx Sig} (hL : L = ctx.expand)
-    (hf : ∀ c₀ c, f c₀ = some c → (∃ a b, copyWith a b c₀ = some c) ∨
-      ∃ A, copyAssigned A c₀ = some c) :
-    ∀ p ∈ L.filterMap (fun c₀ => (f c₀).map (Piece.copy c₀)),
-      p.Fits registry table next ctx C := by
-  intro p hp
-  obtain ⟨c₀, hc₀, hp⟩ := List.mem_filterMap.mp hp
-  obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.mp hp
-  exact ⟨hL ▸ hc₀, hf c₀ c hc⟩
-
 /-- The constraints of the eager splitting are the `KU` of each argument logged at its slot, before
 `#j`. -/
 theorem kuImplicitAdded_eq (registry : GRuleRegistry Sig) [RegistryEvidence registry] (c : Nat)
@@ -197,13 +171,8 @@ theorem splitEq_decomposition {a b : TermMetaId}
     intro c hc
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
     rcases hc with rfl | rfl
-    · refine Decomposed.single (.eqs true [(.metaVar a, .metaVar b)] ::
-        ctx.expand.filterMap fun c₀ => (copyWith a b c₀).map (Piece.copy c₀)) ?_ ?_ _
+    · exact Decomposed.one (.eqs true [(.metaVar a, .metaVar b)]) rfl (hn true _) _
         List.mem_cons_self
-      · simp only [List.flatMap_cons, flatMap_copies]
-        rfl
-      · simp only [List.mem_cons, forall_eq_or_imp]
-        exact ⟨hn true _, fits_copies rfl fun _ _ h => .inl ⟨_, _, h⟩⟩
     · exact Decomposed.one (.eqs false [(.metaVar a, .metaVar b)]) rfl (hn false _) _
         List.mem_cons_self
 
@@ -226,18 +195,17 @@ theorem splitAtoms_decomposition {l r : Sig.GTermPattern}
     obtain ⟨A, -, rfl⟩ := List.mem_map.mp hc
     unfold assignmentBranch
     refine Decomposed.single
-      (.eqs true ((A.filter fun p => decide (p.1 ≠ p.2)).map fun p => (.metaVar p.1, .metaVar p.2)) ::
-        (ctx.expand.filterMap fun c₀ => (copyAssigned A c₀).map (Piece.copy c₀)) ++
-        [.eqs false ((repsOf A).flatMap fun a => ((repsOf A).filter fun b => decide (a.val < b.val)).map
-          fun b => (.metaVar a, .metaVar b))]) ?_ ?_ _ List.mem_cons_self
-    · rw [List.flatMap_append, List.flatMap_cons, flatMap_copies]
-      simp [Piece.denote, Function.comp_def, List.map_flatMap, Constraint.eqTerm]
-    · simp only [List.cons_append, List.mem_cons, List.mem_append, List.not_mem_nil, or_false]
-      rintro p (rfl | hp | rfl)
+      [.eqs true ((A.filter fun p => decide (p.1 ≠ p.2)).map
+          fun p => (.metaVar p.1, .metaVar p.2)),
+        .eqs false ((repsOf A).flatMap fun a =>
+          ((repsOf A).filter fun b => decide (a.val < b.val)).map
+            fun b => (.metaVar a, .metaVar b))] ?_ ?_ _ List.mem_cons_self
+    · simp [Piece.denote, Function.comp_def, List.map_flatMap, Constraint.eqTerm]
+    · simp only [List.mem_cons, List.not_mem_nil, or_false]
+      rintro p (rfl | rfl)
       · refine .names fun e he => ?_
         obtain ⟨⟨x, y⟩, -, rfl⟩ := List.mem_map.mp he
         exact ⟨⟨x, rfl⟩, y, rfl⟩
-      · exact fits_copies rfl (fun _ _ h => .inr ⟨_, h⟩) p hp
       · refine .names fun e he => ?_
         obtain ⟨x, -, he⟩ := List.mem_flatMap.mp he
         obtain ⟨y, -, rfl⟩ := List.mem_map.mp he

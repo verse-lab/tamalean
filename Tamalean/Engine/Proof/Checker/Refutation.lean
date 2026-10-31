@@ -162,20 +162,16 @@ inductive Reduction (Sig : GProtocolSignature) where
   bottoming at `Fr nPat` (`chainCollision_sound`) — *adds* their `eqIdx`. -/
   | chainUnique (A : GActionPattern Sig) (nPat : Sig.GTermPattern)
       (chain : List (GFactPattern Sig)) (off : Nat)
-  /-- Case split on whether two metavariables denote equal terms (modulo the theory).  The
-  equal branch also restates the consumption constraints that mention `a` with `a` replaced
-  by `b`, so that syntactic reductions (`freshUnique`, `consumerCollide`) see the
-  identification. -/
+  /-- Case split on whether two metavariables denote equal terms (modulo the theory). -/
   | splitEq (a b : TermMetaId)
   /-- Two steps consuming the top of a certified linear lineage chain that bottoms at
-  `Fr nPat` coincide (`chainConsumersCollide`), read off two `premiseAt` constraints that
-  are instances of the chain top agreeing below `off` — *adds* their `eqIdx`. -/
+  `Fr nPat` coincide (`chainConsumersCollide`), read off two premises of nodes taken from the
+  state that are instances of the chain top agreeing below `off` — *adds* their `eqIdx`. -/
   | consumerCollide (nPat : Sig.GTermPattern) (chain : List (GFactPattern Sig)) (off : Nat)
   /-- Split the equation `l = r` of the context, whose metavariables all denote fresh names,
   on the ways to identify them: one case per identification under which the two sides are
   equal modulo the theory (none: the equation is contradictory).  Each case adds the
-  identifying equations with the restated consumption constraints, and the distinctness of
-  the classes (`fittingAssignments_sound`). -/
+  identifying equations and the distinctness of the classes (`fittingAssignments_sound`). -/
   | splitAtoms (l r : Sig.GTermPattern)
   /-- Instantiate the leading universals of the context formula `φ` (a seeded lemma, or any
   universal of the context) at the bindings `σ`/`ρ`, drop the disjuncts the context refutes,
@@ -215,8 +211,8 @@ inductive Reduction (Sig : GProtocolSignature) where
   with `KD t` concluded by the step at `#i` (`conclusionAt`), comes after that `KD t`: `#i < #j`.
   When `t` is an application of a symbol the normalizer keeps argument-wise and not of a
   transparent head of the evidence, the step at `#j` is a `coerce` (a node of `coerce` at `#j`);
-  so it is too when `KD t` is in the state at `#i` (`factInState`), and the `coerce`'s premise is
-  `KD t` in the state at `#j`.  Tamarin's simplifier adds
+  so it is too when `KD t` is in the state at `#i` (a premise of a node there), and the
+  `coerce`'s premise is `KD t` in the state at `#j`.  Tamarin's simplifier adds
   the ordering (`exploitUniqueMsgOrder`, `Theory/Constraint/Solver/Simplify.hs`, the constraint
   rule N6).  It is sound only on the traces a model's redundancy criteria keep, where the attacker
   deconstructs a message before he constructs it (Tamarin's normal-form condition N6): the

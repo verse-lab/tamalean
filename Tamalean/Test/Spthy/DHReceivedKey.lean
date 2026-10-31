@@ -42,9 +42,9 @@ abbrev Pat := protocolSig.GTermPattern
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 private def expP (b e : Pat) : Pat := .func .exp [b, e]
 
-/-- `KU(?0^?1)` in the state at `#0`, with `?1` a fresh name. -/
+/-- `KU(?0^?1)` logged at `#0`, with `?1` a fresh name. -/
 private def keyCtx : Ctx protocolSig :=
-  [.factInState (.KU (expP (mv 0) (mv 1))) ⟨0⟩, .termCondition (.isFresh (mv 1))]
+  [.observed (.KU (expP (mv 0) (mv 1))) ⟨0⟩, .termCondition (.isFresh (mv 1))]
 
 /-! The split before the chase (`kuSplit?`): of `?0^?1`, which no condition marks; not of it
 once a normal-form condition does, nor once the path has split it, nor of `'g'^?1`, which the

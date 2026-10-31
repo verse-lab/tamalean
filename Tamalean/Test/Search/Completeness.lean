@@ -1811,7 +1811,7 @@ def documentedFields (n : Name) : MetaM (Nat × Nat) := do
   let documented ← fields.filterM fun f => return (← findDocString? env (n ++ f)).isSome
   return (fields.size, documented.size)
 
-/-- info: (19, 19) -/
+/-- info: (18, 18) -/
 #guard_msgs in
 #eval documentedFields ``Invariant
 
@@ -1833,4 +1833,3 @@ run_meta do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 
-end Tamalean.Test.Search.Completeness

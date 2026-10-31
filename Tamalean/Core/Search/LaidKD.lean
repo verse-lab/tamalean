@@ -73,7 +73,7 @@ class; a chain ends in an edge (`SolvedLaid.edge_of_chain`).  So the replay's hy
 theorem SolvedLaid.kdSupplied (h : SolvedLaid registry X cert) (hu : EdgesUnified X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     {D : CriteriaData Sig}
-    (hexpl : explainedFailure registry D (leafView registry X cert) (readCtx X)
+    (hexpl : explainedFailure registry D (leafView registry X cert) X
       (cert.withNodes X) = none) :
     KDSupplied registry X cert := by
   intro s₀ m hm l t hP hnone

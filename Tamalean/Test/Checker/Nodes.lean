@@ -186,14 +186,9 @@ example : checkReduction registry nodes (.nodeEq ⟨0⟩ ⟨1⟩) =
     some [[Constraint.eqTerm (mv 0) (mv 2), Constraint.eqTerm (mv 1) (mv 3)] ++ nodes] := by
   decide +kernel
 
-/-- The loose record of the nodes: their premises.  Their rules are the nodes', and their actions
-would stand next to them. -/
-example : Ctx.expand nodes =
-    [.factInState (.In (mv 0)) ⟨0⟩, .premiseAt (.In (mv 0)) ⟨0⟩,
-     .factInState (.In (mv 1)) ⟨0⟩, .premiseAt (.In (mv 1)) ⟨0⟩,
-     .factInState (.In (mv 2)) ⟨1⟩, .premiseAt (.In (mv 2)) ⟨1⟩,
-     .factInState (.In (mv 3)) ⟨1⟩, .premiseAt (.In (mv 3)) ⟨1⟩,
-     Constraint.eqIdx ⟨0⟩ ⟨1⟩] := by decide +kernel
+/-- The loose record of the nodes: none, the rule concluding nothing.  Their rules and their
+premises are the nodes', and their actions would stand next to them. -/
+example : Ctx.expand nodes = [Constraint.eqIdx ⟨0⟩ ⟨1⟩] := by decide +kernel
 
 end NodeBoth
 
@@ -203,15 +198,16 @@ end NodeBoth
 private def steps : Ctx S :=
   [.node ⟨0⟩ register, .node ⟨1⟩ send, .node ⟨3⟩ coerce1, Constraint.ltIdx ⟨0⟩ ⟨1⟩]
 
-/-- The record of the initiator's send: its premises, in the state and as premises of the step
-(the `Fr` as consumed), and its conclusions.  Its rule is the node's, and its side condition and
-its actions are not in it. -/
+/-- The record of the initiator's send: its conclusions.  Its rule and its premises are the
+node's, and its side condition and its actions are not in it. -/
 example : send.record ⟨1⟩ =
-    [.factInState (.ProtoFact .Setup_I [constP "A", mv 2, constP "B", mv 0]) ⟨1⟩,
-     .premiseAt (.ProtoFact .Setup_I [constP "A", mv 2, constP "B", mv 0]) ⟨1⟩,
-     .factInState (.Fr (mv 1)) ⟨1⟩, .frPremise (mv 1) ⟨1⟩,
-     .conclusionAt (.ProtoFact .St_I_1 [constP "A", mv 2, constP "B", mv 0, mv 1]) ⟨1⟩,
+    [.conclusionAt (.ProtoFact .St_I_1 [constP "A", mv 2, constP "B", mv 0, mv 1]) ⟨1⟩,
      .conclusionAt (.Out m1) ⟨1⟩] := by decide +kernel
+
+/-- Its premises, in the state before the step: the setup, and the fresh name it takes. -/
+example : send.premises =
+    [.ProtoFact .Setup_I [constP "A", mv 2, constP "B", mv 0], .Fr (mv 1)] ∧
+      send.freshTaken = [mv 1] := by decide +kernel
 
 /-- The happy path realizes the nodes, and their expansion. -/
 example : realizesB registry happyRun r.tv r.iv r.π steps = true := by decide +kernel
@@ -224,8 +220,8 @@ example : CtxRealized registry happyPath (Ctx.expand steps) :=
       (by decide +kernel))
 
 /-- A context without nodes is its own expansion. -/
-example : Ctx.expand ([Constraint.ltIdx ⟨0⟩ ⟨1⟩, .factInState (.Fr (mv 1)) ⟨1⟩] : Ctx S) =
-    [Constraint.ltIdx ⟨0⟩ ⟨1⟩, .factInState (.Fr (mv 1)) ⟨1⟩] :=
+example : Ctx.expand ([Constraint.ltIdx ⟨0⟩ ⟨1⟩, .observed (.KU (mv 1)) ⟨1⟩] : Ctx S) =
+    [Constraint.ltIdx ⟨0⟩ ⟨1⟩, .observed (.KU (mv 1)) ⟨1⟩] :=
   Ctx.expand_eq_self (by decide)
 
 /-! ## A leaf with nodes, in Lean's context
@@ -250,15 +246,13 @@ info: 'Tamalean.Core.Refutation.Checker.node_fact' depends on axioms: [propext, 
 #print axioms node_fact
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.node_unique' depends on axioms: [propext,
-Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.node_unique' depends on axioms: [propext]
 -/
 #guard_msgs in
 #print axioms node_unique
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.nodeEq_sound' depends on axioms: [propext,
-Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.nodeEq_sound' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms nodeEq_sound

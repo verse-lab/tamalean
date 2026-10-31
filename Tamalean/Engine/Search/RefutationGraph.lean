@@ -10,9 +10,10 @@ the earlier step supplies.  Slots identified by an equality constraint (`#a = #b
 as Tamarin shows one node per rule instance.  A reduction is rendered as the tactic that selects
 it and a description (`stepText`).
 
-A context is read through its expansion (`Ctx.expand`), as the search reads it: a node
-(`Constraint.node`) is drawn from its loose record, its rule, its premises and the facts in the
-state at it, and from its actions and side conditions, which stand next to it.
+A context is read through its expansion (`Ctx.expand`) and its nodes (`Ctx.sourceView`), as
+the search reads it: a node (`Constraint.node`) is drawn with its rule and its premises, in the
+state at it, the conclusions its loose record has, and its actions and side conditions, which
+stand next to it.
 
 This is the part of the visualizer (`RefutationVisualize`) that needs no widgets, in a namespace
 of its own: the visualizer draws the same graph as SVG and lists the applicable steps with it,
@@ -101,11 +102,11 @@ structure Node where
   rules : List String := []
   /-- Head symbols of the pinned rules' conclusions (for edge labelling). -/
   conclHeads : List String := []
-  /-- Instantiated premises consumed here (`premiseAt` / `frPremise`). -/
+  /-- Instantiated premises of the steps here (their nodes'). -/
   premises : List String := []
   /-- Observed actions at this slot. -/
   actions : List String := []
-  /-- Facts in the state at this slot (`factInState`) beyond the premise view. -/
+  /-- Facts in the state at this slot beyond the premise view. -/
   facts : List String := []
   /-- Conclusions recorded at a slot without a rule (`conclusionAt`). -/
   concluded : List String := []
@@ -143,18 +144,20 @@ private def collect (pr : Printer Sig) : Ctx Sig → Raw
   | c :: rest =>
     let r := collect pr rest
     match c with
-    | .premiseAt F s => { r with prems := (s.val, pr.fact F) :: r.prems }
-    | .frPremise n s => { r with prems := (s.val, s!"Fr({pr.pat n})") :: r.prems }
-    | .factInState F s => { r with facts := (s.val, pr.fact F) :: r.facts }
     | .termCondition c => { r with notes := pr.cond c :: r.notes }
     -- a step's conclusions are drawn from its rule; at a slot without one, they are the steps a
     -- source case records, drawn as such
     | .conclusionAt F s => { r with concls := (s.val, pr.fact F) :: r.concls }
-    -- a node: its rule (`buildGraph` reads the context's expansion, in which a node is its loose
-    -- record, followed by its nodes, `Ctx.sourceView`)
+    -- a node: its rule and its premises, in the state at its slot (`buildGraph` reads the
+    -- context's expansion followed by its nodes, `Ctx.sourceView`)
     | .node s n =>
       let heads := n.rule.rule.conclusions.map fun c => headOfStr (toString c)
-      { r with ruleAts := (s.val, n.rule.rule.name, heads) :: r.ruleAts }
+      let prem := fun (F : GFactPattern Sig) => match F with
+        | .Fr t => s!"Fr({pr.pat t})"
+        | F => pr.fact F
+      { r with ruleAts := (s.val, n.rule.rule.name, heads) :: r.ruleAts
+               prems := n.premises.map (fun F => (s.val, prem F)) ++ r.prems
+               facts := n.premises.map (fun F => (s.val, pr.fact F)) ++ r.facts }
     -- an edge: its ordering follows it in the expansion, which draws it
     | .edge _ _ _ _ => r
     -- a chain between two positions: a note, as Tamarin prints it; its ordering follows it in
@@ -321,20 +324,21 @@ def identOf (s : String) : String :=
   if s.isEmpty || s.front.isDigit || !s.all ok then "«" ++ s ++ "»" else s
 
 /-- Candidate occurrences of facts for `chase <head> <n>`, in context order — mirrors `ctxFacts`
-+ `pickMatch`, which select by the registry's own name, exactly.  Read through the context's
-expansion (`Ctx.expand`), as the search and the step tactics read it. -/
++ `pickMatch`, which select by the registry's own name, exactly: the premises of the context's
+nodes, in the state at their slots, as the search and the step tactics read them. -/
 private def occurrenceCandidates (ctx : Ctx Sig) (head : String) :
     List (GFactPattern Sig × TimeMetaId) :=
-  ctx.expand.filterMap fun
-    | .factInState F s => if headOfStr (toString F) == head then some (F, s) else none
-    | _ => none
+  ctx.flatMap fun
+    | .node s n => n.premises.filterMap fun F =>
+        if headOfStr (toString F) == head then some (F, s) else none
+    | _ => []
 
 /-- The slot of the first occurrence of the fact `F` in a state, in context order: the occurrence
 `chase F` takes without an index. -/
 private def frontSlot? (F : GFactPattern Sig) (ctx : Ctx Sig) : Option TimeMetaId :=
-  (ctx.filterMap fun c => match c with
-    | .factInState F' slot => if F' = F then some slot else none
-    | _ => none).head?
+  (ctx.flatMap fun c => match c with
+    | .node slot n => if n.premises.contains F then [slot] else []
+    | _ => []).head?
 
 /-- The observations whose action has the head `head`, with their slots, in the order the
 `origin` tactic numbers them. -/
@@ -384,13 +388,7 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
         let head := headOfStr (toString A)
         (s!"origin {identOf head}{idxSuffix (observationCandidates ctx head) (A, s)}",
          s!"the step that emitted {pr.act A}")
-  | .splitEq a b =>
-      -- on an equation the context has, the split only restates (the search's collisions)
-      if ctx.contains (Constraint.eqTerm (.metaVar a) (.metaVar b))
-          || ctx.contains (Constraint.eqTerm (.metaVar b) (.metaVar a)) then
-        ("", s!"restate the consumed facts that mention {pr.pat (.metaVar a)} with \
-          {pr.pat (.metaVar b)}, which equals it")
-      else ("", s!"case split on {pr.pat (.metaVar a)} = {pr.pat (.metaVar b)}")
+  | .splitEq a b => ("", s!"case split on {pr.pat (.metaVar a)} = {pr.pat (.metaVar b)}")
   | .consumerCollide n _ _ =>
       ("", s!"two consumers of one linear fact down to Fr({pr.pat n}) coincide")
   | .splitAtoms l r =>
@@ -422,7 +420,7 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
           | _ => none).head?) with
       | some F =>
           let head := headOfStr (toString F)
-          let at_ := if frontSlot? F ctx.expand == some t then "" else s!" at #{t.val}"
+          let at_ := if frontSlot? F ctx == some t then "" else s!" at #{t.val}"
           (s!"chase {identOf head}{idxSuffix (occurrenceCandidates ctx head) (F, t)}",
            s!"case-split the sources of {pr.fact F}{at_}")
       | none => ("", s!"case-split the sources of premise {l} of #{t.val}")

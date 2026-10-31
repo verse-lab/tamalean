@@ -2,17 +2,17 @@ import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.Invariant.LooseTied
 
 /-!
-# The facts a solved leaf records loosely are its steps'
+# The conclusions a solved leaf records loosely are its steps'
 
-The solved check does not read the facts a leaf records loosely, next to a node: a premise, a
-fresh name taken, a fact in a state, a conclusion.  The realization of a solved leaf reads them as
-facts of the instances of its steps (`SolvedForm.LooseOfStep`, `RealizationSound.lean`), and this
-module proves that they are, at a leaf the search reaches that passes the condition on equations
-(`SolvedForm.looseOfStep_of_looseTied`): by the invariant of reached contexts, each is a fact of
-a node at its slot under every solution of the equations (`Search.LooseTied`), and the node's
-instance is a step of the slot's class.
+The solved check does not read the conclusions a leaf records loosely, next to a node.  The
+realization of a solved leaf reads them as conclusions of the instances of its steps
+(`SolvedForm.LooseOfStep`, `RealizationSound.lean`), and this module proves that they are, at a
+leaf the search reaches that passes the condition on equations
+(`SolvedForm.looseOfStep_of_looseTied`): by the invariant of reached contexts, each is a
+conclusion of a node at its slot under every solution of the equations (`Search.LooseTied`), and
+the node's instance is a step of the slot's class.
 
-**Values and patterns.**  The invariant ties a fact to its node under every solution of the
+**Values and patterns.**  The invariant ties a conclusion to its node under every solution of the
 equations, so at a leaf that passes the condition on equations the two have one value after the
 definitions, under every valuation (`SolvedForm.unifies_resolve`).  The realization compares them
 as patterns (`List.contains`).  Two patterns with one value under every valuation are one pattern
@@ -196,25 +196,6 @@ theorem resFact_eq_of_factsUnified {registry : GRuleRegistry Sig} {ctx : Ctx Sig
     simp only [View.resFact, resolveFact, GFactPattern.eval_subst]
     exact hu _ (unifies_resolve hT hsh heq θ)
 
-/-- **A premise of a node at `#s` that every solution makes one with `F` is, after the leaf's
-definitions, a premise of the instance of a step of the class of `#s`**, as the check reads it,
-at a leaf that passes the condition on equations: the node's instance is such a step
-(`mem_stepsAt_of_node`). -/
-theorem premise_of_premiseOfNode {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {cert : Certificate Sig} (hT : registry.theory.constructorStructural = true)
-    (hsh : Passes ShapeTest.scope ctx)
-    (heq : equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
-      (readCtx ctx) = none)
-    {F : GFactPattern Sig} {s : TimeMetaId} (h : PremiseOfNode ctx F s) :
-    ∃ R n, (R, n) ∈ (View.of registry (readCtx ctx) (cert.withNodes ctx)).stepsAt s ∧
-      ((View.of registry (readCtx ctx) (cert.withNodes ctx)).premises R n).contains
-        ((View.of registry (readCtx ctx) (cert.withNodes ctx)).resFact F) = true := by
-  obtain ⟨n, P, hn, hP, hu⟩ := h
-  obtain ⟨P₀, hP₀, rfl⟩ := List.mem_map.mp hP
-  refine ⟨_, _, mem_stepsAt_of_node (cert := cert) hn, ?_⟩
-  rw [resFact_eq_of_factsUnified hT hsh heq hu]
-  exact premises_contains_of_node hP₀
-
 /-- **A conclusion of a node at `#s` that every solution makes one with `F` is, after the leaf's
 definitions, a conclusion of the instance of a step of the class of `#s`**, as the check reads
 it, at a leaf that passes the condition on equations. -/
@@ -233,25 +214,19 @@ theorem conclusion_of_conclusionOfNode {registry : GRuleRegistry Sig} {ctx : Ctx
   rw [resFact_eq_of_factsUnified hT hsh heq hu]
   exact conclusions_contains_of_node hP₀
 
-/-- **The facts a leaf the search reaches records loosely are facts of the instances of its
-steps**, as the realization reads them (`LooseOfStep`), at a leaf that passes the condition on
-equations: each is a fact of a node at its slot (`LooseTied`), whose instance is a step of the
-slot's class (`premise_of_premiseOfNode`, `conclusion_of_conclusionOfNode`). -/
+/-- **The conclusions a leaf the search reaches records loosely are conclusions of the instances
+of its steps**, as the realization reads them (`LooseOfStep`), at a leaf that passes the condition
+on equations: each is a conclusion of a node at its slot (`LooseTied`), whose instance is a step
+of the slot's class (`conclusion_of_conclusionOfNode`). -/
 theorem looseOfStep_of_looseTied {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {cert : Certificate Sig} (hT : registry.theory.constructorStructural = true)
     (hsh : Passes ShapeTest.scope ctx)
     (heq : equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
       (readCtx ctx) = none) (htied : LooseTied ctx) :
     LooseOfStep (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) := by
-  refine ⟨fun F s hm => ?_, fun t s hm => ?_, fun F s hm => ?_, fun F s hm => ?_⟩
-  · obtain ⟨R, n, hx, hc⟩ := premise_of_premiseOfNode hT hsh heq (htied.premiseAt_expand hm)
-    exact ⟨(R, n), hx, hc⟩
-  · obtain ⟨R, n, hx, hc⟩ := premise_of_premiseOfNode hT hsh heq (htied.frPremise_expand hm)
-    exact ⟨(R, n), hx, hc⟩
-  · obtain ⟨R, n, hx, hc⟩ := premise_of_premiseOfNode hT hsh heq (htied.factInState_expand hm)
-    exact ⟨(R, n), hx, hc⟩
-  · obtain ⟨R, n, hx, hc⟩ := conclusion_of_conclusionOfNode hT hsh heq
-      (htied.conclusionAt_expand hm)
-    exact ⟨(R, n), hx, hc⟩
+  refine ⟨fun F s hm => ?_⟩
+  obtain ⟨R, n, hx, hc⟩ := conclusion_of_conclusionOfNode hT hsh heq
+    (htied.conclusionAt_expand hm)
+  exact ⟨(R, n), hx, hc⟩
 
 end Tamalean.Core.Refutation.SolvedForm

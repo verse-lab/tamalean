@@ -12,9 +12,8 @@ each linear premise consumes a copy.  The reduction `freshUnique` identifies two
 consume one fresh name; this closer is the case of one step.
 
 The closer (`freshTwiceClash`) reads the context's nodes (`Constraint.node`), which say what a
-step consumes at each premise of its rule.  A node's loose record (`Node.record`) has a
-`frPremise` for each premise, and those say that the step consumes the fact, not how often, so
-the closer is given the context itself, as a forbidden pattern is.  The terms are compared after
+step consumes at each premise of its rule (`Node.freshTaken`), and how often, so the closer is
+given the context itself, as a forbidden pattern is.  The terms are compared after
 the context's definitions (`ctxDefs`, `resolveN`), which every realization of the context
 satisfies.  It needs the registry's evidence that only copies of `fr` conclude `Fr`
 (`RegistryEvidence.frFromFresh`), which every registry the frontend builds has.
@@ -31,13 +30,6 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
-
-/-- The fresh names a node takes: the term of each `Fr` premise of its rule, under the node's
-instance, in the rule's order. -/
-def Node.freshTaken (n : Node Sig) : List Sig.GTermPattern :=
-  n.rule.rule.premises.filterMap fun F => match F with
-    | .Fr t => some (t.subst n.σ)
-    | _ => none
 
 /-- **A step that takes one fresh name at two of its premises**: a node of the context two of
 whose `Fr` premises have one term after the context's definitions, on a registry whose evidence

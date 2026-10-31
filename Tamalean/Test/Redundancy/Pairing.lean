@@ -270,14 +270,10 @@ example : checkPlanR registry criteria.checkerData
     (Constraint.eqTerm v (.func .h [.metaVar ⟨0⟩]) :: coerceVarCtx) (.close .contra) = false := by
   decide
 
-/-- A recorded conclusion `KU(?1)` of a `coerce` is read after the definitions too; without the
-`coerce` its premise is no pattern. -/
+/-- A recorded conclusion `KU(?1)` of a `coerce` is read after the definitions too. -/
 example : checkPlanR registry criteria.checkerData
     [Constraint.eqTerm v pairPat, .node ⟨0⟩ ⟨AttackerRules.coerce S, [.metaVar ⟨2⟩]⟩,
       .conclusionAt (.KU v) ⟨0⟩] (.close .contra) = true := by
-  decide
-example : checkPlanR registry criteria.checkerData
-    [Constraint.eqTerm v pairPat, .premiseAt (.KD v) ⟨0⟩] (.close .contra) = false := by
   decide
 
 theorem coercePairCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
@@ -324,10 +320,10 @@ example : (Search.eagerSplitMoves registry criteria.checkerData
         splitVarCtx)).isEmpty = true := by
   decide
 
-/-- A `KU(?1)` in a state, outside a node, is not split: the search splits a logged `KU`, and a
-node's `KU` premise is logged when the node is added (`withExploit`). -/
+/-- A `KU(?1)` premise of a node, not logged, is not split: the search splits a logged `KU`, and
+a node's `KU` premise is logged when the node is added (`withExploit`). -/
 example : (Search.eagerSplitMoves registry criteria.checkerData
-      [Constraint.eqTerm v pairPat, .factInState (.KU v) ⟨0⟩]).isEmpty = true := by
+      [Constraint.eqTerm v pairPat, .node ⟨0⟩ ⟨AttackerRules.isend S, [v]⟩]).isEmpty = true := by
   decide
 
 /-! ## A lemma on `KU`, in Tamarin's reading -/

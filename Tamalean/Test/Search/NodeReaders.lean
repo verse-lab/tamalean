@@ -17,7 +17,7 @@ concludes `St($A)`, `Use` consumes `St(x)` and logs `Used(x)`):
 * the leaf closer and the pruning see two nodes of two rules at one slot;
 * the solved check reads the premise of a lone `Use` node as a fact no step supplies, and a leaf
   of a `Start` node and a `Use` node it feeds as solved, the instances being the nodes' own
-  (`Certificate.withNodes`): the same leaf with the nodes' loose records lacks an instance;
+  (`Certificate.withNodes`);
 * the construction builds the trace of that leaf, which replays and realizes the leaf, its
   nodes decided as nodes (`Witness.realizesB`);
 * the graph draws the nodes from their records.
@@ -60,17 +60,17 @@ private def fed : Ctx S :=
 #guard lone == matchedRuleBody Use [] 0 ⟨0⟩
 #guard readCtx lone == use.record ⟨0⟩ ++ lone.tail
 #guard readCtx fed == fed.expand
-#guard (use.record ⟨0⟩).length == 2
+-- a node records its rule's conclusions: `Use` has none, `Start` one
+#guard (use.record ⟨0⟩).isEmpty
+#guard (start.record ⟨1⟩).length == 1
 -- a context without a node is read as it is
-#guard readCtx (use.record ⟨0⟩) == use.record ⟨0⟩
+#guard readCtx (start.record ⟨1⟩) == start.record ⟨1⟩
 
 /-! ## The search -/
 
--- the node's premise is an open premise, which the search solves by an edge, at its position;
--- the premise recorded loosely, at no position of a node, has no move
+-- the node's premise is an open premise, which the search solves by an edge, at its position
 #guard openPremises registry lone == [(st 0, ⟨0⟩)]
 #guard (producerMoves registry {} lone {}).map reductionTag == ["solvePremise"]
-#guard (producerMoves registry {} (use.record ⟨0⟩) {}).isEmpty
 -- the edges solve them: the one into the premise of `Use`, and the one into the `Fr` of `Start`
 -- from its `fr` step, which comes with the node
 #guard (openPremises registry fed).isEmpty
@@ -130,7 +130,7 @@ constraints: ?0 = ?2; isFresh(?1); isConst(?2)
 #guard_msgs in
 #eval IO.print (renderText (buildGraph fed))
 
--- a node is drawn with its rule, and its loose record
+-- a node is drawn with its rule and its premises
 #guard ((renderText (buildGraph lone)).splitOn "■ #0  Use\n").length == 2
 
 end Tamalean.Test.Search.NodeReaders

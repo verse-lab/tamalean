@@ -235,19 +235,16 @@ theorem isNode_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ re
   · obtain ⟨d, -, hd⟩ := List.mem_flatMap.mp hc
     cases d with
     | node s n =>
-        simp only [Constraint.expandOne, Node.record, List.mem_append,
-          List.mem_flatMap, List.mem_map] at hd
-        rcases hd with ⟨F, -, hF⟩ | ⟨F, -, rfl⟩
-        · cases F <;> simp only [Node.recordPremise, List.mem_cons, List.not_mem_nil,
-            or_false] at hF <;> rcases hF with rfl | rfl <;> rfl
-        · rfl
+        simp only [Constraint.expandOne, Node.record, List.mem_map] at hd
+        obtain ⟨F, -, rfl⟩ := hd
+        rfl
     | edge s k t l =>
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
     | chain s k t l =>
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
-    | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
+    | formula _ | termCondition _
     | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
         rw [List.mem_singleton.mp hd]; rfl
   · rename_i hn
@@ -467,8 +464,8 @@ theorem collisionCases_nodeEq {registry : GRuleRegistry Sig}
     have hnode : (Constraint.eqTerm (a.σ x) (b.σ x) : Constraint Sig).isNode = false := rfl
     exact ⟨_, hk, by simp [hnode, hnew]⟩
   unfold collisionCases prunedCasesR
-  simp only [checkReductionFromG, hck, Option.map_some, Bool.not_true, Bool.false_eq_true,
-    ↓reduceIte]
+  simp only [checkReductionFromG, hck, Option.map_some, 
+    ]
   cases hp : prunedCase registry c.2
   · simp [hp, hprog]
   · simp [hp]
@@ -546,8 +543,9 @@ theorem dataChecked_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : 
   · obtain ⟨⟨n, members⟩, -, h⟩ := List.mem_flatMap.mp h
     dsimp only at h
     split at h
-    · simp only [List.mem_append, List.mem_map, List.mem_singleton] at h
-      rcases h with ⟨_, -, rfl⟩ | rfl <;> rfl
+    · simp only [List.mem_singleton] at h
+      subst h
+      rfl
     · split at h
       · simp only [List.mem_singleton] at h
         subst h

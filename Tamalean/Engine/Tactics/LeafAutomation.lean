@@ -394,15 +394,6 @@ private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
   let c ← literal c
   match_expr c with
   | Constraint.formula _ φ => bFormula b env φ
-  | Constraint.frPremise sig n slot =>
-      return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.LinPremAt) b.sig b.dt
-        (mkApp2 (mkConst ``GFact.Fr) sig (← bTerm b env n)) (← bTime b env slot)
-  | Constraint.factInState _ F slot =>
-      return mkApp5 (mkConst `Tamalean.Core.Refutation.Leaf.InState) b.sig b.registry b.dt
-        (← bFact b env F) (← bTime b env slot)
-  | Constraint.premiseAt _ F slot =>
-      return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.PremAt) b.sig b.dt
-        (← bFact b env F) (← bTime b env slot)
   | Constraint.conclusionAt _ F slot =>
       return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.ConcAt) b.sig b.dt
         (← bFact b env F) (← bTime b env slot)

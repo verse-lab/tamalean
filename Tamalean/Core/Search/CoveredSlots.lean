@@ -1040,15 +1040,6 @@ section
 @[simp] theorem Constraint.plain_termCondition (c : GTermCondition Sig.toGTermSignature) :
     (Constraint.termCondition c : Constraint Sig).plain = true := rfl
 
-@[simp] theorem Constraint.plain_factInState (F : GFactPattern Sig) (s : TimeMetaId) :
-    (Constraint.factInState F s).plain = true := rfl
-
-@[simp] theorem Constraint.plain_frPremise (n : Sig.GTermPattern) (s : TimeMetaId) :
-    (Constraint.frPremise n s).plain = true := rfl
-
-@[simp] theorem Constraint.plain_premiseAt (F : GFactPattern Sig) (s : TimeMetaId) :
-    (Constraint.premiseAt F s).plain = true := rfl
-
 @[simp] theorem Constraint.plain_conclusionAt (F : GFactPattern Sig) (s : TimeMetaId) :
     (Constraint.conclusionAt F s).plain = true := rfl
 
@@ -1201,16 +1192,6 @@ section Checkers
 variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
   {cases : List (Supply × Ctx Sig)}
 
-theorem copyWith_plain {a b : TermMetaId} {c d : Constraint Sig}
-    (h : copyWith a b c = some d) : d.plain = true := by
-  unfold copyWith at h
-  split at h <;> (try split at h) <;> first | (cases h; rfl) | cases h
-
-theorem copyAssigned_plain {A : List (TermMetaId × TermMetaId)} {c d : Constraint Sig}
-    (h : copyAssigned A c = some d) : d.plain = true := by
-  unfold copyAssigned at h
-  split at h <;> (try split at h) <;> first | (cases h; rfl) | cases h
-
 theorem actionOriginBranches_plain [RegistryEvidence registry] (A : GActionPattern Sig)
     (slot : TimeMetaId) :
     AddsPlain ctx (actionOriginBranches registry next ctx A slot) := fun c hc => by
@@ -1258,8 +1239,7 @@ theorem splitEq_plain {a b : TermMetaId}
     intro c hc
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
     rcases hc with rfl | rfl
-    · exact ⟨_, rfl, plainIn_cons.mpr
-        ⟨rfl, plainIn_filterMap fun _ _ _ hd => copyWith_plain hd⟩⟩
+    · exact ⟨_, rfl, by simp⟩
     · exact ⟨_, rfl, by simp⟩
 
 theorem consumerCollide_plain [RegistryEvidence registry] {n : Sig.GTermPattern}
@@ -1281,8 +1261,7 @@ theorem splitAtoms_plain {l r : Sig.GTermPattern}
     obtain ⟨A, -, rfl⟩ := List.mem_map.mp hc
     refine ⟨_, rfl, ?_⟩
     simp only [plainIn_append]
-    refine ⟨⟨by simp, plainIn_filterMap fun _ _ _ hd => copyAssigned_plain hd⟩,
-      plainIn_flatMap fun _ _ => by simp⟩
+    exact ⟨by simp, plainIn_flatMap fun _ _ => by simp⟩
   · cases h
 
 

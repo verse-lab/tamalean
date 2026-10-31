@@ -48,19 +48,16 @@ theorem isNode_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ r
   · obtain ⟨d, -, hd⟩ := List.mem_flatMap.mp hc
     cases d with
     | node s n =>
-        simp only [Constraint.expandOne, Node.record, List.mem_append,
-          List.mem_flatMap, List.mem_map] at hd
-        rcases hd with ⟨F, -, hF⟩ | ⟨F, -, rfl⟩
-        · cases F <;> simp only [Node.recordPremise, List.mem_cons, List.not_mem_nil,
-            or_false] at hF <;> rcases hF with rfl | rfl <;> rfl
-        · rfl
+        simp only [Constraint.expandOne, Node.record, List.mem_map] at hd
+        obtain ⟨F, -, rfl⟩ := hd
+        rfl
     | edge s k t l =>
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
     | chain s k t l =>
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
-    | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
+    | formula _ | termCondition _
     | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
         rw [List.mem_singleton.mp hd]; rfl
   · rename_i hn

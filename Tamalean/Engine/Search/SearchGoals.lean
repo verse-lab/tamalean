@@ -587,8 +587,8 @@ def consumerText (pr : Printer Sig) (ctx : Ctx Sig) (F : GFactPattern Sig) (s : 
   let feeds := fun (xs : List String) => String.join (xs.map (", which feeds " ++ ·))
   match ruleAtSlot whole s with
   | some R =>
-      let consumed := ctx.any fun c => match c with
-        | .premiseAt F' q => q == s && pr.fact F' == pr.fact F
+      let consumed := whole.any fun c => match c with
+        | .node q n => q == s && n.consumed.any fun F' => pr.fact F' == pr.fact F
         | _ => false
       let tail := if R.role matches .attacker then feedsFrom whole ctx.length s else []
       some ((if consumed then s!"consumed by {R.rule.name} at #{s.val}"
@@ -625,9 +625,6 @@ by name, and what fails there. -/
 /-- A constraint, printed for a report. -/
 def constraintText (pr : Printer Sig) : Constraint Sig → String
   | .formula φ => pr.formula φ
-  | .factInState F s => s!"{pr.fact F} in the state at #{s.val}"
-  | .premiseAt F s => s!"the premise {pr.fact F} at #{s.val}"
-  | .frPremise n s => s!"the premise Fr({pr.pat n}) at #{s.val}"
   | .conclusionAt F s => s!"the conclusion {pr.fact F} at #{s.val}"
   | .termCondition c => toString c
   | .node s n => s!"the step {n.rule.name}({pr.pats (n.rule.rule.params.map n.σ)}) at #{s.val}"
@@ -638,8 +635,7 @@ def constraintText (pr : Printer Sig) : Constraint Sig → String
 
 /-- The slot of a constraint that is at one. -/
 def constraintSlot? : Constraint Sig → Option TimeMetaId
-  | .factInState _ s | .premiseAt _ s | .frPremise _ s | .conclusionAt _ s
-  | .node s _ => some s
+  | .conclusionAt _ s | .node s _ => some s
   | _ => none
 
 /-- **What fails** at a leaf that is not solved: the condition, by name, and the constraint that
@@ -896,21 +892,17 @@ def pickFailure (registry : GRuleRegistry Sig)
       rest := (judged.filter (·.2.2 != i)).map fun (l', v', _) =>
         v'.deadEnd.headline registry D l'.ctx v'.unsolved v'.goals }
 
-/-- What a case of a step added, in a few words: the rule instance it introduces, else the
-facts a source case needs, else the formula it adds. -/
+/-- What a case of a step added, in a few words: the rule instance it introduces, else the formula
+it adds. -/
 def caseSummary (pr : Printer Sig) (added : Ctx Sig) : String :=
   match added.findSome? (fun c => match c with
       | .node s n => some s!"{n.rule.rule.name} at #{s.val}"
       | _ => none) with
   | some s => s
   | none =>
-      let facts := added.filterMap fun c => match c with
-        | .factInState F s => some s!"{pr.fact F} at #{s.val}"
-        | _ => none
-      if !facts.isEmpty then String.intercalate ", " facts
-      else match added with
-        | [.formula φ] => pr.formula φ
-        | _ => ""
+      match added with
+      | [.formula φ] => pr.formula φ
+      | _ => ""
 
 /-- The path from the root to `leaf`, one line per step: the step (as the tactic that selects
 it, when there is one), and the case the path follows. -/
@@ -1236,7 +1228,7 @@ def huntBudget (registry : GRuleRegistry Sig)
       (huntLeaf registry D want { next, ctx, memo, fuelOut := false, path := path.reverse },
         budget.map (· - 1))
   | .move r cases =>
-      match h : fuelAfter (memo.freeStep registry ctx r) fuel with
+      match h : fuelAfter (memo.freeStep ctx r) fuel with
       | none =>
           (huntLeaf registry D want
               { next, ctx, memo, fuelOut := true, path := path.reverse,

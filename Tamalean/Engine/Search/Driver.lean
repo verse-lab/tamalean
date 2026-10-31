@@ -98,20 +98,21 @@ def positionMoves (ctx : Ctx Sig) (F : GFactPattern Sig) (s : TimeMetaId) :
     if t == s && P == F then some (.solvePremise s l) else none
 
 /-- **The moves for a `KU` that nothing explains**, which the leaf needs at `#s`: for the `KU t`
-that the expansion `rc` of `ctx` places in a state at `#s`, the origin of its logging before `#s`
-(`loggedKUBefore?`, `solveAction`), as the search solves it (`rawAttackerMove?`), then its
-solution at the premise positions of the nodes there (`positionMoves`); the same solution for the
-`In t` it places there; and, at a slot where the expansion records no rule, the origin of the
-`KU t` and of the `K t` of a sending step logged there (`solveAction`). -/
+that a node of `ctx` has as a premise at `#s` (`rc` is the expansion of `ctx`), the origin of its
+logging before `#s` (`loggedKUBefore?`, `solveAction`), as the search solves it
+(`rawAttackerMove?`), then its solution at the premise positions of the nodes there
+(`positionMoves`); the same solution for the `In t` it places there; and, at a slot where the
+expansion records no rule, the origin of the `KU t` and of the `K t` of a sending step logged there
+(`solveAction`). -/
 def explainKUMoves (registry : GRuleRegistry Sig) (ctx rc : Ctx Sig) (t : Sig.GTermPattern)
     (s : TimeMetaId) : List (Reduction Sig) :=
-  (if rc.contains (.factInState (.KU t) s) then
+  (if ctx.hasPremise (.KU t) s then
       (let defs := ctxDefs registry.theory rc
        match loggedKUBefore? ctx rc (resolveN defs (defs.length + 1)) t s with
        | some (p, t') => [Reduction.solveAction p (.KU t')]
        | none => []) ++ positionMoves ctx (.KU t) s
     else []) ++
-    (if rc.contains (.factInState (.In t) s) then positionMoves ctx (.In t) s else []) ++
+    (if ctx.hasPremise (.In t) s then positionMoves ctx (.In t) s else []) ++
     if hasRuleAt ctx s then [] else
       (if rc.contains (.observed (.KU t) s) then [.solveAction s (.KU t)] else []) ++
         (if rc.contains (.observed (.K t) s) then [.solveAction s (.K t)] else [])
@@ -126,12 +127,12 @@ def kdPositionMoves (ctx : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId) :
 
 /-- **The moves for a `KD` that nothing explains**, which the leaf needs at `#s` as `need` says:
 for the premise `l` of the step at `#s`, its solution by a chain (`solvePremise`), as
-`rawAttackerMoves` solves it; then, for the `KD t` that the expansion `rc` of `ctx` places in a
-state at `#s`, its solution by a chain at an open position of a step at `#s` whose premise it is
+`rawAttackerMoves` solves it; then, for the `KD t` that a node of `ctx` has as a premise at `#s`,
+its solution by a chain at an open position of a step at `#s` whose premise it is
 (`kdPositionMoves`), then at every position of a node there with it (`positionMoves`). -/
-def explainKDMoves (ctx rc : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId)
+def explainKDMoves (ctx : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId)
     (need : SolvedForm.Need) : List (Reduction Sig) :=
-  let chase := if rc.contains (.factInState (.KD t) s) then
+  let chase := if ctx.hasPremise (.KD t) s then
       kdPositionMoves ctx t s ++ positionMoves ctx (.KD t) s
     else []
   match need with
@@ -151,9 +152,9 @@ def explainMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ct
   let rc := readCtx ctx
   let cert := ({} : SolvedForm.Certificate Sig).withNodes ctx
   let v := SolvedForm.View.of registry rc cert
-  (SolvedForm.attackerGoals registry D v rc cert).flatMap fun g => match g with
+  (SolvedForm.attackerGoals registry D v ctx cert).flatMap fun g => match g with
     | .unexplained (.KU t) s _ => explainKUMoves registry ctx rc t s
-    | .unexplained (.KD t) s need => explainKDMoves ctx rc t s need
+    | .unexplained (.KD t) s need => explainKDMoves ctx t s need
     | _ => []
 
 /-- **The moves that record where a message variable comes from**, at a leaf with a `KD` of a
@@ -292,18 +293,10 @@ def progresses (ctx : Ctx Sig) (cases : List (Supply × Ctx Sig)) (rc : Ctx Sig 
     if k.isNode then k ∉ ctx else k ∉ rc
 
 /-- The cases of the eager collision move `r` at `ctx`, when the search takes it: the checker
-accepts it, and it adds a constraint the context does not hold.  A restating `splitEq` is taken
-only when its case `?a ≠ ?b` closes at once. -/
+accepts it, and it adds a constraint the context does not hold. -/
 def collisionCases (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig)
     (rc : Ctx Sig := readCtx ctx) : Option (List (Supply × Ctx Sig)) :=
-  let closes := match r with
-    | .splitEq _ _ =>
-        match checkReductionFrom registry next ctx r with
-        | some [_, distinct] => leafCloses registry distinct.2
-        | _ => false
-    | _ => true
-  if !closes then none else
   match prunedCasesR registry D next ctx r with
   | some [] => some []
   | some cases => if progresses ctx cases rc then some cases else none
@@ -528,7 +521,7 @@ and `rewriteObserved` only from `equationMoves`; the closing suffix builds its o
 splits, merges and orderings cost none either, nor do the collisions of fresh values, at the
 context `ctx` where the step is taken.  None costs none once the path has taken `freeRunBound`
 such steps in a row (`Memo.freeRun`). -/
-def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+def Memo.freeStep (ctx : Ctx Sig) (memo : Memo Sig)
     (r : Reduction Sig) : Bool :=
   decide (memo.freeRun < freeRunBound) && match r with
   | .instantiate _ _ _ | .decomposeTermEq _ _
@@ -564,9 +557,6 @@ def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Si
   -- search finds normal again is not proved of it, so it is free while the path has taken
   -- fewer than the context has constraints: a path that kept rewriting would run out of fuel
   | .normalize _ _ => memo.normalizations < ctx.length
-  -- a `splitEq` that restates a fresh premise for a collision, not one that splits an equation
-  -- (`splitEqMoves`, on metavariables the context does not equate)
-  | .splitEq a b => restates registry ctx a b
   | _ => false
 
 /-- **The path's bookkeeping after the move `r`** at `ctx`, whose supply is `next`: what the move
@@ -577,7 +567,7 @@ def Memo.step (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) (next : Supply) :
     Memo Sig :=
   { Memo.update registry D ctx memo r next with
-    freeRun := if memo.freeStep registry ctx r then memo.freeRun + 1 else 0 }
+    freeRun := if memo.freeStep ctx r then memo.freeRun + 1 else 0 }
 
 /-- **The fuel left after a step**: all of it after one that costs none (`free`), one less after
 one that costs some, and `none` where such a step finds none left: the search stops there, out
@@ -593,12 +583,12 @@ steps that cost no fuel (`freeRunBound`): the measure the search is a total func
 first two of four (the drivers order a step's cases by the last two). -/
 theorem Memo.step_lt {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {r : Reduction Sig} {next : Supply} {fuel fuel' : Nat}
-    (h : fuelAfter (memo.freeStep registry ctx r) fuel = some fuel') (c c' d d' : Nat) :
+    (h : fuelAfter (memo.freeStep ctx r) fuel = some fuel') (c c' d d' : Nat) :
     Prod.Lex (· < ·) (Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·)))
       (fuel', freeRunBound - (Memo.step registry D ctx memo r next).freeRun, c', d')
       (fuel, freeRunBound - memo.freeRun, c, d) := by
   unfold fuelAfter at h
-  cases hf : memo.freeStep registry ctx r with
+  cases hf : memo.freeStep ctx r with
   | true =>
       rw [hf] at h
       cases h
@@ -1077,7 +1067,7 @@ def goGreedyBudget (registry : GRuleRegistry Sig)
   | .move r cases =>
       -- a simplification is not a proof step and costs no fuel (`Memo.freeStep`), so it is
       -- taken without any left too
-      match h : fuelAfter (memo.freeStep registry ctx r) fuel with
+      match h : fuelAfter (memo.freeStep ctx r) fuel with
       | none =>
           -- past the budget, the search explores a case with no fuel and does not take its move
           (.error [{ next, ctx, memo, fuelOut := true, unexplored := budget == some 0 }],
@@ -1194,7 +1184,7 @@ def outlineB (registry : GRuleRegistry Sig)
       match acceptedMoves registry D ctx memo next with
       | [] => (.stuck { next, ctx, memo, fuelOut := false }, spend)
       | (r, cases) :: _ =>
-        match _h : fuelAfter (memo.freeStep registry ctx r) fuel with
+        match _h : fuelAfter (memo.freeStep ctx r) fuel with
         | none => (.stuck { next, ctx, memo, fuelOut := true }, spend)
         | some fuel' =>
         let memo' := Memo.step registry D ctx memo r next

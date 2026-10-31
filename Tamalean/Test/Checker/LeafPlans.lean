@@ -143,7 +143,7 @@ info: 'Tamalean.Core.Refutation.Checker.checkLeafPlan_sound' depends on axioms: 
 #print axioms checkLeafPlan_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Leaf.ctxRealized_sublist' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Leaf.ctxRealized_sublist' depends on axioms: [propext]
 -/
 #guard_msgs in
 #print axioms Leaf.ctxRealized_sublist

@@ -150,11 +150,9 @@ theorem formula_mem_of_mem_readCtx {ctx : Ctx Sig} {φ : NNFFormula Sig}
     Constraint.formula φ ∈ ctx ∨ ∃ s t, φ = .atom true (.tLt s t) := by
   rcases Ctx.mem_expand h with h | ⟨s, n, -, h⟩ | ⟨s, k, t, l, -, he⟩
   · exact .inl h
-  · simp only [Node.record, List.mem_append, List.mem_flatMap, List.mem_map,
-      reduceCtorEq] at h
-    rcases h with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
-    · cases F <;> simp [Node.recordPremise] at hF
-    · cases hF
+  · simp only [Node.record, List.mem_map] at h
+    obtain ⟨F, -, hF⟩ := h
+    cases hF
   · simp only [Constraint.ltIdx, Constraint.formula.injEq] at he
     exact .inr ⟨s, t, he⟩
 
@@ -174,13 +172,9 @@ theorem ctxEqPairs_expand (T : GTheory Sig) (ctx : Ctx Sig) :
   cases c
   case node s n =>
     refine List.flatMap_eq_nil_iff.mpr fun d hd => ?_
-    simp only [Constraint.expandOne, Node.record, List.mem_append, List.mem_map,
-      List.mem_flatMap] at hd
-    rcases hd with ⟨F, -, hF⟩ | ⟨_, -, rfl⟩
-    · unfold Node.recordPremise at hF
-      split at hF <;> simp only [List.mem_cons, List.not_mem_nil, or_false] at hF <;>
-        rcases hF with rfl | rfl <;> rfl
-    · rfl
+    simp only [Constraint.expandOne, Node.record, List.mem_map] at hd
+    obtain ⟨_, -, rfl⟩ := hd
+    rfl
   all_goals simp [Constraint.expandOne, Constraint.ltIdx]
 
 /-- The definitions of a context are its expansion's. -/
@@ -339,9 +333,7 @@ theorem dck_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   rcases h with ((((h | h) | h) | h) | h) | h
   · obtain ⟨⟨_, members⟩, -, h⟩ := List.mem_flatMap.mp h
     split at h
-    · rcases List.mem_append.mp h with h | h
-      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
-      · rw [List.mem_singleton.mp h]; rfl
+    · rw [List.mem_singleton.mp h]; rfl
     · split at h
       · rw [List.mem_singleton.mp h]; rfl
       · cases h
@@ -707,19 +699,16 @@ private theorem isNode_of_mem_readCtx' {ctx : Ctx Sig} {c : Constraint Sig} (hc 
   · obtain ⟨d, -, hd⟩ := List.mem_flatMap.mp hc
     cases d with
     | node s n =>
-        simp only [Constraint.expandOne, Node.record, List.mem_append,
-          List.mem_flatMap, List.mem_map] at hd
-        rcases hd with ⟨F, -, hF⟩ | ⟨F, -, rfl⟩
-        · cases F <;> simp only [Node.recordPremise, List.mem_cons, List.not_mem_nil,
-            or_false] at hF <;> rcases hF with rfl | rfl <;> rfl
-        · rfl
+        simp only [Constraint.expandOne, Node.record, List.mem_map] at hd
+        obtain ⟨F, -, rfl⟩ := hd
+        rfl
     | edge s k t l =>
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
     | chain s k t l =>
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
-    | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
+    | formula _ | termCondition _
     | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
         rw [List.mem_singleton.mp hd]; rfl
   · rename_i hn

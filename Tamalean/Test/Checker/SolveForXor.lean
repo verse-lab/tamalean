@@ -97,9 +97,9 @@ example : Bags.registry.theory.groups.length = 0 := by decide +kernel
 
 section Reduction
 
-/-- `?0 ⊕ ~1 = ?3 ⊕ ~2`, with a fact and sort conditions next to it. -/
+/-- `?0 ⊕ ~1 = ?3 ⊕ ~2`, with an action and sort conditions next to it. -/
 private def sums : Ctx S :=
-  [.factInState (.Out (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2),
+  [.observed (.K (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2),
     eq (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2))]
 
 /-- **A summand**: `?0 = ?3 ⊕ ~2 ⊕ ~1`, in front; the equation is gone, the rest stays. -/
@@ -107,7 +107,7 @@ example : checkReduction registry sums
     (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨0⟩
       (xorP (mv 3) (xorP (mv 2) (mv 1)))) = some
       [[eq (mv 0) (xorP (mv 3) (xorP (mv 2) (mv 1))),
-        .factInState (.Out (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
+        .observed (.K (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
   decide +kernel
 
 /-- **Either orientation**: a sum is its own inverse, so `l ⊕ r` is `r ⊕ l`, and the equation
@@ -117,7 +117,7 @@ example : checkReduction registry sums
     (.solveFor (xorP (mv 3) (mv 2)) (xorP (mv 0) (mv 1)) ⟨0⟩
       (xorP (mv 3) (xorP (mv 2) (mv 1)))) = some
       [[eq (mv 0) (xorP (mv 3) (xorP (mv 2) (mv 1))),
-        .factInState (.Out (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
+        .observed (.K (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
   decide +kernel
 
 /-- **The other metavariable**, from the same equation: `?3 = ?0 ⊕ ~1 ⊕ ~2`. -/
@@ -125,7 +125,7 @@ example : checkReduction registry sums
     (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨3⟩
       (xorP (mv 0) (xorP (mv 1) (mv 2)))) = some
       [[eq (mv 3) (xorP (mv 0) (xorP (mv 1) (mv 2))),
-        .factInState (.Out (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
+        .observed (.K (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
   decide +kernel
 
 /-- **The unit**: `?0 ⊕ ~1 = zero` gives `?0 = ~1`. -/
@@ -190,7 +190,7 @@ example : checkReduction registry sums
     (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨1⟩
       (xorP (mv 3) (xorP (mv 2) (mv 0)))) = some
       [[eq (mv 1) (xorP (mv 3) (xorP (mv 2) (mv 0))),
-        .factInState (.Out (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
+        .observed (.K (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
   decide +kernel
 
 /-- `~0 ⊕ ?1 = h(~2)`: the end of a chain from `~0` through `d_xor_0`, at a hash
@@ -285,7 +285,7 @@ private def asSolution :
 
 -- where nothing else is accepted (no fact to chase), it is the move, and alone; it costs no fuel
 #guard ((Search.acceptedMoves registry {} sums.tail {}).map asSolution).map (·.isSome) == [true]
-#guard (({} : Search.Memo S).freeStep registry sums
+#guard (({} : Search.Memo S).freeStep sums
   (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨0⟩ (mv 3)))
 
 end Search

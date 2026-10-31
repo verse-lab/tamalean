@@ -266,32 +266,6 @@ theorem Constraint.holds_of_holdsB {registry : GRuleRegistry Sig} {w : List (Ste
   cases c with
   | formula φ =>
       exact evalT_of_formulaB (by rw [labelsOf_traceOfD]; exact h)
-  | frPremise n s =>
-      simp only [Constraint.holdsB] at h
-      obtain ⟨r, ρ, hk, hst, ht⟩ := stepB_spec h
-      refine ⟨hk, ?_⟩
-      rw [hst]
-      have hmem : (GFactPattern.Fr n).evalT registry.theory tv ∈ premisesOf registry.theory r ρ :=
-        List.contains_iff_mem.mp ht
-      have hlin : ((GFactPattern.Fr n).evalT registry.theory tv).isPersistent = false := by
-        simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval, GFact.mapTerms]
-      exact Multiset.mem_filter.mpr ⟨hmem, hlin⟩
-  | factInState F s =>
-      simp only [Constraint.holdsB] at h
-      split at h
-      · rename_i st hst
-        refine ⟨st.toState, gsteps_take_of_stateAtD hst, ?_⟩
-        simp only [Bool.or_eq_true, List.contains_iff_mem] at h
-        rcases h with h | h
-        · exact Or.inl h
-        · exact Or.inr (List.mem_toFinset.mpr h)
-      · cases h
-  | premiseAt F s =>
-      simp only [Constraint.holdsB] at h
-      obtain ⟨r, ρ, hk, hst, ht⟩ := stepB_spec h
-      refine ⟨hk, ?_⟩
-      rw [hst]
-      exact List.contains_iff_mem.mp ht
   | termCondition c => exact (condB_iff _ _ c).mp h
   | conclusionAt F s =>
       simp only [Constraint.holdsB] at h

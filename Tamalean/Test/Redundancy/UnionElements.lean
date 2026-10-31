@@ -250,12 +250,12 @@ example : checkReductionR registry criteria.checkerData nestedCtx (.kuImplicit u
       Constraint.observed (.KU (c.toPattern)) ⟨3⟩, Constraint.ltIdx ⟨3⟩ ⟨0⟩] ++ nestedCtx] := by
   decide +kernel
 
-/-- A `KU(?2)` in a state, outside a node, is not split, though the equations make it a union's:
-the search splits a logged `KU`, and a node's `KU` premise is logged when the node is added
-(`withExploit`). -/
+/-- A `KU(?2)` premise of a node, not logged, is not split, though the equations make it a
+union's: the search splits a logged `KU`, and a node's `KU` premise is logged when the node is
+added (`withExploit`). -/
 example : (Search.eagerSplitMoves registry criteria.checkerData
       [Constraint.eqTerm (.metaVar ⟨2⟩) definedPat,
-        .factInState (.KU (.metaVar ⟨2⟩)) ⟨0⟩]).isEmpty = true := by
+        .node ⟨0⟩ ⟨AttackerRules.isend S, [.metaVar ⟨2⟩]⟩]).isEmpty = true := by
   decide +kernel
 
 /-- `?0 ++ ?1`, two message variables: the split adds nothing. -/

@@ -98,15 +98,6 @@ theorem mem_concludedKD {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {ρ a : S
     exact ⟨hc, rfl⟩
   · cases hcs
 
-/-- A reachable fact the eager moves read is one the expansion places in a state. -/
-theorem factInState_of_mem_factInStateList {ctx : Ctx Sig} {F : GFactPattern Sig}
-    {s : TimeMetaId} (h : (F, s) ∈ factInStateList ctx) : Constraint.factInState F s ∈ ctx := by
-  obtain ⟨c, hc, hcs⟩ := List.mem_filterMap.mp h
-  split at hcs
-  · cases hcs
-    exact hc
-  · cases hcs
-
 /-! ## The pairs the merges propose -/
 
 /-- **The fold `mergePairs` picks the oldest entry with**: one of the list or the start, at a slot

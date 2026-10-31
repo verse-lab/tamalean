@@ -582,12 +582,6 @@ def mkSymCtx (tacticName : String) (sig registry : Expr) : MetaM SymCtx := do
 the registry's rule list. -/
 def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD → MetaM Expr
   | .formula φ => do return mkAppN (mkConst ``Constraint.formula) #[sc.sig, ← fmlE sc φ]
-  | .frPremise n s => do
-      return mkAppN (mkConst ``Constraint.frPremise) #[sc.sig, ← patE sc n, timeE s]
-  | .factInState F s => do
-      return mkAppN (mkConst ``Constraint.factInState) #[sc.sig, ← factE sc F, timeE s]
-  | .premiseAt F s => do
-      return mkAppN (mkConst ``Constraint.premiseAt) #[sc.sig, ← factE sc F, timeE s]
   | .isFresh t => do
       return mkAppN (mkConst ``Constraint.termCondition)
         #[sc.sig, mkAppN (mkConst ``GTermCondition.isFresh) #[sc.tsig, ← patE sc t]]
@@ -1588,14 +1582,17 @@ private def readConstraints (ctx : Expr) : MetaM (Array Expr) := do
     peelList (← mkAppM ``Ctx.expand #[ctx])
   else return cs
 
-/-- Every `factInState` entry of the literal context's expansion, with its head name. -/
+/-- Every premise of a node of the literal context, in the state at the node's slot, with its
+head name, in the context's order and the rules'. -/
 private def ctxFacts (ctx : Expr) : MetaM (Array (Name × Expr × Expr)) := do
   let mut out := #[]
-  for c in ← readConstraints ctx do
+  for c in ← peelList ctx do
     match_expr (← kernelWhnf c) with
-    | Constraint.factInState _ F slot =>
-        let F ← kernelNormalize F
-        if let some n ← factHeadName F then out := out.push (n, F, ← kernelNormalize slot)
+    | Constraint.node sig slot n =>
+        let slot ← kernelNormalize slot
+        for F in ← peelList (mkApp2 (mkConst ``Node.premises) sig n) do
+          let F ← kernelNormalize F
+          if let some nm ← factHeadName F then out := out.push (nm, F, slot)
     | _ => pure ()
   return out
 

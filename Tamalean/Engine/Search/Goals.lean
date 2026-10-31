@@ -432,7 +432,8 @@ premise.  So the `coerce` that deconstruction before construction puts at a logg
 identify the chain's last step with the step that concludes the `KD`.  Any other fact stands as
 `recordedStanding` and `kuStanding` say, with the heads that the criteria split (`D`). -/
 def attackerGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
-    (ctx : Ctx Sig) (cert : Certificate Sig) : List (Goal Sig) :=
+    (whole : Ctx Sig) (cert : Certificate Sig) : List (Goal Sig) :=
+  let ctx := readCtx whole
   let split := fun (f : Sig.FunSym) (n : Nat) =>
     D.transparent.contains (f, n) || D.unions.contains f
   let ku := fun (t : Sig.GTermPattern) =>
@@ -441,18 +442,21 @@ def attackerGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : Vie
   let linked := fun (s : TimeMetaId) (l : Nat) => ctx.any fun c => match c with
     | .edge _ _ t l' | .chain _ _ t l' => l' == l && v.rep t == v.rep s
     | _ => false
-  -- what the context places in a state, logs at a slot without a step, or records as a chain
-  (ctx.filterMap fun c => match c with
-    | .factInState (.KU t) s => standingGoal (.KU t) s .state (ku t)
-    | .factInState (.KD t) s =>
-        standingGoal (.KD t) s .state (recordedStanding v ctx cert (v.resFact (.KD t)))
-    | .factInState (.In t) s =>
-        if v.concluded (v.resFact (.In t)) then none else standingGoal (.KU t) s .received (ku t)
+  -- what the context places in a state (the premises of its nodes), logs at a slot without a
+  -- step, or records as a chain
+  (whole.flatMap fun c => match c with
+    | .node s n => n.premises.filterMap fun F => match F with
+        | .KU t => standingGoal (.KU t) s .state (ku t)
+        | .KD t => standingGoal (.KD t) s .state (recordedStanding v ctx cert (v.resFact (.KD t)))
+        | .In t =>
+            if v.concluded (v.resFact (.In t)) then none
+            else standingGoal (.KU t) s .received (ku t)
+        | _ => none
     | .formula (.atom true (.action (.KU t) s)) | .formula (.atom true (.action (.K t) s)) =>
-        if (v.stepAt s).isSome then none else standingGoal (.KU t) s .logged (ku t)
+        (if (v.stepAt s).isSome then none else standingGoal (.KU t) s .logged (ku t)).toList
     | .chain s k t l =>
-        if chainSettled D.kdBeforeKu v ctx s k t l then none else some (.openChain s k t l)
-    | _ => none) ++
+        (if chainSettled D.kdBeforeKu v ctx s k t l then none else some (.openChain s k t l)).toList
+    | _ => []) ++
   -- the premises of the steps
   v.distinctSteps.flatMap fun (s, R, n) =>
     (R.rule.premises.map (·.subst n.inst)).zipIdx.filterMap fun (F, l) => match F with
@@ -516,24 +520,40 @@ def mergeGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View S
         some (.unmerged (if s.val < s'.val then .kuUnique p' s s' else .kuUnique p' s' s))
       else none
 
+/-- **The goal of a `KD` of a message variable that nothing sorts**, at `#s`: of a fact `KD t`
+whose term resolves to a metavariable neither fresh nor public. -/
+def kdOfVariableGoal (v : View Sig) (F : GFactPattern Sig) (s : TimeMetaId) : Option (Goal Sig) :=
+  match F with
+  | .KD t =>
+      match v.res t with
+      | .metaVar m =>
+          if v.fresh.contains m || v.pub.contains m.val then none
+          else some (.kdOfVariable t s)
+      | _ => none
+  | _ => none
+
+/-- **The `KD` of message variables that nothing sorts** (`kdOfVariableGoal`): in a state (a
+premise of a node), or as a conclusion the context's expansion records, in the expansion's
+order. -/
+def kdOfVariableGoals (v : View Sig) (ctx : Ctx Sig) : List (Goal Sig) :=
+  ctx.flatMap fun c => match c with
+    | .node s n => n.premises.filterMap (kdOfVariableGoal v · s) ++
+        (n.record s).filterMap fun c => match c with
+          | .conclusionAt F _ => kdOfVariableGoal v F s
+          | _ => none
+    | .conclusionAt F s => (kdOfVariableGoal v F s).toList
+    | _ => []
+
 /-- **The pending orderings, and the `KD` of a variable**, for criteria that order deconstruction
 before construction: the orderings (`kdBeforeKuMoves`); then every `KD` of a message variable that
-nothing sorts, in a state or as a recorded conclusion; then every chain that starts at a message
-variable (`chainWaits`), its start read by position.  It is given the context itself, and reads
-its expansion (`readCtx`), and its nodes. -/
+nothing sorts, in a state or as a recorded conclusion (`kdOfVariableGoals`); then every chain that
+starts at a message variable (`chainWaits`), its start read by position.  It is given the context
+itself, and reads its expansion (`readCtx`), and its nodes. -/
 def orderGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : List (Goal Sig) :=
   if !D.kdBeforeKu then [] else
   let rc := readCtx ctx
-  (kdBeforeKuMoves registry D ctx r).map Goal.unordered ++
-    rc.filterMap (fun c => match c with
-      | .factInState (.KD t) s | .conclusionAt (.KD t) s =>
-          match v.res t with
-          | .metaVar m =>
-              if v.fresh.contains m || v.pub.contains m.val then none
-              else some (Goal.kdOfVariable t s)
-          | _ => none
-      | _ => none) ++
+  (kdBeforeKuMoves registry D ctx r).map Goal.unordered ++ kdOfVariableGoals v ctx ++
     rc.filterMap fun c => match c with
       | .chain s k _ _ => (chainWaits v s k).map (Goal.kdOfVariable · s)
       | _ => none
@@ -554,7 +574,7 @@ def openGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   let v := View.of registry ctx cert
   let r := Resolved.of registry ctx
   classGoals registry v ++ layoutGoals v ctx ++ supplyGoals v raw ++
-    actionGoals registry v ctx ++ attackerGoals registry D v ctx cert ++
+    actionGoals registry v ctx ++ attackerGoals registry D v raw cert ++
     formulaGoals registry lemmas ctx next ++ pairingGoals registry D ctx r ++
     mergeGoals registry D v ctx r ++ orderGoals registry D v raw r
 

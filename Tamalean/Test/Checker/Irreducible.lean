@@ -187,8 +187,8 @@ The split needs no equation: `variants t t` splits the application `t` where the
 the attacker's knowledge of `exp(?0, ?1)` say, and each case equates `t` with the variant's result
 (and, in the case that keeps the application, says only that it is irreducible). -/
 
-/-- `KU(exp(?0, ?1))` in the state at `#0`. -/
-def knownCtx : Ctx protocolSig := [.factInState (.KU (expP (mv 0) (mv 1))) ⟨0⟩]
+/-- `KU(exp(?0, ?1))` logged at `#0`. -/
+def knownCtx : Ctx protocolSig := [.observed (.KU (expP (mv 0) (mv 1))) ⟨0⟩]
 
 /-- **The five cases**, each with the equation of its result with the application. -/
 example :
@@ -205,9 +205,9 @@ example :
 /-- **One case where the sorts leave one**: `'g'^?1` with `?1` a fresh name is irreducible, and
 the split says nothing more. -/
 example :
-    checkReduction registry [isFresh 1, .factInState (.KU (expP g (mv 1))) ⟨0⟩]
+    checkReduction registry [isFresh 1, .observed (.KU (expP g (mv 1))) ⟨0⟩]
       (.variants (expP g (mv 1)) (expP g (mv 1)))
-      = some [[.irreducible (expP g (mv 1)), isFresh 1, .factInState (.KU (expP g (mv 1))) ⟨0⟩]] := by
+      = some [[.irreducible (expP g (mv 1)), isFresh 1, .observed (.KU (expP g (mv 1))) ⟨0⟩]] := by
   decide
 
 /-- The test that the table leaves an application one case, its own (`oneCase`), which the search
@@ -864,17 +864,13 @@ end AC
 /-! ## The axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkVariantsReduction_sound' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkVariantsReduction_sound' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkVariantsReduction_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkIrreducibleEqReduction_sound' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkIrreducibleEqReduction_sound' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkIrreducibleEqReduction_sound
@@ -892,7 +888,7 @@ info: 'Tamalean.Test.Checker.Irreducible.fstVariants_cover' depends on axioms: [
 #print axioms fstVariants_cover
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.irreducibleHead_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.irreducibleHead_sound' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms irreducibleHead_sound

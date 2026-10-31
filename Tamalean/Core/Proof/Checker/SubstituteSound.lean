@@ -194,15 +194,6 @@ theorem Constraint.substitute_holds (registry : GRuleRegistry Sig) (dt : GDetail
       c.holds registry dt tv iv π := by
   cases c with
   | formula φ => exact substFormula_evalT registry.theory dt h iv φ
-  | frPremise n s =>
-      simp only [Constraint.substitute, Constraint.holds]
-      rw [show GFactPattern.Fr (n.subst (substAt x t)) =
-          (GFactPattern.Fr n).subst (substAt x t) from rfl,
-        evalT_subst_substAt registry.theory h]
-  | factInState F s =>
-      simp only [Constraint.substitute, Constraint.holds, evalT_subst_substAt registry.theory h]
-  | premiseAt F s =>
-      simp only [Constraint.substitute, Constraint.holds, evalT_subst_substAt registry.theory h]
   | termCondition c => exact condition_subst_substAt registry.theory h c
   | conclusionAt F s =>
       simp only [Constraint.substitute, Constraint.holds, evalT_subst_substAt registry.theory h]
@@ -453,10 +444,7 @@ theorem Constraint.mem_termMetas_substitute (T : GTheory Sig) {x : TermMetaId}
         · exact key ⟨y, hy, hmy⟩
         · exact .inl hy
       · exact .inl hm
-  | frPremise n s =>
-      simp only [Constraint.substitute, Constraint.termMetas] at hm ⊢
-      exact key (GTermPattern.mem_metas_subst_of _ n hm)
-  | factInState F s | premiseAt F s | conclusionAt F s =>
+  | conclusionAt F s =>
       simp only [Constraint.substitute, Constraint.termMetas] at hm ⊢
       exact key (GFactPattern.mem_metas_subst_of _ F hm)
   | termCondition cond =>
@@ -497,7 +485,7 @@ theorem Constraint.mem_timeMetas_substitute (T : GTheory Sig) {x : TermMetaId}
   | irreducible p | irreducibleAC p =>
       simp only [Constraint.substitute] at hy
       split at hy <;> exact hy
-  | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
+  | termCondition _
   | conclusionAt _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _ => exact hy
 
 /-- A metavariable of a pattern is below a supply raised above an equation of the pattern. -/

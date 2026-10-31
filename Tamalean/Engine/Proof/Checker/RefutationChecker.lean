@@ -47,10 +47,11 @@ which the recursive `checkPlan` will dispatch to and the tactic can call directl
 instance the reduction found (`matchedRuleBody` here; `stepRecord` for the steps of a chain,
 `coerceAtSlot` for a `coerce` the criteria order).  Its side conditions and its
 actions stand next to it, as the reductions read them most.  No reduction but `nodeEq` reads a
-node as such.  Each reads the context through its expansion (`Ctx.expand`, every node replaced by
-its loose record) wherever it reads what a node records: a step's premises (`premiseAt`,
-`frPremise`, `factInState`), its conclusions (`conclusionAt`), its actions (observations) and its
-side conditions (sort conditions).  What a node never records (equations,
+node as such.  A step's rule and premises are its node's, which the reductions read off the
+context's nodes (`Node.freshTaken`, `Node.consumed`, `Ctx.hasPremise`).  Each reads the context
+through its expansion (`Ctx.expand`, every node replaced by its loose record) wherever it reads
+what a node records next to it: a protocol rule's conclusions (`conclusionAt`), its actions
+(observations) and its side conditions (sort conditions).  What a node never records (equations,
 orderings, the formulas the reductions open or instantiate, chains) it reads off the context
 itself, which the expansion leaves as it is.  Every case extends the context itself, with fresh
 slots and metavariables from its supply, so a node stays a node; the case of `substitute` is
@@ -78,29 +79,6 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
-
-/-- Replace the metavariable `a` by `b`. -/
-def metaSubst1 (a b : TermMetaId) : TermMetaId → Sig.GTermPattern :=
-  fun m => if m = a then .metaVar b else .metaVar m
-
-/-- The copy of a consumption constraint (`frPremise`, `premiseAt`) mentioning `a`, with `a`
-replaced by `b`.  Reachable facts (`factInState`) are not copied: a copy would be chased
-again as if it were a new fact. -/
-def copyWith (a b : TermMetaId) : Constraint Sig → Option (Constraint Sig)
-  | .frPremise n s => if a ∈ n.metas then some (.frPremise (n.subst (metaSubst1 a b)) s) else none
-  | .premiseAt F s => if a ∈ F.metas then some (.premiseAt (F.subst (metaSubst1 a b)) s) else none
-  | _ => none
-
-/-- The copy of a consumption constraint (`frPremise`, `premiseAt`) mentioning a
-metavariable the assignment moves, with every metavariable replaced by its representative. -/
-def copyAssigned (A : List (TermMetaId × TermMetaId)) : Constraint Sig → Option (Constraint Sig)
-  | .frPremise n s =>
-      if n.metas.any (fun m => decide (repOf A m ≠ m))
-      then some (.frPremise (n.subst (assignSubst A)) s) else none
-  | .premiseAt F s =>
-      if F.metas.any (fun m => decide (repOf A m ≠ m))
-      then some (.premiseAt (F.subst (assignSubst A)) s) else none
-  | _ => none
 
 /-! ## Decomposing an equation
 
@@ -159,14 +137,14 @@ def sameNonce (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (nPat n' : Sig.GTer
     let defs := ctxDefs registry.theory ctx
     decide (resolveN defs (defs.length + 1) n' = resolveN defs (defs.length + 1) nPat))
 
-/-- **The slots of the steps that take the fresh name `nPat`**: those of the consumption
-constraints `frPremise n' slot` of the context's expansion (the `Fr` premises of its nodes)
-whose pattern names the same nonce (`sameNonce`). -/
+/-- **The slots of the steps that take the fresh name `nPat`**: those of the context's nodes with
+an `Fr` premise (`Node.freshTaken`) whose pattern names the same nonce (`sameNonce`). -/
 def takingSlots (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (nPat : Sig.GTermPattern) :
     List TimeMetaId :=
-  ctx.expand.filterMap fun c => match c with
-    | .frPremise n' slot => if sameNonce registry ctx nPat n' then some slot else none
-    | _ => none
+  ctx.flatMap fun c => match c with
+    | .node slot n =>
+        n.freshTaken.filterMap fun n' => if sameNonce registry ctx nPat n' then some slot else none
+    | _ => []
 
 /-- **The fresh names a node generates**: the term of each built-in `Fresh` action of its rule,
 under the node's instance.  A step of `fr`, `[] --[Fresh(~x)]-> [Fr(~x)]`, generates its
@@ -220,10 +198,10 @@ def checkFreshUniqueReduction (registry : GRuleRegistry Sig) [RegistryEvidence r
 /-- **The record of one rule firing at `p`**: the step as a node, the instance of `lr` the
 bindings `σ` give, with the parameters they leave unbound renamed above `off`
 (`Node.ofSubst`), followed by its side conditions and its actions, in the rule's order.  Its
-premises and conclusions are the node's: a reader reads them, its rule too, through the
-context's expansion (`Ctx.expand`), where they stand as the reductions recorded them before
-nodes (the premises in the state and as premises of the step, an `Fr` premise as consumed).
-Shared between the reductions that add a step for a fact or an action. -/
+rule, premises and conclusions are the node's: a reader reads the rule and the premises off the
+node, and a protocol rule's conclusions through the context's expansion (`Ctx.expand`), where
+they stand as the reductions recorded them before nodes.  Shared between the reductions that add
+a step for a fact or an action. -/
 def matchedRuleBody (lr : GLawfulProtocolRule Sig) (σ : Bindings Sig)
     (off : Nat) (p : TimeMetaId) : Ctx Sig :=
   .node p (Node.ofSubst lr (σ.toSubstOffset off)) ::
@@ -473,25 +451,22 @@ def checkChainUniqueReduction (registry : GRuleRegistry Sig) [E : RegistryEviden
     | [] => none
   else none
 
-/-- The `splitEq a b` reduction: `?a = ?b` (with the restated facts), or `?a ≠ ?b`. -/
+/-- The `splitEq a b` reduction: `?a = ?b`, or `?a ≠ ?b`. -/
 def checkSplitEqReduction (next : Supply) (ctx : Ctx Sig) (a b : TermMetaId) :
     Option (List (Supply × Ctx Sig)) :=
   if a = b then none
   else some
-    [next.case (Constraint.eqTerm (.metaVar a) (.metaVar b) :: ctx.expand.filterMap (copyWith a b))
-      ctx,
+    [next.case [Constraint.eqTerm (.metaVar a) (.metaVar b)] ctx,
      next.case [.formula (.atom false (.mEq (.metaVar a) (.metaVar b)))] ctx]
 
-/-- The case of `splitAtoms` for one identification: its equations, the consumption
-constraints restated over the representatives (read off the context's expansion), and the
-distinctness of its classes. -/
+/-- The case of `splitAtoms` for one identification: its equations, and the distinctness of its
+classes. -/
 def assignmentBranch (next : Supply) (ctx : Ctx Sig) (A : List (TermMetaId × TermMetaId)) :
     Supply × Ctx Sig :=
   let reps := repsOf A
   next.case
     (((A.filter fun p => decide (p.1 ≠ p.2)).map fun p =>
         Constraint.eqTerm (.metaVar p.1) (.metaVar p.2))
-    ++ ctx.expand.filterMap (copyAssigned A)
     ++ (reps.flatMap fun a => (reps.filter fun b => decide (a.val < b.val)).map fun b =>
         Constraint.formula (.atom false (.mEq (.metaVar a) (.metaVar b)))))
     ctx
@@ -561,17 +536,17 @@ def checkOpenExistsMsg (next : Supply) (ctx : Ctx Sig) (φ : NNFFormula Sig) :
     | _ => none
   else none
 
-/-- Premise slots whose consumed fact is an instance of `top` that fixes every metavariable
-of `top` below `off`. -/
+/-- The slots of the context's nodes with a premise taken from the state (`Node.consumed`) that is
+an instance of `top` that fixes every metavariable of `top` below `off`. -/
 def collideSlots (top : GFactPattern Sig) (off : Nat) (ctx : Ctx Sig) : List TimeMetaId :=
-  ctx.filterMap fun c => match c with
-    | .premiseAt F s =>
+  ctx.flatMap fun c => match c with
+    | .node s n => n.consumed.filterMap fun F =>
         match matchFactPat top F [] with
         | some σ =>
             if top.metas.all (fun m => decide (off ≤ m.val) || decide (σ.toSubst m = .metaVar m))
             then some s else none
         | none => none
-    | _ => none
+    | _ => []
 
 /-- The `consumerCollide nPat chain off` reduction. -/
 def checkConsumerCollideReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
@@ -579,7 +554,7 @@ def checkConsumerCollideReduction (registry : GRuleRegistry Sig) [E : RegistryEv
     (off : Nat) : Option (List (Supply × Ctx Sig)) :=
   if E.frFromFresh && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
       && chainLinks registry nPat chain then
-    match collideSlots (chainTop nPat chain) off ctx.expand with
+    match collideSlots (chainTop nPat chain) off ctx with
     | s :: rest =>
         match (rest.filter (· ≠ s)).head? with
         | some t => some [next.case [Constraint.eqIdx s t] ctx]
@@ -999,9 +974,6 @@ theorem observed_slot_mem {ctx : Ctx Sig} {A : GActionPattern Sig}
         | tLt _ _ | tEq _ _ | mEq _ _ => simp at hc0eq
     | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ =>
         simp at hc0eq
-  | frPremise _ _ => simp at hc0eq
-  | factInState _ _ => simp at hc0eq
-  | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
   | conclusionAt _ _ | node _ _
   | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ => simp at hc0eq

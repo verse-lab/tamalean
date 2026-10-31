@@ -1,4 +1,5 @@
 import Tamalean.Engine.Search.SolvedCheck
+import Tamalean.Core.Proof.Constraints.ExpandSound
 
 /-!
 # The solved check reads the open goals
@@ -218,11 +219,13 @@ theorem standingGoal_failure (F : GFactPattern Sig) (s : TimeMetaId) (need : Nee
   cases st <;> rfl
 
 /-- The condition on attacker facts is the search for the first fact that nothing explains, or
-the first open chain, in the context, else among the premises of the steps: a `KD` premise
-without an edge or a chain into it is unexplained. -/
+the first open chain, in the context (a premise of a node is in the state before its step), else
+among the premises of the steps: a `KD` premise without an edge or a chain into it is
+unexplained. -/
 theorem explainedFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
-    (ctx : Ctx Sig) (cert : Certificate Sig) :
-    explainedFailure registry D v ctx cert =
+    (whole : Ctx Sig) (cert : Certificate Sig) :
+    explainedFailure registry D v whole cert =
+      let ctx := readCtx whole
       let fail := fun (F : GFactPattern Sig) (s : TimeMetaId) (st : Standing) => match st with
         | .settled => none
         | .unexplained => some (AttackerFailure.unexplained F s)
@@ -234,13 +237,14 @@ theorem explainedFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig
       let linked := fun (s : TimeMetaId) (l : Nat) => ctx.any fun c => match c with
         | .edge _ _ t l' | .chain _ _ t l' => l' == l && v.rep t == v.rep s
         | _ => false
-      -- what the context places in a state, or logs at a slot without a step
-      ((ctx.findSome? fun c => match c with
-        | .factInState (.KU t) s => fail (.KU t) s (ku t)
-        | .factInState (.KD t) s =>
-            fail (.KD t) s (recordedStanding v ctx cert (v.resFact (.KD t)))
-        | .factInState (.In t) s =>
-            if v.concluded (v.resFact (.In t)) then none else fail (.KU t) s (ku t)
+      -- what the context places in a state (the premises of its nodes), or logs at a slot
+      -- without a step
+      ((whole.findSome? fun c => match c with
+        | .node s n => n.premises.findSome? fun F => match F with
+            | .KU t => fail (.KU t) s (ku t)
+            | .KD t => fail (.KD t) s (recordedStanding v ctx cert (v.resFact (.KD t)))
+            | .In t => if v.concluded (v.resFact (.In t)) then none else fail (.KU t) s (ku t)
+            | _ => none
         | .formula (.atom true (.action (.KU t) s)) | .formula (.atom true (.action (.K t) s)) =>
             if (v.stepAt s).isSome then none else fail (.KU t) s (ku t)
         | .chain s k t l =>
@@ -256,11 +260,13 @@ theorem explainedFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig
   simp only [explainedFailure, attackerGoals]
   rw [head?_append_map, map_orElse]
   congr 1
-  · refine head?_filterMap_map (fun c => ?_) _
+  · rw [List.head?_flatMap]
+    refine findSome?_map_eq (fun c => ?_) _
     cases c <;> try rfl
     all_goals try dsimp only
-    -- a fact in a state
-    case factInState F s =>
+    -- the premises of a node
+    case node s n =>
+      refine head?_filterMap_map (fun F => ?_) _
       cases F <;> try rfl
       all_goals try dsimp only
       all_goals first
@@ -277,13 +283,13 @@ theorem explainedFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig
       cases A <;> try rfl
       all_goals
         dsimp only
-        simp only [apply_ite (Option.map Goal.failure),
+        simp only [Option.head?_toList, apply_ite (Option.map Goal.failure),
           apply_ite (Option.map fun f : AttackerFailure Sig => Failure.goal (.attacker f)),
           standingGoal_failure]
         try rfl
     -- a chain
     case chain s k t l =>
-      simp only [apply_ite (Option.map Goal.failure),
+      simp only [Option.head?_toList, apply_ite (Option.map Goal.failure),
         apply_ite (Option.map fun f : AttackerFailure Sig => Failure.goal (.attacker f))]
       rfl
   · funext _
@@ -381,23 +387,164 @@ theorem mergeFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v
       apply_ite (Option.map fun m : Reduction Sig => Failure.normalForm (.unmerged m))]
     rfl
 
+/-- **A goal of a `KD` of a variable that nothing sorts** is of a `KD t` whose term resolves to a
+metavariable neither fresh nor public. -/
+theorem kdOfVariableGoal_eq_some {v : View Sig} {F : GFactPattern Sig} {s : TimeMetaId}
+    {g : Goal Sig} (h : kdOfVariableGoal v F s = some g) :
+    ∃ t m, F = .KD t ∧ g = .kdOfVariable t s ∧ v.res t = .metaVar m ∧
+      v.fresh.contains m = false ∧ v.pub.contains m.val = false := by
+  unfold kdOfVariableGoal at h
+  split at h
+  · rename_i t
+    split at h
+    · rename_i m hm
+      split at h
+      · cases h
+      · rename_i hne
+        cases h
+        simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hne
+        exact ⟨t, m, rfl, rfl, hm, hne⟩
+    · cases h
+  · cases h
+
+/-- The goal of a `KD t` at `#s` whose term resolves to a metavariable neither fresh nor
+public. -/
+theorem kdOfVariableGoal_KD {v : View Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
+    {m : TermMetaId} (ht : v.res t = .metaVar m) (hu : v.fresh.contains m = false ∧
+      v.pub.contains m.val = false) :
+    kdOfVariableGoal v (.KD t) s = some (.kdOfVariable t s) := by
+  unfold kdOfVariableGoal
+  simp only [ht, hu.1, hu.2, Bool.or_false, Bool.false_eq_true, ↓reduceIte]
+
+/-- **A goal of the `KD` of a variable** is of a premise of a node, or of a conclusion of the
+expansion, whose term resolves to a metavariable neither fresh nor public. -/
+theorem mem_kdOfVariableGoals {v : View Sig} {ctx : Ctx Sig} {g : Goal Sig}
+    (h : g ∈ kdOfVariableGoals v ctx) :
+    ∃ t s m, g = .kdOfVariable t s ∧
+      ((∃ n, Constraint.node s n ∈ ctx ∧ GFactPattern.KD t ∈ n.premises) ∨
+        Constraint.conclusionAt (.KD t) s ∈ readCtx ctx) ∧
+      v.res t = .metaVar m ∧ v.fresh.contains m = false ∧ v.pub.contains m.val = false := by
+  obtain ⟨c, hc, hcg⟩ := List.mem_flatMap.mp h
+  cases c with
+  | node s n =>
+      rcases List.mem_append.mp hcg with hcg | hcg
+      · obtain ⟨F, hF, hFg⟩ := List.mem_filterMap.mp hcg
+        obtain ⟨t, m, rfl, rfl, hm⟩ := kdOfVariableGoal_eq_some hFg
+        exact ⟨t, s, m, rfl, .inl ⟨n, hc, hF⟩, hm⟩
+      · obtain ⟨d, hd, hdg⟩ := List.mem_filterMap.mp hcg
+        cases d with
+        | conclusionAt F s' =>
+            obtain ⟨t, m, rfl, rfl, hm⟩ := kdOfVariableGoal_eq_some hdg
+            have hs : s' = s := by
+              simp only [Node.record, List.mem_map, Constraint.conclusionAt.injEq] at hd
+              obtain ⟨_, _, _, h⟩ := hd
+              exact h.symm
+            subst hs
+            exact ⟨t, s', m, rfl, .inr (Ctx.mem_expand_of_record hc hd), hm⟩
+        | _ => cases hdg
+  | conclusionAt F s =>
+      obtain ⟨g', hg', rfl⟩ : ∃ g', kdOfVariableGoal v F s = some g' ∧ g' = g := by
+        cases hk : kdOfVariableGoal v F s with
+        | none => simp [hk] at hcg
+        | some g' =>
+            simp only [hk, Option.toList, List.mem_singleton] at hcg
+            exact ⟨g', rfl, hcg.symm⟩
+      obtain ⟨t, m, rfl, rfl, hm⟩ := kdOfVariableGoal_eq_some hg'
+      exact ⟨t, s, m, rfl, .inr (Ctx.mem_expand_of_mem hc rfl), hm⟩
+  | _ => cases hcg
+
+/-- **The goal of a `KD` of a variable that a node has as a premise.** -/
+theorem kdOfVariableGoals_of_premise {v : View Sig} {ctx : Ctx Sig} {s : TimeMetaId}
+    {n : Checker.Node Sig} {t : Sig.GTermPattern} {m : TermMetaId} (hn : Constraint.node s n ∈ ctx)
+    (hF : GFactPattern.KD t ∈ n.premises) (ht : v.res t = .metaVar m)
+    (hu : v.fresh.contains m = false ∧ v.pub.contains m.val = false) :
+    Goal.kdOfVariable t s ∈ kdOfVariableGoals v ctx :=
+  List.mem_flatMap.mpr ⟨_, hn, List.mem_append_left _
+    (List.mem_filterMap.mpr ⟨_, hF, kdOfVariableGoal_KD ht hu⟩)⟩
+
+/-- **The goal of a `KD` of a variable that the expansion records as a conclusion.** -/
+theorem kdOfVariableGoals_of_conclusion {v : View Sig} {ctx : Ctx Sig} {s : TimeMetaId}
+    {t : Sig.GTermPattern} {m : TermMetaId} (h : Constraint.conclusionAt (.KD t) s ∈ readCtx ctx)
+    (ht : v.res t = .metaVar m)
+    (hu : v.fresh.contains m = false ∧ v.pub.contains m.val = false) :
+    Goal.kdOfVariable t s ∈ kdOfVariableGoals v ctx := by
+  rcases Ctx.mem_expand h with h | ⟨s', n, hn, hr⟩ | ⟨_, _, _, _, _, he⟩
+  · exact List.mem_flatMap.mpr ⟨_, h, by simp [kdOfVariableGoal_KD ht hu]⟩
+  · have hs : s = s' := by
+      simp only [Node.record, List.mem_map, Constraint.conclusionAt.injEq] at hr
+      obtain ⟨_, _, _, h⟩ := hr
+      exact h.symm
+    subst hs
+    exact List.mem_flatMap.mpr ⟨_, hn, List.mem_append_right _
+      (List.mem_filterMap.mpr ⟨_, hr, kdOfVariableGoal_KD ht hu⟩)⟩
+  · cases he
+
+/-- **The failure of a `KD` of a variable that nothing sorts**, at `#s`: of a fact `KD t` whose
+term resolves to a metavariable neither fresh nor public. -/
+def kdVarFailure (v : View Sig) (F : GFactPattern Sig) (s : TimeMetaId) :
+    Option (NormalFormFailure Sig) :=
+  match F with
+  | .KD t =>
+      match v.res t with
+      | .metaVar m =>
+          if v.fresh.contains m || v.pub.contains m.val then none
+          else some (.kdOfVariable t s)
+      | _ => none
+  | _ => none
+
+theorem kdOfVariableGoal_failure (v : View Sig) (F : GFactPattern Sig) (s : TimeMetaId) :
+    (kdOfVariableGoal v F s).map Goal.failure = (kdVarFailure v F s).map Failure.normalForm := by
+  unfold kdOfVariableGoal kdVarFailure
+  cases F <;> try rfl
+  rename_i t
+  dsimp only
+  cases v.res t <;> try rfl
+  simp only [apply_ite (Option.map Goal.failure),
+    apply_ite (Option.map fun f : NormalFormFailure Sig => Failure.normalForm f)]
+  rfl
+
+/-- The `KD` facts of variables the condition reads: in a state (a premise of a node), as a
+conclusion the expansion records of a node, or as one the context stores. -/
+def kdVarFailureIn (v : View Sig) : Constraint Sig → Option (NormalFormFailure Sig)
+  | .node s n => (n.premises.findSome? (kdVarFailure v · s)).orElse fun _ =>
+      (n.record s).findSome? fun c => match c with
+        | .conclusionAt F _ => kdVarFailure v F s
+        | _ => none
+  | .conclusionAt F s => kdVarFailure v F s
+  | _ => none
+
+/-- The first goal of the `KD` of a variable, as a failure, is the search for it. -/
+theorem kdOfVariableGoals_failure (v : View Sig) (ctx : Ctx Sig) :
+    ((kdOfVariableGoals v ctx).head?).map Goal.failure =
+      (ctx.findSome? (kdVarFailureIn v)).map Failure.normalForm := by
+  unfold kdOfVariableGoals
+  rw [List.head?_flatMap]
+  refine findSome?_map_eq (fun c => ?_) _
+  cases c <;> try rfl
+  case node s n =>
+    rw [head?_append_map]
+    simp only [kdVarFailureIn]
+    rw [map_orElse]
+    congr 1
+    · exact head?_filterMap_map (fun F => kdOfVariableGoal_failure v F s) _
+    · funext _
+      refine head?_filterMap_map (fun c => ?_) _
+      cases c <;> try rfl
+      exact kdOfVariableGoal_failure v _ s
+  case conclusionAt F s =>
+    simp only [kdVarFailureIn, Option.head?_toList]
+    exact kdOfVariableGoal_failure v F s
+
 /-- The condition on deconstruction before construction is the first pending ordering, else the
-search for the first `KD` of a variable that nothing sorts, in a state or as a recorded conclusion,
-else for the first chain that starts at one. -/
+search for the first `KD` of a variable that nothing sorts, in a state or as a recorded conclusion
+(`kdVarFailureIn`), else for the first chain that starts at one. -/
 theorem orderFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) :
     orderFailure registry D v ctx r =
       if !D.kdBeforeKu then none else
       let rc := readCtx ctx
       (((kdBeforeKuMoves registry D ctx r).head?.map NormalFormFailure.unordered).orElse fun _ =>
-      (rc.findSome? fun c => match c with
-        | .factInState (.KD t) s | .conclusionAt (.KD t) s =>
-            match v.res t with
-            | .metaVar m =>
-                if v.fresh.contains m || v.pub.contains m.val then none
-                else some (.kdOfVariable t s)
-            | _ => none
-        | _ => none).orElse fun _ =>
+      (ctx.findSome? (kdVarFailureIn v)).orElse fun _ =>
       rc.findSome? fun c => match c with
         | .chain s k _ _ => (chainWaits v s k).map (NormalFormFailure.kdOfVariable · s)
         | _ => none).map .normalForm := by
@@ -409,17 +556,7 @@ theorem orderFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v
     · cases kdBeforeKuMoves registry D ctx r <;> rfl
     · funext _
       congr 1
-      · refine head?_filterMap_map (fun c => ?_) _
-        cases c <;> try rfl
-        all_goals
-          rename_i F s
-          cases F <;> try rfl
-          rename_i t
-          dsimp only
-          cases v.res t <;> try rfl
-          simp only [apply_ite (Option.map Goal.failure),
-            apply_ite (Option.map fun f : NormalFormFailure Sig => Failure.normalForm f)]
-          rfl
+      · exact kdOfVariableGoals_failure v ctx
       · funext _
         refine head?_filterMap_map (fun c => ?_) _
         cases c <;> try rfl
@@ -427,6 +564,21 @@ theorem orderFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v
         dsimp only
         cases chainWaits v s k <;> rfl
   · rfl
+
+/-- **A `KD` of a variable the condition reports is a premise of a node, or a conclusion of the
+expansion.** -/
+theorem kdVarFailureIn_eq_some {v : View Sig} {ctx : Ctx Sig} {g : NormalFormFailure Sig}
+    (h : ctx.findSome? (kdVarFailureIn v) = some g) :
+    ∃ t s m, g = .kdOfVariable t s ∧
+      ((∃ n, Constraint.node s n ∈ ctx ∧ GFactPattern.KD t ∈ n.premises) ∨
+        Constraint.conclusionAt (.KD t) s ∈ readCtx ctx) ∧
+      v.res t = .metaVar m ∧ v.fresh.contains m = false ∧ v.pub.contains m.val = false := by
+  have h' := kdOfVariableGoals_failure v ctx
+  rw [h, Option.map_some] at h'
+  obtain ⟨g', hg', hgg⟩ := Option.map_eq_some_iff.mp h'
+  obtain ⟨t, s, m, rfl, hmem⟩ := mem_kdOfVariableGoals (List.mem_of_head? hg')
+  simp only [Goal.failure, Failure.normalForm.injEq] at hgg
+  exact ⟨t, s, m, hgg.symm, hmem⟩
 
 /-! ## A solved leaf has no open goal -/
 

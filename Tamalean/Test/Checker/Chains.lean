@@ -176,14 +176,12 @@ example : checkReductionR registry D coerceCtx (.solvePremise ⟨0⟩ 0) =
       .chain ⟨1⟩ 0 ⟨0⟩ 0] ++ coerceCtx] := by
   decide +kernel
 
-/-- Through the expansion: the receiving step's premise `Out(?1)`, a goal, its conclusion, and the
-chain followed by the ordering of its two ends. -/
+/-- Through the expansion: the receiving step's conclusion, recorded next to its node, and the
+chain followed by the ordering of its two ends; the steps' premises are their nodes'. -/
 example : (checkReductionR registry D coerceCtx (.solvePremise ⟨0⟩ 0)).map
     (·.map Ctx.expand) =
-    some [[.factInState (.Out (mv 1)) ⟨1⟩,
-      .premiseAt (.Out (mv 1)) ⟨1⟩, .conclusionAt (.KD (mv 1)) ⟨1⟩, .chain ⟨1⟩ 0 ⟨0⟩ 0,
-      Constraint.ltIdx ⟨1⟩ ⟨0⟩,
-      .factInState (.KD (mv 0)) ⟨0⟩, .premiseAt (.KD (mv 0)) ⟨0⟩]] := by
+    some [[.conclusionAt (.KD (mv 1)) ⟨1⟩, .chain ⟨1⟩ 0 ⟨0⟩ 0,
+      Constraint.ltIdx ⟨1⟩ ⟨0⟩]] := by
   decide +kernel
 
 /-- **Without the registry fact**, the premise has the cases of every rule that concludes a `KD`:
@@ -386,15 +384,16 @@ example : ∀ ctx ∈ oneSteps,
   (Search.kdBeforeKuMoves registry D (Constraint.observed (.KU (mv 0)) ⟨9⟩ :: ctx)
     matches [.kdBeforeKu (.metaVar ⟨0⟩) ⟨2⟩ ⟨9⟩])
 
--- …and not for a `KD` of a variable that the context has in a state only.
+-- …and not for a `KD` of a variable that the context has in a state only, the premise of a
+-- `coerce`.
 #guard (Search.kdBeforeKuMoves registry D
-  [Constraint.observed (.KU (mv 0)) ⟨9⟩, .factInState (.KD (mv 0)) ⟨2⟩]).isEmpty
+  [Constraint.observed (.KU (mv 0)) ⟨9⟩, .node ⟨2⟩ ⟨AttackerRules.coerce S, [mv 0]⟩]).isEmpty
 
--- **No logging**: with `KU(?0)` in the state at `#9`, the search proposes no eager move for it;
--- the `KU` of a received message is logged with its sending step from the moment its node is
--- added (`withExploit`).
+-- **No logging**: with `KU(?0)` in the state at `#9`, the premise of a sending step there, the
+-- search proposes no eager move for it; the `KU` of a received message is logged with its sending
+-- step from the moment its node is added (`withExploit`).
 #guard oneSteps.all fun ctx =>
-  (Search.eagerMoves registry D (.factInState (.KU (mv 0)) ⟨9⟩ :: ctx)).isEmpty
+  (Search.eagerMoves registry D (.node ⟨9⟩ ⟨AttackerRules.isend S, [mv 0]⟩ :: ctx)).isEmpty
 
 /-- A chain from `senc(senc(?0, ?1), ?2)`, unfolded by `kd_sdec`: the step at `#2` concludes
 `KD(senc(?0, ?1))`. -/
@@ -476,7 +475,7 @@ logging (`solveAction`), by the rules that log `KU`.
   (`solvePremise` on it), sent by `Setup` or by `Wrap` (`solvePremise` on the receiving node's
   `Out`).
   - `Setup` sent a fresh key.  The chain can only end there (`chainStep`, one case), so the key
-    is `~s`: two rules take one fresh name (`splitEq`, `freshUnique`).  Tamarin:
+    is `~s`: two rules take one fresh name (`substitute`, `freshUnique`).  Tamarin:
     `case Setup  by solve( (#vl, 0) ~~> (#vk, 0) )`.
   - `Wrap` sent `senc(x, k)`.  The chain's first link goes into `kd_sdec` (`chainStep`, one case),
     which concludes `KD(x)`.  `Wrap` received `x`, so the attacker had `KU(x)` logged before: the
@@ -496,7 +495,7 @@ def secretPlan : Plan S :=
     .reduce (.solvePremise ⟨5⟩ 0) [
       -- `Setup`
       .reduce (.chainStep ⟨5⟩ 0 ⟨3⟩ 0) [
-      .reduce (.splitEq ⟨1⟩ ⟨0⟩) [
+      .reduce (.substitute ⟨1⟩ (mv 0)) [
       .reduce (.freshUnique (mv 0)) []]],
       -- `Wrap`
       .reduce (.chainStep ⟨5⟩ 0 ⟨3⟩ 0) [
@@ -534,7 +533,7 @@ end RulesOnly
 /-- The plan's shape: fourteen nodes, two of them chain steps. -/
 example : Search.planRender secretPlan =
     "openExistsAction → solveAction → solveAction → solveAction [solvePremise → solvePremise \
-      [chainStep → splitEq → freshUnique [] | chainStep → kdBeforeKu → •] | • | \
+      [chainStep → substitute → freshUnique [] | chainStep → kdBeforeKu → •] | • | \
       freshUnique []]" := by
   decide +kernel
 
@@ -571,7 +570,7 @@ and is free. -/
 private def firstMove (ctx : Ctx S) (tag : String)
     (D' : CriteriaData S := D.withoutEagerSubstitution) : Bool :=
   match Search.acceptedMoves registry D' ctx {} with
-  | (r, [_]) :: _ => Search.reductionTag r == tag && ({} : Search.Memo S).freeStep registry ctx r
+  | (r, [_]) :: _ => Search.reductionTag r == tag && ({} : Search.Memo S).freeStep ctx r
   | _ => false
 
 -- **The search's move there is the plan's**, free, where it does not substitute the chain's
@@ -756,12 +755,12 @@ def secretPlan : Plan S :=
       -- `Reveal`
       .reduce (.solvePremise ⟨8⟩ 0) [
       .reduce (.chainStep ⟨7⟩ 0 ⟨3⟩ 0) [
-      .reduce (.splitEq ⟨6⟩ ⟨1⟩) [
+      .reduce (.substitute ⟨6⟩ (mv 1)) [
       .reduce (.freshUnique (mv 1)) []]]],
       -- `Send`
       .reduce (.chainStep ⟨7⟩ 0 ⟨3⟩ 0) [
       .reduce (.chainStep ⟨10⟩ 0 ⟨3⟩ 0) [
-      .reduce (.splitEq ⟨7⟩ ⟨1⟩) [
+      .reduce (.substitute ⟨7⟩ (mv 1)) [
       .reduce (.freshUnique (mv 1)) [
       .reduce (.nodeEq ⟨0⟩ ⟨8⟩) [
       .reduce (.decomposeTermEq (mv 4) (mv 9)) [
@@ -775,14 +774,14 @@ def secretPlan : Plan S :=
           -- `Reveal`
           .reduce (.solvePremise ⟨15⟩ 0) [
           .reduce (.chainStep ⟨14⟩ 0 ⟨13⟩ 0) [
-          .reduce (.splitEq ⟨12⟩ ⟨5⟩) [
+          .reduce (.substitute ⟨12⟩ (mv 5)) [
           .reduce (.freshUnique (mv 5)) [
           .reduce (.nodeEq ⟨5⟩ ⟨16⟩) [
           .close .contra]]]]],
           -- `Send`
           .reduce (.chainStep ⟨14⟩ 0 ⟨13⟩ 0) [
           .reduce (.chainStep ⟨17⟩ 0 ⟨13⟩ 0) [
-          .reduce (.splitEq ⟨13⟩ ⟨5⟩) [
+          .reduce (.substitute ⟨13⟩ (mv 5)) [
           .reduce (.freshUnique (mv 5)) []]]]]],
         -- `pub`
         .close .contra,

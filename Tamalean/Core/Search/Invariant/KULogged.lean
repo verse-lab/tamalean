@@ -67,11 +67,9 @@ theorem OrderedIn.of_mem_expand {C : Ctx Sig} {j s : TimeMetaId}
     (h : Constraint.ltIdx j s ∈ C.expand) : OrderedIn C j s := by
   rcases Ctx.mem_expand h with h | ⟨s', n, -, h⟩ | ⟨a, k, b, l, he, hab⟩
   · exact .inl h
-  · simp only [Node.record, Constraint.ltIdx, reduceCtorEq, List.mem_append,
-      List.mem_flatMap, List.mem_map] at h
-    rcases h with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
-    · cases F <;> simp [Node.recordPremise] at hF
-    · cases hF
+  · simp only [Node.record, List.mem_map] at h
+    obtain ⟨F, -, hF⟩ := h
+    cases hF
   · simp only [Constraint.ltIdx, Constraint.formula.injEq, NNFFormula.atom.injEq,
       FormulaAtom.tLt.injEq, true_and] at hab
     obtain ⟨rfl, rfl⟩ := hab

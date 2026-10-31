@@ -226,8 +226,9 @@ metavariables. -/
 
 private def hx : S.GTermPattern := .func .h [.metaVar ⟨0⟩]
 
-/-- `KD(h(?0))` in a state: `?0` may stand for a fresh name, so nothing closes it… -/
-private def kdOpenCtx : Ctx S := [.factInState (.KD hx) ⟨0⟩]
+/-- `KD(h(?0))` in a state, the premise of a `coerce`: `?0` may stand for a fresh name, so nothing
+closes it… -/
+private def kdOpenCtx : Ctx S := [.node ⟨0⟩ ⟨AttackerRules.coerce S, [hx]⟩]
 
 example : checkPlanR registry criteria.checkerData kdOpenCtx (.close .contra) = false := by
   decide
@@ -271,7 +272,7 @@ example : checkPlanR registry criteria.checkerData
 
 /-- A variable the context defines as a term without a fresh name: `KD(?0)` with `?0 = h('c')`. -/
 example : checkPlanR registry criteria.checkerData
-    [Constraint.eqTerm (.metaVar ⟨0⟩) hcPat, .factInState (.KD (.metaVar ⟨0⟩)) ⟨0⟩]
+    [Constraint.eqTerm (.metaVar ⟨0⟩) hcPat, .node ⟨0⟩ ⟨AttackerRules.coerce S, [.metaVar ⟨0⟩]⟩]
     (.close .contra) = true := by
   decide
 

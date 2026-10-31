@@ -109,16 +109,6 @@ theorem Constraint.replaceP_holds (registry : GRuleRegistry Sig) (dt : GDetailed
   simp only [GTermPattern.evalT] at ht
   cases c with
   | formula φ => exact replaceFormula_evalT registry.theory dt h φ tv iv
-  | frPremise n s =>
-      simp only [Constraint.replaceP, Constraint.holds]
-      rw [show GFactPattern.Fr (n.replaceP p q) = (GFactPattern.Fr n).replaceP p q from rfl,
-        GFactPattern.evalT_replaceP registry.theory (h tv)]
-  | factInState F s =>
-      simp only [Constraint.replaceP, Constraint.holds,
-        GFactPattern.evalT_replaceP registry.theory (h tv)]
-  | premiseAt F s =>
-      simp only [Constraint.replaceP, Constraint.holds,
-        GFactPattern.evalT_replaceP registry.theory (h tv)]
   | termCondition c =>
       cases c <;> simp only [Constraint.replaceP, Constraint.holds, GTermCondition.evalT, ht]
   | conclusionAt F s =>
@@ -260,8 +250,7 @@ theorem Constraint.mem_termMetas_replaceP {p q : Sig.GTermPattern}
     (hm : m ∈ (c.replaceP p q).termMetas) : m ∈ c.termMetas := by
   cases c with
   | formula φ => exact formula_mem_termMetas_replace hq φ hm
-  | frPremise n s => exact GTermPattern.mem_metas_replaceP hq n hm
-  | factInState F s | premiseAt F s | conclusionAt F s =>
+  | conclusionAt F s =>
       exact GFactPattern.mem_metas_replaceP hq F hm
   | termCondition cond => cases cond <;> exact GTermPattern.mem_metas_replaceP hq _ hm
   | node s n =>
@@ -284,7 +273,7 @@ theorem Constraint.timeMetas_replaceP (p q : Sig.GTermPattern) (c : Constraint S
   cases c with
   | formula φ => exact formula_timeMetas_replace p q φ
   | termCondition cond => cases cond <;> rfl
-  | frPremise _ _ | factInState _ _ | premiseAt _ _ | conclusionAt _ _
+  | conclusionAt _ _
   | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ => rfl
 
 /-! ## The reduction -/

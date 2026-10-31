@@ -240,13 +240,10 @@ theorem constructorOnly_of_mem_constraintPatterns {c : Constraint Sig}
     p.constructorOnly = true := by
   cases c with
   | formula φ => exact constructorOnly_of_mem_formulaPatterns hc hp
-  | frPremise a s =>
-      simp only [constraintPatterns, List.mem_singleton] at hp
-      subst hp; exact hc
   | termCondition cond =>
       cases cond <;>
         (simp only [constraintPatterns, List.mem_singleton] at hp; subst hp; exact hc)
-  | factInState F s | premiseAt F s | conclusionAt F s =>
+  | conclusionAt F s =>
       cases F <;> simp only [constraintPatterns, factPatterns, List.mem_singleton] at hp <;>
         first
           | (subst hp; exact hc)
@@ -355,9 +352,7 @@ theorem dac_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   rcases h with ((((h | h) | h) | h) | h) | h
   · obtain ⟨⟨_, members⟩, -, h⟩ := List.mem_flatMap.mp h
     split at h
-    · rcases List.mem_append.mp h with h | h
-      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
-      · rw [List.mem_singleton.mp h]; rfl
+    · rw [List.mem_singleton.mp h]; rfl
     · split at h
       · rw [List.mem_singleton.mp h]; rfl
       · cases h

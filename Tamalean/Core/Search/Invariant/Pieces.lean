@@ -31,10 +31,10 @@ variable {Sig : GProtocolSignature}
 
 /-! ## Categories -/
 
-/-- **A kind of constraint**: equations, negated or not; actions, observed or negated; orderings
-and equalities of time points; every other formula; sort conditions; nodes; edges; chains; the
-loose records of a step (a rule, a premise, a conclusion or a fact in the state); and normal-form
-conditions.  Atoms are apart from the other formulas: no binder and no universal is an atom. -/
+/-- **A kind of constraint**: equations, negated or not; actions, observed or negated; orderings and
+equalities of time points; every other formula; sort conditions; nodes; edges; chains; the loose
+records of a step (a conclusion, `conclusionAt`); and normal-form conditions.  Atoms are apart from
+the other formulas: no binder and no universal is an atom. -/
 inductive Category where
   | equation | action | time | formula | sort | node | edge | chain | loose | normal
   deriving DecidableEq, Repr
@@ -56,7 +56,7 @@ def _root_.Tamalean.Core.Refutation.Checker.Constraint.cat : Constraint Sig → 
   | .node _ _ => .node
   | .edge _ _ _ _ => .edge
   | .chain _ _ _ _ => .chain
-  | .frPremise _ _ | .factInState _ _ | .premiseAt _ _ | .conclusionAt _ _ => .loose
+  | .conclusionAt _ _ => .loose
   | .irreducible _ | .irreducibleAC _ => .normal
 
 theorem cat_formula (φ : NNFFormula Sig) :
@@ -193,9 +193,6 @@ inductive Piece (Sig : GProtocolSignature) where
   | edge (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
   /-- The chain from the conclusion of `#d` to premise `l` of `#t`. -/
   | chain (d t : TimeMetaId) (l : Nat)
-  /-- The copy `c` of a constraint `c₀` of the context's expansion with metavariables replaced
-  (`copyWith`, `copyAssigned`). -/
-  | copy (c₀ c : Constraint Sig)
   /-- The case `leaf` of the source table's entry `e` at the use `u`, renamed above the supply
   `next`, without the goal's constraints (`SourceEntry.caseAt`). -/
   | imported (e : SourceEntry Sig) (next : Supply) (u : EntryUse Sig) (leaf : Ctx Sig)
@@ -220,7 +217,6 @@ def Piece.denote (registry : GRuleRegistry Sig) [RegistryEvidence registry] :
   | .coerce t j => [.node j (Node.ofSubst (AttackerRules.coerce Sig) fun _ => t)]
   | .edge s k t l => [.edge s k t l]
   | .chain d t l => [.chain d 0 t l]
-  | .copy _ c => [c]
   | .imported e next u leaf =>
       (leaf.map (e.renameAt next u)).filter fun c => !(e.goal.map (e.renameAt next u)).contains c
 
@@ -242,7 +238,6 @@ def Piece.cats : Piece Sig → Category → Bool
   | .coerce _ _, k => k == .node
   | .edge _ _ _ _, k => k == .edge
   | .chain _ _ _, k => k == .chain
-  | .copy _ _, k => k == .loose
   | .imported _ _ _ _, _ => true
 
 /-! ## What the checker read a piece's data off -/
@@ -409,8 +404,6 @@ def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
         (lr = AttackerRules.irecv Sig ∨ lr.rule.isDeconstruction = true) ∧
         ∀ F ∈ (Node.ofSubst lr θ).conclusions, Constraint.conclusionAt F d ∈ C) ∧
       ∃ n w, (nodesAt ctx t).head? = some n ∧ n.premise? l = some (GFactPattern.KD w)
-  | .copy c₀ c => c₀ ∈ ctx.expand ∧
-      ((∃ a b, copyWith a b c₀ = some c) ∨ ∃ A, copyAssigned A c₀ = some c)
   | .imported e n u leaf => n = next ∧ e ∈ table ∧ leaf ∈ e.cases ∧
       e.appliesAt registry next ctx u = true ∧ ∃ A s, e.useAt? A s = some u
 
@@ -469,15 +462,6 @@ theorem cat_unifiedEquations {u : Unified Sig} {off : Nat} {c : Constraint Sig}
   · cases he
   · cases he; rfl
 
-theorem cat_copy {c₀ c : Constraint Sig}
-    (h : (∃ a b, copyWith a b c₀ = some c) ∨ ∃ A, copyAssigned A c₀ = some c) :
-    c.cat = .loose := by
-  rcases h with ⟨a, b, h⟩ | ⟨A, h⟩
-  · unfold copyWith at h
-    split at h <;> (try split at h) <;> first | (cases h; rfl) | cases h
-  · unfold copyAssigned at h
-    split at h <;> (try split at h) <;> first | (cases h; rfl) | cases h
-
 /-- **Every constraint of a piece that fits is in a category the piece writes.** -/
 theorem Piece.cats_spec (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {table : List (SourceEntry Sig)} {next : Supply} {ctx C : Ctx Sig} :
@@ -532,10 +516,6 @@ theorem Piece.cats_spec (registry : GRuleRegistry Sig) [RegistryEvidence registr
   | .coerce _ _, _, d, hd | .edge _ _ _ _, _, d, hd | .chain _ _ _, _, d, hd => by
       simp only [Piece.denote, List.mem_singleton] at hd; subst hd
       simp [Piece.cats, Constraint.cat]
-  | .copy _ _, hf, d, hd => by
-      simp only [Piece.denote, List.mem_singleton] at hd; subst hd
-      obtain ⟨-, h⟩ := hf
-      simp [Piece.cats, cat_copy h]
   | .imported _ _ _ _, _, _, _ => rfl
 
 /-! ## The nodes a piece adds -/

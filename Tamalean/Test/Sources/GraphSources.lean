@@ -127,9 +127,7 @@ def premiseGoal : Ctx S := [.node ⟨0⟩ wrapNode]
 
 #guard render premiseGoal == ["the step Wrap(?0, ?1) at #0"]
 -- its premises: `In(?0)` at position `0`, `!Key(?1)` at position `1`
-#guard (wrapNode.premises.map fun F =>
-    Search.constraintText Graph.Printer.plain (.factInState F ⟨0⟩)) ==
-  ["In(?0) in the state at #0", "Key(?1) in the state at #0"]
+#guard (wrapNode.premises.map Graph.Printer.plain.fact) == ["In(?0)", "Key(?1)"]
 
 /-- The plan: `solvePremise` at the premise `!Key(?1)`, position `1`. -/
 def premisePlan : LeafPlan S := .reduce (.solvePremise ⟨0⟩ 1) [.leaf .lean]

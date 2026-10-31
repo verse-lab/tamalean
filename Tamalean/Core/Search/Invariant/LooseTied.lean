@@ -1,36 +1,26 @@
 import Tamalean.Core.Search.Invariant.Unified
 
 /-!
-# Every fact a context records loosely is a fact of a node at its slot
+# Every conclusion a context records loosely is a conclusion of a node at its slot
 
-A conjunct of the invariant of reached contexts (`LooseTied`): every fact of a step that a
-context records loosely, next to the step's node and not in it, is a fact of a node that the
-context records at the same slot, as a fact that every solution of the context's equations makes
-one with it (`FactsUnified`):
+A conjunct of the invariant of reached contexts (`LooseTied`): every conclusion of a step that a
+context records loosely (`conclusionAt`), next to the step's node and not in it, is a conclusion
+of a node that the context records at the same slot, as a fact that every solution of the
+context's equations makes one with it (`FactsUnified`).
 
-* a premise (`premiseAt`), a fresh name taken (`frPremise`) and a fact in a state
-  (`factInState`) are a premise of such a node;
-* a conclusion (`conclusionAt`) is a conclusion of such a node.
-
-A node's own facts are read through the context's expansion (`Node.record`).  The reductions that
-add a loose record are three: `splitEq` and `splitAtoms` restate the premises and the fresh names
-taken of the expansion along the equations they add (`copyWith`, `copyAssigned`): a copy is a
-node's premise, or an earlier copy, with metavariables replaced by ones the case equates with
-them, so every solution of the case makes it one with the node's premise; and the record of a
-step of a chain (`stepRecord`) puts the node's conclusions next to it.  A substitution
-(`substitute`) and a rewriting (`normalize`) change a loose record and its node together, and a
-case of the source table renames a leaf that has the conjunct.  It is stated over every solution
-of the equations, and not after the context's definitions, for the reasons given in
-`Invariant/Unifiers.lean`.
+A protocol rule's node's own conclusions are read through the context's expansion
+(`Node.record`).  The reduction that adds a loose record is the record of a step of a chain
+(`stepRecord`), which puts the node's conclusions next to it.  A substitution (`substitute`) and a
+rewriting (`normalize`) change a loose record and its node together, and a case of the source
+table renames a leaf that has the conjunct.  It is stated over every solution of the equations,
+and not after the context's definitions, for the reasons given in `Invariant/Unifiers.lean`.
 
 The proof is one classification of every case of every reduction, by induction over `Reached`
 (`Reached.looseTied`):
 
 * a case puts constraints in front of the context that record nothing loosely (`AddsNoLoose`):
-  every reduction but the six below; the old records keep their nodes, and the solutions only
+  every reduction but the four below; the old records keep their nodes, and the solutions only
   become fewer;
-* a case of `splitEq` or `splitAtoms` restates premises along the equations it adds
-  (`splitEq_tied`, `splitAtoms_tied`);
 * a case of `solvePremise` on a `KD` premise, and of `chainStep`, records a step with its
   conclusions (`stepRecord_tiedIn`);
 * a substitution keeps the defining equation, so a solution of the case does not see the
@@ -40,21 +30,17 @@ The proof is one classification of every case of every reduction, by induction o
 
 The solved check reads no loose record: the realization of a solved leaf reads this conjunct
 instead (`SolvedForm.looseOfStep_of_looseTied`, `LooseOfStep.lean`): at a leaf that passes
-the condition on equations, a fact the leaf records loosely is, after its definitions, a fact of
-the instance of a step of its slot's class.  The loose records go with the copies the checker
-makes of a node's facts; until then this conjunct is proved as the other conjuncts of the
-reductions' first proofs, by the classification above, not on the decomposition into pieces.
+the condition on equations, a conclusion the leaf records loosely is, after its definitions, a
+conclusion of the instance of a step of its slot's class.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
 
-/-- **The constraint records a fact of the step at its slot loosely**: a premise (`premiseAt`), a
-fresh name the step takes (`frPremise`), a fact in the state there (`factInState`), or a
-conclusion (`conclusionAt`). -/
+/-- **The constraint records a conclusion of the step at its slot loosely** (`conclusionAt`). -/
 def Constraint.isLoose : Constraint Sig → Bool
-  | .premiseAt _ _ | .frPremise _ _ | .factInState _ _ | .conclusionAt _ _ => true
+  | .conclusionAt _ _ => true
   | _ => false
 
 @[simp] theorem Constraint.isLoose_formula (φ : NNFFormula Sig) :
@@ -95,15 +81,6 @@ def Constraint.isLoose : Constraint Sig → Bool
 @[simp] theorem Constraint.isLoose_irreducibleAC (p : Sig.GTermPattern) :
     (Constraint.irreducibleAC p).isLoose = false := rfl
 
-@[simp] theorem Constraint.isLoose_premiseAt (F : GFactPattern Sig) (s : TimeMetaId) :
-    (Constraint.premiseAt F s).isLoose = true := rfl
-
-@[simp] theorem Constraint.isLoose_frPremise (t : Sig.GTermPattern) (s : TimeMetaId) :
-    (Constraint.frPremise t s).isLoose = true := rfl
-
-@[simp] theorem Constraint.isLoose_factInState (F : GFactPattern Sig) (s : TimeMetaId) :
-    (Constraint.factInState F s).isLoose = true := rfl
-
 @[simp] theorem Constraint.isLoose_conclusionAt (F : GFactPattern Sig) (s : TimeMetaId) :
     (Constraint.conclusionAt F s).isLoose = true := rfl
 
@@ -115,25 +92,10 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
 
-/-! ## Constraints that record no premise loosely -/
+/-! ## Constraints that record nothing loosely -/
 
 /-- **No constraint of `X` records a fact loosely** (`Constraint.isLoose`). -/
 def NoLoose (X : Ctx Sig) : Prop := ∀ c ∈ X, c.isLoose = false
-
-theorem NoLoose.not_premiseAt {X : Ctx Sig} (h : NoLoose X) (F : GFactPattern Sig)
-    (s : TimeMetaId) : Constraint.premiseAt F s ∉ X := fun hm => by
-  have := h _ hm
-  simp at this
-
-theorem NoLoose.not_frPremise {X : Ctx Sig} (h : NoLoose X) (t : Sig.GTermPattern)
-    (s : TimeMetaId) : Constraint.frPremise t s ∉ X := fun hm => by
-  have := h _ hm
-  simp at this
-
-theorem NoLoose.not_factInState {X : Ctx Sig} (h : NoLoose X) (F : GFactPattern Sig)
-    (s : TimeMetaId) : Constraint.factInState F s ∉ X := fun hm => by
-  have := h _ hm
-  simp at this
 
 theorem NoLoose.not_conclusionAt {X : Ctx Sig} (h : NoLoose X) (F : GFactPattern Sig)
     (s : TimeMetaId) : Constraint.conclusionAt F s ∉ X := fun hm => by
@@ -223,17 +185,7 @@ theorem noLoose_coerceAtSlot (registry : GRuleRegistry Sig)
   unfold coerceAtSlot
   split <;> simp
 
-/-! ## A fact of a node -/
-
-/-- **`F` is a premise of a node of `C` at `#s`**: `C` records a node at `#s` that has a premise
-that every solution of `C`'s equations makes one with `F` (`FactsUnified`). -/
-def PremiseOfNode (C : Ctx Sig) (F : GFactPattern Sig) (s : TimeMetaId) : Prop :=
-  ∃ n P, Constraint.node s n ∈ C ∧ P ∈ n.premises ∧ FactsUnified C F P
-
-theorem PremiseOfNode.mono {C D : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId}
-    (h : PremiseOfNode C F s) (hCD : ∀ c ∈ C, c ∈ D) : PremiseOfNode D F s := by
-  obtain ⟨n, P, hn, hP, hu⟩ := h
-  exact ⟨n, P, hCD _ hn, hP, hu.mono hCD⟩
+/-! ## A conclusion of a node -/
 
 /-- **`F` is a conclusion of a node of `C` at `#s`**: `C` records a node at `#s` that has a
 conclusion that every solution of `C`'s equations makes one with `F` (`FactsUnified`). -/
@@ -245,41 +197,26 @@ theorem ConclusionOfNode.mono {C D : Ctx Sig} {F : GFactPattern Sig} {s : TimeMe
   obtain ⟨n, P, hn, hP, hu⟩ := h
   exact ⟨n, P, hCD _ hn, hP, hu.mono hCD⟩
 
-/-- **The facts that `X` records loosely are facts of nodes of `C` at their slots**: each
-`premiseAt F s` and each `factInState F s` a premise of a node at `#s` (`PremiseOfNode`), each
-`frPremise t s` the premise `Fr t` of one, and each `conclusionAt F s` a conclusion of one
+/-- **The conclusions that `X` records loosely are conclusions of nodes of `C` at their slots**
 (`ConclusionOfNode`). -/
 structure LooseTiedIn (C X : Ctx Sig) : Prop where
-  premiseAt : ∀ F s, Constraint.premiseAt F s ∈ X → PremiseOfNode C F s
-  frPremise : ∀ t s, Constraint.frPremise t s ∈ X → PremiseOfNode C (.Fr t) s
-  factInState : ∀ F s, Constraint.factInState F s ∈ X → PremiseOfNode C F s
   conclusionAt : ∀ F s, Constraint.conclusionAt F s ∈ X → ConclusionOfNode C F s
 
-/-- **Every fact the context records loosely is a fact of a node at its slot**, under every
-solution of its equations (`LooseTiedIn`).  A conjunct of the invariant of reached contexts
+/-- **Every conclusion the context records loosely is a conclusion of a node at its slot**, under
+every solution of its equations (`LooseTiedIn`).  A conjunct of the invariant of reached contexts
 (`Invariant.looseTied`). -/
 def LooseTied (ctx : Ctx Sig) : Prop := LooseTiedIn ctx ctx
 
 theorem LooseTiedIn.mono {C D X : Ctx Sig} (h : LooseTiedIn C X)
     (hCD : ∀ c ∈ C, c ∈ D) : LooseTiedIn D X :=
-  ⟨fun F s hm => (h.premiseAt F s hm).mono hCD, fun t s hm => (h.frPremise t s hm).mono hCD,
-    fun F s hm => (h.factInState F s hm).mono hCD, fun F s hm => (h.conclusionAt F s hm).mono hCD⟩
+  ⟨fun F s hm => (h.conclusionAt F s hm).mono hCD⟩
 
 theorem looseTiedIn_append {C X Y : Ctx Sig} :
     LooseTiedIn C (X ++ Y) ↔ LooseTiedIn C X ∧ LooseTiedIn C Y :=
-  ⟨fun h => ⟨⟨fun F s hm => h.premiseAt F s (List.mem_append_left _ hm),
-      fun t s hm => h.frPremise t s (List.mem_append_left _ hm),
-      fun F s hm => h.factInState F s (List.mem_append_left _ hm),
-      fun F s hm => h.conclusionAt F s (List.mem_append_left _ hm)⟩,
-    ⟨fun F s hm => h.premiseAt F s (List.mem_append_right _ hm),
-      fun t s hm => h.frPremise t s (List.mem_append_right _ hm),
-      fun F s hm => h.factInState F s (List.mem_append_right _ hm),
-      fun F s hm => h.conclusionAt F s (List.mem_append_right _ hm)⟩⟩,
+  ⟨fun h => ⟨⟨fun F s hm => h.conclusionAt F s (List.mem_append_left _ hm)⟩,
+    ⟨fun F s hm => h.conclusionAt F s (List.mem_append_right _ hm)⟩⟩,
    fun ⟨hX, hY⟩ =>
-    ⟨fun F s hm => (List.mem_append.mp hm).elim (hX.premiseAt F s) (hY.premiseAt F s),
-      fun t s hm => (List.mem_append.mp hm).elim (hX.frPremise t s) (hY.frPremise t s),
-      fun F s hm => (List.mem_append.mp hm).elim (hX.factInState F s) (hY.factInState F s),
-      fun F s hm => (List.mem_append.mp hm).elim (hX.conclusionAt F s) (hY.conclusionAt F s)⟩⟩
+    ⟨fun F s hm => (List.mem_append.mp hm).elim (hX.conclusionAt F s) (hY.conclusionAt F s)⟩⟩
 
 theorem looseTiedIn_cons {C X : Ctx Sig} {c : Constraint Sig} :
     LooseTiedIn C (c :: X) ↔ LooseTiedIn C [c] ∧ LooseTiedIn C X :=
@@ -287,125 +224,37 @@ theorem looseTiedIn_cons {C X : Ctx Sig} {c : Constraint Sig} :
 
 /-- A part that records nothing loosely keeps the conjunct in every context. -/
 theorem NoLoose.tiedIn {C X : Ctx Sig} (h : NoLoose X) : LooseTiedIn C X :=
-  ⟨fun F s hm => absurd hm (h.not_premiseAt F s), fun t s hm => absurd hm (h.not_frPremise t s),
-    fun F s hm => absurd hm (h.not_factInState F s),
-    fun F s hm => absurd hm (h.not_conclusionAt F s)⟩
+  ⟨fun F s hm => absurd hm (h.not_conclusionAt F s)⟩
 
 /-- **The record of a step keeps the conjunct where its node is**: its conclusions, next to its
 node, are the node's. -/
 theorem stepRecord_tiedIn {C : Ctx Sig} (lr : GLawfulProtocolRule Sig)
     (σ : TermMetaId → Sig.GTermPattern) (d : TimeMetaId)
     (hC : Constraint.node d (Node.ofSubst lr σ) ∈ C) : LooseTiedIn C (stepRecord lr σ d) := by
-  refine ⟨fun F s hm => ?_, fun t s hm => ?_, fun F s hm => ?_, fun F s hm => ?_⟩
-  · simp [stepRecord] at hm
-  · simp [stepRecord] at hm
-  · simp [stepRecord] at hm
-  · simp only [stepRecord, List.mem_cons, reduceCtorEq, List.mem_map,
-      Constraint.conclusionAt.injEq, false_or] at hm
-    obtain ⟨P, hP, rfl, rfl⟩ := hm
-    exact ⟨_, P, hC, hP, fun _ _ => rfl⟩
+  refine ⟨fun F s hm => ?_⟩
+  simp only [stepRecord, List.mem_cons, reduceCtorEq, List.mem_map,
+    Constraint.conclusionAt.injEq, false_or] at hm
+  obtain ⟨P, hP, rfl, rfl⟩ := hm
+  exact ⟨_, P, hC, hP, fun _ _ => rfl⟩
 
 /-- **A case that puts `X` in front of a context that keeps the conjunct keeps it**, where the
-premises `X` records loosely are premises of nodes in the case. -/
+conclusions `X` records loosely are conclusions of nodes in the case. -/
 theorem LooseTiedIn.append_self {X ctx : Ctx Sig} (hX : LooseTiedIn (X ++ ctx) X)
     (hctx : LooseTied ctx) : LooseTied (X ++ ctx) :=
   looseTiedIn_append.mpr ⟨hX, hctx.mono fun _ hc => List.mem_append_right _ hc⟩
 
-/-! ## The premises of the expansion -/
-
-/-- A premise in a node's record is one of the node's, at the node's slot. -/
-theorem premiseAt_of_mem_record {n : Node Sig} {s s' : TimeMetaId} {F : GFactPattern Sig}
-    (h : Constraint.premiseAt F s' ∈ n.record s) : s' = s ∧ F ∈ n.premises := by
-  simp only [Node.record, reduceCtorEq, List.mem_append, List.mem_flatMap,
-    List.mem_map] at h
-  rcases h with ⟨G, hG, hm⟩ | ⟨G, -, hm⟩
-  · unfold Node.recordPremise at hm
-    split at hm
-    · simp at hm
-    · simp only [List.mem_cons, reduceCtorEq, Constraint.premiseAt.injEq, List.not_mem_nil,
-        or_false, false_or] at hm
-      obtain ⟨rfl, rfl⟩ := hm
-      exact ⟨rfl, hG⟩
-  · cases hm
-
-/-- A fresh name a node's record consumes is a premise `Fr` of the node, at the node's slot. -/
-theorem frPremise_of_mem_record {n : Node Sig} {s s' : TimeMetaId} {t : Sig.GTermPattern}
-    (h : Constraint.frPremise t s' ∈ n.record s) : s' = s ∧ GFactPattern.Fr t ∈ n.premises := by
-  simp only [Node.record, reduceCtorEq, List.mem_append, List.mem_flatMap,
-    List.mem_map] at h
-  rcases h with ⟨G, hG, hm⟩ | ⟨G, -, hm⟩
-  · unfold Node.recordPremise at hm
-    split at hm
-    · simp only [List.mem_cons, reduceCtorEq, Constraint.frPremise.injEq, List.not_mem_nil,
-        or_false, false_or] at hm
-      obtain ⟨rfl, rfl⟩ := hm
-      exact ⟨rfl, hG⟩
-    · simp at hm
-  · cases hm
-
-/-- **A premise of the expansion is a premise of a node at its slot**: a node's own, or one the
-context records loosely. -/
-theorem LooseTied.premiseAt_expand {ctx : Ctx Sig} (h : LooseTied ctx)
-    {F : GFactPattern Sig} {s : TimeMetaId} (hm : Constraint.premiseAt F s ∈ ctx.expand) :
-    PremiseOfNode ctx F s := by
-  rcases Ctx.mem_expand hm with hm | ⟨u, n, hn, hm⟩ | ⟨_, _, _, _, -, he⟩
-  · exact h.premiseAt F s hm
-  · obtain ⟨rfl, hF⟩ := premiseAt_of_mem_record hm
-    exact ⟨n, F, hn, hF, fun _ _ => rfl⟩
-  · cases he
-
-/-- **A fresh name the expansion consumes is a premise of a node at its slot.** -/
-theorem LooseTied.frPremise_expand {ctx : Ctx Sig} (h : LooseTied ctx)
-    {t : Sig.GTermPattern} {s : TimeMetaId} (hm : Constraint.frPremise t s ∈ ctx.expand) :
-    PremiseOfNode ctx (.Fr t) s := by
-  rcases Ctx.mem_expand hm with hm | ⟨u, n, hn, hm⟩ | ⟨_, _, _, _, -, he⟩
-  · exact h.frPremise t s hm
-  · obtain ⟨rfl, hF⟩ := frPremise_of_mem_record hm
-    exact ⟨n, _, hn, hF, fun _ _ => rfl⟩
-  · cases he
-
-/-- A fact in the state in a node's record is a premise of the node, at the node's slot. -/
-theorem factInState_of_mem_record {n : Node Sig} {s s' : TimeMetaId} {F : GFactPattern Sig}
-    (h : Constraint.factInState F s' ∈ n.record s) : s' = s ∧ F ∈ n.premises := by
-  simp only [Node.record, reduceCtorEq, List.mem_append, List.mem_flatMap,
-    List.mem_map] at h
-  rcases h with ⟨G, hG, hm⟩ | ⟨G, -, hm⟩
-  · unfold Node.recordPremise at hm
-    split at hm
-    · simp only [List.mem_cons, Constraint.factInState.injEq, reduceCtorEq, List.not_mem_nil,
-        or_false] at hm
-      obtain ⟨rfl, rfl⟩ := hm
-      exact ⟨rfl, hG⟩
-    · simp only [List.mem_cons, Constraint.factInState.injEq, reduceCtorEq, List.not_mem_nil,
-        or_false] at hm
-      obtain ⟨rfl, rfl⟩ := hm
-      exact ⟨rfl, hG⟩
-  · cases hm
+/-! ## The conclusions of the expansion -/
 
 /-- A conclusion in a node's record is one of the node's, at the node's slot. -/
 theorem conclusionAt_of_mem_record {n : Node Sig} {s s' : TimeMetaId} {F : GFactPattern Sig}
     (h : Constraint.conclusionAt F s' ∈ n.record s) : s' = s ∧ F ∈ n.conclusions := by
-  simp only [Node.record, List.mem_append, List.mem_flatMap,
-    List.mem_map] at h
-  rcases h with ⟨G, -, hm⟩ | ⟨G, hG, hm⟩
-  · unfold Node.recordPremise at hm
-    split at hm <;> simp at hm
-  · cases hm
-    refine ⟨rfl, ?_⟩
-    unfold Node.recordedConclusions at hG
-    split at hG
-    · cases hG
-    · exact hG
-
-/-- **A fact in a state in the expansion is a premise of a node at its slot.** -/
-theorem LooseTied.factInState_expand {ctx : Ctx Sig} (h : LooseTied ctx)
-    {F : GFactPattern Sig} {s : TimeMetaId} (hm : Constraint.factInState F s ∈ ctx.expand) :
-    PremiseOfNode ctx F s := by
-  rcases Ctx.mem_expand hm with hm | ⟨u, n, hn, hm⟩ | ⟨_, _, _, _, -, he⟩
-  · exact h.factInState F s hm
-  · obtain ⟨rfl, hF⟩ := factInState_of_mem_record hm
-    exact ⟨n, F, hn, hF, fun _ _ => rfl⟩
-  · cases he
+  simp only [Node.record, List.mem_map, Constraint.conclusionAt.injEq] at h
+  obtain ⟨G, hG, rfl, rfl⟩ := h
+  refine ⟨rfl, ?_⟩
+  unfold Node.recordedConclusions at hG
+  split at hG
+  · cases hG
+  · exact hG
 
 /-- **A conclusion in the expansion is a conclusion of a node at its slot.** -/
 theorem LooseTied.conclusionAt_expand {ctx : Ctx Sig} (h : LooseTied ctx)
@@ -417,13 +266,13 @@ theorem LooseTied.conclusionAt_expand {ctx : Ctx Sig} (h : LooseTied ctx)
     exact ⟨n, F, hn, hF, fun _ _ => rfl⟩
   · cases he
 
-/-! ## The premises of the cases -/
+/-! ## The records of the cases -/
 
 /-- **Every case puts constraints in front of the context that keep the conjunct in the case.** -/
 def AddsTied (ctx : Ctx Sig) (cases : List (Supply × Ctx Sig)) : Prop :=
   ∀ c ∈ cases, ∃ X, c.2 = X ++ ctx ∧ LooseTiedIn (X ++ ctx) X
 
-/-- **Every case puts constraints in front of the context that record no premise loosely.** -/
+/-- **Every case puts constraints in front of the context that record nothing loosely.** -/
 def AddsNoLoose (ctx : Ctx Sig) (cases : List (Supply × Ctx Sig)) : Prop :=
   ∀ c ∈ cases, ∃ X, c.2 = X ++ ctx ∧ NoLoose X
 
@@ -720,17 +569,23 @@ theorem kdBeforeKu_noLoose {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
     | exact noLoose_coerceAtSlot _ _ _ _
     | exact noLoose_cons.mpr ⟨by simp, noLoose_coerceAtSlot _ _ _ _⟩)
 
-/-! ### Restated premises -/
+theorem splitEq_noLoose {a b : TermMetaId}
+    (h : checkSplitEqReduction next ctx a b = some cases) : AddsNoLoose ctx cases := by
+  unfold checkSplitEqReduction at h
+  split at h
+  · cases h
+  · cases h
+    exact AddsNoLoose.append (AddsNoLoose.case (by simp)) (AddsNoLoose.case (by simp))
 
-/-- **A valuation that gives `?a` and `?b` one value does not see `?a` replaced by `?b`.** -/
-theorem eval_metaSubst1 {θ : Sig.TermValuation} {a b : TermMetaId} (h : θ a = θ b)
-    (m : TermMetaId) : (metaSubst1 a b m : Sig.GTermPattern).eval θ = θ m := by
-  unfold metaSubst1
-  split
-  · rename_i hm
-    subst hm
-    exact h.symm
-  · rfl
+theorem splitAtoms_noLoose {l r : Sig.GTermPattern}
+    (h : checkSplitAtomsReduction registry next ctx l r = some cases) : AddsNoLoose ctx cases := by
+  unfold checkSplitAtomsReduction at h
+  split at h
+  · obtain ⟨As, -, rfl⟩ := Option.map_eq_some_iff.mp h
+    intro c hc
+    obtain ⟨A, -, rfl⟩ := List.mem_map.mp hc
+    exact ⟨_, rfl, noLoose_append.mpr ⟨by simp, noLoose_flatMap fun _ _ => by simp⟩⟩
+  · cases h
 
 /-- A fact substituted by what a valuation does not see has its value under it. -/
 theorem _root_.Tamalean.Core.GFactPattern.eval_subst_of {θ : Sig.TermValuation}
@@ -738,158 +593,7 @@ theorem _root_.Tamalean.Core.GFactPattern.eval_subst_of {θ : Sig.TermValuation}
     (F.subst ρ).eval θ = F.eval θ := by
   rw [GFactPattern.eval_subst, funext hρ]
 
-/-- A copy of a consumption constraint is the constraint, its pattern substituted. -/
-theorem copyWith_cases {a b : TermMetaId} {c d : Constraint Sig} (h : copyWith a b c = some d) :
-    (∃ F s, c = .premiseAt F s ∧ d = .premiseAt (F.subst (metaSubst1 a b)) s) ∨
-      ∃ t s, c = .frPremise t s ∧ d = .frPremise (t.subst (metaSubst1 a b)) s := by
-  unfold copyWith at h
-  split at h
-  · split at h
-    · cases h; exact .inr ⟨_, _, rfl, rfl⟩
-    · cases h
-  · split at h
-    · cases h; exact .inl ⟨_, _, rfl, rfl⟩
-    · cases h
-  · cases h
-
-/-- A copy of a consumption constraint along an assignment is the constraint, its pattern
-substituted by the representatives. -/
-theorem copyAssigned_cases {A : List (TermMetaId × TermMetaId)} {c d : Constraint Sig}
-    (h : copyAssigned A c = some d) :
-    (∃ F s, c = .premiseAt F s ∧ d = .premiseAt (F.subst (assignSubst A)) s) ∨
-      ∃ t s, c = .frPremise t s ∧ d = .frPremise (t.subst (assignSubst A)) s := by
-  unfold copyAssigned at h
-  split at h
-  · split at h
-    · cases h; exact .inr ⟨_, _, rfl, rfl⟩
-    · cases h
-  · split at h
-    · cases h; exact .inl ⟨_, _, rfl, rfl⟩
-    · cases h
-  · cases h
-
-/-- **Premises of the expansion restated by a substitution that every solution of the case does
-not see are premises of nodes in the case**: `C` has the context, and every solution of `C`'s
-equations gives each metavariable the value of its substitute. -/
-theorem restated_tiedIn {ρ : TermMetaId → Sig.GTermPattern} {C : Ctx Sig}
-    (hctx : LooseTied ctx) (hsub : ∀ c ∈ ctx, c ∈ C)
-    (hρ : ∀ θ, Unifies θ C → ∀ m, (ρ m).eval θ = θ m) {Y : Ctx Sig}
-    (hY : ∀ c ∈ Y, (∃ F s, Constraint.premiseAt F s ∈ ctx.expand ∧
-        c = .premiseAt (F.subst ρ) s) ∨
-      ∃ t s, Constraint.frPremise t s ∈ ctx.expand ∧ c = .frPremise (t.subst ρ) s) :
-    LooseTiedIn C Y := by
-  have key : ∀ F s, PremiseOfNode ctx F s → PremiseOfNode C (F.subst ρ) s := by
-    intro F s ⟨n, P, hn, hP, hu⟩
-    refine ⟨n, P, hsub _ hn, hP, fun θ hθ => ?_⟩
-    rw [GFactPattern.eval_subst_of (hρ θ hθ)]
-    exact hu θ (hθ.mono hsub)
-  refine ⟨fun F' s hm => ?_, fun t' s hm => ?_, fun F' s hm => ?_, fun F' s hm => ?_⟩
-  · rcases hY _ hm with ⟨F, s₀, hF, he⟩ | ⟨t, s₀, -, he⟩
-    · cases he
-      exact key F s (hctx.premiseAt_expand hF)
-    · cases he
-  · rcases hY _ hm with ⟨F, s₀, -, he⟩ | ⟨t, s₀, ht, he⟩
-    · cases he
-    · cases he
-      exact key (.Fr t) s (hctx.frPremise_expand ht)
-  · rcases hY _ hm with ⟨F, s₀, -, he⟩ | ⟨t, s₀, -, he⟩ <;> cases he
-  · rcases hY _ hm with ⟨F, s₀, -, he⟩ | ⟨t, s₀, -, he⟩ <;> cases he
-
-/-- **The cases of `splitEq` keep the conjunct**: the equal case restates the premises of the
-expansion that mention `?a` with `?a` replaced by `?b`, which every solution of the case's
-equation `?a = ?b` does not see; the other case adds a negated equation. -/
-theorem splitEq_tied {a b : TermMetaId} (hctx : LooseTied ctx)
-    (h : checkSplitEqReduction next ctx a b = some cases) : CasesTied cases := by
-  unfold checkSplitEqReduction at h
-  split at h
-  · cases h
-  · cases h
-    intro c hc
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
-    rcases hc with rfl | rfl
-    · refine LooseTiedIn.append_self (looseTiedIn_cons.mpr ⟨?_, ?_⟩) hctx
-      · exact (noLoose_cons.mpr ⟨rfl, noLoose_nil⟩).tiedIn
-      · refine restated_tiedIn hctx (fun _ hc => List.mem_append_right _ hc)
-          (fun θ hθ m => eval_metaSubst1 (hθ _ _ (List.mem_append_left _
-            List.mem_cons_self)) m) fun d hd => ?_
-        obtain ⟨c, hc, hcd⟩ := List.mem_filterMap.mp hd
-        rcases copyWith_cases hcd with ⟨F, s, rfl, rfl⟩ | ⟨t, s, rfl, rfl⟩
-        · exact .inl ⟨F, s, hc, rfl⟩
-        · exact .inr ⟨t, s, hc, rfl⟩
-    · exact LooseTiedIn.append_self (by simp [NoLoose.tiedIn]) hctx
-
-/-- A valuation that solves the equations of an assignment gives every metavariable the value of
-its representative. -/
-theorem eval_assignSubst {θ : Sig.TermValuation} {A : List (TermMetaId × TermMetaId)}
-    (hA : ∀ p ∈ A, p.1 ≠ p.2 → θ p.1 = θ p.2) (m : TermMetaId) :
-    (assignSubst A m : Sig.GTermPattern).eval θ = θ m := by
-  simp only [assignSubst, GTermPattern.eval]
-  unfold repOf
-  split
-  · rename_i p hfind
-    have hp := List.mem_of_find?_eq_some hfind
-    have h1 : p.1 = m := by simpa using List.find?_some hfind
-    by_cases hne : p.1 = p.2
-    · rw [← hne, h1]
-    · rw [← h1]
-      exact (hA p hp hne).symm
-  · rfl
-
-/-- **The cases of `splitAtoms` keep the conjunct**: each restates the premises of the expansion
-over the representatives of its identification, whose equations it adds, so that every solution
-of the case does not see the restatement. -/
-theorem splitAtoms_tied {l r : Sig.GTermPattern} (hctx : LooseTied ctx)
-    (h : checkSplitAtomsReduction registry next ctx l r = some cases) : CasesTied cases := by
-  unfold checkSplitAtomsReduction at h
-  split at h
-  · obtain ⟨As, -, rfl⟩ := Option.map_eq_some_iff.mp h
-    intro c hc
-    obtain ⟨A, -, rfl⟩ := List.mem_map.mp hc
-    simp only [assignmentBranch, Supply.case]
-    refine LooseTiedIn.append_self (looseTiedIn_append.mpr
-      ⟨looseTiedIn_append.mpr ⟨(by simp : NoLoose _).tiedIn, ?_⟩,
-        (noLoose_flatMap fun _ _ => by simp).tiedIn⟩) hctx
-    refine restated_tiedIn hctx (fun _ hc => List.mem_append_right _ hc)
-      (fun θ hθ m => eval_assignSubst (fun p hp hne => hθ _ _ (List.mem_append_left _
-        (List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr
-          ⟨p, List.mem_filter.mpr ⟨hp, by simpa using hne⟩, rfl⟩))))) m) fun d hd => ?_
-    obtain ⟨c, hc, hcd⟩ := List.mem_filterMap.mp hd
-    rcases copyAssigned_cases hcd with ⟨F, s, rfl, rfl⟩ | ⟨t, s, rfl, rfl⟩
-    · exact .inl ⟨F, s, hc, rfl⟩
-    · exact .inr ⟨t, s, hc, rfl⟩
-  · cases h
-
 /-! ### A substitution and a rewriting -/
-
-theorem substitute_eq_premiseAt {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern}
-    {c : Constraint Sig} {F' : GFactPattern Sig} {s : TimeMetaId}
-    (h : Constraint.substitute T x t c = .premiseAt F' s) :
-    ∃ F, c = .premiseAt F s ∧ F' = F.subst (substAt x t) := by
-  cases c <;> simp only [Constraint.substitute, reduceCtorEq, Constraint.premiseAt.injEq] at h
-  · obtain ⟨rfl, rfl⟩ := h
-    exact ⟨_, rfl, rfl⟩
-  · split at h <;> cases h
-  · split at h <;> cases h
-
-theorem substitute_eq_frPremise {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern}
-    {c : Constraint Sig} {n' : Sig.GTermPattern} {s : TimeMetaId}
-    (h : Constraint.substitute T x t c = .frPremise n' s) :
-    ∃ n, c = .frPremise n s ∧ n' = n.subst (substAt x t) := by
-  cases c <;> simp only [Constraint.substitute, reduceCtorEq, Constraint.frPremise.injEq] at h
-  · obtain ⟨rfl, rfl⟩ := h
-    exact ⟨_, rfl, rfl⟩
-  · split at h <;> cases h
-  · split at h <;> cases h
-
-theorem substitute_eq_factInState {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern}
-    {c : Constraint Sig} {F' : GFactPattern Sig} {s : TimeMetaId}
-    (h : Constraint.substitute T x t c = .factInState F' s) :
-    ∃ F, c = .factInState F s ∧ F' = F.subst (substAt x t) := by
-  cases c <;> simp only [Constraint.substitute, reduceCtorEq, Constraint.factInState.injEq] at h
-  · obtain ⟨rfl, rfl⟩ := h
-    exact ⟨_, rfl, rfl⟩
-  · split at h <;> cases h
-  · split at h <;> cases h
 
 theorem substitute_eq_conclusionAt {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern}
     {c : Constraint Sig} {F' : GFactPattern Sig} {s : TimeMetaId}
@@ -900,14 +604,6 @@ theorem substitute_eq_conclusionAt {T : GTheory Sig} {x : TermMetaId} {t : Sig.G
     exact ⟨_, rfl, rfl⟩
   · split at h <;> cases h
   · split at h <;> cases h
-
-/-- A premise of a node is the premise of its rule at the same place, under the node's instance:
-of the node with its instance substituted too, under the substituted instance. -/
-theorem premises_subst {ρ : TermMetaId → Sig.GTermPattern} {n : Node Sig} {P : GFactPattern Sig}
-    (hP : P ∈ n.premises) :
-    ∃ P₀ : GFactPattern Sig, P₀.subst (n.subst ρ).σ ∈ (n.subst ρ).premises ∧ P = P₀.subst n.σ := by
-  obtain ⟨P₀, hP₀, rfl⟩ := List.mem_map.mp hP
-  exact ⟨P₀, List.mem_map.mpr ⟨P₀, hP₀, rfl⟩, rfl⟩
 
 /-- A conclusion of a node is the conclusion of its rule at the same place, under the node's
 instance: of the node with its instance substituted too, under the substituted instance. -/
@@ -920,8 +616,8 @@ theorem conclusions_subst {ρ : TermMetaId → Sig.GTermPattern} {n : Node Sig}
 
 /-- **A substituted context, with the defining equation, keeps the conjunct**: a solution of its
 equations solves the defining equation, so it does not see the substitution, and solves the
-context's equations; a premise recorded loosely and the premise of its node are substituted
-alike. -/
+context's equations; a conclusion recorded loosely and the conclusion of its node are
+substituted alike. -/
 theorem tied_substitute {x : TermMetaId} {t : Sig.GTermPattern} {Y : Ctx Sig}
     (hY : NoLoose Y) (hctx : LooseTied ctx)
     (hdef : ∀ θ, Unifies θ (Y ++ ctx.map (Constraint.substitute registry.theory x t)) →
@@ -939,15 +635,6 @@ theorem tied_substitute {x : TermMetaId} {t : Sig.GTermPattern} {Y : Ctx Sig}
     · rw [he] at hc
       have := hθ _ _ hc
       rwa [GTermPattern.eval_subst_of hρ, GTermPattern.eval_subst_of hρ] at this
-  -- the premise of a node, substituted with the node
-  have key : ∀ F s, PremiseOfNode ctx F s →
-      PremiseOfNode C (F.subst (substAt x t)) s := by
-    intro F s ⟨n, P, hn, hP, hu⟩
-    obtain ⟨P₀, hP₀, rfl⟩ := premises_subst (ρ := substAt x t) hP
-    refine ⟨_, _, hmem _ hn, hP₀, fun θ hθ => ?_⟩
-    have hρ := eval_substAt (hdef θ hθ)
-    rw [GFactPattern.eval_subst_of hρ, Node.eval_fact_subst hρ]
-    exact hu θ (hU θ hθ)
   -- the conclusion of a node, substituted with the node
   have keyC : ∀ F s, ConclusionOfNode ctx F s →
       ConclusionOfNode C (F.subst (substAt x t)) s := by
@@ -957,55 +644,12 @@ theorem tied_substitute {x : TermMetaId} {t : Sig.GTermPattern} {Y : Ctx Sig}
     have hρ := eval_substAt (hdef θ hθ)
     rw [GFactPattern.eval_subst_of hρ, Node.eval_fact_subst hρ]
     exact hu θ (hU θ hθ)
-  refine ⟨fun F' s hm => ?_, fun n' s hm => ?_, fun F' s hm => ?_, fun F' s hm => ?_⟩
-  · rcases List.mem_append.mp hm with hm | hm
-    · exact absurd hm (hY.not_premiseAt F' s)
-    · obtain ⟨c, hc, hce⟩ := List.mem_map.mp hm
-      obtain ⟨F, rfl, rfl⟩ := substitute_eq_premiseAt hce
-      exact key F s (hctx.premiseAt F s hc)
-  · rcases List.mem_append.mp hm with hm | hm
-    · exact absurd hm (hY.not_frPremise n' s)
-    · obtain ⟨c, hc, hce⟩ := List.mem_map.mp hm
-      obtain ⟨n, rfl, rfl⟩ := substitute_eq_frPremise hce
-      exact key (.Fr n) s (hctx.frPremise n s hc)
-  · rcases List.mem_append.mp hm with hm | hm
-    · exact absurd hm (hY.not_factInState F' s)
-    · obtain ⟨c, hc, hce⟩ := List.mem_map.mp hm
-      obtain ⟨F, rfl, rfl⟩ := substitute_eq_factInState hce
-      exact key F s (hctx.factInState F s hc)
-  · rcases List.mem_append.mp hm with hm | hm
-    · exact absurd hm (hY.not_conclusionAt F' s)
-    · obtain ⟨c, hc, hce⟩ := List.mem_map.mp hm
-      obtain ⟨F, rfl, rfl⟩ := substitute_eq_conclusionAt hce
-      exact keyC F s (hctx.conclusionAt F s hc)
-
-/-- **A premise of a node stays one under a substitution**, in a context that has the defining
-equation (`hdef`): a solution of its equations does not see the substitution, and solves the
-equations of the context before it; the node's premise is substituted with the node. -/
-theorem PremiseOfNode.substitute {x : TermMetaId} {t : Sig.GTermPattern} {Y : Ctx Sig}
-    (hdef : ∀ θ, Unifies θ (Y ++ ctx.map (Constraint.substitute registry.theory x t)) →
-      θ x = t.eval θ)
-    {F : GFactPattern Sig} {s : TimeMetaId} (h : PremiseOfNode ctx F s) :
-    PremiseOfNode (Y ++ ctx.map (Constraint.substitute registry.theory x t))
-      (F.subst (substAt x t)) s := by
-  set C := Y ++ ctx.map (Constraint.substitute registry.theory x t)
-  have hmem : ∀ c ∈ ctx, Constraint.substitute registry.theory x t c ∈ C :=
-    fun c hc => List.mem_append_right _ (List.mem_map_of_mem hc)
-  have hU : ∀ θ, Unifies θ C → Unifies θ ctx := fun θ hθ a b hm => by
-    have hρ := eval_substAt (hdef θ hθ)
-    have hc := hmem _ hm
-    rcases substitute_eqTerm registry.theory x t a b with he | he
-    · rw [he] at hc
-      exact hθ a b hc
-    · rw [he] at hc
-      have := hθ _ _ hc
-      rwa [GTermPattern.eval_subst_of hρ, GTermPattern.eval_subst_of hρ] at this
-  obtain ⟨n, P, hn, hP, hu⟩ := h
-  obtain ⟨P₀, hP₀, rfl⟩ := premises_subst (ρ := substAt x t) hP
-  refine ⟨_, _, hmem _ hn, hP₀, fun θ hθ => ?_⟩
-  have hρ := eval_substAt (hdef θ hθ)
-  rw [GFactPattern.eval_subst_of hρ, Node.eval_fact_subst hρ]
-  exact hu θ (hU θ hθ)
+  refine ⟨fun F' s hm => ?_⟩
+  rcases List.mem_append.mp hm with hm | hm
+  · exact absurd hm (hY.not_conclusionAt F' s)
+  · obtain ⟨c, hc, hce⟩ := List.mem_map.mp hm
+    obtain ⟨F, rfl, rfl⟩ := substitute_eq_conclusionAt hce
+    exact keyC F s (hctx.conclusionAt F s hc)
 
 theorem substitute_tied {x : TermMetaId} {t : Sig.GTermPattern} (hctx : LooseTied ctx)
     (h : checkSubstituteReduction registry next ctx x t = some cases) : CasesTied cases := by
@@ -1038,39 +682,6 @@ theorem substitute_tied {x : TermMetaId} {t : Sig.GTermPattern} (hctx : LooseTie
           hθ _ _ List.mem_cons_self
       · cases h
 
-theorem replaceP_eq_premiseAt {p q : Sig.GTermPattern} {c : Constraint Sig}
-    {F' : GFactPattern Sig} {s : TimeMetaId} (h : Constraint.replaceP p q c = .premiseAt F' s) :
-    ∃ F, c = .premiseAt F s ∧ F' = F.replaceP p q := by
-  cases c with
-  | termCondition c => cases c <;> simp [Constraint.replaceP] at h
-  | premiseAt F s₀ =>
-      simp only [Constraint.replaceP, Constraint.premiseAt.injEq] at h
-      obtain ⟨rfl, rfl⟩ := h
-      exact ⟨_, rfl, rfl⟩
-  | _ => simp [Constraint.replaceP] at h
-
-theorem replaceP_eq_frPremise {p q : Sig.GTermPattern} {c : Constraint Sig}
-    {n' : Sig.GTermPattern} {s : TimeMetaId} (h : Constraint.replaceP p q c = .frPremise n' s) :
-    ∃ n, c = .frPremise n s ∧ n' = n.replaceP p q := by
-  cases c with
-  | termCondition c => cases c <;> simp [Constraint.replaceP] at h
-  | frPremise n₀ s₀ =>
-      simp only [Constraint.replaceP, Constraint.frPremise.injEq] at h
-      obtain ⟨rfl, rfl⟩ := h
-      exact ⟨_, rfl, rfl⟩
-  | _ => simp [Constraint.replaceP] at h
-
-theorem replaceP_eq_factInState {p q : Sig.GTermPattern} {c : Constraint Sig}
-    {F' : GFactPattern Sig} {s : TimeMetaId} (h : Constraint.replaceP p q c = .factInState F' s) :
-    ∃ F, c = .factInState F s ∧ F' = F.replaceP p q := by
-  cases c with
-  | termCondition c => cases c <;> simp [Constraint.replaceP] at h
-  | factInState F s₀ =>
-      simp only [Constraint.replaceP, Constraint.factInState.injEq] at h
-      obtain ⟨rfl, rfl⟩ := h
-      exact ⟨_, rfl, rfl⟩
-  | _ => simp [Constraint.replaceP] at h
-
 theorem replaceP_eq_conclusionAt {p q : Sig.GTermPattern} {c : Constraint Sig}
     {F' : GFactPattern Sig} {s : TimeMetaId} (h : Constraint.replaceP p q c = .conclusionAt F' s) :
     ∃ F, c = .conclusionAt F s ∧ F' = F.replaceP p q := by
@@ -1085,7 +696,7 @@ theorem replaceP_eq_conclusionAt {p q : Sig.GTermPattern} {c : Constraint Sig}
 /-- **A rewriting of a context without destructors, over a structural carrier, keeps the
 conjunct**: it rewrites a pattern without destructors into one equal to it as an open term
 (`openEq`), so of the same value under every valuation (`eval_eq_of_openEq`), and a pattern with
-a destructor occurs nowhere.  A premise recorded loosely and the instance of its node are
+a destructor occurs nowhere.  A conclusion recorded loosely and the instance of its node are
 rewritten, each into patterns of the same values. -/
 theorem normalize_tied (hT : registry.theory.constructorStructural = true)
     (hsh : Passes ShapeTest.scope ctx) (hctx : LooseTied ctx) {p q : Sig.GTermPattern}
@@ -1111,15 +722,6 @@ theorem normalize_tied (hT : registry.theory.constructorStructural = true)
     have hinst : ∀ s n, Constraint.node s n ∈ ctx → ∀ θ, ∀ P ∈ n.inst,
         (P.replaceP p q).eval θ = P.eval θ := fun s n hn θ P hP => by
       exact hval θ P ((Node.passes_iff.mp (hsh _ hn)).2 P hP)
-    -- the premise of a node, rewritten with the node
-    have key : ∀ F s, F.passes ShapeTest.scope = true → PremiseOfNode ctx F s →
-        PremiseOfNode (ctx.map R) (F.replaceP p q) s := by
-      intro F s hF ⟨n, P, hn, hP, hu⟩
-      obtain ⟨P₀, hP₀, rfl⟩ := List.mem_map.mp hP
-      refine ⟨n.replaceP p q, P₀.subst (n.replaceP p q).σ, hmem _ hn,
-        List.mem_map.mpr ⟨P₀, hP₀, rfl⟩, fun θ hθ => ?_⟩
-      rw [hvalF θ F hF, Node.eval_fact_replaceP n (hinst s n hn θ)]
-      exact hu θ (hU θ hθ)
     -- the conclusion of a node, rewritten with the node
     have keyC : ∀ F s, F.passes ShapeTest.scope = true → ConclusionOfNode ctx F s →
         ConclusionOfNode (ctx.map R) (F.replaceP p q) s := by
@@ -1131,52 +733,11 @@ theorem normalize_tied (hT : registry.theory.constructorStructural = true)
       exact hu θ (hU θ hθ)
     intro c hc
     rw [List.mem_singleton.mp hc]
-    refine ⟨fun F' s hm => ?_, fun n' s hm => ?_, fun F' s hm => ?_, fun F' s hm => ?_⟩
-    · obtain ⟨d, hd, hde⟩ := List.mem_map.mp hm
-      obtain ⟨F, rfl, rfl⟩ := replaceP_eq_premiseAt hde
-      exact key F s (hsh _ hd) (hctx.premiseAt F s hd)
-    · obtain ⟨d, hd, hde⟩ := List.mem_map.mp hm
-      obtain ⟨n, rfl, rfl⟩ := replaceP_eq_frPremise hde
-      exact key (.Fr n) s (hsh _ hd) (hctx.frPremise n s hd)
-    · obtain ⟨d, hd, hde⟩ := List.mem_map.mp hm
-      obtain ⟨F, rfl, rfl⟩ := replaceP_eq_factInState hde
-      exact key F s (hsh _ hd) (hctx.factInState F s hd)
-    · obtain ⟨d, hd, hde⟩ := List.mem_map.mp hm
-      obtain ⟨F, rfl, rfl⟩ := replaceP_eq_conclusionAt hde
-      exact keyC F s (hsh _ hd) (hctx.conclusionAt F s hd)
+    refine ⟨fun F' s hm => ?_⟩
+    obtain ⟨d, hd, hde⟩ := List.mem_map.mp hm
+    obtain ⟨F, rfl, rfl⟩ := replaceP_eq_conclusionAt hde
+    exact keyC F s (hsh _ hd) (hctx.conclusionAt F s hd)
   · cases h
-
-/-- **A premise of a node stays one under a rewriting**, of a context without destructors over
-a structural carrier, for a fact without destructors: the rewriting keeps the value of every
-pattern without destructors (`eval_eq_of_openEq`), so a solution of the rewritten context's
-equations solves the context's, and the node's premise is rewritten with the node. -/
-theorem PremiseOfNode.normalize (hT : registry.theory.constructorStructural = true)
-    (hsh : Passes ShapeTest.scope ctx) {p q : Sig.GTermPattern}
-    (hpq : (Reduction.normalize p q).dataPasses ShapeTest.scope = true)
-    (hc : (q.metas.all (p.metas.contains ·) && openEq registry.theory p q) = true)
-    {F : GFactPattern Sig} {s : TimeMetaId} (hF : F.passes ShapeTest.scope = true)
-    (h : PremiseOfNode ctx F s) :
-    PremiseOfNode (ctx.map (Constraint.replaceP p q)) (F.replaceP p q) s := by
-  simp only [Bool.and_eq_true] at hc
-  have hval := GTermPattern.eval_replaceP_of_scope hT hpq hc.2
-  have hvalF := GFactPattern.eval_replaceP_of_scope hT hpq hc.2
-  set R := Constraint.replaceP p q
-  have hmem : ∀ c ∈ ctx, R c ∈ ctx.map R := fun c hc => List.mem_map_of_mem hc
-  have hU : ∀ θ, Unifies θ (ctx.map R) → Unifies θ ctx := fun θ hθ a b hm => by
-    have hab := hsh _ hm
-    simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
-      Bool.and_eq_true] at hab
-    have := hθ (a.replaceP p q) (b.replaceP p q) (hmem _ hm)
-    rwa [hval θ a hab.1, hval θ b hab.2] at this
-  have hinst : ∀ s n, Constraint.node s n ∈ ctx → ∀ θ, ∀ P ∈ n.inst,
-      (P.replaceP p q).eval θ = P.eval θ := fun s n hn θ P hP => by
-    exact hval θ P ((Node.passes_iff.mp (hsh _ hn)).2 P hP)
-  obtain ⟨n, P, hn, hP, hu⟩ := h
-  obtain ⟨P₀, hP₀, rfl⟩ := List.mem_map.mp hP
-  refine ⟨n.replaceP p q, P₀.subst (n.replaceP p q).σ, hmem _ hn,
-    List.mem_map.mpr ⟨P₀, hP₀, rfl⟩, fun θ hθ => ?_⟩
-  rw [hvalF θ F hF, Node.eval_fact_replaceP n (hinst s n hn θ)]
-  exact hu θ (hU θ hθ)
 
 end Checkers
 
@@ -1188,30 +749,6 @@ leaves out as the goal's is in the using context.  The empty table is so. -/
 def TableTied (table : List (SourceEntry Sig)) : Prop :=
   ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ ∀ leaf ∈ e.cases, LooseTied leaf
 
-theorem rename_eq_premiseAt {σ : TermMetaId → Sig.GTermPattern} {ρ : TimeMetaId → TimeMetaId}
-    {c : Constraint Sig} {F' : GFactPattern Sig} {s : TimeMetaId}
-    (h : c.rename σ ρ = .premiseAt F' s) :
-    ∃ F s₀, c = .premiseAt F s₀ ∧ ρ s₀ = s ∧ F' = F.subst σ := by
-  cases c <;> simp only [Constraint.rename, reduceCtorEq, Constraint.premiseAt.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  exact ⟨_, _, rfl, rfl, rfl⟩
-
-theorem rename_eq_frPremise {σ : TermMetaId → Sig.GTermPattern} {ρ : TimeMetaId → TimeMetaId}
-    {c : Constraint Sig} {n' : Sig.GTermPattern} {s : TimeMetaId}
-    (h : c.rename σ ρ = .frPremise n' s) :
-    ∃ n s₀, c = .frPremise n s₀ ∧ ρ s₀ = s ∧ n' = n.subst σ := by
-  cases c <;> simp only [Constraint.rename, reduceCtorEq, Constraint.frPremise.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  exact ⟨_, _, rfl, rfl, rfl⟩
-
-theorem rename_eq_factInState {σ : TermMetaId → Sig.GTermPattern} {ρ : TimeMetaId → TimeMetaId}
-    {c : Constraint Sig} {F' : GFactPattern Sig} {s : TimeMetaId}
-    (h : c.rename σ ρ = .factInState F' s) :
-    ∃ F s₀, c = .factInState F s₀ ∧ ρ s₀ = s ∧ F' = F.subst σ := by
-  cases c <;> simp only [Constraint.rename, reduceCtorEq, Constraint.factInState.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  exact ⟨_, _, rfl, rfl, rfl⟩
-
 theorem rename_eq_conclusionAt {σ : TermMetaId → Sig.GTermPattern} {ρ : TimeMetaId → TimeMetaId}
     {c : Constraint Sig} {F' : GFactPattern Sig} {s : TimeMetaId}
     (h : c.rename σ ρ = .conclusionAt F' s) :
@@ -1219,20 +756,6 @@ theorem rename_eq_conclusionAt {σ : TermMetaId → Sig.GTermPattern} {ρ : Time
   cases c <;> simp only [Constraint.rename, reduceCtorEq, Constraint.conclusionAt.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
   exact ⟨_, _, rfl, rfl, rfl⟩
-
-/-- The premise of a node at a position is its list's. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Node.premise?_eq_getElem? (n : Node Sig)
-    (l : Nat) : n.premise? l = n.premises[l]? := by
-  simp [Node.premise?, Node.premises, List.getElem?_map]
-
-/-- **The premises of a renamed node are its premises, renamed** (`Constraint.rename`). -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Node.premises_rename (n : Node Sig)
-    (σ : TermMetaId → Sig.GTermPattern) {P : GFactPattern Sig} (hP : P ∈ n.premises) :
-    P.subst σ ∈ (Node.ofSubst n.rule fun m => (n.σ m).subst σ).premises := by
-  obtain ⟨l, hl⟩ := List.mem_iff_getElem?.mp hP
-  have h₂ := Node.premise?_rename n σ l
-  rw [Node.premise?_eq_getElem?, Node.premise?_eq_getElem?, hl] at h₂
-  exact List.mem_iff_getElem?.mpr ⟨l, h₂⟩
 
 /-- The conclusion of a node at a position is its list's. -/
 theorem _root_.Tamalean.Core.Refutation.Checker.Node.conclusion?_eq_getElem? (n : Node Sig)
@@ -1249,10 +772,10 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Node.conclusions_rename (n : Nod
   exact List.mem_iff_getElem?.mpr ⟨k, h₂⟩
 
 /-- **A case of an entry keeps the conjunct**, where the entry's leaf does and its goal has no
-constraint but formulas: the case renames the leaf's nodes and premises alike, keeps every node
-and premise, and leaves out only constraints of the goal, renamed, which the using context has
-(`SourceEntry.goalAt`).  A solution of the case gives, through the renaming, a solution of the
-leaf. -/
+constraint but formulas: the case renames the leaf's nodes and conclusions alike, keeps every node
+and conclusion, and leaves out only constraints of the goal, renamed, which the using context has
+(`SourceEntry.goalAt`).  A solution of the case gives, through the renaming, a solution of the leaf.
+-/
 theorem tiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {e : SourceEntry Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
     (hgoal : e.goal.formulasAndSortsB = true) (hgoalAt : e.goalAt registry ctx u = true)
@@ -1295,13 +818,6 @@ theorem tiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     fun θ hθ a b hm => by
       have := hθ _ _ (hatom _ hm _ rfl fun _ _ => nofun)
       rwa [GTermPattern.eval_subst, GTermPattern.eval_subst] at this
-  -- the premise of a node, renamed with the node
-  have key : ∀ F s₀, PremiseOfNode leaf F s₀ → PremiseOfNode (X ++ ctx) (F.subst σ) (ρ s₀) := by
-    intro F s₀ ⟨n, P, hn, hP, hu⟩
-    refine ⟨_, P.subst σ, List.mem_append_left _ (hkeep _ hn rfl), Node.premises_rename n σ hP,
-      fun θ hθ => ?_⟩
-    rw [GFactPattern.eval_subst, GFactPattern.eval_subst]
-    exact hu _ (hU θ hθ)
   -- the conclusion of a node, renamed with the node
   have keyC : ∀ F s₀, ConclusionOfNode leaf F s₀ →
       ConclusionOfNode (X ++ ctx) (F.subst σ) (ρ s₀) := by
@@ -1310,19 +826,10 @@ theorem tiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
       Node.conclusions_rename n σ hP, fun θ hθ => ?_⟩
     rw [GFactPattern.eval_subst, GFactPattern.eval_subst]
     exact hu _ (hU θ hθ)
-  refine ⟨fun F' s hm => ?_, fun n' s hm => ?_, fun F' s hm => ?_, fun F' s hm => ?_⟩
-  · obtain ⟨c, hc, hce⟩ := List.mem_map.mp (List.mem_filter.mp hm).1
-    obtain ⟨F, s₀, rfl, rfl, rfl⟩ := rename_eq_premiseAt (hren c ▸ hce)
-    exact key F s₀ (hleaf.premiseAt F s₀ hc)
-  · obtain ⟨c, hc, hce⟩ := List.mem_map.mp (List.mem_filter.mp hm).1
-    obtain ⟨n, s₀, rfl, rfl, rfl⟩ := rename_eq_frPremise (hren c ▸ hce)
-    exact key (.Fr n) s₀ (hleaf.frPremise n s₀ hc)
-  · obtain ⟨c, hc, hce⟩ := List.mem_map.mp (List.mem_filter.mp hm).1
-    obtain ⟨F, s₀, rfl, rfl, rfl⟩ := rename_eq_factInState (hren c ▸ hce)
-    exact key F s₀ (hleaf.factInState F s₀ hc)
-  · obtain ⟨c, hc, hce⟩ := List.mem_map.mp (List.mem_filter.mp hm).1
-    obtain ⟨F, s₀, rfl, rfl, rfl⟩ := rename_eq_conclusionAt (hren c ▸ hce)
-    exact keyC F s₀ (hleaf.conclusionAt F s₀ hc)
+  refine ⟨fun F' s hm => ?_⟩
+  obtain ⟨c, hc, hce⟩ := List.mem_map.mp (List.mem_filter.mp hm).1
+  obtain ⟨F, s₀, rfl, rfl, rfl⟩ := rename_eq_conclusionAt (hren c ▸ hce)
+  exact keyC F s₀ (hleaf.conclusionAt F s₀ hc)
 
 theorem tableSolveActionCases?_tied (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {next : Supply} {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)}
@@ -1385,10 +892,10 @@ theorem checkReductionFrom_tied (registry : GRuleRegistry Sig) [RegistryEvidence
   | decomposeTermEq l r => exact (decomposeTermEq_noLoose registry h).tied.cases hctx
   | openExistsFormula φ => exact (openExistsFormula_noLoose h).tied.cases hctx
   | chainUnique A n chain off => exact (chainUnique_noLoose registry h).tied.cases hctx
-  | splitEq a b => exact splitEq_tied hctx h
+  | splitEq a b => exact (splitEq_noLoose h).tied.cases hctx
   | consumerCollide n chain off =>
       exact (consumerCollide_noLoose registry h).tied.cases hctx
-  | splitAtoms l r => exact splitAtoms_tied registry hctx h
+  | splitAtoms l r => exact (splitAtoms_noLoose registry h).tied.cases hctx
   | instantiate φ σ ρ => exact (instantiate_noLoose registry h).tied.cases hctx
   | openExistsMsg φ => exact (openExistsMsg_noLoose h).tied.cases hctx
   | splitNotBefore i j => exact (splitNotBefore_noLoose h).tied.cases hctx

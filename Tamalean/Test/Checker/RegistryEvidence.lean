@@ -160,8 +160,14 @@ anything: the reductions read the record, and evaluate no check. -/
 example : @exploitAt S registry noKuLogged ⟨0⟩ 1 (.KU (mv 0)) 0 = [] := by decide +kernel
 example : @exploitAt S registry noInOnlyFromSend ⟨0⟩ 1 (.In (mv 0)) 0 = [] := by decide +kernel
 
+/-- A rule that takes a fresh name: `[Fr x] --> []`. -/
+private def takeFr : GLawfulProtocolRule S :=
+  ⟨{ name := "takeFr", params := [⟨0⟩], premises := [.Fr (mv 0)], actions := [],
+      conclusions := [] }, .protocol, by decide⟩
+
 /-- The same for the uniqueness of a fresh name, which two steps take. -/
-private def frCtx : Ctx S := [.frPremise (mv 0) ⟨0⟩, .frPremise (mv 0) ⟨1⟩]
+private def frCtx : Ctx S :=
+  [.node ⟨0⟩ (Node.ofSubst takeFr fun _ => mv 0), .node ⟨1⟩ (Node.ofSubst takeFr fun _ => mv 0)]
 example : checkReduction registry frCtx (.freshUnique (mv 0)) =
     some [[Constraint.eqIdx ⟨0⟩ ⟨1⟩] ++ frCtx] := by decide +kernel
 example : @checkReduction S registry noFrFromFresh frCtx (.freshUnique (mv 0)) = none := by

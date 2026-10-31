@@ -133,12 +133,15 @@ section Context
 
 open Tamalean.Core.Refutation.Checker
 
-/-- `?m`'s `Fr` is consumed at a slot where the context has a node of a rule named in `names`. -/
+/-- `?m`'s `Fr` is consumed by a node at a slot where the context has a node of a rule named in
+`names`. -/
 def ephSlotN (names : List String) (ctx : Ctx Sig) (m : TermMetaId) : Bool :=
   ctx.any fun c => match c with
-    | .frPremise (.metaVar m') s => decide (m' = m) && ctx.any (fun d => match d with
-        | .node s' n => decide (s' = s) && names.contains n.rule.rule.name
-        | _ => false)
+    | .node s k => k.freshTaken.any fun t => match t with
+        | .metaVar m' => decide (m' = m) && ctx.any (fun d => match d with
+            | .node s' n => decide (s' = s) && names.contains n.rule.rule.name
+            | _ => false)
+        | _ => false
     | _ => false
 
 end Context

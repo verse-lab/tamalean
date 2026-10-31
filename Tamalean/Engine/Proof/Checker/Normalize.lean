@@ -92,9 +92,6 @@ left as it is: it is about its pattern as written.  An edge, a chain by position
 rule name no term. -/
 def Constraint.replaceP (p q : Sig.GTermPattern) : Constraint Sig → Constraint Sig
   | .formula φ => .formula (replaceFormula p q φ)
-  | .frPremise n s => .frPremise (n.replaceP p q) s
-  | .factInState F s => .factInState (F.replaceP p q) s
-  | .premiseAt F s => .premiseAt (F.replaceP p q) s
   | .termCondition (.isFresh t) => .termCondition (.isFresh (t.replaceP p q))
   | .termCondition (.isConst t) => .termCondition (.isConst (t.replaceP p q))
   | .conclusionAt F s => .conclusionAt (F.replaceP p q) s

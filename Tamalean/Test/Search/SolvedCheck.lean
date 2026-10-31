@@ -174,9 +174,9 @@ between are not conditions: the leaf closer closes each (`cyclicOrder`, `orderCl
 /-! ### The steps' instances
 
 The check reads a step's side conditions, and nothing a leaf records loosely next to a node: on
-the leaves the check is for, a premise, a fresh name taken, a fact in a state and a conclusion
-recorded so are a node's at its slot (`Search.LooseTied`, a conjunct of the invariant of reached
-contexts), and the realization reads them as such (`SolvedForm.LooseOfStep`). -/
+the leaves the check is for, a conclusion recorded so is a node's at its slot (`Search.LooseTied`,
+a conjunct of the invariant of reached contexts), and the realization reads it as such
+(`SolvedForm.LooseOfStep`). -/
 
 /-- `registerPsk` at `#0`, as the reduction that introduces the step records it: a node, with its
 side conditions and its actions, and its `Fr` premise exploited (`withExploit`): the `fr` step at
@@ -190,9 +190,6 @@ private def registeredCert : Certificate S :=
   registeredCert.nodes.map (·.params)
 -- the step alone is solved: its `Fr` premise has the edge from the `fr` step
 #guard (failure registered {}).isNone
--- a premise recorded loosely that is none of its node's is not read: such a leaf is outside the
--- invariant the check rests on
-#guard (failure (.premiseAt (.KU (mv 5)) ⟨0⟩ :: registered) {}).isNone
 
 /-! ### Supplies -/
 
@@ -260,7 +257,7 @@ conditions: the criteria's forbidden patterns close them (`illegalCoerce`, `kdFr
 
 #guard failure [.observed (.KU (pairP (mv 0) (mv 1))) ⟨0⟩] matches
   some (.normalForm (.unsplit _))
-#guard patternCloses D [.factInState (.KD (constP "c")) ⟨0⟩]
+#guard patternCloses D [.node ⟨0⟩ ⟨AttackerRules.coerce S, [constP "c"]⟩]
 #guard failure [.observed (.KU (mv 0)) ⟨0⟩, .observed (.KU (mv 0)) ⟨1⟩] matches
   some (.normalForm (.unmerged _))
 -- without criteria, two loggings of one `KU` still fail: the trace would derive it twice

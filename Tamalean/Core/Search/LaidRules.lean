@@ -149,7 +149,7 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
     (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X) (hsides : SidesRecorded X)
     (hfF : registry.frFromFresh) (hfo : registry.frOnlyFromFr)
     (hinst : instanceFailure (leafView registry X cert) = none) {D : CriteriaData Sig}
-    (hexpl : explainedFailure registry D (leafView registry X cert) (readCtx X)
+    (hexpl : explainedFailure registry D (leafView registry X cert) X
       (cert.withNodes X) = none) {r : Nat}
     (hnone : (leafView registry X cert).steps.find? (·.1 == r) = none)
     {u : Sig.GTermPattern} {s₀ : TimeMetaId}
@@ -234,7 +234,7 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
       have hnc := h.not_concluded hfaith hau hm hkl hnodes hnone hs₀ hr
       rw [explainedFailure_eq, Option.map_eq_none_iff] at hexpl
       have h1 := orElse_eq_none_left hexpl
-      have h2 := List.findSome?_eq_none_iff.mp h1 _ (Ctx.mem_expand_of_mem hs₀ rfl)
+      have h2 := List.findSome?_eq_none_iff.mp h1 _ hs₀
       simp only [hsa, Option.isSome_none, Bool.false_eq_true, ↓reduceIte] at h2
       have hset : kuStanding registry
           (fun f n => D.transparent.contains (f, n) || D.unions.contains f)
@@ -311,7 +311,7 @@ theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hatt : AttackerRules
     (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X) (hsides : SidesRecorded X)
     (hfF : registry.frFromFresh) (hfo : registry.frOnlyFromFr)
     (hinst : instanceFailure (leafView registry X cert) = none) {D : CriteriaData Sig}
-    (hexpl : explainedFailure registry D (leafView registry X cert) (readCtx X)
+    (hexpl : explainedFailure registry D (leafView registry X cert) X
       (cert.withNodes X) = none) :
     ∀ st ∈ laidTrace registry X cert, (registry.rules[st.rule]?).isSome = true := by
   intro st hst

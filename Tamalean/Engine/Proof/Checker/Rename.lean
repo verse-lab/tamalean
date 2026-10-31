@@ -32,9 +32,6 @@ instance is substituted too. -/
 def Constraint.rename (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId) :
     Constraint Sig → Constraint Sig
   | .formula φ => .formula (φ.subst σ ρ)
-  | .frPremise n s => .frPremise (n.subst σ) (ρ s)
-  | .factInState F s => .factInState (F.subst σ) (ρ s)
-  | .premiseAt F s => .premiseAt (F.subst σ) (ρ s)
   | .termCondition c => .termCondition (c.subst σ)
   | .conclusionAt F s => .conclusionAt (F.subst σ) (ρ s)
   | .node s n => .node (ρ s) (Node.ofSubst n.rule fun m => (n.σ m).subst σ)

@@ -45,13 +45,13 @@ slot, at a leaf that the leaf test leaves open, because one rule is recorded at 
 
 **A `KU` or a `KD` nothing explains** (`acceptedMoves_ne_nil_of_explainMoves`): the search's last
 tier proposes a move for every goal of the reader that nothing explains (`explainMoves`), whatever
-the bookkeeping, the criteria or the search's readings say: the origin of the logging of a `KU` premise in a state, and the
-solution at its premise position of the `KU`, of the `In` it is needed for, or of the `KD`, that
-the leaf places in a state (`positionMoves`); and, at a slot without a rule, the origin of a
-logged `KU` or `K` (`solveAction`).  Nothing else is reported unexplained but a `KU` or a `KD`
-(`unexplained_KU_or_KD`).  `ProgressMoves.lean` proves the moves
-(`acceptedMoves_ne_nil_of_unexplained`, `…_of_unexplainedKD`), and `Completeness.lean` that the
-leaf places every such fact in one of those ways (`KUPlaced`, `kuPlaced_of_leafFailure`,
+the bookkeeping, the criteria or the search's readings say: the origin of the logging of a `KU`
+premise, and the solution at its premise position of the `KU`, of the `In` it is needed for, or of
+the `KD`, that a node of the leaf has as a premise (`positionMoves`); and, at a slot without a rule,
+the origin of a logged `KU` or `K` (`solveAction`).  Nothing else is reported unexplained but a `KU`
+or a `KD` (`unexplained_KU_or_KD`).  `ProgressMoves.lean` proves the moves
+(`acceptedMoves_ne_nil_of_unexplained`, `…_of_unexplainedKD`), and `Completeness.lean` that the leaf
+places every such fact in one of those ways (`KUPlaced`, `kuPlaced_of_leafFailure`,
 `kdPlaced_of_leafFailure`).
 -/
 
@@ -483,8 +483,8 @@ theorem mem_explainKUMoves {registry : GRuleRegistry Sig} {ctx rc : Ctx Sig}
 
 /-- **A move for a `KD` that nothing explains** (`explainKDMoves`) is the solution of a premise
 position of the step at its slot. -/
-theorem mem_explainKDMoves {ctx rc : Ctx Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
-    {need : SolvedForm.Need} {r : Reduction Sig} (h : r ∈ explainKDMoves ctx rc t s need) :
+theorem mem_explainKDMoves {ctx : Ctx Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
+    {need : SolvedForm.Need} {r : Reduction Sig} (h : r ∈ explainKDMoves ctx t s need) :
     ∃ l, r = .solvePremise s l := by
   have hkp : ∀ x ∈ kdPositionMoves ctx t s ++ positionMoves ctx (.KD t) s,
       ∃ l, x = .solvePremise s l := by
@@ -496,7 +496,7 @@ theorem mem_explainKDMoves {ctx rc : Ctx Sig} {t : Sig.GTermPattern} {s : TimeMe
       · cases hx
     · obtain ⟨l, -, rfl⟩ := mem_positionMoves hx
       exact ⟨l, rfl⟩
-  have hc : r ∈ (if rc.contains (.factInState (.KD t) s) then
+  have hc : r ∈ (if ctx.hasPremise (.KD t) s then
       kdPositionMoves ctx t s ++ positionMoves ctx (.KD t) s else []) →
       ∃ l, r = .solvePremise s l := fun h => by
     split at h
@@ -1107,7 +1107,7 @@ theorem explainedFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Cri
     {f : AttackerFailure Sig}
     (h : firstFailure registry D lemmas ctx cert next = some (.goal (.attacker f))) :
     explainedFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx))
-      (readCtx ctx) (cert.withNodes ctx) = some (.goal (.attacker f)) := by
+      ctx (cert.withNodes ctx) = some (.goal (.attacker f)) := by
   unfold firstFailure at h
   obtain ⟨t, ht, htv⟩ := firstOf_eq_some' h
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
@@ -1160,7 +1160,7 @@ theorem explainedFailure_of_leafFailure {registry : GRuleRegistry Sig}
     (h : leafFailure registry D lemmas l = .ok (some (.goal (.attacker f)))) :
     ∃ cert : Certificate Sig, explainedFailure registry D
       (View.of registry (readCtx l.ctx) (cert.withNodes l.ctx))
-      (readCtx l.ctx) (cert.withNodes l.ctx) = some (.goal (.attacker f)) := by
+      l.ctx (cert.withNodes l.ctx) = some (.goal (.attacker f)) := by
   unfold leafFailure at h
   cases hc : certificate registry l with
   | error e => rw [hc] at h; cases h
@@ -1170,12 +1170,13 @@ theorem explainedFailure_of_leafFailure {registry : GRuleRegistry Sig}
       exact ⟨cert, explainedFailure_of_firstFailure h⟩
 
 open SolvedForm in
-/-- **An open chain the check reports is a chain of the expansion that has not settled.** -/
+/-- **An open chain the check reports is a chain of the context that has not settled.** -/
 theorem chain_of_explainedFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig} {s : TimeMetaId} {k : Nat}
     {t : TimeMetaId} {l : Nat}
     (h : explainedFailure registry D v ctx cert = some (.goal (.attacker (.openChainAt s k t l)))) :
-    Constraint.chain s k t l ∈ ctx ∧ chainSettled D.kdBeforeKu v ctx s k t l = false := by
+    Constraint.chain s k t l ∈ ctx ∧
+      chainSettled D.kdBeforeKu v (readCtx ctx) s k t l = false := by
   rw [explainedFailure_eq] at h
   dsimp only at h
   obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp h
@@ -1190,8 +1191,9 @@ theorem chain_of_explainedFailure {registry : GRuleRegistry Sig} {D : CriteriaDa
         · rename_i hns
           cases hcv
           exact ⟨hc, by simpa using hns⟩
-    | factInState F s' =>
-        cases F <;> simp only at hcv <;> (repeat' split at hcv) <;> cases hcv
+    | node s' n =>
+        obtain ⟨F, -, hF⟩ := List.exists_of_findSome?_eq_some hcv
+        cases F <;> simp only at hF <;> (repeat' split at hF) <;> cases hF
     | formula φ =>
         cases φ with
         | atom b a =>
@@ -1209,12 +1211,9 @@ theorem chain_of_explainedFailure {registry : GRuleRegistry Sig} {D : CriteriaDa
 theorem not_edge_chain_mem_record {n : Node Sig} {p : TimeMetaId} {c : Constraint Sig}
     (hc : c ∈ n.record p) :
     (∀ s k t l, c ≠ .edge s k t l) ∧ (∀ s k t l, c ≠ .chain s k t l) := by
-  simp only [Node.record, List.mem_append, List.mem_flatMap, List.mem_map] at hc
-  rcases hc with ⟨F, -, hF⟩ | ⟨F, -, rfl⟩
-  · cases F <;> simp only [Node.recordPremise, List.mem_cons, List.not_mem_nil, or_false] at hF <;>
-      rcases hF with rfl | rfl <;>
-      exact ⟨fun _ _ _ _ h => (nomatch h), fun _ _ _ _ h => (nomatch h)⟩
-  · exact ⟨fun _ _ _ _ h => (nomatch h), fun _ _ _ _ h => (nomatch h)⟩
+  simp only [Node.record, List.mem_map] at hc
+  obtain ⟨F, -, rfl⟩ := hc
+  exact ⟨fun _ _ _ _ h => (nomatch h), fun _ _ _ _ h => (nomatch h)⟩
 
 /-- An edge is in the expansion exactly where it is in the context. -/
 theorem edge_mem_readCtx {ctx : Ctx Sig} {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat} :
@@ -1453,8 +1452,7 @@ theorem acceptedMoves_ne_nil_of_openChainAt {registry : GRuleRegistry Sig}
     (hD : GraphTable D table) :
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨cert, he⟩ := explainedFailure_of_leafFailure hf
-  obtain ⟨hc, hns⟩ := chain_of_explainedFailure he
-  have hraw := chain_mem_readCtx.mp hc
+  obtain ⟨hraw, hns⟩ := chain_of_explainedFailure he
   have hunf : chainUnfolded l.ctx s k t i = false := by
     apply chainUnfolded_of_readCtx
     unfold SolvedForm.chainSettled at hns
@@ -1486,19 +1484,16 @@ theorem isNode_eq_false_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig}
   · obtain ⟨d, -, hd⟩ := List.mem_flatMap.mp hc
     cases d with
     | node s n =>
-        simp only [Constraint.expandOne, Node.record, List.mem_append,
-          List.mem_flatMap, List.mem_map] at hd
-        rcases hd with ⟨F, -, hF⟩ | ⟨F, -, rfl⟩
-        · cases F <;> simp only [Node.recordPremise, List.mem_cons, List.not_mem_nil,
-            or_false] at hF <;> rcases hF with rfl | rfl <;> rfl
-        · rfl
+        simp only [Constraint.expandOne, Node.record, List.mem_map] at hd
+        obtain ⟨F, -, rfl⟩ := hd
+        rfl
     | edge s k t l =>
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
     | chain s k t l =>
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
-    | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
+    | formula _ | termCondition _
     | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
         rw [List.mem_singleton.mp hd]; rfl
   · rename_i hn
@@ -1656,28 +1651,6 @@ theorem positionsAtHead_of_leafCloses {registry : GRuleRegistry Sig} {ctx : Ctx 
   simp only at hl'
   subst hl'
   exact headPosition_of_leafCloses h hmem
-
-/-- A fact the search tracks is one the expansion places in a state. -/
-theorem mem_factInState_of_openPremises {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {F : GFactPattern Sig} {s : TimeMetaId} (h : (F, s) ∈ openPremises registry ctx) :
-    Constraint.factInState F s ∈ readCtx ctx := by
-  unfold openPremises at h
-  dsimp only at h
-  have key : (F, s) ∈ dedupFirst (if (solvedOccurrences ctx).isEmpty then
-      factInStateList (readCtx ctx)
-      else (factInStateList (readCtx ctx)).filter (!(solvedOccurrences ctx).contains ·)) := by
-    split at h
-    · exact h
-    · exact (List.mem_filter.mp h).1
-  have h2 := mem_of_mem_dedupFirst key
-  have h3 : (F, s) ∈ factInStateList (readCtx ctx) := by
-    split at h2
-    · exact h2
-    · exact (List.mem_filter.mp h2).1
-  obtain ⟨c, hc, hcv⟩ := List.mem_filterMap.mp h3
-  cases c <;> simp at hcv
-  obtain ⟨rfl, rfl⟩ := hcv
-  exact hc
 
 /-- **The search's move for a tracked occurrence is accepted**, where its open positions are
 the first nodes': the solution of the premise at its open position. -/
@@ -1860,26 +1833,32 @@ theorem acceptedMoves_ne_nil_of_unsuppliedAt {registry : GRuleRegistry Sig}
   obtain ⟨m, hm⟩ := accept_solvePremise (D := D) hD hb (headPosition_of_leafCloses hcl hpos)
   exact acceptedMoves_ne_nil_of_supplyMoves hr hm
 
-/-- **A fact the expansion places in a state, which the context does not store, is a premise of a
-node at its slot**: it is in the record of a node (`Node.record`, `Ctx.mem_expand`). -/
-theorem mem_nodePremisePositions_of_mem_readCtx {ctx : Ctx Sig} {F : GFactPattern Sig}
-    {s : TimeMetaId} (h : Constraint.factInState F s ∈ readCtx ctx)
-    (hn : Constraint.factInState F s ∉ ctx) : ∃ l, (s, l, F) ∈ nodePremisePositions ctx := by
-  rcases Ctx.mem_expand h with h | ⟨s', n, hnode, hrec⟩ | ⟨_, _, _, _, _, he⟩
-  · exact absurd h hn
-  · simp only [Node.record, List.mem_append, List.mem_flatMap,
-      List.mem_map] at hrec
-    rcases hrec with ⟨P, hP, hrec⟩ | ⟨_, -, hC⟩
-    · have hPF : P = F ∧ s' = s := by
-        cases P <;> simp [Node.recordPremise] at hrec <;> exact ⟨hrec.1.symm, hrec.2.symm⟩
-      obtain ⟨rfl, rfl⟩ := hPF
-      obtain ⟨l, hl, hget⟩ := List.mem_iff_getElem.mp hP
-      refine ⟨l, ?_⟩
-      unfold nodePremisePositions
-      refine List.mem_flatMap.mpr ⟨_, hnode, List.mem_map.mpr ⟨(P, l), ?_, rfl⟩⟩
-      exact List.mem_zipIdx_iff_getElem?.mpr (by rw [List.getElem?_eq_getElem hl, hget])
-    · cases hC
-  · cases he
+/-- **A premise of a node is at one of the node's premise positions.** -/
+theorem mem_nodePremisePositions_of_premise {ctx : Ctx Sig} {F : GFactPattern Sig}
+    {s : TimeMetaId} {n : Node Sig} (hn : Constraint.node s n ∈ ctx) (hF : F ∈ n.premises) :
+    ∃ l, (s, l, F) ∈ nodePremisePositions ctx := by
+  obtain ⟨l, hl, hget⟩ := List.mem_iff_getElem.mp hF
+  refine ⟨l, ?_⟩
+  unfold nodePremisePositions
+  refine List.mem_flatMap.mpr ⟨_, hn, List.mem_map.mpr ⟨(F, l), ?_, rfl⟩⟩
+  exact List.mem_zipIdx_iff_getElem?.mpr (by rw [List.getElem?_eq_getElem hl, hget])
+
+/-- A premise of a node of the context is one the context has at the node's slot. -/
+theorem hasPremise_of_mem {ctx : Ctx Sig} {s : TimeMetaId} {n : Node Sig} {F : GFactPattern Sig}
+    (hn : Constraint.node s n ∈ ctx) (hF : F ∈ n.premises) : ctx.hasPremise F s = true :=
+  List.any_eq_true.mpr ⟨_, hn, by simp [hF]⟩
+
+/-- **A premise a node of the context has at a slot is at a premise position of a node there.** -/
+theorem mem_nodePremisePositions_of_hasPremise {ctx : Ctx Sig} {F : GFactPattern Sig}
+    {s : TimeMetaId} (h : ctx.hasPremise F s = true) :
+    ∃ l, (s, l, F) ∈ nodePremisePositions ctx := by
+  obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp h
+  cases c with
+  | node s' n =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.contains_iff_mem] at hb
+      obtain ⟨rfl, hF⟩ := hb
+      exact mem_nodePremisePositions_of_premise hc hF
+  | _ => simp at hb
 
 /-! ## A `KU` or a `KD` nothing explains -/
 
@@ -1899,17 +1878,18 @@ theorem unexplained_KU_or_KD {registry : GRuleRegistry Sig}
   rcases orElse_eq_some' hf with h1 | h2
   · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
     cases c with
-    | factInState G s' =>
-        cases G <;> simp only at hcv <;> (repeat' split at hcv) <;>
+    | node s' n =>
+        obtain ⟨G, -, hG⟩ := List.exists_of_findSome?_eq_some hcv
+        cases G <;> simp only at hG <;> (repeat' split at hG) <;>
           first
-            | (cases hcv; exact .inl ⟨_, rfl⟩)
-            | (cases hcv; exact .inr ⟨_, rfl⟩)
-            | cases hcv
+            | (cases hG; exact .inl ⟨_, rfl⟩)
+            | (cases hG; exact .inr ⟨_, rfl⟩)
+            | cases hG
     | formula φ =>
         cases φ with
         | atom b a =>
             cases b <;> cases a <;> (try simp only at hcv) <;> (repeat' split at hcv) <;>
-              first | (cases hcv; exact .inl ⟨_, rfl⟩) | (cases hcv; done) | contradiction
+              first | (cases hcv; exact .inl ⟨_, rfl⟩) | cases hcv | contradiction
         | _ => cases hcv
     | chain _ _ _ _ =>
         dsimp only at hcv
@@ -2072,13 +2052,13 @@ theorem mem_chaseMoves_of_origin {registry : GRuleRegistry Sig} {D : CriteriaDat
     · exact .inl (.inr (List.mem_filter.mpr ⟨hm, hd⟩))
   · exact .inl (.inl (.inr hin))
 
-/-- **The leaf places the `KU t` it needs at `#s`**: in a state there, or as the message of an `In`
-in a state there; or it logs the `KU t`, or the `K t`, at `#s`, where the expansion records no
-rule.  Every `KU` the check reports unexplained is placed so (`kuPlaced_of_leafFailure`, in
-`Completeness.lean`). -/
+/-- **The leaf places the `KU t` it needs at `#s`**: as a premise of a node there, in the state
+before its step, or as the message of an `In` premise of one; or it logs the `KU t`, or the `K t`,
+at `#s`, where the expansion records no rule.  Every `KU` the check reports unexplained is placed
+so (`kuPlaced_of_leafFailure`, in `Completeness.lean`). -/
 def KUPlaced (l : OpenLeaf Sig) (t : Sig.GTermPattern) (s : TimeMetaId) : Prop :=
-  Constraint.factInState (.KU t) s ∈ readCtx l.ctx ∨
-    Constraint.factInState (.In t) s ∈ readCtx l.ctx ∨
+  l.ctx.hasPremise (.KU t) s = true ∨
+    l.ctx.hasPremise (.In t) s = true ∨
     (Constraint.observed (.KU t) s ∈ readCtx l.ctx ∧ hasRuleAt l.ctx s = false) ∨
     (Constraint.observed (.K t) s ∈ readCtx l.ctx ∧ hasRuleAt l.ctx s = false)
 

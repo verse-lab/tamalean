@@ -100,7 +100,7 @@ stops when it has none left. -/
 def OutOfFuel (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (l : OpenLeaf Sig) : Prop :=
   ∃ r cases, searchStep registry D l.next l.ctx l.memo = .move r cases ∧
-    l.memo.freeStep registry l.ctx r = false
+    l.memo.freeStep l.ctx r = false
 
 /-- **A leaf the search fails with, as its model sees it**: a leaf `SearchReachable` reaches from
 `ctx₀` (without the flags), at which the search has no move, or a move that costs fuel; the flag
@@ -247,7 +247,7 @@ theorem goGreedyBudget_stuck (hs : searchStep registry D next ctx memo = .stuck)
 search marks it as not explored where the budget is spent. -/
 theorem goGreedyBudget_outOfFuel {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hs : searchStep registry D next ctx memo = .move r cases)
-    (hf : fuelAfter (memo.freeStep registry ctx r) fuel = none) :
+    (hf : fuelAfter (memo.freeStep ctx r) fuel = none) :
     goGreedyBudget registry D budget fuel next ctx memo =
       (.error [{ next, ctx, memo, fuelOut := true, unexplored := budget == some 0 }],
         budget.map (· - 1)) := by
@@ -267,7 +267,7 @@ records (`Memo.step`), under the budget they share, give the step's result
 (`stepResult`). -/
 theorem goGreedyBudget_move {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} {fuel' : Nat}
     (hs : searchStep registry D next ctx memo = .move r cases)
-    (hf : fuelAfter (memo.freeStep registry ctx r) fuel = some fuel') :
+    (hf : fuelAfter (memo.freeStep ctx r) fuel = some fuel') :
     goGreedyBudget registry D budget fuel next ctx memo =
       (stepResult registry D next ctx r cases.length
         (goGreedyCases registry D
@@ -345,7 +345,7 @@ theorem goGreedyBudget_ok_left (registry : GRuleRegistry Sig)
   | closes q => rw [goGreedyBudget_closes hs]
   | stuck => rw [goGreedyBudget_stuck hs] at h; cases h
   | move r cases =>
-      cases hf : fuelAfter (memo.freeStep registry ctx r) fuel with
+      cases hf : fuelAfter (memo.freeStep ctx r) fuel with
       | none => rw [goGreedyBudget_outOfFuel hs hf] at h; cases h
       | some fuel' =>
           rw [goGreedyBudget_move hs hf] at h ⊢
@@ -423,7 +423,7 @@ theorem goGreedyBudget_leaves (registry : GRuleRegistry Sig)
       subst hl
       exact ⟨by simpa [OpenLeaf.reset] using hreach, .inl ⟨hs, rfl⟩⟩
   | move r cases =>
-      cases hf : fuelAfter (memo.freeStep registry ctx r) fuel with
+      cases hf : fuelAfter (memo.freeStep ctx r) fuel with
       | none =>
           rw [goGreedyBudget_outOfFuel hs hf] at h
           cases h
@@ -595,7 +595,7 @@ theorem goGreedyBudget_fuel_le (registry : GRuleRegistry Sig)
   | closes q => rw [goGreedyBudget_closes hs, goGreedyBudget_closes hs]
   | stuck => rw [goGreedyBudget_stuck hs, goGreedyBudget_stuck hs]
   | move r cases =>
-      cases hf : fuelAfter (memo.freeStep registry ctx r) fuel with
+      cases hf : fuelAfter (memo.freeStep ctx r) fuel with
       | none =>
           rw [goGreedyBudget_outOfFuel hs hf] at h
           have := h _ List.mem_cons_self
