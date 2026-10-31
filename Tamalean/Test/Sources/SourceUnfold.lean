@@ -31,7 +31,7 @@ On `minimal.spthy`, the running example:
   `KU(h(t))` and `KU(~t)` (three, two and three cases, with the same open `KU` goals);
 * **over every trace** there is an entry for the pair too.  The entry of a fresh name has the
   same three cases: the two branches in which the chain ends at the constant of the pair, and
-  the name would be a public constant, are closed leaves (`Search.sortConflict`, a term sorted
+  the name would be a public constant, are closed leaves (`Checker.sortConflict`, a term sorted
   fresh that the context's definitions make a constant), where with the criteria the
   fresh-names pattern closes the step that concludes `KD('1')` before the chain ends;
 * **without the premises solved** (`depth := 0`) `Reveal_psk`'s output `psk` has no sort, and its
