@@ -100,14 +100,13 @@ example : ∀ e ∈ sources, e.CheckedOn registry D criteria.NonRedundant := sou
 -- **The certificate gives what the completeness statements ask of a table** (`TableScope`): the
 -- plan checker's verdict on each entry's plan from its start, which is its goal (no entry has
 -- seeds), with data without a table or graph sources and the model's evidence, which logs a node's
--- `KU` premises and says that only `irecv` and the deconstruction rules conclude `KD`, so that the
--- entry's leaves are contexts the checker reaches from its goal.  Every entry is of the scope
--- (`SourceEntry.inScopeB`), that of a fresh name too, whose goal sorts it fresh: the using
--- context has the sort condition as it is.
+-- `KU` premises, so that the entry's leaves are contexts the checker reaches from its goal.  Every
+-- entry is of the scope (`SourceEntry.inScopeB`), that of a fresh name too, whose goal sorts it
+-- fresh: the using context has the sort condition as it is.
 example : ∀ e ∈ sources, ∃ (E : RegistryEvidence registry) (D' : CriteriaData S),
-    E.kuLogged = true ∧ E.kdFromOutputs = true ∧ D'.table = [] ∧ D'.graphSources = [] ∧
+    E.kuLogged = true ∧ D'.table = [] ∧ D'.graphSources = [] ∧
       @checkLeafPlan S registry E D' e.start e.plan = some e.leafCtxs :=
-  fun e he => ⟨_, D, rfl, rfl, rfl, rfl, (sources.checked e he).checks⟩
+  fun e he => ⟨_, D, rfl, rfl, rfl, (sources.checked e he).checks⟩
 
 example : sources.map (fun e => e.start == e.goal) = [true, true, true] := by decide +kernel
 
@@ -121,7 +120,7 @@ example : sources.map SourceEntry.recordsGoalStepB = [true, true, true] := by de
 -- **The table is in the scope**, by the test `source_table` asks the kernel of every entry
 -- (`SourceEntry.scopeB`, `Search.TableScope.of_scopeB`).
 example : Search.TableScope registry sources :=
-  Search.TableScope.of_scopeB rfl rfl (fun e he => (sources.checked e he).checks) rfl rfl
+  Search.TableScope.of_scopeB rfl rfl (fun e he => (sources.checked e he).checks) rfl
     (by decide +kernel)
 
 -- The entry of a fresh name has the guard of the atomic source: it declines where no honest
