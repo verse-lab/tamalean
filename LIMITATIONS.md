@@ -1881,14 +1881,37 @@ Additional DSL restrictions:
 
 Lemmas can also be read from a `.spthy` file (`tamarin_theory_file`), in
 Tamarin's own formula grammar. What the core cannot represent is an error
-reported at its `path:line:column`, never skipped: among others restrictions,
-`last(#i)`, predicates, the subterm relation, macros, the nat sort, processes,
+reported at its `path:line:column`, never skipped: among others diff-mode
+restrictions (`[left]`, `[right]`), `last(#i)`, predicates, the subterm relation, macros, the nat sort, processes,
 equivalence lemmas, a lemma quantifier over fresh or public names, and a
 reducible function symbol in a lemma term (the module doc of
 `TamarinFile.lean` has the full list). Tamarin's preprocessor (`#ifdef`,
 `#else`, `#endif`, `#define`) is read as `tamarin-prover` reads it without
 `-D` (the reader has no such option), so a flag is defined only by a
 `#define` in the file; `#include` is an error.
+
+Restrictions (`restriction`, `axiom` and embedded `_restrict(φ)`) are read, and the
+file's lemmas are stated over the traces they admit (`ModuloTheory.HoldsUnder`,
+`SatUnder`, `Tamalean/Core/NonRedundant/Restrictions.lean`); the tactics prove such a
+lemma as the lemma of one formula, the restrictions' conjunction implying it. What is
+not supported:
+
+- the seed is that formula's: the restrictions and the lemma's negation as one formula,
+  which the search opens, at the cost of a few steps of fuel; Tamarin puts the
+  restrictions next to the lemma's own negation;
+- source tables are computed without restrictions (they hold on every trace, so on the
+  admitted ones), so Tamarin's pruning of sources by its safety restrictions is absent;
+- a lemma proved under restrictions cannot be reused (`with`, `DefaultLemmas`), which
+  asks a lemma to hold on every trace;
+- the DSL (`tamarin_theory … end`, `tamarinProperty`) has no restrictions: a statement
+  under restrictions is written as `ModuloTheory.HoldsUnder registry [r₁, …] φ`;
+- `_restrict(φ)` in which `#NOW` occurs twice, or with a term of `*`, `⊕` or `+` that
+  mixes the rule's variables with the formula's, is an error (Tamarin builds a rule
+  action with a time point, or rewrites the flattened arguments); so is an unguarded
+  restriction, on which Tamarin aborts when it proves;
+- the completeness statements are about any lemma formula in their scope, so about the
+  formula a restricted lemma is proved as where it is in it; no statement or test
+  instance names restrictions yet.
 
 The legacy `tamarin_check` tactic path, which accepted a different fragment
 with its own certificate format, has been removed; refutation plans are the
