@@ -9,7 +9,7 @@ A sanity check of `destrFree` (`Tamalean/Core/Theory/DestructorConservativeSound
 signature.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Theories.DestructorConservative
 

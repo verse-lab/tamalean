@@ -22,7 +22,7 @@ hand-tuned numbering the plan authors chose in `regQ_ab`/`regQ_cd`, but is
 equivalent — and predictable.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Tactics.InteractiveRefutation
 

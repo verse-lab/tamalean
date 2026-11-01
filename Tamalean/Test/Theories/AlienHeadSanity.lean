@@ -17,7 +17,7 @@ This lives here, not in `Tamalean.Core`, because the direction of the dependency
 theories: core keeps the engine only, and the theories are its clients.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Theories.AlienHeadSanity
 

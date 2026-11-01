@@ -20,7 +20,7 @@ carrier is the model's whole theory (`registry.theory`): Tamarin's DH theory, wi
 destructor equations and its ground equation on top.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Semantics.DHNormalization
 

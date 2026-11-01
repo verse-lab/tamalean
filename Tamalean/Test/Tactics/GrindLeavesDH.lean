@@ -28,7 +28,7 @@ graph sources for its criteria have no case of a construction at `exp`, `mult` o
 goal, which normal construction rules out (`DefaultGraphSourcesUnderCriteria`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Tactics.GrindLeavesDH
 

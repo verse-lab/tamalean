@@ -13,7 +13,7 @@ theory rules, the carrier and its equations, the axioms and the rules' metavaria
 the property DSL makes of two of its lemmas (`Tamalean/Examples/Xor/Properties.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Frontend.XorModel
 

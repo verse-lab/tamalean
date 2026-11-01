@@ -22,7 +22,7 @@ classes refute.  The kernel runs none of these closers: a leaf they close is clo
 context, where `omega` decides its time points (the last section).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.SlotClasses
 

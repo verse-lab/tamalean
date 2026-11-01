@@ -14,7 +14,7 @@ passes the registry check `frFromFreshB` by `decide`, so on its traces the two r
 freshness coincide, and its lemmas mean what they mean in Tamarin.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Semantics.FreshLabelDH
 

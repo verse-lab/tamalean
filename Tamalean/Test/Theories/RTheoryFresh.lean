@@ -9,7 +9,7 @@ Definitional tripwires for `Tamalean/Core/Theory/RTheoryFreshSound.lean`, and tw
 the freshness test on a concrete signature.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Theories.RTheoryFresh
 

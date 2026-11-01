@@ -293,7 +293,7 @@ What is checked here:
 * which checker and which bridge each proof goes through.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Redundancy.NonRedundantTraces
 

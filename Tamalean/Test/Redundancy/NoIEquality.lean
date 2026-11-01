@@ -253,7 +253,7 @@ What is checked here, on MinimalPSK:
 * the criterion's pattern closing a leaf that the checker over every trace cannot close.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Redundancy.NoIEquality
 

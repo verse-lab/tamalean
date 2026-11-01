@@ -28,7 +28,7 @@ kernel:
 * the axioms.
 -/
 
-@[expose] public section
+public section
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Examples.Minimal.MinimalPSK

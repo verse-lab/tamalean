@@ -32,7 +32,7 @@ contexts' terms write `^` explicitly, which a Tamarin formula may not (`^` is re
 meets after solving (`LemmasDH.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Reuse.CheckerDH
 

@@ -27,7 +27,7 @@ is decided on a trace that has one, in `Tamalean/Test/Checker/Chains.lean`: the 
 no deconstruction step.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Semantics.ConstraintEval
 

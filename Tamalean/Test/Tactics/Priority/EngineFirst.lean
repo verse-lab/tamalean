@@ -8,6 +8,6 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-! The engine's `saturate` wins when Aesop is imported after it (see `Check.lean`). -/
 
-@[expose] public section
+public section
 
 run_cmd Tamalean.Test.Tactics.Priority.checkSaturate

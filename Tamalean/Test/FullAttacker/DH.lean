@@ -26,7 +26,7 @@ comes from the normal-construction evidence the frontend emits
 them, and `dh.spthy`'s `ni_agreement_init` holds against the full attacker.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.FullAttacker.DH
 

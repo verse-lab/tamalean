@@ -344,7 +344,7 @@ the frontend states, and what follows for the lemmas of the examples:
 * the axioms.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.FullAttacker.Frontend
 
@@ -635,7 +635,7 @@ open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 
 /-- A lemma proved against the full attacker, as a lemma to seed: it holds on every trace of the
 registry's attacker, by the inclusion. -/
-def registerUnique : ReusableLemma registry :=
+@[expose] def registerUnique : ReusableLemma registry :=
   ReusableLemma.ofFullAttacker
     (show ModuloTheory.Holds registry.withDestructorConstructions _ from register_fresh_unique)
 

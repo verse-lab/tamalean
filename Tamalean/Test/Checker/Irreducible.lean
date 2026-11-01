@@ -34,7 +34,7 @@ of `spthy/dh_exponent.spthy` (Tamarin's Diffie–Hellman theory under implicit p
 `Tamalean/Test/Spthy/DHExponent.lean` has the two lemmas `certify` proves with these.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.Irreducible
 

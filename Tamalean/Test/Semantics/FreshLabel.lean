@@ -27,7 +27,7 @@ This file pins them down on MinimalPSK:
   property DSL still means by `Fresh(…)` and which trace validity does not count.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Semantics.FreshLabel
 

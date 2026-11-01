@@ -26,7 +26,7 @@ the realization, of `grind` or of the oracle that loses a leaf, or that sends on
 fails here.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Tactics.GrindLeavesMinimal
 

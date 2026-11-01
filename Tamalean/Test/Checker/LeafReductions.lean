@@ -22,7 +22,7 @@ where it must refuse.
 The searches that need them are in `Tamalean/Test/Search/LeafMoves.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.LeafReductions
 

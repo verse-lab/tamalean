@@ -31,7 +31,7 @@ the acceptance test of that layer, as the frontend emitted it:
   (`baseRegistry_not_faithful_full`).  That is why the layer is needed.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Theories.DHGroundLayer
 

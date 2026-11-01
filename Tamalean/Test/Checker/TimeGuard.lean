@@ -11,7 +11,7 @@ Regression examples for the search's closers on time points
 `Tamalean/Test/Checker/OpenEquality.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.TimeGuard
 

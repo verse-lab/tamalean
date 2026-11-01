@@ -26,7 +26,7 @@ rejects, which formulas are guarded as Tamarin requires, and which instance the 
 (`saturationMove?`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Reuse.Checker
 

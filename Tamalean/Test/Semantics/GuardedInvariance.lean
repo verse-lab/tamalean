@@ -27,7 +27,7 @@ formula that fails it tells apart two traces with the same `kuFreeLabels`.
 The lemma needs no valid trace, and these traces are not: they are lists of MinimalPSK's steps.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Semantics.GuardedInvariance
 

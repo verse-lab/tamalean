@@ -13,7 +13,7 @@ a test states what a term prints, numerals and joined strings, in the engine's o
 Lean's give, so that no plan and no printed term changes; and that the kernel evaluates them.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.Evaluated
 

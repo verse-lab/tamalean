@@ -28,7 +28,7 @@ closed in Lean's context, by the sizes of terms (the last section).
   it declines under the AC carrier and fires under the free theory.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.OccursCheck
 

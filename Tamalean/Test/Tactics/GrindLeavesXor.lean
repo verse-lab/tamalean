@@ -23,7 +23,7 @@ sum's polynomial over `BitVec 1`, in `grind`'s ring solver of characteristic 2).
 `fail_if_success` pins that the lemmas are needed.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Tactics.GrindLeavesXor
 

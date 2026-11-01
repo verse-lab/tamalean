@@ -27,7 +27,7 @@ On `chain_wrapped.spthy`, with the entry of `KU(senc(?0, ?1))` and the using con
 * The axioms.
 -/
 
-@[expose] public section
+public section
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Test.Sources.SourceCases.ChainWrapped

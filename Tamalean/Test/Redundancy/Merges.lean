@@ -305,7 +305,7 @@ What is checked here:
 * the proofs' axioms.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Redundancy.Merges
 

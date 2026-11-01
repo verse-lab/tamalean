@@ -17,7 +17,7 @@ and its messages on witnesses that fail.
 tests, on normalized labels, are in `Tamalean/Examples/DH/Modulo.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Semantics.WitnessChecks
 

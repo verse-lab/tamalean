@@ -10,7 +10,7 @@ Alice's and Bob's spellings of the shared key differ as syntax and agree modulo 
 hand-written terms and on the observations of the generated rules.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Theories.DHGroupKeys
 

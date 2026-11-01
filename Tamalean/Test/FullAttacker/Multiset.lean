@@ -20,7 +20,7 @@ against the full attacker; a model with a ground equation over the union meets t
 too.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.FullAttacker.Multiset
 

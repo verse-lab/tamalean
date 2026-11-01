@@ -11,7 +11,7 @@ clash closer follows the registry's theory rather than the syntax, alone and thr
 and `checkPlan`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.ClashCloser
 
@@ -29,7 +29,7 @@ inductive Fun | mun
   deriving DecidableEq
 
 /-- A binary `mun` and nothing else: no protocol facts, no protocol actions. -/
-def sig : GProtocolSignature where
+@[expose] def sig : GProtocolSignature where
   FunSym := Fun
   funArity | .mun => 2
   funName | .mun => "mun"

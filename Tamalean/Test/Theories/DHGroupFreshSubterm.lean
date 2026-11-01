@@ -9,7 +9,7 @@ The witness of `Tamalean/Theories/DHGroup/FreshSubterm.lean` against the strong 
 with the subterm law.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Theories.DHGroupFreshSubterm
 

@@ -9,7 +9,7 @@ The evidence for `Tamalean/Core/Proof/Constraints/OpenEqualitySound.lean`: the c
 equations and reads the theory.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.OpenEquality
 
@@ -28,7 +28,7 @@ inductive Fun | mun | pair
 inductive Act | run
   deriving DecidableEq
 
-def sig : GProtocolSignature where
+@[expose] def sig : GProtocolSignature where
   FunSym := Fun
   funArity | .mun => 2 | .pair => 2
   funName | .mun => "mun" | .pair => "pair"
@@ -43,11 +43,11 @@ def sig : GProtocolSignature where
 
 abbrev P := sig.GTermPattern
 
-def mv (i : Nat) : P := .metaVar ⟨i⟩
+@[expose] def mv (i : Nat) : P := .metaVar ⟨i⟩
 
-def g : P := .const "g"
+@[expose] def g : P := .const "g"
 
-def un (s t : P) : P := .func .mun [s, t]
+@[expose] def un (s t : P) : P := .func .mun [s, t]
 
 def pr (s t : P) : P := .func .pair [s, t]
 
@@ -56,9 +56,9 @@ def run (t : P) : GActionPattern sig := .ProtoAction .run [t]
 def never (t : P) : Constraint sig :=
   .formula (.allT ⟨9⟩ (.atom false (.action (run t) ⟨9⟩)))
 
-def freeReg : GRuleRegistry sig := { rules := [] }
+@[expose] def freeReg : GRuleRegistry sig := { rules := [] }
 
-def acReg : GRuleRegistry sig :=
+@[expose] def acReg : GRuleRegistry sig :=
   { rules := [], theory := GTheory.ofACSpec (AC.acSpec₁ .mun) }
 
 /-- One party logs `Run((g ∪ x) ∪ y)`; the negated property says no `Run((g ∪ y) ∪ x)` ever

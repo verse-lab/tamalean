@@ -302,7 +302,7 @@ over non-redundant traces may use it.  What is checked here, in the model whose 
 * which theorems the proof goes through, and the axioms.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Sources.SourcesUnderCriteria
 

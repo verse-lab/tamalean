@@ -10,7 +10,7 @@ meta import Tamalean.Examples.Xor.Lemmas
 (`Tamalean/Examples/Xor/Lemmas.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Search.DeadEndsXor
 

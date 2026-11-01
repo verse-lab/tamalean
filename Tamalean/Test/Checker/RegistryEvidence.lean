@@ -40,7 +40,7 @@ themselves, evaluated where they are read (`RegistryEvidence.ofChecks`).  What i
   (`exploitAt`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.RegistryEvidence
 

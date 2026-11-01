@@ -15,7 +15,7 @@ hypotheses, and closed by `grind` with the translation lemmas and the DH group's
 coefficient map for terms that differ, the AC module for terms that are equal.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Tactics.GrindLeavesDHSynthetic
 

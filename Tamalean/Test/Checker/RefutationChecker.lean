@@ -9,7 +9,7 @@ Computations of the checker's reductions and closers on small inputs, and the tr
 definitions (`Tamalean/Core/Proof/Checker/RefutationCheckerSound.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.RefutationChecker
 

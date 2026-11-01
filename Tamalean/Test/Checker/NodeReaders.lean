@@ -31,7 +31,7 @@ The reflected closers a leaf's hint names read the expansion too.  A comparison 
 kernel evaluates `NamedCloser.check`, and the refutation is `checkLeafPlan_sound_all`'s.
 -/
 
-@[expose] public section
+public section
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK

@@ -37,7 +37,7 @@ Each of the three leaves is also closed by the search's plan, which the kernel c
 (`certify_leaf`).  `Tamalean/Test/Spthy/DHExponent.lean` has the lemma of the last section.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.DefVariants
 

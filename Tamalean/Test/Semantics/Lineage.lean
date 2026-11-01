@@ -9,7 +9,7 @@ The induction of `Tamalean/Core/Proof/Uniqueness/Lineage.lean` composes end to e
 `Fr` base.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Semantics.Lineage
 

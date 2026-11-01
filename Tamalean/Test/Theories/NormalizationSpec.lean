@@ -9,7 +9,7 @@ Modulo the empty theory, equality modulo the equations is syntactic equality
 (`Tamalean/Core/Theory/NormalizationSpecSound.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Theories.NormalizationSpec
 

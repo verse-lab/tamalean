@@ -11,7 +11,7 @@ Exercises the framework's pattern layer against the MinimalPSK signature: the `i
 patterns.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Semantics.Patterns
 

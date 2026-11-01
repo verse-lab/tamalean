@@ -31,7 +31,7 @@ meta import Tamalean.Examples.DH.PossibilityLaw
 * The certificates' axioms.
 -/
 
-@[expose] public section
+public section
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 

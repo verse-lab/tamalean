@@ -28,7 +28,7 @@ What is checked here:
 * the axioms of the soundness theorems.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Theories.DHTowerClash
 

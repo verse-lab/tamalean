@@ -13,7 +13,7 @@ layers of its carrier, the attacker's axioms and the rules' validity; and the eq
 model's statements are modulo (`Tamalean/Examples/DH/Modulo.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Frontend.DHModel
 

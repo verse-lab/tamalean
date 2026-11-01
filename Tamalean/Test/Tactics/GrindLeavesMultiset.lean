@@ -20,7 +20,7 @@ multiplicities: cancellation), from one of its parts (the sizes), from a pair or
 (`headOf`).  Each `fail_if_success` pins that the lemmas are needed.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Tactics.GrindLeavesMultiset
 

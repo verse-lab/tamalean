@@ -28,7 +28,7 @@ Every proof is kernel-checked and depends only on `propext`, `Classical.choice`,
 not the trust.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.CheckVsCheckOpen
 

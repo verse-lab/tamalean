@@ -12,7 +12,7 @@ as Aesop's tactic (or as an ambiguous choice between the two).  `AesopFirst` and
 run it under both orders.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Tactics.Priority
 

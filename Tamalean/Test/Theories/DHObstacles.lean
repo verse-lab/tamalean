@@ -80,7 +80,7 @@ therefore buys that style more directly; backward search must retain the additio
 source-parameter constraints described above.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Theories.DHObstacles
 

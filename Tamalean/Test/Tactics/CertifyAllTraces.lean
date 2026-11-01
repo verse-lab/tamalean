@@ -236,7 +236,7 @@ Its report on a lemma that is probably false, which points back to `certify`, is
 `Tamalean/Test/Redundancy/Merges.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Tactics.CertifyAllTraces
 
