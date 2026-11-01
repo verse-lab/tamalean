@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Proof.Constraints.TimeGuard
 import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 public import Tamalean.Core.Normalized.ConstraintLanguageSound
 
 /-!

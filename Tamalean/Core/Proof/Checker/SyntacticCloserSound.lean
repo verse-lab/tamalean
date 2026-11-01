@@ -4,6 +4,7 @@ public import Tamalean.Engine.Proof.Checker.RefutationChecker
 public import Tamalean.Core.Proof.Constraints.ExpandSound
 public import Tamalean.Core.Normalized.ConstructorLaws
 public import Tamalean.Core.Theory.TheorySound
+import Tamalean.Engine.Proof.Matching.MatchSound
 
 /-!
 # The syntactic closer: the proofs
