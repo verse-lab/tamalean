@@ -15,7 +15,7 @@ with ground equations), with the open table `theoryOpen (rtheory S) D`: every ar
 destructor equations project through.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.DHGroup
 

@@ -48,7 +48,7 @@ accessible-factor law (`FactorCarrier`, which holds of every carrier the fronten
 Diffie–Hellman), and the kernel evaluates the check to `true`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.DHGroup
 
@@ -534,7 +534,7 @@ end FactorCarrier
 /-! ## Along a run -/
 
 /-- The term is **known up to inverse**: it is known, or its inverse is. -/
-def KnownUpToInverse (S : Symbols Sig.toGTermSignature) (s : GState Sig) (u : Sig.GTerm) : Prop :=
+@[expose] def KnownUpToInverse (S : Symbols Sig.toGTermSignature) (s : GState Sig) (u : Sig.GTerm) : Prop :=
   Known s u ∨ Known s (.func S.inv [u])
 
 /-- **The factors of a state are known**: every accessible factor of every term of every fact of

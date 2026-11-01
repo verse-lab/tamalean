@@ -11,7 +11,7 @@ public import Tamalean.Core.Theory.SpineSubterm
 `builtins: xor` combines with a model's own destructor equations.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.Xor
 

@@ -27,7 +27,7 @@ deconstructions.  With `adm1` (at most one honest coefficient, and it is `1`):
 so terms equal modulo the equations get the same verdict.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.DHGroup.Possible
 
@@ -43,7 +43,7 @@ mutual
 /-- `poss m t`: every honest name of `H` sits, at an open position, only as a group atom of
 some exponent layer (mode `m = true` means "inside an exponent's group layer"), and every
 exponent layer's coefficient vector over `H` is admissible. -/
-def poss : Bool → GTerm TSig → Bool
+@[expose] def poss : Bool → GTerm TSig → Bool
   | m, .fresh n => m || !(H.contains n)
   | _, .const _ => true
   | m, .func f [a] => if f = S.inv then poss m a else possArgs f 1 0 [a]
@@ -53,7 +53,7 @@ def poss : Bool → GTerm TSig → Bool
       else possArgs f 2 0 [a, b]
   | _, .func f args => possArgs f args.length 0 args
 /-- Off the DH layer: the open positions, in mode `false`. -/
-def possArgs (f : TSig.FunSym) (k : Nat) : Nat → List (GTerm TSig) → Bool
+@[expose] def possArgs (f : TSig.FunSym) (k : Nat) : Nat → List (GTerm TSig) → Bool
   | _, [] => true
   | i, a :: as => (!opn f i k || poss false a) && possArgs f k (i + 1) as
 end
@@ -378,7 +378,7 @@ theorem unit_gmul {adm : List Int → Bool} {a b : Sig.GTerm}
 /-! ## The query side: honest towers -/
 
 /-- The metavariables of a product of metavariables. -/
-def prodMetas : Sig.GTermPattern → Option (List TermMetaId)
+@[expose] def prodMetas : Sig.GTermPattern → Option (List TermMetaId)
   | .metaVar m => some [m]
   | .func f [a, b] =>
       if f = S.mult then
@@ -390,7 +390,7 @@ def prodMetas : Sig.GTermPattern → Option (List TermMetaId)
 
 /-- `exp(…exp(c, e₁)…, e_k)` over a constant, each `eᵢ` a product of metavariables: the
 constant and every exponent metavariable (a bare constant is the tower of height 0). -/
-def towerMetas : Sig.GTermPattern → Option (String × List TermMetaId)
+@[expose] def towerMetas : Sig.GTermPattern → Option (String × List TermMetaId)
   | .const c => some (c, [])
   | .func f [b, e] =>
       if f = S.exp then

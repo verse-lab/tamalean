@@ -30,7 +30,7 @@ not `xr`/`zr`.
   (`Tamalean.Theories.Xor.Exposure`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.Xor
 

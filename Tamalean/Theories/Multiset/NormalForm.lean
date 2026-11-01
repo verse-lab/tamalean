@@ -3,7 +3,7 @@ module
 public import Tamalean.Theories.Multiset.Attacker
 public import Tamalean.Core.Proof.Checker.RedundancyUnion
 
-@[expose] public section
+public section
 
 open Tamalean.Core
 

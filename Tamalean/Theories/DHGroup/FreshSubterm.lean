@@ -17,7 +17,7 @@ foreign-headed subterm — and the generic `RTheory.Composable.normFreshSubterm`
 off it.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.DHGroup
 

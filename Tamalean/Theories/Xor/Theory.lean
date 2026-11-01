@@ -4,7 +4,7 @@ public import Tamalean.Theories.Xor.NormalizeSpec
 public import Tamalean.Core.Normalized.ModuloTheorySound
 public import Tamalean.Core.Theory.RTheoryFreshSound
 
-@[expose] public section
+public section
 
 open Tamalean.Core
 
@@ -20,7 +20,7 @@ not `freshSafe`.
 namespace Tamalean.Theories.Xor
 
 /-- **The xor theory** over the binary symbol `xr` and the constant `zr`. -/
-def theory (Sig : GProtocolSignature) (xr zr : Sig.FunSym) : GTheory Sig :=
+@[expose] def theory (Sig : GProtocolSignature) (xr zr : Sig.FunSym) : GTheory Sig :=
   GTheory.ofRTheory (xorTheory xr zr)
 
 /-- xor, as a `ModuloTheory`. -/

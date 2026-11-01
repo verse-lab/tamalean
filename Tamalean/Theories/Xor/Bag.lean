@@ -21,7 +21,7 @@ forms by case analysis on summands (`Tamalean/Examples/Xor/AgreementTag.lean`). 
 `xr zr` and `D`; nothing here mentions a protocol.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.Xor
 

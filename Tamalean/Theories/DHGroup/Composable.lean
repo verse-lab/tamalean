@@ -14,7 +14,7 @@ group normal form is a `mult`/`inv`/`one` node or a subterm of an argument's sig
 and the bags' atoms are subterms of the arguments (`gflat_atoms`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.DHGroup
 

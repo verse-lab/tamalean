@@ -32,7 +32,7 @@ attacker's knowledge comes from is the normal-construction evidence the frontend
 over Diffie-Hellman (`DestructorConstructions.KUOrigin.of_normalConstruction`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.DHGroup
 

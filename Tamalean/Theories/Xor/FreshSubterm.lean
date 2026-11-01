@@ -16,7 +16,7 @@ arguments' flattened atoms â€” `xorTheory_alien_subterm` in `Composable.lean` â€
 `RTheory.Composable.normFreshSubterm` reads the law off it.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.Xor
 

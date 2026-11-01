@@ -31,7 +31,7 @@ and the carrier's laws (`FreshNames.Construction`).  The frontend emits them for
 `diffie-hellman` with deconstruction before construction (`{registry}DeductionFresh`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.DHGroup
 
@@ -309,7 +309,7 @@ theorem top_closed (S : Symbols TSig) (hsub : ∀ {u t : GTerm TSig}, u.IsSubter
 end Closure
 
 /-- **The five symbols of the group are constructors, at their arities**: decidable. -/
-def groupSymbolsB (S : Symbols Sig.toGTermSignature) : Bool :=
+@[expose] def groupSymbolsB (S : Symbols Sig.toGTermSignature) : Bool :=
   [S.exp, S.mult, S.inv, S.one, S.neutral].all (fun f => !Sig.isDestructor f) &&
     decide (Sig.funArity S.exp = 2) && decide (Sig.funArity S.mult = 2) &&
     decide (Sig.funArity S.inv = 1) && decide (Sig.funArity S.one = 0) &&

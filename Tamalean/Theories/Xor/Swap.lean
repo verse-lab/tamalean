@@ -33,7 +33,7 @@ other part of the requirements, which the normal-construction evidence the front
 model over xor gives (`DestructorConstructions.KUOrigin.of_normalConstruction`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.Xor
 

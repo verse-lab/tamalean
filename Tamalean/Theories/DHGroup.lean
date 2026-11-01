@@ -25,4 +25,4 @@ public import Tamalean.Theories.DHGroup.FreshNames
 public import Tamalean.Theories.DHGroup.Heads
 public import Tamalean.Theories.DHGroup.Chains
 
-@[expose] public section
+public section

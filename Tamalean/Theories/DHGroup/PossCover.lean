@@ -22,7 +22,7 @@ a tower `t` over a constant whose exponents are pinned honest names, **no case a
 (`tower_secret`): that is how the search closes a DH key's secrecy.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.DHGroup.PossCover
 
@@ -34,7 +34,7 @@ variable {Sig : GProtocolSignature}
 inductive PC | bot | pub | poss | eph | top deriving DecidableEq, Repr, Inhabited
 inductive EC | bot | zero | unit | top deriving DecidableEq, Repr, Inhabited
 
-def PC.le : PC → PC → Bool
+@[expose] def PC.le : PC → PC → Bool
   | .bot, _ => true
   | .pub, .pub | .pub, .poss | .pub, .top => true
   | .poss, .poss | .poss, .top => true
@@ -48,18 +48,18 @@ def PC.join (a b : PC) : PC :=
     | .pub, .poss | .poss, .pub => .poss
     | _, _ => .top
 
-def PC.meet (a b : PC) : PC :=
+@[expose] def PC.meet (a b : PC) : PC :=
   if a.le b then a else if b.le a then b
   else match a, b with
     | .poss, .eph | .eph, .poss => .poss
     | _, _ => .bot
 
-def PC.ok : PC → Bool | .pub | .poss => true | _ => false
+@[expose] def PC.ok : PC → Bool | .pub | .poss => true | _ => false
 
-def allOk (vs : List PC) : PC :=
+@[expose] def allOk (vs : List PC) : PC :=
   if vs.any (· = .bot) then .bot else if vs.all PC.ok then .poss else .top
 
-def ecOf : PC → EC | .bot => .bot | .pub | .poss => .zero | .eph => .unit | .top => .top
+@[expose] def ecOf : PC → EC | .bot => .bot | .pub | .poss => .zero | .eph => .unit | .top => .top
 
 def ecMul : EC → EC → EC
   | .bot, _ | _, .bot => .bot
@@ -69,7 +69,7 @@ def ecMul : EC → EC → EC
 
 def ecInv : EC → EC | .bot => .bot | .zero => .zero | _ => .top
 
-def pexp (vb : PC) (ce : EC) (flatB : Bool) : PC :=
+@[expose] def pexp (vb : PC) (ce : EC) (flatB : Bool) : PC :=
   if vb = .bot || ce = .bot then .bot
   else if vb.ok && ce = .zero then .poss
   else if flatB && vb.ok && ce = .unit then .poss
@@ -82,11 +82,11 @@ structure View (Sig : GProtocolSignature) where
 
 variable (V : View Sig)
 
-def isDH (f : Sig.FunSym) : Bool :=
+@[expose] def isDH (f : Sig.FunSym) : Bool :=
   decide (f = V.S.exp) || decide (f = V.S.mult) || decide (f = V.S.inv) ||
     decide (f = V.S.one) || decide (f = V.S.neutral)
 
-def pcFunc (f : Sig.FunSym) (vs : List PC) (es : List EC) (fl : List Bool) : PC :=
+@[expose] def pcFunc (f : Sig.FunSym) (vs : List PC) (es : List EC) (fl : List Bool) : PC :=
   if isDH V f then
     match vs, es, fl with
     | [vb, _], [_, ee], [fb, _] => if decide (f = V.S.exp) then pexp vb ee fb else allOk vs
@@ -104,28 +104,28 @@ def ecFunc (f : Sig.FunSym) (vs : List PC) (es : List EC) (fl : List Bool) : EC 
 variable (env : TermMetaId → PC)
 
 mutual
-def pv : Sig.GTermPattern → PC
+@[expose] def pv : Sig.GTermPattern → PC
   | .metaVar m => env m
   | .const _ => .pub
   | .fresh _ => .top
   | .func f ps => pcFunc V f (pvL ps) (peL ps) (pfL ps)
-def pe : Sig.GTermPattern → EC
+@[expose] def pe : Sig.GTermPattern → EC
   | .metaVar m => ecOf (env m)
   | .const _ => .zero
   | .fresh _ => .top
   | .func f ps => ecFunc V f (pvL ps) (peL ps) (pfL ps)
-def pf : Sig.GTermPattern → Bool
+@[expose] def pf : Sig.GTermPattern → Bool
   | .metaVar m => decide (env m = .pub)
   | .const _ => true
   | .fresh _ => false
   | .func f ps => V.argw f && (pcFunc V f (pvL ps) (peL ps) (pfL ps)).ok
-def pvL : List Sig.GTermPattern → List PC
+@[expose] def pvL : List Sig.GTermPattern → List PC
   | [] => []
   | p :: ps => pv p :: pvL ps
-def peL : List Sig.GTermPattern → List EC
+@[expose] def peL : List Sig.GTermPattern → List EC
   | [] => []
   | p :: ps => pe p :: peL ps
-def pfL : List Sig.GTermPattern → List Bool
+@[expose] def pfL : List Sig.GTermPattern → List Bool
   | [] => []
   | p :: ps => pf p :: pfL ps
 end
@@ -141,16 +141,16 @@ theorem pfL_eq : ∀ ps : List Sig.GTermPattern, pfL V env ps = ps.map (pf V env
   | p :: ps => by simp [pfL, pfL_eq ps]
 
 mutual
-def pdec (a : PC) : Sig.GTermPattern → List (TermMetaId × PC)
+@[expose] def pdec (a : PC) : Sig.GTermPattern → List (TermMetaId × PC)
   | .metaVar m => [(m, a)]
   | .fresh _ | .const _ => []
   | .func f ps => if V.argw f && a.ok then pdecL f ps.length 0 ps else []
-def pdecL (f : Sig.FunSym) (k : Nat) : Nat → List Sig.GTermPattern → List (TermMetaId × PC)
+@[expose] def pdecL (f : Sig.FunSym) (k : Nat) : Nat → List Sig.GTermPattern → List (TermMetaId × PC)
   | _, [] => []
   | i, p :: ps => (if V.opn f i k then pdec .poss p else []) ++ pdecL f k (i + 1) ps
 end
 
-def domain : CoverDomain Sig PC where
+@[expose] def domain : CoverDomain Sig PC where
   top := .top
   bot := .bot
   le := PC.le
@@ -627,7 +627,7 @@ variable {Sig : GProtocolSignature}
 
 /-- `KU(t)` for an honest DH key: `t` resolves to a tower over a constant whose exponent
 metavariables (at least two) are names consumed by rules of `names`. -/
-def keyGuard (registry : GRuleRegistry Sig) (S : Symbols Sig.toGTermSignature)
+@[expose] def keyGuard (registry : GRuleRegistry Sig) (S : Symbols Sig.toGTermSignature)
     (names : List String) (ctx : Ctx Sig) (t : Sig.GTermPattern) : Bool :=
   let defs := ctxDefs registry.theory ctx
   match towerMetas S (resolveN defs (defs.length + 1) t) with
@@ -675,7 +675,7 @@ theorem keyGuard_secret (registry : GRuleRegistry Sig) (V : View Sig)
 /-- **The DH-key closure as a graph source** of `KU(?0)`: no case at all where the use's term
 for `?0` is an honest DH key (`keyGuard`, read on the context's source view) and the registry logs every `KU` it concludes (`RegistryEvidence.kuConcluded`);
 it declines elsewhere. -/
-def keyGraphSource (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+@[expose] def keyGraphSource (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     (S : Symbols Sig.toGTermSignature) (names : List String) : GraphSource Sig where
   goal := kuGoal (.metaVar ⟨0⟩)
   cases := fun u ctx =>

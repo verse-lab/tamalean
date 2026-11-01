@@ -6,4 +6,4 @@ public import Tamalean.Theories.Multiset.NormalForm
 public import Tamalean.Theories.Multiset.Exposure
 public import Tamalean.Theories.Multiset.Leaves
 
-@[expose] public section
+public section

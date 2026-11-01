@@ -16,7 +16,7 @@ registry, for a model with ground equations), with the open table
 positions its destructor equations project through.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.Xor
 

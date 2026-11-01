@@ -4,7 +4,7 @@ public import Tamalean.Theories.Multiset.NormalForm
 public import Tamalean.Core.Proof.Invariants.ACLayerAtoms
 public import Tamalean.Core.Proof.Invariants.ExposureCoverSound
 
-@[expose] public section
+public section
 
 open Tamalean.Core
 
