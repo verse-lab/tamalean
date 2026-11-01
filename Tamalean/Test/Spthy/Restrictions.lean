@@ -1,5 +1,9 @@
-import Tamalean.Core
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # Restrictions in `.spthy` files
@@ -20,6 +24,8 @@ import Tamalean.Engine.Tactics.RefutationInteractive
   `#NOW` twice in a `_restrict`, `_restrict` in a rule modulo AC and on a mixed term of an
   associative-commutative operator, two restrictions of one name, a diff-mode attribute.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Spthy.Restrictions
 
