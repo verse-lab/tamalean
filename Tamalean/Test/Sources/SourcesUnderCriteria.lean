@@ -491,10 +491,9 @@ def refutedCtx : Ctx S :=
 private def refutation : LeafPlan S :=
   .reduce (.solveAction ⟨0⟩ (.KU hcPat)) [.leaf .lean]
 
-/-- The data of the checker over every trace, with the source and no table. -/
+/-- The data of the checker over every trace, with the source. -/
 abbrev allData : CriteriaData S :=
-  ((RedundancyCriteria.none (registry := registry)).checkerData.withTable []).withGraphSources
-    [hcByConstruction]
+  (RedundancyCriteria.none (registry := registry)).checkerData.withGraphSources [hcByConstruction]
 
 /-- The leaf: the step of `ku_h` at `#0`, its premise `KU(?0)` logged at `#2` before it, `h(?0)`
 the goal's `h('c')`, and `KU('c')` logged nowhere. -/
@@ -531,8 +530,8 @@ theorem refutedCtx_realized : CtxRealized registry dt refutedCtx := by
 /-- **`hcByConstruction` is not certified over every trace**: with that certificate,
 `checkLeafPlan_sound_all_graph` would refute the context the trace above realizes. -/
 theorem hcByConstruction_not_sound : ¬ hcByConstruction.ExtendsOn registry fun _ => True :=
-  fun h => checkLeafPlan_sound_all_graph registry []
-    (@TableCoversOn.nil _ registry _ _) [hcByConstruction] (by simp only [List.mem_singleton, forall_eq]; exact h) dt_valid refutation
+  fun h => checkLeafPlan_sound_all_graph registry
+    [hcByConstruction] (by simp only [List.mem_singleton, forall_eq]; exact h) dt_valid refutation
     refutedCtx [refutedLeaf] refutation_checks
     (by simp only [List.mem_singleton, forall_eq]; exact refutedLeaf_not_realized dt)
     refutedCtx_realized
@@ -541,8 +540,7 @@ theorem hcByConstruction_not_sound : ¬ hcByConstruction.ExtendsOn registry fun 
 `checkLeafPlan_sound_graph` with the source's certificate over them. -/
 theorem refutedCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt refutedCtx :=
-  checkLeafPlan_sound_graph registry criteria []
-    (@TableCoversOn.nil _ registry _ _) [hcByConstruction]
+  checkLeafPlan_sound_graph registry criteria [hcByConstruction]
     (by simp only [List.mem_singleton, forall_eq]; exact hcByConstruction_extendsOn) hv hn
     refutation refutedCtx [refutedLeaf] (by decide)
     (by simp only [List.mem_singleton, forall_eq]; exact refutedLeaf_not_realized dt)

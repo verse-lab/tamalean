@@ -347,8 +347,8 @@ What is checked here, by the kernel:
   `chain_wrapped`, `chain_aenc` and `deep` have no default sources, so the frontend registers
   their source tables, whose entries solve the attacker's `KU` goals; with the empty table
   registered instead, the search solves them by the rules and by chains, as before tables, with
-  the same verdicts and larger plans.  `chain_origin` has default sources and no table: `got_origin`
-  is proved with its tables registered by hand too;
+  the same verdicts and larger plans.  `got_origin` of `chain_origin` is proved with a table over
+  every trace registered by hand too, as graph sources behind the model's;
 * **the depth of a chain**: the search bounds the steps of a theory's deconstruction rules that
   it takes of the chains toward one premise before it defers a chain's next step to its last
   tier, and counts no step of a destructor rule (`Search.chainDepthBound`).  Which rules are destructor rules, on each kind of model, and the
@@ -816,7 +816,6 @@ section RulesOnly
 has an entry for the `KU` of a fresh name, whose cases `solveAction` would take instead; here the
 table is left out. -/
 
-local instance (priority := high) : DefaultSourceTableUnderCriteria registry := ⟨[]⟩
 local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry := ⟨[]⟩
 
 /-- **`secret`**, which Tamarin 1.10.0 verifies.  The kernel checks the plan with an explicit leaf
@@ -922,7 +921,6 @@ theorem secret_certified : Lemmas.secret := by
 section NoTable
 
 /-- The empty table, in place of the model's, which the frontend registers as graph sources. -/
-local instance (priority := high) : DefaultSourceTableUnderCriteria registry := ⟨[]⟩
 local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry := ⟨[]⟩
 
 set_option tamalean.certifyStats true in
@@ -1101,7 +1099,6 @@ section RulesOnly
 /-! The plan solves the `KU` by the rules, without the model's source table, which the tactics
 read and whose entries `solveAction` would take instead. -/
 
-local instance (priority := high) : DefaultSourceTableUnderCriteria registry := ⟨[]⟩
 local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry := ⟨[]⟩
 
 /-- **`secret`**, which Tamarin 1.10.0 verifies.  `check_open` closes the plan's leaves in Lean's
@@ -1128,7 +1125,6 @@ theorem secret_certified : Lemmas.secret := by
 section NoTable
 
 /-- The empty table, in place of the model's, which the frontend registers as graph sources. -/
-local instance (priority := high) : DefaultSourceTableUnderCriteria registry := ⟨[]⟩
 local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry := ⟨[]⟩
 
 set_option tamalean.certifyStats true in
@@ -1265,14 +1261,18 @@ theorem got_origin_certified : ModuloTheory.Holds registry gotOriginFormula := b
 
 section Table
 
-/-! The model has default sources, so the frontend registers no table; here its table over
-every trace is emitted and registered by hand. -/
+/-! Its table over every trace is emitted here and registered by hand as graph sources
+(`SourceEntry.graphSources`), behind the model's, which the frontend registers. -/
 
 source_table_all_traces tableAll for registry
 
-local instance : DefaultSourceTable registry := ⟨tableAll⟩
-local instance : CertifiedSourceTable registry tableAll :=
-  ⟨SourceEntry.tableCoversOn_all registry tableAll.checked⟩
+local instance (priority := high) : DefaultGraphSources registry :=
+  ⟨SourceEntry.graphSources registry_sourceTableAll ++ SourceEntry.graphSources tableAll⟩
+local instance : CertifiedGraphSources registry
+    (SourceEntry.graphSources registry_sourceTableAll ++ SourceEntry.graphSources tableAll) :=
+  ⟨GraphSource.extendsOn_append
+    (SourceEntry.graphSourcesExtendOn_all registry registry_sourceTableAll.checked)
+    (SourceEntry.graphSourcesExtendOn_all registry tableAll.checked)⟩
 
 set_option tamalean.certifyStats true in
 /--

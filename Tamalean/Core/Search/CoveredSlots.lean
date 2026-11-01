@@ -1934,11 +1934,11 @@ theorem normalize_covered {p q : Sig.GTermPattern} {next : Supply} {ctx : Ctx Si
 /-! ### Every reduction the search takes -/
 
 /-- **Every case of a reduction keeps the invariant**, over a carrier without a group or a table
-of variants, without a source table, from a context whose formulas the witness evaluator decides,
-where an instance binds what the search's do (`InstanceOK`). -/
+of variants, from a context whose formulas the witness evaluator decides, where an instance binds
+what the search's do (`InstanceOK`). -/
 theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hg : registry.theory.groups = []) (hv : registry.theory.variants = [])
-    (D : CriteriaData Sig) (ht : D.table = [])
+    (D : CriteriaData Sig)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hctx : SlotsCovered ctx) (hdec : DecidedIn registry.theory true ctx) (hi : InstanceOK ctx r)
     (h : checkReductionFromR registry D next ctx r = some cases) : CasesCovered cases := by
@@ -1999,9 +1999,6 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
   | kdUnique t i j => exact (kdUnique_plain registry h).cases hctx
   | kdBeforeKu t i j => exact (kdBeforeKu_plain registry h).cases hctx
   | constructionNormal s => exact absurd ⟨hv, hg⟩ (checkConstructionNormalReduction_eq_some h).1
-  | solveAction s A =>
-      simp only [checkReductionFromR, ht, tableSolveActionCases?] at h
-      exact (solveAction_plain registry h).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
       exact from_ hi h
@@ -2010,7 +2007,7 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
 
 /-- **Every leaf the search reaches has the invariant** (`SlotsCovered`), from a seed that has it:
 every free slot of a formula of the leaf with an action is covered.  This holds over a carrier
-without a group or a table of variants, without a source table or a graph source, where every
+without a group or a table of variants, without a graph source, where every
 context the checker reaches has its formulas decided by the witness evaluator: the search's
 instances bind slots of observations or free slots of the universal
 (`SearchInstances.instanceOK_of_mem_rankedMoves`), and every case of every reduction keeps the invariant
@@ -2018,7 +2015,7 @@ instances bind slots of observations or free slots of the universal
 is no graph source (`checkReductionFromG_of_nil`). -/
 theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    (hg : registry.theory.groups = []) (hv : registry.theory.variants = []) (ht : D.table = [])
+    (hg : registry.theory.groups = []) (hv : registry.theory.variants = [])
     (hS : D.graphSources = [])
     (hdec : ∀ ctx, Reached registry D ctx₀ ctx → DecidedIn registry.theory true ctx)
     (hsn : SearchNamesUnprimed registry D ctx₀) (hseed : SlotsCovered ctx₀)
@@ -2033,7 +2030,7 @@ theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig}
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hpr
       rw [checkReductionFromG_of_nil hS] at hcs
       have hc : c ∈ cs := (List.mem_filter.mp (List.mem_of_getElem? hk)).1
-      exact checkReductionFromR_covered registry hg hv D ht ih
+      exact checkReductionFromR_covered registry hg hv D ih
         (hdec _ (hl'.reached hsn)) (SearchInstances.instanceOK_of_mem_rankedMoves hg hv hmr) hcs c hc
 
 

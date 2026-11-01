@@ -34,20 +34,19 @@ normal-form condition on such a metavariable renames whatever the use's pattern 
 
 It is one theorem for every entry of every model, and for both sets of traces: over every trace
 it is the theorem at the data of no criteria (`SourceEntry.covers_all`).  A table covers an
-action goal by its first entry that applies (`tableCasesAt?_covers`), which is the certificate
-the checker takes of the table `solveAction` reads (`TableCoversOn`, `SourceEntry.tableCoversOn`,
-and as instances `CertifiedSourceTable`, `CertifiedSourceTableOn`).  A goal's constraint found in the
-using context's expansion holds there (`Constraint.foundIn_holds`).  The code they are about is in `SourceCases.lean`.
+action goal by its first entry that applies (`tableCasesAt?_covers`).  A goal's constraint found
+in the using context's expansion holds there (`Constraint.foundIn_holds`).  The code they are
+about is in `SourceCases.lean`.
 
 **A table entry as a graph source** (`SourceEntry.toGraphSource`, `GraphSources.lean`), with its
 goal as an action goal or as the premise goal of the node it starts with: the entry's certificate
 gives its certificate as a graph source (`SourceEntry.graphExtendsOn`, `GraphSource.ExtendsOn`),
 by the covering argument the covering theorem rests on too (`SourceEntry.covers_of_goal`), where
 the goal is found in the using context as a graph source finds it, a node among the context's
-nodes (`Constraint.foundInCtx_holds`).  Where an entry gives cases at a use, it gives them as a
-graph source (`SourceEntry.casesAt?_toGraphSource`), so a table whose entries are certified graph
-sources covers its goals (`TableCoversOn.of_graphExtendsOn`), which is how the table's certificate
-is proved (`SourceEntry.tableCoversOn`).
+nodes (`Constraint.foundInCtx_holds`).  A table reaches the checker so, its entries as graph
+sources (`SourceEntry.graphSources`), certified by their certificates
+(`SourceEntry.graphSourcesExtendOn`), and they give the table's cases
+(`graphActionCases?_graphSources`).
 -/
 
 @[expose] public section
@@ -538,91 +537,26 @@ theorem findSome?_toGraphSource {registry : GRuleRegistry Sig} [RegistryEvidence
           | some _ => rfl
           | none => simpa using ih
 
-/-- **The cases of a table's graph sources at an action goal are the table's**, where no entry's
-goal has a node (`SourceEntry.graphSources`, `tableSolveActionCases?`): each entry gives, as a
-graph source, the cases it gives (`SourceEntry.casesAt?_toGraphSource_eq`) at the same use, and
-the first that applies is the same.  So a table reaches the search as graph sources with the
-cases it gave on the table path. -/
+/-- **The cases of a table's graph sources at an action goal are the table's**, at a slot without
+a node, where no entry's goal has a node (`SourceEntry.graphSources`, `tableCasesAt?`): each entry
+gives, as a graph source, the cases it gives (`SourceEntry.casesAt?_toGraphSource_eq`) at the same
+use, and the first that applies is the same.  So a table reaches the checker and the search as
+graph sources with its own cases. -/
 theorem graphActionCases?_graphSources {registry : GRuleRegistry Sig}
     [RegistryEvidence registry] {table : List (SourceEntry Sig)}
     (hgoal : ∀ e ∈ table, ∀ c ∈ e.goal, c.isNode = false) (next : Supply) (ctx : Ctx Sig)
     (s : TimeMetaId) (A : GActionPattern Sig) :
     graphActionCases? registry (SourceEntry.graphSources table) next ctx s A =
-      tableSolveActionCases? registry table next ctx s A := by
+      if (nodesAt ctx s).isEmpty then tableCasesAt? registry table next ctx s A else none := by
   cases table with
-  | nil => rfl
+  | nil => simp [graphActionCases?, SourceEntry.graphSources, tableCasesAt?]
   | cons e rest =>
-      simp only [graphActionCases?, tableSolveActionCases?, SourceEntry.graphSources,
-        List.map_cons, tableCasesAt?]
+      simp only [graphActionCases?, SourceEntry.graphSources, List.map_cons, tableCasesAt?]
       split
       · show List.findSome? _ ((e :: rest).map fun e => e.toGraphSource) = _
         rw [List.findSome?_map]
         simpa [Function.comp_def] using findSome?_toGraphSource (registry := registry) (next := next)
           (ctx := ctx) (s := s) (A := A) (e :: rest) hgoal
       · rfl
-
-/-- **A table whose entries are certified graph sources covers its goals** (`TableCoversOn`, the
-table's certificate the checker takes): where the table gives cases for an action goal, an entry
-gave them, which gives them as a graph source (`SourceEntry.casesAt?_toGraphSource`), and its
-certificate as one covers them (`GraphSource.ExtendsOn.covers`). -/
-theorem TableCoversOn.of_graphExtendsOn {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {NR : GDetailedTrace Sig → Prop} {table : List (SourceEntry Sig)}
-    (h : ∀ e ∈ table, e.toGraphSource.ExtendsOn registry NR) : TableCoversOn registry NR table := by
-  intro _ hv hn _ hπ _ _ hnext _ _ _ happ _ _ henv
-  obtain ⟨e, he, hcases⟩ := List.exists_of_findSome?_eq_some happ
-  obtain ⟨u, _, hu⟩ := Option.bind_eq_some_iff.mp hcases
-  exact (@h e he).covers hv hn hπ hnext (SourceEntry.casesAt?_toGraphSource hu) henv
-
-/-! ## A table's certificate, as the checker takes it -/
-
-/-- **A table whose entries are certified covers its goals** (`TableCoversOn`), over the traces
-the criteria keep: the certificate the checker's soundness takes of the table it reads
-(`checkLeafPlan_sound_table`).  The entries are certified with sources `refs` and the criteria's
-own data, which has no table, so no entry's plan reads one.  Each entry is a certified graph
-source (`SourceEntry.graphExtendsOn`), and a table of those covers its goals
-(`TableCoversOn.of_graphExtendsOn`). -/
-theorem SourceEntry.tableCoversOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (R : RedundancyCriteria registry)
-    [ReductionEvidence R] [ReductionEvidenceSound R] {table : List (SourceEntry Sig)}
-    (htable : ∀ e ∈ table, e.CheckedOn registry R.checkerData R.NonRedundant) :
-    TableCoversOn registry R.NonRedundant table :=
-  TableCoversOn.of_graphExtendsOn fun e he =>
-    SourceEntry.graphExtendsOn registry R (htable e he)
-
-/-- **A table whose entries are certified over every trace covers its goals on every valid
-trace**: `SourceEntry.tableCoversOn` at the data of no criteria, the certificate the checker
-over every trace takes (`checkLeafPlan_sound_all_table`). -/
-theorem SourceEntry.tableCoversOn_all (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)}
-    (htable : ∀ e ∈ table, e.CheckedOn registry
-      (RedundancyCriteria.none (registry := registry)).checkerData fun _ => True) :
-    TableCoversOn registry (fun _ => True) table :=
-  SourceEntry.tableCoversOn registry RedundancyCriteria.none htable
-
-/-- **The certificate of a source table over every trace** (`TableCoversOn` for the predicate
-that keeps every trace), as an instance a tactic finds (`DefaultSourceTable`), as
-`CertifiedGraphSources` is the certificate of graph sources.  A model registers it with
-`SourceEntry.tableCoversOn_all` from its entries' certificates. -/
-class CertifiedSourceTable (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (table : List (SourceEntry Sig)) : Prop where
-  covers : TableCoversOn registry (fun _ => True) table
-
-/-- **The certificate of a source table over the traces `NR` keeps**
-(`DefaultSourceTableUnderCriteria`), with `SourceEntry.tableCoversOn` for a model's criteria. -/
-class CertifiedSourceTableOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (NR : GDetailedTrace Sig → Prop) (table : List (SourceEntry Sig)) : Prop where
-  covers : TableCoversOn registry NR table
-
-/-- The empty table is certified: a registry that registers it is checked as one without a
-table. -/
-instance CertifiedSourceTable.nil {registry : GRuleRegistry Sig} [RegistryEvidence registry] :
-    CertifiedSourceTable registry [] :=
-  ⟨@TableCoversOn.nil _ registry _ _⟩
-
-/-- A table certified over every trace covers its goals on the traces any predicate keeps. -/
-theorem CertifiedSourceTable.coversOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (table : List (SourceEntry Sig)) (NR : GDetailedTrace Sig → Prop)
-    [h : CertifiedSourceTable registry table] : TableCoversOn registry NR table :=
-  TableCoversOn.weaken h.covers fun _ _ => trivial
 
 end Tamalean.Core.Refutation.Checker

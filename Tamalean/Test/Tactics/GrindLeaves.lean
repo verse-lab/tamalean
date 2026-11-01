@@ -133,7 +133,7 @@ meta def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : T
     let noCriteria ← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry]
     let D ← withSearchOptions (← criteriaData (R?.getD noCriteria))
     let D ← match graph? with
-      | some G => pure (← withGraphData sig registry D none G).1
+      | some G => withGraphData D G
       | none => pure D
     let fuel := tamalean.test.grindLeaves.fuel.get (← getOptions)
     let data ← match ← evalLeaves

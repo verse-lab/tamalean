@@ -45,13 +45,14 @@ own test, its guard, is in its cases: it only makes the source decline.
 **The checker reads a list of graph sources** (`CriteriaData.graphSources`): `solveAction` at a
 slot without a node takes the cases of the first source with an action goal that applies there
 (`graphActionCases?`), and `solvePremise` the cases of the first source with a premise goal that
-applies at the premise (`graphPremiseCases?`); `none` leaves the goal to the table and the rules
+applies at the premise (`graphPremiseCases?`); `none` leaves the goal to the rules
 (`checkReductionFromG`, `RedundancyChecker.lean`).
 
 **A table entry is a graph source** (`SourceEntry.toGraphSource`): its goal, as an action goal or
 as the premise goal of the node it starts with, and its cases (its open leaves, without its
 seeds) where its guard holds.  Its certificate as a graph source follows from its own
-(`SourceEntry.graphExtendsOn`).
+(`SourceEntry.graphExtendsOn`).  A model's source table reaches the checker so, as graph sources
+(`SourceEntry.graphSources`), and only so.
 
 The certificate of a graph source (`GraphSource.ExtendsOn`) and the covering of its goal by the
 cases the checker reads are in `GraphSourcesSound.lean`; a table entry's certificate as a graph

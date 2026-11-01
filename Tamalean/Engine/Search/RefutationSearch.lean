@@ -264,7 +264,7 @@ def prunedCases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 
 /-- `prunedCases` over the traces the criteria keep, with their data `D`: the cases the plan
 checker's reduction gives (`checkReductionFromG`: the data's graph sources first at `solveAction`
-and `solvePremise`, then the table and the rules, as `checkReductionFromR`), with the closer read
+and `solvePremise`, then the rules, as `checkReductionFromR`), with the closer read
 on the cases' expansions.  With no graph source it is `checkReductionFromR`'s
 (`checkReductionFromG_of_nil`). -/
 def prunedCasesR (registry : GRuleRegistry Sig) [RegistryEvidence registry]

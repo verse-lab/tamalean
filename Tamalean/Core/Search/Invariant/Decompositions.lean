@@ -727,25 +727,21 @@ theorem kdBeforeKu_decomposition {enabled : Bool} {heads : List (Sig.FunSym × N
   · cases h
 
 /-- **A case of the source table** is the case of an entry at its use (`SourceEntry.caseAt`). -/
-theorem tableSolveActionCases?_decomposition {table : List (SourceEntry Sig)} {s : TimeMetaId}
-    {A : GActionPattern Sig} (h : tableSolveActionCases? registry table next ctx s A = some cases) :
+theorem tableCasesAt?_decomposition {table : List (SourceEntry Sig)} {s : TimeMetaId}
+    {A : GActionPattern Sig} (h : tableCasesAt? registry table next ctx s A = some cases) :
     ∀ c ∈ cases, Decomposed registry table next ctx c := by
-  unfold tableSolveActionCases? tableCasesAt? at h
-  split at h
-  · cases h
-  split at h
-  · obtain ⟨e, he, hcs⟩ := List.exists_of_findSome?_eq_some h
-    obtain ⟨u, hu, hcu⟩ := Option.bind_eq_some_iff.mp hcs
-    unfold SourceEntry.casesAt? at hcu
-    split at hcu
-    · rename_i happ
-      cases hcu
-      intro c hc
-      obtain ⟨leaf, hleaf, rfl⟩ := List.mem_map.mp hc
-      exact Decomposed.one (.imported e next u leaf) rfl ⟨rfl, he, hleaf, happ, A, s, hu⟩ _
-        List.mem_cons_self
-    · cases hcu
-  · cases h
+  unfold tableCasesAt? at h
+  obtain ⟨e, he, hcs⟩ := List.exists_of_findSome?_eq_some h
+  obtain ⟨u, hu, hcu⟩ := Option.bind_eq_some_iff.mp hcs
+  unfold SourceEntry.casesAt? at hcu
+  split at hcu
+  · rename_i happ
+    cases hcu
+    intro c hc
+    obtain ⟨leaf, hleaf, rfl⟩ := List.mem_map.mp hc
+    exact Decomposed.one (.imported e next u leaf) rfl ⟨rfl, he, hleaf, happ, A, s, hu⟩ _
+      List.mem_cons_self
+  · cases hcu
 
 omit [RegistryEvidence registry] in
 /-- **`substitute`**: the context with a definition substituted, with the definition in front
@@ -851,16 +847,16 @@ theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [Registr
   | chainStep s k t l => exact d (chainStep_decomposition registry h)
 
 /-- **Every case of a reduction over the traces the criteria keep is pieces in front of the
-context, or a rewrite of it**, with the conditions of `checkReductionFrom_decomposition`: the
-source table's cases are pieces too. -/
+context, or a rewrite of it**, with the conditions of `checkReductionFrom_decomposition`. -/
 theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig}
+    (hg : registry.theory.groups = []) {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
+    {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFromR registry D next ctx r = some cases) :
-    ∀ c ∈ cases, ReductionCase registry D.table next ctx c := by
-  have d : (∀ c ∈ cases, Decomposed registry D.table next ctx c) →
-      ∀ c ∈ cases, ReductionCase registry D.table next ctx c := fun hd c hc => .inl (hd c hc)
+    ∀ c ∈ cases, ReductionCase registry table next ctx c := by
+  have d : (∀ c ∈ cases, Decomposed registry table next ctx c) →
+      ∀ c ∈ cases, ReductionCase registry table next ctx c := fun hd c hc => .inl (hd c hc)
   cases r with
   | kuImplicit t j =>
       simp only [checkReductionFromR] at h
@@ -876,23 +872,14 @@ theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig)
   | kdUnique t i j => exact d (kdUnique_decomposition registry h)
   | kdBeforeKu t i j => exact d (kdBeforeKu_decomposition registry h)
   | constructionNormal s => exact absurd ⟨hv, hg⟩ (checkConstructionNormalReduction_eq_some h).1
-  | solveAction s A =>
-      simp only [checkReductionFromR] at h
-      cases hi : tableSolveActionCases? registry D.table next ctx s A with
-      | none =>
-          rw [hi] at h
-          exact d (solveAction_decomposition registry h)
-      | some x =>
-          rw [hi] at h
-          cases h
-          exact d (tableSolveActionCases?_decomposition registry hi)
   | _ =>
       simp only [checkReductionFromR] at h
       exact checkReductionFrom_decomposition registry hv hg hr h
 
 /-- **Every case of a reduction of a plan is pieces in front of the context, or a rewrite of
-it**, where the data's graph sources are a source table's entries (`GraphTable`): the plan
-checker is then the checker with the table (`GraphTable.checkReductionFromG_eq`). -/
+it**, where the data's graph sources are a source table's entries (`GraphTable`): a case of the
+table is a piece (`tableCasesAt?_decomposition`), and every other case is the checker's
+(`GraphTable.cases`). -/
 theorem checkReductionFromG_decomposition (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
@@ -900,8 +887,9 @@ theorem checkReductionFromG_decomposition (registry : GRuleRegistry Sig)
     {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFromG registry D next ctx r = some cases) :
     ∀ c ∈ cases, ReductionCase registry table next ctx c := by
-  rw [hD.checkReductionFromG_eq] at h
-  exact checkReductionFromR_decomposition registry hv hg (D := D.withTable table) hr h
+  rcases hD.cases h with ⟨s, A, rfl, -, ht⟩ | h
+  · exact fun c hc => .inl (tableCasesAt?_decomposition registry ht c hc)
+  · exact checkReductionFromR_decomposition registry hv hg hr h
 
 /-- **Every case of a reduction of a plan keeps an invariant that every piece and both rewrites
 keep**, with the conditions of `checkReductionFromG_decomposition`. -/

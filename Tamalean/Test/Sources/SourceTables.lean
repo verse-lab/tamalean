@@ -101,14 +101,14 @@ example : ∀ e ∈ sources, e.CheckedOn registry D criteria.NonRedundant := sou
 
 -- **The certificate gives what the completeness statements ask of a table** (`TableScope`): the
 -- plan checker's verdict on each entry's plan from its start, which is its goal (no entry has
--- seeds), with data without a table or graph sources and the model's evidence, which logs a node's
+-- seeds), with data without graph sources and the model's evidence, which logs a node's
 -- `KU` premises, so that the entry's leaves are contexts the checker reaches from its goal.  Every
 -- entry is of the scope (`SourceEntry.inScopeB`), that of a fresh name too, whose goal sorts it
 -- fresh: the using context has the sort condition as it is.
 example : ∀ e ∈ sources, ∃ (E : RegistryEvidence registry) (D' : CriteriaData S),
-    E.kuLogged = true ∧ D'.table = [] ∧ D'.graphSources = [] ∧
+    E.kuLogged = true ∧ D'.graphSources = [] ∧
       @checkLeafPlan S registry E D' e.start e.plan = some e.leafCtxs :=
-  fun e he => ⟨_, D, rfl, rfl, rfl, (sources.checked e he).checks⟩
+  fun e he => ⟨_, D, rfl, rfl, (sources.checked e he).checks⟩
 
 -- No entry has a leaf closed in Lean's context (`SourceEntry.closed`), as the scope asks.
 example : sources.map (·.closed.isEmpty) = [true, true, true] := by decide +kernel
@@ -129,7 +129,7 @@ example : Search.TableScope registry D sources :=
   Search.TableScope.of_scopeB
     (RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (by decide +kernel) (by decide +kernel))
-    rfl rfl (fun e he => (sources.checked e he).checks) (by decide +kernel) (by decide +kernel)
+    rfl (fun e he => (sources.checked e he).checks) (by decide +kernel) (by decide +kernel)
     (by decide +kernel)
 
 -- The entry of a fresh name has the guard of the atomic source: it declines where no honest

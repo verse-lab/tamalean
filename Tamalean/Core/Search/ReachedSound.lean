@@ -653,63 +653,67 @@ theorem GraphTable.goal_isNode {D : CriteriaData Sig} {table : List (SourceEntry
     have := List.all_eq_true.mp (hD.goals e he) c hc
     cases c <;> simp_all [Constraint.isFormulaOrSort, Constraint.isNode]
 
-/-- **A reduction the plan checker accepts, where the data's graph sources are a table's entries
-and it has no table of its own** (`GraphTable`): a `solveAction` whose cases are the table's at
-the action, which the table's entries give as graph sources (`graphActionCases?_graphSources`); or
-a reduction the checker over the traces the criteria keep accepts with the same cases
-(`checkReductionFromR`).  So every argument about the cases of the checker carries over to the
-plan checker's with the arm for a table at the table's entries. -/
+/-- **`solveAction` of the plan checker, where the data's graph sources are a table's entries**
+(`GraphTable`): at a slot without a node the cases of the table's first entry that applies
+(`tableCasesAt?`), which the entries give as graph sources (`graphActionCases?_graphSources`),
+and the rules' where none applies or the slot has a node. -/
+theorem GraphTable.checkReductionFromG_solveAction {registry : GRuleRegistry Sig}
+    [RegistryEvidence registry] {D : CriteriaData Sig}
+    {table : List (SourceEntry Sig)} (hD : GraphTable D table) (next : Supply) (ctx : Ctx Sig)
+    (s : TimeMetaId) (A : GActionPattern Sig) :
+    checkReductionFromG registry D next ctx (.solveAction s A) =
+      (if (nodesAt ctx s).isEmpty then tableCasesAt? registry table next ctx s A
+        else none).orElse fun _ => checkSolveActionReduction registry next ctx s A := by
+  simp only [checkReductionFromG, hD.sources, graphActionCases?_graphSources hD.goal_isNode]
+  rfl
+
+/-- **`solvePremise` of the plan checker reads no source**, where the data's graph sources are a
+table's entries (`GraphTable`): each is an action source (`graphPremiseCases?_graphSources`). -/
+theorem GraphTable.checkReductionFromG_solvePremise {registry : GRuleRegistry Sig}
+    [RegistryEvidence registry] {D : CriteriaData Sig}
+    {table : List (SourceEntry Sig)} (hD : GraphTable D table) (next : Supply) (ctx : Ctx Sig)
+    (t : TimeMetaId) (l : Nat) :
+    checkReductionFromG registry D next ctx (.solvePremise t l) =
+      checkReductionFromR registry D next ctx (.solvePremise t l) := by
+  simp only [checkReductionFromG, hD.sources, graphPremiseCases?_graphSources]
+  rfl
+
+/-- **A reduction the plan checker accepts, where the data's graph sources are a table's
+entries** (`GraphTable`): a `solveAction` at a slot without a node whose cases are the table's at
+the action (`tableCasesAt?`), which the table's entries give as graph sources
+(`GraphTable.checkReductionFromG_solveAction`); or a reduction the checker over the traces the
+criteria keep accepts with the same cases (`checkReductionFromR`).  So every argument about the
+cases of the checker carries over to the plan checker's, with an arm for the table's cases. -/
 theorem GraphTable.cases {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig}
     {table : List (SourceEntry Sig)} (hD : GraphTable D table) {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (h : checkReductionFromG registry D next ctx r = some cases) :
-    (∃ s A, r = .solveAction s A ∧ tableSolveActionCases? registry table next ctx s A = some cases)
+    (∃ s A, r = .solveAction s A ∧ (nodesAt ctx s).isEmpty = true ∧
+        tableCasesAt? registry table next ctx s A = some cases)
       ∨ checkReductionFromR registry D next ctx r = some cases := by
   cases r with
   | solveAction s A =>
-      simp only [checkReductionFromG, hD.sources,
-        graphActionCases?_graphSources hD.goal_isNode] at h
-      cases ht : tableSolveActionCases? registry table next ctx s A with
-      | some cs =>
-          rw [ht] at h
-          cases h
-          exact .inl ⟨s, A, rfl, ht⟩
-      | none =>
-          rw [ht] at h
-          exact .inr h
+      rw [hD.checkReductionFromG_solveAction] at h
+      by_cases hn : (nodesAt ctx s).isEmpty = true
+      · cases ht : tableCasesAt? registry table next ctx s A with
+        | some cs =>
+            simp only [hn, ↓reduceIte, ht] at h
+            cases h
+            exact .inl ⟨s, A, rfl, hn, ht⟩
+        | none =>
+            simp only [hn, ↓reduceIte, ht, Option.orElse_none] at h
+            exact .inr h
+      · simp only [hn] at h
+        exact .inr h
   | solvePremise t l =>
       right
-      simpa only [checkReductionFromG, hD.sources, graphPremiseCases?_graphSources,
-        Option.orElse] using h
+      rwa [hD.checkReductionFromG_solvePremise] at h
   | _ => exact .inr h
 
-/-- **The plan checker with a table's graph sources is the checker with the table**, where the
-data has no table of its own (`GraphTable`): at `solveAction` the table's entries give, as graph
-sources, the cases they give on the table path (`graphActionCases?_graphSources`), at
-`solvePremise` they give none (`graphPremiseCases?_graphSources`), and no other reduction reads a
-source or the table.  So every statement about the checker's cases, each conjunct's arm for a
-table included, is one about the plan checker's at the table's entries. -/
-theorem GraphTable.checkReductionFromG_eq {registry : GRuleRegistry Sig}
-    [RegistryEvidence registry] {D : CriteriaData Sig}
-    {table : List (SourceEntry Sig)} (hD : GraphTable D table) (next : Supply) (ctx : Ctx Sig)
-    (r : Reduction Sig) :
-    checkReductionFromG registry D next ctx r =
-      checkReductionFromR registry (D.withTable table) next ctx r := by
-  cases r with
-  | solveAction s A =>
-      simp only [checkReductionFromG, checkReductionFromR, hD.sources, hD.noTable,
-        graphActionCases?_graphSources hD.goal_isNode, CriteriaData.withTable]
-      cases tableSolveActionCases? registry table next ctx s A <;> rfl
-  | solvePremise t l =>
-      simp only [checkReductionFromG, hD.sources, graphPremiseCases?_graphSources]
-      rfl
-  | _ => rfl
-
-/-- **Data with no table and no graph source is the data of the empty table** (`GraphTable`). -/
-theorem GraphTable.nil {D : CriteriaData Sig} (hT : D.table = []) (hS : D.graphSources = []) :
-    GraphTable D [] :=
-  ⟨hT, hS, fun _ h => nomatch h⟩
+/-- **Data with no graph source is the data of the empty table** (`GraphTable`). -/
+theorem GraphTable.nil {D : CriteriaData Sig} (hS : D.graphSources = []) : GraphTable D [] :=
+  ⟨hS, fun _ h => nomatch h⟩
 
 mutual
 /-- **The leaves of a plan the checker accepts are reached**, from a context reached whose supply

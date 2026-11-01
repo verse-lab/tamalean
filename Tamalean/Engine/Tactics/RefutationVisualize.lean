@@ -318,7 +318,7 @@ def stepsCore (usingStx? : Option Syntax) : TacticM Unit := do
       match usingStx? >>= fun s => s.reprint with
       | some s => s!" using {s.trimAscii}"
       | none => ""
-    let D := (← stepData "steps?" sig registry using?).D
+    let D := (← stepData "steps?" registry using?).D
     let steps ← evalSteps (← mkAppM ``Visualize.nextSteps #[registry, D, ctx])
     if steps.isEmpty then
       let deadEnd ← evalDeadEnd (← mkAppM ``Search.nodeDeadEnd? #[registry, D, ctx])
@@ -398,18 +398,18 @@ private def renderGoal? (goals : Array Lean.Widget.InteractiveGoal) :
   let some g := goals[0]? | return none
   g.ctx.val.runMetaM {} do
     g.mvarId.withContext do
-      let some (sig, registry, ctx) ← (do
+      let some (registry, ctx) ← (do
           try
-            let (sig, registry, _dt, ctx) ← parseInteractiveGoal g.mvarId
+            let (_sig, registry, _dt, ctx) ← parseInteractiveGoal g.mvarId
             if ctx.hasFVar || ctx.hasExprMVar || registry.hasFVar || registry.hasExprMVar then
               return none
-            return some (sig, registry, ctx)
+            return some (registry, ctx)
           catch _ => return none)
         | return none
       -- the search runs with the data of the criteria of the goal's `hnonredundant`, with the
-      -- registry's source table and graph sources, which is part of the key; a goal without the
+      -- registry's graph sources, which is part of the key; a goal without the
       -- hypothesis is not one the step tactics work on
-      let some D ← (try pure (some (← stepData "tamarin_panel" sig registry).D)
+      let some D ← (try pure (some (← stepData "tamarin_panel" registry).D)
           catch _ => pure none) | return none
       let key := mixHash (mixHash (hash ctx) (hash registry)) (hash D)
       if let some hit := (← panelCache.get)[key]? then
@@ -582,7 +582,7 @@ def visualizeCore (usingStx? : Option Syntax) : TacticM Unit := do
     -- the static rendering, for plain message views (CI logs, `#print`-style output)
     let (txt, svg) ←
       evalStringPair (← mkAppM ``Visualize.renderPanel #[registry,
-        (← stepData "visualize" sig registry using?).D, ctx])
+        (← stepData "visualize" registry using?).D, ctx])
     -- debugging hook: dump the SVG next to the infoview rendering (best-effort)
     if let some path ← IO.getEnv "TAMALEAN_VIZ_DUMP" then
       try IO.FS.writeFile path svg

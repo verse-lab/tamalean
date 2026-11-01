@@ -152,14 +152,14 @@ private meta def evalString (_e : Expr) : MetaM String := return ""
 
 open Lean Meta Elab Tactic in
 /-- `search_outcome fuel` reports, as an error, how the search with `fuel` ends at the current
-refutation leaf (`searchOutcome`), with the registry's source tables and graph sources, as the
-step tactics read them (`stepData`). -/
+refutation leaf (`searchOutcome`), with the registry's graph sources, its source tables among
+them, as the step tactics read them (`stepData`). -/
 elab "search_outcome " fuel:num : tactic => do
   let g ← getMainGoal
   g.withContext do
-    let (sig, registry, _, ctx) ← parseInteractiveGoal g
+    let (_, registry, _, ctx) ← parseInteractiveGoal g
     throwError (← evalString (← mkAppM ``searchOutcome
-      #[registry, (← stepData "search_outcome" sig registry).D, mkNatLit fuel.getNat, ctx]))
+      #[registry, (← stepData "search_outcome" registry).D, mkNatLit fuel.getNat, ctx]))
 
 end Tamalean.Test.Search.LeafMoves
 
