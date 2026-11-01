@@ -25,7 +25,7 @@ Tamarin's forbidden chain from a message variable, the cycle the walk of the sol
 failure `kdOfVariable` ends in (`VariableWalk.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 
@@ -517,7 +517,7 @@ theorem ltIdx_of_kdBeforeKuMoves_nil {registry : GRuleRegistry Sig} {D : Criteri
 forbidden chain, for a message variable): a node of the leaf concludes `KD u` at `#i`, and its
 expansion `rc` logs the `KU` of a pattern that resolves alike at a slot `#j` other than `#i`, and
 orders `#j` before `#i`, or with it (`OrderedBefore`). -/
-def KUBeforeKD (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : Sig.GTermPattern) : Prop :=
+@[expose] def KUBeforeKD (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : Sig.GTermPattern) : Prop :=
   let rc := readCtx ctx
   ∃ u i a j, ctx.hasConclusion (.KD u) i = true ∧
     (Resolved.of registry rc).res u = (Resolved.of registry rc).res t ∧

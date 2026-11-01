@@ -11,7 +11,7 @@ context's ordering refutes (`refutedIn`), and of the time-guard, order and adjac
 on it.  The code is in `TimeGuard.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

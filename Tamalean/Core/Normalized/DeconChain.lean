@@ -30,7 +30,7 @@ The lemmas on the destruction shape of a rule (`DeconstructionFirst.destruction?
 `Deconstruction.lean`) are here too.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

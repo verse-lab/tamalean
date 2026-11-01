@@ -34,7 +34,7 @@ used to sit in `RefutationChecker`, which is downstream of this file).
 The definitions it is about are in `LineageCheck.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

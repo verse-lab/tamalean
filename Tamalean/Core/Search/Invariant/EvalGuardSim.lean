@@ -17,7 +17,7 @@ and a rewriting into a pattern of the same positions (`esim_replaceFormula`) giv
 as `Sim` has them for the check's reading of a universal (`GuardSim.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 

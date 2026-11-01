@@ -10,7 +10,7 @@ The AC engine only ever *rearranges*: the subterms of `rebuild f c cs` or `spine
 destructor layer's `Composable.alien_subterm` obligation needs from an AC theory.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Spine
 

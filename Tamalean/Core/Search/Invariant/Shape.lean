@@ -28,7 +28,7 @@ scope's checks of a seed and of a registry (`Ctx.constructorOnlyB`, `Ctx.wellFor
 (`Constraint.constructorOnly_of_scope`, `Constraint.wellFormed_of_scope`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -37,7 +37,7 @@ variable {Sig : GProtocolSignature} {P : ShapeTest Sig}
 /-! ## Patterns -/
 
 /-- **Every pattern the substitution gives passes the test.** -/
-def SubstPasses (P : ShapeTest Sig) (θ : TermMetaId → Sig.GTermPattern) : Prop :=
+@[expose] def SubstPasses (P : ShapeTest Sig) (θ : TermMetaId → Sig.GTermPattern) : Prop :=
   ∀ m, (θ m).passes P = true
 
 /-- **Substitution keeps the test** where the values it puts in pass: an application keeps its
@@ -214,7 +214,7 @@ theorem NNFFormula.passes_subst :
 /-! ## Bindings and matching -/
 
 /-- **Every pattern the bindings bind passes the test.** -/
-def Bindings.Passes (P : ShapeTest Sig) (σ : Bindings Sig) : Prop := ∀ b ∈ σ, b.2.passes P = true
+@[expose] def Bindings.Passes (P : ShapeTest Sig) (σ : Bindings Sig) : Prop := ∀ b ∈ σ, b.2.passes P = true
 
 theorem Bindings.Passes.lookup {σ : Bindings Sig} (h : σ.Passes P) {m : TermMetaId}
     {v : Sig.GTermPattern} (hv : σ.lookup m = some v) : v.passes P = true := by
@@ -551,7 +551,7 @@ variable {Sig : GProtocolSignature} {P : ShapeTest Sig}
 /-! ## The definitions of a context -/
 
 /-- **Every definition defines its metavariable as a pattern that passes the test.** -/
-def DefsPasses (P : ShapeTest Sig) (defs : List (TermMetaId × Sig.GTermPattern)) : Prop :=
+@[expose] def DefsPasses (P : ShapeTest Sig) (defs : List (TermMetaId × Sig.GTermPattern)) : Prop :=
   ∀ d ∈ defs, d.2.passes P = true
 
 theorem alignArgwise_passes (argwise : Sig.FunSym → Bool) :
@@ -1074,7 +1074,7 @@ theorem mem_nodePairs_nodes {ctx : Ctx Sig} {s t : TimeMetaId} {p : Node Sig × 
 /-- **Every constraint passes the test**, a goodness that does not read the context.  It
 constrains every category of a constraint with a pattern: all but time atoms, edges and
 chains. -/
-def shapeInv (P : ShapeTest Sig) : LocalInv Sig where
+@[expose] def shapeInv (P : ShapeTest Sig) : LocalInv Sig where
   Good _ c := c.passes P = true
   mono h _ := h
   cats k := !(k == .time || k == .edge || k == .chain)
@@ -1089,12 +1089,12 @@ def shapeInv (P : ShapeTest Sig) : LocalInv Sig where
     | _ => cases h
 
 /-- **Every rule of the registry passes the test.** -/
-def RulesPass (P : ShapeTest Sig) (registry : GRuleRegistry Sig) : Prop :=
+@[expose] def RulesPass (P : ShapeTest Sig) (registry : GRuleRegistry Sig) : Prop :=
   ∀ lr ∈ registry.rules, lr.rule.passes P = true
 
 /-- **The data a reduction supplies pass the test where they pass the tests of the scope**, as
 `Reached` asks of every step.  So at the scope's tests. -/
-def DataPass (P : ShapeTest Sig) : Prop :=
+@[expose] def DataPass (P : ShapeTest Sig) : Prop :=
   ∀ r : Reduction Sig, r.dataPasses ShapeTest.scope = true → r.dataPasses P = true
 
 theorem DataPass.scope : DataPass (ShapeTest.scope : ShapeTest Sig) := fun _ h => h

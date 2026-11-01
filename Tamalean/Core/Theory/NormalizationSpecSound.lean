@@ -10,7 +10,7 @@ That a normalizer meeting the specification decides equality modulo `E` (Theorem
 about `norm`.  The code they are about is in `NormalizationSpec.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Normalization
 

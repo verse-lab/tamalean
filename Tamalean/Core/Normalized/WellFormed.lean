@@ -31,7 +31,7 @@ proof): a message the attacker deconstructed without a fresh name in it is rebui
 names by the construction rules, which build applications at their declared arities only.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

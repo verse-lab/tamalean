@@ -35,7 +35,7 @@ under the construction's valuation (`Constraint.holdsB`).
   on a trace that replays every class has the step it asks for (`rules_of_replayFromD`).
 -/
 
-@[expose] public section
+public section
 namespace Tamalean.Core.Refutation.SolvedForm
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

@@ -316,7 +316,7 @@ the data as the terms the kernel checks and the resources the search and the ker
   can stop at a leaf with a term that is no normal form (`LIMITATIONS.md` §6.1).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 
@@ -648,7 +648,7 @@ every application at its arity (`LeafPlan.dataPasses`, each test on its own), so
 entry also contains a node at the slot of the goal (`SourceEntry.recordsGoalStepB`), as each case
 of a precomputed source of Tamarin does.  So a case of the table at an action goal adds the step
 that the goal lacks (`accept_solveAction_table`).  The test is decided once per entry. -/
-def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.inScopeB (e : SourceEntry Sig) : Bool :=
+@[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.inScopeB (e : SourceEntry Sig) : Bool :=
   e.seeds.isEmpty && e.goal.formulasAndSortsB && e.goal.constructorOnlyB &&
     e.goal.guardedUniversalsB && e.plan.dataPasses .noDestructor && e.recordsGoalStepB &&
     e.goal.unprimedNamesB && e.plan.dataPasses (.concrete GTerm.unprimed) && e.goal.wellFormedB &&
@@ -795,7 +795,7 @@ goal's existentials and universals decided as the witness evaluator reads them, 
 of the goal occurring in its body.  What `source_table` asks the kernel of every entry before it
 emits the entry in a table (decision A): an entry that fails is left out, and the search solves
 its goal by the rules. -/
-def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.scopeB (T : GTheory Sig)
+@[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.scopeB (T : GTheory Sig)
     (e : SourceEntry Sig) : Bool :=
   e.inScopeB && e.goal.guardedExistentialsB T && e.goal.decidedUniversalsB T &&
     e.goal.bindersOccurB
@@ -5246,7 +5246,7 @@ statements from a seed hold of the lemma, the gap between the seed and the lemma
 among them, that no public name of the seed has a prime (`Ctx.unprimedNamesB`), so that the
 names the construction gives open public variables are none of the lemma's, and that every
 application of it is at its symbol's arity (`Ctx.wellFormedB`). -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig) (ctx : Ctx Sig) :
+@[expose] def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig) (ctx : Ctx Sig) :
     Bool :=
   ctx.formulasOnlyB && ctx.constructorOnlyB && ctx.guardedUniversalsB &&
     ctx.guardedExistentialsB T && ctx.decidedUniversalsB T && ctx.bindersOccurB &&

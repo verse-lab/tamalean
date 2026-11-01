@@ -11,7 +11,7 @@ The chase bridge: introducing fresh metas for unmatched parameters is sound.  Th
 about is in `Unify.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

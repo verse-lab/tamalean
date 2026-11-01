@@ -45,7 +45,7 @@ context it reaches: `Reached` is the wrong induction.  Nor does it hold on a pat
 a source table, whose leaves are any checked plan's.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 
@@ -57,7 +57,7 @@ variable {Sig : GProtocolSignature}
 /-! ## The classes of the slots grow with the context -/
 
 /-- The step of the fold that computes the classes of a context's slots (`slotClasses`). -/
-def classStep (cls : List (Nat × Nat)) (c : Constraint Sig) : List (Nat × Nat) :=
+@[expose] def classStep (cls : List (Nat × Nat)) (c : Constraint Sig) : List (Nat × Nat) :=
   match c with
   | .formula (.atom true (.tEq s t)) => mergeClass cls s.val t.val
   | _ => cls
@@ -602,18 +602,18 @@ theorem Guards.of_posTimeGuards (T : GTheory Sig) : ∀ (φ : NNFFormula Sig) (i
 /-! ## Covered slots -/
 
 /-- **The slot is anchored**: its class has a node or an observed action. -/
-def Anchored (ctx : Ctx Sig) (s : TimeMetaId) : Prop :=
+@[expose] def Anchored (ctx : Ctx Sig) (s : TimeMetaId) : Prop :=
   (∃ t N, Constraint.node t N ∈ ctx ∧ sameSlot ctx t s = true) ∨
     ∃ B t, Constraint.observed B t ∈ ctx ∧ sameSlot ctx t s = true
 
 /-- **The slot is covered at rank `n`**: anchored, or guarded by a formula of the context with
 equalities to slots covered at a lower rank. -/
-def CoveredN (ctx : Ctx Sig) : Nat → TimeMetaId → Prop
+@[expose] def CoveredN (ctx : Ctx Sig) : Nat → TimeMetaId → Prop
   | 0, s => Anchored ctx s
   | n + 1, s => CoveredN ctx n s ∨ ∃ ψ, Constraint.formula ψ ∈ ctx ∧ Guards (CoveredN ctx n) ψ s
 
 /-- **The slot is covered**: at some rank (`CoveredN`). -/
-def Covered (ctx : Ctx Sig) (s : TimeMetaId) : Prop := ∃ n, CoveredN ctx n s
+@[expose] def Covered (ctx : Ctx Sig) (s : TimeMetaId) : Prop := ∃ n, CoveredN ctx n s
 
 theorem CoveredN.succ {ctx : Ctx Sig} {n : Nat} {s : TimeMetaId} (h : CoveredN ctx n s) :
     CoveredN ctx (n + 1) s := .inl h
@@ -958,14 +958,14 @@ end Opened
 /-! ## The invariant -/
 
 /-- The formula has an action, positive or negated. -/
-def _root_.Tamalean.Core.NNFFormula.hasAction : NNFFormula Sig → Bool
+@[expose] def _root_.Tamalean.Core.NNFFormula.hasAction : NNFFormula Sig → Bool
   | .atom _ (.action _ _) => true
   | .and l r | .or l r => l.hasAction || r.hasAction
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.hasAction
   | _ => false
 
 /-- **Every free slot of a formula with an action is covered** (`Covered`). -/
-def SlotsCovered (ctx : Ctx Sig) : Prop :=
+@[expose] def SlotsCovered (ctx : Ctx Sig) : Prop :=
   ∀ φ, Constraint.formula φ ∈ ctx → φ.hasAction = true → ∀ s ∈ φ.freeTimeMetas, Covered ctx s
 
 /-- **At a leaf with the invariant that has opened all its formulas, the slot of a negated action
@@ -986,13 +986,13 @@ theorem SlotsCovered.anchored {ctx : Ctx Sig} {slots : List TimeMetaId} (hc : Sl
 
 /-- The formula needs nothing of the invariant, or anchors what it needs: an observed action, or a
 formula without an action. -/
-def _root_.Tamalean.Core.NNFFormula.plainF : NNFFormula Sig → Bool
+@[expose] def _root_.Tamalean.Core.NNFFormula.plainF : NNFFormula Sig → Bool
   | .atom true (.action _ _) => true
   | φ => !φ.hasAction
 
 /-- **The constraint needs nothing of the invariant, or anchors what it needs**: no formula, a
 formula without an action, or an observed action, whose slot it anchors. -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.plain : Constraint Sig → Bool
+@[expose] def _root_.Tamalean.Core.Refutation.Checker.Constraint.plain : Constraint Sig → Bool
   | .formula φ => φ.plainF
   | _ => true
 

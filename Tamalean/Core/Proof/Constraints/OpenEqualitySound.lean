@@ -10,7 +10,7 @@ The soundness of the closer for an equality between open terms modulo the theory
 The code they are about is in `OpenEquality.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

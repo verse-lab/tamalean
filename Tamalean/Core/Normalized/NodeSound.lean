@@ -28,7 +28,7 @@ one instance.  The code it is about is in `Node.lean` and `ConstraintLanguage.le
 * **The expansion** (`Ctx.expand_holds`): a realized context realizes its expansion.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

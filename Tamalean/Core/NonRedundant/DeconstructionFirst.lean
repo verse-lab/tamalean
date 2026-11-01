@@ -714,7 +714,7 @@ theorem _root_.Tamalean.Core.GSteps.rewrite_withPrefix {registry : GRuleRegistry
 
 /-- **The states of the first pass's run** against the original's after the steps `pre`: at
 least the linear facts, and every persistent fact but the `KD`s the pass drops. -/
-def DropRel (pre : GDetailedTrace Sig) (s t : GState Sig) : Prop :=
+@[no_expose] def DropRel (pre : GDetailedTrace Sig) (s t : GState Sig) : Prop :=
   s.linear ≤ t.linear ∧
     ∀ f ∈ s.persistent, f ∈ t.persistent ∨ ∃ u, f = GFact.KD u ∧ kdDropped pre u = true
 

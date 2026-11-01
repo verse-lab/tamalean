@@ -17,7 +17,7 @@ every piece and both rewrites keep is then kept by every reduction the checker a
 The decompositions unfold each checker once; no invariant unfolds one.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 

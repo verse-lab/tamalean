@@ -29,7 +29,7 @@ the earlier ones passed.
   action in the class; `openContra` compares the two, at two slots of one class (`sameSlot`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

@@ -15,7 +15,7 @@ of a node has an entry among the leaf's edges, and the replay's hypothesis on th
 (`SolvedLaid.kdSupplied`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

@@ -109,7 +109,7 @@ section Terms
 variable {TSig : GTermSignature}
 
 /-- `E`-equality of terms, as a setoid. -/
-def termSetoid (E : Equations TSig) : Setoid (GTerm TSig) where
+@[no_expose] def termSetoid (E : Equations TSig) : Setoid (GTerm TSig) where
   r := EquationalEq E
   iseqv := ⟨EquationalEq.refl, EquationalEq.symm, EquationalEq.trans⟩
 
@@ -445,7 +445,7 @@ theorem QDetailedTrace.freshUniqueE_iff {E : Equations Sig.toGTermSignature}
     exact h t t i j (.refl t) hi hj
 
 /-- Properties over all traces modulo `E`, relative to validity. -/
-def forallTracesE (rules : List (GLawfulProtocolRule Sig)) (E : Equations Sig.toGTermSignature)
+@[no_expose] def forallTracesE (rules : List (GLawfulProtocolRule Sig)) (E : Equations Sig.toGTermSignature)
     (P : QDetailedTrace Sig → Prop) : Prop :=
   ∀ dt, QDetailedTraces rules E dt → dt.FreshUniqueE E → P dt
 

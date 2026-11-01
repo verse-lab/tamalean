@@ -19,7 +19,7 @@ Structural recursion only: the kernel evaluates `cancelPairs` under `decide`.
 The definitions it is about are in `BagCount.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Sorted
 

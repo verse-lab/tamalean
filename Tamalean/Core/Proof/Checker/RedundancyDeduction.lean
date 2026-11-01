@@ -1072,7 +1072,7 @@ structure PatternTests (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) 
       registry.theory.normTerm (.func g args) ≠ registry.theory.normTerm (p.eval tv)
 
 /-- The tests that accept nothing. -/
-def PatternTests.none (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) :
+@[no_expose] def PatternTests.none (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) :
     PatternTests registry D where
   never _ _ := false
   unadmitted _ _ _ _ := false

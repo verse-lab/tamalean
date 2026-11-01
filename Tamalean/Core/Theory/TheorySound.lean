@@ -15,7 +15,7 @@ normalizer (`GTheory.ofACSpec`, `ofNormalizer`), with the payoff of normalizing 
 code they are about is in `Theory.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -87,7 +87,7 @@ gated `acClash`.  Pure AC has no unit law, so the strong
 `normFunc_not_fresh` holds.  `constructorStructural` stays at its `false` default: the
 carrier-wide free-algebra checks must stay closed for a non-trivial theory, and `argwise`
 admits exactly the symbols outside the declared AC ones. -/
-def ofACSpec (A : AC.ACSpec Sig.toGTermSignature) : GTheory Sig where
+@[expose] def ofACSpec (A : AC.ACSpec Sig.toGTermSignature) : GTheory Sig where
   normTerm := AC.acNorm A
   normFact := GFact.mapTerms (AC.acNorm A)
   normAction := GAction.mapTerms (AC.acNorm A)
@@ -116,7 +116,7 @@ projection matching stays disabled unless a separately verified theory-aware
 matcher is installed.  The open-comparison law, the fixed atoms and the subterm law are not
 consequences of normalization alone, so they are asked for (`IsNormalizingFor.freshSubstStable`
 gives the first for a faithful normalizer of fresh-free equations). -/
-def ofNormalizer (nrm : Sig.GTerm → Sig.GTerm)
+@[expose] def ofNormalizer (nrm : Sig.GTerm → Sig.GTerm)
     (idempotent : ∀ t, nrm (nrm t) = nrm t)
     (func_not_fresh : ∀ f args, ¬(nrm (.func f args)).IsFresh)
     (func_congr : ∀ f as bs, as.map nrm = bs.map nrm →
@@ -144,7 +144,7 @@ def ofNormalizer (nrm : Sig.GTerm → Sig.GTerm)
 /-- Like `ofNormalizer`, but only under the **weak** freshness law `NormFreshOccurs`
 (unit laws, destructor equations).  The theory is not `freshSafe`, so the closer
 disjuncts that rest on the strong law stay disabled. -/
-def ofNormalizerWeak (nrm : Sig.GTerm → Sig.GTerm)
+@[expose] def ofNormalizerWeak (nrm : Sig.GTerm → Sig.GTerm)
     (idempotent : ∀ t, nrm (nrm t) = nrm t)
     (fresh_occurs : NormFreshOccurs nrm)
     (func_congr : ∀ f as bs, as.map nrm = bs.map nrm →
@@ -178,7 +178,7 @@ theorem freshSafe_of_flag (T : GTheory Sig) (h : T.freshSafe = true) : T.FreshSa
 /-- Equality modulo a theory is represented operationally by equality of normal
 forms.  For concrete theories this definition is connected to their equation closure
 where a model's `ModuloTheory` is built (`ModuloTheory.ofCarrier`). -/
-def TermEq (T : GTheory Sig) (s t : Sig.GTerm) : Prop :=
+@[expose] def TermEq (T : GTheory Sig) (s t : Sig.GTerm) : Prop :=
   T.normTerm s = T.normTerm t
 
 instance (T : GTheory Sig) (s t : Sig.GTerm) : Decidable (T.TermEq s t) :=
@@ -189,10 +189,10 @@ def TermNormalized (T : GTheory Sig) (t : Sig.GTerm) : Prop :=
   T.normTerm t = t
 
 /-- Facts and actions use the analogous fixed-point invariant. -/
-def FactNormalized (T : GTheory Sig) (f : GFact Sig) : Prop :=
+@[expose] def FactNormalized (T : GTheory Sig) (f : GFact Sig) : Prop :=
   T.normFact f = f
 
-def ActionNormalized (T : GTheory Sig) (a : GAction Sig) : Prop :=
+@[expose] def ActionNormalized (T : GTheory Sig) (a : GAction Sig) : Prop :=
   T.normAction a = a
 
 theorem normTerm_normalized (T : GTheory Sig) (t : Sig.GTerm) :

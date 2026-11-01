@@ -28,7 +28,7 @@ made `f(b₁, …, bₙ)` known was
 The route's steps have no linear facts and log nothing.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

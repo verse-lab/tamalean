@@ -29,7 +29,7 @@ takes its new metavariables from the supply, above `?9`, and not from the case's
 The code they are about is in `SolveFor.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

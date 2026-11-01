@@ -11,7 +11,7 @@ Chain uniqueness, and the collision of two actions that consume the top of a cha
 The code they are about is in `LinearCollision.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

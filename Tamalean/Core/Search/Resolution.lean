@@ -20,7 +20,7 @@ under the resolved pattern.  And substituting definitions keeps a constant and t
 application (`resolveN_fresh`, `resolveN_const`, `resolveN_func`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 
@@ -105,11 +105,11 @@ theorem resolveN_func (defs : List (TermMetaId × Sig.GTermPattern)) (f : Sig.Fu
 
 /-- **One definition leads to a metavariable**: `x` is defined, and its definition mentions
 `y`. -/
-def DefStep (defs : List (TermMetaId × Sig.GTermPattern)) (x y : TermMetaId) : Prop :=
+@[expose] def DefStep (defs : List (TermMetaId × Sig.GTermPattern)) (x y : TermMetaId) : Prop :=
   hasDef defs x = true ∧ y ∈ (defsSubst defs x).metas
 
 /-- **The definitions have no cycle**: no metavariable is reached from itself through them. -/
-def DefsAcyclic (defs : List (TermMetaId × Sig.GTermPattern)) : Prop :=
+@[expose] def DefsAcyclic (defs : List (TermMetaId × Sig.GTermPattern)) : Prop :=
   ∀ x, ¬ Relation.TransGen (DefStep defs) x x
 
 /-- An undefined metavariable is its own substitute. -/
@@ -177,7 +177,7 @@ theorem DefPath.length_le {defs : List (TermMetaId × Sig.GTermPattern)} (hac : 
 /-! ## Substituting the definitions again and again -/
 
 /-- The substitution `σ`, applied `k` times. -/
-def substIter (σ : TermMetaId → Sig.GTermPattern) : Nat → Sig.GTermPattern → Sig.GTermPattern
+@[expose] def substIter (σ : TermMetaId → Sig.GTermPattern) : Nat → Sig.GTermPattern → Sig.GTermPattern
   | 0, p => p
   | k + 1, p => substIter σ k (p.subst σ)
 

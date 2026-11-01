@@ -21,7 +21,7 @@ structural carrier, rewrites a pattern into one with the same metavariables
 makes up a universal.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 
@@ -32,15 +32,15 @@ variable {Sig : GProtocolSignature}
 /-! ## Contexts whose universals are decided -/
 
 /-- The constraint is no formula, or a formula whose universals the check decides. -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.guardOK : Constraint Sig → Bool
+@[expose] def _root_.Tamalean.Core.Refutation.Checker.Constraint.guardOK : Constraint Sig → Bool
   | .formula φ => universalsDecided false φ
   | _ => true
 
 /-- **Every universal of `X` is one the check decides.** -/
-def GuardedIn (X : Ctx Sig) : Prop := ∀ c ∈ X, c.guardOK = true
+@[expose] def GuardedIn (X : Ctx Sig) : Prop := ∀ c ∈ X, c.guardOK = true
 
 /-- **Every universal is one the check decides** (`Ctx.guardedUniversalsB`). -/
-def GuardedUniversals (ctx : Ctx Sig) : Prop := ctx.guardedUniversalsB = true
+@[expose] def GuardedUniversals (ctx : Ctx Sig) : Prop := ctx.guardedUniversalsB = true
 
 theorem guardedIn_iff {ctx : Ctx Sig} : GuardedIn ctx ↔ GuardedUniversals ctx := by
   simp only [GuardedIn, GuardedUniversals, Ctx.guardedUniversalsB, List.all_eq_true]
@@ -308,7 +308,7 @@ theorem metas_iff_of_openEq {T : GTheory Sig} (hT : T.constructorStructural = tr
 
 /-- **The invariant**: a formula is good where the check decides its universals.  It constrains
 formulas. -/
-def guardedInv : LocalInv Sig := .ofFormulas (universalsDecided false) fun _ _ => rfl
+@[expose] def guardedInv : LocalInv Sig := .ofFormulas (universalsDecided false) fun _ _ => rfl
 
 theorem holds_guardedInv {ctx : Ctx Sig} : (guardedInv (Sig := Sig)).Holds ctx ↔ GuardedIn ctx :=
   ⟨fun h c hc => by cases c <;> first | rfl | exact h _ hc _ rfl,

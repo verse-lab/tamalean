@@ -12,7 +12,7 @@ registry by one of the registry with the ground layer.  The code they are about 
 `GroundConservative.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

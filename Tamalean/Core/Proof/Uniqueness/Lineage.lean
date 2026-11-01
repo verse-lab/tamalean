@@ -19,7 +19,7 @@ registry check (the `checkLineage` coverage, with the fresh meta threaded along
 the chain) is the next step, sharing machinery with the action→premise bridge.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

@@ -25,7 +25,7 @@ holds at the use, some leaf, renamed, holds together with the using context.  Th
 about is in `Rename.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

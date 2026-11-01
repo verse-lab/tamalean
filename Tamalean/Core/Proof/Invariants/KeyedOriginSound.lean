@@ -18,7 +18,7 @@ which the graph source's certificate reads (`KeyedOriginGraphSound.lean`).  The 
 about is in `KeyedOrigin.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.KeyedOrigin
 

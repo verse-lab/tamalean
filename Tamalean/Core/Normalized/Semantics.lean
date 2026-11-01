@@ -535,14 +535,14 @@ def GRuleRegistry.existsTrace (registry : GRuleRegistry Sig)
 
 /-- The observable traces admitted by a registry, restricted to detailed
 traces satisfying the global freshness discipline. Empty labels are silent. -/
-def GRuleRegistry.Traces (registry : GRuleRegistry Sig) :
+@[no_expose] def GRuleRegistry.Traces (registry : GRuleRegistry Sig) :
     Set (GTrace Sig.toGActionSignature) :=
   {trace | ∃ dt, registry.DetailedTraces dt ∧ dt.FreshUnique ∧
       dt.toTrace.filterEmpty = trace}
 
 /-- The observable traces admitted by a registry without imposing the global
 freshness discipline. Empty labels are silent. -/
-def GRuleRegistry.Traces' (registry : GRuleRegistry Sig) :
+@[no_expose] def GRuleRegistry.Traces' (registry : GRuleRegistry Sig) :
     Set (GTrace Sig.toGActionSignature) :=
   {trace | ∃ dt, registry.DetailedTraces dt ∧
       dt.toTrace.filterEmpty = trace}

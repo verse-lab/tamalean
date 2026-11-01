@@ -27,7 +27,7 @@ So a formula the leaf has not opened, whose opening may not progress, has its op
 search's moves (`acceptedMoves_ne_nil_of_unopened_msg`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 

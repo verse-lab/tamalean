@@ -43,7 +43,7 @@ context, under the one valuation.
   the registry.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

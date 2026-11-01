@@ -20,7 +20,7 @@ invariant of the framework (`LocalInv`): every piece keeps it for free, since a 
 pieces contains its context, and only the two rewrites have an obligation, their soundness.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 

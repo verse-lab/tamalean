@@ -16,7 +16,7 @@ closed set of normal forms (`SymbolVariants.CoverIn`), from which the carrier's 
 (`CoverIn.cover`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

@@ -74,7 +74,7 @@ proof by `checkLeafPlan_sound` has what the tactics close its obligations with. 
 about is in `LeafPlanChecker.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

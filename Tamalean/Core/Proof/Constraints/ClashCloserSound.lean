@@ -10,7 +10,7 @@ The soundness of the closer for a contradictory equation modulo the theory, with
 code they are about is in `ClashCloser.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

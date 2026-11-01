@@ -16,7 +16,7 @@ equal differ there is no case, and otherwise the one case adds the equality of t
 slots, which the leaf lacks, since they are of two classes.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 

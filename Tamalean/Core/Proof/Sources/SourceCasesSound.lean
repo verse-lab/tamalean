@@ -49,7 +49,7 @@ sources (`SourceEntry.graphSources`), certified by their certificates
 (`graphActionCases?_graphSources`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

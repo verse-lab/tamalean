@@ -41,7 +41,7 @@ metavariables it had or those of `t`, which are the defining equation's.
 The code they are about is in `Substitute.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

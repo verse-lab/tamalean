@@ -21,7 +21,7 @@ orderings, which the leaf test closes: the walk back from a step that carries th
 `KU` (`VariableWalk.cyclicOrder_of_kdOfVariable`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 

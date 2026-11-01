@@ -11,7 +11,7 @@ specification `A`: so every builtin the AC engine provides (the empty theory, mu
 combines with a model's destructor equations.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.AC
 

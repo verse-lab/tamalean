@@ -16,7 +16,7 @@ So a context realized on a trace realizes that case (`nodeEq_sound`).  The code 
 `NodeEq.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

@@ -58,7 +58,7 @@ model's criteria (`RedundancyCheckerSound.lean`), and over every trace with the 
 keeps every trace.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

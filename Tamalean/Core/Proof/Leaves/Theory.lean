@@ -29,7 +29,7 @@ Each of the theory's lemmas takes the fact as a hypothesis and starts its patter
 fires only on a leaf whose prelude states it.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Leaf
 

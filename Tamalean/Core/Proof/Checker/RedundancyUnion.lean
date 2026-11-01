@@ -65,7 +65,7 @@ Tamarin's solver, which never applies `c_union`, sees none (`LIMITATIONS.md`, §
 The criterion is decidable on a concrete trace (`elementsFirst_iff_take`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -155,7 +155,7 @@ theorem elementsFirst_iff {u : Sig.FunSym} {l : GDetailedTrace Sig} :
     fun h j hj t hlab e he => h j hj e ⟨t, hlab, he⟩⟩
 
 /-- The elements a step that logs `a` needs: those of the union, for the `KU` of a union. -/
-def actionElements (u : Sig.FunSym) : GAction Sig → List Sig.GTerm
+@[expose] def actionElements (u : Sig.FunSym) : GAction Sig → List Sig.GTerm
   | .KU t => unionElements u t
   | _ => []
 
@@ -211,7 +211,7 @@ variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry)
 
 /-- The union deconstruction that takes the `i`-th of the two parts `parts` of a union out of it,
 as a step. -/
-def unionPartStep (parts : List Sig.GTerm) (i : Nat) : GStep Sig :=
+@[expose] def unionPartStep (parts : List Sig.GTerm) (i : Nat) : GStep Sig :=
   AttackerRules.kdUnionStep registry u hu har (parts.getD i (.const ""))
     (parts.getD (1 - i) (.const ""))
 
@@ -220,7 +220,7 @@ mutual
 and coerces no transparent application: a transparent application is projected, its components
 are derived, and it is rebuilt (as `deriveKU` does); the two parts of a union are taken out and
 derived, and then the union is coerced; any other term is coerced.  The last step logs `KU t`. -/
-def unionDeriveKU : Sig.GTerm → GDetailedTrace Sig
+@[expose] def unionDeriveKU : Sig.GTerm → GDetailedTrace Sig
   | .func f args =>
       match headFor registry heads f args.length with
       | some h => unionDeriveArgs h args 0 args ++ [constructStep registry h args]
@@ -231,7 +231,7 @@ def unionDeriveKU : Sig.GTerm → GDetailedTrace Sig
 
 /-- For the components `as` of `f(whole)`, the first of them the `i`-th: project it, and derive
 its `KU`. -/
-def unionDeriveArgs (h : TransparentHead registry) (whole : List Sig.GTerm) :
+@[expose] def unionDeriveArgs (h : TransparentHead registry) (whole : List Sig.GTerm) :
     Nat → List Sig.GTerm → GDetailedTrace Sig
   | _, [] => []
   | i, a :: as =>
@@ -239,7 +239,7 @@ def unionDeriveArgs (h : TransparentHead registry) (whole : List Sig.GTerm) :
 
 /-- For the parts `as` of the union `u(whole)`, the first of them the `i`-th: take it out, and
 derive its `KU`. -/
-def unionDeriveParts (whole : List Sig.GTerm) : Nat → List Sig.GTerm → GDetailedTrace Sig
+@[expose] def unionDeriveParts (whole : List Sig.GTerm) : Nat → List Sig.GTerm → GDetailedTrace Sig
   | _, [] => []
   | i, a :: as =>
       unionPartStep registry u hu har whole i ::
@@ -761,22 +761,22 @@ variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry)
   (hu : Sig.isDestructor u = false) (har : Sig.funArity u = 2)
 
 /-- The step is a `coerce` of a union. -/
-def unionCoerce (st : GStep Sig) : Bool :=
+@[expose] def unionCoerce (st : GStep Sig) : Bool :=
   decide (st.lawfulRule = AttackerRules.coerce Sig) && isUnion u (coerceTerm st)
 
 /-- What the insertion pass puts in the place of a step: the derivation of a coerced union that
 makes its elements known first, and any other step itself. -/
-def unionBlock (st : GStep Sig) : GDetailedTrace Sig :=
+@[expose] def unionBlock (st : GStep Sig) : GDetailedTrace Sig :=
   if unionCoerce u st then unionDeriveKU registry heads u hu har (coerceTerm st) else [st]
 
 /-- **The insertion pass**: every `coerce` of a union is replaced by the derivation that makes the
 union's elements known first and then coerces it (`unionDeriveKU`). -/
-def unionInsert (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+@[expose] def unionInsert (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
   dt.rewrite fun _ st => unionBlock registry heads u hu har st
 
 /-- **The elimination of the union criterion**: the insertion pass, then the merges of `KU` facts
 and of `KD` facts again, which drop what the pass derives a second time. -/
-def unionEliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+@[expose] def unionEliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
   mergeEliminate GFact.isKD (mergeEliminate GFact.isKU (unionInsert registry heads u hu har dt))
 
 end Insert
@@ -1180,7 +1180,7 @@ condition on the `KU` of a union (`insertAction`), with its redundancy eliminati
 elimination keeps pairing (a derivation coerces no transparent application) and re-establishes
 the merges, which it runs last.  It has no forbidden pattern.  (The evidence for eager splitting
 is the checker's, `Builtin.unionEvidence`.) -/
-def unionElementsStep : RedundancyStep registry (Builtin.criteria registry heads).NonRedundant where
+@[expose] def unionElementsStep : RedundancyStep registry (Builtin.criteria registry heads).NonRedundant where
   criterion := ElementsFirst u
   eliminate := unionEliminate registry heads u req.isConstructor req.binary
   valid _ hv _ :=
@@ -1218,7 +1218,7 @@ applies under every builtin): fresh names' elimination, then the merges again, w
 constructions it puts in derive a second time, with the forbidden pattern `kdFresh`.  Fresh names'
 elimination keeps pairing (it puts in no `coerce`) and the elements of a union known before it
 (`elementsFirst_freshEliminate`), and the merges keep both and fresh names. -/
-def unionFreshStep (hr : FreshNames.Requirements registry) :
+@[expose] def unionFreshStep (hr : FreshNames.Requirements registry) :
     RedundancyStep registry
       ((Builtin.criteria registry heads).extend (unionElementsStep registry heads u req)).NonRedundant
     where
@@ -1250,7 +1250,7 @@ heads `heads`, the merges of `KU` facts and of `KD` facts (`Builtin.criteria reg
 then union elements for the union symbol `u`, then fresh names when the registry passes their
 requirements (`fresh`), whose check reads the union element by element
 (`FreshNames.Requirements.union`).  The frontend declares them for a model over multiset union. -/
-def Builtin.unionCriteria (fresh : Option (FreshNames.Requirements registry) := none) :
+@[expose] def Builtin.unionCriteria (fresh : Option (FreshNames.Requirements registry) := none) :
     RedundancyCriteria registry :=
   match fresh with
   | none => (Builtin.criteria registry heads).extend (unionElementsStep registry heads u req)
@@ -1284,7 +1284,7 @@ variable (registry heads u req)
 splitting of every transparent head and of the union into its elements
 (`Reduction.kuImplicit`), and the merges (`Reduction.kuUnique`, `Reduction.kdUnique`), and whether
 the criteria include fresh names.  Its certificate is `Builtin.unionEvidence_sound`. -/
-@[instance_reducible]
+@[expose, instance_reducible]
 def Builtin.unionEvidence (_hm : MergeFacts registry)
     (fresh : Option (FreshNames.Requirements registry) := none) :
     Refutation.Checker.ReductionEvidence (Builtin.unionCriteria registry heads u req fresh) where

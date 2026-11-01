@@ -15,7 +15,7 @@ the node at its step says so: the node's conclusion pattern there is linear, and
 the head of a fact.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

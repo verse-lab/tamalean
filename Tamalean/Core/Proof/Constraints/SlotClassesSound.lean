@@ -13,7 +13,7 @@ slots of one class are one time point (`sameSlot_sound`); and the soundness of t
 slot-equality closers built on them.  The code is in `SlotClasses.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

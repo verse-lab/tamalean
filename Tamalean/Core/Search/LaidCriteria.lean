@@ -49,7 +49,7 @@ Then, criterion by criterion:
   (`SolvedLaid.kdAfterKu`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Witness
 

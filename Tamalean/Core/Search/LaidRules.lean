@@ -22,7 +22,7 @@ and the model's intruder (`SolvedPre.rules_of`):
   class's `KU` by the steps that conclude it, and none does (`SolvedPre.not_concluded`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

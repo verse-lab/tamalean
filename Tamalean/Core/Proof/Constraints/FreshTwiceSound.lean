@@ -15,7 +15,7 @@ often as they take it (`node_freshTaken_count_le`), and a step consumes a fresh 
 once (`fresh_consumed_once`).  The code it is about is in `FreshTwice.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

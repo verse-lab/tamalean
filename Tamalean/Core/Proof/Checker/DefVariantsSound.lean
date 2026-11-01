@@ -25,7 +25,7 @@ So the valuation that extends the context's to the case of `variants` extends it
 either.  The code they are about is in `DefVariants.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

@@ -25,7 +25,7 @@ analysis (`ExposureCover`) follows the attacker's union deconstruction from its 
 its premise.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.AC
 

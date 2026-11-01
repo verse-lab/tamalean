@@ -8,7 +8,7 @@ public import Tamalean.Engine.Theory.Clash
 The soundness of `clash` on action and fact patterns.  The code they are about is in `Clash.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

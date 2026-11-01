@@ -10,7 +10,7 @@ That equality modulo `E` is closed under replacing fresh atoms, and the law that
 comparable.  The code they are about is in `FreshSubst.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

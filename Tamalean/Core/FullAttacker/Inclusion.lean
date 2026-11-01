@@ -28,7 +28,7 @@ and the same over normalized traces (`TraceFormula.…`).  The converse directio
 of formulas only, and are not proved here.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

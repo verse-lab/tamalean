@@ -36,7 +36,7 @@ Where the step at the goal's slot logs `KU(sym(m, k))`:
 The code is in `KeyedOrigin.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.KeyedOrigin
 

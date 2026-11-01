@@ -10,7 +10,7 @@ That the enumeration of the ways to identify nonces is sound and complete.  The 
 is in `AtomPartition.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

@@ -39,7 +39,7 @@ model with `builtins: signing` do (`Tamalean/Test/FullAttacker/Bridge.lean`).  A
 builtin meets it once the builtin's law for the swap is proved.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

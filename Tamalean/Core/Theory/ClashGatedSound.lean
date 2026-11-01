@@ -11,7 +11,7 @@ The soundness of `clash` gated by what a normalizer preserves.  The code they ar
 `ClashGated.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

@@ -12,7 +12,7 @@ rewriting of a pattern into one with the same metavariables (`sim_replaceFormula
 `Sim.universalsDecided_eq`, these keep the universals of a formula ones the check decides.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 

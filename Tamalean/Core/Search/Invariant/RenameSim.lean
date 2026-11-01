@@ -15,7 +15,7 @@ renamed apart keeps them decided (`universalsDecided_substApart`).  The witness 
 guards compare variables the same way (`decidesB_mapVars`, `decidesB_substApart`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 

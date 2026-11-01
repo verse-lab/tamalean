@@ -26,7 +26,7 @@ at the node's slot.
   valuation among them (`SolvedLaid.observed_of_node`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

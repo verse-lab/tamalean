@@ -32,7 +32,7 @@ The proof follows the seed's construction:
   a free time point of the conjunct it comes from (`mem_freeTimes_reflectFormula`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Seed
 

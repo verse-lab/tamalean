@@ -22,7 +22,7 @@ equations hold (`variantPruned_false`); nothing is claimed about the cases a sol
 reach.  The code they are about is in `Irreducible.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

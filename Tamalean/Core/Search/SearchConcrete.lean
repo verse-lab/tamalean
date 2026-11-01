@@ -23,7 +23,7 @@ Every other generator supplies no data of its own, as `AttackerMoves.lean` and
 `FormulaMoves.lean` show of destructors, tier by tier.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 

@@ -20,7 +20,7 @@ by its nodes: it has every constraint of the context (`Ctx.mem_sourceView_of_mem
 the context does (`Ctx.sourceView_holds`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

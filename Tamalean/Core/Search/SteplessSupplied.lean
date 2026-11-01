@@ -32,7 +32,7 @@ copy of a node's step.  This file proves what the replay reads of such a step
   the eager split logs before the class (`args_logged`) by steps that conclude them.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

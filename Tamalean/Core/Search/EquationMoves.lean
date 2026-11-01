@@ -50,7 +50,7 @@ sides the definitions leave alone (which the search's substitution of definition
 A context's expansion has its definitions (`ctxDefs_expand`, in `FormulaMoves.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 

@@ -27,7 +27,7 @@ the free-algebra arguments used to be needed.
 The definitions it is about are in `DestructorConservative.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

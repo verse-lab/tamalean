@@ -13,7 +13,7 @@ What the guard says of the context it finds a slot in.  The code it is about is 
 `AtomicSources.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.AtomicSources
 

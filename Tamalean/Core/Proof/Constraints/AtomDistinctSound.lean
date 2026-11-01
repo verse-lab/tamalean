@@ -10,7 +10,7 @@ The soundness and exactness of the closer for an equation that distinct fresh na
 The code they are about is in `AtomDistinct.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

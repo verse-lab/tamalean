@@ -23,7 +23,7 @@ Neither needs a source of the model; both are protocol-independent facts about
 the fixed attacker rules.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

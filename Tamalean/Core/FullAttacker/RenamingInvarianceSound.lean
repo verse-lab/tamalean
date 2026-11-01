@@ -47,7 +47,7 @@ renaming (`NormalRenaming.id`) for the formulas that meet both conditions, and i
 since it needs neither of the two new ones.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -64,7 +64,7 @@ variable {TSig : GTermSignature}
 mutual
 
 /-- The concrete terms at the leaves of a pattern: its names. -/
-def concretes : GTermPattern TSig → List (GTerm TSig)
+@[expose] def concretes : GTermPattern TSig → List (GTerm TSig)
   | .metaVar _ => []
   | .fresh n => [.fresh n]
   | .const c => [.const c]
@@ -98,13 +98,13 @@ end
 end GTermPattern
 
 /-- The concrete terms of an action pattern's arguments. -/
-def GActionPattern.concretes : GActionPattern Sig → List Sig.GTerm
+@[expose] def GActionPattern.concretes : GActionPattern Sig → List Sig.GTerm
   | .Fresh t | .K t | .KU t => t.concretes
   | .ProtoAction _ args => args.flatMap GTermPattern.concretes
 
 /-- The concrete terms of a formula's term patterns: the terms a renaming has to fix for the
 formula to keep its value (`TraceFormula.evalT_congr_renaming`). -/
-def TraceFormula.concretes : TraceFormula Sig → List Sig.GTerm
+@[expose] def TraceFormula.concretes : TraceFormula Sig → List Sig.GTerm
   | .tt | .ff | .tLt _ _ | .tEq _ _ => []
   | .action A _ => A.concretes
   | .mEq a b => a.concretes ++ b.concretes
@@ -123,7 +123,7 @@ def quantifiesPub : NNFFormula Sig → Bool
   | .allT _ b | .exT _ b => b.quantifiesPub
 
 /-- The concrete terms of the formula's term patterns. -/
-def concretes : NNFFormula Sig → List Sig.GTerm
+@[expose] def concretes : NNFFormula Sig → List Sig.GTerm
   | .tt | .ff => []
   | .atom _ a => a.toTrace.concretes
   | .and a b | .or a b => a.concretes ++ b.concretes
@@ -310,7 +310,7 @@ theorem evalT_action {tv tv' : Sig.TermValuation} (A : GActionPattern Sig)
       · simp only [GActionPattern.concretes, List.mem_flatMap]; exact ⟨q, hq, ht⟩
 
 /-- **The identity**, a renaming of every carrier. -/
-def id (T : GTheory Sig) : NormalRenaming T where
+@[expose] def id (T : GTheory Sig) : NormalRenaming T where
   ren t := t
   ren_ren _ := rfl
   normal _ h := h
@@ -363,7 +363,7 @@ theorem normal_of_structural {T : GTheory Sig} (hs : T.ConstructorStructural)
 normalization fixes atoms and is argument-wise at every symbol that is not a destructor), from
 syntactic laws: an involution that fixes fresh names, commutes with every constructor, and maps
 every normal form that is no constructor application (an atom, or a stuck term) to a normal form. -/
-def ofStructural {T : GTheory Sig} (hs : T.ConstructorStructural) (ren : Sig.GTerm → Sig.GTerm)
+@[expose] def ofStructural {T : GTheory Sig} (hs : T.ConstructorStructural) (ren : Sig.GTerm → Sig.GTerm)
     (ren_ren : ∀ t, ren (ren t) = t) (fresh : ∀ n, ren (.fresh n) = .fresh n)
     (ctor : ∀ f, Sig.isDestructor f = false →
       ∀ args, ren (.func f args) = .func f (args.map ren))

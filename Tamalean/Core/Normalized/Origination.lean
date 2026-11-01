@@ -20,7 +20,7 @@ emitting rule (case analysis over the registry), collect its premises, trace
 each premise to its producing rule, and so on.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

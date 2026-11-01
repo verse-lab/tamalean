@@ -26,7 +26,7 @@ sees equals the next query under the property valuation.  This is precisely the
 binding extraction the hand proof did by bespoke `simp`; here it is generic.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

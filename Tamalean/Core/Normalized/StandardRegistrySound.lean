@@ -12,7 +12,7 @@ concludes a `KU` fact fired `coerce`, `pub`, `genFresh` or a construction rule `
 (`kuApply_lawful`): the protocol rules conclude no attacker fact.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.StandardRegistry
 

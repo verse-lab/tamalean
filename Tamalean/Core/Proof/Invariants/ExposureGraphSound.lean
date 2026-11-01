@@ -44,7 +44,7 @@ would conclude the goal's term, a name, off the theory's layer (`onLayer_of_cons
 The code is in `ExposureCover.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Exposure
 

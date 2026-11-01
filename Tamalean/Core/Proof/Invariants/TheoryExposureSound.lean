@@ -36,7 +36,7 @@ exposure table (`entryValid`) against it by `decide`, with no proof of its own.
 The definitions it is about are in `TheoryExposure.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Exposure
 

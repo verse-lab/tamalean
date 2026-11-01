@@ -10,7 +10,7 @@ That the order on ground terms is a total order: `cmp` is antisymmetric, transit
 equality.  The code they are about is in `TermOrder.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.TermOrder
 

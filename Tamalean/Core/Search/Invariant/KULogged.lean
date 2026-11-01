@@ -34,7 +34,7 @@ The invariant is one of the framework's (`kuLoggedInv`, in the category of nodes
   has, the case leaves out, and the using context has in its expansion (`SourceEntry.goalAt`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 
@@ -46,7 +46,7 @@ variable {Sig : GProtocolSignature}
 
 /-- **`#j` is ordered before `#s` in `C`**: by an ordering of `C`, or by an edge or a chain of `C`
 from `#j` to `#s`, which the expansion orders so (`Constraint.expandOne`). -/
-def OrderedIn (C : Ctx Sig) (j s : TimeMetaId) : Prop :=
+@[expose] def OrderedIn (C : Ctx Sig) (j s : TimeMetaId) : Prop :=
   Constraint.ltIdx j s ∈ C ∨ ∃ k l, Constraint.edge j k s l ∈ C ∨ Constraint.chain j k s l ∈ C
 
 theorem OrderedIn.mono {C D : Ctx Sig} {j s : TimeMetaId} (h : OrderedIn C j s)
@@ -95,14 +95,14 @@ theorem OrderedIn.mem_expand {C : Ctx Sig} {j s u : TimeMetaId} {n : Node Sig}
 /-- **The `KU` premises of the node `n` at `#s` are logged before it in `C`**: for each, `C`
 observes an action at a slot ordered before `#s` (`OrderedIn`) that every solution of `C`'s
 equations makes one with the premise's `KU` (`ActsUnified`). -/
-def KULoggedBefore (C : Ctx Sig) (s : TimeMetaId) (n : Node Sig) : Prop :=
+@[expose] def KULoggedBefore (C : Ctx Sig) (s : TimeMetaId) (n : Node Sig) : Prop :=
   ∀ l t, n.premise? l = some (.KU t) →
     ∃ B j, Constraint.observed B j ∈ C ∧ ActsUnified C (.KU t) B ∧ OrderedIn C j s
 
 /-- **Every `KU` premise of a node has a `KU` logging ordered before the node**, under every
 solution of the equations (`KULoggedBefore`).  A field of the invariant of reached contexts
 (`Invariant.kuPremisesLogged`). -/
-def KUPremisesLogged (ctx : Ctx Sig) : Prop :=
+@[expose] def KUPremisesLogged (ctx : Ctx Sig) : Prop :=
   ∀ s n, Constraint.node s n ∈ ctx → KULoggedBefore ctx s n
 
 theorem KULoggedBefore.mono {C D : Ctx Sig} {s : TimeMetaId} {n : Node Sig}
@@ -112,7 +112,7 @@ theorem KULoggedBefore.mono {C D : Ctx Sig} {s : TimeMetaId} {n : Node Sig}
 
 /-- **The invariant**: a node is good where its `KU` premises are logged before it.  It constrains
 nodes. -/
-def kuLoggedInv : LocalInv Sig := .ofNodes KULoggedBefore fun h hC => h.mono hC
+@[expose] def kuLoggedInv : LocalInv Sig := .ofNodes KULoggedBefore fun h hC => h.mono hC
 
 theorem holds_kuLoggedInv {ctx : Ctx Sig} :
     (kuLoggedInv (Sig := Sig)).Holds ctx ↔ KUPremisesLogged ctx :=

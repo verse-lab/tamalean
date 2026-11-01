@@ -12,7 +12,7 @@ The conditional freshness law, from the unconditional one and for rewrite carrie
 they are about is in `FreshSafeOnConstructors.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

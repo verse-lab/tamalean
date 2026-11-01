@@ -27,7 +27,7 @@ theory is argument-wise at a symbol.
   (`DestructorAlienHead.lean`), and a base theory with ground rules (`GroundLayer.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

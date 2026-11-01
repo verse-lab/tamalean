@@ -11,7 +11,7 @@ The evaluation lemmas the bridge from a consuming action to its premise rests on
 about is in `ConsumeBridge.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

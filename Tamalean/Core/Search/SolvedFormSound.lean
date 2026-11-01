@@ -58,7 +58,7 @@ every valuation of what the definitions leave open (`SolvedForm.edgesJoin_of_edg
 solved leaf's edges reads (`BuiltFromSolved.edge_facts`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Witness
 

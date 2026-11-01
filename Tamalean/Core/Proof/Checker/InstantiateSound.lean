@@ -15,7 +15,7 @@ The soundness of an instantiation step: the instance holds wherever the universa
 they are about is in `Instantiate.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

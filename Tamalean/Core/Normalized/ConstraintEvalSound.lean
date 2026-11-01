@@ -20,7 +20,7 @@ Each constraint is read off one part of the witness, and each part is the trace'
   (`getElem_traceOfD`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Witness
 

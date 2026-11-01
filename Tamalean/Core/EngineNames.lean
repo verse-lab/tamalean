@@ -87,7 +87,7 @@ built:
 So a typo in a literal fails the build, as an unknown constant in a double-backtick name does.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.EngineNames
 

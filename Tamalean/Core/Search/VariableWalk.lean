@@ -44,7 +44,7 @@ the earlier logging, a cycle; any other step that reads the `KD` of a variable l
 starts at a node that concludes `KD x`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search.VariableWalk
 

@@ -30,7 +30,7 @@ empty one.
 The definitions it is about are in `ModuloTheory.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

@@ -20,7 +20,7 @@ class without a node that observes a `KU` has the attacker's derivation of it, w
 * the dummies' names are above every name of the leaf's values, and two classes have two.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

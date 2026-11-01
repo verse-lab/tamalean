@@ -36,7 +36,7 @@ That a realization of a reached context realizes the seed relates two contexts, 
 (`Reached.holds_seed`, `Invariant/SeedRealized.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 
@@ -271,7 +271,7 @@ theorem rewrites (registry : GRuleRegistry Sig)
 
 /-- **The leaves of a source table keep the invariant**, and the entries' goals have no
 constraint but formulas and sort conditions, which a case leaves out.  The empty table is so. -/
-def OnTable (registry : GRuleRegistry Sig) (table : List (SourceEntry Sig)) : Prop :=
+@[expose] def OnTable (registry : GRuleRegistry Sig) (table : List (SourceEntry Sig)) : Prop :=
   ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ ∀ leaf ∈ e.cases, Invariant registry leaf
 
 /-- **A context of formulas and sort conditions that passes the scope's checks keeps the

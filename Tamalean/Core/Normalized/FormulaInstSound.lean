@@ -11,7 +11,7 @@ That renaming by an injective map, substitution and guarded instantiation preser
 on a trace, as the reuse of lemmas needs.  The code they are about is in `FormulaInst.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

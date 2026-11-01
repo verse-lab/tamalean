@@ -38,7 +38,7 @@ with its normalization (`NormalRenaming.func`), whether the check collapses to `
 so does a construction at a symbol of a builtin theory, whose normal form is rearranged.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

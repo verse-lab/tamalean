@@ -15,7 +15,7 @@ own soundness it lets the soundness proof split a premise's metas cleanly into
 "bound, use the bindings" and "fresh, use the trace value".
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

@@ -18,7 +18,7 @@ equations where they unfolded the conditions.
 It also proves that a leaf that passes the check has no open goal (`openGoals_eq_nil`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 
@@ -484,7 +484,7 @@ theorem kdOfVariableGoal_failure (v : View Sig) (F : GFactPattern Sig) (s : Time
 
 /-- The `KD` facts of variables the condition reads: in a state (a premise of a node), or as a
 conclusion of a node, whatever its rule. -/
-def kdVarFailureIn (v : View Sig) : Constraint Sig → Option (NormalFormFailure Sig)
+@[expose] def kdVarFailureIn (v : View Sig) : Constraint Sig → Option (NormalFormFailure Sig)
   | .node s n => (n.premises.findSome? (kdVarFailure v · s)).orElse fun _ =>
       n.conclusions.findSome? (kdVarFailure v · s)
   | _ => none
