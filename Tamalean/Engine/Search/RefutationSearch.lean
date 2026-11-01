@@ -1412,7 +1412,7 @@ its last tier (`backstopMoves`), which it consults only where no other tier offe
 def reuseChainBound : Nat := 2
 
 /-- Saturation steps a path takes without spending search fuel. -/
-def freeSaturation : Nat := 16
+@[no_expose] def freeSaturation : Nat := 16
 
 /-- **The saturation move**: the first new, useful instance of a guarded universal of the
 context.  Every guarded universal is a candidate, as

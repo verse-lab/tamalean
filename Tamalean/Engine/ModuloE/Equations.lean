@@ -13,7 +13,7 @@ of `E`.  `NormalizationSpec.lean` says what a normalizer must satisfy to decide 
 The proofs about these definitions are in `EquationsSound.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Normalization
 

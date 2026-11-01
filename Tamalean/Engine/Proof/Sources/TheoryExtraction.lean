@@ -34,7 +34,7 @@ output.  So these cases go in front of a covering graph source's own (`GraphSour
 which keeps its certificate: a proof still refutes the covering cases.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.TheoryExtraction
 
@@ -126,7 +126,7 @@ moves reach the name (`places`), the `coerce` at `#0`, the rule's node at `#1` (
 exploited from `#3`), the receipt at `#2` with the edge from the output, and the chain from the
 receipt to the `coerce`.  None where the context's source view pins `t` to no honest step, or the
 step's node has `t` at no `Fr` premise.  They do not cover (see the module's introduction). -/
-def ownOutputGraphCases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def ownOutputGraphCases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) (moves : List (TheoryMove Sig))
     (t : Sig.GTermPattern) (ctx : Ctx Sig) : List (Ctx Sig) :=
   match honestFreshSlotRule? t ctx.sourceView with
@@ -158,7 +158,7 @@ def ownOutputGraphCases (registry : GRuleRegistry Sig) [RegistryEvidence registr
 
 /-- `ownOutputGraphCases` at the use's term for `?0`: what `GraphSource.withCases` takes for a
 graph source of `KU(?0)` (`Exposure.graphSource`). -/
-def ownOutputGraphCasesKU (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def ownOutputGraphCasesKU (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) (moves : List (TheoryMove Sig))
     (u : EntryUse Sig) (ctx : Ctx Sig) : List (Ctx Sig) :=
   ownOutputGraphCases registry axioms moves (u.termOf ⟨0⟩) ctx

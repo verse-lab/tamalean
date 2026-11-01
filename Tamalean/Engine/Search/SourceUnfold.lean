@@ -82,7 +82,7 @@ leave them out.  A model's table is computed without seeds (`unfoldTable`).
 terms.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 
@@ -94,19 +94,19 @@ variable {Sig : GProtocolSignature}
 /-! ## The bare goal -/
 
 /-- The slot of an entry's goal. -/
-def entrySlot : TimeMetaId := ⟨0⟩
+@[expose] def entrySlot : TimeMetaId := ⟨0⟩
 
 /-- **The bare goal** `KU(q)`: the action, logged at `entrySlot`, and nothing else; with
 `normal`, the condition that `q` is in normal form (`Constraint.irreducible`); with `fresh`, the
 condition that `q` is a fresh name. -/
-def bareGoal (q : Sig.GTermPattern) (fresh : Bool := false) (normal : Bool := false) : Ctx Sig :=
+@[expose] def bareGoal (q : Sig.GTermPattern) (fresh : Bool := false) (normal : Bool := false) : Ctx Sig :=
   Constraint.observed (.KU q) entrySlot ::
     ((if normal then [.irreducible q] else []) ++
       (if fresh then [.termCondition (.isFresh q)] else []))
 
 /-- **The symbols of the groups the carrier records** (`GTheory.groups`): the operation and the
 inverse of each (Diffie–Hellman's `mult` and `inv`, xor's `⊕`). -/
-def groupSymbols (T : GTheory Sig) : List Sig.FunSym :=
+@[expose] def groupSymbols (T : GTheory Sig) : List Sig.FunSym :=
   T.groups.flatMap fun G => G.op :: G.inv.toList
 
 /-- **The goals of a model's table**: `KU(f(?0, …, ?(n−1)))` for every symbol `f` of the signature
@@ -124,7 +124,7 @@ condition from the variant split the search makes before it chases the `KU`
 argument-wise, needs none.  A group's symbols get no entry: no use could establish their
 condition, and Tamarin has no sources for its implicit symbols `*` and `inv` either; their `KU`
 is solved by the rules. -/
-def tableGoals (T : GTheory Sig) (D : CriteriaData Sig) : List (Ctx Sig) :=
+@[expose] def tableGoals (T : GTheory Sig) (D : CriteriaData Sig) : List (Ctx Sig) :=
   let groups := groupSymbols T
   let apps := Sig.toGTermSignature.funSymbols.filterMap fun f =>
     let n := Sig.toGTermSignature.funArity f
@@ -136,14 +136,14 @@ def tableGoals (T : GTheory Sig) (D : CriteriaData Sig) : List (Ctx Sig) :=
   apps ++ [bareGoal (.metaVar ⟨0⟩) true]
 
 /-- The fresh name of a bare goal: the term its condition sorts fresh (`bareGoal` with `fresh`). -/
-def goalFreshName? (goal : Ctx Sig) : Option Sig.GTermPattern :=
+@[expose] def goalFreshName? (goal : Ctx Sig) : Option Sig.GTermPattern :=
   goal.findSome? fun c => match c with
     | .termCondition (.isFresh q) => some q
     | _ => none
 
 /-- **The guard of the entry of a bare goal**: for a fresh name, the test of the atomic source
 (`honestFreshGuard`); for another goal, none. -/
-def goalGuard (goal : Ctx Sig) : (TermMetaId → Sig.GTermPattern) → Ctx Sig → Bool :=
+@[expose] def goalGuard (goal : Ctx Sig) : (TermMetaId → Sig.GTermPattern) → Ctx Sig → Bool :=
   match goalFreshName? goal with
   | some q => honestFreshGuard q
   | none => fun _ _ => true
@@ -326,7 +326,7 @@ from.  The seeds are closed formulas, proved lemmas seeded above the goal's name
 `fuel` is the bounded search's on each branch where the unfolding ends, and `depth` bounds the
 edges through which protocol-fact premises are followed.  The entry of a fresh name has the guard
 of the atomic source (`goalGuard`). -/
-def unfoldEntry (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (goal : Ctx Sig)
+@[expose] def unfoldEntry (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (goal : Ctx Sig)
     (fuel : Nat := 0) (depth : Nat := 4) (seeds : List (NNFFormula Sig) := []) : Unfolded Sig :=
   let start := ({ goal, plan := .leaf .lean, leaves := [], seeds } : SourceEntry Sig).start
   let (plan, acc) := unfoldFrom registry D fuel depth {} (Supply.ofCtx start) start
@@ -336,7 +336,7 @@ def unfoldEntry (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (goal : Ct
     reasons := leaves.map (·.2), closed := acc.closed, dropped := acc.dropped }
 
 /-- **A model's table**: the entry of each of its goals (`tableGoals`). -/
-def unfoldTable (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
+@[expose] def unfoldTable (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
     (depth : Nat := 4) : List (Unfolded Sig) :=
   (tableGoals registry.theory D).map fun goal => unfoldEntry registry D goal fuel depth
 
@@ -437,7 +437,7 @@ def CaseView.render (v : CaseView) : String :=
     (if v.chains.isEmpty then "" else s!" | chain left: {list v.chains}")
 
 /-- The goal of an entry, printed: its action, a fresh name marked. -/
-def goalText (registry : GRuleRegistry Sig) (goal : Ctx Sig) : String :=
+@[expose] def goalText (registry : GRuleRegistry Sig) (goal : Ctx Sig) : String :=
   ((goal.filterMap fun c => match c with
     | .formula (.atom true (.action A _)) => some ((leafPrinter registry goal).act A)
     | _ => none).head?).getD ""
@@ -475,7 +475,7 @@ structure EntryData where
   deriving Inhabited
 
 /-- An unfolded entry, encoded; `none` if a part of it cannot be. -/
-def Unfolded.data? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (u : Unfolded Sig) :
+@[expose] def Unfolded.data? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (u : Unfolded Sig) :
     Option EntryData := do
   let e := u.entry
   let goal ← Checker.encodeCtx registry e.goal
@@ -491,7 +491,7 @@ def Unfolded.data? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (u : Un
          nodes := leafPlanSize e.plan }
 
 /-- **A model's table for the elaborator** (`unfoldTable`, encoded), or why there is none. -/
-def unfoldTableData (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
+@[expose] def unfoldTableData (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
     (depth : Nat := 4) : Except String (List EntryData) :=
   match (unfoldTable registry D fuel depth).mapM (·.data? registry D) with
   | some t => .ok t

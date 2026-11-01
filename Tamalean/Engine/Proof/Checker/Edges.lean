@@ -25,7 +25,7 @@ closed; otherwise one case adds the equality of the two other time points, which
 reads.  It is sound on every trace (`edgeUnique_sound`, in `EdgesSound.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 
@@ -41,7 +41,7 @@ abbrev EdgePos := TimeMetaId × Nat × TimeMetaId × Nat
 def EdgePos.constraint (e : EdgePos) : Constraint Sig := .edge e.1 e.2.1 e.2.2.1 e.2.2.2
 
 /-- The context records a node at `s` whose conclusion `k` is a linear fact. -/
-def linearConclusionAt (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) : Bool :=
+@[expose] def linearConclusionAt (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) : Bool :=
   (nodesAt ctx s).any fun n => match n.conclusion? k with
     | some C => C.isLinear
     | none => false
@@ -51,7 +51,7 @@ def linearConclusionAt (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) : Bool :=
   with `#s = #s'`;
 * out of one linear conclusion (`#s`, `#s'` one time point, `k = k'`, a node at `#s` or `#s'`
   with a linear conclusion `k`): no case if `l ≠ l'`, else one case with `#t = #t'`. -/
-def checkEdgeUniqueReduction (next : Supply) (ctx : Ctx Sig) (e₁ e₂ : EdgePos) :
+@[expose] def checkEdgeUniqueReduction (next : Supply) (ctx : Ctx Sig) (e₁ e₂ : EdgePos) :
     Option (List (Supply × Ctx Sig)) :=
   let (s, k, t, l) := e₁
   let (s', k', t', l') := e₂

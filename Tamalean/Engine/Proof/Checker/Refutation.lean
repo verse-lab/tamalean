@@ -121,7 +121,7 @@ differ.  This file fixes the **datatypes** (the Phase-A→B contract); the repla
 checker and the solver build against them.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation
 

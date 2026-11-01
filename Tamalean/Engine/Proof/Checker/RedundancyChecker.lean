@@ -158,7 +158,7 @@ structure CriteriaData (Sig : GProtocolSignature) where
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
 its leaves by the checker's own closer and never by a pattern. -/
-def CriteriaData.withoutPatterns (D : CriteriaData Sig) : CriteriaData Sig :=
+@[no_expose] def CriteriaData.withoutPatterns (D : CriteriaData Sig) : CriteriaData Sig :=
   { D with patterns := [] }
 
 /-- The same data without `eagerSubstitution`: the search that restates observations along an

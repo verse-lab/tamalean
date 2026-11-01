@@ -872,7 +872,7 @@ def maxOtherLeaves : Nat := 12
 /-- **The verdicts of a report on the open leaves `leaves`**, in their order: the solved check's
 on each (`leafDeadEnd`).  A report names the first leaf of the highest rank, and a solved leaf
 ranks highest (`pickFailure`). -/
-def reportVerdicts (registry : GRuleRegistry Sig)
+@[no_expose] def reportVerdicts (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (leaves : List (OpenLeaf Sig)) :
     List (Verdict Sig) :=
   leaves.map (leafDeadEnd registry D lemmas true)
@@ -968,7 +968,7 @@ search.  What `certify` asks, a plan or else a trace built from an open leaf, is
 one its search is stuck at**: that tactic proves a lemma over every trace and builds no trace,
 and `certify` builds one, from a search over non-redundant traces, which the kernel checks.  The
 note is static: it runs no search, so it says nothing of whether `certify` finds the trace. -/
-def noTraceNote : String :=
+@[no_expose] def noTraceNote : String :=
   "note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a \
 search over non-redundant traces, and has the kernel check it: run it on the negated goal \
 (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces \
@@ -1017,7 +1017,7 @@ def nodeReport (registry : GRuleRegistry Sig)
 
 /-- The headline of the dead end at `ctx` when no move is accepted there, for the listings of
 `steps?` and `visualize`. -/
-def nodeDeadEnd? (registry : GRuleRegistry Sig)
+@[no_expose] def nodeDeadEnd? (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Option String :=
   match acceptedMoves registry D ctx {} (Supply.ofCtx ctx) with
@@ -1206,7 +1206,7 @@ inductive Hunt (Sig : GProtocolSignature) where
 
 /-- The open leaf `l`'s trace, if the Boolean the kernel evaluates accepts it, and else the
 leaf. -/
-def huntLeaf (registry : GRuleRegistry Sig)
+@[no_expose] def huntLeaf (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (want : Wanted Sig) (l : OpenLeaf Sig) : Hunt Sig :=
   match leafTrace registry D want l with
   | .ok w => .found w

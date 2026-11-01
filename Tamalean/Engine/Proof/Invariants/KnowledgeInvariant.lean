@@ -17,7 +17,7 @@ induction over attacker knowledge is stated for.  The proofs about these definit
 `KnowledgeInvariantSound.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.KnowledgeInvariant
 

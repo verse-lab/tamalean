@@ -616,7 +616,7 @@ def eval (fp : GFactPattern Sig) (tv : Sig.TermValuation) : GFact Sig :=
   | .ProtoFact s args => .ProtoFact s (args.map (·.eval tv))
 
 /-- Embed a ground fact as a pattern (`GTerm.toPattern`). -/
-def ofFact : GFact Sig → GFactPattern Sig
+@[no_expose] def ofFact : GFact Sig → GFactPattern Sig
   | .In t => .In t.toPattern
   | .Out t => .Out t.toPattern
   | .Fr t => .Fr t.toPattern
@@ -747,7 +747,7 @@ def eval (ap : GActionPattern Sig) (tv : Sig.TermValuation) : GAction Sig :=
   | .ProtoAction a args => .ProtoAction a (args.map (·.eval tv))
 
 /-- Embed a ground action as a pattern (`GTerm.toPattern`). -/
-def ofAction : GAction Sig → GActionPattern Sig
+@[no_expose] def ofAction : GAction Sig → GActionPattern Sig
   | .Fresh t => .Fresh t.toPattern
   | .K t => .K t.toPattern
   | .KU t => .KU t.toPattern

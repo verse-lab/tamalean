@@ -35,7 +35,7 @@ close is closed in Lean's context, by `omega` and `grind` with the theory's lemm
 so the plan `certify` gets there hands no leaf to Lean's context (`synthPlanE_leanLeaves_nil`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation
 
@@ -94,14 +94,14 @@ def LeafTest.name : LeafTest → String
 /-- **The reflected closers, in the search's order**: the disjuncts of its leaf test
 (`leafCloses`) that are one, then the comparison of an irreducible application's head and the
 criteria's patterns. -/
-def closerOrder (D : CriteriaData Sig) : List NamedCloser :=
+@[expose] def closerOrder (D : CriteriaData Sig) : List NamedCloser :=
   [.syntactic, .clashEquation, .openContra, .sortedClash, .atomDistinct, .timeGuard, .order,
     .cyclic, .slotEq, .adjacent, .occurs, .sortConflict, .freshTwice, .irreducibleHead] ++
     (List.range D.patterns.length).map NamedCloser.pattern
 
 /-- A constraint about a step's facts: a node (the step's rule instance, `Constraint.node`).  No
 closer reads one but the syntactic closer, which compares two nodes' rules. -/
-def stateConstraint : Constraint Sig → Bool
+@[expose] def stateConstraint : Constraint Sig → Bool
   | .node .. => true
   | _ => false
 
@@ -110,7 +110,7 @@ step's facts (`stateConstraint`), when the test `c` that judged the leaf closed 
 a mask over the leaf; else (or for a leaf no test judged closed) all of them.  The tactics fall
 back to these constraints when the ones the test needs (`leafKeep`) are not enough for `omega`
 and `grind`; a source table's leaves in Lean's context are proved from these. -/
-def leafKeepWide (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : Option LeafTest)
+@[expose] def leafKeepWide (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : Option LeafTest)
     (ctx : Ctx Sig) : List Bool :=
   let keep := ctx.map (!stateConstraint ·)
   match c with
@@ -120,20 +120,20 @@ def leafKeepWide (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : Opti
   | none => ctx.map fun _ => true
 
 /-- The elements of `xs` at the positions where `stay` is `true`. -/
-def keptWhere {α : Type} (stay : List Bool) (xs : List α) : List α :=
+@[expose] def keptWhere {α : Type} (stay : List Bool) (xs : List α) : List α :=
   (xs.zip stay).filterMap fun (x, s) => if s then some x else none
 
 /-- `mask` with every position in `drop` turned off. -/
-def maskWithout (mask : List Bool) (drop : List Nat) : List Bool :=
+@[expose] def maskWithout (mask : List Bool) (drop : List Nat) : List Bool :=
   mask.zipIdx.map fun (b, i) => b && !drop.contains i
 
 /-- The sizes of the chunks `shrinkMask` tries to remove, largest first: half of `n`, a quarter,
 and so on down to `1`. -/
-def chunkSizes (n : Nat) : List Nat :=
+@[expose] def chunkSizes (n : Nat) : List Nat :=
   ((List.range (Nat.log2 n + 1)).map fun k => n / 2 ^ (k + 1)).filter (· > 0) ++ [1]
 
 /-- The positions in `ps`, in chunks of `size` consecutive ones. -/
-def chunksOf (size : Nat) (ps : List Nat) : List (List Nat) :=
+@[expose] def chunksOf (size : Nat) (ps : List Nat) : List (List Nat) :=
   (List.range ((ps.length + size - 1) / max size 1)).map fun k => (ps.drop (k * size)).take size
 
 /-- **The positions of `mask` that `holds` needs**, where `holds mask` is true: chunks of the kept
@@ -142,7 +142,7 @@ alone last.  A position the result keeps cannot be turned off alone: `holds` wou
 `holds` monotone, as the leaf tests are (a test that closes some constraints closes more), the
 result is minimal so, and it takes about as many calls of `holds` as it keeps positions, times
 the logarithm of their number. -/
-def shrinkMask (holds : List Bool → Bool) (mask : List Bool) : List Bool :=
+@[expose] def shrinkMask (holds : List Bool → Bool) (mask : List Bool) : List Bool :=
   (chunkSizes (mask.count true)).foldl (fun mask size =>
     let kept := (mask.zipIdx.filter (·.1)).map (·.2)
     (chunksOf size kept).foldl (fun mask chunk =>
@@ -154,7 +154,7 @@ the test `c` that judged the leaf closed needs (`shrinkMask`), as a mask over th
 in Lean's context reads them first, and a reflected closer reads them alone
 (`closerPositions`).  On the Diffie–Hellman plans a leaf keeps two to eight of some seventy
 constraints.  A leaf no test judged closed keeps all of them. -/
-def leafKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : Option LeafTest)
+@[expose] def leafKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : Option LeafTest)
     (ctx : Ctx Sig) : List Bool :=
   let wide := leafKeepWide registry D c ctx
   match c with
@@ -179,7 +179,7 @@ def closerPositions (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : N
 reflected closer that closes it, in the search's order (`closerOrder`), on the constraints it
 needs (`closerPositions`); else in Lean's context, where a test of a theory closes it
 (`irreducibleClash`, `groupConflict`).  `none`: the search does not judge the leaf closed. -/
-def leafHint (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+@[expose] def leafHint (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Option (LeafHint × LeafTest) :=
   match (closerOrder D).find? (·.check registry D ctx) with
   | some c => some (.closer c (closerPositions registry D c ctx), .closer c)
@@ -201,7 +201,7 @@ structure LeafAcc (Sig : GProtocolSignature) where
   afterSource : Nat := 0
 
 /-- Record the leaf `ctx`, hinted `h` and judged closed by `c`. -/
-def LeafAcc.add (acc : LeafAcc Sig) (h : LeafHint) (c : Option LeafTest) (ctx : Ctx Sig) :
+@[expose] def LeafAcc.add (acc : LeafAcc Sig) (h : LeafHint) (c : Option LeafTest) (ctx : Ctx Sig) :
     LeafAcc Sig :=
   { acc with leaves := acc.leaves.push (ctx, h, c) }
 
@@ -267,7 +267,7 @@ partial def freshCensus (registry : GRuleRegistry Sig)
 more node of its kind, and, where it takes a source case (`usesSource`), the
 `substitute` steps at the head of its sub-plans (`substituteRun`), which apply the case's
 equations as a substitution would.  `usesSource` is computed only where there are some. -/
-def LeafAcc.tally (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def LeafAcc.tally (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (acc : LeafAcc Sig)
     (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) (cases : List (Plan Sig)) :
     LeafAcc Sig :=
@@ -283,7 +283,7 @@ def LeafAcc.tally (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 
 /-- The leaves hinted to Lean's context, in order, each with the test that judged it closed: those
 the tactics state as obligations. -/
-def LeafAcc.leanLeaves (acc : LeafAcc Sig) : List (Ctx Sig × Option LeafTest) :=
+@[expose] def LeafAcc.leanLeaves (acc : LeafAcc Sig) : List (Ctx Sig × Option LeafTest) :=
   acc.leaves.toList.filterMap fun (c, h, r) => if h == .lean then some (c, r) else none
 
 mutual
@@ -296,7 +296,7 @@ becoming a leaf of its own (the plan has no sub-plan for it, as the search build
 (a plan given by hand, whose leaves may need Lean's automation): it is then a leaf in Lean's
 context with no test.  `none` if the plan does not fit (a reduction does not apply, the cases and
 the sub-plans do not match).  A total function, by recursion on the plan. -/
-def leafPlanOf (registry : GRuleRegistry Sig)
+@[expose] def leafPlanOf (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (openLeaves : Bool) (acc : LeafAcc Sig) (next : Supply)
     (ctx : Ctx Sig) : Plan Sig → Option (LeafPlan Sig × LeafAcc Sig)
   | .close _ =>
@@ -310,7 +310,7 @@ def leafPlanOf (registry : GRuleRegistry Sig)
 termination_by p => (sizeOf p, 0)
 /-- Companion of `leafPlanOf`: the cases of a reduction, with the sub-plans of those that are
 not closed at once. -/
-def leafPlanOfList (registry : GRuleRegistry Sig)
+@[expose] def leafPlanOfList (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (openLeaves : Bool)
     (acc : LeafAcc Sig) : List (Supply × Ctx Sig) → List (Plan Sig) →
       Option (List (LeafPlan Sig) × LeafAcc Sig)
@@ -334,11 +334,11 @@ end
 
 mutual
 /-- The nodes of a plan with explicit leaves. -/
-def leafPlanSize : LeafPlan Sig → Nat
+@[expose] def leafPlanSize : LeafPlan Sig → Nat
   | .leaf _ => 1
   | .reduce _ cases => 1 + leafPlanSizeList cases
 /-- Companion of `leafPlanSize`. -/
-def leafPlanSizeList : List (LeafPlan Sig) → Nat
+@[expose] def leafPlanSizeList : List (LeafPlan Sig) → Nat
   | [] => 0
   | p :: ps => leafPlanSize p + leafPlanSizeList ps
 end
@@ -375,7 +375,7 @@ structure LeafPlanData where
 
 /-- `leafPlanOf` from the empty record and the context's ceilings, the supply `checkLeafPlan`
 starts from, encoded; or why it cannot be. -/
-def leafPlanData (registry : GRuleRegistry Sig)
+@[expose] def leafPlanData (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (plan : Plan Sig) (openLeaves : Bool := false) :
     Except String LeafPlanData :=
   match leafPlanOf registry D openLeaves {} (Supply.ofCtx ctx) ctx plan with
@@ -403,7 +403,7 @@ def leafPlanData (registry : GRuleRegistry Sig)
 
 /-- The plan that closes the leaf `ctx` at once, if there is one (`closingPlan?`), with explicit
 leaves (`leafPlanData`): what `close_suffix` and `saturate` ask. -/
-def closingPlanData (registry : GRuleRegistry Sig)
+@[expose] def closingPlanData (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) : Except String (Option LeafPlanData) :=
   match closingPlan? registry D (Supply.ofCtx ctx) ctx with
   | none => .ok none
