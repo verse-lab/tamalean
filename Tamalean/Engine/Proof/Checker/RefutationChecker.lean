@@ -74,7 +74,8 @@ and a name that leaves the context (`solveFor` drops the equation it solves) is 
 (`checkLeafPlanFrom`); `checkReduction` is one reduction on a context by itself, from its
 ceilings.
 
-The proofs about these definitions are in `RefutationCheckerSound.lean`.
+The proofs about these definitions are in `RefutationCheckerSound.lean`, those about the
+syntactic closer (`checkCloserF`) in `SyntacticCloserSound.lean`.
 -/
 
 @[expose] public section

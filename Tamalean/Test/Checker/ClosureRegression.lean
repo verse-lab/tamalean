@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Core.Proof.Checker.SyntacticCloserSound
 public import Tamalean.Engine.Search.LeafHints
 
 /-!
@@ -26,7 +27,9 @@ that is *genuinely satisfiable* (`?0, ?1 ↦ ~0`, on the empty trace), and shows
 * `leafHint_none`, `checkLeafPlan_keeps` — the search gives the leaf no hint, and the plan
   checker keeps it as an obligation;
 * `old_closer_unsound` — hence the *soundness statement* of the ungated closer, stripped
-  of its `FreshSafe` hypothesis, is refutable outright.
+  of its `FreshSafe` hypothesis, is refutable outright;
+* `law_needed` — and the statement with the hypothesis (`checkCloser_contra_sound`) shows
+  that this carrier lacks the law.
 
 The kernel runs none of these closers any more: they are the search's judgement of which leaves
 are closed.  A judgement as wrong as the ungated closer's would send this leaf to Lean's context,
@@ -249,5 +252,10 @@ theorem old_closer_unsound :
     ¬ (∀ (dt : GDetailedTrace sig) (c : Ctx sig),
         checkCloser c .contra = true → CtxRealized weakReg dt c → False) :=
   fun h => h [] ctx ungated_closes ctx_realized
+
+/-- With the law the gate stands for, the ungated closer is sound (`checkCloser_contra_sound`):
+on this satisfiable context it fires, so the carrier lacks the law. -/
+theorem law_needed : ¬ weakReg.theory.FreshSafe :=
+  fun hfs => checkCloser_contra_sound weakReg ctx hfs ungated_closes ctx_realized
 
 end Tamalean.Test.Checker.ClosureRegression

@@ -265,4 +265,17 @@ example (dt : GDetailedTrace sig) :
       False := by
   grind_leaf
 
+/-! ## Soundness
+
+A context the closers judge closed has no realization; the kernel evaluates the test. -/
+
+example (dt : GDetailedTrace sig) : CtxRealized freeReg dt cycleCtx → False :=
+  cyclicOrder_sound freeReg cycleCtx (by decide)
+
+example (dt : GDetailedTrace sig) : CtxRealized freeReg dt sameClassCtx → False :=
+  slotEqClash_sound freeReg sameClassCtx (by decide)
+
+example (dt : GDetailedTrace sig) : CtxRealized freeReg dt betweenCtx → False :=
+  adjacentClash_sound freeReg betweenCtx (by decide)
+
 end Tamalean.Test.Checker.SlotClasses

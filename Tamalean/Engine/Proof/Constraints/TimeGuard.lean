@@ -29,8 +29,8 @@ and `#b`, and orders a slot strictly between them, orders `#a` or `#b` before it
 has no such statement.
 
 The closers are the search's judgement that a leaf is closed: the kernel does not evaluate them,
-and a leaf they close is closed in Lean's context.  The proof about `before`, which the
-instantiation of a universal reads, is in `TimeGuardSound.lean`.
+and a leaf they close is closed in Lean's context.  Their soundness, and that of `before`, which
+the instantiation of a universal reads, is proved in `TimeGuardSound.lean`.
 -/
 
 @[expose] public section

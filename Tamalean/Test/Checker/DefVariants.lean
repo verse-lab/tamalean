@@ -4,11 +4,13 @@ public import Tamalean.Test.Spthy.DHExponent
 public import Tamalean.Examples.Minimal.Pattern
 public import Tamalean.Engine.Tactics.LeafAutomation
 public import Tamalean.Engine.Search.SolvedCheck
+public import Tamalean.Core.Proof.Constraints.SortedClashSound
 public import Tamalean.Test.Reuse.Lemmas
 meta import Tamalean.Test.Spthy.DHExponent
 meta import Tamalean.Examples.Minimal.Pattern
 meta import Tamalean.Engine.Tactics.LeafAutomation
 meta import Tamalean.Engine.Search.SolvedCheck
+meta import Tamalean.Core.Proof.Constraints.SortedClashSound
 meta import Tamalean.Test.Reuse.Lemmas
 
 /-!
@@ -336,6 +338,15 @@ example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt freshDefined
 /-- A public-sorted metavariable defined as a public name is none. -/
 example : sortConflict registry [eq g (mv 0), .termCondition (.isConst (mv 0))] = false := by
   decide
+
+/-- The test's soundness closes them too, the kernel evaluating it (`sortConflict_sound`), and a
+metavariable sorted both fresh and public. -/
+example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt freshDefined → False :=
+  sortConflict_sound registry freshDefined (by decide)
+
+example (dt : GDetailedTrace protocolSig) :
+    CtxRealized registry dt [isFresh 0, .termCondition (.isConst (mv 0))] → False :=
+  sortConflict_sound registry _ (by decide)
 
 end Sorts
 

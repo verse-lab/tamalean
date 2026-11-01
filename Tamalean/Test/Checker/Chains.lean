@@ -340,7 +340,7 @@ What is checked here, by the kernel:
   branch of `Wrap` by the ordering of a deconstruction before a construction and the
   cycle closer, the search's move there; the case of `pub` for the attacker's knowledge of a
   fresh name, where one name is sorted both fresh and public, is closed by no closer of the
-  checker, judged closed by the search (`Search.sortConflict`) and closed by Lean's automation;
+  checker, judged closed by the search (`Checker.sortConflict`) and closed by Lean's automation;
 * **`certify`** on the four models: it proves `secret` of `chain_wrapped.spthy` and of
   `chain_aenc.spthy` and, as `certify_all_traces`, `got_origin`; it finds the attacks on
   `secret_no_escape` and on `secret` of `deep.spthy`, and the witness of `secret_reachable`.
@@ -827,7 +827,7 @@ theorem secret : Lemmas.secret := by
   check_open secretPlan
 
 /-- `check`, which takes only leaves the search judges closed, takes the plan too: the search
-judges the leaf of `pub` closed, one name sorted fresh and public (`Search.sortConflict`), and
+judges the leaf of `pub` closed, one name sorted fresh and public (`Checker.sortConflict`), and
 Lean's automation closes it there (`Leaf.isFresh_isConst`). -/
 example : Lemmas.secret := by
   check secretPlan
@@ -847,7 +847,7 @@ private def seed : Ctx S :=
    .formula (.exT ⟨1⟩ (.atom true (.action (.K (mv 0)) ⟨1⟩)))]
 
 -- Given its explicit leaves, a closer of the search closes each, the leaf of `pub` too, a name
--- sorted fresh and public (`Search.sortConflict`).
+-- sorted fresh and public (`Checker.sortConflict`).
 #guard (Search.leafPlanData registry D seed secretPlan true).toOption.map
   (fun d => (d.reasons.filter (·.isNone)).length) == some 0
 

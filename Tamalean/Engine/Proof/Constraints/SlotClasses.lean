@@ -34,7 +34,8 @@ The closers are the search's judgement that a leaf is closed: the kernel does no
 and a leaf they close is closed in Lean's context.  The classes themselves the kernel does read:
 the merge of two nodes, edge uniqueness and the open-equality closer take two slots of one class
 for one time point (`sameSlot`), and the instance of a universal drops a negated equality between
-two such slots (`refutedIn`).  The proofs about the classes are in `SlotClassesSound.lean`.
+two such slots (`refutedIn`).  The proofs about the classes and the closers are in
+`SlotClassesSound.lean`.
 -/
 
 @[expose] public section

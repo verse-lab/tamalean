@@ -9,6 +9,7 @@ public import Tamalean.Core.Theory.Canon
 public import Tamalean.Core.Proof.Matching.CertCheckSound
 public import Tamalean.Core.Theory.ClashSound
 public import Tamalean.Core.Proof.Constraints.ClashCloserSound
+public import Tamalean.Core.Proof.Constraints.OccursCheckSound
 public import Tamalean.Core.Theory.ClashGatedSound
 public import Tamalean.Core.Proof.Constraints.ConstraintSound
 public import Tamalean.Core.Proof.Constraints.ExpandSound
@@ -118,6 +119,7 @@ public import Tamalean.Core.Proof.Checker.RedundancyPairingSound
 public import Tamalean.Core.Proof.Checker.RedundancyPatternsSound
 public import Tamalean.Core.Proof.Checker.RedundancyUnion
 public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Core.Proof.Checker.SyntacticCloserSound
 public import Tamalean.Core.Proof.Checker.RenameSound
 public import Tamalean.Core.Proof.Leaves.Lemmas
 public import Tamalean.Core.Normalized.RegistrySound

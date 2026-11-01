@@ -7,9 +7,8 @@ public import Tamalean.Core.Proof.Constraints.AtomDistinctSound
 # The ordering of time points, read off a context: the proofs
 
 The soundness of `before`, which the instantiation of a universal reads to drop a disjunct the
-context's ordering refutes (`refutedIn`).  The closers on time points of `TimeGuard.lean` are the
-search's judgement, and no proof reads them: a leaf they close is closed in Lean's context, where
-`omega` decides its time points.  The code is in `TimeGuard.lean`.
+context's ordering refutes (`refutedIn`), and of the time-guard, order and adjacency closers built
+on it.  The code is in `TimeGuard.lean`.
 -/
 
 @[expose] public section
@@ -159,5 +158,80 @@ theorem before_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
   have hlt := ltEdges_sound registry henv
   exact (reachN_sound hlt heq (leEdges_sound hlt (adjEdges_sound registry henv)) _ _
     (by simp) (by simp)).2 i h
+
+/-! ## The closers -/
+
+theorem timeGuards_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {A : GActionPattern Sig} {i : TimeMetaId}
+    (h : (A, i) ∈ timeGuards ctx) :
+    ∀ k, k < iv i → ¬ dt.actionAtIdx (A.evalT registry.theory tv) k := by
+  intro k hk hobs
+  simp only [timeGuards, List.mem_filterMap] at h
+  obtain ⟨c, hc, hcA⟩ := h
+  have hholds := henv _ hc
+  split at hcA
+  · rename_i j A' j' j'' i'
+    split_ifs at hcA with hg
+    obtain ⟨rfl, rfl, hij⟩ := hg
+    cases hcA
+    simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] at hholds
+    have := hholds k
+    simp only [TimeValuation.set, hij, ↓reduceIte] at this
+    rcases this with h1 | h2
+    · exact h1 hobs
+    · exact h2 hk
+  · rename_i j j'' i' A' j'
+    split_ifs at hcA with hg
+    obtain ⟨rfl, rfl, hij⟩ := hg
+    cases hcA
+    simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] at hholds
+    have := hholds k
+    simp only [TimeValuation.set, hij, ↓reduceIte] at this
+    rcases this with h1 | h2
+    · exact h1 hk
+    · exact h2 hobs
+  · simp at hcA
+
+/-- **Soundness of the time-guard closer.** -/
+theorem timeGuardClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (ctx : Ctx Sig) (hchk : timeGuardClash registry ctx = true)
+    (hreal : CtxRealized registry dt ctx) : False := by
+  obtain ⟨tv, iv, π, -, henv⟩ := hreal
+  simp only [timeGuardClash, Bool.and_eq_true, List.any_eq_true] at hchk
+  obtain ⟨-, -, g, hg, o, ho, ⟨-, hbefore⟩, hact⟩ := hchk
+  have hdefs := ctxDefs_sound registry henv
+  have hlt := before_sound registry henv hbefore
+  have hobs : dt.actionAtIdx (o.1.evalT registry.theory tv) (iv o.2) := by
+    simp only [obsActions, List.mem_filterMap] at ho
+    obtain ⟨c, hc, hco⟩ := ho
+    split at hco
+    · cases hco
+      exact henv _ hc
+    · simp at hco
+  rw [actOpenEq_sound registry.theory tv hdefs hact] at hobs
+  exact timeGuards_sound registry henv hg (iv o.2) hlt hobs
+
+/-- **Soundness of the ordering closer.** -/
+theorem orderClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (ctx : Ctx Sig) (hchk : orderClash ctx = true)
+    (hreal : CtxRealized registry dt ctx) : False := by
+  obtain ⟨tv, iv, π, -, henv⟩ := hreal
+  obtain ⟨c, hc, hcc⟩ := List.any_eq_true.mp hchk
+  split at hcc
+  · have hneg := henv _ hc
+    simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] at hneg
+    exact hneg (before_sound registry henv hcc)
+  · simp at hcc
+
+/-- **Soundness of the adjacency closer.** -/
+theorem adjacentClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (ctx : Ctx Sig) (hchk : adjacentClash ctx = true)
+    (hreal : CtxRealized registry dt ctx) : False := by
+  obtain ⟨tv, iv, π, -, henv⟩ := hreal
+  simp only [adjacentClash, List.any_eq_true, Bool.or_eq_true] at hchk
+  obtain ⟨e, -, h | h⟩ := hchk
+  · exact Nat.lt_irrefl _ (before_sound registry henv h)
+  · exact Nat.lt_irrefl _ (before_sound registry henv h)
 
 end Tamalean.Core.Refutation.Checker

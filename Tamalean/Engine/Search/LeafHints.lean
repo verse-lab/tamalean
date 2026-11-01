@@ -124,7 +124,7 @@ def SearchCloser.holds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (wh
   | .adjacent => Checker.adjacentClash ctx
   | .occurs => Checker.occursClash registry ctx
   | .irreducible => Checker.irreducibleClash registry ctx
-  | .sortConflict => Search.sortConflict registry ctx
+  | .sortConflict => Checker.sortConflict registry ctx
   | .groupConflict => Search.groupConflict registry ctx
   | .freshTwice => Checker.freshTwiceClash registry whole
   | .pattern k =>

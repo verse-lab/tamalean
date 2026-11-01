@@ -1444,7 +1444,7 @@ What does not exist:
   knowledge of a fresh name through the rules, in which one name is sorted both fresh and
   public. Tamarin's unification is sorted and has no such case. Here no reflected closer
   discharges that leaf: the sort closer reads a sort on a term that is no atom, and a head that
-  an equation cannot have. The search judges it closed (`Search.sortConflict`), and Lean's
+  an equation cannot have. The search judges it closed (`Checker.sortConflict`), and Lean's
   automation closes it, where the translation lemma `Leaf.isFresh_isConst` says that no
   term is both (§4.1). The same judgement closes a leaf that sorts a closed term as the
   other kind of name, `isFresh('g')`, which a context has once an equation defines a
@@ -1627,7 +1627,11 @@ modulo an equational theory (`atomDistinctClash`, `openContra`,
 and the criteria's forbidden patterns (§8), at a leaf a plan hints to them. A leaf any other closer judges closed is closed in Lean's
 context (§4.1); the reductions read some of the closers' tests (`instantiate`
 drops the disjuncts that `before`, the classes of the slots and the theory's
-clashes refute), whose soundness stays proved.
+clashes refute), whose soundness stays proved. Every closer in this list but the
+irreducibility test has its soundness proved (`checkCloserF_contra_sound`,
+`sortConflict_sound`, `occursClash_sound`, `timeGuardClash_sound`, …), the
+syntactic closer on a context's expansion with its nodes, as the search runs it;
+no plan the kernel checks reads those of the closers it does not evaluate.
 
 Currently missing:
 
