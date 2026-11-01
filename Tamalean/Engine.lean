@@ -117,4 +117,4 @@ public import Tamalean.Engine.Theory.Spine
 public import Tamalean.Engine.Theory.TermOrder
 public import Tamalean.Engine.Theory.Theory
 
-@[expose] public section
+public section

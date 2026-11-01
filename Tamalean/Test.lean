@@ -132,4 +132,4 @@ models, and the tests of the frontends, the checker, the search, the tactics and
 `lake test` builds it; `lake build` does not.  Its folders say what is tested.
 -/
 
-@[expose] public section
+public section

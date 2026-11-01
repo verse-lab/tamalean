@@ -6,4 +6,4 @@ public import Tamalean.Theories.DHMonoid
 public import Tamalean.Theories.Multiset
 public import Tamalean.Theories.Xor
 
-@[expose] public section
+public section

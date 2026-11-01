@@ -179,7 +179,7 @@ public import Mathlib.Tactic.Linter.UnusedTactic
 defines them, imports no Mathlib; registered here, the linter does not report them in files that
 import the proof library. -/
 
-@[expose] public section
+public section
 
 #allow_unused_tactic! Tamalean.Core.Refutation.Interactive.stepsStx
   Tamalean.Core.Refutation.Interactive.visualizeStx
