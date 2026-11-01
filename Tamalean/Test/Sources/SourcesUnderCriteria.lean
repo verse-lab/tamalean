@@ -468,11 +468,11 @@ this source does not have, and `checkLeafPlan_sound_graph` the certificate over 
 criteria keep, which it has. -/
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-def vals (ts : List S.GTerm) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
+private def vals (ts : List S.GTerm) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
 
 /-- The protocol sends `h('c')`; the attacker receives it and coerces it: the `coerce` logs
 `KU(h('c'))`, and no step logs `KU('c')`. -/
-def received : List (GLawfulProtocolRule S × S.TermValuation) :=
+private def received : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(Publish, vals []),
    (AttackerRules.irecv S, vals [hc]),
    (AttackerRules.coerce S, vals [hc])]

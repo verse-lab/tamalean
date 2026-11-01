@@ -49,11 +49,11 @@ abbrev P := sig.GTermPattern
 
 @[expose] def un (s t : P) : P := .func .mun [s, t]
 
-def pr (s t : P) : P := .func .pair [s, t]
+private def pr (s t : P) : P := .func .pair [s, t]
 
 def run (t : P) : GActionPattern sig := .ProtoAction .run [t]
 
-def never (t : P) : Constraint sig :=
+private def never (t : P) : Constraint sig :=
   .formula (.allT ⟨9⟩ (.atom false (.action (run t) ⟨9⟩)))
 
 @[expose] def freeReg : GRuleRegistry sig := { rules := [] }
@@ -118,12 +118,12 @@ The time point of an action is its slot's class of the context's time-point equa
 at `#0` and `¬Run(x)` at `#1` contradict each other where the context equates `#1` with `#0`,
 directly or through other slots (`sameSlot`), and not otherwise. -/
 
-def runAt (t : P) (i : Nat) : Constraint sig := .observed (run t) ⟨i⟩
+private def runAt (t : P) (i : Nat) : Constraint sig := .observed (run t) ⟨i⟩
 
-def notRunAt (t : P) (i : Nat) : Constraint sig :=
+private def notRunAt (t : P) (i : Nat) : Constraint sig :=
   .formula (.atom false (.action (run t) ⟨i⟩))
 
-def teq (i j : Nat) : Constraint sig := .formula (.atom true (.tEq ⟨i⟩ ⟨j⟩))
+private def teq (i j : Nat) : Constraint sig := .formula (.atom true (.tEq ⟨i⟩ ⟨j⟩))
 
 /-- `Run(x) @ #0`, `#1 = #0`, `¬Run(x) @ #1`. -/
 def classCtx : Ctx sig := [runAt (mv 0) 0, teq 1 0, notRunAt (mv 0) 1]

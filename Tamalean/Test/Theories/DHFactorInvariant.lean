@@ -699,7 +699,7 @@ abbrev T := protocolSig.GTerm
 
 def x : T := .fresh 0
 def y : T := .fresh 1
-def g : T := .const "g"
+private def g : T := .const "g"
 
 /-- The factors of a product below a free symbol and in the base of an exponentiation are
 accessible… -/

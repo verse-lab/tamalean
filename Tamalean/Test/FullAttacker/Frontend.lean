@@ -684,16 +684,16 @@ open DH.DH
 
 abbrev Term := protocolSig.GTerm
 
-def A : Term := .const "A"
-def B : Term := .const "B"
-def skA : Term := .fresh 0
-def skB : Term := .fresh 1
-def ridA : Term := .fresh 2
-def x : Term := .fresh 3
-def Y : Term := .const "y"
-def gx : Term := .func .exp [.const "g", x]
+private def A : Term := .const "A"
+private def B : Term := .const "B"
+private def skA : Term := .fresh 0
+private def skB : Term := .fresh 1
+private def ridA : Term := .fresh 2
+private def x : Term := .fresh 3
+private def Y : Term := .const "y"
+private def gx : Term := .func .exp [.const "g", x]
 /-- The first-flight payload with a share of the attacker's choice, which he signs himself. -/
-def forged : Term := .func .format [.const "0", B, A, gx, Y]
+private def forged : Term := .func .format [.const "0", B, A, gx, Y]
 
 /-- **The attack on `types` restated over `K`**: the attacker corrupts the responder's key, signs
 a first-flight payload with a share `'y'` of his own, and sends the signed message.  The initiator

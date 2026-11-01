@@ -195,7 +195,7 @@ namespace Splits
 abbrev Term := protocolSig.GTerm
 abbrev N : Term → Term := registry.theory.normTerm
 
-def a : Term := .fresh 1
+private def a : Term := .fresh 1
 private def b : Term := .fresh 2
 private def c : Term := .fresh 3
 private def un (x y : Term) : Term := .func .mun [x, y]

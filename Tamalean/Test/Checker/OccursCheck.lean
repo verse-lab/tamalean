@@ -42,7 +42,7 @@ open Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
 
 private def hP (a : TermPattern) : TermPattern := .func .h [a]
 
-def sdecP (a k : TermPattern) : TermPattern := .func .sdec [a, k]
+private def sdecP (a k : TermPattern) : TermPattern := .func .sdec [a, k]
 
 private def fstP (a : TermPattern) : TermPattern := .func .fst [a]
 

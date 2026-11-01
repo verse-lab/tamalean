@@ -366,20 +366,20 @@ example : ReductionEvidence.kuUnique (R := HasRedundancyCriteria.criteria
 
 /-! ## The elimination on a concrete trace -/
 
-def A : Term := .const "A"
-def B : Term := .const "B"
-def psk : Term := .fresh 0
-def sid : Term := .fresh 1
-def n : Term := .fresh 2
-def one : Term := .const "1"
+private def A : Term := .const "A"
+private def B : Term := .const "B"
+private def psk : Term := .fresh 0
+private def sid : Term := .fresh 1
+private def n : Term := .fresh 2
+private def one : Term := .const "1"
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-def vals (ts : List Term) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
+private def vals (ts : List Term) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
 
 /-- An initiator sends `senc(<'1', ~n>, ~psk)`; the key is revealed; the attacker receives it and
 coerces it, receives the message and decrypts it, decrypts it again, coerces the key again, and
 sends it. -/
-def repeated : List (GLawfulProtocolRule S × S.TermValuation) :=
+private def repeated : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(AttackerRules.fr S, vals [psk]),
    (registerPsk, vals [psk, A, B]),
    (AttackerRules.fr S, vals [sid]),
@@ -433,10 +433,10 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 
 /-! ## The branches of the merges -/
 
-def x : S.GTermPattern := .metaVar ⟨0⟩
+private def x : S.GTermPattern := .metaVar ⟨0⟩
 
 /-- `KU(?0)` logged at `#0` and at `#1`. -/
-def kuCtx : Ctx S := [Constraint.observed (.KU x) ⟨0⟩, Constraint.observed (.KU x) ⟨1⟩]
+private def kuCtx : Ctx S := [Constraint.observed (.KU x) ⟨0⟩, Constraint.observed (.KU x) ⟨1⟩]
 
 /-- **Over non-redundant traces the two loggings are one step**: one branch, which adds
 `#0 = #1`. -/
@@ -497,10 +497,10 @@ The checker keeps the equations of a context, so a context can log `KU(?0)` at o
 The merges compare the terms after the context's definitions, as Tamarin's simplifier compares
 them after the substitution it has solved. -/
 
-def hy : S.GTermPattern := .func .h [.metaVar ⟨1⟩]
+private def hy : S.GTermPattern := .func .h [.metaVar ⟨1⟩]
 
 /-- `KU(?0)` logged at `#0` and `KU(h(?1))` at `#1`: two terms… -/
-def kuTwoCtx : Ctx S :=
+private def kuTwoCtx : Ctx S :=
   [Constraint.observed (.KU x) ⟨0⟩, Constraint.observed (.KU hy) ⟨1⟩]
 
 /-- …and one, once the context has `?0 = h(?1)`. -/

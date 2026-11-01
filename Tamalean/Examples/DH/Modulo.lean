@@ -158,23 +158,23 @@ theorem holds_full_of_base {φ : TraceFormula protocolSig}
 
 abbrev Term := protocolSig.GTerm
 
-def A : Term := .const "A"
-def B : Term := .const "B"
-def skA : Term := .fresh 0
-def skB : Term := .fresh 1
-def ridA : Term := .fresh 2
-def ridB : Term := .fresh 3
-def x : Term := .fresh 4
-def y : Term := .fresh 5
+private def A : Term := .const "A"
+private def B : Term := .const "B"
+private def skA : Term := .fresh 0
+private def skB : Term := .fresh 1
+private def ridA : Term := .fresh 2
+private def ridB : Term := .fresh 3
+private def x : Term := .fresh 4
+private def y : Term := .fresh 5
 
-def exp (a b : Term) : Term := .func .exp [a, b]
-def sign (m k : Term) : Term := .func .sign [m, k]
-def format (a b c d e : Term) : Term := .func .format [a, b, c, d, e]
+private def exp (a b : Term) : Term := .func .exp [a, b]
+private def sign (m k : Term) : Term := .func .sign [m, k]
+private def format (a b c d e : Term) : Term := .func .format [a, b, c, d, e]
 
-def gx : Term := exp (.const "g") x
-def gy : Term := exp (.const "g") y
-def bobSignature : Term := sign (format (.const "0") B A gx gy) skB
-def aliceSignature : Term := sign (format (.const "1") A B gy gx) skA
+private def gx : Term := exp (.const "g") x
+private def gy : Term := exp (.const "g") y
+private def bobSignature : Term := sign (format (.const "0") B A gx gy) skB
+private def aliceSignature : Term := sign (format (.const "1") A B gy gx) skA
 
 /-- **The honest run**: two key registrations, both session setups, Alice's share, Bob's signed
 response and Alice's signed confirmation, each relayed by the attacker's `irecv`, `coerce` and

@@ -35,9 +35,9 @@ section NotBefore
 open Tamalean.Test.Checker.OpenEquality (sig freeReg)
 
 private def lt (a b : Nat) : Constraint sig := Constraint.ltIdx ⟨a⟩ ⟨b⟩
-def nlt (a b : Nat) : Constraint sig := .formula (.atom false (.tLt ⟨a⟩ ⟨b⟩))
+private def nlt (a b : Nat) : Constraint sig := .formula (.atom false (.tLt ⟨a⟩ ⟨b⟩))
 private def eq (a b : Nat) : Constraint sig := .formula (.atom true (.tEq ⟨a⟩ ⟨b⟩))
-def ne (a b : Nat) : Constraint sig := .formula (.atom false (.tEq ⟨a⟩ ⟨b⟩))
+private def ne (a b : Nat) : Constraint sig := .formula (.atom false (.tEq ⟨a⟩ ⟨b⟩))
 
 /-- `¬(#0 < #1)`: `#0 = #1`, or `#1 < #0`. -/
 example : checkReduction freeReg [nlt 0 1] (.splitNotBefore ⟨0⟩ ⟨1⟩) =
@@ -77,9 +77,9 @@ section Resolved
 open Tamalean.Test.Checker.OpenEquality (sig freeReg acReg)
 
 abbrev P := sig.GTermPattern
-def mv (i : Nat) : P := .metaVar ⟨i⟩
-def g : P := .const "g"
-def pr (s t : P) : P := .func .pair [s, t]
+private def mv (i : Nat) : P := .metaVar ⟨i⟩
+private def g : P := .const "g"
+private def pr (s t : P) : P := .func .pair [s, t]
 private def un (s t : P) : P := .func .mun [s, t]
 
 /-- `?1 = <?0, g>`, and then `?1 = <<?0, g>, g>`.  The first defines `?1`, so the second is no

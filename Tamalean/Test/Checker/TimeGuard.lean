@@ -21,9 +21,9 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker
 
 open Tamalean.Test.Checker.OpenEquality (sig acReg)
 
-def run (t : sig.GTermPattern) : GActionPattern sig := .ProtoAction .run [t]
+private def run (t : sig.GTermPattern) : GActionPattern sig := .ProtoAction .run [t]
 
-def key (a b : Nat) : sig.GTermPattern :=
+private def key (a b : Nat) : sig.GTermPattern :=
   .func .mun [.func .mun [.const "g", .metaVar ⟨a⟩], .metaVar ⟨b⟩]
 
 /-- `Run((g ∪ x) ∪ y)` at `#1` before `#0`, and the guarded negative

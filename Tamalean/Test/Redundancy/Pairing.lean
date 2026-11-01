@@ -385,20 +385,20 @@ example : ReductionEvidence.transparent
 
 /-! ## The elimination on a concrete trace -/
 
-def A : Term := .const "A"
-def B : Term := .const "B"
-def psk : Term := .fresh 0
-def sid : Term := .fresh 1
-def n : Term := .fresh 2
-def one : Term := .const "1"
+private def A : Term := .const "A"
+private def B : Term := .const "B"
+private def psk : Term := .fresh 0
+private def sid : Term := .fresh 1
+private def n : Term := .fresh 2
+private def one : Term := .const "1"
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-def vals (ts : List Term) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
+private def vals (ts : List Term) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
 
 /-- An initiator sends `senc(<'1', ~n>, ~psk)`; the key is revealed; the attacker decrypts the
 message and coerces the pair it holds by deconstruction to construction knowledge, then sends
 it. -/
-def coercedPair : List (GLawfulProtocolRule S × S.TermValuation) :=
+private def coercedPair : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(AttackerRules.fr S, vals [psk]),
    (registerPsk, vals [psk, A, B]),
    (AttackerRules.fr S, vals [sid]),
@@ -464,7 +464,7 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 
 /-! ## The branch of eager splitting -/
 
-def pairPat : S.GTermPattern := .func .pair [one.toPattern, .metaVar ⟨0⟩]
+private def pairPat : S.GTermPattern := .func .pair [one.toPattern, .metaVar ⟨0⟩]
 
 /-- A logged `KU(<'1', ?0>)` at `#0`. -/
 private def splitCtx : Ctx S := [Constraint.observed (.KU pairPat) ⟨0⟩]
@@ -517,11 +517,11 @@ The checker keeps the equations of a context and does not substitute them, so a 
 the split read the term after the context's definitions, as Tamarin reads it after its
 substitution. -/
 
-def v : S.GTermPattern := .metaVar ⟨1⟩
+private def v : S.GTermPattern := .metaVar ⟨1⟩
 
 /-- A `coerce` of `?1` at `#0`, as the search records the step a logged `KU(?1)` came from: its
 node, with its action next to it. -/
-def coerceVarCtx : Ctx S :=
+private def coerceVarCtx : Ctx S :=
   [.node ⟨0⟩ ⟨AttackerRules.coerce S, [v]⟩, Constraint.observed (.KU v) ⟨0⟩]
 
 /-- Nothing closes it: `?1` may be any message… -/

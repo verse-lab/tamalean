@@ -550,7 +550,7 @@ def nf (t : Term) : Term := registry.theory.normTerm t
 private def w : Term := .fresh 0
 def h : Term := .fresh 1
 private def e : Term := .fresh 2
-def f : Term := .fresh 3
+private def f : Term := .fresh 3
 private def c : Term := .fresh 4
 private def iw : Term := nf (.func .inv [w])
 private def B : Term := nf (.func .exp [.func .exp [iw, e], f])
@@ -632,7 +632,7 @@ abbrev requirements : DeductionRequirements registry theorySymbols :=
   registryNormalDeduction
 
 def nf (t : Term) : Term := registry.theory.normTerm t
-def s : Term := .fresh 0
+private def s : Term := .fresh 0
 def k : Term := .fresh 1
 private def gs : Term := .func .g [s]
 private def ct : Term := .func .enc [gs, k]

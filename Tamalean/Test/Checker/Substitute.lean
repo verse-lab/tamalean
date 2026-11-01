@@ -65,7 +65,7 @@ abbrev S := protocolSig
 abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
-def g : Pat := .const "g"
+private def g : Pat := .const "g"
 private def expP (b e : Pat) : Pat := .func .exp [b, e]
 private def multP (a b : Pat) : Pat := .func .mult [a, b]
 private def pairP (a b : Pat) : Pat := .func .pair [a, b]
