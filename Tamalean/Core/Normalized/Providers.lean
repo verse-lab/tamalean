@@ -1,4 +1,6 @@
-import Tamalean.Core.Normalized.Origination
+module
+
+public import Tamalean.Core.Normalized.Origination
 
 /-!
 # The provider assignment of a trace
@@ -26,6 +28,8 @@ Edges will use two corollaries: a linear conclusion supplies at most one premise
 (`Providers.linear_supplies_one`), and a premise has one provider (`Providers.provider_unique`).
 `providersB` decides `Providers` on a concrete trace (`providers_of_providersB`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

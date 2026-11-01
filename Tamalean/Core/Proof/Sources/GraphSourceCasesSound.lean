@@ -1,11 +1,13 @@
-import Tamalean.Engine.Proof.Sources.GraphSourceCases
-import Tamalean.Core.Proof.Sources.SourceCasesSound
-import Tamalean.Core.Proof.Checker.ExploitSound
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Proof.Constraints.ConstraintSound
-import Tamalean.Core.Proof.Constraints.ExpandSound
-import Tamalean.Core.Proof.Constraints.Extending
-import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+module
+
+public import Tamalean.Engine.Proof.Sources.GraphSourceCases
+public import Tamalean.Core.Proof.Sources.SourceCasesSound
+public import Tamalean.Core.Proof.Checker.ExploitSound
+public import Tamalean.Core.Normalized.Origination
+public import Tamalean.Core.Proof.Constraints.ConstraintSound
+public import Tamalean.Core.Proof.Constraints.ExpandSound
+public import Tamalean.Core.Proof.Constraints.Extending
+public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 
 /-!
 # The cases of a graph source that an invariant proves: the proofs
@@ -31,6 +33,8 @@ Each part's slots are its node's and those from its base of exploitation up
 (`withExploit_nodeBody_slot`), so the parts are put together at disjoint slots.  The code they
 are about is in `GraphSourceCases.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

@@ -1,6 +1,8 @@
-import Tamalean.Core.Search.Invariant.Decompositions
-import Tamalean.Core.Proof.Checker.SubstituteSound
-import Tamalean.Core.Proof.Checker.NormalizeSound
+module
+
+public import Tamalean.Core.Search.Invariant.Decompositions
+public import Tamalean.Core.Proof.Checker.SubstituteSound
+public import Tamalean.Core.Proof.Checker.NormalizeSound
 
 /-!
 # A realization of a context the checker reaches realizes the seed
@@ -17,6 +19,8 @@ This is a relation between a context and its cases, not a property of a context,
 invariant of the framework (`LocalInv`): every piece keeps it for free, since a case built of
 pieces contains its context, and only the two rewrites have an obligation, their soundness.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

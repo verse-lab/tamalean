@@ -1,6 +1,10 @@
-import Tamalean.Theories.DHGroup.Normalize
-import Tamalean.Theories.ACU
-import Tamalean.Engine.Theory.Groups
+module
+
+public import Tamalean.Theories.DHGroup.Normalize
+public import Tamalean.Theories.ACU
+public import Tamalean.Engine.Theory.Groups
+
+@[expose] public section
 
 open Tamalean.Core
 

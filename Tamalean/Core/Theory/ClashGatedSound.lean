@@ -1,6 +1,8 @@
-import Tamalean.Engine.Theory.ClashGated
-import Tamalean.Core.Theory.ClashSound
-import Tamalean.Core.Theory.ACNormalizeSpec
+module
+
+public import Tamalean.Engine.Theory.ClashGated
+public import Tamalean.Core.Theory.ClashSound
+public import Tamalean.Core.Theory.ACNormalizeSpec
 
 /-!
 # The gated clash: the proofs
@@ -8,6 +10,8 @@ import Tamalean.Core.Theory.ACNormalizeSpec
 The soundness of `clash` gated by what a normalizer preserves.  The code they are about is in
 `ClashGated.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

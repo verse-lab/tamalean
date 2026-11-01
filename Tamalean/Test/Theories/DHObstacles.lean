@@ -1,5 +1,9 @@
-import Tamalean.Examples.DH.Modulo
-import Tamalean.Core.Proof.Matching.Determinacy
+module
+
+public import Tamalean.Examples.DH.Modulo
+public import Tamalean.Core.Proof.Matching.Determinacy
+meta import Tamalean.Examples.DH.Modulo
+meta import Tamalean.Core.Proof.Matching.Determinacy
 
 /-!
 # Normalizing the trace: what it buys, and what it does not
@@ -76,6 +80,8 @@ therefore buys that style more directly; backward search must retain the additio
 source-parameter constraints described above.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Theories.DHObstacles
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Examples.DH Tamalean.Examples.DH.DH
@@ -90,11 +96,11 @@ theorem eq_iff_of_normalized {s t : protocolSig.GTerm}
 
 /-! ## The counterexamples, on the case study's own shape -/
 
-private abbrev T := protocolSig.GTerm
-private def g : T := .const "g"
-private def a : T := .fresh 0
-private def b : T := .fresh 1
-private def ex (s t : T) : T := .func .exp [s, t]
+abbrev T := protocolSig.GTerm
+def g : T := .const "g"
+def a : T := .fresh 0
+def b : T := .fresh 1
+def ex (s t : T) : T := .func .exp [s, t]
 
 /-- `Alice_recvAndSend`'s key as a pattern: `key = Y^x`, with `Y` and `x` both
 variables.  This is the shape, verbatim from the model. -/

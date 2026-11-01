@@ -1,5 +1,9 @@
-import Tamalean.Examples.Minimal.Properties
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Examples.Minimal.Properties
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # `tamalean.nativeCheck` — the development mode
@@ -14,6 +18,8 @@ Only `example`s use the option here, so no theorem of the library depends on the
 Measured on nonce secrecy below (`lake lean`, Tamalean.Core compiled): the search takes 0.5 s either
 way; the kernel checks `certify`'s plan in 11.5 s, compiled code in under 0.1 s.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Tactics.NativeCheck
 

@@ -1,5 +1,9 @@
-import Tamalean.Core
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # Source tables: an entry with a proved lemma seeded
@@ -30,6 +34,8 @@ rule produces.  `never_opened`, that no step logs `Opened`, is proved by `certif
   its plan starts from its goal, and its certificate needs no proof for the seeds.
 -/
 
+@[expose] public section
+
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
 namespace Tamalean.Test.Sources.SeededEntry
@@ -57,11 +63,11 @@ end
 
 namespace SeededGate
 
-private abbrev S := protocolSig
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
-private abbrev D : CriteriaData S := criteria.checkerData
-private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-private def sencP (m k : S.GTermPattern) : S.GTermPattern := .func .senc [m, k]
+abbrev S := protocolSig
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev D : CriteriaData S := criteria.checkerData
+def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
+def sencP (m k : S.GTermPattern) : S.GTermPattern := .func .senc [m, k]
 
 /-- A context, printed. -/
 private def render (ctx : Ctx S) : List String :=

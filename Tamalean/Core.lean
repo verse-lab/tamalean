@@ -1,178 +1,182 @@
-import Tamalean.Engine
-import Tamalean.Core.Theory.ACNormalizeSpec
-import Tamalean.Core.Theory.ACComposable
-import Tamalean.Core.Proof.Sources.AtomicSourcesSound
-import Tamalean.Core.Theory.BagCountSound
-import Tamalean.Core.Theory.Canon
-import Tamalean.Core.Proof.Matching.CertCheckSound
-import Tamalean.Core.Theory.ClashSound
-import Tamalean.Core.Proof.Constraints.ClashCloserSound
-import Tamalean.Core.Theory.ClashGatedSound
-import Tamalean.Core.Proof.Constraints.ConstraintSound
-import Tamalean.Core.Proof.Constraints.ExpandSound
-import Tamalean.Core.Proof.Constraints.Extending
-import Tamalean.Core.Normalized.ConstraintEvalSound
-import Tamalean.Core.Normalized.ConstraintLanguageSound
-import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
-import Tamalean.Core.Normalized.DeconChain
-import Tamalean.Core.Proof.Sources.Deduction
-import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Core.Normalized.DestructorFreeSound
-import Tamalean.Core.FullAttacker.Registry
-import Tamalean.Core.FullAttacker.Inclusion
-import Tamalean.Core.Theory.DestructorConservativeSound
-import Tamalean.Core.Normalized.ConstructorLaws
-import Tamalean.Core.Normalized.Constructible
-import Tamalean.Core.Theory.RTheoryFreshSound
-import Tamalean.Core.Proof.Sources.FreshSafeOnConstructorsSound
-import Tamalean.Core.Theory.DestructorAlienHead
-import Tamalean.Core.Theory.DestructorMatchSound
-import Tamalean.Core.Proof.Matching.Determinacy
-import Tamalean.Core.Normalized.FreshnessSound
-import Tamalean.Core.Theory.FreshSubtermSound
-import Tamalean.Core.Proof.Constraints.FreshTwiceSound
-import Tamalean.Core.Proof.Constraints.HeadsSound
-import Tamalean.Core.NonRedundant.GuardedInvarianceSound
-import Tamalean.Core.Proof.Uniqueness.Lineage
-import Tamalean.Core.Proof.Uniqueness.LineageCheckSound
-import Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
-import Tamalean.Core.Normalized.LinearitySound
-import Tamalean.Core.Proof.Matching.MatchDom
-import Tamalean.Core.Normalized.ModuloTheorySound
-import Tamalean.Core.Proof.Checker.NodeEqSound
-import Tamalean.Core.Proof.Checker.EdgesSound
-import Tamalean.Core.Proof.Checker.ExploitSound
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Theory.NormalizationSpecSound
-import Tamalean.Core.ModuloE.EquationsSound
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Normalized.StandardRegistrySound
-import Tamalean.Core.Normalized.Providers
-import Tamalean.Core.Normalized.ProvidersReplay
-import Tamalean.Core.Search.SolvedFormSound
-import Tamalean.Core.Search.GoalReader
-import Tamalean.Core.Search.SeedSound
-import Tamalean.Core.Search.LayoutSound
-import Tamalean.Core.Search.CaseSupply
-import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Search.ProgressMoves
-import Tamalean.Core.Search.Resolution
-import Tamalean.Core.Search.EagerMoves
-import Tamalean.Core.Search.OrderMoves
-import Tamalean.Core.Search.ProvenanceMoves
-import Tamalean.Core.Search.VariableWalk
-import Tamalean.Core.Search.FreshMoves
-import Tamalean.Core.Search.EquationMoves
-import Tamalean.Core.Search.SearchInstances
-import Tamalean.Core.Search.CoveredSlots
-import Tamalean.Core.Search.GuardedSeed
-import Tamalean.Core.Search.SearchConcrete
-import Tamalean.Core.Search.Invariant.Pieces
-import Tamalean.Core.Search.Invariant.Decompositions
-import Tamalean.Core.Search.Invariant.Shape
-import Tamalean.Core.Search.Invariant.NoNormalForm
-import Tamalean.Core.Search.Invariant.NodesOfRegistry
-import Tamalean.Core.Search.Invariant.SidesRecorded
-import Tamalean.Core.Search.Invariant.GuardSim
-import Tamalean.Core.Search.Invariant.InstanceSim
-import Tamalean.Core.Search.Invariant.GuardedUniversals
-import Tamalean.Core.Search.Invariant.Unifiers
-import Tamalean.Core.Search.Invariant.Unified
-import Tamalean.Core.Search.Invariant.KULogged
-import Tamalean.Core.Search.Invariant.EvalGuardSim
-import Tamalean.Core.Search.Invariant.DecidedFormulas
-import Tamalean.Core.Search.Invariant.SeedRealized
-import Tamalean.Core.Search.Invariant.ChainStarts
-import Tamalean.Core.Search.Invariant.ChainsAtKD
-import Tamalean.Core.Search.Invariant.Followed
-import Tamalean.Core.Search.Invariant.BindersOccur
-import Tamalean.Core.Search.Invariant.TakersCover
-import Tamalean.Core.Search.Invariants
-import Tamalean.Core.Search.FormulasHold
-import Tamalean.Core.Search.UniversalsHold
-import Tamalean.Core.Search.GuardsMatch
-import Tamalean.Core.Search.Driver
-import Tamalean.Core.Search.CertifyData
-import Tamalean.Core.Search.AttackerMoves
-import Tamalean.Core.Search.Completeness
-import Tamalean.Core.ModuloE.QuotientSemantics
-import Tamalean.Core.Normalized.QuotientTransfer
-import Tamalean.Core.NonRedundant.Redundancy
-import Tamalean.Core.NonRedundant.Merges
-import Tamalean.Core.NonRedundant.DeconstructionFirst
-import Tamalean.Core.NonRedundant.Known
-import Tamalean.Core.Proof.Checker.KdChainsSound
-import Tamalean.Core.Proof.Checker.RedundancyBuiltin
-import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
-import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
-import Tamalean.Core.Proof.Checker.RedundancyDeduction
-import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
-import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
-import Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
-import Tamalean.Core.Proof.Checker.RedundancyFreshSound
-import Tamalean.Core.Proof.Checker.RedundancyNormal
-import Tamalean.Core.Proof.Checker.RedundancyPairingSound
-import Tamalean.Core.Proof.Checker.RedundancyPatternsSound
-import Tamalean.Core.Proof.Checker.RedundancyUnion
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-import Tamalean.Core.Proof.Checker.RenameSound
-import Tamalean.Core.Proof.Leaves.Lemmas
-import Tamalean.Core.Normalized.RegistrySound
-import Tamalean.Core.FullAttacker.RenamingInvarianceSound
-import Tamalean.Core.FullAttacker.Swap
-import Tamalean.Core.FullAttacker.Requirements
-import Tamalean.Core.FullAttacker.Origin
-import Tamalean.Core.FullAttacker.Union
-import Tamalean.Core.FullAttacker.Simulation
-import Tamalean.Core.FullAttacker.Bridge
-import Tamalean.Core.FullAttacker.Instance
-import Tamalean.Core.Theory.RTheorySound
-import Tamalean.Core.Normalized.Semantics
-import Tamalean.Core.Theory.SortedInsertSound
-import Tamalean.Core.Proof.Sources.GraphSourcesSound
-import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
-import Tamalean.Core.Proof.Sources.GraphSourceSplitSound
-import Tamalean.Core.Proof.Sources.SourceCasesSound
-import Tamalean.Core.Proof.Sources.TraceFacts
-import Tamalean.Core.Theory.SpineSpec
-import Tamalean.Core.Theory.SpineSubterm
-import Tamalean.Core.Theory.TheorySound
-import Tamalean.Core.Theory.TermOrderSound
-import Tamalean.Core.Proof.Sources.TheorySources
-import Tamalean.Core.Normalized.TraceFormula
-import Tamalean.Core.Proof.Matching.UnifySound
-import Tamalean.Core.Proof.Matching.ValuationsBridge
-import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-import Tamalean.Core.Proof.Invariants.KnowledgeAtom
-import Tamalean.Core.Proof.Invariants.FreshOrigin
-import Tamalean.Core.Theory.GroundLayerSound
-import Tamalean.Core.Theory.RootHeads
-import Tamalean.Core.Theory.UnionNormalForm
-import Tamalean.Core.Normalized.GroundConservativeSound
-import Tamalean.Core.Proof.Invariants.ExposureCoverSound
-import Tamalean.Core.Proof.Invariants.ExposureGraphSound
-import Tamalean.Core.Proof.Invariants.InvariantCoverSound
-import Tamalean.Core.Theory.LayerAtomsSound
-import Tamalean.Core.Proof.Invariants.TheoryExposureSound
-import Tamalean.Core.Proof.Invariants.ACLayerAtoms
-import Tamalean.Core.Proof.Invariants.KeyedOriginSound
-import Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
-import Tamalean.Core.Normalized.TraceReplay
-import Tamalean.Core.Normalized.UnionDeconstruction
-import Tamalean.Core.Normalized.TraceEvalSound
-import Tamalean.Core.Normalized.TraceEvalDecided
-import Tamalean.Core.Normalized.WitnessSound
-import Tamalean.Core.NonRedundant.TraceSurgery
-import Tamalean.Core.Normalized.WellFormed
-import Tamalean.Core.EngineNames
-import Mathlib.Tactic.Linter.UnusedTactic
+module
+
+public import Tamalean.Engine
+public import Tamalean.Core.Theory.ACNormalizeSpec
+public import Tamalean.Core.Theory.ACComposable
+public import Tamalean.Core.Proof.Sources.AtomicSourcesSound
+public import Tamalean.Core.Theory.BagCountSound
+public import Tamalean.Core.Theory.Canon
+public import Tamalean.Core.Proof.Matching.CertCheckSound
+public import Tamalean.Core.Theory.ClashSound
+public import Tamalean.Core.Proof.Constraints.ClashCloserSound
+public import Tamalean.Core.Theory.ClashGatedSound
+public import Tamalean.Core.Proof.Constraints.ConstraintSound
+public import Tamalean.Core.Proof.Constraints.ExpandSound
+public import Tamalean.Core.Proof.Constraints.Extending
+public import Tamalean.Core.Normalized.ConstraintEvalSound
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
+public import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
+public import Tamalean.Core.Normalized.DeconChain
+public import Tamalean.Core.Proof.Sources.Deduction
+public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Core.Normalized.DestructorFreeSound
+public import Tamalean.Core.FullAttacker.Registry
+public import Tamalean.Core.FullAttacker.Inclusion
+public import Tamalean.Core.Theory.DestructorConservativeSound
+public import Tamalean.Core.Normalized.ConstructorLaws
+public import Tamalean.Core.Normalized.Constructible
+public import Tamalean.Core.Theory.RTheoryFreshSound
+public import Tamalean.Core.Proof.Sources.FreshSafeOnConstructorsSound
+public import Tamalean.Core.Theory.DestructorAlienHead
+public import Tamalean.Core.Theory.DestructorMatchSound
+public import Tamalean.Core.Proof.Matching.Determinacy
+public import Tamalean.Core.Normalized.FreshnessSound
+public import Tamalean.Core.Theory.FreshSubtermSound
+public import Tamalean.Core.Proof.Constraints.FreshTwiceSound
+public import Tamalean.Core.Proof.Constraints.HeadsSound
+public import Tamalean.Core.NonRedundant.GuardedInvarianceSound
+public import Tamalean.Core.Proof.Uniqueness.Lineage
+public import Tamalean.Core.Proof.Uniqueness.LineageCheckSound
+public import Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
+public import Tamalean.Core.Normalized.LinearitySound
+public import Tamalean.Core.Proof.Matching.MatchDom
+public import Tamalean.Core.Normalized.ModuloTheorySound
+public import Tamalean.Core.Proof.Checker.NodeEqSound
+public import Tamalean.Core.Proof.Checker.EdgesSound
+public import Tamalean.Core.Proof.Checker.ExploitSound
+public import Tamalean.Core.Normalized.NodeSound
+public import Tamalean.Core.Theory.NormalizationSpecSound
+public import Tamalean.Core.ModuloE.EquationsSound
+public import Tamalean.Core.Normalized.Origination
+public import Tamalean.Core.Normalized.StandardRegistrySound
+public import Tamalean.Core.Normalized.Providers
+public import Tamalean.Core.Normalized.ProvidersReplay
+public import Tamalean.Core.Search.SolvedFormSound
+public import Tamalean.Core.Search.GoalReader
+public import Tamalean.Core.Search.SeedSound
+public import Tamalean.Core.Search.LayoutSound
+public import Tamalean.Core.Search.CaseSupply
+public import Tamalean.Core.Search.ReachedSound
+public import Tamalean.Core.Search.ProgressMoves
+public import Tamalean.Core.Search.Resolution
+public import Tamalean.Core.Search.EagerMoves
+public import Tamalean.Core.Search.OrderMoves
+public import Tamalean.Core.Search.ProvenanceMoves
+public import Tamalean.Core.Search.VariableWalk
+public import Tamalean.Core.Search.FreshMoves
+public import Tamalean.Core.Search.EquationMoves
+public import Tamalean.Core.Search.SearchInstances
+public import Tamalean.Core.Search.CoveredSlots
+public import Tamalean.Core.Search.GuardedSeed
+public import Tamalean.Core.Search.SearchConcrete
+public import Tamalean.Core.Search.Invariant.Pieces
+public import Tamalean.Core.Search.Invariant.Decompositions
+public import Tamalean.Core.Search.Invariant.Shape
+public import Tamalean.Core.Search.Invariant.NoNormalForm
+public import Tamalean.Core.Search.Invariant.NodesOfRegistry
+public import Tamalean.Core.Search.Invariant.SidesRecorded
+public import Tamalean.Core.Search.Invariant.GuardSim
+public import Tamalean.Core.Search.Invariant.InstanceSim
+public import Tamalean.Core.Search.Invariant.GuardedUniversals
+public import Tamalean.Core.Search.Invariant.Unifiers
+public import Tamalean.Core.Search.Invariant.Unified
+public import Tamalean.Core.Search.Invariant.KULogged
+public import Tamalean.Core.Search.Invariant.EvalGuardSim
+public import Tamalean.Core.Search.Invariant.DecidedFormulas
+public import Tamalean.Core.Search.Invariant.SeedRealized
+public import Tamalean.Core.Search.Invariant.ChainStarts
+public import Tamalean.Core.Search.Invariant.ChainsAtKD
+public import Tamalean.Core.Search.Invariant.Followed
+public import Tamalean.Core.Search.Invariant.BindersOccur
+public import Tamalean.Core.Search.Invariant.TakersCover
+public import Tamalean.Core.Search.Invariants
+public import Tamalean.Core.Search.FormulasHold
+public import Tamalean.Core.Search.UniversalsHold
+public import Tamalean.Core.Search.GuardsMatch
+public import Tamalean.Core.Search.Driver
+public import Tamalean.Core.Search.CertifyData
+public import Tamalean.Core.Search.AttackerMoves
+public import Tamalean.Core.Search.Completeness
+public import Tamalean.Core.ModuloE.QuotientSemantics
+public import Tamalean.Core.Normalized.QuotientTransfer
+public import Tamalean.Core.NonRedundant.Redundancy
+public import Tamalean.Core.NonRedundant.Merges
+public import Tamalean.Core.NonRedundant.DeconstructionFirst
+public import Tamalean.Core.NonRedundant.Known
+public import Tamalean.Core.Proof.Checker.KdChainsSound
+public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
+public import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+public import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
+public import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
+public import Tamalean.Core.Proof.Checker.RedundancyDeduction
+public import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
+public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
+public import Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
+public import Tamalean.Core.Proof.Checker.RedundancyFreshSound
+public import Tamalean.Core.Proof.Checker.RedundancyNormal
+public import Tamalean.Core.Proof.Checker.RedundancyPairingSound
+public import Tamalean.Core.Proof.Checker.RedundancyPatternsSound
+public import Tamalean.Core.Proof.Checker.RedundancyUnion
+public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Core.Proof.Checker.RenameSound
+public import Tamalean.Core.Proof.Leaves.Lemmas
+public import Tamalean.Core.Normalized.RegistrySound
+public import Tamalean.Core.FullAttacker.RenamingInvarianceSound
+public import Tamalean.Core.FullAttacker.Swap
+public import Tamalean.Core.FullAttacker.Requirements
+public import Tamalean.Core.FullAttacker.Origin
+public import Tamalean.Core.FullAttacker.Union
+public import Tamalean.Core.FullAttacker.Simulation
+public import Tamalean.Core.FullAttacker.Bridge
+public import Tamalean.Core.FullAttacker.Instance
+public import Tamalean.Core.Theory.RTheorySound
+public import Tamalean.Core.Normalized.Semantics
+public import Tamalean.Core.Theory.SortedInsertSound
+public import Tamalean.Core.Proof.Sources.GraphSourcesSound
+public import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
+public import Tamalean.Core.Proof.Sources.GraphSourceSplitSound
+public import Tamalean.Core.Proof.Sources.SourceCasesSound
+public import Tamalean.Core.Proof.Sources.TraceFacts
+public import Tamalean.Core.Theory.SpineSpec
+public import Tamalean.Core.Theory.SpineSubterm
+public import Tamalean.Core.Theory.TheorySound
+public import Tamalean.Core.Theory.TermOrderSound
+public import Tamalean.Core.Proof.Sources.TheorySources
+public import Tamalean.Core.Normalized.TraceFormula
+public import Tamalean.Core.Proof.Matching.UnifySound
+public import Tamalean.Core.Proof.Matching.ValuationsBridge
+public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+public import Tamalean.Core.Proof.Invariants.KnowledgeAtom
+public import Tamalean.Core.Proof.Invariants.FreshOrigin
+public import Tamalean.Core.Theory.GroundLayerSound
+public import Tamalean.Core.Theory.RootHeads
+public import Tamalean.Core.Theory.UnionNormalForm
+public import Tamalean.Core.Normalized.GroundConservativeSound
+public import Tamalean.Core.Proof.Invariants.ExposureCoverSound
+public import Tamalean.Core.Proof.Invariants.ExposureGraphSound
+public import Tamalean.Core.Proof.Invariants.InvariantCoverSound
+public import Tamalean.Core.Theory.LayerAtomsSound
+public import Tamalean.Core.Proof.Invariants.TheoryExposureSound
+public import Tamalean.Core.Proof.Invariants.ACLayerAtoms
+public import Tamalean.Core.Proof.Invariants.KeyedOriginSound
+public import Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
+public import Tamalean.Core.Normalized.TraceReplay
+public import Tamalean.Core.Normalized.UnionDeconstruction
+public import Tamalean.Core.Normalized.TraceEvalSound
+public import Tamalean.Core.Normalized.TraceEvalDecided
+public import Tamalean.Core.Normalized.WitnessSound
+public import Tamalean.Core.NonRedundant.TraceSurgery
+public import Tamalean.Core.Normalized.WellFormed
+public import Tamalean.Core.EngineNames
+public import Mathlib.Tactic.Linter.UnusedTactic
 
 /-! ## Mathlib's unused-tactic linter
 
 `steps?` and `visualize` only display the goal, so they never change it.  The engine, which
 defines them, imports no Mathlib; registered here, the linter does not report them in files that
 import the proof library. -/
+
+@[expose] public section
 
 #allow_unused_tactic! Tamalean.Core.Refutation.Interactive.stepsStx
   Tamalean.Core.Refutation.Interactive.visualizeStx

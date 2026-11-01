@@ -1,15 +1,19 @@
-import Tamalean.Theories.Xor.Normalize
-import Tamalean.Theories.Xor.NormalizeSpec
-import Tamalean.Theories.Xor.Theory
-import Tamalean.Theories.Xor.Composable
-import Tamalean.Theories.Xor.FreshSubterm
-import Tamalean.Theories.Xor.Atoms
-import Tamalean.Theories.Xor.Bag
-import Tamalean.Theories.Xor.Exposure
-import Tamalean.Theories.Xor.Extraction
-import Tamalean.Theories.Xor.Swap
-import Tamalean.Theories.Xor.Leaves
-import Tamalean.Theories.Xor.Deduction
-import Tamalean.Theories.Xor.DeductionClosure
-import Tamalean.Theories.Xor.DeductionPatterns
-import Tamalean.Theories.Xor.NormalDeduction
+module
+
+public import Tamalean.Theories.Xor.Normalize
+public import Tamalean.Theories.Xor.NormalizeSpec
+public import Tamalean.Theories.Xor.Theory
+public import Tamalean.Theories.Xor.Composable
+public import Tamalean.Theories.Xor.FreshSubterm
+public import Tamalean.Theories.Xor.Atoms
+public import Tamalean.Theories.Xor.Bag
+public import Tamalean.Theories.Xor.Exposure
+public import Tamalean.Theories.Xor.Extraction
+public import Tamalean.Theories.Xor.Swap
+public import Tamalean.Theories.Xor.Leaves
+public import Tamalean.Theories.Xor.Deduction
+public import Tamalean.Theories.Xor.DeductionClosure
+public import Tamalean.Theories.Xor.DeductionPatterns
+public import Tamalean.Theories.Xor.NormalDeduction
+
+@[expose] public section

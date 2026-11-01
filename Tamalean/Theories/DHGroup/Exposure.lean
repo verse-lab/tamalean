@@ -1,5 +1,7 @@
-import Tamalean.Theories.DHGroup.Atoms
-import Tamalean.Core.Proof.Invariants.TheoryExposureSound
+module
+
+public import Tamalean.Theories.DHGroup.Atoms
+public import Tamalean.Core.Proof.Invariants.TheoryExposureSound
 
 /-!
 # The exposure law for Tamarin's DH theory with a model's destructors
@@ -12,6 +14,8 @@ with ground equations), with the open table `theoryOpen (rtheory S) D`: every ar
 `exp`, `mult`, `inv` (the 0-ary `one` and `DH-neutral` have none), and the positions its
 destructor equations project through.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup
 

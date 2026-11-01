@@ -1,4 +1,6 @@
-import Tamalean.Engine.Theory.SortedInsert
+module
+
+public import Tamalean.Engine.Theory.SortedInsert
 
 /-!
 # Bags as sorted lists: parity cancellation
@@ -6,6 +8,8 @@ import Tamalean.Engine.Theory.SortedInsert
 `cancelPairs` deletes equal adjacent pairs, and `parity` sorts then cancels: the canonical list of
 the elements of odd multiplicity.  The proofs about these definitions are in `BagCountSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Sorted
 

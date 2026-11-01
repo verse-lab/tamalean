@@ -1,6 +1,8 @@
-import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Search.FormulaMoves
-import Tamalean.Core.Search.GoalReader
+module
+
+public import Tamalean.Core.Search.ReachedSound
+public import Tamalean.Core.Search.FormulaMoves
+public import Tamalean.Core.Search.GoalReader
 
 /-!
 # Moves at a leaf whose goals are open: chains, chases of facts
@@ -54,6 +56,8 @@ or a `KD` (`unexplained_KU_or_KD`).  `ProgressMoves.lean` proves the moves
 places every such fact in one of those ways (`KUPlaced`, `kuPlaced_of_leafFailure`,
 `kdPlaced_of_leafFailure`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

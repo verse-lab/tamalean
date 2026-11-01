@@ -1,5 +1,9 @@
-import Tamalean.Examples.DH.Model
-import Tamalean.Examples.DH.Modulo
+module
+
+public import Tamalean.Examples.DH.Model
+public import Tamalean.Examples.DH.Modulo
+meta import Tamalean.Examples.DH.Model
+meta import Tamalean.Examples.DH.Modulo
 
 /-!
 # The DH model, pinned down
@@ -8,6 +12,8 @@ What the frontend generates for `dh.spthy` (`Tamalean/Examples/DH/Model.lean`): 
 layers of its carrier, the attacker's axioms and the rules' validity; and the equations the
 model's statements are modulo (`Tamalean/Examples/DH/Modulo.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Frontend.DHModel
 

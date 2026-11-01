@@ -1,6 +1,8 @@
-import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Search.Invariant.GuardedUniversals
-import Tamalean.Core.Search.GoalReader
+module
+
+public import Tamalean.Core.Search.ReachedSound
+public import Tamalean.Core.Search.Invariant.GuardedUniversals
+public import Tamalean.Core.Search.GoalReader
 
 /-!
 # The formula condition of the solved check, at a leaf of the search
@@ -43,6 +45,8 @@ leaf the search reaches, or that no such leaf fails so (`Completeness.lean`,
   context (a context's expansion has its definitions, `ctxDefs_expand`), and every match the
   check accepts, the search's last tier walks and accepts.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

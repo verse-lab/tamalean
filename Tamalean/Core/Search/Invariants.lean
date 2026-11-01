@@ -1,10 +1,12 @@
-import Tamalean.Core.Search.Invariant.TakersCover
-import Tamalean.Core.Search.Invariant.ChainsAtKD
-import Tamalean.Core.Search.Invariant.DecidedFormulas
-import Tamalean.Core.Search.Invariant.BindersOccur
-import Tamalean.Core.Search.Invariant.KULogged
-import Tamalean.Core.Search.Invariant.Followed
-import Tamalean.Core.Search.FormulaMoves
+module
+
+public import Tamalean.Core.Search.Invariant.TakersCover
+public import Tamalean.Core.Search.Invariant.ChainsAtKD
+public import Tamalean.Core.Search.Invariant.DecidedFormulas
+public import Tamalean.Core.Search.Invariant.BindersOccur
+public import Tamalean.Core.Search.Invariant.KULogged
+public import Tamalean.Core.Search.Invariant.Followed
+public import Tamalean.Core.Search.FormulaMoves
 
 /-!
 # The invariants of the contexts the checker reaches
@@ -33,6 +35,8 @@ So a new invariant is one field here, one conjunct of `Invariant.conjunction` wi
 That a realization of a reached context realizes the seed relates two contexts, so it is no field
 (`Reached.holds_seed`, `Invariant/SeedRealized.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

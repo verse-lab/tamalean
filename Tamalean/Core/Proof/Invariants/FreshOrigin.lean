@@ -1,5 +1,7 @@
-import Tamalean.Core.Proof.Invariants.KnowledgeAtom
-import Tamalean.Core.Theory.FreshSubtermSound
+module
+
+public import Tamalean.Core.Proof.Invariants.KnowledgeAtom
+public import Tamalean.Core.Theory.FreshSubtermSound
 
 /-!
 # Fresh origin: a fresh name the attacker knows was drawn earlier
@@ -28,6 +30,8 @@ protocol's own outputs is generic:
 
 Nothing in this file mentions a protocol or a theory.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.KnowledgeInvariant
 

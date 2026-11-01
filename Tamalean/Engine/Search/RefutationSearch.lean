@@ -1,10 +1,12 @@
-import Tamalean.Engine.Syntax.Evaluated
-import Tamalean.Engine.Proof.Checker.RefutationChecker
-import Tamalean.Engine.Proof.Checker.RedundancyChecker
-import Tamalean.Engine.Proof.Uniqueness.LinearCollision
-import Tamalean.Engine.Search.PlanEncoding
-import Tamalean.Engine.Search.MatchModulo
-import Tamalean.Engine.Syntax.Shape
+module
+
+public import Tamalean.Engine.Syntax.Evaluated
+public import Tamalean.Engine.Proof.Checker.RefutationChecker
+public import Tamalean.Engine.Proof.Checker.RedundancyChecker
+public import Tamalean.Engine.Proof.Uniqueness.LinearCollision
+public import Tamalean.Engine.Search.PlanEncoding
+public import Tamalean.Engine.Search.MatchModulo
+public import Tamalean.Engine.Syntax.Shape
 
 /-!
 # Refutation search (Phase A) — the untrusted plan synthesizer
@@ -88,6 +90,8 @@ Being untrusted, nothing here carries a soundness obligation: a plan emitted her
 an explicit leaf for every case (`LeafHints`), which the kernel checks (`checkLeafPlan_sound`),
 and whose leaves are closed in Lean's context.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Constraints.Irreducible
-import Tamalean.Engine.Proof.Checker.SolveFor
+module
+
+public import Tamalean.Engine.Proof.Constraints.Irreducible
+public import Tamalean.Engine.Proof.Checker.SolveFor
 
 /-!
 # The variants of a term whose normal form a constraint asks for
@@ -49,6 +51,8 @@ Nothing here is about a theory: the table is the carrier's record.
 
 The proofs about these definitions are in `DefVariantsSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

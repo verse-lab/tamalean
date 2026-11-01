@@ -1,5 +1,7 @@
-import Tamalean.Engine.Theory.ACNormalize
-import Tamalean.Core.Theory.SpineSpec
+module
+
+public import Tamalean.Engine.Theory.ACNormalize
+public import Tamalean.Core.Theory.SpineSpec
 
 /-!
 # The AC engine, against the specification
@@ -27,6 +29,8 @@ used at the declared head.
 Nothing here imports a concrete theory: the theory library's AC carriers are *clients*
 of this module, not dependencies of it.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.AC
 

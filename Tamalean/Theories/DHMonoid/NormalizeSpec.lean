@@ -1,5 +1,9 @@
-import Tamalean.Theories.DHMonoid.Normalize
-import Tamalean.Core.Theory.RTheorySound
+module
+
+public import Tamalean.Theories.DHMonoid.Normalize
+public import Tamalean.Core.Theory.RTheorySound
+
+@[expose] public section
 
 open Tamalean.Core
 

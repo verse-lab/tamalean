@@ -1,3 +1,5 @@
+module
+
 /-!
 # A sort, numerals and a string order that the kernel evaluates
 
@@ -16,6 +18,9 @@ results:
 * `joinSep sep l`: the strings of `l` with `sep` between them, as `String.intercalate`.
 * `strCmp`: the lexicographic order of strings, `compare` on `String`.
 -/
+
+
+@[expose] public section
 
 namespace Tamalean.Core
 

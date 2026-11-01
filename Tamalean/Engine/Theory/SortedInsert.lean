@@ -1,4 +1,6 @@
-import Tamalean.Engine.Theory.TermOrder
+module
+
+public import Tamalean.Engine.Theory.TermOrder
 
 /-!
 # Sorted insertion for the term order
@@ -18,6 +20,8 @@ Structural recursion only — the kernel has to evaluate these under `decide`.
 
 The proofs about these definitions are in `SortedInsertSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Sorted
 

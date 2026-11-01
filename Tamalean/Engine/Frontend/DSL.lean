@@ -1,5 +1,9 @@
-import Tamalean.Engine.Normalized.Registry
-import Tamalean.Engine.Normalized.ModuloTheory
+module
+
+public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.ModuloTheory
+public meta import Tamalean.Engine.Normalized.Registry
+public meta import Tamalean.Engine.Normalized.ModuloTheory
 
 /-!
 # Tamarin-style property DSL
@@ -84,6 +88,8 @@ dot notation, resolved against the protocol's symbol types):
   (`formulaToGuarded`): it occurs in an action of the antecedent, or an equality of the
   antecedent fixes it, one whose other side the actions and earlier equalities fix.
 -/
+
+public meta section
 
 namespace Tamalean.Core
 

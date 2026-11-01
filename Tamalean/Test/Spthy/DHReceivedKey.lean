@@ -1,6 +1,11 @@
-import Tamalean.Core
-import Tamalean.Theories.DHGroup
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.DHGroup
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # A key from a share the attacker sends: the attack, through the variants of the key
@@ -26,6 +31,8 @@ where the attacker sends `'g'`.
 A term the sorts of its arguments leave one case, `'g'^~x` with `~x` fresh, is not split: its
 split would only mark it (`Checker.oneCase`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Spthy
 

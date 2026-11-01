@@ -1,24 +1,28 @@
-import Tamalean.Theories.DHGroup.Normalize
-import Tamalean.Theories.DHGroup.Signed
-import Tamalean.Theories.DHGroup.NormalizeSpec
-import Tamalean.Theories.DHGroup.Theory
-import Tamalean.Theories.DHGroup.Conservative
-import Tamalean.Theories.DHGroup.Composable
-import Tamalean.Theories.DHGroup.FreshSubterm
-import Tamalean.Theories.DHGroup.Atoms
-import Tamalean.Theories.DHGroup.Possible
-import Tamalean.Theories.DHGroup.PossCover
-import Tamalean.Theories.DHGroup.Exposure
-import Tamalean.Theories.DHGroup.Leaves
-import Tamalean.Theories.DHGroup.Swap
-import Tamalean.Theories.DHGroup.Factors
-import Tamalean.Theories.DHGroup.MultRestricted
-import Tamalean.Theories.DHGroup.FactorInvariant
-import Tamalean.Theories.DHGroup.Deduction
-import Tamalean.Theories.DHGroup.DeductionClosure
-import Tamalean.Theories.DHGroup.DeductionPatterns
-import Tamalean.Theories.DHGroup.NormalDeduction
-import Tamalean.Theories.DHGroup.DeductionOrder
-import Tamalean.Theories.DHGroup.FreshNames
-import Tamalean.Theories.DHGroup.Heads
-import Tamalean.Theories.DHGroup.Chains
+module
+
+public import Tamalean.Theories.DHGroup.Normalize
+public import Tamalean.Theories.DHGroup.Signed
+public import Tamalean.Theories.DHGroup.NormalizeSpec
+public import Tamalean.Theories.DHGroup.Theory
+public import Tamalean.Theories.DHGroup.Conservative
+public import Tamalean.Theories.DHGroup.Composable
+public import Tamalean.Theories.DHGroup.FreshSubterm
+public import Tamalean.Theories.DHGroup.Atoms
+public import Tamalean.Theories.DHGroup.Possible
+public import Tamalean.Theories.DHGroup.PossCover
+public import Tamalean.Theories.DHGroup.Exposure
+public import Tamalean.Theories.DHGroup.Leaves
+public import Tamalean.Theories.DHGroup.Swap
+public import Tamalean.Theories.DHGroup.Factors
+public import Tamalean.Theories.DHGroup.MultRestricted
+public import Tamalean.Theories.DHGroup.FactorInvariant
+public import Tamalean.Theories.DHGroup.Deduction
+public import Tamalean.Theories.DHGroup.DeductionClosure
+public import Tamalean.Theories.DHGroup.DeductionPatterns
+public import Tamalean.Theories.DHGroup.NormalDeduction
+public import Tamalean.Theories.DHGroup.DeductionOrder
+public import Tamalean.Theories.DHGroup.FreshNames
+public import Tamalean.Theories.DHGroup.Heads
+public import Tamalean.Theories.DHGroup.Chains
+
+@[expose] public section

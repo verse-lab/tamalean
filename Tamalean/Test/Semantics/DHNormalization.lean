@@ -1,7 +1,13 @@
-import Tamalean.Examples.DH.Model
-import Tamalean.Core.Proof.Constraints.ConstraintSound
-import Tamalean.Core.Proof.Sources.TraceFacts
-import Tamalean.Engine.Proof.Checker.RefutationChecker
+module
+
+public import Tamalean.Examples.DH.Model
+public import Tamalean.Core.Proof.Constraints.ConstraintSound
+public import Tamalean.Core.Proof.Sources.TraceFacts
+public import Tamalean.Engine.Proof.Checker.RefutationChecker
+meta import Tamalean.Examples.DH.Model
+meta import Tamalean.Core.Proof.Constraints.ConstraintSound
+meta import Tamalean.Core.Proof.Sources.TraceFacts
+meta import Tamalean.Engine.Proof.Checker.RefutationChecker
 
 /-!
 # DH normalization at every semantic boundary
@@ -13,6 +19,8 @@ Consequently the DH shared key — Alice's `Y^x` (with `Y = g^y`) and Bob's `X^y
 carrier is the model's whole theory (`registry.theory`): Tamarin's DH theory, with `dh.spthy`'s
 destructor equations and its ground equation on top.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Semantics.DHNormalization
 

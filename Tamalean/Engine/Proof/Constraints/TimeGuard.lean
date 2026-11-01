@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Constraints.AtomDistinct
+module
+
+public import Tamalean.Engine.Proof.Constraints.AtomDistinct
 
 /-!
 # Closing a branch on an action that happens before a time the property rules out
@@ -30,6 +32,8 @@ The closers are the search's judgement that a leaf is closed: the kernel does no
 and a leaf they close is closed in Lean's context.  The proof about `before`, which the
 instantiation of a universal reads, is in `TimeGuardSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

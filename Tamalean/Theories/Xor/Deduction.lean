@@ -1,5 +1,7 @@
-import Tamalean.Theories.Xor.Leaves
-import Tamalean.Core.Proof.Checker.RedundancyDeduction
+module
+
+public import Tamalean.Theories.Xor.Leaves
+public import Tamalean.Core.Proof.Checker.RedundancyDeduction
 
 /-!
 # Normal deduction under xor: the tests, and the normal forms they read
@@ -32,6 +34,8 @@ canonicalization is the AC engine at `⊕`): what a normal sum is (`xflat_xor_pe
 (`normal_xor_acCanon`), and that a normal application lies on the theory's layer
 (`onLayer_of_normalApp`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.Xor
 

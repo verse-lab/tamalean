@@ -1,5 +1,9 @@
-import Tamalean.Core
-import Tamalean.Test.Sources.SourceCases
+module
+
+public import Tamalean.Core
+public import Tamalean.Test.Sources.SourceCases
+meta import Tamalean.Core
+meta import Tamalean.Test.Sources.SourceCases
 
 /-!
 # Graph sources: a table entry as one, a premise goal, and the plan checker reading them
@@ -24,15 +28,17 @@ On `chain_wrapped.spthy`, with the entry of `KU(senc(?0, ?1))` and the using con
 * The axioms.
 -/
 
+@[expose] public section
+
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Test.Sources.SourceCases.ChainWrapped
 
 namespace Tamalean.Test.Sources.GraphSources
 
-private abbrev S := protocolSig
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
-private abbrev D : CriteriaData S := criteria.checkerData
-private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
+abbrev S := protocolSig
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev D : CriteriaData S := criteria.checkerData
+def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 private def sencP (m k : S.GTermPattern) : S.GTermPattern := .func .senc [m, k]
 
 /-- A context, printed. -/
@@ -175,7 +181,7 @@ def wrapCtx : Ctx S :=
 example : Supply.ofCtx wrapCtx = ⟨6, 5⟩ := by decide +kernel
 
 /-- `solvePremise` at the premise `!Key` of the node of `Wrap` at `#2`. -/
-private def solveKey : Reduction S := .solvePremise ⟨2⟩ 1
+def solveKey : Reduction S := .solvePremise ⟨2⟩ 1
 
 /-- **The premise source's cases at the node of `Wrap`.** -/
 def keyCases : List (Supply × Ctx S) :=

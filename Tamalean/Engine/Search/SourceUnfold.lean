@@ -1,5 +1,7 @@
-import Tamalean.Engine.Search.SearchGoals
-import Tamalean.Engine.Proof.Sources.SourceCases
+module
+
+public import Tamalean.Engine.Search.SearchGoals
+public import Tamalean.Engine.Proof.Sources.SourceCases
 
 /-!
 # Unfolding a goal into a table of cases
@@ -79,6 +81,8 @@ leave them out.  A model's table is computed without seeds (`unfoldTable`).
 `unfoldTableData`), as the tactics get a plan (`LeafPlanData`), and rebuilds it as literal
 terms.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

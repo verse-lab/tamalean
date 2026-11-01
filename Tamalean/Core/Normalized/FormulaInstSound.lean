@@ -1,6 +1,8 @@
-import Tamalean.Engine.Normalized.FormulaInst
-import Tamalean.Core.Normalized.TraceFormula
-import Tamalean.Core.Normalized.DestructorFreeSound
+module
+
+public import Tamalean.Engine.Normalized.FormulaInst
+public import Tamalean.Core.Normalized.TraceFormula
+public import Tamalean.Core.Normalized.DestructorFreeSound
 
 /-!
 # Instantiating formulas: the proofs
@@ -8,6 +10,8 @@ import Tamalean.Core.Normalized.DestructorFreeSound
 That renaming by an injective map, substitution and guarded instantiation preserve a formula's value
 on a trace, as the reuse of lemmas needs.  The code they are about is in `FormulaInst.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

@@ -1,6 +1,8 @@
-import Tamalean.Theories.DHGroup.Heads
-import Tamalean.Theories.DHGroup.DeductionClosure
-import Tamalean.Core.Normalized.DeconChain
+module
+
+public import Tamalean.Theories.DHGroup.Heads
+public import Tamalean.Theories.DHGroup.DeductionClosure
+public import Tamalean.Core.Normalized.DeconChain
 
 /-!
 # Chains cannot extract an exponent
@@ -41,6 +43,8 @@ ends at an application of `g` only if `chainMayReach` accepts `o` and `g`.  It r
 through the table of heads, whose open positions are the accessible ones
 (`accessible_of_open`, `open_of_accessible`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup
 

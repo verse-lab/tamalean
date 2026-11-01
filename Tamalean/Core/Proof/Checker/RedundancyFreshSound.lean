@@ -1,6 +1,8 @@
-import Tamalean.Engine.Proof.Checker.RedundancyFresh
-import Tamalean.Core.Proof.Checker.RedundancyPairingSound
-import Tamalean.Core.Normalized.Constructible
+module
+
+public import Tamalean.Engine.Proof.Checker.RedundancyFresh
+public import Tamalean.Core.Proof.Checker.RedundancyPairingSound
+public import Tamalean.Core.Normalized.Constructible
 
 /-!
 # Fresh names: the proofs
@@ -11,6 +13,8 @@ keeps traces valid, establishes the criterion and keeps the labels without `KU` 
 pairing's criterion, the forbidden pattern `kdFresh`, and the package (`freshNames`).  The code
 they are about is in `RedundancyFresh.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

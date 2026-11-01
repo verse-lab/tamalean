@@ -1,4 +1,6 @@
-import Tamalean.Core.NonRedundant.DeconstructionFirst
+module
+
+public import Tamalean.Core.NonRedundant.DeconstructionFirst
 
 /-!
 # What the attacker knows in a state
@@ -12,6 +14,8 @@ the other way round, relates the two runs by what is known in their states, not 
   it decides `Known` in the state the run reaches (`known_iff`).  A known term is a normal form
   (`Known.normal`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

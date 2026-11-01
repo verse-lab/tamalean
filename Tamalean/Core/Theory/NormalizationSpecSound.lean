@@ -1,5 +1,7 @@
-import Tamalean.Engine.Theory.NormalizationSpec
-import Tamalean.Core.ModuloE.EquationsSound
+module
+
+public import Tamalean.Engine.Theory.NormalizationSpec
+public import Tamalean.Core.ModuloE.EquationsSound
 
 /-!
 # What a normalization function has to satisfy: the proofs
@@ -7,6 +9,8 @@ import Tamalean.Core.ModuloE.EquationsSound
 That a normalizer meeting the specification decides equality modulo `E` (Theorem 2), with the lemmas
 about `norm`.  The code they are about is in `NormalizationSpec.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Normalization
 

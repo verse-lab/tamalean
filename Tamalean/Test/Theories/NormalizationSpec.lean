@@ -1,4 +1,6 @@
-import Tamalean.Core.Theory.NormalizationSpecSound
+module
+
+public import Tamalean.Core.Theory.NormalizationSpecSound
 
 /-!
 # Normalization specifications: the free theory
@@ -6,6 +8,8 @@ import Tamalean.Core.Theory.NormalizationSpecSound
 Modulo the empty theory, equality modulo the equations is syntactic equality
 (`Tamalean/Core/Theory/NormalizationSpecSound.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Theories.NormalizationSpec
 

@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Checker.Rename
-import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
+module
+
+public import Tamalean.Engine.Proof.Checker.Rename
+public import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
 
 /-!
 # Renaming a leaf at a use: the proofs
@@ -22,6 +24,8 @@ this is the covering of a checked partial plan at a use (`checkLeafPlan_rename`)
 holds at the use, some leaf, renamed, holds together with the using context.  The code they are
 about is in `Rename.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

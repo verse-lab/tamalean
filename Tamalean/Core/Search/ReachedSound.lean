@@ -1,7 +1,9 @@
-import Tamalean.Engine.Search.Reachable
-import Tamalean.Engine.Proof.Checker.LeafPlanChecker
-import Tamalean.Core.Search.CaseSupply
-import Tamalean.Core.Proof.Sources.SourceCasesSound
+module
+
+public import Tamalean.Engine.Search.Reachable
+public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
+public import Tamalean.Core.Search.CaseSupply
+public import Tamalean.Core.Proof.Sources.SourceCasesSound
 
 /-!
 # Every move the search takes is checked, and so is every plan's
@@ -27,6 +29,8 @@ supply that bounds its context: the search and the plan checker start from the r
 and every case of a checked reduction is bounded by its supply (`checkReductionFromG_bounds`,
 `CaseSupply.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

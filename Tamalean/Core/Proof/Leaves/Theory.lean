@@ -1,4 +1,6 @@
-import Tamalean.Core.Proof.Leaves.Realize
+module
+
+public import Tamalean.Core.Proof.Leaves.Realize
 
 /-!
 # A theory's facts for the leaf tactics
@@ -26,6 +28,8 @@ for every model over a builtin that has a lemma set):
 Each of the theory's lemmas takes the fact as a hypothesis and starts its pattern with it, so it
 fires only on a leaf whose prelude states it.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Leaf
 

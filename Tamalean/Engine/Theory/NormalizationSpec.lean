@@ -1,4 +1,6 @@
-import Tamalean.Engine.ModuloE.Equations
+module
+
+public import Tamalean.Engine.ModuloE.Equations
 
 /-!
 # What a normalization function has to satisfy
@@ -54,6 +56,8 @@ normalized evaluations or emit normalized argument equations for the kernel chec
 
 The proofs about these definitions are in `NormalizationSpecSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Normalization
 

@@ -1,6 +1,8 @@
-import Tamalean.Engine.Syntax.Attacker
-import Tamalean.Core.Normalized.ModuloTheorySound
-import Tamalean.Core.Normalized.Origination
+module
+
+public import Tamalean.Engine.Syntax.Attacker
+public import Tamalean.Core.Normalized.ModuloTheorySound
+public import Tamalean.Core.Normalized.Origination
 
 /-!
 # Union deconstruction, modulo the equations
@@ -26,6 +28,8 @@ read and conclude normal forms.  This file proves that it has every instance of 
 `Tamalean/Theories/Multiset/Attacker.lean` instantiates it for multiset union: the one rule also
 takes the second argument out, and any regrouping of the union.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

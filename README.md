@@ -49,6 +49,42 @@ run, is compiled to native code (`precompileModules`), so the plan search that `
 runs is native wherever the library is loaded: `lake build`, `lake lean` and the editor.
 Plain `lake env lean` does not load it and interprets the search instead.
 
+### Modules
+
+Every file is a module of Lean's module system (`module` is its first line): an importer sees
+its public interface, and Lake rebuilds an importer only when that interface changes.  A file
+follows these conventions:
+
+* Its imports are `public import`s: a module re-exports what it imports, so a module sees
+  everything its imports see.
+* An ordinary file is one `@[expose] public section`: its declarations are public, and its
+  definitions expose their bodies, because the kernel evaluates the checker's definitions when
+  it checks a plan, and `decide`, `rfl`, `Kernel.whnf` and the proofs of other modules unfold
+  definitions.  The body of a theorem is never part of the interface: an edit to a proof
+  rebuilds no other module.
+* An engine file that declares syntax, elaborators, tactics or options (the tactics and the
+  frontend) is one `public meta section`: its definitions run at elaboration time.  It imports
+  the engine modules it calls with `public meta import` too, so that their code runs at
+  elaboration time, wherever the file is imported.  In another file (a test that defines its own
+  tactic next to the models it tests) only the code its elaborators run is `meta`.
+* A file that may run a model's definitions at elaboration time (`certify`, the frontend,
+  `#eval`, `#guard`), that is one that imports a tactic or the frontend or evaluates, also
+  `meta import`s each of its imports.  The models call definitions of the proof library and the
+  theories, which are not compiled to native code: the interpreter runs them, and needs their
+  code loaded.
+* What the kernel evaluates must have a body a module can see.  Lean's core library does not
+  export the bodies of `List.mergeSort`, `String.compare`, `Nat.repr` and `String.intercalate`
+  to modules: the checker and the printing of terms use the engine's own
+  (`Engine/Syntax/Evaluated.lean`).
+* A test that reads other declarations' proofs or docstrings `import all`s the modules it reads:
+  a module sees an imported theorem as an axiom and no imported docstring.
+* A `private` declaration is not visible in a public statement or an exposed body: a
+  declaration one of them names is public.
+
+The engine is compiled to native code, and every module that imports it depends on that code:
+an edit to the body of an engine definition still rebuilds every module above it.  An edit to a
+proof, in any library, rebuilds only its own module and the tests that read proofs.
+
 ## Codebase Map
 
 Everything is under one folder, `Tamalean/`, and one name is a library's name, its root

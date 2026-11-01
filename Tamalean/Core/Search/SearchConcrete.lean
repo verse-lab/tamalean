@@ -1,5 +1,7 @@
-import Tamalean.Core.Search.SearchInstances
-import Tamalean.Core.Search.Invariant.Shape
+module
+
+public import Tamalean.Core.Search.SearchInstances
+public import Tamalean.Core.Search.Invariant.Shape
 
 /-!
 # The search's moves supply no name with a prime where the context has none
@@ -20,6 +22,8 @@ over a structural carrier, whose every pattern is a normal form (`normalizationM
 Every other generator supplies no data of its own, as `AttackerMoves.lean` and
 `FormulaMoves.lean` show of destructors, tier by tier.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

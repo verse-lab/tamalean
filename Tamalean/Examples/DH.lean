@@ -1,10 +1,14 @@
-import Tamalean.Examples.DH.Model
-import Tamalean.Examples.DH.Modulo
-import Tamalean.Examples.DH.Properties
-import Tamalean.Examples.DH.SourcesGroup
-import Tamalean.Examples.DH.Types
-import Tamalean.Examples.DH.SignatureCheck
-import Tamalean.Examples.DH.ExposureLaw
-import Tamalean.Examples.DH.PossibilityLaw
-import Tamalean.Examples.DH.Certified
-import Tamalean.Examples.DH.Lemmas
+module
+
+public import Tamalean.Examples.DH.Model
+public import Tamalean.Examples.DH.Modulo
+public import Tamalean.Examples.DH.Properties
+public import Tamalean.Examples.DH.SourcesGroup
+public import Tamalean.Examples.DH.Types
+public import Tamalean.Examples.DH.SignatureCheck
+public import Tamalean.Examples.DH.ExposureLaw
+public import Tamalean.Examples.DH.PossibilityLaw
+public import Tamalean.Examples.DH.Certified
+public import Tamalean.Examples.DH.Lemmas
+
+@[expose] public section

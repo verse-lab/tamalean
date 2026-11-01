@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Constraints.OpenEquality
-import Tamalean.Engine.Normalized.RegistryEvidence
+module
+
+public import Tamalean.Engine.Proof.Constraints.OpenEquality
+public import Tamalean.Engine.Normalized.RegistryEvidence
 
 /-!
 # Closing a branch on a step that takes one fresh name twice
@@ -24,6 +26,8 @@ closer reads the step alone, which closes the branch also where its premises hav
 
 The proofs about these definitions are in `FreshTwiceSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

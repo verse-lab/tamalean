@@ -1,9 +1,11 @@
-import Tamalean.Theories.DHGroup.Normalize
-import Tamalean.Theories.DHGroup.Signed
-import Tamalean.Theories.DHGroup.NormalizeSpec
-import Tamalean.Theories.DHGroup.Theory
-import Tamalean.Theories.DHGroup.Composable
-import Tamalean.Theories.DHGroup.Atoms
+module
+
+public import Tamalean.Theories.DHGroup.Normalize
+public import Tamalean.Theories.DHGroup.Signed
+public import Tamalean.Theories.DHGroup.NormalizeSpec
+public import Tamalean.Theories.DHGroup.Theory
+public import Tamalean.Theories.DHGroup.Composable
+public import Tamalean.Theories.DHGroup.Atoms
 
 /-!
 # What the attacker can know of honest DH exponents
@@ -24,6 +26,8 @@ deconstructions.  With `adm1` (at most one honest coefficient, and it is `1`):
 (`DHCarrier.ofWithDestructors`).  Everything here reads the certified normal form (`top_cert`),
 so terms equal modulo the equations get the same verdict.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup.Possible
 

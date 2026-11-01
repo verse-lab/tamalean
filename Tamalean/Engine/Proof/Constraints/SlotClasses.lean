@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Constraints.Constraint
+module
+
+public import Tamalean.Engine.Proof.Constraints.Constraint
 
 /-!
 # Closing a branch on its time points: a cycle of orderings, a negated equality in one class
@@ -34,6 +36,8 @@ the merge of two nodes, edge uniqueness and the open-equality closer take two sl
 for one time point (`sameSlot`), and the instance of a universal drops a negated equality between
 two such slots (`refutedIn`).  The proofs about the classes are in `SlotClassesSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

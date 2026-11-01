@@ -1,5 +1,9 @@
-import Tamalean.Test.Attacker.UnionGap
-import Tamalean.Core.Proof.Invariants.FreshOrigin
+module
+
+public import Tamalean.Test.Attacker.UnionGap
+public import Tamalean.Core.Proof.Invariants.FreshOrigin
+meta import Tamalean.Test.Attacker.UnionGap
+meta import Tamalean.Core.Proof.Invariants.FreshOrigin
 
 /-!
 # Before the union deconstruction: the lemma Tamarin refutes was a theorem
@@ -20,6 +24,8 @@ from which the pair projections reach the secret (`Reach`):
 * a pair is reached from one of its components, and a projection's result from its pair;
 * a name the attacker generated himself is none that `R` drew (`Consumes.same_rule`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Attacker.UnionGap.Before
 
@@ -61,8 +67,8 @@ example : Lemmas.secret_s =
 
 /-! ## The invariant -/
 
-private abbrev Term := protocolSig.GTerm
-private abbrev N : Term → Term := registry₀.theory.normTerm
+abbrev Term := protocolSig.GTerm
+abbrev N : Term → Term := registry₀.theory.normTerm
 
 /-- The name `~n` is reached from a term by the pair projections. -/
 inductive Reach (n : Nat) : Term → Prop

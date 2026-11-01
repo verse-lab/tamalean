@@ -1,5 +1,9 @@
-import Tamalean.Examples.Xor.FreshOrigin
-import Tamalean.Theories.Xor.Bag
+module
+
+public import Tamalean.Examples.Xor.FreshOrigin
+public import Tamalean.Theories.Xor.Bag
+meta import Tamalean.Examples.Xor.FreshOrigin
+meta import Tamalean.Theories.Xor.Bag
 
 /-!
 # LAK06: `noninjectiveagreementTAG`
@@ -44,6 +48,8 @@ The cases:
 * every other occurrence of `H` in an honest output lies in that step's own input (the
   induction hypothesis).
 -/
+
+@[expose] public section
 
 open Tamalean.Core Tamalean.Core.KnowledgeInvariant Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat subterm_theory_head)

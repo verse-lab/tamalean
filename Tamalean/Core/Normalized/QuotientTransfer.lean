@@ -1,5 +1,7 @@
-import Tamalean.Core.ModuloE.QuotientSemantics
-import Tamalean.Core.Normalized.TraceFormula
+module
+
+public import Tamalean.Core.ModuloE.QuotientSemantics
+public import Tamalean.Core.Normalized.TraceFormula
 
 /-!
 # The quotient semantics is the normalized semantics — for a faithful normalizer
@@ -39,6 +41,8 @@ normalizer yields no `HoldsE`.
   terms; the two are reconciled by `TraceFormula.evalE_congr` (representatives do not
   matter) and the sort lemma `VarSort.ok_normTerm`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

@@ -1,4 +1,6 @@
-import Tamalean.Engine.Search.SearchGoals
+module
+
+public import Tamalean.Engine.Search.SearchGoals
 
 /-!
 # The trace `certify` reports: its redundancy elimination
@@ -25,6 +27,8 @@ not import: the tactic passes them in, by name (`Witness.traceOfD`,
 `RedundancyCriteria.eliminate`, `GStep.lawfulRule`, `GStep.valuation`), and they run interpreted.
 This is display code, untrusted: the kernel checks whichever trace is reported.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

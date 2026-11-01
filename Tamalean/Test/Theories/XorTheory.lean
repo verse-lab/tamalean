@@ -1,10 +1,14 @@
-import Tamalean.Theories.Xor.Theory
+module
+
+public import Tamalean.Theories.Xor.Theory
 
 /-!
 # Xor: the freshness test is not vacuous
 
 Xor's unit and nilpotence rules fail the freshness test (`Tamalean/Theories/Xor/Theory.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Theories.XorTheory
 

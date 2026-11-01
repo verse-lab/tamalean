@@ -1,9 +1,11 @@
-import Tamalean.Core.Normalized.StandardRegistrySound
-import Tamalean.Core.Proof.Sources.TraceFacts
-import Tamalean.Core.Proof.Sources.Deduction
-import Tamalean.Core.Theory.RTheorySound
-import Tamalean.Core.Theory.TheorySound
-import Tamalean.Core.Theory.GroundLayerSound
+module
+
+public import Tamalean.Core.Normalized.StandardRegistrySound
+public import Tamalean.Core.Proof.Sources.TraceFacts
+public import Tamalean.Core.Proof.Sources.Deduction
+public import Tamalean.Core.Theory.RTheorySound
+public import Tamalean.Core.Theory.TheorySound
+public import Tamalean.Core.Theory.GroundLayerSound
 
 /-!
 # Theory-generic source lemmas
@@ -24,6 +26,8 @@ theory is argument-wise at a symbol.
   at the combined carriers: a builtin with the model's destructor rules
   (`DestructorAlienHead.lean`), and a base theory with ground rules (`GroundLayer.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

@@ -1,11 +1,13 @@
-import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
-import Tamalean.Core.Normalized.StandardRegistrySound
-import Tamalean.Core.Proof.Sources.TraceFacts
-import Tamalean.Core.Proof.Sources.TraceFacts
-import Tamalean.Engine.Proof.Checker.RefutationChecker
-import Tamalean.Core.Proof.Sources.Deduction
-import Tamalean.Core.Normalized.FreshnessSound
-import Tamalean.Core.Theory.DestructorLayerSound
+module
+
+public import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
+public import Tamalean.Core.Normalized.StandardRegistrySound
+public import Tamalean.Core.Proof.Sources.TraceFacts
+public import Tamalean.Core.Proof.Sources.TraceFacts
+public import Tamalean.Engine.Proof.Checker.RefutationChecker
+public import Tamalean.Core.Proof.Sources.Deduction
+public import Tamalean.Core.Normalized.FreshnessSound
+public import Tamalean.Core.Theory.DestructorLayerSound
 
 /-!
 # Strong induction over attacker knowledge
@@ -62,6 +64,8 @@ Nothing in this file mentions a protocol or a particular theory.
 
 The definitions it is about are in `KnowledgeInvariant.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.KnowledgeInvariant
 

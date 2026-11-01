@@ -1,5 +1,9 @@
-import Tamalean.Engine.Search.Driver
-import Tamalean.Examples.Minimal.MinimalPSK
+module
+
+public import Tamalean.Engine.Search.Driver
+public import Tamalean.Examples.Minimal.MinimalPSK
+meta import Tamalean.Engine.Search.Driver
+meta import Tamalean.Examples.Minimal.MinimalPSK
 
 /-!
 # The plan search: its leaf test, and its collisions of fresh values
@@ -14,6 +18,8 @@ import Tamalean.Examples.Minimal.MinimalPSK
   copies under it, which it does not chase.  `Tamalean/Test/Search/AttackExtraction.lean` has
   the two searches whose leaves these moves make into traces.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Search.RefutationSearch
 
@@ -51,7 +57,7 @@ section Collisions
 
 open Tamalean.Examples.Minimal.MinimalPSK
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
 /-- The search's data here: without eager substitution, for measurements, so that the tests

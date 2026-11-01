@@ -1,4 +1,7 @@
-import Tamalean.Examples.Minimal.ExampleTraces
+module
+
+public import Tamalean.Examples.Minimal.ExampleTraces
+meta import Tamalean.Examples.Minimal.ExampleTraces
 
 /-!
 # A constraint, decided on a witness
@@ -24,13 +27,15 @@ is decided on a trace that has one, in `Tamalean/Test/Checker/Chains.lean`: the 
 no deconstruction step.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Semantics.ConstraintEval
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Witness
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Pattern Tamalean.Examples.Minimal.ExampleTraces.HappyPath
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 
 /-- The first message, with the key `?0` and the nonce `?1`. -/
 private def m1 : TermPattern := sencP (pairP (constP "1") (mv 1)) (mv 0)
@@ -39,13 +44,13 @@ private def m1 : TermPattern := sencP (pairP (constP "1") (mv 1)) (mv 0)
 `#0` the key's registration (step 1), `#1` the initiator's send (step 7), `#2` the cut before the
 attacker receives the first message (8), `#3` the step that derives its `KU` (9), `#4` the cut
 right after it (10), and `#5` a cut beyond the trace. -/
-private def r : Realization S :=
+def r : Realization S :=
   { terms := [(⟨0⟩, .fresh 0), (⟨1⟩, .fresh 3), (⟨2⟩, .fresh 1)]
     times := [(⟨0⟩, 1), (⟨1⟩, 7), (⟨2⟩, 8), (⟨3⟩, 9), (⟨4⟩, 10), (⟨5⟩, 40)]
     providers := Tamalean.Core.Refutation.SolvedForm.readProviders registry happyRun [] }
 
 /-- A constraint, decided on the happy path under the valuations above. -/
-private abbrev holds (c : Constraint S) : Bool := c.holdsB registry happyRun r.tv r.iv r.π
+abbrev holds (c : Constraint S) : Bool := c.holdsB registry happyRun r.tv r.iv r.π
 
 private def psk : GFactPattern S := .ProtoFact .Psk [constP "A", constP "B", mv 0]
 

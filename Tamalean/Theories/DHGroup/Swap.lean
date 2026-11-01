@@ -1,5 +1,7 @@
-import Tamalean.Theories.DHGroup.Composable
-import Tamalean.Core.FullAttacker.Requirements
+module
+
+public import Tamalean.Theories.DHGroup.Composable
+public import Tamalean.Core.FullAttacker.Requirements
 
 /-!
 # The Diffie-Hellman group's law for the swap of the bridge to the full attacker
@@ -29,6 +31,8 @@ The group cancels (`(g^a)^(a⁻¹) = g`), so the carrier has no `GTheory.TheoryR
 attacker's knowledge comes from is the normal-construction evidence the frontend emits for a model
 over Diffie-Hellman (`DestructorConstructions.KUOrigin.of_normalConstruction`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup
 

@@ -1,7 +1,13 @@
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Engine.Search.SolvedCheck
-import Tamalean.Core.Normalized.Providers
-import Tamalean.Core.Normalized.WitnessSound
+module
+
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Engine.Search.SolvedCheck
+public import Tamalean.Core.Normalized.Providers
+public import Tamalean.Core.Normalized.WitnessSound
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Engine.Search.SolvedCheck
+meta import Tamalean.Core.Normalized.Providers
+meta import Tamalean.Core.Normalized.WitnessSound
 
 /-!
 # The solved check against the trace builder: the harness
@@ -41,6 +47,8 @@ are the construction's, and a leaf whose trace does not realize it under them is
 the first constraint that fails, and the time points of its slots.  The compiled evaluators run
 first, and the kernel must agree with them.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Search.SolvedCheck
 
@@ -128,13 +136,13 @@ def leafRows (registry : GRuleRegistry Sig)
 /-- **The seed with one free name renamed**: its free slot `#a` renamed `#b` (`slot`), or its
 free metavariable `?a` renamed `?b`.  Where `#a` (`?a`) is free only, the seed means what the
 seed of the lemma means, with a free name numbered like a binder of its formulas. -/
-def renameSeed (slot : Bool) (a b : Nat) (ctx : Ctx Sig) : Ctx Sig :=
+meta def renameSeed (slot : Bool) (a b : Nat) (ctx : Ctx Sig) : Ctx Sig :=
   ctx.map (Constraint.rename (fun m => if !slot && m.val == a then .metaVar ⟨b⟩ else .metaVar m)
     (fun s => if slot && s.val == a then ⟨b⟩ else s))
 
 /-- Whether the search of `certify` from `ctx` with `fuel` finds a plan that the checker accepts
 (`checkPlanR`). -/
-def planChecks (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+meta def planChecks (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Bool :=
   match synthPlanE registry D fuel ctx with
   | .ok plan => checkPlanR registry D ctx plan
@@ -142,24 +150,24 @@ def planChecks (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 
 open Lean Meta Elab Tactic Tamalean.Core.Refutation.Interactive
 
-private unsafe def evalRowsImpl (e : Expr) : MetaM (Option (List Row)) := do
+meta unsafe def evalRowsImpl (e : Expr) : MetaM (Option (List Row)) := do
   evalExpr (Option (List Row)) (← mkAppM ``Option #[← mkAppM ``List #[mkConst ``Row]]) e
 
 @[implemented_by evalRowsImpl]
-private def evalRows (_e : Expr) : MetaM (Option (List Row)) := return none
+meta def evalRows (_e : Expr) : MetaM (Option (List Row)) := return none
 
-private def yn (b : Bool) : String := if b then "yes" else "no"
+meta def yn (b : Bool) : String := if b then "yes" else "no"
 
-private unsafe def evalBoolImpl (e : Expr) : MetaM Bool := evalExpr Bool (mkConst ``Bool) e
+meta unsafe def evalBoolImpl (e : Expr) : MetaM Bool := evalExpr Bool (mkConst ``Bool) e
 
 @[implemented_by evalBoolImpl]
-private def evalBool (_e : Expr) : MetaM Bool := return false
+meta def evalBool (_e : Expr) : MetaM Bool := return false
 
 /-- **The kernel's verdict on the realization of a row**: whether the kernel evaluates
 `Witness.realizesB` to `true` on the row's trace, realization and context, each rebuilt as a
 literal term, with the time it takes, in milliseconds.  It must agree with the compiled verdict
 of the row. -/
-private def kernelRealizes (tacticName : String) (i : Nat) (sig registry : Expr) (row : Row) :
+meta def kernelRealizes (tacticName : String) (i : Nat) (sig registry : Expr) (row : Row) :
     MetaM (Bool × Nat) := do
   let (some w, some r, some ctx) := (row.witness, row.realization, row.ctx)
     | throwError "{tacticName}: {i}: the trace, its realization or the leaf's context could not \
@@ -182,7 +190,7 @@ private def kernelRealizes (tacticName : String) (i : Nat) (sig registry : Expr)
 /-- **The kernel's verdict on the criteria**: whether the kernel evaluates
 `Witness.nonRedundantB` to `true` on the row's trace, with the criteria's data `D`.  It must
 agree with the compiled verdict of the row. -/
-private def kernelNonRedundant (tacticName : String) (i : Nat) (sig registry D wE : Expr)
+meta def kernelNonRedundant (tacticName : String) (i : Nat) (sig registry D wE : Expr)
     (row : Row) : MetaM Bool := do
   let (ok, _) ← kernelAccepts (mkAppN (mkConst ``Witness.nonRedundantB) #[sig, registry, D, wE])
   unless ok == row.nonRedundant do
@@ -190,7 +198,7 @@ private def kernelNonRedundant (tacticName : String) (i : Nat) (sig registry D w
   return ok
 
 /-- The goal's seed `ctx₀`, renamed as a `renaming` clause asks (`renameSeed`). -/
-private def renamedSeed (tacticName : String) (what? : Option Ident)
+meta def renamedSeed (tacticName : String) (what? : Option Ident)
     (a? b? : Option (TSyntax `num)) (ctx₀ : Expr) : MetaM Expr := do
   match what?, a?, b? with
   | some what, some a, some b =>

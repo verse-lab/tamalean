@@ -1,5 +1,7 @@
-import Tamalean.Engine.Syntax.Rule
-import Tamalean.Engine.Syntax.Rewrite
+module
+
+public import Tamalean.Engine.Syntax.Rule
+public import Tamalean.Engine.Syntax.Rewrite
 
 /-!
 # Default attacker rules
@@ -50,6 +52,8 @@ The function-dependent capabilities are generic as well:
   With the union's construction rule (`ku_f`, Tamarin's `c_union`) these are the
   attacker's rules at a union, as in Tamarin (`multisetIntruderRules`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

@@ -1,4 +1,6 @@
-import Tamalean.Engine.Normalized.Registry
+module
+
+public import Tamalean.Engine.Normalized.Registry
 
 /-!
 # Pattern matching and registry source enumeration
@@ -20,6 +22,8 @@ These are ordinary `def`s, not meta-level code: the same matcher drives the
 (untrusted) Phase-A search *and* the Phase-B/3c correctness proofs, so search
 and proof reason about one matching notion.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

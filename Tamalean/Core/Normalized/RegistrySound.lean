@@ -1,6 +1,8 @@
-import Tamalean.Engine.Normalized.Registry
-import Tamalean.Engine.Syntax.Attacker
-import Tamalean.Core.Theory.TheorySound
+module
+
+public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Syntax.Attacker
+public import Tamalean.Core.Theory.TheorySound
 
 /-!
 # The registry: the proofs
@@ -10,6 +12,8 @@ rules, and the registry check that every rule is constructor-only (`GRuleRegistr
 decided by `constructorOnlyB`), with the proof that a registry built the standard way passes it.
 The code they are about is in `Registry.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

@@ -1,6 +1,8 @@
-import Tamalean.Engine.Proof.Checker.LemmaReuse
-import Tamalean.Core.Proof.Checker.InstantiateSound
-import Tamalean.Core.Normalized.ModuloTheorySound
+module
+
+public import Tamalean.Engine.Proof.Checker.LemmaReuse
+public import Tamalean.Core.Proof.Checker.InstantiateSound
+public import Tamalean.Core.Normalized.ModuloTheorySound
 
 /-!
 # Reusing proved lemmas: the proofs
@@ -9,6 +11,8 @@ The certificate of a reusable lemma (`ReusableLemma.Holds`, `CertifiedLemma`), t
 make a lemma from its proof (`ReusableLemma.ofHolds`, `ofModuloHolds`) with their certificates, and
 the soundness of seeding (`ReusableLemma.seed`).  The code they are about is in `LemmaReuse.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

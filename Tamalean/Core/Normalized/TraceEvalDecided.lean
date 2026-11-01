@@ -1,4 +1,6 @@
-import Tamalean.Core.Normalized.ConstraintEvalSound
+module
+
+public import Tamalean.Core.Normalized.ConstraintEvalSound
 
 /-!
 # The formulas the witness evaluator decides
@@ -14,6 +16,8 @@ So such a formula that holds on a trace is one the evaluator finds true there (`
 and one the constraint evaluator finds true too (`Witness.formulaB_of_evalT`), as is a statement
 that no step lies between two slots, which it decides by its shape.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.TraceEval
 

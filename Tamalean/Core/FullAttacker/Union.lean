@@ -1,5 +1,7 @@
-import Tamalean.Core.FullAttacker.Requirements
-import Tamalean.Core.Theory.UnionNormalForm
+module
+
+public import Tamalean.Core.FullAttacker.Requirements
+public import Tamalean.Core.Theory.UnionNormalForm
 
 /-!
 # Multiset union's law for the swap, and the carriers over it
@@ -23,6 +25,8 @@ symbols (`GTheory.SwapLaw.theory`).  For multiset union:
   union does not cancel, the attacker's knowledge comes from his constructions
   (`DestructorConstructions.KUOrigin.of_roots`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

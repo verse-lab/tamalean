@@ -1,9 +1,17 @@
-import Tamalean.Core
-import Tamalean.Examples.Minimal.CertifiedProofs
-import Tamalean.Test.Semantics.RenamingInvariance
-import Tamalean.Test.FullAttacker.FullRegistry
-import Tamalean.Test.Frontend.Builtins
-import Tamalean.Test.Frontend.GroundEquations
+module
+
+public import Tamalean.Core
+public import Tamalean.Examples.Minimal.CertifiedProofs
+public import Tamalean.Test.Semantics.RenamingInvariance
+public import Tamalean.Test.FullAttacker.FullRegistry
+public import Tamalean.Test.Frontend.Builtins
+public import Tamalean.Test.Frontend.GroundEquations
+meta import Tamalean.Core
+meta import Tamalean.Examples.Minimal.CertifiedProofs
+meta import Tamalean.Test.Semantics.RenamingInvariance
+meta import Tamalean.Test.FullAttacker.FullRegistry
+meta import Tamalean.Test.Frontend.Builtins
+meta import Tamalean.Test.Frontend.GroundEquations
 
 /-!
 # The bridge to the full attacker, on MinimalPSK, `minimal.spthy` and models with ground equations
@@ -34,6 +42,8 @@ here:
 * **what the bridge does not cover**: the formula "some message received is `sdec('a', 'b')`",
   which the full attacker satisfies and the registry's cannot, fails the side condition.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.FullAttacker.Bridge
 

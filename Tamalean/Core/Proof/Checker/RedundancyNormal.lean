@@ -1,5 +1,7 @@
-import Tamalean.Core.Proof.Checker.RedundancyPairingSound
-import Tamalean.Core.Theory.LayerAtomsSound
+module
+
+public import Tamalean.Core.Proof.Checker.RedundancyPairingSound
+public import Tamalean.Core.Theory.LayerAtomsSound
 
 /-!
 # Normal construction: the redundancy criterion of a theory whose constructions cancel
@@ -61,6 +63,8 @@ layer, which is all eager splitting reads; Tamarin's ↓-normality of the whole 
 stronger.  It comes first among the built-in criteria, before pairing (`Builtin.criteria`), so
 its elimination has no earlier criterion to keep.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

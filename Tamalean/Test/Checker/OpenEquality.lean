@@ -1,4 +1,6 @@
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+module
+
+public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 
 /-!
 # The open-equality closer, on a two-symbol signature
@@ -6,6 +8,8 @@ import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 The evidence for `Tamalean/Core/Proof/Constraints/OpenEqualitySound.lean`: the closer substitutes
 equations and reads the theory.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Checker.OpenEquality
 
@@ -37,19 +41,19 @@ def sig : GProtocolSignature where
   factName := fun f => f.elim
   actionName | .run => "Run"
 
-private abbrev P := sig.GTermPattern
+abbrev P := sig.GTermPattern
 
-private def mv (i : Nat) : P := .metaVar ⟨i⟩
+def mv (i : Nat) : P := .metaVar ⟨i⟩
 
-private def g : P := .const "g"
+def g : P := .const "g"
 
-private def un (s t : P) : P := .func .mun [s, t]
+def un (s t : P) : P := .func .mun [s, t]
 
-private def pr (s t : P) : P := .func .pair [s, t]
+def pr (s t : P) : P := .func .pair [s, t]
 
-private def run (t : P) : GActionPattern sig := .ProtoAction .run [t]
+def run (t : P) : GActionPattern sig := .ProtoAction .run [t]
 
-private def never (t : P) : Constraint sig :=
+def never (t : P) : Constraint sig :=
   .formula (.allT ⟨9⟩ (.atom false (.action (run t) ⟨9⟩)))
 
 def freeReg : GRuleRegistry sig := { rules := [] }
@@ -114,12 +118,12 @@ The time point of an action is its slot's class of the context's time-point equa
 at `#0` and `¬Run(x)` at `#1` contradict each other where the context equates `#1` with `#0`,
 directly or through other slots (`sameSlot`), and not otherwise. -/
 
-private def runAt (t : P) (i : Nat) : Constraint sig := .observed (run t) ⟨i⟩
+def runAt (t : P) (i : Nat) : Constraint sig := .observed (run t) ⟨i⟩
 
-private def notRunAt (t : P) (i : Nat) : Constraint sig :=
+def notRunAt (t : P) (i : Nat) : Constraint sig :=
   .formula (.atom false (.action (run t) ⟨i⟩))
 
-private def teq (i j : Nat) : Constraint sig := .formula (.atom true (.tEq ⟨i⟩ ⟨j⟩))
+def teq (i j : Nat) : Constraint sig := .formula (.atom true (.tEq ⟨i⟩ ⟨j⟩))
 
 /-- `Run(x) @ #0`, `#1 = #0`, `¬Run(x) @ #1`. -/
 def classCtx : Ctx sig := [runAt (mv 0) 0, teq 1 0, notRunAt (mv 0) 1]

@@ -1,5 +1,7 @@
-import Tamalean.Engine.Search.SolvedCheck
-import Tamalean.Core.Proof.Constraints.ExpandSound
+module
+
+public import Tamalean.Engine.Search.SolvedCheck
+public import Tamalean.Core.Proof.Constraints.ExpandSound
 
 /-!
 # The solved check reads the open goals
@@ -15,6 +17,8 @@ equations where they unfolded the conditions.
 
 It also proves that a leaf that passes the check has no open goal (`openGoals_eq_nil`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

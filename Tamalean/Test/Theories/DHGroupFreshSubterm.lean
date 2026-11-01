@@ -1,4 +1,6 @@
-import Tamalean.Theories.DHGroup.FreshSubterm
+module
+
+public import Tamalean.Theories.DHGroup.FreshSubterm
 
 /-!
 # DH: the witness against the strong freshness law
@@ -6,6 +8,8 @@ import Tamalean.Theories.DHGroup.FreshSubterm
 The witness of `Tamalean/Theories/DHGroup/FreshSubterm.lean` against the strong law is consistent
 with the subterm law.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Theories.DHGroupFreshSubterm
 

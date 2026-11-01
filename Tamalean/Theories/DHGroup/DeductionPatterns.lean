@@ -1,4 +1,6 @@
-import Tamalean.Theories.DHGroup.DeductionClosure
+module
+
+public import Tamalean.Theories.DHGroup.DeductionClosure
 
 /-!
 # Normal deduction under Diffie–Hellman: the tests on patterns
@@ -30,6 +32,8 @@ and the two constants.  Under `d_inv_0` they also read the base of a tower of ex
 (`tower_normal`), so no inverse when `c` is off the layer.  This is what ends a chain that goes
 through `d_exp_0` once: no `d_inv_0` follows on `('g'^~x)^?k`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup
 

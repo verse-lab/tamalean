@@ -1,5 +1,7 @@
-import Tamalean.Engine.Theory.SortedInsert
-import Tamalean.Engine.Theory.NormalizationSpec
+module
+
+public import Tamalean.Engine.Theory.SortedInsert
+public import Tamalean.Engine.Theory.NormalizationSpec
 
 /-!
 # Spines: flattened left-nested applications of one binary symbol
@@ -17,6 +19,8 @@ Structural recursion only, and the recursion position is the literal first argum
 a computed position would be rejected by the structural-recursion checker, and
 well-founded recursion does not reduce in the kernel.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Spine
 

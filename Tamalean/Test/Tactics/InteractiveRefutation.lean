@@ -1,5 +1,9 @@
-import Tamalean.Examples.Minimal.Properties
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Examples.Minimal.Properties
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # Interactive refutation tactics — parity with the whole-plan `check`
@@ -17,6 +21,8 @@ that numbering (read it off the goal after `refute_enter`).  This differs from t
 hand-tuned numbering the plan authors chose in `regQ_ab`/`regQ_cd`, but is
 equivalent — and predictable.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Tactics.InteractiveRefutation
 

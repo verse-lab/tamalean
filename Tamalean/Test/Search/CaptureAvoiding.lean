@@ -1,6 +1,11 @@
-import Tamalean.Examples.Minimal.Properties
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Test.Search.SolvedCheckHarness
+module
+
+public import Tamalean.Examples.Minimal.Properties
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Test.Search.SolvedCheckHarness
+meta import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Test.Search.SolvedCheckHarness
 
 /-!
 # Instances whose binders capture a variable of the match
@@ -28,6 +33,8 @@ substitutes (`NNFFormula.substApart`), and the search finds the attack, the proo
   rejected 597 instances of the search, and 8 of its 12 solved leaves gave a trace that fails
   the witness check.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Search.CaptureAvoiding
 

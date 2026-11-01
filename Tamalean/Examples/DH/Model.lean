@@ -1,5 +1,9 @@
-import Tamalean.Core
-import Tamalean.Theories.DHGroup
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.DHGroup
+meta import Tamalean.Core
+meta import Tamalean.Theories.DHGroup
 
 /-!
 # Signed Diffie--Hellman model
@@ -44,6 +48,8 @@ Tamarin's implicit pairing is part of the model, as in Tamarin: the frontend dec
 `fst` and `snd` and registers `fst(<x, y>) = x` and `snd(<x, y>) = y` after the upstream
 destructor equations, so the attacker has Tamarin's two pair-projection rules.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Examples.DH
 

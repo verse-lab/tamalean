@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Constraints.Constraint
+module
+
+public import Tamalean.Engine.Proof.Constraints.Constraint
 
 /-!
 # Unifying a new node with its goal
@@ -40,6 +42,8 @@ What a unification finds is the rule's parameters it bound and the equations it 
 
 The proofs about these definitions are in `NodeBindingSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

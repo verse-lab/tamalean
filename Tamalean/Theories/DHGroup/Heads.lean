@@ -1,6 +1,8 @@
-import Tamalean.Theories.DHGroup.Factors
-import Tamalean.Theories.DHGroup.Theory
-import Tamalean.Core.Proof.Constraints.HeadsSound
+module
+
+public import Tamalean.Theories.DHGroup.Factors
+public import Tamalean.Theories.DHGroup.Theory
+public import Tamalean.Core.Proof.Constraints.HeadsSound
 
 /-!
 # The heads of Diffie–Hellman normal forms
@@ -25,6 +27,8 @@ and its law, for every carrier the frontend builds over `diffie-hellman`.
   `HeadTable.Closed.withGround`), since every argument of a symbol foreign to the group is open
   and such a symbol makes every head.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup
 

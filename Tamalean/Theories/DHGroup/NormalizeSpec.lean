@@ -1,6 +1,10 @@
-import Tamalean.Theories.DHGroup.Signed
-import Tamalean.Theories.DHMonoid.NormalizeSpec
-import Tamalean.Core.Theory.VariantsSound
+module
+
+public import Tamalean.Theories.DHGroup.Signed
+public import Tamalean.Theories.DHMonoid.NormalizeSpec
+public import Tamalean.Core.Theory.VariantsSound
+
+@[expose] public section
 
 open Tamalean.Core
 
@@ -824,7 +828,7 @@ private theorem norm_exp_of_normal {b e : GTerm TSig} (hb : norm (top S) b = b)
 section Variants
 
 /-- The pattern `?i` of a variant. -/
-private abbrev mv (i : Nat) : GTermPattern TSig := .metaVar ⟨i⟩
+abbrev mv (i : Nat) : GTermPattern TSig := .metaVar ⟨i⟩
 
 /-- The exponent is `one`: `exp(?0, one)` is `?0`. -/
 def variantUnitExponent : Variant TSig :=

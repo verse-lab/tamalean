@@ -1,5 +1,9 @@
-import Tamalean.Core
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # `minimal.spthy`, read as written
@@ -14,6 +18,8 @@ registry has the file's rules, facts and actions and that the statements are the
 formulas, and proves every lemma of the file by bare `certify`: the all-traces lemmas by a plan,
 and the exists-trace lemma `executable` by a trace `certify` builds.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Spthy
 

@@ -1,7 +1,13 @@
-import Tamalean.Theories.DHGroup.FactorInvariant
-import Tamalean.Examples.DH.Model
-import Tamalean.Test.Spthy.DHExponent
-import Tamalean.Test.Spthy.DHExponentProduct
+module
+
+public import Tamalean.Theories.DHGroup.FactorInvariant
+public import Tamalean.Examples.DH.Model
+public import Tamalean.Test.Spthy.DHExponent
+public import Tamalean.Test.Spthy.DHExponentProduct
+meta import Tamalean.Theories.DHGroup.FactorInvariant
+meta import Tamalean.Examples.DH.Model
+meta import Tamalean.Test.Spthy.DHExponent
+meta import Tamalean.Test.Spthy.DHExponentProduct
 
 /-!
 # The multiplication restriction and the factor invariant, end to end
@@ -34,12 +40,14 @@ more than the proof of that needs.  What is checked here:
 * the accessible positions of a term, and the proofs' axioms.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Theories.DHFactorInvariant
 
 open Tamalean.Core Tamalean.Core.Frontend Tamalean.Theories.DHGroup
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-private def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
+def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
   fun id => ts.getD id.val (.const "undef")
 
 /-- A registry with one more rule, of the attacker's role: a rule the frontend does not write. -/
@@ -129,10 +137,10 @@ example : (registry.rules.filter fun lr =>
 
 section Given
 
-private abbrev P := protocolSig.GTermPattern
+abbrev P := protocolSig.GTermPattern
 
-private def x : P := .metaVar ⟨0⟩
-private def y : P := .metaVar ⟨1⟩
+def x : P := .metaVar ⟨0⟩
+def y : P := .metaVar ⟨1⟩
 private def z : P := .metaVar ⟨2⟩
 private def times (a b : P) : P := .func .mult [a, b]
 private def inverse (a : P) : P := .func .inv [a]
@@ -246,18 +254,18 @@ end
 
 namespace Leaks
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
+abbrev S := protocolSig
+abbrev Term := S.GTerm
 
 theorem restricted : FactorRestricted registry theorySymbols :=
   ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩
 
-private def n : Term := .fresh 0
-private def k : Term := .fresh 1
+def n : Term := .fresh 0
+def k : Term := .fresh 1
 private def nk : Term := .func .mult [n, k]
 
 /-- The attacker receives `~n` and `~k` and coerces both… -/
-private def received : List (GLawfulProtocolRule S × S.TermValuation) :=
+def received : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(AttackerRules.fr S, vals [n]),
    (AttackerRules.fr S, vals [k]),
    (Leak, vals [n, k]),
@@ -267,10 +275,10 @@ private def received : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.coerce S, vals [k])]
 
 /-- …and multiplies them: `ku_mult` concludes `KU(~n*~k)`. -/
-private def product : GLawfulProtocolRule S × S.TermValuation :=
+def product : GLawfulProtocolRule S × S.TermValuation :=
   (AttackerRules.kuApply S .mult (by decide), vals [n, k])
 
-private def dt : GDetailedTrace S := registry.traceOf (received ++ [product])
+def dt : GDetailedTrace S := registry.traceOf (received ++ [product])
 
 private theorem dt_traces : registry.DetailedTraces dt :=
   GRuleRegistry.replay_traces (by decide +kernel)
@@ -310,19 +318,19 @@ end
 
 namespace Splits
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
+abbrev S := protocolSig
+abbrev Term := S.GTerm
 
 /-- The model fails the check, by `Split`. -/
 example : unrestrictedRules theorySymbols registry = ["Split"] := by decide +kernel
 
-private def a : Term := .fresh 0
-private def b : Term := .fresh 1
+def a : Term := .fresh 0
+def b : Term := .fresh 1
 private def ib : Term := .func .inv [b]
 private def aib : Term := .func .mult [a, ib]
 
 /-- The attacker receives `~a` and sends it back… -/
-private def received : List (GLawfulProtocolRule S × S.TermValuation) :=
+def received : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(AttackerRules.fr S, vals [a]),
    (Leak, vals [a]),
    (AttackerRules.irecv S, vals [a]),
@@ -359,19 +367,19 @@ end
 
 namespace Exponents
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
+abbrev S := protocolSig
+abbrev Term := S.GTerm
 
 /-- The model fails by `Exponent`; `Leak`, which multiplies in an exponent, passes. -/
 example : unrestrictedRules theorySymbols registry = ["Exponent"] := by decide +kernel
 
-private def a : Term := .fresh 0
-private def b : Term := .fresh 1
-private def ab : Term := .func .mult [a, b]
-private def gab : Term := .func .exp [.const "g", ab]
+def a : Term := .fresh 0
+def b : Term := .fresh 1
+def ab : Term := .func .mult [a, b]
+def gab : Term := .func .exp [.const "g", ab]
 
 /-- The attacker receives `'g'^(~a*~b)` and sends it back… -/
-private def received : List (GLawfulProtocolRule S × S.TermValuation) :=
+def received : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(AttackerRules.fr S, vals [a]),
    (AttackerRules.fr S, vals [b]),
    (Leak, vals [a, b]),
@@ -405,8 +413,8 @@ end
 
 namespace Projects
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
+abbrev S := protocolSig
+abbrev Term := S.GTerm
 
 /-- `[In(fst(x))] --> [Out(x)]`: a rule that reads the first component of a pair and sends the
 pair.  A model's rule applies no destructor, so it is added as a rule of the attacker's role. -/
@@ -423,14 +431,14 @@ private def projecting : GRuleRegistry S := withRule registry unproject
 
 example : unrestrictedRules theorySymbols projecting = ["Unproject"] := by decide +kernel
 
-private def a : Term := .fresh 1
-private def b : Term := .fresh 2
-private def c : Term := .fresh 0
-private def ab : Term := .func .mult [a, b]
-private def pair : Term := .func .pair [c, ab]
+def a : Term := .fresh 1
+def b : Term := .fresh 2
+def c : Term := .fresh 0
+def ab : Term := .func .mult [a, b]
+def pair : Term := .func .pair [c, ab]
 
 /-- The attacker receives `~c` and sends it back… -/
-private def received : List (GLawfulProtocolRule S × S.TermValuation) :=
+def received : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(AttackerRules.fr S, vals [c]),
    (Leak, vals [c]),
    (AttackerRules.irecv S, vals [c]),
@@ -464,13 +472,13 @@ end
 
 namespace Verifies
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
+abbrev S := protocolSig
+abbrev Term := S.GTerm
 
 example : unrestrictedRules theorySymbols registry = ["Checked"] := by decide +kernel
 
-private def a : Term := .fresh 0
-private def b : Term := .fresh 1
+def a : Term := .fresh 0
+def b : Term := .fresh 1
 private def sk : Term := .fresh 2
 private def signature : Term := .func .sign [.func .mult [a, b], sk]
 private def key : Term := .func .pk [sk]
@@ -506,13 +514,13 @@ end
 
 namespace Names
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
+abbrev S := protocolSig
+abbrev Term := S.GTerm
 
 example : unrestrictedRules theorySymbols registry = ["Names"] := by decide +kernel
 
-private def x : Term := .fresh 0
-private def y : Term := .fresh 1
+def x : Term := .fresh 0
+def y : Term := .fresh 1
 private def xy : Term := .func .mult [x, y]
 
 private def generated : List (GLawfulProtocolRule S × S.TermValuation) :=
@@ -543,8 +551,8 @@ end
 
 namespace Concretes
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
+abbrev S := protocolSig
+abbrev Term := S.GTerm
 
 private def cd : Term := .func .mult [.const "c", .const "d"]
 
@@ -585,18 +593,18 @@ end
 
 namespace Pairs
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
+abbrev S := protocolSig
+abbrev Term := S.GTerm
 
 example : unrestrictedRules theorySymbols registry = ["Paired"] := by decide +kernel
 
-private def a : Term := .fresh 0
-private def b : Term := .fresh 1
-private def ab : Term := .func .mult [a, b]
-private def pair : Term := .func .pair [a, b]
+def a : Term := .fresh 0
+def b : Term := .fresh 1
+def ab : Term := .func .mult [a, b]
+def pair : Term := .func .pair [a, b]
 
 /-- The attacker receives the pair `<~a, ~b>` and sends it back, without taking it apart… -/
-private def received : List (GLawfulProtocolRule S × S.TermValuation) :=
+def received : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(AttackerRules.fr S, vals [a]),
    (AttackerRules.fr S, vals [b]),
    (Leak, vals [a, b]),
@@ -630,8 +638,8 @@ end
 
 namespace Sends
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
+abbrev S := protocolSig
+abbrev Term := S.GTerm
 
 /-- The model passes: `Product` multiplies two terms it received, which the attacker sent. -/
 theorem restricted : FactorRestricted registry theorySymbols :=
@@ -656,8 +664,8 @@ example : sendsKnown theorySymbols registry = true ∧
     sendsKnown theorySymbols injecting = false ∧
     unrestrictedRules theorySymbols injecting = ["Product"] := by decide +kernel
 
-private def x : Term := .fresh 0
-private def y : Term := .fresh 1
+def x : Term := .fresh 0
+def y : Term := .fresh 1
 private def xy : Term := .func .mult [x, y]
 
 private def injected : List (GLawfulProtocolRule S × S.TermValuation) :=
@@ -667,7 +675,7 @@ private def injected : List (GLawfulProtocolRule S × S.TermValuation) :=
    (inject, vals [y])]
 
 /-- `Product` multiplies the two names that were sent past the attacker. -/
-private def product : GLawfulProtocolRule S × S.TermValuation :=
+def product : GLawfulProtocolRule S × S.TermValuation :=
   (Product, vals [x, y])
 
 example : (injecting.replay (injected ++ [product])).isSome = true := by decide +kernel
@@ -687,11 +695,11 @@ section Positions
 
 open Shapes
 
-private abbrev T := protocolSig.GTerm
+abbrev T := protocolSig.GTerm
 
-private def x : T := .fresh 0
-private def y : T := .fresh 1
-private def g : T := .const "g"
+def x : T := .fresh 0
+def y : T := .fresh 1
+def g : T := .const "g"
 
 /-- The factors of a product below a free symbol and in the base of an exponentiation are
 accessible… -/

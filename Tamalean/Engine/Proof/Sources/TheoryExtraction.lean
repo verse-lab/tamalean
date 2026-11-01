@@ -1,7 +1,9 @@
-import Tamalean.Engine.Proof.Sources.KeyedMoves
-import Tamalean.Engine.Proof.Constraints.OpenEquality
-import Tamalean.Engine.Proof.Sources.GraphSources
-import Tamalean.Engine.Proof.Checker.Exploit
+module
+
+public import Tamalean.Engine.Proof.Sources.KeyedMoves
+public import Tamalean.Engine.Proof.Constraints.OpenEquality
+public import Tamalean.Engine.Proof.Sources.GraphSources
+public import Tamalean.Engine.Proof.Checker.Exploit
 
 /-!
 # Extraction through a symbol of the equational theory
@@ -31,6 +33,8 @@ unfolds along the deconstruction rules.
 output.  So these cases go in front of a covering graph source's own (`GraphSource.withCases`),
 which keeps its certificate: a proof still refutes the covering cases.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.TheoryExtraction
 

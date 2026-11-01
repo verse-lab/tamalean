@@ -1,6 +1,11 @@
-import Tamalean.Examples.Minimal.Properties
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Test.Search.SolvedCheckHarness
+module
+
+public import Tamalean.Examples.Minimal.Properties
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Test.Search.SolvedCheckHarness
+meta import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Test.Search.SolvedCheckHarness
 
 /-!
 # Formulas of a solved leaf and the built trace
@@ -50,6 +55,8 @@ Tamarin contains a prime, so the name is none the rules or the lemma mention, an
 construction does not test it against them.  In both models it gives `?0` the name `A'`: the step
 of `Pub` at `A'` falsifies the lemma, and `certify` reports it.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Search.SolvedFormulas
 

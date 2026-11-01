@@ -1,5 +1,7 @@
-import Tamalean.Engine.Theory.Theory
-import Tamalean.Engine.Syntax.Rule
+module
+
+public import Tamalean.Engine.Theory.Theory
+public import Tamalean.Engine.Syntax.Rule
 
 /-!
 # The registry
@@ -11,6 +13,8 @@ A protocol is its `GRuleRegistry`: the list of its rules (`GLawfulProtocolRule`,
 
 The proofs about these definitions are in `RegistrySound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

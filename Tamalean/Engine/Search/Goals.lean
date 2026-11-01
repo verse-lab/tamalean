@@ -1,5 +1,7 @@
-import Tamalean.Engine.Search.SolvedForm
-import Tamalean.Engine.Proof.Checker.RedundancyFresh
+module
+
+public import Tamalean.Engine.Search.SolvedForm
+public import Tamalean.Engine.Proof.Checker.RedundancyFresh
 
 /-!
 # The open goals of a leaf
@@ -62,6 +64,8 @@ condition, so the reader lists them with the goals, and the check keeps its orde
 and the sorts (the condition on them also tests contradictions that the closers answer), the
 agreement of the steps' records with their instances, and the trace read off the graph.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

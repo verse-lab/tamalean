@@ -1,5 +1,7 @@
-import Tamalean.Core.Normalized.Semantics
-import Tamalean.Engine.Syntax.Formula
+module
+
+public import Tamalean.Core.Normalized.Semantics
+public import Tamalean.Engine.Syntax.Formula
 
 /-!
 # Trace formulas (deep embedding): evaluation
@@ -15,6 +17,8 @@ The interpreter `eval` is deliberately written to mirror Lean's own
 connectives (`∧`, `∨`, `→`, `∀`, `∃`, `=`, `<`), so `⟦φ⟧` reduces to exactly
 the proposition a human would write.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

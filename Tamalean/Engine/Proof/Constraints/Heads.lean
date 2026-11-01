@@ -1,4 +1,6 @@
-import Tamalean.Engine.Theory.Theory
+module
+
+public import Tamalean.Engine.Theory.Theory
 
 /-!
 # The heads a normal form may have
@@ -44,6 +46,8 @@ From the table, three Booleans, each sound under every valuation that gives the 
 
 The proofs are in `Core/Proof/Constraints/HeadsSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

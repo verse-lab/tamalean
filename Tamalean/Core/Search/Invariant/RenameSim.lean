@@ -1,5 +1,7 @@
-import Tamalean.Core.Search.Invariant.EvalGuardSim
-import Tamalean.Core.Proof.Checker.InstantiateSound
+module
+
+public import Tamalean.Core.Search.Invariant.EvalGuardSim
+public import Tamalean.Core.Proof.Checker.InstantiateSound
 
 /-!
 # What the check reads of a universal survives a renaming of its variables
@@ -12,6 +14,8 @@ its variables with its binders, so a renaming by injective maps renames what it 
 renamed apart keeps them decided (`universalsDecided_substApart`).  The witness evaluator's
 guards compare variables the same way (`decidesB_mapVars`, `decidesB_substApart`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

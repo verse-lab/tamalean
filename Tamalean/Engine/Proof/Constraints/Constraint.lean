@@ -1,5 +1,7 @@
-import Tamalean.Engine.Normalized.ConstraintLanguage
-import Tamalean.Engine.Proof.Matching.Unify
+module
+
+public import Tamalean.Engine.Normalized.ConstraintLanguage
+public import Tamalean.Engine.Proof.Matching.Unify
 
 /-!
 # The ceilings of a refutation context, and the supply of new names
@@ -18,6 +20,8 @@ supply is at the root of a plan (`Supply.ofCtx`), and what that invariant is sta
 
 The proofs about these definitions are in `ConstraintSound.lean` and `Extending.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

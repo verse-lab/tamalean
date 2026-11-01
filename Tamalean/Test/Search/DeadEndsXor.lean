@@ -1,4 +1,7 @@
-import Tamalean.Examples.Xor.Lemmas
+module
+
+public import Tamalean.Examples.Xor.Lemmas
+meta import Tamalean.Examples.Xor.Lemmas
 
 /-!
 # What `certify` says on a false lemma modulo xor
@@ -6,6 +9,8 @@ import Tamalean.Examples.Xor.Lemmas
 `certify`'s failure report on LAK06's `noninjectiveagreementREADER`, which Tamarin falsifies
 (`Tamalean/Examples/Xor/Lemmas.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Search.DeadEndsXor
 

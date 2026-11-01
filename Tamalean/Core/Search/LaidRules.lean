@@ -1,5 +1,7 @@
-import Tamalean.Core.Search.LaidFresh
-import Tamalean.Core.Search.Invariant.NodesOfRegistry
+module
+
+public import Tamalean.Core.Search.LaidFresh
+public import Tamalean.Core.Search.Invariant.NodesOfRegistry
 
 /-!
 # The steps of the trace read off a leaf are of rules of the registry
@@ -19,6 +21,8 @@ and the model's intruder (`SolvedPre.rules_of`):
   generates a name is an `fr`, whose side condition sorts the name fresh, so the check reads the
   class's `KU` by the steps that conclude it, and none does (`SolvedPre.not_concluded`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

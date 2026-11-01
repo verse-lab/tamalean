@@ -1,6 +1,8 @@
-import Tamalean.Core.Search.UniversalsHold
-import Tamalean.Core.Search.Invariant.GuardSim
-import Tamalean.Core.Search.Resolution
+module
+
+public import Tamalean.Core.Search.UniversalsHold
+public import Tamalean.Core.Search.Invariant.GuardSim
+public import Tamalean.Core.Search.Resolution
 
 /-!
 # The saturation reads a match at the values of a universal's guards
@@ -54,6 +56,8 @@ z ≠ x ∨ …`, the first pass leaves `y = z`, whose sides have binders that n
 and binds `y` and `z` by the next two guards; the second pass reads `y = z`
 (`SolvedGuardOrder` in `Tamalean/Test/Search/SolvedFormulas.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Constraints.SlotClasses
+module
+
+public import Tamalean.Engine.Proof.Constraints.SlotClasses
 
 /-!
 # Closing a branch on an equality between *open* terms, modulo the theory
@@ -39,6 +41,8 @@ its leaf closer `checkCloserT`.
 
 The proofs about these definitions are in `OpenEqualitySound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

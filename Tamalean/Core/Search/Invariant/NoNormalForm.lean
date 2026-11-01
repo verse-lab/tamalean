@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.Invariant.Shape
+module
+
+public import Tamalean.Core.Search.Invariant.Shape
 
 /-!
 # No context the checker reaches has a normal-form condition, without a table of variants
@@ -15,6 +17,8 @@ conditions).  Of the pieces of a case, only a case of the source table may add o
 renames a leaf that has none; the two rewrites keep a normal-form condition one and make no other
 constraint one.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

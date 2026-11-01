@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Checker.RedundancyPairing
+module
+
+public import Tamalean.Engine.Proof.Checker.RedundancyPairing
 
 /-!
 # Fresh names: the redundancy criterion of deconstructed messages without fresh names
@@ -71,6 +73,8 @@ merges again (`unionFreshStep`, `Builtin.unionCriteria`).
 
 The proofs about these definitions are in `RedundancyFreshSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

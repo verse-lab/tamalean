@@ -1,7 +1,9 @@
-import Tamalean.Core.Search.RealizationSound
-import Tamalean.Core.Search.LayoutSound
-import Tamalean.Core.Normalized.ProvidersReplay
-import Tamalean.Core.Search.Invariant.KULogged
+module
+
+public import Tamalean.Core.Search.RealizationSound
+public import Tamalean.Core.Search.LayoutSound
+public import Tamalean.Core.Normalized.ProvidersReplay
+public import Tamalean.Core.Search.Invariant.KULogged
 
 /-!
 # The trace read off a solved leaf replays
@@ -36,6 +38,8 @@ hypotheses (`SolvedLaid.replays_of`):
 The providers read off the leaf also name its edges' sources (`SolvedLaid.edgesProvided`), the
 form the realization of its edges and chains reads (`Search.EdgesProvided`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

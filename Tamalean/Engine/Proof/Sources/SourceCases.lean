@@ -1,7 +1,9 @@
-import Tamalean.Engine.Proof.Checker.Rename
-import Tamalean.Engine.Proof.Checker.Refutation
-import Tamalean.Engine.Proof.Sources.AtomicSources
-import Tamalean.Engine.Normalized.RegistryEvidence
+module
+
+public import Tamalean.Engine.Proof.Checker.Rename
+public import Tamalean.Engine.Proof.Checker.Refutation
+public import Tamalean.Engine.Proof.Sources.AtomicSources
+public import Tamalean.Engine.Normalized.RegistryEvidence
 
 /-!
 # Source tables: an entry as a checked plan, and its cases at a use
@@ -48,6 +50,8 @@ sources (`DefaultSourceTable`, `DefaultSourceTableUnderCriteria`).
 The certificate of an entry (`SourceEntry.CheckedOn`) and the covering theorem
 (`SourceEntry.covers`) are in `SourceCasesSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

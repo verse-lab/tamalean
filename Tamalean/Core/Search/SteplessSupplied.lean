@@ -1,7 +1,9 @@
-import Tamalean.Core.Search.LaidReplay
-import Tamalean.Core.Search.GuardsMatch
-import Tamalean.Core.Search.ProgressMoves
-import Tamalean.Core.Search.EquationMoves
+module
+
+public import Tamalean.Core.Search.LaidReplay
+public import Tamalean.Core.Search.GuardsMatch
+public import Tamalean.Core.Search.ProgressMoves
+public import Tamalean.Core.Search.EquationMoves
 
 /-!
 # The classes of a solved leaf without a node
@@ -29,6 +31,8 @@ copy of a node's step.  This file proves what the replay reads of such a step
   `KU` as settled only there, no step concluding it), and takes the `KU` of the arguments, which
   the eager split logs before the class (`args_logged`) by steps that conclude them.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

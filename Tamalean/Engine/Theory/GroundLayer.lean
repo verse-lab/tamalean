@@ -1,7 +1,9 @@
-import Tamalean.Engine.Theory.DestructorLayer
-import Tamalean.Engine.Theory.Spine
-import Tamalean.Engine.Theory.NormalizationSpec
-import Tamalean.Engine.Theory.FreshSubterm
+module
+
+public import Tamalean.Engine.Theory.DestructorLayer
+public import Tamalean.Engine.Theory.Spine
+public import Tamalean.Engine.Theory.NormalizationSpec
+public import Tamalean.Engine.Theory.FreshSubterm
 
 /-!
 # The ground layer: equations whose right-hand side is a public constant
@@ -55,6 +57,8 @@ heads: a right-hand-side head keeps its head and arity, so the clash test stays 
 
 The proofs about these definitions are in `GroundLayerSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

@@ -1,4 +1,6 @@
-import Tamalean.Core.Theory.SpineSpec
+module
+
+public import Tamalean.Core.Theory.SpineSpec
 
 /-!
 # Where the subterms of a spine come from
@@ -7,6 +9,8 @@ The AC engine only ever *rearranges*: the subterms of `rebuild f c cs` or `spine
 `f`-applications or subterms of the inputs.  These are the facts the
 destructor layer's `Composable.alien_subterm` obligation needs from an AC theory.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Spine
 

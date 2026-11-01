@@ -1,4 +1,6 @@
-import Tamalean.Engine.Syntax.Rule
+module
+
+public import Tamalean.Engine.Syntax.Rule
 
 /-!
 # Nodes: a step of a context as an instance of its rule
@@ -22,6 +24,8 @@ A node is the record of a witness step (`Witness.StepD`, a rule index and the va
 parameters `⟨0⟩, ⟨1⟩, …`) over patterns instead of ground terms: `inst[k]` is the pattern of the
 parameter `⟨k⟩`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

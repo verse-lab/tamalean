@@ -1,5 +1,7 @@
-import Tamalean.Theories.DHGroup.DeductionOrder
-import Tamalean.Theories.DHGroup.Composable
+module
+
+public import Tamalean.Theories.DHGroup.DeductionOrder
+public import Tamalean.Theories.DHGroup.Composable
 
 /-!
 # Fresh names under Diffie–Hellman
@@ -28,6 +30,8 @@ a term without a fresh name from public names instead of concluding its `KD`:
 and the carrier's laws (`FreshNames.Construction`).  The frontend emits them for a model over
 `diffie-hellman` with deconstruction before construction (`{registry}DeductionFresh`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup
 

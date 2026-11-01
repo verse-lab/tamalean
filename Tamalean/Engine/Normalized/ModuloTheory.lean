@@ -1,7 +1,9 @@
-import Tamalean.Engine.Syntax.Rule
-import Tamalean.Engine.Syntax.Formula
-import Tamalean.Engine.ModuloE.Equations
-import Tamalean.Engine.Normalized.Registry
+module
+
+public import Tamalean.Engine.Syntax.Rule
+public import Tamalean.Engine.Syntax.Formula
+public import Tamalean.Engine.ModuloE.Equations
+public import Tamalean.Engine.Normalized.Registry
 
 /-!
 # The equations a registry's statements are about
@@ -11,6 +13,8 @@ certificate that the registry's normalizer decides exactly them, and `ModuloTheo
 transports a carrier's certificate along `registry.theory = T`.  The proofs about these definitions
 are in `ModuloTheorySound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

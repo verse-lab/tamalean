@@ -1,14 +1,27 @@
-import Tamalean.Test.Search.SolvedCheckHarness
-import Tamalean.Test.Search.LeafMoves
-import Tamalean.Test.Search.DeadEndsXor
-import Tamalean.Test.Attacker.XorGap
-import Tamalean.Test.Spthy.MinimalSpthy
-import Tamalean.Test.Attacker.UnionGap
-import Tamalean.Test.Redundancy.UnionElements
-import Tamalean.Test.Sources.MultisetSources
-import Tamalean.Test.Reuse.Lemmas
-import Tamalean.Examples.Minimal.Properties
-import Tamalean.Examples.Minimal.Pattern
+module
+
+public import Tamalean.Test.Search.SolvedCheckHarness
+public import Tamalean.Test.Search.LeafMoves
+public import Tamalean.Test.Search.DeadEndsXor
+public import Tamalean.Test.Attacker.XorGap
+public import Tamalean.Test.Spthy.MinimalSpthy
+public import Tamalean.Test.Attacker.UnionGap
+public import Tamalean.Test.Redundancy.UnionElements
+public import Tamalean.Test.Sources.MultisetSources
+public import Tamalean.Test.Reuse.Lemmas
+public import Tamalean.Examples.Minimal.Properties
+public import Tamalean.Examples.Minimal.Pattern
+meta import Tamalean.Test.Search.SolvedCheckHarness
+meta import Tamalean.Test.Search.LeafMoves
+meta import Tamalean.Test.Search.DeadEndsXor
+meta import Tamalean.Test.Attacker.XorGap
+meta import Tamalean.Test.Spthy.MinimalSpthy
+meta import Tamalean.Test.Attacker.UnionGap
+meta import Tamalean.Test.Redundancy.UnionElements
+meta import Tamalean.Test.Sources.MultisetSources
+meta import Tamalean.Test.Reuse.Lemmas
+meta import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Examples.Minimal.Pattern
 
 /-!
 # The solved check
@@ -58,6 +71,8 @@ checker reaches from a seed of the scope, open (`Search.Scope`, `Search.Reached`
 that a closer or a forbidden pattern closes, or that is outside the scope, is shown so instead.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Search.SolvedCheck.Conditions
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -65,10 +80,10 @@ open Tamalean.Core.Refutation.Search Tamalean.Core.Refutation.SolvedForm
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Pattern
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 
 /-- The data of MinimalPSK's criteria: the four built-in ones. -/
-private abbrev D : CriteriaData S :=
+abbrev D : CriteriaData S :=
   (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
 /-- The first condition `ctx` fails, with the certificate `cert`. -/

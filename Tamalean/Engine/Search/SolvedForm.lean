@@ -1,7 +1,9 @@
-import Tamalean.Engine.Syntax.Evaluated
-import Tamalean.Engine.Search.RefutationSearch
-import Tamalean.Engine.Search.WitnessDiagnosis
-import Tamalean.Engine.Normalized.ConstraintEval
+module
+
+public import Tamalean.Engine.Syntax.Evaluated
+public import Tamalean.Engine.Search.RefutationSearch
+public import Tamalean.Engine.Search.WitnessDiagnosis
+public import Tamalean.Engine.Normalized.ConstraintEval
 
 /-!
 # Attack extraction: what a trace from a leaf is made of
@@ -41,6 +43,8 @@ Whether a leaf is *solved* is `SolvedCheck.lean`'s to say; what `certify` asks o
 search's plan, or an attack built from one of its open leaves, or the report of its failure, is
 at the end of `SearchGoals.lean` (`certifyData`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Witness
 

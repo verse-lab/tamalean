@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Checker.DefVariants
-import Tamalean.Core.Proof.Checker.SolveForSound
+module
+
+public import Tamalean.Engine.Proof.Checker.DefVariants
+public import Tamalean.Core.Proof.Checker.SolveForSound
 
 /-!
 # The variants of a term whose normal form a constraint asks for: the proofs
@@ -22,6 +24,8 @@ take the same variants and the same new metavariables, and a case of either has 
 So the valuation that extends the context's to the case of `variants` extends it to the case of
 either.  The code they are about is in `DefVariants.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

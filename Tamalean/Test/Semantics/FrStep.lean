@@ -1,5 +1,9 @@
-import Tamalean.Core.Normalized.Semantics
-import Tamalean.Examples.Minimal.Pattern
+module
+
+public import Tamalean.Core.Normalized.Semantics
+public import Tamalean.Examples.Minimal.Pattern
+meta import Tamalean.Core.Normalized.Semantics
+meta import Tamalean.Examples.Minimal.Pattern
 
 /-!
 # MinimalPSK: trace smoke tests
@@ -10,6 +14,8 @@ from the initial state, yielding a valid one-step trace whose only label is the 
 `AttackerRules.fr`). The full happy-path protocol run is in
 `Tamalean/Examples/Minimal/ExampleTraces.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Semantics.FrStep
 

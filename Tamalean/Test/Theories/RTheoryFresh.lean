@@ -1,4 +1,6 @@
-import Tamalean.Core.Theory.RTheoryFreshSound
+module
+
+public import Tamalean.Core.Theory.RTheoryFreshSound
 
 /-!
 # The strong-law rewrite carrier: tripwires
@@ -6,6 +8,8 @@ import Tamalean.Core.Theory.RTheoryFreshSound
 Definitional tripwires for `Tamalean/Core/Theory/RTheoryFreshSound.lean`, and two sanity checks of
 the freshness test on a concrete signature.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Theories.RTheoryFresh
 

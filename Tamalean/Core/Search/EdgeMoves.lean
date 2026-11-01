@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.EagerMoves
+module
+
+public import Tamalean.Core.Search.EagerMoves
 
 /-!
 # Two edges that edge uniqueness makes one
@@ -13,6 +15,8 @@ progress (`acceptedMoves_ne_nil_of_sharedEdge`): where the indices that edge uni
 equal differ there is no case, and otherwise the one case adds the equality of the two other
 slots, which the leaf lacks, since they are of two classes.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

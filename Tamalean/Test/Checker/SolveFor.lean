@@ -1,6 +1,11 @@
-import Tamalean.Core
-import Tamalean.Theories.DHGroup
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.DHGroup
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # Solving an equation in a group for a metavariable
@@ -33,6 +38,8 @@ records the group of exponents:
 6. the axioms of the soundness theorems and of the group's law.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Checker.SolveFor
 
 open Tamalean.Core.Frontend
@@ -56,15 +63,15 @@ end
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Keys
 
-private abbrev S := protocolSig
-private abbrev Pat := S.GTermPattern
+abbrev S := protocolSig
+abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 private def g : Pat := .const "g"
 private def expP (b e : Pat) : Pat := .func .exp [b, e]
 private def multP (a b : Pat) : Pat := .func .mult [a, b]
 private def invP (a : Pat) : Pat := .func .inv [a]
-private abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
+abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 private def ikey (t : Pat) : GActionPattern S := .ProtoAction .IKey [t]
 

@@ -1,5 +1,7 @@
-import Tamalean.Core.FullAttacker.Bridge
-import Tamalean.Core.Proof.Checker.LemmaReuseSound
+module
+
+public import Tamalean.Core.FullAttacker.Bridge
+public import Tamalean.Core.Proof.Checker.LemmaReuseSound
 
 /-!
 # The bridge's requirements, where the tactics find them
@@ -21,6 +23,8 @@ model's full registry repeats it.
 A lemma proved against the full attacker is reused, in a proof the tactics make against the
 registry's attacker, as the lemma it implies there (`ReusableLemma.ofFullAttacker`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

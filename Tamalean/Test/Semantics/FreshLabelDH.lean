@@ -1,4 +1,7 @@
-import Tamalean.Examples.DH.Model
+module
+
+public import Tamalean.Examples.DH.Model
+meta import Tamalean.Examples.DH.Model
 
 /-!
 # `dh.spthy`: the built-in `Fresh` label of the `fr` rule
@@ -10,6 +13,8 @@ Tamarin (`LIMITATIONS.md`, §3.1).  The model of `dh.spthy`, over Tamarin's full
 passes the registry check `frFromFreshB` by `decide`, so on its traces the two readings of
 freshness coincide, and its lemmas mean what they mean in Tamarin.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Semantics.FreshLabelDH
 

@@ -1,6 +1,8 @@
-import Tamalean.Theories.DHGroup.Theory
-import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Core.Theory.SpineSubterm
+module
+
+public import Tamalean.Theories.DHGroup.Theory
+public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Core.Theory.SpineSubterm
 
 /-!
 # The DH group is composable
@@ -11,6 +13,8 @@ substantive fact is that `top` never manufactures foreign structure: every subte
 group normal form is a `mult`/`inv`/`one` node or a subterm of an argument's signed bag,
 and the bags' atoms are subterms of the arguments (`gflat_atoms`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup
 
@@ -111,7 +115,7 @@ theorem top_topCanon : TopCanon (top S) := by
   exact canon_top S f args fun a ha => (canon_iff S a).mpr (Normalization.canonList_iff.mp hargs a ha)
 
 /-- A "foreign" subterm: not headed by one of the five DH symbols. -/
-private def Alien (u : GTerm TSig) : Prop := ∀ g bs, u = .func g bs → opaqueGate S g = true
+def Alien (u : GTerm TSig) : Prop := ∀ g bs, u = .func g bs → opaqueGate S g = true
 
 private theorem alien_not_mult {u : GTerm TSig} (h : Alien S u) : ¬ ∃ bs, u = .func S.mult bs := by
   rintro ⟨bs, rfl⟩; have := h _ _ rfl; simp [opaqueGate] at this

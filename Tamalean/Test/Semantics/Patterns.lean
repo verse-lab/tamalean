@@ -1,4 +1,7 @@
-import Tamalean.Examples.Minimal.Pattern
+module
+
+public import Tamalean.Examples.Minimal.Pattern
+meta import Tamalean.Examples.Minimal.Pattern
 
 /-!
 # MinimalPSK: pattern smoke tests
@@ -7,6 +10,8 @@ Exercises the framework's pattern layer against the MinimalPSK signature: the `i
 `senc(<$1, ?n>, ?psk)` as a term pattern, evaluation, substitution, meta accounting, and fact/action
 patterns.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Semantics.Patterns
 

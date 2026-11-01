@@ -1,4 +1,6 @@
-import Tamalean.Core.Normalized.ConstructorLaws
+module
+
+public import Tamalean.Core.Normalized.ConstructorLaws
 
 /-!
 # Reachable terms are well-formed
@@ -28,6 +30,8 @@ every carrier with the construction laws (`Constructible.lean`, which generalize
 proof): a message the attacker deconstructed without a fresh name in it is rebuilt from public
 names by the construction rules, which build applications at their declared arities only.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

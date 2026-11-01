@@ -1,8 +1,10 @@
-import Tamalean.Engine.Proof.Constraints.Irreducible
-import Tamalean.Core.Proof.Constraints.AtomDistinctSound
-import Tamalean.Core.Proof.Constraints.ConstraintSound
-import Tamalean.Core.Proof.Constraints.Extending
-import Tamalean.Core.Theory.VariantsSound
+module
+
+public import Tamalean.Engine.Proof.Constraints.Irreducible
+public import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+public import Tamalean.Core.Proof.Constraints.ConstraintSound
+public import Tamalean.Core.Proof.Constraints.Extending
+public import Tamalean.Core.Theory.VariantsSound
 
 /-!
 # Irreducible applications, and the variants of a symbol: the proofs
@@ -19,6 +21,8 @@ from the carrier's law (`SymbolVariants.Cover`); the case is not pruned, since i
 equations hold (`variantPruned_false`); nothing is claimed about the cases a solution does not
 reach.  The code they are about is in `Irreducible.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

@@ -1,8 +1,15 @@
-import Tamalean.Examples.Minimal.MinimalPSK
-import Tamalean.Core.Proof.Checker.LemmaReuseSound
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-import Tamalean.Engine.Search.RefutationSearch
-import Tamalean.Core
+module
+
+public import Tamalean.Examples.Minimal.MinimalPSK
+public import Tamalean.Core.Proof.Checker.LemmaReuseSound
+public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Engine.Search.RefutationSearch
+public import Tamalean.Core
+meta import Tamalean.Examples.Minimal.MinimalPSK
+meta import Tamalean.Core.Proof.Checker.LemmaReuseSound
+meta import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+meta import Tamalean.Engine.Search.RefutationSearch
+meta import Tamalean.Core
 
 /-!
 # The reuse steps, evaluated by the kernel
@@ -18,6 +25,8 @@ guards.  They also pin the steps around it (`openExistsFormula`, `openExistsMsg`
 rejects, which formulas are guarded as Tamarin requires, and which instance the search takes
 (`saturationMove?`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Reuse.Checker
 

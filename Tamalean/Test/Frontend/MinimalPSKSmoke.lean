@@ -1,4 +1,7 @@
-import Tamalean.Examples.Minimal.MinimalPSK
+module
+
+public import Tamalean.Examples.Minimal.MinimalPSK
+meta import Tamalean.Examples.Minimal.MinimalPSK
 
 /-!
 # MinimalPSK: the generated signature, pinned down
@@ -7,6 +10,8 @@ Smoke tests of the model `Tamalean/Examples/Minimal/MinimalPSK.lean` generates: 
 well-formedness, fact persistence and arities, rule validity, and the rejections of ill-formed
 rules, symbol by symbol.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Frontend.MinimalPSKSmoke
 

@@ -1,4 +1,6 @@
-import Tamalean.Core.Proof.Uniqueness.Lineage
+module
+
+public import Tamalean.Core.Proof.Uniqueness.Lineage
 
 /-!
 # Lineage: validation at depth 2
@@ -6,6 +8,8 @@ import Tamalean.Core.Proof.Uniqueness.Lineage
 The induction of `Tamalean/Core/Proof/Uniqueness/Lineage.lean` composes end to end from the real
 `Fr` base.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Semantics.Lineage
 

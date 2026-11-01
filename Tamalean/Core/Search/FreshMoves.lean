@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.OrderMoves
+module
+
+public import Tamalean.Core.Search.OrderMoves
 
 /-!
 # The collision of a fresh name two steps take, or generate
@@ -18,6 +20,8 @@ generate after its definitions (`generatingSlots`), and the search proposes it w
 are at slots of two classes (`pendingGenerated`).  So such a leaf has a move
 (`acceptedMoves_ne_nil_of_generated`), under every carrier.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

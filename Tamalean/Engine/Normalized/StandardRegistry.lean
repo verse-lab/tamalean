@@ -1,5 +1,7 @@
-import Tamalean.Engine.Normalized.Freshness
-import Tamalean.Engine.Syntax.Attacker
+module
+
+public import Tamalean.Engine.Normalized.Freshness
+public import Tamalean.Engine.Syntax.Attacker
 
 /-!
 # Standard registries
@@ -12,6 +14,8 @@ theory-deconstruction and union-deconstruction rules of a model with an equation
 
 The producer classification of a standard registry is in `StandardRegistrySound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.StandardRegistry
 

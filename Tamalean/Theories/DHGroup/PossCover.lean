@@ -1,7 +1,9 @@
-import Tamalean.Theories.DHGroup.Possible
-import Tamalean.Core.Proof.Invariants.InvariantCoverSound
-import Tamalean.Core.Proof.Invariants.ExposureCoverSound
-import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
+module
+
+public import Tamalean.Theories.DHGroup.Possible
+public import Tamalean.Core.Proof.Invariants.InvariantCoverSound
+public import Tamalean.Core.Proof.Invariants.ExposureCoverSound
+public import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
 
 /-!
 # The DH possibility domain, and the zero-case source for honest DH keys
@@ -19,6 +21,8 @@ honest, and a position table; `coverCheck` decides it.  `keyGraphSource` then gi
 a tower `t` over a constant whose exponents are pinned honest names, **no case at all**
 (`tower_secret`): that is how the search closes a DH key's secrecy.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup.PossCover
 

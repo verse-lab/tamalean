@@ -1,9 +1,11 @@
-import Tamalean.Engine.Normalized.FormulaInst
-import Tamalean.Engine.Proof.Constraints.Constraint
-import Tamalean.Engine.Proof.Matching.MatchSound
-import Tamalean.Engine.Proof.Constraints.OpenEquality
-import Tamalean.Engine.Proof.Constraints.TimeGuard
-import Tamalean.Engine.Proof.Constraints.ClashCloser
+module
+
+public import Tamalean.Engine.Normalized.FormulaInst
+public import Tamalean.Engine.Proof.Constraints.Constraint
+public import Tamalean.Engine.Proof.Matching.MatchSound
+public import Tamalean.Engine.Proof.Constraints.OpenEquality
+public import Tamalean.Engine.Proof.Constraints.TimeGuard
+public import Tamalean.Engine.Proof.Constraints.ClashCloser
 
 /-!
 # One reuse step: instantiating a universal of the context
@@ -29,6 +31,8 @@ on the disjunct and the bindings, so the same instance always gives the same res
 
 The proofs about these definitions are in `InstantiateSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

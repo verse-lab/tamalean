@@ -1,7 +1,13 @@
-import Tamalean.Examples.DH.PossibilityLaw
-import Tamalean.Examples.DH.Properties
-import Tamalean.Examples.DH.Modulo
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Examples.DH.PossibilityLaw
+public import Tamalean.Examples.DH.Properties
+public import Tamalean.Examples.DH.Modulo
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Examples.DH.PossibilityLaw
+meta import Tamalean.Examples.DH.Properties
+meta import Tamalean.Examples.DH.Modulo
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # `dh.spthy`'s security lemmas and `exec`, found by the search
@@ -52,6 +58,8 @@ This file is also the regression test for the sources, the checker's theory-awar
 (`nodeEq`): if the search or the sources change so that a plan is no longer found, it
 stops building.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Examples.DH.Certified
 

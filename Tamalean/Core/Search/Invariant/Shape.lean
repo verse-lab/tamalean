@@ -1,8 +1,10 @@
-import Tamalean.Core.Search.Invariant.Decompositions
-import Tamalean.Core.Proof.Matching.MatchDom
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-import Tamalean.Core.Proof.Checker.NodeEqSound
-import Tamalean.Core.Proof.Constraints.ExpandSound
+module
+
+public import Tamalean.Core.Search.Invariant.Decompositions
+public import Tamalean.Core.Proof.Matching.MatchDom
+public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Core.Proof.Checker.NodeEqSound
+public import Tamalean.Core.Proof.Constraints.ExpandSound
 
 /-!
 # Every context the checker reaches passes the shape tests of its seed
@@ -25,6 +27,8 @@ scope's checks of a seed and of a registry (`Ctx.constructorOnlyB`, `Ctx.wellFor
 `rulesPass_scope`), and the core definitions that the semantics reads come back out of it
 (`Constraint.constructorOnly_of_scope`, `Constraint.wellFormed_of_scope`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

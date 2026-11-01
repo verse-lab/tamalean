@@ -1,6 +1,11 @@
-import Tamalean.Core
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Examples.Minimal.CertifiedProofs
+module
+
+public import Tamalean.Core
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Examples.Minimal.CertifiedProofs
+meta import Tamalean.Core
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Examples.Minimal.CertifiedProofs
 
 /-!
 # The full attacker: the attacker that also applies destructors
@@ -18,6 +23,8 @@ construction rule of every destructor symbol, Tamarin's `c_sdec`, `c_fst`, …  
   `executable` holds for the full attacker, and an attack on the one-rule model is an attack on its
   full registry, through the lemma or by the same witness, whose rule indices are unchanged.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.FullAttacker
 
@@ -91,13 +98,13 @@ end
 
 namespace StuckTerm
 
-private abbrev Term := protocolSig.GTerm
+abbrev Term := protocolSig.GTerm
 
-private def a : Term := .const "a"
-private def b : Term := .const "b"
+def a : Term := .const "a"
+def b : Term := .const "b"
 
 /-- The stuck term `sdec('a', 'b')`: its equation does not apply, so it is its own normal form. -/
-private def stuck : Term := .func .sdec [a, b]
+def stuck : Term := .func .sdec [a, b]
 
 example : registry.theory.normTerm stuck = stuck := by decide +kernel
 

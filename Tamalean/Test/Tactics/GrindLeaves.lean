@@ -1,4 +1,7 @@
-import Tamalean.Core
+module
+
+public import Tamalean.Core
+meta import Tamalean.Core
 
 /-!
 # Every leaf of `certify`'s plans, closed in Lean's context: the harness
@@ -36,23 +39,25 @@ leaf tactics pin; `tamalean.test.grindLeaves.fuel` sets the search's fuel, for a
 `certify n` proves.
 -/
 
+@[expose] public section
+
 /-- Log, for every leaf `#grind_leaves` proves, what its realization, its closer and the kernel's
 check took. -/
-register_option tamalean.test.grindLeaves.timing : Bool := {
+meta register_option tamalean.test.grindLeaves.timing : Bool := {
   defValue := false
   descr := "`#grind_leaves` logs the time of every leaf's realization, closer and kernel check"
 }
 
 /-- Close the leaves with `grind` under smaller limits than the leaf tactics pin (`splits` 2,
 `ematch` 2, `gen` 4, `instances` 200), after `omega`: how much the pinned limits matter. -/
-register_option tamalean.test.grindLeaves.small : Bool := {
+meta register_option tamalean.test.grindLeaves.small : Bool := {
   defValue := false
   descr := "`#grind_leaves` closes the leaves with `grind` under smaller limits (measurements)"
 }
 
 /-- The fuel of the search `#grind_leaves` runs (`certify`'s default, 26, unless set): a lemma
 that `certify n` proves needs `n`. -/
-register_option tamalean.test.grindLeaves.fuel : Nat := {
+meta register_option tamalean.test.grindLeaves.fuel : Nat := {
   defValue := 26
   descr := "the fuel of the search `#grind_leaves` runs"
 }
@@ -67,7 +72,7 @@ variable {Sig : GProtocolSignature}
 
 /-! ## The leaves of a plan, as data -/
 
-private unsafe def evalLeavesImpl (e : Expr) :
+meta unsafe def evalLeavesImpl (e : Expr) :
     MetaM (Except String (List (List ConstraintD × LeafHint × Search.SearchCloser))) := do
   evalExpr (Except String (List (List ConstraintD × LeafHint × Search.SearchCloser)))
     (← mkAppM ``Except #[mkConst ``String, ← mkAppM ``List #[← mkAppM ``Prod
@@ -76,7 +81,7 @@ private unsafe def evalLeavesImpl (e : Expr) :
 
 /-- Evaluate `Search.leafPlanLeaves …` with the engine's compiled code. -/
 @[implemented_by evalLeavesImpl]
-def evalLeaves (_e : Expr) :
+meta def evalLeaves (_e : Expr) :
     MetaM (Except String (List (List ConstraintD × LeafHint × Search.SearchCloser))) :=
   return .error "not evaluated"
 
@@ -84,7 +89,7 @@ def evalLeaves (_e : Expr) :
 
 /-- `Leaf.closeRealized` with `grind` under the smaller limits of
 `tamalean.test.grindLeaves.small`, with the lemma sets `extra` of the registry's theory. -/
-def closeSmall (g : MVarId) (extra : Array String := #[]) : TacticM (Except MessageData String) := do
+meta def closeSmall (g : MVarId) (extra : Array String := #[]) : TacticM (Except MessageData String) := do
   let s ← saveState
   let params ← (#["tamalean_leaf"] ++ extra).mapM fun a =>
     `(Lean.Parser.Tactic.grindParam| $(mkIdent (Name.mkSimple a)):ident)
@@ -112,7 +117,7 @@ structure Result where
 
 /-- The leaves of `thm` (over every trace when `overEveryTrace`), each proved as the theorem
 `<namespace>.<thm>.leaf_<k>` by the leaf tactics, on the goal of `thm`'s statement. -/
-def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : TacticM Unit := do
+meta def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : TacticM Unit := do
   if overEveryTrace then enterSeedOverEveryTrace else enterSeed "certify"
   if (← getGoals).isEmpty then
     out.set {}
@@ -206,7 +211,7 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
 /-- A leaf the oracle sends to Lean's context that the tactics do not close, and that `certify`
 falls back to its reflected closer for: the test that judged it closed is one
 (`Search.LeafPlanData.fallbacks`). -/
-def LeafOutcome.fallsBack (o : LeafOutcome) : Bool :=
+meta def LeafOutcome.fallsBack (o : LeafOutcome) : Bool :=
   o.lean && !o.closed && o.closer.named?.isSome
 
 /-- One lemma's line of the log: how many leaves, how many the oracle sends to Lean's context and
@@ -214,7 +219,7 @@ whether the tactics close them (a leaf they do not close is named, with the clos
 closed, and `NOT CLOSED`, or among those `by the fallback` when that closer is a reflected one),
 and the leaves it sends to a reflected closer, each with that closer (and `closed` when the
 tactics close it all the same). -/
-def Result.render (id : Name) (r : Result) : String :=
+meta def Result.render (id : Name) (r : Result) : String :=
   let n := r.outcomes.size
   let lean := r.outcomes.filter (·.lean)
   let open_ := lean.filter (!·.closed)
@@ -245,7 +250,7 @@ syntax (name := grindLeavesCmd) "#grind_leaves" (" certify " "[" ident,* "]")?
   (" certify_all_traces " "[" ident,* "]")? : command
 
 @[command_elab grindLeavesCmd]
-def elabGrindLeaves : CommandElab := fun stx => do
+meta def elabGrindLeaves : CommandElab := fun stx => do
   let (cs, as) ← match stx with
     | `(#grind_leaves $[certify [$cs,*]]? $[certify_all_traces [$as,*]]?) =>
         pure ((cs.map (·.getElems)).getD #[], (as.map (·.getElems)).getD #[])

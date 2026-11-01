@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Checker.RedundancyChecker
+module
+
+public import Tamalean.Engine.Proof.Checker.RedundancyChecker
 
 /-!
 # The plan checker: plans with an explicit leaf for every case
@@ -38,6 +40,8 @@ the search judges closed at once) is given its explicit leaves and hints by untr
 
 The proofs about these definitions are in `LeafPlanCheckerSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

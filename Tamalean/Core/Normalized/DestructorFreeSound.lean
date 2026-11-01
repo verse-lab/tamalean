@@ -1,7 +1,9 @@
-import Tamalean.Engine.Normalized.DestructorFree
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Core.Theory.ACComposable
+module
+
+public import Tamalean.Engine.Normalized.DestructorFree
+public import Tamalean.Core.Normalized.Origination
+public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Core.Theory.ACComposable
 
 /-!
 # Destructor-freeness: the proofs
@@ -11,6 +13,8 @@ The laws of destructor-free terms and traces that the destructor carriers discha
 regression example of a carrier that lacks them is `CollapseCounterexample.lean`.  The code they
 are about is in `DestructorFree.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

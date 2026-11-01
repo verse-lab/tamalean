@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Constraints.OpenEquality
+module
+
+public import Tamalean.Engine.Proof.Constraints.OpenEquality
 
 /-!
 # Rewriting a term of a context into its normal form
@@ -51,6 +53,8 @@ reducible again, and the step is taken again.
 
 The proofs about these definitions are in `NormalizeSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

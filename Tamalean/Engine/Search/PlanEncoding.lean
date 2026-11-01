@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Checker.RefutationChecker
+module
+
+public import Tamalean.Engine.Proof.Checker.RefutationChecker
 
 /-!
 # Transporting a plan out of the search, to the elaborator
@@ -36,6 +38,8 @@ have every symbol (`TablesComplete`, `encodeLeafPlan_isSome`), and a context the
 of each of its steps is the registry's (`encodeCtx_isSome`).
 -/
 
+@[expose] public section
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
@@ -44,11 +48,11 @@ variable {Sig : GProtocolSignature}
 
 /-! ## Symbol tables (derived from the registry, identical on both sides) -/
 
-private def factSymOf : GFactPattern Sig → Option Sig.FactSym
+def factSymOf : GFactPattern Sig → Option Sig.FactSym
   | .ProtoFact s _ => some s
   | _ => none
 
-private def actionSymOf : GActionPattern Sig → Option Sig.ActionSym
+def actionSymOf : GActionPattern Sig → Option Sig.ActionSym
   | .ProtoAction a _ => some a
   | _ => none
 
@@ -145,13 +149,13 @@ inductive PlanD where
 
 /-! ## Encoding (runs compiled, in the elaborator) -/
 
-private def idxFun (sig : GProtocolSignature) (f : sig.FunSym) : Option Nat :=
+def idxFun (sig : GProtocolSignature) (f : sig.FunSym) : Option Nat :=
   sig.funSymbols.findIdx? fun g => @decide (g = f) (sig.deqFun g f)
 
-private def idxFact (registry : GRuleRegistry Sig) (s : Sig.FactSym) : Option Nat :=
+def idxFact (registry : GRuleRegistry Sig) (s : Sig.FactSym) : Option Nat :=
   (factSyms registry).findIdx? fun t => @decide (t = s) (Sig.deqFact t s)
 
-private def idxAction (registry : GRuleRegistry Sig) (a : Sig.ActionSym) : Option Nat :=
+def idxAction (registry : GRuleRegistry Sig) (a : Sig.ActionSym) : Option Nat :=
   (actionSyms registry).findIdx? fun b => @decide (b = a) (Sig.deqAction b a)
 
 mutual

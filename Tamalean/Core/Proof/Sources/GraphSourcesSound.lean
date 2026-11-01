@@ -1,6 +1,8 @@
-import Tamalean.Engine.Proof.Sources.GraphSources
-import Tamalean.Core.Proof.Constraints.Extending
-import Tamalean.Core.NonRedundant.Redundancy
+module
+
+public import Tamalean.Engine.Proof.Sources.GraphSources
+public import Tamalean.Core.Proof.Constraints.Extending
+public import Tamalean.Core.NonRedundant.Redundancy
 
 /-!
 # Graph sources: the certificate, and the covering of a goal
@@ -23,6 +25,8 @@ gave the cases.  These are what the plan checker's soundness takes of the graph 
 
 The code they are about is in `GraphSources.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

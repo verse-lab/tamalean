@@ -1,8 +1,10 @@
-import Tamalean.Engine.Syntax.Attacker
-import Tamalean.Engine.Syntax.Deconstruction
-import Tamalean.Engine.Normalized.RegistryEvidence
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Normalized.Providers
+module
+
+public import Tamalean.Engine.Syntax.Attacker
+public import Tamalean.Engine.Syntax.Deconstruction
+public import Tamalean.Engine.Normalized.RegistryEvidence
+public import Tamalean.Core.Normalized.Origination
+public import Tamalean.Core.Normalized.Providers
 
 /-!
 # Chains of deconstruction steps
@@ -27,6 +29,8 @@ that the step before it concluded, down to the `KD` asked for (`ChainG`, and `so
 The lemmas on the destruction shape of a rule (`DeconstructionFirst.destruction?`,
 `Deconstruction.lean`) are here too.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

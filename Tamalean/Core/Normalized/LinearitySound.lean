@@ -1,6 +1,8 @@
-import Tamalean.Engine.Normalized.Linearity
-import Tamalean.Core.Normalized.Semantics
-import Mathlib.Data.List.GetD
+module
+
+public import Tamalean.Engine.Normalized.Linearity
+public import Tamalean.Core.Normalized.Semantics
+public import Mathlib.Data.List.GetD
 
 /-!
 # Linear-fact accounting (the `NonInjectiveFactInstance` kernel)
@@ -23,6 +25,8 @@ file proves the general accounting; the freshness bridge (`Freshness.lean`: a
 
 The definitions it is about are in `Linearity.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

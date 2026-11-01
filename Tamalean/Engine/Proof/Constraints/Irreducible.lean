@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Constraints.AtomDistinct
+module
+
+public import Tamalean.Engine.Proof.Constraints.AtomDistinct
 
 /-!
 # Irreducible applications, and the variants of a symbol
@@ -56,6 +58,8 @@ knows a theory: what a symbol's variants are is the carrier's table (`GTheory.va
 
 The proofs about the two reductions and the closer are in `IrreducibleSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

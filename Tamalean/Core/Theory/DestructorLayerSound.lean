@@ -1,10 +1,12 @@
-import Tamalean.Engine.Theory.DestructorLayer
-import Tamalean.Core.Theory.RTheorySound
-import Tamalean.Core.Theory.Canon
-import Tamalean.Core.Theory.DestructorMatchSound
-import Tamalean.Core.Theory.VariantsSound
-import Tamalean.Core.Theory.GroupsSound
-import Mathlib.Tactic.Set
+module
+
+public import Tamalean.Engine.Theory.DestructorLayer
+public import Tamalean.Core.Theory.RTheorySound
+public import Tamalean.Core.Theory.Canon
+public import Tamalean.Core.Theory.DestructorMatchSound
+public import Tamalean.Core.Theory.VariantsSound
+public import Tamalean.Core.Theory.GroupsSound
+public import Mathlib.Tactic.Set
 
 /-!
 # The destructor layer: the proofs
@@ -13,6 +15,8 @@ The alien-head law, canonicity of the combination's results, and the certificate
 theory combined with a model's destructor equations (`RTheory.withDestructors`).  The code they are
 about is in `DestructorLayer.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

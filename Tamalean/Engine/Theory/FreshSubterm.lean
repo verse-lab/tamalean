@@ -1,6 +1,8 @@
-import Tamalean.Engine.Theory.DestructorLayer
-import Tamalean.Engine.Theory.Spine
-import Tamalean.Engine.Theory.NormalizationSpec
+module
+
+public import Tamalean.Engine.Theory.DestructorLayer
+public import Tamalean.Engine.Theory.Spine
+public import Tamalean.Engine.Theory.NormalizationSpec
 
 /-!
 # The subterm freshness law
@@ -8,6 +10,8 @@ import Tamalean.Engine.Theory.NormalizationSpec
 `NormFreshSubterm`: a fresh atom occurring in the normal form of an application occurs in the normal
 form of one of its arguments.  The proofs about these definitions are in `FreshSubtermSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

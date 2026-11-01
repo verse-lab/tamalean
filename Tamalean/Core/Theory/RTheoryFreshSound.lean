@@ -1,7 +1,9 @@
-import Tamalean.Engine.Theory.RTheoryFresh
-import Tamalean.Core.Theory.RTheorySound
-import Tamalean.Core.Theory.ACComposable
-import Batteries.Tactic.Init
+module
+
+public import Tamalean.Engine.Theory.RTheoryFresh
+public import Tamalean.Core.Theory.RTheorySound
+public import Tamalean.Core.Theory.ACComposable
+public import Batteries.Tactic.Init
 
 /-!
 # L3: `ofRTheory` inherits `freshSafe` when the theory has no collapse rules
@@ -25,6 +27,8 @@ Two results:
 
 The definitions it is about are in `RTheoryFresh.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

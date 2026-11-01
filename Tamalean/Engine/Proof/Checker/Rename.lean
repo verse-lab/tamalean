@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Constraints.Irreducible
-import Tamalean.Engine.Normalized.FormulaInst
+module
+
+public import Tamalean.Engine.Proof.Constraints.Irreducible
+public import Tamalean.Engine.Normalized.FormulaInst
 
 /-!
 # Renaming a leaf of a checked partial plan at a use
@@ -19,6 +21,8 @@ The cases of a source table's entry are renamed so at a use (`SourceEntry.caseAt
 `Sources/SourceCases.lean`), by the renaming lemma (`leaf_rename_holds`, `checkLeafPlan_rename`).
 The proofs are in `RenameSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

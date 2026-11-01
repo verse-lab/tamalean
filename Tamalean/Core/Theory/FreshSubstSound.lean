@@ -1,5 +1,7 @@
-import Tamalean.Engine.Theory.FreshSubst
-import Tamalean.Core.Theory.NormalizationSpecSound
+module
+
+public import Tamalean.Engine.Theory.FreshSubst
+public import Tamalean.Core.Theory.NormalizationSpecSound
 
 /-!
 # Substituting fresh atoms: the proofs
@@ -7,6 +9,8 @@ import Tamalean.Core.Theory.NormalizationSpecSound
 That equality modulo `E` is closed under replacing fresh atoms, and the law that makes open terms
 comparable.  The code they are about is in `FreshSubst.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

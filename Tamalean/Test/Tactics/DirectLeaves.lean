@@ -1,6 +1,11 @@
-import Tamalean.Core
-import Tamalean.Theories.DHGroup
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.DHGroup
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # Leaves proved by one lemma
@@ -22,6 +27,8 @@ checks:
 A leaf of another shape gets no witness, and the tactics prove it by `grind`.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Tactics.DirectLeaves
 
 open Tamalean.Core.Frontend
@@ -39,12 +46,12 @@ open Lean Meta Elab Tactic
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Search Hashed
 
-private unsafe def evalWitnessImpl (e : Expr) : MetaM (Option LeafWitness) := do
+private meta unsafe def evalWitnessImpl (e : Expr) : MetaM (Option LeafWitness) := do
   evalExpr (Option LeafWitness) (← mkAppM ``Option #[mkConst ``LeafWitness]) e
 
 /-- The search's witness, evaluated by the engine's code. -/
 @[implemented_by evalWitnessImpl]
-private def evalWitness (_e : Expr) : MetaM (Option LeafWitness) := pure none
+private meta def evalWitness (_e : Expr) : MetaM (Option LeafWitness) := pure none
 
 /-- `direct_leaf` — prove the goal `CtxRealized registry dt ctx → False` by the direct proof of the
 search's witness for `ctx` (`Search.sortedWitness`, `Leaf.closeLeafDirect`), as `certify` proves a
@@ -63,19 +70,19 @@ elab "direct_leaf" : tactic => do
     throwError "direct_leaf: the direct proof of the witness does not prove the leaf"
   replaceMainGoal []
 
-private abbrev S := protocolSig
-private abbrev Pat := S.GTermPattern
+abbrev S := protocolSig
+abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 private def g : Pat := .const "g"
 private def hP (a : Pat) : Pat := .func .h [a]
 private def expP (b e : Pat) : Pat := .func .exp [b, e]
-private abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
+abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
 private def isConst (t : Pat) : Constraint S := .termCondition (.isConst t)
 
 /-- A leaf of this model refuted on every trace. -/
-private abbrev Refuted (ctx : Ctx S) : Prop :=
+abbrev Refuted (ctx : Ctx S) : Prop :=
   ∀ dt : GDetailedTrace S, registry.DetailedTraces dt → CtxRealized registry dt ctx → False
 
 /-! ## A sort condition about an application -/

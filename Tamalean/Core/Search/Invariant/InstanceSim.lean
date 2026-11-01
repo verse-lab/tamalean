@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.Invariant.GuardSim
+module
+
+public import Tamalean.Core.Search.Invariant.GuardSim
 
 /-!
 # Instances and rewritings keep what the check reads of a universal
@@ -9,6 +11,8 @@ gives a formula of the same skeleton whose atoms mention the same bound variable
 rewriting of a pattern into one with the same metavariables (`sim_replaceFormula`).  With
 `Sim.universalsDecided_eq`, these keep the universals of a formula ones the check decides.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

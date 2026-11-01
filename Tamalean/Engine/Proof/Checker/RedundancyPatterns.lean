@@ -1,7 +1,9 @@
-import Tamalean.Engine.NonRedundant.GuardedInvariance
-import Tamalean.Engine.Normalized.ModuloTheory
-import Tamalean.Engine.Normalized.ConstraintLanguage
-import Tamalean.Engine.Proof.Constraints.OpenEquality
+module
+
+public import Tamalean.Engine.NonRedundant.GuardedInvariance
+public import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Engine.Normalized.ConstraintLanguage
+public import Tamalean.Engine.Proof.Constraints.OpenEquality
 
 /-!
 # Forbidden patterns: the step shapes
@@ -38,6 +40,8 @@ by `edgeCheck`).
 
 The proofs about these definitions are in `RedundancyPatternsSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

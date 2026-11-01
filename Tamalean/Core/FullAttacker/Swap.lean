@@ -1,6 +1,8 @@
-import Tamalean.Core.FullAttacker.RenamingInvarianceSound
-import Tamalean.Core.Normalized.WellFormed
-import Tamalean.Core.Theory.GroundLayerSound
+module
+
+public import Tamalean.Core.FullAttacker.RenamingInvarianceSound
+public import Tamalean.Core.Normalized.WellFormed
+public import Tamalean.Core.Theory.GroundLayerSound
 
 /-!
 # Swapping the stuck terms of a trace with stand-ins
@@ -45,6 +47,8 @@ renamed normal valuation has the renamed premises, actions and conclusions, and 
 still hold, when the renaming fixes the normal forms of the rule's concrete terms
 (`GProtocolRule.concretes`) and the constant a side condition reads.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

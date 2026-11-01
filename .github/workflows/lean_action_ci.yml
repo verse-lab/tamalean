@@ -26,8 +26,8 @@ jobs:
       # Mathlib, so this covers the engine's whole import closure.
       - name: Tamalean.Engine imports nothing outside Lean, ProofWidgets and itself
         run: |
-          bad=$(grep -hE '^[[:space:]]*import[[:space:]]' Tamalean/Engine.lean $(find Tamalean/Engine -name '*.lean') \
-            | sed -E 's/^[[:space:]]*import[[:space:]]+//' | tr -s '[:space:]' '\n' \
+          bad=$(grep -hE '^[[:space:]]*(public[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]' Tamalean/Engine.lean $(find Tamalean/Engine -name '*.lean') \
+            | sed -E 's/^[[:space:]]*(public[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(all[[:space:]]+)?//' | tr -s '[:space:]' '\n' \
             | { grep -vE '^(Init|Lean|Std|Lake|ProofWidgets|Tamalean\.Engine)(\.|$)' || true; } | sort -u)
           if [ -n "$bad" ]; then
             echo "Tamalean.Engine may import only Lean, ProofWidgets and its own modules, not:"

@@ -1,6 +1,11 @@
-import Tamalean.Examples.Minimal.Properties
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Test.Search.SolvedCheckHarness
+module
+
+public import Tamalean.Examples.Minimal.Properties
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Test.Search.SolvedCheckHarness
+meta import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Test.Search.SolvedCheckHarness
 
 /-!
 # A reused lemma that is the result of an instance
@@ -34,6 +39,8 @@ reused lemma is seeded with its variables moved above every variable of the cont
 (`Seed.seedLemmas`), and the goal names its own variables, so the result of the instance is a
 formula of its own, which the search adds and the check reads.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Reuse.SeededResult
 

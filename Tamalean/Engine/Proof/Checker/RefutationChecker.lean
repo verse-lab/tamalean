@@ -1,32 +1,34 @@
-import Tamalean.Engine.Proof.Constraints.ClashCloser
-import Tamalean.Engine.Proof.Constraints.TimeGuard
-import Tamalean.Engine.Proof.Constraints.SlotClasses
-import Tamalean.Engine.Proof.Constraints.OccursCheck
-import Tamalean.Engine.Proof.Constraints.AtomPartition
-import Tamalean.Engine.Proof.Constraints.Irreducible
-import Tamalean.Engine.Proof.Constraints.FreshTwice
-import Tamalean.Engine.Normalized.FormulaInst
-import Tamalean.Engine.Proof.Checker.Instantiate
-import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
-import Tamalean.Engine.Proof.Sources.ConsumeBridge
-import Tamalean.Engine.Proof.Constraints.Constraint
-import Tamalean.Engine.Normalized.Freshness
-import Tamalean.Engine.Proof.Uniqueness.LinearCollision
-import Tamalean.Engine.Proof.Checker.Refutation
-import Tamalean.Engine.Proof.Checker.NodeEq
-import Tamalean.Engine.Proof.Checker.Edges
-import Tamalean.Engine.Proof.Checker.Exploit
-import Tamalean.Engine.Proof.Checker.KdChains
-import Tamalean.Engine.Proof.Checker.NodeBinding
-import Tamalean.Engine.Proof.Checker.Substitute
-import Tamalean.Engine.Proof.Checker.SolveFor
-import Tamalean.Engine.Proof.Checker.DefVariants
-import Tamalean.Engine.Proof.Checker.Normalize
-import Tamalean.Engine.Normalized.Registry
-import Tamalean.Engine.Normalized.RegistryEvidence
-import Tamalean.Engine.Syntax.Formula
-import Tamalean.Engine.Normalized.DestructorFree
-import Tamalean.Engine.Theory.DestructorConservative
+module
+
+public import Tamalean.Engine.Proof.Constraints.ClashCloser
+public import Tamalean.Engine.Proof.Constraints.TimeGuard
+public import Tamalean.Engine.Proof.Constraints.SlotClasses
+public import Tamalean.Engine.Proof.Constraints.OccursCheck
+public import Tamalean.Engine.Proof.Constraints.AtomPartition
+public import Tamalean.Engine.Proof.Constraints.Irreducible
+public import Tamalean.Engine.Proof.Constraints.FreshTwice
+public import Tamalean.Engine.Normalized.FormulaInst
+public import Tamalean.Engine.Proof.Checker.Instantiate
+public import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
+public import Tamalean.Engine.Proof.Sources.ConsumeBridge
+public import Tamalean.Engine.Proof.Constraints.Constraint
+public import Tamalean.Engine.Normalized.Freshness
+public import Tamalean.Engine.Proof.Uniqueness.LinearCollision
+public import Tamalean.Engine.Proof.Checker.Refutation
+public import Tamalean.Engine.Proof.Checker.NodeEq
+public import Tamalean.Engine.Proof.Checker.Edges
+public import Tamalean.Engine.Proof.Checker.Exploit
+public import Tamalean.Engine.Proof.Checker.KdChains
+public import Tamalean.Engine.Proof.Checker.NodeBinding
+public import Tamalean.Engine.Proof.Checker.Substitute
+public import Tamalean.Engine.Proof.Checker.SolveFor
+public import Tamalean.Engine.Proof.Checker.DefVariants
+public import Tamalean.Engine.Proof.Checker.Normalize
+public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.RegistryEvidence
+public import Tamalean.Engine.Syntax.Formula
+public import Tamalean.Engine.Normalized.DestructorFree
+public import Tamalean.Engine.Theory.DestructorConservative
 
 /-!
 # `checkPlan`: verified, decidable refutation-plan checkers (Phase B core)
@@ -74,6 +76,8 @@ ceilings.
 
 The proofs about these definitions are in `RefutationCheckerSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

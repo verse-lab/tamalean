@@ -1,10 +1,12 @@
-import Tamalean.Engine.Proof.Checker.RedundancyPairing
-import Tamalean.Core.NonRedundant.TraceSurgery
-import Tamalean.Core.Proof.Checker.RedundancyPatternsSound
-import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-import Tamalean.Core.Proof.Invariants.KnowledgeAtom
-import Tamalean.Core.Theory.RootHeads
-import Mathlib.Data.List.GetD
+module
+
+public import Tamalean.Engine.Proof.Checker.RedundancyPairing
+public import Tamalean.Core.NonRedundant.TraceSurgery
+public import Tamalean.Core.Proof.Checker.RedundancyPatternsSound
+public import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+public import Tamalean.Core.Proof.Invariants.KnowledgeAtom
+public import Tamalean.Core.Theory.RootHeads
+public import Mathlib.Data.List.GetD
 
 /-!
 # Pairing: the proofs
@@ -14,6 +16,8 @@ traces valid, establishes the criterion and keeps the labels without `KU` action
 pattern `illegalCoerce`, and what eager splitting of a transparent head rests on
 (`transparentSplit`).  The code they are about is in `RedundancyPairing.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

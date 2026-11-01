@@ -1,5 +1,9 @@
-import Tamalean.Theories.DHMonoid.NormalizeSpec
-import Tamalean.Core.Normalized.ModuloTheorySound
+module
+
+public import Tamalean.Theories.DHMonoid.NormalizeSpec
+public import Tamalean.Core.Normalized.ModuloTheorySound
+
+@[expose] public section
 
 open Tamalean.Core
 

@@ -1,7 +1,9 @@
-import Tamalean.Engine.Proof.Checker.NodeEq
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Proof.Constraints.SlotClassesSound
-import Tamalean.Core.Proof.Constraints.Extending
+module
+
+public import Tamalean.Engine.Proof.Checker.NodeEq
+public import Tamalean.Core.Normalized.NodeSound
+public import Tamalean.Core.Proof.Constraints.SlotClassesSound
+public import Tamalean.Core.Proof.Constraints.Extending
 
 /-!
 # Two nodes at one time point: the proof
@@ -13,6 +15,8 @@ none, and their parameters' patterns are equal modulo the theory, which is what 
 So a context realized on a trace realizes that case (`nodeEq_sound`).  The code it is about is in
 `NodeEq.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

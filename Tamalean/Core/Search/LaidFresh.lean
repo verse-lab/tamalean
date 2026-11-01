@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.SteplessSupplied
+module
+
+public import Tamalean.Core.Search.SteplessSupplied
 
 /-!
 # The trace read off a solved leaf generates each fresh name once
@@ -17,6 +19,8 @@ class without a node that observes a `KU` has the attacker's derivation of it, w
   that steps of two classes generate (`freshGoals`) and the construction's names are faithful;
 * the dummies' names are above every name of the leaf's values, and two classes have two.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

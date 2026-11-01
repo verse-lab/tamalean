@@ -1,6 +1,8 @@
-import Tamalean.Core.NonRedundant.Redundancy
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Normalized.TraceReplay
+module
+
+public import Tamalean.Core.NonRedundant.Redundancy
+public import Tamalean.Core.Normalized.Origination
+public import Tamalean.Core.Normalized.TraceReplay
 
 /-!
 # Trace surgery: the lemmas redundancy eliminations are proved with
@@ -40,6 +42,8 @@ an author reasons about one step at a time.
 Every lemma is stated for arbitrary registries, relations and blocks, so that criteria beyond the
 first packages (pairing, fresh names, the merges) can reuse them.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

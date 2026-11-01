@@ -1,5 +1,9 @@
-import Tamalean.Examples.Minimal.Properties
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Examples.Minimal.Properties
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # Plans with an explicit leaf for every case
@@ -22,6 +26,8 @@ The plans of `certify` itself are tested wherever it proves a lemma: every proof
 `certify` goes through `checkLeafPlan_sound`, and `Tamalean/Test/Tactics/GrindLeaves*.lean` pin
 where the search sends the leaves of the benchmark files' plans.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Checker.LeafPlans
 
@@ -72,19 +78,19 @@ reports the gap.  (The search sends no such leaf: it judges a leaf closed by a c
 not close this one.) -/
 
 open Lean Meta Elab Tactic in
-private unsafe def evalCtxDImpl (e : Expr) : MetaM (Option (List ConstraintD)) := do
+private meta unsafe def evalCtxDImpl (e : Expr) : MetaM (Option (List ConstraintD)) := do
   evalExpr (Option (List ConstraintD))
     (← mkAppM ``Option #[← mkAppM ``List #[mkConst ``ConstraintD]]) e
 
 open Lean Meta Elab Tactic in
 @[implemented_by evalCtxDImpl]
-private def evalCtxD (_e : Expr) : MetaM (Option (List ConstraintD)) := return none
+private meta def evalCtxD (_e : Expr) : MetaM (Option (List ConstraintD)) := return none
 
 open Lean Meta Elab Tactic in
 /-- Close the current leaf with a plan that is that one leaf, sent to Lean's context, said to be
 judged closed by `reason` and to fall back to `fallback`; report the error `certify` would give,
 in short, if it starts with `expected`. -/
-private def closeAsJudged (reason : Search.SearchCloser) (fallback : Option NamedCloser)
+private meta def closeAsJudged (reason : Search.SearchCloser) (fallback : Option NamedCloser)
     (expected : String) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do

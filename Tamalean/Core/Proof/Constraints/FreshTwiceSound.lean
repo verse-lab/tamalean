@@ -1,7 +1,9 @@
-import Tamalean.Engine.Proof.Constraints.FreshTwice
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Normalized.FreshnessSound
+module
+
+public import Tamalean.Engine.Proof.Constraints.FreshTwice
+public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+public import Tamalean.Core.Normalized.NodeSound
+public import Tamalean.Core.Normalized.FreshnessSound
 
 /-!
 # A step that takes one fresh name twice: the proofs
@@ -12,6 +14,8 @@ sound on every valid trace of a registry whose evidence records that only `fr` c
 often as they take it (`node_freshTaken_count_le`), and a step consumes a fresh fact at most
 once (`fresh_consumed_once`).  The code it is about is in `FreshTwice.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

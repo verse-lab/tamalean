@@ -1,10 +1,19 @@
-import Tamalean.Core
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Test.Semantics.RenamingInvariance
-import Tamalean.Test.Frontend.Builtins
-import Tamalean.Test.Attacker.XorGap
-import Tamalean.Theories.Xor
-import Tamalean.Examples.Xor
+module
+
+public import Tamalean.Core
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Test.Semantics.RenamingInvariance
+public import Tamalean.Test.Frontend.Builtins
+public import Tamalean.Test.Attacker.XorGap
+public import Tamalean.Theories.Xor
+public import Tamalean.Examples.Xor
+meta import Tamalean.Core
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Test.Semantics.RenamingInvariance
+meta import Tamalean.Test.Frontend.Builtins
+meta import Tamalean.Test.Attacker.XorGap
+meta import Tamalean.Theories.Xor
+meta import Tamalean.Examples.Xor
 
 /-!
 # The bridge to the full attacker over xor
@@ -20,6 +29,8 @@ model of the xor deconstruction gap, the LAK06 case study and a model with
 `builtins: xor, signing` meet them, and LAK06's `noninjectiveagreementTAG` and a lemma of the
 signing model hold against the full attacker.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.FullAttacker.Xor
 

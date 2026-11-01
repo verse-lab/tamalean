@@ -1,6 +1,8 @@
-import Tamalean.Engine.Normalized.ConstraintLanguage
-import Tamalean.Engine.Normalized.Witness
-import Tamalean.Engine.Syntax.Deconstruction
+module
+
+public import Tamalean.Engine.Normalized.ConstraintLanguage
+public import Tamalean.Engine.Normalized.Witness
+public import Tamalean.Engine.Syntax.Deconstruction
 
 /-!
 # Evaluating a constraint on a witness
@@ -42,6 +44,8 @@ The valuations a construction returns are data (`Realization`): the values of th
 metavariables, the time points of its slots and the provider of each premise of the trace, as
 lists, which a kernel evaluation reads as a literal term.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Witness
 

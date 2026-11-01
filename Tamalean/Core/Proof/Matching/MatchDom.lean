@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Matching.Match
-import Tamalean.Engine.Proof.Matching.MatchSound
+module
+
+public import Tamalean.Engine.Proof.Matching.Match
+public import Tamalean.Engine.Proof.Matching.MatchSound
 
 /-!
 # Match domain: a successful match binds only metas of the matched pattern
@@ -12,6 +14,8 @@ bound by `σ` (so it stays a query subpattern), and an *undetermined* one is
 own soundness it lets the soundness proof split a premise's metas cleanly into
 "bound, use the bindings" and "fresh, use the trace value".
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

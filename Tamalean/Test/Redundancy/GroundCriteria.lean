@@ -1,5 +1,9 @@
-import Tamalean.Test.Redundancy.FreshNames
-import Tamalean.Test.Frontend.Signature
+module
+
+public import Tamalean.Test.Redundancy.FreshNames
+public import Tamalean.Test.Frontend.Signature
+meta import Tamalean.Test.Redundancy.FreshNames
+meta import Tamalean.Test.Frontend.Signature
 
 /-!
 # Fresh names and deconstruction before construction over ground equations
@@ -40,6 +44,8 @@ checked here:
   passes the check, as Tamarin's abstraction accepts it, and its model has fresh names;
 * the proofs' axioms.
 -/
+
+@[expose] public section
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.Interactive
@@ -110,32 +116,32 @@ namespace Send
 
 open GroundSend
 
-private abbrev S := protocolSig
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev S := protocolSig
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
     ["illegalCoerce", "kdFresh"] := rfl
 
-private def m : S.GTerm := .const "m"
-private def k : S.GTerm := .const "k"
-private def sig : S.GTerm := .func .sign [m, k]
-private def tru : S.GTerm := .func .«true» []
+def m : S.GTerm := .const "m"
+def k : S.GTerm := .const "k"
+def sig : S.GTerm := .func .sign [m, k]
+def tru : S.GTerm := .func .«true» []
 
 /-- The valid signature check the rule sends normalizes to `true`. -/
 example : registry.theory.normTerm (.func .verify [sig, m, .func .pk [k]]) = tru := by decide
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-private def vals (ts : List S.GTerm) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
+def vals (ts : List S.GTerm) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
 
 /-- The model sends `true` and `sign('m', 'k')`; the attacker receives and coerces both. -/
-private def received : List (GLawfulProtocolRule S × S.TermValuation) :=
+def received : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(Publish, vals []),
    (AttackerRules.irecv S, vals [tru]),
    (AttackerRules.coerce S, vals [tru]),
    (AttackerRules.irecv S, vals [sig]),
    (AttackerRules.coerce S, vals [sig])]
 
-private def dt : GDetailedTrace S := registry.traceOf received
+def dt : GDetailedTrace S := registry.traceOf received
 
 /-- The run is a run of the model… -/
 example : (registry.replay received).isSome = true := by decide
@@ -171,11 +177,11 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 
 /-! ### The `coerce` branch of `KU(sign('m', 'k'))` -/
 
-private def sigPat : S.GTermPattern := .func .sign [m.toPattern, k.toPattern]
+def sigPat : S.GTermPattern := .func .sign [m.toPattern, k.toPattern]
 
 /-- A logged `KU(sign('m', 'k'))` at `#0`, from a `coerce`, with `KD(sign('m', 'k'))` in the
 state before it. -/
-private def coerceCtx : Ctx S :=
+def coerceCtx : Ctx S :=
   [.node ⟨0⟩ ⟨AttackerRules.coerce S, [sigPat]⟩, .observed (.KU sigPat) ⟨0⟩,
     Constraint.observed (.KU sigPat) ⟨0⟩]
 
@@ -208,22 +214,22 @@ namespace Premise
 
 open GroundPremise
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 
-private def c : S.GTerm := .func .fst [.const "c"]
-private def k : S.GTerm := .const "k"
-private def tru : S.GTerm := .func .«true» []
+def c : S.GTerm := .func .fst [.const "c"]
+def k : S.GTerm := .const "k"
+def tru : S.GTerm := .func .«true» []
 
 /-- `fst('c')` is a stuck destructor application, and a normal form. -/
 example : registry.theory.normTerm c = c ∧ c.constructorOnly = false := by decide
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-private def vals (ts : List S.GTerm) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
+def vals (ts : List S.GTerm) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
 
 /-- The attacker builds `true` and sends it; the rule receives it as the valid signature check
 `verify(sign(fst('c'), 'k'), fst('c'), pk('k'))` and sends `fst('c')`; the attacker receives it,
 coerces it, and sends it. -/
-private def leaked : List (GLawfulProtocolRule S × S.TermValuation) :=
+def leaked : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(AttackerRules.kuApply S .«true» (by decide), vals []),
    (AttackerRules.isend S, vals [tru]),
    (Check, vals [.func .sign [c, k], c, .func .pk [k]]),
@@ -231,7 +237,7 @@ private def leaked : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.coerce S, vals [c]),
    (AttackerRules.isend S, vals [c])]
 
-private def dt : GDetailedTrace S := registry.traceOf leaked
+def dt : GDetailedTrace S := registry.traceOf leaked
 
 /-- **The run is a run of the model**: a reachable state has `Out(fst('c'))`, a term with a
 destructor… -/

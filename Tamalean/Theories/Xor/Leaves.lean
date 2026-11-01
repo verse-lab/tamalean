@@ -1,6 +1,8 @@
-import Tamalean.Theories.Xor.Bag
-import Tamalean.Theories.Xor.LeafAttr
-import Tamalean.Core.Proof.Leaves.Lemmas
+module
+
+public import Tamalean.Theories.Xor.Bag
+public import Tamalean.Theories.Xor.LeafAttr
+public import Tamalean.Core.Proof.Leaves.Lemmas
 
 /-!
 # xor's lemmas for the leaf tactics
@@ -25,6 +27,8 @@ frontend builds for an xor model satisfies (`xorCarrier_withDestructors`).  `lea
 packages it, with `ACAt` and the instances of `opN`, as the `Leaf.LeafTheory` instance the
 frontend emits for a model over `xor`.  Each lemma starts its pattern with the fact.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.Xor
 

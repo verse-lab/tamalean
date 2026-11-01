@@ -1,9 +1,11 @@
-import Tamalean.Core.Search.RealizationSound
-import Tamalean.Core.Search.LayoutSound
-import Tamalean.Core.Search.ProgressMoves
-import Tamalean.Core.Proof.Constraints.TimeGuardSound
-import Tamalean.Core.Normalized.FormulaInstSound
-import Tamalean.Core.Normalized.ConstraintEvalSound
+module
+
+public import Tamalean.Core.Search.RealizationSound
+public import Tamalean.Core.Search.LayoutSound
+public import Tamalean.Core.Search.ProgressMoves
+public import Tamalean.Core.Proof.Constraints.TimeGuardSound
+public import Tamalean.Core.Normalized.FormulaInstSound
+public import Tamalean.Core.Normalized.ConstraintEvalSound
 
 /-!
 # The formulas of a solved leaf on the built trace
@@ -66,6 +68,8 @@ reaches from a seed of the scope has none (`Search.Invariant.shape`); and that e
 that logs a `KU` or a `K` logs nothing else (`GRuleRegistry.attackerActionsAloneB`), which the
 scope asks of a model.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 
@@ -169,16 +173,10 @@ theorem openedIn_of_formulaFailure {registry : GRuleRegistry Sig}
           if openedIn ctx (ctx.flatMap Constraint.timeMetas).eraseDups φ then none
           else some (FormulaFailure.unopened φ)
       | _ => none) = none := by
-    revert h
-    cases (ctx.filter fun c => match c with
-      | .formula φ => !lemmas.contains φ
-      | _ => true).findSome? (fun c => match c with
-      | .formula φ =>
-          if openedIn ctx (ctx.flatMap Constraint.timeMetas).eraseDups φ then none
-          else some (FormulaFailure.unopened φ)
-      | _ => none) with
-    | none => intro _; rfl
-    | some _ => intro h; simp [Option.orElse] at h
+    have key : ∀ (o : Option (FormulaFailure Sig)) (f : Unit → Option (FormulaFailure Sig)),
+        o.orElse f = none → o = none := by
+      intro o f; cases o <;> simp [Option.orElse]
+    exact key _ _ h
   have := List.findSome?_eq_none_iff.mp h₁ _ (List.mem_filter.mpr ⟨hφ, by simp only; rw [hl]; rfl⟩)
   simp only at this
   split at this

@@ -1,5 +1,9 @@
-import Tamalean.Examples.Minimal.CertifiedProofs
-import Tamalean.Test.Tactics.GrindLeaves
+module
+
+public import Tamalean.Examples.Minimal.CertifiedProofs
+public import Tamalean.Test.Tactics.GrindLeaves
+meta import Tamalean.Examples.Minimal.CertifiedProofs
+meta import Tamalean.Test.Tactics.GrindLeaves
 
 /-!
 # MinimalPSK: every leaf of `certify`'s plans, closed in Lean's context
@@ -18,6 +22,8 @@ over a free base, so no leaf needs the normalizer), and all 80 close.  The log i
 change of the lemma set, of the realization, of `grind` or of the oracle that loses a leaf, or
 that sends one elsewhere, fails here.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Tactics.GrindLeavesMinimal
 

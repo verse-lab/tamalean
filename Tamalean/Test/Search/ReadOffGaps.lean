@@ -1,6 +1,11 @@
-import Tamalean.Examples.Minimal.Properties
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Core.Search.Completeness
+module
+
+public import Tamalean.Examples.Minimal.Properties
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Core.Search.Completeness
+meta import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core.Search.Completeness
 
 /-!
 # Leaves whose trace read off the graph is no trace
@@ -40,6 +45,8 @@ check's last condition.  The third is outside it
 (no criteria), where the general form of the attack
 (`SearchReachable.attack_of_solved_anyCriteria`) needs the decided condition.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Search.ReadOffGaps
 
@@ -87,7 +94,7 @@ namespace NoKuLog
 
 open Recv
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 
 /-- An attacker rule that concludes a `KU` it does not log. -/
 def badku : GLawfulProtocolRule S :=
@@ -131,7 +138,7 @@ namespace NoPub
 
 open Recv
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 
 /-- The model's registry without `pub`. -/
 def reg : GRuleRegistry S :=
@@ -159,7 +166,7 @@ namespace Unmerged
 
 open Twice
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 
 def seed : Ctx S :=
   [.observed (.ProtoAction .B [.metaVar ⟨0⟩]) ⟨0⟩, .observed (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨1⟩]

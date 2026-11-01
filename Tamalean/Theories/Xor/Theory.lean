@@ -1,6 +1,10 @@
-import Tamalean.Theories.Xor.NormalizeSpec
-import Tamalean.Core.Normalized.ModuloTheorySound
-import Tamalean.Core.Theory.RTheoryFreshSound
+module
+
+public import Tamalean.Theories.Xor.NormalizeSpec
+public import Tamalean.Core.Normalized.ModuloTheorySound
+public import Tamalean.Core.Theory.RTheoryFreshSound
+
+@[expose] public section
 
 open Tamalean.Core
 

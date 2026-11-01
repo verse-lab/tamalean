@@ -1,5 +1,9 @@
-import Tamalean.Core.Theory.TheorySound
-import Tamalean.Core.Normalized.ModuloTheorySound
+module
+
+public import Tamalean.Core.Theory.TheorySound
+public import Tamalean.Core.Normalized.ModuloTheorySound
+
+@[expose] public section
 
 open Tamalean.Core
 

@@ -1,5 +1,9 @@
-import Tamalean.Examples.DH.Certified
-import Tamalean.Test.Tactics.GrindLeaves
+module
+
+public import Tamalean.Examples.DH.Certified
+public import Tamalean.Test.Tactics.GrindLeaves
+meta import Tamalean.Examples.DH.Certified
+meta import Tamalean.Test.Tactics.GrindLeaves
 
 /-!
 # Diffie–Hellman: the leaves of a plan, where the search's oracle sends them
@@ -23,6 +27,8 @@ there, on the constraints its closing test needs (`Search.leafKeep`), and closes
 graph sources for its criteria have no case of a construction at `exp`, `mult` or `inv` at the
 goal, which normal construction rules out (`DefaultGraphSourcesUnderCriteria`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Tactics.GrindLeavesDH
 

@@ -1,5 +1,7 @@
-import Tamalean.Engine.FullAttacker.RenamingInvariance
-import Tamalean.Core.NonRedundant.GuardedInvarianceSound
+module
+
+public import Tamalean.Engine.FullAttacker.RenamingInvariance
+public import Tamalean.Core.NonRedundant.GuardedInvarianceSound
 
 /-!
 # Formulas under a renaming of normal forms: the proofs
@@ -44,6 +46,8 @@ left and renamed on the right; a closed formula has none.  Lemma 19 is the case 
 renaming (`NormalRenaming.id`) for the formulas that meet both conditions, and it stays as it is,
 since it needs neither of the two new ones.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

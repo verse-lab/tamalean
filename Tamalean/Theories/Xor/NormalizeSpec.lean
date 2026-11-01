@@ -1,5 +1,9 @@
-import Tamalean.Theories.ACU
-import Tamalean.Core.Theory.RTheorySound
+module
+
+public import Tamalean.Theories.ACU
+public import Tamalean.Core.Theory.RTheorySound
+
+@[expose] public section
 
 open Tamalean.Core
 

@@ -1,6 +1,8 @@
-import Tamalean.Core.Normalized.WellFormed
-import Tamalean.Core.Theory.RootHeads
-import Tamalean.Core.Theory.UnionNormalForm
+module
+
+public import Tamalean.Core.Normalized.WellFormed
+public import Tamalean.Core.Theory.RootHeads
+public import Tamalean.Core.Theory.UnionNormalForm
 
 /-!
 # Reachable terms are constructible, under a structural normalizer or a ground layer
@@ -52,6 +54,8 @@ stay bound: it accepts `[!Pk(A, 'g'^e)] --> [Out('g'^e)]`.  The check is needed:
 stuck destructor application `fst('c')`, and no construction rule builds `fst('c')`
 (`Test/Redundancy/GroundCriteria.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

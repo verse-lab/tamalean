@@ -1,6 +1,11 @@
-import Tamalean.Examples.Minimal.Properties
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Test.Reuse.Lemmas
+module
+
+public import Tamalean.Examples.Minimal.Properties
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Test.Reuse.Lemmas
+meta import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Test.Reuse.Lemmas
 
 /-!
 # Moves for a leaf that is not yet a trace
@@ -35,6 +40,8 @@ linear conclusion go to one premise (`edgeUnique`), as in Tamarin.
 
 The reductions themselves are tested in `Tamalean/Test/Checker/LeafReductions.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Search.LeafMoves
 
@@ -137,11 +144,11 @@ def searchOutcome {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
         paths: {", ".intercalate counts}"
 
 open Lean Meta in
-private unsafe def evalStringImpl (e : Expr) : MetaM String := evalExpr String (mkConst ``String) e
+private meta unsafe def evalStringImpl (e : Expr) : MetaM String := evalExpr String (mkConst ``String) e
 
 open Lean Meta in
 @[implemented_by evalStringImpl]
-private def evalString (_e : Expr) : MetaM String := return ""
+private meta def evalString (_e : Expr) : MetaM String := return ""
 
 open Lean Meta Elab Tactic in
 /-- `search_outcome fuel` reports, as an error, how the search with `fuel` ends at the current
@@ -219,8 +226,8 @@ positions (`solvePremise`) for a pattern the path has chased (`producerAtMoves`;
 occurrence of a pattern it has not chased is `producerMoves`' to solve), and an edge into each
 position supplies both. -/
 
-private abbrev S := protocolSig
-private def st (n : Nat) : GFactPattern S := .ProtoFact .St [.metaVar ⟨n⟩]
+abbrev S := protocolSig
+def st (n : Nat) : GFactPattern S := .ProtoFact .St [.metaVar ⟨n⟩]
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
 /-- A `Start` step at `#s` that takes the fresh name `?n`, with the `fr` step at `#f` that
@@ -270,8 +277,8 @@ namespace Tamalean.Test.Search.LeafMoves.TwoPremises
 reader lists one goal for each position, and the search's last tier solves each at its position
 (`supplyMoves`). -/
 
-private abbrev S := protocolSig
-private def st (n : Nat) : GFactPattern S := .ProtoFact .St [.metaVar ⟨n⟩]
+abbrev S := protocolSig
+def st (n : Nat) : GFactPattern S := .ProtoFact .St [.metaVar ⟨n⟩]
 
 private def useNode : Ctx S := [.node ⟨0⟩ ⟨Use, [.metaVar ⟨0⟩]⟩]
 
@@ -366,7 +373,7 @@ premises their `fr` steps supply, is undecided, and the split is the one move; i
 negated ordering is decided, and there is no move.  The split is a proof step: it costs
 fuel. -/
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
 /-- The tags of the moves the search accepts at `ctx`, with the number of cases each leaves. -/
@@ -416,7 +423,7 @@ them (`matchedRuleBody`, a node each), with one fresh name `?0` and the premises
 move, taken as the collision is, before any other and at no cost in fuel.  After it the two are
 one instance. -/
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
 private def accepted (ctx : Ctx S) : List (String × Nat) :=
@@ -463,7 +470,7 @@ theorem honest_one_of_two :
 
 /-! On a small context: the actions an instance brought are its node's (`ownActions`). -/
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
 /-- An instance of `b2Send` at `#0`, its parameters the metavariables from `?100`. -/

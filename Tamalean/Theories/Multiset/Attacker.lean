@@ -1,6 +1,10 @@
-import Tamalean.Theories.Multiset.Theory
-import Tamalean.Core.Normalized.UnionDeconstruction
-import Tamalean.Core.Theory.ACNormalizeSpec
+module
+
+public import Tamalean.Theories.Multiset.Theory
+public import Tamalean.Core.Normalized.UnionDeconstruction
+public import Tamalean.Core.Theory.ACNormalizeSpec
+
+@[expose] public section
 
 open Tamalean.Core
 

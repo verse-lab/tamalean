@@ -1,5 +1,7 @@
-import Tamalean.Core.Search.AttackerMoves
-import Tamalean.Core.Search.GraphProgress
+module
+
+public import Tamalean.Core.Search.AttackerMoves
+public import Tamalean.Core.Search.GraphProgress
 
 /-!
 # Moves the search has at a leaf that is not solved
@@ -13,6 +15,8 @@ undecided negated ordering and for an action at a slot without a step; and where
 a leaf as the check does: the step of the class of a slot (`stepAt_eq_classNode`), and a chain it
 reads as waiting, which the check reads as settled (`chainWaitsAt?_eq_none`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

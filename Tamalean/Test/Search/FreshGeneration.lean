@@ -1,5 +1,9 @@
-import Tamalean.Core
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # Two steps that generate one fresh name
@@ -33,6 +37,8 @@ step generates the name.  On two steps of `Use` with the two steps of `fr` they 
 equates both pairs.  No valid trace realizes two steps of `fr` of one name at two time points
 (`freshPairs_sound`).  The search finds the name pending and takes the move.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Search.FreshGeneration
 
@@ -122,7 +128,7 @@ theorem generated_and_used :
 
 /-! ## The checker's step on contexts written by hand -/
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
 /-- The step of `fr` at `#s` that generates `n`. -/

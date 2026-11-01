@@ -1,5 +1,7 @@
-import Tamalean.Theories.Xor.Bag
-import Tamalean.Core.FullAttacker.Requirements
+module
+
+public import Tamalean.Theories.Xor.Bag
+public import Tamalean.Core.FullAttacker.Requirements
 
 /-!
 # xor's law for the swap of the bridge to the full attacker
@@ -30,6 +32,8 @@ without knowing its arguments or having received it.  Where his knowledge comes 
 other part of the requirements, which the normal-construction evidence the frontend emits for a
 model over xor gives (`DestructorConstructions.KUOrigin.of_normalConstruction`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.Xor
 

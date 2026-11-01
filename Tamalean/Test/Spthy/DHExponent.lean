@@ -1,7 +1,13 @@
-import Tamalean.Core
-import Tamalean.Theories.DHGroup
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Test.Tactics.GrindLeaves
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.DHGroup
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Test.Tactics.GrindLeaves
+meta import Tamalean.Core
+meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Test.Tactics.GrindLeaves
 
 /-!
 # An equation between two exponentiations, solved modulo Diffie–Hellman
@@ -41,6 +47,8 @@ tower, no closer decides a tower with a variable in it, and the search stopped w
 base `'g'` of `'g'^~x` or an irreducible exponentiation (the clash test leaves out the case of
 `DH-neutral`), and neither is a fresh name.  `Tamalean/Test/Checker/DefVariants.lean` has the cases.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Spthy
 

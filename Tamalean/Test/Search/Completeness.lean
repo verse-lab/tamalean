@@ -1,7 +1,253 @@
-import Tamalean.Core.Search.Completeness
-import Tamalean.Examples.Minimal.Properties
-import Tamalean.Examples.DH.Properties
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core.Search.Completeness
+public import Tamalean.Examples.Minimal.Properties
+public import Tamalean.Examples.DH.Properties
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core.Search.Completeness
+meta import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Examples.DH.Properties
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+import all Tamalean.Core
+import all Tamalean.Core.EngineNames
+import all Tamalean.Core.FullAttacker.Bridge
+import all Tamalean.Core.FullAttacker.Inclusion
+import all Tamalean.Core.FullAttacker.Instance
+import all Tamalean.Core.FullAttacker.Origin
+import all Tamalean.Core.FullAttacker.Registry
+import all Tamalean.Core.FullAttacker.RenamingInvarianceSound
+import all Tamalean.Core.FullAttacker.Requirements
+import all Tamalean.Core.FullAttacker.Simulation
+import all Tamalean.Core.FullAttacker.Swap
+import all Tamalean.Core.FullAttacker.Union
+import all Tamalean.Core.ModuloE.EquationsSound
+import all Tamalean.Core.ModuloE.QuotientSemantics
+import all Tamalean.Core.NonRedundant.DeconstructionFirst
+import all Tamalean.Core.NonRedundant.GuardedInvarianceSound
+import all Tamalean.Core.NonRedundant.Known
+import all Tamalean.Core.NonRedundant.Merges
+import all Tamalean.Core.NonRedundant.Redundancy
+import all Tamalean.Core.NonRedundant.TraceSurgery
+import all Tamalean.Core.Normalized.ConstraintEvalSound
+import all Tamalean.Core.Normalized.ConstraintLanguageSound
+import all Tamalean.Core.Normalized.Constructible
+import all Tamalean.Core.Normalized.ConstructorLaws
+import all Tamalean.Core.Normalized.DeconChain
+import all Tamalean.Core.Normalized.DestructorFreeSound
+import all Tamalean.Core.Normalized.FormulaInstSound
+import all Tamalean.Core.Normalized.FreshnessSound
+import all Tamalean.Core.Normalized.GroundConservativeSound
+import all Tamalean.Core.Normalized.LinearitySound
+import all Tamalean.Core.Normalized.ModuloTheorySound
+import all Tamalean.Core.Normalized.NodeSound
+import all Tamalean.Core.Normalized.Origination
+import all Tamalean.Core.Normalized.Providers
+import all Tamalean.Core.Normalized.ProvidersReplay
+import all Tamalean.Core.Normalized.QuotientTransfer
+import all Tamalean.Core.Normalized.RegistrySound
+import all Tamalean.Core.Normalized.Semantics
+import all Tamalean.Core.Normalized.StandardRegistrySound
+import all Tamalean.Core.Normalized.TraceEvalDecided
+import all Tamalean.Core.Normalized.TraceEvalSound
+import all Tamalean.Core.Normalized.TraceFormula
+import all Tamalean.Core.Normalized.TraceReplay
+import all Tamalean.Core.Normalized.UnionDeconstruction
+import all Tamalean.Core.Normalized.WellFormed
+import all Tamalean.Core.Normalized.WitnessSound
+import all Tamalean.Core.Proof.Checker.DefVariantsSound
+import all Tamalean.Core.Proof.Checker.EdgesSound
+import all Tamalean.Core.Proof.Checker.ExploitSound
+import all Tamalean.Core.Proof.Checker.InstantiateSound
+import all Tamalean.Core.Proof.Checker.KdChainsSound
+import all Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
+import all Tamalean.Core.Proof.Checker.LemmaReuseSound
+import all Tamalean.Core.Proof.Checker.NodeBindingSound
+import all Tamalean.Core.Proof.Checker.NodeEqSound
+import all Tamalean.Core.Proof.Checker.NormalizeSound
+import all Tamalean.Core.Proof.Checker.RedundancyBuiltin
+import all Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+import all Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
+import all Tamalean.Core.Proof.Checker.RedundancyDeduction
+import all Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
+import all Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
+import all Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
+import all Tamalean.Core.Proof.Checker.RedundancyFreshSound
+import all Tamalean.Core.Proof.Checker.RedundancyNormal
+import all Tamalean.Core.Proof.Checker.RedundancyPairingSound
+import all Tamalean.Core.Proof.Checker.RedundancyPatternsSound
+import all Tamalean.Core.Proof.Checker.RedundancyUnion
+import all Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import all Tamalean.Core.Proof.Checker.RenameSound
+import all Tamalean.Core.Proof.Checker.SolveForSound
+import all Tamalean.Core.Proof.Checker.SubstituteSound
+import all Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import all Tamalean.Core.Proof.Constraints.AtomPartitionSound
+import all Tamalean.Core.Proof.Constraints.ClashCloserSound
+import all Tamalean.Core.Proof.Constraints.ConstraintSound
+import all Tamalean.Core.Proof.Constraints.ExpandSound
+import all Tamalean.Core.Proof.Constraints.Extending
+import all Tamalean.Core.Proof.Constraints.FreshTwiceSound
+import all Tamalean.Core.Proof.Constraints.HeadsSound
+import all Tamalean.Core.Proof.Constraints.IrreducibleSound
+import all Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import all Tamalean.Core.Proof.Constraints.SlotClassesSound
+import all Tamalean.Core.Proof.Constraints.SortedClashSound
+import all Tamalean.Core.Proof.Constraints.TimeGuardSound
+import all Tamalean.Core.Proof.Invariants.ACLayerAtoms
+import all Tamalean.Core.Proof.Invariants.ExposureCoverSound
+import all Tamalean.Core.Proof.Invariants.ExposureGraphSound
+import all Tamalean.Core.Proof.Invariants.FreshOrigin
+import all Tamalean.Core.Proof.Invariants.InvariantCoverSound
+import all Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
+import all Tamalean.Core.Proof.Invariants.KeyedOriginSound
+import all Tamalean.Core.Proof.Invariants.KnowledgeAtom
+import all Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+import all Tamalean.Core.Proof.Invariants.TheoryExposureSound
+import all Tamalean.Core.Proof.Leaves.ACOp
+import all Tamalean.Core.Proof.Leaves.Attr
+import all Tamalean.Core.Proof.Leaves.Lemmas
+import all Tamalean.Core.Proof.Leaves.Realize
+import all Tamalean.Core.Proof.Leaves.Theory
+import all Tamalean.Core.Proof.Matching.CertCheckSound
+import all Tamalean.Core.Proof.Matching.Determinacy
+import all Tamalean.Core.Proof.Matching.MatchDom
+import all Tamalean.Core.Proof.Matching.UnifySound
+import all Tamalean.Core.Proof.Matching.ValuationsBridge
+import all Tamalean.Core.Proof.Sources.AtomicSourcesSound
+import all Tamalean.Core.Proof.Sources.ConsumeBridgeSound
+import all Tamalean.Core.Proof.Sources.Deduction
+import all Tamalean.Core.Proof.Sources.FreshSafeOnConstructorsSound
+import all Tamalean.Core.Proof.Sources.GraphSourceCasesSound
+import all Tamalean.Core.Proof.Sources.GraphSourceSplitSound
+import all Tamalean.Core.Proof.Sources.GraphSourcesSound
+import all Tamalean.Core.Proof.Sources.SourceCasesSound
+import all Tamalean.Core.Proof.Sources.TheorySources
+import all Tamalean.Core.Proof.Sources.TraceFacts
+import all Tamalean.Core.Proof.Uniqueness.Lineage
+import all Tamalean.Core.Proof.Uniqueness.LineageCheckSound
+import all Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
+import all Tamalean.Core.Search.AttackerMoves
+import all Tamalean.Core.Search.CaseSupply
+import all Tamalean.Core.Search.CertifyData
+import all Tamalean.Core.Search.Completeness
+import all Tamalean.Core.Search.CoveredSlots
+import all Tamalean.Core.Search.Driver
+import all Tamalean.Core.Search.EagerMoves
+import all Tamalean.Core.Search.EdgeMoves
+import all Tamalean.Core.Search.EquationMoves
+import all Tamalean.Core.Search.FormulaMoves
+import all Tamalean.Core.Search.FormulasHold
+import all Tamalean.Core.Search.FreshMoves
+import all Tamalean.Core.Search.GoalReader
+import all Tamalean.Core.Search.GraphProgress
+import all Tamalean.Core.Search.GuardedSeed
+import all Tamalean.Core.Search.GuardsMatch
+import all Tamalean.Core.Search.GuardsObserved
+import all Tamalean.Core.Search.Invariant.BindersOccur
+import all Tamalean.Core.Search.Invariant.ChainStarts
+import all Tamalean.Core.Search.Invariant.ChainsAtKD
+import all Tamalean.Core.Search.Invariant.DecidedFormulas
+import all Tamalean.Core.Search.Invariant.Decompositions
+import all Tamalean.Core.Search.Invariant.EvalGuardSim
+import all Tamalean.Core.Search.Invariant.Followed
+import all Tamalean.Core.Search.Invariant.GuardSim
+import all Tamalean.Core.Search.Invariant.GuardedUniversals
+import all Tamalean.Core.Search.Invariant.InstanceSim
+import all Tamalean.Core.Search.Invariant.KULogged
+import all Tamalean.Core.Search.Invariant.NoNormalForm
+import all Tamalean.Core.Search.Invariant.NodesOfRegistry
+import all Tamalean.Core.Search.Invariant.Pieces
+import all Tamalean.Core.Search.Invariant.RenameSim
+import all Tamalean.Core.Search.Invariant.SeedRealized
+import all Tamalean.Core.Search.Invariant.Shape
+import all Tamalean.Core.Search.Invariant.SidesRecorded
+import all Tamalean.Core.Search.Invariant.TakersCover
+import all Tamalean.Core.Search.Invariant.Unified
+import all Tamalean.Core.Search.Invariant.Unifiers
+import all Tamalean.Core.Search.Invariants
+import all Tamalean.Core.Search.LaidCriteria
+import all Tamalean.Core.Search.LaidFresh
+import all Tamalean.Core.Search.LaidKD
+import all Tamalean.Core.Search.LaidReplay
+import all Tamalean.Core.Search.LaidRules
+import all Tamalean.Core.Search.LayoutSound
+import all Tamalean.Core.Search.OpeningMoves
+import all Tamalean.Core.Search.OrderMoves
+import all Tamalean.Core.Search.ProgressMoves
+import all Tamalean.Core.Search.ProvenanceMoves
+import all Tamalean.Core.Search.ReachedSound
+import all Tamalean.Core.Search.RealizationSound
+import all Tamalean.Core.Search.Resolution
+import all Tamalean.Core.Search.SearchConcrete
+import all Tamalean.Core.Search.SearchInstances
+import all Tamalean.Core.Search.SeedSound
+import all Tamalean.Core.Search.SolvedFormSound
+import all Tamalean.Core.Search.SteplessSupplied
+import all Tamalean.Core.Search.UnifiedFacts
+import all Tamalean.Core.Search.UniversalsHold
+import all Tamalean.Core.Search.VariableWalk
+import all Tamalean.Core.Theory.ACComposable
+import all Tamalean.Core.Theory.ACNormalizeSpec
+import all Tamalean.Core.Theory.BagCountSound
+import all Tamalean.Core.Theory.Canon
+import all Tamalean.Core.Theory.ClashGatedSound
+import all Tamalean.Core.Theory.ClashSound
+import all Tamalean.Core.Theory.DestructorAlienHead
+import all Tamalean.Core.Theory.DestructorConservativeSound
+import all Tamalean.Core.Theory.DestructorLayerSound
+import all Tamalean.Core.Theory.DestructorMatchSound
+import all Tamalean.Core.Theory.FreshSubstSound
+import all Tamalean.Core.Theory.FreshSubtermSound
+import all Tamalean.Core.Theory.GroundLayerSound
+import all Tamalean.Core.Theory.GroupsSound
+import all Tamalean.Core.Theory.LayerAtomsSound
+import all Tamalean.Core.Theory.NormalizationSpecSound
+import all Tamalean.Core.Theory.RTheoryFreshSound
+import all Tamalean.Core.Theory.RTheorySound
+import all Tamalean.Core.Theory.RootHeads
+import all Tamalean.Core.Theory.SortedInsertSound
+import all Tamalean.Core.Theory.SpineSpec
+import all Tamalean.Core.Theory.SpineSubterm
+import all Tamalean.Core.Theory.TermOrderSound
+import all Tamalean.Core.Theory.TheorySound
+import all Tamalean.Core.Theory.UnionNormalForm
+import all Tamalean.Core.Theory.VariantsSound
+import all Tamalean.Examples.DH.Model
+import all Tamalean.Examples.DH.Properties
+import all Tamalean.Examples.Minimal.MinimalPSK
+import all Tamalean.Examples.Minimal.Pattern
+import all Tamalean.Examples.Minimal.Properties
+import all Tamalean.Theories.ACU
+import all Tamalean.Theories.DHGroup
+import all Tamalean.Theories.DHGroup.Atoms
+import all Tamalean.Theories.DHGroup.Chains
+import all Tamalean.Theories.DHGroup.Composable
+import all Tamalean.Theories.DHGroup.Conservative
+import all Tamalean.Theories.DHGroup.Deduction
+import all Tamalean.Theories.DHGroup.DeductionClosure
+import all Tamalean.Theories.DHGroup.DeductionOrder
+import all Tamalean.Theories.DHGroup.DeductionPatterns
+import all Tamalean.Theories.DHGroup.Exposure
+import all Tamalean.Theories.DHGroup.FactorInvariant
+import all Tamalean.Theories.DHGroup.Factors
+import all Tamalean.Theories.DHGroup.FreshNames
+import all Tamalean.Theories.DHGroup.FreshSubterm
+import all Tamalean.Theories.DHGroup.Heads
+import all Tamalean.Theories.DHGroup.LeafAttr
+import all Tamalean.Theories.DHGroup.Leaves
+import all Tamalean.Theories.DHGroup.MultRestricted
+import all Tamalean.Theories.DHGroup.NormalDeduction
+import all Tamalean.Theories.DHGroup.Normalize
+import all Tamalean.Theories.DHGroup.NormalizeSpec
+import all Tamalean.Theories.DHGroup.PossCover
+import all Tamalean.Theories.DHGroup.Possible
+import all Tamalean.Theories.DHGroup.Signed
+import all Tamalean.Theories.DHGroup.Swap
+import all Tamalean.Theories.DHGroup.Theory
+import all Tamalean.Theories.DHMonoid.Normalize
+import all Tamalean.Theories.DHMonoid.NormalizeSpec
+import all Tamalean.Theories.DHMonoid.Theory
+import all Tamalean.Theories.Xor.Normalize
 
 /-!
 # The completeness statements and their gaps
@@ -48,6 +294,8 @@ seed of the scope (`Scope`), each proved from structures of hypotheses, one for 
   maintains), and that each field is documented.  `LIMITATIONS.md` lists them (§6.1), one row
   each; an invariant added or removed changes the count here.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Search.Completeness
 
@@ -248,7 +496,7 @@ info: 'Tamalean.Core.Refutation.Search.leafCloses_of_kuBeforeKD' depends on axio
 #print axioms leafCloses_of_kuBeforeKD
 
 /--
-info: 'Tamalean.Core.Refutation.Search.cyclicOrder_of_cycle' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.cyclicOrder_of_cycle' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms cyclicOrder_of_cycle
@@ -519,7 +767,7 @@ info: 'Tamalean.Core.Refutation.SolvedForm.traceFailure_of_firstFailure' depends
 #print axioms Tamalean.Core.Refutation.SolvedForm.traceFailure_of_firstFailure
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.laidPos_inj' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.laidPos_inj' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.laidPos_inj
@@ -747,7 +995,7 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_unexplained' depe
 #print axioms acceptedMoves_ne_nil_of_unexplained
 
 /--
-info: 'Tamalean.Core.Refutation.Search.kuPlaced_of_leafFailure' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.kuPlaced_of_leafFailure' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms kuPlaced_of_leafFailure
@@ -1058,7 +1306,7 @@ open Tamalean.Examples.Minimal.MinimalPSK
 
 /-- The data `certify` runs with on MinimalPSK: its criteria's, the four built-in ones, with the
 model's table, computed with them, as graph sources. -/
-private abbrev D := ((HasRedundancyCriteria.criteria (registry := registry)).checkerData.withTable
+abbrev D := ((HasRedundancyCriteria.criteria (registry := registry)).checkerData.withTable
   []).withGraphSources
   (Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
 
@@ -1674,7 +1922,7 @@ open KnownLate Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.SolvedForm
 
 /-- The data `certify` runs with on the model: its criteria's, the four built-in ones. -/
-private abbrev knownD := (HasRedundancyCriteria.criteria (registry := registry)).checkerData
+abbrev knownD := (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
 /-- **The model is in the scope**, with the empty source table. -/
 theorem knownLateModelScope : ModelScope registry knownD where
@@ -1756,7 +2004,7 @@ end KnownLate
 
 /-- The fields of the structure `n`, and how many of them are marked as a gap: their docstring
 starts with `TODO (completeness gap):`. -/
-def markedFields (n : Name) : MetaM (Nat × Nat) := do
+meta def markedFields (n : Name) : MetaM (Nat × Nat) := do
   let env ← getEnv
   let fields := getStructureFields env n
   let marked ← fields.filterM fun f => do
@@ -1772,7 +2020,7 @@ lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/
 
 /-- The declarations of the statements' namespace whose docstring starts with
 `TODO (completeness gap):`: a hypothesis of a statement that is a gap. -/
-def markedGaps : MetaM (List Name) := do
+meta def markedGaps : MetaM (List Name) := do
   let env ← getEnv
   let mut out := []
   for (n, _) in env.constants.toList do
@@ -1791,7 +2039,7 @@ leaf. -/
 /-! ## The central list of invariants -/
 
 /-- The fields of the structure `n`, and how many of them have a docstring. -/
-def documentedFields (n : Name) : MetaM (Nat × Nat) := do
+meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
   let env ← getEnv
   let fields := getStructureFields env n
   let documented ← fields.filterM fun f => return (← findDocString? env (n ++ f)).isSome

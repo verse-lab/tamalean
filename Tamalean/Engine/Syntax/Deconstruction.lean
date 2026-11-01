@@ -1,4 +1,6 @@
-import Tamalean.Engine.Syntax.Rule
+module
+
+public import Tamalean.Engine.Syntax.Rule
 
 /-!
 # The shape of a deconstruction rule
@@ -16,6 +18,8 @@ users need it as data: the requirements of deconstruction before construction
 (`Constraint.chain`), whose steps are instances of such rules and whose reduction
 (`Reduction.chainStep`) has one case per rule of this shape.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

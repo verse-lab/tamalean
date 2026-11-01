@@ -1,5 +1,7 @@
-import Tamalean.Theories.DHGroup.Composable
-import Tamalean.Core.Theory.FreshSubtermSound
+module
+
+public import Tamalean.Theories.DHGroup.Composable
+public import Tamalean.Core.Theory.FreshSubtermSound
 
 /-!
 # The subterm freshness law for Tamarin's full DH theory
@@ -14,6 +16,8 @@ atoms — that is `rtheory_alien_subterm` in `Composable.lean`, proved once for 
 foreign-headed subterm — and the generic `RTheory.Composable.normFreshSubterm` reads the law
 off it.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup
 

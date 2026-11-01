@@ -1,5 +1,9 @@
-import Tamalean.Examples.DH.Model
-import Tamalean.Core
+module
+
+public import Tamalean.Examples.DH.Model
+public import Tamalean.Core
+meta import Tamalean.Examples.DH.Model
+meta import Tamalean.Core
 
 /-!
 # The signed-DH model's lemmas, stated
@@ -58,6 +62,8 @@ rules followed by a construction rule for every destructor symbol).  The one exc
 the attacker's knowledge fact, and is stated against the registry's attacker, whose steps its
 proof inducts over (see `types`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Examples.DH.Properties
 

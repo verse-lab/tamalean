@@ -1,7 +1,9 @@
-import Mathlib.Logic.Relation
-import Mathlib.Data.List.Nodup
-import Mathlib.Data.List.Perm.Subperm
-import Tamalean.Engine.Proof.Constraints.OpenEquality
+module
+
+public import Mathlib.Logic.Relation
+public import Mathlib.Data.List.Nodup
+public import Mathlib.Data.List.Perm.Subperm
+public import Tamalean.Engine.Proof.Constraints.OpenEquality
 
 /-!
 # The definitions of a context have no cycle, and their substitution ends
@@ -17,6 +19,8 @@ checker's reductions that read a context after its definitions accept what the s
 under the resolved pattern.  And substituting definitions keeps a constant and the head of an
 application (`resolveN_fresh`, `resolveN_const`, `resolveN_func`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

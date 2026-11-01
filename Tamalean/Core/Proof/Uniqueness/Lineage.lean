@@ -1,4 +1,6 @@
-import Tamalean.Core.Normalized.FreshnessSound
+module
+
+public import Tamalean.Core.Normalized.FreshnessSound
 
 /-!
 # Lineage induction: uniqueness propagates up a linear-fact chain
@@ -16,6 +18,8 @@ cover supplied as a hypothesis.  Deriving that per-step cover from a decidable
 registry check (the `checkLineage` coverage, with the fresh meta threaded along
 the chain) is the next step, sharing machinery with the action→premise bridge.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

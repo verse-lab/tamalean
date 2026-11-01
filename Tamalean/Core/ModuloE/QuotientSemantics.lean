@@ -1,8 +1,10 @@
-import Mathlib.Data.Multiset.Filter
-import Mathlib.Data.Set.Basic
-import Tamalean.Engine.Syntax.Rule
-import Tamalean.Engine.Syntax.Formula
-import Tamalean.Core.ModuloE.EquationsSound
+module
+
+public import Mathlib.Data.Multiset.Filter
+public import Mathlib.Data.Set.Basic
+public import Tamalean.Engine.Syntax.Rule
+public import Tamalean.Engine.Syntax.Formula
+public import Tamalean.Core.ModuloE.EquationsSound
 
 /-!
 # The protocol semantics modulo an equational theory, with no normalizer in it
@@ -49,6 +51,8 @@ timepoint is pinned by an action atom (which forces `#i < length`), so the two r
 agree on the formulas Tamarin accepts.  Bounding the quantifiers would have to change
 `TraceFormula.lean` as well, so it is left for a separate change.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

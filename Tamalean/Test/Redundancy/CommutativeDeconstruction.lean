@@ -1,4 +1,7 @@
-import Tamalean.Test.Redundancy.NormalConstruction
+module
+
+public import Tamalean.Test.Redundancy.NormalConstruction
+meta import Tamalean.Test.Redundancy.NormalConstruction
 
 /-!
 # Deconstruction at a commutative symbol, end to end
@@ -32,6 +35,8 @@ before this criterion's runs, and its pattern `kdUnadmittedRule` closes every co
 same.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Redundancy.CommutativeDeconstruction
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -52,7 +57,7 @@ rule Leak: [Fr(~n), Fr(~k)] --[Secret(~n)]-> [Out(~n), Out(~k)]
 end
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-private def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
+def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
   fun id => ts.getD id.val (.const "undef")
 
 /-- Steps of the deconstruction rule at the second argument of one of `syms`, counted. -/
@@ -67,9 +72,9 @@ namespace XorCase
 
 open XorPairs
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev S := protocolSig
+abbrev Term := S.GTerm
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 /-- The carrier records `⊕` as commutative. -/
 example : registry.theory.commutative = [.xor] := by decide +kernel
@@ -90,12 +95,12 @@ example : criteria.patterns.map (·.name) =
       "illegalCoerce", "kdSecondArgument"] :=
   rfl
 
-private def n : Term := .fresh 0
-private def k : Term := .fresh 1
+def n : Term := .fresh 0
+def k : Term := .fresh 1
 
 /-- The attacker receives `~n` and `~k`, coerces `~n`, and combines them by `d_xor_1`:
 `[KU ~n, KD ~k] --> [KD ~n ⊕ ~k]`, which it coerces. -/
-private def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
+def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(AttackerRules.fr S, vals [n]),
    (AttackerRules.fr S, vals [k]),
    (Leak, vals [n, k]),
@@ -105,7 +110,7 @@ private def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.kdTheory S .xor 1 (by decide), vals [n, k]),
    (AttackerRules.coerce S, vals [registry.theory.normTerm (.func .xor [n, k])])]
 
-private def dt : GDetailedTrace S := registry.traceOf combine
+def dt : GDetailedTrace S := registry.traceOf combine
 
 /-- The run is a run of the model, with one step the criterion rules out. -/
 example : (registry.replay combine).isSome = true := by decide +kernel
@@ -174,9 +179,9 @@ namespace DhCase
 
 open DhProducts
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev S := protocolSig
+abbrev Term := S.GTerm
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 /-- The carrier records `mult` as commutative; `exp` is not. -/
 example : registry.theory.commutative = [.mult] := by decide +kernel
@@ -186,12 +191,12 @@ those without normal deduction. -/
 example : criteria.patterns.map (·.name) = ["kuOffLayer", "illegalCoerce", "kdSecondArgument"] :=
   rfl
 
-private def n : Term := .fresh 0
-private def k : Term := .fresh 1
+def n : Term := .fresh 0
+def k : Term := .fresh 1
 
 /-- The attacker receives `~n` and `~k`, coerces `~n`, and multiplies them by `d_mult_1`:
 `[KU ~n, KD ~k] --> [KD ~n * ~k]`, which it coerces. -/
-private def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
+def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(AttackerRules.fr S, vals [n]),
    (AttackerRules.fr S, vals [k]),
    (Leak, vals [n, k]),
@@ -201,7 +206,7 @@ private def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.kdTheory S .mult 1 (by decide), vals [n, k]),
    (AttackerRules.coerce S, vals [registry.theory.normTerm (.func .mult [n, k])])]
 
-private def dt : GDetailedTrace S := registry.traceOf combine
+def dt : GDetailedTrace S := registry.traceOf combine
 
 example : (registry.replay combine).isSome = true := by decide +kernel
 
@@ -248,9 +253,9 @@ namespace DhNormalCase
 
 open DhPairs
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev S := protocolSig
+abbrev Term := S.GTerm
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 /-- The model's rule does not multiply, so its criteria have normal deduction, with its four
 patterns; the criterion on the second argument and its pattern come after pairing, and
@@ -260,11 +265,11 @@ example : criteria.patterns.map (·.name) =
       "illegalCoerce", "kdSecondArgument", "kdFresh"] :=
   rfl
 
-private def n : Term := .fresh 0
-private def k : Term := .fresh 1
+def n : Term := .fresh 0
+def k : Term := .fresh 1
 
 /-- The trace of `DhCase`: the attacker multiplies `~n` and `~k` by `d_mult_1`. -/
-private def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
+def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(AttackerRules.fr S, vals [n]),
    (AttackerRules.fr S, vals [k]),
    (Leak, vals [n, k]),
@@ -274,7 +279,7 @@ private def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.kdTheory S .mult 1 (by decide), vals [n, k]),
    (AttackerRules.coerce S, vals [registry.theory.normTerm (.func .mult [n, k])])]
 
-private def dt : GDetailedTrace S := registry.traceOf combine
+def dt : GDetailedTrace S := registry.traceOf combine
 
 example : (registry.replay combine).isSome = true := by decide +kernel
 

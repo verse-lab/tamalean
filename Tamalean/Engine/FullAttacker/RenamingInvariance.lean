@@ -1,4 +1,6 @@
-import Tamalean.Engine.NonRedundant.GuardedInvariance
+module
+
+public import Tamalean.Engine.NonRedundant.GuardedInvariance
 
 /-!
 # Formulas that cannot tell a stuck term from its stand-in
@@ -32,6 +34,8 @@ The condition is closed under negation (`TraceFormula.stuckInvariantB_neg`), so 
 serves `Holds` and `Sat` alike, and their negations.  The proofs are in
 `RenamingInvarianceSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

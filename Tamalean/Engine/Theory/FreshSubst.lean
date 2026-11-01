@@ -1,4 +1,6 @@
-import Tamalean.Engine.Theory.NormalizationSpec
+module
+
+public import Tamalean.Engine.Theory.NormalizationSpec
 
 /-!
 # Substituting fresh atoms, and the law that makes open terms comparable
@@ -26,6 +28,8 @@ rules, which the frontend decides), and a carrier built from a bare normalizer a
 
 The proofs about these definitions are in `FreshSubstSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

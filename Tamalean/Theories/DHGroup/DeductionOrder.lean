@@ -1,5 +1,7 @@
-import Tamalean.Theories.DHGroup.NormalDeduction
-import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
+module
+
+public import Tamalean.Theories.DHGroup.NormalDeduction
+public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
 
 /-!
 # Deconstruction before construction under Diffie–Hellman
@@ -29,6 +31,8 @@ of an atom's `KU` builds a component without a fresh name from public names
 (`DeductionOrder.kuFromKD`), and `d_inv_0` of a `KD` the run has concludes a term with a fresh
 name, since the run has `KD` of no other.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup
 

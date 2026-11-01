@@ -1,5 +1,9 @@
-import Tamalean.Core
-import Tamalean.Theories.DHGroup
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.DHGroup
+meta import Tamalean.Core
+meta import Tamalean.Theories.DHGroup
 
 /-!
 # Frontend: Tamarin's signature builtins, implicit pairing, declared symbols
@@ -20,6 +24,8 @@ attacker rules, and that each equation holds in the registry's normalizer (and a
 does not).  The rejection tests pin the errors for what Tamarin rejects: undeclared symbols,
 conflicting arities, reserved names, facts used inconsistently.
 -/
+
+@[expose] public section
 
 open Tamalean.Core Tamalean.Core.Frontend
 
@@ -91,11 +97,11 @@ example : SignRule.conclusions =
 
 /-! Each equation holds in the model's normalizer, and a near miss does not. -/
 
-private abbrev T : Type := protocolSig.GTerm
+abbrev T : Type := protocolSig.GTerm
 private def m : T := .fresh 0
 private def k : T := .fresh 1
 private def k' : T := .fresh 2
-private abbrev N : T → T := registry.theory.normTerm
+abbrev N : T → T := registry.theory.normTerm
 
 example : N (.func .sdec [.func .senc [m, k], k]) = m := by decide
 example : N (.func .sdec [.func .senc [m, k], k']) ≠ m := by decide

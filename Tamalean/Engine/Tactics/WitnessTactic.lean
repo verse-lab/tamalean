@@ -1,5 +1,9 @@
-import Tamalean.Engine.Tactics.RefutationTactic
-import Tamalean.Engine.Search.WitnessDiagnosis
+module
+
+public import Tamalean.Engine.Tactics.RefutationTactic
+public import Tamalean.Engine.Search.WitnessDiagnosis
+public meta import Tamalean.Engine.Tactics.RefutationTactic
+public meta import Tamalean.Engine.Search.WitnessDiagnosis
 
 /-!
 # `witness w`: an exists-trace lemma or an attack, by a witness trace
@@ -40,6 +44,8 @@ then evaluates them on the witness too (`closeWithNonRedundantWitness`); over ot
 formula bridgeable, any trace of the model will do, and the bridge takes it to the traces they
 keep (`closeWithBridgedWitness`, `keptBy`).  `witness` does not take those.
 -/
+
+public meta section
 
 namespace Tamalean.Core.Witness.Tactic
 

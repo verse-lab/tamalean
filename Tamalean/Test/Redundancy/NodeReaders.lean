@@ -1,5 +1,9 @@
-import Tamalean.Core
-import Tamalean.Examples.Minimal.MinimalPSK
+module
+
+public import Tamalean.Core
+public import Tamalean.Examples.Minimal.MinimalPSK
+meta import Tamalean.Core
+meta import Tamalean.Examples.Minimal.MinimalPSK
 
 /-!
 # The criteria read nodes
@@ -24,37 +28,39 @@ kernel:
 * the axioms.
 -/
 
+@[expose] public section
+
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Examples.Minimal.MinimalPSK
 
 namespace Tamalean.Test.Redundancy.NodeReaders
 
-private abbrev S := protocolSig
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
-private abbrev D : CriteriaData S := criteria.checkerData
-private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-private def pairP (a b : S.GTermPattern) : S.GTermPattern := .func .pair [a, b]
+abbrev S := protocolSig
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev D : CriteriaData S := criteria.checkerData
+def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
+def pairP (a b : S.GTermPattern) : S.GTermPattern := .func .pair [a, b]
 
 /-- A step of `irecv`, `[Out(x)] --> [KD(x)]`, receiving `t`. -/
 private def recv (t : S.GTermPattern) : Node S := ⟨AttackerRules.irecv S, [t]⟩
 /-- A step of `coerce`, `[KD(x)] --[KU(x)]-> [KU(x)]`, of `t`. -/
-private def coerceN (t : S.GTermPattern) : Node S := ⟨AttackerRules.coerce S, [t]⟩
+def coerceN (t : S.GTermPattern) : Node S := ⟨AttackerRules.coerce S, [t]⟩
 
 /-- The step at `#s` that receives `t`, as a chain records it: its node. -/
-private def recvAt (t : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
+def recvAt (t : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
   stepRecord (AttackerRules.irecv S) (fun _ => t) s
 
 example : recvAt (mv 5) ⟨0⟩ = [.node ⟨0⟩ (recv (mv 5))] := by
   decide +kernel
 
 /-- A `coerce` of `t` at `#s`, which logs `KU(t)` there. -/
-private def coerceAt (t : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
+def coerceAt (t : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
   [.node s (coerceN t), Constraint.observed (.KU t) s]
 
 /-! ## The merge of two `KD` conclusions -/
 
 /-- Two steps that receive `?5`, at `#0` and at `#1`. -/
-private def twoRecv : Ctx S := recvAt (mv 5) ⟨0⟩ ++ recvAt (mv 5) ⟨1⟩
+def twoRecv : Ctx S := recvAt (mv 5) ⟨0⟩ ++ recvAt (mv 5) ⟨1⟩
 
 /-- Their `KD(?5)` conclusions are one: the two steps are one. -/
 example : checkReductionR registry D twoRecv (.kdUnique (mv 5) ⟨0⟩ ⟨1⟩) =
@@ -80,7 +86,7 @@ example : checkReductionR registry D recvThenCoerce (.kdBeforeKu (mv 5) ⟨0⟩ 
     some [[Constraint.ltIdx ⟨0⟩ ⟨1⟩] ++ recvThenCoerce] := by decide +kernel
 
 /-- A `coerce` of a pair at `#0`. -/
-private def coercePair : Ctx S := coerceAt (pairP (mv 0) (mv 1)) ⟨0⟩
+def coercePair : Ctx S := coerceAt (pairP (mv 0) (mv 1)) ⟨0⟩
 
 /-- The `KU` of the pair it logs splits into its components' `KU`, logged before it. -/
 example : checkReductionR registry D coercePair (.kuImplicit (pairP (mv 0) (mv 1)) ⟨0⟩) =

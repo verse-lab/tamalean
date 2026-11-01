@@ -1,6 +1,8 @@
-import Tamalean.Core.Search.Invariant.InstanceSim
-import Tamalean.Core.Normalized.TraceEvalDecided
-import Tamalean.Core.Theory.FreshSubstSound
+module
+
+public import Tamalean.Core.Search.Invariant.InstanceSim
+public import Tamalean.Core.Normalized.TraceEvalDecided
+public import Tamalean.Core.Theory.FreshSubstSound
 
 /-!
 # What the witness evaluator reads of a quantifier survives a capture-free substitution
@@ -14,6 +16,8 @@ substitution (`esim_subst`), the canonical orientation of time equalities (`esim
 and a rewriting into a pattern of the same positions (`esim_replaceFormula`) give such formulas,
 as `Sim` has them for the check's reading of a universal (`GuardSim.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

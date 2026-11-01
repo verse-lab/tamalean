@@ -1,8 +1,10 @@
-import Tamalean.Core.Search.LaidKD
-import Tamalean.Core.Search.LaidRules
-import Tamalean.Core.Search.GuardsObserved
-import Tamalean.Core.Search.Invariant.Followed
-import Tamalean.Core.Search.VariableWalk
+module
+
+public import Tamalean.Core.Search.LaidKD
+public import Tamalean.Core.Search.LaidRules
+public import Tamalean.Core.Search.GuardsObserved
+public import Tamalean.Core.Search.Invariant.Followed
+public import Tamalean.Core.Search.VariableWalk
 
 /-!
 # The trace read off a leaf meets the built-in criteria
@@ -46,6 +48,8 @@ Then, criterion by criterion:
   node's conclusion, and no ordering move is pending, so the leaf orders the `KD` first
   (`SolvedLaid.kdAfterKu`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Witness
 

@@ -1,5 +1,7 @@
-import Tamalean.Core.Proof.Constraints.TimeGuardSound
-import Tamalean.Test.Checker.OpenEquality
+module
+
+public import Tamalean.Core.Proof.Constraints.TimeGuardSound
+public import Tamalean.Test.Checker.OpenEquality
 
 /-!
 # The time-guard closer: regression examples
@@ -9,6 +11,8 @@ Regression examples for the search's closers on time points
 `Tamalean/Test/Checker/OpenEquality.lean`.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Checker.TimeGuard
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
@@ -17,9 +21,9 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker
 
 open Tamalean.Test.Checker.OpenEquality (sig acReg)
 
-private def run (t : sig.GTermPattern) : GActionPattern sig := .ProtoAction .run [t]
+def run (t : sig.GTermPattern) : GActionPattern sig := .ProtoAction .run [t]
 
-private def key (a b : Nat) : sig.GTermPattern :=
+def key (a b : Nat) : sig.GTermPattern :=
   .func .mun [.func .mun [.const "g", .metaVar ⟨a⟩], .metaVar ⟨b⟩]
 
 /-- `Run((g ∪ x) ∪ y)` at `#1` before `#0`, and the guarded negative

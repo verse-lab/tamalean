@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.ReachedSound
+module
+
+public import Tamalean.Core.Search.ReachedSound
 
 /-!
 # The invariants of the contexts the checker reaches, piece by piece
@@ -22,6 +24,8 @@ categories (`Category`), and a piece writes the categories `Piece.cats` lists
 (`Piece.cats_spec`).  An invariant that reads only the graph of a context, its nodes' slots and
 rules, its edges and chains, is kept by both rewrites for free too (`LocalInv.Rewrites.of_shape`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

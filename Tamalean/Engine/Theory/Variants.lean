@@ -1,4 +1,6 @@
-import Tamalean.Engine.Syntax.Pattern
+module
+
+public import Tamalean.Engine.Syntax.Pattern
 
 /-!
 # The variants of a symbol, as a law of a normalizer
@@ -33,6 +35,8 @@ theory only (`SymbolVariants.inTheory`).
 Only a normalizer is mentioned: no definition of a theory is needed to state the law, so it sits
 in the engine, below the carrier, and a theory's table is in the theory's library.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

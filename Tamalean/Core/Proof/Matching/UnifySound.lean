@@ -1,6 +1,8 @@
-import Tamalean.Engine.Proof.Matching.Unify
-import Tamalean.Core.Proof.Matching.MatchDom
-import Tamalean.Core.Proof.Matching.ValuationsBridge
+module
+
+public import Tamalean.Engine.Proof.Matching.Unify
+public import Tamalean.Core.Proof.Matching.MatchDom
+public import Tamalean.Core.Proof.Matching.ValuationsBridge
 
 /-!
 # Unification chasing: the proofs
@@ -8,6 +10,8 @@ import Tamalean.Core.Proof.Matching.ValuationsBridge
 The chase bridge: introducing fresh metas for unmatched parameters is sound.  The code they are
 about is in `Unify.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

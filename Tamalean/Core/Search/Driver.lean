@@ -1,4 +1,6 @@
-import Tamalean.Engine.Search.Reachable
+module
+
+public import Tamalean.Engine.Search.Reachable
 
 /-!
 # The search takes the steps of its model
@@ -22,6 +24,8 @@ context it takes the search's step (`searchStep`), which is the step `SearchReac
   open leaves (`rawLeafBound`), and past that budget the search explores a case with no fuel.  So
   an earlier case that leaves more open leaves with more fuel leaves a later case with less.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

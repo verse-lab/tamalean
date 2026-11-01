@@ -1,5 +1,9 @@
-import Tamalean.Examples.DH.Certified
-import Tamalean.Test.Tactics.GrindLeaves
+module
+
+public import Tamalean.Examples.DH.Certified
+public import Tamalean.Test.Tactics.GrindLeaves
+meta import Tamalean.Examples.DH.Certified
+meta import Tamalean.Test.Tactics.GrindLeaves
 
 /-!
 # A theory's leaf that Lean's automation does not close falls back to its reflected closer
@@ -18,6 +22,8 @@ lemmas alone.  Those do not identify `(g^x)^y` with `(g^y)^x` (`grind` sees `T.n
 uninterpreted function): of the plan of `ni_agreement_init`, the two leaves `openContra` judges
 closed fall back to that closer, and `certify` proves the lemma.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Tactics.GrindLeavesFallback
 

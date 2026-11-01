@@ -1,4 +1,6 @@
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+module
+
+public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 
 /-!
 # The refutation checker: focused computations and tripwires
@@ -6,6 +8,8 @@ import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 Computations of the checker's reductions and closers on small inputs, and the tripwires that pin its
 definitions (`Tamalean/Core/Proof/Checker/RefutationCheckerSound.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Checker.RefutationChecker
 

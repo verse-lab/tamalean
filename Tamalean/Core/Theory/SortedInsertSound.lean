@@ -1,5 +1,7 @@
-import Tamalean.Engine.Theory.SortedInsert
-import Tamalean.Core.Theory.TermOrderSound
+module
+
+public import Tamalean.Engine.Theory.SortedInsert
+public import Tamalean.Core.Theory.TermOrderSound
 
 /-!
 # Sorted insertion: the proofs
@@ -7,6 +9,8 @@ import Tamalean.Core.Theory.TermOrderSound
 That insertion keeps a list sorted (`Sorted`) and permutes it, and the lemmas about it.  The code
 they are about is in `SortedInsert.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Sorted
 

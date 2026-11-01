@@ -1,7 +1,13 @@
-import Tamalean.Test.Spthy.DHExponent
-import Tamalean.Examples.Minimal.Pattern
-import Tamalean.Engine.Tactics.LeafAutomation
-import Tamalean.Engine.Search.SolvedCheck
+module
+
+public import Tamalean.Test.Spthy.DHExponent
+public import Tamalean.Examples.Minimal.Pattern
+public import Tamalean.Engine.Tactics.LeafAutomation
+public import Tamalean.Engine.Search.SolvedCheck
+meta import Tamalean.Test.Spthy.DHExponent
+meta import Tamalean.Examples.Minimal.Pattern
+meta import Tamalean.Engine.Tactics.LeafAutomation
+meta import Tamalean.Engine.Search.SolvedCheck
 
 /-!
 # The normal-form condition, the variants of a symbol, and decomposition
@@ -27,6 +33,8 @@ of `spthy/dh_exponent.spthy` (Tamarin's Diffie–Hellman theory under implicit p
 
 `Tamalean/Test/Spthy/DHExponent.lean` has the two lemmas `certify` proves with these.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Checker.Irreducible
 

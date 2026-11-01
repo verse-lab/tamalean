@@ -1,4 +1,6 @@
-import Tamalean.Core.Normalized.Semantics
+module
+
+public import Tamalean.Core.Normalized.Semantics
 
 /-!
 # Checking a concrete trace by evaluation
@@ -20,6 +22,8 @@ A replay does not establish fresh-name uniqueness (`GDetailedTrace.FreshUnique`)
 `GRuleRegistry.existsTrace` also asks of its witness.  That is a separate check, also by
 `decide`: `GDetailedTrace.freshUnique_of_occ`, as `Tamalean.Test.Redundancy.Merges` uses it.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

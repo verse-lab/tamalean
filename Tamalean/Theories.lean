@@ -1,5 +1,9 @@
-import Tamalean.Theories.ACU
-import Tamalean.Theories.DHGroup
-import Tamalean.Theories.DHMonoid
-import Tamalean.Theories.Multiset
-import Tamalean.Theories.Xor
+module
+
+public import Tamalean.Theories.ACU
+public import Tamalean.Theories.DHGroup
+public import Tamalean.Theories.DHMonoid
+public import Tamalean.Theories.Multiset
+public import Tamalean.Theories.Xor
+
+@[expose] public section

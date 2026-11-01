@@ -1,6 +1,8 @@
-import Tamalean.Core.NonRedundant.GuardedInvarianceSound
-import Tamalean.Core.Normalized.ModuloTheorySound
-import Tamalean.Core.Normalized.ConstraintLanguageSound
+module
+
+public import Tamalean.Core.NonRedundant.GuardedInvarianceSound
+public import Tamalean.Core.Normalized.ModuloTheorySound
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
 
 /-!
 # Redundancy criteria and non-redundant traces
@@ -53,6 +55,8 @@ mentions `KU`, say) the readings can differ: the third is Tamarin's, and the one
 which refuses such a lemma stated over every trace; over every trace it is proved by
 `certify_all_traces`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

@@ -1,5 +1,7 @@
-import Tamalean.Core.FullAttacker.Simulation
-import Tamalean.Core.FullAttacker.Inclusion
+module
+
+public import Tamalean.Core.FullAttacker.Simulation
+public import Tamalean.Core.FullAttacker.Inclusion
 
 /-!
 # The bridge to the full attacker
@@ -36,6 +38,8 @@ equational builtin meet it, with or without ground equations; MinimalPSK, `minim
 model with `builtins: signing` do (`Tamalean/Test/FullAttacker/Bridge.lean`).  A model over a
 builtin meets it once the builtin's law for the swap is proved.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

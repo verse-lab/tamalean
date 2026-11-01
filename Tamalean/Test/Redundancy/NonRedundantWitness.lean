@@ -1,4 +1,7 @@
-import Tamalean.Examples.Minimal.ExampleTraces
+module
+
+public import Tamalean.Examples.Minimal.ExampleTraces
+meta import Tamalean.Examples.Minimal.ExampleTraces
 
 /-!
 # The redundancy criteria, decided on a witness
@@ -17,6 +20,8 @@ merges, and deconstruction before construction.  On MinimalPSK, whose criteria i
 non-redundant traces (`Tamalean/Test/Search/AttackExtraction.lean`).
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Redundancy.NonRedundantWitness
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Witness
@@ -24,8 +29,8 @@ open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.ExampleTraces.HappyPath
 
 /-- MinimalPSK's criteria, as the frontend declares them, and the data read off them. -/
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
-private abbrev D : CriteriaData protocolSig := criteria.checkerData
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev D : CriteriaData protocolSig := criteria.checkerData
 
 example : D.transparent = [(.pair, 2)] ∧ D.freshNames = true ∧ D.kuUnique = true ∧
     D.kdUnique = true ∧ D.kdBeforeKu = true := by decide +kernel

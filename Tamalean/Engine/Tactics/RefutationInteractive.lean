@@ -1,11 +1,22 @@
-import Tamalean.Engine.Tactics.LeafAutomation
-import Tamalean.Engine.Tactics.RegistryRecord
-import Tamalean.Engine.Tactics.WitnessTactic
-import Tamalean.Engine.Search.Driver
-import Tamalean.Engine.Search.SearchGoals
-import Tamalean.Engine.Search.Elimination
-import Tamalean.Engine.Search.SolvedForm
-import Tamalean.Engine.Proof.Checker.LemmaReuse
+module
+
+public import Tamalean.Engine.Tactics.LeafAutomation
+public import Tamalean.Engine.Tactics.RegistryRecord
+public import Tamalean.Engine.Tactics.WitnessTactic
+public import Tamalean.Engine.Search.Driver
+public import Tamalean.Engine.Search.SearchGoals
+public import Tamalean.Engine.Search.Elimination
+public import Tamalean.Engine.Search.SolvedForm
+public import Tamalean.Engine.Proof.Checker.LemmaReuse
+public import Lean.Meta.Native
+public meta import Tamalean.Engine.Tactics.LeafAutomation
+public meta import Tamalean.Engine.Tactics.RegistryRecord
+public meta import Tamalean.Engine.Tactics.WitnessTactic
+public meta import Tamalean.Engine.Search.Driver
+public meta import Tamalean.Engine.Search.SearchGoals
+public meta import Tamalean.Engine.Search.Elimination
+public meta import Tamalean.Engine.Search.SolvedForm
+public meta import Tamalean.Engine.Proof.Checker.LemmaReuse
 
 /-!
 # Interactive refutation tactics — the plan as a tactic language
@@ -66,6 +77,8 @@ for a plan, and `checkLeafPlan_sound_all` over every trace.  The search (`Refuta
 proof: every applied step is re-checked by the kernel, and every leaf closed in Lean's context is
 a theorem the kernel checks.
 -/
+
+public meta section
 
 /-- **Development mode**, off by default.  With `set_option tamalean.nativeCheck true`, the
 tactics that close a goal with a plan (`certify`, `certify_all_traces`, `certify_leaf`,
@@ -2468,9 +2481,9 @@ the tactics that seed lemmas).  A fact, action or metavariable a
 step names, and its 1-based index, are `colGt`-guarded (like core's `intro`): a following line's
 tactic is never mistaken for an argument. -/
 
-private def rawOf (s? : Option (TSyntax `term)) : Option Syntax := s?.map (·.raw)
+def rawOf (s? : Option (TSyntax `term)) : Option Syntax := s?.map (·.raw)
 
-private def fuelOf (fuel? : Option (TSyntax `num)) : Nat := (fuel?.map (·.getNat)).getD 26
+def fuelOf (fuel? : Option (TSyntax `num)) : Nat := (fuel?.map (·.getNat)).getD 26
 
 /-- `refute_enter [using S]` — reflect a `tamarinProperty` goal, or a statement over
 non-redundant traces, into its seed constraint context, leaving the goal

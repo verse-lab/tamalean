@@ -1,6 +1,11 @@
-import Tamalean.Core
-import Tamalean.Theories.Multiset
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.Multiset
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Theories.Multiset
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # Union elements end to end
@@ -58,6 +63,8 @@ attacker's construction rule at a union is binary, so a union of three public na
 from a union of two.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Test.Redundancy
 
 tamarin_theory_file "../Spthy/spthy/union_elements.spthy"
@@ -67,14 +74,14 @@ namespace UnionElements
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.Interactive
 
-private abbrev S := protocolSig
-private abbrev Term := S.GTerm
-private abbrev N : Term → Term := registry.theory.normTerm
+abbrev S := protocolSig
+abbrev Term := S.GTerm
+abbrev N : Term → Term := registry.theory.normTerm
 
 /-! ## The model's criteria -/
 
 /-- The model's criteria, as the frontend declares them. -/
-private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 example : criteria = Builtin.unionCriteria registry [registryPairingHead] Fun.mun
     registryUnionElements (some registryFreshNames) := rfl
@@ -113,14 +120,14 @@ example : ReductionEvidence.freshNames (R := criteria) = true := by decide
 
 /-! ## The elements of a normal form -/
 
-private def a : Term := .fresh 0
-private def b : Term := .fresh 1
-private def c : Term := .const "c"
-private def un (x y : Term) : Term := .func .mun [x, y]
+def a : Term := .fresh 0
+def b : Term := .fresh 1
+def c : Term := .const "c"
+def un (x y : Term) : Term := .func .mun [x, y]
 private def pr (x y : Term) : Term := .func .pair [x, y]
 
 /-- The union the rule sends, as the registry normalizes it. -/
-private def U : Term := N (un (un a b) c)
+def U : Term := N (un (un a b) c)
 
 /-- Its elements are its three flattened arguments, however the union is written… -/
 example : (unionElements Fun.mun U).Perm [a, b, c] := by decide +kernel
@@ -389,7 +396,7 @@ private theorem pairing_of_all {dt : GDetailedTrace S}
     (by simpa using List.all_eq_true.mp h st hst)
 
 /-- The trace that takes the elements out first is a trace of the model… -/
-private def dtFirst : GDetailedTrace S := Witness.traceOfD registry Traces.elementsFirst
+def dtFirst : GDetailedTrace S := Witness.traceOfD registry Traces.elementsFirst
 
 example : dtFirst.map (·.lawfulRule.rule.name) =
     ["fr", "fr", "R", "irecv", "d_mun", "coerce", "d_mun", "coerce", "pub", "coerce"] := by
@@ -420,7 +427,7 @@ theorem no_two_element_union : Lemmas.no_two_element_union := by
   witness Traces.elementsFirst
 
 /-- A known union of the three sent elements needs a known union of two of them. -/
-private def twoFormula : TraceFormula S :=
+def twoFormula : TraceFormula S :=
   tamarinFormula All a b #k #i.
     Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==>
       (Ex #j. KU(mun(a, b)) @ #j) | (Ex #j. KU(mun(a, "c")) @ #j) |
@@ -479,7 +486,7 @@ ones, by one trace: the attacker builds `'y' ++ 'z'` and then `'x' ++ 'y' ++ 'z'
 -/
 
 /-- The formula of `part_before_union_instance`. -/
-private def instanceFormula : TraceFormula S :=
+def instanceFormula : TraceFormula S :=
   .allT ⟨0⟩ (.imp
     (.action (.KU (.func .mun [.func .mun [.const "x", .const "y"],
       .const "z"])) ⟨0⟩)
@@ -491,7 +498,7 @@ example : Lemmas.part_before_union_instance =
     ModuloTheory.Holds registry.withDestructorConstructions instanceFormula := rfl
 
 /-- The formula of `part_before_union`. -/
-private def partFormula : TraceFormula S :=
+def partFormula : TraceFormula S :=
   tamarinFormula All x y #i. KU(mun(x, y)) @ #i ==> Ex #j. KU(x) @ #j & #j < #i
 
 example : Lemmas.part_before_union =
@@ -501,7 +508,7 @@ example : Lemmas.part_before_union =
 theorem part_before_union_instance : ¬ Lemmas.part_before_union_instance := by
   witness Traces.built
 
-private def dtBuilt : GDetailedTrace S := Witness.traceOfD registry Traces.built
+def dtBuilt : GDetailedTrace S := Witness.traceOfD registry Traces.built
 
 /-- The trace is non-redundant: a union built from its parts has its elements before it. -/
 theorem built_nonRedundant : criteria.NonRedundant dtBuilt :=
@@ -556,7 +563,7 @@ example :
 
 /-! ## The elimination on a concrete trace -/
 
-private def dt : GDetailedTrace S := Witness.traceOfD registry Traces.coerced
+def dt : GDetailedTrace S := Witness.traceOfD registry Traces.coerced
 
 example : dt.map (·.lawfulRule.rule.name) = ["fr", "fr", "R", "irecv", "coerce"] := by
   decide +kernel

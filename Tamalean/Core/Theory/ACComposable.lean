@@ -1,5 +1,7 @@
-import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Core.Theory.SpineSubterm
+module
+
+public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Core.Theory.SpineSubterm
 
 /-!
 # The AC engine is composable
@@ -8,6 +10,8 @@ import Tamalean.Core.Theory.SpineSubterm
 specification `A`: so every builtin the AC engine provides (the empty theory, multiset)
 combines with a model's destructor equations.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.AC
 

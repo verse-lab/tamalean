@@ -1,4 +1,6 @@
-import Tamalean.Engine.Search.Layout
+module
+
+public import Tamalean.Engine.Search.Layout
 
 /-!
 # The solved check: when an open leaf describes a trace
@@ -151,6 +153,8 @@ trace.  A leaf that passes the check has no open goal (`openGoals_eq_nil`, in
 any leaf, solved or not: a step tactic's leaf, or a leaf the search ran out of fuel at, can give
 a trace the witness check accepts.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

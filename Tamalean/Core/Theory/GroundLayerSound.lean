@@ -1,7 +1,9 @@
-import Tamalean.Engine.Theory.GroundLayer
-import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Core.Theory.DestructorAlienHead
-import Tamalean.Core.Theory.FreshSubtermSound
+module
+
+public import Tamalean.Engine.Theory.GroundLayer
+public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Core.Theory.DestructorAlienHead
+public import Tamalean.Core.Theory.FreshSubtermSound
 
 /-!
 # The ground layer: the proofs
@@ -10,6 +12,8 @@ What the ground layer needs from its base, what a ground rule returns, canonicit
 combination's results, and the certificate of a certified theory with ground equations
 (`RTheory.withGround`).  The code they are about is in `GroundLayer.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

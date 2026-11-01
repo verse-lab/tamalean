@@ -1,4 +1,6 @@
-import Tamalean.Core.Normalized.Semantics
+module
+
+public import Tamalean.Core.Normalized.Semantics
 
 /-!
 # Backward reasoning over traces
@@ -17,6 +19,8 @@ A backward-search proof alternates the two: trace the observed action to its
 emitting rule (case analysis over the registry), collect its premises, trace
 each premise to its producing rule, and so on.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

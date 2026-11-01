@@ -1,6 +1,8 @@
-import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Search.Driver
-import Tamalean.Engine.Search.SearchGoals
+module
+
+public import Tamalean.Core.Search.ReachedSound
+public import Tamalean.Core.Search.Driver
+public import Tamalean.Engine.Search.SearchGoals
 
 /-!
 # What `certify` takes from the search
@@ -39,6 +41,8 @@ Both are about what the search answers, which is only data.  The kernel's check 
 tactic's, and so are the obligations of the leaves hinted to Lean's context, which `grind` and
 `omega` close: nothing here says they do.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

@@ -1,6 +1,8 @@
-import Tamalean.Core.Search.FreshMoves
-import Tamalean.Core.Theory.FreshSubstSound
-import Tamalean.Core.Search.Invariant.Unifiers
+module
+
+public import Tamalean.Core.Search.FreshMoves
+public import Tamalean.Core.Theory.FreshSubstSound
+public import Tamalean.Core.Search.Invariant.Unifiers
 
 /-!
 # An equation the leaf does not satisfy, and the decomposition the search takes
@@ -47,6 +49,8 @@ sides the definitions leave alone (which the search's substitution of definition
 
 A context's expansion has its definitions (`ctxDefs_expand`, in `FormulaMoves.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

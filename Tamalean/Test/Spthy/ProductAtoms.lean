@@ -1,8 +1,15 @@
-import Tamalean.Core
-import Tamalean.Theories.DHGroup
-import Tamalean.Theories.Xor
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Test.Tactics.GrindLeaves
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.DHGroup
+public import Tamalean.Theories.Xor
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Test.Tactics.GrindLeaves
+meta import Tamalean.Core
+meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Theories.Xor
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Test.Tactics.GrindLeaves
 
 /-!
 # Group terms against atoms, in models
@@ -38,6 +45,8 @@ equals only where two names are one.  Before the search read the degrees of a gr
   both of degree `0` modulo 2, and `~a ⊕ ~b ⊕ ~c` read by a hash, of degree `0` at the hashes,
   were stuck, and are closed now.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Spthy
 

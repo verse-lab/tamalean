@@ -1,7 +1,9 @@
-import Tamalean.Core.Normalized.RegistrySound
-import Mathlib.Data.Multiset.Basic
-import Mathlib.Data.Finset.Basic
-import Mathlib.Data.Set.Basic
+module
+
+public import Tamalean.Core.Normalized.RegistrySound
+public import Mathlib.Data.Multiset.Basic
+public import Mathlib.Data.Finset.Basic
+public import Mathlib.Data.Set.Basic
 
 /-!
 # Trace semantics
@@ -27,6 +29,8 @@ the discipline on rule instances instead (constraint rule DG4);
 readings equivalent on the traces of every registry that passes
 `GRuleRegistry.frFromFreshB`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

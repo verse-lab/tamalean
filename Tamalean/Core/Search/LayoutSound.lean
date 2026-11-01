@@ -1,6 +1,8 @@
-import Mathlib.Logic.Relation
-import Mathlib.Data.List.Basic
-import Tamalean.Engine.Search.SolvedForm
+module
+
+public import Mathlib.Logic.Relation
+public import Mathlib.Data.List.Basic
+public import Tamalean.Engine.Search.SolvedForm
 
 /-!
 # The layout's order follows the orderings of a leaf without a cycle
@@ -23,6 +25,8 @@ the depth-first order lays out the class of every ordering's earlier slot before
   order does not follow lies on a cycle (`reach_of_layoutOrder`).
 
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

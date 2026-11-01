@@ -1,10 +1,12 @@
-import Tamalean.Engine.Theory.Clash
-import Tamalean.Engine.Theory.ClashGated
-import Tamalean.Engine.Theory.ACNormalize
-import Tamalean.Engine.Theory.NormalizationSpec
-import Tamalean.Engine.Theory.FreshSubst
-import Tamalean.Engine.Theory.Variants
-import Tamalean.Engine.Theory.Groups
+module
+
+public import Tamalean.Engine.Theory.Clash
+public import Tamalean.Engine.Theory.ClashGated
+public import Tamalean.Engine.Theory.ACNormalize
+public import Tamalean.Engine.Theory.NormalizationSpec
+public import Tamalean.Engine.Theory.FreshSubst
+public import Tamalean.Engine.Theory.Variants
+public import Tamalean.Engine.Theory.Groups
 
 /-!
 # A protocol's equational theory, as the semantics will consume it
@@ -51,6 +53,8 @@ normalized argument equations, and `clashTerm` instead.
 
 The proofs about these definitions are in `TheorySound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

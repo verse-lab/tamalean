@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Checker.LemmaReuse
+module
+
+public import Tamalean.Engine.Proof.Checker.LemmaReuse
 
 /-!
 # The seed of a lemma
@@ -37,6 +39,8 @@ violates `φ`).
 A formula of another shape (no antecedent after the prefix) gets the seed of its negation as one
 formula.  The reflection fails on such a goal, so `certify` never uses that seed.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Seed
 

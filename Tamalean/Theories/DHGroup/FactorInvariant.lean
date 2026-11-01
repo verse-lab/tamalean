@@ -1,7 +1,9 @@
-import Tamalean.Theories.DHGroup.Factors
-import Tamalean.Theories.DHGroup.MultRestricted
-import Tamalean.Core.Normalized.DestructorFreeSound
-import Tamalean.Core.NonRedundant.Known
+module
+
+public import Tamalean.Theories.DHGroup.Factors
+public import Tamalean.Theories.DHGroup.MultRestricted
+public import Tamalean.Core.Normalized.DestructorFreeSound
+public import Tamalean.Core.NonRedundant.Known
 
 /-!
 # The factor invariant: the attacker knows the factors of every exposed product
@@ -45,6 +47,8 @@ The proof follows the paper's, for a check that asks less than the paper's defin
 accessible-factor law (`FactorCarrier`, which holds of every carrier the frontend builds over
 Diffie–Hellman), and the kernel evaluates the check to `true`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Theories.DHGroup
 

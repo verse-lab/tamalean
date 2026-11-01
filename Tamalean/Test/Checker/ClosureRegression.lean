@@ -1,5 +1,7 @@
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-import Tamalean.Engine.Search.LeafHints
+module
+
+public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Engine.Search.LeafHints
 
 /-!
 # Regression: why two closer disjuncts are gated by `freshSafe`
@@ -33,6 +35,8 @@ The gate keeps the search from making that report.
 
 Nothing here depends on a protocol: the signature has just `sign/2` and `extract/1`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Checker.ClosureRegression
 

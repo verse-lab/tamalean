@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Checker.RedundancyCommutative
-import Tamalean.Core.Proof.Checker.RedundancyBuiltin
+module
+
+public import Tamalean.Engine.Proof.Checker.RedundancyCommutative
+public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
 
 /-!
 # Deconstruction at a commutative symbol: the proofs
@@ -13,6 +15,8 @@ the criterion and keeps the labels without `KU` actions and the built-in criteri
 top of the built-in ones (`Builtin.withCommutative`).  The code they are about is in
 `RedundancyCommutative.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

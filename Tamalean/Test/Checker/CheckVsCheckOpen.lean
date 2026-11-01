@@ -1,5 +1,9 @@
-import Tamalean.Examples.Minimal.Properties
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Examples.Minimal.Properties
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # `check` vs `check_open`: plans as proof data, on small plans
@@ -23,6 +27,8 @@ Every proof is kernel-checked and depends only on `propext`, `Classical.choice`,
 (see the `#print axioms` at the end) — the difference is *where the leaf reasoning happens*,
 not the trust.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Checker.CheckVsCheckOpen
 

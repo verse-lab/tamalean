@@ -1,6 +1,11 @@
-import Tamalean.Core
-import Tamalean.Examples.Xor.ExposureLaw
-import Tamalean.Examples.DH.PossibilityLaw
+module
+
+public import Tamalean.Core
+public import Tamalean.Examples.Xor.ExposureLaw
+public import Tamalean.Examples.DH.PossibilityLaw
+meta import Tamalean.Core
+meta import Tamalean.Examples.Xor.ExposureLaw
+meta import Tamalean.Examples.DH.PossibilityLaw
 
 /-!
 # The sources an invariant proves, as graph sources
@@ -26,6 +31,8 @@ import Tamalean.Examples.DH.PossibilityLaw
 * The certificates' axioms.
 -/
 
+@[expose] public section
+
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
 namespace Tamalean.Test.Sources.InvariantGraphSources
@@ -36,7 +43,7 @@ section Xor
 
 open Tamalean.Examples.Xor Tamalean.Examples.Xor.LAK06
 
-private abbrev S := protocolSig
+abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
 /-- A step of `initiatereader` at `#0`, which draws `~r0` (`?1`), and `KU(?1)` logged at `#1`,

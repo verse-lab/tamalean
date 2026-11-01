@@ -1,6 +1,11 @@
-import Tamalean.Examples.DH.Modulo
-import Tamalean.Examples.DH.Properties
-import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+module
+
+public import Tamalean.Examples.DH.Modulo
+public import Tamalean.Examples.DH.Properties
+public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+meta import Tamalean.Examples.DH.Modulo
+meta import Tamalean.Examples.DH.Properties
+meta import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 
 /-!
 # `lemma types [sources]`, over Tamarin's full Diffie–Hellman theory
@@ -58,6 +63,8 @@ modulo all the equations.  It is the conservativity of the ground layer
 (`ModuloTheory.holds_of_checker`).
 -/
 
+@[expose] public section
+
 namespace Tamalean.Examples.DH.Types
 
 open Tamalean.Core Tamalean.Core.KnowledgeInvariant
@@ -67,7 +74,7 @@ open Tamalean.Core Tamalean.Core.KnowledgeInvariant
 open Tamalean.Examples.DH.DH hiding registry rtheory
 open Tamalean.Examples.DH.DH renaming baseRegistry → registry, baseRtheory → rtheory
 
-private abbrev Term := protocolSig.GTerm
+abbrev Term := protocolSig.GTerm
 
 /-! ## The registry -/
 
@@ -80,10 +87,10 @@ theorem registry_split : ProtocolSplit registry axioms protocolRules builtinSymb
 /-! ## The carrier -/
 
 /-- The base theory: Tamarin's DH group, before the model's destructors are layered on. -/
-private abbrev dhR : RTheory protocolSig.toGTermSignature :=
+abbrev dhR : RTheory protocolSig.toGTermSignature :=
   Tamalean.Theories.DHGroup.rtheory theorySymbols
 
-private theorem dh_disjoint : destructors.DisjointFrom dhR := ⟨by decide, by decide⟩
+theorem dh_disjoint : destructors.DisjointFrom dhR := ⟨by decide, by decide⟩
 
 theorem normTerm_eq (t : Term) :
     registry.theory.normTerm t =
@@ -531,7 +538,7 @@ section Out
 variable {dt : GDetailedTrace protocolSig} (htr : registry.DetailedTraces dt) {b a x y : Term}
 
 /-- Shorthand for the induction hypothesis of the invariant. -/
-private abbrev BelowG (dt : GDetailedTrace protocolSig) (b a x y : Term) (p : Nat) : Prop :=
+abbrev BelowG (dt : GDetailedTrace protocolSig) (b a x y : Term) (p : Nat) : Prop :=
   Below registry dt (fun T => (fmt0 b a x y).IsSubterm T) (Goal dt (fmt0 b a x y) y) p
 
 include htr in

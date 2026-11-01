@@ -1,7 +1,13 @@
-import Tamalean.Core
-import Tamalean.Theories.DHGroup
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Test.Tactics.GrindLeaves
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.DHGroup
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Test.Tactics.GrindLeaves
+meta import Tamalean.Core
+meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Test.Tactics.GrindLeaves
 
 /-!
 # Equations between exponents with a product, solved modulo Diffie–Hellman
@@ -26,6 +32,8 @@ and the leaf is closed as it stands.  The leaves in Lean's context include ones 
 such as a fresh name equal to the inverse of another, which the coefficients of the
 Diffie–Hellman group's lemma set refute.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Spthy
 

@@ -1,9 +1,17 @@
-import Tamalean.Examples.DH.Modulo
-import Tamalean.Core.Normalized.StandardRegistrySound
-import Tamalean.Core.Proof.Sources.TraceFacts
-import Tamalean.Core.Proof.Sources.Deduction
-import Tamalean.Core.Theory.DestructorAlienHead
-import Tamalean.Core.Proof.Sources.TheorySources
+module
+
+public import Tamalean.Examples.DH.Modulo
+public import Tamalean.Core.Normalized.StandardRegistrySound
+public import Tamalean.Core.Proof.Sources.TraceFacts
+public import Tamalean.Core.Proof.Sources.Deduction
+public import Tamalean.Core.Theory.DestructorAlienHead
+public import Tamalean.Core.Proof.Sources.TheorySources
+meta import Tamalean.Examples.DH.Modulo
+meta import Tamalean.Core.Normalized.StandardRegistrySound
+meta import Tamalean.Core.Proof.Sources.TraceFacts
+meta import Tamalean.Core.Proof.Sources.Deduction
+meta import Tamalean.Core.Theory.DestructorAlienHead
+meta import Tamalean.Core.Proof.Sources.TheorySources
 
 /-!
 # Where a signed-DH term comes from, over Tamarin's full DH theory
@@ -39,6 +47,8 @@ cancelling `inv`, `inv(t)`, or a `mult`-product with `t` among its factors — w
 Tamarin's per-builtin DH deduction rules and normal-form conditions do their work.
 -/
 
+@[expose] public section
+
 namespace Tamalean.Examples.DH.SourcesGroup
 
 open Tamalean.Core Tamalean.Core.StandardRegistry Tamalean.Examples.DH.Modulo
@@ -48,7 +58,7 @@ open Tamalean.Core Tamalean.Core.StandardRegistry Tamalean.Examples.DH.Modulo
 open Tamalean.Examples.DH.DH hiding registry rtheory
 open Tamalean.Examples.DH.DH renaming baseRegistry → registry, baseRtheory → rtheory
 
-private abbrev Term := protocolSig.GTerm
+abbrev Term := protocolSig.GTerm
 
 /-- The generated registry has the standard attacker-prefix shape required by
 the generic producer classifiers — over the builtin's symbols, whose theory-deconstruction

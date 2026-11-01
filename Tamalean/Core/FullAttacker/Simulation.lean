@@ -1,4 +1,6 @@
-import Tamalean.Core.FullAttacker.Requirements
+module
+
+public import Tamalean.Core.FullAttacker.Requirements
 
 /-!
 # Simulating the full attacker with the registry's
@@ -35,6 +37,8 @@ equation's head (`c_verify`) included, is fired at the swapped valuation, and th
 with its normalization (`NormalRenaming.func`), whether the check collapses to `true` or not, and
 so does a construction at a symbol of a builtin theory, whose normal form is rearranged.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

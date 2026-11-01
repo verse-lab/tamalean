@@ -1,5 +1,9 @@
-import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Engine.Search.SourceUnfold
+module
+
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Engine.Search.SourceUnfold
+public meta import Tamalean.Engine.Tactics.RefutationInteractive
+public meta import Tamalean.Engine.Search.SourceUnfold
 
 /-!
 # A model's source table, with its certificate
@@ -58,6 +62,8 @@ holds.
 (`DefaultSourceTableUnderCriteria`, `DefaultSourceTable`, with their certificates
 `CertifiedSourceTableOn`, `CertifiedSourceTable`, from `T.checked` by `SourceEntry.tableCoversOn`).
 -/
+
+public meta section
 
 /-- **Measurements**, off by default: with `set_option tamalean.sourceTableStats true`, the
 commands that emit a source table log, per entry, its cases, its closed leaves proved and those
@@ -229,7 +235,7 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
         pure (.lam `θ (← mkArrow (mkConst ``TermMetaId) patTy)
           (.lam `ctx ctxTy (mkConst ``Bool.true) .default) .default)
   let entryTy := mkApp (mkConst ``SourceEntry) sig
-  addAndCompile (.defnDecl {
+  withExporting <| addAndCompile (.defnDecl {
     name, levelParams := [], type := entryTy
     value := mkAppN (mkConst ``SourceEntry.mk) #[sig, goalE, planE, leavesE, guardE, seedsE]
     hints := .abbrev, safety := .safe })
@@ -353,7 +359,7 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
     -- the table, and the certificate of each of its entries
     let entryTy := mkApp (mkConst ``SourceEntry) sig
     let entries := kept.map fun k => mkConst (name ++ Name.mkSimple s!"entry{k}")
-    addAndCompile (.defnDecl {
+    withExporting <| addAndCompile (.defnDecl {
       name, levelParams := [], type := mkApp (mkConst ``List [0]) entryTy
       value := listE entryTy entries.toList, hints := .abbrev, safety := .safe })
     let P ← withLocalDeclD `e entryTy fun e => do

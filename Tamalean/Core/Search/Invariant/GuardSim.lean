@@ -1,5 +1,7 @@
-import Tamalean.Engine.Search.Reachable
-import Tamalean.Core.Proof.Constraints.ExpandSound
+module
+
+public import Tamalean.Engine.Search.Reachable
+public import Tamalean.Core.Proof.Constraints.ExpandSound
 
 /-!
 # What the check reads of a universal survives a capture-free substitution
@@ -13,6 +15,8 @@ shape (`SolvedForm.isAdjacency`).  Two formulas of one skeleton whose atoms agre
 rewriting that keeps the metavariables of a pattern give such formulas
 (`InstanceSim.lean`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

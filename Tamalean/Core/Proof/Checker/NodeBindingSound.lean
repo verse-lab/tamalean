@@ -1,6 +1,8 @@
-import Tamalean.Engine.Proof.Checker.NodeBinding
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Proof.Matching.UnifySound
+module
+
+public import Tamalean.Engine.Proof.Checker.NodeBinding
+public import Tamalean.Core.Normalized.NodeSound
+public import Tamalean.Core.Proof.Matching.UnifySound
 
 /-!
 # Unifying a new node with its goal: the proofs
@@ -33,6 +35,8 @@ its actions and the equations kept (`Unified.equations_holds`) are read through 
 
 The code they are about is in `NodeBinding.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

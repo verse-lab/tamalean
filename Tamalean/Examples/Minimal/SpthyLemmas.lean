@@ -1,4 +1,7 @@
-import Tamalean.Examples.Minimal.CertifiedProofs
+module
+
+public import Tamalean.Examples.Minimal.CertifiedProofs
+meta import Tamalean.Examples.Minimal.CertifiedProofs
 
 /-!
 # The `minimal.spthy` lemmas
@@ -23,6 +26,8 @@ also applies destructors, and modulo the model's equations: `tamarinProperty` is
 commits before the initiator confirms, so one first message replayed to two responder sessions
 yields two commits).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Examples.Minimal.SpthyLemmas
 

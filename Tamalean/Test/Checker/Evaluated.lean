@@ -1,4 +1,7 @@
-import Tamalean.Engine.Syntax.Evaluated
+module
+
+public import Tamalean.Engine.Syntax.Evaluated
+meta import Tamalean.Engine.Syntax.Evaluated
 
 /-!
 # The engine's own sort, string order, numerals and join agree with Lean's
@@ -9,6 +12,8 @@ a test states what a term prints, numerals and joined strings, in the engine's o
 `String.compare`, `Nat.repr` and `String.intercalate`.  These tests pin that they give what
 Lean's give, so that no plan and no printed term changes; and that the kernel evaluates them.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Checker.Evaluated
 

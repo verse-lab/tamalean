@@ -1,9 +1,11 @@
-import Tamalean.Engine.Normalized.Registry
-import Tamalean.Engine.Syntax.Attacker
-import Tamalean.Engine.Theory.DestructorLayer
-import Tamalean.Engine.Theory.Spine
-import Tamalean.Engine.Theory.NormalizationSpec
-import Tamalean.Engine.Theory.DestructorConservative
+module
+
+public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Syntax.Attacker
+public import Tamalean.Engine.Theory.DestructorLayer
+public import Tamalean.Engine.Theory.Spine
+public import Tamalean.Engine.Theory.NormalizationSpec
+public import Tamalean.Engine.Theory.DestructorConservative
 
 /-!
 # L2 without `ReflectsDestructorFree`
@@ -21,6 +23,8 @@ context, and only up to normalization**.
 
 The proofs about these definitions are in `DestructorFreeSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

@@ -1,6 +1,8 @@
-import Tamalean.Engine.Theory.Clash
-import Tamalean.Engine.Theory.Spine
-import Tamalean.Engine.Theory.ACNormalize
+module
+
+public import Tamalean.Engine.Theory.Clash
+public import Tamalean.Engine.Theory.Spine
+public import Tamalean.Engine.Theory.ACNormalize
 
 /-!
 # `clash`, gated by what a normalizer preserves
@@ -33,6 +35,8 @@ is argument-wise only away from its declared heads (`AC.acNorm_func_id`): that i
 
 The proofs about these definitions are in `ClashGatedSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

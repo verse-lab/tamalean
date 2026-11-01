@@ -1,5 +1,9 @@
-import Tamalean.Theories.Xor.Normalize
-import Tamalean.Core.Theory.ACNormalizeSpec
+module
+
+public import Tamalean.Theories.Xor.Normalize
+public import Tamalean.Core.Theory.ACNormalizeSpec
+
+@[expose] public section
 
 open Tamalean.Core
 

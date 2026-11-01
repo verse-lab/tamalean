@@ -1,9 +1,13 @@
-import Tamalean.Examples.Xor.Model
-import Tamalean.Examples.Xor.Properties
-import Tamalean.Examples.Xor.Carrier
-import Tamalean.Examples.Xor.ExposureLaw
-import Tamalean.Examples.Xor.Secrecy
-import Tamalean.Examples.Xor.FreshOrigin
-import Tamalean.Examples.Xor.AgreementTag
-import Tamalean.Examples.Xor.Traces
-import Tamalean.Examples.Xor.Lemmas
+module
+
+public import Tamalean.Examples.Xor.Model
+public import Tamalean.Examples.Xor.Properties
+public import Tamalean.Examples.Xor.Carrier
+public import Tamalean.Examples.Xor.ExposureLaw
+public import Tamalean.Examples.Xor.Secrecy
+public import Tamalean.Examples.Xor.FreshOrigin
+public import Tamalean.Examples.Xor.AgreementTag
+public import Tamalean.Examples.Xor.Traces
+public import Tamalean.Examples.Xor.Lemmas
+
+@[expose] public section

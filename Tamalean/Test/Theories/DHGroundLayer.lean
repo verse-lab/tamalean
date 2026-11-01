@@ -1,6 +1,11 @@
-import Tamalean.Examples.DH.Model
-import Tamalean.Examples.DH.Modulo
-import Tamalean.Core.Theory.GroundLayerSound
+module
+
+public import Tamalean.Examples.DH.Model
+public import Tamalean.Examples.DH.Modulo
+public import Tamalean.Core.Theory.GroundLayerSound
+meta import Tamalean.Examples.DH.Model
+meta import Tamalean.Examples.DH.Modulo
+meta import Tamalean.Core.Theory.GroundLayerSound
 
 /-!
 # The ground layer at the DH model: `verify(sign(m, k), pk(k)) = true`
@@ -25,6 +30,8 @@ the acceptance test of that layer, as the frontend emitted it:
 * The base carrier is **not** faithful to the full upstream theory
   (`baseRegistry_not_faithful_full`).  That is why the layer is needed.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Theories.DHGroundLayer
 

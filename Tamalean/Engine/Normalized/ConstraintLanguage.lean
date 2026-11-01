@@ -1,7 +1,9 @@
-import Tamalean.Engine.Normalized.Registry
-import Tamalean.Engine.Normalized.Node
-import Tamalean.Engine.Syntax.Formula
-import Tamalean.Engine.Syntax.Shape
+module
+
+public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.Node
+public import Tamalean.Engine.Syntax.Formula
+public import Tamalean.Engine.Syntax.Shape
 
 /-!
 # Reified refutation constraints
@@ -19,6 +21,8 @@ in `Constraint.lean`.
 
 The proofs about these definitions are in `ConstraintLanguageSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

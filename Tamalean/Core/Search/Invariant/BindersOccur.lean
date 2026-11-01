@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.Invariant.GuardedUniversals
+module
+
+public import Tamalean.Core.Search.Invariant.GuardedUniversals
 
 /-!
 # Every binder of a context the checker reaches occurs in its body
@@ -30,6 +32,8 @@ The invariant is one of the framework's, an invariant of formulas (`bindersInv`,
   where the shape tests hold (`binders_rewrites`).
 * No piece makes up a universal.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

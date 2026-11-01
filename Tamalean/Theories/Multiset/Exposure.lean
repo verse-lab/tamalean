@@ -1,6 +1,10 @@
-import Tamalean.Theories.Multiset.NormalForm
-import Tamalean.Core.Proof.Invariants.ACLayerAtoms
-import Tamalean.Core.Proof.Invariants.ExposureCoverSound
+module
+
+public import Tamalean.Theories.Multiset.NormalForm
+public import Tamalean.Core.Proof.Invariants.ACLayerAtoms
+public import Tamalean.Core.Proof.Invariants.ExposureCoverSound
+
+@[expose] public section
 
 open Tamalean.Core
 

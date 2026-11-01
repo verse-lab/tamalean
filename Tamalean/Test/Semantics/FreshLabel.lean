@@ -1,6 +1,11 @@
-import Tamalean.Examples.Minimal.MinimalPSK
-import Tamalean.Examples.Minimal.ExampleTraces
-import Tamalean.Engine.Tactics.RefutationInteractive
+module
+
+public import Tamalean.Examples.Minimal.MinimalPSK
+public import Tamalean.Examples.Minimal.ExampleTraces
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Examples.Minimal.MinimalPSK
+meta import Tamalean.Examples.Minimal.ExampleTraces
+meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
 # MinimalPSK: the built-in `Fresh` label of the `fr` rule
@@ -21,6 +26,8 @@ This file pins them down on MinimalPSK:
 * `minimal.spthy`'s own `Fresh(~n)`, logged by `I_1_send`, is a protocol action, which the
   property DSL still means by `Fresh(…)` and which trace validity does not count.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Semantics.FreshLabel
 

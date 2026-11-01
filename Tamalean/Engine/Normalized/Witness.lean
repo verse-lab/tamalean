@@ -1,4 +1,6 @@
-import Tamalean.Engine.Normalized.TraceEval
+module
+
+public import Tamalean.Engine.Normalized.TraceEval
 
 /-!
 # Witness traces, checked by evaluation
@@ -23,6 +25,8 @@ The tactic `witness w` proves a goal by checking `check registry φ w = true` in
 States are lists here, which the kernel evaluates directly: the linear facts as a list read as a
 multiset, the persistent facts as a list read as a set.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Witness
 

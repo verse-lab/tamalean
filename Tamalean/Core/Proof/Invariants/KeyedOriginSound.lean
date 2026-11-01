@@ -1,11 +1,13 @@
-import Tamalean.Engine.Proof.Invariants.KeyedOrigin
-import Tamalean.Core.Proof.Invariants.InvariantCoverSound
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Proof.Constraints.ConstraintSound
-import Tamalean.Core.Proof.Constraints.ExpandSound
-import Tamalean.Core.Proof.Constraints.Extending
-import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-import Tamalean.Core.Theory.DestructorLayerSound
+module
+
+public import Tamalean.Engine.Proof.Invariants.KeyedOrigin
+public import Tamalean.Core.Proof.Invariants.InvariantCoverSound
+public import Tamalean.Core.Normalized.Origination
+public import Tamalean.Core.Proof.Constraints.ConstraintSound
+public import Tamalean.Core.Proof.Constraints.ExpandSound
+public import Tamalean.Core.Proof.Constraints.Extending
+public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+public import Tamalean.Core.Theory.DestructorLayerSound
 
 /-!
 # Where a keyed term comes from: the proofs
@@ -15,6 +17,8 @@ theory and destructor equations qualifies, and where a keyed term comes from (`s
 which the graph source's certificate reads (`KeyedOriginGraphSound.lean`).  The code they are
 about is in `KeyedOrigin.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.KeyedOrigin
 

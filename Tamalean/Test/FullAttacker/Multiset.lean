@@ -1,6 +1,11 @@
-import Tamalean.Core
-import Tamalean.Test.Semantics.RenamingInvariance
-import Tamalean.Test.Sources.MultisetSources
+module
+
+public import Tamalean.Core
+public import Tamalean.Test.Semantics.RenamingInvariance
+public import Tamalean.Test.Sources.MultisetSources
+meta import Tamalean.Core
+meta import Tamalean.Test.Semantics.RenamingInvariance
+meta import Tamalean.Test.Sources.MultisetSources
 
 /-!
 # The bridge to the full attacker over multiset union
@@ -14,6 +19,8 @@ knowledge comes from his constructions (`DestructorConstructions.KUOrigin.of_roo
 against the full attacker; a model with a ground equation over the union meets the requirements
 too.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.FullAttacker.Multiset
 

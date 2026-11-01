@@ -1,4 +1,6 @@
-import Tamalean.Core.Theory.DestructorConservativeSound
+module
+
+public import Tamalean.Core.Theory.DestructorConservativeSound
 
 /-!
 # Destructor-freeness reduces in the kernel
@@ -6,6 +8,8 @@ import Tamalean.Core.Theory.DestructorConservativeSound
 A sanity check of `destrFree` (`Tamalean/Core/Theory/DestructorConservativeSound.lean`) on a tiny
 signature.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Theories.DestructorConservative
 

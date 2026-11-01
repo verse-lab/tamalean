@@ -1,6 +1,8 @@
-import Tamalean.Core.Search.ProgressMoves
-import Tamalean.Core.Search.Resolution
-import Tamalean.Core.NonRedundant.DeconstructionFirst
+module
+
+public import Tamalean.Core.Search.ProgressMoves
+public import Tamalean.Core.Search.Resolution
+public import Tamalean.Core.NonRedundant.DeconstructionFirst
 
 /-!
 # The eager moves the search has at a leaf that is not solved
@@ -25,6 +27,8 @@ one `KU` at two classes of slots get a merge the search takes too
 (`exists_mergeMove_of_twoLoggings`), which the check's condition on merges asks of slots without
 a step whatever the criteria.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

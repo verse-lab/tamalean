@@ -1,4 +1,6 @@
-import Tamalean.Engine.Syntax.Pattern
+module
+
+public import Tamalean.Engine.Syntax.Pattern
 
 /-!
 # Trace formulas (deep embedding): the syntax
@@ -16,6 +18,8 @@ quantifiers update.  They are read over normalized traces (`eval`, `evalT`, `Hol
 in `TraceFormula.lean`, and over `E`-classes of traces (`evalE`, `HoldsE`, `SatE`) in
 `QuotientSemantics.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

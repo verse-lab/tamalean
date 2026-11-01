@@ -1,8 +1,15 @@
-import Tamalean.Test.Spthy.DHExponent
-import Tamalean.Examples.Minimal.Pattern
-import Tamalean.Engine.Tactics.LeafAutomation
-import Tamalean.Engine.Search.SolvedCheck
-import Tamalean.Test.Reuse.Lemmas
+module
+
+public import Tamalean.Test.Spthy.DHExponent
+public import Tamalean.Examples.Minimal.Pattern
+public import Tamalean.Engine.Tactics.LeafAutomation
+public import Tamalean.Engine.Search.SolvedCheck
+public import Tamalean.Test.Reuse.Lemmas
+meta import Tamalean.Test.Spthy.DHExponent
+meta import Tamalean.Examples.Minimal.Pattern
+meta import Tamalean.Engine.Tactics.LeafAutomation
+meta import Tamalean.Engine.Search.SolvedCheck
+meta import Tamalean.Test.Reuse.Lemmas
 
 /-!
 # The variants of a term whose normal form a constraint asks for
@@ -27,6 +34,8 @@ Checker-level and search-level examples for
 Each of the three leaves is also closed by the search's plan, which the kernel checks
 (`certify_leaf`).  `Tamalean/Test/Spthy/DHExponent.lean` has the lemma of the last section.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Checker.DefVariants
 

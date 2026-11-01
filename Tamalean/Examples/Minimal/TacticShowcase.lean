@@ -1,5 +1,9 @@
-import Tamalean.Engine.Tactics.RefutationVisualize
-import Tamalean.Examples.Minimal.Properties
+module
+
+public import Tamalean.Engine.Tactics.RefutationVisualize
+public import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Engine.Tactics.RefutationVisualize
+meta import Tamalean.Examples.Minimal.Properties
 
 /-!
 # The tactic language, on MinimalPSK's headline properties
@@ -45,6 +49,8 @@ Every automatic piece degrades gracefully: if `certify`/`certify_leaf` fails, it
 names the exact attacker fact no source engages for, and the named surface continues by
 hand from that very context.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Examples.Minimal.TacticShowcase
 

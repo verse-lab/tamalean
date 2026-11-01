@@ -1,6 +1,8 @@
-import Tamalean.Engine.Proof.Sources.ConsumeBridge
-import Tamalean.Core.Proof.Matching.CertCheckSound
-import Tamalean.Core.Normalized.LinearitySound
+module
+
+public import Tamalean.Engine.Proof.Sources.ConsumeBridge
+public import Tamalean.Core.Proof.Matching.CertCheckSound
+public import Tamalean.Core.Normalized.LinearitySound
 
 /-!
 # The consumption bridge: the proofs
@@ -8,6 +10,8 @@ import Tamalean.Core.Normalized.LinearitySound
 The evaluation lemmas the bridge from a consuming action to its premise rests on.  The code they are
 about is in `ConsumeBridge.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

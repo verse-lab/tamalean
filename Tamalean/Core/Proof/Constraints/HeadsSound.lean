@@ -1,6 +1,8 @@
-import Tamalean.Engine.Proof.Constraints.Heads
-import Tamalean.Core.Proof.Constraints.SortedClashSound
-import Tamalean.Core.Theory.GroundLayerSound
+module
+
+public import Tamalean.Engine.Proof.Constraints.Heads
+public import Tamalean.Core.Proof.Constraints.SortedClashSound
+public import Tamalean.Core.Theory.GroundLayerSound
 
 /-!
 # The heads a normal form may have: the law and the proofs
@@ -25,6 +27,8 @@ Booleans that read it.
   whose Boolean is `false` has no instance whose normal form has the head at an open position,
   or at the root.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

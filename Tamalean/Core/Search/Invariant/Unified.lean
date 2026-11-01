@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.Invariant.Unifiers
+module
+
+public import Tamalean.Core.Search.Invariant.Unifiers
 
 /-!
 # Every edge joins one fact, and every action is observed, under every solution of the equations
@@ -41,6 +43,8 @@ The invariant is one of the framework's (`unifiedInv`, in the categories of node
   (`LocalInv.RewritesWhere`);
 * a case of the source table is a renamed leaf, which keeps both.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

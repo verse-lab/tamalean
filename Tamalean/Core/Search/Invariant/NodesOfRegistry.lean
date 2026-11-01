@@ -1,4 +1,6 @@
-import Tamalean.Core.Search.Invariant.NoNormalForm
+module
+
+public import Tamalean.Core.Search.Invariant.NoNormalForm
 
 /-!
 # Every node of a context the checker reaches is of a rule of the registry
@@ -16,6 +18,8 @@ The invariant is one of the framework's (`nodesOfRegistryInv`, in the category o
 pieces that add a node record its rule (`Piece.Fits`), and the two rewrites keep a node's rule
 (`LocalInv.Rewrites.of_shape`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

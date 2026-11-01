@@ -1,4 +1,6 @@
-import Tamalean.Engine.Syntax.Signature
+module
+
+public import Tamalean.Engine.Syntax.Signature
 
 /-!
 # Patterns: terms, facts, and actions with meta variables
@@ -24,6 +26,8 @@ Definitions recursing through `GTermPattern`'s nested `List` use the
 mutual-with-list-helper shape so that they compile structurally and reduce by
 `rfl`/`decide` (well-founded definitions would not).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

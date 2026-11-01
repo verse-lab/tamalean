@@ -1,5 +1,7 @@
-import Tamalean.Core.Search.AttackerMoves
-import Tamalean.Core.Search.Invariant.BindersOccur
+module
+
+public import Tamalean.Core.Search.AttackerMoves
+public import Tamalean.Core.Search.Invariant.BindersOccur
 
 /-!
 # The opening of an existential whose opening may not progress
@@ -24,6 +26,8 @@ which the checker opens by a substitution it asks to be capture-free.  Two facts
 So a formula the leaf has not opened, whose opening may not progress, has its opening among the
 search's moves (`acceptedMoves_ne_nil_of_unopened_msg`).
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Search
 

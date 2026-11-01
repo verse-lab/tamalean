@@ -1,5 +1,9 @@
-import Tamalean.Core
-import Tamalean.Theories.Xor
+module
+
+public import Tamalean.Core
+public import Tamalean.Theories.Xor
+meta import Tamalean.Core
+meta import Tamalean.Theories.Xor
 
 /-!
 # The xor deconstruction gap: Tamarin's attack on `secret_s`
@@ -46,6 +50,8 @@ as Tamarin does.
 The `tamarin_theory` block is Tamarin's model verbatim, except that `pair`, `fst`, `snd`
 are spelled out (Tamalean has no built-in pairing) and `XOR` is written `⊕`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Attacker
 

@@ -1,6 +1,8 @@
-import Tamalean.Engine.Proof.Uniqueness.LinearCollision
-import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
-import Tamalean.Core.Proof.Uniqueness.LineageCheckSound
+module
+
+public import Tamalean.Engine.Proof.Uniqueness.LinearCollision
+public import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
+public import Tamalean.Core.Proof.Uniqueness.LineageCheckSound
 
 /-!
 # Linear-fact collision: the proofs
@@ -8,6 +10,8 @@ import Tamalean.Core.Proof.Uniqueness.LineageCheckSound
 Chain uniqueness, and the collision of two actions that consume the top of a chain at any depth.
 The code they are about is in `LinearCollision.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

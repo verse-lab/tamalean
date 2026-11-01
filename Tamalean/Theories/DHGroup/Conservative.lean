@@ -1,5 +1,9 @@
-import Tamalean.Theories.DHGroup.Theory
-import Tamalean.Theories.DHMonoid.Theory
+module
+
+public import Tamalean.Theories.DHGroup.Theory
+public import Tamalean.Theories.DHMonoid.Theory
+
+@[expose] public section
 
 open Tamalean.Core
 

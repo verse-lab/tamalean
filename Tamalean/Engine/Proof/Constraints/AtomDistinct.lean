@@ -1,4 +1,6 @@
-import Tamalean.Engine.Proof.Constraints.SortedClash
+module
+
+public import Tamalean.Engine.Proof.Constraints.SortedClash
 
 /-!
 # Closing a branch on an equation that distinct fresh names cannot satisfy
@@ -25,6 +27,8 @@ mention: it tells two different names apart, fresh or public, since every carrie
 
 The proofs about these definitions are in `AtomDistinctSound.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 

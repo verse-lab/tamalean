@@ -1,5 +1,7 @@
-import Tamalean.Core.Proof.Constraints.ClashCloserSound
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+module
+
+public import Tamalean.Core.Proof.Constraints.ClashCloserSound
+public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 
 /-!
 # The theory-aware clash closer, on a one-symbol signature
@@ -8,6 +10,8 @@ The evidence for `Tamalean/Core/Proof/Constraints/ClashCloserSound.lean`: on one
 clash closer follows the registry's theory rather than the syntax, alone and through `checkCloserT`
 and `checkPlan`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Checker.ClashCloser
 
@@ -38,13 +42,13 @@ def sig : GProtocolSignature where
   factName := fun f => f.elim
   actionName := fun a => a.elim
 
-private def g : sig.GTerm := .const "g"
+def g : sig.GTerm := .const "g"
 
-private def a : sig.GTerm := .fresh 0
+def a : sig.GTerm := .fresh 0
 
-private def b : sig.GTerm := .fresh 1
+def b : sig.GTerm := .fresh 1
 
-private def un (s t : sig.GTerm) : sig.GTerm := .func .mun [s, t]
+def un (s t : sig.GTerm) : sig.GTerm := .func .mun [s, t]
 
 /-- The same rule set under the two theories; only `theory` differs. -/
 def freeReg : GRuleRegistry sig := { rules := [] }
