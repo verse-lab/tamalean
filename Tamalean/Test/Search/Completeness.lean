@@ -259,7 +259,9 @@ has a move (`SearchReachable.move_of_unsolved`), and so that the search is never
 (`synthPlanE_never_stuck`), and that `certify`'s answer is a plan the kernel's plan checker accepts
 with no obligation, a trace the kernel's check accepts, or a failure only where the fuel ran out
 (`certifyData_never_stuck`), on a model and a seed of the scope (`Scope`), so that `certify`
-proves the lemma, reports an attack, or runs out of fuel (`certify_proves`), each proved from
+proves the lemma, reports an attack, or runs out of fuel (`certify_proves`), and, for a
+`.spthy` lemma on the data `certify` builds for a model, that it proves the lemma as the `.spthy`
+file states it (`certify_proves_lemma`), each proved from
 structures of hypotheses, one for each known gap.  This file checks
 
 * that the statements, the reachability they rest on, the conjuncts of the invariant proved over
@@ -284,7 +286,9 @@ structures of hypotheses, one for each known gap.  This file checks
   (`LemmaScope`, `certify_never_stuck`), which asks of the lemma checks the kernel decides, Tamarin's
   guardedness among them (`TraceFormula.guardedB`), and that the statement that `certify` proves
   it, reports an attack, or runs out of fuel applies to it, with the data and the table
-  certificate `certify` runs with (`certify_proves`);
+  certificate `certify` runs with (`certify_proves`), and so does the statement about the lemma
+  as the `.spthy` file states it, against the full attacker, with every hypothesis decided by the
+  kernel or one of the model's declarations (`certify_proves_lemma`);
 * that a closed lemma whose time point has no guard has a seed with a negated action at a slot
   that nothing guards, which the seed does not cover and the lemma's scope excludes, as Tamarin
   does; that a seed with a negated action at a slot that only a disjunction guards covers it, while
@@ -411,6 +415,12 @@ info: 'Tamalean.Core.Refutation.Search.certify_proves' depends on axioms: [prope
 -/
 #guard_msgs in
 #print axioms certify_proves
+
+/--
+info: 'Tamalean.Core.Refutation.Search.certify_proves_lemma' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms certify_proves_lemma
 
 /--
 info: 'Tamalean.Core.Refutation.Search.certifyData_plan_refutes' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -1341,19 +1351,33 @@ section MinimalPSK
 
 open Tamalean.Examples.Minimal.MinimalPSK
 
-/-- The data `certify` runs with on MinimalPSK: its criteria's, the four built-in ones, with the
-model's table, computed with them, as graph sources. -/
-abbrev D := ((HasRedundancyCriteria.criteria (registry := registry)).checkerData.withTable
-  []).withGraphSources
-  (Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
+/-- The data `certify` runs with on MinimalPSK (`builtinData`): its criteria's, the four built-in
+ones, with the model's table, computed with them, as graph sources. -/
+abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts
+  (some registryFreshNames) (some registryDeconstructionFirst) registry_sourceTable
+
+/-- They are the data of the model's criteria, as the frontend registers them
+(`HasRedundancyCriteria`), with the table as graph sources. -/
+example : D = ((HasRedundancyCriteria.criteria (registry := registry)).checkerData.withTable
+    []).withGraphSources
+    (Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable) :=
+  rfl
+
+/-- MinimalPSK's evidence, the Booleans the kernel decided for the checks, is the checks' own
+record, which the statements read (`RegistryEvidence.eq_ofChecks`). -/
+private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
+  RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 /-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants or
 groups, argument-wise at every constructor, rules without destructors whose side conditions are on
 variables, Tamarin's intruder (the attacker's rules, `pub` and `gen_fresh`, the construction rule
 of every constructor, each rule concluding a `KU` logging it and each logging a `KU` concluding
 it, `fr` the only rule concluding `Fr`), its table as its graph sources, every entry of it in the
-scope, checked with the model's evidence, which the kernel decides (`TableScope.of_scopeB`),
-symbol tables with every fact and action symbol, and no public name with a prime. -/
+scope, checked with the criteria's own data and the model's evidence, which is the checks' own
+record, and with no leaf closed in Lean's context, which the kernel decides
+(`TableScope.of_scopeB`), symbol tables with every fact and action symbol, and no public name with
+a prime. -/
 theorem modelScope : ModelScope registry D where
   theory := by decide +kernel
   rules := by decide +kernel
@@ -1367,8 +1391,9 @@ theorem modelScope : ModelScope registry D where
   sides := by decide +kernel
   argwise := fun f => by cases f <;> decide +kernel
   graphTable := ⟨registry_sourceTable,
-    TableScope.of_scopeB rfl rfl (fun e he => (registry_sourceTable.checked e he).checks) rfl
-      (by decide +kernel),
+    TableScope.of_scopeB evidence_eq rfl rfl
+      (fun e he => (registry_sourceTable.checked e he).checks) (by decide +kernel)
+      (by decide +kernel) (by decide +kernel),
     ⟨rfl, rfl, by decide +kernel⟩⟩
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
@@ -1410,12 +1435,6 @@ private theorem nonceSecrecyScope : LemmaScope registry D nonceSecrecy [] [regis
   negationDecided := by decide +kernel
   guarded := by decide +kernel
 
-/-- MinimalPSK's evidence, the Booleans the kernel decided for the checks, is the checks' own
-record, which the statements read (`RegistryEvidence.eq_ofChecks`). -/
-private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
-  RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
-
 /-- **`certify` proves MinimalPSK's nonce secrecy, reports an attack on it, or runs out of
 fuel**, whatever the fuel (`certify_proves`): the data `certify` runs with are the criteria's own
 with the model's table as graph sources, which the table's certificate certifies
@@ -1426,6 +1445,17 @@ example (fuel : Nat) := certify_proves nonceSecrecyScope (by simp) HasRedundancy
   (G := Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
   (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
     registry_sourceTable.checked) rfl fuel "" true "attack" []
+
+/-- **`certify` proves MinimalPSK's nonce secrecy as the `.spthy` file states it, against the full
+attacker, reports an attack on it, or runs out of fuel**, whatever the fuel
+(`certify_proves_lemma`), with no hypothesis left but the kernel's decisions and the model's
+declarations: the lemma's scope above, its bridges to the registry's attacker
+(`TraceFormula.stuckInvariantB`), decided by the kernel, and the model's facts about its rules
+(`registry_splitFacts`, `registry_mergeFacts`) and its requirements for the bridge to the full
+attacker (`FullAttackerRequirements`), which the frontend declares.  No table certificate is
+taken: the scope's table condition gives it. -/
+example (fuel : Nat) := certify_proves_lemma registry_splitFacts registry_mergeFacts
+  nonceSecrecyScope (by decide +kernel) (by simp) fuel "" true "attack" []
 
 end MinimalPSK
 
@@ -1990,7 +2020,7 @@ theorem knownLateModelScope : ModelScope registry knownD where
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
   argwise := fun f => by cases f <;> decide +kernel
-  graphTable := ⟨[], ⟨nofun, nofun, nofun, nofun⟩, GraphTable.nil rfl rfl⟩
+  graphTable := ⟨[], TableScope.nil, GraphTable.nil rfl rfl⟩
   tables := ⟨nofun, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
@@ -2114,7 +2144,7 @@ run_meta do
       ``CriteriaScope.withSources, ``ModelScope.tableScope, ``ModelScope.graphTableOf,
       ``AttackerMoves.accept_of_progress_of_eq, ``Tamalean.Core.GTermPattern.subst_congr,
       ``Reached.invariant, ``checkLeafPlan_reached, ``SearchReachable.reached,
-      ``modelScope] do
+      ``modelScope, ``TableScope.checkedOn] do
     for ax in ← collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
