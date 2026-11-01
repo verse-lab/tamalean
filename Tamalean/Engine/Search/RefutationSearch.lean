@@ -1,3 +1,4 @@
+import Tamalean.Engine.Syntax.Evaluated
 import Tamalean.Engine.Proof.Checker.RefutationChecker
 import Tamalean.Engine.Proof.Checker.RedundancyChecker
 import Tamalean.Engine.Proof.Uniqueness.LinearCollision
@@ -1956,7 +1957,7 @@ def publicVars (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (ctx : C
     | .termCondition (.isConst p) => match resolveN defs n p with
         | .metaVar m => some m.val
         | _ => none
-    | _ => none).eraseDups.mergeSort
+    | _ => none).eraseDups |> sortLE
 
 /-- **The start of a chain**: the term of the `KD` conclusion `k` of the step of the class of
 `#s` (`classNode?`). -/
@@ -2689,8 +2690,7 @@ def isDefinition (sorted : TermMetaId → Bool) : Sig.GTermPattern × Sig.GTermP
 has `-1`, with `t` read off the normalizer (`normPat`). -/
 def groupSolutions (T : GTheory Sig) (sorted : TermMetaId → Bool)
     (G : SymbolGroup Sig.toGTermSignature) (l r : Sig.GTermPattern) : List (Reduction Sig) :=
-  let xs := ((l.metas ++ r.metas).eraseDups.filter (!sorted ·)).mergeSort
-    (fun a b => b.val ≤ a.val)
+  let xs := sortBy (fun a b => b.val ≤ a.val) ((l.metas ++ r.metas).eraseDups.filter (!sorted ·))
   xs.filterMap fun x =>
     let t := normPat T (G.divP (.func G.op [.metaVar x, r]) l)
     if !t.metas.contains x then some (.solveFor l r x t) else

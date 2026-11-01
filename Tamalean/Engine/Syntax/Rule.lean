@@ -244,9 +244,9 @@ theorem actionsProtocolOnly_of_valid {step : GProtocolRule Sig}
   exact h.2.2
 
 def toString (rule : GProtocolRule Sig) : String :=
-  let prems := String.intercalate ", " (rule.premises.map GFactPattern.toString)
-  let acts := String.intercalate ", " (rule.actions.map GActionPattern.toString)
-  let concls := String.intercalate ", " (rule.conclusions.map GFactPattern.toString)
+  let prems := joinSep ", " (rule.premises.map GFactPattern.toString)
+  let acts := joinSep ", " (rule.actions.map GActionPattern.toString)
+  let concls := joinSep ", " (rule.conclusions.map GFactPattern.toString)
   s!"{rule.name}: [{prems}] --[{acts}]-> [{concls}]"
 
 instance : ToString (GProtocolRule Sig) := ⟨toString⟩

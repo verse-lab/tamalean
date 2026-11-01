@@ -124,7 +124,7 @@ def toString : GFact Sig → String
   | .KD t => s!"KD({t})"
   | .KU t => s!"KU({t})"
   | .ProtoFact s args =>
-    s!"{Sig.factName s}({String.intercalate ", " (args.map GTerm.toString)})"
+    s!"{Sig.factName s}({joinSep ", " (args.map GTerm.toString)})"
 
 instance : ToString (GFact Sig) := ⟨toString⟩
 
@@ -164,7 +164,7 @@ def toString : GAction Sig → String
   | .K t => s!"K({t})"
   | .KU t => s!"KU({t})"
   | .ProtoAction a args =>
-    s!"{Sig.actionName a}({String.intercalate ", " (args.map GTerm.toString)})"
+    s!"{Sig.actionName a}({joinSep ", " (args.map GTerm.toString)})"
 
 instance : ToString (GAction Sig) := ⟨toString⟩
 

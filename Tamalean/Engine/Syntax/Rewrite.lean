@@ -97,7 +97,7 @@ def valid (rule : GRewriteRule TSig) : Bool :=
     && (rule.args.any (rule.rhs.occursIn ·) || publicGround rule.rhs)
 
 def toString (rule : GRewriteRule TSig) : String :=
-  s!"{TSig.funName rule.head}({String.intercalate ", " (rule.args.map GTermPattern.toString)}) → {rule.rhs}"
+  s!"{TSig.funName rule.head}({joinSep ", " (rule.args.map GTermPattern.toString)}) → {rule.rhs}"
 
 instance : ToString (GRewriteRule TSig) := ⟨toString⟩
 

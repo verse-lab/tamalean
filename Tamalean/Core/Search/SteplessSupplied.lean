@@ -423,7 +423,7 @@ theorem SolvedLaid.prefix_fr (h : SolvedLaid registry X cert) {r : Nat} (hr : r 
   -- the name is one the construction generates in front
   have hn : n ∈ ownNamesOf registry (layoutData registry X cert) := by
     unfold ownNamesOf
-    rw [List.mem_mergeSort, List.mem_eraseDups]
+    rw [mem_sortLE, List.mem_eraseDups]
     refine List.mem_filterMap.mpr ⟨r, List.mem_filter.mpr ⟨hr, by simp [layoutData, hnone]⟩, ?_⟩
     have : classStepOf registry (layoutData registry X cert) r = kuStep registry (.fresh n) := hk
     simp [this, kuStep]

@@ -1,3 +1,4 @@
+import Tamalean.Engine.Syntax.Evaluated
 import Tamalean.Engine.Search.RefutationSearch
 import Tamalean.Engine.Search.WitnessDiagnosis
 import Tamalean.Engine.Normalized.ConstraintEval
@@ -160,10 +161,10 @@ def redundancy? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (w : List 
     Option String :=
   let vs := views registry w
   let name := fun (i : Nat) => match vs[i]? with
-    | some v => s!"step {i} ({v.rule.name})"
-    | none => s!"step {i}"
+    | some v => s!"step {natNumeral i} ({v.rule.name})"
+    | none => s!"step {natNumeral i}"
   let concl := fun (i : Nat) => match vs[i]? with
-    | some v => String.intercalate ", " (v.conclusions.map toString)
+    | some v => joinSep ", " (v.conclusions.map toString)
     | none => ""
   match vs.findIdx? (!noTransparentCoerceB D.transparent ·) with
   | some i => some s!"{name i} coerces a transparent application: {concl i}"
@@ -345,7 +346,7 @@ def _root_.Tamalean.Core.Refutation.Checker.Constraint.freeSlots : Constraint Si
 `cls` (`slotClasses`), in order: one for every slot a constraint of the context names
 (`Constraint.freeSlots`). -/
 def classReps (ctx : Ctx Sig) (cls : List (Nat × Nat)) : List Nat :=
-  ((ctx.flatMap Constraint.freeSlots).map fun t => classRep cls t.val).eraseDups.mergeSort
+  sortLE ((ctx.flatMap Constraint.freeSlots).map fun t => classRep cls t.val).eraseDups
 
 /-- The orderings of a context, between classes, each once. -/
 def classEdges (ctx : Ctx Sig) : List (Nat × Nat) :=
@@ -357,7 +358,7 @@ def visit (edges : List (Nat × Nat)) : Nat → Nat → List Nat → List Nat
   | fuel + 1, r, order =>
       if order.contains r then order
       else
-        let before := ((edges.filter (·.2 == r)).map (·.1)).mergeSort
+        let before := sortLE ((edges.filter (·.2 == r)).map (·.1))
         let order := before.foldl (fun order p => visit edges fuel p order) order
         if order.contains r then order else order ++ [r]
 

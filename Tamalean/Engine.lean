@@ -80,6 +80,7 @@ import Tamalean.Engine.Search.SourceUnfold
 import Tamalean.Engine.Search.WitnessDiagnosis
 import Tamalean.Engine.Syntax.Attacker
 import Tamalean.Engine.Syntax.Deconstruction
+import Tamalean.Engine.Syntax.Evaluated
 import Tamalean.Engine.Syntax.Formula
 import Tamalean.Engine.Syntax.Names
 import Tamalean.Engine.Syntax.Pattern

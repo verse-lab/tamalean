@@ -1,3 +1,4 @@
+import Tamalean.Engine.Syntax.Evaluated
 import Tamalean.Engine.Search.Driver
 import Tamalean.Engine.Search.LeafHints
 import Tamalean.Engine.Search.RefutationGraph
@@ -605,7 +606,7 @@ accept there. -/
 def pendingCollisions (registry : GRuleRegistry Sig) (pr : Printer Sig) (ctx : Ctx Sig) :
     List String :=
   (pendingFresh registry ctx).map fun (r, members) =>
-    let slots := ((members.map (·.2.val)).eraseDups).mergeSort
+    let slots := sortLE (members.map (·.2.val)).eraseDups
     s!"Fr({pr.pat r}) at {String.intercalate ", " (slots.map (s!"#{·}"))}"
 
 /-- The status of a goal, in a word or two. -/
