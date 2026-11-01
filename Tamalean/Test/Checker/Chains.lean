@@ -458,7 +458,7 @@ example : Search.ModelScope withLeak {} where
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
   argwise := fun f => by cases f <;> decide +kernel
-  graphTable := ⟨[], Search.TableScope.nil, Search.GraphTable.nil rfl rfl⟩
+  graphTable := ⟨[], Search.TableScope.nil, Search.GraphTable.nil rfl⟩
   tables := ⟨fun s => by cases s; decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
