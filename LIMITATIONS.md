@@ -2504,7 +2504,22 @@ theorem takes, as `certify` runs, `certify_proves` states that `certify`
 proves the lemma over the traces `R` keeps, reports an attack the kernel's
 check accepts, or runs out of fuel, with nothing proved in Lean's context
 (`certifyData_plan_refutes` for the seed); MinimalPSK's nonce secrecy is an
-instance (`Tamalean/Test/Search/Completeness.lean`). No gap is left for the
+instance (`Tamalean/Test/Search/Completeness.lean`). On the data `certify`
+builds for a model, the built-in criteria's own data with the model's source
+table as graph sources (`builtinData`), these premises are the scope's: the
+scope's table condition asks that each entry be checked with the criteria's own
+data and have no leaf closed in Lean's context, which is the entry's certificate
+(`TableScope.checkedOn`). So `certify_proves_lemma` states that `certify` proves
+a lemma of the scope as the `.spthy` file states it, over every trace against
+the full attacker (`ModuloTheory.Holds` over
+`GRuleRegistry.withDestructorConstructions`), reports an attack, or runs out of
+fuel, assuming only conditions the kernel decides on the model and the lemma
+(the scope, and `TraceFormula.stuckInvariantB` for the bridges) and the model's
+declarations: its facts about its rules (`SplitFacts`, `MergeFacts`), the
+requirements of fresh names and of deconstruction before construction, and those
+of the bridge to the full attacker (`FullAttackerRequirements`), which the
+frontend declares for every model it reads that meets them. MinimalPSK's nonce
+secrecy is an instance. No gap is left for the
 scope: the statements take no hypothesis on the moves, the construction or the trace read
 off a leaf (below). A gap found later would be a hypothesis of the statements, a
 field marked `TODO (completeness gap)` with the smallest model where it fails
@@ -2559,11 +2574,12 @@ a `KU` or a `K` together with another action (`GRuleRegistry.attackerActionsAlon
 Tamarin's reserved names: no protocol rule logs `K` or `KU`, and each of the
 attacker's rules logs one action), and a source
 table of checked plans: each entry has no seeds, and its
-leaves are the plan checker's on its plan from its goal, with no sources and
-criteria data without a table, under evidence that every rule concluding a `KU`
-logs it (the first part of the certificate `source_table` emits, with the
-model's evidence), its goal is as a seed is (no constraint but formulas, no
-destructor, its universals decided, no public name with a prime, every application
+leaves are the plan checker's on its plan from its goal, with the criteria's own
+data, without a table or sources, under the checks as the registry's evidence,
+where every rule concluding a `KU` logs it (the first part of the certificate
+`source_table` emits, with the model's evidence, which is the checks' own
+record), no leaf of it is closed in Lean's context, its goal is as a seed is
+(no constraint but formulas, no destructor, its universals decided, no public name with a prime, every application
 at its arity; every binder of its formulas occurs in its body), its plan's data
 apply no destructor, have no name with a prime and have every application at its
 arity, and each of
