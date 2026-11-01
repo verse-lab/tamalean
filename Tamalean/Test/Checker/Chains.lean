@@ -310,7 +310,8 @@ What is checked here, by the kernel:
 
 * **the registry fact** (`GRuleRegistry.kdFromOutputsB`) that only `irecv` and the
   deconstruction rules conclude `KD`, which the case of a `KD` premise needs: on registries of the
-  corpus, and that it fails on a registry with one more rule that concludes `KD`; the registry's
+  corpus, and that it fails on a registry with one more rule that concludes `KD`, which the
+  completeness statements' scope admits all the same (`Search.ModelScope`); the registry's
   evidence that the frontend registers records it, whatever the model's criteria, union elements
   included;
 * **`solvePremise` on a `KD` premise**: the one case, pinned, and through the expansion; without
@@ -435,9 +436,38 @@ private def leak : GLawfulProtocolRule S :=
   ⟨{ name := "leak", params := [⟨0⟩], premises := [.KU (mv 0)], actions := [],
       conclusions := [.KD (mv 0)] }, .attacker, by decide⟩
 
+/-- The registry with it. -/
+private abbrev withLeak : GRuleRegistry S :=
+  { rules := leak :: registry.rules, theory := registry.theory }
+
 /-- A registry with it fails: there a `KD` need not come from an output. -/
-example : ({ rules := leak :: registry.rules, theory := registry.theory } :
-    GRuleRegistry S).kdFromOutputsB = false := by decide +kernel
+example : withLeak.kdFromOutputsB = false := by decide +kernel
+
+/-- **It is in the model's part of the completeness statements' scope all the same**
+(`Search.ModelScope`), with the empty source table: the scope asks nothing of the rules that
+conclude `KD`, as every node records the conclusions of its rule instance. -/
+example : Search.ModelScope withLeak {} where
+  theory := by decide +kernel
+  rules := by decide +kernel
+  attacker := by decide +kernel
+  inFromSend := by decide +kernel
+  frFromFresh := by decide +kernel
+  nameRules := by decide +kernel
+  kuLogged := by decide +kernel
+  kuConcluded := by decide +kernel
+  frOnlyFromFr := by decide +kernel
+  sides := by decide +kernel
+  argwise := fun f => by cases f <;> decide +kernel
+  graphTable := ⟨[], Search.TableScope.nil, Search.GraphTable.nil rfl rfl⟩
+  tables := ⟨fun s => by cases s; decide +kernel, fun a => by cases a <;> decide +kernel⟩
+  names := by decide +kernel
+  actionsAlone := by decide +kernel
+
+/-- It passes the checks of the requirements of fresh names and of deconstruction before
+construction too (`FreshNames.okB`, `DeconstructionFirst.okB`), which the built-in criteria of
+the criteria's part of the scope take. -/
+example : FreshNames.okB withLeak = true := by decide +kernel
+example : DeconstructionFirst.okB withLeak = true := by decide +kernel
 
 /-! ## `solvePremise` on a `KD` premise -/
 

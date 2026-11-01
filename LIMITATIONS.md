@@ -2552,14 +2552,7 @@ search logs every `KU` premise of a node before the node, as Tamarin does
 (without `pub`, or with an attacker rule `[] --[]-> [KU('z')]` that concludes a
 `KU` it does not log, the search leaves a leaf whose trace is no trace without a
 move, `Tamalean/Test/Search/ReadOffGaps.lean`; every registry the frontend builds
-has Tamarin's intruder, `Test/Checker/RegistryEvidence.lean`), only `irecv` and
-the deconstruction rules concluding `KD` (`kdFromOutputsB`), so that the search
-solves a `KD` premise by a chain from a received output and records the `KD`
-every step concludes, which the merges and the ordering moves read (a registry
-with another rule that concludes a `KD`, such as `[KU x] --> [KD x]` in
-`Test/Checker/Chains.lean`, is outside: there `solvePremise` adds the step that
-concludes a `KD` premise with an edge and no record; every model the frontend
-reads passes, its intruder being Tamarin's), symbol
+has Tamarin's intruder, `Test/Checker/RegistryEvidence.lean`), symbol
 tables, harvested from the rules, with every
 fact and action symbol of the signature, so that a plan and a context reach
 the tactic (`TablesComplete`; the frontend's models have them, their enums
@@ -2573,7 +2566,7 @@ attacker's rules logs one action), and a source
 table of checked plans: each entry has no seeds, and its
 leaves are the plan checker's on its plan from its goal, with no sources and
 criteria data without a table, under evidence that every rule concluding a `KU`
-logs it and that only `irecv` and the deconstruction rules conclude `KD` (the first part of the certificate `source_table` emits, with the
+logs it (the first part of the certificate `source_table` emits, with the
 model's evidence), its goal is as a seed is (no constraint but formulas, no
 destructor, its universals decided, no public name with a prime, every application
 at its arity; every binder of its formulas occurs in its body), its plan's data
@@ -2588,7 +2581,15 @@ context has that sort condition as it is, from the `fr` node of the step that
 takes `Fr` of the name, so a case may leave it out (`termCondition_mem_caseAt`),
 and `source_table` keeps only the entries the kernel decides are in the scope
 (`SourceEntry.scopeB`). The model's table reaches the search as its graph
-sources (`ModelScope.graphTable`). The seed
+sources (`ModelScope.graphTable`). The model's part asks nothing of the rules
+that conclude `KD`: every node records the conclusions of its rule instance,
+which the merges and the ordering moves read, and where the registry's
+evidence does not say that only `irecv` and the deconstruction rules conclude
+`KD` (`RegistryEvidence.kdFromOutputs`), `solvePremise` on a `KD` premise has a
+case per rule that concludes it, as on any premise. So a registry with a rule
+such as `[KU x] --> [KD x]` is in the model's part, and passes the checks of the
+requirements of fresh names and of deconstruction before construction
+(`Test/Checker/Chains.lean`). The seed
 (`SeedScope`): it has no constraint but formulas (`Ctx.formulasOnlyB`, as
 `enterSeed` builds it), so it records every step as a node, applies no destructor
 (`Ctx.constructorOnlyB`), its universals are guarded by actions other than `KU`
