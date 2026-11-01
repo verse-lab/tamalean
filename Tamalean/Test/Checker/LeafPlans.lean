@@ -112,10 +112,9 @@ private meta def evalCtxD (_e : Expr) : MetaM (Option (List ConstraintD)) := ret
 
 open Lean Meta Elab Tactic in
 /-- Close the current leaf with a plan that is that one leaf, sent to Lean's context, said to be
-judged closed by `reason` and to fall back to `fallback`; report the error `certify` would give,
-in short, if it starts with `expected`. -/
-private meta def closeAsJudged (reason : Search.SearchCloser) (fallback : Option NamedCloser)
-    (expected : String) : TacticM Unit := do
+judged closed by `reason`; report the error `certify` would give, in short, if it starts with
+`expected`. -/
+private meta def closeAsJudged (reason : Search.LeafTest) (expected : String) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g

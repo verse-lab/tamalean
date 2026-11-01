@@ -22,7 +22,7 @@ not close (it sees `T.normTerm` as an uninterpreted function): the harness says 
 
 @[expose] public section
 
-namespace Tamalean.Test.Tactics.GrindLeavesFallback
+namespace Tamalean.Test.Tactics.CertifyWithoutLemmaSet
 
 open Tamalean.Core Tamalean.Examples.DH
 

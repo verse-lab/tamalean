@@ -46,8 +46,8 @@ tamarin_theory_file "../Spthy/spthy/chain_aenc.spthy"
 tamarin_theory_file "../Spthy/spthy/deep.spthy"
 tamarin_theory_file "../Spthy/spthy/dh_exponent.spthy"
 
-/-- Print an emitted table: per entry its goal, its cases and its closed leaves, and one line per
-case in the comparison form (`Search.caseView`). -/
+/-- Print an emitted table: per entry its goal, its cases and its closed leaves in Lean's context
+(none here), and one line per case in the comparison form (`Search.caseView`). -/
 private meta def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
     (table : List (SourceEntry Sig)) : IO Unit := do
   for e in table do
