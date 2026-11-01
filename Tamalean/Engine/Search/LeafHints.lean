@@ -270,8 +270,8 @@ structure LeafAcc (Sig : GProtocolSignature) where
   /-- The plan's reductions by kind (`reductionTag`), each with its number of nodes, in the order
   the conversion first meets them; for the statistics. -/
   kinds : List (String × Nat) := []
-  /-- The `substitute` steps that follow the use of a source case or of an entry of the source
-  table at once, one after another (`LeafAcc.tally`); for the statistics. -/
+  /-- The `substitute` steps that follow the use of a source case at once, one after another
+  (`LeafAcc.tally`); for the statistics. -/
   afterSource : Nat := 0
 
 /-- Record the leaf `ctx`, hinted `h` and judged closed by `c`. -/
@@ -284,15 +284,13 @@ def substituteRun : Plan Sig → Nat
   | .reduce (.substitute _ _) [p] => substituteRun p + 1
   | _ => 0
 
-/-- **The reduction takes a source case or an entry of the source table** at `ctx`, whose supply is
-`next`: a `solveAction` whose cases are a graph source's or a table entry's
-(`graphActionCases?`, `tableSolveActionCases?`), or a `solvePremise` whose cases are a graph
-source's (`graphPremiseCases?`), as the plan checker takes them. -/
+/-- **The reduction takes a source case** at `ctx`, whose supply is `next`: a `solveAction` or a
+`solvePremise` whose cases are a graph source's (`graphActionCases?`, `graphPremiseCases?`), an
+entry of the model's source table among them, as the plan checker takes them. -/
 def usesSource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) : Reduction Sig → Bool
   | .solveAction s A => (graphActionCases? registry D.graphSources next ctx s A).isSome
-      || (tableSolveActionCases? registry D.table next ctx s A).isSome
   | .solvePremise t l => (graphPremiseCases? registry D.graphSources next ctx t l).isSome
   | _ => false
 
@@ -340,7 +338,7 @@ partial def freshCensus (registry : GRuleRegistry Sig)
               (subs.map (·.1.2.2)).foldl (· + ·) 0)
 
 /-- **The statistics of a reduction of the plan**, `r` at `ctx` with the sub-plans `cases`: one
-more node of its kind, and, where it takes a source case or a table entry (`usesSource`), the
+more node of its kind, and, where it takes a source case (`usesSource`), the
 `substitute` steps at the head of its sub-plans (`substituteRun`), which apply the case's
 equations as a substitution would.  `usesSource` is computed only where there are some. -/
 def LeafAcc.tally (registry : GRuleRegistry Sig) [RegistryEvidence registry]
@@ -620,8 +618,7 @@ structure LeafPlanData where
   witnesses : List (Option LeafWitness) := []
   /-- The plan's reductions by kind, each with its number of nodes (`LeafAcc.kinds`). -/
   kinds : List (String × Nat) := []
-  /-- The `substitute` steps that follow a source case or a table entry at once
-  (`LeafAcc.afterSource`). -/
+  /-- The `substitute` steps that follow a source case at once (`LeafAcc.afterSource`). -/
   afterSource : Nat := 0
   /-- The plan nodes below the cases of a fresh name's graph source, and, of those, the nodes of
   its sub-plans that start with `freshUnique` (`freshCensus`), computed only where they are read;

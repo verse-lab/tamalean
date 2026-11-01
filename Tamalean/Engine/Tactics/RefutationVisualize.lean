@@ -407,7 +407,7 @@ private def renderGoal? (goals : Array Lean.Widget.InteractiveGoal) :
           catch _ => return none)
         | return none
       -- the search runs with the data of the criteria of the goal's `hnonredundant`, with the
-      -- registry's source table and graph sources, which is part of the key; a goal without the
+      -- registry's graph sources, which is part of the key; a goal without the
       -- hypothesis is not one the step tactics work on
       let some D ← (try pure (some (← stepData "tamarin_panel" sig registry).D)
           catch _ => pure none) | return none

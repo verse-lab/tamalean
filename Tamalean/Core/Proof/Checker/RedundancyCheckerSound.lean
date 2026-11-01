@@ -28,16 +28,10 @@ A reduction is checked from a supply, which a plan carries (`checkReductionFromR
 context by itself, from the context's ceilings (`checkReductionR`): the theorems about the second
 are those about the first at that supply (`checkReductionR_eq_some`).
 
-`solveAction` takes the cases of the source table of the data first, where an entry applies
-(`tableSolveActionCases?`): the theorems about a reduction from a supply are stated for the
-criteria's data with a table `T` (`CriteriaData.withTable`), and take that the table covers its
-goals (`TableCoversOn`), what the covering theorem gives of a table whose entries are certified.
-The criteria's own data has no table (`RedundancyCriteria.checkerData_withTable_nil`).
-
 The plan checker's reduction reads the data's graph sources first at `solveAction` and
-`solvePremise` (`checkReductionFromG`): its theorems are stated for the criteria's data with a
-table `T` and graph sources `S` (`CriteriaData.withGraphSources`), and take that each source is
-certified (`GraphSource.ExtendsOn`), which covers the cases it gives
+`solvePremise` (`checkReductionFromG`), a model's source table among them: its theorems are
+stated for the criteria's data with graph sources `S` (`CriteriaData.withGraphSources`), and take
+that each source is certified (`GraphSource.ExtendsOn`), which covers the cases it gives
 (`graphActionCases?_extends`, `graphPremiseCases?_extends`); where no source applies, the
 reduction is `checkReductionFromR`'s, which reads no graph source
 (`checkReductionFromR_withGraphSources`), and its theorems apply
@@ -1171,30 +1165,19 @@ section Plain
 variable (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   (D : CriteriaData Sig)
 
-/-- **A reduction that needs no non-redundant traces is checked as over every trace**, with data
-that has no source table (with one, `solveAction` takes the table's cases first). -/
+/-- **A reduction that needs no non-redundant traces is checked as over every trace**. -/
 theorem checkReductionFromR_eq {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
-    (hD : D.table = []) (h : r.needsNonRedundant = false) :
+    (h : r.needsNonRedundant = false) :
     checkReductionFromR registry D next ctx r =
       checkReductionFrom registry next ctx r := by
-  cases r with
-  | solveAction s A => simp only [checkReductionFromR, hD, tableSolveActionCases?]; rfl
-  | _ => first | rfl | simp [Reduction.needsNonRedundant] at h
+  cases r <;> first | rfl | simp [Reduction.needsNonRedundant] at h
 
-theorem checkReductionR_eq {ctx : Ctx Sig} {r : Reduction Sig} (hD : D.table = [])
+theorem checkReductionR_eq {ctx : Ctx Sig} {r : Reduction Sig}
     (h : r.needsNonRedundant = false) :
     checkReductionR registry D ctx r = checkReduction registry ctx r := by
-  rw [checkReductionR, checkReduction, checkReductionFromR_eq registry D hD h]
+  rw [checkReductionR, checkReduction, checkReductionFromR_eq registry D h]
 
-/-- **A reduction other than `solveAction` reads no source table**: it is checked with the data
-and a table as with the data. -/
-theorem checkReductionFromR_withTable {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
-    (T : List (SourceEntry Sig)) (h : ∀ s A, r ≠ .solveAction s A) :
-    checkReductionFromR registry (D.withTable T) next ctx r =
-      checkReductionFromR registry D next ctx r := by
-  cases r <;> first | rfl | exact absurd rfl (h _ _)
-
-/-- **The table and the rules read no graph source**: a reduction is checked with the data and
+/-- **The rules read no graph source**: a reduction is checked with the data and
 graph sources as with the data, by `checkReductionFromR`. -/
 theorem checkReductionFromR_withGraphSources {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     (S : List (GraphSource Sig)) :
@@ -1203,55 +1186,6 @@ theorem checkReductionFromR_withGraphSources {next : Supply} {ctx : Ctx Sig} {r 
   cases r <;> rfl
 
 end Plain
-
-/-- The criteria's own data has no source table. -/
-theorem RedundancyCriteria.checkerData_withTable_nil {registry : GRuleRegistry Sig}
-    (R : RedundancyCriteria registry) [ReductionEvidence R] :
-    R.checkerData.withTable [] = R.checkerData :=
-  rfl
-
-/-- What `tableSolveActionCases?` gives are the table's cases at the goal. -/
-theorem tableCasesAt?_of_tableSolveActionCases? {registry : GRuleRegistry Sig}
-    [RegistryEvidence registry] {T : List (SourceEntry Sig)} {next : Supply} {ctx : Ctx Sig}
-    {s : TimeMetaId} {A : GActionPattern Sig} {cases : List (Supply × Ctx Sig)}
-    (h : tableSolveActionCases? registry T next ctx s A = some cases) :
-    tableCasesAt? registry T next ctx s A = some cases := by
-  unfold tableSolveActionCases? at h
-  split at h
-  · exact absurd h (by simp)
-  · split at h
-    · exact h
-    · exact absurd h (by simp)
-
-/-! ## The certificate of a source table -/
-
-/-- **A source table covers its goals** on the valid traces `NR` keeps: where it gives cases for
-an action goal (`tableCasesAt?`) in a context that its supply bounds and that holds, with a
-provider assignment of the trace, one of them is in the extending form (`CaseExtends`).  The
-checker's soundness takes this of the table it reads (`CriteriaData.table`), and the covering
-theorem gives it of a table whose entries are certified (`SourceEntry.tableCoversOn`,
-`SourceCasesSound.lean`).  It names no checker: an entry's certificate is about the plan checker,
-whose soundness is what takes it. -/
-def TableCoversOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (NR : GDetailedTrace Sig → Prop) (T : List (SourceEntry Sig)) : Prop :=
-  ∀ {dt : GDetailedTrace Sig}, registry.ValidTrace dt → NR dt →
-    ∀ {π : Nat → Nat → Option (Nat × Nat)}, Providers dt π →
-    ∀ {next : Supply} {ctx : Ctx Sig}, next.Bounds ctx →
-    ∀ {s : TimeMetaId} {A : GActionPattern Sig} {cases : List (Supply × Ctx Sig)},
-      tableCasesAt? registry T next ctx s A = some cases →
-    ∀ {tv : Sig.TermValuation} {iv : TimeValuation},
-      (∀ c ∈ ctx, c.holds registry dt tv iv π) → ∃ c ∈ cases, CaseExtends registry dt π next tv iv c
-
-/-- The empty table gives no cases. -/
-theorem TableCoversOn.nil {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {NR : GDetailedTrace Sig → Prop} : TableCoversOn registry NR [] :=
-  by intro _ _ _ _ _ _ _ _ _ _ _ h; simp [tableCasesAt?] at h
-
-/-- A table that covers its goals on the traces `NR` keeps covers them on fewer traces. -/
-theorem TableCoversOn.weaken {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {NR NR' : GDetailedTrace Sig → Prop} {T : List (SourceEntry Sig)}
-    (h : TableCoversOn registry NR T) (hw : ∀ dt, NR' dt → NR dt) : TableCoversOn registry NR' T :=
-  fun hv hn => h hv (hw _ hn)
 
 /-- **A reduction checked on a context by itself is the reduction checked from the context's
 ceilings**, the cases without their supplies (`checkReduction_eq_some`, over non-redundant
@@ -1313,38 +1247,18 @@ the criteria keep, from valuations under which the context holds with a provider
 the trace, where the context's supply bounds it, one of its cases has a supply that is at least
 the context's and bounds the case, and holds under valuations that agree with them below the
 context's supply (`CaseExtends`).  The sources are certified over the traces the criteria keep,
-in the extending form too (`checkReductionFrom_caseExtendsOn`).  The reduction is checked with
-the criteria's data and the source table `T`, which covers its goals there (`TableCoversOn`):
-the cases `solveAction` takes from the table are covered by that, the others as without it. -/
+in the extending form too (`checkReductionFrom_caseExtendsOn`). -/
 theorem checkReductionFromR_caseExtends
-    (T : List (SourceEntry Sig)) (htable : TableCoversOn registry R.NonRedundant T)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hn : R.NonRedundant dt) (hπ : Providers dt π) {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
-    (hred : checkReductionFromR registry (R.checkerData.withTable T) next ctx r = some cases)
+    (hred : checkReductionFromR registry R.checkerData next ctx r = some cases)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
-  by_cases hs : ∃ s A, r = .solveAction s A
-  · obtain ⟨s, A, rfl⟩ := hs
-    cases htc : tableSolveActionCases? registry T next ctx s A with
-    | some cs =>
-        -- the table's cases
-        have hcs : cs = cases := by
-          simpa [checkReductionFromR, CriteriaData.withTable, htc, checkReductionFrom] using hred
-        subst hcs
-        exact htable hv hn hπ hnext (tableCasesAt?_of_tableSolveActionCases? htc) henv
-    | none =>
-        -- the rules', where no entry applies
-        have hred' : checkReductionFrom registry next ctx (.solveAction s A) = some cases := by
-          simpa [checkReductionFromR, CriteriaData.withTable, htc, checkReductionFrom] using hred
-        exact checkReductionFrom_caseExtendsOn registry hv.1 hv.2 hn hπ hnext
-          hred' henv
-  rw [checkReductionFromR_withTable registry R.checkerData T
-    fun s A h => hs ⟨s, A, h⟩] at hred
   by_cases hk : r.needsNonRedundant = true
   · exact checkReductionFromR_caseExtends_of_needs registry R hv hn hnext hk hred henv
-  · rw [checkReductionFromR_eq registry R.checkerData rfl (by simpa using hk)] at hred
+  · rw [checkReductionFromR_eq registry R.checkerData (by simpa using hk)] at hred
     exact checkReductionFrom_caseExtendsOn registry hv.1 hv.2 hn hπ hnext hred
       henv
 
@@ -1365,45 +1279,26 @@ theorem checkReductionR_extends
       ∀ x ∈ ctx', x.holds registry dt tv' iv' π :=
   let ⟨_, hred, hctxs⟩ := checkReductionR_eq_some hred
   let ⟨c, hmem, _, _, _, h⟩ :=
-    checkReductionFromR_caseExtends registry R [] TableCoversOn.nil hv hn hπ
+    checkReductionFromR_caseExtends registry R hv hn hπ
       (Supply.ofCtx_bounds ctx) hred henv
   ⟨c.2, hctxs ▸ mem_caseCtxs hmem, h⟩
 
 /-- **A reduction over non-redundant traces, from a supply, keeps a context realized** on a valid
 trace the criteria keep: a realized context that its supply bounds has a realized case that its
 supply bounds.  A reduction that needs non-redundant traces has a case in the extending form, by
-`hn` with the criteria's evidence for it (`checkReductionFromR_caseExtends_of_needs`); the cases
-`solveAction` takes from the source table `T`, the table's certificate (`TableCoversOn`). -/
-theorem checkReductionFromR_sound (T : List (SourceEntry Sig))
-    (htable : TableCoversOn registry R.NonRedundant T) {dt : GDetailedTrace Sig}
+`hn` with the criteria's evidence for it (`checkReductionFromR_caseExtends_of_needs`). -/
+theorem checkReductionFromR_sound {dt : GDetailedTrace Sig}
     (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
-    (hred : checkReductionFromR registry (R.checkerData.withTable T) next ctx r = some cases)
+    (hred : checkReductionFromR registry R.checkerData next ctx r = some cases)
     (hreal : CtxRealized registry dt ctx) :
     ∃ c ∈ cases, c.1.Bounds c.2 ∧ CtxRealized registry dt c.2 := by
-  by_cases hs : ∃ s A, r = .solveAction s A
-  · obtain ⟨s, A, rfl⟩ := hs
-    cases htc : tableSolveActionCases? registry T next ctx s A with
-    | some cs =>
-        have hcs : cs = cases := by
-          simpa [checkReductionFromR, CriteriaData.withTable, htc, checkReductionFrom] using hred
-        subst hcs
-        obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-        obtain ⟨c, hmem, h⟩ :=
-          htable hv hn hπ hnext (tableCasesAt?_of_tableSolveActionCases? htc) henv
-        exact ⟨c, hmem, h.bounds_realized hπ⟩
-    | none =>
-        have hred' : checkReductionFrom registry next ctx (.solveAction s A) = some cases := by
-          simpa [checkReductionFromR, CriteriaData.withTable, htc, checkReductionFrom] using hred
-        exact checkReductionFrom_soundOn registry hv.1 hv.2 hn hnext hred' hreal
-  rw [checkReductionFromR_withTable registry R.checkerData T
-    fun s A h => hs ⟨s, A, h⟩] at hred
   by_cases hk : r.needsNonRedundant = true
   · obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
     obtain ⟨c, hmem, h⟩ :=
       checkReductionFromR_caseExtends_of_needs registry R hv hn hnext hk hred henv
     exact ⟨c, hmem, h.bounds_realized hπ⟩
-  · rw [checkReductionFromR_eq registry R.checkerData rfl (by simpa using hk)] at hred
+  · rw [checkReductionFromR_eq registry R.checkerData (by simpa using hk)] at hred
     exact checkReductionFrom_soundOn registry hv.1 hv.2 hn hnext hred hreal
 
 /-- A reduction over non-redundant traces keeps a context realized on a valid non-redundant trace
@@ -1414,34 +1309,33 @@ theorem checkReductionR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrac
     (hreal : CtxRealized registry dt ctx) : ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
   let ⟨_, hred, hctxs⟩ := checkReductionR_eq_some hred
   realized_caseCtxs hctxs
-    ((checkReductionFromR_sound registry R [] TableCoversOn.nil hv hn
+    ((checkReductionFromR_sound registry R hv hn
       (Supply.ofCtx_bounds ctx) hred hreal).imp fun _ h => ⟨h.1, h.2.2⟩)
 
 /-! ## The plan checker's reduction, with graph sources first -/
 
 /-- **A plan's reduction over non-redundant traces has a case in the extending form**, with the
-criteria's data, the source table `T` and the graph sources `S`: the cases `solveAction` and
+criteria's data and the graph sources `S`: the cases `solveAction` and
 `solvePremise` take from a graph source are covered by its certificate
 (`graphActionCases?_extends`, `graphPremiseCases?_extends`), the others are
 `checkReductionFromR`'s, which reads no graph source (`checkReductionFromR_withGraphSources`,
 `checkReductionFromR_caseExtends`). -/
 theorem checkReductionFromG_caseExtends
-    (T : List (SourceEntry Sig)) (htable : TableCoversOn registry R.NonRedundant T)
     (S : List (GraphSource Sig)) (hsources : ∀ g ∈ S, g.ExtendsOn registry R.NonRedundant)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hn : R.NonRedundant dt) (hπ : Providers dt π) {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
-    (hred : checkReductionFromG registry ((R.checkerData.withTable T).withGraphSources S)
+    (hred : checkReductionFromG registry (R.checkerData.withGraphSources S)
       next ctx r = some cases)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
-  -- the table's and the rules' cases, as without graph sources
+  -- the rules' cases, as without graph sources
   have hrest : ∀ r', checkReductionFromR registry
-      ((R.checkerData.withTable T).withGraphSources S) next ctx r' = some cases →
+      (R.checkerData.withGraphSources S) next ctx r' = some cases →
       ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := fun r' h => by
     rw [checkReductionFromR_withGraphSources] at h
-    exact checkReductionFromR_caseExtends registry R T htable hv hn hπ hnext h henv
+    exact checkReductionFromR_caseExtends registry R hv hn hπ hnext h henv
   by_cases hs : ∃ s A, r = .solveAction s A
   · obtain ⟨s, A, rfl⟩ := hs
     cases hg : graphActionCases? registry S next ctx s A with
@@ -1469,24 +1363,23 @@ theorem checkReductionFromG_caseExtends
   exact hrest r hred
 
 /-- **A plan's reduction over non-redundant traces, from a supply, keeps a context realized**,
-with the criteria's data, the source table `T` and the graph sources `S`: a realized context that
+with the criteria's data and the graph sources `S`: a realized context that
 its supply bounds has a realized case that its supply bounds.  The cases a graph source gives, by
 its certificate (`graphActionCases?_extends`, `graphPremiseCases?_extends`); the others, as
 `checkReductionFromR_sound` has them. -/
-theorem checkReductionFromG_sound (T : List (SourceEntry Sig))
-    (htable : TableCoversOn registry R.NonRedundant T) (S : List (GraphSource Sig))
+theorem checkReductionFromG_sound (S : List (GraphSource Sig))
     (hsources : ∀ g ∈ S, g.ExtendsOn registry R.NonRedundant) {dt : GDetailedTrace Sig}
     (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
-    (hred : checkReductionFromG registry ((R.checkerData.withTable T).withGraphSources S)
+    (hred : checkReductionFromG registry (R.checkerData.withGraphSources S)
       next ctx r = some cases)
     (hreal : CtxRealized registry dt ctx) :
     ∃ c ∈ cases, c.1.Bounds c.2 ∧ CtxRealized registry dt c.2 := by
   have hrest : ∀ r', checkReductionFromR registry
-      ((R.checkerData.withTable T).withGraphSources S) next ctx r' = some cases →
+      (R.checkerData.withGraphSources S) next ctx r' = some cases →
       ∃ c ∈ cases, c.1.Bounds c.2 ∧ CtxRealized registry dt c.2 := fun r' h => by
     rw [checkReductionFromR_withGraphSources] at h
-    exact checkReductionFromR_sound registry R T htable hv hn hnext h hreal
+    exact checkReductionFromR_sound registry R hv hn hnext h hreal
   by_cases hs : ∃ s A, r = .solveAction s A
   · obtain ⟨s, A, rfl⟩ := hs
     cases hg : graphActionCases? registry S next ctx s A with

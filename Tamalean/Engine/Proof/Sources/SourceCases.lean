@@ -42,10 +42,10 @@ entry's certificate is over, which certifies it, so a use need not add it.  An e
 unless it sets them; without seeds, its plan starts from its goal.
 
 A table is a list of entries; the cases of an action goal are those of the first entry that
-applies to it (`tableCasesAt?`), and `none` leaves the goal to the rules.  The checker reads a
-table from the criteria's data (`CriteriaData.table`): `solveAction` at a slot without a node
-takes its cases where an entry applies.  A model registers its tables as it registers its
-sources (`DefaultSourceTable`, `DefaultSourceTableUnderCriteria`).
+applies to it (`tableCasesAt?`), and `none` leaves the goal to the rules.  A table reaches the
+checker as graph sources, each entry as one (`SourceEntry.graphSources`, `GraphSources.lean`),
+which give these cases (`graphActionCases?_graphSources`); a model registers them as its graph
+sources (`DefaultGraphSourcesUnderCriteria`, `DefaultGraphSources`).
 
 The certificate of an entry (`SourceEntry.CheckedOn`) and the covering theorem
 (`SourceEntry.covers`) are in `SourceCasesSound.lean`.
@@ -227,25 +227,11 @@ def honestFreshGuard (q : Sig.GTermPattern) :
 /-- **The cases of a table at an action goal** `A` logged at `s`, in the context `ctx` whose
 supply is `next`: those of the first entry that has a use there (`SourceEntry.useAt?`) and
 applies (`SourceEntry.casesAt?`); `none` where no entry does, and the goal is left to the
-rules. -/
+rules.  The table's entries as graph sources give these cases at a slot without a node
+(`graphActionCases?_graphSources`). -/
 def tableCasesAt? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (table : List (SourceEntry Sig)) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId)
     (A : GActionPattern Sig) : Option (List (Supply × Ctx Sig)) :=
   table.findSome? fun e => (e.useAt? A s).bind (e.casesAt? registry next ctx)
-
-/-! ## A model's tables -/
-
-/-- **The source table of a registry**, computed with the data of no criteria and certified over
-every trace (`CertifiedSourceTable`).  `certify_all_traces` reads it, and `certify` where the
-registry has no `DefaultSourceTableUnderCriteria`.  No instance unless a model registers one: a
-registry without has no table. -/
-class DefaultSourceTable (registry : GRuleRegistry Sig) where
-  table : List (SourceEntry Sig)
-
-/-- **The source table of a registry under its redundancy criteria**, computed with their data
-and certified over the traces they keep (`CertifiedSourceTableOn`).  `certify` reads it before
-`DefaultSourceTable`. -/
-class DefaultSourceTableUnderCriteria (registry : GRuleRegistry Sig) where
-  table : List (SourceEntry Sig)
 
 end Tamalean.Core.Refutation.Checker

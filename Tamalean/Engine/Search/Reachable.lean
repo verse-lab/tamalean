@@ -151,13 +151,11 @@ theorem formulasAndSortsB_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnly
     have := List.all_eq_true.mp h c hc
     cases c <;> simp_all [Constraint.isFormula, Constraint.isFormulaOrSort]
 
-/-- **The data's graph sources are the entries of a source table, and it has no table of its
-own**: the data a model's tables reach the search with (`SourceEntry.graphSources`, as the
-frontend registers them), with goals of formulas and sort conditions only, so that each entry
-gives, as a graph source, the cases it gives (`graphActionCases?_graphSources`). -/
+/-- **The data's graph sources are the entries of a source table**: the data a model's tables
+reach the search with (`SourceEntry.graphSources`, as the frontend registers them), with goals of
+formulas and sort conditions only, so that each entry gives, as a graph source, the cases it gives
+(`graphActionCases?_graphSources`). -/
 structure GraphTable (D : CriteriaData Sig) (table : List (Checker.SourceEntry Sig)) : Prop where
-  /-- No table on the table path. -/
-  noTable : D.table = []
   /-- The graph sources are the table's entries. -/
   sources : D.graphSources = Checker.SourceEntry.graphSources table
   /-- Each entry's goal has no constraint but formulas and sort conditions. -/

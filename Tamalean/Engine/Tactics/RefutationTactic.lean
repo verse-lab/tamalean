@@ -33,8 +33,8 @@ It is built **MetaM-native**: the seed `Ctx`, the `iv : TimeValuation`, the `Ctx
 wrapper are all constructed as `Expr`s and `assign`ed (`reflectSeed`).  The only localized tactic
 is `proveEvalEq`, a `simp` sub-lemma for each `pat.eval qv = <observed>` equation.
 
-The checker and the search read the registry's graph sources and source table, and the
-handwritten graph sources of a `using` clause in front of them (`RefutationInteractive.lean`).
+The checker and the search read the registry's graph sources, its source tables among them, and
+the handwritten graph sources of a `using` clause in front of them (`RefutationInteractive.lean`).
 
 The plan-term reflection helpers (`collectObsPatterns`/`buildReplayQv`/`collectActionBinds`/
 `rewriteWith`/`getListExprs`) read the observation patterns of a plan written by hand, so that the

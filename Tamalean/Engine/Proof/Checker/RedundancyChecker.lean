@@ -64,9 +64,9 @@ criteria, whose merges and ordering read the steps a chain adds.
 node and `solvePremise` take the cases of the first graph source of the data that applies
 (`CriteriaData.graphSources`, `graphActionCases?`, `graphPremiseCases?`), as Tamarin's
 `solveWithSource` solves a goal by a precomputed source before the rules, and every other
-reduction, and these where no source applies, are `checkReductionFromR`'s: the table, then the
-rules.  No model registers a graph source yet, so the search, which judges its moves with
-`checkReductionFromR`, reads none, and with none the two are one (`checkReductionFromG_of_nil`).
+reduction, and these where no source applies, are `checkReductionFromR`'s: the rules.  A model's
+source table reaches the checker so, its entries as graph sources (`SourceEntry.graphSources`).
+With no graph source the two are one (`checkReductionFromG_of_nil`).
 
 **The search's judgement.**  `checkReductionPrunedR`, `checkCloserR` and `checkPlanR` are the
 search's: it builds its plans with them, run compiled, dropping the cases the syntactic closer
@@ -114,11 +114,11 @@ the criteria and their evidence, and the soundness of the checker takes the crit
 about the registry's rules are not the criteria's: they are the registry's evidence
 (`RegistryEvidence`), which both checkers take.
 
-The data also carries a **source table** (`table`, `SourceEntry`), computed with the same data
-and certified with it: `solveAction` takes its cases where an entry applies.  The criteria's own
-data has none (`RedundancyCriteria.checkerData`), so an entry, checked with it, reads no table;
-a plan that uses one is checked with the data and the table (`CriteriaData.withTable`), and its
-soundness takes the table's certificate. -/
+The data also carries **graph sources** (`graphSources`), which the plan checker reads first: a
+model's source table reaches it so, each entry as a graph source (`SourceEntry.graphSources`).
+The criteria's own data has none (`RedundancyCriteria.checkerData`), so an entry, checked with it,
+reads no source; a plan that uses some is checked with the data and the sources
+(`CriteriaData.withGraphSources`), and its soundness takes their certificates. -/
 structure CriteriaData (Sig : GProtocolSignature) where
   /-- The forbidden patterns' checks: a context one of them accepts is closed. -/
   patterns : List (Ctx Sig → Bool) := []
@@ -147,9 +147,6 @@ structure CriteriaData (Sig : GProtocolSignature) where
   theory; `false` keeps the search that restates observations along an equation, for
   measurements (`tamalean.certifySubstitution`). -/
   eagerSubstitution : Bool := true
-  /-- The source table whose cases `solveAction` takes at a slot without a node, where an entry
-  applies (`tableSolveActionCases?`). -/
-  table : List (SourceEntry Sig) := []
   /-- The symbols whose construction nodes the checker marks irreducible
   (`Reduction.constructionNormal`). -/
   constructionNormal : List Sig.FunSym := []
@@ -157,9 +154,10 @@ structure CriteriaData (Sig : GProtocolSignature) where
   AC factors (`Reduction.constructionNormal`, `Constraint.irreducibleAC`). -/
   constructionNormalAC : List Sig.FunSym := []
   /-- The graph sources whose cases the plan checker's `solveAction` and `solvePremise` take
-  first, where one applies (`checkReductionFromG`), before the table's and the rules'.  The
-  criteria's own data has none (`RedundancyCriteria.checkerData`), nor does any model's yet; a plan
-  checked with some is proved by `checkLeafPlan_sound_graph`, which takes their certificates. -/
+  first, where one applies (`checkReductionFromG`), before the rules'.  The criteria's own data
+  has none (`RedundancyCriteria.checkerData`); a model's source table reaches the checker here
+  (`SourceEntry.graphSources`).  A plan checked with some is proved by
+  `checkLeafPlan_sound_graph`, which takes their certificates. -/
   graphSources : List (GraphSource Sig) := []
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
@@ -176,10 +174,6 @@ def CriteriaData.withTheoryLeaves (D : CriteriaData Sig) : CriteriaData Sig :=
 equation instead of substituting definitions, for measurements (`tamalean.certifySubstitution`). -/
 def CriteriaData.withoutEagerSubstitution (D : CriteriaData Sig) : CriteriaData Sig :=
   { D with eagerSubstitution := false }
-
-/-- The same data with the source table `T`: what a plan that uses the table is checked with. -/
-def CriteriaData.withTable (D : CriteriaData Sig) (T : List (SourceEntry Sig)) : CriteriaData Sig :=
-  { D with table := T }
 
 /-- The same data with the graph sources `S`: what a plan that uses them is checked with. -/
 def CriteriaData.withGraphSources (D : CriteriaData Sig) (S : List (GraphSource Sig)) :
@@ -496,28 +490,12 @@ def checkConstructionNormalReduction (registry : GRuleRegistry Sig)
   if registry.theory.variants.isEmpty && registry.theory.groups.isEmpty then none else
   (constructionNormalAt? registry syms symsAC ctx s).map fun c => [next.case [c] ctx]
 
-/-! ## A source table at an action goal -/
-
-/-- **The cases of `solveAction s A` a source table gives**: at a slot where the context records
-no node, those of the table's first entry that applies there (`tableCasesAt?`); `none` at a slot
-with a node, and where no entry applies.  Tamarin solves a goal by its precomputed sources first
-(`solveWithSource`), and by the rules where none applies.  An empty table reads nothing of the
-context. -/
-def tableSolveActionCases? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (table : List (SourceEntry Sig)) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId)
-    (A : GActionPattern Sig) : Option (List (Supply × Ctx Sig)) :=
-  match table with
-  | [] => none
-  | _ :: _ => if (nodesAt ctx s).isEmpty then tableCasesAt? registry table next ctx s A else none
-
 /-! ## The checker -/
 
 /-- One reduction over the traces the criteria keep, with their data `D` and the supply `next`
 of the context: eager splitting for the heads and the union symbols it names, the merges and the
 ordering it enables, the normal-form condition on the construction nodes of the symbols it names,
-`solveAction` by the source table of the data first
-(`tableSolveActionCases?`), every other reduction by `checkReductionFrom`, with the registry's
-evidence.
+every other reduction by `checkReductionFrom`, with the registry's evidence.
 
 **The hook for reductions that need non-redundant traces.**  Such a reduction gets an arm here,
 before the fallback.  Its evidence is the criteria's `ReductionEvidence`, which the data carries:
@@ -536,8 +514,6 @@ def checkReductionFromR (registry : GRuleRegistry Sig) [RegistryEvidence registr
   | .constructionNormal s =>
       checkConstructionNormalReduction registry D.constructionNormal D.constructionNormalAC next
         ctx s
-  | .solveAction s A => (tableSolveActionCases? registry D.table next ctx s A).orElse fun _ =>
-      checkSolveActionReduction registry next ctx s A
   | r => checkReductionFrom registry next ctx r
 
 /-- **One reduction of a plan over the traces the criteria keep, with graph sources first**:
@@ -545,7 +521,7 @@ def checkReductionFromR (registry : GRuleRegistry Sig) [RegistryEvidence registr
 that applies at the action (`graphActionCases?`), and `solvePremise` those of the first that
 applies at the premise (`graphPremiseCases?`), as Tamarin's `solveWithSource` solves a goal by a
 precomputed source before the rules; where none applies, and for every other reduction,
-`checkReductionFromR`: the table, then the rules.  The plan checker takes it
+`checkReductionFromR`: the rules.  The plan checker takes it
 (`checkLeafPlanFrom`); with no graph source it is `checkReductionFromR`
 (`checkReductionFromG_of_nil`). -/
 def checkReductionFromG (registry : GRuleRegistry Sig) [RegistryEvidence registry]
@@ -593,8 +569,8 @@ def checkReductionR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 
 /-- **One reduction over the traces the criteria keep, with graph sources first, on a context by
 itself**: `checkReductionFromG` from the context's ceilings, the cases without their supplies.
-What a step tactic checks, with the registry's source table and graph sources, as `certify` reads
-them (`checkReductionG_step`). -/
+What a step tactic checks, with the registry's graph sources, as `certify` reads them
+(`checkReductionG_step`). -/
 def checkReductionG (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Ctx Sig)) :=
   (checkReductionFromG registry D (Supply.ofCtx ctx) ctx r).map caseCtxs

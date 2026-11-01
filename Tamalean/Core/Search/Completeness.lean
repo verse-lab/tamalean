@@ -93,12 +93,11 @@ argument-wise at every constructor, no table of variants, no group), rules that 
 destructor and whose side conditions are sort conditions on variables, Tamarin's intruder (the
 attacker's rules the checker builds nodes of, `pub` and `gen_fresh`, each rule concluding a `KU`
 logging it and each logging a `KU` concluding it, `fr` the only rule concluding `Fr`), graph
-sources that are the entries of a
-source table of checked plans whose goals are as a seed is, but for a sort condition, and whose
-cases record a step at their goal's slot, and no table on the table path (`TableScope`,
-`GraphTable`), symbol tables with every fact and action symbol (`TablesComplete`), no
-public name of a rule with a prime, which no quoted name of Tamarin has and every name the
-construction gives an open public variable has (`ModelScope`).  The seed, the context the search
+sources that are the entries of a source table of checked plans whose goals are as a seed is, but
+for a sort condition, and whose cases record a step at their goal's slot (`TableScope`,
+`GraphTable`), symbol tables with every fact and action symbol (`TablesComplete`), no public name
+of a rule with a prime, which no quoted name of Tamarin has and every name the construction gives
+an open public variable has (`ModelScope`).  The seed, the context the search
 starts from: it has no constraint but formulas, so it records every step as a node, applies no
 destructor, its universals are guarded by actions other than `KU` and `Fresh`, its existentials
 and universals are guarded as the witness evaluator reads them, every binder of its formulas
@@ -128,8 +127,8 @@ the invariant holds at every context the checker reaches (`Reached.invariant`), 
 plan checker, the model's graph sources first.  The source table's leaves are such contexts,
 reached from the entries' goals (`TableScope.reached`), so the invariant holds there too, which a
 case of the table, as a graph source, renames into the using context: where the graph sources
-are a table's entries, the plan checker is the checker with the table
-(`GraphTable.checkReductionFromG_eq`).
+are a table's entries, a case of the plan checker is a case of the table or of the checker
+(`GraphTable.cases`).
 
 **The gaps.**  None is left for the scope.  Every way an open leaf fails the solved check has a
 move, a closer that closes it, or does not occur (`SearchReachable.move_of_unsolved`), the trace
@@ -525,15 +524,13 @@ structure CriteriaScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   the proof that the leaf has a move does not apply (`not_unrestatedFresh_of_eager`). -/
   eagerSubstitution : D.eagerSubstitution = true
 
-/-- **The criteria's part of the scope reads neither the table nor the graph sources**: it holds
-of the data with the model's tables as graph sources, as `certify` runs, where it holds of the
-criteria's own data. -/
+/-- **The criteria's part of the scope reads no graph source**: it holds of the data with the
+model's tables as graph sources, as `certify` runs, where it holds of the criteria's own data. -/
 theorem CriteriaScope.withSources {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
-    (h : CriteriaScope registry D heads fresh order)
-    (T : List (SourceEntry Sig)) (S : List (GraphSource Sig)) :
-    CriteriaScope registry ((D.withTable T).withGraphSources S) heads fresh order where
+    (h : CriteriaScope registry D heads fresh order) (S : List (GraphSource Sig)) :
+    CriteriaScope registry (D.withGraphSources S) heads fresh order where
   transparent := h.transparent
   pairing := h.pairing
   kuUnique := h.kuUnique
@@ -647,7 +644,7 @@ def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.inScopeB (e : SourceEntr
 /-- **The source table's part of the scope**: each entry is a checked plan, the kernel's verdict
 on its plan from its goal (`checkLeafPlan`, the first part of the entry's certificate,
 `SourceEntry.CheckedOn.checks`, which `source_table` emits), with criteria
-data without a table or graph sources (as a table is computed: with its criteria's own data,
+data without graph sources (as a table is computed: with its criteria's own data,
 `RedundancyCriteria.checkerData`, or the data of no criteria), under evidence of the registry
 that every rule concluding a `KU` logs it; each entry is in the scope
 (`SourceEntry.inScopeB`); and every binder of each entry's goal occurs in its body
@@ -660,12 +657,12 @@ node's side condition that is the goal's stays recorded (`termCondition_mem_case
 a fresh name's entry, `KU(?0)` with `isFresh ?0`, is in the scope.  The empty table is in it. -/
 structure TableScope (registry : GRuleRegistry Sig) (table : List (SourceEntry Sig)) : Prop where
   /-- Each entry's leaves are the plan checker's on its plan from its goal, with criteria data
-  without a table or graph sources, and with evidence that every rule concluding a `KU` logs it,
+  without graph sources, and with evidence that every rule concluding a `KU` logs it,
   as the model's (`ModelScope.kuLogged`), so that the checker logged the `KU` premises of the
   leaves' nodes (`Invariant.kuPremisesLogged`), and that only `irecv` and the deconstruction rules
   conclude `KD`, as the model's (`ModelScope.kdFromOutputs`). -/
   checked : ∀ e ∈ table, ∃ (E : RegistryEvidence registry) (D : CriteriaData Sig),
-    E.kuLogged = true ∧ E.kdFromOutputs = true ∧ D.table = [] ∧ D.graphSources = [] ∧
+    E.kuLogged = true ∧ E.kdFromOutputs = true ∧ D.graphSources = [] ∧
       @checkLeafPlan Sig registry E D e.goal e.plan = some e.leafCtxs
   /-- Each entry is in the scope (`SourceEntry.inScopeB`). -/
   entries : ∀ e ∈ table, e.inScopeB = true
@@ -739,8 +736,8 @@ theorem TableScope.goal_wellFormedB (ht : TableScope registry table) {e : Source
   exact this.1.2
 
 /-- **The leaves of an entry of a table of the scope are contexts the checker reaches from the
-entry's goal**, with criteria data without a table or graph sources (the data of
-the empty table, `GraphTable`): the plan checker returns them for the entry's plan
+entry's goal**, with criteria data without graph sources (the data of the empty table,
+`GraphTable`): the plan checker returns them for the entry's plan
 (`TableScope.checked`), whose data pass the shape tests of the scope
 (`checkLeafPlan_reached`). -/
 theorem TableScope.reached (ht : TableScope registry table) {e : SourceEntry Sig} (he : e ∈ table)
@@ -748,16 +745,16 @@ theorem TableScope.reached (ht : TableScope registry table) {e : SourceEntry Sig
     ∃ (E : RegistryEvidence registry) (D : CriteriaData Sig),
       E.kuLogged = true ∧ E.kdFromOutputs = true ∧ GraphTable D [] ∧
         @Reached Sig registry E D e.goal leaf := by
-  obtain ⟨E, D, hku, hkd, hD, hS, hchk⟩ := ht.checked e he
+  obtain ⟨E, D, hku, hkd, hS, hchk⟩ := ht.checked e he
   have hin := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at hin
-  exact ⟨E, D, hku, hkd, GraphTable.nil hD hS, checkLeafPlan_reached
+  exact ⟨E, D, hku, hkd, GraphTable.nil hS, checkLeafPlan_reached
     (LeafPlan.dataPasses_scope hin.1.1.1.1.1.2 hin.1.1.2 hin.2) hchk leaf
     (SourceEntry.mem_leafCtxs_of_mem_cases (ht.seeds_nil he) hl)⟩
 
 /-- **Every leaf of a table of the scope keeps the invariant**, and the goals have no constraint but
 formulas and sort conditions: a leaf is a context the checker reaches from its entry's goal,
-without a table (`TableScope.reached`), and the goal keeps the invariant by the scope's checks
+without graph sources (`TableScope.reached`), and the goal keeps the invariant by the scope's checks
 (`Invariant.of_checks`), so one run gives it (`Reached.invariantOn`). -/
 theorem TableScope.invariant (ht : TableScope registry table)
     (hT : registry.theory.constructorStructural = true)
@@ -789,12 +786,12 @@ def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.scopeB (T : GTheory Sig)
 
 /-- **A table of checked entries that pass the test is in the scope** (`SourceEntry.scopeB`):
 each entry's leaves are the plan checker's from its start (`SourceEntry.start`, the first part of
-its certificate, `SourceEntry.CheckedOn.checks`) with data without a table or graph sources, under
+its certificate, `SourceEntry.CheckedOn.checks`) with data without graph sources, under
 evidence that every rule concluding a `KU` logs it, as `source_table` computes and certifies them
 with the model's evidence.  An entry that passes the test has no seeds, so its start is its
 goal. -/
 theorem TableScope.of_scopeB {E : RegistryEvidence registry} {D : CriteriaData Sig}
-    (hD : D.table = []) (hS : D.graphSources = [])
+    (hS : D.graphSources = [])
     (hc : ∀ e ∈ table, @checkLeafPlan Sig registry E D e.start e.plan = some e.leafCtxs)
     (hku : E.kuLogged = true) (hkd : E.kdFromOutputs = true)
     (hs : table.all (·.scopeB registry.theory) = true) :
@@ -805,7 +802,7 @@ theorem TableScope.of_scopeB {E : RegistryEvidence registry} {D : CriteriaData S
     have h₀ : e.seeds = [] := List.isEmpty_iff.mp this.1.1.1.1.1.1.1.1.1.1.1.1
     have hc := hc e he
     rw [SourceEntry.start, h₀, List.map_nil, List.nil_append] at hc
-    exact ⟨E, D, hku, hkd, hD, hS, hc⟩
+    exact ⟨E, D, hku, hkd, hS, hc⟩
   entries e he := by
     have := List.all_eq_true.mp hs e he
     simp only [SourceEntry.scopeB, Bool.and_eq_true] at this
@@ -885,11 +882,10 @@ structure ModelScope (registry : GRuleRegistry Sig)
   frOnlyFromFr : registry.frOnlyFromFrB = true
   /-- **The model's source table reaches the search as its graph sources**: the data's graph
   sources are the entries of a table of the scope, checked plans whose leaves keep the invariant
-  and each of whose cases records a step at the goal's slot (`TableScope`), and the data has no
-  table on the table path (`GraphTable`), as the frontend registers a model's tables
-  (`SourceEntry.graphSources`).  A model without tables has the empty one.  The models that
-  register other graph sources, the invariant sources of Diffie–Hellman, xor and multiset union,
-  are outside the scope. -/
+  and each of whose cases records a step at the goal's slot (`TableScope`, `GraphTable`), as the
+  frontend registers a model's tables (`SourceEntry.graphSources`).  A model without tables has
+  the empty one.  The models that register other graph sources, the invariant sources of
+  Diffie–Hellman, xor and multiset union, are outside the scope. -/
   graphTable : ∃ table, TableScope registry table ∧ GraphTable D table
   /-- The registry's tables have every fact and action symbol of the signature
   (`Checker.TablesComplete`): every one occurs in a rule, as for the frontend's models, whose
@@ -922,7 +918,7 @@ theorem ModelScope.tableScope {registry : GRuleRegistry Sig}
     TableScope registry M.table :=
   (Classical.choose_spec M.graphTable).1
 
-/-- The model's graph sources are its table's entries, and it has no table on the table path. -/
+/-- The model's graph sources are its table's entries. -/
 theorem ModelScope.graphTableOf {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} (M : ModelScope registry D) :
     GraphTable D M.table :=
@@ -3526,8 +3522,8 @@ theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
               rw [List.head?_eq_none_iff.mp h] at this
               cases this
         have hn₁m : Constraint.node s n₁ ∈ l.ctx := mem_nodesAt (List.mem_of_mem_head? hn₁)
-        have htab : tableSolveActionCases? registry table l.next l.ctx s A = none := by
-          unfold tableSolveActionCases?
+        have hgraph : graphActionCases? registry D.graphSources l.next l.ctx s A = none := by
+          unfold graphActionCases?
           split
           · rfl
           · simp [List.isEmpty_iff, List.ne_nil_of_mem (mem_nodesAt_of_mem hn₀)]
@@ -3536,9 +3532,9 @@ theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
               fun br => !prunedCase registry br.2) := by
           have hob : l.ctx.expand.contains (Constraint.observed A s) = true :=
             List.contains_iff_mem.mpr hc
-          simp only [prunedCasesR, hD.checkReductionFromG_eq, checkReductionFromR,
-            CriteriaData.withTable, htab, Option.orElse_none, checkSolveActionReduction, hob,
-            ite_true, hn₁, Option.map_some]
+          simp only [prunedCasesR, checkReductionFromG, hgraph, Option.orElse_none,
+            checkReductionFromR, checkReductionFrom, checkSolveActionReduction, hob, ite_true, hn₁,
+            Option.map_some]
         refine (Option.isSome_iff_exists.mp (FormulaMoves.searchAccept_isSome hcases
           (FormulaMoves.progresses_filter (fun c hcase => ?_) _))).elim fun _ ha =>
             AttackerMoves.acceptedMoves_ne_nil_of_actionMoves (hmem (.inl hrule)) ha hm
