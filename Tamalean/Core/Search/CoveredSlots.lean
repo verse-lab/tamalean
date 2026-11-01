@@ -1,8 +1,15 @@
 module
 
 public import Tamalean.Core.Search.SearchInstances
-public import Tamalean.Core.Search.GuardsMatch
+import Tamalean.Core.Search.GuardsMatch
 public import Tamalean.Core.Search.Invariant.DecidedFormulas
+public import Tamalean.Core.Search.ProgressMoves
+public import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Proof.Checker.KdChainsSound
+import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Core.Proof.Constraints.IrreducibleSound
 
 /-!
 # The slots of a formula with an action are covered on the search's paths

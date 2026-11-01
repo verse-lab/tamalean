@@ -8,6 +8,8 @@ meta import Tamalean.Examples.Xor.Carrier
 meta import Tamalean.Theories.Xor.Exposure
 meta import Tamalean.Theories.Xor.Extraction
 meta import Tamalean.Core.Proof.Invariants.ExposureGraphSound
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # LAK06's carrier, for the generic exposure analysis

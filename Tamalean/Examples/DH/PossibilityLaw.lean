@@ -8,6 +8,8 @@ meta import Tamalean.Examples.DH.SignatureCheck
 meta import Tamalean.Theories.DHGroup.PossCover
 meta import Tamalean.Core.Proof.Invariants.ExposureGraphSound
 meta import Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The model's DH exponents, for the generic possibility analysis

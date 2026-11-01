@@ -4,6 +4,8 @@ public import Tamalean.Examples.DH.Types
 public import Tamalean.Theories.DHGroup.Exposure
 meta import Tamalean.Examples.DH.Types
 meta import Tamalean.Theories.DHGroup.Exposure
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The model's carrier, for the generic exposure analysis

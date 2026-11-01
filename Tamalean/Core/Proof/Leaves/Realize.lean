@@ -1,6 +1,8 @@
 module
 
-public import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Core.Normalized.NodeSound
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
+import Tamalean.Core.Normalized.Origination
 
 /-!
 # A leaf's constraints as hypotheses

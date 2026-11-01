@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Search.Seed
-public import Tamalean.Core.Proof.Checker.InstantiateSound
+import Tamalean.Core.Proof.Checker.InstantiateSound
 public import Tamalean.Core.NonRedundant.Redundancy
-public import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Core.Normalized.NodeSound
 
 /-!
 # The seed of a lemma: the proofs

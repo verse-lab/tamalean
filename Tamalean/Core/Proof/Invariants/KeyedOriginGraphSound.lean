@@ -1,8 +1,13 @@
 module
 
-public import Tamalean.Core.Proof.Invariants.KeyedOriginSound
+import Tamalean.Core.Proof.Invariants.KeyedOriginSound
 public import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
-public import Tamalean.Core.Proof.Sources.GraphSourceSplitSound
+import Tamalean.Core.Proof.Sources.GraphSourceSplitSound
+public import Tamalean.Core.Proof.Checker.RedundancyNormal
+public import Tamalean.Engine.Proof.Invariants.KeyedOrigin
+import Tamalean.Core.Normalized.FreshnessSound
+import Tamalean.Core.Proof.Checker.ExploitSound
+import Tamalean.Core.Proof.Sources.TraceFacts
 
 /-!
 # The keyed origin as a graph source: the proof

@@ -1,7 +1,10 @@
 module
 
 public import Tamalean.Theories.DHMonoid.Normalize
-public import Tamalean.Core.Theory.RTheorySound
+import Tamalean.Core.Theory.RTheorySound
+public import Tamalean.Engine.Theory.RTheory
+public import Tamalean.Theories.ACU
+import Tamalean.Core.Theory.BagCountSound
 
 public section
 

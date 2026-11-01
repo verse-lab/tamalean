@@ -1,8 +1,9 @@
 module
 
 public import Tamalean.Core.Search.ReachedSound
-public import Tamalean.Core.Search.Driver
+import Tamalean.Core.Search.Driver
 public import Tamalean.Engine.Search.SearchGoals
+import Tamalean.Core.Proof.Constraints.ConstraintSound
 
 /-!
 # What `certify` takes from the search

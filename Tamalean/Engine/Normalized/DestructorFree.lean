@@ -1,11 +1,12 @@
 module
 
-public import Tamalean.Engine.Normalized.Registry
-public import Tamalean.Engine.Syntax.Attacker
-public import Tamalean.Engine.Theory.DestructorLayer
-public import Tamalean.Engine.Theory.Spine
-public import Tamalean.Engine.Theory.NormalizationSpec
-public import Tamalean.Engine.Theory.DestructorConservative
+import Tamalean.Engine.Normalized.Registry
+import Tamalean.Engine.Syntax.Attacker
+import Tamalean.Engine.Theory.DestructorLayer
+import Tamalean.Engine.Theory.Spine
+import Tamalean.Engine.Theory.NormalizationSpec
+import Tamalean.Engine.Theory.DestructorConservative
+public import Tamalean.Engine.Syntax.Rule
 
 /-!
 # L2 without `ReflectsDestructorFree`

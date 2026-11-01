@@ -1,6 +1,13 @@
 module
 
 public import Tamalean.Core.Search.Invariant.Pieces
+import Tamalean.Core.Proof.Checker.KdChainsSound
+import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Core.Proof.Constraints.IrreducibleSound
+import Tamalean.Core.Search.CaseSupply
+import Tamalean.Core.Search.ReachedSound
 
 /-!
 # Every case of a reduction, as pieces

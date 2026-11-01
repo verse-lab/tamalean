@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.OpenEquality
+public import Tamalean.Engine.Proof.Constraints.Constraint
 
 /-!
 # Rewriting a term of a context into its normal form

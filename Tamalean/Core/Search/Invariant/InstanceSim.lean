@@ -1,6 +1,8 @@
 module
 
 public import Tamalean.Core.Search.Invariant.GuardSim
+public import Tamalean.Core.Normalized.TraceFormula
+import Tamalean.Core.Proof.Constraints.ExpandSound
 
 /-!
 # Instances and rewritings keep what the check reads of a universal

@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.NodeEq
-public import Tamalean.Core.Normalized.NodeSound
-public import Tamalean.Core.Proof.Constraints.SlotClassesSound
+import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Core.Proof.Constraints.SlotClassesSound
 public import Tamalean.Core.Proof.Constraints.Extending
 
 /-!

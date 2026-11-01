@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.Instantiate
-public import Tamalean.Engine.Normalized.ModuloTheory
+import Tamalean.Engine.Normalized.ModuloTheory
 
 /-!
 # Reusing proved lemmas in a refutation

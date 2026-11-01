@@ -4,6 +4,8 @@ public import Tamalean.Test.Attacker.UnionGap
 public import Tamalean.Core.Proof.Invariants.FreshOrigin
 meta import Tamalean.Test.Attacker.UnionGap
 meta import Tamalean.Core.Proof.Invariants.FreshOrigin
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Before the union deconstruction: the lemma Tamarin refutes was a theorem

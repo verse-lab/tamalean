@@ -1,7 +1,10 @@
 module
 
-public import Tamalean.Theories.DHGroup.DeductionOrder
+import Tamalean.Theories.DHGroup.DeductionOrder
 public import Tamalean.Theories.DHGroup.Composable
+public import Tamalean.Theories.DHGroup.DeductionClosure
+public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
+import Tamalean.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # Fresh names under Diffie–Hellman

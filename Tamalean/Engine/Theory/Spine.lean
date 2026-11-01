@@ -1,7 +1,8 @@
 module
 
-public import Tamalean.Engine.Theory.SortedInsert
-public import Tamalean.Engine.Theory.NormalizationSpec
+import Tamalean.Engine.Theory.SortedInsert
+import Tamalean.Engine.Theory.NormalizationSpec
+public import Tamalean.Engine.ModuloE.Equations
 
 /-!
 # Spines: flattened left-nested applications of one binary symbol

@@ -6,6 +6,8 @@ public import Tamalean.Core.Proof.Invariants.FreshOrigin
 meta import Tamalean.Examples.Xor.Model
 meta import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 meta import Tamalean.Core.Proof.Invariants.FreshOrigin
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # LAK06: the registry and its carrier

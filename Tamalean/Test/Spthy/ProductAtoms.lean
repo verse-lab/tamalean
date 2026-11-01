@@ -10,6 +10,8 @@ meta import Tamalean.Theories.DHGroup
 meta import Tamalean.Theories.Xor
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Test.Tactics.GrindLeaves
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Group terms against atoms, in models

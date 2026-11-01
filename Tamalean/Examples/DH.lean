@@ -10,5 +10,6 @@ public import Tamalean.Examples.DH.ExposureLaw
 public import Tamalean.Examples.DH.PossibilityLaw
 public import Tamalean.Examples.DH.Certified
 public import Tamalean.Examples.DH.Lemmas
+public import Tamalean.Theories.DHGroup.LeafAttr
 
 public section

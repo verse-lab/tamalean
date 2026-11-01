@@ -1,7 +1,10 @@
 module
 
-public import Tamalean.Core.Search.AttackerMoves
+import Tamalean.Core.Search.AttackerMoves
 public import Tamalean.Core.Search.Invariant.BindersOccur
+public import Tamalean.Core.Search.Invariant.InstanceSim
+public import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 
 /-!
 # The opening of an existential whose opening may not progress

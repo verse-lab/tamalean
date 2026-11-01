@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Theory.Spine
 public import Tamalean.Engine.Theory.NormalizationSpec
+public import Tamalean.Engine.Theory.SortedInsert
 
 /-!
 # The AC engine's data layer: many symbols, one normalizer

@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Proof.Constraints.AtomDistinct
 public import Tamalean.Core.Proof.Constraints.SortedClashSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 
 /-!
 # Equations distinct fresh names cannot satisfy: the proofs

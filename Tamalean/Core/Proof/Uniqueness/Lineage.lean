@@ -1,6 +1,7 @@
 module
 
-public import Tamalean.Core.Normalized.FreshnessSound
+import Tamalean.Core.Normalized.FreshnessSound
+public import Tamalean.Core.Normalized.LinearitySound
 
 /-!
 # Lineage induction: uniqueness propagates up a linear-fact chain

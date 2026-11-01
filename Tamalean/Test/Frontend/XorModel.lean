@@ -4,6 +4,8 @@ public import Tamalean.Examples.Xor.Model
 public import Tamalean.Examples.Xor.Properties
 meta import Tamalean.Examples.Xor.Model
 meta import Tamalean.Examples.Xor.Properties
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The LAK06 model, pinned down

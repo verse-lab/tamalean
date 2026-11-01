@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Theories.DHGroup.Theory
 public import Tamalean.Theories.DHMonoid.Theory
+import Tamalean.Core.ModuloE.EquationsSound
 
 public section
 

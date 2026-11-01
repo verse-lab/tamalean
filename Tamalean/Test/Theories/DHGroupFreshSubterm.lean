@@ -1,6 +1,12 @@
 module
 
 public import Tamalean.Theories.DHGroup.FreshSubterm
+import Tamalean.Core.ModuloE.QuotientSemantics
+import Tamalean.Core.Normalized.Semantics
+import Tamalean.Core.Theory.DestructorMatchSound
+import Tamalean.Engine.Syntax.Formula
+import Tamalean.Core
+import Tamalean.Theories
 
 /-!
 # DH: the witness against the strong freshness law

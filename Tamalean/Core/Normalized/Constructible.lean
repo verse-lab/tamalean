@@ -3,6 +3,10 @@ module
 public import Tamalean.Core.Normalized.WellFormed
 public import Tamalean.Core.Theory.RootHeads
 public import Tamalean.Core.Theory.UnionNormalForm
+import Tamalean.Core.Normalized.ConstructorLaws
+import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Theory.ACComposable
+import Tamalean.Core.Theory.FreshSubtermSound
 
 /-!
 # Reachable terms are constructible, under a structural normalizer or a ground layer

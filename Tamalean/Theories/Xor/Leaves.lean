@@ -1,8 +1,13 @@
 module
 
-public import Tamalean.Theories.Xor.Bag
-public import Tamalean.Theories.Xor.LeafAttr
-public import Tamalean.Core.Proof.Leaves.Lemmas
+import Tamalean.Theories.Xor.Bag
+import Tamalean.Theories.Xor.LeafAttr
+import Tamalean.Core.Proof.Leaves.Lemmas
+public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Theories.Xor.NormalizeSpec
+public import Tamalean.Core.Proof.Leaves.ACOp
+public import Tamalean.Core.Proof.Leaves.Theory
+public import Mathlib.Data.List.GetD
 
 /-!
 # xor's lemmas for the leaf tactics

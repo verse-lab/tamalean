@@ -1,11 +1,19 @@
 module
 
-public import Tamalean.Core.Search.ProvenanceMoves
-public import Tamalean.Core.Search.ProgressMoves
-public import Tamalean.Core.Search.UnifiedFacts
-public import Tamalean.Core.Search.RealizationSound
-public import Tamalean.Core.Search.LayoutSound
+import Tamalean.Core.Search.ProvenanceMoves
+import Tamalean.Core.Search.ProgressMoves
+import Tamalean.Core.Search.UnifiedFacts
+import Tamalean.Core.Search.RealizationSound
+import Tamalean.Core.Search.LayoutSound
 public import Tamalean.Core.Search.Invariants
+public import Tamalean.Core.NonRedundant.DeconstructionFirst
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Search.EagerMoves
+import Tamalean.Core.Search.GraphProgress
+import Tamalean.Core.Search.OrderMoves
+import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.Resolution
+import Tamalean.Core.Search.SolvedFormSound
 
 /-!
 # A `KD` of a message variable at a leaf where the moves that record its way are done

@@ -1,7 +1,13 @@
 module
 
-public import Tamalean.Core.Search.Invariant.GuardedUniversals
-public import Tamalean.Core.Search.Invariant.SidesRecorded
+import Tamalean.Core.Search.Invariant.GuardedUniversals
+import Tamalean.Core.Search.Invariant.SidesRecorded
+public import Tamalean.Core.Proof.Checker.InstantiateSound
+public import Tamalean.Engine.Proof.Checker.KdChains
+public import Tamalean.Engine.Proof.Checker.Normalize
+public import Tamalean.Engine.Proof.Matching.MatchSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+public import Mathlib.Data.List.GetD
 
 /-!
 # The solutions of a context's equations

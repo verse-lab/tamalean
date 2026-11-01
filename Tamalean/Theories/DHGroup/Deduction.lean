@@ -1,7 +1,9 @@
 module
 
-public import Tamalean.Theories.DHGroup.FactorInvariant
+import Tamalean.Theories.DHGroup.FactorInvariant
 public import Tamalean.Core.Proof.Checker.RedundancyDeduction
+public import Tamalean.Theories.DHGroup.Leaves
+import Tamalean.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # Normal deduction under Diffie–Hellman: the tests, and the normal forms they read

@@ -2,6 +2,9 @@ module
 
 public import Tamalean.Engine.Theory.ACNormalize
 public import Tamalean.Core.Theory.SpineSpec
+public import Tamalean.Core.Theory.SortedInsertSound
+import Tamalean.Core.ModuloE.EquationsSound
+import Tamalean.Core.Theory.NormalizationSpecSound
 
 /-!
 # The AC engine, against the specification

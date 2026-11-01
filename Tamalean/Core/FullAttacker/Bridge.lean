@@ -1,7 +1,9 @@
 module
 
-public import Tamalean.Core.FullAttacker.Simulation
-public import Tamalean.Core.FullAttacker.Inclusion
+import Tamalean.Core.FullAttacker.Simulation
+import Tamalean.Core.FullAttacker.Inclusion
+public import Tamalean.Core.FullAttacker.Requirements
+public import Tamalean.Core.FullAttacker.Registry
 
 /-!
 # The bridge to the full attacker

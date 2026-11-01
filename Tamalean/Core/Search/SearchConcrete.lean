@@ -1,7 +1,12 @@
 module
 
-public import Tamalean.Core.Search.SearchInstances
+import Tamalean.Core.Search.SearchInstances
 public import Tamalean.Core.Search.Invariant.Shape
+import Tamalean.Core.Search.AttackerMoves
+import Tamalean.Core.Search.FormulaMoves
+import Tamalean.Core.Search.Invariant.GuardSim
+import Tamalean.Core.Search.Invariant.GuardedUniversals
+import Tamalean.Core.Search.ReachedSound
 
 /-!
 # The search's moves supply no name with a prime where the context has none

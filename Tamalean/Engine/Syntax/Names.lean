@@ -1,7 +1,8 @@
 module
 
-public import Tamalean.Engine.Syntax.Formula
-public import Tamalean.Engine.Syntax.Rule
+import Tamalean.Engine.Syntax.Formula
+import Tamalean.Engine.Syntax.Rule
+public import Tamalean.Engine.Syntax.Term
 
 /-!
 # Public names without a prime

@@ -1,9 +1,14 @@
 module
 
 public import Tamalean.Engine.Proof.Sources.SourceCases
-public import Tamalean.Core.Proof.Checker.RenameSound
+import Tamalean.Core.Proof.Checker.RenameSound
 public import Tamalean.Core.Proof.Sources.GraphSourcesSound
 public import Tamalean.Core.Proof.Checker.LemmaReuseSound
+public import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
+import Tamalean.Core.Proof.Checker.InstantiateSound
+import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
+import Tamalean.Core.Proof.Constraints.IrreducibleSound
 
 /-!
 # Source tables: the covering theorem

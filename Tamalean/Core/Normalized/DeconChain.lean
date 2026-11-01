@@ -3,7 +3,7 @@ module
 public import Tamalean.Engine.Syntax.Attacker
 public import Tamalean.Engine.Syntax.Deconstruction
 public import Tamalean.Engine.Normalized.RegistryEvidence
-public import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Normalized.Origination
 public import Tamalean.Core.Normalized.Providers
 
 /-!

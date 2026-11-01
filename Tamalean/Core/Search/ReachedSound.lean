@@ -3,7 +3,9 @@ module
 public import Tamalean.Engine.Search.Reachable
 public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 public import Tamalean.Core.Search.CaseSupply
-public import Tamalean.Core.Proof.Sources.SourceCasesSound
+import Tamalean.Core.Proof.Sources.SourceCasesSound
+import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
+public import Mathlib.Data.List.GetD
 
 /-!
 # Every move the search takes is checked, and so is every plan's

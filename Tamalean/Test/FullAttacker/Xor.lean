@@ -14,6 +14,8 @@ meta import Tamalean.Test.Frontend.Builtins
 meta import Tamalean.Test.Attacker.XorGap
 meta import Tamalean.Theories.Xor
 meta import Tamalean.Examples.Xor
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The bridge to the full attacker over xor

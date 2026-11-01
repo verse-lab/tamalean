@@ -1,9 +1,10 @@
 module
 
-public import Tamalean.Engine.Theory.RTheoryFresh
-public import Tamalean.Engine.Normalized.DestructorFree
-public import Tamalean.Engine.Theory.DestructorConservative
-public import Tamalean.Engine.Proof.Sources.AtomicSources
+import Tamalean.Engine.Theory.RTheoryFresh
+import Tamalean.Engine.Normalized.DestructorFree
+import Tamalean.Engine.Theory.DestructorConservative
+import Tamalean.Engine.Proof.Sources.AtomicSources
+public import Tamalean.Engine.Theory.Theory
 
 /-! # The freshness law a destructor carrier *does* satisfy
 

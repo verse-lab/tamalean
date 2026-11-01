@@ -1,6 +1,11 @@
 module
 
 public import Tamalean.Core.Search.Invariant.Unifiers
+public import Tamalean.Core.Search.Invariant.Shape
+import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Core.Search.Invariant.Decompositions
+import Tamalean.Core.Search.Invariant.SidesRecorded
 
 /-!
 # Every edge joins one fact, and every action is observed, under every solution of the equations

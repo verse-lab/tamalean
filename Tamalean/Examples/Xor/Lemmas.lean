@@ -6,6 +6,8 @@ public import Tamalean.Examples.Xor.AgreementTag
 meta import Tamalean.Examples.Xor.Traces
 meta import Tamalean.Examples.Xor.Secrecy
 meta import Tamalean.Examples.Xor.AgreementTag
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The four lemmas of `LAK06.spthy`, settled as Tamarin settles them

@@ -1,9 +1,10 @@
 module
 
 public import Tamalean.Engine.Normalized.DestructorFree
-public import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Normalized.Origination
 public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Theory.ACComposable
+import Tamalean.Core.Theory.ACComposable
+public import Tamalean.Core.Normalized.Semantics
 
 /-!
 # Destructor-freeness: the proofs

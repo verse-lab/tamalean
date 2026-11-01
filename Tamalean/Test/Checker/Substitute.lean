@@ -10,6 +10,8 @@ meta import Tamalean.Theories.DHGroup
 meta import Tamalean.Examples.DH.Certified
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Test.Reuse.Lemmas
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Substituting a definition

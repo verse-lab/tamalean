@@ -8,6 +8,8 @@ meta import Tamalean.Theories.DHGroup.NormalDeduction
 meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Test.Spthy.DHExponent
 meta import Tamalean.Test.Redundancy.NormalConstruction
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Normal deduction under Diffie–Hellman, end to end

@@ -2,8 +2,10 @@ module
 
 public import Tamalean.Engine.Syntax.Evaluated
 public import Tamalean.Engine.Search.RefutationSearch
-public import Tamalean.Engine.Search.WitnessDiagnosis
-public import Tamalean.Engine.Normalized.ConstraintEval
+import Tamalean.Engine.Search.WitnessDiagnosis
+import Tamalean.Engine.Normalized.ConstraintEval
+public import Tamalean.Engine.Normalized.Witness
+public import Tamalean.Engine.NonRedundant.GuardedInvariance
 
 /-!
 # Attack extraction: what a trace from a leaf is made of

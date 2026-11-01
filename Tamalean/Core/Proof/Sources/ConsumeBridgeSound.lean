@@ -1,8 +1,13 @@
 module
 
-public import Tamalean.Engine.Proof.Sources.ConsumeBridge
-public import Tamalean.Core.Proof.Matching.CertCheckSound
-public import Tamalean.Core.Normalized.LinearitySound
+import Tamalean.Engine.Proof.Sources.ConsumeBridge
+import Tamalean.Core.Proof.Matching.CertCheckSound
+import Tamalean.Core.Normalized.LinearitySound
+public import Tamalean.Engine.Proof.Matching.Unify
+public import Tamalean.Engine.Normalized.Linearity
+import Tamalean.Core.Proof.Matching.UnifySound
+public import Mathlib.Data.Finset.Basic
+public import Mathlib.Data.List.GetD
 
 /-!
 # The consumption bridge: the proofs

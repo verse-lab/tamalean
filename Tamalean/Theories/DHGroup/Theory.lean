@@ -1,7 +1,11 @@
 module
 
 public import Tamalean.Theories.DHGroup.NormalizeSpec
-public import Tamalean.Core.Normalized.ModuloTheorySound
+import Tamalean.Core.Normalized.ModuloTheorySound
+public import Tamalean.Core.Theory.RTheorySound
+public import Tamalean.Engine.Normalized.ModuloTheory
+import Tamalean.Theories.DHMonoid.NormalizeSpec
+public import Mathlib.Data.Finset.Basic
 
 public section
 

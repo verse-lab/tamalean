@@ -10,6 +10,8 @@ meta import Tamalean.Core.Proof.Checker.LemmaReuseSound
 meta import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 meta import Tamalean.Engine.Search.RefutationSearch
 meta import Tamalean.Core
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Reuse modulo the DH theory

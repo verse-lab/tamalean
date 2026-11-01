@@ -2,6 +2,8 @@ module
 
 public import Tamalean.Examples.DH.Model
 meta import Tamalean.Examples.DH.Model
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Diffie–Hellman leaves the corpus does not have yet

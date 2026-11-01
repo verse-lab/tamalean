@@ -1,7 +1,14 @@
 module
 
-public import Tamalean.Core.Search.RealizationSound
-public import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Search.RealizationSound
+import Tamalean.Core.Proof.Checker.NodeEqSound
+public import Tamalean.Core.Search.GoalReader
+public import Tamalean.Engine.Search.Driver
+public import Tamalean.Core.Search.Invariant.Unifiers
+import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.SolvedFormSound
 
 /-!
 # Progress at failures of the solved check

@@ -2,6 +2,8 @@ module
 
 public import Tamalean.Examples.DH.Properties
 meta import Tamalean.Examples.DH.Properties
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The DH model: the two roles' keys, raw and modulo DH

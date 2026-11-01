@@ -1,9 +1,12 @@
 module
 
-public import Tamalean.Engine.Theory.DestructorLayer
-public import Tamalean.Engine.Theory.Spine
+import Tamalean.Engine.Theory.DestructorLayer
+import Tamalean.Engine.Theory.Spine
 public import Tamalean.Engine.Theory.NormalizationSpec
-public import Tamalean.Engine.Theory.FreshSubterm
+import Tamalean.Engine.Theory.FreshSubterm
+public import Tamalean.Engine.Theory.RTheory
+public import Tamalean.Engine.Syntax.Rewrite
+public import Tamalean.Engine.Theory.DestructorMatch
 
 /-!
 # The ground layer: equations whose right-hand side is a public constant

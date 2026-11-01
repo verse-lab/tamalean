@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Engine.Theory.Clash
+import Tamalean.Engine.Theory.Clash
 public import Tamalean.Engine.Theory.Spine
 public import Tamalean.Engine.Theory.ACNormalize
 

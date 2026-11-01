@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.Groups
-public import Tamalean.Core.ModuloE.EquationsSound
+import Tamalean.Core.ModuloE.EquationsSound
 public import Tamalean.Engine.Theory.NormalizationSpec
 
 /-!

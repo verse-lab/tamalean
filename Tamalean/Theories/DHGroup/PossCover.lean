@@ -2,8 +2,12 @@ module
 
 public import Tamalean.Theories.DHGroup.Possible
 public import Tamalean.Core.Proof.Invariants.InvariantCoverSound
-public import Tamalean.Core.Proof.Invariants.ExposureCoverSound
-public import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
+import Tamalean.Core.Proof.Invariants.ExposureCoverSound
+import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
+public import Tamalean.Core.Proof.Sources.GraphSourcesSound
+public import Tamalean.Engine.Proof.Sources.GraphSourceCases
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 
 /-!
 # The DH possibility domain, and the zero-case source for honest DH keys

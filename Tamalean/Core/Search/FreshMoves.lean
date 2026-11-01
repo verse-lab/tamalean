@@ -1,6 +1,13 @@
 module
 
-public import Tamalean.Core.Search.OrderMoves
+import Tamalean.Core.Search.OrderMoves
+public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Engine.Search.Driver
+public import Tamalean.Core.Search.Resolution
+import Tamalean.Core.Search.EagerMoves
+import Tamalean.Core.Search.GraphProgress
+import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.AttackerMoves
 
 /-!
 # The collision of a fresh name two steps take, or generate

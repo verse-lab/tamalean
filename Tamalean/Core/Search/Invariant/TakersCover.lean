@@ -1,6 +1,8 @@
 module
 
-public import Tamalean.Core.Search.Invariant.NodesOfRegistry
+import Tamalean.Core.Search.Invariant.NodesOfRegistry
+public import Tamalean.Core.Search.Invariant.Pieces
+import Tamalean.Core.Normalized.NodeSound
 
 /-!
 # Every node covers its rule's parameters

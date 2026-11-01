@@ -1,10 +1,12 @@
 module
 
 public import Tamalean.Core.FullAttacker.Swap
-public import Tamalean.Core.FullAttacker.Registry
+import Tamalean.Core.FullAttacker.Registry
 public import Tamalean.Core.NonRedundant.DeconstructionFirst
 public import Tamalean.Core.Theory.DestructorLayerSound
 public import Tamalean.Core.Theory.GroundLayerSound
+public import Tamalean.Core.Normalized.ConstructorLaws
+import Tamalean.Core.Theory.DestructorMatchSound
 
 /-!
 # What the bridge to the full attacker needs of a model

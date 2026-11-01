@@ -2,6 +2,8 @@ module
 
 public import Tamalean.Theories.Xor.Normalize
 public import Tamalean.Core.Theory.ACNormalizeSpec
+import Tamalean.Core.ModuloE.EquationsSound
+import Tamalean.Core.Theory.BagCountSound
 
 @[expose] public section
 

@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Theory.SpineSubterm
+import Tamalean.Core.Theory.SpineSubterm
 
 /-!
 # The AC engine is composable

@@ -12,6 +12,8 @@ meta import Tamalean.Test.Frontend.Builtins
 meta import Tamalean.Test.Frontend.GroundEquations
 meta import Tamalean.Theories.DHGroup
 meta import Tamalean.Examples.DH
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The bridge to the full attacker over Diffie-Hellman

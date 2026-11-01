@@ -1,10 +1,13 @@
 module
 
 public import Tamalean.Theories.DHGroup.Theory
-public import Tamalean.Theories.DHGroup.LeafAttr
+import Tamalean.Theories.DHGroup.LeafAttr
 public import Tamalean.Core.Proof.Leaves.Lemmas
 public import Tamalean.Core.Theory.DestructorLayerSound
 public import Tamalean.Core.Theory.GroundLayerSound
+public import Tamalean.Core.Proof.Leaves.ACOp
+public import Tamalean.Core.Proof.Leaves.Theory
+import Tamalean.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # The Diffie–Hellman group's lemmas for the leaf tactics

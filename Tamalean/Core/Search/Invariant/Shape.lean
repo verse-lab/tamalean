@@ -1,10 +1,16 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Decompositions
-public import Tamalean.Core.Proof.Matching.MatchDom
-public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-public import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Search.Invariant.Decompositions
+import Tamalean.Core.Proof.Matching.MatchDom
+import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Core.Proof.Checker.NodeEqSound
 public import Tamalean.Core.Proof.Constraints.ExpandSound
+public import Tamalean.Core.Search.Invariant.Pieces
+public import Tamalean.Core.Proof.Checker.InstantiateSound
+import Tamalean.Core.Proof.Checker.KdChainsSound
+import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Sources.SourceCasesSound
 
 /-!
 # Every context the checker reaches passes the shape tests of its seed

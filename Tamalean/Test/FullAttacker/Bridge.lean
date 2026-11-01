@@ -12,6 +12,8 @@ meta import Tamalean.Test.Semantics.RenamingInvariance
 meta import Tamalean.Test.FullAttacker.FullRegistry
 meta import Tamalean.Test.Frontend.Builtins
 meta import Tamalean.Test.Frontend.GroundEquations
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The bridge to the full attacker, on MinimalPSK, `minimal.spthy` and models with ground equations

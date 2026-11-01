@@ -1,14 +1,16 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.KdChains
-public import Tamalean.Core.Normalized.DeconChain
-public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-public import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Core.Normalized.DeconChain
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+import Tamalean.Core.Proof.Constraints.ExpandSound
 public import Tamalean.Core.Proof.Constraints.Extending
-public import Tamalean.Core.Proof.Checker.ExploitSound
-public import Tamalean.Core.Proof.Checker.NodeBindingSound
-public import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Proof.Checker.ExploitSound
+import Tamalean.Core.Proof.Checker.NodeBindingSound
+import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Normalized.Origination
+public import Mathlib.Data.List.GetD
 
 /-!
 # Where a `KD` comes from: the proofs

@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Theory.DestructorLayer
-public import Tamalean.Engine.Theory.Spine
-public import Tamalean.Engine.Theory.NormalizationSpec
+import Tamalean.Engine.Theory.Spine
+import Tamalean.Engine.Theory.NormalizationSpec
 
 /-!
 # Destructor-free terms

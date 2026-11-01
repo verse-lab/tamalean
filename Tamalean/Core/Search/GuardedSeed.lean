@@ -3,6 +3,7 @@ module
 public import Tamalean.Engine.Search.Guarded
 public import Tamalean.Core.Search.SeedSound
 public import Tamalean.Core.Search.CoveredSlots
+import Tamalean.Core.Search.GuardsMatch
 
 /-!
 # The seed of a guarded lemma covers its slots

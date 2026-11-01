@@ -8,6 +8,8 @@ meta import Tamalean.Examples.DH.Properties
 meta import Tamalean.Core.Normalized.QuotientTransfer
 meta import Tamalean.Core.Normalized.GroundConservativeSound
 meta import Tamalean.Theories.DHGroup
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The DH model modulo its equations, and the transfer from the base model

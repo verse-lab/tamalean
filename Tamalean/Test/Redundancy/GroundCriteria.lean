@@ -4,6 +4,8 @@ public import Tamalean.Test.Redundancy.FreshNames
 public import Tamalean.Test.Frontend.Signature
 meta import Tamalean.Test.Redundancy.FreshNames
 meta import Tamalean.Test.Frontend.Signature
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Fresh names and deconstruction before construction over ground equations

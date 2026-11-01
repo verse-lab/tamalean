@@ -6,6 +6,7 @@ public import Tamalean.Engine.Syntax.Deconstruction
 public import Tamalean.Engine.Normalized.RegistryEvidence
 public import Tamalean.Engine.Proof.Checker.Exploit
 public import Tamalean.Engine.Proof.Checker.NodeBinding
+public import Tamalean.Engine.Proof.Checker.NodeEq
 
 /-!
 # Where a `KD` comes from: chains of deconstruction steps

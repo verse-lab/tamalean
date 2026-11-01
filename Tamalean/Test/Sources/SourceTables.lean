@@ -6,6 +6,8 @@ public import Tamalean.Engine.Tactics.SourceTables
 meta import Tamalean.Core
 meta import Tamalean.Theories.DHGroup
 meta import Tamalean.Engine.Tactics.SourceTables
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Source tables: a model's table computed, emitted and certified

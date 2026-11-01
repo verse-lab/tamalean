@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core
 
 /-!
 # The open-equality closer, on a two-symbol signature

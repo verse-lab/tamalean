@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.SlotClasses
-public import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Proof.Constraints.ConstraintSound
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
 
 /-!
 # The classes of slots: the proofs

@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Engine.Proof.Sources.GraphSources
+import Tamalean.Engine.Proof.Sources.GraphSources
 public import Tamalean.Engine.Proof.Checker.Exploit
 
 /-!

@@ -6,6 +6,10 @@ public import Tamalean.Test.Tactics.GrindLeaves
 meta import Tamalean.Test.Redundancy.UnionElements
 meta import Tamalean.Test.Redundancy.Pairing
 meta import Tamalean.Test.Tactics.GrindLeaves
+import Tamalean.Theories.Multiset.LeafAttr
+import Tamalean.Theories
+meta import Tamalean.Theories.Multiset.LeafAttr
+meta import Tamalean.Theories
 
 /-!
 # Multiset union: leaves in Lean's context

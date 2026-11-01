@@ -1,6 +1,9 @@
 module
 
-public import Tamalean.Core.Normalized.ModuloTheorySound
+import Tamalean.Core.Normalized.ModuloTheorySound
+public import Tamalean.Core.Normalized.RegistrySound
+public import Tamalean.Engine.Normalized.ModuloTheory
+public import Mathlib.Data.Finset.Basic
 
 /-!
 # The full attacker: an attacker that also applies destructors

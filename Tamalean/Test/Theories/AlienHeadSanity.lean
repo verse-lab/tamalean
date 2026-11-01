@@ -3,6 +3,9 @@ module
 public import Tamalean.Core.Theory.DestructorAlienHead
 public import Tamalean.Theories.Xor.Composable
 public import Tamalean.Theories.DHGroup.Composable
+import Tamalean.Core.Theory.ACComposable
+import Tamalean.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Theories
 
 /-!
 # Sanity: the alien-head law holds for every composable builtin, with no per-theory proof

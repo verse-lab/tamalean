@@ -122,6 +122,7 @@ public import Tamalean.Test.Theories.DestructorConservative
 public import Tamalean.Test.Theories.NormalizationSpec
 public import Tamalean.Test.Theories.RTheoryFresh
 public import Tamalean.Test.Theories.XorTheory
+public import Tamalean.Theories.Multiset.LeafAttr
 
 /-!
 # The test library

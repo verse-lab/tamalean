@@ -3,9 +3,11 @@ module
 public import Tamalean.Engine.Proof.Checker.RefutationChecker
 public import Tamalean.Engine.Proof.Sources.SourceCases
 public import Tamalean.Engine.Proof.Sources.GraphSources
-public import Tamalean.Engine.NonRedundant.GuardedInvariance
-public import Tamalean.Engine.Normalized.ModuloTheory
+import Tamalean.Engine.NonRedundant.GuardedInvariance
+import Tamalean.Engine.Normalized.ModuloTheory
 public import Tamalean.Engine.Normalized.ConstraintLanguage
+public import Tamalean.Engine.Theory.ACNormalize
+import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
 
 /-!
 # The reductions over non-redundant traces

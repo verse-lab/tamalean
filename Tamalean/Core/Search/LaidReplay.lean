@@ -4,6 +4,9 @@ public import Tamalean.Core.Search.RealizationSound
 public import Tamalean.Core.Search.LayoutSound
 public import Tamalean.Core.Normalized.ProvidersReplay
 public import Tamalean.Core.Search.Invariant.KULogged
+import Tamalean.Core.Normalized.ConstraintEvalSound
+import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.SolvedFormSound
 
 /-!
 # The trace read off a solved leaf replays

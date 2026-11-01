@@ -1,8 +1,9 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.LemmaReuse
-public import Tamalean.Core.Proof.Checker.InstantiateSound
+import Tamalean.Core.Proof.Checker.InstantiateSound
 public import Tamalean.Core.Normalized.ModuloTheorySound
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
 
 /-!
 # Reusing proved lemmas: the proofs

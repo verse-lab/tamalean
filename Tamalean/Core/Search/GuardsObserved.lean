@@ -1,6 +1,7 @@
 module
 
-public import Tamalean.Core.Search.SteplessSupplied
+import Tamalean.Core.Search.SteplessSupplied
+public import Tamalean.Core.Search.GuardsMatch
 
 /-!
 # The trace read off a solved leaf logs a guard's action where the leaf observes it

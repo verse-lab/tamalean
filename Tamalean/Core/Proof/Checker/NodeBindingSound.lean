@@ -3,6 +3,7 @@ module
 public import Tamalean.Engine.Proof.Checker.NodeBinding
 public import Tamalean.Core.Normalized.NodeSound
 public import Tamalean.Core.Proof.Matching.UnifySound
+public import Tamalean.Engine.Proof.Matching.MatchSound
 
 /-!
 # Unifying a new node with its goal: the proofs

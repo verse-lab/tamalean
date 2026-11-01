@@ -10,6 +10,8 @@ meta import Tamalean.Core
 meta import Tamalean.Engine.Search.RefutationSearch
 meta import Tamalean.Examples.Minimal.Pattern
 meta import Tamalean.Examples.DH.Model
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Unifying a new node with its goal

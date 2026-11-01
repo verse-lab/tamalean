@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.OpenEquality
+public import Tamalean.Engine.Proof.Constraints.Constraint
 
 /-!
 # Solving an equation in a group for a metavariable

@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.Normalized.ConstraintLanguageSound
 public import Tamalean.Core.Normalized.RegistrySound
+import Tamalean.Core.Normalized.Origination
 
 /-!
 # Nodes: the substitution lemma, node uniqueness, and the expansion

@@ -1,7 +1,10 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.DefVariants
-public import Tamalean.Core.Proof.Checker.SolveForSound
+import Tamalean.Core.Proof.Checker.SolveForSound
+public import Tamalean.Core.Proof.Constraints.Extending
+import Tamalean.Core.Proof.Constraints.IrreducibleSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 
 /-!
 # The variants of a term whose normal form a constraint asks for: the proofs

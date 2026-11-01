@@ -4,7 +4,9 @@ public import Tamalean.Engine.Proof.Invariants.InvariantCover
 public import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
 public import Tamalean.Engine.Normalized.RegistryEvidence
 public import Tamalean.Engine.Proof.Sources.GraphSourceCases
-public import Tamalean.Engine.Theory.DestructorLayer
+import Tamalean.Engine.Theory.DestructorLayer
+public import Tamalean.Engine.Proof.Sources.GraphSources
+public import Tamalean.Engine.Normalized.StandardRegistry
 
 /-!
 # Where a keyed term comes from, derived from the rules

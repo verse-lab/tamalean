@@ -4,6 +4,8 @@ public import Tamalean.Examples.DH.ExposureLaw
 public import Tamalean.Examples.DH.SourcesGroup
 meta import Tamalean.Examples.DH.ExposureLaw
 meta import Tamalean.Examples.DH.SourcesGroup
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The signature source: this model's counterpart of Tamarin's `types [sources]`

@@ -3,6 +3,7 @@ module
 public import Tamalean.Engine.Proof.Constraints.Heads
 public import Tamalean.Core.Proof.Constraints.SortedClashSound
 public import Tamalean.Core.Theory.GroundLayerSound
+public import Tamalean.Core.Theory.DestructorMatchSound
 
 /-!
 # The heads a normal form may have: the law and the proofs

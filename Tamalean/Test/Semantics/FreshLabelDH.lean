@@ -2,6 +2,8 @@ module
 
 public import Tamalean.Examples.DH.Model
 meta import Tamalean.Examples.DH.Model
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # `dh.spthy`: the built-in `Fresh` label of the `fr` rule

@@ -1,8 +1,11 @@
 module
 
-public import Tamalean.Theories.DHGroup.Theory
+import Tamalean.Theories.DHGroup.Theory
 public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Theory.SpineSubterm
+import Tamalean.Core.Theory.SpineSubterm
+public import Tamalean.Theories.DHGroup.NormalizeSpec
+import Tamalean.Theories.DHMonoid.NormalizeSpec
+public import Mathlib.Data.Finset.Basic
 
 /-!
 # The DH group is composable

@@ -1,7 +1,10 @@
 module
 
-public import Tamalean.Core.Search.Invariant.EvalGuardSim
-public import Tamalean.Core.Proof.Checker.InstantiateSound
+import Tamalean.Core.Search.Invariant.EvalGuardSim
+import Tamalean.Core.Proof.Checker.InstantiateSound
+public import Tamalean.Core.Search.Invariant.GuardSim
+public import Tamalean.Core.Normalized.TraceEvalDecided
+public import Tamalean.Core.Normalized.FormulaInstSound
 
 /-!
 # What the check reads of a universal survives a renaming of its variables

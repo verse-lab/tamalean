@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Engine.Normalized.FormulaInst
 public import Tamalean.Core.Normalized.TraceFormula
-public import Tamalean.Core.Normalized.DestructorFreeSound
+import Tamalean.Core.Normalized.DestructorFreeSound
 
 /-!
 # Instantiating formulas: the proofs

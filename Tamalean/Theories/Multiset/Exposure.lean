@@ -1,8 +1,13 @@
 module
 
-public import Tamalean.Theories.Multiset.NormalForm
-public import Tamalean.Core.Proof.Invariants.ACLayerAtoms
-public import Tamalean.Core.Proof.Invariants.ExposureCoverSound
+import Tamalean.Theories.Multiset.NormalForm
+import Tamalean.Core.Proof.Invariants.ACLayerAtoms
+import Tamalean.Core.Proof.Invariants.ExposureCoverSound
+public import Tamalean.Engine.Proof.Invariants.TheoryExposure
+public import Tamalean.Core.Theory.UnionNormalForm
+public import Tamalean.Theories.Multiset.Attacker
+import Tamalean.Core.Proof.Invariants.TheoryExposureSound
+public import Mathlib.Data.List.GetD
 
 public section
 

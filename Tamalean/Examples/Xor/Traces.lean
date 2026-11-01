@@ -2,6 +2,8 @@ module
 
 public import Tamalean.Examples.Xor.Properties
 meta import Tamalean.Examples.Xor.Properties
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # LAK06: the two lemmas settled by a concrete trace

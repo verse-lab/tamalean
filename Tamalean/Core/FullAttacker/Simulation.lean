@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Core.FullAttacker.Requirements
+public import Tamalean.Core.FullAttacker.Registry
 
 /-!
 # Simulating the full attacker with the registry's

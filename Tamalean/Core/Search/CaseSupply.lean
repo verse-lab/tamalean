@@ -1,8 +1,11 @@
 module
 
-public import Tamalean.Engine.Search.Reachable
-public import Tamalean.Core.Proof.Checker.SubstituteSound
-public import Tamalean.Core.Proof.Checker.NormalizeSound
+import Tamalean.Engine.Search.Reachable
+import Tamalean.Core.Proof.Checker.SubstituteSound
+import Tamalean.Core.Proof.Checker.NormalizeSound
+public import Tamalean.Engine.Proof.Checker.RedundancyChecker
+import Tamalean.Core.Proof.Constraints.IrreducibleSound
+public import Mathlib.Data.Finset.Basic
 
 /-!
 # Every case of a checked reduction is bounded by its supply

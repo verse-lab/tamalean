@@ -1,6 +1,7 @@
 module
 
-public import Tamalean.Engine.Normalized.Registry
+import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Syntax.Pattern
 
 /-!
 # Linear facts

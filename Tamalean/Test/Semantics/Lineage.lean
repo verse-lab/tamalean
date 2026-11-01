@@ -1,6 +1,9 @@
 module
 
 public import Tamalean.Core.Proof.Uniqueness.Lineage
+import Tamalean.Core.Normalized.FreshnessSound
+import Tamalean.Engine.Normalized.Freshness
+import Tamalean.Core
 
 /-!
 # Lineage: validation at depth 2

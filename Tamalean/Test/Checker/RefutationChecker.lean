@@ -1,6 +1,9 @@
 module
 
 public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Core.Normalized.FreshnessSound
+import Tamalean.Core.Proof.Sources.TraceFacts
+import Tamalean.Core
 
 /-!
 # The refutation checker: focused computations and tripwires

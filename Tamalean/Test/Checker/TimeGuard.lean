@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.Proof.Constraints.TimeGuardSound
 public import Tamalean.Test.Checker.OpenEquality
+import Tamalean.Core
 
 /-!
 # The time-guard closer: regression examples

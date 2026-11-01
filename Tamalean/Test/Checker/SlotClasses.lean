@@ -10,6 +10,12 @@ meta import Tamalean.Core.Proof.Leaves.Lemmas
 meta import Tamalean.Engine.Search.RefutationSearch
 meta import Tamalean.Engine.Tactics.LeafAutomation
 meta import Tamalean.Test.Checker.OpenEquality
+import Tamalean.Core.NonRedundant.TraceSurgery
+import Tamalean.Engine.Search.PlanEncoding
+import Tamalean.Core
+meta import Tamalean.Core.NonRedundant.TraceSurgery
+meta import Tamalean.Engine.Search.PlanEncoding
+meta import Tamalean.Core
 
 /-!
 # The closers on time points: regression examples

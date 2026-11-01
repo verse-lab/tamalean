@@ -1,11 +1,18 @@
 module
 
 public import Tamalean.Core.Search.RealizationSound
-public import Tamalean.Core.Search.LayoutSound
-public import Tamalean.Core.Search.ProgressMoves
-public import Tamalean.Core.Proof.Constraints.TimeGuardSound
-public import Tamalean.Core.Normalized.FormulaInstSound
-public import Tamalean.Core.Normalized.ConstraintEvalSound
+import Tamalean.Core.Search.LayoutSound
+import Tamalean.Core.Search.ProgressMoves
+import Tamalean.Core.Proof.Constraints.TimeGuardSound
+import Tamalean.Core.Normalized.FormulaInstSound
+import Tamalean.Core.Normalized.ConstraintEvalSound
+public import Tamalean.Engine.Search.Reachable
+public import Tamalean.Core.Normalized.WitnessSound
+import Tamalean.Core.Normalized.ConstructorLaws
+import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Search.Invariant.SidesRecorded
+import Tamalean.Core.Search.SolvedFormSound
 
 /-!
 # The formulas of a solved leaf on the built trace

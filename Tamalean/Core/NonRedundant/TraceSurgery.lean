@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Core.NonRedundant.Redundancy
-public import Tamalean.Core.Normalized.Origination
-public import Tamalean.Core.Normalized.TraceReplay
+import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Normalized.TraceReplay
 
 /-!
 # Trace surgery: the lemmas redundancy eliminations are proved with

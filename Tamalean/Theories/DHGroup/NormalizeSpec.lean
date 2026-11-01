@@ -1,8 +1,11 @@
 module
 
 public import Tamalean.Theories.DHGroup.Signed
-public import Tamalean.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Theories.DHMonoid.NormalizeSpec
 public import Tamalean.Core.Theory.VariantsSound
+public import Tamalean.Engine.Theory.RTheory
+import Tamalean.Core.Theory.NormalizationSpecSound
+import Tamalean.Core.Theory.TermOrderSound
 
 @[expose] public section
 

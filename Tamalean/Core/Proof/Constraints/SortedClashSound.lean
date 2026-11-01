@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.SortedClash
-public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
 
 /-!
 # Terms that cannot have the required shape: the proofs

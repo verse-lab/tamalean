@@ -1,8 +1,9 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.Constraint
-public import Tamalean.Core.Normalized.ConstraintLanguageSound
-public import Tamalean.Core.Proof.Matching.UnifySound
+import Tamalean.Core.Normalized.ConstraintLanguageSound
+import Tamalean.Core.Proof.Matching.UnifySound
+public import Mathlib.Data.Finset.Basic
 
 /-!
 # The ceilings of a refutation context, and the supply of new names: the proofs

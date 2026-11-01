@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Core.Theory.RTheoryFreshSound
+import Tamalean.Core
 
 /-!
 # The strong-law rewrite carrier: tripwires

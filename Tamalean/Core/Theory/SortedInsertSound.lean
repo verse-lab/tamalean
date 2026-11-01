@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Engine.Theory.SortedInsert
-public import Tamalean.Core.Theory.TermOrderSound
+import Tamalean.Core.Theory.TermOrderSound
+public import Mathlib.Data.List.Basic
 
 /-!
 # Sorted insertion: the proofs

@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Core.Normalized.NodeSound
-public import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Proof.Constraints.ConstraintSound
+public import Tamalean.Engine.Proof.Constraints.Constraint
 
 /-!
 # The slots and metavariables of a context's expansion

@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Search.Goals
+public import Tamalean.Engine.Search.PlanEncoding
 
 /-!
 # The search's driver: its tiers, its fuel and its loop

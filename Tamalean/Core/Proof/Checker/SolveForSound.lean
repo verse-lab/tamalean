@@ -1,9 +1,10 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.SolveFor
-public import Tamalean.Core.Proof.Constraints.IrreducibleSound
+import Tamalean.Core.Proof.Constraints.IrreducibleSound
 public import Tamalean.Core.Proof.Constraints.Extending
-public import Tamalean.Core.Theory.GroupsSound
+import Tamalean.Core.Theory.GroupsSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 
 /-!
 # Solving an equation in a group for a metavariable: the proofs

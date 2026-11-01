@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.FullAttacker.RenamingInvariance
 public import Tamalean.Core.NonRedundant.GuardedInvarianceSound
+public import Tamalean.Core.Normalized.DestructorFreeSound
 
 /-!
 # Formulas under a renaming of normal forms: the proofs

@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Core.Theory.NormalizationSpecSound
+import Tamalean.Core
 
 /-!
 # Normalization specifications: the free theory

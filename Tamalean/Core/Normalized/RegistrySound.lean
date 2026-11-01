@@ -2,7 +2,8 @@ module
 
 public import Tamalean.Engine.Normalized.Registry
 public import Tamalean.Engine.Syntax.Attacker
-public import Tamalean.Core.Theory.TheorySound
+import Tamalean.Core.Theory.TheorySound
+public import Mathlib.Data.List.Basic
 
 /-!
 # The registry: the proofs

@@ -1,7 +1,11 @@
 module
 
 public import Tamalean.Core.Search.AttackerMoves
-public import Tamalean.Core.Search.GraphProgress
+import Tamalean.Core.Search.GraphProgress
+public import Tamalean.Core.Proof.Constraints.TimeGuardSound
+import Tamalean.Core.Proof.Sources.SourceCasesSound
+import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.RealizationSound
 
 /-!
 # Moves the search has at a leaf that is not solved

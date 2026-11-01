@@ -1,7 +1,9 @@
 module
 
 public import Tamalean.Engine.Normalized.ModuloTheory
-public import Tamalean.Core.Normalized.QuotientTransfer
+import Tamalean.Core.Normalized.QuotientTransfer
+public import Tamalean.Core.Normalized.TraceFormula
+public import Tamalean.Core.ModuloE.QuotientSemantics
 
 /-!
 # The equations a registry's theorems are about

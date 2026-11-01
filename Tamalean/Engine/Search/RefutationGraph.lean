@@ -1,6 +1,8 @@
 module
 
-public import Tamalean.Engine.Proof.Checker.RefutationChecker
+import Tamalean.Engine.Proof.Checker.RefutationChecker
+public import Tamalean.Engine.Proof.Constraints.Constraint
+public import Tamalean.Engine.Proof.Checker.Refutation
 
 /-!
 # The graph model of a refutation context, and its text rendering

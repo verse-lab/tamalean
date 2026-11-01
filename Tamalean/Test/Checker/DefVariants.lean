@@ -12,6 +12,8 @@ meta import Tamalean.Engine.Tactics.LeafAutomation
 meta import Tamalean.Engine.Search.SolvedCheck
 meta import Tamalean.Core.Proof.Constraints.SortedClashSound
 meta import Tamalean.Test.Reuse.Lemmas
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The variants of a term whose normal form a constraint asks for

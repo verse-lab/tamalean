@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Matching.Unify
-public import Tamalean.Core.Proof.Matching.MatchDom
-public import Tamalean.Core.Proof.Matching.ValuationsBridge
+import Tamalean.Core.Proof.Matching.MatchDom
+import Tamalean.Core.Proof.Matching.ValuationsBridge
 
 /-!
 # Unification chasing: the proofs

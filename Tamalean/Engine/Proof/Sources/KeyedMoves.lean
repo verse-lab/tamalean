@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Sources.AtomicSources
-public import Tamalean.Engine.Syntax.Attacker
+import Tamalean.Engine.Syntax.Attacker
+public import Tamalean.Engine.Normalized.Registry
 
 /-!
 # Keyed moves: where a destructor extracts, and which keys it needs

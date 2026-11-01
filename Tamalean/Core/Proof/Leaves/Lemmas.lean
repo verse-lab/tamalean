@@ -1,10 +1,13 @@
 module
 
 public import Tamalean.Core.Proof.Leaves.Realize
-public import Tamalean.Core.Proof.Leaves.Attr
-public import Tamalean.Core.Proof.Leaves.Theory
-public import Tamalean.Core.Proof.Leaves.ACOp
+import Tamalean.Core.Proof.Leaves.Attr
+import Tamalean.Core.Proof.Leaves.Theory
+import Tamalean.Core.Proof.Leaves.ACOp
 public import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Core.Normalized.DestructorFreeSound
+import Tamalean.Core.Normalized.FreshnessSound
+import Tamalean.Core.Normalized.Origination
 
 /-!
 # The translation lemmas of the leaf tactics

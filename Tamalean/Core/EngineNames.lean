@@ -64,6 +64,106 @@ meta import Tamalean.Core.Proof.Sources.SourceCasesSound
 meta import Tamalean.Core.Search.SolvedFormSound
 meta import Tamalean.Core.Proof.Leaves.Lemmas
 meta import Tamalean.Core.FullAttacker.Instance
+import Tamalean.Core.Proof.Checker.RenameSound
+import Tamalean.Core.Search.Invariant.GuardedUniversals
+import Tamalean.Core.Search.Invariant.SidesRecorded
+import Tamalean.Core.Search.Invariant.EvalGuardSim
+import Tamalean.Core.Search.Invariant.RenameSim
+import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.Invariant.Decompositions
+import Tamalean.Core.Search.Invariant.NoNormalForm
+import Tamalean.Core.Search.Invariant.NodesOfRegistry
+import Tamalean.Core.FullAttacker.Bridge
+import Tamalean.Core.FullAttacker.Simulation
+import Tamalean.Core.Search.SeedSound
+import Tamalean.Core.Proof.Checker.DefVariantsSound
+import Tamalean.Core.Proof.Checker.KdChainsSound
+import Tamalean.Core.Proof.Checker.SubstituteSound
+import Tamalean.Core.Proof.Constraints.IrreducibleSound
+import Tamalean.Core.Proof.Checker.EdgesSound
+import Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
+import Tamalean.Core.Proof.Checker.NormalizeSound
+import Tamalean.Core.Proof.Checker.SolveForSound
+import Tamalean.Core.Normalized.ConstraintEvalSound
+import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Proof.Checker.NodeBindingSound
+import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import Tamalean.Core.Proof.Constraints.FreshTwiceSound
+import Tamalean.Core.Proof.Constraints.TimeGuardSound
+import Tamalean.Core.Proof.Invariants.KnowledgeAtom
+import Tamalean.Core.Proof.Checker.ExploitSound
+import Tamalean.Core.Proof.Constraints.ClashCloserSound
+import Tamalean.Core.Proof.Constraints.SlotClassesSound
+import Tamalean.Core.Theory.FreshSubtermSound
+import Tamalean.Core.Normalized.QuotientTransfer
+import Tamalean.Core.Theory.DestructorConservativeSound
+import Tamalean.Core.Normalized.StandardRegistrySound
+import Tamalean.Core.Proof.Uniqueness.Lineage
+import Tamalean.Core.Theory.DestructorAlienHead
+import Tamalean.Core.Proof.Sources.Deduction
+import Tamalean.Core.Proof.Constraints.AtomPartitionSound
+import Tamalean.Core.Proof.Leaves.ACOp
+import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
+import Tamalean.Core.Proof.Matching.MatchDom
+import Tamalean.Core.Proof.Matching.ValuationsBridge
+import Tamalean.Core.Proof.Leaves.Theory
+import Tamalean.Core.Theory.VariantsSound
+import Tamalean.Core.Theory.SpineSubterm
+import Tamalean.Core.Theory.ClashSound
+import Tamalean.Core.Theory.DestructorMatchSound
+import Tamalean.Core.Proof.Matching.Determinacy
+import Tamalean.Core.Theory.TermOrderSound
+import Tamalean.Core.Proof.Leaves.Attr
+meta import Tamalean.Core.Proof.Checker.RenameSound
+meta import Tamalean.Core.Search.Invariant.GuardedUniversals
+meta import Tamalean.Core.Search.Invariant.SidesRecorded
+meta import Tamalean.Core.Search.Invariant.EvalGuardSim
+meta import Tamalean.Core.Search.Invariant.RenameSim
+meta import Tamalean.Core.Search.ReachedSound
+meta import Tamalean.Core.Search.Invariant.Decompositions
+meta import Tamalean.Core.Search.Invariant.NoNormalForm
+meta import Tamalean.Core.Search.Invariant.NodesOfRegistry
+meta import Tamalean.Core.FullAttacker.Bridge
+meta import Tamalean.Core.FullAttacker.Simulation
+meta import Tamalean.Core.Search.SeedSound
+meta import Tamalean.Core.Proof.Checker.DefVariantsSound
+meta import Tamalean.Core.Proof.Checker.KdChainsSound
+meta import Tamalean.Core.Proof.Checker.SubstituteSound
+meta import Tamalean.Core.Proof.Constraints.IrreducibleSound
+meta import Tamalean.Core.Proof.Checker.EdgesSound
+meta import Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
+meta import Tamalean.Core.Proof.Checker.NormalizeSound
+meta import Tamalean.Core.Proof.Checker.SolveForSound
+meta import Tamalean.Core.Normalized.ConstraintEvalSound
+meta import Tamalean.Core.Proof.Checker.NodeEqSound
+meta import Tamalean.Core.Proof.Checker.NodeBindingSound
+meta import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+meta import Tamalean.Core.Proof.Constraints.FreshTwiceSound
+meta import Tamalean.Core.Proof.Constraints.TimeGuardSound
+meta import Tamalean.Core.Proof.Invariants.KnowledgeAtom
+meta import Tamalean.Core.Proof.Checker.ExploitSound
+meta import Tamalean.Core.Proof.Constraints.ClashCloserSound
+meta import Tamalean.Core.Proof.Constraints.SlotClassesSound
+meta import Tamalean.Core.Theory.FreshSubtermSound
+meta import Tamalean.Core.Normalized.QuotientTransfer
+meta import Tamalean.Core.Theory.DestructorConservativeSound
+meta import Tamalean.Core.Normalized.StandardRegistrySound
+meta import Tamalean.Core.Proof.Uniqueness.Lineage
+meta import Tamalean.Core.Theory.DestructorAlienHead
+meta import Tamalean.Core.Proof.Sources.Deduction
+meta import Tamalean.Core.Proof.Constraints.AtomPartitionSound
+meta import Tamalean.Core.Proof.Leaves.ACOp
+meta import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
+meta import Tamalean.Core.Proof.Matching.MatchDom
+meta import Tamalean.Core.Proof.Matching.ValuationsBridge
+meta import Tamalean.Core.Proof.Leaves.Theory
+meta import Tamalean.Core.Theory.VariantsSound
+meta import Tamalean.Core.Theory.SpineSubterm
+meta import Tamalean.Core.Theory.ClashSound
+meta import Tamalean.Core.Theory.DestructorMatchSound
+meta import Tamalean.Core.Proof.Matching.Determinacy
+meta import Tamalean.Core.Theory.TermOrderSound
+meta import Tamalean.Core.Proof.Leaves.Attr
 
 /-!
 # The proof library's constants that the tactics name

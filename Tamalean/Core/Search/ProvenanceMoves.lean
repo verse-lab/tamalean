@@ -1,6 +1,8 @@
 module
 
-public import Tamalean.Core.Search.OrderMoves
+import Tamalean.Core.Search.OrderMoves
+public import Tamalean.Core.Search.FormulaMoves
+import Tamalean.Core.Search.AttackerMoves
 
 /-!
 # The moves that record where a message variable comes from

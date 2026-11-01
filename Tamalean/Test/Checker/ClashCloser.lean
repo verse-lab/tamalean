@@ -2,6 +2,9 @@ module
 
 public import Tamalean.Core.Proof.Constraints.ClashCloserSound
 public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Core.Theory.DestructorMatchSound
+import Tamalean.Engine.Proof.Matching.MatchSound
+import Tamalean.Core
 
 /-!
 # The theory-aware clash closer, on a one-symbol signature

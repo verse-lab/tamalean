@@ -8,6 +8,8 @@ meta import Tamalean.Test.Spthy.DHExponent
 meta import Tamalean.Examples.Minimal.Pattern
 meta import Tamalean.Engine.Tactics.LeafAutomation
 meta import Tamalean.Engine.Search.SolvedCheck
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The normal-form condition, the variants of a symbol, and decomposition

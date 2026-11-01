@@ -3,6 +3,7 @@ module
 public import Tamalean.Theories.DHGroup.Factors
 public import Tamalean.Theories.DHGroup.Theory
 public import Tamalean.Core.Proof.Constraints.HeadsSound
+import Tamalean.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # The heads of Diffie–Hellman normal forms

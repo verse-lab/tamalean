@@ -6,6 +6,8 @@ public import Tamalean.Examples.DH.Certified
 meta import Tamalean.Examples.DH.Modulo
 meta import Tamalean.Examples.DH.Types
 meta import Tamalean.Examples.DH.Certified
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The seven lemmas of `dh.spthy`, proved

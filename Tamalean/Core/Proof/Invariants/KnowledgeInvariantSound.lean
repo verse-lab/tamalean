@@ -1,13 +1,16 @@
 module
 
 public import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
-public import Tamalean.Core.Normalized.StandardRegistrySound
-public import Tamalean.Core.Proof.Sources.TraceFacts
-public import Tamalean.Core.Proof.Sources.TraceFacts
-public import Tamalean.Engine.Proof.Checker.RefutationChecker
-public import Tamalean.Core.Proof.Sources.Deduction
-public import Tamalean.Core.Normalized.FreshnessSound
+import Tamalean.Core.Normalized.StandardRegistrySound
+import Tamalean.Core.Proof.Sources.TraceFacts
+import Tamalean.Core.Proof.Sources.TraceFacts
+import Tamalean.Engine.Proof.Checker.RefutationChecker
+import Tamalean.Core.Proof.Sources.Deduction
+import Tamalean.Core.Normalized.FreshnessSound
 public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Core.Normalized.Semantics
+public import Tamalean.Engine.Normalized.StandardRegistry
+public import Mathlib.Data.List.GetD
 
 /-!
 # Strong induction over attacker knowledge

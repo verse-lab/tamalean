@@ -3,6 +3,7 @@ module
 public import Tamalean.Core.Proof.Checker.RedundancyNormal
 public import Tamalean.Core.Proof.Checker.RedundancyFreshSound
 public import Tamalean.Core.NonRedundant.Known
+import Tamalean.Core.Proof.Sources.Deduction
 
 /-!
 # Normal deduction at a theory's symbols: the criterion, and what a theory supplies

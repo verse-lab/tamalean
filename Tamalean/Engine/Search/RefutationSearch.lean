@@ -4,9 +4,10 @@ public import Tamalean.Engine.Syntax.Evaluated
 public import Tamalean.Engine.Proof.Checker.RefutationChecker
 public import Tamalean.Engine.Proof.Checker.RedundancyChecker
 public import Tamalean.Engine.Proof.Uniqueness.LinearCollision
-public import Tamalean.Engine.Search.PlanEncoding
+import Tamalean.Engine.Search.PlanEncoding
 public import Tamalean.Engine.Search.MatchModulo
 public import Tamalean.Engine.Syntax.Shape
+public import Tamalean.Engine.Proof.Constraints.FreshTwice
 
 /-!
 # Refutation search (Phase A) — the untrusted plan synthesizer

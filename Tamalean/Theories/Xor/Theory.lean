@@ -1,8 +1,11 @@
 module
 
 public import Tamalean.Theories.Xor.NormalizeSpec
-public import Tamalean.Core.Normalized.ModuloTheorySound
-public import Tamalean.Core.Theory.RTheoryFreshSound
+import Tamalean.Core.Normalized.ModuloTheorySound
+import Tamalean.Core.Theory.RTheoryFreshSound
+public import Tamalean.Core.Theory.RTheorySound
+public import Tamalean.Engine.Normalized.ModuloTheory
+public import Mathlib.Data.Finset.Basic
 
 public section
 

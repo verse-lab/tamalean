@@ -1,6 +1,8 @@
 module
 
-public import Tamalean.Core.Normalized.ConstructorLaws
+import Tamalean.Core.Normalized.ConstructorLaws
+public import Tamalean.Core.Normalized.DestructorFreeSound
+import Tamalean.Core.Normalized.Origination
 
 /-!
 # Reachable terms are well-formed

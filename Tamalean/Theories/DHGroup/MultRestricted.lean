@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Theories.DHGroup.Normalize
 public import Tamalean.Engine.Normalized.DestructorFree
+public import Tamalean.Engine.Normalized.Registry
 
 /-!
 # The multiplication restriction, as a check on a registry's rules

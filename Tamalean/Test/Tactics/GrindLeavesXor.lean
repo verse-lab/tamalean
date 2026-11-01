@@ -8,6 +8,10 @@ meta import Tamalean.Examples.Xor.Model
 meta import Tamalean.Test.Reuse.LemmasXor
 meta import Tamalean.Test.Redundancy.NormalConstruction
 meta import Tamalean.Test.Tactics.GrindLeaves
+import Tamalean.Theories.Xor.LeafAttr
+import Tamalean.Theories
+meta import Tamalean.Theories.Xor.LeafAttr
+meta import Tamalean.Theories
 
 /-!
 # xor: leaves in Lean's context

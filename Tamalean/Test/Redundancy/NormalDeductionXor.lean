@@ -4,6 +4,8 @@ public import Tamalean.Theories.Xor.NormalDeduction
 public import Tamalean.Test.Redundancy.NormalConstruction
 meta import Tamalean.Theories.Xor.NormalDeduction
 meta import Tamalean.Test.Redundancy.NormalConstruction
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Normal deduction under xor, end to end

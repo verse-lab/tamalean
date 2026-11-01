@@ -1,7 +1,10 @@
 module
 
-public import Tamalean.Theories.Multiset.Attacker
-public import Tamalean.Core.Proof.Checker.RedundancyUnion
+import Tamalean.Theories.Multiset.Attacker
+import Tamalean.Core.Proof.Checker.RedundancyUnion
+public import Tamalean.Core.Theory.UnionNormalForm
+public import Tamalean.Theories.Multiset.Theory
+public import Mathlib.Data.List.GetD
 
 public section
 

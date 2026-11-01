@@ -8,6 +8,8 @@ meta import Tamalean.Theories.DHGroup.FactorInvariant
 meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Test.Spthy.DHExponent
 meta import Tamalean.Test.Spthy.DHExponentProduct
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The multiplication restriction and the factor invariant, end to end

@@ -2,8 +2,10 @@ module
 
 public import Tamalean.Theories.DHGroup.Factors
 public import Tamalean.Theories.DHGroup.MultRestricted
-public import Tamalean.Core.Normalized.DestructorFreeSound
+import Tamalean.Core.Normalized.DestructorFreeSound
 public import Tamalean.Core.NonRedundant.Known
+import Tamalean.Core.Proof.Sources.Deduction
+import Tamalean.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # The factor invariant: the attacker knows the factors of every exposed product

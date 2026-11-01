@@ -1,9 +1,13 @@
 module
 
-public import Tamalean.Theories.Multiset.NormalForm
-public import Tamalean.Theories.Multiset.LeafAttr
-public import Tamalean.Core.Proof.Leaves.Lemmas
-public import Tamalean.Core.Theory.BagCountSound
+import Tamalean.Theories.Multiset.NormalForm
+import Tamalean.Theories.Multiset.LeafAttr
+import Tamalean.Core.Proof.Leaves.Lemmas
+import Tamalean.Core.Theory.BagCountSound
+public import Tamalean.Core.Theory.UnionNormalForm
+public import Tamalean.Core.Proof.Leaves.ACOp
+public import Tamalean.Core.Proof.Leaves.Theory
+public import Mathlib.Data.List.GetD
 
 /-!
 # Multiset union's lemmas for the leaf tactics

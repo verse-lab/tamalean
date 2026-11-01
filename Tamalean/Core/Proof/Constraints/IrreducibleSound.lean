@@ -1,10 +1,13 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.Irreducible
-public import Tamalean.Core.Proof.Constraints.AtomDistinctSound
-public import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import Tamalean.Core.Proof.Constraints.ConstraintSound
 public import Tamalean.Core.Proof.Constraints.Extending
-public import Tamalean.Core.Theory.VariantsSound
+import Tamalean.Core.Theory.VariantsSound
+public import Tamalean.Core.Proof.Constraints.SortedClashSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Matching.UnifySound
 
 /-!
 # Irreducible applications, and the variants of a symbol: the proofs

@@ -1,6 +1,9 @@
 module
 
 public import Tamalean.Theories.DHGroup.Leaves
+import Tamalean.Core.Theory.BagCountSound
+import Tamalean.Core.Theory.DestructorMatchSound
+import Tamalean.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # Accessible products: what normalization does to their factors

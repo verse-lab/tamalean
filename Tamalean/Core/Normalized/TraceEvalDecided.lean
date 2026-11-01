@@ -1,6 +1,8 @@
 module
 
-public import Tamalean.Core.Normalized.ConstraintEvalSound
+import Tamalean.Core.Normalized.ConstraintEvalSound
+public import Tamalean.Core.Normalized.TraceEvalSound
+public import Tamalean.Engine.Normalized.ConstraintEval
 
 /-!
 # The formulas the witness evaluator decides

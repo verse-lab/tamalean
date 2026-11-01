@@ -6,6 +6,8 @@ public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 meta import Tamalean.Examples.DH.Modulo
 meta import Tamalean.Examples.DH.Properties
 meta import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # `lemma types [sources]`, over Tamarin's full Diffie–Hellman theory

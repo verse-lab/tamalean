@@ -1,6 +1,9 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Unified
+import Tamalean.Core.Search.Invariant.Unified
+public import Tamalean.Core.Search.Invariant.Shape
+public import Tamalean.Core.Search.Invariant.Unifiers
+import Tamalean.Core.Proof.Checker.KdChainsSound
 
 /-!
 # Every `KU` premise of a node is logged before the node, under every solution of the equations

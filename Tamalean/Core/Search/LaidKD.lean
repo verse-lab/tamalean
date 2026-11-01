@@ -1,7 +1,8 @@
 module
 
-public import Tamalean.Core.Search.SteplessSupplied
-public import Tamalean.Core.Search.AttackerMoves
+import Tamalean.Core.Search.SteplessSupplied
+import Tamalean.Core.Search.AttackerMoves
+public import Tamalean.Core.Search.LaidReplay
 
 /-!
 # The `KD` premises of a laid leaf's nodes are supplied

@@ -6,6 +6,8 @@ public import Tamalean.Theories.Xor
 meta import Tamalean.Test.Redundancy.Pairing
 meta import Tamalean.Theories.DHGroup
 meta import Tamalean.Theories.Xor
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Normal construction end to end

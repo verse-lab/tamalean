@@ -1,8 +1,10 @@
 module
 
-public import Tamalean.Core.Proof.Constraints.ConstraintSound
-public import Tamalean.Core.Normalized.NodeSound
-public import Tamalean.Core.Proof.Matching.CertCheckSound
+import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Core.Proof.Matching.CertCheckSound
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
+import Tamalean.Core.Normalized.Origination
 
 /-!
 # Facts of a trace below a bound

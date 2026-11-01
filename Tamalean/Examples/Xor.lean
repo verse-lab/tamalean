@@ -9,5 +9,6 @@ public import Tamalean.Examples.Xor.FreshOrigin
 public import Tamalean.Examples.Xor.AgreementTag
 public import Tamalean.Examples.Xor.Traces
 public import Tamalean.Examples.Xor.Lemmas
+public import Tamalean.Theories.Xor.LeafAttr
 
 public section

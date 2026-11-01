@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Engine.NonRedundant.GuardedInvariance
-public import Tamalean.Core.Normalized.FormulaInstSound
+import Tamalean.Core.Normalized.FormulaInstSound
+public import Tamalean.Core.Normalized.TraceFormula
 
 /-!
 # Guarded formulas cannot see `KU` actions or silent steps: the proofs

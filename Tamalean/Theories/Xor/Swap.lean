@@ -2,6 +2,8 @@ module
 
 public import Tamalean.Theories.Xor.Bag
 public import Tamalean.Core.FullAttacker.Requirements
+public import Tamalean.Theories.Xor.Composable
+import Tamalean.Core.Theory.BagCountSound
 
 /-!
 # xor's law for the swap of the bridge to the full attacker

@@ -3,9 +3,10 @@ module
 public import Tamalean.Theories.DHGroup.Normalize
 public import Tamalean.Theories.DHGroup.Signed
 public import Tamalean.Theories.DHGroup.NormalizeSpec
-public import Tamalean.Theories.DHGroup.Theory
-public import Tamalean.Theories.DHGroup.Composable
+import Tamalean.Theories.DHGroup.Theory
+import Tamalean.Theories.DHGroup.Composable
 public import Tamalean.Theories.DHGroup.Atoms
+import Tamalean.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # What the attacker can know of honest DH exponents

@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Engine.NonRedundant.GuardedInvariance
-public import Tamalean.Engine.Normalized.ModuloTheory
+import Tamalean.Engine.NonRedundant.GuardedInvariance
+import Tamalean.Engine.Normalized.ModuloTheory
 public import Tamalean.Engine.Normalized.ConstraintLanguage
 public import Tamalean.Engine.Proof.Constraints.OpenEquality
 

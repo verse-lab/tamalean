@@ -1,6 +1,12 @@
 module
 
-public import Tamalean.Core.Search.Invariant.NodesOfRegistry
+import Tamalean.Core.Search.Invariant.NodesOfRegistry
+public import Tamalean.Core.Search.Invariant.Pieces
+public import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Core.Search.Invariant.Decompositions
+import Tamalean.Core.Search.Invariant.Shape
 
 /-!
 # Every side condition of a node of a context the checker reaches is recorded

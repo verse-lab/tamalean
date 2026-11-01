@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.TimeGuard
-public import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
 
 /-!
 # The ordering of time points, read off a context: the proofs

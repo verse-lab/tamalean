@@ -1,6 +1,8 @@
 module
 
 public import Tamalean.Core.Search.Invariant.ChainStarts
+import Tamalean.Core.Normalized.DeconChain
+import Tamalean.Core.Proof.Checker.NodeEqSound
 
 /-!
 # Every chain of a context the checker reaches runs between two positions that carry `KD`

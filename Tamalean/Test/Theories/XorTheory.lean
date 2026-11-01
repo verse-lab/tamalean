@@ -1,6 +1,8 @@
 module
 
 public import Tamalean.Theories.Xor.Theory
+import Tamalean.Engine.Theory.RTheoryFresh
+import Tamalean.Core
 
 /-!
 # Xor: the freshness test is not vacuous

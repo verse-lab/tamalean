@@ -2,18 +2,19 @@ module
 
 public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 public import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-public import Tamalean.Core.Proof.Leaves.Lemmas
-public import Tamalean.Core.Proof.Constraints.ClashCloserSound
-public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-public import Tamalean.Core.Proof.Constraints.AtomDistinctSound
-public import Tamalean.Core.Proof.Constraints.FreshTwiceSound
-public import Tamalean.Core.Proof.Constraints.SortedClashSound
-public import Tamalean.Core.Proof.Constraints.TimeGuardSound
-public import Tamalean.Core.Proof.Constraints.SlotClassesSound
-public import Tamalean.Core.Proof.Constraints.OccursCheckSound
-public import Tamalean.Core.Proof.Checker.SyntacticCloserSound
-public import Tamalean.Core.Normalized.NodeSound
-public import Tamalean.Core.Search.SeedSound
+import Tamalean.Core.Proof.Leaves.Lemmas
+import Tamalean.Core.Proof.Constraints.ClashCloserSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import Tamalean.Core.Proof.Constraints.FreshTwiceSound
+import Tamalean.Core.Proof.Constraints.SortedClashSound
+import Tamalean.Core.Proof.Constraints.TimeGuardSound
+import Tamalean.Core.Proof.Constraints.SlotClassesSound
+import Tamalean.Core.Proof.Constraints.OccursCheckSound
+import Tamalean.Core.Proof.Checker.SyntacticCloserSound
+import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Core.Search.SeedSound
+import Tamalean.Core.Proof.Constraints.IrreducibleSound
 
 /-!
 # The plan checker: the proofs

@@ -1,7 +1,9 @@
 module
 
-public import Tamalean.Core.FullAttacker.Bridge
+import Tamalean.Core.FullAttacker.Bridge
 public import Tamalean.Core.Proof.Checker.LemmaReuseSound
+public import Tamalean.Core.FullAttacker.Requirements
+public import Tamalean.Core.FullAttacker.Inclusion
 
 /-!
 # The bridge's requirements, where the tactics find them

@@ -2,7 +2,8 @@ module
 
 public import Tamalean.Engine.Proof.Sources.AtomicSources
 public import Tamalean.Engine.Proof.Sources.GraphSourceCases
-public import Tamalean.Engine.Proof.Constraints.OpenEquality
+import Tamalean.Engine.Proof.Constraints.OpenEquality
+public import Tamalean.Engine.Proof.Sources.GraphSources
 
 /-!
 # Where an honest fresh name can reach the attacker

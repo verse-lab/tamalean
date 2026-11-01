@@ -1,8 +1,13 @@
 module
 
 public import Tamalean.Core.Search.FormulasHold
-public import Tamalean.Core.Search.SearchInstances
+import Tamalean.Core.Search.SearchInstances
 public import Tamalean.Core.Search.Invariant.GuardedUniversals
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Constraints.TimeGuardSound
+import Tamalean.Core.Search.FormulaMoves
+import Tamalean.Core.Search.GoalReader
+import Tamalean.Core.Search.ReachedSound
 
 /-!
 # The universals of a solved leaf on the built trace

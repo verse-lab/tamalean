@@ -1,6 +1,10 @@
 module
 
-public import Tamalean.Core.Search.EagerMoves
+import Tamalean.Core.Search.EagerMoves
+public import Tamalean.Core.Search.FormulaMoves
+import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Core.Search.AttackerMoves
+import Tamalean.Core.Search.Resolution
 
 /-!
 # The ordering moves the search has at a leaf that is not solved

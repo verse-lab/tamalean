@@ -1,9 +1,12 @@
 module
 
-public import Tamalean.Core.Proof.Leaves.Attr
-public import Tamalean.Core.Proof.Leaves.Realize
-public import Tamalean.Core.Theory.ACNormalizeSpec
+import Tamalean.Core.Proof.Leaves.Attr
+import Tamalean.Core.Proof.Leaves.Realize
+import Tamalean.Core.Theory.ACNormalizeSpec
 public import Tamalean.Core.ModuloE.EquationsSound
+public import Tamalean.Engine.Theory.ACNormalize
+public import Tamalean.Engine.Theory.Theory
+public import Mathlib.Data.Finset.Basic
 
 /-!
 # An associative-commutative symbol for `grind`'s AC module

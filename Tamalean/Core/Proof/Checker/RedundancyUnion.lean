@@ -2,6 +2,8 @@ module
 
 public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
 public import Tamalean.Core.Normalized.UnionDeconstruction
+import Tamalean.Core.Proof.Invariants.KnowledgeAtom
+import Tamalean.Core.Proof.Sources.Deduction
 
 /-!
 # Union elements: the redundancy criterion of a union

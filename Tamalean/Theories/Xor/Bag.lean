@@ -1,6 +1,9 @@
 module
 
-public import Tamalean.Theories.Xor.Composable
+import Tamalean.Theories.Xor.Composable
+public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Theories.Xor.NormalizeSpec
+public import Mathlib.Data.Finset.Basic
 
 /-!
 # The xor bag law at a combined carrier

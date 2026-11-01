@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Theories.DHGroup.DeductionClosure
+import Tamalean.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # Normal deduction under Diffie–Hellman: the tests on patterns

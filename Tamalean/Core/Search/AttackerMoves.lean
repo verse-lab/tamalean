@@ -1,8 +1,10 @@
 module
 
-public import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.ReachedSound
 public import Tamalean.Core.Search.FormulaMoves
-public import Tamalean.Core.Search.GoalReader
+import Tamalean.Core.Search.GoalReader
+import Tamalean.Core.Proof.Checker.KdChainsSound
+import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 
 /-!
 # Moves at a leaf whose goals are open: chains, chases of facts

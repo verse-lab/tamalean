@@ -1,8 +1,10 @@
 module
 
 public import Tamalean.Engine.Syntax.Attacker
-public import Tamalean.Core.Normalized.ModuloTheorySound
-public import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Normalized.ModuloTheorySound
+import Tamalean.Core.Normalized.Origination
+public import Tamalean.Core.Normalized.Semantics
+public import Tamalean.Engine.Normalized.ModuloTheory
 
 /-!
 # Union deconstruction, modulo the equations

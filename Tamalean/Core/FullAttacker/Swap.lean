@@ -1,8 +1,9 @@
 module
 
 public import Tamalean.Core.FullAttacker.RenamingInvarianceSound
-public import Tamalean.Core.Normalized.WellFormed
-public import Tamalean.Core.Theory.GroundLayerSound
+import Tamalean.Core.Normalized.WellFormed
+import Tamalean.Core.Theory.GroundLayerSound
+public import Tamalean.Engine.Theory.GroundLayer
 
 /-!
 # Swapping the stuck terms of a trace with stand-ins

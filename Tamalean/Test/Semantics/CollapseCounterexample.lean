@@ -1,6 +1,8 @@
 module
 
 public import Tamalean.Core.Normalized.DestructorFreeSound
+import Tamalean.Core.Normalized.Origination
+import Tamalean.Core
 
 /-!
 # Why some law about the normalizer is still needed

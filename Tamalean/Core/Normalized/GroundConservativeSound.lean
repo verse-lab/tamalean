@@ -3,6 +3,7 @@ module
 public import Tamalean.Engine.Normalized.GroundConservative
 public import Tamalean.Core.Theory.GroundLayerSound
 public import Tamalean.Core.Normalized.ModuloTheorySound
+import Tamalean.Core.Normalized.QuotientTransfer
 
 /-!
 # Conservativity of the ground layer: the proofs

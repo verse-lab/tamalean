@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Proof.Sources.ConsumeBridge
 public import Tamalean.Engine.Proof.Uniqueness.LineageCheck
+public import Tamalean.Engine.Normalized.Linearity
 
 /-!
 # Linear-fact collision: injective uniqueness for any lineage depth

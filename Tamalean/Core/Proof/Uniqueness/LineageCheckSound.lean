@@ -2,9 +2,14 @@ module
 
 public import Tamalean.Engine.Proof.Uniqueness.LineageCheck
 public import Tamalean.Core.Proof.Matching.CertCheckSound
-public import Tamalean.Core.Normalized.ConstructorLaws
-public import Tamalean.Core.Proof.Uniqueness.Lineage
-public import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
+import Tamalean.Core.Normalized.ConstructorLaws
+import Tamalean.Core.Proof.Uniqueness.Lineage
+import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
+public import Tamalean.Core.Normalized.DestructorFreeSound
+public import Tamalean.Core.Normalized.LinearitySound
+import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Proof.Matching.ValuationsBridge
+import Tamalean.Core.Theory.ClashSound
 
 /-!
 # Decidable lineage cover: per-step `linProduces ≤ linConsumes` from a registry check

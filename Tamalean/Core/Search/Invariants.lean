@@ -6,7 +6,15 @@ public import Tamalean.Core.Search.Invariant.DecidedFormulas
 public import Tamalean.Core.Search.Invariant.BindersOccur
 public import Tamalean.Core.Search.Invariant.KULogged
 public import Tamalean.Core.Search.Invariant.Followed
-public import Tamalean.Core.Search.FormulaMoves
+import Tamalean.Core.Search.FormulaMoves
+public import Tamalean.Core.Search.Invariant.Unified
+public import Tamalean.Core.Search.Invariant.GuardedUniversals
+public import Tamalean.Core.Search.Invariant.SidesRecorded
+public import Tamalean.Core.Search.Invariant.NoNormalForm
+public import Tamalean.Core.Search.Invariant.NodesOfRegistry
+import Tamalean.Core.Normalized.ConstraintEvalSound
+import Tamalean.Core.Proof.Constraints.TimeGuardSound
+import Tamalean.Core.Search.Invariant.Decompositions
 
 /-!
 # The invariants of the contexts the checker reaches

@@ -1,10 +1,12 @@
 module
 
 public import Tamalean.Engine.Proof.Sources.AtomicSources
-public import Tamalean.Core.Normalized.StandardRegistrySound
-public import Tamalean.Core.Proof.Sources.TraceFacts
+import Tamalean.Core.Normalized.StandardRegistrySound
+import Tamalean.Core.Proof.Sources.TraceFacts
 public import Tamalean.Core.Normalized.FreshnessSound
-public import Tamalean.Core.Proof.Sources.Deduction
+import Tamalean.Core.Proof.Sources.Deduction
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
+import Tamalean.Core.Normalized.NodeSound
 
 /-!
 # The context guard of an honest fresh name: the proofs

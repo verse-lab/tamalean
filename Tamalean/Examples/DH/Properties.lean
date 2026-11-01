@@ -4,6 +4,8 @@ public import Tamalean.Examples.DH.Model
 public import Tamalean.Core
 meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Core
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The signed-DH model's lemmas, stated

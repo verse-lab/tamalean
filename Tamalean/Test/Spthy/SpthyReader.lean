@@ -8,6 +8,8 @@ meta import Tamalean.Core
 meta import Tamalean.Theories.DHGroup
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Test.Spthy.MinimalSpthy
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The `.spthy` reader: builtins, formulas, rejections

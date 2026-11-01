@@ -4,6 +4,8 @@ public import Tamalean.Examples.Xor.Secrecy
 public import Tamalean.Core.Proof.Invariants.FreshOrigin
 meta import Tamalean.Examples.Xor.Secrecy
 meta import Tamalean.Core.Proof.Invariants.FreshOrigin
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # LAK06: state provenance and the fresh-origin law

@@ -1,8 +1,11 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Decompositions
+import Tamalean.Core.Search.Invariant.Decompositions
 public import Tamalean.Core.Proof.Checker.SubstituteSound
 public import Tamalean.Core.Proof.Checker.NormalizeSound
+public import Tamalean.Core.Search.Invariant.Pieces
+public import Tamalean.Core.Proof.Constraints.IrreducibleSound
+public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 
 /-!
 # A realization of a context the checker reaches realizes the seed

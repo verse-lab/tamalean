@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Theory.BagCount
 public import Tamalean.Core.Theory.SortedInsertSound
+import Tamalean.Core.Theory.TermOrderSound
 
 /-!
 # Bags as sorted lists: parity cancellation

@@ -1,8 +1,20 @@
 module
 
-public import Tamalean.Core.Search.FreshMoves
-public import Tamalean.Core.Theory.FreshSubstSound
-public import Tamalean.Core.Search.Invariant.Unifiers
+import Tamalean.Core.Search.FreshMoves
+import Tamalean.Core.Theory.FreshSubstSound
+import Tamalean.Core.Search.Invariant.Unifiers
+public import Tamalean.Engine.Search.Driver
+public import Tamalean.Core.Search.Resolution
+import Tamalean.Core.Proof.Checker.DefVariantsSound
+import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import Tamalean.Core.Search.AttackerMoves
+import Tamalean.Core.Search.FormulaMoves
+import Tamalean.Core.Search.GoalReader
+import Tamalean.Core.Search.GraphProgress
+import Tamalean.Core.Search.Invariant.Shape
+import Tamalean.Core.Search.ReachedSound
+public import Mathlib.Data.Finset.Basic
+public import Mathlib.Data.List.GetD
 
 /-!
 # An equation the leaf does not satisfy, and the decomposition the search takes

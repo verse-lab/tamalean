@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Engine.Normalized.Registry
+import Tamalean.Engine.Normalized.Registry
 public import Tamalean.Engine.Normalized.Node
 public import Tamalean.Engine.Syntax.Formula
 public import Tamalean.Engine.Syntax.Shape

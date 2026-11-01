@@ -1,8 +1,11 @@
 module
 
 public import Tamalean.Engine.Proof.Uniqueness.LinearCollision
-public import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
+import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
 public import Tamalean.Core.Proof.Uniqueness.LineageCheckSound
+public import Tamalean.Core.Normalized.FreshnessSound
+public import Tamalean.Core.Proof.Matching.UnifySound
+import Tamalean.Core.Theory.ClashSound
 
 /-!
 # Linear-fact collision: the proofs

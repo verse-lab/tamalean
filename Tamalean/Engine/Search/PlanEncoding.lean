@@ -1,6 +1,9 @@
 module
 
-public import Tamalean.Engine.Proof.Checker.RefutationChecker
+import Tamalean.Engine.Proof.Checker.RefutationChecker
+public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.ConstraintLanguage
+public import Tamalean.Engine.Proof.Checker.Refutation
 
 /-!
 # Transporting a plan out of the search, to the elaborator

@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Engine.Theory.FreshSubst
-public import Tamalean.Core.Theory.NormalizationSpecSound
+import Tamalean.Core.Theory.NormalizationSpecSound
+public import Tamalean.Engine.Theory.NormalizationSpec
 
 /-!
 # Substituting fresh atoms: the proofs

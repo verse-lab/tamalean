@@ -1,7 +1,9 @@
 module
 
-public import Tamalean.Core.Theory.BagCountSound
+import Tamalean.Core.Theory.BagCountSound
 public import Tamalean.Engine.Theory.ACNormalize
+public import Tamalean.Engine.Theory.BagCount
+public import Mathlib.Data.List.Basic
 
 @[expose] public section
 

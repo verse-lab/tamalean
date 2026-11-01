@@ -4,6 +4,7 @@ public import Tamalean.Core.Normalized.RegistrySound
 public import Mathlib.Data.Multiset.Basic
 public import Mathlib.Data.Finset.Basic
 public import Mathlib.Data.Set.Basic
+public import Tamalean.Core.Theory.TheorySound
 
 /-!
 # Trace semantics

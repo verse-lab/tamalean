@@ -1,8 +1,11 @@
 module
 
-public import Tamalean.Core.Search.Invariant.RenameSim
+import Tamalean.Core.Search.Invariant.RenameSim
 public import Tamalean.Core.Search.Invariant.Shape
-public import Tamalean.Core.Proof.Constraints.Extending
+import Tamalean.Core.Proof.Constraints.Extending
+public import Tamalean.Core.Search.Invariant.GuardSim
+import Tamalean.Core.Normalized.DestructorFreeSound
+import Tamalean.Core.Search.Invariant.InstanceSim
 
 /-!
 # Every universal of a context the checker reaches is one the check decides

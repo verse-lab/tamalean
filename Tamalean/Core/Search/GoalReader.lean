@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Engine.Search.SolvedCheck
-public import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Core.Proof.Constraints.ExpandSound
+public import Mathlib.Data.Finset.Basic
 
 /-!
 # The solved check reads the open goals

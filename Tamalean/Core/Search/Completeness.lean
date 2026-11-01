@@ -1,44 +1,55 @@
 module
 
-public import Tamalean.Core.Search.SolvedFormSound
+import Tamalean.Core.Search.SolvedFormSound
 public import Tamalean.Core.Search.RealizationSound
-public import Tamalean.Core.Search.LaidReplay
-public import Tamalean.Core.Search.SteplessSupplied
-public import Tamalean.Core.Search.LaidFresh
-public import Tamalean.Core.Search.LaidKD
-public import Tamalean.Core.Search.LaidRules
-public import Tamalean.Core.Search.LaidCriteria
-public import Tamalean.Core.Search.LayoutSound
-public import Tamalean.Core.Search.GraphProgress
-public import Tamalean.Core.Search.UnifiedFacts
-public import Tamalean.Core.Search.EdgeMoves
-public import Tamalean.Core.Search.CoveredSlots
+import Tamalean.Core.Search.LaidReplay
+import Tamalean.Core.Search.SteplessSupplied
+import Tamalean.Core.Search.LaidFresh
+import Tamalean.Core.Search.LaidKD
+import Tamalean.Core.Search.LaidRules
+import Tamalean.Core.Search.LaidCriteria
+import Tamalean.Core.Search.LayoutSound
+import Tamalean.Core.Search.GraphProgress
+import Tamalean.Core.Search.UnifiedFacts
+import Tamalean.Core.Search.EdgeMoves
+import Tamalean.Core.Search.CoveredSlots
 public import Tamalean.Core.FullAttacker.Instance
 public import Tamalean.Core.Search.SearchConcrete
 public import Tamalean.Core.Search.Invariants
 public import Tamalean.Core.Search.Invariant.TakersCover
 public import Tamalean.Core.Search.EquationMoves
 public import Tamalean.Core.Search.Invariant.SidesRecorded
-public import Tamalean.Core.Search.Invariant.GuardedUniversals
-public import Tamalean.Core.Search.Invariant.DecidedFormulas
-public import Tamalean.Core.Search.Invariant.SeedRealized
+import Tamalean.Core.Search.Invariant.GuardedUniversals
+import Tamalean.Core.Search.Invariant.DecidedFormulas
+import Tamalean.Core.Search.Invariant.SeedRealized
 public import Tamalean.Core.Search.Invariant.ChainStarts
 public import Tamalean.Core.Search.Invariant.ChainsAtKD
 public import Tamalean.Core.Search.FormulasHold
 public import Tamalean.Core.Search.UniversalsHold
-public import Tamalean.Core.Search.GuardsMatch
-public import Tamalean.Core.Search.GuardsObserved
-public import Tamalean.Core.Search.Invariant.Unified
+import Tamalean.Core.Search.GuardsMatch
+import Tamalean.Core.Search.GuardsObserved
+import Tamalean.Core.Search.Invariant.Unified
 public import Tamalean.Core.Search.Driver
-public import Tamalean.Core.Search.CertifyData
-public import Tamalean.Core.Search.FormulaMoves
+import Tamalean.Core.Search.CertifyData
+import Tamalean.Core.Search.FormulaMoves
 public import Tamalean.Core.Search.AttackerMoves
-public import Tamalean.Core.Search.ProvenanceMoves
-public import Tamalean.Core.Search.VariableWalk
-public import Tamalean.Core.Search.OpeningMoves
-public import Tamalean.Core.Search.SeedSound
-public import Tamalean.Core.Search.GuardedSeed
+import Tamalean.Core.Search.ProvenanceMoves
+import Tamalean.Core.Search.VariableWalk
+import Tamalean.Core.Search.OpeningMoves
+import Tamalean.Core.Search.SeedSound
+import Tamalean.Core.Search.GuardedSeed
 public import Tamalean.Core.Proof.Checker.LemmaReuseSound
+public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
+public import Tamalean.Core.Search.ProgressMoves
+public import Tamalean.Core.Search.OrderMoves
+public import Tamalean.Core.Search.FreshMoves
+public import Tamalean.Engine.Search.SearchGoals
+public import Tamalean.Core.Search.ReachedSound
+public import Tamalean.Core.Normalized.ConstraintEvalSound
+public import Tamalean.Engine.Search.Guarded
+import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Proof.Sources.SourceCasesSound
+import Tamalean.Core.Search.EagerMoves
 
 /-!
 # Where the search ends: four statements

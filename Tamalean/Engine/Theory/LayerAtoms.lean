@@ -1,6 +1,7 @@
 module
 
-public import Tamalean.Engine.Theory.DestructorLayer
+import Tamalean.Engine.Theory.DestructorLayer
+public import Tamalean.Engine.Syntax.Term
 
 /-!
 # Layer atoms

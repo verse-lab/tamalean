@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Core.Theory.DestructorConservativeSound
+import Tamalean.Core
 
 /-!
 # Destructor-freeness reduces in the kernel

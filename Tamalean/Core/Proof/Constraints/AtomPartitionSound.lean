@@ -1,7 +1,9 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.AtomPartition
-public import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+public import Mathlib.Data.Finset.Basic
 
 /-!
 # Splitting an equation over nonces: the proofs

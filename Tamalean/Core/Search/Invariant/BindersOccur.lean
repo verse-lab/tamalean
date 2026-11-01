@@ -1,6 +1,9 @@
 module
 
-public import Tamalean.Core.Search.Invariant.GuardedUniversals
+import Tamalean.Core.Search.Invariant.GuardedUniversals
+public import Tamalean.Core.Search.Invariant.Shape
+public import Tamalean.Core.Search.Invariant.RenameSim
+import Tamalean.Core.Search.Invariant.InstanceSim
 
 /-!
 # Every binder of a context the checker reaches occurs in its body

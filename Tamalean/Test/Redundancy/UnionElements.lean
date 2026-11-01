@@ -6,6 +6,8 @@ public import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Core
 meta import Tamalean.Theories.Multiset
 meta import Tamalean.Engine.Tactics.RefutationInteractive
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Union elements end to end

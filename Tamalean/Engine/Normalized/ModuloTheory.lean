@@ -1,9 +1,10 @@
 module
 
 public import Tamalean.Engine.Syntax.Rule
-public import Tamalean.Engine.Syntax.Formula
+import Tamalean.Engine.Syntax.Formula
 public import Tamalean.Engine.ModuloE.Equations
 public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Theory.NormalizationSpec
 
 /-!
 # The equations a registry's statements are about

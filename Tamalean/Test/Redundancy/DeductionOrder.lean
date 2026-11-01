@@ -6,6 +6,8 @@ public import Tamalean.Test.Spthy.DHExponent
 meta import Tamalean.Theories.DHGroup.DeductionOrder
 meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Test.Spthy.DHExponent
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Deconstruction before construction under Diffie–Hellman, end to end

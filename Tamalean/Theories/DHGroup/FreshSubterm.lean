@@ -1,7 +1,9 @@
 module
 
 public import Tamalean.Theories.DHGroup.Composable
-public import Tamalean.Core.Theory.FreshSubtermSound
+import Tamalean.Core.Theory.FreshSubtermSound
+public import Tamalean.Theories.DHGroup.Theory
+public import Tamalean.Engine.Theory.FreshSubterm
 
 /-!
 # The subterm freshness law for Tamarin's full DH theory

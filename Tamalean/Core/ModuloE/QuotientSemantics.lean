@@ -4,7 +4,8 @@ public import Mathlib.Data.Multiset.Filter
 public import Mathlib.Data.Set.Basic
 public import Tamalean.Engine.Syntax.Rule
 public import Tamalean.Engine.Syntax.Formula
-public import Tamalean.Core.ModuloE.EquationsSound
+import Tamalean.Core.ModuloE.EquationsSound
+public import Tamalean.Engine.ModuloE.Equations
 
 /-!
 # The protocol semantics modulo an equational theory, with no normalizer in it

@@ -1,8 +1,10 @@
 module
 
 public import Tamalean.Engine.Theory.ClashGated
-public import Tamalean.Core.Theory.ClashSound
-public import Tamalean.Core.Theory.ACNormalizeSpec
+import Tamalean.Core.Theory.ClashSound
+import Tamalean.Core.Theory.ACNormalizeSpec
+import Tamalean.Core.Theory.NormalizationSpecSound
+public import Mathlib.Data.List.Basic
 
 /-!
 # The gated clash: the proofs

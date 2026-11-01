@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.OpenEquality
-public import Tamalean.Core.Proof.Constraints.SlotClassesSound
+import Tamalean.Core.Proof.Constraints.SlotClassesSound
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
 
 /-!
 # Equalities between open terms: the proofs

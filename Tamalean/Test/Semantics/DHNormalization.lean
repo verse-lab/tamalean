@@ -8,6 +8,8 @@ meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Core.Proof.Constraints.ConstraintSound
 meta import Tamalean.Core.Proof.Sources.TraceFacts
 meta import Tamalean.Engine.Proof.Checker.RefutationChecker
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # DH normalization at every semantic boundary

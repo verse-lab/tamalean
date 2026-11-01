@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Search.Layout
+public import Tamalean.Engine.Search.WitnessDiagnosis
 
 /-!
 # The solved check: when an open leaf describes a trace

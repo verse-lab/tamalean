@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Syntax.Evaluated
 public import Tamalean.Engine.Search.Goals
+public import Tamalean.Engine.Normalized.ConstraintEval
 
 /-!
 # The trace of a leaf, read off its constraint graph

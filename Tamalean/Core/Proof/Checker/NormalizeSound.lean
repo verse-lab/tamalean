@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.Normalize
-public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 public import Tamalean.Core.Proof.Constraints.Extending
 
 /-!

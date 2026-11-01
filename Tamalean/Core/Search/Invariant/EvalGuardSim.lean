@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Core.Search.Invariant.InstanceSim
 public import Tamalean.Core.Normalized.TraceEvalDecided
-public import Tamalean.Core.Theory.FreshSubstSound
+import Tamalean.Core.Theory.FreshSubstSound
 
 /-!
 # What the witness evaluator reads of a quantifier survives a capture-free substitution

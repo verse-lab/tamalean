@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Theories.DHGroup.Deduction
+public import Tamalean.Theories.DHGroup.FactorInvariant
 
 /-!
 # Normal deduction under Diffie–Hellman: the known terms are closed under the theory's symbols

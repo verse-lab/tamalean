@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.Theory
-public import Tamalean.Core.Theory.ClashSound
+import Tamalean.Core.Theory.ClashSound
 public import Tamalean.Core.Theory.ClashGatedSound
 public import Tamalean.Core.Theory.ACNormalizeSpec
 public import Tamalean.Core.Theory.NormalizationSpecSound

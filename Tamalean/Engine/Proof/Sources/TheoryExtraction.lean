@@ -1,9 +1,11 @@
 module
 
 public import Tamalean.Engine.Proof.Sources.KeyedMoves
-public import Tamalean.Engine.Proof.Constraints.OpenEquality
-public import Tamalean.Engine.Proof.Sources.GraphSources
+import Tamalean.Engine.Proof.Constraints.OpenEquality
+import Tamalean.Engine.Proof.Sources.GraphSources
 public import Tamalean.Engine.Proof.Checker.Exploit
+public import Tamalean.Engine.Proof.Sources.SourceCases
+public import Tamalean.Engine.Proof.Checker.NodeEq
 
 /-!
 # Extraction through a symbol of the equational theory

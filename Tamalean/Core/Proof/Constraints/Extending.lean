@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Core.Proof.Constraints.ExpandSound
+public import Tamalean.Core.Proof.Constraints.ConstraintSound
 
 /-!
 # Extending a valuation above a context's supply

@@ -4,6 +4,8 @@ public import Tamalean.Examples.DH.Modulo
 public import Tamalean.Core.Proof.Matching.Determinacy
 meta import Tamalean.Examples.DH.Modulo
 meta import Tamalean.Core.Proof.Matching.Determinacy
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Normalizing the trace: what it buys, and what it does not

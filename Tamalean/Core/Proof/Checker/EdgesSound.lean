@@ -1,7 +1,9 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.Edges
-public import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Proof.Checker.NodeEqSound
+public import Tamalean.Core.Proof.Constraints.Extending
+import Tamalean.Core.Proof.Constraints.SlotClassesSound
 
 /-!
 # Soundness of edge uniqueness

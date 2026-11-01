@@ -1,6 +1,8 @@
 module
 
-public import Tamalean.Core.Proof.Leaves.Realize
+import Tamalean.Core.Proof.Leaves.Realize
+public import Tamalean.Engine.Normalized.Registry
+public import Mathlib.Data.Finset.Basic
 
 /-!
 # A theory's facts for the leaf tactics

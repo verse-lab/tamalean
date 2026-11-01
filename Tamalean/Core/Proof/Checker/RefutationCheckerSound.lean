@@ -1,35 +1,43 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.RefutationChecker
-public import Tamalean.Core.Proof.Checker.NodeEqSound
-public import Tamalean.Core.Proof.Checker.EdgesSound
-public import Tamalean.Core.Proof.Checker.ExploitSound
-public import Tamalean.Core.Proof.Checker.NodeBindingSound
-public import Tamalean.Core.Proof.Checker.SubstituteSound
-public import Tamalean.Core.Proof.Checker.SolveForSound
-public import Tamalean.Core.Proof.Checker.DefVariantsSound
-public import Tamalean.Core.Proof.Checker.NormalizeSound
-public import Tamalean.Core.Proof.Constraints.ClashCloserSound
-public import Tamalean.Core.Proof.Constraints.TimeGuardSound
-public import Tamalean.Core.Proof.Constraints.SlotClassesSound
-public import Tamalean.Core.Proof.Constraints.AtomPartitionSound
-public import Tamalean.Core.Proof.Constraints.IrreducibleSound
-public import Tamalean.Core.Normalized.FormulaInstSound
-public import Tamalean.Core.Proof.Checker.InstantiateSound
-public import Tamalean.Core.Normalized.Origination
-public import Tamalean.Core.Proof.Constraints.ConstraintSound
-public import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Proof.Checker.EdgesSound
+import Tamalean.Core.Proof.Checker.ExploitSound
+import Tamalean.Core.Proof.Checker.NodeBindingSound
+import Tamalean.Core.Proof.Checker.SubstituteSound
+import Tamalean.Core.Proof.Checker.SolveForSound
+import Tamalean.Core.Proof.Checker.DefVariantsSound
+import Tamalean.Core.Proof.Checker.NormalizeSound
+import Tamalean.Core.Proof.Constraints.ClashCloserSound
+import Tamalean.Core.Proof.Constraints.TimeGuardSound
+import Tamalean.Core.Proof.Constraints.SlotClassesSound
+import Tamalean.Core.Proof.Constraints.AtomPartitionSound
+import Tamalean.Core.Proof.Constraints.IrreducibleSound
+import Tamalean.Core.Normalized.FormulaInstSound
+import Tamalean.Core.Proof.Checker.InstantiateSound
+import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Proof.Constraints.ExpandSound
 public import Tamalean.Core.Proof.Constraints.Extending
-public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-public import Tamalean.Core.Proof.Checker.KdChainsSound
-public import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
-public import Tamalean.Core.Proof.Constraints.ConstraintSound
-public import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+import Tamalean.Core.Proof.Checker.KdChainsSound
+import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
+import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Proof.Constraints.ExpandSound
 public import Tamalean.Core.Proof.Constraints.Extending
-public import Tamalean.Core.Normalized.FreshnessSound
-public import Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
-public import Tamalean.Core.Normalized.TraceFormula
-public import Tamalean.Core.Normalized.ConstructorLaws
+import Tamalean.Core.Normalized.FreshnessSound
+import Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
+import Tamalean.Core.Normalized.TraceFormula
+import Tamalean.Core.Normalized.ConstructorLaws
+public import Tamalean.Core.Normalized.DestructorFreeSound
+public import Tamalean.Core.Proof.Matching.CertCheckSound
+import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Matching.MatchDom
+import Tamalean.Core.Proof.Matching.ValuationsBridge
+import Tamalean.Core.Theory.ClashSound
+public import Mathlib.Data.List.GetD
 
 /-!
 # The plan checker: the proofs

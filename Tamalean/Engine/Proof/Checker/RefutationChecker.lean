@@ -6,13 +6,13 @@ public import Tamalean.Engine.Proof.Constraints.SlotClasses
 public import Tamalean.Engine.Proof.Constraints.OccursCheck
 public import Tamalean.Engine.Proof.Constraints.AtomPartition
 public import Tamalean.Engine.Proof.Constraints.Irreducible
-public import Tamalean.Engine.Proof.Constraints.FreshTwice
+import Tamalean.Engine.Proof.Constraints.FreshTwice
 public import Tamalean.Engine.Normalized.FormulaInst
 public import Tamalean.Engine.Proof.Checker.Instantiate
-public import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
+import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
 public import Tamalean.Engine.Proof.Sources.ConsumeBridge
 public import Tamalean.Engine.Proof.Constraints.Constraint
-public import Tamalean.Engine.Normalized.Freshness
+import Tamalean.Engine.Normalized.Freshness
 public import Tamalean.Engine.Proof.Uniqueness.LinearCollision
 public import Tamalean.Engine.Proof.Checker.Refutation
 public import Tamalean.Engine.Proof.Checker.NodeEq
@@ -27,8 +27,8 @@ public import Tamalean.Engine.Proof.Checker.Normalize
 public import Tamalean.Engine.Normalized.Registry
 public import Tamalean.Engine.Normalized.RegistryEvidence
 public import Tamalean.Engine.Syntax.Formula
-public import Tamalean.Engine.Normalized.DestructorFree
-public import Tamalean.Engine.Theory.DestructorConservative
+import Tamalean.Engine.Normalized.DestructorFree
+import Tamalean.Engine.Theory.DestructorConservative
 
 /-!
 # `checkPlan`: verified, decidable refutation-plan checkers (Phase B core)

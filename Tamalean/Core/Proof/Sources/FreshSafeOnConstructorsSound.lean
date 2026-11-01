@@ -1,9 +1,11 @@
 module
 
 public import Tamalean.Engine.Proof.Sources.FreshSafeOnConstructors
-public import Tamalean.Core.Theory.RTheoryFreshSound
-public import Tamalean.Core.Normalized.ConstructorLaws
-public import Tamalean.Core.Proof.Sources.AtomicSourcesSound
+import Tamalean.Core.Theory.RTheoryFreshSound
+import Tamalean.Core.Normalized.ConstructorLaws
+import Tamalean.Core.Proof.Sources.AtomicSourcesSound
+public import Tamalean.Core.Normalized.DestructorFreeSound
+public import Mathlib.Data.List.GetD
 
 /-!
 # Freshness on constructors: the proofs

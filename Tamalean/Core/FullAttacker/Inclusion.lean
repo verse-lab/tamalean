@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Core.FullAttacker.Registry
+public import Tamalean.Core.Normalized.ModuloTheorySound
 
 /-!
 # Every trace of a registry is a trace of its full registry

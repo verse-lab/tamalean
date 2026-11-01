@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Engine.Search.Reachable
-public import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Core.Proof.Constraints.ExpandSound
+public import Mathlib.Data.Finset.Basic
 
 /-!
 # What the check reads of a universal survives a capture-free substitution

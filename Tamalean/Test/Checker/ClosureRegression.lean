@@ -3,6 +3,7 @@ module
 public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 public import Tamalean.Core.Proof.Checker.SyntacticCloserSound
 public import Tamalean.Engine.Search.LeafHints
+import Tamalean.Core
 
 /-!
 # Regression: why two closer disjuncts are gated by `freshSafe`

@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.NormalizationSpec
-public import Tamalean.Core.ModuloE.EquationsSound
+import Tamalean.Core.ModuloE.EquationsSound
 
 /-!
 # What a normalization function has to satisfy: the proofs

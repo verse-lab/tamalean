@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Engine.Normalized.StandardRegistry
-public import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Normalized.Origination
+public import Tamalean.Core.Normalized.Semantics
 
 /-!
 # Standard registries: the producer classification

@@ -3,6 +3,9 @@ module
 public import Tamalean.Core.Search.UniversalsHold
 public import Tamalean.Core.Search.Invariant.GuardSim
 public import Tamalean.Core.Search.Resolution
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Search.FormulaMoves
+import Tamalean.Core.Search.SearchInstances
 
 /-!
 # The saturation reads a match at the values of a universal's guards

@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Engine.Theory.DestructorConservative
 public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Theory.ACComposable
+import Tamalean.Core.Theory.ACComposable
 
 /-!
 # L1: the destructor layer is conservative on destructor-free terms

@@ -1,6 +1,8 @@
 module
 
 public import Tamalean.Engine.Syntax.Names
+public import Tamalean.Engine.Syntax.Formula
+public import Tamalean.Engine.Syntax.Rule
 
 /-!
 # Tests on the shape of patterns

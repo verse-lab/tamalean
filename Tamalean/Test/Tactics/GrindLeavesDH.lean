@@ -4,6 +4,8 @@ public import Tamalean.Examples.DH.Certified
 public import Tamalean.Test.Tactics.GrindLeaves
 meta import Tamalean.Examples.DH.Certified
 meta import Tamalean.Test.Tactics.GrindLeaves
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Diffie–Hellman: the leaves of a plan, where the search's oracle sends them

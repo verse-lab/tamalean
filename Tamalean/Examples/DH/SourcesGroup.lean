@@ -12,6 +12,8 @@ meta import Tamalean.Core.Proof.Sources.TraceFacts
 meta import Tamalean.Core.Proof.Sources.Deduction
 meta import Tamalean.Core.Theory.DestructorAlienHead
 meta import Tamalean.Core.Proof.Sources.TheorySources
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Where a signed-DH term comes from, over Tamarin's full DH theory

@@ -8,6 +8,8 @@ meta import Tamalean.Core
 meta import Tamalean.Theories.Xor
 meta import Tamalean.Theories.Multiset
 meta import Tamalean.Engine.Tactics.RefutationInteractive
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Solving an equation in the group of xor for a metavariable

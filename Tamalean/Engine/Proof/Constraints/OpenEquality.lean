@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.SlotClasses
+public import Tamalean.Engine.Normalized.Registry
 
 /-!
 # Closing a branch on an equality between *open* terms, modulo the theory

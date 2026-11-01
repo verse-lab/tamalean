@@ -1,7 +1,9 @@
 module
 
 public import Tamalean.Theories.ACU
-public import Tamalean.Core.Theory.RTheorySound
+import Tamalean.Core.Theory.RTheorySound
+public import Tamalean.Engine.Theory.RTheory
+import Tamalean.Core.Theory.BagCountSound
 
 @[expose] public section
 
