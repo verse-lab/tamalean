@@ -48,7 +48,7 @@ layer-atom law as construction at `xor` (`Tamalean.Theories.Xor.theory_head_clos
 Every theorem below has axioms `[propext, Classical.choice, Quot.sound]`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Examples.Xor.Lemmas
 

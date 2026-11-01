@@ -27,7 +27,7 @@ commits before the initiator confirms, so one first message replayed to two resp
 yields two commits).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Examples.Minimal.SpthyLemmas
 

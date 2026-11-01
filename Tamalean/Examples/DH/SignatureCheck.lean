@@ -41,7 +41,7 @@ The source is a graph source of `KU(sign(m, k))` (`KeyedOrigin.graphSource`, whi
 (`Certified.lean`) asks for one.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Examples.DH.SignatureCheck
 
@@ -49,7 +49,7 @@ open Tamalean.Core Tamalean.Core.InvariantCover Tamalean.Examples.DH
 open Tamalean.Examples.DH.DH
 
 /-- The view: `sign`, the carrier's argument-wise heads, and the DH theory's heads. -/
-def view : KeyedOrigin.View protocolSig :=
+@[expose] def view : KeyedOrigin.View protocolSig :=
   ⟨Fun.sign, baseRtheory.isOpaque,
     fun f => !(Tamalean.Theories.DHGroup.rtheory theorySymbols).isOpaque f⟩
 

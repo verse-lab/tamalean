@@ -63,7 +63,7 @@ modulo all the equations.  It is the conservativity of the ground layer
 (`ModuloTheory.holds_of_checker`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Examples.DH.Types
 

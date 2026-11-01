@@ -50,7 +50,7 @@ names the exact attacker fact no source engages for, and the named surface conti
 hand from that very context.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Examples.Minimal.TacticShowcase
 

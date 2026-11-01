@@ -28,7 +28,7 @@ projections: `witness` goes through `ModuloTheory.not_holds_of_witness` and
 a trace.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Examples.Xor.Traces
 

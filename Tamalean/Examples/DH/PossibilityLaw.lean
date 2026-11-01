@@ -29,7 +29,7 @@ closes `KU` of an honest DH key with no case, where Tamarin splits `KU('g'^(~x*~
 cases per role and closes each.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Examples.DH.PossibilityLaw
 
@@ -37,11 +37,11 @@ open Tamalean.Core Tamalean.Core.InvariantCover Tamalean.Examples.DH Tamalean.Ex
 open Tamalean.Theories.DHGroup.Possible Tamalean.Theories.DHGroup.PossCover
 
 /-- The view: DH symbols, argument-wise heads, and the destructors' open positions. -/
-def view : View protocolSig :=
+@[expose] def view : View protocolSig :=
   ⟨theorySymbols, baseRegistry.theory.argwise, destructorOpen axioms⟩
 
 /-- The rules whose fresh names are honest: the ephemerals and the session identifiers. -/
-def names : List String := ["Alice_init", "Alice_send", "Bob_init", "Bob_recvAndSend"]
+@[expose] def names : List String := ["Alice_init", "Alice_send", "Bob_init", "Bob_recvAndSend"]
 
 /-- The class of each protocol-fact position (unlisted positions read `top`), printed by
 `leastTable (domain view) names baseRegistry.rules`. -/
@@ -95,7 +95,7 @@ open Tamalean.Core.Refutation.Checker in
 (`SignatureCheck`, the counterpart of `dh.spthy`'s `types`), the exposure analysis, whose collapsing symbols are those the
 carrier does not normalize argument-wise (`exp`, `mult`, `inv`, the destructors), and the
 possibility analysis. -/
-def graphSources : List (GraphSource protocolSig) :=
+@[expose] def graphSources : List (GraphSource protocolSig) :=
   [KeyedOrigin.graphSource baseRegistry SignatureCheck.view,
    Exposure.graphSource baseRegistry (fun f => !baseRegistry.theory.argwise f) ExposureLaw.table,
    keyGraphSource baseRegistry view.S names]
@@ -124,7 +124,7 @@ open Tamalean.Core.Refutation.Checker in
 /-- **The graph sources for the traces the model's criteria keep**, which the other tactics
 read: the same, without the constructions at `exp`, `mult` and `inv` at the goal, which normal
 construction rules out there, of a name and of a signature alike. -/
-def graphSourcesUnderCriteria : List (GraphSource protocolSig) :=
+@[expose] def graphSourcesUnderCriteria : List (GraphSource protocolSig) :=
   [KeyedOrigin.graphSource baseRegistry SignatureCheck.view false,
    Exposure.graphSource baseRegistry (fun _ => false) ExposureLaw.table,
    keyGraphSource baseRegistry view.S names]

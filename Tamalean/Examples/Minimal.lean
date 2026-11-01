@@ -8,4 +8,4 @@ public import Tamalean.Examples.Minimal.Properties
 public import Tamalean.Examples.Minimal.SpthyLemmas
 public import Tamalean.Examples.Minimal.TacticShowcase
 
-@[expose] public section
+public section

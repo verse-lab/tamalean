@@ -11,4 +11,4 @@ public import Tamalean.Examples.DH.PossibilityLaw
 public import Tamalean.Examples.DH.Certified
 public import Tamalean.Examples.DH.Lemmas
 
-@[expose] public section
+public section

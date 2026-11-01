@@ -64,7 +64,7 @@ model's `ModuloTheory` instance carries).
 `dhE`, so no statement modulo `dhE` can be obtained from the free semantics.
 -/
 
-@[expose] public section
+public section
 namespace Tamalean.Examples.DH.Modulo
 
 open Tamalean.Core Tamalean.Examples.DH.DH
@@ -72,7 +72,7 @@ open Tamalean.Core Tamalean.Examples.DH.DH
 /-! ## The equational theory the statements mention -/
 
 /-- The symbols of Tamarin's DH theory, as this model names them. -/
-def dhSyms : Tamalean.Theories.DHGroup.Symbols protocolSig.toGTermSignature :=
+@[expose] def dhSyms : Tamalean.Theories.DHGroup.Symbols protocolSig.toGTermSignature :=
   ⟨Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral, by decide⟩
 
 /-- **The equational theory the statements below mention**: all of `dh.spthy`'s.  That is
@@ -93,7 +93,7 @@ theorem dhE_eq :
   rfl
 
 /-- The upstream ground equation, as a pattern pair. -/
-def verifyEq : protocolSig.GTermPattern × protocolSig.GTermPattern :=
+@[expose] def verifyEq : protocolSig.GTermPattern × protocolSig.GTermPattern :=
   (.func Fun.verify [.func Fun.sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .func Fun.pk [.metaVar ⟨1⟩]],
     .func Fun.«true» [])
 

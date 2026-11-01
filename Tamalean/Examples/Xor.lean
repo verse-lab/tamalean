@@ -10,4 +10,4 @@ public import Tamalean.Examples.Xor.AgreementTag
 public import Tamalean.Examples.Xor.Traces
 public import Tamalean.Examples.Xor.Lemmas
 
-@[expose] public section
+public section

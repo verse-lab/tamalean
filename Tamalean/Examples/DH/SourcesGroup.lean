@@ -47,7 +47,7 @@ cancelling `inv`, `inv(t)`, or a `mult`-product with `t` among its factors — w
 Tamarin's per-builtin DH deduction rules and normal-form conditions do their work.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Examples.DH.SourcesGroup
 

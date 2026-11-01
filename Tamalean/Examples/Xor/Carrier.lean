@@ -25,7 +25,7 @@ Facts about the generated registry that every proof file uses.
   a direct argument of a normalized `pair` (`registry_projectsSubterm`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Examples.Xor.LAK06
 

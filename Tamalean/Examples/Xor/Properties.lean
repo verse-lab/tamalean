@@ -35,7 +35,7 @@ hash only modulo xor (`~r0 ⊕ ~r0 = zero`, `zero` a unit); `attack_needs_xor` r
 raw syntax differs.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Examples.Xor.Properties
 
@@ -79,7 +79,7 @@ theorem attack_needs_xor :
 /-! ## The four lemmas -/
 
 /-- The formula of `lemma executable`, as a `TraceFormula` (see the module doc). -/
-def executableFormula : TraceFormula protocolSig :=
+@[expose] def executableFormula : TraceFormula protocolSig :=
   .and
     (.exT ⟨0⟩ (.action (.ProtoAction .FinTag []) ⟨0⟩))
     (.allM .msg ⟨0⟩ <| .allT ⟨1⟩ <| .allT ⟨2⟩ <|
@@ -92,11 +92,11 @@ def executableFormula : TraceFormula protocolSig :=
   " (Ex #i. FinTag()@i)
   & (All x #i1 #i2. OnlyOnce(x)@i1 & OnlyOnce(x)@i2 ==> #i1 = #i2)"`,
 modulo the model's equations. -/
-def executable : Prop :=
+@[expose] def executable : Prop :=
   ModuloTheory.Sat registry.withDestructorConstructions executableFormula
 
 /-- `lemma helpingSecrecy[reuse]: "All k #i. Create(k)@i ==> not(Ex #j. K(k)@j)"`. -/
-def helpingSecrecy : Prop :=
+@[expose] def helpingSecrecy : Prop :=
   tamarinProperty
     All k #i. Create(k) @ #i ==> not (Ex #j. K(k) @ #j)
 
@@ -110,14 +110,14 @@ abbrev noninjectiveagreementTAGFormula : TraceFormula protocolSig :=
 
 /-- `lemma noninjectiveagreementTAG[use_induction]:
   "All t #i. Commit(<'T','R',t>) @i ==> (Ex #j. Running(<'T','R',t>) @j)"`. -/
-def noninjectiveagreementTAG : Prop :=
+@[expose] def noninjectiveagreementTAG : Prop :=
   ModuloTheory.Holds registry.withDestructorConstructions noninjectiveagreementTAGFormula
 
 /-- `lemma noninjectiveagreementREADER[use_induction]:
   "All t #i. Commit(<'R','T',t>) @i ==> (Ex #j. Running(<'R','T',t>) @j)"`, the property as
 written upstream.  Tamarin **falsifies** it; `Lemmas.noninjectiveagreementREADER_falsified`
 proves its negation. -/
-def noninjectiveagreementREADER : Prop :=
+@[expose] def noninjectiveagreementREADER : Prop :=
   tamarinProperty
     All t #i.
       Commit(⟨"R", ⟨"T", t⟩⟩) @ #i

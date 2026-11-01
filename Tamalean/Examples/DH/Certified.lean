@@ -59,7 +59,7 @@ This file is also the regression test for the sources, the checker's theory-awar
 stops building.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Examples.DH.Certified
 
