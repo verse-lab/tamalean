@@ -1,5 +1,7 @@
-import Tamalean.Engine.Proof.Constraints.OccursCheck
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+module
+
+public import Tamalean.Engine.Proof.Constraints.OccursCheck
+public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 
 /-!
 # The occurs check: the proofs
@@ -8,6 +10,8 @@ The soundness of the occurs-check closer: below symbols at which the carrier nor
 argument-wise, the value of a metavariable is a proper subterm of the value of an application that
 has it inside, so the two are of different sizes.  The code it is about is in `OccursCheck.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core
 

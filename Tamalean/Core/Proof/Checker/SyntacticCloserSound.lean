@@ -1,7 +1,9 @@
-import Tamalean.Engine.Proof.Checker.RefutationChecker
-import Tamalean.Core.Proof.Constraints.ExpandSound
-import Tamalean.Core.Normalized.ConstructorLaws
-import Tamalean.Core.Theory.TheorySound
+module
+
+public import Tamalean.Engine.Proof.Checker.RefutationChecker
+public import Tamalean.Core.Proof.Constraints.ExpandSound
+public import Tamalean.Core.Normalized.ConstructorLaws
+public import Tamalean.Core.Theory.TheorySound
 
 /-!
 # The syntactic closer: the proofs
@@ -13,6 +15,8 @@ at the registry's own flags, the instance the search runs (`checkCloserF_contra_
 context's source view, the expansion followed by the nodes, which is what the search gives it
 (`checkCloserF_sourceView_sound`).  The code it is about is in `RefutationChecker.lean`.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Core.Refutation.Checker
 
