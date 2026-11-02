@@ -337,6 +337,27 @@ theorem steps {cur blk : GDetailedTrace Sig} {t t' : GState Sig}
     GSteps registry initialState (cur ++ blk) t' :=
   hcur.append h.run
 
+/-- **One step that concludes `KD` only of terms whose `KU` the run has not**, and, with
+`fresh`, only of terms with a fresh name, which coerces no transparent application and is no
+deconstruction at the second argument of a commutative symbol, extends a run that keeps what it
+keeps, as a block that may deconstruct at a symbol of `single`, given normal deduction on the
+run with it. -/
+theorem of_extends_single {cur : GDetailedTrace Sig} {st : GStep Sig} {t t' : GState Sig}
+    (hk : Kept registry D heads fresh cur) (he : Extends registry D cur t [st] t')
+    (hp : NoTransparentCoerce registry heads st)
+    (hc : CommutativeDeconstruction.FirstArgument registry.theory.commutative st)
+    (hkd : ∀ u, GFact.KD u ∈ st.conclusion → kuConcludedIn cur u = false)
+    (hfr : fresh = true → KDHasFreshName st) :
+    GrowsBy registry D heads true fresh cur t [st] t' := by
+  refine ⟨he.run, he.le, ⟨he.criterion, fun x hx => ?_, fun x hx => ?_,
+    noKDAfterKU_snoc hk.first hkd, freshNames_snoc hk.freshNames hfr⟩, he.silent, nofun⟩
+  · rcases List.mem_append.mp hx with hx | hx
+    · exact hk.pairing x hx
+    · rw [List.mem_singleton.mp hx]; exact hp
+  · rcases List.mem_append.mp hx with hx | hx
+    · exact hk.commutative x hx
+    · rw [List.mem_singleton.mp hx]; exact hc
+
 end GrowsBy
 
 /-- **A construction** coerces no transparent application, concludes no `KD`, and is no
