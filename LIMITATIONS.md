@@ -2787,6 +2787,32 @@ its names and applications (`GTerm.toPattern`). A realization of a reached conte
 realizes the seed (`Reached.holds_seed`): every case puts pieces in front of its
 context, or says what it says. This relates two contexts, so it is no field.
 
+**What the proofs read of the carrier** (`CarrierFacts`, `Core/Search/Completeness.lean`). The
+proofs read the scope's carrier (`ModelScope.theory`, `ModelScope.argwise`) in one place only,
+the theorem that gives these facts on a model of the scope (`ModelScope.carrierFacts`); every
+other proof takes the facts it uses. Each fact is a field of a structure of the place that
+reads it, documented with its readers: the invariant's (`InvariantFacts`, in
+`Core/Search/Invariants.lean`, with the reductions of a theory in `NoTheoryCases`,
+`Core/Search/Invariant/Pieces.lean`), the search's (`SearchFacts`,
+`Core/Search/SearchConcrete.lean`), and those of terms that the construction of the trace read
+off a leaf and the moves read (`SolvedForm.TermFacts`, `Core/Search/SolvedFormSound.lean`). The
+table has one row per fact, and `Test/Search/Completeness.lean` pins the number of fields of each
+structure. A carrier the scope admits later must give these facts, or the proofs that read one
+must change. Where a proof read the carrier for a law every carrier has, it reads that law
+instead: normalization fixes names (`GTheory.atomsFixed`), as the sort conditions of the built
+trace (`condB_of_sortMet`) and the closer of a sort condition (`leafCloses_of_sort`) read.
+
+| Fact | Meaning | Read by | On a model of the scope |
+|---|---|---|---|
+| `NoTheoryCases.solveFor`, `.variants`, `.defVariants`, `.sortVariants`, `.constructionNormal` | the checker refuses each reduction of an equational theory, so none of their cases occurs in a context it reaches | every case of a reduction is pieces in front of its context or a rewrite of it (`checkReductionFrom_decomposition`), so the invariant (`Reached.holds`) and the seed's realization (`Reached.holds_seed`) | no table of variants and no group |
+| `InvariantFacts.rewrites` | the substitution of a definition and the rewriting of a term keep the conjunction of the invariants | `Reached.invariantOn` | `Invariant.rewrites`: over a structural carrier, a rewriting keeps every pattern's value and metavariables |
+| `SearchFacts.dataPass` | the search's moves at a context that passes a test supply data that pass it | the search's leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | over a structural carrier, the rewriting takes no move and the saturation binds parts of the context (`SearchNames.dac_of_mem_acceptedMoves`) |
+| `SearchFacts.noGroupConflict` | the search's judgement on groups closes no leaf | no leaf of a plan goes to Lean's context (`leafHint_ne_lean`) | no group |
+| `TermFacts.equatedValues` | two patterns the check equates after the definitions have one value under every valuation | the resolution by the definitions is a solution (`unifies_resolve`), so the edges, the actions and the replay of the built trace, a negated action's closer and the walk behind a `KD` of a variable; the check's equated patterns have one value under the construction's valuation (`eval_eq_of_equated`) | over a structural carrier, two patterns without destructors equal as open terms have one value (`eval_eq_of_openEq`) |
+| `TermFacts.constructorsNormal` | normalization commutes with every constructor | the built trace's values are the construction's and the check's comparisons drop the normalizer: the replay, the formulas of the built trace, the saturation's matches | a structural carrier |
+| `TermFacts.argwise` | the carrier's argument-wise gate admits every constructor | the split of a `KU`, the criteria the built trace meets, the walk behind a `KD` of a variable, and the moves of an equation, a sort condition and a fresh name two nodes take | `ModelScope.argwise` |
+| `TermFacts.syntactic` | the carrier's flag selects the search's code for a structural carrier: the syntactic matcher of the saturation, the collisions of fresh names as they stand | the universals of the built trace (`evalT_guarded`), the instance a leaf lacks, the move of a fresh name two nodes take | a structural carrier |
+
 **The construction** (`Layout.lean`) reads the trace off the leaf's graph, and
 cannot fail: every class of slots gets one step at a position of its own
 (`SolvedForm.laidPos`, `SolvedForm.laidPos_inj`), and every slot the leaf names
