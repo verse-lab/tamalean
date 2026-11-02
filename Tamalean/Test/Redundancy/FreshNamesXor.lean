@@ -10,13 +10,13 @@ meta import Tamalean.Theories
 /-!
 # Fresh names under xor, end to end
 
-A model over xor with normal deduction also has Tamarin's forbidden-`KD` condition
-(`hasForbiddenKD`): no step concludes `KD t` for a `t` without a fresh name
-(`DeductionOrder.freshOnlyStep`, `Builtin.deductionFreshCriteria`).  Fresh names' own elimination
+A model over xor with deconstruction before construction also has Tamarin's forbidden-`KD`
+condition (`hasForbiddenKD`): no step concludes `KD t` for a `t` without a fresh name.  As under
+Diffie–Hellman the two are one criterion, with one elimination (`DeductionOrder.freshStep`,
+`Builtin.deductionOrderFreshCriteria`, `DeductionOrderXor.lean`).  Fresh names' own elimination
 would remove every step that reads such a `KD`, and `d_xor_0(~n ⊕ 'c', ~n)` reads one with a fresh
-name and concludes `KD('c')`; so the elimination is the first pass of deconstruction before
-construction with fresh names, which builds `KU t` from public names where a step would conclude
-such a `KD t`.  What is checked here, by the kernel:
+name and concludes `KD('c')`; the first pass builds `KU t` from public names instead, where a step
+would conclude such a `KD t`.  What is checked here, by the kernel:
 
 * **the requirements**, which the frontend emits (`registryDeductionFresh`), for the models below;
   the criteria they keep, the checker's evidence, which says that they include fresh names, and
@@ -85,21 +85,24 @@ example : registryDeductionFresh = registryNormalDeduction.freshOrder registryFr
 example : registryFreshConstruction.ok = (by decide +kernel :
     FreshNames.constructOkB registry = true) := rfl
 
-/-- **The traces the model's criteria keep**: those with normal deduction, and fresh names. -/
+/-- **The traces the model's criteria keep**: those with normal deduction, and deconstruction
+before construction with fresh names. -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      (normalConstructionCriterion registryNormalConstruction.inT dt ∧
+      normalConstructionCriterion registryNormalConstruction.inT dt ∧
         normalDeduction registryNormalDeduction.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
-        MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt) ∧
+        MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
         freshNamesCriterion dt :=
-  Builtin.nonRedundant_iff_deductionFresh.trans (and_congr_left' Builtin.nonRedundant_iff_deduction)
+  Builtin.nonRedundant_iff_deductionOrderFresh
 
-/-- The checker's evidence: eager splitting of `pair`, the merges, and fresh names; no ordering. -/
+/-- The checker's evidence: eager splitting of `pair`, the merges, the ordering, and fresh
+names. -/
 example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] ∧
     ReductionEvidence.kuUnique (R := criteria) = true ∧
     ReductionEvidence.kdUnique (R := criteria) = true ∧
-    ReductionEvidence.kdBeforeKu (R := criteria) = false ∧
+    ReductionEvidence.kdBeforeKu (R := criteria) = true ∧
     ReductionEvidence.freshNames (R := criteria) = true := by decide
 
 /-- The forbidden patterns: normal construction's, normal deduction's, pairing's, the commutative
@@ -304,10 +307,10 @@ run_meta do
       ``Tamalean.Core.DeductionOrder.GrowsBy.of_extends_single,
       ``Tamalean.Core.DeductionOrder.kdBySingle_iff,
       ``Tamalean.Core.DeductionOrder.Requirements.simulate_spec,
-      ``Tamalean.Core.DeductionOrder.Requirements.kuFreeLabels_simulate,
-      ``Tamalean.Core.DeductionOrder.freshOnlyStep,
-      ``Tamalean.Core.Builtin.deductionFreshCriteria,
-      ``Tamalean.Core.Builtin.deductionFreshEvidence_sound,
+      ``Tamalean.Core.DeductionOrder.Requirements.eliminate_freshNames,
+      ``Tamalean.Core.DeductionOrder.freshStep,
+      ``Tamalean.Core.Builtin.deductionOrderFreshCriteria,
+      ``Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound,
       ``Tamalean.Theories.Xor.DeductionRequirements.kuOf_grows,
       ``Tamalean.Theories.Xor.DeductionRequirements.sumBlockKU_spec,
       ``Tamalean.Theories.Xor.DeductionRequirements.orderClosure,

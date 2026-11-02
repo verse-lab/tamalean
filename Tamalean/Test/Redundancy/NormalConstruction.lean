@@ -399,11 +399,13 @@ example : [Fun.xor, .zero, .pair].map inT = [true, true, false] := by decide
 
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      (normalConstructionCriterion inT dt ∧ normalDeduction registryNormalDeduction.tests dt ∧
+      normalConstructionCriterion inT dt ∧ normalDeduction registryNormalDeduction.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
-        CommutativeDeconstruction.criterion registry dt) ∧ freshNamesCriterion dt :=
-  Builtin.nonRedundant_iff_deductionFresh.trans (and_congr_left' Builtin.nonRedundant_iff_deduction)
+        CommutativeDeconstruction.criterion registry dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
+        freshNamesCriterion dt :=
+  Builtin.nonRedundant_iff_deductionOrderFresh
 
 example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide
 

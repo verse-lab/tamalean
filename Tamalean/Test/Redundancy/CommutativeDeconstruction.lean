@@ -81,16 +81,18 @@ abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 /-- The carrier records `⊕` as commutative. -/
 example : registry.theory.commutative = [.xor] := by decide +kernel
 
-/-- The criteria are the built-in ones with normal deduction, this one among them, and fresh
-names on top… -/
+/-- The criteria are the built-in ones with normal deduction, this one among them, and
+deconstruction before construction with fresh names on top… -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      (normalConstructionCriterion registryNormalConstruction.inT dt ∧
+      normalConstructionCriterion registryNormalConstruction.inT dt ∧
         normalDeduction registryNormalDeduction.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
-        CommutativeDeconstruction.criterion registry dt) ∧ freshNamesCriterion dt :=
-  Builtin.nonRedundant_iff_deductionFresh.trans (and_congr_left' Builtin.nonRedundant_iff_deduction)
+        CommutativeDeconstruction.criterion registry dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
+        freshNamesCriterion dt :=
+  Builtin.nonRedundant_iff_deductionOrderFresh
 
 /-- …with its pattern after normal construction's, normal deduction's and pairing's, and before
 fresh names'. -/

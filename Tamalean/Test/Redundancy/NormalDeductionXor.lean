@@ -206,15 +206,16 @@ abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 /-- **The traces the model's criteria keep**: normal construction, normal deduction right after
 it, no coerced pair, the merges, no step of the deconstruction rule at the second argument of
-`⊕`, and fresh names (`FreshNamesXor.lean`). -/
+`⊕`, and deconstruction before construction with fresh names (`DeductionOrderXor.lean`). -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      (normalConstructionCriterion registryNormalConstruction.inT dt ∧
+      normalConstructionCriterion registryNormalConstruction.inT dt ∧
         normalDeduction requirements.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
-        MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt) ∧
+        MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
         freshNamesCriterion dt :=
-  Builtin.nonRedundant_iff_deductionFresh.trans (and_congr_left' Builtin.nonRedundant_iff_deduction)
+  Builtin.nonRedundant_iff_deductionOrderFresh
 
 /-- The checker's evidence for them: eager splitting of `pair`, the merges, and the normal-form
 condition up to the arrangement of the summands on the construction nodes of `⊕`. -/
