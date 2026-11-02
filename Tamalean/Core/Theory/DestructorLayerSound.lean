@@ -81,14 +81,6 @@ end DestructorRules
 
 /-! ## Symbol discipline -/
 
-theorem patInTheoryList_iff {isOpaque : TSig.FunSym → Bool} :
-    ∀ {ps : List (GTermPattern TSig)},
-      patInTheoryList isOpaque ps = true ↔ ∀ p ∈ ps, patInTheory isOpaque p = true
-  | [] => by simp [patInTheoryList]
-  | p :: ps => by
-      simp only [patInTheoryList, Bool.and_eq_true, List.mem_cons, forall_eq_or_imp]
-      exact and_congr_right fun _ => patInTheoryList_iff
-
 /-- A pattern over the symbols of a theory is one over the symbols of a theory that has them. -/
 theorem patInTheory_mono {o₁ o₂ : TSig.FunSym → Bool} (h : ∀ f, o₁ f = false → o₂ f = false) :
     ∀ p : GTermPattern TSig, patInTheory o₁ p = true → patInTheory o₂ p = true := by

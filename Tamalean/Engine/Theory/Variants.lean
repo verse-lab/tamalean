@@ -26,6 +26,16 @@ normal form.  The plan checker splits an equation whose side is such an applicat
 (`Reduction.variants`); the law is why the cases cover every solution, and nothing says that a
 case has one.  The carrier records the tables it has the law for (`GTheory.variants`).
 
+**The rewriting law** (`SymbolVariants.Rewrites`) is about the cases that do not keep the
+application (`Variant.keepsApplication`): such a case rewrites it.  Applied to the normal forms of
+the case's argument patterns, the symbol gives no normal form, wherever each argument pattern
+under a normal-form condition is normal at its root (its normal form is its symbol over its
+arguments' normal forms).  `Cover` does not give it: a case that keeps the application and covers
+every argument makes the table covering, whatever its other cases say.  Over the free theory, `f`
+with the cases `f(?0, ?1)`, irreducible, and `f(f(?0, ?1), ?2) ↦ ?0` has the law `Cover`, and
+`f(f(a, b), c)` is a normal form all the same.  A test that refutes an irreducible application
+by reading a rewriting case's arguments off it needs the rewriting law.
+
 A rewrite theory records them with a law that a layer of further equations keeps
 (`SymbolVariants.CoverIn`): the values may be taken in any set of normal forms that is closed
 under subterms and under the theory's own symbols (`NormalClosed`), such as the normal forms of
@@ -94,6 +104,21 @@ def Matches (nrm : GTerm TSig → GTerm TSig) (f : TSig.FunSym) (c : Variant TSi
   (∀ p ∈ c.normal, nrm (p.eval σ) = p.eval σ) ∧
   nrm (.func f args) = nrm (c.result.eval σ)
 
+/-- **The case keeps the application** of `f`: its result is `f` of its own argument patterns,
+and a normal form of the case.  Every other case rewrites the application
+(`SymbolVariants.Rewrites`). -/
+def keepsApplication (f : TSig.FunSym) (c : Variant TSig) : Bool :=
+  decide (c.result = .func f c.args) && c.normal.contains c.result
+
+/-- **The pattern is normal at its root under `σ`**, for the normalizer `nrm`: an application
+whose instance normalizes to its symbol over its arguments' normal forms; a name or a
+metavariable always is.  What the rewriting law asks of an argument pattern that a normal-form
+condition is on. -/
+def RootNormal (nrm : GTerm TSig → GTerm TSig) (σ : TermValuation TSig) :
+    GTermPattern TSig → Prop
+  | .func g ps => nrm ((GTermPattern.func g ps).eval σ) = .func g (ps.map fun q => nrm (q.eval σ))
+  | _ => True
+
 end Variant
 
 /-- **The variants of a symbol**: the symbol, the number of its arguments, and the cases. -/
@@ -131,6 +156,17 @@ def CoverIn (nrm : GTerm TSig → GTerm TSig) (inTheory : TSig.FunSym → Bool)
     (V : SymbolVariants TSig) : Prop :=
   ∀ P, NormalClosed nrm inTheory P → ∀ args, args.length = V.arity → (∀ a ∈ args, P a) →
     ∃ c ∈ V.cases, ∃ σ, (∀ m ∈ c.metas, P (σ m)) ∧ c.Matches nrm V.sym args σ
+
+/-- **The rewriting law of a table**, for the normalizer `nrm`: a case that does not keep the
+application (`Variant.keepsApplication`) rewrites it.  At any values under which each of its
+argument patterns that a normal-form condition is on is normal at its root
+(`Variant.RootNormal`), the symbol applied to the normal forms of its argument patterns is no
+normal form. -/
+def Rewrites (nrm : GTerm TSig → GTerm TSig) (V : SymbolVariants TSig) : Prop :=
+  ∀ c ∈ V.cases, c.keepsApplication V.sym = false → ∀ σ : TermValuation TSig,
+    (∀ p ∈ c.args, p ∈ c.normal → Variant.RootNormal nrm σ p) →
+      nrm (.func V.sym (c.args.map fun p => nrm (p.eval σ))) ≠
+        .func V.sym (c.args.map fun p => nrm (p.eval σ))
 
 /-- The table mentions symbols of the theory only (its own symbol, and those of its cases'
 patterns), and no name. -/

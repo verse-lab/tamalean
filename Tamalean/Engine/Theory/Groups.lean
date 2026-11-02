@@ -34,8 +34,13 @@ one kind.  So a term whose degree differs from another's never equals it, whatev
 of all atoms, `(~a·~b)·(~c·~d)⁻¹` has degree `0`, so it is no name, no hash and no
 exponentiation, which are atoms, and `~x ⊕ h(m)` has degree `0` modulo `2`, so it is no name
 either; of the hashes, `~a·~b·~c⁻¹` has degree `0`, so it is no hash.  The search reads the law
-to judge such a leaf closed (`Search.groupConflict`), and a theory's lemma set for the leaf
-tactics states it.
+to judge such a leaf closed (`Search.groupConflict`), and the carrier records it next to the law
+of each of its groups (`GTheory.groups`).  The law does not give it: in a group whose every
+element is its own inverse, but whose inverse is a symbol `i` with `i(x) = x`, the three
+equations hold, and `~a·~a` is the unit, of degree `0`, though the degrees of its factors add up
+to `2`.
+A layer of further equations keeps the degree law where it normalizes the group's symbols as
+the theory below does (`DegreeLaw.of_layer`).
 
 Only a normalizer is mentioned, so it sits in the engine, below the carrier, and a theory's group
 is in the theory's library.
@@ -107,6 +112,11 @@ structure DegreeLaw (nrm : GTerm TSig → GTerm TSig) (G : SymbolGroup TSig) : P
     (G.degree p (nrm a) + G.degree p (nrm b)) % G.modulus
   inv : ∀ p a, G.degree p (nrm (G.invT a)) % G.modulus = (- G.degree p (nrm a)) % G.modulus
   unit : ∀ p, G.degree p (nrm G.unitT) % G.modulus = 0
+
+/-- The group's symbols, its operation, its inverse and its unit, are symbols of the theory
+(`isOpaque` is `false` at each). -/
+def inTheory (isOpaque : TSig.FunSym → Bool) (G : SymbolGroup TSig) : Bool :=
+  !isOpaque G.op && G.inv.all (!isOpaque ·) && !isOpaque G.unit
 
 end SymbolGroup
 
