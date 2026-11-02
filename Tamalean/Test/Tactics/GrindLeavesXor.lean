@@ -13,8 +13,9 @@ meta import Tamalean.Test.Tactics.GrindLeaves
 # xor: leaves in Lean's context
 
 The frontend emits xor's `Leaf.LeafTheory` instance for every model over `xor` (`Xor.leafTheory`).
-Every leaf of the plans `certify` finds for the xor lemmas of the tests closes in Lean's context
-(`#grind_leaves`); they need no more than the translation lemmas, so xor's lemmas are pinned on
+Every leaf of the plans `certify` finds for the xor lemmas of the tests, which `certify` closes by
+the reflected closer of its test, closes in Lean's context too (`#grind_leaves`); they need no more
+than the translation lemmas, so xor's lemmas are pinned on
 leaves stated by hand over LAK06's model, with the facts of its instance as hypotheses: sums
 distinct by a summand's multiplicity modulo 2 (`~a ⊕ ~b` is not `~a ⊕ ~c`, not `zero`, not a third
 name), equal by association and order (the AC module), and equal by nilpotence or the unit (a
@@ -32,9 +33,9 @@ open Tamalean.Examples.Xor.LAK06
 set_option linter.unusedVariables false
 
 /--
-info: Tamalean.Test.Redundancy.NormalConstruction.XorCase.ku_pair_component: 1 leaf, in Lean's context and closed
-Tamalean.Test.Reuse.LemmasXor.create_unique: 1 leaf, in Lean's context and closed
-total: 2 leaves; 2 in Lean's context, all closed; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
+info: Tamalean.Test.Redundancy.NormalConstruction.XorCase.ku_pair_component: 1 leaf; 1 by a reflected closer (syntactic ×1), all closed by the leaf tactics too
+Tamalean.Test.Reuse.LemmasXor.create_unique: 1 leaf; 1 by a reflected closer (syntactic ×1), all closed by the leaf tactics too
+total: 2 leaves; 0 in Lean's context, all closed; 2 by a reflected closer, of which the leaf tactics close 2; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [Tamalean.Test.Redundancy.NormalConstruction.XorCase.ku_pair_component,

@@ -31,7 +31,7 @@ On `minimal.spthy`, the running example:
   `KU(h(t))` and `KU(~t)` (three, two and three cases, with the same open `KU` goals);
 * **over every trace** there is an entry for the pair too.  The entry of a fresh name has the
   same three cases: the two branches in which the chain ends at the constant of the pair, and
-  the name would be a public constant, are closed leaves (`Checker.sortConflict`, a term sorted
+  the name would be a public constant, are closed leaves (`sortConflict`, a term sorted
   fresh that the context's definitions make a constant), where with the criteria the
   fresh-names pattern closes the step that concludes `KD('1')` before the chain ends;
 * **without the premises solved** (`depth := 0`) `Reveal_psk`'s output `psk` has no sort, and its
@@ -70,11 +70,19 @@ private meta def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry
   for u in table do
     for l in u.render registry do IO.println l
 
-/-- The tests that judged the closed leaves the plan checker returns for a table, each with the
-number of leaves: the obligations Lean's automation has. -/
+/-- The reflected closers the leaves of a plan name, in its order. -/
+private partial def planClosers {Sig : GProtocolSignature} : LeafPlan Sig → List NamedCloser
+  | .leaf (.closer c _) => [c]
+  | .leaf .lean => []
+  | .reduce _ cases => cases.flatMap planClosers
+
+/-- The tests that judged the leaves of a table's plans closed, each with the number of leaves: the
+reflected closers the kernel evaluates on them, then the tests of the leaves in Lean's context,
+the obligations Lean's automation has. -/
 private def closedLeaves {Sig : GProtocolSignature} (table : List (Unfolded Sig)) :
     List (String × Nat) :=
-  let names := table.flatMap fun u => u.reasons.filterMap fun r => r.map (·.name)
+  let names := table.flatMap fun u => (planClosers u.entry.plan).map (·.name) ++
+    u.reasons.filterMap fun r => r.map (·.name)
   names.eraseDups.map fun n => (n, names.count n)
 
 namespace MinimalExample
@@ -128,11 +136,12 @@ KU(~?0): 3 cases, 17 closed at once, 0 dropped by the search, plan of 36 nodes
 #guard_msgs in
 #eval printTable registry table
 
-/-! The closed leaves the plan checker returns for that table, by the test that judged them
-closed: Lean's automation closes them, as in every plan. -/
+/-! The leaves of that table's plans the search judged closed, by the test that judged them
+closed: each is closed by that test's reflected closer, which the kernel evaluates when it checks
+the entry's plan, and none is an obligation in Lean's context. -/
 
 /--
-info: [("the syntactic closer", 32), ("sortedClash", 2), ("a sort condition no term meets", 1)]
+info: [("syntactic", 32), ("forbidden pattern 1", 6), ("sortedClash", 2), ("sortConflict", 1)]
 -/
 #guard_msgs in
 #eval IO.println (repr (closedLeaves table))

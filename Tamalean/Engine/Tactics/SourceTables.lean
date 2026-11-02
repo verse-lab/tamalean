@@ -25,10 +25,13 @@ command rebuilds each entry as a literal term and emits:
 * `T.entry<k>`, the entry (`SourceEntry`), a definition;
 * `T.entry<k>_checks`, the plan checker's verdict `checkLeafPlan … = some leaves` on the literal
   start (the entry's seeds, if it has any, in front of its goal), plan and leaves, proved by
-  reflexivity: the kernel evaluates the checker;
-* `T.entry<k>_closed<j>`, one theorem per closed leaf: no valuation realizes it on a valid trace
-  (one the criteria keep), proved in Lean's context as `certify` proves a plan's leaves
-  (`Leaf.closeLeaf`), on the part of the leaf the search says its contradiction is in;
+  reflexivity: the kernel evaluates the checker, and with it the reflected closer of every leaf
+  a test of the search closes, on the constraints the search names;
+* `T.entry<k>_closed<j>`, one theorem per closed leaf in Lean's context, one only a test of a
+  theory with a table of variants or a group closes, which has no reflected closer: no valuation
+  realizes it on a valid trace (one the criteria keep), proved in Lean's context as `certify`
+  proves such a leaf (`Leaf.closeLeaf`), on the part of the leaf a proof reads at most
+  (`Search.leafKeepWide`);
 * `T.entry<k>_checked`, the entry's certificate (`SourceEntry.CheckedOn`), from these and, for
   each seed, the proof given that it holds;
 * `T`, the table, the list of its entries, and `T.checked`, the certificate of each of them: the
@@ -41,10 +44,10 @@ is emitted with its certificate but left out of `T`, and the search solves its g
 so every table the command emits is in the scope (`TableScope.of_scopeB`), where the model's
 evidence says that every rule concluding a `KU` logs it.
 
-**A leaf Lean's automation does not close.**  The search judges a leaf closed by a test of its
-own, which nothing checks.  A leaf it judges closed that `omega` and `grind` do not close is
-emitted **open**: it is a case of the entry, which is sound, and useless.  The command reports
-every such leaf, with the test that judged it closed.  Nothing is assumed.
+**A leaf Lean's automation does not close.**  A leaf a test of a theory judges closed, which has
+no reflected closer, and that `omega` and `grind` do not close is emitted **open**: it is a case
+of the entry, which is sound, and useless.  The command reports every such leaf, with the test
+that judged it closed.  Nothing is assumed.
 
 **Where it declines.**  The unfolding ends because a chain ends or waits at a message variable.
 Over a theory that is no destructor layer over free constructors (`GTheory.constructorStructural`
@@ -333,7 +336,7 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
     let T : TableArgs := { sig, registry, A, criteria?, NR }
     -- the unfolding runs compiled, here in the elaborator
     let table ← match ← evalTable (← mkAppM ``Search.unfoldTableData
-        #[registry, ← withTheoryLeaves registry A.D,
+        #[registry, ← withSearchOptions A.D,
           mkNatLit (tamalean.sourceTableFuel.get (← getOptions)),
           mkNatLit (tamalean.sourceTableDepth.get (← getOptions))]) with
       | .ok t => pure t
@@ -399,9 +402,10 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
 /-- `source_table T for registry` — compute the source table of `registry` with its redundancy
 criteria and emit it as `T`, a list of entries `T.entry<k>` (`SourceEntry`), with the certificate
 of each entry over the traces the criteria keep (`T.entry<k>_checked`, `T.checked`): the kernel
-evaluates the plan checker on each entry's plan, and each closed leaf is a theorem proved in
-Lean's context.  A leaf the search judged closed that Lean's automation does not close is emitted
-open and reported.  Refused over a theory with deconstruction rules of its own. -/
+evaluates the plan checker on each entry's plan, with the reflected closer of each leaf the
+search judged closed, and a leaf only a test of a theory closes is a theorem proved in Lean's
+context, or, where Lean's automation does not close it, emitted open and reported.  Refused over a
+theory with deconstruction rules of its own. -/
 syntax (name := sourceTableStx) "source_table " ident " for " term : command
 
 /-- `source_table_all_traces T for registry` — `source_table` with the data of no criteria: the

@@ -596,7 +596,7 @@ unfolding of each bare goal (`Search/SourceUnfold.lean`) and emitted with its
 certificate by the commands `source_table` (with the model's criteria) and
 `source_table_all_traces` (`Tactics/SourceTables.lean`,
 `Test/Sources/SourceTables.lean`): the kernel evaluates the plan checker on each
-entry, and each contradictory leaf is a theorem proved in Lean's context. Not
+entry, and with it the reflected closer of each contradictory leaf (§4.1). Not
 there yet:
 
 - the frontend registers every structural model's table with its criteria as
@@ -618,10 +618,12 @@ there yet:
   (`tamalean.sourceTableDepth`), and not one whose producer is a rule already on
   the path from the sending step (a loop breaker, as in Tamarin); the bounded
   search that drops a branch has fuel 0 (`tamalean.sourceTableFuel`);
-- a contradictory leaf of an entry's plan is an obligation of the entry's
-  certificate (`SourceEntry.CheckedOn`); a leaf the search judges contradictory
-  that `omega` and `grind` do not close is emitted as a case, which is sound and
-  useless, and the command reports it (none on the four models of the test);
+- a contradictory leaf that only a test of a theory without a reflected closer
+  closes would be an obligation of the entry's certificate
+  (`SourceEntry.CheckedOn`), proved in Lean's context; one that `omega` and
+  `grind` do not close is emitted as a case, which is sound and useless, and the
+  command reports it (none on the four models of the test, whose contradictory
+  leaves all have a reflected closer);
 - no table over a theory that is no destructor layer over free constructors
   (Diffie–Hellman, xor, multiset union): its own deconstruction rules multiply
   the chains up to the search's bound on their steps, and the command refuses
@@ -1665,27 +1667,33 @@ allocation.
 
 The `contra` closer is deliberately small: it recognizes the contradiction
 shapes listed above and nothing else. It is not a general Lean contradiction
-tactic. It is the search's judgement only: a leaf it judges closed is proved in
-Lean's context (§4.1), and a leaf it does not judge closed is one the search
-does not close, even where `omega` and `grind` would (`check_open` closes the
-leaves of a supplied plan whatever the search judges).
+tactic. It is a reflected closer: a leaf it judges closed is closed by it, which
+the kernel evaluates on the few constraints the search names, sound by
+`checkCloserF_contra_sound` (§4.1), and a leaf it does not judge closed is one
+the search does not close, even where `omega` and `grind` would (`check_open`
+closes the leaves of a supplied plan whatever the search judges).
 
 ### 4.1 Leaves closed in Lean's context
 
-Every leaf of a proof is closed by Lean's own automation, except one that only a
-closer modulo an equational theory without a lemma set for Lean's context or a
-criterion's forbidden pattern closes, and one a closer modulo a theory judged
-closed that Lean's automation does not close, which falls back to that closer
-(below):
-by `grind_leaf` on a leaf by hand; by `check`, `check_open` and
-`check_open_partial` on every leaf of a supplied plan; by `certify`,
-`certify_all_traces`, `certify_leaf`, `rclose` and the combinators that close a
-leaf by a plan of the search (`chase`, `close_suffix`, `saturate`, `refute`) on
-every leaf of that plan the search hints there; and by the step tactics
-(`rstep`, `chase`, `origin`, `collide`) on every case of their reduction the
-search's syntactic closer judges closed, at once
-(`Tamalean/Engine/Tactics/LeafAutomation.lean`). The leaf's constraints become
-hypotheses in one step (`Leaf.ctxRealized_elim`,
+`certify` closes every leaf of the plans its search finds by the reflected
+closer of the test that judged the leaf closed, which the kernel evaluates on
+the few constraints the search names (below), and none in Lean's context, but a
+leaf that only one of two tests of a theory closes: the irreducibility test
+beyond the comparison of heads (`irreducibleClash`) and a group term no term it
+is equated with or sorted as meets (`groupConflict`). These have no reflected
+closer yet, and fire only over a theory with a table of variants or a group
+(Diffie–Hellman, xor), outside the completeness statements' scope (§6.1). So do `certify_all_traces`, `certify_leaf`, `check`, `rclose`, the
+combinators that close a leaf by a plan of the search (`chase`, `close_suffix`,
+`saturate`, `refute`) and the source-table command; the step tactics (`rstep`,
+`chase`, `origin`, `collide`) close every case of their reduction the search's
+syntactic closer judges closed, at once, by that reflected closer
+(`NamedCloser.closes`).
+
+Lean's own automation closes the other leaves
+(`Tamalean/Engine/Tactics/LeafAutomation.lean`): a leaf by hand (`grind_leaf`),
+a leaf of a supplied plan that no test of the search closes (`check_open`,
+`check_open_partial`), and a leaf of one of the two tests above. The leaf's
+constraints become hypotheses in one step (`Leaf.ctxRealized_elim`,
 `Tamalean/Core/Proof/Leaves/Realize.lean`), over a valuation of normal forms:
 a term is a constructor tree at the symbols the carrier normalizes
 argument-wise and `T.normTerm` of the application at the others, a time point
@@ -1709,127 +1717,84 @@ nilpotence and the unit,
 search judged closed by the degrees of a group (§1.2), the theory's lemmas on
 degrees besides, with the carrier's argument-wise symbols stated
 (`LeafTheory.groupAttrs`). The tactics may fail; what they produce, the kernel
-checks.
+checks. A leaf of a plan of the search in Lean's context is proved first from
+the constraints its test needs (`Search.leafKeep`, `Leaf.ctxRealized_sublist`),
+then, if `grind` does not close it from those, from all but the facts of steps
+(`Search.leafKeepWide`); a source table's leaves in Lean's context are proved
+from these. One that `omega` and `grind` do not close makes the tactic fail
+with an error that names the test that judged it closed and shows the leaf
+realized (`Tamalean/Test/Checker/LeafPlans.lean`).
 
 **The plans the kernel checks.** Every plan the kernel checks has an explicit
 leaf for every case of every reduction (`LeafPlan`, checked by `checkLeafPlan`,
 `Tamalean/Engine/Proof/Checker/LeafPlanChecker.lean`, sound by
 `checkLeafPlan_sound`, and over every trace by `checkLeafPlan_sound_all`): no
 closer runs on a case that is not a leaf, and each leaf has a hint, in Lean's
-context or by one named closer (`NamedCloser`: `clashEquation`, `openContra`,
-`atomDistinct`, `freshTwice`, a forbidden pattern, `irreducibleHead`), the only
-test the kernel evaluates there, and only on the constraints at the positions
-the hint names (`Ctx.atPositions`): those the search finds the closer needs
-(`Search.closerPositions`, as for a leaf in Lean's context below), of which it
-holds (`Search.leafHint_closer_check`). A closer that holds of some of a leaf's
-constraints closes the leaf (`CtxRealized.atPositions`).
-A step re-derives its one reduction (`checkReductionR_step`) and keeps every
-case: no closer prunes a case in the kernel. The search decides the hints
-(`Search.leafHint`, `Tamalean/Engine/Search/LeafHints.lean`). Its judgement
-that a leaf is closed is the closers' of §4, run compiled; the hint follows the
-closer that closes the leaf:
+context or by one named closer (`NamedCloser`), the only test the kernel
+evaluates there, and only on the constraints at the positions the hint names
+(`Ctx.atPositions`): those the search finds the closer needs, turning
+constraints off, in chunks and then one by one, as long as the test still holds
+(`Search.closerPositions`, `Search.leafKeep`), of which it holds
+(`Search.leafHint_closer_check`). A closer that holds of some of a leaf's
+constraints closes the leaf (`CtxRealized.atPositions`). There is one named
+closer for each test the search judges a leaf closed by, but the two tests of a
+theory above: the syntactic closer (`syntactic`, `checkCloserF` on the leaf's
+expansion and its nodes), the comparisons modulo the theory (`clashEquation`,
+`openContra`, `atomDistinct`), the clashes of sorts and heads (`sortedClash`),
+the five tests on time points (`timeGuard`, `order`, `cyclic`, `slotEq`,
+`adjacent`), the occurs check (`occurs`), a sort condition no term meets
+(`sortConflict`), a step that takes one fresh name at two of its premises
+(`freshTwice`), the comparison of an irreducible application's head
+(`irreducibleHead`) and each forbidden pattern of the criteria. Each is the
+search's own definition, and each is sound by that test's theorem
+(`NamedCloser.check_sound`: `checkCloserF_sourceView_sound`,
+`clashEquation_sound`, `openContra_sound`, `atomDistinctClash_sound`,
+`sortedClash_sound`, `timeGuardClash_sound`, `orderClash_sound`,
+`cyclicOrder_sound`, `slotEqClash_sound`, `adjacentClash_sound`,
+`occursClash_sound`, `sortConflict_sound`, `freshTwiceClash_sound`,
+`irreducibleHead_sound`, and each pattern's certificate). A step re-derives its
+one reduction (`checkReductionR_step`) and keeps every case: no closer prunes a
+case in the kernel. The search decides the hints (`Search.leafHint`,
+`Tamalean/Engine/Search/LeafHints.lean`): the first named closer, in the
+search's order (`Search.closerOrder`), that closes the leaf, under every
+theory; else, where a test of a theory closes it, Lean's context.
 
-- in Lean's context when it is one Lean's automation stands in for: the
-  syntactic closer, the sort and head clashes, the closers on time points, the
-  occurs check; the three that compare terms modulo the theory
-  (`atomDistinctClash`, `openContra`, `clashEquation`) where the registry's
-  theory has a lemma set for Lean's context (a `Leaf.LeafTheory` instance,
-  which the frontend emits over Diffie–Hellman, xor and multiset union; the
-  search reads it as `CriteriaData.theoryLeaves`) or the carrier is
-  constructor-structural (a destructor layer over a free base, where the
-  realized terms are constructor trees); and `openContra` where its
-  contradiction is one of syntactic equality after the context's definitions
-  (`Search.openContraSyn`); except a leaf whose first such closer is the
-  irreducibility test (`irreducibleClash`), which goes to the reflected closer
-  that compares the heads where that closes it (`irreducibleHead`, sound by
-  `irreducibleHead_sound`): the kernel decides it by heads and sorts, where a
-  proof in Lean's context reads the theory's lemma set;
-- else by the first closer that closes it: a closer that compares terms modulo
-  an equational theory without a lemma set, a step that takes one fresh name at
-  two of its premises (`freshTwiceClash`, which reads the step's node after the
-  context's definitions and the registry's evidence that only `fr` concludes
-  `Fr`, sound by `fresh_consumed_once`: a realized leaf states the two premises
-  as one fact, without its multiplicity), or a criterion's forbidden pattern.
+On the constraints the search names a closer costs little: of 1 to 8
+constraints of leaves of up to some two hundred, where the syntactic closer
+takes 5.0 s on the whole leaf of 168 constraints of MinimalPSK's nonce secrecy
+and 2.6 ms on the three it needs. End to end, `certify` takes less time: the file of MinimalPSK's 13 lemmas
+(`Examples/Minimal/CertifiedProofs.lean`) elaborates in 8.4 s instead of 9.6 s,
+that of the five Diffie–Hellman lemmas (`Examples/DH/Certified.lean`) in 13.9 s
+instead of 14.4 s, within the noise there (medians of five runs alone on the
+machine; 8.4 to 8.6 s against 9.3 to 11.7 s, and 12.7 to 15.4 s against 14.0 to
+16.7 s).
 
-The leaf tactics close a theory's leaves with its lemma set: made Lean goals,
-all 87 leaves of the plans `certify` finds for the five Diffie–Hellman lemmas
-of `Tamalean/Examples/DH/Certified.lean` close, among them the 11 the closer
-`atomDistinctClash` judges closed (a DH term over a nonce said to be a fresh
-name, which the weak freshness law or the shape of an `exp` node over an atom
-refutes) and the 4 `openContra` judges closed (`(g^x)^y` against `(g^y)^x`, by
-the tower law and the AC module). `set_option tamalean.certifyTheoryLeaves
-false` keeps such leaves with their reflected closers, for measurements: on
-`Examples/DH/Certified.lean`, whose 15 theory leaves are the most of a file,
-Lean's context costs instructions and not kernel time (294 G against 279 G; the
-leaves take 2.2 s against 1.6 to 1.7 s, the kernel 5.7 to 6.0 s against 6.0 to
-6.4 s, two runs each, alone on the machine).
+Of the 816 leaves of the 211 plans `certify` finds in the examples and the
+tests (99 files), 804 go to a reflected closer: the syntactic closer 524,
+`openContra` 73, `sortedClash` 57, `clashEquation` 43, `timeGuardClash` 33,
+`atomDistinctClash` 19, the forbidden patterns 24, `irreducibleHead` 11,
+`freshTwiceClash` 9, `orderClash` 4, `sortConflict` 3, `cyclicOrder` 2,
+`occursClash` 2 (769 of the 816 went to Lean's context before). The other 12 go
+to Lean's context: 10 group conflicts, 7 over Diffie–Hellman and 3 over xor,
+and 2 leaves of the irreducibility test beyond heads over Diffie–Hellman
+(`Test/Checker/DefVariants.lean`, `Test/Spthy/DHExponentProduct.lean`,
+`Test/Spthy/ProductAtoms.lean`).
 
-A leaf in Lean's context is proved first from the constraints the closer that
-judged it closed needs: the search turns constraints off, in chunks and then one
-by one, as long as that closer still closes the rest (`Search.leafKeep`,
-`Leaf.ctxRealized_sublist`). On the Diffie–Hellman plans a leaf keeps two to
-eight of some seventy constraints, and `grind` works on those and the
-registry's facts; a leaf whose closer compares terms skips `omega`. For a leaf
-`sortedClash` judges closed, the search names the clash (`Search.sortedWitness`:
-a sort condition about a free constructor's application, directly or through a
-chain of equations, or an equation the alien-head law forbids), and one lemma
-of the proof library proves the leaf from those constraints (`Leaf.directProof`);
-`grind` runs only where the search has no witness or the direct proof fails.
-These are 55 of the 87 Diffie–Hellman leaves. If `grind`
-does not close a leaf from those, the tactic proves it from its constraints
-without the facts of steps (facts in states, premises, conclusions, consumed
-fresh names, nodes), which no closer reads, when the closer closes those too
-(`Search.leafKeepWide`), as before; a source table's leaves are proved from
-these alone. The leaves go from the search to the tactic as data, and
-the kernel compares them with the obligations the checker returns. A leaf the
-search sends to Lean's context that `omega` and `grind` do not close falls back
-to its reflected closer if a closer modulo the theory judged it closed (below),
-and otherwise makes the tactic fail with an error that names the closer that
-judged it closed and shows the leaf realized.
+**The lemma sets.** The leaf tactics close the leaves of `certify`'s plans too,
+made Lean goals: all 77 of MinimalPSK's
+(`Tamalean/Test/Tactics/GrindLeavesMinimal.lean`) and all 108 of the plans
+`certify` finds for the five Diffie–Hellman lemmas of
+`Tamalean/Examples/DH/Certified.lean`, among them the 22 `openContra` closes
+modulo the theory (such as `(g^x)^y` against `(g^y)^x`, by the tower law and
+the AC module) (`Tamalean/Test/Tactics/GrindLeavesDH.lean` pins two of the lemmas). `certify`
+does not need them: with a lemma set for the Diffie–Hellman model that states
+nothing it proves `ni_agreement_init` all the same, two of whose leaves
+`grind` with the translation lemmas alone does not close
+(`Tamalean/Test/Tactics/CertifyWithoutLemmaSet.lean`), and of a product of
+three distinct names sorted fresh `grind` with the group's lemma set does not
+close two (`Tamalean/Test/Spthy/ProductAtoms.lean`).
 
-**A theory's leaf falls back; a generic gap is reported.** A leaf in Lean's
-context that a closer modulo an equational theory (`atomDistinctClash`,
-`openContra`, `clashEquation`) judged closed keeps that closer as its fallback
-(`Search.LeafPlanData.fallbacks`). When `omega` and `grind` do not close the
-leaf, the tactic checks with the kernel's evaluator that the closer accepts the
-constraints of the leaf the test needs (it does: the search's test is the
-kernel's closer, `Search.SearchCloser.holds_named`, and holds of them,
-`Search.closerPositions_holds`), hints the leaf to the closer on those positions
-instead (`Search.LeafPlanData.fallBack`), and the kernel evaluates the closer on
-them when it checks the plan; `tamalean.certifyStats` counts such a leaf as one
-by a reflected closer as a fallback. On the five leaves of the tests that fall
-back, the closer reads 4 to 8 of their 26 to 66 constraints and the kernel
-evaluates it in 9.5 to 17 ms, where it took 14 to 27 ms on the whole leaf; on
-the larger Diffie–Hellman leaves (155 to 188 constraints, with the lemma set
-that states nothing) 5 to 6 ms where it took 28 to 34 ms. The generic closers
-have no kernel version any more, so there is nothing to fall back to: a leaf one
-of them judged closed that `omega` and `grind` do not close is a gap between the
-search's judgement and Lean's automation, and the tactic fails on it with the
-error above (so it does for a fallback the kernel's evaluator does not accept).
-This is a deliberate choice: such a gap is a missing translation lemma, to be
-added to
-`tamalean_leaf`, and a proof never rests on a generic closer the kernel
-evaluates in its place; a theory's leaf that falls back is a missing lemma of
-the theory's set, which the theory's closer covers. No leaf of the tests and
-examples is a gap, and only three fall back: a product of three distinct names
-sorted fresh, which the Diffie–Hellman group's lemma set does not refute
-(`Tamalean/Test/Spthy/ProductAtoms.lean`;
-`Tamalean/Test/Tactics/GrindLeavesFallback.lean` makes two Diffie–Hellman leaves
-fall back, with a lemma set for the model that states nothing;
-`Tamalean/Test/Checker/LeafPlans.lean` pins the error). Of the
-plans `certify` finds for MinimalPSK's lemmas, all 80 leaves go to Lean's context and
-close (`Tamalean/Test/Tactics/GrindLeavesMinimal.lean`); so do all 87 of those
-for the five lemmas of `Examples/DH/Certified.lean`, the 15 modulo the theory
-among them (`Tamalean/Test/Tactics/GrindLeavesDH.lean` pins two of the
-lemmas). Of the 587 leaves of the 129 plans `certify` and `certify_leaf` found in
-the repository before the tests of group terms against atoms, 585 go to Lean's
-context and close there, none by its fallback; the other 2 are a forbidden
-pattern (`Tamalean/Test/Redundancy/FreshNames.lean`).
-A plan written by hand is turned into one with explicit leaves by the same
-conversion (`Search.leafPlanOf`); a leaf of it that the search does not judge
-closed is left to Lean's context, which `check` refuses and `check_open` takes.
-
-What Lean's automation does not close, so the hints send it elsewhere:
+What Lean's automation does not close:
 
 - a contradiction that needs the equations of a theory without a lemma set
   for Lean's context (none is left among the frontend's builtins), or what its
@@ -1837,10 +1802,9 @@ What Lean's automation does not close, so the hints send it elsewhere:
   an uninterpreted function. The DH group's set covers the tower law, AC, an
   `exp` node over an atom and the coefficients of fresh names in a product; an
   `exp` over another base, or an exponent over other atoms, it does not
-  describe. The hint does not see this (it is per theory, not per leaf): such a
-  leaf goes to Lean's context, and falls back to its reflected closer there;
+  describe; a leaf of a test of a theory of that shape makes the tactic fail;
 - a criterion's forbidden pattern: no lemma states a criterion as a fact about
-  steps. The fresh-names criterion's (`kdFresh`) is the one `certify` relies on;
+  steps;
 - what a plan's reductions add: where a fact or an action comes from is a case
   analysis over the registry's rules, its sources, which no lemma gives (the
   seed of the register collision, `Tamalean/Test/Checker/CheckVsCheckOpen.lean`,
@@ -1851,20 +1815,13 @@ What Lean's automation does not close, so the hints send it elsewhere:
   are not), and no lemma is about a chain of deconstruction steps (a chain
   constraint is a hypothesis `DeconPath …` that no lemma uses).
 
-Limits of the hints:
+Limits:
 
-- the search judges a leaf closed by the closers: a contradiction no closer
+- the search judges a leaf closed by its tests: a contradiction no test
   recognizes leaves the leaf open even where `omega` and `grind` would find it
   (§9);
-- the hint for the three comparisons modulo the theory is per theory (whether
-  it has a lemma set) and carrier, and for `openContra` per leaf, not per
-  comparison: under an equational theory without a lemma set a leaf
-  `atomDistinctClash` or `clashEquation` closes goes to the reflected closer
-  even where `grind` would close it;
-- the limits of `grind` matter where the theory does: at smaller limits 84 of
-  the 87 Diffie–Hellman leaves close on their parts (the other 3, which
-  `atomDistinctClash` judged closed, would fall back to it), and 81 on the whole
-  leaf, as `grind_leaf` takes it (the limits are pinned, `Leaf.leafGrind`).
+- the limits of `grind` matter where the theory does (they are pinned,
+  `Leaf.leafGrind`).
 
 ## 5. Property DSL and shallow reflection
 
@@ -1944,8 +1901,8 @@ which `certify`, `certify_all_traces` and the step tactics run
 (`RefutationInteractive.lean`); either way it becomes a plan with an explicit
 leaf for every case, which the kernel checks with `checkLeafPlan`, over
 non-redundant traces for every tactic but `certify_all_traces`, which checks
-over every trace (§8), and whose leaves are closed in Lean's context or by the
-one closer modulo a theory its hint names (§4.1).
+over every trace (§8), and whose leaves are closed by the one reflected closer
+their hint names, or in Lean's context (§4.1).
 
 Limitations:
 
@@ -2436,8 +2393,9 @@ Limitations:
   invariant proofs (`dh.spthy`'s `types`, LAK06's `noninjectiveagreementTAG`) are
   proved by hand;
 - the completeness statements of §6.1 hold for their scope only (a structural
-  carrier, Tamarin's intruder, the built-in criteria, a guarded lemma), and rest
-  on the kernel's acceptance of the plan's leaves by `omega` and `grind`;
+  carrier, Tamarin's intruder, the built-in criteria, a guarded lemma), and stop
+  at the obligations of the plan the kernel checks, which they do not yet state
+  to be none;
 - plans refer to exact syntactic formulas and patterns, so changes in reflection
   order, binder numbering, or normalization can require plan updates;
 - source branch ordering follows registry/source-list ordering and therefore
@@ -3086,10 +3044,15 @@ The never-stuck statement takes no hypothesis on the moves either, nor does the
 statement on what `certify` gets.
 
 Outside the statements, and assumed of `certify`: that `omega` and `grind`
-close every leaf the plan hands to Lean's context, or that its fallback
-closer accepts it (those leaves are the obligations of the plan the checker
-accepts), and the resources the search and the kernel take. Nothing is
-assumed of `grind` in the statements, which stop at those obligations. The tactic's rebuilding of
+close every leaf the plan hands to Lean's context (those leaves are the
+obligations of the plan the checker accepts), and the resources the search and
+the kernel take. Nothing is assumed of `grind` in the statements, which stop at
+those obligations. The search's oracle hands Lean's context only a leaf that the
+irreducibility test beyond the comparison of heads or the group conflict closes,
+the two tests without a reflected closer, neither of which fires in a context
+of the scope; every other leaf goes to the reflected closer of its test, which
+the kernel evaluates. That the converted plan of a lemma of the scope has no
+obligation is not stated yet. The tactic's rebuilding of
 the data as literal terms is not verified either: a wrong term is one the
 kernel refuses, never a theorem. The statements read the registry's evidence
 as the checks themselves (`RegistryEvidence.ofChecks`), as the search does;
@@ -4290,6 +4253,6 @@ example libraries for current status.
 Some prose in older design documents is aspirational about general
 `simp_all`/`omega`/`grind` closure. The leaf tactics (§4.1) close a leaf with
 `omega` and `grind` where the leaf is a Lean goal, `certify`'s leaves among them
-where its search hints them there; the verified Boolean checker has the
-narrower behavior documented in Sections 3 and 4, and the search judges a leaf
-closed by it.
+only where a test of a theory without a reflected closer closes them; the
+verified Boolean checker has the narrower behavior documented in Sections 3 and
+4, and the search judges a leaf closed by it.

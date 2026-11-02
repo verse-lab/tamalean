@@ -96,7 +96,7 @@ private def chased (ctx : Ctx S) : List (GFactPattern S) :=
 -- two nodes of two rules at one slot: the leaf closer and the pruning close the context
 #guard leafCloses registry [.node ⟨0⟩ use, .node ⟨0⟩ start]
 #guard prunedCase registry [.node ⟨0⟩ use, .node ⟨0⟩ start]
-#guard SearchCloser.syntactic.holds registry {} [.node ⟨0⟩ use, .node ⟨0⟩ start]
+#guard NamedCloser.syntactic.check registry {} [.node ⟨0⟩ use, .node ⟨0⟩ start]
 #guard !leafCloses registry fed
 
 /-! ## The solved check -/

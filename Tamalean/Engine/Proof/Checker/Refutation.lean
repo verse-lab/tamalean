@@ -359,19 +359,40 @@ inductive Plan (Sig : GProtocolSignature) : Type where
   | reduce (r : Reduction Sig) (cases : List (Plan Sig))
 
 /-- **A reflected closer, by name**: a certified Boolean test the checker runs on a leaf a plan
-closes by it (`checkLeafPlan`), and nothing else.  The ones a leaf still needs where Lean's
-automation does not close it: the comparisons of terms modulo the registry's equational theory
-(`clashEquation`, `openContra`, `atomDistinct`, for `atomDistinctClash`), a step that takes one
-fresh name at two of its premises (`freshTwice`, for `freshTwiceClash`, which reads the
-multiplicity of a node's premises, which a realized leaf does not state), and `pattern k`, the
-`k`-th forbidden pattern of the criteria.  And one a leaf need not leave to Lean's automation:
-an irreducible application equated with a term of another head or a sorted name
-(`irreducibleHead`), decided by heads and sorts, which the kernel evaluates in a few steps where
-a proof in Lean's context reads the theory's lemma set. -/
+closes by it (`checkLeafPlan`), and nothing else.  One for each test the search judges a leaf
+closed by (`Search.leafCloses`, `Search.patternCloses`), in the search's order, but the two that
+fire only over a theory with a table of variants or a group (`Search.LeafTest`):
+
+* the syntactic closer (`syntactic`, for `checkCloserF`): complementary atoms, an observed action
+  against a time-universal negative one, two rules at one slot, a fresh name equated with an
+  application;
+* the comparisons of terms modulo the registry's equational theory (`clashEquation`,
+  `openContra`, `atomDistinct`, for `atomDistinctClash`), and the clashes of sorts and heads
+  (`sortedClash`);
+* the tests on time points: an action before the bound of a time-guarded negative universal
+  (`timeGuard`, for `timeGuardClash`), a negated ordering the orderings imply (`order`, for
+  `orderClash`), a cycle among the orderings (`cyclic`, for `cyclicOrder`), a negated equality of
+  slots of one class (`slotEq`, for `slotEqClash`), a slot between two adjacent ones (`adjacent`,
+  for `adjacentClash`);
+* the occurs check (`occurs`, for `occursClash`) and a sort condition no term meets
+  (`sortConflict`);
+* a step that takes one fresh name at two of its premises (`freshTwice`, for
+  `freshTwiceClash`), and `pattern k`, the `k`-th forbidden pattern of the criteria;
+* an irreducible application equated with a term of another head or a sorted name
+  (`irreducibleHead`), decided by heads and sorts. -/
 inductive NamedCloser where
+  | syntactic
   | clashEquation
   | openContra
+  | sortedClash
   | atomDistinct
+  | timeGuard
+  | order
+  | cyclic
+  | slotEq
+  | adjacent
+  | occurs
+  | sortConflict
   | freshTwice
   | pattern (k : Nat)
   | irreducibleHead
@@ -379,7 +400,8 @@ inductive NamedCloser where
 
 /-- How a leaf of a `LeafPlan` is closed: **in Lean's context** (`lean`), where the leaf is an
 obligation `CtxRealized registry dt leaf → False` that the tactic closes with Lean's automation
-on the leaf's constraints as hypotheses; or by **one named reflected closer** on the leaf's
+on the leaf's constraints as hypotheses (a leaf of a plan by hand, or one only a test of a theory
+judged closed, which has no reflected closer); or by **one named reflected closer** on the leaf's
 constraints at the positions `keep` (`closer`), which the kernel evaluates on those alone.  The
 search names the few constraints the closer needs (`Search.leafKeep`): a closer that holds of
 some of a leaf's constraints closes the leaf, since a realization of the leaf realizes them. -/

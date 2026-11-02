@@ -8,8 +8,9 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
 /-!
 # The constraints a leaf's proof reads
 
-For each leaf it sends to Lean's context, the search hands the tactics the constraints the test
-that judged the leaf closed needs (`Search.leafKeep`), and the wider part the tactics fall back to
+For each leaf it hints to a reflected closer, the search names the constraints the test that
+judged the leaf closed needs (`Search.leafKeep`), on which the kernel evaluates the closer; for a
+leaf in Lean's context, the tactics read those first, and fall back to a wider part
 (`Search.leafKeepWide`).  The first is found by shrinking a mask (`Search.shrinkMask`): chunks of
 constraints, then single ones, are turned off as long as the test still closes the rest.  These
 tests check the shrinking on masks, and the two masks of a leaf that `sortedClash` closes among
@@ -64,11 +65,13 @@ private def leaf : Ctx S :=
   [isFresh (mv 3), eq (mv 1) (.func .h [mv 2]), isFresh (mv 4),
     .formula (.atom true (.tLt ⟨0⟩ ⟨1⟩)), isFresh (mv 1), eq (mv 5) (mv 6)]
 
-#guard SearchCloser.sortedClash.holds registry {} leaf
-/- The proof reads first the equation and the sort condition the clash is between… -/
-#guard leafKeep registry {} (some .sortedClash) leaf == [false, true, false, false, true, false]
-/- …and falls back to every constraint: the leaf has no facts of steps to leave out. -/
-#guard leafKeepWide registry {} (some .sortedClash) leaf == List.replicate 6 true
+#guard NamedCloser.sortedClash.check registry {} leaf
+/- The closer reads the equation and the sort condition the clash is between… -/
+#guard leafKeep registry {} (some (.closer .sortedClash)) leaf ==
+  [false, true, false, false, true, false]
+/- …and a proof in Lean's context falls back to every constraint: the leaf has no facts of steps
+to leave out. -/
+#guard leafKeepWide registry {} (some (.closer .sortedClash)) leaf == List.replicate 6 true
 /- A leaf no test judged closed keeps every constraint. -/
 #guard leafKeep registry {} none leaf == List.replicate 6 true
 

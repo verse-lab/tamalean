@@ -1632,7 +1632,7 @@ private def twoFreshNames : TraceFormula FstLemma.protocolSig :=
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 1 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 1 nodes, 1 leaf, by a reflected closer: atomDistinctClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: ; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -1648,7 +1648,7 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 set_option tamalean.certifySubstitution false in
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 1 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 1 nodes, 1 leaf, by a reflected closer: atomDistinctClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: ; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -1689,7 +1689,7 @@ names closes it. -/
 
 set_option tamalean.certifyStats true in
 /--
-info: certify_all_traces: plan of 1 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over every trace
+info: certify_all_traces: plan of 1 nodes, 1 leaf, by a reflected closer: atomDistinctClash ×1, 0 eager splits, 0 merges, checked over every trace
 ---
 info: certify_all_traces: census: ; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -1704,7 +1704,7 @@ example : ModuloTheory.Holds blindRegistry
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 2 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 2 nodes, 1 leaf, by a reflected closer: clashEquation ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: substitute 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/

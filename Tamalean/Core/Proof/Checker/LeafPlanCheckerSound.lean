@@ -7,6 +7,11 @@ public import Tamalean.Core.Proof.Constraints.ClashCloserSound
 public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 public import Tamalean.Core.Proof.Constraints.AtomDistinctSound
 public import Tamalean.Core.Proof.Constraints.FreshTwiceSound
+public import Tamalean.Core.Proof.Constraints.SortedClashSound
+public import Tamalean.Core.Proof.Constraints.TimeGuardSound
+public import Tamalean.Core.Proof.Constraints.SlotClassesSound
+public import Tamalean.Core.Proof.Constraints.OccursCheckSound
+public import Tamalean.Core.Proof.Checker.SyntacticCloserSound
 public import Tamalean.Core.Normalized.NodeSound
 public import Tamalean.Core.Search.SeedSound
 
@@ -14,13 +19,18 @@ public import Tamalean.Core.Search.SeedSound
 # The plan checker: the proofs
 
 A named reflected closer is sound on the valid traces the criteria keep
-(`NamedCloser.check_sound`): a comparison modulo the theory on the context's expansion, which a
-realized context realizes (`CtxRealized.expand`), by `clashEquation_sound`, `openContra_sound`
-or `atomDistinctClash_sound`; the comparison of an irreducible application's head on the
-expansion, by `irreducibleHead_sound`; a step that takes one fresh name twice on the context, by
+(`NamedCloser.check_sound`), by the soundness theorem of the search's test it is named for: the
+syntactic closer on the context's expansion and its nodes (`checkCloserF_sourceView_sound`); a
+comparison modulo the theory, a clash of sorts or heads, a test on time points, the occurs check
+and a sort condition no term meets on the context's expansion, which a realized context realizes
+(`CtxRealized.expand`), by `clashEquation_sound`, `openContra_sound`, `atomDistinctClash_sound`,
+`sortedClash_sound`, `timeGuardClash_sound`, `orderClash_sound`, `cyclicOrder_sound`,
+`slotEqClash_sound`, `adjacentClash_sound`, `occursClash_sound`, `sortConflict_sound` and
+`irreducibleHead_sound`; a step that takes one fresh name twice on the context, by
 `freshTwiceClash_sound`; a forbidden pattern on the context, by its own certificate.  A leaf
 gives its closer the constraints at the positions its hint names (`Ctx.atPositions`), which are
-constraints of the leaf, so a realization of the leaf realizes them (`CtxRealized.atPositions`).
+constraints of the leaf, so a realization of the leaf realizes them (`CtxRealized.atPositions`);
+so does a step tactic that closes a case by a closer (`NamedCloser.closes`).
 A reduction is checked as over non-redundant traces, with graph sources first
 (`checkReductionFromG_sound`).  So `checkLeafPlan` is sound: if it accepts a plan in a context and
 every obligation it returns is contradictory on a valid trace the criteria keep, so is the
@@ -74,10 +84,11 @@ open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
 
-/-- **A named reflected closer is sound** on the valid traces the criteria keep: the comparisons
-modulo the theory, read on the context's expansion, which a context realized on a valid trace
-realizes, and a step that takes one fresh name twice, read on the context, on every valid trace;
-a forbidden pattern, read on the context, on the traces the criteria that forbid it keep. -/
+/-- **A named reflected closer is sound** on the valid traces the criteria keep: the search's
+tests read on the context's expansion, which a context realized on a valid trace realizes, the
+syntactic closer on the expansion and the nodes, and a step that takes one fresh name twice, read
+on the context, on every valid trace; a forbidden pattern, read on the context, on the traces the
+criteria that forbid it keep. -/
 theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRuleRegistry Sig}
     [RegistryEvidence registry]
     {R : RedundancyCriteria registry} [ReductionEvidence R] {dt : GDetailedTrace Sig}
@@ -85,11 +96,20 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRul
     (h : c.check registry R.checkerData ctx = true) (hreal : CtxRealized registry dt ctx) :
     False := by
   cases c with
+  | syntactic => exact checkCloserF_sourceView_sound registry ctx h hreal
   | clashEquation =>
       exact clashEquation_sound registry ctx.expand h (CtxRealized.expand hreal)
   | openContra => exact openContra_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | sortedClash => exact sortedClash_sound registry ctx.expand h (CtxRealized.expand hreal)
   | atomDistinct =>
       exact atomDistinctClash_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | timeGuard => exact timeGuardClash_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | order => exact orderClash_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | cyclic => exact cyclicOrder_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | slotEq => exact slotEqClash_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | adjacent => exact adjacentClash_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | occurs => exact occursClash_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | sortConflict => exact sortConflict_sound registry ctx.expand h (CtxRealized.expand hreal)
   | freshTwice =>
       obtain ⟨tv, iv, π, _, henv⟩ := hreal
       exact freshTwiceClash_sound registry hv.1 hv.2 h henv
@@ -116,6 +136,17 @@ theorem CtxRealized.atPositions {registry : GRuleRegistry Sig} {dt : GDetailedTr
     {ctx : Ctx Sig} (keep : List Nat) :
     CtxRealized registry dt ctx → CtxRealized registry dt (ctx.atPositions keep) :=
   fun ⟨tv, iv, π, hπ, hc⟩ => ⟨tv, iv, π, hπ, fun _ h => hc _ (Ctx.mem_of_mem_atPositions h)⟩
+
+/-- **A named closer on some of a context's constraints closes the context** on a valid trace the
+criteria keep: what a step tactic proves a case the search judges closed by, from the kernel's
+evaluation of the closer on the constraints at the positions the search names. -/
+theorem _root_.Tamalean.Core.Refutation.NamedCloser.closes {registry : GRuleRegistry Sig}
+    [RegistryEvidence registry] {R : RedundancyCriteria registry} [ReductionEvidence R]
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt)
+    (c : NamedCloser) (keep : List Nat) (ctx : Ctx Sig)
+    (h : c.check registry R.checkerData (ctx.atPositions keep) = true) :
+    CtxRealized registry dt ctx → False :=
+  fun hreal => NamedCloser.check_sound hv hn h (CtxRealized.atPositions keep hreal)
 
 /-- A named closer reads no source table. -/
 theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_withTable
