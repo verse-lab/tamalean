@@ -508,7 +508,7 @@ example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
   checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 0))) coerceCtx [] (by decide) (by simp)
+    (.leaf (.closer (.pattern 0) [0])) coerceCtx [] (by decide) (by simp)
 
 /-! ## A pair behind a variable
 
@@ -553,7 +553,7 @@ example : checkPlanR registry criteria.checkerData
 theorem coercePairCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coercePairCtx :=
   checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 0))) coercePairCtx [] (by decide) (by simp)
+    (.leaf (.closer (.pattern 0) [0, 1])) coercePairCtx [] (by decide) (by simp)
 
 /-- A logged `KU(?1)` at `#0`, with `?1 = <'1', ?0>`. -/
 private def splitVarCtx : Ctx S := [Constraint.eqTerm v pairPat, Constraint.observed (.KU v) ⟨0⟩]

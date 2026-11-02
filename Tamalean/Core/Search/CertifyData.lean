@@ -33,8 +33,10 @@ two loses nothing the search found:
   does, with the same reductions from the same supplies, so the checker accepts the plan it
   converts, and the obligations it returns are the leaves the conversion hands to Lean's context,
   in their order (`checkLeafPlan_leafPlanOf`): a leaf hinted to a reflected closer is one that
-  closer accepts (`leafHint_closer_check`).  The data `certify` gets encode that plan and those
-  leaves (`leafPlanData_accepted`).
+  closer accepts on the constraints at the positions the hint names (`leafHint_closer_check`),
+  since the test that judged the leaf closed holds of the constraints it needs, which the search
+  finds by turning constraints off while the test holds (`shrinkMask_holds`).  The data
+  `certify` gets encode that plan and those leaves (`leafPlanData_accepted`).
 * **An attack the search reaches is reported.**  The open leaves are tried in an order that keeps
   every one (`mem_leavesByPriority`), a leaf's trace is taken exactly when the kernel's Boolean is
   true on it (`leafTrace_eq_ok`), and a trace always encodes (`encodeWitness_isSome`).  So where
@@ -131,6 +133,108 @@ theorem leafHint_isSome_of_pruned {registry : GRuleRegistry Sig} {D : CriteriaDa
     {ctx : Ctx Sig} (h : prunedCase registry ctx = true) :
     (leafHint registry D ctx).isSome = true :=
   leafHint_isSome (c := .syntactic) (by simp [closerOrder]) h
+
+/-! ## The positions the oracle names: the closer accepts them
+
+A leaf the oracle hints to a reflected closer names the constraints the test needs
+(`closerPositions`): `shrinkMask` turns a position off only where the test still holds without
+it, from a mask of which it holds (`leafKeepWide`), so the test holds of the constraints at those
+positions (`closerPositions_holds`), and the reflected closer is that test
+(`SearchCloser.holds_named`).  So the kernel's closer accepts what the oracle names
+(`leafHint_closer_check`), and so does a fallback, which names the same positions. -/
+
+private theorem foldl_inv {α β : Type _} (P : β → Prop) (f : β → α → β)
+    (hf : ∀ b a, P b → P (f b a)) : ∀ (l : List α) (b : β), P b → P (l.foldl f b)
+  | [], _, h => h
+  | a :: l, b, h => foldl_inv P f hf l (f b a) (hf b a h)
+
+/-- **`shrinkMask` keeps the test true**: it turns positions off only while `holds` stays true. -/
+theorem shrinkMask_holds {holds : List Bool → Bool} {mask : List Bool}
+    (h : holds mask = true) : holds (shrinkMask holds mask) = true := by
+  unfold shrinkMask
+  refine foldl_inv (holds · = true) _ (fun m size hm => ?_) _ _ h
+  refine foldl_inv (holds · = true) _ (fun m chunk hm => ?_) _ _ hm
+  dsimp only
+  split <;> assumption
+
+/-- The constraints at the positions of a mask are those it keeps. -/
+theorem atPositions_maskPositions (mask : List Bool) (ctx : Ctx Sig) :
+    ctx.atPositions (maskPositions mask) = keptWhere mask ctx := by
+  induction mask generalizing ctx with
+  | nil => simp [Ctx.atPositions, maskPositions, keptWhere]
+  | cons b mask ih =>
+      cases ctx with
+      | nil => simp [Ctx.atPositions, keptWhere]
+      | cons x ctx =>
+          have h := ih ctx
+          simp only [Ctx.atPositions] at h
+          cases b <;>
+            simp [Ctx.atPositions, maskPositions, keptWhere, List.filterMap_map, h]
+
+/-- A mask of a context by a predicate keeps the constraints it holds of. -/
+theorem keptWhere_map (p : Constraint Sig → Bool) (ctx : Ctx Sig) :
+    keptWhere (ctx.map p) ctx = ctx.filter p := by
+  induction ctx with
+  | nil => rfl
+  | cons x ctx ih =>
+      cases hp : p x <;> simp_all [keptWhere]
+
+/-- **The test holds of the constraints it needs** (`leafKeep`), where it holds of the leaf. -/
+theorem leafKeep_holds {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {c : SearchCloser} (h : c.holds registry D ctx = true) :
+    c.holds registry D (keptWhere (leafKeep registry D (some c) ctx) ctx) = true := by
+  refine shrinkMask_holds (holds := fun m => c.holds registry D (keptWhere m ctx)) ?_
+  simp only [leafKeepWide]
+  split
+  · rename_i hw
+    rw [keptWhere_map]
+    exact (Bool.and_eq_true_iff.mp hw).2
+  · rw [keptWhere_map, List.filter_true]
+    exact h
+
+/-- **The test holds of the constraints at the positions it names** (`closerPositions`), where
+it holds of the leaf. -/
+theorem closerPositions_holds {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {c : SearchCloser} (h : c.holds registry D ctx = true) :
+    c.holds registry D (ctx.atPositions (closerPositions registry D c ctx)) = true := by
+  rw [closerPositions, atPositions_maskPositions]
+  exact leafKeep_holds h
+
+/-- **A leaf the oracle hints to a reflected closer**: the closer is the reflected one of the
+test that judged the leaf closed, and that test holds of the constraints at the positions the
+hint names. -/
+theorem leafHint_closer {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {n : NamedCloser} {keep : List Nat} {c : SearchCloser}
+    (h : leafHint registry D ctx = some (.closer n keep, c)) :
+    c.named? = some n ∧ c.holds registry D (ctx.atPositions keep) = true := by
+  unfold leafHint at h
+  split at h
+  · split at h
+    · rename_i hh
+      simp only [Option.some.injEq, Prod.mk.injEq, LeafHint.closer.injEq] at h
+      obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
+      exact ⟨rfl, closerPositions_holds hh⟩
+    · simp at h
+  · simp at h
+  · obtain ⟨c', hc', h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨n', hn', h⟩ := Option.map_eq_some_iff.mp h
+    simp only [Prod.mk.injEq, LeafHint.closer.injEq] at h
+    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
+    have hf := List.find?_some hc'
+    simp only [Bool.and_eq_true] at hf
+    exact ⟨hn', closerPositions_holds hf.2⟩
+
+/-- **The kernel's closer accepts the positions the oracle names**: at a leaf the oracle hints to
+a reflected closer, `checkLeafPlanFrom` evaluates the closer on the constraints at the hint's
+positions (`Ctx.atPositions`), and it accepts them (`leafHint_closer`,
+`SearchCloser.holds_named`). -/
+theorem leafHint_closer_check {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {n : NamedCloser} {keep : List Nat} {c : SearchCloser}
+    (h : leafHint registry D ctx = some (.closer n keep, c)) :
+    n.check registry D (ctx.atPositions keep) = true := by
+  obtain ⟨hn, hc⟩ := leafHint_closer h
+  rw [← SearchCloser.holds_named hn]
+  exact hc
 
 /-! ## A plan the search's judgement accepts converts -/
 
@@ -660,35 +764,16 @@ theorem leafPlanData_ok_of_tables {registry : GRuleRegistry Sig}
 
 /-! ## The plan checker accepts the converted plan -/
 
-/-- **A leaf the oracle hints to a reflected closer is one that closer accepts**: the closer is
-that of the test that judged the leaf closed (`SearchCloser.holds_named`). -/
-theorem leafHint_closer_check {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {n : NamedCloser} {c : SearchCloser}
-    (h : leafHint registry D ctx = some (.closer n, c)) : n.check registry D ctx = true := by
-  unfold leafHint at h
-  split at h
-  · split at h
-    · cases h
-      rename_i hh
-      exact (SearchCloser.holds_named (c := .irreducibleHead) rfl) ▸ hh
-    · cases h
-  · cases h
-  · obtain ⟨c', hc', he⟩ := Option.bind_eq_some_iff.mp h
-    obtain ⟨n', hn', he'⟩ := Option.map_eq_some_iff.mp he
-    cases he'
-    have := List.find?_some hc'
-    simp only [Bool.and_eq_true] at this
-    exact SearchCloser.holds_named hn' ▸ this.2
-
 /-- **The checker returns a hinted leaf as an obligation exactly where it is hinted to Lean's
-context**: a leaf hinted to a reflected closer is accepted with none (`leafHint_closer_check`). -/
+context**: a leaf hinted to a reflected closer is accepted with none, the closer accepting the
+constraints at the positions the hint names (`leafHint_closer_check`). -/
 theorem checkLeafPlanFrom_leaf_of_hint {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {h : LeafHint} {c : SearchCloser} (hh : leafHint registry D ctx = some (h, c))
     (next : Supply) :
     checkLeafPlanFrom registry D next ctx (.leaf h) = some (if h = .lean then [ctx] else []) := by
   cases h with
   | lean => simp [checkLeafPlanFrom]
-  | closer n => simp [checkLeafPlanFrom, leafHint_closer_check hh]
+  | closer n keep => simp [checkLeafPlanFrom, leafHint_closer_check hh]
 
 /-- Recording a leaf adds it to the leaves in Lean's context where it is hinted there. -/
 theorem LeafAcc.leanLeaves_add (acc : LeafAcc Sig) (h : LeafHint) (c : Option SearchCloser)

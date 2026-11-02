@@ -447,7 +447,7 @@ example : checkPlanR registry criteria.checkerData checkCtx (.close .contra) = t
 example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh", "iequality"] := rfl
 
 /-- The plan checker closes it by that pattern, the reflected closer the leaf's hint names. -/
-example : checkLeafPlan registry criteria.checkerData checkCtx (.leaf (.closer (.pattern 2))) =
+example : checkLeafPlan registry criteria.checkerData checkCtx (.leaf (.closer (.pattern 2) [0])) =
     some [] := by
   decide
 
@@ -455,7 +455,7 @@ example : checkLeafPlan registry criteria.checkerData checkCtx (.leaf (.closer (
 theorem checkCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt checkCtx :=
   checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 2))) checkCtx [] (by decide) (by simp)
+    (.leaf (.closer (.pattern 2) [0])) checkCtx [] (by decide) (by simp)
 
 /-! ## Which proofs go through the bridge -/
 

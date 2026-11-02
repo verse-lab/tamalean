@@ -379,11 +379,13 @@ inductive NamedCloser where
 
 /-- How a leaf of a `LeafPlan` is closed: **in Lean's context** (`lean`), where the leaf is an
 obligation `CtxRealized registry dt leaf → False` that the tactic closes with Lean's automation
-on the leaf's constraints as hypotheses; or by **one named reflected closer**, which the kernel
-evaluates on the leaf (`closer`). -/
+on the leaf's constraints as hypotheses; or by **one named reflected closer** on the leaf's
+constraints at the positions `keep` (`closer`), which the kernel evaluates on those alone.  The
+search names the few constraints the closer needs (`Search.leafKeep`): a closer that holds of
+some of a leaf's constraints closes the leaf, since a realization of the leaf realizes them. -/
 inductive LeafHint where
   | lean
-  | closer (c : NamedCloser)
+  | closer (c : NamedCloser) (keep : List Nat)
   deriving DecidableEq, Inhabited, Repr
 
 /-- **A plan with an explicit leaf for every branch**, each with its hint.  Its reductions are

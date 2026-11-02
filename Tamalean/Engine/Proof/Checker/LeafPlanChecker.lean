@@ -13,11 +13,15 @@ leaf is closed:
   (`checkLeafPlan_sound`, in the proof library) asks for a proof that no valuation realizes it on
   the trace.  The tactics prove each such obligation in Lean's context, with `omega` and `grind`
   on the leaf's constraints as hypotheses (`Leaf.closeLeaf`, `LeafAutomation.lean`).
-* `closer c`: the kernel evaluates the one reflected closer `c` the hint names
-  (`NamedCloser.check`), and nothing else; a leaf it does not close rejects the plan.  Only the
-  comparisons modulo an equational theory, a step that takes one fresh name twice, the
-  criteria's forbidden patterns and the closer of irreducible applications by heads
-  (`irreducibleHead`) are such closers.
+* `closer c keep`: the kernel evaluates the one reflected closer `c` the hint names
+  (`NamedCloser.check`) on the leaf's constraints at the positions `keep` (`Ctx.atPositions`),
+  and nothing else; a leaf it does not close so rejects the plan.  Only the comparisons modulo
+  an equational theory, a step that takes one fresh name twice, the criteria's forbidden
+  patterns and the closer of irreducible applications by heads (`irreducibleHead`) are such
+  closers.  The search names the constraints the closer needs (`Search.leafKeep`), one to eight
+  on the examples' plans, of leaves of up to some two hundred: on a Diffie–Hellman leaf of 155
+  to 188 constraints `openContra` takes 28 to 34 ms on the whole leaf and 5 to 6 ms on the three
+  it needs.
 
 The reductions are checked unpruned (`checkReductionFromG`): no closer runs on a case that is not
 a leaf.  `solveAction` and `solvePremise` take the cases of the data's graph sources first, where
@@ -69,16 +73,24 @@ def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry 
       | none => false
   | .irreducibleHead => irreducibleHead registry ctx.expand
 
+/-- **The constraints of `ctx` at the positions `keep`**, in the order of `keep`; a position
+past the end of `ctx` gives none.  What a leaf hinted to a reflected closer gives the closer
+(`LeafHint.closer`): constraints of the leaf, so a realization of the leaf realizes them
+(`CtxRealized.atPositions`). -/
+def Ctx.atPositions (ctx : Ctx Sig) (keep : List Nat) : Ctx Sig :=
+  keep.filterMap (ctx[·]?)
+
 mutual
 /-- **The checker of a plan with explicit, hinted leaves, from a supply**, over the traces
 criteria with the data `D` keep: the contexts of its leaves hinted `lean`, in the plan's order,
 or `none` if it rejects the plan (a reduction does not apply, a reduction's cases and the
-sub-plans differ in number, or a named closer does not close its leaf).  `next` is the supply of
-`ctx`; each case of a reduction is checked from its own. -/
+sub-plans differ in number, or a named closer does not close the constraints its leaf names).
+`next` is the supply of `ctx`; each case of a reduction is checked from its own. -/
 def checkLeafPlanFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig → Option (List (Ctx Sig))
   | .leaf .lean => some [ctx]
-  | .leaf (.closer c) => if c.check registry D ctx then some [] else none
+  | .leaf (.closer c keep) =>
+      if c.check registry D (ctx.atPositions keep) then some [] else none
   | .reduce r cases =>
       match checkReductionFromG registry D next ctx r with
       | none => none

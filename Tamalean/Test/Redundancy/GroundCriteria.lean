@@ -198,7 +198,7 @@ example : (criteria.patterns.filter fun p => p.check coerceCtx).map (·.name) = 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
   checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 1))) coerceCtx [] (by decide) (by simp)
+    (.leaf (.closer (.pattern 1) [0])) coerceCtx [] (by decide) (by simp)
 
 end Send
 

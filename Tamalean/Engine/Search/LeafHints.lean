@@ -41,6 +41,12 @@ leaf in Lean's context too.
   first, where the comparison of heads closes it (`irreducibleHead`), which the kernel decides
   in a few steps.
 
+A leaf hinted to a reflected closer names the positions of the constraints the closer reads
+(`LeafHint.closer`, `closerPositions`): those the test needs (`leafKeep`), one to eight on the
+examples' plans, of leaves of up to some two hundred, as the search finds them by turning
+constraints off while the test still holds (`shrinkMask`).  The kernel evaluates the closer on
+those alone.
+
 A leaf that only a closer specific to an equational theory closes goes to Lean's context when the
 theory has its own lemma set there (`CriteriaData.theoryLeaves`, which the tactics set when the
 registry has a `Leaf.LeafTheory` instance: Diffie–Hellman, xor and multiset union), and stays with
@@ -49,10 +55,11 @@ its closer otherwise.
 **The fallback.**  A leaf in Lean's context that a reflected closer judged closed keeps that
 closer as its fallback (`LeafPlanData.fallbacks`): when `omega` and `grind` do not close it, the
 tactics hint it to the closer instead (`LeafPlanData.fallBack`), which the kernel then evaluates
-on it.  The closer accepts the leaf: the test that judged it closed is the kernel's closer itself
-(`SearchCloser.holds_named`).  A leaf a generic test judged closed has no fallback, since the
-kernel has no generic closer: one that `omega` and `grind` do not close is an error of the tactic,
-which names the test (the oracle and the automation disagree).
+on the constraints the test needs (`leafKeep`), as on a leaf hinted to it at once.  The closer
+accepts them: the test that judged the leaf closed is the kernel's closer itself
+(`SearchCloser.holds_named`), and it holds of them.  A leaf a generic test judged closed has no
+fallback, since the kernel has no generic closer: one that `omega` and `grind` do not close is an
+error of the tactic, which names the test (the oracle and the automation disagree).
 -/
 
 @[expose] public section
@@ -241,10 +248,87 @@ def firstCloser (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx
     fun c =>
     ok c && c.holds registry D ctx
 
+/-- A constraint about a step's facts: a node (the step's rule instance, `Constraint.node`).  No
+closer reads one but the syntactic closer, which compares two nodes' rules. -/
+def stateConstraint : Constraint Sig → Bool
+  | .node .. => true
+  | _ => false
+
+/-- **The constraints of a leaf a proof in Lean's context reads at most**: all but those about a
+step's facts (`stateConstraint`), when the test `c` that judged the leaf closed closes them too, as
+a mask over the leaf; else (or for a leaf no test judged closed) all of them.  The tactics fall
+back to these constraints when the ones the test needs (`leafKeep`) are not enough for `omega`
+and `grind`; a source table's leaves are proved from these. -/
+def leafKeepWide (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : Option SearchCloser)
+    (ctx : Ctx Sig) : List Bool :=
+  let keep := ctx.map (!stateConstraint ·)
+  match c with
+  | some c =>
+      if keep.any (!·) && c.holds registry D (ctx.filter (!stateConstraint ·)) then keep
+      else ctx.map fun _ => true
+  | none => ctx.map fun _ => true
+
+/-- The elements of `xs` at the positions where `stay` is `true`. -/
+def keptWhere {α : Type} (stay : List Bool) (xs : List α) : List α :=
+  (xs.zip stay).filterMap fun (x, s) => if s then some x else none
+
+/-- `mask` with every position in `drop` turned off. -/
+def maskWithout (mask : List Bool) (drop : List Nat) : List Bool :=
+  mask.zipIdx.map fun (b, i) => b && !drop.contains i
+
+/-- The sizes of the chunks `shrinkMask` tries to remove, largest first: half of `n`, a quarter,
+and so on down to `1`. -/
+def chunkSizes (n : Nat) : List Nat :=
+  ((List.range (Nat.log2 n + 1)).map fun k => n / 2 ^ (k + 1)).filter (· > 0) ++ [1]
+
+/-- The positions in `ps`, in chunks of `size` consecutive ones. -/
+def chunksOf (size : Nat) (ps : List Nat) : List (List Nat) :=
+  (List.range ((ps.length + size - 1) / max size 1)).map fun k => (ps.drop (k * size)).take size
+
+/-- **The positions of `mask` that `holds` needs**, where `holds mask` is true: chunks of the kept
+positions are turned off, largest chunks first, as long as `holds` stays true, and every position
+alone last.  A position the result keeps cannot be turned off alone: `holds` would fail.  With
+`holds` monotone, as the leaf tests are (a test that closes some constraints closes more), the
+result is minimal so, and it takes about as many calls of `holds` as it keeps positions, times
+the logarithm of their number. -/
+def shrinkMask (holds : List Bool → Bool) (mask : List Bool) : List Bool :=
+  (chunkSizes (mask.count true)).foldl (fun mask size =>
+    let kept := (mask.zipIdx.filter (·.1)).map (·.2)
+    (chunksOf size kept).foldl (fun mask chunk =>
+      let mask' := maskWithout mask chunk
+      if holds mask' then mask' else mask) mask) mask
+
+/-- **The constraints of a leaf the test that closes it needs**: those of `leafKeepWide`'s that
+the test `c` that judged the leaf closed needs (`shrinkMask`), as a mask over the leaf.  A proof
+in Lean's context reads them first, and a reflected closer reads them alone
+(`closerPositions`).  On the Diffie–Hellman plans a leaf keeps two to eight of some seventy
+constraints, and `grind` works on a few hypotheses besides the registry's facts
+(`Leaf.ctxRealized_sublist`).  A leaf no test judged closed keeps all of them. -/
+def leafKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : Option SearchCloser)
+    (ctx : Ctx Sig) : List Bool :=
+  let wide := leafKeepWide registry D c ctx
+  match c with
+  | some c => shrinkMask (fun m => c.holds registry D (keptWhere m ctx)) wide
+  | none => wide
+
+/-- The positions at which `mask` is `true`, in increasing order: the constraints of a context at
+them are those the mask keeps (`atPositions_maskPositions`). -/
+def maskPositions : List Bool → List Nat
+  | [] => []
+  | b :: mask => (if b then [0] else []) ++ (maskPositions mask).map (· + 1)
+
+/-- **The positions a leaf hinted to the reflected closer of the test `c` names**
+(`LeafHint.closer`): those of the constraints the test needs (`leafKeep`), on which the kernel
+evaluates the closer (`Ctx.atPositions`).  The test that judged the leaf closed holds of them,
+and is that closer (`SearchCloser.holds_named`). -/
+def closerPositions (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : SearchCloser)
+    (ctx : Ctx Sig) : List Nat :=
+  maskPositions (leafKeep registry D (some c) ctx)
+
 /-- **The oracle**: the hint of a leaf `ctx`, with the test that judges it closed: in Lean's
 context if a test Lean's automation stands in for closes it (`SearchCloser.inLean`), else by the
-first reflected closer that does (`SearchCloser.named?`).  `none`: the search does not judge the
-leaf closed.
+first reflected closer that does (`SearchCloser.named?`), on the constraints it needs
+(`closerPositions`).  `none`: the search does not judge the leaf closed.
 
 One exception: a leaf whose first such test is the irreducibility test (`irreducibleClash`) is
 closed by the reflected closer that compares the heads (`irreducibleHead`) where that closes it.
@@ -255,12 +339,13 @@ def leafHint (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Si
   match firstCloser registry D ctx (·.inLean registry D ctx) with
   | some .irreducible =>
       if SearchCloser.irreducibleHead.holds registry D ctx then
-        some (.closer .irreducibleHead, .irreducibleHead)
+        some (.closer .irreducibleHead (closerPositions registry D .irreducibleHead ctx),
+          .irreducibleHead)
       else some (.lean, .irreducible)
   | some c => some (.lean, c)
   | none =>
       (firstCloser registry D ctx (·.named?.isSome)).bind fun c =>
-        c.named?.map fun n => (.closer n, c)
+        c.named?.map fun n => (.closer n (closerPositions registry D c ctx), c)
 
 /-- What the conversion collects, in the plan's order: every leaf, with its hint and the test that
 judged it closed (`none`: a leaf of a plan given by hand that the search does not judge closed,
@@ -420,68 +505,6 @@ def leafPlanSizeList : List (LeafPlan Sig) → Nat
 end
 
 
-/-- A constraint about a step's facts: a node (the step's rule instance, `Constraint.node`).  No
-closer reads one but the syntactic closer, which compares two nodes' rules. -/
-def stateConstraint : Constraint Sig → Bool
-  | .node .. => true
-  | _ => false
-
-/-- **The constraints of a leaf a proof in Lean's context reads at most**: all but those about a
-step's facts (`stateConstraint`), when the test `c` that judged the leaf closed closes them too, as
-a mask over the leaf; else (or for a leaf no test judged closed) all of them.  The tactics fall
-back to these constraints when the ones the test needs (`leafKeep`) are not enough for `omega`
-and `grind`; a source table's leaves are proved from these. -/
-def leafKeepWide (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : Option SearchCloser)
-    (ctx : Ctx Sig) : List Bool :=
-  let keep := ctx.map (!stateConstraint ·)
-  match c with
-  | some c =>
-      if keep.any (!·) && c.holds registry D (ctx.filter (!stateConstraint ·)) then keep
-      else ctx.map fun _ => true
-  | none => ctx.map fun _ => true
-
-/-- The elements of `xs` at the positions where `stay` is `true`. -/
-def keptWhere {α : Type} (stay : List Bool) (xs : List α) : List α :=
-  (xs.zip stay).filterMap fun (x, s) => if s then some x else none
-
-/-- `mask` with every position in `drop` turned off. -/
-def maskWithout (mask : List Bool) (drop : List Nat) : List Bool :=
-  mask.zipIdx.map fun (b, i) => b && !drop.contains i
-
-/-- The sizes of the chunks `shrinkMask` tries to remove, largest first: half of `n`, a quarter,
-and so on down to `1`. -/
-def chunkSizes (n : Nat) : List Nat :=
-  ((List.range (Nat.log2 n + 1)).map fun k => n / 2 ^ (k + 1)).filter (· > 0) ++ [1]
-
-/-- The positions in `ps`, in chunks of `size` consecutive ones. -/
-def chunksOf (size : Nat) (ps : List Nat) : List (List Nat) :=
-  (List.range ((ps.length + size - 1) / max size 1)).map fun k => (ps.drop (k * size)).take size
-
-/-- **The positions of `mask` that `holds` needs**, where `holds mask` is true: chunks of the kept
-positions are turned off, largest chunks first, as long as `holds` stays true, and every position
-alone last.  A position the result keeps cannot be turned off alone: `holds` would fail.  With
-`holds` monotone, as the leaf tests are (a test that closes some constraints closes more), the
-result is minimal so, and it takes about as many calls of `holds` as it keeps positions, times
-the logarithm of their number. -/
-def shrinkMask (holds : List Bool → Bool) (mask : List Bool) : List Bool :=
-  (chunkSizes (mask.count true)).foldl (fun mask size =>
-    let kept := (mask.zipIdx.filter (·.1)).map (·.2)
-    (chunksOf size kept).foldl (fun mask chunk =>
-      let mask' := maskWithout mask chunk
-      if holds mask' then mask' else mask) mask) mask
-
-/-- **The constraints of a leaf its proof in Lean's context reads first**: those of
-`leafKeepWide`'s that the test `c` that judged the leaf closed needs (`shrinkMask`), as a mask over
-the leaf.  On the Diffie–Hellman plans a leaf keeps two to eight of some seventy constraints, and
-`grind` works on a few hypotheses besides the registry's facts (`Leaf.ctxRealized_sublist`).  A
-leaf no test judged closed keeps all of them. -/
-def leafKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : Option SearchCloser)
-    (ctx : Ctx Sig) : List Bool :=
-  let wide := leafKeepWide registry D c ctx
-  match c with
-  | some c => shrinkMask (fun m => c.holds registry D (keptWhere m ctx)) wide
-  | none => wide
-
 /-- Whether the test compares terms: `omega` closes none of its leaves, so the leaf tactics try
 `grind` alone on the constraints it needs.  (Of the 79 such leaves of the Diffie–Hellman plans,
 `omega` closes none.) -/
@@ -602,9 +625,11 @@ structure LeafPlanData where
   closers : List NamedCloser
   nodes : Nat
   /-- For each leaf in Lean's context, the reflected closer the tactics hint it to when `omega`
-  and `grind` do not close it: that of the test that judged it closed, which accepts it
-  (`SearchCloser.holds_named`); `none` for a generic test, or a leaf no test judged closed. -/
-  fallbacks : List (Option NamedCloser) := []
+  and `grind` do not close it, with the positions of the constraints it reads: that of the test
+  that judged it closed, on the constraints the test needs (`leafKeep`, as `closerPositions`
+  names them), which it accepts (`SearchCloser.holds_named`); `none` for a generic test, or a
+  leaf no test judged closed. -/
+  fallbacks : List (Option (NamedCloser × List Nat)) := []
   /-- The reflected closers of the leaves hinted to them by the fallback (`fallBack`), in the
   plan's order. -/
   fellBack : List NamedCloser := []
@@ -630,11 +655,13 @@ structure LeafPlanData where
   deriving Inhabited
 
 /-- `p` with every leaf in Lean's context whose position among those leaves, counted from `k`,
-`swap` maps to a closer hinted to that closer instead; with the position after `p`'s leaves. -/
-partial def swapLeanLeaves (swap : Nat → Option NamedCloser) (k : Nat) :
+`swap` maps to a closer and positions hinted to that closer on those positions instead; with the
+position after `p`'s leaves. -/
+partial def swapLeanLeaves (swap : Nat → Option (NamedCloser × List Nat)) (k : Nat) :
     Checker.LeafPlanD → Checker.LeafPlanD × Nat
   | .leaf .lean =>
-      (((swap k).map fun c => Checker.LeafPlanD.leaf (.closer c)).getD (.leaf .lean), k + 1)
+      (((swap k).map fun (c, keep) => Checker.LeafPlanD.leaf (.closer c keep)).getD (.leaf .lean),
+        k + 1)
   | .leaf h => (.leaf h, k)
   | .reduce r cases =>
       let (cs, k) := cases.foldl (fun (cs, k) p =>
@@ -644,8 +671,9 @@ partial def swapLeanLeaves (swap : Nat → Option NamedCloser) (k : Nat) :
 
 /-- **The fallback**: `d` with the leaves in Lean's context at the positions `failed` (among those
 leaves, in order) that have a fallback hinted to it instead.  Each such leaf leaves the
-obligations, and its closer joins `fellBack`; the kernel evaluates it on the leaf.  The tactics
-call it with the leaves `omega` and `grind` do not close (`Interactive.closeWithLeafPlan`). -/
+obligations, and its closer joins `fellBack`; the kernel evaluates it on the constraints of the
+leaf the test needs, which the fallback names.  The tactics call it with the leaves `omega` and
+`grind` do not close (`Interactive.closeWithLeafPlan`). -/
 def LeafPlanData.fallBack (d : LeafPlanData) (failed : List Nat) : LeafPlanData :=
   let swap := fun k => if failed.contains k then (d.fallbacks[k]?).join else none
   let stay := (List.range d.leaves.length).map fun k => (swap k).isNone
@@ -654,7 +682,7 @@ def LeafPlanData.fallBack (d : LeafPlanData) (failed : List Nat) : LeafPlanData 
     leaves := keptWhere stay d.leaves, reasons := keptWhere stay d.reasons
     keep := keptWhere stay d.keep, fallbacks := keptWhere stay d.fallbacks
     keepWide := keptWhere stay d.keepWide, witnesses := keptWhere stay d.witnesses
-    fellBack := d.fellBack ++ (List.range d.leaves.length).filterMap swap }
+    fellBack := d.fellBack ++ (List.range d.leaves.length).filterMap fun k => (swap k).map (·.1) }
 
 /-- `leafPlanOf` from the empty record and the context's ceilings, the supply `checkLeafPlan`
 starts from, encoded; or why it cannot be. -/
@@ -673,18 +701,21 @@ def leafPlanData (registry : GRuleRegistry Sig)
       | some d, some ls =>
           let witnesses := lean.map fun (c, r) =>
             if r == some .sortedClash then sortedWitness registry c else none
-          .ok { plan := d, leaves := ls, reasons := lean.map (·.2),
-                -- a leaf with a witness reads the witness's constraints first
-                keep := (lean.zip witnesses).map fun ((c, r), w?) => match w? with
-                  | some w => w.mask c.length
-                  | none => leafKeep registry D r c
+          -- a leaf with a witness reads the witness's constraints first
+          let keep := (lean.zip witnesses).map fun ((c, r), w?) => match w? with
+            | some w => w.mask c.length
+            | none => leafKeep registry D r c
+          .ok { plan := d, leaves := ls, reasons := lean.map (·.2), keep
                 keepWide := lean.map fun (c, r) => leafKeepWide registry D r c
                 witnesses,
                 closers := acc.leaves.toList.filterMap fun (_, h, _) => match h with
-                  | .closer c => some c
+                  | .closer c _ => some c
                   | .lean => none
                 nodes := leafPlanSize lp
-                fallbacks := lean.map fun (_, r) => r.bind SearchCloser.named?
+                -- a leaf with a fallback has no witness (`sortedClash` is no reflected closer):
+                -- its `keep` is `leafKeep`'s, whose positions `closerPositions` names
+                fallbacks := (lean.zip keep).map fun ((_, r), k) =>
+                  (r.bind SearchCloser.named?).map (·, maskPositions k)
                 kinds := acc.kinds, afterSource := acc.afterSource
                 freshNodes := Thunk.mk fun _ =>
                   let (_, u, m) := freshCensus registry D false (Supply.ofCtx ctx) ctx plan

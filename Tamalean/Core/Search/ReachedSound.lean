@@ -727,7 +727,7 @@ theorem checkLeafPlanFrom_reached {registry : GRuleRegistry Sig} [RegistryEviden
       intro c hc
       rw [List.mem_singleton.mp hc]
       exact hctx
-  | .leaf (.closer _), _, _, _, _, _, h, _ => by
+  | .leaf (.closer _ _), _, _, _, _, _, h, _ => by
       simp only [checkLeafPlanFrom] at h
       split at h
       · cases h

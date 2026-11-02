@@ -1718,7 +1718,11 @@ leaf for every case of every reduction (`LeafPlan`, checked by `checkLeafPlan`,
 closer runs on a case that is not a leaf, and each leaf has a hint, in Lean's
 context or by one named closer (`NamedCloser`: `clashEquation`, `openContra`,
 `atomDistinct`, `freshTwice`, a forbidden pattern, `irreducibleHead`), the only
-test the kernel evaluates there.
+test the kernel evaluates there, and only on the constraints at the positions
+the hint names (`Ctx.atPositions`): those the search finds the closer needs
+(`Search.closerPositions`, as for a leaf in Lean's context below), of which it
+holds (`Search.leafHint_closer_check`). A closer that holds of some of a leaf's
+constraints closes the leaf (`CtxRealized.atPositions`).
 A step re-derives its one reduction (`checkReductionR_step`) and keeps every
 case: no closer prunes a case in the kernel. The search decides the hints
 (`Search.leafHint`, `Tamalean/Engine/Search/LeafHints.lean`). Its judgement
@@ -1787,17 +1791,23 @@ judged it closed and shows the leaf realized.
 context that a closer modulo an equational theory (`atomDistinctClash`,
 `openContra`, `clashEquation`) judged closed keeps that closer as its fallback
 (`Search.LeafPlanData.fallbacks`). When `omega` and `grind` do not close the
-leaf, the tactic checks with the kernel's evaluator that the closer accepts it
-(it does: the search's test is the kernel's closer,
-`Search.SearchCloser.holds_named`), hints the leaf to the closer instead
-(`Search.LeafPlanData.fallBack`), and the kernel evaluates the closer on it when
-it checks the plan; `tamalean.certifyStats` counts such a leaf as one by a
-reflected closer as a fallback. The generic closers have no kernel version any
-more, so there is nothing to fall back to: a leaf one of them judged closed that
-`omega` and `grind` do not close is a gap between the search's judgement and
-Lean's automation, and the tactic fails on it with the error above (so it does
-for a fallback the kernel's evaluator does not accept). This is a deliberate
-choice: such a gap is a missing translation lemma, to be added to
+leaf, the tactic checks with the kernel's evaluator that the closer accepts the
+constraints of the leaf the test needs (it does: the search's test is the
+kernel's closer, `Search.SearchCloser.holds_named`, and holds of them,
+`Search.closerPositions_holds`), hints the leaf to the closer on those positions
+instead (`Search.LeafPlanData.fallBack`), and the kernel evaluates the closer on
+them when it checks the plan; `tamalean.certifyStats` counts such a leaf as one
+by a reflected closer as a fallback. On the five leaves of the tests that fall
+back, the closer reads 4 to 8 of their 26 to 66 constraints and the kernel
+evaluates it in 9.5 to 17 ms, where it took 14 to 27 ms on the whole leaf; on
+the larger Diffie–Hellman leaves (155 to 188 constraints, with the lemma set
+that states nothing) 5 to 6 ms where it took 28 to 34 ms. The generic closers
+have no kernel version any more, so there is nothing to fall back to: a leaf one
+of them judged closed that `omega` and `grind` do not close is a gap between the
+search's judgement and Lean's automation, and the tactic fails on it with the
+error above (so it does for a fallback the kernel's evaluator does not accept).
+This is a deliberate choice: such a gap is a missing translation lemma, to be
+added to
 `tamalean_leaf`, and a proof never rests on a generic closer the kernel
 evaluates in its place; a theory's leaf that falls back is a missing lemma of
 the theory's set, which the theory's closer covers. No leaf of the tests and
@@ -2498,7 +2508,8 @@ plan, and the obligations it returns are exactly the leaves the conversion
 hands to Lean's context, in their order, which the data encode as the goals
 the tactic closes there (`checkLeafPlan_leafPlanOf`, `leafPlanData_accepted`):
 the conversion walks the plan as the checker does, and a leaf it hints to a
-reflected closer is one that closer accepts; every open leaf is tried for a trace
+reflected closer is one that closer accepts on the constraints at the positions
+the hint names (`leafHint_closer_check`); every open leaf is tried for a trace
 (`mem_leavesByPriority`), a trace is taken exactly when the kernel's
 Boolean is true on it (`leafTrace_eq_ok`), and a trace always encodes
 (`encodeWitness_isSome`), so that a leaf that gives an attack makes

@@ -18,8 +18,10 @@ A named reflected closer is sound on the valid traces the criteria keep
 realized context realizes (`CtxRealized.expand`), by `clashEquation_sound`, `openContra_sound`
 or `atomDistinctClash_sound`; the comparison of an irreducible application's head on the
 expansion, by `irreducibleHead_sound`; a step that takes one fresh name twice on the context, by
-`freshTwiceClash_sound`; a forbidden pattern on the context, by its own certificate.  A
-reduction is checked as over non-redundant traces, with graph sources first
+`freshTwiceClash_sound`; a forbidden pattern on the context, by its own certificate.  A leaf
+gives its closer the constraints at the positions its hint names (`Ctx.atPositions`), which are
+constraints of the leaf, so a realization of the leaf realizes them (`CtxRealized.atPositions`).
+A reduction is checked as over non-redundant traces, with graph sources first
 (`checkReductionFromG_sound`).  So `checkLeafPlan` is sound: if it accepts a plan in a context and
 every obligation it returns is contradictory on a valid trace the criteria keep, so is the
 context (`checkLeafPlan_sound`).  With the data of no criteria the same holds on every valid trace,
@@ -101,6 +103,20 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRul
   | irreducibleHead =>
       exact irreducibleHead_sound registry ctx.expand h (CtxRealized.expand hreal)
 
+/-- Every constraint at a position of `ctx` is a constraint of `ctx`. -/
+theorem Ctx.mem_of_mem_atPositions {ctx : Ctx Sig} {keep : List Nat} {c : Constraint Sig}
+    (h : c ∈ ctx.atPositions keep) : c ∈ ctx := by
+  obtain ⟨i, -, hi⟩ := List.mem_filterMap.mp h
+  exact List.mem_of_getElem? hi
+
+/-- **A closer on some of a leaf's constraints**: a realization of a context realizes its
+constraints at any positions, so a closer that holds of them closes the context
+(`checkLeafPlanFrom_sound`, at a leaf hinted to a reflected closer). -/
+theorem CtxRealized.atPositions {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} (keep : List Nat) :
+    CtxRealized registry dt ctx → CtxRealized registry dt (ctx.atPositions keep) :=
+  fun ⟨tv, iv, π, hπ, hc⟩ => ⟨tv, iv, π, hπ, fun _ h => hc _ (Ctx.mem_of_mem_atPositions h)⟩
+
 /-- A named closer reads no source table. -/
 theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_withTable
     {registry : GRuleRegistry Sig} [RegistryEvidence registry] {D : CriteriaData Sig}
@@ -147,12 +163,13 @@ theorem checkLeafPlanFrom_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTr
       simp only [checkLeafPlanFrom, Option.some.injEq] at hchk
       subst hchk
       exact hleaves ctx (List.mem_singleton.mpr rfl) hreal
-  | .leaf (.closer c), _, ctx, leaves, hchk, _, _, hreal => by
+  | .leaf (.closer c keep), _, ctx, leaves, hchk, _, _, hreal => by
       simp only [checkLeafPlanFrom] at hchk
       split at hchk
       · rename_i hc
         exact NamedCloser.check_sound hv hn
-          (by rwa [NamedCloser.check_withGraphSources, NamedCloser.check_withTable] at hc) hreal
+          (by rwa [NamedCloser.check_withGraphSources, NamedCloser.check_withTable] at hc)
+          (CtxRealized.atPositions keep hreal)
       · exact absurd hchk (by simp)
   | .reduce r plans, next, ctx, leaves, hchk, hnext, hleaves, hreal => by
       simp only [checkLeafPlanFrom] at hchk
@@ -375,11 +392,12 @@ theorem checkLeafPlanFrom_extends {dt : GDetailedTrace Sig} (hv : registry.Valid
       simp only [checkLeafPlanFrom, Option.some.injEq] at hchk
       subst hchk
       exact ⟨ctx, List.mem_singleton_self _, tv, iv, fun _ _ => rfl, fun _ _ => rfl, henv⟩
-  | .leaf (.closer c), _, ctx, leaves, hchk, _, tv, iv, henv => by
+  | .leaf (.closer c keep), _, ctx, leaves, hchk, _, tv, iv, henv => by
       simp only [checkLeafPlanFrom] at hchk
       split at hchk
       · rename_i hc
-        exact (NamedCloser.check_sound hv hn hc ⟨tv, iv, π, hπ, henv⟩).elim
+        exact (NamedCloser.check_sound hv hn hc
+          (CtxRealized.atPositions keep ⟨tv, iv, π, hπ, henv⟩)).elim
       · exact absurd hchk (by simp)
   | .reduce r plans, next, ctx, leaves, hchk, hnext, tv, iv, henv => by
       simp only [checkLeafPlanFrom] at hchk

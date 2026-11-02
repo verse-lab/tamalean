@@ -13,8 +13,9 @@ hint (`LeafPlan`, `checkLeafPlan`, `Tamalean/Engine/Proof/Checker/LeafPlanChecke
 on MinimalPSK:
 
 * what the checker returns for a leaf: the leaf itself, as an obligation, for a leaf hinted to
-  Lean's context, which `omega` and `grind` close; and a rejection of the plan for a leaf the
-  closer its hint names does not close (§1);
+  Lean's context, which `omega` and `grind` close; nothing for a leaf the closer its hint names
+  closes on the constraints at the positions the hint names, the ones the search finds it needs;
+  and a rejection of the plan for a leaf the closer does not close on those (§1);
 * the tactic's report when a leaf the search sends to Lean's context is one `omega` and `grind`
   do not close: an error that names the closer that judged it closed, when that closer is a
   generic one, which has no fallback, and when the leaf's fallback, its reflected closer, does not
@@ -53,11 +54,29 @@ example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt contraCtx �
 
 /-- A leaf hinted to a closer that does not close it (the clash of an equation, here) rejects the
 plan: the kernel evaluates the named closer and nothing else. -/
-example : checkLeafPlan registry {} contraCtx (.leaf (.closer .clashEquation)) = none := by
+example : checkLeafPlan registry {} contraCtx (.leaf (.closer .clashEquation [0, 1])) = none := by
   decide
 
 /-- A leaf hinted to a forbidden pattern the criteria do not have rejects the plan too. -/
-example : checkLeafPlan registry {} contraCtx (.leaf (.closer (.pattern 0))) = none := by
+example : checkLeafPlan registry {} contraCtx (.leaf (.closer (.pattern 0) [0, 1])) = none := by
+  decide
+
+/-- The context with an equation in front that no closer needs. -/
+def paddedCtx : Ctx protocolSig := Constraint.eqTerm (mv 3) (mv 4) :: contraCtx
+
+/-- **A closer reads the constraints at the positions its leaf names**: the observed action and
+the negative one, at positions 1 and 2, contradict each other (`openContra`), and the plan leaves
+no obligation. -/
+example : checkLeafPlan registry {} paddedCtx (.leaf (.closer .openContra [1, 2])) = some [] := by
+  decide
+
+/-- Those are the positions the search names for that closer: the constraints it needs
+(`Search.closerPositions`, `Search.leafKeep`). -/
+example : Search.closerPositions registry {} .openContra paddedCtx = [1, 2] := by decide
+
+/-- And the closer reads nothing else: the observed action alone is no contradiction, and a
+position past the end of the leaf names no constraint. -/
+example : checkLeafPlan registry {} paddedCtx (.leaf (.closer .openContra [0, 1, 3])) = none := by
   decide
 
 /-- Cases and sub-plans must match in number: a leaf for a reduction that has none is a
@@ -101,7 +120,9 @@ private meta def closeAsJudged (reason : Search.SearchCloser) (fallback : Option
     try
       discard <| closeWithLeafPlan "certify" g sig registry dt ctx htr hfu
         { plan := .leaf .lean, leaves := [leaf], reasons := [some reason],
-          keep := [leaf.map fun _ => true], closers := [], nodes := 1, fallbacks := [fallback] }
+          keep := [leaf.map fun _ => true], closers := [], nodes := 1,
+          -- the fallback on the whole leaf
+          fallbacks := [fallback.map (·, List.range leaf.length)] }
     catch e =>
       let msg ← e.toMessageData.toString
       unless msg.startsWith expected do throw e
