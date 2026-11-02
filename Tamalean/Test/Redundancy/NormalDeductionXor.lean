@@ -205,15 +205,16 @@ example : registry.ValidTrace (requirements.eliminate twice) ∧
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 /-- **The traces the model's criteria keep**: normal construction, normal deduction right after
-it, no coerced pair, the merges, and no step of the deconstruction rule at the second argument
-of `⊕`. -/
+it, no coerced pair, the merges, no step of the deconstruction rule at the second argument of
+`⊕`, and fresh names (`FreshNamesXor.lean`). -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      normalConstructionCriterion registryNormalConstruction.inT dt ∧
+      (normalConstructionCriterion registryNormalConstruction.inT dt ∧
         normalDeduction requirements.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
-        MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt :=
-  Builtin.nonRedundant_iff_deduction
+        MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt) ∧
+        freshNamesCriterion dt :=
+  Builtin.nonRedundant_iff_deductionFresh.trans (and_congr_left' Builtin.nonRedundant_iff_deduction)
 
 /-- The checker's evidence for them: eager splitting of `pair`, the merges, and the normal-form
 condition up to the arrangement of the summands on the construction nodes of `⊕`. -/
@@ -252,11 +253,11 @@ def xorP (a b : S.GTermPattern) : S.GTermPattern := .func .xor [a, b]
 private def hP (a : S.GTermPattern) : S.GTermPattern := .func .h [a]
 private def zeroP : S.GTermPattern := .func .zero []
 
-/-- The model's patterns: normal construction's, normal deduction's four, pairing's and the
-second argument's. -/
+/-- The model's patterns: normal construction's, normal deduction's four, pairing's, the
+second argument's and fresh names'. -/
 example : criteria.patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
 
 /-- The patterns that close a context, by name. -/
 private def closing (ctx : Ctx S) : List String :=
@@ -289,12 +290,17 @@ example : closing (dAt .xor 0 [mv 0, mv 1] ⟨1⟩) = [] := by decide +kernel
 first link of a chain from a received nonce. -/
 example : ∀ ctx ∈ [
     .termCondition (.isFresh (mv 0)) :: dAt .xor 0 [mv 0, mv 2] ⟨1⟩,
+    dAt .xor 0 [hP (mv 0), mv 2] ⟨1⟩,
+    Constraint.eqTerm (mv 5) (hP (mv 0)) :: dAt .xor 0 [mv 5, mv 2] ⟨1⟩],
+    closing ctx = ["kdUnadmittedPremise"] := by decide +kernel
+
+/-- Where the term has no fresh name and no variable but public ones, fresh names' `kdFresh`
+closes the context too, on the step's `KD` premise. -/
+example : ∀ ctx ∈ [
     .termCondition (.isConst (mv 0)) :: dAt .xor 0 [mv 0, mv 2] ⟨1⟩,
     dAt .xor 0 [.const "c", mv 2] ⟨1⟩,
-    dAt .xor 0 [hP (mv 0), mv 2] ⟨1⟩,
-    Constraint.eqTerm (mv 5) (hP (mv 0)) :: dAt .xor 0 [mv 5, mv 2] ⟨1⟩,
     dAt .xor 0 [zeroP, mv 2] ⟨1⟩],
-    closing ctx = ["kdUnadmittedPremise"] := by decide +kernel
+    closing ctx = ["kdUnadmittedPremise", "kdFresh"] := by decide +kernel
 
 /-- **Not what may be a sum**: `?0⊕?1`, a sum of two names, and a metavariable without a sort. -/
 example : ∀ ctx ∈ [

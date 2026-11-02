@@ -1280,15 +1280,57 @@ def deductionFreshLaws (ground : Bool) : String :=
     "Tamalean.Theories.DHGroup.constructionLaws_withGround _ (by decide) _ _ (by decide) _ _ _       (by decide)"
   else "Tamalean.Theories.DHGroup.constructionLaws_withDestructors _ (by decide) _ _ (by decide)"
 
+/-- **Fresh names' requirements for a model with normal deduction**, on top of the requirements
+of deconstruction before construction `orderName`, whose first pass builds a term without a fresh
+name from public names: once the carrier's construction laws `laws` elaborate, it emits the
+check of the rules (`{registry}FreshConstruction`: `FreshNames.Construction.ofCheck`, whose
+`FreshNames.constructOkB` the kernel decides here) and the requirements
+(`{registry}DeductionFresh`: `freshOf` applied to the check, `DeductionOrder.FreshRequirements`).
+Whether they elaborate; where they do not, with `tamalean.criteriaInfo` the frontend logs the
+rules with a variable of a conclusion in no subterm that a premise has below argument-wise
+symbols. -/
+def emitDeductionFresh (registry orderName laws freshOf : String) : CommandElabM Bool := do
+  let constructName := s!"{registry}FreshConstruction"
+  let freshName := s!"{registry}DeductionFresh"
+  let fresh ← do
+    if ← tryEmitCmd s!"example : ({registry}).theory.ConstructionLaws :=\n  {laws}" then
+      if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+          s!"def {constructName} : Tamalean.Core.FreshNames.Construction {registry} :=\n" ++
+          s!"  .ofCheck (by decide +kernel) ({laws})") then
+        tryEmitCmd (s!"def {freshName} : Tamalean.Core.DeductionOrder.FreshRequirements " ++
+          s!"{registry} {orderName}.deduction.deduction :=\n  {freshOf} {constructName}")
+      else pure false
+    else pure false
+  if !fresh && tamalean.criteriaInfo.get (← getOptions) then
+    let rules : List String ← do
+      try liftTermElabM do evalStrings (← elabGenerated s!"({registry}.rules.filter \
+        fun lr => !(lr.rule.grounded && \
+          lr.rule.argwiseGrounded {registry}.theory.argwiseAt)).map (·.name)")
+      catch _ => pure []
+    let quoted := ", ".intercalate (rules.map fun r => s!"`{r}`")
+    let why := if rules.isEmpty then "the frontend could not prove its requirements"
+      else s!"these of its rules have a variable of a conclusion in no subterm that a premise \
+        has below argument-wise symbols, nor from a side condition: {quoted}"
+    logInfo m!"tamarin_theory: no fresh names for `{registry}`, since {why}. Its \
+      redundancy criteria are those without them."
+  return fresh
+
 /-- **Normal deduction for a model over xor**, which `emitNormalDeduction` hands such a model:
 it emits the requirements `{registry}NormalDeduction` (`Xor.DeductionRequirements`): normal
 construction's (`normalName`), the carrier's laws (`Xor.deductionCarrier_withDestructors`), and
 two checks the kernel decides here, once: that the theory's symbols are `⊕` and `zero`
 (`Xor.symbolsOkB`), and that every rule that reads `KD` is one the criterion's elimination covers
-(`NormalDeduction.readerOkB`).  Elaborated synchronously, so that a failure is caught here.  When
-the kernel confirms them, it returns the model's criteria (`Builtin.deductionCriteria`: normal
-construction, normal deduction, pairing, the merges and the commutative criterion), the checker's
-evidence for them and its certificate, as terms.  Otherwise the model keeps the criteria without
+(`NormalDeduction.readerOkB`).  Elaborated synchronously, so that a failure is caught here.
+
+When the kernel confirms them, it emits the requirements of deconstruction before construction's
+first pass on top (`{registry}DeductionOrder`, `Xor.DeductionRequirements.order`), whose one
+check, that the carrier's commutative symbols are xor's, the kernel decides here, and with them
+those of fresh names (`emitDeductionFresh`, with the carrier's construction laws
+`Xor.constructionLaws_withDestructors` and `Xor.DeductionRequirements.freshOrder`).  It returns
+the model's criteria (`Builtin.deductionFreshCriteria`: normal construction, normal deduction,
+pairing, the merges, the commutative criterion and fresh names), the checker's evidence for them
+and its certificate, as terms; without fresh names' requirements, the criteria with normal
+deduction alone (`Builtin.deductionCriteria`).  Otherwise the model keeps the criteria without
 normal deduction, and with `tamalean.criteriaInfo` the frontend logs the requirement that fails.
 The carrier's laws are proved for xor with the model's destructor equations: the full registry of
 a model with ground equations (`ground`) gets none. -/
@@ -1308,6 +1350,20 @@ def emitXorNormalDeduction (registry : String) (ground : Bool) (head merges norm
     "_ _,\n    by decide +kernel, by decide +kernel⟩")
   if ok then
     let args := s!"{registry} [{head}]"
+    -- fresh names on top, by the first pass of deconstruction before construction, whose one
+    -- check, that the carrier's commutative symbols are xor's, the kernel decides here
+    let orderName := s!"{registry}DeductionOrder"
+    let order ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+      s!"def {orderName} : Tamalean.Core.DeductionOrder.Requirements {args} :=\n" ++
+      s!"  {name}.order [{head}] {commName} (by decide +kernel)")
+    if order then
+      if ← emitDeductionFresh registry orderName
+          "Tamalean.Theories.Xor.constructionLaws_withDestructors (by decide) _ _ _ (by decide)"
+          s!"{name}.freshOrder" then
+        let fargs := s!"{orderName} {registry}DeductionFresh"
+        return some (s!"Tamalean.Core.Builtin.deductionFreshCriteria {args} {fargs}",
+          s!"Tamalean.Core.Builtin.deductionFreshEvidence {args} {merges} {fargs}",
+          s!"Tamalean.Core.Builtin.deductionFreshEvidence_sound {args} {merges} {fargs}")
     let reqs := s!"{name}.requirements {commName}"
     return some (s!"Tamalean.Core.Builtin.deductionCriteria {args} {reqs}",
       s!"Tamalean.Core.Builtin.deductionEvidence {args} {merges} {reqs}",
@@ -1375,35 +1431,12 @@ def emitNormalDeduction (registry : String) (theory : Option String) (ground : B
       s!"  {name}.order {commName} (by decide +kernel) [{head}]")
     if order then
       -- fresh names in the same criterion, once the carrier's laws elaborate
-      let laws := deductionFreshLaws ground
-      let constructName := s!"{registry}FreshConstruction"
-      let freshName := s!"{registry}DeductionFresh"
-      let fresh ← do
-        if ← tryEmitCmd s!"example : ({registry}).theory.ConstructionLaws :=\n  {laws}" then
-          if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-              s!"def {constructName} : Tamalean.Core.FreshNames.Construction {registry} :=\n" ++
-              s!"  .ofCheck (by decide +kernel) ({laws})") then
-            tryEmitCmd (s!"def {freshName} : Tamalean.Core.DeductionOrder.FreshRequirements " ++
-              s!"{registry} {orderName}.deduction.deduction :=\n  {name}.freshOrder {constructName}")
-          else pure false
-        else pure false
-      if fresh then
-        let fargs := s!"{orderName} {freshName}"
+      if ← emitDeductionFresh registry orderName (deductionFreshLaws ground)
+          s!"{name}.freshOrder" then
+        let fargs := s!"{orderName} {registry}DeductionFresh"
         return some (s!"Tamalean.Core.Builtin.deductionOrderFreshCriteria {args} {fargs}",
           s!"Tamalean.Core.Builtin.deductionOrderFreshEvidence {args} {merges} {fargs}",
           s!"Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound {args} {merges} {fargs}")
-      if tamalean.criteriaInfo.get (← getOptions) then
-        let rules : List String ← do
-          try liftTermElabM do evalStrings (← elabGenerated s!"({registry}.rules.filter \
-            fun lr => !(lr.rule.grounded && \
-              lr.rule.argwiseGrounded {registry}.theory.argwiseAt)).map (·.name)")
-          catch _ => pure []
-        let quoted := ", ".intercalate (rules.map fun r => s!"`{r}`")
-        let why := if rules.isEmpty then "the frontend could not prove its requirements"
-          else s!"these of its rules have a variable of a conclusion in no subterm that a premise \
-            has below argument-wise symbols, nor from a side condition: {quoted}"
-        logInfo m!"tamarin_theory: no fresh names for `{registry}`, since {why}. Its \
-          redundancy criteria are those without them."
       return some (s!"Tamalean.Core.Builtin.deductionOrderCriteria {args} {orderName}",
         s!"Tamalean.Core.Builtin.deductionOrderEvidence {args} {merges} {orderName}",
         s!"Tamalean.Core.Builtin.deductionOrderEvidence_sound {args} {merges} {orderName}")

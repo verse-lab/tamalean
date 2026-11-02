@@ -399,11 +399,11 @@ example : [Fun.xor, .zero, .pair].map inT = [true, true, false] := by decide
 
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      normalConstructionCriterion inT dt ∧ normalDeduction registryNormalDeduction.tests dt ∧
+      (normalConstructionCriterion inT dt ∧ normalDeduction registryNormalDeduction.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
-        CommutativeDeconstruction.criterion registry dt :=
-  Builtin.nonRedundant_iff_deduction
+        CommutativeDeconstruction.criterion registry dt) ∧ freshNamesCriterion dt :=
+  Builtin.nonRedundant_iff_deductionFresh.trans (and_congr_left' Builtin.nonRedundant_iff_deduction)
 
 example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide
 
@@ -509,9 +509,10 @@ def freshByXor : Ctx S :=
 and no other closer does: over every trace `(~x ⊕ ~k) ⊕ ~k` is such a construction. -/
 example : criteria.patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument"] :=
+      "illegalCoerce", "kdSecondArgument", "kdFresh"] :=
   rfl
-example : D.patterns.map (· freshByXor) = [true, false, false, false, true, false, false] := by
+example : D.patterns.map (· freshByXor) =
+    [true, false, false, false, true, false, false, false] := by
   decide +kernel
 example : checkCloserR registry { D with patterns := [] } freshByXor = false := by decide +kernel
 
