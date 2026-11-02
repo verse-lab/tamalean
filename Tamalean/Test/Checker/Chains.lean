@@ -959,7 +959,7 @@ example : toString kdAdec.rule = "kd_adec: [KD(aenc(?0, pk(?1))), KU(?1)] --[]->
 /-! ## The cases against the trace -/
 
 private def ltk : Term := .fresh 0
-def n : Term := .fresh 1
+private def n : Term := .fresh 1
 private def a : Term := .const "A"
 private def pkA : Term := .func .pk [ltk]
 private def c : Term := .func .aenc [n, pkA]

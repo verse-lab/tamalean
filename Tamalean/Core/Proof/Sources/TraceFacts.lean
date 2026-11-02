@@ -1,8 +1,10 @@
 module
 
-public import Tamalean.Core.Proof.Constraints.ConstraintSound
-public import Tamalean.Core.Normalized.NodeSound
-public import Tamalean.Core.Proof.Matching.CertCheckSound
+import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Core.Proof.Matching.CertCheckSound
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
+import Tamalean.Core.Normalized.Origination
 
 /-!
 # Facts of a trace below a bound
@@ -14,7 +16,7 @@ and the rules that cover the producers of a fact
 (`Sources.producer`, `GRuleRegistry.rawSources_sound`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -24,7 +26,7 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 open Refutation.Checker
 
 /-- A ground fact is available in a reachable prefix strictly below `bound`. -/
-def ReachableFactBefore (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+@[expose] def ReachableFactBefore (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (bound : Nat) (fact : GFact Sig) : Prop :=
   ∃ i, i < bound ∧ ∃ state, GSteps registry initialState (dt.take i) state ∧
     registry.theory.normFact fact ∈ state
@@ -82,7 +84,7 @@ structure Sources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) where
 
 /-- **Auto-computed raw sources** (over-approximation): every registry rule with a
 conclusion that does not `clash` `F` (sound by `rawSources_sound`). -/
-def GRuleRegistry.rawSources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) :
+@[expose] def GRuleRegistry.rawSources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) :
     Sources registry F where
   rules := registry.rules.filter fun lr =>
     lr.rule.conclusions.any fun fp => !registry.theory.clashFact fp F

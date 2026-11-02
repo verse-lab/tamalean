@@ -52,7 +52,7 @@ context's expansion (`Ctx.expand`), which a realized context realizes (`Ctx.expa
 The definitions it is about are in `RedundancyPatterns.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -91,7 +91,7 @@ theorem mem_conclusionsAt {ctx : Ctx Sig} {j : TimeMetaId} {C : GFactPattern Sig
   | _ => cases he
 
 /-- The step fires `r`, and has the premises `Ps` and the conclusions `Cs` under `tv`. -/
-def StepMatches (registry : GRuleRegistry Sig) (st : GStep Sig) (tv : Sig.TermValuation)
+@[expose] def StepMatches (registry : GRuleRegistry Sig) (st : GStep Sig) (tv : Sig.TermValuation)
     (r : GLawfulProtocolRule Sig) (Ps Cs : List (GFactPattern Sig)) : Prop :=
   st.lawfulRule = r ∧ (∀ P ∈ Ps, P.evalT registry.theory tv ∈ st.premise) ∧
     ∀ C ∈ Cs, C.evalT registry.theory tv ∈ st.conclusion
@@ -116,7 +116,7 @@ theorem stepMatches_of_holds {ctx : Ctx Sig} {dt : GDetailedTrace Sig} {tv : Sig
 /-- **A forbidden step**, for a criterion on single steps: a context that names a step whose
 shape `bad` accepts.  The author proves that no trace meeting the criteria has a step of such a
 shape. -/
-def ofStep (name : String) (bad : StepShape Sig)
+@[expose] def ofStep (name : String) (bad : StepShape Sig)
     (sound : ∀ {dt : GDetailedTrace Sig}, NR dt → ∀ st ∈ dt, ∀ tv r Ps Cs,
       bad r Ps Cs = true → StepMatches registry st tv r Ps Cs → False) :
     ForbiddenPattern registry NR where
@@ -138,7 +138,7 @@ as `ofStep`, with a shape test that is given the substitution of the context's d
 (`resolvedStepCheck`).  The author proves that no trace meeting the criteria has a step of a shape
 `bad` accepts under a substitution `res` that keeps the value of every pattern; the substitution
 of a realized context's definitions does (`resolveN_sound`). -/
-def ofStepResolved (name : String) (bad : ResolvedStepShape Sig)
+@[expose] def ofStepResolved (name : String) (bad : ResolvedStepShape Sig)
     (sound : ∀ {dt : GDetailedTrace Sig}, NR dt → ∀ st ∈ dt, ∀ tv res r Ps Cs,
       (∀ p : Sig.GTermPattern,
         registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv)) →
@@ -197,7 +197,7 @@ a fact `bad` accepts under a substitution `res` that keeps the value of every pa
 `isPub` of metavariables valued as public constants; those of a realized context are such
 (`resolveN_sound`, `constMetas_sound`).  A fact in a state was concluded by a step
 (`fact_origin`), so the statement about steps covers both. -/
-def ofFactResolved (name : String) (bad : ResolvedFactShape Sig)
+@[expose] def ofFactResolved (name : String) (bad : ResolvedFactShape Sig)
     (sound : ∀ {dt : GDetailedTrace Sig}, NR dt → ∀ tv res isPub,
       (∀ p : Sig.GTermPattern,
         registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv)) →
@@ -269,7 +269,7 @@ no step of such a rule on a trace meeting the criteria logs the `KU` of the valu
 accepts under a test `sorted` of terms valued as fresh names or public constants; the terms a
 realized context sorts are such (`sortedTerms_sound`), its definitions keep the value of every
 pattern (`resolveN_sound`), and its equations hold (`ctxEqPairs_sound`). -/
-def ofLoggedResolved (name : String) (rule : GLawfulProtocolRule Sig → Bool)
+@[expose] def ofLoggedResolved (name : String) (rule : GLawfulProtocolRule Sig → Bool)
     (bad : SortedTermShape Sig)
     (sound : ∀ {dt : GDetailedTrace Sig}, NR dt → ∀ st ∈ dt, ∀ tv sorted t,
       (∀ p, sorted p = true → (registry.theory.normTerm (p.eval tv)).IsFresh ∨
@@ -376,7 +376,7 @@ fires the rule of a node `bad` accepts with a valuation that agrees with the nod
 every parameter, under a substitution `res` that keeps the value of every pattern and a test
 `sorted` of terms valued as fresh names or public constants; those of a realized context are
 such (`resolveN_sound`, `sortedTerms_sound`), and that is what a realized node means. -/
-def ofNode (name : String) (bad : ResolvedNodeShape Sig)
+@[expose] def ofNode (name : String) (bad : ResolvedNodeShape Sig)
     (sound : ∀ {dt : GDetailedTrace Sig}, registry.ValidTrace dt → NR dt → ∀ st ∈ dt,
       ∀ tv res sorted n,
       (∀ p : Sig.GTermPattern,
@@ -415,7 +415,7 @@ concluded: a context with an edge between two steps it names, whose rules and po
 accepts (`edgeCheck`).  The author proves that no trace meeting the criteria has an earlier and
 a later step of such rules with one fact at the conclusion position of the first and at the
 premise position of the second; a realized edge says that of its two steps. -/
-def ofEdge (name : String) (bad : EdgeShape Sig)
+@[expose] def ofEdge (name : String) (bad : EdgeShape Sig)
     (sound : ∀ {dt : GDetailedTrace Sig}, NR dt → ∀ (k₁ k₂ : Nat) (h₁ : k₁ < dt.length)
       (h₂ : k₂ < dt.length), k₁ < k₂ → ∀ k l f,
       bad (dt[k₁].lawfulRule, k) (dt[k₂].lawfulRule, l) = true →
@@ -450,14 +450,14 @@ def ofEdge (name : String) (bad : EdgeShape Sig)
 /-- **A pattern forbidden on the valid traces meeting `NR`** is forbidden on the traces meeting
 `NR`: a pattern is only asked about valid traces.  So a constructor whose author's proof is not
 given the trace's validity gets it as part of the criteria. -/
-def ofValid (p : ForbiddenPattern registry fun dt => registry.ValidTrace dt ∧ NR dt) :
+@[expose] def ofValid (p : ForbiddenPattern registry fun dt => registry.ValidTrace dt ∧ NR dt) :
     ForbiddenPattern registry NR where
   name := p.name
   check := p.check
   sound hv hn := p.sound hv ⟨hv, hn⟩
 
 /-- **One pattern for several**: a context one of `ps` accepts, under one name. -/
-def any (name : String) (ps : List (ForbiddenPattern registry NR)) : ForbiddenPattern registry NR
+@[expose] def any (name : String) (ps : List (ForbiddenPattern registry NR)) : ForbiddenPattern registry NR
     where
   name := name
   check ctx := ps.any (·.check ctx)

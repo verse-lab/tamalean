@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Proof.Sources.ConsumeBridge
 public import Tamalean.Engine.Proof.Uniqueness.LineageCheck
+public import Tamalean.Engine.Normalized.Linearity
 
 /-!
 # Linear-fact collision: injective uniqueness for any lineage depth
@@ -26,7 +27,7 @@ terms) are reconciled through the *producer*, not the consumer.
 The proofs about these definitions are in `LinearCollisionSound.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -35,14 +36,14 @@ variable {Sig : GProtocolSignature}
 /-- A lineage **chain** `[L_k, L_{k-1}, …, L_1]` (top first), bottoming at
 `Fr nPat`.  `chainTop` is the consumed top fact (`Fr nPat` for the empty chain —
 the *direct* case `k = 0`). -/
-def chainTop (nPat : Sig.GTermPattern) : List (GFactPattern Sig) → GFactPattern Sig
+@[expose] def chainTop (nPat : Sig.GTermPattern) : List (GFactPattern Sig) → GFactPattern Sig
   | [] => .Fr nPat
   | L :: _ => L
 
 /-- The chain is well-formed: each `L_m` is linear and links to the next fact
 down (`L_{m-1}`, or `Fr nPat` at the bottom) by `lineageCoverCheck`.  Decidable;
 `chainLinks _ _ [] = true` is the direct case. -/
-def chainLinks (registry : GRuleRegistry Sig) (nPat : Sig.GTermPattern) :
+@[expose] def chainLinks (registry : GRuleRegistry Sig) (nPat : Sig.GTermPattern) :
     List (GFactPattern Sig) → Bool
   | [] => true
   | L :: rest =>
@@ -56,7 +57,7 @@ def chainLinks (registry : GRuleRegistry Sig) (nPat : Sig.GTermPattern) :
 /-- One chase step from an **action** `A`: rule `ri`'s premise `pi`, with `A`'s
 match substituted and undetermined params renamed fresh at `off`.  The action is
 auto-matched (first action of the rule matching `A`). -/
-def chaseLevelA (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
+@[expose] def chaseLevelA (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
     (ri pi off : Nat) : GFactPattern Sig :=
   match registry.rules[ri]? with
   | none => .Fr (.metaVar ⟨0⟩)
@@ -79,14 +80,14 @@ def chaseLevelF (registry : GRuleRegistry Sig) (L : GFactPattern Sig)
 /-- Reconstruct the lineage chain `[L_k, …, L_1]` from the per-level chase indices
 (top first), starting from action `A`.  Identical to what the search uses, so the
 `chain` fed to `chainCollisionCS_sound` is well-defined; `decide` re-checks it. -/
-def buildChainF (registry : GRuleRegistry Sig) (off : Nat) :
+@[expose] def buildChainF (registry : GRuleRegistry Sig) (off : Nat) :
     GFactPattern Sig → List (Nat × Nat) → List (GFactPattern Sig)
   | _, [] => []
   | L, (ri, pi) :: rest =>
     let L' := chaseLevelF registry L ri pi off
     L' :: buildChainF registry off L' rest
 
-def buildChain (registry : GRuleRegistry Sig) (A : GActionPattern Sig) (off : Nat) :
+@[expose] def buildChain (registry : GRuleRegistry Sig) (A : GActionPattern Sig) (off : Nat) :
     List (Nat × Nat) → List (GFactPattern Sig)
   | [] => []
   | (ri, pi) :: rest =>
@@ -96,7 +97,7 @@ def buildChain (registry : GRuleRegistry Sig) (A : GActionPattern Sig) (off : Na
 /-- DFS from a fact `L` down to a `Fr`: either `L` links to `Fr (metaVar m)` for
 some determined meta `m` (base), or chase `L` one level and recurse.  Returns the
 nonce meta value and the lower-level chase indices. -/
-def factChainToFr (registry : GRuleRegistry Sig) (L : GFactPattern Sig)
+@[expose] def factChainToFr (registry : GRuleRegistry Sig) (L : GFactPattern Sig)
     (off fuel : Nat) : Option (Nat × List (Nat × Nat)) :=
   match L.metas.findSome? fun m =>
       if lineageCoverCheck registry L (.Fr (.metaVar m)) && decide (m.val < off) then
@@ -134,7 +135,7 @@ carries no soundness obligation — every proposal is re-checked by `decide` dow
 (`actionConsumesScan`); the gate reads the action alone, so the search tests it once for each of
 the two actions, and scans for each candidate fact: the same answer, without the gate's walk over
 the registry's rules at every candidate. -/
-def findChainCollision (registry : GRuleRegistry Sig) (A B : GActionPattern Sig)
+@[expose] def findChainCollision (registry : GRuleRegistry Sig) (A B : GActionPattern Sig)
     (off fuel : Nat) : Option (Nat × List (Nat × Nat)) :=
   -- `actionConsumesFactCheckCS registry A L off`, for both actions, the gates tested once
   if !(certActionGate registry A && certActionGate registry B) then none else

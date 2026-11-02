@@ -4,6 +4,8 @@ public import Tamalean.Examples.Xor.Secrecy
 public import Tamalean.Core.Proof.Invariants.FreshOrigin
 meta import Tamalean.Examples.Xor.Secrecy
 meta import Tamalean.Core.Proof.Invariants.FreshOrigin
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # LAK06: state provenance and the fresh-origin law
@@ -24,7 +26,7 @@ meta import Tamalean.Core.Proof.Invariants.FreshOrigin
   the outputs are split by `subterm_xor`, the subterm instance of the xor layer-atom law.
 -/
 
-@[expose] public section
+public section
 
 open Tamalean.Core Tamalean.Core.KnowledgeInvariant Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (subterm_theory_head)
@@ -90,7 +92,7 @@ theorem reader_origin {i : Nat} {state : GState protocolSig}
   exact ⟨.Fr (.metaVar ⟨0⟩), by simp [setup, setupRule], by simp [htheory, hconcl]⟩
 
 /-- An `initiatereader` step consuming `Fr(r0)` for a session of the key `k`. -/
-def ReaderInitAt (dt : GDetailedTrace protocolSig) (j : Nat) (k r0 : Term) : Prop :=
+@[expose] def ReaderInitAt (dt : GDetailedTrace protocolSig) (j : Nat) (k r0 : Term) : Prop :=
   ∃ hj : j < dt.length, (dt[j]'hj).lawfulRule = initiatereader ∧
     GFact.Fr r0 ∈ (dt[j]'hj).premise ∧ ∃ j' < j, SetupAt dt j' k
 
@@ -130,7 +132,7 @@ theorem readerState1_origin {i : Nat} {state : GState protocolSig}
   exact ⟨.Fr (.metaVar ⟨1⟩), by simp [initiatereader, initiatereaderRule], by simp [htheory, hr]⟩
 
 /-- A `tag1` step of the key `k` that consumed `Fr(r1)` and received `r0`. -/
-def TagInitAt (dt : GDetailedTrace protocolSig) (j : Nat) (k r1 r0 : Term) : Prop :=
+@[expose] def TagInitAt (dt : GDetailedTrace protocolSig) (j : Nat) (k r1 r0 : Term) : Prop :=
   ∃ hj : j < dt.length, (dt[j]'hj).lawfulRule = tag1 ∧
     GFact.Fr r1 ∈ (dt[j]'hj).premise ∧ (∃ j' < j, SetupAt dt j' k) ∧
     ∃ j0 < j, KUAt registry dt j0 r0

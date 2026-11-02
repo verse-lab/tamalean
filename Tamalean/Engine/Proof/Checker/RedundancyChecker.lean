@@ -3,9 +3,11 @@ module
 public import Tamalean.Engine.Proof.Checker.RefutationChecker
 public import Tamalean.Engine.Proof.Sources.SourceCases
 public import Tamalean.Engine.Proof.Sources.GraphSources
-public import Tamalean.Engine.NonRedundant.GuardedInvariance
-public import Tamalean.Engine.Normalized.ModuloTheory
+import Tamalean.Engine.NonRedundant.GuardedInvariance
+import Tamalean.Engine.Normalized.ModuloTheory
 public import Tamalean.Engine.Normalized.ConstraintLanguage
+public import Tamalean.Engine.Theory.ACNormalize
+import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
 
 /-!
 # The reductions over non-redundant traces
@@ -158,7 +160,7 @@ structure CriteriaData (Sig : GProtocolSignature) where
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
 its leaves by the checker's own closer and never by a pattern. -/
-def CriteriaData.withoutPatterns (D : CriteriaData Sig) : CriteriaData Sig :=
+@[no_expose] def CriteriaData.withoutPatterns (D : CriteriaData Sig) : CriteriaData Sig :=
   { D with patterns := [] }
 
 /-- The same data without `eagerSubstitution`: the search that restates observations along an

@@ -2,6 +2,8 @@ module
 
 public import Tamalean.Test.Redundancy.NormalConstruction
 meta import Tamalean.Test.Redundancy.NormalConstruction
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Deconstruction at a commutative symbol, end to end

@@ -1,8 +1,9 @@
 module
 
 public import Tamalean.Core.FullAttacker.RenamingInvarianceSound
-public import Tamalean.Core.Normalized.WellFormed
-public import Tamalean.Core.Theory.GroundLayerSound
+import Tamalean.Core.Normalized.WellFormed
+import Tamalean.Core.Theory.GroundLayerSound
+public import Tamalean.Engine.Theory.GroundLayer
 
 /-!
 # Swapping the stuck terms of a trace with stand-ins
@@ -48,7 +49,7 @@ still hold, when the renaming fixes the normal forms of the rule's concrete term
 (`GProtocolRule.concretes`) and the constant a side condition reads.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -113,7 +114,7 @@ mutual
 
 /-- **A bound on the constants of a term**: every constant occurring in it is shorter
 (`GTerm.length_lt_constBound`). -/
-def GTerm.constBound : GTerm TSig → Nat
+@[expose] def GTerm.constBound : GTerm TSig → Nat
   | .fresh _ => 0
   | .const c => c.length + 1
   | .func _ args => GTerm.constBoundList args
@@ -157,7 +158,7 @@ theorem GTerm.length_lt_constBound {c : String} {t : GTerm TSig}
 mutual
 
 /-- A bound on the public names of a pattern. -/
-def GTermPattern.constBound : GTermPattern TSig → Nat
+@[expose] def GTermPattern.constBound : GTermPattern TSig → Nat
   | .metaVar _ | .fresh _ => 0
   | .const c => c.length + 1
   | .func _ args => GTermPattern.constBoundList args
@@ -195,7 +196,7 @@ theorem GTermPattern.constBound_le_of_mem {f : TSig.FunSym} {args : List (GTermP
   exact le_sum_of_mem_nat (List.mem_map_of_mem hp)
 
 /-- The pattern of a side condition. -/
-def GTermCondition.pattern : GTermCondition TSig → GTermPattern TSig
+@[expose] def GTermCondition.pattern : GTermCondition TSig → GTermPattern TSig
   | .isFresh p | .isConst p => p
 
 end Bounds
@@ -211,7 +212,7 @@ mutual
 /-- **The swap of the stuck terms `L` with their stand-ins above `N`**: the entry `L[i]` becomes
 the constant `standInName N i`, and that constant becomes `L[i]`; the swap goes down through every
 application of a symbol that is not a destructor, and leaves every other term alone. -/
-def GTerm.swapStuck (L : List (GTerm TSig)) (N : Nat) : GTerm TSig → GTerm TSig
+@[expose] def GTerm.swapStuck (L : List (GTerm TSig)) (N : Nat) : GTerm TSig → GTerm TSig
   | .fresh n => .fresh n
   | .const c =>
       match standInIdx? N c with
@@ -278,7 +279,7 @@ theorem swapStuck_const_of_not_standIn {c : String}
       simp [swapStuck, hc, List.getD_eq_getElem?_getD, hi]
 
 /-- Every entry of `L` is an application of a destructor. -/
-def StuckHeads (L : List (GTerm TSig)) : Prop :=
+@[expose] def StuckHeads (L : List (GTerm TSig)) : Prop :=
   ∀ u ∈ L, ∃ d args, u = .func d args ∧ TSig.isDestructor d = true
 
 /-- An entry of `L` becomes its stand-in. -/
@@ -370,14 +371,14 @@ section Concretes
 variable {Sig : GProtocolSignature}
 
 /-- The concrete terms of a fact pattern's arguments. -/
-def GFactPattern.concretes : GFactPattern Sig → List Sig.GTerm
+@[expose] def GFactPattern.concretes : GFactPattern Sig → List Sig.GTerm
   | .In p | .Out p | .Fr p | .KD p | .KU p => p.concretes
   | .ProtoFact _ args => args.flatMap GTermPattern.concretes
 
 /-- **The concrete terms of a rule**: of its premises, actions, conclusions and side conditions.
 A renaming has to fix their normal forms for the rule fired at renamed values to have the renamed
 facts (`GFactPattern.evalT_rename`). -/
-def GProtocolRule.concretes (r : GProtocolRule Sig) : List Sig.GTerm :=
+@[expose] def GProtocolRule.concretes (r : GProtocolRule Sig) : List Sig.GTerm :=
   r.premises.flatMap GFactPattern.concretes ++ r.actions.flatMap GActionPattern.concretes ++
     r.conclusions.flatMap GFactPattern.concretes ++ r.sideConditions.flatMap (·.pattern.concretes)
 
@@ -469,7 +470,7 @@ variable {Sig : GProtocolSignature}
 patterns are constructor-only, and its right-hand side is a public constant or a nullary
 application of a constructor other than `g` (Tamarin's `verify(sign(m, k), m, pk(k)) = true`).
 Decidable. -/
-def GRewriteRule.groundShapeB (r : GRewriteRule Sig.toGTermSignature) : Bool :=
+@[expose] def GRewriteRule.groundShapeB (r : GRewriteRule Sig.toGTermSignature) : Bool :=
   !Sig.isDestructor r.head && r.args.all GTermPattern.constructorOnly &&
     match r.rhs with
     | .const _ => true
@@ -526,7 +527,7 @@ theorem groundShape_eval_func {σ : Sig.TermValuation} {f : Sig.FunSym} {bs : Li
 end GRewriteRule
 
 /-- The symbol heads one of the ground equations `G`. -/
-def groundHead (G : List (GRewriteRule Sig.toGTermSignature)) (f : Sig.FunSym) : Bool :=
+@[expose] def groundHead (G : List (GRewriteRule Sig.toGTermSignature)) (f : Sig.FunSym) : Bool :=
   G.any fun r => decide (r.head = f)
 
 theorem groundHead_eq_false {G : List (GRewriteRule Sig.toGTermSignature)} {f : Sig.FunSym}
@@ -649,7 +650,7 @@ theorem eval_avoid (τ : Sig.TermValuation) :
 end GTheory.SwapLaw
 
 /-- The constants of the ground equations' patterns are shorter than `N`. -/
-def GroundBounded (G : List (GRewriteRule Sig.toGTermSignature)) (N : Nat) : Prop :=
+@[expose] def GroundBounded (G : List (GRewriteRule Sig.toGTermSignature)) (N : Nat) : Prop :=
   ∀ r ∈ G, (∀ p ∈ r.args, p.constBound ≤ N) ∧ r.rhs.constBound ≤ N
 
 /-- A bound for the constants of the ground equations. -/
@@ -812,7 +813,7 @@ theorem GTerm.swapStuck_normTerm (hc : T.SwapLaw Th G) (hb : GroundBounded G N) 
             exact GRewriteRule.groundShape_eval hshape _ _
 
 /-- **The swap followed by normalization**, on normal forms; the identity elsewhere. -/
-def GTerm.swapNorm (T : GTheory Sig) (L : List Sig.GTerm) (N : Nat) (t : Sig.GTerm) :
+@[expose] def GTerm.swapNorm (T : GTheory Sig) (L : List Sig.GTerm) (N : Nat) (t : Sig.GTerm) :
     Sig.GTerm :=
   if T.normTerm t = t then T.normTerm (GTerm.swapStuck L N t) else t
 
@@ -825,7 +826,7 @@ side of the bridge, once followed by normalization: an involution, since normali
 swap changes nothing (`GTerm.swapStuck_normTerm`), and it commutes with normalization at every
 constructor for the same reason.  The stand-ins are taken longer than the ground equations'
 constants. -/
-def GTheory.SwapLaw.renaming (hc : T.SwapLaw Th G) (hL : T.StuckList L) (N : Nat)
+@[expose] def GTheory.SwapLaw.renaming (hc : T.SwapLaw Th G) (hL : T.StuckList L) (N : Nat)
     (hb : GroundBounded G N) : NormalRenaming T where
   ren := GTerm.swapNorm T L N
   ren_ren t := by

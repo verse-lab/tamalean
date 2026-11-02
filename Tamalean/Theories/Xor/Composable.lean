@@ -1,8 +1,11 @@
 module
 
-public import Tamalean.Theories.Xor.Theory
+import Tamalean.Theories.Xor.Theory
 public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Theory.SpineSubterm
+import Tamalean.Core.Theory.SpineSubterm
+public import Tamalean.Theories.Xor.NormalizeSpec
+import Tamalean.Core.Theory.BagCountSound
+public import Mathlib.Data.Finset.Basic
 
 /-!
 # xor is composable
@@ -11,7 +14,7 @@ public import Tamalean.Core.Theory.SpineSubterm
 `builtins: xor` combines with a model's own destructor equations.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.Xor
 

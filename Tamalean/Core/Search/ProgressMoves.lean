@@ -1,7 +1,11 @@
 module
 
 public import Tamalean.Core.Search.AttackerMoves
-public import Tamalean.Core.Search.GraphProgress
+import Tamalean.Core.Search.GraphProgress
+public import Tamalean.Core.Proof.Constraints.TimeGuardSound
+import Tamalean.Core.Proof.Sources.SourceCasesSound
+import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.RealizationSound
 
 /-!
 # Moves the search has at a leaf that is not solved
@@ -16,7 +20,7 @@ a leaf as the check does: the step of the class of a slot (`stepAt_eq_classNode`
 reads as waiting, which the check reads as settled (`chainWaitsAt?_eq_none`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 
@@ -91,7 +95,7 @@ def HasEntry (cls : List (Nat × Nat)) (x : Nat) : Prop := ∃ q ∈ cls, q.1 = 
 
 /-- **A table of classes is well formed**: the class each entry names has an entry, and its first
 entry names it. -/
-def ClassTable (cls : List (Nat × Nat)) : Prop :=
+@[expose] def ClassTable (cls : List (Nat × Nat)) : Prop :=
   ∀ p ∈ cls, HasEntry cls p.2 ∧ classRep cls p.2 = p.2
 
 /-- A slot without an entry is its own class. -/
@@ -201,7 +205,7 @@ theorem mergeClass_entered {cls : List (Nat × Nat)} (hw : ClassTable cls) (s t 
   · exact List.mem_cons_of_mem _ hq
 
 /-- The renaming of a merge: the greater of the two classes to the lesser. -/
-def renameClass (a b r : Nat) : Nat := if r = max a b then min a b else r
+@[expose] def renameClass (a b r : Nat) : Nat := if r = max a b then min a b else r
 
 /-- **The classes after a merge**: the class of every slot is its class before, renamed where
 the two classes differ. -/
@@ -465,7 +469,7 @@ goal is an action at a slot (`SourceEntry.goalAction?`), and every case contains
 slot.  Each case of a precomputed source of Tamarin has this property, because Tamarin solves the
 goal by a rule at that slot.  The test is decided once per entry, and the scope asks it of every
 entry of the table (`SourceEntry.inScopeB`). -/
-def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.recordsGoalStepB (e : SourceEntry Sig) :
+@[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.recordsGoalStepB (e : SourceEntry Sig) :
     Bool :=
   match e.goalAction? with
   | some (_, s₀) => e.cases.all fun leaf => leaf.any fun c => match c with

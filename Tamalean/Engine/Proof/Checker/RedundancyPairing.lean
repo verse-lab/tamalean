@@ -1,12 +1,14 @@
 module
 
-public import Tamalean.Engine.NonRedundant.GuardedInvariance
-public import Tamalean.Engine.Normalized.ModuloTheory
-public import Tamalean.Engine.Normalized.ConstraintLanguage
+import Tamalean.Engine.NonRedundant.GuardedInvariance
+import Tamalean.Engine.Normalized.ModuloTheory
+import Tamalean.Engine.Normalized.ConstraintLanguage
 public import Tamalean.Engine.Normalized.Registry
 public import Tamalean.Engine.Proof.Checker.RedundancyPatterns
-public import Tamalean.Engine.Proof.Checker.RedundancyChecker
-public import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
+import Tamalean.Engine.Proof.Checker.RedundancyChecker
+import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
+public import Tamalean.Engine.Syntax.Attacker
+import Tamalean.Engine.Normalized.StandardRegistry
 
 /-!
 # Pairing: the redundancy criterion of transparent constructors

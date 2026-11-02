@@ -1,6 +1,7 @@
 module
 
-public import Tamalean.Theories.ACU
+import Tamalean.Theories.ACU
+public import Tamalean.Theories.Xor.Normalize
 
 @[expose] public section
 

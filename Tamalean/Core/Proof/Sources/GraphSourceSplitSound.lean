@@ -1,7 +1,9 @@
 module
 
-public import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
+import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
 public import Tamalean.Core.Proof.Checker.RedundancyNormal
+public import Tamalean.Engine.Proof.Sources.GraphSourceCases
+import Tamalean.Core.Proof.Sources.SourceCasesSound
 
 /-!
 # A graph source for the traces the criteria keep, from one over every trace

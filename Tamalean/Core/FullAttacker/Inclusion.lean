@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Core.FullAttacker.Registry
+public import Tamalean.Core.Normalized.ModuloTheorySound
 
 /-!
 # Every trace of a registry is a trace of its full registry
@@ -28,7 +29,7 @@ and the same over normalized traces (`TraceFormula.…`).  The converse directio
 of formulas only, and are not proved here.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

@@ -2,6 +2,8 @@ module
 
 public import Tamalean.Core.Proof.Checker.RedundancyPairingSound
 public import Tamalean.Core.Theory.LayerAtomsSound
+import Tamalean.Core.Normalized.FreshnessSound
+import Tamalean.Core.Proof.Sources.Deduction
 
 /-!
 # Normal construction: the redundancy criterion of a theory whose constructions cancel

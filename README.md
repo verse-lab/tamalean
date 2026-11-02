@@ -81,13 +81,23 @@ Every file is a module of Lean's module system (`module` is its first line): an 
 its public interface, and Lake rebuilds an importer only when that interface changes.  A file
 follows these conventions:
 
-* Its imports are `public import`s: a module re-exports what it imports, so a module sees
-  everything its imports see.
-* An ordinary file is one `@[expose] public section`: its declarations are public, and its
-  definitions expose their bodies, because the kernel evaluates the checker's definitions when
-  it checks a plan, and `decide`, `rfl`, `Kernel.whnf` and the proofs of other modules unfold
-  definitions.  The body of a theorem is never part of the interface: an edit to a proof
-  rebuilds no other module.
+* An import is a `public import` where the module's public interface (its statements, its
+  exposed bodies, its instances) names what it brings, and a plain, private `import` otherwise:
+  an importer sees, and depends on, the public imports only.  A module imports what it names
+  itself rather than through another module's private import.  Public in any case: a library's
+  root re-exports every module of its library (it imports those its imports do not bring), so
+  that importing the root brings all of it; an import of a root stays public; and the examples
+  and the tests keep their imports public, since what the tactics and the frontend generate
+  there names the library.
+* An ordinary file is a `public section`: its declarations are public, and a definition keeps
+  its body in its module unless another module unfolds it.  The kernel evaluates the checker's
+  definitions when it checks a plan, `decide`, `rfl` and `Kernel.whnf` evaluate, and proofs of
+  other modules unfold definitions (`simp [f]`, `unfold`, `intro`, a definitional equality):
+  those definitions are `@[expose]`, and so is what an exposed body or a public `rfl` theorem
+  unfolds in its own module.  Where at most a tenth of a file's definitions keep their bodies,
+  the file is one `@[expose] public section` and those are `@[no_expose]`; a file whose model a
+  frontend command generates is exposed whole.  The body of a theorem is never part of the
+  interface: an edit to a proof rebuilds no other module, nor does one to a hidden body.
 * An engine file that declares syntax, elaborators, tactics or options (the tactics and the
   frontend) is one `public meta section`: its definitions run at elaboration time.  It imports
   the engine modules it calls with `public meta import` too, so that their code runs at
@@ -105,11 +115,14 @@ follows these conventions:
 * A test that reads other declarations' proofs or docstrings `import all`s the modules it reads:
   a module sees an imported theorem as an axiom and no imported docstring.
 * A `private` declaration is not visible in a public statement or an exposed body: a
-  declaration one of them names is public.
+  declaration one of them names is public, and so is every `abbrev`.
 
 The engine is compiled to native code, and every module that imports it depends on that code:
 an edit to the body of an engine definition still rebuilds every module above it.  An edit to a
-proof, in any library, rebuilds only its own module and the tests that read proofs.
+proof, in any library, rebuilds only its own module and the tests that read proofs; so does an
+edit to a hidden body outside the engine, unless a proof of its own module unfolds it by its
+equation lemmas (`simp [f]`, `unfold f`): Lean keeps those, private, in the module's interface,
+with the body in their statements.
 
 ## Codebase Map
 

@@ -20,7 +20,7 @@ it are, one to one, conclusions of the steps before it (`count_premises_le`); an
 premise is a conclusion of an earlier step, which the state keeps.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Witness
 
@@ -96,14 +96,14 @@ theorem length_pairPositions {α : Type} [BEq α] (js : List Nat) (f : Nat → L
 /-! ## The premises and conclusions of a list of rule instances -/
 
 /-- The premises of the `j`-th of the rule instances `I`, normalized by `T`: none past the end. -/
-def premsAt (T : GTheory Sig) (I : List (GLawfulProtocolRule Sig × Sig.TermValuation))
+@[expose] def premsAt (T : GTheory Sig) (I : List (GLawfulProtocolRule Sig × Sig.TermValuation))
     (j : Nat) : List (GFact Sig) :=
   match I[j]? with
   | some p => premisesOf T p.1 p.2
   | none => []
 
 /-- The conclusions of the `j`-th of the rule instances `I`, normalized by `T`. -/
-def concsAt (T : GTheory Sig) (I : List (GLawfulProtocolRule Sig × Sig.TermValuation))
+@[expose] def concsAt (T : GTheory Sig) (I : List (GLawfulProtocolRule Sig × Sig.TermValuation))
     (j : Nat) : List (GFact Sig) :=
   match I[j]? with
   | some p => conclusionsOf T p.1 p.2

@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Matching.CertCheck
-public import Tamalean.Engine.Normalized.Linearity
+import Tamalean.Engine.Normalized.Linearity
+public import Tamalean.Engine.Proof.Matching.Unify
 
 /-!
 # Action→premise consumption bridge

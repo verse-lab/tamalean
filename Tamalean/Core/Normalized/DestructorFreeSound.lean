@@ -1,9 +1,10 @@
 module
 
 public import Tamalean.Engine.Normalized.DestructorFree
-public import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Normalized.Origination
 public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Theory.ACComposable
+import Tamalean.Core.Theory.ACComposable
+public import Tamalean.Core.Normalized.Semantics
 
 /-!
 # Destructor-freeness: the proofs
@@ -14,7 +15,7 @@ regression example of a carrier that lacks them is `CollapseCounterexample.lean`
 are about is in `DestructorFree.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -45,7 +46,7 @@ variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 /-- **The L2 predicate.**  A ground term is *destructor-free* when no destructor symbol
 occurs anywhere in it. -/
-def GTerm.DestructorFree (t : GTerm TSig) : Prop := t.constructorOnly = true
+@[expose] def GTerm.DestructorFree (t : GTerm TSig) : Prop := t.constructorOnly = true
 
 instance (t : GTerm TSig) : Decidable t.DestructorFree :=
   inferInstanceAs (Decidable (t.constructorOnly = true))
@@ -148,11 +149,11 @@ theorem GTermPattern.eval_subterm_of_mem_meta (tv : TermValuation TSig) :
 -- §3  Destructor-freeness of facts, actions, states        (from L2.lean)
 -- ============================================================================
 
-def GFact.DestructorFree (f : GFact Sig) : Prop := ∀ t ∈ f.terms, t.DestructorFree
+@[expose] def GFact.DestructorFree (f : GFact Sig) : Prop := ∀ t ∈ f.terms, t.DestructorFree
 
-def GAction.DestructorFree (a : GAction Sig) : Prop := ∀ t ∈ a.terms, t.DestructorFree
+@[expose] def GAction.DestructorFree (a : GAction Sig) : Prop := ∀ t ∈ a.terms, t.DestructorFree
 
-def GState.DestructorFree (s : GState Sig) : Prop := ∀ f ∈ s, f.DestructorFree
+@[expose] def GState.DestructorFree (s : GState Sig) : Prop := ∀ f ∈ s, f.DestructorFree
 
 @[simp] theorem initialState_destructorFree : (initialState : GState Sig).DestructorFree := by
   intro f hf; simp at hf
@@ -162,7 +163,7 @@ def GState.DestructorFree (s : GState Sig) : Prop := ∀ f ∈ s, f.DestructorFr
 -- ============================================================================
 
 /-- Normalization never *creates* a destructor occurrence.  (Unchanged from L2.) -/
-def GTheory.PreservesDestructorFree (T : GTheory Sig) : Prop :=
+@[expose] def GTheory.PreservesDestructorFree (T : GTheory Sig) : Prop :=
   ∀ t : Sig.GTerm, t.DestructorFree → (T.normTerm t).DestructorFree
 
 /-- **The replacement law.**  Normalization may erase a destructor — that is what a
@@ -175,7 +176,7 @@ Two readings of why this is the honest weakening:
   rule can have as a premise, and
 * it only asks for destructor-freeness of `normTerm (ρ m)`, not of `ρ m`: the valuation
   itself may well be a stuck term whose normal form is clean. -/
-def GTheory.ReflectsDestructorFreeAtMetas (T : GTheory Sig) : Prop :=
+@[expose] def GTheory.ReflectsDestructorFreeAtMetas (T : GTheory Sig) : Prop :=
   ∀ p : Sig.GTermPattern, p.constructorOnly = true → ∀ ρ : Sig.TermValuation,
     (T.normTerm (p.eval ρ)).DestructorFree →
       ∀ m ∈ p.metas, (T.normTerm (ρ m)).DestructorFree
@@ -184,7 +185,7 @@ def GTheory.ReflectsDestructorFreeAtMetas (T : GTheory Sig) : Prop :=
 symbol that is not declared a destructor.  A destructor equation has a destructor head, so
 folding one in does not disturb this; an AC or unit builtin at a constructor symbol does,
 which is exactly the case the invariant genuinely fails in (see §9). -/
-def GTheory.NormArgwiseOnConstructors (T : GTheory Sig) : Prop :=
+@[expose] def GTheory.NormArgwiseOnConstructors (T : GTheory Sig) : Prop :=
   ∀ f : Sig.FunSym, Sig.isDestructor f = false → ∀ args : List Sig.GTerm,
     T.normTerm (.func f args) = .func f (args.map T.normTerm)
 
@@ -341,7 +342,7 @@ Rule validity gives the second for protocol rules only (`GProtocolRule.valid`), 
 this check: a registry whose attacker applies a destructor symbol is no grounded registry, and
 its traces need not be destructor-free.  Decidable; `groundedB` is the check the checker's gates
 evaluate. -/
-def GRuleRegistry.Grounded (registry : GRuleRegistry Sig) : Prop :=
+@[expose] def GRuleRegistry.Grounded (registry : GRuleRegistry Sig) : Prop :=
   (∀ lawfulRule ∈ registry.rules, lawfulRule.rule.grounded = true) ∧ registry.ConstructorOnly
 
 instance (registry : GRuleRegistry Sig) : Decidable registry.Grounded :=

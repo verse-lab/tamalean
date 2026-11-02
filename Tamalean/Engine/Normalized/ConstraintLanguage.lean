@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Engine.Normalized.Registry
+import Tamalean.Engine.Normalized.Registry
 public import Tamalean.Engine.Normalized.Node
 public import Tamalean.Engine.Syntax.Formula
 public import Tamalean.Engine.Syntax.Shape
@@ -244,7 +244,7 @@ lemma that applies a destructor, `fst(x)` say, is not in their scope. -/
 
 /-- The rule applies no destructor symbol: in its facts and actions
 (`GProtocolRule.constructorOnly`), and in its side conditions. -/
-def ruleConstructorOnly (lr : GLawfulProtocolRule Sig) : Bool :=
+@[no_expose] def ruleConstructorOnly (lr : GLawfulProtocolRule Sig) : Bool :=
   lr.rule.constructorOnly && lr.rule.sideConditions.all GTermCondition.constructorOnly
 
 /-- The node applies no destructor symbol: its rule (`ruleConstructorOnly`), and the pattern of

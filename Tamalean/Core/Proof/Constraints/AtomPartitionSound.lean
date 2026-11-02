@@ -1,7 +1,9 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.AtomPartition
-public import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+public import Mathlib.Data.Finset.Basic
 
 /-!
 # Splitting an equation over nonces: the proofs
@@ -10,7 +12,7 @@ That the enumeration of the ways to identify nonces is sound and complete.  The 
 is in `AtomPartition.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

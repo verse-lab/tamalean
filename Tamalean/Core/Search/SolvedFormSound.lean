@@ -2,9 +2,11 @@ module
 
 public import Tamalean.Engine.Search.SolvedForm
 public import Tamalean.Core.Normalized.WitnessSound
-public import Tamalean.Core.Normalized.ConstraintEvalSound
+import Tamalean.Core.Normalized.ConstraintEvalSound
 public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
 public import Tamalean.Core.Search.Invariant.Unifiers
+public import Tamalean.Engine.Search.SolvedCheck
+import Tamalean.Core.Search.Invariant.Shape
 
 /-!
 # The redundancy criteria on a witness: soundness
@@ -58,7 +60,7 @@ every valuation of what the definitions leave open (`SolvedForm.edgesJoin_of_edg
 solved leaf's edges reads (`BuiltFromSolved.edge_facts`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Witness
 

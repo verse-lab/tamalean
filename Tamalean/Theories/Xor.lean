@@ -16,4 +16,4 @@ public import Tamalean.Theories.Xor.DeductionClosure
 public import Tamalean.Theories.Xor.DeductionPatterns
 public import Tamalean.Theories.Xor.NormalDeduction
 
-@[expose] public section
+public section

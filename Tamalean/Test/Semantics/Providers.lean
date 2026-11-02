@@ -27,7 +27,7 @@ earlier conclusion with its fact, no linear conclusion twice.  Here, by `decide 
 * a premise has one provider (`Providers.provider_unique`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Semantics.Providers
 

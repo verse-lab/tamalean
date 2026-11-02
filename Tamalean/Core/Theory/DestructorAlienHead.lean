@@ -1,13 +1,13 @@
 module
 
 public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Theory.ACComposable
+import Tamalean.Core.Theory.ACComposable
 
 /-!
 # L4: the alien-head law for the combined (builtin + destructors) carrier
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

@@ -4,6 +4,7 @@ public import Tamalean.Engine.Normalized.Registry
 public import Tamalean.Engine.Normalized.ModuloTheory
 public meta import Tamalean.Engine.Normalized.Registry
 public meta import Tamalean.Engine.Normalized.ModuloTheory
+public meta import Tamalean.Engine.Syntax.Formula
 
 /-!
 # Tamarin-style property DSL

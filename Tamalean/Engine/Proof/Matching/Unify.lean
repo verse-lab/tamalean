@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Proof.Matching.Match
-public import Tamalean.Engine.Proof.Matching.MatchSound
+import Tamalean.Engine.Proof.Matching.MatchSound
 public import Tamalean.Engine.Syntax.Pattern
 
 /-!

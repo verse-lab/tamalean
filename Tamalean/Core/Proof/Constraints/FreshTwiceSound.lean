@@ -1,9 +1,11 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.FreshTwice
-public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-public import Tamalean.Core.Normalized.NodeSound
-public import Tamalean.Core.Normalized.FreshnessSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Core.Normalized.FreshnessSound
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
+public import Tamalean.Core.Normalized.LinearitySound
 
 /-!
 # A step that takes one fresh name twice: the proofs
@@ -15,7 +17,7 @@ often as they take it (`node_freshTaken_count_le`), and a step consumes a fresh 
 once (`fresh_consumed_once`).  The code it is about is in `FreshTwice.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

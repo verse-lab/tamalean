@@ -240,7 +240,7 @@ The side condition of the bridge to the full attacker, which also applies destru
 The lemma needs no valid trace, and these traces are not: they are lists of MinimalPSK's steps.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Semantics.RenamingInvariance
 

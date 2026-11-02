@@ -20,7 +20,7 @@ merges, and deconstruction before construction.  On MinimalPSK, whose criteria i
 non-redundant traces (`Tamalean/Test/Search/AttackExtraction.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Redundancy.NonRedundantWitness
 

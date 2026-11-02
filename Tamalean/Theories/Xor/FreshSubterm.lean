@@ -1,7 +1,9 @@
 module
 
 public import Tamalean.Theories.Xor.Composable
-public import Tamalean.Core.Theory.FreshSubtermSound
+import Tamalean.Core.Theory.FreshSubtermSound
+public import Tamalean.Theories.Xor.Theory
+public import Tamalean.Engine.Theory.FreshSubterm
 
 /-!
 # The subterm freshness law for xor
@@ -16,7 +18,7 @@ arguments' flattened atoms â€” `xorTheory_alien_subterm` in `Composable.lean` â€
 `RTheory.Composable.normFreshSubterm` reads the law off it.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.Xor
 

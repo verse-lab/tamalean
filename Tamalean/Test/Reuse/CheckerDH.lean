@@ -10,6 +10,8 @@ meta import Tamalean.Core.Proof.Checker.LemmaReuseSound
 meta import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 meta import Tamalean.Engine.Search.RefutationSearch
 meta import Tamalean.Core
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Reuse modulo the DH theory
@@ -32,7 +34,7 @@ contexts' terms write `^` explicitly, which a Tamarin formula may not (`^` is re
 meets after solving (`LemmasDH.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Reuse.CheckerDH
 

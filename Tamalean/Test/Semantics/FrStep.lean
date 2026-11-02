@@ -15,7 +15,7 @@ from the initial state, yielding a valid one-step trace whose only label is the 
 `Tamalean/Examples/Minimal/ExampleTraces.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Semantics.FrStep
 

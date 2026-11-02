@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.Theory.ACComposable
+import Tamalean.Core.Theory.ACComposable
 public import Tamalean.Core.Theory.RootHeads
 
 /-!

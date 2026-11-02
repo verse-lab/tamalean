@@ -10,6 +10,8 @@ meta import Tamalean.Core
 meta import Tamalean.Engine.Search.RefutationSearch
 meta import Tamalean.Examples.Minimal.Pattern
 meta import Tamalean.Examples.DH.Model
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Unifying a new node with its goal
@@ -45,7 +47,7 @@ which are evaluated:
 * the axioms of the soundness theorems.
 -/
 
-@[expose] public section
+public section
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK

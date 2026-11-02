@@ -49,7 +49,7 @@ search, and the kernel checks that trace (under 0.1 s).  This file is the regres
 derived sources: a lemma that needed a hand-written source, plan or trace would fail here.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Examples.Minimal.CertifiedProofs
 

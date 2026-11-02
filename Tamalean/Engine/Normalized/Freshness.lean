@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Engine.Syntax.Attacker
-public import Tamalean.Engine.Normalized.Linearity
+import Tamalean.Engine.Syntax.Attacker
+import Tamalean.Engine.Normalized.Linearity
 public import Tamalean.Engine.Normalized.Registry
 
 /-!

@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Theories.Xor.Leaves
 public import Tamalean.Core.Proof.Checker.RedundancyDeduction
+import Tamalean.Theories.Xor.Bag
 
 /-!
 # Normal deduction under xor: the tests, and the normal forms they read

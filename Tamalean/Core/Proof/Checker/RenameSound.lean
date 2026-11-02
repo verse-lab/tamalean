@@ -1,7 +1,11 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.Rename
-public import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
+import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
+public import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
+import Tamalean.Core.Normalized.FormulaInstSound
+import Tamalean.Core.Proof.Constraints.IrreducibleSound
 
 /-!
 # Renaming a leaf at a use: the proofs
@@ -25,7 +29,7 @@ holds at the use, some leaf, renamed, holds together with the using context.  Th
 about is in `Rename.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

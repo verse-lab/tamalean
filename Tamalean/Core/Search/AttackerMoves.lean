@@ -1,8 +1,10 @@
 module
 
-public import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.ReachedSound
 public import Tamalean.Core.Search.FormulaMoves
-public import Tamalean.Core.Search.GoalReader
+import Tamalean.Core.Search.GoalReader
+import Tamalean.Core.Proof.Checker.KdChainsSound
+import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 
 /-!
 # Moves at a leaf whose goals are open: chains, chases of facts
@@ -57,7 +59,7 @@ places every such fact in one of those ways (`KUPlaced`, `kuPlaced_of_leafFailur
 `kdPlaced_of_leafFailure`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 
@@ -1221,7 +1223,7 @@ def chainOut? (ctx : Ctx Sig) (s : TimeMetaId) : Option (GFactPattern Sig) :=
 checker asks of the chain's next step (`checkChainStepAtReduction`).  Every chain of an open leaf
 the search reaches has them (`chainAtKD_of_leafCloses`, in `Completeness.lean`, from the
 invariant's `ChainsAtKD`). -/
-def ChainAtKD (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) : Prop :=
+@[expose] def ChainAtKD (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) : Prop :=
   ∃ a u, ((nodesAt ctx s).head?).bind (·.conclusion? k) = some (.KD a) ∧
     ((nodesAt ctx t).head?).bind (·.premise? l) = some (.KD u)
 
@@ -1932,7 +1934,7 @@ theorem mem_chaseMoves_of_origin {registry : GRuleRegistry Sig} {D : CriteriaDat
 before its step, or as the message of an `In` premise of one; or it logs the `KU t`, or the `K t`,
 at `#s`, where the expansion records no rule.  Every `KU` the check reports unexplained is placed
 so (`kuPlaced_of_leafFailure`, in `Completeness.lean`). -/
-def KUPlaced (l : OpenLeaf Sig) (t : Sig.GTermPattern) (s : TimeMetaId) : Prop :=
+@[expose] def KUPlaced (l : OpenLeaf Sig) (t : Sig.GTermPattern) (s : TimeMetaId) : Prop :=
   l.ctx.hasPremise (.KU t) s = true ∨
     l.ctx.hasPremise (.In t) s = true ∨
     (Constraint.observed (.KU t) s ∈ readCtx l.ctx ∧ hasRuleAt l.ctx s = false) ∨

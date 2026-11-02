@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.RedundancyChecker
+public import Tamalean.Engine.Proof.Constraints.FreshTwice
 
 /-!
 # The plan checker: plans with an explicit leaf for every case

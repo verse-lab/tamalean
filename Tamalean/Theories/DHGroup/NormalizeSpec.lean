@@ -1,8 +1,11 @@
 module
 
 public import Tamalean.Theories.DHGroup.Signed
-public import Tamalean.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Theories.DHMonoid.NormalizeSpec
 public import Tamalean.Core.Theory.VariantsSound
+public import Tamalean.Engine.Theory.RTheory
+import Tamalean.Core.Theory.NormalizationSpecSound
+import Tamalean.Core.Theory.TermOrderSound
 
 @[expose] public section
 
@@ -169,7 +172,7 @@ theorem canon_neutral : Canon S (.func S.neutral []) := by
   rw [canon_func]; exact ⟨by simp, rfl⟩
 
 /-- A signed bag of canonical group atoms. -/
-def CanonBag (X : SBag TSig) : Prop :=
+@[no_expose] def CanonBag (X : SBag TSig) : Prop :=
   ∀ v, InBag v X → Canon S v ∧ IsGAtom S.mult S.inv S.one v
 
 variable {S}

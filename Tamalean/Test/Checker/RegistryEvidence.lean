@@ -14,6 +14,8 @@ meta import Tamalean.Examples.Xor.Model
 meta import Tamalean.Test.Frontend.Builtins
 meta import Tamalean.Test.Frontend.GroundEquations
 meta import Tamalean.Test.Spthy.DeepDestructors
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The registry's evidence
@@ -40,7 +42,7 @@ themselves, evaluated where they are read (`RegistryEvidence.ofChecks`).  What i
   (`exploitAt`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.RegistryEvidence
 

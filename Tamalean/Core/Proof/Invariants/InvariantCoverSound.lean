@@ -1,8 +1,13 @@
 module
 
 public import Tamalean.Engine.Proof.Invariants.InvariantCover
-public import Tamalean.Core.Proof.Invariants.ExposureCoverSound
-public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+import Tamalean.Core.Proof.Invariants.ExposureCoverSound
+import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
+import Tamalean.Core.Normalized.FreshnessSound
+import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Core.Normalized.Origination
+public import Mathlib.Data.List.GetD
 
 /-!
 # A forward invariant checked once per model: the proofs

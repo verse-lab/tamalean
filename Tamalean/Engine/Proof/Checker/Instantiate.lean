@@ -2,10 +2,11 @@ module
 
 public import Tamalean.Engine.Normalized.FormulaInst
 public import Tamalean.Engine.Proof.Constraints.Constraint
-public import Tamalean.Engine.Proof.Matching.MatchSound
+import Tamalean.Engine.Proof.Matching.MatchSound
 public import Tamalean.Engine.Proof.Constraints.OpenEquality
 public import Tamalean.Engine.Proof.Constraints.TimeGuard
 public import Tamalean.Engine.Proof.Constraints.ClashCloser
+public import Tamalean.Engine.Proof.Constraints.AtomDistinct
 
 /-!
 # One reuse step: instantiating a universal of the context

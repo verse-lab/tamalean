@@ -9,7 +9,7 @@ public import Tamalean.Engine.ModuloE.Equations
 code they are about is in `Equations.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Normalization
 

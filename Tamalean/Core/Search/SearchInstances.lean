@@ -1,8 +1,12 @@
 module
 
-public import Tamalean.Core.Search.UnifiedFacts
-public import Tamalean.Core.Search.OpeningMoves
-public import Tamalean.Core.Search.ProgressMoves
+import Tamalean.Core.Search.UnifiedFacts
+import Tamalean.Core.Search.OpeningMoves
+import Tamalean.Core.Search.ProgressMoves
+public import Tamalean.Engine.Search.Driver
+public import Tamalean.Core.Normalized.FormulaInstSound
+import Tamalean.Core.Search.GraphProgress
+public import Mathlib.Data.List.GetD
 
 /-!
 # The slots the search's instances bind

@@ -6,6 +6,8 @@ public import Tamalean.Test.Spthy.DHExponent
 meta import Tamalean.Theories.DHGroup.FreshNames
 meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Test.Spthy.DHExponent
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Fresh names under Diffie–Hellman, end to end
@@ -112,7 +114,7 @@ example : criteria.patterns.map (·.name) =
       "illegalCoerce", "kdSecondArgument", "kdFresh"] := by decide +kernel
 
 def nf (t : Term) : Term := registry.theory.normTerm t
-def c : Term := .const "c"
+private def c : Term := .const "c"
 def g : Term := .const "g"
 private def n : Term := .fresh 0
 def x : Term := .fresh 1

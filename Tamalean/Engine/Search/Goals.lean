@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Search.SolvedForm
-public import Tamalean.Engine.Proof.Checker.RedundancyFresh
+import Tamalean.Engine.Proof.Checker.RedundancyFresh
 
 /-!
 # The open goals of a leaf

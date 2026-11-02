@@ -1,8 +1,9 @@
 module
 
-public import Tamalean.Engine.Theory.DestructorLayer
-public import Tamalean.Engine.Theory.Spine
-public import Tamalean.Engine.Theory.NormalizationSpec
+import Tamalean.Engine.Theory.DestructorLayer
+import Tamalean.Engine.Theory.Spine
+import Tamalean.Engine.Theory.NormalizationSpec
+public import Tamalean.Engine.Syntax.Term
 
 /-!
 # The subterm freshness law

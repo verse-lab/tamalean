@@ -1,9 +1,12 @@
 module
 
 public import Tamalean.Theories.DHMonoid.Normalize
-public import Tamalean.Core.Theory.RTheorySound
+import Tamalean.Core.Theory.RTheorySound
+public import Tamalean.Engine.Theory.RTheory
+public import Tamalean.Theories.ACU
+import Tamalean.Core.Theory.BagCountSound
 
-@[expose] public section
+public section
 
 open Tamalean.Core
 
@@ -295,7 +298,7 @@ end ExpLayer
 mutual
 
 /-- `t` is built entirely out of `top`-fixed applications. -/
-def Canon (S : Symbols TSig) : GTerm TSig → Prop
+@[expose] def Canon (S : Symbols TSig) : GTerm TSig → Prop
   | .fresh _ => True
   | .const _ => True
   | .func f args => CanonList S args ∧ top S f args = .func f args
@@ -778,7 +781,7 @@ theorem dhmNorm_ac (t : GTerm TSig) :
   top_acNormal S t
 
 /-- Argument-wise heads: everything but the four DH symbols. -/
-def opaqueGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
+@[expose] def opaqueGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
   !decide (f = S.exp) && !decide (f = S.mult) && !decide (f = S.one) &&
     !decide (f = S.neutral)
 
@@ -810,7 +813,7 @@ theorem gatedShape : GTermPattern.GatedShape (norm (top S)) (opaqueGate S) (shap
     exact hf.1.1
 
 /-- **The DH monoid as a rewrite theory modulo AC.** -/
-def rtheory (S : Symbols TSig) : RTheory TSig where
+@[expose] def rtheory (S : Symbols TSig) : RTheory TSig where
   ac := AC.acSpec₁ S.mult
   rules := rules S
   top := top S

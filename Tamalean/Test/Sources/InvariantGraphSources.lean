@@ -6,6 +6,8 @@ public import Tamalean.Examples.DH.PossibilityLaw
 meta import Tamalean.Core
 meta import Tamalean.Examples.Xor.ExposureLaw
 meta import Tamalean.Examples.DH.PossibilityLaw
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The sources an invariant proves, as graph sources
@@ -31,7 +33,7 @@ meta import Tamalean.Examples.DH.PossibilityLaw
 * The certificates' axioms.
 -/
 
-@[expose] public section
+public section
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 

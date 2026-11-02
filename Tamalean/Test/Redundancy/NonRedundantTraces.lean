@@ -293,7 +293,7 @@ What is checked here:
 * which checker and which bridge each proof goes through.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Redundancy.NonRedundantTraces
 
@@ -422,7 +422,7 @@ are not `True`, and the second is stated on top of the first, so its elimination
 first (`preserves`): the composition obligation. -/
 
 /-- Every step of a run fires one of the registry's rules. -/
-theorem steps_registered {s₀ s : GState S} {dt : GDetailedTrace S}
+private theorem steps_registered {s₀ s : GState S} {dt : GDetailedTrace S}
     (h : GSteps registry s₀ dt s) : ∀ st ∈ dt, st.lawfulRule ∈ registry.rules := by
   induction h with
   | refl => intro st hst; simp at hst

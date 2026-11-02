@@ -40,7 +40,7 @@ normalizer that fixes the atoms, `~n ⊑ nrm t → ~n ⊑ t` for *every* term `t
 The definitions it is about are in `FreshSubterm.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

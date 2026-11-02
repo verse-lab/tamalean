@@ -1,7 +1,15 @@
 module
 
-public import Tamalean.Core.Search.LaidFresh
+import Tamalean.Core.Search.LaidFresh
 public import Tamalean.Core.Search.Invariant.NodesOfRegistry
+public import Tamalean.Core.Search.FormulasHold
+public import Tamalean.Core.Search.Invariant.SidesRecorded
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Search.GoalReader
+import Tamalean.Core.Search.GuardsMatch
+import Tamalean.Core.Search.Invariant.Shape
+import Tamalean.Core.Search.LaidReplay
+import Tamalean.Core.Search.SteplessSupplied
 
 /-!
 # The steps of the trace read off a leaf are of rules of the registry
@@ -22,7 +30,7 @@ and the model's intruder (`SolvedPre.rules_of`):
   class's `KU` by the steps that conclude it, and none does (`SolvedPre.not_concluded`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

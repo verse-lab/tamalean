@@ -1,6 +1,9 @@
 module
 
 public import Tamalean.Core.Proof.Uniqueness.Lineage
+import Tamalean.Core.Normalized.FreshnessSound
+import Tamalean.Engine.Normalized.Freshness
+import Tamalean.Core
 
 /-!
 # Lineage: validation at depth 2
@@ -9,7 +12,7 @@ The induction of `Tamalean/Core/Proof/Uniqueness/Lineage.lean` composes end to e
 `Fr` base.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Semantics.Lineage
 

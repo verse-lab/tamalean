@@ -6,6 +6,8 @@ public import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Core
 meta import Tamalean.Theories.Multiset
 meta import Tamalean.Engine.Tactics.RefutationInteractive
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The union deconstruction gap, closed: Tamarin's attack on `secret_s`, kernel-checked
@@ -195,7 +197,7 @@ namespace Splits
 abbrev Term := protocolSig.GTerm
 abbrev N : Term → Term := registry.theory.normTerm
 
-def a : Term := .fresh 1
+private def a : Term := .fresh 1
 private def b : Term := .fresh 2
 private def c : Term := .fresh 3
 private def un (x y : Term) : Term := .func .mun [x, y]

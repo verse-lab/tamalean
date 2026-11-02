@@ -1,6 +1,13 @@
 module
 
-public import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.ReachedSound
+public import Tamalean.Engine.Search.Reachable
+import Tamalean.Core.Normalized.DeconChain
+import Tamalean.Core.Proof.Checker.DefVariantsSound
+import Tamalean.Core.Proof.Checker.KdChainsSound
+import Tamalean.Core.Proof.Constraints.IrreducibleSound
+public import Mathlib.Data.Finset.Basic
+public import Mathlib.Data.List.GetD
 
 /-!
 # The invariants of the contexts the checker reaches, piece by piece

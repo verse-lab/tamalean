@@ -3,6 +3,7 @@ module
 public import Tamalean.Engine.Normalized.GroundConservative
 public import Tamalean.Core.Theory.GroundLayerSound
 public import Tamalean.Core.Normalized.ModuloTheorySound
+import Tamalean.Core.Normalized.QuotientTransfer
 
 /-!
 # Conservativity of the ground layer: the proofs
@@ -12,7 +13,7 @@ registry by one of the registry with the ground layer.  The code they are about 
 `GroundConservative.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

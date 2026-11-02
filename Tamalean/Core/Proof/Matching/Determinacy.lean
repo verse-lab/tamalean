@@ -21,7 +21,7 @@ extracted.  Premises whose metas are covered by the action are thereby
 determined, which is exactly what backward search chases.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

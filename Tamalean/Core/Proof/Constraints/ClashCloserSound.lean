@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.ClashCloser
-public import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Proof.Constraints.ConstraintSound
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
 
 /-!
 # Contradictory equations: the proofs
@@ -10,7 +11,7 @@ The soundness of the closer for a contradictory equation modulo the theory, with
 code they are about is in `ClashCloser.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

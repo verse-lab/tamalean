@@ -1,10 +1,23 @@
 module
 
-public import Tamalean.Core.Search.LaidKD
-public import Tamalean.Core.Search.LaidRules
-public import Tamalean.Core.Search.GuardsObserved
+import Tamalean.Core.Search.LaidKD
+import Tamalean.Core.Search.LaidRules
+import Tamalean.Core.Search.GuardsObserved
 public import Tamalean.Core.Search.Invariant.Followed
-public import Tamalean.Core.Search.VariableWalk
+import Tamalean.Core.Search.VariableWalk
+public import Tamalean.Core.Search.FormulasHold
+public import Tamalean.Core.NonRedundant.DeconstructionFirst
+public import Tamalean.Engine.Proof.Checker.RedundancyPairing
+public import Tamalean.Engine.Proof.Checker.RedundancyFresh
+import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Proof.Checker.RedundancyPairingSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+import Tamalean.Core.Search.AttackerMoves
+import Tamalean.Core.Search.EagerMoves
+import Tamalean.Core.Search.OrderMoves
+import Tamalean.Core.Search.SolvedFormSound
+import Tamalean.Core.Search.SteplessSupplied
 
 /-!
 # The trace read off a leaf meets the built-in criteria
@@ -49,7 +62,7 @@ Then, criterion by criterion:
   (`SolvedLaid.kdAfterKu`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Witness
 

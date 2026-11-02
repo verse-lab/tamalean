@@ -1,8 +1,13 @@
 module
 
-public import Tamalean.Core.Search.SolvedFormSound
-public import Tamalean.Core.Normalized.NodeSound
-public import Tamalean.Core.Search.GoalReader
+import Tamalean.Core.Search.SolvedFormSound
+import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Core.Search.GoalReader
+public import Tamalean.Engine.Search.SolvedCheck
+public import Tamalean.Core.Search.Invariant.Unifiers
+import Tamalean.Core.Normalized.ConstraintEvalSound
+import Tamalean.Core.Proof.Matching.UnifySound
+import Tamalean.Core.Search.Invariant.Shape
 
 /-!
 # The realization of a solved leaf: what the layout and the solved check give
@@ -35,7 +40,7 @@ under the construction's valuation (`Constraint.holdsB`).
   on a trace that replays every class has the step it asks for (`rules_of_replayFromD`).
 -/
 
-@[expose] public section
+public section
 namespace Tamalean.Core.Refutation.SolvedForm
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

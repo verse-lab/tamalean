@@ -2,9 +2,10 @@ module
 
 public import Tamalean.Engine.Proof.Matching.CertCheck
 public import Tamalean.Engine.Normalized.DestructorFree
-public import Tamalean.Engine.Theory.DestructorConservative
-public import Tamalean.Engine.Normalized.Freshness
-public import Tamalean.Engine.Proof.Sources.ConsumeBridge
+import Tamalean.Engine.Theory.DestructorConservative
+import Tamalean.Engine.Normalized.Freshness
+import Tamalean.Engine.Proof.Sources.ConsumeBridge
+public import Tamalean.Engine.Proof.Matching.Match
 
 /-!
 # The lineage cover: the registry checks

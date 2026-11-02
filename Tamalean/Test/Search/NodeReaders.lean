@@ -30,7 +30,7 @@ consumes `St(x)` and logs `Used(x)`):
 What the checker accepts on such a context is tested in `Tamalean/Test/Checker/NodeReaders.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Search.NodeReaders
 

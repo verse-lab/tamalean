@@ -1,7 +1,8 @@
 module
 
-public import Tamalean.Core.Search.SteplessSupplied
-public import Tamalean.Core.Search.AttackerMoves
+import Tamalean.Core.Search.SteplessSupplied
+import Tamalean.Core.Search.AttackerMoves
+public import Tamalean.Core.Search.LaidReplay
 
 /-!
 # The `KD` premises of a laid leaf's nodes are supplied
@@ -15,7 +16,7 @@ of a node has an entry among the leaf's edges, and the replay's hypothesis on th
 (`SolvedLaid.kdSupplied`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

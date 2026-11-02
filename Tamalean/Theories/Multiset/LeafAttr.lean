@@ -9,7 +9,7 @@ The `grind` attribute of the lemmas in `Leaves.lean`.  A model hands it to the l
 its `Leaf.LeafTheory` instance (`Multiset.leafTheory`), together with `tamalean_ac` for the union.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.Multiset
 

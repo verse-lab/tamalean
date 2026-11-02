@@ -14,7 +14,7 @@ pairing's criterion, the forbidden pattern `kdFresh`, and the package (`freshNam
 they are about is in `RedundancyFresh.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -52,11 +52,11 @@ theorem GTermPattern.freshFree_eval {tv : TermValuation TSig} :
 
 /-- **Every `KD` the step concludes has a fresh name**: Tamarin's forbidden-`KD` condition for
 one step. -/
-def KDHasFreshName (st : GStep Sig) : Prop :=
+@[expose] def KDHasFreshName (st : GStep Sig) : Prop :=
   ∀ t, GFact.KD t ∈ st.conclusion → t.freshFree = false
 
 /-- **The fresh-names criterion**: no step concludes `KD` of a term without a fresh name. -/
-def freshNamesCriterion : GDetailedTrace Sig → Prop :=
+@[expose] def freshNamesCriterion : GDetailedTrace Sig → Prop :=
   StepLocal KDHasFreshName
 
 /-- The criterion reads only the steps' conclusions, so a pass that keeps conclusions keeps
@@ -75,12 +75,12 @@ theorem freshNamesCriterion_conclusionOnly : ConclusionOnly (freshNamesCriterion
 namespace FreshNames
 
 /-- The term of a `KD` fact pattern. -/
-def kdArg? : GFactPattern Sig → Option Sig.GTermPattern
+@[expose] def kdArg? : GFactPattern Sig → Option Sig.GTermPattern
   | .KD p => some p
   | _ => none
 
 /-- The rule neither reads nor concludes `KD`. -/
-def noKD (r : GProtocolRule Sig) : Bool :=
+@[expose] def noKD (r : GProtocolRule Sig) : Bool :=
   (r.premises.filterMap kdArg?).isEmpty && r.conclusions.all fun C => (kdArg? C).isNone
 
 /-- **The closure, for one rule**: it logs nothing, concludes at most one fact, and that fact is
@@ -88,7 +88,7 @@ def noKD (r : GProtocolRule Sig) : Bool :=
 symbols of the gate `argwise` only (`GTermPattern.argwiseMetas`).  An instance with a `KD`
 premise without fresh names then concludes a `KD` without fresh names: the premise's normal form
 keeps the value of each such metavariable as a subterm. -/
-def kdClosed (argwise : Sig.FunSym → Bool) (r : GProtocolRule Sig) : Bool :=
+@[expose] def kdClosed (argwise : Sig.FunSym → Bool) (r : GProtocolRule Sig) : Bool :=
   r.actions.isEmpty && decide (r.conclusions.length ≤ 1) &&
     r.conclusions.all fun C => match kdArg? C with
       | some c => c.freshFree && (r.premises.filterMap kdArg?).all fun p =>
@@ -97,7 +97,7 @@ def kdClosed (argwise : Sig.FunSym → Bool) (r : GProtocolRule Sig) : Bool :=
 
 /-- **What fresh names need of one rule**, at the carrier's gate `argwise`: it is `coerce` (which
 the elimination replaces), or it does not touch `KD`, or it is closed (`kdClosed`). -/
-def ruleOkB (argwise : Sig.FunSym → Bool) (r : GLawfulProtocolRule Sig) : Bool :=
+@[expose] def ruleOkB (argwise : Sig.FunSym → Bool) (r : GLawfulProtocolRule Sig) : Bool :=
   decide (r = AttackerRules.coerce Sig) || noKD r.rule || kdClosed argwise r.rule
 
 /-- **What building `KU t` from public names needs of a registry's rules**, decided once per
@@ -106,7 +106,7 @@ premise keeps (`GRuleRegistry.argwiseGroundedB`, at the carrier's gate `GTheory.
 through the carrier's union `union` if it has one), `pub`, and the construction rule of every
 constructor.  With the carrier's construction laws, every term of a reachable state is then one
 the construction rules build (`Construction.reachable`). -/
-def constructOkB (registry : GRuleRegistry Sig) (union : Option Sig.FunSym := none) : Bool :=
+@[expose] def constructOkB (registry : GRuleRegistry Sig) (union : Option Sig.FunSym := none) : Bool :=
   decide registry.Grounded && registry.argwiseGroundedB union &&
     decide (AttackerRules.pub Sig ∈ registry.rules) &&
     Sig.funSymbols.all (fun f => match h : Sig.isDestructor f with
@@ -116,7 +116,7 @@ def constructOkB (registry : GRuleRegistry Sig) (union : Option Sig.FunSym := no
 /-- **What fresh names need of a registry's rules**, decided once per model: what building `KU t`
 from public names needs (`constructOkB`), and every rule `ruleOkB`, at the carrier's gate and
 through its union `union` if it has one. -/
-def okB (registry : GRuleRegistry Sig) (union : Option Sig.FunSym := none) : Bool :=
+@[expose] def okB (registry : GRuleRegistry Sig) (union : Option Sig.FunSym := none) : Bool :=
   constructOkB registry union && registry.rules.all (ruleOkB (registry.theory.keptAt union))
 
 /-- **A registry's evidence that the attacker can build every term of a reachable state without a
@@ -242,7 +242,7 @@ theorem kdArg?_eq_some {P : GFactPattern Sig} {p : Sig.GTermPattern} :
   cases P <;> simp [kdArg?]
 
 /-- The `KD` facts of terms without fresh names. -/
-def kdFreshFree : GFact Sig → Bool
+@[expose] def kdFreshFree : GFact Sig → Bool
   | .KD t => t.freshFree
   | _ => false
 
@@ -299,11 +299,11 @@ section Construct
 variable (registry : GRuleRegistry Sig)
 
 /-- `pub c`, as a step. -/
-def pubStep (c : String) : GStep Sig :=
+@[expose] def pubStep (c : String) : GStep Sig :=
   ⟨AttackerRules.pub Sig, fun _ => .const c, registry.theory⟩
 
 /-- `ku_f(args)` for a constructor `f`, as a step. -/
-def kuStep (f : Sig.FunSym) (hf : Sig.isDestructor f = false) (args : List Sig.GTerm) :
+@[expose] def kuStep (f : Sig.FunSym) (hf : Sig.isDestructor f = false) (args : List Sig.GTerm) :
     GStep Sig :=
   ⟨AttackerRules.kuApply Sig f hf, argVal args, registry.theory⟩
 
@@ -313,7 +313,7 @@ application of a constructor the construction of its arguments, then `ku_f`.  Th
 logs `KU t`.  (A fresh name, or a destructor application, gets no construction: the
 elimination never asks for one, since the terms it constructs have no fresh name and are
 destructor-free.) -/
-def constructKU : Sig.GTerm → GDetailedTrace Sig
+@[expose] def constructKU : Sig.GTerm → GDetailedTrace Sig
   | .func f args =>
       match h : Sig.isDestructor f with
       | false => constructArgs args ++ [kuStep registry f h args]
@@ -321,7 +321,7 @@ def constructKU : Sig.GTerm → GDetailedTrace Sig
   | .const c => [pubStep registry c]
   | .fresh _ => []
 /-- The constructions of the terms `as`, one after the other. -/
-def constructArgs : List Sig.GTerm → GDetailedTrace Sig
+@[expose] def constructArgs : List Sig.GTerm → GDetailedTrace Sig
   | [] => []
   | a :: as => constructKU a ++ constructArgs as
 end
@@ -609,25 +609,25 @@ section Eliminate
 variable (registry : GRuleRegistry Sig)
 
 /-- The step is a `coerce` of a term without fresh names. -/
-def coercesFreshFree (st : GStep Sig) : Bool :=
+@[expose] def coercesFreshFree (st : GStep Sig) : Bool :=
   decide (st.lawfulRule = AttackerRules.coerce Sig) && (coerceTerm st).freshFree
 
 /-- The step reads or concludes `KD` of a term without fresh names. -/
-def touchesFreshFreeKD (st : GStep Sig) : Bool :=
+@[expose] def touchesFreshFreeKD (st : GStep Sig) : Bool :=
   st.lawfulRule.rule.premises.any (fun P => kdFreshFree (P.evalT st.theory st.valuation)) ||
     st.lawfulRule.rule.conclusions.any fun C => kdFreshFree (C.evalT st.theory st.valuation)
 
 /-- What the elimination puts in the place of a step: the construction of a coerced term without
 fresh names, nothing for any other step that reads or concludes `KD` of a term without fresh
 names, and any other step itself. -/
-def freshBlock (st : GStep Sig) : GDetailedTrace Sig :=
+@[expose] def freshBlock (st : GStep Sig) : GDetailedTrace Sig :=
   if coercesFreshFree st then constructKU registry (coerceTerm st)
   else if touchesFreshFreeKD st then [] else [st]
 
 /-- **The fresh-names elimination**: every `coerce` of a term without fresh names becomes its
 construction from public names (`constructKU`), and every other step that reads or concludes
 `KD` of a term without fresh names is removed. -/
-def freshEliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+@[expose] def freshEliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
   dt.rewrite fun _ st => freshBlock registry st
 
 variable {registry}
@@ -1012,7 +1012,7 @@ without fresh names, or a `t` that after the context's definitions has no fresh 
 public-sorted variables only.  A step concludes the fact, which the criterion forbids: a
 public-sorted variable is valued as a public constant, and the normal form of a destructor-free
 instance without a fresh name has none either (the carrier's construction laws, `laws`). -/
-def kdFresh (laws : registry.theory.ConstructionLaws) {Pre : GDetailedTrace Sig → Prop} :
+@[expose] def kdFresh (laws : registry.theory.ConstructionLaws) {Pre : GDetailedTrace Sig → Prop} :
     ForbiddenPattern registry (fun dt => Pre dt ∧ freshNamesCriterion dt) :=
   ForbiddenPattern.ofFactResolved "kdFresh" kdFreshShape
     fun {dt} hn tv res isPub hres hpub F hbad st hst hF => by
@@ -1054,7 +1054,7 @@ variable (registry : GRuleRegistry Sig)
 /-- **Fresh names as a redundancy criterion**, on top of earlier criteria `Pre` that its
 elimination keeps (`hpre`): Tamarin's forbidden-`KD` condition, its redundancy elimination, and
 the forbidden pattern `kdFresh`. -/
-def freshNamesStep (hr : Requirements registry) (Pre : GDetailedTrace Sig → Prop)
+@[expose] def freshNamesStep (hr : Requirements registry) (Pre : GDetailedTrace Sig → Prop)
     (hpre : ∀ dt, registry.ValidTrace dt → Pre dt → Pre (freshEliminate registry dt)) :
     RedundancyStep registry Pre where
   criterion := freshNamesCriterion

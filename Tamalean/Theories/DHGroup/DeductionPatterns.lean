@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Theories.DHGroup.DeductionClosure
+import Tamalean.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # Normal deduction under Diffie–Hellman: the tests on patterns
@@ -33,7 +34,7 @@ and the two constants.  Under `d_inv_0` they also read the base of a tower of ex
 through `d_exp_0` once: no `d_inv_0` follows on `('g'^~x)^?k`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.DHGroup
 
@@ -54,17 +55,17 @@ inductive PatternShape where
 namespace PatternShape
 
 /-- A shape of terms that are no exponentiation. -/
-def noExp : PatternShape → Bool
+@[expose] def noExp : PatternShape → Bool
   | .offLayer | .inv | .one | .neutral => true
   | _ => false
 
 /-- A shape of terms that are no inverse. -/
-def noInv : PatternShape → Bool
+@[expose] def noInv : PatternShape → Bool
   | .offLayer | .exp | .one | .neutral => true
   | _ => false
 
 /-- A shape of terms that are no product: every shape that says something. -/
-def noMult : PatternShape → Bool
+@[expose] def noMult : PatternShape → Bool
   | .unknown => false
   | _ => true
 
@@ -89,7 +90,7 @@ layer where normal construction's test says so (`offLayerPattern`), which it say
 name; an exponentiation or an inverse of patterns off the layer, which nothing rewrites;
 the two constants.  Any other application of a symbol of the DH group may normalize to
 anything. -/
-def patternShape (sorted : Sig.GTermPattern → Bool) (p : Sig.GTermPattern) : PatternShape :=
+@[expose] def patternShape (sorted : Sig.GTermPattern → Bool) (p : Sig.GTermPattern) : PatternShape :=
   if offLayerPattern inT T sorted p then .offLayer
   else match p with
     | .func g [b, x] =>
@@ -103,7 +104,7 @@ def patternShape (sorted : Sig.GTermPattern → Bool) (p : Sig.GTermPattern) : P
 
 /-- **The base under the exponentiations at the root of a pattern**: `c` for
 `exp(exp(c, x), k)`. -/
-def towerBase : Sig.GTermPattern → Sig.GTermPattern
+@[expose] def towerBase : Sig.GTermPattern → Sig.GTermPattern
   | .func g [b, x] => if g = S.exp then towerBase b else .func g [b, x]
   | p => p
 
@@ -111,13 +112,13 @@ def towerBase : Sig.GTermPattern → Sig.GTermPattern
 
 /-- **The deconstruction rule of `g` at position `i` has no admitted instance**: every rule but
 the one at the base of `exp` and the one at `inv`. -/
-def neverAdmits (g : Sig.FunSym) (i : Nat) : Bool :=
+@[expose] def neverAdmits (g : Sig.FunSym) (i : Nat) : Bool :=
   !(i == 0 && (decide (g = S.exp) || decide (g = S.inv)))
 
 /-- **No instance of the pattern is admitted as the `KD` premise of `d_g_i`**: under `d_exp_0`
 its normal forms are no exponentiation; under `d_inv_0` they are no inverse, by their shape or
 because the pattern is a tower of exponentiations over a base off the layer. -/
-def unadmitted (g : Sig.FunSym) (i : Nat) (sorted : Sig.GTermPattern → Bool)
+@[expose] def unadmitted (g : Sig.FunSym) (i : Nat) (sorted : Sig.GTermPattern → Bool)
     (p : Sig.GTermPattern) : Bool :=
   i == 0 &&
     ((decide (g = S.exp) && (patternShape S inT T sorted p).noExp) ||
@@ -127,7 +128,7 @@ def unadmitted (g : Sig.FunSym) (i : Nat) (sorted : Sig.GTermPattern → Bool)
 /-- **No instance of the application of `g` to the patterns is a normal application**: an
 exponentiation of an exponentiation or of `DH-neutral`, or to the exponent `one`; a product with
 `one`; an inverse of an inverse or of `one`. -/
-def cancels (g : Sig.FunSym) (sorted : Sig.GTermPattern → Bool) (ps : List Sig.GTermPattern) :
+@[expose] def cancels (g : Sig.FunSym) (sorted : Sig.GTermPattern → Bool) (ps : List Sig.GTermPattern) :
     Bool :=
   match ps with
   | [a, b] =>
@@ -149,7 +150,7 @@ def cancels (g : Sig.FunSym) (sorted : Sig.GTermPattern → Bool) (ps : List Sig
 /-- **No instance of the pattern is the normal form of a normal application of `g`**: a normal
 exponentiation is an exponentiation, a normal product a product, a normal inverse an inverse,
 and the pattern's normal forms are none. -/
-def cancelsTo (g : Sig.FunSym) (sorted : Sig.GTermPattern → Bool) (p : Sig.GTermPattern) :
+@[expose] def cancelsTo (g : Sig.FunSym) (sorted : Sig.GTermPattern → Bool) (p : Sig.GTermPattern) :
     Bool :=
   if g = S.exp then (patternShape S inT T sorted p).noExp
   else if g = S.mult then (patternShape S inT T sorted p).noMult
@@ -471,7 +472,7 @@ theorem cancelsTo_sound {g : Sig.FunSym} {p : Sig.GTermPattern}
 
 omit hsorted in
 /-- **The tests of normal deduction under Diffie–Hellman on the patterns of a context.** -/
-def patterns : NormalDeduction.PatternTests registry C.tests where
+@[expose] def patterns : NormalDeduction.PatternTests registry C.tests where
   never := neverAdmits S
   unadmitted := unadmitted S C.normal.inT registry.theory
   cancels := cancels S C.normal.inT registry.theory

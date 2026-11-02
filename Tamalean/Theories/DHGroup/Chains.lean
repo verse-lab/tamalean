@@ -3,6 +3,7 @@ module
 public import Tamalean.Theories.DHGroup.Heads
 public import Tamalean.Theories.DHGroup.DeductionClosure
 public import Tamalean.Core.Normalized.DeconChain
+import Tamalean.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # Chains cannot extract an exponent

@@ -23,7 +23,7 @@ These are ordinary `def`s, not meta-level code: the same matcher drives the
 and proof reason about one matching notion.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -34,12 +34,12 @@ abbrev Bindings (Sig : GProtocolSignature) := List (TermMetaId × Sig.GTermPatte
 
 namespace Bindings
 
-def lookup (σ : Bindings Sig) (p : TermMetaId) : Option Sig.GTermPattern :=
+@[expose] def lookup (σ : Bindings Sig) (p : TermMetaId) : Option Sig.GTermPattern :=
   (σ.find? fun e => decide (e.1 = p)).map (·.2)
 
 /-- Bind `p ↦ q`, or — if `p` is already bound — succeed only if the existing
 binding agrees (so non-linear schemas are matched consistently). -/
-def bind (p : TermMetaId) (q : Sig.GTermPattern) (σ : Bindings Sig) :
+@[expose] def bind (p : TermMetaId) (q : Sig.GTermPattern) (σ : Bindings Sig) :
     Option (Bindings Sig) :=
   match σ.lookup p with
   | some old => if old = q then some σ else none
@@ -47,7 +47,7 @@ def bind (p : TermMetaId) (q : Sig.GTermPattern) (σ : Bindings Sig) :
 
 /-- Turn bindings into a total substitution: bound metas map to their query
 pattern, unbound metas to themselves. -/
-def toSubst (σ : Bindings Sig) : TermMetaId → Sig.GTermPattern :=
+@[expose] def toSubst (σ : Bindings Sig) : TermMetaId → Sig.GTermPattern :=
   fun id => (σ.lookup id).getD (.metaVar id)
 
 end Bindings
@@ -60,14 +60,14 @@ mutual
 
 /-- Match a schema term pattern against a query term pattern, solving for the
 schema's meta variables. -/
-def matchTermPat : Sig.GTermPattern → Sig.GTermPattern → Bindings Sig → Option (Bindings Sig)
+@[expose] def matchTermPat : Sig.GTermPattern → Sig.GTermPattern → Bindings Sig → Option (Bindings Sig)
   | .metaVar p, q, σ => σ.bind p q
   | .fresh n, .fresh m, σ => if n = m then some σ else none
   | .const c, .const d, σ => if c = d then some σ else none
   | .func f xs, .func g ys, σ => if f = g then matchTermPatList xs ys σ else none
   | _, _, _ => none
 
-def matchTermPatList :
+@[expose] def matchTermPatList :
     List Sig.GTermPattern → List Sig.GTermPattern → Bindings Sig → Option (Bindings Sig)
   | [], [], σ => some σ
   | x :: xs, y :: ys, σ => (matchTermPat x y σ).bind (matchTermPatList xs ys)
@@ -76,7 +76,7 @@ def matchTermPatList :
 end
 
 /-- Match a schema fact pattern against a query fact pattern. -/
-def matchFactPat : GFactPattern Sig → GFactPattern Sig → Bindings Sig → Option (Bindings Sig)
+@[expose] def matchFactPat : GFactPattern Sig → GFactPattern Sig → Bindings Sig → Option (Bindings Sig)
   | .In a, .In b, σ | .Out a, .Out b, σ | .Fr a, .Fr b, σ
   | .KD a, .KD b, σ | .KU a, .KU b, σ => matchTermPat a b σ
   | .ProtoFact s as, .ProtoFact s' bs, σ =>
@@ -84,7 +84,7 @@ def matchFactPat : GFactPattern Sig → GFactPattern Sig → Bindings Sig → Op
   | _, _, _ => none
 
 /-- Match a schema action pattern against a query action pattern. -/
-def matchActionPat : GActionPattern Sig → GActionPattern Sig → Bindings Sig → Option (Bindings Sig)
+@[expose] def matchActionPat : GActionPattern Sig → GActionPattern Sig → Bindings Sig → Option (Bindings Sig)
   | .Fresh a, .Fresh b, σ | .K a, .K b, σ | .KU a, .KU b, σ => matchTermPat a b σ
   | .ProtoAction s as, .ProtoAction s' bs, σ =>
     if s = s' then matchTermPatList as bs σ else none

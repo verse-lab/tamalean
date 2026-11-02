@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Core.NonRedundant.TraceSurgery
+import Tamalean.Core.Normalized.Origination
 
 /-!
 # The merges: the attacker derives each piece of knowledge once

@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Engine.Search.Reachable
-public import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Core.Proof.Constraints.ExpandSound
+public import Mathlib.Data.Finset.Basic
 
 /-!
 # What the check reads of a universal survives a capture-free substitution
@@ -16,7 +17,7 @@ rewriting that keeps the metavariables of a pattern give such formulas
 (`InstanceSim.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 
@@ -27,22 +28,22 @@ variable {Sig : GProtocolSignature}
 /-! ## The pieces of `guardedOf` -/
 
 /-- The guard a disjunct is, at the bound slots `is`. -/
-def gGuard (is : List TimeMetaId) : NNFFormula Sig → Option (GActionPattern Sig × TimeMetaId)
+@[expose] def gGuard (is : List TimeMetaId) : NNFFormula Sig → Option (GActionPattern Sig × TimeMetaId)
   | .atom false (.action G i) => if is.contains i then some (G, i) else none
   | _ => none
 
 /-- The guards among the disjuncts `ds`, at the bound slots `is`. -/
-def gGuards (is : List TimeMetaId) (ds : List (NNFFormula Sig)) :
+@[expose] def gGuards (is : List TimeMetaId) (ds : List (NNFFormula Sig)) :
     List (GActionPattern Sig × TimeMetaId) :=
   ds.filterMap (gGuard is)
 
 /-- The antecedent and the rest of a body. -/
-def gSplit : NNFFormula Sig → List (NNFFormula Sig) × List (NNFFormula Sig)
+@[expose] def gSplit : NNFFormula Sig → List (NNFFormula Sig) × List (NNFFormula Sig)
   | .or l r => (l.disjuncts, r.disjuncts)
   | d => ([d], [])
 
 /-- The rest of `guardedOf`, from its binders, guards and the split of its body. -/
-def gAssemble (xs : List TermMetaId) (is : List TimeMetaId)
+@[expose] def gAssemble (xs : List TermMetaId) (is : List TimeMetaId)
     (guards : List (GActionPattern Sig × TimeMetaId))
     (sp : List (NNFFormula Sig) × List (NNFFormula Sig)) : Option (Guarded Sig) :=
   let (ante, rest) := sp
@@ -66,22 +67,22 @@ theorem guardedOf_eq (φ : NNFFormula Sig) {xs : List TermMetaId} {is : List Tim
 /-! ## Formulas of one skeleton whose atoms agree on the bound variables -/
 
 /-- The lists agree on the elements of `E`: each is in both or in neither. -/
-def ListAgree {α : Type} (E L L' : List α) : Prop := ∀ u ∈ E, u ∈ L ↔ u ∈ L'
+@[expose] def ListAgree {α : Type} (E L L' : List α) : Prop := ∀ u ∈ E, u ∈ L ↔ u ∈ L'
 
 /-- The slots agree on the bound slots `T`: one of them is a bound slot exactly when the other
 is, and then they are equal. -/
-def TAgree (T : List TimeMetaId) (i i' : TimeMetaId) : Prop := ∀ u ∈ T, u = i ↔ u = i'
+@[expose] def TAgree (T : List TimeMetaId) (i i' : TimeMetaId) : Prop := ∀ u ∈ T, u = i ↔ u = i'
 
 /-- The kind of an action that a guard's universal is decided by: no `KU`, no built-in
 `Fresh`. -/
-def guardKind : GActionPattern Sig → Bool
+@[expose] def guardKind : GActionPattern Sig → Bool
   | .KU _ | .Fresh _ => false
   | _ => true
 
 /-- **Two atoms agree on the bound variables `E` and the bound slots `T`**: of one constructor,
 the actions of one kind, their patterns mentioning the same bound variables, their slots the
 same bound slots; a time equality possibly turned round. -/
-def AtomAgree (E : List TermMetaId) (T : List TimeMetaId) : FormulaAtom Sig → FormulaAtom Sig → Prop
+@[expose] def AtomAgree (E : List TermMetaId) (T : List TimeMetaId) : FormulaAtom Sig → FormulaAtom Sig → Prop
   | .action G i, .action G' i' =>
       guardKind G = guardKind G' ∧ ListAgree E G.metas G'.metas ∧ TAgree T i i'
   | .mEq s t, .mEq s' t' => ListAgree E s.metas s'.metas ∧ ListAgree E t.metas t'.metas
@@ -217,7 +218,7 @@ theorem filter_contains_eq {α : Type} [DecidableEq α] {E ug L L' : List α}
     simp [h1, h2]
 
 /-- One step of `remainingUnguarded`. -/
-def ruStep {α : Type} [BEq α] (ug : List α) (st : List α × List α) : List α :=
+@[expose] def ruStep {α : Type} [BEq α] (ug : List α) (st : List α × List α) : List α :=
   let covered := fun (vs : List α) => !vs.any ug.contains
   if covered st.1 then ug.filter (!st.2.contains ·)
   else if covered st.2 then ug.filter (!st.1.contains ·)
@@ -284,13 +285,13 @@ theorem remainingUnguarded_eq {α : Type} [DecidableEq α] {E : List α} :
       exact remainingUnguarded_eq (fun u hu => hug u (ruStep_sub _ _ u hu)) hs
 
 /-- The term pairs of equation atoms, as `unguardedAfterEqs` reads them. -/
-def mPairs (eqs : List (FormulaAtom Sig)) : List (List TermMetaId × List TermMetaId) :=
+@[expose] def mPairs (eqs : List (FormulaAtom Sig)) : List (List TermMetaId × List TermMetaId) :=
   eqs.filterMap fun e => match e with
     | .mEq s t => some (s.metas, t.metas)
     | _ => none
 
 /-- The slot pairs of equation atoms, as `unguardedAfterEqs` reads them. -/
-def tPairs (eqs : List (FormulaAtom Sig)) : List (List TimeMetaId × List TimeMetaId) :=
+@[expose] def tPairs (eqs : List (FormulaAtom Sig)) : List (List TimeMetaId × List TimeMetaId) :=
   eqs.filterMap fun e => match e with
     | .tEq i j => some ([i], [j])
     | _ => none
@@ -412,7 +413,7 @@ theorem negEqAtom?_agree {E : List TermMetaId} {T : List TimeMetaId} :
       | _ => exact ih
 
 /-- What the check reads of a guarded universal's guards: no `KU` and no built-in `Fresh`. -/
-def guardsOK (g : Guarded Sig) : Bool := g.guards.all fun (G, _) => guardKind G
+@[expose] def guardsOK (g : Guarded Sig) : Bool := g.guards.all fun (G, _) => guardKind G
 
 theorem isEmpty_eq_of_length_eq {α : Type} {l l' : List α} (h : l.length = l'.length) :
     l.isEmpty = l'.isEmpty := by
@@ -498,7 +499,7 @@ theorem Sim.peelAllAux : ∀ (φ : NNFFormula Sig) {ψ : NNFFormula Sig} (X0 : L
   | .exT i b, _, _, _, _, _, h => by cases h with | exT _ hb => exact ⟨rfl, rfl, .exT _ hb⟩
 
 /-- The shape of an adjacency statement. -/
-def AdjShape (φ : NNFFormula Sig) : Prop :=
+@[expose] def AdjShape (φ : NNFFormula Sig) : Prop :=
   ∃ k a k' k'' b, φ = .allT k (.or (.atom false (.tLt a k')) (.atom false (.tLt k'' b)))
 
 theorem adjShape_of_isAdjacency {φ : NNFFormula Sig} (h : SolvedForm.isAdjacency φ = true) :
@@ -638,12 +639,12 @@ open Tamalean.Core.Refutation.Search
 variable {Sig : GProtocolSignature}
 
 /-- The variables of the sides of an equation guard between messages. -/
-def eqTermMetas : FormulaAtom Sig → List TermMetaId
+@[expose] def eqTermMetas : FormulaAtom Sig → List TermMetaId
   | .mEq s t => s.metas ++ t.metas
   | _ => []
 
 /-- The slots of an equation guard between time points. -/
-def eqSlots : FormulaAtom Sig → List TimeMetaId
+@[expose] def eqSlots : FormulaAtom Sig → List TimeMetaId
   | .tEq i j => [i, j]
   | _ => []
 

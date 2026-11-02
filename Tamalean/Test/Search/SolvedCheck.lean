@@ -22,6 +22,8 @@ meta import Tamalean.Test.Sources.MultisetSources
 meta import Tamalean.Test.Reuse.Lemmas
 meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Examples.Minimal.Pattern
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The solved check

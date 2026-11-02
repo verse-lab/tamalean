@@ -28,7 +28,7 @@ kernel:
 * the axioms.
 -/
 
-@[expose] public section
+public section
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Examples.Minimal.MinimalPSK
@@ -38,23 +38,23 @@ namespace Tamalean.Test.Redundancy.NodeReaders
 abbrev S := protocolSig
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 abbrev D : CriteriaData S := criteria.checkerData
-def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-def pairP (a b : S.GTermPattern) : S.GTermPattern := .func .pair [a, b]
+private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
+private def pairP (a b : S.GTermPattern) : S.GTermPattern := .func .pair [a, b]
 
 /-- A step of `irecv`, `[Out(x)] --> [KD(x)]`, receiving `t`. -/
 private def recv (t : S.GTermPattern) : Node S := ⟨AttackerRules.irecv S, [t]⟩
 /-- A step of `coerce`, `[KD(x)] --[KU(x)]-> [KU(x)]`, of `t`. -/
-def coerceN (t : S.GTermPattern) : Node S := ⟨AttackerRules.coerce S, [t]⟩
+private def coerceN (t : S.GTermPattern) : Node S := ⟨AttackerRules.coerce S, [t]⟩
 
 /-- The step at `#s` that receives `t`, as a chain records it: its node. -/
-def recvAt (t : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
+private def recvAt (t : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
   stepRecord (AttackerRules.irecv S) (fun _ => t) s
 
 example : recvAt (mv 5) ⟨0⟩ = [.node ⟨0⟩ (recv (mv 5))] := by
   decide +kernel
 
 /-- A `coerce` of `t` at `#s`, which logs `KU(t)` there. -/
-def coerceAt (t : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
+private def coerceAt (t : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
   [.node s (coerceN t), Constraint.observed (.KU t) s]
 
 /-! ## The merge of two `KD` conclusions -/

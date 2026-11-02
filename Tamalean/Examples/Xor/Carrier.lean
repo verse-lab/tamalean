@@ -6,6 +6,8 @@ public import Tamalean.Core.Proof.Invariants.FreshOrigin
 meta import Tamalean.Examples.Xor.Model
 meta import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 meta import Tamalean.Core.Proof.Invariants.FreshOrigin
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # LAK06: the registry and its carrier
@@ -25,7 +27,7 @@ Facts about the generated registry that every proof file uses.
   a direct argument of a normalized `pair` (`registry_projectsSubterm`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Examples.Xor.LAK06
 

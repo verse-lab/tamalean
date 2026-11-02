@@ -25,7 +25,7 @@ context it takes the search's step (`searchStep`), which is the step `SearchReac
   an earlier case that leaves more open leaves with more fuel leaves a later case with less.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 
@@ -96,12 +96,12 @@ theorem searchStep_eq_stuck {registry : GRuleRegistry Sig}
 /-! ## The leaves the search fails with -/
 
 /-- The leaf as `SearchReachable` records it: no flag that says why the search stopped there. -/
-def _root_.Tamalean.Core.Refutation.Search.OpenLeaf.reset (l : OpenLeaf Sig) : OpenLeaf Sig :=
+@[expose] def _root_.Tamalean.Core.Refutation.Search.OpenLeaf.reset (l : OpenLeaf Sig) : OpenLeaf Sig :=
   { l with fuelOut := false, unexplored := false }
 
 /-- **The search has a move at the leaf, which costs fuel** (`Memo.freeStep`): where the search
 stops when it has none left. -/
-def OutOfFuel (registry : GRuleRegistry Sig)
+@[expose] def OutOfFuel (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (l : OpenLeaf Sig) : Prop :=
   ∃ r cases, searchStep registry D l.next l.ctx l.memo = .move r cases ∧
     l.memo.freeStep l.ctx r = false
@@ -109,7 +109,7 @@ def OutOfFuel (registry : GRuleRegistry Sig)
 /-- **A leaf the search fails with, as its model sees it**: a leaf `SearchReachable` reaches from
 `ctx₀` (without the flags), at which the search has no move, or a move that costs fuel; the flag
 `fuelOut` says which. -/
-def DriverLeaf (registry : GRuleRegistry Sig)
+@[expose] def DriverLeaf (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx₀ : Ctx Sig) (l : OpenLeaf Sig) : Prop :=
   SearchReachable registry D ctx₀ l.reset ∧
     (searchStep registry D l.next l.ctx l.memo = .stuck ∧ l.fuelOut = false ∨

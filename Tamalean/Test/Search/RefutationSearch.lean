@@ -19,7 +19,7 @@ meta import Tamalean.Examples.Minimal.MinimalPSK
   the two searches whose leaves these moves make into traces.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Search.RefutationSearch
 

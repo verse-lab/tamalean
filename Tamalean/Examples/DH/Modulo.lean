@@ -8,6 +8,8 @@ meta import Tamalean.Examples.DH.Properties
 meta import Tamalean.Core.Normalized.QuotientTransfer
 meta import Tamalean.Core.Normalized.GroundConservativeSound
 meta import Tamalean.Theories.DHGroup
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The DH model modulo its equations, and the transfer from the base model
@@ -64,7 +66,7 @@ model's `ModuloTheory` instance carries).
 `dhE`, so no statement modulo `dhE` can be obtained from the free semantics.
 -/
 
-@[expose] public section
+public section
 namespace Tamalean.Examples.DH.Modulo
 
 open Tamalean.Core Tamalean.Examples.DH.DH
@@ -72,7 +74,7 @@ open Tamalean.Core Tamalean.Examples.DH.DH
 /-! ## The equational theory the statements mention -/
 
 /-- The symbols of Tamarin's DH theory, as this model names them. -/
-def dhSyms : Tamalean.Theories.DHGroup.Symbols protocolSig.toGTermSignature :=
+@[expose] def dhSyms : Tamalean.Theories.DHGroup.Symbols protocolSig.toGTermSignature :=
   ⟨Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral, by decide⟩
 
 /-- **The equational theory the statements below mention**: all of `dh.spthy`'s.  That is
@@ -93,7 +95,7 @@ theorem dhE_eq :
   rfl
 
 /-- The upstream ground equation, as a pattern pair. -/
-def verifyEq : protocolSig.GTermPattern × protocolSig.GTermPattern :=
+@[expose] def verifyEq : protocolSig.GTermPattern × protocolSig.GTermPattern :=
   (.func Fun.verify [.func Fun.sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .func Fun.pk [.metaVar ⟨1⟩]],
     .func Fun.«true» [])
 
@@ -158,23 +160,23 @@ theorem holds_full_of_base {φ : TraceFormula protocolSig}
 
 abbrev Term := protocolSig.GTerm
 
-def A : Term := .const "A"
-def B : Term := .const "B"
-def skA : Term := .fresh 0
-def skB : Term := .fresh 1
-def ridA : Term := .fresh 2
-def ridB : Term := .fresh 3
-def x : Term := .fresh 4
-def y : Term := .fresh 5
+private def A : Term := .const "A"
+private def B : Term := .const "B"
+private def skA : Term := .fresh 0
+private def skB : Term := .fresh 1
+private def ridA : Term := .fresh 2
+private def ridB : Term := .fresh 3
+private def x : Term := .fresh 4
+private def y : Term := .fresh 5
 
-def exp (a b : Term) : Term := .func .exp [a, b]
-def sign (m k : Term) : Term := .func .sign [m, k]
-def format (a b c d e : Term) : Term := .func .format [a, b, c, d, e]
+private def exp (a b : Term) : Term := .func .exp [a, b]
+private def sign (m k : Term) : Term := .func .sign [m, k]
+private def format (a b c d e : Term) : Term := .func .format [a, b, c, d, e]
 
-def gx : Term := exp (.const "g") x
-def gy : Term := exp (.const "g") y
-def bobSignature : Term := sign (format (.const "0") B A gx gy) skB
-def aliceSignature : Term := sign (format (.const "1") A B gy gx) skA
+private def gx : Term := exp (.const "g") x
+private def gy : Term := exp (.const "g") y
+private def bobSignature : Term := sign (format (.const "0") B A gx gy) skB
+private def aliceSignature : Term := sign (format (.const "1") A B gy gx) skA
 
 /-- **The honest run**: two key registrations, both session setups, Alice's share, Bob's signed
 response and Alice's signed confirmation, each relayed by the attacker's `irecv`, `coerce` and

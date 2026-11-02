@@ -1,9 +1,16 @@
 module
 
 public import Tamalean.Core.Search.LaidReplay
-public import Tamalean.Core.Search.GuardsMatch
-public import Tamalean.Core.Search.ProgressMoves
-public import Tamalean.Core.Search.EquationMoves
+import Tamalean.Core.Search.GuardsMatch
+import Tamalean.Core.Search.ProgressMoves
+import Tamalean.Core.Search.EquationMoves
+public import Tamalean.Core.Search.FormulasHold
+public import Tamalean.Core.Search.Invariant.NodesOfRegistry
+import Tamalean.Core.Normalized.ConstraintEvalSound
+import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+import Tamalean.Core.Search.Invariant.SidesRecorded
+import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.SolvedFormSound
 
 /-!
 # The classes of a solved leaf without a node
@@ -32,7 +39,7 @@ copy of a node's step.  This file proves what the replay reads of such a step
   the eager split logs before the class (`args_logged`) by steps that conclude them.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

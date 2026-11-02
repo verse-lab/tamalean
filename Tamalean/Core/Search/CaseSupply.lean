@@ -1,8 +1,11 @@
 module
 
-public import Tamalean.Engine.Search.Reachable
-public import Tamalean.Core.Proof.Checker.SubstituteSound
-public import Tamalean.Core.Proof.Checker.NormalizeSound
+import Tamalean.Engine.Search.Reachable
+import Tamalean.Core.Proof.Checker.SubstituteSound
+import Tamalean.Core.Proof.Checker.NormalizeSound
+public import Tamalean.Engine.Proof.Checker.RedundancyChecker
+import Tamalean.Core.Proof.Constraints.IrreducibleSound
+public import Mathlib.Data.Finset.Basic
 
 /-!
 # Every case of a checked reduction is bounded by its supply
@@ -20,7 +23,7 @@ One lemma per checker: almost every case is `next.case X ctx` for the context `c
 supply `next` (`CasesOf`); the rewritings have their own bound lemmas.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 
@@ -41,7 +44,7 @@ theorem CasesOf.append {next : Supply} {ctx : Ctx Sig} {A B : List (Supply × Ct
   fun c hc => (List.mem_append.mp hc).elim (hA c) (hB c)
 
 /-- **Every case of a reduction is bounded by its supply.** -/
-def CasesBounded (cases : List (Supply × Ctx Sig)) : Prop :=
+@[expose] def CasesBounded (cases : List (Supply × Ctx Sig)) : Prop :=
   ∀ c ∈ cases, c.1.Bounds c.2
 
 theorem CasesOf.bounded {next : Supply} {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)}

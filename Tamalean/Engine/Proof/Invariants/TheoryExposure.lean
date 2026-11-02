@@ -1,7 +1,9 @@
 module
 
-public import Tamalean.Engine.Theory.LayerAtoms
+import Tamalean.Engine.Theory.LayerAtoms
 public import Tamalean.Engine.Proof.Invariants.InvariantCover
+public import Tamalean.Engine.Proof.Invariants.ExposureCover
+public import Tamalean.Engine.Theory.DestructorLayer
 
 /-!
 # The open table of a theory with destructors

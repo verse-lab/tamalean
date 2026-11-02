@@ -26,7 +26,7 @@ file proves the general accounting; the freshness bridge (`Freshness.lean`: a
 The definitions it is about are in `Linearity.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -34,12 +34,12 @@ variable {Sig : GProtocolSignature}
 
 /-- How many copies of the linear fact `f` this step consumes (as a linear
 premise). -/
-def GStep.linConsumes (ra : GStep Sig) (f : GFact Sig) : Nat :=
+@[expose] def GStep.linConsumes (ra : GStep Sig) (f : GFact Sig) : Nat :=
   Multiset.count f (filterLinear ra.premise)
 
 /-- How many copies of the linear fact `f` this step produces (as a linear
 conclusion). -/
-def GStep.linProduces (ra : GStep Sig) (f : GFact Sig) : Nat :=
+@[expose] def GStep.linProduces (ra : GStep Sig) (f : GFact Sig) : Nat :=
   Multiset.count f (filterLinear ra.conclusion)
 
 /-- Total consumption of `f` along a trace. -/
@@ -47,7 +47,7 @@ def GDetailedTrace.consumed (dt : GDetailedTrace Sig) (f : GFact Sig) : Nat :=
   (dt.map (·.linConsumes f)).sum
 
 /-- Total production of `f` along a trace. -/
-def GDetailedTrace.produced (dt : GDetailedTrace Sig) (f : GFact Sig) : Nat :=
+@[expose] def GDetailedTrace.produced (dt : GDetailedTrace Sig) (f : GFact Sig) : Nat :=
   (dt.map (·.linProduces f)).sum
 
 @[simp] theorem GDetailedTrace.consumed_append (a b : GDetailedTrace Sig) (f : GFact Sig) :

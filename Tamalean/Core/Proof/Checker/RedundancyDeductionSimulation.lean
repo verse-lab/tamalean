@@ -44,7 +44,7 @@ criterion concludes; its counterpart has `KU(~h^~y)`.
   hypothesis.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -165,7 +165,7 @@ variable (registry : GRuleRegistry Sig)
 
 /-- **The step may be left out**: it logs only `KU`, and concludes only knowledge of terms that
 are known after `acc`. -/
-def skippable (acc : GDetailedTrace Sig) (st : GStep Sig) : Bool :=
+@[expose] def skippable (acc : GDetailedTrace Sig) (st : GStep Sig) : Bool :=
   st.lawfulRule.rule.actions.all (·.isKU) &&
     st.lawfulRule.rule.conclusions.all fun C =>
       match C with
@@ -174,7 +174,7 @@ def skippable (acc : GDetailedTrace Sig) (st : GStep Sig) : Bool :=
 
 /-- **The `coerce` steps that give a step its `KU` premises**: one for each `KU` premise whose
 term no step of `acc` concluded `KU` of. -/
-def coerceMissing (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
+@[expose] def coerceMissing (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
   (st.lawfulRule.rule.premises.filterMap kuArg?).filterMap fun p =>
     if kuConcludedIn acc (registry.theory.normTerm (p.eval st.valuation)) then none
     else some (coerceStep registry (registry.theory.normTerm (p.eval st.valuation)))
@@ -185,7 +185,7 @@ for the conclusion `KD ρ` at the valuation `v`.  The rule that covers the destr
 down, once the run has its `KD` premise (or it has none); otherwise the walk goes one level
 further down.  `none` where the conclusion's term is known: it is the argument on the path, or
 a `KU` premise one level down. -/
-def rebaseOnto (acc : GDetailedTrace Sig) (v : Sig.TermValuation) (ρ : Sig.GTermPattern) :
+@[expose] def rebaseOnto (acc : GDetailedTrace Sig) (v : Sig.TermValuation) (ρ : Sig.GTermPattern) :
     Nat → Sig.GTermPattern → List Sig.GTermPattern → Option (GLawfulProtocolRule Sig)
   | 0, _, _ => none
   | n + 1, p, keys =>
@@ -298,7 +298,7 @@ namespace NormalDeduction
 /-- **What answers a step of the original trace**, from the new run `acc` built so far, for the
 theory symbols `inT` and the block of the theory's closure.  Data: it is defined for every
 registry, and is the answer `answer_spec` is about for a registry with the requirements. -/
-def answerWith (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
+@[expose] def answerWith (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
     (block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig)
     (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
   if skippable registry acc st then []
@@ -321,7 +321,7 @@ def answerWith (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
 /-- **The elimination, as a function**: a fold over the trace that keeps the new trace built so
 far.  Each step's answer is appended without the steps that would derive known knowledge
 again. -/
-def eliminateWith (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
+@[expose] def eliminateWith (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
     (block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig)
     (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
   dt.foldl (fun acc st => appendNew acc (answerWith registry inT block acc st)) []
@@ -333,7 +333,7 @@ def answer (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
   answerWith registry hr.deduction.inT hr.closure.block acc st
 
 /-- **The elimination** of a registry with the requirements. -/
-def eliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+@[expose] def eliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
   eliminateWith registry hr.deduction.inT hr.closure.block dt
 
 @[simp] theorem eliminate_nil : eliminate hr [] = [] := rfl

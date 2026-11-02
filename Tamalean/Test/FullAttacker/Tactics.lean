@@ -358,7 +358,7 @@ The statements here are written out (`ModuloTheory.Holds registry.withDestructor
 `Tamalean/Test/FullAttacker/Frontend.lean` checks, with the lemmas of the examples.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.FullAttacker.Tactics
 

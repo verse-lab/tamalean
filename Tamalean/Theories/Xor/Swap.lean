@@ -2,6 +2,8 @@ module
 
 public import Tamalean.Theories.Xor.Bag
 public import Tamalean.Core.FullAttacker.Requirements
+public import Tamalean.Theories.Xor.Composable
+import Tamalean.Core.Theory.BagCountSound
 
 /-!
 # xor's law for the swap of the bridge to the full attacker
@@ -33,7 +35,7 @@ other part of the requirements, which the normal-construction evidence the front
 model over xor gives (`DestructorConstructions.KUOrigin.of_normalConstruction`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.Xor
 

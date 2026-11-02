@@ -10,6 +10,8 @@ meta import Tamalean.Theories.DHGroup
 meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Engine.Tactics.RefutationVisualize
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Dead ends: what a failed search says

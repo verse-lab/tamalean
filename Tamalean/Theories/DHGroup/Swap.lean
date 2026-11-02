@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Theories.DHGroup.Composable
 public import Tamalean.Core.FullAttacker.Requirements
+import Tamalean.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # The Diffie-Hellman group's law for the swap of the bridge to the full attacker
@@ -32,7 +33,7 @@ attacker's knowledge comes from is the normal-construction evidence the frontend
 over Diffie-Hellman (`DestructorConstructions.KUOrigin.of_normalConstruction`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.DHGroup
 

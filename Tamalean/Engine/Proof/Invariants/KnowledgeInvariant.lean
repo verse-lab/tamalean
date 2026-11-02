@@ -1,13 +1,14 @@
 module
 
-public import Tamalean.Engine.Normalized.StandardRegistry
-public import Tamalean.Engine.Proof.Matching.CertCheck
-public import Tamalean.Engine.Proof.Constraints.Constraint
-public import Tamalean.Engine.Proof.Matching.MatchSound
-public import Tamalean.Engine.Proof.Sources.ConsumeBridge
-public import Tamalean.Engine.Normalized.Freshness
+import Tamalean.Engine.Normalized.StandardRegistry
+import Tamalean.Engine.Proof.Matching.CertCheck
+import Tamalean.Engine.Proof.Constraints.Constraint
+import Tamalean.Engine.Proof.Matching.MatchSound
+import Tamalean.Engine.Proof.Sources.ConsumeBridge
+import Tamalean.Engine.Normalized.Freshness
 public import Tamalean.Engine.Syntax.Attacker
-public import Tamalean.Engine.Theory.DestructorLayer
+import Tamalean.Engine.Theory.DestructorLayer
+public import Tamalean.Engine.Normalized.Registry
 
 /-!
 # Strong induction over attacker knowledge: the registry's shape
@@ -17,7 +18,7 @@ induction over attacker knowledge is stated for.  The proofs about these definit
 `KnowledgeInvariantSound.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.KnowledgeInvariant
 

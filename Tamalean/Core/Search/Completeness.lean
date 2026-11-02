@@ -1,44 +1,57 @@
 module
 
-public import Tamalean.Core.Search.SolvedFormSound
+import Tamalean.Core.Search.SolvedFormSound
 public import Tamalean.Core.Search.RealizationSound
-public import Tamalean.Core.Search.LaidReplay
-public import Tamalean.Core.Search.SteplessSupplied
-public import Tamalean.Core.Search.LaidFresh
-public import Tamalean.Core.Search.LaidKD
-public import Tamalean.Core.Search.LaidRules
-public import Tamalean.Core.Search.LaidCriteria
-public import Tamalean.Core.Search.LayoutSound
-public import Tamalean.Core.Search.GraphProgress
-public import Tamalean.Core.Search.UnifiedFacts
-public import Tamalean.Core.Search.EdgeMoves
-public import Tamalean.Core.Search.CoveredSlots
+import Tamalean.Core.Search.LaidReplay
+import Tamalean.Core.Search.SteplessSupplied
+import Tamalean.Core.Search.LaidFresh
+import Tamalean.Core.Search.LaidKD
+import Tamalean.Core.Search.LaidRules
+import Tamalean.Core.Search.LaidCriteria
+import Tamalean.Core.Search.LayoutSound
+import Tamalean.Core.Search.GraphProgress
+import Tamalean.Core.Search.UnifiedFacts
+import Tamalean.Core.Search.EdgeMoves
+import Tamalean.Core.Search.CoveredSlots
 public import Tamalean.Core.FullAttacker.Instance
 public import Tamalean.Core.Search.SearchConcrete
 public import Tamalean.Core.Search.Invariants
 public import Tamalean.Core.Search.Invariant.TakersCover
 public import Tamalean.Core.Search.EquationMoves
 public import Tamalean.Core.Search.Invariant.SidesRecorded
-public import Tamalean.Core.Search.Invariant.GuardedUniversals
-public import Tamalean.Core.Search.Invariant.DecidedFormulas
-public import Tamalean.Core.Search.Invariant.SeedRealized
+import Tamalean.Core.Search.Invariant.GuardedUniversals
+import Tamalean.Core.Search.Invariant.DecidedFormulas
+import Tamalean.Core.Search.Invariant.SeedRealized
 public import Tamalean.Core.Search.Invariant.ChainStarts
 public import Tamalean.Core.Search.Invariant.ChainsAtKD
 public import Tamalean.Core.Search.FormulasHold
 public import Tamalean.Core.Search.UniversalsHold
-public import Tamalean.Core.Search.GuardsMatch
-public import Tamalean.Core.Search.GuardsObserved
-public import Tamalean.Core.Search.Invariant.Unified
+import Tamalean.Core.Search.GuardsMatch
+import Tamalean.Core.Search.GuardsObserved
+import Tamalean.Core.Search.Invariant.Unified
 public import Tamalean.Core.Search.Driver
-public import Tamalean.Core.Search.CertifyData
-public import Tamalean.Core.Search.FormulaMoves
+import Tamalean.Core.Search.CertifyData
+import Tamalean.Core.Search.FormulaMoves
 public import Tamalean.Core.Search.AttackerMoves
-public import Tamalean.Core.Search.ProvenanceMoves
-public import Tamalean.Core.Search.VariableWalk
-public import Tamalean.Core.Search.OpeningMoves
-public import Tamalean.Core.Search.SeedSound
-public import Tamalean.Core.Search.GuardedSeed
+import Tamalean.Core.Search.ProvenanceMoves
+import Tamalean.Core.Search.VariableWalk
+import Tamalean.Core.Search.OpeningMoves
+import Tamalean.Core.Search.SeedSound
+import Tamalean.Core.Search.GuardedSeed
 public import Tamalean.Core.Proof.Checker.LemmaReuseSound
+public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
+public import Tamalean.Core.Search.ProgressMoves
+public import Tamalean.Core.Search.OrderMoves
+public import Tamalean.Core.Search.FreshMoves
+public import Tamalean.Engine.Search.SearchGoals
+public import Tamalean.Core.Search.ReachedSound
+public import Tamalean.Core.Normalized.ConstraintEvalSound
+public import Tamalean.Engine.Search.Guarded
+import Tamalean.Core.Proof.Checker.NodeEqSound
+public import Tamalean.Core.Proof.Sources.SourceCasesSound
+import Tamalean.Core.Search.EagerMoves
+import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
+import Tamalean.Core.FullAttacker.Bridge
 
 /-!
 # Where the search ends: four statements
@@ -316,7 +329,7 @@ the data as the terms the kernel checks and the resources the search and the ker
   can stop at a leaf with a term that is no normal form (`LIMITATIONS.md` §6.1).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 
@@ -648,7 +661,7 @@ every application at its arity (`LeafPlan.dataPasses`, each test on its own), so
 entry also contains a node at the slot of the goal (`SourceEntry.recordsGoalStepB`), as each case
 of a precomputed source of Tamarin does.  So a case of the table at an action goal adds the step
 that the goal lacks (`accept_solveAction_table`).  The test is decided once per entry. -/
-def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.inScopeB (e : SourceEntry Sig) : Bool :=
+@[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.inScopeB (e : SourceEntry Sig) : Bool :=
   e.seeds.isEmpty && e.goal.formulasAndSortsB && e.goal.constructorOnlyB &&
     e.goal.guardedUniversalsB && e.plan.dataPasses .noDestructor && e.recordsGoalStepB &&
     e.goal.unprimedNamesB && e.plan.dataPasses (.concrete GTerm.unprimed) && e.goal.wellFormedB &&
@@ -795,7 +808,7 @@ goal's existentials and universals decided as the witness evaluator reads them, 
 of the goal occurring in its body.  What `source_table` asks the kernel of every entry before it
 emits the entry in a table (decision A): an entry that fails is left out, and the search solves
 its goal by the rules. -/
-def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.scopeB (T : GTheory Sig)
+@[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.scopeB (T : GTheory Sig)
     (e : SourceEntry Sig) : Bool :=
   e.inScopeB && e.goal.guardedExistentialsB T && e.goal.decidedUniversalsB T &&
     e.goal.bindersOccurB
@@ -5246,7 +5259,7 @@ statements from a seed hold of the lemma, the gap between the seed and the lemma
 among them, that no public name of the seed has a prime (`Ctx.unprimedNamesB`), so that the
 names the construction gives open public variables are none of the lemma's, and that every
 application of it is at its symbol's arity (`Ctx.wellFormedB`). -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig) (ctx : Ctx Sig) :
+@[expose] def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig) (ctx : Ctx Sig) :
     Bool :=
   ctx.formulasOnlyB && ctx.constructorOnlyB && ctx.guardedUniversalsB &&
     ctx.guardedExistentialsB T && ctx.decidedUniversalsB T && ctx.bindersOccurB &&

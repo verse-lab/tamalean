@@ -1,8 +1,12 @@
 module
 
-public import Tamalean.Core.Proof.Invariants.TheoryExposureSound
-public import Tamalean.Core.Theory.ACComposable
+import Tamalean.Core.Proof.Invariants.TheoryExposureSound
+import Tamalean.Core.Theory.ACComposable
 public import Tamalean.Core.Theory.UnionNormalForm
+public import Tamalean.Engine.Proof.Invariants.TheoryExposure
+public import Tamalean.Core.Theory.LayerAtomsSound
+public import Mathlib.Data.Finset.Basic
+public import Mathlib.Data.List.GetD
 
 /-!
 # The AC engine never invents a layer atom
@@ -25,7 +29,7 @@ analysis (`ExposureCover`) follows the attacker's union deconstruction from its 
 its premise.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.AC
 

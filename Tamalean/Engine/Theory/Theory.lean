@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Theory.Clash
-public import Tamalean.Engine.Theory.ClashGated
-public import Tamalean.Engine.Theory.ACNormalize
-public import Tamalean.Engine.Theory.NormalizationSpec
+import Tamalean.Engine.Theory.ClashGated
+import Tamalean.Engine.Theory.ACNormalize
+import Tamalean.Engine.Theory.NormalizationSpec
 public import Tamalean.Engine.Theory.FreshSubst
 public import Tamalean.Engine.Theory.Variants
 public import Tamalean.Engine.Theory.Groups

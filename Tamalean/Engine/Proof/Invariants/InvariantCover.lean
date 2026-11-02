@@ -1,7 +1,9 @@
 module
 
-public import Tamalean.Engine.Proof.Invariants.ExposureCover
-public import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
+import Tamalean.Engine.Proof.Invariants.ExposureCover
+import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
+public import Tamalean.Engine.Normalized.ConstraintLanguage
+public import Tamalean.Engine.Syntax.Rewrite
 
 /-!
 # A forward invariant over every rule, checked once per model

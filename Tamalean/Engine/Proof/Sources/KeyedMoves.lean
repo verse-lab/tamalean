@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Sources.AtomicSources
-public import Tamalean.Engine.Syntax.Attacker
+import Tamalean.Engine.Syntax.Attacker
+public import Tamalean.Engine.Normalized.Registry
 
 /-!
 # Keyed moves: where a destructor extracts, and which keys it needs
@@ -14,7 +15,7 @@ is `moveRules`.  The walks over an output's pattern that collect what the moves 
 rule a context records (`honestFreshSlotRule?`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Keyed
 
@@ -75,7 +76,7 @@ def moveRules (registry : GRuleRegistry Sig)
 
 /-- The context guard, returning the consumer rule as well: a slot whose node consumes `Fr t`
 where the context has a node of a non-`gen_fresh` rule. -/
-def honestFreshSlotRule? (t : Sig.GTermPattern) (ctx : Ctx Sig) :
+@[expose] def honestFreshSlotRule? (t : Sig.GTermPattern) (ctx : Ctx Sig) :
     Option (TimeMetaId × GLawfulProtocolRule Sig) :=
   (ctx.flatMap fun c => match c with
     | .node slot m => m.freshTaken.filterMap fun t' =>

@@ -11,7 +11,7 @@ well-formedness, fact persistence and arities, rule validity, and the rejections
 rules, symbol by symbol.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Frontend.MinimalPSKSmoke
 

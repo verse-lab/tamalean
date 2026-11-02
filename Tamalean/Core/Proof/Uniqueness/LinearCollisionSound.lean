@@ -1,8 +1,11 @@
 module
 
 public import Tamalean.Engine.Proof.Uniqueness.LinearCollision
-public import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
+import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
 public import Tamalean.Core.Proof.Uniqueness.LineageCheckSound
+public import Tamalean.Core.Normalized.FreshnessSound
+public import Tamalean.Core.Proof.Matching.UnifySound
+import Tamalean.Core.Theory.ClashSound
 
 /-!
 # Linear-fact collision: the proofs
@@ -11,7 +14,7 @@ Chain uniqueness, and the collision of two actions that consume the top of a cha
 The code they are about is in `LinearCollision.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

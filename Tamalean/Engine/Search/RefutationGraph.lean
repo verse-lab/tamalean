@@ -1,6 +1,8 @@
 module
 
-public import Tamalean.Engine.Proof.Checker.RefutationChecker
+import Tamalean.Engine.Proof.Checker.RefutationChecker
+public import Tamalean.Engine.Proof.Constraints.Constraint
+public import Tamalean.Engine.Proof.Checker.Refutation
 
 /-!
 # The graph model of a refutation context, and its text rendering
@@ -24,7 +26,7 @@ it.  Every rendering takes a `Printer`, how it prints term patterns: the visuali
 Display only: nothing here is trusted.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Graph
 
@@ -42,15 +44,15 @@ structure Printer (Sig : GProtocolSignature) where
 namespace Printer
 
 /-- `toString`: the visualizer's printer. -/
-def plain : Printer Sig := ⟨toString⟩
+@[expose] def plain : Printer Sig := ⟨toString⟩
 
 variable (pr : Printer Sig)
 
 /-- Terms separated by commas. -/
-def pats (ps : List Sig.GTermPattern) : String := String.intercalate ", " (ps.map pr.pat)
+@[expose] def pats (ps : List Sig.GTermPattern) : String := String.intercalate ", " (ps.map pr.pat)
 
 /-- A fact, as `GFactPattern.toString` prints it. -/
-def fact : GFactPattern Sig → String
+@[expose] def fact : GFactPattern Sig → String
   | .In t => s!"In({pr.pat t})"
   | .Out t => s!"Out({pr.pat t})"
   | .Fr t => s!"Fr({pr.pat t})"
@@ -59,14 +61,14 @@ def fact : GFactPattern Sig → String
   | .ProtoFact s args => s!"{Sig.factName s}({pr.pats args})"
 
 /-- An action, as `GActionPattern.toString` prints it. -/
-def act : GActionPattern Sig → String
+@[expose] def act : GActionPattern Sig → String
   | .Fresh t => s!"FreshBuiltin({pr.pat t})"
   | .K t => s!"K({pr.pat t})"
   | .KU t => s!"KU({pr.pat t})"
   | .ProtoAction a args => s!"{Sig.actionName a}({pr.pats args})"
 
 /-- A side condition, as `GTermCondition.toString` prints it. -/
-def cond : GTermCondition Sig.toGTermSignature → String
+@[expose] def cond : GTermCondition Sig.toGTermSignature → String
   | .isFresh t => s!"isFresh({pr.pat t})"
   | .isConst t => s!"isConst({pr.pat t})"
 
@@ -78,7 +80,7 @@ def atom : Bool → FormulaAtom Sig → String
   | pos, .mEq a b => s!"{pr.pat a} {if pos then "=" else "≠"} {pr.pat b}"
 
 /-- A formula, every compound parenthesized. -/
-def formula : NNFFormula Sig → String
+@[expose] def formula : NNFFormula Sig → String
   | .tt => "⊤"
   | .ff => "⊥"
   | .atom pos a => pr.atom pos a
@@ -92,7 +94,7 @@ def formula : NNFFormula Sig → String
 end Printer
 
 /-- A formula, printed plainly. -/
-def renderFormula (φ : NNFFormula Sig) : String := Printer.plain.formula φ
+@[expose] def renderFormula (φ : NNFFormula Sig) : String := Printer.plain.formula φ
 
 /-! ## The computable graph model -/
 
@@ -127,7 +129,7 @@ structure Graph where
 /-! ## Collection -/
 
 /-- The head symbol of a rendered fact/action, e.g. `"Psk"` from `"Psk(?1, ?0)"`. -/
-def headOfStr (s : String) : String := (s.takeWhile (· != '(')).copy
+@[expose] def headOfStr (s : String) : String := (s.takeWhile (· != '(')).copy
 
 structure Raw where
   ruleAts : List (Nat × String × List String) := []
@@ -139,7 +141,7 @@ structure Raw where
   nes : List (Nat × Nat) := []
   notes : List String := []
 
-def collect (pr : Printer Sig) : Ctx Sig → Raw
+@[expose] def collect (pr : Printer Sig) : Ctx Sig → Raw
   | [] => {}
   | c :: rest =>
     let r := collect pr rest
@@ -174,7 +176,7 @@ def collect (pr : Printer Sig) : Ctx Sig → Raw
 /-! ## Equality classes, edges, layers -/
 
 /-- Merge slots into `=`-classes (small contexts: quadratic union is fine). -/
-def groupsOf (slots : List Nat) (eqs : List (Nat × Nat)) : List (List Nat) :=
+@[expose] def groupsOf (slots : List Nat) (eqs : List (Nat × Nat)) : List (List Nat) :=
   let init := slots.eraseDups.map ([·])
   eqs.foldl (init := init) fun gs (a, b) =>
     let ga := (gs.find? (·.contains a)).getD [a]
@@ -182,18 +184,18 @@ def groupsOf (slots : List Nat) (eqs : List (Nat × Nat)) : List (List Nat) :=
     if ga == gb then gs
     else (ga ++ gb) :: gs.filter (fun g => g != ga && g != gb)
 
-def repOf (gs : List (List Nat)) (s : Nat) : Nat :=
+@[expose] def repOf (gs : List (List Nat)) (s : Nat) : Nat :=
   match gs.find? (·.contains s) with
   | some [] | none => s
   | some (x :: xs) => xs.foldl Nat.min x
 
-def lookupAll (xs : List (Nat × String)) (g : List Nat) : List String :=
+@[expose] def lookupAll (xs : List (Nat × String)) (g : List Nat) : List String :=
   ((xs.filter (fun p => g.contains p.1)).map (·.2)).eraseDups
 
 /-- Kahn layering over the happens-before edges, producers first.  Fuelled by
 the node count; on a (semantically impossible) cycle the remainder becomes one
 final layer. -/
-def layersOf : Nat → List Nat → List (Nat × Nat) → List (List Nat)
+@[expose] def layersOf : Nat → List Nat → List (Nat × Nat) → List (List Nat)
   | 0, rem, _ => if rem.isEmpty then [] else [rem]
   | fuel + 1, rem, es =>
     if rem.isEmpty then []
@@ -207,7 +209,7 @@ def layersOf : Nat → List Nat → List (Nat × Nat) → List (List Nat)
 
 /-- Build the Tamarin-style graph from a constraint context as it is given, printing terms with
 `pr`: a caller gives it a context's expansion followed by its nodes (`Ctx.sourceView`). -/
-def buildGraphWith (pr : Printer Sig) (ctx : Ctx Sig) : Graph :=
+@[expose] def buildGraphWith (pr : Printer Sig) (ctx : Ctx Sig) : Graph :=
   let r := collect pr ctx
   let slots :=
     (r.ruleAts.map (·.1)) ++ (r.prems.map (·.1)) ++ (r.facts.map (·.1)) ++
@@ -264,27 +266,27 @@ def buildGraph (ctx : Ctx Sig) : Graph := buildGraphWith .plain ctx.sourceView
 /-! ## Text rendering -/
 
 /-- The node whose representative slot is `rep`. -/
-def nodeAt (g : Graph) (rep : Nat) : Node :=
+@[expose] def nodeAt (g : Graph) (rep : Nat) : Node :=
   (g.nodes.find? (fun n => n.slots.headD 0 == rep)).getD {}
 
 /-- A node's slots, `#a = #b`. -/
-def slotsLabel (n : Node) : String :=
+@[expose] def slotsLabel (n : Node) : String :=
   String.intercalate " = " (n.slots.map (s!"#{·}"))
 
 /-- A rule-less node with actions is an action node (Tamarin's lemma/adversary
 nodes) and shows the actions as its title. -/
-def titleOf (n : Node) : String :=
+@[expose] def titleOf (n : Node) : String :=
   match n.rules with
   | [] => if n.actions.isEmpty then "?" else String.intercalate "  " n.actions
   | rs => String.intercalate " = " rs
 
 /-- Show the separate action row only for proper rule instances. -/
-def rowActions (n : Node) : List String :=
+@[expose] def rowActions (n : Node) : List String :=
   if n.rules.isEmpty then [] else n.actions
 
 /-- The plain-text rendering: nodes in happens-before order with their
 outgoing edges, then the global notes. -/
-def renderText (g : Graph) : String := Id.run do
+@[expose] def renderText (g : Graph) : String := Id.run do
   let mut out := "── constraint graph (happens-before order) ──\n"
   for layer in g.layers do
     for rep in layer do
@@ -313,14 +315,14 @@ Each reduction is rendered back into the *named tactic* that selects exactly it 
 /-- Spell a head as a Lean identifier: a name the parser cannot read as an
 identifier (spaces, `.`, a leading digit — `Sig.factName` is an arbitrary
 string) is `«…»`-quoted, exactly as `Name.mkSimple` round-trips it. -/
-def identOf (s : String) : String :=
+@[expose] def identOf (s : String) : String :=
   let ok := fun (c : Char) => c.isAlphanum || c == '_' || c == '\'' || c == '!' || c == '?'
   if s.isEmpty || s.front.isDigit || !s.all ok then "«" ++ s ++ "»" else s
 
 /-- Candidate occurrences of facts for `chase <head> <n>`, in context order — mirrors `ctxFacts`
 + `pickMatch`, which select by the registry's own name, exactly: the premises of the context's
 nodes, in the state at their slots, as the search and the step tactics read them. -/
-def occurrenceCandidates (ctx : Ctx Sig) (head : String) :
+@[expose] def occurrenceCandidates (ctx : Ctx Sig) (head : String) :
     List (GFactPattern Sig × TimeMetaId) :=
   ctx.flatMap fun
     | .node s n => n.premises.filterMap fun F =>
@@ -329,14 +331,14 @@ def occurrenceCandidates (ctx : Ctx Sig) (head : String) :
 
 /-- The slot of the first occurrence of the fact `F` in a state, in context order: the occurrence
 `chase F` takes without an index. -/
-def frontSlot? (F : GFactPattern Sig) (ctx : Ctx Sig) : Option TimeMetaId :=
+@[expose] def frontSlot? (F : GFactPattern Sig) (ctx : Ctx Sig) : Option TimeMetaId :=
   (ctx.flatMap fun c => match c with
     | .node slot n => if n.premises.contains F then [slot] else []
     | _ => []).head?
 
 /-- The observations whose action has the head `head`, with their slots, in the order the
 `origin` tactic numbers them. -/
-def observationCandidates (ctx : Ctx Sig) (head : String) :
+@[expose] def observationCandidates (ctx : Ctx Sig) (head : String) :
     List (GActionPattern Sig × TimeMetaId) :=
   ctx.expand.filterMap fun
     | .formula (.atom true (.action A s)) =>
@@ -345,7 +347,7 @@ def observationCandidates (ctx : Ctx Sig) (head : String) :
 
 /-- The 1-based disambiguation index the named tactic needs (empty when the
 name alone is unambiguous). -/
-def idxSuffix [BEq α] (cands : List α) (x : α) : String :=
+@[expose] def idxSuffix [BEq α] (cands : List α) (x : α) : String :=
   if cands.length ≤ 1 then ""
   else match cands.findIdx? (· == x) with
     | some i => s!" {i + 1}"
@@ -361,7 +363,7 @@ def branchSuffix {α : Type} (cs : List α) : String :=
 /-- Render the reduction `r` at `ctx` as `(tactic text, description)`, printing terms with
 `pr`.  The tactic text is empty when no named tactic selects the move individually (it is then
 the head move for bare `chase`, or swept by `saturate`). -/
-def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × String
+@[expose] def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × String
   | .freshUnique n =>
       (match n with
         | .metaVar id => s!"collide {id.val}"

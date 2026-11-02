@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Search.Seed
-public import Tamalean.Core.Proof.Checker.InstantiateSound
+import Tamalean.Core.Proof.Checker.InstantiateSound
 public import Tamalean.Core.NonRedundant.Redundancy
-public import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Core.Normalized.NodeSound
 
 /-!
 # The seed of a lemma: the proofs
@@ -28,7 +28,7 @@ The proof follows `seedOf`:
   the consequent mentions (`mem_slotPositions`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Seed
 
@@ -359,7 +359,7 @@ theorem freeTimes_simpGoal (ψ : TraceFormula Sig) :
 
 /-- The formula with the universals of the prefix `bs` around `body`: the inverse of
 `peelPrefix`. -/
-def closeAll : List Binder → TraceFormula Sig → TraceFormula Sig
+@[expose] def closeAll : List Binder → TraceFormula Sig → TraceFormula Sig
   | [], b => b
   | .msg x :: bs, b => .allM .msg x (closeAll bs b)
   | .time i :: bs, b => .allT i (closeAll bs b)
@@ -562,7 +562,7 @@ theorem applySubst_single (u v p : Nat) :
     applySubst [(u, v)] p = if p = u then v else p := rfl
 
 /-- **A substitution the solving builds**: idempotent, and within the prefix's positions. -/
-def GoodSubst (n : Nat) (al : List (Nat × Nat)) : Prop :=
+@[expose] def GoodSubst (n : Nat) (al : List (Nat × Nat)) : Prop :=
   (∀ p, applySubst al (applySubst al p) = applySubst al p) ∧
     ∀ p < n, applySubst al p < n
 
@@ -583,7 +583,7 @@ theorem goodSubst_snoc {n : Nat} {al : List (Nat × Nat)} (g : GoodSubst n al) {
     · exact g.2 p hp
 
 /-- The positions of the two sides of a time equation between two time points of the prefix. -/
-def EqSides (ts : List TimeMetaId) (c : TraceFormula Sig) (a b : Nat) : Prop :=
+@[expose] def EqSides (ts : List TimeMetaId) (c : TraceFormula Sig) (a b : Nat) : Prop :=
   ∃ i j, c = .tEq i j ∧ lastPos ts i < ts.length ∧ lastPos ts j < ts.length ∧
     a = lastPos ts i ∧ b = lastPos ts j
 

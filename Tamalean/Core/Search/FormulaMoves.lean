@@ -1,8 +1,9 @@
 module
 
-public import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.ReachedSound
 public import Tamalean.Core.Search.Invariant.GuardedUniversals
 public import Tamalean.Core.Search.GoalReader
+import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 
 /-!
 # The formula condition of the solved check, at a leaf of the search

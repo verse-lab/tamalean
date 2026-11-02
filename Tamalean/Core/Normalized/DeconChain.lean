@@ -3,7 +3,7 @@ module
 public import Tamalean.Engine.Syntax.Attacker
 public import Tamalean.Engine.Syntax.Deconstruction
 public import Tamalean.Engine.Normalized.RegistryEvidence
-public import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Normalized.Origination
 public import Tamalean.Core.Normalized.Providers
 
 /-!
@@ -30,7 +30,7 @@ The lemmas on the destruction shape of a rule (`DeconstructionFirst.destruction?
 `Deconstruction.lean`) are here too.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

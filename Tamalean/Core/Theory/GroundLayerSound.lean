@@ -2,8 +2,12 @@ module
 
 public import Tamalean.Engine.Theory.GroundLayer
 public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Theory.DestructorAlienHead
-public import Tamalean.Core.Theory.FreshSubtermSound
+import Tamalean.Core.Theory.DestructorAlienHead
+import Tamalean.Core.Theory.FreshSubtermSound
+public import Tamalean.Engine.Theory.FreshSubterm
+import Tamalean.Core.ModuloE.EquationsSound
+import Tamalean.Core.Theory.DestructorMatchSound
+import Tamalean.Core.Theory.VariantsSound
 
 /-!
 # The ground layer: the proofs

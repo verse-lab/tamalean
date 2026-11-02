@@ -4,6 +4,8 @@ public import Tamalean.Core
 public import Tamalean.Theories.DHGroup
 meta import Tamalean.Core
 meta import Tamalean.Theories.DHGroup
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Signed Diffie--Hellman model

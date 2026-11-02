@@ -1,8 +1,9 @@
 module
 
 public import Tamalean.Core.Search.ReachedSound
-public import Tamalean.Core.Search.Driver
+import Tamalean.Core.Search.Driver
 public import Tamalean.Engine.Search.SearchGoals
+import Tamalean.Core.Proof.Constraints.ConstraintSound
 
 /-!
 # What `certify` takes from the search
@@ -58,7 +59,7 @@ statements.  The kernel checks with the model's record, which is the same record
 Booleans are the checks' values (`RegistryEvidence.eq_ofChecks`), as the frontend records them.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 

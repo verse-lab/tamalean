@@ -1,6 +1,15 @@
 module
 
-public import Tamalean.Core.Search.EagerMoves
+import Tamalean.Core.Search.EagerMoves
+public import Tamalean.Engine.Search.SolvedCheck
+public import Tamalean.Engine.Search.Driver
+import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Search.AttackerMoves
+import Tamalean.Core.Search.GraphProgress
+import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.RealizationSound
+public import Mathlib.Data.Finset.Basic
+public import Mathlib.Data.List.GetD
 
 /-!
 # Two edges that edge uniqueness makes one
@@ -16,7 +25,7 @@ equal differ there is no case, and otherwise the one case adds the equality of t
 slots, which the leaf lacks, since they are of two classes.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 

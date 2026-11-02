@@ -2,12 +2,14 @@ module
 
 public import Tamalean.Engine.Proof.Invariants.KeyedOrigin
 public import Tamalean.Core.Proof.Invariants.InvariantCoverSound
-public import Tamalean.Core.Normalized.Origination
-public import Tamalean.Core.Proof.Constraints.ConstraintSound
-public import Tamalean.Core.Proof.Constraints.ExpandSound
-public import Tamalean.Core.Proof.Constraints.Extending
+import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Core.Proof.Constraints.Extending
 public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 public import Tamalean.Core.Theory.DestructorLayerSound
+import Tamalean.Core.Normalized.FreshnessSound
+import Tamalean.Core.Normalized.StandardRegistrySound
 
 /-!
 # Where a keyed term comes from: the proofs
@@ -18,7 +20,7 @@ which the graph source's certificate reads (`KeyedOriginGraphSound.lean`).  The 
 about is in `KeyedOrigin.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.KeyedOrigin
 

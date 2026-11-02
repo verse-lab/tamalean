@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.Normalized.ConstraintLanguageSound
 public import Tamalean.Core.Normalized.RegistrySound
+import Tamalean.Core.Normalized.Origination
 
 /-!
 # Nodes: the substitution lemma, node uniqueness, and the expansion
@@ -28,7 +29,7 @@ one instance.  The code it is about is in `Node.lean` and `ConstraintLanguage.le
 * **The expansion** (`Ctx.expand_holds`): a realized context realizes its expansion.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

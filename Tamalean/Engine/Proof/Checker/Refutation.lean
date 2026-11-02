@@ -1,13 +1,14 @@
 module
 
-public import Tamalean.Engine.Proof.Matching.CertCheck
-public import Tamalean.Engine.Proof.Constraints.Constraint
-public import Tamalean.Engine.Proof.Matching.MatchSound
-public import Tamalean.Engine.Proof.Sources.ConsumeBridge
-public import Tamalean.Engine.Normalized.Freshness
-public import Tamalean.Engine.Syntax.Attacker
-public import Tamalean.Engine.Normalized.Registry
+import Tamalean.Engine.Proof.Matching.CertCheck
+import Tamalean.Engine.Proof.Constraints.Constraint
+import Tamalean.Engine.Proof.Matching.MatchSound
+import Tamalean.Engine.Proof.Sources.ConsumeBridge
+import Tamalean.Engine.Normalized.Freshness
+import Tamalean.Engine.Syntax.Attacker
+import Tamalean.Engine.Normalized.Registry
 public import Tamalean.Engine.Syntax.Formula
+public import Tamalean.Engine.Syntax.Rule
 
 /-!
 # Refutation plans: a generic constraint-refutation framework
@@ -121,7 +122,7 @@ differ.  This file fixes the **datatypes** (the Phase-A→B contract); the repla
 checker and the solver build against them.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation
 
@@ -396,7 +397,7 @@ inductive NamedCloser where
   | freshTwice
   | pattern (k : Nat)
   | irreducibleHead
-  deriving DecidableEq, Inhabited, Repr
+  deriving @[expose] DecidableEq, Inhabited, Repr
 
 /-- How a leaf of a `LeafPlan` is closed: **in Lean's context** (`lean`), where the leaf is an
 obligation `CtxRealized registry dt leaf → False` that the tactic closes with Lean's automation
@@ -408,7 +409,7 @@ some of a leaf's constraints closes the leaf, since a realization of the leaf re
 inductive LeafHint where
   | lean
   | closer (c : NamedCloser) (keep : List Nat)
-  deriving DecidableEq, Inhabited, Repr
+  deriving @[expose] DecidableEq, Inhabited, Repr
 
 /-- **A plan with an explicit leaf for every branch**, each with its hint.  Its reductions are
 checked unpruned (`checkReductionR`): every case a reduction yields has a sub-plan, and a case

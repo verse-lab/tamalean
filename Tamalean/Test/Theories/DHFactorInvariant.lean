@@ -8,6 +8,8 @@ meta import Tamalean.Theories.DHGroup.FactorInvariant
 meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Test.Spthy.DHExponent
 meta import Tamalean.Test.Spthy.DHExponentProduct
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The multiplication restriction and the factor invariant, end to end
@@ -699,7 +701,7 @@ abbrev T := protocolSig.GTerm
 
 def x : T := .fresh 0
 def y : T := .fresh 1
-def g : T := .const "g"
+private def g : T := .const "g"
 
 /-- The factors of a product below a free symbol and in the base of an exponentiation are
 accessible… -/

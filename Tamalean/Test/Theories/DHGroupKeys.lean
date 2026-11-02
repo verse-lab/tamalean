@@ -2,6 +2,8 @@ module
 
 public import Tamalean.Examples.DH.Properties
 meta import Tamalean.Examples.DH.Properties
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The DH model: the two roles' keys, raw and modulo DH
@@ -10,7 +12,7 @@ Alice's and Bob's spellings of the shared key differ as syntax and agree modulo 
 hand-written terms and on the observations of the generated rules.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Theories.DHGroupKeys
 
@@ -18,7 +20,7 @@ open Tamalean.Core Tamalean.Examples.DH.DH
 
 /-! ## Raw syntax, and equality modulo DH -/
 
-def gT : protocolSig.GTerm := .const "g"
+private def gT : protocolSig.GTerm := .const "g"
 
 /-- The initiator's key after an honest run: `Y^x` with `Y = "g"^y`. -/
 def aliceKey (x y : protocolSig.GTerm) : protocolSig.GTerm :=
@@ -57,7 +59,7 @@ def agentB : protocolSig.GTerm := .const "B"
 def xT : protocolSig.GTerm := .fresh 0
 /-- Bob's exponent `~y`. -/
 def yT : protocolSig.GTerm := .fresh 1
-def gPow (e : protocolSig.GTerm) : protocolSig.GTerm := .func .exp [gT, e]
+private def gPow (e : protocolSig.GTerm) : protocolSig.GTerm := .func .exp [gT, e]
 
 /-- `Alice_recvAndSend` in the honest run: `ridA ?0, A ?1, B ?2, skA ?3, skB ?4,
 x ?5, Y ?6`, with the responder's honest `Y = "g"^~y`. -/

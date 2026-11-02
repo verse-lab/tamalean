@@ -6,6 +6,8 @@ public import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Core
 meta import Tamalean.Theories.DHGroup
 meta import Tamalean.Engine.Tactics.RefutationInteractive
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # A key from a share the attacker sends: the attack, through the variants of the key

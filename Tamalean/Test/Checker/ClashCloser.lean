@@ -2,6 +2,9 @@ module
 
 public import Tamalean.Core.Proof.Constraints.ClashCloserSound
 public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Core.Theory.DestructorMatchSound
+import Tamalean.Engine.Proof.Matching.MatchSound
+import Tamalean.Core
 
 /-!
 # The theory-aware clash closer, on a one-symbol signature
@@ -11,7 +14,7 @@ clash closer follows the registry's theory rather than the syntax, alone and thr
 and `checkPlan`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.ClashCloser
 
@@ -29,7 +32,7 @@ inductive Fun | mun
   deriving DecidableEq
 
 /-- A binary `mun` and nothing else: no protocol facts, no protocol actions. -/
-def sig : GProtocolSignature where
+@[expose] def sig : GProtocolSignature where
   FunSym := Fun
   funArity | .mun => 2
   funName | .mun => "mun"
@@ -42,13 +45,13 @@ def sig : GProtocolSignature where
   factName := fun f => f.elim
   actionName := fun a => a.elim
 
-def g : sig.GTerm := .const "g"
+private def g : sig.GTerm := .const "g"
 
-def a : sig.GTerm := .fresh 0
+private def a : sig.GTerm := .fresh 0
 
-def b : sig.GTerm := .fresh 1
+private def b : sig.GTerm := .fresh 1
 
-def un (s t : sig.GTerm) : sig.GTerm := .func .mun [s, t]
+private def un (s t : sig.GTerm) : sig.GTerm := .func .mun [s, t]
 
 /-- The same rule set under the two theories; only `theory` differs. -/
 def freeReg : GRuleRegistry sig := { rules := [] }

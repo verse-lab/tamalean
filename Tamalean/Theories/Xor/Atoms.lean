@@ -1,7 +1,10 @@
 module
 
-public import Tamalean.Theories.Xor.Composable
+import Tamalean.Theories.Xor.Composable
 public import Tamalean.Core.Theory.LayerAtomsSound
+public import Tamalean.Theories.Xor.NormalizeSpec
+import Tamalean.Core.Theory.BagCountSound
+public import Mathlib.Data.Finset.Basic
 
 /-!
 # xor-layer atoms: normalization cancels them, never invents one
@@ -30,7 +33,7 @@ not `xr`/`zr`.
   (`Tamalean.Theories.Xor.Exposure`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.Xor
 

@@ -67,7 +67,7 @@ from `FreshRequirements`).  Deconstruction before construction with fresh names 
 criterion, with one elimination (`freshStep`, `Builtin.deductionOrderFreshCriteria`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -89,7 +89,7 @@ def NoKDAfterKU (dt : GDetailedTrace Sig) : Prop :=
     dt
 
 /-- The step is a deconstruction at a symbol of `single`, at its first argument. -/
-def IsSingle (D : TheoryDeduction Sig) (st : GStep Sig) : Prop :=
+@[expose] def IsSingle (D : TheoryDeduction Sig) (st : GStep Sig) : Prop :=
   ∃ g ∈ D.single, st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g 0
 
 /-- **What building `KU t` from public names needs of a registry with normal deduction `D`**:
@@ -391,7 +391,7 @@ other term is coerced.  Unlike pairing's derivation (`deriveKU`), a component is
 when the run knows it neither as `KU` nor as `KD`, so that no `KD` of a term comes after its
 `KU`; with `fresh`, a component without a fresh name is built from public names instead
 (`constructKU`), so that no `KD` of such a term is concluded. -/
-def kuFromKD (fresh : Bool) (cur : GDetailedTrace Sig) : Sig.GTerm → GDetailedTrace Sig
+@[expose] def kuFromKD (fresh : Bool) (cur : GDetailedTrace Sig) : Sig.GTerm → GDetailedTrace Sig
   | .func f args =>
       match headFor registry heads f args.length with
       | some h => kuComponents fresh h args cur 0 args ++ [constructStep registry h args]
@@ -401,7 +401,7 @@ def kuFromKD (fresh : Bool) (cur : GDetailedTrace Sig) : Sig.GTerm → GDetailed
 /-- For the components `as` of `f(whole)`, the first of them the `i`-th: nothing where the run
 has its `KU`; with `fresh`, its construction from public names where it has no fresh name; its
 derivation where the run has its `KD`; and its projection and derivation otherwise. -/
-def kuComponents (fresh : Bool) (h : TransparentHead registry) (whole : List Sig.GTerm)
+@[expose] def kuComponents (fresh : Bool) (h : TransparentHead registry) (whole : List Sig.GTerm)
     (cur : GDetailedTrace Sig) : Nat → List Sig.GTerm → GDetailedTrace Sig
   | _, [] => []
   | i, a :: as =>
@@ -836,7 +836,7 @@ variable (registry)
 
 /-- **The step may be left out**: it logs only `KU`, the run has `KU` of every term it concludes
 `KU` of, and knows every term it concludes `KD` of. -/
-def skippableKU (acc : GDetailedTrace Sig) (st : GStep Sig) : Bool :=
+@[expose] def skippableKU (acc : GDetailedTrace Sig) (st : GStep Sig) : Bool :=
   st.lawfulRule.rule.actions.all (·.isKU) &&
     st.lawfulRule.rule.conclusions.all fun C =>
       match C with
@@ -845,7 +845,7 @@ def skippableKU (acc : GDetailedTrace Sig) (st : GStep Sig) : Bool :=
       | _ => false
 
 /-- The term a step concludes `KD` of, when it has no fresh name. -/
-def freshFreeKD? (st : GStep Sig) : Option Sig.GTerm :=
+@[expose] def freshFreeKD? (st : GStep Sig) : Option Sig.GTerm :=
   st.lawfulRule.rule.conclusions.findSome? fun C => match C with
     | .KD p =>
         if (st.theory.normTerm (p.eval st.valuation)).freshFree then
@@ -854,7 +854,7 @@ def freshFreeKD? (st : GStep Sig) : Option Sig.GTerm :=
     | _ => none
 
 /-- With `fresh`, the term a step concludes `KD` of, when it has no fresh name. -/
-def freshKD? (fresh : Bool) (st : GStep Sig) : Option Sig.GTerm :=
+@[expose] def freshKD? (fresh : Bool) (st : GStep Sig) : Option Sig.GTerm :=
   if fresh then freshFreeKD? st else none
 
 /-- **What answers a step of the original trace**, from the new run `acc` built so far, for the
@@ -863,7 +863,7 @@ theory symbols `inT` and the theory's block: nothing for a step that may be left
 `KD` of; for a deconstruction at a theory symbol, the step where the run has its `KD` premise and
 the theory's block otherwise; for a destruction, the step where the run has its carrier as `KD`
 and the walk down the carrier otherwise; the step itself for any other. -/
-def answerWith (fresh : Bool) (inT : Sig.FunSym → Bool)
+@[expose] def answerWith (fresh : Bool) (inT : Sig.FunSym → Bool)
     (block : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig)
     (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
   if skippableKU registry acc st then []
@@ -888,7 +888,7 @@ def answerWith (fresh : Bool) (inT : Sig.FunSym → Bool)
 /-- **The first pass, as a function**: a fold over the trace that keeps the new run built so
 far; each step's answer is appended without the steps that would derive known knowledge again
 (`appendNew`). -/
-def simulateWith (fresh : Bool) (inT : Sig.FunSym → Bool)
+@[expose] def simulateWith (fresh : Bool) (inT : Sig.FunSym → Bool)
     (block : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig)
     (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
   dt.foldl (fun acc st => appendNew acc (answerWith registry fresh inT block acc st)) []
@@ -1313,7 +1313,7 @@ variable (R : Requirements registry heads)
 
 /-- **The first pass**: no step concludes `KD t` after a step concluding `KU t`, and, with
 `fresh`, no step concludes `KD` of a term without a fresh name. -/
-def simulateAt (fresh : Bool) (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+@[expose] def simulateAt (fresh : Bool) (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
   simulateWith registry fresh R.deduction.deduction.inT R.closure.block dt
 
 /-- The first pass without fresh names. -/
@@ -1323,7 +1323,7 @@ abbrev simulate (dt : GDetailedTrace Sig) : GDetailedTrace Sig := R.simulateAt f
 deduction**, with fresh names when `fresh`: the first pass, then the second
 (`DeconstructionFirst.coerceKnown`), which turns a construction of a term deconstructed before
 into a `coerce`, unless the term is an application of a transparent head. -/
-def eliminateAt (fresh : Bool) (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+@[expose] def eliminateAt (fresh : Bool) (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
   DeconstructionFirst.coerceKnown (transparentTerm registry heads) (R.simulateAt fresh dt)
 
 /-- The elimination without fresh names. -/
@@ -1564,7 +1564,7 @@ of the built-in criteria with normal deduction: no step concludes `KD t` after a
 transparent, and no step concludes `KD` of a term without a fresh name (Tamarin's forbidden-`KD`
 condition).  One elimination establishes both (`Requirements.eliminateAt true`), and the
 criterion contributes the forbidden pattern `kdFresh`. -/
-def freshStep {heads : List (TransparentHead registry)} (R : Requirements registry heads)
+@[expose] def freshStep {heads : List (TransparentHead registry)} (R : Requirements registry heads)
     (F : FreshRequirements registry R.deduction.deduction) :
     RedundancyStep registry
       (Builtin.deductionCriteria registry heads R.deduction R.commutative).NonRedundant where
@@ -1627,7 +1627,7 @@ ordering of a deconstruction before a construction of one term (`Reduction.kdBef
 Tamarin's simplifier orders them (`exploitUniqueMsgOrder`), and the normal-form condition on the
 construction nodes of the symbols the theory names (`Reduction.constructionNormal`).  It is data; its certificate is
 `Builtin.deductionOrderEvidence_sound`. -/
-@[instance_reducible]
+@[expose, instance_reducible]
 def Builtin.deductionOrderEvidence (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (_hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads) :
@@ -1682,7 +1682,7 @@ deconstruction before construction and fresh names**: those with normal deductio
 criterion (`DeductionOrder.freshStep`: Tamarin's N6 and its forbidden-`KD` condition), for a
 registry that passes their requirements (`DeductionOrder.Requirements` and
 `DeductionOrder.FreshRequirements`). -/
-def Builtin.deductionOrderFreshCriteria (registry : GRuleRegistry Sig)
+@[expose] def Builtin.deductionOrderFreshCriteria (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
     RedundancyCriteria registry :=
@@ -1713,7 +1713,7 @@ before construction and fresh names**: that of the criteria with deconstruction 
 construction (`Builtin.deductionOrderEvidence`), and that the criteria include fresh names, which
 what builds or checks a concrete trace reads.  Its certificate is
 `Builtin.deductionOrderFreshEvidence_sound`. -/
-@[instance_reducible]
+@[expose, instance_reducible]
 def Builtin.deductionOrderFreshEvidence (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (_hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)

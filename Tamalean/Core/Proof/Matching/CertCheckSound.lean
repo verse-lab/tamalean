@@ -1,10 +1,12 @@
 module
 
 public import Tamalean.Engine.Proof.Matching.CertCheck
-public import Tamalean.Core.Proof.Matching.ValuationsBridge
-public import Tamalean.Core.Theory.ClashSound
-public import Tamalean.Core.Normalized.Origination
-public import Tamalean.Core.Proof.Matching.UnifySound
+import Tamalean.Core.Proof.Matching.ValuationsBridge
+import Tamalean.Core.Theory.ClashSound
+import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Proof.Matching.UnifySound
+public import Tamalean.Core.Theory.TheorySound
+public import Mathlib.Data.Finset.Basic
 
 /-!
 # The carrier gate: the proofs

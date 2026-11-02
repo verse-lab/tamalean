@@ -3,8 +3,10 @@ module
 public import Tamalean.Theories.DHGroup.Normalize
 public import Tamalean.Theories.ACU
 public import Tamalean.Engine.Theory.Groups
+import Tamalean.Core.Theory.BagCountSound
+import Tamalean.Core.Theory.TermOrderSound
 
-@[expose] public section
+public section
 
 open Tamalean.Core
 
@@ -46,11 +48,11 @@ section Flat
 variable (mult inv one : TSig.FunSym)
 
 /-- A **group atom**: neither a binary `mult`, nor a unary `inv`, nor `one`. -/
-def IsGAtom (t : GTerm TSig) : Prop :=
+@[expose] def IsGAtom (t : GTerm TSig) : Prop :=
   ¬ Spine.IsApp mult t ∧ (∀ a, t ≠ .func inv [a]) ∧ t ≠ .func one []
 
 /-- `v` occurs in the numerator or in the denominator. -/
-def InBag (v : GTerm TSig) (X : SBag TSig) : Prop := v ∈ X.1 ∨ v ∈ X.2
+@[expose] def InBag (v : GTerm TSig) (X : SBag TSig) : Prop := v ∈ X.1 ∨ v ∈ X.2
 
 variable {mult inv one}
 
@@ -359,7 +361,7 @@ theorem mem_cancelCommon {v : GTerm TSig} {P Q : List (GTerm TSig)}
     exact Or.inr (List.count_pos_iff.mp (show 0 < List.count v Q by omega))
 
 /-- The integer coefficient of atom `x` in a signed bag. -/
-def gcoef (x : GTerm TSig) (X : SBag TSig) : Int :=
+@[expose] def gcoef (x : GTerm TSig) (X : SBag TSig) : Int :=
   (List.count x X.1 : Int) - (List.count x X.2 : Int)
 
 @[simp] theorem gcoef_gadd (x : GTerm TSig) (X Y : SBag TSig) :
@@ -453,7 +455,7 @@ variable {mult inv one : TSig.FunSym}
 
 variable (mult inv one) in
 /-- The integer coefficient of atom `x` in the group expression `t`. -/
-def coef (x t : GTerm TSig) : Int := gcoef x (gflat mult inv one t)
+@[expose] def coef (x t : GTerm TSig) : Int := gcoef x (gflat mult inv one t)
 
 theorem gNF_def (X : SBag TSig) :
     gNF mult inv one X = genc mult inv one (nfPair X).1 (nfPair X).2 := rfl
@@ -651,7 +653,7 @@ theorem congr1 (f : TSig.FunSym) {a a' : GTerm TSig} (ha : EquationalEq E a a') 
 
 variable (mult inv one) in
 /-- The unnormalized **signed encoding** of a bag: `mult(comb P, inv(comb Q))`. -/
-def senc (X : SBag TSig) : GTerm TSig :=
+@[expose] def senc (X : SBag TSig) : GTerm TSig :=
   .func mult [encode mult one X.1, .func inv [encode mult one X.2]]
 
 section

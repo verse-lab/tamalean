@@ -3,6 +3,9 @@ module
 public import Tamalean.Core.Search.UniversalsHold
 public import Tamalean.Core.Search.Invariant.GuardSim
 public import Tamalean.Core.Search.Resolution
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Search.FormulaMoves
+import Tamalean.Core.Search.SearchInstances
 
 /-!
 # The saturation reads a match at the values of a universal's guards
@@ -57,7 +60,7 @@ and binds `y` and `z` by the next two guards; the second pass reads `y = z`
 (`SolvedGuardOrder` in `Tamalean/Test/Search/SolvedFormulas.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 
@@ -2036,7 +2039,7 @@ variable {registry : GRuleRegistry Sig}
 /-- **The leaf observes the action of each action guard of `g` at the values `v`, `w` of its
 binders**: at the slot `slot` gives the guard's binder, of the binder's time point, the leaf
 observes an action whose value under `tv` is the guard's action under the guards' valuation. -/
-def GuardsObservedAt (T : GTheory Sig) (own : Ctx Sig) (g : Guarded Sig) (tv : Sig.TermValuation)
+@[expose] def GuardsObservedAt (T : GTheory Sig) (own : Ctx Sig) (g : Guarded Sig) (tv : Sig.TermValuation)
     (iv : TimeValuation) (v : TermMetaId → Sig.GTerm) (w : TimeMetaId → Nat)
     (slot : TimeMetaId → TimeMetaId) : Prop :=
   ∀ p ∈ g.guards, iv (slot p.2) = w p.2 ∧ ∃ A, (A, slot p.2) ∈ observedList own ∧

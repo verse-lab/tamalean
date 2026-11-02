@@ -4,6 +4,8 @@ public import Tamalean.Examples.Xor.FreshOrigin
 public import Tamalean.Theories.Xor.Bag
 meta import Tamalean.Examples.Xor.FreshOrigin
 meta import Tamalean.Theories.Xor.Bag
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # LAK06: `noninjectiveagreementTAG`
@@ -49,7 +51,7 @@ The cases:
   induction hypothesis).
 -/
 
-@[expose] public section
+public section
 
 open Tamalean.Core Tamalean.Core.KnowledgeInvariant Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat subterm_theory_head)

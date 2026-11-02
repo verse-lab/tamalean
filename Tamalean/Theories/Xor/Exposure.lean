@@ -1,7 +1,12 @@
 module
 
-public import Tamalean.Theories.Xor.Atoms
-public import Tamalean.Core.Proof.Invariants.TheoryExposureSound
+import Tamalean.Theories.Xor.Atoms
+import Tamalean.Core.Proof.Invariants.TheoryExposureSound
+public import Tamalean.Engine.Proof.Invariants.TheoryExposure
+public import Tamalean.Core.Theory.LayerAtomsSound
+public import Tamalean.Theories.Xor.NormalizeSpec
+public import Mathlib.Data.Finset.Basic
+public import Mathlib.Data.List.GetD
 
 /-!
 # The exposure law for Tamarin's xor theory with a model's destructors
@@ -16,7 +21,7 @@ registry, for a model with ground equations), with the open table
 positions its destructor equations project through.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.Xor
 

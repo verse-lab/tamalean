@@ -1,6 +1,7 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Decompositions
+import Tamalean.Core.Search.Invariant.Decompositions
+public import Tamalean.Core.Search.Invariant.Pieces
 
 /-!
 # Every chain of a context the checker reaches starts at a step that concludes a `KD`

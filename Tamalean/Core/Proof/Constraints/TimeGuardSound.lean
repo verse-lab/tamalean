@@ -1,7 +1,9 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.TimeGuard
-public import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
 
 /-!
 # The ordering of time points, read off a context: the proofs
@@ -11,7 +13,7 @@ context's ordering refutes (`refutedIn`), and of the time-guard, order and adjac
 on it.  The code is in `TimeGuard.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

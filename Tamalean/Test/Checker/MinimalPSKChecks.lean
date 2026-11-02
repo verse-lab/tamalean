@@ -13,7 +13,7 @@ Kernel-reduction tests over MinimalPSK's registry of the search's judgement of a
 refinement's schema is resolved against a query.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.MinimalPSKChecks
 

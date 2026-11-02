@@ -242,7 +242,7 @@ attack on a lemma over non-redundant traces, are tested in
 `Tamalean/Test/Redundancy/NonRedundantWitness.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Search.AttackExtraction
 

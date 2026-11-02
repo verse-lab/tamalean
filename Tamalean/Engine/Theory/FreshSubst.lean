@@ -1,6 +1,7 @@
 module
 
-public import Tamalean.Engine.Theory.NormalizationSpec
+import Tamalean.Engine.Theory.NormalizationSpec
+public import Tamalean.Engine.ModuloE.Equations
 
 /-!
 # Substituting fresh atoms, and the law that makes open terms comparable

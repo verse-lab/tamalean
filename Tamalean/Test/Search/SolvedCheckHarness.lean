@@ -8,6 +8,8 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Engine.Search.SolvedCheck
 meta import Tamalean.Core.Normalized.Providers
 meta import Tamalean.Core.Normalized.WitnessSound
+import Tamalean.Core
+meta import Tamalean.Core
 
 /-!
 # The solved check against the trace builder: the harness

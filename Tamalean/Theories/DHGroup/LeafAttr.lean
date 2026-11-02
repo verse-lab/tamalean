@@ -10,7 +10,7 @@ its `Leaf.LeafTheory` instance (`DHGroup.leafTheory`), together with `tamalean_a
 second only for a leaf the search judged closed by the degrees of the group of exponents.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.DHGroup
 

@@ -1,6 +1,8 @@
 module
 
 public import Tamalean.Core.Normalized.DestructorFreeSound
+import Tamalean.Core.Normalized.Origination
+import Tamalean.Core
 
 /-!
 # Why some law about the normalizer is still needed
@@ -8,7 +10,7 @@ public import Tamalean.Core.Normalized.DestructorFreeSound
 A counterexample for `Tamalean/Core/Normalized/DestructorFreeSound.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Semantics.CollapseCounterexample
 
@@ -35,14 +37,14 @@ inductive Fun where
   | d
   deriving DecidableEq
 
-def tsig : GTermSignature where
+@[expose] def tsig : GTermSignature where
   FunSym := Fun
   funArity := fun _ => 1
   funName := fun f => match f with | .h => "h" | .d => "d"
   funSymbols := [.h, .d]
   isDestructor := fun f => match f with | .h => false | .d => true
 
-def sig : GProtocolSignature where
+@[expose] def sig : GProtocolSignature where
   toGTermSignature := tsig
   FactSym := Empty
   ActionSym := Empty

@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Theory.SpineSubterm
+import Tamalean.Core.Theory.SpineSubterm
 
 /-!
 # The AC engine is composable
@@ -11,7 +11,7 @@ specification `A`: so every builtin the AC engine provides (the empty theory, mu
 combines with a model's destructor equations.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.AC
 

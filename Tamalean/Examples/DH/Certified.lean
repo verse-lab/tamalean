@@ -8,6 +8,8 @@ meta import Tamalean.Examples.DH.PossibilityLaw
 meta import Tamalean.Examples.DH.Properties
 meta import Tamalean.Examples.DH.Modulo
 meta import Tamalean.Engine.Tactics.RefutationInteractive
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # `dh.spthy`'s security lemmas and `exec`, found by the search
@@ -59,7 +61,7 @@ This file is also the regression test for the sources, the checker's theory-awar
 stops building.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Examples.DH.Certified
 

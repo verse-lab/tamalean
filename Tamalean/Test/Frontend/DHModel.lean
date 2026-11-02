@@ -4,6 +4,8 @@ public import Tamalean.Examples.DH.Model
 public import Tamalean.Examples.DH.Modulo
 meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Examples.DH.Modulo
+import Tamalean.Theories.DHGroup.LeafAttr
+meta import Tamalean.Theories.DHGroup.LeafAttr
 
 /-!
 # The DH model, pinned down
@@ -13,7 +15,7 @@ layers of its carrier, the attacker's axioms and the rules' validity; and the eq
 model's statements are modulo (`Tamalean/Examples/DH/Modulo.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Frontend.DHModel
 

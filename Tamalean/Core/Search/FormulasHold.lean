@@ -1,11 +1,18 @@
 module
 
 public import Tamalean.Core.Search.RealizationSound
-public import Tamalean.Core.Search.LayoutSound
-public import Tamalean.Core.Search.ProgressMoves
-public import Tamalean.Core.Proof.Constraints.TimeGuardSound
-public import Tamalean.Core.Normalized.FormulaInstSound
-public import Tamalean.Core.Normalized.ConstraintEvalSound
+import Tamalean.Core.Search.LayoutSound
+import Tamalean.Core.Search.ProgressMoves
+import Tamalean.Core.Proof.Constraints.TimeGuardSound
+import Tamalean.Core.Normalized.FormulaInstSound
+import Tamalean.Core.Normalized.ConstraintEvalSound
+public import Tamalean.Engine.Search.Reachable
+public import Tamalean.Core.Normalized.WitnessSound
+import Tamalean.Core.Normalized.ConstructorLaws
+import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Search.Invariant.SidesRecorded
+import Tamalean.Core.Search.SolvedFormSound
 
 /-!
 # The formulas of a solved leaf on the built trace
@@ -69,7 +76,7 @@ that logs a `KU` or a `K` logs nothing else (`GRuleRegistry.attackerActionsAlone
 scope asks of a model.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -77,7 +84,7 @@ variable {Sig : GProtocolSignature}
 
 /-- **The nesting of a formula**: of its connectives and quantifiers; `0` at an atom, `⊤` and `⊥`.
 A substitution keeps it (`NNFFormula.nesting_subst`). -/
-def NNFFormula.nesting : NNFFormula Sig → Nat
+@[expose] def NNFFormula.nesting : NNFFormula Sig → Nat
   | .tt | .ff | .atom _ _ => 0
   | .and a b | .or a b => max a.nesting b.nesting + 1
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.nesting + 1
@@ -590,7 +597,7 @@ theorem termConsts_encodeMetas (off : Nat) :
       exact List.flatMap_congr ih
 
 /-- **The fresh atoms of a pattern lie below `B`, and its public names are among `U`.** -/
-def PatWithin (B : Nat) (U : List String) (p : GTermPattern TSig) : Prop :=
+@[expose] def PatWithin (B : Nat) (U : List String) (p : GTermPattern TSig) : Prop :=
   p.freshCeil ≤ B ∧ ∀ c ∈ patConsts p, c ∈ U
 
 /-- The ceiling of a list of patterns is below `B` where each pattern's is. -/
@@ -748,12 +755,12 @@ end Within
 
 /-- The base of the fresh names `openNames` gives: above every fresh name of the leaf's patterns
 and the rules'. -/
-def openBase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Nat :=
+@[expose] def openBase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Nat :=
   (ctx.flatMap constraintArgs ++ registry.rules.flatMap ruleArgs).foldl
     (fun b p => max b p.freshCeil) 0
 
 /-- The public names the leaf's patterns and the rules' mention. -/
-def usedNames (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List String :=
+@[expose] def usedNames (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List String :=
   (ctx.flatMap constraintArgs ++ registry.rules.flatMap ruleArgs).flatMap patConsts
 
 /-- **The construction's names for the variables a leaf leaves open are faithful**: two variables
@@ -763,7 +770,7 @@ not sort public, and to the `i`-th one it sorts public the `i`-th primed name `A
 (`publicName`).  So two variables always get two names (`openNames_injective`), and the names are
 faithful wherever no name the leaf or the rules mention has a prime
 (`openNamesFaithful_of_unprimed`). -/
-def OpenNamesFaithful (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
+@[expose] def OpenNamesFaithful (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
   (∀ m m' : TermMetaId, openNames registry ctx m = openNames registry ctx m' → m = m') ∧
     ∀ m c, openNames registry ctx m = .const c → c ∉ usedNames registry ctx
 

@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Normalized.TraceEval
+public import Tamalean.Engine.Normalized.Registry
 
 /-!
 # Witness traces, checked by evaluation

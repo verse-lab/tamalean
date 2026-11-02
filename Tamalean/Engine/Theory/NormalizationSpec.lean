@@ -57,7 +57,7 @@ normalized evaluations or emit normalized argument equations for the kernel chec
 The proofs about these definitions are in `NormalizationSpecSound.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Normalization
 
@@ -73,23 +73,23 @@ mutual
 
 /-- Normalize a term by rebuilding it with `nm` instead of `GTerm.func`.  Structural,
 so it reduces in the kernel. -/
-def norm (nm : NormConstructor TSig) : GTerm TSig → GTerm TSig
+@[expose] def norm (nm : NormConstructor TSig) : GTerm TSig → GTerm TSig
   | .fresh n => .fresh n
   | .const s => .const s
   | .func f args => nm f (normList nm args)
 
-def normList (nm : NormConstructor TSig) : List (GTerm TSig) → List (GTerm TSig)
+@[expose] def normList (nm : NormConstructor TSig) : List (GTerm TSig) → List (GTerm TSig)
   | [] => []
   | t :: ts => norm nm t :: normList nm ts
 
 end
 
 /-- `t` is already in normal form. -/
-def IsNormalized (nm : NormConstructor TSig) (t : GTerm TSig) : Prop := norm nm t = t
+@[expose] def IsNormalized (nm : NormConstructor TSig) (t : GTerm TSig) : Prop := norm nm t = t
 
 /-- **The property worth having**: syntactic equality of normal forms *is* equality
 modulo `E`.  Everything downstream of a normalizer needs exactly this. -/
-def IsNormalizingFor (E : Equations TSig) (N : GTerm TSig → GTerm TSig) : Prop :=
+@[expose] def IsNormalizingFor (E : Equations TSig) (N : GTerm TSig → GTerm TSig) : Prop :=
   ∀ s t, EquationalEq E s t ↔ N s = N t
 
 /-- The two local conditions that make a normalizing constructor **sound**: it never
@@ -134,7 +134,7 @@ this is the first thing that would break. -/
 section Free
 
 /-- `GTerm.func`, as a normalizing constructor. -/
-def freeNorm (TSig : GTermSignature) : NormConstructor TSig := fun f args => .func f args
+@[expose] def freeNorm (TSig : GTermSignature) : NormConstructor TSig := fun f args => .func f args
 
 end Free
 

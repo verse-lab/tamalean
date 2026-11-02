@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Core.Search.Invariant.InstanceSim
 public import Tamalean.Core.Normalized.TraceEvalDecided
-public import Tamalean.Core.Theory.FreshSubstSound
+import Tamalean.Core.Theory.FreshSubstSound
 
 /-!
 # What the witness evaluator reads of a quantifier survives a capture-free substitution
@@ -17,7 +17,7 @@ and a rewriting into a pattern of the same positions (`esim_replaceFormula`) giv
 as `Sim` has them for the check's reading of a universal (`GuardSim.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 

@@ -12,6 +12,8 @@ meta import Tamalean.Core.Proof.Sources.TraceFacts
 meta import Tamalean.Core.Proof.Sources.Deduction
 meta import Tamalean.Core.Theory.DestructorAlienHead
 meta import Tamalean.Core.Proof.Sources.TheorySources
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Where a signed-DH term comes from, over Tamarin's full DH theory
@@ -47,7 +49,7 @@ cancelling `inv`, `inv(t)`, or a `mult`-product with `t` among its factors — w
 Tamarin's per-builtin DH deduction rules and normal-form conditions do their work.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Examples.DH.SourcesGroup
 

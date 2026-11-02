@@ -15,7 +15,7 @@ It is untrusted and words messages only: those of the tactic `witness` on a witn
 and those about a trace built from a leaf of a failed search (`SolvedForm.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Witness
 
@@ -51,7 +51,7 @@ def whyNot (T : GTheory Sig) (s : StateD Sig) (r : GLawfulProtocolRule Sig)
           | none => "it cannot fire"
 
 /-- The first step of a witness that cannot fire, from `s`, with the reason. -/
-def diagnoseReplay (registry : GRuleRegistry Sig) :
+@[expose] def diagnoseReplay (registry : GRuleRegistry Sig) :
     StateD Sig → Nat → List (StepD Sig) → Option String
   | _, _, [] => none
   | s, k, st :: sts =>
@@ -70,13 +70,13 @@ def diagnoseReplay (registry : GRuleRegistry Sig) :
                 {whyNot registry.theory s r st.valuation}{arity}"
 
 /-- A fresh name the labels generate twice, with the two steps. -/
-def diagnoseFresh (L : Labels Sig) : Option String :=
+@[expose] def diagnoseFresh (L : Labels Sig) : Option String :=
   let occ := freshOccs L
   occ.findSome? fun a => (occ.find? fun b => decide (a.1 = b.1) && decide (a.2 ≠ b.2)).map
     fun b => s!"the fresh name {a.1} is generated twice, at steps {a.2} and {b.2}"
 
 /-- A formula, for a message. -/
-def showF (φ : NNFFormula Sig) : String := Refutation.Graph.renderFormula φ
+@[expose] def showF (φ : NNFFormula Sig) : String := Refutation.Graph.renderFormula φ
 
 /-- Where the evaluator leaves `φ` undecided: the first quantifier it cannot decide. -/
 partial def undecided (T : GTheory Sig) (L : Labels Sig) :
@@ -165,7 +165,7 @@ partial def whyFalse (T : GTheory Sig) (L : Labels Sig) :
 
 /-- **Why a witness fails the check**, or `""` when it passes: the first step that cannot fire, a
 fresh name generated twice, or why the evaluator does not find the formula true on the labels. -/
-def diagnose (registry : GRuleRegistry Sig) (φ : TraceFormula Sig) (w : List (StepD Sig)) :
+@[expose] def diagnose (registry : GRuleRegistry Sig) (φ : TraceFormula Sig) (w : List (StepD Sig)) :
     String :=
   match diagnoseReplay registry ⟨[], []⟩ 0 w with
   | some msg => msg

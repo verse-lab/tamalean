@@ -2,7 +2,11 @@ module
 
 public import Tamalean.Engine.Proof.Invariants.TheoryExposure
 public import Tamalean.Core.Theory.LayerAtomsSound
-public import Tamalean.Core.Proof.Invariants.InvariantCoverSound
+import Tamalean.Core.Proof.Invariants.InvariantCoverSound
+import Tamalean.Core.Proof.Invariants.ExposureCoverSound
+import Tamalean.Core.Theory.DestructorMatchSound
+public import Mathlib.Data.Finset.Basic
+public import Mathlib.Data.List.GetD
 
 /-!
 # The exposure law of a theory with destructors, once for all such carriers
@@ -36,7 +40,7 @@ exposure table (`entryValid`) against it by `decide`, with no proof of its own.
 The definitions it is about are in `TheoryExposure.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Exposure
 

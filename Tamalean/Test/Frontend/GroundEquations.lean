@@ -6,6 +6,8 @@ public import Tamalean.Theories.DHGroup
 meta import Tamalean.Core
 meta import Tamalean.Core.Normalized.GroundConservativeSound
 meta import Tamalean.Theories.DHGroup
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Frontend: equations with a ground right-hand side

@@ -1,13 +1,17 @@
 module
 
 public import Tamalean.Engine.Proof.Sources.GraphSourceCases
-public import Tamalean.Core.Proof.Sources.SourceCasesSound
-public import Tamalean.Core.Proof.Checker.ExploitSound
-public import Tamalean.Core.Normalized.Origination
-public import Tamalean.Core.Proof.Constraints.ConstraintSound
-public import Tamalean.Core.Proof.Constraints.ExpandSound
-public import Tamalean.Core.Proof.Constraints.Extending
-public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+import Tamalean.Core.Proof.Sources.SourceCasesSound
+import Tamalean.Core.Proof.Checker.ExploitSound
+import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Core.Proof.Constraints.Extending
+import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+public import Tamalean.Core.Proof.Sources.GraphSourcesSound
+import Tamalean.Core.Proof.Checker.RenameSound
+import Tamalean.Core.Proof.Sources.TraceFacts
+public import Mathlib.Data.List.GetD
 
 /-!
 # The cases of a graph source that an invariant proves: the proofs

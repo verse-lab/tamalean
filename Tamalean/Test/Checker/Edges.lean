@@ -27,7 +27,7 @@ An edge (`Constraint.edge s k t l`) says that conclusion `k` of the step at `#s`
 * the axioms.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.Edges
 

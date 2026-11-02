@@ -344,7 +344,7 @@ the frontend states, and what follows for the lemmas of the examples:
 * the axioms.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.FullAttacker.Frontend
 
@@ -635,7 +635,7 @@ open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 
 /-- A lemma proved against the full attacker, as a lemma to seed: it holds on every trace of the
 registry's attacker, by the inclusion. -/
-def registerUnique : ReusableLemma registry :=
+@[expose] def registerUnique : ReusableLemma registry :=
   ReusableLemma.ofFullAttacker
     (show ModuloTheory.Holds registry.withDestructorConstructions _ from register_fresh_unique)
 
@@ -684,16 +684,16 @@ open DH.DH
 
 abbrev Term := protocolSig.GTerm
 
-def A : Term := .const "A"
-def B : Term := .const "B"
-def skA : Term := .fresh 0
-def skB : Term := .fresh 1
-def ridA : Term := .fresh 2
-def x : Term := .fresh 3
-def Y : Term := .const "y"
-def gx : Term := .func .exp [.const "g", x]
+private def A : Term := .const "A"
+private def B : Term := .const "B"
+private def skA : Term := .fresh 0
+private def skB : Term := .fresh 1
+private def ridA : Term := .fresh 2
+private def x : Term := .fresh 3
+private def Y : Term := .const "y"
+private def gx : Term := .func .exp [.const "g", x]
 /-- The first-flight payload with a share of the attacker's choice, which he signs himself. -/
-def forged : Term := .func .format [.const "0", B, A, gx, Y]
+private def forged : Term := .func .format [.const "0", B, A, gx, Y]
 
 /-- **The attack on `types` restated over `K`**: the attacker corrupts the responder's key, signs
 a first-flight payload with a share `'y'` of his own, and sends the signed message.  The initiator

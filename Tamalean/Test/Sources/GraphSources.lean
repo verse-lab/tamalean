@@ -27,7 +27,7 @@ On `chain_wrapped.spthy`, with the entry of `KU(senc(?0, ?1))` and the using con
 * The axioms.
 -/
 
-@[expose] public section
+public section
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Test.Sources.SourceCases.ChainWrapped
@@ -37,7 +37,7 @@ namespace Tamalean.Test.Sources.GraphSources
 abbrev S := protocolSig
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 abbrev D : CriteriaData S := criteria.checkerData
-def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
+private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 private def sencP (m k : S.GTermPattern) : S.GTermPattern := .func .senc [m, k]
 
 /-- A context, printed. -/
@@ -172,7 +172,7 @@ def wrapCtx : Ctx S :=
 example : Supply.ofCtx wrapCtx = ⟨6, 5⟩ := by decide +kernel
 
 /-- `solvePremise` at the premise `!Key` of the node of `Wrap` at `#2`. -/
-def solveKey : Reduction S := .solvePremise ⟨2⟩ 1
+private def solveKey : Reduction S := .solvePremise ⟨2⟩ 1
 
 /-- **The premise source's cases at the node of `Wrap`.** -/
 def keyCases : List (Supply × Ctx S) :=

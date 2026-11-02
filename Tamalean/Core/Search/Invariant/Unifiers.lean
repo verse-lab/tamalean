@@ -1,7 +1,13 @@
 module
 
-public import Tamalean.Core.Search.Invariant.GuardedUniversals
-public import Tamalean.Core.Search.Invariant.SidesRecorded
+import Tamalean.Core.Search.Invariant.GuardedUniversals
+import Tamalean.Core.Search.Invariant.SidesRecorded
+public import Tamalean.Core.Proof.Checker.InstantiateSound
+public import Tamalean.Engine.Proof.Checker.KdChains
+public import Tamalean.Engine.Proof.Checker.Normalize
+public import Tamalean.Engine.Proof.Matching.MatchSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+public import Mathlib.Data.List.GetD
 
 /-!
 # The solutions of a context's equations
@@ -46,7 +52,7 @@ equational theory replaces it by its semantic version, the two sides' values equ
 theory; the lemmas about each reduction keep their structure.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -347,45 +353,45 @@ each reduction keeps (`Invariant/Unified.lean`) keeps its structure when it is r
 
 Values, and not patterns, are compared because a rewriting into a term of the same value
 (`Reduction.normalize`) changes a pattern and keeps its value. -/
-def Unifies (θ : Sig.TermValuation) (ctx : Ctx Sig) : Prop :=
+@[expose] def Unifies (θ : Sig.TermValuation) (ctx : Ctx Sig) : Prop :=
   ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx → a.eval θ = b.eval θ
 
 /-- **Two facts are one under every solution of the context's equations** (`Unifies`). -/
-def FactsUnified (ctx : Ctx Sig) (F G : GFactPattern Sig) : Prop :=
+@[expose] def FactsUnified (ctx : Ctx Sig) (F G : GFactPattern Sig) : Prop :=
   ∀ θ, Unifies θ ctx → F.eval θ = G.eval θ
 
 /-- **Two actions are one under every solution of the context's equations** (`Unifies`). -/
-def ActsUnified (ctx : Ctx Sig) (A B : GActionPattern Sig) : Prop :=
+@[expose] def ActsUnified (ctx : Ctx Sig) (A B : GActionPattern Sig) : Prop :=
   ∀ θ, Unifies θ ctx → A.eval θ = B.eval θ
 
 /-- **The edge from conclusion `k` of `#s` to premise `l` of `#t` joins, in `C`, two facts that
 every solution of `C`'s equations makes one**: the conclusion of a node `C` records at `#s` and
 the premise of one it records at `#t` (`FactsUnified`). -/
-def EdgeJoins (C : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) : Prop :=
+@[expose] def EdgeJoins (C : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) : Prop :=
   ∃ n n' F G, Constraint.node s n ∈ C ∧ Constraint.node t n' ∈ C ∧
     n.conclusion? k = some F ∧ n'.premise? l = some G ∧ FactsUnified C F G
 
 /-- **The actions of the node `n` at `#s` are observed in `C`**, each at `#s`, as an action that
 every solution of `C`'s equations makes one with it (`ActsUnified`). -/
-def ActionsLogged (C : Ctx Sig) (s : TimeMetaId) (n : Node Sig) : Prop :=
+@[expose] def ActionsLogged (C : Ctx Sig) (s : TimeMetaId) (n : Node Sig) : Prop :=
   ∀ A ∈ n.actions, ∃ B, Constraint.observed B s ∈ C ∧ ActsUnified C A B
 
 /-- **Every edge joins two facts that every solution of the equations makes one**: the conclusion
 and the premise of nodes at its two slots (`EdgeJoins`).  A conjunct of the invariant of reached
 contexts (`Invariant.edgesUnified`). -/
-def EdgesUnified (ctx : Ctx Sig) : Prop :=
+@[expose] def EdgesUnified (ctx : Ctx Sig) : Prop :=
   ∀ s k t l, Constraint.edge s k t l ∈ ctx → EdgeJoins ctx s k t l
 
 /-- **Every node's actions are observed at the node's slot**, each as an action that every
 solution of the equations makes one with it (`ActionsLogged`).  A conjunct of the invariant of
 reached contexts (`Invariant.actionsUnified`). -/
-def ActionsUnified (ctx : Ctx Sig) : Prop :=
+@[expose] def ActionsUnified (ctx : Ctx Sig) : Prop :=
   ∀ s n, Constraint.node s n ∈ ctx → ActionsLogged ctx s n
 
 /-- **The edges and the nodes of the part `X` of `C` keep both conjuncts in `C`**: each edge of `X`
 joins in `C` (`EdgeJoins`), and each node of `X` has its actions logged in `C`
 (`ActionsLogged`).  A context keeps both when it does so of itself (`unifiedIn_self_iff`). -/
-def UnifiedIn (C X : Ctx Sig) : Prop :=
+@[expose] def UnifiedIn (C X : Ctx Sig) : Prop :=
   (∀ s k t l, Constraint.edge s k t l ∈ X → EdgeJoins C s k t l) ∧
     ∀ s n, Constraint.node s n ∈ X → ActionsLogged C s n
 

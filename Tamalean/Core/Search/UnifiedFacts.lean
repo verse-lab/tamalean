@@ -1,7 +1,9 @@
 module
 
-public import Tamalean.Core.Search.GraphProgress
+import Tamalean.Core.Search.GraphProgress
 public import Tamalean.Core.Search.Invariant.Unifiers
+public import Tamalean.Engine.Search.SolvedCheck
+import Tamalean.Core.Search.SolvedFormSound
 
 /-!
 # Facts every solution of a leaf's equations makes one are one after its definitions
@@ -14,7 +16,7 @@ are one pattern (`GTermPattern.eq_of_eval_eq`): a closed term has one spelling, 
 names and applications (`GTerm.toPattern`).
 -/
 
-@[expose] public section
+public section
 namespace Tamalean.Core
 
 /-! ## Patterns with one value under every valuation -/

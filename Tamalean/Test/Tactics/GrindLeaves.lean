@@ -39,7 +39,7 @@ leaf tactics pin; `tamalean.test.grindLeaves.fuel` sets the search's fuel, for a
 `certify n` proves.
 -/
 
-@[expose] public section
+public section
 
 /-- Log, for every leaf `#grind_leaves` proves, what its realization, its closer and the kernel's
 check took. -/

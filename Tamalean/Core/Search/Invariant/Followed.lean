@@ -1,6 +1,7 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Unified
+import Tamalean.Core.Search.Invariant.Unified
+public import Tamalean.Core.Search.Invariant.Pieces
 
 /-!
 # Every step without actions of a context the checker reaches is followed by an edge or a chain

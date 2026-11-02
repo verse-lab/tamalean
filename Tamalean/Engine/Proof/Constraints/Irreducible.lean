@@ -1,6 +1,8 @@
 module
 
-public import Tamalean.Engine.Proof.Constraints.AtomDistinct
+import Tamalean.Engine.Proof.Constraints.AtomDistinct
+public import Tamalean.Engine.Proof.Constraints.Constraint
+public import Tamalean.Engine.Proof.Constraints.SortedClash
 
 /-!
 # Irreducible applications, and the variants of a symbol

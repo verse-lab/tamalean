@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.SlotClasses
+public import Tamalean.Engine.Proof.Constraints.Constraint
 
 /-!
 # Two nodes at one time point: `nodeEq`

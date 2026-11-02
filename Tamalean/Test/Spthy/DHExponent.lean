@@ -8,6 +8,8 @@ meta import Tamalean.Core
 meta import Tamalean.Theories.DHGroup
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Test.Tactics.GrindLeaves
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # An equation between two exponentiations, solved modulo Diffie–Hellman

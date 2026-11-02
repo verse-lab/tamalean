@@ -1,8 +1,12 @@
 module
 
-public import Tamalean.Core.Search.ProgressMoves
-public import Tamalean.Core.Search.Resolution
-public import Tamalean.Core.NonRedundant.DeconstructionFirst
+import Tamalean.Core.Search.ProgressMoves
+import Tamalean.Core.Search.Resolution
+import Tamalean.Core.NonRedundant.DeconstructionFirst
+public import Tamalean.Core.Search.FormulaMoves
+import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Core.Search.GraphProgress
+import Tamalean.Core.Search.ReachedSound
 
 /-!
 # The eager moves the search has at a leaf that is not solved

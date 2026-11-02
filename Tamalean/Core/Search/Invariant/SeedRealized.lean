@@ -1,8 +1,11 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Decompositions
+import Tamalean.Core.Search.Invariant.Decompositions
 public import Tamalean.Core.Proof.Checker.SubstituteSound
 public import Tamalean.Core.Proof.Checker.NormalizeSound
+public import Tamalean.Core.Search.Invariant.Pieces
+public import Tamalean.Core.Proof.Constraints.IrreducibleSound
+public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 
 /-!
 # A realization of a context the checker reaches realizes the seed
@@ -20,7 +23,7 @@ invariant of the framework (`LocalInv`): every piece keeps it for free, since a 
 pieces contains its context, and only the two rewrites have an obligation, their soundness.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 

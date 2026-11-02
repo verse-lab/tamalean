@@ -1,7 +1,9 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.Edges
-public import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Proof.Checker.NodeEqSound
+public import Tamalean.Core.Proof.Constraints.Extending
+import Tamalean.Core.Proof.Constraints.SlotClassesSound
 
 /-!
 # Soundness of edge uniqueness
@@ -15,7 +17,7 @@ the node at its step says so: the node's conclusion pattern there is linear, and
 the head of a fact.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

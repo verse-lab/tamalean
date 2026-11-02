@@ -8,6 +8,8 @@ meta import Tamalean.Core
 meta import Tamalean.Theories.DHGroup
 meta import Tamalean.Theories.Xor
 meta import Tamalean.Theories.Multiset
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Frontend builtins: one small `tamarin_theory` per equational builtin

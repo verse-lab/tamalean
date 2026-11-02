@@ -3,10 +3,11 @@ module
 public import Tamalean.Engine.Theory.DestructorLayer
 public import Tamalean.Core.Theory.RTheorySound
 public import Tamalean.Core.Theory.Canon
-public import Tamalean.Core.Theory.DestructorMatchSound
-public import Tamalean.Core.Theory.VariantsSound
+import Tamalean.Core.Theory.DestructorMatchSound
+import Tamalean.Core.Theory.VariantsSound
 public import Tamalean.Core.Theory.GroupsSound
 public import Mathlib.Tactic.Set
+import Tamalean.Core.ModuloE.EquationsSound
 
 /-!
 # The destructor layer: the proofs

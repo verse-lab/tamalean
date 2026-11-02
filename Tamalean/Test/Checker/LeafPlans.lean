@@ -27,7 +27,7 @@ The plans of `certify` itself are tested wherever it proves a lemma: every proof
 where the search sends the leaves of the benchmark files' plans.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.LeafPlans
 

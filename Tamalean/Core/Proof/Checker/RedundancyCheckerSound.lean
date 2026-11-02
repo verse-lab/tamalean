@@ -1,10 +1,15 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.RedundancyChecker
-public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 public import Tamalean.Core.Proof.Sources.GraphSourcesSound
-public import Tamalean.Core.NonRedundant.TraceSurgery
+import Tamalean.Core.NonRedundant.TraceSurgery
 public import Tamalean.Core.Theory.UnionNormalForm
+import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Proof.Constraints.IrreducibleSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+public import Mathlib.Data.List.GetD
 
 /-!
 # The plan checker over non-redundant traces: the proofs

@@ -1,8 +1,9 @@
 module
 
 public import Tamalean.Engine.Theory.Spine
-public import Tamalean.Core.Theory.NormalizationSpecSound
-public import Tamalean.Core.Theory.SortedInsertSound
+import Tamalean.Core.Theory.NormalizationSpecSound
+import Tamalean.Core.Theory.SortedInsertSound
+public import Mathlib.Data.List.Basic
 
 /-!
 # The spine algebra

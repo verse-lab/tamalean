@@ -4,9 +4,11 @@ public import Tamalean.Engine.Proof.Checker.RedundancyPairing
 public import Tamalean.Core.NonRedundant.TraceSurgery
 public import Tamalean.Core.Proof.Checker.RedundancyPatternsSound
 public import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-public import Tamalean.Core.Proof.Invariants.KnowledgeAtom
+import Tamalean.Core.Proof.Invariants.KnowledgeAtom
 public import Tamalean.Core.Theory.RootHeads
 public import Mathlib.Data.List.GetD
+public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+import Tamalean.Core.Proof.Sources.Deduction
 
 /-!
 # Pairing: the proofs

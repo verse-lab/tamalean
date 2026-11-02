@@ -10,6 +10,12 @@ meta import Tamalean.Core.Proof.Leaves.Lemmas
 meta import Tamalean.Engine.Search.RefutationSearch
 meta import Tamalean.Engine.Tactics.LeafAutomation
 meta import Tamalean.Test.Checker.OpenEquality
+import Tamalean.Core.NonRedundant.TraceSurgery
+import Tamalean.Engine.Search.PlanEncoding
+import Tamalean.Core
+meta import Tamalean.Core.NonRedundant.TraceSurgery
+meta import Tamalean.Engine.Search.PlanEncoding
+meta import Tamalean.Core
 
 /-!
 # The closers on time points: regression examples
@@ -22,7 +28,7 @@ classes refute.  The kernel runs none of these closers: a leaf they close is clo
 context, where `omega` decides its time points (the last section).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.SlotClasses
 
@@ -30,9 +36,9 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
 open Tamalean.Test.Checker.OpenEquality (sig freeReg)
 
-def lt (a b : Nat) : Constraint sig := Constraint.ltIdx ⟨a⟩ ⟨b⟩
+private def lt (a b : Nat) : Constraint sig := Constraint.ltIdx ⟨a⟩ ⟨b⟩
 
-def eq (a b : Nat) : Constraint sig := .formula (.atom true (.tEq ⟨a⟩ ⟨b⟩))
+private def eq (a b : Nat) : Constraint sig := .formula (.atom true (.tEq ⟨a⟩ ⟨b⟩))
 
 /-! ## The classes -/
 
@@ -88,7 +94,7 @@ example : cyclicOrder ([] : Ctx sig) = false := by decide
 
 /-! ## A negated equality inside one class -/
 
-def ne (a b : Nat) : Constraint sig := .formula (.atom false (.tEq ⟨a⟩ ⟨b⟩))
+private def ne (a b : Nat) : Constraint sig := .formula (.atom false (.tEq ⟨a⟩ ⟨b⟩))
 
 /-- `¬(#0 = #2)` with `#0 = #1` and `#1 = #2`: the equalities identify the two slots. -/
 def sameClassCtx : Ctx sig := [ne 0 2, eq 0 1, eq 1 2]
@@ -199,7 +205,7 @@ example :
 example : refutedIn freeReg [] 1 [eq 0 1] (.atom true (.tLt ⟨0⟩ ⟨1⟩)) = false := by decide
 
 /-- `Run(g)`, the action the universal below is guarded by. -/
-def runG : GActionPattern sig := .ProtoAction .run [.const "g"]
+private def runG : GActionPattern sig := .ProtoAction .run [.const "g"]
 
 /-- `∀#9. (¬Run(g) @ #9 ∨ ¬(#9 = #1)) ∨ ⊥`, the negation normal form of Tamarin's
 `All #x. Run(g) @ #x & #x = #1 ==> F`: an action guard, and an equation guard between two slots

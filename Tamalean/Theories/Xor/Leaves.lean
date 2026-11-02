@@ -1,8 +1,13 @@
 module
 
-public import Tamalean.Theories.Xor.Bag
-public import Tamalean.Theories.Xor.LeafAttr
-public import Tamalean.Core.Proof.Leaves.Lemmas
+import Tamalean.Theories.Xor.Bag
+import Tamalean.Theories.Xor.LeafAttr
+import Tamalean.Core.Proof.Leaves.Lemmas
+public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Theories.Xor.NormalizeSpec
+public import Tamalean.Core.Proof.Leaves.ACOp
+public import Tamalean.Core.Proof.Leaves.Theory
+public import Mathlib.Data.List.GetD
 
 /-!
 # xor's lemmas for the leaf tactics
@@ -28,7 +33,7 @@ packages it, with `ACAt` and the instances of `opN`, as the `Leaf.LeafTheory` in
 frontend emits for a model over `xor`.  Each lemma starts its pattern with the fact.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.Xor
 
@@ -79,7 +84,7 @@ theorem xorCarrier_withDestructors (xr zr : Sig.FunSym) (D : DestructorRules Sig
 carrier fact, `ACAt` at `xr` and the AC instances of `⊕`'s normal form, with this lemma set and
 `tamalean_ac`, and the degrees (`tamalean_xor_degree`) for a leaf the search judged closed by
 them.  The frontend emits it for every model over `xor`. -/
-@[instance_reducible] def leafTheory (registry : GRuleRegistry Sig) (xr zr : Sig.FunSym)
+@[expose, instance_reducible] def leafTheory (registry : GRuleRegistry Sig) (xr zr : Sig.FunSym)
     (h : XorCarrier registry.theory xr zr) : LeafTheory registry where
   fact := XorCarrier registry.theory xr zr ∧ ACAt registry.theory xr ∧
     Std.Associative (opN registry.theory xr) ∧ Std.Commutative (opN registry.theory xr)
@@ -185,16 +190,16 @@ count at the head of every symbol the carrier normalizes argument-wise, which th
 (`T.argwise f = true`). -/
 
 /-- The summands with the head `f`. -/
-def headed (f : Sig.FunSym) : Sig.GTerm → Bool
+@[expose] def headed (f : Sig.FunSym) : Sig.GTerm → Bool
   | .func g _ => decide (g = f)
   | _ => false
 
 /-- The degree of `t` in the group of xor at `xr`, `zr`: the number of its summands. -/
-def xdeg (xr zr : Sig.FunSym) (t : Sig.GTerm) : Int :=
+@[expose] def xdeg (xr zr : Sig.FunSym) (t : Sig.GTerm) : Int :=
   (SymbolGroup.mk xr none zr).degree (fun _ => true) t
 
 /-- The degree of `t` at the head `f`: the number of its summands with that head. -/
-def xhdeg (xr zr f : Sig.FunSym) (t : Sig.GTerm) : Int :=
+@[expose] def xhdeg (xr zr f : Sig.FunSym) (t : Sig.GTerm) : Int :=
   (SymbolGroup.mk xr none zr).degree (headed f) t
 
 theorem degree_eq_countP (q : Sig.GTerm → Bool) :
@@ -483,7 +488,7 @@ instance : Lean.Grind.IsCharP (XPoly Sig) 2 where
 end XPoly
 
 /-- The summands of `t` as a polynomial over `BitVec 1`. -/
-def xpoly (xr zr : Sig.FunSym) (t : Sig.GTerm) : XPoly Sig :=
+@[expose] def xpoly (xr zr : Sig.FunSym) (t : Sig.GTerm) : XPoly Sig :=
   ⟨fun u => BitVec.ofNat 1 ((xflat xr zr t).count u)⟩
 
 section Ring

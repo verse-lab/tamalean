@@ -172,6 +172,26 @@ public import Tamalean.Core.NonRedundant.TraceSurgery
 public import Tamalean.Core.Normalized.WellFormed
 public import Tamalean.Core.EngineNames
 public import Mathlib.Tactic.Linter.UnusedTactic
+public import Tamalean.Core.Search.LaidCriteria
+public import Tamalean.Core.Search.GuardsObserved
+public import Tamalean.Core.Search.SteplessSupplied
+public import Tamalean.Core.Search.LaidKD
+public import Tamalean.Core.Search.LaidRules
+public import Tamalean.Core.Search.LaidFresh
+public import Tamalean.Core.Search.OpeningMoves
+public import Tamalean.Core.Search.GraphProgress
+public import Tamalean.Core.Search.UnifiedFacts
+public import Tamalean.Core.Search.EdgeMoves
+public import Tamalean.Core.Proof.Checker.DefVariantsSound
+public import Tamalean.Core.Proof.Checker.SolveForSound
+public import Tamalean.Core.Proof.Checker.NodeBindingSound
+public import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+public import Tamalean.Core.Proof.Constraints.SlotClassesSound
+public import Tamalean.Core.Proof.Constraints.AtomPartitionSound
+public import Tamalean.Core.Proof.Leaves.ACOp
+public import Tamalean.Core.Proof.Leaves.Theory
+public import Tamalean.Core.Theory.VariantsSound
+public import Tamalean.Core.Proof.Leaves.Attr
 
 /-! ## Mathlib's unused-tactic linter
 
@@ -179,7 +199,7 @@ public import Mathlib.Tactic.Linter.UnusedTactic
 defines them, imports no Mathlib; registered here, the linter does not report them in files that
 import the proof library. -/
 
-@[expose] public section
+public section
 
 #allow_unused_tactic! Tamalean.Core.Refutation.Interactive.stepsStx
   Tamalean.Core.Refutation.Interactive.visualizeStx

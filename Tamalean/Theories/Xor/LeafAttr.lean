@@ -10,7 +10,7 @@ its `Leaf.LeafTheory` instance (`Xor.leafTheory`), together with `tamalean_ac` f
 only for a leaf the search judged closed by the degrees of the group of xor.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.Xor
 

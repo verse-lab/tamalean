@@ -1,6 +1,12 @@
 module
 
 public import Tamalean.Theories.DHGroup.FreshSubterm
+import Tamalean.Core.ModuloE.QuotientSemantics
+import Tamalean.Core.Normalized.Semantics
+import Tamalean.Core.Theory.DestructorMatchSound
+import Tamalean.Engine.Syntax.Formula
+import Tamalean.Core
+import Tamalean.Theories
 
 /-!
 # DH: the witness against the strong freshness law
@@ -9,7 +15,7 @@ The witness of `Tamalean/Theories/DHGroup/FreshSubterm.lean` against the strong 
 with the subterm law.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Theories.DHGroupFreshSubterm
 

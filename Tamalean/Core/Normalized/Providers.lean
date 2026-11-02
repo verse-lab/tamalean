@@ -1,6 +1,7 @@
 module
 
-public import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Normalized.Origination
+public import Tamalean.Core.Normalized.Semantics
 
 /-!
 # The provider assignment of a trace

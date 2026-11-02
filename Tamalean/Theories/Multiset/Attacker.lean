@@ -1,8 +1,9 @@
 module
 
-public import Tamalean.Theories.Multiset.Theory
+import Tamalean.Theories.Multiset.Theory
 public import Tamalean.Core.Normalized.UnionDeconstruction
-public import Tamalean.Core.Theory.ACNormalizeSpec
+import Tamalean.Core.Theory.ACNormalizeSpec
+import Tamalean.Core.ModuloE.EquationsSound
 
 @[expose] public section
 

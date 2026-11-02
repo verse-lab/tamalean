@@ -6,6 +6,10 @@ public import Tamalean.Test.Tactics.GrindLeaves
 meta import Tamalean.Test.Redundancy.UnionElements
 meta import Tamalean.Test.Redundancy.Pairing
 meta import Tamalean.Test.Tactics.GrindLeaves
+import Tamalean.Theories.Multiset.LeafAttr
+import Tamalean.Theories
+meta import Tamalean.Theories.Multiset.LeafAttr
+meta import Tamalean.Theories
 
 /-!
 # Multiset union: leaves in Lean's context
@@ -20,7 +24,7 @@ multiplicities: cancellation), from one of its parts (the sizes), from a pair or
 (`headOf`).  Each `fail_if_success` pins that the lemmas are needed.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Tactics.GrindLeavesMultiset
 

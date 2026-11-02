@@ -1,6 +1,7 @@
 module
 
-public import Tamalean.Core.Theory.NormalizationSpecSound
+import Tamalean.Core.Theory.NormalizationSpecSound
+public import Tamalean.Engine.Theory.NormalizationSpec
 
 /-!
 # Canonical terms of a normalizing constructor

@@ -4,6 +4,8 @@ public import Tamalean.Test.Attacker.UnionGap
 public import Tamalean.Core.Proof.Invariants.FreshOrigin
 meta import Tamalean.Test.Attacker.UnionGap
 meta import Tamalean.Core.Proof.Invariants.FreshOrigin
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # Before the union deconstruction: the lemma Tamarin refutes was a theorem
@@ -25,7 +27,7 @@ from which the pair projections reach the secret (`Reach`):
 * a name the attacker generated himself is none that `R` drew (`Consumes.same_rule`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Attacker.UnionGap.Before
 
@@ -35,7 +37,7 @@ open Tamalean.Core Tamalean.Core.KnowledgeInvariant
 
 /-- The registry without the union deconstruction: the model's rules without `d_mun`, over the
 same theory. -/
-def registry₀ : GRuleRegistry protocolSig where
+@[expose] def registry₀ : GRuleRegistry protocolSig where
   rules := defaultAttackerRules protocolSig axioms ++ [R]
   theory := registry.theory
 

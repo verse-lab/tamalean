@@ -8,6 +8,8 @@ meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Core.Proof.Constraints.ConstraintSound
 meta import Tamalean.Core.Proof.Sources.TraceFacts
 meta import Tamalean.Engine.Proof.Checker.RefutationChecker
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # DH normalization at every semantic boundary
@@ -20,7 +22,7 @@ carrier is the model's whole theory (`registry.theory`): Tamarin's DH theory, wi
 destructor equations and its ground equation on top.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Semantics.DHNormalization
 

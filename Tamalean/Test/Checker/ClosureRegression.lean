@@ -3,6 +3,7 @@ module
 public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 public import Tamalean.Core.Proof.Checker.SyntacticCloserSound
 public import Tamalean.Engine.Search.LeafHints
+import Tamalean.Core
 
 /-!
 # Regression: why two closer disjuncts are gated by `freshSafe`
@@ -39,7 +40,7 @@ The gate keeps the search from making that report.
 Nothing here depends on a protocol: the signature has just `sign/2` and `extract/1`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.ClosureRegression
 
@@ -49,7 +50,7 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Normalization
 inductive Fun | sign | extract
   deriving DecidableEq
 
-def sig : GProtocolSignature where
+@[expose] def sig : GProtocolSignature where
   FunSym := Fun
   funArity | .sign => 2 | .extract => 1
   funName | .sign => "sign" | .extract => "extract"

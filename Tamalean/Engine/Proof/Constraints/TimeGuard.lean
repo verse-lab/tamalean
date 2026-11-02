@@ -1,6 +1,7 @@
 module
 
-public import Tamalean.Engine.Proof.Constraints.AtomDistinct
+import Tamalean.Engine.Proof.Constraints.AtomDistinct
+public import Tamalean.Engine.Proof.Constraints.OpenEquality
 
 /-!
 # Closing a branch on an action that happens before a time the property rules out

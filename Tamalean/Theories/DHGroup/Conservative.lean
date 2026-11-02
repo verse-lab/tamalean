@@ -2,8 +2,9 @@ module
 
 public import Tamalean.Theories.DHGroup.Theory
 public import Tamalean.Theories.DHMonoid.Theory
+import Tamalean.Core.ModuloE.EquationsSound
 
-@[expose] public section
+public section
 
 open Tamalean.Core
 
@@ -59,7 +60,7 @@ theorem equationalEq_of_monoid (S : Symbols TSig) {s t : GTerm TSig}
 /-! ## Inverse-free terms -/
 
 /-- `t` nowhere applies `inv` to a single argument. -/
-def InvFree (inv : TSig.FunSym) (t : GTerm TSig) : Prop :=
+@[expose] def InvFree (inv : TSig.FunSym) (t : GTerm TSig) : Prop :=
   ∀ a, ¬ (GTerm.func inv [a]).IsSubterm t
 
 section InvFree

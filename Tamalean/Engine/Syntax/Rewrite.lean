@@ -49,7 +49,7 @@ variant-based matching) is a planned later stage; the axiom data defined here
 is exactly the input that machinery needs.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -80,7 +80,7 @@ def lhs (rule : GRewriteRule TSig) : GTermPattern TSig :=
 A quoted constant and a declared nullary constructor are the two ground public
 shapes.  `valid` separately checks constructor-onlyness and well-formedness, so a
 nullary destructor or a symbol of nonzero declared arity is still rejected. -/
-def publicGround : GTermPattern TSig → Bool
+@[expose] def publicGround : GTermPattern TSig → Bool
   | .const _ => true
   | .func _ [] => true
   | _ => false
@@ -91,7 +91,7 @@ def publicGround : GTermPattern TSig → Bool
 * arguments and right-hand side are constructor-only (destructors occur only
   at the root) and well-formed;
 * the right-hand side occurs in an argument, or is a public ground constant. -/
-def valid (rule : GRewriteRule TSig) : Bool :=
+@[expose] def valid (rule : GRewriteRule TSig) : Bool :=
   TSig.isDestructor rule.head
     && (rule.args.length == TSig.funArity rule.head)
     && rule.args.all GTermPattern.constructorOnly
@@ -100,7 +100,7 @@ def valid (rule : GRewriteRule TSig) : Bool :=
     && rule.rhs.wellFormed
     && (rule.args.any (rule.rhs.occursIn ·) || publicGround rule.rhs)
 
-def toString (rule : GRewriteRule TSig) : String :=
+@[expose] def toString (rule : GRewriteRule TSig) : String :=
   s!"{TSig.funName rule.head}({joinSep ", " (rule.args.map GTermPattern.toString)}) → {rule.rhs}"
 
 instance : ToString (GRewriteRule TSig) := ⟨toString⟩

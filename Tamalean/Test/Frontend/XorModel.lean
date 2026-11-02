@@ -4,6 +4,8 @@ public import Tamalean.Examples.Xor.Model
 public import Tamalean.Examples.Xor.Properties
 meta import Tamalean.Examples.Xor.Model
 meta import Tamalean.Examples.Xor.Properties
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The LAK06 model, pinned down
@@ -13,7 +15,7 @@ theory rules, the carrier and its equations, the axioms and the rules' metavaria
 the property DSL makes of two of its lemmas (`Tamalean/Examples/Xor/Properties.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Frontend.XorModel
 

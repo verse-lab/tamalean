@@ -10,6 +10,8 @@ meta import Tamalean.Examples.Xor.Properties
 meta import Tamalean.Core.Proof.Invariants.KnowledgeAtom
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Theories.Xor.Atoms
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # LAK06: `helpingSecrecy`

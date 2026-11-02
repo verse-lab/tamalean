@@ -1,6 +1,9 @@
 module
 
 public import Tamalean.Theories.DHGroup.Leaves
+import Tamalean.Core.Theory.BagCountSound
+import Tamalean.Core.Theory.DestructorMatchSound
+import Tamalean.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # Accessible products: what normalization does to their factors
@@ -36,7 +39,7 @@ the DH group (`DHGroup.top`) and the layers a model puts on it.
 builds over the DH group (`OverDH.factorCarrier`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.DHGroup
 
@@ -50,7 +53,7 @@ variable {TSig : GTermSignature}
 
 /-- The arguments of an application that are not exponents: all of them, except the second of a
 binary `exp`.  Of terms, and of the patterns of a rule. -/
-def accArgs {α : Type} (exp f : TSig.FunSym) : List α → List α
+@[expose] def accArgs {α : Type} (exp f : TSig.FunSym) : List α → List α
   | [b, e] => if f = exp then [b] else [b, e]
   | args => args
 
@@ -112,7 +115,7 @@ theorem accessible_func {exp : TSig.FunSym} {p : GTerm TSig} {f : TSig.FunSym}
 
 /-- **An accessible factor** of `t`: an atom of the signed bag of a product at an accessible
 position of `t` (the paper's `afactors`, Definition 3). -/
-def AFactor (S : Symbols TSig) (u t : GTerm TSig) : Prop :=
+@[expose] def AFactor (S : Symbols TSig) (u t : GTerm TSig) : Prop :=
   ∃ a b, Accessible S.exp (.func S.mult [a, b]) t ∧
     InBag u (gflat S.mult S.inv S.one (.func S.mult [a, b]))
 

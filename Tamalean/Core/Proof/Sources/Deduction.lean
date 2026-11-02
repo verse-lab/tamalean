@@ -1,10 +1,13 @@
 module
 
-public import Tamalean.Core.Proof.Sources.TraceFacts
-public import Tamalean.Engine.Proof.Checker.RefutationChecker
-public import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
-public import Tamalean.Core.Normalized.FreshnessSound
+import Tamalean.Core.Proof.Sources.TraceFacts
+import Tamalean.Engine.Proof.Checker.RefutationChecker
+import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
+import Tamalean.Core.Normalized.FreshnessSound
 public import Tamalean.Engine.Syntax.Attacker
+public import Tamalean.Core.Normalized.Semantics
+public import Tamalean.Engine.Normalized.Freshness
+public import Mathlib.Data.List.GetD
 
 /-!
 # Message-deduction rule-outs (no sources lemmas)
@@ -23,7 +26,7 @@ Neither needs a source of the model; both are protocol-independent facts about
 the fixed attacker rules.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

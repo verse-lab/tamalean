@@ -3,6 +3,9 @@ module
 public import Tamalean.Core.Theory.DestructorAlienHead
 public import Tamalean.Theories.Xor.Composable
 public import Tamalean.Theories.DHGroup.Composable
+import Tamalean.Core.Theory.ACComposable
+import Tamalean.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Theories
 
 /-!
 # Sanity: the alien-head law holds for every composable builtin, with no per-theory proof
@@ -17,7 +20,7 @@ This lives here, not in `Tamalean.Core`, because the direction of the dependency
 theories: core keeps the engine only, and the theories are its clients.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Theories.AlienHeadSanity
 

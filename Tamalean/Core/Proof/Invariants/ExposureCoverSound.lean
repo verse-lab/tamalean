@@ -1,8 +1,10 @@
 module
 
 public import Tamalean.Engine.Proof.Invariants.ExposureCover
-public import Tamalean.Core.Proof.Sources.AtomicSourcesSound
-public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Sources.AtomicSourcesSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+public import Tamalean.Core.Normalized.Semantics
+public import Mathlib.Data.List.GetD
 
 /-!
 # Where an honest fresh name can reach the attacker: the proofs

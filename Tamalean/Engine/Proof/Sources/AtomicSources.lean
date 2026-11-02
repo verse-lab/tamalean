@@ -1,11 +1,12 @@
 module
 
-public import Tamalean.Engine.Normalized.Freshness
-public import Tamalean.Engine.Proof.Matching.CertCheck
-public import Tamalean.Engine.Proof.Constraints.Constraint
-public import Tamalean.Engine.Proof.Matching.MatchSound
-public import Tamalean.Engine.Proof.Sources.ConsumeBridge
+import Tamalean.Engine.Normalized.Freshness
+import Tamalean.Engine.Proof.Matching.CertCheck
+import Tamalean.Engine.Proof.Constraints.Constraint
+import Tamalean.Engine.Proof.Matching.MatchSound
+import Tamalean.Engine.Proof.Sources.ConsumeBridge
 public import Tamalean.Engine.Syntax.Attacker
+public import Tamalean.Engine.Normalized.ConstraintLanguage
 
 /-!
 # The context guard of an honest fresh name

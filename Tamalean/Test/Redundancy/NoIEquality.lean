@@ -253,7 +253,7 @@ What is checked here, on MinimalPSK:
 * the criterion's pattern closing a leaf that the checker over every trace cannot close.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Redundancy.NoIEquality
 
@@ -315,16 +315,16 @@ example (dt : GDetailedTrace protocolSig) :
 
 abbrev S := protocolSig
 
-def A : Term := .const "A"
-def B : Term := .const "B"
-def psk : Term := .fresh 0
+private def A : Term := .const "A"
+private def B : Term := .const "B"
+private def psk : Term := .fresh 0
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-def vals (ts : List Term) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
+private def vals (ts : List Term) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
 
 /-- A key registered and revealed; the attacker receives it, coerces it, checks it against itself
 and sends it. -/
-def withCheck : List (GLawfulProtocolRule S × S.TermValuation) :=
+private def withCheck : List (GLawfulProtocolRule S × S.TermValuation) :=
   [(AttackerRules.fr S, vals [psk]),
    (registerPsk, vals [psk, A, B]),
    (revealPsk, vals [A, B, psk]),
@@ -337,7 +337,7 @@ def withCheck : List (GLawfulProtocolRule S × S.TermValuation) :=
 private def withoutCheck : List (GLawfulProtocolRule S × S.TermValuation) :=
   withCheck.filter fun r => r.1 != AttackerRules.iequality S
 
-def dt : GDetailedTrace S := registry.traceOf withCheck
+private def dt : GDetailedTrace S := registry.traceOf withCheck
 
 /-- The run is a run of MinimalPSK… -/
 example : (registry.replay withCheck).isSome = true := by decide

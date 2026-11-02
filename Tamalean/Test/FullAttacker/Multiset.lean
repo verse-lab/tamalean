@@ -6,6 +6,8 @@ public import Tamalean.Test.Sources.MultisetSources
 meta import Tamalean.Core
 meta import Tamalean.Test.Semantics.RenamingInvariance
 meta import Tamalean.Test.Sources.MultisetSources
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The bridge to the full attacker over multiset union
@@ -20,7 +22,7 @@ against the full attacker; a model with a ground equation over the union meets t
 too.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.FullAttacker.Multiset
 

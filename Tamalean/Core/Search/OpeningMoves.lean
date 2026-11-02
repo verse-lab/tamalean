@@ -1,7 +1,10 @@
 module
 
-public import Tamalean.Core.Search.AttackerMoves
+import Tamalean.Core.Search.AttackerMoves
 public import Tamalean.Core.Search.Invariant.BindersOccur
+public import Tamalean.Core.Search.Invariant.InstanceSim
+public import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 
 /-!
 # The opening of an existential whose opening may not progress
@@ -27,7 +30,7 @@ So a formula the leaf has not opened, whose opening may not progress, has its op
 search's moves (`acceptedMoves_ne_nil_of_unopened_msg`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 

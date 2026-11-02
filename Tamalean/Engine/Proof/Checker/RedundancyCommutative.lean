@@ -1,6 +1,8 @@
 module
 
-public import Tamalean.Engine.Proof.Checker.RedundancyPairing
+import Tamalean.Engine.Proof.Checker.RedundancyPairing
+public import Tamalean.Engine.Proof.Checker.RedundancyPatterns
+public import Tamalean.Engine.Syntax.Attacker
 
 /-!
 # Deconstruction at a commutative symbol: the redundancy criterion of the second argument

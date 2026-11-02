@@ -26,7 +26,7 @@ symbols (`GTheory.SwapLaw.theory`).  For multiset union:
   (`DestructorConstructions.KUOrigin.of_roots`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

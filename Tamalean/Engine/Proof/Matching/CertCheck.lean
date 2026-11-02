@@ -1,10 +1,10 @@
 module
 
 public import Tamalean.Engine.Syntax.Pattern
-public import Tamalean.Engine.Proof.Matching.MatchSound
-public import Tamalean.Engine.Theory.Clash
+import Tamalean.Engine.Proof.Matching.MatchSound
+import Tamalean.Engine.Theory.Clash
 public import Tamalean.Engine.Normalized.Registry
-public import Tamalean.Engine.Proof.Matching.Unify
+import Tamalean.Engine.Proof.Matching.Unify
 
 /-!
 # The carrier gate

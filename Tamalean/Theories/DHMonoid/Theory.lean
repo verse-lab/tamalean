@@ -1,9 +1,12 @@
 module
 
 public import Tamalean.Theories.DHMonoid.NormalizeSpec
-public import Tamalean.Core.Normalized.ModuloTheorySound
+import Tamalean.Core.Normalized.ModuloTheorySound
+public import Tamalean.Core.Theory.RTheorySound
+public import Tamalean.Engine.Normalized.ModuloTheory
+public import Mathlib.Data.Finset.Basic
 
-@[expose] public section
+public section
 
 open Tamalean.Core
 
@@ -28,7 +31,7 @@ open Tamalean.Core.Normalization
 variable {Sig : GProtocolSignature}
 
 /-- **The DH monoid theory** over the symbols `syms`. -/
-def theory (Sig : GProtocolSignature) (syms : Symbols Sig.toGTermSignature) : GTheory Sig :=
+@[expose] def theory (Sig : GProtocolSignature) (syms : Symbols Sig.toGTermSignature) : GTheory Sig :=
   GTheory.ofRTheory (rtheory syms)
 
 theorem theory_normTerm (syms : Symbols Sig.toGTermSignature) (t : Sig.GTerm) :

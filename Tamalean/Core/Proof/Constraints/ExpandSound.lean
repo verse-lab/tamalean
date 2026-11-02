@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Core.Normalized.NodeSound
-public import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Proof.Constraints.ConstraintSound
+public import Tamalean.Engine.Proof.Constraints.Constraint
 
 /-!
 # The slots and metavariables of a context's expansion
@@ -20,7 +21,7 @@ by its nodes: it has every constraint of the context (`Ctx.mem_sourceView_of_mem
 the context does (`Ctx.sourceView_holds`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

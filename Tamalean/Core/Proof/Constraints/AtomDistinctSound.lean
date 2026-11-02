@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Proof.Constraints.AtomDistinct
 public import Tamalean.Core.Proof.Constraints.SortedClashSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 
 /-!
 # Equations distinct fresh names cannot satisfy: the proofs
@@ -10,7 +11,7 @@ The soundness and exactness of the closer for an equation that distinct fresh na
 The code they are about is in `AtomDistinct.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

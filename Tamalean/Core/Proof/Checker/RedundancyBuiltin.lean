@@ -76,7 +76,7 @@ their `KD` premise.  Deconstruction before construction comes on top of them wit
 elimination (`Builtin.deductionOrderCriteria`, `RedundancyDeductionOrder.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -87,7 +87,7 @@ variable {Sig : GProtocolSignature}
 /-- **The built-in criteria before pairing**: normal construction, for a theory whose
 constructions can cancel to a pair, when the registry passes its requirements (`normal`); none
 otherwise. -/
-def Builtin.theory (registry : GRuleRegistry Sig)
+@[expose] def Builtin.theory (registry : GRuleRegistry Sig)
     (normal : Option (NormalConstruction.Requirements registry) := none) :
     RedundancyCriteria registry :=
   match normal with
@@ -166,7 +166,7 @@ end Theory
 registry passes its requirements (`normal`), pairing for the transparent heads `heads`, then fresh
 names when the registry passes their requirements (`fresh`).  The merges come after them
 (`Builtin.withMerges`). -/
-def Builtin.inserting (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
+@[expose] def Builtin.inserting (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
     (fresh : Option (FreshNames.Requirements registry) := none)
     (normal : Option (NormalConstruction.Requirements registry) := none) :
     RedundancyCriteria registry :=
@@ -254,7 +254,7 @@ end Inserting
 
 /-- **The built-in criteria up to the merges**: the inserting criteria, then the merges of `KU`
 facts and of `KD` facts. -/
-def Builtin.withMerges (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
+@[expose] def Builtin.withMerges (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
     (fresh : Option (FreshNames.Requirements registry) := none)
     (normal : Option (NormalConstruction.Requirements registry) := none) :
     RedundancyCriteria registry :=
@@ -296,7 +296,7 @@ theorem Builtin.withMerges_deconstructionFirst {registry : GRuleRegistry Sig}
 
 /-- **Deconstruction before construction after the merges**, for the transparent terms of the
 heads `heads` (`transparentTerm`), as the built-in criteria assemble it. -/
-def Builtin.deconstructionFirst (registry : GRuleRegistry Sig)
+@[expose] def Builtin.deconstructionFirst (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (fresh : Option (FreshNames.Requirements registry))
     (normal : Option (NormalConstruction.Requirements registry))
     (hr : DeconstructionFirst.Requirements registry) :
@@ -310,7 +310,7 @@ def Builtin.deconstructionFirst (registry : GRuleRegistry Sig)
 its requirements (`normal`), pairing for the transparent heads `heads`, then fresh names when the
 registry passes their requirements (`fresh`), then the merges of `KU` facts and of `KD` facts, then
 deconstruction before construction when the registry passes its requirements (`order`). -/
-def Builtin.criteria (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
+@[expose] def Builtin.criteria (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
     (fresh : Option (FreshNames.Requirements registry) := none)
     (order : Option (DeconstructionFirst.Requirements registry) := none)
     (normal : Option (NormalConstruction.Requirements registry) := none) :
@@ -453,7 +453,7 @@ every transparent head (`Reduction.kuImplicit`), the merges (`Reduction.kuUnique
 which takes `SplitFacts`, or `Builtin.normalEvidence_sound`, which takes normal construction.
 The frontend registers it for every model with one of the two, which every model of the corpus
 has. -/
-@[instance_reducible]
+@[expose, instance_reducible]
 def Builtin.evidence (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
     (_hm : MergeFacts registry)
     (fresh : Option (FreshNames.Requirements registry) := none)

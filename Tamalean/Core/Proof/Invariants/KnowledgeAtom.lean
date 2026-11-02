@@ -1,6 +1,8 @@
 module
 
 public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+public import Tamalean.Core.Normalized.FreshnessSound
+import Tamalean.Core.Proof.Sources.Deduction
 
 /-!
 # Closing `knowledge_induction` at a fresh atom

@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.Normalize
-public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 public import Tamalean.Core.Proof.Constraints.Extending
 
 /-!
@@ -34,7 +34,7 @@ has the metavariables it had, and the slots it had.
 The code they are about is in `Normalize.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

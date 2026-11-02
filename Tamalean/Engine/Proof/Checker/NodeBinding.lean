@@ -1,6 +1,8 @@
 module
 
-public import Tamalean.Engine.Proof.Constraints.Constraint
+import Tamalean.Engine.Proof.Constraints.Constraint
+public import Tamalean.Engine.Proof.Matching.Unify
+public import Tamalean.Engine.Normalized.ConstraintLanguage
 
 /-!
 # Unifying a new node with its goal

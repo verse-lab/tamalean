@@ -19,7 +19,7 @@ Measured on nonce secrecy below (`lake lean`, Tamalean.Core compiled): the searc
 way; the kernel checks `certify`'s plan in 11.5 s, compiled code in under 0.1 s.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Tactics.NativeCheck
 

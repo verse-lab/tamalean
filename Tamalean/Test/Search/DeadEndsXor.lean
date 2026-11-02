@@ -2,6 +2,8 @@ module
 
 public import Tamalean.Examples.Xor.Lemmas
 meta import Tamalean.Examples.Xor.Lemmas
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # What `certify` says on a false lemma modulo xor
@@ -10,7 +12,7 @@ meta import Tamalean.Examples.Xor.Lemmas
 (`Tamalean/Examples/Xor/Lemmas.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Search.DeadEndsXor
 

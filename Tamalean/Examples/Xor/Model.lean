@@ -4,6 +4,8 @@ public import Tamalean.Core
 public import Tamalean.Theories.Xor
 meta import Tamalean.Core
 meta import Tamalean.Theories.Xor
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # LAK06: the model

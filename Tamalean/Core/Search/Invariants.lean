@@ -6,7 +6,15 @@ public import Tamalean.Core.Search.Invariant.DecidedFormulas
 public import Tamalean.Core.Search.Invariant.BindersOccur
 public import Tamalean.Core.Search.Invariant.KULogged
 public import Tamalean.Core.Search.Invariant.Followed
-public import Tamalean.Core.Search.FormulaMoves
+import Tamalean.Core.Search.FormulaMoves
+public import Tamalean.Core.Search.Invariant.Unified
+public import Tamalean.Core.Search.Invariant.GuardedUniversals
+public import Tamalean.Core.Search.Invariant.SidesRecorded
+public import Tamalean.Core.Search.Invariant.NoNormalForm
+public import Tamalean.Core.Search.Invariant.NodesOfRegistry
+import Tamalean.Core.Normalized.ConstraintEvalSound
+import Tamalean.Core.Proof.Constraints.TimeGuardSound
+import Tamalean.Core.Search.Invariant.Decompositions
 
 /-!
 # The invariants of the contexts the checker reaches
@@ -36,7 +44,7 @@ That a realization of a reached context realizes the seed relates two contexts, 
 (`Reached.holds_seed`, `Invariant/SeedRealized.lean`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Search
 
@@ -271,7 +279,7 @@ theorem rewrites (registry : GRuleRegistry Sig)
 
 /-- **The leaves of a source table keep the invariant**, and the entries' goals have no
 constraint but formulas and sort conditions, which a case leaves out.  The empty table is so. -/
-def OnTable (registry : GRuleRegistry Sig) (table : List (SourceEntry Sig)) : Prop :=
+@[expose] def OnTable (registry : GRuleRegistry Sig) (table : List (SourceEntry Sig)) : Prop :=
   ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ ∀ leaf ∈ e.cases, Invariant registry leaf
 
 /-- **A context of formulas and sort conditions that passes the scope's checks keeps the

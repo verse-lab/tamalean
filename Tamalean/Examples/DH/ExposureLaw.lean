@@ -4,6 +4,8 @@ public import Tamalean.Examples.DH.Types
 public import Tamalean.Theories.DHGroup.Exposure
 meta import Tamalean.Examples.DH.Types
 meta import Tamalean.Theories.DHGroup.Exposure
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The model's carrier, for the generic exposure analysis
@@ -20,7 +22,7 @@ The law is a fact about the equational theory, not about the protocol's rules; n
 is a proof: the model supplies the analysis's result as data, checked by `decide`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Examples.DH.ExposureLaw
 
@@ -54,7 +56,7 @@ outputs through which the attacker can learn that name.  A registered key only t
 `Corrupt_Ltk`; an ephemeral through `'g'^~x` and the signed message carrying it (every DH
 position counts as exposing, an over-approximation that costs nothing for keys).  Checked
 against the analysis by `decide` (`table_valid`), like Tamarin's precomputed sources. -/
-def table : List (ExposureEntry protocolSig) :=
+@[expose] def table : List (ExposureEntry protocolSig) :=
   let mv (i : Nat) : protocolSig.GTermPattern := .metaVar ⟨i⟩
   let gx : protocolSig.GTermPattern := .func Fun.exp [.const "g", mv 5]
   let signed (tag : String) : protocolSig.GTermPattern :=

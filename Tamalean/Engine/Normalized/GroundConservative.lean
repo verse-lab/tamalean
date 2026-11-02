@@ -1,8 +1,9 @@
 module
 
 public import Tamalean.Engine.Theory.GroundLayer
-public import Tamalean.Engine.Normalized.ModuloTheory
+import Tamalean.Engine.Normalized.ModuloTheory
 public import Tamalean.Engine.Syntax.Attacker
+public import Tamalean.Engine.Syntax.Formula
 
 /-!
 # Conservativity of the ground layer

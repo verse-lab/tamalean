@@ -12,6 +12,8 @@ meta import Tamalean.Test.Frontend.Builtins
 meta import Tamalean.Test.Frontend.GroundEquations
 meta import Tamalean.Theories.DHGroup
 meta import Tamalean.Examples.DH
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The bridge to the full attacker over Diffie-Hellman
@@ -26,7 +28,7 @@ comes from the normal-construction evidence the frontend emits
 them, and `dh.spthy`'s `ni_agreement_init` holds against the full attacker.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.FullAttacker.DH
 

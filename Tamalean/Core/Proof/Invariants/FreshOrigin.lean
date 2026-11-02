@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Core.Proof.Invariants.KnowledgeAtom
-public import Tamalean.Core.Theory.FreshSubtermSound
+import Tamalean.Core.Theory.FreshSubtermSound
+public import Tamalean.Engine.Theory.FreshSubterm
 
 /-!
 # Fresh origin: a fresh name the attacker knows was drawn earlier

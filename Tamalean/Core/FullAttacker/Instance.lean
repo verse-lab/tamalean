@@ -1,7 +1,9 @@
 module
 
-public import Tamalean.Core.FullAttacker.Bridge
+import Tamalean.Core.FullAttacker.Bridge
 public import Tamalean.Core.Proof.Checker.LemmaReuseSound
+public import Tamalean.Core.FullAttacker.Requirements
+public import Tamalean.Core.FullAttacker.Inclusion
 
 /-!
 # The bridge's requirements, where the tactics find them
@@ -24,7 +26,7 @@ A lemma proved against the full attacker is reused, in a proof the tactics make 
 registry's attacker, as the lemma it implies there (`ReusableLemma.ofFullAttacker`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 
@@ -168,7 +170,7 @@ theorem freshPayloadCheck_of_default {registry : GRuleRegistry Sig}
 `protoRules` and destructor equations `D`: the protocol rules are of protocol role with
 constructor-only side conditions, and the walks from the top of the equations are closed through
 argument-wise symbols. -/
-def okRestB (registry : GRuleRegistry Sig) (protoRules : List (GLawfulProtocolRule Sig))
+@[expose] def okRestB (registry : GRuleRegistry Sig) (protoRules : List (GLawfulProtocolRule Sig))
     (D : DestructorRules Sig.toGTermSignature) : Bool :=
   protoRules.all (fun lr => decide (lr.role = .protocol) && sideConditionsConstructorOnly lr) &&
     D.rules.all (topWalkB registry.rules) && D.rules.all (argsArgwiseB registry)
@@ -297,7 +299,7 @@ variable {registry : GRuleRegistry Sig}
 /-- **The lemma of a proved closed formula stated against the full attacker**, which is what
 `tamarinProperty` and the `.spthy` reader state: it holds against the registry's attacker
 (`ModuloTheory.holds_of_holds_withDestructorConstructions`), where the tactics reuse it. -/
-def ofFullAttacker [ModuloTheory registry] {ψ : TraceFormula Sig}
+@[expose] def ofFullAttacker [ModuloTheory registry] {ψ : TraceFormula Sig}
     (h : ModuloTheory.Holds registry.withDestructorConstructions ψ)
     (hc : (ψ.toNNF true).closed = true := by decide) : ReusableLemma registry :=
   ofModuloHolds (ModuloTheory.holds_of_holds_withDestructorConstructions h) hc

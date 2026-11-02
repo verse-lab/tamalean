@@ -4,6 +4,8 @@ public import Tamalean.Theories.DHGroup.Chains
 public import Tamalean.Examples.DH.Model
 meta import Tamalean.Theories.DHGroup.Chains
 meta import Tamalean.Examples.DH.Model
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The heads of normal forms, and where a Diffie–Hellman chain may end

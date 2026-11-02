@@ -1,6 +1,7 @@
 module
 
-public import Tamalean.Engine.Proof.Checker.RedundancyPairing
+import Tamalean.Engine.Proof.Checker.RedundancyPairing
+public import Tamalean.Engine.Proof.Checker.RedundancyPatterns
 
 /-!
 # Fresh names: the redundancy criterion of deconstructed messages without fresh names

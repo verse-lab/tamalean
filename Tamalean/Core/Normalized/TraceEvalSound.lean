@@ -24,7 +24,7 @@ bound inside is complete: `y`'s own guards do not read the guarded variable, and
 whatever the quantifier gives it (`mem_cands_subst`, `admits_subst`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.TraceEval
 
@@ -35,7 +35,7 @@ variable {Sig : GProtocolSignature}
 /-! ## The labels of a trace -/
 
 /-- The labels of a detailed trace: each step's actions, normalized (`GStep.label`, as a list). -/
-def labelsOf (dt : GDetailedTrace Sig) : Labels Sig :=
+@[expose] def labelsOf (dt : GDetailedTrace Sig) : Labels Sig :=
   dt.map fun st => st.lawfulRule.rule.actions.map (·.evalT st.theory st.valuation)
 
 @[simp] theorem length_labelsOf (dt : GDetailedTrace Sig) : (labelsOf dt).length = dt.length := by

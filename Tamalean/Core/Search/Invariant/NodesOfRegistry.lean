@@ -1,6 +1,7 @@
 module
 
-public import Tamalean.Core.Search.Invariant.NoNormalForm
+import Tamalean.Core.Search.Invariant.NoNormalForm
+public import Tamalean.Core.Search.Invariant.Pieces
 
 /-!
 # Every node of a context the checker reaches is of a rule of the registry

@@ -13,7 +13,7 @@ rule `d_xor_0`, `[KD x, KU y] --> [KD x ⊕ y]` (`AttackerRules.kdTheoryRule`), 
 (`TheoryExtraction.ownOutputGraphCases`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.Xor
 

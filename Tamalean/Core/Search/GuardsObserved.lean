@@ -1,6 +1,7 @@
 module
 
-public import Tamalean.Core.Search.SteplessSupplied
+import Tamalean.Core.Search.SteplessSupplied
+public import Tamalean.Core.Search.GuardsMatch
 
 /-!
 # The trace read off a solved leaf logs a guard's action where the leaf observes it
@@ -26,7 +27,7 @@ at the node's slot.
   valuation among them (`SolvedLaid.observed_of_node`).
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

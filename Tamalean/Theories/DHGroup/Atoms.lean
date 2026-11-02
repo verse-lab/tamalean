@@ -1,7 +1,10 @@
 module
 
-public import Tamalean.Theories.DHGroup.Composable
+import Tamalean.Theories.DHGroup.Composable
 public import Tamalean.Core.Theory.LayerAtomsSound
+public import Tamalean.Theories.DHGroup.NormalizeSpec
+import Tamalean.Theories.DHMonoid.NormalizeSpec
+public import Mathlib.Data.Finset.Basic
 
 /-!
 # DH-layer atoms: normalization rearranges and cancels them, never invents one

@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Theory.BagCount
 public import Tamalean.Core.Theory.SortedInsertSound
+import Tamalean.Core.Theory.TermOrderSound
 
 /-!
 # Bags as sorted lists: parity cancellation
@@ -19,7 +20,7 @@ Structural recursion only: the kernel evaluates `cancelPairs` under `decide`.
 The definitions it is about are in `BagCount.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Sorted
 

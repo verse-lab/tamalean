@@ -12,6 +12,8 @@ meta import Tamalean.Engine.Tactics.LeafAutomation
 meta import Tamalean.Engine.Search.SolvedCheck
 meta import Tamalean.Core.Proof.Constraints.SortedClashSound
 meta import Tamalean.Test.Reuse.Lemmas
+import Tamalean.Theories
+meta import Tamalean.Theories
 
 /-!
 # The variants of a term whose normal form a constraint asks for
@@ -37,7 +39,7 @@ Each of the three leaves is also closed by the search's plan, which the kernel c
 (`certify_leaf`).  `Tamalean/Test/Spthy/DHExponent.lean` has the lemma of the last section.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.DefVariants
 

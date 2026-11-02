@@ -1,7 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.OpenEquality
-public import Tamalean.Core.Proof.Constraints.SlotClassesSound
+import Tamalean.Core.Proof.Constraints.SlotClassesSound
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
 
 /-!
 # Equalities between open terms: the proofs
@@ -10,7 +11,7 @@ The soundness of the closer for an equality between open terms modulo the theory
 The code they are about is in `OpenEquality.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.Refutation.Checker
 

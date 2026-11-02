@@ -1,7 +1,11 @@
 module
 
-public import Tamalean.Core.Search.Invariant.GuardedUniversals
-public import Tamalean.Core.Search.Invariant.EvalGuardSim
+import Tamalean.Core.Search.Invariant.GuardedUniversals
+import Tamalean.Core.Search.Invariant.EvalGuardSim
+public import Tamalean.Core.Search.Invariant.Shape
+public import Tamalean.Core.Normalized.TraceEvalDecided
+import Tamalean.Core.Normalized.ConstraintEvalSound
+import Tamalean.Core.Search.Invariant.RenameSim
 
 /-!
 # Every formula of a context the checker reaches is one the witness evaluator decides

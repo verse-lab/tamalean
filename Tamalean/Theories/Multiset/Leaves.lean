@@ -1,9 +1,13 @@
 module
 
-public import Tamalean.Theories.Multiset.NormalForm
-public import Tamalean.Theories.Multiset.LeafAttr
-public import Tamalean.Core.Proof.Leaves.Lemmas
-public import Tamalean.Core.Theory.BagCountSound
+import Tamalean.Theories.Multiset.NormalForm
+import Tamalean.Theories.Multiset.LeafAttr
+import Tamalean.Core.Proof.Leaves.Lemmas
+import Tamalean.Core.Theory.BagCountSound
+public import Tamalean.Core.Theory.UnionNormalForm
+public import Tamalean.Core.Proof.Leaves.ACOp
+public import Tamalean.Core.Proof.Leaves.Theory
+public import Mathlib.Data.List.GetD
 
 /-!
 # Multiset union's lemmas for the leaf tactics
@@ -27,7 +31,7 @@ model's destructor and ground layers).  `leafTheory` packages it, with `ACAt` an
 lemma starts its pattern with the fact, so it fires only on such a leaf.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Theories.Multiset
 
@@ -76,7 +80,7 @@ theorem msetCarrier {R : RTheory Sig.toGTermSignature} {u : Sig.FunSym} (h : R.U
 /-- **Multiset union's facts for the leaf tactics**, for a registry whose carrier has the union
 `u`: the carrier fact, `ACAt` at `u` and the AC instances of the union's normal form, with this
 lemma set and `tamalean_ac`.  The frontend emits it for every model over `multiset`. -/
-@[instance_reducible] def leafTheory (registry : GRuleRegistry Sig) (u : Sig.FunSym)
+@[expose, instance_reducible] def leafTheory (registry : GRuleRegistry Sig) (u : Sig.FunSym)
     (h : MsetCarrier registry.theory u) : LeafTheory registry where
   fact := MsetCarrier registry.theory u ∧ ACAt registry.theory u ∧
     Std.Associative (opN registry.theory u) ∧ Std.Commutative (opN registry.theory u)
@@ -86,13 +90,13 @@ lemma set and `tamalean_ac`.  The frontend emits it for every model over `multis
 /-! ## What the lemmas count -/
 
 /-- The multiplicity of `e` among the elements of `t` at the union `u`. -/
-def mcount (u : Sig.FunSym) (e t : Sig.GTerm) : Nat := (AC.bag u t).count e
+@[expose] def mcount (u : Sig.FunSym) (e t : Sig.GTerm) : Nat := (AC.bag u t).count e
 
 /-- The number of elements of `t` at the union `u`. -/
 def msize (u : Sig.FunSym) (t : Sig.GTerm) : Nat := (AC.bag u t).length
 
 /-- The head symbol of a term; an atom has none. -/
-def headOf : Sig.GTerm → Option Sig.FunSym
+@[expose] def headOf : Sig.GTerm → Option Sig.FunSym
   | .func g _ => some g
   | _ => none
 

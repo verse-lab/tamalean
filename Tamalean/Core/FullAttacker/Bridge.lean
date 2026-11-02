@@ -1,7 +1,9 @@
 module
 
-public import Tamalean.Core.FullAttacker.Simulation
-public import Tamalean.Core.FullAttacker.Inclusion
+import Tamalean.Core.FullAttacker.Simulation
+import Tamalean.Core.FullAttacker.Inclusion
+public import Tamalean.Core.FullAttacker.Requirements
+public import Tamalean.Core.FullAttacker.Registry
 
 /-!
 # The bridge to the full attacker
@@ -39,7 +41,7 @@ model with `builtins: signing` do (`Tamalean/Test/FullAttacker/Bridge.lean`).  A
 builtin meets it once the builtin's law for the swap is proved.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

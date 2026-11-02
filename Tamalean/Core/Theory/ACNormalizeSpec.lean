@@ -2,6 +2,9 @@ module
 
 public import Tamalean.Engine.Theory.ACNormalize
 public import Tamalean.Core.Theory.SpineSpec
+public import Tamalean.Core.Theory.SortedInsertSound
+import Tamalean.Core.ModuloE.EquationsSound
+import Tamalean.Core.Theory.NormalizationSpecSound
 
 /-!
 # The AC engine, against the specification
@@ -29,7 +32,7 @@ Nothing here imports a concrete theory: the theory library's AC carriers are *cl
 of this module, not dependencies of it.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core.AC
 
@@ -384,13 +387,13 @@ that every node be a fixed point of `acTop A`. -/
 mutual
 
 /-- `t` is built entirely out of `acTop A`-fixed applications. -/
-def Canon (A : ACSpec TSig) : GTerm TSig → Prop
+@[expose] def Canon (A : ACSpec TSig) : GTerm TSig → Prop
   | .fresh _ => True
   | .const _ => True
   | .func f args => CanonList A args ∧ acTop A f args = .func f args
 
 /-- `Canon` on every element of a list. -/
-def CanonList (A : ACSpec TSig) : List (GTerm TSig) → Prop
+@[expose] def CanonList (A : ACSpec TSig) : List (GTerm TSig) → Prop
   | [] => True
   | t :: ts => Canon A t ∧ CanonList A ts
 

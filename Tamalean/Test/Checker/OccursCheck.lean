@@ -28,7 +28,7 @@ closed in Lean's context, by the sizes of terms (the last section).
   it declines under the AC carrier and fires under the free theory.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Test.Checker.OccursCheck
 
@@ -42,7 +42,7 @@ open Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
 
 private def hP (a : TermPattern) : TermPattern := .func .h [a]
 
-def sdecP (a k : TermPattern) : TermPattern := .func .sdec [a, k]
+private def sdecP (a k : TermPattern) : TermPattern := .func .sdec [a, k]
 
 private def fstP (a : TermPattern) : TermPattern := .func .fst [a]
 

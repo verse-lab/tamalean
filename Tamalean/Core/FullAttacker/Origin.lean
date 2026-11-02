@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.FullAttacker.Requirements
 public import Tamalean.Core.Proof.Checker.RedundancyNormal
+import Tamalean.Core.Proof.Sources.Deduction
 
 /-!
 # Where the attacker's knowledge comes from, when the theory cancels
@@ -28,7 +29,7 @@ made `f(b₁, …, bₙ)` known was
 The route's steps have no linear facts and log nothing.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

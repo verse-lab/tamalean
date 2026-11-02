@@ -1,6 +1,8 @@
 module
 
-public import Tamalean.Core.Normalized.ConstructorLaws
+import Tamalean.Core.Normalized.ConstructorLaws
+public import Tamalean.Core.Normalized.DestructorFreeSound
+import Tamalean.Core.Normalized.Origination
 
 /-!
 # Reachable terms are well-formed
@@ -31,7 +33,7 @@ proof): a message the attacker deconstructed without a fresh name in it is rebui
 names by the construction rules, which build applications at their declared arities only.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

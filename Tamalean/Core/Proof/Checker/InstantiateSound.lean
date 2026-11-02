@@ -2,11 +2,15 @@ module
 
 public import Tamalean.Engine.Proof.Checker.Instantiate
 public import Tamalean.Core.Normalized.FormulaInstSound
-public import Tamalean.Core.Proof.Constraints.ConstraintSound
-public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-public import Tamalean.Core.Proof.Constraints.TimeGuardSound
-public import Tamalean.Core.Proof.Constraints.ClashCloserSound
+import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Constraints.TimeGuardSound
+import Tamalean.Core.Proof.Constraints.ClashCloserSound
 public import Tamalean.Core.Proof.Constraints.Extending
+import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import Tamalean.Core.Proof.Constraints.SlotClassesSound
+import Tamalean.Core.Proof.Constraints.SortedClashSound
+import Tamalean.Core.Proof.Matching.UnifySound
 
 /-!
 # Instantiating a universal of the context: the proofs
@@ -15,7 +19,7 @@ The soundness of an instantiation step: the instance holds wherever the universa
 they are about is in `Instantiate.lean`.
 -/
 
-@[expose] public section
+public section
 
 namespace Tamalean.Core
 

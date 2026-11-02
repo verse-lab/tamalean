@@ -80,7 +80,7 @@ def AtomShape.known : AtomShape Sig → Bool
   | _ => true
 
 /-- What a shape says of a term. -/
-def AtomShape.Holds (inT : Sig.FunSym → Bool) (t : Sig.GTerm) : AtomShape Sig → Prop
+@[no_expose] def AtomShape.Holds (inT : Sig.FunSym → Bool) (t : Sig.GTerm) : AtomShape Sig → Prop
   | .head f => (∃ bs, t = .func f bs) ∧ inT f = false
   | .fresh n => t = .fresh n
   | .const c => t = .const c
