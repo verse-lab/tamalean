@@ -16,5 +16,6 @@ public import Tamalean.Theories.Xor.DeductionClosure
 public import Tamalean.Theories.Xor.DeductionPatterns
 public import Tamalean.Theories.Xor.NormalDeduction
 public import Tamalean.Theories.Xor.DeductionOrder
+public import Tamalean.Theories.Xor.FreshNames
 
 public section
