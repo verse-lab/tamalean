@@ -170,7 +170,7 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
     (hv : (GActionPattern.KU u).evalT registry.theory (valuation registry X) = .KU t) :
     (nodeNames registry X cert).contains t = false := by
   refine Bool.eq_false_iff.mpr fun htk => ?_
-  obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound h.structural
+  obtain ⟨hfr, hco⟩ := registry.theory.atomsFixed
   -- a node's step generates the term
   have htk' : t ∈ nodeNamesOf registry (nodeSteps registry X cert) :=
     List.contains_iff_mem.mp htk

@@ -111,7 +111,7 @@ theorem SolvedLaid.fresh_cases (h : SolvedLaid registry X cert)
          ((leafView registry X cert).steps.find? (·.1 == r) = none ∧
             classAction? (readCtx X) (leafView registry X cert).cls r = none ∧
             x = .fresh (dummyBase registry X + r))) := by
-  obtain ⟨hfr, -, -⟩ := registry.theory.constructorStructural_sound h.structural
+  obtain ⟨hfr, -⟩ := registry.theory.atomsFixed
   -- the step at the position, of `fr`
   have hI := getElem?_instances h.rules (registry := registry) (w := laidTrace registry X cert) j
   simp only [labelsD, List.getElem?_map, hI] at hlab

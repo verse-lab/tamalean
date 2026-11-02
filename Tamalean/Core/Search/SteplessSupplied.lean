@@ -263,7 +263,7 @@ theorem SolvedPre.res_eq_of_eval (h : SolvedPre registry X cert)
   have hθ : ∀ m, registry.theory.normTerm (openNames registry X m) =
       openNames registry X m := by
     intro m
-    obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound h.structural
+    obtain ⟨hfr, hco⟩ := registry.theory.atomsFixed
     unfold openNames
     split
     · exact hco _
@@ -457,7 +457,7 @@ theorem SolvedLaid.prefix_fr (h : SolvedLaid registry X cert) {r : Nat} (hr : r 
     simp [stepRuleAt?, htr, hR]
   refine ⟨p, hp, ?_⟩
   rw [h.conclusion?_eq hst]
-  obtain ⟨hfr, -, -⟩ := registry.theory.constructorStructural_sound h.structural
+  obtain ⟨hfr, -⟩ := registry.theory.atomsFixed
   simp [conclusionsOf, AttackerRules.fr, GFactPattern.evalT, GFactPattern.eval,
     registry.theory.normFact_eq, GFact.mapTerms, StepD.valuation, hfr]
 
@@ -475,7 +475,7 @@ theorem SolvedLaid.kuStep_premise? (h : SolvedLaid registry X cert) {r : Nat}
   obtain ⟨R, hR, hst⟩ := h.stepAt (cert := cert) hr
   rw [hk] at hR hst
   rw [h.premise?_eq hst] at hf
-  obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound h.structural
+  obtain ⟨hfr, hco⟩ := registry.theory.atomsFixed
   cases t with
   | const c =>
       have := ruleIndex_spec hR
@@ -537,7 +537,7 @@ theorem SolvedLaid.genFresh_alone (h : SolvedLaid registry X cert)
     (hf' : (traceOfD registry (laidTrace registry X cert)).premise? j' l' =
       some (.Fr (.fresh n))) :
     j' = laidPos registry X cert r ∧ l' = 0 := by
-  obtain ⟨hfr, -, -⟩ := registry.theory.constructorStructural_sound h.structural
+  obtain ⟨hfr, -⟩ := registry.theory.atomsFixed
   obtain ⟨r', hr', rfl, ⟨e', he'⟩ | ⟨hnone', A', hA'⟩⟩ := h.class_of_premise? hf'
   · -- a node's step: its `Fr` has an edge from a node's `fr`, which generates the name
     exfalso
@@ -658,7 +658,7 @@ theorem SolvedPre.res_func (h : SolvedPre registry X cert) {u : Sig.GTermPattern
   have hθ : ∀ m, registry.theory.normTerm (openNames registry X m) =
       openNames registry X m := by
     intro m
-    obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound h.structural
+    obtain ⟨hfr, hco⟩ := registry.theory.atomsFixed
     unfold openNames
     split
     · exact hco _

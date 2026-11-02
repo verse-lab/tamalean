@@ -560,7 +560,7 @@ theorem SolvedPre.normTerm_eval (h : SolvedPre registry X cert) {w : Sig.GTermPa
   have hθ : ∀ m, registry.theory.normTerm (openNames registry X m) =
       openNames registry X m := by
     intro m
-    obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound h.structural
+    obtain ⟨hfr, hco⟩ := registry.theory.atomsFixed
     unfold openNames
     split
     · exact hco _

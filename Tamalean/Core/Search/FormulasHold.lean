@@ -1506,7 +1506,7 @@ theorem SolvedBuilt.evalT_notAction_stepless (h : SolvedBuilt registry X cert)
             (dummyBase registry X) (classRep (slotClasses (readCtx X)) u.val))).label := by
         rw [laidRealization_iv huX]
         simp [labelsD, List.getElem?_map, getElem?_instances h.rules, hst, stepView]
-      obtain ⟨hfr, -, -⟩ := registry.theory.constructorStructural_sound h.structural
+      obtain ⟨hfr, -⟩ := registry.theory.atomsFixed
       have hlab : (stepView registry.theory (AttackerRules.fr Sig) (dummyStep registry
           (dummyBase registry X) (classRep (slotClasses (readCtx X)) u.val))).label =
           [.Fresh (.fresh (dummyBase registry X + classRep (slotClasses (readCtx X)) u.val))] := by

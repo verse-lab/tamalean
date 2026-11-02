@@ -223,13 +223,13 @@ theorem equated_comm {registry : GRuleRegistry Sig} {defs : List (TermMetaId × 
   · exact .inr (by rw [Nat.max_comm]; exact h.symm)
 
 /-- **A sort condition the solved check finds met holds** under the construction's valuation, on
-a carrier whose constructors are structural: what its term resolves to is a name of its sort, or
-a variable the valuation gives a name of that sort. -/
+every carrier, whose normalization fixes names (`GTheory.atomsFixed`): what its term resolves to
+is a name of its sort, or a variable the valuation gives a name of that sort. -/
 theorem condB_of_sortMet {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
-    (hs : registry.theory.constructorStructural = true) {c : GTermCondition Sig.toGTermSignature}
+    {c : GTermCondition Sig.toGTermSignature}
     (h : sortMet (View.of registry (readCtx X) cert) c = true) :
     condB registry.theory (valuation registry X) c = true := by
-  obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound hs
+  obtain ⟨hfr, hco⟩ := registry.theory.atomsFixed
   cases c with
   | isFresh p =>
       simp only [sortMet, View.res, View.of, ctxDefs_readCtx, publicVars_readCtx] at h
@@ -1068,8 +1068,8 @@ theorem stepAt_none {t : TimeMetaId}
   simp only [View.rep, View.of, beq_iff_eq] at hrep
   rw [← slotClasses_readCtx X, ← he1, hrep]
 
-/-- **A sort condition of the leaf holds under the realization's values**, on a carrier whose
-constructors are structural (the condition on equations and sorts). -/
+/-- **A sort condition of the leaf holds under the realization's values** (the condition on
+equations and sorts). -/
 theorem holdsB_termCondition {c : GTermCondition Sig.toGTermSignature}
     (hc : Constraint.termCondition c ∈ X) {tv : Sig.TermValuation}
     (htv : ∀ m ∈ c.metas, tv m = valuation registry X m)
@@ -1085,7 +1085,7 @@ theorem holdsB_termCondition {c : GTermCondition Sig.toGTermSignature}
     · rfl
   simp only [Constraint.holdsB]
   rw [condB_congr htv]
-  exact condB_of_sortMet h.structural hsort
+  exact condB_of_sortMet hsort
 
 /-- **The observed actions at a slot of a class without a step are one `KU` after the
 definitions** (the condition on observed actions): an action the leaf observes at a slot whose
