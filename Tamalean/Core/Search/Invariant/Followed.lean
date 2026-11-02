@@ -2,17 +2,27 @@ module
 
 import Tamalean.Core.Search.Invariant.Unified
 public import Tamalean.Core.Search.Invariant.Pieces
+public import Tamalean.Core.NonRedundant.DeconstructionFirst
 
 /-!
-# Every step without actions of a context the checker reaches is followed by an edge or a chain
+# Every step without actions that reads or concludes a `KD` is followed by an edge or a chain
 
 A field of the invariant of reached contexts (`Invariant.followed`): every node whose rule logs
-no action has an edge or a chain from its slot (`Followed`).  The checker adds a step for an
-action it observes, a rule that logs it (`solveAction`), or for a premise, with the edge from the
-step's conclusion to the premise (`solvePremise`); a recorded step comes with the chain from its
-conclusion (`kdPremiseBranch`, `chainStep`); the steps of `isend` and `fr` that exploit a
-premise, and a `coerce`, log an action.  So a step without actions is there for a fact it
-concludes, which a later step reads.
+no action, and reads or concludes a `KD`, has an edge or a chain from its slot (`Followed`).  The
+checker adds a step for an action it observes, a rule that logs it (`solveAction`), or for a
+premise, with the edge from the step's conclusion to the premise (`solvePremise`); a recorded
+step comes with the chain from its conclusion (`kdPremiseBranch`, `chainStep`); the steps of
+`isend` and `fr` that exploit a premise, and a `coerce`, log an action.  So a step without
+actions is there for a fact it concludes, which a later step reads.
+
+The field asks this only of the steps that read or conclude a `KD`, since its readers look only
+at those: a `KD` the trace read off a leaf concludes is read by a later step
+(`SolvedLaid.kd_consumed`); a step of the equality check, which reads a `KD` and concludes
+nothing, could not be followed, so a leaf has none (`SolvedLaid.forward`); and a step that reads
+the `KD` of a variable passes it on (`VariableWalk.forward`).  A protocol rule neither reads nor
+concludes a `KD` (Tamarin reserves it for the attacker), so a source may put the step of a
+protocol rule without actions in a case with nothing after it: the exposure analysis does, for the
+step that took the name.
 
 At a leaf where the check fails on a `KD` of a message variable in a state, this is what leads
 from the step whose premise it is to a later step that reads the variable, until a `coerce`,
@@ -33,19 +43,29 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
 
-/-- **The node `n` at `#s` is followed in `C`** where its rule logs no action: `C` has an edge or
-a chain from `#s`. -/
+/-- **The node `n` at `#s` is followed in `C`** where its rule logs no action and reads or
+concludes a `KD`: `C` has an edge or a chain from `#s`. -/
 def FollowedIn (C : Ctx Sig) (s : TimeMetaId) (n : Node Sig) : Prop :=
   n.rule.rule.actions = [] →
+    (DeconstructionFirst.readsKD n.rule.rule || DeconstructionFirst.concludesKD n.rule.rule) =
+      true →
     ∃ k t l, Constraint.edge s k t l ∈ C ∨ Constraint.chain s k t l ∈ C
 
 theorem FollowedIn.mono {C D : Ctx Sig} {s : TimeMetaId} {n : Node Sig} (h : FollowedIn C s n)
-    (hCD : C ⊆ D) : FollowedIn D s n := fun ha => by
-  obtain ⟨k, t, l, h | h⟩ := h ha
+    (hCD : C ⊆ D) : FollowedIn D s n := fun ha hkd => by
+  obtain ⟨k, t, l, h | h⟩ := h ha hkd
   · exact ⟨k, t, l, .inl (hCD h)⟩
   · exact ⟨k, t, l, .inr (hCD h)⟩
 
-/-- **Every node whose rule logs no action has an edge or a chain from its slot.** -/
+/-- **A node of a rule that neither reads nor concludes a `KD` is followed in every context**: a
+protocol rule's, since Tamarin reserves `KD` for the attacker. -/
+theorem FollowedIn.of_noKD {C : Ctx Sig} {s : TimeMetaId} {n : Node Sig}
+    (h : (DeconstructionFirst.readsKD n.rule.rule || DeconstructionFirst.concludesKD n.rule.rule) =
+      false) : FollowedIn C s n :=
+  fun _ hkd => absurd (h.symm.trans hkd) Bool.false_ne_true
+
+/-- **Every node whose rule logs no action, and reads or concludes a `KD`, has an edge or a chain
+from its slot.** -/
 def Followed (ctx : Ctx Sig) : Prop :=
   ∀ s n, Constraint.node s n ∈ ctx → FollowedIn ctx s n
 
@@ -75,29 +95,29 @@ theorem followed_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry
   intro p
   cases p
   case step lr u off p base =>
-    rintro _ _ _ hf _ _ _ c hc s n rfl ha
+    rintro _ _ _ hf _ _ _ c hc s n rfl ha -
     rcases Piece.node_mem_step registry hc with ⟨rfl, rfl⟩ | h
     · obtain ⟨k, t, l, he⟩ := hf.2.2.1 ha
       exact ⟨k, t, l, .inl he⟩
     · exact absurd ha h.actions_ne_nil
   case recorded lr u off d base =>
-    rintro _ _ _ hf _ _ _ c hc s n rfl ha
+    rintro _ _ _ hf _ _ _ c hc s n rfl ha -
     rcases Piece.node_mem_recorded registry hc with ⟨rfl, rfl⟩ | h
     · obtain ⟨t, l, hch⟩ := hf.2.2.2.2
       exact ⟨0, t, l, .inr hch⟩
     · exact absurd ha h.actions_ne_nil
   case coerce t j =>
-    rintro _ _ _ _ _ _ _ c hc s n rfl ha
+    rintro _ _ _ _ _ _ _ c hc s n rfl ha -
     simp only [Piece.denote, List.mem_singleton, Constraint.node.injEq] at hc
     obtain ⟨-, rfl⟩ := hc
     simp [Node.ofSubst, AttackerRules.coerce] at ha
   case imported e n u leaf =>
-    rintro _ _ _ hf _ _ hp c hc s n₁ rfl ha
+    rintro _ _ _ hf _ _ hp c hc s n₁ rfl ha hkd
     obtain ⟨-, he, hleaf, -⟩ := hf
     obtain ⟨hgoal, hleaves⟩ := ht e he
     obtain ⟨d, hd, hde⟩ := List.mem_map.mp (List.mem_filter.mp hc).1
     obtain ⟨s₀, n₀, rfl, rfl, rfl⟩ := Constraint.rename_eq_node hde
-    obtain ⟨k, t, l, h | h⟩ := hleaves leaf hleaf _ hd s₀ n₀ rfl ha
+    obtain ⟨k, t, l, h | h⟩ := hleaves leaf hleaf _ hd s₀ n₀ rfl ha hkd
     · exact ⟨k, _, l, .inl (hp (caseAt_keep hgoal h rfl))⟩
     · exact ⟨k, _, l, .inr (hp (caseAt_keep hgoal h rfl))⟩
   all_goals exact Piece.keeps_of_framed registry table rfl
@@ -105,10 +125,10 @@ theorem followed_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry
 /-- **The invariant reads only the graph**: a map that keeps a node's slot and rule, an edge and a
 chain keeps it. -/
 theorem followedInv_keptByShape : (followedInv (Sig := Sig)).KeptByShape := by
-  intro f hf C c h s n hc ha
+  intro f hf C c h s n hc ha hkd
   obtain ⟨n₀, rfl, hr⟩ := hf.node_of c s n hc
-  rw [hr] at ha
-  obtain ⟨k, t, l, he | he⟩ := h s n₀ rfl ha
+  rw [hr] at ha hkd
+  obtain ⟨k, t, l, he | he⟩ := h s n₀ rfl ha hkd
   · exact ⟨k, t, l, .inl (List.mem_map.mpr ⟨_, he, (hf.edge _ s k t l).mpr rfl⟩)⟩
   · exact ⟨k, t, l, .inr (List.mem_map.mpr ⟨_, he, (hf.chain _ s k t l).mpr rfl⟩)⟩
 
