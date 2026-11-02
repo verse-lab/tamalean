@@ -514,6 +514,9 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .solveFor l r x t => do
       return mkAppN (mkConst ``Reduction.solveFor)
         #[sc.sig, ← patE sc l, ← patE sc r, termIdE x, ← patE sc t]
+  | .splitGroupAtoms l r u v => do
+      return mkAppN (mkConst ``Reduction.splitGroupAtoms)
+        #[sc.sig, ← patE sc l, ← patE sc r, ← patE sc u, ← patE sc v]
   | .defVariants x t => do
       return mkAppN (mkConst ``Reduction.defVariants) #[sc.sig, termIdE x, ← patE sc t]
   | .sortVariants fresh t => do

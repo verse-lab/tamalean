@@ -187,6 +187,7 @@ public import Tamalean.Core.Search.UnifiedFacts
 public import Tamalean.Core.Search.EdgeMoves
 public import Tamalean.Core.Proof.Checker.DefVariantsSound
 public import Tamalean.Core.Proof.Checker.SolveForSound
+public import Tamalean.Core.Proof.Checker.GroupAtomsSound
 public import Tamalean.Core.Proof.Checker.NodeBindingSound
 public import Tamalean.Core.Proof.Constraints.AtomDistinctSound
 public import Tamalean.Core.Proof.Constraints.SlotClassesSound

@@ -387,6 +387,20 @@ theorem solveFor_bounded {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.GTer
     exact dropCase_bounded hnext _ _
   · cases h
 
+theorem splitGroupAtoms_cases {l r u v : Sig.GTermPattern}
+    (h : checkSplitGroupAtomsReduction registry next ctx l r u v = some cases) :
+    CasesOf next ctx cases := by
+  unfold checkSplitGroupAtomsReduction at h
+  dsimp only at h
+  split at h
+  · cases h
+    intro c hc
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+    rcases hc with rfl | rfl
+    · exact ⟨_, rfl⟩
+    · exact ⟨_, rfl⟩
+  · cases h
+
 theorem defVariants_bounded {x : TermMetaId} {t : Sig.GTermPattern} (hnext : next.Bounds ctx)
     (h : checkDefVariantsReduction registry next ctx x t = some cases) : CasesBounded cases := by
   unfold checkDefVariantsReduction at h
@@ -416,6 +430,7 @@ theorem checkReductionFrom_bounds (registry : GRuleRegistry Sig) [RegistryEviden
   cases r with
   | substitute x t => exact fun c hc => (substitute_bounds hnext h c hc).2.2
   | solveFor l r x t => exact solveFor_bounded registry hnext h
+  | splitGroupAtoms l r u v => exact (splitGroupAtoms_cases registry h).bounded hnext
   | defVariants x t => exact defVariants_bounded registry hnext h
   | sortVariants c => exact sortVariants_bounded registry hnext h
   | normalize p q => exact fun c hc => (normalize_bounds hnext h c hc).2.2

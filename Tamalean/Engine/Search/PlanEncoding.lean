@@ -137,6 +137,7 @@ inductive RedD where
   | irreducibleEq (l r p q : PatD)
   | substitute (x : Nat) (t : PatD)
   | solveFor (l r : PatD) (x : Nat) (t : PatD)
+  | splitGroupAtoms (l r u v : PatD)
   | defVariants (x : Nat) (t : PatD)
   | sortVariants (fresh : Bool) (t : PatD)
   | normalize (p q : PatD)
@@ -291,6 +292,9 @@ def encAtom (registry : GRuleRegistry Sig) : FormulaAtom Sig → Option AtomD
   | .solveFor l r x t => do
       let a ← encPat Sig l; let b ← encPat Sig r; let u ← encPat Sig t
       some (.solveFor a b x.val u)
+  | .splitGroupAtoms l r u v => do
+      let a ← encPat Sig l; let b ← encPat Sig r; let x ← encPat Sig u; let y ← encPat Sig v
+      some (.splitGroupAtoms a b x y)
   | .defVariants x t => (encPat Sig t).map (.defVariants x.val ·)
   | .sortVariants (.isFresh t) => (encPat Sig t).map (.sortVariants true ·)
   | .sortVariants (.isConst t) => (encPat Sig t).map (.sortVariants false ·)

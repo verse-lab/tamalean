@@ -661,6 +661,7 @@ end
   | .irreducibleEq _ _ _ _ => "irreducibleEq"
   | .substitute _ _ => "substitute"
   | .solveFor _ _ _ _ => "solveFor"
+  | .splitGroupAtoms _ _ _ _ => "splitGroupAtoms"
   | .defVariants _ _ => "defVariants"
   | .sortVariants _ => "sortVariants"
   | .normalize _ _ => "normalize"
@@ -890,6 +891,7 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .irreducibleEq l r p q => .irreducibleEq (rp l) (rp r) (rp p) (rp q)
   | .substitute y u => .substitute (rm y) (rp u)
   | .solveFor l r y u => .solveFor (rp l) (rp r) (rm y) (rp u)
+  | .splitGroupAtoms l r u v => .splitGroupAtoms (rp l) (rp r) (rp u) (rp v)
   | .defVariants y u => .defVariants (rm y) (rp u)
   | .sortVariants (.isFresh u) => .sortVariants (.isFresh (rp u))
   | .sortVariants (.isConst u) => .sortVariants (.isConst (rp u))

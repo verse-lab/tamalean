@@ -1108,6 +1108,10 @@ theorem solveFor_eq_none (hg : registry.theory.groups = []) {l r : Sig.GTermPatt
     checkSolveForReduction registry next ctx l r x t = none := by
   simp [checkSolveForReduction, hg]
 
+theorem splitGroupAtoms_eq_none (hg : registry.theory.groups = []) {l r u v : Sig.GTermPattern} :
+    checkSplitGroupAtomsReduction registry next ctx l r u v = none := by
+  simp [checkSplitGroupAtomsReduction, groupAtomsOf, hg]
+
 theorem variants_eq_none (hv : registry.theory.variants = []) {l r : Sig.GTermPattern} :
     checkVariantsReduction registry next ctx l r = none := by
   unfold checkVariantsReduction
@@ -1151,6 +1155,10 @@ structure NoTheoryCases (registry : GRuleRegistry Sig) : Prop where
   `checkReductionFrom_decomposition`. -/
   solveFor : ∀ {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern} {x : TermMetaId}
     {t : Sig.GTermPattern}, checkSolveForReduction registry next ctx l r x t = none
+  /-- `splitGroupAtoms`, which splits two atoms of an equation of a group into equal or apart,
+  has no case.  Read by `checkReductionFrom_decomposition`. -/
+  splitGroupAtoms : ∀ {next : Supply} {ctx : Ctx Sig} {l r u v : Sig.GTermPattern},
+    checkSplitGroupAtomsReduction registry next ctx l r u v = none
   /-- `variants`, which splits an equation by the variants of its sides, has no case.  Read by
   `checkReductionFrom_decomposition`. -/
   variants : ∀ {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern},
@@ -1173,6 +1181,7 @@ equational theory have no case.** -/
 theorem NoTheoryCases.of_nil {registry : GRuleRegistry Sig} (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) : NoTheoryCases registry where
   solveFor := solveFor_eq_none registry hg
+  splitGroupAtoms := splitGroupAtoms_eq_none registry hg
   variants := variants_eq_none registry hv
   defVariants := defVariants_eq_none registry hv
   sortVariants := sortVariants_eq_none registry hv
