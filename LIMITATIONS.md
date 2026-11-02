@@ -2670,8 +2670,8 @@ registry with the model's part's checks on its rules, attacker, side conditions
 and evidence, where its table is the analysis's (`entryValid`, which also gives
 that each witness concludes no `KD`) and the rule of each terminal site logs an
 action or reads no `KD` (`Exposure.witnessesFollowedB`, decided per model): the
-case adds no edge or chain after its witness. Their certificates are over the criteria's
-traces, which the model's part does not know, so the statement about a lemma
+case adds no edge or chain after its witness. Their certificates are over the
+criteria's traces, which the model's part does not know, so the statement about a lemma
 asks them (`LemmaScope.sourcesCertified`, beside a table of the scope, whose
 entries need none). The model's part asks nothing of the rules
 that conclude `KD`: every node records the conclusions of its rule instance,
