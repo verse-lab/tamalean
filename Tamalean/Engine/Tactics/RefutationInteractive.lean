@@ -540,6 +540,8 @@ private def namedCloserE : NamedCloser → Expr
   | .pattern k => mkApp (mkConst ``NamedCloser.pattern) (natE k)
   | .irreducibleHead => mkConst ``NamedCloser.irreducibleHead
   | .variantSort => mkConst ``NamedCloser.variantSort
+  | .irreducible => mkConst ``NamedCloser.irreducible
+  | .groupConflict => mkConst ``NamedCloser.groupConflict
 
 /-- The positions a leaf hinted to a reflected closer names, as a literal list. -/
 private def positionsE (keep : List Nat) : Expr :=

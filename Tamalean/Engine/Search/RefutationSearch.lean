@@ -8,6 +8,7 @@ import Tamalean.Engine.Search.PlanEncoding
 public import Tamalean.Engine.Search.MatchModulo
 public import Tamalean.Engine.Syntax.Shape
 public import Tamalean.Engine.Proof.Constraints.FreshTwice
+public import Tamalean.Engine.Proof.Constraints.GroupConflict
 
 /-!
 # Refutation search (Phase A) — the untrusted plan synthesizer
@@ -89,7 +90,7 @@ The contexts it moves between, and the cases the checker computes, are the conte
 
 Being untrusted, nothing here carries a soundness obligation: a plan emitted here becomes one with
 an explicit leaf for every case (`LeafHints`), which the kernel checks (`checkLeafPlan_sound`),
-and whose leaves are closed in Lean's context.
+and each of whose leaves is closed by the reflected closer of the test that judged it closed.
 -/
 
 @[expose] public section
@@ -130,16 +131,10 @@ a context dozens of times at each of its nodes. -/
 
 /-! ### Group terms against atoms
 
-A carrier that records a group (`GTheory.groups`) normalizes a product, an inverse or the unit to
-a term of the same degree (`SymbolGroup.DegreeLaw`): its atoms of a kind counted with their signs,
-modulo `2` where every element is its own inverse.  Identifying atoms of one kind changes no
-degree, so where every atom of a group term is known to be one of the kind or one not of it in
-every instance, its degree is one number, which a term of another degree never equals.  Of all
-atoms, `(~a·~b)·(~c·~d)⁻¹`, of degree `0`, is no fresh name, no hash and no exponentiation, which
-are atoms, and `~x ⊕ h(m)` is no fresh name; of the hashes, `~a·~b·~c⁻¹` has degree `0`, so it
-is no hash.  No reflected closer reads it: the theory's lemma set for Lean's context states the
-degrees, and Lean's automation closes such a leaf.  A group term with an atom that may be
-anything, an unsorted metavariable say, is left to the moves: `?x·~a = h(m)` has a solution. -/
+A group term whose degree no term it is equated with or sorted as has is refuted by the group
+conflict (`Checker.groupConflict`, `Engine/Proof/Constraints/GroupConflict.lean`), a reflected
+closer.  A group term with an atom that may be anything, an unsorted metavariable say, is left to
+the moves: `?x·~a = h(m)` has a solution. -/
 
 /-- The pattern is an application of a symbol of the group `G`, with the arity the degree reads
 (`SymbolGroup.degree`). -/
@@ -149,79 +144,13 @@ def groupShaped (G : SymbolGroup Sig.toGTermSignature) : Sig.GTermPattern → Bo
   | .func f [] => f == G.unit
   | _ => false
 
-/-- **The degree of a pattern in the group `G`**, of the atoms with the head `k` (of all atoms:
-`none`), the same in every instance: `atom p` says that every instance of `p`, a leaf of the
-pattern below the group's symbols, is an atom, with the head of `p` if it is an application.
-`none` where a leaf is not known to be one. -/
-def patDegree (G : SymbolGroup Sig.toGTermSignature) (atom : Sig.GTermPattern → Bool)
-    (k : Option Sig.FunSym) : Sig.GTermPattern → Option Int
-  | .func f [a, b] =>
-      if f = G.op then do return (← patDegree G atom k a) + (← patDegree G atom k b)
-      else leaf (.func f [a, b])
-  | .func f [a] => if G.inv = some f then (patDegree G atom k a).map (- ·) else leaf (.func f [a])
-  | .func f [] => if f = G.unit then some 0 else leaf (.func f [])
-  | p => leaf p
-where
-  leaf (p : Sig.GTermPattern) : Option Int :=
-    if !atom p then none else
-    match k, p with
-    | none, _ => some 1
-    | some g, .func f _ => some (if f = g then 1 else 0)
-    | some _, _ => some 0
-
-/-- The leaves of a pattern below the symbols of the group `G`. -/
-def patAtoms (G : SymbolGroup Sig.toGTermSignature) : Sig.GTermPattern → List Sig.GTermPattern
-  | .func f [a, b] => if f = G.op then patAtoms G a ++ patAtoms G b else [.func f [a, b]]
-  | .func f [a] => if G.inv = some f then patAtoms G a else [.func f [a]]
-  | .func f [] => if f = G.unit then [] else [.func f []]
-  | p => [p]
-
-/-- **An equation or a sort condition no instance of a group term meets**, after the context's
-definitions, in a group the carrier records: two sides of different degrees, or a term sorted as
-a name whose degree is not a name's (`1` of all atoms, `0` at every head), of all atoms or of
-those with the head of an atom of the two.  An atom here is a sorted metavariable, a name, an
-application of a symbol the carrier normalizes argument-wise, or one the context says
-irreducible, of a symbol outside the group. -/
-def groupConflict (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
-  let T := registry.theory
-  if T.groups.isEmpty then false else
-  let defs := ctxDefs T ctx
-  let n := defs.length + 1
-  let res := resolveN defs n
-  let sorted := closeUnderDefs defs n (atomMetas ctx)
-  let rirrs := (irreducibles ctx).map res
-  let eqs := (ctxEqPairs T ctx).map fun (l, r) => (res l, res r)
-  let conds := (sortConds ctx).map (res ∘ condPattern)
-  T.groups.any fun G =>
-    let inGroup := fun f => f == G.op || G.inv == some f || f == G.unit
-    let app : Sig.GTermPattern → Bool := fun p => match p with
-      | .func f _ => !inGroup f && (T.argwise f || rirrs.contains p)
-      | _ => false
-    let atom : Sig.GTermPattern → Bool := fun p => match p with
-      | .metaVar m => sorted.contains m
-      | .fresh _ | .const _ => true
-      | p => app p
-    let differ := fun (a b : Int) => (a - b) % G.modulus != 0
-    let kinds := fun (ps : List Sig.GTermPattern) => none :: (ps.flatMap (patAtoms G)).filterMap
-      fun a => match a with
-        | .func f _ => if app a then some (some f) else none
-        | _ => none
-    (eqs.any fun (l, r) => (kinds [l, r]).eraseDups.any fun k =>
-        match patDegree G atom k l, patDegree G atom k r with
-        | some a, some b => differ a b
-        | _, _ => false)
-      || conds.any fun p => (kinds [p]).eraseDups.any fun k =>
-        match patDegree G atom k p with
-        | some a => differ a (if k.isNone then 1 else 0)
-        | none => false
-
 /-- The search's leaf test: the checker's own leaf closer (`checkCloserT`), a sort condition no
 term meets (`sortConflict`), and a group term no term it is equated with or sorted as meets
-(`groupConflict`), which Lean's automation closes on the realized leaf, all three on the
-context's expansion (`readCtx`), the syntactic closer with the context's nodes too
-(`Ctx.sourceView`), whose rules it compares; and a step that takes one fresh name at two of its
-premises (`freshTwiceClash`), a reflected closer, on the context itself, whose nodes it reads.  A
-caller gives it the context, not its expansion, which has no nodes. -/
+(`groupConflict`), all three on the context's expansion (`readCtx`), the syntactic closer with the
+context's nodes too (`Ctx.sourceView`), whose rules it compares; and a step that takes one fresh
+name at two of its premises (`freshTwiceClash`), on the context itself, whose nodes it reads.
+Each disjunct is a reflected closer (`NamedCloser`).  A caller gives it the context, not its
+expansion, which has no nodes. -/
 @[inline] def leafCloses (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   let whole := ctx
   let ctx := readCtx ctx

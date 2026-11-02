@@ -8,6 +8,7 @@ import Tamalean.Core.Theory.VariantsSound
 public import Tamalean.Core.Proof.Constraints.SortedClashSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Proof.Matching.UnifySound
+import Tamalean.Engine.Proof.Matching.MatchSound
 
 /-!
 # Irreducible applications, and the variants of a symbol: the proofs
@@ -664,5 +665,212 @@ theorem variantSortClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTra
   rw [← hres, hf, GTermPattern.eval_func,
     T.normFunc_congr f _ (args.map fun a => T.normTerm (a.eval tv))
       (by simp [Function.comp_def, T.normTerm_idempotent]), ← hsym, hresult, hbs]
+
+/-! ## The test beyond heads -/
+
+/-- Substituting the definitions once keeps a pattern's normal form. -/
+theorem defsSubst_sound (T : GTheory Sig) (tv : Sig.TermValuation)
+    {defs : List (TermMetaId × Sig.GTermPattern)}
+    (hdefs : ∀ d ∈ defs, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv)) (q : Sig.GTermPattern) :
+    T.normTerm ((q.subst (defsSubst defs)).eval tv) = T.normTerm (q.eval tv) := by
+  have h1 : resolveN defs 1 q = q.subst (defsSubst defs) := by
+    simp only [resolveN]
+    split
+    · rename_i h; exact h.symm
+    · rfl
+  rw [← h1]
+  exact resolveN_sound T tv hdefs 1 q
+
+/-- **Resolving the definitions keeps an application's symbol**, with arguments of the same
+normal forms. -/
+theorem resolveN_func_normTerm (T : GTheory Sig) (tv : Sig.TermValuation)
+    {defs : List (TermMetaId × Sig.GTermPattern)}
+    (hdefs : ∀ d ∈ defs, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv)) :
+    ∀ n (f : Sig.FunSym) (qs : List Sig.GTermPattern), ∃ args,
+      resolveN defs n (.func f qs) = .func f args ∧
+      args.map (fun a => T.normTerm (a.eval tv)) = qs.map (fun q => T.normTerm (q.eval tv)) := by
+  intro n
+  induction n with
+  | zero => intro f qs; exact ⟨qs, rfl, rfl⟩
+  | succ n ih =>
+      intro f qs
+      simp only [resolveN]
+      split
+      · exact ⟨qs, rfl, rfl⟩
+      · rw [GTermPattern.subst_func]
+        obtain ⟨args, h, hargs⟩ := ih f (qs.map (·.subst (defsSubst defs)))
+        refine ⟨args, h, ?_⟩
+        rw [hargs, List.map_map]
+        exact List.map_congr_left fun q _ => defsSubst_sound T tv hdefs q
+
+/-- **An irreducible application, after the context's definitions** (`irreducibleApps`,
+resolved): an application of the condition's symbol whose normal form is that symbol over the
+normal forms of its arguments.  The condition says the instance under normal values is a normal
+form; its arguments are subterms of it, so normal forms, those of the resolved arguments. -/
+theorem irreducibleApps_res (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {n : Nat} {p : Sig.GTermPattern}
+    (hp : p ∈ (irreducibleApps ctx).map (resolveN (ctxDefs registry.theory ctx) n)) :
+    ∃ f args, p = .func f args ∧ registry.theory.normTerm (p.eval tv) =
+      .func f (args.map fun a => registry.theory.normTerm (a.eval tv)) := by
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+  obtain ⟨c, hc, hcq⟩ := List.mem_filterMap.mp hq
+  cases c with
+  | irreducible q' =>
+      cases q' with
+      | func f qs =>
+          simp only [Option.some.injEq] at hcq
+          subst hcq
+          have hirr : Irreducible registry.theory (.func f qs) tv := henv _ hc
+          have hdefs := ctxDefs_sound registry henv
+          obtain ⟨args, hres, hargs⟩ := resolveN_func_normTerm registry.theory tv hdefs n f qs
+          refine ⟨f, args, hres, ?_⟩
+          rw [resolveN_sound registry.theory tv hdefs n, hirr.normTerm_eval, hargs,
+            GTermPattern.eval_func]
+          congr 1
+          refine List.map_congr_left fun q hq => ?_
+          have hsub : Irreducible registry.theory q tv := by
+            unfold Irreducible at hirr ⊢
+            exact registry.theory.subtermNormal _ _ hirr
+              (by rw [GTermPattern.eval_func]; exact .func (List.mem_map_of_mem hq) (.refl _))
+          rw [← hsub.normTerm_eval]
+      | _ => simp at hcq
+  | _ => simp at hcq
+
+/-- `l` paired with its own image under `g` holds each element with its image. -/
+theorem mem_zip_map_self {α β : Type _} (g : α → β) :
+    ∀ {l : List α} {a : α}, a ∈ l → (a, g a) ∈ l.zip (l.map g)
+  | x :: l, a, h => by
+      rcases List.mem_cons.mp h with rfl | h
+      · simp
+      · exact List.mem_cons_of_mem _ (mem_zip_map_self g h)
+
+/-- A term a sort condition of a realized context is on normalizes to a name. -/
+theorem sortConds_atom (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∀ c ∈ sortConds ctx, IsAtomNorm registry.theory ((condPattern c).eval tv) := by
+  intro c hc
+  obtain ⟨d, hd, hdc⟩ := List.mem_filterMap.mp hc
+  cases d with
+  | termCondition cond =>
+      simp only [Option.some.injEq] at hdc
+      subst hdc
+      have hcond := henv _ hd
+      cases cond with
+      | isFresh p =>
+          simp only [Constraint.holds, GTermCondition.evalT] at hcond
+          exact .inl hcond
+      | isConst p =>
+          simp only [Constraint.holds, GTermCondition.evalT] at hcond
+          exact .inr hcond
+  | _ => simp at hdc
+
+/-- **The irreducibility test is sound** (`irreducibleClash`): no valuation realizes a context it
+refutes.  Where the context says an application is irreducible up to the arrangement of AC
+factors, by the closer by heads (`irreducibleHead_sound`).  Otherwise an irreducible application
+of `f`, after the definitions, normalizes to `f` over its arguments' normal forms
+(`irreducibleApps_res`): no name, which a sort condition would make it; no term whose normal form
+is not an application of `f`, which an equation would equate it with; and no instance of the
+arguments of a case of `f`'s table that rewrites the application, by the table's rewriting law
+(`SymbolVariants.Rewrites`), since an argument under a normal-form condition of the case is one
+of the irreducible applications, normal at its root. -/
+theorem irreducibleClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (ctx : Ctx Sig) (h : irreducibleClash registry ctx = true)
+    (hreal : CtxRealized registry dt ctx) : False := by
+  unfold irreducibleClash at h
+  rcases Bool.or_eq_true_iff.mp h with h | h
+  · exact irreducibleHead_sound registry ctx (Bool.and_eq_true_iff.mp h).2 hreal
+  obtain ⟨tv, iv, π, -, henv⟩ := hreal
+  have hdefs := ctxDefs_sound registry henv
+  have hres := resolveN_sound registry.theory tv hdefs ((ctxDefs registry.theory ctx).length + 1)
+  have hat := closeUnderDefs_sound registry.theory tv hdefs
+    ((ctxDefs registry.theory ctx).length + 1) (IsAtomNorm registry.theory)
+    (fun a b h ha => by simpa [IsAtomNorm, h] using ha) (atomMetas_sound registry henv)
+  simp only [Bool.and_eq_true, List.any_eq_true] at h
+  obtain ⟨-, p, hp, hcase⟩ := h
+  obtain ⟨f, args, rfl, hnorm⟩ := irreducibleApps_res registry henv hp
+  simp only [Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hcase
+  rcases hcase with (⟨c, hc, hcp⟩ | ⟨e, he, hb⟩) | hrw
+  · -- a sort condition is on the irreducible application
+    have hatom := sortConds_atom registry henv c hc
+    rw [IsAtomNorm, ← hres, hcp, hnorm] at hatom
+    rcases hatom with hatom | hatom <;> exact hatom
+  · -- an equation with a term whose normal form is never an application of `f`
+    have heq := ctxEqPairs_sound registry henv e he
+    rcases hb with ⟨h1, h2⟩ | ⟨h1, h2⟩
+    all_goals
+      rcases h2 with (h2 | ⟨x, hx, hxm⟩) | ⟨hclosed, hhead⟩
+      · -- its shape rules an application of `f` out
+        refine mayBeHeaded_sound registry.theory hat f _ (by simpa using h2)
+          (args.map fun a => registry.theory.normTerm (a.eval tv)) ?_
+        first
+          | (rw [hres, ← heq, ← hres, h1, hnorm])
+          | (rw [hres, heq, ← hres, h1, hnorm])
+      · -- an irreducible application of another symbol
+        obtain ⟨g, bs, rfl, hq'⟩ := irreducibleApps_res registry henv hx
+        simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
+          decide_eq_true_eq] at hxm
+        obtain ⟨hgf, hxe⟩ := hxm
+        have hfx : registry.theory.normTerm ((GTermPattern.func g bs).eval tv) =
+            .func f (args.map fun a => registry.theory.normTerm (a.eval tv)) := by
+          rw [← hxe]
+          first
+            | (rw [hres, ← heq, ← hres, h1, hnorm])
+            | (rw [hres, heq, ← hres, h1, hnorm])
+        exact hgf (GTerm.func.inj (hq'.symm.trans hfx)).1
+      · -- a closed term whose normal form is none
+        rw [List.isEmpty_iff] at hclosed
+        rw [GTermPattern.eval_congr _ (tv₂ := tv) fun id hid => by simp [hclosed] at hid] at hhead
+        simp only [Bool.not_eq_true', decide_eq_false_iff_not] at hhead
+        refine hhead ?_
+        first
+          | (rw [hres, ← heq, ← hres, h1, hnorm]; rfl)
+          | (rw [hres, heq, ← hres, h1, hnorm]; rfl)
+  · -- the arguments are those of a case of `f`'s table that rewrites the application
+    unfold rewritingVariant at hrw
+    split at hrw
+    · cases hrw
+    rename_i V hV
+    obtain ⟨c, hc, hcase⟩ := List.any_eq_true.mp hrw
+    simp only [Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hcase
+    obtain ⟨⟨hk, hmatch⟩, hall⟩ := hcase
+    obtain ⟨θ, hθ⟩ := Option.isSome_iff_exists.mp hmatch
+    have hargs : c.args.map (·.subst θ.toSubst) = args :=
+      GTermPattern.matchTermPatList_subst hθ θ (Bindings.Sub.refl _)
+    have hVmem := List.mem_of_find?_eq_some hV
+    have hVf := List.find?_some hV
+    simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hVf
+    obtain ⟨hsym, -⟩ := hVf
+    let σ : Sig.TermValuation := fun m => (θ.toSubst m).eval tv
+    have hσ : ∀ q : Sig.GTermPattern, (q.subst θ.toSubst).eval tv = q.eval σ :=
+      fun q => GTermPattern.eval_subst _ _ _
+    have hlaw := (registry.theory.variants_sound V hVmem).2 c hc (hsym ▸ hk) σ (by
+      intro q hq hn
+      have hmem : (q, q.subst θ.toSubst) ∈ c.args.zip args := by
+        rw [← hargs]
+        exact mem_zip_map_self _ hq
+      have hirr := List.all_eq_true.mp hall _ hmem
+      simp only [Bool.or_eq_true, Bool.not_eq_true'] at hirr
+      rcases hirr with hirr | hirr
+      · rw [List.contains_iff_mem.mpr hn] at hirr
+        cases hirr
+      rw [List.contains_iff_mem] at hirr
+      cases q with
+      | func g ps =>
+          obtain ⟨g', bs, hgq, hnq⟩ := irreducibleApps_res registry henv hirr
+          rw [GTermPattern.subst_func] at hgq
+          obtain ⟨rfl, rfl⟩ := GTermPattern.func.inj hgq
+          show registry.theory.normTerm ((GTermPattern.func g ps).eval σ) = _
+          rw [← hσ, hnq, List.map_map]
+          congr 1
+          exact List.map_congr_left fun q _ => by simp [Function.comp, hσ]
+      | metaVar _ | fresh _ | const _ => trivial)
+    apply hlaw
+    have hmap : (c.args.map fun q => registry.theory.normTerm (q.eval σ)) =
+        args.map fun a => registry.theory.normTerm (a.eval tv) := by
+      rw [← hargs, List.map_map]
+      exact List.map_congr_left fun q _ => by simp [Function.comp, hσ]
+    rw [hsym, hmap, ← hnorm, registry.theory.normTerm_idempotent]
 
 end Tamalean.Core.Refutation.Checker

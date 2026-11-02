@@ -34,7 +34,7 @@ one kind.  So a term whose degree differs from another's never equals it, whatev
 of all atoms, `(~a·~b)·(~c·~d)⁻¹` has degree `0`, so it is no name, no hash and no
 exponentiation, which are atoms, and `~x ⊕ h(m)` has degree `0` modulo `2`, so it is no name
 either; of the hashes, `~a·~b·~c⁻¹` has degree `0`, so it is no hash.  The search reads the law
-to judge such a leaf closed (`Search.groupConflict`), and the carrier records it next to the law
+to judge such a leaf closed (`Checker.groupConflict`), and the carrier records it next to the law
 of each of its groups (`GTheory.groups`).  The law does not give it: in a group whose every
 element is its own inverse, but whose inverse is a symbol `i` with `i(x) = x`, the three
 equations hold, and `~a·~a` is the unit, of degree `0`, though the degrees of its factors add up

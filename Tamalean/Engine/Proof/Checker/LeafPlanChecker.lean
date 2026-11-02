@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Proof.Checker.RedundancyChecker
 public import Tamalean.Engine.Proof.Constraints.FreshTwice
+public import Tamalean.Engine.Proof.Constraints.GroupConflict
 
 /-!
 # The plan checker: plans with an explicit leaf for every case
@@ -14,12 +15,11 @@ leaf is closed:
   (`checkLeafPlan_sound`, in the proof library) asks for a proof that no valuation realizes it on
   the trace.  The tactics prove each such obligation in Lean's context, with `omega` and `grind`
   on the leaf's constraints as hypotheses (`Leaf.closeLeaf`, `LeafAutomation.lean`): a leaf of a
-  plan by hand that no test of the search closes, or one that only a test of a theory with a
-  table of variants or a group closes, which has no reflected closer yet.
+  plan by hand that no test of the search closes.
 * `closer c keep`: the kernel evaluates the one reflected closer `c` the hint names
   (`NamedCloser.check`) on the leaf's constraints at the positions `keep` (`Ctx.atPositions`),
-  and nothing else; a leaf it does not close so rejects the plan.  Every other test the search
-  closes a leaf by is such a closer.  The search names the constraints the closer needs
+  and nothing else; a leaf it does not close so rejects the plan.  Every test the search closes a
+  leaf by is such a closer.  The search names the constraints the closer needs
   (`Search.leafKeep`), one to eight on the examples' plans, of leaves of up to some two hundred:
   on a Diffie–Hellman leaf of 155 to 188 constraints `openContra` takes 28 to 34 ms on the whole
   leaf and 5 to 6 ms on the three it needs, and on a leaf of MinimalPSK's nonce secrecy of 168
@@ -65,7 +65,7 @@ the context itself: it expands what it is given (`ForbiddenPattern`), and reads 
 say what stands at each position of a rule and which the expansion has no more; so is the closer
 for a step that takes one fresh name twice (`freshTwiceClash`), which reads the nodes' `Fr`
 premises and the registry's evidence.  So the kernel's closer is, on every context, the test of
-the search that it names (`Search.LeafTest.holds`). -/
+the search that it names. -/
 def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (D : CriteriaData Sig) (ctx : Ctx Sig) : NamedCloser → Bool
   | .syntactic =>
@@ -89,6 +89,8 @@ def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry 
       | none => false
   | .irreducibleHead => irreducibleHead registry ctx.expand
   | .variantSort => variantSortClash registry ctx.expand
+  | .irreducible => irreducibleClash registry ctx.expand
+  | .groupConflict => groupConflict registry ctx.expand
 
 /-- **The constraints of `ctx` at the positions `keep`**, in the order of `keep`; a position
 past the end of `ctx` gives none.  What a leaf hinted to a reflected closer gives the closer

@@ -5185,7 +5185,7 @@ theorem synthPlanE_leafPlanData {registry : GRuleRegistry Sig}
   exact leafPlanData_ok_of_tables S.model.tables hlp (synthPlanE_leaves_ruleIn S h hlp)
 
 /-- **The irreducibility test beyond heads does not fire on a context without a normal-form
-condition**: it reads the normal-form conditions of the context's expansion (`irreducibles`,
+condition**: it reads the normal-form conditions of the context's expansion (`irreducibleApps`,
 `acIrreducibles`), and the expansion has none. -/
 theorem irreducibleClash_eq_false {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (h : NoNormalFormCondition ctx) : irreducibleClash registry (readCtx ctx) = false := by
@@ -5197,7 +5197,7 @@ theorem irreducibleClash_eq_false {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       | irreducibleAC p => exact absurd hc (h p).2
       | _ => rfl
     · rfl
-  have h₁ : irreducibles (readCtx ctx) = [] := List.filterMap_eq_nil_iff.mpr fun c hm => by
+  have h₁ : irreducibleApps (readCtx ctx) = [] := List.filterMap_eq_nil_iff.mpr fun c hm => by
     have := hc c hm
     cases c <;> first | rfl | simp [Constraint.isIrreducible] at this
   have h₂ : acIrreducibles (readCtx ctx) = [] := List.filterMap_eq_nil_iff.mpr fun c hm => by

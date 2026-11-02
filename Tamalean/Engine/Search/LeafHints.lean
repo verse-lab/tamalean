@@ -57,6 +57,8 @@ def NamedCloser.name : NamedCloser → String
   | .pattern k => s!"forbidden pattern {k}"
   | .irreducibleHead => "irreducibleHead"
   | .variantSort => "variantSortClash"
+  | .irreducible => "irreducibleClash"
+  | .groupConflict => "groupConflict"
 
 end Tamalean.Core.Refutation
 
@@ -84,7 +86,7 @@ the search's test it is named for; the two tests of a theory read the context's 
     LeafTest → Bool
   | .closer c => c.check registry D ctx
   | .irreducible => Checker.irreducibleClash registry (readCtx ctx)
-  | .groupConflict => Search.groupConflict registry (readCtx ctx)
+  | .groupConflict => Checker.groupConflict registry (readCtx ctx)
 
 /-- The name of the test, as the search calls it. -/
 def LeafTest.name : LeafTest → String
