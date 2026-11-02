@@ -3393,9 +3393,8 @@ Diffie-Hellman whose rules pass the multiplication restriction also has *normal
 deduction*, right after normal construction (`Builtin.deductionCriteria`,
 `RedundancyDeductionCriteria.lean`, below), and deconstruction before construction on top,
 with fresh names in the same criterion (`Builtin.deductionOrderFreshCriteria`; without them,
-`Builtin.deductionOrderCriteria`; `RedundancyDeductionOrder.lean`, below). So does a model over
-xor whose rules that read `KD` normal deduction's elimination covers, with fresh names on top
-(`Builtin.deductionFreshCriteria`, below). A package
+`Builtin.deductionOrderCriteria`; `RedundancyDeductionOrder.lean`, below), and so does a model
+over xor whose rules that read `KD` normal deduction's elimination covers (below). A package
 belongs to what it is about: pairing to implicit pairing, which every model has,
 normal construction and the commutative symbols to Diffie-Hellman and xor, normal
 deduction to Diffie-Hellman, union elements to multiset union.
@@ -3408,7 +3407,7 @@ which default sources the frontend registers for them (§3):
 | no equational builtin, no ground equation | – | – | ✓ | ✓ | ✓ | ✓ | ✓ | – | derived from the registry |
 | ground equations, no equational builtin | – | – | ✓ | ✓ | ✓, unless a rule takes a variable from below a ground equation's head alone | ✓ | ✓ | – | derived, for the model without its ground equations |
 | multiset union, with or without ground equations | – | – | ✓ | ✓, of pairs and of unions | ✓, on top of union elements, unless a rule takes a variable from below a ground equation's head alone | ✓ | – | ✓ | the exposure analysis's (with ground equations: for the model without them) |
-| Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ under Diffie-Hellman, when every rule passes the multiplication restriction; under xor, without ground equations (for the model without them otherwise), when every rule that reads `KD` is one the elimination covers | ✓ | ✓ | ✓ with normal deduction (under Diffie-Hellman with deconstruction before construction, in the same criterion), unless a rule takes a variable from below a symbol of the theory, a destructor or a ground equation's head alone | ✓ | ✓ under Diffie-Hellman with normal deduction | – | none: the model's file registers its analyses |
+| Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ under Diffie-Hellman, when every rule passes the multiplication restriction; under xor, without ground equations (for the model without them otherwise), when every rule that reads `KD` is one the elimination covers | ✓ | ✓ | ✓ with normal deduction, with deconstruction before construction in the same criterion, unless a rule takes a variable from below a symbol of the theory, a destructor or a ground equation's head alone | ✓ | ✓ with normal deduction | – | none: the model's file registers its analyses |
 
 Pairing is Tamarin's
 normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).
@@ -3703,9 +3702,8 @@ construction, normal deduction, pairing, the merges and the commutative criterio
 (`Builtin.deductionCriteria`, `Builtin.nonRedundant_iff_deduction`), and the checker's
 evidence for them is eager splitting and the merges (`Builtin.deductionEvidence`). Fresh
 names' own elimination does not apply on top of them, since `d_exp` and `d_xor` conclude no
-subterm of their `KD` premise; under Diffie-Hellman deconstruction before construction comes on
-top of them, with fresh names in the same criterion, and under xor fresh names come on top, by
-the same first pass (below).
+subterm of their `KD` premise; deconstruction before construction comes on top of them, with
+fresh names in the same criterion (below).
 
 It has four forbidden patterns, each proved from the criterion and generic in a theory's
 tests on the patterns of a context (`NormalDeduction.PatternTests`; Diffie-Hellman's are in
@@ -3924,8 +3922,7 @@ of the ground equation's head (`GroundRules.ruleVariants`: `verify(x, y, z)` nor
 Diffie-Hellman or xor a theory-deconstruction rule (`d_exp`, `d_xor`) can conclude a message
 with a fresh name from a `KD` without one, so the elimination cannot remove the steps that
 read such a `KD`: the criterion's elimination is then the first pass of deconstruction before
-construction, which keeps the `KU` (below), under Diffie-Hellman as part of that criterion and
-under xor on its own. Over multiset union nothing cancels, and the check descends through the union as Tamarin's
+construction, which keeps the `KU`, as part of that criterion (below). Over multiset union nothing cancels, and the check descends through the union as Tamarin's
 abstraction does (multiset union is irreducible for Tamarin): normalizing a union keeps the
 elements of its parts' normal forms, not the parts, so what holds of every element of a union's
 normal form and is closed under unions holds of each part's normal form
@@ -4004,8 +4001,8 @@ goes through argument-wise symbols only, `walkArgwise`), and declares the packag
 exactly the models that pass: those without an equational builtin, with or without
 ground equations. A theory-deconstruction
 rule (`d_exp`, `d_xor`) has a `KD` premise that does not carry its conclusion: a model
-with normal deduction has the package with another first pass (below), and xor's version
-is still to come. So is multiset union's: `d_union` reads `KD(N)` of a union `N` and concludes
+with normal deduction has the package with another first pass (below). Multiset union's
+version is still to come: `d_union` reads `KD(N)` of a union `N` and concludes
 `KD` of a part `x` with `(x ++ y)↓ = N`, which need not be an argument of the construction
 that built `N` first (`N = a ++ b ++ c` built from `a ++ b` and `c`, `x = a ++ c`), so the walk
 cannot descend. A later `coerce` of such a part needs its `KU`, which only a construction from
@@ -4113,12 +4110,11 @@ non-redundant traces, as in Tamarin: under a model over Diffie-Hellman that send
 `KU(h('c')) @ #i ⇒ ∃ #j. KU('c') @ #j & #j < #i`, which the trace that receives `h('c')` and
 coerces it violates, and which `certify` proves with the `coerce` case closed by `kdFresh`.
 
-Under xor the condition is a criterion of its own, on top of the criteria with normal deduction
-(`DeductionOrder.freshOnlyStep`, `Builtin.deductionFreshCriteria`), with the pattern `kdFresh` and
-the evidence's flag `freshNames`. Its elimination is the same first pass with the flag, without the
-second pass: `d_xor_0(~n ⊕ 'c', ~n)` concludes `KD('c')`, which the pass answers by `pub('c')`. The
-pass also drops a `KD` whose `KU` came first, which the criterion does not ask; deconstruction
-before construction under xor is not among the criteria yet. Xor's block for a `d_xor_0` whose
+Under xor the ordering and the condition are one criterion too, as under Diffie-Hellman
+(`DeductionOrder.freshStep`, `Builtin.deductionOrderFreshCriteria`; without fresh names'
+requirements, `Builtin.deductionOrderCriteria`), for every model over xor with normal deduction,
+with the pattern `kdFresh` and the evidence's flags `freshNames` and `kdBeforeKu`.
+`d_xor_0(~n ⊕ 'c', ~n)` concludes `KD('c')`, which the first pass answers by `pub('c')`. Xor's block for a `d_xor_0` whose
 `KD` premise the run has only as `KU` (`Xor.DeductionRequirements.orderClosure`,
 `Theories/Xor/DeductionOrder.lean`) cannot only construct, as the group's does: after the
 attacker builds `~a ⊕ ~b` from `~a` and `~b` and then receives it, `d_xor_0(~a ⊕ ~b, ~b ⊕ ~c)` on a
@@ -4138,10 +4134,9 @@ the check that the carrier's commutative symbols are xor's, which the kernel dec
 destructor equations (`Xor.constructionLaws_withDestructors`: xor's normalizing constructor builds
 a comb of `⊕` over summands of its arguments, or `zero`), and that a normal form at `⊕` is a
 normal application (`Xor.DeductionCarrier.normalApp_of_normal`: its arguments have its summands
-between them, each once, and neither is `zero`). Of the repository's registries over xor, the 18 with normal deduction have fresh names: the 16
-that had it before, and the test's two models; the full registries of the two models with ground
-equations have neither (a census of the frontend's registries; no registry over another theory
-changes)
+between them, each once, and neither is `zero`). Of the repository's registries over xor, the 20 with normal deduction have deconstruction before
+construction with fresh names; the full registries of the two models with ground equations have
+neither (a census of the frontend's registries; no registry over another theory changes)
 (`Tamalean/Test/Redundancy/FreshNamesXor.lean`, where the kernel evaluates the elimination on
 traces that receive a public name, project one, cancel a pad and deconstruct a sum the attacker
 built, and where `certify` proves `KU(h('c')) @ #i ⇒ ∃ #j. KU('c') @ #j & #j < #i` over a model
@@ -4151,6 +4146,18 @@ witnesses, LAK06's, XorGap's and every test over xor among them), no plan, attac
 changes, and no verdict: none of their searches reaches a context with a `KD` of a term without a
 fresh name. The model's file takes about a second longer, for the kernel's checks of the
 requirements.
+
+The ordering under xor needs nothing of the theory beyond the first pass's block: the second pass
+reads only `coerce` and the shape of the registry's rules, which normal deduction's requirements
+give. The checker's evidence orders a deconstruction before a construction of one term
+(`kdBeforeKu`), which the search reads, so a chain that waits at a message variable is closed by
+the cycle of the ordering, as in a model without an equational builtin: the secrecy of a name under
+a protocol over xor that wraps what it receives under a key the attacker has, on which `certify`
+ran out of fuel, is proved by a plan of 27 nodes
+(`Tamalean/Test/Redundancy/DeductionOrderXor.lean`). No plan, attack, witness or verdict of the
+108 files whose statistics are compared changes, LAK06's and XorGap's among them, and the failure
+reports of LAK06's READER lemma and of XorPairGap stay as they were: none of their searches reaches
+a leaf that the ordering closes.
 
 A model
 may add its own (`RedundancyCriteria.extend` with a `RedundancyStep`, whose
@@ -4296,8 +4303,7 @@ What these tests still do not read, so that an open leaf can have it:
 - which logged `KU(t)` the search solves by the rules that log it is still decided
   on the term as recorded (`kdForbidden`), so a `KU(h($A))` is solved through its
   sources, whose `KD` cases the pattern then closes;
-- Tamarin's chain condition N6′ as a condition of its own, and the ordering modulo xor
-  (above).
+- Tamarin's chain condition N6′ as a condition of its own (above).
 
 `certify_all_traces` runs the same search with the data of no criteria, where it
 neither splits eagerly, merges nor orders and closes no leaf by a pattern, and
