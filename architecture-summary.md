@@ -130,8 +130,8 @@ construction and splitting pairs eagerly as Tamarin does, and closing a leaf by 
 forbidden pattern of the criteria. Where the bridge does not apply (a lemma that
 mentions `KU`, has a time point that no action or equality with a guarded time
 point guards, or is not closed), these tactics refuse the goal before any search,
-and name the reason and two ways forward: state the lemma over the model's non-redundant traces, which is
-Tamarin's reading of it, or prove it over every trace with `certify_all_traces`.
+and name the reason and two ways forward: state the lemma over the model's non-redundant traces, Tamalean's
+counterpart of Tamarin's reading of it, or prove it over every trace with `certify_all_traces`.
 That tactic runs the same search without criteria and has the kernel check its
 plan with `checkLeafPlan` and no criteria (`checkLeafPlan_sound_all`); it only proves, and builds no trace. A lemma stated against
 the full attacker (`registry.withDestructorConstructions`) is taken to the
@@ -381,7 +381,10 @@ the tactics that close a goal with a plan have compiled code check it instead
 of the kernel, so the proof trusts the Lean compiler — `#print axioms` lists a
 `native_decide` axiom, and every use logs a warning. No shipped theorem uses it: CI
 checks the axioms of every declaration (`scripts/guards/AxiomGate.lean`) and rejects the
-option outside its own test.
+option outside its own test. What a theorem means rests, besides, on the definitions it is
+stated with (the trace semantics modulo the theory's equations, the attacker's rules, each
+builtin's equations), and, for a model the frontend reads, on the frontend's translation of the
+model and its lemmas into Lean, which no theorem relates to the `.spthy` text.
 
 ## 5. Performance analysis
 
