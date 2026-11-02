@@ -1489,16 +1489,18 @@ depth-0 unfolding's (`tamalean.sourceTableDepth 0`: the sending step solved, no 
 producer): over every trace, where no criterion closes a case, the deeper table's cases multiply
 the branches of a search that fails (a dead end of `MinimalPSK` over every trace did not end in
 twenty minutes with it, and takes about one with this one).  None over a theory that is no
-destructor layer over free constructors (an equational builtin, or ground equations), which the
-command refuses, and none where the proof library, which states the certificates, is not loaded.
+destructor layer over free constructors (an equational builtin), which the command refuses, and
+none where the proof library, which states the certificates, is not loaded.  A model with ground
+equations gets them where `base`, the model without them, is such a layer: the ground equations
+bring no deconstruction rule, and the command makes the table (`structuralOrGroundLayer`).
 The instances have priority `mid`: a model file that registers graph sources of its own overrides
 them. -/
-def emitSourceTables (registry : String) : CommandElabM Unit := do
+def emitSourceTables (registry : String) (base := registry) : CommandElabM Unit := do
   let env ← getEnv
   unless env.contains `Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn &&
       env.contains `Tamalean.Core.Refutation.Interactive.sourceTableStx do return
   let structural ← liftTermElabM do
-    kernelBool? (← elabGenerated s!"{registry}.theory.constructorStructural")
+    kernelBool? (← elabGenerated s!"{base}.theory.constructorStructural")
   unless structural == some true do return
   let ns := "Tamalean.Core.Refutation.Checker"
   let T := s!"{registry}_sourceTable"
@@ -1829,8 +1831,9 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     Tamalean.Core.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
     (fun _ => rfl) (fun _ => rfl)")
-  -- where `certify` searches for the trace of a goal over `registry`: the base model, whose
-  -- sources the search has; the kernel checks the trace over `registry`
+  -- the model without the ground equations: where `certify` searches for the trace of a goal
+  -- over `registry` (the kernel checks the trace over `registry`), and where the source table
+  -- generator reads that `registry` is a ground layer over a destructor layer
   emitCmd "instance : Tamalean.Core.GroundBase registry baseRegistry := ⟨rfl⟩"
   let thys := theorySymbolsName tables
   let unions := unionSymbolsName tables
@@ -1848,13 +1851,13 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
       (by decide +kernel)") (normalProofs tables.theory (ground := true))
     (unionProofs tables.theory "rtheory" (ground := true))
     (emitNormalDeduction "registry" tables.theory (ground := true)) groundLaws (ground := true)
-  -- Graph sources: the source tables of `baseRegistry`, for a model without an equational
-  -- builtin, whose carrier is structural (`registry`'s normalizes at the ground equations' heads,
-  -- which the attacker also constructs, and gets none); over multiset union, the exposure
-  -- analysis, whose carrier laws are stated for the builtin with destructor equations, which is
+  -- Graph sources: the source tables of both registries, for a model without an equational
+  -- builtin, whose base carrier is structural (the ground equations bring no deconstruction
+  -- rule, so `registry`'s chains are the base's); over multiset union, the exposure analysis,
+  -- whose carrier laws are stated for the builtin with destructor equations, which is
   -- `baseRegistry`'s carrier.
   emitSourceTables "baseRegistry"
-  emitSourceTables "registry"
+  emitSourceTables "registry" (base := "baseRegistry")
   if let (some proofs, some (_, carrier)) :=
       (exposureProofs tables.theory, unionProofs tables.theory "baseRtheory") then
     emitExposureSources "baseRegistry" unions proofs carrier

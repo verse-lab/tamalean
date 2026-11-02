@@ -53,7 +53,10 @@ that judged it closed.  Nothing is assumed.
 Over a theory that is no destructor layer over free constructors (`GTheory.constructorStructural`
 is false: an equational builtin), the theory's own deconstruction rules apply to any term it
 does not tell apart, the chains multiply up to the search's bound, and the table is too large to
-use.  The command refuses such a registry.
+use.  The command refuses such a registry, unless it is a ground layer over a destructor layer
+(`GroundBase`, with a structural base: `structuralOrGroundLayer`), as with `builtins: signing`:
+the ground equations bring no deconstruction rule (`c_verify` and `c_true` are constructions), so
+the chains are the base's.
 
 **Seeds.**  The commands compute every entry from its bare goal: they seed no lemma.  The
 emission takes an entry with seeds as well (`emitEntry`): the kernel checks its plan from the
@@ -292,6 +295,21 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
            proved := closedThms.size, opened := opened.toList
            kernelMs := t₃ - t₂, leavesMs := t₁ - t₀ }
 
+/-- Whether the commands make a table for `registry`: its theory is a destructor layer over free
+constructors (`GTheory.constructorStructural`), or it declares a model without its ground
+equations whose theory is one (`GroundBase registry base`).  A ground layer adds no
+deconstruction rule (the two registries have the same rules: `GroundBase.rules_eq`), so its
+chains are the base's.  The certificate of a table needs nothing of the carrier. -/
+def structuralOrGroundLayer (sig registry : Expr) : MetaM Bool := do
+  let structural := fun (r : Expr) => do
+    let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig r
+    return (← kernelWhnf (mkApp2 (mkConst ``GTheory.constructorStructural) sig theory)).isConstOf
+      ``Bool.true
+  if ← structural registry then return true
+  let base ← mkFreshExprMVar (mkApp (mkConst ``GRuleRegistry) sig)
+  let some _ ← synthInstance? (mkApp3 (mkConst ``GroundBase) sig registry base) | return false
+  structural (← instantiateMVars base)
+
 /-- **The commands' core**: compute the table of `registry` and emit it as `name`, with its
 certificates (see the header); with `overEveryTrace`, computed with the data of no criteria and
 certified over every trace. -/
@@ -314,13 +332,13 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
         not imported (`import Tamalean.Core`)"
     -- no table over a theory with deconstruction rules of its own
     let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
-    let structural ← kernelWhnf (mkApp2 (mkConst ``GTheory.constructorStructural) sig theory)
-    unless structural.isConstOf ``Bool.true do
+    unless ← structuralOrGroundLayer sig registry do
       throwError "source_table: no table for this registry: its theory is no destructor layer \
         over free constructors (`GTheory.constructorStructural` is false), as with an \
-        equational builtin.  The deconstruction rules such a theory brings apply to every term \
-        it does not tell apart, so the chains of an entry multiply up to the search's bound on \
-        their steps, and the table is too large to use."
+        equational builtin, and no ground layer over one (`GroundBase`).  The deconstruction \
+        rules such a theory brings apply to every term it does not tell apart, so the chains of \
+        an entry multiply up to the search's bound on their steps, and the table is too large to \
+        use."
     let criteria? ← if overEveryTrace then pure none else do
       let R ← try
           mkAppOptM `Tamalean.Core.HasRedundancyCriteria.criteria #[none, some registry, none]

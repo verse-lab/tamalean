@@ -642,7 +642,11 @@ there yet:
 - no table over a theory that is no destructor layer over free constructors
   (Diffie–Hellman, xor, multiset union): its own deconstruction rules multiply
   the chains up to the search's bound on their steps, and the command refuses
-  such a registry;
+  such a registry. A ground layer over a destructor layer (`builtins:
+  signing`) has its table: its equations bring no deconstruction rule, and
+  the command reads the model without them (`GroundBase`) to see that its
+  base is such a layer (`structuralOrGroundLayer`). Over Diffie–Hellman with
+  ground equations (`dh.spthy`), neither registry has one;
 - only `KU` goals have entries, of a constructor application or of a fresh
   name: none for a protocol fact (a premise with one producer is solved inside
   an entry, through a bounded number of edges; an entry of a premise goal is a

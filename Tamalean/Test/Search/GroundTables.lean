@@ -14,14 +14,18 @@ A model with `builtins: signing` normalizes with the ground equation
 and `true` is the equation's right-hand side.  A proof searches the model with the equation, whose
 carrier records a table of two variants for `verify` (`GroundRules.ruleVariants`): the
 application reduces to `true`, or it is irreducible.  The search splits equations on it, and
-nothing else (`SymbolVariants.equationsOnly`).  What is checked here:
+nothing else (`SymbolVariants.equationsOnly`).  The model has its source table: the ground
+equation brings no deconstruction rule, so `source_table` makes one over the model with it, as
+over the model without it.  What is checked here:
 
 * **an accepted message whose check is `true`**: `Accepted(m, true())` unifies with the action
   `Accepted(m, verify(s, m, pk(k)))` of `Accept`, and leaves the equation
   `verify(?4, ?0, pk(~?2)) = true()`, where the search used to be stuck.  Its split gives the
   signature `sign(?0, ~?2)`, and the irreducible case, whose normal form keeps the head `verify`,
-  clashes with the constant `true()` (`irreducibleHead`).  A key that is a `verify` application
-  sorted fresh is refuted by `variantSortClash`: both variants have a head.  Proved;
+  clashes with the constant `true()` (`irreducibleHead`).  The key's and the message's origins
+  are the table's.  Proved; a key that is a `verify` application sorted fresh, which the search
+  meets without the table, is refuted by `variantSortClash` (both variants have a head), checked
+  by hand;
 * **a `KU` of a signature**: the case of `KU(sign('m', 'k'))` where `ku_verify` concludes it leaves
   `verify(?1, ?2, ?3) = sign($m, $k)`, where the search used to be stuck.  Both variants clash
   with `sign`.  Proved, as Tamarin proves it;
@@ -47,9 +51,9 @@ rule Accept: [ !Ltk(k), In(<m, s>) ] --[ Accepted(m, verify(s, m, pk(k))) ]-> [ 
 end
 
 /--
-info: certify: plan of 45 nodes, 21 leaves, all by a reflected closer: sortedClash ×13, syntactic ×2, sortConflict ×1, variantSortClash ×1, atomDistinctClash ×1, clashEquation ×1, irreducibleHead ×2, 1 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 17 nodes, 5 leaves, all by a reflected closer: syntactic ×2, clashEquation ×1, irreducibleHead ×2, 1 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: chainStep 8, solvePremise 5, solveAction 3, freshUnique 2, substitute 2, variants 2, instantiate 1, kuImplicit 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 3, freshUnique 2, substitute 2, variants 2, instantiate 1, kuImplicit 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 4 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
@@ -99,7 +103,7 @@ rule Publish: [ ] --> [ Out(verify(sign('m', 'k'), 'm', pk('k'))), Out(sign('m',
 end
 
 /--
-info: certify: plan of 9 nodes, 6 leaves, all by a reflected closer: forbidden pattern 1 ×1, sortedClash ×2, timeGuardClash ×1, clashEquation ×1, irreducibleHead ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 6 nodes, 3 leaves, all by a reflected closer: timeGuardClash ×1, clashEquation ×1, irreducibleHead ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: solveAction 1, substitute 1, variants 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
