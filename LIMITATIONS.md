@@ -262,8 +262,14 @@ What this is, and is not:
     every two atoms of one kind are apart, nothing is left to split, and a
     sum over pairwise-apart atoms equated with another is closed only where
     the degrees differ (below), which count the atoms by their head, not one
-    by one. Two open leaves of the search on the pair-gap model (§6), out of
-    fuel at the default bound, have the split as their next move;
+    by one. Nor is an equation whose sides share a summand reduced:
+    `<~a, ~b> ⊕ ~c = <?x, ?y> ⊕ ~c`, which the split leaves where `~c = ~d`,
+    is not cancelled to `<~a, ~b> = <?x, ?y>`, so the negated equation of the
+    two pairs does not close it. Two open leaves of the search on the
+    pair-gap model (§6), out of fuel at the default bound, have the split as
+    their next move; on their shape the search ends at solutions in which two
+    names of two steps are one, and at such leaves
+    (`Tamalean/Test/Checker/GroupAtoms.lean`);
   - a fresh name equated with a sum of names that the context does not know
     distinct, `~z = ~x ⊕ ~y`: the equation defines the sorted `~z`, which the
     search does not solve for. The search judges the leaf closed by the
@@ -1458,7 +1464,12 @@ before, and the fuel ends a path that keeps taking such moves:
     (`kdTwice`), but the step leaves its key open, the chain's end solves for it
     (`solveFor`) as the received sum plus the target, and the search takes that sum from
     another output, one summand larger each round. Tamarin's split of the key by the
-    summands it cancels, which the criterion makes sound, is not there yet;
+    summands it cancels, which the criterion makes sound, is not there yet. The split
+    of two atoms of an equation in a group (§1.2) does not reach it: the identification
+    the pair-gap model's attack needs, `<?a, ?b> = <~s, ~t>` inside the key
+    `<?a, ?b> ⊕ <~s, ~t> ⊕ ~m`, is in a definition `solveFor` made of the chain's end,
+    and no equation in the group is left to split. At fuel 40 the search on the
+    model is out of fuel as at 26, with or without the model's source;
 - `rawLeafBound` (8): open leaves below the first such move of a path. Past this budget,
   `certify`'s search explores each later case by the steps that cost no fuel only
   (`goGreedyBudget`). The search drops no case. Each later case ends in one of three ways: the
