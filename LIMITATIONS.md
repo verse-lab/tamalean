@@ -541,17 +541,23 @@ with the same cases (`Search.leafPlanOf`). On the Diffie–Hellman case study
 and 316 with the constructions at the goal; no verdict changes. Not there yet:
 
 - the completeness statements are about data whose graph sources are the
-  entries of a table of the scope (`ModelScope.graphTable`, `GraphTable`), as
-  the frontend registers a model's tables: the contexts the checker reaches
-  follow the plan checker (`Reached`, `checkReductionFromG`), whose cases are
-  there an entry's at a slot without a node or the checker's
-  (`GraphTable.cases`), so each conjunct's arm for a table and each move lemma
-  cover the cases an entry adds as a graph source. The models
-  that register other graph sources, the invariant sources of Diffie–Hellman,
-  xor and multiset union, are outside the scope (they are outside it by their
-  carrier too); an entry is computed and checked with data that has no graph
-  source (`TableScope.checked`), and from its goal alone, without seeds
-  (`SourceEntry.inScopeB`);
+  entries of a table of the scope, as the frontend registers a model's
+  tables, or other action sources, certified over every trace, each of whose
+  cases keeps the invariant with the goal behind it and records a step at the
+  goal's slot (`ModelScope.graphSources`, `GraphScope`,
+  `GraphSource.KeepsInvariant`): the contexts the checker reaches follow the
+  plan checker (`Reached`, `checkReductionFromG`), whose cases are there a
+  graph source's at a slot without a node or the checker's
+  (`checkReductionFromG_cases_of_actions`), so each conjunct's arm for a case of
+  a graph source and each move lemma cover the cases any such source adds. Of
+  the invariant sources, only the possibility analysis of Diffie–Hellman keys
+  is proved to keep the invariant (it gives no case,
+  `keyGraphSource_keepsInvariant` in `Test/Sources/InvariantGraphSources.lean`);
+  the models that register the exposure analysis, the keyed origin or the own
+  outputs of a name (Diffie–Hellman, xor and multiset union) are outside the
+  scope (they are outside it by their carrier too); an entry is computed and
+  checked with data that has no graph source (`TableScope.checked`), and from
+  its goal alone, without seeds (`SourceEntry.inScopeB`);
 - an entry may start from its goal with proved lemmas in front, its seeds,
   whose instances its plan may take and which its cases leave out
   (`SourceEntry.seeds`); its certificate cites each lemma's theorem
@@ -2536,7 +2542,8 @@ builds for a model, the built-in criteria's own data with the model's source
 table as graph sources (`builtinData`), these premises are the scope's: the
 scope's table condition asks that each entry be checked with the criteria's own
 data and have no leaf closed in Lean's context, which is the entry's certificate
-(`TableScope.checkedOn`). So `certify_proves_lemma` states that `certify` proves
+(`TableScope.checkedOn`), and it asks every other graph source to be certified
+over every trace (`GraphScope`). So `certify_proves_lemma` states that `certify` proves
 a lemma of the scope as the `.spthy` file states it, over every trace against
 the full attacker (`ModuloTheory.Holds` over
 `GRuleRegistry.withDestructorConstructions`), reports an attack, or runs out of
@@ -2619,7 +2626,13 @@ context has that sort condition as it is, from the `fr` node of the step that
 takes `Fr` of the name, so a case may leave it out (`termCondition_mem_caseAt`),
 and `source_table` keeps only the entries the kernel decides are in the scope
 (`SourceEntry.scopeB`). The model's table reaches the search as its graph
-sources (`ModelScope.graphTable`). The model's part asks nothing of the rules
+sources, next to other sources the scope admits: action sources, certified over
+every trace, each of whose cases keeps the invariant below with the goal behind
+it and contains a node at the goal's slot (`ModelScope.graphSources`,
+`GraphScope`, `GraphSource.KeepsInvariant`), which the table's entries are too
+(`TableScope.keepsInvariant`), and which a source that gives no case is once its
+goal is an action (`GraphSource.KeepsInvariant.of_noCases`), as the possibility
+analysis of Diffie–Hellman keys. The model's part asks nothing of the rules
 that conclude `KD`: every node records the conclusions of its rule instance,
 which the merges and the ordering moves read, and where the registry's
 evidence does not say that only `irecv` and the deconstruction rules conclude
@@ -2719,25 +2732,28 @@ what the invariants of formulas read, only in a context that passes them. That n
 no step lies between two slots (`noAdjacency`) has no obligations of its own:
 the run proves the formulas decided without such statements (the witness
 evaluator decides none, so neither the seed nor a source table's goal of the
-scope has one), which gives it with `decidedFormulas`. A source table's leaves
-are contexts the checker reaches from the entries' goals, so the same run gives
-them the invariant (`TableScope.invariant`), which a case of the table renames
-into the using context.
+scope has one), which gives it with `decidedFormulas`. A case of a graph source
+renames its leaf into the using context, which has the source's goal, so the
+run asks every case of every graph source to keep the invariant with the goal
+behind it (`GraphSource.KeepsInvariant`). A source table's leaves are contexts
+the checker reaches from the entries' goals, so the same run gives them the
+invariant (`TableScope.invariant`), and the table's entries keep it as graph
+sources (`TableScope.keepsInvariant`).
 
 | Field | Meaning | Category | Pieces with an obligation | Rests on |
 |---|---|---|---|---|
 | `shape` | every pattern, fact, action and rule passes the shape tests of the scope (`ShapeTest.scope`): no destructor, every application at its symbol's arity, no public name with a prime | every category with a pattern | every piece that writes a pattern, and both rewrites, proved once for every test | the rules pass the tests (`ModelScope.rules`, `ModelScope.names`, `ModelScope.sides`); the data of every step pass them; the seed's checks |
-| `nodesOfRegistry` | every node is of a rule of the registry | nodes | a step, a recorded step, a `coerce`, a case of the table | the attacker's rules in the registry (`ModelScope.attacker`) |
-| `takersCover` | every node has an instance that covers its rule's parameters | nodes | a step, a recorded step, a `coerce`, a case of the table; both rewrites | |
-| `sidesRecorded` | every node's side conditions are recorded as sort conditions of its instance | nodes | a step, a recorded step, a `coerce`, a case of the table; both rewrites | side conditions on variables (`ModelScope.sides`) |
-| `actionsUnified` | every node's action is observed at its slot, as an action every solution of the equations makes one with it | nodes | with the edges, one invariant: a step, a recorded step, a `coerce`, an edge, a case of the table; both rewrites | the shape tests, for a rewriting |
+| `nodesOfRegistry` | every node is of a rule of the registry | nodes | a step, a recorded step, a `coerce`, a case of a graph source | the attacker's rules in the registry (`ModelScope.attacker`) |
+| `takersCover` | every node has an instance that covers its rule's parameters | nodes | a step, a recorded step, a `coerce`, a case of a graph source; both rewrites | |
+| `sidesRecorded` | every node's side conditions are recorded as sort conditions of its instance | nodes | a step, a recorded step, a `coerce`, a case of a graph source; both rewrites | side conditions on variables (`ModelScope.sides`) |
+| `actionsUnified` | every node's action is observed at its slot, as an action every solution of the equations makes one with it | nodes | with the edges, one invariant: a step, a recorded step, a `coerce`, an edge, a case of a graph source; both rewrites | the shape tests, for a rewriting |
 | `edgesUnified` | every edge joins two facts that every solution of the equations makes one | edges | with the actions | the shape tests, for a rewriting |
-| `kuPremisesLogged` | for every `KU` premise of a node, an action observed at a slot ordered before the node (by an ordering, an edge or a chain) that every solution of the equations makes one with the premise's `KU`, from which the trace read off a leaf supplies the premise | nodes | a step and a recorded step (their node's `KU` premises, and those of the `isend` exploiting an `In` premise), a `coerce` (it has none), a case of the table; both rewrites | the evidence that every rule concluding a `KU` logs it, the search's on a model of the scope (`ModelScope.kuLogged`) and a source table's (`TableScope.checked`); the shape tests, for a rewriting |
-| `noNormalForm` | no normal-form condition | normal forms | a case of the table; both rewrites | no table of variants and no group (`ModelScope.theory`) |
-| `chainStarts` | every chain starts at a node of `irecv` or of a deconstruction rule | chains | a chain, a case of the table | |
-| `chainsAtKD` | every chain runs between positions of its nodes that carry `KD` | chains | a chain, a case of the table | |
-| `followed` | every node whose rule logs no action, and reads or concludes a `KD`, has an edge or a chain from its slot: the checker adds such a step for a premise, with the edge into it, or as the start of a chain. Its readers look only at a `KD` a step reads or concludes, and a protocol rule does neither, so a source may add the step of a protocol rule that logs nothing with nothing after it, as the exposure analysis does with the step that took the name (`Alice_send` in `dh.spthy`) | nodes | a step and a recorded step (which say what their case adds with them), a `coerce` (it logs an action), a case of the table | |
-| `guardedUniversals` | every universal is guarded by actions other than `KU` and `Fresh`, or states that no step lies between two slots | formulas | a part, an opened existential, an instance, a case of the table; both rewrites | the seed (`SeedScope.guarded`); the shape tests, for a rewriting |
+| `kuPremisesLogged` | for every `KU` premise of a node, an action observed at a slot ordered before the node (by an ordering, an edge or a chain) that every solution of the equations makes one with the premise's `KU`, from which the trace read off a leaf supplies the premise | nodes | a step and a recorded step (their node's `KU` premises, and those of the `isend` exploiting an `In` premise), a `coerce` (it has none), a case of a graph source; both rewrites | the evidence that every rule concluding a `KU` logs it, the search's on a model of the scope (`ModelScope.kuLogged`) and a source table's (`TableScope.checked`); the shape tests, for a rewriting |
+| `noNormalForm` | no normal-form condition | normal forms | a case of a graph source; both rewrites | no table of variants and no group (`ModelScope.theory`) |
+| `chainStarts` | every chain starts at a node of `irecv` or of a deconstruction rule | chains | a chain, a case of a graph source | |
+| `chainsAtKD` | every chain runs between positions of its nodes that carry `KD` | chains | a chain, a case of a graph source | |
+| `followed` | every node whose rule logs no action, and reads or concludes a `KD`, has an edge or a chain from its slot: the checker adds such a step for a premise, with the edge into it, or as the start of a chain. Its readers look only at a `KD` a step reads or concludes, and a protocol rule does neither, so a source may add the step of a protocol rule that logs nothing with nothing after it, as the exposure analysis does with the step that took the name (`Alice_send` in `dh.spthy`) | nodes | a step and a recorded step (which say what their case adds with them), a `coerce` (it logs an action), a case of a graph source | |
+| `guardedUniversals` | every universal is guarded by actions other than `KU` and `Fresh`, or states that no step lies between two slots | formulas | a part, an opened existential, an instance, a case of a graph source; both rewrites | the seed (`SeedScope.guarded`); the shape tests, for a rewriting |
 | `decidedFormulas` | every formula is one the witness evaluator decides, or states that no step lies between two slots | formulas | the same | the seed and the table's goals (`SeedScope.guardedExistentials`, `SeedScope.decidedUniversals`, `TableScope.decided`); the shape tests, for a rewriting |
 | `noAdjacency` | no formula says that no step lies between two slots (`∀#k. ¬(#a < #k) ∨ ¬(#k < #b)`, `adjEdges`), so that the trace read off a leaf keeps every such statement of the leaf, whatever its order | formulas | none of its own: the run proves the formulas decided without such statements, which gives this field with `decidedFormulas` | what `decidedFormulas` rests on: the witness evaluator decides no such statement, so the seed and the table's goals have none |
 | `bindersOccur` | every binder of a formula occurs in its body | formulas | the same | the seed and the table's goals (`SeedScope.bindersOccur`, `TableScope.binders`); the shape tests, for a rewriting |
