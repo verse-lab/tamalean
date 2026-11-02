@@ -785,15 +785,13 @@ theorem TableScope.reached (ht : TableScope registry D table) {e : SourceEntry S
 formulas and sort conditions: a leaf is a context the checker reaches from its entry's goal,
 without graph sources (`TableScope.reached`), and the goal keeps the invariant by the scope's checks
 (`Invariant.of_checks`), so one run gives it (`Reached.invariantOn`). -/
-theorem TableScope.invariant (ht : TableScope registry D table)
-    (hT : registry.theory.constructorStructural = true)
+theorem TableScope.invariant (ht : TableScope registry D table) (F : InvariantFacts registry)
     (hrules : RulesPass ShapeTest.scope registry) (ha : registry.attackerRulesB = true)
-    (hsv : registry.sidesOnVariablesB = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) : Invariant.OnTable registry table := fun e he => by
+    (hsv : registry.sidesOnVariablesB = true) : Invariant.OnTable registry table := fun e he => by
   have hf := ht.goal_formulasAndSortsB he
   refine ⟨hf, fun leaf hl => ?_⟩
   obtain ⟨E, D, hku, hD, hr⟩ := ht.reached he hl
-  refine hr.invariantOn hT hv hg hrules ha hsv hku hD (fun _ h => nomatch h)
+  refine hr.invariantOn F hrules ha hsv hku hD (fun _ h => nomatch h)
     (Invariant.of_checks hf (ht.goal_constructorOnlyB he) (ht.goal_wellFormedB he)
       (ht.goal_unprimedNamesB he) (ht.goal_guardedUniversalsB he) (ht.decided e he).1
       (ht.decided e he).2 (ht.binders e he))
@@ -1092,9 +1090,8 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [E : RegistryEvidence r
     (hku : E.kuLogged = true) (h : Reached registry D ctx₀ ctx) :
     Invariant registry ctx :=
   have M := S.model
-  h.invariantOn M.theory.1 M.theory.2.1 M.theory.2.2 M.rulesPass M.attacker M.sides hku
-    M.graphTableOf
-    (M.tableScope.invariant M.theory.1 M.rulesPass M.attacker M.sides M.theory.2.1 M.theory.2.2)
+  h.invariantOn M.carrierFacts.invariant M.rulesPass M.attacker M.sides hku M.graphTableOf
+    (M.tableScope.invariant M.carrierFacts.invariant M.rulesPass M.attacker M.sides)
     (Invariant.of_checks (formulasAndSortsB_of_formulasOnlyB S.seed.formulas)
       S.seed.noDestructor S.seed.wellFormed S.seed.names S.seed.guarded
       S.seed.guardedExistentials S.seed.decidedUniversals S.seed.bindersOccur)
@@ -2186,7 +2183,7 @@ theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig}
     satisfiesB registry.theory (labelsD registry w) φ.neg = true := by
   obtain ⟨tv, iv, π, hπ, hreal⟩ := hB.realized S hlem
   have hseed := (hB.1.reachable.reached (SearchNamesUnprimed.of_scope S)
-   ).holds_seed S.model.theory.2.1 S.model.theory.2.2 S.model.graphTableOf hreal
+   ).holds_seed S.model.carrierFacts.invariant.noTheoryCases S.model.graphTableOf hreal
   rw [← labelsOf_traceOfD]
   exact eval.seedNegation _ (hB.validTrace S.model.theory.1) ⟨tv, iv, π, hπ, hseed⟩
 

@@ -336,22 +336,21 @@ theorem InvariantFacts.of_structural {registry : GRuleRegistry Sig}
 
 /-- **The invariant holds at every context the checker reaches** from a seed that keeps it, with a
 source table whose leaves keep it: one run of the generic theorem on the conjunction
-(`Reached.holds`).  Over a structural carrier without a table of variants and without a group, on
+(`Reached.holds`).  Where the carrier gives the invariant's facts (`InvariantFacts`), on
 a registry whose rules pass the shape tests of the scope, with the attacker's rules, and whose
 side conditions are sort conditions on variables, with evidence that every rule concluding a `KU`
 logs it, where the data's graph sources are the table's entries. -/
 theorem Reached.invariantOn {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
-    (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (hrules : RulesPass ShapeTest.scope registry)
+    (F : InvariantFacts registry) (hrules : RulesPass ShapeTest.scope registry)
     (ha : registry.attackerRulesB = true) (hsv : registry.sidesOnVariablesB = true)
     (hku : E.kuLogged = true) (hD : GraphTable D table)
     (ht : Invariant.OnTable registry table)
     (hseed : Invariant registry ctx₀) (h : Reached registry D ctx₀ ctx) :
     Invariant registry ctx :=
-  .ofConjunction (h.holds hv hg hD
+  .ofConjunction (h.holds F.noTheoryCases hD
     (Invariant.keeps registry hrules (.of_attackerRulesB ha) hsv hku
       fun e he => ⟨(ht e he).1, fun leaf hl => ((ht e he).2 leaf hl).toConjunction⟩)
-    (Invariant.rewrites registry hT) hseed.toConjunction)
+    F.rewrites hseed.toConjunction)
 
 end Tamalean.Core.Refutation.Search

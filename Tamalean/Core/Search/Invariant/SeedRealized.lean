@@ -65,11 +65,11 @@ theorem ReductionCase.realizes {registry : GRuleRegistry Sig} [RegistryEvidence 
 
 /-- **A realization of a context the checker reaches realizes the seed**, under the same
 valuations and provider assignment: every case of a reduction realizes its context
-(`ReductionCase.realizes`), over a carrier without tables of variants and without groups, where
-the data's graph sources are a source table's entries. -/
+(`ReductionCase.realizes`), where the reductions of an equational theory have no case
+(`NoTheoryCases`) and the data's graph sources are a source table's entries. -/
 theorem Reached.holds_seed {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
-    (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
+    (hn : NoTheoryCases registry)
     (hD : GraphTable D table) (h : Reached registry D ctx₀ ctx) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
     (hall : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
@@ -79,6 +79,6 @@ theorem Reached.holds_seed {registry : GRuleRegistry Sig} [RegistryEvidence regi
   | seed => exact id
   | step _ hd _ hcs hc ih =>
       exact fun hall => ih
-        ((checkReductionFromG_decomposition registry hv hg hD hd hcs _ hc).realizes hall)
+        ((checkReductionFromG_decomposition registry hn hD hd hcs _ hc).realizes hall)
 
 end Tamalean.Core.Refutation.Search
