@@ -18,10 +18,9 @@ substitution the checker asks to be capture-free, which keeps what the check rea
 (`universalsDecided_subst`), the residuals of instances of their universals, which rename their
 binders apart where one would capture (`universalsDecided_substApart`), and the cases of graph
 sources renamed, capture-free; a substitution of a definition is capture-checked too
-(`Checker.substFormula`); and a rewriting, in a context that passes the shape tests over a
-structural carrier, rewrites a pattern into one with the same metavariables
-(`metas_iff_of_openEq`), so it runs where the shape tests hold (`guarded_rewrites`).  No piece
-makes up a universal.
+(`Checker.substFormula`); and a rewriting leaves the variables a formula binds alone
+(`Reduction.fitsBinders`, which `Reached` asks of a rewriting), so it keeps which bound variables
+a guard mentions (`guarded_rewrites`), for every carrier.  No piece makes up a universal.
 -/
 
 public section
@@ -195,72 +194,7 @@ theorem instantiateE_universalsDecided {registry : GRuleRegistry Sig}
   rw [← (sim_canonTEqAll [] [] _).universalsDecided_eq, universalsDecided_substApart]
   exact universalsDecided_of_mem_peel_disjuncts hφ d₀ (List.mem_filter.mp hd₀).1
 
-/-! ## A rewriting keeps the metavariables of a pattern -/
-
-mutual
-/-- The fresh name `n` occurs in the term. -/
-def _root_.Tamalean.Core.GTerm.freshIn {TSig : GTermSignature} (n : Nat) : GTerm TSig → Bool
-  | .fresh k => k == n
-  | .const _ => false
-  | .func _ args => GTerm.freshInList n args
-/-- `GTerm.freshIn` in a list of terms. -/
-def _root_.Tamalean.Core.GTerm.freshInList {TSig : GTermSignature} (n : Nat) :
-    List (GTerm TSig) → Bool
-  | [] => false
-  | t :: ts => GTerm.freshIn n t || GTerm.freshInList n ts
-end
-
-theorem GTerm.freshInList_eq {TSig : GTermSignature} (n : Nat) (ts : List (GTerm TSig)) :
-    GTerm.freshInList n ts = ts.any (GTerm.freshIn n) := by
-  induction ts with
-  | nil => rfl
-  | cons t ts ih => simp [GTerm.freshInList, ih]
-
-theorem GTerm.freshIn_of_freshBelow {TSig : GTermSignature} {b n : Nat} (hn : b ≤ n) :
-    ∀ t : GTerm TSig, t.freshBelow b = true → t.freshIn n = false := by
-  intro t
-  induction t using GTerm.inductionOn with
-  | fresh k =>
-      intro h
-      simp only [GTerm.freshBelow, decide_eq_true_eq] at h
-      simp only [GTerm.freshIn, beq_eq_false_iff_ne]
-      omega
-  | const c => intro _; rfl
-  | func f args ih =>
-      intro h
-      rw [GTerm.freshBelow_func, List.all_eq_true] at h
-      simp only [GTerm.freshIn, GTerm.freshInList_eq, List.any_eq_false]
-      intro a ha
-      simp [ih a ha (h a ha)]
-
-theorem freshIn_encodeMetas {off : Nat} {m : TermMetaId} :
-    ∀ p : Sig.GTermPattern, p.freshBelow off = true →
-      ((p.encodeMetas off).freshIn (off + m.val) = true ↔ m ∈ p.metas) := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar id =>
-      intro _
-      simp only [GTermPattern.encodeMetas, GTerm.freshIn, beq_iff_eq, GTermPattern.metas_metaVar,
-        List.mem_singleton]
-      constructor
-      · intro h; obtain ⟨mv⟩ := m; obtain ⟨iv⟩ := id; simp only [TermMetaId.mk.injEq] at h ⊢; omega
-      · intro h; subst h; rfl
-  | fresh n =>
-      intro h
-      simp only [GTermPattern.encodeMetas, GTermPattern.metas_fresh, List.not_mem_nil,
-        iff_false]
-      rw [GTerm.freshIn_of_freshBelow (Nat.le_add_right off m.val) (.fresh n) h]
-      simp
-  | const c =>
-      intro _
-      simp [GTermPattern.encodeMetas, GTerm.freshIn]
-  | func f args ih =>
-      intro h
-      rw [GTermPattern.freshBelow_func, List.all_eq_true] at h
-      simp only [GTermPattern.encodeMetas_func, GTerm.freshIn, GTerm.freshInList_eq, List.any_map,
-        List.any_eq_true, Function.comp, GTermPattern.metas_func, List.mem_flatMap]
-      exact ⟨fun ⟨a, ha, hx⟩ => ⟨a, ha, (ih a ha (h a ha)).mp hx⟩,
-        fun ⟨a, ha, hx⟩ => ⟨a, ha, (ih a ha (h a ha)).mpr hx⟩⟩
+/-! ## Patterns without destructors -/
 
 theorem normTerm_eq_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnConstructors) :
     ∀ t : Sig.GTerm, t.constructorOnly = true → T.normTerm t = t := by
@@ -292,22 +226,6 @@ theorem encodeMetas_constructorOnly (off : Nat) :
       obtain ⟨a₀, ha₀, rfl⟩ := List.mem_map.mp ha
       exact ih a₀ ha₀ (h.2 a₀ ha₀)
 
-/-- **Two patterns without destructors that a structural carrier equates as open terms have the
-same metavariables**: their encodings are normal forms, so equal, and an encoding mentions the
-fresh name of each metavariable. -/
-theorem metas_iff_of_openEq {T : GTheory Sig} (hT : T.constructorStructural = true)
-    {p q : Sig.GTermPattern} (hp : p.constructorOnly = true) (hq : q.constructorOnly = true)
-    (h : openEq T p q = true) : ∀ m, m ∈ p.metas ↔ m ∈ q.metas := by
-  unfold openEq at h
-  simp only [decide_eq_true_eq] at h
-  rw [normTerm_eq_of_constructorOnly (T.constructorStructural_sound hT).2.2 _
-      (encodeMetas_constructorOnly _ p hp),
-    normTerm_eq_of_constructorOnly (T.constructorStructural_sound hT).2.2 _
-      (encodeMetas_constructorOnly _ q hq)] at h
-  intro m
-  rw [← freshIn_encodeMetas p (GTermPattern.freshBelow_of_freshCeil_le p (Nat.le_max_left _ _)),
-    ← freshIn_encodeMetas q (GTermPattern.freshBelow_of_freshCeil_le q (Nat.le_max_right _ _)), h]
-
 /-! ## The invariant -/
 
 /-- **The invariant**: a formula is good where the check decides its universals.  It constrains
@@ -332,20 +250,19 @@ theorem guarded_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (fun h => h) (fun h => h) (fun hcf h => (universalsDecided_subst hcf false).trans h)
     (fun hψ h => instantiateE_universalsDecided hψ h) ht
 
-/-- **Both rewrites keep the invariant, with the shape tests**: a rewriting of a context that passes
-them, over a structural carrier, rewrites a pattern into one with the same metavariables, or none
-of the context's patterns. -/
-theorem guarded_rewrites (registry : GRuleRegistry Sig)
-    (hT : registry.theory.constructorStructural = true) :
+/-- **Both rewrites keep the invariant**, for every carrier: a rewriting of a pattern that fails
+the shape tests changes no formula of a context that passes them (`replaceFormula_of_passes`),
+and one of a pattern that passes them mentions each variable a formula of the context binds in its
+source exactly where in its target (`NormalizeFits.metas_agree`), so the formula's guards mention
+the bound variables they mentioned (`sim_replaceFormula_of`). -/
+theorem guarded_rewrites (registry : GRuleRegistry Sig) :
     (guardedInv (Sig := Sig)).RewritesWhere registry (shapeInv ShapeTest.scope) :=
   LocalInv.ofFormulas_rewritesWhere registry (fun hcf h => (universalsDecided_subst hcf false).trans h)
-    fun {_ p q φ} hf hsh hφ h => by
+    fun {_ p _ φ} hf hI hφ h => by
       cases hp : p.passes ShapeTest.scope
-      · rw [replaceFormula_of_passes hp φ (hsh _ hφ)]
+      · rw [replaceFormula_of_passes hp φ (hI _ hφ)]
         exact h
-      · have hq := Reduction.normalize_scope hf.2.2 hp
-        rw [← (sim_replaceFormula (metas_iff_of_openEq hT (GTermPattern.constructorOnly_of_scope hp)
-          (GTermPattern.constructorOnly_of_scope hq) hf.2.1) [] [] φ).universalsDecided_eq]
+      · rw [← (sim_replaceFormula_of [] [] φ (hf.metas_agree hp hφ)).universalsDecided_eq]
         exact h
 
 end Tamalean.Core.Refutation.Search

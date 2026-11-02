@@ -6,6 +6,7 @@ import Tamalean.Core.Normalized.ConstraintEvalSound
 public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
 public import Tamalean.Core.Search.Invariant.Unifiers
 public import Tamalean.Engine.Search.SolvedCheck
+public import Tamalean.Core.Search.ReachedSound
 import Tamalean.Core.Search.Invariant.Shape
 
 /-!
@@ -51,11 +52,13 @@ without the criteria's check.
 **What the construction reads of a leaf's edges and actions.**  The construction reads a leaf
 after its definitions (`SolvedForm.View.res`, `resFact`, `resAct`).  The invariant of reached
 contexts says that every edge joins two facts, and every node's actions are observed at its
-slot, under every solution of the leaf's equations (`EdgesUnified`, `ActionsUnified`,
-`Invariant/Unified.lean`).  At a leaf that passes the solved check's condition on equations, the
-resolution by the definitions is such a solution (`SolvedForm.unifies_resolve`), so the two facts
-of every edge, and every action and its observation, have one value after the definitions, under
-every valuation of what the definitions leave open (`SolvedForm.edgesJoin_of_edgesUnified`,
+slot, under every solution of the leaf's equations modulo the carrier's theory (`EdgesUnified`,
+`ActionsUnified`, `Invariant/Unified.lean`).  At a leaf that passes the solved check's condition on
+equations, the resolution by the definitions is such a solution, for every carrier: the check
+equates the sides of each equation as open terms, which have one normal form under every valuation
+(`openEq_sound`, `SolvedForm.unifies_resolve`).  So the two facts of every edge, and every action
+and its observation, have one normal form after the definitions, under every valuation of what the
+definitions leave open (`SolvedForm.edgesJoin_of_edgesUnified`,
 `SolvedForm.actionsObserved_of_actionsUnified`).  These are the forms the realization of a
 solved leaf's edges reads (`BuiltFromSolved.edge_facts`).
 -/
@@ -390,13 +393,11 @@ structure TermFacts (registry : GRuleRegistry Sig) : Prop where
   /-- **Two patterns the check equates have one value**: two patterns without destructors of a
   context that passes the shape tests, which the check equates after the context's definitions
   (`Search.equated`: one pattern, or equal as open terms), resolve to patterns of one value under
-  every valuation.  So the resolution by the definitions is a solution of a leaf's equations
-  (`unifies_resolve`), which the edges, the actions and the replay of the built trace read
-  (`edgesJoin_of_edgesUnified`, `actionsObserved_of_actionsUnified`, `SolvedPre.unifies`), as do
-  a negated action's closer (`openContra_of_negatedLogged`) and the walk behind a `KD` of a
-  variable (`VariableWalk.Leaf.res_eq`); and the check's equated patterns have one value under
-  the construction's valuation (`eval_eq_of_equated`), which the built trace's equations and
-  instances read. -/
+  every valuation.  The walk behind a `KD` of a variable reads it
+  (`VariableWalk.Leaf.res_eq_of_equated`), and so does the construction: the check's equated patterns have one value under the
+  construction's valuation (`eval_eq_of_equated`), which the built trace's equations and instances
+  read.  That the resolution by the definitions solves a leaf's equations modulo the theory needs
+  it not (`unifies_resolve`, from `openEq_sound`). -/
   equatedValues : ∀ {ctx : Ctx Sig} {a b : Sig.GTermPattern}, Passes ShapeTest.scope ctx →
     a.passes ShapeTest.scope = true → b.passes ShapeTest.scope = true →
     equated registry (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) a b =
@@ -448,67 +449,79 @@ theorem TermFacts.of_structural {registry : GRuleRegistry Sig}
   argwise := hargwise
   syntactic := hT
 
-/-- **At a leaf that passes the condition on equations, the resolution solves the equations**:
-under every valuation `θ`, resolving by the leaf's definitions first (`View.res`) gives the two
-sides of every positive equation of the leaf one value.  The condition equates them after the
-definitions, so they have one value (`TermFacts.equatedValues`). -/
+/-- **Over the carrier of the facts, open equality is equality on the patterns that pass the shape
+tests** (`OpenEqSyntactic`): two such patterns apply no destructor, and the carrier commutes with
+every constructor (`TermFacts.constructorsNormal`), so two of one normal form under every
+valuation are one (`GTermPattern.eq_of_evalT_eq`), as two the theory equates as open terms are
+(`openEq_sound`).  So every reduction the checker accepts whose data pass the tests fits the
+binders of its context (`Reduction.fitsBinders_of_check`). -/
+theorem TermFacts.openEqSyntactic {registry : GRuleRegistry Sig} (F : TermFacts registry) :
+    Search.OpenEqSyntactic registry.theory := fun _ _ hp hq h =>
+  GTermPattern.eq_of_evalT_eq F.constructorsNormal (GTermPattern.constructorOnly_of_scope hp)
+    (GTermPattern.constructorOnly_of_scope hq) fun θ => openEq_sound _ h θ
+
+/-- **At a leaf that passes the condition on equations, the resolution solves the equations**,
+modulo the theory, for every carrier: under every valuation `θ`, resolving by the leaf's
+definitions first (`View.res`) gives the two sides of every positive equation of the leaf one
+normal form.  The condition equates them after the definitions, as one pattern or as open terms,
+which have one normal form under every valuation (`openEq_sound`). -/
 theorem unifies_resolve {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {cert : Certificate Sig}
-    (hfacts : TermFacts registry) (hsh : Passes ShapeTest.scope ctx)
     (h : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)
     (θ : Sig.TermValuation) :
-    Unifies (fun m => ((View.of registry (readCtx ctx) cert).res (.metaVar m)).eval θ) ctx := by
+    Unifies registry.theory
+      (fun m => ((View.of registry (readCtx ctx) cert).res (.metaVar m)).eval θ) ctx := by
   intro a b hab
-  have hco := hsh _ hab
-  simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace,
-    TraceFormula.passes, Bool.and_eq_true] at hco
   have heq := equated_of_equationFailure h (mem_expand_of_mem_atom hab)
   have hres : ∀ p : Sig.GTermPattern,
-      p.eval (fun m => ((View.of registry (readCtx ctx) cert).res (.metaVar m)).eval θ) =
-        ((View.of registry (readCtx ctx) cert).res p).eval θ := fun p => by
-    simp only [View.res]
+      p.evalT registry.theory
+          (fun m => ((View.of registry (readCtx ctx) cert).res (.metaVar m)).eval θ) =
+        ((View.of registry (readCtx ctx) cert).res p).evalT registry.theory θ := fun p => by
+    simp only [View.res, GTermPattern.evalT]
     rw [resolveN_eq_subst _ _ p, GTermPattern.eval_subst]
   rw [hres, hres]
-  exact hfacts.equatedValues hsh.expand hco.1 hco.2 heq θ
+  simp only [equated, Bool.or_eq_true, beq_iff_eq] at heq
+  rcases heq with heq | heq
+  · simp only [View.res]
+    rw [heq]
+  · exact openEq_sound _ heq θ
 
-/-- **At a leaf that passes the condition on equations, every edge joins two facts of one value
-after the definitions**, under every valuation of what the definitions leave open, as the
+/-- **At a leaf that passes the condition on equations, every edge joins two facts of one normal
+form after the definitions**, under every valuation of what the definitions leave open, as the
 construction reads them (`View.resFact`): the resolution solves the leaf's equations
-(`unifies_resolve`), and every solution makes the two facts of an edge one (`EdgesUnified`, a
-conjunct of the invariant of reached contexts). -/
+(`unifies_resolve`), and every solution gives the two facts of an edge one normal form
+(`EdgesUnified`, a conjunct of the invariant of reached contexts). -/
 theorem edgesJoin_of_edgesUnified {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {cert : Certificate Sig} (hfacts : TermFacts registry)
-    (hsh : Passes ShapeTest.scope ctx)
+    {cert : Certificate Sig}
     (h : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)
-    (hu : EdgesUnified ctx) :
+    (hu : EdgesUnified registry.theory ctx) :
     ∀ s k t l, Constraint.edge s k t l ∈ ctx →
       ∃ n n' F G, Constraint.node s n ∈ ctx ∧ Constraint.node t n' ∈ ctx ∧
         n.conclusion? k = some F ∧ n'.premise? l = some G ∧
-        ∀ θ, ((View.of registry (readCtx ctx) cert).resFact F).eval θ =
-          ((View.of registry (readCtx ctx) cert).resFact G).eval θ := by
+        ∀ θ, ((View.of registry (readCtx ctx) cert).resFact F).evalT registry.theory θ =
+          ((View.of registry (readCtx ctx) cert).resFact G).evalT registry.theory θ := by
   intro s k t l he
   obtain ⟨n, n', F, G, hn, hn', hF, hG, hFG⟩ := hu s k t l he
   refine ⟨n, n', F, G, hn, hn', hF, hG, fun θ => ?_⟩
-  simp only [View.resFact, resolveFact, GFactPattern.eval_subst]
-  exact hFG _ (unifies_resolve hfacts hsh h θ)
+  simp only [View.resFact, resolveFact, GFactPattern.evalT_subst]
+  exact hFG _ (unifies_resolve h θ)
 
 /-- **At a leaf that passes the condition on equations, every node's action is observed at its
-slot as an action of one value after the definitions**, under every valuation of what the
-definitions leave open, as the construction reads them (`View.resAct`): the resolution solves
-the leaf's equations (`unifies_resolve`), and every solution makes a node's action one with its
-observation (`ActionsUnified`, a conjunct of the invariant of reached contexts). -/
+slot as an action of one normal form after the definitions**, under every valuation of what the
+definitions leave open, as the construction reads them (`View.resAct`): the resolution solves the
+leaf's equations (`unifies_resolve`), and every solution gives a node's action the normal form of
+its observation (`ActionsUnified`, a conjunct of the invariant of reached contexts). -/
 theorem actionsObserved_of_actionsUnified {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {cert : Certificate Sig} (hfacts : TermFacts registry)
-    (hsh : Passes ShapeTest.scope ctx)
+    {cert : Certificate Sig}
     (h : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)
-    (hu : ActionsUnified ctx) :
+    (hu : ActionsUnified registry.theory ctx) :
     ∀ s n, Constraint.node s n ∈ ctx → ∀ A ∈ n.actions,
       ∃ B, Constraint.observed B s ∈ ctx ∧
-        ∀ θ, ((View.of registry (readCtx ctx) cert).resAct A).eval θ =
-          ((View.of registry (readCtx ctx) cert).resAct B).eval θ := by
+        ∀ θ, ((View.of registry (readCtx ctx) cert).resAct A).evalT registry.theory θ =
+          ((View.of registry (readCtx ctx) cert).resAct B).evalT registry.theory θ := by
   intro s n hn A hA
   obtain ⟨B, hB, hAB⟩ := hu s n hn A hA
   refine ⟨B, hB, fun θ => ?_⟩
-  simp only [View.resAct, resolveAct_eq_subst, GActionPattern.eval_subst]
-  exact hAB _ (unifies_resolve hfacts hsh h θ)
+  simp only [View.resAct, resolveAct_eq_subst, GActionPattern.evalT_subst]
+  exact hAB _ (unifies_resolve h θ)
 
 end Tamalean.Core.Refutation.SolvedForm

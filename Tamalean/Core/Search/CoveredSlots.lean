@@ -2025,7 +2025,8 @@ theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig}
     (hg : registry.theory.groups = []) (hv : registry.theory.variants = [])
     (hS : D.graphSources = [])
     (hdec : ∀ ctx, Reached registry D ctx₀ ctx → DecidedIn registry.theory true ctx)
-    (hsn : SearchNamesUnprimed registry D ctx₀) (hseed : SlotsCovered ctx₀)
+    (hsn : SearchNamesUnprimed registry D ctx₀) (hT : OpenEqSyntactic registry.theory)
+    (hseed : SlotsCovered ctx₀)
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l) : SlotsCovered l.ctx := by
   induction hl with
   | root => exact hseed
@@ -2038,7 +2039,8 @@ theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig}
       rw [checkReductionFromG_of_nil hS] at hcs
       have hc : c ∈ cs := (List.mem_filter.mp (List.mem_of_getElem? hk)).1
       exact checkReductionFromR_covered registry hg hv D ih
-        (hdec _ (hl'.reached hsn)) (SearchInstances.instanceOK_of_mem_rankedMoves hg hv hmr) hcs c hc
+        (hdec _ (hl'.reached hsn hT))
+        (SearchInstances.instanceOK_of_mem_rankedMoves hg hv hmr) hcs c hc
 
 
 end Tamalean.Core.Refutation.Search

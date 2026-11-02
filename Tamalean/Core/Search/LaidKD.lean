@@ -35,7 +35,8 @@ theorem orElse_eq_none_right {α : Type} {o : Option α} {f : Unit → Option α
 or were unfolded: by induction on the distance on the trace from the chain's start to its end,
 which each unfolding shortens (its edge goes forward, `SolvedLaid.edge_lt`, and the chain from
 the step it enters ends where the chain does). -/
-theorem SolvedLaid.edge_of_chain (h : SolvedLaid registry X cert) (hu : EdgesUnified X)
+theorem SolvedLaid.edge_of_chain (h : SolvedLaid registry X cert)
+    (hu : EdgesUnified registry.theory X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat} (hc : Constraint.chain s k t l ∈ X) :
     ∃ s' k', Constraint.edge s' k' t l ∈ X := by
@@ -75,7 +76,7 @@ were unfolded: the check reads the premise at the step it keeps for the node's c
 node's rule (the condition on classes), and finds an edge or a chain into it, at a slot of the
 class; a chain ends in an edge (`SolvedLaid.edge_of_chain`).  So the replay's hypothesis on the
 `KD` premises holds, with nothing left to supply. -/
-theorem SolvedLaid.kdSupplied (h : SolvedLaid registry X cert) (hu : EdgesUnified X)
+theorem SolvedLaid.kdSupplied (h : SolvedLaid registry X cert) (hu : EdgesUnified registry.theory X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     {D : CriteriaData Sig}
     (hexpl : explainedFailure registry D (leafView registry X cert) X

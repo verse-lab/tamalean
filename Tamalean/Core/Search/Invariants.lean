@@ -29,11 +29,13 @@ Every field is an invariant of the framework (`Invariant/Pieces.lean`).  Each gi
 of a constraint in a context (`LocalInv`) and one obligation per kind of piece that writes a
 category it constrains; the frame rule keeps every other piece (`Piece.keeps_of_framed`).  They run
 as one conjunction (`Invariant.conjunction`), in one run of the generic theorem (`Reached.holds`, in
-`Reached.invariantOn`).  The shape tests come first: a rewriting keeps the values of the edges and
-actions and what the formula invariants read only in a context that passes them
-(`LocalInv.RewritesWhere`).  That no formula says that no step lies between two slots
-(`noAdjacency`) has no obligations of its own: the run proves the formulas decided without such
-statements, which is the two fields `decidedFormulas` and `noAdjacency`
+`Reached.invariantOn`).  The shape tests come first, as `LocalInv.RewritesWhere` lets a conjunct's
+rewrite obligation read them; the rewrites keep every conjunct for every carrier
+(`Invariant.rewrites`): normal forms of the edges, actions and logged `KU` premises, which are
+stated modulo the carrier's theory, and the bound variables of formulas, which a rewriting the
+scope admits does not mention (`Reduction.fitsBinders`).  That no formula says that no step lies
+between two slots (`noAdjacency`) has no obligations of its own: the run proves the formulas
+decided without such statements, which is the two fields `decidedFormulas` and `noAdjacency`
 (`decidedIn_false_of_adjEdges`, `adjEdges_eq_nil_of_decided`).
 
 So a new invariant is one field here, one conjunct of `Invariant.conjunction` with its line in
@@ -91,9 +93,9 @@ every context the checker reaches from a seed of the scope (`Reached.invariant`)
 of a source table of the scope (`TableScope.invariant`), and at every case of a graph source of the
 scope with its goal behind it (`GraphSource.KeepsInvariant`).  Each field gives its meaning, its
 category, the pieces with an obligation (the frame rule keeps the others), and what it rests on
-beyond a carrier that is structural, without a table of variants and without a group
-(`ModelScope.theory`).  The edges, the actions and the loggings of the `KU` premises are stated
-over every solution of the equations (`Unifies`), and not after the context's definitions, which
+beyond the facts the invariant reads of the carrier (`InvariantFacts`).  The edges, the actions
+and the loggings of the `KU` premises are stated over every solution of the equations modulo the
+carrier's theory (`Unifies`), and not after the context's definitions, which
 change as the context grows: at a leaf that passes the check's condition on equations they give
 that edges join and actions are observed after the definitions, as the construction reads the
 leaf (`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`).
@@ -127,29 +129,30 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   source (`sidesRecorded_keeps`).  Rests on every side condition of a rule being a sort condition
   on a variable (`ModelScope.sides`), which a rewrite of a node's instance rewrites alike. -/
   sidesRecorded : SelfSided ctx
-  /-- **Actions observed**: every node's action is observed at the node's slot, as an action that
-  every solution of the context's equations makes one with it (`Unifies`).  Nodes; one invariant
-  with the edges below (`unifiedInv`): a step, a recorded step, a `coerce`, an edge and a case of
-  a graph source (`unified_keeps`), and a rewriting, which keeps every value where the shape tests
-  hold (`unified_rewrites`). -/
-  actionsUnified : ActionsUnified ctx
-  /-- **Edges joined**: every edge joins a conclusion and a premise that every solution of the
-  context's equations makes one.  Edges; one invariant with the actions above. -/
-  edgesUnified : EdgesUnified ctx
+  /-- **Actions observed**: every node's action is observed at the node's slot, as an action to
+  which every solution of the context's equations, modulo the carrier's theory (`Unifies`), gives
+  the node's action's normal form.  Nodes; one invariant with the edges below (`unifiedInv`): a
+  step, a recorded step, a `coerce`, an edge and a case of a graph source (`unified_keeps`), and
+  both rewrites, which keep every normal form, for every carrier (`unified_rewrites`). -/
+  actionsUnified : ActionsUnified registry.theory ctx
+  /-- **Edges joined**: every edge joins a conclusion and a premise to which every solution of the
+  context's equations gives one normal form.  Edges; one invariant with the actions above. -/
+  edgesUnified : EdgesUnified registry.theory ctx
   /-- **`KU` premises logged before their node**: for every `KU` premise of a node, the context
   observes, at a slot ordered before the node's (by an ordering, an edge or a chain), an action
-  that every solution of the context's equations makes one with the premise's `KU`
+  to which every solution of the context's equations gives the normal form of the premise's `KU`
   (`KUPremisesLogged`), so that the trace read off a leaf supplies the premise from the step at
   that slot.  Nodes; a step and a recorded step, which log their node's `KU` premises and those of
   the `isend` exploiting an `In` premise (`exploitAt`), a `coerce`, which has none, and a case of
-  a graph source (`kuLogged_keeps`); a rewriting where the shape tests hold (`kuLogged_rewrites`).
+  a graph source (`kuLogged_keeps`); both rewrites, for every carrier (`kuLogged_rewrites`).
   Rests on the registry's evidence saying that every rule concluding `KU p` logs it
   (`RegistryEvidence.kuLogged`, which the search's evidence decides by
   `GRuleRegistry.kuLoggedB`: `ModelScope.kuLogged`), and so on a source table's evidence
   (`TableScope.checked`). -/
-  kuPremisesLogged : KUPremisesLogged ctx
+  kuPremisesLogged : KUPremisesLogged registry.theory ctx
   /-- **No normal-form condition**.  Normal forms; a case of a graph source
-  (`noNormalForm_keeps`).  Rests on a carrier without a table of variants (`ModelScope.theory`). -/
+  (`noNormalForm_keeps`).  Rests on the reductions of an equational theory having no case
+  (`NoTheoryCases`, `InvariantFacts`). -/
   noNormalForm : NoNormalFormCondition ctx
   /-- **Chains start at deconstructions**: every chain starts at the slot of a node of `irecv` or
   of a deconstruction rule.  Chains; a chain and a case of a graph source
@@ -171,8 +174,10 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   /-- **Universals decided**: every universal is guarded by actions other than `KU` and `Fresh`,
   or states that no step lies between two slots, as the check decides it (`universalDecided`).
   Formulas; an invariant of formulas (`guardedInv`): a part, an opened existential, the residual
-  of an instance and a case of a graph source (`guarded_keeps`), and a rewriting where the shape
-  tests hold (`guarded_rewrites`).  Rests on the seed's universals (`SeedScope.guarded`). -/
+  of an instance and a case of a graph source (`guarded_keeps`), and a rewriting, which leaves the
+  variables a formula binds alone (`guarded_rewrites`).  Rests on the seed's universals
+  (`SeedScope.guarded`), and on a rewriting's source mentioning no bound variable
+  (`Reduction.fitsBinders`, which `Reached` asks). -/
   guardedUniversals : GuardedUniversals ctx
   /-- **Formulas decided**: every formula is one the witness evaluator decides, or a statement
   that no step lies between two slots.  Formulas; the same pieces (`decided_keeps`,
@@ -201,14 +206,16 @@ with the formulas decided without statements that no step lies between two slots
 `decidedFormulas` and `noAdjacency`. -/
 def conjunction (registry : GRuleRegistry Sig) : LocalInv Sig :=
   (shapeInv ShapeTest.scope).and <| (nodesOfRegistryInv registry).and <| takersCoverInv.and <|
-    sidesRecordedInv.and <| unifiedInv.and <| kuLoggedInv.and <| noNormalFormInv.and <|
+    sidesRecordedInv.and <| (unifiedInv registry.theory).and <|
+    (kuLoggedInv registry.theory).and <| noNormalFormInv.and <|
     chainStartsInv.and <| chainsAtKDInv.and <| guardedInv.and <|
     (decidedInv registry.theory false).and <| bindersInv.and followedInv
 
 theorem holds_conjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} :
     (conjunction registry).Holds ctx ↔ Passes ShapeTest.scope ctx ∧
-      NodesOfRegistry registry ctx ∧ TakersCover ctx ∧ SelfSided ctx ∧ UnifiedIn ctx ctx ∧
-      KUPremisesLogged ctx ∧ NoNormalFormCondition ctx ∧ ChainStarts ctx ∧ ChainsAtKD ctx ∧
+      NodesOfRegistry registry ctx ∧ TakersCover ctx ∧ SelfSided ctx ∧
+      UnifiedIn registry.theory ctx ctx ∧ KUPremisesLogged registry.theory ctx ∧
+      NoNormalFormCondition ctx ∧ ChainStarts ctx ∧ ChainsAtKD ctx ∧
       GuardedIn ctx ∧ DecidedIn registry.theory false ctx ∧ BindersIn ctx ∧ Followed ctx := by
   simp only [conjunction, LocalInv.holds_and, holds_nodesOfRegistryInv, holds_takersCoverInv,
     holds_sidesRecordedInv, holds_unifiedInv, holds_kuLoggedInv, holds_noNormalFormInv,
@@ -263,23 +270,23 @@ theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     Piece.Keeps.and (binders_keeps registry h₆.right.left p)
       (followed_keeps registry h₆.right.right p)
 
-/-- **Both rewrites keep the conjunction**, over a structural carrier: the shape tests by
-themselves, the invariants of the graph for free, and the others where the shape tests hold. -/
-theorem rewrites (registry : GRuleRegistry Sig)
-    (hT : registry.theory.constructorStructural = true) :
-    (conjunction registry).Rewrites registry :=
+/-- **Both rewrites keep the conjunction**, for every carrier: the shape tests by themselves, the
+invariants of the graph for free, the edges, the actions and the logged `KU` premises because both
+rewrites keep every normal form, and the invariants of formulas because a rewriting leaves the
+variables a formula binds alone. -/
+theorem rewrites (registry : GRuleRegistry Sig) : (conjunction registry).Rewrites registry :=
   (shape_rewrites registry .scope).andWhere <|
     (LocalInv.Rewrites.of_shape (nodesOfRegistryInv_keptByShape registry) rfl).rewritesWhere.and <|
     (takersCover_rewrites registry).rewritesWhere.and <|
     (sidesRecorded_rewrites registry).rewritesWhere.and <|
-    (unified_rewrites registry hT).and <|
-    (kuLogged_rewrites registry hT).and <|
+    (unified_rewrites registry).rewritesWhere.and <|
+    (kuLogged_rewrites registry).rewritesWhere.and <|
     (noNormalForm_rewrites registry).rewritesWhere.and <|
     (LocalInv.Rewrites.of_shape chainStartsInv_keptByShape rfl).rewritesWhere.and <|
     (LocalInv.Rewrites.of_shape chainsAtKDInv_keptByShape rfl).rewritesWhere.and <|
-    (guarded_rewrites registry hT).and <|
-    (decided_rewrites registry hT).and <|
-    (binders_rewrites registry hT).and
+    (guarded_rewrites registry).and <|
+    (decided_rewrites registry).and <|
+    (binders_rewrites registry).and
       (LocalInv.Rewrites.of_shape followedInv_keptByShape rfl).rewritesWhere
 
 /-- **Two contexts that keep the invariant keep it together**: goodness only grows with the
@@ -321,25 +328,20 @@ theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 end Invariant
 
 /-- **What the invariant reads of the carrier**: the facts the run of the generic theorem takes
-instead of the carrier itself.  Over a structural carrier without a table of variants and without
-a group, both hold (`InvariantFacts.of_structural`). -/
+instead of the carrier itself.  That both rewrites keep the conjunction is proved for every
+carrier (`Invariant.rewrites`).  Over a carrier without a table of variants and without a group,
+the one fact left holds (`InvariantFacts.of_nil`). -/
 structure InvariantFacts (registry : GRuleRegistry Sig) : Prop where
   /-- The reductions of an equational theory have no case, so every case of a reduction is
   pieces in front of its context or a rewrite of it.  Read by `Reached.holds` (through
   `checkReductionFrom_decomposition`) and `Reached.holds_seed`. -/
   noTheoryCases : NoTheoryCases registry
-  /-- Both rewrites, the substitution of a definition and the rewriting of a term, keep the
-  conjunction of the invariants.  Read by `Reached.invariantOn`. -/
-  rewrites : (Invariant.conjunction registry).Rewrites registry
 
-/-- **Over a structural carrier without a table of variants and without a group, the invariant
-reads what it needs of the carrier**: no reduction of a theory has a case
-(`NoTheoryCases.of_nil`), and both rewrites keep the conjunction (`Invariant.rewrites`). -/
-theorem InvariantFacts.of_structural {registry : GRuleRegistry Sig}
-    (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
+/-- **Over a carrier without a table of variants and without a group, the invariant reads what it
+needs of the carrier**: no reduction of a theory has a case (`NoTheoryCases.of_nil`). -/
+theorem InvariantFacts.of_nil {registry : GRuleRegistry Sig} (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) : InvariantFacts registry where
   noTheoryCases := .of_nil hv hg
-  rewrites := Invariant.rewrites registry hT
 
 /-- **The cases of a graph source keep the invariant**: it is an action source each of whose
 cases records a step at its goal's slot (`GraphSource.RecordsGoalStep`: its goal has no constraint
@@ -385,7 +387,8 @@ theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.onSou
 
 /-- **The invariant holds at every context the checker reaches** from a seed that keeps it, with
 graph sources whose cases keep it: one run of the generic theorem on the conjunction
-(`Reached.holds`).  Where the carrier gives the invariant's facts (`InvariantFacts`), on
+(`Reached.holds`), whose rewrites keep it for every carrier (`Invariant.rewrites`).  Where the
+carrier gives the invariant's facts (`InvariantFacts`), on
 a registry whose rules pass the shape tests of the scope, with the attacker's rules, and whose
 side conditions are sort conditions on variables, with evidence that every rule concluding a `KU`
 logs it, where every graph source of the data keeps the invariant
@@ -400,6 +403,6 @@ theorem Reached.invariantOn {registry : GRuleRegistry Sig} [E : RegistryEvidence
   .ofConjunction (h.holds F.noTheoryCases (fun g hg => (hD g hg).action)
     (Invariant.keeps registry hrules (.of_attackerRulesB ha) hsv hku
       (GraphSource.KeepsInvariant.onSources hD))
-    F.rewrites hseed.toConjunction)
+    (Invariant.rewrites registry) hseed.toConjunction)
 
 end Tamalean.Core.Refutation.Search

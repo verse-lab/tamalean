@@ -30,9 +30,9 @@ The invariant is one of the framework's, an invariant of formulas (`bindersInv`,
   (`bindersOccur_substApart`).
 * A case of a graph source renames a leaf's formulas, capture-free.
 * A substitution of a definition is capture-checked too (`Checker.substFormula`).
-* A rewriting (`normalize`) in a context that passes the shape tests over a structural carrier
-  rewrites a pattern into one with the same metavariables (`metas_iff_of_openEq`), so it runs
-  where the shape tests hold (`binders_rewrites`).
+* A rewriting (`normalize`) leaves the variables a formula binds alone (`Reduction.fitsBinders`,
+  which `Reached` asks of a rewriting), so every binder occurs in its body as it did
+  (`binders_rewrites`), for every carrier.
 * No piece makes up a universal.
 -/
 
@@ -265,20 +265,19 @@ theorem binders_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (fun hcf h => (bindersOccur_subst hcf).trans h)
     (fun hψ h => instantiateE_bindersOccur hψ h) ht
 
-/-- **Both rewrites keep the invariant, with the shape tests**: a rewriting of a context that passes
-them, over a structural carrier, rewrites a pattern into one with the same metavariables, or none
-of the context's patterns. -/
-theorem binders_rewrites (registry : GRuleRegistry Sig)
-    (hT : registry.theory.constructorStructural = true) :
+/-- **Both rewrites keep the invariant**, for every carrier: a rewriting of a pattern that fails
+the shape tests changes no formula of a context that passes them (`replaceFormula_of_passes`),
+and one of a pattern that passes them mentions each variable a formula of the context binds in its
+source exactly where in its target (`NormalizeFits.metas_agree`), so each binder occurs in its body
+as it did (`sim_replaceFormula_of`). -/
+theorem binders_rewrites (registry : GRuleRegistry Sig) :
     (bindersInv (Sig := Sig)).RewritesWhere registry (shapeInv ShapeTest.scope) :=
   LocalInv.ofFormulas_rewritesWhere registry (fun hcf h => (bindersOccur_subst hcf).trans h)
-    fun {_ p q φ} hf hsh hφ h => by
-      cases hp' : p.passes ShapeTest.scope
-      · rw [replaceFormula_of_passes hp' φ (hsh _ hφ)]
+    fun {_ p _ φ} hf hI hφ h => by
+      cases hp : p.passes ShapeTest.scope
+      · rw [replaceFormula_of_passes hp φ (hI _ hφ)]
         exact h
-      · have hp := GTermPattern.constructorOnly_of_scope hp'
-        have hq := GTermPattern.constructorOnly_of_scope (Reduction.normalize_scope hf.2.2 hp')
-        rw [← (sim_replaceFormula (metas_iff_of_openEq hT hp hq hf.2.1) [] [] φ).bindersOccur_eq]
+      · rw [← (sim_replaceFormula_of [] [] φ (hf.metas_agree hp hφ)).bindersOccur_eq]
         exact h
 
 end Tamalean.Core.Refutation.Search

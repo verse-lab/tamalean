@@ -22,9 +22,9 @@ at the node's slot.
   that logs a `KU` logging nothing else (`GRuleRegistry.attackerActionsAloneB`); the construction
   adds no step of its own that logs anything else (`SolvedBuilt.node_of_logged`).
 * **The step of a class with a node** is the step of every node of the class
-  (`SolvedLaid.stepOfNode`), whose actions the leaf observes at the node's slot as actions that
-  every solution of its equations makes one with them (`ActionsUnified`), the construction's
-  valuation among them (`SolvedLaid.observed_of_node`).
+  (`SolvedLaid.stepOfNode`), whose actions the leaf observes at the node's slot as actions to
+  which every solution of its equations modulo the theory gives their normal forms
+  (`ActionsUnified`), the construction's valuation among them (`SolvedLaid.observed_of_node`).
 -/
 
 public section
@@ -170,10 +170,11 @@ theorem SolvedBuilt.node_of_logged (h : SolvedBuilt registry X cert)
 
 /-- **An action the step at a node's time point logs is observed at the node's slot**, under the
 construction's valuation: the step is the node's (`SolvedLaid.stepOfNode`), its action the node's
-action under the valuation (`node_action`), which the leaf observes at the node's slot as one
-that every solution of the equations makes one with it (`ActionsUnified`), the valuation among
-them (`SolvedPre.unifies`). -/
-theorem SolvedLaid.observed_of_node (h : SolvedLaid registry X cert) (hau : ActionsUnified X)
+action under the valuation (`node_action`), which the leaf observes at the node's slot as one to
+which every solution of the equations modulo the theory gives its normal form
+(`ActionsUnified`), the valuation among them (`SolvedPre.unifies`). -/
+theorem SolvedLaid.observed_of_node (h : SolvedLaid registry X cert)
+    (hau : ActionsUnified registry.theory X)
     {s : TimeMetaId} {n : Checker.Node Sig} (hn : Constraint.node s n ∈ X)
     {l : List (GAction Sig)}
     (hl : (labelsD registry (laidTrace registry X cert))[(laidRealization registry X cert).iv s]? =
@@ -190,8 +191,7 @@ theorem SolvedLaid.observed_of_node (h : SolvedLaid registry X cert) (hau : Acti
   obtain ⟨C, hC, hAC⟩ := hau s n hn _ (List.mem_map.mpr ⟨B, hB, rfl⟩)
   refine ⟨C, hC, ?_⟩
   rw [← hnode]
-  unfold GActionPattern.evalT
-  rw [hAC _ h.unifies]
+  exact (hAC _ h.unifies).symm
 
 /-- **The leaf observes the action of each action guard at a slot of the guard's time point**
 (`GuardsObservedAt`), at values of the binders at which the guards hold on the trace read off a
@@ -199,7 +199,8 @@ solved leaf, the guards being no `KU` and no `Fresh`: the step at the guard's ti
 action, so it is the step of a node (`SolvedBuilt.node_of_logged`), whose actions the leaf
 observes at its slot (`SolvedLaid.observed_of_node`).  The slot of a binder is the slot of a node
 at its time point, one for each binder: every node there has the step there. -/
-theorem SolvedBuilt.guardsObservedAt (h : SolvedBuilt registry X cert) (hau : ActionsUnified X)
+theorem SolvedBuilt.guardsObservedAt (h : SolvedBuilt registry X cert)
+    (hau : ActionsUnified registry.theory X)
     (halone : registry.attackerActionsAloneB = true) {g : Guarded Sig}
     (hgd : ∀ p ∈ g.guards, (∀ t, p.1 ≠ .KU t) ∧ ∀ t, p.1 ≠ .Fresh t)
     (hgs : ∀ p ∈ g.guards, p.2 ∈ g.is) {v : TermMetaId → Sig.GTerm} {w : TimeMetaId → Nat}

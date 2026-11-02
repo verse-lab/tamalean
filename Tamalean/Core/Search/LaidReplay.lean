@@ -609,7 +609,7 @@ theorem SolvedLaid.lt_of_ltIdx (h : SolvedLaid registry X cert) {i j : TimeMetaI
   omega
 
 /-- **An edge of a laid leaf goes forward on the trace**: the leaf's expansion orders its slots. -/
-theorem SolvedLaid.edge_lt (h : SolvedLaid registry X cert) (hu : EdgesUnified X)
+theorem SolvedLaid.edge_lt (h : SolvedLaid registry X cert) (hu : EdgesUnified registry.theory X)
     {s t : TimeMetaId} {k l : Nat} (he : Constraint.edge s k t l ∈ X) :
     (laidRealization registry X cert).iv s < (laidRealization registry X cert).iv t := by
   obtain ⟨n, -, -, -, hn, -⟩ := hu s k t l he
@@ -621,7 +621,8 @@ theorem SolvedLaid.edge_lt (h : SolvedLaid registry X cert) (hu : EdgesUnified X
 
 /-- **An edge of a laid leaf supplies its premise on the trace**: the premise at its target's time
 point is the conclusion at its source's (`SolvedLaid.edge_facts`). -/
-theorem SolvedLaid.edge_conclusion (h : SolvedLaid registry X cert) (hu : EdgesUnified X)
+theorem SolvedLaid.edge_conclusion (h : SolvedLaid registry X cert)
+    (hu : EdgesUnified registry.theory X)
     {s t : TimeMetaId} {k l : Nat} (he : Constraint.edge s k t l ∈ X) {f : GFact Sig}
     (hf : (traceOfD registry (laidTrace registry X cert)).premise?
       ((laidRealization registry X cert).iv t) l = some f) :
@@ -651,7 +652,8 @@ theorem SolvedLaid.edge_conclusion (h : SolvedLaid registry X cert) (hu : EdgesU
   · cases hfacts
 
 /-- **The entries of the leaf's edges name earlier conclusions of the premises they enter.** -/
-theorem SolvedLaid.laidEdges_supply (h : SolvedLaid registry X cert) (hu : EdgesUnified X)
+theorem SolvedLaid.laidEdges_supply (h : SolvedLaid registry X cert)
+    (hu : EdgesUnified registry.theory X)
     {j l : Nat} {f : GFact Sig} {e : (Nat × Nat) × (Nat × Nat)}
     (hf : (traceOfD registry (laidTrace registry X cert)).premise? j l = some f)
     (he : (laidEdges registry X cert).find? (·.1 == (j, l)) = some e) :
@@ -764,13 +766,12 @@ variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
 /-- **The construction's valuation solves the leaf's equations**, at a leaf that passes the
 condition on equations (`unifies_resolve`). -/
 theorem SolvedPre.unifies (h : SolvedPre registry X cert) :
-    Unifies (valuation registry X) X := by
+    Unifies registry.theory (valuation registry X) X := by
   have hv : valuation registry X = fun m =>
       ((leafView registry X cert).res (.metaVar m)).eval (openNames registry X) :=
     funext fun m => eval_valuation_leaf registry X (.metaVar m)
   rw [hv]
-  exact unifies_resolve (cert := cert.withNodes X) h.facts h.shape h.noEquationFailure
-    (openNames registry X)
+  exact unifies_resolve (cert := cert.withNodes X) h.noEquationFailure (openNames registry X)
 
 /-- **The premise of the trace at a node's slot** is the node's premise under the construction's
 valuation (`SolvedLaid.stepOfNode`). -/
@@ -790,7 +791,7 @@ the node (`KUPremisesLogged`, a field of the invariant), at a slot whose step co
 registry whose rules that log a `KU` conclude it (`SolvedLaid.ku_concluded`); the leaf's
 equations, which the construction's valuation solves, make the logging the premise's `KU`. -/
 theorem SolvedLaid.kuPremise_supplied (h : SolvedLaid registry X cert)
-    (hku : KUPremisesLogged X) (hkc : registry.kuConcluded)
+    (hku : KUPremisesLogged registry.theory X) (hkc : registry.kuConcluded)
     {s₀ : TimeMetaId} {m : Checker.Node Sig} (hn : Constraint.node s₀ m ∈ X) {l : Nat}
     {t : Sig.GTermPattern} (hl : m.premise? l = some (.KU t)) :
     ∃ i k, i < (laidRealization registry X cert).iv s₀ ∧
@@ -803,9 +804,13 @@ theorem SolvedLaid.kuPremise_supplied (h : SolvedLaid registry X cert)
       obtain ⟨k, hk⟩ := h.ku_concluded hkc hB
       refine ⟨_, k, h.lt_of_ltIdx (ho.mem_expand hn), ?_⟩
       rw [hk]
-      simp only [GActionPattern.eval, GAction.KU.injEq] at hev
-      simp only [GFactPattern.evalT, GFactPattern.eval, hev]
-  | _ => simp [GActionPattern.eval] at hev
+      simp only [GActionPattern.evalT, registry.theory.normAction_eq, GActionPattern.eval,
+        GAction.mapTerms, GAction.KU.injEq] at hev
+      simp only [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+        GFact.mapTerms, hev]
+  | _ =>
+      simp [GActionPattern.evalT, registry.theory.normAction_eq, GActionPattern.eval,
+        GAction.mapTerms] at hev
 
 /-- **A premise of a node that the check reads by its edge has an entry among the leaf's
 edges**, where no premise position of a node is without an edge (`unsuppliedOccurrences`, the
@@ -948,7 +953,7 @@ fact**: at a class with a node, a premise the check reads by its edge has one
 (`SolvedLaid.kuPremise_supplied`), and a `KD` premise is supplied (`KDSupplied`); at a class
 without one, as `SteplessSupplied` says. -/
 theorem SolvedLaid.fallback (h : SolvedLaid registry X cert)
-    (hsup : unsuppliedOccurrences X = []) (hku : KUPremisesLogged X)
+    (hsup : unsuppliedOccurrences X = []) (hku : KUPremisesLogged registry.theory X)
     (hkc : registry.kuConcluded) (hKD : KDSupplied registry X cert)
     (hSL : SteplessSupplied registry X cert) {j l : Nat} {f : GFact Sig}
     (hf : (traceOfD registry (laidTrace registry X cert)).premise? j l = some f)
@@ -978,8 +983,8 @@ theorem SolvedLaid.fallback (h : SolvedLaid registry X cert)
   · exact hSL.supplied r hr hnone l f hf
 
 /-- **The providers read off the leaf supply every premise of the trace** (`Providers.supplies`). -/
-theorem SolvedLaid.supplies (h : SolvedLaid registry X cert) (hu : EdgesUnified X)
-    (hsup : unsuppliedOccurrences X = []) (hku : KUPremisesLogged X)
+theorem SolvedLaid.supplies (h : SolvedLaid registry X cert) (hu : EdgesUnified registry.theory X)
+    (hsup : unsuppliedOccurrences X = []) (hku : KUPremisesLogged registry.theory X)
     (hkc : registry.kuConcluded) (hKD : KDSupplied registry X cert)
     (hSL : SteplessSupplied registry X cert) {j l : Nat} {f : GFact Sig}
     (hf : (traceOfD registry (laidTrace registry X cert)).premise? j l = some f) :
@@ -1109,9 +1114,10 @@ premise of a class without a node is a premise at no other position (`SteplessSu
 two linear premises of nodes' steps take their edges' sources, which edge uniqueness makes two
 where the two premises are two: the leaf has no two edges out of one linear conclusion into
 two premises (`edgeUniqueMoves`, the check's condition on supplies). -/
-theorem SolvedLaid.injective (h : SolvedLaid registry X cert) (hu : EdgesUnified X)
+theorem SolvedLaid.injective (h : SolvedLaid registry X cert) (hu : EdgesUnified registry.theory X)
     (hsup : unsuppliedOccurrences X = []) (hshared : edgeUniqueMoves X = [])
-    (hku : KUPremisesLogged X) (hkc : registry.kuConcluded) (hKD : KDSupplied registry X cert)
+    (hku : KUPremisesLogged registry.theory X) (hkc : registry.kuConcluded)
+    (hKD : KDSupplied registry X cert)
     (hSL : SteplessSupplied registry X cert) {j l j' l' : Nat} {f f' : GFact Sig}
     (hf : (traceOfD registry (laidTrace registry X cert)).premise? j l = some f)
     (hlin : f.isPersistent = false)
@@ -1191,9 +1197,10 @@ theorem SolvedLaid.injective (h : SolvedLaid registry X cert) (hu : EdgesUnified
     exact ⟨rfl, rfl⟩
 
 /-- **The providers read off the leaf are a provider assignment of the trace** (`Providers`). -/
-theorem SolvedLaid.providers (h : SolvedLaid registry X cert) (hu : EdgesUnified X)
+theorem SolvedLaid.providers (h : SolvedLaid registry X cert) (hu : EdgesUnified registry.theory X)
     (hsup : unsuppliedOccurrences X = []) (hshared : edgeUniqueMoves X = [])
-    (hku : KUPremisesLogged X) (hkc : registry.kuConcluded) (hKD : KDSupplied registry X cert)
+    (hku : KUPremisesLogged registry.theory X) (hkc : registry.kuConcluded)
+    (hKD : KDSupplied registry X cert)
     (hSL : SteplessSupplied registry X cert) :
     Providers (traceOfD registry (laidTrace registry X cert))
       (laidRealization registry X cert).π :=
@@ -1204,9 +1211,11 @@ theorem SolvedLaid.providers (h : SolvedLaid registry X cert) (hu : EdgesUnified
 check's condition on the steps' instances) and the providers read off the leaf are a provider
 assignment (`SolvedLaid.providers`): `replayD_isSome_of_providers`. -/
 theorem SolvedLaid.replays_of (h : SolvedLaid registry X cert)
-    (hinst : instanceFailure (leafView registry X cert) = none) (hu : EdgesUnified X)
+    (hinst : instanceFailure (leafView registry X cert) = none)
+    (hu : EdgesUnified registry.theory X)
     (hsup : unsuppliedOccurrences X = []) (hshared : edgeUniqueMoves X = [])
-    (hku : KUPremisesLogged X) (hkc : registry.kuConcluded) (hKD : KDSupplied registry X cert)
+    (hku : KUPremisesLogged registry.theory X) (hkc : registry.kuConcluded)
+    (hKD : KDSupplied registry X cert)
     (hSL : SteplessSupplied registry X cert) :
     (replayD registry (laidTrace registry X cert)).isSome = true :=
   replayD_isSome_of_providers h.rules (h.sides hinst)
@@ -1276,7 +1285,8 @@ theorem edges_into_of_edgeUniqueMoves_nil {ctx : Ctx Sig} (h : edgeUniqueMoves c
 /-- **The providers read off the leaf name its edges' sources** for the premises its edges
 enter: two edges into one premise come out of one conclusion, of slots of one class, where edge
 uniqueness has nothing left to say (`edgeUniqueMoves`). -/
-theorem SolvedLaid.edgesProvided (h : SolvedLaid registry X cert) (hu : EdgesUnified X)
+theorem SolvedLaid.edgesProvided (h : SolvedLaid registry X cert)
+    (hu : EdgesUnified registry.theory X)
     (hshared : edgeUniqueMoves X = []) {s t : TimeMetaId} {k l : Nat}
     (he : Constraint.edge s k t l ∈ X) :
     (laidRealization registry X cert).π ((laidRealization registry X cert).iv t) l =

@@ -753,12 +753,44 @@ def SubstituteFits (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (x : TermMetaI
         (t, .metaVar x) ∈ ctxEqPairs registry.theory ctx) ∧
         X = [Constraint.eqTerm (.metaVar x) t])
 
-/-- **A rewriting the checker accepts**: every metavariable of `q` is one of `p`, and the two are
-equal modulo the theory (`openEq`); and `q` passes the tests of the scope where `p` does, as
-`Reached` asks of a rewriting's data. -/
-def NormalizeFits (registry : GRuleRegistry Sig) (p q : Sig.GTermPattern) : Prop :=
+/-- **A rewriting the checker accepts at the context `ctx`**: every metavariable of `q` is one of
+`p`, and the two are equal modulo the theory (`openEq`); `q` passes the tests of the scope where
+`p` does, as `Reached` asks of a rewriting's data; and `p` is `q`, or fails the tests, or mentions
+no variable a formula of `ctx` binds (`ctxBinders`), as `Reached` asks too
+(`Reduction.fitsBinders`). -/
+def NormalizeFits (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (p q : Sig.GTermPattern) : Prop :=
   (∀ m ∈ q.metas, m ∈ p.metas) ∧ openEq registry.theory p q = true ∧
-    (Reduction.normalize p q).dataPasses ShapeTest.scope = true
+    (Reduction.normalize p q).dataPasses ShapeTest.scope = true ∧
+    (p = q ∨ p.passes ShapeTest.scope = false ∨ ∀ m ∈ p.metas, m ∉ ctxBinders ctx)
+
+/-- **A rewriting the checker accepts leaves the variables a formula of the context binds
+alone**: it rewrites nothing, or rewrites a pattern that fails the shape tests, or its source and
+its target mention none of them. -/
+theorem NormalizeFits.bound {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {p q : Sig.GTermPattern}
+    (hf : NormalizeFits registry ctx p q) {φ : NNFFormula Sig} (hφ : Constraint.formula φ ∈ ctx) :
+    p = q ∨ p.passes ShapeTest.scope = false ∨
+      ∀ x ∈ formulaBinders φ, x ∉ p.metas ∧ x ∉ q.metas := by
+  rcases hf.2.2.2 with h | h | h
+  · exact .inl h
+  · exact .inr (.inl h)
+  · refine .inr (.inr fun x hx => ?_)
+    have hxc : x ∈ ctxBinders ctx := List.mem_flatMap.mpr ⟨_, hφ, hx⟩
+    exact ⟨fun hp => h x hp hxc, fun hq => h x (hf.1 x hq) hxc⟩
+
+/-- **A rewriting the checker accepts of a pattern that passes the shape tests mentions each
+variable a formula of the context binds in its source exactly where in its target.** -/
+theorem NormalizeFits.metas_agree {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {p q : Sig.GTermPattern} (hf : NormalizeFits registry ctx p q)
+    (hp : p.passes ShapeTest.scope = true) {φ : NNFFormula Sig}
+    (hφ : Constraint.formula φ ∈ ctx) :
+    ∀ x, x ∈ ([] : List TermMetaId) ∨ x ∈ formulaBinders φ → (x ∈ p.metas ↔ x ∈ q.metas) := by
+  intro x hx
+  rcases hf.bound hφ with rfl | hp' | hb
+  · exact Iff.rfl
+  · rw [hp] at hp'
+    cases hp'
+  · have := hb x (by simpa using hx)
+    exact iff_of_false this.1 this.2
 
 /-- **A case that rewrites the whole context `ctx`**: a definition of the context substituted
 into every constraint (`Constraint.substitute`), with the definition in front where the context
@@ -768,7 +800,8 @@ inductive Rewritten (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Ctx Sig →
       SubstituteFits registry ctx x t X →
       Rewritten registry ctx (X ++ ctx.map (Constraint.substitute registry.theory x t))
   | normalize {p q : Sig.GTermPattern} :
-      NormalizeFits registry p q → Rewritten registry ctx (ctx.map (Constraint.replaceP p q))
+      NormalizeFits registry ctx p q →
+        Rewritten registry ctx (ctx.map (Constraint.replaceP p q))
 
 /-- **The obligations of an invariant for the two rewrites of the whole context.** -/
 structure LocalInv.Rewrites (registry : GRuleRegistry Sig) (I : LocalInv Sig) : Prop where
@@ -777,7 +810,7 @@ structure LocalInv.Rewrites (registry : GRuleRegistry Sig) (I : LocalInv Sig) : 
     SubstituteFits registry ctx x t X → I.Holds ctx →
       I.Holds (X ++ ctx.map (Constraint.substitute registry.theory x t))
   /-- A term rewritten. -/
-  normalize : ∀ {ctx : Ctx Sig} {p q : Sig.GTermPattern}, NormalizeFits registry p q →
+  normalize : ∀ {ctx : Ctx Sig} {p q : Sig.GTermPattern}, NormalizeFits registry ctx p q →
     I.Holds ctx → I.Holds (ctx.map (Constraint.replaceP p q))
 
 theorem Rewritten.holds {registry : GRuleRegistry Sig} {I : LocalInv Sig}
@@ -797,7 +830,7 @@ structure LocalInv.RewritesWhere (registry : GRuleRegistry Sig) (J I : LocalInv 
     SubstituteFits registry ctx x t X → I.Holds ctx → J.Holds ctx →
       J.Holds (X ++ ctx.map (Constraint.substitute registry.theory x t))
   /-- A term rewritten. -/
-  normalize : ∀ {ctx : Ctx Sig} {p q : Sig.GTermPattern}, NormalizeFits registry p q →
+  normalize : ∀ {ctx : Ctx Sig} {p q : Sig.GTermPattern}, NormalizeFits registry ctx p q →
     I.Holds ctx → J.Holds ctx → J.Holds (ctx.map (Constraint.replaceP p q))
 
 theorem LocalInv.Rewrites.rewritesWhere {registry : GRuleRegistry Sig} {I J : LocalInv Sig}
@@ -1007,7 +1040,7 @@ theorem LocalInv.ofFormulas_rewritesWhere (registry : GRuleRegistry Sig) {I : Lo
       {ρ : TimeMetaId → TimeMetaId}, φ.captureFree σ ρ = true → ok φ = true →
         ok (φ.subst σ ρ) = true)
     (hreplace : ∀ {ctx : Ctx Sig} {p q : Sig.GTermPattern} {φ : NNFFormula Sig},
-      NormalizeFits registry p q → I.Holds ctx → Constraint.formula φ ∈ ctx → ok φ = true →
+      NormalizeFits registry ctx p q → I.Holds ctx → Constraint.formula φ ∈ ctx → ok φ = true →
         ok (replaceFormula p q φ) = true) :
     (LocalInv.ofFormulas ok hatom).RewritesWhere registry I where
   substitute {ctx x t X} hf _ h := by

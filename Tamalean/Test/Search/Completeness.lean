@@ -790,17 +790,13 @@ info: 'Tamalean.Core.Refutation.Search.eval_resolveN_of_unifies' depends on axio
 #print axioms eval_resolveN_of_unifies
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.edgesJoin_of_edgesUnified' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.edgesJoin_of_edgesUnified' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.edgesJoin_of_edgesUnified
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.actionsObserved_of_actionsUnified' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.actionsObserved_of_actionsUnified' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.actionsObserved_of_actionsUnified
@@ -946,9 +942,7 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_sharedEdge' depen
 #print axioms acceptedMoves_ne_nil_of_sharedEdge
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.openContra_of_negatedLogged' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.openContra_of_negatedLogged' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.openContra_of_negatedLogged
@@ -2147,7 +2141,7 @@ meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval documentedFields ``CarrierFacts
 
-/-- info: (2, 2) -/
+/-- info: (1, 1) -/
 #guard_msgs in
 #eval documentedFields ``InvariantFacts
 

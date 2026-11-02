@@ -10,11 +10,12 @@ import Tamalean.Core.Proof.Checker.KdChainsSound
 
 A field of the invariant of reached contexts (`Invariant.kuPremisesLogged`): for every `KU`
 premise of a node, the context observes an action at a slot ordered before the node's
-(`OrderedIn`) that every solution of the context's equations makes one with the premise's `KU`
-(`KUPremisesLogged`).  It is stated over every solution of the equations for the reasons the
-actions observed are (`Invariant/Unified.lean`): a rewriting changes the patterns and keeps their
-values.  The trace read off a solved leaf supplies a node's `KU` premise from the step at the slot
-of that logging, so the replay of the trace reads it.
+(`OrderedIn`) that every solution of the context's equations, modulo the carrier's theory, gives
+the normal form of the premise's `KU` (`KUPremisesLogged`).  It is stated over every solution of
+the equations for the reasons the actions observed are (`Invariant/Unified.lean`): a rewriting
+changes the patterns and keeps their normal forms.  The trace read off a solved leaf supplies a
+node's `KU` premise from the step at the slot of that logging, so the replay of the trace reads
+it.
 
 It holds where the registry's evidence says that every rule concluding `KU p` logs `KU p`
 (`RegistryEvidence.kuLogged`, which the search's evidence decides by `kuLoggedB`): a step's `KU`
@@ -30,9 +31,7 @@ The invariant is one of the framework's (`kuLoggedInv`, in the category of nodes
 * a `coerce` has a `KD` premise only;
 * a substitution keeps the defining equation, so a solution of the case does not see it, and it
   keeps every ordering, edge and chain;
-* a rewriting, in a context that passes the shape tests of the scope over a structural carrier,
-  keeps every value, so it is kept where the shape tests hold (`LocalInv.RewritesWhere`), and
-  every ordering, edge and chain;
+* a rewriting keeps every normal form, for every carrier, and every ordering, edge and chain;
 * a case of a graph source renames a leaf that keeps it with its goal behind it: an ordering of
   the leaf or of the goal that the case leaves out as the goal's, the using context has in its
   expansion (`GraphSource.goalAt`).
@@ -44,7 +43,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} {T : GTheory Sig}
 
 /-! ## Orderings -/
 
@@ -97,45 +96,48 @@ theorem OrderedIn.mem_expand {C : Ctx Sig} {j s u : TimeMetaId} {n : Node Sig}
 /-! ## The invariant -/
 
 /-- **The `KU` premises of the node `n` at `#s` are logged before it in `C`**: for each, `C`
-observes an action at a slot ordered before `#s` (`OrderedIn`) that every solution of `C`'s
-equations makes one with the premise's `KU` (`ActsUnified`). -/
-@[expose] def KULoggedBefore (C : Ctx Sig) (s : TimeMetaId) (n : Node Sig) : Prop :=
+observes an action at a slot ordered before `#s` (`OrderedIn`) to which every solution of `C`'s
+equations gives the normal form of the premise's `KU` (`ActsUnified`). -/
+@[expose] def KULoggedBefore (T : GTheory Sig) (C : Ctx Sig) (s : TimeMetaId)
+    (n : Node Sig) : Prop :=
   ∀ l t, n.premise? l = some (.KU t) →
-    ∃ B j, Constraint.observed B j ∈ C ∧ ActsUnified C (.KU t) B ∧ OrderedIn C j s
+    ∃ B j, Constraint.observed B j ∈ C ∧ ActsUnified T C (.KU t) B ∧ OrderedIn C j s
 
 /-- **Every `KU` premise of a node has a `KU` logging ordered before the node**, under every
 solution of the equations (`KULoggedBefore`).  A field of the invariant of reached contexts
 (`Invariant.kuPremisesLogged`). -/
-@[expose] def KUPremisesLogged (ctx : Ctx Sig) : Prop :=
-  ∀ s n, Constraint.node s n ∈ ctx → KULoggedBefore ctx s n
+@[expose] def KUPremisesLogged (T : GTheory Sig) (ctx : Ctx Sig) : Prop :=
+  ∀ s n, Constraint.node s n ∈ ctx → KULoggedBefore T ctx s n
 
 theorem KULoggedBefore.mono {C D : Ctx Sig} {s : TimeMetaId} {n : Node Sig}
-    (h : KULoggedBefore C s n) (hCD : ∀ c ∈ C, c ∈ D) : KULoggedBefore D s n := fun l t hl => by
+    (h : KULoggedBefore T C s n) (hCD : ∀ c ∈ C, c ∈ D) : KULoggedBefore T D s n := fun l t hl => by
   obtain ⟨B, j, hB, hu, ho⟩ := h l t hl
   exact ⟨B, j, hCD _ hB, hu.mono hCD, ho.mono hCD⟩
 
 /-- **The invariant**: a node is good where its `KU` premises are logged before it.  It constrains
 nodes. -/
-@[expose] def kuLoggedInv : LocalInv Sig := .ofNodes KULoggedBefore fun h hC => h.mono hC
+@[expose] def kuLoggedInv (T : GTheory Sig) : LocalInv Sig :=
+  .ofNodes (KULoggedBefore T) fun h hC => h.mono hC
 
 theorem holds_kuLoggedInv {ctx : Ctx Sig} :
-    (kuLoggedInv (Sig := Sig)).Holds ctx ↔ KUPremisesLogged ctx :=
+    (kuLoggedInv T).Holds ctx ↔ KUPremisesLogged T ctx :=
   ⟨fun h s n hn => h _ hn s n rfl, fun h _ hc s n he => h s n (he ▸ hc)⟩
 
 /-- A context without constraints but formulas and sort conditions has no node. -/
 theorem kuPremisesLogged_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
-    KUPremisesLogged ctx := fun _ _ hn => by
+    KUPremisesLogged T ctx := fun _ _ hn => by
   simpa [Constraint.isFormulaOrSort] using List.all_eq_true.mp h _ hn
 
 /-- **The nodes of the part `X` of `C` have their `KU` premises logged before them in `C`.** -/
-def KULoggedIn (C X : Ctx Sig) : Prop :=
-  ∀ s n, Constraint.node s n ∈ X → KULoggedBefore C s n
+def KULoggedIn (T : GTheory Sig) (C X : Ctx Sig) : Prop :=
+  ∀ s n, Constraint.node s n ∈ X → KULoggedBefore T C s n
 
-theorem KULoggedIn.mono {C D X : Ctx Sig} (h : KULoggedIn C X) (hCD : ∀ c ∈ C, c ∈ D) :
-    KULoggedIn D X := fun s n hn => (h s n hn).mono hCD
+theorem KULoggedIn.mono {C D X : Ctx Sig} (h : KULoggedIn T C X) (hCD : ∀ c ∈ C, c ∈ D) :
+    KULoggedIn T D X := fun s n hn => (h s n hn).mono hCD
 
 /-- What a part of `C` whose nodes have their `KU` premises logged in `C` has is good in `C`. -/
-theorem KULoggedIn.good {C X : Ctx Sig} (h : KULoggedIn C X) : ∀ d ∈ X, kuLoggedInv.Good C d :=
+theorem KULoggedIn.good {C X : Ctx Sig} (h : KULoggedIn T C X) :
+    ∀ d ∈ X, (kuLoggedInv T).Good C d :=
   fun _ hd s n hn => h s n (hn ▸ hd)
 
 /-! ## The nodes the pieces add -/
@@ -172,7 +174,7 @@ variable (registry : GRuleRegistry Sig) [E : RegistryEvidence registry] {C : Ctx
 evidence says that every rule concluding a `KU` logs it. -/
 theorem logged_exploitAt (hku : E.kuLogged = true) {s : TimeMetaId} {base : Nat}
     {t : Sig.GTermPattern} {l : Nat} (hsub : ∀ c ∈ exploitAt registry s base (.KU t) l, c ∈ C) :
-    ∃ B j, Constraint.observed B j ∈ C ∧ ActsUnified C (.KU t) B ∧ OrderedIn C j s := by
+    ∃ B j, Constraint.observed B j ∈ C ∧ ActsUnified T C (.KU t) B ∧ OrderedIn C j s := by
   simp only [exploitAt, hku, ↓reduceIte] at hsub
   exact ⟨.KU t, _, hsub _ List.mem_cons_self, fun _ _ => rfl,
     .inl (hsub _ (List.mem_cons_of_mem _ List.mem_cons_self))⟩
@@ -182,7 +184,7 @@ step of `isend` for an `In` premise logs its `KU` premise before it, and the ste
 `Fr` premise has none. -/
 theorem kuLoggedIn_exploitAt {s : TimeMetaId} {base : Nat} {P : GFactPattern Sig} {l : Nat}
     (hsub : ∀ c ∈ exploitAt registry s base P l, c ∈ C) :
-    KULoggedIn C (exploitAt registry s base P l) := by
+    KULoggedIn T C (exploitAt registry s base P l) := by
   intro s' n hn
   cases P with
   | KU t =>
@@ -221,7 +223,7 @@ theorem kuLoggedIn_exploitAt {s : TimeMetaId} {base : Nat} {P : GFactPattern Sig
 says that every rule concluding a `KU` logs it. -/
 theorem kuLoggedBefore_exploitPremises (hku : E.kuLogged = true) {n : Node Sig}
     {s : TimeMetaId} {base : Nat} (hsub : ∀ c ∈ exploitPremises registry n s base, c ∈ C) :
-    KULoggedBefore C s n := by
+    KULoggedBefore T C s n := by
   intro l t hl
   have hmem : (GFactPattern.KU t, l) ∈ n.premises.zipIdx :=
     List.mem_zipIdx_iff_getElem?.mpr
@@ -232,7 +234,7 @@ theorem kuLoggedBefore_exploitPremises (hku : E.kuLogged = true) {n : Node Sig}
 them.** -/
 theorem kuLoggedIn_exploitPremises {n : Node Sig} {s : TimeMetaId} {base : Nat}
     (hsub : ∀ c ∈ exploitPremises registry n s base, c ∈ C) :
-    KULoggedIn C (exploitPremises registry n s base) := fun s' n' hn' => by
+    KULoggedIn T C (exploitPremises registry n s base) := fun s' n' hn' => by
   obtain ⟨⟨P, l⟩, hPl, hn'⟩ := List.mem_flatMap.mp hn'
   exact kuLoggedIn_exploitAt registry (fun c hc => hsub c (List.mem_flatMap.mpr ⟨_, hPl, hc⟩))
     s' n' hn'
@@ -243,7 +245,7 @@ logs it. -/
 theorem kuLoggedIn_withExploit (hku : E.kuLogged = true) {body : Ctx Sig} {base : Nat}
     (hhead : ∀ s n, Constraint.node s n ∈ body → body.head? = some (.node s n))
     (hsub : ∀ c ∈ withExploit registry body base, c ∈ C) :
-    KULoggedIn C (withExploit registry body base) := by
+    KULoggedIn T C (withExploit registry body base) := by
   unfold withExploit at hsub ⊢
   split
   · rename_i s₀ n₀ rest
@@ -286,12 +288,13 @@ theorem head_stepRecord {lr : GLawfulProtocolRule Sig} {σ : TermMetaId → Sig.
   rw [h]
   rfl
 
-/-- The action `KU` of a pattern and of another have one value where the facts `KU` do. -/
-theorem actKU_eval_eq {t w : Sig.GTermPattern} {θ θ' : Sig.TermValuation}
-    (h : (GFactPattern.KU t).eval θ = (GFactPattern.KU w).eval θ') :
-    (GActionPattern.KU t).eval θ = (GActionPattern.KU w).eval θ' := by
-  simp only [GFactPattern.eval, GFact.KU.injEq] at h
-  simp [GActionPattern.eval, h]
+/-- The action `KU` of a pattern and of another have one normal form where the facts `KU` do. -/
+theorem actKU_evalT_eq {t w : Sig.GTermPattern} {θ θ' : Sig.TermValuation}
+    (h : (GFactPattern.KU t).evalT T θ = (GFactPattern.KU w).evalT T θ') :
+    (GActionPattern.KU t).evalT T θ = (GActionPattern.KU w).evalT T θ' := by
+  simp only [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms,
+    GFact.KU.injEq] at h
+  simp [GActionPattern.evalT, T.normAction_eq, GActionPattern.eval, GAction.mapTerms, h]
 
 /-- **A case of a graph source logs the `KU` premises of its nodes before them**, where its leaf
 does with the goal behind it and the goal has no constraint but formulas and sort conditions: the
@@ -301,8 +304,8 @@ only constraints of the goal, renamed, which the using context has, an ordering 
 theorem kuLoggedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {g : GraphSource Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
     (hgoal : g.goal.formulasAndSortsB = true) (hgoalAt : g.goalAt registry ctx u = true)
-    (hleaf : KUPremisesLogged (leaf ++ g.goal)) :
-    KULoggedIn (((leaf.map (g.renameAt next u)).filter
+    (hleaf : KUPremisesLogged T (leaf ++ g.goal)) :
+    KULoggedIn T (((leaf.map (g.renameAt next u)).filter
         fun c => !(g.goal.map (g.renameAt next u)).contains c) ++ ctx)
       ((leaf.map (g.renameAt next u)).filter
         fun c => !(g.goal.map (g.renameAt next u)).contains c) := by
@@ -323,7 +326,7 @@ theorem kuLoggedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence regis
       refine ⟨B.subst σ, ρ j, caseAt_atom registry hgoalAt hB rfl fun _ _ => nofun,
         fun θ hθ => ?_, ?_⟩
       · have := hu _ (caseAt_unifies registry hgoalAt hθ)
-        rw [← GActionPattern.eval_subst, ← GActionPattern.eval_subst] at this
+        rw [← GActionPattern.evalT_subst, ← GActionPattern.evalT_subst] at this
         exact this
       · rcases ho with ho | ⟨k, l', ho | ho⟩
         · rcases caseAt_atom_expand registry hgoalAt ho rfl with h | h
@@ -340,8 +343,8 @@ graph source renames a leaf that keeps it with its goal behind it; every other p
 node. -/
 theorem kuLogged_keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (hku : E.kuLogged = true)
-    (ht : kuLoggedInv.OnSources sources) :
-    ∀ p : Piece Sig, p.Keeps registry sources kuLoggedInv := by
+    (ht : (kuLoggedInv T).OnSources sources) :
+    ∀ p : Piece Sig, p.Keeps registry sources (kuLoggedInv T) := by
   intro p
   cases p
   case step lr u off p base =>
@@ -400,8 +403,8 @@ context's equations; the observations are substituted with the nodes, and the or
 and chains are the context's. -/
 theorem kuPremisesLogged_substitute (registry : GRuleRegistry Sig) {ctx : Ctx Sig}
     {x : TermMetaId} {t : Sig.GTermPattern} {X : Ctx Sig}
-    (hf : SubstituteFits registry ctx x t X) (hk : KUPremisesLogged ctx) :
-    KUPremisesLogged (X ++ ctx.map (Constraint.substitute registry.theory x t)) := by
+    (hf : SubstituteFits registry ctx x t X) (hk : KUPremisesLogged T ctx) :
+    KUPremisesLogged T (X ++ ctx.map (Constraint.substitute registry.theory x t)) := by
   intro s n' hn'
   obtain ⟨d, hd, hde⟩ : ∃ d ∈ ctx, Constraint.substitute registry.theory x t d = .node s n' := by
     rcases List.mem_append.mp hn' with h | h
@@ -418,18 +421,16 @@ theorem kuPremisesLogged_substitute (registry : GRuleRegistry Sig) {ctx : Ctx Si
   · have := List.mem_append_right X
       (List.mem_map_of_mem (f := Constraint.substitute registry.theory x t) hB)
     rwa [substitute_observed] at this
-  · have hρ := eval_substAt (hf.solves θ hθ)
-    rw [GActionPattern.eval_subst_of hρ, ← hu θ (unifies_of_substitute _ hθ (hf.solves θ hθ))]
-    exact actKU_eval_eq (Node.eval_fact_subst hρ n (.KU t₀))
+  · have hρ := evalT_substAt (hf.solves θ hθ)
+    rw [GActionPattern.evalT_subst_of hρ, ← hu θ (unifies_of_substitute _ hθ (hf.solves θ hθ))]
+    exact actKU_evalT_eq (Node.evalT_fact_subst hρ n (.KU t₀))
 
-/-- **A rewriting of a context that passes the shape tests of the scope, over a structural
-carrier, keeps the invariant**: every pattern of the context keeps its value under every
-valuation (`GTermPattern.eval_replaceP_of_scope`), and the orderings, edges and chains are the
-context's. -/
-theorem kuPremisesLogged_replaceP {registry : GRuleRegistry Sig}
-    (hT : registry.theory.constructorStructural = true) {ctx : Ctx Sig} {p q : Sig.GTermPattern}
-    (hf : NormalizeFits registry p q) (hsh : Passes ShapeTest.scope ctx)
-    (hk : KUPremisesLogged ctx) : KUPremisesLogged (ctx.map (Constraint.replaceP p q)) := by
+/-- **A rewriting keeps the invariant**, for every carrier: every pattern of the context keeps its
+normal form under every valuation (`GTermPattern.evalT_replaceP`), and so do the facts a node's rule
+builds over its instance, and the orderings, edges and chains are the context's. -/
+theorem kuPremisesLogged_replaceP {ctx : Ctx Sig} {p q : Sig.GTermPattern}
+    (hpq : ∀ θ, p.evalT T θ = q.evalT T θ) (hk : KUPremisesLogged T ctx) :
+    KUPremisesLogged T (ctx.map (Constraint.replaceP p q)) := by
   intro s n' hn'
   obtain ⟨d, hd, hde⟩ := List.mem_map.mp hn'
   obtain ⟨n, rfl, rfl⟩ := Constraint.replaceP_eq_node hde
@@ -438,19 +439,18 @@ theorem kuPremisesLogged_replaceP {registry : GRuleRegistry Sig}
   obtain ⟨B, j, hB, hu, ho⟩ := hk s n hd l _ hP
   refine ⟨B.replaceP p q, j, List.mem_map_of_mem hB, fun θ hθ => ?_,
     ho.map rfl (fun _ _ => rfl) fun _ _ => rfl⟩
-  rw [GActionPattern.eval_replaceP_of_scope hT hf.2.2 hf.2.1 θ B (hsh.observed hB),
-    ← hu θ (unifies_of_replaceP hT hf hsh hθ)]
-  exact actKU_eval_eq (Node.eval_fact_replaceP n (inst_eval_replaceP hT hf hsh hd θ) (.KU t₀))
+  rw [GActionPattern.evalT_replaceP _ (hpq θ) B, ← hu θ (unifies_of_replaceP (hpq θ) hθ)]
+  exact actKU_evalT_eq (Node.evalT_fact_replaceP n
+    (fun P _ => GTermPattern.evalT_replaceP _ (hpq θ) P) (.KU t₀))
 
-/-- **Both rewrites keep the invariant, with the shape tests**: a substitution keeps the defining
-equation, which every solution of the case solves (`kuPremisesLogged_substitute`); a rewriting of
-a context that passes the shape tests keeps every value (`kuPremisesLogged_replaceP`). -/
-theorem kuLogged_rewrites (registry : GRuleRegistry Sig)
-    (hT : registry.theory.constructorStructural = true) :
-    (kuLoggedInv (Sig := Sig)).RewritesWhere registry (shapeInv ShapeTest.scope) where
-  substitute hf _ hk := holds_kuLoggedInv.mpr
+/-- **Both rewrites keep the invariant**, for every carrier: a substitution keeps the defining
+equation, which every solution of the case solves (`kuPremisesLogged_substitute`); a rewriting
+keeps every normal form (`kuPremisesLogged_replaceP`). -/
+theorem kuLogged_rewrites (registry : GRuleRegistry Sig) :
+    (kuLoggedInv registry.theory).Rewrites registry where
+  substitute hf hk := holds_kuLoggedInv.mpr
     (kuPremisesLogged_substitute registry hf (holds_kuLoggedInv.mp hk))
-  normalize hf hsh hk := holds_kuLoggedInv.mpr
-    (kuPremisesLogged_replaceP hT hf hsh (holds_kuLoggedInv.mp hk))
+  normalize hf hk := holds_kuLoggedInv.mpr
+    (kuPremisesLogged_replaceP hf.evalT (holds_kuLoggedInv.mp hk))
 
 end Tamalean.Core.Refutation.Search
