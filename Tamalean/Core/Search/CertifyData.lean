@@ -29,6 +29,12 @@ two loses nothing the search found:
   where the registry's tables have every symbol and those leaves name the registry's rules
   (`leafPlanData_ok_of_tables`), which `Completeness.lean` gets from the scope
   (`synthPlanE_leafPlanData`).
+* **The plan checker accepts the converted plan.**  `leafPlanOf` walks a plan as the checker
+  does, with the same reductions from the same supplies, so the checker accepts the plan it
+  converts, and the obligations it returns are the leaves the conversion hands to Lean's context,
+  in their order (`checkLeafPlan_leafPlanOf`): a leaf hinted to a reflected closer is one that
+  closer accepts (`leafHint_closer_check`).  The data `certify` gets encode that plan and those
+  leaves (`leafPlanData_accepted`).
 * **An attack the search reaches is reported.**  The open leaves are tried in an order that keeps
   every one (`mem_leavesByPriority`), a leaf's trace is taken exactly when the kernel's Boolean is
   true on it (`leafTrace_eq_ok`), and a trace always encodes (`encodeWitness_isSome`).  So where
@@ -37,9 +43,12 @@ two loses nothing the search found:
   asks `witnessData`, which answers `certifyData`'s answer or a trace on which that Boolean is
   true (`witnessData_cases`).
 
-Both are about what the search answers, which is only data.  The kernel's check of the plan is the
-tactic's, and so are the obligations of the leaves hinted to Lean's context, which `grind` and
-`omega` close: nothing here says they do.
+The statements stop at the obligations.  That `omega` and `grind` close the leaves hinted to
+Lean's context is the tactic's, and so is the rebuilding of the data as the terms the kernel
+checks: nothing here says they succeed.  The search and the conversion read the registry's
+evidence as the checks themselves (`RegistryEvidence.ofChecks`), and so do the statements.  The
+kernel checks with the model's record, which is the same record where its Booleans are the
+checks' values (`RegistryEvidence.eq_ofChecks`), as the frontend records them.
 -/
 
 @[expose] public section
@@ -648,6 +657,230 @@ theorem leafPlanData_ok_of_tables {registry : GRuleRegistry Sig}
     (hl : ∀ x ∈ acc.leanLeaves, ∀ c ∈ x.1, c.RuleIn registry) :
     ∃ d, leafPlanData registry D ctx p = .ok d :=
   leafPlanData_ok h (encodeLeafPlan_isSome ht lp) fun x hx => encodeCtx_isSome ht (hl x hx)
+
+/-! ## The plan checker accepts the converted plan -/
+
+/-- **A leaf the oracle hints to a reflected closer is one that closer accepts**: the closer is
+that of the test that judged the leaf closed (`SearchCloser.holds_named`). -/
+theorem leafHint_closer_check {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {n : NamedCloser} {c : SearchCloser}
+    (h : leafHint registry D ctx = some (.closer n, c)) : n.check registry D ctx = true := by
+  unfold leafHint at h
+  split at h
+  · split at h
+    · cases h
+      rename_i hh
+      exact (SearchCloser.holds_named (c := .irreducibleHead) rfl) ▸ hh
+    · cases h
+  · cases h
+  · obtain ⟨c', hc', he⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨n', hn', he'⟩ := Option.map_eq_some_iff.mp he
+    cases he'
+    have := List.find?_some hc'
+    simp only [Bool.and_eq_true] at this
+    exact SearchCloser.holds_named hn' ▸ this.2
+
+/-- **The checker returns a hinted leaf as an obligation exactly where it is hinted to Lean's
+context**: a leaf hinted to a reflected closer is accepted with none (`leafHint_closer_check`). -/
+theorem checkLeafPlanFrom_leaf_of_hint {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {h : LeafHint} {c : SearchCloser} (hh : leafHint registry D ctx = some (h, c))
+    (next : Supply) :
+    checkLeafPlanFrom registry D next ctx (.leaf h) = some (if h = .lean then [ctx] else []) := by
+  cases h with
+  | lean => simp [checkLeafPlanFrom]
+  | closer n => simp [checkLeafPlanFrom, leafHint_closer_check hh]
+
+/-- Recording a leaf adds it to the leaves in Lean's context where it is hinted there. -/
+theorem LeafAcc.leanLeaves_add (acc : LeafAcc Sig) (h : LeafHint) (c : Option SearchCloser)
+    (ctx : Ctx Sig) :
+    (acc.add h c ctx).leanLeaves = acc.leanLeaves ++ if h = .lean then [(ctx, c)] else [] := by
+  cases h <;> simp [LeafAcc.add, LeafAcc.leanLeaves]
+
+/-- The statistics of a reduction record no leaf. -/
+theorem LeafAcc.leanLeaves_tally (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (acc : LeafAcc Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig)
+    (cases : List (Plan Sig)) :
+    (acc.tally registry D next ctx r cases).leanLeaves = acc.leanLeaves := rfl
+
+/-- **A case the syntactic closer closes is a leaf of the converted plan**, hinted by the oracle,
+which the plan checker accepts with the leaf as an obligation where it is hinted to Lean's
+context (`checkLeafPlanFrom_leaf_of_hint`); the other cases as `ih` says. -/
+theorem checkLeafPlanListFrom_pruned {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {openLeaves : Bool} {br : Supply × Ctx Sig} {brs : List (Supply × Ctx Sig)}
+    {ps : List (Plan Sig)} {acc acc' : LeafAcc Sig} {lps : List (LeafPlan Sig)}
+    (hp : prunedCase registry br.2 = true)
+    (h : leafPlanOfList registry D openLeaves acc (br :: brs) ps = some (lps, acc'))
+    (ih : ∀ acc₀ lps₀ acc₀', leafPlanOfList registry D openLeaves acc₀ brs ps = some (lps₀, acc₀') →
+      ∃ obs, checkLeafPlanListFrom registry D brs lps₀ = some obs ∧
+        acc₀'.leanLeaves.map Prod.fst = acc₀.leanLeaves.map Prod.fst ++ obs) :
+    ∃ obs, checkLeafPlanListFrom registry D (br :: brs) lps = some obs ∧
+      acc'.leanLeaves.map Prod.fst = acc.leanLeaves.map Prod.fst ++ obs := by
+  unfold leafPlanOfList at h
+  simp only [hp, ite_true] at h
+  cases hh : leafHint registry D br.2 with
+  | none => simp [hh] at h
+  | some hc =>
+      obtain ⟨hh', c⟩ := hc
+      cases hr : leafPlanOfList registry D openLeaves (acc.add hh' (some c) br.2) brs ps with
+      | none => simp [hh, hr] at h
+      | some res =>
+          obtain ⟨subs, acc''⟩ := res
+          simp only [hh, hr, Option.bind_eq_bind, Option.bind_some, Option.some.injEq,
+            Prod.mk.injEq] at h
+          obtain ⟨rfl, rfl⟩ := h
+          obtain ⟨obs, hchk, hobs⟩ := ih _ subs acc'' hr
+          refine ⟨(if hh' = .lean then [br.2] else []) ++ obs,
+            by simp [checkLeafPlanListFrom, checkLeafPlanFrom_leaf_of_hint hh, hchk], ?_⟩
+          rw [hobs, LeafAcc.leanLeaves_add]
+          cases hh' <;> simp
+
+mutual
+/-- **The plan checker accepts the plan `leafPlanOf` converts, with the leaves it hands to Lean's
+context as the obligations**: from the supply the conversion starts from, `checkLeafPlanFrom`
+accepts the converted plan, and the obligations it returns are the leaves the conversion records
+in Lean's context, in their order.  The conversion walks the plan as the checker does: the same
+reduction (`checkReductionFromG`) from the same supply gives the same cases, a pruned case is a
+leaf of its own on both sides, and a leaf hinted to a reflected closer is one the closer accepts
+(`leafHint_closer_check`).  The same holds of a plan given by hand (`openLeaves`): a leaf no test
+closes is then one of the obligations. -/
+theorem checkLeafPlanFrom_leafPlanOf {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} (openLeaves : Bool) :
+    ∀ (p : Plan Sig) (acc : LeafAcc Sig) (next : Supply) (ctx : Ctx Sig) (lp : LeafPlan Sig)
+      (acc' : LeafAcc Sig),
+      leafPlanOf registry D openLeaves acc next ctx p = some (lp, acc') →
+      ∃ obs, checkLeafPlanFrom registry D next ctx lp = some obs ∧
+        acc'.leanLeaves.map Prod.fst = acc.leanLeaves.map Prod.fst ++ obs
+  | .close _, acc, next, ctx, lp, acc', h => by
+      simp only [leafPlanOf] at h
+      split at h
+      · rename_i hh c hl
+        cases h
+        refine ⟨_, checkLeafPlanFrom_leaf_of_hint hl next, ?_⟩
+        rw [LeafAcc.leanLeaves_add]
+        cases hh <;> simp
+      · split at h
+        · cases h
+          exact ⟨[ctx], by simp [checkLeafPlanFrom], by simp [LeafAcc.leanLeaves_add]⟩
+        · cases h
+  | .reduce r cases, acc, next, ctx, lp, acc', h => by
+      simp only [leafPlanOf] at h
+      cases hcs : checkReductionFromG registry D next ctx r with
+      | none => simp [hcs] at h
+      | some cs =>
+          cases hl : leafPlanOfList registry D openLeaves acc cs cases with
+          | none => simp [hcs, hl] at h
+          | some res =>
+              obtain ⟨subs, acc''⟩ := res
+              simp only [hcs, hl, Option.bind_eq_bind, Option.bind_some, Option.some.injEq,
+                Prod.mk.injEq] at h
+              obtain ⟨rfl, rfl⟩ := h
+              obtain ⟨obs, hchk, hobs⟩ :=
+                checkLeafPlanListFrom_leafPlanOfList openLeaves cs cases acc subs acc'' hl
+              exact ⟨obs, by simp [checkLeafPlanFrom, hcs, hchk],
+                by rw [LeafAcc.leanLeaves_tally]; exact hobs⟩
+termination_by p => (sizeOf p, 0)
+/-- Companion of `checkLeafPlanFrom_leafPlanOf`: the cases, each from its supply, the pruned ones
+leaves. -/
+theorem checkLeafPlanListFrom_leafPlanOfList {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} (openLeaves : Bool) :
+    ∀ (cs : List (Supply × Ctx Sig)) (ps : List (Plan Sig)) (acc : LeafAcc Sig)
+      (lps : List (LeafPlan Sig)) (acc' : LeafAcc Sig),
+      leafPlanOfList registry D openLeaves acc cs ps = some (lps, acc') →
+      ∃ obs, checkLeafPlanListFrom registry D cs lps = some obs ∧
+        acc'.leanLeaves.map Prod.fst = acc.leanLeaves.map Prod.fst ++ obs
+  | [], [], acc, lps, acc', h => by
+      simp only [leafPlanOfList, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact ⟨[], by simp [checkLeafPlanListFrom], by simp⟩
+  | [], _ :: _, _, _, _, h => by simp [leafPlanOfList] at h
+  | br :: brs, [], acc, lps, acc', h => by
+      by_cases hp : prunedCase registry br.2 = true
+      · exact checkLeafPlanListFrom_pruned hp h fun acc₀ lps₀ acc₀' h₀ =>
+          checkLeafPlanListFrom_leafPlanOfList openLeaves brs [] acc₀ lps₀ acc₀' h₀
+      · have hp' : prunedCase registry br.2 = false := by simpa using hp
+        simp [leafPlanOfList, hp'] at h
+  | br :: brs, p :: ps, acc, lps, acc', h => by
+      by_cases hp : prunedCase registry br.2 = true
+      · exact checkLeafPlanListFrom_pruned hp h fun acc₀ lps₀ acc₀' h₀ =>
+          checkLeafPlanListFrom_leafPlanOfList openLeaves brs (p :: ps) acc₀ lps₀ acc₀' h₀
+      · have hp' : prunedCase registry br.2 = false := by simpa using hp
+        simp only [leafPlanOfList, hp', Bool.false_eq_true, ite_false] at h
+        cases hsub : leafPlanOf registry D openLeaves acc br.1 br.2 p with
+        | none => simp [hsub] at h
+        | some res₁ =>
+            obtain ⟨sub, acc₁⟩ := res₁
+            cases hr : leafPlanOfList registry D openLeaves acc₁ brs ps with
+            | none => simp [hsub, hr] at h
+            | some res₂ =>
+                obtain ⟨subs, acc₂⟩ := res₂
+                simp only [hsub, hr, Option.bind_eq_bind, Option.bind_some,
+                  Option.some.injEq, Prod.mk.injEq] at h
+                obtain ⟨rfl, rfl⟩ := h
+                obtain ⟨obs₁, hchk₁, hobs₁⟩ :=
+                  checkLeafPlanFrom_leafPlanOf openLeaves p acc br.1 br.2 sub acc₁ hsub
+                obtain ⟨obs₂, hchk₂, hobs₂⟩ :=
+                  checkLeafPlanListFrom_leafPlanOfList openLeaves brs ps acc₁ subs acc₂ hr
+                exact ⟨obs₁ ++ obs₂, by simp [checkLeafPlanListFrom, hchk₁, hchk₂],
+                  by rw [hobs₂, hobs₁, List.append_assoc]⟩
+termination_by cs ps => (sizeOf ps, cs.length)
+end
+
+/-- **The plan checker accepts the plan `leafPlanOf` converts from the root's ceilings**
+(`checkLeafPlan`), with the leaves the conversion hands to Lean's context, in their order, as the
+obligations (`checkLeafPlanFrom_leafPlanOf`). -/
+theorem checkLeafPlan_leafPlanOf {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {openLeaves : Bool} {ctx : Ctx Sig} {p : Plan Sig} {lp : LeafPlan Sig} {acc : LeafAcc Sig}
+    (h : leafPlanOf registry D openLeaves {} (Supply.ofCtx ctx) ctx p = some (lp, acc)) :
+    checkLeafPlan registry D ctx lp = some (acc.leanLeaves.map Prod.fst) := by
+  obtain ⟨obs, hchk, hobs⟩ := checkLeafPlanFrom_leafPlanOf openLeaves p {} _ ctx lp acc h
+  have h0 : ({} : LeafAcc Sig).leanLeaves = [] := rfl
+  rw [h0, List.map_nil, List.nil_append] at hobs
+  rw [hobs]
+  exact hchk
+
+/-- **The data `certify` gets is the converted plan the checker accepts**: where `leafPlanData`
+gives the data `d`, `d.plan` encodes the plan `leafPlanOf` converts, which the plan checker
+accepts with the leaves the conversion hands to Lean's context as the obligations
+(`checkLeafPlan_leafPlanOf`), and `d.leaves` encodes those obligations, in their order: the goals
+the tactic closes in Lean's context. -/
+theorem leafPlanData_accepted {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {p : Plan Sig} {d : LeafPlanData}
+    (h : leafPlanData registry D ctx p = .ok d) :
+    ∃ lp acc, leafPlanOf registry D false {} (Supply.ofCtx ctx) ctx p = some (lp, acc) ∧
+      encodeLeafPlan registry lp = some d.plan ∧
+      (acc.leanLeaves.map Prod.fst).mapM (encodeCtx registry) = some d.leaves ∧
+      checkLeafPlan registry D ctx lp = some (acc.leanLeaves.map Prod.fst) := by
+  unfold leafPlanData at h
+  cases hlp : leafPlanOf registry D false {} (Supply.ofCtx ctx) ctx p with
+  | none => simp [hlp] at h
+  | some res =>
+      obtain ⟨lp, acc⟩ := res
+      cases hdp : encodeLeafPlan registry lp with
+      | none => simp [hlp, hdp] at h
+      | some dp =>
+          cases hls : acc.leanLeaves.mapM (fun x => encodeCtx registry x.1) with
+          | none => simp [hlp, hdp, hls] at h
+          | some ls =>
+              simp only [hlp, hdp, hls, Except.ok.injEq] at h
+              subst h
+              exact ⟨lp, acc, rfl, hdp, by rw [List.mapM_map]; exact hls,
+                checkLeafPlan_leafPlanOf hlp⟩
+
+/-- **An evidence record whose Booleans are the checks' values is the checks' own record**
+(`RegistryEvidence.ofChecks`): the rest of a record is proofs.  The search, `leafPlanOf` and the
+statements here read the checks' own record.  The kernel checks a plan with the model's record
+(`RegistryEvidence`), which the frontend fills with the values the kernel computes for the checks
+(`RegistryEvidence.decided`), so that it is the same record. -/
+theorem _root_.Tamalean.Core.RegistryEvidence.eq_ofChecks {registry : GRuleRegistry Sig}
+    (E : RegistryEvidence registry) (hkd : E.kdFromOutputs = registry.kdFromOutputsB)
+    (hku : E.kuLogged = registry.kuLoggedB) (hkc : E.kuConcluded = registry.kuConcludedB)
+    (hio : E.inOnlyFromSend = registry.inOnlyFromSendB)
+    (hff : E.frFromFresh = registry.frFromFreshB) (hfo : E.frOnlyFromFr = registry.frOnlyFromFrB) :
+    E = RegistryEvidence.ofChecks registry := by
+  cases E
+  simp only at hkd hku hkc hio hff hfo
+  subst hkd hku hkc hio hff hfo
+  rfl
 
 /-! ## An attack the search reaches is reported -/
 

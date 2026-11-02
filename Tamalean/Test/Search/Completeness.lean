@@ -256,14 +256,17 @@ import all Tamalean.Theories.Xor.Normalize
 (`SearchReachable.attack_of_solved`, and whatever the criteria,
 `SearchReachable.attack_of_solved_anyCriteria`), that every other leaf the search leaves open
 has a move (`SearchReachable.move_of_unsolved`), and so that the search is never stuck
-(`synthPlanE_never_stuck`), and that `certify`'s answer is a plan, a trace the kernel's check
-accepts, or a failure only where the fuel ran out (`certifyData_never_stuck`), on a model and a
+(`synthPlanE_never_stuck`), and that `certify`'s answer is a plan the kernel's plan checker accepts
+with the leaves in Lean's context as its obligations, a trace the kernel's check accepts, or a
+failure only where the fuel ran out (`certifyData_never_stuck`), on a model and a
 seed of the scope (`Scope`), each proved from structures of hypotheses, one for each known gap.  This file checks
 
 * that the statements, the reachability they rest on, the conjuncts of the invariant proved over
   it, the decomposition of every reduction into pieces and the preservation it gives
-  (`checkReductionFromG_decomposition`, `Reached.holds`), and the search's steps as its model's (`synthPlanE_leaves`, `synthPlanE_more_fuel`), use the
-  standard axioms only: the gaps are hypotheses, and nothing else is assumed;
+  (`checkReductionFromG_decomposition`, `Reached.holds`), the search's steps as its model's
+  (`synthPlanE_leaves`, `synthPlanE_more_fuel`), and the plan checker's acceptance of the
+  converted plan (`checkLeafPlan_leafPlanOf`), use the standard axioms only: the gaps are
+  hypotheses, and nothing else is assumed;
 * that the scope is not empty: MinimalPSK (`Tamalean/Examples/Minimal/MinimalPSK.lean`), with the
   data of its criteria and its source table, meets the model's part (`ModelScope`); its criteria
   meet the criteria's part (`CriteriaScope`), and the same data with the search's substitution off, for measurements,
@@ -434,6 +437,18 @@ info: 'Tamalean.Core.Refutation.Search.synthPlanE_leafPlanData' depends on axiom
 -/
 #guard_msgs in
 #print axioms synthPlanE_leafPlanData
+
+/--
+info: 'Tamalean.Core.Refutation.Search.checkLeafPlan_leafPlanOf' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms checkLeafPlan_leafPlanOf
+
+/--
+info: 'Tamalean.Core.Refutation.Search.leafPlanData_accepted' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms leafPlanData_accepted
 
 /--
 info: 'Tamalean.Core.Refutation.Search.certifyData_trace' depends on axioms: [propext, Classical.choice, Quot.sound]
