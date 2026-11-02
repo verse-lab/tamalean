@@ -627,6 +627,26 @@ theorem degree_ginv (q : GTerm TSig → Bool) (a : GTerm TSig) :
   simp only [gdeg, Prod.fst_swap, Prod.snd_swap]
   omega
 
+/-- **The degree law of the group of exponents**, for a normalizer that normalizes a product and
+an inverse as the group's normal form of its normalized arguments (`gmul`, `ginv`) and fixes the
+unit: the degrees add up exactly (`degree_gmul`, `degree_ginv`).  Every carrier of the DH group
+is one (`DHCarrier.degreeLaw`), the DH group's own normalizer first (`expGroup_degreeLaw`). -/
+theorem degreeLaw_of_ops {nrm : GTerm TSig → GTerm TSig}
+    (hmul : ∀ a b, nrm (.func mult [a, b]) = gmul mult inv one (nrm a) (nrm b))
+    (hinv : ∀ a, nrm (.func inv [a]) = ginv mult inv one (nrm a))
+    (hone : nrm (.func one []) = .func one []) :
+    (SymbolGroup.mk mult (some inv) one).DegreeLaw nrm where
+  mul q a b := by
+    show (SymbolGroup.mk mult (some inv) one).degree q (nrm (.func mult [a, b])) % _ = _
+    rw [hmul, degree_gmul]
+  inv q a := by
+    show (SymbolGroup.mk mult (some inv) one).degree q (nrm (.func inv [a])) % _ = _
+    rw [hinv, degree_ginv]
+  unit q := by
+    show (SymbolGroup.mk mult (some inv) one).degree q (nrm (.func one [])) % _ = _
+    rw [hone]
+    simp [SymbolGroup.degree]
+
 end Coef
 
 /-! ## §5  The equational steps, in any theory containing the group laws -/

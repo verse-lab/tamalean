@@ -972,6 +972,73 @@ theorem normalClosed (inTh : TSig.FunSym → Bool) :
   sub t u ht hu := canon_norm_eq S u (canon_of_subterm S hu (ht ▸ canon_norm S t))
   app _ _ _ _ := canon_norm_eq S _ (canon_norm S _)
 
+/-- A term is no argument's argument of an application. -/
+private theorem ne_func_left_left (f g : TSig.FunSym) (a b c : GTerm TSig) :
+    a ≠ .func f [.func g [a, b], c] := by
+  intro h
+  have := congrArg sizeOf h
+  simp only [GTerm.func.sizeOf_spec, List.cons.sizeOf_spec, List.nil.sizeOf_spec] at this
+  omega
+
+/-- **The rewriting law of the variants of exponentiation**: an exponentiation whose exponent is
+`one`, whose base is `DH-neutral`, or whose base is an exponentiation is rewritten, to its base,
+to `DH-neutral`, or down the tower (`expTop_one`, `expTop_neutral`, `expTop_exp`), and none of
+them is the application.  The last case reads that the base is an exponentiation in normal form,
+the normal-form condition on the base pattern `exp(?0, ?1)`. -/
+theorem expVariants_rewrites : (expVariants S).Rewrites (norm (top S)) := by
+  have hidem : ∀ t, norm (top S) (norm (top S) t) = norm (top S) t :=
+    fun t => canon_norm_eq S _ (canon_norm S t)
+  have hnil : ∀ f, norm (top S) (.func f []) = .func f [] := fun f => by rw [norm_func]; rfl
+  -- the base is an exponentiation in normal form: down the tower
+  have htower : ∀ c : Variant TSig, c.args = [.func S.exp [mv 0, mv 1], mv 2] →
+      .func S.exp [mv 0, mv 1] ∈ c.normal → ∀ σ : TermValuation TSig,
+      (∀ p ∈ c.args, p ∈ c.normal → Variant.RootNormal (norm (top S)) σ p) →
+      norm (top S) (.func S.exp (c.args.map fun p => norm (top S) (p.eval σ))) ≠
+        .func S.exp (c.args.map fun p => norm (top S) (p.eval σ)) := by
+    intro c hargs hn σ hroot
+    have hr := hroot _ (by simp [hargs]) hn
+    simp only [Variant.RootNormal, mv, GTermPattern.eval_func, GTermPattern.eval_metaVar,
+      List.map_cons, List.map_nil] at hr
+    simp only [hargs, mv, List.map_cons, List.map_nil, GTermPattern.eval_metaVar,
+      GTermPattern.eval_func, hr]
+    generalize norm (top S) (σ ⟨0⟩) = b' at hr ⊢
+    generalize norm (top S) (σ ⟨1⟩) = e' at hr ⊢
+    have hB : norm (top S) (.func S.exp [b', e']) = .func S.exp [b', e'] := by
+      rw [← hr, hidem]
+    rw [norm_exp_of_normal S hB (hidem _)]
+    by_cases he : norm (top S) (σ ⟨2⟩) = .func S.one []
+    · rw [he, expTop_one]
+      exact ne_func_left _ _ _
+    · rw [expTop_exp he]
+      split
+      · exact ne_func_left_left _ _ _ _ _
+      · intro h
+        simp only [GTerm.func.injEq, List.cons.injEq, true_and] at h
+        exact ne_func_left _ _ _ h.1
+  intro c hc hk σ hroot
+  simp only [expVariants, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl | rfl | rfl
+  · -- the exponent is `one`: the base
+    simp only [expVariants, variantUnitExponent, mv, List.map_cons, List.map_nil,
+      GTermPattern.eval_metaVar, GTermPattern.eval_func, hnil]
+    rw [norm_exp_of_normal S (hidem _) (hnil _), expTop_one]
+    exact ne_func_left _ _ _
+  · -- the base is `DH-neutral`: `DH-neutral`
+    simp only [expVariants, variantNeutralBase, mv, List.map_cons, List.map_nil,
+      GTermPattern.eval_metaVar, GTermPattern.eval_func, hnil]
+    rw [norm_exp_of_normal S (hnil _) (hidem _)]
+    by_cases he : norm (top S) (σ ⟨1⟩) = .func S.one []
+    · rw [he, expTop_one]
+      exact fun h => by simp at h
+    · rw [expTop_neutral he]
+      exact fun h => by simp at h
+  · -- the tower collapses
+    exact htower _ rfl (by simp [variantCollapse]) σ hroot
+  · -- the tower stays
+    exact htower _ rfl (by simp [variantTower]) σ hroot
+  · -- `exp(?0, ?1)` keeps the application
+    simp [Variant.keepsApplication, variantIrreducible, expVariants] at hk
+
 end Variants
 
 /-! ### The group of exponents -/
@@ -979,22 +1046,29 @@ end Variants
 /-- **The group of exponents**: `mult`, with `inv` and `one`. -/
 def expGroup : SymbolGroup TSig := ⟨S.mult, some S.inv, S.one⟩
 
+/-- `norm (top S)` at a product is the group's normal form of the normalized factors. -/
+theorem norm_mult (a b : GTerm TSig) : norm (top S) (.func S.mult [a, b]) =
+    gmul S.mult S.inv S.one (norm (top S) a) (norm (top S) b) := by
+  rw [norm_func]
+  exact top_mult S _ _
+
+/-- …at an inverse, the group's inverse of the normalized argument… -/
+theorem norm_inv (a : GTerm TSig) : norm (top S) (.func S.inv [a]) =
+    ginv S.mult S.inv S.one (norm (top S) a) := by
+  rw [norm_func]
+  exact top_inv S _
+
+/-- …and it fixes `one`. -/
+theorem norm_one : norm (top S) (.func S.one []) = .func S.one [] := by
+  rw [norm_func]
+  rfl
+
 /-- **The law of the group of exponents**: the normal forms of `a·a⁻¹` and `one`, of `(a·b⁻¹)·b`
 and `a`, and of `one·a` and `a` agree, by their coefficients (`canon_ext_coef`). -/
 theorem expGroup_law : (expGroup S).Law (norm (top S)) := by
-  have hm : ∀ a b : GTerm TSig, norm (top S) (.func S.mult [a, b]) =
-      gmul S.mult S.inv S.one (norm (top S) a) (norm (top S) b) := by
-    intro a b
-    rw [norm_func]
-    exact top_mult S _ _
-  have hi : ∀ a : GTerm TSig, norm (top S) (.func S.inv [a]) =
-      ginv S.mult S.inv S.one (norm (top S) a) := by
-    intro a
-    rw [norm_func]
-    exact top_inv S _
-  have ho : norm (top S) (.func S.one []) = .func S.one [] := by
-    rw [norm_func]
-    rfl
+  have hm := norm_mult S
+  have hi := norm_inv S
+  have ho := norm_one S
   refine ⟨fun a => ?_, fun a b => ?_, fun a => ?_⟩
   · simp only [SymbolGroup.mulT, SymbolGroup.invT, SymbolGroup.unitT, expGroup, hm, hi, ho]
     exact canon_ext_coef S (canon_gmul S (canon_norm S a) (canon_ginv S (canon_norm S a)))
@@ -1006,6 +1080,11 @@ theorem expGroup_law : (expGroup S).Law (norm (top S)) := by
     omega
   · simp only [SymbolGroup.mulT, SymbolGroup.unitT, expGroup, hm, ho]
     exact gmul_one_left_of_canon S (canon_norm S a)
+
+/-- **The degree law of the group of exponents**: a product's degree is the sum of its factors',
+an inverse's the negation, `one`'s `0` (`degreeLaw_of_ops`). -/
+theorem expGroup_degreeLaw : (expGroup S).DegreeLaw (norm (top S)) :=
+  degreeLaw_of_ops (norm_mult S) (norm_inv S) (norm_one S)
 
 /-- **`exp` is a tower head**: over an atom `a`, `a^e` is `a` (where `e` is `one`) or `a^e`, and
 `(a^w)^e` is `a^w`, `a` or `a^(w*e)`, whatever `w` and `e`: never a signature, a pair or another

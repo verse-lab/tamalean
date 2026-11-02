@@ -202,106 +202,11 @@ count at the head of every symbol the carrier normalizes argument-wise, which th
 @[expose] def xhdeg (xr zr f : Sig.FunSym) (t : Sig.GTerm) : Int :=
   (SymbolGroup.mk xr none zr).degree (headed f) t
 
-theorem degree_eq_countP (q : Sig.GTerm → Bool) :
-    ∀ t : Sig.GTerm, (SymbolGroup.mk xr none zr).degree q t = (xflat xr zr t).countP q
-  | .func f [a, b] => by
-      have ha := degree_eq_countP q a
-      have hb := degree_eq_countP q b
-      by_cases hf : f = xr
-      · simp [SymbolGroup.degree, xflat, hf, ha, hb, List.countP_append]
-      · cases hq : q (.func f [a, b]) <;> simp [SymbolGroup.degree, xflat, hf, hq]
-  | .func f [a] => by cases hq : q (.func f [a]) <;> simp [SymbolGroup.degree, xflat, hq]
-  | .func f [] => by
-      by_cases hf : f = zr
-      · simp [SymbolGroup.degree, xflat, hf]
-      · cases hq : q (.func f []) <;> simp [SymbolGroup.degree, xflat, hf, hq]
-  | .func f (a :: b :: c :: d) => by
-      cases hq : q (.func f (a :: b :: c :: d)) <;> simp [SymbolGroup.degree, xflat, hq]
-  | .fresh k => by cases hq : q (.fresh k) <;> simp [SymbolGroup.degree, xflat, hq]
-  | .const c => by cases hq : q (.const c) <;> simp [SymbolGroup.degree, xflat, hq]
-
-theorem sum_map_add {α : Type} (f g : α → Nat) :
-    ∀ S : List α, (S.map fun u => f u + g u).sum = (S.map f).sum + (S.map g).sum
-  | [] => rfl
-  | y :: S => by
-      simp only [List.map_cons, List.sum_cons, sum_map_add f g S]
-      omega
-
-/-- A list counts each of its elements in a list without repetitions that holds them all. -/
-theorem length_eq_sum_count {α : Type} [DecidableEq α] {S : List α} (hS : S.Nodup) :
-    ∀ {M : List α}, (∀ x ∈ M, x ∈ S) → M.length = (S.map (M.count ·)).sum
-  | [], _ => by
-      induction S with
-      | nil => rfl
-      | cons _ S ih => simp [ih (List.nodup_cons.mp hS).2]
-  | x :: M, hM => by
-      have ih := length_eq_sum_count hS (M := M) fun y hy => hM y (List.mem_cons_of_mem _ hy)
-      have hind : ∀ S : List α, (S.map fun u => if x = u then 1 else 0).sum = S.count x := by
-        intro S
-        induction S with
-        | nil => rfl
-        | cons y S ihS =>
-            simp only [List.map_cons, List.sum_cons, List.count_cons, ihS, beq_iff_eq]
-            by_cases h : x = y
-            · subst h; simp; omega
-            · simp [h, Ne.symm h]
-      have hsplit : (S.map ((x :: M).count ·)).sum =
-          (S.map (M.count ·)).sum + (S.map fun u => if x = u then 1 else 0).sum := by
-        rw [← sum_map_add]
-        congr 1
-        refine List.map_congr_left fun u _ => ?_
-        rw [List.count_cons]
-        by_cases h : x = u <;> simp [h]
-      rw [hsplit, hind, List.count_eq_one_of_mem hS (hM x List.mem_cons_self), ← ih,
-        List.length_cons]
-
-/-- Multiplicities that add modulo 2 give lengths that do. -/
-theorem length_mod_two_of_count {α : Type} [DecidableEq α] {L A B : List α}
-    (h : ∀ u, L.count u = (A.count u + B.count u) % 2) :
-    L.length % 2 = (A.length + B.length) % 2 := by
-  have hS : (L ++ A ++ B).dedup.Nodup := List.nodup_dedup _
-  have hin : ∀ M : List α, (∀ x ∈ M, x ∈ L ++ A ++ B) → ∀ x ∈ M, x ∈ (L ++ A ++ B).dedup :=
-    fun _ hM x hx => List.mem_dedup.mpr (hM x hx)
-  rw [length_eq_sum_count hS (hin L fun x hx => by simp [hx]),
-    length_eq_sum_count hS (hin A fun x hx => by simp [hx]),
-    length_eq_sum_count hS (hin B fun x hx => by simp [hx])]
-  simp only [h]
-  generalize (L ++ A ++ B).dedup = S
-  induction S with
-  | nil => rfl
-  | cons y S ih =>
-      simp only [List.map_cons, List.sum_cons]
-      omega
-
-/-- …and so do the numbers of the elements of a kind. -/
-theorem countP_mod_two_of_count {α : Type} [DecidableEq α] (q : α → Bool) {L A B : List α}
-    (h : ∀ u, L.count u = (A.count u + B.count u) % 2) :
-    L.countP q % 2 = (A.countP q + B.countP q) % 2 := by
-  rw [List.countP_eq_length_filter, List.countP_eq_length_filter, List.countP_eq_length_filter]
-  refine length_mod_two_of_count fun u => ?_
-  cases hu : q u
-  · have h0 : ∀ M : List α, (M.filter q).count u = 0 := fun M =>
-      List.count_eq_zero.mpr (by simp [hu])
-    simp [h0]
-  · rw [List.count_filter hu, List.count_filter hu, List.count_filter hu, h u]
-
-/-- **The degree law of the group of xor**, for every carrier with xor. -/
+/-- **The degree law of the group of xor**, for every carrier with xor
+(`degreeLaw_of_count`). -/
 theorem XorCarrier.degreeLaw (h : XorCarrier T xr zr) :
-    (SymbolGroup.mk xr none zr).DegreeLaw T.normTerm where
-  mul q a b := by
-    show (SymbolGroup.mk xr none zr).degree q (T.normTerm (.func xr [a, b])) % 2 =
-      (_ + _) % 2
-    rw [degree_eq_countP, degree_eq_countP, degree_eq_countP]
-    have := countP_mod_two_of_count q (h.count a b)
-    omega
-  inv _ _ := by
-    show _ % 2 = _ % 2
-    simp only [SymbolGroup.invT]
-    omega
-  unit q := by
-    show (SymbolGroup.mk xr none zr).degree q (T.normTerm (.func zr [])) % 2 = 0
-    rw [h.zero]
-    simp [SymbolGroup.degree]
+    (SymbolGroup.mk xr none zr).DegreeLaw T.normTerm :=
+  degreeLaw_of_count h.count h.zero
 
 /-- The degree of a sum is the sum of its parts', modulo 2… -/
 theorem xor_xdeg (h : XorCarrier T xr zr) (a b : Sig.GTerm) :
