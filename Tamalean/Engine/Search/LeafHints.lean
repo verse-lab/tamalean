@@ -74,12 +74,12 @@ inductive LeafTest where
   | closer (c : NamedCloser)
   | irreducible
   | groupConflict
-  deriving DecidableEq, Inhabited, Repr
+  deriving @[expose] DecidableEq, Inhabited, Repr
 
 /-- The test, on `ctx`: a reflected closer is the kernel's closer itself (`NamedCloser.check`),
 the search's test it is named for; the two tests of a theory read the context's expansion
 (`readCtx`), as the search reads a context. -/
-def LeafTest.holds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+@[expose] def LeafTest.holds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     LeafTest → Bool
   | .closer c => c.check registry D ctx
   | .irreducible => Checker.irreducibleClash registry (readCtx ctx)
@@ -163,7 +163,7 @@ constraints.  A leaf no test judged closed keeps all of them. -/
 
 /-- The positions at which `mask` is `true`, in increasing order: the constraints of a context at
 them are those the mask keeps (`atPositions_maskPositions`). -/
-def maskPositions : List Bool → List Nat
+@[expose] def maskPositions : List Bool → List Nat
   | [] => []
   | b :: mask => (if b then [0] else []) ++ (maskPositions mask).map (· + 1)
 
@@ -171,7 +171,7 @@ def maskPositions : List Bool → List Nat
 of the constraints its test needs (`leafKeep`), on which the kernel evaluates the closer
 (`Ctx.atPositions`).  The closer holds of them where it holds of the leaf
 (`closerPositions_holds`). -/
-def closerPositions (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : NamedCloser)
+@[expose] def closerPositions (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : NamedCloser)
     (ctx : Ctx Sig) : List Nat :=
   maskPositions (leafKeep registry D (some (.closer c)) ctx)
 

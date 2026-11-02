@@ -48,8 +48,10 @@ public import Tamalean.Core.Search.ReachedSound
 public import Tamalean.Core.Normalized.ConstraintEvalSound
 public import Tamalean.Engine.Search.Guarded
 import Tamalean.Core.Proof.Checker.NodeEqSound
-import Tamalean.Core.Proof.Sources.SourceCasesSound
+public import Tamalean.Core.Proof.Sources.SourceCasesSound
 import Tamalean.Core.Search.EagerMoves
+import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
+import Tamalean.Core.FullAttacker.Bridge
 
 /-!
 # Where the search ends: four statements

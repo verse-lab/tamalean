@@ -58,5 +58,7 @@ public import Tamalean.Core.Proof.Leaves.Attr
 public import Tamalean.Theories.DHGroup.LeafAttr
 public import Tamalean.Theories.Multiset.LeafAttr
 public import Tamalean.Theories.Xor.LeafAttr
+public import Tamalean.Core.Proof.Checker.SyntacticCloserSound
+public import Tamalean.Core.Proof.Constraints.OccursCheckSound
 
 public section

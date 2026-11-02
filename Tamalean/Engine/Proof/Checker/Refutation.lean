@@ -397,7 +397,7 @@ inductive NamedCloser where
   | freshTwice
   | pattern (k : Nat)
   | irreducibleHead
-  deriving DecidableEq, Inhabited, Repr
+  deriving @[expose] DecidableEq, Inhabited, Repr
 
 /-- How a leaf of a `LeafPlan` is closed: **in Lean's context** (`lean`), where the leaf is an
 obligation `CtxRealized registry dt leaf → False` that the tactic closes with Lean's automation
@@ -409,7 +409,7 @@ some of a leaf's constraints closes the leaf, since a realization of the leaf re
 inductive LeafHint where
   | lean
   | closer (c : NamedCloser) (keep : List Nat)
-  deriving DecidableEq, Inhabited, Repr
+  deriving @[expose] DecidableEq, Inhabited, Repr
 
 /-- **A plan with an explicit leaf for every branch**, each with its hint.  Its reductions are
 checked unpruned (`checkReductionR`): every case a reduction yields has a sub-plan, and a case
