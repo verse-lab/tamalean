@@ -30,6 +30,10 @@ meta import Tamalean.Theories
   `inv`.  Their certificates follow from those over every trace
   (`GraphSource.ExtendsOn.of_union`), the model checking that the constructions left out are at
   the theory's symbols (`stepsAreTheoryConstructions`).
+* **A step without actions in a case**: on `dh.spthy`, the exposure analysis's witness for a name
+  `Alice_send` took is a step of `Alice_send`, which logs no action and has no edge or chain from
+  its slot.  It neither reads nor concludes a `KD`, so the invariant asks nothing of it
+  (`Invariant.followed`).
 * The certificates' axioms.
 -/
 
@@ -176,6 +180,54 @@ example : CertifiedGraphSourcesOn baseRegistry
 #guard stepsAreTheoryConstructions baseRegistry (KeyedOrigin.keyedCollapseStep SignatureCheck.view)
   baseRegistryDeductionOrder.deduction.normal.inT
 #guard !baseRegistryDeductionOrder.deduction.normal.inT SignatureCheck.view.sym
+
+/-! ### The exposure analysis's witness: a step without actions, with nothing after it -/
+
+/-- A step of `Alice_send` at `#0`, which draws `~x` (`?5`), and `KU(?5)` logged at `#1`. -/
+private def aliceCtx : Ctx protocolSig :=
+  [.node ⟨0⟩ (Node.ofSubst Alice_send fun x => .metaVar x),
+   Constraint.observed (.KU (.metaVar ⟨5⟩)) ⟨1⟩]
+
+/-- The constraints each case for the criteria's traces adds at `KU(?5)` logged at `#1`. -/
+private def aliceCases : List (Ctx protocolSig) :=
+  ((graphActionCases? baseRegistry PossibilityLaw.graphSourcesUnderCriteria
+      (Supply.ofCtx aliceCtx) aliceCtx ⟨1⟩ (.KU (.metaVar ⟨5⟩))).getD []).map fun c =>
+    c.2.take (c.2.length - aliceCtx.length)
+
+/-- The rules of the nodes of `c` that log no action, and, where `kd`, read or conclude a `KD`,
+with no edge and no chain from their slot. -/
+private def unfollowed (kd : Bool) (c : Ctx protocolSig) : List String :=
+  c.filterMap fun d => match d with
+    | .node s n =>
+        if n.rule.rule.actions.isEmpty &&
+            (!kd || DeconstructionFirst.readsKD n.rule.rule ||
+              DeconstructionFirst.concludesKD n.rule.rule) &&
+            !(c.any fun d => match d with
+              | .edge s' .. | .chain s' .. => s' == s
+              | _ => false) then
+          some n.rule.rule.name
+        else none
+    | _ => none
+
+-- Two cases, a `coerce` at the `KU`'s slot with a witness before it, a step that outputs the name
+-- at a terminal site of the analysis's table: `Alice_send`, which takes it, with the `fr` its `Fr`
+-- premise is exploited to; or `Alice_recvAndSend`, with the `isend` its `In` premise is
+-- exploited to.
+#guard aliceCases.map (fun c => c.filterMap fun d => match d with
+    | .node _ n => some n.rule.rule.name
+    | _ => none) == [["coerce", "Alice_send", "fr"], ["coerce", "Alice_recvAndSend", "isend"]]
+
+-- The witness `Alice_send` logs no action and has no edge from its slot: every step without
+-- actions would need one, but only a step that reads or concludes a `KD` does, and `Alice_send`
+-- does neither.
+#guard aliceCases.map (unfollowed false) == [["Alice_send"], []]
+#guard aliceCases.map (unfollowed true) == [[], []]
+
+/-- So a step of `Alice_send` is followed in every context. -/
+example (C : Ctx protocolSig) (s : TimeMetaId) (θ : TermMetaId → protocolSig.GTermPattern) :
+    Refutation.Search.FollowedIn C s (Node.ofSubst Alice_send θ) :=
+  .of_noKD (show (DeconstructionFirst.readsKD Alice_send.rule ||
+    DeconstructionFirst.concludesKD Alice_send.rule) = false by decide)
 
 end DH
 
