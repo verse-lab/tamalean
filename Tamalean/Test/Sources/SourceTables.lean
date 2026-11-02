@@ -373,7 +373,7 @@ end Deep
 namespace DHExponent
 
 /--
-error: source_table: no table for this registry: its theory is no destructor layer over free constructors (`GTheory.constructorStructural` is false), as with an equational builtin.  The deconstruction rules such a theory brings apply to every term it does not tell apart, so the chains of an entry multiply up to the search's bound on their steps, and the table is too large to use.
+error: source_table: no table for this registry: its theory is no destructor layer over free constructors (`GTheory.constructorStructural` is false), as with an equational builtin, and no ground layer over one (`GroundBase`).  The deconstruction rules such a theory brings apply to every term it does not tell apart, so the chains of an entry multiply up to the search's bound on their steps, and the table is too large to use.
 -/
 #guard_msgs in
 source_table sources for registry
