@@ -29,9 +29,10 @@ because each part brings with it what the field asks (`CasePart.Fits`):
 * an equation and an observed action pass the shape tests.
 
 No part writes a formula other than an atom, or a normal-form condition, so the invariants of
-formulas hold of every such context.  So does a graph source each of whose cases, with its goal
-behind it, is built of parts that fit, and has a node at the goal's slot: its cases keep the
-invariant (`GraphSource.KeepsInvariant.ofParts`).  The exposure analysis is one
+formulas hold of every such context.  A graph source each of whose cases, with its goal behind
+it, is built of parts that fit, and has a node at the goal's slot, keeps the invariant
+(`GraphSource.KeepsInvariant.ofParts`), whatever the using context: a case is renamed into it
+only at a use (`Piece.imported`).  The exposure analysis is one
 (`Exposure.graphSource_keepsInvariant`, `ExposureInvariant.lean`).
 -/
 
