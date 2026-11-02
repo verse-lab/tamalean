@@ -1302,9 +1302,9 @@ theorem edge_not_mem_of_openPosition {ctx : Ctx Sig} {F : GFactPattern Sig} {s :
 /-- **The solution of an open `Out` premise of a chain's receiving step is accepted**: every case
 adds an edge into it, which the context lacks. -/
 theorem accept_solvePremise_out {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {next : Supply}
-    {ctx : Ctx Sig} {s : TimeMetaId} {P : GFactPattern Sig} (hD : GraphTable D table)
-    (hP : chainOut? ctx s = some P) :
+    {D : CriteriaData Sig} {next : Supply}
+    {ctx : Ctx Sig} {s : TimeMetaId} {P : GFactPattern Sig}
+    (hD : ∀ g ∈ D.graphSources, g.premise = none) (hP : chainOut? ctx s = some P) :
     ∃ m, searchAccept registry D next ctx (.solvePremise s 0) = some m := by
   unfold chainOut? at hP
   obtain ⟨n, hn, hP⟩ := Option.bind_eq_some_iff.mp hP
@@ -1322,7 +1322,7 @@ theorem accept_solvePremise_out {registry : GRuleRegistry Sig}
         obtain ⟨o, ho⟩ := hout
         refine accept_of_progress
           (cases := solvePremiseBranches registry next ctx (.Out o) s 0) ?_ ?_
-          (hD.checkReductionFromG_solvePremise _ _ _ _)
+          (checkReductionFromG_solvePremise_of_actions hD _ _ _ _)
         · show checkSolvePremiseReduction registry next ctx s 0 = _
           simp [checkSolvePremiseReduction, hn, ho, DeconstructionFirst.kdArg?]
         · intro c hc
@@ -1391,13 +1391,13 @@ premise, or its next step, among the chases (`chainMoves`), and the last tier ta
 past `chainDepthBound` (`backstopMoves`).  The search accepts the move.  (The check reads a chain
 as settled where the search reads it as waiting, `chainWaitsAt?`: `chainWaitsAt?_eq_none`.) -/
 theorem acceptedMoves_ne_nil_of_openChainAt {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {s : TimeMetaId} {k : Nat}
     {t : TimeMetaId} {i : Nat}
     (hf : SolvedForm.leafFailure registry D lemmas l =
       .ok (some (.goal (.attacker (.openChainAt s k t i)))))
     (hwait : chainWaitsAt? registry l.ctx s k = none) (hkd : ChainAtKD l.ctx s k t i)
-    (hD : GraphTable D table) :
+    (hD : ∀ g ∈ D.graphSources, g.premise = none) :
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨cert, he⟩ := explainedFailure_of_leafFailure hf
   obtain ⟨hraw, hns⟩ := chain_of_explainedFailure he
@@ -1469,8 +1469,9 @@ theorem progresses_of_fresh {next : Supply} {ctx : Ctx Sig} (hb : next.Bounds ct
 /-- **The solution of an open position is accepted**, where it is one of the first node at its
 slot: every case adds a step or a chain at a new slot. -/
 theorem accept_solvePremise {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {next : Supply}
-    {ctx : Ctx Sig} {s : TimeMetaId} {l : Nat} (hD : GraphTable D table) (hb : next.Bounds ctx)
+    {D : CriteriaData Sig} {next : Supply}
+    {ctx : Ctx Sig} {s : TimeMetaId} {l : Nat} (hD : ∀ g ∈ D.graphSources, g.premise = none)
+    (hb : next.Bounds ctx)
     (hhead : ∃ n, (nodesAt ctx s).head? = some n ∧ (n.premise? l).isSome = true) :
     ∃ m, searchAccept registry D next ctx (.solvePremise s l) = some m := by
   obtain ⟨n, hn, hp⟩ := hhead
@@ -1478,7 +1479,7 @@ theorem accept_solvePremise {registry : GRuleRegistry Sig}
   by_cases hkd : (RegistryEvidence.ofChecks registry).kdFromOutputs = true ∧
       (DeconstructionFirst.kdArg? P).isSome = true
   · refine accept_of_progress (cases := [kdPremiseBranch next ctx s l]) ?_ ?_
-      (hD.checkReductionFromG_solvePremise _ _ _ _)
+      (checkReductionFromG_solvePremise_of_actions hD _ _ _ _)
     · show checkSolvePremiseReduction registry next ctx s l = _
       simp [checkSolvePremiseReduction, hn, hP, hkd.1, hkd.2]
     · intro c hc
@@ -1486,7 +1487,7 @@ theorem accept_solvePremise {registry : GRuleRegistry Sig}
       exact progresses_of_fresh hb (k := .chain ⟨next.slot⟩ 0 s l) (by simp)
         (d := ⟨next.slot⟩) (by simp [Constraint.timeMetas]) (Nat.le_refl _)
   · refine accept_of_progress (cases := solvePremiseBranches registry next ctx P s l) ?_ ?_
-      (hD.checkReductionFromG_solvePremise _ _ _ _)
+      (checkReductionFromG_solvePremise_of_actions hD _ _ _ _)
     · show checkSolvePremiseReduction registry next ctx s l = _
       have : ((RegistryEvidence.ofChecks registry).kdFromOutputs &&
           (DeconstructionFirst.kdArg? P).isSome) = false := by
@@ -1670,12 +1671,12 @@ the leaf open, so that a premise position belongs to the first node at its slot
 (`headPosition_of_leafCloses`).  Where an earlier tier takes a move, the search has one all the
 more. -/
 theorem acceptedMoves_ne_nil_of_unsuppliedAt {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {F : GFactPattern Sig} {s : TimeMetaId}
     {k : Nat} (hb : l.next.Bounds l.ctx) (hcl : leafCloses registry l.ctx = false)
     (hf : SolvedForm.leafFailure registry D lemmas l =
       .ok (some (.goal (.premise (.unsupplied F s k)))))
-    (hD : GraphTable D table) :
+    (hD : ∀ g ∈ D.graphSources, g.premise = none) :
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   have hmem := List.mem_of_head? (head_unsupplied_of_leafFailure hf)
   have hpos := of_mem_unsuppliedOccurrences hmem

@@ -477,76 +477,94 @@ entry of the table (`SourceEntry.inScopeB`). -/
       | _ => false
   | none => true
 
-/-- **A case of an entry at an action goal adds a node at the slot of the goal**.  Two
-assumptions are used:
-* every case of the entry contains a node at the slot of the entry's goal;
-* the goal contains formulas only.
+/-- **An entry whose goal has no constraint but formulas and sort conditions and each of whose
+cases has a node at its goal's slot is, as a graph source, an action source each of whose cases
+records a step at its goal's slot** (`GraphSource.RecordsGoalStep`). -/
+theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.recordsGoalStep {e : SourceEntry Sig}
+    (hgoal : e.goal.formulasAndSortsB = true) (hstep : e.recordsGoalStepB = true) :
+    e.toGraphSource.RecordsGoalStep where
+  action := rfl
+  goal := hgoal
+  step u ctx cs hcs leaf hleaf A s₀ hga := by
+    simp only [SourceEntry.toGraphSource] at hcs
+    split at hcs
+    · cases hcs
+      rw [SourceEntry.goalAction?_toGraphSource] at hga
+      unfold SourceEntry.recordsGoalStepB at hstep
+      rw [hga] at hstep
+      obtain ⟨c, hc, hcs⟩ := List.any_eq_true.mp (List.all_eq_true.mp hstep leaf hleaf)
+      cases c with
+      | node t N =>
+          have ht : t = s₀ := by simpa using hcs
+          exact ⟨N, ht ▸ hc⟩
+      | _ => simp at hcs
+    · cases hcs
 
-The renaming at the use moves that node to the slot of the use.  `SourceEntry.caseAt` removes only
-the constraints of the goal, which are formulas, so the case keeps the node. -/
-theorem node_mem_caseAt {e : SourceEntry Sig} {A : GActionPattern Sig} {s : TimeMetaId}
-    {u : EntryUse Sig} {next : Supply} {leaf : Ctx Sig} (hu : e.useAt? A s = some u)
-    (hgoal : e.goal.formulasAndSortsB = true) (hstep : e.recordsGoalStepB = true)
-    (hleaf : leaf ∈ e.cases) :
-    ∃ N, Constraint.node s N ∈ (leaf.map (e.renameAt next u)).filter
-      fun c => !(e.goal.map (e.renameAt next u)).contains c := by
-  unfold SourceEntry.useAt? at hu
+/-- **A case of a graph source at an action goal adds a node at the slot of the goal**.  Two
+assumptions are used:
+* the case contains a node at the slot of the source's goal;
+* the goal contains formulas and sort conditions only.
+
+The renaming at the use moves that node to the slot of the use.  `GraphSource.caseAt` removes
+only the constraints of the goal, which are no nodes, so the case keeps the node. -/
+theorem node_mem_caseAt {g : GraphSource Sig} {A : GActionPattern Sig} {s : TimeMetaId}
+    {u : EntryUse Sig} {next : Supply} {leaf : Ctx Sig} (hu : g.useAtAction? A s = some u)
+    (hgoal : g.goal.formulasAndSortsB = true)
+    (hstep : ∀ A₀ s₀, g.goalAction? = some (A₀, s₀) → ∃ n, Constraint.node s₀ n ∈ leaf) :
+    ∃ N, Constraint.node s N ∈ (leaf.map (g.renameAt next u)).filter
+      fun c => !(g.goal.map (g.renameAt next u)).contains c := by
+  unfold GraphSource.useAtAction? at hu
   split at hu
-  · rename_i A₀ s₀ hga
+  · rename_i A₀ t hga
     obtain ⟨σ, -, rfl⟩ := Option.map_eq_some_iff.mp hu
-    unfold SourceEntry.recordsGoalStepB at hstep
-    rw [hga] at hstep
-    obtain ⟨c, hc, hcs⟩ := List.any_eq_true.mp (List.all_eq_true.mp hstep leaf hleaf)
-    cases c with
-    | node t N =>
-        have ht : t = s₀ := by simpa using hcs
-        subst ht
-        -- the goal's slot is below the goal's slot ceiling: the goal logs its action there
-        have hlt : t.val < ctxSlotCeil e.goal := by
-          unfold SourceEntry.goalAction? at hga
-          split at hga
-          · rename_i A' t' rest heq
-            cases hga
-            exact slot_lt_ctxSlotCeil (heq ▸ List.mem_cons_self) (by
-              simp [Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
-                FormulaAtom.toTrace, TraceFormula.timeMetas])
-          · cases hga
-        refine ⟨Node.ofSubst N.rule fun m => (N.σ m).subst
-            (useSubst (EntryUse.termOf ⟨σ, [(t, s)]⟩) (ctxTermCeil e.goal) next.term),
-          List.mem_filter.mpr ⟨List.mem_map.mpr ⟨_, hc, ?_⟩, ?_⟩⟩
-        · simp [SourceEntry.renameAt, Constraint.rename, useSlots, hlt, EntryUse.slotOf]
-        · -- every constraint of the goal is a formula, and so is its renaming
-          have hno : ∀ g ∈ e.goal.map (e.renameAt next ⟨σ, [(t, s)]⟩), g.isNode = false := by
-            intro g hg
-            obtain ⟨g', hg', rfl⟩ := List.mem_map.mp hg
-            have := List.all_eq_true.mp hgoal g' hg'
-            cases g' <;> simp_all [Constraint.isFormulaOrSort, SourceEntry.renameAt,
-              Constraint.rename, Constraint.isNode]
-          cases hin : (e.goal.map (e.renameAt next ⟨σ, [(t, s)]⟩)).contains
-              (Constraint.node s (Node.ofSubst N.rule fun m => (N.σ m).subst
-                (useSubst (EntryUse.termOf ⟨σ, [(t, s)]⟩) (ctxTermCeil e.goal) next.term)))
-          · rfl
-          · exact absurd (hno _ (List.contains_iff_mem.mp hin)) (by simp [Constraint.isNode])
-    | _ => simp at hcs
+    obtain ⟨N, hc⟩ := hstep A₀ t hga
+    -- the goal's slot is below the goal's slot ceiling: the goal logs its action there
+    have hlt : t.val < ctxSlotCeil g.goal := by
+      unfold GraphSource.goalAction? at hga
+      split at hga
+      · rename_i A' t' rest _ heq
+        cases hga
+        exact slot_lt_ctxSlotCeil (heq ▸ List.mem_cons_self) (by
+          simp [Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
+            FormulaAtom.toTrace, TraceFormula.timeMetas])
+      · cases hga
+    refine ⟨Node.ofSubst N.rule fun m => (N.σ m).subst
+        (useSubst (EntryUse.termOf ⟨σ, [(t, s)]⟩) (ctxTermCeil g.goal) next.term),
+      List.mem_filter.mpr ⟨List.mem_map.mpr ⟨_, hc, ?_⟩, ?_⟩⟩
+    · simp [GraphSource.renameAt, Constraint.rename, useSlots, hlt, EntryUse.slotOf]
+    · -- every constraint of the goal is a formula or a sort condition, and so is its renaming
+      have hno : ∀ d ∈ g.goal.map (g.renameAt next ⟨σ, [(t, s)]⟩), d.isNode = false := by
+        intro d hd
+        obtain ⟨d', hd', rfl⟩ := List.mem_map.mp hd
+        have := List.all_eq_true.mp hgoal d' hd'
+        cases d' <;> simp_all [Constraint.isFormulaOrSort, GraphSource.renameAt,
+          Constraint.rename, Constraint.isNode]
+      cases hin : (g.goal.map (g.renameAt next ⟨σ, [(t, s)]⟩)).contains
+          (Constraint.node s (Node.ofSubst N.rule fun m => (N.σ m).subst
+            (useSubst (EntryUse.termOf ⟨σ, [(t, s)]⟩) (ctxTermCeil g.goal) next.term)))
+      · rfl
+      · exact absurd (hno _ (List.contains_iff_mem.mp hin)) (by simp [Constraint.isNode])
   · cases hu
 
-/-- **The search accepts the origin of an action at a slot without a node**, where every entry of
-the source table has a goal of formulas and has a node at the goal's slot in every case.  Where an
-entry applies, each case of the entry adds a node at the slot (`node_mem_caseAt`), and the context
-contains no node there.  Where no entry applies, the checker takes the cases of the rules, and
-each of them adds a node at the slot too (`actionOriginBranches_progress`). -/
+/-- **The search accepts the origin of an action at a slot without a node**, where every graph
+source of the data is an action source each of whose cases records a step at its goal's slot
+(`GraphSource.RecordsGoalStep`).  Where a source applies, each of its cases adds a node at the
+slot (`node_mem_caseAt`), and the context contains no node there.  Where none applies, the
+checker takes the cases of the rules, and each of them adds a node at the slot too
+(`actionOriginBranches_progress`). -/
 theorem accept_solveAction_table {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {next : Supply}
+    {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
     (hobs : Constraint.observed A s ∈ readCtx ctx) (hr : hasRuleAt ctx s = false)
-    (htable : ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ e.recordsGoalStepB = true)
-    (hD : GraphTable D table) :
+    (hD : ∀ g ∈ D.graphSources, g.RecordsGoalStep) :
     ∃ m, searchAccept registry D next ctx (.solveAction s A) = some m := by
   have hnodes := nodesAt_eq_nil_of_hasRuleAt hr
-  have hG := hD.checkReductionFromG_solveAction (registry := registry) next ctx s A
-  rw [hnodes] at hG
-  simp only [List.isEmpty_nil, ↓reduceIte] at hG
-  cases ht : tableCasesAt? registry table next ctx s A with
+  have hG : checkReductionFromG registry D next ctx (.solveAction s A) =
+      (graphActionCases? registry D.graphSources next ctx s A).orElse fun _ =>
+        checkSolveActionReduction registry next ctx s A := by
+    simp only [checkReductionFromG]
+    rfl
+  cases ht : graphActionCases? registry D.graphSources next ctx s A with
   | none =>
       refine accept_of_progressG (cases := actionOriginBranches registry next ctx A s) ?_
         (actionOriginBranches_progress hr)
@@ -555,31 +573,37 @@ theorem accept_solveAction_table {registry : GRuleRegistry Sig}
   | some cs =>
       refine accept_of_progressG (cases := cs) (by rw [hG, ht]; rfl) ?_
       intro c hc
-      unfold tableCasesAt? at ht
-      obtain ⟨e, he, hev⟩ := List.exists_of_findSome?_eq_some ht
+      unfold graphActionCases? at ht
+      split at ht
+      · cases ht
+      rw [hnodes] at ht
+      simp only [List.isEmpty_nil, ↓reduceIte] at ht
+      obtain ⟨g, hg, hev⟩ := List.exists_of_findSome?_eq_some ht
       obtain ⟨u, hu, hcs⟩ := Option.bind_eq_some_iff.mp hev
-      unfold SourceEntry.casesAt? at hcs
+      unfold GraphSource.casesAt? at hcs
       split at hcs
-      · cases hcs
-        obtain ⟨leaf, hleaf, rfl⟩ := List.mem_map.mp hc
-        obtain ⟨N, hN⟩ := node_mem_caseAt (next := next) hu (htable e he).1 (htable e he).2
-          hleaf
-        exact progresses_of_mem_node hN rfl (node_not_mem_of_hasRuleAt hr _)
+      · rename_i cs' hcases
+        split at hcs
+        · cases hcs
+          obtain ⟨leaf, hleaf, rfl⟩ := List.mem_map.mp hc
+          obtain ⟨N, hN⟩ := node_mem_caseAt (next := next) hu (hD g hg).goal
+            ((hD g hg).step u ctx cs' hcases leaf hleaf)
+          exact progresses_of_mem_node hN rfl (node_not_mem_of_hasRuleAt hr _)
+        · cases hcs
       · cases hcs
 
 /-- **An action observed at a slot without a step, other than a `KU`, has a move**: the move is
 the origin of the action, `solveAction`, which the chases propose (`actionOriginMoves`,
 `kuDiscipline`).  Every case of the origin adds a node at the slot: a case of the rules, or a case
-of an entry of the source table, where an entry applies (`accept_solveAction_table`).  For the
+of a graph source, where one applies (`accept_solveAction_table`).  For the
 `K t` of a sending, the case of the rules is the node of `isend` at the slot, with its `KU t`
 logged before it. -/
 theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {ctx : Ctx Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {A : GActionPattern Sig} {s : TimeMetaId}
     (hobs : Constraint.observed A s ∈ readCtx ctx) (hku : ∀ t, A ≠ .KU t)
     (hnr : ∀ n, Constraint.node s n ∉ ctx)
-    (htable : ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ e.recordsGoalStepB = true)
-    (hD : GraphTable D table) :
+    (hD : ∀ g ∈ D.graphSources, g.RecordsGoalStep) :
     acceptedMoves registry D ctx memo next ≠ [] := by
   have hnoRule : hasRuleAt ctx s = false := by
     cases h : hasRuleAt ctx s
@@ -590,8 +614,7 @@ theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
         rw [of_decide_eq_true hcs] at hc
         exact absurd hc (hnr n)
       · cases hcs
-  obtain ⟨m, hm⟩ := accept_solveAction_table (D := D) (next := next) hobs hnoRule
-    htable hD
+  obtain ⟨m, hm⟩ := accept_solveAction_table (D := D) (next := next) hobs hnoRule hD
   refine AttackerMoves.acceptedMoves_ne_nil_of_chase (mem_chaseMoves_of_origin
     (mem_actionOriginMoves hobs ?_) (fun p hp => ?_)) hm
   · unfold originMove?
@@ -731,19 +754,18 @@ theorem unexplained_mem_attackerGoals {registry : GRuleRegistry Sig}
   | _ => simp [Goal.failure] at hgf
 
 /-- **A `KU` that nothing explains has a move**, at a leaf which places the `KU` (`KUPlaced`), from
-a supply that bounds the leaf, where the leaf test leaves it open, and every entry of the source
-table has a goal of formulas and a node at the goal's slot in every case.  The move is in the
+a supply that bounds the leaf, where the leaf test leaves it open, and every graph source of the
+data is an action source each of whose cases records a step at its goal's slot.  The move is in the
 search's last tier (`explainMoves`): the solution of the premise position of the `KU`, or of the
 `In` it is needed for, that a node of the leaf has as a premise (`positionMoves`,
 `solvePremise`), or, at a slot without a
-rule, the origin of a logged `KU` or `K` (`solveAction`, by the rules or by an entry of the table:
+rule, the origin of a logged `KU` or `K` (`solveAction`, by the rules or by a graph source:
 `accept_solveAction_table`). -/
 theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
     (hb : l.next.Bounds l.ctx) (hcl : leafCloses registry l.ctx = false)
-    (htable : ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ e.recordsGoalStepB = true)
-    (hD : GraphTable D table)
+    (hD : ∀ g ∈ D.graphSources, g.RecordsGoalStep)
     (hf : SolvedForm.leafFailure registry D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KU t) s)))))
     (hp : KUPlaced l t s) :
@@ -761,7 +783,8 @@ theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
         ∃ m, searchAccept registry D l.next l.ctx (.solvePremise s k) = some m := by
     intro F h
     obtain ⟨k, hk⟩ := mem_nodePremisePositions_of_hasPremise h
-    exact ⟨k, hk, accept_solvePremise hD hb (headPosition_of_leafCloses hcl hk)⟩
+    exact ⟨k, hk, accept_solvePremise (fun g hg => (hD g hg).action) hb
+      (headPosition_of_leafCloses hcl hk)⟩
   rcases hp with h | h | ⟨h, hr⟩ | ⟨h, hr⟩
   · obtain ⟨k, hk, m, hm⟩ := hpos _ h
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
@@ -772,13 +795,11 @@ theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
     simp only [explainKUMoves, h, ite_true]
     exact List.mem_append_left _ (List.mem_append_right _ (mem_positionMoves_of_mem hk))
-  · obtain ⟨m, hm⟩ := accept_solveAction_table (D := D) (next := l.next) h hr
-      htable hD
+  · obtain ⟨m, hm⟩ := accept_solveAction_table (D := D) (next := l.next) h hr hD
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
     simp only [explainKUMoves, hr, hin _ h, ite_true]
     exact List.mem_append_right _ (List.mem_append_left _ List.mem_cons_self)
-  · obtain ⟨m, hm⟩ := accept_solveAction_table (D := D) (next := l.next) h hr
-      htable hD
+  · obtain ⟨m, hm⟩ := accept_solveAction_table (D := D) (next := l.next) h hr hD
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
     simp only [explainKUMoves, hr, hin _ h, ite_true]
     exact List.mem_append_right _ (List.mem_append_right _ List.mem_cons_self)
@@ -788,12 +809,12 @@ premise at its slot, from a supply that bounds the leaf, where the leaf test lea
 move is in the search's last tier (`explainMoves`): the solution of the premise position of the node
 whose premise the `KD` is (`positionMoves`, `solvePremise`), by its chain. -/
 theorem acceptedMoves_ne_nil_of_unexplainedKD {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
     (hb : l.next.Bounds l.ctx) (hcl : leafCloses registry l.ctx = false)
     (hf : SolvedForm.leafFailure registry D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KD t) s)))))
-    (hp : l.ctx.hasPremise (.KD t) s = true) (hD : GraphTable D table) :
+    (hp : l.ctx.hasPremise (.KD t) s = true) (hD : ∀ g ∈ D.graphSources, g.premise = none) :
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨need, hg⟩ := unexplained_mem_attackerGoals hf
   obtain ⟨k, hk⟩ := mem_nodePremisePositions_of_hasPremise hp

@@ -16,8 +16,8 @@ invariant of formulas (`guardedInv`, `LocalInv.ofFormulas`): the pieces that add
 parts of the context's formulas, their bodies with a bound variable renamed, through a
 substitution the checker asks to be capture-free, which keeps what the check reads of a universal
 (`universalsDecided_subst`), the residuals of instances of their universals, which rename their
-binders apart where one would capture (`universalsDecided_substApart`), and a source table's
-leaves renamed, capture-free; a substitution of a definition is capture-checked too
+binders apart where one would capture (`universalsDecided_substApart`), and the cases of graph
+sources renamed, capture-free; a substitution of a definition is capture-checked too
 (`Checker.substFormula`); and a rewriting, in a context that passes the shape tests over a
 structural carrier, rewrites a pattern into one with the same metavariables
 (`metas_iff_of_openEq`), so it runs where the shape tests hold (`guarded_rewrites`).  No piece
@@ -320,10 +320,11 @@ theorem holds_guardedInv {ctx : Ctx Sig} : (guardedInv (Sig := Sig)).Holds ctx �
 
 /-- **Every piece keeps the invariant**: a conjunct or a disjunct of a formula whose universals
 are decided has them decided, and so has the body of an existential, through a capture-free
-substitution, and the residual of an instance; a case of the table renames a leaf that keeps it. -/
+substitution, and the residual of an instance; a case of a graph source renames a leaf that keeps
+it. -/
 theorem guarded_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} (ht : guardedInv.OnTable table) :
-    ∀ p : Piece Sig, p.Keeps registry table guardedInv :=
+    {sources : List (GraphSource Sig)} (ht : guardedInv.OnSources sources) :
+    ∀ p : Piece Sig, p.Keeps registry sources guardedInv :=
   LocalInv.ofFormulas_keeps registry
     (fun hp h => by
       cases hp <;> simp only [universalsDecided, Bool.and_eq_true] at h <;>

@@ -24,6 +24,11 @@ meta import Tamalean.Theories
   construction of `sign` at the goal, and for each other step that can log it (a `coerce`, a
   construction of `exp`, `mult` or `inv`) a receipt of an honest output and a construction before
   it.
+* **The possibility analysis** of Diffie–Hellman keys keeps the invariant of the completeness
+  statements, whatever the model, since it gives no case (`keyGraphSource_keepsInvariant`); on
+  `dh.spthy`'s base model, in the form `certify` reads, the scope admits it as a graph source
+  (`GraphScope`) with its certificate over the traces the model's criteria keep
+  (`SourcesCertified`).
 * **For the criteria's traces**, which `certify` reads (`DefaultGraphSourcesUnderCriteria`): the
   same sources without the constructions at the theory's symbols at the goal, which normal
   construction rules out there: on LAK06 no case of `⊕`, on `dh.spthy` none of `exp`, `mult` and
@@ -34,7 +39,7 @@ meta import Tamalean.Theories
   `Alice_send` took is a step of `Alice_send`, which logs no action and has no edge or chain from
   its slot.  It neither reads nor concludes a `KD`, so the invariant asks nothing of it
   (`Invariant.followed`).
-* The certificates' axioms.
+* The certificates' axioms, and those of the possibility analysis keeping the invariant.
 -/
 
 public section
@@ -229,6 +234,54 @@ example (C : Ctx protocolSig) (s : TimeMetaId) (θ : TermMetaId → protocolSig.
   .of_noKD (show (DeconstructionFirst.readsKD Alice_send.rule ||
     DeconstructionFirst.concludesKD Alice_send.rule) = false by decide)
 
+open Tamalean.Theories.DHGroup.PossCover in
+/-- **The possibility analysis keeps the invariant of the completeness statements**
+(`GraphSource.KeepsInvariant`), whatever the model: at `KU` of an honest key it gives no case,
+elsewhere it declines (`keyGraphSource`), so there is no case to keep it and none to record a
+step, and its goal, `KU(?0)` logged at `#0`, is an action.  So the completeness statements'
+scope admits it as a graph source (`GraphScope`); the statement about a `.spthy` lemma asks its
+certificate over the traces the criteria keep (`LemmaScope.sourcesCertified`). -/
+theorem keyGraphSource_keepsInvariant {S : GProtocolSignature} (registry : GRuleRegistry S)
+    [RegistryEvidence registry] (Y : Tamalean.Theories.DHGroup.Symbols S.toGTermSignature)
+    (names : List String) :
+    (keyGraphSource registry Y names).KeepsInvariant registry :=
+  .of_noCases rfl rfl fun u ctx cs h => by
+    simp only [keyGraphSource] at h
+    split at h
+    · exact (Option.some.inj h).symm
+    · cases h
+
+open Tamalean.Theories.DHGroup.PossCover in
+/-- The possibility analysis on `dh.spthy`'s base model, in the form `certify` reads: the third of
+the model's graph sources for its criteria (`PossibilityLaw.graphSourcesUnderCriteria`). -/
+private abbrev possibility : GraphSource protocolSig :=
+  keyGraphSource baseRegistry PossibilityLaw.view.S PossibilityLaw.names
+
+example : PossibilityLaw.graphSourcesUnderCriteria[2]? = some possibility := rfl
+
+/-- The data of the model's criteria, with the possibility analysis as their graph source. -/
+private abbrev possibilityData : CriteriaData protocolSig :=
+  (HasRedundancyCriteria.criteria (registry := baseRegistry)).checkerData.withGraphSources
+    [possibility]
+
+open Tamalean.Theories.DHGroup.PossCover in
+/-- **On `dh.spthy`'s base model, the possibility analysis in the form `certify` reads is a graph
+source the completeness statements' scope admits**: its cases keep the invariant (`GraphScope`),
+and it is certified over the traces the model's criteria keep (`SourcesCertified`, as
+`LemmaScope.sourcesCertified` asks), by the certificate `certify` reads
+(`CertifiedGraphSourcesOn`, from `keyGraphSource_extendsOn`). -/
+example : Search.GraphScope baseRegistry possibilityData [] ∧
+    Search.SourcesCertified baseRegistry possibilityData []
+      (HasRedundancyCriteria.criteria (registry := baseRegistry)).NonRedundant :=
+  ⟨⟨fun g hg => .inr (by
+      rw [List.mem_singleton.mp hg]
+      exact keyGraphSource_keepsInvariant baseRegistry _ _)⟩,
+    ⟨fun g hg => .inr (by
+      rw [List.mem_singleton.mp hg]
+      exact keyGraphSource_extendsOn baseRegistry PossibilityLaw.view PossibilityLaw.carrier rfl
+        PossibilityLaw.names PossibilityLaw.table PossibilityLaw.table_valid ExposureLaw.payload
+        ExposureLaw.frFromFresh _)⟩⟩
+
 end DH
 
 /-! ## The axioms -/
@@ -268,6 +321,14 @@ info: 'Tamalean.Core.Refutation.Checker.GraphSource.ExtendsOn.of_union' depends 
 -/
 #guard_msgs in
 #print axioms GraphSource.ExtendsOn.of_union
+
+/--
+info: 'Tamalean.Test.Sources.InvariantGraphSources.keyGraphSource_keepsInvariant' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms keyGraphSource_keepsInvariant
 
 /--
 info: 'Tamalean.Core.Exposure.graphSource_optimized_extendsOn' depends on axioms: [propext, Classical.choice, Quot.sound]

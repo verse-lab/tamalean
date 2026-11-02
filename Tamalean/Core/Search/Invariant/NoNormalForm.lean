@@ -11,10 +11,10 @@ arrangement of AC factors) is added only by the variant splits (`variants`, `def
 `sortVariants`), for a symbol the carrier has a table of variants for, and by the marking of a
 construction node (`constructionNormal`), which only a carrier with such a table admits.  So over
 a carrier without one, no context the checker reaches from a seed without such a condition has
-one (`Invariant.noNormalForm`), where the source table's leaves have none.
+one (`Invariant.noNormalForm`), where the cases of the graph sources have none.
 
 The invariant is one of the framework's (`noNormalFormInv`, in the category of normal-form
-conditions).  Of the pieces of a case, only a case of the source table may add one, and it
+conditions).  Of the pieces of a case, only a case of a graph source may add one, and it
 renames a leaf that has none; the two rewrites keep a normal-form condition one and make no other
 constraint one.
 -/
@@ -93,20 +93,20 @@ theorem holds_noNormalFormInv {ctx : Ctx Sig} :
   | irreducibleAC p => exact absurd hc (h p).2
   | _ => rfl
 
-/-- **Every piece keeps the invariant**: a case of the table renames a leaf without a normal-form
-condition; no other piece adds one. -/
+/-- **Every piece keeps the invariant**: a case of a graph source renames a leaf without a
+normal-form condition, with its goal behind it; no other piece adds one. -/
 theorem noNormalForm_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} (ht : noNormalFormInv.OnTable table) :
-    ∀ p : Piece Sig, p.Keeps registry table noNormalFormInv := by
+    {sources : List (GraphSource Sig)} (ht : noNormalFormInv.OnSources sources) :
+    ∀ p : Piece Sig, p.Keeps registry sources noNormalFormInv := by
   intro p
   cases p
-  case imported e n u leaf =>
+  case imported g n u leaf =>
     intro _ _ _ hf _ _ _ c hc
-    obtain ⟨-, he, hleaf, -⟩ := hf
+    obtain ⟨-, hg, cs, hcs, hleaf, -⟩ := hf
     obtain ⟨d, hd, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hc).1
     exact (Constraint.isIrreducible_rename _ _ d).trans
-      ((ht e he).2 leaf hleaf d hd)
-  all_goals exact Piece.keeps_of_framed registry table rfl
+      ((ht g hg).2 _ _ cs hcs leaf hleaf d (List.mem_append_left _ hd))
+  all_goals exact Piece.keeps_of_framed registry sources rfl
 
 /-- **Both rewrites keep the invariant**: they keep a normal-form condition one, and make no other
 constraint one. -/

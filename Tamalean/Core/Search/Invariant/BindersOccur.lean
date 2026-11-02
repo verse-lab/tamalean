@@ -28,7 +28,7 @@ The invariant is one of the framework's, an invariant of formulas (`bindersInv`,
 * They add the residuals of instances of the context's universals.  An instance whose substitution
   would capture first renames its binders by injective maps, which keeps them occurring too
   (`bindersOccur_substApart`).
-* A case of a source table renames a leaf's formulas, capture-free.
+* A case of a graph source renames a leaf's formulas, capture-free.
 * A substitution of a definition is capture-checked too (`Checker.substFormula`).
 * A rewriting (`normalize`) in a context that passes the shape tests over a structural carrier
   rewrites a pattern into one with the same metavariables (`metas_iff_of_openEq`), so it runs
@@ -252,10 +252,10 @@ theorem holds_bindersInv {ctx : Ctx Sig} : (bindersInv (Sig := Sig)).Holds ctx �
 
 /-- **Every piece keeps the invariant**: a conjunct or a disjunct of a formula whose binders occur
 has them occurring, and so has the body of an existential, through a capture-free substitution, and
-the residual of an instance; a case of the table renames a leaf that keeps it. -/
+the residual of an instance; a case of a graph source renames a leaf that keeps it. -/
 theorem binders_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} (ht : bindersInv.OnTable table) :
-    ∀ p : Piece Sig, p.Keeps registry table bindersInv :=
+    {sources : List (GraphSource Sig)} (ht : bindersInv.OnSources sources) :
+    ∀ p : Piece Sig, p.Keeps registry sources bindersInv :=
   LocalInv.ofFormulas_keeps registry
     (fun hp h => by
       cases hp <;> simp only [NNFFormula.bindersOccur, Bool.and_eq_true] at h <;>

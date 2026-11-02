@@ -1372,6 +1372,14 @@ private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks regis
   RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
+/-- **MinimalPSK's table is in the scope**: every entry of it is in the scope, checked with the
+criteria's own data and the model's evidence, which is the checks' own record, and with no leaf
+closed in Lean's context, which the kernel decides (`TableScope.of_scopeB`). -/
+private theorem tableScope : TableScope registry (D.withGraphSources []) registry_sourceTable :=
+  TableScope.of_scopeB evidence_eq rfl
+    (fun e he => (registry_sourceTable.checked e he).checks) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel)
+
 /-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants or
 groups, argument-wise at every constructor, rules without destructors whose side conditions are on
 variables, Tamarin's intruder (the attacker's rules, `pub` and `gen_fresh`, the construction rule
@@ -1393,11 +1401,7 @@ theorem modelScope : ModelScope registry D where
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
   argwise := fun f => by cases f <;> decide +kernel
-  graphTable := ⟨registry_sourceTable,
-    TableScope.of_scopeB evidence_eq rfl
-      (fun e he => (registry_sourceTable.checked e he).checks) (by decide +kernel)
-      (by decide +kernel) (by decide +kernel),
-    ⟨rfl, by decide +kernel⟩⟩
+  graphSources := ⟨registry_sourceTable, tableScope, .ofTable rfl⟩
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
@@ -1428,7 +1432,9 @@ private def nonceSecrecy : TraceFormula protocolSig :=
 /-- **MinimalPSK's nonce secrecy is a lemma of the scope** of the statement about the lemma
 (`LemmaScope`), with no reused lemma: the model's and the criteria's parts above, and the
 lemma's, which the kernel decides: it is closed, its seed passes the checks of the seed's part of
-the scope, the witness evaluator decides its negation, and it is guarded as Tamarin asks. -/
+the scope, the witness evaluator decides its negation, and it is guarded as Tamarin asks.  Its
+graph sources are its table's entries, which their plan checks certify: no certificate is asked
+of them (`SourcesCertified.ofTable`). -/
 private theorem nonceSecrecyScope : LemmaScope registry D nonceSecrecy [] [registryPairingHead]
     (some registryFreshNames) (some registryDeconstructionFirst) where
   model := modelScope
@@ -1437,6 +1443,7 @@ private theorem nonceSecrecyScope : LemmaScope registry D nonceSecrecy [] [regis
   seed := by decide +kernel
   negationDecided := by decide +kernel
   guarded := by decide +kernel
+  sourcesCertified := ⟨registry_sourceTable, tableScope, .ofTable rfl⟩
 
 /-- **`certify` proves MinimalPSK's nonce secrecy, reports an attack on it, or runs out of
 fuel**, whatever the fuel (`certify_proves`): the data `certify` runs with are the criteria's own
@@ -2022,7 +2029,7 @@ theorem knownLateModelScope : ModelScope registry knownD where
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
   argwise := fun f => by cases f <;> decide +kernel
-  graphTable := ⟨[], TableScope.nil, GraphTable.nil rfl⟩
+  graphSources := ⟨[], TableScope.nil, .ofTable rfl⟩
   tables := ⟨nofun, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
@@ -2041,6 +2048,7 @@ example : LemmaScope registry knownD knownFirst [] [registryPairingHead]
   seed := by decide +kernel
   negationDecided := by decide +kernel
   guarded := by decide +kernel
+  sourcesCertified := ⟨[], TableScope.nil, .ofTable rfl⟩
 
 /-- The search from the seed of `knownFirst` with `fuel`, and each of its open leaves: whether its
 path ran out of fuel, the condition of the solved check it fails first, whether that is a `KU`
@@ -2162,11 +2170,13 @@ run_meta do
   for thm in [``SourceEntry.casesAt?_toGraphSource_eq, ``SourceEntry.useAtAction?_toGraphSource,
       ``findSome?_toGraphSource, ``graphActionCases?_graphSources,
       ``SourceEntry.graphSourcesExtendOn, ``SourceEntry.graphSourcesExtendOn_all,
-      ``graphPremiseCases?_graphSources, ``GraphTable.goal_isNode, ``GraphTable.cases,
-      ``GraphTable.checkReductionFromG_solveAction,
-      ``GraphTable.checkReductionFromG_solvePremise, ``GraphTable.nil, ``TableScope.of_scopeB,
+      ``graphPremiseCases?_graphSources, ``graphPremiseCases?_of_actions,
+      ``checkReductionFromG_cases_of_actions, ``checkReductionFromG_solvePremise_of_actions,
+      ``GraphScope.ofTable, ``SourcesCertified.ofTable, ``TableScope.keepsInvariant,
+      ``ModelScope.keepsInvariant,
+      ``GraphSource.KeepsInvariant.of_noCases, ``TableScope.of_scopeB,
       ``termCondition_mem_caseAt, ``formulasAndSortsB_of_formulasOnlyB,
-      ``CriteriaScope.withSources, ``ModelScope.tableScope, ``ModelScope.graphTableOf,
+      ``CriteriaScope.withSources, ``ModelScope.tableScope, ``ModelScope.graphScope,
       ``AttackerMoves.accept_of_progressG, ``Tamalean.Core.GTermPattern.subst_congr,
       ``Reached.invariant, ``checkLeafPlan_reached, ``SearchReachable.reached,
       ``modelScope, ``TableScope.checkedOn] do

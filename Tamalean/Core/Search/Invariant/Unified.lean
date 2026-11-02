@@ -46,7 +46,7 @@ The invariant is one of the framework's (`unifiedInv`, in the categories of node
   structural carrier, rewrites a term into one of the same value under every valuation: this
   obligation rests on the shape tests of the old context, so it is kept where they hold
   (`LocalInv.RewritesWhere`);
-* a case of the source table is a renamed leaf, which keeps both.
+* a case of a graph source is a renamed leaf, which keeps both with its goal behind it.
 -/
 
 @[expose] public section
@@ -509,7 +509,7 @@ theorem unifiedIn_replaceP {registry : GRuleRegistry Sig}
     rw [Node.eval_action_replaceP n (hinst s n hd θ), hvalA θ B (hsh.observed hB)]
     exact hu θ (hU θ hθ)
 
-/-! ## The source table -/
+/-! ## The cases of a graph source -/
 
 theorem rename_isFormulaOrSort (σ : TermMetaId → Sig.GTermPattern)
     (ρ : TimeMetaId → TimeMetaId) (c : Constraint Sig) :
@@ -575,12 +575,12 @@ theorem rename_eq_atom {σ : TermMetaId → Sig.GTermPattern} {ρ : TimeMetaId �
   | _ => simp [Constraint.rename] at h
 
 /-- **A goal's positive atom, renamed into a case, is in the using context's expansion**, where
-the entry applies there (`SourceEntry.goalAt`): the goal's constraints, with the use's patterns
+the source applies there (`GraphSource.goalAt`): the goal's constraints, with the use's patterns
 and slots, are. -/
 theorem renamed_goal_mem_expand (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {e : SourceEntry Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig}
-    (hgoalAt : e.goalAt registry ctx u = true) {g : Constraint Sig} (hg : g ∈ e.goal)
-    {a' : FormulaAtom Sig} (hga : e.renameAt next u g = .formula (.atom true a')) :
+    {gs : GraphSource Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig}
+    (hgoalAt : gs.goalAt registry ctx u = true) {g : Constraint Sig} (hg : g ∈ gs.goal)
+    {a' : FormulaAtom Sig} (hga : gs.renameAt next u g = .formula (.atom true a')) :
     Constraint.formula (.atom true a') ∈ ctx.expand := by
   obtain ⟨a₀, rfl, -⟩ := rename_eq_atom hga
   have hfound := List.all_eq_true.mp hgoalAt _ hg
@@ -589,90 +589,105 @@ theorem renamed_goal_mem_expand (registry : GRuleRegistry Sig) [RegistryEvidence
       .formula (.atom true a') :=
     (rename_goal_atom hg u.termOf u.slotOf next.term next.slot).symm.trans hga
   rw [hr] at hfound
-  simp only [Constraint.foundIn] at hfound
+  simp only [Constraint.foundInCtx, Constraint.isNode, Bool.false_eq_true, ↓reduceIte,
+    Constraint.foundIn] at hfound
   exact List.contains_iff_mem.mp hfound.2
 
 section CaseAt
 
-variable (registry : GRuleRegistry Sig) [RegistryEvidence registry] {e : SourceEntry Sig}
+variable (registry : GRuleRegistry Sig) [RegistryEvidence registry] {g : GraphSource Sig}
   {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
 
+/-- **A constraint of a leaf with its goal behind it that is no formula and no sort condition is
+the leaf's**: the goal has formulas and sort conditions only. -/
+theorem mem_leaf_of_mem_append_goal (hgoal : g.goal.formulasAndSortsB = true)
+    {c : Constraint Sig} (hc : c ∈ leaf ++ g.goal) (hf : c.isFormulaOrSort = false) :
+    c ∈ leaf := by
+  rcases List.mem_append.mp hc with hc | hc
+  · exact hc
+  · rw [List.all_eq_true.mp hgoal c hc] at hf
+    cases hf
+
 /-- **A case keeps what is no formula and no sort condition of its leaf**, renamed: the goal it
-leaves out has formulas and sort conditions only. -/
-theorem caseAt_keep (hgoal : e.goal.formulasAndSortsB = true) {c : Constraint Sig}
-    (hc : c ∈ leaf) (hf : c.isFormulaOrSort = false) :
-    e.renameAt next u c ∈ (leaf.map (e.renameAt next u)).filter
-      fun c => !(e.goal.map (e.renameAt next u)).contains c := by
-  refine List.mem_filter.mpr ⟨List.mem_map_of_mem hc, ?_⟩
-  cases hin : (e.goal.map (e.renameAt next u)).contains (e.renameAt next u c)
+leaves out has formulas and sort conditions only, and so has the goal behind the leaf. -/
+theorem caseAt_keep (hgoal : g.goal.formulasAndSortsB = true) {c : Constraint Sig}
+    (hc : c ∈ leaf ++ g.goal) (hf : c.isFormulaOrSort = false) :
+    g.renameAt next u c ∈ (leaf.map (g.renameAt next u)).filter
+      fun c => !(g.goal.map (g.renameAt next u)).contains c := by
+  refine List.mem_filter.mpr
+    ⟨List.mem_map_of_mem (mem_leaf_of_mem_append_goal hgoal hc hf), ?_⟩
+  cases hin : (g.goal.map (g.renameAt next u)).contains (g.renameAt next u c)
   · rfl
   · exfalso
-    obtain ⟨g, hg, hgc⟩ := List.mem_map.mp (List.contains_iff_mem.mp hin)
-    have h1 := List.all_eq_true.mp hgoal g hg
-    have h2 : (e.renameAt next u g).isFormulaOrSort = (e.renameAt next u c).isFormulaOrSort := by
-      rw [hgc]
-    have hren : ∀ c, e.renameAt next u c = c.rename (useSubst u.termOf (ctxTermCeil e.goal)
-        next.term) (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot) := fun _ => rfl
+    obtain ⟨d, hd, hdc⟩ := List.mem_map.mp (List.contains_iff_mem.mp hin)
+    have h1 := List.all_eq_true.mp hgoal d hd
+    have h2 : (g.renameAt next u d).isFormulaOrSort = (g.renameAt next u c).isFormulaOrSort := by
+      rw [hdc]
+    have hren : ∀ c, g.renameAt next u c = c.rename (useSubst u.termOf (ctxTermCeil g.goal)
+        next.term) (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) := fun _ => rfl
     rw [hren, hren, rename_isFormulaOrSort, rename_isFormulaOrSort, h1, hf] at h2
     cases h2
 
-/-- **A positive atom of a leaf, renamed, is the case's or the using context's**, where the entry
-applies there: an atom the case leaves out is the goal's, renamed, and the using context's in
-its expansion (`renamed_goal_mem_expand`). -/
-theorem caseAt_atom_expand (hgoalAt : e.goalAt registry ctx u = true) {c : Constraint Sig}
-    (hc : c ∈ leaf) {a' : FormulaAtom Sig}
-    (hca : e.renameAt next u c = .formula (.atom true a')) :
-    Constraint.formula (.atom true a') ∈ (leaf.map (e.renameAt next u)).filter
-        (fun c => !(e.goal.map (e.renameAt next u)).contains c) ∨
+/-- **A positive atom of a leaf or of its goal, renamed, is the case's or the using context's**,
+where the source applies there: an atom the case leaves out is the goal's, renamed, and the using
+context's in its expansion (`renamed_goal_mem_expand`). -/
+theorem caseAt_atom_expand (hgoalAt : g.goalAt registry ctx u = true) {c : Constraint Sig}
+    (hc : c ∈ leaf ++ g.goal) {a' : FormulaAtom Sig}
+    (hca : g.renameAt next u c = .formula (.atom true a')) :
+    Constraint.formula (.atom true a') ∈ (leaf.map (g.renameAt next u)).filter
+        (fun c => !(g.goal.map (g.renameAt next u)).contains c) ∨
       Constraint.formula (.atom true a') ∈ ctx.expand := by
-  cases hin : (e.goal.map (e.renameAt next u)).contains (e.renameAt next u c)
-  · rw [← hca]
-    exact .inl (List.mem_filter.mpr ⟨List.mem_map_of_mem hc, by rw [hin]; rfl⟩)
-  · obtain ⟨g, hg, hgc⟩ := List.mem_map.mp (List.contains_iff_mem.mp hin)
-    exact .inr (renamed_goal_mem_expand registry hgoalAt hg (hgc.trans hca))
+  rcases List.mem_append.mp hc with hc | hc
+  · cases hin : (g.goal.map (g.renameAt next u)).contains (g.renameAt next u c)
+    · rw [← hca]
+      exact .inl (List.mem_filter.mpr ⟨List.mem_map_of_mem hc, by rw [hin]; rfl⟩)
+    · obtain ⟨d, hd, hdc⟩ := List.mem_map.mp (List.contains_iff_mem.mp hin)
+      exact .inr (renamed_goal_mem_expand registry hgoalAt hd (hdc.trans hca))
+  · exact .inr (renamed_goal_mem_expand registry hgoalAt hc hca)
 
-/-- **A positive atom of a leaf that is no ordering, renamed, is the case's or the using
-context's.** -/
-theorem caseAt_atom (hgoalAt : e.goalAt registry ctx u = true) {c : Constraint Sig}
-    (hc : c ∈ leaf) {a' : FormulaAtom Sig} (hca : e.renameAt next u c = .formula (.atom true a'))
-    (hlt : ∀ i j, a' ≠ .tLt i j) :
-    Constraint.formula (.atom true a') ∈ ((leaf.map (e.renameAt next u)).filter
-      fun c => !(e.goal.map (e.renameAt next u)).contains c) ++ ctx := by
+/-- **A positive atom of a leaf or of its goal that is no ordering, renamed, is the case's or the
+using context's.** -/
+theorem caseAt_atom (hgoalAt : g.goalAt registry ctx u = true) {c : Constraint Sig}
+    (hc : c ∈ leaf ++ g.goal) {a' : FormulaAtom Sig}
+    (hca : g.renameAt next u c = .formula (.atom true a')) (hlt : ∀ i j, a' ≠ .tLt i j) :
+    Constraint.formula (.atom true a') ∈ ((leaf.map (g.renameAt next u)).filter
+      fun c => !(g.goal.map (g.renameAt next u)).contains c) ++ ctx := by
   rcases caseAt_atom_expand registry hgoalAt hc hca with h | h
   · exact List.mem_append_left _ h
   · exact List.mem_append_right _ (mem_of_mem_expand_atom hlt h)
 
-/-- **A solution of a case solves its leaf, through the renaming.** -/
-theorem caseAt_unifies (hgoalAt : e.goalAt registry ctx u = true) {θ : Sig.TermValuation}
-    (hθ : Unifies θ (((leaf.map (e.renameAt next u)).filter
-      fun c => !(e.goal.map (e.renameAt next u)).contains c) ++ ctx)) :
-    Unifies (fun m => (useSubst u.termOf (ctxTermCeil e.goal) next.term m).eval θ) leaf :=
+/-- **A solution of a case solves its leaf with its goal behind it, through the renaming.** -/
+theorem caseAt_unifies (hgoalAt : g.goalAt registry ctx u = true) {θ : Sig.TermValuation}
+    (hθ : Unifies θ (((leaf.map (g.renameAt next u)).filter
+      fun c => !(g.goal.map (g.renameAt next u)).contains c) ++ ctx)) :
+    Unifies (fun m => (useSubst u.termOf (ctxTermCeil g.goal) next.term m).eval θ)
+      (leaf ++ g.goal) :=
   fun a b hm => by
     have := hθ _ _ (caseAt_atom registry hgoalAt hm rfl fun _ _ => nofun)
     rwa [GTermPattern.eval_subst, GTermPattern.eval_subst] at this
 
 end CaseAt
 
-/-- **A case of an entry keeps both conjuncts**, where the entry's leaf does and its goal has no
-constraint but formulas: the case renames the leaf's nodes, edges, equations and observations
-alike, keeps every node and edge, and leaves out only constraints of the goal, renamed, which the
-using context has (`SourceEntry.goalAt`).  A solution of the case gives, through the renaming, a
-solution of the leaf. -/
+/-- **A case of a graph source keeps both conjuncts**, where its leaf does with the goal behind
+it and the goal has no constraint but formulas and sort conditions: the case renames the leaf's
+nodes, edges, equations and observations alike, keeps every node and edge, and leaves out only
+constraints of the goal, renamed, which the using context has (`GraphSource.goalAt`).  A solution
+of the case gives, through the renaming, a solution of the leaf with its goal. -/
 theorem unifiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {e : SourceEntry Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
-    (hgoal : e.goal.formulasAndSortsB = true) (hgoalAt : e.goalAt registry ctx u = true)
-    (hleaf : UnifiedIn leaf leaf) :
-    UnifiedIn (((leaf.map (e.renameAt next u)).filter
-        fun c => !(e.goal.map (e.renameAt next u)).contains c) ++ ctx)
-      ((leaf.map (e.renameAt next u)).filter
-        fun c => !(e.goal.map (e.renameAt next u)).contains c) := by
-  set σ := useSubst u.termOf (ctxTermCeil e.goal) next.term
-  have hren : ∀ c, e.renameAt next u c = c.rename σ
-      (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot) := fun _ => rfl
+    {g : GraphSource Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
+    (hgoal : g.goal.formulasAndSortsB = true) (hgoalAt : g.goalAt registry ctx u = true)
+    (hleaf : UnifiedIn (leaf ++ g.goal) (leaf ++ g.goal)) :
+    UnifiedIn (((leaf.map (g.renameAt next u)).filter
+        fun c => !(g.goal.map (g.renameAt next u)).contains c) ++ ctx)
+      ((leaf.map (g.renameAt next u)).filter
+        fun c => !(g.goal.map (g.renameAt next u)).contains c) := by
+  set σ := useSubst u.termOf (ctxTermCeil g.goal) next.term
+  have hren : ∀ c, g.renameAt next u c = c.rename σ
+      (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) := fun _ => rfl
   refine ⟨fun s k t l he => ?_, fun s n₁ hn₁ => ?_⟩
   · obtain ⟨c, hc, hce⟩ := List.mem_map.mp (List.mem_filter.mp he).1
     obtain ⟨s₀, t₀, rfl, rfl, rfl⟩ := rename_eq_edge (hren c ▸ hce)
-    obtain ⟨n, n', F, G, hn, hn', hF, hG, hu⟩ := hleaf.1 s₀ k t₀ l hc
+    obtain ⟨n, n', F, G, hn, hn', hF, hG, hu⟩ := hleaf.1 s₀ k t₀ l (List.mem_append_left _ hc)
     refine ⟨_, _, F.subst σ, G.subst σ, List.mem_append_left _ (caseAt_keep hgoal hn rfl),
       List.mem_append_left _ (caseAt_keep hgoal hn' rfl), ?_, ?_, fun θ hθ => ?_⟩
     · rw [Node.conclusion?_rename, hF]; rfl
@@ -684,7 +699,7 @@ theorem unifiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence regist
     intro A₁ hA₁
     rw [Node.actions_rename] at hA₁
     obtain ⟨A, hA, rfl⟩ := List.mem_map.mp hA₁
-    obtain ⟨B, hB, hu⟩ := hleaf.2 s₀ n hc A hA
+    obtain ⟨B, hB, hu⟩ := hleaf.2 s₀ n (List.mem_append_left _ hc) A hA
     refine ⟨B.subst σ, caseAt_atom registry hgoalAt hB rfl fun _ _ => nofun, fun θ hθ => ?_⟩
     rw [GActionPattern.eval_subst, GActionPattern.eval_subst]
     exact hu _ (caseAt_unifies registry hgoalAt hθ)
@@ -758,11 +773,11 @@ theorem EdgeFrom.joins {registry : GRuleRegistry Sig} {ctx C : Ctx Sig} {s : Tim
 /-- **Every piece keeps the invariant**: a step observes its node's actions next to it and its
 exploitation's edges join the premise to the step that concludes it; a recorded step and its
 exploitation likewise, its node of a rule without actions; a `coerce` logs the `KU` the context
-logs; an edge joins what the equations beside it equate; a case of the table renames a leaf that
-keeps both; every other piece adds no node and no edge. -/
+logs; an edge joins what the equations beside it equate; a case of a graph source renames a leaf
+that keeps both with its goal behind it; every other piece adds no node and no edge. -/
 theorem unified_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} (ht : unifiedInv.OnTable table) :
-    ∀ p : Piece Sig, p.Keeps registry table unifiedInv := by
+    {sources : List (GraphSource Sig)} (ht : unifiedInv.OnSources sources) :
+    ∀ p : Piece Sig, p.Keeps registry sources unifiedInv := by
   intro p
   cases p
   case step lr u off p base =>
@@ -796,13 +811,14 @@ theorem unified_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     simp only [Constraint.edge.injEq] at he
     obtain ⟨rfl, rfl, rfl, rfl⟩ := he
     exact EdgeFrom.joins hf hctx
-  case imported e n u leaf =>
+  case imported g n u leaf =>
     intro _ _ _ hf _ hctx hp
-    obtain ⟨rfl, he, hleaf, happ, -⟩ := hf
-    simp only [SourceEntry.appliesAt, Bool.and_eq_true] at happ
-    exact ((unifiedIn_caseAt registry (ht e he).1 happ.1.1.1 (holds_unifiedInv.mp ((ht e he).2 leaf hleaf))).mono
+    obtain ⟨rfl, hg, cs, hcs, hleaf, happ, -⟩ := hf
+    simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
+    exact ((unifiedIn_caseAt registry (ht g hg).1 happ.1.1
+      (holds_unifiedInv.mp ((ht g hg).2 _ _ cs hcs leaf hleaf))).mono
       fun _ hd => (List.mem_append.mp hd).elim (fun h => hp h) fun h => hctx h).good
-  all_goals exact Piece.keeps_of_framed registry table rfl
+  all_goals exact Piece.keeps_of_framed registry sources rfl
 
 /-- **Both rewrites keep the invariant, with the shape tests**: a substitution keeps the defining
 equation, which every solution of the case solves (`unifiedIn_substitute`); a rewriting of a

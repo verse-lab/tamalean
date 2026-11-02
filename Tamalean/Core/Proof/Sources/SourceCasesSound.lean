@@ -507,14 +507,17 @@ theorem SourceEntry.casesAt?_toGraphSource_eq {registry : GRuleRegistry Sig}
   · simp only [hg, Bool.false_eq_true, ↓reduceIte, SourceEntry.appliesAt, Bool.and_false]
 
 /-- An entry's goal action is its graph source's. -/
+theorem SourceEntry.goalAction?_toGraphSource (e : SourceEntry Sig) :
+    e.toGraphSource.goalAction? = e.goalAction? := by
+  rcases e with ⟨goal, plan, leaves, guard, seeds⟩
+  simp only [GraphSource.goalAction?, SourceEntry.goalAction?, SourceEntry.toGraphSource]
+  split <;> split <;> simp_all
+
+/-- An entry's use at an action goal is its graph source's. -/
 theorem SourceEntry.useAtAction?_toGraphSource (e : SourceEntry Sig) (A : GActionPattern Sig)
     (s : TimeMetaId) : e.toGraphSource.useAtAction? A s = e.useAt? A s := by
-  have h : e.toGraphSource.goalAction? = e.goalAction? := by
-    rcases e with ⟨goal, plan, leaves, guard, seeds⟩
-    simp only [GraphSource.goalAction?, SourceEntry.goalAction?, SourceEntry.toGraphSource]
-    split <;> split <;> simp_all
   unfold GraphSource.useAtAction? SourceEntry.useAt?
-  rw [h]
+  rw [e.goalAction?_toGraphSource]
   cases e.goalAction? with
   | none => rfl
   | some p => rfl

@@ -16,7 +16,7 @@ Every invariant of the contexts the checker reaches (`Reached`) says that each c
 context is good in it, where goodness only grows with the context, and constrains only some kinds
 of constraints (`LocalInv`).  Every case of a reduction in the scope is a few **pieces** in front
 of the context (`Piece`): a part of a formula, equations, time atoms, a step of a rule with its
-premises exploited, an edge, a chain, a case of the source table, and a few more.  Each piece is
+premises exploited, an edge, a chain, a case of a graph source, and a few more.  Each piece is
 its construction data, the arguments of the function the checker builds it with (`Piece.denote`),
 and what the checker read them off (`Piece.Fits`): the formula of the context it is a part of, the
 premise or action a rule's pattern was unified with, the chain it continues.  The two reductions
@@ -203,9 +203,10 @@ inductive Piece (Sig : GProtocolSignature) where
   | edge (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
   /-- The chain from the conclusion of `#d` to premise `l` of `#t`. -/
   | chain (d t : TimeMetaId) (l : Nat)
-  /-- The case `leaf` of the source table's entry `e` at the use `u`, renamed above the supply
-  `next`, without the goal's constraints (`SourceEntry.caseAt`). -/
-  | imported (e : SourceEntry Sig) (next : Supply) (u : EntryUse Sig) (leaf : Ctx Sig)
+  /-- The case `leaf` of the graph source `g` at the use `u`, renamed above the supply `next`,
+  without the goal's constraints (`GraphSource.caseAt`): an entry of a source table as a graph
+  source (`SourceEntry.toGraphSource`), or any other source. -/
+  | imported (g : GraphSource Sig) (next : Supply) (u : EntryUse Sig) (leaf : Ctx Sig)
 
 /-- **The constraints of a piece**, as the checker builds them from its data. -/
 def Piece.denote (registry : GRuleRegistry Sig) [RegistryEvidence registry] :
@@ -227,8 +228,8 @@ def Piece.denote (registry : GRuleRegistry Sig) [RegistryEvidence registry] :
   | .coerce t j => [.node j (Node.ofSubst (AttackerRules.coerce Sig) fun _ => t)]
   | .edge s k t l => [.edge s k t l]
   | .chain d t l => [.chain d 0 t l]
-  | .imported e next u leaf =>
-      (leaf.map (e.renameAt next u)).filter fun c => !(e.goal.map (e.renameAt next u)).contains c
+  | .imported g next u leaf =>
+      (leaf.map (g.renameAt next u)).filter fun c => !(g.goal.map (g.renameAt next u)).contains c
 
 /-- **The categories a piece writes** (`Piece.cats_spec`). -/
 def Piece.cats : Piece Sig → Category → Bool
@@ -368,7 +369,7 @@ inductive EdgeFrom (registry : GRuleRegistry Sig) (ctx C : Ctx Sig) :
       EdgeFrom registry ctx C s k d kd
 
 /-- **What the checker read a piece's data off**, in the context `ctx` with the supply `next` and
-the source table `table`, as a piece of the case `C`.  Of the three pieces that add the step a
+the graph sources `sources`, as a piece of the case `C`.  Of the three pieces that add the step a
 case is for, it also says what the case adds with it: a step of a rule without actions comes with
 the edge from it (`solvePremise`), a recorded step with the chain from its conclusion, and a chain
 with the node of its start (`stepRecord`).  A step a goal adds is of no rule that
@@ -376,7 +377,7 @@ concludes a `KD`, where the evidence says that only `irecv` and the deconstructi
 one: `solveAction` adds steps of rules with actions, and `solvePremise` solves a `KD` premise by a
 chain then (`kdPremiseBranch`). -/
 def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (table : List (SourceEntry Sig)) (next : Supply) (ctx C : Ctx Sig) : Piece Sig → Prop
+    (sources : List (GraphSource Sig)) (next : Supply) (ctx C : Ctx Sig) : Piece Sig → Prop
   | .part φ ψ => Constraint.formula φ ∈ ctx ∧ PartOf ψ φ
   | .openSlot bound body p => Constraint.formula (.exT bound body) ∈ ctx ∧ p = ⟨next.slot⟩ ∧
       body.captureFree (fun y => .metaVar y) (fun j => if j = bound then p else j) = true
@@ -413,8 +414,8 @@ def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
       (∃ lr θ, Constraint.node d (Node.ofSubst lr θ) ∈ C ∧
         (lr = AttackerRules.irecv Sig ∨ lr.rule.isDeconstruction = true)) ∧
       ∃ n w, (nodesAt ctx t).head? = some n ∧ n.premise? l = some (GFactPattern.KD w)
-  | .imported e n u leaf => n = next ∧ e ∈ table ∧ leaf ∈ e.cases ∧
-      e.appliesAt registry next ctx u = true ∧ ∃ A s, e.useAt? A s = some u
+  | .imported g n u leaf => n = next ∧ g ∈ sources ∧ ∃ cs, g.cases u ctx = some cs ∧
+      leaf ∈ cs ∧ g.appliesAt registry next ctx u cs = true ∧ ∃ A s, g.useAtAction? A s = some u
 
 /-! ## The categories a piece writes -/
 
@@ -473,8 +474,8 @@ theorem cat_unifiedEquations {u : Unified Sig} {off : Nat} {c : Constraint Sig}
 
 /-- **Every constraint of a piece that fits is in a category the piece writes.** -/
 theorem Piece.cats_spec (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} {next : Supply} {ctx C : Ctx Sig} :
-    ∀ {p : Piece Sig}, p.Fits registry table next ctx C →
+    {sources : List (GraphSource Sig)} {next : Supply} {ctx C : Ctx Sig} :
+    ∀ {p : Piece Sig}, p.Fits registry sources next ctx C →
       ∀ d ∈ p.denote registry, p.cats d.cat = true
   | .part _ _, _, d, hd | .openSlot _ _ _, _, d, hd | .inst _ _ _ _, _, d, hd => by
       simp only [Piece.denote, List.mem_singleton] at hd; subst hd
@@ -650,11 +651,11 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.rename_eq_node
   obtain ⟨rfl, rfl⟩ := h
   exact ⟨_, _, rfl, rfl, rfl⟩
 
-/-- **A node of a case of the source table** is a node of its leaf, rebuilt as the instance of its
+/-- **A node of a case of a graph source** is a node of its leaf, rebuilt as the instance of its
 rule at the renamed patterns. -/
 theorem Piece.node_mem_imported (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {e : SourceEntry Sig} {next : Supply} {u : EntryUse Sig} {leaf : Ctx Sig} {s : TimeMetaId}
-    {n : Node Sig} (h : Constraint.node s n ∈ (Piece.imported e next u leaf).denote registry) :
+    {g : GraphSource Sig} {next : Supply} {u : EntryUse Sig} {leaf : Ctx Sig} {s : TimeMetaId}
+    {n : Node Sig} (h : Constraint.node s n ∈ (Piece.imported g next u leaf).denote registry) :
     ∃ s₀ n₀ θ, Constraint.node s₀ n₀ ∈ leaf ∧ n = Node.ofSubst n₀.rule θ := by
   obtain ⟨c, hc, hce⟩ := List.mem_map.mp (List.mem_filter.mp h).1
   obtain ⟨s₀, n₀, rfl, -, rfl⟩ := Constraint.rename_eq_node hce
@@ -665,8 +666,8 @@ theorem Piece.node_mem_imported (registry : GRuleRegistry Sig) [RegistryEvidence
 /-- **A piece keeps the invariant**: where it fits, in a context the invariant holds of, every
 constraint it adds is good in a case that has the context and the piece. -/
 def Piece.Keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (table : List (SourceEntry Sig)) (I : LocalInv Sig) (p : Piece Sig) : Prop :=
-  ∀ {next : Supply} {ctx C : Ctx Sig}, p.Fits registry table next ctx C → I.Holds ctx →
+    (sources : List (GraphSource Sig)) (I : LocalInv Sig) (p : Piece Sig) : Prop :=
+  ∀ {next : Supply} {ctx C : Ctx Sig}, p.Fits registry sources next ctx C → I.Holds ctx →
     ctx ⊆ C → p.denote registry ⊆ C → ∀ d ∈ p.denote registry, I.Good C d
 
 /-- **The piece writes no category the invariant constrains**, decided category by category. -/
@@ -675,8 +676,8 @@ def Piece.framed (p : Piece Sig) (cats : Category → Bool) : Bool :=
 
 /-- **The frame rule**: a piece that writes no category an invariant constrains keeps it. -/
 theorem Piece.keeps_of_framed (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (table : List (SourceEntry Sig)) {I : LocalInv Sig} {p : Piece Sig}
-    (h : p.framed I.cats = true) : p.Keeps registry table I := fun hf _ _ _ d hd => by
+    (sources : List (GraphSource Sig)) {I : LocalInv Sig} {p : Piece Sig}
+    (h : p.framed I.cats = true) : p.Keeps registry sources I := fun hf _ _ _ d hd => by
   refine I.off ?_
   have hk := List.all_eq_true.mp h d.cat (Category.mem_all _)
   rw [Piece.cats_spec registry hf d hd] at hk
@@ -685,47 +686,52 @@ theorem Piece.keeps_of_framed (registry : GRuleRegistry Sig) [RegistryEvidence r
 /-- **A conjunction is kept by a piece that keeps both invariants**: each obligation of the
 conjunction is the two invariants' obligations. -/
 theorem Piece.Keeps.and {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} {I J : LocalInv Sig} {p : Piece Sig}
-    (hI : p.Keeps registry table I) (hJ : p.Keeps registry table J) :
-    p.Keeps registry table (I.and J) := fun hf h hctx hp d hd =>
+    {sources : List (GraphSource Sig)} {I J : LocalInv Sig} {p : Piece Sig}
+    (hI : p.Keeps registry sources I) (hJ : p.Keeps registry sources J) :
+    p.Keeps registry sources (I.and J) := fun hf h hctx hp d hd =>
   ⟨hI hf (LocalInv.holds_and.mp h).1 hctx hp d hd, hJ hf (LocalInv.holds_and.mp h).2 hctx hp d hd⟩
 
-/-- **The leaves of a source table keep the invariant**, and the entries' goals have no
-constraint but formulas and sort conditions, which a case leaves out (`Piece.imported`), so that
-a case leaves out none of a leaf's nodes, edges and chains.  The empty table is so. -/
-def LocalInv.OnTable (I : LocalInv Sig) (table : List (SourceEntry Sig)) : Prop :=
-  ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ ∀ leaf ∈ e.cases, I.Holds leaf
+/-- **The cases of graph sources keep the invariant, each with its source's goal behind it**,
+and the goals have no constraint but formulas and sort conditions, which a case leaves out
+(`Piece.imported`), so that a case leaves out none of a leaf's nodes, edges and chains.  A case
+is a fragment that may read its goal: the action the goal logs, say, which its step at the
+goal's slot logs too.  The empty list is so. -/
+def LocalInv.OnSources (I : LocalInv Sig) (sources : List (GraphSource Sig)) : Prop :=
+  ∀ g ∈ sources, g.goal.formulasAndSortsB = true ∧
+    ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ cs, I.Holds (leaf ++ g.goal)
 
-theorem LocalInv.OnTable.left {I J : LocalInv Sig} {table : List (SourceEntry Sig)}
-    (h : (I.and J).OnTable table) : I.OnTable table :=
-  fun e he => ⟨(h e he).1, fun leaf hl => (LocalInv.holds_and.mp ((h e he).2 leaf hl)).1⟩
+theorem LocalInv.OnSources.left {I J : LocalInv Sig} {sources : List (GraphSource Sig)}
+    (h : (I.and J).OnSources sources) : I.OnSources sources :=
+  fun g hg => ⟨(h g hg).1, fun u ctx cs hcs leaf hl =>
+    (LocalInv.holds_and.mp ((h g hg).2 u ctx cs hcs leaf hl)).1⟩
 
-theorem LocalInv.OnTable.right {I J : LocalInv Sig} {table : List (SourceEntry Sig)}
-    (h : (I.and J).OnTable table) : J.OnTable table :=
-  fun e he => ⟨(h e he).1, fun leaf hl => (LocalInv.holds_and.mp ((h e he).2 leaf hl)).2⟩
+theorem LocalInv.OnSources.right {I J : LocalInv Sig} {sources : List (GraphSource Sig)}
+    (h : (I.and J).OnSources sources) : J.OnSources sources :=
+  fun g hg => ⟨(h g hg).1, fun u ctx cs hcs leaf hl =>
+    (LocalInv.holds_and.mp ((h g hg).2 u ctx cs hcs leaf hl)).2⟩
 
 /-! ## A case of pieces -/
 
 /-- **A case built of pieces**: the pieces `ps` in front of the context, each fitting, with the
 supply raised above them (`Supply.case`). -/
 def Decomposed (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (table : List (SourceEntry Sig)) (next : Supply) (ctx : Ctx Sig) (c : Supply × Ctx Sig) :
+    (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (c : Supply × Ctx Sig) :
     Prop :=
   ∃ ps : List (Piece Sig), c = next.case (ps.flatMap (·.denote registry)) ctx ∧
-    ∀ p ∈ ps, p.Fits registry table next ctx c.2
+    ∀ p ∈ ps, p.Fits registry sources next ctx c.2
 
 theorem Decomposed.case {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} {next : Supply} {ctx : Ctx Sig} (ps : List (Piece Sig))
-    (hps : ∀ p ∈ ps, p.Fits registry table next ctx
+    {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} (ps : List (Piece Sig))
+    (hps : ∀ p ∈ ps, p.Fits registry sources next ctx
       (ps.flatMap (·.denote registry) ++ ctx)) :
-    Decomposed registry table next ctx (next.case (ps.flatMap (·.denote registry)) ctx) :=
+    Decomposed registry sources next ctx (next.case (ps.flatMap (·.denote registry)) ctx) :=
   ⟨ps, rfl, hps⟩
 
 /-- **A case built of pieces that keep the invariant keeps it.** -/
 theorem Decomposed.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} {I : LocalInv Sig}
-    (hk : ∀ p : Piece Sig, p.Keeps registry table I) {next : Supply} {ctx : Ctx Sig}
-    {c : Supply × Ctx Sig} (hd : Decomposed registry table next ctx c) (h : I.Holds ctx) :
+    {sources : List (GraphSource Sig)} {I : LocalInv Sig}
+    (hk : ∀ p : Piece Sig, p.Keeps registry sources I) {next : Supply} {ctx : Ctx Sig}
+    {c : Supply × Ctx Sig} (hd : Decomposed registry sources next ctx c) (h : I.Holds ctx) :
     I.Holds c.2 := by
   obtain ⟨ps, rfl, hfit⟩ := hd
   refine I.holds_append h fun d hd => ?_
@@ -933,12 +939,12 @@ theorem LocalInv.Rewrites.of_shape {registry : GRuleRegistry Sig} {I : LocalInv 
 
 /-- **Every piece keeps an invariant of formulas** whose test passes to a conjunct and a disjunct,
 to the body of an existential, through a capture-free substitution, and to the residual of an
-instance, with a source table whose leaves keep it: a part, an opened body and the residual of an
-instance come from formulas of the context; a case of the table renames a leaf's formulas, which
-the checker asks to be capture-free (`SourceEntry.casesSafe`); every other piece adds atoms and
-no other formula. -/
+instance, with graph sources whose cases keep it: a part, an opened body and the residual of an
+instance come from formulas of the context; a case of a graph source renames a leaf's formulas,
+which the checker asks to be capture-free (`GraphSource.casesSafe`); every other piece adds atoms
+and no other formula. -/
 theorem LocalInv.ofFormulas_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} {ok : NNFFormula Sig → Bool}
+    {sources : List (GraphSource Sig)} {ok : NNFFormula Sig → Bool}
     {hatom : ∀ b a, ok (.atom b a) = true}
     (hpart : ∀ {φ ψ : NNFFormula Sig}, PartOf ψ φ → ok φ = true → ok ψ = true)
     (hexT : ∀ {i : TimeMetaId} {b : NNFFormula Sig}, ok (.exT i b) = true → ok b = true)
@@ -950,8 +956,8 @@ theorem LocalInv.ofFormulas_keeps (registry : GRuleRegistry Sig) [RegistryEviden
     (hinst : ∀ {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {ctx : Ctx Sig}
       {φ ψ : NNFFormula Sig} {σ : Bindings Sig} {ρ : List (TimeMetaId × TimeMetaId)},
       instantiateE registry defs n ctx φ σ ρ = some ψ → ok φ = true → ok ψ = true)
-    (ht : (LocalInv.ofFormulas ok hatom).OnTable table) :
-    ∀ p : Piece Sig, p.Keeps registry table (.ofFormulas ok hatom) := by
+    (ht : (LocalInv.ofFormulas ok hatom).OnSources sources) :
+    ∀ p : Piece Sig, p.Keeps registry sources (.ofFormulas ok hatom) := by
   intro p
   cases p
   case part φ ψ =>
@@ -978,18 +984,18 @@ theorem LocalInv.ofFormulas_keeps (registry : GRuleRegistry Sig) [RegistryEviden
     simp only [Piece.denote, List.mem_singleton, Constraint.formula.injEq] at hc
     subst hc
     exact hinst hψ (h _ hφ φ rfl)
-  case imported e n u leaf =>
-    rintro _ _ _ ⟨rfl, he, hleaf, happ, -⟩ _ _ _ c hc χ hχ
+  case imported g n u leaf =>
+    rintro _ _ _ ⟨rfl, hg, cs, hcs, hleaf, happ, -⟩ _ _ _ c hc χ hχ
     obtain ⟨d, hd, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hc).1
-    simp only [SourceEntry.appliesAt, Bool.and_eq_true] at happ
-    have hs := List.all_eq_true.mp (List.all_eq_true.mp happ.1.2 leaf hleaf) d hd
+    simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
+    have hs := List.all_eq_true.mp (List.all_eq_true.mp happ.2 leaf hleaf) d hd
     cases d with
     | formula φ =>
-        simp only [SourceEntry.renameAt, Constraint.rename, Constraint.formula.injEq] at hχ
+        simp only [GraphSource.renameAt, Constraint.rename, Constraint.formula.injEq] at hχ
         subst hχ
-        exact hsubst hs ((ht e he).2 leaf hleaf _ hd φ rfl)
-    | _ => simp [SourceEntry.renameAt, Constraint.rename] at hχ
-  all_goals exact Piece.keeps_of_framed registry table rfl
+        exact hsubst hs ((ht g hg).2 _ _ cs hcs leaf hleaf _ (List.mem_append_left _ hd) φ rfl)
+    | _ => simp [GraphSource.renameAt, Constraint.rename] at hχ
+  all_goals exact Piece.keeps_of_framed registry sources rfl
 
 /-- **Both rewrites keep an invariant of formulas, where `I` holds**, whose test passes through a
 capture-free substitution, and through the rewriting of a formula of a context `I` holds of: the
@@ -1042,15 +1048,15 @@ theorem LocalInv.ofFormulas_rewritesWhere (registry : GRuleRegistry Sig) {I : Lo
 /-- **A case of a reduction in the scope**: pieces in front of the context, or a rewrite of the
 whole context. -/
 def ReductionCase (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (table : List (SourceEntry Sig)) (next : Supply) (ctx : Ctx Sig) (c : Supply × Ctx Sig) :
+    (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (c : Supply × Ctx Sig) :
     Prop :=
-  Decomposed registry table next ctx c ∨ Rewritten registry ctx c.2
+  Decomposed registry sources next ctx c ∨ Rewritten registry ctx c.2
 
 /-- **A case of a reduction keeps every invariant that its pieces and the rewrites keep.** -/
 theorem ReductionCase.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} {I : LocalInv Sig}
-    (hk : ∀ p : Piece Sig, p.Keeps registry table I) (hr : I.Rewrites registry) {next : Supply}
-    {ctx : Ctx Sig} {c : Supply × Ctx Sig} (h : ReductionCase registry table next ctx c)
+    {sources : List (GraphSource Sig)} {I : LocalInv Sig}
+    (hk : ∀ p : Piece Sig, p.Keeps registry sources I) (hr : I.Rewrites registry) {next : Supply}
+    {ctx : Ctx Sig} {c : Supply × Ctx Sig} (h : ReductionCase registry sources next ctx c)
     (hI : I.Holds ctx) : I.Holds c.2 :=
   h.elim (fun hd => hd.holds hk hI) fun hw => hw.holds hr hI
 

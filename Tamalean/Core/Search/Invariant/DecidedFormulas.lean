@@ -17,8 +17,8 @@ also decides a statement that no step lies between two slots by its shape
 (`decidedInv`, `LocalInv.ofFormulas`): the pieces that add formulas add parts of the context's
 formulas, their bodies with a bound variable renamed, through a substitution the checker asks to
 be capture-free, which keeps what the evaluator reads of a quantifier (`decidesB_subst`,
-`EvalGuardSim.lean`), the residuals of instances of their universals, and a source table's leaves
-renamed, capture-free; a substitution of a definition is capture-checked too
+`EvalGuardSim.lean`), the residuals of instances of their universals, and the cases of graph
+sources renamed, capture-free; a substitution of a definition is capture-checked too
 (`Checker.substFormula`); and a rewriting, in a context that passes the shape tests over a
 structural carrier, rewrites a pattern into one of the same encoding, with paths to the same
 variables (`argwisePath?_isSome_of_encode_eq`), so it runs where the shape tests hold
@@ -243,10 +243,10 @@ theorem decidedOK_subst {φ : NNFFormula Sig} {σ : TermMetaId → Sig.GTermPatt
 
 /-- **Every piece keeps the invariant**: a conjunct or a disjunct of a decided formula is decided,
 and so is the body of an existential, through a capture-free substitution, and the residual of an
-instance; a case of the table renames a leaf that keeps it. -/
+instance; a case of a graph source renames a leaf that keeps it. -/
 theorem decided_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} (ht : (decidedInv registry.theory adj).OnTable table) :
-    ∀ p : Piece Sig, p.Keeps registry table (decidedInv registry.theory adj) :=
+    {sources : List (GraphSource Sig)} (ht : (decidedInv registry.theory adj).OnSources sources) :
+    ∀ p : Piece Sig, p.Keeps registry sources (decidedInv registry.theory adj) :=
   LocalInv.ofFormulas_keeps registry
     (fun hp h => by
       cases hp <;> simp only [decidedOK, decidesB, Witness.adjacentSlots?, Option.isSome_none,
