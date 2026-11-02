@@ -384,9 +384,7 @@ def ActionsUnified (ctx : Ctx Sig) : Prop :=
 
 /-- **The edges and the nodes of the part `X` of `C` keep both conjuncts in `C`**: each edge of `X`
 joins in `C` (`EdgeJoins`), and each node of `X` has its actions logged in `C`
-(`ActionsLogged`).  A context keeps both when it does so of itself (`unifiedIn_self_iff`); a case
-that puts `X` in front of a context that keeps both keeps both when `X` does so in the case
-(`UnifiedIn.append_self`). -/
+(`ActionsLogged`).  A context keeps both when it does so of itself (`unifiedIn_self_iff`). -/
 def UnifiedIn (C X : Ctx Sig) : Prop :=
   (∀ s k t l, Constraint.edge s k t l ∈ X → EdgeJoins C s k t l) ∧
     ∀ s n, Constraint.node s n ∈ X → ActionsLogged C s n
@@ -395,10 +393,6 @@ theorem unifiedIn_self_iff {ctx : Ctx Sig} :
     UnifiedIn ctx ctx ↔ EdgesUnified ctx ∧ ActionsUnified ctx := Iff.rfl
 
 /-! ## The solutions only become fewer -/
-
-theorem Unifies.of_append {θ : Sig.TermValuation} {X ctx : Ctx Sig} (h : Unifies θ (X ++ ctx)) :
-    Unifies θ ctx :=
-  fun a b hm => h a b (List.mem_append_right _ hm)
 
 /-- A solution of a context's equations solves those of every context whose equations it has. -/
 theorem Unifies.mono {θ : Sig.TermValuation} {C D : Ctx Sig} (h : Unifies θ D)
@@ -441,16 +435,6 @@ theorem unifiedIn_append {C X Y : Ctx Sig} :
       h.sub fun _ hc => List.mem_append_right _ hc⟩,
     fun ⟨hX, hY⟩ => ⟨fun s k t l he => (List.mem_append.mp he).elim (hX.1 s k t l) (hY.1 s k t l),
       fun s n hn => (List.mem_append.mp hn).elim (hX.2 s n) (hY.2 s n)⟩⟩
-
-theorem unifiedIn_cons {C X : Ctx Sig} {c : Constraint Sig} :
-    UnifiedIn C (c :: X) ↔ UnifiedIn C [c] ∧ UnifiedIn C X :=
-  unifiedIn_append (X := [c])
-
-/-- **A case that puts `X` in front of a context that keeps both conjuncts keeps them**, where the
-edges and nodes of `X` keep them in the case. -/
-theorem UnifiedIn.append_self {X ctx : Ctx Sig} (hX : UnifiedIn (X ++ ctx) X)
-    (hctx : UnifiedIn ctx ctx) : UnifiedIn (X ++ ctx) (X ++ ctx) :=
-  unifiedIn_append.mpr ⟨hX, hctx.mono fun _ hc => List.mem_append_right _ hc⟩
 
 /-! ## A solution does not see the definitions -/
 

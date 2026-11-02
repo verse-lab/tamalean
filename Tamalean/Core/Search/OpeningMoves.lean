@@ -41,8 +41,7 @@ variable {Sig : GProtocolSignature}
 namespace OpeningMoves
 
 open FormulaMoves (mem_of_mem_dedupFirstAux searchAccept searchAccept_fst)
-open AttackerMoves (mem_of_mem_dedupFirst mem_of_mem_kuDiscipline mem_of_partition
-  mem_of_mem_filterMap_searchAccept)
+open AttackerMoves (mem_of_mem_kuDiscipline mem_of_partition mem_of_mem_filterMap_searchAccept)
 
 /-- No equation is solved in a group over a carrier without one. -/
 theorem groupSolveMove?_eq_none {registry : GRuleRegistry Sig}

@@ -139,12 +139,6 @@ theorem termCondition_of_mem_readCtx {X : Ctx Sig} {c : GTermCondition Sig.toGTe
   · exact h
   · cases he
 
-/-- **A slot of a constraint of a context's expansion is a slot of the context.** -/
-theorem slot_mem_of_mem_readCtx {X : Ctx Sig} {c : Constraint Sig} (hc : c ∈ readCtx X)
-    {t : TimeMetaId} (ht : t ∈ c.timeMetas) : t ∈ X.flatMap Constraint.timeMetas := by
-  obtain ⟨y, hy, ht⟩ := Ctx.slot_of_mem_expand hc ht
-  exact List.mem_flatMap.mpr ⟨y, hy, ht⟩
-
 /-- **A metavariable of a formula of a context's expansion is one of the context.** -/
 theorem meta_mem_of_formula_mem_readCtx {X : Ctx Sig} {ψ : NNFFormula Sig}
     (hc : Constraint.formula ψ ∈ readCtx X) {m : TermMetaId}
@@ -856,23 +850,6 @@ theorem openNamesFaithful_of_unprimed {registry : GRuleRegistry Sig} {ctx : Ctx 
   have := List.all_eq_true.mp h _ hmem
   rw [unprimed_publicName] at this
   cases this
-
-section Unprimed
-
-variable {TSig : GTermSignature}
-
-/-- **`GTerm.unprimed` tests every public name of the term** (`termConsts`). -/
-theorem termUnprimed_eq (t : GTerm TSig) : t.unprimed = (termConsts t).all unprimedName := by
-  induction t using GTerm.inductionOn with
-  | fresh n => simp [termConsts]
-  | const c => simp [termConsts]
-  | func f args ih =>
-      rw [termConsts_func, GTerm.unprimed_func, List.all_flatMap, Bool.eq_iff_iff,
-        List.all_eq_true, List.all_eq_true]
-      exact ⟨fun h a ha => by rw [← ih a ha]; exact h a ha,
-        fun h a ha => by rw [ih a ha]; exact h a ha⟩
-
-end Unprimed
 
 /-- **The test of names tests every public name of the pattern** (`patConsts`). -/
 theorem patUnprimed_eq (p : Sig.GTermPattern) :

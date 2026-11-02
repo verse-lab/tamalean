@@ -1260,15 +1260,6 @@ def Builtin.unionCriteria (fresh : Option (FreshNames.Requirements registry) := 
 
 variable {registry heads u req}
 
-/-- The traces the criteria of a model over a union keep: those without a coerced transparent
-application, in which no step derives a `KU` or a `KD` fact an earlier step concluded, and in
-which the elements of a union are known before it. -/
-theorem Builtin.nonRedundant_iff_union {dt : GDetailedTrace Sig} :
-    (Builtin.unionCriteria registry heads u req).NonRedundant dt ↔
-      pairingCriterion registry heads dt ∧ MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
-        ElementsFirst u dt :=
-  unionElements_iff
-
 /-- …with fresh names: also no step concludes `KD` of a term without a fresh name. -/
 theorem Builtin.nonRedundant_iff_unionFresh {hr : FreshNames.Requirements registry}
     {dt : GDetailedTrace Sig} :

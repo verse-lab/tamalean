@@ -98,58 +98,6 @@ theorem GTermPattern.avoidsHeads_func {bad : TSig.FunSym → Bool} {f : TSig.Fun
   rw [GTermPattern.avoidsHeads_func_eq, Bool.and_eq_true, List.all_eq_true] at h
   exact ⟨by simpa using h.1, h.2⟩
 
-/-- Avoiding nothing. -/
-theorem GTermPattern.avoidsHeads_false :
-    ∀ p : GTermPattern TSig, p.avoidsHeads (fun _ => false) = true := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar _ | fresh _ | const _ => rfl
-  | func f ps ih =>
-      rw [GTermPattern.avoidsHeads_func_eq]
-      simpa using ih
-
-/-- Avoiding two sets of symbols. -/
-theorem GTermPattern.avoidsHeads_or {a b : TSig.FunSym → Bool} :
-    ∀ p : GTermPattern TSig, p.avoidsHeads a = true → p.avoidsHeads b = true →
-      p.avoidsHeads (fun f => a f || b f) = true := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar _ | fresh _ | const _ => intros; rfl
-  | func f ps ih =>
-      intro ha hb
-      obtain ⟨ha1, ha2⟩ := GTermPattern.avoidsHeads_func ha
-      obtain ⟨hb1, hb2⟩ := GTermPattern.avoidsHeads_func hb
-      rw [GTermPattern.avoidsHeads_func_eq, Bool.and_eq_true, List.all_eq_true]
-      exact ⟨by simp [ha1, hb1], fun p hp => ih p hp (ha2 p hp) (hb2 p hp)⟩
-
-/-- The ground layer's discipline (`patAvoids`) avoids the heads. -/
-theorem GTermPattern.avoidsHeads_of_patAvoids {heads : TSig.FunSym → Bool} :
-    ∀ p : GTermPattern TSig, patAvoids heads p = true → p.avoidsHeads heads = true := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar _ | fresh _ | const _ => intro _; rfl
-  | func f ps ih =>
-      intro h
-      rw [show patAvoids heads (.func f ps) = (!heads f && patAvoidsList heads ps) from rfl,
-        Bool.and_eq_true, patAvoidsList_iff] at h
-      rw [GTermPattern.avoidsHeads_func_eq, Bool.and_eq_true, List.all_eq_true]
-      exact ⟨h.1, fun p hp => ih p hp (h.2 p hp)⟩
-
-/-- A constructor pattern of the destructor layer applies no symbol of the theory below. -/
-theorem GTermPattern.avoidsHeads_of_patConstructor {isOp hasRule : TSig.FunSym → Bool} :
-    ∀ p : GTermPattern TSig, patConstructor isOp hasRule p = true →
-      p.avoidsHeads (fun f => !isOp f) = true := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar _ | fresh _ | const _ => intro _; rfl
-  | func f ps ih =>
-      intro h
-      rw [show patConstructor isOp hasRule (.func f ps) =
-          (isOp f && !hasRule f && patConstructorList isOp hasRule ps) from rfl,
-        Bool.and_eq_true, Bool.and_eq_true, patConstructorList_iff] at h
-      rw [GTermPattern.avoidsHeads_func_eq, Bool.and_eq_true, List.all_eq_true]
-      exact ⟨by simp [h.1.1], fun p hp => ih p hp (h.2 p hp)⟩
-
 /-- A constructor pattern of the ground layer avoids the theory's symbols and the ground heads. -/
 theorem patAvoids_of_patConstructor {isOp hasRule heads : TSig.FunSym → Bool}
     (hh : ∀ f, heads f = true → isOp f = false ∨ hasRule f = true) :

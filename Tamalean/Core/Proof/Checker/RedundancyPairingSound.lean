@@ -810,22 +810,9 @@ section Package
 
 variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
 
-/-- **The pairing criterion as a redundancy criterion**, for the transparent heads `heads`, as the
-first criterion: Tamarin's normal-form condition N2, its redundancy elimination and the forbidden
-pattern `illegalCoerce`.  (The evidence for eager splitting is the checker's,
-`Builtin.evidence`.) -/
-def pairing : RedundancyStep registry (fun _ => True) where
-  criterion := pairingCriterion registry heads
-  eliminate := pairingEliminate registry heads
-  valid _ hv _ := pairingEliminate_valid registry heads hv
-  establishes _ hv _ := pairingEliminate_criterion registry heads hv.1
-  preserves _ _ _ := trivial
-  labels _ hv _ := kuFreeLabels_pairingEliminate registry heads hv.1
-  patterns := [illegalCoerce registry heads]
-
-/-- **Pairing on top of earlier criteria `Pre`** that its elimination keeps (`hpre`): the same
-criterion, elimination and pattern as `pairing`.  The built-in criteria put it after normal
-construction (`Builtin.inserting`). -/
+/-- **Pairing on top of earlier criteria `Pre`** that its elimination keeps (`hpre`): pairing's
+criterion, its elimination and the pattern `illegalCoerce`.  The built-in criteria put it after
+normal construction (`Builtin.inserting`). -/
 def pairingStep (Pre : GDetailedTrace Sig → Prop)
     (hpre : ∀ dt, registry.ValidTrace dt → Pre dt → Pre (pairingEliminate registry heads dt)) :
     RedundancyStep registry Pre where

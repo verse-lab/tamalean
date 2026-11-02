@@ -30,7 +30,7 @@ of `xs`.  In particular it takes out the second argument of a union as well as t
 (`kdUnionStep_right`).
 
 The statements are for a registry whose equations contain the union's (`AC.acSpec₁ mun`): the
-multiset theory itself (`moduloTheory`), and a frontend model, whose equations are the union's
+multiset theory itself (`theory`), and a frontend model, whose equations are the union's
 followed by its destructors'.
 -/
 

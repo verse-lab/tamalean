@@ -400,17 +400,6 @@ theorem extendVal_add (tv σ : Sig.TermValuation) (k : Nat) (m : TermMetaId) :
   show (if k ≤ k + m.val then σ ⟨k + m.val - k⟩ else tv _) = σ m
   simp only [Nat.le_add_right, ↓reduceIte, Nat.add_sub_cancel_left]
 
-/-- A context realized under `tv` has new constraints added realized under `tv'`, which agrees
-with `tv` on the context's metavariables. -/
-theorem realized_of_extend (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    {ctx : Ctx Sig} {tv tv' : Sig.TermValuation} {iv : TimeValuation} {k : Nat}
-    (hk : ctxTermCeil ctx ≤ k) (hag : ∀ m : TermMetaId, m.val < k → tv' m = tv m)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {new : Ctx Sig}
-    (hnew : ∀ c ∈ new, c.holds registry dt tv' iv π) : CtxRealized registry dt (new ++ ctx) :=
-  (CaseExtends.append_agree (next := ⟨k, ctxSlotCeil ctx⟩) ⟨hk, Nat.le_refl _⟩ henv hag
-    (fun _ _ => rfl) hnew).realized hπ
-
 /-- **The instantiation of a variant agrees with the law's values**: under the normal forms of
 the extended valuation, every metavariable of the variant denotes its value in `σ`.  A new
 metavariable `k + m` holds `σ m`; an argument that stands for `m` has `σ m` as its normal form,

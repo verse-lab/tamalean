@@ -125,7 +125,7 @@ The consumption gate is the **theory-aware** `actionConsumesFactCheckCS`, matchi
 what the trusted `chainUnique` arm re-checks (`checkChainUniqueReduction`, whose
 soundness is `chainCollisionCS_sound`) — and matching `factChainToFr`'s links, whose
 `lineageCoverCheck` is already `certFactGate`-gated.  A free carrier passes
-`certActionGate` outright (`certActionGate_free`), so such a model's search result is
+`certActionGate` outright, so such a model's search result is
 what it always was; a carrier that folds a model's `equations:` in gets candidates where
 an identity-normalizing check would have returned none at all.  The search itself
 carries no soundness obligation — every proposal is re-checked by `decide` downstream.

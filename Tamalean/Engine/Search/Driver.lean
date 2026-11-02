@@ -1125,13 +1125,6 @@ def synthPlanE (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Except (List (OpenLeaf Sig)) (Plan Sig) :=
   goGreedyMin registry D fuel (Supply.ofCtx ctx) ctx {}
 
-/-- `synthPlanE`'s plan, minimal and encoded. -/
-def synthPlanData (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Option Checker.PlanD :=
-  match synthPlanE registry D fuel ctx with
-  | .ok plan => Checker.encodePlan registry plan
-  | .error _ => none
-
 /-- The plan `synthPlanE` finds, if any. -/
 def synthPlan? (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Option (Plan Sig) :=

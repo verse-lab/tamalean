@@ -309,13 +309,6 @@ theorem GRuleRegistry.step_theory {registry : GRuleRegistry Sig}
   obtain ⟨_, hsteps⟩ := htr
   exact hsteps.step_theory _ (List.getElem_mem hi)
 
-/-- `FreshSafe` of the registry theory transfers to every step of a valid trace. -/
-theorem GRuleRegistry.step_freshSafe {registry : GRuleRegistry Sig}
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
-    {i : Nat} (hi : i < dt.length) (h : registry.theory.FreshSafe) :
-    (dt[i]'hi).theory.FreshSafe := by
-  rw [registry.step_theory htr hi]; exact h
-
 /-- Every observable fact and action in a valid detailed trace is normalized
 with the registry theory, and every state reachable along it is normalized as
 well. -/

@@ -637,11 +637,6 @@ def constraintText (pr : Printer Sig) : Constraint Sig → String
   | .irreducible p => s!"{pr.pat p} is irreducible"
   | .irreducibleAC p => s!"{pr.pat p} is irreducible modulo AC"
 
-/-- The slot of a constraint that is at one. -/
-def constraintSlot? : Constraint Sig → Option TimeMetaId
-  | .node s _ => some s
-  | _ => none
-
 /-- **What fails** at a leaf that is not solved: the condition, by name, and the constraint that
 fails it.  `pr` prints a pattern after the leaf's definitions and `raw` as it stands (for an
 equation, which the definitions would print as trivial). -/

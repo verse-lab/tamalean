@@ -84,12 +84,6 @@ section Shapes
 
 variable (S : Symbols Sig.toGTermSignature) (inT : Sig.FunSym → Bool) (T : GTheory Sig)
 
-/-- The shape of a closed normal form. -/
-def termShape (t : Sig.GTerm) : PatternShape :=
-  if isExp S t then .exp else if isInv S t then .inv
-  else if t = .func S.one [] then .one else if t = .func S.neutral [] then .neutral
-  else .unknown
-
 /-- **The shape of a pattern**, with the test `sorted` of the terms a context sorts: off the
 layer where normal construction's test says so (`offLayerPattern`), which it says of every
 name; an exponentiation or an inverse of patterns off the layer, which nothing rewrites;
@@ -230,15 +224,6 @@ theorem PatternShape.not_isApp_of_noMult (hok : SymbolsOk S inT) {sh : PatternSh
   | one => simp [PatternShape.Holds] at h
   | neutral => simp [PatternShape.Holds] at h
   | unknown => cases hn
-
-theorem termShape_holds (t : Sig.GTerm) : (termShape S t).Holds S inT t := by
-  unfold termShape
-  split_ifs with h₁ h₂ h₃ h₄
-  · exact h₁
-  · exact h₂
-  · exact h₃
-  · exact h₄
-  · trivial
 
 end Sound
 

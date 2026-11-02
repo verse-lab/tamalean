@@ -867,16 +867,6 @@ theorem leafFailure_ne_disequation {registry : GRuleRegistry Sig}
 
 /-! ## The instance of a node, as the check reads it -/
 
-/-- **A node's instance is a step of its slot's class**, in the view the check reads. -/
-theorem mem_stepsAt_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
-    {u : TimeMetaId} {N : Checker.Node Sig} (hN : Constraint.node u N ∈ X) :
-    (N.rule, (⟨u, N.rule, paramPatterns N.rule N.σ⟩ : Node Sig)) ∈
-      (View.of registry (readCtx X) (cert.withNodes X)).stepsAt u := by
-  have hs := View.mem_steps_of_mem_nodes (registry := registry) (ctx := readCtx X)
-    (mem_withNodes_of_node (cert := cert) hN)
-  simp only [View.stepsAt, List.mem_filterMap]
-  exact ⟨_, hs, by simp [View.rep, View.of]⟩
-
 /-- **A slot with a node has a step** in the view the check reads. -/
 theorem stepAt_isSome_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig}
     {cert : Certificate Sig} {u : TimeMetaId} {N : Checker.Node Sig}
@@ -886,32 +876,6 @@ theorem stepAt_isSome_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig}
     (mem_withNodes_of_node (cert := cert) hN)
   simp only [View.stepAt, Option.isSome_map, List.find?_isSome]
   exact ⟨_, hs, by simp [View.rep, View.of]⟩
-
-/-- A premise of a node's rule, under the node's substitution, is one of the premises of the
-node's instance the check reads. -/
-theorem premises_contains_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig}
-    {cert : Certificate Sig} {u : TimeMetaId} {N : Checker.Node Sig} {P : GFactPattern Sig}
-    (hP : P ∈ N.rule.rule.premises) :
-    ((View.of registry (readCtx X) (cert.withNodes X)).premises N.rule
-      ⟨u, N.rule, paramPatterns N.rule N.σ⟩).contains
-        ((View.of registry (readCtx X) (cert.withNodes X)).resFact (P.subst N.σ)) = true := by
-  rw [List.contains_iff_mem]
-  refine List.mem_map.mpr ⟨P, hP, ?_⟩
-  rw [GFactPattern.subst_congr P fun m hm =>
-    inst_of_paramPatterns (Node.mem_params_of_premise (n := N) hP m hm)]
-
-/-- A conclusion of a node's rule, under the node's substitution, is one of the conclusions of
-the node's instance the check reads. -/
-theorem conclusions_contains_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig}
-    {cert : Certificate Sig} {u : TimeMetaId} {N : Checker.Node Sig} {P : GFactPattern Sig}
-    (hP : P ∈ N.rule.rule.conclusions) :
-    ((View.of registry (readCtx X) (cert.withNodes X)).conclusions N.rule
-      ⟨u, N.rule, paramPatterns N.rule N.σ⟩).contains
-        ((View.of registry (readCtx X) (cert.withNodes X)).resFact (P.subst N.σ)) = true := by
-  rw [List.contains_iff_mem]
-  refine List.mem_map.mpr ⟨P, hP, ?_⟩
-  rw [GFactPattern.subst_congr P fun m hm =>
-    inst_of_paramPatterns (Node.mem_params_of_conclusion (n := N) hP m hm)]
 
 /-! ## A negated action that its slot's class logs -/
 
@@ -1041,11 +1005,6 @@ theorem actOpenEq_of_eval_eq {T : GTheory Sig} {defs : List (TermMetaId × Sig.G
     simp only [resolveAct, GActionPattern.eval, GAction.ProtoAction.injEq, true_and,
       List.map_map] at this
     exact zip_of_map_eq this e he
-
-/-- `sameSlot` reads the classes of a context's expansion, which are the context's. -/
-theorem sameSlot_readCtx (ctx : Ctx Sig) : sameSlot (readCtx ctx) = sameSlot ctx := by
-  funext s t
-  simp only [sameSlot, slotClasses_readCtx]
 
 /-- **A negated action that its slot's class logs is closed by `openContra`**.  The condition on
 observed actions reports it where the class's step logs it, or where the class has no step and the

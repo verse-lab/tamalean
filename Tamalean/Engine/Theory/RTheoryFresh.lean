@@ -28,11 +28,6 @@ equate a fresh atom with anything: the congruence rule only ever relates two
 `func`-headed terms, and the equation rule relates two instances that are, by the test,
 never fresh.  So the test is on the equations alone. -/
 
-/-- A term that is not a fresh atom, as a `Bool`. -/
-def GTerm.notFreshB {TSig : GTermSignature} : GTerm TSig → Bool
-  | .fresh _ => false
-  | _ => true
-
 /-- **The syntactic test on one side of an equation**: a pattern that can never evaluate
 to a fresh atom.  A bare metavariable can (`x := ~n`), a fresh name is one, and a public
 name and an application never are. -/

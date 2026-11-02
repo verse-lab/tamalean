@@ -12,7 +12,7 @@ premises.  `L` need not be fully determined by `A` — a premise's hidden parame
 (session keys/ids) are renamed to fresh metas at offset `off` and threaded by
 `freshVal` in the soundness.
 
-The core `actionConsumes_premiseCS` (proved in `RefutationChecker`, which is where the
+The core `actionConsumes_premiseCS_along` (proved in `RefutationChecker`, which is where the
 carrier gate is cashed in) lands the consumed fact in the (full) premise multiset;
 linearity (`filterLinear`) is an *optional* corollary, which the linear-fact collision
 (`LinearCollision`, the reduction `chainUnique`) uses.
@@ -56,9 +56,9 @@ genuinely normalizes whenever the query and the same-head rule actions mention n
 normalizes at — `Gen(?0, ?1)` consuming `Fr(?1)` over the DH carrier.  The trailing
 `argwise` defaults to the carrier's own `argwise`, which is where the reduction checker
 evaluates it; for the free theory that is `fun _ => true`, so the gate is open for every
-query (`certActionGate_free`).
+query.
 
-Its soundness (`actionConsumes_premiseCS`, in `RefutationChecker`) concludes about the
+Its soundness (`actionConsumes_premiseCS_along`, in `RefutationChecker`) concludes about the
 **normalized** valuations, which is all a collapsing carrier pins — see
 `GStep.normValuation_destructorFree` and `CollapseCounterexample`. -/
 def actionConsumesFactCheckCS (registry : GRuleRegistry Sig) (A : GActionPattern Sig)

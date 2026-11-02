@@ -13,7 +13,7 @@ representational: `Plan Sig` is signature-dependent, so a meta-program cannot
 name its type statically (`evalExpr` needs a type known at compile time), and a
 protocol's fact and action symbols have no printable form to rebuild them from.
 
-This module supplies the missing representation.  `PlanData` mirrors `Plan`
+This module supplies the missing representation.  `LeafPlanD` mirrors a plan (`LeafPlan`)
 with every signature-specific leaf replaced by an index:
 
 * function symbols index `Sig.funSymbols`, the enumeration the signature already
@@ -22,9 +22,9 @@ with every signature-specific leaf replaced by an index:
   (`factSyms`/`actionSyms`) — every symbol a protocol can mention occurs in some
   rule.
 
-`PlanData` is an ordinary monomorphic inductive, so the elaborator can evaluate
-a plan into one (`encodePlan`, compiled).  The tactics rebuild it there as a literal
-`Plan` term (`planE`, `RefutationInteractive.lean`), resolving each index against the
+`LeafPlanD` is an ordinary monomorphic inductive, so the elaborator can evaluate
+a plan into one (`encodeLeafPlan`, compiled).  The tactics rebuild it there as a literal
+plan term (`planE`, `RefutationInteractive.lean`), resolving each index against the
 same tables, and the kernel checks that term with the verified checker.  The transport
 is untrusted: a wrong table, a bad index or a mangled tree yields no term, or a plan the
 checker rejects, and never a theorem.
@@ -139,12 +139,6 @@ inductive RedD where
   | normalize (p q : PatD)
   | chainStep (s k t l : Nat)
   | constructionNormal (s : Nat)
-  deriving Inhabited, Repr
-
-/-- A plan with every signature-specific leaf replaced by an index. -/
-inductive PlanD where
-  | close
-  | reduce (r : RedD) (cases : List PlanD)
   deriving Inhabited, Repr
 
 /-! ## Encoding (runs compiled, in the elaborator) -/
@@ -312,19 +306,6 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
       let a ← encAction registry A; let x ← encPat Sig n
       let cs ← encFactList registry chain
       some (.chainUnique a x cs off)
-
-mutual
-def encodePlan (registry : GRuleRegistry Sig) : Plan Sig → Option PlanD
-  | .close .contra => some .close
-  | .reduce r cases => do
-      let rd ← encRed registry r
-      let cs ← encodePlanList registry cases
-      some (.reduce rd cs)
-def encodePlanList (registry : GRuleRegistry Sig) : List (Plan Sig) → Option (List PlanD)
-  | [] => some []
-  | p :: ps => do
-      let d ← encodePlan registry p; let ds ← encodePlanList registry ps; some (d :: ds)
-end
 
 /-! ## A context -/
 

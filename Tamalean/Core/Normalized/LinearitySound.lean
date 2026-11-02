@@ -244,16 +244,4 @@ theorem GRuleRegistry.linearCollision {registry : GRuleRegistry Sig} {dt : GDeta
   have := registry.consumed_le_produced htr L
   omega
 
-theorem GFactPattern.isPersistent_eval_eq_false {L : GFactPattern Sig}
-    (h : L.isLinear = true) (qv : Sig.TermValuation) : (L.eval qv).isPersistent = false := by
-  cases L with
-  | In t => rfl
-  | Out t => rfl
-  | Fr t => rfl
-  | KD t => simp [GFactPattern.isLinear] at h
-  | KU t => simp [GFactPattern.isLinear] at h
-  | ProtoFact s args =>
-    have hs : Sig.persistent s = false := by simpa [GFactPattern.isLinear] using h
-    simpa [GFactPattern.eval] using hs
-
 end Tamalean.Core

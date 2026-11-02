@@ -199,17 +199,6 @@ end
 
 instance : ToString (GTerm TSig) := ⟨toString⟩
 
-theorem fresh_const_distinct {t1 t2 : GTerm TSig} :
-    t1.IsFresh → t2.IsConst → t1 ≠ t2 := by
-  unfold IsFresh IsConst
-  grind
-
-/-- A fresh term is not a function application -/
-theorem IsFresh.not_func {t : GTerm TSig} (hfr : t.IsFresh) :
-    ∀ f args, t ≠ .func f args := by
-  unfold IsFresh at hfr
-  cases t <;> simp_all
-
 /-- A fresh term is not a constant -/
 theorem IsFresh.not_const {t : GTerm TSig} (hfr : t.IsFresh) : ¬t.IsConst := by
   unfold IsFresh IsConst at *
@@ -240,15 +229,6 @@ theorem IsSubterm.not_fresh {f : TSig.FunSym} {args : List (GTerm TSig)} {n : Na
 theorem IsSubterm.not_const {f : TSig.FunSym} {args : List (GTerm TSig)} {c : String} :
     ¬ GTerm.IsSubterm (.func f args) (.const c) := by
   intro h; cases h
-
-/-- A compound term is a subterm only of a compound term (the leaf cases of the self-anchoring
-induction): if `func …` is a subterm of `o`, then `o` is itself a `func`. -/
-theorem IsSubterm.compound_of {f : TSig.FunSym} {args : List (GTerm TSig)} {o : GTerm TSig}
-    (h : GTerm.IsSubterm (.func f args) o) : ∃ g oargs, o = .func g oargs := by
-  cases o with
-  | fresh n => exact absurd h GTerm.IsSubterm.not_fresh
-  | const c => exact absurd h GTerm.IsSubterm.not_const
-  | func g oargs => exact ⟨g, oargs, rfl⟩
 
 /-- A direct argument is a subterm. -/
 theorem IsSubterm.of_mem {a : GTerm TSig} {f : TSig.FunSym} {args : List (GTerm TSig)}

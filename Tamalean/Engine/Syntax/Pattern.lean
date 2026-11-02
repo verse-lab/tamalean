@@ -252,16 +252,6 @@ def metaLt (p : GTermPattern TSig) (bound : TermMetaId) : Prop :=
 instance (p : GTermPattern TSig) (bound : TermMetaId) : Decidable (p.metaLt bound) :=
   List.decidableBAll _ p.metas
 
-theorem metaLt_mono {p : GTermPattern TSig} {b1 b2 : TermMetaId}
-    (h : p.metaLt b1) (hle : b1.val ≤ b2.val) : p.metaLt b2 :=
-  fun id hid => Nat.lt_of_lt_of_le (h id hid) hle
-
-theorem eval_eq_of_metaLt {p : GTermPattern TSig} {bound : TermMetaId}
-    (hlt : p.metaLt bound) (tv₁ tv₂ : TermValuation TSig)
-    (heq : ∀ id : TermMetaId, id < bound → tv₁ id = tv₂ id) :
-    p.eval tv₁ = p.eval tv₂ :=
-  eval_congr p fun id hid => heq id (hlt id hid)
-
 -- ----------------------------------------------------------------------------
 -- Substitution
 -- ----------------------------------------------------------------------------
@@ -373,15 +363,6 @@ theorem replaceP_eval {tv : TermValuation TSig} {src dst : GTermPattern TSig}
 -- ----------------------------------------------------------------------------
 -- Meta ID renaming (for source-local fresh metas, used by the backward kernel)
 -- ----------------------------------------------------------------------------
-
-/-- Shift every meta ID up by `offset`. -/
-def offsetMeta (offset : Nat) (p : GTermPattern TSig) : GTermPattern TSig :=
-  p.subst fun ⟨k⟩ => .metaVar ⟨k + offset⟩
-
-/-- Shift only "new" metas (IDs < `newCount`) up by `offset`, leaving others
-unchanged. -/
-def remapNewMetas (offset newCount : Nat) (p : GTermPattern TSig) : GTermPattern TSig :=
-  p.subst fun ⟨k⟩ => if k < newCount then .metaVar ⟨k + offset⟩ else .metaVar ⟨k⟩
 
 -- ----------------------------------------------------------------------------
 -- Well-formedness and printing
@@ -659,17 +640,6 @@ def metas : GFactPattern Sig → List TermMetaId
 @[simp] theorem metas_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
     (ProtoFact s args).metas = args.flatMap GTermPattern.metas := rfl
 
-/-- All meta IDs in this pattern are below the (exclusive) bound. -/
-def metaLt (fp : GFactPattern Sig) (bound : TermMetaId) : Prop :=
-  ∀ id ∈ fp.metas, id < bound
-
-instance (fp : GFactPattern Sig) (bound : TermMetaId) : Decidable (fp.metaLt bound) :=
-  List.decidableBAll _ fp.metas
-
-theorem metaLt_mono {fp : GFactPattern Sig} {b1 b2 : TermMetaId}
-    (h : fp.metaLt b1) (hle : b1.val ≤ b2.val) : fp.metaLt b2 :=
-  fun id hid => Nat.lt_of_lt_of_le (h id hid) hle
-
 /-- Evaluation only depends on the valuation's values at the pattern's metas. -/
 theorem eval_congr {tv₁ tv₂ : Sig.TermValuation} (fp : GFactPattern Sig)
     (h : ∀ id ∈ fp.metas, tv₁ id = tv₂ id) : fp.eval tv₁ = fp.eval tv₂ := by
@@ -681,12 +651,6 @@ theorem eval_congr {tv₁ tv₂ : Sig.TermValuation} (fp : GFactPattern Sig)
   | KU t => exact congrArg GFact.KU (GTermPattern.eval_congr t h)
   | ProtoFact s args =>
     exact congrArg (GFact.ProtoFact s) (GTermPattern.map_eval_congr args h)
-
-theorem eval_eq_of_metaLt {fp : GFactPattern Sig} {bound : TermMetaId}
-    (hlt : fp.metaLt bound) (tv₁ tv₂ : Sig.TermValuation)
-    (heq : ∀ id : TermMetaId, id < bound → tv₁ id = tv₂ id) :
-    fp.eval tv₁ = fp.eval tv₂ :=
-  eval_congr fp fun id hid => heq id (hlt id hid)
 
 def subst (σ : TermMetaId → Sig.GTermPattern) : GFactPattern Sig → GFactPattern Sig
   | .In t => .In (t.subst σ)
@@ -705,12 +669,6 @@ def replaceP (fp : GFactPattern Sig) (src dst : Sig.GTermPattern) : GFactPattern
   | .KD t => .KD (t.replaceP src dst)
   | .KU t => .KU (t.replaceP src dst)
   | .ProtoFact s args => .ProtoFact s (args.map (GTermPattern.replaceP · src dst))
-
-theorem replaceP_eval {tv : Sig.TermValuation} {src dst : Sig.GTermPattern}
-    (h : src.eval tv = dst.eval tv) (fp : GFactPattern Sig) :
-    (fp.replaceP src dst).eval tv = fp.eval tv := by
-  cases fp <;> simp [replaceP, eval, List.map_map, Function.comp_def,
-    GTermPattern.replaceP_eval h]
 
 theorem eval_subst (σ : TermMetaId → Sig.GTermPattern) (fp : GFactPattern Sig)
     (tv : Sig.TermValuation) :
@@ -809,17 +767,6 @@ def metas : GActionPattern Sig → List TermMetaId
 @[simp] theorem metas_ProtoAction (a : Sig.ActionSym) (args : List Sig.GTermPattern) :
     (ProtoAction a args).metas = args.flatMap GTermPattern.metas := rfl
 
-/-- All meta IDs in this pattern are below the (exclusive) bound. -/
-def metaLt (ap : GActionPattern Sig) (bound : TermMetaId) : Prop :=
-  ∀ id ∈ ap.metas, id < bound
-
-instance (ap : GActionPattern Sig) (bound : TermMetaId) : Decidable (ap.metaLt bound) :=
-  List.decidableBAll _ ap.metas
-
-theorem metaLt_mono {ap : GActionPattern Sig} {b1 b2 : TermMetaId}
-    (h : ap.metaLt b1) (hle : b1.val ≤ b2.val) : ap.metaLt b2 :=
-  fun id hid => Nat.lt_of_lt_of_le (h id hid) hle
-
 /-- Evaluation only depends on the valuation's values at the pattern's metas. -/
 theorem eval_congr {tv₁ tv₂ : Sig.TermValuation} (ap : GActionPattern Sig)
     (h : ∀ id ∈ ap.metas, tv₁ id = tv₂ id) : ap.eval tv₁ = ap.eval tv₂ := by
@@ -829,12 +776,6 @@ theorem eval_congr {tv₁ tv₂ : Sig.TermValuation} (ap : GActionPattern Sig)
   | KU t => exact congrArg GAction.KU (GTermPattern.eval_congr t h)
   | ProtoAction a args =>
     exact congrArg (GAction.ProtoAction a) (GTermPattern.map_eval_congr args h)
-
-theorem eval_eq_of_metaLt {ap : GActionPattern Sig} {bound : TermMetaId}
-    (hlt : ap.metaLt bound) (tv₁ tv₂ : Sig.TermValuation)
-    (heq : ∀ id : TermMetaId, id < bound → tv₁ id = tv₂ id) :
-    ap.eval tv₁ = ap.eval tv₂ :=
-  eval_congr ap fun id hid => heq id (hlt id hid)
 
 def subst (σ : TermMetaId → Sig.GTermPattern) : GActionPattern Sig → GActionPattern Sig
   | .Fresh t => .Fresh (t.subst σ)

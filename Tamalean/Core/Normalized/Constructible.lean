@@ -83,11 +83,6 @@ theorem argwiseAt_sound (T : GTheory Sig) {f : Sig.FunSym} (h : T.argwiseAt f = 
   · exact (T.constructorStructural_sound hs).2.2 f hd args
   · exact T.argwise_sound f h args
 
-/-- Under a structural normalizer every constructor is gated. -/
-theorem argwiseAt_of_structural (T : GTheory Sig) (h : T.constructorStructural = true)
-    {f : Sig.FunSym} (hf : Sig.isDestructor f = false) : T.argwiseAt f = true := by
-  simp [argwiseAt, h, hf]
-
 /-- **A carrier that brings no argument-wise head to the root brings no gated head there**:
 normalizing an application of a constructor `g` yields an application of a gated symbol `f` only
 for `f = g`.  Under a structural normalizer the application keeps its head anyway. -/

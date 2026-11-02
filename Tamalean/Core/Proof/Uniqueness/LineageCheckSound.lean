@@ -74,14 +74,6 @@ theorem GActionPattern.evalT_congr_normTerm (T : GTheory Sig) (A : GActionPatter
       simp only [GActionPattern.eval, GAction.mapTerms, List.map_map]
       exact congrArg _ (List.map_congr_left fun p _ => h p)
 
-theorem GTermCondition.evalT_congr_normTerm (T : GTheory Sig)
-    (c : GTermCondition Sig.toGTermSignature) {ρ₁ ρ₂ : Sig.TermValuation}
-    (h : ∀ p : Sig.GTermPattern, T.normTerm (p.eval ρ₁) = T.normTerm (p.eval ρ₂)) :
-    c.evalT T ρ₁ ↔ c.evalT T ρ₂ := by
-  cases c with
-  | isFresh p => simp only [GTermCondition.evalT, h p]
-  | isConst p => simp only [GTermCondition.evalT, h p]
-
 /-! ### The identity law, at a valuation that is destructor-free where it matters -/
 
 theorem GFactPattern.eval_constructorOnly_of_metas (F : GFactPattern Sig)

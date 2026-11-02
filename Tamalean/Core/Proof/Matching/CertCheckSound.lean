@@ -21,34 +21,9 @@ variable {Sig : GProtocolSignature}
 
 /-! #### The pattern-local class
 
-`GTerm.argwiseAlongCert`/`GTermPattern.argwiseAlongCert`: every function symbol occurring in the
-term satisfies `argwise`; metavariables and atoms pass.  `concreteNormal` adds the atom side,
-decided on the carrier. -/
-
-namespace GTerm
-
-variable {TSig : GTermSignature}
-
-@[simp] theorem argwiseAlongListCert_eq (argwise : TSig.FunSym → Bool) (ts : List (GTerm TSig)) :
-    argwiseAlongListCert argwise ts = ts.all (argwiseAlongCert argwise) := by
-  induction ts with
-  | nil => rfl
-  | cons t ts ih => simp [argwiseAlongListCert, ih]
-
-@[simp] theorem argwiseAlongCert_fresh (argwise : TSig.FunSym → Bool) (n : Nat) :
-    (fresh (TSig := TSig) n).argwiseAlongCert argwise = true := rfl
-
-@[simp] theorem argwiseAlongCert_const (argwise : TSig.FunSym → Bool) (s : String) :
-    (const (TSig := TSig) s).argwiseAlongCert argwise = true := rfl
-
-@[simp] theorem argwiseAlongCert_func (argwise : TSig.FunSym → Bool) (f : TSig.FunSym)
-    (args : List (GTerm TSig)) :
-    (func f args).argwiseAlongCert argwise = (argwise f && args.all (argwiseAlongCert argwise)) := by
-  rw [show (func f args).argwiseAlongCert argwise
-        = (argwise f && argwiseAlongListCert argwise args) from rfl,
-      argwiseAlongListCert_eq]
-
-end GTerm
+`GTermPattern.argwiseAlongCert`: every function symbol occurring in the pattern satisfies
+`argwise`; metavariables and atoms pass.  `concreteNormal` adds the atom side, decided on the
+carrier. -/
 
 namespace GTermPattern
 
@@ -130,11 +105,6 @@ theorem GTheory.argwiseFuncs_self (T : GTheory Sig) : T.ArgwiseFuncs T.argwise :
 
 @[simp] theorem GTheory.free_argwise (f : Sig.FunSym) : (GTheory.free Sig).argwise f = true :=
   rfl
-
-/-- The AC carrier is argument-wise outside its declared symbols. -/
-theorem GTheory.ofACSpec_argwiseFuncs (A : AC.ACSpec Sig.toGTermSignature) :
-    (GTheory.ofACSpec A).ArgwiseFuncs (fun f => (A.declFor f).isNone) :=
-  fun f hf args => GTheory.ofACSpec_normFunc_argwise A (by simpa using hf) args
 
 /-- **The law.**  Normalizing an instance of a class pattern is instantiating at the
 normalized valuation — pattern-local: nothing is assumed about symbols the pattern does
@@ -235,18 +205,6 @@ theorem GActionPattern.sameHead_of_evalT_eq (T : GTheory Sig) {A B : GActionPatt
       | (injection h with hs _
          simp [GActionPattern.sameHead, hs])
 
-/-- The same when the query side is read plainly. -/
-theorem GActionPattern.sameHead_of_evalT_eq_eval (T : GTheory Sig) {A B : GActionPattern Sig}
-    {v v' : Sig.TermValuation} (h : A.evalT T v = B.eval v') : A.sameHead B = true := by
-  unfold GActionPattern.evalT at h
-  rw [T.normAction_eq] at h
-  cases A <;> cases B <;> simp only [GActionPattern.eval, GAction.mapTerms] at h <;>
-    first
-      | exact GAction.noConfusion rfl (heq_of_eq h)
-      | rfl
-      | (injection h with hs _
-         simp [GActionPattern.sameHead, hs])
-
 theorem GFactPattern.sameHead_of_evalT_eq (T : GTheory Sig) {F G : GFactPattern Sig}
     {v v' : Sig.TermValuation} (h : F.evalT T v = G.evalT T v') : F.sameHead G = true := by
   unfold GFactPattern.evalT at h
@@ -268,82 +226,6 @@ theorem GRuleRegistry.actionsArgwiseNormal_of_mem {registry : GRuleRegistry Sig}
   simp only [GRuleRegistry.actionsArgwiseNormal, List.all_eq_true] at h
   have := h lr hlr ap hap
   rwa [hhead, Bool.not_true, Bool.false_or] at this
-
-/-! #### The free carrier opens the pattern-local disjunct outright
-
-`GTheory.free` admits every symbol and normalizes to the identity, so the pattern-local
-class is *everything* there.  These are the lemmas that make the gates above no narrower
-than the deleted identity-normalizing short-circuit: wherever that flag used to reduce a
-gate by iota, `free_argwise` plus `argwiseAlongCert_all` now do. -/
-
-theorem GTerm.argwiseAlongCert_all {TSig : GTermSignature} :
-    ∀ t : GTerm TSig, t.argwiseAlongCert (fun _ => true) = true := by
-  intro t
-  induction t using GTerm.inductionOn with
-  | fresh _ => rfl
-  | const _ => rfl
-  | func f args ih =>
-      rw [GTerm.argwiseAlongCert_func, Bool.and_eq_true, List.all_eq_true]
-      exact ⟨rfl, fun a ha => ih a ha⟩
-
-theorem GTermPattern.argwiseAlongCert_all {TSig : GTermSignature} :
-    ∀ p : GTermPattern TSig, p.argwiseAlongCert (fun _ => true) = true := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar _ | fresh _ | const _ => rfl
-  | func f args ih =>
-      rw [GTermPattern.argwiseAlongCert_func, Bool.and_eq_true, List.all_eq_true]
-      exact ⟨rfl, fun a ha => ih a ha⟩
-
-theorem GTermPattern.concreteNormal_id {TSig : GTermSignature} :
-    ∀ p : GTermPattern TSig, p.concreteNormal (fun t => t) = true := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar _ => rfl
-  | fresh _ | const _ => simp
-  | func f args ih => rw [GTermPattern.concreteNormal_func, List.all_eq_true]; exact ih
-
-theorem GTermPattern.argwiseNormal_free (p : Sig.GTermPattern) :
-    p.argwiseNormal (GTheory.free Sig).normTerm (GTheory.free Sig).argwise = true := by
-  show (p.argwiseAlongCert (fun _ => true) && p.concreteNormal (fun t => t)) = true
-  rw [GTermPattern.argwiseAlongCert_all, GTermPattern.concreteNormal_id]; rfl
-
-theorem GFactPattern.argwiseNormal_free (F : GFactPattern Sig) :
-    F.argwiseNormal (GTheory.free Sig).normTerm (GTheory.free Sig).argwise = true := by
-  cases F <;>
-    simp [GFactPattern.argwiseNormal, GTermPattern.argwiseNormal_free, List.all_eq_true]
-
-theorem GActionPattern.argwiseNormal_free (A : GActionPattern Sig) :
-    A.argwiseNormal (GTheory.free Sig).normTerm (GTheory.free Sig).argwise = true := by
-  cases A <;>
-    simp [GActionPattern.argwiseNormal, GTermPattern.argwiseNormal_free, List.all_eq_true]
-
-/-- **No gate is narrower than the old flag.**  On a registry carrying the free theory, the
-pattern-local disjunct of `certActionGate` is `true` for *every* query. -/
-theorem certActionGate_free (registry : GRuleRegistry Sig)
-    (h : registry.theory = GTheory.free Sig) (Q : GActionPattern Sig) :
-    certActionGate registry Q = true := by
-  refine Bool.or_eq_true_iff.mpr (Or.inr (Bool.and_eq_true _ _ |>.mpr ⟨?_, ?_⟩))
-  · rw [h]; exact GActionPattern.argwiseNormal_free Q
-  · rw [GRuleRegistry.actionsArgwiseNormal, List.all_eq_true]
-    intro lr _
-    rw [List.all_eq_true]
-    intro ap _
-    rw [h]
-    simp [GActionPattern.argwiseNormal_free]
-
-/-- The same for `certFactGate`. -/
-theorem certFactGate_free (registry : GRuleRegistry Sig)
-    (h : registry.theory = GTheory.free Sig) (F : GFactPattern Sig) :
-    certFactGate registry F = true := by
-  refine Bool.or_eq_true_iff.mpr (Or.inr (Bool.and_eq_true _ _ |>.mpr ⟨?_, ?_⟩))
-  · rw [h]; exact GFactPattern.argwiseNormal_free F
-  · rw [GRuleRegistry.conclusionsArgwiseNormal, List.all_eq_true]
-    intro lr _
-    rw [List.all_eq_true]
-    intro fp _
-    rw [h]
-    simp [GFactPattern.argwiseNormal_free]
 
 /-- What the registry side of the fact gate says about one rule conclusion. -/
 theorem GRuleRegistry.conclusionsArgwiseNormal_of_mem {registry : GRuleRegistry Sig}

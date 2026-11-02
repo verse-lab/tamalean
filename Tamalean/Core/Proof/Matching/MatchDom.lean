@@ -98,26 +98,6 @@ end
 
 end GTermPattern
 
-/-- A successful fact match (from empty) binds only metas of `src`. -/
-theorem matchFactPat_dom {src q : GFactPattern Sig} {σ : Bindings Sig}
-    (h : matchFactPat src q [] = some σ) (id : TermMetaId) (hid : (σ.lookup id).isSome) :
-    id ∈ src.metas := by
-  cases src <;> cases q <;> simp only [matchFactPat] at h <;>
-    first
-      | injection h
-      | (rename_i s as s' bs
-         by_cases hs : s = s' <;> simp only [hs, ite_true, ite_false] at h <;>
-           first
-             | injection h
-             | (rcases GTermPattern.matchTermPatList_dom h id hid with h1 | h1 <;>
-                 first
-                   | simpa only [GFactPattern.metas] using h1
-                   | simp [Bindings.lookup] at h1))
-      | (rcases GTermPattern.matchTermPat_dom h id hid with h1 | h1 <;>
-          first
-            | simpa only [GFactPattern.metas] using h1
-            | simp [Bindings.lookup] at h1)
-
 /-- A successful action match (from empty) binds only metas of `src`. -/
 theorem matchActionPat_dom {src q : GActionPattern Sig} {σ : Bindings Sig}
     (h : matchActionPat src q [] = some σ) (id : TermMetaId) (hid : (σ.lookup id).isSome) :

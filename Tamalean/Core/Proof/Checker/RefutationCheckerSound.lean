@@ -46,16 +46,16 @@ Every reduction is proved in the form that **extends the valuation** (`…_exten
 that is at least the context's and bounds the case, and holds under valuations that agree, below
 the context's supply, with the valuations under which the context holds
 (`checkReductionFrom_caseExtends`).  That a realized context has a realized case, which is what a
-refutation reads (`…_sound`, `checkReduction_soundOn`), is a corollary.
+refutation reads (`…_sound`, `checkReductionFrom_soundOn`), is a corollary.
 
 A reduction is checked from a supply, which a plan carries (`checkReductionFrom`), or on a
 context by itself, from the context's ceilings (`checkReduction`).  A theorem about the second is
 the theorem about the first at that supply (`checkReduction_eq_some`).
 
 The soundness of a reduction is stated over the valid traces a predicate `NR` keeps
-(`checkReduction_soundOn`): the checker over non-redundant traces instantiates it with a model's
-criteria (`RedundancyCheckerSound.lean`), and the theorem over every trace is its case for the
-predicate that keeps every trace (`checkReduction_sound`).
+(`checkReductionFrom_soundOn`): the checker over non-redundant traces instantiates it with a
+model's criteria (`RedundancyCheckerSound.lean`), and over every trace with the predicate that
+keeps every trace.
 -/
 
 @[expose] public section
@@ -236,19 +236,7 @@ theorem actionConsumes_premiseCS_along (registry : GRuleRegistry Sig)
       rw [GStep.mem_premise]
       exact ⟨fp, hfpmem, by rw [htheory, ← hbr, hfpsubst]⟩
 
-/-- `actionConsumes_premiseCS_along` at the default `argwise`. -/
-theorem actionConsumes_premiseCS (registry : GRuleRegistry Sig) {A : GActionPattern Sig}
-    {L : GFactPattern Sig} {off : Nat} (hoff : metaCeil A.metas ≤ off)
-    (hchk : actionConsumesFactCheckCS registry A L off = true)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (qv : Sig.TermValuation)
-    {i : Nat} (hobs : dt.actionAtIdx (A.evalT registry.theory qv) i) :
-    L.evalT registry.theory
-        (freshVal off (fun m => registry.theory.normTerm (qv m))
-          (fun m => registry.theory.normTerm ((dt[i]'hobs.1).valuation m)))
-      ∈ (dt[i]'hobs.1).premise :=
-  actionConsumes_premiseCS_along registry registry.theory.argwiseFuncs_self hoff hchk htr qv hobs
-
-/-- Bridge into the **linear** premise, modulo the theory: `actionConsumes_premiseCS`
+/-- Bridge into the **linear** premise, modulo the theory: `actionConsumes_premiseCS_along`
 plus `L`'s linearity — the theory-aware counterpart of `actionConsumesFactU_sound`. -/
 theorem actionConsumesFactCS_sound_along (registry : GRuleRegistry Sig)
     {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
@@ -351,13 +339,6 @@ theorem sharpTermGate_argwise_along {registry : GRuleRegistry Sig}
     exact hstr.argwise f hf args
   · exact hfun f hf args
 
-theorem sharpTermGate_argwise {registry : GRuleRegistry Sig}
-    {f : Sig.FunSym} {as : List Sig.GTermPattern}
-    (hgate : sharpTermGate registry (.func f as) = true) (args : List Sig.GTerm) :
-    registry.theory.normTerm (.func f args)
-      = .func f (args.map registry.theory.normTerm) :=
-  sharpTermGate_argwise_along registry.theory.argwiseFuncs_self hgate args
-
 /-- **Decomposition.**  Under the gate, an equality of two same-headed instances modulo
 the theory is an argument-wise equality modulo the theory. -/
 theorem sharpTermGate_decompose_along {registry : GRuleRegistry Sig}
@@ -383,7 +364,7 @@ theorem sharpTermGate_decompose {registry : GRuleRegistry Sig}
       = bs.map (fun q => registry.theory.normTerm (q.eval tv)) :=
   sharpTermGate_decompose_along registry.theory.argwiseFuncs_self hgate tv heq
 
-/-- `zip_eval_eq_of_map_eval_eq`, for an arbitrary pair of interpretations. -/
+/-- Two lists that two maps send to one list agree, pair by pair, under the two maps. -/
 private theorem zip_apply_eq_of_map_eq {α β : Type _} (h₁ h₂ : α → β) :
     ∀ (as bs : List α), as.map h₁ = bs.map h₂ →
       ∀ a b, (a, b) ∈ as.zip bs → h₁ a = h₂ b := by
@@ -428,38 +409,6 @@ theorem sameNonce_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
   · rfl
   · have hdefs := ctxDefs_sound registry henv
     rw [← resolveN_sound registry.theory tv hdefs _ n', h, resolveN_sound registry.theory tv hdefs]
-
-/-- Argument equations are a sound decomposition of equality between two ground
-action instances (both sides under one shared valuation). -/
-private theorem actionArgEquations_sound {A₁ A₂ : GActionPattern Sig}
-    {equations : List (Sig.GTermPattern × Sig.GTermPattern)}
-    {tv : Sig.TermValuation}
-    (hequations : actionArgEquations A₁ A₂ = some equations)
-    (heval : A₁.eval tv = A₂.eval tv) :
-    ∀ equation ∈ equations, equation.1.eval tv = equation.2.eval tv := by
-  cases A₁ <;> cases A₂ <;> simp only [actionArgEquations] at hequations
-  all_goals try { contradiction }
-  all_goals try {
-    simp only [Option.some.injEq] at hequations
-    subst equations
-    intro equation hmem
-    simp only [List.mem_singleton] at hmem
-    subst equation
-    simp only [GActionPattern.eval] at heval
-    injection heval
-  }
-  case ProtoAction.ProtoAction s as t bs =>
-    by_cases hst : s = t
-    · subst t
-      by_cases hlen : as.length = bs.length
-      · simp [hlen] at hequations
-        cases hequations
-        simp only [GActionPattern.eval] at heval
-        injection heval with _ hargs
-        intro equation hmem
-        exact zip_eval_eq_of_map_eval_eq hargs hmem
-      · simp [hlen] at hequations
-    · simp [hst] at hequations
 
 /-- Theory-aware decomposition of equal normalized actions into equality of
 their normalized arguments. -/
@@ -567,17 +516,6 @@ theorem instantiate_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace 
     exact ⟨_, List.mem_singleton_self _,
       .cons hnext henv (instantiateE_sound registry dt hres tv iv hdefs hπ hview hφ)⟩
   · simp at hred
-
-/-- **Soundness of an instantiation**: a realized context realizes the residual
-(`instantiate_extends`). -/
-theorem checkInstantiateReduction_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    {next : Supply} (ctx : Ctx Sig) (φ : NNFFormula Sig) (σ : Bindings Sig)
-    (ρ : List (TimeMetaId × TimeMetaId))
-    (cases : List (Supply × Ctx Sig)) (hnext : next.Bounds ctx)
-    (hred : checkInstantiateReduction registry next ctx φ σ ρ = some cases)
-    (hreal : CtxRealized registry dt ctx) : ∃ c ∈ cases, CtxRealized registry dt c.2 :=
-  let ⟨_, _, _, hπ, henv⟩ := hreal
-  realized_of_caseExtends hπ (instantiate_extends registry hπ hnext hred henv)
 
 /-- **Realisation of a rule body.**  With the step at `iv slot` firing, under a valuation `tv`
 that gives the instance (a pattern of the rule, with each parameter replaced as the bindings say
@@ -792,21 +730,6 @@ theorem solveAction_extends (registry : GRuleRegistry Sig) [RegistryEvidence reg
     subst hred
     exact actionOriginBranches_extends registry htr hπ hnext hobsmem henv hview
 
-/-- **`solveAction` soundness**: a realized context has a realized case
-(`solveAction_extends`). -/
-theorem solveAction_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
-    {next : Supply} (ctx : Ctx Sig) (s : TimeMetaId) (A : GActionPattern Sig)
-    (cases : List (Supply × Ctx Sig))
-    (hnext : next.Bounds ctx)
-    (hred : checkSolveActionReduction registry next ctx s A = some cases)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
-    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
-    ∃ c ∈ cases, CtxRealized registry dt c.2 :=
-  realized_of_caseExtends hπ (solveAction_extends registry htr hπ hnext hred henv hview)
-
 /-- **`splitEq`, extending the valuation**: excluded middle on `?a = ?b` modulo the theory. -/
 theorem splitEq_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {a b : TermMetaId} {cases : List (Supply × Ctx Sig)}
@@ -825,19 +748,6 @@ theorem splitEq_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
       GTheory.TermEq] using hab
   · refine ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), .cons hnext henv ?_⟩
     simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq] using hab
-
-/-- **`splitEq` soundness**: a realized context has a realized case (`splitEq_extends`). -/
-theorem splitEq_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {dt : GDetailedTrace Sig}
-    (ctx : Ctx Sig) (a b : TermMetaId) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry ctx (.splitEq a b) = some ctxs)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  let ⟨_, hred, hctxs⟩ := checkReduction_eq_some hred
-  realized_caseCtxs hctxs (realized_of_caseExtends hπ
-    (splitEq_extends registry (Supply.ofCtx_bounds ctx) hred henv))
 
 /-- **`splitAtoms`, extending the valuation**: the valuation identifies the nonces of `l = r` in
 one of the fitting ways (`fittingAssignments_sound`); that case's equations and distinctness
@@ -882,21 +792,6 @@ theorem splitAtoms_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
           intro h; subst h; simp at hlt
         have := hAreps a (mem_repsOf.mp ha) b (mem_repsOf.mp hb) hne
         simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq] using this
-
-/-- **`splitAtoms` soundness**: a realized context has a realized case
-(`splitAtoms_extends`). -/
-theorem splitAtoms_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {dt : GDetailedTrace Sig}
-    (ctx : Ctx Sig) (l r : Sig.GTermPattern) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry ctx (.splitAtoms l r) = some ctxs)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
-    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  let ⟨_, hred, hctxs⟩ := checkReduction_eq_some hred
-  realized_caseCtxs hctxs (realized_of_caseExtends hπ
-    (splitAtoms_extends registry (Supply.ofCtx_bounds ctx) hred henv hview))
 
 /-- **`splitNotBefore`, extending the valuation**: two time points one of which is not before the
 other are one, or in the other order. -/
@@ -1022,22 +917,6 @@ theorem consumerCollide_extends (registry : GRuleRegistry Sig) [RegistryEvidence
           FormulaAtom.evalT] using heq
       · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.evalT,
           FormulaAtom.evalT] using heq.symm
-
-/-- **`consumerCollide` soundness**: a realized context has a realized case
-(`consumerCollide_extends`). -/
-theorem consumerCollide_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (ctx : Ctx Sig) (nPat : Sig.GTermPattern) (chain : List (GFactPattern Sig)) (off : Nat)
-    (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry ctx (.consumerCollide nPat chain off) = some ctxs)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  let ⟨_, hred, hctxs⟩ := checkReduction_eq_some hred
-  realized_caseCtxs hctxs (realized_of_caseExtends hπ
-    (consumerCollide_extends registry htr hfu (Supply.ofCtx_bounds ctx) hred henv))
 
 /-- **A producer's case, extending the valuation**: on a valid trace, with a context that holds,
 a step `j` that concludes the fact `F` (under `tv`) by its conclusion pattern `fp`, and whose side
@@ -1301,18 +1180,6 @@ theorem decomposeResolved_extends (registry : GRuleRegistry Sig) {dt : GDetailed
           subst hred
           exact hone _ _ heq
       | func _ _ | fresh _ | const _ => simp at hred
-
-/-- **`decomposeResolved` soundness**: a realized context has a realized case
-(`decomposeResolved_extends`). -/
-theorem decomposeResolved_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    {next : Supply} (ctx : Ctx Sig) (lhs rhs : Sig.GTermPattern) (cases : List (Supply × Ctx Sig))
-    (hnext : next.Bounds ctx)
-    (hred : decomposeResolved registry next ctx lhs rhs = some cases)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ c ∈ cases, CtxRealized registry dt c.2 :=
-  realized_of_caseExtends hπ (decomposeResolved_extends registry hnext hred henv)
 
 /-- **`decomposeTermEq`, extending the valuation**: an equation the context records between two
 applications of one symbol under the gate has equal arguments modulo the theory
@@ -1979,30 +1846,5 @@ theorem checkReductionFrom_soundOn (registry : GRuleRegistry Sig) [RegistryEvide
   obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   obtain ⟨c, hmem, h⟩ := checkReductionFrom_caseExtends registry htr hfu hπ hnext hred henv
   exact ⟨c, hmem, h.bounds_realized hπ⟩
-
-/-- **Reduction soundness on a valid trace `NR` keeps**, for sources certified over the traces
-`NR` keeps: a realized context has a realized case (`checkReductionFrom_soundOn`, from the
-context's ceilings). -/
-theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {NR : GDetailedTrace Sig → Prop}
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (hn : NR dt)
-    (ctx : Ctx Sig) (r : Reduction Sig) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry ctx r = some ctxs) (hreal : CtxRealized registry dt ctx) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  let ⟨_, hred, hctxs⟩ := checkReduction_eq_some hred
-  realized_caseCtxs hctxs
-    ((checkReductionFrom_soundOn registry htr hfu hn (Supply.ofCtx_bounds ctx) hred
-      hreal).imp fun _ h => ⟨h.1, h.2.2⟩)
-
-/-- **Reduction soundness over every trace**, for sources certified over every trace:
-`checkReduction_soundOn` for the predicate that keeps every trace. -/
-theorem checkReduction_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (ctx : Ctx Sig) (r : Reduction Sig) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry ctx r = some ctxs) (hreal : CtxRealized registry dt ctx) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  checkReduction_soundOn registry (NR := fun _ => True)
-    htr hfu trivial ctx r ctxs hred hreal
 
 end Tamalean.Core.Refutation.Checker

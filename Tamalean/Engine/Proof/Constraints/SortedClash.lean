@@ -51,20 +51,6 @@ def headOf : Sig.GTerm → Option Sig.FunSym
   | .func f _ => some f
   | _ => none
 
-mutual
-
-/-- Some subterm is an application of `g`. -/
-def hasHeadSub (g : Sig.FunSym) : Sig.GTerm → Bool
-  | .fresh _ => false
-  | .const _ => false
-  | .func f args => decide (f = g) || hasHeadSubList g args
-
-def hasHeadSubList (g : Sig.FunSym) : List Sig.GTerm → Bool
-  | [] => false
-  | t :: ts => hasHeadSub g t || hasHeadSubList g ts
-
-end
-
 /-! ## What a pattern's normal form may look like -/
 
 mutual

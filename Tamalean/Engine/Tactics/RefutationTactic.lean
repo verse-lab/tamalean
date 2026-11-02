@@ -689,7 +689,7 @@ redundancy criteria `R` keep, with `checkLeafPlan` (`checkLeafPlan_sound`, and
 
 `certify_all_traces` alone refutes a goal on every valid trace, with `checkLeafPlan` and the data
 of no criteria (`checkLeafPlan_sound_all`), and takes a lemma over every trace only
-(`enterOverEveryTrace`).
+(`enterSeed` with `overEveryTrace`).
 
 A lemma stated against the **full attacker**, which also applies destructors
 (`ModuloTheory.Holds registry.withDestructorConstructions φ`, or `TraceFormula.Holds` over it), is
@@ -1233,14 +1233,6 @@ def enterPropertyGoal (tactic : String) (g : MVarId) :
     Lean.Elab.Tactic.TacticM (Array FVarId × FVarId × MVarId) := do
   enterCheckerStatement (← checkerGoal tactic false g) (nonRedundant := true)
 
-/-- **Enter a lemma over every trace on every valid trace**, for `certify_all_traces`: its
-checker's statement `φ.Holds registry` (`checkerGoal`), whose trace binders `dt`, `htr`, `hfu` are
-introduced, and no `hnonredundant`; the rest is as in `enterPropertyGoal`, a lemma against the full
-attacker included. -/
-def enterOverEveryTrace (g : MVarId) :
-    Lean.Elab.Tactic.TacticM (Array FVarId × FVarId × MVarId) := do
-  enterCheckerStatement (← checkerGoal "certify_all_traces" true g) (nonRedundant := false)
-
 /-- The hypothesis `hn : R.NonRedundant dt` among `fvars`, with its criteria `R`: the hypotheses
 of a goal entered over non-redundant traces. -/
 def nonRedundantHyp? (fvars : Array FVarId) : MetaM (Option (Expr × FVarId)) := do
@@ -1519,7 +1511,7 @@ def enterBySeedOf (gc : MVarId) (nonRedundant : Bool) (entry registry seed : Exp
 
 /-- **Enter a goal and its seed**: the goal left is `CtxRealized registry dt seed → False`, with the
 trace's hypotheses in scope; over non-redundant traces (`enterPropertyGoal`, with `hnonredundant`),
-or over every trace (`overEveryTrace`, `enterOverEveryTrace`, for `certify_all_traces`).  Nothing
+or over every trace (`overEveryTrace`, for `certify_all_traces`).  Nothing
 is checked: the seed is the goal, which a plan closes (`checkLeafPlan_sound`, or
 `checkLeafPlan_sound_all` over every trace, where there are no step tactics).
 

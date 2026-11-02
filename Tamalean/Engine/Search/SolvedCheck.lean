@@ -529,13 +529,6 @@ def leafFailure (registry : GRuleRegistry Sig)
   (certificate registry l).map fun cert =>
     firstFailure registry D lemmas l.ctx cert l.next
 
-/-- `firstOf` finds no failure in a list exactly where its first test finds none and `firstOf`
-finds none in the rest. -/
-theorem firstOf_cons_eq_none_iff {α : Type} {t : Unit → Option α} {ts : List (Unit → Option α)} :
-    firstOf (t :: ts) = none ↔ t () = none ∧ firstOf ts = none := by
-  simp only [firstOf]
-  cases t () <;> simp
-
 /-! ## The trace from an open leaf -/
 
 /-- **A trace from an open leaf**: the trace read off its graph (`laidTrace`), with the

@@ -253,20 +253,6 @@ What the tactics name when they refuse a lemma whose formula is not constructor-
 
 mutual
 
-/-- The destructor symbols a term applies, in order of occurrence. -/
-def GTerm.destructorSymbols {TSig : GTermSignature} : GTerm TSig → List TSig.FunSym
-  | .fresh _ | .const _ => []
-  | .func f args =>
-      (if TSig.isDestructor f then [f] else []) ++ GTerm.destructorSymbolsList args
-
-def GTerm.destructorSymbolsList {TSig : GTermSignature} : List (GTerm TSig) → List TSig.FunSym
-  | [] => []
-  | t :: ts => GTerm.destructorSymbols t ++ GTerm.destructorSymbolsList ts
-
-end
-
-mutual
-
 /-- The destructor symbols a pattern applies, in order of occurrence. -/
 def GTermPattern.destructorSymbols {TSig : GTermSignature} : GTermPattern TSig → List TSig.FunSym
   | .metaVar _ | .fresh _ | .const _ => []

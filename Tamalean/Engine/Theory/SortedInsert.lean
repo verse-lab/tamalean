@@ -5,16 +5,14 @@ public import Tamalean.Engine.Theory.TermOrder
 /-!
 # Sorted insertion for the term order
 
-`sortedInsert` and its algebra: length, membership, commutation of two insertions
-(`sortedInsert_comm`), preservation of sortedness (`sortedInsert_sorted`), and the
-"insert at the end" characterization (`sortedInsert_eq_append`).  On top of it,
+`sortedInsert` and its algebra: length, membership and preservation of sortedness
+(`sortedInsert_sorted`).  On top of it,
 `insertAll` inserts a whole list, and `insertAll_canon` says the result depends on the
 input only up to permutation — a *sorted* list is the canonical representative of a
 multiset of terms, which is what an AC symbol's argument bag will be.
 
-This was an earlier DH normalizer's spec, where it served the DH exponent list; nothing in it mentions a designated symbol.  The commutation
-theorem `sortedInsert_comm_of` keeps its abstract order hypotheses; `sortedInsert_comm`
-discharges them with `TermOrder`.
+This was an earlier DH normalizer's spec, where it served the DH exponent list; nothing in it
+mentions a designated symbol.
 
 Structural recursion only — the kernel has to evaluate these under `decide`.
 

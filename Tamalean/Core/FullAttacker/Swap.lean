@@ -198,9 +198,6 @@ theorem GTermPattern.constBound_le_of_mem {f : TSig.FunSym} {args : List (GTermP
 def GTermCondition.pattern : GTermCondition TSig → GTermPattern TSig
   | .isFresh p | .isConst p => p
 
-theorem GTermCondition.metas_eq (c : GTermCondition TSig) : c.metas = c.pattern.metas := by
-  cases c <;> rfl
-
 end Bounds
 
 /-! ## The swap -/
@@ -322,11 +319,6 @@ theorem swapStuck_swapStuck (hnd : L.Nodup) (hL : StuckHeads L) :
           · have hk : L.idxOf (GTerm.func f args) < L.length := List.idxOf_lt_length_of_mem hm
             rw [swapStuck_dtor_mem hf hm, swapStuck_standIn hk, List.getElem_idxOf hk]
           · rw [swapStuck_dtor_not_mem hf hm, swapStuck_dtor_not_mem hf hm]
-
-/-- **The swap is injective.** -/
-theorem swapStuck_injective (hnd : L.Nodup) (hL : StuckHeads L) :
-    Function.Injective (swapStuck L N) :=
-  Function.LeftInverse.injective (swapStuck_swapStuck hnd hL)
 
 /-- **The swap fixes every constructor-only term whose constants are shorter than `N`.** -/
 theorem swapStuck_id :
@@ -601,15 +593,6 @@ theorem GTheory.swapLaw_of_structural {T : GTheory Sig} (hs : T.ConstructorStruc
     exact List.map_congr_left hargs
   complete := by simp
   theory := by simp
-
-theorem eq_of_map_eq_self {α : Type _} {f : α → α} :
-    ∀ {l : List α}, l.map f = l → ∀ a ∈ l, f a = a
-  | [], _, a, ha => by simp at ha
-  | b :: l, h, a, ha => by
-      simp only [List.map_cons, List.cons.injEq] at h
-      rcases List.mem_cons.mp ha with rfl | ha
-      · exact h.1
-      · exact eq_of_map_eq_self h.2 a ha
 
 /-- Normalizing the arguments first changes nothing. -/
 theorem GTheory.normTerm_func_normalize (T : GTheory Sig) (f : Sig.FunSym)
@@ -890,25 +873,6 @@ theorem GTerm.swapNorm_normTerm_id (hc : T.SwapLaw Th G) (hb : GroundBounded G N
   rw [GTerm.swapNorm_of_normal (T.normTerm_idempotent _),
     GTerm.swapStuck_normTerm hc hb t (GTerm.ctorNormal_of_constructorOnly t ht),
     GTerm.swapStuck_id t ht htb]
-
-/-- **At a constructor outside the theory without a ground equation, the renaming goes down
-through the application.** -/
-theorem GTerm.swapNorm_ctor (hc : T.SwapLaw Th G) (hL : T.StuckList L) (hb : GroundBounded G N)
-    {g : Sig.FunSym} (hg : Sig.isDestructor g = false) (hTh : Th g = false)
-    (hG : ∀ r ∈ G, r.head ≠ g) {xs : List Sig.GTerm} (hxs : ∀ x ∈ xs, T.normTerm x = x) :
-    GTerm.swapNorm T L N (.func g xs) = .func g (xs.map (GTerm.swapNorm T L N)) := by
-  have hfunc := (hc.renaming hL N hb).func g hg xs hxs
-  simp only [GTheory.SwapLaw.renaming_ren] at hfunc
-  have hn : T.normTerm (.func g xs) = .func g xs := by
-    rw [hc.argwise hg hTh hG]
-    congr 1
-    conv_rhs => rw [← List.map_id xs]
-    exact List.map_congr_left hxs
-  rw [hn] at hfunc
-  rw [← hfunc, hc.argwise hg hTh hG, List.map_map]
-  congr 1
-  refine List.map_congr_left fun x hx => ?_
-  exact (hc.renaming hL N hb).normal x (hxs x hx)
 
 end Renaming
 

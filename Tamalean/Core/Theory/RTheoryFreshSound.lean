@@ -89,10 +89,6 @@ theorem ofRTheoryFresh_termEq_iff (s t : Sig.GTerm) :
     (ofRTheoryFresh R hfs).TermEq s t ↔ Normalization.EquationalEq R.equations s t :=
   ofRTheory_termEq_iff R s t
 
-/-- The strong law, as the downstream predicate. -/
-theorem ofRTheoryFresh_FreshSafe : (ofRTheoryFresh R hfs).FreshSafe :=
-  (ofRTheoryFresh R hfs).freshSafe_of_flag rfl
-
 end AgreesWithOfRTheory
 
 end GTheory
@@ -127,10 +123,6 @@ The normalizer is only constrained by its certificate, so nothing can be read of
 equate a fresh atom with anything: the congruence rule only ever relates two
 `func`-headed terms, and the equation rule relates two instances that are, by the test,
 never fresh.  So the test is on the equations alone. -/
-
-theorem GTerm.notFreshB_sound {TSig : GTermSignature} {t : GTerm TSig}
-    (h : t.notFreshB = true) : ¬ t.IsFresh := by
-  cases t <;> simp_all [GTerm.notFreshB, GTerm.IsFresh]
 
 theorem GTermPattern.neverFresh_sound {TSig : GTermSignature} {p : GTermPattern TSig}
     (h : p.neverFresh = true) (tv : TermValuation TSig) : ¬ (p.eval tv).IsFresh := by

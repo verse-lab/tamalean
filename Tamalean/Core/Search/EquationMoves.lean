@@ -493,16 +493,6 @@ theorem leafCloses_of_occursPair {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   unfold leafCloses
   simp [hs]
 
-/-- **An equation of the leaf whose sides the carrier's clash test tells apart closes it**
-(`clashEquation`). -/
-theorem leafCloses_of_clashTerm {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {p q : Sig.GTermPattern} (hp : Constraint.eqTerm p q ∈ readCtx ctx)
-    (h : registry.theory.clashTerm p q = true) : leafCloses registry ctx = true := by
-  have hc : clashEquation registry (readCtx ctx) = true :=
-    List.any_eq_true.mpr ⟨_, hp, by simpa [clashEqConstraint, Constraint.eqTerm] using h⟩
-  unfold leafCloses
-  simp [hc]
-
 /-- **An equation of two different names closes the leaf** (`atomDistinctClash`), under every
 carrier: its sides have no metavariable, so the closer compares their values, fresh names or
 public, and every carrier fixes names (`GTheory.atomsFixed`), so their normal forms differ. -/

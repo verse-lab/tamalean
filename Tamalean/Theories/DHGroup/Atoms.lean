@@ -287,12 +287,4 @@ theorem rtheory_alien_subterm_of_layer :
   exact (rtheory_layerAtomsClosed S).alien_subterm f (by simp [hf]) args u hsub
     (fun g bs h => by simp [hu g bs h])
 
-/-- **Tamarin's full DH theory plus a model's destructors** satisfies the law at every DH
-symbol, with the same (DH) layer: destructor heads are not DH symbols. -/
-theorem withDestructors_layerAtomsClosed (D : DestructorRules TSig)
-    (hd : D.DisjointFrom (rtheory S)) :
-    LayerAtomsClosed (dhLayer S) (destrTop (rtheory S) D) :=
-  destrTop_layerAtomsClosed (rtheory S) D hd
-    (rtheory_layerAtomsClosed S)
-
 end Tamalean.Theories.DHGroup

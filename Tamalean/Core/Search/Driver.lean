@@ -336,56 +336,7 @@ theorem stepResult_error {registry : GRuleRegistry Sig}
     · rename_i hn
       exact .inr ⟨hall, by simp_all⟩
 
-/-! ## The budget of open leaves -/
-
-mutual
-/-- **A search that finds a plan spends none of its budget**: only a leaf it fails with does. -/
-theorem goGreedyBudget_ok_left (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (budget : Option Nat)
-    (fuel : Nat) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) {p : Plan Sig}
-    (h : (goGreedyBudget registry D budget fuel next ctx memo).1 = .ok p) :
-    (goGreedyBudget registry D budget fuel next ctx memo).2 = budget := by
-  cases hs : searchStep registry D next ctx memo with
-  | closes q => rw [goGreedyBudget_closes hs]
-  | stuck => rw [goGreedyBudget_stuck hs] at h; cases h
-  | move r cases =>
-      cases hf : fuelAfter (memo.freeStep ctx r) fuel with
-      | none => rw [goGreedyBudget_outOfFuel hs hf] at h; cases h
-      | some fuel' =>
-          rw [goGreedyBudget_move hs hf] at h ⊢
-          obtain ⟨hall, -⟩ := stepResult_ok h
-          cases budget with
-          | none => rfl
-          | some b =>
-              simp only [Option.isNone_some, Bool.false_and, Bool.false_eq_true, ite_false]
-                at hall ⊢
-              exact (goGreedyCases_ok_left registry D (some b) fuel' _ cases hall)
-termination_by (fuel, freeRunBound - memo.freeRun, 0, 0)
-decreasing_by exact Memo.step_lt hf _ _ _ _
-
-/-- **Cases that all give a plan spend none of their budget.** -/
-theorem goGreedyCases_ok_left (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (budget : Option Nat) (fuel : Nat) (memo : Memo Sig)
-    (cs : List (Supply × Ctx Sig))
-    (h : ∀ res ∈ (goGreedyCases registry D budget fuel memo cs).1, ∃ p, res = .ok p) :
-    (goGreedyCases registry D budget fuel memo cs).2 = budget := by
-  match cs with
-  | [] => simp [goGreedyCases]
-  | c :: cs =>
-      rw [goGreedyCases] at h ⊢
-      obtain ⟨p, hp⟩ := h _ List.mem_cons_self
-      have hl := goGreedyBudget_ok_left registry D budget (caseFuel budget fuel) c.1 c.2
-        memo hp
-      dsimp only at h ⊢
-      rw [hl] at h ⊢
-      exact goGreedyCases_ok_left registry D budget fuel memo cs
-        (fun res hres => h res (List.mem_cons_of_mem _ hres))
-termination_by (fuel, freeRunBound - memo.freeRun, 1, cs.length)
-decreasing_by
-  all_goals first
-    | exact caseFuel_lex budget fuel _ _
-    | exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _ (Nat.lt_succ_self _)))
-end
+/-! ## The cases of a step -/
 
 /-- **The search explores every case of a step**: the cases give one result each. -/
 theorem goGreedyCases_length (registry : GRuleRegistry Sig)

@@ -328,15 +328,6 @@ variable {Sig : GProtocolSignature}
 
 /-! ## The trace of a solved leaf -/
 
-/-- An expansion adds no instance to a certificate: it has no node. -/
-theorem Certificate.withNodes_readCtx (cert : Certificate Sig) (ctx : Ctx Sig) :
-    cert.withNodes (readCtx ctx) = cert := by
-  unfold Certificate.withNodes
-  rw [List.filterMap_eq_nil_iff.mpr fun c hc => ?_]
-  · simp
-  · have := isNode_of_mem_readCtx hc
-    cases c <;> simp_all [Constraint.isNode]
-
 /-- **The construction runs on every leaf**: the trace read off its graph, and the same trace with
 its realization (`build`, `buildRealized`).  The construction is total; whether the trace is one
 is the check's last condition, and the witness check's. -/
@@ -3374,40 +3365,6 @@ theorem equated_self {registry : GRuleRegistry Sig} {defs : List (TermMetaId × 
 theorem mem_nodesAt_of_mem {ctx : Ctx Sig} {s : TimeMetaId} {n : Checker.Node Sig}
     (h : Constraint.node s n ∈ ctx) : n ∈ nodesAt ctx s :=
   List.mem_filterMap.mpr ⟨_, h, by simp⟩
-
-/-- **An action the search reads as a step's own** was brought by a node of the context. -/
-theorem mem_ownActions {ctx : Ctx Sig} {B : GActionPattern Sig} {p : TimeMetaId}
-    (h : (B, p) ∈ ownActions ctx) : ∃ n, Constraint.node p n ∈ ctx ∧ B ∈ n.actions := by
-  obtain ⟨c, hc, h⟩ := List.mem_flatMap.mp h
-  cases c with
-  | node q n =>
-      obtain ⟨B', hB', he⟩ := List.mem_map.mp h
-      simp only [Prod.mk.injEq] at he
-      obtain ⟨rfl, rfl⟩ := he
-      exact ⟨n, hc, hB'⟩
-  | _ => cases h
-
-/-- Zipping two lists the other way round swaps the pairs. -/
-theorem zip_swap_map {α β : Type} : ∀ (as : List α) (bs : List β),
-    bs.zip as = (as.zip bs).map Prod.swap
-  | [], [] | [], _ :: _ | _ :: _, [] => rfl
-  | a :: as, b :: bs => by simp [zip_swap_map as bs]
-
-/-- The argument equations of two actions, the other way round, are the pairs swapped. -/
-theorem actionArgEquations_swap (A B : GActionPattern Sig) :
-    actionArgEquations B A = (actionArgEquations A B).map (·.map Prod.swap) := by
-  cases A <;> cases B <;> try rfl
-  rename_i x as y bs
-  simp only [actionArgEquations]
-  by_cases h : x = y ∧ as.length = bs.length
-  · obtain ⟨rfl, hl⟩ := h
-    simp only [hl, decide_true, Bool.and_self, ↓reduceIte, Option.map_some]
-    rw [zip_swap_map]
-  · have h₁ : (decide (x = y) && decide (as.length = bs.length)) = false := by
-      by_cases hxy : x = y <;> by_cases hl : as.length = bs.length <;> simp_all
-    have h₂ : (decide (y = x) && decide (bs.length = as.length)) = false := by
-      by_cases hxy : x = y <;> by_cases hl : as.length = bs.length <;> simp_all [eq_comm]
-    simp only [h₁, h₂, Bool.false_eq_true, ↓reduceIte, Option.map_none]
 
 /-- **A node of the leaf is an instance the check reads in the class of its slot.** -/
 theorem View.mem_stepsAt_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig}
