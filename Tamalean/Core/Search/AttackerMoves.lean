@@ -1001,6 +1001,24 @@ theorem progresses_cons {ctx rc : Ctx Sig} {next : Supply} {k : Constraint Sig}
     progresses ctx [next.case (k :: rest) ctx] rc = true :=
   progresses_case List.mem_cons_self hk hn
 
+/-- **The search accepts a move whose cases each progress**, with the cases of the plan checker's
+reduction (`checkReductionFromG`), a graph source's at `solveAction` and `solvePremise` included:
+those the search's pruning keeps are none, or progress. -/
+theorem accept_of_progressG {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {cases : List (Supply × Ctx Sig)}
+    (hc : checkReductionFromG registry D next ctx r = some cases)
+    (hp : ∀ c ∈ cases, progresses ctx [c] (readCtx ctx) = true) :
+    ∃ m, searchAccept registry D next ctx r = some m := by
+  unfold searchAccept prunedCasesR
+  rw [hc, Option.map_some]
+  rcases progresses_filter hp (fun br => !prunedCase registry br.2) with h | h
+  · rw [h]; exact ⟨_, rfl⟩
+  · generalize cases.filter (fun br => !prunedCase registry br.2) = cs at h ⊢
+    cases cs with
+    | nil => exact ⟨_, rfl⟩
+    | cons c cs => exact ⟨(r, c :: cs), by simp [h]⟩
+
 /-- **The search accepts a move whose cases each progress**: those its pruning keeps are none, or
 progress.  The search's pruning reads the plan checker's reduction (`checkReductionFromG`), which
 is `checkReductionFromR`'s at a reduction other than `solveAction` and `solvePremise` (`hG`, by
@@ -1012,34 +1030,8 @@ theorem accept_of_progress {registry : GRuleRegistry Sig}
     (hp : ∀ c ∈ cases, progresses ctx [c] (readCtx ctx) = true)
     (hG : checkReductionFromG registry D next ctx r =
       checkReductionFromR registry D next ctx r := by rfl) :
-    ∃ m, searchAccept registry D next ctx r = some m := by
-  unfold searchAccept prunedCasesR
-  rw [hG, hc, Option.map_some]
-  rcases progresses_filter hp (fun br => !prunedCase registry br.2) with h | h
-  · rw [h]; exact ⟨_, rfl⟩
-  · generalize cases.filter (fun br => !prunedCase registry br.2) = cs at h ⊢
-    cases cs with
-    | nil => exact ⟨_, rfl⟩
-    | cons c cs => exact ⟨(r, c :: cs), by simp [h]⟩
-
-/-- **`accept_of_progress` where the plan checker is the checker over other data**, `D'`: a table's
-graph sources are the checker with the table (`GraphTable.checkReductionFromG_eq`). -/
-theorem accept_of_progress_of_eq {registry : GRuleRegistry Sig}
-    {D D' : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
-    {cases : List (Supply × Ctx Sig)}
-    (hc : checkReductionFromR registry D' next ctx r = some cases)
-    (hp : ∀ c ∈ cases, progresses ctx [c] (readCtx ctx) = true)
-    (hG : checkReductionFromG registry D next ctx r =
-      checkReductionFromR registry D' next ctx r) :
-    ∃ m, searchAccept registry D next ctx r = some m := by
-  unfold searchAccept prunedCasesR
-  rw [hG, hc, Option.map_some]
-  rcases progresses_filter hp (fun br => !prunedCase registry br.2) with h | h
-  · rw [h]; exact ⟨_, rfl⟩
-  · generalize cases.filter (fun br => !prunedCase registry br.2) = cs at h ⊢
-    cases cs with
-    | nil => exact ⟨_, rfl⟩
-    | cons c cs => exact ⟨(r, c :: cs), by simp [h]⟩
+    ∃ m, searchAccept registry D next ctx r = some m :=
+  accept_of_progressG (hG.trans hc) hp
 
 /-! ## The failure of the condition on attacker facts -/
 
@@ -1326,9 +1318,9 @@ theorem accept_solvePremise_out {registry : GRuleRegistry Sig}
         have hout : ∃ o, n.premise? 0 = some (GFactPattern.Out o) :=
           ⟨_, by unfold Node.premise?; rw [hirecv]; rfl⟩
         obtain ⟨o, ho⟩ := hout
-        refine accept_of_progress_of_eq
+        refine accept_of_progress
           (cases := solvePremiseBranches registry next ctx (.Out o) s 0) ?_ ?_
-          (hD.checkReductionFromG_eq _ _ _)
+          (hD.checkReductionFromG_solvePremise _ _ _ _)
         · show checkSolvePremiseReduction registry next ctx s 0 = _
           simp [checkSolvePremiseReduction, hn, ho, DeconstructionFirst.kdArg?]
         · intro c hc
@@ -1483,16 +1475,16 @@ theorem accept_solvePremise {registry : GRuleRegistry Sig}
   obtain ⟨P, hP⟩ := Option.isSome_iff_exists.mp hp
   by_cases hkd : (RegistryEvidence.ofChecks registry).kdFromOutputs = true ∧
       (DeconstructionFirst.kdArg? P).isSome = true
-  · refine accept_of_progress_of_eq (cases := [kdPremiseBranch next ctx s l]) ?_ ?_
-      (hD.checkReductionFromG_eq _ _ _)
+  · refine accept_of_progress (cases := [kdPremiseBranch next ctx s l]) ?_ ?_
+      (hD.checkReductionFromG_solvePremise _ _ _ _)
     · show checkSolvePremiseReduction registry next ctx s l = _
       simp [checkSolvePremiseReduction, hn, hP, hkd.1, hkd.2]
     · intro c hc
       rw [List.mem_singleton.mp hc]
       exact progresses_of_fresh hb (k := .chain ⟨next.slot⟩ 0 s l) (by simp)
         (d := ⟨next.slot⟩) (by simp [Constraint.timeMetas]) (Nat.le_refl _)
-  · refine accept_of_progress_of_eq (cases := solvePremiseBranches registry next ctx P s l) ?_ ?_
-      (hD.checkReductionFromG_eq _ _ _)
+  · refine accept_of_progress (cases := solvePremiseBranches registry next ctx P s l) ?_ ?_
+      (hD.checkReductionFromG_solvePremise _ _ _ _)
     · show checkSolvePremiseReduction registry next ctx s l = _
       have : ((RegistryEvidence.ofChecks registry).kdFromOutputs &&
           (DeconstructionFirst.kdArg? P).isSome) = false := by

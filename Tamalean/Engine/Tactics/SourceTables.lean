@@ -35,7 +35,7 @@ command rebuilds each entry as a literal term and emits:
 * `T.entry<k>_checked`, the entry's certificate (`SourceEntry.CheckedOn`), from these and, for
   each seed, the proof given that it holds;
 * `T`, the table, the list of its entries, and `T.checked`, the certificate of each of them: the
-  hypothesis of `tableCasesAt?_covers`.
+  hypothesis of `SourceEntry.graphSourcesExtendOn`.
 
 **Only entries in the scope.**  The table has an entry only where the kernel decides that it is in
 the completeness statements' scope (`SourceEntry.scopeB`: its goal of formulas and sort
@@ -60,9 +60,11 @@ emission takes an entry with seeds as well (`emitEntry`): the kernel checks its 
 seeds and the goal, and its certificate takes, for each seed, a proof the caller gives that it
 holds.
 
-`certify` and `certify_all_traces` read a table registered as a model's default
-(`DefaultSourceTableUnderCriteria`, `DefaultSourceTable`, with their certificates
-`CertifiedSourceTableOn`, `CertifiedSourceTable`, from `T.checked` by `SourceEntry.tableCoversOn`).
+A table reaches the tactics as graph sources (`SourceEntry.graphSources T`), registered as a
+model's default (`DefaultGraphSourcesUnderCriteria`, `DefaultGraphSources`, with their
+certificates `CertifiedGraphSourcesOn`, `CertifiedGraphSources`, from `T.checked` by
+`SourceEntry.graphSourcesExtendOn`, `SourceEntry.graphSourcesExtendOn_all`), as the frontend
+registers a model's tables.
 -/
 
 public meta section

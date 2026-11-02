@@ -264,7 +264,7 @@ def prunedCases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 
 /-- `prunedCases` over the traces the criteria keep, with their data `D`: the cases the plan
 checker's reduction gives (`checkReductionFromG`: the data's graph sources first at `solveAction`
-and `solvePremise`, then the table and the rules, as `checkReductionFromR`), with the closer read
+and `solvePremise`, then the rules, as `checkReductionFromR`), with the closer read
 on the cases' expansions.  With no graph source it is `checkReductionFromR`'s
 (`checkReductionFromG_of_nil`). -/
 def prunedCasesR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
@@ -614,14 +614,13 @@ def Memo.derivedTarget (memo : Memo Sig) (ctx : Ctx Sig) : Reduction Sig → Boo
       | none => false
   | _ => false
 
-/-- **A source of the data applies to the logged `KU t` at `s`**: an entry of the source table
-(`tableSolveActionCases?`) or a graph source (`graphActionCases?`), whose cases `solveAction`
+/-- **A source of the data applies to the logged `KU t` at `s`**: a graph source
+(`graphActionCases?`), an entry of the model's source table among them, whose cases `solveAction`
 then takes, as the plan checker's reduction reads them (`checkReductionFromG`). -/
 def sourceApplies (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId)
     (t : Sig.GTermPattern) : Bool :=
-  (tableSolveActionCases? registry D.table next ctx s (.KU t)).isSome
-    || (graphActionCases? registry D.graphSources next ctx s (.KU t)).isSome
+  (graphActionCases? registry D.graphSources next ctx s (.KU t)).isSome
 
 /-- Record the move `r` taken at `ctx`, whose supply is `next`, with the data `D`: the per-path
 bookkeeping, and, when `r` is an instance (or the opening of its residual) or works on what one
@@ -1010,7 +1009,7 @@ the same: only outside those statements. -/
 
 /-- **The data the reduction supplies pass the test** (`ShapeTest`): the bindings of an instance,
 and the target of a rewriting whose source passes it.  Every other reduction reads the patterns it
-adds off the context, the registry's rules, its source table, and new names, and passes. -/
+adds off the context, the registry's rules, its graph sources, and new names, and passes. -/
 def _root_.Tamalean.Core.Refutation.Reduction.dataPasses (P : ShapeTest Sig) :
     Reduction Sig → Bool
   | .instantiate _ σ _ => σ.all fun b => b.2.passes P
@@ -1776,13 +1775,14 @@ abstracts, which the rules solve after the protocol's premises (`rawAttackerMove
 criteria settle otherwise (`settled t s`) has no origin move: its split, or the older logging it
 is merged into, solves it.  A `KU t` whose deconstruction the criteria forbid (`kdForbidden`) has
 its origin taken: the rules that log it, whose `coerce` branch a forbidden pattern closes, as
-Tamarin solves such a `KU` goal by its construction rules alone.  So does a `KU t` that an entry of the source table or
-a graph source applies to (`tableApplies`, `sourceApplies`): `solveAction` takes its cases, as
-Tamarin solves a goal by its precomputed sources first (`solveWithSource`). -/
+Tamarin solves such a `KU` goal by its construction rules alone.  So does a `KU t` that a graph
+source applies to (`bySource`, `sourceApplies`), an entry of the model's source table among them:
+`solveAction` takes its cases, as Tamarin solves a goal by its precomputed sources first
+(`solveWithSource`). -/
 def originMove? (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx Sig)
     (A : GActionPattern Sig) (s : TimeMetaId) (r : Reduction Sig)
     (kdForbidden : Sig.GTermPattern → Bool := fun _ => false)
-    (tableApplies : Sig.GTermPattern → TimeMetaId → Bool := fun _ _ => false) :
+    (bySource : Sig.GTermPattern → TimeMetaId → Bool := fun _ _ => false) :
     Option (Reduction Sig) :=
   if hasRuleAt ctx s then none else
   match A with
@@ -1790,22 +1790,22 @@ def originMove? (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx 
       if settled t s then none else
       -- a logged `KU t` that no source solves is a goal of the attacker facts no source
       -- abstracts, which the rules solve after the protocol's premises (`rawAttackerMoves`)
-      if kdForbidden t || tableApplies t s then some r else none
+      if kdForbidden t || bySource t s then some r else none
   | _ => some r
 
 /-- `solveAction s A` for the observations `A` at `s` whose slot carries no rule identity yet
 (`originMove?`): the newest observation of each action first, then the older ones. -/
 def actionOriginMoves (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx Sig)
     (kdForbidden : Sig.GTermPattern → Bool := fun _ => false)
-    (tableApplies : Sig.GTermPattern → TimeMetaId → Bool := fun _ _ => false) :
+    (bySource : Sig.GTermPattern → TimeMetaId → Bool := fun _ _ => false) :
     List (Reduction Sig) :=
   let obs := observedList (readCtx ctx)
   let newest := dedupFirst obs
   (newest.filterMap fun (A, s) =>
-    originMove? settled ctx A s (.solveAction s A) kdForbidden tableApplies)
+    originMove? settled ctx A s (.solveAction s A) kdForbidden bySource)
   ++ (obs.filterMap fun (A, s) =>
     if newest.contains (A, s) then none
-    else originMove? settled ctx A s (.solveAction s A) kdForbidden tableApplies)
+    else originMove? settled ctx A s (.solveAction s A) kdForbidden bySource)
 
 /-- Is `F` attacker knowledge (`KU`/`KD`)?  These are the derivations that regress without bound,
 so the search solves them as Tamarin does, by the sources, the rules and the chains
@@ -2130,14 +2130,14 @@ fuel. -/
 def rawChaseBound : Nat := 3
 
 /-- **A `KU t` in the state at `slot` that its logging solves**: the context logs `KU t` before
-`slot`, at a step it has, or where an entry of the source table or a graph source applies to it
-(`sourceApplies`), whose `solveAction` then takes its cases (`originMove?`), as Tamarin solves a
-`KU` premise as a `KU` goal by its sources.  That logging is the goal, and the fact needs no chase
-of its own; without it, the fact is chased by the rules. -/
+`slot`, at a step it has, or where a graph source applies to it, an entry of the model's source
+table among them (`sourceApplies`), whose `solveAction` then takes its cases (`originMove?`), as
+Tamarin solves a `KU` premise as a `KU` goal by its sources.  That logging is the goal, and the
+fact needs no chase of its own; without it, the fact is chased by the rules. -/
 def kuLoggedBySource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern)
     (slot : TimeMetaId) : Bool :=
-  if D.table.isEmpty && D.graphSources.isEmpty then false else
+  if D.graphSources.isEmpty then false else
   let rc := readCtx ctx
   rc.any fun c => match c with
     | .formula (.atom true (.action (.KU t') p)) =>
@@ -2145,22 +2145,23 @@ def kuLoggedBySource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
           || sourceApplies registry D next ctx p t)
     | _ => false
 
-/-- **A source table has an entry for applications of `f` in normal form**: an entry whose goal
-is `KU(f(…))` with the condition that the application is irreducible (`tableGoals`).  Such an
-entry applies at a use only where the using context has that condition. -/
-def tableNeedsNormal (D : CriteriaData Sig) (f : Sig.FunSym) : Bool :=
-  D.table.any fun e => match e.goalAction? with
-    | some (.KU (.func g _), _) => decide (g = f) && !e.normalMetas.isEmpty
+/-- **A graph source of the data is for applications of `f` in normal form**: a source whose
+goal is `KU(f(…))` with the condition that the application is irreducible, as the entry of a
+source table for such a symbol is (`tableGoals`).  Such a source applies at a use only where the
+using context has that condition. -/
+def sourceNeedsNormal (D : CriteriaData Sig) (f : Sig.FunSym) : Bool :=
+  D.graphSources.any fun g => match g.goalAction? with
+    | some (.KU (.func h _), _) => decide (h = f) && !g.normalMetas.isEmpty
     | _ => false
 
 /-- **The split before a `KU t` is chased by the rules**: `variants t t`, where `t` is, after
 the context's definitions, an application of a symbol with a table of variants in the carrier
 (`GTheory.variants`) that no irreducible pattern of the context denotes (`sameValue`) and that
 the table does not leave one case by the sorts of its arguments (`oneCase`), and that the path
-has not split yet (`Memo.variantSplit`).  Where the table leaves one case but a source table has
-an entry for the symbol's applications in normal form (`tableNeedsNormal`), the split is made
-all the same: its one case adds the condition `irreducible t`, which the entry asks of the
-using context (`SourceEntry.goalAt`).
+has not split yet (`Memo.variantSplit`).  Where the table leaves one case but a graph source is
+for the symbol's applications in normal form (`sourceNeedsNormal`), the split is made all the
+same: its one case adds the condition `irreducible t`, which the source asks of the using context
+(`GraphSource.goalAt`).
 
 The rules that conclude `KU` read the head of `t`: a construction rule concludes an application
 of its symbol, and a `coerce` the `KD` of `t`, from a chain that ends at a term of `t`'s head.
@@ -2189,7 +2190,7 @@ def kuSplit? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Si
               | .func _ _ => sameValue T (res t) (res p)
               | _ => false)
           || (oneCase T (closeUnderDefs defs n (atomMetas rc)) f args
-            && !tableNeedsNormal D f)
+            && !sourceNeedsNormal D f)
       then none
       else some (.variants t t)
   | _ => none
@@ -2199,8 +2200,8 @@ premises whose gate says so (`premiseGate`: an attacker fact whose chase is not 
 `bounded` is false).  The search chases a `KU` so at most `rawChaseBound` times on a path, unless
 `backstops` is false (the last tier, `backstopMoves`); it always chases a `KD` premise, which a
 chase of a `KU` leads to.  Where the `KU` is of an application with a table of variants, the
-function splits it on them first (`kuSplit?`).  Where the `KU`'s logging is one an entry of the
-source table or a graph source solves, the fact has no move of its own (`kuLoggedBySource`).
+function splits it on them first (`kuSplit?`).  Where the `KU`'s logging is one a graph source
+solves, the fact has no move of its own (`kuLoggedBySource`).
 `next` is the supply of `ctx`.  Then the `KU` the context logs at a slot without a rule that no source solves
 (`loggedKUGoals`), by the rules that log them (`rawLoggedKUMove?`), split on their variants
 first, under the same bound. -/
@@ -2415,7 +2416,7 @@ def chaseMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
   let (origins, freshKU, kuOrigins) :=
     kuDiscipline registry ctx
       (actionOriginMoves (kuSettled registry D ctx) ctx (kdForbidden D)
-        (tableApplies := fun t s => sourceApplies registry D next ctx s t))
+        (bySource := fun t s => sourceApplies registry D next ctx s t))
   let main :=
     origins
     ++ freshKU

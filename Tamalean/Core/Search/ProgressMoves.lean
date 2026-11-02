@@ -539,38 +539,29 @@ theorem accept_solveAction_table {registry : GRuleRegistry Sig}
     (hD : GraphTable D table) :
     ∃ m, searchAccept registry D next ctx (.solveAction s A) = some m := by
   have hnodes := nodesAt_eq_nil_of_hasRuleAt hr
-  cases ht : tableSolveActionCases? registry table next ctx s A with
+  have hG := hD.checkReductionFromG_solveAction (registry := registry) next ctx s A
+  rw [hnodes] at hG
+  simp only [List.isEmpty_nil, ↓reduceIte] at hG
+  cases ht : tableCasesAt? registry table next ctx s A with
   | none =>
-      refine accept_of_progress_of_eq (cases := actionOriginBranches registry next ctx A s) ?_
-        (actionOriginBranches_progress hr) (hD.checkReductionFromG_eq _ _ _)
-      show ((tableSolveActionCases? registry table next ctx s A).orElse fun _ =>
-        checkSolveActionReduction registry next ctx s A) = _
-      rw [ht]
-      simp only [Option.orElse_none]
+      refine accept_of_progressG (cases := actionOriginBranches registry next ctx A s) ?_
+        (actionOriginBranches_progress hr)
+      rw [hG, ht, Option.orElse_none]
       exact checkSolveActionReduction_of_hasRuleAt hobs hr
   | some cs =>
-      refine accept_of_progress_of_eq (cases := cs) ?_ ?_ (hD.checkReductionFromG_eq _ _ _)
-      · show ((tableSolveActionCases? registry table next ctx s A).orElse fun _ =>
-          checkSolveActionReduction registry next ctx s A) = _
-        rw [ht]
-        rfl
-      · intro c hc
-        unfold tableSolveActionCases? at ht
-        split at ht
-        · cases ht
-        · rw [hnodes] at ht
-          simp only [List.isEmpty_nil, ↓reduceIte] at ht
-          unfold tableCasesAt? at ht
-          obtain ⟨e, he, hev⟩ := List.exists_of_findSome?_eq_some ht
-          obtain ⟨u, hu, hcs⟩ := Option.bind_eq_some_iff.mp hev
-          unfold SourceEntry.casesAt? at hcs
-          split at hcs
-          · cases hcs
-            obtain ⟨leaf, hleaf, rfl⟩ := List.mem_map.mp hc
-            obtain ⟨N, hN⟩ := node_mem_caseAt (next := next) hu (htable e he).1 (htable e he).2
-              hleaf
-            exact progresses_of_mem_node hN rfl (node_not_mem_of_hasRuleAt hr _)
-          · cases hcs
+      refine accept_of_progressG (cases := cs) (by rw [hG, ht]; rfl) ?_
+      intro c hc
+      unfold tableCasesAt? at ht
+      obtain ⟨e, he, hev⟩ := List.exists_of_findSome?_eq_some ht
+      obtain ⟨u, hu, hcs⟩ := Option.bind_eq_some_iff.mp hev
+      unfold SourceEntry.casesAt? at hcs
+      split at hcs
+      · cases hcs
+        obtain ⟨leaf, hleaf, rfl⟩ := List.mem_map.mp hc
+        obtain ⟨N, hN⟩ := node_mem_caseAt (next := next) hu (htable e he).1 (htable e he).2
+          hleaf
+        exact progresses_of_mem_node hN rfl (node_not_mem_of_hasRuleAt hr _)
+      · cases hcs
 
 /-- **An action observed at a slot without a step, other than a `KU`, has a move**: the move is
 the origin of the action, `solveAction`, which the chases propose (`actionOriginMoves`,

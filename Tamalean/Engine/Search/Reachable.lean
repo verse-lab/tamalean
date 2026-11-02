@@ -22,7 +22,7 @@ that every other leaf it leaves open has a move, are over these leaves
 
 `Reached` is wider: the contexts that reductions the plan checker accepts reach from a seed, in
 any order, with any supply and any case (`checkReductionFromG`: the data's graph sources first at
-`solveAction` and `solvePremise`, then the table and the rules).  The search's moves are such
+`solveAction` and `solvePremise`, a model's source table among them, then the rules).  The search's moves are such
 reductions, and so are a plan's, written by hand or not, and a step tactic's where its data has
 no graph source.  The invariant the solved check rests on is stated over these contexts, so that
 it covers every leaf the check is asked of.
@@ -151,13 +151,11 @@ theorem formulasAndSortsB_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnly
     have := List.all_eq_true.mp h c hc
     cases c <;> simp_all [Constraint.isFormula, Constraint.isFormulaOrSort]
 
-/-- **The data's graph sources are the entries of a source table, and it has no table of its
-own**: the data a model's tables reach the search with (`SourceEntry.graphSources`, as the
-frontend registers them), with goals of formulas and sort conditions only, so that each entry
-gives, as a graph source, the cases it gives (`graphActionCases?_graphSources`). -/
+/-- **The data's graph sources are the entries of a source table**: the data a model's tables
+reach the search with (`SourceEntry.graphSources`, as the frontend registers them), with goals of
+formulas and sort conditions only, so that each entry gives, as a graph source, the cases it gives
+(`graphActionCases?_graphSources`). -/
 structure GraphTable (D : CriteriaData Sig) (table : List (Checker.SourceEntry Sig)) : Prop where
-  /-- No table on the table path. -/
-  noTable : D.table = []
   /-- The graph sources are the table's entries. -/
   sources : D.graphSources = Checker.SourceEntry.graphSources table
   /-- Each entry's goal has no constraint but formulas and sort conditions. -/

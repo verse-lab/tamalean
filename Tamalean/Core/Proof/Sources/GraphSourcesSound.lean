@@ -167,8 +167,8 @@ theorem graphPremiseCases?_extends {registry : GRuleRegistry Sig} [RegistryEvide
 /-! ## A model's graph sources -/
 
 /-- **The certificate of a list of graph sources over every trace**, as an instance a tactic finds
-(`DefaultGraphSources`), as `CertifiedSourceTable` is the certificate of a table: every source
-is certified over every valid trace. -/
+(`DefaultGraphSources`): every source is certified over every valid trace.  A model registers it
+for its source table over every trace with `SourceEntry.graphSourcesExtendOn_all`. -/
 class CertifiedGraphSources (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) : Prop where
   extendsOn : ∀ g ∈ sources, g.ExtendsOn registry fun _ => True
@@ -188,8 +188,9 @@ theorem CertifiedGraphSources.extendsOnOn (registry : GRuleRegistry Sig)
   exact h.extendsOn g hg hv trivial
 
 /-- **The certificate of a list of graph sources over the traces `NR` keeps**, as an instance a
-tactic finds (`DefaultGraphSourcesUnderCriteria`), as `CertifiedSourceTableOn` is the certificate
-of a table under criteria: for a model's criteria, with `NR` their non-redundant traces. -/
+tactic finds (`DefaultGraphSourcesUnderCriteria`): for a model's criteria, with `NR` their
+non-redundant traces, and for its source table under them with
+`SourceEntry.graphSourcesExtendOn`. -/
 class CertifiedGraphSourcesOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (NR : GDetailedTrace Sig → Prop) (sources : List (GraphSource Sig)) : Prop where
   extendsOn : ∀ g ∈ sources, g.ExtendsOn registry NR

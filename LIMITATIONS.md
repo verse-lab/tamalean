@@ -48,7 +48,7 @@ query: KU(?x)
 ```
 
 This is a safe incompleteness: the source does not apply, and the reduction takes the cases of
-the next source, of the table, or of the rules.
+the next source, or of the rules.
 
 A nonlinear goal such as `pair(?x,?x)` does not match
 `pair(?a,?b)` by adding the query equation `?a = ?b`; it requires the two query
@@ -442,7 +442,8 @@ not selected for `KU(?x)`.
 ### 1.4 Which sources the tactics read
 
 Every premise is solved at its position in a node (`solvePremise`), and a `KU` at its logging
-(`solveAction`). Every tactic reads the registry's graph sources and source tables (below), and a
+(`solveAction`). Every tactic reads the registry's graph sources, its source tables among them
+(below), and a
 `using S` clause names handwritten graph sources (`List GraphSource`), which the tactics
 read in front of them. A tactic that
 closes a goal also needs the certificate of the graph sources of its `using`
@@ -451,17 +452,16 @@ that only the model's criteria make sound, of `CertifiedGraphSourcesOn
 criteria.NonRedundant`, also part by part of an appended list;
 `certify_all_traces` refuses the second kind and names them.
 
-**Source tables are read by `solveAction`.** An entry of a source table
+**Source tables reach the checker as graph sources.** An entry of a source table
 (`SourceEntry`, `Sources/SourceCases.lean`) answers an action goal, `KU(t)`
-logged at a slot; its cases are contexts with nodes, edges and chains. The checker reads it
-from the criteria's data
-(`CriteriaData.table`, empty in `RedundancyCriteria.checkerData`), and
+logged at a slot; its cases are contexts with nodes, edges and chains. A table is
+registered as graph sources, each entry as one (`SourceEntry.graphSources`, below), so
 `solveAction` at a slot without a node takes the cases of the first entry that
-applies there, the rules' elsewhere (`tableSolveActionCases?`). A plan that reads
-a table is proved by `checkLeafPlan_sound_table` (`…_all_table` over every
-trace), which takes the table's certificate (`TableCoversOn`, given by
-`SourceEntry.tableCoversOn` from its entries' `CheckedOn`); the step tactics
-read the table too, as `certify`'s plans do (`applyReductionCore`).
+applies there, the rules' elsewhere (`graphActionCases?_graphSources`), and a plan
+that reads a table is proved as one that reads graph sources, with the entries'
+certificates (`SourceEntry.graphSourcesExtendOn`, `…_all` over every trace); the step
+tactics read it too, as `certify`'s plans do (`applyReductionCore`). There is no other way
+into the checker for a table.
 
 **Graph sources: the format, the checker, and the sources an invariant proves.** A source in
 the form of a part of a constraint graph (`GraphSource`,
@@ -474,15 +474,14 @@ with orderings, equations and sort conditions. A source's certificate is in the
 extending form every reduction's case has (`GraphSource.ExtendsOn`). A table
 entry is a graph source (`SourceEntry.toGraphSource`, with its goal as an action
 goal or as a premise goal), certified by its own certificate
-(`SourceEntry.graphExtendsOn`), and the table's certificate is proved from its
-entries' as graph sources (`TableCoversOn.of_graphExtendsOn`). The check at a
+(`SourceEntry.graphExtendsOn`). The check at a
 use is an entry's: the goal occurs (a node of the goal among the using context's
 nodes, every other constraint in its expansion, `Constraint.foundInCtx`), the
 use is below the supply, and the renaming is safe for every case; a source's own
 test, its guard, only makes it decline. The plan checker's `solveAction`, at a
 slot without a node, and its `solvePremise` take the cases of the first graph
 source of the criteria's data that applies (`CriteriaData.graphSources`,
-`checkReductionFromG`), before the table and the rules, as Tamarin's
+`checkReductionFromG`), before the rules, as Tamarin's
 `solveWithSource` does; a plan that reads graph sources is proved by
 `checkLeafPlan_sound_graph` (`…_all_graph` over every trace), which takes each
 source's certificate (`Test/Sources/GraphSources.lean`).
@@ -542,12 +541,12 @@ with the same cases (`Search.leafPlanOf`). On the Diffie–Hellman case study
 and 316 with the constructions at the goal; no verdict changes. Not there yet:
 
 - the completeness statements are about data whose graph sources are the
-  entries of a table of the scope, with no table on the table path
-  (`ModelScope.graphTable`, `GraphTable`), as the frontend registers a model's
-  tables: the contexts the checker reaches follow the plan checker
-  (`Reached`, `checkReductionFromG`), which is there the checker with the table
-  (`GraphTable.checkReductionFromG_eq`), so each conjunct's arm for a table and
-  each move lemma cover the cases an entry adds as a graph source. The models
+  entries of a table of the scope (`ModelScope.graphTable`, `GraphTable`), as
+  the frontend registers a model's tables: the contexts the checker reaches
+  follow the plan checker (`Reached`, `checkReductionFromG`), whose cases are
+  there an entry's at a slot without a node or the checker's
+  (`GraphTable.cases`), so each conjunct's arm for a table and each move lemma
+  cover the cases an entry adds as a graph source. The models
   that register other graph sources, the invariant sources of Diffie–Hellman,
   xor and multiset union, are outside the scope (they are outside it by their
   carrier too); an entry is computed and checked with data that has no graph
@@ -1320,7 +1319,8 @@ The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
   against which the cases of the rules whose conclusion never has its head close at once
   (`irreducibleClash`). A term whose arguments' sorts leave it one case, its own (`'g'^~x`
   with `~x` fresh, `oneCase`), is not split, unless a source table has an entry for its
-  symbol in normal form (`tableNeedsNormal`), whose use needs the condition the split adds;
+  symbol in normal form, as a graph source (`sourceNeedsNormal`), whose use needs the condition
+  the split adds;
   nor is one a normal-form condition marks. The
   secrecy of `Y^~x` in `dh_received_key.spthy` is false, and `certify` finds the attack, where
   it stopped at `rawChaseBound` before, its first case, a `coerce`, followed through other
@@ -2524,11 +2524,12 @@ reused lemmas hold on every valid trace (`LemmasHold`, `LemmasHold.of_reused`:
 the certificates `certify` takes; trivially where none is reused), a
 precondition of the statements, not a gap. With the soundness theorem of the
 plan checker (`checkLeafPlan_sound_graph`), the plan disjunct is the lemma
-itself: where the data the search runs with are those of criteria `R` with a
-source table and graph sources whose certificates the checker's soundness
-theorem takes, as `certify` runs, `certify_proves` states that `certify`
-proves the lemma over the traces `R` keeps, reports an attack the kernel's
-check accepts, or runs out of fuel, with nothing proved in Lean's context
+itself: where the data the search runs with are those of criteria `R` with
+graph sources `G` whose certificates the checker's soundness theorem takes
+(`D = R.checkerData.withGraphSources G`, a model's source table among the graph
+sources and no table besides), as `certify` runs, `certify_proves` states that
+`certify` proves the lemma over the traces `R` keeps, reports an attack the
+kernel's check accepts, or runs out of fuel, with nothing proved in Lean's context
 (`certifyData_plan_refutes` for the seed); MinimalPSK's nonce secrecy is an
 instance (`Tamalean/Test/Search/Completeness.lean`). On the data `certify`
 builds for a model, the built-in criteria's own data with the model's source
@@ -2601,7 +2602,7 @@ Tamarin's reserved names: no protocol rule logs `K` or `KU`, and each of the
 attacker's rules logs one action), and a source
 table of checked plans: each entry has no seeds, and its
 leaves are the plan checker's on its plan from its goal, with the criteria's own
-data, without a table or sources, under the checks as the registry's evidence,
+data, without graph sources, under the checks as the registry's evidence,
 where every rule concluding a `KU` logs it (the first part of the certificate
 `source_table` emits, with the model's evidence, which is the checks' own
 record), no leaf of it is closed in Lean's context, its goal is as a seed is

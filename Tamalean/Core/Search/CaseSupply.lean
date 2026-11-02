@@ -402,25 +402,6 @@ theorem sortVariants_bounded {c : GTermCondition Sig.toGTermSignature} (hnext : 
   obtain ⟨v, -, rfl⟩ := List.mem_map.mp hc
   exact dropCase_bounded hnext _ _
 
-theorem tableSolveActionCases?_cases [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} {s : TimeMetaId} {A : GActionPattern Sig}
-    (h : tableSolveActionCases? registry table next ctx s A = some cases) :
-    CasesOf next ctx cases := by
-  unfold tableSolveActionCases? tableCasesAt? at h
-  split at h
-  · cases h
-  split at h
-  · obtain ⟨e, -, hcs⟩ := List.exists_of_findSome?_eq_some h
-    obtain ⟨u, -, hu⟩ := Option.bind_eq_some_iff.mp hcs
-    unfold SourceEntry.casesAt? at hu
-    split at hu
-    · cases hu
-      intro c hc
-      obtain ⟨leaf, -, rfl⟩ := List.mem_map.mp hc
-      exact ⟨_, rfl⟩
-    · cases hu
-  · cases h
-
 end Checkers
 
 /-- **Every case of a reduction is bounded by its supply**, where the context's supply bounds
@@ -480,16 +461,6 @@ theorem checkReductionFromR_bounds (registry : GRuleRegistry Sig) [RegistryEvide
   | kdUnique t i j => exact (kdUnique_cases registry h).bounded hnext
   | kdBeforeKu t i j => exact (kdBeforeKu_cases registry h).bounded hnext
   | constructionNormal s => exact (constructionNormal_cases registry h).bounded hnext
-  | solveAction s A =>
-      simp only [checkReductionFromR] at h
-      cases hi : tableSolveActionCases? registry D.table next ctx s A with
-      | none =>
-          rw [hi] at h
-          exact (solveAction_cases registry h).bounded hnext
-      | some x =>
-          rw [hi] at h
-          cases h
-          exact (tableSolveActionCases?_cases registry hi).bounded hnext
   | _ =>
       simp only [checkReductionFromR] at h
       exact checkReductionFrom_bounds registry hnext h

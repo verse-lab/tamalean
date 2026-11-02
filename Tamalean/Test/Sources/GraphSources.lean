@@ -13,10 +13,9 @@ On `chain_wrapped.spthy`, with the entry of `KU(senc(?0, ?1))` and the using con
 
 * **A table entry is a graph source** (`SourceEntry.toGraphSource`): at the use, it gives the
   entry's two cases (`SourceEntry.casesAt?_toGraphSource`), and the plan that solves the goal at
-  the use has the same leaves with the entry as a graph source as with the table.  The entry's
-  certificate gives its certificate as a graph source (`SourceEntry.graphExtendsOn`), the table's
-  certificate follows from it (`TableCoversOn.of_graphExtendsOn`), and the refutation goes
-  through `checkLeafPlan_sound_graph`, over every trace through `checkLeafPlan_sound_all_graph`.
+  the use has them as its leaves.  The entry's certificate gives its certificate as a graph source
+  (`SourceEntry.graphExtendsOn`), the table's as graph sources follows
+  (`SourceEntry.graphSourcesExtendOn`), and the refutation goes through `checkLeafPlan_sound_graph`, over every trace through `checkLeafPlan_sound_all_graph`.
   At a slot with a node the source declines, and the checker takes the rules' cases.
 * **A premise goal**: the node of `Wrap` at `#0`, whose premise `!Key(k)` the entry's plan solves
   (`solvePremise`): one case, the step of `Setup` that concluded the key, with the edge from its
@@ -64,20 +63,13 @@ certificate as an entry. -/
 theorem entrySource_checked : entrySource.ExtendsOn registry criteria.NonRedundant :=
   SourceEntry.graphExtendsOn registry criteria entry_checked
 
-/-- **The table's certificate, from its entry's as a graph source.** -/
-example : TableCoversOn registry criteria.NonRedundant table :=
-  TableCoversOn.of_graphExtendsOn fun e he => by
-    rw [table, List.mem_singleton] at he
-    subst he
-    exact entrySource_checked
+/-- **The table's certificate as graph sources, from its entry's.** -/
+example : ∀ g ∈ SourceEntry.graphSources table, g.ExtendsOn registry criteria.NonRedundant :=
+  SourceEntry.graphSourcesExtendOn registry criteria table_checked
 
 -- **The plan checker takes the graph source's cases**: the plan that solves the goal at the use
--- has the leaves it has with the table, the entry's two cases at the use, where the rules give
--- four.
+-- has the entry's two cases at the use as its leaves, where the rules give four.
 example : checkLeafPlan registry (D.withGraphSources [entrySource]) useCtx usePlan =
-    some (useCases.map (·.2)) := by
-  decide +kernel
-example : checkLeafPlan registry (D.withTable table) useCtx usePlan =
     some (useCases.map (·.2)) := by
   decide +kernel
 
@@ -102,7 +94,7 @@ theorem useCtx_by_graph {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt)
     (hcases : ∀ c ∈ useCases, CtxRealized registry dt c.2 → False) :
     CtxRealized registry dt useCtx → False :=
-  checkLeafPlan_sound_graph registry criteria [] TableCoversOn.nil [entrySource]
+  checkLeafPlan_sound_graph registry criteria [entrySource]
     (fun g hg => by rw [List.mem_singleton.mp hg]; exact entrySource_checked) hv hn usePlan useCtx
     (useCases.map (·.2)) (by decide +kernel) fun l hl => by
       obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
@@ -113,8 +105,7 @@ trace (`checkLeafPlan_sound_all_graph`, `SourceEntry.graphExtendsOn_all`). -/
 theorem useCtx_by_graph_all {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hcases : ∀ c ∈ useCases, CtxRealized registry dt c.2 → False) :
     CtxRealized registry dt useCtx → False :=
-  checkLeafPlan_sound_all_graph registry [] (@TableCoversOn.nil S registry _ _)
-    [entrySource]
+  checkLeafPlan_sound_all_graph registry [entrySource]
     (fun g hg => by
       rw [List.mem_singleton.mp hg]
       exact SourceEntry.graphExtendsOn_all registry entry_checked_all)
@@ -227,7 +218,7 @@ theorem wrapCtx_by_premise {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt)
     (hcases : ∀ c ∈ keyCases, CtxRealized registry dt c.2 → False) :
     CtxRealized registry dt wrapCtx → False :=
-  checkLeafPlan_sound_graph registry criteria [] TableCoversOn.nil [premiseSource]
+  checkLeafPlan_sound_graph registry criteria [premiseSource]
     (fun g hg => by rw [List.mem_singleton.mp hg]; exact premiseSource_checked) hv hn keyPlan
     wrapCtx (keyCases.map (·.2)) (by decide +kernel) fun l hl => by
       obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
@@ -254,14 +245,6 @@ info: 'Tamalean.Core.Refutation.Checker.SourceEntry.graphExtendsOn' depends on a
 -/
 #guard_msgs in
 #print axioms SourceEntry.graphExtendsOn
-
-/--
-info: 'Tamalean.Core.Refutation.Checker.TableCoversOn.of_graphExtendsOn' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms TableCoversOn.of_graphExtendsOn
 
 /--
 info: 'Tamalean.Core.Refutation.Checker.checkReductionFromG_caseExtends' depends on axioms: [propext,

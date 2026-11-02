@@ -82,14 +82,14 @@ meta def evalTags (_e : Expr) : MetaM (Option (List String)) := return none
 
 open Lean Meta Elab Tactic in
 /-- The step tags of the plan synthesized at the current refutation leaf, with the registry's
-source tables and graph sources, as the step tactics read them (`stepData`); an error if the
-search finds no plan.  The search runs compiled; the goal is left for the proof. -/
+graph sources, its source tables among them, as the step tactics read them (`stepData`); an
+error if the search finds no plan.  The search runs compiled; the goal is left for the proof. -/
 meta def leafPlanTags (tactic : String) : TacticM (List String) := do
   let g ← getMainGoal
   g.withContext do
-    let (sig, registry, _, ctx) ← parseInteractiveGoal g
+    let (_, registry, _, ctx) ← parseInteractiveGoal g
     match ← evalTags
-        (← mkAppM ``synthTags #[registry, (← stepData tactic sig registry).D, ctx]) with
+        (← mkAppM ``synthTags #[registry, (← stepData tactic registry).D, ctx]) with
     | some tags => return tags
     | none => throwError "{tactic}: the search finds no plan here"
 

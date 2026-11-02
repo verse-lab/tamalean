@@ -285,10 +285,10 @@ structures of hypotheses, one for each known gap.  This file checks
 * that MinimalPSK's nonce secrecy is a lemma of the scope of the statement about the lemma
   (`LemmaScope`, `certify_never_stuck`), which asks of the lemma checks the kernel decides, Tamarin's
   guardedness among them (`TraceFormula.guardedB`), and that the statement that `certify` proves
-  it, reports an attack, or runs out of fuel applies to it, with the data and the table
-  certificate `certify` runs with (`certify_proves`), and so does the statement about the lemma
-  as the `.spthy` file states it, against the full attacker, with every hypothesis decided by the
-  kernel or one of the model's declarations (`certify_proves_lemma`);
+  it, reports an attack, or runs out of fuel applies to it, with the data `certify` runs with and
+  the certificate of the model's table as graph sources (`certify_proves`), and so does the
+  statement about the lemma as the `.spthy` file states it, against the full attacker, with every
+  hypothesis decided by the kernel or one of the model's declarations (`certify_proves_lemma`);
 * that a closed lemma whose time point has no guard has a seed with a negated action at a slot
   that nothing guards, which the seed does not cover and the lemma's scope excludes, as Tamarin
   does; that a seed with a negated action at a slot that only a disjunction guards covers it, while
@@ -1358,8 +1358,7 @@ abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts
 
 /-- They are the data of the model's criteria, as the frontend registers them
 (`HasRedundancyCriteria`), with the table as graph sources. -/
-example : D = ((HasRedundancyCriteria.criteria (registry := registry)).checkerData.withTable
-    []).withGraphSources
+example : D = (HasRedundancyCriteria.criteria (registry := registry)).checkerData.withGraphSources
     (Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable) :=
   rfl
 
@@ -1391,10 +1390,10 @@ theorem modelScope : ModelScope registry D where
   sides := by decide +kernel
   argwise := fun f => by cases f <;> decide +kernel
   graphTable := ⟨registry_sourceTable,
-    TableScope.of_scopeB evidence_eq rfl rfl
+    TableScope.of_scopeB evidence_eq rfl
       (fun e he => (registry_sourceTable.checked e he).checks) (by decide +kernel)
       (by decide +kernel) (by decide +kernel),
-    ⟨rfl, rfl, by decide +kernel⟩⟩
+    ⟨rfl, by decide +kernel⟩⟩
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
@@ -1404,7 +1403,7 @@ patterns, and a search that substitutes definitions as soon as it has them. -/
 theorem criteriaScope :
     CriteriaScope registry D [registryPairingHead] (some registryFreshNames)
       (some registryDeconstructionFirst) :=
-  (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _ _
+  (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _
 
 /-- The same data with the search's substitution of definitions off
 (`tamalean.certifySubstitution false`, for measurements) are outside the criteria's part of the
@@ -1441,7 +1440,6 @@ with the model's table as graph sources, which the table's certificate certifies
 (`registry_sourceTable.checked`, `SourceEntry.graphSourcesExtendOn`).  So the hypotheses of the
 statement that `certify` proves the lemma hold of a model and a lemma of the scope. -/
 example (fuel : Nat) := certify_proves nonceSecrecyScope (by simp) HasRedundancyCriteria.criteria
-  Tamalean.Core.Refutation.Checker.TableCoversOn.nil
   (G := Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
   (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
     registry_sourceTable.checked) rfl fuel "" true "attack" []
@@ -2020,7 +2018,7 @@ theorem knownLateModelScope : ModelScope registry knownD where
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
   argwise := fun f => by cases f <;> decide +kernel
-  graphTable := ⟨[], TableScope.nil, GraphTable.nil rfl rfl⟩
+  graphTable := ⟨[], TableScope.nil, GraphTable.nil rfl⟩
   tables := ⟨nofun, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
@@ -2139,10 +2137,11 @@ run_meta do
       ``findSome?_toGraphSource, ``graphActionCases?_graphSources,
       ``SourceEntry.graphSourcesExtendOn, ``SourceEntry.graphSourcesExtendOn_all,
       ``graphPremiseCases?_graphSources, ``GraphTable.goal_isNode, ``GraphTable.cases,
-      ``GraphTable.checkReductionFromG_eq, ``GraphTable.nil, ``TableScope.of_scopeB,
+      ``GraphTable.checkReductionFromG_solveAction,
+      ``GraphTable.checkReductionFromG_solvePremise, ``GraphTable.nil, ``TableScope.of_scopeB,
       ``termCondition_mem_caseAt, ``formulasAndSortsB_of_formulasOnlyB,
       ``CriteriaScope.withSources, ``ModelScope.tableScope, ``ModelScope.graphTableOf,
-      ``AttackerMoves.accept_of_progress_of_eq, ``Tamalean.Core.GTermPattern.subst_congr,
+      ``AttackerMoves.accept_of_progressG, ``Tamalean.Core.GTermPattern.subst_congr,
       ``Reached.invariant, ``checkLeafPlan_reached, ``SearchReachable.reached,
       ``modelScope, ``TableScope.checkedOn] do
     for ax in ← collectAxioms thm do
