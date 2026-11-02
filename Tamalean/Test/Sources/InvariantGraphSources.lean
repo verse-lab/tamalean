@@ -22,8 +22,8 @@ meta import Tamalean.Theories
   name, and a slot with a node, get none.
 * **The keyed origin** on `dh.spthy`'s base model (`Examples/DH`): `KU(sign(?0, ?1))` has the
   construction of `sign` at the goal, and for each other step that can log it (a `coerce`, a
-  construction of `exp`, `mult` or `inv`) a receipt of an honest output and a construction before
-  it.
+  construction of `exp`, `mult` or `inv`) the step of each rule that sends a signature
+  (`Alice_recvAndSend`, `Bob_recvAndSend`) and a construction before it.
 * **The possibility analysis** of Diffie–Hellman keys keeps the invariant of the completeness
   statements, whatever the model, since it gives no case (`keyGraphSource_keepsInvariant`); on
   `dh.spthy`'s base model, in the form `certify` reads, the scope admits it as a graph source
@@ -145,14 +145,20 @@ private def keyedRules : List (List String) :=
       | .node _ n => some n.rule.rule.name
       | _ => none
 
--- For each step that can log `KU(sign(m, k))` at the goal, the receipt of an honest output and the
--- construction of the signature before it; and the construction at the goal.  In front, for the
--- `coerce`, the receipt that supplies its `KD` premise by an edge.
+-- For each step that can log `KU(sign(m, k))` at the goal, the step of each rule that sends a
+-- signature, its premises exploited, and the construction of the signature before it; and the
+-- construction at the goal.  In front, for the `coerce`, the receipt of an honest output that
+-- supplies its `KD` premise by an edge.
 #guard keyedRules ==
-  [["coerce", "irecv"], ["coerce", "irecv"], ["coerce", "ku_sign"],
-   ["ku_exp", "irecv"], ["ku_exp", "ku_sign"],
-   ["ku_mult", "irecv"], ["ku_mult", "ku_sign"],
-   ["ku_inv", "irecv"], ["ku_inv", "ku_sign"],
+  [["coerce", "irecv"],
+   ["coerce", "Alice_recvAndSend", "isend"], ["coerce", "Bob_recvAndSend", "fr", "isend"],
+   ["coerce", "ku_sign"],
+   ["ku_exp", "Alice_recvAndSend", "isend"], ["ku_exp", "Bob_recvAndSend", "fr", "isend"],
+   ["ku_exp", "ku_sign"],
+   ["ku_mult", "Alice_recvAndSend", "isend"], ["ku_mult", "Bob_recvAndSend", "fr", "isend"],
+   ["ku_mult", "ku_sign"],
+   ["ku_inv", "Alice_recvAndSend", "isend"], ["ku_inv", "Bob_recvAndSend", "fr", "isend"],
+   ["ku_inv", "ku_sign"],
    ["ku_sign"]]
 
 /-- The model registers its three sources as graph sources, with their certificate. -/
@@ -166,7 +172,9 @@ example : CertifiedGraphSources baseRegistry PossibilityLaw.graphSources := infe
     c.filterMap fun d => match d with
       | .node _ n => some n.rule.rule.name
       | _ => none) ==
-  [["coerce", "irecv"], ["coerce", "irecv"], ["coerce", "ku_sign"], ["ku_sign"]]
+  [["coerce", "irecv"],
+   ["coerce", "Alice_recvAndSend", "isend"], ["coerce", "Bob_recvAndSend", "fr", "isend"],
+   ["coerce", "ku_sign"], ["ku_sign"]]
 
 /-- The model registers them for its criteria, with their certificate over the traces the criteria
 keep. -/
@@ -227,6 +235,12 @@ private def unfollowed (kd : Bool) (c : Ctx protocolSig) : List String :=
 -- does neither.
 #guard aliceCases.map (unfollowed false) == [["Alice_send"], []]
 #guard aliceCases.map (unfollowed true) == [[], []]
+
+-- No case of the keyed origin has such a step: the sender of a signed output is a protocol step,
+-- which neither reads nor concludes a `KD`, and the receipt in front supplies the `coerce`'s `KD`
+-- premise by an edge.
+#guard ((KeyedOrigin.keyedGraphCases baseRegistry SignatureCheck.view false).map
+  (unfollowed true)).all (·.isEmpty)
 
 /-- So a step of `Alice_send` is followed in every context. -/
 example (C : Ctx protocolSig) (s : TimeMetaId) (θ : TermMetaId → protocolSig.GTermPattern) :

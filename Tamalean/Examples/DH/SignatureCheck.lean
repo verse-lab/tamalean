@@ -38,8 +38,8 @@ a signature can sit elsewhere only inside parts the sender received (Alice's ech
 search does not use it.
 
 The source is a graph source of `KU(sign(m, k))` (`KeyedOrigin.graphSource`, which
-`PossibilityLaw.lean` registers): its cases are the receipt of an honest output and the step of
-`c_sign`.  A `KD` of a signature falls to the other sources: no plan of the five security lemmas
+`PossibilityLaw.lean` registers): its cases are the step of `Alice_recvAndSend` or
+`Bob_recvAndSend` that sent the signature, and the step of `c_sign`.  A `KD` of a signature falls to the other sources: no plan of the five security lemmas
 (`Certified.lean`) asks for one.
 -/
 
