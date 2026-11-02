@@ -126,14 +126,22 @@ deconstruction rules included (`chainStep`), is the extraction. -/
 `t`**, as cases of a graph source: for every output `Out p` of that step's rule through which the
 moves reach the name (`places`), the `coerce` at `#0`, the rule's node at `#1` (its premises
 exploited from `#3`), the receipt at `#2` with the edge from the output, and the chain from the
-receipt to the `coerce`.  None where the context's source view pins `t` to no honest step, or the
-step's node has `t` at no `Fr` premise.  They do not cover (see the module's introduction). -/
+receipt to the `coerce`.  The rule is the registry's, looked up as the theory moves' rules are,
+so that every node of a case is of a rule of the registry, as the invariant of the completeness
+statements asks of a case whatever the using context.  None where the context's source view pins
+`t` to no honest step, the step's rule is none of the registry's, or the step's node has `t` at
+no `Fr` premise.  They do not cover (see the module's introduction). -/
 @[expose] def ownOutputGraphCases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) (moves : List (TheoryMove Sig))
     (t : Sig.GTermPattern) (ctx : Ctx Sig) : List (Ctx Sig) :=
   match honestFreshSlotRule? t ctx.sourceView with
   | none => []
-  | some (s, R) =>
+  | some (s, R₀) =>
+    -- the rule as the registry has it, so that a case's nodes are of the registry's rules (the
+    -- name comparison first: cheap, and it fails for every rule but one)
+    match registry.rules.find? (fun r => r.rule.name == R₀.rule.name && decide (r = R₀)) with
+    | none => []
+    | some R =>
     match (nodesAt ctx s).head? with
     | none => []
     | some n =>
