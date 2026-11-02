@@ -28,8 +28,8 @@ of a term deconstructed before into a `coerce`.  What is checked here, by the ke
   protocol that wraps what it receives under a key the attacker has.  The chain from the wrapped
   message ends at the message `x` the protocol received, a message variable, at which the chain
   waits, as Tamarin's chains do; the attacker sent `x`, so its `KU` was logged before the chain's
-  step concluded its `KD`, and the ordering closes the leaf by a cycle.  Without the ordering the
-  leaf has no move;
+  step concluded its `KD`, and the ordering closes the leaf by a cycle.  Without the ordering
+  `certify` ran out of fuel, unfolding the chains from the protocol's outputs;
 * **the repository's models over xor**, which have the criterion;
 * the proofs' axioms.
 -/
@@ -164,8 +164,8 @@ info: certify: census: solveAction 3, chainStep 2, freshUnique 2, solvePremise 2
 the chain waits.  The attacker sent `x`, so the step that concludes `KD(x)` comes before the
 logging of `KU(x)` that `Wrap`'s reception logged, which came before it: a cycle.  Tamarin 1.10.0
 verifies the lemma on the model without xor (`chain_wrapped.spthy`), with the same case:
-`case d_0_sdec by contradiction /* cyclic */`.  Without the ordering the search had no move at
-that leaf. -/
+`case d_0_sdec by contradiction /* cyclic */`.  Without the ordering `certify` ran out of fuel,
+unfolding the chains from the protocol's outputs. -/
 theorem secret : tamarinProperty
     All s #i. Secret(s) @ #i ==> not (Ex #j. K(s) @ #j) := by
   certify
