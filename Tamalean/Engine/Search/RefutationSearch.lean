@@ -63,8 +63,9 @@ The solver contributes only *choice*:
   such a term is ever solved as a goal;
 * **moves for a leaf that is not yet a trace** (`completionMoves`), tried only where no other
   move is accepted: an equation solved on its substituted sides, an action observed at a step
-  that is none of its instance's, a negated ordering left open, and an occurrence of a fact
-  that no step supplies, solved at its premise position;
+  that is none of its instance's, a negated ordering left open, an occurrence of a fact
+  that no step supplies, solved at its premise position, and two atoms of an equation in a
+  group, split into equal or apart (`groupAtomMoves`);
 * a **driver** (`Driver.lean`, above the goal reader `Goals.lean`, which reads readers of this
   module): the tiers that rank the moves, and one greedy search (Tamarin-style — commit to the
   first applicable candidate, only the checker's case splits branch; nothing is undone), run
