@@ -69,6 +69,13 @@ theorem NodeSidesIn.mono {X Y : Ctx Sig} {n : Node Sig} (h : NodeSidesIn X n)
     (hXY : ∀ d ∈ X, d ∈ Y) : NodeSidesIn Y n :=
   fun c hc => (h c hc).mono hXY
 
+/-- **A node's side conditions are recorded wherever the sort conditions are.** -/
+theorem NodeSidesIn.mono_sorts {X Y : Ctx Sig} {n : Node Sig} (h : NodeSidesIn X n)
+    (hXY : ∀ d ∈ X, d.cat = .sort → d ∈ Y) : NodeSidesIn Y n := fun c hc => by
+  have h' := h c hc
+  rcases c with (p | p) <;> cases p <;> simp only [SideRecorded] at h' ⊢ <;>
+    exact ⟨h'.1, hXY _ h'.2 rfl⟩
+
 /-- A node of a rule without side conditions has them recorded everywhere. -/
 theorem nodeSidesIn_of_nil {X : Ctx Sig} {n : Node Sig} (h : n.rule.rule.sideConditions = []) :
     NodeSidesIn X n := by
@@ -344,5 +351,20 @@ theorem sidesRecorded_rewrites (registry : GRuleRegistry Sig) :
     (SelfSided.map (g := (·.replaceP p q))
       (fun _ _ _ hc => Constraint.replaceP_eq_node hc) (fun _ => rfl) (fun _ => rfl)
       (holds_sidesRecordedInv.mp h))
+
+/-- **Every replacement keeps the invariant over a carrier without a table of variants**: there
+it drops no sort condition (`ReplaceFits.sorts`), and it adds no node. -/
+theorem sidesRecorded_replaces (registry : GRuleRegistry Sig) :
+    ((sidesRecordedInv (Sig := Sig)).onlyIf (registry.theory.variants = [])).Replaces registry :=
+  ⟨fun {_ _ keep} hf h c hc hv => by
+    rcases List.mem_append.mp hc with hc | hc
+    · refine sidesRecordedInv.off ?_
+      rcases hf.added c hc with h' | h' | h' <;> rw [h'] <;> rfl
+    · intro s n hcn
+      refine (h c (List.mem_filter.mp hc).1 hv s n hcn).mono_sorts fun d hd hs => ?_
+      refine List.mem_append_right _ (List.mem_filter.mpr ⟨hd, ?_⟩)
+      cases hk : keep d
+      · exact absurd hs (hf.sorts hv d hd hk)
+      · rfl⟩
 
 end Tamalean.Core.Refutation.Search

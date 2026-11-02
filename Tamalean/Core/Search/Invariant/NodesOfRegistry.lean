@@ -119,4 +119,9 @@ theorem nodesOfRegistryInv_keptByShape (registry : GRuleRegistry Sig) :
   rw [hr]
   exact h s n₀ rfl
 
+/-- **Every replacement keeps the invariant**: it adds and drops no node. -/
+theorem nodesOfRegistry_replaces (registry : GRuleRegistry Sig) :
+    (nodesOfRegistryInv registry).Replaces registry :=
+  LocalInv.replaces_of_frame registry ⟨rfl, rfl, rfl⟩ fun h _ => h
+
 end Tamalean.Core.Refutation.Search

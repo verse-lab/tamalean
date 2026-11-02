@@ -792,4 +792,21 @@ theorem unified_rewrites (registry : GRuleRegistry Sig) :
   normalize hf hu :=
     holds_unifiedInv.mpr (unifiedIn_replaceP hf.evalT (holds_unifiedInv.mp hu))
 
+/-- **Every replacement keeps the invariant**: it keeps every node, edge and observation, and
+every solution of its equations solves those of its context (`ReplaceFits.solves`). -/
+theorem unified_replaces (registry : GRuleRegistry Sig) :
+    (unifiedInv registry.theory).Replaces registry := ⟨fun hf h c hc => by
+  rcases List.mem_append.mp hc with hc | hc
+  · refine (unifiedInv registry.theory).off ?_
+    rcases hf.added c hc with h' | h' | h' <;> rw [h'] <;> rfl
+  · obtain ⟨h1, h2⟩ := h c (List.mem_filter.mp hc).1
+    refine ⟨fun s n hcn A hA => ?_, fun s k t l hce => ?_⟩
+    · obtain ⟨B, hB, hu⟩ := h1 s n hcn A hA
+      exact ⟨B, hf.keeps_others hB (by simp [Constraint.observed, Constraint.cat])
+        (by simp [Constraint.observed, Constraint.cat]), fun θ hθ => hu θ (hf.solves θ hθ)⟩
+    · obtain ⟨n, n', F, G, hn, hn', hF, hG, hu⟩ := h2 s k t l hce
+      exact ⟨n, n', F, G, hf.keeps_others hn (by simp [Constraint.cat]) (by simp [Constraint.cat]),
+        hf.keeps_others hn' (by simp [Constraint.cat]) (by simp [Constraint.cat]), hF, hG,
+        fun θ hθ => hu θ (hf.solves θ hθ)⟩⟩
+
 end Tamalean.Core.Refutation.Search

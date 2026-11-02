@@ -6,6 +6,7 @@ import Tamalean.Core.Normalized.DeconChain
 import Tamalean.Core.Proof.Checker.DefVariantsSound
 import Tamalean.Core.Proof.Checker.KdChainsSound
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
+public import Tamalean.Core.Normalized.ConstraintLanguageSound
 public import Mathlib.Data.Finset.Basic
 public import Mathlib.Data.List.GetD
 
@@ -1076,22 +1077,154 @@ theorem LocalInv.ofFormulas_rewritesWhere (registry : GRuleRegistry Sig) {I : Lo
     | termCondition c => cases c <;> simp [Constraint.replaceP] at hχ
     | _ => simp [Constraint.replaceP] at hχ
 
+/-! ## The replacements
+
+A reduction of an equational theory can drop a constraint of its context and put in front what
+implies it: `solveFor` replaces an equation of a group by the definition it solves for,
+`defVariants` a definition and `sortVariants` a sort condition by the cases of a table of
+variants.  Such a case is no piece in front of its context and no rewrite of it.  It is a third
+kind of case, a replacement (`Replaced`): it drops only equations and sort conditions, adds only
+equations, sort conditions and normal-form conditions, and implies under every solution, and on
+every trace, what it drops (`ReplaceFits`).  An invariant has one obligation for it
+(`LocalInv.Replaces`), free for one that reads no equation and no sort condition of its context
+and constrains none of the kinds a replacement adds (`LocalInv.replaces_of_frame`). -/
+
+/-- **A case that keeps the constraints `keep` takes of the context `ctx` and puts `X` in
+front**, as the checker builds it, fits its context: what it drops are equations and sort
+conditions; what it adds are equations, sort conditions and normal-form conditions, which pass the
+shape tests of the scope where the context does; every solution of its equations modulo the
+theory solves those of the context; it drops no sort condition and adds no normal-form condition
+over a carrier without a table of variants; and on every trace a realization of it realizes what
+it drops. -/
+structure ReplaceFits (registry : GRuleRegistry Sig) (ctx X : Ctx Sig)
+    (keep : Constraint Sig → Bool) : Prop where
+  /-- It drops only equations and sort conditions. -/
+  dropped : ∀ c ∈ ctx, keep c = false → c.cat = .equation ∨ c.cat = .sort
+  /-- It adds only equations, sort conditions and normal-form conditions. -/
+  added : ∀ c ∈ X, c.cat = .equation ∨ c.cat = .sort ∨ c.cat = .normal
+  /-- What it adds passes the shape tests of the scope where the context does. -/
+  shape : Passes ShapeTest.scope ctx → Passes ShapeTest.scope X
+  /-- Every solution of its equations modulo the theory solves those of the context. -/
+  solves : ∀ θ : Sig.TermValuation,
+    (∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ X ++ ctx.filter keep →
+      a.evalT registry.theory θ = b.evalT registry.theory θ) →
+    ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
+      a.evalT registry.theory θ = b.evalT registry.theory θ
+  /-- Over a carrier without a table of variants it drops no sort condition. -/
+  sorts : registry.theory.variants = [] → ∀ c ∈ ctx, keep c = false → c.cat ≠ .sort
+  /-- Over a carrier without a table of variants it adds no normal-form condition. -/
+  normal : registry.theory.variants = [] → ∀ c ∈ X, c.cat ≠ .normal
+  /-- On every trace, a realization of it realizes what it drops. -/
+  realizes : ∀ {dt : GDetailedTrace Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    {π : Nat → Nat → Option (Nat × Nat)},
+    (∀ d ∈ X ++ ctx.filter keep, d.holds registry dt tv iv π) →
+      ∀ d ∈ ctx, keep d = false → d.holds registry dt tv iv π
+
+/-- **A case that replaces constraints of its context** (`ReplaceFits`). -/
+def Replaced (registry : GRuleRegistry Sig) (ctx C : Ctx Sig) : Prop :=
+  ∃ X keep, C = X ++ ctx.filter keep ∧ ReplaceFits registry ctx X keep
+
+/-- **The obligation of an invariant for a replacement.** -/
+structure LocalInv.Replaces (registry : GRuleRegistry Sig) (I : LocalInv Sig) : Prop where
+  /-- A replacement of constraints of a context that keeps the invariant keeps it. -/
+  replace : ∀ {ctx X : Ctx Sig} {keep : Constraint Sig → Bool}, ReplaceFits registry ctx X keep →
+    I.Holds ctx → I.Holds (X ++ ctx.filter keep)
+
+theorem Replaced.holds {registry : GRuleRegistry Sig} {I : LocalInv Sig}
+    (hp : I.Replaces registry) {ctx C : Ctx Sig} (h : Replaced registry ctx C)
+    (hI : I.Holds ctx) : I.Holds C := by
+  obtain ⟨X, keep, rfl, hf⟩ := h
+  exact hp.replace hf hI
+
+theorem LocalInv.Replaces.and {registry : GRuleRegistry Sig} {I J : LocalInv Sig}
+    (hI : I.Replaces registry) (hJ : J.Replaces registry) : (I.and J).Replaces registry :=
+  ⟨fun hf h => LocalInv.holds_and.mpr
+    ⟨hI.replace hf (LocalInv.holds_and.mp h).1, hJ.replace hf (LocalInv.holds_and.mp h).2⟩⟩
+
+/-- **A replacement keeps every constraint of its context but equations and sort conditions.** -/
+theorem ReplaceFits.keeps_others {registry : GRuleRegistry Sig} {ctx X : Ctx Sig}
+    {keep : Constraint Sig → Bool} (hf : ReplaceFits registry ctx X keep) {d : Constraint Sig}
+    (hd : d ∈ ctx) (he : d.cat ≠ .equation) (hs : d.cat ≠ .sort) : d ∈ X ++ ctx.filter keep := by
+  refine List.mem_append_right _ (List.mem_filter.mpr ⟨hd, ?_⟩)
+  cases hk : keep d
+  · rcases hf.dropped d hd hk with h | h
+    · exact absurd h he
+    · exact absurd h hs
+  · rfl
+
+/-- **The frame rule for a replacement**: an invariant whose goodness reads no equation and no
+sort condition of its context, and which constrains no equation, sort condition and normal-form
+condition, is kept by every replacement. -/
+theorem LocalInv.replaces_of_frame (registry : GRuleRegistry Sig) {I : LocalInv Sig}
+    (hcats : I.cats .equation = false ∧ I.cats .sort = false ∧ I.cats .normal = false)
+    (hframe : ∀ {C C' : Ctx Sig} {c : Constraint Sig}, I.Good C c →
+      (∀ d ∈ C, d.cat ≠ .equation → d.cat ≠ .sort → d ∈ C') → I.Good C' c) :
+    I.Replaces registry := ⟨fun hf h c hc => by
+  rcases List.mem_append.mp hc with hc | hc
+  · refine I.off ?_
+    rcases hf.added c hc with h' | h' | h' <;> rw [h']
+    exacts [hcats.1, hcats.2.1, hcats.2.2]
+  · exact hframe (h c (List.mem_filter.mp hc).1) fun d hd he hs => hf.keeps_others hd he hs⟩
+
+/-- **A replacement keeps an invariant of formulas**: what it drops and adds are no formulas
+but atoms, and a formula's goodness reads no context. -/
+theorem LocalInv.ofFormulas_replaces (registry : GRuleRegistry Sig) {ok : NNFFormula Sig → Bool}
+    {hatom : ∀ b a, ok (.atom b a) = true} : (LocalInv.ofFormulas ok hatom).Replaces registry :=
+  LocalInv.replaces_of_frame registry ⟨rfl, rfl, rfl⟩ fun h _ => h
+
 /-! ## Every case of a reduction -/
 
-/-- **A case of a reduction in the scope**: pieces in front of the context, or a rewrite of the
-whole context. -/
+/-- **A case of a reduction in the scope**: pieces in front of the context, a rewrite of the
+whole context, or a replacement of some of its constraints. -/
 def ReductionCase (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (c : Supply × Ctx Sig) :
     Prop :=
-  Decomposed registry sources next ctx c ∨ Rewritten registry ctx c.2
+  Decomposed registry sources next ctx c ∨ Rewritten registry ctx c.2 ∨ Replaced registry ctx c.2
 
-/-- **A case of a reduction keeps every invariant that its pieces and the rewrites keep.** -/
+/-- **A case of a reduction keeps every invariant that its pieces, the rewrites and the
+replacements keep.** -/
 theorem ReductionCase.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {I : LocalInv Sig}
-    (hk : ∀ p : Piece Sig, p.Keeps registry sources I) (hr : I.Rewrites registry) {next : Supply}
+    (hk : ∀ p : Piece Sig, p.Keeps registry sources I) (hr : I.Rewrites registry)
+    (hp : I.Replaces registry) {next : Supply}
     {ctx : Ctx Sig} {c : Supply × Ctx Sig} (h : ReductionCase registry sources next ctx c)
-    (hI : I.Holds ctx) : I.Holds c.2 :=
-  h.elim (fun hd => hd.holds hk hI) fun hw => hw.holds hr hI
+    (hI : I.Holds ctx) : I.Holds c.2 := by
+  rcases h with hd | hw | hw
+  · exact hd.holds hk hI
+  · exact hw.holds hr hI
+  · exact hw.holds hp hI
+
+/-! ## Invariants that hold over some carriers only -/
+
+/-- **The invariant `I` where `p` holds**: a constraint is good where `p` makes it good in `I`.
+For an invariant a theory's reductions break, which the scope's carriers keep. -/
+def LocalInv.onlyIf (p : Prop) (I : LocalInv Sig) : LocalInv Sig where
+  Good C c := p → I.Good C c
+  mono h hC hp := I.mono (h hp) hC
+  cats := I.cats
+  off h _ := I.off h
+
+theorem LocalInv.holds_onlyIf {p : Prop} {I : LocalInv Sig} {ctx : Ctx Sig} :
+    (I.onlyIf p).Holds ctx ↔ (p → I.Holds ctx) :=
+  ⟨fun h hp c hc => h c hc hp, fun h c hc hp => h hp c hc⟩
+
+theorem Piece.Keeps.onlyIf {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {sources : List (GraphSource Sig)} {I : LocalInv Sig} {p : Prop} {q : Piece Sig}
+    (h : p → q.Keeps registry sources I) : q.Keeps registry sources (I.onlyIf p) :=
+  fun hf hI hctx hq d hd hp => h hp hf (LocalInv.holds_onlyIf.mp hI hp) hctx hq d hd
+
+theorem LocalInv.OnSources.ofOnlyIf {I : LocalInv Sig} {p : Prop}
+    {sources : List (GraphSource Sig)} (h : (I.onlyIf p).OnSources sources) (hp : p) :
+    I.OnSources sources :=
+  fun g hg => ⟨(h g hg).1, fun u ctx cs hcs leaf hl =>
+    LocalInv.holds_onlyIf.mp ((h g hg).2 u ctx cs hcs leaf hl) hp⟩
+
+theorem LocalInv.Rewrites.onlyIf {registry : GRuleRegistry Sig} {I : LocalInv Sig} {p : Prop}
+    (h : p → I.Rewrites registry) : (I.onlyIf p).Rewrites registry where
+  substitute hf hI := LocalInv.holds_onlyIf.mpr fun hp =>
+    (h hp).substitute hf (LocalInv.holds_onlyIf.mp hI hp)
+  normalize hf hI := LocalInv.holds_onlyIf.mpr fun hp =>
+    (h hp).normalize hf (LocalInv.holds_onlyIf.mp hI hp)
 
 /-! ## The reductions without a case in the scope -/
 
@@ -1102,11 +1235,6 @@ variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
 theorem variantsOf_eq_none {T : GTheory Sig} (hv : T.variants = []) (f : Sig.FunSym) (n : Nat) :
     variantsOf T f n = none := by
   simp [variantsOf, hv]
-
-theorem solveFor_eq_none (hg : registry.theory.groups = []) {l r : Sig.GTermPattern}
-    {x : TermMetaId} {t : Sig.GTermPattern} :
-    checkSolveForReduction registry next ctx l r x t = none := by
-  simp [checkSolveForReduction, hg]
 
 theorem splitGroupAtoms_eq_none (hg : registry.theory.groups = []) {l r u v : Sig.GTermPattern} :
     checkSplitGroupAtomsReduction registry next ctx l r u v = none := by
@@ -1145,16 +1273,12 @@ theorem sortVariants_eq_none (hv : registry.theory.variants = [])
 
 end NoCase
 
-/-- **The reductions of an equational theory have no case**: the checker refuses each of them,
-so a context the checker reaches gets none of their cases, which are neither pieces in front of
-their context nor rewrites of it.  The completeness proofs read these facts instead of the
-carrier; over a carrier without a table of variants and without a group, each holds
-(`NoTheoryCases.of_nil`). -/
+/-- **The reductions of an equational theory that put constraints in front have no case**: the
+checker refuses each of them, so a context the checker reaches gets none of their cases.  The
+reductions that replace a constraint are cases of the framework (`Replaced`).  The completeness
+proofs read these facts instead of the carrier; over a carrier without a table of variants and
+without a group, each holds (`NoTheoryCases.of_nil`). -/
 structure NoTheoryCases (registry : GRuleRegistry Sig) : Prop where
-  /-- `solveFor`, which solves an equation of a group for a variable, has no case.  Read by
-  `checkReductionFrom_decomposition`. -/
-  solveFor : ∀ {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern} {x : TermMetaId}
-    {t : Sig.GTermPattern}, checkSolveForReduction registry next ctx l r x t = none
   /-- `splitGroupAtoms`, which splits two atoms of an equation of a group into equal or apart,
   has no case.  Read by `checkReductionFrom_decomposition`. -/
   splitGroupAtoms : ∀ {next : Supply} {ctx : Ctx Sig} {l r u v : Sig.GTermPattern},
@@ -1163,32 +1287,42 @@ structure NoTheoryCases (registry : GRuleRegistry Sig) : Prop where
   `checkReductionFrom_decomposition`. -/
   variants : ∀ {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern},
     checkVariantsReduction registry next ctx l r = none
-  /-- `defVariants`, which splits a definition by the variants of its value, has no case.  Read
-  by `checkReductionFrom_decomposition`. -/
-  defVariants : ∀ {next : Supply} {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern},
-    checkDefVariantsReduction registry next ctx x t = none
-  /-- `sortVariants`, which splits a sort condition by the variants of its term, has no case.
-  Read by `checkReductionFrom_decomposition`. -/
-  sortVariants : ∀ {next : Supply} {ctx : Ctx Sig} {c : GTermCondition Sig.toGTermSignature},
-    checkSortVariantsReduction registry next ctx c = none
   /-- `constructionNormal`, which asks a construction's term to be a normal form, has no case.
   Read by `checkReductionFromR_decomposition`. -/
   constructionNormal : ∀ {syms symsAC : List Sig.FunSym} {next : Supply} {ctx : Ctx Sig}
     {s : TimeMetaId}, checkConstructionNormalReduction registry syms symsAC next ctx s = none
 
 /-- **Over a carrier without a table of variants and without a group, the reductions of an
-equational theory have no case.** -/
+equational theory that put constraints in front have no case.** -/
 theorem NoTheoryCases.of_nil {registry : GRuleRegistry Sig} (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) : NoTheoryCases registry where
-  solveFor := solveFor_eq_none registry hg
   splitGroupAtoms := splitGroupAtoms_eq_none registry hg
   variants := variants_eq_none registry hv
-  defVariants := defVariants_eq_none registry hv
-  sortVariants := sortVariants_eq_none registry hv
   constructionNormal := by
     intro _ _ _ _ _
     cases h : checkConstructionNormalReduction registry _ _ _ _ _ with
     | none => rfl
     | some _ => exact absurd ⟨hv, hg⟩ (checkConstructionNormalReduction_eq_some h).1
+
+/-- **The laws of the carrier's tables of variants that the replacements read**: every case of a
+table says what the application is (`SymbolVariants.Sound`), so a case of `defVariants` or of
+`sortVariants` implies what it replaces; and has the symbol's number of arguments, with patterns
+that pass the shape tests of the scope, so the patterns it puts in front do.  A carrier without a
+table has them (`TableLaws.of_nil`); Diffie–Hellman's table says what exponentiation is
+(`Theories.DHGroup.theory_variants_sound`). -/
+structure TableLaws (registry : GRuleRegistry Sig) : Prop where
+  /-- Every case of a table says what the application is.  Read by `defVariants_replaced` and
+  `sortVariants_replaced`. -/
+  sound : ∀ V ∈ registry.theory.variants, V.Sound registry.theory.normTerm
+  /-- Every case of a table has the symbol's number of arguments, and patterns that pass the
+  shape tests of the scope.  Read by `defVariants_replaced` and `sortVariants_replaced`. -/
+  shaped : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases,
+    c.args.length = V.arity ∧ ∀ p ∈ c.patterns, p.passes ShapeTest.scope = true
+
+/-- **A carrier without a table of variants has the laws of its tables.** -/
+theorem TableLaws.of_nil {registry : GRuleRegistry Sig} (hv : registry.theory.variants = []) :
+    TableLaws registry where
+  sound V h := by rw [hv] at h; cases h
+  shaped V h := by rw [hv] at h; cases h
 
 end Tamalean.Core.Refutation.Search

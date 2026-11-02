@@ -130,4 +130,11 @@ theorem chainStartsInv_keptByShape : (chainStartsInv (Sig := Sig)).KeptByShape :
   obtain ⟨n', hn', hr'⟩ := hf.node s n
   exact ⟨n', List.mem_map.mpr ⟨_, hn, hn'⟩, hr' ▸ hr⟩
 
+/-- **Every replacement keeps the invariant**: it adds no chain and keeps every node. -/
+theorem chainStarts_replaces (registry : GRuleRegistry Sig) :
+    (chainStartsInv (Sig := Sig)).Replaces registry :=
+  LocalInv.replaces_of_frame registry ⟨rfl, rfl, rfl⟩ fun h hk s k t l hc => by
+    obtain ⟨n, hn, hr⟩ := h s k t l hc
+    exact ⟨n, hk _ hn (by simp [Constraint.cat]) (by simp [Constraint.cat]), hr⟩
+
 end Tamalean.Core.Refutation.Search

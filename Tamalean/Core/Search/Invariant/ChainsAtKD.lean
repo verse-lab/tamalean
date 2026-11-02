@@ -147,4 +147,12 @@ theorem chainsAtKDInv_keptByShape : (chainsAtKDInv (Sig := Sig)).KeptByShape := 
     rw [hr']
     exact hl
 
+/-- **Every replacement keeps the invariant**: it adds no chain and keeps every node. -/
+theorem chainsAtKD_replaces (registry : GRuleRegistry Sig) :
+    (chainsAtKDInv (Sig := Sig)).Replaces registry :=
+  LocalInv.replaces_of_frame registry ⟨rfl, rfl, rfl⟩ fun h hk s k t l hc => by
+    obtain ⟨⟨n, hn, hkn⟩, m, hm, hlm⟩ := h s k t l hc
+    exact ⟨⟨n, hk _ hn (by simp [Constraint.cat]) (by simp [Constraint.cat]), hkn⟩,
+      m, hk _ hm (by simp [Constraint.cat]) (by simp [Constraint.cat]), hlm⟩
+
 end Tamalean.Core.Refutation.Search

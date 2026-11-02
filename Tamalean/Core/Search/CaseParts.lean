@@ -282,11 +282,11 @@ theorem Invariant.ofParts (registry : GRuleRegistry Sig) [E : RegistryEvidence r
     { shape := fun c hc => ?_
       nodesOfRegistry := fun s n hn => ?_
       takersCover := fun s n hn => ?_
-      sidesRecorded := fun s n hn => ?_
+      sidesRecorded := fun _ s n hn => ?_
       actionsUnified := ?_
       edgesUnified := ?_
       kuPremisesLogged := fun s n hn => ?_
-      noNormalForm := fun q => ⟨fun h => (hcat _ h).2 rfl, fun h => (hcat _ h).2 rfl⟩
+      noNormalForm := fun _ q => ⟨fun h => (hcat _ h).2 rfl, fun h => (hcat _ h).2 rfl⟩
       chainStarts := fun s k t l hc => ?_
       chainsAtKD := fun s k t l hc => ?_
       followed := fun s n hn => ?_
