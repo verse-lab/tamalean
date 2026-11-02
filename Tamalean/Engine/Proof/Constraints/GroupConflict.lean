@@ -48,13 +48,6 @@ where
     | some g, .func f _ => some (if f = g then 1 else 0)
     | some _, _ => some 0
 
-/-- The leaves of a pattern below the symbols of the group `G`. -/
-def patAtoms (G : SymbolGroup Sig.toGTermSignature) : Sig.GTermPattern → List Sig.GTermPattern
-  | .func f [a, b] => if f = G.op then patAtoms G a ++ patAtoms G b else [.func f [a, b]]
-  | .func f [a] => if G.inv = some f then patAtoms G a else [.func f [a]]
-  | .func f [] => if f = G.unit then [] else [.func f []]
-  | p => [p]
-
 /-- **An application the test takes for an atom of `G`**: of a symbol outside the group, at which
 the carrier normalizes argument-wise, or that the context says is irreducible (one of `rirrs`, the
 irreducible applications after the context's definitions). -/
@@ -92,7 +85,7 @@ def groupConflict (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   T.groups.any fun G =>
     let atom := groupAtom T G sorted rirrs
     let differ := fun (a b : Int) => (a - b) % G.modulus != 0
-    let kinds := fun (ps : List Sig.GTermPattern) => none :: (ps.flatMap (patAtoms G)).filterMap
+    let kinds := fun (ps : List Sig.GTermPattern) => none :: (ps.flatMap G.atomsP).filterMap
       fun a => match a with
         | .func f _ => if groupApp T G rirrs a then some (some f) else none
         | _ => none

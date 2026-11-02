@@ -82,6 +82,14 @@ def divP (G : SymbolGroup TSig) (a b : GTermPattern TSig) : GTermPattern TSig :=
     | some i => .func i [b]
     | none => b]
 
+/-- **The atoms of a pattern in the group**: its leaves below the group's symbols, as the degree
+counts them (`degree`). -/
+def atomsP (G : SymbolGroup TSig) : GTermPattern TSig → List (GTermPattern TSig)
+  | .func f [a, b] => if f = G.op then G.atomsP a ++ G.atomsP b else [.func f [a, b]]
+  | .func f [a] => if G.inv = some f then G.atomsP a else [.func f [a]]
+  | .func f [] => if f = G.unit then [] else [.func f []]
+  | p => [p]
+
 /-- **The law of a group at symbols**, for the normalizer `nrm`: a term times its inverse is the
 unit, dividing by a term and multiplying by it again gives the term back, and the unit times a
 term is the term, up to `nrm`. -/
