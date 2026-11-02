@@ -4722,9 +4722,9 @@ theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
 built-in criteria**, on a model and a seed of the scope: pairing, fresh names, both merges and
 deconstruction before construction hold (`SolvedForm.SolvedLaid.nonRedundantB_of`).  The leaf's
 merges and orderings are done (the check's conditions on them), its chains have ended or were
-unfolded, its steps without actions are followed (`Invariant.followed`), the forbidden patterns
-of pairing and of fresh names leave it open, and the model's rules pass the
-requirements of deconstruction before construction. -/
+unfolded, its steps without actions that read or conclude a `KD` are followed
+(`Invariant.followed`), the forbidden patterns of pairing and of fresh names leave it open, and
+the model's rules pass the requirements of deconstruction before construction. -/
 theorem OpenReachable.nonRedundantB_of_trace {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}

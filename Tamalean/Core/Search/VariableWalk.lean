@@ -1452,7 +1452,8 @@ theorem forward : ∀ (n : Nat) {u : TimeMetaId} {N : Checker.Node Sig} {l : Nat
           rcases Nat.eq_zero_or_pos k with rfl | hpos
           · exact hc0 C hk
           · rw [hck k (by omega)] at hk; cases hk
-        obtain ⟨k, t₂, l₂, he | hc⟩ := L.inv.followed u N hN hact
+        obtain ⟨k, t₂, l₂, he | hc⟩ :=
+          L.inv.followed u N hN hact (Bool.or_eq_true_iff.mpr (.inl hreads))
         · exact viaEdge k t₂ l₂ he (hconc k)
         · rcases L.chain_settled hc with hun | hw
           · unfold Search.chainUnfolded at hun

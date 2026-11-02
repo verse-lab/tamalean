@@ -157,11 +157,14 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   `KD` at the chain's conclusion to a node whose rule has a `KD` premise at the chain's premise.
   Chains; a chain and a case of the table (`chainsAtKD_keeps`). -/
   chainsAtKD : ChainsAtKD ctx
-  /-- **Steps without actions followed**: every node whose rule logs no action has an edge or a
-  chain from its slot (`Followed`): the checker adds such a step for a premise, with the edge into
-  it, or as the start of a chain.  Nodes; a step and a recorded step, which say what their case
-  adds with them (`Piece.Fits`), a `coerce`, which logs an action, and a case of the table
-  (`followed_keeps`); the rewrites keep a node's rule, its edges and its chains. -/
+  /-- **Steps without actions followed**: every node whose rule logs no action, and reads or
+  concludes a `KD`, has an edge or a chain from its slot (`Followed`): the checker adds such a
+  step for a premise, with the edge into it, or as the start of a chain.  Only such steps, since
+  the readers look only at a `KD` a step reads or concludes; a protocol rule does neither, so a
+  source may add the step of one that logs nothing with nothing after it.  Nodes; a step and a
+  recorded step, which say what their case adds with them (`Piece.Fits`), a `coerce`, which logs
+  an action, and a case of the table (`followed_keeps`); the rewrites keep a node's rule, its
+  edges and its chains. -/
   followed : Followed ctx
   /-- **Universals decided**: every universal is guarded by actions other than `KU` and `Fresh`,
   or states that no step lies between two slots, as the check decides it (`universalDecided`).

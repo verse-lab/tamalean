@@ -441,7 +441,7 @@ theorem SolvedLaid.kd_consumed (h : SolvedLaid registry X cert)
     refine ⟨s, n, hn, hiv, rfl, hact, hlen, ?_⟩
     -- an edge leaves the node
     obtain ⟨k, d, l, he⟩ : ∃ k d l, Constraint.edge s k d l ∈ X := by
-      obtain ⟨k, d, l, he | hc⟩ := hfo s n hn hact
+      obtain ⟨k, d, l, he | hc⟩ := hfo s n hn hact (Bool.or_eq_true_iff.mpr (.inr hkd))
       · exact ⟨k, d, l, he⟩
       · obtain ⟨d', l', he⟩ := edge_of_chainUnfolded (hun _ _ _ _ hc)
         exact ⟨k, d', l', he⟩
@@ -780,13 +780,14 @@ theorem SolvedLaid.noTransparentCoerce (h : SolvedLaid registry X cert)
 
 /-! ## Deconstruction before construction: a `KU` after a `KD` -/
 
-/-- **A node whose rule logs nothing has an edge from its slot**, where the leaf's chains have
-ended or were unfolded (`Followed`). -/
+/-- **A node whose rule logs nothing and reads a `KD` has an edge from its slot**, where the
+leaf's chains have ended or were unfolded (`Followed`). -/
 theorem edge_of_followed (hfo : Followed X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     {s : TimeMetaId} {n : Checker.Node Sig} (hn : Constraint.node s n ∈ X)
-    (hact : n.rule.rule.actions = []) : ∃ k d l, Constraint.edge s k d l ∈ X := by
-  obtain ⟨k, d, l, he | hc⟩ := hfo s n hn hact
+    (hact : n.rule.rule.actions = []) (hreads : DeconstructionFirst.readsKD n.rule.rule = true) :
+    ∃ k d l, Constraint.edge s k d l ∈ X := by
+  obtain ⟨k, d, l, he | hc⟩ := hfo s n hn hact (Bool.or_eq_true_iff.mpr (.inl hreads))
   · exact ⟨k, d, l, he⟩
   · obtain ⟨d', l', he⟩ := edge_of_chainUnfolded (hun _ _ _ _ hc)
     exact ⟨k, d', l', he⟩
@@ -954,7 +955,7 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert)
             exact hco (hst₂.1.trans hrc)
         | _ => simp [GActionPattern.subst, GActionPattern.eval] at hev
       · -- the equality check concludes nothing, so no edge leaves it
-        obtain ⟨k, d', l', he⟩ := edge_of_followed hfo hun hn₂ (by rw [hrq]; rfl)
+        obtain ⟨k, d', l', he⟩ := edge_of_followed hfo hun hn₂ (by rw [hrq]; rfl) hreads
         have := h.edge_conclusion_isSome hu he hst₂
         simp [conclusionsOf, hrq, AttackerRules.iequality] at this
       · -- a destruction of a variable carrier concludes the `KD`, and an edge leaves it
@@ -978,7 +979,7 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert)
           exact hnf f args (hwt ▸ hfa)
         have hρ := walkClosed_of_not_func hnc hwalk
         subst hρ
-        obtain ⟨k, d', l', he⟩ := edge_of_followed hfo hun hn₂ hact
+        obtain ⟨k, d', l', he⟩ := edge_of_followed hfo hun hn₂ hact hreads
         have hks := h.edge_conclusion_isSome hu he hst₂
         have hk0 : k = 0 := by
           simp only [conclusionsOf, hconc, List.map_cons, List.map_nil] at hks
