@@ -232,11 +232,6 @@ accepts (`searchAccept`). -/
 
 namespace FormulaMoves
 
-/-- A reduction other than an instance and a rewriting supplies no data of its own. -/
-theorem dck_of_ne {r : Reduction Sig} (hi : ∀ φ σ ρ, r ≠ .instantiate φ σ ρ)
-    (hn : ∀ p q, r ≠ .normalize p q) : r.dataChecked = true := by
-  cases r <;> first | rfl | exact absurd rfl (hi _ _ _) | exact absurd rfl (hn _ _)
-
 /-- A move of a `filterMap` whose function yields only moves that supply no data. -/
 theorem dck_of_mem_filterMap {α : Type} {f : α → Option (Reduction Sig)} {l : List α}
     {r : Reduction Sig} (hf : ∀ a r, f a = some r → r.dataChecked = true)
@@ -349,12 +344,6 @@ theorem dck_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 theorem dck_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {r : Reduction Sig} (h : r ∈ eagerMoves registry D ctx) :
     r.dataChecked = true := by
-  have hfm : ∀ {α : Type} {f : α → Option (Reduction Sig)} {l : List α},
-      (∀ a r, f a = some r → ∀ φ σ ρ, r ≠ .instantiate φ σ ρ) →
-      (∀ a r, f a = some r → ∀ p q, r ≠ .normalize p q) →
-      r ∈ l.filterMap f → r.dataChecked = true := fun hi hn h => by
-    obtain ⟨a, -, ha⟩ := List.mem_filterMap.mp h
-    exact dck_of_ne (hi a r ha) (hn a r ha)
   unfold eagerMoves at h
   dsimp only at h
   split at h

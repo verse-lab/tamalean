@@ -14,8 +14,8 @@ import Tamalean.Core.Search.ReachedSound
 The contexts the checker reaches (`Reached`) follow only the reductions whose data pass the shape
 tests of the scope (`Reduction.dataPasses`, `ShapeTest.scope`), among them that no public name
 has a prime: a test of the leaves (`ShapeTest.concrete GTerm.unprimed`).  The search's filter asks
-the other two of the bindings of an instance and the target of a rewriting (`acceptedMoves`), not
-this one.  This module shows that every move the search takes passes a test of the leaves at a
+the other two of the bindings of an instance, the target of a rewriting and the term an equation
+of a group is solved for (`acceptedMoves`), not this one.  This module shows that every move the search takes passes a test of the leaves at a
 context that passes it and the scope's tests, over a structural carrier
 (`dac_of_mem_acceptedMoves`), whatever the test of the leaves, so that the leaves the search
 reaches are contexts the checker reaches (`SearchReachable.reached`, which takes this for names
@@ -23,8 +23,8 @@ as `SearchNamesUnprimed`, proved in `Completeness.lean` from the scope).
 The search builds its data from the context: the saturation binds a guard's variables to parts of
 the context's observations and facts, after its definitions too (`dac_of_saturationMove?`), and
 the rewriting of a term into its normal form proposes nothing on a context without destructors
-over a structural carrier, whose every pattern is a normal form (`normalizationMove?_eq_none`).
-Every other generator supplies no data of its own, as `AttackerMoves.lean` and
+over a structural carrier, whose every pattern is a normal form (`normalizationMove?_eq_none`), and
+a carrier without groups solves no equation in one (`groupEquationMoves`).  Every other generator supplies no data of its own, as `AttackerMoves.lean` and
 `FormulaMoves.lean` show of destructors, tier by tier.
 -/
 
@@ -290,11 +290,6 @@ theorem constructorOnly_of_mem_flatMap_constraintPatterns {ctx : Ctx Sig}
 
 /-! ## The other generators -/
 
-/-- A reduction other than an instance and a rewriting supplies no data of its own. -/
-theorem dac_of_ne {r : Reduction Sig} (hi : ∀ φ σ ρ, r ≠ .instantiate φ σ ρ)
-    (hn : ∀ p q, r ≠ .normalize p q) : r.dataPasses (.concrete test) = true := by
-  cases r <;> first | rfl | exact absurd rfl (hi _ _ _) | exact absurd rfl (hn _ _)
-
 /-- A move of a `filterMap` whose function yields only moves that supply no data. -/
 theorem dac_of_mem_filterMap {α : Type} {f : α → Option (Reduction Sig)} {l : List α}
     {r : Reduction Sig} (hf : ∀ a r, f a = some r → r.dataPasses (.concrete test) = true)
@@ -397,12 +392,6 @@ theorem dac_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 theorem dac_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {r : Reduction Sig} (h : r ∈ eagerMoves registry D ctx) :
     r.dataPasses (.concrete test) = true := by
-  have hfm : ∀ {α : Type} {f : α → Option (Reduction Sig)} {l : List α},
-      (∀ a r, f a = some r → ∀ φ σ ρ, r ≠ .instantiate φ σ ρ) →
-      (∀ a r, f a = some r → ∀ p q, r ≠ .normalize p q) →
-      r ∈ l.filterMap f → r.dataPasses (.concrete test) = true := fun hi hn h => by
-    obtain ⟨a, -, ha⟩ := List.mem_filterMap.mp h
-    exact dac_of_ne (hi a r ha) (hn a r ha)
   unfold eagerMoves at h
   dsimp only at h
   split at h
@@ -522,13 +511,12 @@ theorem dac_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       rw [h1] at h
       exact dac_of_saturationMove? hT hn h
 
+/-- A carrier without groups solves no equation in one (`groupEquationMoves`). -/
 theorem dac_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
-    {m : Reduction Sig × List (Supply × Ctx Sig)}
+    {m : Reduction Sig × List (Supply × Ctx Sig)} (hg : registry.theory.groups = [])
     (h : groupSolveMove? registry ctx next = some m) :
     m.1.dataPasses (.concrete test) = true := by
-  unfold groupSolveMove? at h
-  obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
-  dco_cases h
+  simp [groupSolveMove?, groupEquationMoves, hg] at h
 
 theorem dac_of_evaluationMove? {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
@@ -854,8 +842,8 @@ proposes bind parts of the context (`dac_of_saturationStep?`), the rewriting pro
 theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (hT : registry.theory.constructorStructural = true) (hn : Passes (.concrete test) ctx)
-    (hd : Passes ShapeTest.scope ctx)
+    (hT : registry.theory.constructorStructural = true) (hg : registry.theory.groups = [])
+    (hn : Passes (.concrete test) ctx) (hd : Passes ShapeTest.scope ctx)
     (h : m ∈ rankedMoves registry D ctx memo next) : m.1.dataPasses (.concrete test) = true := by
   have hacc : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataPasses (.concrete test) = true) →
       m ∈ rs.filterMap (searchAccept registry D next ctx) →
@@ -919,7 +907,7 @@ theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
   · split at h
     · rename_i m' hm'
       rw [List.mem_singleton.mp h]
-      exact dac_of_groupSolveMove? hm'
+      exact dac_of_groupSolveMove? hg hm'
     split at h
     · split at h
       · rename_i m' hm'
@@ -943,31 +931,32 @@ test**, on a context without destructors, over a structural carrier: `acceptedMo
 theorem dac_of_mem_acceptedMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (hT : registry.theory.constructorStructural = true) (hn : Passes (.concrete test) ctx)
-    (hd : Passes ShapeTest.scope ctx)
+    (hT : registry.theory.constructorStructural = true) (hg : registry.theory.groups = [])
+    (hn : Passes (.concrete test) ctx) (hd : Passes ShapeTest.scope ctx)
     (h : m ∈ acceptedMoves registry D ctx memo next) : m.1.dataPasses (.concrete test) = true :=
-  dac_of_mem_rankedMoves hT hn hd (List.mem_filter.mp h).1
+  dac_of_mem_rankedMoves hT hg hn hd (List.mem_filter.mp h).1
 
 end SearchNames
 
 /-- **What the search's leaves read of the carrier**: that the search's moves at a context that
 passes a test supply data that pass it, so that the leaves the search reaches are contexts the
 checker reaches (`SearchNamesUnprimed.of_scope`, `SearchReachable.reached`).  Over a structural
-carrier it holds (`SearchFacts.of_structural`). -/
+carrier without a group it holds (`SearchFacts.of_structural`). -/
 structure SearchFacts (registry : GRuleRegistry Sig) : Prop where
   /-- **The search's moves supply data that pass a test where the context passes it**, at a
-  context without destructors: the rewriting takes no move there, and the saturation binds parts
-  of the context.  Read by `SearchNamesUnprimed.of_scope`. -/
+  context without destructors: the rewriting takes no move there, a carrier without groups
+  solves no equation in one, and the saturation binds parts of the context.  Read by
+  `SearchNamesUnprimed.of_scope`. -/
   dataPass : ∀ {test : Sig.GTerm → Bool} {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig}
     {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}, Passes (.concrete test) ctx →
     Passes ShapeTest.scope ctx → m ∈ acceptedMoves registry D ctx memo next →
     m.1.dataPasses (.concrete test) = true
 
-/-- **Over a structural carrier, the search's moves supply data that pass a test where the context
-passes it** (`SearchNames.dac_of_mem_acceptedMoves`). -/
+/-- **Over a structural carrier without a group, the search's moves supply data that pass a test
+where the context passes it** (`SearchNames.dac_of_mem_acceptedMoves`). -/
 theorem SearchFacts.of_structural {registry : GRuleRegistry Sig}
-    (hT : registry.theory.constructorStructural = true) :
+    (hT : registry.theory.constructorStructural = true) (hg : registry.theory.groups = []) :
     SearchFacts registry where
-  dataPass hn hd h := SearchNames.dac_of_mem_acceptedMoves hT hn hd h
+  dataPass hn hd h := SearchNames.dac_of_mem_acceptedMoves hT hg hn hd h
 
 end Tamalean.Core.Refutation.Search

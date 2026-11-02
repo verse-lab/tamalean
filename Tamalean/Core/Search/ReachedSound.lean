@@ -296,14 +296,15 @@ theorem groupSolveMove?_pruned {registry : GRuleRegistry Sig}
   obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some h
   split at hr
   · split at hr
-    · rename_i c hc
-      split at hr
-      · cases hr
-      · cases hr
-        simp only [prunedCasesR, checkReductionFromG, checkReductionFromR, checkReductionFrom, hc,
-        Option.map_some,
-          filter_singleton_pruned]
     · cases hr
+    · split at hr
+      · rename_i c hc
+        split at hr
+        · cases hr
+        · cases hr
+          simp only [prunedCasesR, checkReductionFromG, checkReductionFromR, checkReductionFrom,
+            hc, Option.map_some, filter_singleton_pruned]
+      · cases hr
   · cases hr
 
 /-- **The evaluation move is checked**, with its pruned cases: the fold keeps a move the checker
@@ -532,6 +533,10 @@ theorem Reduction.dataPasses_inf {P Q : ShapeTest Sig} {r : Reduction Sig}
       simp only [Reduction.dataPasses, GTermPattern.passes_inf] at hP hQ ⊢
       revert hP hQ
       cases p.passes P <;> cases p.passes Q <;> cases q.passes P <;> cases q.passes Q <;> simp
+  | solveFor l r x t =>
+      simp only [Reduction.dataPasses] at hP hQ ⊢
+      rw [GTermPattern.passes_inf, hP, hQ]
+      rfl
   | _ => rfl
 
 /-- **Data that pass each test of the scope pass the scope's tests.** -/

@@ -95,7 +95,17 @@ theorem dck_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {n
     m.1.dataChecked = true := by
   unfold groupSolveMove? at h
   obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
-  dco_cases h
+  split at h
+  · split at h
+    · cases h
+    · rename_i hck
+      split at h
+      · split at h
+        · cases h
+        · cases h
+          exact FormulaMoves.eq_true_of_not_not hck
+      · cases h
+  · cases h
 
 theorem dck_of_evaluationMove? {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
