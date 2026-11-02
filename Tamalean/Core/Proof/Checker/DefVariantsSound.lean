@@ -5,6 +5,7 @@ import Tamalean.Core.Proof.Checker.SolveForSound
 public import Tamalean.Core.Proof.Constraints.Extending
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Matching.UnifySound
 
 /-!
 # The variants of a term whose normal form a constraint asks for: the proofs
@@ -43,11 +44,11 @@ theorem mem_ctxEqPairs_of_mem (T : GTheory Sig) {ctx : Ctx Sig} {a b : Sig.GTerm
   unfold ctxEqPairs
   exact List.mem_flatMap.mpr ⟨_, h, List.mem_cons_self ..⟩
 
-/-- **`defVariants`, extending the valuation**: `variants t ?x` has a case in the extending form
-(`variants_extends`), for a variant that is not pruned; the valuation that realizes it realizes
-the case of `defVariants` for that variant.  The equation of the variant's result with `?x` is
-the one `variants` adds, or, where the result is the application itself, the definition: it holds
-under the extended valuation, which realizes the context. -/
+/-- **`defVariants`, extending the valuation**: the definitions of the context it keeps hold
+under the context's valuation, and resolve `t` to `f(args)`, which has the normal form of `?x`,
+by the equation it drops.  The table's law gives a variant, not pruned, and values of its
+metavariables (`variant_extends`); the valuation extended by them realizes the variant's case,
+whose result has the normal form of `?x`, with the context it keeps. -/
 theorem defVariants_extends (registry : GRuleRegistry Sig)
     {dt : GDetailedTrace Sig} {next : Supply} {ctx : Ctx Sig} {x : TermMetaId}
     {t : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
@@ -68,53 +69,42 @@ theorem defVariants_extends (registry : GRuleRegistry Sig)
   rename_i V hV
   simp only [Option.some.injEq] at hred
   subst hred
-  -- the split that keeps the definition applies, with the same variants and metavariables
-  have hpair : (ctxEqPairs registry.theory ctx).any
-      (fun e => decide (e = (t, .metaVar x)) || decide (e = (.metaVar x, t))) = true := by
-    rw [List.any_eq_true]
-    have he := he₀
-    simp only [isEquationOf, Bool.or_eq_true, beq_iff_eq] at he
-    rcases he with rfl | rfl
-    · exact ⟨_, mem_ctxEqPairs_of_mem registry.theory hc₀, by simp⟩
-    · exact ⟨_, mem_ctxEqPairs_of_mem registry.theory hc₀, by simp⟩
-  have hold : checkVariantsReduction registry next ctx t (.metaVar x) = some
-      ((V.cases.filter fun c => !variantPruned registry.theory
-          (closeUnderDefs (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
-            (atomMetas ctx)) args c).map
-        fun c => variantBranch registry.theory
-          (max next.term (metaCeil (args.flatMap (·.metas) ++
-            (GTermPattern.metaVar x : Sig.GTermPattern).metas)))
-          args (.func f args) (.metaVar x) c next ctx) := by
-    unfold checkVariantsReduction
-    rw [ite_eq_left (by rw [hpair, Bool.or_true])]
-    simp only [hl, hV]
-  obtain ⟨c', hc', -, -, -, tv', iv', htv, hiv, hholds⟩ :=
-    variants_extends registry hnext hold henv
-  obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hc'
-  have hctx : ∀ y ∈ ctx, y.holds registry dt tv' iv' π := fun y hy =>
-    hholds y (List.mem_append_right _ hy)
-  refine ⟨_, List.mem_map.mpr ⟨c, hc, rfl⟩, ?_⟩
-  refine CaseExtends.append_agree (hnext.of_subset fun _ h => (List.mem_filter.mp h).1)
-    (fun y hy => henv y (List.mem_filter.mp hy).1) htv hiv fun y hy => ?_
+  -- the context it keeps holds, and so do its definitions
+  have hrest : ∀ y ∈ ctx.filter (fun c => !isEquationOf t (.metaVar x) c),
+      y.holds registry dt tv iv π := fun y hy => henv y (List.mem_filter.mp hy).1
+  have hdefs := ctxDefs_sound registry hrest
+  -- `t` and `?x` have one normal form, by the equation it drops
+  have htx : registry.theory.normTerm (t.eval tv) =
+      registry.theory.normTerm ((GTermPattern.metaVar x : Sig.GTermPattern).eval tv) :=
+    (isEquationOf_holds registry dt iv he₀).mp (henv c₀ hc₀)
+  have hat := closeUnderDefs_sound registry.theory tv hdefs
+    ((ctxDefs registry.theory (ctx.filter fun c => !isEquationOf t (.metaVar x) c)).length + 1)
+    (IsAtomNorm registry.theory) (fun a b h ha => by simpa [IsAtomNorm, h] using ha)
+    (atomMetas_sound registry henv)
+  generalize hk : max next.term (metaCeil (args.flatMap (·.metas) ++
+    (GTermPattern.metaVar x : Sig.GTermPattern).metas)) = k
+  have hck : next.term ≤ k := hk ▸ Nat.le_max_left _ _
+  have hmk : ∀ m ∈ args.flatMap (·.metas) ++ (GTermPattern.metaVar x : Sig.GTermPattern).metas,
+      m.val < k := fun m hm =>
+    hk ▸ Nat.lt_of_lt_of_le (metaCeil_gt hm) (Nat.le_max_right _ _)
+  obtain ⟨c, hc, hpr, σ, hholds, hresult⟩ :=
+    variant_extends (π := π) (dt := dt) (iv := iv) registry hdefs hl htx hV hat hmk
+  refine ⟨_, List.mem_map.mpr ⟨c, List.mem_filter.mpr ⟨hc, by rw [hpr]; rfl⟩, rfl⟩,
+    .append_agree (tv' := extendVal tv σ k) (hnext.of_subset fun _ h => (List.mem_filter.mp h).1)
+      hrest
+      (fun m hm => extendVal_lt (Nat.lt_of_lt_of_le hm hck)) (fun _ _ => rfl) ?_⟩
+  intro y hy
   simp only [List.mem_append, List.mem_singleton] at hy
   rcases hy with ((hy | hy) | hy) | rfl
-  · exact hholds y (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_left _ (List.mem_append_left _ hy))))
-  · exact hholds y (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_left _ (List.mem_append_right _ hy))))
-  · exact hholds y (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hy)))
+  · exact hholds y (List.mem_append_left _ (List.mem_append_left _ hy))
+  · exact hholds y (List.mem_append_left _ (List.mem_append_right _ hy))
+  · exact hholds y (List.mem_append_right _ hy)
   · -- the equation of the result with `?x`
-    by_cases hside : (c.result.subst (variantSubst registry.theory
-        (max next.term (metaCeil (args.flatMap (·.metas) ++
-          (GTermPattern.metaVar x : Sig.GTermPattern).metas))) c.args args)) = .func f args
-    · -- the application itself: the definition, read after the context's definitions
-      have hres := resolveN_sound registry.theory tv' (ctxDefs_sound registry hctx)
-        ((ctxDefs registry.theory ctx).length + 1) t
-      rw [eqTerm_holds_iff, hside, ← hl, hres]
-      exact (isEquationOf_holds registry dt iv' he₀).mp (hctx c₀ hc₀)
-    · exact hholds _ (List.mem_append_left _ (List.mem_append_right _ (by
-        rw [ite_eq_right hside]
-        exact List.mem_singleton_self _)))
+    have hxk : (GTermPattern.metaVar x : Sig.GTermPattern).eval (extendVal tv σ k) =
+        (GTermPattern.metaVar x : Sig.GTermPattern).eval tv :=
+      GTermPattern.eval_congr _ fun m hm => extendVal_lt (hmk m (List.mem_append_right _ hm))
+    rw [eqTerm_holds_iff, hxk]
+    exact hresult
 
 /-- **`defVariants` soundness**: a realized context has a realized case
 (`defVariants_extends`). -/
