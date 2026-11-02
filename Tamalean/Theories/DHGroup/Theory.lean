@@ -67,6 +67,59 @@ theorem theory_not_freshSafe (syms : Symbols Sig.toGTermSignature) :
   exact h syms.exp [.fresh 0, .func syms.one []] (by rw [normTerm_exp_one]; trivial)
 
 
+/-- **The variants of exponentiation say what the application is**
+(`SymbolVariants.Sound`): each case is an instance of the DH equations, read through the
+carrier's equation closure (`theory_termEq_iff`).  The exponent `one` is rule 1, the base
+`DH-neutral` rule 2, an exponentiation of an exponentiation rule 3, followed by rule 1 where the
+side equation cancels the exponents, and an irreducible application is itself. -/
+theorem expVariants_sound (syms : Symbols Sig.toGTermSignature) :
+    (expVariants syms).Sound (theory Sig syms).normTerm := by
+  have rule : ∀ {lhs rhs : GTermPattern Sig.toGTermSignature}, (lhs, rhs) ∈ rules syms →
+      (lhs, rhs) ∈ eqs syms := fun h => List.mem_append_right _ h
+  have h1 := rule (lhs := .func syms.exp [.metaVar ⟨0⟩, .func syms.one []])
+    (rhs := .metaVar ⟨0⟩) (by simp [rules])
+  have h2 := rule (lhs := .func syms.exp [.func syms.neutral [], .metaVar ⟨0⟩])
+    (rhs := .func syms.neutral []) (by simp [rules])
+  have h3 := rule
+    (lhs := .func syms.exp [.func syms.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩])
+    (rhs := .func syms.exp [.metaVar ⟨0⟩, .func syms.mult [.metaVar ⟨1⟩, .metaVar ⟨2⟩]])
+    (by simp [rules])
+  intro c hc σ heqs
+  apply (theory_termEq_iff syms _ _).mpr
+  simp only [expVariants, List.mem_cons, List.mem_nil_iff, or_false] at hc
+  rcases hc with rfl | rfl | rfl | rfl | rfl
+  · -- `exp(?0, one)` is `?0`
+    simpa [expVariants, variantUnitExponent, mv] using EquationalEq.equation h1 σ
+  · -- `exp(DH-neutral, ?1)` is `DH-neutral`
+    simpa [expVariants, variantNeutralBase, mv] using EquationalEq.equation h2 fun _ => σ ⟨1⟩
+  · -- `exp(exp(?0, ?1), ?2)` is `exp(?0, ?1·?2)`, which is `exp(?0, one)`, which is `?0`
+    have he := (theory_termEq_iff syms _ _).mp
+      (heqs (.func syms.mult [mv 1, mv 2], .func syms.one []) (by simp [variantCollapse]))
+    have h3' := EquationalEq.equation h3 σ
+    have h1' := EquationalEq.equation h1 σ
+    simp only [expVariants, variantCollapse, mv, List.map_cons, List.map_nil,
+      GTermPattern.eval_func, GTermPattern.eval_metaVar] at he h3' h1' ⊢
+    refine .trans h3' (.trans (.congr (.cons (.refl _) (.cons he .nil))) ?_)
+    simpa using h1'
+  · -- `exp(exp(?0, ?1), ?2)` is `exp(?0, ?1·?2)`, which is `exp(?0, ?3)`
+    have he := (theory_termEq_iff syms _ _).mp
+      (heqs (mv 3, .func syms.mult [mv 1, mv 2]) (by simp [variantTower]))
+    have h3' := EquationalEq.equation h3 σ
+    simp only [expVariants, variantTower, mv, List.map_cons, List.map_nil,
+      GTermPattern.eval_func, GTermPattern.eval_metaVar] at he h3' ⊢
+    exact .trans h3' (.congr (.cons (.refl _) (.cons (.symm he) .nil)))
+  · -- an irreducible application is itself
+    exact .refl _
+
+/-- **Every table of the DH group carrier says what the application is**: its one table, the
+variants of exponentiation (`expVariants_sound`). -/
+theorem theory_variants_sound (syms : Symbols Sig.toGTermSignature) :
+    ∀ V ∈ (theory Sig syms).variants, V.Sound (theory Sig syms).normTerm := by
+  intro V hV
+  have hV' : V = expVariants syms := List.mem_singleton.mp hV
+  subst hV'
+  exact expVariants_sound syms
+
 /-- Tamarin's full DH theory, as a `ModuloTheory`. -/
 @[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig)
     {syms : Symbols Sig.toGTermSignature} (hth : registry.theory = theory Sig syms) :

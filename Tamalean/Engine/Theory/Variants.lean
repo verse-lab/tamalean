@@ -168,6 +168,17 @@ def Rewrites (nrm : GTerm TSig → GTerm TSig) (V : SymbolVariants TSig) : Prop 
       nrm (.func V.sym (c.args.map fun p => nrm (p.eval σ))) ≠
         .func V.sym (c.args.map fun p => nrm (p.eval σ))
 
+/-- **The cases of a table say what the application is**, for the normalizer `nrm`: at any values
+of a case's metavariables that satisfy its side equations, the application of the symbol to the
+instances of its argument patterns has the normal form of the instance of its result.  The
+converse of the law (`Cover`): a case that holds says no less than the application.  The splits
+that replace a constraint by the cases (`defVariants`, `sortVariants`) read it, so that every
+case implies what it replaces; a table whose cases are instances of the theory's equations has
+it, as Diffie–Hellman's does (`Theories.DHGroup.expVariants_sound`). -/
+def Sound (nrm : GTerm TSig → GTerm TSig) (V : SymbolVariants TSig) : Prop :=
+  ∀ c ∈ V.cases, ∀ σ : TermValuation TSig, (∀ e ∈ c.eqs, nrm (e.1.eval σ) = nrm (e.2.eval σ)) →
+    nrm (.func V.sym (c.args.map (·.eval σ))) = nrm (c.result.eval σ)
+
 /-- The table mentions symbols of the theory only (its own symbol, and those of its cases'
 patterns), and no name. -/
 def inTheory (isOpaque : TSig.FunSym → Bool) (V : SymbolVariants TSig) : Bool :=
