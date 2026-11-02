@@ -95,6 +95,17 @@ theorem withExploit_nodeBody_binderFree (registry : GRuleRegistry Sig)
     obtain ⟨_, -, hc⟩ := hc
     exact exploitAt_binderFree registry c hc
 
+/-- The equation of a step at the goal has no binder. -/
+theorem goalStepEquations_binderFree {q p : Sig.GTermPattern} {off : Nat} :
+    ∀ c ∈ goalStepEquations q p off, c.binderFree = true := by
+  intro c hc
+  unfold goalStepEquations at hc
+  split at hc
+  · cases hc
+  · simp only [List.mem_singleton] at hc
+    subst hc
+    rfl
+
 /-- The step at the goal has no binder. -/
 theorem goalStepCase_binderFree (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {q p : Sig.GTermPattern} {R : GLawfulProtocolRule Sig} {off base : Nat} :
@@ -103,12 +114,7 @@ theorem goalStepCase_binderFree (registry : GRuleRegistry Sig) [RegistryEvidence
   unfold goalStepCase at hc
   rcases List.mem_append.mp hc with hc | hc
   · exact withExploit_nodeBody_binderFree registry c hc
-  · unfold goalStepEquations at hc
-    split at hc
-    · cases hc
-    · simp only [List.mem_singleton] at hc
-      subst hc
-      rfl
+  · exact goalStepEquations_binderFree c hc
 
 /-- A witness has no binder. -/
 theorem witnessCase_binderFree (registry : GRuleRegistry Sig) [RegistryEvidence registry]
