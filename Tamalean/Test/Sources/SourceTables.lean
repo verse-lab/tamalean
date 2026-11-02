@@ -110,6 +110,9 @@ example : ∀ e ∈ sources, ∃ (E : RegistryEvidence registry) (D' : CriteriaD
       @checkLeafPlan S registry E D' e.start e.plan = some e.leafCtxs :=
   fun e he => ⟨_, D, rfl, rfl, rfl, (sources.checked e he).checks⟩
 
+-- No entry has a leaf closed in Lean's context (`SourceEntry.closed`), as the scope asks.
+example : sources.map (·.closed.isEmpty) = [true, true, true] := by decide +kernel
+
 example : sources.map (fun e => e.start == e.goal) = [true, true, true] := by decide +kernel
 
 example : sources.map SourceEntry.inScopeB = [true, true, true] := by decide +kernel
@@ -120,9 +123,13 @@ example : sources.map SourceEntry.inScopeB = [true, true, true] := by decide +ke
 example : sources.map SourceEntry.recordsGoalStepB = [true, true, true] := by decide +kernel
 
 -- **The table is in the scope**, by the test `source_table` asks the kernel of every entry
--- (`SourceEntry.scopeB`, `Search.TableScope.of_scopeB`).
-example : Search.TableScope registry sources :=
-  Search.TableScope.of_scopeB rfl rfl (fun e he => (sources.checked e he).checks) rfl
+-- (`SourceEntry.scopeB`, `Search.TableScope.of_scopeB`), with the criteria's own data and the
+-- model's evidence, which is the checks' own record (`RegistryEvidence.eq_ofChecks`).
+example : Search.TableScope registry D sources :=
+  Search.TableScope.of_scopeB
+    (RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel))
+    rfl rfl (fun e he => (sources.checked e he).checks) (by decide +kernel) (by decide +kernel)
     (by decide +kernel)
 
 -- The entry of a fresh name has the guard of the atomic source: it declines where no honest
