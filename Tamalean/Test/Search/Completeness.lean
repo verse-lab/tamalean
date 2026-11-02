@@ -1393,11 +1393,11 @@ theorem modelScope : ModelScope registry D where
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
   argwise := fun f => by cases f <;> decide +kernel
-  graphTable := ⟨registry_sourceTable,
+  graphSources := ⟨registry_sourceTable,
     TableScope.of_scopeB evidence_eq rfl
       (fun e he => (registry_sourceTable.checked e he).checks) (by decide +kernel)
       (by decide +kernel) (by decide +kernel),
-    ⟨rfl, by decide +kernel⟩⟩
+    .ofTable rfl⟩
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
@@ -2022,7 +2022,7 @@ theorem knownLateModelScope : ModelScope registry knownD where
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
   argwise := fun f => by cases f <;> decide +kernel
-  graphTable := ⟨[], TableScope.nil, GraphTable.nil rfl⟩
+  graphSources := ⟨[], TableScope.nil, .ofTable rfl⟩
   tables := ⟨nofun, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
@@ -2162,11 +2162,12 @@ run_meta do
   for thm in [``SourceEntry.casesAt?_toGraphSource_eq, ``SourceEntry.useAtAction?_toGraphSource,
       ``findSome?_toGraphSource, ``graphActionCases?_graphSources,
       ``SourceEntry.graphSourcesExtendOn, ``SourceEntry.graphSourcesExtendOn_all,
-      ``graphPremiseCases?_graphSources, ``GraphTable.goal_isNode, ``GraphTable.cases,
-      ``GraphTable.checkReductionFromG_solveAction,
-      ``GraphTable.checkReductionFromG_solvePremise, ``GraphTable.nil, ``TableScope.of_scopeB,
+      ``graphPremiseCases?_graphSources, ``graphPremiseCases?_of_actions,
+      ``checkReductionFromG_cases_of_actions, ``checkReductionFromG_solvePremise_of_actions,
+      ``GraphScope.ofTable, ``TableScope.keepsInvariant, ``ModelScope.keepsInvariant,
+      ``GraphSource.KeepsInvariant.of_noCases, ``TableScope.of_scopeB,
       ``termCondition_mem_caseAt, ``formulasAndSortsB_of_formulasOnlyB,
-      ``CriteriaScope.withSources, ``ModelScope.tableScope, ``ModelScope.graphTableOf,
+      ``CriteriaScope.withSources, ``ModelScope.tableScope, ``ModelScope.graphScope,
       ``AttackerMoves.accept_of_progressG, ``Tamalean.Core.GTermPattern.subst_congr,
       ``Reached.invariant, ``checkLeafPlan_reached, ``SearchReachable.reached,
       ``modelScope, ``TableScope.checkedOn] do

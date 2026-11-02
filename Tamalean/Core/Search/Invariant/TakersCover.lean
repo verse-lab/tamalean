@@ -19,7 +19,7 @@ definitions change, the substitution of the definition changes the node that rec
 A reduction that adds a step adds the node of an instance of its rule (`Node.ofSubst`), whose
 instance covers the rule's parameters, or a node of `fr` or `isend` with one pattern for the
 rule's one parameter (`exploitAt`).  A renaming rebuilds a node from its instance
-(`Constraint.rename`), as a case of a source table does; a substitution and a rewriting change
+(`Constraint.rename`), as a case of a graph source does; a substitution and a rewriting change
 the patterns of a node's instance, not their number.  So every node of a context the checker
 reaches covers its rule's parameters (`Invariant.takersCover`), from a seed whose nodes do.  The
 invariant is one of the framework's (`takersCoverInv`, in the category of nodes).
@@ -104,10 +104,11 @@ theorem holds_takersCoverInv {ctx : Ctx Sig} :
   ⟨fun h s n hn => h _ hn s n rfl, fun h _ hc s n he => h s n (he ▸ hc)⟩
 
 /-- **Every piece keeps the invariant**: every node a piece adds is the node of an instance of its
-rule, or of `isend` or `fr` at its one parameter; a case of the table rebuilds every node of its
-leaf as the node of an instance of its rule; every other piece adds no node. -/
+rule, or of `isend` or `fr` at its one parameter; a case of a graph source rebuilds every node of
+its leaf as the node of an instance of its rule; every other piece adds no node. -/
 theorem takersCover_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (table : List (SourceEntry Sig)) : ∀ p : Piece Sig, p.Keeps registry table takersCoverInv := by
+    (sources : List (GraphSource Sig)) :
+    ∀ p : Piece Sig, p.Keeps registry sources takersCoverInv := by
   intro p
   cases p
   case step lr u off p base =>
@@ -125,11 +126,11 @@ theorem takersCover_keeps (registry : GRuleRegistry Sig) [RegistryEvidence regis
     simp only [Piece.denote, List.mem_singleton, Constraint.node.injEq] at hc
     obtain ⟨-, rfl⟩ := hc
     exact nodeCovers_ofSubst _ _
-  case imported e n u leaf =>
+  case imported g n u leaf =>
     rintro _ _ _ _ _ _ _ c hc s n rfl
     obtain ⟨-, -, -, -, -, rfl⟩ := Piece.node_mem_imported registry hc
     exact nodeCovers_ofSubst _ _
-  all_goals exact Piece.keeps_of_framed registry table rfl
+  all_goals exact Piece.keeps_of_framed registry sources rfl
 
 /-- **Both rewrites keep the invariant**: a substitution and a rewriting change the patterns of a
 node's instance, not their number. -/

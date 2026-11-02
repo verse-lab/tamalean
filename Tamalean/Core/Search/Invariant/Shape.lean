@@ -22,8 +22,8 @@ definitions of a context bind and define parts of the patterns they read; a rule
 passes where the rule and the values pass.  This module proves each of these once, for a test
 `P` the proofs never look into, and from them that every piece a case is built of keeps the
 invariant "every constraint passes `P`" (`shapeInv`, `shape_keeps`), as both rewrites of the
-whole context do (`shape_rewrites`), on a registry whose rules pass `P` and with a source table
-whose leaves do, where the data the reductions supply pass `P` wherever they pass the scope's tests
+whole context do (`shape_rewrites`), on a registry whose rules pass `P` and with graph sources
+whose cases do, where the data the reductions supply pass `P` wherever they pass the scope's tests
 (`Reached`'s condition on a step).
 
 The central list runs it at the conjunction of the three tests in use (`ShapeTest.scope`,
@@ -1108,7 +1108,7 @@ theorem DataPass.scope : DataPass (ShapeTest.scope : ShapeTest Sig) := fun _ h =
 section Pieces
 
 variable {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-  {table : List (SourceEntry Sig)} {next : Supply} {ctx C : Ctx Sig}
+  {sources : List (GraphSource Sig)} {next : Supply} {ctx C : Ctx Sig}
 
 /-- Both sides of the context's equation `l = r`, in either orientation, pass the test. -/
 theorem eqTerm_passes (hctx : Passes P ctx) {l r : Sig.GTermPattern}
@@ -1197,13 +1197,14 @@ theorem StepGoal.passes (hctx : Passes P ctx) {lr : GLawfulProtocolRule Sig} {u 
       exact unifyAction_passes _ _ hu ((GProtocolRule.passes_iff.mp hlr).2.1 _ hap)
         (hctx.expand _ hA)
 
-/-- **A match of an entry's goal at an action of the context binds patterns that pass the test**:
-the goal's action, renamed by the match, is the context's (`SourceEntry.goalAt`). -/
-theorem useAt_passes (hctx : Passes P ctx) {e : SourceEntry Sig} {u : EntryUse Sig}
-    (happ : e.appliesAt registry next ctx u = true) {A : GActionPattern Sig} {s : TimeMetaId}
-    (hu : e.useAt? A s = some u) : SubstPasses P u.termOf := by
-  unfold SourceEntry.useAt? at hu
-  cases hga : e.goalAction? with
+/-- **A match of a source's goal at an action of the context binds patterns that pass the
+test**: the goal's action, renamed by the match, is the context's (`GraphSource.goalAt`). -/
+theorem useAt_passes (hctx : Passes P ctx) {g : GraphSource Sig} {u : EntryUse Sig}
+    {cs : List (Ctx Sig)} (happ : g.appliesAt registry next ctx u cs = true)
+    {A : GActionPattern Sig} {s : TimeMetaId} (hu : g.useAtAction? A s = some u) :
+    SubstPasses P u.termOf := by
+  unfold GraphSource.useAtAction? at hu
+  cases hga : g.goalAction? with
   | none => rw [hga] at hu; cases hu
   | some As =>
     obtain ⟨A₀, s₀⟩ := As
@@ -1211,17 +1212,18 @@ theorem useAt_passes (hctx : Passes P ctx) {e : SourceEntry Sig} {u : EntryUse S
     obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.mp hu
     have hsound := GActionPattern.matchActionPat_sound hσ
     have hA : A.passes P = true := by
-      unfold SourceEntry.goalAction? at hga
+      unfold GraphSource.goalAction? at hga
       split at hga
       · rename_i A₁ s₁ rest hgoal
         simp only [Option.some.injEq, Prod.mk.injEq] at hga
         obtain ⟨rfl, rfl⟩ := hga
-        simp only [SourceEntry.appliesAt, Bool.and_eq_true] at happ
-        have hg := List.all_eq_true.mp happ.1.1.1 _ (by rw [hgoal]; exact List.mem_cons_self ..)
+        simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
+        have hg := List.all_eq_true.mp happ.1.1 _ (by rw [hgoal]; exact List.mem_cons_self ..)
         simp only [Bool.and_eq_true] at hg
         have hm := hg.2
-        simp only [Constraint.rename, NNFFormula.subst, FormulaAtom.subst, Constraint.foundIn,
-          List.contains_iff_mem, EntryUse.termOf] at hm
+        simp only [Constraint.rename, NNFFormula.subst, FormulaAtom.subst,
+          Constraint.foundInCtx, Constraint.isNode, Bool.false_eq_true, ↓reduceIte,
+          Constraint.foundIn, List.contains_iff_mem, EntryUse.termOf] at hm
         rw [hsound] at hm
         exact hctx.expand _ hm
       · cases hga
@@ -1229,9 +1231,9 @@ theorem useAt_passes (hctx : Passes P ctx) {e : SourceEntry Sig} {u : EntryUse S
 
 /-- **Every piece keeps the test**, once for every test: it is built of parts of the context, of
 instances of the registry's rules and of the attacker's, of new metavariables, of the data the
-step supplies, and of a source table's leaves, renamed. -/
+step supplies, and of the cases of graph sources, renamed. -/
 theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
-    (ht : (shapeInv P).OnTable table) {p : Piece Sig} (hf : p.Fits registry table next ctx C)
+    (ht : (shapeInv P).OnSources sources) {p : Piece Sig} (hf : p.Fits registry sources next ctx C)
     (hctx : Passes P ctx) : Passes P (p.denote registry) := by
   cases p with
   | part φ ψ =>
@@ -1306,12 +1308,13 @@ theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
         passes_nil⟩
   | edge s k t l => exact passes_cons.mpr ⟨rfl, passes_nil⟩
   | chain d t l => exact passes_cons.mpr ⟨rfl, passes_nil⟩
-  | imported e n u leaf =>
-      obtain ⟨rfl, he, hleaf, happ, A, s, hu⟩ := hf
+  | imported g n u leaf =>
+      obtain ⟨rfl, hg, cs, hcs, hleaf, happ, A, s, hu⟩ := hf
       have hθ := useAt_passes hctx happ hu
       refine (passes_map fun d hd => ?_).filter _
-      unfold SourceEntry.renameAt
-      refine Constraint.passes_rename (fun m => ?_) _ d ((ht e he).2 leaf hleaf d hd)
+      unfold GraphSource.renameAt
+      refine Constraint.passes_rename (fun m => ?_) _ d
+        ((ht g hg).2 _ _ cs hcs leaf hleaf d (List.mem_append_left _ hd))
       unfold useSubst
       split
       · exact hθ m
@@ -1319,11 +1322,12 @@ theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
 
 end Pieces
 
-/-- **Every piece keeps the invariant**, on a registry whose rules pass the test, with a source
-table whose leaves do, where the data the steps supply do. -/
+/-- **Every piece keeps the invariant**, on a registry whose rules pass the test, with graph
+sources whose cases do, where the data the steps supply do. -/
 theorem shape_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} (hrules : RulesPass P registry) (hdata : DataPass P)
-    (ht : (shapeInv P).OnTable table) : ∀ p : Piece Sig, p.Keeps registry table (shapeInv P) :=
+    {sources : List (GraphSource Sig)} (hrules : RulesPass P registry) (hdata : DataPass P)
+    (ht : (shapeInv P).OnSources sources) :
+    ∀ p : Piece Sig, p.Keeps registry sources (shapeInv P) :=
   fun _ _ _ _ hf hctx _ _ => Piece.passes_denote hrules hdata ht hf hctx
 
 /-- **Both rewrites of the whole context keep the invariant**: a definition of the context passes

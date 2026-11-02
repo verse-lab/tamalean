@@ -33,8 +33,9 @@ The invariant is one of the framework's (`kuLoggedInv`, in the category of nodes
 * a rewriting, in a context that passes the shape tests of the scope over a structural carrier,
   keeps every value, so it is kept where the shape tests hold (`LocalInv.RewritesWhere`), and
   every ordering, edge and chain;
-* a case of the source table renames a leaf that keeps it: an ordering of the leaf that the goal
-  has, the case leaves out, and the using context has in its expansion (`SourceEntry.goalAt`).
+* a case of a graph source renames a leaf that keeps it with its goal behind it: an ordering of
+  the leaf or of the goal that the case leaves out as the goal's, the using context has in its
+  expansion (`GraphSource.goalAt`).
 -/
 
 public section
@@ -292,22 +293,22 @@ theorem actKU_eval_eq {t w : Sig.GTermPattern} {θ θ' : Sig.TermValuation}
   simp only [GFactPattern.eval, GFact.KU.injEq] at h
   simp [GActionPattern.eval, h]
 
-/-- **A case of an entry logs the `KU` premises of its nodes before them**, where the entry's leaf
-does and its goal has no constraint but formulas and sort conditions: the case renames the leaf's
-nodes, observations, orderings, edges and chains alike, and leaves out only constraints of the
-goal, renamed, which the using context has, an ordering in its expansion
-(`SourceEntry.goalAt`). -/
+/-- **A case of a graph source logs the `KU` premises of its nodes before them**, where its leaf
+does with the goal behind it and the goal has no constraint but formulas and sort conditions: the
+case renames the leaf's nodes, observations, orderings, edges and chains alike, and leaves out
+only constraints of the goal, renamed, which the using context has, an ordering in its expansion
+(`GraphSource.goalAt`). -/
 theorem kuLoggedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {e : SourceEntry Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
-    (hgoal : e.goal.formulasAndSortsB = true) (hgoalAt : e.goalAt registry ctx u = true)
-    (hleaf : KUPremisesLogged leaf) :
-    KULoggedIn (((leaf.map (e.renameAt next u)).filter
-        fun c => !(e.goal.map (e.renameAt next u)).contains c) ++ ctx)
-      ((leaf.map (e.renameAt next u)).filter
-        fun c => !(e.goal.map (e.renameAt next u)).contains c) := by
-  set σ := useSubst u.termOf (ctxTermCeil e.goal) next.term
-  set ρ := useSlots u.slotOf (ctxSlotCeil e.goal) next.slot
-  have hren : ∀ c, e.renameAt next u c = c.rename σ ρ := fun _ => rfl
+    {g : GraphSource Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
+    (hgoal : g.goal.formulasAndSortsB = true) (hgoalAt : g.goalAt registry ctx u = true)
+    (hleaf : KUPremisesLogged (leaf ++ g.goal)) :
+    KULoggedIn (((leaf.map (g.renameAt next u)).filter
+        fun c => !(g.goal.map (g.renameAt next u)).contains c) ++ ctx)
+      ((leaf.map (g.renameAt next u)).filter
+        fun c => !(g.goal.map (g.renameAt next u)).contains c) := by
+  set σ := useSubst u.termOf (ctxTermCeil g.goal) next.term
+  set ρ := useSlots u.slotOf (ctxSlotCeil g.goal) next.slot
+  have hren : ∀ c, g.renameAt next u c = c.rename σ ρ := fun _ => rfl
   intro s n₁ hn₁
   obtain ⟨c, hc, hce⟩ := List.mem_map.mp (List.mem_filter.mp hn₁).1
   obtain ⟨s₀, n, rfl, rfl, rfl⟩ := Constraint.rename_eq_node (hren c ▸ hce)
@@ -318,7 +319,7 @@ theorem kuLoggedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence regis
   | KU t =>
       simp only [GFactPattern.subst, GFactPattern.KU.injEq] at hGt
       subst hGt
-      obtain ⟨B, j, hB, hu, ho⟩ := hleaf s₀ n hc l t hG
+      obtain ⟨B, j, hB, hu, ho⟩ := hleaf s₀ n (List.mem_append_left _ hc) l t hG
       refine ⟨B.subst σ, ρ j, caseAt_atom registry hgoalAt hB rfl fun _ _ => nofun,
         fun θ hθ => ?_, ?_⟩
       · have := hu _ (caseAt_unifies registry hgoalAt hθ)
@@ -334,11 +335,13 @@ theorem kuLoggedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence regis
 
 /-- **Every piece keeps the invariant**, where the evidence says that every rule concluding a `KU`
 logs it: a step and a recorded step log the `KU` premises of their node, and of the step of
-`isend` that exploits an `In` premise, before them; a `coerce` has no `KU` premise; a case of the
-table renames a leaf that keeps it; every other piece adds no node. -/
+`isend` that exploits an `In` premise, before them; a `coerce` has no `KU` premise; a case of a
+graph source renames a leaf that keeps it with its goal behind it; every other piece adds no
+node. -/
 theorem kuLogged_keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} (hku : E.kuLogged = true) (ht : kuLoggedInv.OnTable table) :
-    ∀ p : Piece Sig, p.Keeps registry table kuLoggedInv := by
+    {sources : List (GraphSource Sig)} (hku : E.kuLogged = true)
+    (ht : kuLoggedInv.OnSources sources) :
+    ∀ p : Piece Sig, p.Keeps registry sources kuLoggedInv := by
   intro p
   cases p
   case step lr u off p base =>
@@ -361,14 +364,14 @@ theorem kuLogged_keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
     simp only [Constraint.node.injEq] at hn
     obtain ⟨rfl, rfl⟩ := hn
     exact fun _ _ hl => absurd hl coerce_premise?
-  case imported e n u leaf =>
+  case imported g n u leaf =>
     intro _ _ _ hf _ hctx hp
-    obtain ⟨rfl, he, hleaf, happ, -⟩ := hf
-    simp only [SourceEntry.appliesAt, Bool.and_eq_true] at happ
-    exact ((kuLoggedIn_caseAt registry (ht e he).1 happ.1.1.1
-      (holds_kuLoggedInv.mp ((ht e he).2 leaf hleaf))).mono
+    obtain ⟨rfl, hg, cs, hcs, hleaf, happ, -⟩ := hf
+    simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
+    exact ((kuLoggedIn_caseAt registry (ht g hg).1 happ.1.1
+      (holds_kuLoggedInv.mp ((ht g hg).2 _ _ cs hcs leaf hleaf))).mono
       fun _ hd => (List.mem_append.mp hd).elim (fun h => hp h) fun h => hctx h).good
-  all_goals exact Piece.keeps_of_framed registry table rfl
+  all_goals exact Piece.keeps_of_framed registry sources rfl
 
 /-! ## The rewrites -/
 

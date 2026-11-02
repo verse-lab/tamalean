@@ -37,8 +37,8 @@ definition keeps the defining equation, or puts it in front, and under a valuati
 constraint means what its substitute means; and a rewriting's two terms have one value under every
 valuation (`openEq_sound`). -/
 theorem ReductionCase.realizes {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
-    (h : ReductionCase registry table next ctx c) {dt : GDetailedTrace Sig}
+    {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
+    (h : ReductionCase registry sources next ctx c) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
     (hall : ∀ d ∈ c.2, d.holds registry dt tv iv π) : ∀ d ∈ ctx, d.holds registry dt tv iv π := by
   rcases h with ⟨ps, rfl, -⟩ | h
@@ -66,11 +66,12 @@ theorem ReductionCase.realizes {registry : GRuleRegistry Sig} [RegistryEvidence 
 /-- **A realization of a context the checker reaches realizes the seed**, under the same
 valuations and provider assignment: every case of a reduction realizes its context
 (`ReductionCase.realizes`), where the reductions of an equational theory have no case
-(`NoTheoryCases`) and the data's graph sources are a source table's entries. -/
+(`NoTheoryCases`) and the data's graph sources are action sources. -/
 theorem Reached.holds_seed {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     (hn : NoTheoryCases registry)
-    (hD : GraphTable D table) (h : Reached registry D ctx₀ ctx) {dt : GDetailedTrace Sig}
+    (hD : ∀ g ∈ D.graphSources, g.premise = none) (h : Reached registry D ctx₀ ctx)
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
     (hall : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ c ∈ ctx₀, c.holds registry dt tv iv π := by

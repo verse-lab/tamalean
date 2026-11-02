@@ -31,8 +31,9 @@ whose `KU` of it the merges identify with the `KU` the attacker sent it in
 
 The invariant is one of the framework's (`followedInv`, in the category of nodes).  A step and a
 recorded step say what their case adds with them (`Piece.Fits`); a `coerce` and the exploitations
-log an action; a case of the source table renames a leaf that keeps it; and both rewrites keep a
-node's slot and rule, its edges and its chains (`LocalInv.Rewrites.of_shape`).
+log an action; a case of a graph source renames a leaf that keeps it with its goal behind it; and
+both rewrites keep a node's slot and rule, its edges and its chains
+(`LocalInv.Rewrites.of_shape`).
 -/
 
 @[expose] public section
@@ -88,10 +89,11 @@ theorem ExploitNode.actions_ne_nil {X : Ctx Sig} {s : TimeMetaId} {n : Node Sig}
 
 /-- **Every piece keeps the invariant**: a step of a rule without actions comes with the edge from
 it, a recorded step with the chain from its conclusion; the exploitations and a `coerce` log an
-action; a case of the table renames a leaf that keeps it; every other piece adds no node. -/
+action; a case of a graph source renames a leaf that keeps it with its goal behind it; every other
+piece adds no node. -/
 theorem followed_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} (ht : followedInv.OnTable table) :
-    ∀ p : Piece Sig, p.Keeps registry table followedInv := by
+    {sources : List (GraphSource Sig)} (ht : followedInv.OnSources sources) :
+    ∀ p : Piece Sig, p.Keeps registry sources followedInv := by
   intro p
   cases p
   case step lr u off p base =>
@@ -111,16 +113,17 @@ theorem followed_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry
     simp only [Piece.denote, List.mem_singleton, Constraint.node.injEq] at hc
     obtain ⟨-, rfl⟩ := hc
     simp [Node.ofSubst, AttackerRules.coerce] at ha
-  case imported e n u leaf =>
+  case imported g n u leaf =>
     rintro _ _ _ hf _ _ hp c hc s n₁ rfl ha hkd
-    obtain ⟨-, he, hleaf, -⟩ := hf
-    obtain ⟨hgoal, hleaves⟩ := ht e he
+    obtain ⟨-, hg, cs, hcs, hleaf, -⟩ := hf
+    obtain ⟨hgoal, hleaves⟩ := ht g hg
     obtain ⟨d, hd, hde⟩ := List.mem_map.mp (List.mem_filter.mp hc).1
     obtain ⟨s₀, n₀, rfl, rfl, rfl⟩ := Constraint.rename_eq_node hde
-    obtain ⟨k, t, l, h | h⟩ := hleaves leaf hleaf _ hd s₀ n₀ rfl ha hkd
+    obtain ⟨k, t, l, h | h⟩ :=
+      hleaves _ _ cs hcs leaf hleaf _ (List.mem_append_left _ hd) s₀ n₀ rfl ha hkd
     · exact ⟨k, _, l, .inl (hp (caseAt_keep hgoal h rfl))⟩
     · exact ⟨k, _, l, .inr (hp (caseAt_keep hgoal h rfl))⟩
-  all_goals exact Piece.keeps_of_framed registry table rfl
+  all_goals exact Piece.keeps_of_framed registry sources rfl
 
 /-- **The invariant reads only the graph**: a map that keeps a node's slot and rule, an edge and a
 chain keeps it. -/

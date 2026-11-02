@@ -17,7 +17,7 @@ a node of `irecv` to that premise of the first node at its slot (`kdPremiseBranc
 premise the unfolded chain ends at (`chainStepAtBranches`).  So every chain of a context the
 checker reaches has a node at its start whose rule concludes a `KD` at the chain's conclusion, and
 a node at its end whose rule has a `KD` premise at the chain's premise (`Invariant.chainsAtKD`),
-where the seed has no chain and the source table's leaves keep it.
+where the seed has no chain and the cases of the graph sources keep it.
 
 The conjunct reads the positions of a node's rule, not of its instance: a substitution does not
 change whether a pattern is a `KD`.  At a leaf the leaf test leaves open, the nodes at one slot
@@ -103,11 +103,11 @@ theorem holds_chainsAtKDInv {ctx : Ctx Sig} :
   ⟨fun h s k t l hc => h _ hc s k t l rfl, fun h _ hc s k t l he => h s k t l (he ▸ hc)⟩
 
 /-- **Every piece keeps the invariant**: a chain is added from the `KD` conclusion of the node of
-the step it starts at, to a `KD` premise of the first node at its end; a case of the table renames
-a leaf that keeps it; every other piece adds no chain. -/
+the step it starts at, to a `KD` premise of the first node at its end; a case of a graph source
+renames a leaf that keeps it with its goal behind it; every other piece adds no chain. -/
 theorem chainsAtKD_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} (ht : chainsAtKDInv.OnTable table) :
-    ∀ p : Piece Sig, p.Keeps registry table chainsAtKDInv := by
+    {sources : List (GraphSource Sig)} (ht : chainsAtKDInv.OnSources sources) :
+    ∀ p : Piece Sig, p.Keeps registry sources chainsAtKDInv := by
   intro p
   cases p
   case chain d t l =>
@@ -119,17 +119,18 @@ theorem chainsAtKD_keeps (registry : GRuleRegistry Sig) [RegistryEvidence regist
     obtain ⟨⟨lr, θ, hn, hr⟩, m, w, hm, hmw⟩ := hf
     exact ⟨⟨_, hn, ChainStartRule.concludesKDAt hr θ⟩, m, hctx (mem_nodesAt (List.mem_of_mem_head? hm)),
       kdPremiseAt_of_premise? hmw⟩
-  case imported e n u leaf =>
+  case imported g n u leaf =>
     intro _ _ _ hf _ _ hsub c hc s k t l he
-    obtain ⟨rfl, he', hleaf, -⟩ := hf
-    obtain ⟨hgoal, hleaves⟩ := ht e he'
+    obtain ⟨rfl, hg, cs, hcs, hleaf, -⟩ := hf
+    obtain ⟨hgoal, hleaves⟩ := ht g hg
     subst he
     obtain ⟨d, hd, hde⟩ := List.mem_map.mp (List.mem_filter.mp hc).1
     obtain ⟨s₀, t₀, rfl, rfl, rfl⟩ := Constraint.rename_eq_chain hde
-    obtain ⟨⟨n, hn, hk⟩, m, hm, hl⟩ := hleaves leaf hleaf _ hd s₀ k t₀ l rfl
+    obtain ⟨⟨n, hn, hk⟩, m, hm, hl⟩ :=
+      hleaves _ _ cs hcs leaf hleaf _ (List.mem_append_left _ hd) s₀ k t₀ l rfl
     exact ⟨⟨_, hsub (node_mem_import registry hgoal _ u hn), hk⟩,
       _, hsub (node_mem_import registry hgoal _ u hm), hl⟩
-  all_goals exact Piece.keeps_of_framed registry table rfl
+  all_goals exact Piece.keeps_of_framed registry sources rfl
 
 /-- **The invariant reads only the graph**: a map that keeps a chain and a node's slot and rule
 keeps it. -/

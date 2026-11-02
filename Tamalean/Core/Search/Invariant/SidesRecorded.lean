@@ -18,8 +18,9 @@ step adds (`GProtocolRule.isDeconstruction`).  A substitution, a rewriting and a
 node's instance and the sort conditions alike, since every side condition of a rule of the
 registry is a sort condition on a variable (`GRuleRegistry.sidesOnVariablesB`): the condition of
 the node is the sort of one parameter's pattern.  So every node of a context the checker reaches
-has its side conditions recorded (`Invariant.sidesRecorded`), from a seed without nodes and a
-source table whose leaves have theirs recorded and whose goals have no node.
+has its side conditions recorded (`Invariant.sidesRecorded`), from a seed without nodes and graph
+sources whose cases have theirs recorded, with their goal behind them, and whose goals have no
+node.
 
 The invariant is stronger than the form the progress lemmas read (`SelfSided`, `SidesRecorded`): each side condition of a
 node's rule is on a parameter the node's instance covers, and the sort condition of that
@@ -185,7 +186,7 @@ theorem onVariable_of_mem {registry : GRuleRegistry Sig} (h : registry.sidesOnVa
   simp only [GRuleRegistry.sidesOnVariablesB, List.all_eq_true] at h
   exact h lr hlr
 
-/-! ## The source table -/
+/-! ## The cases of a graph source -/
 
 /-- **A substitution reads only the pattern's metavariables.** -/
 theorem _root_.Tamalean.Core.GTermPattern.subst_congr {TSig : GTermSignature}
@@ -204,24 +205,29 @@ theorem _root_.Tamalean.Core.GTermPattern.subst_congr {TSig : GTermSignature}
           simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨q, hq, hm⟩)
 
 /-- **A sort condition of a case at a use is one the case adds or one of the using context**:
-where the case leaves it out as the goal's, the goal has it, and the goal occurs at the use
-(`SourceEntry.goalAt`), so the using context has it renamed as the use renames it, which is how
-the case renames a constraint of the goal. -/
+where the case leaves it out as the goal's, or where it is the goal's own, the goal has it, and
+the goal occurs at the use (`GraphSource.goalAt`), so the using context has it renamed as the use
+renames it, which is how the case renames a constraint of the goal. -/
 theorem termCondition_mem_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {e : SourceEntry Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
-    (hgoalAt : e.goalAt registry ctx u = true) {d : GTermCondition Sig.toGTermSignature}
-    (hd : Constraint.termCondition d ∈ leaf.map (e.renameAt next u)) :
-    Constraint.termCondition d ∈ ((leaf.map (e.renameAt next u)).filter
-      fun c => !(e.goal.map (e.renameAt next u)).contains c) ++ ctx := by
-  cases hin : (e.goal.map (e.renameAt next u)).contains (Constraint.termCondition d)
-  · exact List.mem_append_left _ (List.mem_filter.mpr ⟨hd, by rw [hin]; rfl⟩)
+    {gs : GraphSource Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
+    (hgoalAt : gs.goalAt registry ctx u = true) {d : GTermCondition Sig.toGTermSignature}
+    (hd : Constraint.termCondition d ∈ (leaf ++ gs.goal).map (gs.renameAt next u)) :
+    Constraint.termCondition d ∈ ((leaf.map (gs.renameAt next u)).filter
+      fun c => !(gs.goal.map (gs.renameAt next u)).contains c) ++ ctx := by
+  cases hin : (gs.goal.map (gs.renameAt next u)).contains (Constraint.termCondition d)
+  · refine List.mem_append_left _ (List.mem_filter.mpr ⟨?_, by rw [hin]; rfl⟩)
+    rw [List.map_append] at hd
+    rcases List.mem_append.mp hd with hd | hd
+    · exact hd
+    · rw [List.contains_iff_mem.mpr hd] at hin
+      cases hin
   · refine List.mem_append_right _ ?_
     obtain ⟨g, hg, hge⟩ := List.mem_map.mp (List.contains_iff_mem.mp hin)
     cases g with
     | termCondition d₀ =>
         -- the goal's metavariables are below its ceiling, where the case renames as the use
         have hm : ∀ m ∈ (Constraint.termCondition d₀ : Constraint Sig).termMetas,
-            useSubst u.termOf (ctxTermCeil e.goal) next.term m = u.termOf m := fun m hm => by
+            useSubst u.termOf (ctxTermCeil gs.goal) next.term m = u.termOf m := fun m hm => by
           simp [useSubst, le_ctxTermCeil_of_mem hg hm]
         have hfound := List.all_eq_true.mp hgoalAt _ hg
         simp only [Bool.and_eq_true] at hfound
@@ -231,18 +237,18 @@ theorem termCondition_mem_caseAt (registry : GRuleRegistry Sig) [RegistryEvidenc
           cases d₀ with
           | isFresh t | isConst t =>
               simp only [Constraint.termMetas] at hm
-              simp only [SourceEntry.renameAt, Constraint.rename, GTermCondition.subst,
+              simp only [GraphSource.renameAt, Constraint.rename, GTermCondition.subst,
                 Constraint.termCondition.injEq, GTermCondition.isFresh.injEq,
                 GTermCondition.isConst.injEq]
               exact (GTermPattern.subst_congr t fun m h =>
                 hm m (by simpa [GTermCondition.metas] using h)).symm
         rw [hr] at hfound
         have hx : Constraint.termCondition d ∈ ctx.expand := by
-          simpa [Constraint.foundIn] using hfound.2
+          simpa [Constraint.foundInCtx, Constraint.isNode, Constraint.foundIn] using hfound.2
         rcases Ctx.mem_expand hx with h | ⟨s, k, t, l, -, h⟩
         · exact h
         · simp [Constraint.ltIdx] at h
-    | _ => simp [SourceEntry.renameAt, Constraint.rename] at hge
+    | _ => simp [GraphSource.renameAt, Constraint.rename] at hge
 
 /-- A renaming keeps a node's side conditions recorded: it gives the node the instance of its
 rule at the renamed patterns, and renames the sort conditions alike. -/
@@ -278,13 +284,13 @@ theorem holds_sidesRecordedInv {ctx : Ctx Sig} :
 
 /-- **Every piece keeps the invariant**: a step of a rule of the registry adds its side conditions
 next to its node, on variables; the other nodes a piece adds are of rules without side
-conditions, or of `fr` with its sort condition; a case of the table renames a leaf whose nodes
-have theirs recorded, and what it leaves out as the goal's the context has; every other piece
-adds no node. -/
+conditions, or of `fr` with its sort condition; a case of a graph source renames a leaf whose
+nodes have theirs recorded, with its goal behind it, and what it leaves out as the goal's the
+context has; every other piece adds no node. -/
 theorem sidesRecorded_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} (hsv : registry.sidesOnVariablesB = true)
-    (ht : sidesRecordedInv.OnTable table) :
-    ∀ p : Piece Sig, p.Keeps registry table sidesRecordedInv := by
+    {sources : List (GraphSource Sig)} (hsv : registry.sidesOnVariablesB = true)
+    (ht : sidesRecordedInv.OnSources sources) :
+    ∀ p : Piece Sig, p.Keeps registry sources sidesRecordedInv := by
   intro p
   cases p
   case step lr u off p base =>
@@ -308,16 +314,17 @@ theorem sidesRecorded_keeps (registry : GRuleRegistry Sig) [RegistryEvidence reg
     simp only [Piece.denote, List.mem_singleton, Constraint.node.injEq] at hc
     obtain ⟨-, rfl⟩ := hc
     exact nodeSidesIn_of_nil rfl
-  case imported e n u leaf =>
+  case imported g n u leaf =>
     rintro _ _ _ hf _ hctx hp c hc s n' rfl d hd
-    obtain ⟨rfl, he, hleaf, happ, -⟩ := hf
-    simp only [SourceEntry.appliesAt, Bool.and_eq_true] at happ
-    have hside := (holds_sidesRecordedInv.mp ((ht e he).2 leaf hleaf)).rename (useSubst u.termOf (ctxTermCeil e.goal) _)
-      (useSlots u.slotOf (ctxSlotCeil e.goal) _) s n' (List.mem_filter.mp hc).1 d hd
+    obtain ⟨rfl, hg, cs, hcs, hleaf, happ, -⟩ := hf
+    simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
+    have hside := (holds_sidesRecordedInv.mp ((ht g hg).2 _ _ cs hcs leaf hleaf)).rename
+      (useSubst u.termOf (ctxTermCeil g.goal) _) (useSlots u.slotOf (ctxSlotCeil g.goal) _) s n'
+      (by rw [List.map_append]; exact List.mem_append_left _ (List.mem_filter.mp hc).1) d hd
     rcases d with (q | q) <;> cases q <;> simp only [SideRecorded] at hside ⊢ <;>
-      exact ⟨hside.1, (List.mem_append.mp (termCondition_mem_caseAt registry happ.1.1.1
+      exact ⟨hside.1, (List.mem_append.mp (termCondition_mem_caseAt registry happ.1.1
         hside.2)).elim (fun h => hp h) fun h => hctx h⟩
-  all_goals exact Piece.keeps_of_framed registry table rfl
+  all_goals exact Piece.keeps_of_framed registry sources rfl
 
 /-- **Both rewrites keep the invariant**: they rewrite a node's instance and the sort conditions
 alike. -/

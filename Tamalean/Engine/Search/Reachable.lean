@@ -151,15 +151,22 @@ theorem formulasAndSortsB_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnly
     have := List.all_eq_true.mp h c hc
     cases c <;> simp_all [Constraint.isFormula, Constraint.isFormulaOrSort]
 
-/-- **The data's graph sources are the entries of a source table**: the data a model's tables
-reach the search with (`SourceEntry.graphSources`, as the frontend registers them), with goals of
-formulas and sort conditions only, so that each entry gives, as a graph source, the cases it gives
-(`graphActionCases?_graphSources`). -/
-structure GraphTable (D : CriteriaData Sig) (table : List (Checker.SourceEntry Sig)) : Prop where
-  /-- The graph sources are the table's entries. -/
-  sources : D.graphSources = Checker.SourceEntry.graphSources table
-  /-- Each entry's goal has no constraint but formulas and sort conditions. -/
-  goals : ∀ e ∈ table, e.goal.formulasAndSortsB = true
+/-- **An action source each of whose cases records a step at its goal's slot**: it solves no
+premise, its goal has no constraint but formulas and sort conditions, so that a case leaves out
+none of its leaf's nodes, edges and chains, and every case it gives contains a node at the slot of
+the goal's action, as each case of a precomputed source of Tamarin does.  So a case at an action
+goal adds the step that the goal lacks (`accept_solveAction_table`).  An entry of a source table
+of the scope is one, and so is every source whose cases keep the invariant
+(`GraphSource.KeepsInvariant`). -/
+structure _root_.Tamalean.Core.Refutation.Checker.GraphSource.RecordsGoalStep
+    (g : Checker.GraphSource Sig) : Prop where
+  /-- It is an action source: its goal starts with an action, and it solves no premise. -/
+  action : g.premise = none
+  /-- Its goal has no constraint but formulas and sort conditions. -/
+  goal : g.goal.formulasAndSortsB = true
+  /-- Every case it gives contains a node at the slot of the goal's action. -/
+  step : ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ cs, ∀ A s, g.goalAction? = some (A, s) →
+    ∃ n, Constraint.node s n ∈ leaf
 
 /-- **A universal the check decides**: guarded (`guardedOf`) by actions other than `KU` and the
 built-in `Fresh`, which steps the construction adds log; or, unguarded, a statement that no step

@@ -87,8 +87,9 @@ theorem decidedIn_false_of_adjEdges {T : GTheory Sig} {ctx : Ctx Sig} (hd : Deci
 
 /-- **The invariant of the contexts the checker reaches**, one field per invariant: what the solved
 check and the progress lemmas rest on, so that the check does not test it.  Every field holds at
-every context the checker reaches from a seed of the scope (`Reached.invariant`), and at every leaf
-of a source table of the scope (`TableScope.invariant`).  Each field gives its meaning, its
+every context the checker reaches from a seed of the scope (`Reached.invariant`), at every leaf
+of a source table of the scope (`TableScope.invariant`), and at every case of a graph source of the
+scope with its goal behind it (`GraphSource.KeepsInvariant`).  Each field gives its meaning, its
 category, the pieces with an obligation (the frame rule keeps the others), and what it rests on
 beyond a carrier that is structural, without a table of variants and without a group
 (`ModelScope.theory`).  The edges, the actions and the loggings of the `KU` premises are stated
@@ -111,26 +112,26 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   `SeedScope.names`). -/
   shape : Passes ShapeTest.scope ctx
   /-- **Nodes of the registry**: every node is of a rule of the registry.  Nodes; obligations for
-  a step, a recorded step, a `coerce` and a case of the table (`nodesOfRegistry_keeps`); the
-  rewrites keep a node's rule.  Rests on the registry having the attacker's rules the checker
+  a step, a recorded step, a `coerce` and a case of a graph source (`nodesOfRegistry_keeps`);
+  the rewrites keep a node's rule.  Rests on the registry having the attacker's rules the checker
   builds nodes of (`ModelScope.attacker`). -/
   nodesOfRegistry : NodesOfRegistry registry ctx
   /-- **Instances cover their rules' parameters**: every node has an instance that covers its
   rule's parameters, so that its premises mention only metavariables of its instance.  Nodes; a
-  step, a recorded step, a `coerce` and a case of the table (`takersCover_keeps`); the rewrites
-  keep an instance's length. -/
+  step, a recorded step, a `coerce` and a case of a graph source (`takersCover_keeps`); the
+  rewrites keep an instance's length. -/
   takersCover : TakersCover ctx
   /-- **Side conditions recorded**: every node's side conditions are recorded as sort conditions
   of its instance (`SelfSided`, which gives `SidesRecorded`, the form the progress lemmas read:
-  `SelfSided.sidesRecorded`).  Nodes; a step, a recorded step, a `coerce` and a case of the table
-  (`sidesRecorded_keeps`).  Rests on every side condition of a rule being a sort condition on a
-  variable (`ModelScope.sides`), which a rewrite of a node's instance rewrites alike. -/
+  `SelfSided.sidesRecorded`).  Nodes; a step, a recorded step, a `coerce` and a case of a graph
+  source (`sidesRecorded_keeps`).  Rests on every side condition of a rule being a sort condition
+  on a variable (`ModelScope.sides`), which a rewrite of a node's instance rewrites alike. -/
   sidesRecorded : SelfSided ctx
   /-- **Actions observed**: every node's action is observed at the node's slot, as an action that
   every solution of the context's equations makes one with it (`Unifies`).  Nodes; one invariant
   with the edges below (`unifiedInv`): a step, a recorded step, a `coerce`, an edge and a case of
-  the table (`unified_keeps`), and a rewriting, which keeps every value where the shape tests hold
-  (`unified_rewrites`). -/
+  a graph source (`unified_keeps`), and a rewriting, which keeps every value where the shape tests
+  hold (`unified_rewrites`). -/
   actionsUnified : ActionsUnified ctx
   /-- **Edges joined**: every edge joins a conclusion and a premise that every solution of the
   context's equations makes one.  Edges; one invariant with the actions above. -/
@@ -141,21 +142,22 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   (`KUPremisesLogged`), so that the trace read off a leaf supplies the premise from the step at
   that slot.  Nodes; a step and a recorded step, which log their node's `KU` premises and those of
   the `isend` exploiting an `In` premise (`exploitAt`), a `coerce`, which has none, and a case of
-  the table (`kuLogged_keeps`); a rewriting where the shape tests hold (`kuLogged_rewrites`).
+  a graph source (`kuLogged_keeps`); a rewriting where the shape tests hold (`kuLogged_rewrites`).
   Rests on the registry's evidence saying that every rule concluding `KU p` logs it
   (`RegistryEvidence.kuLogged`, which the search's evidence decides by
   `GRuleRegistry.kuLoggedB`: `ModelScope.kuLogged`), and so on a source table's evidence
   (`TableScope.checked`). -/
   kuPremisesLogged : KUPremisesLogged ctx
-  /-- **No normal-form condition**.  Normal forms; a case of the table (`noNormalForm_keeps`).
-  Rests on a carrier without a table of variants (`ModelScope.theory`). -/
+  /-- **No normal-form condition**.  Normal forms; a case of a graph source
+  (`noNormalForm_keeps`).  Rests on a carrier without a table of variants (`ModelScope.theory`). -/
   noNormalForm : NoNormalFormCondition ctx
   /-- **Chains start at deconstructions**: every chain starts at the slot of a node of `irecv` or
-  of a deconstruction rule.  Chains; a chain and a case of the table (`chainStarts_keeps`). -/
+  of a deconstruction rule.  Chains; a chain and a case of a graph source
+  (`chainStarts_keeps`). -/
   chainStarts : ChainStarts ctx
   /-- **Chains run between `KD` positions**: every chain runs from a node whose rule concludes a
   `KD` at the chain's conclusion to a node whose rule has a `KD` premise at the chain's premise.
-  Chains; a chain and a case of the table (`chainsAtKD_keeps`). -/
+  Chains; a chain and a case of a graph source (`chainsAtKD_keeps`). -/
   chainsAtKD : ChainsAtKD ctx
   /-- **Steps without actions followed**: every node whose rule logs no action, and reads or
   concludes a `KD`, has an edge or a chain from its slot (`Followed`): the checker adds such a
@@ -163,14 +165,14 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   the readers look only at a `KD` a step reads or concludes; a protocol rule does neither, so a
   source may add the step of one that logs nothing with nothing after it.  Nodes; a step and a
   recorded step, which say what their case adds with them (`Piece.Fits`), a `coerce`, which logs
-  an action, and a case of the table (`followed_keeps`); the rewrites keep a node's rule, its
-  edges and its chains. -/
+  an action, and a case of a graph source (`followed_keeps`); the rewrites keep a node's rule,
+  its edges and its chains. -/
   followed : Followed ctx
   /-- **Universals decided**: every universal is guarded by actions other than `KU` and `Fresh`,
   or states that no step lies between two slots, as the check decides it (`universalDecided`).
   Formulas; an invariant of formulas (`guardedInv`): a part, an opened existential, the residual
-  of an instance and a case of the table (`guarded_keeps`), and a rewriting where the shape tests
-  hold (`guarded_rewrites`).  Rests on the seed's universals (`SeedScope.guarded`). -/
+  of an instance and a case of a graph source (`guarded_keeps`), and a rewriting where the shape
+  tests hold (`guarded_rewrites`).  Rests on the seed's universals (`SeedScope.guarded`). -/
   guardedUniversals : GuardedUniversals ctx
   /-- **Formulas decided**: every formula is one the witness evaluator decides, or a statement
   that no step lies between two slots.  Formulas; the same pieces (`decided_keeps`,
@@ -234,13 +236,13 @@ theorem ofConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 
 /-- **Every piece keeps the conjunction**: each conjunct's obligations, on a registry whose rules
 pass the shape tests, with the attacker's rules, and whose side conditions are sort conditions on
-variables, with evidence that every rule concluding a `KU` logs it, and with a source table whose
-leaves keep it. -/
+variables, with evidence that every rule concluding a `KU` logs it, and with graph sources whose
+cases keep it. -/
 theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} (hrules : RulesPass ShapeTest.scope registry)
+    {sources : List (GraphSource Sig)} (hrules : RulesPass ShapeTest.scope registry)
     (ha : AttackerRulesIn registry) (hsv : registry.sidesOnVariablesB = true)
-    (hku : E.kuLogged = true) (ht : (conjunction registry).OnTable table) :
-    ∀ p : Piece Sig, p.Keeps registry table (conjunction registry) := fun p =>
+    (hku : E.kuLogged = true) (ht : (conjunction registry).OnSources sources) :
+    ∀ p : Piece Sig, p.Keeps registry sources (conjunction registry) := fun p =>
   have h₁ := ht.right
   have h₂ := h₁.right.right
   have h₃ := h₂.right.right
@@ -249,7 +251,7 @@ theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
   have h₆ := h₅.right
   Piece.Keeps.and (shape_keeps registry hrules .scope ht.left p) <|
     Piece.Keeps.and (nodesOfRegistry_keeps registry ha h₁.left p) <|
-    Piece.Keeps.and (takersCover_keeps registry table p) <|
+    Piece.Keeps.and (takersCover_keeps registry sources p) <|
     Piece.Keeps.and (sidesRecorded_keeps registry hsv h₂.left p) <|
     Piece.Keeps.and (unified_keeps registry h₂.right.left p) <|
     Piece.Keeps.and (kuLogged_keeps registry hku h₃.left p) <|
@@ -280,10 +282,12 @@ theorem rewrites (registry : GRuleRegistry Sig)
     (binders_rewrites registry hT).and
       (LocalInv.Rewrites.of_shape followedInv_keptByShape rfl).rewritesWhere
 
-/-- **The leaves of a source table keep the invariant**, and the entries' goals have no
-constraint but formulas and sort conditions, which a case leaves out.  The empty table is so. -/
-@[expose] def OnTable (registry : GRuleRegistry Sig) (table : List (SourceEntry Sig)) : Prop :=
-  ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ ∀ leaf ∈ e.cases, Invariant registry leaf
+/-- **Two contexts that keep the invariant keep it together**: goodness only grows with the
+context. -/
+theorem append {registry : GRuleRegistry Sig} {X ctx : Ctx Sig} (hX : Invariant registry X)
+    (h : Invariant registry ctx) : Invariant registry (X ++ ctx) :=
+  .ofConjunction <| (conjunction registry).holds_append h.toConjunction fun d hd =>
+    (conjunction registry).mono (hX.toConjunction d hd) fun _ hc => List.mem_append_left _ hc
 
 /-- **A context of formulas and sort conditions that passes the scope's checks keeps the
 invariant**, as the scope asks of a seed and of a source table's goal: it has no node, edge,
@@ -337,23 +341,65 @@ theorem InvariantFacts.of_structural {registry : GRuleRegistry Sig}
   noTheoryCases := .of_nil hv hg
   rewrites := Invariant.rewrites registry hT
 
-/-- **The invariant holds at every context the checker reaches** from a seed that keeps it, with a
-source table whose leaves keep it: one run of the generic theorem on the conjunction
+/-- **The cases of a graph source keep the invariant**: it is an action source each of whose
+cases records a step at its goal's slot (`GraphSource.RecordsGoalStep`: its goal has no constraint
+but formulas and sort conditions, and every case has a node at the slot of the goal's action),
+and every case it gives, at every use and in every using context, keeps the invariant with the
+goal behind it.  A case is a fragment of a context that may read its goal (the action the goal
+logs, say), and a use puts it in front of a context that has the goal, renamed
+(`GraphSource.goalAt`).  So a case at a use keeps the invariant of the context it is put in front
+of (`Piece.imported`).  An entry of a source table of the scope has it, its leaves being contexts
+the checker reaches from its goal (`TableScope.keepsInvariant`); a source that gives no case has
+it once its goal is an action with formulas and sort conditions only
+(`GraphSource.KeepsInvariant.of_noCases`), as the possibility analysis of Diffie–Hellman keys
+(`keyGraphSource`). -/
+structure _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant
+    (registry : GRuleRegistry Sig) (g : GraphSource Sig) : Prop
+    extends g.RecordsGoalStep where
+  /-- Every case, with the goal behind it, keeps the invariant. -/
+  keeps : ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ cs, Invariant registry (leaf ++ g.goal)
+
+/-- **A source that gives no case keeps the invariant**, where it is an action source whose goal
+has no constraint but formulas and sort conditions: there is no case to keep it, and none to
+record a step. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.of_noCases
+    {registry : GRuleRegistry Sig} {g : GraphSource Sig} (ha : g.premise = none)
+    (hg : g.goal.formulasAndSortsB = true) (hc : ∀ u ctx cs, g.cases u ctx = some cs → cs = []) :
+    g.KeepsInvariant registry where
+  action := ha
+  goal := hg
+  step u ctx cs hcs leaf hl := by
+    rw [hc u ctx cs hcs] at hl
+    nomatch hl
+  keeps u ctx cs hcs leaf hl := by
+    rw [hc u ctx cs hcs] at hl
+    nomatch hl
+
+/-- **Graph sources whose cases keep the invariant keep each conjunct's**, in the form the
+framework reads (`LocalInv.OnSources`). -/
+theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.onSources
+    {registry : GRuleRegistry Sig} {sources : List (GraphSource Sig)}
+    (h : ∀ g ∈ sources, g.KeepsInvariant registry) :
+    (Invariant.conjunction registry).OnSources sources := fun g hg =>
+  ⟨(h g hg).goal, fun u ctx cs hcs leaf hl => ((h g hg).keeps u ctx cs hcs leaf hl).toConjunction⟩
+
+/-- **The invariant holds at every context the checker reaches** from a seed that keeps it, with
+graph sources whose cases keep it: one run of the generic theorem on the conjunction
 (`Reached.holds`).  Where the carrier gives the invariant's facts (`InvariantFacts`), on
 a registry whose rules pass the shape tests of the scope, with the attacker's rules, and whose
 side conditions are sort conditions on variables, with evidence that every rule concluding a `KU`
-logs it, where the data's graph sources are the table's entries. -/
+logs it, where every graph source of the data keeps the invariant
+(`GraphSource.KeepsInvariant`): an entry of a source table, or another source. -/
 theorem Reached.invariantOn {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
-    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     (F : InvariantFacts registry) (hrules : RulesPass ShapeTest.scope registry)
     (ha : registry.attackerRulesB = true) (hsv : registry.sidesOnVariablesB = true)
-    (hku : E.kuLogged = true) (hD : GraphTable D table)
-    (ht : Invariant.OnTable registry table)
+    (hku : E.kuLogged = true) (hD : ∀ g ∈ D.graphSources, g.KeepsInvariant registry)
     (hseed : Invariant registry ctx₀) (h : Reached registry D ctx₀ ctx) :
     Invariant registry ctx :=
-  .ofConjunction (h.holds F.noTheoryCases hD
+  .ofConjunction (h.holds F.noTheoryCases (fun g hg => (hD g hg).action)
     (Invariant.keeps registry hrules (.of_attackerRulesB ha) hsv hku
-      fun e he => ⟨(ht e he).1, fun leaf hl => ((ht e he).2 leaf hl).toConjunction⟩)
+      (GraphSource.KeepsInvariant.onSources hD))
     F.rewrites hseed.toConjunction)
 
 end Tamalean.Core.Refutation.Search

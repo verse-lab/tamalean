@@ -37,13 +37,13 @@ variable {Sig : GProtocolSignature}
 section Lists
 
 variable {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-  {table : List (SourceEntry Sig)} {next : Supply} {ctx : Ctx Sig}
+  {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig}
 
 /-- **The one case that adds `X`**, built of the pieces `ps`. -/
 theorem Decomposed.single {X : Ctx Sig} (ps : List (Piece Sig))
     (hX : ps.flatMap (·.denote registry) = X)
-    (hps : ∀ p ∈ ps, p.Fits registry table next ctx (X ++ ctx)) :
-    ∀ c ∈ [next.case X ctx], Decomposed registry table next ctx c := by
+    (hps : ∀ p ∈ ps, p.Fits registry sources next ctx (X ++ ctx)) :
+    ∀ c ∈ [next.case X ctx], Decomposed registry sources next ctx c := by
   intro c hc
   rw [List.mem_singleton.mp hc]
   subst hX
@@ -51,8 +51,8 @@ theorem Decomposed.single {X : Ctx Sig} (ps : List (Piece Sig))
 
 /-- **The one case that adds `X`**, built of the one piece `p`. -/
 theorem Decomposed.one {X : Ctx Sig} (p : Piece Sig) (hX : p.denote registry = X)
-    (hp : p.Fits registry table next ctx (X ++ ctx)) :
-    ∀ c ∈ [next.case X ctx], Decomposed registry table next ctx c :=
+    (hp : p.Fits registry sources next ctx (X ++ ctx)) :
+    ∀ c ∈ [next.case X ctx], Decomposed registry sources next ctx c :=
   .single [p] (by rw [List.flatMap_cons, List.flatMap_nil, List.append_nil, hX]) fun q hq => by
     rw [List.mem_singleton.mp hq]
     exact hp
@@ -96,7 +96,7 @@ theorem fits_logged {c : Nat} {j : TimeMetaId} {as : List Sig.GTermPattern} {w :
     {C : Ctx Sig} (hc : next.slot ≤ c) (hw : KULoggedAt registry ctx w j)
     (has : ∀ a ∈ as, (∃ f bs, w = .func f bs ∧ a ∈ bs) ∨ ∃ u, a ∈ unionPatternParts u w) :
     ∀ p ∈ (as.zipIdx 0).map (fun ai => Piece.logged ai.1 ⟨c + ai.2⟩ j),
-      p.Fits registry table next ctx C := by
+      p.Fits registry sources next ctx C := by
   intro p hp
   obtain ⟨⟨a, i⟩, hai, rfl⟩ := List.mem_map.mp hp
   have ha : a ∈ as := List.mem_of_getElem? (List.mk_mem_zipIdx_iff_getElem?.mp hai)
@@ -116,7 +116,7 @@ theorem flatMap_coercePieces (heads : List (Sig.FunSym × Nat)) (t : Sig.GTermPa
 
 theorem fits_coercePieces {heads : List (Sig.FunSym × Nat)} {t : Sig.GTermPattern}
     {j : TimeMetaId} {C : Ctx Sig} (h : KULoggedAt registry ctx t j) :
-    ∀ p ∈ coercePieces registry heads t j, p.Fits registry table next ctx C := by
+    ∀ p ∈ coercePieces registry heads t j, p.Fits registry sources next ctx C := by
   unfold coercePieces
   split
   · intro p hp
@@ -145,12 +145,13 @@ end Lists
 
 section Checkers
 
-variable (registry : GRuleRegistry Sig) [RegistryEvidence registry] {table : List (SourceEntry Sig)}
-  {next : Supply} {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)}
+variable (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+  {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig}
+  {cases : List (Supply × Ctx Sig)}
 
 theorem freshUnique_decomposition {n : Sig.GTermPattern}
     (h : checkFreshUniqueReduction registry next ctx n = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkFreshUniqueReduction at h
   split at h
   · cases h
@@ -162,12 +163,12 @@ theorem freshUnique_decomposition {n : Sig.GTermPattern}
 
 theorem splitEq_decomposition {a b : TermMetaId}
     (h : checkSplitEqReduction next ctx a b = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkSplitEqReduction at h
   split at h
   · cases h
   · cases h
-    have hn : ∀ (b' : Bool) (C : Ctx Sig), Piece.Fits registry table next ctx C
+    have hn : ∀ (b' : Bool) (C : Ctx Sig), Piece.Fits registry sources next ctx C
         (.eqs b' [(.metaVar a, .metaVar b)]) := fun _ _ =>
       .names (by simp)
     intro c hc
@@ -181,7 +182,7 @@ theorem splitEq_decomposition {a b : TermMetaId}
 theorem consumerCollide_decomposition {n : Sig.GTermPattern}
     {chain : List (GFactPattern Sig)} {off : Nat}
     (h : checkConsumerCollideReduction registry next ctx n chain off = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkConsumerCollideReduction at h
   repeat' split at h
   all_goals (try cases h)
@@ -189,7 +190,7 @@ theorem consumerCollide_decomposition {n : Sig.GTermPattern}
 
 theorem splitAtoms_decomposition {l r : Sig.GTermPattern}
     (h : checkSplitAtomsReduction registry next ctx l r = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkSplitAtomsReduction at h
   split at h
   · obtain ⟨As, -, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -218,7 +219,7 @@ theorem instantiate_decomposition {φ : NNFFormula Sig} {σ : Bindings Sig}
     {ρ : List (TimeMetaId × TimeMetaId)}
     (hr : (Reduction.instantiate φ σ ρ).dataPasses ShapeTest.scope = true)
     (h : checkInstantiateReduction registry next ctx φ σ ρ = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkInstantiateReduction at h
   split at h
   · rename_i hφ
@@ -234,7 +235,7 @@ theorem instantiate_decomposition {φ : NNFFormula Sig} {σ : Bindings Sig}
 
 theorem openExistsMsg_decomposition {φ : NNFFormula Sig}
     (h : checkOpenExistsMsg next ctx φ = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkOpenExistsMsg at h
   split at h
   · rename_i hφ
@@ -251,7 +252,7 @@ theorem openExistsMsg_decomposition {φ : NNFFormula Sig}
 
 theorem openExistsAction_decomposition {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkOpenExistsAction at h
   split at h
   · rename_i hφ
@@ -270,7 +271,7 @@ theorem openExistsAction_decomposition {φ : NNFFormula Sig}
 
 theorem decomposeFormula_decomposition {φ : NNFFormula Sig}
     (h : checkDecomposeFormula next ctx φ = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkDecomposeFormula at h
   split at h
   · rename_i hφ
@@ -294,7 +295,7 @@ theorem decomposeFormula_decomposition {φ : NNFFormula Sig}
 
 theorem rewriteObserved_decomposition {A : GActionPattern Sig} {src dst : Sig.GTermPattern}
     (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkRewriteObservedReduction at h
   split at h
   · cases h
@@ -320,7 +321,7 @@ theorem rewriteObserved_decomposition {A : GActionPattern Sig} {src dst : Sig.GT
 
 theorem decomposeTermEq_decomposition {l r : Sig.GTermPattern}
     (h : checkDecomposeTermEqReduction registry next ctx l r = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkDecomposeTermEqReduction at h
   split at h
   · rename_i f as g bs
@@ -366,7 +367,7 @@ theorem decomposeTermEq_decomposition {l r : Sig.GTermPattern}
 
 theorem openExistsFormula_decomposition {φ : NNFFormula Sig}
     (h : checkOpenExistsFormula next ctx φ = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkOpenExistsFormula at h
   split at h
   · rename_i hφ₀
@@ -394,7 +395,7 @@ theorem openExistsFormula_decomposition {φ : NNFFormula Sig}
 theorem chainUnique_decomposition {A : GActionPattern Sig} {n : Sig.GTermPattern}
     {chain : List (GFactPattern Sig)} {off : Nat}
     (h : checkChainUniqueReduction registry next ctx A n chain off = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkChainUniqueReduction at h
   repeat' split at h
   all_goals (try cases h)
@@ -402,7 +403,7 @@ theorem chainUnique_decomposition {A : GActionPattern Sig} {n : Sig.GTermPattern
 
 theorem nodeEq_decomposition {s t : TimeMetaId}
     (h : checkNodeEqReduction next ctx s t = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkNodeEqReduction at h
   split at h
   · split at h
@@ -416,7 +417,7 @@ theorem nodeEq_decomposition {s t : TimeMetaId}
 
 theorem edgeUnique_decomposition {e₁ e₂ : EdgePos}
     (h : checkEdgeUniqueReduction next ctx e₁ e₂ = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkEdgeUniqueReduction at h
   repeat' split at h
   all_goals (try cases h)
@@ -426,7 +427,7 @@ theorem edgeUnique_decomposition {e₁ e₂ : EdgePos}
 
 theorem splitNotBefore_decomposition {i j : TimeMetaId}
     (h : checkSplitNotBeforeReduction next ctx i j = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkSplitNotBeforeReduction at h
   split at h
   · cases h
@@ -439,7 +440,7 @@ theorem splitNotBefore_decomposition {i j : TimeMetaId}
 
 theorem irreducibleEq_decomposition {l r p q : Sig.GTermPattern}
     (h : checkIrreducibleEqReduction registry next ctx l r p q = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkIrreducibleEqReduction at h
   split at h
   · rename_i hpq
@@ -461,7 +462,7 @@ theorem irreducibleEq_decomposition {l r p q : Sig.GTermPattern}
 goal's, the equations of their arguments. -/
 theorem nodeActionBranches_decomposition {s : TimeMetaId} {A : GActionPattern Sig} {n : Node Sig}
     (hn : (nodesAt ctx s).head? = some n) (hA : Constraint.observed A s ∈ ctx.expand) :
-    ∀ c ∈ nodeActionBranches registry next ctx n A, Decomposed registry table next ctx c := by
+    ∀ c ∈ nodeActionBranches registry next ctx n A, Decomposed registry sources next ctx c := by
   intro c hc
   simp only [nodeActionBranches, List.mem_filterMap] at hc
   obtain ⟨a, ha, hac⟩ := hc
@@ -475,7 +476,7 @@ theorem nodeActionBranches_decomposition {s : TimeMetaId} {A : GActionPattern Si
 the goal's, the step of the rule there for it. -/
 theorem actionOriginBranches_decomposition {s : TimeMetaId} {A : GActionPattern Sig}
     (hn : (nodesAt ctx s).head? = none) (hA : Constraint.observed A s ∈ ctx.expand) :
-    ∀ c ∈ actionOriginBranches registry next ctx A s, Decomposed registry table next ctx c := by
+    ∀ c ∈ actionOriginBranches registry next ctx A s, Decomposed registry sources next ctx c := by
   intro c hc
   simp only [actionOriginBranches, List.mem_flatMap, List.mem_filterMap] at hc
   obtain ⟨lr, hlr, ap, hap, hc⟩ := hc
@@ -493,7 +494,7 @@ theorem actionOriginBranches_decomposition {s : TimeMetaId} {A : GActionPattern 
 
 theorem solveAction_decomposition {s : TimeMetaId} {A : GActionPattern Sig}
     (h : checkSolveActionReduction registry next ctx s A = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkSolveActionReduction at h
   split at h
   · rename_i hA
@@ -513,7 +514,7 @@ theorem solvePremiseBranches_decomposition {t : TimeMetaId} {l : Nat} {n : Node 
     {P : GFactPattern Sig} (hn : (nodesAt ctx t).head? = some n) (hP : n.premise? l = some P)
     (hkdP : (‹RegistryEvidence registry›.kdFromOutputs &&
       (DeconstructionFirst.kdArg? P).isSome) = false) :
-    ∀ c ∈ solvePremiseBranches registry next ctx P t l, Decomposed registry table next ctx c := by
+    ∀ c ∈ solvePremiseBranches registry next ctx P t l, Decomposed registry sources next ctx c := by
   intro c hc
   simp only [solvePremiseBranches, List.mem_flatMap, List.mem_filterMap] at hc
   obtain ⟨lr, hlr, ⟨fp, k⟩, hk₀, hc⟩ := hc
@@ -548,7 +549,7 @@ theorem solvePremiseBranches_decomposition {t : TimeMetaId} {l : Nat} {n : Node 
 
 theorem solvePremise_decomposition {t : TimeMetaId} {l : Nat}
     (h : checkSolvePremiseReduction registry next ctx t l = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkSolvePremiseReduction at h
   split at h
   · rename_i n hn
@@ -581,7 +582,7 @@ theorem solvePremise_decomposition {t : TimeMetaId} {l : Nat}
 step recorded and exploited, its unification's equations and the chain on from it. -/
 theorem chainStep_decomposition {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat}
     (h : checkChainStepAtReduction registry next ctx s k t l = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkChainStepAtReduction at h
   split at h
   · rename_i hch₀
@@ -640,7 +641,7 @@ theorem chainStep_decomposition {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l :
 theorem kuImplicit_decomposition {transparent : List (Sig.FunSym × Nat)} {t : Sig.GTermPattern}
     {j : TimeMetaId}
     (h : checkKuImplicitReduction registry transparent next ctx t j = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkKuImplicitReduction at h
   split at h
   · rename_i f as
@@ -655,7 +656,7 @@ theorem kuImplicit_decomposition {transparent : List (Sig.FunSym × Nat)} {t : S
 
 theorem kuUnion_decomposition {unions : List Sig.FunSym} {t : Sig.GTermPattern} {j : TimeMetaId}
     (h : checkKuUnionReduction registry unions next ctx t j = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkKuUnionReduction at h
   split at h
   · rename_i u a b
@@ -670,7 +671,7 @@ theorem kuUnion_decomposition {unions : List Sig.FunSym} {t : Sig.GTermPattern} 
 
 theorem kuUnique_decomposition {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId}
     (h : checkKuUniqueReduction registry enabled next ctx t i j = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkKuUniqueReduction at h
   split at h
   · cases h
@@ -679,7 +680,7 @@ theorem kuUnique_decomposition {enabled : Bool} {t : Sig.GTermPattern} {i j : Ti
 
 theorem kdUnique_decomposition {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId}
     (h : checkKdUniqueReduction registry enabled next ctx t i j = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkKdUniqueReduction at h
   split at h
   · cases h
@@ -689,9 +690,9 @@ theorem kdUnique_decomposition {enabled : Bool} {t : Sig.GTermPattern} {i j : Ti
 theorem kdBeforeKu_decomposition {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
     {t : Sig.GTermPattern} {i j : TimeMetaId}
     (h : checkKdBeforeKuReduction registry enabled heads next ctx t i j = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   have after : kdBeforeKuAfter registry heads next ctx t i j = some cases →
-      ∀ c ∈ cases, Decomposed registry table next ctx c := by
+      ∀ c ∈ cases, Decomposed registry sources next ctx c := by
     intro h
     unfold kdBeforeKuAfter at h
     dsimp only at h
@@ -733,22 +734,30 @@ theorem kdBeforeKu_decomposition {enabled : Bool} {heads : List (Sig.FunSym × N
     · exact after h
   · cases h
 
-/-- **A case of the source table** is the case of an entry at its use (`SourceEntry.caseAt`). -/
-theorem tableCasesAt?_decomposition {table : List (SourceEntry Sig)} {s : TimeMetaId}
-    {A : GActionPattern Sig} (h : tableCasesAt? registry table next ctx s A = some cases) :
-    ∀ c ∈ cases, Decomposed registry table next ctx c := by
-  unfold tableCasesAt? at h
-  obtain ⟨e, he, hcs⟩ := List.exists_of_findSome?_eq_some h
-  obtain ⟨u, hu, hcu⟩ := Option.bind_eq_some_iff.mp hcs
-  unfold SourceEntry.casesAt? at hcu
-  split at hcu
-  · rename_i happ
-    cases hcu
-    intro c hc
-    obtain ⟨leaf, hleaf, rfl⟩ := List.mem_map.mp hc
-    exact Decomposed.one (.imported e next u leaf) rfl ⟨rfl, he, hleaf, happ, A, s, hu⟩ _
-      List.mem_cons_self
-  · cases hcu
+/-- **A case of a list of graph sources at an action** is the case of a source at its use
+(`GraphSource.caseAt`). -/
+theorem graphActionCases?_decomposition {sources : List (GraphSource Sig)} {s : TimeMetaId}
+    {A : GActionPattern Sig} (h : graphActionCases? registry sources next ctx s A = some cases) :
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
+  unfold graphActionCases? at h
+  split at h
+  · cases h
+  split at h
+  · obtain ⟨g, hg, hcs⟩ := List.exists_of_findSome?_eq_some h
+    obtain ⟨u, hu, hcu⟩ := Option.bind_eq_some_iff.mp hcs
+    unfold GraphSource.casesAt? at hcu
+    split at hcu
+    · rename_i cs hcases
+      split at hcu
+      · rename_i happ
+        cases hcu
+        intro c hc
+        obtain ⟨leaf, hleaf, rfl⟩ := List.mem_map.mp hc
+        exact Decomposed.one (.imported g next u leaf) rfl
+          ⟨rfl, hg, cs, hcases, hleaf, happ, A, s, hu⟩ _ List.mem_cons_self
+      · cases hcu
+    · cases hcu
+  · cases h
 
 omit [RegistryEvidence registry] in
 /-- **`substitute`**: the context with a definition substituted, with the definition in front
@@ -806,12 +815,12 @@ end Checkers
 the reductions of an equational theory have no case (`NoTheoryCases`). -/
 theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hn : NoTheoryCases registry)
-    {table : List (SourceEntry Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFrom registry next ctx r = some cases) :
-    ∀ c ∈ cases, ReductionCase registry table next ctx c := by
-  have d : (∀ c ∈ cases, Decomposed registry table next ctx c) →
-      ∀ c ∈ cases, ReductionCase registry table next ctx c := fun hd c hc => .inl (hd c hc)
+    ∀ c ∈ cases, ReductionCase registry sources next ctx c := by
+  have d : (∀ c ∈ cases, Decomposed registry sources next ctx c) →
+      ∀ c ∈ cases, ReductionCase registry sources next ctx c := fun hd c hc => .inl (hd c hc)
   cases r with
   | substitute x t => exact fun c hc => .inr (substitute_decomposition registry h c hc)
   | normalize p q => exact fun c hc => .inr (normalize_decomposition registry hr h c hc)
@@ -857,13 +866,13 @@ theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [Registr
 context, or a rewrite of it**, with the conditions of `checkReductionFrom_decomposition`. -/
 theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (hn : NoTheoryCases registry)
-    {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
+    {D : CriteriaData Sig} {sources : List (GraphSource Sig)}
     {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFromR registry D next ctx r = some cases) :
-    ∀ c ∈ cases, ReductionCase registry table next ctx c := by
-  have d : (∀ c ∈ cases, Decomposed registry table next ctx c) →
-      ∀ c ∈ cases, ReductionCase registry table next ctx c := fun hd c hc => .inl (hd c hc)
+    ∀ c ∈ cases, ReductionCase registry sources next ctx c := by
+  have d : (∀ c ∈ cases, Decomposed registry sources next ctx c) →
+      ∀ c ∈ cases, ReductionCase registry sources next ctx c := fun hd c hc => .inl (hd c hc)
   cases r with
   | kuImplicit t j =>
       simp only [checkReductionFromR] at h
@@ -887,26 +896,27 @@ theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig)
       exact checkReductionFrom_decomposition registry hn hr h
 
 /-- **Every case of a reduction of a plan is pieces in front of the context, or a rewrite of
-it**, where the data's graph sources are a source table's entries (`GraphTable`): a case of the
-table is a piece (`tableCasesAt?_decomposition`), and every other case is the checker's
-(`GraphTable.cases`). -/
+it**, where the data's graph sources are action sources: a case of a graph source is a piece
+(`graphActionCases?_decomposition`), and every other case is the checker's
+(`checkReductionFromG_cases_of_actions`). -/
 theorem checkReductionFromG_decomposition (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (hn : NoTheoryCases registry)
-    {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
-    (hD : GraphTable D table) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {D : CriteriaData Sig} (hD : ∀ g ∈ D.graphSources, g.premise = none) {next : Supply}
+    {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFromG registry D next ctx r = some cases) :
-    ∀ c ∈ cases, ReductionCase registry table next ctx c := by
-  rcases hD.cases h with ⟨s, A, rfl, -, ht⟩ | h
-  · exact fun c hc => .inl (tableCasesAt?_decomposition registry ht c hc)
+    ∀ c ∈ cases, ReductionCase registry D.graphSources next ctx c := by
+  rcases checkReductionFromG_cases_of_actions hD h with ⟨s, A, rfl, ht⟩ | h
+  · exact fun c hc => .inl (graphActionCases?_decomposition registry ht c hc)
   · exact checkReductionFromR_decomposition registry hn hr h
 
 /-- **Every case of a reduction of a plan keeps an invariant that every piece and both rewrites
 keep**, with the conditions of `checkReductionFromG_decomposition`. -/
 theorem checkReductionFromG_holds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hn : NoTheoryCases registry)
-    {D : CriteriaData Sig} {table : List (SourceEntry Sig)} (hD : GraphTable D table)
-    {I : LocalInv Sig} (hk : ∀ p : Piece Sig, p.Keeps registry table I) (hr : I.Rewrites registry)
+    {D : CriteriaData Sig} (hD : ∀ g ∈ D.graphSources, g.premise = none)
+    {I : LocalInv Sig} (hk : ∀ p : Piece Sig, p.Keeps registry D.graphSources I)
+    (hr : I.Rewrites registry)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hd : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFromG registry D next ctx r = some cases) :
@@ -915,11 +925,11 @@ theorem checkReductionFromG_holds (registry : GRuleRegistry Sig) [RegistryEviden
 
 /-- **An invariant that every piece and both rewrites keep holds of every context the checker
 reaches from a seed it holds of**, where the reductions of an equational theory have no case
-(`NoTheoryCases`) and the data's graph sources are a source table's entries. -/
+(`NoTheoryCases`) and the data's graph sources are action sources. -/
 theorem Reached.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
-    (hn : NoTheoryCases registry) (hD : GraphTable D table) {I : LocalInv Sig}
-    (hk : ∀ p : Piece Sig, p.Keeps registry table I) (hr : I.Rewrites registry)
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    (hn : NoTheoryCases registry) (hD : ∀ g ∈ D.graphSources, g.premise = none) {I : LocalInv Sig}
+    (hk : ∀ p : Piece Sig, p.Keeps registry D.graphSources I) (hr : I.Rewrites registry)
     (hseed : I.Holds ctx₀) (h : Reached registry D ctx₀ ctx) : I.Holds ctx := by
   induction h with
   | seed => exact hseed

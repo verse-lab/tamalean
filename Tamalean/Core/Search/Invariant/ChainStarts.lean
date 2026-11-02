@@ -12,15 +12,15 @@ from its conclusion (`kdPremiseBranch`), and a case of `chainStep` that unfolds 
 of a deconstruction rule (`GProtocolRule.isDeconstruction`) and the chain from its conclusion
 (`chainStepAtBranches`).  So every chain of a context the checker reaches starts at the slot of a
 node of `irecv` or of a deconstruction rule (`Invariant.chainStarts`), where the seed has no chain
-and the source table's leaves keep it.
+and the cases of the graph sources keep it.
 
 At a solved leaf this is what places a chain that was unfolded on the built trace: the step at
 the start of the chain from the unfolding's step is a deconstruction step, and the unfolding's
 edge goes into its `KD` premise, the one `Witness.deconKdAt?` reads.
 
 The invariant is one of the framework's (`chainStartsInv`, in the category of chains).  The
-pieces that add a chain record the node of the step it starts at (`Piece.Fits`), a case of the
-source table renames a leaf that keeps it, every other piece writes no chain, and the two
+pieces that add a chain record the node of the step it starts at (`Piece.Fits`), a case of a
+graph source renames a leaf that keeps it, every other piece writes no chain, and the two
 rewrites keep a chain and a node's rule (`LocalInv.Rewrites.of_shape`).
 -/
 
@@ -41,21 +41,26 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.rename_eq_chain
   obtain ⟨rfl, rfl, rfl, rfl⟩ := h
   exact ⟨_, _, rfl, rfl, rfl⟩
 
-/-- **A node of a case of the source table's leaf is a node of the case**, renamed: the entry's
-goal has no constraint but formulas and sort conditions, so the case leaves out no node. -/
+/-- **A node of a case's leaf, or of its goal, is a node of the case**, renamed: the source's goal
+has no constraint but formulas and sort conditions, so it has no node, and the case leaves out no
+node. -/
 theorem node_mem_import (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {e : SourceEntry Sig} (hgoal : e.goal.formulasAndSortsB = true) (next : Supply)
+    {g : GraphSource Sig} (hgoal : g.goal.formulasAndSortsB = true) (next : Supply)
     (u : EntryUse Sig) {leaf : Ctx Sig} {s : TimeMetaId} {n : Node Sig}
-    (hn : Constraint.node s n ∈ leaf) :
-    e.renameAt next u (.node s n) ∈ (Piece.imported e next u leaf).denote registry := by
-  refine List.mem_filter.mpr ⟨List.mem_map_of_mem hn, ?_⟩
-  have hno : (e.goal.map (e.renameAt next u)).contains (e.renameAt next u (.node s n)) = false := by
+    (hn : Constraint.node s n ∈ leaf ++ g.goal) :
+    g.renameAt next u (.node s n) ∈ (Piece.imported g next u leaf).denote registry := by
+  have hn' : Constraint.node s n ∈ leaf := by
+    rcases List.mem_append.mp hn with hn | hn
+    · exact hn
+    · simpa [Constraint.isFormulaOrSort] using List.all_eq_true.mp hgoal _ hn
+  refine List.mem_filter.mpr ⟨List.mem_map_of_mem hn', ?_⟩
+  have hno : (g.goal.map (g.renameAt next u)).contains (g.renameAt next u (.node s n)) = false := by
     rw [Bool.eq_false_iff]
     intro hc
-    obtain ⟨g, hg, hge⟩ := List.mem_map.mp (List.contains_iff_mem.mp hc)
-    have hf := List.all_eq_true.mp hgoal g hg
-    cases g with
-    | formula φ | termCondition _ => simp [SourceEntry.renameAt, Constraint.rename] at hge
+    obtain ⟨d, hd, hde⟩ := List.mem_map.mp (List.contains_iff_mem.mp hc)
+    have hf := List.all_eq_true.mp hgoal d hd
+    cases d with
+    | formula φ | termCondition _ => simp [GraphSource.renameAt, Constraint.rename] at hde
     | _ => simp [Constraint.isFormulaOrSort] at hf
   rw [hno]
   rfl
@@ -91,10 +96,11 @@ theorem holds_chainStartsInv {ctx : Ctx Sig} :
   ⟨fun h s k t l hc => h _ hc s k t l rfl, fun h _ hc s k t l he => h s k t l (he ▸ hc)⟩
 
 /-- **Every piece keeps the invariant**: a chain is added with the node of the step it starts
-at; a case of the table renames a leaf that keeps it; every other piece adds no chain. -/
+at; a case of a graph source renames a leaf that keeps it with its goal behind it; every other
+piece adds no chain. -/
 theorem chainStarts_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} (ht : chainStartsInv.OnTable table) :
-    ∀ p : Piece Sig, p.Keeps registry table chainStartsInv := by
+    {sources : List (GraphSource Sig)} (ht : chainStartsInv.OnSources sources) :
+    ∀ p : Piece Sig, p.Keeps registry sources chainStartsInv := by
   intro p
   cases p
   case chain d t l =>
@@ -105,16 +111,16 @@ theorem chainStarts_keeps (registry : GRuleRegistry Sig) [RegistryEvidence regis
     obtain ⟨rfl, -, -, -⟩ := he
     obtain ⟨⟨lr, θ, hn, hr⟩, -⟩ := hf
     exact ⟨_, hn, hr⟩
-  case imported e n u leaf =>
+  case imported g n u leaf =>
     intro _ _ _ hf _ _ hsub c hc s k t l he
-    obtain ⟨rfl, he', hleaf, -⟩ := hf
-    obtain ⟨hgoal, hleaves⟩ := ht e he'
+    obtain ⟨rfl, hg, cs, hcs, hleaf, -⟩ := hf
+    obtain ⟨hgoal, hleaves⟩ := ht g hg
     subst he
     obtain ⟨d, hd, hde⟩ := List.mem_map.mp (List.mem_filter.mp hc).1
     obtain ⟨s₀, t₀, rfl, rfl, rfl⟩ := Constraint.rename_eq_chain hde
-    obtain ⟨m, hm, hr⟩ := hleaves leaf hleaf _ hd s₀ k t₀ l rfl
+    obtain ⟨m, hm, hr⟩ := hleaves _ _ cs hcs leaf hleaf _ (List.mem_append_left _ hd) s₀ k t₀ l rfl
     exact ⟨_, hsub (node_mem_import registry hgoal _ u hm), hr⟩
-  all_goals exact Piece.keeps_of_framed registry table rfl
+  all_goals exact Piece.keeps_of_framed registry sources rfl
 
 /-- **The invariant reads only the graph**: a map that keeps a chain and a node's slot and rule
 keeps it. -/

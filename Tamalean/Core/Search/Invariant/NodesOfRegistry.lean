@@ -12,7 +12,7 @@ exploits (`exploitAt`), `irecv` for the first step of a chain (`kdPremiseBranch`
 (`coerceAtSlot`); the scope asks the registry to have all of these
 (`GRuleRegistry.attackerRulesB`).  A substitution, a rewriting or a renaming keeps a node's
 rule.  So every node of a context the checker reaches is of a rule of the registry
-(`Invariant.nodesOfRegistry`), from a seed whose nodes are and a source table whose leaves' nodes
+(`Invariant.nodesOfRegistry`), from a seed whose nodes are and graph sources whose cases' nodes
 are.
 
 The invariant is one of the framework's (`nodesOfRegistryInv`, in the category of nodes): the
@@ -79,12 +79,12 @@ theorem ExploitNode.rule_mem {registry : GRuleRegistry Sig} (ha : AttackerRulesI
 
 /-- **Every piece keeps the invariant**: a step adds the node of a rule of the registry, or of
 `irecv` for a chain, and the nodes of `isend` and `fr` that exploit its premises; a `coerce` is
-the attacker's; a case of the table renames a leaf whose nodes are, and keeps their rules; every
-other piece adds no node. -/
+the attacker's; a case of a graph source renames a leaf whose nodes are, and keeps their rules;
+every other piece adds no node. -/
 theorem nodesOfRegistry_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {table : List (SourceEntry Sig)} (ha : AttackerRulesIn registry)
-    (ht : (nodesOfRegistryInv registry).OnTable table) :
-    ∀ p : Piece Sig, p.Keeps registry table (nodesOfRegistryInv registry) := by
+    {sources : List (GraphSource Sig)} (ha : AttackerRulesIn registry)
+    (ht : (nodesOfRegistryInv registry).OnSources sources) :
+    ∀ p : Piece Sig, p.Keeps registry sources (nodesOfRegistryInv registry) := by
   intro p
   cases p
   case step lr u off p base =>
@@ -104,12 +104,12 @@ theorem nodesOfRegistry_keeps (registry : GRuleRegistry Sig) [RegistryEvidence r
     simp only [Piece.denote, List.mem_singleton, Constraint.node.injEq] at hc
     obtain ⟨-, rfl⟩ := hc
     exact ha.coerce
-  case imported e n u leaf =>
+  case imported g n u leaf =>
     rintro _ _ _ hf _ _ _ c hc s n rfl
-    obtain ⟨-, he, hleaf, -⟩ := hf
+    obtain ⟨-, hg, cs, hcs, hleaf, -⟩ := hf
     obtain ⟨s₀, n₀, θ, hn₀, rfl⟩ := Piece.node_mem_imported registry hc
-    exact (ht e he).2 leaf hleaf _ hn₀ s₀ n₀ rfl
-  all_goals exact Piece.keeps_of_framed registry table rfl
+    exact (ht g hg).2 _ _ cs hcs leaf hleaf _ (List.mem_append_left _ hn₀) s₀ n₀ rfl
+  all_goals exact Piece.keeps_of_framed registry sources rfl
 
 /-- **The invariant reads only the graph**: a map that keeps a node's slot and rule keeps it. -/
 theorem nodesOfRegistryInv_keptByShape (registry : GRuleRegistry Sig) :
