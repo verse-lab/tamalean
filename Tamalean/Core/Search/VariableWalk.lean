@@ -13,7 +13,7 @@ import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.OrderMoves
 import Tamalean.Core.Search.ReachedSound
 import Tamalean.Core.Search.Resolution
-import Tamalean.Core.Search.SolvedFormSound
+public import Tamalean.Core.Search.SolvedFormSound
 
 /-!
 # A `KD` of a message variable at a leaf where the moves that record its way are done

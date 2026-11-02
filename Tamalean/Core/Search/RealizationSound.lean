@@ -1,6 +1,6 @@
 module
 
-import Tamalean.Core.Search.SolvedFormSound
+public import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Normalized.NodeSound
 import Tamalean.Core.Search.GoalReader
 public import Tamalean.Engine.Search.SolvedCheck

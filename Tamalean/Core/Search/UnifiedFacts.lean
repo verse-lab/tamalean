@@ -3,7 +3,7 @@ module
 import Tamalean.Core.Search.GraphProgress
 public import Tamalean.Core.Search.Invariant.Unifiers
 public import Tamalean.Engine.Search.SolvedCheck
-import Tamalean.Core.Search.SolvedFormSound
+public import Tamalean.Core.Search.SolvedFormSound
 
 /-!
 # Facts every solution of a leaf's equations makes one are one after its definitions

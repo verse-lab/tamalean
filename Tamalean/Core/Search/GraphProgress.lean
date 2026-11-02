@@ -8,7 +8,7 @@ public import Tamalean.Core.Search.Invariant.Unifiers
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Search.SolvedFormSound
+public import Tamalean.Core.Search.SolvedFormSound
 
 /-!
 # Progress at failures of the solved check
