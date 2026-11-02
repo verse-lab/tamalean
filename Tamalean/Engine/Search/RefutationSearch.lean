@@ -355,6 +355,9 @@ structure Memo (Sig : GProtocolSignature) where
   /-- The equations `l = r` whose side `l` this path split on its variants
   (`variantEquationMoves`): one split per side and path. -/
   variantSplit : List (Sig.GTermPattern × Sig.GTermPattern) := []
+  /-- The pairs of atoms of a group equation this path split into equal or apart
+  (`groupAtomMoves`): one split per pair and path. -/
+  atomSplit : List (Sig.GTermPattern × Sig.GTermPattern) := []
   /-- Substitutions of definitions taken on this path.  One costs no fuel while the path has
   taken fewer than its context has metavariables (`Memo.freeStep`). -/
   substitutions : Nat := 0
@@ -520,6 +523,7 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Si
         residuals := added ++ memo.residuals
         chainCount := if derived then memo.chainCount + 1 else memo.chainCount }
   | .variants l r => { memo with variantSplit := (l, r) :: memo.variantSplit }
+  | .splitGroupAtoms _ _ u v => { memo with atomSplit := (u, v) :: memo.atomSplit }
   | .substitute x t => memo.substitute registry.theory x t
   | .normalize p q => memo.replaceP p q
   | _ => memo
@@ -2643,6 +2647,83 @@ def groupSolveMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
             else some (r, if prunedCase registry c.2 then [] else [c])
         | _ => none
     | _ => none
+
+/-! ## Two atoms of an equation in a group, equal or apart
+
+An equation in a group without a metavariable of coefficient `1` or `-1` at the group's level
+still has solutions where atoms of its sides are equal: `h(?0) = h(?3)·~a·~b⁻¹` where `?0 = ?3`
+and `~a = ~b`, and `<~a, ~b> ⊕ ~c = <?x, ?y> ⊕ ~d` where `?x = ~a`, `?y = ~b` and `~c = ~d`.
+Tamarin's unification modulo AC finds them by matching the factors of the two sides.  The search
+splits two atoms of such an equation into equal or apart (`Reduction.splitGroupAtoms`), one pair
+at a time: two applications of one symbol the carrier normalizes argument-wise with as many
+arguments, whose equal case is the equations of their arguments, or a name and a sorted
+metavariable of its sort, or two sorted metavariables of one sort, whose equal case is their
+equation.  A pair is split once per path (`Memo.atomSplit`), and not where the open comparison
+equates the two atoms already, or the context has their negated equation, after its definitions.
+
+The move comes where no other does, at the end of the moves for a leaf that is not yet a trace
+(`completionMoves`), so a search that finds a proof without it takes the steps it took before.
+Down the equal case, the substitution makes the two atoms one and the normalizer cancels them;
+down the apart case, the next pair is split.  An equation over atoms that are pairwise apart has
+no move left: the degrees of the group close it where they differ (`groupConflict`), and
+`solveFor` solves it where a metavariable of coefficient `1` or `-1` remains. -/
+
+/-- **The splits of two atoms of an equation in a group**, for every equation of the context with
+a side headed by a symbol of a group the carrier records whose sides the open comparison does not
+equate, after the context's definitions: every pair of its atoms (`SymbolGroup.atomsP`) of one of
+the three kinds that are neither equated by the open comparison nor apart in the context, and that
+this path has not split (`Memo.atomSplit`).  None under a carrier without groups. -/
+def groupAtomMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
+    List (Reduction Sig) :=
+  let T := registry.theory
+  if T.groups.isEmpty then [] else
+    let defs := ctxDefs T ctx
+    let n := defs.length + 1
+    let res := resolveN defs n
+    let sorted := closeUnderDefs defs n (atomMetas ctx)
+    let fresh := freshMetasR defs n ctx
+    -- the sort of a name or a sorted metavariable: fresh (`true`) or public (`false`)
+    let sortOf : Sig.GTermPattern → Option Bool := fun p => match p with
+      | .fresh _ => some true
+      | .const _ => some false
+      | .metaVar m => if sorted.contains m then some (fresh.contains m) else none
+      | .func _ _ => none
+    let kind := fun (u v : Sig.GTermPattern) => match u, v with
+      | .func f as, .func g bs => T.argwise f && f == g && as.length == bs.length
+      | .metaVar _, _ | _, .metaVar _ => match sortOf u, sortOf v with
+        | some a, some b => a == b
+        | _, _ => false
+      | _, _ => false
+    let neqs := (negEqs ctx).map fun (a, b) => (res a, res b)
+    let apart := fun (u v : Sig.GTermPattern) => neqs.any fun p => p == (u, v) || p == (v, u)
+    let eqs := (eqTermList ctx).filter fun e => !openEq T (res e.1) (res e.2)
+    T.groups.flatMap fun G =>
+      eqs.flatMap fun (l, r) =>
+        let l' := res l
+        let r' := res r
+        if !(groupHeaded G l' || groupHeaded G r') then [] else
+        let as := (G.atomsP l' ++ G.atomsP r').eraseDups
+        as.zipIdx.flatMap fun (u, i) => (as.drop (i + 1)).filterMap fun v =>
+          if kind u v && !openEq T u v && !apart u v && !memo.atomSplit.contains (u, v) then
+            some (.splitGroupAtoms l r u v)
+          else none
+
+/-- Every move of `groupAtomMoves` is a split of two atoms of an equation in a group. -/
+theorem mem_groupAtomMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {memo : Memo Sig}
+    {m : Reduction Sig} (h : m ∈ groupAtomMoves registry ctx memo) :
+    ∃ l r u v, m = .splitGroupAtoms l r u v := by
+  unfold groupAtomMoves at h
+  dsimp only at h
+  split at h
+  · cases h
+  obtain ⟨_, _, h⟩ := List.mem_flatMap.mp h
+  obtain ⟨_, _, h⟩ := List.mem_flatMap.mp h
+  split at h
+  · cases h
+  obtain ⟨_, _, h⟩ := List.mem_flatMap.mp h
+  obtain ⟨_, _, h⟩ := List.mem_filterMap.mp h
+  rw [Option.ite_none_right_eq_some] at h
+  exact ⟨_, _, _, _, (Option.some.inj h.2).symm⟩
 
 /-! ## Eager collisions of fresh values
 

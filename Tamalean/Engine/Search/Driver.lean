@@ -42,11 +42,12 @@ tier solves every such position, whatever the path chased (`supplyMoves`). -/
 
 /-- **The moves for a leaf that is not yet a trace**, in the order they are tried: the
 equations on their substituted sides, the negated orderings, the actions observed at a step,
-and the premise positions without a supplier. -/
+the premise positions without a supplier, and two atoms of an equation in a group, split into
+equal or apart (`groupAtomMoves`). -/
 @[expose] def completionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
   resolvedEquationMoves registry ctx ++ notBeforeMoves ctx ++ stepActionMoves registry ctx
-    ++ producerAtMoves ctx memo
+    ++ producerAtMoves ctx memo ++ groupAtomMoves registry ctx memo
 
 /-- **The moves for every premise position that no edge ends at**, one for each goal of the
 reader (`SolvedForm.unsuppliedGoals`), whatever the path's bookkeeping says: its solution there

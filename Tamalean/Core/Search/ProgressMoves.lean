@@ -460,7 +460,7 @@ theorem acceptedMoves_ne_nil_of_notBefore {registry : GRuleRegistry Sig}
       simp [hji, hij, hcls]
   unfold completionMoves
   simp only [List.mem_append]
-  exact .inl (.inl (.inr hmem))
+  exact .inl (.inl (.inl (.inr hmem)))
 
 /-! ## An action at a slot without a step -/
 
