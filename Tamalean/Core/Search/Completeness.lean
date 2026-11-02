@@ -1098,14 +1098,14 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [E : RegistryEvidence r
 
 /-- **The search's moves supply no name with a prime at the contexts the checker reaches**, on a
 model and a seed of the scope, whatever the criteria (`SearchNamesUnprimed`): every such context
-passes the shape tests of the scope (`Invariant.shape`), and over a structural carrier the search's
-moves there pass the test of names (`SearchNames.dac_of_mem_acceptedMoves`).  So the leaves the
+passes the shape tests of the scope (`Invariant.shape`), and the search's moves there pass the test
+of names (`SearchFacts.dataPass`).  So the leaves the
 search reaches are contexts the checker reaches (`SearchReachable.reached`). -/
 theorem SearchNamesUnprimed.of_scope {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     (S : AnyCriteriaScope registry D ctx₀) : SearchNamesUnprimed registry D ctx₀ :=
   fun _ _ _ _ hr hm =>
-    SearchNames.dac_of_mem_acceptedMoves S.model.theory.1
+    S.model.carrierFacts.search.dataPass
       (hr.invariant S S.model.kuLogged).shape.unprimed
       (hr.invariant S S.model.kuLogged).shape hm
 
@@ -5112,33 +5112,28 @@ theorem irreducibleClash_eq_false {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     cases c <;> first | rfl | simp [Constraint.isIrreducible] at this
   simp [irreducibleClash, h₁, h₂]
 
-/-- **The group conflict does not fire over a carrier without a group**: it reads the carrier's
-groups alone. -/
-theorem groupConflict_eq_false {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (h : registry.theory.groups = []) : groupConflict registry ctx = false := by
-  simp [groupConflict, h]
-
-/-- **The oracle hints no leaf to Lean's context** over a carrier without a group, at a context
-without a normal-form condition: it hints a leaf there only where no reflected closer closes it,
-and a test of a theory does, the irreducibility test beyond heads (`irreducibleClash`), which
-reads normal-form conditions, or the group conflict (`groupConflict`), which reads the carrier's
-groups.  Every context the checker reaches from a seed of the scope is such a context
-(`Invariant.noNormalForm`), over such a carrier (`ModelScope.theory`): the scope's carrier has no
-table of variants, which a normal-form condition comes from, and no group. -/
+/-- **The oracle hints no leaf to Lean's context** where the group conflict does not fire, at a
+context without a normal-form condition: it hints a leaf there only where no reflected closer
+closes it, and a test of a theory does, the irreducibility test beyond heads (`irreducibleClash`),
+which reads normal-form conditions, or the group conflict (`groupConflict`).  Every context the
+checker reaches from a seed of the scope is such a context (`Invariant.noNormalForm`): the
+scope's carrier has no table of variants, which a normal-form condition comes from; and the group
+conflict fires at none, the scope's carrier having no group (`SearchFacts.noGroupConflict`). -/
 theorem leafHint_ne_lean {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    (hg : registry.theory.groups = []) (h : NoNormalFormCondition ctx) (c : LeafTest) :
+    (hg : ∀ ctx : Ctx Sig, groupConflict registry ctx = false) (h : NoNormalFormCondition ctx)
+    (c : LeafTest) :
     leafHint registry D ctx ≠ some (.lean, c) := by
   unfold leafHint
   split
   · simp
-  · simp [LeafTest.holds, irreducibleClash_eq_false h, groupConflict_eq_false hg]
+  · simp [LeafTest.holds, irreducibleClash_eq_false h, hg]
 
 /-- **The plan `certify`'s search finds hands no leaf to Lean's context**, on a model and a seed
 of the scope: such a leaf would be one the oracle hints there (`leafPlanOf_leanLeaves`), at a
 context the checker reaches (`synthPlanE_leaves_reached`), which has no normal-form condition
-(`Invariant.noNormalForm`), over a carrier without a group (`ModelScope.theory`), where the oracle
-hints none there (`leafHint_ne_lean`).  So every leaf of the converted plan goes to the reflected
-closer of the test that judged it closed. -/
+(`Invariant.noNormalForm`), where the group conflict does not fire
+(`SearchFacts.noGroupConflict`), so the oracle hints none there (`leafHint_ne_lean`).  So every
+leaf of the converted plan goes to the reflected closer of the test that judged it closed. -/
 theorem synthPlanE_leanLeaves_nil {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {fuel : Nat} {ctx₀ : Ctx Sig} {heads : List (TransparentHead registry)}
     {fresh : Option (FreshNames.Requirements registry)}
@@ -5151,7 +5146,7 @@ theorem synthPlanE_leanLeaves_nil {registry : GRuleRegistry Sig}
   have hi := (synthPlanE_leaves_reached (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
     h hlp x hx).invariant S.toAnyCriteriaScope S.model.kuLogged
   obtain ⟨c, hc⟩ := leafPlanOf_leanLeaves hlp x hx
-  exact leafHint_ne_lean S.model.theory.2.2 hi.noNormalForm c hc
+  exact leafHint_ne_lean S.model.carrierFacts.search.noGroupConflict hi.noNormalForm c hc
 
 /-- **`certify` is never stuck.**  On a model and a seed of the scope, with any fuel, what the search
 answers `certify` when asked for an attack on the lemma `φ` (`certifyData`, with a trace of `φ`'s
