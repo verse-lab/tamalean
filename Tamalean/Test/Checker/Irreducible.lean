@@ -600,12 +600,13 @@ example : irreducibleHead registry
     [.irreducible (expP (mv 0) (mv 1)), .termCondition (.isFresh (expP (mv 0) (mv 1)))] =
       true := by decide
 
-/-- **Refused**: `DH-neutral` and `one` are theory symbols, at which the carrier does not
-normalize argument-wise, and the closer does not normalize them; the search's test does, and the
-leaf stays in Lean's context (`vsNeutral`, `expOne` above).  A variant that rewrites the
-application is no comparison of heads either (`baseExp`). -/
+/-- `DH-neutral` is a theory symbol, at which the carrier does not normalize argument-wise; it is
+a constant, whose normal form the closer reads (`knownHead`), so an irreducible exponentiation
+equated with it is refuted (`vsNeutral`).  **Refused**: an exponent defined as `one` is no head of
+the irreducible application, and the search's test leaves the leaf in Lean's context (`expOne`
+above); a variant that rewrites the application is no comparison of heads either (`baseExp`). -/
 example : (irreducibleHead registry vsNeutral, irreducibleHead registry expOne,
-    irreducibleHead registry baseExp) = (false, false, false) := by decide
+    irreducibleHead registry baseExp) = (true, false, false) := by decide
 
 /-- Two irreducible exponentiations may be equal, and a context without an irreducible pattern
 is none of the closer's business. -/
@@ -626,8 +627,12 @@ positions the hint names, both here, and the plan leaves no obligation. -/
 example : checkLeafPlan registry {} vsPair (.leaf (.closer .irreducibleHead [0, 1])) = some [] :=
   by decide
 
+example :
+    checkLeafPlan registry {} vsNeutral (.leaf (.closer .irreducibleHead [0, 1])) = some [] := by
+  decide
+
 /-- A leaf the closer does not close rejects the plan. -/
-example : checkLeafPlan registry {} vsNeutral (.leaf (.closer .irreducibleHead [0, 1])) = none :=
+example : checkLeafPlan registry {} expOne (.leaf (.closer .irreducibleHead [0, 1])) = none :=
   by decide
 
 /-- **What the kernel accepts, no trace realizes**, on every trace (`irreducibleHead_sound`). -/

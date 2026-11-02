@@ -56,6 +56,7 @@ def NamedCloser.name : NamedCloser → String
   | .freshTwice => "freshTwiceClash"
   | .pattern k => s!"forbidden pattern {k}"
   | .irreducibleHead => "irreducibleHead"
+  | .variantSort => "variantSortClash"
 
 end Tamalean.Core.Refutation
 
@@ -96,7 +97,8 @@ def LeafTest.name : LeafTest → String
 criteria's patterns. -/
 @[expose] def closerOrder (D : CriteriaData Sig) : List NamedCloser :=
   [.syntactic, .clashEquation, .openContra, .sortedClash, .atomDistinct, .timeGuard, .order,
-    .cyclic, .slotEq, .adjacent, .occurs, .sortConflict, .freshTwice, .irreducibleHead] ++
+    .cyclic, .slotEq, .adjacent, .occurs, .sortConflict, .freshTwice, .irreducibleHead,
+    .variantSort] ++
     (List.range D.patterns.length).map NamedCloser.pattern
 
 /-- A constraint about a step's facts: a node (the step's rule instance, `Constraint.node`).  No

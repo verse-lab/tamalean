@@ -539,6 +539,7 @@ private def namedCloserE : NamedCloser → Expr
   | .freshTwice => mkConst ``NamedCloser.freshTwice
   | .pattern k => mkApp (mkConst ``NamedCloser.pattern) (natE k)
   | .irreducibleHead => mkConst ``NamedCloser.irreducibleHead
+  | .variantSort => mkConst ``NamedCloser.variantSort
 
 /-- The positions a leaf hinted to a reflected closer names, as a literal list. -/
 private def positionsE (keep : List Nat) : Expr :=

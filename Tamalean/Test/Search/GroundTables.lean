@@ -18,8 +18,10 @@ nothing else (`SymbolVariants.equationsOnly`).  What is checked here:
 
 * **an accepted message whose check is `true`**: `Accepted(m, true())` unifies with the action
   `Accepted(m, verify(s, m, pk(k)))` of `Accept`, and leaves the equation
-  `verify(?4, ?0, pk(~?2)) = true()`, where the search used to be stuck.  Its split goes on to a
-  key that is a `verify` application sorted fresh, where the search has no move;
+  `verify(?4, ?0, pk(~?2)) = true()`, where the search used to be stuck.  Its split gives the
+  signature `sign(?0, ~?2)`, and the irreducible case, whose normal form keeps the head `verify`,
+  clashes with the constant `true()` (`irreducibleHead`).  A key that is a `verify` application
+  sorted fresh is refuted by `variantSortClash`: both variants have a head.  Proved;
 * **a `KU` of a signature**: the case of `KU(sign('m', 'k'))` where `ku_verify` concludes it leaves
   `verify(?1, ?2, ?3) = sign($m, $k)`, where the search used to be stuck.  Both variants clash
   with `sign`.  Proved, as Tamarin proves it;
@@ -45,64 +47,49 @@ rule Accept: [ !Ltk(k), In(<m, s>) ] --[ Accepted(m, verify(s, m, pk(k))) ]-> [ 
 end
 
 /--
-error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: verify(?7, ?8, ?9) is no fresh name, and the leaf sorts it fresh)
-  outside the scope the solved check is designed for: the model has an equational builtin
-attack extraction: the trace built from this leaf is no attack: step 12 (fr) cannot fire: its parameter verify(~7, ~8, ~9) is not a fresh name
-path from the goal (9 steps):
-  1. `origin Accepted` — the step that emitted Accepted(?0, true()) → Accept at #0
-  2. split KU(pair(?0, sign(?0, verify(?7, ?8, ?9)))) at #5 into its components' KU, earlier
-  3. `chase Ltk` — case-split the sources of Ltk(verify(?7, ?8, ?9)) → Key at #8
-  4. split verify(sign(?0, verify(?7, ?8, ?9)), ?0, pk(verify(?7, ?8, ?9))) = true() on the variants of verify(sign(?0, verify(?7, ?8, ?9)), ?0, pk(verify(?7, ?8, ?9))) → case 1 of 2
-  5. substitute verify(?7, ?8, ?9) for ?6, which the context defines so → verify(?7, ?8, ?9) = verify(?7, ?8, ?9)
-  6. substitute sign(?0, verify(?7, ?8, ?9)) for ?4, which the context defines so
-  7. `origin KU 2` — the step that emitted KU(sign(?0, verify(?7, ?8, ?9))) → case 4 of 5: ku_sign at #7
-  8. KU(?0) logged at #6 and #10: one step, #6 = #10 → #6 = #10
-  9. `origin KU 3` — the step that emitted KU(verify(?7, ?8, ?9)) → case 5 of 8: ku_verify at #12
-leaf (~?n is fresh, $?n public; definitions substituted):
-── constraint graph (happens-before order) ──
-■ #6 = #10  KU(?0)
-    ⤷ before #7  [KU(?0) ?, KU(verify(?7, ?8, ?9)) ?]
-    ⤷ before #5
-■ #9  fr
-    actions:  FreshBuiltin(verify(?7, ?8, ?9))
-    ⤷ before #8  [Fr(verify(?7, ?8, ?9))]
-■ #13  KU(?7)
-    ⤷ before #12  [KU(?7) ?, KU(?8) ?, KU(?9) ?]
-■ #15  KU(?8)
-    ⤷ before #12  [KU(?7) ?, KU(?8) ?, KU(?9) ?]
-■ #17  KU(?9)
-    ⤷ before #12  [KU(?7) ?, KU(?8) ?, KU(?9) ?]
-■ #8  Key
-    consumes: Fr(verify(?7, ?8, ?9))
-    actions:  Key(verify(?7, ?8, ?9))
-    ⤷ before #0  [Ltk(verify(?7, ?8, ?9))]
-■ #12  ku_verify
-    consumes: KU(?7), KU(?8), KU(?9)
-    actions:  KU(verify(?7, ?8, ?9))
-    ⤷ before #7  [KU(?0) ?, KU(verify(?7, ?8, ?9)) ?]
-■ #7  ku_sign
-    consumes: KU(?0), KU(verify(?7, ?8, ?9))
-    actions:  KU(sign(?0, verify(?7, ?8, ?9)))
-    ⤷ before #5
-■ #5  KU(pair(?0, sign(?0, verify(?7, ?8, ?9))))
-    ⤷ before #4  [KU(pair(?0, sign(?0, verify(?7, ?8, ?9))))]
-■ #4  isend
-    consumes: KU(pair(?0, sign(?0, verify(?7, ?8, ?9))))
-    actions:  K(pair(?0, sign(?0, verify(?7, ?8, ?9))))
-    ⤷ before #0  [In(pair(?0, sign(?0, verify(?7, ?8, ?9))))]
-■ #0  Accept
-    consumes: Ltk(verify(?7, ?8, ?9)), In(pair(?0, sign(?0, verify(?7, ?8, ?9))))
-    actions:  Accepted(?0, verify(sign(?0, verify(?7, ?8, ?9)), ?0, pk(verify(?7, ?8, ?9)))), Accepted(?0, true())
-constraints: isFresh(verify(?7, ?8, ?9)); verify(sign(?0, verify(?7, ?8, ?9)), ?0, pk(verify(?7, ?8, ?9))) = true(); (∀?1. (∀#1. ¬Signed(?0, ?1) @ #1))
-other goals of this leaf that are not solved:
-  KU(verify(?7, ?8, ?9)) at #7: no source
-(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
+info: certify: plan of 45 nodes, 21 leaves, all by a reflected closer: sortedClash ×13, syntactic ×2, sortConflict ×1, variantSortClash ×1, atomDistinctClash ×1, clashEquation ×1, irreducibleHead ×2, 1 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: chainStep 8, solvePremise 5, solveAction 3, freshUnique 2, substitute 2, variants 2, instantiate 1, kuImplicit 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
+set_option tamalean.certifyStats true in
 open SigAccept in
 example : ModuloTheory.Holds registry
     (tamarinFormula All m #i. Accepted(m, true()) @ #i ==> Ex k #j. Signed(m, k) @ #j) := by
   certify
+
+/-! ### The table and the closer, by hand -/
+
+section ByHand
+
+open SigAccept Checker
+
+/-- The carrier records one table, of `verify`'s two variants, for equations only. -/
+example : registry.theory.variants.map (fun V => (V.sym, V.cases.length, V.equationsOnly)) =
+    [(Fun.verify, 2, true)] := by decide
+
+/-- `verify(?0, ?1, pk(?2))`. -/
+def verifyP : protocolSig.GTermPattern :=
+  .func .verify [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .func .pk [.metaVar ⟨2⟩]]
+
+/-- A `verify` application sorted fresh: no variant gives a name. -/
+def sortedVerify : Ctx protocolSig := [.termCondition (.isFresh verifyP)]
+
+example : variantSortClash registry sortedVerify = true := by decide
+
+/-- The kernel checks the leaf hinted to the closer, which no valid trace realizes. -/
+example : checkLeafPlan registry {} sortedVerify (.leaf (.closer .variantSort [0])) = some [] := by
+  decide
+
+example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt sortedVerify → False :=
+  variantSortClash_sound registry sortedVerify (by decide)
+
+/-- An irreducible `verify` application equated with `true()`: the head of the constant's normal
+form is another (`irreducibleHead`). -/
+example : irreducibleHead registry
+    [.irreducible verifyP, Constraint.eqTerm verifyP (.func .«true» [])] = true := by decide
+
+end ByHand
 
 /-! ## A `KU` of a signature -/
 
@@ -111,7 +98,13 @@ builtins: signing
 rule Publish: [ ] --> [ Out(verify(sign('m', 'k'), 'm', pk('k'))), Out(sign('m', 'k')) ]
 end
 
+/--
+info: certify: plan of 9 nodes, 6 leaves, all by a reflected closer: forbidden pattern 1 ×1, sortedClash ×2, timeGuardClash ×1, clashEquation ×1, irreducibleHead ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: solveAction 1, substitute 1, variants 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+-/
 #guard_msgs in
+set_option tamalean.certifyStats true in
 open SendSig in
 example : ModuloTheory.HoldsNonRedundant registry
     (tamarinFormula All x #i. KU(x) @ #i & x = sign("m", "k") ==> Ex #j. KU("m") @ #j & #j < #i) := by

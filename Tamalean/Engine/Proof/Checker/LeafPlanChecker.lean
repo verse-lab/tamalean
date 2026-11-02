@@ -88,6 +88,7 @@ def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry 
       | some p => p ctx
       | none => false
   | .irreducibleHead => irreducibleHead registry ctx.expand
+  | .variantSort => variantSortClash registry ctx.expand
 
 /-- **The constraints of `ctx` at the positions `keep`**, in the order of `keep`; a position
 past the end of `ctx` gives none.  What a leaf hinted to a reflected closer gives the closer

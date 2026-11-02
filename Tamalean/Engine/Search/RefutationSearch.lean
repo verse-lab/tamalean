@@ -239,6 +239,7 @@ caller gives it the context, not its expansion, which has no nodes. -/
     || Checker.occursClash registry ctx
     || Checker.irreducibleClash registry ctx
     || sortConflict registry ctx
+    || Checker.variantSortClash registry ctx
     || groupConflict registry ctx
     || Checker.freshTwiceClash registry whole
 
