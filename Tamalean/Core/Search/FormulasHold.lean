@@ -369,7 +369,7 @@ theorem SolvedBuilt.evalT_equation (h : SolvedBuilt registry X cert)
   simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace,
     TraceFormula.passes, Bool.and_eq_true] at hsh
   have hv : a.eval (valuation registry X) = b.eval (valuation registry X) :=
-    eval_eq_of_equated (X := X) h.structural h.shape.expand hsh.1 hsh.2 heq
+    eval_eq_of_equated (X := X) h.facts h.shape.expand hsh.1 hsh.2 heq
   have htv : ∀ m ∈ a.metas ++ b.metas, (laidRealization registry X cert).tv m =
       valuation registry X m := fun m hm =>
     laidRealization_tv (List.mem_flatMap.mpr ⟨_, hX, by
@@ -1075,10 +1075,10 @@ theorem openEq_of_valuation_eq {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   exact eval_ne_of_not_equated hsh hfaith hdefs ha hb haw hbw heq h
 
 /-- **Two actions of a leaf without destructors of one value under the construction's valuation
-are equal as open actions after the definitions** (`actOpenEq`), over a structural carrier and
-where its names are faithful: argument by argument (`openEq_of_valuation_eq`). -/
+are equal as open actions after the definitions** (`actOpenEq`), where normalization commutes
+with every constructor and the construction's names are faithful: argument by argument (`openEq_of_valuation_eq`). -/
 theorem actOpenEq_of_evalT_eq {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (hT : registry.theory.constructorStructural = true)
+    (hT : registry.theory.NormArgwiseOnConstructors)
     (hsh : Passes ShapeTest.scope ctx) (hfaith : OpenNamesFaithful registry ctx)
     (hdefs : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
       PatWithin (openBase registry ctx) (usedNames registry ctx) a ∧
@@ -1217,9 +1217,9 @@ theorem SolvedBuilt.evalT_disequation (h : SolvedBuilt registry X cert)
   have hb := GTermPattern.eval_congr b fun m hm => htv m (List.mem_append_right _ hm)
   have hval := valuation_constructorOnly (registry := registry) (X := X) h.shape
   simp only [NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq, ha, hb]
-  rw [normTerm_eq_of_constructorOnly h.structural _
+  rw [normTerm_eq_of_constructorOnly h.facts.constructorsNormal _
       (GTermPattern.eval_constructorOnly hval a (GTermPattern.constructorOnly_of_scope hsh.1)),
-    normTerm_eq_of_constructorOnly h.structural _
+    normTerm_eq_of_constructorOnly h.facts.constructorsNormal _
       (GTermPattern.eval_constructorOnly hval b (GTermPattern.constructorOnly_of_scope hsh.2))]
   exact hv
 
@@ -1255,7 +1255,7 @@ theorem SolvedBuilt.evalT_ne_of_notAction (h : SolvedBuilt registry X cert)
   have hw : ∀ c ∈ readCtx X, ∀ p ∈ constraintArgs c,
       PatWithin (openBase registry X) (usedNames registry X) p :=
     fun c hc p hp => patWithin_of_mem_readCtx registry hc hp
-  have hact := actOpenEq_of_evalT_eq h.structural h.shape hfaith
+  have hact := actOpenEq_of_evalT_eq h.facts.constructorsNormal h.shape hfaith
     (fun a b hab => ⟨patWithin_of_constraintArgs registry hab (p := a)
         (by simp [constraintArgs, formulaArgs]),
       patWithin_of_constraintArgs registry hab (p := b) (by simp [constraintArgs, formulaArgs])⟩)
@@ -1331,7 +1331,7 @@ theorem SolvedBuilt.evalT_notAction (h : SolvedBuilt registry X cert)
     unfold GActionPattern.evalT
     rw [GActionPattern.eval_subst]
   obtain ⟨B, hB, hAB⟩ := actionsObserved_of_actionsUnified (cert := cert.withNodes X)
-    h.structural h.shape h.noEquationFailure hu t' m hm _
+    h.facts h.shape h.noEquationFailure hu t' m hm _
     (List.mem_map.mpr ⟨P, hP, rfl⟩)
   have hPB : (P.subst m.σ).eval (valuation registry X) =
       B.eval (valuation registry X) := by
@@ -1506,7 +1506,7 @@ theorem SolvedBuilt.evalT_notAction_stepless (h : SolvedBuilt registry X cert)
             (dummyBase registry X) (classRep (slotClasses (readCtx X)) u.val))).label := by
         rw [laidRealization_iv huX]
         simp [labelsD, List.getElem?_map, getElem?_instances h.rules, hst, stepView]
-      obtain ⟨hfr, -, -⟩ := registry.theory.constructorStructural_sound h.structural
+      obtain ⟨hfr, -⟩ := registry.theory.atomsFixed
       have hlab : (stepView registry.theory (AttackerRules.fr Sig) (dummyStep registry
           (dummyBase registry X) (classRep (slotClasses (readCtx X)) u.val))).label =
           [.Fresh (.fresh (dummyBase registry X + classRep (slotClasses (readCtx X)) u.val))] := by

@@ -1,6 +1,6 @@
 module
 
-import Tamalean.Core.Search.SolvedFormSound
+public import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Normalized.NodeSound
 import Tamalean.Core.Search.GoalReader
 public import Tamalean.Engine.Search.SolvedCheck
@@ -24,9 +24,9 @@ under the construction's valuation (`Constraint.holdsB`).
   instances are its steps.
 * **Evaluation reads a pattern after the definitions** (`eval_valuation`, `eval_eq_of_equated`): the valuation of a leaf is that of what its definitions resolve each
   metavariable to, so two patterns the check finds equal after the definitions, or equal as open
-  terms over a structural carrier without destructors, have one value.  And a sort condition the
-  check finds met holds (`condB_of_sortMet`), on a carrier whose constructors are structural,
-  where normalization fixes names.
+  terms without destructors, have one value where the carrier gives what the construction reads
+  of it (`TermFacts.equatedValues`).  And a sort condition the check finds met holds
+  (`condB_of_sortMet`): normalization fixes names.
 * **The positions** (`mem_layoutOrder`, `laidPos_inj`, `laidRealization_iv`): every class is laid
   out, two classes have two positions, and every slot of the leaf has its class's.
 * **The constraints at a class** (`SolvedLaid`, the facts a solved leaf and its trace give,
@@ -197,21 +197,16 @@ theorem eval_eq_of_res {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Cert
 
 /-- **Two patterns without destructors that the solved check equates** (`Search.equated`: one
 pattern after the definitions, or equal as open terms) have one value under the construction's
-valuation, over a structural carrier (`eval_eq_of_openEq`). -/
+valuation, where the realization's facts hold (`TermFacts.equatedValues`). -/
 theorem eval_eq_of_equated {registry : GRuleRegistry Sig} {X : Ctx Sig}
-    (hT : registry.theory.constructorStructural = true) (hsh : Passes ShapeTest.scope (readCtx X))
+    (hfacts : TermFacts registry) (hsh : Passes ShapeTest.scope (readCtx X))
     {a b : Sig.GTermPattern} (ha : a.passes ShapeTest.scope = true)
     (hb : b.passes ShapeTest.scope = true)
     (h : equated registry (ctxDefs registry.theory (readCtx X))
       ((ctxDefs registry.theory (readCtx X)).length + 1) a b = true) :
     a.eval (valuation registry X) = b.eval (valuation registry X) := by
   rw [eval_valuation, eval_valuation, ← ctxDefs_readCtx]
-  simp only [equated, Bool.or_eq_true, beq_iff_eq] at h
-  rcases h with h | h
-  · rw [h]
-  · exact eval_eq_of_openEq hT
-      (GTermPattern.constructorOnly_of_scope (hsh.resolveN registry.theory _ ha))
-      (GTermPattern.constructorOnly_of_scope (hsh.resolveN registry.theory _ hb)) h _
+  exact hfacts.equatedValues hsh ha hb h _
 
 /-- `Search.equated` is symmetric. -/
 theorem equated_comm {registry : GRuleRegistry Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
@@ -223,13 +218,13 @@ theorem equated_comm {registry : GRuleRegistry Sig} {defs : List (TermMetaId × 
   · exact .inr (by rw [Nat.max_comm]; exact h.symm)
 
 /-- **A sort condition the solved check finds met holds** under the construction's valuation, on
-a carrier whose constructors are structural: what its term resolves to is a name of its sort, or
-a variable the valuation gives a name of that sort. -/
+every carrier, whose normalization fixes names (`GTheory.atomsFixed`): what its term resolves to
+is a name of its sort, or a variable the valuation gives a name of that sort. -/
 theorem condB_of_sortMet {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
-    (hs : registry.theory.constructorStructural = true) {c : GTermCondition Sig.toGTermSignature}
+    {c : GTermCondition Sig.toGTermSignature}
     (h : sortMet (View.of registry (readCtx X) cert) c = true) :
     condB registry.theory (valuation registry X) c = true := by
-  obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound hs
+  obtain ⟨hfr, hco⟩ := registry.theory.atomsFixed
   cases c with
   | isFresh p =>
       simp only [sortMet, View.res, View.of, ctxDefs_readCtx, publicVars_readCtx] at h
@@ -787,17 +782,17 @@ section Realization
 variable {registry : GRuleRegistry Sig}
 
 /-- **A leaf the solved check accepts, with the trace read off its graph**, before the rules of its
-steps: the certificate has no instance of its own (`certificate_nodes`), the carrier is
-structural, the leaf passes the shape tests of the scope, it passes the conditions of the check
-that the realization reads (equations and sorts, classes and instances, observed actions), and
-the closers do not close it on a cycle of
+steps: the certificate has no instance of its own (`certificate_nodes`), what the realization
+reads of the carrier holds (`TermFacts`), the leaf passes the shape tests of the scope, it
+passes the conditions of the check that the realization reads (equations and sorts, classes and
+instances, observed actions), and the closers do not close it on a cycle of
 orderings or on a negated time equality inside one class.  What the steps of the classes without a
 node read (`SolvedPre.stepless_action`, `SolvedPre.not_concluded`), from which the rules of all
 the steps follow where the trace fails (`SolvedPre.rules_of`). -/
 structure SolvedPre (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
     Prop where
   nodes : cert.nodes = []
-  structural : registry.theory.constructorStructural = true
+  facts : TermFacts registry
   shape : Passes ShapeTest.scope X
   noEquationFailure : equationFailure registry (leafView registry X cert) (readCtx X) = none
   noClassFailure : classFailure registry (leafView registry X cert) = none
@@ -887,9 +882,9 @@ theorem evalInst {e₁ e₂ : Nat × GLawfulProtocolRule Sig × TimeMetaId × No
   refine ⟨hR, fun x hx => ?_⟩
   rcases hs with hs | hs
   · simp only [sameInstance, List.all_eq_true] at hs
-    exact eval_eq_of_equated h.structural h.shape.expand (hc₁ x) (hc₂ x) (hs x hx)
+    exact eval_eq_of_equated h.facts h.shape.expand (hc₁ x) (hc₂ x) (hs x hx)
   · simp only [sameInstance, List.all_eq_true] at hs
-    exact (eval_eq_of_equated h.structural h.shape.expand (hc₂ x) (hc₁ x)
+    exact (eval_eq_of_equated h.facts h.shape.expand (hc₂ x) (hc₁ x)
       (hs x (hR ▸ hx))).symm
 
 end SolvedPre
@@ -1016,7 +1011,7 @@ theorem action {t : TimeMetaId} (ht : t ∈ X.flatMap Constraint.freeSlots)
     have hev : (P.subst a.inst).eval (valuation registry X) =
         A.eval (valuation registry X) :=
       eval_eq_of_actionArgEquations heqs fun e he =>
-        eval_eq_of_equated h.structural h.shape.expand (hc e he).1 (hc e he).2
+        eval_eq_of_equated h.facts h.shape.expand (hc e he).1 (hc e he).2
           (List.all_eq_true.mp hPA e he)
     have hA' : A.evalT registry.theory (valuation registry X) =
         P.evalT registry.theory st.valuation := by
@@ -1068,8 +1063,8 @@ theorem stepAt_none {t : TimeMetaId}
   simp only [View.rep, View.of, beq_iff_eq] at hrep
   rw [← slotClasses_readCtx X, ← he1, hrep]
 
-/-- **A sort condition of the leaf holds under the realization's values**, on a carrier whose
-constructors are structural (the condition on equations and sorts). -/
+/-- **A sort condition of the leaf holds under the realization's values** (the condition on
+equations and sorts). -/
 theorem holdsB_termCondition {c : GTermCondition Sig.toGTermSignature}
     (hc : Constraint.termCondition c ∈ X) {tv : Sig.TermValuation}
     (htv : ∀ m ∈ c.metas, tv m = valuation registry X m)
@@ -1085,7 +1080,7 @@ theorem holdsB_termCondition {c : GTermCondition Sig.toGTermSignature}
     · rfl
   simp only [Constraint.holdsB]
   rw [condB_congr htv]
-  exact condB_of_sortMet h.structural hsort
+  exact condB_of_sortMet hsort
 
 /-- **The observed actions at a slot of a class without a step are one `KU` after the
 definitions** (the condition on observed actions): an action the leaf observes at a slot whose
@@ -1238,7 +1233,7 @@ theorem edge_facts {s₁ t₁ : TimeMetaId} {k l : Nat} (hu : EdgesUnified X)
       | some f, some g => decide (f = g)
       | _, _ => false) = true := by
   obtain ⟨n, n', F, G, hn, hn', hF, hG, hFG⟩ :=
-    edgesJoin_of_edgesUnified (cert := cert.withNodes X) h.structural h.shape
+    edgesJoin_of_edgesUnified (cert := cert.withNodes X) h.facts h.shape
       h.noEquationFailure hu s₁ k t₁ l he
   obtain ⟨st, hst, hag⟩ := h.stepOfNode hn
   obtain ⟨st', hst', hag'⟩ := h.stepOfNode hn'

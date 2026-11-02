@@ -85,8 +85,9 @@ theorem logsB_loggingStep_kuStep {copies : List (StepD Sig)} {taken : List Sig.G
 
 /-- **The attacker's derivation of a term logs its `KU`**: `pub` of a public name, `gen_fresh` of a
 fresh name, the construction rule of a constructor of an application at its arity of normal
-arguments, on a registry with these rules and a structural carrier. -/
-theorem logsB_kuStep (hT : registry.theory.constructorStructural = true)
+arguments, on a registry with these rules, where normalization commutes with every
+constructor. -/
+theorem logsB_kuStep (hT : registry.theory.NormArgwiseOnConstructors)
     (hatt : AttackerRulesIn registry) (hnames : registry.nameRulesB = true) {t : Sig.GTerm}
     (ht : (∃ c, t = .const c) ∨ (∃ n, t = .fresh n) ∨
       ∃ f args, t = .func f args ∧ Sig.isDestructor f = false ∧ args.length = Sig.funArity f ∧
@@ -95,7 +96,7 @@ theorem logsB_kuStep (hT : registry.theory.constructorStructural = true)
   obtain ⟨hpub, hgen⟩ : AttackerRules.pub Sig ∈ registry.rules ∧
       AttackerRules.genFresh Sig ∈ registry.rules := by
     simpa [GRuleRegistry.nameRulesB] using hnames
-  obtain ⟨hfr, hco, harg⟩ := registry.theory.constructorStructural_sound hT
+  obtain ⟨hfr, hco⟩ := registry.theory.atomsFixed
   rcases ht with ⟨c, rfl⟩ | ⟨n, rfl⟩ | ⟨f, args, rfl, hf, hlen, hnorm⟩
   · obtain ⟨R, hR⟩ := Option.isSome_iff_exists.mp
       (show (registry.rules[(kuStep registry (.const c)).rule]?).isSome = true from
@@ -124,7 +125,7 @@ theorem logsB_kuStep (hT : registry.theory.constructorStructural = true)
     unfold logsB
     rw [hR]
     simp [stepView, hRf, AttackerRules.kuApplyRule, GActionPattern.evalT, GActionPattern.eval,
-      registry.theory.normAction_eq, GAction.mapTerms, kuStep, StepD.valuation, harg f hf,
+      registry.theory.normAction_eq, GAction.mapTerms, kuStep, StepD.valuation, hT f hf,
       Function.comp_def]
     apply List.ext_getElem (by simp [hlen])
     intro i h₁ h₂
@@ -170,7 +171,7 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
     (hv : (GActionPattern.KU u).evalT registry.theory (valuation registry X) = .KU t) :
     (nodeNames registry X cert).contains t = false := by
   refine Bool.eq_false_iff.mpr fun htk => ?_
-  obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound h.structural
+  obtain ⟨hfr, hco⟩ := registry.theory.atomsFixed
   -- a node's step generates the term
   have htk' : t ∈ nodeNamesOf registry (nodeSteps registry X cert) :=
     List.contains_iff_mem.mp htk
@@ -270,7 +271,8 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
       have hres' := hsh.resolveN_constructorOnly registry.theory
         ((ctxDefs registry.theory (readCtx X)).length + 1) huc
       have hv' := ku_evalT_term hv
-      rw [eval_valuation_leaf, normTerm_eval_of_constructorOnly h.structural hθ _ hres'] at hv'
+      rw [eval_valuation_leaf,
+        normTerm_eval_of_constructorOnly h.facts.constructorsNormal hθ _ hres'] at hv'
       change ((leafView registry X cert).res u).eval _ = _ at hv'
       rw [← hres] at hset hv'
       -- the pattern is a metavariable the leaf sorts fresh
@@ -355,7 +357,7 @@ theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hatt : AttackerRules
             rw [hv]
             refine isSome_of_logsB (logsB_loggingStep_kuStep
               (h.not_taken hfaith hau hm hkl hnodes hsides hfF hfo hinst hexpl hf hs₀ hrep hv)
-              (logsB_kuStep h.structural hatt hnames ?_))
+              (logsB_kuStep h.facts.constructorsNormal hatt hnames ?_))
             -- the term: a name, or an application of a constructor at its arity
             generalize ht : registry.theory.normTerm (u.eval (valuation registry X)) =
               t at hv

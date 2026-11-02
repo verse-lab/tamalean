@@ -560,13 +560,13 @@ theorem SolvedPre.normTerm_eval (h : SolvedPre registry X cert) {w : Sig.GTermPa
   have hθ : ∀ m, registry.theory.normTerm (openNames registry X m) =
       openNames registry X m := by
     intro m
-    obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound h.structural
+    obtain ⟨hfr, hco⟩ := registry.theory.atomsFixed
     unfold openNames
     split
     · exact hco _
     · exact hfr _
   have hsh : Passes ShapeTest.scope (readCtx X) := h.shape.expand
-  rw [eval_valuation_leaf, normTerm_eval_of_constructorOnly h.structural hθ _
+  rw [eval_valuation_leaf, normTerm_eval_of_constructorOnly h.facts.constructorsNormal hθ _
     (hsh.resolveN_constructorOnly registry.theory _ hwc)]
   rfl
 
@@ -882,10 +882,9 @@ theorem walkClosed_of_not_func {rules : List (GLawfulProtocolRule Sig)} {ρ c : 
 /-- The value of a pattern that is an application is an application. -/
 theorem eval_subst_func {σ : TermMetaId → Sig.GTermPattern} {tv : Sig.TermValuation}
     {T : GTheory Sig} {g : Sig.FunSym} {cs : List Sig.GTermPattern}
-    (hT : T.constructorStructural = true) (hg : Sig.isDestructor g = false) :
+    (hT : T.NormArgwiseOnConstructors) (hg : Sig.isDestructor g = false) :
     ∃ f args, T.normTerm (((GTermPattern.func g cs).subst σ).eval tv) = .func f args := by
-  obtain ⟨-, -, harg⟩ := T.constructorStructural_sound hT
-  rw [GTermPattern.subst_func, GTermPattern.eval_func, harg g hg]
+  rw [GTermPattern.subst_func, GTermPattern.eval_func, hT g hg]
   exact ⟨_, _, rfl⟩
 
 /-- **A `KD` of a name read by a node reaches a `coerce` that logs its `KU`**, so where the leaf
@@ -975,7 +974,7 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert)
           rw [GTermPattern.subst_func, GTermPattern.constructorOnly_func, Bool.and_eq_true,
             Bool.not_eq_true'] at hwc
           obtain ⟨f, args, hfa⟩ := eval_subst_func (σ := n₂.σ)
-            (tv := valuation registry X) (cs := cs) h.structural hwc.1
+            (tv := valuation registry X) (cs := cs) h.facts.constructorsNormal hwc.1
           exact hnf f args (hwt ▸ hfa)
         have hρ := walkClosed_of_not_func hnc hwalk
         subst hρ
@@ -1095,7 +1094,6 @@ theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
-    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
     {D : CriteriaData Sig} (hen : D.kdBeforeKu = true)
     (hmoves : kdBeforeKuMoves registry D X (Resolved.of registry (readCtx X)) = [])
     {i j : Nat} {Ri Rj : GLawfulProtocolRule Sig} {sti stj : StepD Sig}
@@ -1141,7 +1139,7 @@ theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert)
         rw [hRes, hps]
         have htr' : (f, args.length) ∉ D.transparent := by
           simpa [transparentB] using htr
-        simp [nonTransparentHead, hargwise f hfd, hlen, htr']
+        simp [nonTransparentHead, h.facts.argwise f hfd, hlen, htr']
       by_cases hss : s' = sj
       · -- one step concludes the `KD` and the `KU`, where it concludes one fact
         subst hss
@@ -1183,7 +1181,6 @@ theorem SolvedLaid.deconstructionFirst (h : SolvedLaid registry X cert)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
-    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
     {D : CriteriaData Sig} (hen : D.kdBeforeKu = true)
     (hmoves : kdBeforeKuMoves registry D X (Resolved.of registry (readCtx X)) = [])
     (hfirst : pairwiseOrderedB kdAfterKuPairB (views registry (laidTrace registry X cert)) =
@@ -1196,7 +1193,7 @@ theorem SolvedLaid.deconstructionFirst (h : SolvedLaid registry X cert)
   obtain ⟨Ri, sti, hi, rfl⟩ := h.view_of_getElem? ha
   obtain ⟨Rj, stj, hj, rfl⟩ := h.view_of_getElem? hb
   cases htr : transparentB D.transparent t
-  · exact .inl (h.coerce_of_ku_kd hfaith hau hm hu hfo hun hok hkl halone hargwise hen
+  · exact .inl (h.coerce_of_ku_kd hfaith hau hm hu hfo hun hok hkl halone hen
       hmoves hi hj hkd hku htr)
   · exact .inr rfl
 
@@ -1333,7 +1330,6 @@ theorem SolvedLaid.nonRedundantB_of (h : SolvedLaid registry X cert)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
-    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
     {D : CriteriaData Sig} {heads : List (TransparentHead registry)}
     (htr : D.transparent = heads.map fun h => (h.f, h.arity))
     (hic : ForbiddenPattern.resolvedStepCheck registry.theory (illegalCoerceShape registry heads) ∈
@@ -1349,7 +1345,7 @@ theorem SolvedLaid.nonRedundantB_of (h : SolvedLaid registry X cert)
     .inr (h.kdFreshNamed hfaith hau hm hu hfo hun hok hkf hpat)⟩,
     .inr (h.kuMerged hfaith hau hm hkl halone)⟩,
     .inr (h.kdMerged hfaith hau hm (kdMergePairs_nil hkdu hmerge))⟩,
-    .inr (h.deconstructionFirst hfaith hau hm hu hfo hun hok hkl halone hargwise hen hmoves
+    .inr (h.deconstructionFirst hfaith hau hm hu hfo hun hok hkl halone hen hmoves
       (h.kdAfterKu hfaith hau hm hkl halone hen hmoves))⟩
 
 end Tamalean.Core.Refutation.SolvedForm

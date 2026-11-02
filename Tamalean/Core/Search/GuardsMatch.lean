@@ -178,13 +178,11 @@ section Normal
 
 variable {T : GTheory Sig}
 
-/-- **A pattern without destructors under a valuation of normal forms is a normal form**, over a
-structural carrier: the carrier normalizes an application of a constructor argument by
-argument. -/
-theorem normTerm_eval_of_constructorOnly (hT : T.constructorStructural = true)
+/-- **A pattern without destructors under a valuation of normal forms is a normal form**, where
+the carrier normalizes an application of a constructor argument by argument. -/
+theorem normTerm_eval_of_constructorOnly (hT : T.NormArgwiseOnConstructors)
     {θ : Sig.TermValuation} (hθ : ∀ m, T.normTerm (θ m) = θ m) :
     ∀ p : Sig.GTermPattern, p.constructorOnly = true → T.normTerm (p.eval θ) = p.eval θ := by
-  have hs := T.constructorStructural_sound hT
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro _; exact hθ m
@@ -193,12 +191,12 @@ theorem normTerm_eval_of_constructorOnly (hT : T.constructorStructural = true)
   | func f args ih =>
       intro h
       rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at h
-      rw [GTermPattern.eval_func, hs.2.2 f (by simpa using h.1), List.map_map]
+      rw [GTermPattern.eval_func, hT f (by simpa using h.1), List.map_map]
       congr 1
       exact List.map_congr_left fun a ha => ih a ha (h.2 a ha)
 
 /-- An action without destructors under a valuation of normal forms is its own normal form. -/
-theorem evalT_eq_eval_of_constructorOnly (hT : T.constructorStructural = true)
+theorem evalT_eq_eval_of_constructorOnly (hT : T.NormArgwiseOnConstructors)
     {θ : Sig.TermValuation} (hθ : ∀ m, T.normTerm (θ m) = θ m) :
     ∀ A : GActionPattern Sig, A.constructorOnly = true → A.evalT T θ = A.eval θ := by
   intro A hA
@@ -793,7 +791,7 @@ binder and slot binder of the guard**, where it reads the guard: at `s = t` one 
 its binders bound, it matches the other side, if it has a binder still unbound, against the bound
 side's value (`matchTermPat_of_eval`), the two sides having one value; at `#i = #j` one slot of
 which is fixed, it binds the other to the slot of the fixed one, which has its time point. -/
-theorem mem_matchEqGuard_of_eval (hT : registry.theory.constructorStructural = true)
+theorem mem_matchEqGuard_of_eval (hT : registry.theory.NormArgwiseOnConstructors)
     (hfaith : OpenNamesFaithful registry own) {acs : Thunk (List Sig.FunSym)}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
     {is : List TimeMetaId} {capped : Bool} {θ : Sig.TermValuation}
@@ -988,7 +986,7 @@ theorem any_fst_of_sub {ρ ρ' : List (TimeMetaId × TimeMetaId)} (h : ∀ c ∈
 (`matchEqGuardsPass`): the pass extends the bindings to bindings at their values.  Every guard the
 pass reads has its binders and slot binders bound at the end, and the pass leaves the other
 guards to a later pass. -/
-theorem mem_matchEqGuardsPass_of_eval (hT : registry.theory.constructorStructural = true)
+theorem mem_matchEqGuardsPass_of_eval (hT : registry.theory.NormArgwiseOnConstructors)
     (hfaith : OpenNamesFaithful registry own) {acs : Thunk (List Sig.FunSym)}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
     {is : List TimeMetaId} {capped : Bool} {θ : Sig.TermValuation}
@@ -1089,7 +1087,7 @@ from the bindings the pass ends with, since every guard the pass reads lies with
 bindings.  A pass that reads none of the guards left would find each of them waiting on the
 bindings (`matchEqGuardsPass_waits`).  Their binders would then lie within the bindings, and a
 guard that waits on the bindings does not lie within them. -/
-theorem mem_matchEqGuardsFrom_of_bind (hT : registry.theory.constructorStructural = true)
+theorem mem_matchEqGuardsFrom_of_bind (hT : registry.theory.NormArgwiseOnConstructors)
     (hfaith : OpenNamesFaithful registry own) {acs : Thunk (List Sig.FunSym)}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
     {is : List TimeMetaId} {capped : Bool} {θ : Sig.TermValuation}
@@ -1162,7 +1160,7 @@ theorem mem_matchEqGuardsFrom_of_bind (hT : registry.theory.constructorStructura
 /-- **The matcher extends bindings at their values to equation guards that hold and that bind
 their binders from the bound ones (`EqsBind`), whatever the order of the guards, and it binds
 every binder and slot binder of the guards** (`matchEqGuards`, `mem_matchEqGuardsFrom_of_bind`). -/
-theorem mem_matchEqGuards_of_bind (hT : registry.theory.constructorStructural = true)
+theorem mem_matchEqGuards_of_bind (hT : registry.theory.NormArgwiseOnConstructors)
     (hfaith : OpenNamesFaithful registry own) {acs : Thunk (List Sig.FunSym)}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
     {is : List TimeMetaId} {capped : Bool} {θ : Sig.TermValuation}
@@ -1381,7 +1379,7 @@ that bind the action guards' slots: the equation guards bind the binders from th
 action guards (`eqsBind_of_guardedOf`), so the matcher reads each of them
 (`mem_matchEqGuards_of_bind`), and every binder is in an action guard or an equation guard
 (`binders_of_guardedOf`). -/
-theorem mem_matchEqGuards_of_guardedOf (hT : registry.theory.constructorStructural = true)
+theorem mem_matchEqGuards_of_guardedOf (hT : registry.theory.NormArgwiseOnConstructors)
     (hfaith : OpenNamesFaithful registry own) {acs : Thunk (List Sig.FunSym)}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {capped : Bool}
     {θ : Sig.TermValuation} (hθ : ∀ m, registry.theory.normTerm (θ m) = θ m)
@@ -1768,7 +1766,7 @@ theorem Bindable.valuation_eq {r : Sig.GTermPattern}
 /-- **The instance of a binder at the bindings has the binder's value**, under the construction's
 valuation: a binder bound to a pattern the matcher may bind, at the binder's value
 (`BindsAt`, `Bindable.valuation_eq`), and a variable of the leaf no binder names, at its own. -/
-theorem instSubst_eval_valuation (hT : registry.theory.constructorStructural = true)
+theorem instSubst_eval_valuation (hT : registry.theory.NormArgwiseOnConstructors)
     (hsh : Passes ShapeTest.scope (readCtx X))
     (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry X m)
     {xs : List TermMetaId} {v : TermMetaId → Sig.GTerm} {σ : Bindings Sig}
@@ -1793,7 +1791,7 @@ theorem instSubst_eval_valuation (hT : registry.theory.constructorStructural = t
 
 /-- **A pattern under the instance of the bindings has the pattern's value at the binders'
 values**, under the construction's valuation (`instSubst_eval_valuation`). -/
-theorem subst_instSubst_eval (hT : registry.theory.constructorStructural = true)
+theorem subst_instSubst_eval (hT : registry.theory.NormArgwiseOnConstructors)
     (hsh : Passes ShapeTest.scope (readCtx X))
     (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry X m)
     {xs : List TermMetaId} {v : TermMetaId → Sig.GTerm} {σ : Bindings Sig}
@@ -2124,7 +2122,7 @@ are faithful.
   have one value, so they are one after the definitions (`eq_of_eval_openNames`), which
   `refutedIn` reads as refuting the guard's negation. -/
 theorem instanceRead_of_bindsAt {X : Ctx Sig} {tv : Sig.TermValuation}
-    (hT : registry.theory.constructorStructural = true)
+    (hT : registry.theory.NormArgwiseOnConstructors)
     (hsh : Passes ShapeTest.scope (readCtx X)) (hfaith : OpenNamesFaithful registry X)
     (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry X m)
     (hdefsW : ∀ d ∈ ctxDefs registry.theory (readCtx X),
@@ -2209,9 +2207,9 @@ theorem instanceRead_of_bindsAt {X : Ctx Sig} {tv : Sig.TermValuation}
 /-- **The saturation reads a match of a guarded universal of a leaf at the values of its binders at
 which its guards hold** (`MatchRead`), where the leaf observes each action guard's action at a slot
 of the guard's time point (`GuardsObservedAt`), at a leaf that applies no destructor, where the
-construction's names are faithful, over a structural carrier, under a valuation `tv` that gives
-each variable of the leaf the construction's value, at a well-formed leaf, so that the bindings
-are well formed, as the saturation tests them.
+construction's names are faithful, where normalization commutes with every constructor, under a
+valuation `tv` that gives each variable of the leaf the construction's value, at a well-formed
+leaf, so that the bindings are well formed, as the saturation tests them.
 * The guards' free variables are bound to what the leaf's definitions resolve them to
   (`guardFree`), patterns the matcher may bind, with their values.
 * Each action guard has the value of an observation of the leaf, after the definitions, at the
@@ -2224,7 +2222,7 @@ are well formed, as the saturation tests them.
 theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     {dt : GDetailedTrace Sig} {φ : NNFFormula Sig} {g : Guarded Sig}
     {v : TermMetaId → Sig.GTerm} {w : TimeMetaId → Nat}
-    (hT : registry.theory.constructorStructural = true)
+    (hT : registry.theory.NormArgwiseOnConstructors)
     (hsh : Passes ShapeTest.scope X) (hfaith : OpenNamesFaithful registry X)
     (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry X m)
     (hφ : Constraint.formula φ ∈ readCtx X) (hg : guardedOf φ = some g)

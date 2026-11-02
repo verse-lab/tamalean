@@ -4,7 +4,7 @@ import Tamalean.Core.Search.Invariant.RenameSim
 public import Tamalean.Core.Search.Invariant.Shape
 import Tamalean.Core.Proof.Constraints.Extending
 public import Tamalean.Core.Search.Invariant.GuardSim
-import Tamalean.Core.Normalized.DestructorFreeSound
+public import Tamalean.Core.Normalized.DestructorFreeSound
 import Tamalean.Core.Search.Invariant.InstanceSim
 
 /-!
@@ -262,17 +262,16 @@ theorem freshIn_encodeMetas {off : Nat} {m : TermMetaId} :
       exact ⟨fun ⟨a, ha, hx⟩ => ⟨a, ha, (ih a ha (h a ha)).mp hx⟩,
         fun ⟨a, ha, hx⟩ => ⟨a, ha, (ih a ha (h a ha)).mpr hx⟩⟩
 
-theorem normTerm_eq_of_constructorOnly {T : GTheory Sig} (hT : T.constructorStructural = true) :
+theorem normTerm_eq_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnConstructors) :
     ∀ t : Sig.GTerm, t.constructorOnly = true → T.normTerm t = t := by
-  have hs := T.constructorStructural_sound hT
   intro t
   induction t using GTerm.inductionOn with
-  | fresh n => intro _; exact hs.1 n
-  | const c => intro _; exact hs.2.1 c
+  | fresh n => intro _; exact T.atomsFixed.1 n
+  | const c => intro _; exact T.atomsFixed.2 c
   | func f args ih =>
       intro h
       rw [GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at h
-      rw [hs.2.2 f (by simpa using h.1) args]
+      rw [hT f (by simpa using h.1) args]
       congr 1
       conv => rhs; rw [← List.map_id args]
       exact List.map_congr_left fun a ha => ih a ha (h.2 a ha)
@@ -301,8 +300,10 @@ theorem metas_iff_of_openEq {T : GTheory Sig} (hT : T.constructorStructural = tr
     (h : openEq T p q = true) : ∀ m, m ∈ p.metas ↔ m ∈ q.metas := by
   unfold openEq at h
   simp only [decide_eq_true_eq] at h
-  rw [normTerm_eq_of_constructorOnly hT _ (encodeMetas_constructorOnly _ p hp),
-    normTerm_eq_of_constructorOnly hT _ (encodeMetas_constructorOnly _ q hq)] at h
+  rw [normTerm_eq_of_constructorOnly (T.constructorStructural_sound hT).2.2 _
+      (encodeMetas_constructorOnly _ p hp),
+    normTerm_eq_of_constructorOnly (T.constructorStructural_sound hT).2.2 _
+      (encodeMetas_constructorOnly _ q hq)] at h
   intro m
   rw [← freshIn_encodeMetas p (GTermPattern.freshBelow_of_freshCeil_le p (Nat.le_max_left _ _)),
     ← freshIn_encodeMetas q (GTermPattern.freshBelow_of_freshCeil_le q (Nat.le_max_right _ _)), h]

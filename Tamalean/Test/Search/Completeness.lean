@@ -303,7 +303,11 @@ structures of hypotheses, one for each known gap.  This file checks
   start with `TODO (completeness gap):`), and `LIMITATIONS.md` (§6.1) lists none;
 * how many invariants the central list has (`Invariant`, one field per invariant the search
   maintains), and that each field is documented.  `LIMITATIONS.md` lists them (§6.1), one row
-  each; an invariant added or removed changes the count here.
+  each; an invariant added or removed changes the count here;
+* how many facts the proofs read of the carrier (`CarrierFacts`, and the structures of its
+  fields: `InvariantFacts`, `NoTheoryCases`, `SearchFacts`, `TermFacts`), and that each is
+  documented.  `LIMITATIONS.md` lists them (§6.1), one row each; a fact added or removed changes
+  the count here.
 -/
 
 @[expose] public section
@@ -2128,6 +2132,28 @@ meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
 /-- info: (15, 15) -/
 #guard_msgs in
 #eval documentedFields ``Invariant
+
+/-! ## What the proofs read of the carrier -/
+
+/-- info: (3, 3) -/
+#guard_msgs in
+#eval documentedFields ``CarrierFacts
+
+/-- info: (2, 2) -/
+#guard_msgs in
+#eval documentedFields ``InvariantFacts
+
+/-- info: (5, 5) -/
+#guard_msgs in
+#eval documentedFields ``NoTheoryCases
+
+/-- info: (2, 2) -/
+#guard_msgs in
+#eval documentedFields ``SearchFacts
+
+/-- info: (4, 4) -/
+#guard_msgs in
+#eval documentedFields ``Tamalean.Core.Refutation.SolvedForm.TermFacts
 
 /-! ## The axioms of the theorems on a model's tables as graph sources -/
 

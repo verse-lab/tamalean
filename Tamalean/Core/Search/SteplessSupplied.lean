@@ -263,15 +263,15 @@ theorem SolvedPre.res_eq_of_eval (h : SolvedPre registry X cert)
   have hθ : ∀ m, registry.theory.normTerm (openNames registry X m) =
       openNames registry X m := by
     intro m
-    obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound h.structural
+    obtain ⟨hfr, hco⟩ := registry.theory.atomsFixed
     unfold openNames
     split
     · exact hco _
     · exact hfr _
   rw [eval_valuation_leaf, eval_valuation_leaf,
-    normTerm_eval_of_constructorOnly h.structural hθ _
+    normTerm_eval_of_constructorOnly h.facts.constructorsNormal hθ _
       (hsh.resolveN_constructorOnly registry.theory _ hcc),
-    normTerm_eval_of_constructorOnly h.structural hθ _
+    normTerm_eval_of_constructorOnly h.facts.constructorsNormal hθ _
       (hsh.resolveN_constructorOnly registry.theory _ huc)] at hcu
   exact eq_of_eval_openNames hfaith _ _ (patWithin_resolveN hdefsW _ c hcw)
     (patWithin_resolveN hdefsW _ u huw) hcu
@@ -457,7 +457,7 @@ theorem SolvedLaid.prefix_fr (h : SolvedLaid registry X cert) {r : Nat} (hr : r 
     simp [stepRuleAt?, htr, hR]
   refine ⟨p, hp, ?_⟩
   rw [h.conclusion?_eq hst]
-  obtain ⟨hfr, -, -⟩ := registry.theory.constructorStructural_sound h.structural
+  obtain ⟨hfr, -⟩ := registry.theory.atomsFixed
   simp [conclusionsOf, AttackerRules.fr, GFactPattern.evalT, GFactPattern.eval,
     registry.theory.normFact_eq, GFact.mapTerms, StepD.valuation, hfr]
 
@@ -475,7 +475,7 @@ theorem SolvedLaid.kuStep_premise? (h : SolvedLaid registry X cert) {r : Nat}
   obtain ⟨R, hR, hst⟩ := h.stepAt (cert := cert) hr
   rw [hk] at hR hst
   rw [h.premise?_eq hst] at hf
-  obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound h.structural
+  obtain ⟨hfr, hco⟩ := registry.theory.atomsFixed
   cases t with
   | const c =>
       have := ruleIndex_spec hR
@@ -537,7 +537,7 @@ theorem SolvedLaid.genFresh_alone (h : SolvedLaid registry X cert)
     (hf' : (traceOfD registry (laidTrace registry X cert)).premise? j' l' =
       some (.Fr (.fresh n))) :
     j' = laidPos registry X cert r ∧ l' = 0 := by
-  obtain ⟨hfr, -, -⟩ := registry.theory.constructorStructural_sound h.structural
+  obtain ⟨hfr, -⟩ := registry.theory.atomsFixed
   obtain ⟨r', hr', rfl, ⟨e', he'⟩ | ⟨hnone', A', hA'⟩⟩ := h.class_of_premise? hf'
   · -- a node's step: its `Fr` has an edge from a node's `fr`, which generates the name
     exfalso
@@ -658,7 +658,7 @@ theorem SolvedPre.res_func (h : SolvedPre registry X cert) {u : Sig.GTermPattern
   have hθ : ∀ m, registry.theory.normTerm (openNames registry X m) =
       openNames registry X m := by
     intro m
-    obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound h.structural
+    obtain ⟨hfr, hco⟩ := registry.theory.atomsFixed
     unfold openNames
     split
     · exact hco _
@@ -666,7 +666,8 @@ theorem SolvedPre.res_func (h : SolvedPre registry X cert) {u : Sig.GTermPattern
   have hres := hsh.resolveN_constructorOnly registry.theory
     ((ctxDefs registry.theory (readCtx X)).length + 1) huc
   have hv' := ku_evalT_term hv
-  rw [eval_valuation_leaf, normTerm_eval_of_constructorOnly h.structural hθ _ hres] at hv'
+  rw [eval_valuation_leaf,
+    normTerm_eval_of_constructorOnly h.facts.constructorsNormal hθ _ hres] at hv'
   change ((leafView registry X cert).res u).eval _ = _ at hv'
   change ((leafView registry X cert).res u).constructorOnly = true at hres
   generalize (leafView registry X cert).res u = q at hv' hres ⊢
@@ -684,7 +685,8 @@ theorem SolvedPre.res_func (h : SolvedPre registry X cert) {u : Sig.GTermPattern
       obtain ⟨rfl, rfl⟩ := hv'
       refine ⟨us, rfl, rfl, fun a ha => ?_⟩
       rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hres
-      exact ⟨hres.2 a ha, normTerm_eval_of_constructorOnly h.structural hθ a (hres.2 a ha)⟩
+      exact ⟨hres.2 a ha,
+        normTerm_eval_of_constructorOnly h.facts.constructorsNormal hθ a (hres.2 a ha)⟩
 
 /-- **No step of a solved leaf concludes the `KU` that a class without a node observes**, where
 the merges are done and every rule that concludes a `KU` logs it (`GRuleRegistry.kuLogged`): the
@@ -1005,8 +1007,7 @@ theorem SolvedLaid.steplessSupplied (h : SolvedLaid registry X cert)
     (hexpl : explainedFailure registry D (leafView registry X cert) X
       (cert.withNodes X) = none)
     (hunions : D.unions = [])
-    (hsplit : eagerSplitMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = [])
-    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true) :
+    (hsplit : eagerSplitMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = []) :
     SteplessSupplied registry X cert := by
   -- the step of a class without a node with a premise is the derivation of its `KU`
   have hstep : ∀ r ∈ laidOrder X, (leafView registry X cert).steps.find? (·.1 == r) = none →
@@ -1059,7 +1060,7 @@ theorem SolvedLaid.steplessSupplied (h : SolvedLaid registry X cert)
       rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at hco
       have hlen : l < us.length := by rw [hwf.1]; exact hl
       obtain ⟨t', p, j, hX, hrt, hlt, hcls⟩ := args_logged (registry := registry) (X := X)
-        (cert := cert) hm hsplit hs₀ hres htr (hargwise g (by simpa using hco.1)) hlen
+        (cert := cert) hm hsplit hs₀ hres htr (h.facts.argwise g (by simpa using hco.1)) hlen
       obtain ⟨k, hc⟩ := h.ku_concluded hkc hX
       refine ⟨(laidRealization registry X cert).iv p, k, ?_, ?_⟩
       · have hj : j ∈ X.flatMap Constraint.freeSlots :=

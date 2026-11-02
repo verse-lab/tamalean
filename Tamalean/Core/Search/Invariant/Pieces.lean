@@ -1102,4 +1102,45 @@ theorem sortVariants_eq_none (hv : registry.theory.variants = [])
 
 end NoCase
 
+/-- **The reductions of an equational theory have no case**: the checker refuses each of them,
+so a context the checker reaches gets none of their cases, which are neither pieces in front of
+their context nor rewrites of it.  The completeness proofs read these facts instead of the
+carrier; over a carrier without a table of variants and without a group, each holds
+(`NoTheoryCases.of_nil`). -/
+structure NoTheoryCases (registry : GRuleRegistry Sig) : Prop where
+  /-- `solveFor`, which solves an equation of a group for a variable, has no case.  Read by
+  `checkReductionFrom_decomposition`. -/
+  solveFor : ∀ {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern} {x : TermMetaId}
+    {t : Sig.GTermPattern}, checkSolveForReduction registry next ctx l r x t = none
+  /-- `variants`, which splits an equation by the variants of its sides, has no case.  Read by
+  `checkReductionFrom_decomposition`. -/
+  variants : ∀ {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern},
+    checkVariantsReduction registry next ctx l r = none
+  /-- `defVariants`, which splits a definition by the variants of its value, has no case.  Read
+  by `checkReductionFrom_decomposition`. -/
+  defVariants : ∀ {next : Supply} {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern},
+    checkDefVariantsReduction registry next ctx x t = none
+  /-- `sortVariants`, which splits a sort condition by the variants of its term, has no case.
+  Read by `checkReductionFrom_decomposition`. -/
+  sortVariants : ∀ {next : Supply} {ctx : Ctx Sig} {c : GTermCondition Sig.toGTermSignature},
+    checkSortVariantsReduction registry next ctx c = none
+  /-- `constructionNormal`, which asks a construction's term to be a normal form, has no case.
+  Read by `checkReductionFromR_decomposition`. -/
+  constructionNormal : ∀ {syms symsAC : List Sig.FunSym} {next : Supply} {ctx : Ctx Sig}
+    {s : TimeMetaId}, checkConstructionNormalReduction registry syms symsAC next ctx s = none
+
+/-- **Over a carrier without a table of variants and without a group, the reductions of an
+equational theory have no case.** -/
+theorem NoTheoryCases.of_nil {registry : GRuleRegistry Sig} (hv : registry.theory.variants = [])
+    (hg : registry.theory.groups = []) : NoTheoryCases registry where
+  solveFor := solveFor_eq_none registry hg
+  variants := variants_eq_none registry hv
+  defVariants := defVariants_eq_none registry hv
+  sortVariants := sortVariants_eq_none registry hv
+  constructionNormal := by
+    intro _ _ _ _ _
+    cases h : checkConstructionNormalReduction registry _ _ _ _ _ with
+    | none => rfl
+    | some _ => exact absurd ⟨hv, hg⟩ (checkConstructionNormalReduction_eq_some h).1
+
 end Tamalean.Core.Refutation.Search

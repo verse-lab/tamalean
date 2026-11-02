@@ -802,10 +802,10 @@ end Checkers
 
 /-! ## Every reduction -/
 
-/-- **Every case of a reduction is pieces in front of the context, or a rewrite of it**, over a
-carrier without a table of variants and without a group. -/
+/-- **Every case of a reduction is pieces in front of the context, or a rewrite of it**, where
+the reductions of an equational theory have no case (`NoTheoryCases`). -/
 theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
+    (hn : NoTheoryCases registry)
     {table : List (SourceEntry Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFrom registry next ctx r = some cases) :
@@ -817,19 +817,19 @@ theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [Registr
   | normalize p q => exact fun c hc => .inr (normalize_decomposition registry hr h c hc)
   | solveFor l r x t =>
       have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
-      rw [solveFor_eq_none registry hg] at h'
+      rw [hn.solveFor] at h'
       cases h'
   | defVariants x t =>
       have h' : checkDefVariantsReduction registry next ctx x t = some cases := h
-      rw [defVariants_eq_none registry hv] at h'
+      rw [hn.defVariants] at h'
       cases h'
   | sortVariants c =>
       have h' : checkSortVariantsReduction registry next ctx c = some cases := h
-      rw [sortVariants_eq_none registry hv] at h'
+      rw [hn.sortVariants] at h'
       cases h'
   | variants l r =>
       have h' : checkVariantsReduction registry next ctx l r = some cases := h
-      rw [variants_eq_none registry hv] at h'
+      rw [hn.variants] at h'
       cases h'
   | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
   | constructionNormal _ => cases h
@@ -856,8 +856,8 @@ theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [Registr
 /-- **Every case of a reduction over the traces the criteria keep is pieces in front of the
 context, or a rewrite of it**, with the conditions of `checkReductionFrom_decomposition`. -/
 theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig)
-    [RegistryEvidence registry] (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
+    [RegistryEvidence registry] (hn : NoTheoryCases registry)
+    {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
     {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFromR registry D next ctx r = some cases) :
@@ -878,50 +878,52 @@ theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig)
   | kuUnique t i j => exact d (kuUnique_decomposition registry h)
   | kdUnique t i j => exact d (kdUnique_decomposition registry h)
   | kdBeforeKu t i j => exact d (kdBeforeKu_decomposition registry h)
-  | constructionNormal s => exact absurd ⟨hv, hg⟩ (checkConstructionNormalReduction_eq_some h).1
+  | constructionNormal s =>
+      have h' : checkConstructionNormalReduction registry _ _ next ctx s = some cases := h
+      rw [hn.constructionNormal] at h'
+      cases h'
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_decomposition registry hv hg hr h
+      exact checkReductionFrom_decomposition registry hn hr h
 
 /-- **Every case of a reduction of a plan is pieces in front of the context, or a rewrite of
 it**, where the data's graph sources are a source table's entries (`GraphTable`): a case of the
 table is a piece (`tableCasesAt?_decomposition`), and every other case is the checker's
 (`GraphTable.cases`). -/
 theorem checkReductionFromG_decomposition (registry : GRuleRegistry Sig)
-    [RegistryEvidence registry] (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
+    [RegistryEvidence registry] (hn : NoTheoryCases registry)
+    {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
     (hD : GraphTable D table) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFromG registry D next ctx r = some cases) :
     ∀ c ∈ cases, ReductionCase registry table next ctx c := by
   rcases hD.cases h with ⟨s, A, rfl, -, ht⟩ | h
   · exact fun c hc => .inl (tableCasesAt?_decomposition registry ht c hc)
-  · exact checkReductionFromR_decomposition registry hv hg hr h
+  · exact checkReductionFromR_decomposition registry hn hr h
 
 /-- **Every case of a reduction of a plan keeps an invariant that every piece and both rewrites
 keep**, with the conditions of `checkReductionFromG_decomposition`. -/
 theorem checkReductionFromG_holds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
+    (hn : NoTheoryCases registry)
     {D : CriteriaData Sig} {table : List (SourceEntry Sig)} (hD : GraphTable D table)
     {I : LocalInv Sig} (hk : ∀ p : Piece Sig, p.Keeps registry table I) (hr : I.Rewrites registry)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hd : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFromG registry D next ctx r = some cases) :
     ∀ c ∈ cases, I.Holds ctx → I.Holds c.2 := fun c hc =>
-  (checkReductionFromG_decomposition registry hv hg hD hd h c hc).holds hk hr
+  (checkReductionFromG_decomposition registry hn hD hd h c hc).holds hk hr
 
 /-- **An invariant that every piece and both rewrites keep holds of every context the checker
-reaches from a seed it holds of**, over a carrier without a table of variants and without a
-group, where the data's graph sources are a source table's entries. -/
+reaches from a seed it holds of**, where the reductions of an equational theory have no case
+(`NoTheoryCases`) and the data's graph sources are a source table's entries. -/
 theorem Reached.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
-    (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (hD : GraphTable D table) {I : LocalInv Sig}
+    (hn : NoTheoryCases registry) (hD : GraphTable D table) {I : LocalInv Sig}
     (hk : ∀ p : Piece Sig, p.Keeps registry table I) (hr : I.Rewrites registry)
     (hseed : I.Holds ctx₀) (h : Reached registry D ctx₀ ctx) : I.Holds ctx := by
   induction h with
   | seed => exact hseed
   | step _ hd _ hcs hc ih =>
-      exact checkReductionFromG_holds registry hv hg hD hk hr hd hcs _ hc ih
+      exact checkReductionFromG_holds registry hn hD hk hr hd hcs _ hc ih
 
 end Tamalean.Core.Refutation.Search

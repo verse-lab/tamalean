@@ -217,14 +217,14 @@ theorem condB_subst (T : GTheory Sig) (σ : TermMetaId → Sig.GTermPattern)
   exact GTermCondition.evalT_subst T σ c ρ
 
 /-- **A side condition on a name of its sort holds**: `isFresh` of a fresh name and `isConst` of a
-public one, over a structural carrier, where normalization fixes names. -/
-theorem condB_of_name {T : GTheory Sig} (hT : T.constructorStructural = true)
+public one: normalization fixes names (`GTheory.atomsFixed`). -/
+theorem condB_of_name {T : GTheory Sig}
     {ρ : Sig.TermValuation} {c : GTermCondition Sig.toGTermSignature}
     (h : match c with
       | .isFresh p => ∃ n, p.eval ρ = .fresh n
       | .isConst p => ∃ k, p.eval ρ = .const k) :
     condB T ρ c = true := by
-  obtain ⟨hfr, hco, -⟩ := T.constructorStructural_sound hT
+  obtain ⟨hfr, hco⟩ := T.atomsFixed
   cases c with
   | isFresh p =>
       obtain ⟨n, hn⟩ := h
@@ -265,7 +265,7 @@ theorem SolvedPre.nodeStep_sides (h : SolvedPre registry X cert)
     rw [this, hm]
   refine List.all_eq_true.mpr fun c hc => ?_
   have hcx : c ∈ x.2.1.rule.sideConditions := by simpa [hR] using hc
-  have hc' := condB_of_sortMet (X := X) (cert := cert.withNodes X) h.structural
+  have hc' := condB_of_sortMet (X := X) (cert := cert.withNodes X)
     (hmet c hcx)
   rw [condB_subst] at hc'
   rw [← hc']
@@ -330,7 +330,7 @@ theorem SolvedLaid.sides (h : SolvedLaid registry X cert)
     have := ruleIndex_spec hR
     simp only [decide_eq_true_eq] at this
     subst this
-    refine List.all_eq_true.mpr fun c hc => condB_of_name h.structural ?_
+    refine List.all_eq_true.mpr fun c hc => condB_of_name ?_
     simp only [AttackerRules.fr, List.mem_singleton] at hc
     subst hc
     exact ⟨n, rfl⟩
@@ -363,7 +363,7 @@ theorem SolvedLaid.sides (h : SolvedLaid registry X cert)
                   have := ruleIndex_spec hR
                   simp only [decide_eq_true_eq] at this
                   subst this
-                  refine List.all_eq_true.mpr fun c hc => condB_of_name h.structural ?_
+                  refine List.all_eq_true.mpr fun c hc => condB_of_name ?_
                   simp only [AttackerRules.pub, List.mem_singleton] at hc
                   subst hc
                   exact ⟨k, rfl⟩
@@ -769,7 +769,7 @@ theorem SolvedPre.unifies (h : SolvedPre registry X cert) :
       ((leafView registry X cert).res (.metaVar m)).eval (openNames registry X) :=
     funext fun m => eval_valuation_leaf registry X (.metaVar m)
   rw [hv]
-  exact unifies_resolve (cert := cert.withNodes X) h.structural h.shape h.noEquationFailure
+  exact unifies_resolve (cert := cert.withNodes X) h.facts h.shape h.noEquationFailure
     (openNames registry X)
 
 /-- **The premise of the trace at a node's slot** is the node's premise under the construction's

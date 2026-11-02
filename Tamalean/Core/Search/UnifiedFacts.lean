@@ -3,7 +3,7 @@ module
 import Tamalean.Core.Search.GraphProgress
 public import Tamalean.Core.Search.Invariant.Unifiers
 public import Tamalean.Engine.Search.SolvedCheck
-import Tamalean.Core.Search.SolvedFormSound
+public import Tamalean.Core.Search.SolvedFormSound
 
 /-!
 # Facts every solution of a leaf's equations makes one are one after its definitions
@@ -184,7 +184,7 @@ leaf's equations makes one are one after the leaf's definitions**: they have one
 every valuation (`unifies_resolve`), and two facts with that are one
 (`GFactPattern.eq_of_eval_eq`). -/
 theorem resFact_eq_of_factsUnified {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {cert : Certificate Sig} (hT : registry.theory.constructorStructural = true)
+    {cert : Certificate Sig} (hfacts : TermFacts registry)
     (hsh : Passes ShapeTest.scope ctx)
     (heq : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)
     {F G : GFactPattern Sig} (hu : FactsUnified ctx F G) :
@@ -192,6 +192,6 @@ theorem resFact_eq_of_factsUnified {registry : GRuleRegistry Sig} {ctx : Ctx Sig
       (View.of registry (readCtx ctx) cert).resFact G :=
   GFactPattern.eq_of_eval_eq _ _ fun θ => by
     simp only [View.resFact, resolveFact, GFactPattern.eval_subst]
-    exact hu _ (unifies_resolve hT hsh heq θ)
+    exact hu _ (unifies_resolve hfacts hsh heq θ)
 
 end Tamalean.Core.Refutation.SolvedForm

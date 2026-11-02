@@ -313,24 +313,44 @@ theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 
 end Invariant
 
+/-- **What the invariant reads of the carrier**: the facts the run of the generic theorem takes
+instead of the carrier itself.  Over a structural carrier without a table of variants and without
+a group, both hold (`InvariantFacts.of_structural`). -/
+structure InvariantFacts (registry : GRuleRegistry Sig) : Prop where
+  /-- The reductions of an equational theory have no case, so every case of a reduction is
+  pieces in front of its context or a rewrite of it.  Read by `Reached.holds` (through
+  `checkReductionFrom_decomposition`) and `Reached.holds_seed`. -/
+  noTheoryCases : NoTheoryCases registry
+  /-- Both rewrites, the substitution of a definition and the rewriting of a term, keep the
+  conjunction of the invariants.  Read by `Reached.invariantOn`. -/
+  rewrites : (Invariant.conjunction registry).Rewrites registry
+
+/-- **Over a structural carrier without a table of variants and without a group, the invariant
+reads what it needs of the carrier**: no reduction of a theory has a case
+(`NoTheoryCases.of_nil`), and both rewrites keep the conjunction (`Invariant.rewrites`). -/
+theorem InvariantFacts.of_structural {registry : GRuleRegistry Sig}
+    (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
+    (hg : registry.theory.groups = []) : InvariantFacts registry where
+  noTheoryCases := .of_nil hv hg
+  rewrites := Invariant.rewrites registry hT
+
 /-- **The invariant holds at every context the checker reaches** from a seed that keeps it, with a
 source table whose leaves keep it: one run of the generic theorem on the conjunction
-(`Reached.holds`).  Over a structural carrier without a table of variants and without a group, on
+(`Reached.holds`).  Where the carrier gives the invariant's facts (`InvariantFacts`), on
 a registry whose rules pass the shape tests of the scope, with the attacker's rules, and whose
 side conditions are sort conditions on variables, with evidence that every rule concluding a `KU`
 logs it, where the data's graph sources are the table's entries. -/
 theorem Reached.invariantOn {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} {table : List (SourceEntry Sig)}
-    (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (hrules : RulesPass ShapeTest.scope registry)
+    (F : InvariantFacts registry) (hrules : RulesPass ShapeTest.scope registry)
     (ha : registry.attackerRulesB = true) (hsv : registry.sidesOnVariablesB = true)
     (hku : E.kuLogged = true) (hD : GraphTable D table)
     (ht : Invariant.OnTable registry table)
     (hseed : Invariant registry ctx₀) (h : Reached registry D ctx₀ ctx) :
     Invariant registry ctx :=
-  .ofConjunction (h.holds hv hg hD
+  .ofConjunction (h.holds F.noTheoryCases hD
     (Invariant.keeps registry hrules (.of_attackerRulesB ha) hsv hku
       fun e he => ⟨(ht e he).1, fun leaf hl => ((ht e he).2 leaf hl).toConjunction⟩)
-    (Invariant.rewrites registry hT) hseed.toConjunction)
+    F.rewrites hseed.toConjunction)
 
 end Tamalean.Core.Refutation.Search

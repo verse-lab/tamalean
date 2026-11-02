@@ -8,7 +8,7 @@ public import Tamalean.Core.Search.Invariant.Unifiers
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Search.SolvedFormSound
+public import Tamalean.Core.Search.SolvedFormSound
 
 /-!
 # Progress at failures of the solved check
@@ -1022,7 +1022,7 @@ action of one value with it after the definitions (`actionsObserved_of_actionsUn
 theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {A : GActionPattern Sig} {s : TimeMetaId}
-    (hT : registry.theory.constructorStructural = true) (hsh : Passes ShapeTest.scope l.ctx)
+    (hfacts : TermFacts registry) (hsh : Passes ShapeTest.scope l.ctx)
     (hau : ActionsUnified l.ctx)
     (hf : leafFailure registry D lemmas l = .ok (some (.goal (.action (.negatedLogged A s))))) :
     openContra registry (readCtx l.ctx) = true := by
@@ -1075,7 +1075,8 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
       rw [congrArg Node.inst hnM]
       exact GActionPattern.subst_congr P fun m hm =>
         inst_of_paramPatterns (Node.mem_params_of_action (n := M) hP m hm)
-    obtain ⟨B, hB, hAB⟩ := actionsObserved_of_actionsUnified (cert := cert.withNodes l.ctx) hT hsh
+    obtain ⟨B, hB, hAB⟩ := actionsObserved_of_actionsUnified (cert := cert.withNodes l.ctx) hfacts
+      hsh
       (hv ▸ heq) hau _ M hM _ (List.mem_map.mpr ⟨P, hP, rfl⟩)
     rw [hv] at hAB
     refine ⟨B, n'.slot, List.mem_filterMap.mpr ⟨_, mem_expand_of_mem_atom hB, rfl⟩, ?_,
