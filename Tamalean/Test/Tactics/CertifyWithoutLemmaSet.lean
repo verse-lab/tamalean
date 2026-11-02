@@ -9,9 +9,8 @@ meta import Tamalean.Test.Tactics.GrindLeaves
 # `certify` needs no lemma set: every leaf of its plans has a reflected closer
 
 `certify` closes every leaf of its plans by the reflected closer of the test that judged it closed,
-which the kernel evaluates on the constraints the search names, and none in Lean's context, but
-for the leaves of the two tests of a theory with a table of variants or a group that have no
-reflected closer (`Search.LeafTest`).  The theory's lemma set for Lean's context is not needed.
+which the kernel evaluates on the constraints the search names, and none in Lean's context.  The
+theory's lemma set for Lean's context is not needed.
 
 So here the Diffie–Hellman model of `Examples/DH` gets a lemma set that states nothing: a
 `LeafTheory` instance of higher priority than the frontend's, with no `grind` attribute.  `certify`

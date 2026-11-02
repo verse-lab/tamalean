@@ -30,9 +30,10 @@ The variants of the two exponentiations and their decomposition (`Reduction.vari
 equation again.  It now solves it for `?e` (`Reduction.solveFor`, in the group of exponents the
 carrier records): `?e = ~x·~r·~r⁻¹`, which is `~x` modulo the theory, and the lemmas follow.  For
 `Check`, `~z = ~x·~y` has no solution: `~z` is a fresh name, which the search does not solve for,
-and the leaf is closed as it stands.  The leaves in Lean's context include ones without a solution,
-such as a fresh name equal to the inverse of another, which the coefficients of the
-Diffie–Hellman group's lemma set refute.
+and the leaf is closed as it stands, by the degrees of the group of exponents
+(`groupConflict`).  The leaf tactics close the leaves in Lean's context too, those without a
+solution among them, such as a fresh name equal to the inverse of another, which the coefficients
+of the Diffie–Hellman group's lemma set refute.
 -/
 
 @[expose] public section
@@ -85,9 +86,9 @@ them. -/
 
 /--
 info: unblinded_registered: 5 leaves; 5 by a reflected closer (atomDistinctClash ×2, irreducibleHead ×2, openContra ×1), all closed by the leaf tactics too
-recovered_generated: 3 leaves; 1 in Lean's context, all closed; 2 by a reflected closer (irreducibleHead ×1, openContra ×1), all closed by the leaf tactics too
+recovered_generated: 3 leaves; 3 by a reflected closer (groupConflict ×1, irreducibleHead ×1, openContra ×1), all closed by the leaf tactics too
 no_single_exponent: 0 leaves, all in Lean's context and closed
-total: 8 leaves; 1 in Lean's context, all closed; 7 by a reflected closer, of which the leaf tactics close 7; axioms: propext, Classical.choice, Quot.sound
+total: 8 leaves; 0 in Lean's context, all closed; 8 by a reflected closer, of which the leaf tactics close 8; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [unblinded_registered, recovered_generated, no_single_exponent]
