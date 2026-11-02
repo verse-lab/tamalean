@@ -451,10 +451,9 @@ theorem TermFacts.of_structural {registry : GRuleRegistry Sig}
 /-- **At a leaf that passes the condition on equations, the resolution solves the equations**:
 under every valuation `θ`, resolving by the leaf's definitions first (`View.res`) gives the two
 sides of every positive equation of the leaf one value.  The condition equates them after the
-definitions: as one pattern, or as equal open terms, which over a structural carrier and
-without destructors have one value (`eval_eq_of_openEq`). -/
+definitions, so they have one value (`TermFacts.equatedValues`). -/
 theorem unifies_resolve {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {cert : Certificate Sig}
-    (hT : registry.theory.constructorStructural = true) (hsh : Passes ShapeTest.scope ctx)
+    (hfacts : TermFacts registry) (hsh : Passes ShapeTest.scope ctx)
     (h : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)
     (θ : Sig.TermValuation) :
     Unifies (fun m => ((View.of registry (readCtx ctx) cert).res (.metaVar m)).eval θ) ctx := by
@@ -469,14 +468,7 @@ theorem unifies_resolve {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {cert : C
     simp only [View.res]
     rw [resolveN_eq_subst _ _ p, GTermPattern.eval_subst]
   rw [hres, hres]
-  simp only [equated, Bool.or_eq_true, beq_iff_eq] at heq
-  rcases heq with heq | heq
-  · simp only [View.res]
-    rw [heq]
-  · have hsh' := hsh.expand
-    exact eval_eq_of_openEq hT
-      (GTermPattern.constructorOnly_of_scope (hsh'.resolveN registry.theory _ hco.1))
-      (GTermPattern.constructorOnly_of_scope (hsh'.resolveN registry.theory _ hco.2)) heq θ
+  exact hfacts.equatedValues hsh.expand hco.1 hco.2 heq θ
 
 /-- **At a leaf that passes the condition on equations, every edge joins two facts of one value
 after the definitions**, under every valuation of what the definitions leave open, as the
@@ -484,7 +476,7 @@ construction reads them (`View.resFact`): the resolution solves the leaf's equat
 (`unifies_resolve`), and every solution makes the two facts of an edge one (`EdgesUnified`, a
 conjunct of the invariant of reached contexts). -/
 theorem edgesJoin_of_edgesUnified {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {cert : Certificate Sig} (hT : registry.theory.constructorStructural = true)
+    {cert : Certificate Sig} (hfacts : TermFacts registry)
     (hsh : Passes ShapeTest.scope ctx)
     (h : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)
     (hu : EdgesUnified ctx) :
@@ -497,7 +489,7 @@ theorem edgesJoin_of_edgesUnified {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   obtain ⟨n, n', F, G, hn, hn', hF, hG, hFG⟩ := hu s k t l he
   refine ⟨n, n', F, G, hn, hn', hF, hG, fun θ => ?_⟩
   simp only [View.resFact, resolveFact, GFactPattern.eval_subst]
-  exact hFG _ (unifies_resolve hT hsh h θ)
+  exact hFG _ (unifies_resolve hfacts hsh h θ)
 
 /-- **At a leaf that passes the condition on equations, every node's action is observed at its
 slot as an action of one value after the definitions**, under every valuation of what the
@@ -505,7 +497,7 @@ definitions leave open, as the construction reads them (`View.resAct`): the reso
 the leaf's equations (`unifies_resolve`), and every solution makes a node's action one with its
 observation (`ActionsUnified`, a conjunct of the invariant of reached contexts). -/
 theorem actionsObserved_of_actionsUnified {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {cert : Certificate Sig} (hT : registry.theory.constructorStructural = true)
+    {cert : Certificate Sig} (hfacts : TermFacts registry)
     (hsh : Passes ShapeTest.scope ctx)
     (h : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)
     (hu : ActionsUnified ctx) :
@@ -517,6 +509,6 @@ theorem actionsObserved_of_actionsUnified {registry : GRuleRegistry Sig} {ctx : 
   obtain ⟨B, hB, hAB⟩ := hu s n hn A hA
   refine ⟨B, hB, fun θ => ?_⟩
   simp only [View.resAct, resolveAct_eq_subst, GActionPattern.eval_subst]
-  exact hAB _ (unifies_resolve hT hsh h θ)
+  exact hAB _ (unifies_resolve hfacts hsh h θ)
 
 end Tamalean.Core.Refutation.SolvedForm

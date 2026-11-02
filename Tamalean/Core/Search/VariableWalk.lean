@@ -203,15 +203,15 @@ theorem resAct_subst_congr {v : View Sig} {σ τ : TermMetaId → Sig.GTermPatte
 /-! ## What the walk reads of a leaf -/
 
 /-- **What the walk reads of a leaf** `X`, with the criteria's data `D`: the model's part of the
-scope it rests on (a structural carrier, argument-wise at its constructors; rules that bind the
-variables of their conclusions and actions, whose readers of `KD` are `coerce`, the equality check
-or destructions, and that log every `KU` they conclude), the criteria's merges and order of
-deconstruction before construction without unions, the invariant of reached contexts, the
-conditions of the check that come before deconstruction before construction, no pending ordering
-move, the moves that record where a variable comes from done, and no cycle of orderings. -/
+scope it rests on (what the construction reads of the carrier, `TermFacts`; rules that
+bind the variables of their conclusions and actions, whose readers of `KD` are `coerce`, the
+equality check or destructions, and that log every `KU` they conclude), the criteria's merges and
+order of deconstruction before construction without unions, the invariant of reached contexts,
+the conditions of the check that come before deconstruction before construction, no pending
+ordering move, the moves that record where a variable comes from done, and no cycle of
+orderings. -/
 structure Leaf (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (X : Ctx Sig) : Prop where
-  structural : registry.theory.constructorStructural = true
-  argwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true
+  facts : TermFacts registry
   grounded : registry.Grounded
   readers : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true
   kuLogged : registry.kuLogged
@@ -257,19 +257,19 @@ theorem res_eq {a b : Sig.GTermPattern} (h : ∀ θ, Unifies θ X → a.eval θ 
     simp only [View.res]
     rw [resolveN_eq_subst _ _ p, GTermPattern.eval_subst]
   rw [← hres, ← hres]
-  exact h _ (unifies_resolve L.structural L.shape L.equations θ)
+  exact h _ (unifies_resolve L.facts L.shape L.equations θ)
 
 /-- Two facts that every solution of the equations makes one are one after the definitions. -/
 theorem resFact_eq {F G : GFactPattern Sig} (h : FactsUnified X F G) :
     (view registry X).resFact F = (view registry X).resFact G :=
-  resFact_eq_of_factsUnified L.structural L.shape L.equations h
+  resFact_eq_of_factsUnified L.facts L.shape L.equations h
 
 /-- **An action that every solution of the equations makes one with a `KU`** is a `KU`, of a
 pattern that resolves alike: the equations have a solution (`unifies_resolve`). -/
 theorem ku_of_actsUnified {t : Sig.GTermPattern} {B : GActionPattern Sig}
     (h : ActsUnified X (.KU t) B) :
     ∃ b, B = .KU b ∧ (view registry X).res b = (view registry X).res t := by
-  have h₀ := h _ (unifies_resolve L.structural L.shape L.equations (fun _ => .fresh 0))
+  have h₀ := h _ (unifies_resolve L.facts L.shape L.equations (fun _ => .fresh 0))
   cases B with
   | KU b =>
       refine ⟨b, rfl, L.res_eq fun θ hθ => ?_⟩
@@ -279,20 +279,12 @@ theorem ku_of_actsUnified {t : Sig.GTermPattern} {B : GActionPattern Sig}
   | _ => simp [GActionPattern.eval] at h₀
 
 /-- **Two patterns without destructors that the check equates are one after the
-definitions.** -/
+definitions** (`TermFacts.equatedValues`). -/
 theorem res_eq_of_equated {a b : Sig.GTermPattern} (ha : a.passes ShapeTest.scope = true)
     (hb : b.passes ShapeTest.scope = true)
     (h : equated registry (view registry X).defs ((view registry X).defs.length + 1) a b = true) :
-    (view registry X).res a = (view registry X).res b := by
-  apply GTermPattern.eq_of_eval_eq
-  intro θ
-  simp only [equated, Bool.or_eq_true, beq_iff_eq] at h
-  rcases h with h | h
-  · simp only [View.res]
-    rw [h]
-  · exact eval_eq_of_openEq L.structural
-      (GTermPattern.constructorOnly_of_scope (L.shape.expand.resolveN registry.theory _ ha))
-      (GTermPattern.constructorOnly_of_scope (L.shape.expand.resolveN registry.theory _ hb)) h θ
+    (view registry X).res a = (view registry X).res b :=
+  GTermPattern.eq_of_eval_eq _ _ fun θ => L.facts.equatedValues L.shape.expand ha hb h θ
 
 /-- **Two nodes in one class are one rule instance after the definitions**: the condition on
 classes and instances (`sameInstance_of_classFailure`). -/
@@ -1212,7 +1204,8 @@ theorem logged_step {m : TermMetaId} {n : Nat}
               simpa using hco.1
             have hta : transparentApp registry D (.func f args) = true := by
               simp only [transparentApp, Bool.and_eq_true, List.any_eq_true, beq_iff_eq]
-              exact ⟨⟨(f, args.length), List.contains_iff_mem.mp htr, rfl, rfl⟩, L.argwise f hf⟩
+              exact ⟨⟨(f, args.length), List.contains_iff_mem.mp htr, rfl, rfl⟩,
+                L.facts.argwise f hf⟩
             obtain hsd | hmer := L.split_or_merged (mem_logged_of (registry := registry) (ctx := X) hb)
               (by rw [resolved_res, hfa]; exact hta)
             · -- split: its arguments' `KU` are logged before it
@@ -1615,17 +1608,15 @@ theorem passes_of_kdOfVariable {registry : GRuleRegistry Sig} {D : CriteriaData 
 
 /-- **A leaf where the check fails on a `KD` of a message variable, and where the moves that record
 where such variables come from are done, has a cycle of orderings**, which the leaf test closes:
-the walk (`Leaf.false_of_orderFailure`), on a model whose carrier is structural and argument-wise
-at its constructors, whose rules are grounded, read `KD` as deconstruction before construction
+the walk (`Leaf.false_of_orderFailure`), on a model whose carrier gives what the construction
+reads of it (`TermFacts`), whose rules are grounded, read `KD` as deconstruction before construction
 asks, and log every `KU` they conclude, with criteria that merge two loggings of one `KU` and have
 no unions, at a leaf that keeps the invariant of reached contexts, with a certificate without
 instances of its own. -/
 theorem cyclicOrder_of_kdOfVariable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {X : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {t : Sig.GTermPattern} {s : TimeMetaId}
-    (hT : registry.theory.constructorStructural = true)
-    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
-    (hgr : registry.Grounded)
+    (hfacts : TermFacts registry) (hgr : registry.Grounded)
     (hreaders : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
     (hku : registry.kuLogged) (hkuU : D.kuUnique = true) (hunions : D.unions = [])
     (hinv : Invariant registry X) (hcert : cert.nodes = [])
@@ -1676,7 +1667,7 @@ theorem cyclicOrder_of_kdOfVariable {registry : GRuleRegistry Sig} {D : Criteria
     | some r => rw [h] at this; cases this
   cases hc : cyclicOrder (readCtx X)
   · exact (Leaf.false_of_orderFailure
-      { structural := hT, argwise := hargwise, grounded := hgr, readers := hreaders,
+      { facts := hfacts, grounded := hgr, readers := hreaders,
         kuLogged := hku, kuUnique := hkuU, kdBeforeKu := hen, unions := hunions, inv := hinv,
         equations := heq, classes := hcl, unsupplied := hunsup, actions := hactions,
         attacker := hattacker, splits := hsplits, merges := hmerges, orderings := horder,

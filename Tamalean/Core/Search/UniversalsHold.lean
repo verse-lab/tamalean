@@ -978,7 +978,7 @@ theorem SolvedBuilt.evalT_universal (h : SolvedBuilt registry X cert)
     ψ.evalT registry.theory (traceOfD registry (laidTrace registry X cert))
       (laidRealization registry X cert).tv (laidRealization registry X cert).iv := by
   obtain ⟨g, hg⟩ := guardedOf_of_guardedUniversals hguard hψ hu ha
-  exact evalT_guarded h.structural hform hψ hl hg hlem ih h.lt_of_tLt_readCtx
+  exact evalT_guarded h.facts.syntactic hform hψ hl hg hlem ih h.lt_of_tLt_readCtx
     (fun a b hc => SolvedBuilt.eq_of_tEq hc) hadjacent (hmatch ψ g hψ hl hg)
 
 end Leaf

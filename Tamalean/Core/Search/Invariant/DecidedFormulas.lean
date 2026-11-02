@@ -212,8 +212,10 @@ theorem encode_eq_of_openEq {T' : GTheory Sig} (hT : T'.constructorStructural = 
     p.encodeMetas (max p.freshCeil q.freshCeil) = q.encodeMetas (max p.freshCeil q.freshCeil) := by
   unfold openEq at h
   simp only [decide_eq_true_eq] at h
-  rwa [normTerm_eq_of_constructorOnly hT _ (encodeMetas_constructorOnly _ p hp),
-    normTerm_eq_of_constructorOnly hT _ (encodeMetas_constructorOnly _ q hq)] at h
+  rwa [normTerm_eq_of_constructorOnly (T'.constructorStructural_sound hT).2.2 _
+      (encodeMetas_constructorOnly _ p hp),
+    normTerm_eq_of_constructorOnly (T'.constructorStructural_sound hT).2.2 _
+      (encodeMetas_constructorOnly _ q hq)] at h
 
 /-! ## The invariant -/
 

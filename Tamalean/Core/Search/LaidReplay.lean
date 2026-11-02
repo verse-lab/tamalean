@@ -769,7 +769,7 @@ theorem SolvedPre.unifies (h : SolvedPre registry X cert) :
       ((leafView registry X cert).res (.metaVar m)).eval (openNames registry X) :=
     funext fun m => eval_valuation_leaf registry X (.metaVar m)
   rw [hv]
-  exact unifies_resolve (cert := cert.withNodes X) h.structural h.shape h.noEquationFailure
+  exact unifies_resolve (cert := cert.withNodes X) h.facts h.shape h.noEquationFailure
     (openNames registry X)
 
 /-- **The premise of the trace at a node's slot** is the node's premise under the construction's

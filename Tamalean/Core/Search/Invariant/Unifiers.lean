@@ -608,8 +608,10 @@ theorem eval_eq_of_openEq {T : GTheory Sig} (hT : T.constructorStructural = true
     (h : openEq T p q = true) (θ : Sig.TermValuation) : p.eval θ = q.eval θ := by
   unfold openEq at h
   simp only [decide_eq_true_eq] at h
-  rw [normTerm_eq_of_constructorOnly hT _ (encodeMetas_constructorOnly _ p hp),
-    normTerm_eq_of_constructorOnly hT _ (encodeMetas_constructorOnly _ q hq)] at h
+  rw [normTerm_eq_of_constructorOnly (T.constructorStructural_sound hT).2.2 _
+      (encodeMetas_constructorOnly _ p hp),
+    normTerm_eq_of_constructorOnly (T.constructorStructural_sound hT).2.2 _
+      (encodeMetas_constructorOnly _ q hq)] at h
   rw [← GTermPattern.encodeMetas_substFresh _ θ p
       (GTermPattern.freshBelow_of_freshCeil_le p (Nat.le_max_left _ _)),
     ← GTermPattern.encodeMetas_substFresh _ θ q

@@ -269,7 +269,8 @@ theorem redexes_eq_nil {T : GTheory Sig} (hT : T.constructorStructural = true) :
       have hn : openNormal T (.func f args) = true := by
         unfold openNormal
         simp only [decide_eq_true_eq]
-        exact normTerm_eq_of_constructorOnly hT _ (encodeMetas_constructorOnly _ _ hp)
+        exact normTerm_eq_of_constructorOnly (T.constructorStructural_sound hT).2.2 _
+          (encodeMetas_constructorOnly _ _ hp)
       simp [redexes, hn]
 
 /-- **No pattern of a context without destructors has a subterm to rewrite** over a structural

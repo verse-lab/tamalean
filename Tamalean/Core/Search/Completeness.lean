@@ -1188,7 +1188,7 @@ which the leaf and the trace read off its graph pass the conditions the realizat
 theorem BuiltFromSolved.checked {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    {rz : Realization Sig} (hfacts : TermFacts registry)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
     ∃ cert, certificate registry l = .ok cert ∧
       firstFailure registry D lemmas l.ctx cert l.next = none ∧
@@ -1211,7 +1211,7 @@ theorem BuiltFromSolved.checked {registry : GRuleRegistry Sig}
   exact
     { nodes := certificate_nodes hc
       rules := rules_of_replayFromD _ _ hrep
-      structural := hT
+      facts := hfacts
       shape := ho.invariant.shape
       noEquationFailure := he
       noClassFailure := hcl
@@ -1228,12 +1228,12 @@ trace generates each fresh name once and meets the criteria `D` names. -/
 theorem BuiltFromSolved.solvedBuilt {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    {rz : Realization Sig} (hfacts : TermFacts registry)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
     ∃ cert, SolvedBuilt registry l.ctx cert ∧ w = laidTrace registry l.ctx cert ∧
       rz = laidRealization registry l.ctx cert ∧
       freshUniqueB (labelsD registry w) = true ∧ nonRedundantB registry D w = true := by
-  obtain ⟨cert, -, hsolved, h, rfl, rfl⟩ := hB.checked hT
+  obtain ⟨cert, -, hsolved, h, rfl, rfl⟩ := hB.checked hfacts
   obtain ⟨-, hfr, hnr, -⟩ := trace_of_traceFailure (traceFailure_of_firstFailure hsolved)
   exact ⟨cert, h, rfl, rfl, hfr, hnr⟩
 
@@ -1261,13 +1261,13 @@ observed action, a fact in a state, and a sort condition (`SolvedForm.SolvedBuil
 theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    {rz : Realization Sig} (hfacts : TermFacts registry)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
     {c : Constraint Sig} (hc : c ∈ l.ctx)
     (hk : placesAtSlots c = true ∨ ∃ cond, c = .termCondition cond)
     (π : Nat → Nat → Option (Nat × Nat)) :
     c.holdsB registry w rz.tv rz.iv π = true := by
-  obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hT
+  obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hfacts
   have htv : ∀ m ∈ c.termMetas, (laidRealization registry l.ctx cert).tv m =
       valuation registry l.ctx m := fun m hm =>
     laidRealization_tv (List.mem_flatMap.mpr ⟨c, hc, hm⟩)
@@ -1292,7 +1292,7 @@ of the step at its source's time point is premise `l` of the step at its target'
 theorem BuiltFromSolved.edge_facts {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    {rz : Realization Sig} (hfacts : TermFacts registry)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
     {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
     (he : Constraint.edge s k t i ∈ l.ctx) :
@@ -1301,7 +1301,7 @@ theorem BuiltFromSolved.edge_facts {registry : GRuleRegistry Sig}
       | some f, some g => decide (f = g)
       | _, _ => false) = true := by
   have hu := hB.1.invariant.edgesUnified
-  obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hT
+  obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hfacts
   exact h.edge_facts hu he
 
 /-- **The slots of an edge of a solved leaf have time points** (`BuiltFromSolved.timed`). -/
@@ -1330,12 +1330,12 @@ the layout follows the orderings of the expansion (`SolvedForm.SolvedBuilt.lt_of
 theorem BuiltFromSolved.edge_lt {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    {rz : Realization Sig} (hfacts : TermFacts registry)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
     {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
     (he : Constraint.edge s k t i ∈ l.ctx) : rz.iv s < rz.iv t := by
   obtain ⟨n, -, -, -, hn, -⟩ := hB.1.invariant.edgesUnified s k t i he
-  obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hT
+  obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hfacts
   exact h.lt_of_tLt (ltIdx_mem_expand_of_edge he hn)
 
 /-- **The realization check finds a formula of the leaf true where it holds on the built
@@ -1366,11 +1366,11 @@ value (`SolvedForm.eval_eq_of_equated`). -/
 theorem BuiltFromSolved.holdsB_equation {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    {rz : Realization Sig} (hfacts : TermFacts registry)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) {a b : Sig.GTermPattern}
     (hc : Constraint.formula (.atom true (.mEq a b)) ∈ l.ctx) (π : Nat → Nat → Option (Nat × Nat)) :
     (Constraint.formula (.atom true (.mEq a b))).holdsB registry w rz.tv rz.iv π = true := by
-  obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hT
+  obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hfacts
   have hE := h.noEquationFailure
   unfold equationFailure at hE
   rw [Option.map_eq_none_iff] at hE
@@ -1385,7 +1385,7 @@ theorem BuiltFromSolved.holdsB_equation {registry : GRuleRegistry Sig}
     TraceFormula.passes, Bool.and_eq_true] at hsh
   have hv : a.eval (valuation registry l.ctx) =
       b.eval (valuation registry l.ctx) :=
-    eval_eq_of_equated (X := l.ctx) hT h.shape.expand hsh.1 hsh.2 heq
+    eval_eq_of_equated (X := l.ctx) hfacts h.shape.expand hsh.1 hsh.2 heq
   have htv : ∀ m ∈ a.metas ++ b.metas,
       (laidRealization registry l.ctx cert).tv m = valuation registry l.ctx m :=
     fun m hm => laidRealization_tv (List.mem_flatMap.mpr ⟨_, hc, by
@@ -1437,7 +1437,7 @@ the rules has a prime (`ModelScope.names`), nor one of the leaf (the invariant,
 theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    {rz : Realization Sig} (hfacts : TermFacts registry)
     (hnames : registry.unprimedNamesB = true) (halone : registry.attackerActionsAloneB = true)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
     (hlem : ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx l.ctx →
@@ -1453,7 +1453,7 @@ theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
   have hnx := hB.1.invariant.shape.unprimedNamesB
   have hguard := hB.1.invariant.guardedUniversals
   obtain ⟨hform, hlay⟩ := formulas_of_leafFailure hB.2.1
-  obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hT
+  obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hfacts
   exact h.evalT_formulas hform hlay hclash hopen hu hnames hnx halone hlem h.noneBetween
     fun ψ hψ hl hun ha ih =>
       h.evalT_universal hform hguard hlem h.noneBetween hmatch hψ hl hun ha ih
@@ -1464,10 +1464,10 @@ lemma that holds on every valid trace holds on it (`LemmasHold`). -/
 theorem BuiltFromSolved.validTrace {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    {rz : Realization Sig} (hfacts : TermFacts registry)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
     registry.ValidTrace (traceOfD registry w) := by
-  obtain ⟨cert, h, rfl, -, hfresh, -⟩ := hB.solvedBuilt hT
+  obtain ⟨cert, h, rfl, -, hfresh, -⟩ := hB.solvedBuilt hfacts
   exact ⟨traces_of_replayD h.replays,
     freshUnique_of_freshUniqueB (by rw [labelsOf_traceOfD]; exact hfresh)⟩
 
@@ -1517,15 +1517,15 @@ assignment that names the providers of the leaf's edges (`EdgesProvided`): it go
 theorem BuiltFromSolved.holdsB_edge {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    {rz : Realization Sig} (hfacts : TermFacts registry)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
     {π : Nat → Nat → Option (Nat × Nat)} (hπ : EdgesProvided l.ctx rz π)
     {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
     (hc : Constraint.edge s k t i ∈ l.ctx) :
     (Constraint.edge s k t i).holdsB registry w rz.tv rz.iv π = true := by
-  have hlt := hB.edge_lt hT hc
+  have hlt := hB.edge_lt hfacts hc
   simp only [Constraint.holdsB, edgeB, Bool.and_eq_true, decide_eq_true_eq]
-  exact ⟨⟨hlt, hπ s k t i hc⟩, hB.edge_facts hT hc⟩
+  exact ⟨⟨hlt, hπ s k t i hc⟩, hB.edge_facts hfacts hc⟩
 
 /-- **A chain of a solved leaf that has ended holds on the built trace**: the leaf has the edge
 from its start to its end, which holds (`BuiltFromSolved.holdsB_edge`), and a chain holds where
@@ -1533,13 +1533,13 @@ the end's provider is its start (`pathB`). -/
 theorem BuiltFromSolved.holdsB_chain_of_edge {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    {rz : Realization Sig} (hfacts : TermFacts registry)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
     {π : Nat → Nat → Option (Nat × Nat)} (hπ : EdgesProvided l.ctx rz π)
     {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
     (he : Constraint.edge s k t i ∈ l.ctx) :
     (Constraint.chain s k t i).holdsB registry w rz.tv rz.iv π = true := by
-  have h := hB.holdsB_edge hT hπ he
+  have h := hB.holdsB_edge hfacts hπ he
   simp only [Constraint.holdsB] at h ⊢
   simp only [pathB, h, Bool.true_or]
 
@@ -1787,13 +1787,13 @@ trace: the leaf records it as a node there (`ChainStarts`), and the node holds. 
 theorem BuiltFromSolved.chainStartRule {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    {rz : Realization Sig} (hfacts : TermFacts registry)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) (hstarts : ChainStarts l.ctx)
     {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
     (hc : Constraint.chain s k t i ∈ l.ctx) :
     ∀ p, (instances registry w)[rz.iv s]? = some p → ChainStartRule p.1 := by
   obtain ⟨n, hn, hr⟩ := hstarts s k t i hc
-  have h := hB.holdsB hT hn (.inl rfl) (fun _ _ => none)
+  have h := hB.holdsB hfacts hn (.inl rfl) (fun _ _ => none)
   simp only [Constraint.holdsB] at h
   intro p hp
   rw [stepB_rule h p hp]
@@ -1807,14 +1807,14 @@ edge joins a conclusion of the first to a premise of the second
 theorem BuiltFromSolved.deconKdAt?_of_unfolding {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    {rz : Realization Sig} (hfacts : TermFacts registry)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) (hstarts : ChainStarts l.ctx)
     {s : TimeMetaId} {k : Nat} {d : TimeMetaId} {kd : Nat} {t : TimeMetaId} {i : Nat}
     (he : Constraint.edge s k d kd ∈ l.ctx) (hcs : Constraint.chain s k t i ∈ l.ctx)
     (hcd : Constraint.chain d 0 t i ∈ l.ctx) :
     deconKdAt? registry w (rz.iv d) = some kd :=
-  deconKdAt?_of_link (hB.chainStartRule hT hstarts hcs) (hB.chainStartRule hT hstarts hcd)
-    (hB.edge_facts hT he)
+  deconKdAt?_of_link (hB.chainStartRule hfacts hstarts hcs) (hB.chainStartRule hfacts hstarts hcd)
+    (hB.edge_facts hfacts he)
 
 /-- A chain the expansion has unfolded is unfolded in the context: its edges and chains are the
 context's. -/
@@ -1922,7 +1922,7 @@ holds with its edge (`BuiltFromSolved.holdsB_chain_of_edge`). -/
 theorem BuiltFromSolved.holdsB_chain {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    {rz : Realization Sig} (hfacts : TermFacts registry)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) (hstarts : ChainStarts l.ctx)
     {π : Nat → Nat → Option (Nat × Nat)} (hπ : EdgesProvided l.ctx rz π)
     {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
@@ -1941,15 +1941,15 @@ theorem BuiltFromSolved.holdsB_chain {registry : GRuleRegistry Sig}
     · unfold chainUnfolded at hu
       simp only [Bool.or_eq_true, List.contains_iff_mem, List.any_eq_true] at hu
       rcases hu with he | ⟨c, hcm, hcp⟩
-      · exact hB.holdsB_chain_of_edge hT hπ he
+      · exact hB.holdsB_chain_of_edge hfacts hπ he
       · cases c with
         | edge s' k' d kd =>
             simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at hcp
             obtain ⟨⟨hs, hk⟩, hcd⟩ := hcp
             subst hs hk
-            have hlt := hB.edge_lt hT hcm
-            have hedgeB := hB.holdsB_edge hT hπ hcm
-            have hkd := hB.deconKdAt?_of_unfolding hT hstarts hcm hc hcd
+            have hlt := hB.edge_lt hfacts hcm
+            have hedgeB := hB.holdsB_edge hfacts hπ hcm
+            have hkd := hB.deconKdAt?_of_unfolding hfacts hstarts hcm hc hcd
             have hlen : rz.iv s' < (instances registry w).length := by
               have := hedgeB
               simp only [Constraint.holdsB, edgeB, Bool.and_eq_true] at this
@@ -1972,7 +1972,7 @@ construction's value. -/
 theorem BuiltFromSolved.matchRead {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    {rz : Realization Sig} (hfacts : TermFacts registry)
     (halone : registry.attackerActionsAloneB = true)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
     (hfaith : OpenNamesFaithful registry l.ctx) {ψ : NNFFormula Sig} {g : Guarded Sig}
@@ -1981,10 +1981,10 @@ theorem BuiltFromSolved.matchRead {registry : GRuleRegistry Sig}
     (hG : GuardsHoldAt registry.theory (traceOfD registry w) g rz.tv rz.iv v w') :
     MatchRead registry (readCtx l.ctx) ψ g rz.tv rz.iv v w' := by
   have hinv := hB.1.invariant
-  obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hT
+  obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hfacts
   obtain ⟨slot, hobs⟩ := h.guardsObservedAt hinv.actionsUnified halone
     (guards_of_guardedUniversals hinv.guardedUniversals hψ hg) (binders_of_guardedOf hg).2.2 hG
-  exact matchRead_of_guardsObserved hT hinv.shape hfaith
+  exact matchRead_of_guardsObserved hfacts.constructorsNormal hinv.shape hfaith
     (fun m hm => laidRealization_tv hm) hψ hg hG
     (fun a b ha hb he => by
       simp only [sameSlot, Bool.or_eq_true, beq_iff_eq]
@@ -2097,7 +2097,7 @@ theorem BuiltFromSolved.edgeProviders {registry : GRuleRegistry Sig}
   have M := S.model
   have hinv := hB.1.invariant
   have hsolved := hB.2.1
-  obtain ⟨cert, -, hff, h, rfl, rfl⟩ := hB.checked M.theory.1
+  obtain ⟨cert, -, hff, h, rfl, rfl⟩ := hB.checked M.carrierFacts.terms
   simp only [firstFailure, firstOf_cons_eq_none] at hff
   obtain ⟨-, -, -, -, hsup, -, hexpl, -, ⟨hpair, hmerge, -⟩, -⟩ := hff
   obtain ⟨hunsup, hshared, -⟩ := supplies_of_supplyFailure hsup
@@ -2114,7 +2114,7 @@ theorem BuiltFromSolved.edgeProviders {registry : GRuleRegistry Sig}
   have hKD := h.toSolvedLaid.kdSupplied hu (fun _ _ _ _ hc => chainUnfolded_of_solved hsolved hc)
     hexpl
   have hSL := h.toSolvedLaid.steplessSupplied hfaith hinv.actionsUnified hu hmerges hunsup hfrfr
-    hkl hkc hinv.nodesOfRegistry hexpl S.builtin.unions hsplits M.argwise
+    hkl hkc hinv.nodesOfRegistry hexpl S.builtin.unions hsplits
   exact ⟨_, h.toSolvedLaid.providers hu hunsup hshared hinv.kuPremisesLogged hkc hKD hSL,
     fun s k t i he _ _ => h.toSolvedLaid.edgesProvided hu hshared he⟩
 
@@ -2135,7 +2135,7 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
     (hlem : LemmasHold registry lemmas)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
     ∃ π, Providers (traceOfD registry w) π ∧ realizesB registry w rz.tv rz.iv π l.ctx = true := by
-  have hT := S.model.theory.1
+  have hfacts := S.model.carrierFacts.terms
   have hinv := hB.1.invariant
   have hfaith : OpenNamesFaithful registry l.ctx :=
     openNamesFaithful_of_unprimedNamesB S.model.names hinv.shape.unprimedNamesB
@@ -2145,16 +2145,16 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
   refine ⟨π, hπ, List.all_eq_true.mpr fun c hc => ?_⟩
   cases c with
   | formula ψ =>
-      exact hB.formulas S hc (hB.evalT_formulas hT S.model.names S.model.actionsAlone
-        (fun ψ hψ _ => hlem ψ hψ _ (hB.validTrace hT) rz.tv rz.iv)
-        (fun ψ g hψ _ hg v w' hG => hB.matchRead hT S.model.actionsAlone hfaith hψ hg hG) ψ
+      exact hB.formulas S hc (hB.evalT_formulas hfacts S.model.names S.model.actionsAlone
+        (fun ψ hψ _ => hlem ψ hψ _ (hB.validTrace hfacts) rz.tv rz.iv)
+        (fun ψ g hψ _ hg v w' hG => hB.matchRead hfacts S.model.actionsAlone hfaith hψ hg hG) ψ
         (Ctx.mem_expand_of_mem hc rfl)) π
-  | edge s k t i => exact hB.holdsB_edge hT hedges hc
-  | chain s k t i => exact hB.holdsB_chain hT hinv.chainStarts hedges hc
+  | edge s k t i => exact hB.holdsB_edge hfacts hedges hc
+  | chain s k t i => exact hB.holdsB_chain hfacts hinv.chainStarts hedges hc
   | irreducible p => exact absurd hc (hinv.noNormalForm p).1
   | irreducibleAC p => exact absurd hc (hinv.noNormalForm p).2
-  | termCondition cond => exact hB.holdsB hT hc (.inr ⟨cond, rfl⟩) π
-  | _ => exact hB.holdsB hT hc (.inl rfl) π
+  | termCondition cond => exact hB.holdsB hfacts hc (.inr ⟨cond, rfl⟩) π
+  | _ => exact hB.holdsB hfacts hc (.inl rfl) π
 
 /-- **The trace built from a solved leaf is a valid trace that realizes the leaf**
 (`BuiltFromSolved.realizesB`, `BuiltFromSolved.validTrace`). -/
@@ -2185,7 +2185,7 @@ theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig}
   have hseed := (hB.1.reachable.reached (SearchNamesUnprimed.of_scope S)
    ).holds_seed S.model.carrierFacts.invariant.noTheoryCases S.model.graphTableOf hreal
   rw [← labelsOf_traceOfD]
-  exact eval.seedNegation _ (hB.validTrace S.model.theory.1) ⟨tv, iv, π, hπ, hseed⟩
+  exact eval.seedNegation _ (hB.validTrace S.model.carrierFacts.terms) ⟨tv, iv, π, hπ, hseed⟩
 
 /-- **A solved leaf yields an attack, whatever the criteria on top of the built-in ones.**  At a leaf the search reaches
 from `ctx₀`, the seed of the negation of the lemma `φ`, and leaves open, and that passes the
@@ -2217,10 +2217,10 @@ theorem SearchReachable.attack_of_solved_anyCriteria {registry : GRuleRegistry S
   obtain ⟨hb, hbr⟩ := built_of_leaf (registry := registry) l
   have hB : BuiltFromSolved registry D lemmas ctx₀ l _ _ :=
     ⟨OpenReachable.of_search S hl hopen, hsolved, hbr⟩
-  obtain ⟨cert, h, hw, -, hfresh, -⟩ := hB.solvedBuilt S.model.theory.1
+  obtain ⟨cert, h, hw, -, hfresh, -⟩ := hB.solvedBuilt S.model.carrierFacts.terms
   have hreplay : (replayD registry (laidTrace registry l.ctx {})).isSome = true := by
     rw [hw]; exact h.replays
-  refine ⟨_, _, hb, hbr, ?_, _, hB.validTrace S.model.theory.1, hB.realized S hlem⟩
+  refine ⟨_, _, hb, hbr, ?_, _, hB.validTrace S.model.carrierFacts.terms, hB.realized S hlem⟩
   simp [check, hreplay, hfresh, hB.violates S hlem eval]
 
 /-- **A solved leaf yields an attack the criteria keep**, the strong form, for the built-in
@@ -2260,10 +2260,10 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
   have hB : BuiltFromSolved registry D lemmas ctx₀ l _ _ :=
     ⟨OpenReachable.of_search S.toAnyCriteriaScope hl hopen, hsolved, hbr⟩
   have hc := S.criteria
-  obtain ⟨cert, h, hw, -, hfresh, hn⟩ := hB.solvedBuilt S.model.theory.1
+  obtain ⟨cert, h, hw, -, hfresh, hn⟩ := hB.solvedBuilt S.model.carrierFacts.terms
   have hreplay : (replayD registry (laidTrace registry l.ctx {})).isSome = true := by
     rw [hw]; exact h.replays
-  refine ⟨_, _, hb, hbr, ?_, _, hB.validTrace S.model.theory.1,
+  refine ⟨_, _, hb, hbr, ?_, _, hB.validTrace S.model.carrierFacts.terms,
     Builtin.nonRedundant_of_nonRedundantB hc.transparent hc.kuUnique hc.kdUnique
       (fun _ => hc.freshNames.2) (fun _ => hc.kdBeforeKu.2) hn,
     hB.realized S.toAnyCriteriaScope hlem⟩
@@ -4645,12 +4645,11 @@ theorem OpenReachable.solvedLaid_of_trace {registry : GRuleRegistry Sig}
     SolvedLaid registry l.ctx cert := by
   have M := S.model
   have hinv := ho.invariant
-  have hT := M.theory.1
   obtain ⟨he, hcl, hi, -, hact, hexpl, -, hmerge, -, -⟩ := conditions_of_firstFailure_trace hff
   have hmerges := mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge
   have hpre : SolvedPre registry l.ctx cert :=
     { nodes := certificate_nodes hc
-      structural := hT
+      facts := M.carrierFacts.terms
       shape := hinv.shape
       noEquationFailure := he
       noClassFailure := hcl
@@ -4687,7 +4686,6 @@ theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
     nonRedundantB registry D (laidTrace registry l.ctx cert) = false := by
   have M := S.model
   have hinv := ho.invariant
-  have hT := M.theory.1
   obtain ⟨-, -, hi, hsup, -, hexpl, hpair, hmerge, -, hg⟩ :=
     conditions_of_firstFailure_trace hff
   obtain ⟨hunsup, hshared, hfg⟩ := supplies_of_supplyFailure hsup
@@ -4707,7 +4705,7 @@ theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
   -- the trace replays, and generates each fresh name once
   have hKD := h.kdSupplied hu (fun _ _ _ _ hcc => chainUnfolded_of_openGoals hg hcc) hexpl
   have hSL := h.steplessSupplied hfaith hinv.actionsUnified hu hmerges hunsup hfrfr hkl hkc
-    hinv.nodesOfRegistry hexpl S.builtin.unions hsplits M.argwise
+    hinv.nodesOfRegistry hexpl S.builtin.unions hsplits
   have hrep := h.replays_of hi hu hunsup hshared hinv.kuPremisesLogged hkc hKD hSL
   have hfr := h.freshUnique hfF hfrfr hfaith hinv.actionsUnified hmerges hfg hsides
   -- so the check's last condition fails in the criteria
@@ -4749,7 +4747,7 @@ theorem OpenReachable.nonRedundantB_of_trace {registry : GRuleRegistry Sig}
     hinv.actionsUnified (mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge)
     hinv.edgesUnified hinv.followed (fun _ _ _ _ hcc => chainUnfolded_of_openGoals hg hcc)
     (fun _ h => (order.get S.criteria.kdBeforeKu.1).ruleOk h)
-    (GRuleRegistry.kuLogged_of_B M.kuLogged) M.actionsAlone M.argwise
+    (GRuleRegistry.kuLogged_of_B M.kuLogged) M.actionsAlone
     S.criteria.transparent S.criteria.illegalCoerce S.criteria.kdFresh hpat S.criteria.kdUnique
     (mergeMoves_nil_of_mergeFailure hmerge)
     S.criteria.kdBeforeKu.2 (kdBeforeKuMoves_nil_of_orderFailure S.criteria.kdBeforeKu.2 hord)
@@ -4913,7 +4911,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           | negatedLogged A s =>
               -- the class's step logs it, or the class observes it: `openContra` closes it
               exact closed (leafCloses_of_openContra (openContra_of_negatedLogged
-                S.model.theory.1 ho.invariant.shape ho.invariant.actionsUnified hf))
+                S.model.carrierFacts.terms ho.invariant.shape ho.invariant.actionsUnified hf))
       | attacker f =>
           cases f with
           | unexplained F s =>
@@ -4983,8 +4981,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           · -- the moves that record where the variable comes from are done: the walk back from
             -- its `KD` to its `KU` closes a cycle of orderings
             obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
-            have hcyc := VariableWalk.cyclicOrder_of_kdOfVariable S.model.theory.1
-              S.model.argwise (fresh.get S.criteria.freshNames.1).grounded
+            have hcyc := VariableWalk.cyclicOrder_of_kdOfVariable S.model.carrierFacts.terms
+              (fresh.get S.criteria.freshNames.1).grounded
               (fun _ h => (order.get S.criteria.kdBeforeKu.1).ruleOk h)
               (GRuleRegistry.kuLogged_of_B S.model.kuLogged) S.criteria.kuUnique
               S.criteria.unions ho.invariant (certificate_nodes hc) hff hp
