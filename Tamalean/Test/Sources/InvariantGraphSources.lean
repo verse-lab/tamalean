@@ -26,8 +26,9 @@ meta import Tamalean.Theories
   it.
 * **The possibility analysis** of Diffie–Hellman keys keeps the invariant of the completeness
   statements, whatever the model, since it gives no case (`keyGraphSource_keepsInvariant`); on
-  `dh.spthy`'s base model it is certified over every trace too, so the scope admits it as a graph
-  source (`GraphScope`).
+  `dh.spthy`'s base model, in the form `certify` reads, the scope admits it as a graph source
+  (`GraphScope`) with its certificate over the traces the model's criteria keep
+  (`SourcesCertified`).
 * **For the criteria's traces**, which `certify` reads (`DefaultGraphSourcesUnderCriteria`): the
   same sources without the constructions at the theory's symbols at the goal, which normal
   construction rules out there: on LAK06 no case of `⊕`, on `dh.spthy` none of `exp`, `mult` and
@@ -237,8 +238,9 @@ open Tamalean.Theories.DHGroup.PossCover in
 /-- **The possibility analysis keeps the invariant of the completeness statements**
 (`GraphSource.KeepsInvariant`), whatever the model: at `KU` of an honest key it gives no case,
 elsewhere it declines (`keyGraphSource`), so there is no case to keep it and none to record a
-step, and its goal, `KU(?0)` logged at `#0`, is an action.  With its certificate over every
-trace (`keyGraphSource_extendsOn`), the scope admits it as a graph source (`GraphScope`). -/
+step, and its goal, `KU(?0)` logged at `#0`, is an action.  So the completeness statements'
+scope admits it as a graph source (`GraphScope`); the statement about a `.spthy` lemma asks its
+certificate over the traces the criteria keep (`LemmaScope.sourcesCertified`). -/
 theorem keyGraphSource_keepsInvariant {S : GProtocolSignature} (registry : GRuleRegistry S)
     [RegistryEvidence registry] (Y : Tamalean.Theories.DHGroup.Symbols S.toGTermSignature)
     (names : List String) :
@@ -250,17 +252,35 @@ theorem keyGraphSource_keepsInvariant {S : GProtocolSignature} (registry : GRule
     · cases h
 
 open Tamalean.Theories.DHGroup.PossCover in
-/-- **On `dh.spthy`'s base model, the possibility analysis is a graph source the completeness
-statements' scope admits** (`GraphScope`): its cases keep the invariant, and it is certified over
-every trace. -/
-example : (keyGraphSource baseRegistry PossibilityLaw.view.S PossibilityLaw.names).KeepsInvariant
-      baseRegistry ∧
-    (keyGraphSource baseRegistry PossibilityLaw.view.S PossibilityLaw.names).ExtendsOn baseRegistry
-      fun _ => True :=
-  ⟨keyGraphSource_keepsInvariant baseRegistry _ _,
-    keyGraphSource_extendsOn baseRegistry PossibilityLaw.view PossibilityLaw.carrier rfl
-      PossibilityLaw.names PossibilityLaw.table PossibilityLaw.table_valid ExposureLaw.payload
-      ExposureLaw.frFromFresh (fun _ => True)⟩
+/-- The possibility analysis on `dh.spthy`'s base model, in the form `certify` reads: the third of
+the model's graph sources for its criteria (`PossibilityLaw.graphSourcesUnderCriteria`). -/
+private abbrev possibility : GraphSource protocolSig :=
+  keyGraphSource baseRegistry PossibilityLaw.view.S PossibilityLaw.names
+
+example : PossibilityLaw.graphSourcesUnderCriteria[2]? = some possibility := rfl
+
+/-- The data of the model's criteria, with the possibility analysis as their graph source. -/
+private abbrev possibilityData : CriteriaData protocolSig :=
+  (HasRedundancyCriteria.criteria (registry := baseRegistry)).checkerData.withGraphSources
+    [possibility]
+
+open Tamalean.Theories.DHGroup.PossCover in
+/-- **On `dh.spthy`'s base model, the possibility analysis in the form `certify` reads is a graph
+source the completeness statements' scope admits**: its cases keep the invariant (`GraphScope`),
+and it is certified over the traces the model's criteria keep (`SourcesCertified`, as
+`LemmaScope.sourcesCertified` asks), by the certificate `certify` reads
+(`CertifiedGraphSourcesOn`, from `keyGraphSource_extendsOn`). -/
+example : Search.GraphScope baseRegistry possibilityData [] ∧
+    Search.SourcesCertified baseRegistry possibilityData []
+      (HasRedundancyCriteria.criteria (registry := baseRegistry)).NonRedundant :=
+  ⟨⟨fun g hg => .inr (by
+      rw [List.mem_singleton.mp hg]
+      exact keyGraphSource_keepsInvariant baseRegistry _ _)⟩,
+    ⟨fun g hg => .inr (by
+      rw [List.mem_singleton.mp hg]
+      exact keyGraphSource_extendsOn baseRegistry PossibilityLaw.view PossibilityLaw.carrier rfl
+        PossibilityLaw.names PossibilityLaw.table PossibilityLaw.table_valid ExposureLaw.payload
+        ExposureLaw.frFromFresh _)⟩⟩
 
 end DH
 

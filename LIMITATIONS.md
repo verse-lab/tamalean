@@ -542,17 +542,20 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
 
 - the completeness statements are about data whose graph sources are the
   entries of a table of the scope, as the frontend registers a model's
-  tables, or other action sources, certified over every trace, each of whose
-  cases keeps the invariant with the goal behind it and records a step at the
-  goal's slot (`ModelScope.graphSources`, `GraphScope`,
-  `GraphSource.KeepsInvariant`): the contexts the checker reaches follow the
+  tables, or other action sources, each of whose cases keeps the invariant with
+  the goal behind it and records a step at the goal's slot
+  (`ModelScope.graphSources`, `GraphScope`, `GraphSource.KeepsInvariant`), and,
+  for the statement about a `.spthy` lemma, certified over the traces the
+  criteria keep (`LemmaScope.sourcesCertified`): the contexts the checker reaches follow the
   plan checker (`Reached`, `checkReductionFromG`), whose cases are there a
   graph source's at a slot without a node or the checker's
   (`checkReductionFromG_cases_of_actions`), so each conjunct's arm for a case of
   a graph source and each move lemma cover the cases any such source adds. Of
   the invariant sources, only the possibility analysis of Diffie–Hellman keys
   is proved to keep the invariant (it gives no case,
-  `keyGraphSource_keepsInvariant` in `Test/Sources/InvariantGraphSources.lean`);
+  `keyGraphSource_keepsInvariant` in `Test/Sources/InvariantGraphSources.lean`,
+  where the form `certify` reads on `dh.spthy` is admitted with the certificate
+  over the criteria's traces that `certify` reads);
   the models that register the exposure analysis, the keyed origin or the own
   outputs of a name (Diffie–Hellman, xor and multiset union) are outside the
   scope (they are outside it by their carrier too); an entry is computed and
@@ -2543,7 +2546,8 @@ table as graph sources (`builtinData`), these premises are the scope's: the
 scope's table condition asks that each entry be checked with the criteria's own
 data and have no leaf closed in Lean's context, which is the entry's certificate
 (`TableScope.checkedOn`), and it asks every other graph source to be certified
-over every trace (`GraphScope`). So `certify_proves_lemma` states that `certify` proves
+over the traces the criteria keep (`LemmaScope.sourcesCertified`), as `certify`
+reads a model's sources for its criteria. So `certify_proves_lemma` states that `certify` proves
 a lemma of the scope as the `.spthy` file states it, over every trace against
 the full attacker (`ModuloTheory.Holds` over
 `GRuleRegistry.withDestructorConstructions`), reports an attack, or runs out of
@@ -2626,13 +2630,16 @@ context has that sort condition as it is, from the `fr` node of the step that
 takes `Fr` of the name, so a case may leave it out (`termCondition_mem_caseAt`),
 and `source_table` keeps only the entries the kernel decides are in the scope
 (`SourceEntry.scopeB`). The model's table reaches the search as its graph
-sources, next to other sources the scope admits: action sources, certified over
-every trace, each of whose cases keeps the invariant below with the goal behind
-it and contains a node at the goal's slot (`ModelScope.graphSources`,
-`GraphScope`, `GraphSource.KeepsInvariant`), which the table's entries are too
+sources, next to other sources the scope admits: action sources each of whose
+cases keeps the invariant below with the goal behind it and contains a node at
+the goal's slot (`ModelScope.graphSources`, `GraphScope`,
+`GraphSource.KeepsInvariant`), which the table's entries are too
 (`TableScope.keepsInvariant`), and which a source that gives no case is once its
 goal is an action (`GraphSource.KeepsInvariant.of_noCases`), as the possibility
-analysis of Diffie–Hellman keys. The model's part asks nothing of the rules
+analysis of Diffie–Hellman keys. Their certificates are over the criteria's
+traces, which the model's part does not know, so the statement about a lemma
+asks them (`LemmaScope.sourcesCertified`, beside a table of the scope, whose
+entries need none). The model's part asks nothing of the rules
 that conclude `KD`: every node records the conclusions of its rule instance,
 which the merges and the ordering moves read, and where the registry's
 evidence does not say that only `irecv` and the deconstruction rules conclude

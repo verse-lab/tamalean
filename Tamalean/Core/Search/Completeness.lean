@@ -104,7 +104,8 @@ from them, and a fourth, of what `certify` gets, from the third:
   graph sources), the plan checker's soundness premises are the scope's: the scope asks that each
   entry of the table be checked with the criteria's own data and have no leaf closed in Lean's
   context, which is the entry's certificate (`TableScope.checkedOn`), and that every other graph
-  source be certified over every trace (`GraphScope`).  For a lemma whose bridges
+  source be certified over the traces the criteria keep (`LemmaScope.sourcesCertified`).  For a
+  lemma whose bridges
   the kernel decides (`TraceFormula.stuckInvariantB`), the lemma then holds as the `.spthy` file
   states it, over every trace against the full attacker.  What is left are the kernel's decisions
   and the model's declarations: its facts about its rules (`SplitFacts`, `MergeFacts`), the
@@ -126,8 +127,8 @@ attacker's rules the checker builds nodes of, `pub` and `gen_fresh`, each rule c
 logging it and each logging a `KU` concluding it, `fr` the only rule concluding `Fr`), graph
 sources that are the entries of a source table of checked plans whose goals are as a seed is, but
 for a sort condition, and whose cases record a step at their goal's slot (`TableScope`), or
-sources certified over every trace whose cases keep the invariant and record a step at their
-goal's slot (`GraphScope`, `GraphSource.KeepsInvariant`), symbol tables with every fact and action
+sources whose cases keep the invariant and record a step at their goal's slot (`GraphScope`,
+`GraphSource.KeepsInvariant`), symbol tables with every fact and action
 symbol (`TablesComplete`), no public name
 of a rule with a prime, which no quoted name of Tamarin has and every name the construction gives
 an open public variable has (`ModelScope`).  The seed, the context the search
@@ -894,26 +895,43 @@ end TableScope
 
 /-- **The graph sources of the scope**, of data `D` beside a source table `table`: every graph
 source of `D` is an entry of the table, as a graph source (`SourceEntry.toGraphSource`), or a
-source whose cases keep the invariant (`GraphSource.KeepsInvariant`) and that is certified over
-every trace (`GraphSource.ExtendsOn`), as a source that is an invariant of the model's rules is
-by its own covering proof.  The table's entries are certified by their plan checks
-(`TableScope.checkedOn`) and keep the invariant because their leaves are contexts the checker
-reaches (`TableScope.keepsInvariant`), so that every graph source of the scope keeps the
-invariant (`ModelScope.keepsInvariant`) and is certified, as the statement about a `.spthy` lemma
-reads (`certify_proves_lemma`).  Data whose graph sources are the table's entries are in it
-(`GraphScope.ofTable`), and so are data without graph sources. -/
+source whose cases keep the invariant (`GraphSource.KeepsInvariant`).  The table's entries keep
+the invariant because their leaves are contexts the checker reaches
+(`TableScope.keepsInvariant`), so that every graph source of the scope does
+(`ModelScope.keepsInvariant`).  What a source must be to be sound, its certificate, is asked by
+the statement about a `.spthy` lemma, which knows the criteria (`LemmaScope.sourcesCertified`).
+Data whose graph sources are the table's entries are in it (`GraphScope.ofTable`), and so are data
+without graph sources. -/
 structure GraphScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (table : List (SourceEntry Sig)) : Prop where
-  /-- Every graph source is an entry of the table, or a source certified over every trace whose
-  cases keep the invariant. -/
-  sources : ∀ g ∈ D.graphSources, (∃ e ∈ table, g = e.toGraphSource) ∨
-    g.KeepsInvariant registry ∧ g.ExtendsOn registry fun _ => True
+  /-- Every graph source is an entry of the table, or a source whose cases keep the invariant. -/
+  sources : ∀ g ∈ D.graphSources, (∃ e ∈ table, g = e.toGraphSource) ∨ g.KeepsInvariant registry
 
 /-- **Data whose graph sources are a table's entries are in the scope with the table**, as the
 frontend registers a model's tables (`SourceEntry.graphSources`). -/
 theorem GraphScope.ofTable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {table : List (SourceEntry Sig)} (h : D.graphSources = SourceEntry.graphSources table) :
     GraphScope registry D table where
+  sources g hg := by
+    rw [h] at hg
+    obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
+    exact .inl ⟨e, he, rfl⟩
+
+/-- **The graph sources are certified over the traces `NR` keeps, beside a source table**: every
+graph source of `D` is an entry of the table, whose plan check certifies it where the table is of
+the scope (`TableScope.checkedOn`), or is certified over those traces itself
+(`GraphSource.ExtendsOn`), as `certify` reads a model's sources for its criteria
+(`CertifiedGraphSourcesOn`).  Data whose graph sources are the table's entries are so
+(`SourcesCertified.ofTable`). -/
+structure SourcesCertified (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (table : List (SourceEntry Sig)) (NR : GDetailedTrace Sig → Prop) : Prop where
+  /-- Every graph source is an entry of the table, or certified over the traces `NR` keeps. -/
+  sources : ∀ g ∈ D.graphSources, (∃ e ∈ table, g = e.toGraphSource) ∨ g.ExtendsOn registry NR
+
+/-- **Data whose graph sources are a table's entries are certified beside the table.** -/
+theorem SourcesCertified.ofTable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {table : List (SourceEntry Sig)} {NR : GDetailedTrace Sig → Prop}
+    (h : D.graphSources = SourceEntry.graphSources table) : SourcesCertified registry D table NR where
   sources g hg := by
     rw [h] at hg
     obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
@@ -982,8 +1000,9 @@ structure ModelScope (registry : GRuleRegistry Sig)
   data without the graph sources (the criteria's own data, as `source_table` computes the table),
   whose leaves keep the invariant and each of whose cases records a step at the goal's slot
   (`TableScope`), as the frontend registers a model's tables (`SourceEntry.graphSources`); and
-  sources certified over every trace whose cases keep the invariant
-  (`GraphSource.KeepsInvariant`), such as the possibility analysis of Diffie–Hellman keys.  A model
+  sources whose cases keep the invariant (`GraphSource.KeepsInvariant`), such as the possibility
+  analysis of Diffie–Hellman keys, whose certificate the statement about a `.spthy` lemma asks
+  over the traces the criteria keep (`LemmaScope.sourcesCertified`).  A model
   without tables has the empty one.  The models that register the other invariant sources of
   Diffie–Hellman, xor and multiset union are outside the scope until their cases are proved to
   keep the invariant (they are outside it by their carrier too). -/
@@ -1150,7 +1169,7 @@ theorem ModelScope.keepsInvariant {registry : GRuleRegistry Sig} {D : CriteriaDa
   match M.graphScope.sources g hg with
   | .inl ⟨_, he, h⟩ => h ▸ M.tableScope.keepsInvariant M.carrierFacts.invariant M.rulesPass
       M.attacker M.sides he
-  | .inr h => h.1
+  | .inr h => h
 
 /-- **Every graph source of a model of the scope is an action source each of whose cases records a
 step at its goal's slot** (`GraphSource.RecordsGoalStep`), as the progress lemmas read it. -/
@@ -5465,6 +5484,19 @@ structure LemmaScope (registry : GRuleRegistry Sig)
   seed : (Seed.certifySeed φ lemmas).seedScopeB registry.theory = true
   negationDecided : TraceEval.decidesB registry.theory (φ.toNNF false) = true
   guarded : φ.guardedB = true
+  /-- **The graph sources are certified over the traces the criteria keep**, beside a source
+  table of the scope (`SourcesCertified`, over the four built-in criteria's non-redundant traces):
+  the table's entries are certified by their plan checks (`TableScope.checkedOn`), and every other
+  graph source carries its own certificate, as `certify` reads a model's sources for its criteria
+  (`CertifiedGraphSourcesOn`).  It is asked here, and not of the model (`GraphScope`), because the
+  certificate is over the criteria's traces, which the model's part does not know.  The field
+  names its own table: the model's is chosen inside an existential (`ModelScope.graphSources`),
+  so a field that exempted the entries of the model's table could be met only with certificates
+  for them.  Where the graph sources are a table's entries, the model's table and its proof meet
+  it (`SourcesCertified.ofTable`).  Only the statement about a `.spthy` lemma reads it
+  (`certify_proves_lemma`). -/
+  sourcesCertified : ∃ table, TableScope registry (D.withGraphSources []) table ∧
+    SourcesCertified registry D table (Builtin.criteria registry heads fresh order).NonRedundant
 
 /-- A lemma of the scope gives a seed of the scope. -/
 theorem LemmaScope.scope {registry : GRuleRegistry Sig}
@@ -5620,9 +5652,9 @@ what the search from the seed of `φ` answers `certify` is
 * or a failure, and then only where the search ran out of fuel at every leaf it failed with.
 
 The plan checker's soundness premises are the scope's (`certify_proves`): each graph source is
-an entry of the scope's table, certified by its plan check with the criteria's own data, which the
-scope asks for (`TableScope.checkedOn`, `SourceEntry.graphExtendsOn`), or a source the scope asks
-to be certified over every trace (`GraphScope`).  The
+an entry of a table of the scope, certified by its plan check with the criteria's own data
+(`TableScope.checkedOn`, `SourceEntry.graphExtendsOn`), or a source that the scope asks to be
+certified over the traces the criteria keep (`LemmaScope.sourcesCertified`).  The
 criteria's evidence is sound
 by the model's facts about its rules (`Builtin.evidence_sound`: `SplitFacts`, `MergeFacts`).  The
 lemma's formula over the traces the criteria keep is the lemma over every trace
@@ -5660,14 +5692,14 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory regist
             .failure msg) := by
   let := Builtin.evidence registry heads hm fresh order
   have := Builtin.evidence_sound registry heads hf hm fresh order
-  obtain ⟨T, hT, hG⟩ := S.model.graphSources
-  -- each graph source is certified: an entry of the model's table by its plan check, with the
-  -- criteria's own data, and every other source of the scope over every trace
+  obtain ⟨T, hT, hG⟩ := S.sourcesCertified
+  -- each graph source is certified: an entry of the scope's table by its plan check, with the
+  -- criteria's own data, and every other source by its own certificate
   have hsrc : ∀ g ∈ SourceEntry.graphSources table,
       g.ExtendsOn registry (Builtin.criteria registry heads fresh order).NonRedundant :=
     fun g hg => match hG.sources g hg with
       | .inl ⟨_, he, h⟩ => h ▸ SourceEntry.graphExtendsOn registry _ (hT.checkedOn _ he)
-      | .inr h => GraphSource.ExtendsOn.weaken h.2 fun _ _ => trivial
+      | .inr h => h
   rcases certify_proves S hL (Builtin.criteria registry heads fresh order)
       (G := SourceEntry.graphSources table) hsrc rfl fuel raise builtinCriteria
       noun probablyFalse with ⟨d, hc, hl, hh⟩ | ht | hfu
