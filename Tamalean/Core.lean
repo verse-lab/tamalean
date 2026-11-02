@@ -101,6 +101,7 @@ public import Tamalean.Core.Search.Completeness
 public import Tamalean.Core.ModuloE.QuotientSemantics
 public import Tamalean.Core.Normalized.QuotientTransfer
 public import Tamalean.Core.NonRedundant.Redundancy
+public import Tamalean.Core.NonRedundant.Restrictions
 public import Tamalean.Core.NonRedundant.Merges
 public import Tamalean.Core.NonRedundant.DeconstructionFirst
 public import Tamalean.Core.NonRedundant.Known

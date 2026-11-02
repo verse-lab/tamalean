@@ -1,0 +1,33 @@
+theory Embedded
+begin
+
+builtins: hashing
+
+functions: c/0
+
+// Tamarin's desugaring: the variables of the rule, and the terms over them alone, move into the
+// action `Restr_R_k`, one new variable per occurrence; the `let` binding applies first
+rule R:
+  let z = h(w) in
+  [ In(<x, y, w>) ]
+  --[ _restrict(x = y | x = z), Got(x),
+      _restrict(All #j. A(x) @ #j ==> #j < #NOW),
+      _restrict(All m #i. B(<m, x, y>) @ #i ==> m = c) ]->
+  [ ]
+
+rule S:
+  [ Fr(~n) ] --[ A(h(~n)), B(<~n, ~n, ~n>) ]-> [ Out(~n) ]
+
+rule Setup:
+  [ Fr(~k) ] --> [ !Key(~k) ]
+
+rule Send:
+  [ !Key(k), Fr(~m) ] --[ Sent(~m) ]-> [ Out(<~m, h(<k, ~m>)>) ]
+
+rule Recv:
+  [ !Key(k), In(<m, t>) ] --[ _restrict(t = h(<k, m>)), Accept(m) ]-> [ ]
+
+// true under `Restr_Recv_1` only
+lemma auth: "All m #i. Accept(m) @ #i ==> Ex #s. Sent(m) @ #s & #s < #i"
+
+end

@@ -1,0 +1,5 @@
+theory ErrRestrictionTwice
+begin
+rule R: [ In(x) ] --[ _restrict(x = 'a') ]-> [ ]
+restriction Restr_R_1: "All #i. F"
+end

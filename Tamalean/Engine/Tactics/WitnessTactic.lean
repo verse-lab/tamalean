@@ -309,7 +309,8 @@ def witnessReport (goal : WitnessGoal) (sig w : Expr) : MetaM String :=
 
 /-- `witness w`: close the goal by the witness `w`, checked by the kernel. -/
 def witnessCore (wStx : Syntax) : TacticM Unit := do
-  let g ← getMainGoal
+  let g ← Refutation.Checker.enterRestrictions (← getMainGoal)
+  replaceMainGoal [g]
   g.withContext do
     let t ← instantiateMVars (← g.getType)
     let some goal ← witnessGoal? t

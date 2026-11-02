@@ -2347,6 +2347,7 @@ the bridge, where its formula is bridgeable.  Where it is not, no trace is built
 says why. -/
 def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) : TacticM Unit := do
+  replaceMainGoal [← enterRestrictions (← getMainGoal)]
   let t ← (← getMainGoal).getType
   -- a goal proved by a trace: the trace is built from the search for the opposite lemma
   if let some goal ← Witness.Tactic.witnessGoal? t then
@@ -2415,6 +2416,7 @@ trace (`DefaultGraphSources`) and not those under its criteria; handwritten grap
 the search (`usingCertificate`). -/
 def certifyAllTracesCore (usingStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) : TacticM Unit := do
+  replaceMainGoal [← enterRestrictions (← getMainGoal)]
   let t ← (← getMainGoal).getType
   let refuse : String → TacticM Unit := fun what => throwError "certify_all_traces: this \
     tactic proves an all-traces lemma over every trace (`ModuloTheory.Holds registry φ`, \

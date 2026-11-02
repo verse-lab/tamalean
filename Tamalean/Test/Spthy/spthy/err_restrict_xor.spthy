@@ -1,0 +1,6 @@
+theory ErrRestrictXor
+begin
+builtins: xor
+rule R: [ In(x) ] --[ _restrict(All m #i. B(m XOR x) @ #i ==> F) ]-> [ ]
+rule S: [ In(x) ] --[ B(x) ]-> [ ]
+end

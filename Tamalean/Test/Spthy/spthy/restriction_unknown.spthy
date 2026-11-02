@@ -1,0 +1,15 @@
+theory Unknown
+begin
+
+rule Ping:
+  [ In(x) ] --[ Ping(x) ]-> [ ]
+
+// no rule has `Pong`: so no `Ping` is admitted
+restriction answered: "All x #i. Ping(x) @ #i ==> Ex #j. Pong(x) @ #j"
+
+// holds on every trace
+restriction vacuous: "All x #i. Pong(x) @ #i ==> F"
+
+lemma no_ping: "All x #i. Ping(x) @ #i ==> F"
+
+end
