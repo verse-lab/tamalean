@@ -4,10 +4,12 @@ public import Tamalean.Core.Search.Completeness
 public import Tamalean.Examples.Minimal.Properties
 public import Tamalean.Examples.DH.Properties
 public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Test.FullAttacker.Bridge
 meta import Tamalean.Core.Search.Completeness
 meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Examples.DH.Properties
 meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Test.FullAttacker.Bridge
 import all Tamalean.Core
 import all Tamalean.Core.EngineNames
 import all Tamalean.Core.FullAttacker.Bridge
@@ -139,6 +141,7 @@ import all Tamalean.Core.Search.FormulaMoves
 import all Tamalean.Core.Search.FormulasHold
 import all Tamalean.Core.Search.FreshMoves
 import all Tamalean.Core.Search.GoalReader
+import all Tamalean.Core.Search.GroundCertificate
 import all Tamalean.Core.Search.GraphProgress
 import all Tamalean.Core.Search.GuardedSeed
 import all Tamalean.Core.Search.GuardsMatch
@@ -299,14 +302,23 @@ structures of hypotheses, one for each known gap.  This file checks
   class of a step that does not log it, has a move there: the origin of the `KU`, which the
   search's last tier proposes where the criteria merge two loggings of one `KU`, and whose cases
   close;
-* that no gap is left: no hypothesis of the statements is marked as one (its docstring would
-  start with `TODO (completeness gap):`), and `LIMITATIONS.md` (§6.1) lists none;
+* that a signing model (`builtins: signing`, the model `SigModel` of
+  `Tamalean/Test/FullAttacker/Bridge.lean`) is in the scope where the gaps of its ground layer hold
+  (`GroundGaps`): its theory certificate is the ground layer's (`TheoryCertificate.of_ground`), its
+  other conditions the kernel decides, and the statement about a `.spthy` lemma applies to a lemma
+  about its accepted messages, with the gaps as its only hypotheses beyond the kernel's decisions
+  and the model's declarations; and that four of the gaps are false on it as stated, as their
+  docstrings say;
+* which gaps are left: the hypotheses marked as one (their docstring starts with
+  `TODO (completeness gap):`) are the fields of the ground layer's gaps, and `LIMITATIONS.md`
+  (§6.1) lists them; and that the statements for a carrier without an equational builtin use none
+  of them: MinimalPSK's model is in the scope through no declaration marked as a gap;
 * how many invariants the central list has (`Invariant`, one field per invariant the search
   maintains), and that each field is documented.  `LIMITATIONS.md` lists them (§6.1), one row
   each; an invariant added or removed changes the count here;
-* how many facts the proofs read of the carrier (`CarrierFacts`, and the structures of its
-  fields: `InvariantFacts`, `NoTheoryCases`, `SearchFacts`, `TermFacts`), and that each is
-  documented.  `LIMITATIONS.md` lists them (§6.1), one row each; a fact added or removed changes
+* how many facts the proofs read of the carrier (the theory certificate, `TheoryCertificate`,
+  and the structures of its fields: `InvariantFacts`, `NoTheoryCases`, `SearchFacts`,
+  `TermFacts`), and that each is documented.  `LIMITATIONS.md` lists them (§6.1), one row each; a fact added or removed changes
   the count here.
 -/
 
@@ -1372,8 +1384,9 @@ private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks regis
   RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
-/-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants or
-groups, argument-wise at every constructor, rules without destructors whose side conditions are on
+/-- **MinimalPSK's model is in the scope**: its theory certificate from a structural carrier
+without tables of variants or groups, argument-wise at every constructor
+(`TheoryCertificate.of_structural`), rules without destructors whose side conditions are on
 variables, Tamarin's intruder (the attacker's rules, `pub` and `gen_fresh`, the construction rule
 of every constructor, each rule concluding a `KU` logging it and each logging a `KU` concluding
 it, `fr` the only rule concluding `Fr`), its table as its graph sources, every entry of it in the
@@ -1382,7 +1395,7 @@ record, and with no leaf closed in Lean's context, which the kernel decides
 (`TableScope.of_scopeB`), symbol tables with every fact and action symbol, and no public name with
 a prime. -/
 theorem modelScope : ModelScope registry D where
-  theory := by decide +kernel
+  theory := .of_structural (by decide +kernel) fun f => by cases f <;> decide +kernel
   rules := by decide +kernel
   attacker := by decide +kernel
   inFromSend := by decide +kernel
@@ -1392,7 +1405,6 @@ theorem modelScope : ModelScope registry D where
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
-  argwise := fun f => by cases f <;> decide +kernel
   graphTable := ⟨registry_sourceTable,
     TableScope.of_scopeB evidence_eq rfl
       (fun e he => (registry_sourceTable.checked e he).checks) (by decide +kernel)
@@ -1460,6 +1472,91 @@ example (fuel : Nat) := certify_proves_lemma registry_splitFacts registry_mergeF
   nonceSecrecyScope (by decide +kernel) (by simp) fuel "" true "attack" []
 
 end MinimalPSK
+
+/-! ## A signing model is in the scope, with the gaps of its ground layer
+
+The signing model of `Tamalean/Test/FullAttacker/Bridge.lean` (`builtins: signing`): its carrier
+is a ground layer, the equation `verify(sign(m, k), m, pk(k)) = true` over the model's destructor
+layer, and its rule `Accept` logs `Accepted(m, verify(s, m, pk(k)))`.  The statements are about
+the search on the model with the equation, where the gaps of the ground layer hold
+(`GroundGaps`). -/
+
+section Signing
+
+open Tamalean.Test.FullAttacker.Bridge.SigModel
+
+/-- The data `certify` runs with on the model (`builtinData`): its criteria's, the four built-in
+ones, without graph sources, since the frontend has no source table for a carrier that is not
+structural. -/
+abbrev sigD := builtinData registry [registryPairingHead] registry_mergeFacts
+  (some registryFreshNames) (some registryDeconstructionFirst) []
+
+/-- They are the data of the model's criteria, as the frontend registers them. -/
+example : sigD = (HasRedundancyCriteria.criteria (registry := registry)).checkerData := rfl
+
+/-- **The signing model is in the model's part of the scope, where the gaps of its ground layer
+hold**: its theory certificate is the ground layer's (`TheoryCertificate.of_ground`), over the
+model's destructor layer, which is argument-wise at every constructor and has no table of variants
+and no group; the kernel decides every other condition, as for MinimalPSK, with the empty source
+table. -/
+theorem sigModelScope (gaps : GroundGaps registry groundRules) : ModelScope registry sigD where
+  theory := .of_ground rfl (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
+    rfl rfl gaps
+  rules := by decide +kernel
+  attacker := by decide +kernel
+  inFromSend := by decide +kernel
+  frFromFresh := by decide +kernel
+  nameRules := by decide +kernel
+  kuLogged := by decide +kernel
+  kuConcluded := by decide +kernel
+  frOnlyFromFr := by decide +kernel
+  sides := by decide +kernel
+  graphTable := ⟨[], TableScope.nil, GraphTable.nil rfl⟩
+  tables := ⟨fun s => by cases s; decide +kernel, fun a => by cases a <;> decide +kernel⟩
+  names := by decide +kernel
+  actionsAlone := by decide +kernel
+
+/-- A message accepted with a valid signature was signed.  Its seed observes `Accepted(?m, true)`,
+which `Accept`'s action `Accepted(m, verify(s, m, pk(k)))` meets only modulo the equation. -/
+private def accepted : TraceFormula protocolSig :=
+  tamarinFormula All m #i. Accepted(m, true()) @ #i ==> Ex k #j. Signed(m, k) @ #j
+
+/-- **The lemma is in the scope of the statement about a lemma** (`LemmaScope`), where the gaps of
+the ground layer hold: the model's part above, the four built-in criteria, and the lemma's part,
+which the kernel decides. -/
+private theorem acceptedScope (gaps : GroundGaps registry groundRules) :
+    LemmaScope registry sigD accepted [] [registryPairingHead] (some registryFreshNames)
+      (some registryDeconstructionFirst) where
+  model := sigModelScope gaps
+  criteria := CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
+  closed := by decide +kernel
+  seed := by decide +kernel
+  negationDecided := by decide +kernel
+  guarded := by decide +kernel
+
+/-- **The statement about a `.spthy` lemma applies to the signing model** (`certify_proves_lemma`),
+over the search on the model with the equation: `certify` proves the lemma against the full
+attacker, reports an attack on it, or runs out of fuel, whatever the fuel, where the gaps of the
+ground layer hold.  They are its only hypotheses beyond the kernel's decisions and the model's
+declarations (`registry_splitFacts`, `registry_mergeFacts`, `FullAttackerRequirements`). -/
+example (gaps : GroundGaps registry groundRules) (fuel : Nat) :=
+  certify_proves_lemma registry_splitFacts registry_mergeFacts (acceptedScope gaps)
+    (by decide +kernel) (by simp) fuel "" true "attack" []
+
+/-! Four of the gaps are false on the model as stated, as their docstrings say, so the statement
+says nothing of it until they go: the carrier's flag is off (`GroundGaps.syntactic`), the
+argument-wise gate leaves out `verify` and `true` (`GroundGaps.argwise`), and normalization does
+not commute with `verify` (`GroundGaps.constructorsNormal`); the fourth,
+`GroundGaps.equatedRuleHeads`, needs a context, and its docstring gives one. -/
+
+example : registry.theory.constructorStructural = false := rfl
+example : registry.theory.argwise .verify = false ∧ registry.theory.argwise .true = false := by
+  decide +kernel
+example : registry.theory.normTerm (.func .verify [.func .sign [.fresh 0, .fresh 1], .fresh 0,
+    .func .pk [.fresh 1]]) = .func .true [] := by
+  decide +kernel
+
+end Signing
 
 /-! ## The seed's part of the scope, decided on a lemma's seed -/
 
@@ -2011,7 +2108,7 @@ abbrev knownD := (HasRedundancyCriteria.criteria (registry := registry)).checker
 
 /-- **The model is in the scope**, with the empty source table. -/
 theorem knownLateModelScope : ModelScope registry knownD where
-  theory := by decide +kernel
+  theory := .of_structural (by decide +kernel) fun f => by cases f <;> decide +kernel
   rules := by decide +kernel
   attacker := by decide +kernel
   inFromSend := by decide +kernel
@@ -2021,7 +2118,6 @@ theorem knownLateModelScope : ModelScope registry knownD where
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
-  argwise := fun f => by cases f <;> decide +kernel
   graphTable := ⟨[], TableScope.nil, GraphTable.nil rfl⟩
   tables := ⟨nofun, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
@@ -2102,23 +2198,69 @@ lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/
 #guard_msgs in
 #eval markedFields ``EvaluatorGap
 
-/-- The declarations of the statements' namespace whose docstring starts with
-`TODO (completeness gap):`: a hypothesis of a statement that is a gap. -/
-meta def markedGaps : MetaM (List Name) := do
-  let env ← getEnv
-  let mut out := []
-  for (n, _) in env.constants.toList do
-    if (`Tamalean.Core.Refutation.Search).isPrefixOf n then
-      if ((← findDocString? env n).getD "").startsWith "TODO (completeness gap):" then
-        out := n :: out
-  return out
+/-- Whether the docstring of the declaration `n` marks it as a gap: it starts with
+`TODO (completeness gap):`. -/
+meta def isMarked (n : Name) : MetaM Bool :=
+  return ((← findDocString? (← getEnv) n).getD "").startsWith "TODO (completeness gap):"
 
-/-! No gap is left: the statements take no hypothesis on the moves, nor on the trace read off a
-leaf. -/
+/-- The declarations of the statements' namespace marked as a gap, a hypothesis of a statement
+that is a gap, in the namespace and in order. -/
+meta def markedGaps : MetaM (List String) := do
+  let mut out := #[]
+  for (n, _) in (← getEnv).constants.toList do
+    if (`Tamalean.Core.Refutation.Search).isPrefixOf n then
+      if ← isMarked n then
+        out := out.push (n.replacePrefix `Tamalean.Core.Refutation.Search .anonymous).toString
+  return (out.qsort (· < ·)).toList
+
+/-! The gaps left are the fields of the ground layer's gaps (`GroundGaps`), each of a fact of the
+theory certificate that a ground layer does not give yet.  The statements take no other: none on
+the moves, nor on the trace read off a leaf. -/
+
+/--
+info: ["GroundGaps.argwise", "GroundGaps.constructorsNormal", "GroundGaps.dataPass", "GroundGaps.equatedAvoiding",
+  "GroundGaps.equatedRuleHeads", "GroundGaps.rewrites", "GroundGaps.syntactic"]
+-/
+#guard_msgs in
+#eval markedGaps
+
+/-- info: (7, 7) -/
+#guard_msgs in
+#eval markedFields ``GroundGaps
+
+/-- The declarations marked as a gap that the declaration `n` uses, itself or through the
+declarations of the project it uses, their statements and their proofs. -/
+meta def gapsUsed (n : Name) : MetaM (List Name) := do
+  let env ← getEnv
+  let mut seen : NameSet := {}
+  let mut todo := #[n]
+  let mut out := #[]
+  while !todo.isEmpty do
+    let m := todo.back!
+    todo := todo.pop
+    unless seen.contains m do
+      seen := seen.insert m
+      if ← isMarked m then out := out.push m
+      if let some ci := env.find? m then
+        for c in ci.getUsedConstantsAsSet do
+          if (`Tamalean).isPrefixOf c && !seen.contains c then todo := todo.push c
+  return out.toList
+
+/-! **No field is a gap for a carrier without an equational builtin**: the certificate of such a
+carrier (`TheoryCertificate.of_structural`), and MinimalPSK's model in the scope, use no
+declaration marked as a gap; the signing model's does, through the gaps of its ground layer. -/
 
 /-- info: [] -/
 #guard_msgs in
-#eval markedGaps
+#eval gapsUsed ``TheoryCertificate.of_structural
+
+/-- info: [] -/
+#guard_msgs in
+#eval gapsUsed ``modelScope
+
+/-- info: 7 -/
+#guard_msgs in
+#eval return (← gapsUsed ``sigModelScope).length
 
 /-! ## The central list of invariants -/
 
@@ -2137,7 +2279,7 @@ meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
 
 /-- info: (3, 3) -/
 #guard_msgs in
-#eval documentedFields ``CarrierFacts
+#eval documentedFields ``TheoryCertificate
 
 /-- info: (2, 2) -/
 #guard_msgs in

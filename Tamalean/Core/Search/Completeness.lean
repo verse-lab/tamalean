@@ -118,9 +118,10 @@ steps that cost none (`Memo.step_lt`), and takes the steps of `SearchReachable`
 (`synthPlanE_leaves`, in `Driver.lean`).
 
 **The scope** (`Scope`): conditions on a model, on its criteria and on a seed, each decided once per
-model or on the seed.  The model: a carrier without an equational builtin (structural,
-argument-wise at every constructor, no table of variants, no group), rules that apply no
-destructor and whose side conditions are sort conditions on variables, Tamarin's intruder (the
+model or on the seed.  The model: a carrier that gives the theory certificate, the facts the
+proofs read of it (`TheoryCertificate`), as every carrier without an equational builtin does
+(structural, argument-wise at every constructor, no table of variants, no group), rules that apply
+no destructor and whose side conditions are sort conditions on variables, Tamarin's intruder (the
 attacker's rules the checker builds nodes of, `pub` and `gen_fresh`, each rule concluding a `KU`
 logging it and each logging a `KU` concluding it, `fr` the only rule concluding `Fr`), graph
 sources that are the entries of a source table of checked plans whose goals are as a seed is, but
@@ -137,8 +138,10 @@ over any criteria (`AnyCriteriaScope`), whose criteria include the four built-in
 elements (`BuiltinIncluded`), on which the invariant and the general form of the attack hold; the
 criteria: exactly the four built-in ones with their forbidden patterns, with a search that
 substitutes definitions as soon as it has them, as `certify`'s does by default (`CriteriaScope`),
-which the strong form and the statements built on it read.  A later theory relaxes a field of the
-carrier, and adds its own.
+which the strong form and the statements built on it read.  A theory gives the certificate, or
+takes the facts it does not give as gaps: a ground layer over a carrier without an equational
+builtin, the carrier of a model with `builtins: signing`, does so (`TheoryCertificate.of_ground`,
+in `GroundCertificate.lean`).
 
 **The invariant** (`Invariant`): what holds of every context the checker reaches from such a
 seed (`Reached`: by any reduction the checker accepts, in any plan, written by hand or not, whose
@@ -160,7 +163,8 @@ case of the table, as a graph source, renames into the using context: where the 
 are a table's entries, a case of the plan checker is a case of the table or of the checker
 (`GraphTable.cases`).
 
-**The gaps.**  None is left for the scope.  Every way an open leaf fails the solved check has a
+**The gaps.**  None is left for a carrier without an equational builtin, whose certificate has
+no gap (`TheoryCertificate.of_structural`).  Every way an open leaf fails the solved check has a
 move, a closer that closes it, or does not occur (`SearchReachable.move_of_unsolved`), the trace
 check included: at a leaf that fails only it, the trace read off the leaf replays, generates each
 fresh name once and meets the built-in criteria (`OpenReachable.nonRedundantB_eq_false`,
@@ -173,7 +177,10 @@ seeded lemmas hold on every valid trace (`LemmasHold`).  A gap found later is a 
 statements, a field of a structure by what it is about, whose docstring starts with
 `TODO (completeness gap):` and says what the gap is, the smallest model where it fails, if one is
 known, and what would discharge it; `LIMITATIONS.md` lists such fields, and the test
-`Tamalean/Test/Search/Completeness.lean` pins that none is left.
+`Tamalean/Test/Search/Completeness.lean` pins them.  The ground layer's are the facts of the
+certificate it does not give yet (`GroundGaps`): the statements hold of a model with ground
+equations where they hold, and four of them are false as stated, standing for readers that must
+be proved again modulo the theory.
 
 **What is proved here.**  That the construction runs on every leaf (`SolvedForm.built_of_leaf`):
 it reads a trace off the leaf's graph (`SolvedForm.laidTrace`), one step for each class of slots,
@@ -318,8 +325,10 @@ the data as the terms the kernel checks and the resources the search and the ker
 `Wanted.accepts`), so nothing is assumed of that choice.
 
 **Other classes.**  The statements are for the scope above.  Beyond it, the gaps change:
-* *a ground equation* (`signing`, `revealing-signing`): the carrier is not structural, and its
-  criteria are pairing, the merges and eager splitting only;
+* *a ground equation* (`signing`, `revealing-signing`): in the scope where the gaps of its ground
+  layer hold (`GroundGaps`), the search running on the model with the equations; a model one of
+  whose rules takes a variable from below the head of a ground equation alone has no fresh names,
+  and is outside by its criteria;
 * *multiset union*: the criteria add union elements, which `Witness.nonRedundantB` does not
   decide (the general form of the attack, `SearchReachable.attack_of_solved_anyCriteria`, needs
   no criteria), and its exposure source is a graph source the scope does not have;
@@ -863,6 +872,42 @@ theorem TableScope.checkedOn (ht : TableScope registry D table) (NR : GDetailedT
 
 end TableScope
 
+/-- **The theory certificate**: what the completeness proofs read of the carrier, in place of the
+carrier itself, and what the scope asks of a model's carrier (`ModelScope.theory`): the facts the
+invariant of reached contexts reads (`InvariantFacts`), those the search's leaves read
+(`SearchFacts`), and those the construction of the trace read off a leaf and the moves read of
+its terms (`TermFacts`).  A carrier without an equational builtin gives every fact
+(`TheoryCertificate.of_structural`); a ground layer over such a carrier, the carrier of a model with
+`builtins: signing`, gives some and takes the others from its gaps
+(`TheoryCertificate.of_ground`, `GroundGaps`). -/
+structure TheoryCertificate (registry : GRuleRegistry Sig) : Prop where
+  /-- What the invariant reads: the reductions of an equational theory have no case, and both
+  rewrites keep the invariants.  Read by `Reached.invariant` and `BuiltFromSolved.violates`. -/
+  invariant : InvariantFacts registry
+  /-- What the search reads: its moves supply data that pass the shape tests, and its judgement
+  on groups closes no leaf.  Read by `SearchNamesUnprimed.of_scope` and
+  `synthPlanE_leanLeaves_nil`. -/
+  search : SearchFacts registry
+  /-- What the construction and the moves read of terms: equated patterns have one value,
+  normalization commutes with every constructor, the argument-wise gate admits every
+  constructor, and the carrier's flag selects the code for a structural carrier.  Read by the
+  realization of a solved leaf (`BuiltFromSolved`) and the moves of an open leaf
+  (`SearchReachable.move_of_unsolved`). -/
+  terms : TermFacts registry
+
+/-- **A carrier without an equational builtin gives the theory certificate**: it is structural,
+without a table of variants and without a group, and argument-wise at every constructor, as the
+frontend's carriers of such models are (`GTheory.ofRTheoryCS`, at its opaque symbols).  These
+were the scope's two conditions on the carrier before it asked for the certificate. -/
+theorem TheoryCertificate.of_structural {registry : GRuleRegistry Sig}
+    (h : registry.theory.constructorStructural = true ∧ registry.theory.variants = [] ∧
+      registry.theory.groups = [])
+    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true) :
+    TheoryCertificate registry where
+  invariant := .of_structural h.1 h.2.1 h.2.2
+  search := .of_structural h.1 h.2.2
+  terms := .of_structural h.1 hargwise
+
 /-- **The model's part of the scope**: the registry `registry`, with the data `D` its search runs
 with, whatever criteria they are the data of (those are `CriteriaScope`,
 which `Scope` adds).  Each field is decided once per model.  Its attacker is Tamarin's intruder:
@@ -876,10 +921,12 @@ per rule that concludes it, as on any premise.  So a registry with a rule such a
 `[KU x] --> [KD x]` is in it (`Test/Checker/Chains.lean`). -/
 structure ModelScope (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) : Prop where
-  /-- The carrier: no equational builtin, so its constructors are structural, and it has no
-  table of variants and no group.  A later theory relaxes this field. -/
-  theory : registry.theory.constructorStructural = true ∧ registry.theory.variants = [] ∧
-    registry.theory.groups = []
+  /-- **The theory certificate** (`TheoryCertificate`): the facts the proofs read of the carrier.
+  A carrier without an equational builtin gives them (`TheoryCertificate.of_structural`: structural,
+  argument-wise at every constructor, no table of variants and no group).  A ground layer over
+  such a carrier gives them from its gaps (`TheoryCertificate.of_ground`, `GroundGaps`), so that a
+  model with `builtins: signing` is in the scope where its gaps hold. -/
+  theory : TheoryCertificate registry
   /-- No rule applies a destructor, in its facts and actions (`GRuleRegistry.constructorOnlyB`)
   and in its side conditions (`GRuleRegistry.sidesConstructorOnlyB`), which a node records as
   sort conditions. -/
@@ -887,10 +934,6 @@ structure ModelScope (registry : GRuleRegistry Sig)
   /-- Every side condition of a rule is a sort condition on a variable
   (`GRuleRegistry.sidesOnVariablesB`), as the frontend writes them. -/
   sides : registry.sidesOnVariablesB = true
-  /-- The carrier is argument-wise at every symbol that is no destructor (`GTheory.argwise`), as
-  the frontend's structural carriers are (`GTheory.ofRTheoryCS`, at its opaque symbols), so
-  that a sort condition on an application is closed (`sortedClash`). -/
-  argwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true
   /-- The registry has the attacker's rules the checker builds nodes of, and the construction rule
   of every constructor (`GRuleRegistry.attackerRulesB`). -/
   attacker : registry.attackerRulesB = true
@@ -1029,7 +1072,8 @@ structure AnyCriteriaScope (registry : GRuleRegistry Sig)
   attack, so that its search is outside the statements (a leaf of it can log one `KU` twice with
   no merge, `Unmerged` in `Tamalean/Test/Search/ReadOffGaps.lean`).  It excludes a union-element
   criterion too, the one of multiset union, whose split logs a union's elements and not the two
-  arguments of its construction; the model's carrier has no union anyway (`ModelScope.theory`). -/
+  arguments of its construction; no carrier with a union gives the theory certificate
+  (`ModelScope.theory`): the argument-wise gate leaves the union out (`TermFacts.argwise`). -/
   builtin : BuiltinIncluded registry D
 
 /-- **The scope of the completeness statements**: a model (`ModelScope`) and a seed
@@ -1050,35 +1094,6 @@ theorem ModelScope.rulesPass {registry : GRuleRegistry Sig} {D : CriteriaData Si
     (M : ModelScope registry D) : RulesPass ShapeTest.scope registry :=
   rulesPass_scope M.rules M.names M.sides
 
-/-- **What the completeness proofs read of the carrier**, in place of the carrier itself: the
-facts the invariant of reached contexts reads (`InvariantFacts`), those the search's leaves read
-(`SearchFacts`), and those the construction of the trace read off a leaf and the moves read of
-its terms (`TermFacts`).  On a model of the scope they hold (`ModelScope.carrierFacts`), and
-the proofs below read the scope's carrier only through them. -/
-structure CarrierFacts (registry : GRuleRegistry Sig) : Prop where
-  /-- What the invariant reads: the reductions of an equational theory have no case, and both
-  rewrites keep the invariants.  Read by `Reached.invariant` and `BuiltFromSolved.violates`. -/
-  invariant : InvariantFacts registry
-  /-- What the search reads: its moves supply data that pass the shape tests, and its judgement
-  on groups closes no leaf.  Read by `SearchNamesUnprimed.of_scope` and
-  `synthPlanE_leanLeaves_nil`. -/
-  search : SearchFacts registry
-  /-- What the construction and the moves read of terms: equated patterns have one value,
-  normalization commutes with every constructor, the argument-wise gate admits every
-  constructor, and the carrier's flag selects the code for a structural carrier.  Read by the
-  realization of a solved leaf (`BuiltFromSolved`) and the moves of an open leaf
-  (`SearchReachable.move_of_unsolved`). -/
-  terms : TermFacts registry
-
-/-- **What the completeness proofs read of the carrier holds on a model of the scope**: its carrier
-is structural, without a table of variants and without a group (`ModelScope.theory`), and
-argument-wise at every constructor (`ModelScope.argwise`). -/
-theorem ModelScope.carrierFacts {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    (M : ModelScope registry D) : CarrierFacts registry where
-  invariant := .of_structural M.theory.1 M.theory.2.1 M.theory.2.2
-  search := .of_structural M.theory.1 M.theory.2.2
-  terms := .of_structural M.theory.1 M.argwise
-
 /-- **The invariant holds at every context the checker reaches**, on a model and a seed of the
 scope, whatever the criteria (`AnyCriteriaScope`), with evidence that every rule concluding a
 `KU` logs it, as the search's is on a model of the scope (`ModelScope.kuLogged`): one run on the
@@ -1090,8 +1105,8 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [E : RegistryEvidence r
     (hku : E.kuLogged = true) (h : Reached registry D ctx₀ ctx) :
     Invariant registry ctx :=
   have M := S.model
-  h.invariantOn M.carrierFacts.invariant M.rulesPass M.attacker M.sides hku M.graphTableOf
-    (M.tableScope.invariant M.carrierFacts.invariant M.rulesPass M.attacker M.sides)
+  h.invariantOn M.theory.invariant M.rulesPass M.attacker M.sides hku M.graphTableOf
+    (M.tableScope.invariant M.theory.invariant M.rulesPass M.attacker M.sides)
     (Invariant.of_checks (formulasAndSortsB_of_formulasOnlyB S.seed.formulas)
       S.seed.noDestructor S.seed.wellFormed S.seed.names S.seed.guarded
       S.seed.guardedExistentials S.seed.decidedUniversals S.seed.bindersOccur)
@@ -1105,7 +1120,7 @@ theorem SearchNamesUnprimed.of_scope {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     (S : AnyCriteriaScope registry D ctx₀) : SearchNamesUnprimed registry D ctx₀ :=
   fun _ _ _ _ hr hm =>
-    S.model.carrierFacts.search.dataPass
+    S.model.theory.search.dataPass
       (hr.invariant S S.model.kuLogged).shape.unprimed
       (hr.invariant S S.model.kuLogged).shape hm
 
@@ -2097,7 +2112,7 @@ theorem BuiltFromSolved.edgeProviders {registry : GRuleRegistry Sig}
   have M := S.model
   have hinv := hB.1.invariant
   have hsolved := hB.2.1
-  obtain ⟨cert, -, hff, h, rfl, rfl⟩ := hB.checked M.carrierFacts.terms
+  obtain ⟨cert, -, hff, h, rfl, rfl⟩ := hB.checked M.theory.terms
   simp only [firstFailure, firstOf_cons_eq_none] at hff
   obtain ⟨-, -, -, -, hsup, -, hexpl, -, ⟨hpair, hmerge, -⟩, -⟩ := hff
   obtain ⟨hunsup, hshared, -⟩ := supplies_of_supplyFailure hsup
@@ -2135,7 +2150,7 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
     (hlem : LemmasHold registry lemmas)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
     ∃ π, Providers (traceOfD registry w) π ∧ realizesB registry w rz.tv rz.iv π l.ctx = true := by
-  have hfacts := S.model.carrierFacts.terms
+  have hfacts := S.model.theory.terms
   have hinv := hB.1.invariant
   have hfaith : OpenNamesFaithful registry l.ctx :=
     openNamesFaithful_of_unprimedNamesB S.model.names hinv.shape.unprimedNamesB
@@ -2183,9 +2198,9 @@ theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig}
     satisfiesB registry.theory (labelsD registry w) φ.neg = true := by
   obtain ⟨tv, iv, π, hπ, hreal⟩ := hB.realized S hlem
   have hseed := (hB.1.reachable.reached (SearchNamesUnprimed.of_scope S)
-   ).holds_seed S.model.carrierFacts.invariant.noTheoryCases S.model.graphTableOf hreal
+   ).holds_seed S.model.theory.invariant.noTheoryCases S.model.graphTableOf hreal
   rw [← labelsOf_traceOfD]
-  exact eval.seedNegation _ (hB.validTrace S.model.carrierFacts.terms) ⟨tv, iv, π, hπ, hseed⟩
+  exact eval.seedNegation _ (hB.validTrace S.model.theory.terms) ⟨tv, iv, π, hπ, hseed⟩
 
 /-- **A solved leaf yields an attack, whatever the criteria on top of the built-in ones.**  At a leaf the search reaches
 from `ctx₀`, the seed of the negation of the lemma `φ`, and leaves open, and that passes the
@@ -2217,10 +2232,10 @@ theorem SearchReachable.attack_of_solved_anyCriteria {registry : GRuleRegistry S
   obtain ⟨hb, hbr⟩ := built_of_leaf (registry := registry) l
   have hB : BuiltFromSolved registry D lemmas ctx₀ l _ _ :=
     ⟨OpenReachable.of_search S hl hopen, hsolved, hbr⟩
-  obtain ⟨cert, h, hw, -, hfresh, -⟩ := hB.solvedBuilt S.model.carrierFacts.terms
+  obtain ⟨cert, h, hw, -, hfresh, -⟩ := hB.solvedBuilt S.model.theory.terms
   have hreplay : (replayD registry (laidTrace registry l.ctx {})).isSome = true := by
     rw [hw]; exact h.replays
-  refine ⟨_, _, hb, hbr, ?_, _, hB.validTrace S.model.carrierFacts.terms, hB.realized S hlem⟩
+  refine ⟨_, _, hb, hbr, ?_, _, hB.validTrace S.model.theory.terms, hB.realized S hlem⟩
   simp [check, hreplay, hfresh, hB.violates S hlem eval]
 
 /-- **A solved leaf yields an attack the criteria keep**, the strong form, for the built-in
@@ -2260,10 +2275,10 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
   have hB : BuiltFromSolved registry D lemmas ctx₀ l _ _ :=
     ⟨OpenReachable.of_search S.toAnyCriteriaScope hl hopen, hsolved, hbr⟩
   have hc := S.criteria
-  obtain ⟨cert, h, hw, -, hfresh, hn⟩ := hB.solvedBuilt S.model.carrierFacts.terms
+  obtain ⟨cert, h, hw, -, hfresh, hn⟩ := hB.solvedBuilt S.model.theory.terms
   have hreplay : (replayD registry (laidTrace registry l.ctx {})).isSome = true := by
     rw [hw]; exact h.replays
-  refine ⟨_, _, hb, hbr, ?_, _, hB.validTrace S.model.carrierFacts.terms,
+  refine ⟨_, _, hb, hbr, ?_, _, hB.validTrace S.model.theory.terms,
     Builtin.nonRedundant_of_nonRedundantB hc.transparent hc.kuUnique hc.kdUnique
       (fun _ => hc.freshNames.2) (fun _ => hc.kdBeforeKu.2) hn,
     hB.realized S.toAnyCriteriaScope hlem⟩
@@ -4649,7 +4664,7 @@ theorem OpenReachable.solvedLaid_of_trace {registry : GRuleRegistry Sig}
   have hmerges := mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge
   have hpre : SolvedPre registry l.ctx cert :=
     { nodes := certificate_nodes hc
-      facts := M.carrierFacts.terms
+      facts := M.theory.terms
       shape := hinv.shape
       noEquationFailure := he
       noClassFailure := hcl
@@ -4841,10 +4856,10 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           -- the search substitutes definitions: an equation that fails is between sides they
           -- leave alone, and the leaf is well formed
           exact fun hm => not_equation_of_noMove hm (leafCloses_eq_false hopen)
-            S.model.carrierFacts.terms.argwise
+            S.model.theory.terms.argwise
             ho.invariant.shape
             (fun _ _ hp hne' => resolved_of_eager S.criteria.eagerSubstitution
-              S.model.carrierFacts.terms.argwise ho.invariant.shape
+              S.model.theory.terms.argwise ho.invariant.shape
               (leafCloses_eq_false hopen) hm hp hne')
             _ a b hab hne le_rfl
       | disequation a b =>
@@ -4854,7 +4869,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           obtain ⟨hc', hm⟩ := sort_of_firstFailure (certificate_nodes hc)
             ho.invariant.sidesRecorded.sidesRecorded hff
           exact closed (leafCloses_of_sort hc' hm
-            (not_sortUndecided S.model.carrierFacts.terms.argwise ho.invariant.shape hc'))
+            (not_sortUndecided S.model.theory.terms.argwise ho.invariant.shape hc'))
       | reducible p => exact absurd hf (leafFailure_ne_reducible ho p)
   | graph f =>
       cases f with
@@ -4887,9 +4902,9 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   -- move
                   intro hm
                   exact not_unrestatedFresh_of_eager S.criteria.eagerSubstitution
-                    S.model.carrierFacts.terms.argwise ho.invariant.shape
+                    S.model.theory.terms.argwise ho.invariant.shape
                     (leafCloses_eq_false hopen) hm ho.invariant.takersCover hun
-                · exact hasMove_of_freshTwice S.model.carrierFacts.terms.syntactic
+                · exact hasMove_of_freshTwice S.model.theory.terms.syntactic
                     S.model.frFromFresh (freshTwice_classes hff) h₁ h₂ hun
               · exact hasMove_of_freshGenerated (freshTwice_classes hff) h₁ h₂
       | action f =>
@@ -4912,7 +4927,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           | negatedLogged A s =>
               -- the class's step logs it, or the class observes it: `openContra` closes it
               exact closed (leafCloses_of_openContra (openContra_of_negatedLogged
-                S.model.carrierFacts.terms ho.invariant.shape ho.invariant.actionsUnified hf))
+                S.model.theory.terms ho.invariant.shape ho.invariant.actionsUnified hf))
       | attacker f =>
           cases f with
           | unexplained F s =>
@@ -4958,7 +4973,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   | none =>
                       -- the check's instance is one the search's last tier finds
                       have h := FormulaMoves.saturationMove?_isSome_of_uninstantiated
-                        S.model.carrierFacts.terms.syntactic hf
+                        S.model.theory.terms.syntactic hf
                       rw [FormulaMoves.saturationMove?_unbooked_eq_none hs'] at h
                       cases h
           | unrecordedGuard φ =>
@@ -4982,7 +4997,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           · -- the moves that record where the variable comes from are done: the walk back from
             -- its `KD` to its `KU` closes a cycle of orderings
             obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
-            have hcyc := VariableWalk.cyclicOrder_of_kdOfVariable S.model.carrierFacts.terms
+            have hcyc := VariableWalk.cyclicOrder_of_kdOfVariable S.model.theory.terms
               (fresh.get S.criteria.freshNames.1).grounded
               (fun _ h => (order.get S.criteria.kdBeforeKu.1).ruleOk h)
               (GRuleRegistry.kuLogged_of_B S.model.kuLogged) S.criteria.kuUnique
@@ -5145,7 +5160,7 @@ theorem synthPlanE_leanLeaves_nil {registry : GRuleRegistry Sig}
   have hi := (synthPlanE_leaves_reached (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
     h hlp x hx).invariant S.toAnyCriteriaScope S.model.kuLogged
   obtain ⟨c, hc⟩ := leafPlanOf_leanLeaves hlp x hx
-  exact leafHint_ne_lean S.model.carrierFacts.search.noGroupConflict hi.noNormalForm c hc
+  exact leafHint_ne_lean S.model.theory.search.noGroupConflict hi.noNormalForm c hc
 
 /-- **`certify` is never stuck.**  On a model and a seed of the scope, with any fuel, what the search
 answers `certify` when asked for an attack on the lemma `φ` (`certifyData`, with a trace of `φ`'s

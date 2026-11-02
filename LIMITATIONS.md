@@ -2546,12 +2546,14 @@ declarations: its facts about its rules (`SplitFacts`, `MergeFacts`), the
 requirements of fresh names and of deconstruction before construction, and those
 of the bridge to the full attacker (`FullAttackerRequirements`), which the
 frontend declares for every model it reads that meets them. MinimalPSK's nonce
-secrecy is an instance. No gap is left for the
-scope: the statements take no hypothesis on the moves, the construction or the trace read
-off a leaf (below). A gap found later would be a hypothesis of the statements, a
-field marked `TODO (completeness gap)` with the smallest model where it fails
-and what would discharge it, listed here; `Tamalean/Test/Search/Completeness.lean`
-pins that none is marked.
+secrecy is an instance. No gap is left for a
+carrier without an equational builtin: the statements take no hypothesis on the moves, the
+construction or the trace read off a leaf (below). A model with ground equations is in the
+scope where the gaps of its ground layer hold, seven fields of `GroundGaps` (below, the theory
+certificate). A gap is a hypothesis of the statements, a field marked
+`TODO (completeness gap)` with the smallest model where it fails and what would discharge it,
+listed here; `Tamalean/Test/Search/Completeness.lean` pins which are marked, and that the
+statements for a carrier without an equational builtin use none of them.
 
 **The scope** (`Scope`), decided per model and per seed: a model, a seed, and
 the criteria. The model and the seed are the scope over any criteria
@@ -2572,10 +2574,13 @@ of them. Two searches are outside it, future work:
 - a union-element criterion, that of multiset union: the trace read off a
   solved leaf derives a class without a node that observes a `KU` by the
   construction of its term (`SolvedForm.kuStep`), whose two arguments the
-  criterion's split does not log (it logs the union's elements). The model's
-  carrier has no union today (`ModelScope.theory`); the condition is revisited
-  when the statements cover the builtin equational theories. The model (`ModelScope`): a carrier without an equational builtin (structural,
-argument-wise at every constructor, no table of variants, no group), rules that apply no destructor, in their patterns and
+  criterion's split does not log (it logs the union's elements). No
+  carrier with a union gives the theory certificate today (`ModelScope.theory`: the
+  argument-wise gate leaves the union out); the condition is revisited
+  when the statements cover the builtin equational theories. The model (`ModelScope`): a carrier
+that gives the theory certificate (`TheoryCertificate`, below), as every carrier without an
+equational builtin does (structural, argument-wise at every constructor, no table of variants, no
+group) and a ground layer over one does where its gaps hold, rules that apply no destructor, in their patterns and
 their side conditions (`GRuleRegistry.constructorOnlyB`,
 `sidesConstructorOnlyB`), whose side conditions are sort conditions on
 variables (`sidesOnVariablesB`), Tamarin's intruder: the attacker's rules the
@@ -2733,7 +2738,7 @@ into the using context.
 | `actionsUnified` | every node's action is observed at its slot, as an action every solution of the equations makes one with it | nodes | with the edges, one invariant: a step, a recorded step, a `coerce`, an edge, a case of the table; both rewrites | the shape tests, for a rewriting |
 | `edgesUnified` | every edge joins two facts that every solution of the equations makes one | edges | with the actions | the shape tests, for a rewriting |
 | `kuPremisesLogged` | for every `KU` premise of a node, an action observed at a slot ordered before the node (by an ordering, an edge or a chain) that every solution of the equations makes one with the premise's `KU`, from which the trace read off a leaf supplies the premise | nodes | a step and a recorded step (their node's `KU` premises, and those of the `isend` exploiting an `In` premise), a `coerce` (it has none), a case of the table; both rewrites | the evidence that every rule concluding a `KU` logs it, the search's on a model of the scope (`ModelScope.kuLogged`) and a source table's (`TableScope.checked`); the shape tests, for a rewriting |
-| `noNormalForm` | no normal-form condition | normal forms | a case of the table; both rewrites | no table of variants and no group (`ModelScope.theory`) |
+| `noNormalForm` | no normal-form condition | normal forms | a case of the table; both rewrites | no reduction of an equational theory has a case (`NoTheoryCases`, of the theory certificate) |
 | `chainStarts` | every chain starts at a node of `irecv` or of a deconstruction rule | chains | a chain, a case of the table | |
 | `chainsAtKD` | every chain runs between positions of its nodes that carry `KD` | chains | a chain, a case of the table | |
 | `followed` | every node whose rule logs no action has an edge or a chain from its slot: the checker adds such a step for a premise, with the edge into it, or as the start of a chain | nodes | a step and a recorded step (which say what their case adds with them), a `coerce` (it logs an action), a case of the table | |
@@ -2787,31 +2792,58 @@ its names and applications (`GTerm.toPattern`). A realization of a reached conte
 realizes the seed (`Reached.holds_seed`): every case puts pieces in front of its
 context, or says what it says. This relates two contexts, so it is no field.
 
-**What the proofs read of the carrier** (`CarrierFacts`, `Core/Search/Completeness.lean`). The
-proofs read the scope's carrier (`ModelScope.theory`, `ModelScope.argwise`) in one place only,
-the theorem that gives these facts on a model of the scope (`ModelScope.carrierFacts`); every
-other proof takes the facts it uses. Each fact is a field of a structure of the place that
-reads it, documented with its readers: the invariant's (`InvariantFacts`, in
-`Core/Search/Invariants.lean`, with the reductions of a theory in `NoTheoryCases`,
-`Core/Search/Invariant/Pieces.lean`), the search's (`SearchFacts`,
+**The theory certificate: what the proofs read of the carrier** (`TheoryCertificate`,
+`Core/Search/Completeness.lean`). The scope asks the carrier for the certificate
+(`ModelScope.theory`), and the proofs read it, never the carrier itself. Each fact is a field of
+a structure of the place that reads it, documented with its readers: the invariant's
+(`InvariantFacts`, in `Core/Search/Invariants.lean`, with the reductions of a theory in
+`NoTheoryCases`, `Core/Search/Invariant/Pieces.lean`), the search's (`SearchFacts`,
 `Core/Search/SearchConcrete.lean`), and those of terms that the construction of the trace read
 off a leaf and the moves read (`SolvedForm.TermFacts`, `Core/Search/SolvedFormSound.lean`). The
 table has one row per fact, and `Test/Search/Completeness.lean` pins the number of fields of each
-structure. A carrier the scope admits later must give these facts, or the proofs that read one
-must change. Where a proof read the carrier for a law every carrier has, it reads that law
+structure. Where a proof read the carrier for a law every carrier has, it reads that law
 instead: normalization fixes names (`GTheory.atomsFixed`), as the sort conditions of the built
 trace (`condB_of_sortMet`) and the closer of a sort condition (`leafCloses_of_sort`) read.
 
-| Fact | Meaning | Read by | On a model of the scope |
-|---|---|---|---|
-| `NoTheoryCases.solveFor`, `.variants`, `.defVariants`, `.sortVariants`, `.constructionNormal` | the checker refuses each reduction of an equational theory, so none of their cases occurs in a context it reaches | every case of a reduction is pieces in front of its context or a rewrite of it (`checkReductionFrom_decomposition`), so the invariant (`Reached.holds`) and the seed's realization (`Reached.holds_seed`) | no table of variants and no group |
-| `InvariantFacts.rewrites` | the substitution of a definition and the rewriting of a term keep the conjunction of the invariants | `Reached.invariantOn` | `Invariant.rewrites`: over a structural carrier, a rewriting keeps every pattern's value and metavariables |
-| `SearchFacts.dataPass` | the search's moves at a context that passes a test supply data that pass it | the search's leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | over a structural carrier, the rewriting takes no move and the saturation binds parts of the context (`SearchNames.dac_of_mem_acceptedMoves`) |
-| `SearchFacts.noGroupConflict` | the search's judgement on groups closes no leaf | no leaf of a plan goes to Lean's context (`leafHint_ne_lean`) | no group |
-| `TermFacts.equatedValues` | two patterns the check equates after the definitions have one value under every valuation | the resolution by the definitions is a solution (`unifies_resolve`), so the edges, the actions and the replay of the built trace, a negated action's closer and the walk behind a `KD` of a variable; the check's equated patterns have one value under the construction's valuation (`eval_eq_of_equated`) | over a structural carrier, two patterns without destructors equal as open terms have one value (`eval_eq_of_openEq`) |
-| `TermFacts.constructorsNormal` | normalization commutes with every constructor | the built trace's values are the construction's and the check's comparisons drop the normalizer: the replay, the formulas of the built trace, the saturation's matches | a structural carrier |
-| `TermFacts.argwise` | the carrier's argument-wise gate admits every constructor | the split of a `KU`, the criteria the built trace meets, the walk behind a `KD` of a variable, and the moves of an equation, a sort condition and a fresh name two nodes take | `ModelScope.argwise` |
-| `TermFacts.syntactic` | the carrier's flag selects the search's code for a structural carrier: the syntactic matcher of the saturation, the collisions of fresh names as they stand | the universals of the built trace (`evalT_guarded`), the instance a leaf lacks, the move of a fresh name two nodes take | a structural carrier |
+Two carriers give the certificate. A carrier without an equational builtin gives every fact
+(`TheoryCertificate.of_structural`): it is structural, argument-wise at every constructor, and
+has no table of variants and no group, the scope's two conditions on the carrier before it asked
+for the certificate. A **ground layer** gives some (`TheoryCertificate.of_ground`,
+`Core/Search/GroundCertificate.lean`): the carrier of a model with `builtins: signing`, or with
+equations of its own whose right-hand side is a public constant, over a base that is argument-wise
+at every constructor and has no table of variants and no group, as the frontend builds every such
+model without an equational builtin. It takes the others from its gaps (`GroundGaps`), so that
+the statements hold of such a model, the search running on the model with the equations, where
+the gaps hold. Below, "the heads" are the heads of the ground equations (`verify`) and, for the
+gate, those of their right-hand sides (`true`).
+
+| Fact | Meaning | Read by | Without an equational builtin | On a ground layer |
+|---|---|---|---|---|
+| `NoTheoryCases.solveFor`, `.variants`, `.defVariants`, `.sortVariants`, `.constructionNormal` | the checker refuses each reduction of an equational theory, so none of their cases occurs in a context it reaches | every case of a reduction is pieces in front of its context or a rewrite of it (`checkReductionFrom_decomposition`), so the invariant (`Reached.holds`) and the seed's realization (`Reached.holds_seed`) | no table of variants and no group | proved: the layer keeps the base's tables and groups, none |
+| `InvariantFacts.rewrites` | the substitution of a definition and the rewriting of a term keep the conjunction of the invariants | `Reached.invariantOn` | `Invariant.rewrites`: over a structural carrier, a rewriting keeps every pattern's value and metavariables | gap `rewrites` |
+| `SearchFacts.dataPass` | the search's moves at a context that passes a test supply data that pass it | the search's leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | over a structural carrier, the rewriting takes no move and the saturation binds parts of the context (`SearchNames.dac_of_mem_acceptedMoves`) | gap `dataPass` |
+| `SearchFacts.noGroupConflict` | the search's judgement on groups closes no leaf | no leaf of a plan goes to Lean's context (`leafHint_ne_lean`) | no group | proved: no group |
+| `TermFacts.equatedValues` | two patterns the check equates after the definitions have one value under every valuation | the resolution by the definitions is a solution (`unifies_resolve`), so the edges, the actions and the replay of the built trace, a negated action's closer and the walk behind a `KD` of a variable; the check's equated patterns have one value under the construction's valuation (`eval_eq_of_equated`) | over a structural carrier, two patterns without destructors equal as open terms have one value (`eval_eq_of_openEq`) | gaps `equatedAvoiding` (patterns without a head) and `equatedRuleHeads` (the others) |
+| `TermFacts.constructorsNormal` | normalization commutes with every constructor | the built trace's values are the construction's and the check's comparisons drop the normalizer: the replay, the formulas of the built trace, the saturation's matches | a structural carrier | proved outside the heads (`GTheory.withGround_normTerm_func`); gap `constructorsNormal` at them |
+| `TermFacts.argwise` | the carrier's argument-wise gate admits every constructor | the split of a `KU`, the criteria the built trace meets, the walk behind a `KD` of a variable, and the moves of an equation, a sort condition and a fresh name two nodes take | argument-wise at every constructor | proved outside the heads (`GTheory.withGround_argwise`); gap `argwise` at them |
+| `TermFacts.syntactic` | the carrier's flag selects the search's code for a structural carrier: the syntactic matcher of the saturation, the collisions of fresh names as they stand | the universals of the built trace (`evalT_guarded`), the instance a leaf lacks, the move of a fresh name two nodes take | a structural carrier | gap `syntactic` |
+
+**The gaps of a ground layer** (`GroundGaps`), each a field marked `TODO (completeness gap)`, with
+what discharges it. Four of them are false as stated on every model with a ground equation: each stands for its readers, which must be proved again modulo the
+theory, and the field goes when they are. Until then the statements say nothing of such a model.
+The test applies the statement about a `.spthy` lemma to the signing model of
+`Test/FullAttacker/Bridge.lean`, with the lemma `All m #i. Accepted(m, true()) @ #i ==> Ex k #j.
+Signed(m, k) @ #j`, and checks with the kernel that three of the four are false there.
+
+| Gap | Over a ground layer | Discharged by |
+|---|---|---|
+| `rewrites` | the proof over a structural carrier does not carry: `verify(sign(?m, ?k), ?m, pk(?k))` and `true` are equal as open terms and have two values; whether a rewriting keeps the invariant is open | stating the invariant's solutions modulo the theory |
+| `dataPass` | the rewriting can take a move (`verify` is no argument-wise symbol); likely true, a ground right-hand side being a nullary application of a symbol without an equation | proving that the search's moves off structural carriers keep the shape tests, from that law of the normalizer's output |
+| `equatedAvoiding` | true, by the layer normalizing as its base where the patterns avoid the heads (`norm_g_eq_norm_b`) | proving the narrowed facts of every ground layer over a structural carrier |
+| `equatedRuleHeads` | false: the check equates `verify(sign(?m, ?k), ?m, pk(?k))` with `true`; the readers need one value modulo the theory, which every carrier has (`openEq_sound`) | stating the invariant's solutions modulo the theory, and proving that the read-off trace realizes the leaf modulo the theory |
+| `constructorsNormal` | false: `verify(sign(a, k), a, pk(k))` normalizes to `true` | proving that the read-off trace realizes the leaf, and that the check is exact for the built trace, modulo the theory |
+| `argwise` | false: the gate leaves out `verify` and `true` | moves or closers for every equation, sort condition and normal-form condition at a head (with tables of variants and a sort closer at the heads), and the read-off trace modulo the theory |
+| `syntactic` | false: the flag is off, and no narrower flag is complete, since a guard `A(true)` matches an observation `A(verify(?s, ?m, pk(?k)))` under some solutions | proving the flag's readers for the search's code off structural carriers (saturation modulo the theory, fresh names after the definitions) |
 
 **The construction** (`Layout.lean`) reads the trace off the leaf's graph, and
 cannot fail: every class of slots gets one step at a position of its own
@@ -3153,7 +3185,8 @@ explores the later cases by the steps that cost no fuel only, and it fails, out
 of fuel, where a later case needs a step that costs fuel. So with more fuel a
 search that ran out of fuel may explore fewer cases with fuel, and the leaves it
 fails with do not grow monotonically with the fuel. Under a
-ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
+ground equation the statements hold where the gaps of the ground layer hold
+(above); under multiset union, xor or Diffie-Hellman the gaps differ (the
 module's documentation), and nothing is stated yet.
 
 **Lemmas that apply a destructor are outside the statements.** The context

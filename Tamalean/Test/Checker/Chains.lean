@@ -447,7 +447,7 @@ example : withLeak.kdFromOutputsB = false := by decide +kernel
 (`Search.ModelScope`), with the empty source table: the scope asks nothing of the rules that
 conclude `KD`, as every node records the conclusions of its rule instance. -/
 example : Search.ModelScope withLeak {} where
-  theory := by decide +kernel
+  theory := .of_structural (by decide +kernel) fun f => by cases f <;> decide +kernel
   rules := by decide +kernel
   attacker := by decide +kernel
   inFromSend := by decide +kernel
@@ -457,7 +457,6 @@ example : Search.ModelScope withLeak {} where
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
-  argwise := fun f => by cases f <;> decide +kernel
   graphTable := ⟨[], Search.TableScope.nil, Search.GraphTable.nil rfl⟩
   tables := ⟨fun s => by cases s; decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel

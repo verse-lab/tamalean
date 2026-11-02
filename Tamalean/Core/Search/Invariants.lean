@@ -90,8 +90,8 @@ check and the progress lemmas rest on, so that the check does not test it.  Ever
 every context the checker reaches from a seed of the scope (`Reached.invariant`), and at every leaf
 of a source table of the scope (`TableScope.invariant`).  Each field gives its meaning, its
 category, the pieces with an obligation (the frame rule keeps the others), and what it rests on
-beyond a carrier that is structural, without a table of variants and without a group
-(`ModelScope.theory`).  The edges, the actions and the loggings of the `KU` premises are stated
+beyond the facts the invariant reads of the carrier (`InvariantFacts`, of the theory certificate
+`ModelScope.theory`).  The edges, the actions and the loggings of the `KU` premises are stated
 over every solution of the equations (`Unifies`), and not after the context's definitions, which
 change as the context grows: at a leaf that passes the check's condition on equations they give
 that edges join and actions are observed after the definitions, as the construction reads the
@@ -148,7 +148,8 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   (`TableScope.checked`). -/
   kuPremisesLogged : KUPremisesLogged ctx
   /-- **No normal-form condition**.  Normal forms; a case of the table (`noNormalForm_keeps`).
-  Rests on a carrier without a table of variants (`ModelScope.theory`). -/
+  Rests on the reductions of an equational theory having no case (`NoTheoryCases`, of the theory
+  certificate `ModelScope.theory`). -/
   noNormalForm : NoNormalFormCondition ctx
   /-- **Chains start at deconstructions**: every chain starts at the slot of a node of `irecv` or
   of a deconstruction rule.  Chains; a chain and a case of the table (`chainStarts_keeps`). -/
