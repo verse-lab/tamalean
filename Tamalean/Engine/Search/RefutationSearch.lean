@@ -938,8 +938,10 @@ def eagerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
 
 A reduction reads most of its patterns off the context.  What a plan supplies of its own, and
 what then enters a case, are the bindings of an instance (`instantiate`), the target of a
-rewriting (`normalize`) and the term an equation of a group is solved for (`solveFor`).  The
-completeness statements follow only the reductions whose data pass
+rewriting (`normalize`), the term an equation of a group is solved for (`solveFor`), and the two
+sides of a split by the variants of an equation (`variants`), which need not be the context's
+where the two are one: an application split where it stands.  The completeness statements follow
+only the reductions whose data pass
 the shape tests of the scope (`ShapeTest.scope`, in `Search.Reached`): no destructor, every symbol
 at its arity and no public name with a prime, so that a context that passes them keeps passing
 (`Search.Invariant.shape`).  The search proposes no data with a destructor or with an application
@@ -948,22 +950,25 @@ off its arity (`acceptedMoves`), and none with a name with a prime where the con
 the same: only outside those statements. -/
 
 /-- **The data the reduction supplies pass the test** (`ShapeTest`): the bindings of an instance,
-the target of a rewriting whose source passes it, and the term an equation is solved for, which
-the case defines a metavariable by.  Every other reduction adds only patterns it reads off the
-context, the registry's rules, the carrier's tables of variants (whose cases `variants`,
-`defVariants` and `sortVariants` instantiate at new metavariables and at the context's
-patterns), its graph sources, and new names, and passes. -/
+the target of a rewriting whose source passes it, the term an equation is solved for, which the
+case defines a metavariable by, and the two sides of a split by the variants of an equation, whose
+case equates the arguments of the one and the variant's result with the other.  Every other
+reduction adds only patterns it reads off the context, the registry's rules, the carrier's tables
+of variants (whose cases `variants`, `defVariants` and `sortVariants` instantiate at new
+metavariables and at the context's patterns), its graph sources, and new names, and passes. -/
 def _root_.Tamalean.Core.Refutation.Reduction.dataPasses (P : ShapeTest Sig) :
     Reduction Sig → Bool
   | .instantiate _ σ _ => σ.all fun b => b.2.passes P
   | .normalize p q => !p.passes P || q.passes P
   | .solveFor _ _ _ t => t.passes P
+  | .variants l r => l.passes P && r.passes P
   | _ => true
 
 /-- **The data the reduction supplies pass the two tests of the search** (`acceptedMoves`), each
 on its own: they apply no destructor (`ShapeTest.noDestructor`) and every application in them is
-at its symbol's arity (`ShapeTest.wellFormed`).  The three generators that supply data of their
-own skip any other (`saturationMove?`, `normalizationMove?`, `groupSolveMove?`). -/
+at its symbol's arity (`ShapeTest.wellFormed`).  The generators that supply data of their own
+skip any other (`saturationMove?`, `normalizationMove?`, `groupSolveMove?`, and the splits by
+variants: `variantEquationMoves`, `kuSplit?`). -/
 def _root_.Tamalean.Core.Refutation.Reduction.dataChecked (r : Reduction Sig) : Bool :=
   r.dataPasses .noDestructor && r.dataPasses .wellFormed
 
@@ -2142,6 +2147,9 @@ def kuSplit? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Si
               | _ => false)
           || (oneCase T (closeUnderDefs defs n (atomMetas rc)) f args
             && !sourceNeedsNormal D f)
+          -- a term that applies a destructor, or a symbol at another arity than its own, is not
+          -- split (`Reduction.dataChecked`)
+          || !(Reduction.variants t t).dataChecked
       then none
       else some (.variants t t)
   | _ => none
@@ -2460,12 +2468,14 @@ def variantEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : 
             some (Reduction.irreducibleEq l r (.func f as) (.func g bs))
           else none
       | _, _ => none
+    -- an equation whose sides apply a destructor, or a symbol at another arity than its own, is
+    -- not split (`Reduction.dataChecked`)
     let splits := pending.flatMap fun (l, r) =>
       (if hasTable l && (irreducibleCover T irrs res l).isNone
-          && !memo.variantSplit.contains (l, r)
+          && !memo.variantSplit.contains (l, r) && (Reduction.variants l r).dataChecked
         then [Reduction.variants l r] else [])
       ++ (if hasTable r && (irreducibleCover T irrs res r).isNone
-          && !memo.variantSplit.contains (r, l)
+          && !memo.variantSplit.contains (r, l) && (Reduction.variants r l).dataChecked
         then [Reduction.variants r l] else [])
     decompositions ++ splits
 
