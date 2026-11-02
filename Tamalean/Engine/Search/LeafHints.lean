@@ -19,20 +19,14 @@ on a leaf that names one.  A plan written by hand (`check`, `check_open`) is con
 way, a leaf no test of the search closes becoming a leaf in Lean's context, which the tactics
 prove with `omega` and `grind`.
 
-**The oracle.**  Which test of the search closes a leaf (`LeafTest`) decides its hint.  Every test
-but two is a reflected closer (`NamedCloser`), and a leaf one of them closes is hinted to the
-first that does, in the search's order (`closerOrder`).  It names the positions of the
-constraints the closer reads (`LeafHint.closer`, `closerPositions`): those the test needs
-(`leafKeep`), one to eight on the examples' plans, of leaves of up to some two hundred, as the
-search finds them by turning constraints off while the test still holds (`shrinkMask`).  The
-kernel evaluates the closer on those alone.
-
-The two tests of a theory with a table of variants or a group, the test on irreducible
-applications beyond the comparison of heads (`irreducibleClash`) and a group term no term it is
-equated with or sorted as meets (`groupConflict`), have no reflected closer yet: a leaf only they
-close is closed in Lean's context, by `omega` and `grind` with the theory's lemma set
-(Diffie–Hellman, xor).  Neither fires in the completeness statements' scope (`leafHint_ne_lean`),
-so the plan `certify` gets there hands no leaf to Lean's context (`synthPlanE_leanLeaves_nil`).
+**The oracle.**  Which test of the search closes a leaf decides its hint.  Every test is a
+reflected closer (`NamedCloser`), and a leaf one of them closes is hinted to the first that does,
+in the oracle's order (`closerOrder`).  It names the positions of the constraints the closer
+reads (`LeafHint.closer`, `closerPositions`): those the test needs (`leafKeep`), one to eight on
+the examples' plans, of leaves of up to some two hundred, as the search finds them by turning
+constraints off while the test still holds (`shrinkMask`).  The kernel evaluates the closer on
+those alone.  So the plan of a lemma `certify` proves hands no leaf to Lean's context
+(`leafPlanOf_leanLeaves_nil`).
 -/
 
 public section
@@ -68,40 +62,17 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
 
-/-- **The test of the search that judged a leaf closed**: a reflected closer (`closer`), or one
-of the two tests of a theory with a table of variants or a group, which have none yet: the test
-on irreducible applications beyond the comparison of heads (`irreducible`, for
-`irreducibleClash`) and a group term no term it is equated with or sorted as meets
-(`groupConflict`).  Untrusted: the kernel runs only the reflected closer a hint names. -/
-inductive LeafTest where
-  | closer (c : NamedCloser)
-  | irreducible
-  | groupConflict
-  deriving @[expose] DecidableEq, Inhabited, Repr
-
-/-- The test, on `ctx`: a reflected closer is the kernel's closer itself (`NamedCloser.check`),
-the search's test it is named for; the two tests of a theory read the context's expansion
-(`readCtx`), as the search reads a context. -/
-@[expose] def LeafTest.holds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
-    LeafTest → Bool
-  | .closer c => c.check registry D ctx
-  | .irreducible => Checker.irreducibleClash registry (readCtx ctx)
-  | .groupConflict => Checker.groupConflict registry (readCtx ctx)
-
-/-- The name of the test, as the search calls it. -/
-def LeafTest.name : LeafTest → String
-  | .closer c => c.name
-  | .irreducible => "irreducibleClash"
-  | .groupConflict => "groupConflict"
-
-/-- **The reflected closers, in the search's order**: the disjuncts of its leaf test
-(`leafCloses`) that are one, then the comparison of an irreducible application's head and the
-criteria's patterns. -/
+/-- **The reflected closers, in the oracle's order**: the disjuncts of the search's leaf test
+(`leafCloses`) but the two of a theory with a table of variants or a group, in its order, then
+the comparison of an irreducible application's head, the sort condition on an application with a
+table (`variantSort`), the criteria's patterns, and last those two:
+the irreducibility test beyond heads (`irreducible`) and the group conflict (`groupConflict`),
+which the cheaper closers before them leave fewer leaves to. -/
 @[expose] def closerOrder (D : CriteriaData Sig) : List NamedCloser :=
   [.syntactic, .clashEquation, .openContra, .sortedClash, .atomDistinct, .timeGuard, .order,
     .cyclic, .slotEq, .adjacent, .occurs, .sortConflict, .freshTwice, .irreducibleHead,
     .variantSort] ++
-    (List.range D.patterns.length).map NamedCloser.pattern
+    (List.range D.patterns.length).map NamedCloser.pattern ++ [.irreducible, .groupConflict]
 
 /-- A constraint about a step's facts: a node (the step's rule instance, `Constraint.node`).  No
 closer reads one but the syntactic closer, which compares two nodes' rules. -/
@@ -110,16 +81,16 @@ closer reads one but the syntactic closer, which compares two nodes' rules. -/
   | _ => false
 
 /-- **The constraints of a leaf a proof in Lean's context reads at most**: all but those about a
-step's facts (`stateConstraint`), when the test `c` that judged the leaf closed closes them too, as
-a mask over the leaf; else (or for a leaf no test judged closed) all of them.  The tactics fall
-back to these constraints when the ones the test needs (`leafKeep`) are not enough for `omega`
-and `grind`; a source table's leaves in Lean's context are proved from these. -/
-@[expose] def leafKeepWide (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : Option LeafTest)
-    (ctx : Ctx Sig) : List Bool :=
+step's facts (`stateConstraint`), when the closer `c` that judged the leaf closed closes them too,
+as a mask over the leaf; else (or for a leaf no closer judged closed) all of them.  The tactics
+fall back to these constraints when the ones the closer needs (`leafKeep`) are not enough for
+`omega` and `grind`. -/
+@[expose] def leafKeepWide (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (c : Option NamedCloser) (ctx : Ctx Sig) : List Bool :=
   let keep := ctx.map (!stateConstraint ·)
   match c with
   | some c =>
-      if keep.any (!·) && c.holds registry D (ctx.filter (!stateConstraint ·)) then keep
+      if keep.any (!·) && c.check registry D (ctx.filter (!stateConstraint ·)) then keep
       else ctx.map fun _ => true
   | none => ctx.map fun _ => true
 
@@ -153,16 +124,16 @@ the logarithm of their number. -/
       let mask' := maskWithout mask chunk
       if holds mask' then mask' else mask) mask) mask
 
-/-- **The constraints of a leaf the test that closes it needs**: those of `leafKeepWide`'s that
-the test `c` that judged the leaf closed needs (`shrinkMask`), as a mask over the leaf.  A proof
-in Lean's context reads them first, and a reflected closer reads them alone
-(`closerPositions`).  On the Diffie–Hellman plans a leaf keeps two to eight of some seventy
-constraints.  A leaf no test judged closed keeps all of them. -/
-@[expose] def leafKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : Option LeafTest)
-    (ctx : Ctx Sig) : List Bool :=
+/-- **The constraints of a leaf the closer that closes it needs**: those of `leafKeepWide`'s that
+the closer `c` that judged the leaf closed needs (`shrinkMask`), as a mask over the leaf.  A
+reflected closer reads them alone (`closerPositions`), and a proof in Lean's context reads them
+first.  On the Diffie–Hellman plans a leaf keeps two to eight of some seventy constraints.  A
+leaf no closer judged closed keeps all of them. -/
+@[expose] def leafKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (c : Option NamedCloser) (ctx : Ctx Sig) : List Bool :=
   let wide := leafKeepWide registry D c ctx
   match c with
-  | some c => shrinkMask (fun m => c.holds registry D (keptWhere m ctx)) wide
+  | some c => shrinkMask (fun m => c.check registry D (keptWhere m ctx)) wide
   | none => wide
 
 /-- The positions at which `mask` is `true`, in increasing order: the constraints of a context at
@@ -177,26 +148,22 @@ of the constraints its test needs (`leafKeep`), on which the kernel evaluates th
 (`closerPositions_holds`). -/
 @[expose] def closerPositions (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : NamedCloser)
     (ctx : Ctx Sig) : List Nat :=
-  maskPositions (leafKeep registry D (some (.closer c)) ctx)
+  maskPositions (leafKeep registry D (some c) ctx)
 
-/-- **The oracle**: the hint of a leaf `ctx`, with the test that judges it closed: the first
-reflected closer that closes it, in the search's order (`closerOrder`), on the constraints it
-needs (`closerPositions`); else in Lean's context, where a test of a theory closes it
-(`irreducibleClash`, `groupConflict`).  `none`: the search does not judge the leaf closed. -/
+/-- **The oracle**: the hint of a leaf `ctx`, with the closer that judges it closed: the first
+reflected closer that closes it, in the oracle's order (`closerOrder`), on the constraints it
+needs (`closerPositions`).  `none`: the search does not judge the leaf closed. -/
 @[expose] def leafHint (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
-    Option (LeafHint × LeafTest) :=
+    Option (LeafHint × NamedCloser) :=
   match (closerOrder D).find? (·.check registry D ctx) with
-  | some c => some (.closer c (closerPositions registry D c ctx), .closer c)
-  | none =>
-      if LeafTest.irreducible.holds registry D ctx then some (.lean, .irreducible)
-      else if LeafTest.groupConflict.holds registry D ctx then some (.lean, .groupConflict)
-      else none
+  | some c => some (.closer c (closerPositions registry D c ctx), c)
+  | none => none
 
-/-- What the conversion collects, in the plan's order: every leaf, with its hint and the test that
+/-- What the conversion collects, in the plan's order: every leaf, with its hint and the closer that
 judged it closed (`none`: a leaf of a plan given by hand that the search does not judge closed,
 left to Lean's context). -/
 structure LeafAcc (Sig : GProtocolSignature) where
-  leaves : Array (Ctx Sig × LeafHint × Option LeafTest) := #[]
+  leaves : Array (Ctx Sig × LeafHint × Option NamedCloser) := #[]
   /-- The plan's reductions by kind (`reductionTag`), each with its number of nodes, in the order
   the conversion first meets them; for the statistics. -/
   kinds : List (String × Nat) := []
@@ -205,8 +172,8 @@ structure LeafAcc (Sig : GProtocolSignature) where
   afterSource : Nat := 0
 
 /-- Record the leaf `ctx`, hinted `h` and judged closed by `c`. -/
-@[expose] def LeafAcc.add (acc : LeafAcc Sig) (h : LeafHint) (c : Option LeafTest) (ctx : Ctx Sig) :
-    LeafAcc Sig :=
+@[expose] def LeafAcc.add (acc : LeafAcc Sig) (h : LeafHint) (c : Option NamedCloser)
+    (ctx : Ctx Sig) : LeafAcc Sig :=
   { acc with leaves := acc.leaves.push (ctx, h, c) }
 
 /-- The `substitute` steps at the head of a plan, one after another. -/
@@ -285,9 +252,9 @@ equations as a substitution would.  `usesSource` is computed only where there ar
     afterSource := acc.afterSource +
       if run != 0 && usesSource registry D next ctx r then run else 0 }
 
-/-- The leaves hinted to Lean's context, in order, each with the test that judged it closed: those
-the tactics state as obligations. -/
-@[expose] def LeafAcc.leanLeaves (acc : LeafAcc Sig) : List (Ctx Sig × Option LeafTest) :=
+/-- The leaves hinted to Lean's context, in order, each with the closer that judged it closed:
+those the tactics state as obligations. -/
+@[expose] def LeafAcc.leanLeaves (acc : LeafAcc Sig) : List (Ctx Sig × Option NamedCloser) :=
   acc.leaves.toList.filterMap fun (c, h, r) => if h == .lean then some (c, r) else none
 
 mutual
@@ -349,14 +316,14 @@ end
 
 
 /-- **What the tactics get for a plan**: the plan with explicit, hinted leaves, encoded; the
-leaves it closes in Lean's context, encoded, in its order, each with the test that judged it
+leaves it closes in Lean's context, encoded, in its order, each with the closer that judged it
 closed (`none`: not judged closed, a leaf of a plan given by hand), the masks of the constraints
 its proof reads first (`leafKeep`) and at most (`leafKeepWide`); the reflected closers of the
 other leaves; and the plan's nodes. -/
 structure LeafPlanData where
   plan : Checker.LeafPlanD
   leaves : List (List Checker.ConstraintD)
-  reasons : List (Option LeafTest)
+  reasons : List (Option NamedCloser)
   keep : List (List Bool)
   closers : List NamedCloser
   nodes : Nat
@@ -416,12 +383,12 @@ leaves (`leafPlanData`): what `close_suffix` and `saturate` ask. -/
       | .ok d => .ok (some d)
       | .error e => .error s!"the closing plan: {e}"
 
-/-- Every leaf of `leafPlanOf`'s plan, in its order, with its hint and the test that judged it
-closed: the part of it a proof in Lean's context reads first (`leafKeep`), encoded; or why there are
-none.  For the tests of the oracle (`Test/Tactics/GrindLeaves.lean`). -/
+/-- Every leaf of `leafPlanOf`'s plan, in its order, with its hint and the closer that judged it
+closed: the part of it the closer reads (`leafKeep`), encoded; or why there are none.  For the
+tests of the oracle (`Test/Tactics/GrindLeaves.lean`). -/
 def leafPlanLeaves (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) :
-    Except String (List (List Checker.ConstraintD × LeafHint × LeafTest)) :=
+    Except String (List (List Checker.ConstraintD × LeafHint × NamedCloser)) :=
   match synthPlanE registry D fuel ctx with
   | .error _ => .error "the search fails"
   | .ok plan =>
@@ -431,7 +398,7 @@ def leafPlanLeaves (registry : GRuleRegistry Sig)
           match acc.leaves.toList.mapM fun (c, h, r) =>
               let part := (c.zip (leafKeep registry D r c)).filterMap fun (x, k) =>
                 if k then some x else none
-              (Checker.encodeCtx registry part).map fun d => (d, h, r.getD (.closer .syntactic))
+              (Checker.encodeCtx registry part).map fun d => (d, h, r.getD .syntactic)
             with
           | some ls => .ok ls
           | none => .error "a leaf could not be encoded"

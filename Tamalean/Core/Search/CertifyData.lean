@@ -46,11 +46,9 @@ two loses nothing the search found:
   asks `witnessData`, which answers `certifyData`'s answer or a trace on which that Boolean is
   true (`witnessData_cases`).
 
-* **The leaves in Lean's context are the oracle's.**  The conversion records every leaf with the
-  oracle's hint (`leafPlanOf_hinted`), so a leaf it hands to Lean's context is one only a test of
-  a theory without a reflected closer closes (`leafPlanOf_leanLeaves`: `LeafTest.irreducible`,
-  `LeafTest.groupConflict`).  Neither fires in the scope of the completeness statements, so their
-  plans hand none there (`synthPlanE_leanLeaves_nil`, in `Completeness.lean`).
+* **No leaf goes to Lean's context.**  The conversion records every leaf with the oracle's hint
+  (`leafPlanOf_hinted`), and the oracle hints every leaf it judges closed to a reflected closer,
+  so a plan not given by hand hands none to Lean's context (`leafPlanOf_leanLeaves_nil`).
 
 The rebuilding of the data as the terms the kernel checks is the tactic's: nothing here says it
 succeeds, and a wrong term is one the kernel refuses.  The search and the conversion read the
@@ -70,40 +68,32 @@ variable {Sig : GProtocolSignature}
 
 /-! ## The oracle hints every leaf the search closes -/
 
-/-- The oracle's tests, in its order: the reflected closers, then the two tests of a theory. -/
-abbrev oracleTests (D : CriteriaData Sig) : List LeafTest :=
-  (closerOrder D).map LeafTest.closer ++ [.irreducible, .groupConflict]
-
-/-- **The oracle hints a leaf one of its tests closes**: by the first reflected closer that
-closes it, or in Lean's context. -/
+/-- **The oracle hints a leaf one of its closers closes**, by the first reflected closer that
+closes it. -/
 theorem leafHint_isSome {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {c : LeafTest} (hc : c ∈ oracleTests D) (h : c.holds registry D ctx = true) :
+    {c : NamedCloser} (hc : c ∈ closerOrder D) (h : c.check registry D ctx = true) :
     (leafHint registry D ctx).isSome = true := by
   unfold leafHint
   cases h1 : (closerOrder D).find? (·.check registry D ctx) with
   | some c' => simp
   | none =>
-      simp only
-      rcases List.mem_append.mp hc with hc | hc
-      · obtain ⟨n, hn, rfl⟩ := List.mem_map.mp hc
-        have := List.find?_eq_none.mp h1 n hn
-        simp [LeafTest.holds] at h
-        simp [h] at this
-      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
-        rcases hc with rfl | rfl
-        · simp [h]
-        · split <;> simp_all
+      have := List.find?_eq_none.mp h1 c hc
+      simp [h] at this
 
-/-- The search's leaf test is the disjunction of the oracle's tests but the patterns and the
+/-- **The oracle hints no leaf to Lean's context**: it hints a leaf only to a reflected closer. -/
+theorem leafHint_ne_lean {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {c : NamedCloser} : leafHint registry D ctx ≠ some (.lean, c) := by
+  unfold leafHint
+  split <;> simp
+
+/-- The search's leaf test is the disjunction of the oracle's closers but the patterns and the
 comparison of heads, in its own order. -/
 theorem leafCloses_eq_any (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     leafCloses registry ctx =
-      ([LeafTest.closer .syntactic, .closer .clashEquation, .closer .openContra,
-        .closer .sortedClash, .closer .atomDistinct, .closer .timeGuard, .closer .order,
-        .closer .cyclic, .closer .slotEq, .closer .adjacent, .closer .occurs, .irreducible,
-        .closer .sortConflict, .closer .variantSort, .groupConflict, .closer .freshTwice]).any
-        (·.holds registry D ctx) := by
-  simp only [leafCloses, LeafTest.holds, NamedCloser.check, readCtx, List.any_cons, List.any_nil,
+      ([NamedCloser.syntactic, .clashEquation, .openContra, .sortedClash, .atomDistinct,
+        .timeGuard, .order, .cyclic, .slotEq, .adjacent, .occurs, .irreducible, .sortConflict,
+        .variantSort, .groupConflict, .freshTwice]).any (·.check registry D ctx) := by
+  simp only [leafCloses, NamedCloser.check, readCtx, List.any_cons, List.any_nil,
     Bool.or_false, Bool.or_assoc]
 
 /-- **A leaf the search's leaf test or a forbidden pattern of the criteria closes is hinted**: the
@@ -117,17 +107,17 @@ theorem leafHint_isSome_of_closes {registry : GRuleRegistry Sig} {D : CriteriaDa
     refine leafHint_isSome ?_ hh
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
     rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl | rfl <;> simp [oracleTests, closerOrder]
+      rfl | rfl | rfl <;> simp [closerOrder]
   · obtain ⟨p, hp, hpc⟩ := List.any_eq_true.mp h
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hp
-    refine leafHint_isSome (c := .closer (.pattern k)) (by simp [oracleTests, closerOrder, hk]) ?_
-    simp [LeafTest.holds, NamedCloser.check, hk, hpc]
+    refine leafHint_isSome (c := .pattern k) (by simp [closerOrder, hk]) ?_
+    simp [NamedCloser.check, hk, hpc]
 
 /-- **A case the search prunes is hinted**: the syntactic closer is the oracle's first test. -/
 theorem leafHint_isSome_of_pruned {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} (h : prunedCase registry ctx = true) :
     (leafHint registry D ctx).isSome = true :=
-  leafHint_isSome (c := .closer .syntactic) (by simp [oracleTests, closerOrder]) h
+  leafHint_isSome (c := .syntactic) (by simp [closerOrder]) h
 
 /-! ## The positions the oracle names: the closer accepts them
 
@@ -173,11 +163,11 @@ theorem keptWhere_map (p : Constraint Sig → Bool) (ctx : Ctx Sig) :
   | cons x ctx ih =>
       cases hp : p x <;> simp_all [keptWhere]
 
-/-- **The test holds of the constraints it needs** (`leafKeep`), where it holds of the leaf. -/
+/-- **The closer holds of the constraints it needs** (`leafKeep`), where it holds of the leaf. -/
 theorem leafKeep_holds {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {c : LeafTest} (h : c.holds registry D ctx = true) :
-    c.holds registry D (keptWhere (leafKeep registry D (some c) ctx) ctx) = true := by
-  refine shrinkMask_holds (holds := fun m => c.holds registry D (keptWhere m ctx)) ?_
+    {c : NamedCloser} (h : c.check registry D ctx = true) :
+    c.check registry D (keptWhere (leafKeep registry D (some c) ctx) ctx) = true := by
+  refine shrinkMask_holds (holds := fun m => c.check registry D (keptWhere m ctx)) ?_
   simp only [leafKeepWide]
   split
   · rename_i hw
@@ -192,14 +182,14 @@ theorem closerPositions_holds {registry : GRuleRegistry Sig} {D : CriteriaData S
     {ctx : Ctx Sig} {c : NamedCloser} (h : c.check registry D ctx = true) :
     c.check registry D (ctx.atPositions (closerPositions registry D c ctx)) = true := by
   rw [closerPositions, atPositions_maskPositions]
-  exact leafKeep_holds (c := .closer c) h
+  exact leafKeep_holds h
 
-/-- **A leaf the oracle hints to a reflected closer**: the test that judged the leaf closed is
-that closer, and the closer holds of the constraints at the positions the hint names. -/
+/-- **A leaf the oracle hints to a reflected closer**: the closer that judged the leaf closed is
+that closer, and it holds of the constraints at the positions the hint names. -/
 theorem leafHint_closer {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {n : NamedCloser} {keep : List Nat} {c : LeafTest}
+    {n : NamedCloser} {keep : List Nat} {c : NamedCloser}
     (h : leafHint registry D ctx = some (.closer n keep, c)) :
-    c = .closer n ∧ n.check registry D (ctx.atPositions keep) = true := by
+    c = n ∧ n.check registry D (ctx.atPositions keep) = true := by
   unfold leafHint at h
   split at h
   · rename_i c' hc'
@@ -207,15 +197,13 @@ theorem leafHint_closer {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {c
     obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
     have hf := List.find?_some hc'
     exact ⟨rfl, closerPositions_holds hf⟩
-  · split at h
-    · simp at h
-    · split at h <;> simp at h
+  · simp at h
 
 /-- **The kernel's closer accepts the positions the oracle names**: at a leaf the oracle hints to
 a reflected closer, `checkLeafPlanFrom` evaluates the closer on the constraints at the hint's
 positions (`Ctx.atPositions`), and it accepts them (`leafHint_closer`). -/
 theorem leafHint_closer_check {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {n : NamedCloser} {keep : List Nat} {c : LeafTest}
+    {ctx : Ctx Sig} {n : NamedCloser} {keep : List Nat} {c : NamedCloser}
     (h : leafHint registry D ctx = some (.closer n keep, c)) :
     n.check registry D (ctx.atPositions keep) = true :=
   (leafHint_closer h).2
@@ -559,8 +547,8 @@ theorem synthPlanE_leafPlanOf {registry : GRuleRegistry Sig}
 /-! ## The leaves of the plan are contexts the checker reaches -/
 
 /-- A leaf recorded after others is one of them, or the new one. -/
-theorem LeafAcc.mem_add {acc : LeafAcc Sig} {h : LeafHint} {c : Option LeafTest}
-    {ctx : Ctx Sig} {x : Ctx Sig × LeafHint × Option LeafTest}
+theorem LeafAcc.mem_add {acc : LeafAcc Sig} {h : LeafHint} {c : Option NamedCloser}
+    {ctx : Ctx Sig} {x : Ctx Sig × LeafHint × Option NamedCloser}
     (hx : x ∈ (acc.add h c ctx).leaves.toList) : x ∈ acc.leaves.toList ∨ x.1 = ctx := by
   simp only [LeafAcc.add, Array.toList_push, List.mem_append, List.mem_singleton] at hx
   rcases hx with hx | rfl
@@ -731,7 +719,7 @@ theorem leafPlanData_ok {registry : GRuleRegistry Sig}
     ∃ d, leafPlanData registry D ctx p = .ok d := by
   obtain ⟨d, hd⟩ := Option.isSome_iff_exists.mp hp
   obtain ⟨ls, hls⟩ := Option.isSome_iff_exists.mp
-    (mapM_isSome (f := fun x : Ctx Sig × Option LeafTest => encodeCtx registry x.1)
+    (mapM_isSome (f := fun x : Ctx Sig × Option NamedCloser => encodeCtx registry x.1)
       acc.leanLeaves hl)
   simp [leafPlanData, h, hd, hls]
 
@@ -752,7 +740,7 @@ theorem leafPlanData_ok_of_tables {registry : GRuleRegistry Sig}
 context**: a leaf hinted to a reflected closer is accepted with none, the closer accepting the
 constraints at the positions the hint names (`leafHint_closer_check`). -/
 theorem checkLeafPlanFrom_leaf_of_hint {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {h : LeafHint} {c : LeafTest} (hh : leafHint registry D ctx = some (h, c))
+    {ctx : Ctx Sig} {h : LeafHint} {c : NamedCloser} (hh : leafHint registry D ctx = some (h, c))
     (next : Supply) :
     checkLeafPlanFrom registry D next ctx (.leaf h) = some (if h = .lean then [ctx] else []) := by
   cases h with
@@ -760,7 +748,7 @@ theorem checkLeafPlanFrom_leaf_of_hint {registry : GRuleRegistry Sig} {D : Crite
   | closer n keep => simp [checkLeafPlanFrom, leafHint_closer_check hh]
 
 /-- Recording a leaf adds it to the leaves in Lean's context where it is hinted there. -/
-theorem LeafAcc.leanLeaves_add (acc : LeafAcc Sig) (h : LeafHint) (c : Option LeafTest)
+theorem LeafAcc.leanLeaves_add (acc : LeafAcc Sig) (h : LeafHint) (c : Option NamedCloser)
     (ctx : Ctx Sig) :
     (acc.add h c ctx).leanLeaves = acc.leanLeaves ++ if h = .lean then [(ctx, c)] else [] := by
   cases h <;> simp [LeafAcc.add, LeafAcc.leanLeaves]
@@ -951,19 +939,17 @@ theorem _root_.Tamalean.Core.RegistryEvidence.eq_ofChecks {registry : GRuleRegis
   subst hkd hku hkc hio hff hfo
   rfl
 
-/-! ## The leaves the converted plan hands to Lean's context
+/-! ## The converted plan hands no leaf to Lean's context
 
 The conversion of a plan the search found records every leaf with the oracle's hint
-(`leafPlanOf_hinted`), so a leaf it hands to Lean's context is one the oracle hints there
-(`leafPlanOf_leanLeaves`): no reflected closer closes it, and a test of a theory with a table of
-variants or a group does.  `Completeness.lean` shows that neither test fires on a context the
-checker reaches from a seed of the scope, so that the converted plan hands no leaf to Lean's
-context (`synthPlanE_leanLeaves_nil`). -/
+(`leafPlanOf_hinted`), and the oracle hints every leaf to a reflected closer
+(`leafHint_ne_lean`), so the converted plan hands no leaf to Lean's context
+(`leafPlanOf_leanLeaves_nil`). -/
 
 /-- Recording a leaf with the oracle's hint keeps every recorded leaf hinted. -/
 theorem LeafAcc.mem_add_hinted {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {acc : LeafAcc Sig} {h : LeafHint} {c : LeafTest} {ctx : Ctx Sig}
-    (hh : leafHint registry D ctx = some (h, c)) {x : Ctx Sig × LeafHint × Option LeafTest}
+    {acc : LeafAcc Sig} {h : LeafHint} {c : NamedCloser} {ctx : Ctx Sig}
+    (hh : leafHint registry D ctx = some (h, c)) {x : Ctx Sig × LeafHint × Option NamedCloser}
     (hx : x ∈ (acc.add h (some c) ctx).leaves.toList) :
     x ∈ acc.leaves.toList ∨ ∃ c, leafHint registry D x.1 = some (x.2.1, c) ∧ x.2.2 = some c := by
   simp only [LeafAcc.add, Array.toList_push, List.mem_append, List.mem_singleton] at hx
@@ -1073,23 +1059,23 @@ theorem leafPlanOfList_hinted {registry : GRuleRegistry Sig} {D : CriteriaData S
 termination_by cs ps => (sizeOf ps, cs.length)
 end
 
-/-- **A leaf the converted plan hands to Lean's context is one the oracle hints there**, for a
-plan not given by hand: the oracle hints `.lean` only where no reflected closer closes the leaf,
-and the irreducibility test beyond heads or the group conflict does (`leafHint`). -/
-theorem leafPlanOf_leanLeaves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+/-- **The converted plan hands no leaf to Lean's context**, for a plan not given by hand: every
+leaf is recorded with the oracle's hint (`leafPlanOf_hinted`), which is a reflected closer
+(`leafHint_ne_lean`).  So every leaf of the plan `certify` gets goes to the reflected closer of
+the test that judged it closed. -/
+theorem leafPlanOf_leanLeaves_nil {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {next : Supply} {ctx : Ctx Sig} {p : Plan Sig} {lp : LeafPlan Sig} {acc : LeafAcc Sig}
     (h : leafPlanOf registry D false {} next ctx p = some (lp, acc)) :
-    ∀ x ∈ acc.leanLeaves, ∃ c, leafHint registry D x.1 = some (.lean, c) := by
-  intro x hx
+    acc.leanLeaves = [] := by
+  refine List.eq_nil_iff_forall_not_mem.mpr fun x hx => ?_
   simp only [LeafAcc.leanLeaves, List.mem_filterMap] at hx
   obtain ⟨⟨l, hh, r⟩, hmem, hx⟩ := hx
   rcases leafPlanOf_hinted p {} next ctx lp acc h _ hmem with hm | ⟨c, hc, -⟩
   · simp at hm
   · split at hx
     · rename_i hl
-      cases hx
       rw [beq_iff_eq.mp hl] at hc
-      exact ⟨c, hc⟩
+      exact leafHint_ne_lean hc
     · cases hx
 
 /-! ## An attack the search reaches is reported -/
