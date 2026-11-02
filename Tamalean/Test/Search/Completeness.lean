@@ -2129,6 +2129,28 @@ meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval documentedFields ``Invariant
 
+/-! ## What the proofs read of the carrier -/
+
+/-- info: (3, 3) -/
+#guard_msgs in
+#eval documentedFields ``CarrierFacts
+
+/-- info: (2, 2) -/
+#guard_msgs in
+#eval documentedFields ``InvariantFacts
+
+/-- info: (5, 5) -/
+#guard_msgs in
+#eval documentedFields ``NoTheoryCases
+
+/-- info: (2, 2) -/
+#guard_msgs in
+#eval documentedFields ``SearchFacts
+
+/-- info: (4, 4) -/
+#guard_msgs in
+#eval documentedFields ``Tamalean.Core.Refutation.SolvedForm.TermFacts
+
 /-! ## The axioms of the theorems on a model's tables as graph sources -/
 
 open Lean Tamalean.Core.Refutation.Checker in

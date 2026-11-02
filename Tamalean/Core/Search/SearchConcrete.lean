@@ -949,4 +949,31 @@ theorem dac_of_mem_acceptedMoves {registry : GRuleRegistry Sig}
 
 end SearchNames
 
+/-- **What the search's leaves read of the carrier**: that the search's moves at a context that
+passes a test supply data that pass it, so that the leaves the search reaches are contexts the
+checker reaches (`SearchNamesUnprimed.of_scope`, `SearchReachable.reached`), and that the
+search's judgement on groups closes no leaf.  Over a structural carrier without a group, both
+hold (`SearchFacts.of_structural`). -/
+structure SearchFacts (registry : GRuleRegistry Sig) : Prop where
+  /-- **The search's moves supply data that pass a test where the context passes it**, at a
+  context without destructors: the rewriting takes no move there, and the saturation binds parts
+  of the context.  Read by `SearchNamesUnprimed.of_scope`. -/
+  dataPass : ∀ {test : Sig.GTerm → Bool} {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig}
+    {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}, Passes (.concrete test) ctx →
+    Passes ShapeTest.scope ctx → m ∈ acceptedMoves registry D ctx memo next →
+    m.1.dataPasses (.concrete test) = true
+  /-- **The group conflict closes no leaf** (`groupConflict`), a judgement of the search that no
+  reflected closer backs, so the oracle hints no leaf to Lean's context for it.  Read by
+  `leafHint_ne_lean`. -/
+  noGroupConflict : ∀ ctx : Ctx Sig, groupConflict registry ctx = false
+
+/-- **Over a structural carrier without a group, the search's moves supply data that pass a test
+where the context passes it** (`SearchNames.dac_of_mem_acceptedMoves`), **and the group conflict
+closes no leaf**: it reads the carrier's groups alone. -/
+theorem SearchFacts.of_structural {registry : GRuleRegistry Sig}
+    (hT : registry.theory.constructorStructural = true) (hg : registry.theory.groups = []) :
+    SearchFacts registry where
+  dataPass hn hd h := SearchNames.dac_of_mem_acceptedMoves hT hn hd h
+  noGroupConflict _ := by simp [groupConflict, hg]
+
 end Tamalean.Core.Refutation.Search

@@ -382,6 +382,72 @@ theorem equated_of_equationFailure {registry : GRuleRegistry Sig} {v : View Sig}
   · assumption
   · cases this
 
+/-- **What the construction of the trace read off a solved leaf, and the moves of an open leaf,
+read of the carrier's terms**: the facts these proofs take instead of the carrier itself, each
+with what reads it.  Over a structural carrier argument-wise at every constructor, each holds
+(`TermFacts.of_structural`). -/
+structure TermFacts (registry : GRuleRegistry Sig) : Prop where
+  /-- **Two patterns the check equates have one value**: two patterns without destructors of a
+  context that passes the shape tests, which the check equates after the context's definitions
+  (`Search.equated`: one pattern, or equal as open terms), resolve to patterns of one value under
+  every valuation.  So the resolution by the definitions is a solution of a leaf's equations
+  (`unifies_resolve`), which the edges, the actions and the replay of the built trace read
+  (`edgesJoin_of_edgesUnified`, `actionsObserved_of_actionsUnified`, `SolvedPre.unifies`), as do
+  a negated action's closer (`openContra_of_negatedLogged`) and the walk behind a `KD` of a
+  variable (`VariableWalk.Leaf.res_eq`); and the check's equated patterns have one value under
+  the construction's valuation (`eval_eq_of_equated`), which the built trace's equations and
+  instances read. -/
+  equatedValues : ∀ {ctx : Ctx Sig} {a b : Sig.GTermPattern}, Passes ShapeTest.scope ctx →
+    a.passes ShapeTest.scope = true → b.passes ShapeTest.scope = true →
+    equated registry (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) a b =
+      true → ∀ θ,
+    (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) a).eval θ =
+      (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) b).eval θ
+  /-- **Normalization commutes with every constructor**, so that a pattern without destructors
+  under a valuation of normal forms is a normal form (`normTerm_eval_of_constructorOnly`): the
+  values of the built trace are the construction's, and the check's comparisons drop the
+  normalizer.  Read by the replay (`SolvedPre.normTerm_eval`, `SolvedPre.res_func`,
+  `logsB_kuStep`), the formulas of the built trace (`actOpenEq_of_evalT_eq`,
+  `SolvedBuilt.evalT_disequation`) and the matches of the saturation
+  (`matchRead_of_guardsObserved`, `evalT_guarded`). -/
+  constructorsNormal : registry.theory.NormArgwiseOnConstructors
+  /-- **The carrier's argument-wise gate admits every constructor** (`GTheory.argwise`), so that
+  the split of a `KU` and the decomposition of an equation descend through its head, and a
+  sorted application of it is closed.  Read by the steps of the classes without a node
+  (`SolvedLaid.steplessSupplied`), the criteria the built trace meets
+  (`SolvedLaid.nonRedundantB_of`), the walk behind a `KD` of a variable
+  (`VariableWalk.cyclicOrder_of_kdOfVariable`), and the moves of an equation, of a sort condition
+  and of a fresh name two nodes take (`not_equation_of_noMove`, `resolved_of_eager`,
+  `not_sortUndecided`, `not_unrestatedFresh_of_eager`). -/
+  argwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true
+  /-- **The carrier's flag selects the search's code for a structural carrier**
+  (`GTheory.constructorStructural`): the saturation then matches guards syntactically
+  (`saturationMove?`), and the collisions of fresh names compare the patterns as they stand
+  (`collisionMoves`).  Read by the universals of the built trace (`evalT_guarded`, through
+  `usefulInstance_eq_false`), the instance a leaf lacks
+  (`saturationMove?_isSome_of_uninstantiated`), and the move of a fresh name two nodes take
+  (`hasMove_of_freshTwice`). -/
+  syntactic : registry.theory.constructorStructural = true
+
+/-- **Over a structural carrier argument-wise at every constructor, the construction and the
+moves read what they need of its terms**: two patterns without destructors equal as open terms
+have one value (`eval_eq_of_openEq`), and normalization commutes with every constructor
+(`GTheory.constructorStructural_sound`). -/
+theorem TermFacts.of_structural {registry : GRuleRegistry Sig}
+    (hT : registry.theory.constructorStructural = true)
+    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true) :
+    TermFacts registry where
+  equatedValues hsh ha hb h θ := by
+    simp only [equated, Bool.or_eq_true, beq_iff_eq] at h
+    rcases h with h | h
+    · rw [h]
+    · exact eval_eq_of_openEq hT
+        (GTermPattern.constructorOnly_of_scope (hsh.resolveN registry.theory _ ha))
+        (GTermPattern.constructorOnly_of_scope (hsh.resolveN registry.theory _ hb)) h θ
+  constructorsNormal := (registry.theory.constructorStructural_sound hT).2.2
+  argwise := hargwise
+  syntactic := hT
+
 /-- **At a leaf that passes the condition on equations, the resolution solves the equations**:
 under every valuation `θ`, resolving by the leaf's definitions first (`View.res`) gives the two
 sides of every positive equation of the leaf one value.  The condition equates them after the

@@ -1052,6 +1052,35 @@ theorem ModelScope.rulesPass {registry : GRuleRegistry Sig} {D : CriteriaData Si
     (M : ModelScope registry D) : RulesPass ShapeTest.scope registry :=
   rulesPass_scope M.rules M.names M.sides
 
+/-- **What the completeness proofs read of the carrier**, in place of the carrier itself: the
+facts the invariant of reached contexts reads (`InvariantFacts`), those the search's leaves read
+(`SearchFacts`), and those the construction of the trace read off a leaf and the moves read of
+its terms (`TermFacts`).  On a model of the scope they hold (`ModelScope.carrierFacts`), and
+the proofs below read the scope's carrier only through them. -/
+structure CarrierFacts (registry : GRuleRegistry Sig) : Prop where
+  /-- What the invariant reads: the reductions of an equational theory have no case, and both
+  rewrites keep the invariants.  Read by `Reached.invariant` and `BuiltFromSolved.violates`. -/
+  invariant : InvariantFacts registry
+  /-- What the search reads: its moves supply data that pass the shape tests, and its judgement
+  on groups closes no leaf.  Read by `SearchNamesUnprimed.of_scope` and
+  `synthPlanE_leanLeaves_nil`. -/
+  search : SearchFacts registry
+  /-- What the construction and the moves read of terms: equated patterns have one value,
+  normalization commutes with every constructor, the argument-wise gate admits every
+  constructor, and the carrier's flag selects the code for a structural carrier.  Read by the
+  realization of a solved leaf (`BuiltFromSolved`) and the moves of an open leaf
+  (`SearchReachable.move_of_unsolved`). -/
+  terms : TermFacts registry
+
+/-- **What the completeness proofs read of the carrier holds on a model of the scope**: its carrier
+is structural, without a table of variants and without a group (`ModelScope.theory`), and
+argument-wise at every constructor (`ModelScope.argwise`). -/
+theorem ModelScope.carrierFacts {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    (M : ModelScope registry D) : CarrierFacts registry where
+  invariant := .of_structural M.theory.1 M.theory.2.1 M.theory.2.2
+  search := .of_structural M.theory.1 M.theory.2.2
+  terms := .of_structural M.theory.1 M.argwise
+
 /-- **The invariant holds at every context the checker reaches**, on a model and a seed of the
 scope, whatever the criteria (`AnyCriteriaScope`), with evidence that every rule concluding a
 `KU` logs it, as the search's is on a model of the scope (`ModelScope.kuLogged`): one run on the
