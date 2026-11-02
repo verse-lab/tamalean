@@ -4840,10 +4840,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           obtain ⟨hab, hne⟩ := equation_of_firstFailure hff
           -- the search substitutes definitions: an equation that fails is between sides they
           -- leave alone, and the leaf is well formed
-          exact fun hm => not_equation_of_noMove hm (leafCloses_eq_false hopen) S.model.argwise
+          exact fun hm => not_equation_of_noMove hm (leafCloses_eq_false hopen)
+            S.model.carrierFacts.terms.argwise
             ho.invariant.shape
             (fun _ _ hp hne' => resolved_of_eager S.criteria.eagerSubstitution
-              S.model.argwise ho.invariant.shape
+              S.model.carrierFacts.terms.argwise ho.invariant.shape
               (leafCloses_eq_false hopen) hm hp hne')
             _ a b hab hne le_rfl
       | disequation a b =>
@@ -4853,7 +4854,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           obtain ⟨hc', hm⟩ := sort_of_firstFailure (certificate_nodes hc)
             ho.invariant.sidesRecorded.sidesRecorded hff
           exact closed (leafCloses_of_sort hc' hm
-            (not_sortUndecided S.model.argwise ho.invariant.shape hc'))
+            (not_sortUndecided S.model.carrierFacts.terms.argwise ho.invariant.shape hc'))
       | reducible p => exact absurd hf (leafFailure_ne_reducible ho p)
   | graph f =>
       cases f with
@@ -4886,10 +4887,10 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   -- move
                   intro hm
                   exact not_unrestatedFresh_of_eager S.criteria.eagerSubstitution
-                    S.model.argwise ho.invariant.shape (leafCloses_eq_false hopen) hm
-                    ho.invariant.takersCover hun
-                · exact hasMove_of_freshTwice S.model.theory.1 S.model.frFromFresh
-                    (freshTwice_classes hff) h₁ h₂ hun
+                    S.model.carrierFacts.terms.argwise ho.invariant.shape
+                    (leafCloses_eq_false hopen) hm ho.invariant.takersCover hun
+                · exact hasMove_of_freshTwice S.model.carrierFacts.terms.syntactic
+                    S.model.frFromFresh (freshTwice_classes hff) h₁ h₂ hun
               · exact hasMove_of_freshGenerated (freshTwice_classes hff) h₁ h₂
       | action f =>
           cases f with
@@ -4957,7 +4958,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   | none =>
                       -- the check's instance is one the search's last tier finds
                       have h := FormulaMoves.saturationMove?_isSome_of_uninstantiated
-                        S.model.theory.1 hf
+                        S.model.carrierFacts.terms.syntactic hf
                       rw [FormulaMoves.saturationMove?_unbooked_eq_none hs'] at h
                       cases h
           | unrecordedGuard φ =>
