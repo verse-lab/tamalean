@@ -49,6 +49,10 @@ meta import Tamalean.Theories
   and whose witnesses log an action or read no `KD` (`Exposure.witnessesFollowedB`).  On
   `dh.spthy`'s base model the scope admits the exposure and the possibility analyses together
   as graph sources, and on the multiset model the exposure analysis, each with its certificate.
+* **With the extraction from a name's own outputs in front**, LAK06's graph sources keep the
+  invariant too (`TheoryExtraction.withOwnOutputs_keepsInvariant`): each case in front is built
+  of parts that fit, the edge from the output into its receipt and the chain from the receipt
+  into the `coerce` among them; the scope admits them in the form `certify` reads.
 * The certificates' axioms, and those of the sources keeping the invariant.
 -/
 
@@ -165,6 +169,55 @@ example :
       (by decide +kernel) (by decide +kernel) _ ExposureLaw.table_valid (by decide),
     Exposure.graphSource_keepsInvariant registry xorRulesPass (by decide +kernel)
       (by decide +kernel) (by decide +kernel) _ ExposureLaw.table_valid (by decide)⟩
+
+/-! ### With the extraction from a name's own outputs in front -/
+
+-- The case in front at `KU(~r0)` above: a `coerce` at `#0`, the step of `initiatereader` at `#1`,
+-- its `Fr` premise exploited by an `fr`, the receipt of its output at `#2`, the edge `#1 → #2`
+-- from the output (`initiatereader`'s conclusion 1) into the receipt, and the chain `#2 → #0`
+-- from the receipt's `KD` into the `coerce`'s `KD` premise.  At the use these slots are `#1`,
+-- `#2` and `#3`, and the `fr` is at `#6`, with the edge into `initiatereader`'s premise 1.
+#guard (cases?.bind fun cs => cs.head?.map fun c =>
+    (c.2.take (c.2.length - ctx.length)).filterMap fun d => match d with
+      | .edge s k t l => some (s.val, k, t.val, l, "edge")
+      | .chain s k t l => some (s.val, k, t.val, l, "chain")
+      | _ => none) ==
+  some [(6, 0, 2, 1, "edge"), (2, 1, 3, 0, "edge"), (3, 0, 1, 0, "chain")]
+
+/-- **LAK06's graph sources keep the invariant of the completeness statements**, over every
+trace and for the criteria's traces: the exposure analysis with the extraction from the name's
+own outputs in front (`TheoryExtraction.withOwnOutputs_keepsInvariant`), whose cases are built of
+parts that fit, the edge from the output into the receipt and the chain from the receipt into
+the `coerce` among them. -/
+theorem lak06Sources_keepsInvariant :
+    (∀ g ∈ ExposureLaw.graphSources, g.KeepsInvariant registry) ∧
+      ∀ g ∈ ExposureLaw.graphSourcesUnderCriteria, g.KeepsInvariant registry := by
+  simp only [ExposureLaw.graphSources, ExposureLaw.graphSourcesUnderCriteria, List.mem_singleton,
+    forall_eq]
+  exact ⟨TheoryExtraction.withOwnOutputs_keepsInvariant registry xorRulesPass (by decide +kernel)
+      (by decide +kernel) (by decide +kernel) _ _ (Exposure.graphSource_keepsInvariant registry
+        xorRulesPass (by decide +kernel) (by decide +kernel) (by decide +kernel) _
+        ExposureLaw.table_valid (by decide)) rfl,
+    TheoryExtraction.withOwnOutputs_keepsInvariant registry xorRulesPass (by decide +kernel)
+      (by decide +kernel) (by decide +kernel) _ _ (Exposure.graphSource_keepsInvariant registry
+        xorRulesPass (by decide +kernel) (by decide +kernel) (by decide +kernel) _
+        ExposureLaw.table_valid (by decide)) rfl⟩
+
+/-- The data of LAK06's criteria, with its graph sources for the criteria's traces. -/
+private abbrev lak06Data : CriteriaData S :=
+  (HasRedundancyCriteria.criteria (registry := registry)).checkerData.withGraphSources
+    ExposureLaw.graphSourcesUnderCriteria
+
+/-- **So the completeness statements' scope admits LAK06's graph sources in the form `certify`
+reads** (`GraphScope`), with the certificate `certify` reads over the traces the criteria keep
+(`SourcesCertified`, from `CertifiedGraphSourcesOn`). -/
+example : Search.GraphScope registry lak06Data [] ∧
+    Search.SourcesCertified registry lak06Data []
+      (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
+  ⟨⟨fun g hg => .inr (lak06Sources_keepsInvariant.2 g hg)⟩,
+    ⟨fun g hg => .inr ((inferInstance : CertifiedGraphSourcesOn registry
+      (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant
+      ExposureLaw.graphSourcesUnderCriteria).extendsOn g hg)⟩⟩
 
 end Xor
 
@@ -506,5 +559,13 @@ info: 'Tamalean.Test.Sources.InvariantGraphSources.multisetExposure_keepsInvaria
 -/
 #guard_msgs in
 #print axioms multisetExposure_keepsInvariant
+
+/--
+info: 'Tamalean.Test.Sources.InvariantGraphSources.lak06Sources_keepsInvariant' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms lak06Sources_keepsInvariant
 
 end Tamalean.Test.Sources.InvariantGraphSources
