@@ -10,7 +10,7 @@ Some sources of the attacker's knowledge rest on an invariant of the model's rul
 induction over the trace, and not on a checked plan: the exposure analysis says through which
 honest output a fresh name reaches the attacker, the keyed origin that a signature was sent by an
 honest role or built by the attacker.  Each such proof finds **a step before the goal**, in every
-trace where the goal holds: the output's step, the receipt of the signature, its construction.
+trace where the goal holds: the output's step, the signature's sender, its construction.
 
 As a graph source (`GraphSource`) the goal is an action, `KU(q)` logged at `#0` (`kuGoal`), and
 each case is a part of a constraint graph with two nodes:
