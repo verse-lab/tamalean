@@ -627,6 +627,65 @@ theorem groundTop_variants {V : SymbolVariants TSig} (h : V ∈ B.variants) :
     List.all_eq_true]
   exact ⟨hmono _ hsym, fun c hc' p hp => patInTheory_mono hmono p (hpats c hc' p hp)⟩
 
+/-- **The law of a rule head's table** (`GroundRules.ruleVariants`), for every ground layer: at
+arguments in normal form the rule matches, and the application normalizes to the right-hand side;
+or it does not, and the application is its own normal form, since its head is `B`-opaque. -/
+theorem groundTop_ruleVariants {r : GRewriteRule TSig} (hr : r ∈ G.rules) :
+    (GroundRules.ruleVariants r).Cover (norm (groundTop B G)) := by
+  intro args hlen hargs
+  have hidem := groundTop_idem B G hB hG
+  have hmap : args.map (norm (groundTop B G)) = args :=
+    (List.map_congr_left (g := id) hargs).trans (List.map_id _)
+  have happ : norm (groundTop B G) (.func r.head args) = groundTop B G r.head args := by
+    rw [norm_func, hmap]
+  have hrule := G.ruleFor_of_mem hr
+  cases hm : dmatchList r.args args [] with
+  | some σ =>
+      -- the rule's case, at the normal forms of the values the match gives
+      have hσ := dmatchList_sound hm σ (DBind.Extends.refl σ)
+      refine ⟨_, List.mem_cons_self .., fun m => norm (groundTop B G) (DBind.toVal σ m),
+        fun m _ => hidem _, ?_, by simp, by simp, ?_⟩
+      · change r.args.map (fun p => norm (groundTop B G)
+          (p.eval fun m => norm (groundTop B G) (DBind.toVal σ m))) = args
+        rw [← hmap, ← hσ, List.map_map]
+        exact List.map_congr_left fun p _ =>
+          (norm_eval_normTerm_valuation hidem (DBind.toVal σ) p).symm
+      · show norm (groundTop B G) (.func r.head args) = norm (groundTop B G) (r.rhs.eval _)
+        rw [happ, groundTop_of_match B G hrule hm, norm_ground_rhs B G hG hr]
+  | none =>
+      -- the normal form: the arguments are the values of `?0`, …
+      have hlen' : args.length = r.args.length := hlen
+      have hlist : (List.range r.args.length).map (fun i => args.getD i (.const "")) = args :=
+        List.ext_getElem (by simp [hlen']) fun i h₁ h₂ => by
+          simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h₂]
+      have hbare : (GroundRules.bareApp r.head r.args.length).eval
+          (fun m => args.getD m.val (.const "")) = .func r.head args := by
+        simp only [GroundRules.bareApp, GTermPattern.eval_func, List.map_map, Function.comp_def,
+          GTermPattern.eval_metaVar]
+        rw [hlist]
+      have hnormal : norm (groundTop B G) (.func r.head args) = .func r.head args := by
+        rw [happ, groundTop_of_nomatch B G hrule hm]
+        exact B.top_eq_of_opaque (hG.head_opaque r hr) fun a ha => canon_g_to_b B G hG
+          ((isNormalized_iff_canon (groundTop_topCanon B G hB hG) a).mp (hargs a ha))
+      refine ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _),
+        fun m => args.getD m.val (.const ""), fun m _ => ?_, ?_, by simp, ?_, ?_⟩
+      · change norm (groundTop B G) (args.getD m.val (.const "")) = args.getD m.val (.const "")
+        rw [List.getD_eq_getElem?_getD]
+        cases h : args[m.val]? with
+        | some a => exact hargs a (List.mem_of_getElem? h)
+        | none => simp
+      · change ((List.range r.args.length).map fun i => GTermPattern.metaVar ⟨i⟩).map
+          (fun p => norm (groundTop B G) (p.eval fun m => args.getD m.val (.const ""))) = args
+        rw [List.map_map]
+        conv_rhs => rw [← hmap, ← hlist, List.map_map]
+        rfl
+      · simp only [List.mem_singleton, forall_eq]
+        rw [hbare, hnormal]
+      · change _ = norm (groundTop B G) ((GroundRules.bareApp r.head r.args.length).eval
+          fun m => args.getD m.val (.const ""))
+        rw [hbare]
+        rfl
+
 omit hB in
 /-- **The layer keeps the tower heads**: a tower head is a symbol of `B`'s theory, so it has no
 ground rule, and the combined constructor is `B`'s there. -/
@@ -660,6 +719,10 @@ def _root_.Tamalean.Core.RTheory.withGround : RTheory TSig where
   towerHead_sound := groundTop_towerHead B G hG
   variants := B.variants
   variants_sound := fun _ h => groundTop_variants B G hB hG h
+  topVariants := G.variants
+  topVariants_sound := fun _ h => by
+    obtain ⟨r, hr, rfl⟩ := List.mem_map.mp h
+    exact groundTop_ruleVariants B G hB hG hr
   groups := B.groups
   groups_sound := fun A h => (B.groups_sound A h).of_isNormalizingFor
     (Normalization.isNormalizingFor B.cert)

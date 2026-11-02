@@ -99,6 +99,13 @@ structure RTheory (TSig : GTermSignature) where
         V.inTheory isOpaque = true := by
     intro V h
     cases h
+  /-- the tables of variants the theory has the law for at its own normalizer only
+  (`GTheory.variants`): a layer of further equations need not keep them.  A ground layer's tables
+  of its equations' heads (`GroundRules.variants`), whose cases mention the base's constructors -/
+  topVariants : List (SymbolVariants TSig) := []
+  topVariants_sound : ∀ V ∈ topVariants, V.Cover (norm top) := by
+    intro V h
+    cases h
   /-- the groups at symbols the theory has the law for (`GTheory.groups`); a layer of further
   equations keeps it (`SymbolGroup.Law.of_isNormalizingFor`) -/
   groups : List (SymbolGroup TSig) := []

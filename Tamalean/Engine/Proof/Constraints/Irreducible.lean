@@ -108,6 +108,12 @@ def variantsOf (T : GTheory Sig) (f : Sig.FunSym) (n : Nat) :
     Option (SymbolVariants Sig.toGTermSignature) :=
   T.variants.find? fun V => decide (V.sym = f) && V.arity == n
 
+/-- The carrier's table for `f` at `n` arguments, if it has one the search splits more than
+equations on (`SymbolVariants.equationsOnly`). -/
+def splitVariantsOf (T : GTheory Sig) (f : Sig.FunSym) (n : Nat) :
+    Option (SymbolVariants Sig.toGTermSignature) :=
+  (variantsOf T f n).filter (!·.equationsOnly)
+
 /-! ## The reflected closer by heads -/
 
 /-- **The irreducible applications of a context, after its definitions**: for each pattern the

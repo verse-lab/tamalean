@@ -104,6 +104,25 @@ def isRhsHead (f : TSig.FunSym) : Bool :=
 def equations : Equations TSig :=
   G.rules.map fun r => ((.func r.head r.args : GTermPattern TSig), r.rhs)
 
+/-- The application of `f` to the metavariables `?0`, …, `?(n-1)`. -/
+def bareApp (f : TSig.FunSym) (n : Nat) : GTermPattern TSig :=
+  .func f ((List.range n).map fun i => .metaVar ⟨i⟩)
+
+/-- **The variants of a rule's head**, two cases: the application reduces by the rule (the rule's
+argument patterns, and its right-hand side for the result), or it is a normal form (the
+application to `?0`, …, its own normal form, is the result).  The search splits only equations on
+it (`SymbolVariants.equationsOnly`). -/
+def ruleVariants (r : GRewriteRule TSig) : SymbolVariants TSig where
+  sym := r.head
+  arity := r.args.length
+  cases := [{ args := r.args, result := r.rhs },
+    { args := (List.range r.args.length).map fun i => .metaVar ⟨i⟩,
+      normal := [bareApp r.head r.args.length], result := bareApp r.head r.args.length }]
+  equationsOnly := true
+
+/-- The tables of variants of the rules' heads (`RTheory.topVariants`). -/
+def variants : List (SymbolVariants TSig) := G.rules.map ruleVariants
+
 end GroundRules
 
 /-! ## Avoiding a set of heads -/
