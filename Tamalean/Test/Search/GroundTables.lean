@@ -29,12 +29,14 @@ over the model without it.  What is checked here:
 * **a `KU` of a signature**: the case of `KU(sign('m', 'k'))` where `ku_verify` concludes it leaves
   `verify(?1, ?2, ?3) = sign($m, $k)`, where the search used to be stuck.  Both variants clash
   with `sign`.  Proved, as Tamarin proves it;
-* **an attack with a junk signature**, which the search for an attack finds over the model
-  without its ground equation (`GroundBase`), and the kernel checks over the model with it;
-* **an attack the route through the model without the equation loses**: there the first trace
-  the search finds checks an honest signature, which the model with the equation accepts as
-  `true`.  An attack exists all the same (the attacker injects a junk signature), and `certify`
-  says that the trace it found is none.
+* **an attack with a junk signature**, which the search for an attack finds over the model with
+  its ground equation, with its source table, and the kernel checks there;
+* **an attack the route through the model without the equation lost**: there the first trace
+  the search found checked an honest signature, which the model with the equation accepts as
+  `true`.  Over the model with the equation, the search finds the attack in which the attacker
+  injects a fresh name as the signature.  `certify` searches the model without the equation
+  (`GroundBase`) only where that model's theory has equations of its own (`dh.spthy`), whose
+  model with them has no source table.
 -/
 
 open Tamalean.Core Tamalean.Core.Refutation
@@ -121,7 +123,7 @@ example : ¬ ModuloTheory.Holds registry
     (tamarinFormula All m x #i. Accepted(m, x) @ #i ==> x = true()) := by
   certify
 
-/-! ## An attack the route through the model without the equation loses -/
+/-! ## An attack the route through the model without the equation lost -/
 
 tamarin_theory SigInject
 builtins: signing
@@ -131,15 +133,28 @@ rule Inject: [ !Ltk(k), In(<m, s>) ] --> [ !Sig(m, s, k) ]
 rule Accept: [ !Sig(m, s, k) ] --[ Accepted(m, verify(s, m, pk(k))) ]-> [ ]
 end
 
+-- The lemma is false: the attacker injects a fresh name as the signature.
 /--
-error: certify: the trace the search found over `baseRegistry`, the model without its ground equations, is no attack over the goal's registry: the trace does not satisfy the formula: no value of ?0 satisfies (∃?0. (∃?1. (∃#0. (Accepted(?0, ?1) @ #0 ∧ ?1 ≠ true())))) (its candidates: [~0])
+error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+attack trace (10 steps; ~n is a fresh name, $c a public name):
   0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
-  1. fr: [] --[FreshBuiltin(~4)]-> [Fr(~4)]
-  2. Key: [Fr(~4)] --[Key(~4)]-> [Ltk(~4), Out(pk(~4))]
-  3. Sign: [Ltk(~4), Fr(~0)] --[Signed(~0, ~4)]-> [Sig(~0, sign(~0, ~4), ~4)]
-  4. Accept: [Sig(~0, sign(~0, ~4), ~4)] --[Accepted(~0, verify(sign(~0, ~4), ~0, pk(~4)))]-> []
+  1. fr: [] --[FreshBuiltin(~3)]-> [Fr(~3)]
+  2. gen_fresh: [Fr(~0)] --[KU(~0)]-> [KU(~0)]
+  3. gen_fresh: [Fr(~3)] --[KU(~3)]-> [KU(~3)]
+  4. ku_pair: [KU(~0), KU(~3)] --[KU(pair(~0, ~3))]-> [KU(pair(~0, ~3))]
+  5. isend: [KU(pair(~0, ~3))] --[K(pair(~0, ~3))]-> [In(pair(~0, ~3))]
+  6. fr: [] --[FreshBuiltin(~4)]-> [Fr(~4)]
+  7. Key: [Fr(~4)] --[Key(~4)]-> [Ltk(~4), Out(pk(~4))]
+  8. Inject: [Ltk(~4), In(pair(~0, ~3))] --[]-> [Sig(~0, ~3, ~4)]
+  9. Accept: [Sig(~0, ~3, ~4)] --[Accepted(~0, verify(~3, ~0, pk(~4)))]-> []
 -/
 #guard_msgs in
+open SigInject in
+example : ModuloTheory.Holds registry
+    (tamarinFormula All m x #i. Accepted(m, x) @ #i ==> x = true()) := by
+  certify
+
+-- Its negation, by the trace that `certify` builds over the model with the equation.
 open SigInject in
 example : ¬ ModuloTheory.Holds registry
     (tamarinFormula All m x #i. Accepted(m, x) @ #i ==> x = true()) := by
