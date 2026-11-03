@@ -387,18 +387,35 @@ section Builders
 
 variable (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 
+/-- **The parts of the equation of a step at the goal** (`goalStepEquations`): none where the
+action's pattern `p` is a metavariable, otherwise the equation of `q` with `p`'s instance. -/
+def goalStepEqParts (q p : Sig.GTermPattern) (off : Nat) : List (CasePart Sig) :=
+  match p with
+  | .metaVar _ => []
+  | _ => [.eq q (p.subst (goalStepSubst q p off))]
+
 /-- **The parts of the step at the goal** (`goalStepCase`): the step of `R` at `#0`, and, where
 the action's pattern `p` is no metavariable, the equation of `q` with it. -/
 def goalStepParts (q p : Sig.GTermPattern) (R : GLawfulProtocolRule Sig) (off base : Nat) :
     List (CasePart Sig) :=
-  .step R (goalStepSubst q p off) ⟨0⟩ base :: match p with
-    | .metaVar _ => []
-    | _ => [.eq q (p.subst (goalStepSubst q p off))]
+  .step R (goalStepSubst q p off) ⟨0⟩ base :: goalStepEqParts q p off
+
+theorem goalStepEquations_eq (q p : Sig.GTermPattern) (off : Nat) :
+    goalStepEquations q p off = CasePart.ctx registry (goalStepEqParts q p off) := by
+  cases p <;> simp [goalStepEqParts, goalStepEquations, CasePart.ctx, CasePart.denote]
 
 theorem goalStepCase_eq (q p : Sig.GTermPattern) (R : GLawfulProtocolRule Sig) (off base : Nat) :
     goalStepCase registry q p R off base =
       CasePart.ctx registry (goalStepParts q p R off base) := by
-  cases p <;> simp [goalStepCase, goalStepParts, goalStepEquations, CasePart.ctx, CasePart.denote]
+  simp only [goalStepCase, goalStepParts, goalStepEquations_eq registry]
+  simp [CasePart.ctx, CasePart.denote]
+
+/-- The node of the step at the goal is among its constraints, at the goal's slot. -/
+theorem node_mem_goalStepCase {q p : Sig.GTermPattern} {R : GLawfulProtocolRule Sig}
+    {off base : Nat} :
+    Constraint.node ⟨0⟩ (Node.ofSubst R (goalStepSubst q p off)) ∈
+      goalStepCase registry q p R off base :=
+  List.mem_append_left _ (subset_withExploit registry _ base List.mem_cons_self)
 
 /-- **The parts of a witness** (`witnessCase`): the step of `R` at `#s`, before the goal's slot. -/
 def witnessParts (R : GLawfulProtocolRule Sig) (θ : TermMetaId → Sig.GTermPattern) (s : TimeMetaId)
@@ -415,6 +432,31 @@ end Builders
 section Fits
 
 variable {registry : GRuleRegistry Sig}
+
+/-- The instance of a step at the goal passes the shape tests where the goal's term does: its
+values are the goal's term and new metavariables. -/
+theorem goalStepSubst_passes {q p : Sig.GTermPattern} (hq : q.passes ShapeTest.scope = true)
+    {off : Nat} : SubstPasses ShapeTest.scope (goalStepSubst q p off) := fun x => by
+  unfold goalStepSubst
+  split
+  · split
+    · exact hq
+    · rfl
+  · rfl
+
+/-- **The equation of a step at the goal fits in every context**, where the goal's term and the
+action's pattern pass the shape tests. -/
+theorem goalStepEqParts_fit {q p : Sig.GTermPattern} (hq : q.passes ShapeTest.scope = true)
+    (hp : p.passes ShapeTest.scope = true) {off : Nat}
+    (hθ : SubstPasses ShapeTest.scope (goalStepSubst q p off)) (C : Ctx Sig) :
+    ∀ x ∈ goalStepEqParts q p off, x.Fits registry C := by
+  intro x hx
+  unfold goalStepEqParts at hx
+  split at hx
+  · nomatch hx
+  · rw [List.mem_singleton] at hx
+    subst hx
+    exact ⟨hq, GTermPattern.passes_subst hθ _ hp⟩
 
 /-- **The parts of the step at the goal fit in every context**, for a step that a source keeps
 there (`goalSteps`) and a goal's term that passes the shape tests, on a registry whose rules pass
@@ -438,13 +480,7 @@ theorem goalStepParts_fit (hrules : RulesPass ShapeTest.scope registry)
           exact ⟨hR', hA⟩
         · cases hst
     | _ => simp at hst
-  have hθ : SubstPasses ShapeTest.scope (goalStepSubst q p off) := fun x => by
-    unfold goalStepSubst
-    split
-    · split
-      · exact hq
-      · rfl
-    · rfl
+  have hθ : SubstPasses ShapeTest.scope (goalStepSubst q p off) := goalStepSubst_passes hq
   have hp : p.passes ShapeTest.scope = true := by
     have := (GProtocolRule.passes_iff.mp (hrules R hRA.1)).2.1 _ hRA.2
     simpa using this
@@ -454,11 +490,7 @@ theorem goalStepParts_fit (hrules : RulesPass ShapeTest.scope registry)
   · refine ⟨hRA.1, hθ, fun hnil => absurd hRA.2 ?_⟩
     rw [show R.rule.actions = [] from hnil]
     simp
-  · split at hx
-    · nomatch hx
-    · rw [List.mem_singleton] at hx
-      subst hx
-      exact ⟨hq, GTermPattern.passes_subst hθ _ hp⟩
+  · exact goalStepEqParts_fit hq hp hθ C x hx
 
 /-- **The parts of a witness fit in `C`**, for a rule of the registry under an instance whose
 patterns pass the shape tests, followed in `C`. -/
