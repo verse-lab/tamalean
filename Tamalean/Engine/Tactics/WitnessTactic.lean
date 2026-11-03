@@ -161,8 +161,8 @@ the criteria `Witness.nonRedundantB` decides entirely.
 For other criteria this is why there is none: a model over Diffie-Hellman or xor, whose
 criteria include normal construction (with deconstruction at the first argument of a commutative
 symbol on top, `Builtin.withCommutative`, or with normal deduction too,
-`Builtin.deductionCriteria`, `Builtin.deductionOrderCriteria` and
-`Builtin.deductionOrderFreshCriteria`), a model over multiset union, whose criteria include union
+`Builtin.deductionCriteria`, `Builtin.deductionFreshCriteria`, `Builtin.deductionOrderCriteria`
+and `Builtin.deductionOrderFreshCriteria`), a model over multiset union, whose criteria include union
 elements (`Builtin.unionCriteria`: `Witness.nonRedundantB` does not decide that criterion), and
 criteria of a model's own. -/
 def builtinKeeps? (sig registry R : Expr) : MetaM (Except String (Expr → Expr)) := do
@@ -173,6 +173,7 @@ def builtinKeeps? (sig registry R : Expr) : MetaM (Except String (Expr → Expr)
       that check does not decide"
   if R'.isAppOf `Tamalean.Core.Builtin.withCommutative ||
       R'.isAppOf `Tamalean.Core.Builtin.deductionCriteria ||
+      R'.isAppOf `Tamalean.Core.Builtin.deductionFreshCriteria ||
       R'.isAppOf `Tamalean.Core.Builtin.deductionOrderCriteria ||
       R'.isAppOf `Tamalean.Core.Builtin.deductionOrderFreshCriteria then
     return .error "these criteria include normal construction (a model over Diffie-Hellman or \

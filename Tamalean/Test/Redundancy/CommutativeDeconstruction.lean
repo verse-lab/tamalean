@@ -81,20 +81,22 @@ abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 /-- The carrier records `⊕` as commutative. -/
 example : registry.theory.commutative = [.xor] := by decide +kernel
 
-/-- The criteria are the built-in ones with normal deduction, and this one on top… -/
+/-- The criteria are the built-in ones with normal deduction, this one among them, and fresh
+names on top… -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      normalConstructionCriterion registryNormalConstruction.inT dt ∧
+      (normalConstructionCriterion registryNormalConstruction.inT dt ∧
         normalDeduction registryNormalDeduction.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
-        CommutativeDeconstruction.criterion registry dt :=
-  Builtin.nonRedundant_iff_deduction
+        CommutativeDeconstruction.criterion registry dt) ∧ freshNamesCriterion dt :=
+  Builtin.nonRedundant_iff_deductionFresh.trans (and_congr_left' Builtin.nonRedundant_iff_deduction)
 
-/-- …with its pattern after normal construction's, normal deduction's and pairing's. -/
+/-- …with its pattern after normal construction's, normal deduction's and pairing's, and before
+fresh names'. -/
 example : criteria.patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument"] :=
+      "illegalCoerce", "kdSecondArgument", "kdFresh"] :=
   rfl
 
 def n : Term := .fresh 0
@@ -165,12 +167,12 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 `kdUnadmittedRule` does, and not one that names a step of `d_xor_0`. -/
 example : criteria.patterns.map (·.check
     [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .xor 1 (by decide))
-      fun m => .metaVar m)]) = [false, true, false, false, false, false, true] := by
+      fun m => .metaVar m)]) = [false, true, false, false, false, false, true, false] := by
   decide +kernel
 
 example : criteria.patterns.map (·.check
     [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .xor 0 (by decide))
-      fun m => .metaVar m)]) = [false, false, false, false, false, false, false] := by
+      fun m => .metaVar m)]) = [false, false, false, false, false, false, false, false] := by
   decide +kernel
 
 end XorCase

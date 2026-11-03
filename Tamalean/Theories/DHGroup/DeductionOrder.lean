@@ -262,8 +262,10 @@ deconstruction at a symbol of the group whose `KD` premise the run has only as `
 def orderClosure (heads : List (TransparentHead registry)) :
     DeductionOrder.OrderClosure registry C.tests heads where
   block := orderBlock registry heads C.constructors
+  singles := false
   spec := by
-    intro fresh acc t st g i hF hacc hk hth hg hi hrule hadm hkeys hKU hKDn hnk
+    intro fresh acc t st g i hF hacc hk _ hth hg hi hrule hadm hkeys hprem hnk
+    obtain ⟨hKU, hKDn⟩ := hprem.resolve_right fun h => Bool.false_ne_true h.1
     have hidem := registry.theory.normTerm_idempotent
     have hcongr : registry.theory.normTerm (.func g (constructionArgs st.valuation g)) =
         registry.theory.normTerm
@@ -313,7 +315,7 @@ def orderClosure (heads : List (TransparentHead registry)) :
       have g₂ := Grows.of_extends g₁.kept e₂ fun st' hst' => by
         rw [List.mem_singleton.mp hst']
         exact DeductionOrder.construction_plain (g := S.exp) rfl
-      exact ⟨t₂, g₁.trans g₂, hK₂⟩
+      exact ⟨t₂, (g₁.trans g₂).toBy false, hK₂⟩
     · -- `d_inv_0(inv(a))`: `ku_inv(a)` built the premise, and the run knows `a`
       exfalso
       obtain ⟨a, hc⟩ := isInv_iff.mp hinv
