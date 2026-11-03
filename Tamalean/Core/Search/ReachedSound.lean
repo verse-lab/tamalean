@@ -541,6 +541,12 @@ theorem Reduction.dataPasses_inf {P Q : ShapeTest Sig} {r : Reduction Sig}
       simp only [Reduction.dataPasses, Bool.and_eq_true] at hP hQ ⊢
       rw [GTermPattern.passes_inf, GTermPattern.passes_inf, hP.1, hQ.1, hP.2, hQ.2]
       exact ⟨rfl, rfl⟩
+  | changeVar x f s =>
+      simp only [Reduction.dataPasses, GTermPattern.passes_inf] at hP hQ ⊢
+      rw [hP, hQ]; rfl
+  | root l r a b g =>
+      simp only [Reduction.dataPasses, GTermPattern.passes_inf, Bool.and_eq_true] at hP hQ ⊢
+      simp [hP.1, hQ.1, hP.2, hQ.2]
   | _ => rfl
 
 /-- **Data that pass each test of the scope pass the scope's tests.** -/

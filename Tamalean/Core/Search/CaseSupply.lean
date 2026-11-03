@@ -401,6 +401,38 @@ theorem splitGroupAtoms_cases {l r u v : Sig.GTermPattern}
     · exact ⟨_, rfl⟩
   · cases h
 
+theorem changeVar_cases {x : TermMetaId} {f : Sig.FunSym} {s : Sig.GTermPattern}
+    (h : checkChangeVarReduction registry next ctx x f s = some cases) :
+    CasesOf next ctx cases := by
+  unfold checkChangeVarReduction at h
+  dsimp only at h
+  split at h
+  · cases h
+    exact CasesOf.case
+  · cases h
+
+theorem root_bounded {l r a b : Sig.GTermPattern} {g : Nat} (hnext : next.Bounds ctx)
+    (h : checkRootReduction registry next ctx l r a b g = some cases) : CasesBounded cases := by
+  unfold checkRootReduction at h
+  dsimp only at h
+  split at h
+  · cases h
+    intro c hc
+    rw [List.mem_singleton.mp hc]
+    exact dropCase_bounded hnext _ _
+  · cases h
+
+theorem nameTerm_bounded {c : GTermCondition Sig.toGTermSignature} (hnext : next.Bounds ctx)
+    (h : checkNameTermReduction registry next ctx c = some cases) : CasesBounded cases := by
+  unfold checkNameTermReduction at h
+  dsimp only at h
+  split at h
+  · cases h
+    intro c hc
+    rw [List.mem_singleton.mp hc]
+    exact dropCase_bounded hnext _ _
+  · cases h
+
 theorem defVariants_bounded {x : TermMetaId} {t : Sig.GTermPattern} (hnext : next.Bounds ctx)
     (h : checkDefVariantsReduction registry next ctx x t = some cases) : CasesBounded cases := by
   unfold checkDefVariantsReduction at h
@@ -431,6 +463,9 @@ theorem checkReductionFrom_bounds (registry : GRuleRegistry Sig) [RegistryEviden
   | substitute x t => exact fun c hc => (substitute_bounds hnext h c hc).2.2
   | solveFor l r x t => exact solveFor_bounded registry hnext h
   | splitGroupAtoms l r u v => exact (splitGroupAtoms_cases registry h).bounded hnext
+  | changeVar x f s => exact (changeVar_cases registry h).bounded hnext
+  | root l r a b g => exact root_bounded registry hnext h
+  | nameTerm c => exact nameTerm_bounded registry hnext h
   | defVariants x t => exact defVariants_bounded registry hnext h
   | sortVariants c => exact sortVariants_bounded registry hnext h
   | normalize p q => exact fun c hc => (normalize_bounds hnext h c hc).2.2

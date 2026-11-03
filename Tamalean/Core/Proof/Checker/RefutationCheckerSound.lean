@@ -8,6 +8,7 @@ import Tamalean.Core.Proof.Checker.NodeBindingSound
 import Tamalean.Core.Proof.Checker.SubstituteSound
 import Tamalean.Core.Proof.Checker.SolveForSound
 import Tamalean.Core.Proof.Checker.GroupAtomsSound
+import Tamalean.Core.Proof.Checker.GroupMovesSound
 import Tamalean.Core.Proof.Checker.DefVariantsSound
 import Tamalean.Core.Proof.Checker.NormalizeSound
 import Tamalean.Core.Proof.Constraints.ClashCloserSound
@@ -1824,6 +1825,9 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
   | substitute x t => exact substitute_extends registry hnext hred henv
   | solveFor l r x t => exact solveFor_extends registry hnext hred henv
   | splitGroupAtoms l r u v => exact splitGroupAtoms_extends registry hnext hred henv
+  | changeVar x f s => exact changeVar_extends registry hnext hred henv
+  | root l r a b g => exact root_extends registry hnext hred henv
+  | nameTerm c => exact nameTerm_extends registry hnext hred henv
   | defVariants x t => exact defVariants_extends registry hnext hred henv
   | sortVariants c => exact sortVariants_extends registry hnext hred henv
   | normalize p q => exact normalize_extends registry hnext hred henv

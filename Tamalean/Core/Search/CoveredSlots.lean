@@ -1960,6 +1960,18 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
     | splitGroupAtoms l r u v =>
         have h' : checkSplitGroupAtomsReduction registry next ctx l r u v = some cases := h
         simp [checkSplitGroupAtomsReduction, groupAtomsOf, hg] at h'
+    | changeVar x f s =>
+        have h' : checkChangeVarReduction registry next ctx x f s = some cases := h
+        rw [changeVar_eq_none registry hg] at h'
+        cases h'
+    | root l r a b g =>
+        have h' : checkRootReduction registry next ctx l r a b g = some cases := h
+        rw [root_eq_none registry hg] at h'
+        cases h'
+    | nameTerm c =>
+        have h' : checkNameTermReduction registry next ctx c = some cases := h
+        rw [nameTerm_eq_none registry hg] at h'
+        cases h'
     | normalize p q => exact normalize_covered hctx registry h
     | defVariants x t =>
         have h' : checkDefVariantsReduction registry next ctx x t = some cases := h

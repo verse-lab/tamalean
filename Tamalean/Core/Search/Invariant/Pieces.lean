@@ -1246,6 +1246,17 @@ theorem variantsOf_eq_none {T : GTheory Sig} (hv : T.variants = []) (f : Sig.Fun
 theorem splitGroupAtoms_eq_none (hg : registry.theory.groups = []) {l r u v : Sig.GTermPattern} :
     checkSplitGroupAtomsReduction registry next ctx l r u v = none := by
   simp [checkSplitGroupAtomsReduction, groupAtomsOf, hg]
+theorem changeVar_eq_none (hg : registry.theory.groups = []) {x : TermMetaId} {f : Sig.FunSym}
+    {s : Sig.GTermPattern} : checkChangeVarReduction registry next ctx x f s = none := by
+  simp [checkChangeVarReduction, hg]
+
+theorem root_eq_none (hg : registry.theory.groups = []) {l r a b : Sig.GTermPattern} {g : Nat} :
+    checkRootReduction registry next ctx l r a b g = none := by
+  simp [checkRootReduction, hg]
+
+theorem nameTerm_eq_none (hg : registry.theory.groups = [])
+    {c : GTermCondition Sig.toGTermSignature} : checkNameTermReduction registry next ctx c = none := by
+  simp [checkNameTermReduction, hg]
 
 theorem variants_eq_none (hv : registry.theory.variants = []) {l r : Sig.GTermPattern} :
     checkVariantsReduction registry next ctx l r = none := by
@@ -1280,16 +1291,29 @@ theorem sortVariants_eq_none (hv : registry.theory.variants = [])
 
 end NoCase
 
-/-- **The reductions of an equational theory that put constraints in front have no case**: the
-checker refuses each of them, so a context the checker reaches gets none of their cases.  The
-reductions that replace a constraint are cases of the framework (`Replaced`).  The completeness
-proofs read these facts instead of the carrier; over a carrier without a table of variants and
-without a group, each holds (`NoTheoryCases.of_nil`). -/
+/-- **The reductions of an equational theory that put constraints in front have no case**, and
+neither have the linear moves of a group (`changeVar`, `root`, `nameTerm`): the checker refuses
+each of them, so a context the checker reaches gets none of their cases.  The other reductions
+that replace a constraint are cases of the framework (`Replaced`).  The completeness proofs read
+these facts instead of the carrier; over a carrier without a table of variants and without a
+group, each holds (`NoTheoryCases.of_nil`). -/
 structure NoTheoryCases (registry : GRuleRegistry Sig) : Prop where
   /-- `splitGroupAtoms`, which splits two atoms of an equation of a group into equal or apart,
   has no case.  Read by `checkReductionFrom_decomposition`. -/
   splitGroupAtoms : ∀ {next : Supply} {ctx : Ctx Sig} {l r u v : Sig.GTermPattern},
     checkSplitGroupAtomsReduction registry next ctx l r u v = none
+  /-- `changeVar`, which changes a variable in a group, has no case.  Read by
+  `checkReductionFrom_decomposition`. -/
+  changeVar : ∀ {next : Supply} {ctx : Ctx Sig} {x : TermMetaId} {f : Sig.FunSym}
+    {s : Sig.GTermPattern}, checkChangeVarReduction registry next ctx x f s = none
+  /-- `root`, which takes the root of an equation of a group, has no case.  Read by
+  `checkReductionFrom_decomposition`. -/
+  root : ∀ {next : Supply} {ctx : Ctx Sig} {l r a b : Sig.GTermPattern} {g : Nat},
+    checkRootReduction registry next ctx l r a b g = none
+  /-- `nameTerm`, which names a sorted group term, has no case.  Read by
+  `checkReductionFrom_decomposition`. -/
+  nameTerm : ∀ {next : Supply} {ctx : Ctx Sig} {c : GTermCondition Sig.toGTermSignature},
+    checkNameTermReduction registry next ctx c = none
   /-- `variants`, which splits an equation by the variants of its sides, has no case.  Read by
   `checkReductionFrom_decomposition`. -/
   variants : ∀ {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern},
@@ -1304,6 +1328,9 @@ equational theory that put constraints in front have no case.** -/
 theorem NoTheoryCases.of_nil {registry : GRuleRegistry Sig} (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) : NoTheoryCases registry where
   splitGroupAtoms := splitGroupAtoms_eq_none registry hg
+  changeVar := changeVar_eq_none registry hg
+  root := root_eq_none registry hg
+  nameTerm := nameTerm_eq_none registry hg
   variants := variants_eq_none registry hv
   constructionNormal := by
     intro _ _ _ _ _

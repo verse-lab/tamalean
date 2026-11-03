@@ -940,9 +940,10 @@ def eagerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
 
 A reduction reads most of its patterns off the context.  What a plan supplies of its own, and
 what then enters a case, are the bindings of an instance (`instantiate`), the target of a
-rewriting (`normalize`), the term an equation of a group is solved for (`solveFor`), and the two
+rewriting (`normalize`), the term an equation of a group is solved for (`solveFor`), the two
 sides of a split by the variants of an equation (`variants`), which need not be the context's
-where the two are one: an application split where it stands.  The completeness statements follow
+where the two are one: an application split where it stands, the definition a change of variables
+adds (`changeVar`) and the equation a root leaves (`root`).  The completeness statements follow
 only the reductions whose data pass
 the shape tests of the scope (`ShapeTest.scope`, in `Search.Reached`): no destructor, every symbol
 at its arity and no public name with a prime, so that a context that passes them keeps passing
@@ -953,17 +954,20 @@ the same: only outside those statements. -/
 
 /-- **The data the reduction supplies pass the test** (`ShapeTest`): the bindings of an instance,
 the target of a rewriting whose source passes it, the term an equation is solved for, which the
-case defines a metavariable by, and the two sides of a split by the variants of an equation, whose
-case equates the arguments of the one and the variant's result with the other.  Every other
-reduction adds only patterns it reads off the context, the registry's rules, the carrier's tables
-of variants (whose cases `variants`, `defVariants` and `sortVariants` instantiate at new
-metavariables and at the context's patterns), its graph sources, and new names, and passes. -/
+case defines a metavariable by, the two sides of a split by the variants of an equation, whose
+case equates the arguments of the one and the variant's result with the other, the definition of
+a change of variables and the sides of a root's equation.  Every other reduction adds only
+patterns it reads off the context, the registry's rules, the carrier's tables of variants (whose
+cases `variants`, `defVariants` and `sortVariants` instantiate at new metavariables and at the
+context's patterns), its graph sources, and new names, and passes. -/
 def _root_.Tamalean.Core.Refutation.Reduction.dataPasses (P : ShapeTest Sig) :
     Reduction Sig → Bool
   | .instantiate _ σ _ => σ.all fun b => b.2.passes P
   | .normalize p q => !p.passes P || q.passes P
   | .solveFor _ _ _ t => t.passes P
   | .variants l r => l.passes P && r.passes P
+  | .changeVar _ f s => (GTermPattern.func f [.metaVar ⟨0⟩, s]).passes P
+  | .root _ _ a b _ => a.passes P && b.passes P
   | _ => true
 
 /-- **The data the reduction supplies pass the two tests of the search** (`acceptedMoves`), each

@@ -770,6 +770,9 @@ end
   | .substitute _ _ => "substitute"
   | .solveFor _ _ _ _ => "solveFor"
   | .splitGroupAtoms _ _ _ _ => "splitGroupAtoms"
+  | .changeVar _ _ _ => "changeVar"
+  | .root _ _ _ _ _ => "root"
+  | .nameTerm _ => "nameTerm"
   | .defVariants _ _ => "defVariants"
   | .sortVariants _ => "sortVariants"
   | .normalize _ _ => "normalize"
@@ -1000,6 +1003,10 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .substitute y u => .substitute (rm y) (rp u)
   | .solveFor l r y u => .solveFor (rp l) (rp r) (rm y) (rp u)
   | .splitGroupAtoms l r u v => .splitGroupAtoms (rp l) (rp r) (rp u) (rp v)
+  | .changeVar y f u => .changeVar (rm y) f (rp u)
+  | .root l r a b g => .root (rp l) (rp r) (rp a) (rp b) g
+  | .nameTerm (.isFresh u) => .nameTerm (.isFresh (rp u))
+  | .nameTerm (.isConst u) => .nameTerm (.isConst (rp u))
   | .defVariants y u => .defVariants (rm y) (rp u)
   | .sortVariants (.isFresh u) => .sortVariants (.isFresh (rp u))
   | .sortVariants (.isConst u) => .sortVariants (.isConst (rp u))
