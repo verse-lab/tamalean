@@ -1473,7 +1473,7 @@ theorem BuiltFromSolved.formulas {registry : GRuleRegistry Sig}
 /-- **An equation of a solved leaf holds on the built trace** under the realization: the solved
 check finds its sides equal after the definitions, or as open terms (the condition on equations
 and sorts), and the construction's valuation, which the realization records, gives them one
-value (`SolvedForm.eval_eq_of_equated`). -/
+normal form (`SolvedForm.normTerm_eval_eq_of_equated`). -/
 theorem BuiltFromSolved.holdsB_equation {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
@@ -1491,12 +1491,9 @@ theorem BuiltFromSolved.holdsB_equation {registry : GRuleRegistry Sig}
     by_contra hne
     simp only [Bool.not_eq_true] at hne
     simp [hne] at hn
-  have hsh := h.shape _ hc
-  simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace,
-    TraceFormula.passes, Bool.and_eq_true] at hsh
-  have hv : a.eval (valuation registry l.ctx) =
-      b.eval (valuation registry l.ctx) :=
-    eval_eq_of_equated (X := l.ctx) hfacts h.shape.expand hsh.1 hsh.2 heq
+  have hv : registry.theory.normTerm (a.eval (valuation registry l.ctx)) =
+      registry.theory.normTerm (b.eval (valuation registry l.ctx)) :=
+    normTerm_eval_eq_of_equated (X := l.ctx) heq
   have htv : ∀ m ∈ a.metas ++ b.metas,
       (laidRealization registry l.ctx cert).tv m = valuation registry l.ctx m :=
     fun m hm => laidRealization_tv (List.mem_flatMap.mpr ⟨_, hc, by

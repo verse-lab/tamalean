@@ -22,10 +22,11 @@ under the construction's valuation (`Constraint.holdsB`).
 * **A built trace, position by position** (`getElem?_instances`, `stepB_eq`): every step of a
   trace that replays is of a rule of the registry (`rules_of_replayFromD`), so the trace's rule
   instances are its steps.
-* **Evaluation reads a pattern after the definitions** (`eval_valuation`, `eval_eq_of_equated`): the valuation of a leaf is that of what its definitions resolve each
-  metavariable to, so two patterns the check finds equal after the definitions, or equal as open
-  terms without destructors, have one value where the carrier gives what the construction reads
-  of it (`TermFacts.equatedValues`).  And a sort condition the check finds met holds
+* **Evaluation reads a pattern after the definitions** (`eval_valuation`,
+  `normTerm_eval_eq_of_equated`): the valuation of a leaf is that of what its definitions resolve
+  each metavariable to, so two patterns the check finds equal after the definitions, or equal as
+  open terms, have one normal form, on every carrier (`openEq_sound`), which is what the trace's
+  steps, facts and actions read.  And a sort condition the check finds met holds
   (`condB_of_sortMet`): normalization fixes names.
 * **The positions** (`mem_layoutOrder`, `laidPos_inj`, `laidRealization_iv`): every class is laid
   out, two classes have two positions, and every slot of the leaf has its class's.
@@ -195,18 +196,22 @@ theorem eval_eq_of_res {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Cert
   rw [eval_valuation, eval_valuation, ← ctxDefs_readCtx]
   exact congrArg (·.eval (openNames registry X)) h
 
-/-- **Two patterns without destructors that the solved check equates** (`Search.equated`: one
-pattern after the definitions, or equal as open terms) have one value under the construction's
-valuation, where the realization's facts hold (`TermFacts.equatedValues`). -/
-theorem eval_eq_of_equated {registry : GRuleRegistry Sig} {X : Ctx Sig}
-    (hfacts : TermFacts registry) (hsh : Passes ShapeTest.scope (readCtx X))
-    {a b : Sig.GTermPattern} (ha : a.passes ShapeTest.scope = true)
-    (hb : b.passes ShapeTest.scope = true)
+/-- **Two patterns that the solved check equates** (`Search.equated`: one pattern after the
+definitions, or equal as open terms) have one normal form under the construction's valuation, on
+every carrier: the valuation is that of what the definitions resolve each metavariable to
+(`eval_valuation`), and two patterns equal as open terms have one normal form under every
+valuation (`openEq_sound`). -/
+theorem normTerm_eval_eq_of_equated {registry : GRuleRegistry Sig} {X : Ctx Sig}
+    {a b : Sig.GTermPattern}
     (h : equated registry (ctxDefs registry.theory (readCtx X))
       ((ctxDefs registry.theory (readCtx X)).length + 1) a b = true) :
-    a.eval (valuation registry X) = b.eval (valuation registry X) := by
+    registry.theory.normTerm (a.eval (valuation registry X)) =
+      registry.theory.normTerm (b.eval (valuation registry X)) := by
   rw [eval_valuation, eval_valuation, ← ctxDefs_readCtx]
-  exact hfacts.equatedValues hsh ha hb h _
+  simp only [equated, Bool.or_eq_true, beq_iff_eq] at h
+  rcases h with h | h
+  · rw [h]
+  · exact openEq_sound _ h _
 
 /-- `Search.equated` is symmetric. -/
 theorem equated_comm {registry : GRuleRegistry Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
@@ -263,6 +268,16 @@ theorem condB_congr {T : GTheory Sig} {tv₁ tv₂ : Sig.TermValuation}
   | isFresh p => simp only [condB, GTermPattern.eval_congr p h]
   | isConst p => simp only [condB, GTermPattern.eval_congr p h]
 
+/-- A sort condition holds under two valuations whose values at its term's metavariables have one
+normal form each (`normEval_congr`). -/
+theorem condB_congr_norm {T : GTheory Sig} {tv₁ tv₂ : Sig.TermValuation}
+    {c : GTermCondition Sig.toGTermSignature}
+    (h : ∀ m ∈ c.metas, T.normTerm (tv₁ m) = T.normTerm (tv₂ m)) :
+    condB T tv₁ c = condB T tv₂ c := by
+  cases c with
+  | isFresh p => simp only [condB, normEval_congr T p h]
+  | isConst p => simp only [condB, normEval_congr T p h]
+
 /-- Two lists of one length whose elements, position by position, have one image have one
 image. -/
 theorem map_eq_of_zip {α β : Type} {f : α → β} :
@@ -276,16 +291,16 @@ theorem map_eq_of_zip {α β : Type} {f : α → β} :
       simp only [List.map_cons, List.cons.injEq]
       exact ⟨h (a, b) (by simp), map_eq_of_zip hl fun e he => h e (by simp [he])⟩
 
-/-- **Two actions whose arguments `actionArgEquations` pairs, each pair of one value, are one
-action.** -/
-theorem eval_eq_of_actionArgEquations {A B : GActionPattern Sig}
+/-- **Two actions whose arguments `actionArgEquations` pairs, each pair of one normal form, have
+one normal form.** -/
+theorem evalT_eq_of_actionArgEquations {T : GTheory Sig} {A B : GActionPattern Sig}
     {eqs : List (Sig.GTermPattern × Sig.GTermPattern)} (h : actionArgEquations A B = some eqs)
-    {θ : Sig.TermValuation} (he : ∀ e ∈ eqs, e.1.eval θ = e.2.eval θ) :
-    A.eval θ = B.eval θ := by
+    {θ : Sig.TermValuation} (he : ∀ e ∈ eqs, T.normTerm (e.1.eval θ) = T.normTerm (e.2.eval θ)) :
+    A.evalT T θ = B.evalT T θ := by
   cases A <;> cases B <;> simp only [actionArgEquations, reduceCtorEq] at h
   all_goals try
     (cases h
-     simp only [GActionPattern.eval]
+     simp only [GActionPattern.evalT, T.normAction_eq, GActionPattern.eval, GAction.mapTerms]
      rw [he _ List.mem_cons_self])
   case ProtoAction.ProtoAction s as t bs =>
     split at h
@@ -293,7 +308,8 @@ theorem eval_eq_of_actionArgEquations {A B : GActionPattern Sig}
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hst
       obtain ⟨rfl, hlen⟩ := hst
       cases h
-      simp only [GActionPattern.eval, GAction.ProtoAction.injEq, true_and]
+      simp only [GActionPattern.evalT, T.normAction_eq, GActionPattern.eval, GAction.mapTerms,
+        GAction.ProtoAction.injEq, true_and, List.map_map]
       exact map_eq_of_zip hlen he
     · cases h
 /-! ## The instances the solved check reads -/
@@ -868,24 +884,21 @@ theorem inst_passes {a : Node Sig} (ha : a ∈ (cert.withNodes X).nodes) (x : Te
   rw [ha']
   exact inst_passes_of_node (h.shape _ hn) x
 
-/-- **Two instances the check reads in one class have one rule, and parameters of one value**
-under the construction's valuation (the condition on classes and instances). -/
+/-- **Two instances the check reads in one class have one rule, and parameters of one normal
+form** under the construction's valuation (the condition on classes and instances). -/
 theorem evalInst {e₁ e₂ : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig}
     (h₁ : e₁ ∈ (leafView registry X cert).steps) (h₂ : e₂ ∈ (leafView registry X cert).steps)
     (hr : e₁.1 = e₂.1) :
     e₁.2.1 = e₂.2.1 ∧ ∀ x ∈ e₁.2.1.rule.params,
-      (e₁.2.2.2.inst x).eval (valuation registry X) =
-        (e₂.2.2.2.inst x).eval (valuation registry X) := by
+      registry.theory.normTerm ((e₁.2.2.2.inst x).eval (valuation registry X)) =
+        registry.theory.normTerm ((e₂.2.2.2.inst x).eval (valuation registry X)) := by
   obtain ⟨hR, hs⟩ := sameInstance_of_classFailure h.noClassFailure h₁ h₂ hr
-  have hc₁ := h.inst_passes (View.mem_nodes_of_mem_steps h₁).1
-  have hc₂ := h.inst_passes (View.mem_nodes_of_mem_steps h₂).1
   refine ⟨hR, fun x hx => ?_⟩
   rcases hs with hs | hs
   · simp only [sameInstance, List.all_eq_true] at hs
-    exact eval_eq_of_equated h.facts h.shape.expand (hc₁ x) (hc₂ x) (hs x hx)
+    exact normTerm_eval_eq_of_equated (hs x hx)
   · simp only [sameInstance, List.all_eq_true] at hs
-    exact (eval_eq_of_equated h.facts h.shape.expand (hc₂ x) (hc₁ x)
-      (hs x (hR ▸ hx))).symm
+    exact (normTerm_eval_eq_of_equated (hs x (hR ▸ hx))).symm
 
 end SolvedPre
 
@@ -971,7 +984,6 @@ logged by the step at the slot's time point. -/
 theorem action {t : TimeMetaId} (ht : t ∈ X.flatMap Constraint.freeSlots)
     {R : GLawfulProtocolRule Sig} {a : Node Sig}
     (hst : (R, a) ∈ (leafView registry X cert).stepsAt t) {A : GActionPattern Sig}
-    (hA : A.passes ShapeTest.scope = true)
     (hlog : logsAction registry (leafView registry X cert) R a A = true) :
     ∃ st, stepRuleAt? registry (laidTrace registry X cert)
         ((laidRealization registry X cert).iv t) = some (R, st) ∧
@@ -979,44 +991,19 @@ theorem action {t : TimeMetaId} (ht : t ∈ X.flatMap Constraint.freeSlots)
         (stepView registry.theory R st).label := by
   obtain ⟨st, hst', hagree⟩ := h.stepOf ht hst
   refine ⟨st, hst', ?_⟩
-  -- the instance's rule applies no destructor, and neither does its instance
-  have ha : a ∈ (cert.withNodes X).nodes := by
-    simp only [View.stepsAt, List.mem_filterMap] at hst
-    obtain ⟨e, he, hee⟩ := hst
-    split at hee
-    · simp only [Option.some.injEq, Prod.mk.injEq] at hee
-      obtain ⟨-, rfl⟩ := hee
-      exact (View.mem_nodes_of_mem_steps he).1
-    · cases hee
-  have hRa : R = a.rule := by
-    simp only [View.stepsAt, List.mem_filterMap] at hst
-    obtain ⟨e, he, hee⟩ := hst
-    split at hee
-    · simp only [Option.some.injEq, Prod.mk.injEq] at hee
-      obtain ⟨rfl, rfl⟩ := hee
-      exact (View.mem_nodes_of_mem_steps he).2.1
-    · cases hee
-  obtain ⟨m, hmX, hm⟩ := h.node_of_mem ha
-  have hmr : R = m.rule := hRa.trans (congrArg Node.rule hm)
-  have hrc : R.rule.passes ShapeTest.scope = true := by
-    rw [hmr]; exact (Node.passes_iff.mp (h.shape _ hmX)).1
-  have hsub : SubstPasses ShapeTest.scope a.inst := fun x => h.inst_passes ha x
   simp only [logsAction, List.any_eq_true] at hlog
   obtain ⟨P, hP, hPA⟩ := hlog
   split at hPA
   · rename_i eqs heqs
-    have hPc : (P.subst a.inst).passes ShapeTest.scope = true :=
-      GActionPattern.passes_subst hsub P ((GProtocolRule.passes_iff.mp hrc).2.1 P hP)
-    have hc := actionArgEquations_passes heqs hPc hA
-    have hev : (P.subst a.inst).eval (valuation registry X) =
-        A.eval (valuation registry X) :=
-      eval_eq_of_actionArgEquations heqs fun e he =>
-        eval_eq_of_equated h.facts h.shape.expand (hc e he).1 (hc e he).2
-          (List.all_eq_true.mp hPA e he)
+    have hev : (P.subst a.inst).evalT registry.theory (valuation registry X) =
+        A.evalT registry.theory (valuation registry X) :=
+      evalT_eq_of_actionArgEquations heqs fun e he =>
+        normTerm_eval_eq_of_equated (List.all_eq_true.mp hPA e he)
     have hA' : A.evalT registry.theory (valuation registry X) =
         P.evalT registry.theory st.valuation := by
+      rw [← hev]
       unfold GActionPattern.evalT
-      rw [← hev, GActionPattern.eval_subst]
+      rw [GActionPattern.eval_subst]
       have := GActionPattern.evalT_congr_normal registry.theory P (ρ₁ := fun x =>
         (a.inst x).eval (valuation registry X)) (ρ₂ := st.valuation)
         fun x hx => hagree x (Checker.Node.mem_params_of_action (n := ⟨R, []⟩) hP x hx)
@@ -1128,7 +1115,7 @@ theorem action_logged {A : GActionPattern Sig} {t : TimeMetaId}
       split at this
       · rename_i hany
         obtain ⟨⟨R, a⟩, hm, hlg⟩ := List.any_eq_true.mp hany
-        obtain ⟨st, hst', hmem⟩ := h.action ht hm (h.shape _ hc) hlg
+        obtain ⟨st, hst', hmem⟩ := h.action ht hm hlg
         exact ⟨R, st, hst', hmem⟩
       · cases this
   | none =>
