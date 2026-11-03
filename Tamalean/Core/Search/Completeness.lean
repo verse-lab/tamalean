@@ -148,13 +148,15 @@ carrier, and adds its own.
 seed (`Reached`: by any reduction the checker accepts, in any plan, written by hand or not, whose
 data, what a plan supplies of its own, pass the shape tests of the scope: no destructor, every
 application at its arity, no public name with a prime, `Reduction.dataPasses`, as the search's
-do, the last where the context has no such name, `SearchNamesUnprimed.of_scope`), and what the
-solved check rests on.  It is the central list of the invariants the search maintains, one
-documented field per invariant (`Invariant`, `Invariants.lean`), proved by induction over
-`Reached` from the scope: one run of the framework's generic theorem on their conjunction
-(`Reached.invariantOn`).  The edges, the actions and the loggings of the `KU` premises are stated
-over the solutions of the equations, not after the context's definitions,
-which change as the context grows; at a solved leaf they give the forms the construction reads
+do, the last where the context has no such name, `SearchNamesUnprimed.of_scope`; and whose
+rewriting, if it is one, leaves the variables a formula binds alone, `Reduction.fitsBinders`, as
+every rewriting the checker accepts does over the scope's carriers,
+`TermFacts.openEqSyntactic`), and what the solved check rests on.  It is the central list of the
+invariants the search maintains, one documented field per invariant (`Invariant`,
+`Invariants.lean`), proved by induction over `Reached` from the scope: one run of the framework's
+generic theorem on their conjunction (`Reached.invariantOn`).  The edges, the actions and the
+loggings of the `KU` premises are stated over the solutions of the equations modulo the carrier's
+theory, not after the context's definitions, which change as the context grows; at a solved leaf they give the forms the construction reads
 (`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`), and one
 fact after the definitions (`SolvedForm.resFact_eq_of_factsUnified`).  Every field is proved:
 the invariant holds at every context the checker reaches (`Reached.invariant`), which follows the
@@ -774,14 +776,14 @@ theorem TableScope.goal_wellFormedB (ht : TableScope registry D table) {e : Sour
 entry's goal**, with the table's criteria data, without graph sources, and the checks as the
 registry's evidence: the plan checker returns them for the entry's plan (`TableScope.checked`),
 whose data pass the shape tests of the scope (`checkLeafPlan_reached`). -/
-theorem TableScope.reached (ht : TableScope registry D table) {e : SourceEntry Sig} (he : e ∈ table)
-    {leaf : Ctx Sig} (hl : leaf ∈ e.cases) :
+theorem TableScope.reached (ht : TableScope registry D table) (hT : OpenEqSyntactic registry.theory)
+    {e : SourceEntry Sig} (he : e ∈ table) {leaf : Ctx Sig} (hl : leaf ∈ e.cases) :
     ∃ (E : RegistryEvidence registry) (D : CriteriaData Sig),
       E.kuLogged = true ∧ D.graphSources = [] ∧ @Reached Sig registry E D e.goal leaf := by
   obtain ⟨hku, hS, hchk⟩ := ht.checked e he
   have hin := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at hin
-  exact ⟨_, D, hku, hS, checkLeafPlan_reached
+  exact ⟨_, D, hku, hS, checkLeafPlan_reached hT
     (LeafPlan.dataPasses_scope hin.1.1.1.1.1.2 hin.1.1.2 hin.2) hchk leaf
     (SourceEntry.mem_leafCtxs_of_mem_cases (ht.seeds_nil he) hl)⟩
 
@@ -798,10 +800,11 @@ reaches from its entry's goal, without graph sources (`TableScope.reached`), and
 invariant by the scope's checks (`TableScope.goalInvariant`), so one run gives it
 (`Reached.invariantOn`). -/
 theorem TableScope.invariant (ht : TableScope registry D table) (F : InvariantFacts registry)
-    (hrules : RulesPass ShapeTest.scope registry) (ha : registry.attackerRulesB = true)
+    (hT : OpenEqSyntactic registry.theory) (hrules : RulesPass ShapeTest.scope registry)
+    (ha : registry.attackerRulesB = true)
     (hsv : registry.sidesOnVariablesB = true) :
     ∀ e ∈ table, ∀ leaf ∈ e.cases, Invariant registry leaf := fun e he leaf hl => by
-  obtain ⟨E, D, hku, hS, hr⟩ := ht.reached he hl
+  obtain ⟨E, D, hku, hS, hr⟩ := ht.reached hT he hl
   exact hr.invariantOn F hrules ha hsv hku (fun g hg => by rw [hS] at hg; nomatch hg)
     (ht.goalInvariant he)
 
@@ -811,7 +814,8 @@ case has a node at the goal's slot (`SourceEntry.recordsGoalStep`), and each cas
 keeps the invariant (`TableScope.invariant`), and so does with the goal behind it, which keeps it
 too (`TableScope.goalInvariant`). -/
 theorem TableScope.keepsInvariant (ht : TableScope registry D table) (F : InvariantFacts registry)
-    (hrules : RulesPass ShapeTest.scope registry) (ha : registry.attackerRulesB = true)
+    (hT : OpenEqSyntactic registry.theory) (hrules : RulesPass ShapeTest.scope registry)
+    (ha : registry.attackerRulesB = true)
     (hsv : registry.sidesOnVariablesB = true) {e : SourceEntry Sig} (he : e ∈ table) :
     e.toGraphSource.KeepsInvariant registry where
   toRecordsGoalStep :=
@@ -820,7 +824,7 @@ theorem TableScope.keepsInvariant (ht : TableScope registry D table) (F : Invari
     simp only [SourceEntry.toGraphSource] at hcs
     split at hcs
     · cases hcs
-      exact (ht.invariant F hrules ha hsv e he leaf hl).append (ht.goalInvariant he)
+      exact (ht.invariant F hT hrules ha hsv e he leaf hl).append (ht.goalInvariant he)
     · cases hcs
 
 /-- The empty table is in the scope. -/
@@ -1134,8 +1138,8 @@ facts the invariant of reached contexts reads (`InvariantFacts`), those the sear
 its terms (`TermFacts`).  On a model of the scope they hold (`ModelScope.carrierFacts`), and
 the proofs below read the scope's carrier only through them. -/
 structure CarrierFacts (registry : GRuleRegistry Sig) : Prop where
-  /-- What the invariant reads: the reductions of an equational theory have no case, and both
-  rewrites keep the invariants.  Read by `Reached.invariant` and `BuiltFromSolved.violates`. -/
+  /-- What the invariant reads: the reductions of an equational theory have no case.  Read by
+  `Reached.invariant` and `BuiltFromSolved.violates`. -/
   invariant : InvariantFacts registry
   /-- What the search reads: its moves supply data that pass the shape tests.  Read by
   `SearchNamesUnprimed.of_scope`. -/
@@ -1143,8 +1147,9 @@ structure CarrierFacts (registry : GRuleRegistry Sig) : Prop where
   /-- What the construction and the moves read of terms: equated patterns have one value,
   normalization commutes with every constructor, the argument-wise gate admits every
   constructor, and the carrier's flag selects the code for a structural carrier.  Read by the
-  realization of a solved leaf (`BuiltFromSolved`) and the moves of an open leaf
-  (`SearchReachable.move_of_unsolved`). -/
+  realization of a solved leaf (`BuiltFromSolved`), the moves of an open leaf
+  (`SearchReachable.move_of_unsolved`), and the contexts the checker reaches, whose rewritings
+  fit the binders (`TermFacts.openEqSyntactic`). -/
   terms : TermFacts registry
 
 /-- **What the completeness proofs read of the carrier holds on a model of the scope**: its carrier
@@ -1152,7 +1157,7 @@ is structural, without a table of variants and without a group (`ModelScope.theo
 argument-wise at every constructor (`ModelScope.argwise`). -/
 theorem ModelScope.carrierFacts {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     (M : ModelScope registry D) : CarrierFacts registry where
-  invariant := .of_structural M.theory.1 M.theory.2.1 M.theory.2.2
+  invariant := .of_nil M.theory.2.1 M.theory.2.2
   search := .of_structural M.theory.1
   terms := .of_structural M.theory.1 M.argwise
 
@@ -1163,8 +1168,8 @@ one (`GraphScope`). -/
 theorem ModelScope.keepsInvariant {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     (M : ModelScope registry D) : ∀ g ∈ D.graphSources, g.KeepsInvariant registry := fun g hg =>
   match M.graphScope.sources g hg with
-  | .inl ⟨_, he, h⟩ => h ▸ M.tableScope.keepsInvariant M.carrierFacts.invariant M.rulesPass
-      M.attacker M.sides he
+  | .inl ⟨_, he, h⟩ => h ▸ M.tableScope.keepsInvariant M.carrierFacts.invariant
+      M.carrierFacts.terms.openEqSyntactic M.rulesPass M.attacker M.sides he
   | .inr h => h
 
 /-- **Every graph source of a model of the scope is an action source each of whose cases records a
@@ -1228,7 +1233,8 @@ theorem OpenReachable.of_search {registry : GRuleRegistry Sig}
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
     (hopen : searchCloses registry D l.next l.ctx = false) :
     OpenReachable registry D ctx₀ l :=
-  ⟨hl, hopen, (hl.reached (SearchNamesUnprimed.of_scope S)).invariant S S.model.kuLogged⟩
+  ⟨hl, hopen, (hl.reached (SearchNamesUnprimed.of_scope S)
+    S.model.carrierFacts.terms.openEqSyntactic).invariant S S.model.kuLogged⟩
 
 /-! ## A solved leaf yields an attack -/
 
@@ -1451,7 +1457,7 @@ theorem BuiltFromSolved.formulas {registry : GRuleRegistry Sig}
     (π : Nat → Nat → Option (Nat × Nat)) :
     (Constraint.formula ψ).holdsB registry w rz.tv rz.iv π = true := by
   have hd := ((hB.1.reachable.reached (SearchNamesUnprimed.of_scope S)
-   ).invariant S S.model.kuLogged).decidedFormulas _ hψ
+    S.model.carrierFacts.terms.openEqSyntactic).invariant S S.model.kuLogged).decidedFormulas _ hψ
   simp only [Constraint.decOK, Bool.true_and, Bool.or_eq_true] at hd
   show formulaB registry.theory (labelsD registry w) rz.tv rz.iv ψ = true
   rw [← labelsOf_traceOfD]
@@ -2281,7 +2287,8 @@ theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig}
     satisfiesB registry.theory (labelsD registry w) φ.neg = true := by
   obtain ⟨tv, iv, π, hπ, hreal⟩ := hB.realized S hlem
   have hseed := (hB.1.reachable.reached (SearchNamesUnprimed.of_scope S)
-   ).holds_seed S.model.carrierFacts.invariant.noTheoryCases S.model.actionSources hreal
+    S.model.carrierFacts.terms.openEqSyntactic).holds_seed
+      S.model.carrierFacts.invariant.noTheoryCases S.model.actionSources hreal
   rw [← labelsOf_traceOfD]
   exact eval.seedNegation _ (hB.validTrace S.model.carrierFacts.terms) ⟨tv, iv, π, hπ, hseed⟩
 
@@ -5004,7 +5011,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           | negatedLogged A s =>
               -- the class's step logs it, or the class observes it: `openContra` closes it
               exact closed (leafCloses_of_openContra (openContra_of_negatedLogged
-                S.model.carrierFacts.terms ho.invariant.shape ho.invariant.actionsUnified hf))
+                ho.invariant.actionsUnified hf))
       | attacker f =>
           cases f with
           | unexplained F s =>
@@ -5036,7 +5043,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                 · exact acceptedMoves_ne_nil_of_unopened_msg
                     (fun _ h => (h.invariant S.toAnyCriteriaScope S.model.kuLogged).bindersOccur)
                     (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
-                    hl hf hφ hp
+                    S.model.carrierFacts.terms.openEqSyntactic hl hf hφ hp
                 · exact FormulaMoves.acceptedMoves_ne_nil_of_unopened hl.bounds hf hp
           | uninstantiated r =>
               cases hs : saturationStep? registry l.ctx l.memo l.next with
@@ -5160,7 +5167,8 @@ theorem synthPlanE_leaves_ruleIn {registry : GRuleRegistry Sig}
     ∀ x ∈ acc.leanLeaves, ∀ c ∈ x.1, c.RuleIn registry := by
   intro x hx c hc
   have hi := (synthPlanE_leaves_reached (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
-    h hlp x hx).invariant S.toAnyCriteriaScope S.model.kuLogged
+    S.model.carrierFacts.terms.openEqSyntactic h hlp x hx).invariant S.toAnyCriteriaScope
+      S.model.kuLogged
   cases c with
   | node s n => exact hi.nodesOfRegistry s n hc
   | _ => trivial
@@ -5177,7 +5185,8 @@ theorem synthPlanE_leafPlanData {registry : GRuleRegistry Sig}
     (h : synthPlanE registry D fuel ctx₀ = .ok p) :
     ∃ d, leafPlanData registry D ctx₀ p = .ok d := by
   obtain ⟨lp, acc, hlp⟩ :=
-    synthPlanE_leafPlanOf (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope) h
+    synthPlanE_leafPlanOf (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
+      S.model.carrierFacts.terms.openEqSyntactic h
   exact leafPlanData_ok_of_tables S.model.tables hlp (synthPlanE_leaves_ruleIn S h hlp)
 
 /-- **`certify` is never stuck.**  On a model and a seed of the scope, with any fuel, what the search

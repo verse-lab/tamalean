@@ -172,7 +172,7 @@ step of a node, at its slot's time point, with its rule, and the values of its i
 attacker's derivation (`kuStep`) of the `KU` a class without a node observes, at its slot's time
 point. -/
 theorem SolvedLaid.position_cases (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     {j : Nat} {R : GLawfulProtocolRule Sig} {st : StepD Sig}
     (hj : stepRuleAt? registry (laidTrace registry X cert) j = some (R, st)) :
@@ -306,7 +306,7 @@ node's action is observed at its slot (`SolvedLaid.observed_of_node`); and the s
 without a node logs the `KU` the class observes, and nothing else
 (`label_eq_of_attackerActionsAlone`). -/
 theorem SolvedLaid.ku_observed (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
     {j : Nat} {R : GLawfulProtocolRule Sig} {st : StepD Sig}
@@ -382,7 +382,7 @@ theorem SolvedPre.classRep_eq_of_ku (h : SolvedPre registry X cert)
 it observe it at two slots of one class (`SolvedLaid.ku_observed`,
 `SolvedPre.classRep_eq_of_ku`), laid out at one position. -/
 theorem SolvedLaid.ku_unique (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
     {i j : Nat} {R₁ R₂ : GLawfulProtocolRule Sig} {st₁ st₂ : StepD Sig}
@@ -413,9 +413,9 @@ logs nothing and concludes nothing else (the requirements of deconstruction befo
 ended or been unfolded) into a premise `KD` of a node of the same value
 (`SolvedLaid.edge_facts`). -/
 theorem SolvedLaid.kd_consumed (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
-    (hu : EdgesUnified X) (hfo : Followed X)
+    (hu : EdgesUnified registry.theory X) (hfo : Followed X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
     {j : Nat} {R : GLawfulProtocolRule Sig} {st : StepD Sig}
@@ -497,7 +497,7 @@ theorem SolvedLaid.kd_consumed (h : SolvedLaid registry X cert)
 /-- **The `KU` merge holds on the trace read off a leaf**: no two positions conclude one `KU`
 (`SolvedLaid.ku_unique`). -/
 theorem SolvedLaid.kuMerged (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true) :
     pairwiseOrderedB (mergedPairB isKUFact) (views registry (laidTrace registry X cert)) =
@@ -611,9 +611,9 @@ without fresh names whose variables the leaf sorts public, where the value has n
 (every other open variable gets a fresh name, `openNames`), which the forbidden pattern of fresh
 names reads (`kdFreshShape`), and that closes the leaf. -/
 theorem SolvedLaid.kdFreshNamed (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
-    (hu : EdgesUnified X) (hfo : Followed X)
+    (hu : EdgesUnified registry.theory X) (hfo : Followed X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
     {D : CriteriaData Sig}
@@ -680,7 +680,7 @@ attacker's derivation of a `KU` are no `coerce`), whose `KD` premise the leaf re
 slot; where its `KU` is of a transparent application, the premise's pattern resolves to one, and
 the forbidden pattern of pairing (`illegalCoerceShape`) closes the leaf. -/
 theorem SolvedLaid.noTransparentCoerce (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     {D : CriteriaData Sig} {heads : List (TransparentHead registry)}
     (htr : D.transparent = heads.map fun h => (h.f, h.arity))
@@ -793,7 +793,8 @@ theorem edge_of_followed (hfo : Followed X)
     exact ⟨k, d', l', he⟩
 
 /-- **An edge leaves a conclusion of the step at its source's time point**. -/
-theorem SolvedLaid.edge_conclusion_isSome (h : SolvedLaid registry X cert) (hu : EdgesUnified X)
+theorem SolvedLaid.edge_conclusion_isSome (h : SolvedLaid registry X cert)
+    (hu : EdgesUnified registry.theory X)
     {s d : TimeMetaId} {k l : Nat} (he : Constraint.edge s k d l ∈ X)
     {R : GLawfulProtocolRule Sig} {st : StepD Sig}
     (hs : stepRuleAt? registry (laidTrace registry X cert)
@@ -808,7 +809,8 @@ theorem SolvedLaid.edge_conclusion_isSome (h : SolvedLaid registry X cert) (hu :
 
 /-- **An edge from a conclusion `KD t` enters a node's premise `KD` of a pattern of value `t`**
 (`SolvedLaid.edge_facts`). -/
-theorem SolvedLaid.edge_into_kd (h : SolvedLaid registry X cert) (hu : EdgesUnified X)
+theorem SolvedLaid.edge_into_kd (h : SolvedLaid registry X cert)
+    (hu : EdgesUnified registry.theory X)
     {s d : TimeMetaId} {k l : Nat} (he : Constraint.edge s k d l ∈ X)
     {R : GLawfulProtocolRule Sig} {st : StepD Sig}
     (hs : stepRuleAt? registry (laidTrace registry X cert)
@@ -896,9 +898,9 @@ reads the `KD`: the node is a `coerce`, whose `KU` the merges put in the class o
 node's `KD` premise; the equality check concludes nothing, so no edge leaves it.  By induction on
 the distance to the end of the trace. -/
 theorem SolvedLaid.forward (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
-    (hu : EdgesUnified X) (hfo : Followed X)
+    (hu : EdgesUnified registry.theory X) (hfo : Followed X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
     {j : Nat} {R : GLawfulProtocolRule Sig} {st : StepD Sig}
@@ -944,7 +946,8 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert)
         have hev := hAC _ h.unifies
         cases C with
         | KU c =>
-            simp only [GActionPattern.subst, GActionPattern.eval, GAction.KU.injEq] at hev
+            simp only [GActionPattern.subst, GActionPattern.evalT, GActionPattern.eval,
+              registry.theory.normAction_eq, GAction.mapTerms, GAction.KU.injEq] at hev
             have hct : registry.theory.normTerm (c.eval (valuation registry X)) = t := by
               rw [← hev]; exact hwt
             have hrep := h.classRep_eq_of_ku hfaith hm hC hs (hct.trans hut.symm)
@@ -953,7 +956,9 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert)
             rw [hivd, hj] at hst₂
             simp only [Option.some.injEq, Prod.mk.injEq] at hst₂
             exact hco (hst₂.1.trans hrc)
-        | _ => simp [GActionPattern.subst, GActionPattern.eval] at hev
+        | _ =>
+            simp [GActionPattern.subst, GActionPattern.evalT, GActionPattern.eval,
+              registry.theory.normAction_eq, GAction.mapTerms] at hev
       · -- the equality check concludes nothing, so no edge leaves it
         obtain ⟨k, d', l', he⟩ := edge_of_followed hfo hun hn₂ (by rw [hrq]; rfl) hreads
         have := h.edge_conclusion_isSome hu he hst₂
@@ -1009,7 +1014,7 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert)
 position**: the step is a node's (`SolvedLaid.position_cases`), which concludes, under the
 construction's valuation, what its rule's conclusion is under the node's instance. -/
 theorem SolvedLaid.kd_concluded (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     {j : Nat} {R : GLawfulProtocolRule Sig} {st : StepD Sig}
     (hj : stepRuleAt? registry (laidTrace registry X cert) j = some (R, st)) {t : Sig.GTerm}
@@ -1089,9 +1094,9 @@ concludes one fact only (`SolvedLaid.kd_consumed`).  For a name, the readers of 
 premise of a node (`SolvedLaid.kd_consumed`), pass it on to a `coerce` in the class of that slot
 (`SolvedLaid.forward`). -/
 theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
-    (hu : EdgesUnified X) (hfo : Followed X)
+    (hu : EdgesUnified registry.theory X) (hfo : Followed X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
@@ -1176,9 +1181,9 @@ theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert)
 /-- **Deconstruction before construction on the trace read off a leaf**, where its first half
 holds: its second half does (`SolvedLaid.coerce_of_ku_kd`). -/
 theorem SolvedLaid.deconstructionFirst (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
-    (hu : EdgesUnified X) (hfo : Followed X)
+    (hu : EdgesUnified registry.theory X) (hfo : Followed X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
@@ -1203,7 +1208,7 @@ conclusions of one `KD` are done: two positions that conclude it have nodes that
 slots (`SolvedLaid.kd_concluded`), of one term after the definitions, which the merges put in one
 class, laid out at one position. -/
 theorem SolvedLaid.kd_unique (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkm : mergePairs (readCtx X) (concludedKD (Resolved.of registry (readCtx X)) X) = [])
     {i j : Nat} {R₁ R₂ : GLawfulProtocolRule Sig} {st₁ st₂ : StepD Sig}
@@ -1228,7 +1233,7 @@ theorem SolvedLaid.kd_unique (h : SolvedLaid registry X cert)
 
 /-- **The `KD` merge holds on the trace read off a leaf** (`SolvedLaid.kd_unique`). -/
 theorem SolvedLaid.kdMerged (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkm : mergePairs (readCtx X) (concludedKD (Resolved.of registry (readCtx X)) X) = []) :
     pairwiseOrderedB (mergedPairB isKDFact) (views registry (laidTrace registry X cert)) =
@@ -1283,7 +1288,7 @@ out at its own (`SolvedLaid.kd_concluded`), of one term after the definitions, a
 the `KD` first
 (`ltIdx_of_kdBeforeKuMoves_nil_of_concluded`). -/
 theorem SolvedLaid.kdAfterKu (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
     {D : CriteriaData Sig} (hen : D.kdBeforeKu = true)
@@ -1325,9 +1330,9 @@ construction (`SolvedLaid.kdAfterKu`, `SolvedLaid.deconstructionFirst`), at a le
 and orderings are done, that no forbidden pattern of pairing or of fresh names closes, on a model
 whose rules pass the requirements of deconstruction before construction. -/
 theorem SolvedLaid.nonRedundantB_of (h : SolvedLaid registry X cert)
-    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified X)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
-    (hu : EdgesUnified X) (hfo : Followed X)
+    (hu : EdgesUnified registry.theory X) (hfo : Followed X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)

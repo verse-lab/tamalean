@@ -31,7 +31,7 @@ the earlier ones passed.
   compares them after the same definitions (`leafFailure_ne_disequation`).
 * **A negated action that its slot's class logs**, in a class with a node or an observed action,
   is closed by `openContra` (`openContra_of_negatedLogged`): the class's step is a node of the
-  leaf, whose action is observed at its slot as an action of one value with it after the
+  leaf, whose action is observed at its slot as an action of one normal form with it after the
   definitions (`actionsObserved_of_actionsUnified`, from the invariant), or the leaf observes the
   action in the class; `openContra` compares the two, at two slots of one class (`sameSlot`).
 -/
@@ -961,12 +961,13 @@ theorem encodeMetas_eq_eval (off : Nat) :
       congr 1
       exact List.map_congr_left fun q hq => ih q hq
 
-/-- **Two patterns of one value under every valuation are equal open terms.** -/
-theorem openEq_of_eval_eq {T : GTheory Sig} {p q : Sig.GTermPattern}
-    (h : ∀ θ, p.eval θ = q.eval θ) : openEq T p q = true := by
+/-- **Two patterns of one normal form under every valuation are equal open terms.** -/
+theorem openEq_of_evalT_eq {T : GTheory Sig} {p q : Sig.GTermPattern}
+    (h : ∀ θ, p.evalT T θ = q.evalT T θ) : openEq T p q = true := by
   unfold openEq
   simp only [decide_eq_true_eq]
-  rw [encodeMetas_eq_eval, encodeMetas_eq_eval, h]
+  rw [encodeMetas_eq_eval, encodeMetas_eq_eval]
+  exact h _
 
 theorem zip_of_map_eq {α β : Type} {f g : α → β} :
     ∀ {as bs : List α}, as.map f = bs.map g → ∀ e ∈ as.zip bs, f e.1 = g e.2
@@ -979,25 +980,34 @@ theorem zip_of_map_eq {α β : Type} {f g : α → β} :
       · exact h.1
       · exact zip_of_map_eq h.2 e he
 
-/-- **Two actions of one value under every valuation, after the definitions, are one modulo the
-theory** as `openContra` compares them (`actOpenEq`), and of one head. -/
-theorem actOpenEq_of_eval_eq {T : GTheory Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
-    {k : Nat} {A B : GActionPattern Sig}
-    (h : ∀ θ, (resolveAct defs k A).eval θ = (resolveAct defs k B).eval θ) :
+/-- **Two actions of one normal form under every valuation, after the definitions, are one modulo
+the theory** as `openContra` compares them (`actOpenEq`), and of one head: the theory normalizes
+an action argumentwise and keeps its head (`GTheory.normAction_eq`). -/
+theorem actOpenEq_of_resolved_evalT_eq {T : GTheory Sig}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {k : Nat} {A B : GActionPattern Sig}
+    (h : ∀ θ, (resolveAct defs k A).evalT T θ = (resolveAct defs k B).evalT T θ) :
     actOpenEq T defs k A B = true ∧ sameHead A B = true := by
   have h0 := h fun _ => .fresh 0
-  cases A <;> cases B <;> simp only [resolveAct, GActionPattern.eval, reduceCtorEq] at h0
+  cases A <;> cases B <;>
+    simp only [resolveAct, GActionPattern.evalT, T.normAction_eq, GActionPattern.eval,
+      GAction.mapTerms, reduceCtorEq] at h0
   case Fresh.Fresh a b =>
-    exact ⟨openEq_of_eval_eq fun θ => by
-      have := h θ; simp only [resolveAct, GActionPattern.eval, GAction.Fresh.injEq] at this
+    exact ⟨openEq_of_evalT_eq fun θ => by
+      have := h θ
+      simp only [resolveAct, GActionPattern.evalT, T.normAction_eq, GActionPattern.eval,
+        GAction.mapTerms, GAction.Fresh.injEq] at this
       exact this, rfl⟩
   case K.K a b =>
-    exact ⟨openEq_of_eval_eq fun θ => by
-      have := h θ; simp only [resolveAct, GActionPattern.eval, GAction.K.injEq] at this
+    exact ⟨openEq_of_evalT_eq fun θ => by
+      have := h θ
+      simp only [resolveAct, GActionPattern.evalT, T.normAction_eq, GActionPattern.eval,
+        GAction.mapTerms, GAction.K.injEq] at this
       exact this, rfl⟩
   case KU.KU a b =>
-    exact ⟨openEq_of_eval_eq fun θ => by
-      have := h θ; simp only [resolveAct, GActionPattern.eval, GAction.KU.injEq] at this
+    exact ⟨openEq_of_evalT_eq fun θ => by
+      have := h θ
+      simp only [resolveAct, GActionPattern.evalT, T.normAction_eq, GActionPattern.eval,
+        GAction.mapTerms, GAction.KU.injEq] at this
       exact this, rfl⟩
   case ProtoAction.ProtoAction x as y bs =>
     simp only [GAction.ProtoAction.injEq, List.map_map] at h0
@@ -1007,23 +1017,23 @@ theorem actOpenEq_of_eval_eq {T : GTheory Sig} {defs : List (TermMetaId × Sig.G
     refine ⟨?_, by simp [sameHead, hlen']⟩
     simp only [actOpenEq, decide_true, Bool.true_and, hlen', beq_self_eq_true, List.all_eq_true]
     intro e he
-    refine openEq_of_eval_eq fun θ => ?_
+    refine openEq_of_evalT_eq fun θ => ?_
     have := h θ
-    simp only [resolveAct, GActionPattern.eval, GAction.ProtoAction.injEq, true_and,
-      List.map_map] at this
+    simp only [resolveAct, GActionPattern.evalT, T.normAction_eq, GActionPattern.eval,
+      GAction.mapTerms, GAction.ProtoAction.injEq, true_and, List.map_map] at this
     exact zip_of_map_eq this e he
 
 /-- **A negated action that its slot's class logs is closed by `openContra`**.  The condition on
 observed actions reports it where the class's step logs it, or where the class has no step and the
 leaf observes in it an action that is the negated one after the definitions (whose slot
-`openContra` takes for the negated action's, `sameSlot`).  The step is a node of the leaf, whose action is observed at its slot as an
-action of one value with it after the definitions (`actionsObserved_of_actionsUnified`);
-`openContra` compares the observation with the negated action after the same definitions. -/
+`openContra` takes for the negated action's, `sameSlot`).  The step is a node of the leaf, whose
+action is observed at its slot as an action of one normal form with it after the definitions
+(`actionsObserved_of_actionsUnified`); `openContra` compares the observation with the negated
+action modulo the theory after the same definitions. -/
 theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {A : GActionPattern Sig} {s : TimeMetaId}
-    (hfacts : TermFacts registry) (hsh : Passes ShapeTest.scope l.ctx)
-    (hau : ActionsUnified l.ctx)
+    (hau : ActionsUnified registry.theory l.ctx)
     (hf : leafFailure registry D lemmas l = .ok (some (.goal (.action (.negatedLogged A s))))) :
     openContra registry (readCtx l.ctx) = true := by
   obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
@@ -1041,9 +1051,9 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
   have hnegs : (A, s) ∈ negActions (readCtx l.ctx) := List.mem_filterMap.mpr ⟨_, hneg, rfl⟩
   -- an action the leaf observes in the class, one with the negated one after the definitions
   suffices key : ∃ B t, (B, t) ∈ obsActions (readCtx l.ctx) ∧ v.rep t = v.rep s ∧
-      ∀ θ, (v.resAct B).eval θ = (v.resAct A).eval θ by
+      ∀ θ, (v.resAct B).evalT registry.theory θ = (v.resAct A).evalT registry.theory θ by
     obtain ⟨B, t, hobs, hts, hval⟩ := key
-    obtain ⟨hopen, hhead⟩ := actOpenEq_of_eval_eq (T := registry.theory)
+    obtain ⟨hopen, hhead⟩ := actOpenEq_of_resolved_evalT_eq (T := registry.theory)
       (defs := ctxDefs registry.theory (readCtx l.ctx))
       (k := (ctxDefs registry.theory (readCtx l.ctx)).length + 1) (A := B) (B := A)
       (by simpa only [View.resAct, hdefs] using hval)
@@ -1075,8 +1085,7 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
       rw [congrArg Node.inst hnM]
       exact GActionPattern.subst_congr P fun m hm =>
         inst_of_paramPatterns (Node.mem_params_of_action (n := M) hP m hm)
-    obtain ⟨B, hB, hAB⟩ := actionsObserved_of_actionsUnified (cert := cert.withNodes l.ctx) hfacts
-      hsh
+    obtain ⟨B, hB, hAB⟩ := actionsObserved_of_actionsUnified (cert := cert.withNodes l.ctx)
       (hv ▸ heq) hau _ M hM _ (List.mem_map.mpr ⟨P, hP, rfl⟩)
     rw [hv] at hAB
     refine ⟨B, n'.slot, List.mem_filterMap.mpr ⟨_, mem_expand_of_mem_atom hB, rfl⟩, ?_,

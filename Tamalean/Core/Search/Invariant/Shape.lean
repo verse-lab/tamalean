@@ -1348,7 +1348,7 @@ theorem shape_rewrites (registry : GRuleRegistry Sig) (hdata : DataPass P) :
     · exact passes_cons.mpr ⟨by
         simp only [Constraint.passes_eqTerm, Bool.and_eq_true]; exact ⟨rfl, ht⟩, passes_nil⟩
   normalize {ctx p q} hf h := by
-    have hpq := hdata _ hf.2.2
+    have hpq := hdata _ hf.2.2.1
     simp only [Reduction.dataPasses, Bool.or_eq_true, Bool.not_eq_true'] at hpq
     have hpq' : p.passes P = true → q.passes P = true := fun hp => by
       rcases hpq with hpq | hpq

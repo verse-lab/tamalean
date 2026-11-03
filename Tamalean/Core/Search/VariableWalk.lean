@@ -107,7 +107,7 @@ theorem ord_of_ltIdx {s t : TimeMetaId} (h : Constraint.ltIdx s t ∈ readCtx X)
   mem_classOrderings h
 
 /-- **An edge orders its two slots** in the expansion, which has the edge's node. -/
-theorem ltIdx_of_edge (hu : EdgesUnified X) {s t : TimeMetaId} {k l : Nat}
+theorem ltIdx_of_edge {T : GTheory Sig} (hu : EdgesUnified T X) {s t : TimeMetaId} {k l : Nat}
     (h : Constraint.edge s k t l ∈ X) : Constraint.ltIdx s t ∈ readCtx X := by
   obtain ⟨n, -, -, -, hn, -⟩ := hu s k t l h
   exact OrderedIn.mem_expand (.inr ⟨k, l, .inl h⟩) hn
@@ -245,38 +245,52 @@ theorem resolved_res : (Resolved.of registry (readCtx X)).res = (view registry X
   rw [Resolved.of_res]
   rfl
 
-/-- **Two patterns that every solution of the equations makes one are one after the
-definitions** (`unifies_resolve`, `GTermPattern.eq_of_eval_eq`). -/
-theorem res_eq {a b : Sig.GTermPattern} (h : ∀ θ, Unifies θ X → a.eval θ = b.eval θ) :
+/-- **Two patterns without destructors to which every solution of the equations gives one normal
+form are one after the definitions** (`unifies_resolve`, `GTermPattern.eq_of_evalT_eq`): the
+carrier commutes with every constructor (`TermFacts.constructorsNormal`). -/
+theorem res_eq {a b : Sig.GTermPattern} (ha : a.passes ShapeTest.scope = true)
+    (hb : b.passes ShapeTest.scope = true)
+    (h : ∀ θ, Unifies registry.theory θ X →
+      a.evalT registry.theory θ = b.evalT registry.theory θ) :
     (view registry X).res a = (view registry X).res b := by
-  apply GTermPattern.eq_of_eval_eq
-  intro θ
+  refine GTermPattern.eq_of_evalT_eq L.facts.constructorsNormal
+    (L.shape.expand.resolveN_constructorOnly registry.theory _
+      (GTermPattern.constructorOnly_of_scope ha))
+    (L.shape.expand.resolveN_constructorOnly registry.theory _
+      (GTermPattern.constructorOnly_of_scope hb)) fun θ => ?_
   have hres : ∀ p : Sig.GTermPattern,
-      p.eval (fun m => ((view registry X).res (.metaVar m)).eval θ) =
-        ((view registry X).res p).eval θ := fun p => by
-    simp only [View.res]
+      p.evalT registry.theory (fun m => ((view registry X).res (.metaVar m)).eval θ) =
+        ((view registry X).res p).evalT registry.theory θ := fun p => by
+    simp only [View.res, GTermPattern.evalT]
     rw [resolveN_eq_subst _ _ p, GTermPattern.eval_subst]
   rw [← hres, ← hres]
-  exact h _ (unifies_resolve L.facts L.shape L.equations θ)
+  exact h _ (unifies_resolve L.equations θ)
 
-/-- Two facts that every solution of the equations makes one are one after the definitions. -/
-theorem resFact_eq {F G : GFactPattern Sig} (h : FactsUnified X F G) :
+/-- Two facts without destructors to which every solution of the equations gives one normal form
+are one after the definitions. -/
+theorem resFact_eq {F G : GFactPattern Sig} (hF : F.passes ShapeTest.scope = true)
+    (hG : G.passes ShapeTest.scope = true) (h : FactsUnified registry.theory X F G) :
     (view registry X).resFact F = (view registry X).resFact G :=
-  resFact_eq_of_factsUnified L.facts L.shape L.equations h
+  resFact_eq_of_factsUnified L.facts L.shape L.equations hF hG h
 
-/-- **An action that every solution of the equations makes one with a `KU`** is a `KU`, of a
-pattern that resolves alike: the equations have a solution (`unifies_resolve`). -/
+/-- **An action to which every solution of the equations gives the normal form of a `KU`** is a
+`KU`, of a pattern that resolves alike, where both pass the scope's tests: the equations have a
+solution (`unifies_resolve`), and normalization keeps an action's head. -/
 theorem ku_of_actsUnified {t : Sig.GTermPattern} {B : GActionPattern Sig}
-    (h : ActsUnified X (.KU t) B) :
+    (ht : t.passes ShapeTest.scope = true) (hB : B.passes ShapeTest.scope = true)
+    (h : ActsUnified registry.theory X (.KU t) B) :
     ∃ b, B = .KU b ∧ (view registry X).res b = (view registry X).res t := by
-  have h₀ := h _ (unifies_resolve L.facts L.shape L.equations (fun _ => .fresh 0))
+  have h₀ := h _ (unifies_resolve L.equations (fun _ => .fresh 0))
   cases B with
   | KU b =>
-      refine ⟨b, rfl, L.res_eq fun θ hθ => ?_⟩
+      refine ⟨b, rfl, L.res_eq hB ht fun θ hθ => ?_⟩
       have := h θ hθ
-      simp only [GActionPattern.eval, GAction.KU.injEq] at this
+      simp only [GActionPattern.evalT, registry.theory.normAction_eq, GActionPattern.eval,
+        GAction.mapTerms, GAction.KU.injEq] at this
       exact this.symm
-  | _ => simp [GActionPattern.eval] at h₀
+  | _ =>
+      simp [GActionPattern.evalT, registry.theory.normAction_eq, GActionPattern.eval,
+        GAction.mapTerms] at h₀
 
 /-- **Two patterns without destructors that the check equates are one after the
 definitions** (`TermFacts.equatedValues`). -/
@@ -1016,7 +1030,8 @@ theorem premises_step {p : TimeMetaId}
     have h₂ := L.resFact_eq_of_class hN hn₂ ht.symm
       (Checker.Node.mem_params_of_premise (List.mem_of_getElem? hP₀))
     have hcarry : m ∈ ((view registry X).resFact G₁).metas := by
-      rw [L.resFact_eq hu, ← h₂]
+      rw [L.resFact_eq (Checker.Node.conclusion?_passes (L.shape _ hn₁) hG₁)
+        (Checker.Node.premise?_passes (L.shape _ hn₂) hG₂) hu, ← h₂]
       exact hF
     have hst : Ord X (rep X s) (rep X t) := ord_of_ltIdx (ltIdx_of_edge L.inv.edgesUnified he)
     rw [ht] at hst
@@ -1024,7 +1039,8 @@ theorem premises_step {p : TimeMetaId}
   cases F with
   | KU t =>
       obtain ⟨B, j, hB, hu, ho⟩ := L.inv.kuPremisesLogged p N hN l t hl
-      obtain ⟨b, rfl, hbt⟩ := L.ku_of_actsUnified hu
+      obtain ⟨b, rfl, hbt⟩ := L.ku_of_actsUnified
+        (Checker.Node.premise?_passes (L.shape _ hN) hl) (L.shape.observed hB) hu
       have hjp := ord_of_orderedIn hN ho
       have hb : Constraint.observed (.KU b) j ∈ readCtx X := Ctx.mem_expand_of_mem hB rfl
       rw [metas_resFact_KU] at hF
@@ -1150,7 +1166,9 @@ theorem logged_step {m : TermMetaId} {n : Nat}
             simp only [GFactPattern.KU.injEq] at hC
             have hlog := L.kuLogged _ (L.inv.nodesOfRegistry _ _ hN₁) c₀ (List.mem_of_getElem? hC₀)
             obtain ⟨B₁, hB₁, hu₁⟩ := L.inv.actionsUnified _ _ hN₁ _ (List.mem_map_of_mem hlog)
-            obtain ⟨b₁, rfl, hb₁⟩ := L.ku_of_actsUnified hu₁
+            obtain ⟨b₁, rfl, hb₁⟩ := L.ku_of_actsUnified
+              (Checker.Node.action_passes (L.shape _ hN₁) (List.mem_map_of_mem hlog))
+              (L.shape.observed hB₁) hu₁
             have hl₁ := mem_logged_of (registry := registry) (ctx := X)
               (Ctx.mem_expand_of_mem hB₁ rfl)
             have hl := mem_logged_of (registry := registry) (ctx := X) hb
@@ -1430,7 +1448,8 @@ theorem forward : ∀ (n : Nat) {u : TimeMetaId} {N : Checker.Node Sig} {l : Nat
             .KD (.metaVar m) := by
           simp only [GFactPattern.subst, GTermPattern.subst]
           rw [resFact_KD, ← hpar y hy, hw']
-        have hG₂r := (L.resFact_eq hu).symm.trans hG₁r
+        have hG₂r := (L.resFact_eq (Checker.Node.conclusion?_passes (L.shape _ hn₁) hG₁)
+          (Checker.Node.premise?_passes (L.shape _ hn₂) hG₂) hu).symm.trans hG₁r
         cases G₂ with
         | KD w₂ =>
             rw [resFact_KD] at hG₂r
@@ -1478,7 +1497,9 @@ theorem forward : ∀ (n : Nat) {u : TimeMetaId} {N : Checker.Node Sig} {l : Nat
               simp [AttackerRules.coerce, ← h]
           | _ + 1, h => simp [AttackerRules.coerce] at h
         obtain ⟨B, hB, hu⟩ := L.inv.actionsUnified u N hN _ (List.mem_map_of_mem hA)
-        obtain ⟨b', rfl, hb'⟩ := L.ku_of_actsUnified hu
+        obtain ⟨b', rfl, hb'⟩ := L.ku_of_actsUnified
+          (Checker.Node.action_passes (L.shape _ hN) (List.mem_map_of_mem hA))
+          (L.shape.observed hB) hu
         obtain ⟨b, j, hb, hbm, htr⟩ := hku
         have hl₁ := mem_logged_of (registry := registry) (ctx := X) (Ctx.mem_expand_of_mem hB rfl)
         have hl₂ := mem_logged_of (registry := registry) (ctx := X) hb

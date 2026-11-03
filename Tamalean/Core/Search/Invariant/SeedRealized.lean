@@ -78,8 +78,8 @@ theorem Reached.holds_seed {registry : GRuleRegistry Sig} [RegistryEvidence regi
   revert hall
   induction h with
   | seed => exact id
-  | step _ hd _ hcs hc ih =>
+  | step _ hd hb _ hcs hc ih =>
       exact fun hall => ih
-        ((checkReductionFromG_decomposition registry hn hD hd hcs _ hc).realizes hall)
+        ((checkReductionFromG_decomposition registry hn hD hd hb hcs _ hc).realizes hall)
 
 end Tamalean.Core.Refutation.Search

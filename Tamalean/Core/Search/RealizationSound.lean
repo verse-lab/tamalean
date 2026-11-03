@@ -1224,7 +1224,7 @@ theorem evalT_of_node {n : Checker.Node Sig} {P : GFactPattern Sig}
 the step at its source's time point is premise `l` of the step at its target's.  The two facts
 have one value after the leaf's definitions (`edgesJoin_of_edgesUnified`, from the invariant of
 reached contexts), and the steps there are the nodes' (`stepOfNode`). -/
-theorem edge_facts {s₁ t₁ : TimeMetaId} {k l : Nat} (hu : EdgesUnified X)
+theorem edge_facts {s₁ t₁ : TimeMetaId} {k l : Nat} (hu : EdgesUnified registry.theory X)
     (he : Constraint.edge s₁ k t₁ l ∈ X) :
     (stepB registry (laidTrace registry X cert) ((laidRealization registry X cert).iv s₁)
       fun r ρ => stepB registry (laidTrace registry X cert)
@@ -1233,8 +1233,7 @@ theorem edge_facts {s₁ t₁ : TimeMetaId} {k l : Nat} (hu : EdgesUnified X)
       | some f, some g => decide (f = g)
       | _, _ => false) = true := by
   obtain ⟨n, n', F, G, hn, hn', hF, hG, hFG⟩ :=
-    edgesJoin_of_edgesUnified (cert := cert.withNodes X) h.facts h.shape
-      h.noEquationFailure hu s₁ k t₁ l he
+    edgesJoin_of_edgesUnified (cert := cert.withNodes X) h.noEquationFailure hu s₁ k t₁ l he
   obtain ⟨st, hst, hag⟩ := h.stepOfNode hn
   obtain ⟨st', hst', hag'⟩ := h.stepOfNode hn'
   rw [stepB_eq h.rules hst, stepB_eq h.rules hst']
@@ -1254,7 +1253,7 @@ theorem edge_facts {s₁ t₁ : TimeMetaId} {k l : Nat} (hu : EdgesUnified X)
   simp only [decide_eq_true_eq]
   unfold GFactPattern.evalT
   rw [fact_eval_valuation, fact_eval_valuation, ← ctxDefs_readCtx]
-  exact congrArg registry.theory.normFact (hFG (openNames registry X))
+  exact hFG (openNames registry X)
 
 end SolvedLaid
 

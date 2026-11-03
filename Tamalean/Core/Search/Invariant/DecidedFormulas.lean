@@ -19,10 +19,9 @@ formulas, their bodies with a bound variable renamed, through a substitution the
 be capture-free, which keeps what the evaluator reads of a quantifier (`decidesB_subst`,
 `EvalGuardSim.lean`), the residuals of instances of their universals, and the cases of graph
 sources renamed, capture-free; a substitution of a definition is capture-checked too
-(`Checker.substFormula`); and a rewriting, in a context that passes the shape tests over a
-structural carrier, rewrites a pattern into one of the same encoding, with paths to the same
-variables (`argwisePath?_isSome_of_encode_eq`), so it runs where the shape tests hold
-(`decided_rewrites`).
+(`Checker.substFormula`); and a rewriting leaves the variables a formula binds alone
+(`Reduction.fitsBinders`, which `Reached` asks of a rewriting), so it keeps the paths to them and
+which of them an atom mentions (`decided_rewrites`), for every carrier.
 
 The seed's part is the scope's (`Ctx.guardedExistentialsB`, `Ctx.decidedUniversalsB`): every
 existential and every universal of every formula has the guards the evaluator reads
@@ -204,19 +203,6 @@ theorem adjacentSlots?_replaceFormula_isSome {φ : NNFFormula Sig} {p q : Sig.GT
   obtain ⟨k, rfl, ha, hb⟩ := Witness.adjacentSlots?_eq_some hab
   simp [replaceFormula, Witness.adjacentSlots?, ha, hb]
 
-/-- Two patterns without destructors that a structural carrier compares equal as open terms have
-one encoding. -/
-theorem encode_eq_of_openEq {T' : GTheory Sig} (hT : T'.constructorStructural = true)
-    {p q : Sig.GTermPattern} (hp : p.constructorOnly = true) (hq : q.constructorOnly = true)
-    (h : openEq T' p q = true) :
-    p.encodeMetas (max p.freshCeil q.freshCeil) = q.encodeMetas (max p.freshCeil q.freshCeil) := by
-  unfold openEq at h
-  simp only [decide_eq_true_eq] at h
-  rwa [normTerm_eq_of_constructorOnly (T'.constructorStructural_sound hT).2.2 _
-      (encodeMetas_constructorOnly _ p hp),
-    normTerm_eq_of_constructorOnly (T'.constructorStructural_sound hT).2.2 _
-      (encodeMetas_constructorOnly _ q hq)] at h
-
 /-! ## The invariant -/
 
 /-- A formula the evaluators decide, admitting statements that no step lies between two slots
@@ -261,25 +247,32 @@ theorem decided_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
       simp [decidedOK, h.2])
     decidedOK_subst (fun hψ h => by simp [decidedOK, instantiateE_decided hψ h]) ht
 
-/-- **Both rewrites keep the invariant, with the shape tests**: a rewriting of a context that passes
-them, over a structural carrier, rewrites a pattern into one of the same encoding, or none of the
-context's patterns. -/
-theorem decided_rewrites (registry : GRuleRegistry Sig)
-    (hT : registry.theory.constructorStructural = true) :
+/-- **Both rewrites keep the invariant**, for every carrier: a rewriting rewrites nothing, or
+rewrites a pattern that fails the shape tests, which occurs in no formula of a context that passes
+them (`replaceFormula_of_passes`), or its source and its target mention no variable a formula of
+the context binds, and so have no path to one (`argwisePath?_isSome_of_not_mem`), so the formula's
+atoms keep their paths to the bound variables (`esim_replaceFormula_of`). -/
+theorem decided_rewrites (registry : GRuleRegistry Sig) :
     (decidedInv registry.theory adj).RewritesWhere registry (shapeInv ShapeTest.scope) :=
-  LocalInv.ofFormulas_rewritesWhere registry decidedOK_subst fun {_ p q φ} hf hsh hφ h => by
-    cases hp' : p.passes ShapeTest.scope
-    · rw [replaceFormula_of_passes hp' φ (hsh _ hφ)]
+  LocalInv.ofFormulas_rewritesWhere registry decidedOK_subst fun {_ p q φ} hf hI hφ h => by
+    cases hps : p.passes ShapeTest.scope
+    · rw [replaceFormula_of_passes hps φ (hI _ hφ)]
       exact h
-    · have hp := GTermPattern.constructorOnly_of_scope hp'
-      have hq := GTermPattern.constructorOnly_of_scope (Reduction.normalize_scope hf.2.2 hp')
-      have hE := esim_replaceFormula registry.theory.argwise
-        (metas_iff_of_openEq hT hp hq hf.2.1)
-        (argwisePath?_isSome_of_encode_eq registry.theory.argwise
-          (encode_eq_of_openEq hT hp hq hf.2.1)) [] [] φ
-      simp only [decidedOK, Bool.or_eq_true, Bool.and_eq_true] at h ⊢
-      rcases h with h | h
-      · exact .inl (by rw [← hE.decidesB_eq]; exact h)
-      · exact .inr ⟨h.1, adjacentSlots?_replaceFormula_isSome h.2⟩
+    have hagree : ∀ x, x ∈ ([] : List TermMetaId) ∨ x ∈ formulaBinders φ →
+        (x ∈ p.metas ↔ x ∈ q.metas) ∧ (argwisePath? registry.theory.argwise x p).isSome =
+          (argwisePath? registry.theory.argwise x q).isSome := by
+      intro x hx
+      rcases hf.bound hφ with rfl | hp' | hb
+      · exact ⟨Iff.rfl, rfl⟩
+      · rw [hps] at hp'
+        cases hp'
+      · obtain ⟨hp, hq⟩ := hb x (by simpa using hx)
+        exact ⟨iff_of_false hp hq, by
+          rw [argwisePath?_isSome_of_not_mem _ p hp, argwisePath?_isSome_of_not_mem _ q hq]⟩
+    have hE := esim_replaceFormula_of registry.theory.argwise [] [] φ hagree
+    simp only [decidedOK, Bool.or_eq_true, Bool.and_eq_true] at h ⊢
+    rcases h with h | h
+    · exact .inl (by rw [← hE.decidesB_eq]; exact h)
+    · exact .inr ⟨h.1, adjacentSlots?_replaceFormula_isSome h.2⟩
 
 end Tamalean.Core.Refutation.Search

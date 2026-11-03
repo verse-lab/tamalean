@@ -1285,7 +1285,7 @@ action (`actOpenEq_of_evalT_eq`), so the closer `openContra`, which the search t
 close the leaf. -/
 theorem SolvedBuilt.evalT_notAction (h : SolvedBuilt registry X cert)
     (hfaith : OpenNamesFaithful registry X)
-    (hu : ActionsUnified X) (hopen : openContra registry (readCtx X) = false)
+    (hu : ActionsUnified registry.theory X) (hopen : openContra registry (readCtx X) = false)
     {A : GActionPattern Sig} {u : TimeMetaId}
     (hc : Constraint.formula (.atom false (.action A u)) ∈ readCtx X)
     {t' : TimeMetaId} {m : Checker.Node Sig} (hm : Constraint.node t' m ∈ X)
@@ -1331,10 +1331,10 @@ theorem SolvedBuilt.evalT_notAction (h : SolvedBuilt registry X cert)
     unfold GActionPattern.evalT
     rw [GActionPattern.eval_subst]
   obtain ⟨B, hB, hAB⟩ := actionsObserved_of_actionsUnified (cert := cert.withNodes X)
-    h.facts h.shape h.noEquationFailure hu t' m hm _
-    (List.mem_map.mpr ⟨P, hP, rfl⟩)
-  have hPB : (P.subst m.σ).eval (valuation registry X) =
-      B.eval (valuation registry X) := by
+    h.noEquationFailure hu t' m hm _ (List.mem_map.mpr ⟨P, hP, rfl⟩)
+  have hPB : (P.subst m.σ).evalT registry.theory (valuation registry X) =
+      B.evalT registry.theory (valuation registry X) := by
+    unfold GActionPattern.evalT
     rw [act_eval_valuation, act_eval_valuation, ← ctxDefs_readCtx]
     exact hAB _
   have hAv : A.evalT registry.theory (laidRealization registry X cert).tv =
@@ -1346,8 +1346,7 @@ theorem SolvedBuilt.evalT_notAction (h : SolvedBuilt registry X cert)
   have hBA : B.evalT registry.theory (valuation registry X) =
       A.evalT registry.theory (valuation registry X) := by
     rw [← hAv, ← hPA, hev]
-    unfold GActionPattern.evalT
-    rw [hPB]
+    exact hPB.symm
   exact h.evalT_ne_of_notAction hfaith hopen hX hB hrep hBA
 
 /-- **A step that logs a `KU` or a `K` logs that action alone**, where every rule of the registry
@@ -1636,7 +1635,7 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry X cert)
       classRep (slotClasses (readCtx X)) i.val = classRep (slotClasses (readCtx X)) j.val ∨
         before (readCtx X) j i = true ∨ before (readCtx X) i j = true)
     (hclash : orderClash (readCtx X) = false)
-    (hopen : openContra registry (readCtx X) = false) (hu : ActionsUnified X)
+    (hopen : openContra registry (readCtx X) = false) (hu : ActionsUnified registry.theory X)
     (hnames : registry.unprimedNamesB = true) (hnx : X.unprimedNamesB = true)
     (halone : registry.attackerActionsAloneB = true)
     (hlem : ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx X →

@@ -10,7 +10,8 @@ import Tamalean.Core.Proof.Constraints.ExpandSound
 A substitution of a formula's free variables that no binder captures (`NNFFormula.captureFree`)
 gives a formula of the same skeleton whose atoms mention the same bound variables
 (`sim_subst`); so does the canonical orientation of time equalities (`sim_canonTEqAll`), and a
-rewriting of a pattern into one with the same metavariables (`sim_replaceFormula`).  With
+rewriting of a pattern into one that mentions each bound variable where it does
+(`sim_replaceFormula_of`).  With
 `Sim.universalsDecided_eq`, these keep the universals of a formula ones the check decides.
 -/
 
@@ -254,56 +255,81 @@ theorem sim_canonTEqAll (E : List TermMetaId) (T : List TimeMetaId) :
   | .allT i b => .allT i (sim_canonTEqAll E (i :: T) b)
   | .exT i b => .exT i (sim_canonTEqAll E (i :: T) b)
 
-/-! ## Rewriting a pattern into one with the same metavariables -/
+/-! ## Rewriting a pattern that leaves the bound variables alone -/
 
-theorem mem_metas_replaceP {p q : Sig.GTermPattern} (hpq : ∀ x, x ∈ p.metas ↔ x ∈ q.metas) :
-    ∀ (P : Sig.GTermPattern) (x : TermMetaId), x ∈ (P.replaceP p q).metas ↔ x ∈ P.metas := by
+/-- **A rewriting into a pattern with `x` exactly where its source has it keeps whether a pattern
+mentions `x`.** -/
+theorem mem_metas_replaceP_of {p q : Sig.GTermPattern} {x : TermMetaId}
+    (hpq : x ∈ p.metas ↔ x ∈ q.metas) :
+    ∀ P : Sig.GTermPattern, x ∈ (P.replaceP p q).metas ↔ x ∈ P.metas := by
   intro P
   induction P using GTermPattern.inductionOn with
-  | metaVar id =>
-      intro x
+  | metaVar _ | fresh _ | const _ =>
       simp only [GTermPattern.replaceP]
       split
-      · rename_i h; rw [h]; exact (hpq x).symm
-      · exact Iff.rfl
-  | fresh _ | const _ =>
-      intro x
-      simp only [GTermPattern.replaceP]
-      split
-      · rename_i h; rw [h]; exact (hpq x).symm
+      · rename_i h; rw [h]; exact hpq.symm
       · exact Iff.rfl
   | func f args ih =>
-      intro x
       simp only [GTermPattern.replaceP, GTermPattern.replacePList_eq]
       split
-      · rename_i h; rw [h]; exact (hpq x).symm
+      · rename_i h; rw [h]; exact hpq.symm
       · simp only [GTermPattern.metas_func, List.mem_flatMap, List.mem_map]
-        exact ⟨fun ⟨_, ⟨a, ha, rfl⟩, hx⟩ => ⟨a, ha, (ih a ha x).mp hx⟩,
-          fun ⟨a, ha, hx⟩ => ⟨_, ⟨a, ha, rfl⟩, (ih a ha x).mpr hx⟩⟩
+        exact ⟨fun ⟨_, ⟨a, ha, rfl⟩, hx⟩ => ⟨a, ha, (ih a ha).mp hx⟩,
+          fun ⟨a, ha, hx⟩ => ⟨_, ⟨a, ha, rfl⟩, (ih a ha).mpr hx⟩⟩
 
-theorem sim_replaceFormula {p q : Sig.GTermPattern} (hpq : ∀ x, x ∈ p.metas ↔ x ∈ q.metas)
-    (E : List TermMetaId) (T : List TimeMetaId) :
-    ∀ φ : NNFFormula Sig, Sim E T φ (replaceFormula p q φ)
-  | .tt => .tt _ _
-  | .ff => .ff _ _
-  | .atom b (.action A i) => by
-      refine .atom b ⟨by cases A <;> rfl, fun x _ => ?_, TAgree.refl _ _⟩
+theorem mem_metas_replaceP {p q : Sig.GTermPattern} (hpq : ∀ x, x ∈ p.metas ↔ x ∈ q.metas) :
+    ∀ (P : Sig.GTermPattern) (x : TermMetaId), x ∈ (P.replaceP p q).metas ↔ x ∈ P.metas :=
+  fun P x => mem_metas_replaceP_of (hpq x) P
+
+/-- **A rewriting keeps what the check reads of a formula's universals**, where its source and
+its target mention each variable bound further out (`E`) or by the formula alike: the atoms then
+mention the bound variables they mentioned. -/
+theorem sim_replaceFormula_of {p q : Sig.GTermPattern} :
+    ∀ (E : List TermMetaId) (T : List TimeMetaId) (φ : NNFFormula Sig),
+      (∀ x, x ∈ E ∨ x ∈ formulaBinders φ → (x ∈ p.metas ↔ x ∈ q.metas)) →
+      Sim E T φ (replaceFormula p q φ)
+  | _, _, .tt, _ => .tt _ _
+  | _, _, .ff, _ => .ff _ _
+  | _, _, .atom b (.action A i), hpq => by
+      refine .atom b ⟨by cases A <;> rfl, fun x hx => ?_, TAgree.refl _ _⟩
+      have hx' := hpq x (.inl hx)
       cases A with
-      | Fresh t | K t | KU t => exact (mem_metas_replaceP hpq t x).symm
+      | Fresh t | K t | KU t => exact (mem_metas_replaceP_of hx' t).symm
       | ProtoAction s args =>
           simp only [GActionPattern.replaceP, GActionPattern.metas_ProtoAction, List.mem_flatMap,
             List.mem_map]
-          exact ⟨fun ⟨a, ha, hx⟩ => ⟨_, ⟨a, ha, rfl⟩, (mem_metas_replaceP hpq a x).mpr hx⟩,
-            fun ⟨_, ⟨a, ha, rfl⟩, hx⟩ => ⟨a, ha, (mem_metas_replaceP hpq a x).mp hx⟩⟩
-  | .atom b (.mEq l r) => .atom b ⟨fun x _ => (mem_metas_replaceP hpq l x).symm,
-      fun x _ => (mem_metas_replaceP hpq r x).symm⟩
-  | .atom b (.tLt i j) => .atom b (AtomAgree.refl _ _ _)
-  | .atom b (.tEq i j) => .atom b (AtomAgree.refl _ _ _)
-  | .and l r => .and (sim_replaceFormula hpq E T l) (sim_replaceFormula hpq E T r)
-  | .or l r => .or (sim_replaceFormula hpq E T l) (sim_replaceFormula hpq E T r)
-  | .allM s x b => .allM s x (sim_replaceFormula hpq (x :: E) T b)
-  | .exM s x b => .exM s x (sim_replaceFormula hpq (x :: E) T b)
-  | .allT i b => .allT i (sim_replaceFormula hpq E (i :: T) b)
-  | .exT i b => .exT i (sim_replaceFormula hpq E (i :: T) b)
+          exact ⟨fun ⟨a, ha, hx⟩ => ⟨_, ⟨a, ha, rfl⟩, (mem_metas_replaceP_of hx' a).mpr hx⟩,
+            fun ⟨_, ⟨a, ha, rfl⟩, hx⟩ => ⟨a, ha, (mem_metas_replaceP_of hx' a).mp hx⟩⟩
+  | _, _, .atom b (.mEq l r), hpq =>
+      .atom b ⟨fun x hx => (mem_metas_replaceP_of (hpq x (.inl hx)) l).symm,
+        fun x hx => (mem_metas_replaceP_of (hpq x (.inl hx)) r).symm⟩
+  | _, _, .atom b (.tLt i j), _ => .atom b (AtomAgree.refl _ _ _)
+  | _, _, .atom b (.tEq i j), _ => .atom b (AtomAgree.refl _ _ _)
+  | E, T, .and l r, hpq =>
+      .and (sim_replaceFormula_of E T l fun x hx =>
+          hpq x (hx.imp_right fun h => List.mem_append_left _ h))
+        (sim_replaceFormula_of E T r fun x hx =>
+          hpq x (hx.imp_right fun h => List.mem_append_right _ h))
+  | E, T, .or l r, hpq =>
+      .or (sim_replaceFormula_of E T l fun x hx =>
+          hpq x (hx.imp_right fun h => List.mem_append_left _ h))
+        (sim_replaceFormula_of E T r fun x hx =>
+          hpq x (hx.imp_right fun h => List.mem_append_right _ h))
+  | E, T, .allM s x b, hpq =>
+      .allM s x (sim_replaceFormula_of (x :: E) T b fun y hy => hpq y (by
+        rcases hy with hy | hy
+        · rcases List.mem_cons.mp hy with rfl | hy
+          · exact .inr List.mem_cons_self
+          · exact .inl hy
+        · exact .inr (List.mem_cons_of_mem _ hy)))
+  | E, T, .exM s x b, hpq =>
+      .exM s x (sim_replaceFormula_of (x :: E) T b fun y hy => hpq y (by
+        rcases hy with hy | hy
+        · rcases List.mem_cons.mp hy with rfl | hy
+          · exact .inr List.mem_cons_self
+          · exact .inl hy
+        · exact .inr (List.mem_cons_of_mem _ hy)))
+  | E, T, .allT i b, hpq => .allT i (sim_replaceFormula_of E (i :: T) b hpq)
+  | E, T, .exT i b, hpq => .exT i (sim_replaceFormula_of E (i :: T) b hpq)
 
 end Tamalean.Core.Refutation.Search

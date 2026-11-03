@@ -80,13 +80,26 @@ inductive SearchReachable (registry : GRuleRegistry Sig)
           memo := Memo.step registry D l.ctx l.memo r l.next,
           fuelOut := false, path := l.path ++ [⟨l.next, l.ctx, r, k, cases.length⟩] }
 
+/-- **A rewriting fits the binders of the context**: its source is its target; or fails the
+shape tests of the scope (`ShapeTest.scope`), and so occurs in no context that passes them; or
+mentions no variable a formula of the context binds (`ctxBinders`), as the search's rewriting move
+asks (`normalizationMove?`).  Below its binder a rewriting can drop the variable or bury it below
+a symbol the carrier does not normalize argument-wise, which the check's and the witness
+evaluator's readings of a formula's guards would not survive.  Every other reduction fits. -/
+def _root_.Tamalean.Core.Refutation.Reduction.fitsBinders (ctx : Ctx Sig) :
+    Reduction Sig → Bool
+  | .normalize p q =>
+      p == q || !p.passes ShapeTest.scope || !(p.metas.any (ctxBinders ctx).contains)
+  | _ => true
+
 /-- **The contexts the checker reaches from the seed `ctx₀`**, with the registry's evidence and
 the criteria's data `D` (the data of no criteria for a statement over every
 trace): the seed, and every case of a reduction the plan checker accepts at a context it reaches
 (`checkReductionFromG`), in any order, whose data pass the shape tests of the scope
 (`Reduction.dataPasses`, `ShapeTest.scope`: the bindings of an instance and the target of a
 rewriting apply no destructor, have every application at its symbol's arity and no public name
-with a prime), from a supply that bounds the
+with a prime), whose rewriting, if it is one, mentions no variable a formula of the context binds
+(`Reduction.fitsBinders`), from a supply that bounds the
 context (`Supply.Bounds`: above its metavariables and its slots, so the names a case takes are
 new).  What the search reaches (`SearchReachable.reached`: its moves have such data where the
 context has no name with a prime), the leaves of a plan whose data are such, checked with data
@@ -100,10 +113,12 @@ inductive Reached (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   /-- The seed. -/
   | seed : Reached registry D ctx₀ ctx₀
   /-- A case of a reduction the checker accepts at a context reached, whose data pass the shape
-  tests of the scope, from a supply that bounds the context. -/
+  tests of the scope and whose rewriting fits the context's binders, from a supply that bounds the
+  context. -/
   | step {ctx : Ctx Sig} {next : Supply} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
       {c : Supply × Ctx Sig} :
-      Reached registry D ctx₀ ctx → r.dataPasses ShapeTest.scope = true → next.Bounds ctx →
+      Reached registry D ctx₀ ctx → r.dataPasses ShapeTest.scope = true →
+      r.fitsBinders ctx = true → next.Bounds ctx →
       checkReductionFromG registry D next ctx r = some cases → c ∈ cases →
       Reached registry D ctx₀ c.2
 
