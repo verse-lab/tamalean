@@ -21,12 +21,15 @@ premises exploited, an edge, a chain, a case of a graph source, and a few more. 
 its construction data, the arguments of the function the checker builds it with (`Piece.denote`),
 and what the checker read them off (`Piece.Fits`): the formula of the context it is a part of, the
 premise or action a rule's pattern was unified with, the chain it continues.  The two reductions
-that rewrite the whole context are the exception (`Rewritten`).
+that rewrite the whole context are an exception (`Rewritten`), and the three reductions of an
+equational theory that drop a constraint and put in front what implies it are the other
+(`Replaced`).
 
-So an invariant is kept by every reduction once it is kept by every piece (`Piece.Keeps`) and by
-the two rewrites (`LocalInv.Rewrites`): `ReductionCase.holds`, and `Reached.holds` in
-`Decompositions.lean`, which also has the lemma per reduction that each of its cases is so (the
-reduction's decomposition).  A piece that writes no constraint of the kinds an invariant
+So an invariant is kept by every reduction once it is kept by every piece (`Piece.Keeps`), by
+the two rewrites (`LocalInv.Rewrites`) and by the replacements (`LocalInv.Replaces`):
+`ReductionCase.holds`, and `Reached.holds` in `Replacements.lean`; `Decompositions.lean` has the
+lemma per reduction that each of its cases is so (the reduction's decomposition), and
+`Replacements.lean` those of the replacements.  A piece that writes no constraint of the kinds an invariant
 constrains keeps it for free (`Piece.keeps_of_framed`, the frame rule): the kinds are the
 categories (`Category`), and a piece writes the categories `Piece.cats` lists
 (`Piece.cats_spec`).  An invariant that reads only the graph of a context, its nodes' slots and

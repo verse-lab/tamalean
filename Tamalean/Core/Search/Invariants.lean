@@ -34,14 +34,18 @@ as one conjunction (`Invariant.conjunction`), in one run of the generic theorem 
 rewrite obligation read them; the rewrites keep every conjunct for every carrier
 (`Invariant.rewrites`): normal forms of the edges, actions and logged `KU` premises, which are
 stated modulo the carrier's theory, and the bound variables of formulas, which a rewriting the
-scope admits does not mention (`Reduction.fitsBinders`).  That no formula says that no step lies
+scope admits does not mention (`Reduction.fitsBinders`).  So do the replacements
+(`Invariant.replaces`): they keep every node, edge, chain and observation, and every solution of
+their equations solves those of the context; the side conditions recorded as written and the
+absence of normal-form conditions are fields over the carriers without the tables that drop or
+add them.  That no formula says that no step lies
 between two slots (`noAdjacency`) has no obligations of its own: the run proves the formulas
 decided without such statements, which is the two fields `decidedFormulas` and `noAdjacency`
 (`decidedIn_false_of_adjEdges`, `adjEdges_eq_nil_of_decided`).
 
 So a new invariant is one field here, one conjunct of `Invariant.conjunction` with its line in
-`Invariant.keeps` and `Invariant.rewrites`, its obligations, one row of the table in
-`LIMITATIONS.md`, and the pinned count.
+`Invariant.keeps`, `Invariant.rewrites` and `Invariant.replaces`, its obligations, one row of the
+table in `LIMITATIONS.md`, and the pinned count.
 
 That a realization of a reached context realizes the seed relates two contexts, so it is no field
 (`Reached.holds_seed`, `Invariant/SeedRealized.lean`).
