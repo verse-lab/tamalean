@@ -3190,11 +3190,13 @@ step of its class, or settled: concluded by a step, whose logging the merges
 put in the class, or split, its arguments logged before it, or merged into an
 older logging. Where a node concludes `KD` of the variable, the start of a
 chain among them (`Invariant.chainStarts`), no ordering move is pending, so the conclusion comes before that logging: a cycle. Where the `KD`
-is in a state, the premise of a step, the step reads the `KD` of a variable: a
-`coerce`, whose `KU` of it the merges put in the class of the earlier logging,
-or a step without actions (the requirements of deconstruction before
-construction), from which an edge or a chain leads on (`Invariant.followed`),
-to a later such step or to a chain that waits at the variable. A sort
+is in a state, the premise of a step, an edge or a chain leads into it (the
+moves are done): the edge comes from a node that concludes the `KD` of the
+variable, and a chain ends in such an edge or starts at a `KD` of another such
+variable (`false_of_kdPremise`). The argument reads nothing of the rules that
+read `KD`, so the criteria with normal deduction, whose deconstructions of a
+theory symbol read the `KD` of a variable, meet its requirements on the criteria
+as the built-in ones do. A sort
 condition the leaf does not meet is closed by `sortConflict` or `sortedClash`
 (`leafCloses_of_sort`): it is one the leaf records, a side condition of a step's
 instance included, since every node's are, after the definitions
