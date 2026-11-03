@@ -2864,8 +2864,10 @@ an equational theory that drop a constraint and put in front what implies it
 invariant that reads no equation and no sort condition of its context
 (`LocalInv.replaces_of_frame`). A replacement drops only equations and sort
 conditions, adds only equations, sort conditions and normal-form conditions
-that pass the shape tests where the context does, and implies what it drops
-under every solution of its equations and on every trace: `solveFor` by the
+that pass the shape tests where the context does, gives a sort condition it
+drops the normal form of one it keeps or adds under every solution of its
+equations, and implies what it drops under every solution of its equations and
+on every trace: `solveFor` by the
 group's law, and a variant's case where the table says what the application is
 (`TableLaws`). These fourteen run as
 one conjunction, in one run of the generic theorem (`Reached.invariantOn`): the
@@ -2889,7 +2891,7 @@ sources (`TableScope.keepsInvariant`).
 | `shape` | every pattern, fact, action and rule passes the shape tests of the scope (`ShapeTest.scope`): no destructor, every application at its symbol's arity, no public name with a prime | every category with a pattern | every piece that writes a pattern, and both rewrites, proved once for every test | the rules pass the tests (`ModelScope.rules`, `ModelScope.names`, `ModelScope.sides`); the data of every step pass them; the seed's checks |
 | `nodesOfRegistry` | every node is of a rule of the registry | nodes | a step, a recorded step, a `coerce`, a case of a graph source | the attacker's rules in the registry (`ModelScope.attacker`) |
 | `takersCover` | every node has an instance that covers its rule's parameters | nodes | a step, a recorded step, a `coerce`, a case of a graph source; both rewrites | |
-| `sidesRecorded` | over a carrier without a table of variants, every node's side conditions are recorded as sort conditions of its instance | nodes | a step, a recorded step, a `coerce`, a case of a graph source; both rewrites; a replacement, which drops no sort condition without a table | side conditions on variables (`ModelScope.sides`); without a table (`ModelScope.theory`), since `sortVariants` replaces a sort condition by one on a variant's result |
+| `sidesRecorded` | every node's side conditions are recorded as sort conditions, each on a pattern to which every solution of the equations modulo the theory gives the normal form of the parameter's pattern; at a leaf that passes the condition on equations, over a structural carrier, the two are one after the definitions (`SelfSided.sidesRecorded`) | nodes | a step, a recorded step, a `coerce`, a case of a graph source; both rewrites; a replacement, which drops a sort condition only for one that every solution gives the same normal form, as `sortVariants` does with the condition on a variant's result (`ReplaceFits.sortsKept`) | side conditions on variables (`ModelScope.sides`) |
 | `actionsUnified` | every node's action is observed at its slot, as an action to which every solution of the equations modulo the theory gives its normal form | nodes | with the edges, one invariant: a step, a recorded step, a `coerce`, an edge, a case of a graph source; both rewrites | |
 | `edgesUnified` | every edge joins two facts to which every solution of the equations modulo the theory gives one normal form | edges | with the actions | |
 | `kuPremisesLogged` | for every `KU` premise of a node, an action observed at a slot ordered before the node (by an ordering, an edge or a chain) to which every solution of the equations modulo the theory gives the normal form of the premise's `KU`, from which the trace read off a leaf supplies the premise | nodes | a step and a recorded step (their node's `KU` premises, and those of the `isend` exploiting an `In` premise), a `coerce` (it has none), a case of a graph source; both rewrites | the evidence that every rule concluding a `KU` logs it, the search's on a model of the scope (`ModelScope.kuLogged`) and a source table's (`TableScope.checked`) |
@@ -3186,8 +3188,8 @@ construction), from which an edge or a chain leads on (`Invariant.followed`),
 to a later such step or to a chain that waits at the variable. A sort
 condition the leaf does not meet is closed by `sortConflict` or `sortedClash`
 (`leafCloses_of_sort`): it is one the leaf records, a side condition of a step's
-instance included, since every node's are (`sort_of_firstFailure`, from
-`Invariant.sidesRecorded`), and a structural carrier, argument-wise at every
+instance included, since every node's are, after the definitions
+(`sort_of_firstFailure`, from `Invariant.sidesRecorded`), and a structural carrier, argument-wise at every
 constructor, judges its term without destructors after the same definitions
 (`not_sortUndecided`). A fresh name nodes of two classes take has a move, the
 eager `freshUnique`, where every node takes it as it stands
