@@ -646,7 +646,12 @@ there yet:
   signing`) has its table: its equations bring no deconstruction rule, and
   the command reads the model without them (`GroundBase`) to see that its
   base is such a layer (`structuralOrGroundLayer`). Over Diffie–Hellman with
-  ground equations (`dh.spthy`), neither registry has one;
+  ground equations (`dh.spthy`), neither registry has one: the model without
+  them has its sources from the analyses of §3, certified for it alone. A
+  composed theory (Diffie–Hellman with signing, …) is to get its sources
+  generically, from generated tables, not from certificates per combination;
+  until then `certify` searches a trace goal over the model without the ground
+  equations (below);
 - only `KU` goals have entries, of a constructor application or of a fresh
   name: none for a protocol fact (a premise with one producer is solved inside
   an entry, through a bounded number of edges; an entry of a premise goal is a
@@ -2331,14 +2336,22 @@ Limitations:
     `signed_reveal.spthy`, whose attacker takes signatures apart
     (`getMessage(sign(m, k)) = m`), `certify` proves two lemmas and finds the
     attack on a third with the model's source tables
-    (`Tamalean/Test/Sources/SignatureSource.lean`). A goal
-    over every trace of a model with ground equations, such as `exec`, is
-    searched for
-    over the model without them (`GroundBase`, which `tamarin_theory`
-    declares), whose sources the search has, and the kernel checks the trace
-    over the model with them. `exec` needs fuel 29: at the default fuel the
-    first branch runs out before it solves the chain to Alice's share, and the
-    plan search then explores the rest. The other
+    (`Tamalean/Test/Sources/SignatureSource.lean`). A goal over every trace
+    of a model with ground equations over a destructor layer (`builtins:
+    signing`) is searched for over the model itself, with its source table,
+    as a proof is: a trace of the model without the equations may be none of
+    the model's (an honest signature's check is `true` there), and the
+    attack with a junk signature of `Tamalean/Test/Search/GroundTables.lean`
+    is found. **Where the redirection remains:** over a model whose theory
+    without the ground equations has equations of its own (`dh.spthy`, whose
+    `exec` this is), the model has no source table (§2), and such a goal is
+    searched for over the model without them (`GroundBase`, which
+    `tamarin_theory` declares), whose sources the search has; the kernel
+    checks the trace over the model with them, so an attack can be missed
+    where the first trace found there is none of the model's. Over the model
+    with them, `exec` runs out of fuel at 52 (124 open leaves). `exec` needs
+    fuel 29: at the default fuel the first branch runs out before it solves
+    the chain to Alice's share, and the plan search then explores the rest. The other
     traces over a builtin remain witnesses
     written out by hand, those of a model over multiset union among them: its
     source is the exposure analysis's (§3), and no cases are extracted through a
