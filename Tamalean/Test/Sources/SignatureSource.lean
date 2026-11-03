@@ -26,6 +26,9 @@ its certificate; `certify` reads the model's source tables, which the frontend c
 * finds the attack on `nonce_secret`, which the kernel checks: the attacker receives the signed
   message, applies `getMessage` and projects the nonce.
 
+The source keeps the invariant of the completeness statements
+(`KeyedOrigin.graphSource_keepsInvariant`), with the three checks it reads decided here.
+
 The model supplies data only: the view, the positions that never hold a signature (printed by
 `InvariantCover.leastTable (KeyedOrigin.domain view) [] registry.rules`), and the carrier, the
 frontend's (`KeyedOrigin.Carrier.ofWithDestructors` over the empty theory).  Every check is
@@ -87,6 +90,33 @@ instance : CertifiedGraphSources registry graphSources :=
     simp only [graphSources, List.mem_singleton, forall_eq]
     exact KeyedOrigin.graphSource_extendsOn checked (fun _ => True)⟩
 
+/-! ## The signature source keeps the invariant -/
+
+-- The keyed term `sign(?0, ?1)` passes the shape tests: `sign` is no destructor and takes two
+-- arguments.
+#guard (KeyedOrigin.keyedTerm view).passes ShapeTest.scope
+
+-- The one sender of a signature, `Send`, logs actions (`Sent`, `Secret`).
+#guard (KeyedOrigin.keyedSenders registry view).map (·.1.rule.name) == ["Send"]
+#guard KeyedOrigin.sendersFollowedB registry view
+
+-- The one step at the goal with a `KD` premise, the `coerce`, reads `KD x` with `x` the keyed
+-- term under its instance, so the receipt's edge into it joins identical facts.
+#guard KeyedOrigin.directEdgesJoinB registry view true
+
+/-- **The signature source keeps the invariant of the completeness statements**
+(`GraphSource.KeepsInvariant`, `KeyedOrigin.graphSource_keepsInvariant`): its cases, with the goal
+`KU(sign(?0, ?1))` behind them, are built of parts that fit, on a registry whose rules pass the
+shape tests, where the keyed term passes them, the senders log actions, and the `coerce`'s `KD`
+premise is the keyed term under its instance. -/
+theorem graphSource_keepsInvariant :
+    (KeyedOrigin.graphSource registry view).KeepsInvariant registry :=
+  KeyedOrigin.graphSource_keepsInvariant registry
+    (Refutation.Search.rulesPass_scope ⟨by decide +kernel, by decide +kernel⟩ (by decide +kernel)
+      (by decide +kernel))
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) _ _ (by decide)
+    (by decide +kernel) (by decide +kernel)
+
 /-! ## The lemmas -/
 
 /-- **A signature comes from its signer.** -/
@@ -132,6 +162,13 @@ info: 'Tamalean.Test.Sources.SignatureSource.SignedReveal.payload_secret' depend
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms payload_secret
+
+/--
+info: 'Tamalean.Test.Sources.SignatureSource.SignedReveal.graphSource_keepsInvariant' depends on
+axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms graphSource_keepsInvariant
 
 end SignedReveal
 
