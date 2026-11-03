@@ -1322,16 +1322,19 @@ two checks the kernel decides here, once: that the theory's symbols are `⊕` an
 (`Xor.symbolsOkB`), and that every rule that reads `KD` is one the criterion's elimination covers
 (`NormalDeduction.readerOkB`).  Elaborated synchronously, so that a failure is caught here.
 
-When the kernel confirms them, it emits the requirements of deconstruction before construction's
-first pass on top (`{registry}DeductionOrder`, `Xor.DeductionRequirements.order`), whose one
-check, that the carrier's commutative symbols are xor's, the kernel decides here, and with them
-those of fresh names (`emitDeductionFresh`, with the carrier's construction laws
-`Xor.constructionLaws_withDestructors` and `Xor.DeductionRequirements.freshOrder`).  It returns
-the model's criteria (`Builtin.deductionFreshCriteria`: normal construction, normal deduction,
-pairing, the merges, the commutative criterion and fresh names), the checker's evidence for them
-and its certificate, as terms; without fresh names' requirements, the criteria with normal
-deduction alone (`Builtin.deductionCriteria`).  Otherwise the model keeps the criteria without
-normal deduction, and with `tamalean.criteriaInfo` the frontend logs the requirement that fails.
+When the kernel confirms them, it emits the requirements of deconstruction before construction
+on top (`{registry}DeductionOrder`, `Xor.DeductionRequirements.order`), whose one check, that the
+carrier's commutative symbols are xor's, the kernel decides here, and with them those of fresh
+names in the same criterion (`emitDeductionFresh`, with the carrier's construction laws
+`Xor.constructionLaws_withDestructors` and `Xor.DeductionRequirements.freshOrder`), as for a
+model over Diffie-Hellman.  It returns the model's criteria
+(`Builtin.deductionOrderFreshCriteria`: normal construction, normal deduction, pairing, the
+merges, the commutative criterion, deconstruction before construction with fresh names), the
+checker's evidence for them and its certificate, as terms; without fresh names' requirements, the
+criteria without them (`Builtin.deductionOrderCriteria`); without deconstruction before
+construction's, the criteria with normal deduction alone (`Builtin.deductionCriteria`).
+Otherwise the model keeps the criteria without normal deduction, and with `tamalean.criteriaInfo`
+the frontend logs the requirement that fails.
 The carrier's laws are proved for xor with the model's destructor equations: the full registry of
 a model with ground equations (`ground`) gets none. -/
 def emitXorNormalDeduction (registry : String) (ground : Bool) (head merges normalName commName :
@@ -1350,20 +1353,24 @@ def emitXorNormalDeduction (registry : String) (ground : Bool) (head merges norm
     "_ _,\n    by decide +kernel, by decide +kernel⟩")
   if ok then
     let args := s!"{registry} [{head}]"
-    -- fresh names on top, by the first pass of deconstruction before construction, whose one
-    -- check, that the carrier's commutative symbols are xor's, the kernel decides here
+    -- deconstruction before construction on top, whose one check, that the carrier's
+    -- commutative symbols are xor's, the kernel decides here
     let orderName := s!"{registry}DeductionOrder"
     let order ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
       s!"def {orderName} : Tamalean.Core.DeductionOrder.Requirements {args} :=\n" ++
       s!"  {name}.order [{head}] {commName} (by decide +kernel)")
     if order then
+      -- fresh names in the same criterion, once the carrier's laws elaborate
       if ← emitDeductionFresh registry orderName
           "Tamalean.Theories.Xor.constructionLaws_withDestructors (by decide) _ _ _ (by decide)"
           s!"{name}.freshOrder" then
         let fargs := s!"{orderName} {registry}DeductionFresh"
-        return some (s!"Tamalean.Core.Builtin.deductionFreshCriteria {args} {fargs}",
-          s!"Tamalean.Core.Builtin.deductionFreshEvidence {args} {merges} {fargs}",
-          s!"Tamalean.Core.Builtin.deductionFreshEvidence_sound {args} {merges} {fargs}")
+        return some (s!"Tamalean.Core.Builtin.deductionOrderFreshCriteria {args} {fargs}",
+          s!"Tamalean.Core.Builtin.deductionOrderFreshEvidence {args} {merges} {fargs}",
+          s!"Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound {args} {merges} {fargs}")
+      return some (s!"Tamalean.Core.Builtin.deductionOrderCriteria {args} {orderName}",
+        s!"Tamalean.Core.Builtin.deductionOrderEvidence {args} {merges} {orderName}",
+        s!"Tamalean.Core.Builtin.deductionOrderEvidence_sound {args} {merges} {orderName}")
     let reqs := s!"{name}.requirements {commName}"
     return some (s!"Tamalean.Core.Builtin.deductionCriteria {args} {reqs}",
       s!"Tamalean.Core.Builtin.deductionEvidence {args} {merges} {reqs}",
