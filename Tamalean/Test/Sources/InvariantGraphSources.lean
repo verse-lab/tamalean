@@ -46,13 +46,18 @@ meta import Tamalean.Theories
   `certify` reads and over every trace, and on a model over multiset union that the frontend reads
   (`multiset_secrecy.spthy`): each case, with the goal behind it, is built of parts that fit
   (`CasePart`), on registries whose rules pass the shape tests, whose tables are the analysis's,
-  and whose witnesses log an action or read no `KD` (`Exposure.witnessesFollowedB`).  On
-  `dh.spthy`'s base model the scope admits the exposure and the possibility analyses together
-  as graph sources, and on the multiset model the exposure analysis, each with its certificate.
+  and whose witnesses log an action or read no `KD` (`Exposure.witnessesFollowedB`).  On the
+  multiset model the scope admits it as a graph source, with its certificate.
 * **With the extraction from a name's own outputs in front**, LAK06's graph sources keep the
   invariant too (`TheoryExtraction.withOwnOutputs_keepsInvariant`): each case in front is built
   of parts that fit, the edge from the output into its receipt and the chain from the receipt
   into the `coerce` among them; the scope admits them in the form `certify` reads.
+* **The keyed origin keeps the invariant** on `dh.spthy`'s base model
+  (`KeyedOrigin.graphSource_keepsInvariant`): its keyed term passes the shape tests, its senders
+  log actions (`KeyedOrigin.sendersFollowedB`), and its receipt's edge joins identical facts
+  (`KeyedOrigin.directEdgesJoinB`).  So the scope admits all three of the model's graph sources
+  in the form `certify` reads, with the certificate `certify` reads, and all three keep the
+  invariant over every trace.
 * The certificates' axioms, and those of the sources keeping the invariant.
 -/
 
@@ -413,38 +418,70 @@ example : (Exposure.graphSource baseRegistry (fun f => !baseRegistry.theory.argw
   Exposure.graphSource_keepsInvariant baseRegistry dhRulesPass (by decide +kernel)
     (by decide +kernel) (by decide +kernel) _ ExposureLaw.table_valid (by decide)
 
-/-- The exposure analysis on `dh.spthy`'s base model, in the form `certify` reads: the second of
-the model's graph sources for its criteria. -/
-private abbrev exposure : GraphSource protocolSig :=
-  Exposure.graphSource baseRegistry (fun _ => false) ExposureLaw.table
+/-! ### The keyed origin keeps the invariant -/
 
-example : PossibilityLaw.graphSourcesUnderCriteria[1]? = some exposure := rfl
+-- The keyed term `sign(?0, ?1)` passes the shape tests: `sign` is no destructor and takes two
+-- arguments.
+#guard (KeyedOrigin.keyedTerm SignatureCheck.view).passes ShapeTest.scope
 
-/-- The data of the model's criteria, with the exposure and the possibility analyses as their
-graph sources. -/
-private abbrev invariantData : CriteriaData protocolSig :=
+-- The senders of a signature, `Alice_recvAndSend` and `Bob_recvAndSend`, log actions.
+#guard (KeyedOrigin.keyedSenders baseRegistry SignatureCheck.view).map (·.1.rule.name) ==
+  ["Alice_recvAndSend", "Bob_recvAndSend"]
+#guard KeyedOrigin.sendersFollowedB baseRegistry SignatureCheck.view
+
+-- The one step at the goal with a `KD` premise, the `coerce`, reads `KD x` with `x` the keyed
+-- term under its instance, so the receipt's edge into it joins identical facts; the
+-- constructions at the goal over every trace have no `KD` premise.
+#guard KeyedOrigin.directEdgesJoinB baseRegistry SignatureCheck.view false
+#guard KeyedOrigin.directEdgesJoinB baseRegistry SignatureCheck.view true
+
+/-- **The keyed origin keeps the invariant of the completeness statements on `dh.spthy`'s base
+model** (`GraphSource.KeepsInvariant`), in the form `certify` reads: at `KU(sign(?0, ?1))`, the
+`coerce` with the receipt of an honest output and the edge from it into the `coerce`'s `KD`
+premise; the `coerce` with the step of each rule that sends a signature, with the equation of the
+signature with the sent output; the `coerce` with the construction of the signature; and the
+construction at the goal; each with the goal behind it. -/
+theorem keyed_keepsInvariant :
+    (KeyedOrigin.graphSource baseRegistry SignatureCheck.view false).KeepsInvariant
+      baseRegistry :=
+  KeyedOrigin.graphSource_keepsInvariant baseRegistry dhRulesPass (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) _ _ (by decide) (by decide +kernel)
+    (by decide +kernel)
+
+/-- **All of the model's graph sources keep the invariant**, over every trace, where the
+constructions of `exp`, `mult` and `inv` at the goal come in too. -/
+example : ∀ g ∈ PossibilityLaw.graphSources, g.KeepsInvariant baseRegistry := by
+  simp only [PossibilityLaw.graphSources, List.mem_cons, List.not_mem_nil, or_false,
+    forall_eq_or_imp, forall_eq]
+  exact ⟨KeyedOrigin.graphSource_keepsInvariant baseRegistry dhRulesPass (by decide +kernel)
+      (by decide +kernel) (by decide +kernel) _ _ (by decide) (by decide +kernel)
+      (by decide +kernel),
+    Exposure.graphSource_keepsInvariant baseRegistry dhRulesPass (by decide +kernel)
+      (by decide +kernel) (by decide +kernel) _ ExposureLaw.table_valid (by decide),
+    keyGraphSource_keepsInvariant baseRegistry _ _⟩
+
+/-- The data `certify` reads on the model: its criteria's, with its graph sources for the
+criteria's traces, the keyed origin, the exposure analysis and the possibility analysis. -/
+private abbrev certifyData : CriteriaData protocolSig :=
   (HasRedundancyCriteria.criteria (registry := baseRegistry)).checkerData.withGraphSources
-    [exposure, possibility]
+    PossibilityLaw.graphSourcesUnderCriteria
 
-/-- **On `dh.spthy`'s base model, the exposure and the possibility analyses in the form `certify`
-reads are graph sources the completeness statements' scope admits**: their cases keep the
-invariant (`GraphScope`), and they are certified over the traces the model's criteria keep
-(`SourcesCertified`), by the certificate `certify` reads (`CertifiedGraphSourcesOn`).  The
-model's third source for its criteria, the keyed origin, is not yet proved to keep the
-invariant. -/
-example : Search.GraphScope baseRegistry invariantData [] ∧
-    Search.SourcesCertified baseRegistry invariantData []
+/-- **On `dh.spthy`'s base model, the completeness statements' scope admits the graph sources
+`certify` reads**, all three: their cases keep the invariant (`GraphScope`), and they are
+certified over the traces the model's criteria keep (`SourcesCertified`), by the certificate
+`certify` reads (`CertifiedGraphSourcesOn`). -/
+example : Search.GraphScope baseRegistry certifyData [] ∧
+    Search.SourcesCertified baseRegistry certifyData []
       (HasRedundancyCriteria.criteria (registry := baseRegistry)).NonRedundant := by
-  have hcert := (inferInstance : CertifiedGraphSourcesOn baseRegistry
-    (HasRedundancyCriteria.criteria (registry := baseRegistry)).NonRedundant
-    PossibilityLaw.graphSourcesUnderCriteria).extendsOn
-  refine ⟨⟨fun g hg => .inr ?_⟩, ⟨fun g hg => .inr ?_⟩⟩ <;>
-    simp only [invariantData, CriteriaData.withGraphSources, List.mem_cons, List.not_mem_nil,
-      or_false] at hg <;> rcases hg with rfl | rfl
+  refine ⟨⟨fun g hg => .inr ?_⟩, ⟨fun g hg => .inr ((inferInstance : CertifiedGraphSourcesOn
+    baseRegistry (HasRedundancyCriteria.criteria (registry := baseRegistry)).NonRedundant
+    PossibilityLaw.graphSourcesUnderCriteria).extendsOn g hg)⟩⟩
+  simp only [certifyData, CriteriaData.withGraphSources, PossibilityLaw.graphSourcesUnderCriteria,
+    List.mem_cons, List.not_mem_nil, or_false] at hg
+  rcases hg with rfl | rfl | rfl
+  · exact keyed_keepsInvariant
   · exact exposure_keepsInvariant
   · exact keyGraphSource_keepsInvariant baseRegistry _ _
-  · exact hcert _ (List.mem_cons_of_mem _ List.mem_cons_self)
-  · exact hcert _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
 
 end DH
 
@@ -581,5 +618,13 @@ info: 'Tamalean.Test.Sources.InvariantGraphSources.lak06Sources_keepsInvariant' 
 -/
 #guard_msgs in
 #print axioms lak06Sources_keepsInvariant
+
+/--
+info: 'Tamalean.Test.Sources.InvariantGraphSources.keyed_keepsInvariant' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms keyed_keepsInvariant
 
 end Tamalean.Test.Sources.InvariantGraphSources
