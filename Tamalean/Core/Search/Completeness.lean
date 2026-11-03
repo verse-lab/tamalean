@@ -173,7 +173,9 @@ source each of whose cases, with its goal behind it, is built of parts that fit 
 field (`GraphSource.KeepsInvariant.ofParts`), as the exposure analysis does where its table is the
 analysis's and its witnesses log an action or read no `KD` (`Exposure.graphSource_keepsInvariant`,
 `Exposure.witnessesFollowedB`), and so does it with the extraction from a name's own outputs in
-front (`GraphSource.KeepsInvariant.withCases`, `TheoryExtraction.withOwnOutputs_keepsInvariant`).
+front (`GraphSource.KeepsInvariant.withCases`, `TheoryExtraction.withOwnOutputs_keepsInvariant`),
+and so does the keyed origin, where its senders log an action or read no `KD` and its receipt's
+edges join identical facts (`KeyedOrigin.graphSource_keepsInvariant`).
 
 **The gaps.**  None is left for the scope.  Every way an open leaf fails the solved check has a
 move, a closer that closes it, or does not occur (`SearchReachable.move_of_unsolved`), the trace
@@ -1008,13 +1010,13 @@ structure ModelScope (registry : GRuleRegistry Sig)
   whose leaves keep the invariant and each of whose cases records a step at the goal's slot
   (`TableScope`), as the frontend registers a model's tables (`SourceEntry.graphSources`); and
   sources whose cases keep the invariant (`GraphSource.KeepsInvariant`), such as the possibility
-  analysis of Diffie–Hellman keys, the exposure analysis (`Exposure.graphSource_keepsInvariant`)
-  and that with the extraction from a name's own outputs in front
-  (`TheoryExtraction.withOwnOutputs_keepsInvariant`), whose certificate the statement about a
-  `.spthy` lemma asks over the traces the criteria keep (`LemmaScope.sourcesCertified`).  A model
-  without tables has the empty one.  The models that register the keyed origin (Diffie–Hellman)
-  are outside the scope until its cases are proved to keep the invariant, and every model over
-  Diffie–Hellman, xor or multiset union is outside it by its carrier. -/
+  analysis of Diffie–Hellman keys, the exposure analysis (`Exposure.graphSource_keepsInvariant`),
+  that with the extraction from a name's own outputs in front
+  (`TheoryExtraction.withOwnOutputs_keepsInvariant`) and the keyed origin
+  (`KeyedOrigin.graphSource_keepsInvariant`), whose certificate the statement about a `.spthy`
+  lemma asks over the traces the criteria keep (`LemmaScope.sourcesCertified`).  A model without
+  tables has the empty one.  The models that register them, over Diffie–Hellman, xor or multiset
+  union, are outside the scope by their carrier. -/
   graphSources : ∃ table, TableScope registry (D.withGraphSources []) table ∧
     GraphScope registry D table
   /-- The registry's tables have every fact and action symbol of the signature

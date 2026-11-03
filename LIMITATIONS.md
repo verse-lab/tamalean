@@ -609,14 +609,19 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   that does (`TheoryExtraction.withOwnOutputs_keepsInvariant`,
   `GraphSource.KeepsInvariant.withCases`): its cases are built of parts that
   fit, an edge from the output into its receipt and a chain from the receipt
-  into the `coerce` among them. The test admits the exposure and the
-  possibility analyses together in the form `certify` reads on `dh.spthy`,
-  LAK06's graph sources (the exposure analysis with the own outputs in front),
-  and the exposure analysis the frontend registers for
-  `multiset_secrecy.spthy`, each with its certificate. The keyed origin is not
-  proved yet, so the models that register it (Diffie–Hellman) are outside the
-  scope, and every model over Diffie–Hellman, xor or multiset union is outside
-  it by its carrier; an entry is computed and
+  into the `coerce` among them. So does the keyed origin
+  (`KeyedOrigin.graphSource_keepsInvariant`), where its keyed term passes the
+  shape tests, each sender logs an action or reads and concludes no `KD`
+  (`KeyedOrigin.sendersFollowedB`), and each `KD` premise of a step at the goal
+  is the keyed term under the step's instance (`KeyedOrigin.directEdgesJoinB`),
+  so that the receipt's edge joins identical facts; all three decided per
+  model. The test admits all three of `dh.spthy`'s graph sources in the form
+  `certify` reads, LAK06's (the exposure analysis with the own outputs in
+  front), and the exposure analysis the frontend registers for
+  `multiset_secrecy.spthy`, each with its certificate. Every invariant source
+  is so proved; the models that register them (Diffie–Hellman, xor and
+  multiset union) are outside the scope by their carrier only; an entry is
+  computed and
   checked with data that has no graph source (`TableScope.checked`), and from
   its goal alone, without seeds (`SourceEntry.inScopeB`);
 - an entry may start from its goal with proved lemmas in front, its seeds,
@@ -2745,7 +2750,15 @@ extraction from a name's own outputs in front
 (`TheoryExtraction.withOwnOutputs_keepsInvariant`): a `coerce`, the step that
 took the name, of a rule the source looks up among the registry's, followed by
 the edge from its output into the receipt, and the receipt, followed by the chain
-into the `coerce`. Their certificates are over the
+into the `coerce`. The keyed origin is one too
+(`KeyedOrigin.graphSource_keepsInvariant`): before the step at the goal, a sender
+with the equation of the keyed term with its output, the receipt of an honest
+output with the edges from it into the step's `KD` premises, or the construction
+of the keyed term, where the keyed term passes the shape tests, each sender logs
+an action or reads and concludes no `KD` (`KeyedOrigin.sendersFollowedB`) and
+each `KD` premise of a step at the goal is the keyed term under the step's
+instance (`KeyedOrigin.directEdgesJoinB`), all decided per model. Their
+certificates are over the
 criteria's traces, which the model's part does not know, so the statement about a lemma
 asks them (`LemmaScope.sourcesCertified`, beside a table of the scope, whose
 entries need none). The model's part asks nothing of the rules
