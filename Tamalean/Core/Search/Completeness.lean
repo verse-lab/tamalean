@@ -5116,7 +5116,6 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
             obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
             have hcyc := VariableWalk.cyclicOrder_of_kdOfVariable S.model.carrierFacts.terms
               (fresh.get S.criteria.freshNames.1).grounded
-              (fun _ h => (order.get S.criteria.kdBeforeKu.1).ruleOk h)
               (GRuleRegistry.kuLogged_of_B S.model.kuLogged) S.criteria.kuUnique
               S.criteria.unions ho.invariant (certificate_nodes hc) hff hp
             exact closed (by unfold leafCloses; simp [hcyc])
