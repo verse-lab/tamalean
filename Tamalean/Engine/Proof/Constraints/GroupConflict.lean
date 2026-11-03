@@ -98,18 +98,26 @@ def groupConflict (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
         | some a => differ a (if k.isNone then 1 else 0)
         | none => false
 
-/-! ## Atoms that are pairwise apart -/
+/-! ## Atoms one by one -/
 
-/-- **The coefficient of the atom `u` in a pattern in the group `G`**: the occurrences of `u` among
-the pattern's atoms (`SymbolGroup.atomsP`), with their signs. -/
-def patCoeff (G : SymbolGroup Sig.toGTermSignature) (u : Sig.GTermPattern) :
+/-- **A sum over the atoms of a pattern in the group `G`** (`SymbolGroup.atomsP`): `w` at each,
+with its sign. -/
+def patSum (G : SymbolGroup Sig.toGTermSignature) (w : Sig.GTermPattern → Int) :
     Sig.GTermPattern → Int
-  | .func f [a, b] => if f = G.op then patCoeff G u a + patCoeff G u b else leaf (.func f [a, b])
-  | .func f [a] => if G.inv = some f then - patCoeff G u a else leaf (.func f [a])
-  | .func f [] => if f = G.unit then 0 else leaf (.func f [])
-  | p => leaf p
-where
-  leaf (p : Sig.GTermPattern) : Int := if p = u then 1 else 0
+  | .func f [a, b] => if f = G.op then patSum G w a + patSum G w b else w (.func f [a, b])
+  | .func f [a] => if G.inv = some f then - patSum G w a else w (.func f [a])
+  | .func f [] => if f = G.unit then 0 else w (.func f [])
+  | p => w p
+
+/-- **The coefficient of `u` in a pattern in the group `G`**: the occurrences of `u` among the
+pattern's atoms, with their signs. -/
+abbrev patCoeff (G : SymbolGroup Sig.toGTermSignature) (u p : Sig.GTermPattern) : Int :=
+  patSum G (fun q => if q = u then 1 else 0) p
+
+/-- The greatest common divisor of a list of integers (`0` for none). -/
+def gcdList : List Int → Nat
+  | [] => 0
+  | a :: as => Int.gcd a (gcdList as)
 
 /-- A sort condition with its pattern read through `res` (the context's definitions). -/
 def resCond (res : Sig.GTermPattern → Sig.GTermPattern) :
@@ -145,13 +153,21 @@ def atomsApart (T : GTheory Sig) (neqs : List (Sig.GTermPattern × Sig.GTermPatt
       | _, _ => false
 
 /-- **An equation whose sides count an atom differently**, after the context's definitions, in a
-group the carrier records: every atom of the two sides is one `groupAtom` takes for one, every two
-of them are apart (`atomsApart`), and one has different coefficients on the two sides (modulo the
-group's modulus).  The coefficients of atoms that are pairwise apart are independent (the
-coefficient law, which the degree law gives), so no instance meets the equation:
-`h(?0) = h(?3)·~1·~2⁻¹` where `h(?0) ≠ h(?3)` and `~1 ≠ ~2` counts `h(?0)` once on the left and
-not at all on the right, and so does `<a, b> ⊕ ~c = <x, y> ⊕ ~c` where `<a, b> ≠ <x, y>`.  The
-degrees, which count atoms by head (`groupConflict`), do not separate them. -/
+group the carrier records.  The coefficient of an atom's normal form in a side's normal form is
+the sum of its coefficients in the side's atoms (the coefficient law, which the degree law
+gives).  For an atom `u` of the sides that `groupAtom` takes for one, that coefficient is `1` in
+`u`, `0` in an atom apart from `u` (`atomsApart`) that `groupAtom` takes for one, and unknown in
+any other, an unsorted metavariable say.  So the equation asks that the difference `d u` of the
+counts of `u` on its two sides be a sum of the differences `d q` of the others, each times an
+integer, modulo the group's modulus: where the greatest common divisor of those and the modulus
+does not divide `d u`, no instance meets it.  `h(?0) = h(?3)·~1·~2⁻¹` where `h(?0) ≠ h(?3)` and
+`~1 ≠ ~2` counts `h(?0)` once on the left and not at all on the right, and so does
+`<a, b> ⊕ ~c = <x, y> ⊕ ~c` where `<a, b> ≠ <x, y>`; the degrees, which count atoms by head
+(`groupConflict`), do not separate them.  `?x·?x = ~a` counts `~a` once on the right, and `?x`
+twice on the left: `2` does not divide `1`.  So too a term a sort condition says is a name, after
+the definitions (where `~a := ?x·?x` is one): the name's coefficient in itself is `1`, a sum of
+the counts of the term's atoms, each times an integer, so their greatest common divisor and the
+modulus divide `1`. -/
 def atomConflict (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   let T := registry.theory
   if T.groups.isEmpty then false else
@@ -166,11 +182,15 @@ def atomConflict (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   let neqs := (negEqs ctx).map fun (a, b) => (res a, res b)
   let eqs := (ctxEqPairs T ctx).map fun (l, r) => (res l, res r)
   T.groups.any fun G =>
-    eqs.any fun (l, r) =>
+    (eqs.any fun (l, r) =>
       let us := (G.atomsP l ++ G.atomsP r).eraseDups
-      us.all (groupAtom T G sorted rirrs)
-        && us.all (fun a => us.all fun b =>
-          decide (a = b) || atomsApart T neqs irrs sortedPats sorts a b)
-        && us.any fun u => (patCoeff G u l - patCoeff G u r) % G.modulus != 0
+      let d := fun v => patCoeff G v l - patCoeff G v r
+      us.any fun u => groupAtom T G sorted rirrs u &&
+        let free := us.filter fun q => !(decide (q = u) || (groupAtom T G sorted rirrs q
+          && atomsApart T neqs irrs sortedPats sorts q u))
+        d u % (Int.gcd G.modulus (gcdList (free.map d)) : Int) != 0)
+    || sortedPats.any fun p =>
+      (1 : Int) % (Int.gcd G.modulus
+        (gcdList ((G.atomsP p).eraseDups.map fun v => patCoeff G v p)) : Int) != 0
 
 end Tamalean.Core.Refutation.Checker
