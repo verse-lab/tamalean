@@ -2202,6 +2202,16 @@ Limitations:
     be two patterns, where one of them is built by a rule;
   - **a normal-form condition is never rewritten**: it is about its pattern
     as written;
+  - **a subterm that mentions a variable a formula binds stays**
+    (`ctxBinders`): below its binder, a rewriting can drop the variable or
+    bury it below a symbol the carrier does not normalize argument-wise.
+    In the seed's universal `∀x #i. ¬A(verify(sign(x, k), x, pk(k)))@#i ∨ …`
+    the guard would become `A(true)`, which mentions `x` no more, and the
+    check reads a universal by the variables its guards mention
+    (`guardedOf`). The formula's instances are rewritten instead, once the
+    variable is a metavariable of the context. Tamarin's well-formedness
+    check disallows a reducible symbol in a lemma's formula (`checkTerms`),
+    so it rewrites over no bound variable either;
   - **a product is not rewritten for the order of its factors alone**
     (`rearranges`): `?b·?a` is no normal form, and its normal form `?a·?b`
     has its symbols and leaves. Nothing in it cancels, and a product that a

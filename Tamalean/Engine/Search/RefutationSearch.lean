@@ -43,7 +43,8 @@ The solver contributes only *choice*:
   rewritten into its normal form (`normalizationMove?`, the checker's `normalize`), innermost
   first, as Tamarin keeps every term of a constraint system in normal form; not a term that a
   rule's own pattern builds over a node's instance, which the context stores nowhere, nor a
-  product only for the order of its factors;
+  product only for the order of its factors, nor a subterm that mentions a variable a formula
+  binds, which the formula's instances rewrite once the variable is a metavariable of the context;
 * **eager collisions of fresh values**: two steps that consume one fresh name are identified as
   soon as both are there, before any other move (`collisionMoves`), with the equations between
   their instances, as Tamarin's simplifier merges them (the constraint rules DG4 and DG3,
@@ -3016,6 +3017,20 @@ def formulaPatterns : NNFFormula Sig → List Sig.GTermPattern
   | .and l r | .or l r => formulaPatterns l ++ formulaPatterns r
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => formulaPatterns b
 
+/-- **The variables a formula binds**: the variable of every quantifier over messages in it, at
+any depth. -/
+def formulaBinders : NNFFormula Sig → List TermMetaId
+  | .tt | .ff | .atom _ _ => []
+  | .and l r | .or l r => formulaBinders l ++ formulaBinders r
+  | .allM _ x b | .exM _ x b => x :: formulaBinders b
+  | .allT _ b | .exT _ b => formulaBinders b
+
+/-- **The variables the formulas of a context bind** (`formulaBinders`). -/
+def ctxBinders (ctx : Ctx Sig) : List TermMetaId :=
+  ctx.flatMap fun c => match c with
+    | .formula φ => formulaBinders φ
+    | _ => []
+
 /-- **The patterns a constraint records, which a rewriting reaches** (`Constraint.replaceP`): all
 but that of a normal-form condition, strict or up to the arrangement of AC factors, which is left
 as it is written. -/
@@ -3076,7 +3091,16 @@ not normal (`redexes`, innermost first), with its normal form `q` read off the n
 (`normPat`), where `q` is no rearrangement of `p` (`rearranges`) and the rewriting commutes with
 every node of the context (`commutesAt`) and changes the context.  A case the syntactic closer
 closes is pruned, as every reduction's is (`prunedCase`).  `next` is the supply of `ctx`, which
-the case keeps. -/
+the case keeps.
+
+A subterm that mentions a variable bound by a formula of the context (`ctxBinders`) is skipped.
+Below its binder, a rewriting can drop the variable or bury it below a symbol the carrier does not
+normalize argument-wise: `verify(sign(x, k), x, pk(k))` becomes `true`, and a universal guarded
+by `A(verify(sign(x, k), x, pk(k)))` alone no longer mentions `x` in its guards, which the check
+reads its universals by (`guardedOf`).  The formula's instances, whose variables are metavariables
+of the context, are rewritten instead.  Tamarin rewrites over no bound variable either: its
+well-formedness check disallows a reducible symbol in a lemma's formula (`checkTerms`,
+`Wellformedness.hs`). -/
 def normalizationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
     (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   let T := registry.theory
@@ -3084,11 +3108,13 @@ def normalizationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Me
   let nodes := ctx.filterMap fun c => match c with
     | .node _ n => some n
     | _ => none
+  let bound := ctxBinders ctx
   ((ctx.flatMap constraintPatterns).eraseDups.flatMap (redexes T)).eraseDups.findSome? fun p =>
     let q := normPat T p
-    -- a normal form that applies a destructor its source does not, or a symbol at another arity
-    -- than its own where its source does not, is skipped (`Reduction.dataChecked`)
-    if rearranges p q || !nodes.all (commutesAt p q)
+    -- a subterm with a bound variable is skipped; so is a normal form that applies a destructor
+    -- its source does not, or a symbol at another arity than its own where its source does not
+    -- (`Reduction.dataChecked`)
+    if p.metas.any bound.contains || rearranges p q || !nodes.all (commutesAt p q)
         || !(Reduction.normalize p q).dataChecked then none else
     match checkNormalizeReduction registry next ctx p q with
     | some [c] =>
