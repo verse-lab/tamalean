@@ -98,6 +98,7 @@ public import Tamalean.Core.Search.OwnOutputsInvariant
 public import Tamalean.Core.Search.FormulasHold
 public import Tamalean.Core.Search.UniversalsHold
 public import Tamalean.Core.Search.GuardsMatch
+public import Tamalean.Core.Search.MatchModuloComplete
 public import Tamalean.Core.Search.Driver
 public import Tamalean.Core.Search.CertifyData
 public import Tamalean.Core.Search.AttackerMoves
