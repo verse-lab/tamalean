@@ -95,6 +95,7 @@ public import Tamalean.Core.Search.Invariants
 public import Tamalean.Core.Search.CaseParts
 public import Tamalean.Core.Search.ExposureInvariant
 public import Tamalean.Core.Search.OwnOutputsInvariant
+public import Tamalean.Core.Search.KeyedOriginInvariant
 public import Tamalean.Core.Search.FormulasHold
 public import Tamalean.Core.Search.UniversalsHold
 public import Tamalean.Core.Search.GuardsMatch
