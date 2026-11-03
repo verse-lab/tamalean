@@ -257,6 +257,21 @@ theorem openEq_sound (T : GTheory Sig) {p q : Sig.GTermPattern}
   rwa [GTermPattern.encodeMetas_substFresh _ tv p hp,
     GTermPattern.encodeMetas_substFresh _ tv q hq] at this
 
+/-- **Soundness of `sameModulo`**: one pattern, or two equal as open terms (`openEq_sound`), have
+one normal form at every valuation. -/
+theorem sameModulo_sound (T : GTheory Sig) {p q : Sig.GTermPattern}
+    (h : sameModulo T p q = true) (tv : Sig.TermValuation) :
+    T.normTerm (p.eval tv) = T.normTerm (q.eval tv) := by
+  simp only [sameModulo, Bool.or_eq_true, decide_eq_true_eq] at h
+  rcases h with rfl | h
+  · rfl
+  · exact openEq_sound T h tv
+
+/-- One pattern is the same as itself modulo the theory. -/
+theorem sameModulo_of_eq (T : GTheory Sig) {p q : Sig.GTermPattern} (h : p = q) :
+    sameModulo T p q = true := by
+  simp [sameModulo, h]
+
 /-! ## 4. Comparing actions -/
 
 private theorem map_eq_of_zip {α β : Type _} (f g : α → β) : ∀ {as bs : List α},
