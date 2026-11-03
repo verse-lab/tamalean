@@ -730,7 +730,7 @@ run_meta do
       ``ku_pair_component_eq, ``coercePairCtx_not_realized, ``Tamalean.Core.illegalCoerce,
       ``Tamalean.Core.ForbiddenPattern.ofStepResolved, ``Tamalean.Core.transparentPattern_sound,
       ``Tamalean.Core.resolvesTransparent_sound, ``Tamalean.Core.coerce_mem_premise_iff,
-      ``Tamalean.Core.Refutation.Checker.logsKUAfter_slot,
+      ``Tamalean.Core.Refutation.Checker.logsKUModulo_slot,
       ``Tamalean.Core.RTheory.keepsArgwiseRoots, ``Tamalean.Core.RTheory.withGround_keepsArgwiseRoots,
       ``Tamalean.Core.GTheory.keepsArgwiseRoots_of_constructorStructural,
       ``Tamalean.Core.pairingEliminate_valid, ``Tamalean.Core.pairingEliminate_criterion,

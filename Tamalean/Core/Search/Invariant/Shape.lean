@@ -931,28 +931,6 @@ theorem unifyParts_passes (T : GTheory Sig) {l r : Sig.GTermPattern}
   · cases h
     exact unifyPartsN_passes T.argwise _ l r hl hr
 
-/-- A pattern the context logs `KU` of at `#j`, after its definitions, passes the test. -/
-theorem logsKUAfter_passes (T : GTheory Sig) {X : Ctx Sig} (hX : Passes P X)
-    {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : logsKUAfter (resolveN (ctxDefs T X) ((ctxDefs T X).length + 1)) X
-      (resolveN (ctxDefs T X) ((ctxDefs T X).length + 1) t) j = true) :
-    t.passes P = true := by
-  obtain ⟨c, hc, hct⟩ := List.any_eq_true.mp h
-  have hco := hX c hc
-  split at hct
-  · rename_i a s
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at hct
-    exact passes_of_resolveN _ _ t (hct.2 ▸ hX.resolveN T _ hco)
-  · cases hct
-
-/-- **A term the context logs `KU` of passes the test**, as it is or after the definitions. -/
-theorem KULoggedAt.passes {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {w : Sig.GTermPattern}
-    {j : TimeMetaId} (h : KULoggedAt registry ctx w j) (hctx : Passes P ctx) :
-    w.passes P = true := by
-  rcases h with h | h
-  · exact hctx.expand _ h
-  · exact logsKUAfter_passes registry.theory hctx.expand h
-
 theorem unionPatternParts_passes (u : Sig.FunSym) :
     ∀ (p : Sig.GTermPattern), p.passes P = true → ∀ q ∈ unionPatternParts u p, q.passes P = true
   | .func f [a, b], hp, q, hq => by
@@ -1407,8 +1385,8 @@ theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
       exact passes_cons.mpr ⟨GActionPattern.passes_replaceP (fun _ => (eqTerm_passes hctx hm).2)
         A (hctx.expand _ hA), passes_nil⟩
   | logged t p j =>
-      obtain ⟨-, w, hw, ht⟩ := hf
-      have hwp := hw.passes hctx
+      obtain ⟨-, w, -, hws, ht⟩ := hf
+      have hwp : w.passes P = true := hdata (.kuImplicit w j) hws
       have htp : t.passes P = true := by
         rcases ht with ⟨f, as, rfl, ht⟩ | ⟨u, ht⟩
         · exact GTermPattern.args_passes hwp t ht
@@ -1433,8 +1411,8 @@ theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
         (stepRecord_passes hu.1 (hu.2.1.toSubstOffset off) d) base,
         Unified.equations_passes hu.2 off⟩
   | coerce t j =>
-      exact passes_cons.mpr ⟨Node.passes_ofSubst coerce_passes fun _ => hf.passes hctx,
-        passes_nil⟩
+      exact passes_cons.mpr ⟨Node.passes_ofSubst coerce_passes fun _ =>
+        hdata (.kdBeforeKu t j j) hf.2, passes_nil⟩
   | edge s k t l => exact passes_cons.mpr ⟨rfl, passes_nil⟩
   | chain d t l => exact passes_cons.mpr ⟨rfl, passes_nil⟩
   | imported g n u leaf =>

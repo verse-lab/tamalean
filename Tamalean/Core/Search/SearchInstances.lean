@@ -277,6 +277,7 @@ theorem ia_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Si
   dsimp only at h
   split at h
   · cases h
+  replace h := (List.mem_filter.mp h).1
   simp only [List.mem_append] at h
   rcases h with (h | h) | h
   · unfold mergeMoves at h

@@ -43,14 +43,27 @@ variable {Sig : GProtocolSignature}
 
 /-! ## The eager tier -/
 
-/-- The merges and the eager splits are eager moves, where the criteria merge logged `KU`. -/
+/-- The merges supply no data of their own. -/
+theorem dataChecked_of_mem_mergeMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {v : Resolved Sig} {m : Reduction Sig} (h : m ∈ mergeMoves registry D ctx v) :
+    m.dataChecked = true := by
+  unfold mergeMoves at h
+  simp only [List.mem_append] at h
+  rcases h with h | h <;> (split at h <;> [skip; cases h]) <;>
+    (obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl)
+
+/-- The merges and the eager splits whose data pass the search's tests are eager moves, where the
+criteria merge logged `KU`. -/
 theorem mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {r : Reduction Sig} (hD : D.kuUnique = true)
     (h : r ∈ mergeMoves registry D ctx (Resolved.of registry (readCtx ctx)) ∨
-      r ∈ eagerSplitMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx))) :
+      r ∈ eagerSplitMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)))
+    (hck : r.dataChecked = true) :
     r ∈ eagerMoves registry D ctx := by
   unfold eagerMoves
-  simp only [hD, Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte, List.mem_append]
+  simp only [hD, Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+  refine List.mem_filter.mpr ⟨?_, hck⟩
+  rw [List.mem_append, List.mem_append]
   rcases h with h | h
   · exact .inl (.inl h)
   · exact .inr h
@@ -295,20 +308,6 @@ theorem logsKUModulo_of_mem {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   simp only [Constraint.observed, decide_true, Bool.true_and]
   exact hab
 
-/-- The leaf logs at `#i` the `KU` of a pattern its definitions resolve as `a`. -/
-theorem logsKUAfter_of_mem {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {a b : Sig.GTermPattern}
-    {i : TimeMetaId} (h : Constraint.observed (.KU a) i ∈ readCtx ctx)
-    (hab : (Resolved.of registry (readCtx ctx)).res a =
-      (Resolved.of registry (readCtx ctx)).res b) :
-    logsKUAfter (resolveN (ctxDefs registry.theory ctx.expand)
-      ((ctxDefs registry.theory ctx.expand).length + 1)) ctx.expand
-      (resolveN (ctxDefs registry.theory ctx.expand)
-        ((ctxDefs registry.theory ctx.expand).length + 1) b) i = true := by
-  rw [Resolved.of_res] at hab
-  refine List.any_eq_true.mpr ⟨_, h, ?_⟩
-  simp only [Constraint.observed, decide_true, Bool.true_and, decide_eq_true_eq]
-  exact hab
-
 /-- A node of the leaf at `#i` concludes `KD` of a pattern its definitions resolve as `a`, read
 modulo the theory. -/
 theorem concludesKDAfter_of_mem {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
@@ -421,7 +420,7 @@ theorem accept_kuImplicit {registry : GRuleRegistry Sig}
       (D.transparent.any (fun p => p.1 == f && p.2 == as.length) &&
         registry.theory.argwise f) = true ∧
       (ctx.expand.contains (Constraint.observed (.KU (.func f as)) j) ||
-        logsKUAfter (resolveN (ctxDefs registry.theory ctx.expand)
+        logsKUModulo registry.theory (resolveN (ctxDefs registry.theory ctx.expand)
           ((ctxDefs registry.theory ctx.expand).length + 1)) ctx.expand
           (resolveN (ctxDefs registry.theory ctx.expand)
             ((ctxDefs registry.theory ctx.expand).length + 1) (.func f as)) j) = true := by
@@ -431,7 +430,7 @@ theorem accept_kuImplicit {registry : GRuleRegistry Sig}
           rw [hρf] at htr
           refine ⟨f, as, hu.trans hρf, by simpa [transparentApp] using htr, ?_⟩
           simp only [Bool.or_eq_true]
-          refine .inr (logsKUAfter_of_mem ho ?_)
+          refine .inr (logsKUModulo_of_mem ho (sameModulo_of_eq _ ?_))
           rw [← hρf, hρ]
           simp only [Resolved.of_res]
           rw [resolveN_ctxDefs_resolveN]

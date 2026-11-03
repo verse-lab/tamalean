@@ -916,10 +916,10 @@ Where the move means the order after a conclusion that a node at `#i` has under 
 only, it is proposed under that pattern (`misread`), so that the
 checker adds the order (for a term of no `coerce` it adds the order under either pattern); and
 for a term of a `coerce`, only where the step at `#j` is a `coerce` already, since otherwise the
-`coerce` is what the move adds.  The checker reads the `KU` under the move's own pattern after
-the definitions, so the conclusion's pattern serves only where it resolves to the `KU`'s term;
-a conclusion equal to it modulo the theory only gets no move there.  It is given the context
-itself: it reads the expansion (`readCtx`), and the nodes, which say where a `coerce` is. -/
+`coerce` is what the move adds.  The checker reads the `KU` modulo the theory too, so the
+conclusion's pattern serves where it is the `KU`'s term only modulo the theory.  It is given the
+context itself: it reads the expansion (`readCtx`), and the nodes, which say where a `coerce`
+is. -/
 def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
   let whole := ctx
@@ -940,12 +940,12 @@ def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
   v.logged.flatMap fun (r, t, j) =>
     let k := keyAt registry.theory off r
     if !nonTransparentHead registry D.transparent r then
-      concluded.filterMap fun (k', r', t', i, _) =>
+      concluded.filterMap fun (k', _, t', i, _) =>
         if k' != k || i == j || ctx.contains (Constraint.ltIdx i j) then none
-        else some (.kdBeforeKu (if misread r i j && r' == r then t' else r) i j)
+        else some (.kdBeforeKu (if misread r i j then t' else r) i j)
     else
     let coerced := (nodesAt whole j).any (·.rule == AttackerRules.coerce Sig)
-    kks.filterMap fun (k', r', t', i, inState) =>
+    kks.filterMap fun (k', _, t', i, inState) =>
       if k' != k || i == j then none else
       -- what the move adds is there: the `coerce`, with its `KD` in the state at `#j`, or the order
       let done := coerced &&
@@ -954,10 +954,7 @@ def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
       if done then none
       else
         let u := if t' == t && nonTransparentHead registry D.transparent t then t else r
-        if !inState && coerced && misread u i j then
-          -- the conclusion's own pattern names the `KU` only where it is one with `r`
-          if r' == r then some (.kdBeforeKu t' i j) else none
-        else some (.kdBeforeKu u i j)
+        some (.kdBeforeKu (if !inState && coerced && misread u i j then t' else u) i j)
 
 /-- The logged `KU t` at `#s` is solved without an origin of its own: the criteria split `t`, or
 merge the logging into an older one. -/
@@ -966,27 +963,16 @@ def kuSettled (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx S
   let ctx := readCtx ctx
   splitsKU registry D ctx t || kuMergedAway registry D ctx t s
 
-/-- **The eager moves over non-redundant traces**, in the order the search tries them: the
-merges, the orderings, then the eager splits.  They read the context's `KU` after its definitions, which are computed once for all of
-them; with the data of no criteria there is none. -/
-def eagerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
-    List (Reduction Sig) :=
-  let whole := ctx
-  let ctx := readCtx ctx
-  if !D.kuUnique && !D.kdUnique && !D.kdBeforeKu && D.transparent.isEmpty && D.unions.isEmpty
-  then [] else
-  let v := Resolved.of registry ctx
-  mergeMoves registry D whole v ++ kdBeforeKuMoves registry D whole v ++
-    eagerSplitMoves registry D ctx v
-
 /-! ## The data a move supplies
 
 A reduction reads most of its patterns off the context.  What a plan supplies of its own, and
 what then enters a case, are the bindings of an instance (`instantiate`), the target of a
-rewriting (`normalize`), the term an equation of a group is solved for (`solveFor`), and the two
+rewriting (`normalize`), the term an equation of a group is solved for (`solveFor`), the two
 sides of a split by the variants of an equation (`variants`), which need not be the context's
-where the two are one: an application split where it stands.  The completeness statements follow
-only the reductions whose data pass
+where the two are one: an application split where it stands, and the pattern a split or an
+ordering builds its case from (`kuImplicit`, `kdBeforeKu`), which the checker reads modulo the
+theory against the context's `KU`.  The completeness statements follow only the reductions whose
+data pass
 the shape tests of the scope (`ShapeTest.scope`, in `Search.Reached`): no destructor, every symbol
 at its arity and no public name with a prime, so that a context that passes them keeps passing
 (`Search.Invariant.shape`).  The search proposes no data with a destructor or with an application
@@ -996,10 +982,11 @@ the same: only outside those statements. -/
 
 /-- **The data the reduction supplies pass the test** (`ShapeTest`): the bindings of an instance,
 the target of a rewriting whose source passes it, the term an equation is solved for, which the
-case defines a metavariable by, and the two sides of a split by the variants of an equation, whose
-case equates the arguments of the one and the variant's result with the other.  Every other
-reduction adds only patterns it reads off the context, the registry's rules, the carrier's tables
-of variants (whose cases `variants`, `defVariants` and `sortVariants` instantiate at new
+case defines a metavariable by, the two sides of a split by the variants of an equation, whose
+case equates the arguments of the one and the variant's result with the other, and the pattern a
+split or an ordering builds its case from.  Every other reduction adds only patterns it reads off
+the context, the registry's rules, the carrier's tables of variants (whose cases `variants`,
+`defVariants` and `sortVariants` instantiate at new
 metavariables and at the context's patterns), its graph sources, and new names, and passes. -/
 def _root_.Tamalean.Core.Refutation.Reduction.dataPasses (P : ShapeTest Sig) :
     Reduction Sig → Bool
@@ -1007,13 +994,15 @@ def _root_.Tamalean.Core.Refutation.Reduction.dataPasses (P : ShapeTest Sig) :
   | .normalize p q => !p.passes P || q.passes P
   | .solveFor _ _ _ t => t.passes P
   | .variants l r => l.passes P && r.passes P
+  | .kuImplicit t _ => t.passes P
+  | .kdBeforeKu t _ _ => t.passes P
   | _ => true
 
 /-- **The data the reduction supplies pass the two tests of the search** (`acceptedMoves`), each
 on its own: they apply no destructor (`ShapeTest.noDestructor`) and every application in them is
 at its symbol's arity (`ShapeTest.wellFormed`).  The generators that supply data of their own
-skip any other (`saturationMove?`, `normalizationMove?`, `groupSolveMove?`, and the splits by
-variants: `variantEquationMoves`, `kuSplit?`). -/
+skip any other (`saturationMove?`, `normalizationMove?`, `groupSolveMove?`, the splits by
+variants: `variantEquationMoves`, `kuSplit?`, and `eagerMoves`). -/
 def _root_.Tamalean.Core.Refutation.Reduction.dataChecked (r : Reduction Sig) : Bool :=
   r.dataPasses .noDestructor && r.dataPasses .wellFormed
 
@@ -1028,6 +1017,22 @@ def _root_.Tamalean.Core.Refutation.Plan.dataPassesList (P : ShapeTest Sig) :
   | [] => true
   | p :: ps => p.dataPasses P && Plan.dataPassesList P ps
 end
+
+/-- **The eager moves over non-redundant traces**, in the order the search tries them: the
+merges, the orderings, then the eager splits, each where its data pass the search's tests
+(`Reduction.dataChecked`): an ordering and a split build their cases from their pattern, as the
+other generators that supply data skip any other.  They read the context's `KU` after its
+definitions, which are computed once for all of them; with the data of no criteria there is
+none. -/
+def eagerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+    List (Reduction Sig) :=
+  let whole := ctx
+  let ctx := readCtx ctx
+  if !D.kuUnique && !D.kdUnique && !D.kdBeforeKu && D.transparent.isEmpty && D.unions.isEmpty
+  then [] else
+  let v := Resolved.of registry ctx
+  (mergeMoves registry D whole v ++ kdBeforeKuMoves registry D whole v ++
+    eagerSplitMoves registry D ctx v).filter (·.dataChecked)
 
 /-! ## Move families
 

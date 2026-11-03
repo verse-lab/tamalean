@@ -341,7 +341,8 @@ theorem dck_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
         all_goals rfl) h
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
 
-/-- The merges, the orderings and the eager splits supply no data of their own. -/
+/-- The eager moves are the merges, the orderings and the eager splits whose data pass the
+search's tests: the generator skips any other (`eagerMoves`). -/
 theorem dck_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {r : Reduction Sig} (h : r ∈ eagerMoves registry D ctx) :
     r.dataChecked = true := by
@@ -349,30 +350,7 @@ theorem dck_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
   dsimp only at h
   split at h
   · cases h
-  simp only [List.mem_append] at h
-  rcases h with (h | h) | h
-  · unfold mergeMoves at h
-    simp only [List.mem_append] at h
-    rcases h with h | h <;> (split at h <;> [skip; cases h]) <;>
-      (obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl)
-  · unfold kdBeforeKuMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    split at h
-    · cases h
-    obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
-    split at h <;> exact dck_of_mem_filterMap (fun _ _ h => by
-        repeat' split at h
-        all_goals (try cases h)
-        all_goals rfl) h
-  · unfold eagerSplitMoves at h
-    split at h
-    · cases h
-    · exact dck_of_mem_filterMap (fun _ _ h => by
-        repeat' (first | split at h | dsimp only at h)
-        all_goals (try cases h)
-        all_goals rfl) h
+  exact (List.mem_filter.mp h).2
 
 /-- The moves on the goal's equations supply no data of their own. -/
 theorem dck_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}

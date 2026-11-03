@@ -486,9 +486,9 @@ search that succeeds without them takes the moves it took before them. -/
 /-- **The accepted chase moves** at `ctx`, whose supply is `next`: the ranked ones
 (`rankedMoves`) whose data apply no destructor and have every application at its symbol's arity
 (`Reduction.dataChecked`).  The generators that supply data of their own skip other data already
-(`saturationMove?`, `normalizationMove?`, `groupSolveMove?`, and the splits by variants:
-`variantEquationMoves`, `kuSplit?`), so the filter drops nothing they propose; it is what the
-completeness statements read (`Search.SearchReachable.reached`). -/
+(`saturationMove?`, `normalizationMove?`, `groupSolveMove?`, the splits by variants:
+`variantEquationMoves`, `kuSplit?`, and `eagerMoves`), so the filter drops nothing they propose;
+it is what the completeness statements read (`Search.SearchReachable.reached`). -/
 @[expose] def acceptedMoves (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) :
     List (Reduction Sig × List (Supply × Ctx Sig)) :=

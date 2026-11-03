@@ -7,6 +7,7 @@ import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Search.Invariant.GuardSim
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.OrderMoves
 
 /-!
 # The search's moves supply no name with a prime where the context has none
@@ -391,38 +392,26 @@ theorem dac_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
         all_goals rfl) h
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
 
-/-- The merges, the orderings and the eager splits supply no data of their own. -/
+/-- **The eager moves supply data that pass a test of the leaves where the context passes it**:
+the merges supply none, and an ordering or a split builds its case from a `KU` or a `KD` of the
+context (`dataPasses_of_mem_kdBeforeKuMoves`, `dataPasses_of_mem_eagerSplitMoves`). -/
 theorem dac_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {r : Reduction Sig} (h : r ∈ eagerMoves registry D ctx) :
+    {ctx : Ctx Sig} {r : Reduction Sig} (hn : Passes (.concrete test) ctx)
+    (h : r ∈ eagerMoves registry D ctx) :
     r.dataPasses (.concrete test) = true := by
   unfold eagerMoves at h
   dsimp only at h
   split at h
   · cases h
+  replace h := (List.mem_filter.mp h).1
   simp only [List.mem_append] at h
   rcases h with (h | h) | h
   · unfold mergeMoves at h
     simp only [List.mem_append] at h
     rcases h with h | h <;> (split at h <;> [skip; cases h]) <;>
       (obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl)
-  · unfold kdBeforeKuMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    split at h
-    · cases h
-    obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
-    split at h <;> exact dac_of_mem_filterMap (fun _ _ h => by
-        repeat' split at h
-        all_goals (try cases h)
-        all_goals rfl) h
-  · unfold eagerSplitMoves at h
-    split at h
-    · cases h
-    · exact dac_of_mem_filterMap (fun _ _ h => by
-        repeat' (first | split at h | dsimp only at h)
-        all_goals (try cases h)
-        all_goals rfl) h
+  · exact dataPasses_of_mem_kdBeforeKuMoves hn h
+  · exact dataPasses_of_mem_eagerSplitMoves hn h
 
 /-- The moves on the goal's equations supply no data of their own. -/
 theorem dac_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
@@ -870,11 +859,11 @@ theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     split at hr'
     · cases hr'
       rw [List.mem_singleton.mp h]
-      exact dac_of_mem_eagerMoves hr
+      exact dac_of_mem_eagerMoves hn hr
     · split at hr'
       · cases hr'
         rw [List.mem_singleton.mp h]
-        exact dac_of_mem_eagerMoves hr
+        exact dac_of_mem_eagerMoves hn hr
       · cases hr'
     · cases hr'
   split at h

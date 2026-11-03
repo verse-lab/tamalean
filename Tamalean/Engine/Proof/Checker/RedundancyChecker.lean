@@ -200,8 +200,10 @@ conclusions `KD`, and the ordering a `KD` with a `KU`: after the definitions, th
 one or equal as open terms modulo the theory (`sameModulo`, `openEq`), as Tamarin compares normal
 forms modulo AC.  So `KU(?a·?b)` and `KU(?b·?a)` at two slots are merged under Diffie–Hellman.
 Two such patterns have one normal form under every valuation (`openEq_sound`), which is all the
-criteria's certificates read.  The pattern a reduction splits, or puts in the `coerce` it adds,
-is the logged `KU`'s own after the definitions (`logsKUAfter`): the case is built from it.
+criteria's certificates read.  So does the logging of the `KU` a split or an ordering is about
+(`logsKUModulo`): the pattern its case is built from (the arguments a split logs, the `coerce`
+an ordering adds) may be the plan's own, such as the pattern of a concluded `KD` equal to the
+logged `KU` modulo the theory, and it is data of the plan (`Reduction.dataPasses`).
 
 Each reduction below reads the context's expansion (`Ctx.expand`), so that a step a node records
 is read with what stands next to the node: its `KU` actions and its side conditions; a step's
@@ -209,13 +211,6 @@ premises, in the state before it, and its conclusions are its node's (`Ctx.hasPr
 `Ctx.hasConclusion`), whatever its rule, as Tamarin reads them off the node's rule instance.  The
 case it adds extends the context itself.  On a context without nodes the expansion is the
 context. -/
-
-/-- The context logs at `#j` the `KU` of a pattern that `res` takes to `t`. -/
-def logsKUAfter (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig)
-    (t : Sig.GTermPattern) (j : TimeMetaId) : Bool :=
-  ctx.any fun c => match c with
-    | .formula (.atom true (.action (.KU a) s)) => decide (s = j) && decide (res a = t)
-    | _ => false
 
 /-- The context logs at `#j` the `KU` of a pattern that `res` takes to `t` modulo the theory
 (`sameModulo`). -/
@@ -259,7 +254,8 @@ head `f` of arity `n` the evidence `transparent` names and at which the registry
 argument-wise, had each `KU aₖ` logged at a fresh slot before `#j`: one branch, which adds
 `[KU aₖ @ #(c+k), #(c+k) < #j]ₖ`.  The logging is of `f(a₁, …, aₙ)` as recorded, or of a pattern
 that is it after the context's definitions (`KU(?x)` with `?x = f(a₁, …, aₙ)` among the
-equations).  Tamarin's `insertAction` (`requiresKU`, `Theory/Constraint/Solver/Reduction.hs`). -/
+equations), modulo the theory.  Tamarin's `insertAction` (`requiresKU`,
+`Theory/Constraint/Solver/Reduction.hs`). -/
 def checkKuImplicitReduction (registry : GRuleRegistry Sig)
     (transparent : List (Sig.FunSym × Nat)) (next : Supply) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (j : TimeMetaId) : Option (List (Supply × Ctx Sig)) :=
@@ -269,7 +265,7 @@ def checkKuImplicitReduction (registry : GRuleRegistry Sig)
           (ctx.expand.contains (Constraint.observed (.KU (.func f as)) j) ||
             (let defs := ctxDefs registry.theory ctx.expand
               let res := resolveN defs (defs.length + 1)
-              logsKUAfter res ctx.expand (res (.func f as)) j)) then
+              logsKUModulo registry.theory res ctx.expand (res (.func f as)) j)) then
         some [next.case (kuImplicitAdded next.slot j 0 as) ctx]
       else none
   | _ => none
@@ -325,8 +321,8 @@ for a union symbol `u` the evidence `unions` names, had the `KU` of each of its 
 denotes an element logged at a fresh slot before `#j`: one branch, which adds
 `[KU pₖ @ #(c+k), #(c+k) < #j]ₖ`.  The logging is of `u(a, b)` as recorded, or of a pattern that
 is it after the context's definitions (`KU(?x)` with `?x = u(a, b)` among the equations, or
-`KU(u(?x, b))` with `?x = a`), as for a transparent application.  Tamarin's `insertAction` at a
-union. -/
+`KU(u(?x, b))` with `?x = a`), modulo the theory, as for a transparent application.  Tamarin's
+`insertAction` at a union. -/
 def checkKuUnionReduction (registry : GRuleRegistry Sig) (unions : List Sig.FunSym)
     (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern) (j : TimeMetaId) :
     Option (List (Supply × Ctx Sig)) :=
@@ -336,7 +332,7 @@ def checkKuUnionReduction (registry : GRuleRegistry Sig) (unions : List Sig.FunS
           (ctx.expand.contains (Constraint.observed (.KU (.func u [a, b])) j) ||
             (let defs := ctxDefs registry.theory ctx.expand
               let res := resolveN defs (defs.length + 1)
-              logsKUAfter res ctx.expand (res (.func u [a, b])) j)) then
+              logsKUModulo registry.theory res ctx.expand (res (.func u [a, b])) j)) then
         some [next.case (kuImplicitAdded next.slot j 0
           ((unionPatternParts u (.func u [a, b])).filter
             (elementPattern registry u ctx.expand))) ctx]
@@ -412,16 +408,16 @@ def coerceAtSlot (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat
     [.node j (Node.ofSubst (AttackerRules.coerce Sig) fun _ => t)]
   else []
 
-/-- `kdBeforeKu t i j` for a `KU` the context's expansion logs at `#j` under a pattern that is `t`
-after its definitions, and a `KD` a node at `#i` concludes under one that is `t` after them modulo
-the theory.  A `KD` in a state gives the case only for a term of a `coerce`
-(`nonTransparentHead`): the `coerce` at `#j`. -/
+/-- `kdBeforeKu t i j` for a `KU` the context's expansion logs at `#j` and a `KD` a node at `#i`
+concludes, under patterns that are `t` after its definitions modulo the theory.  A `KD` in a
+state gives the case only for a term of a `coerce` (`nonTransparentHead`): the `coerce` at
+`#j`. -/
 def kdBeforeKuAfter (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat))
     (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern) (i j : TimeMetaId) :
     Option (List (Supply × Ctx Sig)) :=
   let defs := ctxDefs registry.theory ctx.expand
   let res := resolveN defs (defs.length + 1)
-  if logsKUAfter res ctx.expand (res t) j then
+  if logsKUModulo registry.theory res ctx.expand (res t) j then
     if concludesKDAfter registry.theory res ctx (res t) i then
       some [next.case (Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ctx]
     else if nonTransparentHead registry heads t &&
@@ -435,7 +431,7 @@ comes after the `KD t` concluded at `#i` (`#i < #j`), and the step at `#j` is a 
 is no transparent application; or, for a `KD t` in the state at `#i` and `t` an application of a
 non-transparent head (`nonTransparentHead`), the step at `#j` is a `coerce`, whose premise is
 `KD t` in the state at `#j`.  The `KU` and the `KD` are of `t` as recorded, or of patterns that are
-`t` after the context's definitions, the `KD` modulo the theory (`kdBeforeKuAfter`). -/
+`t` after the context's definitions modulo the theory (`kdBeforeKuAfter`). -/
 def checkKdBeforeKuReduction (registry : GRuleRegistry Sig) (enabled : Bool)
     (heads : List (Sig.FunSym × Nat)) (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern)
     (i j : TimeMetaId) : Option (List (Supply × Ctx Sig)) :=

@@ -490,14 +490,14 @@ theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig)
       cases hi : checkKuImplicitReduction registry D.transparent next ctx t j with
       | none =>
           rw [hi] at h
-          exact d (kuUnion_decomposition registry h)
+          exact d (kuUnion_decomposition registry hr h)
       | some x =>
           rw [hi] at h
           cases h
-          exact d (kuImplicit_decomposition registry hi)
+          exact d (kuImplicit_decomposition registry hr hi)
   | kuUnique t i j => exact d (kuUnique_decomposition registry h)
   | kdUnique t i j => exact d (kdUnique_decomposition registry h)
-  | kdBeforeKu t i j => exact d (kdBeforeKu_decomposition registry h)
+  | kdBeforeKu t i j => exact d (kdBeforeKu_decomposition registry hr h)
   | constructionNormal s =>
       have h' : checkConstructionNormalReduction registry _ _ next ctx s = some cases := h
       rw [hn.constructionNormal] at h'

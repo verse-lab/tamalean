@@ -263,11 +263,12 @@ def afterDefs (T : GTheory Sig) (ctx : Ctx Sig) (t : Sig.GTermPattern) : Sig.GTe
   resolveN (ctxDefs T ctx) ((ctxDefs T ctx).length + 1) t
 
 /-- **The context logs `KU w` at `#j`**: as it is, or after the definitions of the context's
-expansion, as the eager splitting and the ordering of a `KD` before a `KU` read it. -/
+expansion modulo the theory, as the eager splitting and the ordering of a `KD` before a `KU` read
+it. -/
 def KULoggedAt (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (w : Sig.GTermPattern)
     (j : TimeMetaId) : Prop :=
   Constraint.observed (.KU w) j ∈ ctx.expand ∨
-    logsKUAfter (afterDefs registry.theory ctx.expand) ctx.expand
+    logsKUModulo registry.theory (afterDefs registry.theory ctx.expand) ctx.expand
       (afterDefs registry.theory ctx.expand w) j = true
 
 /-- **Where the pairs of equations come from**, in the context `ctx`. -/
@@ -400,6 +401,7 @@ def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   | .rewritten A src dst p => Constraint.observed A p ∈ ctx.expand ∧
       (Constraint.eqTerm src dst ∈ ctx ∨ Constraint.eqTerm dst src ∈ ctx)
   | .logged t p j => next.slot ≤ p.val ∧ ∃ w, KULoggedAt registry ctx w j ∧
+      w.passes ShapeTest.scope = true ∧
       ((∃ f as, w = .func f as ∧ t ∈ as) ∨ ∃ u, t ∈ unionPatternParts u w)
   | .step lr u off p base => lr ∈ registry.rules ∧ StepGoal registry next ctx lr u off p base ∧
       (lr.rule.actions = [] → ∃ k t l, Constraint.edge p k t l ∈ C) ∧
@@ -415,7 +417,7 @@ def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
             unifyTerm registry.theory (sortedParams lr) carrier
               (afterDefs registry.theory ctx a) ([], []) = some u) ∧
       ∃ t l, Constraint.chain d 0 t l ∈ C
-  | .coerce t j => KULoggedAt registry ctx t j
+  | .coerce t j => KULoggedAt registry ctx t j ∧ t.passes ShapeTest.scope = true
   | .edge s k t l => EdgeFrom registry ctx C s k t l
   | .chain d t l =>
       (∃ lr θ, Constraint.node d (Node.ofSubst lr θ) ∈ C ∧

@@ -95,13 +95,14 @@ theorem kuImplicitAdded_eq (registry : GRuleRegistry Sig) [RegistryEvidence regi
 
 theorem fits_logged {c : Nat} {j : TimeMetaId} {as : List Sig.GTermPattern} {w : Sig.GTermPattern}
     {C : Ctx Sig} (hc : next.slot ≤ c) (hw : KULoggedAt registry ctx w j)
+    (hwp : w.passes ShapeTest.scope = true)
     (has : ∀ a ∈ as, (∃ f bs, w = .func f bs ∧ a ∈ bs) ∨ ∃ u, a ∈ unionPatternParts u w) :
     ∀ p ∈ (as.zipIdx 0).map (fun ai => Piece.logged ai.1 ⟨c + ai.2⟩ j),
       p.Fits registry sources next ctx C := by
   intro p hp
   obtain ⟨⟨a, i⟩, hai, rfl⟩ := List.mem_map.mp hp
   have ha : a ∈ as := List.mem_of_getElem? (List.mk_mem_zipIdx_iff_getElem?.mp hai)
-  exact ⟨Nat.le_trans hc (Nat.le_add_right _ _), w, hw, has a ha⟩
+  exact ⟨Nat.le_trans hc (Nat.le_add_right _ _), w, hw, hwp, has a ha⟩
 
 /-- The `coerce` step `kdBeforeKu` adds, as pieces. -/
 def coercePieces (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat))
@@ -116,13 +117,14 @@ theorem flatMap_coercePieces (heads : List (Sig.FunSym × Nat)) (t : Sig.GTermPa
   split <;> rfl
 
 theorem fits_coercePieces {heads : List (Sig.FunSym × Nat)} {t : Sig.GTermPattern}
-    {j : TimeMetaId} {C : Ctx Sig} (h : KULoggedAt registry ctx t j) :
+    {j : TimeMetaId} {C : Ctx Sig} (h : KULoggedAt registry ctx t j)
+    (ht : t.passes ShapeTest.scope = true) :
     ∀ p ∈ coercePieces registry heads t j, p.Fits registry sources next ctx C := by
   unfold coercePieces
   split
   · intro p hp
     rw [List.mem_singleton.mp hp]
-    exact h
+    exact ⟨h, ht⟩
   · exact fun _ hp => absurd hp List.not_mem_nil
 
 /-- The record of a step of `irecv` that receives `?off`, as the record of the instance of no
@@ -641,7 +643,7 @@ theorem chainStep_decomposition {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l :
   · cases h
 
 theorem kuImplicit_decomposition {transparent : List (Sig.FunSym × Nat)} {t : Sig.GTermPattern}
-    {j : TimeMetaId}
+    {j : TimeMetaId} (hr : (Reduction.kuImplicit t j).dataPasses ShapeTest.scope = true)
     (h : checkKuImplicitReduction registry transparent next ctx t j = some cases) :
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkKuImplicitReduction at h
@@ -652,11 +654,12 @@ theorem kuImplicit_decomposition {transparent : List (Sig.FunSym × Nat)} {t : S
       cases h
       simp only [Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem] at hlog
       exact .single _ (kuImplicitAdded_eq registry next.slot j 0 as).symm
-        (fits_logged (Nat.le_refl _) hlog.2 fun a ha => .inl ⟨f, as, rfl, ha⟩)
+        (fits_logged (Nat.le_refl _) hlog.2 hr fun a ha => .inl ⟨f, as, rfl, ha⟩)
     · cases h
   · cases h
 
 theorem kuUnion_decomposition {unions : List Sig.FunSym} {t : Sig.GTermPattern} {j : TimeMetaId}
+    (hr : (Reduction.kuImplicit t j).dataPasses ShapeTest.scope = true)
     (h : checkKuUnionReduction registry unions next ctx t j = some cases) :
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkKuUnionReduction at h
@@ -667,7 +670,7 @@ theorem kuUnion_decomposition {unions : List Sig.FunSym} {t : Sig.GTermPattern} 
       cases h
       simp only [Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem] at hlog
       exact .single _ (kuImplicitAdded_eq registry next.slot j 0 _).symm
-        (fits_logged (Nat.le_refl _) hlog.2 fun _ ha => .inr ⟨u, (List.mem_filter.mp ha).1⟩)
+        (fits_logged (Nat.le_refl _) hlog.2 hr fun _ ha => .inr ⟨u, (List.mem_filter.mp ha).1⟩)
     · cases h
   · cases h
 
@@ -691,6 +694,7 @@ theorem kdUnique_decomposition {enabled : Bool} {t : Sig.GTermPattern} {i j : Ti
 
 theorem kdBeforeKu_decomposition {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
     {t : Sig.GTermPattern} {i j : TimeMetaId}
+    (hr : (Reduction.kdBeforeKu t i j).dataPasses ShapeTest.scope = true)
     (h : checkKdBeforeKuReduction registry enabled heads next ctx t i j = some cases) :
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   have after : kdBeforeKuAfter registry heads next ctx t i j = some cases →
@@ -708,11 +712,11 @@ theorem kdBeforeKu_decomposition {enabled : Bool} {heads : List (Sig.FunSym × N
           fun p hp => by
             rcases List.mem_cons.mp hp with rfl | hp
             · trivial
-            · exact fits_coercePieces hlog p hp
+            · exact fits_coercePieces hlog hr p hp
       · split at h
         · cases h
           exact .single (coercePieces registry heads t j) (flatMap_coercePieces heads t j)
-            (fits_coercePieces hlog)
+            (fits_coercePieces hlog hr)
         · cases h
     · cases h
   unfold checkKdBeforeKuReduction at h
@@ -727,11 +731,11 @@ theorem kdBeforeKu_decomposition {enabled : Bool} {heads : List (Sig.FunSym × N
           fun p hp => by
             rcases List.mem_cons.mp hp with rfl | hp
             · trivial
-            · exact fits_coercePieces hlog p hp
+            · exact fits_coercePieces hlog hr p hp
       · split at h
         · cases h
           exact .single (coercePieces registry heads t j) (flatMap_coercePieces heads t j)
-            (fits_coercePieces hlog)
+            (fits_coercePieces hlog hr)
         · exact after h
     · exact after h
   · cases h

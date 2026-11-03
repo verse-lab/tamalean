@@ -2696,6 +2696,7 @@ search proposes, on the leaf's expansion, and the search accepts every one of th
 theorem hasMove_of_unsplit {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {l : OpenLeaf Sig}
     {m : Reduction Sig} (hun : D.unions = []) (hD : D.kuUnique = true)
+    (hsh : Passes ShapeTest.scope l.ctx)
     (h : pairingFailure registry D (readCtx l.ctx) (Resolved.of registry (readCtx l.ctx)) =
       some (.normalForm (.unsplit m))) :
     HasMove registry D l := by
@@ -2706,8 +2707,11 @@ theorem hasMove_of_unsplit {registry : GRuleRegistry Sig}
   cases hmm
   have hmem := List.mem_of_head? hm'
   unfold HasMove
-  exact (accept_of_eagerSplitMoves hun hmem).elim fun _ ha =>
-    acceptedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inr hmem)) ha
+  refine (accept_of_eagerSplitMoves hun hmem).elim fun _ ha =>
+    acceptedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inr hmem) ?_) ha
+  simp only [Reduction.dataChecked, Bool.and_eq_true]
+  exact ⟨dataPasses_of_mem_eagerSplitMoves hsh.noDestructor hmem,
+    dataPasses_of_mem_eagerSplitMoves hsh.wellFormedTest hmem⟩
 
 /-- **A pending merge has a move**: the check proposes the first of the merges that the search
 proposes, on the leaf's expansion, and the search accepts every one of them; or it finds two loggings of one `KU` at two classes of slots without a step, which the
@@ -2726,7 +2730,8 @@ theorem hasMove_of_unmerged {registry : GRuleRegistry Sig}
   rcases orElse_eq_some hm' with hm' | h
   · have hmem := List.mem_of_head? hm'
     exact (accept_of_mergeMoves hmem).elim fun _ ha =>
-      acceptedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inl hmem)) ha
+      acceptedMoves_ne_nil_of_eager
+        (mem_eagerMoves hD (.inl hmem) (dataChecked_of_mem_mergeMoves hmem)) ha
   · obtain ⟨⟨⟨t, x, s⟩, ⟨t', p', s'⟩⟩, hp, hcf⟩ := List.exists_of_findSome?_eq_some h
     dsimp only at hcf
     split at hcf
@@ -2737,7 +2742,8 @@ theorem hasMove_of_unmerged {registry : GRuleRegistry Sig}
       obtain ⟨m₀, hm₀, ha⟩ := exists_mergeMove_of_twoLoggings (next := l.next) hD
         (List.mem_filter.mp h₁).1 (List.mem_filter.mp h₂).1
         (by simpa [View.rep, hv] using hcls)
-      exact ha.elim fun _ ha => acceptedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inl hm₀)) ha
+      exact ha.elim fun _ ha => acceptedMoves_ne_nil_of_eager
+        (mem_eagerMoves hD (.inl hm₀) (dataChecked_of_mem_mergeMoves hm₀)) ha
     · cases hcf
 
 /-- **A pending ordering is the failure of deconstruction before construction**, on the leaf's
@@ -2757,6 +2763,7 @@ search proposes, on the leaf's expansion, and the search accepts every one of th
 theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {l : OpenLeaf Sig}
     {v : View Sig} {m : Reduction Sig} (hD : D.kuUnique = true)
+    (hsh : Passes ShapeTest.scope l.ctx)
     (h : orderFailure registry D v l.ctx (Resolved.of registry (readCtx l.ctx)) =
       some (.normalForm (.unordered m))) :
     HasMove registry D l := by
@@ -2770,8 +2777,11 @@ theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
   · obtain ⟨m', hm', hmm⟩ := Option.map_eq_some_iff.mp hg
     cases hmm
     have hmem := List.mem_of_head? hm'
-    exact (accept_of_kdBeforeKuMoves hmem).elim fun _ ha =>
-      acceptedMoves_ne_nil_of_eager (mem_eagerMoves_of_order hD hmem) ha
+    refine (accept_of_kdBeforeKuMoves hmem).elim fun _ ha =>
+      acceptedMoves_ne_nil_of_eager (mem_eagerMoves_of_order hD hmem ?_) ha
+    simp only [Reduction.dataChecked, Bool.and_eq_true]
+    exact ⟨dataPasses_of_mem_kdBeforeKuMoves hsh.noDestructor hmem,
+      dataPasses_of_mem_kdBeforeKuMoves hsh.wellFormedTest hmem⟩
   · rcases orElse_eq_some hg with hg | hg
     · obtain ⟨_, _, _, hge, -⟩ := SolvedForm.kdVarFailureIn_eq_some hg
       cases hge
@@ -5132,7 +5142,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       cases f with
       | unsplit r =>
           obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-          exact hasMove_of_unsplit S.criteria.unions S.criteria.kuUnique
+          exact hasMove_of_unsplit S.criteria.unions S.criteria.kuUnique ho.invariant.shape
             (pairingFailure_of_firstFailure hff)
       | unmerged r =>
           obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
@@ -5140,7 +5150,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
             (mergeFailure_of_firstFailure hff)
       | unordered r =>
           obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-          exact hasMove_of_unordered S.criteria.kuUnique
+          exact hasMove_of_unordered S.criteria.kuUnique ho.invariant.shape
             (orderFailure_of_firstFailure hff)
       | kdOfVariable t s =>
           by_cases hp : provenanceMoves registry D l.ctx = []

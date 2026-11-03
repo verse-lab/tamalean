@@ -1282,10 +1282,8 @@ theorem ltIdx_of_kdBeforeKuMoves_nil_of_concluded {D : CriteriaData Sig}
     have hn := List.filterMap_eq_nil_iff.mp hl _ (List.mem_map.mpr ⟨_, hk, rfl⟩)
     by_contra hno
     simp [hij] at hn
-    have hn := hn fun _ _ _ => hno
-    revert hn
-    repeat' split
-    all_goals simp
+    obtain ⟨_, -, -, hlt⟩ := hn
+    exact hno hlt
 
 /-- **No `KD` after a `KU` of its term on the trace read off a leaf** (the first half of
 deconstruction before construction), where no ordering is pending: the `KU` is observed at a

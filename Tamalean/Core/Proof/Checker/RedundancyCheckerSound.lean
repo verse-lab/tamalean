@@ -294,27 +294,9 @@ section Resolved
 variable {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
   {iv : TimeValuation} {ctx : Ctx Sig}
 
-/-- **What a logged `KU` read after the definitions gives**: for a `res` that keeps the value of
-every pattern under the realization, as the substitution of the context's definitions does
-(`resolveN_sound`), the step at `#j` logs `KU` of the value of `t`. -/
-theorem logsKUAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
-    {res : Sig.GTermPattern → Sig.GTermPattern}
-    (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
-    {t : Sig.GTermPattern} {j : TimeMetaId} (h : logsKUAfter res ctx (res t) j = true) :
-    ∃ hj : iv j < dt.length,
-      GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'hj).label := by
-  obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp h
-  split at hb
-  · rename_i a s
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
-    obtain ⟨rfl, ha⟩ := hb
-    have ho := henv _ hc
-    simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, evalT_actKU] at ho
-    rw [← hres t, ← ha, hres a]
-    exact ho
-  · simp at hb
-
-/-- **The same modulo the theory** (`logsKUModulo`): the step at `#j` logs `KU` of the value of
+/-- **What a logged `KU` read after the definitions modulo the theory gives** (`logsKUModulo`):
+for a `res` that keeps the value of every pattern under the realization, as the substitution of
+the context's definitions does (`resolveN_sound`), the step at `#j` logs `KU` of the value of
 `t`, as the two patterns have one normal form under every valuation (`sameModulo_sound`). -/
 theorem logsKUModulo_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {res : Sig.GTermPattern → Sig.GTermPattern}
@@ -335,8 +317,9 @@ theorem logsKUModulo_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
   · simp at hb
 
 /-- A logging read after the definitions is at a slot of the context. -/
-theorem logsKUAfter_slot {res : Sig.GTermPattern → Sig.GTermPattern} {t : Sig.GTermPattern}
-    {j : TimeMetaId} (h : logsKUAfter res ctx t j = true) : ∃ c ∈ ctx, j ∈ c.timeMetas := by
+theorem logsKUModulo_slot {res : Sig.GTermPattern → Sig.GTermPattern} {t : Sig.GTermPattern}
+    {j : TimeMetaId} (h : logsKUModulo registry.theory res ctx t j = true) :
+    ∃ c ∈ ctx, j ∈ c.timeMetas := by
   obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp h
   split at hb
   · rename_i a s
@@ -509,13 +492,13 @@ theorem kuImplicit_extends (registry : GRuleRegistry Sig)
         simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
           evalT_actKU] at ho
         exact ho
-      · exact logsKUAfter_sound hex (resolveN_ctxDefs_sound hex _) hobs
+      · exact logsKUModulo_sound hex (resolveN_ctxDefs_sound hex _) hobs
     have hslot : ∃ x ∈ ctx, j ∈ x.timeMetas := by
       rcases hobs with hobs | hobs
       · exact Ctx.slot_of_mem_expand hobs (by
           simp [Constraint.observed, Constraint.timeMetas, NNFFormula.timeMetas,
             NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas])
-      · obtain ⟨x, hx, hjx⟩ := logsKUAfter_slot hobs
+      · obtain ⟨x, hx, hjx⟩ := logsKUModulo_slot hobs
         exact Ctx.slot_of_mem_expand hx hjx
     obtain ⟨hj, hlab⟩ := hobs'
     have hnorm : registry.theory.normTerm ((GTermPattern.func f as).eval tv) =
@@ -673,11 +656,11 @@ theorem kuUnion_extends (registry : GRuleRegistry Sig) (unions : List Sig.FunSym
       simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
         evalT_actKU] at ho
       exact ho
-    · exact logsKUAfter_sound hex (resolveN_ctxDefs_sound hex _) hobs
+    · exact logsKUModulo_sound hex (resolveN_ctxDefs_sound hex _) hobs
   have hslot : ∃ x ∈ ctx, j ∈ x.timeMetas := by
     rcases hobs with hobs | hobs
     · exact Ctx.slot_of_mem_expand hobs (mem_timeMetas_observed _ j)
-    · obtain ⟨x, hx, hjx⟩ := logsKUAfter_slot hobs
+    · obtain ⟨x, hx, hjx⟩ := logsKUModulo_slot hobs
       exact Ctx.slot_of_mem_expand hx hjx
   obtain ⟨hj, hlab⟩ := hobs'
   have happ : Spine.IsApp u (registry.theory.normTerm ((GTermPattern.func u [a, b]).eval tv)) := by
@@ -971,7 +954,7 @@ theorem kdBeforeKu_extends (registry : GRuleRegistry Sig) {enabled : Bool}
     split at h
     case isFalse => simp at h
     case isTrue hku =>
-    have hku' := logsKUAfter_sound hex (resolveN_ctxDefs_sound hex _) hku
+    have hku' := logsKUModulo_sound hex (resolveN_ctxDefs_sound hex _) hku
     split at h
     · rename_i hkd
       simp only [Option.some.injEq] at h

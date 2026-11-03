@@ -231,10 +231,12 @@ theorem coerce_actions (t : Sig.GTermPattern) :
   rw [Node.actions_ofSubst]
   rfl
 
-/-- **The context logs `KU t` at `#j` after its definitions**: the pattern it logs is `t` after
-them, and no solution of its equations sees them (`eval_resolveN_of_unifies`). -/
-theorem obs_of_logsKUAfter (T : GTheory Sig) {ctx : Ctx Sig} {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : logsKUAfter (resolveN (ctxDefs T ctx.expand) ((ctxDefs T ctx.expand).length + 1))
+/-- **The context logs `KU t` at `#j` after its definitions modulo the theory**: the pattern it
+logs has the normal form of `t` after them (`sameModulo_sound`), and no solution of its equations
+sees them (`eval_resolveN_of_unifies`). -/
+theorem obs_of_logsKUModulo (T : GTheory Sig) {ctx : Ctx Sig} {t : Sig.GTermPattern}
+    {j : TimeMetaId}
+    (h : logsKUModulo T (resolveN (ctxDefs T ctx.expand) ((ctxDefs T ctx.expand).length + 1))
       ctx.expand (resolveN (ctxDefs T ctx.expand) ((ctxDefs T ctx.expand).length + 1) t) j =
         true) :
     ∃ B, Constraint.observed B j ∈ ctx ∧ ActsUnified T ctx (.KU t) B := by
@@ -245,7 +247,10 @@ theorem obs_of_logsKUAfter (T : GTheory Sig) {ctx : Ctx Sig} {t : Sig.GTermPatte
     obtain ⟨rfl, hres⟩ := hct
     refine ⟨.KU a, observed_of_mem_expand hc, fun θ hθ => ?_⟩
     have hθ' : Unifies T θ ctx.expand := unifies_expand_iff.mpr hθ
-    have := congrArg (fun p => GTermPattern.evalT T p θ) hres
+    have : GTermPattern.evalT T (resolveN (ctxDefs T ctx.expand)
+        ((ctxDefs T ctx.expand).length + 1) a) θ = GTermPattern.evalT T (resolveN
+          (ctxDefs T ctx.expand) ((ctxDefs T ctx.expand).length + 1) t) θ :=
+      sameModulo_sound T hres θ
     simp only [eval_resolveN_of_unifies _ hθ'] at this
     simp only [GActionPattern.evalT, T.normAction_eq, GActionPattern.eval, GAction.mapTerms]
     exact congrArg GAction.KU this.symm
@@ -258,7 +263,7 @@ theorem KULoggedAt.observed {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {t : 
     ∃ B, Constraint.observed B j ∈ ctx ∧ ActsUnified registry.theory ctx (.KU t) B := by
   rcases h with h | h
   · exact ⟨.KU t, observed_of_mem_expand h, fun _ _ => rfl⟩
-  · exact obs_of_logsKUAfter registry.theory h
+  · exact obs_of_logsKUModulo registry.theory h
 
 /-! ## A substitution -/
 
@@ -772,7 +777,7 @@ theorem unified_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     intro A hA
     rw [coerce_actions, List.mem_singleton] at hA
     subst hA
-    obtain ⟨B, hB, hu⟩ := KULoggedAt.observed hf
+    obtain ⟨B, hB, hu⟩ := KULoggedAt.observed hf.1
     exact ⟨B, hctx hB, hu.mono fun _ hd => hctx hd⟩
   case edge s k t l =>
     intro _ _ _ hf _ hctx _ c hc

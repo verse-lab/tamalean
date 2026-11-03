@@ -267,6 +267,15 @@ theorem sameModulo_sound (T : GTheory Sig) {p q : Sig.GTermPattern}
   · rfl
   · exact openEq_sound T h tv
 
+/-- Equality as open terms is symmetric. -/
+theorem openEq_comm (T : GTheory Sig) (p q : Sig.GTermPattern) : openEq T p q = openEq T q p := by
+  simp only [openEq, Nat.max_comm p.freshCeil q.freshCeil, eq_comm]
+
+/-- `sameModulo` is symmetric. -/
+theorem sameModulo_comm (T : GTheory Sig) (p q : Sig.GTermPattern) :
+    sameModulo T p q = sameModulo T q p := by
+  simp only [sameModulo, openEq_comm T p q, eq_comm]
+
 /-- One pattern is the same as itself modulo the theory. -/
 theorem sameModulo_of_eq (T : GTheory Sig) {p q : Sig.GTermPattern} (h : p = q) :
     sameModulo T p q = true := by
