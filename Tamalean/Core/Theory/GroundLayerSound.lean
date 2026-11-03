@@ -767,6 +767,31 @@ theorem groundTop_towerHead (f : TSig.FunSym) (h : B.towerHead f = true) :
   simp only [groundTop, ruleFor_of_not_opaque B G hG hop]
   exact ht a ha w e
 
+/-- **The layer keeps the torsion-freeness of a group** whose operation and unit have no ground
+rule, as the destructor layer does (`destrTop_torsionFree`): a normal form of the layer is
+canonical for `B` (`canon_g_to_b`), and on the group's symbols the layer normalizes as `B`
+does. -/
+theorem groundTop_torsionFree {A : SymbolGroup TSig} (h : A.TorsionFree (norm B.top))
+    (hop : G.ruleFor A.op = none) (hunit : G.ruleFor A.unit = none) :
+    A.TorsionFree (norm (groundTop B G)) := by
+  intro n a ha
+  have hx : norm B.top (norm (groundTop B G) a) = norm (groundTop B G) a :=
+    canon_norm_eq (canon_g_to_b B G hG (canon_norm (groundTop_topCanon B G hB hG) a))
+  have hu : norm (groundTop B G) A.unitT = norm B.top A.unitT := by
+    simp only [SymbolGroup.unitT, norm_func, List.map_nil, groundTop_of_none B G hunit]
+  have hpow : ∀ k, norm (groundTop B G) (A.powT a k) =
+      norm B.top (A.powT (norm (groundTop B G) a) k) := by
+    intro k
+    induction k with
+    | zero => exact hu
+    | succ k ih =>
+        simp only [SymbolGroup.powT, SymbolGroup.mulT, norm_func, List.map_cons, List.map_nil,
+          groundTop_of_none B G hop, ih, hx]
+  rw [hpow, hu] at ha
+  have := h n _ ha
+  rw [hx] at this
+  rw [this, hu]
+
 /-- **The combined rewrite theory**: `B`'s AC part, `B`'s rules together with the ground
 equations, and the combined constructor — certified. -/
 def _root_.Tamalean.Core.RTheory.withGround : RTheory TSig where
@@ -796,6 +821,10 @@ def _root_.Tamalean.Core.RTheory.withGround : RTheory TSig where
     exact ⟨groundTop_ruleVariants B G hB hG hr, groundTop_ruleVariants_rewrites B G hB hG hr⟩
   groups := B.groups
   groups_sound := fun _ h => groundTop_groups B G hB hG h
+  torsionFree A := B.torsionFree A && (G.ruleFor A.op).isNone && (G.ruleFor A.unit).isNone
+  torsionFree_sound A hA h := by
+    simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at h
+    exact groundTop_torsionFree B G hB hG (B.torsionFree_sound A hA h.1.1) h.1.2 h.2
 
 theorem withGround_equations :
     (RTheory.withGround B G hB hG).equations = B.equations ++ G.equations := by
