@@ -2856,17 +2856,19 @@ are a plan's leaves: both carry a bounding supply down from the root, every case
 of a checked reduction being bounded by its supply,
 `checkReductionFromR_bounds`). The data are
 what a plan supplies of its own and a case then contains: the bindings of an
-instance, the target of a rewriting, the term an equation of a group is
-solved for (`solveFor`) and the two sides of a split by the variants of an
-equation, which must pass the shape tests of the
+instance, the target of a rewriting, the term an equation of a group is solved
+for (`solveFor`), the two sides of a split by the variants of an equation, and
+the pattern a split or an ordering builds its case from (which the checker reads
+against the logged `KU` modulo the theory), which must pass the shape tests of the
 scope (`Reduction.dataPasses`, `ShapeTest.scope`: no destructor, every symbol at
 its arity, no public name with a prime). The
 checker does not refuse other data, and a plan with them is sound; its leaves
 are just outside the statements. The search skips such moves (`acceptedMoves`,
-`Reduction.dataChecked`, the first two tests, each on its own; its generators that supply data test them, the
-saturation's bindings, a rewriting's target, the solution of an equation in a
-group and the sides of a split by variants, so the filter drops nothing they
-propose), which no lemma of the tests and examples proposes. A rewriting must
+`Reduction.dataChecked`, the first two tests, each on its own; its generators
+that supply data test them, the saturation's bindings, a rewriting's target, the
+solution of an equation in a group, the sides of a split by variants and the
+eager moves' patterns, so the filter drops nothing they propose), which no lemma
+of the tests and examples proposes. A rewriting must
 also leave alone the variables a formula of its context binds
 (`Reduction.fitsBinders`): its source is its target, or fails the shape tests,
 or mentions no such variable. Below its binder, a rewriting can drop the
@@ -4494,10 +4496,6 @@ What these tests still do not read, so that an open leaf can have it:
 - the eager split reads its pattern as recorded or after substitution: an argument
   whose `KU` is logged under another pattern equal to it modulo the theory is logged
   again, and the merges then make the two one;
-- an ordering that the checker would read, under the pattern of the `KU`, as the
-  `coerce` of a `KD` in a state is proposed under the pattern of the concluded `KD`
-  (`misread`), and only where that pattern is the `KU`'s term after substitution: a
-  conclusion equal to it only modulo the theory gets no move there;
 - for a `KD` in a state, the ordering is proposed for an application of a symbol
   that is no transparent head; such a `KD` and a logged `KU` of one fresh name, of
   one variable or of one pair are not ordered by the search (the reduction accepts
