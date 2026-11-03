@@ -8,6 +8,7 @@ import Tamalean.Core.Proof.Constraints.TimeGuardSound
 import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Search.GoalReader
 import Tamalean.Core.Search.ReachedSound
+public import Tamalean.Core.Search.MatchModuloComplete
 
 /-!
 # The universals of a solved leaf on the built trace
@@ -20,7 +21,9 @@ reads a match (`MatchRead`).
 
 * **The saturation reads the match.**  A run of the guards' matcher through syntactic matches of
   the leaf's observations, after its definitions too (`RealRun`), extended to the equation guards
-  (`matchEqGuards`), is one the saturation tries, and it proposes nothing there
+  (`matchEqGuards`), is one the saturation tries, whatever the carrier: it tries a syntactic match
+  first (`RealRun.modRun`), and matching modulo the theory, it finds every extension the
+  syntactic matcher finds (`mem_matchEqGuards_mono`).  It proposes nothing there
   (`usefulInstance_eq_false`): the instance it would take is not useful.
 * **The instance says nothing new.**  Where the checker accepts the instance and refutes each of
   its guards, the instance is not useful only where the leaf has its residual, or one of the
@@ -132,6 +135,23 @@ theorem RealRun.mono {S S' : GActionPattern Sig → TimeMetaId → Prop}
       refine .cons (hS _ List.mem_cons_self _ _ hA hhead) hhead hρ hm
         (ih fun G hG => hS G (List.mem_cons_of_mem _ hG))
 
+/-- **A run through the context's observations, each matched syntactically, is a run of the
+matcher** (`ModRun`), whatever it matches modulo the theory: the matcher tries the syntactic match
+first. -/
+theorem RealRun.modRun {S : GActionPattern Sig → TimeMetaId → Prop}
+    {obs : List (GActionPattern Sig × TimeMetaId × Option (Thunk (GActionPattern Sig)))}
+    {modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig)}
+    {same : Bindings Sig → Bindings Sig → Bool}
+    (hS : ∀ A s, S A s → ∃ An, (A, s, An) ∈ obs)
+    {gs : List (GActionPattern Sig × TimeMetaId)} {σ σf : Bindings Sig}
+    {ρ ρf : List (TimeMetaId × TimeMetaId)} (hr : RealRun S gs σ ρ σf ρf) :
+    ModRun obs modE same gs σ ρ σf ρf := by
+  induction hr with
+  | nil => exact .nil
+  | cons hA hhead hρ hm _ ih =>
+      obtain ⟨An, hmem⟩ := hS _ _ hA
+      exact .syn hmem hhead hρ hm ih
+
 /-! ## What the saturation reads -/
 
 /-- **The observations the saturation matches a guard against, of those the context has**: each
@@ -173,11 +193,12 @@ theorem sameHead_resolveAct (defs : List (TermMetaId × Sig.GTermPattern)) (n : 
 the end of a run of the guards' matcher through the context's observations (`RealRun`), from the
 guards' free variables bound to their values (`guardFree`), and of the extension of its bindings
 to the equation guards (`matchEqGuards`), the instance at bindings without a destructor and well
-formed, as the saturation tests them, is not useful (`usefulInstance`), over a structural carrier, from an empty path, for a universal the
-saturation does not exempt. -/
+formed, as the saturation tests them, is not useful (`usefulInstance`), from an empty path, for a
+universal the saturation does not exempt.  The run and the extension are syntactic; the saturation
+tries the syntactic match first, and matching modulo the theory too, it finds every extension to
+the equation guards that the syntactic matcher finds (`mem_matchEqGuards_mono`). -/
 theorem usefulInstance_eq_false {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
     {capped : Bool} {exempt : List (NNFFormula Sig)}
-    (hT : registry.theory.constructorStructural = true)
     (h : saturationMove? registry ctx {} false next capped exempt = none)
     {φ : NNFFormula Sig} {g : Guarded Sig} (hφ : φ ∈ formulaList (readCtx ctx))
     (hex : exempt.contains φ = false)
@@ -202,8 +223,6 @@ theorem usefulInstance_eq_false {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {
     exact List.any_eq_true.mpr ⟨G, List.mem_flatMap.mpr ⟨(φ, g), hcl, hG⟩, hA⟩
   unfold saturationMove? at h
   dsimp only at h
-  rw [hT] at h
-  simp only [Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte] at h
   split at h
   · -- the saturation looks: the universal has no guard, or a guard reads an observation
     rename_i hany
@@ -228,25 +247,22 @@ theorem usefulInstance_eq_false {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {
     have h1 := List.findSome?_eq_none_iff.mp h _
       (List.mem_filter.mpr ⟨hcl, by simp only [hex, Bool.not_false]⟩)
     dsimp only at h1
-    have h2 := findGuardMatch_eq_none_of_run (S := fun A s =>
+    have h2 := findGuardMatch_eq_none_of_modRun ((hrun.mono (S' := fun A s =>
         ObsReal (readCtx ctx) (ctxDefs registry.theory (readCtx ctx))
           ((ctxDefs registry.theory (readCtx ctx)).length + 1) A s ∧
         (((formulaList (readCtx ctx)).filterMap fun φ => (guardedOf φ).map (φ, ·)).flatMap
           fun (_, g) => g.guards.map (·.1)).any (·.sameHead A) = true)
-      (fun A s ⟨hA, hc⟩ => by
+      fun G hG A s hA hh => ⟨hA, hcand G hG A hh⟩).modRun fun A s ⟨hA, hc⟩ => by
         obtain ⟨e, he⟩ := mem_reuseObs_of_obsReal hA
-        refine ⟨none, List.mem_map.mpr ⟨(A, s, e), List.mem_filter.mpr ⟨he, hc⟩,
-          ?_⟩⟩
-        simp)
-      (hrun.mono fun G hG A s hA hh => ⟨hA, hcand G hG A hh⟩) h1
-    have h3 := List.findSome?_eq_none_iff.mp h2 _ hm
+        exact ⟨_, List.mem_map.mpr ⟨(A, s, e), List.mem_filter.mpr ⟨he, hc⟩, rfl⟩⟩) h1
+    have h3 := List.findSome?_eq_none_iff.mp h2 _
+      (mem_matchEqGuards_mono (fun h => absurd h Bool.false_ne_true) _ hm)
     dsimp only at h3
-    simp only [List.any_nil, Bool.false_eq_true,
-      ↓reduceIte, hco, Bool.not_true] at h3
-    split at h3
-    · cases h3
-    · rename_i hu
-      simpa using hu
+    simp only [List.any_nil, Bool.false_eq_true, ↓reduceIte, hco, Bool.not_true] at h3
+    revert h3
+    cases usefulInstance registry next ctx φ g (σ.filter fun b => g.xs.contains b.1) ρ
+    · intro; rfl
+    · simp
 
 /-! ## The saturation the check reads -/
 
@@ -752,7 +768,7 @@ theorem exists_of_orList_mem {registry : GRuleRegistry Sig} {X : Ctx Sig}
 
 /-- **A guarded universal of a solved leaf holds**, where the saturation reads a match at every
 value of its binders at which its guards hold (`MatchRead`).  The leaf `X` passes the check's
-condition on formulas, over a structural carrier; the seeded lemmas hold, and so do the leaf's
+condition on formulas; the seeded lemmas hold, and so do the leaf's
 less nested formulas, its orderings, time equalities and adjacencies.  At the values of the
 binders at which a guard is false, its negation, a disjunct of the body, holds.  At the others the
 saturation reads a match, at which it proposes nothing (`saturationMove?_of_formulaFailure`), so
@@ -764,7 +780,6 @@ leaf has the residual only as a seeded lemma), or one of them holds in the leaf
 theorem evalT_guarded {registry : GRuleRegistry Sig} {X : Ctx Sig}
     {lemmas : List (NNFFormula Sig)} {next : Supply} {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation}
-    (hT : registry.theory.constructorStructural = true)
     (hform : formulaFailure registry lemmas (readCtx X) next = none)
     {φ : NNFFormula Sig} {g : Guarded Sig} (hφ : Constraint.formula φ ∈ readCtx X)
     (hl : lemmas.contains φ = false) (hg : guardedOf φ = some g)
@@ -830,7 +845,7 @@ theorem evalT_guarded {registry : GRuleRegistry Sig} {X : Ctx Sig}
   -- the saturation reads the match, and finds the instance not useful
   have huse : usefulInstance registry next own φ g (σ.filter fun b => g.xs.contains b.1) ρ =
       false := by
-    refine usefulInstance_eq_false (σ₁ := σ₁) (ρ₁ := ρ₁) hT hsat ?_ hl hg ?_ ?_ hco
+    refine usefulInstance_eq_false (σ₁ := σ₁) (ρ₁ := ρ₁) hsat ?_ hl hg ?_ ?_ hco
     · rw [hown]; exact List.mem_filterMap.mpr ⟨_, hφo, rfl⟩
     · rw [hown]; exact hrun
     · rw [hown]; exact hm
@@ -978,7 +993,7 @@ theorem SolvedBuilt.evalT_universal (h : SolvedBuilt registry X cert)
     ψ.evalT registry.theory (traceOfD registry (laidTrace registry X cert))
       (laidRealization registry X cert).tv (laidRealization registry X cert).iv := by
   obtain ⟨g, hg⟩ := guardedOf_of_guardedUniversals hguard hψ hu ha
-  exact evalT_guarded h.facts.syntactic hform hψ hl hg hlem ih h.lt_of_tLt_readCtx
+  exact evalT_guarded hform hψ hl hg hlem ih h.lt_of_tLt_readCtx
     (fun a b hc => SolvedBuilt.eq_of_tEq hc) hadjacent (hmatch ψ g hψ hl hg)
 
 end Leaf

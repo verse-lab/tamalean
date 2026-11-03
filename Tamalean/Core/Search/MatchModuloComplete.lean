@@ -29,9 +29,10 @@ matcher then finds the matcher that maps each variable to what the subject has a
 * **`findGuardMatch_eq_none_of_modRun`**: where the guards' matcher finds no instance, it finds
   none at the end of any of its runs (`ModRun`), each guard matched syntactically or modulo the
   theory.
-* **`mem_matchActModE_uncapped`, `mem_matchEqGuards_uncapped`**: the matcher capped at `dealCap`
-  finds no matcher the uncapped one, in the search's last tier, misses; so where the guards match
-  with the cap, they match without it (`findGuardMatch_isSome_of_mono`).
+* **`mem_matchActModE_uncapped`, `mem_matchEqGuards_mono`**: the matcher capped at `dealCap`
+  finds no matcher the uncapped one, in the search's last tier, misses, and the equation guards'
+  matcher modulo the theory none the syntactic one finds (`MatchesMore`); so where the guards
+  match with the cap, they match without it (`findGuardMatch_isSome_of_mono`).
 -/
 
 public section
@@ -742,14 +743,25 @@ theorem mem_matchActModE_uncapped {T : GTheory Sig} {acs : List Sig.FunSym}
       (fun x σ σ' h' => mem_matchModAC_uncapped _ x.1 x.2 σ σ' h') _ [σ] [σ]
       (fun _ h => h) σ' h
 
-/-- **An equation guard is read alike with the cap and without**: the matcher reads it once a
-side has no unbound binder, whatever the cap. -/
-theorem matchEqGuard_eq_none_uncapped {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
-    {modE : Bool} {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat}
-    {xs : List TermMetaId} {is : List TimeMetaId} {capped : Bool} {σ : Bindings Sig}
+/-! The equation guards' matcher reads a guard alike whether it matches modulo the theory and
+whatever the cap; matching modulo the theory, and without the cap, it finds no fewer extensions.
+`MatchesMore modE capped modE' capped'` says that the matcher with `modE'` and `capped'` finds every
+extension the one with `modE` and `capped` finds. -/
+
+/-- **The equation guards' matcher with `modE'` and `capped'` finds what the one with `modE` and
+`capped` finds**: it matches modulo the theory where the other does, and, where it does, without
+the cap or with the same cap. -/
+@[expose] def MatchesMore (modE capped modE' capped' : Bool) : Prop :=
+  modE = true → modE' = true ∧ (capped' = false ∨ capped' = capped)
+
+/-- **An equation guard is read alike whether it is matched modulo the theory and whatever the
+cap**: the matcher reads it once a side has no unbound binder. -/
+theorem matchEqGuard_eq_none_iff {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
+    {modE modE' : Bool} {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat}
+    {xs : List TermMetaId} {is : List TimeMetaId} {capped capped' : Bool} {σ : Bindings Sig}
     {ρ : List (TimeMetaId × TimeMetaId)} {e : FormulaAtom Sig} :
     matchEqGuard T acs modE defs n xs is capped σ ρ e = none ↔
-      matchEqGuard T acs modE defs n xs is false σ ρ e = none := by
+      matchEqGuard T acs modE' defs n xs is capped' σ ρ e = none := by
   cases e with
   | mEq s t =>
       simp only [matchEqGuard]
@@ -760,14 +772,16 @@ theorem matchEqGuard_eq_none_uncapped {T : GTheory Sig} {acs : Thunk (List Sig.F
   | action _ _ => exact Iff.rfl
   | tLt _ _ => exact Iff.rfl
 
-/-- **An equation guard matched with the cap gives no extension it misses without.** -/
-theorem mem_matchEqGuard_uncapped {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
-    {modE : Bool} {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat}
-    {xs : List TermMetaId} {is : List TimeMetaId} {capped : Bool} {σ : Bindings Sig}
+/-- **An equation guard matched by a matcher that finds more gives no fewer extensions**
+(`MatchesMore`). -/
+theorem mem_matchEqGuard_mono {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
+    {modE modE' : Bool} {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat}
+    {xs : List TermMetaId} {is : List TimeMetaId} {capped capped' : Bool} {σ : Bindings Sig}
     {ρ : List (TimeMetaId × TimeMetaId)} {e : FormulaAtom Sig}
     {bs bs' : List (Bindings Sig × List (TimeMetaId × TimeMetaId))}
+    (hmore : MatchesMore modE capped modE' capped')
     (h : matchEqGuard T acs modE defs n xs is capped σ ρ e = some bs)
-    (h' : matchEqGuard T acs modE defs n xs is false σ ρ e = some bs') :
+    (h' : matchEqGuard T acs modE' defs n xs is capped' σ ρ e = some bs') :
     ∀ b ∈ bs, b ∈ bs' := by
   cases e with
   | mEq s t =>
@@ -793,12 +807,16 @@ theorem mem_matchEqGuard_uncapped {T : GTheory Sig} {acs : Thunk (List Sig.FunSy
           · right
             cases modE
             · simp at hσ'
-            · simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, List.mem_filter]
+            · obtain ⟨rfl, hc⟩ := hmore rfl
+              simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, List.mem_filter]
                 at hσ' ⊢
-              exact ⟨mem_matchModAC_uncapped _ _ _ _ _ hσ'.1, hσ'.2⟩
+              refine ⟨?_, hσ'.2⟩
+              rcases hc with rfl | rfl
+              · exact mem_matchModAC_uncapped _ _ _ _ _ hσ'.1
+              · exact hσ'.1
   | tEq i j =>
       have : matchEqGuard T acs modE defs n xs is capped σ ρ (.tEq i j)
-          = matchEqGuard T acs modE defs n xs is false σ ρ (.tEq i j) := rfl
+          = matchEqGuard T acs modE' defs n xs is capped' σ ρ (.tEq i j) := rfl
       rw [this, h'] at h
       cases h
       exact fun b hb => hb
@@ -811,62 +829,69 @@ theorem mem_matchEqGuard_uncapped {T : GTheory Sig} {acs : Thunk (List Sig.FunSy
       subst h; subst h'
       exact fun b hb => hb
 
-/-- **A pass of the matcher over the equation guards with the cap gives no extension it misses
-without** (`matchEqGuard_uncapped`, at each guard). -/
-theorem mem_matchEqGuardsPass_uncapped {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
-    {modE : Bool} {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat}
-    {xs : List TermMetaId} {is : List TimeMetaId} {capped : Bool} :
+/-- **A pass over the equation guards by a matcher that finds more gives no fewer extensions**
+(`mem_matchEqGuard_mono`, at each guard). -/
+theorem mem_matchEqGuardsPass_mono {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
+    {modE modE' : Bool} {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat}
+    {xs : List TermMetaId} {is : List TimeMetaId} {capped capped' : Bool}
+    (hmore : MatchesMore modE capped modE' capped') :
     ∀ (es : List (FormulaAtom Sig)) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)),
       ∀ r ∈ matchEqGuardsPass T acs modE defs n xs is capped es σ ρ,
-        r ∈ matchEqGuardsPass T acs modE defs n xs is false es σ ρ
+        r ∈ matchEqGuardsPass T acs modE' defs n xs is capped' es σ ρ
   | [], _, _, _, h => h
   | e :: es, σ, ρ, r, h => by
       simp only [matchEqGuardsPass] at h ⊢
       cases hc : matchEqGuard T acs modE defs n xs is capped σ ρ e with
       | none =>
           rw [hc] at h
-          rw [matchEqGuard_eq_none_uncapped.mp hc]
+          rw [(matchEqGuard_eq_none_iff (modE' := modE') (capped' := capped')).mp hc]
           obtain ⟨r', hr', rfl⟩ := List.mem_map.mp h
-          exact List.mem_map.mpr ⟨r', mem_matchEqGuardsPass_uncapped es σ ρ r' hr', rfl⟩
+          exact List.mem_map.mpr ⟨r', mem_matchEqGuardsPass_mono hmore es σ ρ r' hr', rfl⟩
       | some bs =>
           rw [hc] at h
-          cases hc' : matchEqGuard T acs modE defs n xs is false σ ρ e with
-          | none => rw [← matchEqGuard_eq_none_uncapped, hc] at hc'; cases hc'
+          cases hc' : matchEqGuard T acs modE' defs n xs is capped' σ ρ e with
+          | none =>
+              rw [← matchEqGuard_eq_none_iff (modE := modE) (capped := capped), hc] at hc'
+              cases hc'
           | some bs' =>
               obtain ⟨b, hb, hr⟩ := List.mem_flatMap.mp h
-              exact List.mem_flatMap.mpr ⟨b, mem_matchEqGuard_uncapped hc hc' b hb,
-                mem_matchEqGuardsPass_uncapped es b.1 b.2 r hr⟩
+              exact List.mem_flatMap.mpr ⟨b, mem_matchEqGuard_mono hmore hc hc' b hb,
+                mem_matchEqGuardsPass_mono hmore es b.1 b.2 r hr⟩
 
-/-- At most `fuel` passes with the cap give no extension the passes without it miss. -/
-theorem mem_matchEqGuardsFrom_uncapped {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
-    {modE : Bool} {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat}
-    {xs : List TermMetaId} {is : List TimeMetaId} {capped : Bool} :
+/-- At most `fuel` passes by a matcher that finds more give no fewer extensions. -/
+theorem mem_matchEqGuardsFrom_mono {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
+    {modE modE' : Bool} {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat}
+    {xs : List TermMetaId} {is : List TimeMetaId} {capped capped' : Bool}
+    (hmore : MatchesMore modE capped modE' capped') :
     ∀ (fuel : Nat) (es : List (FormulaAtom Sig)) (σ : Bindings Sig)
       (ρ : List (TimeMetaId × TimeMetaId)),
       ∀ r ∈ matchEqGuardsFrom T acs modE defs n xs is capped fuel es σ ρ,
-        r ∈ matchEqGuardsFrom T acs modE defs n xs is false fuel es σ ρ
+        r ∈ matchEqGuardsFrom T acs modE' defs n xs is capped' fuel es σ ρ
   | 0, _, _, _, _, h => h
   | fuel + 1, es, σ, ρ, r, h => by
       simp only [matchEqGuardsFrom, List.mem_flatMap] at h ⊢
       obtain ⟨p, hp, h⟩ := h
-      refine ⟨p, mem_matchEqGuardsPass_uncapped es σ ρ p hp, ?_⟩
+      refine ⟨p, mem_matchEqGuardsPass_mono hmore es σ ρ p hp, ?_⟩
       split at h
       · rename_i h1
         simpa [h1] using h
       · split at h
         · rename_i h1 h2
           simp only [h1, h2, Bool.false_eq_true, ↓reduceIte]
-          exact mem_matchEqGuardsFrom_uncapped fuel _ _ _ r h
+          exact mem_matchEqGuardsFrom_mono hmore fuel _ _ _ r h
         · simp at h
 
-/-- **The equation guards matched with the cap give no extension they miss without.** -/
-theorem mem_matchEqGuards_uncapped {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
-    {modE : Bool} {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat}
-    {xs : List TermMetaId} {is : List TimeMetaId} {capped : Bool}
+/-- **The equation guards matched by a matcher that finds more give no fewer extensions**: one
+that matches modulo the theory where the other does not, or without the cap where the other has
+it (`MatchesMore`). -/
+theorem mem_matchEqGuards_mono {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
+    {modE modE' : Bool} {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat}
+    {xs : List TermMetaId} {is : List TimeMetaId} {capped capped' : Bool}
+    (hmore : MatchesMore modE capped modE' capped')
     {es : List (FormulaAtom Sig)} {σ : Bindings Sig} {ρ : List (TimeMetaId × TimeMetaId)} :
     ∀ r ∈ matchEqGuards T acs modE defs n xs is capped es σ ρ,
-      r ∈ matchEqGuards T acs modE defs n xs is false es σ ρ :=
-  mem_matchEqGuardsFrom_uncapped _ es σ ρ
+      r ∈ matchEqGuards T acs modE' defs n xs is capped' es σ ρ :=
+  mem_matchEqGuardsFrom_mono hmore _ es σ ρ
 
 /-- **A match of the guards is a match with a matcher modulo the theory that finds more**, where
 the continuation `p'` accepts what `p` accepts: the syntactic matches are the same, and every

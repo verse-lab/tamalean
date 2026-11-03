@@ -961,7 +961,7 @@ asked as the check asks it, on the expansion of `X` from an empty path with the 
 taken, finds one.  The two read one context, the check's universals are among the search's, and
 both match their guards against the same observations, with the same normal forms; the check's
 matcher modulo the theory is capped, the last tier's is not and finds every matcher the capped one
-finds (`mem_matchActModE_uncapped`, `mem_matchEqGuards_uncapped`); each match the check accepts,
+finds (`mem_matchActModE_uncapped`, `mem_matchEqGuards_mono`); each match the check accepts,
 the search accepts. -/
 theorem saturationMove?_isSome_of_exempt {registry : GRuleRegistry Sig} {X : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {exempt : List (NNFFormula Sig)} {r : Reduction Sig}
@@ -999,7 +999,7 @@ theorem saturationMove?_isSome_of_exempt {registry : GRuleRegistry Sig} {X : Ctx
   intro σ ρ hp
   rw [List.findSome?_isSome_iff] at hp ⊢
   obtain ⟨⟨σ', ρ'⟩, hm, hy⟩ := hp
-  refine ⟨⟨σ', ρ'⟩, mem_matchEqGuards_uncapped _ hm, ?_⟩
+  refine ⟨⟨σ', ρ'⟩, mem_matchEqGuards_mono (fun h => ⟨h, .inl rfl⟩) _ hm, ?_⟩
   dsimp only at hy ⊢
   rwa [usefulInstance_readCtx hφX] at hy
 

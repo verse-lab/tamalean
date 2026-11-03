@@ -429,8 +429,7 @@ structure TermFacts (registry : GRuleRegistry Sig) : Prop where
   /-- **The carrier's flag selects the search's code for a structural carrier**
   (`GTheory.constructorStructural`): the saturation then matches guards syntactically
   (`saturationMove?`), and the collisions of fresh names compare the patterns as they stand
-  (`collisionMoves`).  Read by the universals of the built trace (`evalT_guarded`, through
-  `usefulInstance_eq_false`) and the move of a fresh name two nodes take
+  (`collisionMoves`).  Read by the move of a fresh name two nodes take
   (`hasMove_of_freshTwice`). -/
   syntactic : registry.theory.constructorStructural = true
   /-- **The carrier is generic** (`Normalization.Generic`): an injective renaming of fresh atoms
