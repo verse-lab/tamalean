@@ -1,8 +1,11 @@
 module
 
 public import Tamalean.Engine.Search.MatchModulo
+public import Tamalean.Engine.Search.RefutationSearch
+public import Tamalean.Engine.Normalized.DestructorFree
 import Tamalean.Engine.Proof.Matching.MatchSound
 import Tamalean.Core.Search.Resolution
+import Tamalean.Core.Search.EquationMoves
 
 /-!
 # Matching modulo AC finds the matchers at the seed's guards
@@ -18,6 +21,15 @@ matcher then finds the matcher that maps each variable to what the subject has a
   applications have two arguments (`acBinary`), matches its instance at any values of its variables
   (`instVars`), extending the bindings with exactly those values (`ExtendsAt`).  A pattern without
   the variables matches itself (`mem_matchModAC_self`), its AC applications element by element.
+* **`matchActModE_complete`**: so does a guard against an observation in normal form, where the
+  observation's normal form is the instance of the guard's at its unbound variables.  The two are
+  normalized at one offset (`normPatAt`), at which two terms equal modulo the theory have one
+  normal form (`normPatAt_eq_of_openEq`).
+* **`matchEqGuard_complete`**: the same at an equation guard, up to a syntactic matcher that is the
+  same modulo the theory (`sameBindingsModE`), which the matcher takes instead.
+* **`findGuardMatch_eq_none_of_modRun`**: where the guards' matcher finds no instance, it finds
+  none at the end of any of its runs (`ModRun`), each guard matched syntactically or modulo the
+  theory.
 -/
 
 public section
@@ -429,5 +441,185 @@ theorem matchModAC_complete {acs : List Sig.FunSym} {vars : List TermMetaId}
               ↓reduceIte, hac, Bool.false_eq_true, List.length_map, GTermPattern.metas_func]
             exact foldl_complete hσ fun q hq σ₁ hσ₁ => matchModAC_complete heq fuel q σ₁
               (by have := patSize_le_of_mem (f := f) hq; omega) (hb' q hq) (hc' q hq) hσ₁
+
+/-! ## The guards' matchers -/
+
+/-- The variables of `xs` that the bindings `σ` leave unbound: those a guard's matcher binds. -/
+@[expose] def unboundIn (xs : List TermMetaId) (σ : Bindings Sig) : List TermMetaId :=
+  xs.filter fun x => (σ.lookup x).isNone
+
+/-- The bindings agree with every `τ` at the variables they leave unbound: they bind none. -/
+theorem agrees_unboundIn (xs : List TermMetaId) (τ : TermMetaId → Sig.GTermPattern)
+    (σ : Bindings Sig) : Agrees (unboundIn xs σ) τ σ := by
+  intro v t hv ht
+  simp [unboundIn, ht] at hv
+
+/-- **Two terms equal modulo the theory have one normal form at an offset above both**: the
+normal forms the matchers compare (`normPatAt`), at one offset, by the carrier's law
+`freshSubstStable` (`openEq_iff_offset`). -/
+theorem normPatAt_eq_of_openEq {T : GTheory Sig} {p q : Sig.GTermPattern} {off : Nat}
+    (hp : p.freshCeil ≤ off) (hq : q.freshCeil ≤ off) (h : openEq T p q = true) :
+    normPatAt T off p = normPatAt T off q := by
+  unfold normPatAt
+  rw [(openEq_iff_offset T hp hq).mp h]
+
+/-- **A guard matched modulo the theory finds the instance of its normal form**
+(`matchActModE`): where the observation's normal form is the instance at `τ` of the guard's
+normal form `P`, at its unbound variables, and `P` has its variables at congruent positions only,
+with AC applications of two arguments, the matcher extends `σ` by `τ` at `P`'s unbound variables.
+Both normal forms are taken at the offset `off`; that two terms equal modulo the theory have one
+normal form there is `normPatAt_eq_of_openEq`. -/
+theorem matchActModE_complete {T : GTheory Sig} {acs : List Sig.FunSym}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n off : Nat} {xs : List TermMetaId}
+    {G P : GActionPattern Sig} {σ : Bindings Sig} {capped : Bool}
+    {τ : TermMetaId → Sig.GTermPattern}
+    (hP : normActPat T off (resolveAct defs n (G.subst σ.toSubst)) = P)
+    (hb : ∀ p ∈ P.termArgs, acBinary acs p = true)
+    (hc : ∀ p ∈ P.termArgs, varsCongruent acs (unboundIn xs σ) p = true) :
+    ∃ σ' ∈ matchActModE T acs defs n off xs G (P.subst (instVars (unboundIn xs σ) τ)) σ capped,
+      ExtendsAt τ (fun v => (unboundIn xs σ).contains v && P.metas.contains v) σ σ' := by
+  have heq : ∀ t : Sig.GTermPattern, (decide (t = t) || openEq T t t) = true := by simp
+  unfold matchActModE
+  dsimp only
+  rw [hP]
+  cases P with
+  | Fresh p =>
+      exact matchModAC_complete heq (patSize p) p σ le_rfl (hb p (by simp [GActionPattern.termArgs]))
+        (hc p (by simp [GActionPattern.termArgs])) (agrees_unboundIn xs τ σ)
+  | K p =>
+      exact matchModAC_complete heq (patSize p) p σ le_rfl (hb p (by simp [GActionPattern.termArgs]))
+        (hc p (by simp [GActionPattern.termArgs])) (agrees_unboundIn xs τ σ)
+  | KU p =>
+      exact matchModAC_complete heq (patSize p) p σ le_rfl (hb p (by simp [GActionPattern.termArgs]))
+        (hc p (by simp [GActionPattern.termArgs])) (agrees_unboundIn xs τ σ)
+  | ProtoAction a ps =>
+      simp only [GActionPattern.subst, ne_eq, not_true_eq_false, decide_false, Bool.false_or,
+        List.length_map, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte,
+        GActionPattern.metas_ProtoAction]
+      exact foldl_complete (agrees_unboundIn xs τ σ) fun q hq σ₁ hσ₁ =>
+        matchModAC_complete heq (patSize q) q σ₁ le_rfl
+          (hb q (by simpa [GActionPattern.termArgs] using hq))
+          (hc q (by simpa [GActionPattern.termArgs] using hq)) hσ₁
+
+/-- Whether a side of an equation guard has a binder of `xs` that `σ` leaves unbound, as the
+equation guards' matcher asks (`matchEqGuard`). -/
+@[expose] def unfixedIn (xs : List TermMetaId) (σ : Bindings Sig) (p : Sig.GTermPattern) : Bool :=
+  p.metas.any fun y => xs.contains y && (σ.lookup y).isNone
+
+/-- **An equation guard matched modulo the theory finds the instance of its normal form**
+(`matchEqGuard`): at a guard `pat = fixed` or `fixed = pat` whose side `fixed` has no unbound
+binder and whose side `pat` has one, where both sides, the bindings applied and the definitions
+substituted, are normalized at the offset `off` above both, the normal form of `fixed` is the
+instance at `τ` of the normal form `P` of `pat`, at its unbound variables, and `P` has its
+variables at congruent positions only, with AC applications of two arguments, the matcher modulo
+the theory reads the guard, and among its extensions is the extension of `σ` by `τ` at `P`'s
+unbound variables, or one the theory equates with it (`sameBindingsModE`): a syntactic extension,
+which the matcher takes instead. -/
+theorem matchEqGuard_complete {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
+    {is : List TimeMetaId} {capped : Bool} {σ : Bindings Sig}
+    {ρ : List (TimeMetaId × TimeMetaId)} {pat fixed : Sig.GTermPattern} {e : FormulaAtom Sig}
+    {off : Nat} {P : Sig.GTermPattern} {τ : TermMetaId → Sig.GTermPattern}
+    (he : e = .mEq pat fixed ∨ e = .mEq fixed pat)
+    (hpat : unfixedIn xs σ pat = true) (hfixed : unfixedIn xs σ fixed = false)
+    (hoff : max (resolveN defs n (pat.subst σ.toSubst)).freshCeil
+      (resolveN defs n (fixed.subst σ.toSubst)).freshCeil = off)
+    (hP : normPatAt T off (resolveN defs n (pat.subst σ.toSubst)) = P)
+    (hQ : normPatAt T off (resolveN defs n (fixed.subst σ.toSubst))
+      = P.subst (instVars (unboundIn xs σ) τ))
+    (hb : acBinary acs.get P = true) (hc : varsCongruent acs.get (unboundIn xs σ) P = true) :
+    ∃ bs, matchEqGuard T acs true defs n xs is capped σ ρ e = some bs ∧
+      ∃ σ', ExtendsAt τ (fun v => (unboundIn xs σ).contains v && P.metas.contains v) σ σ' ∧
+        ∃ σ'', (σ'', ρ) ∈ bs ∧ (σ'' = σ' ∨ sameBindingsModE T defs n σ'' σ' = true) := by
+  obtain ⟨σ', hσ', hext⟩ := matchModAC_complete (acs := acs.get) (capped := capped)
+    (eq := fun p q => decide (p = q) || openEq T p q) (τ := τ) (by simp) (patSize P) P σ le_rfl
+    hb hc (agrees_unboundIn xs τ σ)
+  simp only [unfixedIn] at hpat hfixed
+  -- the matcher reads the guard, `pat` against the value of `fixed`
+  have key : ∀ syn : List (Bindings Sig), ∃ σ'' : Bindings Sig,
+      (σ'', ρ) ∈ (syn ++ (matchModAC acs.get (unboundIn xs σ)
+        (fun p q => decide (p = q) || openEq T p q) capped (patSize P) P
+          (P.subst (instVars (unboundIn xs σ) τ)) σ).filter fun σ' =>
+            !syn.any (sameBindingsModE T defs n · σ')).map (·, ρ) ∧
+        (σ'' = σ' ∨ sameBindingsModE T defs n σ'' σ' = true) := by
+    intro syn
+    cases hs : syn.any (sameBindingsModE T defs n · σ') with
+    | false =>
+        exact ⟨σ', List.mem_map.mpr ⟨σ', List.mem_append_right _
+          (List.mem_filter.mpr ⟨hσ', by simp [hs]⟩), rfl⟩, .inl rfl⟩
+    | true =>
+        obtain ⟨σ'', h1, h2⟩ := List.any_eq_true.mp hs
+        exact ⟨σ'', List.mem_map.mpr ⟨σ'', List.mem_append_left _ h1, rfl⟩, .inr h2⟩
+  rcases he with rfl | rfl
+  · simp only [matchEqGuard, hpat, hfixed, Bool.not_true, Bool.false_and, Bool.and_false,
+      Bool.false_eq_true, ↓reduceIte, Bool.not_false]
+    rw [hoff, hP, hQ]
+    exact ⟨_, rfl, σ', hext, key _⟩
+  · simp only [matchEqGuard, hpat, hfixed, Bool.not_true, Bool.not_false, Bool.false_and,
+      Bool.and_false, Bool.false_eq_true, ↓reduceIte]
+    rw [hoff, hP, hQ]
+    exact ⟨_, rfl, σ', hext, key _⟩
+
+/-! ## A run of the guards' matcher modulo the theory -/
+
+/-- **A run of the guards' matcher** (`findGuardMatch`) through the observations `obs` it reads:
+each guard `G @ #i` in turn, matched against an observation `A @ #s` of the same head, at a slot
+that agrees with what `#i` is bound to, from the bindings `σ`/`ρ` to `σf`/`ρf`.  A step matches
+syntactically, or, at an observation with a normal form, by `modE` against that normal form, at a
+matcher that `same` does not equate with the syntactic one: the matcher tries those. -/
+inductive ModRun (obs : List (GActionPattern Sig × TimeMetaId × Option (Thunk (GActionPattern Sig))))
+    (modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig))
+    (same : Bindings Sig → Bindings Sig → Bool) :
+    List (GActionPattern Sig × TimeMetaId) → Bindings Sig → List (TimeMetaId × TimeMetaId) →
+      Bindings Sig → List (TimeMetaId × TimeMetaId) → Prop
+  | nil {σ : Bindings Sig} {ρ : List (TimeMetaId × TimeMetaId)} : ModRun obs modE same [] σ ρ σ ρ
+  | syn {G : GActionPattern Sig} {i : TimeMetaId} {gs : List (GActionPattern Sig × TimeMetaId)}
+      {σ σ' σf : Bindings Sig} {ρ ρf : List (TimeMetaId × TimeMetaId)} {A : GActionPattern Sig}
+      {s : TimeMetaId} {An : Option (Thunk (GActionPattern Sig))} :
+      (A, s, An) ∈ obs → G.sameHead A = true → (ρ.all fun b => b.1 != i || b.2 == s) = true →
+      matchActionPat G A σ = some σ' →
+      ModRun obs modE same gs σ' (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ) σf ρf →
+      ModRun obs modE same ((G, i) :: gs) σ ρ σf ρf
+  | mod {G : GActionPattern Sig} {i : TimeMetaId} {gs : List (GActionPattern Sig × TimeMetaId)}
+      {σ σ' σf : Bindings Sig} {ρ ρf : List (TimeMetaId × TimeMetaId)} {A : GActionPattern Sig}
+      {s : TimeMetaId} {An : Thunk (GActionPattern Sig)} :
+      (A, s, some An) ∈ obs → G.sameHead A = true → (ρ.all fun b => b.1 != i || b.2 == s) = true →
+      σ' ∈ modE G An.get σ → (matchActionPat G A σ).any (same · σ') = false →
+      ModRun obs modE same gs σ' (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ) σf ρf →
+      ModRun obs modE same ((G, i) :: gs) σ ρ σf ρf
+
+/-- **A matcher that finds nothing finds nothing at the end of any of its runs**, modulo the
+theory as syntactically: where `findGuardMatch` returns `none`, its continuation returns `none` at
+the bindings every run ends with. -/
+theorem findGuardMatch_eq_none_of_modRun {α : Type}
+    {obs : List (GActionPattern Sig × TimeMetaId × Option (Thunk (GActionPattern Sig)))}
+    {modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig)}
+    {same : Bindings Sig → Bindings Sig → Bool}
+    {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → Option α}
+    {gs : List (GActionPattern Sig × TimeMetaId)} {σ σf : Bindings Sig}
+    {ρ ρf : List (TimeMetaId × TimeMetaId)} (hr : ModRun obs modE same gs σ ρ σf ρf)
+    (h : findGuardMatch obs modE same p gs σ ρ = none) : p σf ρf = none := by
+  induction hr with
+  | nil => simpa [findGuardMatch] using h
+  | @syn G i gs σ σ' σf ρ ρf A s An hA hhead hρ hm _ ih =>
+      apply ih
+      unfold findGuardMatch at h
+      have h1 := List.findSome?_eq_none_iff.mp h _ hA
+      simp only [hhead, hρ, Bool.not_true, Bool.or_self, Bool.false_eq_true, ↓reduceIte,
+        hm, Option.bind_some] at h1
+      split at h1
+      · cases h1
+      · assumption
+  | @mod G i gs σ σ' σf ρ ρf A s An hA hhead hρ hm hsame _ ih =>
+      apply ih
+      unfold findGuardMatch at h
+      have h1 := List.findSome?_eq_none_iff.mp h _ hA
+      simp only [hhead, hρ, Bool.not_true, Bool.or_self, Bool.false_eq_true, ↓reduceIte,
+        Option.bind_some] at h1
+      split at h1
+      · cases h1
+      · exact List.findSome?_eq_none_iff.mp h1 σ'
+          (List.mem_filter.mpr ⟨hm, by simp [hsame]⟩)
+
 
 end Tamalean.Core.Refutation.Search
