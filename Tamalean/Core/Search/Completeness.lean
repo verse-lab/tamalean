@@ -5085,8 +5085,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   | some r' => exact AttackerMoves.acceptedMoves_ne_nil_of_backstopInstance hs'
                   | none =>
                       -- the check's instance is one the search's last tier finds
-                      have h := FormulaMoves.saturationMove?_isSome_of_uninstantiated
-                        S.model.carrierFacts.terms.syntactic hf
+                      have h := FormulaMoves.saturationMove?_isSome_of_uninstantiated hf
                       rw [FormulaMoves.saturationMove?_unbooked_eq_none hs'] at h
                       cases h
           | unrecordedGuard φ =>

@@ -430,8 +430,7 @@ structure TermFacts (registry : GRuleRegistry Sig) : Prop where
   (`GTheory.constructorStructural`): the saturation then matches guards syntactically
   (`saturationMove?`), and the collisions of fresh names compare the patterns as they stand
   (`collisionMoves`).  Read by the universals of the built trace (`evalT_guarded`, through
-  `usefulInstance_eq_false`), the instance a leaf lacks
-  (`saturationMove?_isSome_of_uninstantiated`), and the move of a fresh name two nodes take
+  `usefulInstance_eq_false`) and the move of a fresh name two nodes take
   (`hasMove_of_freshTwice`). -/
   syntactic : registry.theory.constructorStructural = true
   /-- **The carrier is generic** (`Normalization.Generic`): an injective renaming of fresh atoms
