@@ -126,7 +126,7 @@ local instance (priority := high) : DefaultGraphSourcesUnderCriteria DH.baseRegi
 error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out 1` — case-split the sources of Out(?33)
   raise it (`certify 52`) or continue by hand
   the leaf is not solved: supplies: no edge ends at the premise Out(?33) (position 0) of the step at #50
-attack extraction: the trace built from this leaf is no attack: step 23 (irecv) cannot fire: its premise Out(~33) is not in the state (and none of the other 49 open leaves gives one)
+attack extraction: the trace built from this leaf is no attack: step 23 (irecv) cannot fire: its premise Out(~33) is not in the state (and none of the other 52 open leaves gives one)
 path from the goal (51 steps):
   1. decompose ((∀#2. (¬Corrupt($?0) @ #2 ∨ #2 ≮ #0)) ∧ (∀#2. (¬Corrupt($?1) @ #2 ∨ #2 ≮ #0)))
   2. `origin Commit` — the step that emitted Commit($R, $I, pair($?0, pair($?1, exp(exp($g, ~?15), ~?8)))) → Bob_recv at #0
@@ -136,7 +136,7 @@ path from the goal (51 steps):
   6. `chase Setup_Bob` — case-split the sources of Setup_Bob(~?3, $?1, $?0, ~?6, ~?7) → Bob_init at #15
   7. `chase Sk` — case-split the sources of Sk($?1, ~?6) → Register_key at #17
   8. `chase Pubk` — case-split the sources of Pubk($?0, pk(~?7)) → Register_key at #19
-  9. `origin KU 3` — the step that emitted KU(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?15)), ~?7)) → case 1 of 4: coerce at #6
+  9. `origin KU 3` — the step that emitted KU(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?15)), ~?7)) → case 1 of 5: coerce at #6
   10. `chase Out` — case-split the sources of Out(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?15)), ~?7)) → case 2 of 2: Alice_recvAndSend at #22
   11. substitute exp($g, ~?15) for ?9, which the context defines so
   12. `chase St_Alice_1` — case-split the sources of St_Alice_1(~?10, $?0, $?1, ~?7, ~?6, ~?15) → Alice_send at #27
@@ -144,7 +144,7 @@ path from the goal (51 steps):
   14. `chase Sk 1` — case-split the sources of Sk($?0, ~?7) → Register_key at #33
   15. `collide 7` — the steps that take Fr(~?7) coincide, and so do those that generate it
   16. `chase Pubk 1` — case-split the sources of Pubk($?1, pk(~?6)) → Register_key at #35
-  17. `origin KU 1` — the step that emitted KU(sign(format($0, $?1, $?0, exp($g, ~?15), exp($g, ~?8)), ~?6)) → case 1 of 4: coerce at #26
+  17. `origin KU 1` — the step that emitted KU(sign(format($0, $?1, $?0, exp($g, ~?15), exp($g, ~?8)), ~?6)) → case 1 of 5: coerce at #26
   18. `chase Out 1` — case-split the sources of Out(sign(format($0, $?1, $?0, exp($g, ~?15), exp($g, ~?8)), ~?6)) → case 2 of 2: Bob_recvAndSend at #38
   19. KU(exp($g, ~?15)) logged at #14 and #44: one step, #14 = #44 → #14 = #44
   20. split exp($g, ~?21) = exp($g, ~?8) on the ways to identify its nonces → ~?8 = ~?8
@@ -273,7 +273,7 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: St_Bob_1(~?3, $?1, $?0, ~?6, ~?7, ~?8, exp($g, ~?15)), In(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?15)), ~?7))
     actions:  Commit($R, $I, pair($?0, pair($?1, exp(exp($g, ~?15), ~?8)))), Secret($?0, $?1, exp(exp($g, ~?15), ~?8))
 constraints: (#50, 0) ~~> (#7, 0); irreducible exp($g, ~?15); irreducible exp($g, mult(~?15, ~?8)); exp($g, mult(~?15, ~?8)) = exp(exp($g, ~?15), ~?8); (#45, 0) ~~> (#44, 0); (∀#2. (¬Corrupt($?0) @ #2 ∨ #2 ≮ #0)); (∀#2. (¬Corrupt($?1) @ #2 ∨ #2 ≮ #0))
-49 other open leaves, in the search's order:
+52 other open leaves, in the search's order:
   - out of fuel: this path used up its fuel; the search's next move there: decompose exp($g, ~?15) = exp($?33, inv(~?8)) as the irreducible exp($g, ~?15) = exp($?33, inv(~?8))
   - out of fuel: this path used up its fuel; the search's next move there: split exp($g, ~?15) = exp(~?33, inv(~?8)) on the ways to identify its nonces
   - out of fuel: this path used up its fuel; the search's next move there: decompose exp(?33, ?34) = exp(exp($g, ~?15), ~?8) as the irreducible exp(?33, ?34) = exp($g, mult(~?15, ~?8))
@@ -286,7 +286,7 @@ constraints: (#50, 0) ~~> (#7, 0); irreducible exp($g, ~?15); irreducible exp($g
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(mult(exp($g, mult(~?8, ~?15)), inv(DH_neutral())))
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 5` — the step that emitted KU(mult(exp($g, mult(~?8, ~?15)), inv(sign(?35, ?36))))
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 4` — the step that emitted KU(mult(exp($g, mult(~?8, ~?15)), inv(pk(?35))))
-  … and 37 more
+  … and 40 more
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in

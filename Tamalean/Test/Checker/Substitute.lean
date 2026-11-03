@@ -385,9 +385,9 @@ example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula :=
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 43 nodes, 8 leaves, all by a reflected closer: sortedClash ×4, syntactic ×2, timeGuardClash ×2, 0 eager splits, 2 merges, checked over non-redundant traces
+info: certify: plan of 41 nodes, 8 leaves, all by a reflected closer: sortedClash ×2, clashEquation ×2, syntactic ×2, timeGuardClash ×2, 0 eager splits, 2 merges, checked over non-redundant traces
 ---
-info: certify: census: solvePremise 16, solveAction 10, decomposeFormula 2, freshUnique 2, kuUnique 2, nodeEq 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solvePremise 14, solveAction 10, decomposeFormula 2, freshUnique 2, kuUnique 2, nodeEq 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
@@ -396,9 +396,9 @@ example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula :=
 set_option tamalean.certifyStats true in
 set_option tamalean.certifySubstitution false in
 /--
-info: certify: plan of 43 nodes, 8 leaves, all by a reflected closer: sortedClash ×4, syntactic ×2, timeGuardClash ×2, 0 eager splits, 2 merges, checked over non-redundant traces
+info: certify: plan of 41 nodes, 8 leaves, all by a reflected closer: sortedClash ×2, clashEquation ×2, syntactic ×2, timeGuardClash ×2, 0 eager splits, 2 merges, checked over non-redundant traces
 ---
-info: certify: census: solvePremise 16, solveAction 10, decomposeFormula 2, freshUnique 2, kuUnique 2, nodeEq 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solvePremise 14, solveAction 10, decomposeFormula 2, freshUnique 2, kuUnique 2, nodeEq 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by

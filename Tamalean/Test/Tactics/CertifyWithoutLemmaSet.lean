@@ -33,7 +33,7 @@ local instance (priority := high) noLemmaSet :
   attrs := []
 
 /--
-info: Tamalean.Examples.DH.Certified.niAgreementInit_base: 6 leaves; 6 by a reflected closer (sortedClash ×2, openContra ×3, syntactic ×1), the leaf tactics close 4, not 1 (openContra), 3 (openContra)
+info: Tamalean.Examples.DH.Certified.niAgreementInit_base: 6 leaves; 6 by a reflected closer (sortedClash ×1, openContra ×3, clashEquation ×1, syntactic ×1), the leaf tactics close 4, not 1 (openContra), 3 (openContra)
 total: 6 leaves; 0 in Lean's context, all closed; 6 by a reflected closer, of which the leaf tactics close 4; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
@@ -41,9 +41,9 @@ total: 6 leaves; 0 in Lean's context, all closed; 6 by a reflected closer, of wh
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 21 nodes, 6 leaves, all by a reflected closer: sortedClash ×2, openContra ×3, syntactic ×1, 0 eager splits, 1 merges, checked over non-redundant traces
+info: certify: plan of 20 nodes, 6 leaves, all by a reflected closer: sortedClash ×1, openContra ×3, clashEquation ×1, syntactic ×1, 0 eager splits, 1 merges, checked over non-redundant traces
 ---
-info: certify: census: solvePremise 7, solveAction 3, decomposeFormula 2, freshUnique 1, kuUnique 1, nodeEq 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solvePremise 6, solveAction 3, decomposeFormula 2, freshUnique 1, kuUnique 1, nodeEq 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- `ni_agreement_init` over the base model, by `certify`, with the lemma set that states

@@ -484,30 +484,35 @@ theorem origin (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace S
 
 /-! ## From the invariant to a source -/
 
-/-- **The source, by its steps**: if `sym(m, k)` is attacker knowledge after `q` steps, then before
-`q` a step of `irecv` received the keyed term, the normal form of its parameter being
-`sym(m, k)`, or a step of `sym`'s construction rule built it at `m` and `k`.  What the graph
-source names as nodes (`KeyedOriginGraphSound.lean`). -/
+/-- **The source, by its steps**: if `sym(m, k)` is attacker knowledge after `q` steps, then a
+step `j` sent it, with `j + 1 < q`: an output `Out p` of the step's rule has the normal form
+`sym(m, k)`, and the output was in a state that a step before `q` reached; or a step of `sym`'s
+construction rule built it at `m` and `k` before `q`.  What the graph source names as nodes
+(`KeyedOriginGraphSound.lean`). -/
 theorem source_steps (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) (m k : Sig.GTerm) {q : Nat}
     (hK : KnownAt registry dt q (.func V.sym [m, k])) :
-    (∃ r, ∃ hr : r < dt.length, r < q ∧ (dt[r]'hr).lawfulRule = AttackerRules.irecv Sig ∧
-      registry.theory.normTerm ((dt[r]'hr).valuation ⟨0⟩) = .func V.sym [m, k]) ∨
+    (∃ j, ∃ hj : j < dt.length, j + 1 < q ∧ (dt[j]'hj).lawfulRule ∈ registry.rules ∧
+      (dt[j]'hj).theory = registry.theory ∧ (dt[j]'hj).sideConditionsHold ∧
+      ∃ p, GFactPattern.Out p ∈ (dt[j]'hj).lawfulRule.rule.conclusions ∧
+        registry.theory.normTerm (p.eval (dt[j]'hj).valuation) = .func V.sym [m, k]) ∨
     (∃ b, ∃ hb : b < dt.length, b < q ∧ (dt[b]'hb).theory = registry.theory ∧
       (dt[b]'hb).sideConditionsHold ∧
       (dt[b]'hb).lawfulRule = AttackerRules.kuApplyLawful Sig V.sym ∧
       (List.range (Sig.funArity V.sym)).map
         (fun i => registry.theory.normTerm ((dt[b]'hb).valuation ⟨i⟩)) = [m, k]) := by
   rcases origin hk htr hfu m k q _ (.refl _) hK with
-    ⟨-, r, hr, hrq, hirecv, hKD⟩ | ⟨b, hb, hbq, hth, hside, hrule, hargs, -, -⟩
-  · refine .inl ⟨r, hr, hrq, hirecv, ?_⟩
-    have hT := registry.step_theory htr hr
-    obtain ⟨F, hF, hFe⟩ := GStep.mem_conclusion.mp hKD
-    rw [hirecv] at hF
-    simp only [AttackerRules.irecv, List.mem_singleton] at hF
-    subst hF
-    rw [hT, evalT_KD, GFact.KD.injEq] at hFe
-    simpa [AttackerRules.x, AttackerRules.x_id] using hFe
+    ⟨⟨i, hiq, s, hpre, hout⟩, -⟩ | ⟨b, hb, hbq, hth, hside, hrule, hargs, -, -⟩
+  · -- the output's sender: the step that concluded it
+    obtain ⟨j, hj, hji, hconc, hrule, hside⟩ := fact_origin hpre hout
+    have hT := registry.step_theory htr hj
+    obtain ⟨F, hF, hFe⟩ := GStep.mem_conclusion.mp hconc
+    rw [hT] at hFe
+    cases F with
+    | Out p =>
+        rw [evalT_Out, GFact.Out.injEq] at hFe
+        exact .inl ⟨j, hj, by omega, hrule, hT, hside, p, hF, hFe⟩
+    | KU _ | KD _ | In _ | Fr _ | ProtoFact _ _ => simp at hFe
   · exact .inr ⟨b, hb, hbq, hth, hside, hrule, hargs⟩
 
 /-! ## The keyed term's instance -/

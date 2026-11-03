@@ -24,12 +24,17 @@ Where the step at the goal's slot logs `KU(sym(m, k))`:
   application of another symbol at which the carrier is argument-wise are no keyed term;
 * the step concludes `KU(sym(m, k))` (`RegistryEvidence.kuConcluded`), so the keyed term is
   attacker knowledge after it, and the invariant finds, before the step, the receipt of an
-  honest output of the keyed term, a step of `irecv` (the step itself logs a `KU`, which `irecv`
-  does not), or its construction, a step of `sym`'s construction rule (which the step itself is
-  not);
-* the case of that step and that witness holds (`goalStepCase_holds`, `witnessCase_holds`).  The
-  case in front where the witness's receipt supplies the `coerce`'s `KD` premise by an edge
-  (`directCase`) is not needed: the witness's case covers it.
+  honest output of the keyed term, or its construction, a step of `sym`'s construction rule
+  (which the step itself is not);
+* the receipt's output was in a state before the step, so a step before it sent the output
+  (`fact_origin`): an output `Out p` of its rule whose instance is the keyed term, which
+  `keyedOutput` keeps (`keyedOutput_of_sends`), since a name holds no application of `sym`
+  and an application of another argument-wise symbol keeps its head;
+* the case of the step at the goal and that sender, or that construction, holds
+  (`goalStepCase_holds`, `witnessCase_holds`, and for the sender the equation of the keyed term
+  with its output, `goalStepEquations_holds`).  The case in front where an honest receipt
+  supplies the `coerce`'s `KD` premise by an edge (`directCase`) is not needed: the sender's
+  case covers it.
 
 **For the traces normal construction keeps** the source without the builtin's symbols at the goal
 (`collapse := false`) is certified (`graphSource_optimized_extendsOn`), from the certificate above
@@ -159,6 +164,79 @@ theorem kuSym_arity {T : GTheory Sig} {ρ : Sig.TermValuation} {m k : Sig.GTerm}
   have hlen : Sig.funArity V.sym = 2 := by simpa using congrArg List.length hargs
   simp [AttackerRules.kuApplyLawful, AttackerRules.kuApplyRule, hlen]
 
+/-- **A name has no application of `sym` in it**: the value of a metavariable that the rule of a
+step sorts fresh or public, or takes `Fr` of. -/
+private theorem nameVar_free (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) {i : Nat} (hi : i < dt.length)
+    (hT : (dt[i]'hi).theory = registry.theory) (hside : (dt[i]'hi).sideConditionsHold)
+    {x : TermMetaId} (hx : nameVar (dt[i]'hi).lawfulRule x = true) (bs : List Sig.GTerm) :
+    ¬ (GTerm.func V.sym bs).IsSubterm (registry.theory.normTerm ((dt[i]'hi).valuation x)) := by
+  have hname : ∀ t : Sig.GTerm, t.IsFresh ∨ t.IsConst → ¬ (GTerm.func V.sym bs).IsSubterm t := by
+    intro t ht
+    cases t with
+    | fresh _ => exact GTerm.IsSubterm.not_fresh
+    | const _ => exact GTerm.IsSubterm.not_const
+    | func _ _ => simp [GTerm.IsFresh, GTerm.IsConst] at ht
+  simp only [nameVar, Bool.or_eq_true, decide_eq_true_eq] at hx
+  rcases hx with (hx | hx) | hx
+  · -- sorted fresh
+    have h := hside _ hx
+    rw [hT] at h
+    exact hname _ (.inl (by simpa [GTermCondition.evalT, GTermPattern.eval_metaVar] using h))
+  · -- sorted public
+    have h := hside _ hx
+    rw [hT] at h
+    exact hname _ (.inr (by simpa [GTermCondition.evalT, GTermPattern.eval_metaVar] using h))
+  · -- taken by an `Fr` premise
+    obtain ⟨_, hsteps⟩ := htr
+    obtain ⟨s0, _, hpre0, htrans⟩ := hsteps.decompose hi
+    have hprem : GFact.Fr (registry.theory.normTerm ((dt[i]'hi).valuation x)) ∈
+        (dt[i]'hi).premise := by
+      have := GStep.mem_premise.mpr ⟨_, hx, rfl⟩
+      rw [hT, evalT_Fr] at this
+      simpa using this
+    exact hname _
+      (.inl (reachable_Fr_isFresh registry hk.std.1 hpre0 (htrans.premise_avail _ hprem)))
+
+/-- **An output that sends the keyed term is one `keyedOutput` keeps**: an output `Out p` of the
+rule of a step, whose instance has the normal form `sym(m, k)`.  The keyed term sits in no name,
+so `inner` fails where only the rule's names are safe (`inner_sound`), and an application of
+another symbol at which the carrier is argument-wise keeps its head. -/
+theorem keyedOutput_of_sends (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) {i : Nat} (hi : i < dt.length)
+    (hT : (dt[i]'hi).theory = registry.theory) (hside : (dt[i]'hi).sideConditionsHold)
+    {p : Sig.GTermPattern} {m k : Sig.GTerm}
+    (hv : registry.theory.normTerm (p.eval (dt[i]'hi).valuation) = .func V.sym [m, k]) :
+    keyedOutput V (dt[i]'hi).lawfulRule p = true := by
+  have hcar := hk.carrier
+  have hin : inner V (nameVar (dt[i]'hi).lawfulRule) p = false := by
+    cases h : inner V (nameVar (dt[i]'hi).lawfulRule) p
+    · rfl
+    · exfalso
+      obtain ⟨x, hx, hsub⟩ := inner_sound (bs := [m, k]) hcar _ _ p h (by rw [hv]; exact .refl _)
+      exact nameVar_free hk htr hi hT hside hx _ hsub
+  cases p with
+  | func f ps =>
+      by_cases hf : f = V.sym
+      · simp [keyedOutput, hf]
+      · cases hw : V.argw f
+        · simp [keyedOutput, hw, hin]
+        · exfalso
+          rw [GTermPattern.eval_func, hcar.argw f hw] at hv
+          injection hv with h1
+          exact hf h1
+  | metaVar _ =>
+      simp only [inner] at hin
+      simp [keyedOutput, hin]
+  | fresh _ | const _ => simp [inner] at hin
+
+/-- The sender's output is among those `keyedGraphCases` takes. -/
+theorem mem_keyedSenders {R : GLawfulProtocolRule Sig} {p : Sig.GTermPattern}
+    (hR : R ∈ registry.rules) (hp : GFactPattern.Out p ∈ R.rule.conclusions)
+    (hkeep : keyedOutput V R p = true) : (R, p) ∈ keyedSenders registry V := by
+  simp only [keyedSenders, List.mem_flatMap, List.mem_filterMap]
+  exact ⟨R, hR, .Out p, hp, by simp [hkeep]⟩
+
 /-- A case `directCase` gives is the step at the goal, the witness's receipt, and the edges. -/
 theorem eq_of_mem_directCase [RegistryEvidence registry]
     {st : GLawfulProtocolRule Sig × Sig.GTermPattern} {c : Ctx Sig}
@@ -248,97 +326,107 @@ theorem graphSource_goalCoversOn [E : RegistryEvidence registry]
     refine GStep.mem_conclusion.mpr ⟨.KU p₀, hc, ?_⟩
     rw [hT₀, evalT_KU, hv₀]
   obtain ⟨sA, hpreA, hmemA⟩ := avail_after htr hi₀ hconcl
-  -- the valuation: the use's terms for `?0` and `?1`, the step's values from `?2`
-  let tv' : Sig.TermValuation := fun x => if x.val < 2 then tvU x else ρ₀ ⟨x.val - 2⟩
-  have htv' : ∀ x : TermMetaId, x.val < 2 → tv' x = tvU x := fun x hx => by simp [tv', hx]
-  have hloc : ∀ x ∈ (dt[i₀]'hi₀).lawfulRule.rule.params, tv' ⟨2 + x.val⟩ = ρ₀ x := by
-    intro x _
-    have h : ¬ (2 + x.val < 2) := by omega
-    simp only [tv', h, ↓reduceIte, Nat.add_sub_cancel_left]
-  have hq : registry.theory.normTerm (p₀.eval ρ₀) =
-      registry.theory.normTerm ((keyedTerm V).eval tv') := by
-    rw [hv₀, hkey tv' (htv' ⟨0⟩ (by decide)) (htv' ⟨1⟩ (by decide))]
-  -- the case of the step and a witness at `#1`, the step's premises exploited from `#6`
-  have hcase : ∀ (w : Ctx Sig) (j : Nat), j < i₀ →
-      (∃ iv₁ : TimeValuation, iv₁ ⟨0⟩ = i₀ ∧ ∀ c ∈ w, c.holds registry dt tv' iv₁ π ∧
-        ∀ x ∈ c.timeMetas, x.val < 6) →
-      ∃ iv₂ : TimeValuation, iv₂ ⟨0⟩ = i₀ ∧
-        ∀ c ∈ goalStepCase registry (keyedTerm V) p₀ (dt[i₀]'hi₀).lawfulRule 2 6 ++ w,
-          c.holds registry dt tv' iv₂ π := by
-    intro w j _ ⟨iv₁, hiv₁0, hw⟩
-    obtain ⟨iv₂, hiv₂, hgs⟩ := goalStepCase_holds (q := keyedTerm V) (p := p₀)
-      (R := (dt[i₀]'hi₀).lawfulRule) (off := 2) (base := 6) registry htr hπ (by decide) hi₀
-      hiv₁0 rfl hT₀ hside₀ hp₀ hq hloc
-    refine ⟨iv₂, by rw [hiv₂ ⟨0⟩ (by decide)]; exact hiv₁0, fun c hc => ?_⟩
-    rcases List.mem_append.mp hc with hc | hc
-    · exact hgs c hc
-    · exact (Constraint.holds_congr_iv registry dt tv' c fun x hx =>
-        hiv₂ x ((hw c hc).2 x hx)).mpr (hw c hc).1
   have hK : KnownAt registry dt (i₀ + 1) (.func V.sym [mU, kU]) := .inl ⟨sA, hpreA, hmemA⟩
   rcases source_steps hk htr hfu mU kU hK with
-    ⟨r, hr, hrq, hirecv, hrv⟩ | ⟨b, hb, hbq, hbT, hbside, hbrule, hbargs⟩
-  · -- the receipt of an honest output of the keyed term, before the step
-    have hri : r < i₀ := by
-      rcases Nat.lt_succ_iff_lt_or_eq.mp hrq with h | h
-      · exact h
-      · exfalso
-        subst h
-        rw [hirecv] at hp₀
-        simp [AttackerRules.irecv] at hp₀
-    have hrT := registry.step_theory htr hr
-    have hrside : (dt[r]'hr).sideConditionsHold := by
-      obtain ⟨_, hsteps⟩ := htr
-      obtain ⟨_, _, _, htrans⟩ := hsteps.decompose hr
-      cases htrans
-      assumption
-    let iv₀ : TimeValuation := fun x => if x.val = 0 then i₀ else r
-    obtain ⟨iv₁, hiv₁, hwit⟩ := witnessCase_holds (R := AttackerRules.irecv Sig)
-      (θ := fun _ => keyedTerm V) (s := ⟨1⟩) (base := 2) (tv := tv') (iv := iv₀) registry htr hπ
-      (by decide) (by decide) hr (by simp [iv₀]) (by simp [iv₀]; exact hri) hirecv hrT hrside
-      (by
-        intro x hx
-        simp only [AttackerRules.irecv, List.mem_singleton] at hx
-        subst hx
-        rw [hkey tv' (htv' ⟨0⟩ (by decide)) (htv' ⟨1⟩ (by decide))]
-        exact hrv)
-    obtain ⟨iv₂, hiv₂0, hall⟩ := hcase (irecvWitness registry V) r hri ⟨iv₁, by
-      rw [hiv₁ ⟨0⟩ (by decide)]; simp [iv₀], fun c hc => by
-        simp only [irecvWitness] at hc
-        refine ⟨hwit c hc, fun x hx => ?_⟩
-        rcases witnessCase_slot registry hc hx with rfl | rfl | ⟨-, h⟩
-        · decide
-        · decide
-        · simp [AttackerRules.irecv] at h
-          omega⟩
+    ⟨j, hj, hjq, hjrule, hjT, hjside, pj, hpj, hjv⟩ | ⟨b, hb, hbq, hbT, hbside, hbrule, hbargs⟩
+  · -- an honest output of the keyed term, sent before the step: the sender's step at `#1`, its
+    -- parameters from `?2` and its premises exploited from `#2`; the step at the goal above them
+    have hji : j < i₀ := by omega
+    have hsnd := mem_keyedSenders hjrule hpj (keyedOutput_of_sends hk htr hj hjT hjside hjv)
+    set R := (dt[j]'hj).lawfulRule with hR
+    set ρ := (dt[j]'hj).valuation with hρ
+    set c0 := 2 + Node.paramCeil R with hc0
+    -- the valuation: the use's terms for `?0` and `?1`, the sender's values from `?2`, the
+    -- step's from `?c0`
+    let tv' : Sig.TermValuation := fun x =>
+      if x.val < 2 then tvU x else if x.val < c0 then ρ ⟨x.val - 2⟩ else ρ₀ ⟨x.val - c0⟩
+    have htv' : ∀ x : TermMetaId, x.val < 2 → tv' x = tvU x := fun x hx => by simp [tv', hx]
+    have hlocS : ∀ x ∈ R.rule.params, tv' ⟨2 + x.val⟩ = ρ x := by
+      intro x hx
+      have hxc : x.val < Node.paramCeil R := Node.lt_paramCeil hx
+      have h1 : ¬ (2 + x.val < 2) := by omega
+      have h2 : 2 + x.val < c0 := by omega
+      simp only [tv', h1, h2, ↓reduceIte, Nat.add_sub_cancel_left]
+    have hloc₀ : ∀ x ∈ (dt[i₀]'hi₀).lawfulRule.rule.params, tv' ⟨c0 + x.val⟩ = ρ₀ x := by
+      intro x _
+      have h1 : ¬ (c0 + x.val < 2) := by omega
+      have h2 : ¬ (c0 + x.val < c0) := by omega
+      simp only [tv', h1, h2, ↓reduceIte, Nat.add_sub_cancel_left]
+    have hkey' := hkey tv' (htv' ⟨0⟩ (by decide)) (htv' ⟨1⟩ (by decide))
+    have hqS : registry.theory.normTerm (pj.eval ρ) =
+        registry.theory.normTerm ((keyedTerm V).eval tv') := by
+      rw [hjv, hkey']
+    -- the sender's step at `#1`
+    let iv₀ : TimeValuation := fun x => if x.val = 0 then i₀ else j
+    obtain ⟨iv₁, hiv₁, hwit⟩ := witnessCase_holds (R := R)
+      (θ := goalStepSubst (keyedTerm V) pj 2) (s := ⟨1⟩) (base := 2) (tv := tv') (iv := iv₀)
+      registry htr hπ (by decide) (by decide) hj (by simp [iv₀]) (by simp [iv₀]; exact hji)
+      rfl hjT hjside (goalStepSubst_agree registry.theory hqS hlocS)
+    -- the step at the goal, `#0`
+    obtain ⟨iv₂, hiv₂, hgs⟩ := goalStepCase_holds (q := keyedTerm V) (p := p₀)
+      (R := (dt[i₀]'hi₀).lawfulRule) (off := c0) (base := 2 + 2 * R.rule.premises.length)
+      (tv := tv') (iv := iv₁) registry htr hπ (by omega) hi₀
+      (by rw [hiv₁ ⟨0⟩ (by decide)]; simp [iv₀]) rfl hT₀ hside₀ hp₀
+      (by rw [hv₀, hkey']) hloc₀
     refine ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨_, hstep,
-      List.mem_append_right _ (List.mem_cons_self ..)⟩), tv', iv₂,
-      fun x hx => htv' x (hgoalT x hx), fun x hx => ?_, hall⟩
-    rw [hgoalS x hx, hiv₂0]
-  · -- the construction of the keyed term, before the step
+      List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨_, hsnd, rfl⟩))⟩),
+      tv', iv₂, fun x hx => htv' x (hgoalT x hx), fun x hx => ?_, fun d hd => ?_⟩
+    · rw [hgoalS x hx, hiv₂ ⟨0⟩ (by dsimp only; omega), hiv₁ ⟨0⟩ (by decide)]
+      simp [iv₀, hi₀def]
+    · simp only [senderCase, senderWitness] at hd
+      rcases List.mem_append.mp hd with hd | hd
+      · exact hgs d hd
+      rcases List.mem_append.mp hd with hd | hd
+      · -- the sender's constraints are below the step's exploitation
+        refine (Constraint.holds_congr_iv registry dt tv' d fun x hx => ?_).mpr (hwit d hd)
+        apply hiv₂
+        rcases witnessCase_slot registry hd hx with rfl | rfl | ⟨-, h⟩
+        · dsimp only; omega
+        · dsimp only; omega
+        · exact h
+      · -- the equation of the keyed term with the output's pattern
+        exact goalStepEquations_holds registry iv₂
+          (Node.mem_params_of_conclusion (n := ⟨R, []⟩) hpj) hqS hlocS d hd
+  · -- the construction of the keyed term, before the step: at `#1`, its premises exploited from
+    -- `#2`; the step at the goal's parameters from `?2` and its premises exploited from `#6`
     have hbi : b < i₀ := by
       rcases Nat.lt_succ_iff_lt_or_eq.mp hbq with h | h
       · exact h
       · exfalso
         subst h
         exact hsym hbrule
+    -- the valuation: the use's terms for `?0` and `?1`, the step's values from `?2`
+    let tv' : Sig.TermValuation := fun x => if x.val < 2 then tvU x else ρ₀ ⟨x.val - 2⟩
+    have htv' : ∀ x : TermMetaId, x.val < 2 → tv' x = tvU x := fun x hx => by simp [tv', hx]
+    have hloc : ∀ x ∈ (dt[i₀]'hi₀).lawfulRule.rule.params, tv' ⟨2 + x.val⟩ = ρ₀ x := by
+      intro x _
+      have h : ¬ (2 + x.val < 2) := by omega
+      simp only [tv', h, ↓reduceIte, Nat.add_sub_cancel_left]
     let iv₀ : TimeValuation := fun x => if x.val = 0 then i₀ else b
     obtain ⟨iv₁, hiv₁, hwit⟩ := witnessCase_holds
       (R := AttackerRules.kuApplyLawful Sig V.sym) (θ := fun x => .metaVar x) (s := ⟨1⟩)
       (base := 2) (tv := tv') (iv := iv₀) registry htr hπ (by decide) (by decide) hb
       (by simp [iv₀]) (by simp [iv₀]; exact hbi) hbrule hbT hbside
       (kuSym_agree hbargs (by rw [htv' ⟨0⟩ (by decide)]) (by rw [htv' ⟨1⟩ (by decide)]))
-    obtain ⟨iv₂, hiv₂0, hall⟩ := hcase (builtWitness registry V) b hbi ⟨iv₁, by
-      rw [hiv₁ ⟨0⟩ (by decide)]; simp [iv₀], fun c hc => by
-        refine ⟨hwit c hc, fun x hx => ?_⟩
-        rcases witnessCase_slot registry hc hx with rfl | rfl | ⟨-, h⟩
+    obtain ⟨iv₂, hiv₂, hgs⟩ := goalStepCase_holds (q := keyedTerm V) (p := p₀)
+      (R := (dt[i₀]'hi₀).lawfulRule) (off := 2) (base := 6) (tv := tv') (iv := iv₁) registry
+      htr hπ (by decide) hi₀ (by rw [hiv₁ ⟨0⟩ (by decide)]; simp [iv₀]) rfl hT₀ hside₀ hp₀
+      (by rw [hv₀, hkey tv' (htv' ⟨0⟩ (by decide)) (htv' ⟨1⟩ (by decide))]) hloc
+    refine ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨_, hstep,
+      List.mem_append_right _ (List.mem_append_right _ (List.mem_singleton_self _))⟩), tv', iv₂,
+      fun x hx => htv' x (hgoalT x hx), fun x hx => ?_, fun d hd => ?_⟩
+    · rw [hgoalS x hx, hiv₂ ⟨0⟩ (by decide), hiv₁ ⟨0⟩ (by decide)]
+      simp [iv₀, hi₀def]
+    · rcases List.mem_append.mp hd with hd | hd
+      · exact hgs d hd
+      · -- the witness's constraints are below the step's exploitation
+        refine (Constraint.holds_congr_iv registry dt tv' d fun x hx => ?_).mpr (hwit d hd)
+        apply hiv₂
+        rcases witnessCase_slot registry hd hx with rfl | rfl | ⟨-, h⟩
         · decide
         · decide
         · rw [kuSym_arity hbargs] at h
-          omega⟩
-    refine ⟨_, List.mem_append_left _ (List.mem_flatMap.mpr ⟨_, hstep,
-      List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))⟩), tv', iv₂,
-      fun x hx => htv' x (hgoalT x hx), fun x hx => ?_, hall⟩
-    rw [hgoalS x hx, hiv₂0]
+          omega
 
 /-- **The certificate of the keyed origin as a graph source**, over every trace
 (`GraphSource.ExtendsOn`), from its covering on the goal's names. -/
@@ -399,12 +487,13 @@ theorem graphSource_optimized_extendsOn [E : RegistryEvidence registry]
             mem_goalSteps_of_keep hst
               (keyedCollapseStep_of_keyedStep (keep_of_mem_goalSteps hst) (by simpa using hk'))
           refine .inr ⟨?_, fun x hx => ?_⟩
-          · rcases hc with hc | rfl | rfl
+          · rcases hc with hc | hc | rfl
             · rw [eq_of_mem_directCase hc]
               exact constructionAtGoal_of_goalStep hsteps hst'
+            · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hc
+              exact constructionAtGoal_of_goalStep hsteps hst'
             · exact constructionAtGoal_of_goalStep hsteps hst'
-            · exact constructionAtGoal_of_goalStep hsteps hst'
-          · rcases hc with hc | rfl | rfl
+          · rcases hc with hc | hc | rfl
             · rw [eq_of_mem_directCase hc] at hx
               rcases List.mem_append.mp hx with hx | hx
               · exact goalStepCase_binderFree registry x hx
@@ -416,10 +505,12 @@ theorem graphSource_optimized_extendsOn [E : RegistryEvidence registry]
                   cases P <;> simp at hP
                   subst hP
                   rfl
-            · rcases List.mem_append.mp hx with hx | hx
+            · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hc
+              simp only [senderCase, senderWitness, List.mem_append] at hx
+              rcases hx with hx | hx | hx
               · exact goalStepCase_binderFree registry x hx
-              · simp only [irecvWitness] at hx
-                exact witnessCase_binderFree registry x hx
+              · exact witnessCase_binderFree registry x hx
+              · exact goalStepEquations_binderFree x hx
             · rcases List.mem_append.mp hx with hx | hx
               · exact goalStepCase_binderFree registry x hx
               · exact witnessCase_binderFree registry x hx

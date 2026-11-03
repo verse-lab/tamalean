@@ -61,13 +61,17 @@ a constraint graph.  The step at the goal is the construction of `sym` itself
 (`constructedCase`), or another step that can log the keyed term (`keyedStep`): a `coerce`,
 whose `KD` premise is left open, or a construction at a symbol of the builtin, whose application
 can normalize to the keyed term.  For such a step the invariant gives a witness before it: the
-receipt of an honest output of the keyed term, a node of `irecv` whose `Out` premise the search
-solves (`irecvWitness`), or the construction of the keyed term, a node of `sym`'s construction
-rule (`builtWitness`).  The witness need not supply the `coerce`'s `KD` premise: the attacker can
-extract the keyed term from another output that carries it (Alice's signed message carries the
-`Y` she received), or take it apart with a key it knew.  So in front of those cases is the one
-where the witness's receipt supplies that premise, by an edge (`directCase`): it says no more than
-the receipt's case, which covers it, and it is the case an honest run takes.  Without the
+step that sent an honest output of the keyed term, a node of a rule with an output that can be
+the keyed term (`keyedOutput`), with the equation of the two (`senderWitness`), one case per such
+output (`senderCase`); or the construction of the keyed term, a node of `sym`'s construction
+rule (`builtWitness`).  The invariant says that the attacker received the output; the case says
+only that its sender comes before the goal, as the exposure analysis's cases do.  The witness
+need not supply the `coerce`'s `KD` premise: the attacker can extract the keyed term from another
+output that carries it (Alice's signed message carries the `Y` she received), or take it apart
+with a key it knew.  So in front of those cases is the one where the receipt of an honest output,
+a node of `irecv` whose `Out` premise the search solves (`irecvWitness`), supplies that premise,
+by an edge (`directCase`): it says no more than the sender's cases, which cover it, and it is the
+case an honest run takes.  Without the
 constructions at the builtin's symbols at the goal (`collapse := false`) the source is the one for
 the traces normal construction keeps, where no construction at a symbol of the theory logs the
 keyed term (`keyedCollapseStep`).
@@ -293,12 +297,58 @@ def keyedCollapseStep (V : View Sig) (R : GLawfulProtocolRule Sig) : Sig.GTermPa
 /-- The keyed term of the goal, `sym(?0, ?1)`. -/
 abbrev keyedTerm (V : View Sig) : Sig.GTermPattern := .func V.sym [mv 0, mv 1]
 
-/-- **The witness of a received keyed term**: the step of `irecv` at `#1`, before the goal, that
-received the honest output `Out(sym(?0, ?1))`, whose premise the case leaves open; its node
-concludes `KD(sym(?0, ?1))`, as a chain's step does (`stepRecord`). -/
+/-- **The receipt of a keyed term**: the step of `irecv` at `#1`, before the goal, that received
+the honest output `Out(sym(?0, ?1))`, whose premise the case leaves open; its node concludes
+`KD(sym(?0, ?1))`, as a chain's step does (`stepRecord`).  The witness of `directCase`. -/
 def irecvWitness (registry : GRuleRegistry Sig) [RegistryEvidence registry] (V : View Sig) :
     Ctx Sig :=
   witnessCase registry (AttackerRules.irecv Sig) (fun _ => keyedTerm V) ⟨1⟩ 2
+
+/-- **A metavariable of the rule `R` whose value is a name**: the rule sorts it fresh or public, or
+takes `Fr` of it.  A name has no application of `sym` in it. -/
+def nameVar (R : GLawfulProtocolRule Sig) (x : TermMetaId) : Bool :=
+  decide (GTermCondition.isFresh (.metaVar x) ∈ R.rule.sideConditions) ||
+    decide (GTermCondition.isConst (.metaVar x) ∈ R.rule.sideConditions) ||
+    decide (GFactPattern.Fr (.metaVar x) ∈ R.rule.premises)
+
+/-- **An output `Out p` of the rule `R` that can send the keyed term**: an application of `sym`;
+a metavariable that is no name; or an application of another symbol at which the carrier is not
+argument-wise, unless its normal form can hold no application of `sym` (`inner`, with only the
+rule's names safe; `Carrier.alien`).  A name, and an application of another symbol at which the
+carrier is argument-wise, which keeps its head, are no keyed term.  On `dh.spthy`: the signed
+messages of `Alice_recvAndSend` and `Bob_recvAndSend`, and not Alice's `'g'^~x`. -/
+def keyedOutput (V : View Sig) (R : GLawfulProtocolRule Sig) : Sig.GTermPattern → Bool
+  | .func f ps => decide (f = V.sym) || (!V.argw f && !inner V (nameVar R) (.func f ps))
+  | .metaVar x => !nameVar R x
+  | .fresh _ | .const _ => false
+
+/-- **The outputs that can send the keyed term**: each rule of the registry with each of its
+outputs `Out p` that `keyedOutput` keeps, in the registry's order. -/
+def keyedSenders (registry : GRuleRegistry Sig) (V : View Sig) :
+    List (GLawfulProtocolRule Sig × Sig.GTermPattern) :=
+  registry.rules.flatMap fun R => R.rule.conclusions.filterMap fun F => match F with
+    | .Out p => if keyedOutput V R p then some (R, p) else none
+    | _ => none
+
+/-- **The witness of a sent keyed term**: the step of the rule `R` at `#1`, before the goal, whose
+output `Out p` is the keyed term, its premises exploited from `#2` (`witnessCase`).  Its instance
+is the one of a step at the goal (`goalStepSubst`): the keyed term for `p` where `p` is a
+metavariable, and a new metavariable from `?2` up for every other parameter, with the equation
+of the keyed term with `p`'s instance where `p` is no metavariable (`goalStepEquations`). -/
+def senderWitness (registry : GRuleRegistry Sig) [RegistryEvidence registry] (V : View Sig)
+    (snd : GLawfulProtocolRule Sig × Sig.GTermPattern) : Ctx Sig :=
+  witnessCase registry snd.1 (goalStepSubst (keyedTerm V) snd.2 2) ⟨1⟩ 2 ++
+    goalStepEquations (keyedTerm V) snd.2 2
+
+/-- **The keyed term sent before the step at the goal**: the step at the goal
+(`goalStepCase`), its parameters above the sender's and its premises exploited above the
+sender's, and the sender's step (`senderWitness`), as the exposure analysis puts a terminal
+site's step before the goal (`Exposure.siteGraphCase`). -/
+def senderCase (registry : GRuleRegistry Sig) [RegistryEvidence registry] (V : View Sig)
+    (st snd : GLawfulProtocolRule Sig × Sig.GTermPattern) : Ctx Sig :=
+  goalStepCase registry (keyedTerm V) st.2 st.1 (2 + Node.paramCeil snd.1)
+      (2 + 2 * snd.1.rule.premises.length) ++
+    senderWitness registry V snd
 
 /-- **The witness of a built keyed term**: the step of `sym`'s construction rule at `#1`, before
 the goal, at `?0` and `?1`, its `KU` premises logged before it. -/
@@ -324,24 +374,25 @@ def directEdges (R : GLawfulProtocolRule Sig) : Ctx Sig :=
 premise (the `coerce`): the step (`goalStepCase`), the receipt of an honest output of the keyed
 term at `#1` (`irecvWitness`), and the edge from that receipt's conclusion into the premise
 (`directEdges`), the chain into it solved to its one link; no case for a step without a `KD`
-premise.  The receipt's case of `keyedGraphCases` contains it. -/
+premise.  The sender's cases of `keyedGraphCases` contain it: the received output has a sender
+before the receipt. -/
 def directCase (registry : GRuleRegistry Sig) [RegistryEvidence registry] (V : View Sig)
     (st : GLawfulProtocolRule Sig × Sig.GTermPattern) : List (Ctx Sig) :=
   match directEdges st.1 with
   | [] => []
   | es => [goalStepCase registry (keyedTerm V) st.2 st.1 2 6 ++ irecvWitness registry V ++ es]
 
-/-- **The cases of the graph source**: for every step at the goal that `keyedStep` keeps, with its
-parameters from `?2` up and its premises exploited from `#6` up (above the witness's), the
-`directCase` where it has a `KD` premise, one case with the receipt of an honest output before
-it, and one with the construction of the keyed term before it; and the construction of the keyed
-term at the goal. -/
+/-- **The cases of the graph source**: for every step at the goal that `keyedStep` keeps, the
+`directCase` where it has a `KD` premise, one case for each output that can send the keyed term
+with its sender's step before it (`senderCase`), and one with the construction of the keyed term
+before it, the step's parameters from `?2` up and its premises exploited from `#6` up (above the
+witness's); and the construction of the keyed term at the goal. -/
 def keyedGraphCases (registry : GRuleRegistry Sig) [RegistryEvidence registry] (V : View Sig)
     (collapse : Bool) : List (Ctx Sig) :=
   ((goalSteps registry (keyedStep V collapse)).flatMap fun st =>
     directCase registry V st ++
-    [goalStepCase registry (keyedTerm V) st.2 st.1 2 6 ++ irecvWitness registry V,
-     goalStepCase registry (keyedTerm V) st.2 st.1 2 6 ++ builtWitness registry V]) ++
+    ((keyedSenders registry V).map (senderCase registry V st) ++
+     [goalStepCase registry (keyedTerm V) st.2 st.1 2 6 ++ builtWitness registry V])) ++
   [constructedCase registry V]
 
 /-- **The keyed origin as a graph source** of `KU(sym(?0, ?1))`: the cases of `keyedGraphCases`,

@@ -265,6 +265,51 @@ theorem kuLogged_known {registry : GRuleRegistry Sig} [E : RegistryEvidence regi
 
 /-! ## The step at the goal -/
 
+/-- **The instance of a step at the goal agrees with the step**: where the pattern `p` of the
+rule `R` has, under the step's valuation `ρ`, the normal form of `q` under `tv`, and `tv` gives
+`ρ`'s value to each local metavariable `?(off + x)` of a parameter `x`, the instance
+`goalStepSubst q p off` agrees with `ρ` at every parameter, up to the normalizer. -/
+theorem goalStepSubst_agree (T : GTheory Sig) {q p : Sig.GTermPattern}
+    {R : GLawfulProtocolRule Sig} {off : Nat} {tv ρ : Sig.TermValuation}
+    (hq : T.normTerm (p.eval ρ) = T.normTerm (q.eval tv))
+    (hloc : ∀ x ∈ R.rule.params, tv ⟨off + x.val⟩ = ρ x) :
+    ∀ x ∈ R.rule.params, T.normTerm (ρ x) = T.normTerm ((goalStepSubst q p off x).eval tv) := by
+  intro x hx
+  cases p with
+  | metaVar y =>
+      by_cases hxy : x = y
+      · subst hxy
+        simp only [goalStepSubst, ↓reduceIte]
+        simpa using hq
+      · simp only [goalStepSubst, hxy, ↓reduceIte, GTermPattern.eval_metaVar]
+        rw [hloc x hx]
+  | fresh _ | const _ | func _ _ =>
+      simp only [goalStepSubst, GTermPattern.eval_metaVar]
+      rw [hloc x hx]
+
+/-- **The equation of a step at the goal holds**: where every metavariable of the pattern `p` is a
+parameter of the rule `R`, `p` has, under the step's valuation `ρ`, the normal form of `q` under
+`tv`, and `tv` gives `ρ`'s value to each local metavariable `?(off + x)` of a parameter `x`. -/
+theorem goalStepEquations_holds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {dt : GDetailedTrace Sig} {q p : Sig.GTermPattern} {R : GLawfulProtocolRule Sig} {off : Nat}
+    {tv ρ : Sig.TermValuation} (iv : TimeValuation)
+    (hmetas : ∀ x ∈ p.metas, x ∈ R.rule.params)
+    (hq : registry.theory.normTerm (p.eval ρ) = registry.theory.normTerm (q.eval tv))
+    (hloc : ∀ x ∈ R.rule.params, tv ⟨off + x.val⟩ = ρ x) :
+    ∀ c ∈ goalStepEquations q p off, c.holds registry dt tv iv π := by
+  intro c hc
+  cases p with
+  | metaVar _ => simp [goalStepEquations] at hc
+  | fresh _ | const _ | func _ _ =>
+      simp only [goalStepEquations, List.mem_singleton] at hc
+      subst hc
+      simp only [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+        GTheory.TermEq]
+      rw [GTermPattern.eval_subst, ← hq]
+      refine congrArg registry.theory.normTerm (GTermPattern.eval_congr _ fun x hx => ?_).symm
+      simp only [goalStepSubst, GTermPattern.eval_metaVar]
+      exact hloc x (hmetas x hx)
+
 /-- **The step at the goal holds**: where the step at `iv #0` fires the rule `R` with the action
 `KU p`, whose instance is that of `q` under `tv`, and `tv` gives the step's value to each local
 metavariable `?(off + x)` of a parameter `x`, the step's node, its side conditions and actions
@@ -282,28 +327,13 @@ theorem goalStepCase_holds (registry : GRuleRegistry Sig) [RegistryEvidence regi
     (hloc : ∀ x ∈ R.rule.params, tv ⟨off + x.val⟩ = (dt[i]'hi).valuation x) :
     ∃ iv' : TimeValuation, (∀ x : TimeMetaId, x.val < base → iv' x = iv x) ∧
       ∀ c ∈ goalStepCase registry q p R off base, c.holds registry dt tv iv' π := by
-  set σ := goalStepSubst q p off with hσ
   -- the instance at every parameter is the step's value, up to the normalizer
-  have hag : ∀ x ∈ R.rule.params, registry.theory.normTerm ((dt[i]'hi).valuation x) =
-      registry.theory.normTerm ((σ x).eval tv) := by
-    intro x hx
-    cases p with
-    | metaVar y =>
-        by_cases hxy : x = y
-        · subst hxy
-          simp only [hσ, goalStepSubst, ↓reduceIte]
-          simpa using hq
-        · simp only [hσ, goalStepSubst, hxy, ↓reduceIte, GTermPattern.eval_metaVar]
-          rw [hloc x hx]
-    | fresh _ | const _ | func _ _ =>
-        simp only [hσ, goalStepSubst, GTermPattern.eval_metaVar]
-        rw [hloc x hx]
-  have hag' : ∀ x ∈ (Node.ofSubst R σ).rule.rule.params,
+  have hag' : ∀ x ∈ (Node.ofSubst R (goalStepSubst q p off)).rule.rule.params,
       registry.theory.normTerm ((dt[i]'hi).valuation x) =
-        registry.theory.normTerm (((Node.ofSubst R σ).σ x).eval tv) := by
+        registry.theory.normTerm (((Node.ofSubst R (goalStepSubst q p off)).σ x).eval tv) := by
     intro x hx
     rw [Node.ofSubst_σ (lr := R) hx]
-    exact hag x hx
+    exact goalStepSubst_agree registry.theory hq hloc x hx
   -- the node, its side conditions and actions
   have hbody := nodeBody_holds_of_builtBefore (π := π) (iv := iv) (s := ⟨0⟩) hi hs hT hside
     hrule hag'
@@ -314,20 +344,8 @@ theorem goalStepCase_holds (registry : GRuleRegistry Sig) [RegistryEvidence regi
   rcases List.mem_append.mp hc with hc | hc
   · exact hex c hc
   · -- the equation of `q` with the action's pattern, where that is no metavariable
-    cases p with
-    | metaVar _ => simp [goalStepEquations] at hc
-    | fresh _ | const _ | func _ _ =>
-        simp only [goalStepEquations, List.mem_singleton] at hc
-        subst hc
-        simp only [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
-          GTheory.TermEq]
-        rw [GTermPattern.eval_subst]
-        have hmetas := Node.mem_params_of_action (n := ⟨R, []⟩) hp
-        rw [← hq]
-        refine congrArg registry.theory.normTerm (GTermPattern.eval_congr _ fun x hx => ?_).symm
-        have hx' : x ∈ R.rule.params := hmetas x hx
-        simp only [goalStepSubst, GTermPattern.eval_metaVar]
-        exact hloc x hx'
+    exact goalStepEquations_holds registry iv' (Node.mem_params_of_action (n := ⟨R, []⟩) hp) hq
+      hloc c hc
 
 /-! ## A witness before the goal -/
 
