@@ -66,6 +66,12 @@ example : FbDHG.rtheory.equations =
       ++ FbDHG.destructors.equations := rfl
 example : FbDHG.axioms = [FbDHG.fstAxiom, FbDHG.sndAxiom] := rfl
 
+/-- The carrier has the shape law (`RTheory.withDestructors_shapeLaw`): the builtin's own symbols
+and its groups' operations are no destructors, and the destructors' heads are destructors. -/
+example : FbDHG.registry.theory.ShapeLaw :=
+  RTheory.withDestructors_shapeLaw _ _ _ _
+    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
+
 section
 open FbDHG
 /-- `^` is left-associative, and exponents commute: `("g"^x)^y = ("g"^y)^x`. -/
@@ -116,6 +122,12 @@ example : FbXor.rtheory.equations =
     (Tamalean.Theories.Xor.xorTheory FbXor.Fun.xor FbXor.Fun.zero).equations
       ++ FbXor.destructors.equations := rfl
 
+/-- The carrier has the shape law (`RTheory.withDestructors_shapeLaw`): the builtin's own symbols
+and its groups' operations are no destructors, and the destructors' heads are destructors. -/
+example : FbXor.registry.theory.ShapeLaw :=
+  RTheory.withDestructors_shapeLaw _ _ _ _
+    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
+
 section
 open FbXor
 /-- `⊕` is associative and commutative. -/
@@ -141,6 +153,12 @@ end
 example : FbMset.registry.theory = GTheory.ofRTheory FbMset.rtheory := rfl
 example : FbMset.rtheory.equations =
     (RTheory.ofAC (AC.acSpec₁ FbMset.Fun.mun)).equations ++ FbMset.destructors.equations := rfl
+
+/-- The carrier has the shape law (`RTheory.withDestructors_shapeLaw`): the builtin's own symbols
+and its groups' operations are no destructors, and the destructors' heads are destructors. -/
+example : FbMset.registry.theory.ShapeLaw :=
+  RTheory.withDestructors_shapeLaw _ _ _ _
+    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
 
 section
 open FbMset
