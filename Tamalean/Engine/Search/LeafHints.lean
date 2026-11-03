@@ -53,6 +53,7 @@ def NamedCloser.name : NamedCloser → String
   | .variantSort => "variantSortClash"
   | .irreducible => "irreducibleClash"
   | .groupConflict => "groupConflict"
+  | .atomConflict => "atomConflict"
 
 end Tamalean.Core.Refutation
 

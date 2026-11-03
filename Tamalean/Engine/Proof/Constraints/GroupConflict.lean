@@ -98,4 +98,79 @@ def groupConflict (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
         | some a => differ a (if k.isNone then 1 else 0)
         | none => false
 
+/-! ## Atoms that are pairwise apart -/
+
+/-- **The coefficient of the atom `u` in a pattern in the group `G`**: the occurrences of `u` among
+the pattern's atoms (`SymbolGroup.atomsP`), with their signs. -/
+def patCoeff (G : SymbolGroup Sig.toGTermSignature) (u : Sig.GTermPattern) :
+    Sig.GTermPattern → Int
+  | .func f [a, b] => if f = G.op then patCoeff G u a + patCoeff G u b else leaf (.func f [a, b])
+  | .func f [a] => if G.inv = some f then - patCoeff G u a else leaf (.func f [a])
+  | .func f [] => if f = G.unit then 0 else leaf (.func f [])
+  | p => leaf p
+where
+  leaf (p : Sig.GTermPattern) : Int := if p = u then 1 else 0
+
+/-- A sort condition with its pattern read through `res` (the context's definitions). -/
+def resCond (res : Sig.GTermPattern → Sig.GTermPattern) :
+    GTermCondition Sig.toGTermSignature → GTermCondition Sig.toGTermSignature
+  | .isFresh p => .isFresh (res p)
+  | .isConst p => .isConst (res p)
+
+/-- **The sort of a pattern's normal forms**, by the sort conditions `sorts` (the context's,
+after its definitions): `some true` a fresh name, `some false` a public one; a name has its
+own. -/
+def knownSort (sorts : List (GTermCondition Sig.toGTermSignature)) :
+    Sig.GTermPattern → Option Bool
+  | .fresh _ => some true
+  | .const _ => some false
+  | p => if sorts.contains (.isFresh p) then some true
+      else if sorts.contains (.isConst p) then some false else none
+
+/-- **Two patterns whose instances the context tells apart**: a negated equation of the two
+(`neqs`, the context's after its definitions), the theory's clash test, what is known of the
+heads of their normal forms (`knownHead`: an application and a name, or applications of two
+symbols), or their sorts (`knownSort`: a fresh name and a public one). -/
+def atomsApart (T : GTheory Sig) (neqs : List (Sig.GTermPattern × Sig.GTermPattern))
+    (irrs : List (Sig.FunSym × Sig.GTermPattern)) (sorted : List Sig.GTermPattern)
+    (sorts : List (GTermCondition Sig.toGTermSignature)) (a b : Sig.GTermPattern) : Bool :=
+  neqs.any (fun e =>
+      (decide (e.1 = a) && decide (e.2 = b)) || (decide (e.1 = b) && decide (e.2 = a)))
+    || T.clashTerm a b
+    || (match knownHead T irrs sorted a, knownHead T irrs sorted b with
+      | some ha, some hb => !decide (ha = hb)
+      | _, _ => false)
+    || match knownSort sorts a, knownSort sorts b with
+      | some x, some y => x != y
+      | _, _ => false
+
+/-- **An equation whose sides count an atom differently**, after the context's definitions, in a
+group the carrier records: every atom of the two sides is one `groupAtom` takes for one, every two
+of them are apart (`atomsApart`), and one has different coefficients on the two sides (modulo the
+group's modulus).  The coefficients of atoms that are pairwise apart are independent (the
+coefficient law, which the degree law gives), so no instance meets the equation:
+`h(?0) = h(?3)·~1·~2⁻¹` where `h(?0) ≠ h(?3)` and `~1 ≠ ~2` counts `h(?0)` once on the left and
+not at all on the right, and so does `<a, b> ⊕ ~c = <x, y> ⊕ ~c` where `<a, b> ≠ <x, y>`.  The
+degrees, which count atoms by head (`groupConflict`), do not separate them. -/
+def atomConflict (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+  let T := registry.theory
+  if T.groups.isEmpty then false else
+  let defs := ctxDefs T ctx
+  let n := defs.length + 1
+  let res := resolveN defs n
+  let sorted := closeUnderDefs defs n (atomMetas ctx)
+  let rirrs := (irreducibleApps ctx).map res
+  let irrs := irreducibleHeads res ctx
+  let sortedPats := (sortConds ctx).map fun c => res (condPattern c)
+  let sorts := (sortConds ctx).map (resCond res)
+  let neqs := (negEqs ctx).map fun (a, b) => (res a, res b)
+  let eqs := (ctxEqPairs T ctx).map fun (l, r) => (res l, res r)
+  T.groups.any fun G =>
+    eqs.any fun (l, r) =>
+      let us := (G.atomsP l ++ G.atomsP r).eraseDups
+      us.all (groupAtom T G sorted rirrs)
+        && us.all (fun a => us.all fun b =>
+          decide (a = b) || atomsApart T neqs irrs sortedPats sorts a b)
+        && us.any fun u => (patCoeff G u l - patCoeff G u r) % G.modulus != 0
+
 end Tamalean.Core.Refutation.Checker

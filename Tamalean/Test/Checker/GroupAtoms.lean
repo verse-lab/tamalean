@@ -10,6 +10,7 @@ meta import Tamalean.Theories.Xor
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 import Tamalean.Theories
 meta import Tamalean.Theories
+import Tamalean.Core.Proof.Constraints.GroupConflictSound
 
 /-!
 # Two atoms of an equation in a group: equal or apart
@@ -27,7 +28,13 @@ Diffie–Hellman theory with a hash, and `Pairs`, over xor:
 2. **the search**: the first pair it splits, the pairs it skips (one this path split, one the
    context has apart, one of different kinds), none under a carrier without groups; where nothing
    else is accepted the move is taken, and it costs fuel;
-3. **the search to its end** on `h(?0) = h(?3)·~1·~2⁻¹`: no path loops, the case where the two
+3. **the atom conflict** (`Checker.atomConflict`, `Engine/Proof/Constraints/GroupConflict.lean`):
+   an equation whose sides count an atom differently, where its atoms are pairwise apart, closes
+   by the kernel: `h(?0) = h(?3)·~1·~2⁻¹` with the hashes and the names apart, a fresh name and a
+   public one, and `<?0, ?1> ⊕ ~2 = <?3, ?4> ⊕ ~2` with the pairs apart; and what it leaves: two
+   atoms not known apart, an atom that may be anything, a true equation, a count xor takes
+   modulo 2;
+4. **the search to its end** on `h(?0) = h(?3)·~1·~2⁻¹`: no path loops, the case where the two
    hashes and the two names are each equal is a solution, the one where the hashes are apart and
    the names equal closes, and the two where the names are apart are left open, with no move:
    over atoms that are pairwise apart, the degrees of the group, which count atoms by their head,
@@ -35,7 +42,7 @@ Diffie–Hellman theory with a hash, and `Pairs`, over xor:
    two leaves of the pair-gap model, the cases where the pairs are equal give solutions, and
    two kinds of cases are left with no move: atoms that are pairwise apart, and sides that share
    a summand, which nothing cancels across the two sides;
-4. the axioms of the soundness theorems.
+5. the axioms of the soundness theorems.
 -/
 
 @[expose] public section
@@ -163,7 +170,49 @@ private def pairsOf (ctx : Ctx S) (memo : Search.Memo S := {}) : List (Pat × Pa
 #guard !(({} : Search.Memo S).freeStep hashes
   (.splitGroupAtoms (hP (mv 0)) rhs (hP (mv 0)) (hP (mv 3))))
 
-/-! ## 3. The search to its end -/
+/-! ## 3. The atom conflict -/
+
+/-- **The two leaves with the names apart close**: with `h(?0) ≠ h(?3)` and `~1 ≠ ~2`, the four
+atoms are pairwise apart (a hash and a name by their heads), and `h(?0)` is counted once on the
+left and not at all on the right. -/
+example : atomConflict registry (neq (mv 1) (mv 2) :: neq (hP (mv 0)) (hP (mv 3)) :: hashes) =
+    true := by decide +kernel
+
+/-- With the hashes equal (`h(?3) = h(?3)·~1·~2⁻¹`), `~1` is counted once on the right. -/
+example : atomConflict registry
+    [neq (mv 1) (mv 2), isFresh (mv 1), isFresh (mv 2), eq (hP (mv 3)) rhs] = true := by
+  decide +kernel
+
+/-- **Over every trace**: no realization of the leaf, by `atomConflict_sound`. -/
+example {dt : GDetailedTrace S} (h : CtxRealized registry dt
+    (neq (mv 1) (mv 2) :: neq (hP (mv 0)) (hP (mv 3)) :: hashes)) : False :=
+  atomConflict_sound registry _ (by decide +kernel) h
+
+/-- **The checker's closer**, as a plan's leaf names it. -/
+example : NamedCloser.atomConflict.check registry {}
+    (neq (mv 1) (mv 2) :: neq (hP (mv 0)) (hP (mv 3)) :: hashes) = true := by decide +kernel
+
+/-- **Apart by their sorts**: a fresh name and a public one, `h(?0) = h(?0)·~1·$2⁻¹`. -/
+example : atomConflict registry [isFresh (mv 1), .termCondition (.isConst (mv 2)),
+    eq (hP (mv 0)) (multP (multP (hP (mv 0)) (mv 1)) (invP (mv 2)))] = true := by
+  decide +kernel
+
+-- left: the names not known apart (`~1 = ~2` is a solution)
+#guard !atomConflict registry (neq (hP (mv 0)) (hP (mv 3)) :: hashes)
+-- left: the hashes not known apart
+#guard !atomConflict registry (neq (mv 1) (mv 2) :: hashes)
+-- left: `?2` unsorted, which may be a product
+#guard !atomConflict registry
+  [neq (mv 1) (mv 2), neq (hP (mv 0)) (hP (mv 3)), isFresh (mv 1), eq (hP (mv 0)) rhs]
+-- left: a true equation, `h(?0)·~1·~1⁻¹ = h(?0)`, whose counts agree
+#guard !atomConflict registry
+  [isFresh (mv 1), eq (multP (multP (hP (mv 0)) (mv 1)) (invP (mv 1))) (hP (mv 0))]
+-- none under a carrier without groups
+#guard !atomConflict Plain.registry
+  [.formula (.atom false (.mEq (.func .h [.metaVar ⟨0⟩]) (.func .h [.metaVar ⟨3⟩]))),
+    Constraint.eqTerm (.func .h [.metaVar ⟨0⟩]) (.func .h [.metaVar ⟨3⟩])]
+
+/-! ## 4. The search to its end -/
 
 /-- The open leaves of the search from a context, each with the moves of its path, as their tags,
 and whether its fuel ran out. -/
@@ -217,6 +266,24 @@ example : checkReduction registry sums
     | _ => none) ==
   [(pairP (mv 0) (mv 1), pairP (mv 3) (mv 4)), (mv 2, mv 5)]
 
+/-- **The pairs apart, with `~2` on both sides**: `<?0, ?1> ⊕ ~2 = <?3, ?4> ⊕ ~2`, where
+`<?0, ?1> ≠ <?3, ?4>`.  The pair `<?0, ?1>` is counted once on the left and not at all on the
+right; `~2`, once on each side, cancels. -/
+private def shared : Ctx S :=
+  [neq (pairP (mv 0) (mv 1)) (pairP (mv 3) (mv 4)), isFresh (mv 2),
+    eq (xorP (pairP (mv 0) (mv 1)) (mv 2)) (xorP (pairP (mv 3) (mv 4)) (mv 2))]
+
+example : atomConflict registry shared = true := by decide +kernel
+
+example {dt : GDetailedTrace S} (h : CtxRealized registry dt shared) : False :=
+  atomConflict_sound registry _ (by decide +kernel) h
+
+-- left: the pairs not known apart
+#guard !atomConflict registry shared.tail
+-- left: xor counts modulo 2, so `<?0, ?1> ⊕ <?0, ?1> ⊕ ~2 = ~2` is a true equation
+#guard !atomConflict registry
+  [isFresh (mv 2), eq (xorP (xorP (pairP (mv 0) (mv 1)) (pairP (mv 0) (mv 1))) (mv 2)) (mv 2)]
+
 /-- The open leaves of the search from a context, as for `DH.openLeaves`. -/
 private def openLeaves (ctx : Ctx S) : List (List String × Bool) :=
   match Search.synthPlanE registry {} 20 ctx with
@@ -250,7 +317,7 @@ private def gap : Ctx S :=
 
 end Xor
 
-/-! ## 4. Axioms -/
+/-! ## 5. Axioms -/
 
 /--
 info: 'Tamalean.Core.Refutation.Checker.splitGroupAtoms_extends' depends on axioms: [propext, Quot.sound]
@@ -263,5 +330,11 @@ info: 'Tamalean.Core.Refutation.Checker.checkSplitGroupAtomsReduction_sound' dep
 -/
 #guard_msgs in
 #print axioms checkSplitGroupAtomsReduction_sound
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.atomConflict_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms atomConflict_sound
 
 end Tamalean.Test.Checker.GroupAtoms

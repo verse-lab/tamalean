@@ -545,6 +545,7 @@ private def namedCloserE : NamedCloser → Expr
   | .variantSort => mkConst ``NamedCloser.variantSort
   | .irreducible => mkConst ``NamedCloser.irreducible
   | .groupConflict => mkConst ``NamedCloser.groupConflict
+  | .atomConflict => mkConst ``NamedCloser.atomConflict
 
 /-- The positions a leaf hinted to a reflected closer names, as a literal list. -/
 private def positionsE (keep : List Nat) : Expr :=
