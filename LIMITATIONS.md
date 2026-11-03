@@ -4404,11 +4404,18 @@ tactics (`chase`, `refute`) closes leaves by the search's closer only; `certify_
 closes the rest. `certify` merges two recorded conclusions `KD` of one term too, whatever
 the nodes' rules (`mergeMoves`), among them the deconstruction steps of the chains the
 search unfolds (§3.2), where the ordering of a concluded `KD` of a variable is taken
-too.
+too. The merges and the ordering compare the two facts after substitution modulo the
+theory (`sameModulo`), as Tamarin compares normal forms modulo AC: `KU(?0·?1)` and
+`KU(?1·?0)` at two slots are merged under Diffie-Hellman, `KU(?0 ⊕ ?1)` and
+`KU(?1 ⊕ ?0)` under xor (`Tamalean/Test/Redundancy/MergesModulo.lean`).
 What these tests still do not read, so that an open leaf can have it:
-- terms are compared as patterns after substitution, not modulo the equations: two
-  loggings of terms that are equal only modulo Diffie-Hellman or xor are not merged
-  (Tamarin compares normal forms modulo AC);
+- the eager split reads its pattern as recorded or after substitution: an argument
+  whose `KU` is logged under another pattern equal to it modulo the theory is logged
+  again, and the merges then make the two one;
+- an ordering that the checker would read, under the pattern of the `KU`, as the
+  `coerce` of a `KD` in a state is proposed under the pattern of the concluded `KD`
+  (`misread`), and only where that pattern is the `KU`'s term after substitution: a
+  conclusion equal to it only modulo the theory gets no move there;
 - for a `KD` in a state, the ordering is proposed for an application of a symbol
   that is no transparent head; such a `KD` and a logged `KU` of one fresh name, of
   one variable or of one pair are not ordered by the search (the reduction accepts
