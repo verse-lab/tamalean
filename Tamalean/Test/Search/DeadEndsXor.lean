@@ -39,11 +39,11 @@ The search goes on chasing the readers' states.  Past the chase bound on the rea
 those chases to its last tier and takes them there.  The first eight leaves of the failure run out
 of fuel.  Below an attacker move by the rules, past `rawLeafBound` open leaves (`goGreedyBudget`),
 here eight, the search explores each later case by the steps that cost no fuel only.  It fails at
-25 more leaves.  Most of them are not explored further.  At one of them the leaf sorts fresh a sum
-with a variable among its summands, which no closer and no move decides.  That leaf also needs the
-attacker's knowledge of a sum that nothing explains, whose chase the search's last tier takes
-(`Search.explainMoves`), so the search is stuck at none of the leaves, and the report is about the
-first, which runs out of fuel. -/
+25 more leaves.  Most of them are not explored further.  Where a leaf sorts fresh a sum with a
+variable among its summands, the search names the sum (`Reduction.nameTerm`) and solves the
+equation of the new name for the variable (`solveFor`): four paths take that step, and their
+leaves run out of fuel after it, as every other leaf does.  So the search is stuck at none of the
+leaves, and the report is about the first, which runs out of fuel. -/
 
 /--
 error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: case split on ~?5 = ~?7

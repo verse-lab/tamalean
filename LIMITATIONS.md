@@ -230,11 +230,25 @@ What this is, and is not:
   (`checkLeafPlan_extends`). A step tactic checks one reduction on a context
   by itself, from the context's ceilings: on the case alone `?9` is free
   again (`Tamalean/Test/Checker/SolveFor.lean` has both);
-- **equations between exponents are solved only for a variable of coefficient
-  `1` or `-1`**. The other linear moves over the integers (a change of
-  variables for other coefficients, a root `z^g = d^g`) are not implemented,
-  so `?x·?x = ~a` stays open unless every variable in it is a fresh name
-  (`splitAtoms`). The search never solves for a variable with a sort (`~x`,
+- **equations between exponents with no variable of coefficient `1` or `-1`
+  are solved by linear moves over the integers**, in a group the carrier
+  records as torsion-free (`GTheory.torsionFree`, `SymbolGroup.TorsionFree`:
+  Diffie-Hellman's exponents, by their coefficients, kept by the frontend's
+  destructor and ground layers for a group whose operation and unit have no
+  rule of theirs): a change of variables (`changeVar`), `?x = ?k·?y^(-q)` at a
+  new `?k`, a step of Euclid's algorithm on the two least coefficients, and a
+  root (`root`) where one variable is left, whose coefficient `g` divides
+  every other: `?x·?x = ~a·~a` becomes `?x = ~a`, and `?x·?x·?y·?y·?y = ~a`
+  becomes `?x = ?k·?y⁻¹`, then `?k·?k·?y = ~a`, which `solveFor` solves. The
+  search reads the coefficients off the equation's normal form and takes these
+  moves only where `solveFor` has none (`Search.linearMove?`); a variable that
+  also occurs inside another atom (`?x·h(?x)`) gets none. A change of
+  variables costs fuel; nothing proves that the moves end across several
+  equations. Where the coefficient does not divide (`?x·?x = ~a`) the
+  equation has no solution, and no closer decides it: the leaf stays open
+  unless every variable in it is a fresh name (`splitAtoms`). A carrier with
+  other further equations (a user's equations that are not destructor rules)
+  records no torsion-free group, and gets no root. The search never solves for a variable with a sort (`~x`,
   `$A`), nor one the definitions identify with such a variable: a fresh name
   is no product. An equation whose only variables of coefficient `±1` are
   sorted stays as it is; where it has no solution (`~z = ~x·~y`, `~z = ~x⁻¹`),
@@ -244,6 +258,12 @@ What this is, and is not:
   trace is built from it. The exists-trace lemma `exec` of `dh.spthy` needs
   no such leaf: `certify 52` builds its trace from the first leaf of its
   search that gives one (§6);
+- **a sort condition on a group term is named**: `isFresh(?x·?y)`, or a sum
+  sorted fresh with a variable among its summands, which no closer decides,
+  moves onto a new metavariable `?k` (`nameTerm`), with the equation of the
+  term with `?k`, which `solveFor` then solves for an unsorted variable
+  (`isFresh(?k)`, `?y = ?k·?x⁻¹`). The search names a term only where nothing
+  else moves (`Search.linearMove?`);
 - **equations between sums are solved only for a variable among the
   summands.** Under xor a metavariable that occurs among the summands of the
   two sides an odd number of times, and nowhere else in them, is solved for:
@@ -400,8 +420,8 @@ What this is, and is not:
   so the cases of its split on atoms (`splitGroupAtoms`, above) where `~a` and
   `~b` are apart close (`Tamalean/Test/Checker/GroupAtoms.lean`). What stays
   open: a group term with an unsorted metavariable whose coefficient is not
-  `±1` (`h(m) = ?x·?x·?y`, which can have solutions, and for which no linear
-  move over the integers is implemented); and an exponentiation that is not
+  `±1` where the linear moves end without a solution (`?x·?x = ~a`, which has
+  none); and an exponentiation that is not
   known irreducible inside a product, whose degree the search does not know;
 - the searches on Tamarin's CSF'12 Diffie-Hellman examples reach these
   moves; §8 has where they end.
@@ -2973,10 +2993,10 @@ trace (`condB_of_sortMet`) and the closer of a sort condition (`leafCloses_of_so
 
 | Fact | Meaning | Read by | On a model of the scope |
 |---|---|---|---|
-| `NoTheoryCases.splitGroupAtoms`, `.variants`, `.constructionNormal` | the checker refuses each reduction of an equational theory that puts constraints in front, so none of their cases occurs in a context it reaches | every case of a reduction is pieces in front of its context, a rewrite of it or a replacement (`checkReductionFrom_decomposition`), so the invariant (`Reached.holds`) and the seed's realization (`Reached.holds_seed`) | no table of variants and no group |
+| `NoTheoryCases.splitGroupAtoms`, `.changeVar`, `.root`, `.nameTerm`, `.variants`, `.constructionNormal` | the checker refuses each reduction of an equational theory that puts constraints in front, and the linear moves and the naming in a group, so none of their cases occurs in a context it reaches | every case of a reduction is pieces in front of its context, a rewrite of it or a replacement (`checkReductionFrom_decomposition`), so the invariant (`Reached.holds`) and the seed's realization (`Reached.holds_seed`) | no table of variants and no group |
 | `TableLaws.sound` | every case of a table of variants says what the application is: at values that satisfy its side equations, the application of the symbol to its arguments has the normal form of its result (`SymbolVariants.Sound`) | a replacement by a variant's case implies the definition or the sort condition it replaces (`defVariants_replaced`, `sortVariants_replaced`) | no table; Diffie–Hellman's table of exponentiation has it (`Theories.DHGroup.expVariants_sound`) |
 | `TableLaws.shaped` | every case of a table has the symbol's number of arguments, and patterns that pass the shape tests of the scope | what a replacement by a variant's case puts in front passes the shape tests where the context does | no table |
-| `SearchFacts.dataPass` | the search's moves at a context that passes a test supply data that pass it | the search's leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | over a structural carrier without a table of variants and without a group, the rewriting, the splits by variants and the solution of an equation in a group take no move, and the saturation binds parts of the context (`SearchNames.dac_of_mem_acceptedMoves`) |
+| `SearchFacts.dataPass` | the search's moves at a context that passes a test supply data that pass it | the search's leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | over a structural carrier without a table of variants and without a group, the rewriting, the splits by variants, the solution of an equation in a group, the linear moves and the naming take no move, and the saturation binds parts of the context (`SearchNames.dac_of_mem_acceptedMoves`) |
 | `TermFacts.equatedValues` | two patterns the check equates after the definitions have one value under every valuation | the walk behind a `KD` of a variable; the construction does not: the check's equated patterns have one normal form under its valuation on every carrier (`normTerm_eval_eq_of_equated`, from `openEq_sound`), which the built trace's equations, instances and actions read | over a structural carrier, two patterns without destructors equal as open terms have one value (`eval_eq_of_openEq`) |
 | `TermFacts.constructorsNormal` | normalization commutes with every constructor | the built trace's values are the construction's and the check's comparisons drop the normalizer: the criteria the built trace meets (`SolvedPre.normTerm_eval`), the saturation's matches; two observed `KU`s equal as open terms are one pattern (`SolvedPre.res_eq_of_eval`), which the criteria and the replay's syntactic merges read (`SolvedPre.classRep_eq_of_ku`), while the rest of the replay reads normal forms and the argument-wise gate at a split head (`SolvedPre.stepless_func`, `logsB_kuStep`); two facts without destructors of one normal form are one (`resFact_eq_of_factsUnified`); every rewriting the checker accepts whose data pass the shape tests fits the binders (`TermFacts.openEqSyntactic`), so the search's and the plans' leaves are contexts the checker reaches | a structural carrier |
 | `TermFacts.argwise` | the carrier's argument-wise gate admits every constructor | the split of a `KU`, the criteria the built trace meets, the walk behind a `KD` of a variable, and the moves of an equation, a sort condition and a fresh name two nodes take | `ModelScope.argwise` |
