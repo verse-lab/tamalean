@@ -85,19 +85,20 @@ theorem logsB_loggingStep_kuStep {copies : List (StepD Sig)} {taken : List Sig.G
 
 /-- **The attacker's derivation of a term logs its `KU`**: `pub` of a public name, `gen_fresh` of a
 fresh name, the construction rule of a constructor of an application at its arity of normal
-arguments, on a registry with these rules, where normalization commutes with every
-constructor. -/
-theorem logsB_kuStep (hT : registry.theory.NormArgwiseOnConstructors)
-    (hatt : AttackerRulesIn registry) (hnames : registry.nameRulesB = true) {t : Sig.GTerm}
+arguments, on a registry with these rules, where the carrier normalizes the constructor
+argument-wise. -/
+theorem logsB_kuStep (hatt : AttackerRulesIn registry) (hnames : registry.nameRulesB = true)
+    {t : Sig.GTerm}
     (ht : (∃ c, t = .const c) ∨ (∃ n, t = .fresh n) ∨
-      ∃ f args, t = .func f args ∧ Sig.isDestructor f = false ∧ args.length = Sig.funArity f ∧
+      ∃ f args, t = .func f args ∧ Sig.isDestructor f = false ∧
+        registry.theory.argwise f = true ∧ args.length = Sig.funArity f ∧
         ∀ a ∈ args, registry.theory.normTerm a = a) :
     logsB registry (kuStep registry t) (.KU t) = true := by
   obtain ⟨hpub, hgen⟩ : AttackerRules.pub Sig ∈ registry.rules ∧
       AttackerRules.genFresh Sig ∈ registry.rules := by
     simpa [GRuleRegistry.nameRulesB] using hnames
   obtain ⟨hfr, hco⟩ := registry.theory.atomsFixed
-  rcases ht with ⟨c, rfl⟩ | ⟨n, rfl⟩ | ⟨f, args, rfl, hf, hlen, hnorm⟩
+  rcases ht with ⟨c, rfl⟩ | ⟨n, rfl⟩ | ⟨f, args, rfl, hf, hargw, hlen, hnorm⟩
   · obtain ⟨R, hR⟩ := Option.isSome_iff_exists.mp
       (show (registry.rules[(kuStep registry (.const c)).rule]?).isSome = true from
         ruleIndex_isSome hpub (by simp))
@@ -125,8 +126,8 @@ theorem logsB_kuStep (hT : registry.theory.NormArgwiseOnConstructors)
     unfold logsB
     rw [hR]
     simp [stepView, hRf, AttackerRules.kuApplyRule, GActionPattern.evalT, GActionPattern.eval,
-      registry.theory.normAction_eq, GAction.mapTerms, kuStep, StepD.valuation, hT f hf,
-      Function.comp_def]
+      registry.theory.normAction_eq, GAction.mapTerms, kuStep, StepD.valuation,
+      registry.theory.argwise_sound f hargw, Function.comp_def]
     apply List.ext_getElem (by simp [hlen])
     intro i h₁ h₂
     simp only [List.getElem_map, List.getElem_range]
@@ -153,8 +154,10 @@ check finds the class's `KU` explained, the merges are done and the construction
 faithful.  A node's step that generates a name is an `fr` (`rule_eq_fr`: only `fr` logs `Fresh`),
 whose side condition sorts its parameter fresh (`SidesRecorded`), and the check finds its value a
 fresh name (the condition on instances, `SolvedPre.nodeStep_sides`).  The class's `KU` is of the
-same term after the definitions (`SolvedPre.res_eq_of_eval`), a metavariable the leaf sorts fresh
-or a fresh name, which the check reads as settled only by a step that concludes it, and none does
+same term after the definitions: the two are equal as open terms (`SolvedPre.res_openEq_of_evalT`),
+and both are metavariables or fresh names (`eq_of_openEq_of_isFreshAtom`), the parameter by its
+sort and the `KU` as the check reads it.  So it is a metavariable the leaf sorts fresh or a fresh
+name, which the check reads as settled only by a step that concludes it, and none does
 (`SolvedPre.not_concluded`). -/
 theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
@@ -236,7 +239,9 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
         GTermPattern.constructorOnly_of_scope (by
           simpa [Constraint.passes, GTermCondition.passes] using h.shape _ hsideX)
       obtain ⟨huw, huc⟩ := h.ku_arg hs₀
-      have hres := h.res_eq_of_eval hfaith hpw hpc huw huc (by rw [← ht0, ku_evalT_term hv])
+      have hopen := h.res_openEq_of_evalT hfaith hpw hpc huw huc (by rw [← ht0, ku_evalT_term hv])
+      -- the parameter's sort is met: its pattern resolves to a metavariable or a fresh name
+      have hatp := h.isFreshAtom_of_isFresh hsideX
       -- the check reads the class's `KU` as settled
       have hsa : (leafView registry X cert).stepAt s₀ = none := by
         unfold View.stepAt
@@ -257,23 +262,39 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
         cases kuStanding registry (fun f n => D.transparent.contains (f, n) || D.unions.contains f)
           (leafView registry X cert) (readCtx X) (cert.withNodes X) ensureFuel
           ((leafView registry X cert).res u) <;> simp
+      -- its value, under the construction's names
+      have hres' := h.shape.expand.resolveN_constructorOnly registry.theory
+        ((ctxDefs registry.theory (readCtx X)).length + 1) huc
+      change ((leafView registry X cert).res u).constructorOnly = true at hres'
+      have hv' := ku_evalT_term hv
+      rw [eval_valuation_leaf] at hv'
+      change registry.theory.normTerm (((leafView registry X cert).res u).eval _) = _ at hv'
+      -- the class's `KU` resolves to a metavariable or a fresh name: the check reads an
+      -- application as settled only at a head the criteria split, whose value is an application
+      have hatu : isFreshAtom ((leafView registry X cert).res u) = true := by
+        have hset' := hset
+        have hnc' := hnc
+        have hv'' := hv'
+        have hres'' := hres'
+        generalize (leafView registry X cert).res u = q at hset' hnc' hv'' hres'' ⊢
+        cases q with
+        | metaVar _ => simp [isFreshAtom]
+        | fresh _ => simp [isFreshAtom]
+        | const c => simp [hco] at hv''
+        | func f us =>
+            exfalso
+            rw [show ensureFuel = 63 + 1 from rfl, kuStanding] at hset'
+            simp only [recordedStanding, hnc', Bool.false_eq_true, ↓reduceIte] at hset'
+            split at hset'
+            · rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at hres''
+              have hf : Sig.isDestructor f = false := by simpa using hres''.1
+              rw [GTermPattern.eval_func,
+                registry.theory.argwise_sound f (h.facts.argwise f hf)] at hv''
+              cases hv''
+            · cases hset'
+      have hres := eq_of_openEq_of_isFreshAtom registry.theory hatp hatu hopen
       rw [show ensureFuel = 63 + 1 from rfl, kuStanding] at hset
       simp only [recordedStanding, hnc, Bool.false_eq_true, ↓reduceIte] at hset
-      -- its value, under the construction's names
-      have hθ : ∀ m, registry.theory.normTerm (openNames registry X m) =
-          openNames registry X m := by
-        intro m
-        unfold openNames
-        split
-        · exact hco _
-        · exact hfr _
-      have hsh : Passes ShapeTest.scope (readCtx X) := h.shape.expand
-      have hres' := hsh.resolveN_constructorOnly registry.theory
-        ((ctxDefs registry.theory (readCtx X)).length + 1) huc
-      have hv' := ku_evalT_term hv
-      rw [eval_valuation_leaf,
-        normTerm_eval_of_constructorOnly h.facts.constructorsNormal hθ _ hres'] at hv'
-      change ((leafView registry X cert).res u).eval _ = _ at hv'
       rw [← hres] at hset hv'
       -- the pattern is a metavariable the leaf sorts fresh
       obtain ⟨k, hk⟩ : ∃ k, (leafView registry X cert).res (m.σ AttackerRules.x_id) =
@@ -282,8 +303,8 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
         cases hq : (leafView registry X cert).res (m.σ AttackerRules.x_id) with
         | metaVar k => exact ⟨k, .inl rfl⟩
         | fresh j => exact ⟨⟨0⟩, .inr ⟨j, rfl⟩⟩
-        | const c => rw [hq] at hv'; simp at hv'
-        | func f args => rw [hq] at hv'; simp [GTermPattern.eval_func] at hv'
+        | const c => simp [hq, isFreshAtom] at hatp
+        | func f args => simp [hq, isFreshAtom] at hatp
       rcases hk with hk | ⟨j, hj⟩
       · rw [hk] at hset hv'
         -- not public: a public variable's name is a public name
@@ -291,7 +312,7 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
           refine Bool.eq_false_iff.mpr fun hp => ?_
           simp only [GTermPattern.eval_metaVar, openNames] at hv'
           split at hv'
-          · cases hv'
+          · simp [hco] at hv'
           · rename_i hn
             simp only [List.idxOf?_eq_none_iff] at hn
             exact hn (by simpa [View.of, ctxDefs_readCtx, publicVars_readCtx] using hp)
@@ -357,7 +378,7 @@ theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hatt : AttackerRules
             rw [hv]
             refine isSome_of_logsB (logsB_loggingStep_kuStep
               (h.not_taken hfaith hau hm hkl hnodes hsides hfF hfo hinst hexpl hf hs₀ hrep hv)
-              (logsB_kuStep h.facts.constructorsNormal hatt hnames ?_))
+              (logsB_kuStep hatt hnames ?_))
             -- the term: a name, or an application of a constructor at its arity
             generalize ht : registry.theory.normTerm (u.eval (valuation registry X)) =
               t at hv
@@ -365,7 +386,8 @@ theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hatt : AttackerRules
             | const c => exact .inl ⟨c, rfl⟩
             | fresh n => exact .inr (.inl ⟨n, rfl⟩)
             | func g args =>
-                obtain ⟨us, hres, rfl, hnorm⟩ := h.res_func hs₀ hv
+                obtain ⟨us, hres, -, rfl⟩ := h.stepless_func hfaith hau hm hkl hnodes hexpl hf
+                  hs₀ hrep hv
                 have hp : (GActionPattern.KU u).passes ShapeTest.scope = true := h.shape _ hs₀
                 have huw : u.wellFormed = true :=
                   GTermPattern.wellFormed_of_scope (by simpa using hp)
@@ -380,9 +402,10 @@ theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hatt : AttackerRules
                 rw [hres] at hwf hco
                 simp only [GTermPattern.wellFormed, Bool.and_eq_true, beq_iff_eq] at hwf
                 rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at hco
-                refine .inr (.inr ⟨g, _, rfl, by simpa using hco.1, by simp [hwf.1], ?_⟩)
+                have hg : Sig.isDestructor g = false := by simpa using hco.1
+                refine .inr (.inr ⟨g, _, rfl, hg, h.facts.argwise g hg, by simp [hwf.1], ?_⟩)
                 intro a ha
-                obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
-                exact (hnorm b hb).2
+                obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
+                exact registry.theory.normTerm_idempotent _
 
 end Tamalean.Core.Refutation.SolvedForm

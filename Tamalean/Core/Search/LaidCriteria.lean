@@ -358,26 +358,6 @@ theorem SolvedLaid.view_of_getElem? (h : SolvedLaid registry X cert) {j : Nat}
   obtain ⟨⟨R, st⟩, hp, rfl⟩ := Option.map_eq_some_iff.mp hv
   exact ⟨R, st, hp, rfl⟩
 
-/-- **Two slots that observe `KU` of one value are in one class**, where the merges are done and
-the construction's names are faithful: the two patterns are one after the definitions
-(`SolvedPre.res_eq_of_eval`), so the merges put them in one class (`classRep_eq_of_logged`). -/
-theorem SolvedPre.classRep_eq_of_ku (h : SolvedPre registry X cert)
-    (hfaith : OpenNamesFaithful registry X)
-    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
-    {u₁ u₂ : Sig.GTermPattern} {s₁ s₂ : TimeMetaId}
-    (h₁ : Constraint.formula (.atom true (.action (.KU u₁) s₁)) ∈ X)
-    (h₂ : Constraint.formula (.atom true (.action (.KU u₂) s₂)) ∈ X)
-    (hv : registry.theory.normTerm (u₁.eval (valuation registry X)) =
-      registry.theory.normTerm (u₂.eval (valuation registry X))) :
-    classRep (slotClasses (readCtx X)) s₁.val = classRep (slotClasses (readCtx X)) s₂.val := by
-  obtain ⟨hw₁, hc₁⟩ := h.ku_arg h₁
-  obtain ⟨hw₂, hc₂⟩ := h.ku_arg h₂
-  have hres := h.res_eq_of_eval hfaith hw₁ hc₁ hw₂ hc₂ hv
-  have hl₁ := mem_logged (registry := registry) (cert := cert) (Ctx.mem_expand_of_mem h₁ rfl)
-  have hl₂ := mem_logged (registry := registry) (cert := cert) (Ctx.mem_expand_of_mem h₂ rfl)
-  rw [hres] at hl₁
-  exact classRep_eq_of_logged hm hl₁ hl₂
-
 /-- **One position of the trace read off a leaf concludes a `KU`**: two positions that conclude
 it observe it at two slots of one class (`SolvedLaid.ku_observed`,
 `SolvedPre.classRep_eq_of_ku`), laid out at one position. -/
