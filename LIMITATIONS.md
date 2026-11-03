@@ -3015,7 +3015,7 @@ trace (`condB_of_sortMet`) and the closer of a sort condition (`leafCloses_of_so
 | `TableLaws.shaped` | every case of a table has the symbol's number of arguments, and patterns that pass the shape tests of the scope | what a replacement by a variant's case puts in front passes the shape tests where the context does | no table |
 | `SearchFacts.dataPass` | the search's moves at a context that passes a test supply data that pass it | the search's leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | over a structural carrier without a table of variants and without a group, the rewriting, the splits by variants and the solution of an equation in a group take no move, and the saturation binds parts of the context (`SearchNames.dac_of_mem_acceptedMoves`) |
 | `TermFacts.equatedValues` | two patterns the check equates after the definitions have one value under every valuation | the walk behind a `KD` of a variable; the construction does not: the check's equated patterns have one normal form under its valuation on every carrier (`normTerm_eval_eq_of_equated`, from `openEq_sound`), which the built trace's equations, instances and actions read | over a structural carrier, two patterns without destructors equal as open terms have one value (`eval_eq_of_openEq`) |
-| `TermFacts.constructorsNormal` | normalization commutes with every constructor | the built trace's values are the construction's and the check's comparisons drop the normalizer: the criteria the built trace meets (`SolvedPre.normTerm_eval`), the saturation's matches; two observed `KU`s equal as open terms are one pattern (`SolvedPre.res_eq_of_eval`), which the criteria and the replay's syntactic merges read (`SolvedPre.classRep_eq_of_ku`), while the rest of the replay reads normal forms and the argument-wise gate at a split head (`SolvedPre.stepless_func`, `logsB_kuStep`); two facts without destructors of one normal form are one (`resFact_eq_of_factsUnified`); every rewriting the checker accepts whose data pass the shape tests fits the binders (`TermFacts.openEqSyntactic`), so the search's and the plans' leaves are contexts the checker reaches | a structural carrier |
+| `TermFacts.constructorsNormal` | normalization commutes with every constructor | the built trace's values are the construction's and the check's comparisons drop the normalizer: the criteria the built trace meets (`SolvedPre.normTerm_eval`), the saturation's matches; two observed `KU`s equal as open terms are one pattern (`SolvedPre.res_eq_of_eval`), which the criteria read, while the replay's merges compare their keys modulo the theory (`SolvedPre.classRep_eq_of_ku`) and the rest of the replay reads normal forms and the argument-wise gate at a split head (`SolvedPre.stepless_func`, `logsB_kuStep`); two facts without destructors of one normal form are one (`resFact_eq_of_factsUnified`); every rewriting the checker accepts whose data pass the shape tests fits the binders (`TermFacts.openEqSyntactic`), so the search's and the plans' leaves are contexts the checker reaches | a structural carrier |
 | `TermFacts.argwise` | the carrier's argument-wise gate admits every constructor | the split of a `KU`, the criteria the built trace meets, the walk behind a `KD` of a variable, and the moves of an equation, a sort condition and a fresh name two nodes take | `ModelScope.argwise` |
 | `TermFacts.generic` | the carrier is generic (`Normalization.Generic`): an injective renaming of fresh atoms into names two terms without destructors do not mention, fresh or public, reflects equality of their normal forms | the exactness of the check for the built trace: two patterns of a leaf the check does not equate have two values modulo the theory there (`evalT_ne_of_not_equated`), and two of one value are equal as open terms (`openEq_of_valuation_eq`, `actOpenEq_of_evalT_eq`, `SolvedPre.res_openEq_of_evalT`), so the disequations and the negated actions of the built trace hold, and the replay's fresh names are its own (`SolvedPre.not_taken`, `SolvedLaid.node_node`); on the roadmap's example, `¬(?x = ?y ⊕ ~a)` under xor holds on the trace whether `?x` and `?y` get fresh names or primed public ones | a carrier argument-wise at every constructor (`GTheory.generic_of_normArgwise`); under a theory, every rewrite theory whose equations mention no name (`ModuloTheory.generic`), which Diffie–Hellman's, xor's and multiset union's do not (`Test/Theories/Genericity.lean`) |
 
@@ -4486,11 +4486,18 @@ tactics (`chase`, `refute`) closes leaves by the search's closer only; `certify_
 closes the rest. `certify` merges two recorded conclusions `KD` of one term too, whatever
 the nodes' rules (`mergeMoves`), among them the deconstruction steps of the chains the
 search unfolds (§3.2), where the ordering of a concluded `KD` of a variable is taken
-too.
+too. The merges and the ordering compare the two facts after substitution modulo the
+theory (`sameModulo`), as Tamarin compares normal forms modulo AC: `KU(?0·?1)` and
+`KU(?1·?0)` at two slots are merged under Diffie-Hellman, `KU(?0 ⊕ ?1)` and
+`KU(?1 ⊕ ?0)` under xor (`Tamalean/Test/Redundancy/MergesModulo.lean`).
 What these tests still do not read, so that an open leaf can have it:
-- terms are compared as patterns after substitution, not modulo the equations: two
-  loggings of terms that are equal only modulo Diffie-Hellman or xor are not merged
-  (Tamarin compares normal forms modulo AC);
+- the eager split reads its pattern as recorded or after substitution: an argument
+  whose `KU` is logged under another pattern equal to it modulo the theory is logged
+  again, and the merges then make the two one;
+- an ordering that the checker would read, under the pattern of the `KU`, as the
+  `coerce` of a `KD` in a state is proposed under the pattern of the concluded `KD`
+  (`misread`), and only where that pattern is the `KU`'s term after substitution: a
+  conclusion equal to it only modulo the theory gets no move there;
 - for a `KD` in a state, the ordering is proposed for an application of a symbol
   that is no transparent head; such a `KD` and a logged `KU` of one fresh name, of
   one variable or of one pair are not ordered by the search (the reduction accepts
