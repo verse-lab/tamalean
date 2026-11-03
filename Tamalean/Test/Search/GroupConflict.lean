@@ -10,14 +10,17 @@ meta import Tamalean.Theories.Xor
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 import Tamalean.Theories
 meta import Tamalean.Theories
+import Tamalean.Core.Proof.Constraints.GroupConflictSound
 
 /-!
 # Group terms against atoms
 
 The search judges a leaf closed where a group term the carrier records meets what no instance
-of it is (`Search.groupConflict`): a term of another degree, its atoms counted with their signs
+of it is (`Checker.groupConflict`): a term of another degree, its atoms counted with their signs
 (modulo 2 under xor, `SymbolGroup.degree`), of all atoms or of those with one head.  Such a leaf
-goes to Lean's context, where the degrees of the theory's lemma set close it.  Where every atom
+goes to the test's reflected closer (`NamedCloser.groupConflict`), sound by the carrier's degree
+law of the group (`groupConflict_sound`); the theory's lemma set on degrees closes it in Lean's
+context too.  Where every atom
 of a product is a fresh name and its degree is `1`, the product is a name exactly when two of
 them are one, and the search splits on that (`Search.splitEqMoves`).  On contexts of a model
 over Diffie–Hellman with a hash, and of one over xor:
@@ -118,6 +121,12 @@ private def odd : Pat := multP (multP (mv 1) (mv 2)) (invP (mv 3))
 /- A hash is no product of names of degree `1` either: at the hashes its degree is `0`. -/
 #guard groupConflict registry (eq (hP (mv 0)) odd :: fresh [1, 2, 3])
 #guard !closedBefore registry (eq (hP (mv 0)) odd :: fresh [1, 2, 3])
+
+/-- **The kernel's closer**: the test, evaluated by the kernel, and its soundness theorem, by the
+degree law the carrier records of the group of exponents. -/
+example (dt : GDetailedTrace S) :
+    CtxRealized registry dt (eq (hP (mv 0)) odd :: fresh [1, 2, 3]) → False :=
+  groupConflict_sound registry _ (by decide)
 
 /-! ## 2. Not closed, where a solution exists -/
 

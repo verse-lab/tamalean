@@ -50,7 +50,7 @@ example : checkLeafPlan registry {} contraCtx (.leaf (.closer .syntactic [0, 1])
   decide
 
 example : Search.leafHint registry {} contraCtx =
-    some (.closer .syntactic [0, 1], .closer .syntactic) := by
+    some (.closer .syntactic [0, 1], .syntactic) := by
   decide
 
 /-- A leaf hinted to Lean's context is an obligation: the checker returns it. -/
@@ -96,10 +96,10 @@ example : checkLeafPlan registry {} contraCtx
 
 The seed of the register collision is no contradiction by itself (its proof needs the source of
 `Register`, a reduction), so `omega` and `grind` do not close it (`grind_leaf` fails on it,
-`CheckVsCheckOpen.lean`).  Handed to the tactic as a leaf the search sent to Lean's context,
-judged closed by a test of a theory (`groupConflict`, which has no reflected closer), it makes the
-tactic fail with the error that names that test.  (The search sends no such leaf: no test closes
-this one.) -/
+`CheckVsCheckOpen.lean`).  Handed to the tactic as a leaf sent to Lean's context, said to be
+judged closed by a closer (`groupConflict`), it makes the tactic fail with the error that names
+that closer.  (The search sends no such leaf: every leaf a closer judges closed goes to that
+closer, and no closer closes this one.) -/
 
 open Lean Meta Elab Tactic in
 private meta unsafe def evalCtxDImpl (e : Expr) : MetaM (Option (List ConstraintD)) := do
@@ -114,7 +114,7 @@ open Lean Meta Elab Tactic in
 /-- Close the current leaf with a plan that is that one leaf, sent to Lean's context, said to be
 judged closed by `reason`; report the error `certify` would give, in short, if it starts with
 `expected`. -/
-private meta def closeAsJudged (reason : Search.LeafTest) (expected : String) : TacticM Unit := do
+private meta def closeAsJudged (reason : NamedCloser) (expected : String) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g

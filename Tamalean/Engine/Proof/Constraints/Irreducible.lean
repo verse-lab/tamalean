@@ -43,13 +43,13 @@ knows a theory: what a symbol's variants are is the carrier's table (`GTheory.va
 * **The search's test** (`irreducibleClash`).  An irreducible application of `f` that the
   context equates with a term whose normal form is never an application of `f` (a fresh name, a
   pair, another irreducible application, a closed term with another normal form); and an
-  irreducible application whose arguments are those of a variant that rewrites it.  It is the
-  search's judgement that a leaf is closed: the kernel does not evaluate it, and a leaf it
-  closes is closed in Lean's context, where an irreducible pattern is the hypothesis that its
-  instance is its own normal form (`Leaf.realC`), constructor applications with different heads
-  differ, and the theory's lemma set has the rest (Diffie–Hellman's:
-  `Theories/DHGroup/Leaves.lean`).  It reads a condition up to the arrangement of AC factors
-  only through the closer by heads.
+  irreducible application whose arguments are those of a variant that rewrites it.  The kernel
+  evaluates it as a reflected closer (`NamedCloser.irreducible`), sound by the carrier's laws of
+  its tables, the covering law's companion that a case that does not keep the application
+  rewrites it among them (`SymbolVariants.Rewrites`).  It reads a condition up to the
+  arrangement of AC factors only through the closer by heads, and a condition only on an
+  application (`irreducibleApps`): one on a metavariable says nothing of the term the context's
+  definitions make it.
 * **The reflected closer by heads** (`irreducibleHead`).  The part of that test which compares
   heads and sorts: an irreducible application of `f` equated with an argument-wise application
   of another symbol, a constant whose normal form has another head (`true()`), a name the
@@ -79,6 +79,16 @@ variable {Sig : GProtocolSignature}
 def irreducibles (ctx : Ctx Sig) : List Sig.GTermPattern :=
   ctx.filterMap fun c => match c with
     | .irreducible p => some p
+    | _ => none
+
+/-- **The applications the context says are irreducible**: the patterns of its normal-form
+conditions that are applications.  A condition on a metavariable or a name says nothing (the
+instance under normal values is a normal form whatever the value), so the tests that read an
+irreducible pattern after the context's definitions, which may make a metavariable an
+application, read only these (`irreducibleClash`, `groupConflict`). -/
+def irreducibleApps (ctx : Ctx Sig) : List Sig.GTermPattern :=
+  ctx.filterMap fun c => match c with
+    | .irreducible (.func f args) => some (.func f args)
     | _ => none
 
 /-- The patterns the context says are irreducible up to the arrangement of AC factors
@@ -190,21 +200,16 @@ def irreducibleHead (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
 
 /-! ## The search's test -/
 
-/-- A variant of `f` that keeps the application: its result is `f` of its own argument patterns,
-and a normal form of the variant. -/
-def keepsApplication (f : Sig.FunSym) (c : Variant Sig.toGTermSignature) : Bool :=
-  decide (c.result = .func f c.args) && c.normal.contains c.result
-
 /-- **The arguments are those of a variant that rewrites the application**: the argument
-patterns of a variant of `f` that does not keep the application (`keepsApplication`) match
-`args` as they stand, and where such a pattern is a normal-form pattern of the variant, the
-argument is one of the irreducible patterns `irrs`. -/
+patterns of a variant of `f` that does not keep the application (`Variant.keepsApplication`)
+match `args` as they stand, and where such a pattern is a normal-form pattern of the variant,
+the argument is one of the irreducible patterns `irrs`. -/
 def rewritingVariant (T : GTheory Sig) (irrs : List Sig.GTermPattern) (f : Sig.FunSym)
     (args : List Sig.GTermPattern) : Bool :=
   match variantsOf T f args.length with
   | none => false
   | some V => V.cases.any fun c =>
-      !keepsApplication f c && (matchTermPatList c.args args []).isSome
+      !c.keepsApplication f && (matchTermPatList c.args args []).isSome
         && (c.args.zip args).all fun pa => !c.normal.contains pa.1 || irrs.contains pa.2
 
 /-- **The irreducibility test of the search**, a disjunct of its leaf closer (`checkCloserT`).
@@ -222,12 +227,12 @@ With the context's definitions substituted (`ctxDefs`), and patterns compared as
   (`Constraint.irreducibleAC`), the closer by heads refutes it (`irreducibleHead`): that
   condition is read by heads only, by the closer the kernel evaluates.
 
-Untrusted: the kernel does not evaluate it.  A leaf it closes is closed in Lean's context, so a
-theory that records a table of variants gives its lemma set what refutes the last shape; one the
-closer by heads closes is closed by that closer (`Search.leafHint`). -/
+The kernel evaluates it as the reflected closer `NamedCloser.irreducible`, on a leaf no earlier
+closer closes, the closer by heads among them (`Search.leafHint`); it is sound by the laws of the
+carrier's tables (`irreducibleClash_sound`). -/
 def irreducibleClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   (!(acIrreducibles ctx).isEmpty && irreducibleHead registry ctx) ||
-  let irrs := irreducibles ctx
+  let irrs := irreducibleApps ctx
   !irrs.isEmpty &&
     let T := registry.theory
     let defs := ctxDefs T ctx
@@ -328,8 +333,8 @@ def variantPruned (T : GTheory Sig) (atoms : List TermMetaId) (args : List Sig.G
 
 /-- **The table leaves the application `f(args)` one case, its own**: of the cases of `f`'s
 table, the arguments prune every one but one (`variantPruned`, with the metavariables `atoms`
-the context pins to atoms), which keeps the application (`keepsApplication`), with the arguments
-themselves for its argument patterns and no side equation.  Its split would add
+the context pins to atoms), which keeps the application (`Variant.keepsApplication`), with the
+arguments themselves for its argument patterns and no side equation.  Its split would add
 `irreducible (f(args))` and nothing else: what the sorts of its arguments say already.
 `'g'^~x`, with `~x` a fresh name. -/
 def oneCase (T : GTheory Sig) (atoms : List TermMetaId) (f : Sig.FunSym)
@@ -340,7 +345,7 @@ def oneCase (T : GTheory Sig) (atoms : List TermMetaId) (f : Sig.FunSym)
       match V.cases.filter fun c => !variantPruned T atoms args c with
       | [c] =>
           let θ := variantSubst T (metaCeil (args.flatMap (·.metas))) c.args args
-          keepsApplication f c && c.eqs.isEmpty && decide (c.args.map (·.subst θ) = args)
+          c.keepsApplication f && c.eqs.isEmpty && decide (c.args.map (·.subst θ) = args)
       | _ => false
 
 /-- **The case of a variant**, for the equation of `side = f(args)` with `r` in `ctx`, with new

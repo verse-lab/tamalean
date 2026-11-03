@@ -361,8 +361,7 @@ inductive Plan (Sig : GProtocolSignature) : Type where
 
 /-- **A reflected closer, by name**: a certified Boolean test the checker runs on a leaf a plan
 closes by it (`checkLeafPlan`), and nothing else.  One for each test the search judges a leaf
-closed by (`Search.leafCloses`, `Search.patternCloses`), in the search's order, but the two that
-fire only over a theory with a table of variants or a group (`Search.LeafTest`):
+closed by (`Search.leafCloses`, `Search.patternCloses`):
 
 * the syntactic closer (`syntactic`, for `checkCloserF`): complementary atoms, an observed action
   against a time-universal negative one, two rules at one slot, a fresh name equated with an
@@ -382,7 +381,11 @@ fire only over a theory with a table of variants or a group (`Search.LeafTest`):
 * an irreducible application equated with a term of another head or a sorted name
   (`irreducibleHead`), decided by heads and sorts;
 * a sort condition on an application whose variants all have a head (`variantSort`, for
-  `variantSortClash`). -/
+  `variantSortClash`);
+* the two tests that fire only over a theory with a table of variants or a group: an irreducible
+  application its normal form or a rewriting case of its table refutes (`irreducible`, for
+  `irreducibleClash`), and a group term whose degree no term it is equated with or sorted as has
+  (`groupConflict`), sound by the carrier's laws of its tables and groups. -/
 inductive NamedCloser where
   | syntactic
   | clashEquation
@@ -400,12 +403,14 @@ inductive NamedCloser where
   | pattern (k : Nat)
   | irreducibleHead
   | variantSort
+  | irreducible
+  | groupConflict
   deriving @[expose] DecidableEq, Inhabited, Repr
 
 /-- How a leaf of a `LeafPlan` is closed: **in Lean's context** (`lean`), where the leaf is an
 obligation `CtxRealized registry dt leaf → False` that the tactic closes with Lean's automation
-on the leaf's constraints as hypotheses (a leaf of a plan by hand, or one only a test of a theory
-judged closed, which has no reflected closer); or by **one named reflected closer** on the leaf's
+on the leaf's constraints as hypotheses (a leaf of a plan by hand that no test of the search
+closes); or by **one named reflected closer** on the leaf's
 constraints at the positions `keep` (`closer`), which the kernel evaluates on those alone.  The
 search names the few constraints the closer needs (`Search.leafKeep`): a closer that holds of
 some of a leaf's constraints closes the leaf, since a realization of the leaf realizes them. -/

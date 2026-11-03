@@ -33,7 +33,7 @@ of an honest fresh name, so it declines this one, and the search solves it by th
 that equation for `?7` in the group of xor (`solveFor`), and the attacker's knowledge of
 `~r ⊕ h(…)` is again the `coerce` of a received output, which the search takes from the reader's
 nonce.  A leaf that sorts such a sum fresh, of two summands or of three with a hash among them, is
-closed: no instance of it is a name (`Search.groupConflict`, by the degrees of the group of xor).
+closed: no instance of it is a name (`Checker.groupConflict`, by the degrees of the group of xor).
 The search goes on chasing the readers' states.  Past the chase bound on the reader's state
 `Reader`, and past the raw-chase bound on the attacker's knowledge of a sum, the search defers
 those chases to its last tier and takes them there.  The first eight leaves of the failure run out

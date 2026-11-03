@@ -73,16 +73,16 @@ variable {Sig : GProtocolSignature}
 /-! ## The leaves of a plan, as data -/
 
 meta unsafe def evalLeavesImpl (e : Expr) :
-    MetaM (Except String (List (List ConstraintD × LeafHint × Search.LeafTest))) := do
-  evalExpr (Except String (List (List ConstraintD × LeafHint × Search.LeafTest)))
+    MetaM (Except String (List (List ConstraintD × LeafHint × NamedCloser))) := do
+  evalExpr (Except String (List (List ConstraintD × LeafHint × NamedCloser)))
     (← mkAppM ``Except #[mkConst ``String, ← mkAppM ``List #[← mkAppM ``Prod
       #[← mkAppM ``List #[mkConst ``ConstraintD], ← mkAppM ``Prod #[mkConst ``LeafHint,
-        mkConst ``Search.LeafTest]]]]) e
+        mkConst ``NamedCloser]]]]) e
 
 /-- Evaluate `Search.leafPlanLeaves …` with the engine's compiled code. -/
 @[implemented_by evalLeavesImpl]
 meta def evalLeaves (_e : Expr) :
-    MetaM (Except String (List (List ConstraintD × LeafHint × Search.LeafTest))) :=
+    MetaM (Except String (List (List ConstraintD × LeafHint × NamedCloser))) :=
   return .error "not evaluated"
 
 /-! ## Proving the leaves -/
@@ -107,7 +107,7 @@ closer that judged it closed, and whether the leaf tactics close it. -/
 structure LeafOutcome where
   idx : Nat
   lean : Bool
-  closer : Search.LeafTest
+  closer : NamedCloser
   closed : Bool
 
 /-- What happened to the leaves of one lemma. -/
@@ -208,7 +208,7 @@ meta def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : T
     out.set { res with axioms := (allowed.filter axioms.contains).toArray }
 
 /-- How often each test of `ts` occurs, as text: `syntactic ×11, openContra ×4`. -/
-meta def testCounts (ts : List Search.LeafTest) : String :=
+meta def testCounts (ts : List NamedCloser) : String :=
   let names := ts.map (·.name)
   ", ".intercalate (names.eraseDups.map fun n => s!"{n} ×{(names.filter (· == n)).length}")
 

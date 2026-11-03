@@ -280,7 +280,7 @@ private def asSolution :
 -- `~3 = ~1 ⊕ ~2` has no solution.  The equation defines the sorted `~3`, so the search does not
 -- solve it, and its only moves split the names of the sum sorted fresh; but the leaf test closes
 -- it first, whether or not the context knows `~1` and `~2` distinct: a sum of two names has two
--- summands, modulo 2 none, and a name one (`Search.groupConflict`; §4 has the leaf closed in
+-- summands, modulo 2 none, and a name one (`Checker.groupConflict`; §4 has the leaf closed in
 -- Lean's context)
 #guard (Search.acceptedMoves registry {}
   [isFresh (mv 1), isFresh (mv 2), isFresh (mv 3), eq (mv 3) (xorP (mv 1) (mv 2))] {}).all

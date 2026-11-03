@@ -95,8 +95,8 @@ info: 'Tamalean.Test.Spthy.DHExponent.exponent_secret' depends on axioms: [prope
 #print axioms exponent_secret
 
 /-! The leaves of the two plans, where the search's oracle sends them, and that the leaf tactics
-close them: all in Lean's context, those of the irreducibility test (`irreducibleClash`) too; the
-second plan has none. -/
+close them too: all by a reflected closer, those of the irreducibility test (`irreducibleClash`)
+too; the second plan has none. -/
 
 /--
 info: used_registered: 2 leaves; 2 by a reflected closer (atomDistinctClash ×1, openContra ×1), all closed by the leaf tactics too

@@ -35,11 +35,9 @@ is the hypothesis context, and the solvers are `omega` and `grind`.
 * Every tactic that closes a goal by a plan (`certify`, `certify_leaf`, `certify_all_traces`, the
   combinators, `check`, `check_open`, `check_open_partial`, `rclose`) closes so the leaves the
   plan sends to Lean's context (`closeWithLeafPlan`, `handPlanCheckCore`, in
-  `RefutationInteractive.lean`): a leaf of a plan by hand that no test of the search closes, and
-  a leaf that only a test of a theory with a table of variants or a group closes
-  (`Search.LeafTest`), which has no reflected closer yet.  Every other leaf of the search's plans,
-  and every case a step tactic closes at once, is closed by the reflected closer of its test,
-  which the kernel evaluates.
+  `RefutationInteractive.lean`): a leaf of a plan by hand that no test of the search closes.
+  Every leaf of the search's plans, and every case a step tactic closes at once, is closed by the
+  reflected closer of its test, which the kernel evaluates.
 
 Soundness comes from the kernel alone: a tactic here may fail, and it never makes a goal
 closable that is not a theorem.
@@ -147,7 +145,7 @@ def registryFacts (sig registry : Expr) (criteria? : Option Expr) :
     facts := facts ++ alien
   return facts
 
-/-- **The facts a leaf of a group conflict gets besides** (`Search.groupConflict`):
+/-- **The facts a leaf of a group conflict gets besides** (`Checker.groupConflict`):
 `T.argwise f = true` for every symbol the carrier normalizes argument-wise (`Leaf.norm_argwise1`,
 …).  The theory's lemmas on degrees read the normal forms of a product's factors, of which such
 an application, which the realization keeps as a constructor tree, is its own, and they count
@@ -838,7 +836,7 @@ inductive Outcome where
 realize it (`realizeLeaf`), and run the closer (`closeRealized`), at the recursion depth
 `leafRecDepth`.  A closed leaf's proof is one auxiliary theorem, which the kernel checks when it
 is added.  A leaf the closer does not close is left realized, as a goal.  On a leaf of a group
-conflict (`group`, `Search.groupConflict`) the closer gets the theory's lemmas on degrees, and the
+conflict (`group`, `Checker.groupConflict`) the closer gets the theory's lemmas on degrees, and the
 leaf the facts they read (`argwiseFacts`).
 
 The theorem is closed over the leaf's context with the context's let-variables unfolded

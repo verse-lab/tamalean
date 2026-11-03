@@ -30,7 +30,7 @@ metavariable.  The messages below are pinned.  The full report of `certify`, and
   chain can take the theory's deconstructions (`d_xor`), whose `KD` premise `x ⊕ y` the checker
   equates with the output as a whole.  A case that equates the secret, a fresh name, with a sum of
   two summands, or a pair with one, is closed by the degrees of the group of xor
-  (`Search.groupConflict`), and the search goes on solving the chains' ends for a variable in
+  (`Checker.groupConflict`), and the search goes on solving the chains' ends for a variable in
   the group (`solveFor`), through the outputs of `R`.  The reported leaf runs out of fuel on the
   attacker's knowledge of a sum that grows by one output of `R` each round: the origin of its
   `KU`, a `coerce` whose chain from the output ends with `d_xor_0`, and the equation that step

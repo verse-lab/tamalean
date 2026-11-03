@@ -18,7 +18,7 @@ meta import Tamalean.Theories
 
 Three models whose rules read a product or a sum by a pattern that no such term equals, or
 equals only where two names are one.  Before the search read the degrees of a group
-(`Search.groupConflict`) and split a product of fresh names sorted as a name on its names
+(`Checker.groupConflict`) and split a product of fresh names sorted as a name on its names
 (`Search.splitEqMoves`), `certify` was stuck at such a leaf, or ran out of fuel after it.
 
 * `spthy/dh_product_atoms.spthy` keeps its products under exponents, so it is multiplication
@@ -48,10 +48,9 @@ equals only where two names are one.  Before the search read the degrees of a gr
   both of degree `0` modulo 2, and `~a ⊕ ~b ⊕ ~c` read by a hash, of degree `0` at the hashes,
   were stuck, and are closed now.
 
-A leaf only the degrees of a group close (`groupConflict`) has no reflected closer yet: `certify`
-closes it in Lean's context, by `grind` with the group's lemmas on degrees.  The logs of
-`#grind_leaves` count those leaves (in Lean's context) apart from the others (by a reflected
-closer).
+A leaf the degrees of a group close (`groupConflict`) goes to that test's reflected closer, sound
+by the carrier's degree law; the logs of `#grind_leaves` show that the leaf tactics close it in
+Lean's context too, by `grind` with the group's lemmas on degrees.
 -/
 
 @[expose] public section
@@ -91,10 +90,10 @@ do not close them, and trying takes the command past the default heartbeats. -/
 
 /--
 info: no_name: 0 leaves, all in Lean's context and closed
-no_hash: 4 leaves; 1 in Lean's context, all closed; 3 by a reflected closer (freshTwiceClash ×3), the leaf tactics close 0, not 0 (freshTwiceClash), 1 (freshTwiceClash), 2 (freshTwiceClash)
-no_hash_odd: 2 leaves, all in Lean's context and closed
+no_hash: 4 leaves; 4 by a reflected closer (freshTwiceClash ×3, groupConflict ×1), the leaf tactics close 1, not 0 (freshTwiceClash), 1 (freshTwiceClash), 2 (freshTwiceClash)
+no_hash_odd: 2 leaves; 2 by a reflected closer (groupConflict ×2), all closed by the leaf tactics too
 read_mixed: 3 leaves; 3 by a reflected closer (openContra ×2, syntactic ×1), all closed by the leaf tactics too
-total: 9 leaves; 3 in Lean's context, all closed; 6 by a reflected closer, of which the leaf tactics close 3; axioms: propext, Classical.choice, Quot.sound
+total: 9 leaves; 0 in Lean's context, all closed; 9 by a reflected closer, of which the leaf tactics close 6; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 set_option maxHeartbeats 400000 in
@@ -170,11 +169,11 @@ theorem no_triple : Lemmas.no_triple := by
 
 /--
 info: recovered_generated: 0 leaves, all in Lean's context and closed
-no_name: 1 leaf, in Lean's context and closed
-no_hash: 1 leaf, in Lean's context and closed
+no_name: 1 leaf; 1 by a reflected closer (groupConflict ×1), all closed by the leaf tactics too
+no_hash: 1 leaf; 1 by a reflected closer (groupConflict ×1), all closed by the leaf tactics too
 read_mixed: 4 leaves; 4 by a reflected closer (syntactic ×2, openContra ×1, atomDistinctClash ×1), the leaf tactics close 2, not 1 (openContra), 3 (atomDistinctClash)
 no_triple: 4 leaves; 4 by a reflected closer (freshTwiceClash ×3, atomDistinctClash ×1), the leaf tactics close 0, not 0 (freshTwiceClash), 1 (freshTwiceClash), 2 (freshTwiceClash), 3 (atomDistinctClash)
-total: 10 leaves; 2 in Lean's context, all closed; 8 by a reflected closer, of which the leaf tactics close 2; axioms: propext, Classical.choice, Quot.sound
+total: 10 leaves; 0 in Lean's context, all closed; 10 by a reflected closer, of which the leaf tactics close 4; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [recovered_generated, no_name, no_hash, read_mixed, no_triple]
@@ -210,10 +209,10 @@ theorem no_hash : Lemmas.no_hash := by
   certify
 
 /--
-info: no_name: 1 leaf, in Lean's context and closed
-no_pair: 1 leaf, in Lean's context and closed
-no_hash: 1 leaf, in Lean's context and closed
-total: 3 leaves; 3 in Lean's context, all closed; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
+info: no_name: 1 leaf; 1 by a reflected closer (groupConflict ×1), all closed by the leaf tactics too
+no_pair: 1 leaf; 1 by a reflected closer (groupConflict ×1), all closed by the leaf tactics too
+no_hash: 1 leaf; 1 by a reflected closer (groupConflict ×1), all closed by the leaf tactics too
+total: 3 leaves; 0 in Lean's context, all closed; 3 by a reflected closer, of which the leaf tactics close 3; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [no_name, no_pair, no_hash]

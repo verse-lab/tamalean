@@ -67,12 +67,12 @@ private def leaf : Ctx S :=
 
 #guard NamedCloser.sortedClash.check registry {} leaf
 /- The closer reads the equation and the sort condition the clash is between… -/
-#guard leafKeep registry {} (some (.closer .sortedClash)) leaf ==
+#guard leafKeep registry {} (some .sortedClash) leaf ==
   [false, true, false, false, true, false]
 /- …and a proof in Lean's context falls back to every constraint: the leaf has no facts of steps
 to leave out. -/
-#guard leafKeepWide registry {} (some (.closer .sortedClash)) leaf == List.replicate 6 true
-/- A leaf no test judged closed keeps every constraint. -/
+#guard leafKeepWide registry {} (some .sortedClash) leaf == List.replicate 6 true
+/- A leaf no closer judged closed keeps every constraint. -/
 #guard leafKeep registry {} none leaf == List.replicate 6 true
 
 end Leaf

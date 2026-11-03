@@ -25,10 +25,10 @@ of `spthy/dh_exponent.spthy` (Tamarin's Diffie–Hellman theory under implicit p
 3. decomposition under irreducibility (`Reduction.irreducibleEq`): what it adds, through the
    context's definitions and the open comparison too, and what it rejects;
 4. a plan of the two with an explicit leaf for every case (`checkLeafPlan`);
-5. the leaves of the search's irreducibility test (`irreducibleClash`), closed in Lean's
-   context by `grind_leaf`: an irreducible exponentiation against a term with another head, and
-   one whose arguments are those of a variant that rewrites it, with the Diffie–Hellman group's
-   lemma set (`Tamalean/Theories/DHGroup/Leaves.lean`);
+5. the leaves of the search's irreducibility test (`irreducibleClash`), closed by its reflected
+   closer and, in Lean's context, by `grind_leaf`: an irreducible exponentiation against a term
+   with another head, and one whose arguments are those of a variant that rewrites it, with the
+   Diffie–Hellman group's lemma set (`Tamalean/Theories/DHGroup/Leaves.lean`);
 6. the solved check's condition on an irreducible pattern;
 7. a table of variants of a symbol other than `exp`, on a carrier of its own: `fst`, whose
    argument is a pair or whose application is irreducible.
@@ -340,13 +340,14 @@ example :
 
 end Plans
 
-/-! ## 5. Leaves closed in Lean's context
+/-! ## 5. The leaves of the irreducibility test
 
-The search judges these leaves closed by its irreducibility test (`irreducibleClash`), which the
-kernel does not run, and `certify` closes them in Lean's context: `grind_leaf` states an
-irreducible pattern as the hypothesis that its instance is its own normal form, and `grind`
-refutes the leaf by the distinctness of constructor applications or by the Diffie–Hellman
-group's lemmas on an irreducible exponentiation. -/
+The search judges these leaves closed by its irreducibility test (`irreducibleClash`), and
+`certify` closes them by its reflected closer (`NamedCloser.irreducible`), which the kernel
+evaluates, sound by the laws of the carrier's tables (`irreducibleClash_sound`).  Lean's context
+closes them too: `grind_leaf` states an irreducible pattern as the hypothesis that its instance is
+its own normal form, and `grind` refutes the leaf by the distinctness of constructor applications
+or by the Diffie–Hellman group's lemmas on an irreducible exponentiation. -/
 
 section Leaves
 
@@ -410,6 +411,22 @@ example : irreducibleClash registry baseExp = true := by decide
 
 example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt baseExp → False := by
   grind_leaf
+
+/-- **The kernel's closer**: the test, evaluated by the kernel, and its soundness theorem, by
+heads and by the rewriting law of `exp`'s table. -/
+example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt vsPair → False :=
+  irreducibleClash_sound registry vsPair (by decide)
+
+example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt baseExp → False :=
+  irreducibleClash_sound registry baseExp (by decide)
+
+/-- **A condition on a metavariable says nothing**, whatever the context's definitions make the
+metavariable: the instance of `?0` under normal values is a normal form, so `exp(?1, one)`,
+which `?0` is defined as, may be the value of `?0` as well.  The test reads only the conditions
+on applications (`irreducibleApps`). -/
+example :
+    irreducibleClash registry [.irreducible (mv 0), eq (mv 0) (expP (mv 1) oneP)] = false := by
+  decide
 
 /-- **A context the test leaves open**: two irreducible exponentiations may be equal. -/
 example :

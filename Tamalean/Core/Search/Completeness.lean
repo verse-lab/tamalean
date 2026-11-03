@@ -81,8 +81,8 @@ from them, and a fourth, of what `certify` gets, from the third:
   (`OutOfFuel`: it has a move there, which costs fuel) or gives an attack (`AttackAt`).
 * **`certify` is never stuck** (`certifyData_never_stuck`).  With any fuel, what the search answers
   `certify` (`certifyData`) is the plan it found, converted with a hinted leaf for every case
-  (`leafPlanData`), which hands no leaf to Lean's context (`synthPlanE_leanLeaves_nil`: neither
-  test of a theory without a reflected closer fires in the scope) and which the kernel's plan
+  (`leafPlanData`), which hands no leaf to Lean's context (`leafPlanOf_leanLeaves_nil`: every
+  test of the search is a reflected closer) and which the kernel's plan
   checker accepts with no obligation (`checkLeafPlan_leafPlanOf`), so that the plan refutes the
   seed over the traces the criteria keep, with nothing proved in Lean's context
   (`certifyData_plan_refutes`); or a trace on which the Boolean the kernel evaluates before
@@ -314,12 +314,9 @@ ran out of fuel (`synthPlanE_more_fuel`): the same plan, or the same failure at 
 move.
 
 **Outside the statements.**  The oracle hints every leaf to the reflected closer of the test that
-closes it, which the checker evaluates, but a leaf only the irreducibility test beyond heads or
-the group conflict closes, which have no reflected closer: such a leaf is handed to Lean's
-context (`LeafHints`).  Neither fires in a context the checker reaches from a seed of the scope,
-which has no normal-form condition, over a carrier without a group (`leafHint_ne_lean`), so the
-plan of a lemma of the scope hands no leaf to Lean's context (`synthPlanE_leanLeaves_nil`), and
-nothing is assumed of `omega` or `grind`.  Outside the statements are the tactic's rebuilding of
+closes it, which the checker evaluates (`LeafHints`), so the plan of a lemma hands no leaf to
+Lean's context (`leafPlanOf_leanLeaves_nil`), and nothing is assumed of `omega` or `grind`.
+Outside the statements are the tactic's rebuilding of
 the data as the terms the kernel checks and the resources the search and the kernel take.
 `certifyData` picks a trace by the Boolean the kernel evaluates (`SearchGoals.leafTrace`,
 `Wanted.accepts`), so nothing is assumed of that choice.
@@ -1140,9 +1137,8 @@ structure CarrierFacts (registry : GRuleRegistry Sig) : Prop where
   /-- What the invariant reads: the reductions of an equational theory have no case, and both
   rewrites keep the invariants.  Read by `Reached.invariant` and `BuiltFromSolved.violates`. -/
   invariant : InvariantFacts registry
-  /-- What the search reads: its moves supply data that pass the shape tests, and its judgement
-  on groups closes no leaf.  Read by `SearchNamesUnprimed.of_scope` and
-  `synthPlanE_leanLeaves_nil`. -/
+  /-- What the search reads: its moves supply data that pass the shape tests.  Read by
+  `SearchNamesUnprimed.of_scope`. -/
   search : SearchFacts registry
   /-- What the construction and the moves read of terms: equated patterns have one value,
   normalization commutes with every constructor, the argument-wise gate admits every
@@ -1157,7 +1153,7 @@ argument-wise at every constructor (`ModelScope.argwise`). -/
 theorem ModelScope.carrierFacts {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     (M : ModelScope registry D) : CarrierFacts registry where
   invariant := .of_structural M.theory.1 M.theory.2.1 M.theory.2.2
-  search := .of_structural M.theory.1 M.theory.2.2
+  search := .of_structural M.theory.1
   terms := .of_structural M.theory.1 M.argwise
 
 /-- **Every graph source of a model of the scope keeps the invariant**
@@ -5184,63 +5180,6 @@ theorem synthPlanE_leafPlanData {registry : GRuleRegistry Sig}
     synthPlanE_leafPlanOf (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope) h
   exact leafPlanData_ok_of_tables S.model.tables hlp (synthPlanE_leaves_ruleIn S h hlp)
 
-/-- **The irreducibility test beyond heads does not fire on a context without a normal-form
-condition**: it reads the normal-form conditions of the context's expansion (`irreducibles`,
-`acIrreducibles`), and the expansion has none. -/
-theorem irreducibleClash_eq_false {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (h : NoNormalFormCondition ctx) : irreducibleClash registry (readCtx ctx) = false := by
-  have hc : ∀ c ∈ readCtx ctx, c.isIrreducible = false := by
-    intro c hc
-    rcases Ctx.mem_expand hc with hc | ⟨s, k, t, l, -, rfl⟩
-    · cases c with
-      | irreducible p => exact absurd hc (h p).1
-      | irreducibleAC p => exact absurd hc (h p).2
-      | _ => rfl
-    · rfl
-  have h₁ : irreducibles (readCtx ctx) = [] := List.filterMap_eq_nil_iff.mpr fun c hm => by
-    have := hc c hm
-    cases c <;> first | rfl | simp [Constraint.isIrreducible] at this
-  have h₂ : acIrreducibles (readCtx ctx) = [] := List.filterMap_eq_nil_iff.mpr fun c hm => by
-    have := hc c hm
-    cases c <;> first | rfl | simp [Constraint.isIrreducible] at this
-  simp [irreducibleClash, h₁, h₂]
-
-/-- **The oracle hints no leaf to Lean's context** where the group conflict does not fire, at a
-context without a normal-form condition: it hints a leaf there only where no reflected closer
-closes it, and a test of a theory does, the irreducibility test beyond heads (`irreducibleClash`),
-which reads normal-form conditions, or the group conflict (`groupConflict`).  Every context the
-checker reaches from a seed of the scope is such a context (`Invariant.noNormalForm`): the
-scope's carrier has no table of variants, which a normal-form condition comes from; and the group
-conflict fires at none, the scope's carrier having no group (`SearchFacts.noGroupConflict`). -/
-theorem leafHint_ne_lean {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    (hg : ∀ ctx : Ctx Sig, groupConflict registry ctx = false) (h : NoNormalFormCondition ctx)
-    (c : LeafTest) :
-    leafHint registry D ctx ≠ some (.lean, c) := by
-  unfold leafHint
-  split
-  · simp
-  · simp [LeafTest.holds, irreducibleClash_eq_false h, hg]
-
-/-- **The plan `certify`'s search finds hands no leaf to Lean's context**, on a model and a seed
-of the scope: such a leaf would be one the oracle hints there (`leafPlanOf_leanLeaves`), at a
-context the checker reaches (`synthPlanE_leaves_reached`), which has no normal-form condition
-(`Invariant.noNormalForm`), where the group conflict does not fire
-(`SearchFacts.noGroupConflict`), so the oracle hints none there (`leafHint_ne_lean`).  So every
-leaf of the converted plan goes to the reflected closer of the test that judged it closed. -/
-theorem synthPlanE_leanLeaves_nil {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {fuel : Nat} {ctx₀ : Ctx Sig} {heads : List (TransparentHead registry)}
-    {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (S : Scope registry D ctx₀ heads fresh order) {p : Plan Sig} {lp : LeafPlan Sig}
-    {acc : LeafAcc Sig} (h : synthPlanE registry D fuel ctx₀ = .ok p)
-    (hlp : leafPlanOf registry D false {} (Supply.ofCtx ctx₀) ctx₀ p = some (lp, acc)) :
-    acc.leanLeaves = [] := by
-  refine List.eq_nil_iff_forall_not_mem.mpr fun x hx => ?_
-  have hi := (synthPlanE_leaves_reached (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
-    h hlp x hx).invariant S.toAnyCriteriaScope S.model.kuLogged
-  obtain ⟨c, hc⟩ := leafPlanOf_leanLeaves hlp x hx
-  exact leafHint_ne_lean S.model.carrierFacts.search.noGroupConflict hi.noNormalForm c hc
-
 /-- **`certify` is never stuck.**  On a model and a seed of the scope, with any fuel, what the search
 answers `certify` when asked for an attack on the lemma `φ` (`certifyData`, with a trace of `φ`'s
 negation wanted, that the built-in criteria keep where `builtinCriteria`) is
@@ -5249,7 +5188,7 @@ negation wanted, that the built-in criteria keep where `builtinCriteria`) is
   every leaf hinted to the reflected closer of the test that judged it closed, which the tactic
   hands the kernel's plan checker; the data encode the plan `leafPlanOf` converts and no leaf in
   Lean's context, and the plan checker accepts that plan with no obligation
-  (`checkLeafPlan_leafPlanOf`, `synthPlanE_leanLeaves_nil`), so that the checker's soundness
+  (`checkLeafPlan_leafPlanOf`, `leafPlanOf_leanLeaves_nil`), so that the checker's soundness
   theorem refutes the seed over the traces the criteria keep, with nothing proved in Lean's
   context (`certifyData_plan_refutes`, for the data of criteria with certified sources);
 * or a trace, encoded, on which the Boolean the kernel evaluates before the tactic reports it is
@@ -5266,8 +5205,8 @@ negation wanted, that the built-in criteria keep where `builtinCriteria`) is
 Proved from the search's statement (`synthPlanE_never_stuck`), and from what
 `certifyData` is proved to take of the search: its plan, converted and encoded
 (`synthPlanE_leafPlanData`) into a plan the checker accepts (`leafPlanData_accepted`) with no
-leaf in Lean's context, since neither test of a theory without a reflected closer fires in the
-scope (`synthPlanE_leanLeaves_nil`), and the trace of a leaf that gives an attack
+leaf in Lean's context, since every test of the search is a reflected closer
+(`leafPlanOf_leanLeaves_nil`), and the trace of a leaf that gives an attack
 (`certifyData_trace`).
 
 **Nothing is assumed of `omega` or `grind`**: the plan leaves them nothing to close.  Outside the
@@ -5304,7 +5243,7 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
   | plan d =>
       obtain ⟨p, hp, hd⟩ := certifyData_plan hc
       obtain ⟨lp, acc, hlp, henc, hleaves, hchk⟩ := leafPlanData_accepted hd
-      rw [synthPlanE_leanLeaves_nil S hp hlp] at hleaves hchk
+      rw [leafPlanOf_leanLeaves_nil hlp] at hleaves hchk
       exact .inl ⟨p, d, lp, acc, hp, hd, rfl, hlp, henc,
         (Option.some.inj hleaves).symm, hchk⟩
   | trace d text =>
@@ -5352,7 +5291,7 @@ theorem certifyData_plan_refutes {registry : GRuleRegistry Sig}
     ¬ CtxRealized registry dt ctx₀ := by
   obtain ⟨p, hp, hd⟩ := certifyData_plan h
   obtain ⟨lp, acc, hlp, -, -, hchk⟩ := leafPlanData_accepted hd
-  rw [synthPlanE_leanLeaves_nil S hp hlp] at hchk
+  rw [leafPlanOf_leanLeaves_nil hlp] at hchk
   subst hD
   exact checkLeafPlan_sound_graph registry R G hsources hv hn lp ctx₀ [] hchk
     (fun _ h => nomatch h)

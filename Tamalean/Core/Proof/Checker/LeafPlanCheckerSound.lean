@@ -15,6 +15,7 @@ import Tamalean.Core.Proof.Checker.SyntacticCloserSound
 import Tamalean.Core.Normalized.NodeSound
 import Tamalean.Core.Search.SeedSound
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
+import Tamalean.Core.Proof.Constraints.GroupConflictSound
 
 /-!
 # The plan checker: the proofs
@@ -27,8 +28,9 @@ and a sort condition no term meets on the context's expansion, which a realized 
 (`CtxRealized.expand`), by `clashEquation_sound`, `openContra_sound`, `atomDistinctClash_sound`,
 `sortedClash_sound`, `timeGuardClash_sound`, `orderClash_sound`, `cyclicOrder_sound`,
 `slotEqClash_sound`, `adjacentClash_sound`, `occursClash_sound`, `sortConflict_sound`,
-`irreducibleHead_sound` and `variantSortClash_sound`; a step that takes one fresh name twice on
-the context, by `freshTwiceClash_sound`; a forbidden pattern on the context, by its own
+`irreducibleHead_sound`, `variantSortClash_sound`, and, from the laws of the carrier's tables and
+groups, `irreducibleClash_sound` and `groupConflict_sound`; a step that takes one fresh name twice
+on the context, by `freshTwiceClash_sound`; a forbidden pattern on the context, by its own
 certificate.  A leaf
 gives its closer the constraints at the positions its hint names (`Ctx.atPositions`), which are
 constraints of the leaf, so a realization of the leaf realizes them (`CtxRealized.atPositions`);
@@ -123,6 +125,10 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRul
   | irreducibleHead =>
       exact irreducibleHead_sound registry ctx.expand h (CtxRealized.expand hreal)
   | variantSort => exact variantSortClash_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | irreducible =>
+      exact irreducibleClash_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | groupConflict =>
+      exact groupConflict_sound registry ctx.expand h (CtxRealized.expand hreal)
 
 /-- Every constraint at a position of `ctx` is a constraint of `ctx`. -/
 theorem Ctx.mem_of_mem_atPositions {ctx : Ctx Sig} {keep : List Nat} {c : Constraint Sig}

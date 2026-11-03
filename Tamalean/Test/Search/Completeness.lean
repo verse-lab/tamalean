@@ -269,7 +269,7 @@ structures of hypotheses, one for each known gap.  This file checks
   (`checkReductionFromG_decomposition`, `Reached.holds`), the search's steps as its model's
   (`synthPlanE_leaves`, `synthPlanE_more_fuel`), and the plan checker's acceptance of the
   converted plan with no leaf in Lean's context (`checkLeafPlan_leafPlanOf`,
-  `synthPlanE_leanLeaves_nil`), use the standard axioms only: the gaps are hypotheses, and
+  `leafPlanOf_leanLeaves_nil`), use the standard axioms only: the gaps are hypotheses, and
   nothing else is assumed;
 * that the scope is not empty: MinimalPSK (`Tamalean/Examples/Minimal/MinimalPSK.lean`), with the
   data of its criteria and its source table, meets the model's part (`ModelScope`); its criteria
@@ -481,10 +481,10 @@ info: 'Tamalean.Core.Refutation.Search.leafPlanData_accepted' depends on axioms:
 #print axioms leafPlanData_accepted
 
 /--
-info: 'Tamalean.Core.Refutation.Search.synthPlanE_leanLeaves_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.leafPlanOf_leanLeaves_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms synthPlanE_leanLeaves_nil
+#print axioms leafPlanOf_leanLeaves_nil
 
 /--
 info: 'Tamalean.Core.Refutation.Search.certifyData_trace' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -2155,7 +2155,7 @@ meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval documentedFields ``NoTheoryCases
 
-/-- info: (2, 2) -/
+/-- info: (1, 1) -/
 #guard_msgs in
 #eval documentedFields ``SearchFacts
 
