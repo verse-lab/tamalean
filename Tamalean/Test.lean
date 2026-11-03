@@ -48,6 +48,7 @@ public import Tamalean.Test.Redundancy.FreshNames
 public import Tamalean.Test.Redundancy.FreshNamesXor
 public import Tamalean.Test.Redundancy.GroundCriteria
 public import Tamalean.Test.Redundancy.Merges
+public import Tamalean.Test.Redundancy.MergesModulo
 public import Tamalean.Test.Redundancy.NoIEquality
 public import Tamalean.Test.Redundancy.NodeReaders
 public import Tamalean.Test.Redundancy.NonRedundantTraces
