@@ -101,7 +101,7 @@ theorem leafCloses_eq_any (registry : GRuleRegistry Sig) (D : CriteriaData Sig) 
       ([LeafTest.closer .syntactic, .closer .clashEquation, .closer .openContra,
         .closer .sortedClash, .closer .atomDistinct, .closer .timeGuard, .closer .order,
         .closer .cyclic, .closer .slotEq, .closer .adjacent, .closer .occurs, .irreducible,
-        .closer .sortConflict, .groupConflict, .closer .freshTwice]).any
+        .closer .sortConflict, .closer .variantSort, .groupConflict, .closer .freshTwice]).any
         (·.holds registry D ctx) := by
   simp only [leafCloses, LeafTest.holds, NamedCloser.check, readCtx, List.any_cons, List.any_nil,
     Bool.or_false, Bool.or_assoc]
@@ -117,7 +117,7 @@ theorem leafHint_isSome_of_closes {registry : GRuleRegistry Sig} {D : CriteriaDa
     refine leafHint_isSome ?_ hh
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
     rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl <;> simp [oracleTests, closerOrder]
+      rfl | rfl | rfl <;> simp [oracleTests, closerOrder]
   · obtain ⟨p, hp, hpc⟩ := List.any_eq_true.mp h
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hp
     refine leafHint_isSome (c := .closer (.pattern k)) (by simp [oracleTests, closerOrder, hk]) ?_

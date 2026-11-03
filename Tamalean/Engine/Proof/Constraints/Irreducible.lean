@@ -52,11 +52,15 @@ knows a theory: what a symbol's variants are is the carrier's table (`GTheory.va
   only through the closer by heads.
 * **The reflected closer by heads** (`irreducibleHead`).  The part of that test which compares
   heads and sorts: an irreducible application of `f` equated with an argument-wise application
-  of another symbol, a name the context sorts, a name, or another irreducible application of
-  another symbol.  An application irreducible up to the
-  arrangement of AC factors counts as one of its symbol too: its normal form is its canonical
-  arrangement, which keeps the head.  It normalizes no term, so the kernel evaluates it cheaply
-  (`NamedCloser.irreducibleHead`), and a leaf it closes needs no proof in Lean's context.
+  of another symbol, a constant whose normal form has another head (`true()`), a name the
+  context sorts, a name, or another irreducible application of another symbol.  An application
+  irreducible up to the arrangement of AC factors counts as one of its symbol too: its normal
+  form is its canonical arrangement, which keeps the head.  It normalizes constants only, so the
+  kernel evaluates it cheaply (`NamedCloser.irreducibleHead`), and a leaf it closes needs no
+  proof in Lean's context.
+* **The reflected closer on a sorted application with a table** (`variantSortClash`): a sort
+  condition on an application of a symbol each of whose variants has a result with a head, such
+  as a ground equation's head (`verify(?s, ?m, pk(?k))` normalizes to `true()` or to itself).
 
 The proofs about the two reductions and the closer are in `IrreducibleSound.lean`.
 -/
@@ -108,6 +112,12 @@ def variantsOf (T : GTheory Sig) (f : Sig.FunSym) (n : Nat) :
     Option (SymbolVariants Sig.toGTermSignature) :=
   T.variants.find? fun V => decide (V.sym = f) && V.arity == n
 
+/-- The carrier's table for `f` at `n` arguments, if it has one the search splits more than
+equations on (`SymbolVariants.equationsOnly`). -/
+def splitVariantsOf (T : GTheory Sig) (f : Sig.FunSym) (n : Nat) :
+    Option (SymbolVariants Sig.toGTermSignature) :=
+  (variantsOf T f n).filter (!·.equationsOnly)
+
 /-! ## The reflected closer by heads -/
 
 /-- **The irreducible applications of a context, after its definitions**: for each pattern the
@@ -124,8 +134,9 @@ def irreducibleHeads (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Si
 `some none` where every normal form is an atom (a pattern a sort condition is on, among `sorted`,
 or a name, which the normalizer fixes); `some (some g)` where every normal form is an
 application of `g` (one of the irreducible applications `irrs`, or an application of a symbol
-at which the normalizer is argument-wise); `none` where it does not know.  It normalizes no
-term. -/
+at which the normalizer is argument-wise); the head of its normal form, for a constant (a
+nullary application, as a ground equation's right-hand side `true()`); `none` where it does not
+know.  It normalizes constants only. -/
 def knownHead (T : GTheory Sig) (irrs : List (Sig.FunSym × Sig.GTermPattern))
     (sorted : List Sig.GTermPattern) (q : Sig.GTermPattern) : Option (Option Sig.FunSym) :=
   if sorted.contains q then some none else
@@ -133,7 +144,10 @@ def knownHead (T : GTheory Sig) (irrs : List (Sig.FunSym × Sig.GTermPattern))
   | some fp => some (some fp.1)
   | none =>
       match q with
-      | .func g _ => if T.argwise g then some (some g) else none
+      | .func g args =>
+          if T.argwise g then some (some g)
+          else if args.isEmpty then some (headOf (T.normTerm (.func g [])))
+          else none
       | .fresh _ | .const _ => some none
       | .metaVar _ => none
 
@@ -156,10 +170,10 @@ application
 * is what a sort condition says is a fresh or a public name; or
 * is a side of an equation (`ctxEqPairs`) whose other side's normal forms are no application of
   `f` by their head (`knownHead`): an application of another symbol at which the normalizer is
-  argument-wise, a name the context sorts, a name, or another irreducible application of another
-  symbol.
+  argument-wise, a constant whose normal form has another head, a name the context sorts, a name,
+  or another irreducible application of another symbol.
 
-It decides by heads and sorts, and normalizes no term: the part of the search's test
+It decides by heads and sorts, and normalizes constants only: the part of the search's test
 `irreducibleClash` that compares heads, which the kernel evaluates (`irreducibleHead_sound`). -/
 def irreducibleHead (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   if (headedPatterns ctx).isEmpty then false else
@@ -368,5 +382,25 @@ def checkVariantsReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx :
         | none => none
     | _ => none
   else none
+
+/-! ## The reflected closer on a sorted application with a table -/
+
+/-- **A sort condition on an application every variant of which has a head**
+(`NamedCloser.variantSort`): after the context's definitions, the condition is on an application
+`f(args)` of a symbol with a table of variants in the carrier, and the result of every case has a
+head its normal form surely has (`variantArgHead`).  By the table's law the normal form of the
+application is that of a case's result, an application: no name.  The head of a ground equation
+is such a symbol: `verify(?s, ?m, pk(?k))` normalizes to `true()` or to itself, which the case
+marks irreducible (`GroundRules.ruleVariants`).  It normalizes closed results only, so the
+kernel evaluates it cheaply (`variantSortClash_sound`). -/
+def variantSortClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+  let T := registry.theory
+  let defs := ctxDefs T ctx
+  (sortConds ctx).any fun c => match resolveN defs (defs.length + 1) (condPattern c) with
+    | .func f args =>
+        match variantsOf T f args.length with
+        | some V => V.cases.all fun v => (variantArgHead T v v.result).isSome
+        | none => false
+    | _ => false
 
 end Tamalean.Core.Refutation.Checker

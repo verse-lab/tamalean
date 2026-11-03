@@ -242,7 +242,17 @@ theorem knownHead_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
             subst h
             rw [GTermPattern.eval_func, registry.theory.argwise_sound g hg]
             exact ⟨_, rfl⟩
-          · simp [hg] at h
+          · -- a constant: the head of its normal form
+            cases args with
+            | cons _ _ => simp [hg] at h
+            | nil =>
+                simp only [hg, Bool.false_eq_true, ↓reduceIte, List.isEmpty_nil,
+                  Option.some.injEq] at h
+                simp only [GTermPattern.eval_func, List.map_nil]
+                cases hN : registry.theory.normTerm (.func g []) with
+                | func g' bs => simp only [hN, headOf] at h; subst h; exact ⟨bs, rfl⟩
+                | fresh _ | const _ =>
+                    simp only [hN, headOf] at h; subst h; intro _ _ h; cases h
       | fresh n =>
           simp only [Option.some.injEq] at h
           subst h
@@ -605,5 +615,53 @@ theorem checkVariantsReduction_sound (registry : GRuleRegistry Sig)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CtxRealized registry dt c.2 :=
   realized_of_caseExtends hπ (variants_extends registry hnext hred henv)
+
+/-! ## The reflected closer on a sorted application with a table -/
+
+/-- **The closer on a sorted application with a table is sound**: the condition's term resolves
+to `f(args)`, whose normal form is that of `f` applied to the arguments' normal forms; the table's
+law gives a case whose result normalizes to it, and the result's normal form is an application
+(`variantArgHead_sound`), which no name is. -/
+theorem variantSortClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (ctx : Ctx Sig) (h : variantSortClash registry ctx = true)
+    (hreal : CtxRealized registry dt ctx) : False := by
+  obtain ⟨tv, iv, π, -, henv⟩ := hreal
+  let T := registry.theory
+  simp only [variantSortClash, List.any_eq_true] at h
+  obtain ⟨c, hc, h⟩ := h
+  -- the condition holds: the normal form of its term is an atom
+  have hatom : IsAtomNorm T ((condPattern c).eval tv) := by
+    simp only [sortConds, List.mem_filterMap] at hc
+    obtain ⟨d, hd, hdc⟩ := hc
+    split at hdc
+    · cases hdc
+      have hcond := henv _ hd
+      cases c with
+      | isFresh p => exact .inl hcond
+      | isConst p => exact .inr hcond
+    · cases hdc
+  have hres := resolveN_sound T tv (ctxDefs_sound registry henv)
+    ((ctxDefs T ctx).length + 1) (condPattern c)
+  split at h
+  case h_2 => cases h
+  rename_i f args hf
+  split at h
+  case h_2 => cases h
+  rename_i V hV
+  have hVf := List.find?_some hV
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hVf
+  obtain ⟨hsym, hlen⟩ := hVf
+  -- the law at the arguments' normal forms
+  obtain ⟨v, hv, σ, -, -, -, hn, hresult⟩ :=
+    T.variants_sound V (List.mem_of_find?_eq_some hV) (args.map fun a => T.normTerm (a.eval tv))
+      (by rw [List.length_map, hlen]) (fun t ht => by
+        obtain ⟨a, -, rfl⟩ := List.mem_map.mp ht
+        exact T.normTerm_idempotent _)
+  obtain ⟨g, hg⟩ := Option.isSome_iff_exists.mp (List.all_eq_true.mp h v hv)
+  obtain ⟨bs, hbs⟩ := variantArgHead_sound T hn hg
+  apply hatom.not_func (g := g) (bs := bs)
+  rw [← hres, hf, GTermPattern.eval_func,
+    T.normFunc_congr f _ (args.map fun a => T.normTerm (a.eval tv))
+      (by simp [Function.comp_def, T.normTerm_idempotent]), ← hsym, hresult, hbs]
 
 end Tamalean.Core.Refutation.Checker

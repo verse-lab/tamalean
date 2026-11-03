@@ -26,9 +26,10 @@ comparison modulo the theory, a clash of sorts or heads, a test on time points, 
 and a sort condition no term meets on the context's expansion, which a realized context realizes
 (`CtxRealized.expand`), by `clashEquation_sound`, `openContra_sound`, `atomDistinctClash_sound`,
 `sortedClash_sound`, `timeGuardClash_sound`, `orderClash_sound`, `cyclicOrder_sound`,
-`slotEqClash_sound`, `adjacentClash_sound`, `occursClash_sound`, `sortConflict_sound` and
-`irreducibleHead_sound`; a step that takes one fresh name twice on the context, by
-`freshTwiceClash_sound`; a forbidden pattern on the context, by its own certificate.  A leaf
+`slotEqClash_sound`, `adjacentClash_sound`, `occursClash_sound`, `sortConflict_sound`,
+`irreducibleHead_sound` and `variantSortClash_sound`; a step that takes one fresh name twice on
+the context, by `freshTwiceClash_sound`; a forbidden pattern on the context, by its own
+certificate.  A leaf
 gives its closer the constraints at the positions its hint names (`Ctx.atPositions`), which are
 constraints of the leaf, so a realization of the leaf realizes them (`CtxRealized.atPositions`);
 so does a step tactic that closes a case by a closer (`NamedCloser.closes`).
@@ -121,6 +122,7 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRul
       · exact absurd h (by simp)
   | irreducibleHead =>
       exact irreducibleHead_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | variantSort => exact variantSortClash_sound registry ctx.expand h (CtxRealized.expand hreal)
 
 /-- Every constraint at a position of `ctx` is a constraint of `ctx`. -/
 theorem Ctx.mem_of_mem_atPositions {ctx : Ctx Sig} {keep : List Nat} {c : Constraint Sig}

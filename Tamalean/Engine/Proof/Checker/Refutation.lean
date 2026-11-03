@@ -380,7 +380,9 @@ fire only over a theory with a table of variants or a group (`Search.LeafTest`):
 * a step that takes one fresh name at two of its premises (`freshTwice`, for
   `freshTwiceClash`), and `pattern k`, the `k`-th forbidden pattern of the criteria;
 * an irreducible application equated with a term of another head or a sorted name
-  (`irreducibleHead`), decided by heads and sorts. -/
+  (`irreducibleHead`), decided by heads and sorts;
+* a sort condition on an application whose variants all have a head (`variantSort`, for
+  `variantSortClash`). -/
 inductive NamedCloser where
   | syntactic
   | clashEquation
@@ -397,6 +399,7 @@ inductive NamedCloser where
   | freshTwice
   | pattern (k : Nat)
   | irreducibleHead
+  | variantSort
   deriving @[expose] DecidableEq, Inhabited, Repr
 
 /-- How a leaf of a `LeafPlan` is closed: **in Lean's context** (`lean`), where the leaf is an

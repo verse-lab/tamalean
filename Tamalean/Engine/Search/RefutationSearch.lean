@@ -239,6 +239,7 @@ caller gives it the context, not its expansion, which has no nodes. -/
     || Checker.occursClash registry ctx
     || Checker.irreducibleClash registry ctx
     || sortConflict registry ctx
+    || Checker.variantSortClash registry ctx
     || groupConflict registry ctx
     || Checker.freshTwiceClash registry whole
 
@@ -2157,12 +2158,12 @@ def sourceNeedsNormal (D : CriteriaData Sig) (f : Sig.FunSym) : Bool :=
 
 /-- **The split before a `KU t` is chased by the rules**: `variants t t`, where `t` is, after
 the context's definitions, an application of a symbol with a table of variants in the carrier
-(`GTheory.variants`) that no irreducible pattern of the context denotes (`sameValue`) and that
-the table does not leave one case by the sorts of its arguments (`oneCase`), and that the path
-has not split yet (`Memo.variantSplit`).  Where the table leaves one case but a graph source is
-for the symbol's applications in normal form (`sourceNeedsNormal`), the split is made all the
-same: its one case adds the condition `irreducible t`, which the source asks of the using context
-(`GraphSource.goalAt`).
+(`GTheory.variants`) that splits more than equations (`splitVariantsOf`), that no irreducible
+pattern of the context denotes (`sameValue`) and that the table does not leave one case by the
+sorts of its arguments (`oneCase`), and that the path has not split yet (`Memo.variantSplit`).
+Where the table leaves one case but a graph source is for the symbol's applications in normal
+form (`sourceNeedsNormal`), the split is made all the same: its one case adds the condition
+`irreducible t`, which the source asks of the using context (`GraphSource.goalAt`).
 
 The rules that conclude `KU` read the head of `t`: a construction rule concludes an application
 of its symbol, and a `coerce` the `KD` of `t`, from a chain that ends at a term of `t`'s head.
@@ -2186,7 +2187,7 @@ def kuSplit? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Si
   let res := resolveN defs n
   match res t with
   | .func f args =>
-      if (variantsOf T f args.length).isNone
+      if (splitVariantsOf T f args.length).isNone
           || (irreducibles rc).any (fun p => match p with
               | .func _ _ => sameValue T (res t) (res p)
               | _ => false)
@@ -2559,7 +2560,8 @@ def renamedTo (defs : List (TermMetaId × Sig.GTermPattern)) :
       if more.isEmpty then ms else renamedTo defs k (ms ++ more)
 
 /-- **The terms to evaluate**: an application `t` that resolves to one of a symbol with a table
-of variants, and to no irreducible pattern of the context as that resolves, where
+of variants that splits more than equations (`splitVariantsOf`; not a ground equation's head),
+and to no irreducible pattern of the context as that resolves, where
 
 * the context records the equation of a metavariable `?x` with `t`, which is its definition
   (`ctxDefs`), and asks for the normal form of `?x`: it sorts `?x` (the expansion's sort
@@ -2580,7 +2582,7 @@ def evaluationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduc
     let rirrs := irrs.map res
     let tabled : Sig.GTermPattern → Bool := fun t => match t, res t with
       | .func _ _, .func g as =>
-          (variantsOf T g as.length).isSome && !rirrs.contains (.func g as)
+          (splitVariantsOf T g as.length).isSome && !rirrs.contains (.func g as)
       | _, _ => false
     let asked := renamedTo defs defs.length
       (atomMetas (readCtx ctx) ++ irrs.flatMap (·.metas)).eraseDups

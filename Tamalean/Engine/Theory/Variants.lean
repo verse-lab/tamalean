@@ -101,6 +101,10 @@ structure SymbolVariants (TSig : GTermSignature) where
   sym : TSig.FunSym
   arity : Nat
   cases : List (Variant TSig)
+  /-- The search splits on the table equations only (`Search.variantEquationMoves`): no
+  definition, sort condition or `KU` of an application of the symbol.  A ground layer's tables
+  are such (`GroundRules.variants`).  The checker reads every table alike. -/
+  equationsOnly : Bool := false
 
 /-- A set `P` of normal forms of `nrm` that is closed under subterms and under the normalized
 application of a symbol of the theory (`inTheory`). -/

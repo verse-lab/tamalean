@@ -1,0 +1,144 @@
+module
+
+import Tamalean.Core
+import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+
+/-!
+# The search at the heads of ground equations
+
+A model with `builtins: signing` normalizes with the ground equation
+`verify(sign(m, k), m, pk(k)) = true` over its destructor equations (`RTheory.withGround`).
+`verify` is a constructor of the attacker, which the carrier does not normalize argument-wise,
+and `true` is the equation's right-hand side.  A proof searches the model with the equation, whose
+carrier records a table of two variants for `verify` (`GroundRules.ruleVariants`): the
+application reduces to `true`, or it is irreducible.  The search splits equations on it, and
+nothing else (`SymbolVariants.equationsOnly`).  What is checked here:
+
+* **an accepted message whose check is `true`**: `Accepted(m, true())` unifies with the action
+  `Accepted(m, verify(s, m, pk(k)))` of `Accept`, and leaves the equation
+  `verify(?4, ?0, pk(~?2)) = true()`, where the search used to be stuck.  Its split gives the
+  signature `sign(?0, ~?2)`, and the irreducible case, whose normal form keeps the head `verify`,
+  clashes with the constant `true()` (`irreducibleHead`).  A key that is a `verify` application
+  sorted fresh is refuted by `variantSortClash`: both variants have a head.  Proved;
+* **a `KU` of a signature**: the case of `KU(sign('m', 'k'))` where `ku_verify` concludes it leaves
+  `verify(?1, ?2, ?3) = sign($m, $k)`, where the search used to be stuck.  Both variants clash
+  with `sign`.  Proved, as Tamarin proves it;
+* **an attack with a junk signature**, which the search for an attack finds over the model
+  without its ground equation (`GroundBase`), and the kernel checks over the model with it;
+* **an attack the route through the model without the equation loses**: there the first trace
+  the search finds checks an honest signature, which the model with the equation accepts as
+  `true`.  An attack exists all the same (the attacker injects a junk signature), and `certify`
+  says that the trace it found is none.
+-/
+
+open Tamalean.Core Tamalean.Core.Refutation
+
+namespace Tamalean.Test.Search.GroundTables
+
+/-! ## An accepted message whose check is `true` -/
+
+tamarin_theory SigAccept
+builtins: signing
+rule Key: [ Fr(~k) ] --[ Key(~k) ]-> [ !Ltk(~k), Out(pk(~k)) ]
+rule Sign: [ !Ltk(k), Fr(~m) ] --[ Signed(~m, k) ]-> [ Out(<~m, sign(~m, k)>) ]
+rule Accept: [ !Ltk(k), In(<m, s>) ] --[ Accepted(m, verify(s, m, pk(k))) ]-> [ ]
+end
+
+/--
+info: certify: plan of 45 nodes, 21 leaves, all by a reflected closer: sortedClash ×13, syntactic ×2, sortConflict ×1, variantSortClash ×1, atomDistinctClash ×1, clashEquation ×1, irreducibleHead ×2, 1 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: chainStep 8, solvePremise 5, solveAction 3, freshUnique 2, substitute 2, variants 2, instantiate 1, kuImplicit 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+-/
+#guard_msgs in
+set_option tamalean.certifyStats true in
+open SigAccept in
+example : ModuloTheory.Holds registry
+    (tamarinFormula All m #i. Accepted(m, true()) @ #i ==> Ex k #j. Signed(m, k) @ #j) := by
+  certify
+
+/-! ### The table and the closer, by hand -/
+
+section ByHand
+
+open SigAccept Checker
+
+/-- The carrier records one table, of `verify`'s two variants, for equations only. -/
+example : registry.theory.variants.map (fun V => (V.sym, V.cases.length, V.equationsOnly)) =
+    [(Fun.verify, 2, true)] := by decide
+
+/-- `verify(?0, ?1, pk(?2))`. -/
+def verifyP : protocolSig.GTermPattern :=
+  .func .verify [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .func .pk [.metaVar ⟨2⟩]]
+
+/-- A `verify` application sorted fresh: no variant gives a name. -/
+def sortedVerify : Ctx protocolSig := [.termCondition (.isFresh verifyP)]
+
+example : variantSortClash registry sortedVerify = true := by decide
+
+/-- The kernel checks the leaf hinted to the closer, which no valid trace realizes. -/
+example : checkLeafPlan registry {} sortedVerify (.leaf (.closer .variantSort [0])) = some [] := by
+  decide
+
+example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt sortedVerify → False :=
+  variantSortClash_sound registry sortedVerify (by decide)
+
+/-- An irreducible `verify` application equated with `true()`: the head of the constant's normal
+form is another (`irreducibleHead`). -/
+example : irreducibleHead registry
+    [.irreducible verifyP, Constraint.eqTerm verifyP (.func .«true» [])] = true := by decide
+
+end ByHand
+
+/-! ## A `KU` of a signature -/
+
+tamarin_theory SendSig
+builtins: signing
+rule Publish: [ ] --> [ Out(verify(sign('m', 'k'), 'm', pk('k'))), Out(sign('m', 'k')) ]
+end
+
+/--
+info: certify: plan of 9 nodes, 6 leaves, all by a reflected closer: forbidden pattern 1 ×1, sortedClash ×2, timeGuardClash ×1, clashEquation ×1, irreducibleHead ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: solveAction 1, substitute 1, variants 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+-/
+#guard_msgs in
+set_option tamalean.certifyStats true in
+open SendSig in
+example : ModuloTheory.HoldsNonRedundant registry
+    (tamarinFormula All x #i. KU(x) @ #i & x = sign("m", "k") ==> Ex #j. KU("m") @ #j & #j < #i) := by
+  certify
+
+/-! ## An attack with a junk signature -/
+
+open SigAccept in
+example : ¬ ModuloTheory.Holds registry
+    (tamarinFormula All m x #i. Accepted(m, x) @ #i ==> x = true()) := by
+  certify
+
+/-! ## An attack the route through the model without the equation loses -/
+
+tamarin_theory SigInject
+builtins: signing
+rule Key: [ Fr(~k) ] --[ Key(~k) ]-> [ !Ltk(~k), Out(pk(~k)) ]
+rule Sign: [ !Ltk(k), Fr(~m) ] --[ Signed(~m, k) ]-> [ !Sig(~m, sign(~m, k), k) ]
+rule Inject: [ !Ltk(k), In(<m, s>) ] --> [ !Sig(m, s, k) ]
+rule Accept: [ !Sig(m, s, k) ] --[ Accepted(m, verify(s, m, pk(k))) ]-> [ ]
+end
+
+/--
+error: certify: the trace the search found over `baseRegistry`, the model without its ground equations, is no attack over the goal's registry: the trace does not satisfy the formula: no value of ?0 satisfies (∃?0. (∃?1. (∃#0. (Accepted(?0, ?1) @ #0 ∧ ?1 ≠ true())))) (its candidates: [~0])
+  0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  1. fr: [] --[FreshBuiltin(~4)]-> [Fr(~4)]
+  2. Key: [Fr(~4)] --[Key(~4)]-> [Ltk(~4), Out(pk(~4))]
+  3. Sign: [Ltk(~4), Fr(~0)] --[Signed(~0, ~4)]-> [Sig(~0, sign(~0, ~4), ~4)]
+  4. Accept: [Sig(~0, sign(~0, ~4), ~4)] --[Accepted(~0, verify(sign(~0, ~4), ~0, pk(~4)))]-> []
+-/
+#guard_msgs in
+open SigInject in
+example : ¬ ModuloTheory.Holds registry
+    (tamarinFormula All m x #i. Accepted(m, x) @ #i ==> x = true()) := by
+  certify
+
+end Tamalean.Test.Search.GroundTables

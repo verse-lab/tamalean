@@ -116,7 +116,8 @@ head or a union, whose `KU` is never solved), and is no symbol of a group the ca
 
 **Goals in normal form.**  A pattern stands for the normal forms of its instances, so
 `KU(exp(?0, ?1))` alone holds of every message: `exp(t, one)` is `t`.  Where the carrier has a
-table of variants for `f` (Diffie–Hellman's `exp`), the goal also says that `f(?0, …)` is
+table of variants for `f` that splits more than equations (Diffie–Hellman's `exp`,
+`splitVariantsOf`), the goal also says that `f(?0, …)` is
 irreducible, as Tamarin's goal is a term in normal form (its normal-form condition N1): the
 entry then covers only the instances that are applications of `f`, and a use supplies the
 condition from the variant split the search makes before it chases the `KU`
@@ -132,7 +133,7 @@ is solved by the rules. -/
         || D.transparent.any (fun p => p.1 == f && p.2 == n) || D.unions.contains f
         || groups.contains f then none
     else some (bareGoal (.func f ((List.range n).map fun k => .metaVar ⟨k⟩))
-      (normal := (variantsOf T f n).isSome))
+      (normal := (splitVariantsOf T f n).isSome))
   apps ++ [bareGoal (.metaVar ⟨0⟩) true]
 
 /-- The fresh name of a bare goal: the term its condition sorts fresh (`bareGoal` with `fresh`). -/

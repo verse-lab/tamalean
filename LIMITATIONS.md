@@ -3177,7 +3177,12 @@ of fuel, where a later case needs a step that costs fuel. So with more fuel a
 search that ran out of fuel may explore fewer cases with fuel, and the leaves it
 fails with do not grow monotonically with the fuel. Under a
 ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
-module's documentation), and nothing is stated yet.
+module's documentation), and nothing is stated yet. Under a ground equation the search splits
+an equation with a side headed by the equation's head on that head's two variants, and only an
+equation (`SymbolVariants.equationsOnly`); a sort condition on such an application is closed
+by `variantSortClash`. A trace goal still runs over the model without the equation, and can
+lose an attack there: the trace it finds can be none over the model
+(`Tamalean/Test/Search/GroundTables.lean`).
 
 **Lemmas that apply a destructor are outside the statements.** The context
 a search starts from, the lemma's seed, has to apply no destructor
@@ -3906,9 +3911,10 @@ then coerces `fst('c')` and sends it, and no trace that meets the criterion logs
 a trace that no elimination replaces. With the package, a model that sends
 `sign('m', 'k')` no longer has the trace that receives and coerces it, on which `certify`
 found an attack on `KU(sign('m', 'k')) @ i ⇒ ∃ j. KU('m') @ j & j < i`; Tamarin proves the
-lemma. `certify` still stops at the case where `ku_verify` logs the `KU`: the checker has
-no table of the variants of a ground equation's head (`verify(x, y, z)` normalizes to itself
-or to `true`), so it cannot refute `verify(?0, ?1, ?2) = sign('m', 'k')`. Under
+lemma, and so does `certify` (`Tamalean/Test/Search/GroundTables.lean`): at the case where
+`ku_verify` logs the `KU` it splits `verify(?0, ?1, ?2) = sign('m', 'k')` on the two variants
+of the ground equation's head (`GroundRules.ruleVariants`: `verify(x, y, z)` normalizes to
+`true` or to itself), and both clash. Under
 Diffie-Hellman or xor a theory-deconstruction rule (`d_exp`, `d_xor`) can conclude a message
 with a fresh name from a `KD` without one, so the elimination cannot remove the steps that
 read such a `KD`: under Diffie-Hellman the criterion is part of deconstruction before
