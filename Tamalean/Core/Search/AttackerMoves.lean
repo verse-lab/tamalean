@@ -108,6 +108,22 @@ theorem dck_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {n
       · cases h
   · cases h
 
+theorem dck_of_linearMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
+    {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : linearMove? registry ctx next = some m) :
+    m.1.dataChecked = true := by
+  unfold linearMove? at h
+  obtain ⟨r, hr, h⟩ := List.exists_of_findSome?_eq_some h
+  have hd := (List.mem_filter.mp hr).2
+  cases r <;> simp only at h <;> try cases h
+  all_goals
+    split at h
+    · split at h
+      · cases h
+      · cases h
+        exact hd
+    · cases h
+
 theorem dck_of_evaluationMove? {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : evaluationMove? registry ctx next = some m) : m.1.dataChecked = true := by
@@ -713,6 +729,10 @@ theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig}
       rw [List.mem_singleton.mp h]
       exact dck_of_groupSolveMove? hm'
     split at h
+    · rename_i m' hm'
+      rw [List.mem_singleton.mp h]
+      exact dck_of_linearMove? hm'
+    split at h
     · split at h
       · rename_i m' hm'
         rw [List.mem_singleton.mp h]
@@ -793,6 +813,8 @@ theorem tiers_eq_nil {registry : GRuleRegistry Sig}
   split at h
   · rename_i hnil
     have hall := (List.append_eq_nil_iff.mp hnil).2
+    split at h
+    · cases h
     split at h
     · cases h
     split at h

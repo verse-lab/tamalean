@@ -52,6 +52,12 @@ theorem groupSolveMove?_eq_none {registry : GRuleRegistry Sig}
     groupSolveMove? registry ctx next = none := by
   simp [groupSolveMove?, groupEquationMoves, h]
 
+/-- No linear move and no naming over a carrier without a group. -/
+theorem linearMove?_eq_none {registry : GRuleRegistry Sig}
+    (h : registry.theory.groups = []) {ctx : Ctx Sig} {next : Supply} :
+    linearMove? registry ctx next = none := by
+  simp [linearMove?, linearMoves, nameTermMoves, h]
+
 /-- No variants without a table of variants. -/
 theorem variantEquationMoves_eq_nil {registry : GRuleRegistry Sig}
     (h : registry.theory.variants = []) {ctx : Ctx Sig} {memo : Memo Sig} :

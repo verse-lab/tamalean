@@ -383,7 +383,8 @@ returned first and alone; then the rewriting of a term that a substitution left 
 criteria's data `D` enables (`eagerMoves`); then,
 before the first step, a
 move that applies the goal's equations (`equationMoves`); then a saturation move
-(`saturationStep?`).  The solution of an equation in a group (`groupSolveMove?`, alone), then the
+(`saturationStep?`).  The solution of an equation in a group (`groupSolveMove?`, alone), then a
+linear move on one or the naming of a sorted group term (`linearMove?`, alone), then the
 moves on an equation the variants of a symbol solve (`variantEquationMoves`), and then the
 term those variants evaluate (`evaluationMove?`, alone), come only
 when nothing else is accepted, the moves for a leaf that is not yet a trace (`completionMoves`)
@@ -460,6 +461,11 @@ search that succeeds without them takes the moves it took before them. -/
         -- an equation in a group with a metavariable of coefficient `1` or `-1`: its solution,
         -- alone (the case replaces the equation, which the progress test does not see)
         match groupSolveMove? registry ctx next with
+        | some m => [m]
+        | none =>
+        -- an equation in a torsion-free group whose metavariables all have other coefficients:
+        -- a change of variables or a root; else a sort condition on a group term, named; alone
+        match linearMove? registry ctx next with
         | some m => [m]
         | none =>
         -- an equation with a side the variants of its symbol solve, that nothing else
@@ -663,6 +669,13 @@ such steps in a row (`Memo.freeRun`). -/
   -- and the solution of an equation in a group (`groupSolveMove?`): it replaces an equation of
   -- the context by a definition, and adds no metavariable
   | .solveFor _ _ _ _ => true
+  -- and so does the root of one (`linearMove?`), by an equation that defines a metavariable;
+  -- the change of variables before it adds a metavariable and costs fuel
+  | .root _ _ _ _ _ => true
+  -- and the naming of a sorted group term (`nameTermMove?`): it moves the sort condition onto a
+  -- new metavariable, which the substitution never replaces by an application, so a path takes
+  -- it at most once per sort condition on a group term
+  | .nameTerm _ => true
   -- and the rewriting of a term into its normal form (`normalizationMove?`): it adds nothing,
   -- and is taken only where it changes the context.  That a carrier's normal form is one the
   -- search finds normal again is not proved of it, so it is free while the path has taken

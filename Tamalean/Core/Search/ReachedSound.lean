@@ -307,6 +307,25 @@ theorem groupSolveMove?_pruned {registry : GRuleRegistry Sig}
       · cases hr
   · cases hr
 
+/-- **The linear move, or the naming, is checked**, with its pruned case. -/
+theorem linearMove?_pruned {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : linearMove? registry ctx next = some m) :
+    prunedCasesR registry D next ctx m.1 = some m.2 := by
+  unfold linearMove? at h
+  obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some h
+  cases r <;> simp only at hr <;> try cases hr
+  all_goals
+    split at hr
+    · rename_i c hc
+      split at hr
+      · cases hr
+      · cases hr
+        simp only [prunedCasesR, checkReductionFromG, checkReductionFromR, checkReductionFrom, hc,
+          Option.map_some, filter_singleton_pruned]
+    · cases hr
+
 /-- **The evaluation move is checked**, with its pruned cases: the fold keeps a move the checker
 accepts, with its cases, and the moves it folds over are no `solveAction`. -/
 theorem evaluationMove?_pruned {registry : GRuleRegistry Sig}
@@ -503,6 +522,10 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
     · rename_i m' hm'
       rw [List.mem_singleton.mp h]
       exact groupSolveMove?_pruned hm'
+    split at h
+    · rename_i m' hm'
+      rw [List.mem_singleton.mp h]
+      exact linearMove?_pruned hm'
     split at h
     · split at h
       · rename_i m' hm'

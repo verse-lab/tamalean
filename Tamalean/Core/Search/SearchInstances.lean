@@ -1254,6 +1254,10 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
       rw [groupSolveMove?_eq_none hg] at hm'
       cases hm'
     split at h
+    · rename_i m' hm'
+      rw [OpeningMoves.linearMove?_eq_none hg] at hm'
+      cases hm'
+    split at h
     · split at h
       · rename_i m' hm'
         rw [evaluationMove?_eq_none hv] at hm'
