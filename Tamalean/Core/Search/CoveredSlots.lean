@@ -1957,6 +1957,9 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
     | solveFor l r x t =>
         have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
         simp [checkSolveForReduction, hg] at h'
+    | splitGroupAtoms l r u v =>
+        have h' : checkSplitGroupAtomsReduction registry next ctx l r u v = some cases := h
+        simp [checkSplitGroupAtomsReduction, groupAtomsOf, hg] at h'
     | normalize p q => exact normalize_covered hctx registry h
     | defVariants x t =>
         have h' : checkDefVariantsReduction registry next ctx x t = some cases := h

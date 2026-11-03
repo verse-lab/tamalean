@@ -994,7 +994,7 @@ theorem ia_of_mem_completionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     InstanceOK ctx r := by
   unfold completionMoves at h
   simp only [List.mem_append] at h
-  rcases h with ((h | h) | h) | h
+  rcases h with (((h | h) | h) | h) | h
   · unfold resolvedEquationMoves at h
     dsimp only at h
     split at h
@@ -1019,6 +1019,8 @@ theorem ia_of_mem_completionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
           · cases h; trivial
           · cases h
         · cases h) h
+  · obtain ⟨_, _, _, _, rfl⟩ := mem_groupAtomMoves h
+    trivial
 
 /-- A split on variants is no instance. -/
 theorem ia_of_kuSplit? {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}

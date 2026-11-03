@@ -527,7 +527,7 @@ def leafPrinter (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Printer Sig :=
 it solves an equation. -/
 def moveText (pr raw : Printer Sig) (ctx : Ctx Sig) (r : Reduction Sig) : String :=
   let (t, d) := match r with
-    | .rewriteObserved .. | .decomposeTermEq .. | .splitEq .. | .splitAtoms ..
+    | .rewriteObserved .. | .decomposeTermEq .. | .splitEq .. | .splitAtoms .. | .splitGroupAtoms ..
     | .nodeEq .. =>
         stepText raw ctx r
     | _ => stepText pr ctx r

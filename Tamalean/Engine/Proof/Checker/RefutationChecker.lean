@@ -22,6 +22,7 @@ public import Tamalean.Engine.Proof.Checker.KdChains
 public import Tamalean.Engine.Proof.Checker.NodeBinding
 public import Tamalean.Engine.Proof.Checker.Substitute
 public import Tamalean.Engine.Proof.Checker.SolveFor
+public import Tamalean.Engine.Proof.Checker.GroupAtoms
 public import Tamalean.Engine.Proof.Checker.DefVariants
 public import Tamalean.Engine.Proof.Checker.Normalize
 public import Tamalean.Engine.Normalized.Registry
@@ -614,6 +615,8 @@ def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
   | .substitute x t => checkSubstituteReduction registry next ctx x t
   -- an equation in a group, solved for a metavariable (`SolveFor.lean`)
   | .solveFor l r x t => checkSolveForReduction registry next ctx l r x t
+  -- two atoms of an equation in a group, equal or apart (`GroupAtoms.lean`)
+  | .splitGroupAtoms l r u v => checkSplitGroupAtomsReduction registry next ctx l r u v
   -- the variants of a definition and of a sorted term, which they replace (`DefVariants.lean`)
   | .defVariants x t => checkDefVariantsReduction registry next ctx x t
   | .sortVariants c => checkSortVariantsReduction registry next ctx c

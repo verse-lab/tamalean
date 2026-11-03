@@ -835,6 +835,10 @@ theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [Registr
       have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
       rw [hn.solveFor] at h'
       cases h'
+  | splitGroupAtoms l r u v =>
+      have h' : checkSplitGroupAtomsReduction registry next ctx l r u v = some cases := h
+      rw [hn.splitGroupAtoms] at h'
+      cases h'
   | defVariants x t =>
       have h' : checkDefVariantsReduction registry next ctx x t = some cases := h
       rw [hn.defVariants] at h'

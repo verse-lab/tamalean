@@ -298,6 +298,16 @@ inductive Reduction (Sig : GProtocolSignature) where
   exponents modulo AC after its variants; in a group the unifier is this one definition.  Sound
   on every trace, for every carrier and every group it records with its law. -/
   | solveFor (l r : Sig.GTermPattern) (x : TermMetaId) (t : Sig.GTermPattern)
+  /-- **Two atoms of an equation in a group are equal or apart**: the context has the equation
+  `l = r`, in either orientation, and `u` and `v` are two different atoms of its sides after the
+  context's definitions, in a group the carrier records (`SymbolGroup.atomsP`).  Two cases: they
+  are equal, with the equations of their arguments where both are applications of one symbol the
+  carrier normalizes argument-wise, and their equation otherwise; or they are apart, with the
+  negated equation (`Checker.checkSplitGroupAtomsReduction`).  `h(?0) = h(?3)·~a·~b⁻¹` gets
+  `?0 = ?3` in one case and `h(?0) ≠ h(?3)` in the other.  Tamarin's unification modulo AC
+  identifies atoms of the two sides implicitly.  Sound on every trace, by excluded middle; the
+  checker refuses it under a carrier without groups. -/
+  | splitGroupAtoms (l r u v : Sig.GTermPattern)
   /-- **The variants of a definition**: the context has the equation of the metavariable `?x`
   with `t`, in either orientation, and `t` resolves, by the definitions of the context without
   that equation, to an application `f(args)` of a symbol with a table of variants in the carrier

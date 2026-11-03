@@ -295,7 +295,7 @@ theorem dck_of_mem_completionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig
     r.dataChecked = true := by
   unfold completionMoves at h
   simp only [List.mem_append] at h
-  rcases h with ((h | h) | h) | h
+  rcases h with (((h | h) | h) | h) | h
   · unfold resolvedEquationMoves at h
     dsimp only at h
     split at h
@@ -318,6 +318,8 @@ theorem dck_of_mem_completionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig
         repeat' split at h
         all_goals (try cases h)
         all_goals rfl) h
+  · obtain ⟨_, _, _, _, rfl⟩ := mem_groupAtomMoves h
+    rfl
 
 /-- The split before a `KU` is chased supplies no data of its own: it splits a term of the
 context on its variants where it stands (`variants t t`). -/

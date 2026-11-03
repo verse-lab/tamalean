@@ -180,7 +180,22 @@ checked reductions (`Engine/Proof/Constraints/Irreducible.lean`,
   `d_xor_0`, `~r ⊕ ?k = h(…)`, becomes `?k = ~r ⊕ h(…)`. The equation is
   replaced by the definition, which implies it back. Tamarin unifies such an
   equation modulo AC; in a group the unifier is one definition, so this split
-  has one case where Tamarin's may have several.
+  has one case where Tamarin's may have several;
+- the split of two atoms of an equation in a group the carrier records into
+  equal or apart (`splitGroupAtoms`, `Engine/Proof/Checker/GroupAtoms.lean`):
+  two leaves of its sides below the group's symbols (`SymbolGroup.atomsP`),
+  after the context's definitions. One case has the equations of their
+  arguments where both are applications of one symbol the carrier normalizes
+  argument-wise, and their own equation otherwise; the other has their
+  negated equation. Sound by excluded middle, for every carrier. The search
+  splits two hashes or two pairs with as many arguments, a name and a sorted
+  metavariable of its sort, or two sorted metavariables of one sort, one pair
+  at a time and once per path (`Memo.atomSplit`), and only where it accepts
+  no other move for a leaf that is not yet a trace (`completionMoves`): of
+  `h(?0) = h(?3)·~a·~b⁻¹` it splits `h(?0)`, `h(?3)` (`?0 = ?3`, or apart),
+  then `~a`, `~b`. Tamarin's unification modulo AC matches the factors or
+  the summands of the two sides with one another; here a case that is no
+  unifier stays until a leaf closes it.
 
 What this is, and is not:
 
@@ -241,9 +256,20 @@ What this is, and is not:
   with a sort. What stays open:
   - an equation with no variable among its summands, such as
     `<~a, ~b> ⊕ ~c = <?x, ?y> ⊕ ~d`, which Tamarin's unification modulo xor
-    solves by matching the summands of the two sides with one another: no
-    move, unless every variable in it is a fresh name (`splitAtoms`). Two
-    open leaves of the search on the pair-gap model (§6) end at one;
+    solves by matching the summands of the two sides with one another, is
+    split on two of its atoms at a time (`splitGroupAtoms`, above): the two
+    pairs (`?x = ~a` and `?y = ~b`, or apart), then the two names. Where
+    every two atoms of one kind are apart, nothing is left to split, and a
+    sum over pairwise-apart atoms equated with another is closed only where
+    the degrees differ (below), which count the atoms by their head, not one
+    by one. Nor is an equation whose sides share a summand reduced:
+    `<~a, ~b> ⊕ ~c = <?x, ?y> ⊕ ~c`, which the split leaves where `~c = ~d`,
+    is not cancelled to `<~a, ~b> = <?x, ?y>`, so the negated equation of the
+    two pairs does not close it. Two open leaves of the search on the
+    pair-gap model (§6), out of fuel at the default bound, have the split as
+    their next move; on their shape the search ends at solutions in which two
+    names of two steps are one, and at such leaves
+    (`Tamalean/Test/Checker/GroupAtoms.lean`);
   - a fresh name equated with a sum of names that the context does not know
     distinct, `~z = ~x ⊕ ~y`: the equation defines the sorted `~z`, which the
     search does not solve for. The search judges the leaf closed by the
@@ -365,10 +391,13 @@ What this is, and is not:
   (`Tamalean/Test/Spthy/ProductAtoms.lean`). What stays open: a group term
   with an unsorted metavariable whose coefficient is not `±1`
   (`h(m) = ?x·?x·?y`, which can have solutions, and for which no linear move
-  over the integers is implemented); an application against a group term
-  with an atom of its own head (`h(?0) = h(?3)·~a·~b⁻¹`, which has
-  solutions); and an exponentiation that is not known irreducible inside a
-  product, whose degree the search does not know;
+  over the integers is implemented); an equation over atoms that are pairwise
+  apart whose degrees agree: `h(?0) = h(?3)·~a·~b⁻¹` is split on its atoms
+  (`splitGroupAtoms`, above), and the cases where `~a` and `~b` are apart keep
+  it with no move and no closer, since the degrees count `h(?0)` and `h(?3)`
+  as atoms of one head (`Tamalean/Test/Checker/GroupAtoms.lean`); and an
+  exponentiation that is not known irreducible inside a product, whose degree
+  the search does not know;
 - the searches on Tamarin's CSF'12 Diffie-Hellman examples reach these
   moves; §8 has where they end.
 
@@ -1435,7 +1464,12 @@ before, and the fuel ends a path that keeps taking such moves:
     (`kdTwice`), but the step leaves its key open, the chain's end solves for it
     (`solveFor`) as the received sum plus the target, and the search takes that sum from
     another output, one summand larger each round. Tamarin's split of the key by the
-    summands it cancels, which the criterion makes sound, is not there yet;
+    summands it cancels, which the criterion makes sound, is not there yet. The split
+    of two atoms of an equation in a group (§1.2) does not reach it: the identification
+    the pair-gap model's attack needs, `<?a, ?b> = <~s, ~t>` inside the key
+    `<?a, ?b> ⊕ <~s, ~t> ⊕ ~m`, is in a definition `solveFor` made of the chain's end,
+    and no equation in the group is left to split. At fuel 40 the search on the
+    model is out of fuel as at 26, with or without the model's source;
 - `rawLeafBound` (8): open leaves below the first such move of a path. Past this budget,
   `certify`'s search explores each later case by the steps that cost no fuel only
   (`goGreedyBudget`). The search drops no case. Each later case ends in one of three ways: the
@@ -1591,8 +1625,9 @@ Currently supported:
 - the case split of a negated ordering `¬(#a < #b)` into `#a = #b` and
   `#b < #a` (`splitNotBefore`, Tamarin's `S_{¬,⋖}`);
 - case splits on whether two metavariables are equal modulo the equational
-  theory (`splitEq`) and on the ways of identifying the fresh names of an
-  equation (`splitAtoms`);
+  theory (`splitEq`), on the ways of identifying the fresh names of an
+  equation (`splitAtoms`), and on whether two atoms of an equation in a group
+  are equal or apart (`splitGroupAtoms`, §1.2);
 - the split of an equation whose side is an application on the variants of
   its symbol (`variants`), under a carrier that records a table of variants for
   the symbol (Diffie-Hellman's for `exp`), and the decomposition of an equation
@@ -2241,7 +2276,7 @@ Limitations:
   tests changes, and no lemma is proved by it that was not;
 - **moves for a leaf that is not yet a trace.** A leaf without a move is tried
   as an attack (below). A leaf that lacks what a trace needs and has no move is
-  neither closed nor a trace. For four such things the search has a move,
+  neither closed nor a trace. For five such things the search has a move,
   tried only at a node where no other move is accepted, so a search that
   succeeds without them takes the steps it would take without them:
   - an equation whose sides differ once the context's definitions are
@@ -2262,12 +2297,16 @@ Limitations:
     search has solved once at another step, is solved at its position
     (`solvePremise`), and the search's last tier solves every such position
     (`supplyMoves`). The attacker's knowledge is not treated so: a message is
-    derived once, by the case that solved its first occurrence.
+    derived once, by the case that solved its first occurrence;
+  - an equation in a group that the open comparison does not settle, with two
+    atoms of one kind that are neither equated nor apart: the two are split
+    into equal or apart (`splitGroupAtoms`, §1.2), one pair at a time, at the
+    cost of a proof step, and once per path.
 
   A solution adds the edge from the supplier's conclusion to the premise, and
   keeps the equation between the two where the conclusion is the premise only
-  modulo the theory. Where no move solves that equation (under xor, one without
-  a variable among its summands, §1.2; Tamarin unifies the two modulo the
+  modulo the theory. Where no move solves that equation (under xor, one over
+  summands that are pairwise apart, §1.2; Tamarin unifies the two modulo the
   theory), the leaf is not solved and gives no trace. Known cases: an output of
   a covering exposure case in the xor pair-gap model (below), and in Tamarin's
   `minimal_multiset.spthy`, whose `Reachable` `certify` does not prove, the
@@ -2411,8 +2450,9 @@ Limitations:
   - an equation between two applications of a symbol at which the theory does
     not normalize argument-wise (Diffie–Hellman's exponentiation, xor) that
     neither the open comparison nor a split on fresh names settles, nor the
-    moves of §1.2 (the variants of the symbol, a solution in a group): under
-    xor, an equation between sums with no variable among the summands;
+    moves of §1.2 (the variants of the symbol, a solution in a group, the
+    split of two atoms): under xor, an equation between sums over atoms that
+    are pairwise apart, whose degrees agree;
 - the bounds are constants of the search, and none of them withholds a move:
   past each bound, the search defers the move to a later tier, and the fuel
   ends a path that keeps taking such moves;
@@ -2898,7 +2938,7 @@ trace (`condB_of_sortMet`) and the closer of a sort condition (`leafCloses_of_so
 
 | Fact | Meaning | Read by | On a model of the scope |
 |---|---|---|---|
-| `NoTheoryCases.solveFor`, `.variants`, `.defVariants`, `.sortVariants`, `.constructionNormal` | the checker refuses each reduction of an equational theory, so none of their cases occurs in a context it reaches | every case of a reduction is pieces in front of its context or a rewrite of it (`checkReductionFrom_decomposition`), so the invariant (`Reached.holds`) and the seed's realization (`Reached.holds_seed`) | no table of variants and no group |
+| `NoTheoryCases.solveFor`, `.splitGroupAtoms`, `.variants`, `.defVariants`, `.sortVariants`, `.constructionNormal` | the checker refuses each reduction of an equational theory, so none of their cases occurs in a context it reaches | every case of a reduction is pieces in front of its context or a rewrite of it (`checkReductionFrom_decomposition`), so the invariant (`Reached.holds`) and the seed's realization (`Reached.holds_seed`) | no table of variants and no group |
 | `SearchFacts.dataPass` | the search's moves at a context that passes a test supply data that pass it | the search's leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | over a structural carrier without a group, the rewriting and the solution of an equation in a group take no move, and the saturation binds parts of the context (`SearchNames.dac_of_mem_acceptedMoves`) |
 | `TermFacts.equatedValues` | two patterns the check equates after the definitions have one value under every valuation | the walk behind a `KD` of a variable; the check's equated patterns have one value under the construction's valuation (`eval_eq_of_equated`), which the replay of the built trace reads | over a structural carrier, two patterns without destructors equal as open terms have one value (`eval_eq_of_openEq`) |
 | `TermFacts.constructorsNormal` | normalization commutes with every constructor | the built trace's values are the construction's and the check's comparisons drop the normalizer: the replay, the formulas of the built trace, the saturation's matches; two facts without destructors of one normal form are one (`resFact_eq_of_factsUnified`); every rewriting the checker accepts whose data pass the shape tests fits the binders (`TermFacts.openEqSyntactic`), so the search's and the plans' leaves are contexts the checker reaches | a structural carrier |
