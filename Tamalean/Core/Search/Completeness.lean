@@ -1155,7 +1155,7 @@ structure CarrierFacts (registry : GRuleRegistry Sig) : Prop where
   search : SearchFacts registry
   /-- What the construction and the moves read of terms: equated patterns have one value,
   normalization commutes with every constructor, the argument-wise gate admits every
-  constructor, and the carrier's flag selects the code for a structural carrier.  Read by the
+  constructor, and the carrier is generic.  Read by the
   realization of a solved leaf (`BuiltFromSolved`), the moves of an open leaf
   (`SearchReachable.move_of_unsolved`), and the contexts the checker reaches, whose rewritings
   fit the binders (`TermFacts.openEqSyntactic`). -/
@@ -3393,12 +3393,16 @@ theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} {D : Criteria
   · obtain ⟨h₁, h₂⟩ := unorderedPairs_mem hp
     exact .inr ⟨hgen _ _ h₁, hgen _ _ h₂⟩
 
-/-- **A fresh name that nodes of two classes take has a move**, under a structural carrier, where
-no node of the leaf takes it under another pattern (`UnrestatedFresh`): the two nodes take the
-name as it stands, and the search takes `freshUnique` on it (`collisionCases_freshUnique`). -/
+/-- **A fresh name that nodes of two classes take has a move**, where under a structural carrier
+no node of the leaf takes it under another pattern (`UnrestatedFresh`).  Under a structural
+carrier the checker compares the names the nodes take as they stand: the two nodes take the name
+as it stands, and the search takes `freshUnique` on it (`collisionCases_freshUnique`).  Under any
+other carrier it compares them after the leaf's definitions (`sameNonce`): the search takes
+`freshUnique` on the name as the first node of the pending collision takes it, which names the
+same nonce as the patterns the two nodes take (`collisionCases_freshUnique_of_same`). -/
 theorem hasMove_of_freshTwice {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {l : OpenLeaf Sig} {n : Sig.GTermPattern} {s t : TimeMetaId}
-    (hs : registry.theory.constructorStructural = true) (hfr : registry.frFromFreshB = true)
+    (hfr : registry.frFromFreshB = true)
     (hcls : classRep (slotClasses (readCtx l.ctx)) s.val ≠
       classRep (slotClasses (readCtx l.ctx)) t.val)
     (hns : TakesAt registry l.ctx n s) (hnt : TakesAt registry l.ctx n t)
@@ -3406,32 +3410,65 @@ theorem hasMove_of_freshTwice {registry : GRuleRegistry Sig}
   unfold HasMove
   intro hm
   have hst : s ≠ t := fun h => hcls (by rw [h])
-  -- the two nodes take the name as it stands, which is resolved
-  have hcons : ∀ u, TakesAt registry l.ctx n u → (n, u) ∈ freshTakenList l.ctx ∧
-      resolveN (ctxDefs registry.theory (readCtx l.ctx))
-        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) n = n := by
-    rintro u ⟨nu, hnu, hn⟩
-    obtain ⟨p, hp, hpn⟩ := List.mem_map.mp hn
-    have hpu : (p, u) ∈ freshTakenList l.ctx :=
-      List.mem_flatMap.mpr ⟨_, hnu, List.mem_map.mpr ⟨p, hp, rfl⟩⟩
-    by_cases h : p = n
-    · subst h
-      exact ⟨hpu, hpn⟩
-    · exact absurd ⟨p, u, hpu, hpn, h⟩ hun
-  obtain ⟨hs', hres⟩ := hcons s hns
-  obtain ⟨ht', -⟩ := hcons t hnt
   -- the two slots are apart, so the name is pending
   have hapart : ∀ x y, Constraint.formula (.atom true (.tEq x y)) ∈ readCtx l.ctx →
       classRep (slotClasses (readCtx l.ctx)) x.val =
         classRep (slotClasses (readCtx l.ctx)) y.val := fun _ _ h => classRep_eq_of_tEq h
-  obtain ⟨members, hp⟩ := mem_pendingFresh (registry := registry) hs' ht' rfl hst
-    (fun h => hcls (hapart _ _ h)) (fun h => hcls (hapart _ _ h).symm)
-  rw [hres] at hp
-  obtain ⟨cs, hc⟩ := collisionCases_freshUnique (D := D) (next := l.next) hfr
-    hs' ht' hst hcls
-  exact SolvedForm.acceptedMoves_ne_nil_of_collision
-    (mem_collisionMoves_of_pendingFresh (next := l.next) (sub := D.eagerSubstitution) hs hp)
-    hc hm
+  -- a node that takes the name takes a pattern that resolves to it
+  have htake : ∀ u, TakesAt registry l.ctx n u → ∃ p, (p, u) ∈ freshTakenList l.ctx ∧
+      resolveN (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p = n := by
+    rintro u ⟨nu, hnu, hn⟩
+    obtain ⟨p, hp, hpn⟩ := List.mem_map.mp hn
+    exact ⟨p, List.mem_flatMap.mpr ⟨_, hnu, List.mem_map.mpr ⟨p, hp, rfl⟩⟩, hpn⟩
+  cases hcs : registry.theory.constructorStructural with
+  | true =>
+      -- the two nodes take the name as it stands, which is resolved
+      have hcons : ∀ u, TakesAt registry l.ctx n u → (n, u) ∈ freshTakenList l.ctx ∧
+          resolveN (ctxDefs registry.theory (readCtx l.ctx))
+            ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) n = n := by
+        intro u hu
+        obtain ⟨p, hpu, hpn⟩ := htake u hu
+        by_cases h : p = n
+        · subst h
+          exact ⟨hpu, hpn⟩
+        · exact absurd ⟨p, u, hpu, hpn, h⟩ hun
+      obtain ⟨hs', hres⟩ := hcons s hns
+      obtain ⟨ht', -⟩ := hcons t hnt
+      obtain ⟨members, hp⟩ := mem_pendingFresh (registry := registry) hs' ht' rfl hst
+        (fun h => hcls (hapart _ _ h)) (fun h => hcls (hapart _ _ h).symm)
+      rw [hres] at hp
+      obtain ⟨cs, hc⟩ := collisionCases_freshUnique (D := D) (next := l.next) hfr
+        hs' ht' hst hcls
+      exact SolvedForm.acceptedMoves_ne_nil_of_collision
+        (mem_collisionMoves_of_pendingFresh (next := l.next) (sub := D.eagerSubstitution) hcs hp)
+        hc hm
+  | false =>
+      -- the checker compares the names after the definitions: the first member of the pending
+      -- collision names the nonce the two nodes take
+      obtain ⟨ps, hps, hpsn⟩ := htake s hns
+      obtain ⟨pt, hpt, hptn⟩ := htake t hnt
+      obtain ⟨members, hp⟩ := mem_pendingFresh (registry := registry) hps hpt
+        (hpsn.trans hptn.symm) hst (fun h => hcls (hapart _ _ h))
+        (fun h => hcls (hapart _ _ h).symm)
+      obtain ⟨hne, hmem⟩ := members_of_pendingFresh hp
+      obtain ⟨⟨p₀, u₀⟩, rest, rfl⟩ := List.exists_cons_of_ne_nil hne
+      have hp₀ := (hmem _ List.mem_cons_self).2
+      have hdefs : ctxDefs registry.theory (readCtx l.ctx) = ctxDefs registry.theory l.ctx :=
+        ctxDefs_expand _ _
+      have hsame : ∀ p, resolveN (ctxDefs registry.theory (readCtx l.ctx))
+          ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p = n →
+          sameNonce registry l.ctx p₀ p = true := by
+        intro p hpn
+        simp only [sameNonce, hcs, Bool.not_false, Bool.true_and, Bool.or_eq_true,
+          decide_eq_true_eq]
+        right
+        rw [← hdefs, hpn, hp₀, hpsn]
+      obtain ⟨cs, hc⟩ := collisionCases_freshUnique_of_same (D := D) (next := l.next) hfr
+        hps hpt (hsame _ hpsn) (hsame _ hptn) hst hcls
+      exact SolvedForm.acceptedMoves_ne_nil_of_collision
+        (mem_collisionMoves_of_pendingFresh_modulo (next := l.next) (sub := D.eagerSubstitution)
+          hcs hp) hc hm
 
 /-- **A fresh name that nodes of two classes generate has a move**: the eager `freshUnique` on
 the name, which equates the slots of the steps that generate it, as it equates those of the
@@ -5023,8 +5060,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   exact not_unrestatedFresh_of_eager S.criteria.eagerSubstitution
                     S.model.carrierFacts.terms.argwise ho.invariant.shape
                     (leafCloses_eq_false hopen) hm ho.invariant.takersCover hun
-                · exact hasMove_of_freshTwice S.model.carrierFacts.terms.syntactic
-                    S.model.frFromFresh (freshTwice_classes hff) h₁ h₂ hun
+                · exact hasMove_of_freshTwice S.model.frFromFresh (freshTwice_classes hff) h₁ h₂
+                    hun
               · exact hasMove_of_freshGenerated (freshTwice_classes hff) h₁ h₂
       | action f =>
           cases f with

@@ -2981,7 +2981,6 @@ trace (`condB_of_sortMet`) and the closer of a sort condition (`leafCloses_of_so
 | `TermFacts.constructorsNormal` | normalization commutes with every constructor | the built trace's values are the construction's and the check's comparisons drop the normalizer: the criteria the built trace meets (`SolvedPre.normTerm_eval`), the saturation's matches; two observed `KU`s equal as open terms are one pattern (`SolvedPre.res_eq_of_eval`), which the criteria and the replay's syntactic merges read (`SolvedPre.classRep_eq_of_ku`), while the rest of the replay reads normal forms and the argument-wise gate at a split head (`SolvedPre.stepless_func`, `logsB_kuStep`); two facts without destructors of one normal form are one (`resFact_eq_of_factsUnified`); every rewriting the checker accepts whose data pass the shape tests fits the binders (`TermFacts.openEqSyntactic`), so the search's and the plans' leaves are contexts the checker reaches | a structural carrier |
 | `TermFacts.argwise` | the carrier's argument-wise gate admits every constructor | the split of a `KU`, the criteria the built trace meets, the walk behind a `KD` of a variable, and the moves of an equation, a sort condition and a fresh name two nodes take | `ModelScope.argwise` |
 | `TermFacts.generic` | the carrier is generic (`Normalization.Generic`): an injective renaming of fresh atoms into names two terms without destructors do not mention, fresh or public, reflects equality of their normal forms | the exactness of the check for the built trace: two patterns of a leaf the check does not equate have two values modulo the theory there (`evalT_ne_of_not_equated`), and two of one value are equal as open terms (`openEq_of_valuation_eq`, `actOpenEq_of_evalT_eq`, `SolvedPre.res_openEq_of_evalT`), so the disequations and the negated actions of the built trace hold, and the replay's fresh names are its own (`SolvedPre.not_taken`, `SolvedLaid.node_node`); on the roadmap's example, `¬(?x = ?y ⊕ ~a)` under xor holds on the trace whether `?x` and `?y` get fresh names or primed public ones | a carrier argument-wise at every constructor (`GTheory.generic_of_normArgwise`); under a theory, every rewrite theory whose equations mention no name (`ModuloTheory.generic`), which Diffie–Hellman's, xor's and multiset union's do not (`Test/Theories/Genericity.lean`) |
-| `TermFacts.syntactic` | the carrier's flag selects the search's code for a structural carrier: the syntactic matcher of the saturation, the collisions of fresh names as they stand | the move of a fresh name two nodes take (`hasMove_of_freshTwice`) | a structural carrier |
 
 **The construction** (`Layout.lean`) reads the trace off the leaf's graph, and
 cannot fail: every class of slots gets one step at a position of its own
@@ -3190,8 +3189,11 @@ instance included, since every node's are (`sort_of_firstFailure`, from
 `Invariant.sidesRecorded`), and a structural carrier, argument-wise at every
 constructor, judges its term without destructors after the same definitions
 (`not_sortUndecided`). A fresh name nodes of two classes take has a move, the
-eager `freshUnique`, where every node takes it as it stands
-(`hasMove_of_freshTwice`, `Tamalean/Core/Search/FreshMoves.lean`).
+eager `freshUnique`, under every carrier (`hasMove_of_freshTwice`,
+`Tamalean/Core/Search/FreshMoves.lean`): under a carrier that is not structural
+the checker compares the names the nodes take after the definitions, as the
+search groups them, and under a structural one, as they stand, where every node
+takes the name as it stands.
 The search, which substitutes definitions as the scope asks, leaves no node that
 takes it under another pattern at a leaf without a move
 (`not_unrestatedFresh_of_eager`): a pattern the definitions change mentions a

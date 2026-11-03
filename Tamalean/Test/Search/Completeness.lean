@@ -2157,7 +2157,7 @@ meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval documentedFields ``SearchFacts
 
-/-- info: (5, 5) -/
+/-- info: (4, 4) -/
 #guard_msgs in
 #eval documentedFields ``Tamalean.Core.Refutation.SolvedForm.TermFacts
 
