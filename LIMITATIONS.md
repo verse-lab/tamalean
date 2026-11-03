@@ -2758,14 +2758,15 @@ are a plan's leaves: both carry a bounding supply down from the root, every case
 of a checked reduction being bounded by its supply,
 `checkReductionFromR_bounds`). The data are
 what a plan supplies of its own and a case then contains: the bindings of an
-instance and the target of a rewriting, which must pass the shape tests of the
+instance, the target of a rewriting and the term an equation of a group is
+solved for (`solveFor`), which must pass the shape tests of the
 scope (`Reduction.dataPasses`, `ShapeTest.scope`: no destructor, every symbol at
 its arity, no public name with a prime). The
 checker does not refuse other data, and a plan with them is sound; its leaves
 are just outside the statements. The search skips such moves (`acceptedMoves`,
-`Reduction.dataChecked`, the first two tests, each on its own; its two generators that supply data test them, the
-saturation's bindings and a rewriting's target, so the filter drops nothing they
-propose), which no lemma of the tests and examples proposes. A rewriting must
+`Reduction.dataChecked`, the first two tests, each on its own; its three generators that supply data test them, the
+saturation's bindings, a rewriting's target and the solution of an equation in a
+group, so the filter drops nothing they propose), which no lemma of the tests and examples proposes. A rewriting must
 also leave alone the variables a formula of its context binds
 (`Reduction.fitsBinders`): its source is its target, or fails the shape tests,
 or mentions no such variable. Below its binder, a rewriting can drop the
@@ -2897,7 +2898,7 @@ trace (`condB_of_sortMet`) and the closer of a sort condition (`leafCloses_of_so
 | Fact | Meaning | Read by | On a model of the scope |
 |---|---|---|---|
 | `NoTheoryCases.solveFor`, `.variants`, `.defVariants`, `.sortVariants`, `.constructionNormal` | the checker refuses each reduction of an equational theory, so none of their cases occurs in a context it reaches | every case of a reduction is pieces in front of its context or a rewrite of it (`checkReductionFrom_decomposition`), so the invariant (`Reached.holds`) and the seed's realization (`Reached.holds_seed`) | no table of variants and no group |
-| `SearchFacts.dataPass` | the search's moves at a context that passes a test supply data that pass it | the search's leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | over a structural carrier, the rewriting takes no move and the saturation binds parts of the context (`SearchNames.dac_of_mem_acceptedMoves`) |
+| `SearchFacts.dataPass` | the search's moves at a context that passes a test supply data that pass it | the search's leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | over a structural carrier without a group, the rewriting and the solution of an equation in a group take no move, and the saturation binds parts of the context (`SearchNames.dac_of_mem_acceptedMoves`) |
 | `TermFacts.equatedValues` | two patterns the check equates after the definitions have one value under every valuation | the walk behind a `KD` of a variable; the check's equated patterns have one value under the construction's valuation (`eval_eq_of_equated`), which the replay of the built trace reads | over a structural carrier, two patterns without destructors equal as open terms have one value (`eval_eq_of_openEq`) |
 | `TermFacts.constructorsNormal` | normalization commutes with every constructor | the built trace's values are the construction's and the check's comparisons drop the normalizer: the replay, the formulas of the built trace, the saturation's matches; two facts without destructors of one normal form are one (`resFact_eq_of_factsUnified`); every rewriting the checker accepts whose data pass the shape tests fits the binders (`TermFacts.openEqSyntactic`), so the search's and the plans' leaves are contexts the checker reaches | a structural carrier |
 | `TermFacts.argwise` | the carrier's argument-wise gate admits every constructor | the split of a `KU`, the criteria the built trace meets, the walk behind a `KD` of a variable, and the moves of an equation, a sort condition and a fresh name two nodes take | `ModelScope.argwise` |
