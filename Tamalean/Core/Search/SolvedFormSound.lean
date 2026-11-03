@@ -395,10 +395,11 @@ structure TermFacts (registry : GRuleRegistry Sig) : Prop where
   context that passes the shape tests, which the check equates after the context's definitions
   (`Search.equated`: one pattern, or equal as open terms), resolve to patterns of one value under
   every valuation.  The walk behind a `KD` of a variable reads it
-  (`VariableWalk.Leaf.res_eq_of_equated`), and so does the construction: the check's equated patterns have one value under the
-  construction's valuation (`eval_eq_of_equated`), which the built trace's equations and instances
-  read.  That the resolution by the definitions solves a leaf's equations modulo the theory needs
-  it not (`unifies_resolve`, from `openEq_sound`). -/
+  (`VariableWalk.Leaf.res_eq_of_equated`).  The construction does not: the check's equated
+  patterns have one normal form under the construction's valuation on every carrier
+  (`normTerm_eval_eq_of_equated`), which is what the built trace's equations, instances and
+  actions read, and the resolution by the definitions solves a leaf's equations modulo the theory
+  (`unifies_resolve`, from `openEq_sound`). -/
   equatedValues : ∀ {ctx : Ctx Sig} {a b : Sig.GTermPattern}, Passes ShapeTest.scope ctx →
     a.passes ShapeTest.scope = true → b.passes ShapeTest.scope = true →
     equated registry (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) a b =
@@ -408,10 +409,13 @@ structure TermFacts (registry : GRuleRegistry Sig) : Prop where
   /-- **Normalization commutes with every constructor**, so that a pattern without destructors
   under a valuation of normal forms is a normal form (`normTerm_eval_of_constructorOnly`): the
   values of the built trace are the construction's, and the check's comparisons drop the
-  normalizer.  Read by the replay (`SolvedPre.normTerm_eval`, `SolvedPre.res_func`,
-  `logsB_kuStep`), the formulas of the built trace (`actOpenEq_of_evalT_eq`,
-  `SolvedBuilt.evalT_disequation`) and the matches of the saturation
-  (`matchRead_of_guardsObserved`, `evalT_guarded`). -/
+  normalizer.  Read by the replay where the merges' comparison is syntactic: two observed `KU` of
+  one value are one term after the definitions, so of one class (`SolvedPre.classRep_eq_of_ku`,
+  through `SolvedPre.res_eq_of_eval`); by the criteria the built trace meets
+  (`SolvedPre.normTerm_eval`), the walk behind a `KD` of a variable, and the matches of the
+  saturation (`matchRead_of_guardsObserved`, `evalT_guarded`).  The rest of the replay reads
+  normal forms, and the carrier's argument-wise gate at a head the criteria split
+  (`SolvedPre.stepless_func`, `logsB_kuStep`). -/
   constructorsNormal : registry.theory.NormArgwiseOnConstructors
   /-- **The carrier's argument-wise gate admits every constructor** (`GTheory.argwise`), so that
   the split of a `KU` and the decomposition of an equation descend through its head, and a
@@ -438,10 +442,11 @@ structure TermFacts (registry : GRuleRegistry Sig) : Prop where
   value are equal as open terms (`openEq_of_valuation_eq`).  Read by the disequations and the
   negated actions of the built trace (`SolvedBuilt.evalT_disequation`,
   `SolvedBuilt.evalT_notAction`, `SolvedBuilt.evalT_notAction_stepless`, through
-  `actOpenEq_of_evalT_eq`) and by the repeated `KU`s of a leaf (`SolvedPre.res_eq_of_eval`, through
-  `SolvedPre.res_openEq_of_evalT`).  A carrier argument-wise at every constructor has it
-  (`GTheory.generic_of_normArgwise`), and so has every rewrite theory whose equations mention no
-  name (`ModuloTheory.generic`). -/
+  `actOpenEq_of_evalT_eq`), by the repeated `KU`s of a leaf (`SolvedPre.res_eq_of_eval`, through
+  `SolvedPre.res_openEq_of_evalT`), and by the fresh names of the replay: a name no class takes
+  (`SolvedPre.not_taken`) and a fresh name two nodes take (`SolvedLaid.node_node`).  A carrier
+  argument-wise at every constructor has it (`GTheory.generic_of_normArgwise`), and so has every
+  rewrite theory whose equations mention no name (`ModuloTheory.generic`). -/
   generic : Normalization.Generic registry.theory.normTerm
 
 /-- **Over a structural carrier argument-wise at every constructor, the construction and the
