@@ -152,6 +152,12 @@ def openEq (T : GTheory Sig) (p q : Sig.GTermPattern) : Bool :=
   let off := max p.freshCeil q.freshCeil
   decide (T.normTerm (p.encodeMetas off) = T.normTerm (q.encodeMetas off))
 
+/-- **Two patterns are one, or equal as open terms modulo the theory** (`openEq`): how the
+criteria's merges and ordering compare two facts after the context's definitions.  The first
+test is the cheap one. -/
+def sameModulo (T : GTheory Sig) (p q : Sig.GTermPattern) : Bool :=
+  decide (p = q) || openEq T p q
+
 /-! ## 4. Comparing actions -/
 
 /-- Two action patterns denote the same normalized action: same constructor, and every

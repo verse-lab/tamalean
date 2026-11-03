@@ -1104,3 +1104,106 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
     · cases hcB
 
 end Tamalean.Core.Refutation.SolvedForm
+
+namespace Tamalean.Core.Refutation.Search
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+
+variable {Sig : GProtocolSignature}
+
+/-! ## Comparing open terms does not depend on the offset of the encoding -/
+
+/-- **Two patterns whose encodings at an offset above their fresh names have one normal form
+have one at every valuation**, under the open-comparison law: putting the valuation in for the
+encoding's names keeps the two normal forms equal.  `openEq_sound` is this at the offset `openEq`
+takes. -/
+theorem normEval_of_normEncode (T : GTheory Sig)
+    {p q : Sig.GTermPattern} {off : Nat} (hp : p.freshCeil ≤ off) (hq : q.freshCeil ≤ off)
+    (h : T.normTerm (p.encodeMetas off) = T.normTerm (q.encodeMetas off))
+    (tv : Sig.TermValuation) : T.normTerm (p.eval tv) = T.normTerm (q.eval tv) := by
+  have hp' := GTermPattern.freshBelow_of_freshCeil_le p hp
+  have hq' := GTermPattern.freshBelow_of_freshCeil_le q hq
+  have := T.freshSubstStable (fun n => if off ≤ n then tv ⟨n - off⟩ else .fresh n) _ _ h
+  rwa [GTermPattern.encodeMetas_substFresh _ tv p hp',
+    GTermPattern.encodeMetas_substFresh _ tv q hq'] at this
+
+/-- **`openEq` does not depend on the offset of its encoding**: under the open-comparison law, it
+holds of two patterns exactly when their encodings at any offset above the fresh names of both
+have one normal form. -/
+theorem openEq_iff_offset (T : GTheory Sig) {p q : Sig.GTermPattern} {off : Nat}
+    (hp : p.freshCeil ≤ off) (hq : q.freshCeil ≤ off) :
+    openEq T p q = true ↔ T.normTerm (p.encodeMetas off) = T.normTerm (q.encodeMetas off) := by
+  unfold openEq
+  rw [decide_eq_true_iff]
+  constructor
+  · intro h
+    have := normEval_of_normEncode T (Nat.le_max_left _ _) (Nat.le_max_right _ _) h
+      fun m => .fresh (off + m.val)
+    rwa [← SolvedForm.encodeMetas_eq_eval, ← SolvedForm.encodeMetas_eq_eval] at this
+  · intro h
+    have := normEval_of_normEncode T hp hq h
+      fun m => .fresh (max p.freshCeil q.freshCeil + m.val)
+    rwa [← SolvedForm.encodeMetas_eq_eval, ← SolvedForm.encodeMetas_eq_eval] at this
+
+/-! ## Keys modulo the theory
+
+The merges and the ordering of the search compare terms by their keys (`keyAt`): the normal form
+of the encoding at one offset above the fresh names of all the terms compared.  Two terms below
+the offset have one key exactly when they are equal as open terms (`keyAt_eq_iff`), which the
+checker's comparison accepts (`sameModulo`). -/
+
+/-- A ground term's pattern determines the term. -/
+theorem toPattern_injective {a b : Sig.GTerm} (h : a.toPattern = b.toPattern) : a = b := by
+  have := congrArg (fun p : Sig.GTermPattern => p.eval fun _ => .fresh 0) h
+  simpa using this
+
+/-- **Two patterns below the offset have one key exactly when they are equal open terms.** -/
+theorem keyAt_eq_iff (T : GTheory Sig) {off : Nat} {p q : Sig.GTermPattern}
+    (hp : p.freshCeil ≤ off) (hq : q.freshCeil ≤ off) :
+    keyAt T off p = keyAt T off q ↔ openEq T p q = true := by
+  rw [openEq_iff_offset T hp hq]
+  exact ⟨toPattern_injective, fun h => by simp only [keyAt, h]⟩
+
+/-- The offset is above the fresh names of every pattern of the list. -/
+theorem freshCeil_le_freshOffset {ps : List Sig.GTermPattern} {p : Sig.GTermPattern}
+    (h : p ∈ ps) : p.freshCeil ≤ freshOffset ps := by
+  induction ps with
+  | nil => cases h
+  | cons q ps ih =>
+      simp only [freshOffset, List.foldr_cons] at ih ⊢
+      rcases List.mem_cons.mp h with rfl | h
+      · exact Nat.le_max_left _ _
+      · exact Nat.le_trans (ih h) (Nat.le_max_right _ _)
+
+/-- **An entry with a key** is an entry of the list, its term replaced by the term's key. -/
+theorem mem_keyed {T : GTheory Sig} {l : List (Sig.GTermPattern × Sig.GTermPattern × TimeMetaId)}
+    {k t : Sig.GTermPattern} {s : TimeMetaId} (h : (k, t, s) ∈ keyed T l) :
+    ∃ r, (r, t, s) ∈ l ∧ k = keyAt T (freshOffset (l.map (·.1))) r := by
+  obtain ⟨⟨r, t', s'⟩, hm, he⟩ := List.mem_map.mp h
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl⟩ := he
+  exact ⟨r, hm, rfl⟩
+
+/-- Every entry of the list has its key. -/
+theorem keyed_of_mem {T : GTheory Sig}
+    {l : List (Sig.GTermPattern × Sig.GTermPattern × TimeMetaId)}
+    {r t : Sig.GTermPattern} {s : TimeMetaId} (h : (r, t, s) ∈ l) :
+    (keyAt T (freshOffset (l.map (·.1))) r, t, s) ∈ keyed T l :=
+  List.mem_map.mpr ⟨_, h, rfl⟩
+
+/-- **Two entries with one key are of equal open terms.** -/
+theorem openEq_of_keyed {T : GTheory Sig}
+    {l : List (Sig.GTermPattern × Sig.GTermPattern × TimeMetaId)}
+    {k r r' t t' : Sig.GTermPattern} {s s' : TimeMetaId}
+    (h : (r, t, s) ∈ l) (h' : (r', t', s') ∈ l)
+    (hk : k = keyAt T (freshOffset (l.map (·.1))) r)
+    (hk' : k = keyAt T (freshOffset (l.map (·.1))) r') : openEq T r r' = true :=
+  (keyAt_eq_iff T (freshCeil_le_freshOffset (List.mem_map.mpr ⟨_, h, rfl⟩))
+    (freshCeil_le_freshOffset (List.mem_map.mpr ⟨_, h', rfl⟩))).mp (hk.symm.trans hk')
+
+/-- **Two patterns equal as open terms are one modulo the theory** (`sameModulo`). -/
+theorem sameModulo_of_openEq {T : GTheory Sig} {p q : Sig.GTermPattern}
+    (h : openEq T p q = true) : sameModulo T p q = true := by
+  simp [sameModulo, h]
+
+end Tamalean.Core.Refutation.Search

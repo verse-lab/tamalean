@@ -80,40 +80,6 @@ theorem resolveN_func_map (defs : List (TermMetaId × Sig.GTermPattern))
   congr 1
   exact List.map_congr_left fun a _ => (resolveN_eq_subst _ _ a).symm
 
-/-! ## Comparing open terms does not depend on the offset of the encoding -/
-
-/-- **Two patterns whose encodings at an offset above their fresh names have one normal form
-have one at every valuation**, under the open-comparison law: putting the valuation in for the
-encoding's names keeps the two normal forms equal.  `openEq_sound` is this at the offset `openEq`
-takes. -/
-theorem normEval_of_normEncode (T : GTheory Sig)
-    {p q : Sig.GTermPattern} {off : Nat} (hp : p.freshCeil ≤ off) (hq : q.freshCeil ≤ off)
-    (h : T.normTerm (p.encodeMetas off) = T.normTerm (q.encodeMetas off))
-    (tv : Sig.TermValuation) : T.normTerm (p.eval tv) = T.normTerm (q.eval tv) := by
-  have hp' := GTermPattern.freshBelow_of_freshCeil_le p hp
-  have hq' := GTermPattern.freshBelow_of_freshCeil_le q hq
-  have := T.freshSubstStable (fun n => if off ≤ n then tv ⟨n - off⟩ else .fresh n) _ _ h
-  rwa [GTermPattern.encodeMetas_substFresh _ tv p hp',
-    GTermPattern.encodeMetas_substFresh _ tv q hq'] at this
-
-/-- **`openEq` does not depend on the offset of its encoding**: under the open-comparison law, it
-holds of two patterns exactly when their encodings at any offset above the fresh names of both
-have one normal form. -/
-theorem openEq_iff_offset (T : GTheory Sig) {p q : Sig.GTermPattern} {off : Nat}
-    (hp : p.freshCeil ≤ off) (hq : q.freshCeil ≤ off) :
-    openEq T p q = true ↔ T.normTerm (p.encodeMetas off) = T.normTerm (q.encodeMetas off) := by
-  unfold openEq
-  rw [decide_eq_true_iff]
-  constructor
-  · intro h
-    have := normEval_of_normEncode T (Nat.le_max_left _ _) (Nat.le_max_right _ _) h
-      fun m => .fresh (off + m.val)
-    rwa [← SolvedForm.encodeMetas_eq_eval, ← SolvedForm.encodeMetas_eq_eval] at this
-  · intro h
-    have := normEval_of_normEncode T hp hq h
-      fun m => .fresh (max p.freshCeil q.freshCeil + m.val)
-    rwa [← SolvedForm.encodeMetas_eq_eval, ← SolvedForm.encodeMetas_eq_eval] at this
-
 /-! ## `equated` is a congruence at a head the carrier normalizes argument-wise -/
 
 /-- Two lists of one length whose pairs a function maps alike are mapped alike. -/

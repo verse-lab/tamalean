@@ -631,6 +631,34 @@ def kuLoggedBefore (ctx : Ctx Sig)
     (s : TimeMetaId) : Bool :=
   logged.any fun (r', _, p) => r' == r && ctx.contains (Constraint.ltIdx p s)
 
+/-! ## Terms compared modulo the theory
+
+The merges and the ordering compare two terms after the definitions modulo the theory, as the
+checker does (`sameModulo`): `KU(?a·?b)` and `KU(?b·?a)` at two slots are merged under
+Diffie–Hellman, as Tamarin compares normal forms modulo AC.  The search compares many pairs at
+once, so it computes the key of each term once (`keyAt`): the normal form of its encoding, every
+metavariable a fresh name from an offset above the fresh names of all the terms it compares, as
+`openEq` encodes them.  Two terms have one key exactly when they are equal as open terms
+(`Search.keyAt_eq_iff`).  The rest stays as it was: what a move adds is read off the terms as
+they resolve, and a split is under the logged pattern. -/
+
+/-- An offset above the fresh names of every pattern of the list. -/
+def freshOffset (ps : List Sig.GTermPattern) : Nat :=
+  ps.foldr (fun p m => max p.freshCeil m) 0
+
+/-- **The key of a pattern modulo the theory** at the offset `off`: the normal form of its
+encoding with every metavariable a fresh name from `off` on, read back as a pattern. -/
+def keyAt (T : GTheory Sig) (off : Nat) (p : Sig.GTermPattern) : Sig.GTermPattern :=
+  (T.normTerm (p.encodeMetas off)).toPattern
+
+/-- **Entries with keys**: the term of each entry replaced by its key modulo the theory, at an
+offset above the fresh names of all of them, so that two entries have one key exactly when their
+terms are equal as open terms. -/
+def keyed (T : GTheory Sig) (l : List (Sig.GTermPattern × Sig.GTermPattern × TimeMetaId)) :
+    List (Sig.GTermPattern × Sig.GTermPattern × TimeMetaId) :=
+  let off := freshOffset (l.map (·.1))
+  l.map fun (r, t, s) => (keyAt T off r, t, s)
+
 /-! ## Eager splitting of transparent constructor applications, and of unions
 
 Over non-redundant traces, a model's criteria may name transparent constructors whose logged
