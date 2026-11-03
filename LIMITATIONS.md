@@ -4387,6 +4387,18 @@ No other model's criteria change: the check now also accepts two rules of
 (`Tamalean/Test/Redundancy/DeductionFresh.lean`, where the kernel evaluates the elimination on
 traces). Tamarin applies the condition under xor too (below).
 
+The criteria with normal deduction, deconstruction before construction and fresh names are
+generic in the theory, so a model without theory symbols has them too, with the theory that has
+none (`TheoryDeduction.empty`, `RedundancyDeductionOrderFree.lean`). Their requirements are then
+checks the kernel decides once per model (the registry's shape, the rules that read `KD`, no
+commutative symbol) and the requirements of deconstruction before construction and of fresh names
+that the model already has (`DeductionOrder.Requirements.ofEmpty`,
+`DeductionOrder.FreshRequirements.ofFreshNames`). There they keep exactly the traces of the
+built-in criteria with fresh names and deconstruction before construction
+(`Builtin.nonRedundant_iff_deductionOrderFresh_empty`), so a lemma holds over the traces of one
+exactly when over those of the other: MinimalPSK and a model with `signing` in
+`Tamalean/Test/Redundancy/BundleFree.lean`. No model declares them so yet.
+
 What it changes in a search. Of the 97 files whose `certify` statistics are compared (209 plans,
 83 attacks and witnesses, the Diffie-Hellman example and every test over Diffie-Hellman among
 them), no plan, attack or witness changes: none of their searches reaches a context with a `KD`
