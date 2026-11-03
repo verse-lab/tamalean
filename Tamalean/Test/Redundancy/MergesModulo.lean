@@ -24,7 +24,9 @@ leaf so.  Over Diffie–Hellman, `KU(?0·?1)` and `KU(?1·?0)` at two slots are 
 2. the search proposes the merge, and the solved check reads the leaf as pending it, where both
    used to read the two products as two messages: a leaf with no move;
 3. with the two slots apart, the merge closes the leaf, in Lean's context;
-4. a `KD` of one product that a step concludes is ordered before the `KU` of the other;
+4. a `KD` of one product that a step concludes is ordered before the `KU` of the other, also
+   where the checker would read the recorded facts as a `KD` in a state: the move is then under
+   the pattern of the concluded `KD`, which the checker reads against the `KU` modulo the theory;
 5. the same merge over xor, of `KU(?0 ⊕ ?1)` and `KU(?1 ⊕ ?0)`.
 -/
 
@@ -36,7 +38,7 @@ open Tamalean.Core.Frontend
 
 tamarin_theory Prods
 
-builtins: diffie-hellman
+builtins: diffie-hellman, hashing
 
 rule Use:
   [ In(x) ] --[ Got(x) ]-> [ ]
@@ -130,6 +132,34 @@ def ordCtx : Ctx S :=
 /-- …and the checker adds the order. -/
 example : checkReductionR registry D ordCtx (.kdBeforeKu (multP (mv 1) (mv 0)) ⟨0⟩ ⟨1⟩) =
     some [Constraint.ltIdx ⟨0⟩ ⟨1⟩ :: ordCtx] := by decide +kernel
+
+def hP (a : S.GTermPattern) : S.GTermPattern := .func .h [a]
+
+/-- A `coerce` of `t` at `#s`: its premise is `KD(t)`, its action `KU(t)`. -/
+def coerceAt (t : S.GTermPattern) (s : TimeMetaId) : Constraint S :=
+  .node s (Node.ofSubst (AttackerRules.coerce S) fun _ => t)
+
+/-- At `#0` a `coerce` of `h(?0·?1)` and a step that receives `h(?1·?0)`; at `#1` a `coerce` of
+`h(?0·?1)`, which logs its `KU`.  Read as recorded, under the pattern of the `KU`, the checker
+finds the `KD` in the state at `#0` and adds the `coerce` alone, which `#1` has. -/
+def cornerCtx : Ctx S :=
+  [coerceAt (hP (multP (mv 0) (mv 1))) ⟨0⟩,
+    .node ⟨0⟩ (Node.ofSubst (AttackerRules.irecv S) fun _ => hP (multP (mv 1) (mv 0))),
+    coerceAt (hP (multP (mv 0) (mv 1))) ⟨1⟩,
+    Constraint.observed (.KU (hP (multP (mv 0) (mv 1)))) ⟨1⟩]
+
+-- **The ordering there**: the search orders the `KD` concluded at `#0` before the `KU` at `#1`
+-- under the pattern of the `KD`, which is the `KU`'s only modulo the theory…
+#guard match Search.kdBeforeKuMoves registry D cornerCtx with
+  | [.kdBeforeKu t ⟨0⟩ ⟨1⟩] => decide (t = hP (multP (mv 1) (mv 0)))
+  | _ => false
+
+#guard (Search.eagerMoves registry D cornerCtx).any (· matches .kdBeforeKu _ ⟨0⟩ ⟨1⟩)
+
+/-- …and the checker adds the order, with the `coerce` of that pattern at `#1`. -/
+example : checkReductionR registry D cornerCtx (.kdBeforeKu (hP (multP (mv 1) (mv 0))) ⟨0⟩ ⟨1⟩) =
+    some [Constraint.ltIdx ⟨0⟩ ⟨1⟩ :: coerceAt (hP (multP (mv 1) (mv 0))) ⟨1⟩ :: cornerCtx] := by
+  decide +kernel
 
 end DH
 
