@@ -29,8 +29,9 @@ and the equation of the variant's result with `?x`, which says what `?x` is, thr
 Two reductions take the split to what asks:
 
 * `Reduction.defVariants x t` **replaces the definition** (`checkDefVariantsReduction`): where
-  the context has the equation of `?x` with `t`, in either orientation, and `t` resolves to an
-  application `f(args)` of a symbol with a table, one case per variant that is not pruned
+  the context has the equation of `?x` with `t`, in either orientation, and `t` resolves, by the
+  definitions of the context without that equation, to an application `f(args)` of a symbol with a
+  table, one case per variant that is not pruned
   (`variantPruned`), with the equations of `args` with the variant's argument patterns, its side
   equations, its normal-form conditions and the equation of its result with `?x`; and without
   the definition.  After it `?x` is defined by the variant's result: by an irreducible
@@ -78,14 +79,20 @@ def defVariantBranch (T : GTheory Sig) (k : Nat) (args : List Sig.GTermPattern) 
 /-- **The `defVariants x t` reduction**: the context has the equation of `?x` with `t`, in either
 orientation, and `t` resolves to an application `f(args)` of a symbol with a table of variants in
 the carrier (`GTheory.variants`): one case per variant that is not pruned (`variantPruned`), the
-context with the equation replaced by the case of the variant (`defVariantBranch`).  The new
-metavariables are from the context's supply, and above the resolved application's, as those of
-`variants t ?x` are. -/
+context with the equation replaced by the case of the variant (`defVariantBranch`).  `t` is
+resolved by the definitions of the context **without the equation the case drops**: the case keeps
+everything that resolves it, so it says what the context says, where the table's cases are
+instances of the theory's equations.  Resolved by the equation itself, `t = ?y` with `?x` defined
+already would read `?y` as `?x`'s value, through the definition `?y ↦ ?x` that the equation
+`?x = ?y` gives, and the case, which keeps `?x`'s definition and not that equation, would no longer
+relate `?y` to `?x`.  The new metavariables are from the context's supply, and above the resolved
+application's, as those of `variants t ?x` are. -/
 def checkDefVariantsReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (x : TermMetaId) (t : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
   let r : Sig.GTermPattern := .metaVar x
   if ctx.any (isEquationOf t r) then
-    let defs := ctxDefs registry.theory ctx
+    let rest := ctx.filter fun c => !isEquationOf t r c
+    let defs := ctxDefs registry.theory rest
     let n := defs.length + 1
     match resolveN defs n t with
     | .func f args =>
@@ -93,7 +100,6 @@ def checkDefVariantsReduction (registry : GRuleRegistry Sig) (next : Supply) (ct
         | some V =>
             let atoms := closeUnderDefs defs n (atomMetas ctx)
             let k := max next.term (metaCeil (args.flatMap (·.metas) ++ r.metas))
-            let rest := ctx.filter fun c => !isEquationOf t r c
             some ((V.cases.filter fun c => !variantPruned registry.theory atoms args c).map
               fun c => defVariantBranch registry.theory k args x c next rest)
         | none => none

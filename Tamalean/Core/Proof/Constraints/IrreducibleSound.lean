@@ -502,11 +502,98 @@ theorem variantPruned_false (T : GTheory Sig) {atoms : List TermMetaId}
     exact mayBeHeaded_sound T hat g a hm bs (heq.trans hbs)
   · simp
 
+/-- **A variant of `f(args)` that a valuation reaches**: where the definitions `defs` hold under
+`tv`, `l` resolves by them to an application `f(args)` of a symbol with a table `V`, `l` and `r`
+have one normal form under `tv`, and `tv` takes the metavariables `atoms` to atoms, the table's law
+gives a case, which is not pruned (`variantPruned_false`), and values of its metavariables.  The
+valuation extended by them from `k` up, above the metavariables of the arguments and of `r`,
+satisfies the case's equations of the arguments, its side equations and its normal-form
+conditions, and gives its result the normal form of `r`.  The splits that read a table read it
+(`variants_extends`, and `defVariants_extends` with the definitions of the context it keeps). -/
+theorem variant_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {iv : TimeValuation} {tv : Sig.TermValuation} {defs : List (TermMetaId × Sig.GTermPattern)}
+    (hdefs : ∀ d ∈ defs, registry.theory.normTerm (tv d.1) = registry.theory.normTerm (d.2.eval tv))
+    {n : Nat} {l r : Sig.GTermPattern} {f : Sig.FunSym} {args : List Sig.GTermPattern}
+    (hl : resolveN defs n l = .func f args)
+    (hlr : registry.theory.normTerm (l.eval tv) = registry.theory.normTerm (r.eval tv))
+    {V : SymbolVariants Sig.toGTermSignature}
+    (hV : variantsOf registry.theory f args.length = some V)
+    {atoms : List TermMetaId} (hat : ∀ m ∈ atoms, IsAtomNorm registry.theory (tv m))
+    {k : Nat} (hmk : ∀ m ∈ args.flatMap (·.metas) ++ r.metas, m.val < k) :
+    ∃ c ∈ V.cases, variantPruned registry.theory atoms args c = false ∧
+      ∃ σ : Sig.TermValuation,
+        (∀ cst ∈ ((args.zip (c.args.map (·.subst (variantSubst registry.theory k c.args args)))).filter
+              fun ap => !decide (ap.1 = ap.2)).map (fun ap => Constraint.eqTerm ap.1 ap.2)
+            ++ c.eqs.map (fun e => Constraint.eqTerm
+              (e.1.subst (variantSubst registry.theory k c.args args))
+              (e.2.subst (variantSubst registry.theory k c.args args)))
+            ++ c.normal.map (fun p => Constraint.irreducible
+              (p.subst (variantSubst registry.theory k c.args args))),
+          cst.holds registry dt (extendVal tv σ k) iv π) ∧
+        registry.theory.normTerm
+            ((c.result.subst (variantSubst registry.theory k c.args args)).eval
+              (extendVal tv σ k)) =
+          registry.theory.normTerm (r.eval tv) := by
+  have hres := resolveN_sound registry.theory tv hdefs n l
+  have hVmem := List.mem_of_find?_eq_some hV
+  have hVf := List.find?_some hV
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hVf
+  obtain ⟨rfl, hlen⟩ := hVf
+  -- the arguments' normal forms, and the variant the law gives for them
+  obtain ⟨c, hc, σ, hσ, hmatch, heqs, hn, hresult⟩ :=
+    (registry.theory.variants_sound V hVmem).1
+      (args.map fun a => registry.theory.normTerm (a.eval tv))
+      (by rw [List.length_map, hlen]) (fun t ht => by
+        obtain ⟨a, -, rfl⟩ := List.mem_map.mp ht
+        exact registry.theory.normTerm_idempotent _)
+  have hak : ∀ a ∈ args, ∀ m ∈ a.metas, m.val < k := fun a ha m hm =>
+    hmk m (List.mem_append_left _ (List.mem_flatMap.mpr ⟨a, ha, hm⟩))
+  have hrk : r.eval (extendVal tv σ k) = r.eval tv := GTermPattern.eval_congr r fun m hm =>
+    extendVal_lt (hmk m (List.mem_append_right _ hm))
+  have hkey := variantSubst_eval registry.theory hak hσ hmatch
+  -- every pattern of the variant, instantiated, denotes its value in `σ`
+  have hpat : ∀ p ∈ c.patterns, (p.subst (variantSubst registry.theory k c.args args)).eval
+      (normVal registry.theory (extendVal tv σ k)) = p.eval σ := fun p hp => by
+    rw [GTermPattern.eval_subst]
+    exact GTermPattern.eval_congr p fun m hm => hkey m (Variant.metas_of_mem_patterns hp m hm)
+  have hpatN : ∀ p ∈ c.patterns, registry.theory.normTerm
+      ((p.subst (variantSubst registry.theory k c.args args)).eval (extendVal tv σ k)) =
+        registry.theory.normTerm (p.eval σ) := fun p hp => by
+    rw [← normTerm_eval_normVal, hpat p hp]
+  refine ⟨c, hc, variantPruned_false registry.theory hat hn hmatch, σ, fun cst hcst => ?_, ?_⟩
+  · simp only [List.mem_append] at hcst
+    rcases hcst with (hcst | hcst) | hcst
+    · -- an argument's equation with its pattern
+      obtain ⟨⟨a, q⟩, hq, rfl⟩ := List.mem_map.mp hcst
+      rw [List.mem_filter, List.zip_map_right] at hq
+      obtain ⟨⟨a', p⟩, hap, he⟩ := List.mem_map.mp hq.1
+      simp only [Prod.map, id, Prod.mk.injEq] at he
+      obtain ⟨rfl, rfl⟩ := he
+      have ha : a'.eval (extendVal tv σ k) = a'.eval tv :=
+        GTermPattern.eval_congr a' fun x hx => extendVal_lt (hak a' (List.of_mem_zip hap).1 x hx)
+      rw [eqTerm_holds_iff, ha, hpatN p (Variant.mem_patterns_of_args (List.of_mem_zip hap).2)]
+      exact eq_of_mem_zip_of_map_eq₂ _ _ hmatch.symm hap
+    · -- a side equation
+      obtain ⟨e, he, rfl⟩ := List.mem_map.mp hcst
+      rw [eqTerm_holds_iff, hpatN _ (Variant.mem_patterns_of_eqs he).1,
+        hpatN _ (Variant.mem_patterns_of_eqs he).2]
+      exact heqs e he
+    · -- a normal-form condition
+      obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hcst
+      show registry.theory.normTerm (_ : Sig.GTerm) = _
+      rw [hpat p (Variant.mem_patterns_of_normal hp)]
+      exact hn p hp
+  · -- the result has the normal form of `r`
+    rw [hpatN _ c.result_mem_patterns, ← hresult, ← hlr, ← hres, hl, GTermPattern.eval_func]
+    exact registry.theory.normFunc_congr _ _ _ (by
+      rw [List.map_map, List.map_map]
+      exact List.map_congr_left fun a _ => registry.theory.normTerm_idempotent _)
+
 /-- **`variants`, extending the valuation**: the context's equation between `l` and `r` holds
 under the context's valuation (or `r` is `l`), and `l` resolves to `f(args)`.  The table's law
 gives a variant and values of its metavariables for the arguments' normal forms; the valuation
 extended by them at the new metavariables, from the context's supply up, realizes that variant's
-case, which is not pruned (`variantPruned_false`). -/
+case, which is not pruned (`variant_extends`). -/
 theorem variants_extends (registry : GRuleRegistry Sig)
     {dt : GDetailedTrace Sig} {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern}
     {cases : List (Supply × Ctx Sig)}
@@ -525,8 +612,6 @@ theorem variants_extends (registry : GRuleRegistry Sig)
     · rfl
     · exact ctxEqPairs_sound registry henv _ hmem
     · exact (ctxEqPairs_sound registry henv _ hmem).symm
-  have hres := resolveN_sound registry.theory tv hdefs
-    ((ctxDefs registry.theory ctx).length + 1) l
   dsimp only at hred
   split at hred
   case h_2 => simp at hred
@@ -536,75 +621,33 @@ theorem variants_extends (registry : GRuleRegistry Sig)
   rename_i V hV
   simp only [Option.some.injEq] at hred
   subst hred
-  have hVmem := List.mem_of_find?_eq_some hV
-  have hVf := List.find?_some hV
-  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hVf
-  obtain ⟨rfl, hlen⟩ := hVf
   have hat := closeUnderDefs_sound registry.theory tv hdefs
     ((ctxDefs registry.theory ctx).length + 1) (IsAtomNorm registry.theory)
     (fun a b h ha => by simpa [IsAtomNorm, h] using ha) (atomMetas_sound registry henv)
-  -- the arguments' normal forms, and the variant the law gives for them
-  obtain ⟨c, hc, σ, hσ, hmatch, heqs, hn, hresult⟩ :=
-    (registry.theory.variants_sound V hVmem).1
-      (args.map fun a => registry.theory.normTerm (a.eval tv))
-      (by rw [List.length_map, hlen]) (fun t ht => by
-        obtain ⟨a, -, rfl⟩ := List.mem_map.mp ht
-        exact registry.theory.normTerm_idempotent _)
   generalize hk : max (next.term) (metaCeil (args.flatMap (·.metas) ++ r.metas)) = k
   have hck : next.term ≤ k := hk ▸ Nat.le_max_left _ _
   have hmk : ∀ m ∈ args.flatMap (·.metas) ++ r.metas, m.val < k := fun m hm =>
     hk ▸ Nat.lt_of_lt_of_le (metaCeil_gt hm) (Nat.le_max_right _ _)
-  have hak : ∀ a ∈ args, ∀ m ∈ a.metas, m.val < k := fun a ha m hm =>
-    hmk m (List.mem_append_left _ (List.mem_flatMap.mpr ⟨a, ha, hm⟩))
-  have hrk : r.eval (extendVal tv σ k) = r.eval tv := GTermPattern.eval_congr r fun m hm =>
-    extendVal_lt (hmk m (List.mem_append_right _ hm))
-  have hkey := variantSubst_eval registry.theory hak hσ hmatch
-  -- every pattern of the variant, instantiated, denotes its value in `σ`
-  have hpat : ∀ p ∈ c.patterns, (p.subst (variantSubst registry.theory k c.args args)).eval
-      (normVal registry.theory (extendVal tv σ k)) = p.eval σ := fun p hp => by
-    rw [GTermPattern.eval_subst]
-    exact GTermPattern.eval_congr p fun m hm => hkey m (Variant.metas_of_mem_patterns hp m hm)
-  have hpatN : ∀ p ∈ c.patterns, registry.theory.normTerm
-      ((p.subst (variantSubst registry.theory k c.args args)).eval (extendVal tv σ k)) =
-        registry.theory.normTerm (p.eval σ) := fun p hp => by
-    rw [← normTerm_eval_normVal, hpat p hp]
-  refine ⟨_, List.mem_map.mpr ⟨c, List.mem_filter.mpr ⟨hc, by
-      rw [variantPruned_false registry.theory hat hn hmatch]; rfl⟩, rfl⟩,
+  obtain ⟨c, hc, hpr, σ, hholds, hresult⟩ :=
+    variant_extends (π := π) (dt := dt) (iv := iv) registry hdefs hl hlr hV hat hmk
+  refine ⟨_, List.mem_map.mpr ⟨c, List.mem_filter.mpr ⟨hc, by rw [hpr]; rfl⟩, rfl⟩,
     .append_agree (tv' := extendVal tv σ k) hnext henv
       (fun m hm => extendVal_lt (Nat.lt_of_lt_of_le hm hck)) (fun _ _ => rfl) ?_⟩
   intro cst hcst
   simp only [List.mem_append] at hcst
   rcases hcst with ((hcst | hcst) | hcst) | hcst
-  · -- an argument's equation with its pattern
-    obtain ⟨⟨a, q⟩, hq, rfl⟩ := List.mem_map.mp hcst
-    rw [List.mem_filter, List.zip_map_right] at hq
-    obtain ⟨⟨a', p⟩, hap, he⟩ := List.mem_map.mp hq.1
-    simp only [Prod.map, id, Prod.mk.injEq] at he
-    obtain ⟨rfl, rfl⟩ := he
-    have ha : a'.eval (extendVal tv σ k) = a'.eval tv :=
-      GTermPattern.eval_congr a' fun x hx => extendVal_lt (hak a' (List.of_mem_zip hap).1 x hx)
-    rw [eqTerm_holds_iff, ha, hpatN p (Variant.mem_patterns_of_args (List.of_mem_zip hap).2)]
-    exact eq_of_mem_zip_of_map_eq₂ _ _ hmatch.symm hap
-  · -- a side equation
-    obtain ⟨e, he, rfl⟩ := List.mem_map.mp hcst
-    rw [eqTerm_holds_iff, hpatN _ (Variant.mem_patterns_of_eqs he).1,
-      hpatN _ (Variant.mem_patterns_of_eqs he).2]
-    exact heqs e he
-  · -- a normal-form condition
-    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hcst
-    show registry.theory.normTerm (_ : Sig.GTerm) = _
-    rw [hpat p (Variant.mem_patterns_of_normal hp)]
-    exact hn p hp
+  · exact hholds cst (List.mem_append_left _ (List.mem_append_left _ hcst))
+  · exact hholds cst (List.mem_append_left _ (List.mem_append_right _ hcst))
+  · exact hholds cst (List.mem_append_right _ hcst)
   · -- the result's equation with `r`
     split at hcst
     · simp at hcst
     · rw [List.mem_singleton] at hcst
       subst hcst
-      rw [eqTerm_holds_iff, hpatN _ c.result_mem_patterns, ← hresult, hrk, ← hlr, ← hres, hl,
-        GTermPattern.eval_func]
-      exact registry.theory.normFunc_congr _ _ _ (by
-        rw [List.map_map, List.map_map]
-        exact List.map_congr_left fun a _ => registry.theory.normTerm_idempotent _)
+      have hrk : r.eval (extendVal tv σ k) = r.eval tv := GTermPattern.eval_congr r fun m hm =>
+        extendVal_lt (hmk m (List.mem_append_right _ hm))
+      rw [eqTerm_holds_iff, hrk]
+      exact hresult
 
 /-- **`variants` soundness**: a realized context has a realized case (`variants_extends`). -/
 theorem checkVariantsReduction_sound (registry : GRuleRegistry Sig)

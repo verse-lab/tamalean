@@ -299,8 +299,9 @@ inductive Reduction (Sig : GProtocolSignature) where
   on every trace, for every carrier and every group it records with its law. -/
   | solveFor (l r : Sig.GTermPattern) (x : TermMetaId) (t : Sig.GTermPattern)
   /-- **The variants of a definition**: the context has the equation of the metavariable `?x`
-  with `t`, in either orientation, and `t` resolves to an application `f(args)` of a symbol with
-  a table of variants in the carrier (`GTheory.variants`).  One case per variant, as `variants`
+  with `t`, in either orientation, and `t` resolves, by the definitions of the context without
+  that equation, to an application `f(args)` of a symbol with a table of variants in the carrier
+  (`GTheory.variants`).  One case per variant, as `variants`
   splits an equation, with the equation of the variant's result with `?x`; and **without the
   definition**, which the case replaces (`Checker.checkDefVariantsReduction`).  For a
   metavariable whose normal form a sort condition or a normal-form condition asks for: after the
