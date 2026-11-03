@@ -514,11 +514,11 @@ def pairingGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ct
   (eagerSplitMoves registry D ctx r).map Goal.unsplit
 
 /-- **The pending merges**: those of the criteria (`mergeMoves`); and, whatever
-the criteria, the merge of two classes of slots without a step that log one `KU`.  It is given the
-context itself, whose nodes the merges of `KD` read. -/
+the criteria, the merge of two classes of slots without a step that log one `KU`, modulo the
+theory (`keyed`).  It is given the context itself, whose nodes the merges of `KD` read. -/
 def mergeGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : List (Goal Sig) :=
-  let logged := r.logged.filter fun (_, _, s) => (v.stepAt s).isNone
+  let logged := (keyed registry.theory r.logged).filter fun (_, _, s) => (v.stepAt s).isNone
   (mergeMoves registry D ctx r).map Goal.unmerged ++
     (unorderedPairs logged).filterMap fun ((t, _, s), (t', p', s')) =>
       if t == t' && v.rep s != v.rep s' then

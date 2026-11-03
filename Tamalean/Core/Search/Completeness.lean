@@ -2158,7 +2158,8 @@ theorem mergePairs_nil_of_mergeFailure {registry : GRuleRegistry Sig} {D : Crite
     {X : Ctx Sig} {cert : Certificate Sig} (hku : D.kuUnique = true)
     (hmerge : mergeFailure registry D (leafView registry X cert) X
       (Resolved.of registry (readCtx X)) = none) :
-    mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [] := by
+    mergePairs (readCtx X)
+      (keyed registry.theory (Resolved.of registry (readCtx X)).logged) = [] := by
   have hmm := mergeMoves_nil_of_mergeFailure hmerge
   unfold mergeMoves at hmm
   simp only [hku, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff] at hmm

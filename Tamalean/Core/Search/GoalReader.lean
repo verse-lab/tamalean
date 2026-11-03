@@ -376,7 +376,7 @@ theorem mergeFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v
     (ctx : Ctx Sig) (r : Resolved Sig) :
     mergeFailure registry D v ctx r =
       ((mergeMoves registry D ctx r).head?.orElse fun _ =>
-      let logged := r.logged.filter fun (_, _, s) => (v.stepAt s).isNone
+      let logged := (keyed registry.theory r.logged).filter fun (_, _, s) => (v.stepAt s).isNone
       (unorderedPairs logged).findSome? fun ((t, _, s), (t', p', s')) =>
         if t == t' && v.rep s != v.rep s' then
           some (if s.val < s'.val then .kuUnique p' s s' else .kuUnique p' s' s)

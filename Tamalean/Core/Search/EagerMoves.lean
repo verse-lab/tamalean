@@ -280,6 +280,21 @@ theorem isNode_eqIdx (i j : TimeMetaId) :
   unfold Constraint.eqIdx
   split <;> rfl
 
+/-- The leaf logs at `#i` the `KU` of a pattern its definitions resolve as `a`, read modulo the
+theory (`logsKUModulo`). -/
+theorem logsKUModulo_of_mem {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {a b : Sig.GTermPattern} {i : TimeMetaId} (h : Constraint.observed (.KU a) i ∈ readCtx ctx)
+    (hab : sameModulo registry.theory ((Resolved.of registry (readCtx ctx)).res a)
+      ((Resolved.of registry (readCtx ctx)).res b) = true) :
+    logsKUModulo registry.theory (resolveN (ctxDefs registry.theory ctx.expand)
+      ((ctxDefs registry.theory ctx.expand).length + 1)) ctx.expand
+      (resolveN (ctxDefs registry.theory ctx.expand)
+        ((ctxDefs registry.theory ctx.expand).length + 1) b) i = true := by
+  rw [Resolved.of_res] at hab
+  refine List.any_eq_true.mpr ⟨_, h, ?_⟩
+  simp only [Constraint.observed, decide_true, Bool.true_and]
+  exact hab
+
 /-- The leaf logs at `#i` the `KU` of a pattern its definitions resolve as `a`. -/
 theorem logsKUAfter_of_mem {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {a b : Sig.GTermPattern}
     {i : TimeMetaId} (h : Constraint.observed (.KU a) i ∈ readCtx ctx)
@@ -294,13 +309,14 @@ theorem logsKUAfter_of_mem {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {a b :
   simp only [Constraint.observed, decide_true, Bool.true_and, decide_eq_true_eq]
   exact hab
 
-/-- A node of the leaf at `#i` concludes `KD` of a pattern its definitions resolve as `a`. -/
+/-- A node of the leaf at `#i` concludes `KD` of a pattern its definitions resolve as `a`, read
+modulo the theory. -/
 theorem concludesKDAfter_of_mem {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {a b : Sig.GTermPattern} {i : TimeMetaId}
     (h : ctx.hasConclusion (.KD a) i = true)
-    (hab : (Resolved.of registry (readCtx ctx)).res a =
-      (Resolved.of registry (readCtx ctx)).res b) :
-    concludesKDAfter (resolveN (ctxDefs registry.theory ctx.expand)
+    (hab : sameModulo registry.theory ((Resolved.of registry (readCtx ctx)).res a)
+      ((Resolved.of registry (readCtx ctx)).res b) = true) :
+    concludesKDAfter registry.theory (resolveN (ctxDefs registry.theory ctx.expand)
       ((ctxDefs registry.theory ctx.expand).length + 1)) ctx
       (resolveN (ctxDefs registry.theory ctx.expand)
         ((ctxDefs registry.theory ctx.expand).length + 1) b) i = true := by
@@ -308,7 +324,19 @@ theorem concludesKDAfter_of_mem {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   obtain ⟨n, hn, hF⟩ := exists_of_hasConclusion h
   refine List.any_eq_true.mpr ⟨_, hn, ?_⟩
   simp only [decide_true, Bool.true_and]
-  exact List.any_eq_true.mpr ⟨_, hF, decide_eq_true hab⟩
+  exact List.any_eq_true.mpr ⟨_, hF, hab⟩
+
+/-- **Two entries of a list with keys that `mergePairs` pairs are of equal open terms**: the
+pair's two slots carry one key. -/
+theorem openEq_of_mem_mergePairs {T : GTheory Sig} {ctx : Ctx Sig}
+    {l : List (Sig.GTermPattern × Sig.GTermPattern × TimeMetaId)} {t : Sig.GTermPattern}
+    {i j : TimeMetaId} (h : (t, i, j) ∈ mergePairs ctx (keyed T l)) :
+    ∃ ρi ρj tj, (ρi, t, i) ∈ l ∧ (ρj, tj, j) ∈ l ∧ openEq T ρj ρi = true ∧
+      i.val < j.val ∧ ctx.contains (Constraint.eqIdx i j) = false := by
+  obtain ⟨ρ, tj, hj, hi, hlt, hne⟩ := mem_mergePairs h
+  obtain ⟨ρj, hj', hkj⟩ := mem_keyed hj
+  obtain ⟨ρi, hi', hki⟩ := mem_keyed hi
+  exact ⟨ρi, ρj, tj, hi', hj', openEq_of_keyed hj' hi' hkj hki, hlt, hne⟩
 
 /-- **A merge of two loggings of one `KU` that the eager moves propose is accepted, with
 progress**: the checker reads the two loggings after the definitions, as the moves do, and adds
@@ -316,9 +344,10 @@ the equality of the two slots, which the leaf lacks. -/
 theorem accept_kuUnique {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {t : Sig.GTermPattern} {i j : TimeMetaId} (hD : D.kuUnique = true)
-    (h : (t, i, j) ∈ mergePairs (readCtx ctx) (Resolved.of registry (readCtx ctx)).logged) :
+    (h : (t, i, j) ∈ mergePairs (readCtx ctx)
+      (keyed registry.theory (Resolved.of registry (readCtx ctx)).logged)) :
     ∃ m', searchAccept registry D next ctx (.kuUnique t i j) = some m' := by
-  obtain ⟨ρ, tj, hj, hi, hlt, hne⟩ := mem_mergePairs h
+  obtain ⟨ρi, ρj, tj, hi, hj, hρ, hlt, hne⟩ := openEq_of_mem_mergePairs h
   obtain ⟨hoj, hρj⟩ := mem_logged hj
   obtain ⟨hoi, hρi⟩ := mem_logged hi
   have hij : i ≠ j := fun h => by subst h; exact Nat.lt_irrefl _ hlt
@@ -329,7 +358,9 @@ theorem accept_kuUnique {registry : GRuleRegistry Sig}
     split
     · rfl
     · rename_i hc
-      exact absurd (.inr ⟨logsKUAfter_of_mem hoi rfl, logsKUAfter_of_mem hoj (hρj ▸ hρi)⟩) hc
+      exact absurd (.inr ⟨logsKUModulo_of_mem hoi (sameModulo_of_eq _ rfl),
+        logsKUModulo_of_mem hoj
+          (sameModulo_of_openEq (by rw [← hρj, ← hρi]; exact hρ))⟩) hc
   · exact progresses_cons (isNode_eqIdx i j) (by simpa using hne)
 
 /-- **A merge of two conclusions of one `KD` that the eager moves propose is accepted, with
@@ -338,9 +369,9 @@ theorem accept_kdUnique {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {t : Sig.GTermPattern} {i j : TimeMetaId} (hD : D.kdUnique = true)
     (h : (t, i, j) ∈ mergePairs (readCtx ctx)
-      (concludedKD (Resolved.of registry (readCtx ctx)) ctx)) :
+      (keyed registry.theory (concludedKD (Resolved.of registry (readCtx ctx)) ctx))) :
     ∃ m', searchAccept registry D next ctx (.kdUnique t i j) = some m' := by
-  obtain ⟨ρ, tj, hj, hi, hlt, hne⟩ := mem_mergePairs h
+  obtain ⟨ρi, ρj, tj, hi, hj, hρ, hlt, hne⟩ := openEq_of_mem_mergePairs h
   obtain ⟨hoj, hρj⟩ := mem_concludedKD hj
   obtain ⟨hoi, hρi⟩ := mem_concludedKD hi
   have hij : i ≠ j := fun h => by subst h; exact Nat.lt_irrefl _ hlt
@@ -351,8 +382,9 @@ theorem accept_kdUnique {registry : GRuleRegistry Sig}
     split
     · rfl
     · rename_i hc
-      exact absurd (.inr ⟨concludesKDAfter_of_mem hoi rfl,
-        concludesKDAfter_of_mem hoj (hρj ▸ hρi)⟩) hc
+      exact absurd (.inr ⟨concludesKDAfter_of_mem hoi (sameModulo_of_eq _ rfl),
+        concludesKDAfter_of_mem hoj
+          (sameModulo_of_openEq (by rw [← hρj, ← hρi]; exact hρ))⟩) hc
   · exact progresses_cons (isNode_eqIdx i j) (by simpa using hne)
 
 /-- The split of a logged `KU` adds, for each argument, its `KU` logged at a slot and that slot
@@ -498,29 +530,31 @@ theorem accept_of_eagerSplitMoves {registry : GRuleRegistry Sig}
 /-- A pair `mergePairs` proposes on the logged `KU` is a merge move. -/
 theorem kuUnique_mem_mergeMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {t : Sig.GTermPattern} {i j : TimeMetaId} (hD : D.kuUnique = true)
-    (h : (t, i, j) ∈ mergePairs (readCtx ctx) (Resolved.of registry (readCtx ctx)).logged) :
+    (h : (t, i, j) ∈ mergePairs (readCtx ctx)
+      (keyed registry.theory (Resolved.of registry (readCtx ctx)).logged)) :
     .kuUnique t i j ∈ mergeMoves registry D ctx (Resolved.of registry (readCtx ctx)) := by
   unfold mergeMoves
   simp only [hD, ↓reduceIte, List.mem_append, List.mem_map]
   exact .inl ⟨(t, i, j), h, rfl⟩
 
-/-- **Two loggings of one `KU` at two classes of slots have a merge the search takes**: the
-younger has an oldest logging of the term before it, which `mergePairs` merges it with unless the
-leaf has their equality; and that one is the older of the two, or older than both, and then
-merged with the older too, unless that equality is the leaf's as well: then the two are one
-class. -/
+/-- **Two loggings of one `KU` at two classes of slots have a merge the search takes**, two
+loggings of one key modulo the theory (`keyed`): the younger has an oldest logging of the key
+before it, which `mergePairs` merges it with unless the leaf has their equality; and that one is
+the older of the two, or older than both, and then merged with the older too, unless that
+equality is the leaf's as well: then the two are one class. -/
 theorem exists_mergeMove_of_twoLoggings {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} (hD : D.kuUnique = true) {ρ a a' : Sig.GTermPattern} {s s' : TimeMetaId}
-    (h : (ρ, a, s) ∈ (Resolved.of registry (readCtx ctx)).logged)
-    (h' : (ρ, a', s') ∈ (Resolved.of registry (readCtx ctx)).logged)
+    (h : (ρ, a, s) ∈ keyed registry.theory (Resolved.of registry (readCtx ctx)).logged)
+    (h' : (ρ, a', s') ∈ keyed registry.theory (Resolved.of registry (readCtx ctx)).logged)
     (hcls : classRep (slotClasses (readCtx ctx)) s.val ≠
       classRep (slotClasses (readCtx ctx)) s'.val) :
     ∃ m ∈ mergeMoves registry D ctx (Resolved.of registry (readCtx ctx)),
       ∃ m', searchAccept registry D next ctx m = some m' := by
   have aux : ∀ {a a' : Sig.GTermPattern} {s s' : TimeMetaId},
-      (ρ, a, s) ∈ (Resolved.of registry (readCtx ctx)).logged →
-      (ρ, a', s') ∈ (Resolved.of registry (readCtx ctx)).logged → s.val < s'.val →
+      (ρ, a, s) ∈ keyed registry.theory (Resolved.of registry (readCtx ctx)).logged →
+      (ρ, a', s') ∈ keyed registry.theory (Resolved.of registry (readCtx ctx)).logged →
+      s.val < s'.val →
       classRep (slotClasses (readCtx ctx)) s.val ≠ classRep (slotClasses (readCtx ctx)) s'.val →
       ∃ m ∈ mergeMoves registry D ctx (Resolved.of registry (readCtx ctx)),
         ∃ m', searchAccept registry D next ctx m = some m' := by
