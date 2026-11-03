@@ -561,14 +561,20 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   graph source's at a slot without a node or the checker's
   (`checkReductionFromG_cases_of_actions`), so each conjunct's arm for a case of
   a graph source and each move lemma cover the cases any such source adds. Of
-  the invariant sources, only the possibility analysis of Diffie–Hellman keys
-  is proved to keep the invariant (it gives no case,
-  `keyGraphSource_keepsInvariant` in `Test/Sources/InvariantGraphSources.lean`,
-  where the form `certify` reads on `dh.spthy` is admitted with the certificate
-  over the criteria's traces that `certify` reads);
-  the models that register the exposure analysis, the keyed origin or the own
-  outputs of a name (Diffie–Hellman, xor and multiset union) are outside the
-  scope (they are outside it by their carrier too); an entry is computed and
+  the invariant sources, the possibility analysis of Diffie–Hellman keys and
+  the exposure analysis are proved to keep the invariant: the first gives no
+  case (`keyGraphSource_keepsInvariant` in
+  `Test/Sources/InvariantGraphSources.lean`), and each case of the second, with
+  its goal behind it, is built of parts that fit
+  (`Exposure.graphSource_keepsInvariant`, `GraphSource.KeepsInvariant.ofParts`),
+  where its table is the analysis's and the rule of each terminal site logs an
+  action or reads no `KD` (`Exposure.witnessesFollowedB`, decided per model).
+  The test admits the two together in the form `certify` reads on `dh.spthy`,
+  and the exposure analysis the frontend registers for `multiset_secrecy.spthy`,
+  each with its certificate. The keyed origin and the own outputs of a name are
+  not proved yet, so the models that register them (Diffie–Hellman, xor) are
+  outside the scope, and every model over Diffie–Hellman, xor or multiset union
+  is outside it by its carrier; an entry is computed and
   checked with data that has no graph source (`TableScope.checked`), and from
   its goal alone, without seeds (`SourceEntry.inScopeB`);
 - an entry may start from its goal with proved lemmas in front, its seeds,
@@ -2652,8 +2658,20 @@ the goal's slot (`ModelScope.graphSources`, `GraphScope`,
 `GraphSource.KeepsInvariant`), which the table's entries are too
 (`TableScope.keepsInvariant`), and which a source that gives no case is once its
 goal is an action (`GraphSource.KeepsInvariant.of_noCases`), as the possibility
-analysis of Diffie–Hellman keys. Their certificates are over the criteria's
-traces, which the model's part does not know, so the statement about a lemma
+analysis of Diffie–Hellman keys. So is a source each of whose cases, with its goal
+behind it, is built of parts that fit (`GraphSource.KeepsInvariant.ofParts`,
+`Invariant.ofParts`): steps of rules of the registry under instances that pass
+the shape tests, each with its side conditions, actions and exploited premises,
+and followed where it logs no action and reads or concludes a `KD`; orderings;
+equations and observed actions that pass the shape tests; edges between
+identical facts; chains between `KD` positions from a step a chain starts at.
+The exposure analysis is one (`Exposure.graphSource_keepsInvariant`), on a
+registry with the model's part's checks on its rules, attacker, side conditions
+and evidence, where its table is the analysis's (`entryValid`, which also gives
+that each witness concludes no `KD`) and the rule of each terminal site logs an
+action or reads no `KD` (`Exposure.witnessesFollowedB`, decided per model): the
+case adds no edge or chain after its witness. Their certificates are over the
+criteria's traces, which the model's part does not know, so the statement about a lemma
 asks them (`LemmaScope.sourcesCertified`, beside a table of the scope, whose
 entries need none). The model's part asks nothing of the rules
 that conclude `KD`: every node records the conclusions of its rule instance,

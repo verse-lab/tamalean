@@ -354,7 +354,9 @@ of (`Piece.imported`).  An entry of a source table of the scope has it, its leav
 the checker reaches from its goal (`TableScope.keepsInvariant`); a source that gives no case has
 it once its goal is an action with formulas and sort conditions only
 (`GraphSource.KeepsInvariant.of_noCases`), as the possibility analysis of Diffie–Hellman keys
-(`keyGraphSource`). -/
+(`keyGraphSource`); and a source each of whose cases, with the goal behind it, is built of parts
+that fit has it (`GraphSource.KeepsInvariant.ofParts`, `CaseParts.lean`), as the exposure
+analysis (`Exposure.graphSource_keepsInvariant`). -/
 structure _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant
     (registry : GRuleRegistry Sig) (g : GraphSource Sig) : Prop
     extends g.RecordsGoalStep where
