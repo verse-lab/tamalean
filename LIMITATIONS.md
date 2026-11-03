@@ -2915,14 +2915,23 @@ public name with a prime, so that the names the construction gives the variables
 a solved leaf leaves open, `A'`, `B'`, …, are faithful (the search's moves pass
 this test at a context that passes it, which every context the checker reaches
 does, `SearchNamesUnprimed.of_scope`, since the search builds its data from the
-context); and every application at its symbol's arity, so that two applications
-of one symbol have one number of arguments (no reduction of the scope writes a
-normal form it computes, but for the reads of a node's facts in normal form,
-which keep a normal form only where it passes the tests, `normNodeTerm`; and
-outside the scope the variant splits and the normal forms of an AC carrier,
-which flattens a symbol's factors and sorts them, would need a law that they
-keep each symbol's arity, which the code's normalizers keep by rebuilding
-binary applications but no carrier states). The invariants of formulas give
+context and from normal forms of its patterns, which have no such name over a
+carrier with the shape law, `GTheory.ShapeLaw`); and every application at its
+symbol's arity, so that two applications of one symbol have one number of
+arguments (the search's filter tests it, with the first, of every datum,
+`Reduction.dataChecked`; a carrier's law that its normal forms keep each symbol's
+arity, which the code's normalizers keep by rebuilding binary applications, is
+not stated, and the shape law does not need it). The shape law says that
+normalizing a term without a destructor and a public name with a prime gives
+one, and that the operations of the carrier's groups are no destructors. A
+structural carrier without groups has it (`GTheory.ShapeLaw.of_structural`), and
+so has the carrier the frontend builds over a rewrite theory, one application at
+a time (`NormShapeStep`, `Core/Theory/ShapeLaw.lean`): a composable builtin whose
+own symbols are no destructors (Diffie–Hellman, xor, multiset union, or none),
+the model's destructor equations, whose heads are destructors, and its ground
+equations, whose right-hand sides are public names without a prime or nullary
+constructors (`RTheory.withDestructors_shapeLaw`, `RTheory.withGround_shapeLaw`).
+The invariants of formulas give
 one test per formula (`LocalInv.ofFormulas`), and five facts of it: a conjunct
 and a disjunct pass it, so does the body of an existential, a capture-free
 substitution keeps it, so does the residual of an instance, whose substitution
@@ -2981,7 +2990,7 @@ trace (`condB_of_sortMet`) and the closer of a sort condition (`leafCloses_of_so
 | `NoTheoryCases.splitGroupAtoms` | the checker refuses each move of a group outside the framework, the split of two atoms of a group equation: `NoTheoryCases` holds only the moves of a group, which a carrier without a group dismisses, so none of their cases occurs in a context it reaches | every case of a reduction is pieces in front of its context, a rewrite of it or a replacement (`checkReductionFrom_decomposition`), so the invariant (`Reached.holds`) and the seed's realization (`Reached.holds_seed`) | no group |
 | `TableLaws.sound` | every case of a table of variants says what the application is: at values that satisfy its side equations, the application of the symbol to its arguments has the normal form of its result (`SymbolVariants.Sound`) | a replacement by a variant's case implies the definition or the sort condition it replaces (`defVariants_replaced`, `sortVariants_replaced`) | no table; Diffie–Hellman's table of exponentiation has it (`Theories.DHGroup.expVariants_sound`) |
 | `TableLaws.shaped` | every case of a table has the symbol's number of arguments, and patterns that pass the shape tests of the scope | what a split by variants and a replacement by a variant's case put in front passes the shape tests where the context does | no table |
-| `SearchFacts.dataPass` | the search's moves at a context that passes a test supply data that pass it | the search's leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | over a structural carrier without a table of variants and without a group, the rewriting, the splits by variants and the solution of an equation in a group take no move, and the saturation binds parts of the context (`SearchNames.dac_of_mem_acceptedMoves`) |
+| `SearchFacts.shapes` | the carrier's shape law (`GTheory.ShapeLaw`): normalizing a term without a destructor and a public name with a prime gives one, and the operations of its groups are no destructors | the search's moves at a context that passes the shape tests supply data without a public name with a prime (`SearchFacts.dataPass`), so its leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | a structural carrier without a group, which is the identity on terms without destructors (`GTheory.ShapeLaw.of_structural`) |
 | `TermFacts.equatedValues` | two patterns the check equates after the definitions have one value under every valuation | the walk behind a `KD` of a variable; the construction does not: the check's equated patterns have one normal form under its valuation on every carrier (`normTerm_eval_eq_of_equated`, from `openEq_sound`), which the built trace's equations, instances and actions read | over a structural carrier, two patterns without destructors equal as open terms have one value (`eval_eq_of_openEq`) |
 | `TermFacts.constructorsNormal` | normalization commutes with every constructor | the built trace's values are the construction's and the check's comparisons drop the normalizer: the criteria the built trace meets (`SolvedPre.normTerm_eval`), the saturation's matches; two observed `KU`s equal as open terms are one pattern (`SolvedPre.res_eq_of_eval`), which the criteria and the replay's syntactic merges read (`SolvedPre.classRep_eq_of_ku`), while the rest of the replay reads normal forms and the argument-wise gate at a split head (`SolvedPre.stepless_func`, `logsB_kuStep`); two facts without destructors of one normal form are one (`resFact_eq_of_factsUnified`); every rewriting the checker accepts whose data pass the shape tests fits the binders (`TermFacts.openEqSyntactic`), so the search's and the plans' leaves are contexts the checker reaches | a structural carrier |
 | `TermFacts.argwise` | the carrier's argument-wise gate admits every constructor | the split of a `KU`, the criteria the built trace meets, the walk behind a `KD` of a variable, and the moves of an equation, a sort condition and a fresh name two nodes take | `ModelScope.argwise` |
