@@ -121,6 +121,23 @@ structure DegreeLaw (nrm : GTerm TSig → GTerm TSig) (G : SymbolGroup TSig) : P
   inv : ∀ p a, G.degree p (nrm (G.invT a)) % G.modulus = (- G.degree p (nrm a)) % G.modulus
   unit : ∀ p, G.degree p (nrm G.unitT) % G.modulus = 0
 
+/-- **The coefficient of `u` in `t`**: the occurrences of `u` among the atoms of `t`, with their
+signs (the degree of the atoms equal to `u`). -/
+def coeff (G : SymbolGroup TSig) (u t : GTerm TSig) : Int :=
+  G.degree (fun s => decide (s = u)) t
+
+/-- **The coefficient law**, the per-atom form of the degree law, for the normalizer `nrm`: on
+normal forms the coefficient of every term in a product is the sum of its coefficients in the
+factors, in an inverse the negation, and in the unit `0`, modulo the group's modulus.  So the
+coefficients of atoms that are pairwise unequal are independent: an equation between two group
+terms over such atoms holds only where every atom has one coefficient on both sides
+(`Checker.atomConflict`).  The degree law gives it (`DegreeLaw.coeffLaw`). -/
+structure CoeffLaw (nrm : GTerm TSig → GTerm TSig) (G : SymbolGroup TSig) : Prop where
+  mul : ∀ u a b, G.coeff u (nrm (G.mulT a b)) % G.modulus =
+    (G.coeff u (nrm a) + G.coeff u (nrm b)) % G.modulus
+  inv : ∀ u a, G.coeff u (nrm (G.invT a)) % G.modulus = (- G.coeff u (nrm a)) % G.modulus
+  unit : ∀ u, G.coeff u (nrm G.unitT) % G.modulus = 0
+
 /-- The group's symbols, its operation, its inverse and its unit, are symbols of the theory
 (`isOpaque` is `false` at each). -/
 def inTheory (isOpaque : TSig.FunSym → Bool) (G : SymbolGroup TSig) : Bool :=

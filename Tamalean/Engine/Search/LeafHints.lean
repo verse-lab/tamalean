@@ -53,6 +53,7 @@ def NamedCloser.name : NamedCloser → String
   | .variantSort => "variantSortClash"
   | .irreducible => "irreducibleClash"
   | .groupConflict => "groupConflict"
+  | .atomConflict => "atomConflict"
 
 end Tamalean.Core.Refutation
 
@@ -63,16 +64,17 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker
 variable {Sig : GProtocolSignature}
 
 /-- **The reflected closers, in the oracle's order**: the disjuncts of the search's leaf test
-(`leafCloses`) but the two of a theory with a table of variants or a group, in its order, then
+(`leafCloses`) but the three of a theory with a table of variants or a group, in its order, then
 the comparison of an irreducible application's head, the sort condition on an application with a
-table (`variantSort`), the criteria's patterns, and last those two:
-the irreducibility test beyond heads (`irreducible`) and the group conflict (`groupConflict`),
-which the cheaper closers before them leave fewer leaves to. -/
+table (`variantSort`), the criteria's patterns, and last those three: the irreducibility test
+beyond heads (`irreducible`), the group conflict (`groupConflict`) and the atom conflict
+(`atomConflict`), which the cheaper closers before them leave fewer leaves to. -/
 @[expose] def closerOrder (D : CriteriaData Sig) : List NamedCloser :=
   [.syntactic, .clashEquation, .openContra, .sortedClash, .atomDistinct, .timeGuard, .order,
     .cyclic, .slotEq, .adjacent, .occurs, .sortConflict, .freshTwice, .irreducibleHead,
     .variantSort] ++
-    (List.range D.patterns.length).map NamedCloser.pattern ++ [.irreducible, .groupConflict]
+    (List.range D.patterns.length).map NamedCloser.pattern ++
+      [.irreducible, .groupConflict, .atomConflict]
 
 /-- A constraint about a step's facts: a node (the step's rule instance, `Constraint.node`).  No
 closer reads one but the syntactic closer, which compares two nodes' rules. -/

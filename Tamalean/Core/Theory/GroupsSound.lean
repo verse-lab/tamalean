@@ -93,6 +93,14 @@ theorem DegreeLaw.of_layer {n₁ n₂ : GTerm TSig → GTerm TSig} (h : G.Degree
     rw [unitT, happ G.unit [] (.inr (.inr rfl))]
     exact h.unit p
 
+/-- **The degree law gives the coefficient law**: the coefficient of a term is the degree of the
+atoms equal to it. -/
+theorem DegreeLaw.coeffLaw {nrm : GTerm TSig → GTerm TSig} (h : G.DegreeLaw nrm) :
+    G.CoeffLaw nrm where
+  mul _ := h.mul _
+  inv _ := h.inv _
+  unit _ := h.unit _
+
 /-- The group's symbols are symbols of the theory. -/
 theorem inTheory_sym {isOpaque : TSig.FunSym → Bool} (h : G.inTheory isOpaque = true) :
     ∀ f, (f = G.op ∨ G.inv = some f ∨ f = G.unit) → isOpaque f = false := by

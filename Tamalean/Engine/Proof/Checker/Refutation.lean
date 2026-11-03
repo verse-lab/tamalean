@@ -393,10 +393,12 @@ closed by (`Search.leafCloses`, `Search.patternCloses`):
   (`irreducibleHead`), decided by heads and sorts;
 * a sort condition on an application whose variants all have a head (`variantSort`, for
   `variantSortClash`);
-* the two tests that fire only over a theory with a table of variants or a group: an irreducible
-  application its normal form or a rewriting case of its table refutes (`irreducible`, for
-  `irreducibleClash`), and a group term whose degree no term it is equated with or sorted as has
-  (`groupConflict`), sound by the carrier's laws of its tables and groups. -/
+* the three tests that fire only over a theory with a table of variants or a group: an
+  irreducible application its normal form or a rewriting case of its table refutes
+  (`irreducible`, for `irreducibleClash`), a group term whose degree no term it is equated with or
+  sorted as has (`groupConflict`), and an equation whose sides count an atom differently where its
+  atoms are pairwise apart (`atomConflict`), sound by the carrier's laws of its tables and
+  groups. -/
 inductive NamedCloser where
   | syntactic
   | clashEquation
@@ -416,6 +418,7 @@ inductive NamedCloser where
   | variantSort
   | irreducible
   | groupConflict
+  | atomConflict
   deriving @[expose] DecidableEq, Inhabited, Repr
 
 /-- How a leaf of a `LeafPlan` is closed: **in Lean's context** (`lean`), where the leaf is an

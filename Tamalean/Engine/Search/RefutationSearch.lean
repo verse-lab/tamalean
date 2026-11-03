@@ -147,10 +147,11 @@ def groupShaped (G : SymbolGroup Sig.toGTermSignature) : Sig.GTermPattern → Bo
   | _ => false
 
 /-- The search's leaf test: the checker's own leaf closer (`checkCloserT`), a sort condition no
-term meets (`sortConflict`), and a group term no term it is equated with or sorted as meets
-(`groupConflict`), all three on the context's expansion (`readCtx`), the syntactic closer with the
-context's nodes too (`Ctx.sourceView`), whose rules it compares; and a step that takes one fresh
-name at two of its premises (`freshTwiceClash`), on the context itself, whose nodes it reads.
+term meets (`sortConflict`), a group term no term it is equated with or sorted as meets
+(`groupConflict`), and an equation whose sides count an atom differently (`atomConflict`), all
+four on the context's expansion (`readCtx`), the syntactic closer with the context's nodes too
+(`Ctx.sourceView`), whose rules it compares; and a step that takes one fresh name at two of its
+premises (`freshTwiceClash`), on the context itself, whose nodes it reads.
 Each disjunct is a reflected closer (`NamedCloser`).  A caller gives it the context, not its
 expansion, which has no nodes. -/
 @[inline] def leafCloses (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
@@ -172,6 +173,7 @@ expansion, which has no nodes. -/
     || sortConflict registry ctx
     || Checker.variantSortClash registry ctx
     || groupConflict registry ctx
+    || Checker.atomConflict registry ctx
     || Checker.freshTwiceClash registry whole
 
 /-- **A forbidden pattern of the criteria matches the leaf**: no trace they keep realizes it

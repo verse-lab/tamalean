@@ -259,16 +259,15 @@ What this is, and is not:
     solves by matching the summands of the two sides with one another, is
     split on two of its atoms at a time (`splitGroupAtoms`, above): the two
     pairs (`?x = ~a` and `?y = ~b`, or apart), then the two names. Where
-    every two atoms of one kind are apart, nothing is left to split, and a
-    sum over pairwise-apart atoms equated with another is closed only where
-    the degrees differ (below), which count the atoms by their head, not one
-    by one. Nor is an equation whose sides share a summand reduced:
-    `<~a, ~b> ⊕ ~c = <?x, ?y> ⊕ ~c`, which the split leaves where `~c = ~d`,
-    is not cancelled to `<~a, ~b> = <?x, ?y>`, so the negated equation of the
-    two pairs does not close it. Two open leaves of the search on the
-    pair-gap model (§6), out of fuel at the default bound, have the split as
-    their next move; on their shape the search ends at solutions in which two
-    names of two steps are one, and at such leaves
+    every two atoms are apart, nothing is left to split, and the atom
+    conflict (below) closes the equation where an atom is counted
+    differently on its two sides: both cases where the pairs are apart close,
+    `~c = ~d` too, since `<~a, ~b> ⊕ ~c = <?x, ?y> ⊕ ~c` counts `~c` once on
+    each side and `<~a, ~b>` once on the left only. An equation whose sides
+    share a summand is not cancelled otherwise. Two open leaves of the search
+    on the pair-gap model (§6), out of fuel at the default bound, have the
+    split as their next move; on their shape the search ends at solutions in
+    which two names of two steps are one, every other case closed
     (`Tamalean/Test/Checker/GroupAtoms.lean`);
   - a fresh name equated with a sum of names that the context does not know
     distinct, `~z = ~x ⊕ ~y`: the equation defines the sorted `~z`, which the
@@ -388,16 +387,22 @@ What this is, and is not:
   with three `Fr` premises), a case that identifies two of them is a step
   that takes one fresh name twice, which its closer closes
   (`freshTwiceClash`, §4.1): such a product is no name
-  (`Tamalean/Test/Spthy/ProductAtoms.lean`). What stays open: a group term
-  with an unsorted metavariable whose coefficient is not `±1`
-  (`h(m) = ?x·?x·?y`, which can have solutions, and for which no linear move
-  over the integers is implemented); an equation over atoms that are pairwise
-  apart whose degrees agree: `h(?0) = h(?3)·~a·~b⁻¹` is split on its atoms
-  (`splitGroupAtoms`, above), and the cases where `~a` and `~b` are apart keep
-  it with no move and no closer, since the degrees count `h(?0)` and `h(?3)`
-  as atoms of one head (`Tamalean/Test/Checker/GroupAtoms.lean`); and an
-  exponentiation that is not known irreducible inside a product, whose degree
-  the search does not know;
+  (`Tamalean/Test/Spthy/ProductAtoms.lean`). The degrees count `h(?0)` and
+  `h(?3)` as atoms of one head; where the atoms of an equation are pairwise
+  apart, the search counts them one by one (`Checker.atomConflict`, a
+  reflected closer): an equation whose sides have different coefficients at
+  some atom is closed, modulo 2 under xor, sound by the coefficient law
+  (`SymbolGroup.CoeffLaw`, the per-atom form of the degree law, which gives it:
+  `DegreeLaw.coeffLaw`). Two atoms are apart by a negated equation of the
+  context (after its definitions), the theory's clash test, the heads of their
+  normal forms, or their sorts: `h(?0) = h(?3)·~a·~b⁻¹` with `h(?0) ≠ h(?3)`
+  and `~a ≠ ~b` counts `h(?0)` once on the left and not at all on the right,
+  so the cases of its split on atoms (`splitGroupAtoms`, above) where `~a` and
+  `~b` are apart close (`Tamalean/Test/Checker/GroupAtoms.lean`). What stays
+  open: a group term with an unsorted metavariable whose coefficient is not
+  `±1` (`h(m) = ?x·?x·?y`, which can have solutions, and for which no linear
+  move over the integers is implemented); and an exponentiation that is not
+  known irreducible inside a product, whose degree the search does not know;
 - the searches on Tamarin's CSF'12 Diffie-Hellman examples reach these
   moves; §8 has where they end.
 
@@ -1744,12 +1749,13 @@ closes the leaves of a supplied plan whatever the search judges).
 `certify` closes every leaf of the plans its search finds by the reflected
 closer of the test that judged the leaf closed, which the kernel evaluates on
 the few constraints the search names (below), and none in Lean's context
-(§6.1, `leafPlanOf_leanLeaves_nil`), under every theory: the two tests that fire
-only over a theory with a table of variants or a group (Diffie–Hellman, xor),
-the irreducibility test beyond the comparison of heads (`irreducibleClash`) and
+(§6.1, `leafPlanOf_leanLeaves_nil`), under every theory: the three tests that
+fire only over a theory with a table of variants or a group (Diffie–Hellman, xor),
+the irreducibility test beyond the comparison of heads (`irreducibleClash`),
 a group term no term it is equated with or sorted as meets (`groupConflict`),
-have reflected closers too, sound by the laws the carrier records of its tables
-and groups (§1.2). So do `certify_all_traces`, `certify_leaf`, `check`, `rclose`, the
+and an equation whose sides count an atom differently (`atomConflict`), have
+reflected closers too, sound by the laws the carrier records of its tables and
+groups (§1.2). So do `certify_all_traces`, `certify_leaf`, `check`, `rclose`, the
 combinators that close a leaf by a plan of the search (`chase`, `close_suffix`,
 `saturate`, `refute`) and the source-table command; the step tactics (`rstep`,
 `chase`, `origin`, `collide`) close every case of their reduction the search's
@@ -1809,8 +1815,9 @@ the five tests on time points (`timeGuard`, `order`, `cyclic`, `slotEq`,
 (`sortConflict`), a step that takes one fresh name at two of its premises
 (`freshTwice`), the comparison of an irreducible application's head
 (`irreducibleHead`), each forbidden pattern of the criteria, the
-irreducibility test beyond heads (`irreducible`) and the group conflict
-(`groupConflict`). Each is the search's own definition, and each is sound by
+irreducibility test beyond heads (`irreducible`), the group conflict
+(`groupConflict`) and the atom conflict (`atomConflict`). Each is the search's
+own definition, and each is sound by
 that test's theorem
 (`NamedCloser.check_sound`: `checkCloserF_sourceView_sound`,
 `clashEquation_sound`, `openContra_sound`, `atomDistinctClash_sound`,
@@ -1819,12 +1826,12 @@ that test's theorem
 `occursClash_sound`, `sortConflict_sound`, `freshTwiceClash_sound`,
 `irreducibleHead_sound`, each pattern's certificate, and, by the carrier's
 rewriting law of its tables and degree law of its groups,
-`irreducibleClash_sound` and `groupConflict_sound`). A step re-derives its
-one reduction (`checkReductionR_step`) and keeps every case: no closer prunes a
-case in the kernel. The search decides the hints (`Search.leafHint`,
+`irreducibleClash_sound`, `groupConflict_sound` and `atomConflict_sound`). A
+step re-derives its one reduction (`checkReductionR_step`) and keeps every
+case: no closer prunes a case in the kernel. The search decides the hints (`Search.leafHint`,
 `Tamalean/Engine/Search/LeafHints.lean`): the first named closer that closes
 the leaf, under every theory, in the oracle's order (`Search.closerOrder`: the
-search's, then the comparison of heads, the patterns, and last the two tests
+search's, then the comparison of heads, the patterns, and last the three tests
 of a theory with a table of variants or a group).
 
 On the constraints the search names a closer costs little: of 1 to 8
@@ -2451,8 +2458,10 @@ Limitations:
     not normalize argument-wise (Diffie–Hellman's exponentiation, xor) that
     neither the open comparison nor a split on fresh names settles, nor the
     moves of §1.2 (the variants of the symbol, a solution in a group, the
-    split of two atoms): under xor, an equation between sums over atoms that
-    are pairwise apart, whose degrees agree;
+    split of two atoms), nor the atom conflict (§1.2), which closes the case
+    known before it: under xor, an equation between sums over atoms that are
+    pairwise apart, whose degrees agree, where an atom is counted differently
+    on the two sides;
 - the bounds are constants of the search, and none of them withholds a move:
   past each bound, the search defers the move to a later tier, and the fuel
   ends a path that keeps taking such moves;
