@@ -519,7 +519,8 @@ which finds the witness in the trace (`exposure_origin`,
 (`GraphSource.extendsOn_of_goalCoversOn`, `GraphSourceCasesSound.lean`). On
 LAK06 the extraction from the name's own outputs goes in front of the
 analysis's cases (`TheoryExtraction.ownOutputGraphCases`,
-`GraphSource.withCases`), which keeps the certificate.
+`GraphSource.withCases`), which keeps the certificate. It reads the rule of the
+step that took the name off the context, and takes it as the registry has it.
 
 The constructions at the goal are cases only over every trace: normal
 construction, among the criteria of a model over Diffie–Hellman or xor, keeps
@@ -569,12 +570,18 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   (`Exposure.graphSource_keepsInvariant`, `GraphSource.KeepsInvariant.ofParts`),
   where its table is the analysis's and the rule of each terminal site logs an
   action or reads no `KD` (`Exposure.witnessesFollowedB`, decided per model).
-  The test admits the two together in the form `certify` reads on `dh.spthy`,
-  and the exposure analysis the frontend registers for `multiset_secrecy.spthy`,
-  each with its certificate. The keyed origin and the own outputs of a name are
-  not proved yet, so the models that register them (Diffie–Hellman, xor) are
-  outside the scope, and every model over Diffie–Hellman, xor or multiset union
-  is outside it by its carrier; an entry is computed and
+  The extraction from a name's own outputs keeps it too, in front of a source
+  that does (`TheoryExtraction.withOwnOutputs_keepsInvariant`,
+  `GraphSource.KeepsInvariant.withCases`): its cases are built of parts that
+  fit, an edge from the output into its receipt and a chain from the receipt
+  into the `coerce` among them. The test admits the exposure and the
+  possibility analyses together in the form `certify` reads on `dh.spthy`,
+  LAK06's graph sources (the exposure analysis with the own outputs in front),
+  and the exposure analysis the frontend registers for
+  `multiset_secrecy.spthy`, each with its certificate. The keyed origin is not
+  proved yet, so the models that register it (Diffie–Hellman) are outside the
+  scope, and every model over Diffie–Hellman, xor or multiset union is outside
+  it by its carrier; an entry is computed and
   checked with data that has no graph source (`TableScope.checked`), and from
   its goal alone, without seeds (`SourceEntry.inScopeB`);
 - an entry may start from its goal with proved lemmas in front, its seeds,
@@ -2670,7 +2677,14 @@ registry with the model's part's checks on its rules, attacker, side conditions
 and evidence, where its table is the analysis's (`entryValid`, which also gives
 that each witness concludes no `KD`) and the rule of each terminal site logs an
 action or reads no `KD` (`Exposure.witnessesFollowedB`, decided per model): the
-case adds no edge or chain after its witness. Their certificates are over the
+case adds no edge or chain after its witness. A source with further cases in front
+of its own keeps the invariant where both parts do
+(`GraphSource.KeepsInvariant.withCases`), as LAK06's exposure analysis with the
+extraction from a name's own outputs in front
+(`TheoryExtraction.withOwnOutputs_keepsInvariant`): a `coerce`, the step that
+took the name, of a rule the source looks up among the registry's, followed by
+the edge from its output into the receipt, and the receipt, followed by the chain
+into the `coerce`. Their certificates are over the
 criteria's traces, which the model's part does not know, so the statement about a lemma
 asks them (`LemmaScope.sourcesCertified`, beside a table of the scope, whose
 entries need none). The model's part asks nothing of the rules

@@ -101,6 +101,19 @@ theorem CasePart.ctx_append (registry : GRuleRegistry Sig) [RegistryEvidence reg
     CasePart.ctx registry (ps ++ qs) = CasePart.ctx registry ps ++ CasePart.ctx registry qs :=
   List.flatMap_append
 
+/-- A constraint of a part is a constraint of the context of the parts. -/
+theorem CasePart.mem_ctx {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {ps : List (CasePart Sig)} {p : CasePart Sig} (hp : p ∈ ps) {c : Constraint Sig}
+    (hc : c ∈ p.denote registry) : c ∈ CasePart.ctx registry ps :=
+  List.mem_flatMap.mpr ⟨p, hp, hc⟩
+
+/-- The node of a step is among its constraints. -/
+theorem CasePart.node_mem_step {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    (R : GLawfulProtocolRule Sig) (θ : TermMetaId → Sig.GTermPattern) (s : TimeMetaId)
+    (base : Nat) :
+    Constraint.node s (Node.ofSubst R θ) ∈ (CasePart.step R θ s base).denote registry :=
+  subset_withExploit registry _ base List.mem_cons_self
+
 /-! ## What a part adds -/
 
 section Parts
@@ -339,6 +352,34 @@ theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.ofPar
     obtain ⟨ps, hps, hfit⟩ := hparts u ctx cs hcs leaf hl
     rw [hps]
     exact Invariant.ofParts registry hrules ha hsv hku hfit
+
+/-! ## Further cases in front -/
+
+/-- **A source with further cases in front of its own keeps the invariant where both parts do**
+(`GraphSource.withCases`): the source keeps it, and so does each further case, where the source
+gives cases, with the goal behind it, and has a node at the goal's slot.  The goal is the
+source's. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.withCases
+    {registry : GRuleRegistry Sig} {g : GraphSource Sig} (hg : g.KeepsInvariant registry)
+    {extra : EntryUse Sig → Ctx Sig → List (Ctx Sig)}
+    (hextra : ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ extra u ctx,
+      Invariant registry (leaf ++ g.goal) ∧
+        ∀ A s, g.goalAction? = some (A, s) → ∃ n, Constraint.node s n ∈ leaf) :
+    (g.withCases extra).KeepsInvariant registry where
+  action := hg.action
+  goal := hg.goal
+  step u ctx cs hcs leaf hl A s hA := by
+    simp only [GraphSource.withCases, Option.map_eq_some_iff] at hcs
+    obtain ⟨cs₀, hcs₀, rfl⟩ := hcs
+    rcases List.mem_append.mp hl with hl | hl
+    · exact (hextra u ctx cs₀ hcs₀ leaf hl).2 A s hA
+    · exact hg.step u ctx cs₀ hcs₀ leaf hl A s hA
+  keeps u ctx cs hcs leaf hl := by
+    simp only [GraphSource.withCases, Option.map_eq_some_iff] at hcs
+    obtain ⟨cs₀, hcs₀, rfl⟩ := hcs
+    rcases List.mem_append.mp hl with hl | hl
+    · exact (hextra u ctx cs₀ hcs₀ leaf hl).1
+    · exact hg.keeps u ctx cs₀ hcs₀ leaf hl
 
 /-! ## The shared builders as parts -/
 
