@@ -35,13 +35,10 @@ Diffie–Hellman theory with a hash, and `Pairs`, over xor:
    atoms not known apart, an atom that may be anything, a true equation, a count xor takes
    modulo 2;
 4. **the search to its end** on `h(?0) = h(?3)·~1·~2⁻¹`: no path loops, the case where the two
-   hashes and the two names are each equal is a solution, the one where the hashes are apart and
-   the names equal closes, and the two where the names are apart are left open, with no move:
-   over atoms that are pairwise apart, the degrees of the group, which count atoms by their head,
-   do not separate the sides; and under xor, on `<~0, ~1> ⊕ ~2 = <?3, ?4> ⊕ ~5` and on the shape of
-   two leaves of the pair-gap model, the cases where the pairs are equal give solutions, and
-   two kinds of cases are left with no move: atoms that are pairwise apart, and sides that share
-   a summand, which nothing cancels across the two sides;
+   hashes and the two names are each equal is a solution, and every other case closes, the two
+   where the names are apart by the atom conflict; and under xor, on `<~0, ~1> ⊕ ~2 = <?3, ?4> ⊕
+   ~5` and on the shape of two leaves of the pair-gap model, the cases where the pairs are equal
+   give solutions, and those where they are apart close, by the atom conflict;
 5. the axioms of the soundness theorems.
 -/
 
@@ -221,13 +218,12 @@ private def openLeaves (ctx : Ctx S) : List (List String × Bool) :=
   | .error ls => ls.map fun l => (l.path.map (Search.reductionTag ·.move), l.fuelOut)
   | .ok _ => []
 
--- the search ends with fuel to spare; three leaves are left: the hashes equal and the names equal
--- (a solution: the equation is `h(?3) = h(?3)` once the product is in normal form), the hashes
--- equal and the names apart, and the hashes apart and the names apart; the hashes apart with the
--- names equal closes, by the decomposition of `h(?0) = h(?3)`
+-- the search ends with fuel to spare; one leaf is left: the hashes equal and the names equal
+-- (a solution: the equation is `h(?3) = h(?3)` once the product is in normal form); the hashes
+-- apart with the names equal closes, by the decomposition of `h(?0) = h(?3)`, and the two with
+-- the names apart by the atom conflict
 /--
-info: [(["splitGroupAtoms", "substitute", "splitGroupAtoms", "substitute", "normalize", "decomposeTermEq"], false),
-  (["splitGroupAtoms", "substitute", "splitGroupAtoms"], false), (["splitGroupAtoms", "splitGroupAtoms"], false)]
+info: [(["splitGroupAtoms", "substitute", "splitGroupAtoms", "substitute", "normalize", "decomposeTermEq"], false)]
 -/
 #guard_msgs in
 #eval openLeaves hashes
@@ -294,13 +290,12 @@ private def openLeaves (ctx : Ctx S) : List (List String × Bool) :=
 private def apartFirst (ctx : Ctx S) : Nat :=
   ((openLeaves ctx).filter (·.1.take 2 == ["splitGroupAtoms", "splitGroupAtoms"])).length
 
--- the search ends with fuel to spare, at seven leaves: down the pairs equal, every name is
+-- the search ends with fuel to spare, at five leaves: down the pairs equal, every name is
 -- sorted fresh and the nonce split (`splitAtoms`) gives the five identifications of the names
 -- that fit, each a solution; down the pairs apart, `~2` and `~5` are split too, and both
--- cases are left with no move: `~2 = ~5` leaves `<~0, ~1> ⊕ ~2 = <?3, ?4> ⊕ ~2`, whose sides share
--- `~2`, which nothing cancels across the two sides, so the negated equation of the pairs does not
--- close it; `~2 ≠ ~5` leaves atoms that are pairwise apart
-#guard (openLeaves sums).length == 7 && (openLeaves sums).all (!·.2) && apartFirst sums == 2
+-- cases close by the atom conflict: `~2 = ~5` leaves `<~0, ~1> ⊕ ~2 = <?3, ?4> ⊕ ~2` (`shared`
+-- above), and `~2 ≠ ~5` leaves atoms that are pairwise apart
+#guard (openLeaves sums).length == 5 && (openLeaves sums).all (!·.2) && apartFirst sums == 0
 
 /-- The shape of two open leaves of the search on the pair-gap model
 (`Tamalean/Test/Search/DeadEnds.lean`, where the fuel runs out before it): the pair the chain's
@@ -309,11 +304,11 @@ private def gap : Ctx S :=
   [isFresh (mv 0), isFresh (mv 5), isFresh (mv 6), isFresh (mv 7),
     eq (pairP (mv 3) (mv 4)) (xorP (xorP (mv 0) (mv 7)) (pairP (mv 5) (mv 6)))]
 
--- six leaves: down the pairs equal, the identifications with `~0 = ~7`, each a solution, which
+-- five leaves: down the pairs equal, the identifications with `~0 = ~7`, each a solution, which
 -- in the model is one step that takes one name twice; down the pairs apart, `~0 = ~7` closes
--- and `~0 ≠ ~7` is left with no move.  No case gives the attack, which needs the key's `KU`
--- read as the sum it is defined by
-#guard (openLeaves gap).length == 6 && (openLeaves gap).all (!·.2) && apartFirst gap == 1
+-- and so does `~0 ≠ ~7`, by the atom conflict.  No case gives the attack, which needs the key's
+-- `KU` read as the sum it is defined by
+#guard (openLeaves gap).length == 5 && (openLeaves gap).all (!·.2) && apartFirst gap == 0
 
 end Xor
 
