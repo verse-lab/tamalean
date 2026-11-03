@@ -544,7 +544,8 @@ theorem variants_extends (registry : GRuleRegistry Sig)
     (fun a b h ha => by simpa [IsAtomNorm, h] using ha) (atomMetas_sound registry henv)
   -- the arguments' normal forms, and the variant the law gives for them
   obtain ⟨c, hc, σ, hσ, hmatch, heqs, hn, hresult⟩ :=
-    registry.theory.variants_sound V hVmem (args.map fun a => registry.theory.normTerm (a.eval tv))
+    (registry.theory.variants_sound V hVmem).1
+      (args.map fun a => registry.theory.normTerm (a.eval tv))
       (by rw [List.length_map, hlen]) (fun t ht => by
         obtain ⟨a, -, rfl⟩ := List.mem_map.mp ht
         exact registry.theory.normTerm_idempotent _)
@@ -653,8 +654,8 @@ theorem variantSortClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTra
   obtain ⟨hsym, hlen⟩ := hVf
   -- the law at the arguments' normal forms
   obtain ⟨v, hv, σ, -, -, -, hn, hresult⟩ :=
-    T.variants_sound V (List.mem_of_find?_eq_some hV) (args.map fun a => T.normTerm (a.eval tv))
-      (by rw [List.length_map, hlen]) (fun t ht => by
+    (T.variants_sound V (List.mem_of_find?_eq_some hV)).1
+      (args.map fun a => T.normTerm (a.eval tv)) (by rw [List.length_map, hlen]) (fun t ht => by
         obtain ⟨a, -, rfl⟩ := List.mem_map.mp ht
         exact T.normTerm_idempotent _)
   obtain ⟨g, hg⟩ := Option.isSome_iff_exists.mp (List.all_eq_true.mp h v hv)

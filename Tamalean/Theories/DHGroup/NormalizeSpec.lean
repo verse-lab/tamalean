@@ -1108,8 +1108,9 @@ theorem top_towerTop : GTermPattern.TowerTop (top S) S.exp := by
       · exact .inr ⟨_, rfl⟩
 
 /-- **The DH group as a rewrite theory modulo AC.**  It records the variants of exponentiation
-(`RTheory.variants`, `expVariants`), with their law, and the group of exponents
-(`RTheory.groups`, `expGroup`), with its law, and its tower head `exp` (`top_towerTop`). -/
+(`RTheory.variants`, `expVariants`), with their covering and rewriting laws, and the group of
+exponents (`RTheory.groups`, `expGroup`), with its law and its degree law, and its tower head
+`exp` (`top_towerTop`). -/
 def rtheory (S : Symbols TSig) : RTheory TSig where
   ac := AC.acSpec₁ S.mult
   rules := rules S
@@ -1133,12 +1134,13 @@ def rtheory (S : Symbols TSig) : RTheory TSig where
     exact ⟨SymbolVariants.CoverIn.cover (top_expVariants S) (normalClosed S _), top_expVariants S,
       by simp [SymbolVariants.inTheory, expVariants, variantUnitExponent, variantNeutralBase,
         variantCollapse, variantTower, variantIrreducible, Variant.patterns, mv, patInTheory,
-        patInTheoryList, opaqueGate]⟩
+        patInTheoryList, opaqueGate], expVariants_rewrites S⟩
   groups := [expGroup S]
   groups_sound _ h := by
     rw [List.mem_singleton] at h
     subst h
-    exact expGroup_law S
+    exact ⟨expGroup_law S, expGroup_degreeLaw S,
+      by simp [SymbolGroup.inTheory, expGroup, opaqueGate]⟩
 
 theorem rtheory_rNorm : (rtheory S).rNorm = dhgNorm S := rfl
 

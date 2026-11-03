@@ -521,13 +521,48 @@ theorem fstVariants_cover : fstVariants.Cover registry.theory.normTerm := by
         List.map_nil, GTermPattern.eval_metaVar]
       exact hirr
 
+/-- **The rewriting law of `fst`'s table**: `fst` of a pair of normal forms is the pair's first
+component (`destrTop_of_match`), which is not the application. -/
+theorem fstVariants_rewrites : fstVariants.Rewrites registry.theory.normTerm := by
+  have hn : registry.theory.normTerm =
+      Normalization.norm (destrTop (Tamalean.Theories.DHGroup.rtheory theorySymbols) destructors) :=
+    rfl
+  have hr : destructors.ruleFor .fst = some fstAxiom.rule := rfl
+  intro c hc hk σ _
+  simp only [fstVariants, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl
+  · -- the argument is a pair: the first component
+    simp only [fstVariants, pairP, mv, List.map_cons, List.map_nil, GTermPattern.eval_func,
+      GTermPattern.eval_metaVar, registry.theory.argwise_sound Fun.pair (by decide)]
+    generalize ha : registry.theory.normTerm (σ ⟨0⟩) = a
+    generalize hb : registry.theory.normTerm (σ ⟨1⟩) = b
+    have hna : registry.theory.normTerm a = a := ha ▸ registry.theory.normTerm_idempotent _
+    have hnb : registry.theory.normTerm b = b := hb ▸ registry.theory.normTerm_idempotent _
+    have hx : registry.theory.normTerm (.func .pair [a, b]) = .func .pair [a, b] := by
+      rw [registry.theory.argwise_sound Fun.pair (by decide)]
+      simp [hna, hnb]
+    have hm : dmatchList fstAxiom.rule.args [.func .pair [a, b]] [] =
+        some [(⟨1⟩, b), (⟨0⟩, a)] := rfl
+    rw [hn, Normalization.norm_func]
+    rw [hn] at hx
+    simp only [List.map_cons, List.map_nil, hx]
+    rw [destrTop_of_match _ destructors hr hm]
+    intro h
+    have := congrArg sizeOf h
+    simp only [show fstAxiom.rule.rhs = mv 0 from rfl, mv, GTermPattern.eval_metaVar,
+      show DBind.toVal [((⟨1⟩ : TermMetaId), b), (⟨0⟩, a)] ⟨0⟩ = a from rfl,
+      GTerm.func.sizeOf_spec, List.cons.sizeOf_spec, List.nil.sizeOf_spec] at this
+    omega
+  · -- `fst(?0)` keeps the application
+    simp [Variant.keepsApplication, fstVariants, fstP, mv] at hk
+
 /-- The carrier of `dh_exponent.spthy`, with `fst`'s table of variants as well. -/
 def fstTheory : GTheory protocolSig :=
   { registry.theory with
     variants := fstVariants :: registry.theory.variants
     variants_sound := fun V h => by
       rcases List.mem_cons.mp h with rfl | h
-      · exact fstVariants_cover
+      · exact ⟨fstVariants_cover, fstVariants_rewrites⟩
       · exact registry.theory.variants_sound V h }
 
 /-- The model's registry over that carrier. -/

@@ -504,47 +504,85 @@ theorem destrTop_opaque_occurs :
       cases heq
       exact hgo
 
+/-- The combination's normal forms are normal forms of `R`. -/
+theorem destrTop_normal (t : GTerm TSig) (ht : norm (destrTop R D) t = t) : norm R.top t = t :=
+  canon_norm_eq (canon_c_to_r R D ((isNormalized_iff_canon (destrTop_topCanon R D hc hd) t).mp ht))
+
+/-- On its own normal forms, the combination normalizes an application of a symbol of `R`'s
+theory as `R` does. -/
+theorem destrTop_app {f : TSig.FunSym} (hf : R.isOpaque f = false) (args : List (GTerm TSig))
+    (hargs : ∀ a ∈ args, norm (destrTop R D) a = a) :
+    norm (destrTop R D) (.func f args) = norm R.top (.func f args) := by
+  have h₂ : args.map (norm (destrTop R D)) = args :=
+    (List.map_congr_left (g := id) hargs).trans (List.map_id _)
+  have h₁ : args.map (norm R.top) = args :=
+    (List.map_congr_left (g := id) fun a ha => destrTop_normal R D hc hd a (hargs a ha)).trans
+      (List.map_id _)
+  rw [norm_func, norm_func, h₂, h₁, destrTop_of_none R D (ruleFor_of_inTheory R D hd hf)]
+
+/-- An instance of a pattern over `R`'s symbols normalizes in the combination as it does in `R`
+at the combination's normal forms of the values. -/
+theorem destrTop_pat {p : GTermPattern TSig} (hp : patInTheory R.isOpaque p = true)
+    (σ : TermValuation TSig) :
+    norm (destrTop R D) (p.eval σ) = norm R.top (p.eval fun m => norm (destrTop R D) (σ m)) := by
+  rw [norm_eval_normTerm_valuation (destrTop_idem R D hc hd) σ p]
+  exact norm_c_eq_norm_r R D hd (fun x => canon_norm (destrTop_topCanon R D hc hd) (σ x)) hp
+
 /-- **The combination keeps the tables of variants of `R`**: they mention symbols of `R` only,
 which have no destructor rule, so the combination normalizes their patterns, on its own normal
-forms, as `R` does (`norm_c_eq_norm_r`). -/
+forms, as `R` does (`norm_c_eq_norm_r`); so it keeps their covering law and their rewriting
+law. -/
 theorem destrTop_variants {V : SymbolVariants TSig} (h : V ∈ R.variants) :
     V.Cover (norm (destrTop R D)) ∧
       V.CoverIn (norm (destrTop R D)) (fun f => !destrOpaque R D f) ∧
-      V.inTheory (destrOpaque R D) = true := by
-  obtain ⟨-, hin, hth⟩ := R.variants_sound V h
+      V.inTheory (destrOpaque R D) = true ∧ V.Rewrites (norm (destrTop R D)) := by
+  obtain ⟨-, hin, hth, hrw⟩ := R.variants_sound V h
   obtain ⟨hsym, hpats⟩ := SymbolVariants.patInTheory_of_inTheory hth
   have htop := destrTop_topCanon R D hc hd
-  have hnormal : ∀ t, norm (destrTop R D) t = t → norm R.top t = t := fun t ht =>
-    canon_norm_eq (canon_c_to_r R D ((isNormalized_iff_canon htop t).mp ht))
   have hmono : ∀ f, R.isOpaque f = false → destrOpaque R D f = false := fun f hf => by
     simp [destrOpaque, hf]
   have hcover : V.CoverIn (norm (destrTop R D)) (fun f => !destrOpaque R D f) := by
     refine hin.layer (by simp [hsym]) (fun f hf => by simpa using hmono f (by simpa using hf))
-      hnormal ?_ ?_
-    · intro f args hf hargs
-      have hf' : R.isOpaque f = false := by simpa using hf
-      have h₂ : args.map (norm (destrTop R D)) = args :=
-        (List.map_congr_left (g := id) hargs).trans (List.map_id _)
-      have h₁ : args.map (norm R.top) = args :=
-        (List.map_congr_left (g := id) fun a ha => hnormal a (hargs a ha)).trans (List.map_id _)
-      rw [norm_func, norm_func, h₂, h₁, destrTop_of_none R D (ruleFor_of_inTheory R D hd hf')]
-    · intro c hc' p hp σ hσ
-      -- the values outside the pattern do not matter: take canonical ones there
-      let τ : TermValuation TSig := fun m => if m ∈ p.metas then σ m else .const ""
-      have hτ : ∀ x, Canon (destrTop R D) (τ x) := by
-        intro x
-        by_cases hx : x ∈ p.metas
-        · simp only [τ, hx, ↓reduceIte]
-          exact (isNormalized_iff_canon htop _).mp (hσ x hx)
-        · simp only [τ, hx, ↓reduceIte]
-          trivial
-      have heval : p.eval τ = p.eval σ := GTermPattern.eval_congr p fun m hm => by simp [τ, hm]
-      rw [← heval]
-      exact norm_c_eq_norm_r R D hd hτ (hpats c hc' p hp)
-  refine ⟨hcover.cover (SymbolVariants.normalClosed_of_topCanon htop _), hcover, ?_⟩
+      (destrTop_normal R D hc hd) (fun f args hf hargs => destrTop_app R D hc hd (by simpa using hf)
+        args hargs) ?_
+    intro c hc' p hp σ hσ
+    -- the values outside the pattern do not matter: take canonical ones there
+    let τ : TermValuation TSig := fun m => if m ∈ p.metas then σ m else .const ""
+    have hτ : ∀ x, Canon (destrTop R D) (τ x) := by
+      intro x
+      by_cases hx : x ∈ p.metas
+      · simp only [τ, hx, ↓reduceIte]
+        exact (isNormalized_iff_canon htop _).mp (hσ x hx)
+      · simp only [τ, hx, ↓reduceIte]
+        trivial
+    have heval : p.eval τ = p.eval σ := GTermPattern.eval_congr p fun m hm => by simp [τ, hm]
+    rw [← heval]
+    exact norm_c_eq_norm_r R D hd hτ (hpats c hc' p hp)
+  refine ⟨hcover.cover (SymbolVariants.normalClosed_of_topCanon htop _), hcover, ?_,
+    hrw.layer hth (destrTop_idem R D hc hd) (destrTop_app R D hc hd hsym)
+      fun p hp σ => destrTop_pat R D hc hd hp σ⟩
   simp only [SymbolVariants.inTheory, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
     List.all_eq_true]
   exact ⟨hmono _ hsym, fun c hc' p hp => patInTheory_mono hmono p (hpats c hc' p hp)⟩
+
+/-- **The combination keeps the groups of `R`**: their law, as a faithful normalizer of more
+equations (`Law.of_isNormalizingFor`), and their degree law, since their symbols are symbols of
+`R`'s theory, which the combination normalizes as `R` does (`DegreeLaw.of_layer`). -/
+theorem destrTop_groups {G : SymbolGroup TSig} (h : G ∈ R.groups) :
+    G.Law (norm (destrTop R D)) ∧ G.DegreeLaw (norm (destrTop R D)) ∧
+      G.inTheory (destrOpaque R D) = true := by
+  obtain ⟨hlaw, hdeg, hth⟩ := R.groups_sound G h
+  refine ⟨hlaw.of_isNormalizingFor (Normalization.isNormalizingFor R.cert)
+      (Normalization.isNormalizingFor (destrTop_cert R D hc hd)) (List.subset_append_left _ _),
+    hdeg.of_layer (fun t => destrTop_normal R D hc hd _ (destrTop_idem R D hc hd t))
+      fun f args hf => ?_,
+    SymbolGroup.inTheory_mono (fun f hf => by simp [destrOpaque, hf]) hth⟩
+  rw [← destrTop_app R D hc hd (SymbolGroup.inTheory_sym hth f hf) _ fun a ha => by
+    obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
+    exact destrTop_idem R D hc hd b]
+  rw [norm_func, norm_func, List.map_map]
+  congr 1
+  exact List.map_congr_left fun a _ => (destrTop_idem R D hc hd a).symm
 
 omit hc in
 /-- **The layer keeps the tower heads**: a tower head is a symbol of the theory, so it has no
@@ -582,9 +620,7 @@ def _root_.Tamalean.Core.RTheory.withDestructors : RTheory TSig where
   variants := R.variants
   variants_sound := fun _ h => destrTop_variants R D hc hd h
   groups := R.groups
-  groups_sound := fun G h => (R.groups_sound G h).of_isNormalizingFor
-    (Normalization.isNormalizingFor R.cert)
-    (Normalization.isNormalizingFor (destrTop_cert R D hc hd)) (List.subset_append_left _ _)
+  groups_sound := fun _ h => destrTop_groups R D hc hd h
 
 theorem withDestructors_equations :
     (RTheory.withDestructors R D hc hd).equations = R.equations ++ D.equations := by

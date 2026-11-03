@@ -121,10 +121,10 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
     · simp only [hA, Bool.not_true, Bool.false_or] at hf hg
       exact R.alienHead_sound hA f args hf g bs h hg
   variants := R.variants ++ R.topVariants
-  variants_sound := fun V h => (List.mem_append.mp h).elim (fun h => (R.variants_sound V h).1)
-    (R.topVariants_sound V)
+  variants_sound := fun V h => (List.mem_append.mp h).elim
+    (fun h => ⟨(R.variants_sound V h).1, (R.variants_sound V h).2.2.2⟩) (R.topVariants_sound V)
   groups := R.groups
-  groups_sound := R.groups_sound
+  groups_sound := fun G h => ⟨(R.groups_sound G h).1, (R.groups_sound G h).2.1⟩
   commutative := R.ac.decls.map (·.head)
   commutative_sound := fun _ hf => R.rNorm_comm hf
 

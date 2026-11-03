@@ -715,7 +715,7 @@ def xorTheory : RTheory TSig where
   groups_sound _ h := by
     rw [List.mem_singleton] at h
     subst h
-    exact xorGroup_law
+    exact ⟨xorGroup_law, xorGroup_degreeLaw, by simp [SymbolGroup.inTheory, xorGroup]⟩
 
 theorem xorTheory_rNorm (xr zr : TSig.FunSym) : (xorTheory xr zr).rNorm = xorNorm (TSig := TSig) xr zr := rfl
 

@@ -254,21 +254,22 @@ structure GTheory (Sig : GProtocolSignature) where
   alienOpaque_sound : NormOpaqueOccurs normTerm (fun f => !alienOpaque f) := by
     intro f _ hf
     simp at hf
-  /-- **The variants of symbols.**  The tables of variants the carrier has the law for
-  (`SymbolVariants.Cover`): for each such symbol, the cases an application to normal forms
-  normalizes by.  The checker splits an equation whose side is an application of such a symbol
-  on its cases (`Reduction.variants`).  Defaults to none, which asks the carrier for
-  nothing. -/
+  /-- **The variants of symbols.**  The tables of variants the carrier has two laws for: for each
+  such symbol, the cases an application to normal forms normalizes by (`SymbolVariants.Cover`),
+  and a case that does not keep the application rewrites it (`SymbolVariants.Rewrites`).  The
+  checker splits an equation whose side is an application of such a symbol on its cases
+  (`Reduction.variants`).  Defaults to none, which asks the carrier for nothing. -/
   variants : List (SymbolVariants Sig.toGTermSignature) := []
-  variants_sound : ∀ V ∈ variants, V.Cover normTerm := by
+  variants_sound : ∀ V ∈ variants, V.Cover normTerm ∧ V.Rewrites normTerm := by
     intro V h
     cases h
-  /-- **The groups at symbols.**  The groups the carrier has the law for (`SymbolGroup.Law`):
-  for each, its operation, its inverse and its unit.  The checker solves an equation in such a
-  group for a metavariable that occurs in it once, with coefficient `1` or `-1`
+  /-- **The groups at symbols.**  The groups the carrier has two laws for: for each, its
+  operation, its inverse and its unit satisfy the group's equations (`SymbolGroup.Law`), and the
+  degrees of its normal forms add up (`SymbolGroup.DegreeLaw`).  The checker solves an equation
+  in such a group for a metavariable that occurs in it once, with coefficient `1` or `-1`
   (`Reduction.solveFor`).  Defaults to none, which asks the carrier for nothing. -/
   groups : List (SymbolGroup Sig.toGTermSignature) := []
-  groups_sound : ∀ G ∈ groups, G.Law normTerm := by
+  groups_sound : ∀ G ∈ groups, G.Law normTerm ∧ G.DegreeLaw normTerm := by
     intro G h
     cases h
   /-- **The commutative symbols.**  The symbols at which the carrier normalizes an application
