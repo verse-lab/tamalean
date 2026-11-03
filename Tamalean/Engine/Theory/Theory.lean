@@ -272,6 +272,14 @@ structure GTheory (Sig : GProtocolSignature) where
   groups_sound : ∀ G ∈ groups, G.Law normTerm ∧ G.DegreeLaw normTerm := by
     intro G h
     cases h
+  /-- **The torsion-free groups**, among those it records: the groups the carrier has
+  torsion-freeness for (`SymbolGroup.TorsionFree`).  The checker takes the root of an equation in
+  such a group (`Reduction.root`).  Defaults to none: a layer of further equations does not keep
+  torsion-freeness, as it keeps the law. -/
+  torsionFree : SymbolGroup Sig.toGTermSignature → Bool := fun _ => false
+  torsionFree_sound : ∀ G ∈ groups, torsionFree G = true → G.TorsionFree normTerm := by
+    intro _ _ h
+    simp at h
   /-- **The commutative symbols.**  The symbols at which the carrier normalizes an application
   to two arguments as the one to the same arguments swapped (Diffie–Hellman's `mult`, xor's
   `⊕`).  At such a symbol the attacker's deconstruction rule at the second argument does what

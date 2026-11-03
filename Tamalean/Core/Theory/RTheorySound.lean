@@ -125,6 +125,8 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
     (fun h => ⟨(R.variants_sound V h).1, (R.variants_sound V h).2.2.2⟩) (R.topVariants_sound V)
   groups := R.groups
   groups_sound := fun G h => ⟨(R.groups_sound G h).1, (R.groups_sound G h).2.1⟩
+  torsionFree := R.torsionFree
+  torsionFree_sound := R.torsionFree_sound
   commutative := R.ac.decls.map (·.head)
   commutative_sound := fun _ hf => R.rNorm_comm hf
 

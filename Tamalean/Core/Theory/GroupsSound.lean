@@ -51,6 +51,20 @@ theorem Law.eq_of_div_eq_unit (h : G.Law nrm) (hc : Congruence nrm) {a b : GTerm
   rw [← h.cancel a b, ← h.unit_left b]
   exact hc _ _ _ (by simp [hab])
 
+theorem powP_eval (G : SymbolGroup TSig) (a : GTermPattern TSig) (tv : TermValuation TSig) :
+    ∀ n, (G.powP a n).eval tv = G.powT (a.eval tv) n
+  | 0 => by simp [powP, powT, unitT]
+  | n + 1 => by
+      simp only [powP, powT, mulT, GTermPattern.eval, GTermPattern.evalList, ← powP_eval G a tv n]
+
+/-- **A power of the unit is the unit**: of a term whose normal form is the unit's. -/
+theorem Law.pow_unit (h : G.Law nrm) (hc : Congruence nrm) {a : GTerm TSig}
+    (ha : nrm a = nrm G.unitT) : ∀ n, nrm (G.powT a n) = nrm G.unitT
+  | 0 => rfl
+  | n + 1 => by
+      rw [← h.unit_left G.unitT]
+      exact hc _ _ _ (by simp [ha, h.pow_unit hc ha n])
+
 /-- **A coarser normalizer keeps the law**: one that identifies what `n₁` identifies. -/
 theorem Law.of_coarser {n₁ n₂ : GTerm TSig → GTerm TSig} (h : G.Law n₁)
     (hc : ∀ s t, n₁ s = n₁ t → n₂ s = n₂ t) : G.Law n₂ where
