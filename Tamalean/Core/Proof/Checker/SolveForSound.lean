@@ -86,7 +86,7 @@ theorem checkSolveForReduction_iff (registry : GRuleRegistry Sig) {dt : GDetaile
     ∃ c', cases = [c'] ∧
       ((∀ c ∈ c'.2, c.holds registry dt tv iv π) ↔ ∀ c ∈ ctx, c.holds registry dt tv iv π) := by
   obtain ⟨rfl, ⟨c₀, hc₀, he₀⟩, G, hG, hcmp⟩ := checkSolveForReduction_cases hred
-  have hlaw := registry.theory.groups_sound G hG
+  have hlaw := (registry.theory.groups_sound G hG).1
   have hc : SymbolGroup.Congruence registry.theory.normTerm := registry.theory.normFunc_congr
   -- the definition and the equation, each from the other
   have hdef : registry.theory.normTerm (l.eval tv) = registry.theory.normTerm (r.eval tv) ↔

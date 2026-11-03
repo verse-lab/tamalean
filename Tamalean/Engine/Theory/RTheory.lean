@@ -90,26 +90,30 @@ structure RTheory (TSig : GTermSignature) where
   alienHead_sound : alienHead = true → NormOpaqueOccurs (norm top) (fun f => !isOpaque f) := by
     intro h
     simp at h
-  /-- the tables of variants the theory has the law for (`GTheory.variants`), each also in the
-  form a layer of destructor or ground equations keeps: in every closed set of normal forms
-  (`SymbolVariants.CoverIn`), and over symbols of the theory only -/
+  /-- the tables of variants the theory has the two laws for (`GTheory.variants`), the covering
+  law also in the form a layer of destructor or ground equations keeps: in every closed set of
+  normal forms (`SymbolVariants.CoverIn`); over symbols of the theory only, and with the
+  rewriting law (`SymbolVariants.Rewrites`), which a layer keeps as it is
+  (`SymbolVariants.Rewrites.layer`) -/
   variants : List (SymbolVariants TSig) := []
   variants_sound : ∀ V ∈ variants,
       V.Cover (norm top) ∧ V.CoverIn (norm top) (fun f => !isOpaque f) ∧
-        V.inTheory isOpaque = true := by
+        V.inTheory isOpaque = true ∧ V.Rewrites (norm top) := by
     intro V h
     cases h
-  /-- the tables of variants the theory has the law for at its own normalizer only
+  /-- the tables of variants the theory has the two laws for at its own normalizer only
   (`GTheory.variants`): a layer of further equations need not keep them.  A ground layer's tables
   of its equations' heads (`GroundRules.variants`), whose cases mention the base's constructors -/
   topVariants : List (SymbolVariants TSig) := []
-  topVariants_sound : ∀ V ∈ topVariants, V.Cover (norm top) := by
+  topVariants_sound : ∀ V ∈ topVariants, V.Cover (norm top) ∧ V.Rewrites (norm top) := by
     intro V h
     cases h
-  /-- the groups at symbols the theory has the law for (`GTheory.groups`); a layer of further
-  equations keeps it (`SymbolGroup.Law.of_isNormalizingFor`) -/
+  /-- the groups at symbols the theory has the two laws for (`GTheory.groups`), over symbols of
+  the theory only; a layer of further equations keeps the law
+  (`SymbolGroup.Law.of_isNormalizingFor`) and the degree law (`SymbolGroup.DegreeLaw.of_layer`) -/
   groups : List (SymbolGroup TSig) := []
-  groups_sound : ∀ G ∈ groups, G.Law (norm top) := by
+  groups_sound : ∀ G ∈ groups,
+      G.Law (norm top) ∧ G.DegreeLaw (norm top) ∧ G.inTheory isOpaque = true := by
     intro G h
     cases h
 

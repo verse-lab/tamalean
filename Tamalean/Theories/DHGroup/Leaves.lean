@@ -363,19 +363,11 @@ def deg (m i o : Sig.FunSym) (t : Sig.GTerm) : Int :=
 def hdeg (m i o f : Sig.FunSym) (t : Sig.GTerm) : Int :=
   (SymbolGroup.mk m (some i) o).degree (headed f) t
 
-/-- **The degree law of the group of exponents**, for every carrier of the DH group. -/
+/-- **The degree law of the group of exponents**, for every carrier of the DH group
+(`degreeLaw_of_ops`). -/
 theorem DHCarrier.degreeLaw (hdh : DHCarrier T e m i o n) :
-    (SymbolGroup.mk m (some i) o).DegreeLaw T.normTerm where
-  mul q a b := by
-    show (SymbolGroup.mk m (some i) o).degree q (T.normTerm (.func m [a, b])) % _ = _
-    rw [hdh.mul_eq, degree_gmul]
-  inv q a := by
-    show (SymbolGroup.mk m (some i) o).degree q (T.normTerm (.func i [a])) % _ = _
-    rw [hdh.inv_eq, degree_ginv]
-  unit q := by
-    show (SymbolGroup.mk m (some i) o).degree q (T.normTerm (.func o [])) % _ = _
-    rw [hdh.one]
-    simp [SymbolGroup.degree]
+    (SymbolGroup.mk m (some i) o).DegreeLaw T.normTerm :=
+  degreeLaw_of_ops hdh.mul_eq hdh.inv_eq hdh.one
 
 /-- The degree of a product is the sum of its factors'… -/
 theorem dh_deg_mul (hdh : DHCarrier T e m i o n) (a b : Sig.GTerm) :

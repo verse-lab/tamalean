@@ -583,46 +583,67 @@ theorem groundTop_gated :
     simp only [groundOpaque, groundShapeSafe, Bool.and_eq_true] at hf ⊢
     exact ⟨B.gated.opaque_shape f hf.1.1, hf.1.2⟩
 
+/-- The combination's normal forms are normal forms of `B`. -/
+theorem groundTop_normal (t : GTerm TSig) (ht : norm (groundTop B G) t = t) : norm B.top t = t :=
+  canon_norm_eq
+    (canon_g_to_b B G hG ((isNormalized_iff_canon (groundTop_topCanon B G hB hG) t).mp ht))
+
+/-- On its own normal forms, the combination normalizes an application of a symbol of `B`'s
+theory as `B` does. -/
+theorem groundTop_app {f : TSig.FunSym} (hf : B.isOpaque f = false) (args : List (GTerm TSig))
+    (hargs : ∀ a ∈ args, norm (groundTop B G) a = a) :
+    norm (groundTop B G) (.func f args) = norm B.top (.func f args) := by
+  have h₂ : args.map (norm (groundTop B G)) = args :=
+    (List.map_congr_left (g := id) hargs).trans (List.map_id _)
+  have h₁ : args.map (norm B.top) = args :=
+    (List.map_congr_left (g := id) fun a ha => groundTop_normal B G hB hG a (hargs a ha)).trans
+      (List.map_id _)
+  rw [norm_func, norm_func, h₂, h₁, groundTop_of_none B G (ruleFor_of_not_opaque B G hG hf)]
+
+/-- An instance of a pattern over `B`'s symbols normalizes in the combination as it does in `B`
+at the combination's normal forms of the values. -/
+theorem groundTop_pat {p : GTermPattern TSig} (hp : patInTheory B.isOpaque p = true)
+    (σ : TermValuation TSig) :
+    norm (groundTop B G) (p.eval σ) = norm B.top (p.eval fun m => norm (groundTop B G) (σ m)) := by
+  rw [norm_eval_normTerm_valuation (groundTop_idem B G hB hG) σ p]
+  exact norm_g_eq_norm_b B G hG (fun x => canon_norm (groundTop_topCanon B G hB hG) (σ x))
+    (patAvoids_of_patInTheory (fun f hf => G.hasRule_eq_false.mpr (ruleFor_of_not_opaque B G hG hf))
+      p hp)
+
 /-- **The combination keeps the tables of variants of `B`**: they mention symbols of `B` only,
 which have no ground rule, so the combination normalizes their patterns, on its own normal forms,
-as `B` does (`norm_g_eq_norm_b`). -/
+as `B` does (`norm_g_eq_norm_b`); so it keeps their covering law and their rewriting law. -/
 theorem groundTop_variants {V : SymbolVariants TSig} (h : V ∈ B.variants) :
     V.Cover (norm (groundTop B G)) ∧
       V.CoverIn (norm (groundTop B G)) (fun f => !groundOpaque B G f) ∧
-      V.inTheory (groundOpaque B G) = true := by
-  obtain ⟨-, hin, hth⟩ := B.variants_sound V h
+      V.inTheory (groundOpaque B G) = true ∧ V.Rewrites (norm (groundTop B G)) := by
+  obtain ⟨-, hin, hth, hrw⟩ := B.variants_sound V h
   obtain ⟨hsym, hpats⟩ := SymbolVariants.patInTheory_of_inTheory hth
   have htop := groundTop_topCanon B G hB hG
-  have hnormal : ∀ t, norm (groundTop B G) t = t → norm B.top t = t := fun t ht =>
-    canon_norm_eq (canon_g_to_b B G hG ((isNormalized_iff_canon htop t).mp ht))
   have hmono : ∀ f, B.isOpaque f = false → groundOpaque B G f = false := fun f hf => by
     simp [groundOpaque, hf]
   have hrule : ∀ f, B.isOpaque f = false → G.hasRule f = false := fun f hf =>
     G.hasRule_eq_false.mpr (ruleFor_of_not_opaque B G hG hf)
   have hcover : V.CoverIn (norm (groundTop B G)) (fun f => !groundOpaque B G f) := by
     refine hin.layer (by simp [hsym]) (fun f hf => by simpa using hmono f (by simpa using hf))
-      hnormal ?_ ?_
-    · intro f args hf hargs
-      have hf' : B.isOpaque f = false := by simpa using hf
-      have h₂ : args.map (norm (groundTop B G)) = args :=
-        (List.map_congr_left (g := id) hargs).trans (List.map_id _)
-      have h₁ : args.map (norm B.top) = args :=
-        (List.map_congr_left (g := id) fun a ha => hnormal a (hargs a ha)).trans (List.map_id _)
-      rw [norm_func, norm_func, h₂, h₁, groundTop_of_none B G (ruleFor_of_not_opaque B G hG hf')]
-    · intro c hc' p hp σ hσ
-      -- the values outside the pattern do not matter: take canonical ones there
-      let τ : TermValuation TSig := fun m => if m ∈ p.metas then σ m else .const ""
-      have hτ : ∀ x, Canon (groundTop B G) (τ x) := by
-        intro x
-        by_cases hx : x ∈ p.metas
-        · simp only [τ, hx, ↓reduceIte]
-          exact (isNormalized_iff_canon htop _).mp (hσ x hx)
-        · simp only [τ, hx, ↓reduceIte]
-          trivial
-      have heval : p.eval τ = p.eval σ := GTermPattern.eval_congr p fun m hm => by simp [τ, hm]
-      rw [← heval]
-      exact norm_g_eq_norm_b B G hG hτ (patAvoids_of_patInTheory hrule p (hpats c hc' p hp))
-  refine ⟨hcover.cover (SymbolVariants.normalClosed_of_topCanon htop _), hcover, ?_⟩
+      (groundTop_normal B G hB hG) (fun f args hf hargs => groundTop_app B G hB hG
+        (by simpa using hf) args hargs) ?_
+    intro c hc' p hp σ hσ
+    -- the values outside the pattern do not matter: take canonical ones there
+    let τ : TermValuation TSig := fun m => if m ∈ p.metas then σ m else .const ""
+    have hτ : ∀ x, Canon (groundTop B G) (τ x) := by
+      intro x
+      by_cases hx : x ∈ p.metas
+      · simp only [τ, hx, ↓reduceIte]
+        exact (isNormalized_iff_canon htop _).mp (hσ x hx)
+      · simp only [τ, hx, ↓reduceIte]
+        trivial
+    have heval : p.eval τ = p.eval σ := GTermPattern.eval_congr p fun m hm => by simp [τ, hm]
+    rw [← heval]
+    exact norm_g_eq_norm_b B G hG hτ (patAvoids_of_patInTheory hrule p (hpats c hc' p hp))
+  refine ⟨hcover.cover (SymbolVariants.normalClosed_of_topCanon htop _), hcover, ?_,
+    hrw.layer hth (groundTop_idem B G hB hG) (groundTop_app B G hB hG hsym)
+      fun p hp σ => groundTop_pat B G hB hG hp σ⟩
   simp only [SymbolVariants.inTheory, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
     List.all_eq_true]
   exact ⟨hmono _ hsym, fun c hc' p hp => patInTheory_mono hmono p (hpats c hc' p hp)⟩
@@ -686,6 +707,56 @@ theorem groundTop_ruleVariants {r : GRewriteRule TSig} (hr : r ∈ G.rules) :
         rw [hbare]
         rfl
 
+/-- **The rewriting law of a rule head's table**: its one case that does not keep the application
+is the rule's own.  Its argument patterns are constructor patterns (`DisjointFrom.args_constructor`),
+so at any values their normal forms are their instances at the values' normal forms
+(`norm_g_constructor`), which the rule matches (`dmatchList_complete`): the application reduces to
+the right-hand side, which is not it (`ground_ne`). -/
+theorem groundTop_ruleVariants_rewrites {r : GRewriteRule TSig} (hr : r ∈ G.rules) :
+    (GroundRules.ruleVariants r).Rewrites (norm (groundTop B G)) := by
+  intro c hc hk σ _
+  simp only [GroundRules.ruleVariants, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl
+  · -- the rule's case: the application reduces
+    have htop := groundTop_topCanon B G hB hG
+    let τ : TermValuation TSig := fun m => norm (groundTop B G) (σ m)
+    have hτ : ∀ x, Canon (groundTop B G) (τ x) := fun x => canon_norm htop (σ x)
+    have hcons := patConstructorList_iff.mp (hG.args_constructor r hr)
+    have hargs : r.args.map (fun p => norm (groundTop B G) (p.eval σ)) = r.args.map (·.eval τ) :=
+      List.map_congr_left fun p hp => by
+        rw [norm_eval_normTerm_valuation (groundTop_idem B G hB hG) σ p]
+        exact norm_g_constructor B G hB hG hτ (hcons p hp)
+    have hnorm : (r.args.map (·.eval τ)).map (norm (groundTop B G)) = r.args.map (·.eval τ) := by
+      rw [List.map_map]
+      exact List.map_congr_left fun p hp => norm_g_constructor B G hB hG hτ (hcons p hp)
+    obtain ⟨σ', hm, -, -⟩ := dmatchList_complete r.args τ [] fun _ _ h => by cases h
+    show norm (groundTop B G) (.func r.head (r.args.map fun p => norm (groundTop B G) (p.eval σ)))
+      ≠ .func r.head (r.args.map fun p => norm (groundTop B G) (p.eval σ))
+    rw [hargs, norm_func, hnorm, groundTop_of_match B G (G.ruleFor_of_mem hr) hm,
+      GRewriteRule.publicGround_eval_indep (G.rhs_ground r hr) _ (fun _ => .const "")]
+    exact ground_ne B G hG hr _
+  · -- the application to `?0`, …, a normal form, keeps the application
+    simp [Variant.keepsApplication, GroundRules.bareApp, GroundRules.ruleVariants] at hk
+
+/-- **The combination keeps the groups of `B`**: their law, as a faithful normalizer of more
+equations (`Law.of_isNormalizingFor`), and their degree law, since their symbols are symbols of
+`B`'s theory, which the combination normalizes as `B` does (`DegreeLaw.of_layer`). -/
+theorem groundTop_groups {A : SymbolGroup TSig} (h : A ∈ B.groups) :
+    A.Law (norm (groundTop B G)) ∧ A.DegreeLaw (norm (groundTop B G)) ∧
+      A.inTheory (groundOpaque B G) = true := by
+  obtain ⟨hlaw, hdeg, hth⟩ := B.groups_sound A h
+  refine ⟨hlaw.of_isNormalizingFor (Normalization.isNormalizingFor B.cert)
+      (Normalization.isNormalizingFor (groundTop_cert B G hB hG)) (List.subset_append_left _ _),
+    hdeg.of_layer (fun t => groundTop_normal B G hB hG _ (groundTop_idem B G hB hG t))
+      fun f args hf => ?_,
+    SymbolGroup.inTheory_mono (fun f hf => by simp [groundOpaque, hf]) hth⟩
+  rw [← groundTop_app B G hB hG (SymbolGroup.inTheory_sym hth f hf) _ fun a ha => by
+    obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
+    exact groundTop_idem B G hB hG b]
+  rw [norm_func, norm_func, List.map_map]
+  congr 1
+  exact List.map_congr_left fun a _ => (groundTop_idem B G hB hG a).symm
+
 omit hB in
 /-- **The layer keeps the tower heads**: a tower head is a symbol of `B`'s theory, so it has no
 ground rule, and the combined constructor is `B`'s there. -/
@@ -722,11 +793,9 @@ def _root_.Tamalean.Core.RTheory.withGround : RTheory TSig where
   topVariants := G.variants
   topVariants_sound := fun _ h => by
     obtain ⟨r, hr, rfl⟩ := List.mem_map.mp h
-    exact groundTop_ruleVariants B G hB hG hr
+    exact ⟨groundTop_ruleVariants B G hB hG hr, groundTop_ruleVariants_rewrites B G hB hG hr⟩
   groups := B.groups
-  groups_sound := fun A h => (B.groups_sound A h).of_isNormalizingFor
-    (Normalization.isNormalizingFor B.cert)
-    (Normalization.isNormalizingFor (groundTop_cert B G hB hG)) (List.subset_append_left _ _)
+  groups_sound := fun _ h => groundTop_groups B G hB hG h
 
 theorem withGround_equations :
     (RTheory.withGround B G hB hG).equations = B.equations ++ G.equations := by

@@ -187,7 +187,12 @@ What this is, and is not:
 - the kernel checks that the cases of a split **cover** every solution (the
   law of the carrier's table, `SymbolVariants.Cover`, proved for `exp` under
   Tamarin's Diffie-Hellman theory and kept by the frontend's destructor and
-  ground layers). It never checks that a case is a unifier: a case that is
+  ground layers). The carrier records a second law of a table, that a case
+  that does not keep the application rewrites it (`SymbolVariants.Rewrites`,
+  proved for `exp` and kept by the same layers, and for the table of each ground
+  equation's head, `groundTop_ruleVariants_rewrites`), which `Cover` does not give:
+  a case that keeps every application covers them whatever the other cases
+  say. It never checks that a case is a unifier: a case that is
   none is unsatisfiable, and stays in the plan until a leaf closes it. The
   two splits that replace a constraint drop it and do not derive it back:
   that a case implies it is a property of a table whose cases are instances
@@ -324,7 +329,10 @@ What this is, and is not:
   a kind counted with their signs, of all atoms or of those with one head,
   modulo 2 under xor. A carrier's normalizer keeps it on normal forms
   (`SymbolGroup.DegreeLaw`: cancelling an atom against its inverse, or two
-  copies under xor, changes no degree), and so does identifying atoms of one
+  copies under xor, changes no degree), which the carrier records with each
+  of its groups next to the group's equations, which do not give it (proved
+  for the exponents and xor's sums, kept by the destructor and ground
+  layers), and so does identifying atoms of one
   kind, so a group term whose degree is the same in every instance never
   equals a term of another. The search judges such a leaf closed
   (`Search.groupConflict`, run compiled, like the sort conflict): an equation

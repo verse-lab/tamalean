@@ -13,7 +13,10 @@ ground equations, on top of the builtin's theory (`RTheory.withDestructors`,
 are closed under subterms and under the theory's symbols, and the layer normalizes a pattern over
 the theory's symbols as the theory does.  That is why a rewrite theory states the law in every
 closed set of normal forms (`SymbolVariants.CoverIn`), from which the carrier's own law follows
-(`CoverIn.cover`).
+(`CoverIn.cover`).  A layer keeps the rewriting law as it is (`SymbolVariants.Rewrites.layer`): on
+its normal forms it normalizes the table's patterns, and their arguments, as the theory does, so a
+case's arguments are what they are below, and an application of the table's symbol to them is
+normalized as below.
 -/
 
 public section
@@ -69,6 +72,21 @@ theorem Matches.congr {n₁ n₂ : GTerm TSig → GTerm TSig} {f : TSig.FunSym} 
 
 end Variant
 
+theorem patInTheoryList_iff {isOpaque : TSig.FunSym → Bool} :
+    ∀ {ps : List (GTermPattern TSig)},
+      patInTheoryList isOpaque ps = true ↔ ∀ p ∈ ps, patInTheory isOpaque p = true
+  | [] => by simp [patInTheoryList]
+  | p :: ps => by
+      simp only [patInTheoryList, Bool.and_eq_true, List.mem_cons, forall_eq_or_imp]
+      exact and_congr_right fun _ => patInTheoryList_iff
+
+/-- The arguments of an application over the theory's symbols are over them. -/
+theorem patInTheory_of_func {isOpaque : TSig.FunSym → Bool} {g : TSig.FunSym}
+    {ps : List (GTermPattern TSig)} (h : patInTheory isOpaque (.func g ps) = true) :
+    ∀ q ∈ ps, patInTheory isOpaque q = true := by
+  simp only [patInTheory, Bool.and_eq_true] at h
+  exact patInTheoryList_iff.mp h.2
+
 namespace SymbolVariants
 
 /-- The law in every closed set of normal forms gives the law, when the normal forms are one. -/
@@ -118,6 +136,40 @@ theorem patInTheory_of_inTheory {isOpaque : TSig.FunSym → Bool} {V : SymbolVar
   simp only [inTheory, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
     List.all_eq_true] at h
   exact h
+
+/-- **A layer keeps the rewriting law**: `n₂` is the layer's normalizer over `n₁`'s theory, and
+the table is over the theory's symbols.  An instance of a pattern over them normalizes under `n₂`
+as under `n₁` at the values' normal forms under `n₂`, and on `n₂`'s normal forms `n₂` normalizes
+an application of the table's symbol as `n₁` does.  So the normal forms of a case's argument
+patterns, and whether they are normal at their roots, are the same under `n₂` as under `n₁` at
+those values, and so is the normal form of the application to them. -/
+theorem Rewrites.layer {n₁ n₂ : GTerm TSig → GTerm TSig} {isOpaque : TSig.FunSym → Bool}
+    {V : SymbolVariants TSig} (h : V.Rewrites n₁) (hth : V.inTheory isOpaque = true)
+    (hidem : ∀ t, n₂ (n₂ t) = n₂ t)
+    (happ : ∀ args, (∀ a ∈ args, n₂ a = a) → n₂ (.func V.sym args) = n₁ (.func V.sym args))
+    (hpat : ∀ p, patInTheory isOpaque p = true → ∀ σ : TermValuation TSig,
+      n₂ (p.eval σ) = n₁ (p.eval fun m => n₂ (σ m))) :
+    V.Rewrites n₂ := by
+  obtain ⟨-, hpats⟩ := patInTheory_of_inTheory hth
+  intro c hc hk σ hroot
+  have hargs : ∀ p ∈ c.args, n₂ (p.eval σ) = n₁ (p.eval fun m => n₂ (σ m)) := fun p hp =>
+    hpat p (hpats c hc p (Variant.mem_patterns_of_args hp)) σ
+  have hbase := h c hc hk (fun m => n₂ (σ m)) fun p hp hn => by
+    have hr := hroot p hp hn
+    cases p with
+    | func g ps =>
+        simp only [Variant.RootNormal] at hr ⊢
+        rw [← hargs _ hp, hr]
+        congr 1
+        exact List.map_congr_left fun q hq =>
+          hpat q (patInTheory_of_func (hpats c hc _ (Variant.mem_patterns_of_args hp)) q hq) σ
+    | metaVar _ | fresh _ | const _ => trivial
+  have hmap : (c.args.map fun p => n₂ (p.eval σ)) =
+      c.args.map fun p => n₁ (p.eval fun m => n₂ (σ m)) := List.map_congr_left hargs
+  rw [hmap, happ _ fun a ha => ?_]
+  · exact hbase
+  · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp ha
+    rw [← hargs p hp, hidem]
 
 end SymbolVariants
 
