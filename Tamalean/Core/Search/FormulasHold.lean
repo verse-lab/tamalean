@@ -506,83 +506,11 @@ section Names
 
 variable {TSig : GTermSignature}
 
-/-- The public names of an application are its arguments'. -/
-theorem termConsts_func (f : TSig.FunSym) (args : List (GTerm TSig)) :
-    termConsts (.func f args) = args.flatMap termConsts := by
-  rw [termConsts]
-  simp
-
 /-- The public names of an application pattern are its arguments'. -/
 theorem patConsts_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
     patConsts (.func f args) = args.flatMap patConsts := by
   rw [patConsts]
   simp
-
-/-- **Replacing fresh atoms keeps two terms apart** where the replacement is injective, gives
-atoms, and gives no public name of the two terms. -/
-theorem GTerm.eq_of_substFresh_eq {σ : Nat → GTerm TSig}
-    (hinj : ∀ k k', σ k = σ k' → k = k')
-    (hatom : ∀ k, (∃ n, σ k = .fresh n) ∨ ∃ c, σ k = .const c) :
-    ∀ s t : GTerm TSig, (∀ k c, σ k = .const c → c ∉ termConsts s ∧ c ∉ termConsts t) →
-      s.substFresh σ = t.substFresh σ → s = t := by
-  intro s
-  induction s using GTerm.inductionOn with
-  | fresh n =>
-      intro t hc h
-      cases t with
-      | fresh n' => simp only [GTerm.substFresh_fresh] at h; rw [hinj n n' h]
-      | const c =>
-          simp only [GTerm.substFresh_fresh, GTerm.substFresh_const] at h
-          exact absurd (List.mem_singleton_self c) (by
-            have := (hc n c h).2; simp [termConsts] at this)
-      | func g bs =>
-          simp only [GTerm.substFresh_fresh, GTerm.substFresh_func] at h
-          rcases hatom n with ⟨m, hm⟩ | ⟨c, hm⟩ <;> rw [hm] at h <;> cases h
-  | const c =>
-      intro t hc h
-      cases t with
-      | fresh n' =>
-          simp only [GTerm.substFresh_fresh, GTerm.substFresh_const] at h
-          exact absurd (List.mem_singleton_self c) (by
-            have := (hc n' c h.symm).1; simp [termConsts] at this)
-      | const c' => simp only [GTerm.substFresh_const] at h; rw [h]
-      | func g bs => simp at h
-  | func f as ih =>
-      intro t hc h
-      cases t with
-      | fresh n' =>
-          simp only [GTerm.substFresh_fresh, GTerm.substFresh_func] at h
-          rcases hatom n' with ⟨m, hm⟩ | ⟨c, hm⟩ <;> rw [hm] at h <;> cases h
-      | const c' => simp at h
-      | func g bs =>
-          simp only [GTerm.substFresh_func, GTerm.func.injEq] at h
-          obtain ⟨rfl, hmap⟩ := h
-          congr 1
-          have key : ∀ (xs ys : List (GTerm TSig)), (∀ a ∈ xs, a ∈ as) →
-              (∀ k c, σ k = .const c → c ∉ xs.flatMap termConsts ∧ c ∉ ys.flatMap termConsts) →
-              xs.map (GTerm.substFresh σ) = ys.map (GTerm.substFresh σ) → xs = ys := by
-            intro xs
-            induction xs with
-            | nil => intro ys _ _ h; cases ys <;> simp_all
-            | cons x xs ihx =>
-                intro ys hsub hcs h
-                cases ys with
-                | nil => simp at h
-                | cons y ys =>
-                    simp only [List.map_cons, List.cons.injEq] at h
-                    have hxy := ih x (hsub x List.mem_cons_self) y (fun k c hk => by
-                      have := hcs k c hk
-                      simp only [List.flatMap_cons, List.mem_append, not_or] at this
-                      exact ⟨this.1.1, this.2.1⟩) h.1
-                    rw [hxy, ihx ys (fun a ha => hsub a (List.mem_cons_of_mem _ ha))
-                      (fun k c hk => by
-                        have := hcs k c hk
-                        simp only [List.flatMap_cons, List.mem_append, not_or] at this
-                        exact ⟨this.1.2, this.2.2⟩) h.2]
-          exact key as bs (fun _ h => h) (fun k c hk => by
-            have := hc k c hk
-            rw [termConsts_func, termConsts_func] at this
-            exact this) hmap
 
 /-- The public names of a pattern's encoding are the pattern's: a metavariable becomes a fresh
 atom. -/
