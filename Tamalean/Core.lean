@@ -108,6 +108,7 @@ public import Tamalean.Core.Search.AttackerMoves
 public import Tamalean.Core.Search.Completeness
 public import Tamalean.Core.Search.CompletenessInduction
 public import Tamalean.Core.Search.GroundProgress
+public import Tamalean.Core.Search.GroundNormalForms
 public import Tamalean.Core.ModuloE.QuotientSemantics
 public import Tamalean.Core.Normalized.QuotientTransfer
 public import Tamalean.Core.NonRedundant.Redundancy

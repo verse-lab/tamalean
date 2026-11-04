@@ -619,6 +619,12 @@ info: 'Tamalean.Core.Refutation.Search.leafCloses_of_groundSort' depends on axio
 #print axioms leafCloses_of_groundSort
 
 /--
+info: 'Tamalean.Core.Refutation.Search.groundNormal_of_failure' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms groundNormal_of_failure
+
+/--
 info: 'Tamalean.Core.Refutation.Search.hasMove_of_foreignAction' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
