@@ -18,9 +18,8 @@ model with `signing`, whose carrier is a ground layer over its destructors.  For
   rules that read `KD`, no commutative symbol, and the requirements of deconstruction before
   construction and of fresh names the frontend declares for the model;
 * the bundle keeps exactly the traces that meet pairing, the two merges, deconstruction before
-  construction and fresh names (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`): the
-  criteria the model declares today (`Builtin.criteria` with fresh names and deconstruction
-  before construction).
+  construction and fresh names (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`);
+* the bundle is the criteria the model declares (`{registry}Bundle`).
 -/
 
 public section
@@ -51,7 +50,7 @@ def bundle : RedundancyCriteria registry :=
     (.ofFreshNames registryFreshNames)
 
 /-- They keep exactly the traces that meet pairing, the merges, deconstruction before
-construction and fresh names… -/
+construction and fresh names. -/
 example (dt : GDetailedTrace protocolSig) :
     bundle.NonRedundant dt ↔
       pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
@@ -60,14 +59,8 @@ example (dt : GDetailedTrace protocolSig) :
         freshNamesCriterion dt :=
   Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
 
-/-- …which are the traces of the criteria MinimalPSK declares. -/
-example (dt : GDetailedTrace protocolSig) :
-    bundle.NonRedundant dt ↔ (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt :=
-  (Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl).trans <| by
-    show _ ↔ (Builtin.criteria registry [registryPairingHead] (some registryFreshNames)
-      (some registryDeconstructionFirst)).NonRedundant dt
-    rw [Builtin.nonRedundant_iff_order]
-    tauto
+/-- The bundle is what MinimalPSK declares. -/
+example : HasRedundancyCriteria.criteria (registry := registry) = bundle := rfl
 
 end Minimal
 
@@ -89,14 +82,17 @@ def bundle : RedundancyCriteria registry :=
   Builtin.deductionOrderFreshCriteria registry [registryPairingHead] order
     (.ofFreshNames registryFreshNames)
 
-/-- They keep exactly the traces of the criteria `GroundSend` declares. -/
+/-- They keep exactly the traces that meet pairing, the merges, deconstruction before
+construction and fresh names, and are what `GroundSend` declares. -/
 example (dt : GDetailedTrace protocolSig) :
-    bundle.NonRedundant dt ↔ (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt :=
-  (Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl).trans <| by
-    show _ ↔ (Builtin.criteria registry [registryPairingHead] (some registryFreshNames)
-      (some registryDeconstructionFirst)).NonRedundant dt
-    rw [Builtin.nonRedundant_iff_order]
-    tauto
+    bundle.NonRedundant dt ↔
+      pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
+        MergedBy GFact.isKD dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
+        freshNamesCriterion dt :=
+  Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
+
+example : HasRedundancyCriteria.criteria (registry := registry) = bundle := rfl
 
 end Signing
 
