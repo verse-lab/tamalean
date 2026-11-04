@@ -34,12 +34,19 @@ rules followed by a construction rule for every destructor symbol,
 search and check against the registry's attacker, and take a lemma there through the bridge
 (`ModuloTheory.holds_withDestructorConstructions_iff`), which applies to a formula whose value
 a stuck term cannot change (`TraceFormula.stuckInvariantB`).  Of its conditions, the checks
-below leave two open: the lemma must not mention `KU`, and an action must guard each of its
-time points.  A lemma against the full attacker mentions the attacker through `K` only; one on
-`KU` is read and stated as any other, and the tactics refuse it, with the ways to state it by
-hand against the registry's attacker (over its non-redundant traces, Tamalean's counterpart of
-Tamarin's reading of it, or over every trace).  An exists-trace lemma, and the negation of a lemma, are proved by
-a trace of the registry's attacker, which is one of the full attacker's, whatever they mention.
+below leave one open: an action must guard each of its time points.  An exists-trace lemma, and
+the negation of a lemma, are proved by a trace of the registry's attacker, which is one of the
+full attacker's.
+
+**A lemma that mentions `KU`** (or `!KU`) is the exception.  Tamarin reads `KU` over its normal
+dependency graphs, and a lemma on `KU` can hold there and fail over every trace
+(`LIMITATIONS.md`, §8).  So the reader states such a lemma as Tamarin reads it: against the
+registry's attacker, over the traces the model's redundancy criteria keep,
+`ModuloTheory.HoldsNonRedundant registry φ'` and `ModuloTheory.SatNonRedundant registry φ'`
+(`ModuloTheory.HoldsNonRedundantUnder registry restrictions φ'` and
+`ModuloTheory.SatNonRedundantUnder …` under restrictions), which the tactics enter as they are.
+`K(t)` is not `KU`: it is the action of the attacker sending `t` (Tamarin's `ISend` rule logs
+it), and a lemma that mentions `K` alone is stated against the full attacker.
 
 `φ'` is the formula as a `TraceFormula`, built exactly as `tamarinProperty` builds it: the
 binders of a quantifier block take the next free message and timepoint identifiers (counted
@@ -1502,18 +1509,23 @@ elab_rules : command
       let names := ", ".intercalate (thy.restrictions.toList.map (s!"`{·.name}`"))
       let stmts : GenM (Array String) := thy.lemmas.mapM fun l => do
         let φ ← genFml {} {} 0 0 l.formula
+        -- against the full attacker, as `tamarinProperty` states a lemma, except a lemma on
+        -- `KU`: over the registry's non-redundant traces, as Tamarin reads it
+        let ku := l.formula.actions.any (·.1 == "KU")
         let (kind, stmt) := if l.existsTrace then ("exists-trace", "ModuloTheory.Sat")
           else ("all-traces", "ModuloTheory.Holds")
-        -- against the full attacker, as `tamarinProperty` states a lemma; under the theory's
-        -- restrictions, if it has any
+        let (over, stmt, reg) := if ku then
+            ("over the non-redundant traces of the registry's attacker, as Tamarin reads a \
+              lemma on `KU`", stmt ++ "NonRedundant", "registry")
+          else ("against the full attacker", stmt,
+            "(Tamalean.Core.GRuleRegistry.withDestructorConstructions registry)")
+        -- under the theory's restrictions, if it has any
         let (under, stmt, rs) := if restricted then
             (s!", under the restrictions {names}", stmt ++ "Under", "restrictions\n    ")
           else ("", stmt, "")
-        return s!"/-- `{noCommentDelims rel}`, lemma `{l.name}` ({kind}), against the full \
-            attacker{under}:\n\n" ++
+        return s!"/-- `{noCommentDelims rel}`, lemma `{l.name}` ({kind}), {over}{under}:\n\n" ++
           s!"{docText l.source}\n-/\n" ++
-          s!"abbrev {ctorId l.name} : Prop :=\n  {stmt}\n    " ++
-          s!"(Tamalean.Core.GRuleRegistry.withDestructorConstructions registry)\n    {rs}{φ}"
+          s!"abbrev {ctorId l.name} : Prop :=\n  {stmt}\n    {reg}\n    {rs}{φ}"
       let ((rdefs, defs), _) ← withRef .missing do
         try (do return (← restrs, ← stmts)).run tables
         catch ex => throw (← relocate rel cs cmd ex)

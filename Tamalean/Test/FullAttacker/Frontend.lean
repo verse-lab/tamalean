@@ -328,8 +328,10 @@ the frontend states, and what follows for the lemmas of the examples:
   `certify`: the proof goes through the bridge to the registry's attacker, and then through the
   one to its non-redundant traces;
 * a lemma the bridge does not take, refused with what fails: one on `KU`, written with
-  `tamarinProperty` and read from a file, for `certify` and for `certify_all_traces`.  The same
-  formula against the registry's attacker, stated explicitly, is proved as before;
+  `tamarinProperty`, for `certify` and for `certify_all_traces`.  The same formula against the
+  registry's attacker, stated explicitly, is proved as before;
+* a lemma on `KU` read from a file, which the reader states over the registry's non-redundant
+  traces, as Tamarin reads it: `certify` takes it there, and finds the attack Tamarin finds;
 * lemmas on `KU` restated over `K`, the action of the attacker sending a message, which is how a
   lemma against the full attacker mentions the attacker: where `KU` is in the antecedent alone
   the restatement is a lemma, which `certify` proves; where the consequent says that the attacker
@@ -471,23 +473,25 @@ example :
         ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
   certify_all_traces
 
+end Refused
+
+/-! ## A lemma on `KU` read from a file
+
+The reader states a lemma that mentions `KU` over the registry's non-redundant traces, as Tamarin
+reads it, so `certify` takes it as it is.  `formulas.spthy`'s `iff` is false there: the attacker
+knows the hash `Start` outputs without sending it.  Tamarin 1.12.0 falsifies it too (4 steps). -/
+
 /--
-error: certify: this lemma is stated against the full attacker, which also applies destructors
-(`registry.withDestructorConstructions`), and the bridge to the registry's attacker, where
-`certify` works, does not apply to it: its formula mentions `KU`.
-Against the registry's attacker the bridge to non-redundant traces does not apply either, and
-`certify` works over non-redundant traces only.  Either state the lemma over the registry's
-non-redundant traces, as `ModuloTheory.HoldsNonRedundant registry φ`, or against the registry's
-attacker over every trace (`ModuloTheory.Holds registry φ`), and prove it with
-`certify_all_traces`.
+error: certify: the lemma is false over non-redundant traces: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma's formula and passes the model's redundancy criteria, the built-in ones, which `Witness.nonRedundantB` decides
+attack trace (4 steps; ~n is a fresh name, $c a public name):
+  0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  1. Start: [Fr(~0)] --[Start(~0), Tag(h(~0), $one)]-> [Out(h(~0))]
+  2. irecv: [Out(h(~0))] --[]-> [KD(h(~0))]
+  3. coerce: [KD(h(~0))] --[KU(h(~0))]-> [KU(h(~0))]
 -/
 #guard_msgs in
-/-- A lemma on `KU` that the reader read (`formulas.spthy`'s `iff`), stated against the full
-attacker as every lemma it reads. -/
 example : Tamalean.Test.Spthy.SpthyReader.SpthyFormulas.Lemmas.iff := by
   certify
-
-end Refused
 
 /-! ## Lemmas on `KU`, restated over `K`
 
@@ -589,8 +593,10 @@ section RestatedChain
 open Tamalean.Test.Checker.Chains.ChainOrigin
 
 /-- **`chain_origin.spthy`'s `got_origin` restated over `K` is false**: the attacker hashes a name
-he knows and sends the hash alone.  The lemma on `KU` is proved against the registry's attacker
-(`Tamalean.Test.Checker.Chains.ChainOrigin.got_origin`). -/
+he knows and sends the hash alone.  The lemma on `KU` is proved as the reader states it, over the
+non-redundant traces (`Tamalean.Test.Checker.Chains.ChainOrigin.got_origin_read`), and against
+the registry's attacker over every trace (`Tamalean.Test.Checker.Chains.ChainOrigin.got_origin`).
+-/
 theorem got_origin_over_K_false :
     ¬ tamarinProperty
       All x #i. Got(h(x)) @ #i

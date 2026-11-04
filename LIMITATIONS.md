@@ -856,8 +856,8 @@ model, none of them in a lemma stated over every trace that does not mention
   part of a union only when it denotes an element under every valuation (a
   term with a sort, an application of another symbol, a closed term that is
   no union), and the lemma with the variables is false over the model's
-  non-redundant traces, as its instance is (`part_before_union_nonRedundant`,
-  `UnionElements.lean`).
+  non-redundant traces, as its instance is (`part_before_union`, as the reader
+  states it, `UnionElements.lean`).
 - **Nothing restricts what the union deconstruction concludes.** Tamarin's
   solver extends a deconstruction chain from the `KD` of a union by one
   element at a time (`solveChain`); Tamalean's `d_mun` concludes every
@@ -1042,12 +1042,9 @@ work, themselves: a proof script is what it was. What follows from that:
   `chain_origin.spthy`'s `got_origin`, and each restatement is refuted by an attack the
   kernel checks (`first_payload_pair_over_K_false`, …, `types_over_K_false`; all in
   `Tamalean/Test/FullAttacker/Frontend.lean`).
-- **A lemma on `KU` read from a `.spthy` file** is stated against the full attacker
-  as every other, over every trace. That is not Tamarin's reading of it, which is
-  over its normal dependency graphs (§8), and no tactic proves it there: it is
-  restated by hand against the registry's attacker. An attack on it, and a witness of
-  an exists-trace lemma on it, are traces of the registry's attacker, which `certify`
-  and `witness` take as they are (`Tamalean/Test/Redundancy/UnionElements.lean`).
+- **A lemma on `KU` read from a `.spthy` file** is not stated against the full
+  attacker: the reader states it as Tamarin reads it, over the registry's
+  non-redundant traces (§8), which the tactics enter as they are.
 - **A time point that an equality alone fixes** (§8) fails the side condition of
   this bridge as of the one to non-redundant traces: stated with `tamarinProperty`,
   such a lemma is refused by every tactic, and it is proved, by `certify_all_traces`,
@@ -3419,6 +3416,7 @@ A lemma written with `tamarinProperty` or read from a `.spthy` file is stated
 over every trace of the full attacker (`ModuloTheory.Holds
 registry.withDestructorConstructions φ`, §3), and one written out against the
 registry's attacker over every trace of that (`ModuloTheory.Holds registry φ`).
+The exception is a lemma read from a `.spthy` file that mentions `KU` (below).
 For a formula that mentions no `KU`
 action, whose time quantifiers are all guarded, and that is closed
 (`TraceFormula.bridgeableB`), that is Tamarin's reading: a redundancy
@@ -3436,7 +3434,8 @@ It also accepts a few formulas Tamarin rejects, soundly: a guard among the negat
 atoms of a universal's consequent, or an action under a further quantifier of its
 block's kind. For a lemma that mentions `KU` the
 readings may differ, against either attacker; the examples below are against the
-registry's, where such a lemma is stated explicitly (§3):
+registry's, where such a lemma is stated explicitly (§3), or by the `.spthy` reader
+(below):
 
 - an all-traces lemma with `KU` is at least as strong as Tamarin's, and can be
   false although Tamarin proves it: `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j`
@@ -3462,13 +3461,24 @@ and names the reason and two ways forward:
 - state the lemma over the model's non-redundant traces,
   `ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)` (`Redundancy.lean`;
   `Tamalean/Test/Redundancy/NonRedundantTraces.lean` has examples), Tamalean's
-  counterpart of Tamarin's reading of it. There is no DSL or `.spthy` syntax for it: a lemma
-  with `KU` read from a file stays a statement over every trace of the full
-  attacker, which no tactic takes, and its
-  statement over non-redundant traces is written by hand. It refers to the
+  counterpart of Tamarin's reading of it. The `.spthy` reader states a lemma that
+  mentions `KU` (or `!KU`) so: `ModuloTheory.HoldsNonRedundant registry φ`, or
+  `ModuloTheory.SatNonRedundant registry φ` for an exists-trace lemma, and the
+  forms `…Under registry restrictions φ` in a theory with restrictions
+  (`Tamalean/Engine/Frontend/TamarinFile.lean`; `Tamalean/Test/Spthy/KuLemmas.lean`,
+  `got_origin_read` in `Tamalean/Test/Checker/Chains.lean`,
+  `Tamalean/Test/Redundancy/UnionElements.lean`). `K`, the action of the attacker
+  sending a message, is not `KU`: a lemma on `K` alone is stated against the full
+  attacker. The DSL (`tamarinProperty`) has no syntax for such a statement: there it
+  is written by hand. It refers to the
   criteria of the `HasRedundancyCriteria` instance in scope, so what such a
   theorem means depends on the criteria the model declares; a lemma stated over
-  every trace never does;
+  every trace never does. A lemma a `certify` proves by a trace there (an
+  exists-trace lemma, or the negation of a lemma) needs the criteria to be the
+  built-in ones without normal construction, which the kernel decides on the
+  trace; under other criteria `certify` refuses it, and the trace's criteria are
+  decided by hand (`Witness.satNonRedundant_of_check`, as for
+  `no_two_element_union` in `UnionElements.lean`);
 - prove it over every trace with `certify_all_traces`: the same search without
   redundancy criteria, and the kernel checking its plan with `checkLeafPlan`
   and no criteria (`checkLeafPlan_sound_all`).

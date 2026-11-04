@@ -42,17 +42,21 @@ What is checked here:
   `KU` of the parts of a union that denote elements (a name with its sort, a public name), and
   not of a message variable without a sort; it reads the logging after the context's
   definitions, as it reads a pair's; the checker over every trace rejects the reduction;
-* `element_before_union` and `public_element_before_union`, which Tamarin verifies: false over
-  every trace (the attacker coerces the union he received), and proved over the model's
-  non-redundant traces by `certify`, whose search splits the logged `KU` of the union as soon
+* the reader states the file's lemmas, which mention `KU`, over the model's non-redundant
+  traces, as Tamarin reads them;
+* `element_before_union` and `public_element_before_union`, which Tamarin verifies: proved as
+  the reader states them by `certify`, whose search splits the logged `KU` of the union as soon
   as it appears, and again once the step that sent it gives its elements their sort; the search
-  reads a union after the context's definitions, as it reads a pair;
+  reads a union after the context's definitions, as it reads a pair.  Over every trace, stated
+  by hand, the first is false (the attacker coerces the union he received);
+* `union_before_element`, which Tamarin falsifies: the trace that proves it over every trace,
+  stated by hand, is redundant;
 * `no_two_element_union`, which Tamarin verifies: its trace is a non-redundant trace here, the
   union coerced after its three elements, the public one built by `pub` (taking it out of the
   union would conclude `KD('c')`, which fresh names forbid, as Tamarin does).  So over the non-redundant traces a known union needs
   no known union of two of its elements, as in Tamarin;
 * `part_before_union`, which Tamarin verifies although it falsifies its instance: false here,
-  over every trace and over the non-redundant ones, as its instance is;
+  over the non-redundant traces and over every trace, as its instance is;
 * the elimination on the trace that coerces the union first, and the criterion decided on
   concrete traces;
 * what `certify` does with a trace on this model: it refuses a statement over the non-redundant
@@ -309,28 +313,25 @@ end Traces
 /-! ## The elements of a known union are known before it -/
 
 /-- The formula of `element_before_union`. -/
-private def elementFormula : TraceFormula S :=
+def elementFormula : TraceFormula S :=
   tamarinFormula All a b #k #i.
     Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU(a) @ #j & #j < #i
 
-/-- The file's lemma, as the reader states it: over every trace, against the full attacker, as it
-states every lemma.  The traces below are traces of the registry's attacker, and so of the full
-one. -/
-example : Lemmas.element_before_union =
-    ModuloTheory.Holds registry.withDestructorConstructions elementFormula := rfl
+/-- The file's lemma, as the reader states it: it mentions `KU`, so over the model's
+non-redundant traces, Tamarin's reading. -/
+example : Lemmas.element_before_union = ModuloTheory.HoldsNonRedundant registry elementFormula :=
+  rfl
 
-/-- **Over every trace the lemma is false**, although Tamarin verifies it: the attacker coerces
-the union he received. -/
-theorem element_before_union_every_trace : ¬ Lemmas.element_before_union := by
+/-- **Over every trace of the full attacker the formula is false**: the attacker coerces the union
+he received.  The trace is one of the registry's attacker, and so of the full one. -/
+theorem element_before_union_every_trace :
+    ¬ ModuloTheory.Holds registry.withDestructorConstructions elementFormula := by
   witness Traces.coerced
 
-/-- **Over the model's non-redundant traces it holds**: Tamarin's reading, and `certify` proves
-it.  The step that logged `Sent(a, b)` is `R`, so `a` is a fresh name; the split of the logged
-union adds the logged `KU(a)` before it, which contradicts the negated consequent. -/
-theorem element_before_union :
-    ModuloTheory.HoldsNonRedundant registry
-      (tamarinFormula All a b #k #i.
-        Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU(a) @ #j & #j < #i) := by
+/-- **As the reader states it, it holds**, and `certify` proves it.  The step that logged
+`Sent(a, b)` is `R`, so `a` is a fresh name; the split of the logged union adds the logged `KU(a)`
+before it, which contradicts the negated consequent. -/
+theorem element_before_union : Lemmas.element_before_union := by
   certify
 
 /-!
@@ -368,13 +369,10 @@ private def publicFormula : TraceFormula S :=
     Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU("c") @ #j & #j < #i
 
 example : Lemmas.public_element_before_union =
-    ModuloTheory.Holds registry.withDestructorConstructions publicFormula := rfl
+    ModuloTheory.HoldsNonRedundant registry publicFormula := rfl
 
 /-- The public element too, which needs no sort from the rule: the first split gives it. -/
-theorem public_element_before_union :
-    ModuloTheory.HoldsNonRedundant registry
-      (tamarinFormula All a b #k #i.
-        Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU("c") @ #j & #j < #i) := by
+theorem public_element_before_union : Lemmas.public_element_before_union := by
   certify
 
 /-- The other fresh element. -/
@@ -384,8 +382,21 @@ example :
         Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU(b) @ #j & #j < #i) := by
   certify
 
-/-- Tamarin finds no trace for the negation; over every trace it has one. -/
-theorem union_before_element : Lemmas.union_before_element := by
+/-- The formula of `union_before_element`, the negation of `element_before_union`'s. -/
+def beforeFormula : TraceFormula S :=
+  .exM .msg ⟨0⟩ (.exM .msg ⟨1⟩ (.exT ⟨0⟩ (.exT ⟨1⟩ (.and (.and
+    (.action (.ProtoAction .Sent [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) ⟨0⟩)
+    (.action (.KU (.func .mun [.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .const "c"])) ⟨1⟩))
+    (.neg (.exT ⟨2⟩ (.and (.action (.KU (.metaVar ⟨0⟩)) ⟨2⟩) (.tLt ⟨2⟩ ⟨1⟩))))))))
+
+/-- The reader states the exists-trace lemma over the non-redundant traces, where Tamarin finds no
+trace for it… -/
+example : Lemmas.union_before_element = ModuloTheory.SatNonRedundant registry beforeFormula := rfl
+
+/-- …and over every trace of the full attacker it has one, the redundant trace that coerces the
+union first (`coerced_redundant`). -/
+theorem union_before_element_every_trace :
+    ModuloTheory.Sat registry.withDestructorConstructions beforeFormula := by
   witness Traces.coerced
 
 /-! ## A known union needs no known union of two of its elements -/
@@ -423,10 +434,11 @@ example : ¬ criteria.NonRedundant (Witness.traceOfD registry (Witness.ofNamed r
      ("d_mun", [c, un a b]), ("coerce", [c]), ("coerce", [U])])))
     (Builtin.nonRedundant_iff_unionFresh.mp h).2.2.2.2
 
-/-- **Tamarin's exists-trace lemma, as the reader states it**: the union is known, and no union
-of two of its elements is. -/
-theorem no_two_element_union : Lemmas.no_two_element_union := by
-  witness Traces.elementsFirst
+/-- **Tamarin's exists-trace lemma, as the reader states it**, over the non-redundant traces: the
+union is known, and no union of two of its elements is.  The trace's criteria are decided on it by
+evaluation, as `witness` does not decide union elements. -/
+theorem no_two_element_union : Lemmas.no_two_element_union :=
+  Witness.satNonRedundant_of_check (by decide +kernel) elementsFirst_nonRedundant
 
 /-- A known union of the three sent elements needs a known union of two of them. -/
 def twoFormula : TraceFormula S :=
@@ -435,8 +447,8 @@ def twoFormula : TraceFormula S :=
       (Ex #j. KU(mun(a, b)) @ #j) | (Ex #j. KU(mun(a, "c")) @ #j) |
         (Ex #j. KU(mun(b, "c")) @ #j)
 
-/-- **Over the non-redundant traces too** a known union of the three sent elements needs no
-known union of two of them: the trace above is one of them. -/
+/-- **The all-traces counterpart is false** over the non-redundant traces: a known union of the
+three sent elements needs no known union of two of them, by the same trace. -/
 theorem no_two_element_union_nonRedundant :
     ¬ ModuloTheory.HoldsNonRedundant registry twoFormula :=
   Witness.not_holdsNonRedundant_of_check (by decide +kernel) elementsFirst_nonRedundant
@@ -497,17 +509,18 @@ def instanceFormula : TraceFormula S :=
       (.tLt ⟨1⟩ ⟨0⟩))))
 
 example : Lemmas.part_before_union_instance =
-    ModuloTheory.Holds registry.withDestructorConstructions instanceFormula := rfl
+    ModuloTheory.HoldsNonRedundant registry instanceFormula := rfl
 
 /-- The formula of `part_before_union`. -/
 def partFormula : TraceFormula S :=
   tamarinFormula All x y #i. KU(mun(x, y)) @ #i ==> Ex #j. KU(x) @ #j & #j < #i
 
 example : Lemmas.part_before_union =
-    ModuloTheory.Holds registry.withDestructorConstructions partFormula := rfl
+    ModuloTheory.HoldsNonRedundant registry partFormula := rfl
 
 /-- The instance is false over every trace, as Tamarin finds. -/
-theorem part_before_union_instance : ¬ Lemmas.part_before_union_instance := by
+theorem part_before_union_instance_every_trace :
+    ¬ ModuloTheory.Holds registry.withDestructorConstructions instanceFormula := by
   witness Traces.built
 
 def dtBuilt : GDetailedTrace S := Witness.traceOfD registry Traces.built
@@ -518,9 +531,8 @@ theorem built_nonRedundant : criteria.NonRedundant dtBuilt :=
     ⟨pairing_of_all (by decide +kernel), by decide +kernel, by decide +kernel, by decide +kernel,
       by decide +kernel⟩
 
-/-- So the instance is false over the non-redundant traces too. -/
-theorem part_before_union_instance_nonRedundant :
-    ¬ ModuloTheory.HoldsNonRedundant registry instanceFormula :=
+/-- So the instance is false over the non-redundant traces too, as the reader states it. -/
+theorem part_before_union_instance : ¬ Lemmas.part_before_union_instance :=
   Witness.not_holdsNonRedundant_of_check (by decide +kernel) built_nonRedundant
 
 /-- The lemma has its instance, on every trace. -/
@@ -533,17 +545,18 @@ private theorem instance_of_part {dt : GDetailedTrace S}
     (by convert hk using 1; decide +kernel)
   exact ⟨k₁, by convert h₁ using 1; decide +kernel, h₂⟩
 
-/-- **The lemma Tamarin verifies is false**, over every trace… -/
+/-- **The lemma Tamarin verifies is false** as the reader states it, over the non-redundant
+traces… -/
 theorem part_before_union : ¬ Lemmas.part_before_union := fun h =>
-  part_before_union_instance
+  part_before_union_instance fun dt hv hn => instance_of_part (h dt hv hn)
+
+/-- …and over every trace. -/
+theorem part_before_union_every_trace :
+    ¬ ModuloTheory.Holds registry.withDestructorConstructions partFormula := fun h =>
+  part_before_union_instance_every_trace
     ((ModuloTheory.holds_iff registry.withDestructorConstructions _).mpr fun dt htr hfu =>
       instance_of_part
         ((ModuloTheory.holds_iff registry.withDestructorConstructions _).mp h dt htr hfu))
-
-/-- …and over the non-redundant ones. -/
-theorem part_before_union_nonRedundant :
-    ¬ ModuloTheory.HoldsNonRedundant registry partFormula := fun h =>
-  part_before_union_instance_nonRedundant fun dt hv hn => instance_of_part (h dt hv hn)
 
 /-!
 `certify` does not prove it: the search splits a union on the parts that denote elements, and
@@ -616,12 +629,10 @@ info: 'Tamalean.Test.Redundancy.UnionElements.no_two_element_union_nonRedundant'
 #print axioms no_two_element_union_nonRedundant
 
 /--
-info: 'Tamalean.Test.Redundancy.UnionElements.part_before_union_nonRedundant' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Test.Redundancy.UnionElements.part_before_union' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms part_before_union_nonRedundant
+#print axioms part_before_union
 
 /--
 info: 'Tamalean.Core.unionElementsStep' depends on axioms: [propext, Classical.choice, Quot.sound]

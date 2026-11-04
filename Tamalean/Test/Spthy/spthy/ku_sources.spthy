@@ -1,0 +1,29 @@
+/*
+  A sources lemma on `KU` over Diffie-Hellman, in the shape of one conjunct of the sources lemma of
+  Tamigloo's WireGuard model: `Resp` receives a message built with a transparent constructor, and
+  the lemma says that it is the one `Init` sent, or that the attacker knew both of its parts
+  before.  It mentions `KU`, so the reader states it over the non-redundant traces, as Tamarin
+  reads it (Tamalean/Test/Spthy/KuLemmas.lean).
+*/
+theory KuSources
+begin
+
+builtins: diffie-hellman
+
+functions: format/2, ex1/1, ex2/1
+equations:
+  ex1(format(x1, x2)) = x1,
+  ex2(format(x1, x2)) = x2
+
+rule Init:
+  [ Fr(~x) ] --[ OutFormat(format('1', 'g'^~x)) ]-> [ Out(format('1', 'g'^~x)) ]
+
+rule Resp:
+  [ Fr(~y), In(format(t, X)) ] --[ InFormat(format(t, X)) ]-> [ Out('g'^~y) ]
+
+lemma sources:
+  "All x1 x2 #i. InFormat(format(x1, x2)) @ i ==>
+     (Ex #j. OutFormat(format(x1, x2)) @ j) |
+     ((Ex #k. KU(x1) @ k & k < i) & (Ex #k. KU(x2) @ k & k < i))"
+
+end

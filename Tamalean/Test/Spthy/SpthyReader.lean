@@ -106,7 +106,8 @@ example : Lemmas.precedence =
         (.and (.and (start 0 0) (start 0 1)) (start 0 1))
         (.or (.or (.tEq ⟨0⟩ ⟨1⟩) .ff) (.tLt ⟨0⟩ ⟨1⟩)))))) := rfl
 
-/-- The Unicode connectives are the ASCII ones; `⊤` is true. -/
+/-- The Unicode connectives are the ASCII ones; `⊤` is true.  A lemma on `K`, the attacker's
+action of sending a message, is stated against the full attacker. -/
 example : Lemmas.unicode =
     ModuloTheory.Holds registry.withDestructorConstructions
       (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (start 0 0)
@@ -121,13 +122,13 @@ example : Lemmas.equality =
         (.and (.mEq (.metaVar ⟨1⟩) (.const "one"))
           (.exM .msg ⟨2⟩ (.mEq (.metaVar ⟨0⟩) (.func .h [.metaVar ⟨2⟩])))))))) := rfl
 
-/-- `<=>` is both implications; `!KU` is the attacker's construction action, `K` its
-knowledge action.  A lemma on `KU` is read and stated as any other, against the full attacker;
-the tactics refuse it there (`Tamalean/Test/FullAttacker/Frontend.lean`). -/
+/-- `<=>` is both implications; `!KU` is the attacker's construction action, `K` his action of
+sending a message.  A lemma on `KU` is stated over the registry's non-redundant traces, as Tamarin
+reads it (`Tamalean/Test/FullAttacker/Frontend.lean` runs `certify` on it). -/
 example : Lemmas.iff =
     let ku : TraceFormula protocolSig := .exT ⟨1⟩ (.action (.KU (.func .h [.metaVar ⟨0⟩])) ⟨1⟩)
     let k : TraceFormula protocolSig := .exT ⟨1⟩ (.action (.K (.func .h [.metaVar ⟨0⟩])) ⟨1⟩)
-    ModuloTheory.Holds registry.withDestructorConstructions
+    ModuloTheory.HoldsNonRedundant registry
       (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (start 0 0) (.and (.imp ku k) (.imp k ku))))) := rfl
 
 end SpthyFormulas
