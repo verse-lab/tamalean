@@ -3345,10 +3345,10 @@ metavariables by their values, and every carrier fixes names); two
 applications of one head with two arities never occur, the leaf being well
 formed (`Invariant.shape`). So the gap on equations is removed. Over a carrier
 with ground equations, which is not argument-wise at the heads of the equations
-nor at those of their right-hand sides, the cases of sort conditions and
-equations are stated from what such a carrier gives (`GroundHeads`,
-`Tamalean/Core/Search/GroundProgress.lean`). No statement reads them yet: the
-completeness theorem still excludes carriers with ground equations
+nor at those of their right-hand sides, the cases of sort conditions,
+equations and normal-form conditions are stated from what such a carrier gives
+(`GroundHeads`, `Tamalean/Core/Search/GroundProgress.lean`). No statement reads
+them yet: the completeness theorem still excludes carriers with ground equations
 (`ModelScope.theory` asks for no table of variants, `ModelScope.argwise` for the
 argument-wise gate at every constructor), and `move_of_unsolved` does not call
 these lemmas. A sort condition
@@ -3373,9 +3373,16 @@ at `verify(?3, ?0, pk(~?1)) = ?0` with `irreducible verify(?3, ?0, pk(~?1))`,
 where no move applies. The occurs check that looks inside applications the leaf
 says are irreducible closes it (`occursClash`), and `certify` proves the lemma
 (`Tamalean/Test/Search/GroundTables.lean`); the proof here does not read that
-closer yet, so the leaf is still a residual case. A normal-form condition the leaf does not meet is not covered:
-the closer reads a rule's match on the arguments as they stand, the check their
-normalized values. An action
+closer yet, so the leaf is still a residual case. A normal-form condition the leaf does not meet is closed where
+its arguments have no rule head inside after the definitions
+(`groundNormal_of_failure`, `Tamalean/Core/Search/GroundNormalForms.lean`): the
+check's instance is then the encoding of the resolved application, whose
+arguments are normal forms, so it reduces only by its rule, whose match on the
+encodings is one on the resolved arguments, which `irreducibleClash` reads
+(`rewritingVariant`). Left (`GroundNormalResidual`): a rule head inside an
+argument, which the check normalizes and the closer reads as it stands, and a
+condition up to the arrangement of AC factors, which no move over such a
+carrier adds. An action
 observed at a
 step that no instance of its class logs has a move, its origin: at a slot with
 a node the search's last tier proposes it for every such goal of the goal
