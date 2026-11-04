@@ -316,14 +316,16 @@ abbrev S := protocolSig
 /-- MinimalPSK's criteria, as the frontend declares them. -/
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
-/-- The traces they keep: no coerced pair, no step concluding `KD` of a term without a fresh name
-(`FreshNames`), no step deriving a `KU` or a `KD` fact an earlier step concluded, and
-deconstruction before construction (`DeconstructionFirst`). -/
+/-- The traces they keep, those of the built-in criteria
+(`Builtin.nonRedundant_iff_deductionOrderFresh_empty`): no coerced pair, no step concluding `KD`
+of a term without a fresh name (`FreshNames`), no step deriving a `KU` or a `KD` fact an earlier
+step concluded, and deconstruction before construction (`DeconstructionFirst`). -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔ pairingCriterion registry [registryPairingHead] dt ∧
       freshNamesCriterion dt ∧ MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt :=
-  Builtin.nonRedundant_iff_order
+  (Builtin.nonRedundant_iff_deductionOrderFresh_empty (fresh := registryFreshNames)
+    (order := registryDeconstructionFirst) (fun _ => rfl) rfl).trans Builtin.nonRedundant_iff_order
 
 /-- The model's rules derive the knowledge they conclude alone, so on its traces the merges say
 what Tamarin's N5↑ and N5↓ say: no two steps conclude one `KU` fact, nor one `KD` fact. -/
@@ -401,10 +403,10 @@ example : ¬ MergedBy GFact.isKU dt := by decide
 example : ¬ MergedBy GFact.isKD dt := by decide
 
 /-- **The elimination drops the second coercion and the second decryption**, and keeps every other
-step in order… -/
+step, receiving the message before it coerces the key… -/
 example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "registerPsk", "fr", "initA", "fr", "i1Send", "revealPsk", "irecv", "coerce",
-      "irecv", "kd_sdec", "isend"] := by
+    ["fr", "registerPsk", "fr", "initA", "fr", "i1Send", "revealPsk", "irecv", "irecv",
+      "coerce", "kd_sdec", "isend"] := by
   decide
 
 /-- …which still replay… -/
