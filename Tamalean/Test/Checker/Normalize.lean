@@ -33,9 +33,10 @@ Diffie–Hellman theory, and `Pads`, one over xor:
    metavariable the term lacks, which the reduction rejects;
 6. **the search**: it looks for a term to rewrite only after a step that rewrote the context;
    innermost first, and not into a rearrangement of the term; it rewrites a term inside a
-   node's instance, in the instance and in the observations alike, and leaves a term the node's
-   rule builds over the instance, so that an observation under one spelling and a node that has
-   the term under the other meet at one pattern; the move is taken alone, at no fuel;
+   node's instance, in the instance and in the observations alike, and a term the node's rule
+   builds over the instance where the context has it, since the engine reads the node's facts in
+   normal form, so that an observation under one spelling and a node that has the term under
+   the other meet at one pattern; the move is taken alone, at no fuel;
 7. **in a proof**: a refutation the kernel checks, by a plan with the step;
 8. the axioms of the soundness theorems.
 -/
@@ -312,11 +313,12 @@ private def moved (ctx : Ctx S) : Option (Ctx S) :=
 -- a tower that no node builds is rewritten
 #guard (Search.normalizationMove? registry [Constraint.observed (.K tower) ⟨0⟩] rewrote).bind
     asRewrite == some (tower, expP g (multP (mv 1) (mv 2)), 1)
--- a tower that the rule's own pattern builds over the instance is not: the observation next to
--- the node would be spelled apart from the action the node has
+-- a tower that the rule's own pattern builds over the instance is rewritten too, where the
+-- context has it: the checker and the search read the node's facts in normal form
+-- (`Node.actionsN`), so the observation and the node's action meet at the normal form
 #guard (Search.normalizationMove? registry
   [Constraint.observed (ikey (hP tower)) ⟨0⟩, .node ⟨0⟩ (initNode (expP g (mv 1)))]
-  rewrote).isNone
+  rewrote).bind asRewrite == some (tower, expP g (multP (mv 1) (mv 2)), 1)
 
 /-- `Init` with `Y` as `'g'^(?1·(?3·?1⁻¹))`, and its action as the context records it: the
 rule's tower over a product inside the instance. -/
@@ -324,9 +326,8 @@ private def towerOverProduct : Ctx S :=
   [Constraint.observed (ikey (hP (expP (expP g cancelling) (mv 2)))) ⟨0⟩,
     .node ⟨0⟩ (initNode (expP g cancelling))]
 
-/-- The product is rewritten, in the instance and in the observation alike; the tower is the
-rule's and is left.  The observation is the action the node has, before the move and after
-it. -/
+/-- The product is rewritten, in the instance and in the observation alike.  The observation is
+the action the node has, before the move and after it. -/
 example : moved towerOverProduct =
     some [Constraint.observed (ikey (hP (expP (expP g (mv 3)) (mv 2)))) ⟨0⟩,
       .node ⟨0⟩ (initNode (expP g (mv 3)))] := by decide +kernel
@@ -334,8 +335,13 @@ example : moved towerOverProduct =
 example : (initNode (expP g (mv 3))).actions = [ikey (hP (expP (expP g (mv 3)) (mv 2)))] := by
   decide +kernel
 
--- …and then nothing is left to rewrite
+-- …then the tower, which the context has in the observation, into the normal form the node's
+-- action reads as…
 #guard ((moved towerOverProduct).bind fun c =>
+  (Search.normalizationMove? registry c rewrote).bind asRewrite) ==
+    some (expP (expP g (mv 3)) (mv 2), expP g (multP (mv 2) (mv 3)), 1)
+-- …and then nothing is left to rewrite
+#guard (((moved towerOverProduct).bind moved).bind fun c =>
   Search.normalizationMove? registry c rewrote).isNone
 
 /-- **An observation under one spelling, where a node has the term under the other.**  The
@@ -347,14 +353,19 @@ private def twoSpellings : Ctx S :=
     .node ⟨0⟩ (initNode (expP g (mv 3)))]
 
 /-- After the move they are one pattern: the product is rewritten, and the observation has the
-tower as the node has it.  Rewritten outermost first, its tower over the product would be
-`'g'^(?2·?3)`, and the node's would stay. -/
+tower as the node's rule spells it. -/
 example : moved twoSpellings =
     some [Constraint.observed (.K (expP (expP g (mv 3)) (mv 2))) ⟨1⟩,
       Constraint.observed (ikey (hP (expP (expP g (mv 3)) (mv 2)))) ⟨0⟩,
       .node ⟨0⟩ (initNode (expP g (mv 3)))] := by decide +kernel
 
-#guard ((moved twoSpellings).bind fun c => Search.normalizationMove? registry c rewrote).isNone
+-- the next move rewrites the tower, in both observations, into the node's action as the engine
+-- reads it, and then nothing is left
+#guard ((moved twoSpellings).bind fun c =>
+  (Search.normalizationMove? registry c rewrote).bind asRewrite) ==
+    some (expP (expP g (mv 3)) (mv 2), expP g (multP (mv 2) (mv 3)), 1)
+#guard (((moved twoSpellings).bind moved).bind fun c =>
+  Search.normalizationMove? registry c rewrote).isNone
 
 -- the move is the search's, first and alone, after a step that rewrote the context…
 #guard (Search.acceptedMoves registry {} twoSpellings rewrote).map (Search.reductionTag ·.1)

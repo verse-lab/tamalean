@@ -3,6 +3,7 @@ module
 public import Tamalean.Core.Search.Invariant.Unifiers
 public import Tamalean.Core.Search.Invariant.Shape
 import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Normalized.NodeNormalSound
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 import Tamalean.Core.Search.Invariant.Decompositions
 import Tamalean.Core.Search.Invariant.SidesRecorded
@@ -699,15 +700,21 @@ theorem EdgeFrom.joins {registry : GRuleRegistry Sig} {ctx C : Ctx Sig} {s : Tim
     EdgeJoins registry.theory C s k t l := by
   cases h with
   | provides hn hP hfp hu hnode heqs =>
-      refine ⟨_, _, _, _, hnode, hctx (mem_nodesAt (List.mem_of_mem_head? hn)), ?_, hP,
-        fun θ hθ => unifyFact_equates hu fun a b hm => hθ a b (heqs hm)⟩
+      obtain ⟨P₀, hP₀, rfl⟩ := Node.premiseN?_eq hP
+      refine ⟨_, _, _, _, hnode, hctx (mem_nodesAt (List.mem_of_mem_head? hn)), ?_, hP₀,
+        fun θ hθ => (unifyFact_equates hu fun a b hm => hθ a b (heqs hm)).trans
+          (GFactPattern.evalT_normNode _ _ _)⟩
       rw [Node.conclusion?_ofSubst, hfp]
       rfl
   | ends hc ha hw hE heqs =>
       obtain ⟨na, hna, hka⟩ := Option.bind_eq_some_iff.mp ha
       obtain ⟨nw, hnw, hlw⟩ := Option.bind_eq_some_iff.mp hw
+      obtain ⟨C₀, hka, hC₀⟩ := Node.conclusionN?_eq hka
+      obtain ⟨W₀, hlw, hW₀⟩ := Node.premiseN?_eq hlw
       refine ⟨na, nw, _, _, hctx (mem_nodesAt (List.mem_of_mem_head? hna)),
         hctx (mem_nodesAt (List.mem_of_mem_head? hnw)), hka, hlw, fun θ hθ => ?_⟩
+      rw [← GFactPattern.evalT_normNode registry.theory C₀,
+        ← GFactPattern.evalT_normNode registry.theory W₀, ← hC₀, ← hW₀]
       unfold unifyParts at hE
       split at hE
       · cases hE
@@ -722,11 +729,13 @@ theorem EdgeFrom.joins {registry : GRuleRegistry Sig} {ctx C : Ctx Sig} {s : Tim
         exact congrArg GFact.KD hparts
   | @unfolds _ _ _ _ a lr u off _ _ carrier hc ha hkd hu hnode heqs =>
       obtain ⟨na, hna, hka⟩ := Option.bind_eq_some_iff.mp ha
+      obtain ⟨C₀, hka, hC₀⟩ := Node.conclusionN?_eq hka
       refine ⟨na, _, _, .KD (carrier.subst (u.1.toSubstOffset off)),
         hctx (mem_nodesAt (List.mem_of_mem_head? hna)), hnode, hka, ?_, fun θ hθ => ?_⟩
       · rw [Node.premise?_ofSubst, hkd]
         rfl
-      · have hcar := unifyTerm_equates hu (θ := θ) fun a b hm => hθ a b (heqs hm)
+      · rw [← GFactPattern.evalT_normNode registry.theory C₀, ← hC₀]
+        have hcar := unifyTerm_equates hu (θ := θ) fun a b hm => hθ a b (heqs hm)
         rw [afterDefs, eval_resolveN_of_unifies _ (hθ.mono fun _ hd => hctx hd)] at hcar
         simp only [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
           GFact.mapTerms]

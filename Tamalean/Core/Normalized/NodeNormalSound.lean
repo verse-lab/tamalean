@@ -1,0 +1,187 @@
+module
+
+public import Tamalean.Engine.Normalized.NodeNormal
+import Tamalean.Core.Theory.FreshSubstSound
+
+/-!
+# A node's facts in normal form: the proofs
+
+The open normal form of a pattern evaluates like the pattern, up to the carrier's normalizer, at
+every valuation (`normTerm_eval_normPat`): its encoding normalizes as the pattern's does, since
+reading a normalized encoding back and encoding it again gives it back
+(`encodeMetas_decodeMetas`), and by the carrier's open-comparison law the two normal forms stay
+equal with the valuation put in for the encoding atoms.  So a fact read in normal form
+(`GFactPattern.normNode`) has the normalized evaluation of the fact itself
+(`GFactPattern.evalT_normNode`), and a node's facts so read are its step's
+(`Node.premiseN?_eq`).  The code they are about is in `NodeNormal.lean`.
+-/
+
+public section
+
+namespace Tamalean.Core.Refutation.Checker
+
+open Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
+/-- **Encoding a read-back encoding gives it back**, at one offset. -/
+theorem encodeMetas_decodeMetas (off : Nat) :
+    ∀ u : Sig.GTerm, (Search.decodeMetas off u).encodeMetas off = u := by
+  intro u
+  induction u using GTerm.inductionOn with
+  | fresh k =>
+      by_cases h : off ≤ k
+      · simp only [Search.decodeMetas, h, ↓reduceIte, GTermPattern.encodeMetas]
+        congr 1
+        omega
+      · simp [Search.decodeMetas, h, GTermPattern.encodeMetas]
+  | const c => rfl
+  | func f args ih =>
+      have key : ∀ xs : List Sig.GTerm, (∀ x ∈ xs, x ∈ args) →
+          (Search.decodeMetasList off xs).map (GTermPattern.encodeMetas off) = xs := by
+        intro xs
+        induction xs with
+        | nil => intro _; rfl
+        | cons x xs ihx =>
+            intro hxs
+            simp only [Search.decodeMetasList, List.map_cons]
+            rw [ih x (hxs x List.mem_cons_self),
+              ihx fun y hy => hxs y (List.mem_cons_of_mem _ hy)]
+      simp only [Search.decodeMetas, GTermPattern.encodeMetas_func]
+      rw [key args fun _ h => h]
+
+/-- **A read-back encoding has its fresh names below the offset.** -/
+theorem freshCeil_decodeMetas (off : Nat) :
+    ∀ u : Sig.GTerm, (Search.decodeMetas off u).freshCeil ≤ off := by
+  intro u
+  induction u using GTerm.inductionOn with
+  | fresh k =>
+      by_cases h : off ≤ k
+      · simp [Search.decodeMetas, h, GTermPattern.freshCeil]
+      · simp only [Search.decodeMetas, h, ↓reduceIte, GTermPattern.freshCeil]
+        omega
+  | const c => simp [Search.decodeMetas, GTermPattern.freshCeil]
+  | func f args ih =>
+      have key : ∀ xs : List Sig.GTerm, (∀ x ∈ xs, x ∈ args) →
+          GTermPattern.freshCeilList (Search.decodeMetasList off xs) ≤ off := by
+        intro xs
+        induction xs with
+        | nil => intro _; exact Nat.zero_le _
+        | cons x xs ihx =>
+            intro hxs
+            simp only [Search.decodeMetasList, GTermPattern.freshCeilList]
+            exact Nat.max_le.mpr ⟨ih x (hxs x List.mem_cons_self),
+              ihx fun y hy => hxs y (List.mem_cons_of_mem _ hy)⟩
+      exact key args fun _ h => h
+
+/-- **The open normal form of a pattern evaluates like the pattern**, up to the carrier's
+normalizer, at every valuation. -/
+theorem normTerm_eval_normPat (T : GTheory Sig) (t : Sig.GTermPattern) (tv : Sig.TermValuation) :
+    T.normTerm ((Search.normPat T t).eval tv) = T.normTerm (t.eval tv) := by
+  have henc : T.normTerm ((Search.normPat T t).encodeMetas t.freshCeil) =
+      T.normTerm (t.encodeMetas t.freshCeil) := by
+    simp only [Search.normPat, Search.normPatAt, encodeMetas_decodeMetas, T.normTerm_idempotent]
+  have := T.freshSubstStable
+    (fun n => if t.freshCeil ≤ n then tv ⟨n - t.freshCeil⟩ else .fresh n) _ _ henc
+  have hfb : (Search.normPat T t).freshBelow t.freshCeil = true :=
+    GTermPattern.freshBelow_of_freshCeil_le _
+      (freshCeil_decodeMetas t.freshCeil (T.normTerm (t.encodeMetas t.freshCeil)))
+  rwa [GTermPattern.encodeMetas_substFresh _ tv (Search.normPat T t) hfb,
+    GTermPattern.encodeMetas_substFresh _ tv t
+      (GTermPattern.freshBelow_of_freshCeil_le _ (Nat.le_refl _))] at this
+
+/-- **A term of a node's fact as the engine reads it evaluates like the term.** -/
+theorem normTerm_eval_normNodeTerm (T : GTheory Sig) (t : Sig.GTermPattern)
+    (tv : Sig.TermValuation) : T.normTerm ((normNodeTerm T t).eval tv) = T.normTerm (t.eval tv) := by
+  unfold normNodeTerm; dsimp only
+  split
+  · exact normTerm_eval_normPat T t tv
+  · rfl
+
+/-- **A fact read as the engine reads a node's has the fact's normalized evaluation.** -/
+theorem _root_.Tamalean.Core.GFactPattern.evalT_normNode (T : GTheory Sig)
+    (F : GFactPattern Sig) (tv : Sig.TermValuation) :
+    (F.normNode T).evalT T tv = F.evalT T tv := by
+  unfold GFactPattern.evalT
+  rw [T.normFact_eq, T.normFact_eq]
+  cases F <;> simp [GFactPattern.normNode, GFactPattern.eval, GFact.mapTerms, List.map_map,
+    Function.comp_def, normTerm_eval_normNodeTerm]
+
+/-- **An action read as the engine reads a node's has the action's normalized evaluation.** -/
+theorem _root_.Tamalean.Core.GActionPattern.evalT_normNode (T : GTheory Sig)
+    (A : GActionPattern Sig) (tv : Sig.TermValuation) :
+    (A.normNode T).evalT T tv = A.evalT T tv := by
+  unfold GActionPattern.evalT
+  rw [T.normAction_eq, T.normAction_eq]
+  cases A <;> simp [GActionPattern.normNode, GActionPattern.eval, GAction.mapTerms, List.map_map,
+    Function.comp_def, normTerm_eval_normNodeTerm]
+
+/-- **A term of a node's fact as the engine reads it mentions only metavariables of the term.** -/
+theorem mem_metas_normNodeTerm (T : GTheory Sig) {t : Sig.GTermPattern} {m : TermMetaId}
+    (h : m ∈ (normNodeTerm T t).metas) : m ∈ t.metas := by
+  unfold normNodeTerm at h; dsimp only at h
+  split at h
+  · rename_i hc
+    simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at hc
+    exact hc.1.2 m h
+  · exact h
+
+/-- A fact read in normal form keeps its kind: a `KD` stays a `KD`. -/
+theorem _root_.Tamalean.Core.GFactPattern.normNode_eq_KD {T : GTheory Sig}
+    {F : GFactPattern Sig} {a : Sig.GTermPattern} (h : F.normNode T = .KD a) :
+    ∃ a₀, F = .KD a₀ ∧ a = normNodeTerm T a₀ := by
+  cases F <;> simp [GFactPattern.normNode] at h
+  exact ⟨_, rfl, h.symm⟩
+
+namespace Node
+
+/-- A node's premise in normal form is the normal form of its premise. -/
+theorem premiseN?_eq {T : GTheory Sig} {n : Node Sig} {l : Nat} {P : GFactPattern Sig}
+    (h : n.premiseN? T l = some P) : ∃ P₀, n.premise? l = some P₀ ∧ P = P₀.normNode T := by
+  obtain ⟨P₀, h₀, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact ⟨P₀, h₀, rfl⟩
+
+/-- A node's conclusion in normal form is the normal form of its conclusion. -/
+theorem conclusionN?_eq {T : GTheory Sig} {n : Node Sig} {k : Nat} {C : GFactPattern Sig}
+    (h : n.conclusionN? T k = some C) : ∃ C₀, n.conclusion? k = some C₀ ∧ C = C₀.normNode T := by
+  obtain ⟨C₀, h₀, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact ⟨C₀, h₀, rfl⟩
+
+/-- An action of a node in normal form is the normal form of one of its actions. -/
+theorem mem_actionsN {T : GTheory Sig} {n : Node Sig} {A : GActionPattern Sig}
+    (h : A ∈ n.actionsN T) : ∃ A₀ ∈ n.actions, A = A₀.normNode T := by
+  obtain ⟨A₀, h₀, rfl⟩ := List.mem_map.mp h
+  exact ⟨A₀, h₀, rfl⟩
+
+/-- A node's premise read in normal form, from its premise. -/
+theorem premiseN?_of {T : GTheory Sig} {n : Node Sig} {l : Nat} {P : GFactPattern Sig}
+    (h : n.premise? l = some P) : n.premiseN? T l = some (P.normNode T) := by
+  simp [premiseN?, h]
+
+/-- A node's conclusion read in normal form, from its conclusion. -/
+theorem conclusionN?_of {T : GTheory Sig} {n : Node Sig} {k : Nat} {C : GFactPattern Sig}
+    (h : n.conclusion? k = some C) : n.conclusionN? T k = some (C.normNode T) := by
+  simp [conclusionN?, h]
+
+/-- A node has a premise at a position in normal form where it has one. -/
+theorem premiseN?_isSome {T : GTheory Sig} {n : Node Sig} {l : Nat} :
+    (n.premiseN? T l).isSome = (n.premise? l).isSome := by
+  simp [premiseN?]
+
+end Node
+
+/-- The first node's conclusion read in normal form, from its conclusion. -/
+theorem bind_conclusionN?_of {T : GTheory Sig} {o : Option (Node Sig)} {k : Nat}
+    {C : GFactPattern Sig} (h : o.bind (·.conclusion? k) = some C) :
+    o.bind (·.conclusionN? T k) = some (C.normNode T) := by
+  obtain ⟨n, rfl, hn⟩ := Option.bind_eq_some_iff.mp h
+  exact Node.conclusionN?_of hn
+
+/-- The first node's premise read in normal form, from its premise. -/
+theorem bind_premiseN?_of {T : GTheory Sig} {o : Option (Node Sig)} {l : Nat}
+    {P : GFactPattern Sig} (h : o.bind (·.premise? l) = some P) :
+    o.bind (·.premiseN? T l) = some (P.normNode T) := by
+  obtain ⟨n, rfl, hn⟩ := Option.bind_eq_some_iff.mp h
+  exact Node.premiseN?_of hn
+
+end Tamalean.Core.Refutation.Checker

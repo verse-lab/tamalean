@@ -3093,15 +3093,13 @@ bracketed another way, is no normal form, and its normal form has the same symbo
 builds cannot be reordered, so the order of the factors is not one spelling across a context
 whatever is rewritten.
 
-**Not a term a rule's own pattern builds.**  A node's premise is its rule's pattern under its
-instance, which the context stores nowhere, so the checker's reduction reaches the entries of
-the instance and no term that the rule builds over them: with `Y^~x` in the rule and `'g'^~b`
-for `Y`, the fact reads `('g'^~b)^~x` whatever is rewritten.  An action next to the node is
-spelled as the node reads it.  Rewriting that term where the context does record it would
-spell the two apart, which is what the rewriting is there to mend.  So a term is rewritten only
-where rewriting each node's facts gives what rewriting its instance gives (`commutesAt`), and
-where it is not, its arguments are tried.  Above, the product inside `Y`'s pattern is rewritten
-to `~c`, in the instance and in the facts alike, and the tower `('g'^~c)^~x` stays in both.
+**A term a rule's own pattern builds, too.**  A node's premise is its rule's pattern under its
+instance, which the context stores nowhere, so the checker's reduction reaches the entries of the
+instance and no term the rule builds over them: with `Y^~x` in the rule and `'g'^~b` for `Y`, the
+fact is spelled `('g'^~b)^~x` whatever is rewritten.  The checker and the search read a node's
+facts in normal form where they unify with them (`Node.premiseN?`, `Node.actionsN`,
+`NodeNormal.lean`), `'g'^(~b·~x)`, so a copy of that term in the context is rewritten into the
+same normal form, and the two meet.
 
 The path's bookkeeping follows (`Memo.replaceP`), as under a substitution.  The step costs no
 fuel while the path has taken fewer than its context has constraints (`Memo.freeStep`). -/
@@ -3175,21 +3173,11 @@ tower of exponentiations, is not. -/
 def rearranges (p q : Sig.GTermPattern) : Bool :=
   (patTokens p).isPerm (patTokens q)
 
-/-- **Rewriting `p` into `q` in the node's facts gives what rewriting its instance gives**: no
-occurrence of `p` in a premise, a conclusion, an action or a side condition of the node is one
-that the rule's own pattern builds over the instance. -/
-def commutesAt (p q : Sig.GTermPattern) (n : Node Sig) : Bool :=
-  let n' := n.replaceP p q
-  n.premises.map (·.replaceP p q) == n'.premises
-    && n.conclusions.map (·.replaceP p q) == n'.conclusions
-    && n.actions.map (·.replaceP p q) == n'.actions
-    && n.sides.map (fun c => (condPattern c).replaceP p q) == n'.sides.map condPattern
-
 /-- **The rewriting move**, with its case, after a step that rewrote the context
 (`Memo.rewritten`): `normalize p q` for the first subterm `p` of the context's patterns that is
 not normal (`redexes`, innermost first), with its normal form `q` read off the normalizer
-(`normPat`), where `q` is no rearrangement of `p` (`rearranges`) and the rewriting commutes with
-every node of the context (`commutesAt`) and changes the context.  A case the syntactic closer
+(`normPat`), where `q` is no rearrangement of `p` (`rearranges`) and the rewriting changes the
+context.  A case the syntactic closer
 closes is pruned, as every reduction's is (`prunedCase`).  `next` is the supply of `ctx`, which
 the case keeps.
 
@@ -3205,16 +3193,13 @@ def normalizationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Me
     (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   let T := registry.theory
   if !memo.rewritten then none else
-  let nodes := ctx.filterMap fun c => match c with
-    | .node _ n => some n
-    | _ => none
   let bound := ctxBinders ctx
   ((ctx.flatMap constraintPatterns).eraseDups.flatMap (redexes T)).eraseDups.findSome? fun p =>
     let q := normPat T p
     -- a subterm with a bound variable is skipped; so is a normal form that applies a destructor
     -- its source does not, or a symbol at another arity than its own where its source does not
     -- (`Reduction.dataChecked`)
-    if p.metas.any bound.contains || rearranges p q || !nodes.all (commutesAt p q)
+    if p.metas.any bound.contains || rearranges p q
         || !(Reduction.normalize p q).dataChecked then none else
     match checkNormalizeReduction registry next ctx p q with
     | some [c] =>

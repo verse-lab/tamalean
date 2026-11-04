@@ -2247,15 +2247,21 @@ Limitations:
   has no such step: it keeps every term of a constraint system in normal
   form, and a system with a term that is not is contradictory
   (`hasNonNormalTerms`). What the step does not do:
-  - **a term that a rule's own pattern builds over a node's instance stays.**
-    With `Y^~x` in a rule and `'g'^~b` for `Y`, the node's fact reads
-    `('g'^~b)^~x`, which the context stores nowhere: the reduction rewrites
-    the entries of the instance, not what the rule builds over them. The
-    search then leaves that term where the context does record it, so that
-    a fact next to a node stays spelled as the node reads it. In Tamarin
-    that instance is one of another variant of the rule. So a context is
-    not in normal form after the step, and two terms of one value can still
-    be two patterns, where one of them is built by a rule;
+  - **a term that a rule's own pattern builds over a node's instance stays
+    in the node.** With `Y^~x` in a rule and `'g'^~b` for `Y`, the node's
+    fact reads `('g'^~b)^~x`, which the context stores nowhere: the
+    reduction rewrites the entries of the instance, not what the rule builds
+    over them. The reductions that unify a goal with a node's fact
+    (`solvePremise`, `solveAction`, a chain's step) read it in normal form
+    instead (`Node.premiseN?`, `Node.actionsN`, `NodeNormal.lean`),
+    `'g'^(~b·~x)`, and the search rewrites the term where the context
+    records it, so the two meet. A normal form that would apply a
+    destructor, put a symbol at another arity or name something the term
+    does not is not read (`normNodeTerm`). The node's other readers (the
+    solved check, the forbidden patterns, the trace built from a leaf) read
+    its facts as the rule builds them, which the trace normalizes. In
+    Tamarin that instance is one of another variant of the rule, whose
+    facts are normal;
   - **a normal-form condition is never rewritten**: it is about its pattern
     as written;
   - **a subterm that mentions a variable a formula binds stays**
@@ -2890,10 +2896,12 @@ this test at a context that passes it, which every context the checker reaches
 does, `SearchNamesUnprimed.of_scope`, since the search builds its data from the
 context); and every application at its symbol's arity, so that two applications
 of one symbol have one number of arguments (no reduction of the scope writes a
-normal form it computes, and outside the scope the variant splits and the normal
-forms of an AC carrier, which flattens a symbol's factors and sorts them, would
-need a law that they keep each symbol's arity, which the code's normalizers keep
-by rebuilding binary applications but no carrier states). The invariants of formulas give
+normal form it computes, but for the reads of a node's facts in normal form,
+which keep a normal form only where it passes the tests, `normNodeTerm`; and
+outside the scope the variant splits and the normal forms of an AC carrier,
+which flattens a symbol's factors and sorts them, would need a law that they
+keep each symbol's arity, which the code's normalizers keep by rebuilding
+binary applications but no carrier states). The invariants of formulas give
 one test per formula (`LocalInv.ofFormulas`), and five facts of it: a conjunct
 and a disjunct pass it, so does the body of an existential, a capture-free
 substitution keeps it, so does the residual of an instance, whose substitution

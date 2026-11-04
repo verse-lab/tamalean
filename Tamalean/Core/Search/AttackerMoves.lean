@@ -4,6 +4,7 @@ import Tamalean.Core.Search.ReachedSound
 public import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Search.GoalReader
 import Tamalean.Core.Proof.Checker.KdChainsSound
+import Tamalean.Core.Normalized.NodeNormalSound
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 
 /-!
@@ -1332,11 +1333,14 @@ theorem accept_solvePremise_out {registry : GRuleRegistry Sig}
         have hout : ∃ o, n.premise? 0 = some (GFactPattern.Out o) :=
           ⟨_, by unfold Node.premise?; rw [hirecv]; rfl⟩
         obtain ⟨o, ho⟩ := hout
+        have ho' := Node.premiseN?_of (T := registry.theory) ho
         refine accept_of_progress
-          (cases := solvePremiseBranches registry next ctx (.Out o) s 0) ?_ ?_
+          (cases := solvePremiseBranches registry next ctx ((GFactPattern.Out o).normNode
+            registry.theory) s 0) ?_ ?_
           (checkReductionFromG_solvePremise_of_actions hD _ _ _ _)
         · show checkSolvePremiseReduction registry next ctx s 0 = _
-          simp [checkSolvePremiseReduction, hn, ho, DeconstructionFirst.kdArg?]
+          simp [checkSolvePremiseReduction, hn, ho', DeconstructionFirst.kdArg?,
+            GFactPattern.normNode]
         · intro c hc
           unfold solvePremiseBranches at hc
           obtain ⟨lr, -, hc⟩ := List.mem_flatMap.mp hc
@@ -1360,14 +1364,18 @@ theorem accept_chainStep {registry : GRuleRegistry Sig}
     (hkd : ChainAtKD ctx s k t l) :
     ∃ m, searchAccept registry D next ctx (.chainStep s k t l) = some m := by
   obtain ⟨a, u, ha, hu⟩ := hkd
+  have ha' := bind_conclusionN?_of (T := registry.theory) ha
+  have hu' := bind_premiseN?_of (T := registry.theory) hu
   unfold chainUnfolded at hunf
   simp only [Bool.or_eq_false_iff, List.any_eq_false] at hunf
   obtain ⟨hnoend, hnolink⟩ := hunf
-  refine accept_of_progress (cases := chainStepAtBranches registry next ctx s k t l a u) ?_ ?_
+  refine accept_of_progress (cases := chainStepAtBranches registry next ctx s k t l
+    (normNodeTerm registry.theory a) (normNodeTerm registry.theory u)) ?_ ?_
   · show checkChainStepAtReduction registry next ctx s k t l = _
     unfold checkChainStepAtReduction
     simp only [show ctx.contains (Constraint.chain s k t l) = true from
-      List.contains_iff_mem.mpr hc, ↓reduceIte, ha, hu]
+      List.contains_iff_mem.mpr hc, ↓reduceIte, ha', hu']
+    rfl
   · intro c hc'
     unfold chainStepAtBranches at hc'
     dsimp only at hc'
@@ -1487,6 +1495,7 @@ theorem accept_solvePremise {registry : GRuleRegistry Sig}
     (hhead : ∃ n, (nodesAt ctx s).head? = some n ∧ (n.premise? l).isSome = true) :
     ∃ m, searchAccept registry D next ctx (.solvePremise s l) = some m := by
   obtain ⟨n, hn, hp⟩ := hhead
+  rw [← Node.premiseN?_isSome (T := registry.theory)] at hp
   obtain ⟨P, hP⟩ := Option.isSome_iff_exists.mp hp
   by_cases hkd : (RegistryEvidence.ofChecks registry).kdFromOutputs = true ∧
       (DeconstructionFirst.kdArg? P).isSome = true

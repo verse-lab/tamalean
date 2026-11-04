@@ -7,6 +7,7 @@ public import Tamalean.Engine.Normalized.RegistryEvidence
 public import Tamalean.Engine.Proof.Checker.Exploit
 public import Tamalean.Engine.Proof.Checker.NodeBinding
 public import Tamalean.Engine.Proof.Checker.NodeEq
+public import Tamalean.Engine.Normalized.NodeNormal
 
 /-!
 # Where a `KD` comes from: chains of deconstruction steps
@@ -159,8 +160,8 @@ def checkChainStepAtReduction (registry : GRuleRegistry Sig) [RegistryEvidence r
     (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) :
     Option (List (Supply × Ctx Sig)) :=
   if ctx.contains (.chain s k t l) then
-    match ((nodesAt ctx s).head?).bind (·.conclusion? k),
-        ((nodesAt ctx t).head?).bind (·.premise? l) with
+    match ((nodesAt ctx s).head?).bind (·.conclusionN? registry.theory k),
+        ((nodesAt ctx t).head?).bind (·.premiseN? registry.theory l) with
     | some (.KD a), some (.KD u) => some (chainStepAtBranches registry next ctx s k t l a u)
     | _, _ => none
   else none

@@ -199,9 +199,9 @@ open DhEchoSecret
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 56 nodes, 38 leaves, all by a reflected closer: atomDistinctClash ×5, irreducibleHead ×2, forbidden pattern 3 ×1, forbidden pattern 1 ×12, forbidden pattern 2 ×6, cyclicOrder ×2, sortedClash ×4, syntactic ×2, sortConflict ×1, forbidden pattern 0 ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 51 nodes, 36 leaves, all by a reflected closer: atomDistinctClash ×3, sortConflict ×2, irreducibleHead ×1, forbidden pattern 3 ×1, forbidden pattern 1 ×12, forbidden pattern 2 ×6, cyclicOrder ×2, sortedClash ×4, syntactic ×2, forbidden pattern 0 ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: chainStep 4, solveAction 3, freshUnique 2, kdBeforeKu 2, solvePremise 2, defVariants 1, irreducibleEq 1, openExistsAction 1, substitute 1, variants 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: chainStep 4, solveAction 3, freshUnique 2, kdBeforeKu 2, solvePremise 2, defVariants 1, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **The secrecy of a name the attacker sees only under `'g'^·`**, with protocols that echo

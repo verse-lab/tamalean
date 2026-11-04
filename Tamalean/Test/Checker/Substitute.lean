@@ -370,8 +370,11 @@ The key of a `Secret` is `?2`, which the step that logs it defines as `exp(?9, ?
 substitution the search works on `KU(exp(?9, ?8))`, and the substitutions themselves are dropped
 from the plan it hands the kernel where the steps below them check on the context as it was
 (`Search.respell`).  The search reads the model's graph sources, whose source for an honest key
-reads the key after the context's definitions: so `certify`'s two plans below, with and without
-substitution, are the same. -/
+reads the key after the context's definitions, so the two plans below take the same other steps.
+With substitution, the context also spells keys as towers, `exp(exp($g, ~x), ~y)` that a rule
+builds over a substituted share, and the search rewrites them into their normal forms
+(`normalize`), as the checker reads the nodes' facts; the rewrites need the substitutions above
+them, which then stay in the plan: 51 nodes against 41. -/
 
 section EndToEnd
 
@@ -385,9 +388,9 @@ example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula :=
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 41 nodes, 8 leaves, all by a reflected closer: sortedClash ×2, clashEquation ×2, syntactic ×2, timeGuardClash ×2, 0 eager splits, 2 merges, checked over non-redundant traces
+info: certify: plan of 51 nodes, 8 leaves, all by a reflected closer: sortedClash ×2, clashEquation ×2, syntactic ×2, timeGuardClash ×2, 0 eager splits, 2 merges, checked over non-redundant traces
 ---
-info: certify: census: solvePremise 14, solveAction 10, decomposeFormula 2, freshUnique 2, kuUnique 2, nodeEq 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solvePremise 14, solveAction 10, substitute 6, normalize 4, decomposeFormula 2, freshUnique 2, kuUnique 2, nodeEq 2, openExistsAction 1; 2 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by

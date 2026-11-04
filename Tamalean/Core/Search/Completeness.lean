@@ -18,6 +18,7 @@ public import Tamalean.Core.Search.SearchConcrete
 public import Tamalean.Core.Search.Invariants
 public import Tamalean.Core.Search.Invariant.TakersCover
 public import Tamalean.Core.Search.EquationMoves
+import Tamalean.Core.Normalized.NodeNormalSound
 public import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Invariant.DecidedFormulas
@@ -3580,6 +3581,20 @@ theorem acceptedMoves_ne_nil_of_knowledgeOrigin {registry : GRuleRegistry Sig}
     hD
   exact AttackerMoves.acceptedMoves_ne_nil_of_actionMoves hmem hm
 
+/-- **The arguments of a node's action read in normal form against another action** are those of
+the action itself, the node's side read in normal form. -/
+theorem actionArgEquations_normNode {T : GTheory Sig} {B A : GActionPattern Sig}
+    {eqs : List (Sig.GTermPattern × Sig.GTermPattern)}
+    (h : actionArgEquations (B.normNode T) A = some eqs) :
+    ∃ eqs₀, actionArgEquations B A = some eqs₀ ∧
+      eqs = eqs₀.map fun e => (normNodeTerm T e.1, e.2) := by
+  cases B <;> cases A <;> simp [GActionPattern.normNode, actionArgEquations] at h ⊢
+  all_goals try exact h.symm
+  obtain ⟨⟨rfl, hl⟩, rfl⟩ := h
+  refine ⟨⟨rfl, by simpa using hl⟩, ?_⟩
+  rw [List.zip_map_left]
+  rfl
+
 /-- **An action observed at a step, none of whose instances logs it, has a move**, where the
 criteria merge two loggings of one `KU` and every graph source of the data is an action source
 each of whose cases records a step at its goal's slot.  The move is its origin, which
@@ -3689,7 +3704,14 @@ theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
         · cases hca
         obtain ⟨eqs, heqs, rfl⟩ := Option.map_eq_some_iff.mp hca
         by_contra hnp
-        obtain ⟨e, he, hne⟩ := hnot s n₁ hn₁m rfl a ha eqs heqs
+        -- the node's action as the checker reads it, in normal form, is one of its actions
+        obtain ⟨B, hB, rfl⟩ := Node.mem_actionsN ha
+        obtain ⟨eqs₀, heqs₀, rfl⟩ := actionArgEquations_normNode heqs
+        obtain ⟨e₀, he₀, hne₀⟩ := hnot s n₁ hn₁m rfl B hB eqs₀ heqs₀
+        obtain ⟨e, he, hne⟩ : ∃ e ∈ eqs₀.map (fun e => (normNodeTerm registry.theory e.1, e.2)),
+            equated registry (ctxDefs registry.theory (readCtx l.ctx))
+              ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) e.1 e.2 = false :=
+          ⟨_, List.mem_map_of_mem he₀, by rw [equated_normNodeTerm]; exact hne₀⟩
         by_cases hee : e.1 = e.2
         · rw [hee, equated_self] at hne
           cases hne

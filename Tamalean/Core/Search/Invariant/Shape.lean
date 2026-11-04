@@ -8,6 +8,7 @@ public import Tamalean.Core.Proof.Constraints.ExpandSound
 public import Tamalean.Core.Search.Invariant.Pieces
 public import Tamalean.Core.Proof.Checker.InstantiateSound
 import Tamalean.Core.Proof.Checker.KdChainsSound
+import Tamalean.Core.Normalized.NodeNormalSound
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Proof.Sources.SourceCasesSound
@@ -1105,6 +1106,131 @@ chains. -/
 
 theorem DataPass.scope : DataPass (ShapeTest.scope : ShapeTest Sig) := fun _ h => h
 
+/-- **A term that passes the scope's tests passes the test**, where the data do: as the term an
+equation of a group is solved for. -/
+theorem DataPass.term (hdata : DataPass P) {t : Sig.GTermPattern}
+    (h : t.passes ShapeTest.scope = true) : t.passes P = true :=
+  hdata (.solveFor t t ⟨0⟩ t) h
+
+/-- **An application of a symbol that is no destructor, at its arity, passes the test's test on
+applications**, where the data do: as the term an equation is solved for. -/
+theorem DataPass.app (hdata : DataPass P) {f : Sig.FunSym} {n : Nat}
+    (hd : Sig.isDestructor f = false) (hn : n = Sig.funArity f) : P.app f n = true := by
+  have := hdata.term (t := .func f (List.replicate n (.metaVar ⟨0⟩))) (by
+    simp [GTermPattern.passes_func, hd, hn])
+  simp only [GTermPattern.passes_func, List.length_replicate, Bool.and_eq_true] at this
+  exact this.1
+
+/-- The names of an application are those of its arguments. -/
+theorem _root_.Tamalean.Core.GTermPattern.leaves_func (f : Sig.FunSym)
+    (args : List Sig.GTermPattern) : (GTermPattern.func f args).leaves = args.flatMap (·.leaves) := by
+  show GTermPattern.leavesList args = _
+  induction args with
+  | nil => rfl
+  | cons a as ih => simp [GTermPattern.leavesList, ih]
+
+/-- **Every name of a pattern that passes the test passes its test on leaves.** -/
+theorem leaf_of_mem_leaves : ∀ {t : Sig.GTermPattern}, t.passes P = true →
+    ∀ {x : Sig.GTerm}, x ∈ t.leaves → P.leaf x = true := by
+  intro t
+  induction t using GTermPattern.inductionOn with
+  | metaVar _ => intro _ _ hx; simp [GTermPattern.leaves] at hx
+  | fresh n =>
+      intro ht _ hx
+      simp only [GTermPattern.leaves, List.mem_singleton] at hx
+      subst hx
+      simpa using ht
+  | const c =>
+      intro ht _ hx
+      simp only [GTermPattern.leaves, List.mem_singleton] at hx
+      subst hx
+      simpa using ht
+  | func f args ih =>
+      intro ht x hx
+      rw [GTermPattern.leaves_func] at hx
+      obtain ⟨a, ha, hxa⟩ := List.mem_flatMap.mp hx
+      exact ih a ha (GTermPattern.args_passes ht a ha) hxa
+
+/-- **A pattern without destructors, at its symbols' arities, whose names are a pattern's, passes
+the test where that pattern does**, and where the data do. -/
+theorem passes_of_parts (hdata : DataPass P) {t : Sig.GTermPattern} (ht : t.passes P = true) :
+    ∀ q : Sig.GTermPattern,
+      q.passes (ShapeTest.noDestructor.inf ShapeTest.wellFormed) = true →
+      (∀ x ∈ q.leaves, x ∈ t.leaves) → q.passes P = true := by
+  intro q
+  induction q using GTermPattern.inductionOn with
+  | metaVar _ => intro _ _; rfl
+  | fresh n =>
+      intro _ hl
+      simpa using leaf_of_mem_leaves ht (hl _ (by simp [GTermPattern.leaves]))
+  | const c =>
+      intro _ hl
+      simpa using leaf_of_mem_leaves ht (hl _ (by simp [GTermPattern.leaves]))
+  | func f args ih =>
+      intro hq hl
+      simp only [GTermPattern.passes_func, ShapeTest.inf_app, ShapeTest.noDestructor_app,
+        ShapeTest.wellFormed_app, Bool.and_eq_true, Bool.not_eq_true', beq_iff_eq,
+        List.all_eq_true] at hq
+      rw [GTermPattern.leaves_func] at hl
+      simp only [GTermPattern.passes_func, Bool.and_eq_true, List.all_eq_true]
+      exact ⟨hdata.app hq.1.1 hq.1.2, fun a ha => ih a ha (hq.2 a ha)
+        fun x hx => hl x (List.mem_flatMap.mpr ⟨a, ha, hx⟩)⟩
+
+/-- **A term of a node's fact as the engine reads it passes the test where the term does**: its
+normal form is read only where that applies no destructor, has every symbol at its arity and
+names nothing the term does not name (`normNodeTerm`). -/
+theorem DataPass.normNodeTerm (hdata : DataPass P) (T : GTheory Sig) {t : Sig.GTermPattern}
+    (h : t.passes P = true) : (normNodeTerm T t).passes P = true := by
+  unfold Checker.normNodeTerm; dsimp only
+  split
+  · rename_i hc
+    simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at hc
+    exact passes_of_parts hdata h _ hc.1.1 hc.2
+  · exact h
+
+/-- A fact read as the engine reads a node's passes the test where the fact does. -/
+theorem DataPass.factNormNode (hdata : DataPass P) (T : GTheory Sig) {F : GFactPattern Sig}
+    (h : F.passes P = true) : (F.normNode T).passes P = true := by
+  cases F with
+  | ProtoFact s args =>
+      simp only [GFactPattern.normNode, GFactPattern.passes_ProtoFact, List.length_map,
+        Bool.and_eq_true, List.all_eq_true, List.mem_map, forall_exists_index, and_imp,
+        forall_apply_eq_imp_iff₂] at h ⊢
+      exact ⟨h.1, fun a ha => hdata.normNodeTerm T (h.2 a ha)⟩
+  | _ => exact hdata.normNodeTerm T h
+
+/-- An action read as the engine reads a node's passes the test where the action does. -/
+theorem DataPass.actionNormNode (hdata : DataPass P) (T : GTheory Sig) {A : GActionPattern Sig}
+    (h : A.passes P = true) : (A.normNode T).passes P = true := by
+  cases A with
+  | ProtoAction a args =>
+      simp only [GActionPattern.normNode, GActionPattern.passes_ProtoAction, List.length_map,
+        Bool.and_eq_true, List.all_eq_true, List.mem_map, forall_exists_index, and_imp,
+        forall_apply_eq_imp_iff₂] at h ⊢
+      exact ⟨h.1, fun a ha => hdata.normNodeTerm T (h.2 a ha)⟩
+  | _ => exact hdata.normNodeTerm T h
+
+/-- A node's premise in normal form passes the test where the node does. -/
+theorem Node.premiseN?_passes (hdata : DataPass P) {T : GTheory Sig} {n : Node Sig}
+    (h : n.passes P = true) {l : Nat} {F : GFactPattern Sig} (hF : n.premiseN? T l = some F) :
+    F.passes P = true := by
+  obtain ⟨F₀, hF₀, rfl⟩ := Node.premiseN?_eq hF
+  exact hdata.factNormNode T (Node.premise?_passes h hF₀)
+
+/-- A node's conclusion in normal form passes the test where the node does. -/
+theorem Node.conclusionN?_passes (hdata : DataPass P) {T : GTheory Sig} {n : Node Sig}
+    (h : n.passes P = true) {k : Nat} {F : GFactPattern Sig} (hF : n.conclusionN? T k = some F) :
+    F.passes P = true := by
+  obtain ⟨F₀, hF₀, rfl⟩ := Node.conclusionN?_eq hF
+  exact hdata.factNormNode T (Node.conclusion?_passes h hF₀)
+
+/-- An action of a node in normal form passes the test where the node does. -/
+theorem Node.actionN_passes (hdata : DataPass P) {T : GTheory Sig} {n : Node Sig}
+    (h : n.passes P = true) {A : GActionPattern Sig} (hA : A ∈ n.actionsN T) :
+    A.passes P = true := by
+  obtain ⟨A₀, hA₀, rfl⟩ := Node.mem_actionsN hA
+  exact hdata.actionNormNode T (Node.action_passes h hA₀)
+
 section Pieces
 
 variable {registry : GRuleRegistry Sig} [RegistryEvidence registry]
@@ -1131,7 +1257,7 @@ omit [RegistryEvidence registry] in
 /-- **Equations whose pairs come from the context pass the test**: arguments of the two sides of
 an equation, of two actions, of two normal-form conditions, parameters of two nodes, parts of the
 two ends of a chain, after the definitions too. -/
-theorem EqsFrom.passes (hctx : Passes P ctx) {b : Bool}
+theorem EqsFrom.passes (hdata : DataPass P) (hctx : Passes P ctx) {b : Bool}
     {E : List (Sig.GTermPattern × Sig.GTermPattern)} (h : EqsFrom registry ctx b E) :
     ∀ e ∈ E, e.1.passes P = true ∧ e.2.passes P = true := by
   cases h with
@@ -1169,14 +1295,15 @@ theorem EqsFrom.passes (hctx : Passes P ctx) {b : Bool}
         exact ⟨Node.σ_passes (hctx _ h₁) x, Node.σ_passes (hctx _ h₂) x⟩
   | actions hn ha hA hE =>
       intro e he
-      exact actionArgEquations_passes hE (Node.action_passes (head_nodesAt_passes hctx hn) ha)
+      exact actionArgEquations_passes hE
+        (Node.actionN_passes hdata (head_nodesAt_passes hctx hn) ha)
         (hctx.expand _ hA) e (List.mem_of_mem_filter he)
   | ends _ ha hw hE =>
       obtain ⟨n, hn, hk⟩ := Option.bind_eq_some_iff.mp ha
       obtain ⟨m, hm, hl⟩ := Option.bind_eq_some_iff.mp hw
       exact unifyParts_passes _ hE
-        (hctx.afterDefs _ (Node.conclusion?_passes (head_nodesAt_passes hctx hn) hk))
-        (hctx.afterDefs _ (Node.premise?_passes (head_nodesAt_passes hctx hm) hl))
+        (hctx.afterDefs _ (Node.conclusionN?_passes hdata (head_nodesAt_passes hctx hn) hk))
+        (hctx.afterDefs _ (Node.premiseN?_passes hdata (head_nodesAt_passes hctx hm) hl))
   | irreducible hp hq =>
       intro e he
       exact ⟨GTermPattern.args_passes (hctx _ hp) _ (List.of_mem_zip he).1,
@@ -1185,14 +1312,15 @@ theorem EqsFrom.passes (hctx : Passes P ctx) {b : Bool}
 omit [RegistryEvidence registry] in
 /-- **The unification a step of a rule that passes the test makes with its goal finds patterns
 that pass it.** -/
-theorem StepGoal.passes (hctx : Passes P ctx) {lr : GLawfulProtocolRule Sig} {u : Unified Sig}
+theorem StepGoal.passes (hdata : DataPass P) (hctx : Passes P ctx) {lr : GLawfulProtocolRule Sig}
+    {u : Unified Sig}
     {off : Nat} {p : TimeMetaId} {base : Nat} (hlr : lr.rule.passes P = true)
     (h : StepGoal registry next ctx lr u off p base) : UnifiedPasses P u := by
   cases h with
   | premise hn hP hfp hu =>
       exact unifyFact_passes _ _ hu
         ((GProtocolRule.passes_iff.mp hlr).2.2.1 _ (List.mem_of_getElem? hfp))
-        (Node.premise?_passes (head_nodesAt_passes hctx hn) hP)
+        (Node.premiseN?_passes hdata (head_nodesAt_passes hctx hn) hP)
   | action hA _ hap hu =>
       exact unifyAction_passes _ _ hu ((GProtocolRule.passes_iff.mp hlr).2.1 _ hap)
         (hctx.expand _ hA)
@@ -1268,7 +1396,7 @@ theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
       exact passes_cons.mpr ⟨instantiateE_passes hψ (hctx _ hφ) hσ, passes_nil⟩
   | eqs b E =>
       refine passes_map fun e he => ?_
-      have := hf.passes hctx e he
+      have := hf.passes hdata hctx e he
       simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
         Bool.and_eq_true]
       exact this
@@ -1289,7 +1417,7 @@ theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
   | step lr u off p base =>
       obtain ⟨hlr, hg, -⟩ := hf
       have hlp := hrules lr hlr
-      exact withExploit_passes registry (unifiedRuleBody_passes hlp (hg.passes hctx hlp) off p) base
+      exact withExploit_passes registry (unifiedRuleBody_passes hlp (hg.passes hdata hctx hlp) off p) base
   | recorded lr u off d base =>
       obtain ⟨-, -, -, h, -⟩ := hf
       have hu : lr.rule.passes P = true ∧ UnifiedPasses P u := by
@@ -1298,7 +1426,8 @@ theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
         · have hlp := hrules lr hlr
           obtain ⟨n, hn, hk⟩ := Option.bind_eq_some_iff.mp ha
           refine ⟨hlp, unifyTerm_passes _ _ _ _ _ _ hu ?_
-            (hctx.afterDefs _ (Node.conclusion?_passes (head_nodesAt_passes hctx hn) hk)) .nil⟩
+            (hctx.afterDefs _ (Node.conclusionN?_passes hdata (head_nodesAt_passes hctx hn) hk))
+            .nil⟩
           exact (GProtocolRule.passes_iff.mp hlp).1 _ (List.mem_of_getElem? hkd)
       exact passes_append.mpr ⟨withExploit_passes registry
         (stepRecord_passes hu.1 (hu.2.1.toSubstOffset off) d) base,
