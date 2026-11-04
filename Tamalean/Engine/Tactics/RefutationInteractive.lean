@@ -4,6 +4,7 @@ public import Tamalean.Engine.Tactics.LeafAutomation
 public import Tamalean.Engine.Tactics.RegistryRecord
 public import Tamalean.Engine.Tactics.WitnessTactic
 public import Tamalean.Engine.Search.Driver
+public import Tamalean.Engine.Search.TamarinRanking
 public import Tamalean.Engine.Search.SearchGoals
 public import Tamalean.Engine.Search.Elimination
 public import Tamalean.Engine.Search.SolvedForm
@@ -116,16 +117,17 @@ register_option tamalean.nativeCheck : Bool := {
 /-- Whether the search substitutes a context's definitions as soon as it has them
 (`Reduction.substitute`, `CriteriaData.eagerSubstitution`), as it does for every model.
 `false` keeps the search that restates observations along an equation, for measurements. -/
-register_option tamalean.heuristic : String := {
-  defValue := ""
-  descr := "the built-in heuristic the search runs with instead of the registry's \
-    (`oldestFirst`, `fewestCases`, `reverse`; empty: the registry's); for measurements"
-}
-
 register_option tamalean.certifySubstitution : Bool := {
   defValue := true
   descr := "certify substitutes a context's definitions as soon as it has them (false: it \
     restates observations along an equation, as before; for measurements)"
+}
+
+register_option tamalean.heuristic : String := {
+  defValue := ""
+  descr := "the built-in heuristic the search runs with instead of the registry's \
+    (`oldestFirst`, `fewestCases`, `reverse`, `tamarinSmart`; empty: the registry's); for \
+    measurements"
 }
 
 /-- **Plan statistics**, off by default: with `set_option tamalean.certifyStats true`, `certify`,
@@ -967,6 +969,7 @@ def defaultHeuristic? (registry : Expr) : MetaM (Option Expr) := do
   | "oldestFirst" => return some (← mkAppOptM ``Heuristic.oldestFirst #[sig])
   | "fewestCases" => return some (← mkAppOptM ``Heuristic.fewestCases #[sig])
   | "reverse" => return some (← mkAppOptM ``Heuristic.reverse #[sig])
+  | "tamarinSmart" => return some (← mkAppOptM ``Heuristic.tamarinSmart #[sig, registry])
   | "" => pure ()
   | other => throwError "tamalean.heuristic: no built-in heuristic {other}"
   let some inst ← synthInstance? (← mkAppM ``DefaultHeuristic #[registry]) | return none

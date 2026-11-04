@@ -25,8 +25,9 @@ and so the plan's size and whether the fuel suffices.
 * Built-in orders: the search's own (`Heuristic.searchOrder`, the default), the oldest goal
   first (`oldestFirst`, Tamarin's presort `C`), the fewest cases first (`fewestCases`), the
   reverse of the search's own (`reverse`, for stress tests), Tamarin's treatment of an induction
-  hypothesis (`induction`, the default of `certify by_induction`), and the lexicographic
-  combination of two (`Heuristic.then`).
+  hypothesis (`induction`, the default of `certify by_induction`), Tamarin's default
+  (`tamarinSmart`, `Search/TamarinRanking.lean`, which reads the model's registry), and the
+  lexicographic combination of two (`Heuristic.then`).
 
 The candidates are the moves of one tier of the search: its main tier with the equation splits,
 or one of the tiers it falls back to.  Moves that close the leaf at once (no case) stay first,

@@ -114,6 +114,19 @@ example : ModuloTheory.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify ranked_by .reverse
 
+-- Tamarin's smart ranking reads the model's registry
+/--
+info: certify: plan of 13 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: solveAction 4, freshUnique 3, openExistsAction 1, solvePremise 1, substitute 1; 1 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 2 of them below a freshUnique at its case
+-/
+#guard_msgs in
+set_option tamalean.certifyStats true in
+open Wrap in
+example : ModuloTheory.Holds registry
+    (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
+  certify ranked_by (.tamarinSmart registry)
+
 /-! ## A model's own heuristic -/
 
 section Instance
