@@ -2782,20 +2782,21 @@ sources and no table besides), as `certify` runs, `certify_proves` states that
 kernel's check accepts, or runs out of fuel, with nothing proved in Lean's context
 (`certifyData_plan_refutes` for the seed); MinimalPSK's nonce secrecy is an
 instance (`Tamalean/Test/Search/Completeness.lean`). On the data `certify`
-builds for a model, the built-in criteria's own data with the model's source
-table as graph sources (`builtinData`), these premises are the scope's: the
+builds for a model without theory symbols, the bundle's own data with the model's
+source table as graph sources (`bundleData`), these premises are the scope's: the
 scope's table condition asks that each entry be checked with the criteria's own
 data and have no leaf closed in Lean's context, which is the entry's certificate
 (`TableScope.checkedOn`), and it asks every other graph source to be certified
-over the traces the criteria keep (`LemmaScope.sourcesCertified`), as `certify`
-reads a model's sources for its criteria. So `certify_proves_lemma` states that `certify` proves
+over the traces the built-in criteria keep (`LemmaScope.sourcesCertified`), which
+are the bundle's on such a model, as `certify` reads a model's sources for its
+criteria. So `certify_proves_lemma` states that `certify` proves
 a lemma of the scope as the `.spthy` file states it, over every trace against
 the full attacker (`ModuloTheory.Holds` over
 `GRuleRegistry.withDestructorConstructions`), reports an attack, or runs out of
 fuel, assuming only conditions the kernel decides on the model and the lemma
 (the scope, and `TraceFormula.stuckInvariantB` for the bridges) and the model's
-declarations: its facts about its rules (`SplitFacts`, `MergeFacts`), the
-requirements of fresh names and of deconstruction before construction, and those
+declarations: its facts about its rules (`MergeFacts`), the requirements of the
+bundle, of fresh names and of deconstruction before construction, and those
 of the bridge to the full attacker (`FullAttackerRequirements`), which the
 frontend declares for every model it reads that meets them. MinimalPSK's nonce
 secrecy is an instance. A lemma proved by `certify by_induction` is proved by its
@@ -3766,7 +3767,14 @@ with fresh names in the same criterion (`Builtin.deductionOrderFreshCriteria`; w
 over xor whose rules that read `KD` normal deduction's elimination covers (below). A package
 belongs to what it is about: pairing to implicit pairing, which every model has,
 normal construction and the commutative symbols to Diffie-Hellman and xor, normal
-deduction to Diffie-Hellman, union elements to multiset union.
+deduction to Diffie-Hellman, union elements to multiset union. A model without
+theory symbols and without a union declares them as the same criteria as a model over
+Diffie-Hellman or xor, with the theory that has no symbols
+(`Builtin.deductionOrderFreshCriteria`, `RedundancyDeductionOrderFree.lean`, below), where
+its rules pass the checks of that bundle and the requirements of fresh names and of
+deconstruction before construction: normal construction, normal deduction and the
+commutative criterion hold of every trace there, so the traces are those of the five
+packages. A model that fails a check keeps `Builtin.criteria`.
 Which models get which, as the frontend decides them once per model in the kernel,
 whether the checker's evidence lets them split a logged pair eagerly (below), and
 which default sources the frontend registers for them (§3):
@@ -4494,9 +4502,21 @@ commutative symbol) and the requirements of deconstruction before construction a
 that the model already has (`DeductionOrder.Requirements.ofEmpty`,
 `DeductionOrder.FreshRequirements.ofFreshNames`). There they keep exactly the traces that meet
 pairing, the two merges, deconstruction before construction and fresh names
-(`Builtin.nonRedundant_iff_deductionOrderFresh_empty`), the traces of the criteria such a model
-declares today: MinimalPSK and a model with `signing` in
-`Tamalean/Test/Redundancy/BundleFree.lean`. No model declares them so yet.
+(`Builtin.nonRedundant_iff_deductionOrderFresh_empty`), the traces of the built-in criteria
+with fresh names and deconstruction before construction: MinimalPSK and a model with `signing` in
+`Tamalean/Test/Redundancy/BundleFree.lean`. Every model without theory symbols and without a
+union whose rules pass these checks declares them; a model that fails one keeps the built-in
+criteria. Their data list eight forbidden patterns where those of the built-in criteria list two,
+so a leaf the pattern of fresh names closes is reported as closed by `forbidden pattern 7`, where
+it was `forbidden pattern 1`. Their elimination orders deconstruction before construction in one
+pass, which can move a deconstruction before a `coerce` of another term: an attack or a witness
+reported after the elimination lists its steps so (`Tamalean/Test/Search/SolvedCheck.lean`,
+`Tamalean/Test/Spthy/Restrictions.lean`). `Witness.nonRedundantB` decides them on such a model
+(`Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`), so `certify` reports an attack
+over them in the strong form, as over the built-in criteria. Of the 102 files whose `certify`
+statistics are compared (224 plans, 93 attacks, 24 witnesses, 843 leaves), no plan, verdict or
+leaf changes; two print an attack or a witness with its steps in that order. Their time is
+816.8 s before and 824.4 s after.
 
 What it changes in a search. Of the 97 files whose `certify` statistics are compared (209 plans,
 83 attacks and witnesses, the Diffie-Hellman example and every test over Diffie-Hellman among
