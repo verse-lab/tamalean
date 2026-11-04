@@ -4,6 +4,7 @@ public import Tamalean.Engine.Search.SolvedForm
 public import Tamalean.Core.Normalized.WitnessSound
 import Tamalean.Core.Normalized.ConstraintEvalSound
 public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
+public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrderFree
 public import Tamalean.Core.Search.Invariant.Unifiers
 public import Tamalean.Engine.Search.SolvedCheck
 public import Tamalean.Core.Search.ReachedSound
@@ -229,6 +230,35 @@ theorem Builtin.nonRedundant_of_nonRedundantB {registry : GRuleRegistry Sig}
       cases order with
       | none => exact ⟨⟨⟨⟨trivial, hp⟩, hfn rfl⟩, hmu⟩, hmd⟩
       | some _ => exact ⟨⟨⟨⟨⟨trivial, hp⟩, hfn rfl⟩, hmu⟩, hmd⟩, hdf rfl⟩
+
+/-- **`nonRedundantB` is sound for the criteria with normal deduction on a model without theory
+symbols**: there normal construction, normal deduction and the commutative criterion hold of every
+trace (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`), and the check decides the rest, with
+data that name the transparent heads and have both merges, fresh names and the ordering on.  The
+theory's symbols and its declared symbols are stated as equations, which `rfl` proves where the
+requirements are those of the theory without symbols (`DeductionOrder.Requirements.ofEmpty`). -/
+theorem Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB {registry : GRuleRegistry Sig}
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    {D : CriteriaData Sig} {w : List (StepD Sig)}
+    (hTh : R.deduction.deduction.inT = fun _ => false) (hs : R.deduction.deduction.single = [])
+    (hT : D.transparent = heads.map fun h => (h.f, h.arity))
+    (hku : D.kuUnique = true) (hkd : D.kdUnique = true) (hF : D.freshNames = true)
+    (hO : D.kdBeforeKu = true) (h : nonRedundantB registry D w = true) :
+    (Builtin.deductionOrderFreshCriteria registry heads R F).NonRedundant (traceOfD registry w) := by
+  have hT' : ∀ g, R.deduction.deduction.inT g = false := fun g => by rw [hTh]
+  simp only [nonRedundantB, views_eq, hT, hku, hkd, hF, hO, Bool.not_true, Bool.false_or,
+    Bool.and_eq_true, List.all_eq_true, List.mem_map, forall_exists_index, and_imp,
+    forall_apply_eq_imp_iff₂] at h
+  obtain ⟨⟨⟨⟨hpair, hfresh⟩, hmku⟩, hmkd⟩, hord⟩ := h
+  exact Builtin.nonRedundant_iff_deductionOrderFresh.mpr
+    ⟨normalConstructionCriterion_of_inT hT' _, normalDeduction_of_inT hT' hs _,
+      fun st hst => noTransparentCoerce_of_B (hpair st hst),
+      pairwise_of_B (fun _ _ => mergedPair_of_B isKUFact_eq) _ hmku,
+      pairwise_of_B (fun _ _ => mergedPair_of_B isKDFact_eq) _ hmkd,
+      CommutativeDeconstruction.criterion_of_nil (R.commutative_nil hT') _,
+      pairwise_of_B (fun _ _ => deconstructionFirstPair_of_B) _ hord,
+      fun st hst => kdHasFreshName_of_B (hfresh st hst)⟩
 
 /-- **`nonRedundantB` with the data read off the built-in criteria** and their evidence
 (`Builtin.evidence`), which is the data the search and `certify` run with. -/

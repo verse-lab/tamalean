@@ -161,6 +161,14 @@ application of a theory symbol is vacuously a normal application. -/
 
 /-! ## The traces it keeps -/
 
+/-- **Without theory symbols the carrier records no commutative symbol**: each would be a theory
+symbol (`DeductionOrder.Requirements.commutativeTheory`). -/
+theorem DeductionOrder.Requirements.commutative_nil {registry : GRuleRegistry Sig}
+    {heads : List (TransparentHead registry)} (R : DeductionOrder.Requirements registry heads)
+    (hT : ∀ g, R.deduction.deduction.inT g = false) : registry.theory.commutative = [] := by
+  have h := List.all_eq_true.mp R.commutativeTheory
+  exact List.eq_nil_iff_forall_not_mem.mpr fun f hf => by simpa [hT f] using h f hf
+
 /-- **On a model without theory symbols, the criteria with normal deduction keep exactly the
 traces that meet pairing, the two merges, deconstruction before construction and fresh names**:
 normal construction, normal deduction and the commutative criterion hold of every trace there
@@ -174,9 +182,7 @@ theorem Builtin.nonRedundant_iff_deductionOrderFresh_empty {registry : GRuleRegi
     (Builtin.deductionOrderFreshCriteria registry heads R F).NonRedundant dt ↔
       pairingCriterion registry heads dt ∧ MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         DeconstructionFirst (transparentTerm registry heads) dt ∧ freshNamesCriterion dt := by
-  have hcomm : registry.theory.commutative = [] := by
-    have h := List.all_eq_true.mp R.commutativeTheory
-    exact List.eq_nil_iff_forall_not_mem.mpr fun f hf => by simpa [hT f] using h f hf
+  have hcomm := R.commutative_nil hT
   rw [Builtin.nonRedundant_iff_deductionOrderFresh]
   constructor
   · rintro ⟨-, -, hp, hku, hkd, -, hdf, hf⟩
