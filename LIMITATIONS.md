@@ -3097,7 +3097,7 @@ trace (`condB_of_sortMet`) and the closer of a sort condition (`leafCloses_of_so
 | `SearchFacts.shapes` | the carrier's shape law (`GTheory.ShapeLaw`): normalizing a term without a destructor and a public name with a prime gives one, and the operations of its groups are no destructors | the search's moves at a context that passes the shape tests supply data without a public name with a prime (`SearchFacts.dataPass`), so its leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | a structural carrier without a group, which is the identity on terms without destructors (`GTheory.ShapeLaw.of_structural`) |
 | `TermFacts.equatedValues` | two patterns the check equates after the definitions have one value under every valuation | the walk behind a `KD` of a variable; the construction does not: the check's equated patterns have one normal form under its valuation on every carrier (`normTerm_eval_eq_of_equated`, from `openEq_sound`), which the built trace's equations, instances and actions read | over a structural carrier, two patterns without destructors equal as open terms have one value (`eval_eq_of_openEq`) |
 | `TermFacts.constructorsNormal` | normalization commutes with every constructor | the built trace's values are the construction's and the check's comparisons drop the normalizer: the criteria the built trace meets (`SolvedPre.normTerm_eval`), the saturation's matches; two observed `KU`s equal as open terms are one pattern (`SolvedPre.res_eq_of_eval`), which the criteria and the replay's syntactic merges read (`SolvedPre.classRep_eq_of_ku`), while the rest of the replay reads normal forms and the argument-wise gate at a split head (`SolvedPre.stepless_func`, `logsB_kuStep`); two facts without destructors of one normal form are one (`resFact_eq_of_factsUnified`); every rewriting the checker accepts whose data pass the shape tests fits the binders (`TermFacts.openEqSyntactic`), so the search's and the plans' leaves are contexts the checker reaches | a structural carrier |
-| `TermFacts.argwise` | the carrier's argument-wise gate admits every constructor | the split of a `KU`, the criteria the built trace meets, the walk behind a `KD` of a variable, and the moves of an equation, a sort condition and a fresh name two nodes take | `ModelScope.argwise` |
+| `TermFacts.argwise` | the carrier's argument-wise gate admits every constructor | the split of a `KU`, the criteria the built trace meets, the walk behind a `KD` of a variable, and the moves of an equation, a sort condition and a fresh name two nodes take (over a carrier with ground equations, the cases of sort conditions and equations are stated without it, `GroundProgress.lean`) | `ModelScope.argwise` |
 | `TermFacts.generic` | the carrier is generic (`Normalization.Generic`): an injective renaming of fresh atoms into names two terms without destructors do not mention, fresh or public, reflects equality of their normal forms | the exactness of the check for the built trace: two patterns of a leaf the check does not equate have two values modulo the theory there (`evalT_ne_of_not_equated`), and two of one value are equal as open terms (`openEq_of_valuation_eq`, `actOpenEq_of_evalT_eq`, `SolvedPre.res_openEq_of_evalT`), so the disequations and the negated actions of the built trace hold, and the replay's fresh names are its own (`SolvedPre.not_taken`, `SolvedLaid.node_node`); on the roadmap's example, `¬(?x = ?y ⊕ ~a)` under xor holds on the trace whether `?x` and `?y` get fresh names or primed public ones | a carrier argument-wise at every constructor (`GTheory.generic_of_normArgwise`); under a theory, every rewrite theory whose equations mention no name (`ModuloTheory.generic`), which Diffie–Hellman's, xor's and multiset union's do not (`Test/Theories/Genericity.lean`) |
 
 **The construction** (`Layout.lean`) reads the trace off the leaf's graph, and
@@ -3343,7 +3343,33 @@ then close it, two different names, fresh or public, by `atomDistinctClash`
 under every carrier (`leafCloses_of_names`: it compares two sides without
 metavariables by their values, and every carrier fixes names); two
 applications of one head with two arities never occur, the leaf being well
-formed (`Invariant.shape`). So the gap on equations is removed. An action
+formed (`Invariant.shape`). So the gap on equations is removed. Over a carrier
+with ground equations, which is not argument-wise at the heads of the equations
+nor at those of their right-hand sides, the cases of sort conditions and
+equations are stated from what such a carrier gives (`GroundHeads`,
+`Tamalean/Core/Search/GroundProgress.lean`), for the statements over a theory
+certificate to read; `move_of_unsolved` does not read them yet. A sort condition
+on an application of a ground head is closed, by `variantSortClash` at a rule
+head and by `atomDistinctClash` at a right-hand side's constant
+(`leafCloses_of_groundSort`), so every equation that fails at a leaf without a
+move is between sides the definitions leave alone (`resolved_of_eager`, with
+`SortsClosed`). It is at a ground head, or equates a metavariable with a term
+that has it below one (`equation_of_noMove`): the split by a rule head's
+variants is a move, an irreducible application meets the closer by heads, two of
+one rule head are decomposed, a right-hand side's constant clashes with every
+other head. A decomposition adds its equations in normal form, and the carrier
+makes no pattern without destructors larger (`GroundHeads.size`), so the
+induction on the size of the two sides reads them. Three cases are left (`GroundResidual`, `groundEquation_of_failure`):
+a side the path split already, whose case the proof does not follow along the
+path; a side an irreducible pattern denotes only modulo the theory; and a
+metavariable equated with a term that has it below a ground head, which the
+search does not split. `All z #i. Accepted(z, z) @ #i ==> z = true()`, over a
+rule that logs `Accepted(m, verify(s, m, pk(k)))`, ends at
+`verify(?3, ?0, pk(~?1)) = ?0` with `irreducible verify(?3, ?0, pk(~?1))`, which
+no move and no closer answers: an occurs check below an irreducible application
+would close it. A normal-form condition the leaf does not meet is not covered:
+the closer reads a rule's match on the arguments as they stand, the check their
+normalized values. An action
 observed at a
 step that no instance of its class logs has a move, its origin: at a slot with
 a node the search's last tier proposes it for every such goal of the goal
