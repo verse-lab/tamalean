@@ -70,12 +70,14 @@ from them, and a fourth, of what `certify` gets, from the third:
   on `AnyCriteriaScope`): the trace passes the witness check against the lemma's negation
   (`Witness.check`), and it is a valid trace that realizes the leaf; so the lemma is false over
   every trace, and, where the bridge applies, over the traces any criteria keep
-  (`SearchReachable.not_holds_of_solved_anyCriteria`).  The strong form, where the search runs
-  with the built-in criteria (`SearchReachable.attack_of_solved`, on `Scope`): the trace also
-  passes the built-in criteria (`Witness.nonRedundantB`), the conjunction the kernel evaluates
-  before `certify` reports an attack over them, and is a valid trace the criteria keep that
-  realizes the leaf (`Builtin.realized_of_realizesB`); so the lemma is false over those traces,
-  whatever its formula (`SearchReachable.not_holds_of_solved`).
+  (`SearchReachable.not_holds_of_solved_anyCriteria`).  Where the search runs with the bundle
+  (`SearchReachable.attack_of_solved`, on `Scope`), the trace also passes the checks of the
+  criteria's data (`Witness.nonRedundantB`), the conjunction the kernel evaluates before
+  `certify` reports an attack over criteria it decides; and where the bundle's theory has no
+  symbols (`NoTheorySymbols`), the strong form: the bundle keeps the trace
+  (`Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`), so the lemma is false over
+  those traces, whatever its formula (`SearchReachable.not_holds_of_solved`).  Over
+  Diffie-Hellman and xor, the general form.
 * **Progress** (`SearchReachable.move_of_unsolved`).  At an open leaf that fails the solved
   check, `acceptedMoves` offers a move, which the search takes (`HasMove`).
 * **The search is never stuck** (`synthPlanE_never_stuck`).  With any fuel, `certify`'s search
@@ -144,7 +146,8 @@ occurs in its body, and no public name of it has a prime (`SeedScope`):
 with the universals, Tamarin's guardedness, read on the seed.  The model and the seed are the scope
 over any criteria (`AnyCriteriaScope`), whose criteria include the four built-in ones and no union
 elements (`BuiltinIncluded`), on which the invariant and the general form of the attack hold; the
-criteria: exactly the four built-in ones with their forbidden patterns, with a search that
+criteria: the bundle (`Builtin.deductionOrderFreshCriteria`) with its forbidden patterns, the
+rules passing deconstruction before construction's check of one rule, with a search that
 substitutes definitions as soon as it has them, as `certify`'s does by default (`CriteriaScope`),
 which the strong form and the statements built on it read.  A later theory relaxes a field of the
 carrier, and adds its own.
@@ -521,19 +524,19 @@ variable {Sig : GProtocolSignature}
 /-! ## The scope -/
 
 /-- **The redundancy criteria of the scope**, of a model `registry` whose search runs with the
-data `D`: the four built-in ones, pairing on the transparent heads `heads`, fresh names
-(`fresh`), both merges, and deconstruction before construction (`order`), without union elements
-and without normal construction (`Builtin.criteria registry heads fresh order`).  `D` is their
-data, as `RedundancyCriteria.checkerData` reads it off them (`CriteriaScope.of_builtin`), or the
-data of the bundle, which keeps their traces on a model without theory symbols
-(`CriteriaScope.of_deductionOrderFresh`), with a source table or not; the fields below are what the statements read of it.  The search
+data `D`: the bundle (`Builtin.deductionOrderFreshCriteria registry heads R F`), normal
+construction, normal deduction, pairing on the transparent heads `heads`, both merges, the
+commutative criterion, and deconstruction before construction with fresh names, for a registry
+that passes their requirements (`R`, `F`), without union elements.  `D` is their data, as
+`RedundancyCriteria.checkerData` reads it off them (`CriteriaScope.of_bundle`), with a source
+table or not; the fields below are what the statements read of it.  The search
 substitutes definitions as soon as it has them (`eagerSubstitution`), as `certify` does by
 default: a condition on the tool's configuration, not on a model.  Its forbidden patterns
 include those of pairing and of fresh names (`illegalCoerce`, `kdFresh`), with which the search
 closes a leaf, so that the solved check does not test them. -/
 structure CriteriaScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
-    (heads : List (TransparentHead registry)) (fresh : Option (FreshNames.Requirements registry))
-    (order : Option (DeconstructionFirst.Requirements registry)) : Prop where
+    (heads : List (TransparentHead registry)) (R : DeductionOrder.Requirements registry heads)
+    (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) : Prop where
   /-- The data's transparent heads are those of the criteria's pairing. -/
   transparent : D.transparent = heads.map fun h => (h.f, h.arity)
   /-- Pairing splits at least one head. -/
@@ -542,10 +545,10 @@ structure CriteriaScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   kuUnique : D.kuUnique = true
   /-- The merge of two conclusions of one `KD`. -/
   kdUnique : D.kdUnique = true
-  /-- Fresh names, in the criteria and in their data. -/
-  freshNames : fresh.isSome = true ∧ D.freshNames = true
-  /-- Deconstruction before construction, in the criteria and in their data. -/
-  kdBeforeKu : order.isSome = true ∧ D.kdBeforeKu = true
+  /-- Fresh names, in the data. -/
+  freshNames : D.freshNames = true
+  /-- Deconstruction before construction, in the data. -/
+  kdBeforeKu : D.kdBeforeKu = true
   /-- No union elements. -/
   unions : D.unions = []
   /-- Pairing's forbidden pattern, a `coerce` of a transparent application, among the data's. -/
@@ -554,6 +557,15 @@ structure CriteriaScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   /-- The fresh-names criterion's forbidden pattern, a `KD` of a term without a fresh name,
   among the data's. -/
   kdFresh : ForbiddenPattern.resolvedFactCheck registry.theory kdFreshShape ∈ D.patterns
+  /-- Every rule passes deconstruction before construction's check of one rule
+  (`DeconstructionFirst.ruleOkB`): only `coerce`, `pub`, `gen_fresh` and the construction rules
+  conclude `KU`, a rule concluding `KD` logs nothing and concludes nothing else, and a rule
+  reading `KD` is `coerce`, the equality check, or a destruction whose walk is closed.  The walk
+  behind a `KD` of a message variable reads it (`VariableWalk.cyclicOrder_of_kdOfVariable`), and
+  so does the proof that the trace read off a leaf meets the ordering
+  (`OpenReachable.nonRedundantB_of_trace`).  The bundle does not ask it, and a rule of
+  Diffie-Hellman fails it (`d_exp_0` reads `KD` of a variable and concludes another `KD`). -/
+  ruleOk : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true
   /-- The search substitutes a context's definitions as soon as it has them
   (`CriteriaData.eagerSubstitution`), as `certify` does by default, for every model.  This is a
   condition on the tool's configuration, not on a model: the criteria's own data have it
@@ -567,10 +579,10 @@ structure CriteriaScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
 /-- **The criteria's part of the scope reads no graph source**: it holds of the data with the
 model's tables as graph sources, as `certify` runs, where it holds of the criteria's own data. -/
 theorem CriteriaScope.withSources {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (h : CriteriaScope registry D heads fresh order) (S : List (GraphSource Sig)) :
-    CriteriaScope registry (D.withGraphSources S) heads fresh order where
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (h : CriteriaScope registry D heads R F) (S : List (GraphSource Sig)) :
+    CriteriaScope registry (D.withGraphSources S) heads R F where
   transparent := h.transparent
   pairing := h.pairing
   kuUnique := h.kuUnique
@@ -580,6 +592,7 @@ theorem CriteriaScope.withSources {registry : GRuleRegistry Sig} {D : CriteriaDa
   unions := h.unions
   illegalCoerce := h.illegalCoerce
   kdFresh := h.kdFresh
+  ruleOk := h.ruleOk
   eagerSubstitution := h.eagerSubstitution
 
 /-- **The criteria data include the four built-in criteria, and no union elements**: pairing on
@@ -609,15 +622,15 @@ structure BuiltinIncluded (registry : GRuleRegistry Sig) (D : CriteriaData Sig) 
 
 /-- **The scope's criteria include the built-in ones, and no union elements.** -/
 theorem CriteriaScope.builtinIncluded {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (h : CriteriaScope registry D heads fresh order) : BuiltinIncluded registry D where
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (h : CriteriaScope registry D heads R F) : BuiltinIncluded registry D where
   pairing := ⟨heads, h.pairing, fun x hx => by
     rw [h.transparent]; exact List.mem_map_of_mem hx, h.illegalCoerce⟩
   kuUnique := h.kuUnique
   kdUnique := h.kdUnique
-  freshNames := ⟨h.freshNames.2, h.kdFresh⟩
-  kdBeforeKu := h.kdBeforeKu.2
+  freshNames := ⟨h.freshNames, h.kdFresh⟩
+  kdBeforeKu := h.kdBeforeKu
   unions := h.unions
 
 /-- A check of a forbidden pattern of criteria is one of the criteria extended. -/
@@ -636,60 +649,28 @@ theorem mem_patterns_extend_right {registry : GRuleRegistry Sig}
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp h
   exact List.mem_map.mpr ⟨_, List.mem_append_right _ hp, rfl⟩
 
-/-- **The data of the four built-in criteria are in the scope**: those a model of the frontend
-declares, with their evidence (`Builtin.evidence`), when its rules pass the requirements of
-fresh names and of deconstruction before construction. -/
-theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
-    {heads : List (TransparentHead registry)} (hm : MergeFacts registry)
-    (fresh : FreshNames.Requirements registry) (order : DeconstructionFirst.Requirements registry)
-    (hh : heads ≠ []) :
-    CriteriaScope registry
-      (@RedundancyCriteria.checkerData Sig registry
-        (Builtin.criteria registry heads (some fresh) (some order))
-        (Builtin.evidence registry heads hm (some fresh) (some order)))
-      heads (some fresh) (some order) where
-  transparent := rfl
-  pairing := hh
-  kuUnique := rfl
-  kdUnique := rfl
-  freshNames := ⟨rfl, rfl⟩
-  kdBeforeKu := ⟨rfl, rfl⟩
-  unions := rfl
-  illegalCoerce := by
-    refine mem_patterns_extend_left (mem_patterns_extend_left (mem_patterns_extend_left
-      (mem_patterns_extend_left (mem_patterns_extend_right ?_))))
-    simp [pairingStep, ForbiddenPattern.weaken, Core.illegalCoerce, ForbiddenPattern.ofStepResolved]
-  kdFresh := by
-    refine mem_patterns_extend_left (mem_patterns_extend_left (mem_patterns_extend_left
-      (mem_patterns_extend_right ?_)))
-    simp [freshNamesStep, Core.kdFresh, ForbiddenPattern.ofFactResolved]
-  eagerSubstitution := rfl
-
 /-- **The data of the bundle are in the scope**: those of the built-in criteria with normal
 deduction, deconstruction before construction and fresh names
 (`Builtin.deductionOrderFreshCriteria`), with their evidence
-(`Builtin.deductionOrderFreshEvidence`), which a model of the frontend without theory symbols
-declares.  The scope reads only the data, which include the forbidden patterns of pairing and of
-fresh names; any requirements of fresh names and of deconstruction before construction name the
-traces its statements are over, which are the bundle's on such a model
-(`Builtin.nonRedundant_iff_deductionOrderFresh_empty`). -/
-theorem CriteriaScope.of_deductionOrderFresh {registry : GRuleRegistry Sig}
+(`Builtin.deductionOrderFreshEvidence`), which a model of the frontend declares where its rules
+pass their requirements, where pairing splits a head and the rules pass deconstruction before
+construction's check of one rule. -/
+theorem CriteriaScope.of_bundle {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} (hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
-    (F : DeductionOrder.FreshRequirements registry R.deduction.deduction)
-    (fresh : FreshNames.Requirements registry) (order : DeconstructionFirst.Requirements registry)
-    (hh : heads ≠ []) :
+    (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) (hh : heads ≠ [])
+    (hr : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true) :
     CriteriaScope registry
       (@RedundancyCriteria.checkerData Sig registry
         (Builtin.deductionOrderFreshCriteria registry heads R F)
         (Builtin.deductionOrderFreshEvidence registry heads hm R F))
-      heads (some fresh) (some order) where
+      heads R F where
   transparent := rfl
   pairing := hh
   kuUnique := rfl
   kdUnique := rfl
-  freshNames := ⟨rfl, rfl⟩
-  kdBeforeKu := ⟨rfl, rfl⟩
+  freshNames := rfl
+  kdBeforeKu := rfl
   unions := rfl
   illegalCoerce := by
     refine mem_patterns_extend_left (mem_patterns_extend_left (mem_patterns_extend_left
@@ -699,6 +680,7 @@ theorem CriteriaScope.of_deductionOrderFresh {registry : GRuleRegistry Sig}
     refine mem_patterns_extend_right ?_
     simp [DeductionOrder.freshStep, ForbiddenPattern.weaken, Core.kdFresh,
       ForbiddenPattern.ofFactResolved]
+  ruleOk := hr
   eagerSubstitution := rfl
 
 /-- **An entry of a source table of the scope**: it has no seeds (`SourceEntry.seeds`), so its plan
@@ -1160,14 +1142,14 @@ structure AnyCriteriaScope (registry : GRuleRegistry Sig)
   builtin : BuiltinIncluded registry D
 
 /-- **The scope of the completeness statements**: a model (`ModelScope`) and a seed
-(`SeedScope`), the scope over any criteria (`AnyCriteriaScope`), and the four built-in criteria,
-with their forbidden patterns, as the criteria the search runs with (`CriteriaScope`). -/
+(`SeedScope`), the scope over any criteria (`AnyCriteriaScope`), and the bundle, with its
+forbidden patterns, as the criteria the search runs with (`CriteriaScope`). -/
 structure Scope (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx₀ : Ctx Sig) (heads : List (TransparentHead registry))
-    (fresh : Option (FreshNames.Requirements registry))
-    (order : Option (DeconstructionFirst.Requirements registry)) : Prop
+    (R : DeductionOrder.Requirements registry heads)
+    (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) : Prop
     extends AnyCriteriaScope registry D ctx₀ where
-  criteria : CriteriaScope registry D heads fresh order
+  criteria : CriteriaScope registry D heads R F
   builtin := criteria.builtinIncluded
 
 /-- **Every rule of a model of the scope passes the shape tests of the scope**
@@ -2370,19 +2352,30 @@ theorem SearchReachable.attack_of_solved_anyCriteria {registry : GRuleRegistry S
   refine ⟨_, _, hb, hbr, ?_, _, hB.validTrace S.model.carrierFacts.terms, hB.realized S hlem⟩
   simp [check, hreplay, hfresh, hB.violates S hlem eval]
 
-/-- **A solved leaf yields an attack the criteria keep**, the strong form, for the built-in
-criteria.  At a leaf the search reaches from `ctx₀`, the seed of the negation of the lemma `φ`,
-and leaves open, and that passes the solved check, the construction builds a trace and its
-realization (`SolvedForm.build`, `buildRealized`); the trace passes the witness check against
-`φ`'s negation and the built-in criteria, the conjunction the kernel evaluates before `certify`
-reports an attack over criteria `Witness.nonRedundantB` decides (`Wanted.accepts`); and it is a
-valid trace the criteria keep that realizes the leaf.
+/-- **The bundle's theory has no symbols**: its deduction takes no symbol for the theory's and
+none whose deconstruction does not follow itself, as on a model without theory symbols
+(`DeductionOrder.Requirements.ofEmpty`).  There `Witness.nonRedundantB` decides the bundle
+(`Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`), so the attacks are in the strong
+form; over Diffie-Hellman and xor, in the general form. -/
+@[expose] def NoTheorySymbols {registry : GRuleRegistry Sig}
+    {heads : List (TransparentHead registry)} (R : DeductionOrder.Requirements registry heads) :
+    Prop :=
+  R.deduction.deduction.inT = (fun _ => false) ∧ R.deduction.deduction.single = []
 
-It applies where the search runs with the four built-in criteria (`Scope`, `CriteriaScope`),
-which `Witness.nonRedundantB` decides, and needs no bridge: the lemma is false over the traces
-they keep whatever its formula (`SearchReachable.not_holds_of_solved`).  For any other criteria,
-the general form (`SearchReachable.attack_of_solved_anyCriteria`) gives the trace without them,
-and the bridge the rest.
+/-- **A solved leaf yields an attack**, which the bundle keeps where its theory has no symbols.
+At a leaf the search reaches from `ctx₀`, the seed of the negation of the lemma `φ`, and leaves
+open, and that passes the solved check, the construction builds a trace and its realization
+(`SolvedForm.build`, `buildRealized`); the trace passes the witness check against `φ`'s negation
+and the checks of the criteria's data (`Witness.nonRedundantB`), the conjunction the kernel
+evaluates before `certify` reports an attack over criteria it decides (`Wanted.accepts`); it is a
+valid trace that realizes the leaf; and where the theory has no symbols (`NoTheorySymbols`), the
+bundle keeps it.
+
+That is the strong form, which needs no bridge: the lemma is false over the traces the bundle
+keeps whatever its formula (`SearchReachable.not_holds_of_solved`).  Over Diffie-Hellman and xor,
+`Witness.nonRedundantB` does not decide normal construction, normal deduction or the commutative
+criterion: there the trace refutes the lemma over every trace, and the bridge the rest (the
+general form, `SearchReachable.not_holds_of_solved_anyCriteria`).
 
 Proved from the scope (`Scope`), from which the invariant holds at the leaf
 (`Reached.invariant`), and the gap of the evaluator (`EvaluatorGap`); that the construction runs on every leaf is proved
@@ -2390,9 +2383,9 @@ Proved from the scope (`Scope`), from which the invariant holds at the leaf
 generates each fresh name once and meets the built-in criteria (`SolvedForm.traceFailure`). -/
 theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (S : Scope registry D ctx₀ heads fresh order)
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (S : Scope registry D ctx₀ heads R F)
     (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry D lemmas ctx₀ φ)
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
@@ -2401,7 +2394,8 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
     ∃ w rz, build registry l = .ok w ∧ buildRealized registry l = .ok (w, rz) ∧
       (check registry φ.neg w && nonRedundantB registry D w) = true ∧
       ∃ dt, registry.ValidTrace dt ∧
-        (Builtin.criteria registry heads fresh order).NonRedundant dt ∧
+        (NoTheorySymbols R →
+          (Builtin.deductionOrderFreshCriteria registry heads R F).NonRedundant dt) ∧
         CtxRealized registry dt l.ctx := by
   obtain ⟨hb, hbr⟩ := built_of_leaf (registry := registry) l
   have hB : BuiltFromSolved registry D lemmas ctx₀ l _ _ :=
@@ -2411,8 +2405,8 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
   have hreplay : (replayD registry (laidTrace registry l.ctx {})).isSome = true := by
     rw [hw]; exact h.replays
   refine ⟨_, _, hb, hbr, ?_, _, hB.validTrace S.model.carrierFacts.terms,
-    Builtin.nonRedundant_of_nonRedundantB hc.transparent hc.kuUnique hc.kdUnique
-      (fun _ => hc.freshNames.2) (fun _ => hc.kdBeforeKu.2) hn,
+    fun ⟨hT, hs⟩ => Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB hT hs
+      hc.transparent hc.kuUnique hc.kdUnique hc.freshNames hc.kdBeforeKu hn,
     hB.realized S.toAnyCriteriaScope hlem⟩
   simp [check, hreplay, hfresh, hB.violates S.toAnyCriteriaScope hlem eval, hn]
 
@@ -2422,7 +2416,7 @@ refutes the lemma over every trace (`Witness.not_holds_of_check`), and, its form
 (`TraceFormula.bridgeableB`), over the traces any criteria `R` keep
 (`RedundancyCriteria.not_holds_iff`, `Witness.not_holdsNonRedundant_of_check_of_bridgeable`),
 whether they keep the built trace or not.  The general form, for criteria
-`Witness.nonRedundantB` does not decide; for the built-in criteria the strong form,
+`Witness.nonRedundantB` does not decide; for the bundle without theory symbols the strong form,
 `SearchReachable.not_holds_of_solved`, needs no bridge. -/
 theorem SearchReachable.not_holds_of_solved_anyCriteria {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
@@ -2436,28 +2430,28 @@ theorem SearchReachable.not_holds_of_solved_anyCriteria {registry : GRuleRegistr
   obtain ⟨w, -, -, -, hc, -⟩ := hl.attack_of_solved_anyCriteria S hlem eval hopen hsolved
   exact fun _ => Witness.not_holdsNonRedundant_of_check_of_bridgeable hc hb
 
-/-- **The lemma is false over the traces the built-in criteria keep**, at a solved leaf of its
-search, whatever its formula: the strong form (`SearchReachable.attack_of_solved`), where the
-search runs with the built-in criteria (`Scope`): the built trace refutes the lemma, and the
-criteria keep it (`Witness.not_holdsNonRedundant_of_check`).  For other criteria, the general
-form, `SearchReachable.not_holds_of_solved_anyCriteria`, takes the bridge. -/
+/-- **The lemma is false over the traces the bundle keeps**, at a solved leaf of its search,
+whatever its formula, where the theory has no symbols: the strong form
+(`SearchReachable.attack_of_solved`): the built trace refutes the lemma, and the bundle keeps it
+(`Witness.not_holdsNonRedundant_of_check`).  Over Diffie-Hellman and xor, the general form,
+`SearchReachable.not_holds_of_solved_anyCriteria`, takes the bridge. -/
 theorem SearchReachable.not_holds_of_solved {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (S : Scope registry D ctx₀ heads fresh order)
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (S : Scope registry D ctx₀ heads R F)
     (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry D lemmas ctx₀ φ)
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
     (hopen : searchCloses registry D l.next l.ctx = false)
-    (hsolved : leafFailure registry D lemmas l = .ok none) :
-    ¬ φ.HoldsNonRedundant registry (Builtin.criteria registry heads fresh order) := by
+    (hsolved : leafFailure registry D lemmas l = .ok none) (hT : NoTheorySymbols R) :
+    ¬ φ.HoldsNonRedundant registry (Builtin.deductionOrderFreshCriteria registry heads R F) := by
   obtain ⟨w, -, -, -, hc, -⟩ := hl.attack_of_solved S hlem eval hopen hsolved
   have hs := S.criteria
   simp only [Bool.and_eq_true] at hc
   exact Witness.not_holdsNonRedundant_of_check hc.1
-    (Builtin.nonRedundant_of_nonRedundantB hs.transparent hs.kuUnique hs.kdUnique
-      (fun _ => hs.freshNames.2) (fun _ => hs.kdBeforeKu.2) hc.2)
+    (Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB hT.1 hT.2 hs.transparent
+      hs.kuUnique hs.kdUnique hs.freshNames hs.kdBeforeKu hc.2)
 
 /-! ## Progress: every other open leaf has a move -/
 
@@ -5011,9 +5005,9 @@ unfolded, its steps without actions that read or conclude a `KD` are followed
 the model's rules pass the requirements of deconstruction before construction. -/
 theorem OpenReachable.nonRedundantB_of_trace {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (S : Scope registry D ctx₀ heads fresh order) {l : OpenLeaf Sig}
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (S : Scope registry D ctx₀ heads R F) {l : OpenLeaf Sig}
     (ho : OpenReachable registry D ctx₀ l) {cert : Certificate Sig}
     (hc : certificate registry l = .ok cert) {why : String}
     (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.trace why)) :
@@ -5031,11 +5025,11 @@ theorem OpenReachable.nonRedundantB_of_trace {registry : GRuleRegistry Sig}
     hinv.actionsUnified (mergePairs_nil_of_mergeFailure M.carrierFacts.terms.constructorsNormal
       hinv.shape S.builtin.kuUnique hmerge)
     hinv.edgesUnified hinv.followed (fun _ _ _ _ hcc => chainUnfolded_of_openGoals hg hcc)
-    (fun _ h => (order.get S.criteria.kdBeforeKu.1).ruleOk h)
+    S.criteria.ruleOk
     (GRuleRegistry.kuLogged_of_B M.kuLogged) M.actionsAlone
     S.criteria.transparent S.criteria.illegalCoerce S.criteria.kdFresh hpat S.criteria.kdUnique
     (mergeMoves_nil_of_mergeFailure hmerge)
-    S.criteria.kdBeforeKu.2 (kdBeforeKuMoves_nil_of_orderFailure S.criteria.kdBeforeKu.2 hord)
+    S.criteria.kdBeforeKu (kdBeforeKuMoves_nil_of_orderFailure S.criteria.kdBeforeKu hord)
 
 /-- **Progress.**  At a leaf the search reaches from `ctx₀` and leaves open, that fails the
 solved check, `acceptedMoves` offers a move, which the search takes: the search is never stuck
@@ -5106,9 +5100,9 @@ No leaf fails only the trace check: there the trace read off the leaf fails only
 The scope (`S`) is read for the invariant and by the proofs of the cases. -/
 theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (S : Scope registry D ctx₀ heads fresh order)
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (S : Scope registry D ctx₀ heads R F)
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
     (hopen : searchCloses registry D l.next l.ctx = false) {f : SolvedForm.Failure Sig}
     (hf : leafFailure registry D lemmas l = .ok (some f)) : HasMove registry D l := by
@@ -5215,7 +5209,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               obtain ⟨cert, he⟩ := AttackerMoves.explainedFailure_of_leafFailure hf
               have hc := (AttackerMoves.chain_of_explainedFailure he).1
               exact AttackerMoves.acceptedMoves_ne_nil_of_openChainAt hf
-                (chainWaitsAt?_eq_none S.criteria.kdBeforeKu.2 hf)
+                (chainWaitsAt?_eq_none S.criteria.kdBeforeKu hf)
                 (chainAtKD_of_leafCloses (leafCloses_eq_false hopen) ho.invariant.chainsAtKD hc)
                 S.model.actionSources
       | formula f =>
@@ -5267,7 +5261,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
             -- its `KD` to its `KU` closes a cycle of orderings
             obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
             have hcyc := VariableWalk.cyclicOrder_of_kdOfVariable S.model.carrierFacts.terms
-              (fresh.get S.criteria.freshNames.1).grounded
+              F.construction.grounded S.criteria.ruleOk
               (GRuleRegistry.kuLogged_of_B S.model.kuLogged) S.criteria.kuUnique
               S.criteria.unions ho.invariant (certificate_nodes hc) hff hp
             exact closed (by unfold leafCloses; simp [hcyc])
@@ -5286,15 +5280,19 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
 
 /-- **An attack from the leaf**: the construction builds a trace and its realization from it
 (`SolvedForm.build`, `buildRealized`), the trace passes the witness check against `φ`'s negation
-and the built-in criteria, the conjunction the kernel evaluates before `certify` reports an
-attack, and it is a valid trace the criteria keep that realizes the leaf. -/
+and the checks of the criteria's data, the conjunction the kernel evaluates before `certify`
+reports an attack, and it is a valid trace that realizes the leaf, which the bundle keeps where
+its theory has no symbols (`NoTheorySymbols`). -/
 def AttackAt (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (φ : TraceFormula Sig) (heads : List (TransparentHead registry))
-    (fresh : Option (FreshNames.Requirements registry))
-    (order : Option (DeconstructionFirst.Requirements registry)) (l : OpenLeaf Sig) : Prop :=
+    (R : DeductionOrder.Requirements registry heads)
+    (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) (l : OpenLeaf Sig) :
+    Prop :=
   ∃ w rz, build registry l = .ok w ∧ buildRealized registry l = .ok (w, rz) ∧
     (check registry φ.neg w && nonRedundantB registry D w) = true ∧
-    ∃ dt, registry.ValidTrace dt ∧ (Builtin.criteria registry heads fresh order).NonRedundant dt ∧
+    ∃ dt, registry.ValidTrace dt ∧
+      (NoTheorySymbols R →
+        (Builtin.deductionOrderFreshCriteria registry heads R F).NonRedundant dt) ∧
       CtxRealized registry dt l.ctx
 
 /-- **A leaf the search stops at for want of a move gives an attack.**  On a model and a seed of
@@ -5343,15 +5341,15 @@ move or a move that costs fuel (`synthPlanE_leaves`), and a leaf without a move 
 (`synthPlanE_stuck_attack`). -/
 theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (S : Scope registry D ctx₀ heads fresh order)
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (S : Scope registry D ctx₀ heads R F)
     (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry D lemmas ctx₀ φ)
     (fuel : Nat) :
     (∃ p, synthPlanE registry D fuel ctx₀ = .ok p) ∨
       ∃ ls, synthPlanE registry D fuel ctx₀ = .error ls ∧ ls ≠ [] ∧
-        ∀ l ∈ ls, OutOfFuel registry D l ∨ AttackAt registry D φ heads fresh order l := by
+        ∀ l ∈ ls, OutOfFuel registry D l ∨ AttackAt registry D φ heads R F l := by
   cases h : synthPlanE registry D fuel ctx₀ with
   | ok p => exact .inl ⟨p, rfl⟩
   | error ls =>
@@ -5372,9 +5370,9 @@ seed of the scope: they are contexts the checker reaches (`synthPlanE_leaves_rea
 nodes are of the registry's rules (`Invariant.nodesOfRegistry`). -/
 theorem synthPlanE_leaves_ruleIn {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {fuel : Nat} {ctx₀ : Ctx Sig} {heads : List (TransparentHead registry)}
-    {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (S : Scope registry D ctx₀ heads fresh order) {p : Plan Sig} {lp : LeafPlan Sig}
+    {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (S : Scope registry D ctx₀ heads R F) {p : Plan Sig} {lp : LeafPlan Sig}
     {acc : LeafAcc Sig} (h : synthPlanE registry D fuel ctx₀ = .ok p)
     (hlp : leafPlanOf registry D false {} (Supply.ofCtx ctx₀) ctx₀ p = some (lp, acc)) :
     ∀ x ∈ acc.leanLeaves, ∀ c ∈ x.1, c.RuleIn registry := by
@@ -5392,9 +5390,9 @@ theorem synthPlanE_leaves_ruleIn {registry : GRuleRegistry Sig}
 the leaves name the registry's rules (`synthPlanE_leaves_ruleIn`). -/
 theorem synthPlanE_leafPlanData {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {fuel : Nat} {ctx₀ : Ctx Sig} {heads : List (TransparentHead registry)}
-    {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (S : Scope registry D ctx₀ heads fresh order) {p : Plan Sig}
+    {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (S : Scope registry D ctx₀ heads R F) {p : Plan Sig}
     (h : synthPlanE registry D fuel ctx₀ = .ok p) :
     ∃ d, leafPlanData registry D ctx₀ p = .ok d := by
   obtain ⟨lp, acc, hlp⟩ :=
@@ -5472,9 +5470,9 @@ resources the search and the kernel take (`LIMITATIONS.md` §6.1): a wrong term 
 refuses, never a theorem. -/
 theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (S : Scope registry D ctx₀ heads fresh order)
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (S : Scope registry D ctx₀ heads R F)
     (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry D lemmas ctx₀ φ)
     (fuel : Nat)
@@ -5544,9 +5542,9 @@ soundness theorem (`checkLeafPlan_sound_graph`) gives this with nothing to prove
 context. -/
 theorem certifyData_plan_refutes {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (S : Scope registry D ctx₀ heads fresh order)
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (S : Scope registry D ctx₀ heads R F)
     (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
     {G : List (GraphSource Sig)} (hsources : ∀ g ∈ G, g.ExtendsOn registry R.NonRedundant)
     (hD : D = R.checkerData.withGraphSources G)
@@ -5653,7 +5651,7 @@ theorem EvaluatorGap.of_certifySeed {registry : GRuleRegistry Sig}
   rw [TraceEval.evalG_of_evalT hd' hneg]
 
 /-- **The scope of the statement about a lemma**: a model (`ModelScope`) whose search runs with
-the four built-in criteria (`CriteriaScope`), and a lemma `φ` with reused lemmas `lemmas`, each
+the bundle (`CriteriaScope`), and a lemma `φ` with reused lemmas `lemmas`, each
 condition on them a Boolean the kernel evaluates:
 * `φ` is closed, as a Tamarin lemma is;
 * the context `certify` searches from, the seed of `φ` with the lemmas seeded into it
@@ -5681,16 +5679,16 @@ proved: the condition stays. -/
 structure LemmaScope (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (φ : TraceFormula Sig) (lemmas : List (ReusableLemma registry))
     (heads : List (TransparentHead registry))
-    (fresh : Option (FreshNames.Requirements registry))
-    (order : Option (DeconstructionFirst.Requirements registry)) : Prop where
+    (R : DeductionOrder.Requirements registry heads)
+    (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) : Prop where
   model : ModelScope registry D
-  criteria : CriteriaScope registry D heads fresh order
+  criteria : CriteriaScope registry D heads R F
   closed : (φ.toNNF true).closed = true
   seed : (Seed.certifySeed φ lemmas).seedScopeB registry.theory = true
   negationDecided : TraceEval.decidesB registry.theory (φ.toNNF false) = true
   guarded : φ.guardedB = true
   /-- **The graph sources are certified over the traces the criteria keep**, beside a source
-  table of the scope (`SourcesCertified`, over the four built-in criteria's non-redundant traces):
+  table of the scope (`SourcesCertified`, over the bundle's non-redundant traces):
   the table's entries are certified by their plan checks (`TableScope.checkedOn`), and every other
   graph source carries its own certificate, as `certify` reads a model's sources for its criteria
   (`CertifiedGraphSourcesOn`).  It is asked here, and not of the model (`GraphScope`), because the
@@ -5701,15 +5699,16 @@ structure LemmaScope (registry : GRuleRegistry Sig)
   it (`SourcesCertified.ofTable`).  Only the statement about a `.spthy` lemma reads it
   (`certify_proves_lemma`). -/
   sourcesCertified : ∃ table, TableScope registry (D.withGraphSources []) table ∧
-    SourcesCertified registry D table (Builtin.criteria registry heads fresh order).NonRedundant
+    SourcesCertified registry D table
+      (Builtin.deductionOrderFreshCriteria registry heads R F).NonRedundant
 
 /-- A lemma of the scope gives a seed of the scope. -/
 theorem LemmaScope.scope {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (S : LemmaScope registry D φ lemmas heads fresh order) :
-    Scope registry D (Seed.certifySeed φ lemmas) heads fresh order :=
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (S : LemmaScope registry D φ lemmas heads R F) :
+    Scope registry D (Seed.certifySeed φ lemmas) heads R F :=
   { model := S.model, seed := SeedScope.of_seedScopeB S.seed, criteria := S.criteria }
 
 /-- **`certify` is never stuck on a lemma of the scope.**  For a model and a lemma `φ` of the scope
@@ -5733,9 +5732,9 @@ lemmas hold on every valid trace (`LemmasHold.of_reused`), and no other hypothes
 (`certifyData_never_stuck`, from which this one follows). -/
 theorem certify_never_stuck {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (S : LemmaScope registry D φ lemmas heads fresh order) (hL : ∀ L ∈ lemmas, L.Holds)
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (S : LemmaScope registry D φ lemmas heads R F) (hL : ∀ L ∈ lemmas, L.Holds)
     (fuel : Nat) (raise : String) (builtinCriteria : Bool) (noun : String)
     (probablyFalse : List String) :
     (∃ p d lp acc, synthPlanE registry D fuel (Seed.certifySeed φ lemmas) = .ok p ∧
@@ -5801,9 +5800,9 @@ model's record is (`RegistryEvidence.eq_ofChecks`; MinimalPSK's in
 `Tamalean/Test/Search/Completeness.lean`). -/
 theorem certify_proves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (S : LemmaScope registry D φ lemmas heads fresh order) (hL : ∀ L ∈ lemmas, L.Holds)
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (S : LemmaScope registry D φ lemmas heads R F) (hL : ∀ L ∈ lemmas, L.Holds)
     (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
     {G : List (GraphSource Sig)} (hsources : ∀ g ∈ G, g.ExtendsOn registry R.NonRedundant)
     (hD : D = R.checkerData.withGraphSources G)
@@ -5830,7 +5829,7 @@ theorem certify_proves {registry : GRuleRegistry Sig}
 
 /-! ## The statement about a `.spthy` lemma -/
 
-/-- **The data `certify` runs with on a model without theory symbols**: the bundle's own data
+/-- **The data `certify` runs with on a model**: the bundle's own data
 (`Builtin.deductionOrderFreshCriteria` with their evidence `Builtin.deductionOrderFreshEvidence`,
 `RedundancyCriteria.checkerData`), with the model's source table `table` as graph sources
 (`SourceEntry.graphSources`), as the frontend registers it. -/
@@ -5846,9 +5845,9 @@ abbrev builtinData (registry : GRuleRegistry Sig) (heads : List (TransparentHead
 /-- **`certify` proves a `.spthy` lemma of the scope, reports an attack on it, or runs out of
 fuel.**  For a model and a lemma `φ` of the scope (`LemmaScope`), where the search runs with the
 data `certify` builds for the model (`builtinData`: the bundle's own data with the model's source
-table as graph sources), on a model without theory symbols, for a lemma whose bridges to the
-registry's attacker the kernel decides (`TraceFormula.stuckInvariantB`), with reused lemmas that
-hold, and with any fuel, what the search from the seed of `φ` answers `certify` is
+table as graph sources), for a lemma whose bridges to the registry's attacker the kernel decides
+(`TraceFormula.stuckInvariantB`), with reused lemmas that hold, and with any fuel, what the
+search from the seed of `φ` answers `certify` is
 
 * a plan, which hands no leaf to Lean's context, and then `φ` holds against the full attacker,
   as a `.spthy` lemma states it (`ModuloTheory.Holds` over
@@ -5860,11 +5859,11 @@ hold, and with any fuel, what the search from the seed of `φ` answers `certify`
 The plan checker's soundness premises are the scope's (`certify_proves`): each graph source is
 an entry of a table of the scope, certified by its plan check with the criteria's own data
 (`TableScope.checkedOn`, `SourceEntry.graphExtendsOn`), or a source that the scope asks to be
-certified over the traces the built-in criteria keep (`LemmaScope.sourcesCertified`), which are
-the bundle's (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`).  The bundle's evidence is
-sound by the model's facts about its rules (`Builtin.deductionOrderFreshEvidence_sound`:
-`MergeFacts`).  The lemma's formula over the traces the criteria keep is the lemma over every
-trace (`RedundancyCriteria.holds_iff`) and against the full attacker
+certified over the traces the bundle keeps (`LemmaScope.sourcesCertified`).  The bundle's
+evidence is sound by the model's facts about its rules
+(`Builtin.deductionOrderFreshEvidence_sound`: `MergeFacts`).  The lemma's formula over the
+traces the criteria keep is the lemma over every trace (`RedundancyCriteria.holds_iff`) and
+against the full attacker
 (`ModuloTheory.holds_withDestructorConstructions_iff`, with the model's
 `FullAttackerRequirements`).  The registry's evidence is the checks' own record, which a model's
 is (`RegistryEvidence.eq_ofChecks`). -/
@@ -5872,12 +5871,9 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory regist
     [FullAttackerRequirements registry]
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
-    {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
     (hm : MergeFacts registry) {table : List (SourceEntry Sig)}
     {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
-    (S : LemmaScope registry (builtinData registry heads hm R F table) φ lemmas heads fresh order)
-    (hT : ∀ g, R.deduction.deduction.inT g = false) (hs : R.deduction.deduction.single = [])
+    (S : LemmaScope registry (builtinData registry heads hm R F table) φ lemmas heads R F)
     (hφ : φ.stuckInvariantB = true) (hL : ∀ L ∈ lemmas, L.Holds)
     (fuel : Nat) (raise : String) (builtinCriteria : Bool) (noun : String)
     (probablyFalse : List String) :
@@ -5900,22 +5896,14 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory regist
             .failure msg) := by
   let := Builtin.deductionOrderFreshEvidence registry heads hm R F
   have := Builtin.deductionOrderFreshEvidence_sound registry heads hm R F
-  obtain ⟨T, hT', hG⟩ := S.sourcesCertified
-  obtain ⟨f, rfl⟩ := Option.isSome_iff_exists.mp S.criteria.freshNames.1
-  obtain ⟨o, rfl⟩ := Option.isSome_iff_exists.mp S.criteria.kdBeforeKu.1
-  -- the bundle keeps the traces the built-in criteria keep
-  have hNR : (Builtin.criteria registry heads (some f) (some o)).NonRedundant =
-      (Builtin.deductionOrderFreshCriteria registry heads R F).NonRedundant :=
-    funext fun _ => propext <| by
-      rw [Builtin.nonRedundant_iff_order, Builtin.nonRedundant_iff_deductionOrderFresh_empty hT hs]
-      tauto
+  obtain ⟨T, hT, hG⟩ := S.sourcesCertified
   -- each graph source is certified: an entry of the scope's table by its plan check, with the
   -- criteria's own data, and every other source by its own certificate
   have hsrc : ∀ g ∈ SourceEntry.graphSources table,
       g.ExtendsOn registry (Builtin.deductionOrderFreshCriteria registry heads R F).NonRedundant :=
     fun g hg => match hG.sources g hg with
-      | .inl ⟨_, he, h⟩ => h ▸ SourceEntry.graphExtendsOn registry _ (hT'.checkedOn _ he)
-      | .inr h => hNR ▸ h
+      | .inl ⟨_, he, h⟩ => h ▸ SourceEntry.graphExtendsOn registry _ (hT.checkedOn _ he)
+      | .inr h => h
   rcases certify_proves S hL (Builtin.deductionOrderFreshCriteria registry heads R F)
       (G := SourceEntry.graphSources table) hsrc rfl fuel raise builtinCriteria
       noun probablyFalse with ⟨d, hc, hl, hh⟩ | ht | hfu

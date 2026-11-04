@@ -1427,20 +1427,25 @@ theorem modelScope : ModelScope registry D where
   names := by decide +kernel
   actionsAlone := by decide +kernel
 
-/-- **MinimalPSK's criteria are in the scope**: the bundle, with the forbidden patterns of
-pairing and of fresh names among its own, and a search that substitutes definitions as soon as
-it has them. -/
+/-- **MinimalPSK's criteria are in the scope**: the bundle, with its forbidden patterns, rules
+that pass deconstruction before construction's check of one rule, and a search that substitutes
+definitions as soon as it has them. -/
 theorem criteriaScope :
-    CriteriaScope registry D [registryPairingHead] (some registryFreshNames)
-      (some registryDeconstructionFirst) :=
-  (CriteriaScope.of_deductionOrderFresh registry_mergeFacts _ _ _ _ (by simp)).withSources _
+    CriteriaScope registry D [registryPairingHead] registryBundle
+      (.ofFreshNames registryFreshNames) :=
+  (CriteriaScope.of_bundle registry_mergeFacts _ _ (by simp)
+    fun _ h => registryDeconstructionFirst.ruleOk h).withSources _
+
+/-- The bundle's theory has no symbols: the attacks over it are in the strong form
+(`SearchReachable.attack_of_solved`, `SearchReachable.not_holds_of_solved`). -/
+example : NoTheorySymbols registryBundle := ⟨rfl, rfl⟩
 
 /-- The same data with the search's substitution of definitions off
 (`tamalean.certifySubstitution false`, for measurements) are outside the criteria's part of the
 scope (`CriteriaScope.eagerSubstitution`), a condition on the tool's configuration, not on the
 model. -/
 example : ¬CriteriaScope registry D.withoutEagerSubstitution [registryPairingHead]
-    (some registryFreshNames) (some registryDeconstructionFirst) :=
+    registryBundle (.ofFreshNames registryFreshNames) :=
   fun h => Bool.false_ne_true h.eagerSubstitution
 
 /-- MinimalPSK's nonce secrecy (`Properties.nonceSecrecyProperty`), as a formula. -/
@@ -1458,7 +1463,7 @@ the scope, the witness evaluator decides its negation, and it is guarded as Tama
 graph sources are its table's entries, which their plan checks certify: no certificate is asked
 of them (`SourcesCertified.ofTable`). -/
 private theorem nonceSecrecyScope : LemmaScope registry D nonceSecrecy [] [registryPairingHead]
-    (some registryFreshNames) (some registryDeconstructionFirst) where
+    registryBundle (.ofFreshNames registryFreshNames) where
   model := modelScope
   criteria := criteriaScope
   closed := by decide +kernel
@@ -1481,12 +1486,12 @@ example (fuel : Nat) := certify_proves nonceSecrecyScope (by simp) HasRedundancy
 attacker, reports an attack on it, or runs out of fuel**, whatever the fuel
 (`certify_proves_lemma`), with no hypothesis left but the kernel's decisions and the model's
 declarations: the lemma's scope above, its bridges to the registry's attacker
-(`TraceFormula.stuckInvariantB`), and its bundle's theory without symbols, decided by the kernel,
-and the model's facts about its rules (`registry_mergeFacts`) and its requirements for the bridge
-to the full attacker (`FullAttackerRequirements`), which the frontend declares.  No table
+(`TraceFormula.stuckInvariantB`), decided by the kernel, and the model's facts about its rules
+(`registry_mergeFacts`) and its requirements for the bridge to the full attacker
+(`FullAttackerRequirements`), which the frontend declares.  No table
 certificate is taken: the scope's table condition gives it. -/
 example (fuel : Nat) := certify_proves_lemma registry_mergeFacts nonceSecrecyScope
-  (fun _ => rfl) rfl (by decide +kernel) (by simp) fuel "" true "attack" []
+  (by decide +kernel) (by simp) fuel "" true "attack" []
 
 end MinimalPSK
 
@@ -2057,10 +2062,11 @@ private def knownFirst : TraceFormula protocolSig :=
 
 /-- **The lemma is in the scope of the statement about a lemma** (`LemmaScope`), with no reused
 lemma. -/
-example : LemmaScope registry knownD knownFirst [] [registryPairingHead]
-    (some registryFreshNames) (some registryDeconstructionFirst) where
+example : LemmaScope registry knownD knownFirst [] [registryPairingHead] registryBundle
+    (.ofFreshNames registryFreshNames) where
   model := knownLateModelScope
-  criteria := CriteriaScope.of_deductionOrderFresh registry_mergeFacts _ _ _ _ (by simp)
+  criteria := CriteriaScope.of_bundle registry_mergeFacts _ _ (by simp)
+    fun _ h => registryDeconstructionFirst.ruleOk h
   closed := by decide +kernel
   seed := by decide +kernel
   negationDecided := by decide +kernel
