@@ -29,6 +29,9 @@ over the model without it.  What is checked here:
 * **a `KU` of a signature**: the case of `KU(sign('m', 'k'))` where `ku_verify` concludes it leaves
   `verify(?1, ?2, ?3) = sign($m, $k)`, where the search used to be stuck.  Both variants clash
   with `sign`.  Proved, as Tamarin proves it;
+* **a message accepted as its own check**: `Accepted(z, z)` leaves `z = verify(s, z, pk(k))`;
+  its irreducible case is closed by the occurs check, which looks inside the application the
+  case says is irreducible.  Proved;
 * **an attack with a junk signature**, which the search for an attack finds over the model with
   its ground equation, with its source table, and the kernel checks there;
 * **an attack the route through the model without the equation lost**: there the first trace
@@ -114,6 +117,28 @@ set_option tamalean.certifyStats true in
 open SendSig in
 example : ModuloTheory.HoldsNonRedundant registry
     (tamarinFormula All x #i. KU(x) @ #i & x = sign("m", "k") ==> Ex #j. KU("m") @ #j & #j < #i) := by
+  certify
+
+/-! ## A message accepted as its own check
+
+`All z #i. Accepted(z, z) @ #i ==> z = true()`: `Accepted(z, z)` unifies with `Accept`'s action
+where `z` is `verify(s, z, pk(k))`.  The split on `verify`'s variants gives `z = true()`, which the
+lemma allows, and the irreducible case `irreducible verify(?3, ?0, pk(~?1));
+verify(?3, ?0, pk(~?1)) = ?0; ?0 ≠ true()`, where the search used to be stuck: `verify` is no
+symbol at which the carrier normalizes argument-wise, so the occurs check did not look inside.
+It now looks inside an application the leaf says is irreducible, whose normal form is its head
+over its arguments' normal forms (`occursClash`). -/
+
+/--
+info: certify: plan of 4 nodes, 2 leaves, all by a reflected closer: openContra ×1, occursClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: solveAction 1, variants 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+-/
+#guard_msgs in
+set_option tamalean.certifyStats true in
+open SigAccept in
+example : ModuloTheory.Holds registry
+    (tamarinFormula All z #i. Accepted(z, z) @ #i ==> z = true()) := by
   certify
 
 /-! ## An attack with a junk signature -/

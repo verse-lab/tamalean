@@ -271,7 +271,7 @@ observation, rule mismatch at equal slots, fresh = function, the or-escape);
 `checkCloserT` adds shapes decided modulo the equational theory
 (`clashEquation`, `openContra`, `sortedClash`, `atomDistinctClash`, the
 occurs check `occursClash`, below the symbols at which the theory normalizes
-argument-wise, and `irreducibleClash`, an irreducible application that cannot
+argument-wise and the applications the context says are irreducible, and `irreducibleClash`, an irreducible application that cannot
 be one) and ordering contradictions: a time-guarded universal against an observation
 ordered before its guard (`timeGuardClash`), `¬(#a < #b)` against an
 ordering that proves `#a < #b` (`orderClash`), a cycle among the `<` atoms,
