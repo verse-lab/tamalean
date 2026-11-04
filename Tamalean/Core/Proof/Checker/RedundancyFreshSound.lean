@@ -1007,38 +1007,40 @@ variable {registry : GRuleRegistry Sig}
 
 /-- **Tamarin's forbidden `KD`** (`hasForbiddenKD`, `Theory/Constraint/Solver/Contradictions.hs`):
 a context that places `KD t` in a state, or records it as the conclusion of a step, for a `t` no
-instance of which has a fresh name, is realized by no trace the criterion keeps: a ground `t`
-without fresh names, or a `t` that after the context's definitions has no fresh name and
-public-sorted variables only.  A step concludes the fact, which the criterion forbids: a
-public-sorted variable is valued as a public constant, and the normal form of a destructor-free
-instance without a fresh name has none either (the carrier's construction laws, `laws`). -/
+instance of which has a fresh name, is realized by no trace the criterion keeps: a `t` whose open
+normal form after the context's definitions applies no destructor and has no fresh name and
+public-sorted variables only.  A step concludes the fact, which the criterion forbids: the value
+of `t` has the normal form of the value of its open normal form, by the carrier's open-comparison
+law (`GTheory.freshSubstStable`); a public-sorted variable is valued as a public constant; and the
+normal form of a destructor-free instance without a fresh name has none either (the carrier's
+construction laws, `laws`). -/
 @[expose] def kdFresh (laws : registry.theory.ConstructionLaws) {Pre : GDetailedTrace Sig → Prop} :
     ForbiddenPattern registry (fun dt => Pre dt ∧ freshNamesCriterion dt) :=
-  ForbiddenPattern.ofFactResolved "kdFresh" kdFreshShape
+  ForbiddenPattern.ofFactResolved "kdFresh" (kdFreshShape registry.theory)
     fun {dt} hn tv res isPub hres hpub F hbad st hst hF => by
       cases F with
       | KD p =>
           rw [evalT_KD] at hF
           have hfresh := hn.2 _ hst _ hF
-          -- the value of `p` has no fresh name: it is the normal form of a destructor-free
-          -- instance without fresh names, which the construction laws keep without them
+          -- the value of `p` has the normal form of the value of its open normal form, which has
+          -- no fresh name: a destructor-free instance without fresh names, which the
+          -- construction laws keep without them
           have hff : (registry.theory.normTerm (p.eval tv)).freshFree = true := by
-            simp only [kdFreshShape] at hbad
-            split at hbad
-            · rename_i hmetas
-              simp only [Bool.and_eq_true] at hbad
-              have hnone : ∀ m ∈ p.metas, False := by simp [List.isEmpty_iff.mp hmetas]
-              exact laws.freshFree _
-                (GTermPattern.destructorFree_eval p hbad.2 fun m hm => (hnone m hm).elim)
-                (GTermPattern.freshFree_eval p hbad.1 fun m hm => (hnone m hm).elim)
-            · simp only [Bool.and_eq_true, List.all_eq_true] at hbad
-              obtain ⟨⟨hq, hco⟩, hm⟩ := hbad
-              rw [← hres p, GTermPattern.evalT_normalize_valuation]
-              exact laws.freshFree _
-                (GTermPattern.destructorFree_eval _ hco fun m hmq =>
-                  GTerm.DestructorFree.of_isConst (hpub m (hm m hmq)))
-                (GTermPattern.freshFree_eval _ hq fun m hmq =>
-                  GTerm.freshFree_of_isConst (hpub m (hm m hmq)))
+            simp only [kdFreshShape, Bool.and_eq_true, List.all_eq_true] at hbad
+            obtain ⟨⟨hq, hco⟩, hm⟩ := hbad
+            have hb : (res p).freshBelow (res p).freshCeil = true :=
+              GTermPattern.freshBelow_of_freshCeil_le _ (Nat.le_refl _)
+            have hstab := registry.theory.freshSubstStable
+              (fun n => if (res p).freshCeil ≤ n then tv ⟨n - (res p).freshCeil⟩ else .fresh n)
+              _ _ (registry.theory.normTerm_idempotent ((res p).encodeMetas (res p).freshCeil))
+            rw [GTermPattern.encodeMetas_substFresh _ tv _ hb,
+              ← GTermPattern.decodeMetas_eval] at hstab
+            rw [← hres p, ← hstab, GTermPattern.evalT_normalize_valuation]
+            exact laws.freshFree _
+              (GTermPattern.destructorFree_eval _ hco fun m hmq =>
+                GTerm.DestructorFree.of_isConst (hpub m (hm m hmq)))
+              (GTermPattern.freshFree_eval _ hq fun m hmq =>
+                GTerm.freshFree_of_isConst (hpub m (hm m hmq)))
           rw [hff] at hfresh
           cases hfresh
       | In _ | Out _ | Fr _ | KU _ | ProtoFact _ _ => simp [kdFreshShape] at hbad
