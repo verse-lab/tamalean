@@ -374,6 +374,8 @@ structure Memo (Sig : GProtocolSignature) where
   /-- Steps that cost no fuel taken on this path since the last that cost some: one costs none
   only while they are fewer than `freeRunBound` (`Memo.freeStep`, `Memo.step`). -/
   freeRun : Nat := 0
+  /-- Steps that cost fuel taken on this path: the depth a heuristic reads (`LeafInfo.depth`). -/
+  depth : Nat := 0
 
 /-- The times one fact-**skeleton** (metavariables erased) is chased on a path before the
 search defers its further chases.  The corpus never chases a skeleton more than twice per path

@@ -221,7 +221,7 @@ the automation tries them.  The head entry is what bare `chase` (and the
 synthesizer) would apply; unnamed head moves are labelled `chase` itself. -/
 def nextSteps (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) : List (String × String) :=
-  match (Search.acceptedMoves registry D ctx {} (Supply.ofCtx ctx)).map (renderStep ctx) with
+  match (Search.pickedMoves registry D ctx {} (Supply.ofCtx ctx)).map (renderStep ctx) with
   | [] => []
   | (t, d) :: rest => (if t.isEmpty then "chase" else t, d) :: rest
 

@@ -100,6 +100,12 @@ register_option tamalean.nativeCheck : Bool := {
 /-- Whether the search substitutes a context's definitions as soon as it has them
 (`Reduction.substitute`, `CriteriaData.eagerSubstitution`), as it does for every model.
 `false` keeps the search that restates observations along an equation, for measurements. -/
+register_option tamalean.heuristic : String := {
+  defValue := ""
+  descr := "the built-in heuristic the search runs with instead of the registry's \
+    (`oldestFirst`, `fewestCases`, `reverse`; empty: the registry's); for measurements"
+}
+
 register_option tamalean.certifySubstitution : Bool := {
   defValue := true
   descr := "certify substitutes a context's definitions as soon as it has them (false: it \
@@ -809,11 +815,41 @@ structure LeafData where
   D : Expr
   graph? : Option GraphData
 
+/-- **The registry's heuristic** (`DefaultHeuristic`), unless it is the search's own order, which
+leaves the search's data as it is; or the built-in one `tamalean.heuristic` names. -/
+def defaultHeuristic? (registry : Expr) : MetaM (Option Expr) := do
+  -- a built-in heuristic the option names, for measurements
+  let sig := (← whnfR (← inferType registry)).getAppArgs[0]!
+  match tamalean.heuristic.get (← getOptions) with
+  | "oldestFirst" => return some (← mkAppOptM ``Heuristic.oldestFirst #[sig])
+  | "fewestCases" => return some (← mkAppOptM ``Heuristic.fewestCases #[sig])
+  | "reverse" => return some (← mkAppOptM ``Heuristic.reverse #[sig])
+  | "" => pure ()
+  | other => throwError "tamalean.heuristic: no built-in heuristic {other}"
+  let some inst ← synthInstance? (← mkAppM ``DefaultHeuristic #[registry]) | return none
+  if inst.getAppFn.isConstOf ``DefaultHeuristic.ofSearchOrder then return none
+  return some (← mkAppOptM ``DefaultHeuristic.heuristic #[none, registry, inst])
+
+/-- **The heuristic `certify` runs with**: the one of its `ranked_by` clause, elaborated at the
+signature `sig`, or else the registry's (`defaultHeuristic?`), for the lemma being proved, the
+last component of the declaration's name.  `none` for the search's own order. -/
+def certifyHeuristic? (sig registry : Expr) (rankedStx? : Option Syntax) :
+    TacticM (Option Expr) := do
+  let h? ← match rankedStx? with
+    | some stx =>
+        pure (some (← instantiateMVars
+          (← elabTermEnsuringType stx (← mkAppM ``Heuristic #[sig]))))
+    | none => defaultHeuristic? registry
+  let some h := h? | return none
+  let decl? : Option Name ← Lean.Elab.Term.getDeclName?
+  let name : String := ((decl?.bind fun n => n.components.getLast?).map (·.toString)).getD ""
+  return some (← mkAppM ``Heuristic.forLemma #[h, mkStrLit name])
+
 /-- The `LeafData` of a leaf entered over the traces the criteria `R` keep (`criteria? = some R`),
 or over every trace (`none`), of `registry`, for `tactic`, with the handwritten graph sources
 `using?` of a `using` clause (`elabUsing`). -/
 def leafData (tactic : String) (registry : Expr) (criteria? : Option Expr)
-    (using? : Option Expr := none) : MetaM LeafData := do
+    (using? : Option Expr := none) (heuristic? : Option Expr := none) : MetaM LeafData := do
   let R ← match criteria? with
     | some R => pure R
     | none => mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry]
@@ -822,14 +858,21 @@ def leafData (tactic : String) (registry : Expr) (criteria? : Option Expr)
   let D ← match graph? with
     | some G => withGraphData D G
     | none => pure D
+  -- the order the search takes its moves in: the one given, else the registry's
+  let heuristic? ← match heuristic? with
+    | some h => pure (some h)
+    | none => defaultHeuristic? registry
+  let D ← match heuristic? with
+    | some h => mkAppM ``CriteriaData.withHeuristic #[D, h]
+    | none => pure D
   return { D, graph? }
 
 /-- The `LeafData` of the current interactive leaf, entered over the traces the criteria of its
 `hnonredundant` keep, with the handwritten graph sources `using?`: what the step tactics search
-and check with. -/
-def stepData (tactic : String) (registry : Expr) (using? : Option Expr := none) :
-    MetaM LeafData := do
-  leafData tactic registry (some (← recoverNonRedundantHyp).1) using?
+and check with.  The search runs with the registry's heuristic, or `heuristic?`. -/
+def stepData (tactic : String) (registry : Expr) (using? : Option Expr := none)
+    (heuristic? : Option Expr := none) : MetaM LeafData := do
+  leafData tactic registry (some (← recoverNonRedundantHyp).1) using? heuristic?
 
 /-- What became of one case of a step (`applyReductionCore`). -/
 inductive CaseOutcome where
@@ -1844,7 +1887,7 @@ reports is solved, or one the search is stuck at, and no trace was asked for. -/
 private def certifyCurrentLeafCore (tacticName failureHint : String)
     (usingStx? : Option Syntax) (fuel : Nat) (lemmasStx? : Option Syntax)
     (attack? : Option (Expr × AttackOver) := none) (overEveryTrace : Bool := false)
-    (noAttackNote : List String := []) :
+    (noAttackNote : List String := []) (rankedStx? : Option Syntax := none) :
     TacticM Unit := do
   let g ← getMainGoal
   let (plan, graph?) ← g.withContext
@@ -1858,6 +1901,7 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     -- the registry's graph sources, with the handwritten ones of a `using` clause in front, which
     -- the search reads as the kernel will
     let ⟨D, graph?⟩ ← leafData tacticName registry criteria? (← elabUsing sig usingStx?)
+      (← certifyHeuristic? sig registry rankedStx?)
     -- the search runs compiled, here in the elaborator: no axiom, no kernel work; it runs once,
     -- and a failure is reported from that search
     let raise := toExpr s!"`{tacticName} {fuel * 2}`"
@@ -2040,7 +2084,8 @@ sources the search has (`groundBase?`); the kernel checks the trace over `regist
 `witness` does.  Where the search over `base` proves the opposite lemma, that says nothing about
 `registry`, and the report says so. -/
 def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option Syntax)
-    (fuel : Nat) (lemmasStx? : Option Syntax) : TacticM Unit := do
+    (fuel : Nat) (lemmasStx? : Option Syntax) (rankedStx? : Option Syntax := none) :
+    TacticM Unit := do
   -- a goal against the full attacker is proved from the same goal against the registry's
   let (goal, full) ← liftFullAttackerWitness goal
   let g ← getMainGoal
@@ -2087,7 +2132,8 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
           let lemmasExpr ← elabLemmas registry lemmasStx?
           -- the registry's graph sources, as `certify` reads them, with the handwritten ones of
           -- a `using` clause in front
-          let D := (← stepData "certify" registry (← elabUsing sig usingStx?)).D
+          let D := (← stepData "certify" registry (← elabUsing sig usingStx?)
+            (← certifyHeuristic? sig registry rankedStx?)).D
           let raise := toExpr s!"`certify {fuel * 2}`"
           let want := mkAppN (mkConst ``Search.Wanted.mk)
             #[sig, goal.formula, toExpr builtinCriteria, mkStrLit noun]
@@ -2245,15 +2291,16 @@ for multiset, a model's own) takes the witness check alone, and the lemma is fal
 the bridge, where its formula is bridgeable.  Where it is not, no trace is built, and the report
 says why. -/
 def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
-    (lemmasStx? : Option Syntax := none) : TacticM Unit := do
+    (lemmasStx? : Option Syntax := none) (rankedStx? : Option Syntax := none) :
+    TacticM Unit := do
   replaceMainGoal [← enterRestrictions (← getMainGoal)]
   let t ← (← getMainGoal).getType
   -- a goal proved by a trace: the trace is built from the search for the opposite lemma
   if let some goal ← Witness.Tactic.witnessGoal? t then
-    certifyWitnessCore goal usingStx? fuel lemmasStx?
+    certifyWitnessCore goal usingStx? fuel lemmasStx? rankedStx?
     return
   if let some goal ← Witness.Tactic.nonRedundantGoal? t then
-    certifyWitnessCore goal usingStx? fuel lemmasStx?
+    certifyWitnessCore goal usingStx? fuel lemmasStx? rankedStx?
     return
   -- what an attack on the lemma must satisfy: its negation, and the criteria where the statement
   -- is over the traces the built-in criteria keep, which `Witness.nonRedundantB` decides
@@ -2294,6 +2341,7 @@ def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
     "(continue by hand from `refute_enter` with \
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
     usingStx? fuel lemmasStx? (attack? := attack?) (noAttackNote := noAttackNote)
+    (rankedStx? := rankedStx?)
 
 /-- `certify_all_traces [fuel] [using S] [with lemmas]` — prove an all-traces lemma **over
 every trace**: `ModuloTheory.Holds registry φ`, or `TraceFormula.Holds registry φ` over
@@ -2413,12 +2461,12 @@ syntax (name := saturateStx) (priority := high) "saturate" (" using " term)? : t
 `fuel` (26 by default), leaving the leaves it cannot close as goals. -/
 syntax (name := refuteStx) "refute" (ppSpace num)? (" using " term)? : tactic
 
-/-- `certify [fuel] [using S] [with lemmas]` — prove a lemma: the search synthesizes a plan,
-compiled, over the traces the model's redundancy criteria keep, and the kernel checks it there,
-with an explicit leaf for every case, each closed by the reflected closer of the search's test that
-closes it, on the constraints the search names; a leaf only a test of a theory with a table of
-variants or a group closes is closed in Lean's context, by `omega` and `grind` with the theory's
-lemma set.  A lemma
+/-- `certify [fuel] [using S] [with lemmas] [ranked_by h]` — prove a lemma: the search synthesizes
+a plan, compiled, over the traces the model's redundancy criteria keep, and the kernel checks it
+there, with an explicit leaf for every case, each closed by the reflected closer of the search's
+test that closes it, on the constraints the search names; a leaf only a test of a theory with a
+table of variants or a group closes is closed in Lean's context, by `omega` and `grind` with the
+theory's lemma set.  A lemma
 stated over every trace is taken there through the bridge, and one stated against the full
 attacker (a `tamarinProperty`) through the bridge to the registry's attacker first.  Where
 the bridge does not apply (the formula mentions `KU`, has a time point that no action or
@@ -2436,9 +2484,13 @@ own) the trace is taken to the traces they keep through the bridge, where the fo
 bridgeable, and such a goal is refused where it is not.  The search reads the registry's graph
 sources, and the handwritten graph sources of a `using` clause in front of them,
 which need a certificate over every trace (`CertifiedGraphSources`) or over the traces the
-criteria keep (`CertifiedGraphSourcesOn`). -/
+criteria keep (`CertifiedGraphSourcesOn`).  It takes its moves in the order of the heuristic `h`
+of a `ranked_by` clause (`Refutation.Heuristic`), or else of the registry's `DefaultHeuristic`,
+the search's own order unless the model gives one; the step tactics read the registry's too.  The
+order changes which plan the search finds and whether its fuel suffices, not what the
+completeness statements say. -/
 syntax (name := certifyStx)
-  "certify" (ppSpace num)? (" using " term)? (" with " term)? : tactic
+  "certify" (ppSpace num)? (" using " term)? (" with " term)? (" ranked_by " term)? : tactic
 
 /-- `certify_leaf [fuel] [using S] [with lemmas]` — `certify` on the current leaf. -/
 syntax (name := certifyLeafStx)
@@ -2476,8 +2528,8 @@ elab_rules : tactic
   | `(tactic| close_suffix $[using $srcs]?) => closeSuffixCore (rawOf srcs)
   | `(tactic| saturate $[using $srcs]?) => closeSuffixCore (rawOf srcs)
   | `(tactic| refute $[$fuel]? $[using $srcs]?) => refuteCore (rawOf srcs) (fuelOf fuel)
-  | `(tactic| certify $[$fuel]? $[using $srcs]? $[with $ls]?) =>
-      certifyCore (rawOf srcs) (fuelOf fuel) (rawOf ls)
+  | `(tactic| certify $[$fuel]? $[using $srcs]? $[with $ls]? $[ranked_by $h]?) =>
+      certifyCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf h)
   | `(tactic| certify_leaf $[$fuel]? $[using $srcs]? $[with $ls]?) =>
       certifyLeafCore (rawOf srcs) (fuelOf fuel) (rawOf ls)
   | `(tactic| certify_all_traces $[$fuel]? $[using $srcs]? $[with $ls]?) =>

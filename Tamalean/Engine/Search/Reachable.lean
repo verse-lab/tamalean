@@ -8,8 +8,9 @@ public import Tamalean.Engine.Search.Driver
 
 `certify` runs one greedy search (`goGreedyMin`).  At a context it does not close at once (its
 leaf test, a forbidden pattern of the criteria, the closing suffix: `searchCloses`), it takes the
-first move `acceptedMoves` offers, records it in its path's bookkeeping (`Memo.step`), and goes
-to every case of the move, each with the case's supply (`searchStep`).  Its fuel and its budget
+first move `acceptedMoves` offers in its heuristic's order (`pickedMoves`), records it in its
+path's bookkeeping (`Memo.step`), and goes to every case of the move, each with the case's supply
+(`searchStep`).  Its fuel and its budget
 of open leaves cut it short.
 
 `SearchReachable` states those steps as an inductive predicate: the leaves the search reaches
@@ -57,10 +58,12 @@ def searchCloses (registry : GRuleRegistry Sig)
     (tryCloseSuffixMin registry D next ctx).isSome
 
 /-- **The leaves the search reaches from the context `ctx₀`**, with the criteria's data `D`: the root, with the ceilings of `ctx₀` for its supply, the empty
-bookkeeping and no path, as `synthPlanE` starts; and every case of the move the search takes at
-a leaf it reaches and does not close at once (`searchCloses`), the head of `acceptedMoves`, with
+bookkeeping and no path, as `synthPlanE` starts; and every case of a move the search may take at
+a leaf it reaches and does not close at once (`searchCloses`), any member of `acceptedMoves`, with
 the case's supply, the bookkeeping updated by the move (`Memo.step`), and the path extended by
 the step, the index of the case and the number of cases, as `combineBranches` records them.  The
+search takes the first in its heuristic's order (`pickedMoves`, `CriteriaData.heuristic`); any
+member is a step here, so the statements over these leaves hold whatever the heuristic.  The
 fuel is not counted: a leaf is reached when some fuel reaches it.  An open leaf's `fuelOut` and
 `unexplored` say why the driver stopped there, and nothing below reads them. -/
 inductive SearchReachable (registry : GRuleRegistry Sig)
@@ -68,12 +71,13 @@ inductive SearchReachable (registry : GRuleRegistry Sig)
   /-- The root: the context, its ceilings for its supply, the empty bookkeeping, no path. -/
   | root : SearchReachable registry D ctx₀
       { next := Supply.ofCtx ctx₀, ctx := ctx₀, memo := {}, fuelOut := false }
-  /-- The case `c`, the `k`-th, of the move `r` the search takes at the leaf `l`. -/
+  /-- The case `c`, the `k`-th, of a move `r` the search may take at the leaf `l`: any accepted
+  move, whatever the heuristic puts first. -/
   | step {l : OpenLeaf Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} {k : Nat}
       {c : Supply × Ctx Sig} :
       SearchReachable registry D ctx₀ l →
       searchCloses registry D l.next l.ctx = false →
-      (acceptedMoves registry D l.ctx l.memo l.next).head? = some (r, cases) →
+      (r, cases) ∈ acceptedMoves registry D l.ctx l.memo l.next →
       cases[k]? = some c →
       SearchReachable registry D ctx₀
         { next := c.1, ctx := c.2,

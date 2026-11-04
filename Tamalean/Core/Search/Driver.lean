@@ -33,16 +33,53 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
 
+/-! ## The heuristic's order -/
+
+/-- **The heuristic only reorders**: the moves in its order are the moves. -/
+theorem mem_orderMoves {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
+    {ms : List (Reduction Sig × List (Supply × Ctx Sig))}
+    {x : Reduction Sig × List (Supply × Ctx Sig)} :
+    x ∈ orderMoves D ctx memo next ms ↔ x ∈ ms := by
+  unfold orderMoves
+  split
+  · rfl
+  · simp only [List.mem_append, List.mem_map, List.mem_mergeSort]
+    constructor
+    · rintro (h | ⟨_, ⟨⟨m, i⟩, hp, rfl⟩, rfl⟩)
+      · exact (List.mem_filter.mp h).1
+      · exact (List.mem_filter.mp (List.fst_mem_of_mem_zipIdx hp)).1
+    · intro hx
+      by_cases hw : x.2.isEmpty = true
+      · exact .inl (List.mem_filter.mpr ⟨hx, hw⟩)
+      · right
+        have hr : x ∈ ms.filter (!·.2.isEmpty) := List.mem_filter.mpr ⟨hx, by simpa using hw⟩
+        rw [← List.zipIdx_map_fst 0 (ms.filter _)] at hr
+        obtain ⟨⟨m, i⟩, hp, rfl⟩ := List.mem_map.mp hr
+        exact ⟨_, ⟨(m, i), hp, rfl⟩, rfl⟩
+
+/-- The moves in the heuristic's order are the accepted moves. -/
+theorem mem_pickedMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {x : Reduction Sig × List (Supply × Ctx Sig)} :
+    x ∈ pickedMoves registry D ctx memo next ↔ x ∈ acceptedMoves registry D ctx memo next :=
+  mem_orderMoves
+
+/-- The heuristic's order has a move exactly where the search accepts one. -/
+theorem pickedMoves_eq_nil {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} :
+    pickedMoves registry D ctx memo next = [] ↔ acceptedMoves registry D ctx memo next = [] := by
+  simp only [List.eq_nil_iff_forall_not_mem, mem_pickedMoves]
+
 /-! ## The step -/
 
 /-- **A move of the search is a step of its model**: where the search takes the move `r`, it does
-not close the leaf at once, and `r` is the first move `acceptedMoves` offers. -/
+not close the leaf at once, and `r` is a move `acceptedMoves` offers: the first in the
+heuristic's order (`pickedMoves`). -/
 theorem searchStep_eq_move {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {memo : Memo Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (h : searchStep registry D next ctx memo = .move r cases) :
     searchCloses registry D next ctx = false ∧
-      (acceptedMoves registry D ctx memo next).head? = some (r, cases) := by
+      (r, cases) ∈ acceptedMoves registry D ctx memo next := by
   unfold searchStep at h
   unfold searchCloses
   by_cases hc : (leafCloses registry ctx || patternCloses D ctx) = true
@@ -55,7 +92,7 @@ theorem searchStep_eq_move {registry : GRuleRegistry Sig}
         cases h
     | none =>
         rw [hs] at h
-        cases hm : acceptedMoves registry D ctx memo next with
+        cases hm : pickedMoves registry D ctx memo next with
         | nil =>
             rw [hm] at h
             cases h
@@ -64,7 +101,9 @@ theorem searchStep_eq_move {registry : GRuleRegistry Sig}
             obtain ⟨r', cases'⟩ := m
             cases h
             simp only [Bool.not_eq_true] at hc
-            simp [hc]
+            refine ⟨by simp [hc], mem_pickedMoves.mp ?_⟩
+            rw [hm]
+            exact List.mem_cons_self
 
 /-- **Where the search has no move, its model has none**: it does not close the leaf at once, and
 `acceptedMoves` offers nothing. -/
@@ -85,10 +124,10 @@ theorem searchStep_eq_stuck {registry : GRuleRegistry Sig}
         cases h
     | none =>
         rw [hs] at h
-        cases hm : acceptedMoves registry D ctx memo next with
+        cases hm : pickedMoves registry D ctx memo next with
         | nil =>
             simp only [Bool.not_eq_true] at hc
-            simp [hc]
+            exact ⟨by simp [hc], pickedMoves_eq_nil.mp hm⟩
         | cons m ms =>
             rw [hm] at h
             cases h

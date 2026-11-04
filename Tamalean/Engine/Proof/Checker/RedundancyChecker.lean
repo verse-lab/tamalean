@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.RefutationChecker
+public import Tamalean.Engine.Proof.Checker.Heuristic
 public import Tamalean.Engine.Proof.Sources.SourceCases
 public import Tamalean.Engine.Proof.Sources.GraphSources
 import Tamalean.Engine.NonRedundant.GuardedInvariance
@@ -157,6 +158,10 @@ structure CriteriaData (Sig : GProtocolSignature) where
   (`SourceEntry.graphSources`).  A plan checked with some is proved by
   `checkLeafPlan_sound_graph`, which takes their certificates. -/
   graphSources : List (GraphSource Sig) := []
+  /-- The order in which the search takes its moves (`Refutation.Heuristic`), the search's own by
+  default.  No checker reads it, and the completeness statements hold whatever it is
+  (`Search.SearchReachable`). -/
+  heuristic : Heuristic Sig := .searchOrder
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
 its leaves by the checker's own closer and never by a pattern. -/
@@ -167,6 +172,11 @@ its leaves by the checker's own closer and never by a pattern. -/
 equation instead of substituting definitions, for measurements (`tamalean.certifySubstitution`). -/
 def CriteriaData.withoutEagerSubstitution (D : CriteriaData Sig) : CriteriaData Sig :=
   { D with eagerSubstitution := false }
+
+/-- The same data with the heuristic `h`: what the search runs with under `certify … ranked_by h`,
+or a model's `DefaultHeuristic`. -/
+def CriteriaData.withHeuristic (D : CriteriaData Sig) (h : Heuristic Sig) : CriteriaData Sig :=
+  { D with heuristic := h }
 
 /-- The same data with the graph sources `S`: what a plan that uses them is checked with. -/
 def CriteriaData.withGraphSources (D : CriteriaData Sig) (S : List (GraphSource Sig)) :

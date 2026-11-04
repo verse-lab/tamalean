@@ -1,0 +1,139 @@
+module
+
+import Tamalean.Core
+import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Core
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+
+/-!
+# The order in which the search takes its moves
+
+The search takes its moves in the order of a heuristic (`Refutation.Heuristic`), the search's own
+by default: a model gives one as an instance (`DefaultHeuristic`), and `certify … ranked_by h`
+overrides it for one call.  What is checked here:
+
+* the model the completeness statements are about steps by any accepted move, not only the first
+  (`Search.SearchReachable.step`), so the statements hold whatever the heuristic;
+* the search's own order leaves the moves as they are, and the keys compare lexicographically,
+  the larger first;
+* `certify` proves one lemma under each built-in order, by plans of different sizes, and with a
+  model's own heuristic, which an instance gives.
+-/
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+
+namespace Tamalean.Test.Search.Heuristics
+
+/-! ## The model steps by any accepted move -/
+
+/-- **The weak form of the model's step**: any member of `acceptedMoves` is a step, whatever the
+heuristic puts first.  A proof that needs the first move would undo this. -/
+example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx₀ : Ctx Sig} {l : Search.OpenLeaf Sig} {r : Reduction Sig}
+    {cases : List (Supply × Ctx Sig)} {k : Nat} {c : Supply × Ctx Sig}
+    (hl : Search.SearchReachable registry D ctx₀ l)
+    (hopen : Search.searchCloses registry D l.next l.ctx = false)
+    (hmem : (r, cases) ∈ Search.acceptedMoves registry D l.ctx l.memo l.next)
+    (hk : cases[k]? = some c) :
+    Search.SearchReachable registry D ctx₀
+      { next := c.1, ctx := c.2, memo := Search.Memo.step registry D l.ctx l.memo r l.next,
+        fuelOut := false, path := l.path ++ [⟨l.next, l.ctx, r, k, cases.length⟩] } :=
+  .step hl hopen hmem hk
+
+/-! ## The order -/
+
+/-- The search's own order leaves the moves as they are. -/
+example {Sig : GProtocolSignature} (ctx : Ctx Sig) (memo : Search.Memo Sig) (next : Supply)
+    (ms : List (Reduction Sig × List (Supply × Ctx Sig))) :
+    Search.orderMoves ({} : CriteriaData Sig) ctx memo next ms = ms := rfl
+
+-- The keys compare lexicographically, the larger first; a missing component counts as `0`.
+#guard keyGE [2] [1]
+#guard !keyGE [1] [2]
+#guard keyGE [1, 0] [1, -1]
+#guard keyGE [] [-1]
+#guard !keyGE [] [1]
+#guard keyGE [0] []
+
+/-! ## One lemma under each order
+
+Nonce secrecy under a key the protocol never sends: the search's own order closes it in 12 nodes,
+and each built-in order in 13, by an extra premise step. -/
+
+tamarin_theory Wrap
+builtins: symmetric-encryption
+rule Key: [ Fr(~k) ] --> [ !Key(~k) ]
+rule Send: [ !Key(k), Fr(~m) ] --[ Secret(~m) ]-> [ Out(senc(~m, k)) ]
+end
+
+/--
+info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: solveAction 4, freshUnique 3, openExistsAction 1, substitute 1; 1 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 2 of them below a freshUnique at its case
+-/
+#guard_msgs in
+set_option tamalean.certifyStats true in
+open Wrap in
+example : ModuloTheory.Holds registry
+    (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
+  certify
+
+/--
+info: certify: plan of 13 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: solveAction 4, freshUnique 3, openExistsAction 1, solvePremise 1, substitute 1; 1 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 2 of them below a freshUnique at its case
+-/
+#guard_msgs in
+set_option tamalean.certifyStats true in
+open Wrap in
+example : ModuloTheory.Holds registry
+    (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
+  certify ranked_by .oldestFirst
+
+/--
+info: certify: plan of 13 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: solveAction 4, freshUnique 3, openExistsAction 1, solvePremise 1, substitute 1; 1 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 2 of them below a freshUnique at its case
+-/
+#guard_msgs in
+set_option tamalean.certifyStats true in
+open Wrap in
+example : ModuloTheory.Holds registry
+    (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
+  certify ranked_by .fewestCases
+
+/--
+info: certify: plan of 13 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: solveAction 4, freshUnique 3, openExistsAction 1, solvePremise 1, substitute 1; 1 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 2 of them below a freshUnique at its case
+-/
+#guard_msgs in
+set_option tamalean.certifyStats true in
+open Wrap in
+example : ModuloTheory.Holds registry
+    (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
+  certify ranked_by .reverse
+
+/-! ## A model's own heuristic -/
+
+section Instance
+
+/-- The model's heuristic: the fewest cases first. -/
+local instance : DefaultHeuristic Wrap.registry := ⟨.fewestCases⟩
+
+-- `certify` takes the instance: the plan is the one `ranked_by .fewestCases` gives
+/--
+info: certify: plan of 13 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: solveAction 4, freshUnique 3, openExistsAction 1, solvePremise 1, substitute 1; 1 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 2 of them below a freshUnique at its case
+-/
+#guard_msgs in
+set_option tamalean.certifyStats true in
+open Wrap in
+example : ModuloTheory.Holds registry
+    (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
+  certify
+
+end Instance
+
+end Tamalean.Test.Search.Heuristics
