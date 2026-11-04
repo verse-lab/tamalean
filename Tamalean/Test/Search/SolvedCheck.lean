@@ -427,7 +427,9 @@ example : ∃ dt, registry.ValidTrace dt ∧
   Witness.realized_of_realizesB (w := knownUnsentTrace) (tv := knownUnsentRealization.tv)
     (iv := knownUnsentRealization.iv) (π := knownUnsentRealization.π) (by decide +kernel)
     (by decide +kernel)
-    (Builtin.nonRedundant_of_checkerData registry_mergeFacts (by decide +kernel))
+    (Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB
+      (D := (HasRedundancyCriteria.criteria (registry := registry)).checkerData) rfl rfl rfl rfl rfl
+      rfl rfl (by decide +kernel))
     (by decide +kernel) (by decide +kernel)
 
 end Tamalean.Test.Search.SolvedCheck.Conditions
@@ -1087,6 +1089,7 @@ example : tamarinProperty All m n #i. Sent(m, n) @ #i ==> not (Ex #j. K(⟨n, m�
 
 /--
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+The redundancy elimination of the model's criteria changes the trace built from a leaf of the search (16 steps) into the one below.
 attack trace (16 steps; ~n is a fresh name, $c a public name):
    0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
    1. fr: [] --[FreshBuiltin(~1)]-> [Fr(~1)]
@@ -1099,8 +1102,8 @@ attack trace (16 steps; ~n is a fresh name, $c a public name):
    8. coerce: [KD(~2)] --[KU(~2)]-> [KU(~2)]
    9. kd_sdec: [KD(senc(pair(~0, ~1), ~2)), KU(~2)] --[]-> [KD(pair(~0, ~1))]
   10. kd_snd: [KD(pair(~0, ~1))] --[]-> [KD(~1)]
-  11. coerce: [KD(~1)] --[KU(~1)]-> [KU(~1)]
-  12. kd_fst: [KD(pair(~0, ~1))] --[]-> [KD(~0)]
+  11. kd_fst: [KD(pair(~0, ~1))] --[]-> [KD(~0)]
+  12. coerce: [KD(~1)] --[KU(~1)]-> [KU(~1)]
   13. coerce: [KD(~0)] --[KU(~0)]-> [KU(~0)]
   14. ku_pair: [KU(~1), KU(~0)] --[KU(pair(~1, ~0))]-> [KU(pair(~1, ~0))]
   15. isend: [KU(pair(~1, ~0))] --[K(pair(~1, ~0))]-> [In(pair(~1, ~0))]

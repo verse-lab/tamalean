@@ -742,12 +742,14 @@ example : ∀ ctx ∈ [constStep, constStepDefined],
 
 /-- So does the plan checker, on the plan that takes the step and stops there: the case in which
 the chain ends is an obligation, and the case of `kd_sdec` is closed by the pattern (the
-fresh-names criterion's, the second of the model's). -/
-example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
+fresh-names criterion's, the last of the model's). -/
+example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
+    "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument",
+    "kdFresh"] := rfl
 
 example : (checkLeafPlan registry D (chainOf (sencP cP (mv 0)) (mv 1) 0 1)
     (.reduce (.chainStep ⟨0⟩ 0 ⟨1⟩ 0)
-      [.leaf .lean, .leaf (.closer (.pattern 1) [1])])).map (·.length) = some 1 := by
+      [.leaf .lean, .leaf (.closer (.pattern 7) [1])])).map (·.length) = some 1 := by
   decide +kernel
 
 /-- A `KD` conclusion of a node, of a ground term without a fresh name: the receipt of it. -/

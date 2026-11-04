@@ -328,17 +328,23 @@ abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 its arity… -/
 example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide
 
-/-- …and the forbidden pattern `illegalCoerce`, then fresh names' `kdFresh` (`FreshNames`). -/
-example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
+/-- …and the forbidden patterns: those of normal construction and normal deduction, which a model
+without theory symbols never meets, `illegalCoerce`, and fresh names' `kdFresh` (`FreshNames`). -/
+example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
+    "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument",
+    "kdFresh"] := rfl
 
-/-- The traces they keep: those without a coerced pair, without a deconstructed message without a
-fresh name, with the merges (`Merges`), and with deconstruction before construction
-(`DeconstructionFirst`). -/
+/-- The traces they keep: those of the built-in criteria
+(`Builtin.nonRedundant_iff_deductionOrderFresh_empty`), without a coerced pair, without a
+deconstructed message without a fresh name, with the merges (`Merges`), and with deconstruction
+before construction (`DeconstructionFirst`). -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       ((((True ∧ StepLocal (NoTransparentCoerce registry [registryPairingHead]) dt) ∧
         freshNamesCriterion dt) ∧ MergedBy GFact.isKU dt) ∧ MergedBy GFact.isKD dt) ∧
-        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt := Iff.rfl
+        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt :=
+  Builtin.nonRedundant_iff_deductionOrderFresh_empty (fresh := registryFreshNames)
+    (order := registryDeconstructionFirst) (fun _ => rfl) rfl
 
 /-! ## Which models split eagerly -/
 
@@ -426,11 +432,12 @@ example : (pairingEliminate registry [registryPairingHead] dt).map (·.lawfulRul
       "irecv", "kd_sdec", "kd_fst", "coerce", "kd_snd", "coerce", "ku_pair", "isend"] := by
   decide
 
-/-- …and the model's fresh names, which come next, construct the public `'1'` instead of
-projecting and coercing it: -/
+/-- …and the model's deconstruction before construction with fresh names, which comes last,
+constructs the public `'1'` instead of projecting and coercing it, and receives the message before
+it coerces the key: -/
 example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "registerPsk", "fr", "initA", "fr", "i1Send", "revealPsk", "irecv", "coerce",
-      "irecv", "kd_sdec", "pub", "kd_snd", "coerce", "ku_pair", "isend"] := by
+    ["fr", "registerPsk", "fr", "initA", "fr", "i1Send", "revealPsk", "irecv", "irecv",
+      "coerce", "kd_sdec", "pub", "kd_snd", "coerce", "ku_pair", "isend"] := by
   decide
 
 /-- …which still replay… -/
@@ -498,13 +505,15 @@ example : checkPlan registry coerceCtx (.close .contra) = false := by decide
 example : checkPlanR registry criteria.checkerData coerceCtx (.close .contra) = true := by
   decide
 
-/-- The plan checker closes it by that pattern, the first of the criteria. -/
-example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
+/-- The plan checker closes it by that pattern, the sixth of the criteria. -/
+example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
+    "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument",
+    "kdFresh"] := rfl
 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
   checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 0) [0])) coerceCtx [] (by decide) (by simp)
+    (.leaf (.closer (.pattern 5) [0])) coerceCtx [] (by decide) (by simp)
 
 /-! ## A pair behind a variable
 
@@ -549,7 +558,7 @@ example : checkPlanR registry criteria.checkerData
 theorem coercePairCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coercePairCtx :=
   checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 0) [0, 1])) coercePairCtx [] (by decide) (by simp)
+    (.leaf (.closer (.pattern 5) [0, 1])) coercePairCtx [] (by decide) (by simp)
 
 /-- A logged `KU(?1)` at `#0`, with `?1 = <'1', ?0>`. -/
 private def splitVarCtx : Ctx S := [Constraint.eqTerm v pairPat, Constraint.observed (.KU v) ⟨0⟩]

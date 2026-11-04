@@ -1075,6 +1075,14 @@ private def elabGenerated (src : String) : TermElabM Expr := do
   criteria are those: `Builtin.deductionCriteria`, with normal deduction right after normal
   construction, and, under Diffie-Hellman, with deconstruction before construction on top
   (`Builtin.deductionOrderCriteria`).
+* For every model without theory symbols and without a union that passes the requirements of
+  fresh names and of deconstruction before construction, and whose registry is the default
+  attacker followed by its rules with its rules that read `KD` and its carrier as normal
+  deduction asks (`{registry}Bundle`, `DeductionOrder.Requirements.ofEmpty`, decided by the
+  kernel), the criteria are the same bundle as for a model over Diffie-Hellman or xor, with the
+  theory that has no symbols (`Builtin.deductionOrderFreshCriteria`): they keep the traces of the
+  built-in criteria with both (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`).  A model
+  that fails a check of it keeps the built-in criteria.
 
 Every model also registers the checker's evidence for its criteria and the evidence's certificate
 (`ReductionEvidenceSound`), whose requirements the kernel decides once too, in named theorems: the
@@ -1192,6 +1200,17 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
   -- Normal deduction sits right after normal construction, under pairing, the merges and the
   -- commutative criterion: the criteria and their evidence are then the hook's.
   let deduction ← if comm then deduction? head merges normalName commName else pure none
+  -- Without theory symbols, the same criteria with the theory that has none, where the kernel
+  -- decides their checks; else the built-in ones.
+  let bundleName := s!"{registry}Bundle"
+  let bundle ← if fresh && order && !normal && union?.isNone then
+      tryEmitCmd (s!"set_option Elab.async false in\n" ++
+        s!"def {bundleName} : Tamalean.Core.DeductionOrder.Requirements {registry} [{head}] :=\n" ++
+        s!"  .ofEmpty _ ⟨axioms, [{ps}], {thys}, ⟨rfl, by decide +kernel⟩⟩ {orderName}\n" ++
+        "    (by decide +kernel) (by decide +kernel)")
+    else pure false
+  let bundleArgs := s!"{registry} [{head}] {bundleName} (.ofFreshNames {freshName})"
+  let bundleEvidence := s!"{registry} [{head}] {merges} {bundleName} (.ofFreshNames {freshName})"
   emitCmd (s!"instance : Tamalean.Core.HasRedundancyCriteria {registry} where\n" ++
     (if let some (criteria, _, _) := deduction then s!"  criteria := {criteria}"
       else if union then
@@ -1199,6 +1218,8 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
       else if comm then
         s!"  criteria := Tamalean.Core.Builtin.withCommutative {registry} [{head}]{opts} " ++
           s!"(hc := {commName})"
+      else if bundle then
+        s!"  criteria := Tamalean.Core.Builtin.deductionOrderFreshCriteria {bundleArgs}"
       else s!"  criteria := Tamalean.Core.Builtin.criteria {registry} [{head}]{opts}"))
   let (evidence, sound) :=
     if union then
@@ -1222,7 +1243,10 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
     else (evidence, sound)
   let (evidence, sound) := match deduction with
     | some (_, evidence, sound) => (evidence, sound)
-    | none => (evidence, sound)
+    | none => if bundle then
+        (s!"Tamalean.Core.Builtin.deductionOrderFreshEvidence {bundleEvidence}",
+          s!"Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound {bundleEvidence}")
+      else (evidence, sound)
   emitCmd ("instance : Tamalean.Core.Refutation.Checker.ReductionEvidence " ++
     s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++ evidence)
   emitCmd ("instance : Tamalean.Core.Refutation.Checker.ReductionEvidenceSound " ++

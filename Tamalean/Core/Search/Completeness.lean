@@ -41,6 +41,7 @@ import Tamalean.Core.Search.SeedSound
 import Tamalean.Core.Search.GuardedSeed
 public import Tamalean.Core.Proof.Checker.LemmaReuseSound
 public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
+public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrderFree
 public import Tamalean.Core.Search.ProgressMoves
 public import Tamalean.Core.Search.OrderMoves
 public import Tamalean.Core.Search.FreshMoves
@@ -103,17 +104,18 @@ from them, and a fourth, of what `certify` gets, from the third:
   the lemma, over the traces the criteria keep, reports an attack, or runs out of fuel
   (`certify_proves`), with nothing assumed of `omega` or `grind`.
 * **`certify` proves a `.spthy` lemma** (`certify_proves_lemma`).  On the data `certify` builds
-  for a model (`builtinData`: the built-in criteria's own data, with the model's source table as
-  graph sources), the plan checker's soundness premises are the scope's: the scope asks that each
+  for a model without theory symbols (`bundleData`: the bundle's own data, with the model's
+  source table as graph sources), the plan checker's soundness premises are the scope's: the scope asks that each
   entry of the table be checked with the criteria's own data and have no leaf closed in Lean's
   context, which is the entry's certificate (`TableScope.checkedOn`), and that every other graph
   source be certified over the traces the criteria keep (`LemmaScope.sourcesCertified`).  For a
   lemma whose bridges
   the kernel decides (`TraceFormula.stuckInvariantB`), the lemma then holds as the `.spthy` file
   states it, over every trace against the full attacker.  What is left are the kernel's decisions
-  and the model's declarations: its facts about its rules (`SplitFacts`, `MergeFacts`), the
-  requirements of fresh names and of deconstruction before construction, and those of the bridge
-  to the full attacker (`FullAttackerRequirements`), which the frontend declares.
+  and the model's declarations: its facts about its rules (`MergeFacts`), the requirements of the
+  bundle (`DeductionOrder.Requirements`, `DeductionOrder.FreshRequirements`), of fresh names and
+  of deconstruction before construction, and those of the bridge to the full attacker
+  (`FullAttackerRequirements`), which the frontend declares.
 
 All three are stated over total functions only: the search's steps (`searchStep`,
 `acceptedMoves`, `Memo.step`, the closing tests), the solved check (`SolvedForm.leafFailure`,
@@ -522,8 +524,9 @@ variable {Sig : GProtocolSignature}
 data `D`: the four built-in ones, pairing on the transparent heads `heads`, fresh names
 (`fresh`), both merges, and deconstruction before construction (`order`), without union elements
 and without normal construction (`Builtin.criteria registry heads fresh order`).  `D` is their
-data, as `RedundancyCriteria.checkerData` reads it off them (`CriteriaScope.of_builtin`), with a
-source table or not; the fields below are what the statements read of it.  The search
+data, as `RedundancyCriteria.checkerData` reads it off them (`CriteriaScope.of_builtin`), or the
+data of the bundle, which keeps their traces on a model without theory symbols
+(`CriteriaScope.of_deductionOrderFresh`), with a source table or not; the fields below are what the statements read of it.  The search
 substitutes definitions as soon as it has them (`eagerSubstitution`), as `certify` does by
 default: a condition on the tool's configuration, not on a model.  Its forbidden patterns
 include those of pairing and of fresh names (`illegalCoerce`, `kdFresh`), with which the search
@@ -660,6 +663,42 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
     refine mem_patterns_extend_left (mem_patterns_extend_left (mem_patterns_extend_left
       (mem_patterns_extend_right ?_)))
     simp [freshNamesStep, Core.kdFresh, ForbiddenPattern.ofFactResolved]
+  eagerSubstitution := rfl
+
+/-- **The data of the bundle are in the scope**: those of the built-in criteria with normal
+deduction, deconstruction before construction and fresh names
+(`Builtin.deductionOrderFreshCriteria`), with their evidence
+(`Builtin.deductionOrderFreshEvidence`), which a model of the frontend without theory symbols
+declares.  The scope reads only the data, which include the forbidden patterns of pairing and of
+fresh names; any requirements of fresh names and of deconstruction before construction name the
+traces its statements are over, which are the bundle's on such a model
+(`Builtin.nonRedundant_iff_deductionOrderFresh_empty`). -/
+theorem CriteriaScope.of_deductionOrderFresh {registry : GRuleRegistry Sig}
+    {heads : List (TransparentHead registry)} (hm : MergeFacts registry)
+    (R : DeductionOrder.Requirements registry heads)
+    (F : DeductionOrder.FreshRequirements registry R.deduction.deduction)
+    (fresh : FreshNames.Requirements registry) (order : DeconstructionFirst.Requirements registry)
+    (hh : heads ≠ []) :
+    CriteriaScope registry
+      (@RedundancyCriteria.checkerData Sig registry
+        (Builtin.deductionOrderFreshCriteria registry heads R F)
+        (Builtin.deductionOrderFreshEvidence registry heads hm R F))
+      heads (some fresh) (some order) where
+  transparent := rfl
+  pairing := hh
+  kuUnique := rfl
+  kdUnique := rfl
+  freshNames := ⟨rfl, rfl⟩
+  kdBeforeKu := ⟨rfl, rfl⟩
+  unions := rfl
+  illegalCoerce := by
+    refine mem_patterns_extend_left (mem_patterns_extend_left (mem_patterns_extend_left
+      (mem_patterns_extend_left (mem_patterns_extend_right ?_))))
+    simp [pairingStep, ForbiddenPattern.weaken, Core.illegalCoerce, ForbiddenPattern.ofStepResolved]
+  kdFresh := by
+    refine mem_patterns_extend_right ?_
+    simp [DeductionOrder.freshStep, ForbiddenPattern.weaken, Core.kdFresh,
+      ForbiddenPattern.ofFactResolved]
   eagerSubstitution := rfl
 
 /-- **An entry of a source table of the scope**: it has no seeds (`SourceEntry.seeds`), so its plan
@@ -5791,24 +5830,25 @@ theorem certify_proves {registry : GRuleRegistry Sig}
 
 /-! ## The statement about a `.spthy` lemma -/
 
-/-- **The data `certify` runs with on a model**: the built-in criteria's own data
-(`Builtin.criteria` with their evidence `Builtin.evidence`, `RedundancyCriteria.checkerData`),
-with the model's source table `table` as graph sources (`SourceEntry.graphSources`), as the
-frontend registers it. -/
-abbrev builtinData (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
-    (hm : MergeFacts registry) (fresh : Option (FreshNames.Requirements registry))
-    (order : Option (DeconstructionFirst.Requirements registry)) (table : List (SourceEntry Sig)) :
-    CriteriaData Sig :=
-  (@RedundancyCriteria.checkerData Sig registry (Builtin.criteria registry heads fresh order)
-    (Builtin.evidence registry heads hm fresh order)).withGraphSources
+/-- **The data `certify` runs with on a model without theory symbols**: the bundle's own data
+(`Builtin.deductionOrderFreshCriteria` with their evidence `Builtin.deductionOrderFreshEvidence`,
+`RedundancyCriteria.checkerData`), with the model's source table `table` as graph sources
+(`SourceEntry.graphSources`), as the frontend registers it. -/
+abbrev bundleData (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
+    (hm : MergeFacts registry) (R : DeductionOrder.Requirements registry heads)
+    (F : DeductionOrder.FreshRequirements registry R.deduction.deduction)
+    (table : List (SourceEntry Sig)) : CriteriaData Sig :=
+  (@RedundancyCriteria.checkerData Sig registry
+    (Builtin.deductionOrderFreshCriteria registry heads R F)
+    (Builtin.deductionOrderFreshEvidence registry heads hm R F)).withGraphSources
     (SourceEntry.graphSources table)
 
 /-- **`certify` proves a `.spthy` lemma of the scope, reports an attack on it, or runs out of
 fuel.**  For a model and a lemma `φ` of the scope (`LemmaScope`), where the search runs with the
-data `certify` builds for the model (`builtinData`: the built-in criteria's own data with the
-model's source table as graph sources), for a lemma whose bridges to the registry's attacker the
-kernel decides (`TraceFormula.stuckInvariantB`), with reused lemmas that hold, and with any fuel,
-what the search from the seed of `φ` answers `certify` is
+data `certify` builds for the model (`bundleData`: the bundle's own data with the model's source
+table as graph sources), on a model without theory symbols, for a lemma whose bridges to the
+registry's attacker the kernel decides (`TraceFormula.stuckInvariantB`), with reused lemmas that
+hold, and with any fuel, what the search from the seed of `φ` answers `certify` is
 
 * a plan, which hands no leaf to Lean's context, and then `φ` holds against the full attacker,
   as a `.spthy` lemma states it (`ModuloTheory.Holds` over
@@ -5820,53 +5860,61 @@ what the search from the seed of `φ` answers `certify` is
 The plan checker's soundness premises are the scope's (`certify_proves`): each graph source is
 an entry of a table of the scope, certified by its plan check with the criteria's own data
 (`TableScope.checkedOn`, `SourceEntry.graphExtendsOn`), or a source that the scope asks to be
-certified over the traces the criteria keep (`LemmaScope.sourcesCertified`).  The
-criteria's evidence is sound
-by the model's facts about its rules (`Builtin.evidence_sound`: `SplitFacts`, `MergeFacts`).  The
-lemma's formula over the traces the criteria keep is the lemma over every trace
-(`RedundancyCriteria.holds_iff`) and against the full attacker
+certified over the traces the built-in criteria keep (`LemmaScope.sourcesCertified`), which are
+the bundle's (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`).  The bundle's evidence is
+sound by the model's facts about its rules (`Builtin.deductionOrderFreshEvidence_sound`:
+`MergeFacts`).  The lemma's formula over the traces the criteria keep is the lemma over every
+trace (`RedundancyCriteria.holds_iff`) and against the full attacker
 (`ModuloTheory.holds_withDestructorConstructions_iff`, with the model's
 `FullAttackerRequirements`).  The registry's evidence is the checks' own record, which a model's
 is (`RegistryEvidence.eq_ofChecks`). -/
 theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory registry]
     [FullAttackerRequirements registry]
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
-    (hf : SplitFacts registry) (hm : MergeFacts registry) {table : List (SourceEntry Sig)}
+    (hm : MergeFacts registry) {table : List (SourceEntry Sig)}
     {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
-    (S : LemmaScope registry (builtinData registry heads hm fresh order table) φ lemmas heads fresh
-      order)
+    (S : LemmaScope registry (bundleData registry heads hm R F table) φ lemmas heads fresh order)
+    (hT : ∀ g, R.deduction.deduction.inT g = false) (hs : R.deduction.deduction.single = [])
     (hφ : φ.stuckInvariantB = true) (hL : ∀ L ∈ lemmas, L.Holds)
     (fuel : Nat) (raise : String) (builtinCriteria : Bool) (noun : String)
     (probablyFalse : List String) :
-    (∃ d, certifyData registry (builtinData registry heads hm fresh order table) lemmas fuel
+    (∃ d, certifyData registry (bundleData registry heads hm R F table) lemmas fuel
         (Seed.certifySeed φ lemmas) raise (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse =
           .plan d ∧ d.leaves = [] ∧
         ModuloTheory.Holds registry.withDestructorConstructions φ) ∨
       (∃ w d text, encodeWitness w = some d ∧
-        Wanted.accepts registry (builtinData registry heads hm fresh order table)
+        Wanted.accepts registry (bundleData registry heads hm R F table)
           ⟨φ.neg, builtinCriteria, noun⟩ w = true ∧
-        certifyData registry (builtinData registry heads hm fresh order table) lemmas fuel
+        certifyData registry (bundleData registry heads hm R F table) lemmas fuel
           (Seed.certifySeed φ lemmas) raise (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse =
             .trace d text) ∨
-      (∃ ls msg, synthPlanE registry (builtinData registry heads hm fresh order table) fuel
+      (∃ ls msg, synthPlanE registry (bundleData registry heads hm R F table) fuel
           (Seed.certifySeed φ lemmas) = .error ls ∧
         ls ≠ [] ∧
-        (∀ l ∈ ls, OutOfFuel registry (builtinData registry heads hm fresh order table) l) ∧
-        certifyData registry (builtinData registry heads hm fresh order table) lemmas fuel
+        (∀ l ∈ ls, OutOfFuel registry (bundleData registry heads hm R F table) l) ∧
+        certifyData registry (bundleData registry heads hm R F table) lemmas fuel
           (Seed.certifySeed φ lemmas) raise (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse =
             .failure msg) := by
-  let := Builtin.evidence registry heads hm fresh order
-  have := Builtin.evidence_sound registry heads hf hm fresh order
-  obtain ⟨T, hT, hG⟩ := S.sourcesCertified
+  let := Builtin.deductionOrderFreshEvidence registry heads hm R F
+  have := Builtin.deductionOrderFreshEvidence_sound registry heads hm R F
+  obtain ⟨T, hT', hG⟩ := S.sourcesCertified
+  obtain ⟨f, rfl⟩ := Option.isSome_iff_exists.mp S.criteria.freshNames.1
+  obtain ⟨o, rfl⟩ := Option.isSome_iff_exists.mp S.criteria.kdBeforeKu.1
+  -- the bundle keeps the traces the built-in criteria keep
+  have hNR : (Builtin.criteria registry heads (some f) (some o)).NonRedundant =
+      (Builtin.deductionOrderFreshCriteria registry heads R F).NonRedundant :=
+    funext fun _ => propext (Builtin.nonRedundant_iff_deductionOrderFresh_empty hT hs).symm
   -- each graph source is certified: an entry of the scope's table by its plan check, with the
   -- criteria's own data, and every other source by its own certificate
   have hsrc : ∀ g ∈ SourceEntry.graphSources table,
-      g.ExtendsOn registry (Builtin.criteria registry heads fresh order).NonRedundant :=
+      g.ExtendsOn registry (Builtin.deductionOrderFreshCriteria registry heads R F).NonRedundant :=
     fun g hg => match hG.sources g hg with
-      | .inl ⟨_, he, h⟩ => h ▸ SourceEntry.graphExtendsOn registry _ (hT.checkedOn _ he)
-      | .inr h => h
-  rcases certify_proves S hL (Builtin.criteria registry heads fresh order)
+      | .inl ⟨_, he, h⟩ => h ▸ SourceEntry.graphExtendsOn registry _ (hT'.checkedOn _ he)
+      | .inr h => hNR ▸ h
+  rcases certify_proves S hL (Builtin.deductionOrderFreshCriteria registry heads R F)
       (G := SourceEntry.graphSources table) hsrc rfl fuel raise builtinCriteria
       noun probablyFalse with ⟨d, hc, hl, hh⟩ | ht | hfu
   · refine .inl ⟨d, hc, hl, ?_⟩
@@ -5876,7 +5924,7 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory regist
     exact (ModuloTheory.holds_withDestructorConstructions_iff
       (FullAttackerRequirements.requirements (registry := registry)) hφ).mpr
       ((ModuloTheory.holds_iff registry φ).mpr
-        (((Builtin.criteria registry heads fresh order).holds_iff hb).mpr hh))
+        (((Builtin.deductionOrderFreshCriteria registry heads R F).holds_iff hb).mpr hh))
   · exact .inr (.inl ht)
   · exact .inr (.inr hfu)
 

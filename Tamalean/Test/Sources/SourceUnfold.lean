@@ -141,7 +141,7 @@ closed: each is closed by that test's reflected closer, which the kernel evaluat
 the entry's plan, and none is an obligation in Lean's context. -/
 
 /--
-info: [("syntactic", 32), ("forbidden pattern 1", 6), ("sortedClash", 2), ("sortConflict", 1)]
+info: [("syntactic", 32), ("forbidden pattern 7", 6), ("sortedClash", 2), ("sortConflict", 1)]
 -/
 #guard_msgs in
 #eval IO.println (repr (closedLeaves table))
