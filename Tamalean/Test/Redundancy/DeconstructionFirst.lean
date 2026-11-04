@@ -347,17 +347,24 @@ carrier is argument-wise, and the law of its structural carrier that no construc
 an application of another argument-wise symbol). -/
 example : DeconstructionFirst.okB registry = true := registryDeconstructionFirst.ok
 
-/-- So its criteria are pairing, fresh names, the merges, and deconstruction before
-construction. -/
+/-- So its criteria, the bundle, keep the traces of pairing, fresh names, the merges, and
+deconstruction before construction (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`). -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       pairingCriterion registry [registryPairingHead] dt ∧ freshNamesCriterion dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt :=
-  Builtin.nonRedundant_iff_order
+  (Builtin.nonRedundant_iff_deductionOrderFresh_empty (fresh := registryFreshNames)
+    (order := registryDeconstructionFirst) (fun _ => rfl) rfl).trans Builtin.nonRedundant_iff_order
 
 /-- The checker's evidence enables the ordering. -/
 example : ReductionEvidence.kdBeforeKu (R := criteria) = true := by decide
+
+/-- The built-in criteria with the package, which a model that fails the bundle's checks keeps:
+the elimination below is the package's own (`DeconstructionFirst.eliminate`). -/
+abbrev builtin : RedundancyCriteria registry :=
+  Builtin.criteria registry [registryPairingHead] (some registryFreshNames)
+    (some registryDeconstructionFirst)
 
 /-! ## The attacker builds a ciphertext and later receives it -/
 
@@ -395,27 +402,27 @@ example : ¬ DeconstructionFirst (transparentTerm registry [registryPairingHead]
 
 /-- **The elimination drops the reception and the decryption** of the ciphertext the attacker
 built… -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
+example : (builtin.eliminate dt).map (·.lawfulRule.rule.name) =
     ["fr", "Leak", "irecv", "coerce", "fr", "gen_fresh", "ku_senc", "isend", "Echo"] := by
   decide
 
 /-- …which still replay… -/
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
+example : (registry.replayFrom initialState (builtin.eliminate dt)).isSome = true := by decide
 
 /-- …with the same labels once `KU` actions and silent steps are dropped… -/
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
+example : (builtin.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
 
 /-- …and meet the criterion. -/
 example : DeconstructionFirst (transparentTerm registry [registryPairingHead])
-    (criteria.eliminate dt) := by decide
+    (builtin.eliminate dt) := by decide
 
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide), GDetailedTrace.freshUnique_of_occ (by decide)⟩
 
 /-- The same from the elimination's specification: a valid, non-redundant trace. -/
-theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
-    criteria.NonRedundant (criteria.eliminate dt) :=
-  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
+theorem eliminate_dt : registry.ValidTrace (builtin.eliminate dt) ∧
+    builtin.NonRedundant (builtin.eliminate dt) :=
+  let ⟨hv, hn, _⟩ := builtin.eliminate_spec dt dt_valid
   ⟨hv, hn⟩
 
 /-! ## The ordering in the checker -/
@@ -654,7 +661,11 @@ open DeepEcho
 
 abbrev S := protocolSig
 abbrev Term := S.GTerm
-abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+/-- The built-in criteria with the package, which a model that fails the bundle's checks keeps:
+the elimination below is the package's own (`DeconstructionFirst.eliminate`). -/
+abbrev builtin : RedundancyCriteria registry :=
+  Builtin.criteria registry [registryPairingHead] (some registryFreshNames)
+    (some registryDeconstructionFirst)
 
 /-- The model passes the requirements: the walk down `dec`'s equation reaches Tamarin's rule
 below the root, `kd_0_0_dec_enc`. -/
@@ -697,17 +708,17 @@ example : (registry.replay deep).isSome = true := by decide
 
 /-- **The decryption of the copy is rebased onto `kd_0_0_dec_enc`**, from the `KD(g(~s))` the
 attacker received before he built the ciphertext; the reception of the copy is dropped. -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
+example : (builtin.eliminate dt).map (·.lawfulRule.rule.name) =
     ["fr", "Setup", "irecv", "coerce", "pub", "ku_enc", "isend", "Echo", "kd_0_0_dec_enc",
       "coerce", "isend"] := by
   decide
 
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
+example : (registry.replayFrom initialState (builtin.eliminate dt)).isSome = true := by decide
 
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
+example : (builtin.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
 
 example : DeconstructionFirst (transparentTerm registry [registryPairingHead])
-    (criteria.eliminate dt) := by decide
+    (builtin.eliminate dt) := by decide
 
 end Deep
 

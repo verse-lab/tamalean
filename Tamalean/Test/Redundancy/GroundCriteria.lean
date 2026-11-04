@@ -66,17 +66,20 @@ for the ground layer. -/
 example : FreshNames.okB GrPair.registry = true := GrPair.registryFreshNames.ok
 example : DeconstructionFirst.okB GrPair.registry = true := GrPair.registryDeconstructionFirst.ok
 
-/-- So its criteria are pairing, fresh names, the merges and deconstruction before construction,
-as those of the model without its ground equation. -/
+/-- So its criteria are the bundle, which keeps the traces of pairing, fresh names, the merges and
+deconstruction before construction, as those of the model without its ground equation. -/
 example (dt : GDetailedTrace GrPair.protocolSig) :
     (HasRedundancyCriteria.criteria (registry := GrPair.registry)).NonRedundant dt ↔
       pairingCriterion GrPair.registry [GrPair.registryPairingHead] dt ∧ freshNamesCriterion dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         DeconstructionFirst (transparentTerm GrPair.registry [GrPair.registryPairingHead]) dt :=
-  Builtin.nonRedundant_iff_order
+  (Builtin.nonRedundant_iff_deductionOrderFresh_empty (fresh := GrPair.registryFreshNames)
+    (order := GrPair.registryDeconstructionFirst) (fun _ => rfl) rfl).trans
+    Builtin.nonRedundant_iff_order
 
 example : (HasRedundancyCriteria.criteria (registry := GrPair.registry)).patterns.map (·.name) =
-    ["illegalCoerce", "kdFresh"] := rfl
+    ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
+      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
 
 /-- The checker's evidence orders a deconstruction before a construction, and reads fresh
 names. -/
@@ -87,7 +90,8 @@ example : ReductionEvidence.freshNames
 
 /-- So does a model with a destructor equation of its own, `extract(sign(m, k)) = m`… -/
 example : (HasRedundancyCriteria.criteria (registry := GrDestr.registry)).patterns.map
-    (·.name) = ["illegalCoerce", "kdFresh"] := rfl
+    (·.name) = ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
+      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
 example : ReductionEvidence.kdBeforeKu
     (R := HasRedundancyCriteria.criteria (registry := GrDestr.registry)) = true := by decide
 
@@ -95,7 +99,8 @@ example : ReductionEvidence.kdBeforeKu
 of `signing` and `revealing-signing`. -/
 example : (HasRedundancyCriteria.criteria
     (registry := Tamalean.Test.Frontend.Signature.FsAll.registry)).patterns.map (·.name) =
-      ["illegalCoerce", "kdFresh"] := rfl
+      ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
+      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
 example : ReductionEvidence.kdBeforeKu (R := HasRedundancyCriteria.criteria
     (registry := Tamalean.Test.Frontend.Signature.FsAll.registry)) = true := by decide
 
@@ -122,7 +127,8 @@ abbrev S := protocolSig
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
-    ["illegalCoerce", "kdFresh"] := rfl
+    ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
+      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
 
 def m : S.GTerm := .const "m"
 def k : S.GTerm := .const "k"
@@ -200,7 +206,7 @@ example : (criteria.patterns.filter fun p => p.check coerceCtx).map (·.name) = 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
   checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 1) [0])) coerceCtx [] (by decide) (by simp)
+    (.leaf (.closer (.pattern 7) [0])) coerceCtx [] (by decide) (by simp)
 
 end Send
 
@@ -414,7 +420,8 @@ example : FreshNames.okB registry = true := by decide +kernel
 
 /-- So its criteria have fresh names. -/
 example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
-    ["illegalCoerce", "kdFresh"] := rfl
+    ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
+      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
 example : ReductionEvidence.freshNames
     (R := HasRedundancyCriteria.criteria (registry := registry)) = true := by decide
 
