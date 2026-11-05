@@ -32,6 +32,7 @@ public import Tamalean.Test.Frontend.DHModel
 public import Tamalean.Test.Frontend.GroundEquations
 public import Tamalean.Test.Frontend.MinimalPSKSmoke
 public import Tamalean.Test.Frontend.Signature
+public import Tamalean.Test.Frontend.SymbolEquality
 public import Tamalean.Test.Frontend.XorModel
 public import Tamalean.Test.FullAttacker.FullRegistry
 public import Tamalean.Test.FullAttacker.Bridge
