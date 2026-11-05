@@ -180,13 +180,37 @@ def searchCriteria : MetaM Expr := do
   let (R, _) ← recoverNonRedundantHyp
   withSearchOptions (← criteriaData R)
 
-/-- Elaborate the `with lemmas` clause at the reusable-lemma list type for `registry`, or
-take the registry's `DefaultLemmas` (none unless the model registered some). -/
-def elabLemmas (registry : Expr) (lemmasStx? : Option Syntax) : TacticM Expr := do
-  match lemmasStx? with
-  | some stx =>
-      Lean.Elab.Tactic.elabTerm stx (some (← mkAppM ``List #[← mkAppM ``ReusableLemma #[registry]]))
-  | none => mkAppOptM ``DefaultLemmas.lemmas #[none, some registry, none]
+/-- Elaborate the lemmas of the clause `clause` (`with lemmas`, say) at the reusable-lemma list
+type for `registry`, or take the registry's `DefaultLemmas` (none unless the model registered
+some).  An error is thrown, not logged with a `sorry` for the lemmas: `certify` elaborates the
+clauses of an exists-trace goal in a state it then restores, which would erase the message and
+leave only the `sorry`.  Lemmas stated over another registry are refused with both named, and with
+what to do where `registry` is the model without its ground equations (`GroundBase`), which the
+search for such a goal's trace runs over (`certifyWitnessCore`). -/
+def elabLemmas (registry : Expr) (lemmasStx? : Option Syntax) (clause := "with") :
+    TacticM Expr := do
+  let some stx := lemmasStx? | mkAppOptM ``DefaultLemmas.lemmas #[none, some registry, none]
+  let over (r : Expr) := do mkAppM ``List #[← mkAppM ``ReusableLemma #[r]]
+  try withoutRecover <| elabTermEnsuringType stx (← over registry)
+  catch ex =>
+    -- lemmas over another registry: which one
+    let sig := (← whnfR (← inferType registry)).getAppArgs[0]!
+    let other ← mkFreshExprMVar (mkApp (mkConst ``GRuleRegistry) sig)
+    let elaborated ← try
+        discard <| withoutRecover <| elabTermEnsuringType stx (← over other)
+        pure true
+      catch _ => pure false
+    unless elaborated do throw ex
+    let other ← instantiateMVars other
+    if other.hasExprMVar || other == registry then throw ex
+    let why := if (← synthInstance? (mkApp3 (mkConst ``GroundBase) sig other registry)).isSome
+      then m!"the model without its ground equations (`GroundBase`), over which `certify` \
+        searches for the trace of an exists-trace goal.  A lemma proved over the model is not \
+        known to hold there: state and prove the lemmas over `{registry}`, and seed those."
+      else m!"A lemma is seeded only into a refutation over the registry it is stated over: \
+        state and prove the lemmas over `{registry}`."
+    throwError "reuse: the lemmas of `{clause}` are stated over{indentExpr other}\nand are \
+      seeded into a refutation over{indentExpr registry}\n{why}"
 
 private unsafe def evalBoolImpl (e : Expr) : MetaM Bool := evalExpr Bool (mkConst ``Bool) e
 
@@ -286,7 +310,8 @@ def elabSeededLemmas (registry : Expr) (lemmasStx? nrLemmasStx? : Option Syntax)
     TacticM Expr := do
   let lemmas ← elabLemmas registry lemmasStx?
   match nrLemmasStx? with
-  | some stx => mkAppM ``List.append #[lemmas, ← elabLemmas registry (some stx)]
+  | some stx =>
+      mkAppM ``List.append #[lemmas, ← elabLemmas registry (some stx) "with_nonredundant"]
   | none => pure lemmas
 
 /-- Seed every lemma of `lemmasExpr` into the current refutation goal: each is added as a
@@ -334,7 +359,7 @@ elab "reuse " lemmasStx:term : tactic => do
   let g ← getMainGoal
   let lemmasExpr ← g.withContext do
     let (_, registry, _, _) ← parseInteractiveGoal g
-    elabLemmas registry (some lemmasStx)
+    elabLemmas registry (some lemmasStx) "reuse"
   seedLemmasCore lemmasExpr
 
 /-- `reuse_nonredundant lemmas` — `reuse` for lemmas that hold on the traces the goal's criteria
@@ -343,7 +368,7 @@ elab "reuse_nonredundant " lemmasStx:term : tactic => do
   let g ← getMainGoal
   let lemmasExpr ← g.withContext do
     let (_, registry, _, _) ← parseInteractiveGoal g
-    elabLemmas registry (some lemmasStx)
+    elabLemmas registry (some lemmasStx) "reuse_nonredundant"
   seedLemmasCore lemmasExpr (nonRedundant := true)
 
 /-- Seed the lemmas of a `with` clause, or the registry's `DefaultLemmas` without one, into the
@@ -361,7 +386,7 @@ def seedWithClause (lemmasStx? : Option Syntax) (nrLemmasStx? : Option Syntax :=
     let g ← getMainGoal
     let nrExpr ← g.withContext do
       let (_, registry, _, _) ← parseInteractiveGoal g
-      elabLemmas registry (some stx)
+      elabLemmas registry (some stx) "with_nonredundant"
     seedLemmasCore nrExpr (nonRedundant := true)
 
 /-- Fold `List.forall_mem_cons` from the right to package the proofs `pfs[i] : P elems[i]` into
@@ -2241,8 +2266,10 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
     else "the model's criteria"
   let saved ← saveState
   -- `none`: the search proved the lemma; otherwise the trace, its length and text, and the note a
-  -- trace reported as built, its redundancy elimination rejected, gets
-  let outcome : Option (Except String (Expr × Nat × String × Option String)) ← try
+  -- trace reported as built, its redundancy elimination rejected, gets.  Without error recovery:
+  -- the restore erases what is logged here, so an error logged with a `sorry` in place of a
+  -- clause's term would leave the goal to that `sorry` with no message; a thrown one outlives it
+  let outcome : Option (Except String (Expr × Nat × String × Option String)) ← try withoutRecover do
       setGoals [(← mkFreshExprMVar lemmaTy).mvarId!]
       enterSeed "certify"
       if (← getGoals).isEmpty then pure none
