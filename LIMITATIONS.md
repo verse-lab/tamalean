@@ -4117,13 +4117,23 @@ ground equation. The registry of the test's model with `[In(verify(s, m, p))] --
 union elements without fresh names. Its forbidden pattern `kdFresh` is a context that places `KD(t)`
 in a state, or records it as the conclusion of a step (as a step of a chain of
 deconstruction steps is recorded, §3.2), for a `t` no instance of which has a fresh
-name: a ground `t` without one, or a `t` that, after the context's definitions, has
-no fresh name and no variable but public-sorted ones (`KD(h($A))`; `KD(?x)` with
-`?x = h('c')` among the equations). This is Tamarin's test
+name: a `t` whose open normal form after the context's definitions (its variables
+encoded as fresh atoms, normalized, and read back) applies no destructor and has no
+fresh name and no variable but public-sorted ones (`KD(h($A))`; `KD(?x)` with
+`?x = h('c')` among the equations; under signing `KD(verify(sign(~m, ~k), ~m,
+pk(~k)))`, whose normal form is `true`; under Diffie–Hellman
+`KD(('g'^~x)^inv(~x))`, whose normal form is `'g'`). This is Tamarin's test
 (`neverContainsFreshPriv`: no variable of sort message or fresh), which it applies
-after its substitution. `KD` of a term with a fresh-sorted or an unsorted variable
-is not forbidden: the first stands for a fresh name, and the second may stand for a
-term with one.
+after its substitution, to terms its constraint systems keep in normal form
+(`hasNonNormalTerms`). Its soundness reads the carrier's open-comparison law
+(`GTheory.freshSubstStable`): the value of `t` has the normal form of the value of
+its open normal form. `KD` of a term whose normal form has a fresh-sorted or an
+unsorted variable is not forbidden: the first stands for a fresh name, and the second
+may stand for a term with one. Before the pattern read normal forms, a search that
+solved a premise by an output carrying a cancelling pattern
+(`Out(<verify(sign(~m, ~k), ~m, pk(~k)), 'c'>)`) followed a branch with `KD(<true,
+'c'>)` in every realization, which no trace the criteria keep realizes, and could run
+out of fuel there (`Tamalean/Test/Redundancy/FreshNamesNormalForm.lean`).
 
 The merges are Tamarin's normal-form conditions N5↑ and N5↓ (`Tamalean/Test/Redundancy/Merges.lean`): no step
 derives a `KU` fact, or a `KD` fact, that an earlier step concluded, where a step

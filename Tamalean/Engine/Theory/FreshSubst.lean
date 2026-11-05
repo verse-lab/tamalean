@@ -157,6 +157,21 @@ def freshCeilList : List (GTermPattern TSig) → Nat
 
 end
 
+mutual
+
+/-- Read a normalized encoding back as a pattern: a fresh atom at or above `off` is the
+metavariable it encodes (`encodeMetas`). -/
+def decodeMetas (off : Nat) : GTerm TSig → GTermPattern TSig
+  | .fresh k => if off ≤ k then .metaVar ⟨k - off⟩ else .fresh k
+  | .const c => .const c
+  | .func f args => .func f (decodeMetasList off args)
+
+def decodeMetasList (off : Nat) : List (GTerm TSig) → List (GTermPattern TSig)
+  | [] => []
+  | t :: ts => decodeMetas off t :: decodeMetasList off ts
+
+end
+
 end GTermPattern
 
 namespace Normalization

@@ -34,26 +34,11 @@ variable {Sig : GProtocolSignature}
 
 /-! ## Normal forms of open terms -/
 
-mutual
-
-/-- Read a normalized encoding back as a pattern: a fresh atom at or above `off` is the
-metavariable it encodes (`GTermPattern.encodeMetas`). -/
-def decodeMetas (off : Nat) : Sig.GTerm → Sig.GTermPattern
-  | .fresh k => if off ≤ k then .metaVar ⟨k - off⟩ else .fresh k
-  | .const c => .const c
-  | .func f args => .func f (decodeMetasList off args)
-
-def decodeMetasList (off : Nat) : List Sig.GTerm → List Sig.GTermPattern
-  | [] => []
-  | t :: ts => decodeMetas off t :: decodeMetasList off ts
-
-end
-
 /-- **The normal form of an open pattern at the offset `off`**: its metavariables encoded as fresh
 atoms from `off` up, normalized, and read back.  The offset is above every atom the pattern
 mentions. -/
 def normPatAt (T : GTheory Sig) (off : Nat) (p : Sig.GTermPattern) : Sig.GTermPattern :=
-  decodeMetas off (T.normTerm (p.encodeMetas off))
+  GTermPattern.decodeMetas off (T.normTerm (p.encodeMetas off))
 
 /-- The normal form of an open pattern at its own offset, just above every atom it mentions. -/
 def normPat (T : GTheory Sig) (p : Sig.GTermPattern) : Sig.GTermPattern :=

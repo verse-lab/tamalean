@@ -951,15 +951,8 @@ theorem actionFailure_negatedLogged {registry : GRuleRegistry Sig} {v : View Sig
 
 /-- The encoding of a pattern's metavariables as fresh atoms is its value under them. -/
 theorem encodeMetas_eq_eval (off : Nat) :
-    ∀ p : Sig.GTermPattern, p.encodeMetas off = p.eval fun m => .fresh (off + m.val) := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar m => rfl
-  | fresh _ | const _ => rfl
-  | func f args ih =>
-      simp only [GTermPattern.encodeMetas_func, GTermPattern.eval_func]
-      congr 1
-      exact List.map_congr_left fun q hq => ih q hq
+    ∀ p : Sig.GTermPattern, p.encodeMetas off = p.eval fun m => .fresh (off + m.val) :=
+  GTermPattern.encodeMetas_eq_eval off
 
 /-- **Two patterns of one normal form under every valuation are equal open terms.** -/
 theorem openEq_of_evalT_eq {T : GTheory Sig} {p q : Sig.GTermPattern}

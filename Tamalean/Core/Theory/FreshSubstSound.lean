@@ -185,6 +185,66 @@ theorem encodeMetas_substFresh (off : Nat) (tv : TermValuation TSig) :
       congr 1
       exact List.map_congr_left (fun a ha => ih a ha (h a ha))
 
+/-- The encoding of a pattern's metavariables as fresh atoms is its value under them. -/
+theorem encodeMetas_eq_eval (off : Nat) :
+    ∀ p : GTermPattern TSig, p.encodeMetas off = p.eval fun m => .fresh (off + m.val) := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m => rfl
+  | fresh _ | const _ => rfl
+  | func f args ih =>
+      simp only [encodeMetas_func, eval_func]
+      congr 1
+      exact List.map_congr_left fun q hq => ih q hq
+
+@[simp] theorem decodeMetasList_eq (off : Nat) (ts : List (GTerm TSig)) :
+    decodeMetasList off ts = ts.map (decodeMetas off) := by
+  induction ts with
+  | nil => rfl
+  | cons t ts ih => simp [decodeMetasList, ih]
+
+@[simp] theorem decodeMetas_func (off : Nat) (f : TSig.FunSym) (args : List (GTerm TSig)) :
+    decodeMetas off (.func f args) = .func f (args.map (decodeMetas off)) := by
+  rw [show decodeMetas off (.func f args) = .func f (decodeMetasList off args) from rfl,
+    decodeMetasList_eq]
+
+/-- **Reading a term back and putting the valuation in is putting the valuation in for the
+encoding atoms**: an atom at or above `off` stands for the metavariable it encodes, any other for
+itself. -/
+theorem decodeMetas_eval (off : Nat) (tv : TermValuation TSig) :
+    ∀ t : GTerm TSig, (decodeMetas off t).eval tv =
+      t.substFresh (fun n => if off ≤ n then tv ⟨n - off⟩ else .fresh n) := by
+  intro t
+  induction t using GTerm.inductionOn with
+  | fresh k =>
+      simp only [decodeMetas, GTerm.substFresh_fresh]
+      split <;> rfl
+  | const c => rfl
+  | func f args ih =>
+      simp only [decodeMetas_func, eval_func, GTerm.substFresh_func, List.map_map]
+      congr 1
+      exact List.map_congr_left fun a ha => ih a ha
+
+/-- **Reading an encoding back gives the pattern**, whose fresh atoms are below the offset. -/
+theorem decodeMetas_encodeMetas (off : Nat) :
+    ∀ p : GTermPattern TSig, p.freshBelow off = true → decodeMetas off (p.encodeMetas off) = p := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar id =>
+      intro _
+      simp only [encodeMetas, decodeMetas, Nat.le_add_right, ↓reduceIte, Nat.add_sub_cancel_left]
+  | fresh n =>
+      intro h
+      simp only [freshBelow, decide_eq_true_eq] at h
+      simp only [encodeMetas, decodeMetas, show ¬off ≤ n by omega, ↓reduceIte]
+  | const c => intro _; rfl
+  | func f args ih =>
+      intro h
+      rw [freshBelow_func, List.all_eq_true] at h
+      simp only [encodeMetas_func, decodeMetas_func, List.map_map]
+      congr 1
+      exact (List.map_congr_left fun a ha => ih a ha (h a ha)).trans (List.map_id' _)
+
 end GTermPattern
 
 namespace Normalization
