@@ -235,9 +235,9 @@ theorem condB_of_name {T : GTheory Sig}
 
 /-- **The step of an instance the check reads meets its rule's side conditions**, where the
 check's condition on the steps' instances holds: the condition reads the first instance of each
-class (`View.distinctSteps`), with which every instance of the class is one under the
-construction's valuation (`SolvedPre.evalInst`), and a sort condition the check finds met holds
-(`condB_of_sortMet`). -/
+class (`View.distinctSteps`), with which every instance of the class is one up to the normalizer
+under the construction's valuation (`SolvedPre.evalInst`), and a sort condition the check finds met
+holds (`condB_of_sortMet`), reading normal forms only (`condB_congr_norm`). -/
 theorem SolvedPre.nodeStep_sides (h : SolvedPre registry X cert)
     (hinst : instanceFailure (leafView registry X cert) = none)
     {e : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig}
@@ -269,7 +269,7 @@ theorem SolvedPre.nodeStep_sides (h : SolvedPre registry X cert)
     (hmet c hcx)
   rw [condB_subst] at hc'
   rw [← hc']
-  refine condB_congr fun y hy => ?_
+  refine condB_congr_norm fun y hy => ?_
   have hyp : y ∈ e.2.1.rule.params :=
     Checker.Node.mem_params_of_side (n := ⟨e.2.1, []⟩) hc y hy
   rw [SolvedLaid.nodeStep_valuation hm (hRm ▸ hyp)]

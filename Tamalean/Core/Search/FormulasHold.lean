@@ -347,7 +347,7 @@ theorem SolvedBuilt.evalT_action (h : SolvedBuilt registry X cert)
 
 /-- **An equation of a solved leaf holds on the built trace**: the solved check finds its sides
 equal after the definitions, or as open terms, and the construction's valuation gives them one
-value (`eval_eq_of_equated`). -/
+normal form (`normTerm_eval_eq_of_equated`). -/
 theorem SolvedBuilt.evalT_equation (h : SolvedBuilt registry X cert)
     {a b : Sig.GTermPattern} (hc : Constraint.formula (.atom true (.mEq a b)) ∈ readCtx X) :
     (NNFFormula.atom true (.mEq a b)).evalT registry.theory (traceOfD registry (laidTrace registry X cert))
@@ -365,11 +365,9 @@ theorem SolvedBuilt.evalT_equation (h : SolvedBuilt registry X cert)
     by_contra hne
     simp only [Bool.not_eq_true] at hne
     simp [hne] at hn
-  have hsh := h.shape _ hX
-  simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace,
-    TraceFormula.passes, Bool.and_eq_true] at hsh
-  have hv : a.eval (valuation registry X) = b.eval (valuation registry X) :=
-    eval_eq_of_equated (X := X) h.facts h.shape.expand hsh.1 hsh.2 heq
+  have hv : registry.theory.normTerm (a.eval (valuation registry X)) =
+      registry.theory.normTerm (b.eval (valuation registry X)) :=
+    normTerm_eval_eq_of_equated (X := X) heq
   have htv : ∀ m ∈ a.metas ++ b.metas, (laidRealization registry X cert).tv m =
       valuation registry X m := fun m hm =>
     laidRealization_tv (List.mem_flatMap.mpr ⟨_, hX, by

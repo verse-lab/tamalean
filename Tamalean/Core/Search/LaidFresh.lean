@@ -321,8 +321,9 @@ theorem SolvedLaid.mem_nodeNames (h : SolvedLaid registry X cert) {r : Nat}
 /-- **Two classes whose nodes are `fr` steps generate two names**, where the check finds no fresh
 name that steps of two classes generate (`freshGoals`) and the construction's names are
 faithful: their first steps are `fr` steps of the check's view, one instance each with the
-class's step (`SolvedPre.evalInst`), whose `Fr` would be of one term after the
-definitions. -/
+class's step up to the normalizer (`SolvedPre.evalInst`), whose `Fr` would be of one term after
+the definitions: equal as open terms (`SolvedPre.res_openEq_of_evalT`), and two metavariables or
+fresh names, as the check sorts them (`SolvedPre.isFreshAtom_of_isFresh`). -/
 theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
     (hfaith : OpenNamesFaithful registry X)
     (hfg : freshGoals (leafView registry X cert) = []) (hsides : SidesRecorded X) {r r' : Nat}
@@ -355,10 +356,10 @@ theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
       y.2.1 = AttackerRules.fr Sig →
       PatWithin (openBase registry X) (usedNames registry X)
         (y.2.2.inst AttackerRules.x_id) ∧
-      (y.2.2.inst AttackerRules.x_id).constructorOnly = true := by
+      (y.2.2.inst AttackerRules.x_id).constructorOnly = true ∧
+      isFreshAtom ((leafView registry X cert).res (y.2.2.inst AttackerRules.x_id)) = true := by
     intro y c hy hy1
     obtain ⟨ha, hRa, -, -⟩ := View.mem_nodes_of_mem_steps hy
-    refine ⟨?_, GTermPattern.constructorOnly_of_scope (h.inst_passes ha _)⟩
     obtain ⟨m, hmX, hm⟩ := h.node_of_mem ha
     have hmr : m.rule = AttackerRules.fr Sig :=
       (congrArg Node.rule hm).symm.trans (hRa.symm.trans hy1)
@@ -367,13 +368,20 @@ theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
     have hsc := hsides _ m hmX (.isFresh (m.σ AttackerRules.x_id)) (by
       simp only [Checker.Node.sides, List.mem_map]
       exact ⟨.isFresh AttackerRules.x, by rw [hmr]; simp [AttackerRules.fr], rfl⟩)
-    refine patWithin_of_constraintArgs registry hsc ?_
-    rw [hm, inst_of_paramPatterns hxm]
-    simp [constraintArgs]
-  obtain ⟨hw, hc⟩ := hpat hxs hRx.symm
-  obtain ⟨hw', hc'⟩ := hpat hxs' hRx'.symm
-  have hres := h.res_eq_of_eval hfaith hw hc hw' hc' (by
-    rw [← hix _ hxid, ← hix' _ hxid]; exact hv)
+    have hinst : y.2.2.inst AttackerRules.x_id = m.σ AttackerRules.x_id := by
+      rw [hm, inst_of_paramPatterns hxm]
+    refine ⟨?_, GTermPattern.constructorOnly_of_scope (h.inst_passes ha _), ?_⟩
+    · refine patWithin_of_constraintArgs registry hsc ?_
+      rw [hinst]
+      simp [constraintArgs]
+    · rw [hinst]
+      exact h.isFreshAtom_of_isFresh hsc
+  obtain ⟨hw, hc, hat⟩ := hpat hxs hRx.symm
+  obtain ⟨hw', hc', hat'⟩ := hpat hxs' hRx'.symm
+  -- equal as open terms, two metavariables or fresh names are one
+  have hres := eq_of_openEq_of_isFreshAtom registry.theory hat hat'
+    (h.res_openEq_of_evalT hfaith hw hc hw' hc' (by
+      rw [← hix _ hxid, ← hix' _ hxid]; exact hv))
   -- their slots are of the two classes
   have hcls : ∀ {y : TimeMetaId × GLawfulProtocolRule Sig × Node Sig} {c : Nat},
       (c, y.2.1, y.1, y.2.2) ∈ (leafView registry X cert).steps →
