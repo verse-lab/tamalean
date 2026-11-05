@@ -222,23 +222,80 @@ private partial def lemmaCertificate? (e : Expr) (fuel : Nat) : MetaM (Option Ex
   if fuel == 0 then return none
   (← unfoldDefinition? e).elim (pure none) fun e' => lemmaCertificate? e'.headBeta (fuel - 1)
 
+/-- A proof that the lemma `e` holds on the traces `NR` keeps, from an instance of
+`CertifiedLemmaOn` or from the constructor `ReusableLemma.ofHoldsNonRedundant`, unfolding its
+definition at most `fuel` times. -/
+private partial def lemmaCertificateOn? (NR e : Expr) (fuel : Nat) : MetaM (Option Expr) := do
+  let inst? ← synthInstance? (← mkAppM `Tamalean.Core.CertifiedLemmaOn #[NR, e])
+  if inst?.isSome then
+    return some (← mkAppOptM `Tamalean.Core.CertifiedLemmaOn.holdsOn
+      #[none, none, some NR, some e, inst?])
+  let f := e.getAppFn
+  if f.isConstOf `Tamalean.Core.ReusableLemma.ofHoldsNonRedundant then
+    return some (mkAppN (.const `Tamalean.Core.ReusableLemma.ofHoldsNonRedundant_holdsOn
+      f.constLevels!) e.getAppArgs)
+  if fuel == 0 then return none
+  (← unfoldDefinition? e).elim (pure none) fun e' => lemmaCertificateOn? NR e'.headBeta (fuel - 1)
+
 /-- **The certificate of a lemma** `L`, a proof of `L.Holds`: an instance of `CertifiedLemma`
 for `L`, or, for `L` or its definition unfolded to a constructor that makes a lemma from its proof
-(`lemmaConstructors`), that constructor's certificate. -/
+(`lemmaConstructors`), that constructor's certificate.  A lemma that holds on the traces the
+criteria keep only (`ReusableLemma.HoldsOn`) has none, and the error says where it is seeded. -/
 def lemmaCertificate (L : Expr) : MetaM Expr := do
-  let pf ← (← lemmaCertificate? L 8).getDM <| throwError
-    "reuse: no certificate for the lemma{indentExpr L}\n\
+  let some pf ← lemmaCertificate? L 8 | do
+    -- a lemma over the traces some criteria keep: any set of traces of its signature
+    let sig := (← whnfR (← inferType L)).getAppArgs[0]!
+    let NR ← mkFreshExprMVar
+      (← mkArrow (mkApp (mkConst `Tamalean.Core.GDetailedTrace) sig) (mkSort .zero))
+    if (← lemmaCertificateOn? NR L 8).isSome then
+      throwError "reuse: the lemma{indentExpr L}\nholds only on the traces some redundancy \
+        criteria keep (`ReusableLemma.HoldsOn`), and `with` seeds lemmas that hold on every \
+        trace.  Seed it with `with_nonredundant` in `certify` or `certify_leaf`, or with \
+        `reuse_nonredundant`, which refute over the traces the criteria keep; \
+        `certify_all_traces`, which refutes over every trace, cannot use it."
+    throwError "reuse: no certificate for the lemma{indentExpr L}\n\
       Make it with `ReusableLemma.ofFullAttacker` from its proof against the full attacker \
       (`ofModuloHolds` or `ofHolds` from one against the registry's), or register \
       `instance : CertifiedLemma <lemma> := ⟨<proof that it holds>⟩`."
   -- the certificate of the unfolded lemma, stated for `L`
   mkExpectedTypeHint pf (← mkAppM `Tamalean.Core.ReusableLemma.Holds #[L])
 
+/-- **The certificate of a lemma** `L` **over the traces the criteria `R` keep**, a proof of
+`L.HoldsOn R.NonRedundant`: an instance of `CertifiedLemmaOn`, the certificate of
+`ReusableLemma.ofHoldsNonRedundant`, or the certificate of a lemma that holds on every trace
+(`ReusableLemma.Holds.holdsOn`).  A lemma proved over the traces other criteria keep is
+refused. -/
+def lemmaCertificateOn (R L : Expr) : MetaM Expr := do
+  let NR ← mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
+  let want ← mkAppM `Tamalean.Core.ReusableLemma.HoldsOn #[NR, L]
+  let pf ← match ← lemmaCertificateOn? NR L 8 with
+    | some pf => pure pf
+    | none => match ← lemmaCertificate? L 8 with
+      | some pf => mkAppM `Tamalean.Core.ReusableLemma.Holds.holdsOn #[pf, NR]
+      | none => throwError "reuse: no certificate for the lemma{indentExpr L}\n\
+          Make it with `ReusableLemma.ofHoldsNonRedundant` from its proof over the traces the \
+          criteria keep, or as a lemma that holds on every trace (`with`)."
+  unless ← isDefEq (← inferType pf) want do
+    throwError "reuse: the lemma{indentExpr L}\nholds on the traces other criteria keep than \
+      those this goal is refuted over{indentExpr R}"
+  mkExpectedTypeHint pf want
+
+/-- The lemmas seeded into a leaf, of the `with` clause (else the registry's `DefaultLemmas`) and of
+the `with_nonredundant` clause, which a report's solved check exempts. -/
+def elabSeededLemmas (registry : Expr) (lemmasStx? nrLemmasStx? : Option Syntax) :
+    TacticM Expr := do
+  let lemmas ← elabLemmas registry lemmasStx?
+  match nrLemmasStx? with
+  | some stx => mkAppM ``List.append #[lemmas, ← elabLemmas registry (some stx)]
+  | none => pure lemmas
+
 /-- Seed every lemma of `lemmasExpr` into the current refutation goal: each is added as a
 formula constraint, its variables moved above the context's (`ReusableLemma.seed`, with the
 lemma's certificate).  A lemma the context already holds (`ReusableLemma.seededIn`) is
-skipped. -/
-def seedLemmasCore (lemmasExpr : Expr) : TacticM Unit := do
+skipped.  With `nonRedundant`, the lemmas hold on the traces the goal's criteria keep
+(`ReusableLemma.seedOn`, with `hnonredundant` and `lemmaCertificateOn`): a goal over every trace
+has no such hypothesis, and is refused. -/
+def seedLemmasCore (lemmasExpr : Expr) (nonRedundant : Bool := false) : TacticM Unit := do
   let lemmas ← peelList lemmasExpr
   for L in lemmas do
     let g ← getMainGoal
@@ -259,8 +316,16 @@ def seedLemmasCore (lemmasExpr : Expr) : TacticM Unit := do
       let m ← mkFreshExprSyntheticOpaqueMVar
         (← mkArrow (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt, newCtx])
           (mkConst ``False))
-      g.assign (← mkAppM `Tamalean.Core.ReusableLemma.seed
-        #[L, ← lemmaCertificate L, mkNatLit offM, mkNatLit offT, .fvar htr, .fvar hfu, m])
+      if nonRedundant then
+        let some (R, hn) ← nonRedundantHyp? ((← getLCtx).getFVarIds)
+          | throwError "reuse: the lemmas of `with_nonredundant` hold on the traces the \
+              criteria keep, and this goal is refuted over every trace (`certify_all_traces`)"
+        g.assign (← mkAppM `Tamalean.Core.ReusableLemma.seedOn
+          #[L, ← lemmaCertificateOn R L, mkNatLit offM, mkNatLit offT, .fvar htr, .fvar hfu,
+            .fvar hn, m])
+      else
+        g.assign (← mkAppM `Tamalean.Core.ReusableLemma.seed
+          #[L, ← lemmaCertificate L, mkNatLit offM, mkNatLit offT, .fvar htr, .fvar hfu, m])
       replaceMainGoal [m.mvarId!]
 
 /-- `reuse lemmas` — seed proved lemmas (a list of `ReusableLemma`s) into the current
@@ -272,15 +337,32 @@ elab "reuse " lemmasStx:term : tactic => do
     elabLemmas registry (some lemmasStx)
   seedLemmasCore lemmasExpr
 
+/-- `reuse_nonredundant lemmas` — `reuse` for lemmas that hold on the traces the goal's criteria
+keep (`ReusableLemma.HoldsOn`), such as a lemma about `KU` proved over them. -/
+elab "reuse_nonredundant " lemmasStx:term : tactic => do
+  let g ← getMainGoal
+  let lemmasExpr ← g.withContext do
+    let (_, registry, _, _) ← parseInteractiveGoal g
+    elabLemmas registry (some lemmasStx)
+  seedLemmasCore lemmasExpr (nonRedundant := true)
+
 /-- Seed the lemmas of a `with` clause, or the registry's `DefaultLemmas` without one, into the
 current refutation goal, skipping those it already holds: the entry of `certify`, and of
 `certify_leaf` on a leaf. -/
-def seedWithClause (lemmasStx? : Option Syntax) : TacticM Unit := do
+def seedWithClause (lemmasStx? : Option Syntax) (nrLemmasStx? : Option Syntax := none) :
+    TacticM Unit := do
   let g ← getMainGoal
   let lemmasExpr ← g.withContext do
     let (_, registry, _, _) ← parseInteractiveGoal g
     elabLemmas registry lemmasStx?
   seedLemmasCore lemmasExpr
+  -- the lemmas that hold on the traces the criteria keep, of a `with_nonredundant` clause
+  if let some stx := nrLemmasStx? then
+    let g ← getMainGoal
+    let nrExpr ← g.withContext do
+      let (_, registry, _, _) ← parseInteractiveGoal g
+      elabLemmas registry (some stx)
+    seedLemmasCore nrExpr (nonRedundant := true)
 
 /-- Fold `List.forall_mem_cons` from the right to package the proofs `pfs[i] : P elems[i]` into
 the membership form `∀ x ∈ elems, P x`, for a predicate `P` over `ty` and the literal list of
@@ -1911,7 +1993,7 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     (usingStx? : Option Syntax) (fuel : Nat) (lemmasStx? : Option Syntax)
     (attack? : Option (Expr × AttackOver) := none) (overEveryTrace : Bool := false)
     (noAttackNote : List String := []) (rankedStx? : Option Syntax := none)
-    (hypotheses : Nat := 0) : TacticM Unit := do
+    (hypotheses : Nat := 0) (nrLemmasStx? : Option Syntax := none) : TacticM Unit := do
   let g ← getMainGoal
   let (plan, graph?) ← g.withContext
       (α := Search.LeafPlanData × Option GraphData) do
@@ -1919,7 +2001,7 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let criteria? ← if overEveryTrace then pure none
       else pure (some (← recoverNonRedundantHyp).1)
     -- the lemmas seeded into the leaf, which a report's solved check exempts
-    let lemmasExpr ← elabLemmas registry lemmasStx?
+    let lemmasExpr ← elabSeededLemmas registry lemmasStx? nrLemmasStx?
     let fuelE := mkNatLit fuel
     -- the registry's graph sources, with the handwritten ones of a `using` clause in front, which
     -- the search reads as the kernel will
@@ -2015,12 +2097,13 @@ already holds), run compiled, untrusted plan search from it, then verify the emi
 kernel.  The finisher of mixed-mode proofs: guide the interesting steps by name, and let the
 search close the remaining branch. -/
 def certifyLeafCore (usingStx? : Option Syntax) (fuel : Nat := 26)
-    (lemmasStx? : Option Syntax := none) : TacticM Unit := do
-  seedWithClause lemmasStx?
+    (lemmasStx? : Option Syntax := none) (nrLemmasStx? : Option Syntax := none) :
+    TacticM Unit := do
+  seedWithClause lemmasStx? nrLemmasStx?
   certifyCurrentLeafCore "certify_leaf"
     "(continue by hand from this leaf with \
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
-    usingStx? fuel lemmasStx?
+    usingStx? fuel lemmasStx? (nrLemmasStx? := nrLemmasStx?)
 
 /-- **A goal a trace proves against the full attacker, from the same goal against the registry's
 attacker**: for a goal over `registry.withDestructorConstructions`, the main goal is closed by the
@@ -2122,8 +2205,8 @@ sources the search has (`groundBase?`); the kernel checks the trace over `regist
 `witness` does.  Where the search over `base` proves the opposite lemma, that says nothing about
 `registry`, and the report says so. -/
 def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option Syntax)
-    (fuel : Nat) (lemmasStx? : Option Syntax) (rankedStx? : Option Syntax := none) :
-    TacticM Unit := do
+    (fuel : Nat) (lemmasStx? : Option Syntax) (rankedStx? : Option Syntax := none)
+    (nrLemmasStx? : Option Syntax := none) : TacticM Unit := do
   -- a goal against the full attacker is proved from the same goal against the registry's
   let (goal, full) ← liftFullAttackerWitness goal
   let g ← getMainGoal
@@ -2164,11 +2247,11 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
       enterSeed "certify"
       if (← getGoals).isEmpty then pure none
       else
-        seedWithClause lemmasStx?
+        seedWithClause lemmasStx? nrLemmasStx?
         let leaf ← getMainGoal
         leaf.withContext do
           let (sig, registry, _, ctx) ← parseInteractiveGoal leaf
-          let lemmasExpr ← elabLemmas registry lemmasStx?
+          let lemmasExpr ← elabSeededLemmas registry lemmasStx? nrLemmasStx?
           -- the registry's graph sources, as `certify` reads them, with the handwritten ones of
           -- a `using` clause in front
           let D := (← stepData "certify" registry (← elabUsing sig usingStx?)
@@ -2509,15 +2592,15 @@ the bridge, where its formula is bridgeable.  Where it is not, no trace is built
 says why. -/
 def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) (rankedStx? : Option Syntax := none)
-    (hypotheses : Nat := 0) : TacticM Unit := do
+    (hypotheses : Nat := 0) (nrLemmasStx? : Option Syntax := none) : TacticM Unit := do
   replaceMainGoal [← enterRestrictions (← getMainGoal)]
   let t ← (← getMainGoal).getType
   -- a goal proved by a trace: the trace is built from the search for the opposite lemma
   if let some goal ← Witness.Tactic.witnessGoal? t then
-    certifyWitnessCore goal usingStx? fuel lemmasStx? rankedStx?
+    certifyWitnessCore goal usingStx? fuel lemmasStx? rankedStx? nrLemmasStx?
     return
   if let some goal ← Witness.Tactic.nonRedundantGoal? t then
-    certifyWitnessCore goal usingStx? fuel lemmasStx? rankedStx?
+    certifyWitnessCore goal usingStx? fuel lemmasStx? rankedStx? nrLemmasStx?
     return
   -- what an attack on the lemma must satisfy: its negation, and the criteria where the statement
   -- is over the traces the built-in criteria keep, which `Witness.nonRedundantB` decides
@@ -2553,12 +2636,12 @@ def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
   -- a lemma the bridge does not take to non-redundant traces is refused here
   enterSeed "certify"
   if (← getGoals).isEmpty then return
-  seedWithClause lemmasStx?
+  seedWithClause lemmasStx? nrLemmasStx?
   certifyCurrentLeafCore "certify"
     "(continue by hand from `refute_enter` with \
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
     usingStx? fuel lemmasStx? (attack? := attack?) (noAttackNote := noAttackNote)
-    (rankedStx? := rankedStx?) (hypotheses := hypotheses)
+    (rankedStx? := rankedStx?) (hypotheses := hypotheses) (nrLemmasStx? := nrLemmasStx?)
 
 /-- `certify_all_traces [fuel] [using S] [with lemmas]` — prove an all-traces lemma **over
 every trace**: `ModuloTheory.Holds registry φ`, or `TraceFormula.Holds registry φ` over
@@ -2607,7 +2690,9 @@ One syntax per tactic.  The optional clauses come in this order: `by_induction` 
 fuel bound (default 26),
 `using S` (handwritten graph sources, a `List (GraphSource sig)`, read in front of the registry's
 graph sources, its source tables' entries among them, which every tactic reads; `elabUsing`) and
-`with lemmas` (else the registry's `DefaultLemmas`, for the tactics that seed lemmas).  A fact,
+`with lemmas` (else the registry's `DefaultLemmas`, for the tactics that seed lemmas), then
+`with_nonredundant lemmas` (lemmas that hold on the traces the criteria keep only, seeded into a
+refutation over them, `ReusableLemma.seedOn`).  A fact,
 action or metavariable a step names, and its 1-based index, are `colGt`-guarded (like core's
 `intro`): a following line's tactic is never mistaken for an argument. -/
 
@@ -2680,12 +2765,12 @@ syntax (name := saturateStx) (priority := high) "saturate" (" using " term)? : t
 `fuel` (26 by default), leaving the leaves it cannot close as goals. -/
 syntax (name := refuteStx) "refute" (ppSpace num)? (" using " term)? : tactic
 
-/-- `certify [by_induction] [fuel] [using S] [with lemmas] [ranked_by h]` — prove a lemma: the
-search synthesizes a plan, compiled, over the traces the model's redundancy criteria keep, and the
-kernel checks it there, with an explicit leaf for every case, each closed by the reflected closer
-of the search's test that closes it, on the constraints the search names; a leaf only a test of a
-theory with a table of variants or a group closes is closed in Lean's context, by `omega` and
-`grind` with the theory's lemma set.  A lemma
+/-- `certify [by_induction] [fuel] [using S] [with lemmas] [with_nonredundant lemmas] [ranked_by h]`
+— prove a lemma: the search synthesizes a plan, compiled, over the traces the model's redundancy
+criteria keep, and the kernel checks it there, with an explicit leaf for every case, each closed
+by the reflected closer of the search's test that closes it, on the constraints the search names;
+a leaf only a test of a theory with a table of variants or a group closes is closed in Lean's
+context, by `omega` and `grind` with the theory's lemma set.  A lemma
 stated over every trace is taken there through the bridge, and one stated against the full
 attacker (a `tamarinProperty`) through the bridge to the registry's attacker first.  Where
 the bridge does not apply (the formula mentions `KU`, has a time point that no action or
@@ -2712,6 +2797,12 @@ completeness statements say.
 An all-traces lemma that is a conjunction at the top is proved conjunct by conjunct, each by its
 own search; an exists-trace lemma is not split, its conjuncts being about one trace.
 
+`with lemmas` seeds lemmas that hold on every trace (`ReusableLemma.Holds`); `with_nonredundant
+lemmas` seeds lemmas that hold on the traces the criteria keep only (`ReusableLemma.HoldsOn`, a
+lemma about `KU` proved over them by `certify`, made by `ReusableLemma.ofHoldsNonRedundant`).  That
+is sound because `certify` refutes over those traces whatever the statement, a lemma over every
+trace through the bridge; `with` refuses such a lemma, and `certify_all_traces` takes none.
+
 `certify by_induction [fuel] [using S] [with lemmas] [ranked_by h]` proves an all-traces lemma
 `∀x̄ #ī. A ⇒ C`, with a time point among `#ī`, by induction on one trace, on the position of the
 latest of `#ī`: it proves the **step lemma** `∀x̄ #ī. A ∧ IH ⇒ C` instead, by `certify`, where the
@@ -2728,11 +2819,13 @@ is refused with the reason.  This is not Tamarin's induction, whose hypothesis r
 lemma to the positions before the last one (`LIMITATIONS.md` §9). -/
 syntax (name := certifyStx)
   "certify" (&" by_induction")? (ppSpace num)? (" using " term)? (" with " term)?
-    (" ranked_by " term)? : tactic
+    (&" with_nonredundant" ppSpace term)? (" ranked_by " term)? : tactic
 
-/-- `certify_leaf [fuel] [using S] [with lemmas]` — `certify` on the current leaf. -/
+/-- `certify_leaf [fuel] [using S] [with lemmas] [with_nonredundant lemmas]` — `certify` on the
+current leaf. -/
 syntax (name := certifyLeafStx)
-  "certify_leaf" (ppSpace num)? (" using " term)? (" with " term)? : tactic
+  "certify_leaf" (ppSpace num)? (" using " term)? (" with " term)?
+    (&" with_nonredundant" ppSpace term)? : tactic
 
 /-- `certify_all_traces [by_induction] [fuel] [using S] [with lemmas]` — prove an all-traces
 lemma over every trace (`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`): the
@@ -2770,11 +2863,12 @@ elab_rules : tactic
   | `(tactic| saturate $[using $srcs]?) => closeSuffixCore (rawOf srcs)
   | `(tactic| refute $[$fuel]? $[using $srcs]?) => refuteCore (rawOf srcs) (fuelOf fuel)
   | `(tactic| certify $[by_induction%$ind]? $[$fuel]? $[using $srcs]? $[with $ls]?
-      $[ranked_by $h]?) =>
+      $[with_nonredundant $nr]? $[ranked_by $h]?) =>
       byParts "certify" ind.isSome fun n =>
         certifyCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf h) (hypotheses := n)
-  | `(tactic| certify_leaf $[$fuel]? $[using $srcs]? $[with $ls]?) =>
-      certifyLeafCore (rawOf srcs) (fuelOf fuel) (rawOf ls)
+          (nrLemmasStx? := rawOf nr)
+  | `(tactic| certify_leaf $[$fuel]? $[using $srcs]? $[with $ls]? $[with_nonredundant $nr]?) =>
+      certifyLeafCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf nr)
   | `(tactic| certify_all_traces $[by_induction%$ind]? $[$fuel]? $[using $srcs]? $[with $ls]?) =>
       byParts "certify_all_traces" ind.isSome fun n =>
         certifyAllTracesCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (hypotheses := n)

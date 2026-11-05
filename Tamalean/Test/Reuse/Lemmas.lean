@@ -188,6 +188,68 @@ theorem nonce_secrecy_by_reuse : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify with [secrecyKU]
 
+/-! ## A lemma over the traces the criteria keep, reused over them
+
+`secrecy_KU` also holds over the traces the criteria keep, where `certify` proves it, as Tamarin
+reads a lemma about `KU`.  A lemma proved over them only holds on them
+(`ReusableLemma.ofHoldsNonRedundant`, `ReusableLemma.HoldsOn`), so it is seeded only into a
+refutation over them, written apart: `with_nonredundant` in `certify` and `certify_leaf`, and
+`reuse_nonredundant`.  It proves nonce secrecy as `secrecy_KU` does.  `with`, which seeds lemmas
+that hold on every trace, refuses it, and so does `certify_all_traces`, which refutes over every
+trace. -/
+
+/-- `secrecy_KU` over the traces the criteria keep. -/
+theorem secrecy_KU_nonRedundant :
+    ModuloTheory.HoldsNonRedundant registry (tamarinFormula
+      All A B s #i #j. Secret(A, B, s) @ #i & KU(s) @ #j
+        ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
+  certify
+
+/-- `secrecy_KU` over the traces the criteria keep, ready to be seeded over them. -/
+def secrecyKUNonRedundant : ReusableLemma registry :=
+  ReusableLemma.ofHoldsNonRedundant secrecy_KU_nonRedundant
+
+/-- **Nonce secrecy from `secrecy_KU` over the traces the criteria keep.** -/
+theorem nonce_secrecy_by_nonRedundant_reuse : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  certify with_nonredundant [secrecyKUNonRedundant]
+
+/--
+info: 'Tamalean.Test.Reuse.Lemmas.nonce_secrecy_by_nonRedundant_reuse' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms nonce_secrecy_by_nonRedundant_reuse
+
+/-- The same, by the step tactics: `reuse_nonredundant`, then `certify_leaf`. -/
+example : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  refute_enter
+  reuse_nonredundant [secrecyKUNonRedundant]
+  certify_leaf
+
+/--
+error: reuse: the lemma
+  secrecyKUNonRedundant
+holds only on the traces some redundancy criteria keep (`ReusableLemma.HoldsOn`), and `with` seeds lemmas that hold on every trace.  Seed it with `with_nonredundant` in `certify` or `certify_leaf`, or with `reuse_nonredundant`, which refute over the traces the criteria keep; `certify_all_traces`, which refutes over every trace, cannot use it.
+-/
+#guard_msgs in
+example : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  certify with [secrecyKUNonRedundant]
+
+/--
+error: reuse: the lemma
+  secrecyKUNonRedundant
+holds only on the traces some redundancy criteria keep
+-/
+#guard_msgs (substring := true) in
+example : ModuloTheory.Holds registry (tamarinFormula
+    All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j
+      ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
+  certify_all_traces with [secrecyKUNonRedundant]
+
 /-- A lemma that matches the antecedent is instantiated at once: the plan is the instance and
 the opening of its consequence. -/
 theorem running_implies_fresh_reuse :
