@@ -21,6 +21,10 @@ closed.
 
 **The unfolding** of the bare goal `KU(q)` at the slot `entrySlot` (`unfoldMove?`), in this order:
 
+* the simplification, at every step (`simplifyMove?`): a merge of two slots that log one `KU` or
+  conclude one `KD`, the ordering of a deconstruction before a construction of one term, an eager
+  split, where the criteria's data enable them, as Tamarin's simplifier runs before every step of
+  its precomputation (`solveAllSafeGoals`);
 * `solveAction` on the goal: the rules that log `KU(q)`, a construction rule, whose `KU` premises
   stay goals of the case, and `coerce`;
 * `solvePremise` on a `KD` premise that no edge and no chain ends at (the `coerce`'s): the step
@@ -60,7 +64,21 @@ a group the carrier records (`mult`, `inv`, xor's `⊕`) get no entry.
 chains) is run on the branch with `fuel`.  If it returns a plan, the branch is dropped: the plan,
 with its explicit leaves (`leafPlanOf`), is that branch of the entry's plan.  Otherwise the branch
 is a case, as it was before the attempt.  With no fuel the search takes only the steps that cost
-none (`Memo.freeStep`).
+none (`Memo.freeStep`).  On a branch with formulas other than atoms (the seeds, and what their
+instances added) the search runs first on the branch without them, on which it would otherwise
+spend its fuel, and the plan it finds is read on the whole branch (`dropPlan?`).
+
+**Refining a partial deconstruction.**  A branch the search does not drop and whose chain waits at
+a message variable is a partial deconstruction.  Tamarin refines such a case with its sources
+lemmas (`refineWithSourceAsms`, `Theory/Constraint/Solver/Sources.hs`): it adds their formulas,
+saturates again, and splits the disjunctions their instances bring, which it splits only where a
+chain waits at a message variable (`splitAllowed`).  The unfolding does the same with the entry's
+seeds (`refineMove?`): where a chain waits, the instance of a seed whose guard the case matches
+(`saturationMove?`); on a path that took one, the opening of every formula (`formulaMoves`: a
+disjunction split, an existential opened) and the action other than `KU` logged at a slot
+without a node that a disjunct brings, solved by the rules (`actionGoalMove?`); then the
+unfolding goes on as before, from each case.  An entry without seeds has no formula to refine
+with, and its partial deconstructions stay cases.
 
 **What the plan checker returns.**  `checkLeafPlan` returns the leaves hinted to Lean's context:
 the entry's cases, and the closed leaves that no reflected closer closes, which are obligations
@@ -72,9 +90,11 @@ An entry is computed with a model's criteria data, or with the data of no criter
 plan is one over every trace.
 
 **Seeds.**  The unfolding may start from the goal with proved lemmas in front (`unfoldEntry` with
-`seeds`, `SourceEntry.start`): the bounded search that ends a branch may take their instances, as
-`certify`'s search takes those of the lemmas it seeds.  The entry records them, and its cases
-leave them out.  A model's table is computed without seeds (`unfoldTable`).
+`seeds`, `SourceEntry.start`): the refinement takes their instances, and the bounded search that
+ends a branch may take them too, as `certify`'s search takes those of the lemmas it seeds.  The
+entry records them, and its cases leave them out.  A model's table is computed without seeds
+(`unfoldTable`); the entries of goals asked for one by one may be refined by lemmas
+(`unfoldGoalsData`).
 
 **For the elaborator.**  The command that emits a model's table (`source_table`,
 `Tactics/SourceTables.lean`) gets the table as signature-independent data (`EntryData`,
@@ -109,6 +129,16 @@ inverse of each (Diffie–Hellman's `mult` and `inv`, xor's `⊕`). -/
 @[expose] def groupSymbols (T : GTheory Sig) : List Sig.FunSym :=
   T.groups.flatMap fun G => G.op :: G.inv.toList
 
+/-- **The bare goal of the pattern `q`**, as a model's table has it: `KU(q)`; for a metavariable,
+the goal of a fresh name; for an application of a symbol with a table of variants in the carrier
+that splits more than equations (`splitVariantsOf`), with the condition that `q` is irreducible
+(see `tableGoals`). -/
+@[expose] def patternGoal (T : GTheory Sig) (q : Sig.GTermPattern) : Ctx Sig :=
+  match q with
+  | .metaVar _ => bareGoal q true
+  | .func f ps => bareGoal q (normal := (splitVariantsOf T f ps.length).isSome)
+  | _ => bareGoal q
+
 /-- **The goals of a model's table**: `KU(f(?0, …, ?(n−1)))` for every symbol `f` of the signature
 that is no destructor, has an argument, is no head the criteria's data `D` splits (a transparent
 head or a union, whose `KU` is never solved), and is no symbol of a group the carrier records
@@ -132,9 +162,8 @@ is solved by the rules. -/
     if Sig.toGTermSignature.isDestructor f || n == 0
         || D.transparent.any (fun p => p.1 == f && p.2 == n) || D.unions.contains f
         || groups.contains f then none
-    else some (bareGoal (.func f ((List.range n).map fun k => .metaVar ⟨k⟩))
-      (normal := (splitVariantsOf T f n).isSome))
-  apps ++ [bareGoal (.metaVar ⟨0⟩) true]
+    else some (patternGoal T (.func f ((List.range n).map fun k => .metaVar ⟨k⟩)))
+  apps ++ [patternGoal T (.metaVar ⟨0⟩)]
 
 /-- The fresh name of a bare goal: the term its condition sorts fresh (`bareGoal` with `fresh`). -/
 @[expose] def goalFreshName? (goal : Ctx Sig) : Option Sig.GTermPattern :=
@@ -231,15 +260,32 @@ def singleProducerMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (d
           if open_.length ≤ 1 && !loop then some (r, cases) else none
     | _ => none
 
+/-- **The simplification** at `ctx`, whose supply is `next`: the first of the moves the criteria's
+data `D` enable before any other (`eagerMoves`: the merges of two slots that log one `KU` or
+conclude one `KD`, the ordering of a deconstruction before a construction of one term, the eager
+splits) that the checker accepts and that adds a constraint (`progresses`), or closes every case,
+with its cases.  Tamarin's simplifier merges, orders and splits so before every step of its
+precomputation (`solveAllSafeGoals`), as the search does before every move (`rankedMoves`).
+With the data of no criteria there is none. -/
+def simplifyMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  let rc := readCtx ctx
+  (eagerMoves registry D ctx).findSome? fun r =>
+    (checkReductionFromR registry D next ctx r).bind fun cs =>
+      if cs.isEmpty || progresses ctx cs rc then some (r, cs) else none
+
 /-- **The next move of the unfolding** at `ctx`, whose supply is `next`, with its cases: the
-goal's action (`goalMove?`); else an open `KD` premise (`kdPremiseMove?`); else the `Out` premise
-of a receiving step a chain starts at (`chainMoves`); else a protocol-fact premise with at most
-one producer (`singleProducerMove?`); else the first link of a chain the search extends
-(`chainMoves`).  `none` where the unfolding ends. -/
+simplification (`simplifyMove?`); else the goal's action (`goalMove?`); else an open `KD` premise
+(`kdPremiseMove?`); else the `Out` premise of a receiving step a chain starts at (`chainMoves`);
+else a protocol-fact premise with at most one producer (`singleProducerMove?`); else the first
+link of a chain the search extends (`chainMoves`).  `none` where the unfolding ends. -/
 def unfoldMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
     (next : Supply) (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   let cases := fun (r : Reduction Sig) =>
     (checkReductionFromR registry D next ctx r).map fun cs => (r, cs)
+  match simplifyMove? registry D next ctx with
+  | some m => some m
+  | none =>
   match goalMove? ctx with
   | some r => cases r
   | none =>
@@ -253,6 +299,39 @@ def unfoldMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : N
   match singleProducerMove? registry D depth next ctx with
   | some m => some m
   | none => chains.head?.bind cases
+
+/-- **An action other than `KU` logged at a slot without a node**, the first in the context's
+order: `solveAction` on it, whose cases are the rules that log it.  A disjunct of a seed's instance
+brings such an action (`OUT_BOB(m) @ #j`), which Tamarin solves as a safe goal when it saturates
+a source (`safeGoal`, `Theory/Constraint/Solver/Sources.hs`). -/
+def actionGoalMove? (ctx : Ctx Sig) : Option (Reduction Sig) :=
+  (observedList (readCtx ctx)).findSome? fun (A, s) => match A with
+    | .KU _ => none
+    | _ => if (nodesAt ctx s).isEmpty then some (.solveAction s A) else none
+
+/-- **The refinement** at `ctx`, whose supply is `next`, on a path whose bookkeeping is `memo`:
+where a chain of the context waits at a message variable (`chainWaitsAt?`), or on a path that took
+an instance already, the opening of a formula of the context (`formulaMoves`: a disjunction split,
+an existential opened); on a path that took an instance, an action other than `KU` logged at a
+slot without a node (`actionGoalMove?`); where a chain waits, the first new instance of a
+guarded universal of the context (`saturationMove?`), a seed's.  Each with its cases, where the
+checker accepts it.  So a seed is instantiated only in a partial deconstruction, and the
+disjunctions of its instance split there, as Tamarin splits them only where a chain waits at a
+message variable (`splitAllowed`). -/
+def refineMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (memo : Memo Sig)
+    (next : Supply) (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  let cases := fun (r : Reduction Sig) =>
+    (checkReductionFromR registry D next ctx r).map fun cs => (r, cs)
+  let waiting := (openChains ctx).any fun (s, k, _, _) =>
+    (chainWaitsAt? registry ctx s k).isSome
+  let refined := !memo.applied.isEmpty
+  if !waiting && !refined then none else
+  match (formulaMoves ctx memo).findSome? cases with
+  | some m => some m
+  | none =>
+  match (if refined then actionGoalMove? ctx else none).bind cases with
+  | some m => some m
+  | none => if waiting then (saturationMove? registry ctx memo true next).bind cases else none
 
 /-! ## The unfolding -/
 
@@ -278,36 +357,64 @@ def UnfoldAcc.close (acc : UnfoldAcc Sig) (h : LeafHint) (c : NamedCloser) (ctx 
 def UnfoldAcc.keep (acc : UnfoldAcc Sig) (ctx : Ctx Sig) : UnfoldAcc Sig :=
   { acc with leaves := acc.leaves.push (ctx, none) }
 
+/-- **The plan that drops the branch at `ctx`**, whose supply is `next`, with its explicit
+leaves, and what the unfolding collects with it: the plan the bounded search finds with `fuel`,
+first on the branch without its formulas other than atoms (the seeds, and what their instances
+added), on which the search would otherwise spend its fuel, then on the whole branch; the plan is
+read on the whole branch either way (`leafPlanOf`), so the leaves it gives are the checker's
+there.  `none` where neither attempt gives one. -/
+def dropPlan? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
+    (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) :
+    Option (LeafPlan Sig × UnfoldAcc Sig) :=
+  let on := fun (c : Ctx Sig) =>
+    match (goGreedyBudget registry D (some rawLeafBound) fuel next c {}).1 with
+    | .ok plan => (leafPlanOf registry D false {} next ctx plan).map fun (lp, found) =>
+        let acc := found.leaves.foldl (fun acc (c, h, r) =>
+          if h == .lean then { acc with leaves := acc.leaves.push (c, r) } else acc) acc
+        (lp, { acc with dropped := acc.dropped + 1 })
+    | .error _ => none
+  let atoms := ctx.filter fun c => match c with
+    | .formula (.atom _ _) => true
+    | .formula _ => false
+    | _ => true
+  (if atoms.length < ctx.length then on atoms else none).orElse fun _ => on ctx
+
 /-- **The branch at `ctx` where the unfolding ends**, whose supply is `next`: dropped, with the
-plan the bounded search finds for it with `fuel`, given its explicit leaves; or a case. -/
+plan the bounded search finds for it with `fuel`, given its explicit leaves (`dropPlan?`); or a
+case. -/
 def dropOrKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
     (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig × UnfoldAcc Sig :=
-  match (goGreedyBudget registry D (some rawLeafBound) fuel next ctx {}).1 with
-  | .ok plan =>
-      match leafPlanOf registry D false {} next ctx plan with
-      | some (lp, found) =>
-          let acc := found.leaves.foldl (fun acc (c, h, r) =>
-            if h == .lean then { acc with leaves := acc.leaves.push (c, r) } else acc) acc
-          (lp, { acc with dropped := acc.dropped + 1 })
-      | none => (.leaf .lean, acc.keep ctx)
-  | .error _ => (.leaf .lean, acc.keep ctx)
+  (dropPlan? registry D fuel acc next ctx).getD (.leaf .lean, acc.keep ctx)
 
-/-- **The unfolding from `ctx`**, whose supply is `next`: a leaf if a closer of the search closes
-`ctx` at once; else the next move (`unfoldMove?`), each of its cases unfolded from its own
-supply; else the branch dropped or kept (`dropOrKeep`).  It ends: every move solves a goal of the
-context, the premises it follows are bounded by `depth`, and the chains by the search's bound. -/
+/-- **The unfolding from `ctx`**, whose supply is `next`, on a path whose bookkeeping is `memo`:
+a leaf if a closer of the search closes `ctx` at once; else the next move (`unfoldMove?`); else
+the branch dropped, where the bounded search finds a plan (`dropPlan?`); else the refinement
+(`refineMove?`), with the path's bookkeeping after it, as the search keeps it (`Memo.update`);
+else the branch is a case.  The cases of a move are each unfolded from their own supply.  It
+ends: every move solves a goal of the context, the premises it follows are bounded by `depth`,
+the chains by the search's bound, and the refinement takes each instance and opens each formula
+once on a path, and an instance matched at what earlier instances added only up to the search's
+bound (`reuseChainBound`). -/
 partial def unfoldFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel depth : Nat)
-    (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig × UnfoldAcc Sig :=
+    (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig := {}) :
+    LeafPlan Sig × UnfoldAcc Sig :=
+  let go := fun (r : Reduction Sig) (cases : List (Supply × Ctx Sig)) (memo : Memo Sig) =>
+    let (subs, acc) := cases.foldl (fun (subs, acc) c =>
+      let (p, acc) := unfoldFrom registry D fuel depth acc c.1 c.2 memo
+      (subs.push p, acc)) ((#[] : Array (LeafPlan Sig)), acc)
+    (.reduce r subs.toList, acc)
   match leafHint registry D ctx with
   | some (h, c) => (.leaf h, { acc.close h c ctx with closed := acc.closed + 1 })
   | none =>
       match unfoldMove? registry D depth next ctx with
-      | some (r, cases) =>
-          let (subs, acc) := cases.foldl (fun (subs, acc) c =>
-            let (p, acc) := unfoldFrom registry D fuel depth acc c.1 c.2
-            (subs.push p, acc)) ((#[] : Array (LeafPlan Sig)), acc)
-          (.reduce r subs.toList, acc)
-      | none => dropOrKeep registry D fuel acc next ctx
+      | some (r, cases) => go r cases memo
+      | none =>
+      match dropPlan? registry D fuel acc next ctx with
+      | some dropped => dropped
+      | none =>
+      match refineMove? registry D memo next ctx with
+      | some (r, cases) => go r cases (memo.update registry D ctx r next)
+      | none => (.leaf .lean, acc.keep ctx)
 
 /-- **What the unfolding gives for a bare goal**: the table entry (`Checker.SourceEntry`), a leaf
 of it marked closed where a test of the search judged it closed; for each leaf, in the entry's
@@ -323,7 +430,8 @@ structure Unfolded (Sig : GProtocolSignature) where
 the entry over every trace): the unfolding from the goal with the seeds `seeds` in front
 (`SourceEntry.start`; none by default), from its ceilings, the supply the plan checker starts
 from.  The seeds are closed formulas, proved lemmas seeded above the goal's names
-(`ReusableLemma.seeded`), which the bounded search may instantiate where it drops a branch.
+(`ReusableLemma.seeded`, `goalSeeds`), whose instances refine a partial deconstruction
+(`refineMove?`) and which the bounded search may instantiate where it drops a branch.
 `fuel` is the bounded search's on each branch where the unfolding ends, and `depth` bounds the
 edges through which protocol-fact premises are followed.  The entry of a fresh name has the guard
 of the atomic source (`goalGuard`). -/
@@ -340,6 +448,18 @@ of the atomic source (`goalGuard`). -/
 @[expose] def unfoldTable (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
     (depth : Nat := 4) : List (Unfolded Sig) :=
   (tableGoals registry.theory D).map fun goal => unfoldEntry registry D goal fuel depth
+
+/-- **The lemmas seeded in front of a goal**, as `certify` seeds them (`Seed.seedLemmas`): each in
+its turn above the names of the context so far, the last in front.  Each seed with the position
+of its lemma in `lemmas` and the offsets it is seeded at (`ReusableLemma.seeded`), in the order of
+the context it starts. -/
+@[expose] def goalSeeds {registry : GRuleRegistry Sig} (lemmas : List (ReusableLemma registry))
+    (goal : Ctx Sig) : List (NNFFormula Sig × Nat × Nat × Nat) :=
+  (lemmas.zipIdx.foldl (fun (ctx, seeds) (L, k) =>
+    let offM := ctxTermCeil ctx
+    let offT := ctxSlotCeil ctx
+    let φ := L.seeded offM offT
+    (.formula φ :: ctx, (φ, k, offM, offT) :: seeds)) (goal, [])).2
 
 /-! ## A case, for a comparison
 
@@ -424,6 +544,16 @@ def caseView (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : CaseView :=
       | some m => s!"{ends} waits at ?{m.val}"
       | none => s!"{ends} stopped after {chainDepth registry ctx t l} steps" }
 
+/-- **The name Tamarin gives such a case** when it prints a precomputed source: `c_f` for the
+construction at `f` (here `ku_f`), `fresh` for the generation of a fresh name (`gen_fresh`), and
+else the rule of the step that sent the message the case receives (`Alice_recvAndSend`). -/
+def CaseView.tamarinName (v : CaseView) : String :=
+  if v.rule == "gen_fresh" then "fresh"
+  else if v.rule.startsWith "ku_" then "c_" ++ (v.rule.drop 3).toString
+  else match v.sent.head? with
+    | some (r, _) => r
+    | none => v.rule
+
 /-- A case's view on one line. -/
 def CaseView.render (v : CaseView) : String :=
   let list := fun (xs : List String) => if xs.isEmpty then "—" else String.intercalate ", " xs
@@ -456,14 +586,16 @@ def Unfolded.render (registry : GRuleRegistry Sig) (u : Unfolded Sig) : List Str
 The table as the command that emits it reads it: signature-independent data, evaluated compiled
 and rebuilt there as literal terms, as a plan is (`LeafPlanData`). -/
 
-/-- **An entry for the elaborator**: its goal, its seeds as formula constraints, its plan and its
-leaves, encoded, in the plan's order; for each leaf the test that judged it closed (`none`: a
-case) and the mask of the constraints a proof of its contradiction reads (`leafKeepWide`); the
-fresh name of the goal, whose entry has the atomic source's guard; the goal printed; and the
-unfolding's counters. -/
+/-- **An entry for the elaborator**: its goal, its seeds as formula constraints, and for each seed
+the position of its lemma among those the entry is refined by with the offsets it is seeded at
+(`goalSeeds`), from which the elaborator states that it holds; its plan and its leaves, encoded,
+in the plan's order; for each leaf the test that judged it closed (`none`: a case) and the mask of
+the constraints a proof of its contradiction reads (`leafKeepWide`); the fresh name of the goal,
+whose entry has the atomic source's guard; the goal printed; and the unfolding's counters. -/
 structure EntryData where
   goal : List Checker.ConstraintD
   seeds : List Checker.ConstraintD := []
+  seedLemmas : List (Nat × Nat × Nat) := []
   plan : Checker.LeafPlanD
   leaves : List (List Checker.ConstraintD)
   reasons : List (Option NamedCloser)
@@ -495,6 +627,22 @@ structure EntryData where
 @[expose] def unfoldTableData (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
     (depth : Nat := 4) : Except String (List EntryData) :=
   match (unfoldTable registry D fuel depth).mapM (·.data? registry D) with
+  | some t => .ok t
+  | none => .error "an entry of the table could not be encoded"
+
+/-- **The entries of the goals `goals`, refined by the lemmas `lemmas`, for the elaborator**: for
+each pattern `q`, the entry of `KU(q)` (`patternGoal`) unfolded with the lemmas seeded in front
+(`goalSeeds`), so that its partial deconstructions are refined by them (`refineMove?`), encoded,
+with the lemma and the offsets of each seed; or why there is none. -/
+@[expose] def unfoldGoalsData (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (goals : List Sig.GTermPattern) (lemmas : List (ReusableLemma registry)) (fuel : Nat := 0)
+    (depth : Nat := 4) : Except String (List EntryData) :=
+  let entry := fun (q : Sig.GTermPattern) => do
+    let goal := patternGoal registry.theory q
+    let seeds := goalSeeds lemmas goal
+    let d ← (unfoldEntry registry D goal fuel depth (seeds.map (·.1))).data? registry D
+    some { d with seedLemmas := seeds.map (·.2) }
+  match goals.mapM entry with
   | some t => .ok t
   | none => .error "an entry of the table could not be encoded"
 
