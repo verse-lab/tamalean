@@ -150,6 +150,15 @@ theorem equated_normNodeTerm (registry : GRuleRegistry Sig)
       ← GTermPattern.eval_subst, ← resolveN_eq_subst]
   simp only [key]
 
+/-- **Two terms equal modulo the theory have one normal form at an offset above both**: the
+normal forms the matchers compare (`normPatAt`), at one offset, by the carrier's law
+`freshSubstStable` (`openEq_iff_offset`). -/
+theorem normPatAt_eq_of_openEq {T : GTheory Sig} {p q : Sig.GTermPattern} {off : Nat}
+    (hp : p.freshCeil ≤ off) (hq : q.freshCeil ≤ off) (h : openEq T p q = true) :
+    normPatAt T off p = normPatAt T off q := by
+  unfold normPatAt
+  rw [(openEq_iff_offset T hp hq).mp h]
+
 /-! ## `equated` is a congruence at a head the carrier normalizes argument-wise -/
 
 /-- Two lists of one length whose pairs a function maps alike are mapped alike. -/

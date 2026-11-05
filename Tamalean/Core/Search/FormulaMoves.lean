@@ -4,6 +4,7 @@ import Tamalean.Core.Search.ReachedSound
 public import Tamalean.Core.Search.Invariant.GuardedUniversals
 public import Tamalean.Core.Search.GoalReader
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Core.Search.MatchModuloComplete
 
 /-!
 # The formula condition of the solved check, at a leaf of the search
@@ -39,12 +40,12 @@ leaf the search reaches, or that no such leaf fails so (`Completeness.lean`,
 * **`⊥` has a move** (`FormulaMoves.acceptedMoves_ne_nil_of_falsum`): its instance with no
   binding, first among the chases, which the checker accepts with no case.
 * **A guarded universal with an instance the check finds has one the search's last tier finds**
-  (`FormulaMoves.saturationMove?_isSome_of_uninstantiated`), over a structural carrier.  The
-  check asks the saturation on the leaf's expansion, from an empty path, with the seeded lemmas
-  not instantiated but read, as the search reads them, as formulas the leaf has; the search's
-  last tier asks it on the leaf, with no instance taken.  The two read one
-  context (a context's expansion has its definitions, `ctxDefs_expand`), and every match the
-  check accepts, the search's last tier walks and accepts.
+  (`FormulaMoves.saturationMove?_isSome_of_uninstantiated`).  The check asks the saturation on
+  the leaf's expansion, from an empty path, with the seeded lemmas not instantiated but read, as
+  the search reads them, as formulas the leaf has; the search's last tier asks it on the leaf,
+  with no instance taken.  The two read one context (a context's expansion has its definitions,
+  `ctxDefs_expand`), and every match the check accepts, the search's last tier walks and accepts:
+  its matcher modulo the theory, without `dealCap`, finds every matcher the check's finds.
 -/
 
 @[expose] public section
@@ -929,9 +930,9 @@ one context: an expansion is its own expansion, the checker reads a context's de
 refutations off its expansion (`ctxDefs_expand`), and an instance asks the checker about a
 universal of the context, which its expansion has too (`usefulInstance_readCtx`).  Neither has
 taken an instance.  The check's universals are among the search's, it matches them
-against the same observations, and over a structural carrier both match a guard syntactically,
-so `dealCap` is never reached.  So where the check finds an instance, the search's last tier
-finds a move (`saturationMove?_isSome_of_uninstantiated`). -/
+against the same observations, and the search's last tier matches modulo the theory past
+`dealCap`, finding every matcher the check's capped matcher finds.  So where the check finds an
+instance, the search's last tier finds a move (`saturationMove?_isSome_of_uninstantiated`). -/
 
 /-- **An instance is useful on a context's expansion where it is on the context**, for a formula
 of the context: the checker reads the formula in both, and reads the definitions and the
@@ -954,113 +955,21 @@ theorem usefulInstance_readCtx {registry : GRuleRegistry Sig} {next : Supply} {X
   · rfl
   · cases ψ <;> rfl
 
-/-- **The matcher reads an equation guard alike whatever `capped` says, where it matches
-syntactically** (`modE` false): only the matching modulo the theory reads it. -/
-theorem matchEqGuard_capped {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
-    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
-    {is : List TimeMetaId} (c c' : Bool) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId))
-    (e : FormulaAtom Sig) :
-    matchEqGuard T acs false defs n xs is c σ ρ e =
-      matchEqGuard T acs false defs n xs is c' σ ρ e := by
-  cases e <;> simp only [matchEqGuard, Bool.not_false, ↓reduceIte]
-
-/-- A pass of the matcher over the equation guards reads them alike whatever `capped` says, where
-it matches syntactically (`matchEqGuard_capped`). -/
-theorem matchEqGuardsPass_capped {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
-    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
-    {is : List TimeMetaId} (c c' : Bool) :
-    ∀ (es : List (FormulaAtom Sig)) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)),
-      matchEqGuardsPass T acs false defs n xs is c es σ ρ =
-        matchEqGuardsPass T acs false defs n xs is c' es σ ρ
-  | [], _, _ => rfl
-  | e :: es, σ, ρ => by
-      simp only [matchEqGuardsPass, matchEqGuard_capped c c' σ ρ e]
-      cases matchEqGuard T acs false defs n xs is c' σ ρ e with
-      | none => simp only [matchEqGuardsPass_capped c c' es σ ρ]
-      | some bs => simp only [matchEqGuardsPass_capped c c' es]
-
-/-- The passes of the matcher over the equation guards read them alike whatever `capped` says,
-where it matches syntactically (`matchEqGuardsPass_capped`, at every pass). -/
-theorem matchEqGuardsFrom_capped {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
-    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
-    {is : List TimeMetaId} (c c' : Bool) :
-    ∀ (fuel : Nat) (es : List (FormulaAtom Sig)) (σ : Bindings Sig)
-      (ρ : List (TimeMetaId × TimeMetaId)),
-      matchEqGuardsFrom T acs false defs n xs is c fuel es σ ρ =
-        matchEqGuardsFrom T acs false defs n xs is c' fuel es σ ρ
-  | 0, _, _, _ => rfl
-  | fuel + 1, es, σ, ρ => by
-      simp only [matchEqGuardsFrom, matchEqGuardsPass_capped c c' es σ ρ,
-        matchEqGuardsFrom_capped c c' fuel]
-
-/-- **The equation guards match alike whatever `capped` says, where they are matched
-syntactically** (`modE` false): only the matching modulo the theory reads it
-(`matchEqGuardsFrom_capped`). -/
-theorem matchEqGuards_capped {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
-    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
-    {is : List TimeMetaId} (c c' : Bool) (es : List (FormulaAtom Sig)) (σ : Bindings Sig)
-    (ρ : List (TimeMetaId × TimeMetaId)) :
-    matchEqGuards T acs false defs n xs is c es σ ρ =
-      matchEqGuards T acs false defs n xs is c' es σ ρ :=
-  matchEqGuardsFrom_capped c c' _ es σ ρ
-
-/-- **A match of the guards against observations matched syntactically is a match against more
-observations**, whatever the matching modulo the theory, where the continuation `p'` accepts
-what `p` accepts: the walk over `obs'` passes the matches of the walk over `obs`. -/
-theorem findGuardMatch_isSome_of_sub {α β : Type}
-    {obs obs' : List (GActionPattern Sig × TimeMetaId × Option (Thunk (GActionPattern Sig)))}
-    {modE modE' : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig)}
-    {same same' : Bindings Sig → Bindings Sig → Bool}
-    {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → Option α}
-    {p' : Bindings Sig → List (TimeMetaId × TimeMetaId) → Option β}
-    (hnone : ∀ o ∈ obs, o.2.2 = none) (hsub : ∀ o ∈ obs, o ∈ obs')
-    (hp : ∀ σ ρ, (p σ ρ).isSome = true → (p' σ ρ).isSome = true) :
-    ∀ (gs : List (GActionPattern Sig × TimeMetaId)) (σ : Bindings Sig)
-      (ρ : List (TimeMetaId × TimeMetaId)),
-      (findGuardMatch obs modE same p gs σ ρ).isSome = true →
-        (findGuardMatch obs' modE' same' p' gs σ ρ).isSome = true
-  | [], σ, ρ, h => by
-      simp only [findGuardMatch] at h ⊢
-      exact hp σ ρ h
-  | (G, i) :: gs, σ, ρ, h => by
-      simp only [findGuardMatch, List.findSome?_isSome_iff] at h ⊢
-      obtain ⟨⟨A, s, An⟩, hmem, h⟩ := h
-      refine ⟨(A, s, An), hsub _ hmem, ?_⟩
-      obtain rfl : An = none := hnone _ hmem
-      dsimp only at h ⊢
-      split at h
-      · cases h
-      split
-      · contradiction
-      -- the syntactic match is the one taken: the observation has no normal form to match
-      split at h
-      · rename_i b hb
-        obtain ⟨σ', hσ', hb⟩ := Option.bind_eq_some_iff.mp hb
-        have ih := findGuardMatch_isSome_of_sub (modE' := modE') (same' := same') hnone hsub hp
-          gs σ' _ (by rw [hb]; rfl)
-        split
-        · rfl
-        · rename_i hnone'
-          rw [hσ', Option.bind_some] at hnone'
-          rw [hnone'] at ih
-          cases ih
-      · cases h
-
-/-- **Where the check finds an instance, the search's last tier finds a move**, over a
-structural carrier: the saturation asked as the check asks it, on the expansion of `X` from an
-empty path with the universals `exempt` not instantiated, finds a move only where the search's
-last tier, on `X` with no instance taken, finds one.  The two read one
-context, the check's universals are among the search's, and both match their guards against
-the same observations, syntactically; each match the check accepts, the search accepts. -/
+/-- **Where the check finds an instance, the search's last tier finds a move**: the saturation
+asked as the check asks it, on the expansion of `X` from an empty path with the universals
+`exempt` not instantiated, finds a move only where the search's last tier, on `X` with no instance
+taken, finds one.  The two read one context, the check's universals are among the search's, and
+both match their guards against the same observations, with the same normal forms; the check's
+matcher modulo the theory is capped, the last tier's is not and finds every matcher the capped one
+finds (`mem_matchActModE_uncapped`, `mem_matchEqGuards_mono`); each match the check accepts,
+the search accepts. -/
 theorem saturationMove?_isSome_of_exempt {registry : GRuleRegistry Sig} {X : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {exempt : List (NNFFormula Sig)} {r : Reduction Sig}
-    (hT : registry.theory.constructorStructural = true)
     (h : saturationMove? registry (readCtx X) {} false next true exempt = some r) :
     (saturationMove? registry X memo.unbooked false next false).isSome = true := by
   unfold saturationMove? at h ⊢
   dsimp only at h ⊢
-  simp only [readCtx_readCtx', hT, Bool.not_true, Bool.false_and, Bool.false_eq_true,
-    ↓reduceIte, Memo.unbooked] at h ⊢
+  simp only [readCtx_readCtx', Memo.unbooked] at h ⊢
   split at h
   · cases h
   rename_i hany
@@ -1085,18 +994,14 @@ theorem saturationMove?_isSome_of_exempt {registry : GRuleRegistry Sig} {X : Ctx
   rw [List.findSome?_isSome_iff]
   refine ⟨(φ, g), List.mem_filter.mpr ⟨hcl', by simp⟩, ?_⟩
   dsimp only at hx ⊢
-  refine findGuardMatch_isSome_of_sub ?_ (fun o ho => ho) ?_ _ _ _ (by rw [hx]; rfl)
-  · -- the carrier is structural: no observation has a normal form to match
-    intro o ho
-    obtain ⟨a, -, rfl⟩ := List.mem_map.mp ho
-    rfl
-  · intro σ ρ hp
-    rw [matchEqGuards_capped true false] at hp
-    rw [List.findSome?_isSome_iff] at hp ⊢
-    obtain ⟨⟨σ', ρ'⟩, hm, hy⟩ := hp
-    refine ⟨⟨σ', ρ'⟩, hm, ?_⟩
-    dsimp only at hy ⊢
-    rwa [usefulInstance_readCtx hφX] at hy
+  refine findGuardMatch_isSome_of_mono (fun _ _ _ => mem_matchActModE_uncapped) ?_ _ _ _
+    (by rw [hx]; rfl)
+  intro σ ρ hp
+  rw [List.findSome?_isSome_iff] at hp ⊢
+  obtain ⟨⟨σ', ρ'⟩, hm, hy⟩ := hp
+  refine ⟨⟨σ', ρ'⟩, mem_matchEqGuards_mono (fun h => ⟨h, .inl rfl⟩) _ hm, ?_⟩
+  dsimp only at hy ⊢
+  rwa [usefulInstance_readCtx hφX] at hy
 
 /-- **The check reports a guarded universal with a new instance only where the saturation, asked
 as the check asks it, finds one**: on the context, from an empty path, without
@@ -1126,18 +1031,17 @@ theorem formulaFailure_uninstantiated {registry : GRuleRegistry Sig}
       exact hr'
 
 /-- **A guarded universal with an instance the check finds has one the search's last tier
-finds**, over a structural carrier: the check's call of the saturation finds a move only where
-the search's last tier, with no instance taken, finds one
+finds**: the check's call of the saturation finds a move only where the search's last tier, with
+no instance taken, finds one
 (`saturationMove?_isSome_of_exempt`).  The seeded lemmas are formulas of the leaf for both: an
 instance whose result one of them is, or one of whose disjuncts one of them makes true, is new
 to neither. -/
 theorem saturationMove?_isSome_of_uninstantiated {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {r : Reduction Sig}
-    (hT : registry.theory.constructorStructural = true)
     (hf : leafFailure registry D lemmas l =
       .ok (some (.goal (.formula (.uninstantiated r))))) :
     (saturationMove? registry l.ctx l.memo.unbooked false l.next false).isSome = true :=
-  saturationMove?_isSome_of_exempt hT (formulaFailure_uninstantiated (leafFailure_eq_formula hf))
+  saturationMove?_isSome_of_exempt (formulaFailure_uninstantiated (leafFailure_eq_formula hf))
 
 end FormulaMoves
 
