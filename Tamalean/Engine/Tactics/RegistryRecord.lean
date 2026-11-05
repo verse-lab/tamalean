@@ -48,6 +48,14 @@ namespace Tamalean.Core.Refutation.Interactive
 open Lean Lean.Meta Lean.Elab Lean.Elab.Command
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
+private unsafe def evalStringsImpl (e : Expr) : MetaM (List String) :=
+  evalExpr (List String) (mkApp (mkConst ``List [Level.zero]) (mkConst ``String)) e
+
+/-- Evaluate a `List String` term with the compiled code, for data the frontend and the commands
+read back (the names of rules, of a criteria's forbidden patterns). -/
+@[implemented_by evalStringsImpl]
+opaque evalStrings (e : Expr) : MetaM (List String)
+
 /-- The term of the symbol table `tag` of `registry` over the signature `sig`: `0` the function
 symbols of the signature, `1` the fact symbols (`factSyms`), `2` the action symbols
 (`actionSyms`), `3` the rules.  `symAt` names the tables by these tags. -/
