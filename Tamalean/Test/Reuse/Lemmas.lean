@@ -229,6 +229,26 @@ example : nonceSecrecyProperty := by
   reuse_nonredundant [secrecyKUNonRedundant]
   certify_leaf
 
+/-- **Both clauses at once**: a lemma over every trace (`with`) and one over the traces the
+criteria keep (`with_nonredundant`).  `with_nonredundant` is a keyword, so the term of `with`
+ends before it (it once read `[secrecy]` applied to two arguments). -/
+theorem leak_needs_reveal_both_clauses :
+    tamarinProperty
+      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
+  certify with [secrecy] with_nonredundant [secrecyKUNonRedundant]
+
+/-- The same in `certify_leaf`, and after a `using` clause, whose term ends before it too. -/
+example :
+    tamarinProperty
+      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
+  refute_enter
+  certify_leaf using [] with [secrecy] with_nonredundant [secrecyKUNonRedundant]
+
+/-- `using`, then `with_nonredundant`, in `certify`. -/
+example : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  certify using [] with_nonredundant [secrecyKUNonRedundant]
+
 /--
 error: reuse: the lemma
   secrecyKUNonRedundant
@@ -370,6 +390,7 @@ example :
 #print axioms secrecy_KU
 #print axioms secrecy_K
 #print axioms nonce_secrecy_by_reuse
+#print axioms leak_needs_reveal_both_clauses
 #print axioms running_implies_fresh_reuse
 #print axioms nonce_secrecy_by_default
 #print axioms secrecy_KU_ordered

@@ -2692,7 +2692,8 @@ fuel bound (default 26),
 graph sources, its source tables' entries among them, which every tactic reads; `elabUsing`) and
 `with lemmas` (else the registry's `DefaultLemmas`, for the tactics that seed lemmas), then
 `with_nonredundant lemmas` (lemmas that hold on the traces the criteria keep only, seeded into a
-refutation over them, `ReusableLemma.seedOn`).  A fact,
+refutation over them, `ReusableLemma.seedOn`).  `with_nonredundant` and `ranked_by` are
+keywords, as `with` is, so the term of the clause before them ends there.  A fact,
 action or metavariable a step names, and its 1-based index, are `colGt`-guarded (like core's
 `intro`): a following line's tactic is never mistaken for an argument. -/
 
@@ -2819,13 +2820,13 @@ is refused with the reason.  This is not Tamarin's induction, whose hypothesis r
 lemma to the positions before the last one (`LIMITATIONS.md` §9). -/
 syntax (name := certifyStx)
   "certify" (&" by_induction")? (ppSpace num)? (" using " term)? (" with " term)?
-    (&" with_nonredundant" ppSpace term)? (" ranked_by " term)? : tactic
+    (" with_nonredundant " term)? (" ranked_by " term)? : tactic
 
 /-- `certify_leaf [fuel] [using S] [with lemmas] [with_nonredundant lemmas]` — `certify` on the
 current leaf. -/
 syntax (name := certifyLeafStx)
   "certify_leaf" (ppSpace num)? (" using " term)? (" with " term)?
-    (&" with_nonredundant" ppSpace term)? : tactic
+    (" with_nonredundant " term)? : tactic
 
 /-- `certify_all_traces [by_induction] [fuel] [using S] [with lemmas]` — prove an all-traces
 lemma over every trace (`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`): the
