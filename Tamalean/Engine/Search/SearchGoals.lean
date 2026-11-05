@@ -70,7 +70,8 @@ closer does (`leafCloses`), so no report shows a leaf with a contradiction the c
 recognizes.  Among those: a cycle among its orderings through its slot equalities
 (`cyclicOrder`), a negated equality of two slots it identifies (`slotEqClash`), a slot between
 two that no step lies between (`adjacentClash`), and an equation of a metavariable with a term
-that has it strictly inside, below symbols the theory cannot remove (`occursClash`).  Two nodes
+that has it strictly inside, below symbols the theory cannot remove and applications the leaf
+says are irreducible (`occursClash`).  Two nodes
 of one step the search equates parameter by parameter (`nodeEq`), and the check reads the leaf
 as it is: two instances whose parameters are equal, or equal modulo the theory, are one.
 

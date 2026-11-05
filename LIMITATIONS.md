@@ -1678,10 +1678,15 @@ Currently supported:
   without equations, the constructors of a theory with destructor equations,
   the symbols outside the AC, Diffie–Hellman or xor part. Below any other
   symbol it declines, because the symbol may disappear:
-  `?x = sdec(senc(?x, k), k)` holds for every `?x`. Tamarin's unification
-  fails on such an equation below every symbol, on terms in normal form, so
-  this check is narrower: `?x = sdec(?x, k)` and `?x = ?x * y` under an AC
-  symbol without a unit have no solution either, and are not closed;
+  `?x = sdec(senc(?x, k), k)` holds for every `?x`. It also follows `?x` into
+  an application the context says is irreducible (`Constraint.irreducible`,
+  after the definitions), whose normal form is its head over its arguments'
+  normal forms: on the signing model the split on `verify`'s variants leaves
+  `irreducible verify(?3, ?0, pk(~?1))` with `verify(?3, ?0, pk(~?1)) = ?0`,
+  which it closes. Tamarin's unification fails on such an equation below
+  every symbol, on terms in normal form, so this check is narrower:
+  `?x = sdec(?x, k)` and `?x = ?x * y` under an AC symbol without a unit have
+  no solution either, and are not closed;
 - contradiction between a time-guarded universal such as
   `∀ #j. ¬A@j ∨ ¬(#j < #i)` and an observed `A` that the context's `<`/`=`
   atoms order before `#i` (`timeGuardClash`), and between `¬(#a < #b)` and

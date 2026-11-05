@@ -31,7 +31,8 @@ of `spthy/dh_exponent.spthy` (Tamarin's Diffie–Hellman theory under implicit p
    Diffie–Hellman group's lemma set (`Tamalean/Theories/DHGroup/Leaves.lean`);
 6. the solved check's condition on an irreducible pattern;
 7. a table of variants of a symbol other than `exp`, on a carrier of its own: `fst`, whose
-   argument is a pair or whose application is irreducible.
+   argument is a pair or whose application is irreducible;
+8. the occurs check inside an irreducible exponentiation (§12).
 
 `Tamalean/Test/Spthy/DHExponent.lean` has the two lemmas `certify` proves with these.
 -/
@@ -928,6 +929,39 @@ example (p : protocolSig.GTermPattern) (tv : protocolSig.TermValuation) :
   irreducibleAC_free_iff p tv
 
 end AC
+
+/-! ## 12. The occurs check inside an irreducible application
+
+`'g'^?0 = ?0` under the condition that `'g'^?0` is irreducible: the normal form of the left side is
+`exp` over the normal forms of `'g'` and of `?0`'s value, which is larger than that value, so the
+equation has no solution.  `exp` is no symbol at which the carrier normalizes argument-wise, so
+the occurs check finds the clash only through the condition (`occursClash`); without it the
+equation is no clash it reads. -/
+
+section Occurs
+
+/-- `'g'^?0` irreducible, and equal to `?0`. -/
+def occursExp : Ctx protocolSig := [.irreducible (expP g (mv 0)), eq (expP g (mv 0)) (mv 0)]
+
+example : occursClash registry occursExp = true := by decide
+
+/-- The reflected closer reads it. -/
+example : NamedCloser.occurs.check registry {} occursExp = true := by decide
+
+/-- Without the condition, the closer does not look inside `exp`. -/
+example : occursClash registry [eq (expP g (mv 0)) (mv 0)] = false := by decide
+
+/-- Nor where the condition is on another application. -/
+example :
+    occursClash registry [.irreducible (expP g (mv 1)), eq (expP g (mv 0)) (mv 0)] = false := by
+  decide
+
+/-- Below an argument-wise symbol and the irreducible application: `?0 = <'g'^?0, 'c'>`. -/
+example : occursClash registry
+    [.irreducible (expP g (mv 0)), eq (mv 0) (pairP (expP g (mv 0)) (.const "c"))] = true := by
+  decide
+
+end Occurs
 
 /-! ## The axioms -/
 

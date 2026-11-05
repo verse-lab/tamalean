@@ -7,6 +7,7 @@ public import Tamalean.Engine.Search.Driver
 public import Tamalean.Core.Search.Resolution
 import Tamalean.Core.Proof.Checker.DefVariantsSound
 import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import Tamalean.Core.Proof.Constraints.OccursCheckSound
 import Tamalean.Core.Search.AttackerMoves
 import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Search.GoalReader
@@ -536,7 +537,8 @@ theorem leafCloses_of_occursPair {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       | nil => cases hpair
       | cons _ _ => rfl
     · simp only [resolvedIn] at ha hb
-      simp only [ha, hb, h]
+      simp only [ha, hb]
+      exact occursPairIn_of_occursPair h
   unfold leafCloses
   simp [hs]
 
