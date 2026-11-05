@@ -71,10 +71,8 @@ output that carries it (Alice's signed message carries the `Y` she received), or
 with a key it knew.  So in front of those cases is the one where the receipt of an honest output,
 a node of `irecv` whose `Out` premise the search solves (`irecvWitness`), supplies that premise,
 by an edge (`directCase`): it says no more than the sender's cases, which cover it, and it is the
-case an honest run takes.  Without the
-constructions at the builtin's symbols at the goal (`collapse := false`) the source is the one for
-the traces normal construction keeps, where no construction at a symbol of the theory logs the
-keyed term (`keyedCollapseStep`).
+case an honest run takes.  Under a model's criteria, a table entry refined by the model's
+sources lemma takes its place (`dh.spthy`'s `PossibilityLaw.signatureTable`).
 
 The proofs about these definitions are in `KeyedOriginSound.lean`, and the graph source's
 certificate in `KeyedOriginGraphSound.lean`.
@@ -270,29 +268,18 @@ end Origin
 /-- **An action `KU p` of the rule `R` that can log the keyed term `sym(m, k)`**, other than
 the construction of `sym`, whose step at the goal is a case of its own (`constructedCase`): a
 metavariable that the rule neither sorts public nor takes `Fr` of (both make it a name); an
-application of `sym`, or, where `collapse`, of a symbol at which the carrier is not argument-wise
-(the builtin's, whose normal form can be the keyed term, `Carrier.alien`, but not one of no
-argument, or a destructor); no name. -/
-def keyedStep (V : View Sig) (collapse : Bool) (R : GLawfulProtocolRule Sig) :
+application of `sym`, or of a symbol at which the carrier is not argument-wise (the builtin's,
+whose normal form can be the keyed term, `Carrier.alien`, but not one of no argument, or a
+destructor); no name. -/
+def keyedStep (V : View Sig) (R : GLawfulProtocolRule Sig) :
     Sig.GTermPattern → Bool
   | .metaVar x =>
       !decide (GTermCondition.isConst (.metaVar x) ∈ R.rule.sideConditions) &&
         !decide (GFactPattern.Fr (.metaVar x) ∈ R.rule.premises)
   | .func f ps =>
       !decide (R = AttackerRules.kuApplyLawful Sig V.sym) &&
-        (decide (f = V.sym) || collapse && !V.argw f) && !(ps.isEmpty && V.thy f)
+        (decide (f = V.sym) || !V.argw f) && !(ps.isEmpty && V.thy f)
   | .fresh _ | .const _ => false
-
-/-- **The steps at the goal that only the collapsing symbols add** (`keyedStep` with
-`collapse`, not without): an action `KU(f(…))`, of a rule other than `sym`'s construction, of a
-symbol other than `sym` at which the carrier is not argument-wise.  The source without them is
-certified over the traces normal construction keeps (`graphSource_optimized_extendsOn`), where
-every such step is a construction at a symbol of the theory (`stepsAreTheoryConstructions`). -/
-def keyedCollapseStep (V : View Sig) (R : GLawfulProtocolRule Sig) : Sig.GTermPattern → Bool
-  | .func f ps =>
-      !decide (R = AttackerRules.kuApplyLawful Sig V.sym) && !decide (f = V.sym) && !V.argw f &&
-        !(ps.isEmpty && V.thy f)
-  | _ => false
 
 /-- The keyed term of the goal, `sym(?0, ?1)`. -/
 abbrev keyedTerm (V : View Sig) : Sig.GTermPattern := .func V.sym [mv 0, mv 1]
@@ -387,9 +374,9 @@ def directCase (registry : GRuleRegistry Sig) [RegistryEvidence registry] (V : V
 with its sender's step before it (`senderCase`), and one with the construction of the keyed term
 before it, the step's parameters from `?2` up and its premises exploited from `#6` up (above the
 witness's); and the construction of the keyed term at the goal. -/
-def keyedGraphCases (registry : GRuleRegistry Sig) [RegistryEvidence registry] (V : View Sig)
-    (collapse : Bool) : List (Ctx Sig) :=
-  ((goalSteps registry (keyedStep V collapse)).flatMap fun st =>
+def keyedGraphCases (registry : GRuleRegistry Sig) [RegistryEvidence registry] (V : View Sig) :
+    List (Ctx Sig) :=
+  ((goalSteps registry (keyedStep V)).flatMap fun st =>
     directCase registry V st ++
     ((keyedSenders registry V).map (senderCase registry V st) ++
      [goalStepCase registry (keyedTerm V) st.2 st.1 2 6 ++ builtWitness registry V])) ++
@@ -397,12 +384,10 @@ def keyedGraphCases (registry : GRuleRegistry Sig) [RegistryEvidence registry] (
 
 /-- **The keyed origin as a graph source** of `KU(sym(?0, ?1))`: the cases of `keyedGraphCases`,
 where the registry logs every `KU` it concludes (`RegistryEvidence.kuConcluded`).  Its
-certificate is `graphSource_extendsOn` (`KeyedOriginGraphSound.lean`), over every trace; without
-the collapsing symbols (`collapse := false`), `graphSource_optimized_extendsOn`, over the traces
-normal construction keeps. -/
-def graphSource (registry : GRuleRegistry Sig) [E : RegistryEvidence registry] (V : View Sig)
-    (collapse : Bool := true) : GraphSource Sig where
+certificate is `graphSource_extendsOn` (`KeyedOriginGraphSound.lean`), over every trace. -/
+def graphSource (registry : GRuleRegistry Sig) [E : RegistryEvidence registry] (V : View Sig) :
+    GraphSource Sig where
   goal := kuGoal (keyedTerm V)
-  cases := fun _ _ => if E.kuConcluded then some (keyedGraphCases registry V collapse) else none
+  cases := fun _ _ => if E.kuConcluded then some (keyedGraphCases registry V) else none
 
 end Tamalean.Core.KeyedOrigin
