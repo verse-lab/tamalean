@@ -325,12 +325,6 @@ def structuralOrGroundLayer (sig registry : Expr) : MetaM Bool := do
   let some _ ← synthInstance? (mkApp3 (mkConst ``GroundBase) sig registry base) | return false
   structural (← instantiateMVars base)
 
-private unsafe def evalStringsImpl (e : Expr) : MetaM (List String) :=
-  evalExpr (List String) (mkApp (mkConst ``List [0]) (mkConst ``String)) e
-
-@[implemented_by evalStringsImpl]
-private def evalStrings (_e : Expr) : MetaM (List String) := return []
-
 /-- The names of the forbidden patterns of normal deduction (`NormalDeduction.step`), which close
 a deconstruction at a theory's symbol that Tamarin has no variant for, and a deconstruction at
 `exp` of what another one at `exp` concluded (Tamarin's `forbiddenEdge`). -/

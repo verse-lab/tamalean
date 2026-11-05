@@ -169,6 +169,7 @@ register_option tamalean.criteriaInfo : Bool := {
 namespace Tamalean.Core.Frontend
 
 open Lean Lean.Parser Lean.Elab Lean.Elab.Command
+open Tamalean.Core.Refutation.Interactive (evalStrings)
 
 /-! ## Surface grammar -/
 
@@ -1012,13 +1013,6 @@ def unionLaws (ground : Bool) (gate : String) : String :=
   else
     s!"Tamalean.Core.GTheory.ConstructionLaws.of_union_argwise {gate}\n" ++
       s!"    (Tamalean.Core.withDestructors_theory_normFreshSubterm _ _ _ _) {opacity}"
-
-private unsafe def evalStringsImpl (e : Expr) : MetaM (List String) :=
-  Meta.evalExpr (List String) (mkApp (mkConst ``List [Level.zero]) (mkConst ``String)) e
-
-/-- Evaluate a `List String` term with the compiled code, for data the frontend reads back. -/
-@[implemented_by evalStringsImpl]
-private opaque evalStrings (e : Expr) : MetaM (List String)
 
 /-- Elaborate a term the frontend generated, in the model's namespace. -/
 private def elabGenerated (src : String) : TermElabM Expr := do
