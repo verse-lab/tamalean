@@ -14,14 +14,14 @@ meta import Tamalean.Theories
 /-!
 # The sources an invariant proves, as graph sources
 
-* **The exposure analysis** on LAK06 (`Examples/Xor`): at the reader's challenge `~r0`, logged as
-  `KU` at a slot without a node in a context with the step of `initiatereader` that drew it, the
-  graph source gives the extraction from that step's own output in front (a `coerce`, a step of
-  `initiatereader` that takes the name, the `fr` that generated it, and the receipt of the
-  output), and then its own two cases: the step at the `KU`'s slot a `coerce` or a construction
-  of `⊕` (whose application can be `~r0`), each with the witness, a step of `initiatereader`
-  before it with the name at the site the rule pins fresh.  A term the context pins as no honest
-  name, and a slot with a node, get none.
+* **The exposure analysis** on LAK06 (`Examples/Xor`), its source over every trace: at the
+  reader's challenge `~r0`, logged as `KU` at a slot without a node in a context with the step of
+  `initiatereader` that drew it, the graph source gives two cases: the step at the `KU`'s slot a
+  `coerce` or a construction of `⊕` (whose application can be `~r0`), each with the witness, a
+  step of `initiatereader` before it with the name at the site the rule pins fresh.  A term the
+  context pins as no honest name, and a slot with a node, get none.  For its criteria LAK06
+  registers the table entry of `KU` of a fresh name instead (`ExposureLaw.freshTable`), whose
+  cases receive the outputs and unfold the chains.
 * **The keyed origin** on `dh.spthy`'s base model (`Examples/DH`): `KU(sign(?0, ?1))` has the
   construction of `sign` at the goal, and for each other step that can log it (a `coerce`, a
   construction of `exp`, `mult` or `inv`) the step of each rule that sends a signature
@@ -31,12 +31,11 @@ meta import Tamalean.Theories
   `dh.spthy`'s base model, in the form `certify` reads, the scope admits it as a graph source
   (`GraphScope`) with its certificate over the traces the model's criteria keep
   (`SourcesCertified`).
-* **For the criteria's traces**, which `certify` reads (`DefaultGraphSourcesUnderCriteria`): the
-  same sources without the constructions at the theory's symbols at the goal, which normal
-  construction rules out there: on LAK06 no case of `⊕`, on `dh.spthy` none of `exp`, `mult` and
-  `inv`.  Their certificates follow from those over every trace
-  (`GraphSource.ExtendsOn.of_union`), the model checking that the constructions left out are at
-  the theory's symbols (`stepsAreTheoryConstructions`).
+* **For the criteria's traces** the exposure analysis has a form without the constructions at the
+  theory's symbols at the goal, which normal construction rules out there: on LAK06 no case of
+  `⊕`.  Its certificate follows from the one over every trace (`GraphSource.ExtendsOn.of_union`),
+  the model checking that the constructions left out are at the theory's symbols
+  (`stepsAreTheoryConstructions`).
 * **A step without actions in a case**: on `dh.spthy`, the exposure analysis's witness for a name
   `Alice_send` took is a step of `Alice_send`, which logs no action and has no edge or chain from
   its slot.  It neither reads nor concludes a `KD`, so the invariant asks nothing of it
@@ -49,10 +48,8 @@ meta import Tamalean.Theories
   and whose witnesses log an action or read no `KD` (`Exposure.witnessesFollowedB`).  On
   `dh.spthy`'s base model the scope admits the exposure and the possibility analyses together
   as graph sources, and on the multiset model the exposure analysis, each with its certificate.
-* **With the extraction from a name's own outputs in front**, LAK06's graph sources keep the
-  invariant too (`TheoryExtraction.withOwnOutputs_keepsInvariant`): each case in front is built
-  of parts that fit, the edge from the output into its receipt and the chain from the receipt
-  into the `coerce` among them; the scope admits them in the form `certify` reads.
+* **LAK06's sources for its criteria are its table's entries**, which the scope admits with the
+  table (`GraphScope.ofTable`, `SourcesCertified.ofTable`).
 * The certificates' axioms, and those of the sources keeping the invariant.
 -/
 
@@ -87,19 +84,17 @@ private def nodeRules (c : Ctx S) : List String :=
     | .node _ n => some n.rule.rule.name
     | _ => none
 
--- Three cases: the extraction from the name's own output; a `coerce` at the `KU`'s slot, or a
--- construction of `⊕`, each with the witness, the step of `initiatereader` that output the name,
--- and the `fr` its `Fr` premise is exploited to.
+-- Two cases: a `coerce` at the `KU`'s slot, or a construction of `⊕`, each with the witness, the
+-- step of `initiatereader` that output the name, and the `fr` its `Fr` premise is exploited to.
 #guard (cases?.map fun cs => cs.map fun c => nodeRules (c.2.take (c.2.length - ctx.length))) ==
-  some [["coerce", "initiatereader", "fr", "irecv"], ["coerce", "initiatereader", "fr"],
-    ["ku_xor", "initiatereader", "fr"]]
+  some [["coerce", "initiatereader", "fr"], ["ku_xor", "initiatereader", "fr"]]
 
 -- The step at the `KU`'s slot is at `#1`, the other steps at new slots above the context's.
 #guard (cases?.map fun cs => cs.map fun c =>
     (c.2.take (c.2.length - ctx.length)).filterMap fun d => match d with
       | .node s _ => some s.val
       | _ => none) ==
-  some [[1, 2, 6, 3], [1, 2, 5], [1, 2, 5]]
+  some [[1, 2, 5], [1, 2, 5]]
 
 -- The `coerce`'s instance is the name.
 #guard (cases?.bind fun cs => cs.head?.map fun c => (c.2.filterMap fun d => match d with
@@ -119,19 +114,27 @@ example : DefaultGraphSources.sources (registry := registry) = ExposureLaw.graph
 
 example : CertifiedGraphSources registry ExposureLaw.graphSources := inferInstance
 
-/-- The cases for the criteria's traces at the same goal. -/
+/-- The same context with the name sorted fresh, as the `fr` node of the step that takes it brings
+(`withExploit`): the table entry of a fresh name asks it. -/
+private def ctxFresh : Ctx S := ctx ++ [.termCondition (.isFresh (mv 1))]
+
+/-- The cases for the criteria's traces at the same goal: the table entry's. -/
 private def casesUnder? : Option (List (Supply × Ctx S)) :=
-  graphActionCases? registry ExposureLaw.graphSourcesUnderCriteria (Supply.ofCtx ctx) ctx ⟨1⟩
-    (.KU (mv 1))
+  graphActionCases? registry ExposureLaw.graphSourcesUnderCriteria (Supply.ofCtx ctxFresh)
+    ctxFresh ⟨1⟩ (.KU (mv 1))
 
--- For the criteria's traces, no construction of `⊕` at the `KU`'s slot: the extraction, and the
--- `coerce` with the witness.
-#guard (casesUnder?.map fun cs => cs.map fun c =>
-    nodeRules (c.2.take (c.2.length - ctx.length))) ==
-  some [["coerce", "initiatereader", "fr", "irecv"], ["coerce", "initiatereader", "fr"]]
+-- For the criteria's traces, the table entry's cases at the same goal, each with the steps it
+-- adds: the receipt of an output of `initiatereader` or of `tag1`, with the chain from it, and the
+-- attacker's generation of the name.
+/--
+info: (some [[setup, fr, initiatereader, fr, irecv, coerce], [kd_fst, setup, fr, tag1, fr, isend, irecv, coerce], [gen_fresh, fr]])
+-/
+#guard_msgs in
+#eval IO.println (casesUnder?.map fun cs => cs.map fun c =>
+    nodeRules (c.2.take (c.2.length - ctxFresh.length)))
 
-/-- The model registers them for its criteria, with their certificate over the traces the criteria
-keep. -/
+/-- For its criteria the model registers the table entry of `KU` of a fresh name
+(`ExposureLaw.freshTable`), with its certificate over the traces the criteria keep. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
     ExposureLaw.graphSourcesUnderCriteria := rfl
 
@@ -170,54 +173,19 @@ example :
     Exposure.graphSource_keepsInvariant registry xorRulesPass (by decide +kernel)
       (by decide +kernel) (by decide +kernel) _ ExposureLaw.table_valid (by decide)⟩
 
-/-! ### With the extraction from a name's own outputs in front -/
-
--- The case in front at `KU(~r0)` above: a `coerce` at `#0`, the step of `initiatereader` at `#1`,
--- its `Fr` premise exploited by an `fr`, the receipt of its output at `#2`, the edge `#1 → #2`
--- from the output (`initiatereader`'s conclusion 1) into the receipt, and the chain `#2 → #0`
--- from the receipt's `KD` into the `coerce`'s `KD` premise.  At the use these slots are `#1`,
--- `#2` and `#3`, and the `fr` is at `#6`, with the edge into `initiatereader`'s premise 1.
-#guard (cases?.bind fun cs => cs.head?.map fun c =>
-    (c.2.take (c.2.length - ctx.length)).filterMap fun d => match d with
-      | .edge s k t l => some (s.val, k, t.val, l, "edge")
-      | .chain s k t l => some (s.val, k, t.val, l, "chain")
-      | _ => none) ==
-  some [(6, 0, 2, 1, "edge"), (2, 1, 3, 0, "edge"), (3, 0, 1, 0, "chain")]
-
-/-- **LAK06's graph sources keep the invariant of the completeness statements**, over every
-trace and for the criteria's traces: the exposure analysis with the extraction from the name's
-own outputs in front (`TheoryExtraction.withOwnOutputs_keepsInvariant`), whose cases are built of
-parts that fit, the edge from the output into the receipt and the chain from the receipt into
-the `coerce` among them. -/
-theorem lak06Sources_keepsInvariant :
-    (∀ g ∈ ExposureLaw.graphSources, g.KeepsInvariant registry) ∧
-      ∀ g ∈ ExposureLaw.graphSourcesUnderCriteria, g.KeepsInvariant registry := by
-  simp only [ExposureLaw.graphSources, ExposureLaw.graphSourcesUnderCriteria, List.mem_singleton,
-    forall_eq]
-  exact ⟨TheoryExtraction.withOwnOutputs_keepsInvariant registry xorRulesPass (by decide +kernel)
-      (by decide +kernel) (by decide +kernel) _ _ (Exposure.graphSource_keepsInvariant registry
-        xorRulesPass (by decide +kernel) (by decide +kernel) (by decide +kernel) _
-        ExposureLaw.table_valid (by decide)) rfl,
-    TheoryExtraction.withOwnOutputs_keepsInvariant registry xorRulesPass (by decide +kernel)
-      (by decide +kernel) (by decide +kernel) _ _ (Exposure.graphSource_keepsInvariant registry
-        xorRulesPass (by decide +kernel) (by decide +kernel) (by decide +kernel) _
-        ExposureLaw.table_valid (by decide)) rfl⟩
+/-! ### LAK06's sources for its criteria in the scope -/
 
 /-- The data of LAK06's criteria, with its graph sources for the criteria's traces. -/
 private abbrev lak06Data : CriteriaData S :=
   (HasRedundancyCriteria.criteria (registry := registry)).checkerData.withGraphSources
     ExposureLaw.graphSourcesUnderCriteria
 
-/-- **So the completeness statements' scope admits LAK06's graph sources in the form `certify`
-reads** (`GraphScope`), with the certificate `certify` reads over the traces the criteria keep
-(`SourcesCertified`, from `CertifiedGraphSourcesOn`). -/
-example : Search.GraphScope registry lak06Data [] ∧
-    Search.SourcesCertified registry lak06Data []
+/-- **The completeness statements' scope admits LAK06's graph sources in the form `certify`
+reads**: they are the entries of its table (`GraphScope.ofTable`, `SourcesCertified.ofTable`). -/
+example : Search.GraphScope registry lak06Data ExposureLaw.freshTable ∧
+    Search.SourcesCertified registry lak06Data ExposureLaw.freshTable
       (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
-  ⟨⟨fun g hg => .inr (lak06Sources_keepsInvariant.2 g hg)⟩,
-    ⟨fun g hg => .inr ((inferInstance : CertifiedGraphSourcesOn registry
-      (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant
-      ExposureLaw.graphSourcesUnderCriteria).extendsOn g hg)⟩⟩
+  ⟨Search.GraphScope.ofTable rfl, Search.SourcesCertified.ofTable rfl⟩
 
 end Xor
 
@@ -562,13 +530,5 @@ info: 'Tamalean.Test.Sources.InvariantGraphSources.multisetExposure_keepsInvaria
 -/
 #guard_msgs in
 #print axioms multisetExposure_keepsInvariant
-
-/--
-info: 'Tamalean.Test.Sources.InvariantGraphSources.lak06Sources_keepsInvariant' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms lak06Sources_keepsInvariant
 
 end Tamalean.Test.Sources.InvariantGraphSources

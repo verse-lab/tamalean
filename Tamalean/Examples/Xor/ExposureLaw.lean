@@ -2,11 +2,9 @@ module
 
 public import Tamalean.Examples.Xor.Carrier
 public import Tamalean.Theories.Xor.Exposure
-public import Tamalean.Theories.Xor.Extraction
 public import Tamalean.Core.Proof.Invariants.ExposureGraphSound
 meta import Tamalean.Examples.Xor.Carrier
 meta import Tamalean.Theories.Xor.Exposure
-meta import Tamalean.Theories.Xor.Extraction
 meta import Tamalean.Core.Proof.Invariants.ExposureGraphSound
 import Tamalean.Theories
 meta import Tamalean.Theories
@@ -24,20 +22,18 @@ holds for xor with any destructors.  Every other position is closed; in particul
 its argument, which is why the key `~k`, output only under `h`, stays secret.
 
 Nothing here is a proof about the protocol: the model supplies the analysis's result as data,
-checked by `decide`, and registers the resulting graph source as its default.
-
-The analysis's cases cover, and say only that an output exposes the name.  In front of them the
-source has the cases extracted from the outputs of the step that generated the name
-(`TheoryExtraction.ownOutputGraphCases`, with xor's moves `Xor.cancelMoves`): they lay out how
-the attacker gets the name out of the output.  The
-reader's challenge is its own output, and the tag's nonce is projected out of the tag's reply.
+checked by `decide`, and registers the resulting graph source as its default over every trace.
+For the traces its criteria keep it registers the table entry of `KU` of a fresh name instead
+(`freshTable`), Tamarin's precomputed source, whose cases lay out how the attacker gets the name
+out of an output: the reader's challenge is its own output, and the tag's nonce is projected out
+of the tag's reply.
 -/
 
 @[expose] public section
 
 namespace Tamalean.Examples.Xor.LAK06.ExposureLaw
 
-open Tamalean.Core Tamalean.Core.Exposure Tamalean.Core.TheoryExtraction
+open Tamalean.Core Tamalean.Core.Exposure
 open Tamalean.Examples.Xor Tamalean.Examples.Xor.LAK06
 
 /-- The open positions, read off the theory and the destructor equations: both arguments of
@@ -75,60 +71,49 @@ theorem table_valid :
   decide
 
 open Tamalean.Core.Refutation.Checker in
-/-- **The graph sources for LAK06's registry**: the exposure analysis as a graph source of `KU`
-actions, whose collapsing symbols are those the carrier does not normalize argument-wise (`xor`
-and the projections), with the extraction from the name's own outputs in front
-(`TheoryExtraction.ownOutputGraphCasesKU`). -/
+/-- **The graph sources for LAK06's registry over every trace**: the exposure analysis as a graph
+source of `KU` actions, whose collapsing symbols are those the carrier does not normalize
+argument-wise (`xor` and the projections). -/
 def graphSources : List (GraphSource protocolSig) :=
-  [(Exposure.graphSource registry (fun f => !registry.theory.argwise f) table).withCases
-    (ownOutputGraphCasesKU registry axioms (Tamalean.Theories.Xor.cancelMoves Fun.xor))]
+  [Exposure.graphSource registry (fun f => !registry.theory.argwise f) table]
 
 open Tamalean.Core.Refutation.Checker in
 /-- The graph sources over every trace, which `certify_all_traces` reads. -/
 instance : DefaultGraphSources registry := ⟨graphSources⟩
 
 open Tamalean.Core.Refutation.Checker in
-/-- **The graph sources' certificate**: the analysis is an invariant of the model's rules, and
-the cases in front of its own need none. -/
+/-- **The graph sources' certificate**: the analysis is an invariant of the model's rules. -/
 instance : CertifiedGraphSources registry graphSources :=
   ⟨by
     simp only [graphSources, List.mem_singleton, forall_eq]
-    intro _ hv hn
-    exact GraphSource.ExtendsOn.withCases (Exposure.graphSource_extendsOn registry xorOpen law
-      noUnion consts payload registry_frFromFresh
+    exact Exposure.graphSource_extendsOn registry xorOpen law noUnion consts payload
+      registry_frFromFresh
       (Exposure.collapseLaw_of_argwise (collapse := fun f => !registry.theory.argwise f) _
-        fun f hf => by simpa using hf) table_valid (fun _ => True)) _ hv hn⟩
+        fun f hf => by simpa using hf) table_valid (fun _ => True)⟩
+
+/-! **The source of a fresh name for the traces the model's criteria keep**, Tamarin's
+precomputed source of `KU(~t.1)`: the table `freshTable` with the entry of `KU(?0)` for a fresh
+name, computed with the model's criteria (normal deduction for xor among them).  Its cases are
+the reader's challenge `~r0` received, the tag's nonce `~r1` projected out of its reply, and the
+attacker's generation of the name.  LAK06 sends no sum at the root, every sum is under `h`, so no
+chain takes `d_xor`, and the entry has no partial deconstruction. -/
+
+source_table freshTable for registry goals [.metaVar ⟨0⟩]
 
 open Tamalean.Core.Refutation.Checker in
 /-- **The graph sources for the traces the model's criteria keep**, which `certify` reads: the
-same, without the construction of `⊕` at the goal, which normal construction rules out there of a
-name. -/
+source of a fresh name (`freshTable`). -/
 def graphSourcesUnderCriteria : List (GraphSource protocolSig) :=
-  [(Exposure.graphSource registry (fun _ => false) table).withCases
-    (ownOutputGraphCasesKU registry axioms (Tamalean.Theories.Xor.cancelMoves Fun.xor))]
+  SourceEntry.graphSources freshTable
 
 open Tamalean.Core.Refutation.Checker in
 instance : DefaultGraphSourcesUnderCriteria registry := ⟨graphSourcesUnderCriteria⟩
 
-/-- **The model's criteria have normal construction**, for the theory's symbols. -/
-theorem normalConstruction_of_nonRedundant (dt : GDetailedTrace protocolSig)
-    (h : (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt) :
-    normalConstructionCriterion registryNormalConstruction.inT dt :=
-  (Builtin.nonRedundant_iff_deductionOrderFresh.mp h).1
-
 open Tamalean.Core.Refutation.Checker in
-/-- **Their certificate over the traces the criteria keep**, from the certificate above: the
-construction left out is at a symbol of the theory (`stepsAreTheoryConstructions`, decided). -/
+/-- **Their certificate over the traces the criteria keep**: the table's (`freshTable.checked`). -/
 instance : CertifiedGraphSourcesOn registry
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant
     graphSourcesUnderCriteria :=
-  ⟨by
-    simp only [graphSourcesUnderCriteria, List.mem_singleton, forall_eq]
-    intro _ hv hn
-    exact GraphSource.ExtendsOn.withCases (Exposure.graphSource_optimized_extendsOn registry
-      xorOpen law noUnion consts payload registry_frFromFresh
-      (Exposure.collapseLaw_of_argwise (collapse := fun f => !registry.theory.argwise f) _
-        fun f hf => by simpa using hf) table_valid (by decide +kernel) _
-      normalConstruction_of_nonRedundant) _ hv hn⟩
+  ⟨SourceEntry.graphSourcesExtendOn registry _ freshTable.checked⟩
 
 end Tamalean.Examples.Xor.LAK06.ExposureLaw
