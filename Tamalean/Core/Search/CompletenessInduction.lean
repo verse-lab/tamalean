@@ -43,10 +43,10 @@ trace, and with any fuel:
 From `certify_proves` on each step lemma. -/
 theorem certify_never_stuck_induction {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
+    {heads : List (TransparentHead registry)} {B : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry B.deduction.deduction}
     (hφ : Induction.ready φ = true)
-    (S : ∀ ψ ∈ Induction.steps φ, LemmaScope registry D ψ lemmas heads fresh order)
+    (S : ∀ ψ ∈ Induction.steps φ, LemmaScope registry D ψ lemmas heads B F)
     (hL : ∀ L ∈ lemmas, L.Holds)
     (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
     {G : List (GraphSource Sig)} (hsources : ∀ g ∈ G, g.ExtendsOn registry R.NonRedundant)

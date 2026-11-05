@@ -218,14 +218,15 @@ private theorem modelScope : ModelScope registry D where
   actionsAlone := by decide +kernel
 
 private theorem criteriaScope :
-    CriteriaScope registry D [registryPairingHead] (some registryFreshNames)
-      (some registryDeconstructionFirst) :=
-  (CriteriaScope.of_deductionOrderFresh registry_mergeFacts _ _ _ _ (by simp)).withSources _
+    CriteriaScope registry D [registryPairingHead] registryBundle
+      (.ofFreshNames registryFreshNames) :=
+  (CriteriaScope.of_bundle registry_mergeFacts _ _ (by simp)
+    fun _ h => registryDeconstructionFirst.ruleOk h).withSources _
 
 /-- **The step lemma of `AlwaysStarts` is a lemma of the scope** (`LemmaScope`). -/
 private theorem stepScope : ∀ ψ ∈ Induction.steps alwaysStartsFormula,
-    LemmaScope registry D ψ [] [registryPairingHead] (some registryFreshNames)
-      (some registryDeconstructionFirst) := by
+    LemmaScope registry D ψ [] [registryPairingHead] registryBundle
+      (.ofFreshNames registryFreshNames) := by
   intro ψ hψ
   obtain rfl := List.mem_singleton.mp hψ
   exact { model := modelScope, criteria := criteriaScope, closed := by decide +kernel,
