@@ -1,0 +1,39 @@
+/*
+A value that is handed back and forth after it starts, for mutual induction:
+each half of BothStart follows, at the hand-over before its own, from the
+other half.  Ordered is a conjunction proved without induction, Runs an
+exists-trace conjunction.  Tamarin 1.12.0 verifies BothStart in 13 steps
+(by induction), Ordered in 9, Runs in 4.
+*/
+
+theory InductionMutual
+begin
+
+rule start:
+  [ Fr(x) ]
+--[ Start(x) ]->
+  [ A(x) ]
+
+rule ab:
+  [ A(x) ]
+--[ LoopA(x) ]->
+  [ B(x) ]
+
+rule ba:
+  [ B(x) ]
+--[ LoopB(x) ]->
+  [ A(x) ]
+
+lemma BothStart [use_induction]:
+  "  (All x #i. LoopA(x) @i ==> Ex #j. Start(x) @j)
+   & (All x #i. LoopB(x) @i ==> Ex #j. Start(x) @j)"
+
+lemma Ordered:
+  "  (All x #i #j. Start(x) @i & Start(x) @j ==> #i = #j)
+   & (All x #i. LoopB(x) @i ==> Ex #j. LoopA(x) @j & #j < #i)"
+
+lemma Runs:
+  exists-trace
+  "(Ex x #i. LoopA(x) @i) & (Ex y #j. LoopB(y) @j)"
+
+end

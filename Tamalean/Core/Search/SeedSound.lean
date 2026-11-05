@@ -357,13 +357,6 @@ theorem freeTimes_simpGoal (ψ : TraceFormula Sig) :
 
 /-! ## The prefix -/
 
-/-- The formula with the universals of the prefix `bs` around `body`: the inverse of
-`peelPrefix`. -/
-@[expose] def closeAll : List Binder → TraceFormula Sig → TraceFormula Sig
-  | [], b => b
-  | .msg x :: bs, b => .allM .msg x (closeAll bs b)
-  | .time i :: bs, b => .allT i (closeAll bs b)
-
 /-- A formula is its prefix of universals over its body. -/
 theorem peelPrefix_spec (ψ : TraceFormula Sig) :
     closeAll (peelPrefix ψ).1 (peelPrefix ψ).2 = ψ := by
@@ -374,14 +367,14 @@ theorem peelPrefix_spec (ψ : TraceFormula Sig) :
 
 /-- The term valuation after the prefix `bs`, its `j`-th message variable at the normal form of
 `vm j`. -/
-def tvAfter (T : GTheory Sig) : List Binder → (Nat → Sig.GTerm) → Sig.TermValuation →
+@[expose] def tvAfter (T : GTheory Sig) : List Binder → (Nat → Sig.GTerm) → Sig.TermValuation →
     Sig.TermValuation
   | [], _, tv => tv
   | .msg x :: bs, vm, tv => tvAfter T bs (fun j => vm (j + 1)) (tv.set x (T.normTerm (vm 0)))
   | .time _ :: bs, vm, tv => tvAfter T bs vm tv
 
 /-- The time valuation after the prefix `bs`, its `p`-th time point at `vt p`. -/
-def ivAfter : List Binder → (Nat → Nat) → TimeValuation → TimeValuation
+@[expose] def ivAfter : List Binder → (Nat → Nat) → TimeValuation → TimeValuation
   | [], _, iv => iv
   | .msg _ :: bs, vt, iv => ivAfter bs vt iv
   | .time i :: bs, vt, iv => ivAfter bs (fun j => vt (j + 1)) (iv.set i (vt 0))

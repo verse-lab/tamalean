@@ -56,6 +56,7 @@ public import Tamalean.Core.Normalized.ProvidersReplay
 public import Tamalean.Core.Search.SolvedFormSound
 public import Tamalean.Core.Search.GoalReader
 public import Tamalean.Core.Search.SeedSound
+public import Tamalean.Core.Search.TraceInductionSound
 public import Tamalean.Core.Search.LayoutSound
 public import Tamalean.Core.Search.CaseSupply
 public import Tamalean.Core.Search.ReachedSound
@@ -103,6 +104,7 @@ public import Tamalean.Core.Search.Driver
 public import Tamalean.Core.Search.CertifyData
 public import Tamalean.Core.Search.AttackerMoves
 public import Tamalean.Core.Search.Completeness
+public import Tamalean.Core.Search.CompletenessInduction
 public import Tamalean.Core.ModuloE.QuotientSemantics
 public import Tamalean.Core.Normalized.QuotientTransfer
 public import Tamalean.Core.NonRedundant.Redundancy

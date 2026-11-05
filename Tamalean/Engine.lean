@@ -76,6 +76,7 @@ public import Tamalean.Engine.Search.RefutationSearch
 public import Tamalean.Engine.Search.SearchGoals
 public import Tamalean.Engine.Search.Seed
 public import Tamalean.Engine.Search.Guarded
+public import Tamalean.Engine.Search.TraceInduction
 public import Tamalean.Engine.Search.SolvedCheck
 public import Tamalean.Engine.Search.SolvedForm
 public import Tamalean.Engine.Search.SourceUnfold
