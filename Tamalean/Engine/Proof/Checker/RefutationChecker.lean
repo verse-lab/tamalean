@@ -273,7 +273,7 @@ Tamarin unifies an action goal at a node with a rule with one of the node's acti
 (`solveAction`, `Theory/Constraint/Solver/Goals.hs`). -/
 def nodeActionBranches (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (n : Node Sig) (A : GActionPattern Sig) : List (Supply × Ctx Sig) :=
-  n.actions.filterMap fun a =>
+  (n.actionsN registry.theory).filterMap fun a =>
     if registry.theory.clashAction a A then none
     else (actionArgEquations a A).map fun eqs =>
       next.case ((eqs.filter fun e => e.1 != e.2).map (fun e => Constraint.eqTerm e.1 e.2)) ctx
@@ -318,7 +318,7 @@ def checkSolvePremiseReduction (registry : GRuleRegistry Sig) [E : RegistryEvide
     Option (List (Supply × Ctx Sig)) :=
   match (nodesAt ctx t).head? with
   | some n =>
-      match n.premise? l with
+      match n.premiseN? registry.theory l with
       | some P =>
           if E.kdFromOutputs && (DeconstructionFirst.kdArg? P).isSome then
             some [kdPremiseBranch next ctx t l]

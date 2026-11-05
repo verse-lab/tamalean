@@ -10,6 +10,7 @@ import Tamalean.Core.Proof.Checker.ExploitSound
 import Tamalean.Core.Proof.Checker.NodeBindingSound
 import Tamalean.Core.Proof.Checker.NodeEqSound
 import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Normalized.NodeNormalSound
 public import Mathlib.Data.List.GetD
 
 /-!
@@ -144,31 +145,38 @@ theorem unifyParts_sound (T : GTheory Sig) (tv : Sig.TermValuation) {l r : Sig.G
 
 /-! ## Chains by positions -/
 
-/-- The premise of a node at a position is, under the valuation, the step's premise there. -/
+/-- The premise of a node at a position, in normal form, is under the valuation the step's
+premise there: the normal form evaluates like the premise (`GFactPattern.evalT_normNode`). -/
 theorem node_premise_eq (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {slot : TimeMetaId} {n : Node Sig} {l : Nat} {P : GFactPattern Sig}
-    (hn : (Constraint.node slot n).holds registry dt tv iv π) (hP : n.premise? l = some P) :
+    (hn : (Constraint.node slot n).holds registry dt tv iv π)
+    (hP : n.premiseN? registry.theory l = some P) :
     dt.premise? (iv slot) l = some (P.evalT registry.theory tv) := by
+  obtain ⟨P₀, hP₀, rfl⟩ := Node.premiseN?_eq hP
   obtain ⟨ht, _, hprem⟩ := node_premise? hn
   have htheory := registry.step_theory htr ht
   refine GDetailedTrace.premise?_eq_some.mpr ⟨ht, ?_⟩
   have := hprem l
-  rw [hP] at this
+  rw [hP₀] at this
+  rw [GFactPattern.evalT_normNode]
   simpa [GStep.premise?, htheory] using this
 
-/-- The conclusion of a node at a position is, under the valuation, the step's conclusion
-there. -/
+/-- The conclusion of a node at a position, in normal form, is under the valuation the step's
+conclusion there. -/
 theorem node_conclusion_eq (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {slot : TimeMetaId} {n : Node Sig} {k : Nat} {C : GFactPattern Sig}
-    (hn : (Constraint.node slot n).holds registry dt tv iv π) (hC : n.conclusion? k = some C) :
+    (hn : (Constraint.node slot n).holds registry dt tv iv π)
+    (hC : n.conclusionN? registry.theory k = some C) :
     dt.conclusion? (iv slot) k = some (C.evalT registry.theory tv) := by
+  obtain ⟨C₀, hC₀, rfl⟩ := Node.conclusionN?_eq hC
   obtain ⟨ht, _, hconc⟩ := node_conclusion? hn
   have htheory := registry.step_theory htr ht
   refine GDetailedTrace.conclusion?_eq_some.mpr ⟨ht, ?_⟩
   have := hconc k
-  rw [hC] at this
+  rw [hC₀] at this
+  rw [GFactPattern.evalT_normNode]
   simpa [GStep.conclusion?, htheory] using this
 
 /-- **The case of `solvePremise` on a `KD` premise, extending the valuation**: on a trace of a
@@ -183,7 +191,7 @@ theorem kdPremiseBranch_extends (registry : GRuleRegistry Sig) (hB : registry.kd
     {t : TimeMetaId} {l : Nat} {n : Node Sig} {u : Sig.GTermPattern}
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) (hn : Constraint.node t n ∈ ctx)
-    (hP : n.premise? l = some (.KD u)) :
+    (hP : n.premiseN? registry.theory l = some (.KD u)) :
     ∃ tv' iv', (∀ m : TermMetaId, m.val < next.term → tv' m = tv m) ∧
       (∀ x : TimeMetaId, x.val < next.slot → iv' x = iv x) ∧
       ∀ c ∈ (kdPremiseBranch next ctx t l).2, c.holds registry dt tv' iv' π := by
@@ -258,8 +266,8 @@ theorem chainStepAtBranches_extends (registry : GRuleRegistry Sig) [RegistryEvid
     {s t : TimeMetaId} {k l : Nat} {ns nt : Node Sig} {a u : Sig.GTermPattern}
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π) (hmem : Constraint.chain s k t l ∈ ctx)
-    (hns : Constraint.node s ns ∈ ctx) (ha : ns.conclusion? k = some (.KD a))
-    (hnt : Constraint.node t nt ∈ ctx) (hu : nt.premise? l = some (.KD u)) :
+    (hns : Constraint.node s ns ∈ ctx) (ha : ns.conclusionN? registry.theory k = some (.KD a))
+    (hnt : Constraint.node t nt ∈ ctx) (hu : nt.premiseN? registry.theory l = some (.KD u)) :
     ∃ c' ∈ chainStepAtBranches registry next ctx s k t l a u,
       CaseExtends registry dt π next tv iv c' := by
   have hpath : DeconPath dt π (iv s) k (iv t) l := henv _ hmem

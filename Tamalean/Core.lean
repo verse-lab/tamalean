@@ -46,6 +46,7 @@ public import Tamalean.Core.Proof.Checker.NodeEqSound
 public import Tamalean.Core.Proof.Checker.EdgesSound
 public import Tamalean.Core.Proof.Checker.ExploitSound
 public import Tamalean.Core.Normalized.NodeSound
+public import Tamalean.Core.Normalized.NodeNormalSound
 public import Tamalean.Core.Theory.NormalizationSpecSound
 public import Tamalean.Core.ModuloE.EquationsSound
 public import Tamalean.Core.Normalized.Origination

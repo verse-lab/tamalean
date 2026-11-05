@@ -12,6 +12,7 @@ import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Search.GoalReader
 import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.Invariant.Shape
+import Tamalean.Core.Normalized.NodeNormalSound
 import Tamalean.Core.Search.ReachedSound
 public import Mathlib.Data.Finset.Basic
 public import Mathlib.Data.List.GetD
@@ -113,6 +114,40 @@ theorem openEq_iff_offset (T : GTheory Sig) {p q : Sig.GTermPattern} {off : Nat}
     have := normEval_of_normEncode T hp hq h
       fun m => .fresh (max p.freshCeil q.freshCeil + m.val)
     rwa [← SolvedForm.encodeMetas_eq_eval, ← SolvedForm.encodeMetas_eq_eval] at this
+
+/-- **`equated` is equality of normal values**: two patterns are `equated` exactly when, after the
+definitions, they have one normal form at every valuation. -/
+theorem equated_iff_eval (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTermPattern))
+    (k : Nat) (a b : Sig.GTermPattern) :
+    equated registry defs k a b = true ↔ ∀ tv : Sig.TermValuation,
+      registry.theory.normTerm ((resolveN defs k a).eval tv) =
+        registry.theory.normTerm ((resolveN defs k b).eval tv) := by
+  simp only [equated, Bool.or_eq_true, beq_iff_eq]
+  constructor
+  · rintro (h | h) tv
+    · rw [h]
+    · exact openEq_sound registry.theory h tv
+  · intro h
+    refine .inr ?_
+    simp only [openEq, decide_eq_true_eq]
+    have := h fun m => .fresh (max (resolveN defs k a).freshCeil (resolveN defs k b).freshCeil +
+      m.val)
+    rwa [← SolvedForm.encodeMetas_eq_eval, ← SolvedForm.encodeMetas_eq_eval] at this
+
+/-- **`equated` reads a term of a node's fact as the engine reads it like the term itself**: the
+two have one normal value at every valuation (`normTerm_eval_normNodeTerm`). -/
+theorem equated_normNodeTerm (registry : GRuleRegistry Sig)
+    (defs : List (TermMetaId × Sig.GTermPattern)) (k : Nat) (a b : Sig.GTermPattern) :
+    equated registry defs k (normNodeTerm registry.theory a) b = equated registry defs k a b := by
+  apply Bool.eq_iff_iff.mpr
+  rw [equated_iff_eval, equated_iff_eval]
+  have key : ∀ tv : Sig.TermValuation,
+      registry.theory.normTerm ((resolveN defs k (normNodeTerm registry.theory a)).eval tv) =
+        registry.theory.normTerm ((resolveN defs k a).eval tv) := by
+    intro tv
+    rw [resolveN_eq_subst, GTermPattern.eval_subst, normTerm_eval_normNodeTerm,
+      ← GTermPattern.eval_subst, ← resolveN_eq_subst]
+  simp only [key]
 
 /-! ## `equated` is a congruence at a head the carrier normalizes argument-wise -/
 

@@ -512,7 +512,8 @@ theorem solveAction_decomposition {s : TimeMetaId} {A : GActionPattern Sig}
 /-- **`solvePremise` by the rules**: one case per rule and conclusion of it that can be the
 premise, the step of the rule at a new slot and the edge from that conclusion to the premise. -/
 theorem solvePremiseBranches_decomposition {t : TimeMetaId} {l : Nat} {n : Node Sig}
-    {P : GFactPattern Sig} (hn : (nodesAt ctx t).head? = some n) (hP : n.premise? l = some P)
+    {P : GFactPattern Sig} (hn : (nodesAt ctx t).head? = some n)
+    (hP : n.premiseN? registry.theory l = some P)
     (hkdP : (‹RegistryEvidence registry›.kdFromOutputs &&
       (DeconstructionFirst.kdArg? P).isSome) = false) :
     ∀ c ∈ solvePremiseBranches registry next ctx P t l, Decomposed registry sources next ctx c := by

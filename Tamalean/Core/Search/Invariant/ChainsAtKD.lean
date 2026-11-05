@@ -3,6 +3,7 @@ module
 public import Tamalean.Core.Search.Invariant.ChainStarts
 import Tamalean.Core.Normalized.DeconChain
 import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Core.Normalized.NodeNormalSound
 
 /-!
 # Every chain of a context the checker reaches runs between two positions that carry `KD`
@@ -102,6 +103,13 @@ theorem holds_chainsAtKDInv {ctx : Ctx Sig} :
     (chainsAtKDInv (Sig := Sig)).Holds ctx ↔ ChainsAtKD ctx :=
   ⟨fun h s k t l hc => h _ hc s k t l rfl, fun h _ hc s k t l he => h s k t l (he ▸ hc)⟩
 
+/-- A node whose premise at `l` reads, in normal form, as a `KD` has a `KD` premise there. -/
+theorem kdPremiseAt_of_premiseN? {T : GTheory Sig} {n : Node Sig} {l : Nat}
+    {u : Sig.GTermPattern} (h : n.premiseN? T l = some (.KD u)) : KDPremiseAt n l := by
+  obtain ⟨P₀, hP₀, hP⟩ := Node.premiseN?_eq h
+  obtain ⟨u₀, rfl, -⟩ := GFactPattern.normNode_eq_KD hP.symm
+  exact kdPremiseAt_of_premise? hP₀
+
 /-- **Every piece keeps the invariant**: a chain is added from the `KD` conclusion of the node of
 the step it starts at, to a `KD` premise of the first node at its end; a case of a graph source
 renames a leaf that keeps it with its goal behind it; every other piece adds no chain. -/
@@ -118,7 +126,7 @@ theorem chainsAtKD_keeps (registry : GRuleRegistry Sig) [RegistryEvidence regist
     obtain ⟨rfl, rfl, rfl, rfl⟩ := he
     obtain ⟨⟨lr, θ, hn, hr⟩, m, w, hm, hmw⟩ := hf
     exact ⟨⟨_, hn, ChainStartRule.concludesKDAt hr θ⟩, m, hctx (mem_nodesAt (List.mem_of_mem_head? hm)),
-      kdPremiseAt_of_premise? hmw⟩
+      kdPremiseAt_of_premiseN? hmw⟩
   case imported g n u leaf =>
     intro _ _ _ hf _ _ hsub c hc s k t l he
     obtain ⟨rfl, hg, cs, hcs, hleaf, -⟩ := hf

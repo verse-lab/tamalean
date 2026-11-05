@@ -297,15 +297,16 @@ inductive EqsFrom (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
   observes there, those that differ (`solveAction` at a node). -/
   | actions {s : TimeMetaId} {n : Node Sig} {a A : GActionPattern Sig}
       {E : List (Sig.GTermPattern × Sig.GTermPattern)} :
-      (nodesAt ctx s).head? = some n → a ∈ n.actions → Constraint.observed A s ∈ ctx.expand →
+      (nodesAt ctx s).head? = some n → a ∈ n.actionsN registry.theory →
+      Constraint.observed A s ∈ ctx.expand →
       actionArgEquations a A = some E → EqsFrom registry ctx true (E.filter fun e => e.1 != e.2)
   /-- The parts of the `KD` conclusion `a` at the start and the `KD` premise `w` at the end of
   the context's chain after its definitions (`unifyParts`), where the chain ends. -/
   | ends {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat} {a w : Sig.GTermPattern}
       {E : List (Sig.GTermPattern × Sig.GTermPattern)} :
       Constraint.chain s k t l ∈ ctx →
-      ((nodesAt ctx s).head?).bind (·.conclusion? k) = some (.KD a) →
-      ((nodesAt ctx t).head?).bind (·.premise? l) = some (.KD w) →
+      ((nodesAt ctx s).head?).bind (·.conclusionN? registry.theory k) = some (.KD a) →
+      ((nodesAt ctx t).head?).bind (·.premiseN? registry.theory l) = some (.KD w) →
       unifyParts registry.theory (afterDefs registry.theory ctx a)
         (afterDefs registry.theory ctx w) = some E →
       EqsFrom registry ctx true E
@@ -323,7 +324,8 @@ inductive StepGoal (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig
     (lr : GLawfulProtocolRule Sig) (u : Unified Sig) (off : Nat) (p : TimeMetaId) (base : Nat) :
     Prop
   | premise {t : TimeMetaId} {l k : Nat} {n : Node Sig} {P fp : GFactPattern Sig} :
-      (nodesAt ctx t).head? = some n → n.premise? l = some P → lr.rule.conclusions[k]? = some fp →
+      (nodesAt ctx t).head? = some n → n.premiseN? registry.theory l = some P →
+      lr.rule.conclusions[k]? = some fp →
       unifyFact registry.theory (sortedParams lr) fp P = some u →
       off = max (metaCeil P.metas) next.term → p = ⟨next.slot⟩ → base = next.slot + 1 →
       StepGoal registry next ctx lr u off p base
@@ -341,7 +343,8 @@ inductive EdgeFrom (registry : GRuleRegistry Sig) (ctx C : Ctx Sig) :
   the case (`solvePremise`). -/
   | provides {lr : GLawfulProtocolRule Sig} {u : Unified Sig} {off : Nat} {p t : TimeMetaId}
       {k l : Nat} {n : Node Sig} {P fp : GFactPattern Sig} :
-      (nodesAt ctx t).head? = some n → n.premise? l = some P → lr.rule.conclusions[k]? = some fp →
+      (nodesAt ctx t).head? = some n → n.premiseN? registry.theory l = some P →
+      lr.rule.conclusions[k]? = some fp →
       unifyFact registry.theory (sortedParams lr) fp P = some u →
       Constraint.node p (Node.ofSubst lr (u.1.toSubstOffset off)) ∈ C → u.equations off ⊆ C →
       EdgeFrom registry ctx C p k t l
@@ -350,8 +353,8 @@ inductive EdgeFrom (registry : GRuleRegistry Sig) (ctx C : Ctx Sig) :
   | ends {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat} {a w : Sig.GTermPattern}
       {E : List (Sig.GTermPattern × Sig.GTermPattern)} :
       Constraint.chain s k t l ∈ ctx →
-      ((nodesAt ctx s).head?).bind (·.conclusion? k) = some (.KD a) →
-      ((nodesAt ctx t).head?).bind (·.premise? l) = some (.KD w) →
+      ((nodesAt ctx s).head?).bind (·.conclusionN? registry.theory k) = some (.KD a) →
+      ((nodesAt ctx t).head?).bind (·.premiseN? registry.theory l) = some (.KD w) →
       unifyParts registry.theory (afterDefs registry.theory ctx a)
         (afterDefs registry.theory ctx w) = some E →
       E.map (fun e => Constraint.eqTerm e.1 e.2) ⊆ C →
@@ -364,7 +367,7 @@ inductive EdgeFrom (registry : GRuleRegistry Sig) (ctx C : Ctx Sig) :
       {lr : GLawfulProtocolRule Sig} {u : Unified Sig} {off : Nat} {d : TimeMetaId} {kd : Nat}
       {carrier : Sig.GTermPattern} :
       Constraint.chain s k t l ∈ ctx →
-      ((nodesAt ctx s).head?).bind (·.conclusion? k) = some (.KD a) →
+      ((nodesAt ctx s).head?).bind (·.conclusionN? registry.theory k) = some (.KD a) →
       lr.rule.premises[kd]? = some (.KD carrier) →
       unifyTerm registry.theory (sortedParams lr) carrier (afterDefs registry.theory ctx a)
         ([], []) = some u →
@@ -407,7 +410,7 @@ def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
         lr ∈ registry.rules ∧ lr.rule.isDeconstruction = true ∧
           ∃ (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) (a : Sig.GTermPattern) (kd : Nat)
               (carrier : Sig.GTermPattern), Constraint.chain s k t l ∈ ctx ∧
-            ((nodesAt ctx s).head?).bind (·.conclusion? k) = some (.KD a) ∧
+            ((nodesAt ctx s).head?).bind (·.conclusionN? registry.theory k) = some (.KD a) ∧
             lr.rule.premises[kd]? = some (GFactPattern.KD carrier) ∧
             unifyTerm registry.theory (sortedParams lr) carrier
               (afterDefs registry.theory ctx a) ([], []) = some u) ∧
@@ -417,7 +420,8 @@ def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   | .chain d t l =>
       (∃ lr θ, Constraint.node d (Node.ofSubst lr θ) ∈ C ∧
         (lr = AttackerRules.irecv Sig ∨ lr.rule.isDeconstruction = true)) ∧
-      ∃ n w, (nodesAt ctx t).head? = some n ∧ n.premise? l = some (GFactPattern.KD w)
+      ∃ n w, (nodesAt ctx t).head? = some n ∧
+        n.premiseN? registry.theory l = some (GFactPattern.KD w)
   | .imported g n u leaf => n = next ∧ g ∈ sources ∧ ∃ cs, g.cases u ctx = some cs ∧
       leaf ∈ cs ∧ g.appliesAt registry next ctx u cs = true ∧ ∃ A s, g.useAtAction? A s = some u
 

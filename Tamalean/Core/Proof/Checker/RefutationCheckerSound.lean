@@ -23,6 +23,7 @@ import Tamalean.Core.Proof.Constraints.ExpandSound
 public import Tamalean.Core.Proof.Constraints.Extending
 import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 import Tamalean.Core.Proof.Checker.KdChainsSound
+import Tamalean.Core.Normalized.NodeNormalSound
 import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
 import Tamalean.Core.Proof.Constraints.ConstraintSound
 import Tamalean.Core.Proof.Constraints.ExpandSound
@@ -721,7 +722,12 @@ theorem solveAction_extends (registry : GRuleRegistry Sig) [RegistryEvidence reg
       rw [node_action registry.theory hag ap (Node.mem_params_of_action hap')]
       rw [hT] at hev
       exact hev
-    have hnoclash : registry.theory.clashAction (ap.subst n.σ) A = false := by
+    -- the node's action in normal form, as the checker reads it, has the same value
+    replace hnode : ((ap.subst n.σ).normNode registry.theory).evalT registry.theory tv =
+        A.evalT registry.theory tv := by
+      rw [GActionPattern.evalT_normNode]; exact hnode
+    have hnoclash :
+        registry.theory.clashAction ((ap.subst n.σ).normNode registry.theory) A = false := by
       by_contra hcl
       simp only [Bool.not_eq_false] at hcl
       exact registry.theory.clashAction_sound hcl tv tv hnode
@@ -730,7 +736,8 @@ theorem solveAction_extends (registry : GRuleRegistry Sig) [RegistryEvidence reg
         ((eqs.filter fun e => e.1 != e.2).map fun e => Constraint.eqTerm e.1 e.2) ctx,
       ?_, .append hnext henv fun c hc => ?_⟩
     · simp only [nodeActionBranches, List.mem_filterMap]
-      refine ⟨ap.subst n.σ, List.mem_map.mpr ⟨ap, hap', rfl⟩, ?_⟩
+      refine ⟨(ap.subst n.σ).normNode registry.theory,
+        List.mem_map.mpr ⟨ap.subst n.σ, List.mem_map.mpr ⟨ap, hap', rfl⟩, rfl⟩, ?_⟩
       simp only [hnoclash, Bool.false_eq_true, ite_false, heqs, Option.map_some]
     · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hc
       simp only [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
@@ -1042,14 +1049,9 @@ theorem solvePremise_extends (registry : GRuleRegistry Sig) [RegistryEvidence re
       simp only [Option.some.injEq] at hred
       subst hred
       have hnode := henv _ hnmem
-      obtain ⟨ht, _, hprem⟩ := node_premise? hnode
-      have htheory := registry.step_theory htr ht
       -- premise `l` of the step at `#t` is `P` under `tv`
-      have hpl : dt.premise? (iv t) l = some (P.evalT registry.theory tv) := by
-        refine GDetailedTrace.premise?_eq_some.mpr ⟨ht, ?_⟩
-        have := hprem l
-        rw [hP] at this
-        simpa [GStep.premise?, htheory] using this
+      have hpl : dt.premise? (iv t) l = some (P.evalT registry.theory tv) :=
+        node_premise_eq registry htr hnode hP
       -- its provider
       obtain ⟨j, k, hπjk, hjt, hconc⟩ := hπ.supplies hpl
       obtain ⟨hjlen, hcj⟩ := GDetailedTrace.conclusion?_eq_some.mp hconc
