@@ -2154,13 +2154,15 @@ theorem mergeMoves_nil_of_mergeFailure {registry : GRuleRegistry Sig} {D : Crite
 /-- **The merges are done where the check's condition on them holds** and the criteria merge two
 loggings of one `KU`. -/
 theorem mergePairs_nil_of_mergeFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {X : Ctx Sig} {cert : Certificate Sig} (hku : D.kuUnique = true)
+    {X : Ctx Sig} {cert : Certificate Sig} (hT : registry.theory.NormArgwiseOnConstructors)
+    (hsh : Passes ShapeTest.scope X) (hku : D.kuUnique = true)
     (hmerge : mergeFailure registry D (leafView registry X cert) X
       (Resolved.of registry (readCtx X)) = none) :
     mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [] := by
   have hmm := mergeMoves_nil_of_mergeFailure hmerge
   unfold mergeMoves at hmm
-  simp only [hku, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff] at hmm
+  simp only [hku, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff,
+    Resolved.of_loggedN_of_scope hT hsh.expand] at hmm
   exact hmm.1
 
 /-- **The orderings of deconstruction before construction are done where the check's condition
@@ -2212,7 +2214,8 @@ theorem BuiltFromSolved.edgeProviders {registry : GRuleRegistry Sig}
   obtain ⟨-, -, -, -, hsup, -, hexpl, -, ⟨hpair, hmerge, -⟩, -⟩ := hff
   obtain ⟨hunsup, hshared, -⟩ := supplies_of_supplyFailure hsup
   have hsplits := eagerSplitMoves_nil_of_pairingFailure hpair
-  have hmerges := mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge
+  have hmerges := mergePairs_nil_of_mergeFailure M.carrierFacts.terms.constructorsNormal hinv.shape
+    S.builtin.kuUnique hmerge
   -- the model's attacker
   have hkc := GRuleRegistry.kuConcluded_of_B M.kuConcluded
   have hkl := GRuleRegistry.kuLogged_of_B M.kuLogged
@@ -3283,7 +3286,8 @@ premises take, or that a step of `fr` concludes, after the leaf's definitions, w
 expansion's (`ctxDefs_expand`). -/
 theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
-    {n : Sig.GTermPattern} {s t : TimeMetaId} (hcert : cert.nodes = [])
+    {n : Sig.GTermPattern} {s t : TimeMetaId} (hT : registry.theory.NormArgwiseOnConstructors)
+    (hsh : Passes ShapeTest.scope ctx) (hcert : cert.nodes = [])
     (h : firstFailure registry D lemmas ctx cert next =
       some (.goal (.premise (.freshTwice n s t)))) :
     (TakesAt registry ctx n s ∧ TakesAt registry ctx n t) ∨
@@ -3346,12 +3350,19 @@ theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} {D : Criteria
     cases P with
     | Fr p =>
         refine ⟨nn, hnn, List.mem_map.mpr ⟨p.subst nn.σ, List.mem_filterMap.mpr ⟨_, hP, rfl⟩, ?_⟩⟩
-        simp only [View.resFact, View.of, resolveFact, GFactPattern.subst,
-          GFactPattern.Fr.injEq] at hPF
-        rw [← hPF, ← resolveN_eq_subst, hinst nn u' p fun m hm =>
+        simp only [View.normFact, View.resFact, resolveFact, GFactPattern.subst,
+          GFactPattern.normNode, GFactPattern.Fr.injEq] at hPF
+        -- the name applies no destructor after the definitions, so it is read as it stands
+        have hpc : (p.subst nn.σ).constructorOnly = true := GTermPattern.constructorOnly_of_scope
+          (Node.premise_passes (hsh _ hnn) (List.mem_map.mpr ⟨.Fr p, hP, rfl⟩))
+        rw [← hPF, normNodeTerm_of_constructorOnly hT, ← resolveN_eq_subst, hinst nn u' p
+          fun m hm => Checker.Node.mem_params_of_premise hP m (by simpa using hm)]
+        rw [← resolveN_eq_subst, hinst nn u' p fun m hm =>
           Checker.Node.mem_params_of_premise hP m (by simpa using hm)]
+        exact hsh.expand.resolveN_constructorOnly registry.theory _ hpc
     | In _ | Out _ | KD _ | KU _ | ProtoFact _ _ =>
-        simp [View.resFact, resolveFact, GFactPattern.subst] at hPF
+        simp [View.normFact, View.resFact, resolveFact, GFactPattern.subst,
+          GFactPattern.normNode] at hPF
   -- every name the check reads as generated is a node's
   have hgen : ∀ z u, (z, u) ∈
       (View.of registry (readCtx ctx) (cert.withNodes ctx)).distinctSteps.flatMap (fun x =>
@@ -3383,10 +3394,17 @@ theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} {D : Criteria
     · unfold Checker.Node.freshGenerated
       rw [hfr]
       simp [AttackerRules.fr]
-    · simp only [View.resFact, View.of, resolveFact, GFactPattern.subst,
-        GFactPattern.Fr.injEq] at hCF
-      rw [← hdefs, ← hCF, ← resolveN_eq_subst, hinst nn u' _ fun m hm =>
+    · simp only [View.normFact, View.resFact, View.of, resolveFact, GFactPattern.subst,
+        GFactPattern.normNode, GFactPattern.Fr.injEq] at hCF
+      -- the name applies no destructor after the definitions, so it is read as it stands
+      have hxc : ((GTermPattern.metaVar AttackerRules.x_id).subst nn.σ).constructorOnly = true :=
+        GTermPattern.constructorOnly_of_scope (Node.conclusion_passes (hsh _ hnn)
+          (List.mem_map.mpr ⟨_, hC, rfl⟩))
+      rw [← hdefs, ← hCF, normNodeTerm_of_constructorOnly hT, ← resolveN_eq_subst,
+        hinst nn u' _ fun m hm => Checker.Node.mem_params_of_conclusion hC m (by simpa using hm)]
+      rw [← resolveN_eq_subst, hinst nn u' _ fun m hm =>
         Checker.Node.mem_params_of_conclusion hC m (by simpa using hm)]
+      exact hsh.expand.resolveN_constructorOnly registry.theory _ hxc
   rcases List.mem_append.mp hp with hp | hp
   · obtain ⟨h₁, h₂⟩ := unorderedPairs_mem hp
     exact .inl ⟨htaken _ _ h₁, htaken _ _ h₂⟩
@@ -4816,7 +4834,8 @@ theorem OpenReachable.solvedLaid_of_trace {registry : GRuleRegistry Sig}
   have M := S.model
   have hinv := ho.invariant
   obtain ⟨he, hcl, hi, -, hact, hexpl, -, hmerge, -, -⟩ := conditions_of_firstFailure_trace hff
-  have hmerges := mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge
+  have hmerges := mergePairs_nil_of_mergeFailure M.carrierFacts.terms.constructorsNormal hinv.shape
+    S.builtin.kuUnique hmerge
   have hpre : SolvedPre registry l.ctx cert :=
     { nodes := certificate_nodes hc
       facts := M.carrierFacts.terms
@@ -4860,7 +4879,8 @@ theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
     conditions_of_firstFailure_trace hff
   obtain ⟨hunsup, hshared, hfg⟩ := supplies_of_supplyFailure hsup
   have hsplits := eagerSplitMoves_nil_of_pairingFailure hpair
-  have hmerges := mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge
+  have hmerges := mergePairs_nil_of_mergeFailure M.carrierFacts.terms.constructorsNormal hinv.shape
+    S.builtin.kuUnique hmerge
   -- the model's attacker
   have hkc := GRuleRegistry.kuConcluded_of_B M.kuConcluded
   have hkl := GRuleRegistry.kuLogged_of_B M.kuLogged
@@ -4914,7 +4934,8 @@ theorem OpenReachable.nonRedundantB_of_trace {registry : GRuleRegistry Sig}
     exact this.1.2
   exact (ho.solvedLaid_of_trace S.toAnyCriteriaScope hc hff).nonRedundantB_of
     (openNamesFaithful_of_unprimedNamesB M.names hinv.shape.unprimedNamesB)
-    hinv.actionsUnified (mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge)
+    hinv.actionsUnified (mergePairs_nil_of_mergeFailure M.carrierFacts.terms.constructorsNormal
+      hinv.shape S.builtin.kuUnique hmerge)
     hinv.edgesUnified hinv.followed (fun _ _ _ _ hcc => chainUnfolded_of_openGoals hg hcc)
     (fun _ h => (order.get S.criteria.kdBeforeKu.1).ruleOk h)
     (GRuleRegistry.kuLogged_of_B M.kuLogged) M.actionsAlone
@@ -5051,7 +5072,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               exact acceptedMoves_ne_nil_of_sharedEdge hf
           | freshTwice n s t =>
               obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
-              rcases freshTwice_takesOrGenerates (certificate_nodes hc) hff with
+              rcases freshTwice_takesOrGenerates S.model.carrierFacts.terms.constructorsNormal
+                  ho.invariant.shape (certificate_nodes hc) hff with
                 ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩
               · by_cases hun : UnrestatedFresh registry l.ctx n
                 · -- with eager substitution, no such consumption is left where the search has no

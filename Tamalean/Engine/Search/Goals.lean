@@ -17,8 +17,11 @@ moves of the criteria).
 
 **How the reader reads a leaf.**  It reads a context as the check does: through its expansion
 (`readCtx`), after its definitions (`ctxDefs`, `resolveN`), between the classes of its slots
-(`slotClasses`), and with the instances of its nodes (`Certificate`).  The leaf as the reader
-sees it is a `View`.
+(`slotClasses`), and with the instances of its nodes (`Certificate`).  It reads the steps' facts in
+normal form, and compares the facts it looks for with them in normal form (`View.normFact`,
+`GFactPattern.normNode`): a definition put into a step's fact can build a redex the context has
+nowhere.  What the steps conclude and the fresh names they take are read once per leaf
+(`View.concl`, `View.taken`).  The leaf as the reader sees it is a `View`.
 
 **The goals, by kind**, in the order the solved check tests its conditions; each reader lists
 every goal of its kind, in the order the check finds them:
@@ -77,8 +80,9 @@ variable {Sig : GProtocolSignature}
 /-! ## The leaf as the reader reads it -/
 
 /-- **A leaf as the reader and the check read it**, computed once: its definitions, the classes
-of its slots, its steps (the class, the rule, the slot and the instance of each node), and the
-variables it sorts. -/
+of its slots, its steps (the class, the rule, the slot and the instance of each node), the
+variables it sorts, the carrier it reads terms under, and what the steps conclude and the fresh
+names they take, read once (`concl`, `taken`). -/
 structure View (Sig : GProtocolSignature) where
   defs : List (TermMetaId × Sig.GTermPattern)
   cls : List (Nat × Nat)
@@ -87,6 +91,14 @@ structure View (Sig : GProtocolSignature) where
   fresh : List TermMetaId
   /-- The metavariables the context sorts public, after its definitions. -/
   pub : List Nat
+  /-- The carrier whose normal forms the view reads terms in (`res`). -/
+  theory : GTheory Sig
+  /-- The conclusions of the steps, one step per class, after the definitions
+  (`View.stepConclusions`). -/
+  concl : List (GFactPattern Sig) := []
+  /-- The fresh names the steps take, one step per class, after the definitions, each with the
+  slot of its step (`View.takenNames`). -/
+  taken : List (Sig.GTermPattern × TimeMetaId) := []
 
 namespace View
 
@@ -94,16 +106,6 @@ namespace View
 them (the certificate has them oldest first, `Certificate.withNodes`). -/
 def instances (cert : Certificate Sig) : List (GLawfulProtocolRule Sig × TimeMetaId × Node Sig) :=
   cert.nodes.reverse.map fun n => (n.rule, n.slot, n)
-
-/-- The view of a context with its certificate. -/
-def of (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Sig) : View Sig :=
-  let defs := ctxDefs registry.theory ctx
-  let n := defs.length + 1
-  let cls := slotClasses ctx
-  { defs, cls
-    steps := (instances cert).map fun (lr, s, n) => (classRep cls s.val, lr, s, n)
-    fresh := freshMetasR defs n ctx
-    pub := publicVars defs n ctx }
 
 variable (v : View Sig)
 
@@ -116,6 +118,14 @@ def resFact (F : GFactPattern Sig) : GFactPattern Sig := resolveFact v.defs (v.d
 /-- An action after the definitions. -/
 def resAct (A : GActionPattern Sig) : GActionPattern Sig :=
   resolveAct v.defs (v.defs.length + 1) A
+
+/-- **A fact after the definitions, read in normal form** (`GFactPattern.normNode`), as the view
+reads a node's facts: Tamarin keeps the terms of a constraint system normal, and a definition put
+into a node's fact can build a redex, `exp(?y, ~x)` with `'g'^~b` for `?y`. -/
+def normFact (F : GFactPattern Sig) : GFactPattern Sig := (v.resFact F).normNode v.theory
+
+/-- An action after the definitions, read in normal form. -/
+def normAct (A : GActionPattern Sig) : GActionPattern Sig := (v.resAct A).normNode v.theory
 
 /-- The class of a slot. -/
 def rep (s : TimeMetaId) : Nat := classRep v.cls s.val
@@ -135,30 +145,49 @@ def distinctSteps : List (TimeMetaId × GLawfulProtocolRule Sig × Node Sig) :=
     match x with
     | (r, R, s, n) => if acc.any (·.1 == r) then acc else acc ++ [(r, s, R, n)]) []).map (·.2)
 
-/-- The premises of an instance, after the definitions. -/
+/-- The premises of an instance, after the definitions, in normal form. -/
 def premises (R : GLawfulProtocolRule Sig) (n : Node Sig) : List (GFactPattern Sig) :=
-  R.rule.premises.map fun F => v.resFact (F.subst n.inst)
+  R.rule.premises.map fun F => v.normFact (F.subst n.inst)
 
-/-- The conclusions of an instance, after the definitions. -/
+/-- The conclusions of an instance, after the definitions, in normal form. -/
 def conclusions (R : GLawfulProtocolRule Sig) (n : Node Sig) : List (GFactPattern Sig) :=
-  R.rule.conclusions.map fun F => v.resFact (F.subst n.inst)
+  R.rule.conclusions.map fun F => v.normFact (F.subst n.inst)
 
-/-- The actions of an instance, after the definitions. -/
+/-- The actions of an instance, after the definitions, in normal form. -/
 def actions (R : GLawfulProtocolRule Sig) (n : Node Sig) : List (GActionPattern Sig) :=
-  R.rule.actions.map fun A => v.resAct (A.subst n.inst)
+  R.rule.actions.map fun A => v.normAct (A.subst n.inst)
 
-/-- A step of the leaf concludes the fact `F`, given after the definitions. -/
-def concluded (F : GFactPattern Sig) : Bool :=
-  v.distinctSteps.any fun (_, R, n) => (v.conclusions R n).contains F
+/-- The conclusions of the steps of the leaf, one step per class, after the definitions: what
+the view reads once (`concl`). -/
+def stepConclusions : List (GFactPattern Sig) :=
+  v.distinctSteps.flatMap fun (_, R, n) => v.conclusions R n
 
-/-- The fresh names the steps of the leaf take, after the definitions, each with the slot of
-its step. -/
-def taken : List (Sig.GTermPattern × TimeMetaId) :=
+/-- The fresh names the steps of the leaf take, one step per class, after the definitions, each
+with the slot of its step: what the view reads once (`taken`). -/
+def takenNames : List (Sig.GTermPattern × TimeMetaId) :=
   v.distinctSteps.flatMap fun (s, R, n) => (v.premises R n).filterMap fun F => match F with
     | .Fr t => some (t, s)
     | _ => none
 
+/-- A step of the leaf concludes the fact `F`, given after the definitions: both read in normal
+form. -/
+def concluded (F : GFactPattern Sig) : Bool := v.concl.contains (F.normNode v.theory)
+
 end View
+
+/-- **The view of a context with its certificate**: what the steps conclude and the fresh names
+they take are read once, here. -/
+def View.of (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Sig) : View Sig :=
+  let defs := ctxDefs registry.theory ctx
+  let n := defs.length + 1
+  let cls := slotClasses ctx
+  let v : View Sig :=
+    { defs, cls
+      steps := (View.instances cert).map fun (lr, s, n) => (classRep cls s.val, lr, s, n)
+      fresh := freshMetasR defs n ctx
+      pub := publicVars defs n ctx
+      theory := registry.theory }
+  { v with concl := v.stepConclusions, taken := v.takenNames }
 
 /-- The actions the context observes at the slots of the class of `#s`. -/
 def loggedAt (v : View Sig) (ctx : Ctx Sig) (s : TimeMetaId) : List (GActionPattern Sig) :=
@@ -404,15 +433,15 @@ def actionGoals (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) : 
         | none =>
             match A with
             | .KU _ =>
-                if (loggedAt v ctx s).all fun B => v.resAct B == v.resAct A then none
+                if (loggedAt v ctx s).all fun B => v.normAct B == v.normAct A then none
                 else some (.foreignAction A s)
             | _ => some (.actionWithoutStep A s)
     | .formula (.atom false (.action A s)) =>
         match v.stepAt s with
         | some (R, n) =>
-            if (v.actions R n).contains (v.resAct A) then some (.negatedLogged A s) else none
+            if (v.actions R n).contains (v.normAct A) then some (.negatedLogged A s) else none
         | none =>
-            if (loggedAt v ctx s).any fun B => v.resAct B == v.resAct A then
+            if (loggedAt v ctx s).any fun B => v.normAct B == v.normAct A then
               some (.negatedLogged A s)
             else none
     | _ => none
@@ -518,7 +547,7 @@ the criteria, the merge of two classes of slots without a step that log one `KU`
 context itself, whose nodes the merges of `KD` read. -/
 def mergeGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : List (Goal Sig) :=
-  let logged := r.logged.filter fun (_, _, s) => (v.stepAt s).isNone
+  let logged := r.loggedN.filter fun (_, _, s) => (v.stepAt s).isNone
   (mergeMoves registry D ctx r).map Goal.unmerged ++
     (unorderedPairs logged).filterMap fun ((t, _, s), (t', p', s')) =>
       if t == t' && v.rep s != v.rep s' then

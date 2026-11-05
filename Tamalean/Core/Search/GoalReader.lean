@@ -183,15 +183,15 @@ theorem actionFailure_eq (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ct
             | none =>
                 match A with
                 | .KU _ =>
-                    if (loggedAt v ctx s).all fun B => v.resAct B == v.resAct A then none
+                    if (loggedAt v ctx s).all fun B => v.normAct B == v.normAct A then none
                     else some (.foreignAction A s)
                 | _ => some (.actionWithoutStep A s)
         | .formula (.atom false (.action A s)) =>
             match v.stepAt s with
             | some (R, n) =>
-                if (v.actions R n).contains (v.resAct A) then some (.negatedLogged A s) else none
+                if (v.actions R n).contains (v.normAct A) then some (.negatedLogged A s) else none
             | none =>
-                if (loggedAt v ctx s).any fun B => v.resAct B == v.resAct A then
+                if (loggedAt v ctx s).any fun B => v.normAct B == v.normAct A then
                   some (.negatedLogged A s)
                 else none
         | _ => none).map fun f => .goal (.action f) := by
@@ -376,7 +376,7 @@ theorem mergeFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v
     (ctx : Ctx Sig) (r : Resolved Sig) :
     mergeFailure registry D v ctx r =
       ((mergeMoves registry D ctx r).head?.orElse fun _ =>
-      let logged := r.logged.filter fun (_, _, s) => (v.stepAt s).isNone
+      let logged := r.loggedN.filter fun (_, _, s) => (v.stepAt s).isNone
       (unorderedPairs logged).findSome? fun ((t, _, s), (t', p', s')) =>
         if t == t' && v.rep s != v.rep s' then
           some (if s.val < s'.val then .kuUnique p' s s' else .kuUnique p' s' s)

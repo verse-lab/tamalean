@@ -8,6 +8,7 @@ public import Tamalean.Core.Theory.UnionNormalForm
 import Tamalean.Core.Normalized.Origination
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Normalized.NodeNormalSound
 import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 public import Mathlib.Data.List.GetD
 
@@ -385,6 +386,15 @@ theorem resolveN_ctxDefs_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv 
       registry.theory.normTerm (p.eval tv) :=
   resolveN_sound registry.theory tv (ctxDefs_sound registry henv) n p
 
+/-- The same read in normal form (`resolveNorm`), as the merges, the ordering and the eager splits
+read it. -/
+theorem resolveNorm_ctxDefs_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    (p : Sig.GTermPattern) :
+    registry.theory.normTerm
+        ((resolveNorm registry.theory (ctxDefs registry.theory ctx) p).eval tv) =
+      registry.theory.normTerm (p.eval tv) :=
+  normTerm_eval_resolveNorm _ (resolveN_ctxDefs_sound henv _) p
+
 end Resolved
 
 /-! ## Eager splitting of transparent constructor applications -/
@@ -732,8 +742,8 @@ theorem kuUnique_extends (registry : GRuleRegistry Sig) {enabled : Bool}
       simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
         evalT_actKU] at hoi hoj
       exact ⟨hoi, hoj⟩
-    · exact ⟨logsKUAfter_sound hex (resolveN_ctxDefs_sound hex _) hi,
-        logsKUAfter_sound hex (resolveN_ctxDefs_sound hex _) hj⟩
+    · exact ⟨logsKUAfter_sound hex (resolveNorm_ctxDefs_sound hex) hi,
+        logsKUAfter_sound hex (resolveNorm_ctxDefs_sound hex) hj⟩
   obtain ⟨⟨hi', hli⟩, hj', hlj⟩ := hboth
   have heq := hev hen dt hv hn _ _ hi' hj' _ hli hlj
   exact ⟨_, List.mem_singleton_self _, .cons hnext henv (Constraint.eqIdx_holds heq)⟩
@@ -787,8 +797,8 @@ theorem kdUnique_extends (registry : GRuleRegistry Sig) {enabled : Bool}
       have hcj := Ctx.hasConclusion_mem hv.1 henv hj
       simp only [evalT_KD] at hci hcj
       exact ⟨hci, hcj⟩
-    · exact ⟨concludesKDAfter_sound hv.1 henv (resolveN_ctxDefs_sound hex _) hi,
-        concludesKDAfter_sound hv.1 henv (resolveN_ctxDefs_sound hex _) hj⟩
+    · exact ⟨concludesKDAfter_sound hv.1 henv (resolveNorm_ctxDefs_sound hex) hi,
+        concludesKDAfter_sound hv.1 henv (resolveNorm_ctxDefs_sound hex) hj⟩
   obtain ⟨⟨hi', hki⟩, hj', hkj⟩ := hboth
   have heq := hev hen dt hv hn _ _ hi' hj' _ hki hkj
   exact ⟨_, List.mem_singleton_self _, .cons hnext henv (Constraint.eqIdx_holds heq)⟩
@@ -957,13 +967,13 @@ theorem kdBeforeKu_extends (registry : GRuleRegistry Sig) {enabled : Bool}
       simp only [Option.some.injEq] at h
       subst h
       exact hcase _ (kdBeforeKu_concluded hord hv hn henv hku'
-        (concludesKDAfter_sound hv.1 henv (resolveN_ctxDefs_sound hex _) hkd))
+        (concludesKDAfter_sound hv.1 henv (resolveNorm_ctxDefs_sound hex) hkd))
     · split at h
       · rename_i hkd
         simp only [Option.some.injEq] at h
         subst h
         exact hcase _ (kdBeforeKu_inState hord hv hn henv hku'
-          (holdsKDAfter_sound hv.1 henv (resolveN_ctxDefs_sound hex _)
+          (holdsKDAfter_sound hv.1 henv (resolveNorm_ctxDefs_sound hex)
             ((Bool.and_eq_true _ _).mp hkd).2))
       · simp at h
   split at hred

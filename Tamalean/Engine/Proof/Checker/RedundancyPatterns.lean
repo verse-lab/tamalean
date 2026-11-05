@@ -4,6 +4,7 @@ import Tamalean.Engine.NonRedundant.GuardedInvariance
 import Tamalean.Engine.Normalized.ModuloTheory
 public import Tamalean.Engine.Normalized.ConstraintLanguage
 public import Tamalean.Engine.Proof.Constraints.OpenEquality
+public import Tamalean.Engine.Normalized.NodeNormal
 
 /-!
 # Forbidden patterns: the step shapes
@@ -20,8 +21,8 @@ On a context without nodes the expansion is the context.
 A context keeps its equations and does not substitute them, so a pattern it records can stand for
 more than it shows: `KD(?x)` with `?x = <a, b>` among the equations is `KD` of a pair.  A shape
 that depends on what a term is reads it after the context's definitions (`ResolvedStepShape`,
-checked by `resolvedStepCheck`): it is given their substitution (`ctxDefs`, `resolveN`), and
-applies it where its test needs it.  A shape of facts is read the same way
+checked by `resolvedStepCheck`): it is given their substitution, read in normal form (`ctxDefs`,
+`resolveNorm`), and applies it where its test needs it.  A shape of facts is read the same way
 (`ResolvedFactShape`, `resolvedFactCheck`), on the premises and the conclusions of the context's
 nodes, and is also told which metavariables the context makes public constants (`constMetas`),
 which stand for no fresh name.
@@ -84,7 +85,7 @@ def resolvedStepCheck (T : GTheory Sig) (bad : ResolvedStepShape Sig) (ctx : Ctx
   let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ex
   ctx.any fun c => match c with
     | .node j n =>
-        bad (fun p => resolveN defs.get (defs.get.length + 1) p) n.rule (premisesAt ctx j)
+        bad (fun p => resolveNorm T defs.get p) n.rule (premisesAt ctx j)
           (conclusionsAt ctx j)
     | _ => false
 
@@ -111,7 +112,7 @@ def resolvedFactCheck (T : GTheory Sig) (bad : ResolvedFactShape Sig) (ctx : Ctx
   let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ex
   let pub : Thunk (List TermMetaId) := Thunk.mk fun _ =>
     closeUnderDefs defs.get (defs.get.length + 1) (constMetas ex)
-  let ok := fun F => bad (fun p => resolveN defs.get (defs.get.length + 1) p)
+  let ok := fun F => bad (fun p => resolveNorm T defs.get p)
     (fun m => pub.get.contains m) F
   ctx.any fun c => match c with
     | .node _ n => n.premises.any ok || n.conclusions.any ok
@@ -147,7 +148,7 @@ def resolvedLogCheck (T : GTheory Sig) (rule : GLawfulProtocolRule Sig → Bool)
     (bad : SortedTermShape Sig) (ctx : Ctx Sig) : Bool :=
   let ex := ctx.expand
   let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ex
-  let res := fun p => resolveN defs.get (defs.get.length + 1) p
+  let res := fun p => resolveNorm T defs.get p
   let sorted : Thunk (List Sig.GTermPattern) := Thunk.mk fun _ => (sortedTerms ex).map res
   let eqs : Thunk (List (Sig.GTermPattern × Sig.GTermPattern)) :=
     Thunk.mk fun _ => (ctxEqPairs T ex).map fun e => (res e.1, res e.2)
@@ -172,7 +173,7 @@ computed when `bad` first reads them, and once. -/
 def resolvedNodeCheck (T : GTheory Sig) (bad : ResolvedNodeShape Sig) (ctx : Ctx Sig) : Bool :=
   let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) :=
     Thunk.mk fun _ => ctxDefs T ctx.expand
-  let res := fun p => resolveN defs.get (defs.get.length + 1) p
+  let res := fun p => resolveNorm T defs.get p
   let sorted : Thunk (List Sig.GTermPattern) := Thunk.mk fun _ => (sortedTerms ctx).map res
   ctx.any fun c => match c with
     | .node _ n => bad res (fun q => sorted.get.contains q) n

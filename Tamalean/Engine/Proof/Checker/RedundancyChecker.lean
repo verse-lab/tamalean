@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Proof.Checker.RefutationChecker
 public import Tamalean.Engine.Proof.Checker.Heuristic
+public import Tamalean.Engine.Normalized.NodeNormal
 public import Tamalean.Engine.Proof.Sources.SourceCases
 public import Tamalean.Engine.Proof.Sources.GraphSources
 import Tamalean.Engine.NonRedundant.GuardedInvariance
@@ -347,7 +348,8 @@ the ordering reasoning read (`before` follows it). -/
 
 /-- **The `kuUnique t i j` reduction**, when `enabled`: the context's `KU t` logged at `#i` and at
 `#j`, two distinct slots, was logged by one step: one branch, which adds `#i = #j`.  The two
-loggings are of `t` as recorded, or of patterns that are `t` after the context's definitions. -/
+loggings are of `t` as recorded, or of patterns that are `t` after the context's definitions, read
+in normal form (`resolveNorm`). -/
 def checkKuUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (next : Supply)
     (ctx : Ctx Sig) (t : Sig.GTermPattern) (i j : TimeMetaId) :
     Option (List (Supply × Ctx Sig)) :=
@@ -355,7 +357,7 @@ def checkKuUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (next
       ((ctx.expand.contains (Constraint.observed (.KU t) i)
           && ctx.expand.contains (Constraint.observed (.KU t) j)) ||
         (let defs := ctxDefs registry.theory ctx.expand
-          let res := resolveN defs (defs.length + 1)
+          let res := resolveNorm registry.theory defs
           logsKUAfter res ctx.expand (res t) i && logsKUAfter res ctx.expand (res t) j)) then
     some [next.case [Constraint.eqIdx i j] ctx]
   else none
@@ -363,14 +365,14 @@ def checkKuUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (next
 /-- **The `kdUnique t i j` reduction**, when `enabled`: the steps at `#i` and at `#j`, two distinct
 slots, both conclude `KD t`, so they are one step: one branch, which adds `#i = #j`.  The two
 conclusions are of `t` as recorded, or of patterns that are `t` after the context's
-definitions. -/
+definitions, read in normal form (`resolveNorm`). -/
 def checkKdUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (next : Supply)
     (ctx : Ctx Sig) (t : Sig.GTermPattern) (i j : TimeMetaId) :
     Option (List (Supply × Ctx Sig)) :=
   if enabled && decide (i ≠ j) &&
       ((ctx.hasConclusion (.KD t) i && ctx.hasConclusion (.KD t) j) ||
         (let defs := ctxDefs registry.theory ctx.expand
-          let res := resolveN defs (defs.length + 1)
+          let res := resolveNorm registry.theory defs
           concludesKDAfter res ctx (res t) i && concludesKDAfter res ctx (res t) j)) then
     some [next.case [Constraint.eqIdx i j] ctx]
   else none
@@ -404,17 +406,20 @@ def coerceAtSlot (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat
   else []
 
 /-- `kdBeforeKu t i j` for a `KU` the context's expansion logs at `#j` and a `KD` a node at `#i`
-concludes, under patterns that are `t` after its definitions.  A `KD` in a state gives the case
-only for a term of a `coerce` (`nonTransparentHead`): the `coerce` at `#j`. -/
+concludes, under patterns that are `t` after its definitions, the `KD` read in normal form
+(`resolveNorm`), the `KU` as the definitions leave it, since the case adds the `coerce` of `t`.  A
+`KD` in a state gives the case only for a term of a `coerce` (`nonTransparentHead`): the `coerce`
+at `#j`. -/
 def kdBeforeKuAfter (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat))
     (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern) (i j : TimeMetaId) :
     Option (List (Supply × Ctx Sig)) :=
   let defs := ctxDefs registry.theory ctx.expand
   let res := resolveN defs (defs.length + 1)
+  let resN := resolveNorm registry.theory defs
   if logsKUAfter res ctx.expand (res t) j then
-    if concludesKDAfter res ctx (res t) i then
+    if concludesKDAfter resN ctx (resN t) i then
       some [next.case (Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ctx]
-    else if nonTransparentHead registry heads t && holdsKDAfter res ctx (res t) i then
+    else if nonTransparentHead registry heads t && holdsKDAfter resN ctx (resN t) i then
       some [next.case (coerceAtSlot registry heads t j) ctx]
     else none
   else none

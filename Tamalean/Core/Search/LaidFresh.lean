@@ -404,10 +404,22 @@ theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
     obtain ⟨y1, y2, y3⟩ := y
     simp only at hy1 ⊢
     subst hy1
+    -- the name is a fresh name or a variable after the definitions, so it is read as it stands
+    have hco : ((leafView registry X cert).resFact
+        (.Fr (y3.inst AttackerRules.x_id))).constructorOnly = true := by
+      obtain ⟨rr, hys⟩ := View.mem_steps_of_mem_distinctSteps hy
+      have hat := (hpat hys rfl).2.2
+      simp only [View.resFact, resolveFact, GFactPattern.subst, GFactPattern.constructorOnly]
+      rw [← resolveN_eq_subst]
+      change ((leafView registry X cert).res (y3.inst AttackerRules.x_id)).constructorOnly = true
+      revert hat
+      cases (leafView registry X cert).res (y3.inst AttackerRules.x_id) <;>
+        simp [isFreshAtom, GTermPattern.constructorOnly]
     simp only [ne_eq, not_true_eq_false, ↓reduceIte, View.conclusions, AttackerRules.fr,
-      List.map_cons, List.map_nil, List.filterMap_cons, List.filterMap_nil, List.mem_singleton,
-      View.resFact, resolveFact, GFactPattern.subst, GTermPattern.subst_metaVar,
-      Prod.mk.injEq, and_true]
+      List.map_cons, List.map_nil, GFactPattern.subst, GTermPattern.subst_metaVar]
+    rw [View.normFact_of_constructorOnly h.facts.constructorsNormal hco]
+    simp only [List.filterMap_cons, List.filterMap_nil, List.mem_singleton,
+      View.resFact, resolveFact, GFactPattern.subst, Prod.mk.injEq, and_true]
     rw [View.res, resolveN_eq_subst]
   have hg := hgen hx hRx.symm
   have hg' := hgen hx' hRx'.symm
