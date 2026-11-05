@@ -1964,6 +1964,9 @@ Known limitations include:
   §8). They are not a general `Prop` reflection procedure, and none enters a
   statement written in Lean over `GRuleRegistry.forallTraces`, which names no
   formula: such a statement is proved in Lean, or stated with `tamarinProperty`.
+  An all-traces lemma that is a conjunction at the top is entered conjunct by
+  conjunct (`certify`, `certify_all_traces`, `refute_enter`), each its own goal
+  and search; an exists-trace one is proved by one trace.
 
 Additional DSL restrictions:
 
@@ -2684,7 +2687,18 @@ declarations: its facts about its rules (`SplitFacts`, `MergeFacts`), the
 requirements of fresh names and of deconstruction before construction, and those
 of the bridge to the full attacker (`FullAttackerRequirements`), which the
 frontend declares for every model it reads that meets them. MinimalPSK's nonce
-secrecy is an instance. No gap is left for the
+secrecy is an instance. A lemma proved by `certify by_induction` is proved by its
+step lemmas (§9), which are ordinary lemmas, so the statements apply to each step
+lemma of the scope as they are: `certify_never_stuck_induction`
+(`Tamalean/Core/Search/CompletenessInduction.lean`) states that plans for all of
+them prove the lemma over the traces `R` keeps, and that the search for each gives
+such a plan, an attack on the step lemma whose trace violates the lemma (a step
+lemma only adds hypotheses to the antecedent of a conjunct,
+`Induction.evalT_of_mem_steps`), or a failure only where the fuel ran out. It asks
+`LemmaScope` of each step lemma, which the kernel decides as for any lemma (the
+step lemma of the manual's `AlwaysStarts` is an instance,
+`Tamalean/Test/Tactics/TraceInduction.lean`); that the step lemmas of a lemma of
+the scope are of the scope is not proved. No gap is left for the
 scope: the statements take no hypothesis on the moves, the construction or the trace read
 off a leaf (below). A gap found later would be a hypothesis of the statements, a
 field marked `TODO (completeness gap)` with the smallest model where it fails
@@ -4512,7 +4526,6 @@ for measurements only (the proof is the same).
 
 The active checker does not provide general automation for:
 
-- trace induction;
 - arbitrary temporal arithmetic (the search judges a leaf closed by a cycle
   among the orderings and equalities of time points that its context records,
   §4; a leaf closed in Lean's context gets `omega`, which decides the linear
@@ -4527,6 +4540,48 @@ The active checker does not provide general automation for:
 
 Some supporting results exist for linear/fresh collisions and hidden-parameter
 renaming, but they are not a general trace constraint solver.
+
+**Trace induction is not Tamarin's.** `certify by_induction` (and
+`certify_all_traces by_induction`, `refute_enter by_induction`) proves a lemma
+`∀x̄ #ī. A ⇒ C` by induction on one trace, on the position of the latest of `#ī`:
+`certify` proves the step lemma `∀x̄ #ī. A ∧ IH ⇒ C`, whose hypothesis `IH` is the
+lemma itself, for every instance all of whose time points are before the latest of
+`#ī`, and a strong induction gives the lemma (`Induction.implies_steps`, in
+`Tamalean/Core/Search/TraceInductionSound.lean`); a conjunction of such lemmas at
+the top is proved by mutual induction, a step lemma per conjunct with the
+hypotheses of all of them. The theorem is about one trace, so it holds in every
+statement of the lemma: over every trace or over non-redundant traces, under
+restrictions, against the full attacker. Tamarin's induction (`ginduct`, Tamarin's
+`Theory/Constraint/System/Guarded.hs`) takes the shortest prefix of the trace that
+violates the lemma, and its hypothesis is the lemma relativized to the positions
+before the last one, which a constraint `last` of the constraint system names.
+Against it, the induction here lacks two facts:
+
+- a witness the hypothesis gives lies before the last position (Tamarin's
+  `∃#j. … ∧ ¬last(#j)`): here the hypothesis is the lemma on the whole trace, and
+  its witnesses may lie anywhere in it;
+- nothing follows the last position (a node after it is a contradiction for
+  Tamarin): here nothing says that no step follows the counterexample.
+
+A lemma whose induction needs either may go through in Tamarin and not here. None
+is known: the sources lemmas measured (the manual's `AlwaysStarts`, NSLPK3's
+`types`, and the step case of `types` of `dh.spthy`) order their witnesses
+explicitly (`#j < #i`). Tamarin's form, with `last` as a constraint, is to be built
+when a lemma that Tamarin proves by induction fails with this one on the same
+sources. Also:
+
+- a lemma whose universal prefix has no time point is refused (no position to
+  induct on), as is a lemma with a conjunct of another shape;
+- the search ranks what the hypothesis brings as any formula of the seed: it splits
+  an instance's disjunction last where more than one branch survives its
+  look-ahead, and takes the moves on what an instance added after the other `KU`
+  origins (`chaseMoves`), where Tamarin splits an instance at once and solves the
+  actions it adds before the `KU` goals. On NSLPK3's `types`, restated over its
+  non-redundant traces, the search gives no verdict on either step lemma within 30
+  minutes; with what the hypothesis brings ranked as Tamarin ranks it (a scratch
+  change of the search), both were proved, by plans of 50 and 53 nodes;
+- the `.spthy` reader reads `[use_induction]` and `[sources]` and drops them: a
+  lemma is proved by induction where its proof says `certify by_induction`.
 
 ## 10. MinimalPSK property status
 

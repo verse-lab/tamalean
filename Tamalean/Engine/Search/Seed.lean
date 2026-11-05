@@ -192,6 +192,13 @@ def timeBinders : List Binder → List TimeMetaId
   | .msg _ :: bs => timeBinders bs
   | .time i :: bs => i :: timeBinders bs
 
+/-- The formula with the universals of the prefix `bs` around `body`: the inverse of
+`peelPrefix` (`peelPrefix_spec`). -/
+def closeAll : List Binder → TraceFormula Sig → TraceFormula Sig
+  | [], b => b
+  | .msg x :: bs, b => .allM .msg x (closeAll bs b)
+  | .time i :: bs, b => .allT i (closeAll bs b)
+
 /-- **The position of the binder that `x` names among the binders `xs`**: the last one with that
 id, which binds the others' occurrences; the number of binders when none does (a free
 variable). -/
