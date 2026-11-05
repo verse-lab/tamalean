@@ -637,9 +637,12 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
 - an entry may start from its goal with proved lemmas in front, its seeds,
   whose instances its plan may take and which its cases leave out
   (`SourceEntry.seeds`); its certificate cites each lemma's theorem
-  (`SourceEntry.CheckedOn.seedsHold`). `source_table` computes no such entry:
-  it seeds nothing, and the unfolding does not instantiate a seed where a chain
-  waits at a message variable, as Tamarin's refined sources do;
+  (`SourceEntry.CheckedOn.seedsHold`). `source_table … goals [q] with [L]`
+  computes such entries, and the unfolding refines a partial deconstruction
+  with the seeds' instances, as Tamarin's refined sources do (§2); such an
+  entry is outside the scope. A refined case that stays open keeps the
+  instance and the parts of it the refinement opened, which Tamarin removes
+  from its refined sources (none of the tested entries has one);
 - no precomputed goal for a protocol premise (Tamarin's `protoGoals`): the format
   admits a premise goal, and a checked plan on it is an entry, but no table has
   one, and the premises of protocol facts are solved by the rules;
@@ -698,23 +701,30 @@ there yet:
 - the unfolding solves a premise with one producer through at most 4 edges
   (`tamalean.sourceTableDepth`), and not one whose producer is a rule already on
   the path from the sending step (a loop breaker, as in Tamarin); the bounded
-  search that drops a branch has fuel 0 (`tamalean.sourceTableFuel`);
+  search that drops a branch has fuel 0 (`tamalean.sourceTableFuel`, or the
+  command's `fuel` clause);
 - every contradictory leaf the search judges closed has a reflected closer, so an
   entry's certificate has no obligation in Lean's context for one
   (`SourceEntry.CheckedOn`): its leaves in Lean's context are its cases;
-- no table over a theory that is no destructor layer over free constructors
-  (Diffie–Hellman, xor, multiset union): its own deconstruction rules multiply
-  the chains up to the search's bound on their steps, and the command refuses
-  such a registry. A ground layer over a destructor layer (`builtins:
-  signing`) has its table: its equations bring no deconstruction rule, and
-  the command reads the model without them (`GroundBase`) to see that its
+- over a theory that is no destructor layer over free constructors
+  (Diffie–Hellman, xor, multiset union), whose own deconstruction rules
+  multiply the chains up to the search's bound on their steps, a table only of
+  the goals a model asks for (`source_table T for registry goals [q₁, …]`), and
+  only where normal deduction is among the criteria, which ends the chains;
+  none over every trace. A ground layer over a destructor layer (`builtins:
+  signing`) has its whole table: its equations bring no deconstruction rule,
+  and the command reads the model without them (`GroundBase`) to see that its
   base is such a layer (`structuralOrGroundLayer`). Over Diffie–Hellman with
-  ground equations (`dh.spthy`), neither registry has one: the model without
-  them has its sources from the analyses of §3, certified for it alone. A
-  composed theory (Diffie–Hellman with signing, …) is to get its sources
-  generically, from generated tables, not from certificates per combination;
-  until then `certify` searches a trace goal over the model without the ground
-  equations (below);
+  ground equations (`dh.spthy`), the model without them gets the entry of
+  `KU(sign(?0, ?1))` refined by its sources lemma `types`, which has Tamarin's
+  three refined cases (`Test/Sources/RefinedEntry.lean`), but registers it
+  nowhere yet: its sources are the analyses of §3, certified for it alone. A
+  partial deconstruction stays a case of an entry unless a lemma it is refined
+  by closes it; the unfolding splits a seed's instance only where a chain
+  waits at a message variable. A composed theory (Diffie–Hellman with signing,
+  …) is to get its sources generically, from generated tables, not from
+  certificates per combination; until then `certify` searches a trace goal
+  over the model without the ground equations (below);
 - only `KU` goals have entries, of a constructor application or of a fresh
   name: none for a protocol fact (a premise with one producer is solved inside
   an entry, through a bounded number of edges; an entry of a premise goal is a
@@ -2820,8 +2830,10 @@ their goals, at which the invariant below holds, as a case of the table needs.
 An entry's goal may sort its name fresh (`Ctx.formulasAndSortsB`): the using
 context has that sort condition as it is, from the `fr` node of the step that
 takes `Fr` of the name, so a case may leave it out (`termCondition_mem_caseAt`),
-and `source_table` keeps only the entries the kernel decides are in the scope
-(`SourceEntry.scopeB`). The model's table reaches the search as its graph
+and `source_table` keeps in a model's table only the entries the kernel decides
+are in the scope (`SourceEntry.scopeB`); a table of goals a model asks for keeps
+every entry, and is then outside the scope where one is. The model's table
+reaches the search as its graph
 sources, next to other sources the scope admits: action sources each of whose
 cases keeps the invariant below with the goal behind it and contains a node at
 the goal's slot (`ModelScope.graphSources`, `GraphScope`,
