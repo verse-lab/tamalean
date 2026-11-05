@@ -499,90 +499,22 @@ The construction gives a variable the leaf's definitions leave open a name of it
 the leaf sorts public, a public name with a prime.  Where those names are faithful
 (`OpenNamesFaithful`: two variables get two names, and no public name the construction gives is
 one the leaf or the rules mention), two patterns of the leaf that the check does not find
-`equated` have two values: their encodings differ, and putting the names back in for the
-encoding's atoms is a renaming of atoms that keeps them apart (`GTerm.eq_of_substFresh_eq`). -/
+`equated` have two values modulo the theory (`evalT_ne_of_not_equated`): their encodings have two
+normal forms, and putting the names back in for the encodings' atoms is a renaming of atoms into
+names the patterns do not mention, which keeps the normal forms apart where the carrier is generic
+(`Normalization.Generic`, `TermFacts.generic`): over free constructors because it keeps the terms
+apart (`GTerm.eq_of_substFresh_eq`), over a rewrite theory whose equations mention no name because
+equality modulo them is closed under renaming atoms (`Normalization.IsNormalizingFor.generic`). -/
 
 section Names
 
 variable {TSig : GTermSignature}
-
-/-- The public names of an application are its arguments'. -/
-theorem termConsts_func (f : TSig.FunSym) (args : List (GTerm TSig)) :
-    termConsts (.func f args) = args.flatMap termConsts := by
-  rw [termConsts]
-  simp
 
 /-- The public names of an application pattern are its arguments'. -/
 theorem patConsts_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
     patConsts (.func f args) = args.flatMap patConsts := by
   rw [patConsts]
   simp
-
-/-- **Replacing fresh atoms keeps two terms apart** where the replacement is injective, gives
-atoms, and gives no public name of the two terms. -/
-theorem GTerm.eq_of_substFresh_eq {σ : Nat → GTerm TSig}
-    (hinj : ∀ k k', σ k = σ k' → k = k')
-    (hatom : ∀ k, (∃ n, σ k = .fresh n) ∨ ∃ c, σ k = .const c) :
-    ∀ s t : GTerm TSig, (∀ k c, σ k = .const c → c ∉ termConsts s ∧ c ∉ termConsts t) →
-      s.substFresh σ = t.substFresh σ → s = t := by
-  intro s
-  induction s using GTerm.inductionOn with
-  | fresh n =>
-      intro t hc h
-      cases t with
-      | fresh n' => simp only [GTerm.substFresh_fresh] at h; rw [hinj n n' h]
-      | const c =>
-          simp only [GTerm.substFresh_fresh, GTerm.substFresh_const] at h
-          exact absurd (List.mem_singleton_self c) (by
-            have := (hc n c h).2; simp [termConsts] at this)
-      | func g bs =>
-          simp only [GTerm.substFresh_fresh, GTerm.substFresh_func] at h
-          rcases hatom n with ⟨m, hm⟩ | ⟨c, hm⟩ <;> rw [hm] at h <;> cases h
-  | const c =>
-      intro t hc h
-      cases t with
-      | fresh n' =>
-          simp only [GTerm.substFresh_fresh, GTerm.substFresh_const] at h
-          exact absurd (List.mem_singleton_self c) (by
-            have := (hc n' c h.symm).1; simp [termConsts] at this)
-      | const c' => simp only [GTerm.substFresh_const] at h; rw [h]
-      | func g bs => simp at h
-  | func f as ih =>
-      intro t hc h
-      cases t with
-      | fresh n' =>
-          simp only [GTerm.substFresh_fresh, GTerm.substFresh_func] at h
-          rcases hatom n' with ⟨m, hm⟩ | ⟨c, hm⟩ <;> rw [hm] at h <;> cases h
-      | const c' => simp at h
-      | func g bs =>
-          simp only [GTerm.substFresh_func, GTerm.func.injEq] at h
-          obtain ⟨rfl, hmap⟩ := h
-          congr 1
-          have key : ∀ (xs ys : List (GTerm TSig)), (∀ a ∈ xs, a ∈ as) →
-              (∀ k c, σ k = .const c → c ∉ xs.flatMap termConsts ∧ c ∉ ys.flatMap termConsts) →
-              xs.map (GTerm.substFresh σ) = ys.map (GTerm.substFresh σ) → xs = ys := by
-            intro xs
-            induction xs with
-            | nil => intro ys _ _ h; cases ys <;> simp_all
-            | cons x xs ihx =>
-                intro ys hsub hcs h
-                cases ys with
-                | nil => simp at h
-                | cons y ys =>
-                    simp only [List.map_cons, List.cons.injEq] at h
-                    have hxy := ih x (hsub x List.mem_cons_self) y (fun k c hk => by
-                      have := hcs k c hk
-                      simp only [List.flatMap_cons, List.mem_append, not_or] at this
-                      exact ⟨this.1.1, this.2.1⟩) h.1
-                    rw [hxy, ihx ys (fun a ha => hsub a (List.mem_cons_of_mem _ ha))
-                      (fun k c hk => by
-                        have := hcs k c hk
-                        simp only [List.flatMap_cons, List.mem_append, not_or] at this
-                        exact ⟨this.1.2, this.2.2⟩) h.2]
-          exact key as bs (fun _ h => h) (fun k c hk => by
-            have := hc k c hk
-            rw [termConsts_func, termConsts_func] at this
-            exact this) hmap
 
 /-- The public names of a pattern's encoding are the pattern's: a metavariable becomes a fresh
 atom. -/
@@ -950,54 +882,35 @@ theorem patWithin_of_mem_readCtx (registry : GRuleRegistry Sig) {X : Ctx Sig}
   · exact patWithin_of_constraintArgs registry hc hp
   · simp [Constraint.ltIdx, constraintArgs, formulaArgs] at hp
 
-/-- **Two patterns of a leaf without destructors that the check does not equate have two values**
-under the construction's valuation, where its names are faithful (`OpenNamesFaithful`): their
-encodings differ (`openEq` compares their normal forms), and the
-valuation is their encodings with the names put back in, a renaming of atoms that keeps them
-apart (`GTerm.eq_of_substFresh_eq`). -/
-theorem eval_ne_of_not_equated {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (hsh : Passes ShapeTest.scope ctx)
-    (hfaith : OpenNamesFaithful registry ctx)
-    (hdefs : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
-      PatWithin (openBase registry ctx) (usedNames registry ctx) a ∧
-        PatWithin (openBase registry ctx) (usedNames registry ctx) b)
-    {a b : Sig.GTermPattern} (ha : a.constructorOnly = true) (hb : b.constructorOnly = true)
+/-- **Two patterns without destructors within the construction's base and names are equal as open
+terms where the construction's names give them one normal form**, those names being faithful
+(`OpenNamesFaithful`) and the carrier generic (`Normalization.Generic`): their values are their
+encodings with the names put back in for the encodings' atoms, a renaming into names the patterns
+do not mention, which reflects equality of normal forms.  Over free constructors two such
+patterns are one (`eq_of_eval_openNames`). -/
+theorem openEq_of_evalT_openNames {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (hgen : Normalization.Generic registry.theory.normTerm)
+    (hfaith : OpenNamesFaithful registry ctx) {a b : Sig.GTermPattern}
+    (ha : a.constructorOnly = true) (hb : b.constructorOnly = true)
     (haw : PatWithin (openBase registry ctx) (usedNames registry ctx) a)
     (hbw : PatWithin (openBase registry ctx) (usedNames registry ctx) b)
-    (h : equated registry (ctxDefs registry.theory ctx)
-      ((ctxDefs registry.theory ctx).length + 1) a b = false) :
-    a.eval (valuation registry ctx) ≠ b.eval (valuation registry ctx) := by
-  rw [eval_valuation, eval_valuation]
-  set defs := ctxDefs registry.theory ctx
-  set a' := resolveN defs (defs.length + 1) a
-  set b' := resolveN defs (defs.length + 1) b
-  have hwd := patWithin_ctxDefs registry.theory hdefs
-  have ha' : PatWithin (openBase registry ctx) (usedNames registry ctx) a' :=
-    patWithin_resolveN hwd _ a haw
-  have hb' : PatWithin (openBase registry ctx) (usedNames registry ctx) b' :=
-    patWithin_resolveN hwd _ b hbw
-  have hac : a'.constructorOnly = true := hsh.resolveN_constructorOnly registry.theory _ ha
-  have hbc : b'.constructorOnly = true := hsh.resolveN_constructorOnly registry.theory _ hb
-  -- the encodings differ
-  simp only [equated, openEq, Bool.or_eq_false_iff, beq_eq_false_iff_ne, decide_eq_false_iff_not]
-    at h
-  set off := max a'.freshCeil b'.freshCeil
-  have henc : a'.encodeMetas off ≠ b'.encodeMetas off := by
-    intro he
-    apply h.2
-    rw [he]
-  -- the replacement of the encoding's atoms by the names
+    (h : a.evalT registry.theory (openNames registry ctx) =
+      b.evalT registry.theory (openNames registry ctx)) :
+    openEq registry.theory a b = true := by
+  set off := max a.freshCeil b.freshCeil
   set θ := openNames registry ctx
   set σ : Nat → Sig.GTerm := fun n => if off ≤ n then θ ⟨n - off⟩ else .fresh n
-  have hoff : off ≤ openBase registry ctx := Nat.max_le.mpr ⟨ha'.1, hb'.1⟩
-  have hea := GTermPattern.encodeMetas_substFresh off θ a'
-    (GTermPattern.freshBelow_of_freshCeil_le a' (Nat.le_max_left _ _))
-  have heb := GTermPattern.encodeMetas_substFresh off θ b'
-    (GTermPattern.freshBelow_of_freshCeil_le b' (Nat.le_max_right _ _))
-  intro hv
-  apply henc
-  refine GTerm.eq_of_substFresh_eq (σ := σ) ?_ ?_ _ _ ?_ (by rw [hea, heb, hv])
-  · -- the replacement is injective
+  have hoff : off ≤ openBase registry ctx := Nat.max_le.mpr ⟨haw.1, hbw.1⟩
+  have hea := GTermPattern.encodeMetas_substFresh off θ a
+    (GTermPattern.freshBelow_of_freshCeil_le a (Nat.le_max_left _ _))
+  have heb := GTermPattern.encodeMetas_substFresh off θ b
+    (GTermPattern.freshBelow_of_freshCeil_le b (Nat.le_max_right _ _))
+  have hn := hgen σ ?_ ?_ _ _ (GTermPattern.constructorOnly_encodeMetas off a ha)
+    (GTermPattern.constructorOnly_encodeMetas off b hb) ?_
+    (by unfold GTermPattern.evalT at h; rw [hea, heb]; exact h)
+  · simp only [openEq, decide_eq_true_eq]
+    exact hn
+  · -- the renaming is injective
     intro k k' hk
     simp only [σ] at hk
     by_cases h1 : off ≤ k <;> by_cases h2 : off ≤ k' <;> simp only [h1, h2, ↓reduceIte] at hk
@@ -1011,20 +924,55 @@ theorem eval_ne_of_not_equated {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
         simp only [θ, hc] at hk <;> cases hk
       simp only at *; omega
     · cases hk; rfl
-  · intro k
+  · -- it gives atoms
+    intro k
     simp only [σ]
     split
     · rcases openNames_cases registry ctx ⟨k - off⟩ with ⟨c, hc⟩ | hc
       · exact .inr ⟨c, hc⟩
       · exact .inl ⟨_, hc⟩
     · exact .inl ⟨k, rfl⟩
-  · intro k c hk
+  · -- and no public name of the encodings
+    intro k c hk
     simp only [σ] at hk
     split at hk
     · have hnot := hfaith.2 _ c hk
       rw [termConsts_encodeMetas, termConsts_encodeMetas]
-      exact ⟨fun hm => hnot (ha'.2 c hm), fun hm => hnot (hb'.2 c hm)⟩
+      exact ⟨fun hm => hnot (haw.2 c hm), fun hm => hnot (hbw.2 c hm)⟩
     · cases hk
+
+/-- **Two patterns of a leaf without destructors that the check does not equate have two values
+modulo the theory** under the construction's valuation, where its names are faithful
+(`OpenNamesFaithful`) and the carrier is generic (`Normalization.Generic`): the valuation is the
+resolution by the leaf's definitions under the construction's names (`eval_valuation`), and two
+resolved patterns of one normal form there are equal as open terms
+(`openEq_of_evalT_openNames`), which the check would equate (`Search.equated`).  On the roadmap's
+example, `¬(?x = ?y ⊕ ~a)` under xor: the check finds the two sides different as open terms, so
+the trace gives them two values, whether `?x` and `?y` get fresh names or primed public ones. -/
+theorem evalT_ne_of_not_equated {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (hgen : Normalization.Generic registry.theory.normTerm)
+    (hsh : Passes ShapeTest.scope ctx)
+    (hfaith : OpenNamesFaithful registry ctx)
+    (hdefs : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
+      PatWithin (openBase registry ctx) (usedNames registry ctx) a ∧
+        PatWithin (openBase registry ctx) (usedNames registry ctx) b)
+    {a b : Sig.GTermPattern} (ha : a.constructorOnly = true) (hb : b.constructorOnly = true)
+    (haw : PatWithin (openBase registry ctx) (usedNames registry ctx) a)
+    (hbw : PatWithin (openBase registry ctx) (usedNames registry ctx) b)
+    (h : equated registry (ctxDefs registry.theory ctx)
+      ((ctxDefs registry.theory ctx).length + 1) a b = false) :
+    a.evalT registry.theory (valuation registry ctx) ≠
+      b.evalT registry.theory (valuation registry ctx) := by
+  intro hv
+  have hwd := patWithin_ctxDefs registry.theory hdefs
+  have hopen := openEq_of_evalT_openNames hgen hfaith
+    (hsh.resolveN_constructorOnly registry.theory _ ha)
+    (hsh.resolveN_constructorOnly registry.theory _ hb)
+    (patWithin_resolveN hwd _ a haw) (patWithin_resolveN hwd _ b hbw)
+    (by unfold GTermPattern.evalT at hv ⊢; rwa [eval_valuation, eval_valuation] at hv)
+  simp only [equated, Bool.or_eq_false_iff] at h
+  rw [hopen] at h
+  exact Bool.false_ne_true h.2.symm
 
 section Disequations
 
@@ -1050,9 +998,11 @@ theorem valuation_constructorOnly_leaf (hsh : Passes ShapeTest.scope (readCtx X)
   rcases openNames_cases registry X m' with ⟨c, hc⟩ | hc <;> rw [hc] <;> rfl
 
 /-- **Two patterns of a leaf without destructors that the construction's valuation gives one
-value are equal as open terms after the definitions**, where its names are faithful: else the
-check would not equate them, and they would have two values (`eval_ne_of_not_equated`). -/
+value modulo the theory are equal as open terms after the definitions**, where its names are
+faithful and the carrier is generic: the valuation is the resolution under the construction's
+names (`eval_valuation`, `openEq_of_evalT_openNames`). -/
 theorem openEq_of_valuation_eq {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (hgen : Normalization.Generic registry.theory.normTerm)
     (hsh : Passes ShapeTest.scope ctx) (hfaith : OpenNamesFaithful registry ctx)
     (hdefs : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
       PatWithin (openBase registry ctx) (usedNames registry ctx) a ∧
@@ -1060,25 +1010,23 @@ theorem openEq_of_valuation_eq {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {a b : Sig.GTermPattern} (ha : a.constructorOnly = true) (hb : b.constructorOnly = true)
     (haw : PatWithin (openBase registry ctx) (usedNames registry ctx) a)
     (hbw : PatWithin (openBase registry ctx) (usedNames registry ctx) b)
-    (h : a.eval (valuation registry ctx) = b.eval (valuation registry ctx)) :
+    (h : a.evalT registry.theory (valuation registry ctx) =
+      b.evalT registry.theory (valuation registry ctx)) :
     openEq registry.theory (resolveN (ctxDefs registry.theory ctx)
       ((ctxDefs registry.theory ctx).length + 1) a) (resolveN (ctxDefs registry.theory ctx)
       ((ctxDefs registry.theory ctx).length + 1) b) = true := by
-  by_contra hne
-  simp only [Bool.not_eq_true] at hne
-  have heq : equated registry (ctxDefs registry.theory ctx)
-      ((ctxDefs registry.theory ctx).length + 1) a b = false := by
-    simp only [equated, Bool.or_eq_false_iff, beq_eq_false_iff_ne]
-    refine ⟨fun h' => ?_, hne⟩
-    rw [h'] at hne
-    simp [openEq] at hne
-  exact eval_ne_of_not_equated hsh hfaith hdefs ha hb haw hbw heq h
+  have hwd := patWithin_ctxDefs registry.theory hdefs
+  exact openEq_of_evalT_openNames hgen hfaith
+    (hsh.resolveN_constructorOnly registry.theory _ ha)
+    (hsh.resolveN_constructorOnly registry.theory _ hb)
+    (patWithin_resolveN hwd _ a haw) (patWithin_resolveN hwd _ b hbw)
+    (by unfold GTermPattern.evalT at h ⊢; rwa [eval_valuation, eval_valuation] at h)
 
 /-- **Two actions of a leaf without destructors of one value under the construction's valuation
-are equal as open actions after the definitions** (`actOpenEq`), where normalization commutes
-with every constructor and the construction's names are faithful: argument by argument (`openEq_of_valuation_eq`). -/
+are equal as open actions after the definitions** (`actOpenEq`), where the carrier is generic and
+the construction's names are faithful: argument by argument (`openEq_of_valuation_eq`). -/
 theorem actOpenEq_of_evalT_eq {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (hT : registry.theory.NormArgwiseOnConstructors)
+    (hgen : Normalization.Generic registry.theory.normTerm)
     (hsh : Passes ShapeTest.scope ctx) (hfaith : OpenNamesFaithful registry ctx)
     (hdefs : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
       PatWithin (openBase registry ctx) (usedNames registry ctx) a ∧
@@ -1090,11 +1038,6 @@ theorem actOpenEq_of_evalT_eq {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       B.evalT registry.theory (valuation registry ctx)) :
     actOpenEq registry.theory (ctxDefs registry.theory ctx)
       ((ctxDefs registry.theory ctx).length + 1) A B = true := by
-  have hval := valuation_constructorOnly (registry := registry) hsh
-  have hnorm : ∀ p : Sig.GTermPattern, p.constructorOnly = true →
-      registry.theory.normTerm (p.eval (valuation registry ctx)) =
-        p.eval (valuation registry ctx) := fun p hp =>
-    normTerm_eq_of_constructorOnly hT _ (GTermPattern.eval_constructorOnly hval p hp)
   have hone : ∀ a b : Sig.GTermPattern, a.constructorOnly = true → b.constructorOnly = true →
       PatWithin (openBase registry ctx) (usedNames registry ctx) a →
       PatWithin (openBase registry ctx) (usedNames registry ctx) b →
@@ -1102,10 +1045,8 @@ theorem actOpenEq_of_evalT_eq {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
         registry.theory.normTerm (b.eval (valuation registry ctx)) →
       openEq registry.theory (resolveN (ctxDefs registry.theory ctx)
         ((ctxDefs registry.theory ctx).length + 1) a) (resolveN (ctxDefs registry.theory ctx)
-        ((ctxDefs registry.theory ctx).length + 1) b) = true := by
-    intro a b ha hb haw hbw he
-    rw [hnorm a ha, hnorm b hb] at he
-    exact openEq_of_valuation_eq hsh hfaith hdefs ha hb haw hbw he
+        ((ctxDefs registry.theory ctx).length + 1) b) = true :=
+    fun a b ha hb haw hbw he => openEq_of_valuation_eq hgen hsh hfaith hdefs ha hb haw hbw he
   unfold GActionPattern.evalT at h
   rw [registry.theory.normAction_eq, registry.theory.normAction_eq] at h
   cases A with
@@ -1171,8 +1112,8 @@ theorem actOpenEq_of_evalT_eq {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 
 /-- **A disequation of a solved leaf holds on the built trace**, where the construction's names
 are faithful (`OpenNamesFaithful`): the check finds its sides not `equated` (its condition on
-equations), so the valuation gives them two values (`eval_ne_of_not_equated`), which a
-structural carrier does not identify. -/
+equations), so the valuation gives them two values modulo the theory, the carrier being generic
+(`evalT_ne_of_not_equated`). -/
 theorem SolvedBuilt.evalT_disequation (h : SolvedBuilt registry X cert)
     (hfaith : OpenNamesFaithful registry X) {a b : Sig.GTermPattern}
     (hc : Constraint.formula (.atom false (.mEq a b)) ∈ readCtx X) :
@@ -1200,7 +1141,7 @@ theorem SolvedBuilt.evalT_disequation (h : SolvedBuilt registry X cert)
   have hw : ∀ c ∈ readCtx X, ∀ p ∈ constraintArgs c,
       PatWithin (openBase registry X) (usedNames registry X) p :=
     fun c hc p hp => patWithin_of_mem_readCtx registry hc hp
-  have hv := eval_ne_of_not_equated h.shape hfaith
+  have hv := evalT_ne_of_not_equated h.facts.generic h.shape hfaith
     (fun a b hab => ⟨patWithin_of_constraintArgs registry hab (p := a)
         (by simp [constraintArgs, formulaArgs]),
       patWithin_of_constraintArgs registry hab (p := b) (by simp [constraintArgs, formulaArgs])⟩)
@@ -1215,12 +1156,7 @@ theorem SolvedBuilt.evalT_disequation (h : SolvedBuilt registry X cert)
         TraceFormula.termMetas] using hm⟩)
   have ha := GTermPattern.eval_congr a fun m hm => htv m (List.mem_append_left _ hm)
   have hb := GTermPattern.eval_congr b fun m hm => htv m (List.mem_append_right _ hm)
-  have hval := valuation_constructorOnly (registry := registry) (X := X) h.shape
   simp only [NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq, ha, hb]
-  rw [normTerm_eq_of_constructorOnly h.facts.constructorsNormal _
-      (GTermPattern.eval_constructorOnly hval a (GTermPattern.constructorOnly_of_scope hsh.1)),
-    normTerm_eq_of_constructorOnly h.facts.constructorsNormal _
-      (GTermPattern.eval_constructorOnly hval b (GTermPattern.constructorOnly_of_scope hsh.2))]
   exact hv
 
 /-- Two actions equal as open actions have one head. -/
@@ -1255,7 +1191,7 @@ theorem SolvedBuilt.evalT_ne_of_notAction (h : SolvedBuilt registry X cert)
   have hw : ∀ c ∈ readCtx X, ∀ p ∈ constraintArgs c,
       PatWithin (openBase registry X) (usedNames registry X) p :=
     fun c hc p hp => patWithin_of_mem_readCtx registry hc hp
-  have hact := actOpenEq_of_evalT_eq h.facts.constructorsNormal h.shape hfaith
+  have hact := actOpenEq_of_evalT_eq h.facts.generic h.shape hfaith
     (fun a b hab => ⟨patWithin_of_constraintArgs registry hab (p := a)
         (by simp [constraintArgs, formulaArgs]),
       patWithin_of_constraintArgs registry hab (p := b) (by simp [constraintArgs, formulaArgs])⟩)

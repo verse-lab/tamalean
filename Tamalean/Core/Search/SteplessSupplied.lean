@@ -236,11 +236,42 @@ theorem SolvedPre.ku_arg (h : SolvedPre registry X cert) {c : Sig.GTermPattern}
   have hp : (GActionPattern.KU c).passes ShapeTest.scope = true := h.shape _ hX
   exact GTermPattern.constructorOnly_of_scope (by simpa using hp)
 
+/-- **Two patterns of the leaf with one value modulo the theory under the construction's
+valuation are equal as open terms after the definitions**, where the construction's names are
+faithful and the carrier is generic (`TermFacts.generic`): the valuation is the resolution under
+the names of the open variables (`eval_valuation_leaf`), and two resolved patterns of one normal
+form there are equal as open terms (`openEq_of_evalT_openNames`). -/
+theorem SolvedPre.res_openEq_of_evalT (h : SolvedPre registry X cert)
+    (hfaith : OpenNamesFaithful registry X) {c u : Sig.GTermPattern}
+    (hcw : PatWithin (openBase registry X) (usedNames registry X) c)
+    (hcc : c.constructorOnly = true)
+    (huw : PatWithin (openBase registry X) (usedNames registry X) u)
+    (huc : u.constructorOnly = true)
+    (hcu : registry.theory.normTerm (c.eval (valuation registry X)) =
+      registry.theory.normTerm (u.eval (valuation registry X))) :
+    openEq registry.theory ((leafView registry X cert).res c)
+      ((leafView registry X cert).res u) = true := by
+  have hsh : Passes ShapeTest.scope (readCtx X) := h.shape.expand
+  have hw : ∀ d ∈ readCtx X, ∀ p ∈ constraintArgs d,
+      PatWithin (openBase registry X) (usedNames registry X) p :=
+    fun d hd p hp => patWithin_of_mem_readCtx registry hd hp
+  have hdefsW : ∀ d ∈ ctxDefs registry.theory (readCtx X),
+      PatWithin (openBase registry X) (usedNames registry X) d.2 :=
+    patWithin_ctxDefs registry.theory fun a b hab =>
+      ⟨hw _ hab a (by simp [constraintArgs, formulaArgs]),
+        hw _ hab b (by simp [constraintArgs, formulaArgs])⟩
+  rw [eval_valuation_leaf, eval_valuation_leaf] at hcu
+  exact openEq_of_evalT_openNames h.facts.generic hfaith
+    (hsh.resolveN_constructorOnly registry.theory _ hcc)
+    (hsh.resolveN_constructorOnly registry.theory _ huc)
+    (patWithin_resolveN hdefsW _ c hcw) (patWithin_resolveN hdefsW _ u huw) hcu
+
 /-- **Two patterns of the leaf with one value under the construction's valuation are one after
-the definitions**, where the construction's names are faithful: the valuation is the
-resolution under the names of the open variables (`eval_valuation`), a resolved pattern without
-destructors has a normal value, and two resolved patterns of one value under faithful names are
-one (`eq_of_eval_openNames`). -/
+the definitions**, where the construction's names are faithful: they are equal as open terms after
+the definitions (`SolvedPre.res_openEq_of_evalT`), and two patterns without destructors equal as
+open terms are one where normalization commutes with every constructor
+(`GTermPattern.eq_of_evalT_eq`).  Under a theory the first half holds alone; the merges then
+compare modulo the theory. -/
 theorem SolvedPre.res_eq_of_eval (h : SolvedPre registry X cert)
     (hfaith : OpenNamesFaithful registry X) {c u : Sig.GTermPattern}
     (hcw : PatWithin (openBase registry X) (usedNames registry X) c)
@@ -251,30 +282,10 @@ theorem SolvedPre.res_eq_of_eval (h : SolvedPre registry X cert)
       registry.theory.normTerm (u.eval (valuation registry X))) :
     (leafView registry X cert).res c = (leafView registry X cert).res u := by
   have hsh : Passes ShapeTest.scope (readCtx X) := h.shape.expand
-  have hw : ∀ d ∈ readCtx X, ∀ p ∈ constraintArgs d,
-      PatWithin (openBase registry X) (usedNames registry X) p :=
-    fun d hd p hp => patWithin_of_mem_readCtx registry hd hp
-  have hdefsW : ∀ d ∈ ctxDefs registry.theory (readCtx X),
-      PatWithin (openBase registry X) (usedNames registry X) d.2 :=
-    patWithin_ctxDefs registry.theory fun a b hab =>
-      ⟨hw _ hab a (by simp [constraintArgs, formulaArgs]),
-        hw _ hab b (by simp [constraintArgs, formulaArgs])⟩
-  -- the names of the open variables are normal forms
-  have hθ : ∀ m, registry.theory.normTerm (openNames registry X m) =
-      openNames registry X m := by
-    intro m
-    obtain ⟨hfr, hco⟩ := registry.theory.atomsFixed
-    unfold openNames
-    split
-    · exact hco _
-    · exact hfr _
-  rw [eval_valuation_leaf, eval_valuation_leaf,
-    normTerm_eval_of_constructorOnly h.facts.constructorsNormal hθ _
-      (hsh.resolveN_constructorOnly registry.theory _ hcc),
-    normTerm_eval_of_constructorOnly h.facts.constructorsNormal hθ _
-      (hsh.resolveN_constructorOnly registry.theory _ huc)] at hcu
-  exact eq_of_eval_openNames hfaith _ _ (patWithin_resolveN hdefsW _ c hcw)
-    (patWithin_resolveN hdefsW _ u huw) hcu
+  have hopen := h.res_openEq_of_evalT hfaith hcw hcc huw huc hcu
+  exact GTermPattern.eq_of_evalT_eq h.facts.constructorsNormal
+    (hsh.resolveN_constructorOnly registry.theory _ hcc)
+    (hsh.resolveN_constructorOnly registry.theory _ huc) fun θ => openEq_sound _ hopen θ
 
 end Faithful
 

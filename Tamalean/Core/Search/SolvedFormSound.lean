@@ -7,6 +7,7 @@ public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
 public import Tamalean.Core.Search.Invariant.Unifiers
 public import Tamalean.Engine.Search.SolvedCheck
 public import Tamalean.Core.Search.ReachedSound
+public import Tamalean.Core.Search.Genericity
 import Tamalean.Core.Search.Invariant.Shape
 
 /-!
@@ -429,11 +430,25 @@ structure TermFacts (registry : GRuleRegistry Sig) : Prop where
   (`saturationMove?_isSome_of_uninstantiated`), and the move of a fresh name two nodes take
   (`hasMove_of_freshTwice`). -/
   syntactic : registry.theory.constructorStructural = true
+  /-- **The carrier is generic** (`Normalization.Generic`): an injective renaming of fresh atoms
+  into names two terms do not mention, fresh or public, reflects equality of their normal forms.
+  The construction's names for the variables a leaf leaves open are such a renaming of the
+  encodings the check compares (`openEq`), so two patterns of a leaf the check does not identify
+  have two values modulo the theory on the built trace (`evalT_ne_of_not_equated`), and two of one
+  value are equal as open terms (`openEq_of_valuation_eq`).  Read by the disequations and the
+  negated actions of the built trace (`SolvedBuilt.evalT_disequation`,
+  `SolvedBuilt.evalT_notAction`, `SolvedBuilt.evalT_notAction_stepless`, through
+  `actOpenEq_of_evalT_eq`) and by the repeated `KU`s of a leaf (`SolvedPre.res_eq_of_eval`, through
+  `SolvedPre.res_openEq_of_evalT`).  A carrier argument-wise at every constructor has it
+  (`GTheory.generic_of_normArgwise`), and so has every rewrite theory whose equations mention no
+  name (`ModuloTheory.generic`). -/
+  generic : Normalization.Generic registry.theory.normTerm
 
 /-- **Over a structural carrier argument-wise at every constructor, the construction and the
 moves read what they need of its terms**: two patterns without destructors equal as open terms
-have one value (`eval_eq_of_openEq`), and normalization commutes with every constructor
-(`GTheory.constructorStructural_sound`). -/
+have one value (`eval_eq_of_openEq`), normalization commutes with every constructor
+(`GTheory.constructorStructural_sound`), and so the carrier is generic
+(`GTheory.generic_of_normArgwise`). -/
 theorem TermFacts.of_structural {registry : GRuleRegistry Sig}
     (hT : registry.theory.constructorStructural = true)
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true) :
@@ -448,6 +463,7 @@ theorem TermFacts.of_structural {registry : GRuleRegistry Sig}
   constructorsNormal := (registry.theory.constructorStructural_sound hT).2.2
   argwise := hargwise
   syntactic := hT
+  generic := GTheory.generic_of_normArgwise (registry.theory.constructorStructural_sound hT).2.2
 
 /-- **Over the carrier of the facts, open equality is equality on the patterns that pass the shape
 tests** (`OpenEqSyntactic`): two such patterns apply no destructor, and the carrier commutes with
