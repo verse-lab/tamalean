@@ -32,7 +32,8 @@ leaf the search judges closed, and from these the entry's certificate (`SourceEn
 * **`chain_wrapped.spthy`, `chain_aenc.spthy`, `deep.spthy`**: their tables, with the criteria
   and over every trace.
 * **Where the command declines**: a model over Diffie–Hellman, whose theory brings
-  deconstruction rules of its own.
+  deconstruction rules of its own, has a table only of the goals it asks for
+  (`Test/Sources/RefinedEntry.lean`).
 -/
 
 @[expose] public section
@@ -373,7 +374,7 @@ end Deep
 namespace DHExponent
 
 /--
-error: source_table: no table for this registry: its theory is no destructor layer over free constructors (`GTheory.constructorStructural` is false), as with an equational builtin, and no ground layer over one (`GroundBase`).  The deconstruction rules such a theory brings apply to every term it does not tell apart, so the chains of an entry multiply up to the search's bound on their steps, and the table is too large to use.
+error: source_table: the theory of this registry has deconstruction rules of its own, and its table is computed only for the goals asked for (`source_table T for registry goals [q₁, …]`, each goal the `KU` of a pattern)
 -/
 #guard_msgs in
 source_table sources for registry
