@@ -252,7 +252,7 @@ example : nonceSecrecyProperty := by
 /--
 error: reuse: the lemma
   secrecyKUNonRedundant
-holds only on the traces some redundancy criteria keep (`ReusableLemma.HoldsOn`), and `with` seeds lemmas that hold on every trace.  Seed it with `with_nonredundant` in `certify` or `certify_leaf`, or with `reuse_nonredundant`, which refute over the traces the criteria keep; `certify_all_traces`, which refutes over every trace, cannot use it.
+holds only on the traces some redundancy criteria keep (`ReusableLemma.HoldsOn`), and `with` seeds lemmas that hold on every trace.  Seed it with `with_nonredundant` in `certify`, `certify_leaf` or `source_table`, or with `reuse_nonredundant`, which refute, or compute a table, over the traces the criteria keep; `certify_all_traces`, which refutes over every trace, cannot use it.
 -/
 #guard_msgs in
 example : nonceSecrecyProperty := by

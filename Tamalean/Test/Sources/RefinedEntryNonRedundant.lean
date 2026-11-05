@@ -1,0 +1,188 @@
+module
+
+public import Tamalean.Test.Tactics.TraceInduction
+public import Tamalean.Engine.Tactics.SourceTables
+meta import Tamalean.Test.Tactics.TraceInduction
+meta import Tamalean.Engine.Tactics.SourceTables
+
+/-!
+# Source tables refined by a sources lemma proved over the non-redundant traces
+
+NSLPK3's sources lemma `types` (`spthy/nslpk3.spthy`) is about `KU`, so it is restated over the
+model's non-redundant traces, Tamarin's reading of it, and proved there by `certify by_induction`
+(`Test/Tactics/TraceInduction.lean`: `typesNR`, and `typesLemma`, ready to be seeded over those
+traces).  Tamarin uses it once, to refine its precomputed sources: its raw sources of `KU(~t)`,
+`KU(aenc(t.1, t.2))` and `KU(pk(t))` have partial deconstructions, `R_1`'s and `I_2`'s outputs
+decrypted down to the nonce each received, where the chain waits; its refined sources have none.
+
+* **The raw entries** (`source_table … goals [~?0, aenc(?0, ?1), pk(?0)]`) have the same partial
+  deconstructions: the chain from `R_1`'s output waits at the nonce `ni` it received, the one from
+  `I_2`'s output at `nr`.
+* **The refined entries** (`… with_nonredundant [typesLemma]`) start from their goals with
+  `types` seeded in front.  At a partial deconstruction the unfolding takes the instance of
+  `types` at the receiving step and splits it: `KU(ni)` before the step, while the chain's
+  `KD(ni)` is after it, a cycle; or `OUT_I_1(m1)` before it, solved by `I_1`, so that `ni` is the
+  initiator's nonce (likewise `OUT_R_1(m2)` and `nr`).  They have Tamarin's refined cases, with
+  Tamarin's names: six, four and two.
+* **The certificate** cites `types`' theorem over the traces the criteria keep
+  (`ReusableLemma.seeded_holdsOn`), and the entries are registered, with it, as the model's graph
+  sources for those traces, in place of the model's table.
+* **Where the command refuses** such a lemma: in `with`, which seeds lemmas that hold on every
+  trace, and in a table over every trace.
+
+**`nonce_secrecy`** (Tamarin: 54 steps).  With `types` seeded into the search instead
+(`certify with_nonredundant [typesLemma]`), the search instantiates it at every receiving step and
+gives no verdict in 30 minutes.  With the refined entries `certify` finds a plan of 605 nodes and
+150 leaves in about 10 s, which the kernel checks in about 55 s; but the proof needs `maxHeartbeats`
+at about 231,000, over the default of 200,000, so it is not stated here.
+-/
+
+@[expose] public section
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+  Tamalean.Core.Refutation.Search
+
+namespace Tamalean.Test.Sources.RefinedEntryNonRedundant
+
+open Tamalean.Test.Tactics.TraceInduction.NSLPK3
+
+abbrev S := protocolSig
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+abbrev D : CriteriaData S := criteria.checkerData
+
+def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
+
+/-- The goals: a fresh name `~?0`, `aenc(?0, ?1)` and `pk(?0)`, those of the model's table. -/
+def goals : List S.GTermPattern := [mv 0, .func .aenc [mv 0, mv 1], .func .pk [mv 0]]
+
+/-- Print an emitted table: per entry its goal and one line per case in the comparison form
+(`Search.caseView`), with the name Tamarin gives the case (`CaseView.tamarinName`). -/
+private meta def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+    (table : List (SourceEntry Sig)) : IO Unit := do
+  for e in table do
+    IO.println s!"{goalText registry e.goal}: {plural e.cases.length "case" "cases"}"
+    for c in e.cases do
+      let v := caseView registry c
+      IO.println s!"  [{v.tamarinName}] {v.render}"
+
+/-- The names Tamarin gives an entry's cases, sorted. -/
+def tamarinNames (e : SourceEntry S) : List String :=
+  (e.cases.map fun c => (caseView registry c).tamarinName).mergeSort (· ≤ ·)
+
+/-! ## The raw entries -/
+
+source_table raw for registry goals goals
+
+/--
+info: KU(~?0): 6 cases
+  [Reveal_ltk] KU(~?0) by coerce | Reveal_ltk sends Out(~?0) | premises from Register_pk | open KU: —
+  [I_1] KU(~?0) by coerce | I_1 sends Out(aenc(pair($1, pair(~?0, $?5)), pk(~?6))) | premises from Register_pk | chain kd_adec, kd_snd, kd_fst | open KU: ~?6
+  [R_1] KU(~?0) by coerce | R_1 sends Out(aenc(pair($2, pair(?4, pair(~?7, $?2))), pk(~?8))) | premises from Register_pk, Register_pk | chain kd_adec, kd_snd, kd_fst | open KU: aenc(pair($1, pair(?4, $?5)), pk(~?3)), ~?8 | chain left: (#19, 0) ~~> (#0, 0) waits at ?4
+  [R_1] KU(~?0) by coerce | R_1 sends Out(aenc(pair($2, pair(?4, pair(~?0, $?2))), pk(~?8))) | premises from Register_pk, Register_pk | chain kd_adec, kd_snd, kd_snd, kd_fst | open KU: aenc(pair($1, pair(?4, $?5)), pk(~?3)), ~?8
+  [I_2] KU(~?0) by coerce | I_2 sends Out(aenc(pair($3, ?6), pk(~?12))) | premises from I_1, Register_pk, Register_pk, Register_pk | chain kd_adec, kd_snd | open KU: aenc(pair($2, pair(~?4, pair(?6, $?3))), pk(~?5)), ~?12 | chain left: (#21, 0) ~~> (#0, 0) waits at ?6
+  [fresh] KU(~?0) by gen_fresh | open KU: —
+KU(aenc(?0, ?1)): 6 cases
+  [I_1] KU(aenc(pair($1, pair(~?3, $?6)), pk(~?7))) by coerce | I_1 sends Out(aenc(pair($1, pair(~?3, $?6)), pk(~?7))) | premises from Register_pk | open KU: —
+  [R_1] KU(aenc(pair($2, pair(?5, pair(~?8, $?3))), pk(~?9))) by coerce | R_1 sends Out(aenc(pair($2, pair(?5, pair(~?8, $?3))), pk(~?9))) | premises from Register_pk, Register_pk | open KU: aenc(pair($1, pair(?5, $?6)), pk(~?4))
+  [R_1] KU(aenc(?0, ?1)) by coerce | R_1 sends Out(aenc(pair($2, pair(?5, pair(~?8, $?3))), pk(~?9))) | premises from Register_pk, Register_pk | chain kd_adec, kd_snd, kd_fst | open KU: aenc(pair($1, pair(?5, $?6)), pk(~?4)), ~?9 | chain left: (#19, 0) ~~> (#0, 0) waits at ?5
+  [I_2] KU(aenc(pair($3, ?7), pk(~?13))) by coerce | I_2 sends Out(aenc(pair($3, ?7), pk(~?13))) | premises from I_1, Register_pk, Register_pk, Register_pk | open KU: aenc(pair($2, pair(~?5, pair(?7, $?4))), pk(~?6))
+  [I_2] KU(aenc(?0, ?1)) by coerce | I_2 sends Out(aenc(pair($3, ?7), pk(~?13))) | premises from I_1, Register_pk, Register_pk, Register_pk | chain kd_adec, kd_snd | open KU: aenc(pair($2, pair(~?5, pair(?7, $?4))), pk(~?6)), ~?13 | chain left: (#21, 0) ~~> (#0, 0) waits at ?7
+  [c_aenc] KU(aenc(?0, ?1)) by ku_aenc | open KU: — | KU that is no goal: ?1, ?0
+KU(pk(?0)): 4 cases
+  [Register_pk] KU(pk(~?0)) by coerce | Register_pk sends Out(pk(~?0)) | open KU: —
+  [R_1] KU(pk(?0)) by coerce | R_1 sends Out(aenc(pair($2, pair(?4, pair(~?7, $?2))), pk(~?8))) | premises from Register_pk, Register_pk | chain kd_adec, kd_snd, kd_fst | open KU: aenc(pair($1, pair(?4, $?5)), pk(~?3)), ~?8 | chain left: (#19, 0) ~~> (#0, 0) waits at ?4
+  [I_2] KU(pk(?0)) by coerce | I_2 sends Out(aenc(pair($3, ?6), pk(~?12))) | premises from I_1, Register_pk, Register_pk, Register_pk | chain kd_adec, kd_snd | open KU: aenc(pair($2, pair(~?4, pair(?6, $?3))), pk(~?5)), ~?12 | chain left: (#21, 0) ~~> (#0, 0) waits at ?6
+  [c_pk] KU(pk(?0)) by ku_pk | open KU: — | KU that is no goal: ?0
+-/
+#guard_msgs in
+#eval printTable registry raw
+
+-- The raw entries are the model's table's: the frontend computes it from the same goals.
+#guard raw.map (fun e => (e.goal, e.leaves)) ==
+  (registry_sourceTable.map fun e => (e.goal, e.leaves)).rotateRight 1
+
+/-! ## The entries refined by `types` -/
+
+source_table refined for registry goals goals with_nonredundant [typesLemma]
+
+/--
+info: KU(~?0): 6 cases
+  [Reveal_ltk] KU(~?0) by coerce | Reveal_ltk sends Out(~?0) | premises from Register_pk | open KU: —
+  [I_1] KU(~?0) by coerce | I_1 sends Out(aenc(pair($1, pair(~?0, $?7)), pk(~?8))) | premises from Register_pk | chain kd_adec, kd_snd, kd_fst | open KU: ~?8
+  [R_1] KU(~?0) by coerce | R_1 sends Out(aenc(pair($2, pair(~?0, pair(~?9, $?4))), pk(~?10))) | premises from Register_pk, Register_pk, I_1 | chain kd_adec, kd_snd, kd_fst | open KU: aenc(pair($1, pair(~?0, $?7)), pk(~?5)), ~?10 | open premises: Pk($?12, pk(~?5))
+  [R_1] KU(~?0) by coerce | R_1 sends Out(aenc(pair($2, pair(?6, pair(~?0, $?4))), pk(~?10))) | premises from Register_pk, Register_pk | chain kd_adec, kd_snd, kd_snd, kd_fst | open KU: aenc(pair($1, pair(?6, $?7)), pk(~?5)), ~?10
+  [I_2] KU(~?0) by coerce | I_2 sends Out(aenc(pair($3, ~?0), pk(~?14))) | premises from I_1, Register_pk, Register_pk, Register_pk, R_1 | chain kd_adec, kd_snd | open KU: aenc(pair($2, pair(~?6, pair(~?0, $?5))), pk(~?7)), ~?14, aenc(pair($1, pair(~?6, ?18)), pk(?16)) | open premises: Pk(?18, pk(~?7)), Ltk($?5, ?16)
+  [fresh] KU(~?0) by gen_fresh | open KU: —
+KU(aenc(?0, ?1)): 4 cases
+  [I_1] KU(aenc(pair($1, pair(~?5, $?8)), pk(~?9))) by coerce | I_1 sends Out(aenc(pair($1, pair(~?5, $?8)), pk(~?9))) | premises from Register_pk | open KU: —
+  [R_1] KU(aenc(pair($2, pair(?7, pair(~?10, $?5))), pk(~?11))) by coerce | R_1 sends Out(aenc(pair($2, pair(?7, pair(~?10, $?5))), pk(~?11))) | premises from Register_pk, Register_pk | open KU: aenc(pair($1, pair(?7, $?8)), pk(~?6))
+  [I_2] KU(aenc(pair($3, ?9), pk(~?15))) by coerce | I_2 sends Out(aenc(pair($3, ?9), pk(~?15))) | premises from I_1, Register_pk, Register_pk, Register_pk | open KU: aenc(pair($2, pair(~?7, pair(?9, $?6))), pk(~?8))
+  [c_aenc] KU(aenc(?0, ?1)) by ku_aenc | open KU: — | KU that is no goal: ?1, ?0
+KU(pk(?0)): 2 cases
+  [Register_pk] KU(pk(~?0)) by coerce | Register_pk sends Out(pk(~?0)) | open KU: —
+  [c_pk] KU(pk(?0)) by ku_pk | open KU: — | KU that is no goal: ?0
+-/
+#guard_msgs in
+#eval printTable registry refined
+
+-- **Tamarin's refined sources**: the names of their cases, entry by entry.
+#guard refined.map tamarinNames ==
+  [["I_1", "I_2", "R_1", "R_1", "Reveal_ltk", "fresh"],
+   ["I_1", "I_2", "R_1", "c_aenc"],
+   ["Register_pk", "c_pk"]]
+
+-- No partial deconstruction is left: no case has a chain left.
+#guard refined.all fun e => e.cases.all fun c => (caseView registry c).chains.isEmpty
+#guard !raw.all fun e => e.cases.all fun c => (caseView registry c).chains.isEmpty
+
+-- Each entry starts from `types` seeded in front of its goal, and its cases leave the seed out.
+#guard refined.all fun e => e.seeds.length == 1 && e.start.length == e.goal.length + 1
+#guard refined.all fun e => e.cases.all fun c => e.seeds.all fun φ => !c.contains (.formula φ)
+
+/-! ## The certificate -/
+
+/-- **An entry's certificate** over the traces the criteria keep: the kernel's plan check from the
+seed and the goal, and the seed by `types`' theorem over those traces
+(`ReusableLemma.seeded_holdsOn`). -/
+example : refined.entry0.CheckedOn registry D criteria.NonRedundant := refined.entry0_checked
+
+/--
+info: 'Tamalean.Test.Sources.RefinedEntryNonRedundant.refined.checked' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms refined.checked
+
+/-! ## Where the command refuses the lemma -/
+
+-- `with` seeds lemmas that hold on every trace, and points to `with_nonredundant`.
+/--
+error: reuse: the lemma
+  typesLemma
+holds only on the traces some redundancy criteria keep (`ReusableLemma.HoldsOn`), and `with` seeds lemmas that hold on every trace.  Seed it with `with_nonredundant` in `certify`, `certify_leaf` or `source_table`, or with `reuse_nonredundant`, which refute, or compute a table, over the traces the criteria keep; `certify_all_traces`, which refutes over every trace, cannot use it.
+-/
+#guard_msgs in
+source_table withAll for registry goals goals with [typesLemma]
+
+-- A table over every trace: `source_table_all_traces` takes no lemma, and the command's core,
+-- asked for one over every trace, refuses it.
+/--
+error: source_table: the lemmas of `with_nonredundant` hold on the traces the criteria keep, and this table is over every trace
+-/
+#guard_msgs in
+run_cmd do
+  Tamalean.Core.Refutation.Interactive.sourceTableCore `everyTrace (← `(registry)) true
+    (goals? := some (← `(goals))) (nrLemmas? := some (← `([typesLemma])))
+
+/-! ## The refined entries as the model's sources -/
+
+/-- **The refined entries as the model's graph sources** over the traces the criteria keep, in
+place of the model's table, whose goals they have: `certify` and the step tactics read them. -/
+instance : DefaultGraphSourcesUnderCriteria registry := ⟨SourceEntry.graphSources refined⟩
+
+instance : CertifiedGraphSourcesOn registry criteria.NonRedundant
+    (SourceEntry.graphSources refined) :=
+  ⟨SourceEntry.graphSourcesExtendOn registry criteria refined.checked⟩
+
+end Tamalean.Test.Sources.RefinedEntryNonRedundant

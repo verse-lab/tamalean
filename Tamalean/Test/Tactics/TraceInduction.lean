@@ -371,7 +371,7 @@ example : ModuloTheory.HoldsNonRedundant registry types := by
 (`with_nonredundant`).  Seeded into `nonce_secrecy` (Tamarin: 54 steps), the search instantiates
 it at each receiving step but gives no verdict within 30 minutes: Tamarin uses a sources lemma
 to refine the sources it computes before any proof, which here is a source table's entry seeded
-with it (`ReusableLemma.seeded_holdsOn`), not yet computed. -/
+with it (`source_table … with_nonredundant`, `Test/Sources/RefinedEntryNonRedundant.lean`). -/
 def typesLemma : ReusableLemma registry := ReusableLemma.ofHoldsNonRedundant typesNR
 
 -- `certify_all_traces` refutes over every trace, where `types` is not proved, and refuses it

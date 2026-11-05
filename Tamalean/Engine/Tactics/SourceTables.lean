@@ -16,10 +16,11 @@ declarations.
   (`HasRedundancyCriteria`), certified over the traces they keep;
 * `source_table_all_traces T for registry` computes it with the data of no criteria, certified
   over every trace;
-* `source_table T for registry goals [q₁, …] with [L₁, …] fuel n` computes, with the criteria,
-  the entries of the goals `KU(q₁)`, … alone, each refined by the proved lemmas `L₁`, …
-  (`Search.unfoldGoalsData`), with the fuel `n` for the search that drops a branch; `with` and
-  `fuel` are optional.
+* `source_table T for registry goals [q₁, …] with [L₁, …] with_nonredundant [M₁, …] fuel n`
+  computes, with the criteria, the entries of the goals `KU(q₁)`, … alone, each refined by the
+  proved lemmas `L₁`, … that hold on every trace and `M₁`, … that hold on the traces the criteria
+  keep (`Search.unfoldGoalsData`), with the fuel `n` for the search that drops a branch; `with`,
+  `with_nonredundant` and `fuel` are optional.
 
 **What runs where.**  The unfolding (`Search.unfoldTableData`, `Search.unfoldGoalsData`) runs
 compiled, in the elaborator, with the fuel and the premise depth of the options
@@ -39,7 +40,9 @@ command rebuilds each entry as a literal term and emits:
   (`Search.leafKeepWide`);
 * `T.entry<k>_checked`, the entry's certificate (`SourceEntry.CheckedOn`), from these and, for
   each seed, the theorem of its lemma (`ReusableLemma.seeded_holds`, with the lemma's certificate
-  as `certify`'s `with` clause finds it, `lemmaCertificate`);
+  as `certify`'s `with` clause finds it, `lemmaCertificate`; `ReusableLemma.seeded_holdsOn` for a
+  lemma of `with_nonredundant`, with its certificate over the traces the criteria keep, as
+  `certify`'s `with_nonredundant` clause finds it, `lemmaCertificateOn`);
 * `T`, the table, the list of its entries, and `T.checked`, the certificate of each of them: the
   hypothesis of `SourceEntry.graphSourcesExtendOn`.
 
@@ -73,7 +76,11 @@ of the goals asked for (`goals`).  Over every trace there are no criteria, and n
 asked for are computed with the lemmas of `with` seeded in front of each goal (`Search.goalSeeds`),
 so that the unfolding refines a partial deconstruction by their instances, as Tamarin refines its
 raw sources with its sources lemmas.  The kernel checks such an entry's plan from the seeds and
-the goal, and its certificate cites each lemma's theorem.
+the goal, and its certificate cites each lemma's theorem.  A sources lemma about `KU`, which holds
+on the traces the criteria keep only (`ReusableLemma.HoldsOn`, proved by `certify` and made by
+`ReusableLemma.ofHoldsNonRedundant`), is seeded by `with_nonredundant`, as in `certify`: the
+entries are certified over those traces, so they may seed it, and `with` refuses it.  Over every
+trace (`source_table_all_traces`) no lemma is seeded.
 
 A table reaches the tactics as graph sources (`SourceEntry.graphSources T`), registered as a
 model's default (`DefaultGraphSourcesUnderCriteria`, `DefaultGraphSources`, with their
@@ -350,11 +357,12 @@ def normalDeductionAmong (registry : Expr) : MetaM Bool := do
 /-- **The commands' core**: compute the table of `registry` and emit it as `name`, with its
 certificates (see the header); with `overEveryTrace`, computed with the data of no criteria and
 certified over every trace.  With `goals?`, the table has the entries of those goals, each the
-`KU` of a pattern, refined by the lemmas of `lemmas?` (see the header); `fuel?` is the fuel of the
-search that drops a branch, else the option's. -/
+`KU` of a pattern, refined by the lemmas of `lemmas?`, which hold on every trace, and of
+`nrLemmas?`, which hold on the traces the criteria keep (see the header); `fuel?` is the fuel of
+the search that drops a branch, else the option's. -/
 def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
-    (goals? lemmas? : Option Syntax := none) (fuel? : Option Nat := none) :
-    CommandElabM Unit := do
+    (goals? lemmas? : Option Syntax := none) (fuel? : Option Nat := none)
+    (nrLemmas? : Option Syntax := none) : CommandElabM Unit := do
   let t₀ ← IO.monoMsNow
   -- for the measurements every declaration is checked by the kernel before the next is made, so
   -- that the times are of the whole work
@@ -403,14 +411,26 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
     let T : TableArgs := { sig, registry, A, criteria?, NR }
     let fuel := mkNatLit (fuel?.getD (tamalean.sourceTableFuel.get (← getOptions)))
     let depth := mkNatLit (tamalean.sourceTableDepth.get (← getOptions))
-    -- the lemmas the entries are refined by, each with its certificate
+    -- the lemmas the entries are refined by, each with its certificate: those of `with` over
+    -- every trace, then those of `with_nonredundant` over the traces the criteria keep
     let lemmaTy ← mkAppM ``List #[← mkAppM ``ReusableLemma #[registry]]
-    let lemmasE ← match lemmas? with
-      | some stx => instantiateMVars (← Term.elabTermEnsuringType stx lemmaTy)
-      | none => mkListLit (← mkAppM ``ReusableLemma #[registry]) []
-    Term.synthesizeSyntheticMVarsNoPostponing
-    let lemmas ← peelList (← instantiateMVars lemmasE)
-    let certs ← lemmas.mapM fun L => (lemmaCertificate L : MetaM Expr)
+    let elabList := fun (stx? : Option Syntax) => do
+      let e ← match stx? with
+        | some stx => instantiateMVars (← Term.elabTermEnsuringType stx lemmaTy)
+        | none => mkListLit (← mkAppM ``ReusableLemma #[registry]) []
+      Term.synthesizeSyntheticMVarsNoPostponing
+      instantiateMVars e
+    let allE ← elabList lemmas?
+    let nrE ← elabList nrLemmas?
+    let lemmasE ← mkAppM ``List.append #[allE, nrE]
+    let nAll := (← peelList allE).size
+    let lemmas := (← peelList allE) ++ (← peelList nrE)
+    let certs ← lemmas.mapIdxM fun i L =>
+      if i < nAll then (lemmaCertificate L : MetaM Expr)
+      else match criteria? with
+        | some R => lemmaCertificateOn R L
+        | none => throwError "source_table: the lemmas of `with_nonredundant` hold on the \
+            traces the criteria keep, and this table is over every trace"
     -- the unfolding runs compiled, here in the elaborator
     let D ← withSearchOptions A.D
     let tableE ← match goals? with
@@ -437,11 +457,16 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
     let checkScope := (← getEnv).contains scopeB
     for d in table, k in [0:table.length] do
       let entryName := name ++ Name.mkSimple s!"entry{k}"
-      -- each seed holds: the seeded lemma's certificate (`ReusableLemma.seeded_holds`)
+      -- each seed holds: the seeded lemma's certificate (`ReusableLemma.seeded_holds`, or
+      -- `seeded_holdsOn` for a lemma of `with_nonredundant`)
       let seedsHold ← d.seedLemmas.toArray.mapM fun (i, offM, offT) => do
         let some L := lemmas[i]? | throwError "source_table: a seed without its lemma"
-        mkAppOptM `Tamalean.Core.ReusableLemma.seeded_holds
-          #[sig, registry, L, certs[i]!, mkNatLit offM, mkNatLit offT, NR]
+        if i < nAll then
+          mkAppOptM `Tamalean.Core.ReusableLemma.seeded_holds
+            #[sig, registry, L, certs[i]!, mkNatLit offM, mkNatLit offT, NR]
+        else
+          mkAppOptM `Tamalean.Core.ReusableLemma.seeded_holdsOn
+            #[sig, registry, L, NR, certs[i]!, mkNatLit offM, mkNatLit offT]
       let st ← emitEntry T sc cache entryName d seedsHold
       let inScope ← if checkScope then do
           let v ← kernelWhnf (mkAppN (mkConst scopeB) #[sig, theory, mkConst entryName])
@@ -498,29 +523,33 @@ evaluates the plan checker on each entry's plan, with the reflected closer of ea
 search judged closed, and a leaf only a test of a theory closes is a theorem proved in Lean's
 context, or, where Lean's automation does not close it, emitted open and reported.
 
-`source_table T for registry goals [q₁, …] with [L₁, …] fuel n` — the table of the goals
-`KU(q₁)`, … alone (`Search.patternGoal`: the goal of a fresh name for a metavariable), each
-refined by the proved lemmas `L₁`, … (`ReusableLemma`, each with its certificate, as `certify`'s
-`with` clause takes them), with the fuel `n` for the search that drops a branch.  Each entry
+`source_table T for registry goals [q₁, …] with [L₁, …] with_nonredundant [M₁, …] fuel n` — the
+table of the goals `KU(q₁)`, … alone (`Search.patternGoal`: the goal of a fresh name for a
+metavariable), each refined by the proved lemmas `L₁`, … (`ReusableLemma`, each with its
+certificate, as `certify`'s `with` clause takes them) and `M₁`, …, which hold on the traces the
+criteria keep (`ReusableLemma.HoldsOn`, as `certify`'s `with_nonredundant` clause takes them: a
+sources lemma about `KU`, say), with the fuel `n` for the search that drops a branch.  Each entry
 starts from its goal with the lemmas seeded in front (`SourceEntry.seeds`), its partial
 deconstructions refined by their instances (`Search.refineMove?`), and its certificate cites each
-lemma's (`ReusableLemma.seeded_holds`).  Such a table has an entry for every goal asked for, in the
+lemma's (`ReusableLemma.seeded_holds`, `ReusableLemma.seeded_holdsOn`).  Such a table has an entry for every goal asked for, in the
 completeness statements' scope or not.  Over a theory with deconstruction rules of its own (an
 equational builtin) the command makes a table only of goals asked for, and only where normal
 deduction is among the criteria (`normalDeductionAmong`), which ends the chains. -/
 syntax (name := sourceTableStx) "source_table " ident " for " term:max
-  (&" goals " term:max (" with " term:max)?)? (&" fuel " num)? : command
+  (&" goals " term:max (" with " term:max)? (&" with_nonredundant " term:max)?)? (&" fuel " num)? :
+    command
 
 /-- `source_table_all_traces T for registry` — `source_table` with the data of no criteria: the
 table over every trace, certified there.  Refused over a theory with deconstruction rules of its
-own. -/
+own.  It seeds no lemma, as `certify_all_traces` seeds none that holds on the traces the criteria
+keep only. -/
 syntax (name := sourceTableAllTracesStx) "source_table_all_traces " ident " for " term : command
 
 elab_rules : command
-  | `(command| source_table $T:ident for $registry $[goals $goals? $[with $lemmas?]?]?
-        $[fuel $fuel?]?) => do
+  | `(command| source_table $T:ident for $registry
+        $[goals $goals? $[with $lemmas?]? $[with_nonredundant $nrLemmas?]?]? $[fuel $fuel?]?) => do
       sourceTableCore ((← getCurrNamespace) ++ T.getId) registry false goals? lemmas?.join
-        (fuel?.map (·.getNat))
+        (fuel?.map (·.getNat)) nrLemmas?.join
   | `(command| source_table_all_traces $T:ident for $registry:term) => do
       sourceTableCore ((← getCurrNamespace) ++ T.getId) registry true
 
