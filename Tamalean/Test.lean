@@ -95,6 +95,7 @@ public import Tamalean.Test.Semantics.WitnessChecks
 public import Tamalean.Test.Sources.GraphSources
 public import Tamalean.Test.Sources.InvariantGraphSources
 public import Tamalean.Test.Sources.MultisetSources
+public import Tamalean.Test.Sources.RefinedEntry
 public import Tamalean.Test.Sources.SeededEntry
 public import Tamalean.Test.Sources.SignatureSource
 public import Tamalean.Test.Sources.SourceCases
