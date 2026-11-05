@@ -26,50 +26,50 @@ variable {Sig : GProtocolSignature}
 
 /-- **Encoding a read-back encoding gives it back**, at one offset. -/
 theorem encodeMetas_decodeMetas (off : Nat) :
-    ∀ u : Sig.GTerm, (Search.decodeMetas off u).encodeMetas off = u := by
+    ∀ u : Sig.GTerm, (GTermPattern.decodeMetas off u).encodeMetas off = u := by
   intro u
   induction u using GTerm.inductionOn with
   | fresh k =>
       by_cases h : off ≤ k
-      · simp only [Search.decodeMetas, h, ↓reduceIte, GTermPattern.encodeMetas]
+      · simp only [GTermPattern.decodeMetas, h, ↓reduceIte, GTermPattern.encodeMetas]
         congr 1
         omega
-      · simp [Search.decodeMetas, h, GTermPattern.encodeMetas]
+      · simp [GTermPattern.decodeMetas, h, GTermPattern.encodeMetas]
   | const c => rfl
   | func f args ih =>
       have key : ∀ xs : List Sig.GTerm, (∀ x ∈ xs, x ∈ args) →
-          (Search.decodeMetasList off xs).map (GTermPattern.encodeMetas off) = xs := by
+          (GTermPattern.decodeMetasList off xs).map (GTermPattern.encodeMetas off) = xs := by
         intro xs
         induction xs with
         | nil => intro _; rfl
         | cons x xs ihx =>
             intro hxs
-            simp only [Search.decodeMetasList, List.map_cons]
+            simp only [GTermPattern.decodeMetasList, List.map_cons]
             rw [ih x (hxs x List.mem_cons_self),
               ihx fun y hy => hxs y (List.mem_cons_of_mem _ hy)]
-      simp only [Search.decodeMetas, GTermPattern.encodeMetas_func]
+      simp only [GTermPattern.decodeMetas, GTermPattern.encodeMetas_func]
       rw [key args fun _ h => h]
 
 /-- **A read-back encoding has its fresh names below the offset.** -/
 theorem freshCeil_decodeMetas (off : Nat) :
-    ∀ u : Sig.GTerm, (Search.decodeMetas off u).freshCeil ≤ off := by
+    ∀ u : Sig.GTerm, (GTermPattern.decodeMetas off u).freshCeil ≤ off := by
   intro u
   induction u using GTerm.inductionOn with
   | fresh k =>
       by_cases h : off ≤ k
-      · simp [Search.decodeMetas, h, GTermPattern.freshCeil]
-      · simp only [Search.decodeMetas, h, ↓reduceIte, GTermPattern.freshCeil]
+      · simp [GTermPattern.decodeMetas, h, GTermPattern.freshCeil]
+      · simp only [GTermPattern.decodeMetas, h, ↓reduceIte, GTermPattern.freshCeil]
         omega
-  | const c => simp [Search.decodeMetas, GTermPattern.freshCeil]
+  | const c => simp [GTermPattern.decodeMetas, GTermPattern.freshCeil]
   | func f args ih =>
       have key : ∀ xs : List Sig.GTerm, (∀ x ∈ xs, x ∈ args) →
-          GTermPattern.freshCeilList (Search.decodeMetasList off xs) ≤ off := by
+          GTermPattern.freshCeilList (GTermPattern.decodeMetasList off xs) ≤ off := by
         intro xs
         induction xs with
         | nil => intro _; exact Nat.zero_le _
         | cons x xs ihx =>
             intro hxs
-            simp only [Search.decodeMetasList, GTermPattern.freshCeilList]
+            simp only [GTermPattern.decodeMetasList, GTermPattern.freshCeilList]
             exact Nat.max_le.mpr ⟨ih x (hxs x List.mem_cons_self),
               ihx fun y hy => hxs y (List.mem_cons_of_mem _ hy)⟩
       exact key args fun _ h => h

@@ -245,7 +245,7 @@ open Pads in
 -- the readback is total: an atom at or above the offset reads as a metavariable, whether or not
 -- it encodes one of the term.  No carrier here returns such an atom; were one to, for `?3`, the
 -- replacement would name `?9`, which the reduction rejects although the two are equal
-#guard (Search.decodeMetas 0 (.func .xor [.fresh 3, .fresh 9]) : PatX) == xorP (mx 3) (mx 9)
+#guard (GTermPattern.decodeMetas 0 (.func .xor [.fresh 3, .fresh 9]) : PatX) == xorP (mx 3) (mx 9)
 
 open Pads in
 /-- **Rejected: a replacement that reads back with a metavariable the term lacks.** -/
