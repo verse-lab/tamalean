@@ -271,7 +271,6 @@ import all Tamalean.Theories.Xor.Deduction
 import all Tamalean.Theories.Xor.DeductionClosure
 import all Tamalean.Theories.Xor.DeductionPatterns
 import all Tamalean.Theories.Xor.Exposure
-import all Tamalean.Theories.Xor.Extraction
 import all Tamalean.Theories.Xor.FreshSubterm
 import all Tamalean.Theories.Xor.LeafAttr
 import all Tamalean.Theories.Xor.Leaves
