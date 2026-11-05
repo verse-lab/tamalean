@@ -97,10 +97,10 @@ the criteria's data `D` (the data of no criteria for a statement over every
 trace): the seed, and every case of a reduction the plan checker accepts at a context it reaches
 (`checkReductionFromG`), in any order, whose data pass the shape tests of the scope
 (`Reduction.dataPasses`, `ShapeTest.scope`: the bindings of an instance, the target of a
-rewriting and the term an equation of a group is solved for apply no destructor, have every
-application at its symbol's arity and no public name with a prime), whose rewriting, if it is one,
-mentions no variable a formula of the context binds (`Reduction.fitsBinders`), from a supply that
-bounds the
+rewriting, the term an equation of a group is solved for and the sides of a split by variants
+apply no destructor, have every application at its symbol's arity and no public name with a
+prime), whose rewriting, if it is one, mentions no variable a formula of the context binds
+(`Reduction.fitsBinders`), from a supply that bounds the
 context (`Supply.Bounds`: above its metavariables and its slots, so the names a case takes are
 new).  What the search reaches (`SearchReachable.reached`: its moves have such data where the
 context has no name with a prime), the leaves of a plan whose data are such, checked with data

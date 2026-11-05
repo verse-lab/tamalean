@@ -1165,7 +1165,7 @@ argument-wise at every constructor (`ModelScope.argwise`). -/
 theorem ModelScope.carrierFacts {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     (M : ModelScope registry D) : CarrierFacts registry where
   invariant := .of_nil M.theory.2.1 M.theory.2.2
-  search := .of_structural M.theory.1 M.theory.2.2
+  search := .of_structural M.theory.1 M.theory.2.1 M.theory.2.2
   terms := .of_structural M.theory.1 M.argwise
 
 /-- **Every graph source of a model of the scope keeps the invariant**

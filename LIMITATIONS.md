@@ -2808,15 +2808,17 @@ are a plan's leaves: both carry a bounding supply down from the root, every case
 of a checked reduction being bounded by its supply,
 `checkReductionFromR_bounds`). The data are
 what a plan supplies of its own and a case then contains: the bindings of an
-instance, the target of a rewriting and the term an equation of a group is
-solved for (`solveFor`), which must pass the shape tests of the
+instance, the target of a rewriting, the term an equation of a group is
+solved for (`solveFor`) and the two sides of a split by the variants of an
+equation, which must pass the shape tests of the
 scope (`Reduction.dataPasses`, `ShapeTest.scope`: no destructor, every symbol at
 its arity, no public name with a prime). The
 checker does not refuse other data, and a plan with them is sound; its leaves
 are just outside the statements. The search skips such moves (`acceptedMoves`,
-`Reduction.dataChecked`, the first two tests, each on its own; its three generators that supply data test them, the
-saturation's bindings, a rewriting's target and the solution of an equation in a
-group, so the filter drops nothing they propose), which no lemma of the tests and examples proposes. A rewriting must
+`Reduction.dataChecked`, the first two tests, each on its own; its generators that supply data test them, the
+saturation's bindings, a rewriting's target, the solution of an equation in a
+group and the sides of a split by variants, so the filter drops nothing they
+propose), which no lemma of the tests and examples proposes. A rewriting must
 also leave alone the variables a formula of its context binds
 (`Reduction.fitsBinders`): its source is its target, or fails the shape tests,
 or mentions no such variable. Below its binder, a rewriting can drop the
@@ -2948,7 +2950,7 @@ trace (`condB_of_sortMet`) and the closer of a sort condition (`leafCloses_of_so
 | Fact | Meaning | Read by | On a model of the scope |
 |---|---|---|---|
 | `NoTheoryCases.solveFor`, `.splitGroupAtoms`, `.variants`, `.defVariants`, `.sortVariants`, `.constructionNormal` | the checker refuses each reduction of an equational theory, so none of their cases occurs in a context it reaches | every case of a reduction is pieces in front of its context or a rewrite of it (`checkReductionFrom_decomposition`), so the invariant (`Reached.holds`) and the seed's realization (`Reached.holds_seed`) | no table of variants and no group |
-| `SearchFacts.dataPass` | the search's moves at a context that passes a test supply data that pass it | the search's leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | over a structural carrier without a group, the rewriting and the solution of an equation in a group take no move, and the saturation binds parts of the context (`SearchNames.dac_of_mem_acceptedMoves`) |
+| `SearchFacts.dataPass` | the search's moves at a context that passes a test supply data that pass it | the search's leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | over a structural carrier without a table of variants and without a group, the rewriting, the splits by variants and the solution of an equation in a group take no move, and the saturation binds parts of the context (`SearchNames.dac_of_mem_acceptedMoves`) |
 | `TermFacts.equatedValues` | two patterns the check equates after the definitions have one value under every valuation | the walk behind a `KD` of a variable; the construction does not: the check's equated patterns have one normal form under its valuation on every carrier (`normTerm_eval_eq_of_equated`, from `openEq_sound`), which the built trace's equations, instances and actions read | over a structural carrier, two patterns without destructors equal as open terms have one value (`eval_eq_of_openEq`) |
 | `TermFacts.constructorsNormal` | normalization commutes with every constructor | the built trace's values are the construction's and the check's comparisons drop the normalizer: the criteria the built trace meets (`SolvedPre.normTerm_eval`), the saturation's matches; two observed `KU`s equal as open terms are one pattern (`SolvedPre.res_eq_of_eval`), which the criteria and the replay's syntactic merges read (`SolvedPre.classRep_eq_of_ku`), while the rest of the replay reads normal forms and the argument-wise gate at a split head (`SolvedPre.stepless_func`, `logsB_kuStep`); two facts without destructors of one normal form are one (`resFact_eq_of_factsUnified`); every rewriting the checker accepts whose data pass the shape tests fits the binders (`TermFacts.openEqSyntactic`), so the search's and the plans' leaves are contexts the checker reaches | a structural carrier |
 | `TermFacts.argwise` | the carrier's argument-wise gate admits every constructor | the split of a `KU`, the criteria the built trace meets, the walk behind a `KD` of a variable, and the moves of an equation, a sort condition and a fresh name two nodes take | `ModelScope.argwise` |

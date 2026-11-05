@@ -537,6 +537,10 @@ theorem Reduction.dataPasses_inf {P Q : ShapeTest Sig} {r : Reduction Sig}
       simp only [Reduction.dataPasses] at hP hQ ⊢
       rw [GTermPattern.passes_inf, hP, hQ]
       rfl
+  | variants l r =>
+      simp only [Reduction.dataPasses, Bool.and_eq_true] at hP hQ ⊢
+      rw [GTermPattern.passes_inf, GTermPattern.passes_inf, hP.1, hQ.1, hP.2, hQ.2]
+      exact ⟨rfl, rfl⟩
   | _ => rfl
 
 /-- **Data that pass each test of the scope pass the scope's tests.** -/
