@@ -638,7 +638,8 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   whose instances its plan may take and which its cases leave out
   (`SourceEntry.seeds`); its certificate cites each lemma's theorem
   (`SourceEntry.CheckedOn.seedsHold`). `source_table … goals [q] with [L]`
-  computes such entries, and the unfolding refines a partial deconstruction
+  computes such entries (`with_nonredundant [L]` for a lemma proved over the
+  traces the criteria keep), and the unfolding refines a partial deconstruction
   with the seeds' instances, as Tamarin's refined sources do (§2); such an
   entry is outside the scope. A refined case that stays open keeps the
   instance and the parts of it the refinement opened, which Tamarin removes
@@ -3651,8 +3652,9 @@ Limits of this split:
   over the traces the criteria keep, one over every trace through the bridge, so a
   counterexample it refutes is on such a trace; `certify_all_traces` refutes over
   every trace and takes no lemma of the first kind (its goal has no
-  `R.NonRedundant`). A source table's entry may seed such a lemma too, its
-  certificate over the same traces citing `ReusableLemma.seeded_holdsOn`. A lemma
+  `R.NonRedundant`). A source table's entry may seed such a lemma too
+  (`source_table … with_nonredundant [L]`), its certificate over the same traces
+  citing `ReusableLemma.seeded_holdsOn`. A lemma
   proved over every trace, through the bridge or by `certify_all_traces`, or
   against the full attacker (`ReusableLemma.ofFullAttacker`, §3), is reused with
   `with`. The completeness statements take reused lemmas that hold on every trace
