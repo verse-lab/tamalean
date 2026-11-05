@@ -566,11 +566,7 @@ honest output supplies that premise by an edge (`KeyedOrigin.directCase`),
 which the sender's cases cover, and which an honest run takes. An honest Diffie–Hellman key has no case. Each certificate is the invariant's proof,
 which finds the witness in the trace (`exposure_origin`,
 `KeyedOrigin.source_steps`, `keyGuard_secret`), with the renaming lemma
-(`GraphSource.extendsOn_of_goalCoversOn`, `GraphSourceCasesSound.lean`). On
-LAK06 the extraction from the name's own outputs goes in front of the
-analysis's cases (`TheoryExtraction.ownOutputGraphCases`,
-`GraphSource.withCases`), which keeps the certificate. It reads the rule of the
-step that took the name off the context, and takes it as the registry has it.
+(`GraphSource.extendsOn_of_goalCoversOn`, `GraphSourceCasesSound.lean`).
 
 The constructions at the goal are cases only over every trace: normal
 construction, among the criteria of a model over Diffie–Hellman or xor, keeps
@@ -585,10 +581,10 @@ reads it. The first certificate follows from the second
 left out has a construction at the goal at a symbol of the theory, which the
 model checks by `decide` (`stepsAreTheoryConstructions`), and that construction
 would conclude the goal's term, which is off the layer
-(`onLayer_of_constructionAtGoal`). LAK06 registers both forms of the exposure
-analysis; `dh.spthy`'s base model registers the forms over every trace only, and
-for its criteria the table entries refined by `types` instead. The keyed origin
-has the form over every trace only. A model over multiset union whose carrier collapses no constructor
+(`onLayer_of_constructionAtGoal`). `dh.spthy`'s base model and LAK06 register
+the forms over every trace only, and for their criteria table entries instead
+(refined by `types` on `dh.spthy`). The keyed origin has the form over every
+trace only. A model over multiset union whose carrier collapses no constructor
 to a name registers one (`emitExposureSources`, `FreshSafeOnConstructors`),
 which both tactics read: it has no construction at a collapsing symbol.
 Every tactic hands the graph sources to the search and to the plan checker:
@@ -622,14 +618,9 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   (`Exposure.graphSource_keepsInvariant`, `GraphSource.KeepsInvariant.ofParts`),
   where its table is the analysis's and the rule of each terminal site logs an
   action or reads no `KD` (`Exposure.witnessesFollowedB`, decided per model).
-  The extraction from a name's own outputs keeps it too, in front of a source
-  that does (`TheoryExtraction.withOwnOutputs_keepsInvariant`,
-  `GraphSource.KeepsInvariant.withCases`): its cases are built of parts that
-  fit, an edge from the output into its receipt and a chain from the receipt
-  into the `coerce` among them. The test admits the exposure and the
-  possibility analyses together in the form `certify` reads on `dh.spthy`,
-  LAK06's graph sources (the exposure analysis with the own outputs in front),
-  and the exposure analysis the frontend registers for
+  The test admits the exposure and the possibility analyses together on
+  `dh.spthy`, LAK06's table entry with its table, and the exposure analysis the
+  frontend registers for
   `multiset_secrecy.spthy`, each with its certificate. The keyed origin is not
   proved yet, so the models that register it (Diffie–Hellman, over every trace)
   are outside the scope, as is a table with an entry refined by lemmas (its
@@ -786,12 +777,15 @@ What each model still needs, besides goals in normal form (above):
   read before the generic `KU` source;
 - [ ] **xor, LAK06** (`Examples/Xor`: the `ExposureLaw` sources, `Secrecy.lean`,
   `Lemmas.lean`; `Test/Reuse/LemmasXor.lean`, `Test/Attacker/XorGap.lean`,
-  `Test/Search/DeadEndsXor.lean`): the command accepts LAK06's goals (normal
-  deduction is among its criteria), and its entries of `KU` of a fresh name and
-  of `h(?0)` have three cases each and no partial deconstruction, since LAK06
-  outputs no sum at the root; a model that does gets cases where a `d_xor` step
-  leaves its key open and a projection follows (§3.2): a split of the step on
-  the variants of the sum would end them;
+  `Test/Search/DeadEndsXor.lean`): for its criteria LAK06 registers the table
+  entry of `KU` of a fresh name (normal deduction is among its criteria), which
+  has three cases and no partial deconstruction, since LAK06 outputs no sum at
+  the root; the exposure analysis stays over every trace. The entry of
+  `KU(h(?0))`, which Tamarin precomputes too, is not registered: no lemma's
+  proof reads it (`helpingSecrecy`'s plan is the same with it). A model that
+  outputs a sum (the pair-gap test) gets cases where a `d_xor` step leaves its
+  key open and a projection follows (§3.2): a split of the step on the variants
+  of the sum would end them;
 - [ ] **multiset union**: every model under `builtins: multiset`, whose
   frontend registers the exposure analysis's source (`emitExposureSources`):
   `multiset_secrecy.spthy`, `multiset_forward.spthy`, `union_elements.spthy`,
@@ -1194,14 +1188,12 @@ What a multiset model's sources do not do, each of which stops `certify`:
   (`senc(…)`, `h(…)`) and every `KD` have none, as in a model over
   Diffie-Hellman or xor, and `certify` solves them by the rules
   (`rawAttackerMoves`), until its bounds or its fuel stop it.
-- **No extraction through a union.** The cases extracted from the outputs of
-  a name's own step through a symbol of the theory (`TheoryExtraction`, which
-  the xor models put in front of their exposure source's) are not registered
-  for a multiset model: no move through a union is stated (`TheoryMove`), and
-  the frontend adds none. `certify` reports no attack on a false secrecy lemma
-  of a multiset model whose name only a union deconstruction brings out
-  (`Tamalean/Test/Attacker/UnionGap.lean`, above, and the attack by
-  `witness`).
+- **No extraction through a union.** No case of a multiset model's source
+  lays out how a name comes out of an output through a union: its source is the
+  exposure analysis's, and it has no table (§2). `certify` reports no attack on
+  a false secrecy lemma of a multiset model whose name only a union
+  deconstruction brings out (`Tamalean/Test/Attacker/UnionGap.lean`, above,
+  and the attack by `witness`).
 
 The analyses and source theorems that are still stated for a registry without
 union deconstruction (`StandardWith thys`, whose union symbols default to
@@ -1225,19 +1217,10 @@ What covers a multiset model's registry besides (`StandardWith thys unions`,
 conclude `KU` (`ku_producer_classification`) and the induction over attacker
 knowledge.
 
-The exposure sources of the two xor models (LAK06 and the pair-gap test) have,
-in front of the analysis's cases, the cases *extracted from the outputs of the
-step that generated the name* (`TheoryExtraction.ownOutputGraphCases`,
-`GraphSource.withCases`): the step that took the name, the receipt of its
-output, and the chain from the receipt to the `coerce` of the name, which the
-search unfolds along the deconstruction rules, `d_xor_0` included. The path to
-the name may cross a sum: the key is then the sibling, cancelled by `d_xor_0`
-(`Xor.cancelMoves`). These cases do not cover: the attacker can cancel a summand
-without knowing it (from `KU` of the sum and `KD` of the summand, with
-`d_xor_1`), and a name can leave through another step's output. So the
-analysis's cases stay, and the list keeps its certificate, since more cases keep
-a cover (`GraphSource.ExtendsOn.withCases`). A model states the moves through
-its theory's symbols as data (`TheoryMove`); only xor has them.
+The two xor models (LAK06 and the pair-gap test) take a fresh name's source for
+their criteria from the table entry of `KU(?0)` (§2), whose cases receive the
+outputs and unfold the chains from them along the deconstruction rules,
+`d_xor_0` included; over every trace LAK06 keeps the exposure analysis.
 
 Action-origin reductions also use exact syntactic constraint lookup. The
 rule's action is unified with the action looked up (§1.2): a case has the rule's node (identity, side conditions,
@@ -2866,12 +2849,7 @@ that each witness concludes no `KD`) and the rule of each terminal site logs an
 action or reads no `KD` (`Exposure.witnessesFollowedB`, decided per model): the
 case adds no edge or chain after its witness. A source with further cases in front
 of its own keeps the invariant where both parts do
-(`GraphSource.KeepsInvariant.withCases`), as LAK06's exposure analysis with the
-extraction from a name's own outputs in front
-(`TheoryExtraction.withOwnOutputs_keepsInvariant`): a `coerce`, the step that
-took the name, of a rule the source looks up among the registry's, followed by
-the edge from its output into the receipt, and the receipt, followed by the chain
-into the `coerce`. Their certificates are over the
+(`GraphSource.KeepsInvariant.withCases`). Their certificates are over the
 criteria's traces, which the model's part does not know, so the statement about a lemma
 asks them (`LemmaScope.sourcesCertified`, beside a table of the scope, whose
 entries need none). The model's part asks nothing of the rules
