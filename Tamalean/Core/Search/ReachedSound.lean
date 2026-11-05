@@ -592,7 +592,7 @@ theorem SearchReachable.bounds {registry : GRuleRegistry Sig}
   induction hl with
   | root => exact Supply.ofCtx_bounds _
   | step _ _ hhead hk ih =>
-      have hm := mem_acceptedMoves_pruned (List.mem_of_head? hhead)
+      have hm := mem_acceptedMoves_pruned hhead
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
       exact checkReductionFromG_bounds registry D ih hcs _
         (List.mem_filter.mp (List.mem_of_getElem? hk)).1
@@ -657,10 +657,10 @@ theorem SearchReachable.reached {registry : GRuleRegistry Sig}
   induction hl with
   | root => exact .seed
   | step hl' _ hhead hk ih =>
-      have hm := mem_acceptedMoves_pruned (List.mem_of_head? hhead)
+      have hm := mem_acceptedMoves_pruned hhead
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
-      have hd := dataChecked_of_mem_acceptedMoves (List.mem_of_head? hhead)
-      have hds := Reduction.dataPasses_scope hd.1 (hs _ _ _ _ ih (List.mem_of_head? hhead)) hd.2
+      have hd := dataChecked_of_mem_acceptedMoves hhead
+      have hds := Reduction.dataPasses_scope hd.1 (hs _ _ _ _ ih hhead) hd.2
       exact .step ih hds (Reduction.fitsBinders_of_check hT hds hcs) hl'.bounds hcs
         (List.mem_filter.mp (List.mem_of_getElem? hk)).1
 

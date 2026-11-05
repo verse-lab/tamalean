@@ -2540,7 +2540,12 @@ any declaration whose proof depends on the compiler.)
 `certify` ends in a checked proof, a checked attack, or out of fuel, over the
 leaves the search reaches (`SearchReachable`) and does not close at once: a
 solved leaf yields an attack, and every other open leaf has a move
-(`SearchReachable.move_of_unsolved`). The first comes in two forms. The general
+(`SearchReachable.move_of_unsolved`). `SearchReachable` steps by any move the
+search accepts, not only the one it takes first, so the statements hold
+whatever order a heuristic gives the moves (`CriteriaData.heuristic`,
+`certify … ranked_by h`, a model's `DefaultHeuristic`): a heuristic changes
+which leaves the search reaches, the plan's size and whether the fuel
+suffices, not what the statements say. The first comes in two forms. The general
 one, whatever the criteria the search runs with on top of the built-in ones
 (`SearchReachable.attack_of_solved_anyCriteria`, on `AnyCriteriaScope`): the
 trace built from the leaf passes the witness check against the lemma's

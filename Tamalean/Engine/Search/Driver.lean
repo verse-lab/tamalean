@@ -494,6 +494,111 @@ completeness statements read (`Search.SearchReachable.reached`). -/
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
   (rankedMoves registry D ctx memo next).filter (·.1.dataChecked)
 
+/-! ## The heuristic's order
+
+The search takes its moves in the order its heuristic gives (`CriteriaData.heuristic`,
+`Refutation.Heuristic`): the moves `acceptedMoves` offers, those that close the leaf at once first,
+unranked, then the others sorted stably by the heuristic's keys (`orderMoves`).  The default
+keeps the search's own order and computes nothing.  A heuristic sees each move as a
+`Candidate`: the goal it answers (`moveGoalView`), the same goal in Tamarin's syntax
+(`tamarinGoalText`, a first version), its cases, the goal's age and the move's place. -/
+
+/-- A term pattern as a heuristic reads it. -/
+def termView : Sig.GTermPattern → TermView
+  | .metaVar m => .var s!"?{m.val}"
+  | .fresh n => .fresh s!"~{n}"
+  | .const c => .pub c
+  | .func f args => .app (Sig.funName f) (args.attach.map fun ⟨a, _⟩ => termView a)
+
+/-- A term in Tamarin's syntax, roughly: `'c'` for a public name, `<a, b>` for a pair. -/
+partial def _root_.Tamalean.Core.Refutation.TermView.text : TermView → String
+  | .fresh n | .var n => n
+  | .pub c => s!"'{c}'"
+  | .app "pair" [a, b] => s!"<{a.text}, {b.text}>"
+  | .app f [] => s!"{f}"
+  | .app f args => s!"{f}({", ".intercalate (args.map TermView.text)})"
+
+/-- **The goal the move `r` answers at `ctx`**, as a heuristic reads it: the fact of a premise it
+solves, the action whose origin it finds, a chain, a split, or its kind. -/
+def moveGoalView (ctx : Ctx Sig) : Reduction Sig → GoalView
+  | .solvePremise t l =>
+      let F? : Option (GFactPattern Sig) :=
+        (nodesAt ctx t).findSome? fun (n : Checker.Node Sig) => n.premise? l
+      match F? with
+      | some (.ProtoFact f args) =>
+          .premise (Sig.factName f) (Sig.persistent f) (args.map termView) l
+      | some (.KU p) => .ku (termView p)
+      | some (.KD p) => .kd (termView p)
+      | some (.In p) => .premise "In" false [termView p] l
+      | some (.Fr p) => .premise "Fr" false [termView p] l
+      | some (.Out p) => .premise "Out" false [termView p] l
+      | none => .other "premise"
+  | .solveAction _ (.ProtoAction a args) => .action (Sig.actionName a) (args.map termView)
+  | .solveAction _ (.KU p) => .ku (termView p)
+  | .solveAction _ (.K p) => .action "K" [termView p]
+  | .solveAction _ (.Fresh p) => .action "Fresh" [termView p]
+  | .chainStep .. => .chain
+  | .decomposeFormula _ => .disjunction
+  | .splitEq .. | .splitAtoms .. | .variants .. | .irreducibleEq .. | .solveFor ..
+  | .splitGroupAtoms .. | .defVariants .. | .sortVariants _ => .split
+  | .openExistsAction _ | .openExistsFormula _ | .openExistsMsg _ => .other "exists"
+  | .instantiate .. => .other "instantiate"
+  | _ => .other "other"
+
+/-- The slot of the step whose goal the move `r` answers, if it is one. -/
+def goalSlot : Reduction Sig → Option TimeMetaId
+  | .solvePremise t _ | .solveAction t _ | .chainStep _ _ t _ => some t
+  | _ => none
+
+/-- **The goal in Tamarin's syntax**, a first version: the kind, the names and the terms, with
+Tamalean's names for slots and variables. -/
+def tamarinGoalText (view : GoalView) (slot : Option TimeMetaId) : String :=
+  let at_ := match slot with
+    | some t => s!" @ #{t.val}"
+    | none => ""
+  let args := fun (ts : List TermView) => ", ".intercalate (ts.map TermView.text)
+  match view with
+  | .premise f p ts i =>
+      s!"{if p then "!" else ""}{f}( {args ts} ) ▶{i}{(slot.map fun t => s!" #{t.val}").getD ""}"
+  | .action a ts => s!"{a}( {args ts} ){at_}"
+  | .ku t => s!"!KU( {t.text} ){at_}"
+  | .kd t => s!"!KD( {t.text} )"
+  | .chain => "(#vl, 0) ~~> (#vr, 1)"
+  | .disjunction => "(φ)  ∥ (ψ)"
+  | .split => "splitEqs(0)"
+  | .other k => k
+
+/-- The move `r`, the `i`-th of the search's order, with `n` cases, at `ctx`, whose supply is
+`next`, as a heuristic sees it. -/
+def candidateOf (ctx : Ctx Sig) (next : Supply) (r : Reduction Sig) (n i : Nat) :
+    Candidate Sig :=
+  let view := moveGoalView ctx r
+  { move := r, view, text := Thunk.mk fun _ => tamarinGoalText view (goalSlot r), cases := n,
+    age := ((goalSlot r).map (·.val)).getD next.slot, order := i }
+
+/-- **The moves `ms` at the leaf `ctx`, in the heuristic's order**: those that close the leaf at
+once first, as they come, then the others sorted stably by the heuristic's keys.  The search's
+own order (`Heuristic.searchOrder`) leaves them as they are. -/
+@[expose] def orderMoves (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
+    (ms : List (Reduction Sig × List (Supply × Ctx Sig))) :
+    List (Reduction Sig × List (Supply × Ctx Sig)) :=
+  match D.heuristic.keys with
+  | none => ms
+  | some keys =>
+      let wins := ms.filter (·.2.isEmpty)
+      let rest := ms.filter (!·.2.isEmpty)
+      let cands := rest.zipIdx.map fun (m, i) => candidateOf ctx next m.1 m.2.length i
+      let ks := keys ⟨D.heuristic.lemma, memo.depth, ctx⟩ cands
+      let keyed := rest.zipIdx.map fun (m, i) => (m, ks.getD i [])
+      wins ++ (keyed.mergeSort fun a b => keyGE a.2 b.2).map (·.1)
+
+/-- **The moves the search takes from**, in the order it takes them: the accepted moves
+(`acceptedMoves`), in the heuristic's order (`orderMoves`). -/
+@[expose] def pickedMoves (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) :
+    List (Reduction Sig × List (Supply × Ctx Sig)) :=
+  orderMoves D ctx memo next (acceptedMoves registry D ctx memo next)
+
 /-- Fold sibling branch results (AND): all must succeed; otherwise the open leaves of every
 branch that fails, with the step `r` taken at `ctx`, whose supply is `next` (with `n` cases),
 prepended to their paths.  `k` is the index of the first result. -/
@@ -573,7 +678,8 @@ costs none and ends where it costs some (`Memo.freeStep`).  The search takes it,
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) (next : Supply) :
     Memo Sig :=
   { Memo.update registry D ctx memo r next with
-    freeRun := if memo.freeStep ctx r then memo.freeRun + 1 else 0 }
+    freeRun := if memo.freeStep ctx r then memo.freeRun + 1 else 0
+    depth := if memo.freeStep ctx r then memo.depth else memo.depth + 1 }
 
 /-- **The fuel left after a step**: all of it after one that costs none (`free`), one less after
 one that costs some, and `none` where such a step finds none left: the search stops there, out
@@ -1017,7 +1123,8 @@ inductive SearchStep (Sig : GProtocolSignature) where
 
 /-- **The search's step at a leaf**: it closes the leaf at once, by its leaf test or a forbidden
 pattern of the criteria (`patternCloses`), and else by the closing suffix (`tryCloseSuffixMin`);
-or it takes the first move `acceptedMoves` offers; or it has none.  One function for the search
+or it takes the first move of `acceptedMoves` in the heuristic's order (`pickedMoves`); or it has
+none.  One function for the search
 (`goGreedyBudget`) and for its model (`SearchReachable`, `searchStep_eq_move`): the model takes
 the same steps. -/
 @[expose] def searchStep (registry : GRuleRegistry Sig)
@@ -1028,7 +1135,7 @@ the same steps. -/
   else match tryCloseSuffixMin registry D next ctx with
     | some suffix => .closes suffix
     | none =>
-      match acceptedMoves registry D ctx memo next with
+      match pickedMoves registry D ctx memo next with
       | [] => .stuck
       | (r, cases) :: _ => .move r cases
 
@@ -1182,7 +1289,7 @@ unexplored ones too, starts from its context's ceilings, as in `outline`. -/
     match closingPlan? registry D.withoutPatterns next ctx with
     | some p => (.closed ctx p, outer)
     | none =>
-      match acceptedMoves registry D ctx memo next with
+      match pickedMoves registry D ctx memo next with
       | [] => (.stuck { next, ctx, memo, fuelOut := false }, spend)
       | (r, cases) :: _ =>
         match _h : fuelAfter (memo.freeStep ctx r) fuel with

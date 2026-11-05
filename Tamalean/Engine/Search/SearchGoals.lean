@@ -311,7 +311,7 @@ and 5 for a leaf where no goal is open or blocked. -/
 def tableRank (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (l : OpenLeaf Sig) : Nat :=
   let move := if l.fuelOut || l.unexplored then
-      (acceptedMoves registry D l.ctx l.memo l.next).head?
+      (pickedMoves registry D l.ctx l.memo l.next).head?
     else none
   match move with
   | some _ => 0
@@ -419,7 +419,7 @@ def leafVerdict (registry : GRuleRegistry Sig)
   | .ok none => { deadEnd := .solved, goals := openGoals registry D l.ctx l.memo l.next }
   | .ok (some f) =>
       let move := if l.fuelOut || l.unexplored then
-          (acceptedMoves registry D l.ctx l.memo l.next).head?
+          (pickedMoves registry D l.ctx l.memo l.next).head?
         else none
       match move with
       | some (r, _) =>
@@ -997,7 +997,7 @@ def nodeStep (registry : GRuleRegistry Sig)
       | .ok d => .ok (.closes d)
       | .error e => .error s!"the closing plan: {e}"
   | none =>
-      match acceptedMoves registry D ctx {} next with
+      match pickedMoves registry D ctx {} next with
       | (r, _) :: _ =>
           match Checker.encRed registry r with
           | some d => .ok (.move d)
@@ -1009,7 +1009,7 @@ take next, or, when there is none, the dead end. -/
 def nodeReport (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) :
     String :=
-  match acceptedMoves registry D ctx {} (Supply.ofCtx ctx) with
+  match pickedMoves registry D ctx {} (Supply.ofCtx ctx) with
   | (r, _) :: _ =>
       let (pr, raw) := leafPrinters registry ctx
       s!"this leaf is no dead end: the search's next move here: {moveText pr raw ctx r}"

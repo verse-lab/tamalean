@@ -426,7 +426,7 @@ theorem goGreedyBudget_kept (registry : GRuleRegistry Sig)
       | none => rw [goGreedyBudget_outOfFuel hs hf] at h; cases h
       | some fuel' =>
           rw [goGreedyBudget_move hs hf] at h
-          have hmem := List.mem_of_head? (searchStep_eq_move hs).2
+          have hmem := (searchStep_eq_move hs).2
           have hpr : prunedCasesR registry D next ctx r = some cases :=
             mem_acceptedMoves_pruned hmem
           have hd := (dataChecked_of_mem_acceptedMoves hmem).1
