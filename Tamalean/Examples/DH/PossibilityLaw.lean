@@ -33,10 +33,11 @@ closes `KU` of an honest DH key with no case, where Tamarin splits `KU('g'^(~x*~
 cases per role and closes each.
 
 The file registers the model's graph sources.  For the traces its criteria keep, which `certify`
-reads, the source of a signature is Tamarin's refined source: the table entry of
-`KU(sign(?0, ?1))` refined by the sources lemma `types` (`signatureTable`).  Over every trace,
-which `certify_all_traces` reads, the table has no entry (it needs the criteria), and the
-signature source of `SignatureCheck.lean` answers instead.
+reads, the sources of a signature and of a fresh name are Tamarin's refined sources: the table
+entries of `KU(sign(?0, ?1))` and of `KU(?0)` for a fresh name, refined by the sources lemma
+`types` (`signatureTable`, `freshTable`).  Over every trace, which `certify_all_traces` reads,
+the tables have no entry (they need the criteria), and the signature source of
+`SignatureCheck.lean` and the exposure analysis of `ExposureLaw.lean` answer instead.
 -/
 
 public section
@@ -143,43 +144,40 @@ receipt of Alice's or Bob's signed output, each with the sender's session solved
 source_table signatureTable for baseRegistry goals [.func .sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩]]
   with [types]
 
+/-! **The source of a fresh name**, Tamarin's refined source of `KU(~t.1)`: the table `freshTable`
+with the entry of `KU(?0)` for a fresh name `?0`, refined by `types`, which applies where an
+honest step of the using context takes the name (`honestFreshGuard`).  Its cases are
+`Corrupt_Ltk`'s output received, and the attacker's generation of the name (`gen_fresh`).  The
+search that drops a branch needs fuel 4 here: at fuel 0 four branches stay cases, in which a
+chain from Alice's `'g'^~x` takes `d_exp` and ends at `'g'^(~x * ?y)`, which the goal sorts
+fresh; the variants of the exponentiation show that it is `'g'` or an exponentiation, never a
+fresh name. -/
+
+source_table freshTable for baseRegistry goals [.metaVar ⟨0⟩] with [types] fuel 4
+
 open Tamalean.Core.Refutation.Checker in
 /-- **The graph sources for the traces the model's criteria keep**, which the other tactics
-read: the source of a signature (`signatureTable`), in front; the exposure analysis, without the
-constructions at `exp`, `mult` and `inv` at the goal, which normal construction rules out there;
-and the possibility analysis. -/
+read: the source of a signature (`signatureTable`) and of a fresh name (`freshTable`), Tamarin's
+refined sources; and the possibility analysis of the DH keys. -/
 @[expose] def graphSourcesUnderCriteria : List (GraphSource protocolSig) :=
-  SourceEntry.graphSources signatureTable ++
-  [Exposure.graphSource baseRegistry (fun _ => false) ExposureLaw.table,
-   keyGraphSource baseRegistry view.S names]
+  SourceEntry.graphSources signatureTable ++ SourceEntry.graphSources freshTable ++
+  [keyGraphSource baseRegistry view.S names]
 
 open Tamalean.Core.Refutation.Checker in
 instance : DefaultGraphSourcesUnderCriteria baseRegistry := ⟨graphSourcesUnderCriteria⟩
 
-/-- **The model's criteria have normal construction**, for the theory's symbols. -/
-theorem normalConstruction_of_nonRedundant (dt : GDetailedTrace protocolSig)
-    (h : (HasRedundancyCriteria.criteria (registry := baseRegistry)).NonRedundant dt) :
-    normalConstructionCriterion baseRegistryDeductionOrder.deduction.normal.inT dt :=
-  (Builtin.nonRedundant_iff_deductionOrderFresh.mp h).1
-
 open Tamalean.Core.Refutation.Checker in
-/-- **Their certificate over the traces the criteria keep**: the table's (`signatureTable.checked`,
-which cites `types`' theorem), and the analyses', the constructions left out at the theory's
-symbols (`stepsAreTheoryConstructions`, decided). -/
+/-- **Their certificate over the traces the criteria keep**: the tables' (`signatureTable.checked`,
+`freshTable.checked`, which cite `types`' theorem), and the possibility analysis's. -/
 instance : CertifiedGraphSourcesOn baseRegistry
     (HasRedundancyCriteria.criteria (registry := baseRegistry)).NonRedundant
     graphSourcesUnderCriteria :=
   ⟨by
     simp only [graphSourcesUnderCriteria, List.mem_append, List.mem_cons, List.not_mem_nil,
       or_false]
-    rintro g (hg | rfl | rfl)
+    rintro g ((hg | hg) | rfl)
     · exact SourceEntry.graphSourcesExtendOn baseRegistry _ signatureTable.checked g hg
-    · exact fun hv hn => Exposure.graphSource_optimized_extendsOn baseRegistry ExposureLaw.dhOpen
-        ExposureLaw.law ExposureLaw.noUnion ExposureLaw.consts ExposureLaw.payload
-        ExposureLaw.frFromFresh
-        (Exposure.collapseLaw_of_argwise (collapse := fun f => !baseRegistry.theory.argwise f) _
-          fun f hf => by simpa using hf)
-        ExposureLaw.table_valid (by decide +kernel) _ normalConstruction_of_nonRedundant hv hn
+    · exact SourceEntry.graphSourcesExtendOn baseRegistry _ freshTable.checked g hg
     · exact fun hv hn => keyGraphSource_extendsOn baseRegistry view carrier rfl names table
         table_valid ExposureLaw.payload ExposureLaw.frFromFresh _ hv hn⟩
 
