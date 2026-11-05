@@ -265,8 +265,9 @@ example : CertifiedGraphSources baseRegistry PossibilityLaw.graphSources := infe
    ["coerce", "Alice_recvAndSend", "isend"], ["coerce", "Bob_recvAndSend", "fr", "isend"],
    ["coerce", "ku_sign"], ["ku_sign"]]
 
-/-- The model registers them for its criteria, with their certificate over the traces the criteria
-keep. -/
+/-- For its criteria the model registers the table entry of `KU(sign(?0, ?1))` refined by `types`
+in place of the keyed origin (`PossibilityLaw.signatureTable`), and the two analyses, with their
+certificate over the traces the criteria keep. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := baseRegistry) =
     PossibilityLaw.graphSourcesUnderCriteria := rfl
 

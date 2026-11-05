@@ -16,9 +16,10 @@ receives `y` inside the message `m`, either the attacker knew `y` before, or Bob
 signed messages: without it, every lemma loops on "the signature came out of a message
 that contains it".
 
-`types` cannot play that role here: a source case can only name facts available earlier, and
-`types` concludes an action (`OUT_BOB`) and a time ordering.  The plan search needs the
-corresponding refinement for signatures:
+For the traces the model's criteria keep, `types` plays that role here too: the table entry of
+`KU(sign(?0, ?1))` refined by it is Tamarin's refined source (`PossibilityLaw.signatureTable`).
+Over every trace there is no such entry, as the table needs the criteria; there the search uses
+the corresponding refinement for signatures:
 
   if the attacker knows `sign(m, k)`, then an honest step output `sign(m, k)` earlier,
   or the attacker knew `m` and `k` earlier (the premises of Tamarin's construction rule).
@@ -34,11 +35,10 @@ model supplies only data, checked by `decide`:
 The check (`checked`) walks every protocol output: `sign` occurs only at an output's root, and
 a signature can sit elsewhere only inside parts the sender received (Alice's echoed `Y`, Bob's
 `X`) or that hold no signature (the registered keys, the ephemerals, the agents' names).
-`types` itself is still proved by hand, by induction over the trace (`Types.lean`); the plan
-search does not use it.
+`types` itself is proved by hand, by induction over the trace (`Types.lean`).
 
 The source is a graph source of `KU(sign(m, k))` (`KeyedOrigin.graphSource`, which
-`PossibilityLaw.lean` registers): its cases are the step of `Alice_recvAndSend` or
+`PossibilityLaw.lean` registers over every trace): its cases are the step of `Alice_recvAndSend` or
 `Bob_recvAndSend` that sent the signature, and the step of `c_sign`.  A `KD` of a signature falls to the other sources: no plan of the five security lemmas
 (`Certified.lean`) asks for one.
 -/
