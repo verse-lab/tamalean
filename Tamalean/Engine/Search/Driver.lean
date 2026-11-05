@@ -546,7 +546,8 @@ def moveGoalView (ctx : Ctx Sig) : Reduction Sig → GoalView
   | .chainStep .. => .chain
   | .decomposeFormula _ => .disjunction
   | .splitEq .. | .splitAtoms .. | .variants .. | .irreducibleEq .. | .solveFor ..
-  | .splitGroupAtoms .. | .defVariants .. | .sortVariants _ => .split
+  | .splitGroupAtoms .. | .changeVar .. | .root .. | .nameTerm _ | .defVariants ..
+  | .sortVariants _ => .split
   | .openExistsAction _ | .openExistsFormula _ | .openExistsMsg _ => .other "exists"
   | .instantiate .. => .other "instantiate"
   | _ => .other "other"
