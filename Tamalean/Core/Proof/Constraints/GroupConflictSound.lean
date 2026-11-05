@@ -289,29 +289,103 @@ theorem degreeAtom_degree {T : GTheory Sig} {G : SymbolGroup Sig.toGTermSignatur
       exact degree_func_other G q h₁ h₂ h₃ bs
   | metaVar _ | fresh _ | const _ => exact degree_name G q hp
 
-/-- **`patCoeff` is sound**: under the coefficient law of `G`, where every atom of the pattern is
-an atom as `DegreeAtom` says and normalizes to `U` exactly when it is `u`, the coefficient of `U`
-in the pattern's normal form is the one `patCoeff` reads, modulo the group's modulus. -/
-theorem patCoeff_sound (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignature}
-    (hlaw : G.CoeffLaw T.normTerm) {tv : Sig.TermValuation} {u : Sig.GTermPattern}
-    {U : Sig.GTerm} :
-    ∀ p : Sig.GTermPattern, (∀ q ∈ G.atomsP p, DegreeAtom T G tv q ∧
-      (T.normTerm (q.eval tv) = U ↔ q = u)) →
-      G.coeff U (T.normTerm (p.eval tv)) % G.modulus = patCoeff G u p % G.modulus := by
+/-- **The coefficient law over a pattern**: the coefficient of `U` in a pattern's normal form is
+the sum of its coefficients in the normal forms of the pattern's atoms, with their signs
+(`patSum`), modulo the group's modulus. -/
+theorem patSum_coeff (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignature}
+    (hlaw : G.CoeffLaw T.normTerm) (tv : Sig.TermValuation) (U : Sig.GTerm) :
+    ∀ p : Sig.GTermPattern, G.coeff U (T.normTerm (p.eval tv)) % G.modulus =
+      patSum G (fun q => G.coeff U (T.normTerm (q.eval tv))) p % G.modulus := by
   have hm : G.modulus = 0 ∨ G.modulus = 2 := by
     unfold SymbolGroup.modulus; split <;> simp
-  -- a leaf: the coefficient of `U` in its normal form is `1` where it is `u`
-  have hleaf : ∀ q : Sig.GTermPattern, DegreeAtom T G tv q ∧
-      (T.normTerm (q.eval tv) = U ↔ q = u) →
-      G.coeff U (T.normTerm (q.eval tv)) = patCoeff.leaf u q := by
-    intro q ⟨hq, hiff⟩
-    unfold SymbolGroup.coeff patCoeff.leaf
-    rw [degreeAtom_degree hq]
-    by_cases h : q = u
-    · subst h
-      simp [hiff.mpr rfl]
-    · have : T.normTerm (q.eval tv) ≠ U := fun h' => h (hiff.mp h')
-      simp [h, this]
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | func f args ih =>
+      match args, ih with
+      | [a, b], ih =>
+          by_cases hf : f = G.op
+          · subst hf
+            have ha := ih a (by simp)
+            have hb := ih b (by simp)
+            have := hlaw.mul U (a.eval tv) (b.eval tv)
+            simp only [SymbolGroup.mulT, GTermPattern.eval_func, List.map_cons,
+              List.map_nil] at this ⊢
+            simp only [patSum, ↓reduceIte]
+            rw [this]
+            rcases hm with hm | hm <;> rw [hm] at ha hb ⊢ <;>
+              (try simp only [Int.emod_zero] at *) <;> omega
+          · simp only [patSum, hf, ↓reduceIte]
+      | [a], ih =>
+          by_cases hi : G.inv = some f
+          · have ha := ih a (by simp)
+            have := hlaw.inv U (a.eval tv)
+            simp only [SymbolGroup.invT, hi, GTermPattern.eval_func, List.map_cons,
+              List.map_nil] at this ⊢
+            simp only [patSum, hi, ↓reduceIte]
+            rw [this]
+            rcases hm with hm | hm <;> rw [hm] at ha ⊢ <;>
+              (try simp only [Int.emod_zero] at *) <;> omega
+          · simp only [patSum, hi, ↓reduceIte]
+      | [], _ =>
+          by_cases hu : f = G.unit
+          · subst hu
+            have := hlaw.unit U
+            simp only [SymbolGroup.unitT, GTermPattern.eval_func, List.map_nil] at this ⊢
+            simp only [patSum, ↓reduceIte]
+            rw [this]
+            simp
+          · simp only [patSum, hu, ↓reduceIte]
+      | _ :: _ :: _ :: _, _ => simp only [patSum]
+  | metaVar _ | fresh _ | const _ => simp only [patSum]
+
+/-- **One atom out of a sum**: the sum over a pattern's atoms is the sum with `w` zero at `q`, and
+the coefficient of `q` times `w q`. -/
+theorem patSum_split (G : SymbolGroup Sig.toGTermSignature) (w : Sig.GTermPattern → Int)
+    (q : Sig.GTermPattern) : ∀ p : Sig.GTermPattern,
+    patSum G w p = patSum G (fun x => if x = q then 0 else w x) p + patCoeff G q p * w q := by
+  have leaf : ∀ x : Sig.GTermPattern,
+      w x = (if x = q then 0 else w x) + (if x = q then 1 else 0) * w q := by
+    intro x; by_cases h : x = q <;> simp [h]
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | func f args ih =>
+      match args, ih with
+      | [a, b], ih =>
+          by_cases hf : f = G.op
+          · subst hf
+            have ha := ih a (by simp)
+            have hb := ih b (by simp)
+            simp only [patCoeff] at ha hb ⊢
+            simp only [patSum, ↓reduceIte]
+            rw [ha, hb, Int.add_mul]
+            omega
+          · simp only [patCoeff, patSum, hf, ↓reduceIte]
+            exact leaf _
+      | [a], ih =>
+          by_cases hi : G.inv = some f
+          · have ha := ih a (by simp)
+            simp only [patCoeff] at ha ⊢
+            simp only [patSum, hi, ↓reduceIte]
+            rw [ha, Int.neg_mul]
+            omega
+          · simp only [patCoeff, patSum, hi, ↓reduceIte]
+            exact leaf _
+      | [], _ =>
+          by_cases hu : f = G.unit
+          · subst hu
+            simp [patCoeff, patSum]
+          · simp only [patCoeff, patSum, hu, ↓reduceIte]
+            exact leaf _
+      | _ :: _ :: _ :: _, _ =>
+          simp only [patCoeff, patSum]
+          exact leaf _
+  | metaVar _ | fresh _ | const _ =>
+      simp only [patCoeff, patSum]
+      exact leaf _
+
+/-- A sum over a pattern's atoms reads `w` at its atoms only. -/
+theorem patSum_congr (G : SymbolGroup Sig.toGTermSignature) {w w' : Sig.GTermPattern → Int} :
+    ∀ p : Sig.GTermPattern, (∀ x ∈ G.atomsP p, w x = w' x) → patSum G w p = patSum G w' p := by
   intro p
   induction p using GTermPattern.inductionOn with
   | func f args ih =>
@@ -321,62 +395,162 @@ theorem patCoeff_sound (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignature}
           by_cases hf : f = G.op
           · subst hf
             simp only [SymbolGroup.atomsP, ↓reduceIte, List.mem_append] at hp
-            have ha := ih a (by simp) fun q hq => hp q (.inl hq)
-            have hb := ih b (by simp) fun q hq => hp q (.inr hq)
-            have := hlaw.mul U (a.eval tv) (b.eval tv)
-            simp only [SymbolGroup.mulT, GTermPattern.eval_func, List.map_cons,
-              List.map_nil] at this ⊢
-            simp only [patCoeff, ↓reduceIte]
-            rw [this]
-            rcases hm with hm | hm <;> rw [hm] at ha hb ⊢ <;>
-              (try simp only [Int.emod_zero] at *) <;> omega
-          · have h := hleaf (.func f [a, b]) (hp _ (by simp [SymbolGroup.atomsP, hf]))
-            simp only [patCoeff, hf, ↓reduceIte]
-            rw [h]
+            simp only [patSum, ↓reduceIte]
+            rw [ih a (by simp) fun x hx => hp x (.inl hx), ih b (by simp) fun x hx => hp x (.inr hx)]
+          · simp only [patSum, hf, ↓reduceIte]
+            exact hp _ (by simp [SymbolGroup.atomsP, hf])
       | [a], ih, hp =>
           by_cases hi : G.inv = some f
           · simp only [SymbolGroup.atomsP, hi, ↓reduceIte] at hp
-            have ha := ih a (by simp) hp
-            have := hlaw.inv U (a.eval tv)
-            simp only [SymbolGroup.invT, hi, GTermPattern.eval_func, List.map_cons,
-              List.map_nil] at this ⊢
-            simp only [patCoeff, hi, ↓reduceIte]
-            rw [this]
-            rcases hm with hm | hm <;> rw [hm] at ha ⊢ <;>
-              (try simp only [Int.emod_zero] at *) <;> omega
-          · have h := hleaf (.func f [a]) (hp _ (by simp [SymbolGroup.atomsP, hi]))
-            simp only [patCoeff, hi, ↓reduceIte]
-            rw [h]
+            simp only [patSum, hi, ↓reduceIte]
+            rw [ih a (by simp) hp]
+          · simp only [patSum, hi, ↓reduceIte]
+            exact hp _ (by simp [SymbolGroup.atomsP, hi])
       | [], _, hp =>
           by_cases hu : f = G.unit
           · subst hu
-            have := hlaw.unit U
-            simp only [SymbolGroup.unitT, GTermPattern.eval_func, List.map_nil] at this ⊢
-            simp only [patCoeff, ↓reduceIte]
-            rw [this]
-            simp
-          · have h := hleaf (.func f []) (hp _ (by simp [SymbolGroup.atomsP, hu]))
-            simp only [patCoeff, hu, ↓reduceIte]
-            rw [h]
-      | a :: b :: c :: rest, _, hp =>
-          have h := hleaf (.func f (a :: b :: c :: rest)) (hp _ (by simp [SymbolGroup.atomsP]))
-          simp only [patCoeff]
-          rw [h]
-  | metaVar m =>
+            simp only [patSum, ↓reduceIte]
+          · simp only [patSum, hu, ↓reduceIte]
+            exact hp _ (by simp [SymbolGroup.atomsP, hu])
+      | _ :: _ :: _ :: _, _, hp =>
+          simp only [patSum]
+          exact hp _ (by simp [SymbolGroup.atomsP])
+  | metaVar _ | fresh _ | const _ =>
       intro hp
-      have h := hleaf (.metaVar m) (hp _ (by simp [SymbolGroup.atomsP]))
-      simp only [patCoeff]
-      rw [h]
-  | fresh n =>
-      intro hp
-      have h := hleaf (.fresh n) (hp _ (by simp [SymbolGroup.atomsP]))
-      simp only [patCoeff]
-      rw [h]
-  | const c =>
-      intro hp
-      have h := hleaf (.const c) (hp _ (by simp [SymbolGroup.atomsP]))
-      simp only [patCoeff]
-      rw [h]
+      simp only [patSum]
+      exact hp _ (by simp [SymbolGroup.atomsP])
+
+/-- A sum of zeros. -/
+theorem patSum_zero (G : SymbolGroup Sig.toGTermSignature) :
+    ∀ p : Sig.GTermPattern, patSum G (fun _ => 0) p = 0 := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | func f args ih =>
+      match args, ih with
+      | [a, b], ih =>
+          by_cases hf : f = G.op
+          · subst hf
+            simp only [patSum, ↓reduceIte, ih a (by simp), ih b (by simp), Int.add_zero]
+          · simp only [patSum, hf, ↓reduceIte]
+      | [a], ih =>
+          by_cases hi : G.inv = some f
+          · simp only [patSum, hi, ↓reduceIte, ih a (by simp), Int.neg_zero]
+          · simp only [patSum, hi, ↓reduceIte]
+      | [], _ => by_cases hu : f = G.unit <;> simp [patSum, hu]
+      | _ :: _ :: _ :: _, _ => simp only [patSum]
+  | metaVar _ | fresh _ | const _ => simp only [patSum]
+
+/-- `gcdList` divides every integer of its list. -/
+theorem gcdList_dvd : ∀ {xs : List Int} {a : Int}, a ∈ xs → (gcdList xs : Int) ∣ a
+  | b :: bs, a, h => by
+      rcases List.mem_cons.mp h with rfl | h
+      · exact Int.gcd_dvd_left _ _
+      · exact Int.dvd_trans (Int.gcd_dvd_right _ _) (gcdList_dvd h)
+
+/-- **Atoms out of an equation's sides, one by one**: where `g` divides each atom's difference of
+coefficients on the two sides times `w` at it, `g` divides the difference of the two sums less
+the difference with `w` zero at all of them. -/
+theorem patSum_zeroOn (G : SymbolGroup Sig.toGTermSignature) (l r : Sig.GTermPattern) (g : Int) :
+    ∀ (F : List Sig.GTermPattern) (w : Sig.GTermPattern → Int),
+      (∀ q ∈ F, g ∣ (patCoeff G q l - patCoeff G q r) * w q) →
+      g ∣ (patSum G w l - patSum G w r) - (patSum G (fun x => if x ∈ F then 0 else w x) l -
+        patSum G (fun x => if x ∈ F then 0 else w x) r)
+  | [], w, _ => by simp
+  | q :: F, w, hF => by
+      have hw : (fun x => if x ∈ q :: F then 0 else w x) =
+          (fun x => if x ∈ F then 0 else (fun y => if y = q then 0 else w y) x) := by
+        funext x
+        by_cases h₁ : x = q <;> by_cases h₂ : x ∈ F <;> simp [h₁, h₂]
+      have ih := patSum_zeroOn G l r g F (fun y => if y = q then 0 else w y) (by
+        intro x hx
+        by_cases h : x = q
+        · simp [h]
+        · simpa [h] using hF x (List.mem_cons_of_mem _ hx))
+      have hq := hF q List.mem_cons_self
+      rw [hw, patSum_split G w q l, patSum_split G w q r]
+      have e : ∀ A B C D cl cr x : Int,
+          A + cl * x - (B + cr * x) - (C - D) = (cl - cr) * x + ((A - B) - (C - D)) := by
+        intros; rw [Int.sub_mul]; omega
+      rw [e]
+      exact Int.dvd_add hq ih
+
+/-- An atom's coefficient in its normal form: `1` at the normal form, `0` at any other term. -/
+theorem degreeAtom_coeff {T : GTheory Sig} {G : SymbolGroup Sig.toGTermSignature}
+    {tv : Sig.TermValuation} {p : Sig.GTermPattern} (hp : DegreeAtom T G tv p) (U : Sig.GTerm) :
+    G.coeff U (T.normTerm (p.eval tv)) = if T.normTerm (p.eval tv) = U then 1 else 0 := by
+  unfold SymbolGroup.coeff
+  rw [degreeAtom_degree hp]
+  by_cases h : T.normTerm (p.eval tv) = U <;> simp [h]
+
+/-- **The count of one atom refutes an equation** (the core of `atomConflict_sound`): the sides
+`L` and `R` have one normal form, `u` is an atom, and every atom of the sides but `u` and those
+of `free` is an atom whose normal form is not `u`'s.  The coefficient of `u`'s normal form `U` is
+`1` in `u`, `0` in those, and some integer in the atoms of `free`; so the difference of the counts
+of `u` on the two sides is, modulo the group's modulus, a sum of the differences of the counts of
+the atoms of `free`, each times an integer, and the greatest common divisor of those and the
+modulus divides it. -/
+theorem atomConflict_core (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignature}
+    (hlaw : G.CoeffLaw T.normTerm) (tv : Sig.TermValuation) {L R : Sig.GTermPattern}
+    (heq : T.normTerm (L.eval tv) = T.normTerm (R.eval tv)) {us : List Sig.GTermPattern}
+    (hus : ∀ x, x ∈ G.atomsP L ∨ x ∈ G.atomsP R → x ∈ us) {u : Sig.GTermPattern}
+    (hu : DegreeAtom T G tv u) {free : List Sig.GTermPattern}
+    (hknown : ∀ q ∈ us, q ≠ u → q ∉ free →
+      DegreeAtom T G tv q ∧ T.normTerm (q.eval tv) ≠ T.normTerm (u.eval tv))
+    (hdiv : (patCoeff G u L - patCoeff G u R) %
+      (Int.gcd G.modulus (gcdList (free.map fun v => patCoeff G v L - patCoeff G v R)) : Int)
+        ≠ 0) : False := by
+  have hm : G.modulus = 0 ∨ G.modulus = 2 := by
+    unfold SymbolGroup.modulus; split <;> simp
+  generalize hg : (Int.gcd G.modulus (gcdList (free.map fun v =>
+    patCoeff G v L - patCoeff G v R)) : Int) = g at hdiv
+  have hgm : g ∣ G.modulus := hg ▸ Int.gcd_dvd_left _ _
+  have hgd : ∀ q ∈ free, g ∣ patCoeff G q L - patCoeff G q R := fun q hq =>
+    hg ▸ Int.dvd_trans (Int.gcd_dvd_right _ _) (gcdList_dvd (List.mem_map_of_mem hq))
+  -- the coefficients of `U` in the normal forms of the atoms
+  let f : Sig.GTermPattern → Int := fun q => G.coeff (T.normTerm (u.eval tv)) (T.normTerm (q.eval tv))
+  have hfu : f u = 1 := by simp [f, degreeAtom_coeff hu]
+  -- the two sides, by the coefficient law: their sums differ by a multiple of the modulus
+  have h1 : G.coeff (T.normTerm (u.eval tv)) (T.normTerm (L.eval tv)) % G.modulus =
+      patSum G f L % G.modulus := patSum_coeff T hlaw tv _ L
+  have h2 : G.coeff (T.normTerm (u.eval tv)) (T.normTerm (R.eval tv)) % G.modulus =
+      patSum G f R % G.modulus := patSum_coeff T hlaw tv _ R
+  rw [heq, h2] at h1
+  have hD : g ∣ patSum G f L - patSum G f R := by
+    refine Int.dvd_trans hgm ?_
+    rcases hm with hm | hm <;> rw [hm] at h1
+    · simp only [Int.emod_zero] at h1
+      rw [hm, h1, Int.sub_self]
+      exact Int.dvd_zero _
+    · rw [hm]
+      exact Int.dvd_of_emod_eq_zero (by omega)
+  -- every atom but `u` out, one by one
+  have hz := patSum_zeroOn G L R g (us.filter fun q => !decide (q = u)) f (by
+    intro q hq
+    obtain ⟨hqus, hqu⟩ := List.mem_filter.mp hq
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not] at hqu
+    by_cases hqf : q ∈ free
+    · exact Int.dvd_trans (hgd q hqf) (Int.dvd_mul_right _ _)
+    · obtain ⟨hqa, hqne⟩ := hknown q hqus hqu hqf
+      have : f q = 0 := by simp [f, degreeAtom_coeff hqa, hqne]
+      rw [this, Int.mul_zero]
+      exact Int.dvd_zero _)
+  -- what is left is the count of `u`
+  have hleft : ∀ P : Sig.GTermPattern, (∀ x ∈ G.atomsP P, x ∈ us) →
+      patSum G (fun x => if x ∈ us.filter (fun q => !decide (q = u)) then 0 else f x) P =
+        patCoeff G u P := by
+    intro P hP
+    refine patSum_congr G P fun x hx => ?_
+    by_cases hxu : x = u
+    · subst hxu
+      simp [hfu]
+    · have : x ∈ us.filter (fun q => !decide (q = u)) :=
+        List.mem_filter.mpr ⟨hP x hx, by simp [hxu]⟩
+      simp [this, hxu]
+  rw [hleft L fun x hx => hus x (.inl hx), hleft R fun x hx => hus x (.inr hx)] at hz
+  have : g ∣ patCoeff G u L - patCoeff G u R := by
+    have e := Int.dvd_sub hD hz
+    rwa [show ∀ a b : Int, a - (a - b) = b from fun a b => by omega] at e
+  exact hdiv (Int.emod_eq_zero_of_dvd this)
 
 /-- **The sort `knownSort` reads is the normal form's**, where every condition of `sorts` holds. -/
 theorem knownSort_sound {T : GTheory Sig} {tv : Sig.TermValuation}
@@ -492,12 +666,63 @@ theorem sortConds_resCond (registry : GRuleRegistry Sig) {dt : GDetailedTrace Si
         simpa only [Constraint.holds, GTermCondition.evalT, resCond, hres] using hcond
   | _ => simp at hdc
 
+/-- **A term whose normal form is a name, by the counts of its atoms** (the core of the second
+half of `atomConflict_sound`): the name's coefficient in itself is `1`, and, by the coefficient
+law, the sum of the counts of the term's atoms, each times the name's coefficient in that atom's
+normal form, modulo the group's modulus; so the greatest common divisor of the counts and the
+modulus divides `1`. -/
+theorem sortedCount_core (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignature}
+    (hlaw : G.CoeffLaw T.normTerm) (tv : Sig.TermValuation) {p : Sig.GTermPattern}
+    (hp : (T.normTerm (p.eval tv)).IsFresh ∨ (T.normTerm (p.eval tv)).IsConst)
+    (hdiv : (1 : Int) % (Int.gcd G.modulus
+      (gcdList ((G.atomsP p).eraseDups.map fun v => patCoeff G v p)) : Int) ≠ 0) : False := by
+  have hm : G.modulus = 0 ∨ G.modulus = 2 := by
+    unfold SymbolGroup.modulus; split <;> simp
+  generalize hg : (Int.gcd G.modulus
+    (gcdList ((G.atomsP p).eraseDups.map fun v => patCoeff G v p)) : Int) = g at hdiv
+  have hgm : g ∣ G.modulus := hg ▸ Int.gcd_dvd_left _ _
+  have hgd : ∀ q ∈ (G.atomsP p).eraseDups, g ∣ patCoeff G q p := fun q hq =>
+    hg ▸ Int.dvd_trans (Int.gcd_dvd_right _ _) (gcdList_dvd (List.mem_map_of_mem hq))
+  let f : Sig.GTermPattern → Int :=
+    fun q => G.coeff (T.normTerm (p.eval tv)) (T.normTerm (q.eval tv))
+  have h1 : G.coeff (T.normTerm (p.eval tv)) (T.normTerm (p.eval tv)) % G.modulus =
+      patSum G f p % G.modulus := patSum_coeff T hlaw tv _ p
+  have hself : G.coeff (T.normTerm (p.eval tv)) (T.normTerm (p.eval tv)) = 1 := by
+    unfold SymbolGroup.coeff
+    rw [degree_name G _ hp]
+    simp
+  rw [hself] at h1
+  have hD : g ∣ 1 - patSum G f p := by
+    refine Int.dvd_trans hgm ?_
+    rcases hm with hm | hm <;> rw [hm] at h1
+    · simp only [Int.emod_zero] at h1
+      rw [hm, ← h1, Int.sub_self]
+      exact Int.dvd_zero _
+    · rw [hm]
+      exact Int.dvd_of_emod_eq_zero (by omega)
+  -- every atom out, one by one, against the unit, which has none
+  have hunit : ∀ w : Sig.GTermPattern → Int, patSum G w (.func G.unit []) = 0 := by
+    intro w; simp [patSum]
+  have hz := patSum_zeroOn G p (.func G.unit []) g (G.atomsP p).eraseDups f (by
+    intro q hq
+    have : patCoeff G q (.func G.unit []) = 0 := hunit _
+    rw [this, Int.sub_zero]
+    exact Int.dvd_trans (hgd q hq) (Int.dvd_mul_right _ _))
+  have hz0 : patSum G (fun x => if x ∈ (G.atomsP p).eraseDups then 0 else f x) p = 0 := by
+    rw [patSum_congr G p (w' := fun _ => 0) (fun x hx => ite_eq_left (List.mem_eraseDups.mpr hx)),
+      patSum_zero]
+  rw [hunit, hunit, hz0] at hz
+  simp only [Int.sub_zero] at hz
+  have : g ∣ 1 := by
+    have e := Int.dvd_add hD hz
+    rwa [Int.sub_add_cancel] at e
+  exact hdiv (Int.emod_eq_zero_of_dvd this)
+
 /-- **The atom conflict is sound** (`atomConflict`): no valuation realizes a context it refutes.
-The equation's atoms are atoms (`groupAtom_degreeAtom`) whose normal forms are pairwise unequal
-(`atomsApart_sound`), so the coefficient of an atom's normal form in a side's normal form is the
-one `patCoeff` reads (`patCoeff_sound`), by the coefficient law, which the carrier's degree law of
-the group gives (`DegreeLaw.coeffLaw`).  The two sides have one normal form, so one coefficient
-of every atom. -/
+The equation's sides, after the context's definitions, have one normal form; its atom `u` is an
+atom (`groupAtom_degreeAtom`), and so is every other atom of the sides but those the test leaves
+free, whose normal forms are not `u`'s (`atomsApart_sound`); so `atomConflict_core` applies, by
+the coefficient law, which the carrier's degree law of the group gives (`DegreeLaw.coeffLaw`). -/
 theorem atomConflict_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (h : atomConflict registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
@@ -508,13 +733,18 @@ theorem atomConflict_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
   · cases h
   have hres := resolveN_sound registry.theory tv (ctxDefs_sound registry henv)
     ((ctxDefs registry.theory ctx).length + 1)
-  simp only [List.any_eq_true, Bool.and_eq_true, List.all_eq_true] at h
-  obtain ⟨G, hG, lr, hlr, ⟨hall, happ⟩, u, hu, hdiff⟩ := h
+  simp only [List.any_eq_true, Bool.or_eq_true, Bool.and_eq_true] at h
+  obtain ⟨G, hG, h | ⟨p, hp, hdiv⟩⟩ := h
+  rotate_left
+  · -- a term a sort condition says is a name
+    obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hp
+    have hat := sortConds_atom registry henv c hc
+    rw [IsAtomNorm, ← hres] at hat
+    exact sortedCount_core registry.theory (registry.theory.groups_sound G hG).2.coeffLaw tv hat
+      (by simpa only [bne_iff_ne, ne_eq] using hdiv)
+  obtain ⟨lr, hlr, u, hu, hatom, hdiv⟩ := h
   obtain ⟨⟨l, r⟩, h0, rfl⟩ := List.mem_map.mp hlr
-  dsimp only at hall happ hu hdiff
-  have hlaw := (registry.theory.groups_sound G hG).2.coeffLaw
-  have hm : G.modulus = 0 ∨ G.modulus = 2 := by
-    unfold SymbolGroup.modulus; split <;> simp
+  dsimp only at hu hatom hdiv
   have heq : registry.theory.normTerm
       ((resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) l).eval
         tv) = registry.theory.normTerm
@@ -522,31 +752,24 @@ theorem atomConflict_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
         tv) := by
     rw [hres, hres]
     exact ctxEqPairs_sound registry henv _ h0
-  -- every atom of the equation is an atom, and normalizes to `u`'s normal form exactly when it
-  -- is `u`
-  have hok : ∀ q ∈ (G.atomsP (resolveN (ctxDefs registry.theory ctx)
-      ((ctxDefs registry.theory ctx).length + 1) l) ++ G.atomsP (resolveN
-        (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) r)),
-      DegreeAtom registry.theory G tv q ∧
-        (registry.theory.normTerm (q.eval tv) = registry.theory.normTerm (u.eval tv) ↔ q = u) := by
-    intro q hq
-    have hq' := List.mem_eraseDups.mpr hq
-    refine ⟨groupAtom_degreeAtom registry henv G q (hall q hq'), ?_, fun h => by rw [h]⟩
-    intro hqu
-    by_contra hne
-    have := happ q hq' u hu
-    simp only [Bool.or_eq_true, decide_eq_true_eq, hne, false_or] at this
-    refine atomsApart_sound registry henv ?_ (sortConds_resCond registry henv hres) this hqu
+  have hneqs : ∀ e ∈ (negEqs ctx).map fun (a, b) =>
+      (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) a,
+        resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) b),
+      registry.theory.normTerm (e.1.eval tv) ≠ registry.theory.normTerm (e.2.eval tv) := by
     intro e he
     obtain ⟨⟨x, y⟩, hxy, rfl⟩ := List.mem_map.mp he
     dsimp only
     rw [hres, hres]
     exact negEqs_sound registry henv _ hxy
-  have h1 := patCoeff_sound registry.theory hlaw _ fun q hq => hok q (List.mem_append_left _ hq)
-  have h2 := patCoeff_sound registry.theory hlaw _ fun q hq => hok q (List.mem_append_right _ hq)
-  rw [heq] at h1
-  simp only [bne_iff_ne, ne_eq] at hdiff
-  rcases hm with hm | hm <;> rw [hm] at h1 h2 hdiff <;>
-    (try simp only [Int.emod_zero] at h1 h2 hdiff) <;> omega
+  refine atomConflict_core registry.theory (registry.theory.groups_sound G hG).2.coeffLaw tv heq
+    (fun x hx => List.mem_eraseDups.mpr (List.mem_append.mpr hx))
+    (groupAtom_degreeAtom registry henv G u hatom) (fun q hq hqu hqf => ?_)
+    (by simpa only [bne_iff_ne, ne_eq] using hdiv)
+  rw [List.mem_filter, not_and] at hqf
+  have hp := hqf hq
+  simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.or_eq_true, decide_eq_true_eq, hqu,
+    false_or, Bool.and_eq_true] at hp
+  exact ⟨groupAtom_degreeAtom registry henv G q hp.1,
+    atomsApart_sound registry henv hneqs (sortConds_resCond registry henv hres) hp.2⟩
 
 end Tamalean.Core.Refutation.Checker

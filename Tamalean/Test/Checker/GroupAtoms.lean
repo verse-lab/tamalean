@@ -31,8 +31,11 @@ Diffie–Hellman theory with a hash, and `Pairs`, over xor:
 3. **the atom conflict** (`Checker.atomConflict`, `Engine/Proof/Constraints/GroupConflict.lean`):
    an equation whose sides count an atom differently, where its atoms are pairwise apart, closes
    by the kernel: `h(?0) = h(?3)·~1·~2⁻¹` with the hashes and the names apart, a fresh name and a
-   public one, and `<?0, ?1> ⊕ ~2 = <?3, ?4> ⊕ ~2` with the pairs apart; and what it leaves: two
-   atoms not known apart, an atom that may be anything, a true equation, a count xor takes
+   public one, one atom apart from all others, and `<?0, ?1> ⊕ ~2 = <?3, ?4> ⊕ ~2` with the pairs
+   apart; with a term that may be anything, where its count does not divide the atom's
+   (`?0·?0 = ~1`, `?0 ⊕ ?0 ⊕ ~1 = zero`), and a term sorted as a name whose counts have a common
+   divisor (`?0·?0` for `~1`); and what it leaves: no atom known apart from the others, a term
+   that may be anything whose count divides the atom's, a true equation, a count xor takes
    modulo 2;
 4. **the search to its end** on `h(?0) = h(?3)·~1·~2⁻¹`: no path loops, the case where the two
    hashes and the two names are each equal is a solution, and every other case closes, the two
@@ -194,13 +197,40 @@ example : atomConflict registry [isFresh (mv 1), .termCondition (.isConst (mv 2)
     eq (hP (mv 0)) (multP (multP (hP (mv 0)) (mv 1)) (invP (mv 2)))] = true := by
   decide +kernel
 
--- left: the names not known apart (`~1 = ~2` is a solution)
-#guard !atomConflict registry (neq (hP (mv 0)) (hP (mv 3)) :: hashes)
--- left: the hashes not known apart
-#guard !atomConflict registry (neq (mv 1) (mv 2) :: hashes)
--- left: `?2` unsorted, which may be a product
+/-- **An atom apart from the others suffices**: with `h(?0) ≠ h(?3)` only, `h(?0)` is apart from
+every other atom (from the names by their heads), whatever `~1` and `~2` are. -/
+example : atomConflict registry (neq (hP (mv 0)) (hP (mv 3)) :: hashes) = true := by
+  decide +kernel
+
+/-- With `~1 ≠ ~2` only, `~1` is apart from every other atom, counted once on the right and not
+at all on the left. -/
+example : atomConflict registry (neq (mv 1) (mv 2) :: hashes) = true := by decide +kernel
+
+-- left: no atom known apart from the others (`?0 = ?3` and `~1 = ~2` is a solution)
+#guard !atomConflict registry hashes
+/-- **A term that may be anything, counted twice**: `?0·?0 = ~1` counts the name once on the
+right, and `?0`, whose normal form may count it any number of times, twice on the left: `2` does
+not divide `1`. -/
+example : atomConflict registry [eq (multP (mv 0) (mv 0)) (.fresh 1)] = true := by
+  decide +kernel
+
+/-- **A term sorted as a name**: with `~1` a sorted metavariable the equation is the definition
+`~1 := ?0·?0`, and the sort condition on `~1` says `?0·?0` is a name: the name's count in itself
+is `1`, and `2` does not divide it. -/
+example : atomConflict registry [isFresh (mv 1), eq (multP (mv 0) (mv 0)) (mv 1)] = true := by
+  decide +kernel
+
+/-- **Over every trace**, by `atomConflict_sound`. -/
+example {dt : GDetailedTrace S}
+    (h : CtxRealized registry dt [isFresh (mv 1), eq (multP (mv 0) (mv 0)) (mv 1)]) : False :=
+  atomConflict_sound registry _ (by decide +kernel) h
+
+-- left: `?2` unsorted, which may be a product: `?2 = h(?3)·~1·h(?0)⁻¹` is a solution
 #guard !atomConflict registry
   [neq (mv 1) (mv 2), neq (hP (mv 0)) (hP (mv 3)), isFresh (mv 1), eq (hP (mv 0)) rhs]
+-- left: `?0·?0 = ~1·~1`, which `?0 = ~1` meets
+#guard !atomConflict registry
+  [isFresh (mv 1), eq (multP (mv 0) (mv 0)) (multP (mv 1) (mv 1))]
 -- left: a true equation, `h(?0)·~1·~1⁻¹ = h(?0)`, whose counts agree
 #guard !atomConflict registry
   [isFresh (mv 1), eq (multP (multP (hP (mv 0)) (mv 1)) (invP (mv 1))) (hP (mv 0))]
@@ -279,6 +309,18 @@ example {dt : GDetailedTrace S} (h : CtxRealized registry dt shared) : False :=
 -- left: xor counts modulo 2, so `<?0, ?1> ⊕ <?0, ?1> ⊕ ~2 = ~2` is a true equation
 #guard !atomConflict registry
   [isFresh (mv 2), eq (xorP (xorP (pairP (mv 0) (mv 1)) (pairP (mv 0) (mv 1))) (mv 2)) (mv 2)]
+
+/-- **A term that may be anything, by parity**: `?0 ⊕ ?0 ⊕ ~1 = zero` counts `~1` once, and `?0`
+twice, which is `0` modulo 2. -/
+example : atomConflict registry
+    [isFresh (mv 1), eq (xorP (xorP (mv 0) (mv 0)) (mv 1)) (.func .zero [])] = true := by
+  decide +kernel
+
+-- left: `?0 ⊕ ~1 = ~2`, which `?0 = ~1 ⊕ ~2` meets
+#guard !atomConflict registry [isFresh (mv 1), isFresh (mv 2), eq (xorP (mv 0) (mv 1)) (mv 2)]
+-- a term sorted as a name: `?0 ⊕ ?0` is `zero`, `?0 ⊕ ?1` may be a name
+#guard atomConflict registry [isFresh (mv 1), eq (xorP (mv 0) (mv 0)) (mv 1)]
+#guard !atomConflict registry [isFresh (mv 2), eq (xorP (mv 0) (mv 1)) (mv 2)]
 
 /-- The open leaves of the search from a context, as for `DH.openLeaves`. -/
 private def openLeaves (ctx : Ctx S) : List (List String × Bool) :=

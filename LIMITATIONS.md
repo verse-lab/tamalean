@@ -258,17 +258,19 @@ What this is, and is not:
     `<~a, ~b> ⊕ ~c = <?x, ?y> ⊕ ~d`, which Tamarin's unification modulo xor
     solves by matching the summands of the two sides with one another, is
     split on two of its atoms at a time (`splitGroupAtoms`, above): the two
-    pairs (`?x = ~a` and `?y = ~b`, or apart), then the two names. Where
-    every two atoms are apart, nothing is left to split, and the atom
-    conflict (below) closes the equation where an atom is counted
-    differently on its two sides: both cases where the pairs are apart close,
-    `~c = ~d` too, since `<~a, ~b> ⊕ ~c = <?x, ?y> ⊕ ~c` counts `~c` once on
-    each side and `<~a, ~b>` once on the left only. An equation whose sides
-    share a summand is not cancelled otherwise. Two open leaves of the search
+    pairs (`?x = ~a` and `?y = ~b`, or apart), then the two names. Where an
+    atom is apart from every other, the atom conflict (below) closes the
+    equation if it is counted differently on the two sides: the case where
+    the pairs are apart closes at once, since `<~a, ~b>` is counted once on
+    the left only, whatever `~c` and `~d` are. An equation whose sides share
+    a summand is not cancelled otherwise. Two open leaves of the search
     on the pair-gap model (§6), out of fuel at the default bound, have the
     split as their next move; on their shape the search ends at solutions in
     which two names of two steps are one, every other case closed
-    (`Tamalean/Test/Checker/GroupAtoms.lean`);
+    (`Tamalean/Test/Checker/GroupAtoms.lean`). A third leaf there, `zero`
+    equated with a sum of fresh names, one public name and pairs, closes: the
+    public name is apart from every other summand, by its sort or its head,
+    and counted once (`Tamalean/Test/Search/DeadEnds.lean`);
   - a fresh name equated with a sum of names that the context does not know
     distinct, `~z = ~x ⊕ ~y`: the equation defines the sorted `~z`, which the
     search does not solve for. The search judges the leaf closed by the
@@ -388,19 +390,31 @@ What this is, and is not:
   that takes one fresh name twice, which its closer closes
   (`freshTwiceClash`, §4.1): such a product is no name
   (`Tamalean/Test/Spthy/ProductAtoms.lean`). The degrees count `h(?0)` and
-  `h(?3)` as atoms of one head; where the atoms of an equation are pairwise
-  apart, the search counts them one by one (`Checker.atomConflict`, a
-  reflected closer): an equation whose sides have different coefficients at
-  some atom is closed, modulo 2 under xor, sound by the coefficient law
+  `h(?3)` as atoms of one head; the search also counts atoms one by one
+  (`Checker.atomConflict`, a reflected closer), sound by the coefficient law
   (`SymbolGroup.CoeffLaw`, the per-atom form of the degree law, which gives it:
-  `DegreeLaw.coeffLaw`). Two atoms are apart by a negated equation of the
-  context (after its definitions), the theory's clash test, the heads of their
-  normal forms, or their sorts: `h(?0) = h(?3)·~a·~b⁻¹` with `h(?0) ≠ h(?3)`
-  and `~a ≠ ~b` counts `h(?0)` once on the left and not at all on the right,
-  so the cases of its split on atoms (`splitGroupAtoms`, above) where `~a` and
-  `~b` are apart close (`Tamalean/Test/Checker/GroupAtoms.lean`). What stays
-  open: a group term with an unsorted metavariable whose coefficient is not
-  `±1` (`h(m) = ?x·?x·?y`, which can have solutions, and for which no linear
+  `DegreeLaw.coeffLaw`). For an atom `u` of an equation, every other term
+  the sides sum is either an atom apart from `u`, which counts `u`'s normal
+  form `0` times, or free: a term that may be anything (an unsorted
+  metavariable, say), or an atom not known apart from `u`, which counts it
+  some integer number of times. So the difference of the counts of `u` on
+  the two sides is, modulo the group's modulus (2 under xor), a combination
+  of the free terms' differences; where their greatest common divisor and
+  the modulus do not divide it, the leaf is closed. Two atoms are apart by a
+  negated equation of the context (after its definitions), the theory's clash
+  test, the heads of their normal forms, or their sorts:
+  `h(?0) = h(?3)·~a·~b⁻¹` with `h(?0) ≠ h(?3)` counts `h(?0)` once on the left
+  and not at all on the right, whatever `~a` and `~b` are, so the cases of its
+  split on atoms (`splitGroupAtoms`, above) where the hashes are apart close;
+  `?x·?x = ~a` counts `~a` once and `?x` twice, and `2` does not divide `1`;
+  `?x ⊕ ?x ⊕ ~a = zero` likewise, modulo 2. A term a sort condition says is a
+  name is closed the same way: it counts its own normal form once, so the
+  counts of its terms and the modulus must have `1` for greatest common
+  divisor; `isFresh(?x·?x)`, which the definitions make of `?x·?x = ~a` where
+  `~a` is a sorted metavariable, has `2`
+  (`Tamalean/Test/Checker/GroupAtoms.lean`). What stays open: an equation
+  whose free terms' counts have a greatest common divisor that divides every
+  atom's (`h(m) = ?x·?x·?y`, which can have solutions, and for which no linear
   move over the integers is implemented); and an exponentiation that is not
   known irreducible inside a product, whose degree the search does not know;
 - the searches on Tamarin's CSF'12 Diffie-Hellman examples reach these
@@ -1762,7 +1776,8 @@ the few constraints the search names (below), and none in Lean's context
 fire only over a theory with a table of variants or a group (Diffie–Hellman, xor),
 the irreducibility test beyond the comparison of heads (`irreducibleClash`),
 a group term no term it is equated with or sorted as meets (`groupConflict`),
-and an equation whose sides count an atom differently (`atomConflict`), have
+and an equation whose sides count an atom differently, or a term sorted as a
+name whose terms' counts have a common divisor (`atomConflict`), have
 reflected closers too, sound by the laws the carrier records of its tables and
 groups (§1.2). So do `certify_all_traces`, `certify_leaf`, `check`, `rclose`, the
 combinators that close a leaf by a plan of the search (`chase`, `close_suffix`,
