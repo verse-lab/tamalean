@@ -1041,7 +1041,7 @@ theorem ia_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} {D : CriteriaD
   rcases List.mem_append.mp h with h | h
   swap
   · exact AttackerMoves.of_mem_rawLogged (P := InstanceOK ctx) (fun _ _ => trivial)
-      (fun _ _ h => ia_of_kuSplit? h) h
+      (fun _ _ _ _ h => ia_of_kuSplit? h) h
   refine ia_of_mem_filterMap (fun ⟨F, s⟩ r h => ?_) h
   have hraw : ∀ F s r, rawAttackerMove? registry D ctx F s = some r →
       InstanceOK ctx r := by

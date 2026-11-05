@@ -360,20 +360,21 @@ theorem eq_of_rawLoggedKUMove? {registry : GRuleRegistry Sig} {D : CriteriaData 
     · cases h; rfl
 
 /-- **A move of `rawAttackerMoves` for a logged `KU`** has a property that every origin and every
-split on variants has. -/
+split on variants of a logged `KU` has. -/
 theorem of_mem_rawLogged {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {P : Reduction Sig → Prop} (hsa : ∀ s A, P (.solveAction s A))
-    (hks : ∀ t r, kuSplit? registry D ctx memo t = some r → P r) {c : Prop} [Decidable c]
+    (hks : ∀ t s r, (t, s) ∈ loggedKUGoals ctx (readCtx ctx) →
+      kuSplit? registry D ctx memo t = some r → P r) {c : Prop} [Decidable c]
     {r : Reduction Sig}
     (h : r ∈ (if c then [] else (loggedKUGoals ctx (readCtx ctx)).filterMap fun (t, s) =>
       (rawLoggedKUMove? registry D ctx t s).map fun r =>
         (kuSplit? registry D ctx memo t).getD r)) : P r := by
   split at h
   · cases h
-  · obtain ⟨⟨t, s⟩, -, h⟩ := List.mem_filterMap.mp h
+  · obtain ⟨⟨t, s⟩, hts, h⟩ := List.mem_filterMap.mp h
     obtain ⟨r', hr', rfl⟩ := Option.map_eq_some_iff.mp h
     cases hk : kuSplit? registry D ctx memo t with
-    | some r₀ => rw [Option.getD_some]; exact hks _ _ hk
+    | some r₀ => rw [Option.getD_some]; exact hks _ _ _ hts hk
     | none => rw [Option.getD_none, eq_of_rawLoggedKUMove? hr']; exact hsa _ _
 
 theorem dck_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
@@ -383,7 +384,7 @@ theorem dck_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} {D : Criteria
   unfold rawAttackerMoves at h
   rcases List.mem_append.mp h with h | h
   swap
-  · exact of_mem_rawLogged (fun _ _ => rfl) (fun _ _ hk => dck_of_kuSplit? hk) h
+  · exact of_mem_rawLogged (fun _ _ => rfl) (fun _ _ _ _ hk => dck_of_kuSplit? hk) h
   refine dck_of_mem_filterMap (fun ⟨F, s⟩ r h => ?_) h
   have hraw : ∀ F s r, rawAttackerMove? registry D ctx F s = some r →
       r.dataChecked = true := by

@@ -70,6 +70,7 @@ public import Tamalean.Core.Search.EquationMoves
 public import Tamalean.Core.Search.SearchInstances
 public import Tamalean.Core.Search.CoveredSlots
 public import Tamalean.Core.Search.GuardedSeed
+public import Tamalean.Core.Search.MatchModuloShapes
 public import Tamalean.Core.Search.SearchConcrete
 public import Tamalean.Core.Search.Invariant.Pieces
 public import Tamalean.Core.Search.Invariant.Decompositions
