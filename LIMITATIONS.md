@@ -585,8 +585,10 @@ reads it. The first certificate follows from the second
 left out has a construction at the goal at a symbol of the theory, which the
 model checks by `decide` (`stepsAreTheoryConstructions`), and that construction
 would conclude the goal's term, which is off the layer
-(`onLayer_of_constructionAtGoal`). `dh.spthy`'s base model and LAK06 register
-both forms. A model over multiset union whose carrier collapses no constructor
+(`onLayer_of_constructionAtGoal`). LAK06 registers both forms of the exposure
+analysis; `dh.spthy`'s base model registers the forms over every trace only, and
+for its criteria the table entries refined by `types` instead. The keyed origin
+has the form over every trace only. A model over multiset union whose carrier collapses no constructor
 to a name registers one (`emitExposureSources`, `FreshSafeOnConstructors`),
 which both tactics read: it has no construction at a collapsing symbol.
 Every tactic hands the graph sources to the search and to the plan checker:
@@ -716,11 +718,15 @@ there yet:
   signing`) has its whole table: its equations bring no deconstruction rule,
   and the command reads the model without them (`GroundBase`) to see that its
   base is such a layer (`structuralOrGroundLayer`). Over Diffie–Hellman with
-  ground equations (`dh.spthy`), the model without them registers the entry of
-  `KU(sign(?0, ?1))` refined by its sources lemma `types`, which has Tamarin's
-  three refined cases (`PossibilityLaw.signatureTable`,
-  `Test/Sources/RefinedEntry.lean`), in front of the analyses of §3 for its
-  other sources; over every trace the keyed origin stays its signature source. A
+  ground equations (`dh.spthy`), the model without them registers the entries
+  of `KU(sign(?0, ?1))` and of `KU` of a fresh name, refined by its sources
+  lemma `types`, which have Tamarin's refined cases (`c_sign`,
+  `Alice_recvAndSend`, `Bob_recvAndSend`; `Corrupt_Ltk`, `fresh`:
+  `PossibilityLaw.signatureTable`, `PossibilityLaw.freshTable`,
+  `Test/Sources/RefinedEntry.lean`), in front of the possibility analysis of
+  §3; over every trace the keyed origin and the exposure analysis stay. The
+  fresh name's entry needs fuel 4: at fuel 0 four branches stay, chains that end
+  at `'g'^(~x * ?y)` sorted fresh, which the variants show to be no name. A
   partial deconstruction stays a case of an entry unless a lemma it is refined
   by closes it; the unfolding splits a seed's instance only where a chain
   waits at a message variable. A composed theory (Diffie–Hellman with signing,
@@ -764,8 +770,9 @@ get their sources from analyses checked over every rule (`ExposureCover`,
 prove with its table of checked plans computed modulo the theory instead.
 Whether `certify_all_traces` keeps the exposure analysis on a builtin model is
 undecided: it uses it as today, and nothing makes it decline. The first step
-is taken on `dh.spthy`: under its criteria the signature's source is the table
-entry refined by `types`, and the keyed origin answers only over every trace.
+is taken on `dh.spthy`: under its criteria the sources of a signature and of a
+fresh name are the table entries refined by `types`, and the keyed origin and
+the exposure analysis answer only over every trace.
 What each model still needs, besides goals in normal form (above):
 
 - [ ] **Diffie–Hellman**: the signed example (`Examples/DH`: the hand-written
@@ -773,16 +780,18 @@ What each model still needs, besides goals in normal form (above):
   `Certified.lean` and `Lemmas.lean`; `Test/Reuse/LemmasDH.lean`), and the
   `.spthy` tests `Test/Spthy/DHExponent.lean`, `DHExponentProduct.lean`,
   `DHReceivedKey.lean`: entries for the other goals, under normal deduction (the
-  command's refusal is lifted for goals asked for, and the entry for `sign`,
-  refined by `types`, is registered), a closer for a chain whose end its start
-  cannot reach, `types` proved by induction rather than by hand, and the table
+  command's refusal is lifted for goals asked for, and the entries for `sign`
+  and fresh names, refined by `types`, are registered), a closer for a chain
+  whose end its start cannot reach, `types` proved by induction rather than by hand, and the table
   read before the generic `KU` source;
 - [ ] **xor, LAK06** (`Examples/Xor`: the `ExposureLaw` sources, `Secrecy.lean`,
   `Lemmas.lean`; `Test/Reuse/LemmasXor.lean`, `Test/Attacker/XorGap.lean`,
-  `Test/Search/DeadEndsXor.lean`): a bound on a chain through `d_xor`, without
-  which the table is refused; the criterion that no `d_xor` follows a `d_xor`
-  exists (normal deduction's `kdTwice`), but the step leaves its key open, so
-  the chain still has no bound (§3.2);
+  `Test/Search/DeadEndsXor.lean`): the command accepts LAK06's goals (normal
+  deduction is among its criteria), and its entries of `KU` of a fresh name and
+  of `h(?0)` have three cases each and no partial deconstruction, since LAK06
+  outputs no sum at the root; a model that does gets cases where a `d_xor` step
+  leaves its key open and a projection follows (§3.2): a split of the step on
+  the variants of the sum would end them;
 - [ ] **multiset union**: every model under `builtins: multiset`, whose
   frontend registers the exposure analysis's source (`emitExposureSources`):
   `multiset_secrecy.spthy`, `multiset_forward.spthy`, `union_elements.spthy`,
