@@ -6,7 +6,6 @@ import Tamalean.Core.Proof.Checker.NodeEqSound
 import Tamalean.Core.Normalized.NodeNormalSound
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 import Tamalean.Core.Search.Invariant.Decompositions
-import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 
 /-!

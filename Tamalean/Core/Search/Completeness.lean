@@ -3058,13 +3058,15 @@ theorem not_sortUndecided {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       cases hu
 
 /-- **A sort failure is a condition the leaf records and does not meet**, at a leaf whose
-certificate has no instance of its own and whose nodes have their side conditions recorded: a
-side condition of a step's instance is then a condition of the leaf, which the condition on
-equations, tested first, has met. -/
+certificate has no instance of its own and whose nodes have their side conditions recorded, over a
+carrier that commutes with its constructors and at a leaf that passes the scope's shape tests: a
+side condition of a step's instance is then, after the definitions, a condition of the leaf
+(`SelfSided.sidesRecorded`), which the condition on equations, tested first, has met. -/
 theorem sort_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {c : GTermCondition Sig.toGTermSignature} (hcert : cert.nodes = [])
-    (hsides : SidesRecorded ctx)
+    (hsides : SelfSided registry.theory ctx) (hT : registry.theory.NormArgwiseOnConstructors)
+    (hsh : Passes ShapeTest.scope ctx)
     (h : firstFailure registry D lemmas ctx cert next = some (.equations (.sort c))) :
     Constraint.termCondition c ∈ readCtx ctx ∧
       sortMet (View.of registry (readCtx ctx) (cert.withNodes ctx)) c = false := by
@@ -3124,8 +3126,8 @@ theorem sort_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Si
       obtain ⟨s', R', ps⟩ := n'
       cases hn'e
       -- the node's side condition, recorded
-      have hrec := hsides s' nn hnn (c₀.subst nn.σ) (List.mem_map.mpr ⟨c₀, by
-        rw [← hR] at hc₀; exact hc₀, rfl⟩)
+      obtain ⟨q, hq, hqres⟩ := (hsides.sidesRecorded hE hT hsh) s' nn hnn (c₀.subst nn.σ)
+        (List.mem_map.mpr ⟨c₀, by rw [← hR] at hc₀; exact hc₀, rfl⟩)
       have hsub : c₀.subst (⟨s', nn.rule, paramPatterns nn.rule nn.σ⟩ :
           SolvedForm.Node Sig).inst = c₀.subst nn.σ := by
         have hpar : ∀ m ∈ c₀.metas, m ∈ nn.rule.rule.params := fun m hm =>
@@ -3135,10 +3137,11 @@ theorem sort_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Si
         cases c₀ <;> simp only [GTermCondition.subst] <;>
           exact congrArg _ (GTermPattern.subst_congr _ fun m hm =>
             inst_of_paramPatterns (hpar m (by simpa [GTermCondition.metas] using hm)))
-      rw [← hn, hsub] at hm
+      rw [← hn, hsub,
+        ← sortMet_sortOn (v := View.of registry (readCtx ctx) (cert.withNodes ctx)) hqres] at hm
       unfold equationFailure at hE
       have := List.findSome?_eq_none_iff.mp (Option.map_eq_none_iff.mp hE) _
-        (Ctx.mem_expand_of_mem hrec rfl)
+        (Ctx.mem_expand_of_mem hq rfl)
       simp only [hm] at this
       cases this
 
@@ -4794,7 +4797,8 @@ theorem OpenReachable.solvedLaid_of_trace {registry : GRuleRegistry Sig}
       rules := hpre.rules_of (AttackerRulesIn.of_attackerRulesB M.attacker) M.nameRules
         (openNamesFaithful_of_unprimedNamesB M.names hinv.shape.unprimedNamesB)
         hinv.actionsUnified hmerges (GRuleRegistry.kuLogged_of_B M.kuLogged)
-        hinv.nodesOfRegistry (hinv.sidesRecorded M.theory.2.1).sidesRecorded
+        hinv.nodesOfRegistry
+        (hinv.sidesRecorded.sidesRecorded he M.carrierFacts.terms.constructorsNormal hinv.shape)
         (GRuleRegistry.frFromFresh_of_B M.frFromFresh)
         (GRuleRegistry.frOnlyFromFr_of_B M.frOnlyFromFr) hi hexpl }
 
@@ -4819,7 +4823,7 @@ theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
     nonRedundantB registry D (laidTrace registry l.ctx cert) = false := by
   have M := S.model
   have hinv := ho.invariant
-  obtain ⟨-, -, hi, hsup, -, hexpl, hpair, hmerge, -, hg⟩ :=
+  obtain ⟨he, -, hi, hsup, -, hexpl, hpair, hmerge, -, hg⟩ :=
     conditions_of_firstFailure_trace hff
   obtain ⟨hunsup, hshared, hfg⟩ := supplies_of_supplyFailure hsup
   have hsplits := eagerSplitMoves_nil_of_pairingFailure hpair
@@ -4832,7 +4836,8 @@ theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
   have hfaith : OpenNamesFaithful registry l.ctx :=
     openNamesFaithful_of_unprimedNamesB M.names hinv.shape.unprimedNamesB
   have hu := hinv.edgesUnified
-  have hsides := (hinv.sidesRecorded M.theory.2.1).sidesRecorded
+  have hsides :=
+    hinv.sidesRecorded.sidesRecorded he M.carrierFacts.terms.constructorsNormal hinv.shape
   -- the realization lemmas apply: the laid steps are of rules of the registry
   have h := ho.solvedLaid_of_trace S hc hff
   -- the trace replays, and generates each fresh name once
@@ -4985,7 +4990,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       | sort c =>
           obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
           obtain ⟨hc', hm⟩ := sort_of_firstFailure (certificate_nodes hc)
-            (ho.invariant.sidesRecorded S.model.theory.2.1).sidesRecorded hff
+            ho.invariant.sidesRecorded S.model.carrierFacts.terms.constructorsNormal
+            ho.invariant.shape hff
           exact closed (leafCloses_of_sort hc' hm
             (not_sortUndecided S.model.carrierFacts.terms.argwise ho.invariant.shape hc'))
       | reducible p =>
@@ -5114,8 +5120,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               (fresh.get S.criteria.freshNames.1).grounded
               (fun _ h => (order.get S.criteria.kdBeforeKu.1).ruleOk h)
               (GRuleRegistry.kuLogged_of_B S.model.kuLogged) S.criteria.kuUnique
-              S.criteria.unions ho.invariant (ho.invariant.sidesRecorded S.model.theory.2.1)
-              (certificate_nodes hc) hff hp
+              S.criteria.unions ho.invariant (certificate_nodes hc) hff hp
             exact closed (by unfold leafCloses; simp [hcyc])
           · -- a move that records where a variable comes from, where one is pending
             exact acceptedMoves_ne_nil_of_provenanceMoves_ne_nil S.model.actionSources hl.bounds

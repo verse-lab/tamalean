@@ -219,7 +219,6 @@ structure Leaf (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (X : Ctx Si
   kdBeforeKu : D.kdBeforeKu = true
   unions : D.unions = []
   inv : Invariant registry X
-  sides : SelfSided X
   equations : equationFailure registry (view registry X) (readCtx X) = none
   classes : classFailure registry (view registry X) = none
   unsupplied : unsuppliedOccurrences X = []
@@ -239,6 +238,12 @@ variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {X : Ctx Sig}
 include L
 
 theorem shape : Passes ShapeTest.scope X := L.inv.shape
+
+/-- **The leaf's nodes have their side conditions recorded**, on patterns that are theirs after the
+definitions: the invariant records them over every solution of the equations, and the leaf passes
+the condition on equations (`SelfSided.sidesRecorded`). -/
+theorem sides : SidesRecorded registry.theory X :=
+  L.inv.sidesRecorded.sidesRecorded L.equations L.facts.constructorsNormal L.inv.shape
 
 omit L in
 /-- The eager moves read the leaf with the check's definitions. -/
@@ -995,11 +1000,22 @@ theorem outputs_of_premises {m : TermMetaId} {p : TimeMetaId} (hm : m ∈ goalVa
       exact hp N l (P₀.subst N.σ) hN
         (by simp only [Checker.Node.premise?, List.getElem?_eq_getElem hl, hlP, Option.map_some])
         (mem_metas_resFact_subst_of hyP hmy)
-    · rcases GProtocolRule.mem_pinnedMetas hpin with hc | hc
-      · have hrec := L.sides p N hN _ hc
-        exact (L.not_mem_sorted hm (.inl (Ctx.mem_expand_of_mem hrec.2 rfl)) hmy).elim
-      · have hrec := L.sides p N hN _ hc
-        exact (L.not_mem_sorted hm (.inr (Ctx.mem_expand_of_mem hrec.2 rfl)) hmy).elim
+    · -- the leaf sorts a pattern that is the parameter's after the definitions
+      have hsorted : ∀ c ∈ N.rule.rule.sideConditions, condPattern c = .metaVar y →
+          ∃ q, Constraint.termCondition (sortOn (c.subst N.σ) q) ∈ X ∧
+            m ∈ ((view registry X).res q).metas := fun c hc hcy => by
+        obtain ⟨q, hq, hres⟩ := L.sides p N hN _ (List.mem_map_of_mem (f := (·.subst N.σ)) hc)
+        refine ⟨q, hq, ?_⟩
+        rw [show (view registry X).res q = (view registry X).res (N.σ y) by
+          rw [show (view registry X).res q = (view registry X).res (condPattern (c.subst N.σ))
+            from hres]
+          cases c <;> simp_all [condPattern, GTermCondition.subst]]
+        exact hmy
+      rcases GProtocolRule.mem_pinnedMetas hpin with hc | hc
+      · obtain ⟨q, hq, hmq⟩ := hsorted _ hc rfl
+        exact (L.not_mem_sorted hm (.inl (Ctx.mem_expand_of_mem hq rfl)) hmq).elim
+      · obtain ⟨q, hq, hmq⟩ := hsorted _ hc rfl
+        exact (L.not_mem_sorted hm (.inr (Ctx.mem_expand_of_mem hq rfl)) hmq).elim
   refine ⟨fun N k F hN hk hF => ?_, fun N A hN hA hF => ?_⟩
   · obtain ⟨C₀, hC₀, rfl⟩ := conclusion?_eq hk
     obtain ⟨y, hy, hmy⟩ := mem_metas_resFact_subst hF
@@ -1642,7 +1658,7 @@ theorem cyclicOrder_of_kdOfVariable {registry : GRuleRegistry Sig} {D : Criteria
     (hfacts : TermFacts registry) (hgr : registry.Grounded)
     (hreaders : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
     (hku : registry.kuLogged) (hkuU : D.kuUnique = true) (hunions : D.unions = [])
-    (hinv : Invariant registry X) (hsides : SelfSided X) (hcert : cert.nodes = [])
+    (hinv : Invariant registry X) (hcert : cert.nodes = [])
     (hf : firstFailure registry D lemmas X cert next = some (.normalForm (.kdOfVariable t s)))
     (hprov : provenanceMoves registry D X = []) :
     cyclicOrder (readCtx X) = true := by
@@ -1692,7 +1708,6 @@ theorem cyclicOrder_of_kdOfVariable {registry : GRuleRegistry Sig} {D : Criteria
   · exact (Leaf.false_of_orderFailure
       { facts := hfacts, grounded := hgr, readers := hreaders,
         kuLogged := hku, kuUnique := hkuU, kdBeforeKu := hen, unions := hunions, inv := hinv,
-        sides := hsides,
         equations := heq, classes := hcl, unsupplied := hunsup, actions := hactions,
         attacker := hattacker, splits := hsplits, merges := hmerges, orderings := horder,
         provenance := hprov, acyclic := hc } hord).elim

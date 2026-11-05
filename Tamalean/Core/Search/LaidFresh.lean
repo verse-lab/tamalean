@@ -326,7 +326,8 @@ the definitions: equal as open terms (`SolvedPre.res_openEq_of_evalT`), and two 
 fresh names, as the check sorts them (`SolvedPre.isFreshAtom_of_isFresh`). -/
 theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
     (hfaith : OpenNamesFaithful registry X)
-    (hfg : freshGoals (leafView registry X cert) = []) (hsides : SidesRecorded X) {r r' : Nat}
+    (hfg : freshGoals (leafView registry X cert) = []) (hsides : SidesRecorded registry.theory X)
+    {r r' : Nat}
     {e e' : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig}
     (hf : (leafView registry X cert).steps.find? (·.1 == r) = some e)
     (hf' : (leafView registry X cert).steps.find? (·.1 == r') = some e')
@@ -364,18 +365,24 @@ theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
     have hmr : m.rule = AttackerRules.fr Sig :=
       (congrArg Node.rule hm).symm.trans (hRa.symm.trans hy1)
     have hxm : AttackerRules.x_id ∈ m.rule.rule.params := by rw [hmr]; exact hxid
-    -- the node's sort condition on the name, which the leaf records
-    have hsc := hsides _ m hmX (.isFresh (m.σ AttackerRules.x_id)) (by
+    -- the node's pattern of the name, a pattern of the leaf
+    have hpw : PatWithin (openBase registry X) (usedNames registry X) (m.σ AttackerRules.x_id) :=
+      patWithin_of_constraintArgs registry hmX (List.mem_map_of_mem hxm)
+    -- the leaf sorts fresh a pattern that is the name's after the definitions
+    obtain ⟨q, hqX, hqres⟩ := hsides _ m hmX (.isFresh (m.σ AttackerRules.x_id)) (by
       simp only [Checker.Node.sides, List.mem_map]
       exact ⟨.isFresh AttackerRules.x, by rw [hmr]; simp [AttackerRules.fr], rfl⟩)
+    simp only [sortOn, condPattern] at hqX hqres
     have hinst : y.2.2.inst AttackerRules.x_id = m.σ AttackerRules.x_id := by
       rw [hm, inst_of_paramPatterns hxm]
     refine ⟨?_, GTermPattern.constructorOnly_of_scope (h.inst_passes ha _), ?_⟩
-    · refine patWithin_of_constraintArgs registry hsc ?_
-      rw [hinst]
-      simp [constraintArgs]
     · rw [hinst]
-      exact h.isFreshAtom_of_isFresh hsc
+      exact hpw
+    · rw [hinst]
+      have hq : (leafView registry X cert).res q =
+          (leafView registry X cert).res (m.σ AttackerRules.x_id) := hqres
+      rw [← hq]
+      exact h.isFreshAtom_of_isFresh hqX
   obtain ⟨hw, hc, hat⟩ := hpat hxs hRx.symm
   obtain ⟨hw', hc', hat'⟩ := hpat hxs' hRx'.symm
   -- equal as open terms, two metavariables or fresh names are one
@@ -435,7 +442,7 @@ theorem SolvedLaid.freshUnique (h : SolvedLaid registry X cert)
     (hfF : registry.frFromFresh) (hfo : registry.frOnlyFromFr)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
-    (hfg : freshGoals (leafView registry X cert) = []) (hsides : SidesRecorded X) :
+    (hfg : freshGoals (leafView registry X cert) = []) (hsides : SidesRecorded registry.theory X) :
     freshUniqueB (labelsD registry (laidTrace registry X cert)) = true := by
   refine pairwiseB_of _ fun a ha b hb hab => ?_
   obtain ⟨x, j⟩ := a

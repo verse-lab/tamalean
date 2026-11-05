@@ -128,15 +128,18 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   step, a recorded step, a `coerce` and a case of a graph source (`takersCover_keeps`); the
   rewrites keep an instance's length. -/
   takersCover : TakersCover ctx
-  /-- **Side conditions recorded**, over a carrier without a table of variants: every node's side
-  conditions are recorded as sort conditions of its instance (`SelfSided`, which gives
-  `SidesRecorded`, the form the progress lemmas read: `SelfSided.sidesRecorded`).  Nodes; a step,
-  a recorded step, a `coerce` and a case of a graph source (`sidesRecorded_keeps`); a replacement
-  drops no sort condition without a table (`sidesRecorded_replaces`), and `sortVariants`, which
-  replaces one by the condition on a variant's result, needs one.  Rests on every side condition
-  of a rule being a sort condition on a variable (`ModelScope.sides`), which a rewrite of a node's
-  instance rewrites alike. -/
-  sidesRecorded : registry.theory.variants = [] → SelfSided ctx
+  /-- **Side conditions recorded**: every node's side conditions are recorded as sort conditions,
+  each on a pattern to which every solution of the context's equations, modulo the carrier's
+  theory (`Unifies`), gives the normal form of the parameter's pattern (`SelfSided`, which gives at
+  a leaf that passes the condition on equations `SidesRecorded`, the form the progress lemmas read:
+  `SelfSided.sidesRecorded`).  Nodes; a step, a recorded step, a `coerce` and a case of a graph
+  source (`sidesRecorded_keeps`); both rewrites, which keep every normal form
+  (`sidesRecorded_rewrites`); a replacement, which drops a sort condition only for one that every
+  solution of its equations gives the same normal form, as `sortVariants` does with the condition on
+  a variant's result (`sidesRecorded_replaces`).  Rests on every side condition of a rule being a
+  sort condition on a variable (`ModelScope.sides`), which a rewrite of a node's instance rewrites
+  alike. -/
+  sidesRecorded : SelfSided registry.theory ctx
   /-- **Actions observed**: every node's action is observed at the node's slot, as an action to
   which every solution of the context's equations, modulo the carrier's theory (`Unifies`), gives
   the node's action's normal form.  Nodes; one invariant with the edges below (`unifiedInv`): a
@@ -216,7 +219,7 @@ with the formulas decided without statements that no step lies between two slots
 `decidedFormulas` and `noAdjacency`. -/
 def conjunction (registry : GRuleRegistry Sig) : LocalInv Sig :=
   (shapeInv ShapeTest.scope).and <| (nodesOfRegistryInv registry).and <| takersCoverInv.and <|
-    (sidesRecordedInv.onlyIf (registry.theory.variants = [])).and <|
+    (sidesRecordedInv registry.theory).and <|
     (unifiedInv registry.theory).and <| (kuLoggedInv registry.theory).and <|
     (noNormalFormInv.onlyIf (registry.theory.variants = [] ∧ registry.theory.groups = [])).and <|
     chainStartsInv.and <| chainsAtKDInv.and <| guardedInv.and <|
@@ -225,7 +228,7 @@ def conjunction (registry : GRuleRegistry Sig) : LocalInv Sig :=
 theorem holds_conjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} :
     (conjunction registry).Holds ctx ↔ Passes ShapeTest.scope ctx ∧
       NodesOfRegistry registry ctx ∧ TakersCover ctx ∧
-      (registry.theory.variants = [] → SelfSided ctx) ∧
+      SelfSided registry.theory ctx ∧
       UnifiedIn registry.theory ctx ctx ∧ KUPremisesLogged registry.theory ctx ∧
       (registry.theory.variants = [] ∧ registry.theory.groups = [] → NoNormalFormCondition ctx) ∧
       ChainStarts ctx ∧ ChainsAtKD ctx ∧
@@ -274,8 +277,7 @@ theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
   Piece.Keeps.and (shape_keeps registry hrules .scope htab ht.left p) <|
     Piece.Keeps.and (nodesOfRegistry_keeps registry ha h₁.left p) <|
     Piece.Keeps.and (takersCover_keeps registry sources p) <|
-    Piece.Keeps.and (Piece.Keeps.onlyIf fun hv =>
-      sidesRecorded_keeps registry hsv (h₂.left.ofOnlyIf hv) p) <|
+    Piece.Keeps.and (sidesRecorded_keeps registry hsv h₂.left p) <|
     Piece.Keeps.and (unified_keeps registry h₂.right.left p) <|
     Piece.Keeps.and (kuLogged_keeps registry hku h₃.left p) <|
     Piece.Keeps.and (Piece.Keeps.onlyIf fun hp =>
@@ -288,14 +290,14 @@ theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
       (followed_keeps registry h₆.right.right p)
 
 /-- **Both rewrites keep the conjunction**, for every carrier: the shape tests by themselves, the
-invariants of the graph for free, the edges, the actions and the logged `KU` premises because both
-rewrites keep every normal form, and the invariants of formulas because a rewriting leaves the
-variables a formula binds alone. -/
+invariants of the graph for free, the edges, the actions, the logged `KU` premises and the side
+conditions because both rewrites keep every normal form, and the invariants of formulas because a
+rewriting leaves the variables a formula binds alone. -/
 theorem rewrites (registry : GRuleRegistry Sig) : (conjunction registry).Rewrites registry :=
   (shape_rewrites registry .scope).andWhere <|
     (LocalInv.Rewrites.of_shape (nodesOfRegistryInv_keptByShape registry) rfl).rewritesWhere.and <|
     (takersCover_rewrites registry).rewritesWhere.and <|
-    (LocalInv.Rewrites.onlyIf fun _ => sidesRecorded_rewrites registry).rewritesWhere.and <|
+    (sidesRecorded_rewrites registry).rewritesWhere.and <|
     (unified_rewrites registry).rewritesWhere.and <|
     (kuLogged_rewrites registry).rewritesWhere.and <|
     (LocalInv.Rewrites.onlyIf fun _ => noNormalForm_rewrites registry).rewritesWhere.and <|
@@ -308,9 +310,9 @@ theorem rewrites (registry : GRuleRegistry Sig) : (conjunction registry).Rewrite
 
 /-- **Every replacement keeps the conjunction**, for every carrier: the shape tests where the
 context passes them, the invariants of the graph and of formulas for free, the edges, the
-actions and the logged `KU` premises because every solution of the replacement's equations
-solves those of its context, and the side conditions and the absence of normal-form conditions
-over the carriers they are stated for. -/
+actions, the logged `KU` premises and the side conditions because every solution of the
+replacement's equations solves those of its context, and the absence of normal-form conditions
+over the carriers it is stated for. -/
 theorem replaces (registry : GRuleRegistry Sig) : (conjunction registry).Replaces registry :=
   .and (shape_replaces registry) <| .and (nodesOfRegistry_replaces registry) <|
     .and (takersCover_replaces registry) <| .and (sidesRecorded_replaces registry) <|
@@ -343,7 +345,7 @@ theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   shape := passes_scope_of_checks hf hc hw hn
   nodesOfRegistry := nodesOfRegistry_of_formulasAndSortsB hf
   takersCover := takersCover_of_formulasAndSortsB hf
-  sidesRecorded _ := selfSided_of_formulasAndSortsB hf
+  sidesRecorded := selfSided_of_formulasAndSortsB hf
   actionsUnified := (unifiedIn_of_formulasAndSortsB hf).2
   edgesUnified := (unifiedIn_of_formulasAndSortsB hf).1
   kuPremisesLogged := kuPremisesLogged_of_formulasAndSortsB hf

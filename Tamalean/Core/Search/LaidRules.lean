@@ -152,7 +152,8 @@ theorem eq_metaVar_of_resolveN {defs : List (TermMetaId × Sig.GTermPattern)} :
 /-- **No node's step generates the term of the `KU` a class without a node observes**, where the
 check finds the class's `KU` explained, the merges are done and the construction's names are
 faithful.  A node's step that generates a name is an `fr` (`rule_eq_fr`: only `fr` logs `Fresh`),
-whose side condition sorts its parameter fresh (`SidesRecorded`), and the check finds its value a
+whose side condition sorts its parameter fresh (`SidesRecorded`: the leaf sorts fresh a pattern
+that is the parameter's after the definitions), and the check finds its value a
 fresh name (the condition on instances, `SolvedPre.nodeStep_sides`).  The class's `KU` is of the
 same term after the definitions: the two are equal as open terms (`SolvedPre.res_openEq_of_evalT`),
 and both are metavariables or fresh names (`eq_of_openEq_of_isFreshAtom`), the parameter by its
@@ -162,7 +163,8 @@ name, which the check reads as settled only by a step that concludes it, and non
 theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
-    (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X) (hsides : SidesRecorded X)
+    (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X)
+    (hsides : SidesRecorded registry.theory X)
     (hfF : registry.frFromFresh) (hfo : registry.frOnlyFromFr)
     (hinst : instanceFailure (leafView registry X cert) = none) {D : CriteriaData Sig}
     (hexpl : explainedFailure registry D (leafView registry X cert) X
@@ -228,20 +230,24 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
         rw [← h1, ← hRa]
       have hx : AttackerRules.x_id ∈ m.rule.rule.params := by rw [hmr]; simp [AttackerRules.fr]
       rw [SolvedLaid.nodeStep_valuation hm' hx, hm', inst_of_paramPatterns hx] at ht0
-      have hsideX : Constraint.termCondition (.isFresh (m.σ AttackerRules.x_id)) ∈ X :=
-        hsides _ _ hmX _ (by
+      -- the leaf sorts fresh a pattern that is the parameter's after the definitions
+      obtain ⟨q, hqX, hqres⟩ := hsides _ _ hmX (.isFresh (m.σ AttackerRules.x_id)) (by
           simp [Checker.Node.sides, hmr, AttackerRules.fr, GTermCondition.subst,
             GTermPattern.subst])
+      simp only [sortOn, condPattern] at hqX hqres
       -- the class's `KU` is of the parameter's pattern, after the definitions
-      have hpw := patWithin_of_constraintArgs registry hsideX
-        (p := m.σ AttackerRules.x_id) (by simp [constraintArgs])
+      have hpw := patWithin_of_constraintArgs registry hmX
+        (p := m.σ AttackerRules.x_id) (List.mem_map_of_mem hx)
       have hpc : (m.σ AttackerRules.x_id).constructorOnly = true :=
-        GTermPattern.constructorOnly_of_scope (by
-          simpa [Constraint.passes, GTermCondition.passes] using h.shape _ hsideX)
+        GTermPattern.constructorOnly_of_scope (Node.σ_passes (h.shape _ hmX) _)
       obtain ⟨huw, huc⟩ := h.ku_arg hs₀
       have hopen := h.res_openEq_of_evalT hfaith hpw hpc huw huc (by rw [← ht0, ku_evalT_term hv])
       -- the parameter's sort is met: its pattern resolves to a metavariable or a fresh name
-      have hatp := h.isFreshAtom_of_isFresh hsideX
+      have hatp : isFreshAtom ((leafView registry X cert).res (m.σ AttackerRules.x_id)) = true := by
+        have hq : (leafView registry X cert).res q =
+            (leafView registry X cert).res (m.σ AttackerRules.x_id) := hqres
+        rw [← hq]
+        exact h.isFreshAtom_of_isFresh hqX
       -- the check reads the class's `KU` as settled
       have hsa : (leafView registry X cert).stepAt s₀ = none := by
         unfold View.stepAt
@@ -319,12 +325,11 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
         -- sorted fresh: the pattern is a metavariable sorted fresh, which resolves to it
         have hfk : (leafView registry X cert).fresh.contains k = true := by
           have hkres : resolveN (ctxDefs registry.theory (readCtx X))
-              ((ctxDefs registry.theory (readCtx X)).length + 1) (m.σ AttackerRules.x_id) =
-                .metaVar k := hk
+              ((ctxDefs registry.theory (readCtx X)).length + 1) q = .metaVar k := hqres.trans hk
           obtain ⟨k₀, hk₀⟩ := eq_metaVar_of_resolveN hkres
-          rw [hk₀] at hkres hsideX
+          rw [hk₀] at hkres hqX
           have hm₀ : k₀ ∈ freshMetas (readCtx X) :=
-            List.mem_filterMap.mpr ⟨_, Ctx.mem_expand_of_mem hsideX rfl, rfl⟩
+            List.mem_filterMap.mpr ⟨_, Ctx.mem_expand_of_mem hqX rfl, rfl⟩
           simp only [View.of, freshMetasR, closeUnderDefs, List.contains_iff_mem,
             List.mem_append, List.mem_filterMap]
           exact .inr ⟨k₀, hm₀, by rw [hkres]⟩
@@ -343,7 +348,8 @@ theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hatt : AttackerRules
     (hnames : registry.nameRulesB = true)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
-    (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X) (hsides : SidesRecorded X)
+    (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X)
+    (hsides : SidesRecorded registry.theory X)
     (hfF : registry.frFromFresh) (hfo : registry.frOnlyFromFr)
     (hinst : instanceFailure (leafView registry X cert) = none) {D : CriteriaData Sig}
     (hexpl : explainedFailure registry D (leafView registry X cert) X

@@ -209,8 +209,8 @@ theorem solveFor_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : 
       cases hk : isEquationOf l r (Constraint.formula (.atom true (.mEq a b)))
       · exact hθ a b (List.mem_cons_of_mem _ (List.mem_filter.mpr ⟨hab, by simp [hk]⟩))
       · exact eq_of_isEquationOf hk (hback θ (hθ _ _ List.mem_cons_self))
-    sorts := fun _ c _ hk hs => by
-      rcases isEquationOf_cases (hkeep c hk) with rfl | rfl <;> cases hs
+    sortsKept := fun _ _ hk => by
+      rcases isEquationOf_cases (hkeep _ hk) with h | h <;> simp [Constraint.eqTerm] at h
     normal := fun _ c hc hn => by rw [List.mem_singleton.mp hc] at hn; cases hn
     realizes := fun hall d _ hk => by
       have hlr := hback _ (eqs_of_holds hall _ _ List.mem_cons_self)
@@ -314,7 +314,8 @@ theorem defVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws regi
       cases hk' : isEquationOf t (.metaVar x) (Constraint.formula (.atom true (.mEq a b)))
       · exact hθ a b (List.mem_append_right _ (List.mem_filter.mpr ⟨hab, by simp [hk']⟩))
       · exact eq_of_isEquationOf hk' (hback θ hθ)
-    sorts := fun hv0 => by simp [variantsOf, hv0] at hV
+    sortsKept := fun _ _ hk' => by
+      rcases isEquationOf_cases (hkeep _ hk') with h | h <;> simp [Constraint.eqTerm] at h
     normal := fun hv0 => by simp [variantsOf, hv0] at hV
     realizes := fun hall d _ hk' => by
       have htx := hback _ (eqs_of_holds hall)
@@ -387,7 +388,23 @@ theorem sortVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws reg
           (hpats _ v.result_mem_patterns)
         cases cond <;> exact hr
     solves := fun θ hθ a b hab => hθ a b (List.mem_append_right _ (heqk a b hab))
-    sorts := fun hv0 => by simp [variantsOf, hv0] at hV
+    sortsKept := fun d _ hk' => by
+      have hd := hkeep _ hk'
+      simp only [Constraint.termCondition.injEq] at hd
+      subst hd
+      refine ⟨_, List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)),
+        fun θ hθ => ?_⟩
+      have hres := resolveN_sound registry.theory θ
+        (ctxDefs_sound_of registry.theory θ fun a b hab =>
+          hθ a b (List.mem_append_right _ (heqk a b hab)))
+        ((ctxDefs registry.theory ctx).length + 1) (condPattern d)
+      rw [hl] at hres
+      have hvar := variant_result_of_eqs hT hV hvV (k := k) (θ := θ)
+        (C := (sortVariantBranch registry.theory k args d v next
+          (ctx.filter fun c => !(c == Constraint.termCondition d))).2)
+        (fun c hc => List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hc)))
+        hθ
+      exact (hvar.symm.trans hres).symm
     normal := fun hv0 => by simp [variantsOf, hv0] at hV
     realizes := fun {dt tv iv π} hall d _ hk' => by
       rw [hkeep d hk']

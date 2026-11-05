@@ -11,7 +11,6 @@ public import Tamalean.Core.Normalized.WitnessSound
 import Tamalean.Core.Normalized.ConstructorLaws
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.SolvedFormSound
 
 /-!

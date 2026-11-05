@@ -553,7 +553,7 @@ info: 'Tamalean.Core.Refutation.Search.cyclicOrder_of_cycle' depends on axioms: 
 #print axioms cyclicOrder_of_cycle
 
 /--
-info: 'Tamalean.Core.Refutation.Search.sort_of_firstFailure' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.sort_of_firstFailure' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms sort_of_firstFailure
