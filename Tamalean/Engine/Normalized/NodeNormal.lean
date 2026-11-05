@@ -3,6 +3,7 @@ module
 public import Tamalean.Engine.Normalized.Node
 public import Tamalean.Engine.Theory.Theory
 public import Tamalean.Engine.Syntax.Shape
+public import Tamalean.Engine.Proof.Constraints.OpenEquality
 
 /-!
 # A node's facts in normal form
@@ -19,9 +20,17 @@ atoms it mentions, normalized, and read back (`Search.normPat`).  A term whose n
 fail the shape tests the completeness statements are about keeps its spelling (`normNodeTerm`), so
 what the engine writes from a node's facts passes them where the facts do: the normal form is read
 where it applies no destructor, has every symbol at its arity and names no metavariable and no
-name the term does not.
+name the term does not.  Over a carrier structural at constructors (`constructorStructural`),
+whose normalization is the identity on the terms without destructors, which are all the terms
+the checker reads, a term is read as it stands.
 
 The node's own readers stay as they are: they are the rule instance, which the proofs read.
+
+The passes that read a context after its definitions read its terms in normal form the same way
+(`resolveNorm`): the solved check's view of a leaf, the search's logged `KU`, the merges and the
+ordering of the criteria, and the forbidden patterns.  A definition put into a term can build a
+redex no constraint has, `exp(?y, ~x)` with `?y` defined as `'g'^~b`, so reading the constraints
+in normal form does not make their terms after the definitions normal.
 -/
 
 @[expose] public section
@@ -68,12 +77,20 @@ end
 
 /-- **A term of a node's fact as the engine reads it**: its open normal form (`Search.normPat`)
 where that applies no destructor, has every symbol at its arity, and mentions no metavariable and
-no name the term does not, else the term as it stands. -/
+no name the term does not, else the term as it stands.  Over a carrier structural at
+constructors, the term as it stands. -/
 def normNodeTerm (T : GTheory Sig) (t : Sig.GTermPattern) : Sig.GTermPattern :=
+  if T.constructorStructural then t else
   let q := Search.normPat T t
   if q.passes (ShapeTest.noDestructor.inf ShapeTest.wellFormed) && q.metas.all t.metas.contains
       && q.leaves.all t.leaves.contains
   then q else t
+
+/-- **A term after the definitions `defs`, in normal form**: the term with the definitions
+substituted (`resolveN`), read as a node's (`normNodeTerm`). -/
+def resolveNorm (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern))
+    (p : Sig.GTermPattern) : Sig.GTermPattern :=
+  normNodeTerm T (resolveN defs (defs.length + 1) p)
 
 /-- A fact pattern with every term read as the engine reads a node's (`normNodeTerm`). -/
 def _root_.Tamalean.Core.GFactPattern.normNode (T : GTheory Sig) :

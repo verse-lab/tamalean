@@ -14,6 +14,7 @@ import Tamalean.Core.Search.OrderMoves
 import Tamalean.Core.Search.ReachedSound
 import Tamalean.Core.Search.Resolution
 public import Tamalean.Core.Search.SolvedFormSound
+import Tamalean.Core.Normalized.NodeNormalSound
 
 /-!
 # A `KD` of a message variable at a leaf where the moves that record its way are done
@@ -616,10 +617,10 @@ theorem not_mem_sorted {m : TermMetaId} (hm : m ∈ goalVars registry D X) {p : 
       simp at hp
     · cases hs
 
-omit L in
 /-- **A conclusion of a step the check reads at a class is a conclusion of a node there**, after
 the definitions. -/
-theorem conclusion_of_view {u : TimeMetaId} {N : Checker.Node Sig} {G : GFactPattern Sig}
+theorem conclusion_of_view {u s : TimeMetaId} {N : Checker.Node Sig} {G : GFactPattern Sig}
+    (hN : Constraint.node s N ∈ X)
     (h : ((view registry X).conclusions N.rule ⟨u, N.rule, paramPatterns N.rule N.σ⟩).contains G
       = true) :
     ∃ k C, N.conclusion? k = some C ∧ (view registry X).resFact C = G := by
@@ -627,9 +628,15 @@ theorem conclusion_of_view {u : TimeMetaId} {N : Checker.Node Sig} {G : GFactPat
   obtain ⟨k, hk, hkC⟩ := List.getElem_of_mem hC₀
   refine ⟨k, C₀.subst N.σ, by
     simp only [Checker.Node.conclusion?, List.getElem?_eq_getElem hk, hkC, Option.map_some], ?_⟩
-  congr 1
-  exact (GFactPattern.subst_congr C₀ fun m hm =>
-    inst_of_paramPatterns (Checker.Node.mem_params_of_conclusion (n := N) hC₀ m hm)).symm
+  -- the node's conclusion applies no destructor after the definitions, so it is read as it stands
+  rw [View.normFact_of_constructorOnly (v := view registry X) L.facts.constructorsNormal]
+  · congr 1
+    exact (GFactPattern.subst_congr C₀ fun m hm =>
+      inst_of_paramPatterns (Checker.Node.mem_params_of_conclusion (n := N) hC₀ m hm)).symm
+  · rw [GFactPattern.subst_congr C₀ fun m hm =>
+      inst_of_paramPatterns (Checker.Node.mem_params_of_conclusion (n := N) hC₀ m hm)]
+    exact resFact_constructorOnly L.shape (Node.conclusion_passes (L.shape _ hN)
+      (List.mem_map.mpr ⟨C₀, hC₀, rfl⟩))
 
 end Leaf
 
@@ -796,7 +803,8 @@ theorem rep_eq_of_logged {r a a' : Sig.GTermPattern} {s s' : TimeMetaId}
     (h' : (r, a', s') ∈ (Resolved.of registry (readCtx X)).logged) : rep X s = rep X s' := by
   have hm := L.merges
   unfold mergeMoves at hm
-  simp only [L.kuUnique, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff] at hm
+  simp only [L.kuUnique, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff,
+    Resolved.of_loggedN_of_scope L.facts.constructorsNormal L.shape.expand] at hm
   have hpairs := hm.1
   -- one of the two is the older
   have key : ∀ {a a' : Sig.GTermPattern} {s s' : TimeMetaId},
@@ -1150,6 +1158,10 @@ theorem logged_step {m : TermMetaId} {n : Nat}
       by_cases hcon : (view registry X).concluded (.KU ((view registry X).res b)) = true
       · -- a step concludes it: the merges put its logging in a class with a step
         exfalso
+        rw [View.of_concluded, GFactPattern.normNode_of_constructorOnly L.facts.constructorsNormal
+          (F := .KU ((view registry X).res b)) (L.shape.expand.resolveN_constructorOnly
+            registry.theory _ (GTermPattern.constructorOnly_of_scope (L.shape.expand _ hb)))]
+          at hcon
         obtain ⟨⟨s₁, R₁, a₁⟩, hd, hcd⟩ := List.any_eq_true.mp hcon
         simp only at hcd
         obtain ⟨r₁, hr₁⟩ := View.mem_steps_of_mem_distinctSteps hd
@@ -1158,7 +1170,7 @@ theorem logged_step {m : TermMetaId} {n : Nat}
         simp only at hR₁ haN hN₁
         subst hR₁
         rw [haN] at hcd
-        obtain ⟨k, C, hk, hC⟩ := conclusion_of_view hcd
+        obtain ⟨k, C, hk, hC⟩ := L.conclusion_of_view hN₁ hcd
         obtain ⟨C₀, hC₀, rfl⟩ := conclusion?_eq hk
         cases C₀ with
         | KU c₀ =>
@@ -1298,7 +1310,26 @@ theorem logged_step {m : TermMetaId} {n : Nat}
                 | _ => simp at hAt
               rcases hor with h | ⟨t', h, he⟩
               · exact from_older b (List.contains_iff_mem.mp h) rfl
-              · exact from_older t' h he
+              · -- the two logged terms apply no destructor, so the merges read them as they stand
+                have hn : ∀ {c : Sig.GTermPattern} {i : TimeMetaId},
+                    Constraint.observed (.KU c) i ∈ readCtx X →
+                    resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)) c =
+                      (view registry X).res c := fun ho =>
+                  resolveNorm_of_constructorOnly L.facts.constructorsNormal
+                    (L.shape.expand.resolveN_constructorOnly registry.theory _
+                      (GTermPattern.constructorOnly_of_scope (L.shape.expand _ ho)))
+                obtain ⟨⟨A, i⟩, hAi, hAt⟩ := List.mem_filterMap.mp h
+                have hobs : Constraint.observed (.KU t') i ∈ readCtx X := by
+                  cases A with
+                  | KU t'' =>
+                      simp only at hAt
+                      split at hAt
+                      · cases hAt
+                        exact observed_of_mem_observedList hAi
+                      · cases hAt
+                  | _ => simp at hAt
+                rw [hn hobs, hn hb] at he
+                exact from_older t' h he
 
           · cases hset
         · cases hset

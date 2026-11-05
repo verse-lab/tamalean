@@ -18,6 +18,7 @@ import Tamalean.Core.Search.EagerMoves
 import Tamalean.Core.Search.OrderMoves
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.SteplessSupplied
+import Tamalean.Core.Normalized.NodeNormalSound
 
 /-!
 # The trace read off a leaf meets the built-in criteria
@@ -638,9 +639,14 @@ theorem SolvedLaid.kdFreshNamed (h : SolvedLaid registry X cert)
             (List.any_eq_true.mpr ⟨_, kd_mem_premises hl, ?_⟩))⟩
           have hco : ((leafView registry X cert).res w).constructorOnly = true :=
             h.shape.expand.resolveN_constructorOnly registry.theory _ hwc
-          show kdFreshShape registry.theory (fun p => (leafView registry X cert).res p) _
+          -- the pattern applies no destructor after the definitions, so it is read as it stands
+          have hn : resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)) w =
+              (leafView registry X cert).res w :=
+            resolveNorm_of_constructorOnly h.facts.constructorsNormal hco
+          show kdFreshShape registry.theory
+            (fun p => resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)) p) _
             (.KD w) = true
-          simp only [kdFreshShape]
+          simp only [kdFreshShape, hn]
           rw [decodeMetas_normTerm_encodeMetas h.facts.constructorsNormal hco]
           simp only [Bool.and_eq_true, List.all_eq_true]
           exact ⟨⟨hqf, hco⟩, fun m hm => isPub_of_openNames (hqm m hm)⟩
@@ -737,9 +743,15 @@ theorem SolvedLaid.noTransparentCoerce (h : SolvedLaid registry X cert)
                   exact List.mem_filter.mpr ⟨kd_mem_premises hl, rfl⟩⟩, ?_⟩
                 have htp : transparentPattern registry heads (.func f ps) = true :=
                   List.any_eq_true.mpr ⟨hd, hhd, by simp [hhe.1, hhe.2, hlen]⟩
+                -- a variable applies no destructor after the definitions, so it is read so
+                have hrn : ∀ m : TermMetaId,
+                    resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)) (.metaVar m) =
+                      resolveN (ctxDefs registry.theory (readCtx X))
+                        ((ctxDefs registry.theory (readCtx X)).length + 1) (.metaVar m) :=
+                  fun _ => resolveNorm_of_constructorOnly h.facts.constructorsNormal
+                    (h.shape.expand.resolveN_constructorOnly registry.theory _ (by rfl))
                 change resolvesTransparent registry heads
-                  (resolveN (ctxDefs registry.theory (readCtx X))
-                    ((ctxDefs registry.theory (readCtx X)).length + 1))
+                  (resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)))
                   (n.σ AttackerRules.x_id) = true
                 have hres : resolveN (ctxDefs registry.theory (readCtx X))
                     ((ctxDefs registry.theory (readCtx X)).length + 1) (n.σ AttackerRules.x_id) =
@@ -747,7 +759,7 @@ theorem SolvedLaid.noTransparentCoerce (h : SolvedLaid registry X cert)
                 cases hσ : n.σ AttackerRules.x_id with
                 | metaVar m =>
                     rw [hσ] at hres
-                    simp only [resolvesTransparent, hres, htp]
+                    simp only [resolvesTransparent, hrn, hres, htp]
                 | func g qs =>
                     rw [hσ, resolveN_eq_subst, GTermPattern.subst_func] at hres
                     simp only [GTermPattern.func.injEq] at hres
@@ -835,8 +847,8 @@ concluded, comes with a `coerce` at every other slot that logs the `KU` of its t
 theorem coerced_of_kdBeforeKuMoves_nil {D : CriteriaData Sig} (hen : D.kdBeforeKu = true)
     (h : kdBeforeKuMoves registry D X (Resolved.of registry (readCtx X)) = [])
     {w a : Sig.GTermPattern} {i j : TimeMetaId} {st : Bool}
-    (hk : ((Resolved.of registry (readCtx X)).res w, w, i, st) ∈
-      kdRecords (Resolved.of registry (readCtx X)) X)
+    (hk : ((Resolved.of registry (readCtx X)).norm ((Resolved.of registry (readCtx X)).res w),
+      w, i, st) ∈ kdRecords (Resolved.of registry (readCtx X)) X)
     (hj : Constraint.observed (.KU a) j ∈ readCtx X)
     (hwa : (Resolved.of registry (readCtx X)).res a = (Resolved.of registry (readCtx X)).res w)
     (hnt : nonTransparentHead registry D.transparent
@@ -1043,7 +1055,7 @@ theorem kdMergePairs_nil {D : CriteriaData Sig} (hkd : D.kdUnique = true)
 /-- A conclusion `KD` of a node is one the merges read. -/
 theorem mem_concludedKD_of {q : Sig.GTermPattern} {s : TimeMetaId}
     (h : X.hasConclusion (.KD q) s = true) :
-    ((Resolved.of registry (readCtx X)).res q, q, s) ∈
+    ((Resolved.of registry (readCtx X)).norm ((Resolved.of registry (readCtx X)).res q), q, s) ∈
       concludedKD (Resolved.of registry (readCtx X)) X := by
   obtain ⟨n, hn, hF⟩ := AttackerMoves.exists_of_hasConclusion h
   exact List.mem_flatMap.mpr ⟨_, hn, List.mem_filterMap.mpr ⟨_, hF, rfl⟩⟩
@@ -1254,8 +1266,8 @@ theorem ltIdx_of_kdBeforeKuMoves_nil_of_concluded {D : CriteriaData Sig}
     Constraint.ltIdx i j ∈ readCtx X := by
   cases hnt : nonTransparentHead registry D.transparent ((Resolved.of registry (readCtx X)).res u)
   · exact ltIdx_of_kdBeforeKuMoves_nil hen h hc hj hua hnt hij
-  · have hk : ((Resolved.of registry (readCtx X)).res u, u, i, false) ∈
-        kdRecords (Resolved.of registry (readCtx X)) X := kdRecords_of_conclusion hc
+  · have hk : ((Resolved.of registry (readCtx X)).norm
+        ((Resolved.of registry (readCtx X)).res u), u, i, false) ∈ kdRecords (Resolved.of registry (readCtx X)) X := kdRecords_of_conclusion hc
     unfold kdBeforeKuMoves at h
     simp only [hen, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
     split at h
@@ -1265,9 +1277,13 @@ theorem ltIdx_of_kdBeforeKuMoves_nil_of_concluded {D : CriteriaData Sig}
     simp only [hua, hnt, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hl
     have hn := List.filterMap_eq_nil_iff.mp hl _ hk
     by_contra hno
-    simp [hij] at hn
-    obtain ⟨_, -, -, hlt⟩ := hn
-    exact hno hlt
+    have hc' : (readCtx X).contains (Constraint.ltIdx i j) = false :=
+      Bool.eq_false_iff.mpr fun h' => hno (List.contains_iff_mem.mp h')
+    have hij' : (i == j) = false := by simpa using hij
+    simp only [bne_self_eq_false, Bool.false_or, hij', Bool.false_eq_true, ↓reduceIte, hc',
+      Bool.and_false, beq_self_eq_true] at hn
+    repeat' split at hn
+    all_goals simp at hn
 
 /-- **No `KD` after a `KU` of its term on the trace read off a leaf** (the first half of
 deconstruction before construction), where no ordering is pending: the `KU` is observed at a

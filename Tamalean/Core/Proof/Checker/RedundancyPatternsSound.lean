@@ -5,6 +5,7 @@ public import Tamalean.Core.NonRedundant.Redundancy
 public import Tamalean.Core.Normalized.Origination
 public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 public import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Core.Normalized.NodeNormalSound
 
 /-!
 # Forbidden patterns for the three criterion shapes
@@ -154,7 +155,8 @@ of a realized context's definitions does (`resolveN_sound`). -/
     | node j n =>
         obtain ⟨h, hm⟩ := stepMatches_of_holds hv.1 henv (henv _ hc)
         exact sound hn _ (List.getElem_mem h) tv _ n.rule _ _
-          (resolveN_sound registry.theory tv (ctxDefs_sound registry hreal) _) hb hm
+          (normTerm_eval_resolveNorm _ (resolveN_sound registry.theory tv
+            (ctxDefs_sound registry hreal) _)) hb hm
     | _ => simp at hb
 
 /-- **A forbidden fact**: a context with a node that has as a premise, in the state before its
@@ -218,8 +220,8 @@ a fact `bad` accepts under a substitution `res` that keeps the value of every pa
       closeUnderDefs_sound registry.theory tv hdefs _
         (fun a => (registry.theory.normTerm a).IsConst) (fun _ _ hab ha => hab ▸ ha)
         (constMetas_sound hreal) m (List.contains_iff_mem.mp hmem)
-    have hres := fun p => resolveN_sound registry.theory tv hdefs
-      ((ctxDefs registry.theory ctx.expand).length + 1) p
+    have hres := normTerm_eval_resolveNorm registry.theory
+      (resolveN_sound registry.theory tv hdefs ((ctxDefs registry.theory ctx.expand).length + 1))
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     cases c with
     | node j n =>
@@ -282,11 +284,10 @@ pattern (`resolveN_sound`), and its equations hold (`ctxEqPairs_sound`). -/
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
     have hreal := Ctx.expand_holds henv
-    have hres := fun p => resolveN_sound registry.theory tv (ctxDefs_sound registry hreal)
-      ((ctxDefs registry.theory ctx.expand).length + 1) p
+    have hres := normTerm_eval_resolveNorm registry.theory (resolveN_sound registry.theory tv
+      (ctxDefs_sound registry hreal) ((ctxDefs registry.theory ctx.expand).length + 1))
     have hsorted : ∀ p, (((sortedTerms ctx.expand).map fun p =>
-          resolveN (ctxDefs registry.theory ctx.expand)
-            ((ctxDefs registry.theory ctx.expand).length + 1) p).contains p) = true →
+          resolveNorm registry.theory (ctxDefs registry.theory ctx.expand) p).contains p) = true →
         (registry.theory.normTerm (p.eval tv)).IsFresh ∨
           (registry.theory.normTerm (p.eval tv)).IsConst := by
       intro p hp
@@ -392,11 +393,10 @@ such (`resolveN_sound`, `sortedTerms_sound`), and that is what a realized node m
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
     have hex := Ctx.expand_holds hreal
-    have hres := fun p => resolveN_sound registry.theory tv (ctxDefs_sound registry hex)
-      ((ctxDefs registry.theory ctx.expand).length + 1) p
+    have hres := normTerm_eval_resolveNorm registry.theory (resolveN_sound registry.theory tv
+      (ctxDefs_sound registry hex) ((ctxDefs registry.theory ctx.expand).length + 1))
     have hsorted : ∀ p, (((sortedTerms ctx).map fun p =>
-          resolveN (ctxDefs registry.theory ctx.expand)
-            ((ctxDefs registry.theory ctx.expand).length + 1) p).contains p) = true →
+          resolveNorm registry.theory (ctxDefs registry.theory ctx.expand) p).contains p) = true →
         (registry.theory.normTerm (p.eval tv)).IsFresh ∨
           (registry.theory.normTerm (p.eval tv)).IsConst := by
       intro p hp

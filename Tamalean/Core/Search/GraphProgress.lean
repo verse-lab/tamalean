@@ -1,6 +1,7 @@
 module
 
 import Tamalean.Core.Search.RealizationSound
+import Tamalean.Core.Normalized.NodeNormalSound
 import Tamalean.Core.Proof.Checker.NodeEqSound
 public import Tamalean.Core.Search.GoalReader
 public import Tamalean.Engine.Search.Driver
@@ -913,8 +914,8 @@ theorem actionFailure_negatedLogged {registry : GRuleRegistry Sig} {v : View Sig
     {A : GActionPattern Sig} {s : TimeMetaId}
     (h : actionFailure registry v ctx = some (.goal (.action (.negatedLogged A s)))) :
     Constraint.formula (.atom false (.action A s)) ∈ ctx ∧
-      ((∃ R n, v.stepAt s = some (R, n) ∧ (v.actions R n).contains (v.resAct A) = true) ∨
-        v.stepAt s = none ∧ ∃ B ∈ loggedAt v ctx s, v.resAct B = v.resAct A) := by
+      ((∃ R n, v.stepAt s = some (R, n) ∧ (v.actions R n).contains (v.normAct A) = true) ∨
+        v.stepAt s = none ∧ ∃ B ∈ loggedAt v ctx s, v.normAct B = v.normAct A) := by
   rw [actionFailure_eq] at h
   obtain ⟨g, hg, hgf⟩ := Option.map_eq_some_iff.mp h
   cases hgf
@@ -1035,6 +1036,7 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
   -- the view, and the definitions and classes it reads
   generalize hv : View.of registry (readCtx l.ctx) (cert.withNodes l.ctx) = v at heq hact
   have hdefs : v.defs = ctxDefs registry.theory (readCtx l.ctx) := by rw [← hv]; rfl
+  have hthy : v.theory = registry.theory := by rw [← hv]; rfl
   have hrep : ∀ t, v.rep t = classRep (slotClasses (readCtx l.ctx)) t.val := fun t => by
     rw [← hv]; rfl
   have hsame : ∀ t, v.rep t = v.rep s ↔ sameSlot (readCtx l.ctx) t s = true := fun t => by
@@ -1059,7 +1061,7 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
     exact .inl (.inr ⟨(B, t), hobs, (A, s), hnegs, hst, hopen⟩)
   rcases hcases with ⟨R, n, hRn, hcont⟩ | ⟨-, B, hB, hBA⟩
   · -- the step of the class logs it: a node of the leaf, whose action is observed at its slot
-    obtain ⟨P, hP, hPA⟩ : ∃ P ∈ R.rule.actions, v.resAct (P.subst n.inst) = v.resAct A := by
+    obtain ⟨P, hP, hPA⟩ : ∃ P ∈ R.rule.actions, v.normAct (P.subst n.inst) = v.normAct A := by
       rw [List.contains_iff_mem] at hcont
       exact List.mem_map.mp hcont
     have hfind := hRn
@@ -1082,7 +1084,11 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
       (hv ▸ heq) hau _ M hM _ (List.mem_map.mpr ⟨P, hP, rfl⟩)
     rw [hv] at hAB
     refine ⟨B, n'.slot, List.mem_filterMap.mpr ⟨_, mem_expand_of_mem_atom hB, rfl⟩, ?_,
-      fun θ => by rw [← hAB θ, ← hsub, hPA]⟩
+      fun θ => by
+        rw [← hAB θ, ← hsub, ← GActionPattern.evalT_normNode registry.theory,
+          ← GActionPattern.evalT_normNode registry.theory (v.resAct A)]
+        simp only [View.normAct, hthy] at hPA
+        exact congrArg (·.evalT registry.theory θ) hPA⟩
     rw [hrep, ← hru, hr]
   · -- an action the leaf observes in the class, which is the negated one after the definitions
     obtain ⟨c, hc, hcB⟩ := List.mem_filterMap.mp hB
@@ -1092,7 +1098,11 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
       · rename_i hts
         cases hcB
         exact ⟨B, t, List.mem_filterMap.mpr ⟨_, hc, rfl⟩, by simpa using hts,
-          fun θ => by rw [hBA]⟩
+          fun θ => by
+            rw [← GActionPattern.evalT_normNode registry.theory,
+              ← GActionPattern.evalT_normNode registry.theory (v.resAct A)]
+            simp only [View.normAct, hthy] at hBA
+            exact congrArg (·.evalT registry.theory θ) hBA⟩
       · cases hcB
     · cases hcB
 

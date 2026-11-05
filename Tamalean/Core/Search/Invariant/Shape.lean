@@ -1181,7 +1181,10 @@ normal form is read only where that applies no destructor, has every symbol at i
 names nothing the term does not name (`normNodeTerm`). -/
 theorem DataPass.normNodeTerm (hdata : DataPass P) (T : GTheory Sig) {t : Sig.GTermPattern}
     (h : t.passes P = true) : (normNodeTerm T t).passes P = true := by
-  unfold Checker.normNodeTerm; dsimp only
+  unfold Checker.normNodeTerm
+  split
+  · exact h
+  dsimp only
   split
   · rename_i hc
     simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at hc

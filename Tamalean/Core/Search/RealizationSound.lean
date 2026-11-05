@@ -1086,7 +1086,20 @@ theorem stepless_logged {A : GActionPattern Sig} {t : TimeMetaId}
   split at this
   · split at this
     · rename_i hall
-      exact beq_iff_eq.mp (List.all_eq_true.mp hall B hB)
+      have := beq_iff_eq.mp (List.all_eq_true.mp hall B hB)
+      obtain ⟨c, hcX, hcB⟩ := List.mem_filterMap.mp hB
+      have hBX : ∃ t', Constraint.formula (.atom true (.action B t')) ∈ readCtx X := by
+        split at hcB
+        · split at hcB
+          · cases hcB
+            exact ⟨_, hcX⟩
+          · cases hcB
+        · cases hcB
+      obtain ⟨t', hBX⟩ := hBX
+      rwa [View.normAct_of_constructorOnly h.facts.constructorsNormal
+          (resAct_constructorOnly_of_mem h.shape hBX),
+        View.normAct_of_constructorOnly h.facts.constructorsNormal
+          (resAct_constructorOnly_of_mem h.shape hcr)] at this
     · cases this
   · cases this
 

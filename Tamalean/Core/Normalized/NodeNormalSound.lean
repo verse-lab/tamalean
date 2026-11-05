@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Normalized.NodeNormal
+public import Tamalean.Core.Normalized.DestructorFreeSound
 import Tamalean.Core.Theory.FreshSubstSound
 
 /-!
@@ -93,10 +94,86 @@ theorem normTerm_eval_normPat (T : GTheory Sig) (t : Sig.GTermPattern) (tv : Sig
 /-- **A term of a node's fact as the engine reads it evaluates like the term.** -/
 theorem normTerm_eval_normNodeTerm (T : GTheory Sig) (t : Sig.GTermPattern)
     (tv : Sig.TermValuation) : T.normTerm ((normNodeTerm T t).eval tv) = T.normTerm (t.eval tv) := by
-  unfold normNodeTerm; dsimp only
+  unfold normNodeTerm
+  split
+  · rfl
+  dsimp only
   split
   · exact normTerm_eval_normPat T t tv
   · rfl
+
+/-- A pattern without destructors at fresh atoms is a normal form, over a carrier that normalizes
+an application of a constructor argument by argument. -/
+theorem normTerm_eval_fresh_of_constructorOnly {T : GTheory Sig}
+    (hT : T.NormArgwiseOnConstructors) (off : Nat) :
+    ∀ p : Sig.GTermPattern, p.constructorOnly = true →
+      T.normTerm (p.eval fun m => .fresh (off + m.val)) = p.eval fun m => .fresh (off + m.val) := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m => intro _; exact T.atomsFixed.1 _
+  | fresh n => intro _; exact T.atomsFixed.1 n
+  | const c => intro _; exact T.atomsFixed.2 c
+  | func f args ih =>
+      intro h
+      rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at h
+      rw [GTermPattern.eval_func, hT f (by simpa using h.1), List.map_map]
+      congr 1
+      exact List.map_congr_left fun a ha => ih a ha (h.2 a ha)
+
+/-- **A term without destructors is read as it stands**, over a carrier that normalizes an
+application of a constructor argument by argument: it is its own open normal form. -/
+theorem normNodeTerm_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnConstructors)
+    {t : Sig.GTermPattern} (ht : t.constructorOnly = true) : normNodeTerm T t = t := by
+  have hq : Search.normPat T t = t := by
+    unfold Search.normPat Search.normPatAt
+    rw [GTermPattern.encodeMetas_eq_eval, normTerm_eval_fresh_of_constructorOnly hT _ t ht,
+      ← GTermPattern.encodeMetas_eq_eval]
+    exact GTermPattern.decodeMetas_encodeMetas _ t
+      (GTermPattern.freshBelow_of_freshCeil_le t (Nat.le_refl _))
+  unfold normNodeTerm
+  split
+  · rfl
+  · simp only [hq, ite_self]
+
+/-- A fact without destructors is read as it stands (`normNodeTerm_of_constructorOnly`). -/
+theorem _root_.Tamalean.Core.GFactPattern.normNode_of_constructorOnly {T : GTheory Sig}
+    (hT : T.NormArgwiseOnConstructors) {F : GFactPattern Sig} (hF : F.constructorOnly = true) :
+    F.normNode T = F := by
+  rw [GFactPattern.constructorOnly_eq_termArgs, List.all_eq_true] at hF
+  cases F <;> simp only [GFactPattern.termArgs, List.mem_cons, List.not_mem_nil, or_false,
+    forall_eq] at hF <;> simp only [GFactPattern.normNode]
+  all_goals first
+    | rw [normNodeTerm_of_constructorOnly hT hF]
+    | congr 1
+      exact (List.map_congr_left fun a ha => normNodeTerm_of_constructorOnly hT (hF a ha)).trans
+        (List.map_id _)
+
+/-- An action without destructors is read as it stands (`normNodeTerm_of_constructorOnly`). -/
+theorem _root_.Tamalean.Core.GActionPattern.normNode_of_constructorOnly {T : GTheory Sig}
+    (hT : T.NormArgwiseOnConstructors) {A : GActionPattern Sig} (hA : A.constructorOnly = true) :
+    A.normNode T = A := by
+  rw [GActionPattern.constructorOnly_eq_termArgs, List.all_eq_true] at hA
+  cases A <;> simp only [GActionPattern.termArgs, List.mem_cons, List.not_mem_nil, or_false,
+    forall_eq] at hA <;> simp only [GActionPattern.normNode]
+  all_goals first
+    | rw [normNodeTerm_of_constructorOnly hT hA]
+    | congr 1
+      exact (List.map_congr_left fun a ha => normNodeTerm_of_constructorOnly hT (hA a ha)).trans
+        (List.map_id _)
+
+/-- A term without destructors after the definitions is read as the definitions leave it. -/
+theorem resolveNorm_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnConstructors)
+    {defs : List (TermMetaId × Sig.GTermPattern)} {p : Sig.GTermPattern}
+    (hp : (resolveN defs (defs.length + 1) p).constructorOnly = true) :
+    resolveNorm T defs p = resolveN defs (defs.length + 1) p :=
+  normNodeTerm_of_constructorOnly hT hp
+
+/-- **A term after the definitions in normal form keeps the value the definitions keep.** -/
+theorem normTerm_eval_resolveNorm (T : GTheory Sig) {defs : List (TermMetaId × Sig.GTermPattern)}
+    {tv : Sig.TermValuation}
+    (h : ∀ p, T.normTerm ((resolveN defs (defs.length + 1) p).eval tv) = T.normTerm (p.eval tv))
+    (p : Sig.GTermPattern) : T.normTerm ((resolveNorm T defs p).eval tv) = T.normTerm (p.eval tv) :=
+  (normTerm_eval_normNodeTerm T _ tv).trans (h p)
 
 /-- **A fact read as the engine reads a node's has the fact's normalized evaluation.** -/
 theorem _root_.Tamalean.Core.GFactPattern.evalT_normNode (T : GTheory Sig)
@@ -119,7 +196,10 @@ theorem _root_.Tamalean.Core.GActionPattern.evalT_normNode (T : GTheory Sig)
 /-- **A term of a node's fact as the engine reads it mentions only metavariables of the term.** -/
 theorem mem_metas_normNodeTerm (T : GTheory Sig) {t : Sig.GTermPattern} {m : TermMetaId}
     (h : m ∈ (normNodeTerm T t).metas) : m ∈ t.metas := by
-  unfold normNodeTerm at h; dsimp only at h
+  unfold normNodeTerm at h
+  split at h
+  · exact h
+  dsimp only at h
   split at h
   · rename_i hc
     simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at hc
