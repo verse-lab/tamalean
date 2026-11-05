@@ -594,6 +594,31 @@ theorem destrTop_towerHead (f : TSig.FunSym) (h : R.towerHead f = true) :
   simp only [destrTop, ruleFor_of_inTheory R D hd hop]
   exact ht a ha w e
 
+/-- **The layer keeps the torsion-freeness of a group** whose operation and unit have no
+destructor rule: a normal form of the layer is canonical for `R` (`canon_c_to_r`), and on the
+group's symbols the layer normalizes as `R` does, so a power's normal form in the layer is `R`'s
+of the power of the normal form. -/
+theorem destrTop_torsionFree {G : SymbolGroup TSig} (h : G.TorsionFree (norm R.top))
+    (hop : D.ruleFor G.op = none) (hunit : D.ruleFor G.unit = none) :
+    G.TorsionFree (norm (destrTop R D)) := by
+  intro n a ha
+  have hx : norm R.top (norm (destrTop R D) a) = norm (destrTop R D) a :=
+    canon_norm_eq (canon_c_to_r R D (canon_norm (destrTop_topCanon R D hc hd) a))
+  have hu : norm (destrTop R D) G.unitT = norm R.top G.unitT := by
+    simp only [SymbolGroup.unitT, norm_func, List.map_nil, destrTop_of_none R D hunit]
+  have hpow : ∀ k, norm (destrTop R D) (G.powT a k) =
+      norm R.top (G.powT (norm (destrTop R D) a) k) := by
+    intro k
+    induction k with
+    | zero => exact hu
+    | succ k ih =>
+        simp only [SymbolGroup.powT, SymbolGroup.mulT, norm_func, List.map_cons, List.map_nil,
+          destrTop_of_none R D hop, ih, hx]
+  rw [hpow, hu] at ha
+  have := h n _ ha
+  rw [hx] at this
+  rw [this, hu]
+
 /-- **The combined rewrite theory**: `R`'s AC part, `R`'s rules together with the destructor
 equations, and the combined constructor — certified. -/
 def _root_.Tamalean.Core.RTheory.withDestructors : RTheory TSig where
@@ -621,6 +646,10 @@ def _root_.Tamalean.Core.RTheory.withDestructors : RTheory TSig where
   variants_sound := fun _ h => destrTop_variants R D hc hd h
   groups := R.groups
   groups_sound := fun _ h => destrTop_groups R D hc hd h
+  torsionFree G := R.torsionFree G && (D.ruleFor G.op).isNone && (D.ruleFor G.unit).isNone
+  torsionFree_sound G hG h := by
+    simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at h
+    exact destrTop_torsionFree R D hc hd (R.torsionFree_sound G hG h.1.1) h.1.2 h.2
 
 theorem withDestructors_equations :
     (RTheory.withDestructors R D hc hd).equations = R.equations ++ D.equations := by

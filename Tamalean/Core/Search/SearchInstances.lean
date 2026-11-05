@@ -1287,6 +1287,10 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     · exact hchase (List.mem_filter.mp h).1
   split at h
   · split at h
+    · rename_i m' hm'
+      rw [OpeningMoves.nameTermMove?_eq_none hg] at hm'
+      cases hm'
+    split at h
     · split at h
       · rename_i m' hm'
         rw [evaluationMove?_eq_none hv] at hm'

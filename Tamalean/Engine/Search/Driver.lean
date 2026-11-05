@@ -470,8 +470,8 @@ returned first and alone; then the rewriting of a term that a substitution left 
 criteria's data `D` enables (`eagerMoves`); then,
 before the first step, a
 move that applies the goal's equations (`equationMoves`); then a saturation move
-(`saturationStep?`).  The moves on an equation the variants of a symbol solve
-(`variantEquationMoves`), and then the
+(`saturationStep?`).  The naming of a sorted group term (`nameTermMove?`, alone), then the
+moves on an equation the variants of a symbol solve (`variantEquationMoves`), and then the
 term those variants evaluate (`evaluationMove?`, alone), come only
 when nothing else is accepted, the moves for a leaf that is not yet a trace (`completionMoves`)
 only when none of those is, the moves on attacker facts no source abstracts (`rawAttackerMoves`)
@@ -553,6 +553,11 @@ at once (`acrossTierMoves`). -/
       | s => s
     match splits ++ all with
     | [] =>
+        -- a sort condition on a group term, named; alone (the equation of the term with the new
+        -- metavariable is solved at once, by the solution of an equation in a group above)
+        match nameTermMove? registry ctx next with
+        | some m => [m]
+        | none =>
         -- an equation with a side the variants of its symbol solve, that nothing else
         -- solves: its variants, or its decomposition under irreducibility
         match (variantEquationMoves registry ctx memo).filterMap accept with
@@ -632,7 +637,7 @@ def moveGoalView (ctx : Ctx Sig) : Reduction Sig → GoalView
   | .chainStep .. => .chain
   | .decomposeFormula _ => .disjunction
   | .splitEq .. | .splitAtoms .. | .variants .. | .irreducibleEq .. | .solveFor ..
-  | .splitGroupAtoms .. | .defVariants .. | .sortVariants _ => .split
+  | .splitGroupAtoms .. | .nameTerm _ | .defVariants .. | .sortVariants _ => .split
   | .openExistsAction _ | .openExistsFormula _ | .openExistsMsg _ => .other "exists"
   | .instantiate .. => .other "instantiate"
   | _ => .other "other"
@@ -797,6 +802,10 @@ such steps in a row (`Memo.freeRun`). -/
   -- and the solution of an equation in a group (`groupSolveMove?`): it replaces an equation of
   -- the context by a definition, and adds no metavariable
   | .solveFor _ _ _ _ => true
+  -- and the naming of a sorted group term (`nameTermMove?`): it moves the sort condition onto a
+  -- new metavariable, which the substitution never replaces by an application, so a path takes
+  -- it at most once per sort condition on a group term
+  | .nameTerm _ => true
   -- and the rewriting of a term into its normal form (`normalizationMove?`): it adds nothing,
   -- and is taken only where it changes the context.  That a carrier's normal form is one the
   -- search finds normal again is not proved of it, so it is free while the path has taken
@@ -904,6 +913,7 @@ end
   | .substitute _ _ _ => "substitute"
   | .solveFor _ _ _ _ => "solveFor"
   | .splitGroupAtoms _ _ _ _ => "splitGroupAtoms"
+  | .nameTerm _ => "nameTerm"
   | .defVariants _ _ => "defVariants"
   | .sortVariants _ => "sortVariants"
   | .normalize _ _ => "normalize"
@@ -1134,6 +1144,8 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .substitute y u pos => .substitute (rm y) (rp u) pos
   | .solveFor l r y u => .solveFor (rp l) (rp r) (rm y) (rp u)
   | .splitGroupAtoms l r u v => .splitGroupAtoms (rp l) (rp r) (rp u) (rp v)
+  | .nameTerm (.isFresh u) => .nameTerm (.isFresh (rp u))
+  | .nameTerm (.isConst u) => .nameTerm (.isConst (rp u))
   | .defVariants y u => .defVariants (rm y) (rp u)
   | .sortVariants (.isFresh u) => .sortVariants (.isFresh (rp u))
   | .sortVariants (.isConst u) => .sortVariants (.isConst (rp u))

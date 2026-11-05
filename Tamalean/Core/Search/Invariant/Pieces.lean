@@ -1329,6 +1329,11 @@ theorem splitGroupAtoms_eq_none (hg : registry.theory.groups = []) {l r u v : Si
     checkSplitGroupAtomsReduction registry next ctx l r u v = none := by
   simp [checkSplitGroupAtomsReduction, groupAtomsOf, hg]
 
+theorem nameTerm_eq_none (hg : registry.theory.groups = [])
+    {c : GTermCondition Sig.toGTermSignature} :
+    checkNameTermReduction registry next ctx c = none := by
+  simp [checkNameTermReduction, hg]
+
 theorem variants_eq_none (hv : registry.theory.variants = []) {l r : Sig.GTermPattern} :
     checkVariantsReduction registry next ctx l r = none := by
   unfold checkVariantsReduction
@@ -1364,11 +1369,11 @@ end NoCase
 
 /-- **The moves of a group outside the framework have no case**: the checker refuses each of
 them, so a context the checker reaches gets none of their cases.  `NoTheoryCases` holds only such
-moves of a group (`splitGroupAtoms`), which a carrier without a group dismisses
-(`NoTheoryCases.of_nil`), and that the carrier's constructors have no equations, so constraints are
-written as they are (`structural`); every other reduction of an equational theory is pieces of the
-framework or a replacement (`Replaced`, as `solveFor` is).  The completeness proofs read these
-facts instead of the carrier. -/
+moves of a group (`splitGroupAtoms`, and the naming of a sorted group term, `nameTerm`), which a
+carrier without a group dismisses (`NoTheoryCases.of_nil`), and that the carrier's constructors
+have no equations, so constraints are written as they are (`structural`); every other reduction of
+an equational theory is pieces of the framework or a replacement (`Replaced`, as `solveFor` is).
+The completeness proofs read these facts instead of the carrier. -/
 structure NoTheoryCases (registry : GRuleRegistry Sig) : Prop where
   /-- The carrier's constructors have no equations, so a constraint is written as it is
   (`Constraint.toNormal_of_structural`): a case adds its pieces as they are, and a substitution
@@ -1379,6 +1384,10 @@ structure NoTheoryCases (registry : GRuleRegistry Sig) : Prop where
   has no case.  Read by `checkReductionFrom_decomposition`. -/
   splitGroupAtoms : ∀ {next : Supply} {ctx : Ctx Sig} {l r u v : Sig.GTermPattern},
     checkSplitGroupAtomsReduction registry next ctx l r u v = none
+  /-- `nameTerm`, which names a sorted group term, has no case.  Read by
+  `checkReductionFrom_decomposition`. -/
+  nameTerm : ∀ {next : Supply} {ctx : Ctx Sig} {c : GTermCondition Sig.toGTermSignature},
+    checkNameTermReduction registry next ctx c = none
 
 /-- **Over a carrier whose constructors have no equations and without a group, the moves of a
 group have no case**, and constraints are written as they are. -/
@@ -1387,6 +1396,7 @@ theorem NoTheoryCases.of_nil {registry : GRuleRegistry Sig}
     NoTheoryCases registry where
   structural := hs
   splitGroupAtoms := splitGroupAtoms_eq_none registry hg
+  nameTerm := nameTerm_eq_none registry hg
 
 /-- **The laws of the carrier's tables of variants that the replacements read**: every case of a
 table says what the application is (`SymbolVariants.Sound`), so a case of `defVariants` or of

@@ -91,6 +91,22 @@ macro "dco_cases " h:ident : tactic =>
 
 Those of the tiers before the chases are proved in `FormulaMoves.lean`. -/
 
+theorem dck_of_nameTermMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
+    {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : nameTermMove? registry ctx next = some m) :
+    m.1.dataChecked = true := by
+  unfold nameTermMove? at h
+  obtain ⟨r, hr, h⟩ := List.exists_of_findSome?_eq_some h
+  have hd := (List.mem_filter.mp hr).2
+  cases r <;> simp only at h <;> try cases h
+  all_goals
+    split at h
+    · split at h
+      · cases h
+      · cases h
+        exact hd
+    · cases h
+
 theorem dck_of_evaluationMove? {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : evaluationMove? registry ctx next = some m) : m.1.dataChecked = true := by
@@ -724,6 +740,10 @@ theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     · exact hchase (List.mem_filter.mp h).1
   split at h
   · split at h
+    · rename_i m' hm'
+      rw [List.mem_singleton.mp h]
+      exact dck_of_nameTermMove? hm'
+    split at h
     · split at h
       · rename_i m' hm'
         rw [List.mem_singleton.mp h]
@@ -871,6 +891,8 @@ theorem tiers_eq_nil {registry : GRuleRegistry Sig}
   split at h
   · rename_i hnil
     have hall := (List.append_eq_nil_iff.mp hnil).2
+    split at h
+    · cases h
     split at h
     · rename_i hv
       split at h

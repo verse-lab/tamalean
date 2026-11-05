@@ -138,6 +138,7 @@ inductive RedD where
   | substitute (x : Nat) (t : PatD) (pos : Nat)
   | solveFor (l r : PatD) (x : Nat) (t : PatD)
   | splitGroupAtoms (l r u v : PatD)
+  | nameTerm (fresh : Bool) (t : PatD)
   | defVariants (x : Nat) (t : PatD)
   | sortVariants (fresh : Bool) (t : PatD)
   | normalize (p q : PatD)
@@ -295,6 +296,8 @@ def encAtom (registry : GRuleRegistry Sig) : FormulaAtom Sig → Option AtomD
   | .splitGroupAtoms l r u v => do
       let a ← encPat Sig l; let b ← encPat Sig r; let x ← encPat Sig u; let y ← encPat Sig v
       some (.splitGroupAtoms a b x y)
+  | .nameTerm (.isFresh t) => (encPat Sig t).map (.nameTerm true ·)
+  | .nameTerm (.isConst t) => (encPat Sig t).map (.nameTerm false ·)
   | .defVariants x t => (encPat Sig t).map (.defVariants x.val ·)
   | .sortVariants (.isFresh t) => (encPat Sig t).map (.sortVariants true ·)
   | .sortVariants (.isConst t) => (encPat Sig t).map (.sortVariants false ·)
@@ -528,6 +531,7 @@ theorem encRed_isSome (r : Reduction Sig) : (encRed registry r).isSome = true :=
       rw [mapM_eq_some chain (g := encFactT (registry := registry)) (encFact_eq_some ht)]
       rfl
   | sortVariants c => cases c <;> simp [encRed, encPat_eq_some]
+  | nameTerm c => cases c <;> simp [encRed, encPat_eq_some]
   | _ => simp [encRed, encPat_eq_some, encAction_eq_some ht, encFml_eq_some ht, hfl]
 
 /-- **A constraint encodes**, where the tables have every symbol and its rule is the

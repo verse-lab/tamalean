@@ -680,6 +680,10 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .splitGroupAtoms l r u v => do
       return mkAppN (mkConst ``Reduction.splitGroupAtoms)
         #[sc.sig, ← patE sc l, ← patE sc r, ← patE sc u, ← patE sc v]
+  | .nameTerm fresh t => do
+      let cond := if fresh then ``GTermCondition.isFresh else ``GTermCondition.isConst
+      return mkAppN (mkConst ``Reduction.nameTerm)
+        #[sc.sig, mkAppN (mkConst cond) #[sc.tsig, ← patE sc t]]
   | .defVariants x t => do
       return mkAppN (mkConst ``Reduction.defVariants) #[sc.sig, termIdE x, ← patE sc t]
   | .sortVariants fresh t => do

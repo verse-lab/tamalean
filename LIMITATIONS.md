@@ -232,9 +232,15 @@ What this is, and is not:
   again (`Tamalean/Test/Checker/SolveFor.lean` has both);
 - **equations between exponents are solved only for a variable of coefficient
   `1` or `-1`**. The other linear moves over the integers (a change of
-  variables for other coefficients, a root `z^g = d^g`) are not implemented,
-  so `?x·?x = ~a` stays open unless every variable in it is a fresh name
-  (`splitAtoms`). The search never solves for a variable with a sort (`~x`,
+  variables for other coefficients, a root `z^g = d^g`) are left to the coming
+  solve step for group equations, so `?x·?x = ~a·~a` stays open unless every
+  variable in it is a fresh name (`splitAtoms`); `?x·?x = ~a`, which has no
+  solution, is closed by the divisibility test (below). The carrier records
+  which of its groups are torsion-free, which the roots need
+  (`GTheory.torsionFree`, `SymbolGroup.TorsionFree`: Diffie-Hellman's
+  exponents, by their coefficients, kept by the frontend's destructor and
+  ground layers for a group whose operation and unit have no rule of theirs; a
+  carrier with other further equations records none). The search never solves for a variable with a sort (`~x`,
   `$A`), nor one the definitions identify with such a variable: a fresh name
   is no product. An equation whose only variables of coefficient `±1` are
   sorted stays as it is; where it has no solution (`~z = ~x·~y`, `~z = ~x⁻¹`),
@@ -244,6 +250,12 @@ What this is, and is not:
   trace is built from it. The exists-trace lemma `exec` of `dh.spthy` needs
   no such leaf: `certify 52` builds its trace from the first leaf of its
   search that gives one (§6);
+- **a sort condition on a group term is named**: `isFresh(?x·?y)`, or a sum
+  sorted fresh with a variable among its summands, which no closer decides,
+  moves onto a new metavariable `?k` (`nameTerm`), with the equation of the
+  term with `?k`, which `solveFor` then solves for an unsorted variable
+  (`isFresh(?k)`, `?y = ?k·?x⁻¹`). The search names a term only where nothing
+  else moves (`Search.nameTermMove?`);
 - **equations between sums are solved only for a variable among the
   summands.** Under xor a metavariable that occurs among the summands of the
   two sides an odd number of times, and nowhere else in them, is solved for:
@@ -414,8 +426,8 @@ What this is, and is not:
   `~a` is a sorted metavariable, has `2`
   (`Tamalean/Test/Checker/GroupAtoms.lean`). What stays open: an equation
   whose free terms' counts have a greatest common divisor that divides every
-  atom's (`h(m) = ?x·?x·?y`, which can have solutions, and for which no linear
-  move over the integers is implemented); and an exponentiation that is not
+  atom's (`h(m) = ?x·?x·?y`, which can have solutions, and which the coming
+  solve step for group equations is to take); and an exponentiation that is not
   known irreducible inside a product, whose degree the search does not know;
 - the searches on Tamarin's CSF'12 Diffie-Hellman examples reach these
   moves; §8 has where they end.
@@ -3151,7 +3163,7 @@ trace (`condB_of_sortMet`) and the closer of a sort condition (`leafCloses_of_so
 
 | Fact | Meaning | Read by | On a model of the scope |
 |---|---|---|---|
-| `NoTheoryCases.splitGroupAtoms` | the checker refuses each move of a group outside the framework, the split of two atoms of a group equation: `NoTheoryCases` holds only the moves of a group, which a carrier without a group dismisses, so none of their cases occurs in a context it reaches | every case of a reduction is pieces in front of its context, a rewrite of it or a replacement (`checkReductionFrom_decomposition`), so the invariant (`Reached.holds`) and the seed's realization (`Reached.holds_seed`) | no group |
+| `NoTheoryCases.splitGroupAtoms`, `.nameTerm` | the checker refuses each move of a group outside the framework, the split of two atoms of a group equation and the naming of a sorted group term: `NoTheoryCases` holds only the moves of a group, which a carrier without a group dismisses, so none of their cases occurs in a context it reaches | every case of a reduction is pieces in front of its context, a rewrite of it or a replacement (`checkReductionFrom_decomposition`), so the invariant (`Reached.holds`) and the seed's realization (`Reached.holds_seed`) | no group |
 | `NoTheoryCases.structural` | the carrier's constructors have no equations, so the checker writes a constraint as it is (`Constraint.toNormal_of_structural`) | a case adds its pieces as they are and a substitution writes what `Constraint.substitute` gives (`checkReductionFrom_decomposition`, `ReductionCase.holds`) | a structural carrier |
 | `TableLaws.sound` | every case of a table of variants says what the application is: at values that satisfy its side equations, the application of the symbol to its arguments has the normal form of its result (`SymbolVariants.Sound`) | a replacement by a variant's case implies the definition or the sort condition it replaces (`defVariants_replaced`, `sortVariants_replaced`) | no table; Diffie–Hellman's table of exponentiation has it (`Theories.DHGroup.expVariants_sound`) |
 | `TableLaws.shaped` | every case of a table has the symbol's number of arguments, and patterns that pass the shape tests of the scope | what a split by variants and a replacement by a variant's case put in front passes the shape tests where the context does | no table |
