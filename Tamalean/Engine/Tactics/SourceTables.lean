@@ -15,10 +15,15 @@ declarations.
 * `source_table T for registry` computes the table with the registry's redundancy criteria
   (`HasRedundancyCriteria`), certified over the traces they keep;
 * `source_table_all_traces T for registry` computes it with the data of no criteria, certified
-  over every trace.
+  over every trace;
+* `source_table T for registry goals [q₁, …] with [L₁, …] fuel n` computes, with the criteria,
+  the entries of the goals `KU(q₁)`, … alone, each refined by the proved lemmas `L₁`, …
+  (`Search.unfoldGoalsData`), with the fuel `n` for the search that drops a branch; `with` and
+  `fuel` are optional.
 
-**What runs where.**  The unfolding (`Search.unfoldTableData`) runs compiled, in the elaborator,
-with the fuel and the premise depth of the options `tamalean.sourceTableFuel` (default `0`) and
+**What runs where.**  The unfolding (`Search.unfoldTableData`, `Search.unfoldGoalsData`) runs
+compiled, in the elaborator, with the fuel and the premise depth of the options
+`tamalean.sourceTableFuel` (default `0`, unless the command gives one) and
 `tamalean.sourceTableDepth` (default `4`), and hands over signature-independent data, as the search hands over a plan to `certify`.  The
 command rebuilds each entry as a literal term and emits:
 
@@ -33,7 +38,8 @@ command rebuilds each entry as a literal term and emits:
   proves such a leaf (`Leaf.closeLeaf`), on the part of the leaf a proof reads at most
   (`Search.leafKeepWide`);
 * `T.entry<k>_checked`, the entry's certificate (`SourceEntry.CheckedOn`), from these and, for
-  each seed, the proof given that it holds;
+  each seed, the theorem of its lemma (`ReusableLemma.seeded_holds`, with the lemma's certificate
+  as `certify`'s `with` clause finds it, `lemmaCertificate`);
 * `T`, the table, the list of its entries, and `T.checked`, the certificate of each of them: the
   hypothesis of `SourceEntry.graphSourcesExtendOn`.
 
@@ -41,8 +47,10 @@ command rebuilds each entry as a literal term and emits:
 the completeness statements' scope (`SourceEntry.scopeB`: its goal of formulas and sort
 conditions, its plan's data, a node at the goal's slot in every case, …).  An entry that is not
 is emitted with its certificate but left out of `T`, and the search solves its goal by the rules;
-so every table the command emits is in the scope (`TableScope.of_scopeB`), where the model's
-evidence says that every rule concluding a `KU` logs it.
+so every model's table the command emits is in the scope (`TableScope.of_scopeB`), where the
+model's evidence says that every rule concluding a `KU` logs it.  A table of goals asked for has
+an entry for each of them, in the scope or not: an entry refined by lemmas, which has seeds, is
+not, nor is a model over a theory with deconstruction rules of its own (`ModelScope.theory`).
 
 **A leaf Lean's automation does not close.**  A leaf a test of a theory judges closed, which has
 no reflected closer, and that `omega` and `grind` do not close is emitted **open**: it is a case
@@ -53,15 +61,19 @@ that judged it closed.  Nothing is assumed.
 Over a theory that is no destructor layer over free constructors (`GTheory.constructorStructural`
 is false: an equational builtin), the theory's own deconstruction rules apply to any term it
 does not tell apart, the chains multiply up to the search's bound, and the table is too large to
-use.  The command refuses such a registry, unless it is a ground layer over a destructor layer
+use.  The commands refuse such a registry, unless it is a ground layer over a destructor layer
 (`GroundBase`, with a structural base: `structuralOrGroundLayer`), as with `builtins: signing`:
 the ground equations bring no deconstruction rule (`c_verify` and `c_true` are constructions), so
-the chains are the base's.
+the chains are the base's; or unless normal deduction is among the criteria
+(`normalDeductionAmong`), whose forbidden patterns close a deconstruction at a theory symbol that
+Tamarin has no variant for and a `d_exp` step after another, so the chains end, and the table is
+of the goals asked for (`goals`).  Over every trace there are no criteria, and no table.
 
-**Seeds.**  The commands compute every entry from its bare goal: they seed no lemma.  The
-emission takes an entry with seeds as well (`emitEntry`): the kernel checks its plan from the
-seeds and the goal, and its certificate takes, for each seed, a proof the caller gives that it
-holds.
+**Seeds.**  A model's table is computed from bare goals: it seeds no lemma.  The entries of goals
+asked for are computed with the lemmas of `with` seeded in front of each goal (`Search.goalSeeds`),
+so that the unfolding refines a partial deconstruction by their instances, as Tamarin refines its
+raw sources with its sources lemmas.  The kernel checks such an entry's plan from the seeds and
+the goal, and its certificate cites each lemma's theorem.
 
 A table reaches the tactics as graph sources (`SourceEntry.graphSources T`), registered as a
 model's default (`DefaultGraphSourcesUnderCriteria`, `DefaultGraphSources`, with their
@@ -277,7 +289,8 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
       mkAppN (mkConst thm) (#[dt, htr, hfu] ++ if T.criteria?.isSome then #[hn] else #[])
     let all ← mkMemForall T.registry dt sig (closedThms.map (·.1)) pfs
     mkLambdaFVars xs (mkApp2 all l hl)
-  -- each seed holds, by the proof given for it
+  -- each seed holds, by the proof given for it, stated for the seed as emitted: the kernel checks
+  -- that the proof's formula is the emitted one
   let .forallE _ seedsTy _ _ ← whnf (← inferType (mkApp partial_ closedPf))
     | throwError "source_table: unexpected type of `SourceEntry.CheckedOn.mk`"
   let seedsPf ← forallBoundedTelescope (← whnf seedsTy.consumeTypeAnnotations) (some 2)
@@ -285,7 +298,9 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
     let #[φ, _] := xs
       | throwError "source_table: unexpected statement of `SourceEntry.CheckedOn.seedsHold`"
     let P ← mkLambdaFVars #[φ] body
-    mkMemForallOf fmlTy P (seedCs.map (·.appArg!)).toArray seedsHold
+    let seeds := (seedCs.map (·.appArg!)).toArray
+    let pfs ← (seeds.zip seedsHold).mapM fun (φ, pf) => mkExpectedTypeHint pf (P.beta #[φ])
+    mkMemForallOf fmlTy P seeds pfs
   addDecl (.thmDecl {
     name := suffixed "_checked", levelParams := []
     type := mkAppN (mkConst certName) #[sig, T.registry, T.A.E, T.A.D, T.NR, entry]
@@ -310,17 +325,48 @@ def structuralOrGroundLayer (sig registry : Expr) : MetaM Bool := do
   let some _ ← synthInstance? (mkApp3 (mkConst ``GroundBase) sig registry base) | return false
   structural (← instantiateMVars base)
 
+private unsafe def evalStringsImpl (e : Expr) : MetaM (List String) :=
+  evalExpr (List String) (mkApp (mkConst ``List [0]) (mkConst ``String)) e
+
+@[implemented_by evalStringsImpl]
+private def evalStrings (_e : Expr) : MetaM (List String) := return []
+
+/-- The names of the forbidden patterns of normal deduction (`NormalDeduction.step`), which close
+a deconstruction at a theory's symbol that Tamarin has no variant for, and a deconstruction at
+`exp` of what another one at `exp` concluded (Tamarin's `forbiddenEdge`). -/
+def normalDeductionPatterns : List String :=
+  ["kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels"]
+
+/-- **Normal deduction is among the registry's criteria** (`HasRedundancyCriteria`): their
+forbidden patterns, evaluated, have normal deduction's (`normalDeductionPatterns`).  Its patterns
+end the chains of a theory with deconstruction rules of its own: a deconstruction at a theory
+symbol reads only what Tamarin's variants read, and none at `exp` follows another.  `false` for a
+registry without criteria. -/
+def normalDeductionAmong (registry : Expr) : MetaM Bool := do
+  let names ← try
+      let R ← mkAppOptM `Tamalean.Core.HasRedundancyCriteria.criteria #[none, some registry, none]
+      let pats ← mkAppM `Tamalean.Core.RedundancyCriteria.patterns #[R]
+      let .app _ elemTy ← whnfR (← inferType pats) | return false
+      let name ← withLocalDeclD `p elemTy fun p => do
+        mkLambdaFVars #[p] (← mkAppM `Tamalean.Core.ForbiddenPattern.name #[p])
+      evalStrings (← mkAppM ``List.map #[name, pats])
+    catch _ => pure []
+  return normalDeductionPatterns.all names.contains
+
 /-- **The commands' core**: compute the table of `registry` and emit it as `name`, with its
 certificates (see the header); with `overEveryTrace`, computed with the data of no criteria and
-certified over every trace. -/
-def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool) :
+certified over every trace.  With `goals?`, the table has the entries of those goals, each the
+`KU` of a pattern, refined by the lemmas of `lemmas?` (see the header); `fuel?` is the fuel of the
+search that drops a branch, else the option's. -/
+def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
+    (goals? lemmas? : Option Syntax := none) (fuel? : Option Nat := none) :
     CommandElabM Unit := do
   let t₀ ← IO.monoMsNow
   -- for the measurements every declaration is checked by the kernel before the next is made, so
   -- that the times are of the whole work
   let measured := tamalean.sourceTableStats.get (← getOptions)
   let sync := fun (o : Options) => if measured then Elab.async.set o false else o
-  let stats ← liftTermElabM <| withOptions sync do
+  let (stats, unfoldMs) ← liftTermElabM <| withOptions sync do
     let registry ← instantiateMVars (← Term.elabTerm registryStx none)
     let regTy ← whnfR (← inferType registry)
     unless regTy.isAppOfArity ``GRuleRegistry 1 do
@@ -330,15 +376,22 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
     unless (← getEnv).contains `Tamalean.Core.Refutation.Checker.SourceEntry.CheckedOn do
       throwError "source_table: the certificate of a table entry (`SourceEntry.CheckedOn`) is \
         not imported (`import Tamalean.Core`)"
-    -- no table over a theory with deconstruction rules of its own
+    -- over a theory with deconstruction rules of its own, a table only where the criteria end
+    -- the chains, and only of the goals asked for
     let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
     unless ← structuralOrGroundLayer sig registry do
-      throwError "source_table: no table for this registry: its theory is no destructor layer \
-        over free constructors (`GTheory.constructorStructural` is false), as with an \
-        equational builtin, and no ground layer over one (`GroundBase`).  The deconstruction \
-        rules such a theory brings apply to every term it does not tell apart, so the chains of \
-        an entry multiply up to the search's bound on their steps, and the table is too large to \
-        use."
+      unless !overEveryTrace && (← normalDeductionAmong registry) do
+        throwError "source_table: no table for this registry: its theory is no destructor layer \
+          over free constructors (`GTheory.constructorStructural` is false), as with an \
+          equational builtin, nor a ground layer over one (`GroundBase`), and normal deduction \
+          is not among the criteria the table is computed with.  The deconstruction rules such \
+          a theory brings apply to every term it does not tell apart, so the chains of an entry \
+          multiply up to the search's bound on their steps, and the table is too large to use; \
+          normal deduction ends them."
+      if goals?.isNone then
+        throwError "source_table: the theory of this registry has deconstruction rules of its \
+          own, and its table is computed only for the goals asked for (`source_table T for \
+          registry goals [q₁, …]`, each goal the `KU` of a pattern)"
     let criteria? ← if overEveryTrace then pure none else do
       let R ← try
           mkAppOptM `Tamalean.Core.HasRedundancyCriteria.criteria #[none, some registry, none]
@@ -354,29 +407,53 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
           let dtTy ← mkAppM `Tamalean.Core.GDetailedTrace #[sig]
           pure (.lam `dt dtTy (mkConst ``True) .default)
     let T : TableArgs := { sig, registry, A, criteria?, NR }
+    let fuel := mkNatLit (fuel?.getD (tamalean.sourceTableFuel.get (← getOptions)))
+    let depth := mkNatLit (tamalean.sourceTableDepth.get (← getOptions))
+    -- the lemmas the entries are refined by, each with its certificate
+    let lemmaTy ← mkAppM ``List #[← mkAppM ``ReusableLemma #[registry]]
+    let lemmasE ← match lemmas? with
+      | some stx => instantiateMVars (← Term.elabTermEnsuringType stx lemmaTy)
+      | none => mkListLit (← mkAppM ``ReusableLemma #[registry]) []
+    Term.synthesizeSyntheticMVarsNoPostponing
+    let lemmas ← peelList (← instantiateMVars lemmasE)
+    let certs ← lemmas.mapM fun L => (lemmaCertificate L : MetaM Expr)
     -- the unfolding runs compiled, here in the elaborator
-    let table ← match ← evalTable (← mkAppM ``Search.unfoldTableData
-        #[registry, ← withSearchOptions A.D,
-          mkNatLit (tamalean.sourceTableFuel.get (← getOptions)),
-          mkNatLit (tamalean.sourceTableDepth.get (← getOptions))]) with
+    let D ← withSearchOptions A.D
+    let tableE ← match goals? with
+      | none => mkAppM ``Search.unfoldTableData #[registry, D, fuel, depth]
+      | some stx => do
+          let patTy := mkApp (mkConst ``GProtocolSignature.GTermPattern) sig
+          let goals ← Term.elabTermEnsuringType stx (mkApp (mkConst ``List [0]) patTy)
+          Term.synthesizeSyntheticMVarsNoPostponing
+          mkAppM ``Search.unfoldGoalsData
+            #[registry, D, ← instantiateMVars goals, lemmasE, fuel, depth]
+    let tu₀ ← IO.monoMsNow
+    let table ← match ← evalTable tableE with
       | .ok t => pure t
       | .error e => throwError "source_table: {e}"
+    let tu₁ ← IO.monoMsNow
     let sc ← mkSymCtx "source_table" sig registry
     let cache ← Leaf.Cache.new
     let mut stats : Array EntryStats := #[]
     let mut kept : Array Nat := #[]
     -- decision A: the kernel decides that an entry is in the completeness statements' scope
-    -- (`SourceEntry.scopeB`, in the proof library); an entry that is not is left out of the table
+    -- (`SourceEntry.scopeB`, in the proof library); an entry of a model's table that is not is
+    -- left out of the table, and an entry of a goal asked for stays in it
     let scopeB := "Tamalean.Core.Refutation.Checker.SourceEntry.scopeB".toName
     let checkScope := (← getEnv).contains scopeB
     for d in table, k in [0:table.length] do
       let entryName := name ++ Name.mkSimple s!"entry{k}"
-      let st ← emitEntry T sc cache entryName d
+      -- each seed holds: the seeded lemma's certificate (`ReusableLemma.seeded_holds`)
+      let seedsHold ← d.seedLemmas.toArray.mapM fun (i, offM, offT) => do
+        let some L := lemmas[i]? | throwError "source_table: a seed without its lemma"
+        mkAppOptM `Tamalean.Core.ReusableLemma.seeded_holds
+          #[sig, registry, L, certs[i]!, mkNatLit offM, mkNatLit offT, NR]
+      let st ← emitEntry T sc cache entryName d seedsHold
       let inScope ← if checkScope then do
           let v ← kernelWhnf (mkAppN (mkConst scopeB) #[sig, theory, mkConst entryName])
           pure (v.isConstOf ``Bool.true)
         else pure true
-      if inScope then kept := kept.push k
+      if inScope || goals?.isSome then kept := kept.push k
       stats := stats.push { st with inScope }
     -- the table, and the certificate of each of its entries
     let entryTy := mkApp (mkConst ``SourceEntry) sig
@@ -396,7 +473,7 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
         let mem ← mkAppM ``Membership.mem #[mkConst name, e]
         mkForallFVars #[e] (← mkArrow mem (P.beta #[e]))
       value := all })
-    return stats
+    return (stats, tu₁ - tu₀)
   let t₁ ← IO.monoMsNow
   -- the leaves the search judged closed that are emitted open
   let opened := stats.toList.flatMap fun s => s.opened.map fun (k, c) =>
@@ -410,31 +487,46 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
       s!"  {s.text}: plan of {s.nodes} nodes, {Search.plural s.cases "case" "cases"}, \
         {s.proved} closed leaves proved in {s.leavesMs} ms, {s.opened.length} emitted open, \
         plan checked by the kernel in {s.kernelMs} ms" ++
-        (if s.inScope then "" else ", left out: not in the scope")
+        (if s.inScope then "" else if goals?.isSome then ", outside the scope"
+          else ", left out: not in the scope")
     let sum := fun (f : EntryStats → Nat) => stats.foldl (fun n s => n + f s) 0
     logInfo m!"source_table: {Search.plural stats.size "entry" "entries"}, \
       {sum (·.cases)} cases, {sum (·.proved)} closed leaves proved, \
       {sum (·.opened.length)} emitted open, over \
-      {if overEveryTrace then "every trace" else "non-redundant traces"}; the kernel's plan \
-      checks {sum (·.kernelMs)} ms, the closed leaves {sum (·.leavesMs)} ms, the command \
-      {t₁ - t₀} ms\n{"\n".intercalate lines}"
+      {if overEveryTrace then "every trace" else "non-redundant traces"}; the unfolding \
+      {unfoldMs} ms, the kernel's plan checks {sum (·.kernelMs)} ms, the closed leaves \
+      {sum (·.leavesMs)} ms, the command {t₁ - t₀} ms\n{"\n".intercalate lines}"
 
 /-- `source_table T for registry` — compute the source table of `registry` with its redundancy
 criteria and emit it as `T`, a list of entries `T.entry<k>` (`SourceEntry`), with the certificate
 of each entry over the traces the criteria keep (`T.entry<k>_checked`, `T.checked`): the kernel
 evaluates the plan checker on each entry's plan, with the reflected closer of each leaf the
 search judged closed, and a leaf only a test of a theory closes is a theorem proved in Lean's
-context, or, where Lean's automation does not close it, emitted open and reported.  Refused over a
-theory with deconstruction rules of its own. -/
-syntax (name := sourceTableStx) "source_table " ident " for " term : command
+context, or, where Lean's automation does not close it, emitted open and reported.
+
+`source_table T for registry goals [q₁, …] with [L₁, …] fuel n` — the table of the goals
+`KU(q₁)`, … alone (`Search.patternGoal`: the goal of a fresh name for a metavariable), each
+refined by the proved lemmas `L₁`, … (`ReusableLemma`, each with its certificate, as `certify`'s
+`with` clause takes them), with the fuel `n` for the search that drops a branch.  Each entry
+starts from its goal with the lemmas seeded in front (`SourceEntry.seeds`), its partial
+deconstructions refined by their instances (`Search.refineMove?`), and its certificate cites each
+lemma's (`ReusableLemma.seeded_holds`).  Such a table has an entry for every goal asked for, in the
+completeness statements' scope or not.  Over a theory with deconstruction rules of its own (an
+equational builtin) the command makes a table only of goals asked for, and only where normal
+deduction is among the criteria (`normalDeductionAmong`), which ends the chains. -/
+syntax (name := sourceTableStx) "source_table " ident " for " term:max
+  (&" goals " term:max (" with " term:max)?)? (&" fuel " num)? : command
 
 /-- `source_table_all_traces T for registry` — `source_table` with the data of no criteria: the
-table over every trace, certified there. -/
+table over every trace, certified there.  Refused over a theory with deconstruction rules of its
+own. -/
 syntax (name := sourceTableAllTracesStx) "source_table_all_traces " ident " for " term : command
 
 elab_rules : command
-  | `(command| source_table $T:ident for $registry:term) => do
-      sourceTableCore ((← getCurrNamespace) ++ T.getId) registry false
+  | `(command| source_table $T:ident for $registry $[goals $goals? $[with $lemmas?]?]?
+        $[fuel $fuel?]?) => do
+      sourceTableCore ((← getCurrNamespace) ++ T.getId) registry false goals? lemmas?.join
+        (fuel?.map (·.getNat))
   | `(command| source_table_all_traces $T:ident for $registry:term) => do
       sourceTableCore ((← getCurrNamespace) ++ T.getId) registry true
 
