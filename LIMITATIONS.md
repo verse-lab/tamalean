@@ -4572,14 +4572,18 @@ sources. Also:
 
 - a lemma whose universal prefix has no time point is refused (no position to
   induct on), as is a lemma with a conjunct of another shape;
-- the search ranks what the hypothesis brings as any formula of the seed: it splits
-  an instance's disjunction last where more than one branch survives its
-  look-ahead, and takes the moves on what an instance added after the other `KU`
-  origins (`chaseMoves`), where Tamarin splits an instance at once and solves the
-  actions it adds before the `KU` goals. On NSLPK3's `types`, restated over its
-  non-redundant traces, the search gives no verdict on either step lemma within 30
-  minutes; with what the hypothesis brings ranked as Tamarin ranks it (a scratch
-  change of the search), both were proved, by plans of 50 and 53 nodes;
+- the search marks the hypothesis (`CriteriaData.hypotheses`), and a heuristic sees
+  which moves work on its instances (`Candidate.hypothesis`). By default `certify
+  by_induction` ranks them as Tamarin does (`Heuristic.induction`): it splits an
+  instance's disjunction at once and solves the actions its branch adds before the
+  goal's own moves and the other `KU` goals, where the search's own order, for
+  every instance, defers a split that branches and takes those moves after the
+  other `KU` origins (`chaseMoves`). A `ranked_by` clause replaces it, and a model's
+  `DefaultHeuristic` ranks the moves it ranks alike. NSLPK3's `types`, restated over
+  its non-redundant traces, is proved so, by plans of 35 and 38 nodes; in the
+  search's own order it gives no verdict within 10 minutes, nor with only one of
+  the two changes. The step tactics after `refute_enter by_induction` do not mark
+  the hypothesis;
 - the `.spthy` reader reads `[use_induction]` and `[sources]` and drops them: a
   lemma is proved by induction where its proof says `certify by_induction`.
 

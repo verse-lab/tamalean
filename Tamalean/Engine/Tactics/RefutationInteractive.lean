@@ -80,7 +80,9 @@ context are closed there (`closeWithLeafPlan`).
   an all-traces lemma by induction on the position of the latest of its time points: the goal is
   replaced by the lemma's step lemmas (`Induction.steps`, one per conjunct, each with the
   hypotheses of all of them), through the theorem that they imply it
-  (`Induction.implies_steps`), and the tactic enters each (`byParts`).
+  (`Induction.implies_steps`), and the tactic enters each (`byParts`).  `certify` and
+  `certify_all_traces` mark the hypothesis in the search's data (`CriteriaData.hypotheses`), and
+  rank what it brings as Tamarin does (`Heuristic.induction`), unless `ranked_by` says otherwise.
 * Without `by_induction`, the three tactics enter an all-traces lemma that is a conjunction at the
   top conjunct by conjunct (`conjunctGoals?`).
 
@@ -844,14 +846,23 @@ def defaultHeuristic? (registry : Expr) : MetaM (Option Expr) := do
 
 /-- **The heuristic `certify` runs with**: the one of its `ranked_by` clause, elaborated at the
 signature `sig`, or else the registry's (`defaultHeuristic?`), for the lemma being proved, the
-last component of the declaration's name.  `none` for the search's own order. -/
-def certifyHeuristic? (sig registry : Expr) (rankedStx? : Option Syntax) :
-    TacticM (Option Expr) := do
+last component of the declaration's name.  For a step lemma (`induction`, `certify by_induction`)
+Tamarin's treatment of the hypothesis comes first (`Heuristic.induction`), the registry's among the
+moves it ranks alike.  `none` for the search's own order. -/
+def certifyHeuristic? (sig registry : Expr) (rankedStx? : Option Syntax)
+    (induction : Bool := false) : TacticM (Option Expr) := do
   let h? ← match rankedStx? with
     | some stx =>
         pure (some (← instantiateMVars
           (← elabTermEnsuringType stx (← mkAppM ``Heuristic #[sig]))))
-    | none => defaultHeuristic? registry
+    | none =>
+        let d? ← defaultHeuristic? registry
+        if induction then
+          let h ← mkAppOptM ``Heuristic.induction #[sig]
+          match d? with
+          | some d => pure (some (← mkAppM ``Heuristic.«then» #[h, d]))
+          | none => pure (some h)
+        else pure d?
   let some h := h? | return none
   let decl? : Option Name ← Lean.Elab.Term.getDeclName?
   let name : String := ((decl?.bind fun n => n.components.getLast?).map (·.toString)).getD ""
@@ -1899,8 +1910,8 @@ reports is solved, or one the search is stuck at, and no trace was asked for. -/
 private def certifyCurrentLeafCore (tacticName failureHint : String)
     (usingStx? : Option Syntax) (fuel : Nat) (lemmasStx? : Option Syntax)
     (attack? : Option (Expr × AttackOver) := none) (overEveryTrace : Bool := false)
-    (noAttackNote : List String := []) (rankedStx? : Option Syntax := none) :
-    TacticM Unit := do
+    (noAttackNote : List String := []) (rankedStx? : Option Syntax := none)
+    (hypotheses : Nat := 0) : TacticM Unit := do
   let g ← getMainGoal
   let (plan, graph?) ← g.withContext
       (α := Search.LeafPlanData × Option GraphData) do
@@ -1913,7 +1924,12 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     -- the registry's graph sources, with the handwritten ones of a `using` clause in front, which
     -- the search reads as the kernel will
     let ⟨D, graph?⟩ ← leafData tacticName registry criteria? (← elabUsing sig usingStx?)
-      (← certifyHeuristic? sig registry rankedStx?)
+      (← certifyHeuristic? sig registry rankedStx? (induction := hypotheses != 0))
+    -- the induction hypothesis of a step lemma, the formulas before its negated consequent, one
+    -- per conjunct of the lemma (`Induction.hypothesesIn`), which the search marks
+    let D ← if hypotheses == 0 then pure D else
+      mkAppM ``CriteriaData.withHypotheses
+        #[D, ← mkAppM ``Induction.hypothesisFormulas #[mkNatLit hypotheses, ctx]]
     -- the search runs compiled, here in the elaborator: no axiom, no kernel work; it runs once,
     -- and a failure is reported from that search
     let raise := toExpr s!"`{tacticName} {fuel * 2}`"
@@ -2449,18 +2465,21 @@ def onEachPart (gs : List MVarId) (part : Nat → Nat → String) (k : TacticM U
   setGoals left
 
 /-- **Enter the goal by `k`, part by part**: with `byInduction`, each step lemma of its lemma
-(`inductionGoals`); otherwise each conjunct of a lemma that is a conjunction at the top
-(`conjunctGoals?`), or the goal itself. -/
-def byParts (tactic : String) (byInduction : Bool) (k : TacticM Unit) : TacticM Unit := do
+(`inductionGoals`), `k` given the number of its hypotheses, one per step lemma, which the search
+marks (`CriteriaData.hypotheses`); otherwise each conjunct of a lemma that is a conjunction at the
+top (`conjunctGoals?`), or the goal itself, `k` given none. -/
+def byParts (tactic : String) (byInduction : Bool) (k : Nat → TacticM Unit) :
+    TacticM Unit := do
   let g ← getMainGoal
   if byInduction then
-    onEachPart (← inductionGoals tactic g) (fun i n => if n == 1
+    let gs ← inductionGoals tactic g
+    onEachPart gs (fun i n => if n == 1
       then s!"{tactic} by_induction: the step lemma"
-      else s!"{tactic} by_induction: step lemma {i} of {n}") k
+      else s!"{tactic} by_induction: step lemma {i} of {n}") (k gs.length)
     return
   match ← conjunctGoals? g with
-  | some gs => onEachPart gs (fun i n => s!"{tactic}: conjunct {i} of {n}") k
-  | none => k
+  | some gs => onEachPart gs (fun i n => s!"{tactic}: conjunct {i} of {n}") (k 0)
+  | none => k 0
 
 /-- `certify [fuel] [using S] [with lemmas]` — seed the lemmas (the registry's
 `DefaultLemmas` without a `with` clause), synthesize compiled, verify in the kernel.
@@ -2489,8 +2508,8 @@ for multiset, a model's own) takes the witness check alone, and the lemma is fal
 the bridge, where its formula is bridgeable.  Where it is not, no trace is built, and the report
 says why. -/
 def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
-    (lemmasStx? : Option Syntax := none) (rankedStx? : Option Syntax := none) :
-    TacticM Unit := do
+    (lemmasStx? : Option Syntax := none) (rankedStx? : Option Syntax := none)
+    (hypotheses : Nat := 0) : TacticM Unit := do
   replaceMainGoal [← enterRestrictions (← getMainGoal)]
   let t ← (← getMainGoal).getType
   -- a goal proved by a trace: the trace is built from the search for the opposite lemma
@@ -2539,7 +2558,7 @@ def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
     "(continue by hand from `refute_enter` with \
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
     usingStx? fuel lemmasStx? (attack? := attack?) (noAttackNote := noAttackNote)
-    (rankedStx? := rankedStx?)
+    (rankedStx? := rankedStx?) (hypotheses := hypotheses)
 
 /-- `certify_all_traces [fuel] [using S] [with lemmas]` — prove an all-traces lemma **over
 every trace**: `ModuloTheory.Holds registry φ`, or `TraceFormula.Holds registry φ` over
@@ -2560,7 +2579,7 @@ trace (`DefaultGraphSources`) and not those under its criteria; handwritten grap
 `using` clause that are certified only under the model's criteria are refused, by name, before
 the search (`usingCertificate`). -/
 def certifyAllTracesCore (usingStx? : Option Syntax) (fuel : Nat := 26)
-    (lemmasStx? : Option Syntax := none) : TacticM Unit := do
+    (lemmasStx? : Option Syntax := none) (hypotheses : Nat := 0) : TacticM Unit := do
   replaceMainGoal [← enterRestrictions (← getMainGoal)]
   let t ← (← getMainGoal).getType
   let refuse : String → TacticM Unit := fun what => throwError "certify_all_traces: this \
@@ -2580,7 +2599,7 @@ def certifyAllTracesCore (usingStx? : Option Syntax) (fuel : Nat := 26)
   certifyCurrentLeafCore "certify_all_traces"
     "(there are no step tactics over every trace: to continue by hand, state the lemma over \
 non-redundant traces and enter it with `refute_enter`.)"
-    usingStx? fuel lemmasStx? (overEveryTrace := true)
+    usingStx? fuel lemmasStx? (overEveryTrace := true) (hypotheses := hypotheses)
 
 /-! ## Tactic surface
 
@@ -2700,12 +2719,13 @@ hypothesis `IH` is the lemma itself, its variables renamed, for every instance a
 points are before the latest of `#ī`; the step lemma implies the lemma on every trace
 (`Induction.implies_steps`, a strong induction on that position).  A conjunction of such lemmas at
 the top is proved by mutual induction: one step lemma per conjunct, each with the hypotheses of
-all of them, each proved by its own search.  A statement over every trace, over non-redundant
-traces, under restrictions or against the full attacker is replaced by the same statement of the
-step lemmas.  A goal of another shape (an exists-trace lemma, the negation of a lemma, a conjunct
-with no implication or no time point after its universal prefix) is refused with the reason.  This
-is not Tamarin's induction, whose hypothesis relativizes the lemma to the positions before the
-last one (`LIMITATIONS.md` §9). -/
+all of them, each proved by its own search, which ranks what the hypothesis brings as Tamarin
+does (`Heuristic.induction`) unless a `ranked_by` clause says otherwise.  A statement over every
+trace, over non-redundant traces, under restrictions or against the full attacker is replaced by
+the same statement of the step lemmas.  A goal of another shape (an exists-trace lemma, the
+negation of a lemma, a conjunct with no implication or no time point after its universal prefix)
+is refused with the reason.  This is not Tamarin's induction, whose hypothesis relativizes the
+lemma to the positions before the last one (`LIMITATIONS.md` §9). -/
 syntax (name := certifyStx)
   "certify" (&" by_induction")? (ppSpace num)? (" using " term)? (" with " term)?
     (" ranked_by " term)? : tactic
@@ -2731,7 +2751,7 @@ syntax (name := certifyAllTracesStx)
 
 elab_rules : tactic
   | `(tactic| refute_enter $[by_induction%$ind]? $[using $srcs]?) =>
-      byParts "refute_enter" ind.isSome (refuteEnterCore (rawOf srcs))
+      byParts "refute_enter" ind.isSome fun _ => refuteEnterCore (rawOf srcs)
   | `(tactic| check $plan $[using $srcs]?) =>
       handPlanCheckCore .check "check" (rawOf srcs) plan.raw
   | `(tactic| check_open $plan $[using $srcs]?) =>
@@ -2751,11 +2771,12 @@ elab_rules : tactic
   | `(tactic| refute $[$fuel]? $[using $srcs]?) => refuteCore (rawOf srcs) (fuelOf fuel)
   | `(tactic| certify $[by_induction%$ind]? $[$fuel]? $[using $srcs]? $[with $ls]?
       $[ranked_by $h]?) =>
-      byParts "certify" ind.isSome (certifyCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf h))
+      byParts "certify" ind.isSome fun n =>
+        certifyCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf h) (hypotheses := n)
   | `(tactic| certify_leaf $[$fuel]? $[using $srcs]? $[with $ls]?) =>
       certifyLeafCore (rawOf srcs) (fuelOf fuel) (rawOf ls)
   | `(tactic| certify_all_traces $[by_induction%$ind]? $[$fuel]? $[using $srcs]? $[with $ls]?) =>
-      byParts "certify_all_traces" ind.isSome (certifyAllTracesCore (rawOf srcs) (fuelOf fuel)
-        (rawOf ls))
+      byParts "certify_all_traces" ind.isSome fun n =>
+        certifyAllTracesCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (hypotheses := n)
 
 end Tamalean.Core.Refutation.Interactive

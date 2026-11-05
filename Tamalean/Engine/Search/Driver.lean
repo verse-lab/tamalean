@@ -569,12 +569,13 @@ def tamarinGoalText (view : GoalView) (slot : Option TimeMetaId) : String :=
   | .other k => k
 
 /-- The move `r`, the `i`-th of the search's order, with `n` cases, at `ctx`, whose supply is
-`next`, as a heuristic sees it. -/
-def candidateOf (ctx : Ctx Sig) (next : Supply) (r : Reduction Sig) (n i : Nat) :
-    Candidate Sig :=
+`next`, on the path whose bookkeeping is `memo`, as a heuristic sees it. -/
+def candidateOf (memo : Memo Sig) (ctx : Ctx Sig) (next : Supply) (r : Reduction Sig)
+    (n i : Nat) : Candidate Sig :=
   let view := moveGoalView ctx r
   { move := r, view, text := Thunk.mk fun _ => tamarinGoalText view (goalSlot r), cases := n,
-    age := ((goalSlot r).map (·.val)).getD next.slot, order := i }
+    age := ((goalSlot r).map (·.val)).getD next.slot, order := i,
+    hypothesis := memo.hypothesisTarget ctx r }
 
 /-- **The moves `ms` at the leaf `ctx`, in the heuristic's order**: those that close the leaf at
 once first, as they come, then the others sorted stably by the heuristic's keys.  The search's
@@ -587,7 +588,7 @@ own order (`Heuristic.searchOrder`) leaves them as they are. -/
   | some keys =>
       let wins := ms.filter (·.2.isEmpty)
       let rest := ms.filter (!·.2.isEmpty)
-      let cands := rest.zipIdx.map fun (m, i) => candidateOf ctx next m.1 m.2.length i
+      let cands := rest.zipIdx.map fun (m, i) => candidateOf memo ctx next m.1 m.2.length i
       let ks := keys ⟨D.heuristic.lemma, memo.depth, ctx⟩ cands
       let keyed := rest.zipIdx.map fun (m, i) => (m, ks.getD i [])
       wins ++ (keyed.mergeSort fun a b => keyGE a.2 b.2).map (·.1)
