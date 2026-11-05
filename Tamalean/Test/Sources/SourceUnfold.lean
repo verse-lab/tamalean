@@ -42,10 +42,10 @@ On `minimal.spthy`, the running example:
 
 On `chain_wrapped.spthy`, where `Wrap` sends `senc(x, k)` for a received `x`:
 
-* with the criteria the branch through `Wrap` and `kd_sdec` is **dropped by the search** with no
-  fuel: the deconstruction that concludes `KD(x)` is ordered before the logging of `KU(x)` that
-  `Wrap`'s `In(x)` needs, and the orderings have a cycle.  Tamarin's source of `KU(~t)` has the
-  same two cases;
+* with the criteria the branch through `Wrap` and `kd_sdec` is **closed by the simplification**
+  the unfolding takes first at every step (`simplifyMove?`): the deconstruction that concludes
+  `KD(x)` is ordered before the logging of `KU(x)` that `Wrap`'s `In(x)` needs, and the orderings
+  have a cycle.  Tamarin's source of `KU(~t)` has the same two cases;
 * over every trace the branch stays, a partial deconstruction.
 
 On `self_feed.spthy`, where `Loop: [A(x)] --> [A(h(x)), Out(x)]` is the only rule that concludes
@@ -199,18 +199,19 @@ abbrev D : CriteriaData protocolSig :=
 #guard (unfoldTable registry D).all (·.entry.checks registry D)
 #guard (unfoldTable registry {}).all (·.entry.checks registry {})
 
--- with the criteria the search drops the branch through `Wrap` and `kd_sdec`, in both entries
-#guard (unfoldTable registry D).map (fun u => (u.entry.cases.length, u.dropped)) == [(2, 1), (2, 1)]
+-- with the criteria the simplification closes the branch through `Wrap` and `kd_sdec`, in both
+-- entries, which the search dropped before the unfolding took the simplification first
+#guard (unfoldTable registry D).map (fun u => (u.entry.cases.length, u.dropped)) == [(2, 0), (2, 0)]
 #guard (unfoldTable registry {}).map (fun u => (u.entry.cases.length, u.dropped)) ==
   [(3, 0), (2, 0), (3, 0)]
 
 /-! **With the criteria**: Tamarin's `KU(~t)` has the cases `Setup` and `fresh`. -/
 
 /--
-info: KU(senc(?0, ?1)): 2 cases, 6 closed at once, 1 dropped by the search, plan of 16 nodes
+info: KU(senc(?0, ?1)): 2 cases, 7 closed at once, 0 dropped by the search, plan of 16 nodes
   KU(senc(?0, ~?1)) by coerce | Wrap sends Out(senc(?0, ~?1)) | premises from Setup | open KU: — | KU that is no goal: ?0
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
-KU(~?0): 2 cases, 7 closed at once, 1 dropped by the search, plan of 17 nodes
+KU(~?0): 2 cases, 8 closed at once, 0 dropped by the search, plan of 17 nodes
   KU(~?0) by coerce | Setup sends Out(~?0) | open KU: —
   KU(~?0) by gen_fresh | open KU: —
 -/
