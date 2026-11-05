@@ -1,0 +1,34 @@
+/*
+Names that are Lean keywords: the rules `repeat` (as in the manual's
+InductionExample), `fun` and `at`, the function `end/1`, the fact `Type`, and the lemmas
+`fun` and `at`.
+*/
+
+theory LeanKeywords
+begin
+
+functions: end/1
+
+rule repeat:
+  [ Fr(x) ]
+--[ Start(x) ]->
+  [ A(x), Out(end(x)) ]
+
+rule fun:
+  [ A(x) ]
+--[ Loop(x) ]->
+  [ Type(x) ]
+
+rule at:
+  [ Type(x) ]
+--[ Stop(x) ]->
+  [ ]
+
+lemma fun:
+  exists-trace
+  "Ex x #i. Stop(x) @i"
+
+lemma at:
+  "All x #i. Stop(x) @i ==> Ex #j. Loop(x) @j & #j < #i"
+
+end

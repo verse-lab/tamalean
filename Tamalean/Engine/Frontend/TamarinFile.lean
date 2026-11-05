@@ -20,6 +20,9 @@ and in addition one Lean statement per lemma, in `namespace NAME.Lemmas`:
 * an exists-trace lemma `lemma l: exists-trace "φ"` becomes
   `ModuloTheory.Sat registry.withDestructorConstructions φ'`.
 
+A name of the file that is a Lean keyword is that name in Lean too (the generated commands quote
+every name, `ctorId`): a lemma `at` is `NAME.Lemmas.«at»`.
+
 In a theory with restrictions, the lemmas are stated over the traces they admit, as in Tamarin:
 `ModuloTheory.HoldsUnder registry.withDestructorConstructions restrictions φ'` and
 `ModuloTheory.SatUnder …` (`Tamalean/Core/NonRedundant/Restrictions.lean`), where
@@ -1518,12 +1521,12 @@ elab_rules : command
         try (do return (← restrs, ← stmts)).run tables
         catch ex => throw (← relocate rel cs cmd ex)
       unless defs.isEmpty && rdefs.isEmpty do
-        emitCmd s!"namespace {thy.name}"
+        emitCmd s!"namespace {ctorId thy.name}"
         emitCmd "open Tamalean.Core"
       -- Tamarin aborts when it proves under an unguarded restriction
       for (r, check, _) in rdefs do
         unless ← guardedFormula check do
-          emitCmd s!"end {thy.name}"
+          emitCmd s!"end {ctorId thy.name}"
           throwError "{at_ r.pos}: the restriction `{r.name}` is not guarded, as Tamarin \
             requires (`formulaToGuarded`): Tamarin aborts on it when it proves a lemma"
       unless rdefs.isEmpty do
@@ -1555,6 +1558,6 @@ elab_rules : command
         for d in defs do emitCmd d
         emitCmd "end Lemmas"
       unless defs.isEmpty && rdefs.isEmpty do
-        emitCmd s!"end {thy.name}"
+        emitCmd s!"end {ctorId thy.name}"
 
 end Tamalean.Core.Frontend.Spthy
