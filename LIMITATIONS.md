@@ -2286,11 +2286,22 @@ Limitations:
     `'g'^(~b·~x)`, and the search rewrites the term where the context
     records it, so the two meet. A normal form that would apply a
     destructor, put a symbol at another arity or name something the term
-    does not is not read (`normNodeTerm`). The node's other readers (the
-    solved check, the forbidden patterns, the trace built from a leaf) read
-    its facts as the rule builds them, which the trace normalizes. In
-    Tamarin that instance is one of another variant of the rule, whose
-    facts are normal;
+    does not is not read (`normNodeTerm`). The passes that read a context
+    after its definitions read so too (`resolveNorm`): the solved check
+    reads the steps' premises, conclusions and actions in normal form, and
+    compares the facts it looks for with them in normal form (`View`); the
+    merges compare the logged `KU` and the concluded `KD`, and the ordering
+    of a `KD` before a `KU` the `KD`, in normal form (`Resolved.norm`,
+    `concludesKDAfter`); and the forbidden patterns read the terms they test
+    so. The sorts and the equations the solved check reads, the eager
+    splits, the `KU` side of the ordering and the trace built from a leaf
+    read terms after the definitions as they stand; the trace normalizes
+    them. Over a carrier structural at constructors every read is the term
+    as it stands (`normNodeTerm`); over one that normalizes an application
+    of a constructor argument by argument a term without destructors is its
+    own normal form, so the completeness proof reads the terms of its
+    leaves as before (`normNodeTerm_of_constructorOnly`). In Tamarin that
+    instance is one of another variant of the rule, whose facts are normal;
   - **a normal-form condition is never rewritten**: it is about its pattern
     as written;
   - **a subterm that mentions a variable a formula binds stays**
