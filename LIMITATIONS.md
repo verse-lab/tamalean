@@ -629,9 +629,10 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   LAK06's graph sources (the exposure analysis with the own outputs in front),
   and the exposure analysis the frontend registers for
   `multiset_secrecy.spthy`, each with its certificate. The keyed origin is not
-  proved yet, so the models that register it (Diffie–Hellman) are outside the
-  scope, and every model over Diffie–Hellman, xor or multiset union is outside
-  it by its carrier; an entry is computed and
+  proved yet, so the models that register it (Diffie–Hellman, over every trace)
+  are outside the scope, as is a table with an entry refined by lemmas (its
+  sources for the criteria's traces), and every model over Diffie–Hellman, xor
+  or multiset union is outside it by its carrier; an entry is computed and
   checked with data that has no graph source (`TableScope.checked`), and from
   its goal alone, without seeds (`SourceEntry.inScopeB`);
 - an entry may start from its goal with proved lemmas in front, its seeds,
@@ -715,10 +716,11 @@ there yet:
   signing`) has its whole table: its equations bring no deconstruction rule,
   and the command reads the model without them (`GroundBase`) to see that its
   base is such a layer (`structuralOrGroundLayer`). Over Diffie–Hellman with
-  ground equations (`dh.spthy`), the model without them gets the entry of
+  ground equations (`dh.spthy`), the model without them registers the entry of
   `KU(sign(?0, ?1))` refined by its sources lemma `types`, which has Tamarin's
-  three refined cases (`Test/Sources/RefinedEntry.lean`), but registers it
-  nowhere yet: its sources are the analyses of §3, certified for it alone. A
+  three refined cases (`PossibilityLaw.signatureTable`,
+  `Test/Sources/RefinedEntry.lean`), in front of the analyses of §3 for its
+  other sources; over every trace the keyed origin stays its signature source. A
   partial deconstruction stays a case of an entry unless a lemma it is refined
   by closes it; the unfolding splits a seed's instance only where a chain
   waits at a message variable. A composed theory (Diffie–Hellman with signing,
@@ -761,19 +763,20 @@ get their sources from analyses checked over every rule (`ExposureCover`,
 `InvariantCover`, `KeyedOrigin`, §3). For `certify`, the plan is to retire them model by model, once the model's lemmas
 prove with its table of checked plans computed modulo the theory instead.
 Whether `certify_all_traces` keeps the exposure analysis on a builtin model is
-undecided: it uses it as today, and nothing makes it decline. Nothing is
-retired yet, and no table over a theory is emitted (the command refuses one).
+undecided: it uses it as today, and nothing makes it decline. The first step
+is taken on `dh.spthy`: under its criteria the signature's source is the table
+entry refined by `types`, and the keyed origin answers only over every trace.
 What each model still needs, besides goals in normal form (above):
 
 - [ ] **Diffie–Hellman**: the signed example (`Examples/DH`: the hand-written
   `ExposureLaw`, `PossibilityLaw` and `SignatureCheck` sources, read by
   `Certified.lean` and `Lemmas.lean`; `Test/Reuse/LemmasDH.lean`), and the
   `.spthy` tests `Test/Spthy/DHExponent.lean`, `DHExponentProduct.lean`,
-  `DHReceivedKey.lean`: a table over the theory under normal deduction (the
-  command's refusal lifted where the criteria's forbidden patterns end the
-  chains), a closer for a chain whose end its start cannot reach, a refined
-  entry for `sign` (Tamarin's `types` lemma, by induction), and the table read
-  before the generic `KU` source;
+  `DHReceivedKey.lean`: entries for the other goals, under normal deduction (the
+  command's refusal is lifted for goals asked for, and the entry for `sign`,
+  refined by `types`, is registered), a closer for a chain whose end its start
+  cannot reach, `types` proved by induction rather than by hand, and the table
+  read before the generic `KU` source;
 - [ ] **xor, LAK06** (`Examples/Xor`: the `ExposureLaw` sources, `Secrecy.lean`,
   `Lemmas.lean`; `Test/Reuse/LemmasXor.lean`, `Test/Attacker/XorGap.lean`,
   `Test/Search/DeadEndsXor.lean`): a bound on a chain through `d_xor`, without
@@ -2440,9 +2443,9 @@ Limitations:
     protocol facts only, once the equation between the ciphertext and the
     pattern that reads it is solved (§1.2), and the 23-step witness of
     `dh.spthy`'s `exec` (`Examples/DH/Certified.lean`): the cases of the
-    signature source are the receipt of each signed message and its `coerce`,
-    as nodes (`KeyedOrigin`), so the construction replays the honest run. The
-    signature source covers `KU` of a signature only, and no plan of
+    signature's source are the receipt of each signed message and its `coerce`,
+    as nodes (the table entry refined by `types`), so the construction replays
+    the honest run. That source covers `KU` of a signature only, and no plan of
     `dh.spthy`'s five security lemmas needs a `KD` of one. Over
     `signed_reveal.spthy`, whose attacker takes signatures apart
     (`getMessage(sign(m, k)) = m`), `certify` proves two lemmas and finds the
