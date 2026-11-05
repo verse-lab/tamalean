@@ -24,7 +24,11 @@ once: it records the instances taken on a path, and takes only instances that ad
 context does not already hold.
 
 `certify` seeds lemmas into the property's refutation, `certify_leaf` into the leaf it closes,
-and `reuse` at any point of an interactive refutation.  A model registers the lemmas they seed
+and `reuse` at any point of an interactive refutation.  A lemma that holds only on the traces some
+criteria keep (`ReusableLemma.HoldsOn`, a lemma about `KU` proved over them, say) is seeded apart,
+into refutations over those traces only: `certify … with_nonredundant [L]`, `certify_leaf …
+with_nonredundant [L]`, `reuse_nonredundant [L]` (`ReusableLemma.seedOn`); never by
+`certify_all_traces`.  A model registers the lemmas they seed
 by default with a `DefaultLemmas` instance (none by default); `… with lemmas` passes them
 explicitly instead.  A lemma the context already holds (a `reuse` before `certify_leaf`, say) is
 not seeded again (`seededIn`).  The step-by-step tactics seed nothing.

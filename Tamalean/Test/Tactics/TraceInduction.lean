@@ -367,6 +367,23 @@ info: certify: census: openExistsFormula 4, solveAction 4, solvePremise 4, decom
 example : ModuloTheory.HoldsNonRedundant registry types := by
   certify by_induction
 
+/-- `types`, over the traces the criteria keep, ready to be seeded over them
+(`with_nonredundant`).  Seeded into `nonce_secrecy` (Tamarin: 54 steps), the search instantiates
+it at each receiving step but gives no verdict within 30 minutes: Tamarin uses a sources lemma
+to refine the sources it computes before any proof, which here is a source table's entry seeded
+with it (`ReusableLemma.seeded_holdsOn`), not yet computed. -/
+def typesLemma : ReusableLemma registry := ReusableLemma.ofHoldsNonRedundant typesNR
+
+-- `certify_all_traces` refutes over every trace, where `types` is not proved, and refuses it
+/--
+error: reuse: the lemma
+  typesLemma
+holds only on the traces some redundancy criteria keep
+-/
+#guard_msgs (substring := true) in
+example : Lemmas.nonce_secrecy := by
+  certify_all_traces with [typesLemma]
+
 end NSLPK3
 
 end Tamalean.Test.Tactics.TraceInduction

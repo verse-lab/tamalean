@@ -30,6 +30,8 @@ rule produces.  `never_opened`, that no step logs `Opened`, is proved by `certif
 * **The unfolding from a seed** (`Search.unfoldEntry … (seeds := …)`): with no fuel, the bounded
   search that ends a branch takes the lemma's instance and drops `Open`'s branch, which stays a
   case without the seed; the entry records its seed, and its cases leave it out.
+* **The seed proved over the traces the criteria keep**: the same certificate cites the lemma's,
+  over those traces (`ReusableLemma.seeded_holdsOn`).
 * An entry without seeds is as before (`Test/Sources/SourceCases.lean`, `SourceTables.lean`):
   its plan starts from its goal, and its certificate needs no proof for the seeds.
 -/
@@ -157,6 +159,28 @@ theorem entry_checked : entry.CheckedOn registry D criteria.NonRedundant where
     obtain rfl : φ = seed := List.mem_singleton.mp hφ
     exact neverOpened.seeded_holds (ReusableLemma.ofModuloHolds_holds never_opened (by decide))
       2 1 hv hn tv iv
+
+/-! ## The seed proved over the traces the criteria keep
+
+An entry certified over the traces the criteria keep may seed a lemma proved over them only
+(`ReusableLemma.ofHoldsNonRedundant`): its certificate cites the lemma's, over the same traces
+(`ReusableLemma.seeded_holdsOn`). -/
+
+/-- `never_opened` over the traces the criteria keep. -/
+theorem never_opened_nonRedundant :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All k #i. Opened(k) @ #i ==> not (k = k)) := by
+  certify
+
+/-- The same certificate, the seed by the lemma over the traces the criteria keep. -/
+example : entry.CheckedOn registry D criteria.NonRedundant :=
+  { entry_checked with
+    seedsHold := by
+      intro φ hφ dt hv hn tv iv
+      obtain rfl : φ = seed := List.mem_singleton.mp hφ
+      exact (ReusableLemma.ofHoldsNonRedundant never_opened_nonRedundant).seeded_holdsOn
+        (ReusableLemma.ofHoldsNonRedundant_holdsOn never_opened_nonRedundant (by decide))
+        2 1 hv hn tv iv }
 
 /-! ## Without the seed -/
 

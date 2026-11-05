@@ -489,8 +489,9 @@ source, the context and the trace). Limits:
   the model's criteria, have no certificate for it unless `R'` keeps fewer
   traces and someone states that; the tactic then reports
   the missing certificate;
-- reusable lemmas have no counterpart yet: a lemma another search may seed has
-  to hold on every valid trace (§8).
+- a lemma another search may seed holds on every valid trace, or on the traces
+  the search's criteria keep, seeded only into a search over those
+  (`with_nonredundant`, §8).
 
 Source selection still happens only after the directional matcher (§1.1).
 Consequently, a broad goal such as `KU(?x)` is needed when the query is open; the source can
@@ -1077,8 +1078,9 @@ work, themselves: a proof script is what it was. What follows from that:
   as a statement against the registry's attacker
   (`Tamalean/Test/DSL/Equalities.lean`, `secret_step_honest`).
 - **Reuse.** The tactics seed lemmas that hold on every trace of the registry's
-  attacker. A lemma proved against the full attacker is one
-  (`ReusableLemma.ofFullAttacker`, by the inclusion).
+  attacker (`with`), and, over the traces the criteria keep, lemmas proved over
+  them only (`with_nonredundant`, §8). A lemma proved against the full attacker is
+  one of the first kind (`ReusableLemma.ofFullAttacker`, by the inclusion).
 - **Proofs by hand** against the registry's attacker (an induction over its traces,
   as LAK06's `noninjectiveagreementTAG` and the transfer of `dh.spthy`'s lemmas from
   the model without its ground equation) end with the bridge, applied to the model's
@@ -3566,15 +3568,23 @@ and names the reason and two ways forward:
 
 Limits of this split:
 
-- a lemma stated over non-redundant traces cannot yet be reused by another
-  search (`with [...]`): a reusable lemma has to hold on every valid trace
-  (`ReusableLemma.Holds`). A lemma proved over every trace can, whether `certify`
-  proved it through the bridge or `certify_all_traces` proved it there, and so can
-  one proved against the full attacker (`ReusableLemma.ofFullAttacker`, §3). So the
-  lemmas on `KU` that are reused (`secrecy_KU`, `first_message_KU`, …) keep their
-  statements over every trace of the registry's attacker, written out, and are
-  proved by `certify_all_traces`. A source
-  can be certified over non-redundant traces alone (§1.3); a lemma cannot yet;
+- a lemma stated over non-redundant traces is reused by another search only over
+  the same traces, and is written apart: `certify … with_nonredundant [L]`,
+  `certify_leaf … with_nonredundant [L]` and `reuse_nonredundant [L]` seed a lemma
+  that holds on the traces the goal's criteria keep (`ReusableLemma.HoldsOn`,
+  `ReusableLemma.ofHoldsNonRedundant`, `CertifiedLemmaOn`, seeded by
+  `ReusableLemma.seedOn` with the trace's `R.NonRedundant`), and `with [L]` only a
+  lemma that holds on every valid trace (`ReusableLemma.Holds`), which also refuses
+  the other with that reason. That is sound because `certify` refutes every lemma
+  over the traces the criteria keep, one over every trace through the bridge, so a
+  counterexample it refutes is on such a trace; `certify_all_traces` refutes over
+  every trace and takes no lemma of the first kind (its goal has no
+  `R.NonRedundant`). A source table's entry may seed such a lemma too, its
+  certificate over the same traces citing `ReusableLemma.seeded_holdsOn`. A lemma
+  proved over every trace, through the bridge or by `certify_all_traces`, or
+  against the full attacker (`ReusableLemma.ofFullAttacker`, §3), is reused with
+  `with`. The completeness statements take reused lemmas that hold on every trace
+  (`LemmasHold.of_reused`); the other kind is outside them;
 - there are no step tactics over every trace: a proof by hand is over
   non-redundant traces;
 - a goal that a trace proves is `certify`'s, over every trace and over

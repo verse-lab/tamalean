@@ -19,7 +19,8 @@ valuation realizes a closed leaf on a valid trace of the set the certificate is 
 seed holds on each such trace, under every valuation.  The first is one evaluation by the kernel
 (`SourceEntry.checks`); the second is one obligation per closed leaf, of the kind every plan
 leaves to Lean's context (`checkLeafPlan_sound`); the third cites the theorem of each seeded
-lemma (`ReusableLemma.seeded_holds`), and an entry without seeds has it at once.
+lemma (`ReusableLemma.seeded_holds`, or `seeded_holdsOn` for a lemma that holds on the set's
+traces only), and an entry without seeds has it at once.
 
 **The covering theorem** (`SourceEntry.covers`): an entry so certified with a model's criteria
 covers its goal at every use, on the valid traces the criteria keep.  Where the entry gives cases
@@ -96,6 +97,18 @@ theorem _root_.Tamalean.Core.ReusableLemma.seeded_holds {registry : GRuleRegistr
     (L.seeded offM offT).evalT registry.theory dt tv iv :=
   (NNFFormula.evalT_shift_closed registry.theory dt L.closed offM offT tv iv).mpr
     (hL hv.1 hv.2 tv iv)
+
+/-- **A seeded lemma that holds on the traces `NR` keeps is a seed's certificate over them**
+(`ReusableLemma.HoldsOn`): an entry certified over those traces may seed a lemma proved over them
+only, such as a lemma about `KU` proved over the traces the criteria keep
+(`ReusableLemma.ofHoldsNonRedundant`). -/
+theorem _root_.Tamalean.Core.ReusableLemma.seeded_holdsOn {registry : GRuleRegistry Sig}
+    (L : ReusableLemma registry) {NR : GDetailedTrace Sig → Prop} (hL : L.HoldsOn NR)
+    (offM offT : Nat) {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt)
+    (tv : Sig.TermValuation) (iv : TimeValuation) :
+    (L.seeded offM offT).evalT registry.theory dt tv iv :=
+  (NNFFormula.evalT_shift_closed registry.theory dt L.closed offM offT tv iv).mpr
+    (hL hv.1 hv.2 hn tv iv)
 
 /-- A leaf of an entry, without the seeds, is one of its cases, or it is one of its closed
 leaves. -/
