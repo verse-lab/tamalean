@@ -426,12 +426,6 @@ structure TermFacts (registry : GRuleRegistry Sig) : Prop where
   and of a fresh name two nodes take (`not_equation_of_noMove`, `resolved_of_eager`,
   `not_sortUndecided`, `not_unrestatedFresh_of_eager`). -/
   argwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true
-  /-- **The carrier's flag selects the search's code for a structural carrier**
-  (`GTheory.constructorStructural`): the saturation then matches guards syntactically
-  (`saturationMove?`), and the collisions of fresh names compare the patterns as they stand
-  (`collisionMoves`).  Read by the move of a fresh name two nodes take
-  (`hasMove_of_freshTwice`). -/
-  syntactic : registry.theory.constructorStructural = true
   /-- **The carrier is generic** (`Normalization.Generic`): an injective renaming of fresh atoms
   into names two terms do not mention, fresh or public, reflects equality of their normal forms.
   The construction's names for the variables a leaf leaves open are such a renaming of the
@@ -465,7 +459,6 @@ theorem TermFacts.of_structural {registry : GRuleRegistry Sig}
         (GTermPattern.constructorOnly_of_scope (hsh.resolveN registry.theory _ hb)) h θ
   constructorsNormal := (registry.theory.constructorStructural_sound hT).2.2
   argwise := hargwise
-  syntactic := hT
   generic := GTheory.generic_of_normArgwise (registry.theory.constructorStructural_sound hT).2.2
 
 /-- **Over the carrier of the facts, open equality is equality on the patterns that pass the shape

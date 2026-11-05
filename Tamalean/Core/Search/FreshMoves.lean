@@ -15,11 +15,14 @@ import Tamalean.Core.Search.AttackerMoves
 The solved check fails a leaf where steps of two classes take one fresh name
 (`PremiseFailure.freshTwice n s t`, `s ≠ t`).  The search identifies the two steps by
 `freshUnique` (`collisionMoves`, from `pendingFresh`), which the checker reads off the fresh names
-the nodes take (`Node.freshTaken`) whose pattern is the name (`sameNonce`, syntactic under a
-structural carrier).  So where the leaf takes the name, as it resolves, at both slots,
-`freshUnique` would add their equality, which it lacks (`collisionCases_freshUnique`); unless a
-node takes it under another pattern (`UnrestatedFresh`), which eager substitution leaves no leaf
-without a move with (`Completeness.not_unrestatedFresh_of_eager`).
+the nodes take (`Node.freshTaken`) whose pattern names the same nonce (`sameNonce`: as it
+stands under a structural carrier, after the definitions under any other).  So where the leaf
+takes the name at both slots, `freshUnique` would add their equality, which it lacks
+(`collisionCases_freshUnique_of_same`).  Under a structural carrier the search takes it on the
+name as it resolves, which the two nodes take as it stands unless a node takes it under another
+pattern (`UnrestatedFresh`), which eager substitution leaves no leaf without a move with
+(`Completeness.not_unrestatedFresh_of_eager`); under any other carrier it takes it on the name as
+the first node of the collision takes it (`mem_collisionMoves_of_pendingFresh_modulo`).
 
 The check fails a leaf too where two steps of `fr` of two classes generate one fresh name.  The
 same `freshUnique` on the name equates them: the checker reads the names the nodes of the context
@@ -109,9 +112,44 @@ theorem collisionCases_freshUnique_of_pair {registry : GRuleRegistry Sig}
     | nil => simp
     | cons c cs => simp [h]
 
-/-- **Two slots of two classes whose nodes take one fresh name, as recorded, give a move**: the
-checker's `freshUnique` adds the equality of every two of the slots whose nodes take it, which the
-leaf lacks for these two. -/
+/-- **Two slots of two classes whose nodes take a fresh name the checker reads as `r` give a
+move**: the checker's `freshUnique r` adds the equality of every two of the slots whose nodes take
+a pattern that names the same nonce as `r` (`sameNonce`: as it stands, or, under a carrier that
+is not structural, after the definitions), which the leaf lacks for these two. -/
+theorem collisionCases_freshUnique_of_same {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply} {r p₁ p₂ : Sig.GTermPattern}
+    {s t : TimeMetaId} (hfr : registry.frFromFreshB = true)
+    (h₁ : (p₁, s) ∈ freshTakenList ctx) (h₂ : (p₂, t) ∈ freshTakenList ctx)
+    (hs₁ : sameNonce registry ctx r p₁ = true) (hs₂ : sameNonce registry ctx r p₂ = true)
+    (hst : s ≠ t)
+    (hcls : classRep (slotClasses (readCtx ctx)) s.val ≠
+      classRep (slotClasses (readCtx ctx)) t.val) :
+    ∃ cases, collisionCases registry D next ctx (.freshUnique r) (readCtx ctx) =
+      some cases := by
+  have hE : (RegistryEvidence.ofChecks registry).frFromFresh = true := hfr
+  have hslot : ∀ p u, (p, u) ∈ freshTakenList ctx → sameNonce registry ctx r p = true →
+      u ∈ takingSlots registry ctx r := by
+    intro p u hu hsame
+    obtain ⟨c, hc, hcu⟩ := List.mem_flatMap.mp hu
+    cases c with
+    | node u' n =>
+        obtain ⟨r', hr', he⟩ := List.mem_map.mp hcu
+        simp only [Prod.mk.injEq] at he
+        obtain ⟨rfl, rfl⟩ := he
+        exact List.mem_flatMap.mpr ⟨_, hc, List.mem_filterMap.mpr ⟨_, hr', by simp [hsame]⟩⟩
+    | _ => cases hcu
+  have hsL := hslot _ _ h₁ hs₁
+  have htL := hslot _ _ h₂ hs₂
+  -- the pair of the two slots, in one order or the other
+  have hpair : ∀ x y, (x, y) ∈ slotPairs (takingSlots registry ctx r) → x ≠ y →
+      (x, y) ∈ freshPairs registry ctx r := fun x y hxy hne =>
+    List.mem_filter.mpr ⟨List.mem_append_left _ (by simpa [hE] using hxy), by simpa using hne⟩
+  rcases mem_slotPairs_of_ne hsL htL hst with h | h
+  · exact collisionCases_freshUnique_of_pair (hpair _ _ h hst) hcls
+  · exact collisionCases_freshUnique_of_pair (hpair _ _ h fun h => hst h.symm) fun h => hcls h.symm
+
+/-- **Two slots of two classes whose nodes take one fresh name, as recorded, give a move**
+(`collisionCases_freshUnique_of_same`, the name naming itself). -/
 theorem collisionCases_freshUnique {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply} {r : Sig.GTermPattern} {s t : TimeMetaId}
     (hfr : registry.frFromFreshB = true)
@@ -120,27 +158,9 @@ theorem collisionCases_freshUnique {registry : GRuleRegistry Sig}
     (hcls : classRep (slotClasses (readCtx ctx)) s.val ≠
       classRep (slotClasses (readCtx ctx)) t.val) :
     ∃ cases, collisionCases registry D next ctx (.freshUnique r) (readCtx ctx) =
-      some cases := by
-  have hE : (RegistryEvidence.ofChecks registry).frFromFresh = true := hfr
-  have hslot : ∀ u, (r, u) ∈ freshTakenList ctx → u ∈ takingSlots registry ctx r := by
-    intro u hu
-    obtain ⟨c, hc, hcu⟩ := List.mem_flatMap.mp hu
-    cases c with
-    | node u' n =>
-        obtain ⟨r', hr', he⟩ := List.mem_map.mp hcu
-        simp only [Prod.mk.injEq] at he
-        obtain ⟨rfl, rfl⟩ := he
-        exact List.mem_flatMap.mpr ⟨_, hc, List.mem_filterMap.mpr ⟨_, hr', by simp [sameNonce]⟩⟩
-    | _ => cases hcu
-  have hsL := hslot s h₁
-  have htL := hslot t h₂
-  -- the pair of the two slots, in one order or the other
-  have hpair : ∀ x y, (x, y) ∈ slotPairs (takingSlots registry ctx r) → x ≠ y →
-      (x, y) ∈ freshPairs registry ctx r := fun x y hxy hne =>
-    List.mem_filter.mpr ⟨List.mem_append_left _ (by simpa [hE] using hxy), by simpa using hne⟩
-  rcases mem_slotPairs_of_ne hsL htL hst with h | h
-  · exact collisionCases_freshUnique_of_pair (hpair _ _ h hst) hcls
-  · exact collisionCases_freshUnique_of_pair (hpair _ _ h fun h => hst h.symm) fun h => hcls h.symm
+      some cases :=
+  collisionCases_freshUnique_of_same hfr h₁ h₂ (by simp [sameNonce]) (by simp [sameNonce]) hst
+    hcls
 
 /-- **Two slots of two classes that generate one fresh name, after the definitions, give a
 move**: the checker's `freshUnique` on the name adds the equality of every two of the slots that
@@ -215,6 +235,48 @@ theorem mem_collisionMoves_of_pendingFresh {registry : GRuleRegistry Sig} {ctx :
     {r : Sig.GTermPattern} {members : List (Sig.GTermPattern × TimeMetaId)}
     (hp : (r, members) ∈ pendingFresh registry ctx) :
     Reduction.freshUnique r ∈ collisionMoves registry ctx next sub := by
+  unfold collisionMoves
+  simp only [List.mem_append]
+  refine .inl (.inl (.inl (.inl (.inl (List.mem_flatMap.mpr ⟨_, hp, ?_⟩)))))
+  simp [hs]
+
+/-- **The members of a pending fresh name**: fresh names the context's nodes take, each
+resolving to the name, and at least one. -/
+theorem members_of_pendingFresh {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {r : Sig.GTermPattern} {members : List (Sig.GTermPattern × TimeMetaId)}
+    (hp : (r, members) ∈ pendingFresh registry ctx) :
+    members ≠ [] ∧ ∀ m ∈ members, m ∈ freshTakenList ctx ∧
+      resolveN (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) m.1 = r := by
+  unfold pendingFresh at hp
+  dsimp only at hp
+  split at hp
+  · cases hp
+  obtain ⟨r', -, hr'⟩ := List.mem_filterMap.mp hp
+  split at hr'
+  · rename_i hany
+    simp only [Option.some.injEq, Prod.mk.injEq] at hr'
+    obtain ⟨rfl, rfl⟩ := hr'
+    refine ⟨fun h => ?_, fun m hm => ?_⟩
+    · rw [h] at hany
+      simp at hany
+    · obtain ⟨⟨r'', n, u⟩, hx, rfl⟩ := List.mem_map.mp hm
+      obtain ⟨hx, hr⟩ := List.mem_filter.mp hx
+      obtain ⟨⟨n', u'⟩, hm', he⟩ := List.mem_map.mp hx
+      simp only [Prod.mk.injEq] at he
+      obtain ⟨rfl, rfl, rfl⟩ := he
+      exact ⟨hm', beq_iff_eq.mp hr⟩
+  · cases hr'
+
+/-- **The collision move of a pending fresh name**, under a carrier that is not structural: its
+`freshUnique` on the name as its first member takes it, which the checker reads after the
+definitions. -/
+theorem mem_collisionMoves_of_pendingFresh_modulo {registry : GRuleRegistry Sig}
+    {ctx : Ctx Sig} {next : Supply} {sub : Bool}
+    (hs : registry.theory.constructorStructural = false)
+    {r p : Sig.GTermPattern} {u : TimeMetaId} {rest : List (Sig.GTermPattern × TimeMetaId)}
+    (hp : (r, (p, u) :: rest) ∈ pendingFresh registry ctx) :
+    Reduction.freshUnique p ∈ collisionMoves registry ctx next sub := by
   unfold collisionMoves
   simp only [List.mem_append]
   refine .inl (.inl (.inl (.inl (.inl (List.mem_flatMap.mpr ⟨_, hp, ?_⟩)))))
