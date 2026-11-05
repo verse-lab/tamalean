@@ -305,7 +305,7 @@ structures of hypotheses, one for each known gap.  This file checks
   maintains), and that each field is documented.  `LIMITATIONS.md` lists them (§6.1), one row
   each; an invariant added or removed changes the count here;
 * how many facts the proofs read of the carrier (`CarrierFacts`, and the structures of its
-  fields: `InvariantFacts`, `NoTheoryCases`, `SearchFacts`, `TermFacts`), and that each is
+  fields: `InvariantFacts`, `NoTheoryCases`, `TableLaws`, `SearchFacts`, `TermFacts`), and that each is
   documented.  `LIMITATIONS.md` lists them (§6.1), one row each; a fact added or removed changes
   the count here.
 -/
@@ -2141,13 +2141,17 @@ meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval documentedFields ``CarrierFacts
 
-/-- info: (1, 1) -/
+/-- info: (2, 2) -/
 #guard_msgs in
 #eval documentedFields ``InvariantFacts
 
-/-- info: (6, 6) -/
+/-- info: (3, 3) -/
 #guard_msgs in
 #eval documentedFields ``NoTheoryCases
+
+/-- info: (2, 2) -/
+#guard_msgs in
+#eval documentedFields ``TableLaws
 
 /-- info: (1, 1) -/
 #guard_msgs in

@@ -1145,7 +1145,8 @@ facts the invariant of reached contexts reads (`InvariantFacts`), those the sear
 its terms (`TermFacts`).  On a model of the scope they hold (`ModelScope.carrierFacts`), and
 the proofs below read the scope's carrier only through them. -/
 structure CarrierFacts (registry : GRuleRegistry Sig) : Prop where
-  /-- What the invariant reads: the reductions of an equational theory have no case.  Read by
+  /-- What the invariant reads: the reductions of an equational theory that put constraints in
+  front have no case, and the tables of variants say what an application is.  Read by
   `Reached.invariant` and `BuiltFromSolved.violates`. -/
   invariant : InvariantFacts registry
   /-- What the search reads: its moves supply data that pass the shape tests.  Read by
@@ -2259,8 +2260,9 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
         (Ctx.mem_expand_of_mem hc rfl)) π
   | edge s k t i => exact hB.holdsB_edge hfacts hedges hc
   | chain s k t i => exact hB.holdsB_chain hfacts hinv.chainStarts hedges hc
-  | irreducible p => exact absurd hc (hinv.noNormalForm p).1
-  | irreducibleAC p => exact absurd hc (hinv.noNormalForm p).2
+  | irreducible p => exact absurd hc (hinv.noNormalForm ⟨S.model.theory.2.1, S.model.theory.2.2⟩ p).1
+  | irreducibleAC p =>
+      exact absurd hc (hinv.noNormalForm ⟨S.model.theory.2.1, S.model.theory.2.2⟩ p).2
   | termCondition cond => exact hB.holdsB hfacts hc (.inr ⟨cond, rfl⟩) π
   | _ => exact hB.holdsB hfacts hc (.inl rfl) π
 
@@ -2292,7 +2294,8 @@ theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig}
   obtain ⟨tv, iv, π, hπ, hreal⟩ := hB.realized S hlem
   have hseed := (hB.1.reachable.reached (SearchNamesUnprimed.of_scope S)
     S.model.carrierFacts.terms.openEqSyntactic).holds_seed
-      S.model.carrierFacts.invariant.noTheoryCases S.model.actionSources hreal
+      S.model.carrierFacts.invariant.noTheoryCases S.model.carrierFacts.invariant.tables
+      S.model.actionSources hreal
   rw [← labelsOf_traceOfD]
   exact eval.seedNegation _ (hB.validTrace S.model.carrierFacts.terms) ⟨tv, iv, π, hπ, hseed⟩
 
@@ -2532,11 +2535,12 @@ theorem firstFailure_ne_reducible {registry : GRuleRegistry Sig} {D : CriteriaDa
   · obtain ⟨_, h'⟩ := traceFailure_eq_some htv
     cases h'
 
-/-- **No open leaf of the search has a reducible instance of a normal-form condition**: the leaf
-has no normal-form condition (`Invariant.noNormalForm`), and the check reports the failure only
-at one. -/
+/-- **No open leaf of the search has a reducible instance of a normal-form condition**, over a
+carrier without a table of variants and without a group: the leaf has no normal-form condition
+(`Invariant.noNormalForm`), and the check reports the failure only at one. -/
 theorem leafFailure_ne_reducible {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig}
+    (hvg : registry.theory.variants = [] ∧ registry.theory.groups = [])
     (ho : OpenReachable registry D ctx₀ l) (p : Sig.GTermPattern) :
     leafFailure registry D lemmas l ≠ .ok (some (.equations (.reducible p))) := by
   intro hf
@@ -2546,7 +2550,7 @@ theorem leafFailure_ne_reducible {registry : GRuleRegistry Sig}
   | ok cert =>
       rw [hc] at hf
       simp only [Except.map, Except.ok.injEq] at hf
-      exact firstFailure_ne_reducible (ho.invariant.noNormalForm) hf
+      exact firstFailure_ne_reducible (ho.invariant.noNormalForm hvg) hf
 
 /-! ## Which condition reports a failure -/
 
@@ -4768,7 +4772,7 @@ theorem OpenReachable.solvedLaid_of_trace {registry : GRuleRegistry Sig}
       rules := hpre.rules_of (AttackerRulesIn.of_attackerRulesB M.attacker) M.nameRules
         (openNamesFaithful_of_unprimedNamesB M.names hinv.shape.unprimedNamesB)
         hinv.actionsUnified hmerges (GRuleRegistry.kuLogged_of_B M.kuLogged)
-        hinv.nodesOfRegistry hinv.sidesRecorded.sidesRecorded
+        hinv.nodesOfRegistry (hinv.sidesRecorded M.theory.2.1).sidesRecorded
         (GRuleRegistry.frFromFresh_of_B M.frFromFresh)
         (GRuleRegistry.frOnlyFromFr_of_B M.frOnlyFromFr) hi hexpl }
 
@@ -4806,7 +4810,7 @@ theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
   have hfaith : OpenNamesFaithful registry l.ctx :=
     openNamesFaithful_of_unprimedNamesB M.names hinv.shape.unprimedNamesB
   have hu := hinv.edgesUnified
-  have hsides := hinv.sidesRecorded.sidesRecorded
+  have hsides := (hinv.sidesRecorded M.theory.2.1).sidesRecorded
   -- the realization lemmas apply: the laid steps are of rules of the registry
   have h := ho.solvedLaid_of_trace S hc hff
   -- the trace replays, and generates each fresh name once
@@ -4959,10 +4963,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       | sort c =>
           obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
           obtain ⟨hc', hm⟩ := sort_of_firstFailure (certificate_nodes hc)
-            ho.invariant.sidesRecorded.sidesRecorded hff
+            (ho.invariant.sidesRecorded S.model.theory.2.1).sidesRecorded hff
           exact closed (leafCloses_of_sort hc' hm
             (not_sortUndecided S.model.carrierFacts.terms.argwise ho.invariant.shape hc'))
-      | reducible p => exact absurd hf (leafFailure_ne_reducible ho p)
+      | reducible p =>
+          exact absurd hf (leafFailure_ne_reducible ⟨S.model.theory.2.1, S.model.theory.2.2⟩ ho p)
   | graph f =>
       cases f with
       | twoRules R R' s t =>
@@ -5087,7 +5092,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               (fresh.get S.criteria.freshNames.1).grounded
               (fun _ h => (order.get S.criteria.kdBeforeKu.1).ruleOk h)
               (GRuleRegistry.kuLogged_of_B S.model.kuLogged) S.criteria.kuUnique
-              S.criteria.unions ho.invariant (certificate_nodes hc) hff hp
+              S.criteria.unions ho.invariant (ho.invariant.sidesRecorded S.model.theory.2.1)
+              (certificate_nodes hc) hff hp
             exact closed (by unfold leafCloses; simp [hcyc])
           · -- a move that records where a variable comes from, where one is pending
             exact acceptedMoves_ne_nil_of_provenanceMoves_ne_nil S.model.actionSources hl.bounds

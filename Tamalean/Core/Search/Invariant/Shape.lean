@@ -1573,4 +1573,12 @@ theorem rulesPass_scope {registry : GRuleRegistry Sig}
 
 end Scope
 
+/-- **Every replacement keeps the invariant**: what it puts in front passes the tests where the
+context does (`ReplaceFits.shape`). -/
+theorem shape_replaces (registry : GRuleRegistry Sig) :
+    (shapeInv ShapeTest.scope).Replaces registry := ⟨fun hf h c hc => by
+  rcases List.mem_append.mp hc with hc | hc
+  · exact hf.shape h c hc
+  · exact h c (List.mem_filter.mp hc).1⟩
+
 end Tamalean.Core.Refutation.Search

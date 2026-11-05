@@ -176,6 +176,18 @@ private theorem foldl_addDef_sound (T : GTheory Sig) (tv : Sig.TermValuation) :
       foldl_addDef_sound T tv ps (addDef defs p) (fun q hq => hps q (List.mem_cons_of_mem _ hq))
         (addDef_sound T tv hdefs (hps p (List.mem_cons_self ..)))
 
+/-- **The definitions of a context hold where its equations do**, modulo the theory: they are
+read off its equations alone (`ctxEqPairs`). -/
+theorem ctxDefs_sound_of (T : GTheory Sig) (tv : Sig.TermValuation) {ctx : Ctx Sig}
+    (h : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
+      T.normTerm (a.eval tv) = T.normTerm (b.eval tv)) :
+    ∀ d ∈ ctxDefs T ctx, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv) :=
+  foldl_addDef_sound T tv _ [] (fun p hp => by
+    obtain ⟨c, hc, hp⟩ := List.mem_flatMap.mp (List.mem_reverse.mp hp)
+    split at hp
+    · exact alignArgwise_sound T tv alignDepth _ _ (h _ _ hc) p hp
+    · cases hp) (by simp)
+
 theorem ctxDefs_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :

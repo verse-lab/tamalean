@@ -453,4 +453,24 @@ theorem kuLogged_rewrites (registry : GRuleRegistry Sig) :
   normalize hf hk := holds_kuLoggedInv.mpr
     (kuPremisesLogged_replaceP hf.evalT (holds_kuLoggedInv.mp hk))
 
+/-- **Every replacement keeps the invariant**: it keeps every node, observation, ordering, edge
+and chain, and every solution of its equations solves those of its context
+(`ReplaceFits.solves`). -/
+theorem kuLogged_replaces (registry : GRuleRegistry Sig) :
+    (kuLoggedInv registry.theory).Replaces registry := ⟨fun hf h c hc => by
+  rcases List.mem_append.mp hc with hc | hc
+  · refine (kuLoggedInv registry.theory).off ?_
+    rcases hf.added c hc with h' | h' | h' <;> rw [h'] <;> rfl
+  · intro s n hcn l t hl
+    obtain ⟨B, j, hB, hu, ho⟩ := h c (List.mem_filter.mp hc).1 s n hcn l t hl
+    refine ⟨B, j, hf.keeps_others hB (by simp [Constraint.observed, Constraint.cat])
+      (by simp [Constraint.observed, Constraint.cat]), fun θ hθ => hu θ (hf.solves θ hθ), ?_⟩
+    rcases ho with ho | ⟨k, l', ho | ho⟩
+    · exact .inl (hf.keeps_others ho (by simp [Constraint.ltIdx, Constraint.cat])
+        (by simp [Constraint.ltIdx, Constraint.cat]))
+    · exact .inr ⟨k, l', .inl (hf.keeps_others ho (by simp [Constraint.cat])
+        (by simp [Constraint.cat]))⟩
+    · exact .inr ⟨k, l', .inr (hf.keeps_others ho (by simp [Constraint.cat])
+        (by simp [Constraint.cat]))⟩⟩
+
 end Tamalean.Core.Refutation.Search

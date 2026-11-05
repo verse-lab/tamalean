@@ -135,4 +135,12 @@ theorem followedInv_keptByShape : (followedInv (Sig := Sig)).KeptByShape := by
   · exact ⟨k, t, l, .inl (List.mem_map.mpr ⟨_, he, (hf.edge _ s k t l).mpr rfl⟩)⟩
   · exact ⟨k, t, l, .inr (List.mem_map.mpr ⟨_, he, (hf.chain _ s k t l).mpr rfl⟩)⟩
 
+/-- **Every replacement keeps the invariant**: it adds no node and keeps every edge and chain. -/
+theorem followed_replaces (registry : GRuleRegistry Sig) :
+    (followedInv (Sig := Sig)).Replaces registry :=
+  LocalInv.replaces_of_frame registry ⟨rfl, rfl, rfl⟩ fun h hk s n hc ha hkd => by
+    obtain ⟨k, t, l, he | he⟩ := h s n hc ha hkd
+    · exact ⟨k, t, l, .inl (hk _ he (by simp [Constraint.cat]) (by simp [Constraint.cat]))⟩
+    · exact ⟨k, t, l, .inr (hk _ he (by simp [Constraint.cat]) (by simp [Constraint.cat]))⟩
+
 end Tamalean.Core.Refutation.Search

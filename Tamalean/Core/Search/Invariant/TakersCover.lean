@@ -150,4 +150,9 @@ theorem takersCover_rewrites (registry : GRuleRegistry Sig) :
     obtain ⟨n₀, rfl, rfl⟩ := Constraint.replaceP_eq_node hn
     exact (h _ hc₀ s n₀ rfl).replaceP _ _
 
+/-- **Every replacement keeps the invariant**: it adds and drops no node. -/
+theorem takersCover_replaces (registry : GRuleRegistry Sig) :
+    (takersCoverInv (Sig := Sig)).Replaces registry :=
+  LocalInv.replaces_of_frame registry ⟨rfl, rfl, rfl⟩ fun h _ => h
+
 end Tamalean.Core.Refutation.Search

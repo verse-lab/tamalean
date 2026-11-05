@@ -2844,12 +2844,22 @@ obligation per kind of piece that writes a kind of constraint it constrains
 (its category), and every other piece keeps it for free
 (`Core/Search/Invariant/Pieces.lean`); the substitution of a definition and the
 rewriting of a term, which rewrite the whole context, have one obligation each,
-free for an invariant that reads only the context's graph. These fourteen run as
+free for an invariant that reads only the context's graph; and the reductions of
+an equational theory that drop a constraint and put in front what implies it
+(`solveFor`, `defVariants`, `sortVariants`) are replacements (`Replaced`,
+`Core/Search/Invariant/Replacements.lean`), with one obligation, free for an
+invariant that reads no equation and no sort condition of its context
+(`LocalInv.replaces_of_frame`). A replacement drops only equations and sort
+conditions, adds only equations, sort conditions and normal-form conditions
+that pass the shape tests where the context does, and implies what it drops
+under every solution of its equations and on every trace: `solveFor` by the
+group's law, and a variant's case where the table says what the application is
+(`TableLaws`). These fourteen run as
 one conjunction, in one run of the generic theorem (`Reached.invariantOn`): the
 shape tests first, since a rewriting keeps what the invariants of formulas read
 only in a context that passes them, where a pattern that fails them occurs in no
-formula. Both rewrites keep every invariant for every carrier
-(`Invariant.rewrites`). That no formula says that
+formula. Both rewrites and the replacements keep every invariant for every
+carrier (`Invariant.rewrites`, `Invariant.replaces`). That no formula says that
 no step lies between two slots (`noAdjacency`) has no obligations of its own:
 the run proves the formulas decided without such statements (the witness
 evaluator decides none, so neither the seed nor a source table's goal of the
@@ -2866,11 +2876,11 @@ sources (`TableScope.keepsInvariant`).
 | `shape` | every pattern, fact, action and rule passes the shape tests of the scope (`ShapeTest.scope`): no destructor, every application at its symbol's arity, no public name with a prime | every category with a pattern | every piece that writes a pattern, and both rewrites, proved once for every test | the rules pass the tests (`ModelScope.rules`, `ModelScope.names`, `ModelScope.sides`); the data of every step pass them; the seed's checks |
 | `nodesOfRegistry` | every node is of a rule of the registry | nodes | a step, a recorded step, a `coerce`, a case of a graph source | the attacker's rules in the registry (`ModelScope.attacker`) |
 | `takersCover` | every node has an instance that covers its rule's parameters | nodes | a step, a recorded step, a `coerce`, a case of a graph source; both rewrites | |
-| `sidesRecorded` | every node's side conditions are recorded as sort conditions of its instance | nodes | a step, a recorded step, a `coerce`, a case of a graph source; both rewrites | side conditions on variables (`ModelScope.sides`) |
+| `sidesRecorded` | over a carrier without a table of variants, every node's side conditions are recorded as sort conditions of its instance | nodes | a step, a recorded step, a `coerce`, a case of a graph source; both rewrites; a replacement, which drops no sort condition without a table | side conditions on variables (`ModelScope.sides`); without a table (`ModelScope.theory`), since `sortVariants` replaces a sort condition by one on a variant's result |
 | `actionsUnified` | every node's action is observed at its slot, as an action to which every solution of the equations modulo the theory gives its normal form | nodes | with the edges, one invariant: a step, a recorded step, a `coerce`, an edge, a case of a graph source; both rewrites | |
 | `edgesUnified` | every edge joins two facts to which every solution of the equations modulo the theory gives one normal form | edges | with the actions | |
 | `kuPremisesLogged` | for every `KU` premise of a node, an action observed at a slot ordered before the node (by an ordering, an edge or a chain) to which every solution of the equations modulo the theory gives the normal form of the premise's `KU`, from which the trace read off a leaf supplies the premise | nodes | a step and a recorded step (their node's `KU` premises, and those of the `isend` exploiting an `In` premise), a `coerce` (it has none), a case of a graph source; both rewrites | the evidence that every rule concluding a `KU` logs it, the search's on a model of the scope (`ModelScope.kuLogged`) and a source table's (`TableScope.checked`) |
-| `noNormalForm` | no normal-form condition | normal forms | a case of a graph source; both rewrites | no table of variants and no group (`ModelScope.theory`) |
+| `noNormalForm` | over a carrier without a table of variants and without a group, no normal-form condition | normal forms | a case of a graph source; both rewrites; a replacement, which adds none without a table | no table of variants and no group (`ModelScope.theory`), since the variants of an equation, a replacement by a variant's case and the normal-form condition of a construction add one |
 | `chainStarts` | every chain starts at a node of `irecv` or of a deconstruction rule | chains | a chain, a case of a graph source | |
 | `chainsAtKD` | every chain runs between positions of its nodes that carry `KD` | chains | a chain, a case of a graph source | |
 | `followed` | every node whose rule logs no action, and reads or concludes a `KD`, has an edge or a chain from its slot: the checker adds such a step for a premise, with the edge into it, or as the start of a chain. Its readers look only at a `KD` a step reads or concludes, and a protocol rule does neither, so a source may add the step of a protocol rule that logs nothing with nothing after it, as the exposure analysis does with the step that took the name (`Alice_send` in `dh.spthy`) | nodes | a step and a recorded step (which say what their case adds with them), a `coerce` (it logs an action), a case of a graph source | |
@@ -2937,8 +2947,9 @@ proofs read the scope's carrier (`ModelScope.theory`, `ModelScope.argwise`) in o
 the theorem that gives these facts on a model of the scope (`ModelScope.carrierFacts`); every
 other proof takes the facts it uses. Each fact is a field of a structure of the place that
 reads it, documented with its readers: the invariant's (`InvariantFacts`, in
-`Core/Search/Invariants.lean`, with the reductions of a theory in `NoTheoryCases`,
-`Core/Search/Invariant/Pieces.lean`), the search's (`SearchFacts`,
+`Core/Search/Invariants.lean`, with the reductions of a theory in `NoTheoryCases` and the laws
+of the tables of variants in `TableLaws`, `Core/Search/Invariant/Pieces.lean`), the search's
+(`SearchFacts`,
 `Core/Search/SearchConcrete.lean`), and those of terms that the construction of the trace read
 off a leaf and the moves read (`SolvedForm.TermFacts`, `Core/Search/SolvedFormSound.lean`). The
 table has one row per fact, and `Test/Search/Completeness.lean` pins the number of fields of each
@@ -2949,7 +2960,9 @@ trace (`condB_of_sortMet`) and the closer of a sort condition (`leafCloses_of_so
 
 | Fact | Meaning | Read by | On a model of the scope |
 |---|---|---|---|
-| `NoTheoryCases.solveFor`, `.splitGroupAtoms`, `.variants`, `.defVariants`, `.sortVariants`, `.constructionNormal` | the checker refuses each reduction of an equational theory, so none of their cases occurs in a context it reaches | every case of a reduction is pieces in front of its context or a rewrite of it (`checkReductionFrom_decomposition`), so the invariant (`Reached.holds`) and the seed's realization (`Reached.holds_seed`) | no table of variants and no group |
+| `NoTheoryCases.splitGroupAtoms`, `.variants`, `.constructionNormal` | the checker refuses each reduction of an equational theory that puts constraints in front, so none of their cases occurs in a context it reaches | every case of a reduction is pieces in front of its context, a rewrite of it or a replacement (`checkReductionFrom_decomposition`), so the invariant (`Reached.holds`) and the seed's realization (`Reached.holds_seed`) | no table of variants and no group |
+| `TableLaws.sound` | every case of a table of variants says what the application is: at values that satisfy its side equations, the application of the symbol to its arguments has the normal form of its result (`SymbolVariants.Sound`) | a replacement by a variant's case implies the definition or the sort condition it replaces (`defVariants_replaced`, `sortVariants_replaced`) | no table; Diffie–Hellman's table of exponentiation has it (`Theories.DHGroup.expVariants_sound`) |
+| `TableLaws.shaped` | every case of a table has the symbol's number of arguments, and patterns that pass the shape tests of the scope | what a replacement by a variant's case puts in front passes the shape tests where the context does | no table |
 | `SearchFacts.dataPass` | the search's moves at a context that passes a test supply data that pass it | the search's leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | over a structural carrier without a table of variants and without a group, the rewriting, the splits by variants and the solution of an equation in a group take no move, and the saturation binds parts of the context (`SearchNames.dac_of_mem_acceptedMoves`) |
 | `TermFacts.equatedValues` | two patterns the check equates after the definitions have one value under every valuation | the walk behind a `KD` of a variable; the construction does not: the check's equated patterns have one normal form under its valuation on every carrier (`normTerm_eval_eq_of_equated`, from `openEq_sound`), which the built trace's equations, instances and actions read | over a structural carrier, two patterns without destructors equal as open terms have one value (`eval_eq_of_openEq`) |
 | `TermFacts.constructorsNormal` | normalization commutes with every constructor | the built trace's values are the construction's and the check's comparisons drop the normalizer: the criteria the built trace meets (`SolvedPre.normTerm_eval`), the saturation's matches; two observed `KU`s equal as open terms are one pattern (`SolvedPre.res_eq_of_eval`), which the criteria and the replay's syntactic merges read (`SolvedPre.classRep_eq_of_ku`), while the rest of the replay reads normal forms and the argument-wise gate at a split head (`SolvedPre.stepless_func`, `logsB_kuStep`); two facts without destructors of one normal form are one (`resFact_eq_of_factsUnified`); every rewriting the checker accepts whose data pass the shape tests fits the binders (`TermFacts.openEqSyntactic`), so the search's and the plans' leaves are contexts the checker reaches | a structural carrier |

@@ -1,0 +1,553 @@
+module
+
+public import Tamalean.Core.Search.Invariant.Decompositions
+public import Tamalean.Core.Search.Invariant.Shape
+import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Proof.Checker.SolveForSound
+import Tamalean.Core.Proof.Checker.DefVariantsSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Constraints.IrreducibleSound
+import Tamalean.Core.Theory.GroupsSound
+import Tamalean.Core.Theory.VariantsSound
+
+/-!
+# The reductions of an equational theory that replace a constraint
+
+Three reductions of an equational theory drop a constraint of their context and put in front what
+implies it (`Replaced`, `ReplaceFits`):
+
+* `solveFor l r x t` replaces the equation `l = r` of a group by the definition `?x = t`, which
+  implies it back by the group's law (`solveFor_replaced`);
+* `defVariants x t` replaces the definition of `?x` by `t` by the case of a variant of the
+  application `t` resolves to, by the definitions of the context it keeps
+  (`defVariants_replaced`);
+* `sortVariants c` replaces the sort condition `c` on a term by the case of a variant of the
+  application the term resolves to, with the condition on the variant's result
+  (`sortVariants_replaced`).
+
+A variant's case implies what it replaces where the table says what the application is
+(`TableLaws.sound`): its equations of the arguments and its side equations give the application
+the normal form of the variant's result (`variant_result`), which the case equates with the
+replaced definition's metavariable, or gives the replaced sort.  Its patterns pass the shape tests
+of the scope where the table's do (`TableLaws.shaped`) and the context's do.
+
+With them, every case of every reduction is pieces in front of its context, a rewrite of it or a
+replacement of some of its constraints (`checkReductionFrom_decomposition`), and an invariant that
+every piece, both rewrites and the replacements keep holds of every context the checker reaches
+from a seed it holds of (`Reached.holds`).
+-/
+
+public section
+
+namespace Tamalean.Core.Refutation.Search
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+
+variable {Sig : GProtocolSignature}
+
+/-! ## The case of a variant -/
+
+/-- Two lists of one length whose zip relates their elements by `f` and `g` have the same
+images. -/
+theorem variant_map_eq_of_zip {α β γ : Type} {f : α → γ} {g : β → γ} :
+    ∀ {as : List α} {bs : List β}, as.length = bs.length →
+      (∀ a b, (a, b) ∈ as.zip bs → f a = g b) → as.map f = bs.map g
+  | [], [], _, _ => rfl
+  | a :: as, b :: bs, hl, h => by
+      simp only [List.map_cons, List.cons.injEq]
+      exact ⟨h a b (by simp), variant_map_eq_of_zip (by simpa using hl)
+        fun x y hxy => h x y (List.mem_cons_of_mem _ hxy)⟩
+
+/-- **The application a table splits has the normal form of a variant's result**, under a
+valuation that gives the arguments the normal forms of the variant's argument patterns and
+satisfies its side equations, where the table says what the application is (`TableLaws.sound`)
+and the variant has the symbol's number of arguments (`TableLaws.shaped`). -/
+theorem variant_result {registry : GRuleRegistry Sig} (hT : TableLaws registry)
+    {f : Sig.FunSym} {args : List Sig.GTermPattern} {V : SymbolVariants Sig.toGTermSignature}
+    (hV : variantsOf registry.theory f args.length = some V)
+    {c : Variant Sig.toGTermSignature} (hc : c ∈ V.cases) {k : Nat} {θ : Sig.TermValuation}
+    (hargs : ∀ a b, (a, b) ∈ args.zip
+        (c.args.map (·.subst (variantSubst registry.theory k c.args args))) →
+      registry.theory.normTerm (a.eval θ) = registry.theory.normTerm (b.eval θ))
+    (hside : ∀ e ∈ c.eqs,
+      registry.theory.normTerm ((e.1.subst (variantSubst registry.theory k c.args args)).eval θ) =
+        registry.theory.normTerm ((e.2.subst (variantSubst registry.theory k c.args args)).eval θ)) :
+    registry.theory.normTerm ((GTermPattern.func f args).eval θ) =
+      registry.theory.normTerm
+        ((c.result.subst (variantSubst registry.theory k c.args args)).eval θ) := by
+  have hVmem := List.mem_of_find?_eq_some hV
+  have hVf := List.find?_some hV
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hVf
+  obtain ⟨hsym, harity⟩ := hVf
+  have hlen := (hT.shaped V hVmem c hc).1
+  have hs := hT.sound V hVmem c hc (fun m => (variantSubst registry.theory k c.args args m).eval θ)
+    fun e he => by
+      have := hside e he
+      rwa [GTermPattern.eval_subst, GTermPattern.eval_subst] at this
+  rw [GTermPattern.eval_subst, ← hs, hsym, GTermPattern.eval_func]
+  refine registry.theory.normFunc_congr _ _ _ ?_
+  rw [List.map_map, List.map_map]
+  refine variant_map_eq_of_zip (by rw [hlen, harity]) fun a b hab => ?_
+  have := hargs a (b.subst (variantSubst registry.theory k c.args args)) (by
+    rw [List.zip_map_right]
+    exact List.mem_map.mpr ⟨(a, b), hab, rfl⟩)
+  simp only [Function.comp_apply]
+  rw [this, GTermPattern.eval_subst]
+
+/-- **The values a variant's case gives its metavariables pass a test where the arguments
+do.** -/
+theorem variantSubst_passes {P : ShapeTest Sig} {T : GTheory Sig} {k : Nat}
+    {cargs args : List Sig.GTermPattern} (h : ∀ a ∈ args, a.passes P = true) :
+    SubstPasses P (variantSubst T k cargs args) := fun m => by
+  unfold variantSubst
+  split
+  · rename_i pa hpa
+    exact h pa.2 (List.of_mem_zip (List.mem_of_find?_eq_some hpa)).2
+  · rfl
+
+/-- **The constraints a variant's case puts in front, but its last, pass the shape tests of the
+scope**, where the arguments do and the table's patterns do: the equations of the arguments with
+the variant's argument patterns, its side equations and its normal-form conditions. -/
+theorem variantFront_passes {T : GTheory Sig} {k : Nat} {args : List Sig.GTermPattern}
+    {c : Variant Sig.toGTermSignature} (hargs : ∀ a ∈ args, a.passes ShapeTest.scope = true)
+    (hc : ∀ p ∈ c.patterns, p.passes ShapeTest.scope = true) :
+    ∀ d ∈ ((args.zip (c.args.map (·.subst (variantSubst T k c.args args)))).filter
+          fun ap => !decide (ap.1 = ap.2)).map (fun ap => Constraint.eqTerm ap.1 ap.2)
+        ++ c.eqs.map (fun e => Constraint.eqTerm (e.1.subst (variantSubst T k c.args args))
+          (e.2.subst (variantSubst T k c.args args)))
+        ++ c.normal.map (fun p => Constraint.irreducible (p.subst (variantSubst T k c.args args))),
+      d.passes ShapeTest.scope = true := by
+  have hθ := variantSubst_passes (T := T) (k := k) (cargs := c.args) hargs
+  intro d hd
+  simp only [List.mem_append] at hd
+  rcases hd with (hd | hd) | hd
+  · obtain ⟨⟨a, b⟩, hab, rfl⟩ := List.mem_map.mp hd
+    rw [List.zip_map_right] at hab
+    obtain ⟨⟨a', p⟩, hap, he⟩ := List.mem_map.mp (List.mem_filter.mp hab).1
+    simp only [Prod.map, id, Prod.mk.injEq] at he
+    obtain ⟨rfl, rfl⟩ := he
+    rw [Constraint.passes_eqTerm, Bool.and_eq_true]
+    exact ⟨hargs a' (List.of_mem_zip hap).1, GTermPattern.passes_subst hθ p
+      (hc p (Variant.mem_patterns_of_args (List.of_mem_zip hap).2))⟩
+  · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hd
+    rw [Constraint.passes_eqTerm, Bool.and_eq_true]
+    exact ⟨GTermPattern.passes_subst hθ _ (hc _ (Variant.mem_patterns_of_eqs he).1),
+      GTermPattern.passes_subst hθ _ (hc _ (Variant.mem_patterns_of_eqs he).2)⟩
+  · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hd
+    exact GTermPattern.passes_subst hθ p (hc p (Variant.mem_patterns_of_normal hp))
+
+/-- **Under a valuation that gives the two sides of every equation of a variant's case one normal
+form, the application has the normal form of the variant's result** (`variant_result`). -/
+theorem variant_result_of_eqs {registry : GRuleRegistry Sig} (hT : TableLaws registry)
+    {f : Sig.FunSym} {args : List Sig.GTermPattern} {V : SymbolVariants Sig.toGTermSignature}
+    (hV : variantsOf registry.theory f args.length = some V)
+    {c : Variant Sig.toGTermSignature} (hc : c ∈ V.cases) {k : Nat} {θ : Sig.TermValuation}
+    {C : Ctx Sig}
+    (hfront : ∀ d ∈ ((args.zip (c.args.map (·.subst (variantSubst registry.theory k c.args args)))).filter
+          fun ap => !decide (ap.1 = ap.2)).map (fun ap => Constraint.eqTerm ap.1 ap.2)
+        ++ c.eqs.map (fun e => Constraint.eqTerm (e.1.subst (variantSubst registry.theory k c.args args))
+          (e.2.subst (variantSubst registry.theory k c.args args))), d ∈ C)
+    (heqs : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ C →
+      registry.theory.normTerm (a.eval θ) = registry.theory.normTerm (b.eval θ)) :
+    registry.theory.normTerm ((GTermPattern.func f args).eval θ) =
+      registry.theory.normTerm
+        ((c.result.subst (variantSubst registry.theory k c.args args)).eval θ) := by
+  refine variant_result hT hV hc (fun a b hab => ?_) fun e he => ?_
+  · by_cases h : a = b
+    · rw [h]
+    · exact heqs a b (hfront _ (List.mem_append_left _ (List.mem_map.mpr
+        ⟨(a, b), List.mem_filter.mpr ⟨hab, by simpa using h⟩, rfl⟩)))
+  · exact heqs _ _ (hfront _ (List.mem_append_right _ (List.mem_map.mpr ⟨e, he, rfl⟩)))
+
+/-! ## The three replacements -/
+
+/-- The equations of a context that a realization of it realizes hold modulo the theory. -/
+theorem eqs_of_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
+    {C : Ctx Sig} (h : ∀ d ∈ C, d.holds registry dt tv iv π) :
+    ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ C →
+      registry.theory.normTerm (a.eval tv) = registry.theory.normTerm (b.eval tv) :=
+  fun a b hab => (eqTerm_holds_iff registry dt tv iv a b).mp (h _ hab)
+
+/-- A constraint that is the equation `l = r`, in either orientation. -/
+theorem isEquationOf_cases {l r : Sig.GTermPattern} {c : Constraint Sig}
+    (h : isEquationOf l r c = true) : c = Constraint.eqTerm l r ∨ c = Constraint.eqTerm r l := by
+  simpa only [isEquationOf, Bool.or_eq_true, beq_iff_eq] using h
+
+/-- The sides of an equation, in either orientation, have one normal form where those of `l = r`
+do. -/
+theorem eq_of_isEquationOf {T : GTheory Sig} {θ : Sig.TermValuation} {l r a b : Sig.GTermPattern}
+    (h : isEquationOf l r (Constraint.formula (.atom true (.mEq a b))) = true)
+    (hlr : T.normTerm (l.eval θ) = T.normTerm (r.eval θ)) :
+    T.normTerm (a.eval θ) = T.normTerm (b.eval θ) := by
+  rcases isEquationOf_cases h with he | he <;>
+    simp only [Constraint.eqTerm, Constraint.formula.injEq, NNFFormula.atom.injEq,
+      FormulaAtom.mEq.injEq, true_and] at he <;> obtain ⟨rfl, rfl⟩ := he
+  · exact hlr
+  · exact hlr.symm
+
+/-- **`solveFor` replaces an equation of a group by the definition it solves for**: the
+definition implies the equation back by the group's law (`SymbolGroup.Law`), and its term passes
+the shape tests of the scope where the reduction's data do (`Reduction.dataPasses`). -/
+theorem solveFor_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
+    {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.GTermPattern}
+    {cases : List (Supply × Ctx Sig)}
+    (hd : (Reduction.solveFor l r x t).dataPasses ShapeTest.scope = true)
+    (h : checkSolveForReduction registry next ctx l r x t = some cases) :
+    ∀ c ∈ cases, Replaced registry ctx c.2 := by
+  obtain ⟨rfl, -, G, hG, hcmp⟩ := checkSolveForReduction_cases h
+  have hlaw := (registry.theory.groups_sound G hG).1
+  have hcg : SymbolGroup.Congruence registry.theory.normTerm := registry.theory.normFunc_congr
+  -- the definition implies the equation it replaces
+  have hback : ∀ θ : Sig.TermValuation,
+      registry.theory.normTerm ((GTermPattern.metaVar x : Sig.GTermPattern).eval θ) =
+        registry.theory.normTerm (t.eval θ) →
+      registry.theory.normTerm (l.eval θ) = registry.theory.normTerm (r.eval θ) := fun θ hxt =>
+    hlaw.eq_of_div_eq_unit hcg ((hcmp θ).symm.trans (hlaw.div_eq_unit hcg hxt))
+  intro c hc
+  rw [List.mem_singleton.mp hc]
+  refine ⟨[Constraint.eqTerm (.metaVar x) t], fun c => !isEquationOf l r c, rfl, ?_⟩
+  have hkeep : ∀ c, (!isEquationOf l r c) = false → isEquationOf l r c = true := by simp
+  exact {
+    dropped := fun c _ hk => by
+      rcases isEquationOf_cases (hkeep c hk) with rfl | rfl <;> exact .inl rfl
+    added := fun c hc => by rw [List.mem_singleton.mp hc]; exact .inl rfl
+    shape := fun _ c hc => by
+      rw [List.mem_singleton.mp hc, Constraint.passes_eqTerm]
+      simpa [Reduction.dataPasses] using hd
+    solves := fun θ hθ a b hab => by
+      cases hk : isEquationOf l r (Constraint.formula (.atom true (.mEq a b)))
+      · exact hθ a b (List.mem_cons_of_mem _ (List.mem_filter.mpr ⟨hab, by simp [hk]⟩))
+      · exact eq_of_isEquationOf hk (hback θ (hθ _ _ List.mem_cons_self))
+    sorts := fun _ c _ hk hs => by
+      rcases isEquationOf_cases (hkeep c hk) with rfl | rfl <;> cases hs
+    normal := fun _ c hc hn => by rw [List.mem_singleton.mp hc] at hn; cases hn
+    realizes := fun hall d _ hk => by
+      have hlr := hback _ (eqs_of_holds hall _ _ List.mem_cons_self)
+      rcases isEquationOf_cases (hkeep d hk) with rfl | rfl
+      · exact (eqTerm_holds_iff registry _ _ _ _ _).mpr hlr
+      · exact (eqTerm_holds_iff registry _ _ _ _ _).mpr hlr.symm }
+
+/-- The arguments of an application that passes a test pass it. -/
+theorem args_passes_of_func {P : ShapeTest Sig} {f : Sig.FunSym} {args : List Sig.GTermPattern}
+    (h : (GTermPattern.func f args).passes P = true) : ∀ a ∈ args, a.passes P = true := by
+  simp only [GTermPattern.passes_func, Bool.and_eq_true, List.all_eq_true] at h
+  exact h.2
+
+/-- **`defVariants` replaces a definition by the case of a variant**: the case's equations of the
+arguments and its side equations give the application its definition resolves to the normal form
+of the variant's result (`variant_result_of_eqs`), which the case equates with the metavariable;
+the definitions of the context the case keeps resolve the definition's term to the application
+(`checkDefVariantsReduction`), and hold where the case's equations do. -/
+theorem defVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws registry)
+    {next : Supply} {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern}
+    {cases : List (Supply × Ctx Sig)}
+    (h : checkDefVariantsReduction registry next ctx x t = some cases) :
+    ∀ c ∈ cases, Replaced registry ctx c.2 := by
+  unfold checkDefVariantsReduction at h
+  dsimp only at h
+  split_ifs at h with hmem
+  obtain ⟨c₀, hc₀, he₀⟩ := List.any_eq_true.mp hmem
+  split at h
+  case h_2 => simp at h
+  rename_i f args hl
+  split at h
+  case h_2 => simp at h
+  rename_i V hV
+  simp only [Option.some.injEq] at h
+  subst h
+  intro c hc
+  obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hc
+  have hvV := (List.mem_filter.mp hv).1
+  have hVmem := List.mem_of_find?_eq_some hV
+  generalize max next.term (metaCeil (args.flatMap (·.metas) ++
+    (GTermPattern.metaVar x : Sig.GTermPattern).metas)) = k
+  refine ⟨_, fun c => !isEquationOf t (.metaVar x) c, rfl, ?_⟩
+  have hkeep : ∀ c, (!isEquationOf t (.metaVar x) c) = false →
+      isEquationOf t (.metaVar x) c = true := by simp
+  -- under a valuation that solves the case's equations, `t` has the normal form of `?x`
+  have hback : ∀ θ : Sig.TermValuation,
+      (∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈
+          (defVariantBranch registry.theory k args x v next
+            (ctx.filter fun c => !isEquationOf t (.metaVar x) c)).2 →
+        registry.theory.normTerm (a.eval θ) = registry.theory.normTerm (b.eval θ)) →
+      registry.theory.normTerm (t.eval θ) =
+        registry.theory.normTerm ((GTermPattern.metaVar x : Sig.GTermPattern).eval θ) := by
+    intro θ hθ
+    have hres := resolveN_sound registry.theory θ (ctxDefs_sound_of registry.theory θ
+      fun a b hab => hθ a b (List.mem_append_right _ hab))
+      ((ctxDefs registry.theory (ctx.filter fun c => !isEquationOf t (.metaVar x) c)).length + 1) t
+    rw [hl] at hres
+    have hvar := variant_result_of_eqs hT hV hvV (k := k) (θ := θ)
+      (C := (defVariantBranch registry.theory k args x v next
+        (ctx.filter fun c => !isEquationOf t (.metaVar x) c)).2)
+      (fun d hd => List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hd)))
+      hθ
+    rw [← hres, hvar]
+    exact hθ _ _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))
+  exact {
+    dropped := fun c _ hk => by
+      rcases isEquationOf_cases (hkeep c hk) with rfl | rfl <;> exact .inl rfl
+    added := fun c hc => by
+      simp only [List.mem_append, List.mem_singleton] at hc
+      rcases hc with ((hc | hc) | hc) | rfl
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hc; exact .inl rfl
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hc; exact .inl rfl
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hc; exact .inr (.inr rfl)
+      · exact .inl rfl
+    shape := fun hsh c hc => by
+      -- the definition's term, its resolution and its arguments pass
+      have ht0 : t.passes ShapeTest.scope = true := by
+        have := hsh c₀ hc₀
+        rcases isEquationOf_cases he₀ with rfl | rfl <;>
+          simp only [Constraint.passes_eqTerm, Bool.and_eq_true] at this
+        exacts [this.1, this.2]
+      have hres := DefsPasses.resolveN (ctxDefs_passes registry.theory (P := ShapeTest.scope)
+        (ctx := ctx.filter fun c => !isEquationOf t (.metaVar x) c)
+        (fun d hd => hsh d (List.mem_filter.mp hd).1))
+        ((ctxDefs registry.theory (ctx.filter fun c => !isEquationOf t (.metaVar x) c)).length + 1)
+        t ht0
+      rw [hl] at hres
+      have hargs := args_passes_of_func hres
+      have hpats := (hT.shaped V hVmem v hvV).2
+      simp only [List.mem_append, List.mem_singleton] at hc
+      rcases hc with ((hc | hc) | hc) | rfl
+      · exact variantFront_passes hargs hpats c
+          (List.mem_append_left _ (List.mem_append_left _ hc))
+      · exact variantFront_passes hargs hpats c
+          (List.mem_append_left _ (List.mem_append_right _ hc))
+      · exact variantFront_passes hargs hpats c (List.mem_append_right _ hc)
+      · rw [Constraint.passes_eqTerm, Bool.and_eq_true]
+        exact ⟨GTermPattern.passes_subst (variantSubst_passes hargs) _
+          (hpats _ v.result_mem_patterns), rfl⟩
+    solves := fun θ hθ a b hab => by
+      cases hk' : isEquationOf t (.metaVar x) (Constraint.formula (.atom true (.mEq a b)))
+      · exact hθ a b (List.mem_append_right _ (List.mem_filter.mpr ⟨hab, by simp [hk']⟩))
+      · exact eq_of_isEquationOf hk' (hback θ hθ)
+    sorts := fun hv0 => by simp [variantsOf, hv0] at hV
+    normal := fun hv0 => by simp [variantsOf, hv0] at hV
+    realizes := fun hall d _ hk' => by
+      have htx := hback _ (eqs_of_holds hall)
+      rcases isEquationOf_cases (hkeep d hk') with rfl | rfl
+      · exact (eqTerm_holds_iff registry _ _ _ _ _).mpr htx
+      · exact (eqTerm_holds_iff registry _ _ _ _ _).mpr htx.symm }
+
+/-- **`sortVariants` replaces a sort condition by the case of a variant**: the case's equations
+give the application the condition's term resolves to the normal form of the variant's result
+(`variant_result_of_eqs`), on which the case puts the condition; the case keeps every equation of
+the context, so its definitions resolve the term as they did. -/
+theorem sortVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws registry)
+    {next : Supply} {ctx : Ctx Sig} {cond : GTermCondition Sig.toGTermSignature}
+    {cases : List (Supply × Ctx Sig)}
+    (h : checkSortVariantsReduction registry next ctx cond = some cases) :
+    ∀ c ∈ cases, Replaced registry ctx c.2 := by
+  unfold checkSortVariantsReduction at h
+  dsimp only at h
+  split_ifs at h with hmem
+  split at h
+  case h_2 => simp at h
+  rename_i f args hl
+  split at h
+  case h_2 => simp at h
+  rename_i V hV
+  simp only [Option.some.injEq] at h
+  subst h
+  intro c hc
+  obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hc
+  have hvV := (List.mem_filter.mp hv).1
+  have hVmem := List.mem_of_find?_eq_some hV
+  have hcond : Constraint.termCondition cond ∈ ctx := List.contains_iff_mem.mp hmem
+  generalize max next.term (metaCeil (args.flatMap (·.metas) ++
+    (condPattern cond).metas)) = k
+  refine ⟨_, fun d => !(d == Constraint.termCondition cond), rfl, ?_⟩
+  have hkeep : ∀ d, (!(d == Constraint.termCondition cond)) = false →
+      d = Constraint.termCondition cond := by simp
+  -- the case keeps every equation of the context
+  have heqk : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
+      Constraint.formula (.atom true (.mEq a b)) ∈
+        ctx.filter (fun d => !(d == Constraint.termCondition cond)) :=
+    fun a b hab => List.mem_filter.mpr ⟨hab, by simp⟩
+  exact {
+    dropped := fun d _ hk' => by rw [hkeep d hk']; exact .inr rfl
+    added := fun c hc => by
+      simp only [List.mem_append, List.mem_singleton] at hc
+      rcases hc with ((hc | hc) | hc) | rfl
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hc; exact .inl rfl
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hc; exact .inl rfl
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hc; exact .inr (.inr rfl)
+      · exact .inr (.inl rfl)
+    shape := fun hsh c hc => by
+      have hq : (condPattern cond).passes ShapeTest.scope = true := by
+        have := hsh _ hcond
+        cases cond <;> exact this
+      have hres := DefsPasses.resolveN (ctxDefs_passes registry.theory (P := ShapeTest.scope) hsh)
+        ((ctxDefs registry.theory ctx).length + 1) _ hq
+      rw [hl] at hres
+      have hargs := args_passes_of_func hres
+      have hpats := (hT.shaped V hVmem v hvV).2
+      simp only [List.mem_append, List.mem_singleton] at hc
+      rcases hc with ((hc | hc) | hc) | rfl
+      · exact variantFront_passes hargs hpats c
+          (List.mem_append_left _ (List.mem_append_left _ hc))
+      · exact variantFront_passes hargs hpats c
+          (List.mem_append_left _ (List.mem_append_right _ hc))
+      · exact variantFront_passes hargs hpats c (List.mem_append_right _ hc)
+      · have hr := GTermPattern.passes_subst
+          (variantSubst_passes (T := registry.theory) (k := k) (cargs := v.args) hargs) _
+          (hpats _ v.result_mem_patterns)
+        cases cond <;> exact hr
+    solves := fun θ hθ a b hab => hθ a b (List.mem_append_right _ (heqk a b hab))
+    sorts := fun hv0 => by simp [variantsOf, hv0] at hV
+    normal := fun hv0 => by simp [variantsOf, hv0] at hV
+    realizes := fun {dt tv iv π} hall d _ hk' => by
+      rw [hkeep d hk']
+      have heqs := eqs_of_holds hall
+      have hres := resolveN_sound registry.theory tv
+        (ctxDefs_sound_of registry.theory tv fun a b hab =>
+          heqs a b (List.mem_append_right _ (heqk a b hab)))
+        ((ctxDefs registry.theory ctx).length + 1) (condPattern cond)
+      rw [hl] at hres
+      have hvar := variant_result_of_eqs hT hV hvV (k := k) (θ := tv)
+        (C := (sortVariantBranch registry.theory k args cond v next
+          (ctx.filter fun d => !(d == Constraint.termCondition cond))).2)
+        (fun d hd => List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hd)))
+        heqs
+      have hlast := hall _ (List.mem_append_left _ (List.mem_append_right _
+        (List.mem_singleton_self _)))
+      exact (sortOn_evalT registry.theory cond (hvar.symm.trans hres)).mp hlast }
+
+/-! ## Every reduction -/
+
+/-- **Every case of a reduction is pieces in front of the context, a rewrite of it, or a
+replacement of some of its constraints**, where the reductions of an equational theory that put
+constraints in front have no case (`NoTheoryCases`) and the tables of variants have their laws
+(`TableLaws`). -/
+theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (hn : NoTheoryCases registry) (ht : TableLaws registry)
+    {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true)
+    (hb : r.fitsBinders ctx = true) (h : checkReductionFrom registry next ctx r = some cases) :
+    ∀ c ∈ cases, ReductionCase registry sources next ctx c := by
+  have d : (∀ c ∈ cases, Decomposed registry sources next ctx c) →
+      ∀ c ∈ cases, ReductionCase registry sources next ctx c := fun hd c hc => .inl (hd c hc)
+  cases r with
+  | substitute x t => exact fun c hc => .inr (.inl (substitute_decomposition registry h c hc))
+  | normalize p q => exact fun c hc => .inr (.inl (normalize_decomposition registry hr hb h c hc))
+  | solveFor l r x t =>
+      have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
+      exact fun c hc => .inr (.inr (solveFor_replaced registry hr h' c hc))
+  | defVariants x t =>
+      have h' : checkDefVariantsReduction registry next ctx x t = some cases := h
+      exact fun c hc => .inr (.inr (defVariants_replaced registry ht h' c hc))
+  | sortVariants c =>
+      have h' : checkSortVariantsReduction registry next ctx c = some cases := h
+      exact fun c' hc => .inr (.inr (sortVariants_replaced registry ht h' c' hc))
+  | variants l r =>
+      have h' : checkVariantsReduction registry next ctx l r = some cases := h
+      rw [hn.variants] at h'
+      cases h'
+  | splitGroupAtoms l r u v =>
+      have h' : checkSplitGroupAtomsReduction registry next ctx l r u v = some cases := h
+      rw [hn.splitGroupAtoms] at h'
+      cases h'
+  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
+  | constructionNormal _ => cases h
+  | freshUnique n => exact d (freshUnique_decomposition registry h)
+  | openExistsAction φ => exact d (openExistsAction_decomposition registry h)
+  | decomposeFormula φ => exact d (decomposeFormula_decomposition registry h)
+  | rewriteObserved A src dst => exact d (rewriteObserved_decomposition registry h)
+  | decomposeTermEq l r => exact d (decomposeTermEq_decomposition registry h)
+  | openExistsFormula φ => exact d (openExistsFormula_decomposition registry h)
+  | chainUnique A n chain off => exact d (chainUnique_decomposition registry h)
+  | splitEq a b => exact d (splitEq_decomposition registry h)
+  | consumerCollide n chain off => exact d (consumerCollide_decomposition registry h)
+  | splitAtoms l r => exact d (splitAtoms_decomposition registry h)
+  | instantiate φ σ ρ => exact d (instantiate_decomposition registry hr h)
+  | openExistsMsg φ => exact d (openExistsMsg_decomposition registry h)
+  | splitNotBefore i j => exact d (splitNotBefore_decomposition registry h)
+  | nodeEq s t => exact d (nodeEq_decomposition registry h)
+  | solvePremise t l => exact d (solvePremise_decomposition registry h)
+  | edgeUnique e₁ e₂ => exact d (edgeUnique_decomposition registry h)
+  | solveAction s A => exact d (solveAction_decomposition registry h)
+  | irreducibleEq l r p q => exact d (irreducibleEq_decomposition registry h)
+  | chainStep s k t l => exact d (chainStep_decomposition registry h)
+
+/-- **Every case of a reduction over the traces the criteria keep is pieces in front of the
+context, a rewrite of it, or a replacement**, with the conditions of
+`checkReductionFrom_decomposition`. -/
+theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] (hn : NoTheoryCases registry) (ht : TableLaws registry)
+    {D : CriteriaData Sig} {sources : List (GraphSource Sig)}
+    {next : Supply} {ctx : Ctx Sig}
+    {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true)
+    (hb : r.fitsBinders ctx = true) (h : checkReductionFromR registry D next ctx r = some cases) :
+    ∀ c ∈ cases, ReductionCase registry sources next ctx c := by
+  have d : (∀ c ∈ cases, Decomposed registry sources next ctx c) →
+      ∀ c ∈ cases, ReductionCase registry sources next ctx c := fun hd c hc => .inl (hd c hc)
+  cases r with
+  | kuImplicit t j =>
+      simp only [checkReductionFromR] at h
+      cases hi : checkKuImplicitReduction registry D.transparent next ctx t j with
+      | none =>
+          rw [hi] at h
+          exact d (kuUnion_decomposition registry h)
+      | some x =>
+          rw [hi] at h
+          cases h
+          exact d (kuImplicit_decomposition registry hi)
+  | kuUnique t i j => exact d (kuUnique_decomposition registry h)
+  | kdUnique t i j => exact d (kdUnique_decomposition registry h)
+  | kdBeforeKu t i j => exact d (kdBeforeKu_decomposition registry h)
+  | constructionNormal s =>
+      have h' : checkConstructionNormalReduction registry _ _ next ctx s = some cases := h
+      rw [hn.constructionNormal] at h'
+      cases h'
+  | _ =>
+      simp only [checkReductionFromR] at h
+      exact checkReductionFrom_decomposition registry hn ht hr hb h
+
+/-- **Every case of a reduction of a plan is pieces in front of the context, a rewrite of it, or
+a replacement**, where the data's graph sources are action sources: a case of a graph source is a
+piece (`graphActionCases?_decomposition`), and every other case is the checker's
+(`checkReductionFromG_cases_of_actions`). -/
+theorem checkReductionFromG_decomposition (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] (hn : NoTheoryCases registry) (ht : TableLaws registry)
+    {D : CriteriaData Sig} (hD : ∀ g ∈ D.graphSources, g.premise = none) {next : Supply}
+    {ctx : Ctx Sig} {r : Reduction Sig}
+    {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true)
+    (hb : r.fitsBinders ctx = true) (h : checkReductionFromG registry D next ctx r = some cases) :
+    ∀ c ∈ cases, ReductionCase registry D.graphSources next ctx c := by
+  rcases checkReductionFromG_cases_of_actions hD h with ⟨s, A, rfl, hg⟩ | h
+  · exact fun c hc => .inl (graphActionCases?_decomposition registry hg c hc)
+  · exact checkReductionFromR_decomposition registry hn ht hr hb h
+
+/-- **Every case of a reduction of a plan keeps an invariant that every piece, both rewrites and
+the replacements keep**, with the conditions of `checkReductionFromG_decomposition`. -/
+theorem checkReductionFromG_holds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (hn : NoTheoryCases registry) (ht : TableLaws registry)
+    {D : CriteriaData Sig} (hD : ∀ g ∈ D.graphSources, g.premise = none)
+    {I : LocalInv Sig} (hk : ∀ p : Piece Sig, p.Keeps registry D.graphSources I)
+    (hr : I.Rewrites registry) (hp : I.Replaces registry)
+    {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
+    (hd : r.dataPasses ShapeTest.scope = true) (hb : r.fitsBinders ctx = true)
+    (h : checkReductionFromG registry D next ctx r = some cases) :
+    ∀ c ∈ cases, I.Holds ctx → I.Holds c.2 := fun c hc =>
+  (checkReductionFromG_decomposition registry hn ht hD hd hb h c hc).holds hk hr hp
+
+/-- **An invariant that every piece, both rewrites and the replacements keep holds of every
+context the checker reaches from a seed it holds of**, where the reductions of an equational
+theory that put constraints in front have no case (`NoTheoryCases`), the tables of variants have
+their laws (`TableLaws`), and the data's graph sources are action sources. -/
+theorem Reached.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    (hn : NoTheoryCases registry) (ht : TableLaws registry)
+    (hD : ∀ g ∈ D.graphSources, g.premise = none) {I : LocalInv Sig}
+    (hk : ∀ p : Piece Sig, p.Keeps registry D.graphSources I) (hr : I.Rewrites registry)
+    (hp : I.Replaces registry) (hseed : I.Holds ctx₀) (h : Reached registry D ctx₀ ctx) :
+    I.Holds ctx := by
+  induction h with
+  | seed => exact hseed
+  | step _ hd hb _ hcs hc ih =>
+      exact checkReductionFromG_holds registry hn ht hD hk hr hp hd hb hcs _ hc ih
+
+end Tamalean.Core.Refutation.Search

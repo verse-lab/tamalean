@@ -124,4 +124,15 @@ theorem noNormalForm_rewrites (registry : GRuleRegistry Sig) :
     obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
     exact (Constraint.isIrreducible_replaceP _ _ c₀).trans (h c₀ hc₀)
 
+/-- **Every replacement keeps the invariant over a carrier without a table of variants and
+without a group**: there it adds no normal-form condition (`ReplaceFits.normal`). -/
+theorem noNormalForm_replaces (registry : GRuleRegistry Sig) :
+    ((noNormalFormInv (Sig := Sig)).onlyIf
+      (registry.theory.variants = [] ∧ registry.theory.groups = [])).Replaces registry :=
+  ⟨fun hf h c hc hp => by
+    rcases List.mem_append.mp hc with hc | hc
+    · have hn := hf.normal hp.1 c hc
+      cases c <;> first | rfl | exact absurd rfl hn
+    · exact h c (List.mem_filter.mp hc).1 hp⟩
+
 end Tamalean.Core.Refutation.Search
