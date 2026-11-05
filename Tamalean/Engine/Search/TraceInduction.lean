@@ -127,4 +127,11 @@ then the negated consequent; the lemmas `certify` seeds go in front of it (`Seed
 def hypothesesIn (n : Nat) (ctx : Ctx Sig) : List (Constraint Sig) :=
   (ctx.dropLast.reverse.take n).reverse
 
+/-- The formulas among `hypothesesIn n ctx`: what the search for a step lemma marks as the
+hypothesis (`CriteriaData.hypotheses`). -/
+def hypothesisFormulas (n : Nat) (ctx : Ctx Sig) : List (NNFFormula Sig) :=
+  (hypothesesIn n ctx).filterMap fun c => match c with
+    | .formula φ => some φ
+    | _ => none
+
 end Tamalean.Core.Refutation.Induction

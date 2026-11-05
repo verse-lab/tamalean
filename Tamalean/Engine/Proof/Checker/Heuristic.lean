@@ -24,8 +24,9 @@ and so the plan's size and whether the fuel suffices.
   reads.
 * Built-in orders: the search's own (`Heuristic.searchOrder`, the default), the oldest goal
   first (`oldestFirst`, Tamarin's presort `C`), the fewest cases first (`fewestCases`), the
-  reverse of the search's own (`reverse`, for stress tests), and the lexicographic combination
-  of two (`Heuristic.then`).
+  reverse of the search's own (`reverse`, for stress tests), Tamarin's treatment of an induction
+  hypothesis (`induction`, the default of `certify by_induction`), and the lexicographic
+  combination of two (`Heuristic.then`).
 
 The candidates are the moves of one tier of the search: its main tier with the equation splits,
 or one of the tiers it falls back to.  Moves that close the leaf at once (no case) stay first,
@@ -90,6 +91,11 @@ structure Candidate (Sig : GProtocolSignature) where
   age : Nat
   /-- The move's place in the search's own order. -/
   order : Nat
+  /-- The move works on an instance of the induction hypothesis of a step lemma
+  (`CriteriaData.hypotheses`): it splits or opens a formula such an instance added, or solves a
+  goal that a step on one added (the action its branch observes, the premises of the step that
+  logs it). -/
+  hypothesis : Bool := false
 
 /-- **The leaf as a heuristic sees it.**  It has no fuel: a heuristic that read the fuel could
 make more fuel change the search's answer (`synthPlanE_more_fuel`). -/
@@ -128,6 +134,26 @@ def fewestCases : Heuristic Sig :=
 /-- **The reverse of the search's own order**, for stress tests. -/
 def reverse : Heuristic Sig :=
   { name := "reverse", keys := some fun _ cs => cs.map fun c => [(c.order : Int)] }
+
+/-- **Tamarin's treatment of the induction hypothesis**, the default of `certify by_induction`:
+the disjunction an instance of the hypothesis left is split right after the chain goals and the
+formulas already open, and the moves on what its branch adds come next, before the goal's own
+action goals (a fresh value's `KU` among them) and premises and before the other `KU` goals, as
+Tamarin ranks a disjunction right after the chain goals and its action goals before its `KU`
+goals.  The search's own order defers such a split where it branches, and ranks those moves after
+the other `KU` goals, as for every instance (`Search.chaseMoves`).  Otherwise the moves keep the
+search's order: those before its first goal (a premise, an action or attacker knowledge), then the
+hypothesis's, then the others. -/
+def induction : Heuristic Sig :=
+  { name := "induction"
+    keys := some fun _ cs =>
+      let isGoal := fun (c : Candidate Sig) => match c.view with
+        | .premise .. | .action .. | .ku _ | .kd _ => true
+        | _ => false
+      let first := ((cs.filter isGoal).map (·.order)).foldl min cs.length
+      cs.map fun c =>
+        if c.order < first || (c.hypothesis && c.view == .disjunction) then [2]
+        else if c.hypothesis then [1] else [0] }
 
 /-- **`h₁`, and `h₂` among moves `h₁` ranks alike**: the two keys one after the other. -/
 def «then» (h₁ h₂ : Heuristic Sig) : Heuristic Sig :=

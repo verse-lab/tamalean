@@ -346,6 +346,12 @@ structure Memo (Sig : GProtocolSignature) where
   /-- Constraints that instances added, and the steps on them added: moves on these rank after
   the goal's own. -/
   derived : List (Constraint Sig) := []
+  /-- Formulas that instances of the induction hypothesis added (`CriteriaData.hypotheses`), and
+  the parts opening them added: the moves on them work on the hypothesis
+  (`Memo.hypothesisTarget`). -/
+  hypResiduals : List (NNFFormula Sig) := []
+  /-- Constraints that steps on those formulas added, and the steps on them added. -/
+  hypDerived : List (Constraint Sig) := []
   /-- Saturation steps taken on this path; the first `freeSaturation` cost no fuel. -/
   saturationSteps : Nat := 0
   /-- Slots opened from existentials of instances. -/
@@ -487,6 +493,8 @@ def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (m
     residuals := memo.residuals.map fml
     applied := memo.applied.map fun (φ, σ, ρ) => (fml φ, σ.map fun (m, p) => (m, p.subst θ), ρ)
     derived := memo.derived.map (Constraint.substitute T x t)
+    hypResiduals := memo.hypResiduals.map fml
+    hypDerived := memo.hypDerived.map (Constraint.substitute T x t)
     -- an equation split on its variants is replaced as the context's is: the defining equation
     -- stays
     variantSplit := memo.variantSplit.map fun (l, r) =>
@@ -506,6 +514,8 @@ def Memo.replaceP (p q : Sig.GTermPattern) (memo : Memo Sig) : Memo Sig :=
     residuals := memo.residuals.map fml
     applied := memo.applied.map fun (φ, σ, ρ) => (fml φ, σ.map fun (m, t) => (m, rp t), ρ)
     derived := memo.derived.map (Constraint.replaceP p q)
+    hypResiduals := memo.hypResiduals.map fml
+    hypDerived := memo.hypDerived.map (Constraint.replaceP p q)
     variantSplit := memo.variantSplit.map fun (l, r) => (rp l, rp r) }
 
 def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
@@ -555,6 +565,23 @@ def Memo.derivedTarget (memo : Memo Sig) (ctx : Ctx Sig) : Reduction Sig → Boo
       | none => false
   | _ => false
 
+/-- **The move, at the context `ctx`, works on the induction hypothesis**: it splits or opens a
+formula an instance of the hypothesis added, or solves an action or a premise a step on one
+added (`Memo.hypResiduals`, `Memo.hypDerived`), as `derivedTarget` reads every instance. -/
+def Memo.hypothesisTarget (memo : Memo Sig) (ctx : Ctx Sig) : Reduction Sig → Bool
+  | .decomposeFormula φ | .openExistsAction φ | .openExistsFormula φ | .openExistsMsg φ =>
+      memo.hypResiduals.contains φ
+  | .solveAction _ A => memo.hypDerived.any fun c => match c with
+      | .formula (.atom true (.action A' _)) => A' == A
+      | _ => false
+  | .solvePremise t l =>
+      match ((nodesAt ctx t).head?).bind (·.premise? l) with
+      | some F => memo.hypDerived.any fun c => match c with
+          | .node _ n => n.premises.contains F
+          | _ => false
+      | none => false
+  | _ => false
+
 /-- **A source of the data applies to the logged `KU t` at `s`**: a graph source
 (`graphActionCases?`), an entry of the model's source table among them, whose cases `solveAction`
 then takes, as the plan checker's reduction reads them (`checkReductionFromG`). -/
@@ -565,8 +592,9 @@ def sourceApplies (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 
 /-- Record the move `r` taken at `ctx`, whose supply is `next`, with the data `D`: the per-path
 bookkeeping, and, when `r` is an instance (or the opening of its residual) or works on what one
-led to, what it adds counts as derived from instances too.  The origin of a logged `KU` that no
-source of the data solves (`sourceApplies`), at a slot without a rule, is a chase by the rules
+led to, what it adds counts as derived from instances too, and, apart, from the induction
+hypothesis where the instance is one of it (`CriteriaData.hypotheses`).  The origin of a logged
+`KU` that no source of the data solves (`sourceApplies`), at a slot without a rule, is a chase by the rules
 (`Memo.rawChases`). -/
 def Memo.update (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig)
@@ -590,12 +618,26 @@ def Memo.update (registry : GRuleRegistry Sig)
   let memo' := { memo' with rewritten := match r with
     | .substitute _ _ | .solveFor _ _ _ _ | .normalize _ _ => true
     | _ => false }
-  if instanceStep || memo.derivedTarget ctx r then
+  let memo' := if instanceStep || memo.derivedTarget ctx r then
     let kids := caseCtxs ((checkReductionFrom registry next ctx r).getD [])
     -- what the step added, as the search reads it: its expansion and its nodes
     { memo' with
       derived := Ctx.sourceView (kids.flatMap (fun c => c.take (c.length - ctx.length)))
         ++ memo'.derived }
+  else memo'
+  -- the same, apart, for the instances of the induction hypothesis of a step lemma
+  let hypStep := match r with
+    | .instantiate φ _ _ => D.hypotheses.contains φ
+    | .decomposeFormula φ | .openExistsAction φ | .openExistsFormula φ | .openExistsMsg φ =>
+        memo.hypResiduals.contains φ
+    | _ => false
+  if hypStep || memo.hypothesisTarget ctx r then
+    let kids := caseCtxs ((checkReductionFrom registry next ctx r).getD [])
+    { memo' with
+      hypResiduals := (if hypStep then kids.flatMap (newFormulas ctx) else [])
+        ++ memo'.hypResiduals
+      hypDerived := Ctx.sourceView (kids.flatMap (fun c => c.take (c.length - ctx.length)))
+        ++ memo'.hypDerived }
   else memo'
 
 /-! ## Terms after the context's definitions
@@ -2368,7 +2410,13 @@ measured, the dead end its report names, `SearchGoals`):
   branch by every later step.
 With Tamarin's order for the premises, the action goals and the `KU` goals at once, nothing
 fails, and the plans are those of the first item's Tamarin position, except DH's two injective
-agreements, one step larger each. -/
+agreements, one step larger each.
+
+For the step lemma of a proof by induction, the default heuristic undoes the last two departures
+for the instances of the induction hypothesis (`Heuristic.induction`): with them, the search of a
+step lemma follows the earlier sessions' `KU` goals instead of the actions the hypothesis's branch
+adds, and regresses through them, which the hypothesis is there to stop (NSLPK3's `types`,
+`Tamalean/Test/Tactics/TraceInduction.lean`). -/
 def chaseMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) : List (Reduction Sig) :=
   -- a disjunction an instance left that genuinely branches waits (`deferSplit`)

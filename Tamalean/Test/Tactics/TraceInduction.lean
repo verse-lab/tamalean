@@ -28,7 +28,8 @@ Without the keyword, a lemma that is a conjunction at the top is proved conjunct
   proves.
 * NSLPK3's sources lemma `types` (`spthy/nslpk3.spthy`, the manual's `NSLPK3.spthy` with its
   `types` restored): two conjuncts, about `KU`, so restated by hand over the model's non-redundant
-  traces, Tamarin's reading of it; the induction gives its two step lemmas.
+  traces, Tamarin's reading of it, and proved by mutual induction, the search ranking what the
+  hypothesis brings as Tamarin does (`Heuristic.induction`).
 -/
 
 @[expose] public section
@@ -337,14 +338,34 @@ example : (Induction.steps types).map (fun ψ =>
       [[true, true], [true, true]] := by
   decide +kernel
 
--- the induction gives two step lemmas; with this little fuel the first is out of it
+/-- **`types`, by mutual induction**, over the model's non-redundant traces.  The search ranks what
+the hypothesis brings as Tamarin does (`Heuristic.induction`, the default of `certify
+by_induction`): at an earlier session it splits the instance of the hypothesis at once, and solves
+the `OUT_I_1` or `OUT_R_1` its branch adds before the session's own `KU` goals.  In the search's
+own order (`ranked_by Heuristic.searchOrder`) it follows the earlier sessions' `KU` goals instead,
+and gives no verdict within 10 minutes, nor with only one of the two changes. -/
+theorem typesNR : ModuloTheory.HoldsNonRedundant registry types := by
+  certify by_induction
+
 /--
-error: certify by_induction: step lemma 1 of 2:
-certify: out of fuel: this path used up the fuel bound of 1 proof steps
+info: 'Tamalean.Test.Tactics.TraceInduction.NSLPK3.typesNR' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs (substring := true) in
+#guard_msgs in
+#print axioms typesNR
+
+set_option tamalean.certifyStats true in
+/--
+info: certify: plan of 35 nodes, 14 leaves, all by a reflected closer: timeGuardClash ×2, clashEquation ×2, cyclicOrder ×2, syntactic ×8, 2 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: openExistsFormula 4, solveAction 4, decomposeFormula 3, chainStep 2, instantiate 2, kdBeforeKu 2, kuImplicit 2, solvePremise 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+---
+info: certify: plan of 38 nodes, 14 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×2, cyclicOrder ×2, syntactic ×8, 3 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: openExistsFormula 4, solveAction 4, solvePremise 4, decomposeFormula 3, kuImplicit 3, chainStep 2, instantiate 2, kdBeforeKu 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+-/
+#guard_msgs in
 example : ModuloTheory.HoldsNonRedundant registry types := by
-  certify by_induction 1
+  certify by_induction
 
 end NSLPK3
 
