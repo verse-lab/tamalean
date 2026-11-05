@@ -31,8 +31,9 @@ the normal form of the variant's result (`variant_result`), which the case equat
 replaced definition's metavariable, or gives the replaced sort.  Its patterns pass the shape tests
 of the scope where the table's do (`TableLaws.shaped`) and the context's do.
 
-With them, every case of every reduction is pieces in front of its context, a rewrite of it or a
-replacement of some of its constraints (`checkReductionFrom_decomposition`), and an invariant that
+With them, every case of every reduction but the moves of a group outside the framework, which
+have none (`NoTheoryCases`), is pieces in front of its context, a rewrite of it or a replacement
+of some of its constraints (`checkReductionFrom_decomposition`), and an invariant that
 every piece, both rewrites and the replacements keep holds of every context the checker reaches
 from a seed it holds of (`Reached.holds`).
 -/
@@ -93,17 +94,6 @@ theorem variant_result {registry : GRuleRegistry Sig} (hT : TableLaws registry)
     exact List.mem_map.mpr ⟨(a, b), hab, rfl⟩)
   simp only [Function.comp_apply]
   rw [this, GTermPattern.eval_subst]
-
-/-- **The values a variant's case gives its metavariables pass a test where the arguments
-do.** -/
-theorem variantSubst_passes {P : ShapeTest Sig} {T : GTheory Sig} {k : Nat}
-    {cargs args : List Sig.GTermPattern} (h : ∀ a ∈ args, a.passes P = true) :
-    SubstPasses P (variantSubst T k cargs args) := fun m => by
-  unfold variantSubst
-  split
-  · rename_i pa hpa
-    exact h pa.2 (List.of_mem_zip (List.mem_of_find?_eq_some hpa)).2
-  · rfl
 
 /-- **The constraints a variant's case puts in front, but its last, pass the shape tests of the
 scope**, where the arguments do and the table's patterns do: the equations of the arguments with
@@ -419,9 +409,8 @@ theorem sortVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws reg
 /-! ## Every reduction -/
 
 /-- **Every case of a reduction is pieces in front of the context, a rewrite of it, or a
-replacement of some of its constraints**, where the reductions of an equational theory that put
-constraints in front have no case (`NoTheoryCases`) and the tables of variants have their laws
-(`TableLaws`). -/
+replacement of some of its constraints**, where the moves of a group outside the framework have
+no case (`NoTheoryCases`) and the tables of variants have their laws (`TableLaws`). -/
 theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hn : NoTheoryCases registry) (ht : TableLaws registry)
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
@@ -444,8 +433,7 @@ theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [Registr
       exact fun c' hc => .inr (.inr (sortVariants_replaced registry ht h' c' hc))
   | variants l r =>
       have h' : checkVariantsReduction registry next ctx l r = some cases := h
-      rw [hn.variants] at h'
-      cases h'
+      exact d (variants_decomposition registry hr h')
   | splitGroupAtoms l r u v =>
       have h' : checkSplitGroupAtomsReduction registry next ctx l r u v = some cases := h
       rw [hn.splitGroupAtoms] at h'
@@ -500,8 +488,7 @@ theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig)
   | kdBeforeKu t i j => exact d (kdBeforeKu_decomposition registry h)
   | constructionNormal s =>
       have h' : checkConstructionNormalReduction registry _ _ next ctx s = some cases := h
-      rw [hn.constructionNormal] at h'
-      cases h'
+      exact d (constructionNormal_decomposition registry h')
   | _ =>
       simp only [checkReductionFromR] at h
       exact checkReductionFrom_decomposition registry hn ht hr hb h
@@ -535,9 +522,9 @@ theorem checkReductionFromG_holds (registry : GRuleRegistry Sig) [RegistryEviden
   (checkReductionFromG_decomposition registry hn ht hD hd hb h c hc).holds hk hr hp
 
 /-- **An invariant that every piece, both rewrites and the replacements keep holds of every
-context the checker reaches from a seed it holds of**, where the reductions of an equational
-theory that put constraints in front have no case (`NoTheoryCases`), the tables of variants have
-their laws (`TableLaws`), and the data's graph sources are action sources. -/
+context the checker reaches from a seed it holds of**, where the moves of a group outside the
+framework have no case (`NoTheoryCases`), the tables of variants have their laws (`TableLaws`),
+and the data's graph sources are action sources. -/
 theorem Reached.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     (hn : NoTheoryCases registry) (ht : TableLaws registry)

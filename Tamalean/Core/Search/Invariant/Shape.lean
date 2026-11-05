@@ -12,6 +12,7 @@ import Tamalean.Core.Normalized.NodeNormalSound
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Proof.Sources.SourceCasesSound
+import Tamalean.Core.Theory.VariantsSound
 
 /-!
 # Every context the checker reaches passes the shape tests of its seed
@@ -1253,12 +1254,106 @@ theorem head_nodesAt_passes (hctx : Passes P ctx) {s : TimeMetaId} {n : Node Sig
     (h : (nodesAt ctx s).head? = some n) : n.passes P = true :=
   hctx _ (mem_nodesAt (List.mem_of_mem_head? h))
 
+/-- **The values a variant's case gives its metavariables pass a test where the arguments
+do.** -/
+theorem variantSubst_passes {T : GTheory Sig} {k : Nat} {cargs args : List Sig.GTermPattern}
+    (h : ∀ a ∈ args, a.passes P = true) : SubstPasses P (variantSubst T k cargs args) := fun m => by
+  unfold variantSubst
+  split
+  · rename_i pa hpa
+    exact h pa.2 (List.of_mem_zip (List.mem_of_find?_eq_some hpa)).2
+  · rfl
+
+omit [RegistryEvidence registry] in
+/-- **The sides of a split by variants and the arguments of the application it splits pass a test
+where the context and the split's data do.** -/
+theorem VariantSplit.passes (hctx : Passes P ctx) (hdata : DataPass P) {l r : Sig.GTermPattern}
+    {f : Sig.FunSym} {args : List Sig.GTermPattern} {V : SymbolVariants Sig.toGTermSignature}
+    (h : VariantSplit registry ctx l r f args V) :
+    l.passes P = true ∧ r.passes P = true ∧ ∀ a ∈ args, a.passes P = true := by
+  obtain ⟨-, hd, hl, -⟩ := h
+  have hlr := hdata _ hd
+  simp only [Reduction.dataPasses, Bool.and_eq_true] at hlr
+  have hres := hctx.afterDefs registry.theory hlr.1
+  unfold afterDefs at hres
+  rw [hl] at hres
+  exact ⟨hlr.1, hlr.2, GTermPattern.args_passes hres⟩
+
+omit [RegistryEvidence registry] in
+/-- **The condition the checker marks a construction node's conclusion with passes a test where
+the context does**: the node's rule is the construction rule of its symbol, whose conclusion
+passes, at its instance. -/
+theorem constructionNormalAt?_passes (hctx : Passes P ctx) {syms symsAC : List Sig.FunSym}
+    {s : TimeMetaId} {c : Constraint Sig}
+    (h : constructionNormalAt? registry syms symsAC ctx s = some c) : c.passes P = true := by
+  unfold constructionNormalAt? at h
+  obtain ⟨d, hd, hdc⟩ := List.exists_of_findSome?_eq_some h
+  cases d with
+  | node t n =>
+      simp only at hdc
+      split at hdc
+      · split at hdc
+        · rename_i g hg
+          split at hdc
+          · cases hdc
+            have hn := hctx _ hd
+            simp only [Constraint.passes, Node.passes, Bool.and_eq_true] at hn
+            -- the node's rule is the construction rule of `g`
+            have hr : n.rule.rule = AttackerRules.kuApplyRule Sig g := by
+              unfold constructionSymbol? at hg
+              split at hg
+              · rename_i g' as hc
+                split at hg
+                · rename_i hcond
+                  cases hg
+                  simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
+                  exact hcond.2
+                · cases hg
+              · cases hg
+            have hrule := hn.1
+            rw [hr] at hrule
+            simp only [GProtocolRule.passes, AttackerRules.kuApplyRule, Bool.and_eq_true,
+              List.all_eq_true, List.mem_singleton, forall_eq] at hrule
+            have happ := hrule.1.2
+            simp only [GFactPattern.passes_KU, GTermPattern.passes_func, Bool.and_eq_true,
+              List.length_map, List.length_range] at happ
+            have hσ := Node.σ_passes (P := P) (n := n) (by
+              simp only [Node.passes, Bool.and_eq_true]; exact hn)
+            have hargs : GTermPattern.passes P (.func g (constructionArgPats n g)) = true := by
+              simp only [GTermPattern.passes_func, Bool.and_eq_true, List.all_eq_true,
+                constructionArgPats, List.length_map, List.length_range, List.mem_map]
+              refine ⟨happ.1, ?_⟩
+              rintro _ ⟨k, -, rfl⟩
+              exact hσ _
+            unfold constructionCondition
+            split <;> exact hargs
+          · cases hdc
+        · cases hdc
+      · cases hdc
+  | _ => simp at hdc
+
+omit [RegistryEvidence registry] in
+/-- **A normal-form condition the checker adds passes a test where the context, the data and the
+tables do**: a normal-form pattern of a variant's case, at values of the context's, or a
+construction node's conclusion. -/
+theorem NormalFrom.passes (hctx : Passes P ctx) (hdata : DataPass P)
+    (htab : TablesPass P registry) {c : Constraint Sig} (h : NormalFrom registry ctx c) :
+    c.passes P = true := by
+  cases h with
+  | variant hsplit hc hp =>
+      obtain ⟨-, -, hargs⟩ := hsplit.passes hctx hdata
+      exact GTermPattern.passes_subst (variantSubst_passes hargs) _
+        (htab _ (List.mem_of_find?_eq_some hsplit.2.2.2) _ hc _
+          (Variant.mem_patterns_of_normal hp))
+  | construction _ h => exact constructionNormalAt?_passes hctx h
+
 omit [RegistryEvidence registry] in
 /-- **Equations whose pairs come from the context pass the test**: arguments of the two sides of
 an equation, of two actions, of two normal-form conditions, parameters of two nodes, parts of the
-two ends of a chain, after the definitions too. -/
-theorem EqsFrom.passes (hdata : DataPass P) (hctx : Passes P ctx) {b : Bool}
-    {E : List (Sig.GTermPattern × Sig.GTermPattern)} (h : EqsFrom registry ctx b E) :
+two ends of a chain, after the definitions too, and the equations of a variant's case, where the
+split's data and the tables pass it. -/
+theorem EqsFrom.passes (hdata : DataPass P) (hctx : Passes P ctx) (htab : TablesPass P registry)
+    {b : Bool} {E : List (Sig.GTermPattern × Sig.GTermPattern)} (h : EqsFrom registry ctx b E) :
     ∀ e ∈ E, e.1.passes P = true ∧ e.2.passes P = true := by
   cases h with
   | args hm hlr =>
@@ -1308,6 +1403,27 @@ theorem EqsFrom.passes (hdata : DataPass P) (hctx : Passes P ctx) {b : Bool}
       intro e he
       exact ⟨GTermPattern.args_passes (hctx _ hp) _ (List.of_mem_zip he).1,
         GTermPattern.args_passes (hctx _ hq) _ (List.of_mem_zip he).2⟩
+  | variant hsplit hc =>
+      obtain ⟨-, -, hargs⟩ := hsplit.passes hctx hdata
+      have hpats := htab _ (List.mem_of_find?_eq_some hsplit.2.2.2) _ hc
+      intro e he
+      simp only [variantEqs, List.mem_append, List.mem_map] at he
+      rcases he with he | ⟨e', he', rfl⟩
+      · rw [List.zip_map_right] at he
+        obtain ⟨⟨a, p⟩, hap, rfl⟩ := List.mem_map.mp (List.mem_filter.mp he).1
+        exact ⟨hargs a (List.of_mem_zip hap).1, GTermPattern.passes_subst (variantSubst_passes hargs)
+          p (hpats p (Variant.mem_patterns_of_args (List.of_mem_zip hap).2))⟩
+      · exact ⟨GTermPattern.passes_subst (variantSubst_passes hargs) _
+          (hpats _ (Variant.mem_patterns_of_eqs he').1),
+          GTermPattern.passes_subst (variantSubst_passes hargs) _
+            (hpats _ (Variant.mem_patterns_of_eqs he').2)⟩
+  | variantResult hsplit hc =>
+      obtain ⟨-, hr, hargs⟩ := hsplit.passes hctx hdata
+      intro e he
+      rw [List.mem_singleton.mp he]
+      exact ⟨GTermPattern.passes_subst (variantSubst_passes hargs) _
+        (htab _ (List.mem_of_find?_eq_some hsplit.2.2.2) _ hc _ (Variant.result_mem_patterns _)),
+        hr⟩
 
 omit [RegistryEvidence registry] in
 /-- **The unification a step of a rule that passes the test makes with its goal finds patterns
@@ -1361,6 +1477,7 @@ theorem useAt_passes (hctx : Passes P ctx) {g : GraphSource Sig} {u : EntryUse S
 instances of the registry's rules and of the attacker's, of new metavariables, of the data the
 step supplies, and of the cases of graph sources, renamed. -/
 theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
+    (htab : TablesPass P registry)
     (ht : (shapeInv P).OnSources sources) {p : Piece Sig} (hf : p.Fits registry sources next ctx C)
     (hctx : Passes P ctx) : Passes P (p.denote registry) := by
   cases p with
@@ -1396,7 +1513,7 @@ theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
       exact passes_cons.mpr ⟨instantiateE_passes hψ (hctx _ hφ) hσ, passes_nil⟩
   | eqs b E =>
       refine passes_map fun e he => ?_
-      have := hf.passes hdata hctx e he
+      have := hf.passes hdata hctx htab e he
       simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
         Bool.and_eq_true]
       exact this
@@ -1448,6 +1565,7 @@ theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
       split
       · exact hθ m
       · rfl
+  | normal c => exact passes_cons.mpr ⟨hf.passes hctx hdata htab, passes_nil⟩
 
 end Pieces
 
@@ -1455,9 +1573,9 @@ end Pieces
 sources whose cases do, where the data the steps supply do. -/
 theorem shape_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (hrules : RulesPass P registry) (hdata : DataPass P)
-    (ht : (shapeInv P).OnSources sources) :
+    (htab : TablesPass P registry) (ht : (shapeInv P).OnSources sources) :
     ∀ p : Piece Sig, p.Keeps registry sources (shapeInv P) :=
-  fun _ _ _ _ hf hctx _ _ => Piece.passes_denote hrules hdata ht hf hctx
+  fun _ _ _ _ hf hctx _ _ => Piece.passes_denote hrules hdata htab ht hf hctx
 
 /-- **Both rewrites of the whole context keep the invariant**: a definition of the context passes
 the test, and the target of a rewriting passes it where its source does. -/

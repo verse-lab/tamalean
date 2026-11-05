@@ -211,6 +211,9 @@ inductive Piece (Sig : GProtocolSignature) where
   without the goal's constraints (`GraphSource.caseAt`): an entry of a source table as a graph
   source (`SourceEntry.toGraphSource`), or any other source. -/
   | imported (g : GraphSource Sig) (next : Supply) (u : EntryUse Sig) (leaf : Ctx Sig)
+  /-- The normal-form condition `c`: of a variant's case (`Reduction.variants`), or of a
+  construction node's conclusion (`Reduction.constructionNormal`). -/
+  | normal (c : Constraint Sig)
 
 /-- **The constraints of a piece**, as the checker builds them from its data. -/
 def Piece.denote (registry : GRuleRegistry Sig) [RegistryEvidence registry] :
@@ -234,6 +237,19 @@ def Piece.denote (registry : GRuleRegistry Sig) [RegistryEvidence registry] :
   | .chain d t l => [.chain d 0 t l]
   | .imported g next u leaf =>
       (leaf.map (g.renameAt next u)).filter fun c => !(g.goal.map (g.renameAt next u)).contains c
+  | .normal c => [c]
+
+/-- **The condition the checker marks a construction node's conclusion with is a normal-form
+condition.** -/
+theorem constructionNormalAt?_cat {registry : GRuleRegistry Sig} {syms symsAC : List Sig.FunSym}
+    {ctx : Ctx Sig} {s : TimeMetaId} {c : Constraint Sig}
+    (h : constructionNormalAt? registry syms symsAC ctx s = some c) : c.cat = .normal := by
+  unfold constructionNormalAt? at h
+  obtain ⟨d, -, hd⟩ := List.exists_of_findSome?_eq_some h
+  repeat' split at hd
+  all_goals (try cases hd)
+  unfold constructionCondition
+  split <;> rfl
 
 /-- **The categories a piece writes** (`Piece.cats_spec`). -/
 def Piece.cats : Piece Sig → Category → Bool
@@ -254,6 +270,7 @@ def Piece.cats : Piece Sig → Category → Bool
   | .edge _ _ _ _, k => k == .edge
   | .chain _ _ _, k => k == .chain
   | .imported _ _ _ _, _ => true
+  | .normal _, k => k == .normal
 
 /-! ## What the checker read a piece's data off -/
 
@@ -269,6 +286,28 @@ def KULoggedAt (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (w : Sig.GTermPatt
   Constraint.observed (.KU w) j ∈ ctx.expand ∨
     logsKUAfter (afterDefs registry.theory ctx.expand) ctx.expand
       (afterDefs registry.theory ctx.expand w) j = true
+
+/-- **A split by the variants of an application, as the checker reads it** in the context `ctx`
+(`checkVariantsReduction`): `l` is a side of an equation of the context with `r`, or `r` itself;
+the two pass the shape tests of the scope, as `Reached` asks of the data; `l` resolves after the
+context's definitions to `f(args)`; and `V` is the table of `f`'s variants. -/
+def VariantSplit (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (l r : Sig.GTermPattern)
+    (f : Sig.FunSym) (args : List Sig.GTermPattern) (V : SymbolVariants Sig.toGTermSignature) :
+    Prop :=
+  (l = r ∨ (l, r) ∈ ctxEqPairs registry.theory ctx ∨ (r, l) ∈ ctxEqPairs registry.theory ctx) ∧
+    (Reduction.variants l r).dataPasses ShapeTest.scope = true ∧
+    resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) l =
+      .func f args ∧
+    variantsOf registry.theory f args.length = some V
+
+/-- **The equations of a variant's case**, with new metavariables from `k` on: of the arguments
+with the variant's argument patterns, those that are not one pattern, and its side equations. -/
+def variantEqs (T : GTheory Sig) (k : Nat) (args : List Sig.GTermPattern)
+    (c : Variant Sig.toGTermSignature) : List (Sig.GTermPattern × Sig.GTermPattern) :=
+  (args.zip (c.args.map (·.subst (variantSubst T k c.args args)))).filter
+      (fun ap => !decide (ap.1 = ap.2)) ++
+    c.eqs.map fun e => (e.1.subst (variantSubst T k c.args args),
+      e.2.subst (variantSubst T k c.args args))
 
 /-- **Where the pairs of equations come from**, in the context `ctx`. -/
 inductive EqsFrom (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
@@ -315,6 +354,30 @@ inductive EqsFrom (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
   | irreducible {f : Sig.FunSym} {as bs : List Sig.GTermPattern} :
       Constraint.irreducible (.func f as) ∈ ctx → Constraint.irreducible (.func f bs) ∈ ctx →
       EqsFrom registry ctx true (as.zip bs)
+  /-- The equations of the case `c` of a split by variants (`variantEqs`). -/
+  | variant {l r : Sig.GTermPattern} {f : Sig.FunSym} {args : List Sig.GTermPattern}
+      {V : SymbolVariants Sig.toGTermSignature} {c : Variant Sig.toGTermSignature} {k : Nat} :
+      VariantSplit registry ctx l r f args V → c ∈ V.cases →
+      EqsFrom registry ctx true (variantEqs registry.theory k args c)
+  /-- The equation of the result of the case `c` of a split by variants with the other side. -/
+  | variantResult {l r : Sig.GTermPattern} {f : Sig.FunSym} {args : List Sig.GTermPattern}
+      {V : SymbolVariants Sig.toGTermSignature} {c : Variant Sig.toGTermSignature} {k : Nat} :
+      VariantSplit registry ctx l r f args V → c ∈ V.cases →
+      EqsFrom registry ctx true [(c.result.subst (variantSubst registry.theory k c.args args), r)]
+
+/-- **Where a normal-form condition comes from**, in the context `ctx`: a normal-form pattern of
+the case `c` of a split by variants; or the conclusion of a construction node, which the checker
+marks only over a carrier with a table of variants or a group
+(`checkConstructionNormalReduction`). -/
+inductive NormalFrom (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Constraint Sig → Prop
+  | variant {l r : Sig.GTermPattern} {f : Sig.FunSym} {args : List Sig.GTermPattern}
+      {V : SymbolVariants Sig.toGTermSignature} {c : Variant Sig.toGTermSignature} {k : Nat}
+      {p : Sig.GTermPattern} :
+      VariantSplit registry ctx l r f args V → c ∈ V.cases → p ∈ c.normal →
+      NormalFrom registry ctx (.irreducible (p.subst (variantSubst registry.theory k c.args args)))
+  | construction {syms symsAC : List Sig.FunSym} {s : TimeMetaId} {c : Constraint Sig} :
+      (registry.theory.variants.isEmpty && registry.theory.groups.isEmpty) = false →
+      constructionNormalAt? registry syms symsAC ctx s = some c → NormalFrom registry ctx c
 
 /-- **The goal a step of a rule is for**, in the context `ctx` with the supply `next`: premise `l`
 of the first node at `#t`, which conclusion `k` of the rule is unified with, at the new slot
@@ -424,6 +487,7 @@ def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
         n.premiseN? registry.theory l = some (GFactPattern.KD w)
   | .imported g n u leaf => n = next ∧ g ∈ sources ∧ ∃ cs, g.cases u ctx = some cs ∧
       leaf ∈ cs ∧ g.appliesAt registry next ctx u cs = true ∧ ∃ A s, g.useAtAction? A s = some u
+  | .normal c => NormalFrom registry ctx c
 
 /-! ## The categories a piece writes -/
 
@@ -536,6 +600,12 @@ theorem Piece.cats_spec (registry : GRuleRegistry Sig) [RegistryEvidence registr
       simp only [Piece.denote, List.mem_singleton] at hd; subst hd
       simp [Piece.cats, Constraint.cat]
   | .imported _ _ _ _, _, _, _ => rfl
+  | .normal _, hf, d, hd => by
+      simp only [Piece.denote, List.mem_singleton] at hd; subst hd
+      simp only [Piece.cats, beq_iff_eq]
+      cases hf with
+      | variant => rfl
+      | construction _ h => exact constructionNormalAt?_cat h
 
 /-! ## The nodes a piece adds -/
 
@@ -1280,36 +1350,22 @@ theorem sortVariants_eq_none (hv : registry.theory.variants = [])
 
 end NoCase
 
-/-- **The reductions of an equational theory that put constraints in front have no case**: the
-checker refuses each of them, so a context the checker reaches gets none of their cases.  The
-reductions that replace a constraint are cases of the framework (`Replaced`).  The completeness
-proofs read these facts instead of the carrier; over a carrier without a table of variants and
-without a group, each holds (`NoTheoryCases.of_nil`). -/
+/-- **The moves of a group outside the framework have no case**: the checker refuses each of
+them, so a context the checker reaches gets none of their cases.  `NoTheoryCases` holds only such
+moves of a group (`splitGroupAtoms`), which a carrier without a group dismisses
+(`NoTheoryCases.of_nil`); every other reduction of an equational theory is pieces of the framework
+or a replacement (`Replaced`, as `solveFor` is).  The completeness proofs read this fact instead
+of the carrier. -/
 structure NoTheoryCases (registry : GRuleRegistry Sig) : Prop where
   /-- `splitGroupAtoms`, which splits two atoms of an equation of a group into equal or apart,
   has no case.  Read by `checkReductionFrom_decomposition`. -/
   splitGroupAtoms : ∀ {next : Supply} {ctx : Ctx Sig} {l r u v : Sig.GTermPattern},
     checkSplitGroupAtomsReduction registry next ctx l r u v = none
-  /-- `variants`, which splits an equation by the variants of its sides, has no case.  Read by
-  `checkReductionFrom_decomposition`. -/
-  variants : ∀ {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern},
-    checkVariantsReduction registry next ctx l r = none
-  /-- `constructionNormal`, which asks a construction's term to be a normal form, has no case.
-  Read by `checkReductionFromR_decomposition`. -/
-  constructionNormal : ∀ {syms symsAC : List Sig.FunSym} {next : Supply} {ctx : Ctx Sig}
-    {s : TimeMetaId}, checkConstructionNormalReduction registry syms symsAC next ctx s = none
 
-/-- **Over a carrier without a table of variants and without a group, the reductions of an
-equational theory that put constraints in front have no case.** -/
-theorem NoTheoryCases.of_nil {registry : GRuleRegistry Sig} (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) : NoTheoryCases registry where
+/-- **Over a carrier without a group, the moves of a group have no case.** -/
+theorem NoTheoryCases.of_nil {registry : GRuleRegistry Sig} (hg : registry.theory.groups = []) :
+    NoTheoryCases registry where
   splitGroupAtoms := splitGroupAtoms_eq_none registry hg
-  variants := variants_eq_none registry hv
-  constructionNormal := by
-    intro _ _ _ _ _
-    cases h : checkConstructionNormalReduction registry _ _ _ _ _ with
-    | none => rfl
-    | some _ => exact absurd ⟨hv, hg⟩ (checkConstructionNormalReduction_eq_some h).1
 
 /-- **The laws of the carrier's tables of variants that the replacements read**: every case of a
 table says what the application is (`SymbolVariants.Sound`), so a case of `defVariants` or of
@@ -1325,6 +1381,15 @@ structure TableLaws (registry : GRuleRegistry Sig) : Prop where
   shape tests of the scope.  Read by `defVariants_replaced` and `sortVariants_replaced`. -/
   shaped : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases,
     c.args.length = V.arity ∧ ∀ p ∈ c.patterns, p.passes ShapeTest.scope = true
+
+/-- **The patterns of the carrier's tables of variants pass the test `P`.** -/
+def TablesPass (P : ShapeTest Sig) (registry : GRuleRegistry Sig) : Prop :=
+  ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, ∀ p ∈ c.patterns, p.passes P = true
+
+/-- The patterns of tables with their laws pass the shape tests of the scope. -/
+theorem TableLaws.tablesPass {registry : GRuleRegistry Sig} (h : TableLaws registry) :
+    TablesPass ShapeTest.scope registry :=
+  fun V hV c hc p hp => (h.shaped V hV c hc).2 p hp
 
 /-- **A carrier without a table of variants has the laws of its tables.** -/
 theorem TableLaws.of_nil {registry : GRuleRegistry Sig} (hv : registry.theory.variants = []) :

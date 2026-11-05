@@ -4,18 +4,18 @@ import Tamalean.Core.Search.Invariant.Shape
 public import Tamalean.Core.Search.Invariant.Pieces
 
 /-!
-# No context the checker reaches has a normal-form condition, without a table of variants
+# No context the checker reaches has a normal-form condition, without a table of variants or a group
 
 A normal-form condition (`Constraint.irreducible`, or `Constraint.irreducibleAC` up to the
 arrangement of AC factors) is added only by the variant splits (`variants`, `defVariants`,
 `sortVariants`), for a symbol the carrier has a table of variants for, and by the marking of a
-construction node (`constructionNormal`), which only a carrier with such a table admits.  So over
-a carrier without one, no context the checker reaches from a seed without such a condition has
-one (`Invariant.noNormalForm`), where the cases of the graph sources have none.
+construction node (`constructionNormal`), which only a carrier with such a table or with a group
+admits.  So over a carrier with neither, no context the checker reaches from a seed without such
+a condition has one (`Invariant.noNormalForm`), where the cases of the graph sources have none.
 
 The invariant is one of the framework's (`noNormalFormInv`, in the category of normal-form
-conditions).  Of the pieces of a case, only a case of a graph source may add one, and it
-renames a leaf that has none; the two rewrites keep a normal-form condition one and make no other
+conditions).  Of the pieces of a case, a normal-form condition (`Piece.normal`) fits only with a
+table or a group, and a case of a graph source renames a leaf that has none; the two rewrites keep a normal-form condition one and make no other
 constraint one.
 -/
 
@@ -93,13 +93,21 @@ theorem holds_noNormalFormInv {ctx : Ctx Sig} :
   | irreducibleAC p => exact absurd hc (h p).2
   | _ => rfl
 
-/-- **Every piece keeps the invariant**: a case of a graph source renames a leaf without a
-normal-form condition, with its goal behind it; no other piece adds one. -/
+/-- **Every piece keeps the invariant over a carrier without a table of variants and without a
+group**: a case of a graph source renames a leaf without a normal-form condition, with its goal
+behind it; the normal-form conditions of a variant's case and of a construction node come only
+with a table or a group; no other piece adds one. -/
 theorem noNormalForm_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
     {sources : List (GraphSource Sig)} (ht : noNormalFormInv.OnSources sources) :
     ∀ p : Piece Sig, p.Keeps registry sources noNormalFormInv := by
   intro p
   cases p
+  case normal c =>
+    intro _ _ _ hf
+    cases hf with
+    | variant hsplit => have h := hsplit.2.2.2; simp [variantsOf, hv] at h
+    | construction hgv => simp [hv, hg] at hgv
   case imported g n u leaf =>
     intro _ _ _ hf _ _ _ c hc
     obtain ⟨-, hg, cs, hcs, hleaf, -⟩ := hf
