@@ -174,8 +174,7 @@ a source that gives no case keeps it trivially (`GraphSource.KeepsInvariant.of_n
 source each of whose cases, with its goal behind it, is built of parts that fit keeps it field by
 field (`GraphSource.KeepsInvariant.ofParts`), as the exposure analysis does where its table is the
 analysis's and its witnesses log an action or read no `KD` (`Exposure.graphSource_keepsInvariant`,
-`Exposure.witnessesFollowedB`); a source with further cases in front of its own keeps it where
-both parts do (`GraphSource.KeepsInvariant.withCases`).
+`Exposure.witnessesFollowedB`).
 
 **The gaps.**  None is left for the scope.  Every way an open leaf fails the solved check has a
 move, a closer that closes it, or does not occur (`SearchReachable.move_of_unsolved`), the trace

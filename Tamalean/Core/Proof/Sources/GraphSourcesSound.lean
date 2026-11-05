@@ -57,25 +57,6 @@ theorem GraphSource.ExtendsOn.weaken {registry : GRuleRegistry Sig} [RegistryEvi
     (hw : ∀ dt, NR' dt → NR dt) : g.ExtendsOn registry NR' :=
   fun hv hn => h hv (hw _ hn)
 
-/-- **More cases keep a certificate**: where a source with further cases in front of its own
-(`GraphSource.withCases`) gives cases and the check at the use holds, the source gives its own,
-and the check holds for those (they are among the others, the goal is the same), so one of them
-is in the extending form. -/
-theorem GraphSource.ExtendsOn.withCases {registry : GRuleRegistry Sig}
-    [RegistryEvidence registry] {NR : GDetailedTrace Sig → Prop} {g : GraphSource Sig}
-    (h : g.ExtendsOn registry NR) (extra : EntryUse Sig → Ctx Sig → List (Ctx Sig)) :
-    (g.withCases extra).ExtendsOn registry NR := by
-  intro dt hv hn π hπ next ctx hnext u cs hcs happ tv iv henv
-  simp only [GraphSource.withCases] at hcs
-  obtain ⟨own, hown, rfl⟩ := Option.map_eq_some_iff.mp hcs
-  have happ' : g.appliesAt registry next ctx u own = true := by
-    simp only [GraphSource.appliesAt, GraphSource.goalAt, GraphSource.useBelow,
-      GraphSource.casesSafe, GraphSource.withCases, GraphSource.normalMetas, Bool.and_eq_true,
-      List.all_eq_true] at happ ⊢
-    exact ⟨⟨happ.1.1, happ.1.2⟩, fun c hc => happ.2 c (List.mem_append_right _ hc)⟩
-  obtain ⟨c, hc, hext⟩ := h hv hn hπ hnext hown happ' henv
-  exact ⟨c, List.mem_append_right _ hc, hext⟩
-
 /-- **A certified source covers its goal at a use**: where it gives cases there
 (`GraphSource.casesAt?`), in a context that its supply bounds and that holds, one of them is in the
 extending form. -/
