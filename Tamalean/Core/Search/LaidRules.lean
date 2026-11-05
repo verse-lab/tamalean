@@ -161,7 +161,8 @@ name, which the check reads as settled only by a step that concludes it, and non
 (`SolvedPre.not_concluded`). -/
 theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
-    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hm : mergePairs (readCtx X)
+      (keyed registry.theory (Resolved.of registry (readCtx X)).logged) = [])
     (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X) (hsides : SidesRecorded X)
     (hfF : registry.frFromFresh) (hfo : registry.frOnlyFromFr)
     (hinst : instanceFailure (leafView registry X cert) = none) {D : CriteriaData Sig}
@@ -342,7 +343,8 @@ introduction. -/
 theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hatt : AttackerRulesIn registry)
     (hnames : registry.nameRulesB = true)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
-    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hm : mergePairs (readCtx X)
+      (keyed registry.theory (Resolved.of registry (readCtx X)).logged) = [])
     (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X) (hsides : SidesRecorded X)
     (hfF : registry.frFromFresh) (hfo : registry.frOnlyFromFr)
     (hinst : instanceFailure (leafView registry X cert) = none) {D : CriteriaData Sig}

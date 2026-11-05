@@ -693,6 +693,8 @@ run_meta do
 run_meta do
   for thm in [``ku_once, ``eliminate_dt, ``dt_valid, ``distinctCtx_not_realized,
       ``kuDefCtx_not_realized, ``Tamalean.Core.Refutation.Checker.logsKUAfter_sound,
+      ``Tamalean.Core.Refutation.Checker.logsKUModulo_sound,
+      ``Tamalean.Core.Refutation.Checker.sameModulo_sound,
       ``Tamalean.Core.Refutation.Checker.concludesKDAfter_sound,
       ``Tamalean.Core.Refutation.Checker.resolveN_ctxDefs_sound,
       ``Tamalean.Core.mergeEliminate_valid, ``Tamalean.Core.mergeEliminate_traces,

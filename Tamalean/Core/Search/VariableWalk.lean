@@ -790,7 +790,21 @@ include L
 theorem not_trans_self {a : Nat} (h : Relation.TransGen (Ord X) a a) : False :=
   Nat.lt_irrefl _ (pos_lt_of_trans L.acyclic h)
 
-/-- **Two loggings of one `KU` after the definitions are in one class**: the merges are done. -/
+/-- **Two patterns of the leaf one modulo the theory after the definitions are one after them**:
+both resolved patterns pass the shape tests, on which the carrier's open equality is equality
+(`TermFacts.openEqSyntactic`). -/
+theorem res_eq_of_sameModulo {a b : Sig.GTermPattern} (ha : a.passes ShapeTest.scope = true)
+    (hb : b.passes ShapeTest.scope = true)
+    (h : sameModulo registry.theory ((view registry X).res a) ((view registry X).res b) = true) :
+    (view registry X).res a = (view registry X).res b := by
+  simp only [sameModulo, Bool.or_eq_true, decide_eq_true_eq] at h
+  rcases h with h | h
+  · exact h
+  · exact L.facts.openEqSyntactic _ _ (L.shape.expand.resolveN registry.theory _ ha)
+      (L.shape.expand.resolveN registry.theory _ hb) h
+
+/-- **Two loggings of one `KU` after the definitions are in one class**: the merges, which compare
+the terms modulo the theory (`keyed`), are done. -/
 theorem rep_eq_of_logged {r a a' : Sig.GTermPattern} {s s' : TimeMetaId}
     (h : (r, a, s) ∈ (Resolved.of registry (readCtx X)).logged)
     (h' : (r, a', s') ∈ (Resolved.of registry (readCtx X)).logged) : rep X s = rep X s' := by
@@ -798,11 +812,14 @@ theorem rep_eq_of_logged {r a a' : Sig.GTermPattern} {s s' : TimeMetaId}
   unfold mergeMoves at hm
   simp only [L.kuUnique, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff] at hm
   have hpairs := hm.1
+  replace h := keyed_of_mem (T := registry.theory) h
+  replace h' := keyed_of_mem (T := registry.theory) h'
+  generalize keyAt registry.theory _ r = k at h h'
   -- one of the two is the older
   have key : ∀ {a a' : Sig.GTermPattern} {s s' : TimeMetaId},
-      (r, a, s) ∈ (Resolved.of registry (readCtx X)).logged →
-      (r, a', s') ∈ (Resolved.of registry (readCtx X)).logged → s.val < s'.val →
-      rep X s = rep X s' := by
+      (k, a, s) ∈ keyed registry.theory (Resolved.of registry (readCtx X)).logged →
+      (k, a', s') ∈ keyed registry.theory (Resolved.of registry (readCtx X)).logged →
+      s.val < s'.val → rep X s = rep X s' := by
     intro a a' s s' h h' hlt
     obtain ⟨tₒ, o, hmem, hle, hmin, hcases⟩ := mergePairs_oldest (ctx := readCtx X) h h' hlt
     rcases hcases with hcases | hcases
@@ -1273,7 +1290,7 @@ theorem logged_step {m : TermMetaId} {n : Nat}
                 exact this
               unfold kuMergedAway at hmer
               simp only [readCtx_idem, L.kuUnique, Bool.true_and, Bool.and_eq_true,
-                Bool.or_eq_true, List.any_eq_true, beq_iff_eq] at hmer
+                Bool.or_eq_true, List.any_eq_true] at hmer
               obtain ⟨-, hor⟩ := hmer
               have from_older : ∀ t', t' ∈ (observedList (readCtx X)).filterMap (fun x =>
                     match x.1 with
@@ -1282,7 +1299,8 @@ theorem logged_step {m : TermMetaId} {n : Nat}
                             (readCtx X).contains (Constraint.eqIdx x.2 j) = true then some t'
                         else none
                     | _ => none) →
-                  (view registry X).res t' = (view registry X).res b →
+                  sameModulo registry.theory ((view registry X).res t')
+                    ((view registry X).res b) = true →
                   KUAtOrBefore registry X m (rep X j) := by
                 intro t' ht' hres'
                 obtain ⟨⟨A, i⟩, hAi, hAt⟩ := List.mem_filterMap.mp ht'
@@ -1293,11 +1311,14 @@ theorem logged_step {m : TermMetaId} {n : Nat}
                     · rename_i hc
                       cases hAt
                       simp only [decide_eq_true_eq] at hc
-                      exact key _ i t' hAi rfl hc.1 (List.contains_iff_mem.mp hc.2) hres'
+                      have hp : t'.passes ShapeTest.scope = true := by
+                        simpa using L.shape.expand _ (observed_of_mem_observedList hAi)
+                      exact key _ i t' hAi rfl hc.1 (List.contains_iff_mem.mp hc.2)
+                        (L.res_eq_of_sameModulo hp hbp hres')
                     · cases hAt
                 | _ => simp at hAt
               rcases hor with h | ⟨t', h, he⟩
-              · exact from_older b (List.contains_iff_mem.mp h) rfl
+              · exact from_older b (List.contains_iff_mem.mp h) (sameModulo_of_eq _ rfl)
               · exact from_older t' h he
 
           · cases hset

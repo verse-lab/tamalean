@@ -781,12 +781,14 @@ any other move: a younger slot is merged into the oldest of its kind, as Tamarin
 node of the ones it merges.  A logged `KU` merged into an older one is then solved by it: it gets
 no origin of its own, and is not split again.
 
-The terms are compared after the context's definitions (`Resolved`): two loggings of `KU(?x)`
-and of `KU(h(?y))` are of one term once the context has `?x = h(?y)`, and are merged then. -/
+The terms are compared after the context's definitions (`Resolved`), modulo the theory
+(`keyed`): two loggings of `KU(?x)` and of `KU(h(?y))` are of one term once the context has
+`?x = h(?y)`, and are merged then; two loggings of `KU(?a·?b)` and `KU(?b·?a)` are under
+Diffie–Hellman. -/
 
 /-- The logged `KU t` at `#s` is merged into an older logging of it: the criteria merge logged
-`KU`, and the context has `KU` of `t`, as recorded or after its definitions, logged at an older
-slot `#i` with `#i = #s` (`kuUnique`). -/
+`KU`, and the context has `KU` of `t`, as recorded or after its definitions modulo the theory
+(`sameModulo`), logged at an older slot `#i` with `#i = #s` (`kuUnique`). -/
 def kuMergedAway (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (s : TimeMetaId) : Bool :=
   let ctx := readCtx ctx
@@ -798,7 +800,7 @@ def kuMergedAway (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ct
     !older.isEmpty && (older.contains t ||
       let defs := ctxDefs registry.theory ctx
       let n := defs.length + 1
-      older.any fun t' => resolveN defs n t' == resolveN defs n t)
+      older.any fun t' => sameModulo registry.theory (resolveN defs n t') (resolveN defs n t))
 
 /-- The pairs of slots of `slots` to merge: every slot with an older one of the same term, merged
 into the oldest of them, unless the context already has their equality.  Each slot comes with the
@@ -826,19 +828,22 @@ def concludedKD (v : Resolved Sig) (ctx : Ctx Sig) :
     | _ => []
 
 /-- **The merge moves**: `kuUnique t i j` for every logged `KU` at `#j` with an older logging
-`#i` of the same term after the context's definitions, `#i` the oldest and `t` the pattern
-recorded there, not merged yet; and `kdUnique t i j` likewise for the conclusions `KD` of the
-nodes, whatever their rule (`concludedKD`); each when the criteria's evidence enables it.  It is
-given the context itself: it reads the expansion (`readCtx`), and the nodes. -/
+`#i` of the same term after the context's definitions modulo the theory (`keyed`), `#i` the
+oldest and `t` the pattern recorded there, not merged yet; and `kdUnique t i j` likewise for the
+conclusions `KD` of the nodes, whatever their rule (`concludedKD`); each when the criteria's
+evidence enables it.  It is given the context itself: it reads the expansion (`readCtx`), and the
+nodes. -/
 def mergeMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
   let whole := ctx
   let ctx := readCtx ctx
   let ku := if D.kuUnique then
-      (mergePairs ctx v.logged).map fun (t, i, j) => Reduction.kuUnique t i j
+      (mergePairs ctx (keyed registry.theory v.logged)).map fun (t, i, j) =>
+        Reduction.kuUnique t i j
     else []
   let kd := if D.kdUnique then
-      (mergePairs ctx (concludedKD v whole)).map fun (t, i, j) => Reduction.kdUnique t i j
+      (mergePairs ctx (keyed registry.theory (concludedKD v whole))).map fun (t, i, j) =>
+        Reduction.kdUnique t i j
     else []
   ku ++ kd
 
@@ -880,9 +885,10 @@ def kdRecords (v : Resolved Sig) (ctx : Ctx Sig) :
     | _ => []
 
 /-- **The ordering moves** (deconstruction before construction): `kdBeforeKu t i j` for every
-logged `KU` at `#j` and every `KD` of the same term after the context's definitions that the
-context has in a state, or as a conclusion of a node, at another slot `#i`, when the criteria's
-evidence enables it, unless the context already has what the move adds.
+logged `KU` at `#j` and every `KD` of the same term after the context's definitions, modulo the
+theory (`keyAt`), that the context has in a state, or as a conclusion of a node, at another slot
+`#i`, when the criteria's evidence enables it, unless the context already has what the move
+adds.
 
 * For a `KD` in a state, the term is an application the evidence says is no transparent one
   (`nonTransparentHead`).  The step at `#j` is then a `coerce`, as on Tamarin's normal
@@ -910,8 +916,10 @@ Where the move means the order after a conclusion that a node at `#i` has under 
 only, it is proposed under that pattern (`misread`), so that the
 checker adds the order (for a term of no `coerce` it adds the order under either pattern); and
 for a term of a `coerce`, only where the step at `#j` is a `coerce` already, since otherwise the
-`coerce` is what the move adds.  It is given the context itself: it reads the expansion
-(`readCtx`), and the nodes, which say where a `coerce` is. -/
+`coerce` is what the move adds.  The checker reads the `KU` under the move's own pattern after
+the definitions, so the conclusion's pattern serves only where it resolves to the `KU`'s term;
+a conclusion equal to it modulo the theory only gets no move there.  It is given the context
+itself: it reads the expansion (`readCtx`), and the nodes, which say where a `coerce` is. -/
 def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
   let whole := ctx
@@ -919,22 +927,26 @@ def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
   if !D.kdBeforeKu then [] else
   let kds := kdRecords v whole
   if kds.isEmpty then [] else
+  -- the terms are compared modulo the theory, by their keys at one offset
+  let off := freshOffset (v.logged.map (·.1) ++ kds.map (·.1))
+  let kks := kds.map fun e => (keyAt registry.theory off e.1, e)
   -- those a step concludes: the ordering is for every term there
-  let concluded := kds.filter fun (_, _, _, inState) => !inState
+  let concluded := kks.filter fun (_, _, _, _, inState) => !inState
   -- the checker, under the pattern `u`, would read a `KD` in the state at `#i` where a node at `#i`
   -- has the conclusion under another pattern only
   let misread := fun (u : Sig.GTermPattern) (i j : TimeMetaId) =>
     ctx.contains (Constraint.observed (.KU u) j) && !whole.hasConclusion (.KD u) i &&
       whole.hasPremise (.KD u) i
   v.logged.flatMap fun (r, t, j) =>
+    let k := keyAt registry.theory off r
     if !nonTransparentHead registry D.transparent r then
-      concluded.filterMap fun (r', t', i, _) =>
-        if r' != r || i == j || ctx.contains (Constraint.ltIdx i j) then none
-        else some (.kdBeforeKu (if misread r i j then t' else r) i j)
+      concluded.filterMap fun (k', r', t', i, _) =>
+        if k' != k || i == j || ctx.contains (Constraint.ltIdx i j) then none
+        else some (.kdBeforeKu (if misread r i j && r' == r then t' else r) i j)
     else
     let coerced := (nodesAt whole j).any (·.rule == AttackerRules.coerce Sig)
-    kds.filterMap fun (r', t', i, inState) =>
-      if r' != r || i == j then none else
+    kks.filterMap fun (k', r', t', i, inState) =>
+      if k' != k || i == j then none else
       -- what the move adds is there: the `coerce`, with its `KD` in the state at `#j`, or the order
       let done := coerced &&
         (if inState then kds.any fun (r'', _, i', st) => st && i' == j && r'' == r
@@ -942,7 +954,10 @@ def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
       if done then none
       else
         let u := if t' == t && nonTransparentHead registry D.transparent t then t else r
-        some (.kdBeforeKu (if !inState && coerced && misread u i j then t' else u) i j)
+        if !inState && coerced && misread u i j then
+          -- the conclusion's own pattern names the `KU` only where it is one with `r`
+          if r' == r then some (.kdBeforeKu t' i j) else none
+        else some (.kdBeforeKu u i j)
 
 /-- The logged `KU t` at `#s` is solved without an origin of its own: the criteria split `t`, or
 merge the logging into an older one. -/

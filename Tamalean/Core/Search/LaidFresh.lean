@@ -223,7 +223,8 @@ theorem lt_dummyBase {p : Sig.GTermPattern} (hp : p ∈ X.flatMap constraintArgs
 the class observes a `KU` of it, of a pattern of the leaf, and no node's step generates it. -/
 theorem SolvedLaid.ownName (h : SolvedLaid registry X cert)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
-    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = []) {n : Nat}
+    (hm : mergePairs (readCtx X)
+      (keyed registry.theory (Resolved.of registry (readCtx X)).logged) = []) {n : Nat}
     (hn : n ∈ ownNamesOf registry (layoutData registry X cert)) :
     (GTerm.fresh n) ∉ nodeNames registry X cert ∧
       ∃ p ∈ X.flatMap constraintArgs,
@@ -434,7 +435,8 @@ base (`SolvedLaid.ownName`), two classes whose nodes are `fr` steps generate two
 theorem SolvedLaid.freshUnique (h : SolvedLaid registry X cert)
     (hfF : registry.frFromFresh) (hfo : registry.frOnlyFromFr)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
-    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hm : mergePairs (readCtx X)
+      (keyed registry.theory (Resolved.of registry (readCtx X)).logged) = [])
     (hfg : freshGoals (leafView registry X cert) = []) (hsides : SidesRecorded X) :
     freshUniqueB (labelsD registry (laidTrace registry X cert)) = true := by
   refine pairwiseB_of _ fun a ha b hb hab => ?_

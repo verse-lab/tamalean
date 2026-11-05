@@ -11,6 +11,7 @@ import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.ReachedSound
 import Tamalean.Core.Search.SolvedFormSound
+import Tamalean.Core.Search.GraphProgress
 
 /-!
 # The classes of a solved leaf without a node
@@ -212,6 +213,17 @@ theorem classRep_eq_of_logged {ctx : Ctx Sig}
       rw [this]
   rw [key _ _ h₁, key _ _ h₂]
 
+/-- **Two loggings of one term after the definitions are of one class**, where the merges of
+the criteria, which compare the terms modulo the theory (`keyed`), are done: the two loggings have
+one key. -/
+theorem classRep_eq_of_keyed {T : GTheory Sig} {ctx : Ctx Sig}
+    {logged : List (Sig.GTermPattern × Sig.GTermPattern × TimeMetaId)}
+    (hm : mergePairs ctx (keyed T logged) = []) {r t₁ t₂ : Sig.GTermPattern}
+    {s₁ s₂ : TimeMetaId}
+    (h₁ : (r, t₁, s₁) ∈ logged) (h₂ : (r, t₂, s₂) ∈ logged) :
+    classRep (slotClasses ctx) s₁.val = classRep (slotClasses ctx) s₂.val :=
+  classRep_eq_of_logged hm (keyed_of_mem h₁) (keyed_of_mem h₂)
+
 end Merges
 
 /-! ## Two observed `KU` of one value are one term -/
@@ -269,6 +281,24 @@ theorem SolvedPre.res_openEq_of_evalT (h : SolvedPre registry X cert)
     (hsh.resolveN_constructorOnly registry.theory _ hcc)
     (hsh.resolveN_constructorOnly registry.theory _ huc)
     (patWithin_resolveN hdefsW _ c hcw) (patWithin_resolveN hdefsW _ u huw) hcu
+
+/-- **Two observed `KU` of the leaf whose terms are one modulo the theory after the definitions
+are one term after them**: both resolved terms pass the shape tests, on which the carrier's open
+equality is equality (`TermFacts.openEqSyntactic`). -/
+theorem SolvedPre.res_eq_of_sameModulo (h : SolvedPre registry X cert) {a b : Sig.GTermPattern}
+    {i j : TimeMetaId} (ha : Constraint.formula (.atom true (.action (.KU a) i)) ∈ readCtx X)
+    (hb : Constraint.formula (.atom true (.action (.KU b) j)) ∈ readCtx X)
+    (hab : sameModulo registry.theory ((leafView registry X cert).res a)
+      ((leafView registry X cert).res b) = true) :
+    (leafView registry X cert).res a = (leafView registry X cert).res b := by
+  simp only [sameModulo, Bool.or_eq_true, decide_eq_true_eq] at hab
+  rcases hab with hab | hab
+  · exact hab
+  · have hpa : (GActionPattern.KU a).passes ShapeTest.scope = true := h.shape.expand _ ha
+    have hpb : (GActionPattern.KU b).passes ShapeTest.scope = true := h.shape.expand _ hb
+    simp only [GActionPattern.passes_KU] at hpa hpb
+    exact h.facts.openEqSyntactic _ _ (h.shape.expand.resolveN _ _ hpa)
+      (h.shape.expand.resolveN _ _ hpb) hab
 
 /-- **Two patterns of the leaf with one value under the construction's valuation are one after
 the definitions**, where the construction's names are faithful: they are equal as open terms after
@@ -346,14 +376,13 @@ theorem SolvedPre.isFreshAtom_of_isFresh (h : SolvedPre registry X cert) {p : Si
   split at hsort <;> simp_all [isFreshAtom]
 
 /-- **Two observed `KU` of the leaf of one value are of one class**, where the merges are done
-and the construction's names are faithful: they are of one term after the definitions
-(`SolvedPre.res_eq_of_eval`), which the merges identify (`classRep_eq_of_logged`).  The one place
-the replay reads that normalization commutes with every constructor: with merges that compare
-the terms modulo the theory it reads the two terms' equality as open terms
-(`SolvedPre.res_openEq_of_evalT`) instead. -/
+and the construction's names are faithful: their terms after the definitions are equal as open
+terms (`SolvedPre.res_openEq_of_evalT`), so they have one key (`keyAt_eq_iff`), which the merges
+identify (`classRep_eq_of_logged`, on the keyed loggings). -/
 theorem SolvedPre.classRep_eq_of_ku (h : SolvedPre registry X cert)
     (hfaith : OpenNamesFaithful registry X)
-    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hm : mergePairs (readCtx X)
+      (keyed registry.theory (Resolved.of registry (readCtx X)).logged) = [])
     {c u : Sig.GTermPattern} {s₁ s₀ : TimeMetaId}
     (hc : Constraint.formula (.atom true (.action (.KU c) s₁)) ∈ X)
     (hu : Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X)
@@ -362,11 +391,17 @@ theorem SolvedPre.classRep_eq_of_ku (h : SolvedPre registry X cert)
     classRep (slotClasses (readCtx X)) s₁.val = classRep (slotClasses (readCtx X)) s₀.val := by
   obtain ⟨hcw, hcc⟩ := h.ku_arg hc
   obtain ⟨huw, huc⟩ := h.ku_arg hu
-  have hres := h.res_eq_of_eval hfaith hcw hcc huw huc hval
+  have hopen := h.res_openEq_of_evalT hfaith hcw hcc huw huc hval
   have h₁ := mem_logged (registry := registry) (cert := cert) (Ctx.mem_expand_of_mem hc rfl)
   have h₂ := mem_logged (registry := registry) (cert := cert) (Ctx.mem_expand_of_mem hu rfl)
-  rw [hres] at h₁
-  exact classRep_eq_of_logged hm h₁ h₂
+  -- the two terms have one key, at the offset of the loggings
+  have hk := (keyAt_eq_iff registry.theory
+    (freshCeil_le_freshOffset (List.mem_map_of_mem (f := (·.1)) h₁))
+    (freshCeil_le_freshOffset (List.mem_map_of_mem (f := (·.1)) h₂))).mpr hopen
+  have k₁ := keyed_of_mem (T := registry.theory) h₁
+  have k₂ := keyed_of_mem (T := registry.theory) h₂
+  rw [hk] at k₁
+  exact classRep_eq_of_logged hm k₁ k₂
 
 end Faithful
 
@@ -423,7 +458,8 @@ done and the construction's names are faithful: the node's slot observes the act
 which has no node. -/
 theorem SolvedPre.not_logged_by_node (h : SolvedPre registry X cert)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
-    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = []) {r : Nat}
+    (hm : mergePairs (readCtx X)
+      (keyed registry.theory (Resolved.of registry (readCtx X)).logged) = []) {r : Nat}
     (hnone : (leafView registry X cert).steps.find? (·.1 == r) = none)
     {u : Sig.GTermPattern} {s₀ : TimeMetaId}
     (hs₀ : Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X)
@@ -458,7 +494,8 @@ names are faithful: `loggingStep` finds no copy of a node's step that logs it
 (`SolvedPre.not_logged_by_node`), and the step is of a rule of the registry. -/
 theorem SolvedLaid.stepless_kuStep (h : SolvedLaid registry X cert)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
-    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = []) {r : Nat}
+    (hm : mergePairs (readCtx X)
+      (keyed registry.theory (Resolved.of registry (readCtx X)).logged) = []) {r : Nat}
     (hr : r ∈ laidOrder X)
     (hnone : (leafView registry X cert).steps.find? (·.1 == r) = none) {A : GActionPattern Sig}
     (hA : classAction? (readCtx X) (leafView registry X cert).cls r = some A) :
@@ -612,7 +649,8 @@ and only `fr` concludes `Fr`), whose step generates the name, which no class's d
 takes (`SolvedLaid.stepless_kuStep`). -/
 theorem SolvedLaid.genFresh_alone (h : SolvedLaid registry X cert)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
-    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hm : mergePairs (readCtx X)
+      (keyed registry.theory (Resolved.of registry (readCtx X)).logged) = [])
     (hu : EdgesUnified registry.theory X) (hsup : unsuppliedOccurrences X = [])
     (hfrfr : registry.frOnlyFromFr) {r : Nat}
     {u : Sig.GTermPattern} {s₀ : TimeMetaId}
@@ -726,7 +764,8 @@ the merges are done and every rule that concludes a `KU` logs it (`GRuleRegistry
 node's step would log it too (`SolvedPre.not_logged_by_node`). -/
 theorem SolvedPre.not_concluded (h : SolvedPre registry X cert)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
-    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hm : mergePairs (readCtx X)
+      (keyed registry.theory (Resolved.of registry (readCtx X)).logged) = [])
     (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X) {r : Nat}
     (hnone : (leafView registry X cert).steps.find? (·.1 == r) = none)
     {u : Sig.GTermPattern} {s₀ : TimeMetaId}
@@ -778,7 +817,8 @@ settled as a name or a variable, whose value is a name, or as an application of 
 criteria split (`kuStanding`). -/
 theorem SolvedPre.stepless_func (h : SolvedPre registry X cert)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
-    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hm : mergePairs (readCtx X)
+      (keyed registry.theory (Resolved.of registry (readCtx X)).logged) = [])
     (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X) {D : CriteriaData Sig}
     (hexpl : explainedFailure registry D (leafView registry X cert) X
       (cert.withNodes X) = none) {r : Nat}
@@ -906,8 +946,9 @@ the eager splits are done (`eagerSplitMoves`) and the merges too: the oldest log
 application is split (it is merged into no older one), so the `KU` of each argument is logged at
 a slot ordered before it (`splitDone`), and the oldest logging is in the class
 (`classRep_eq_of_logged`). -/
-theorem args_logged
-    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+theorem args_logged (hpre : SolvedPre registry X cert)
+    (hm : mergePairs (readCtx X)
+      (keyed registry.theory (Resolved.of registry (readCtx X)).logged) = [])
     {D : CriteriaData Sig}
     (hsplit : eagerSplitMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = [])
     {u : Sig.GTermPattern} {s₀ : TimeMetaId}
@@ -942,7 +983,7 @@ theorem args_logged
   simp only [beq_iff_eq] at hx₀r
   subst hx₀r
   -- its class is the class's
-  have hcls := classRep_eq_of_logged hm hx₀l hu₀
+  have hcls := classRep_eq_of_keyed hm hx₀l hu₀
   -- the eager split of it is done
   have hcond : (D.transparent.isEmpty && D.unions.isEmpty) = false := by
     have : D.transparent ≠ [] := fun h' => by rw [h'] at htr; cases htr
@@ -961,7 +1002,7 @@ theorem args_logged
     refine Bool.eq_false_iff.mpr fun hma => ?_
     unfold kuMergedAway at hma
     simp only [Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_true,
-      List.contains_iff_mem, List.any_eq_true, beq_iff_eq] at hma
+      List.contains_iff_mem, List.any_eq_true] at hma
     obtain ⟨-, hne, hold⟩ := hma
     -- an older logging of the application
     have key : ∀ t' i, Constraint.formula (.atom true (.action (.KU t') i)) ∈ readCtx X →
@@ -1007,7 +1048,9 @@ theorem args_logged
       rw [readCtx_readCtx, readCtx_readCtx] at hc
       refine key t' i hc hlt ?_
       rw [← hres₀]
-      simpa [readCtx_readCtx, View.res, View.of] using hrt
+      exact hpre.res_eq_of_sameModulo hc
+        (Ctx.mem_expand_of_mem (of_mem_logged (registry := registry) (cert := cert) hx₀l).1 rfl)
+        (by simpa [readCtx_readCtx, View.res, View.of] using hrt)
   have hdone := ite_eq_right_iff.mp hentry
   simp only [hnot, Bool.not_false, Bool.and_true, Bool.not_eq_true', reduceCtorEq,
     imp_false, Bool.not_eq_false] at hdone
@@ -1060,7 +1103,8 @@ criteria's split logs before the class (`args_logged`) by steps that conclude th
 theorem SolvedLaid.steplessSupplied (h : SolvedLaid registry X cert)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hu : EdgesUnified registry.theory X)
-    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hm : mergePairs (readCtx X)
+      (keyed registry.theory (Resolved.of registry (readCtx X)).logged) = [])
     (hsup : unsuppliedOccurrences X = []) (hfrfr : registry.frOnlyFromFr)
     (hkl : registry.kuLogged) (hkc : registry.kuConcluded) (hnodes : NodesOfRegistry registry X)
     {D : CriteriaData Sig}
@@ -1120,7 +1164,8 @@ theorem SolvedLaid.steplessSupplied (h : SolvedLaid registry X cert)
       rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at hco
       have hlen : l < us.length := by rw [hwf.1]; exact hl
       obtain ⟨t', p, j, hX, hrt, hlt, hcls⟩ := args_logged (registry := registry) (X := X)
-        (cert := cert) hm hsplit hs₀ hres htr (h.facts.argwise g (by simpa using hco.1)) hlen
+        (cert := cert) h.toSolvedPre hm hsplit hs₀ hres htr
+        (h.facts.argwise g (by simpa using hco.1)) hlen
       obtain ⟨k, hc⟩ := h.ku_concluded hkc hX
       refine ⟨(laidRealization registry X cert).iv p, k, ?_, ?_⟩
       · have hj : j ∈ X.flatMap Constraint.freeSlots :=

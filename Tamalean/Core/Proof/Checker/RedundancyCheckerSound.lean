@@ -314,6 +314,26 @@ theorem logsKUAfter_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     exact ho
   · simp at hb
 
+/-- **The same modulo the theory** (`logsKUModulo`): the step at `#j` logs `KU` of the value of
+`t`, as the two patterns have one normal form under every valuation (`sameModulo_sound`). -/
+theorem logsKUModulo_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    {res : Sig.GTermPattern → Sig.GTermPattern}
+    (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
+    {t : Sig.GTermPattern} {j : TimeMetaId}
+    (h : logsKUModulo registry.theory res ctx (res t) j = true) :
+    ∃ hj : iv j < dt.length,
+      GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'hj).label := by
+  obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp h
+  split at hb
+  · rename_i a s
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
+    obtain ⟨rfl, ha⟩ := hb
+    have ho := henv _ hc
+    simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, evalT_actKU] at ho
+    rw [← hres t, ← sameModulo_sound _ ha tv, hres a]
+    exact ho
+  · simp at hb
+
 /-- A logging read after the definitions is at a slot of the context. -/
 theorem logsKUAfter_slot {res : Sig.GTermPattern → Sig.GTermPattern} {t : Sig.GTermPattern}
     {j : TimeMetaId} (h : logsKUAfter res ctx t j = true) : ∃ c ∈ ctx, j ∈ c.timeMetas := by
@@ -333,7 +353,8 @@ theorem concludesKDAfter_sound (htr : registry.DetailedTraces dt)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {res : Sig.GTermPattern → Sig.GTermPattern}
     (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
-    {t : Sig.GTermPattern} {i : TimeMetaId} (h : concludesKDAfter res ctx (res t) i = true) :
+    {t : Sig.GTermPattern} {i : TimeMetaId}
+    (h : concludesKDAfter registry.theory res ctx (res t) i = true) :
     ∃ hi : iv i < dt.length,
       GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv i]'hi).conclusion := by
   obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp h
@@ -344,10 +365,9 @@ theorem concludesKDAfter_sound (htr : registry.DetailedTraces dt)
       obtain ⟨F, hF, hb⟩ := List.any_eq_true.mp hb
       cases F with
       | KD a =>
-          simp only [decide_eq_true_eq] at hb
           have ho := Node.conclusion_mem htr (henv _ hc) hF
           simp only [evalT_KD] at ho
-          rw [← hres t, ← hb, hres a]
+          rw [← hres t, ← sameModulo_sound _ hb tv, hres a]
           exact ho
       | _ => simp at hb
   | _ => simp at hb
@@ -358,7 +378,8 @@ theorem holdsKDAfter_sound (htr : registry.DetailedTraces dt)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {res : Sig.GTermPattern → Sig.GTermPattern}
     (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
-    {t : Sig.GTermPattern} {i : TimeMetaId} (h : holdsKDAfter res ctx (res t) i = true) :
+    {t : Sig.GTermPattern} {i : TimeMetaId}
+    (h : holdsKDAfter registry.theory res ctx (res t) i = true) :
     ∃ s, GSteps registry initialState (dt.take (iv i)) s ∧
       GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ s := by
   obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp h
@@ -369,11 +390,10 @@ theorem holdsKDAfter_sound (htr : registry.DetailedTraces dt)
     obtain ⟨F, hF, hFb⟩ := List.any_eq_true.mp hany
     split at hFb
     · rename_i a
-      simp only [decide_eq_true_eq] at hFb
       obtain ⟨st, hst, hmem⟩ := Node.premise_inState htr (henv _ hc) hF
       refine ⟨st, hst, ?_⟩
       simp only [evalT_KD] at hmem
-      rw [← hres t, ← hFb, hres a]
+      rw [← hres t, ← sameModulo_sound _ hFb tv, hres a]
       exact hmem
     · simp at hFb
   · simp at hb
@@ -732,8 +752,8 @@ theorem kuUnique_extends (registry : GRuleRegistry Sig) {enabled : Bool}
       simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
         evalT_actKU] at hoi hoj
       exact ⟨hoi, hoj⟩
-    · exact ⟨logsKUAfter_sound hex (resolveN_ctxDefs_sound hex _) hi,
-        logsKUAfter_sound hex (resolveN_ctxDefs_sound hex _) hj⟩
+    · exact ⟨logsKUModulo_sound hex (resolveN_ctxDefs_sound hex _) hi,
+        logsKUModulo_sound hex (resolveN_ctxDefs_sound hex _) hj⟩
   obtain ⟨⟨hi', hli⟩, hj', hlj⟩ := hboth
   have heq := hev hen dt hv hn _ _ hi' hj' _ hli hlj
   exact ⟨_, List.mem_singleton_self _, .cons hnext henv (Constraint.eqIdx_holds heq)⟩
