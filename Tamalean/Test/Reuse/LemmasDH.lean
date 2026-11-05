@@ -126,7 +126,7 @@ local instance (priority := high) : DefaultGraphSourcesUnderCriteria DH.baseRegi
 error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out 1` — case-split the sources of Out(?33)
   raise it (`certify 52`) or continue by hand
   the leaf is not solved: supplies: no edge ends at the premise Out(?33) (position 0) of the step at #50
-attack extraction: the trace built from this leaf is no attack: step 23 (irecv) cannot fire: its premise Out(~33) is not in the state (and none of the other 52 open leaves gives one)
+attack extraction: the trace built from this leaf is no attack: step 23 (irecv) cannot fire: its premise Out(~33) is not in the state (and none of the other 50 open leaves gives one)
 path from the goal (51 steps):
   1. decompose ((∀#2. (¬Corrupt($?0) @ #2 ∨ #2 ≮ #0)) ∧ (∀#2. (¬Corrupt($?1) @ #2 ∨ #2 ≮ #0)))
   2. `origin Commit` — the step that emitted Commit($R, $I, pair($?0, pair($?1, exp(exp($g, ~?15), ~?8)))) → Bob_recv at #0
@@ -273,7 +273,7 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: St_Bob_1(~?3, $?1, $?0, ~?6, ~?7, ~?8, exp($g, ~?15)), In(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?15)), ~?7))
     actions:  Commit($R, $I, pair($?0, pair($?1, exp(exp($g, ~?15), ~?8)))), Secret($?0, $?1, exp(exp($g, ~?15), ~?8))
 constraints: (#50, 0) ~~> (#7, 0); irreducible exp($g, ~?15); irreducible exp($g, mult(~?15, ~?8)); exp($g, mult(~?15, ~?8)) = exp(exp($g, ~?15), ~?8); (#45, 0) ~~> (#44, 0); (∀#2. (¬Corrupt($?0) @ #2 ∨ #2 ≮ #0)); (∀#2. (¬Corrupt($?1) @ #2 ∨ #2 ≮ #0))
-52 other open leaves, in the search's order:
+50 other open leaves, in the search's order:
   - out of fuel: this path used up its fuel; the search's next move there: decompose exp($g, ~?15) = exp($?33, inv(~?8)) as the irreducible exp($g, ~?15) = exp($?33, inv(~?8))
   - out of fuel: this path used up its fuel; the search's next move there: split exp($g, ~?15) = exp(~?33, inv(~?8)) on the ways to identify its nonces
   - out of fuel: this path used up its fuel; the search's next move there: decompose exp(?33, ?34) = exp(exp($g, ~?15), ~?8) as the irreducible exp(?33, ?34) = exp($g, mult(~?15, ~?8))
@@ -286,7 +286,7 @@ constraints: (#50, 0) ~~> (#7, 0); irreducible exp($g, ~?15); irreducible exp($g
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(mult(exp($g, mult(~?8, ~?15)), inv(DH_neutral())))
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 5` — the step that emitted KU(mult(exp($g, mult(~?8, ~?15)), inv(sign(?35, ?36))))
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 4` — the step that emitted KU(mult(exp($g, mult(~?8, ~?15)), inv(pk(?35))))
-  … and 40 more
+  … and 38 more
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
