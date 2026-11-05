@@ -2028,12 +2028,18 @@ def liftFullAttackerWitness (goal : Witness.Tactic.WitnessGoal) :
     return ({ goal with registry := base, inst? }, some base)
 
 /-- **The model without its ground equations** that `registry` declares (`GroundBase`), where
-it declares one. -/
+it declares one whose theory is no destructor layer (`dh.spthy`'s, over Diffie–Hellman).  Over a
+destructor layer, `registry` has a source table of its own (`source_table`), and the search runs
+over it. -/
 def groundBase? (registry : Expr) : MetaM (Option Expr) := do
   let sig := (← whnfR (← inferType registry)).getAppArgs[0]!
   let base ← mkFreshExprMVar (mkApp (mkConst ``GRuleRegistry) sig)
   let some _ ← synthInstance? (mkApp3 (mkConst ``GroundBase) sig registry base) | return none
-  return some (← instantiateMVars base)
+  let base ← instantiateMVars base
+  let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig base
+  if (← kernelWhnf (mkApp2 (mkConst ``GTheory.constructorStructural) sig theory)).isConstOf
+      ``Bool.true then return none
+  return some base
 
 /-- **`certify` on a goal a trace proves** (`Witness.Tactic.witnessGoal?`,
 `Witness.Tactic.nonRedundantGoal?`): an exists-trace lemma, or the negation of an all-traces
@@ -2078,8 +2084,12 @@ proves that no trace of the registry's attacker will do, that says nothing about
 attacker unless the bridge to it applies to the formula (`fullAttackerBridge?`), and the report
 says which.
 
-**Over a model with ground equations** (`GroundBase registry base`, which `tamarin_theory`
-declares) a goal over every trace is searched for over `base`, the model without them, whose
+**Over a model with ground equations** the search runs over the model itself where `base`, the
+model without them (`GroundBase registry base`, which `tamarin_theory` declares), is a destructor
+layer: the model then has a source table of its own (`source_table`), and a trace of `base` may be
+none of the model's (an honest signature's check is `true` in the model, and not in `base`).
+Where `base`'s theory has equations of its own (`dh.spthy`: signing over Diffie–Hellman), the
+model has no source table yet, and a goal over every trace is searched for over `base`, whose
 sources the search has (`groundBase?`); the kernel checks the trace over `registry` itself, as
 `witness` does.  Where the search over `base` proves the opposite lemma, that says nothing about
 `registry`, and the report says so. -/
@@ -2091,8 +2101,9 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
   let g ← getMainGoal
   let noun := if goal.attack then "attack" else "witness"
   let sig := (← whnfR (← inferType goal.registry)).getAppArgs[0]!
-  -- a goal over every trace of a model with ground equations is searched for over the model
-  -- without them; the kernel checks the trace over the goal's registry
+  -- a goal over every trace of a model with ground equations over a theory with equations of its
+  -- own is searched for over the model without them; the kernel checks the trace over the goal's
+  -- registry
   let base? ← if goal.criteria?.isSome then pure none else groundBase? goal.registry
   let searched := base?.getD goal.registry
   -- the all-traces lemma whose failed search gives the trace

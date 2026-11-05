@@ -49,10 +49,15 @@ turns its own `IsNormalizingFor` into the instance a generated model registers. 
 
 /-- **The model without its ground equations**: `base` has the rules of `registry`, over the
 theory without the ground equations.  `tamarin_theory` declares it for every model with ground
-equations (`baseRegistry` for `registry`), whose sources are the base model's.  `certify` reads
-it to choose where its search for a trace runs: for an exists-trace goal over `registry`, or the
-negation of a lemma, it searches over `base`, and the kernel checks the trace it finds over
-`registry` itself.  No proof depends on the class. -/
+equations (`baseRegistry` for `registry`).  `source_table` reads it: over a registry whose theory
+is no destructor layer, it makes a table where `base`'s theory is one, since the ground equations
+bring no deconstruction rule and the chains are `base`'s.  `certify` reads it to choose where its
+search for a trace runs, for an exists-trace goal over `registry` or the negation of a lemma:
+over `registry`, with its table, where `base`'s theory is a destructor layer; over `base`, where
+it has equations of its own (`dh.spthy`: signing over Diffie–Hellman), and the kernel checks the
+trace it finds over `registry` itself.  Such a `registry` has no source table: that is the
+remaining limitation of the route, until composed theories get their sources generically, from
+generated tables.  No proof depends on the class. -/
 class GroundBase (registry : GRuleRegistry Sig) (base : outParam (GRuleRegistry Sig)) : Prop where
   /-- The two registries have the same rules. -/
   rules_eq : base.rules = registry.rules
