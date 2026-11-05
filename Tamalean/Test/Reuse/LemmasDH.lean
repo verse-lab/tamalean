@@ -112,8 +112,7 @@ def noPossibility : List (GraphSource DH.protocolSig) :=
 instance : CertifiedGraphSourcesOn DH.baseRegistry
     (HasRedundancyCriteria.criteria (registry := DH.baseRegistry)).NonRedundant noPossibility :=
   ⟨fun g hg => CertifiedGraphSourcesOn.extendsOn (sources := graphSourcesUnderCriteria) g
-    (by simp only [noPossibility, List.mem_append, List.mem_cons, List.not_mem_nil,
-          or_false] at hg
+    (by simp only [noPossibility, List.mem_append] at hg
         simp only [graphSourcesUnderCriteria, List.mem_append, List.mem_cons, List.not_mem_nil,
           or_false]
         tauto)⟩
