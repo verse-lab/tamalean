@@ -19,8 +19,10 @@ every context the checker reaches from one in normal form is in normal form (`Re
 What the normal form leaves as written is so by definition, and so part of the statement:
 * a normal-form condition (`irreducible`, `irreducibleAC`): it says that the term as written is a
   normal form, which a later substitution must be able to falsify;
-* an atom of a formula that mentions a variable the formula binds: normalizing it could drop the
-  variable from a guard; its instances are written in normal form when they are added;
+* the terms of an atom of a formula that mention a variable the formula binds: normalizing them
+  could drop the variable from a guard; their largest subterms that mention none are in normal
+  form (`GTermPattern.normFree`), and the atom's instances are written in normal form when they
+  are added;
 * an edge and a chain, which name no term;
 * a term whose normal form applies a destructor, puts a symbol at another arity or names a
   metavariable or a name the term does not, or does not read back as itself (`normNodeTerm`);

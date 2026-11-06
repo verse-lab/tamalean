@@ -19,10 +19,11 @@ Two exceptions, by design:
 * a normal-form condition (`irreducible`, `irreducibleAC`) stays as written: it says that the term
   as written is in normal form, and a later substitution must be able to falsify it
   (`irreducibleClash`);
-* an atom of a formula that mentions a variable a binder of the formula binds stays as written:
-  normalizing can drop the variable from a guard (`verify(sign(x, k), x, pk(k))` is `true`;
-  under xor, `x ⊕ x` is `0`), and the instances of the atom are written in normal form when an
-  opening or an instantiation adds them.
+* an atom of a formula that mentions a variable a binder of the formula binds keeps the variable
+  where it stands: normalizing the term over it can drop the variable from a guard
+  (`verify(sign(x, k), x, pk(k))` is `true`; under xor, `x ⊕ x` is `0`).  Its largest subterms
+  that mention no such variable are written in normal form (`GTermPattern.normFree`), and the
+  instances of the atom are written in normal form when an opening or an instantiation adds them.
 
 Over a carrier whose constructors have no equations (`GTheory.constructorStructural`) the
 normalizer is the identity on the terms the checker writes, and nothing is computed.
@@ -39,12 +40,48 @@ open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
 
-/-- **An atom in normal form**, where it mentions no variable of `bound`; otherwise as written. -/
+mutual
+/-- **A term over variables of `bound`, its largest subterms without one in normal form**
+(`normNodeTerm`): a term that mentions no variable of `bound` is read in normal form; one that
+mentions one keeps its head and its variables, its arguments read so in turn. -/
+def _root_.Tamalean.Core.GTermPattern.normFree (T : GTheory Sig) (bound : List TermMetaId) :
+    Sig.GTermPattern → Sig.GTermPattern
+  | .func f args =>
+      if (GTermPattern.metasList args).any bound.contains then
+        .func f (GTermPattern.normFreeList T bound args)
+      else normNodeTerm T (.func f args)
+  | .metaVar m =>
+      if (GTermPattern.metaVar m : Sig.GTermPattern).metas.any bound.contains then .metaVar m
+      else normNodeTerm T (.metaVar m)
+  | .fresh n => normNodeTerm T (.fresh n)
+  | .const s => normNodeTerm T (.const s)
+
+/-- `GTermPattern.normFree` of every pattern of the list. -/
+def _root_.Tamalean.Core.GTermPattern.normFreeList (T : GTheory Sig) (bound : List TermMetaId) :
+    List Sig.GTermPattern → List Sig.GTermPattern
+  | [] => []
+  | p :: ps => p.normFree T bound :: GTermPattern.normFreeList T bound ps
+end
+
+/-- An action over variables of `bound`, its largest subterms without one in normal form. -/
+def _root_.Tamalean.Core.GActionPattern.normFree (T : GTheory Sig) (bound : List TermMetaId) :
+    GActionPattern Sig → GActionPattern Sig
+  | .Fresh t => .Fresh (t.normFree T bound)
+  | .K t => .K (t.normFree T bound)
+  | .KU t => .KU (t.normFree T bound)
+  | .ProtoAction a args => .ProtoAction a (args.map (·.normFree T bound))
+
+/-- **An atom in normal form**, where it mentions no variable of `bound`; otherwise with its
+largest subterms that mention none in normal form (`GTermPattern.normFree`): the variable stays
+where it is, so a guard keeps it. -/
 def _root_.Tamalean.Core.FormulaAtom.toNormal (T : GTheory Sig) (bound : List TermMetaId) :
     FormulaAtom Sig → FormulaAtom Sig
-  | .action A i => if A.metas.any bound.contains then .action A i else .action (A.normNode T) i
+  | .action A i =>
+      if A.metas.any bound.contains then .action (A.normFree T bound) i
+      else .action (A.normNode T) i
   | .mEq l r =>
-      if l.metas.any bound.contains || r.metas.any bound.contains then .mEq l r
+      if l.metas.any bound.contains || r.metas.any bound.contains then
+        .mEq (l.normFree T bound) (r.normFree T bound)
       else .mEq (normNodeTerm T l) (normNodeTerm T r)
   | .tLt i j => .tLt i j
   | .tEq i j => .tEq i j
