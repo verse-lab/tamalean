@@ -325,19 +325,6 @@ end Heads
 
 /-! ## The variants of an application -/
 
-/-- Equal images of two lists under `g` and `h` give equal images of the pairs of their zip. -/
-theorem eq_of_mem_zip_of_map_eq₂ {α β γ : Type _} (g : α → γ) (h : β → γ) :
-    ∀ {as : List α} {bs : List β}, as.map g = bs.map h → ∀ {x y}, (x, y) ∈ as.zip bs →
-      g x = h y
-  | [], _, _, _, _, hm => by simp at hm
-  | _ :: _, [], _, _, _, hm => by simp at hm
-  | a :: as, b :: bs, hgh, x, y, hm => by
-      simp only [List.map_cons, List.cons.injEq] at hgh
-      simp only [List.zip_cons_cons, List.mem_cons, Prod.mk.injEq] at hm
-      rcases hm with ⟨rfl, rfl⟩ | hm
-      · exact hgh.1
-      · exact eq_of_mem_zip_of_map_eq₂ g h hgh.2 hm
-
 @[simp] theorem evalNormalList_eq (T : GTheory Sig) (ps : List Sig.GTermPattern) :
     evalNormalList T ps = ps.all (evalNormal T) := by
   induction ps with
@@ -445,37 +432,6 @@ theorem variantSubst_eval (T : GTheory Sig) {k : Nat} {c : Variant Sig.toGTermSi
     exact hσ m hm
   · simp only [GTermPattern.eval_metaVar, normVal, extendVal_add]
     exact hσ m hm
-
-/-- A head `variantArgHead` reads off a variant's argument pattern is the head of its normal
-form, under values that satisfy the variant's normal-form conditions. -/
-theorem variantArgHead_sound (T : GTheory Sig) {c : Variant Sig.toGTermSignature}
-    {σ : Sig.TermValuation} (hn : ∀ p ∈ c.normal, T.normTerm (p.eval σ) = p.eval σ)
-    {g : Sig.FunSym} :
-    ∀ {p : Sig.GTermPattern}, variantArgHead T c p = some g →
-      ∃ bs, T.normTerm (p.eval σ) = .func g bs
-  | .metaVar _, h | .fresh _, h | .const _, h => by simp [variantArgHead] at h
-  | .func f as, h => by
-      simp only [variantArgHead] at h
-      split_ifs at h with h1 h2
-      · simp only [Option.some.injEq] at h
-        subst h
-        rcases Bool.or_eq_true _ _ ▸ h1 with h1 | h1
-        · rw [GTermPattern.eval_func, T.argwise_sound f h1]
-          exact ⟨_, rfl⟩
-        · rw [hn _ (List.contains_iff_mem.mp h1), GTermPattern.eval_func]
-          exact ⟨_, rfl⟩
-      · have hc : (GTermPattern.func f as).eval σ =
-            (GTermPattern.func f as).eval (fun _ => .const "") :=
-          GTermPattern.eval_congr _ fun x hx => by
-            rw [List.isEmpty_iff] at h2
-            rw [h2] at hx
-            cases hx
-        rw [hc]
-        revert h
-        cases T.normTerm ((GTermPattern.func f as).eval fun _ => .const "") with
-        | func f' bs =>
-            intro h; simp only [headOf, Option.some.injEq] at h; exact ⟨bs, by rw [h]⟩
-        | _ => intro h; simp [headOf] at h
 
 /-- **The variant the law gives is not pruned**: its argument patterns normalize to the
 arguments' normal forms, so no clash test refutes the equation of an argument with its pattern,
