@@ -71,6 +71,7 @@ public import Tamalean.Core.Search.EquationMoves
 public import Tamalean.Core.Search.SearchInstances
 public import Tamalean.Core.Search.CoveredSlots
 public import Tamalean.Core.Search.GuardedSeed
+public import Tamalean.Core.Search.MatchModuloShapes
 public import Tamalean.Core.Search.SearchConcrete
 public import Tamalean.Core.Search.Invariant.Pieces
 public import Tamalean.Core.Search.Invariant.Decompositions
@@ -159,6 +160,7 @@ public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 public import Tamalean.Core.Proof.Invariants.KnowledgeAtom
 public import Tamalean.Core.Proof.Invariants.FreshOrigin
 public import Tamalean.Core.Theory.GroundLayerSound
+public import Tamalean.Core.Theory.ShapeLaw
 public import Tamalean.Core.Theory.RootHeads
 public import Tamalean.Core.Theory.UnionNormalForm
 public import Tamalean.Core.Normalized.GroundConservativeSound

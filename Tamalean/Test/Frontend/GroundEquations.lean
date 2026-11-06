@@ -79,6 +79,14 @@ def groundExtension : GroundExtension baseRegistry registry where
   normV := rfl
   admissible := by decide
   rhs_constructible := by decide
+
+/-- The carrier has the shape law (`RTheory.withGround_shapeLaw`): the builtin's own symbols and
+its groups' operations are no destructors, the destructors' heads are destructors, and the
+right-hand side `true` is a nullary constructor. -/
+example : registry.theory.ShapeLaw :=
+  RTheory.withGround_shapeLaw _ _ _ _
+    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide) _ _
+    (by decide)
 end GrPair
 
 /-! ## No builtin, with a destructor, and the `true()` spelling -/
@@ -111,6 +119,14 @@ def groundExtension : GroundExtension baseRegistry registry where
   normV := rfl
   admissible := by decide
   rhs_constructible := by decide
+
+/-- The carrier has the shape law (`RTheory.withGround_shapeLaw`): the builtin's own symbols and
+its groups' operations are no destructors, the destructors' heads are destructors, and the
+right-hand side `true` is a nullary constructor. -/
+example : registry.theory.ShapeLaw :=
+  RTheory.withGround_shapeLaw _ _ _ _
+    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide) _ _
+    (by decide)
 end GrDestr
 
 /-! ## `diffie-hellman`, with a destructor -/
@@ -142,6 +158,14 @@ def groundExtension : GroundExtension baseRegistry registry where
   normV := rfl
   admissible := by decide
   rhs_constructible := by decide
+
+/-- The carrier has the shape law (`RTheory.withGround_shapeLaw`): the builtin's own symbols and
+its groups' operations are no destructors, the destructors' heads are destructors, and the
+right-hand side `true` is a nullary constructor. -/
+example : registry.theory.ShapeLaw :=
+  RTheory.withGround_shapeLaw _ _ _ _
+    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide) _ _
+    (by decide)
 end GrDH
 
 /-! ## Rejection -/

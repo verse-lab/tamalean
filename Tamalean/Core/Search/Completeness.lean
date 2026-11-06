@@ -1150,8 +1150,8 @@ structure CarrierFacts (registry : GRuleRegistry Sig) : Prop where
   tables of variants say what an application is.  Read by `Reached.invariant` and
   `BuiltFromSolved.violates`. -/
   invariant : InvariantFacts registry
-  /-- What the search reads: its moves supply data that pass the shape tests.  Read by
-  `SearchNamesUnprimed.of_scope`. -/
+  /-- What the search reads: the carrier's shape law, so that its moves supply data that pass the
+  shape tests.  Read by `SearchNamesUnprimed.of_scope`. -/
   search : SearchFacts registry
   /-- What the construction and the moves read of terms: equated patterns have one value,
   normalization commutes with every constructor, the argument-wise gate admits every
@@ -1167,7 +1167,7 @@ argument-wise at every constructor (`ModelScope.argwise`). -/
 theorem ModelScope.carrierFacts {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     (M : ModelScope registry D) : CarrierFacts registry where
   invariant := .of_nil M.theory.2.1 M.theory.2.2
-  search := .of_structural M.theory.1 M.theory.2.1 M.theory.2.2
+  search := .of_structural M.theory.1 M.theory.2.2
   terms := .of_structural M.theory.1 M.argwise
 
 /-- **Every graph source of a model of the scope keeps the invariant**
@@ -1211,15 +1211,13 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [E : RegistryEvidence r
 /-- **The search's moves supply no name with a prime at the contexts the checker reaches**, on a
 model and a seed of the scope, whatever the criteria (`SearchNamesUnprimed`): every such context
 passes the shape tests of the scope (`Invariant.shape`), and the search's moves there pass the test
-of names (`SearchFacts.dataPass`).  So the leaves the
+of names over a carrier with the shape law (`SearchFacts.dataPass`).  So the leaves the
 search reaches are contexts the checker reaches (`SearchReachable.reached`). -/
 theorem SearchNamesUnprimed.of_scope {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     (S : AnyCriteriaScope registry D ctx₀) : SearchNamesUnprimed registry D ctx₀ :=
   fun _ _ _ _ hr hm =>
-    S.model.carrierFacts.search.dataPass
-      (hr.invariant S S.model.kuLogged).shape.unprimed
-      (hr.invariant S S.model.kuLogged).shape hm
+    S.model.carrierFacts.search.dataPass (hr.invariant S S.model.kuLogged).shape hm
 
 /-! ## The leaves the statements are about -/
 
