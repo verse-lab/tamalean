@@ -63,10 +63,11 @@ a group the carrier records (`mult`, `inv`, xor's `⊕`) get no entry.
 (`goGreedyBudget`, so that attacker facts no source abstracts go by the rules and by
 chains) is run on the branch with `fuel`.  If it returns a plan, the branch is dropped: the plan,
 with its explicit leaves (`leafPlanOf`), is that branch of the entry's plan.  Otherwise the branch
-is a case, as it was before the attempt.  With no fuel the search takes only the steps that cost
-none (`Memo.freeStep`).  On a branch with formulas other than atoms (the seeds, and what their
-instances added) the search runs first on the branch without them, on which it would otherwise
-spend its fuel, and the plan it finds is read on the whole branch (`dropPlan?`).
+is a case, as it was before the attempt, and is solved (below).  With no fuel the search takes
+only the steps that cost none (`Memo.freeStep`).  On a branch with formulas other than atoms
+(the seeds, and what their instances added) the search runs first on the branch without them, on
+which it would otherwise spend its fuel, and the plan it finds is read on the whole branch
+(`dropPlan?`).
 
 **Refining a partial deconstruction.**  A branch the search does not drop and whose chain waits at
 a message variable is a partial deconstruction.  Tamarin refines such a case with its sources
@@ -79,6 +80,17 @@ disjunction split, an existential opened) and the action other than `KU` logged 
 without a node that a disjunct brings, solved by the rules (`actionGoalMove?`); then the
 unfolding goes on as before, from each case.  An entry without seeds has no formula to refine
 with, and its partial deconstructions stay cases.
+
+**A case is stored solved.**  Wherever a case is applied, the search first takes the steps that
+cost it no fuel on the case's own constraints: it substitutes the case's definitions, rewrites
+its terms into normal form, collides and merges its steps, splits an equation between its fresh
+names.  The unfolding takes them once, at each case it keeps, as steps of the entry's plan
+(`solveCase`): those the search would take there next, while they are of these kinds
+(`caseStep`: no instance of a formula) and leave at most one case that is not closed at once, so
+that they read the case alone and do not multiply the cases.  The kernel checks them with the
+entry, and a use renames the solved case.  What a use's context adds, a merge of a step of the
+case with one of the context, is left to the search there.  Tamarin stores a source's cases as
+solved constraint systems too.
 
 **What the plan checker returns.**  `checkLeafPlan` returns the leaves hinted to Lean's context:
 the entry's cases, and the closed leaves that no reflected closer closes, which are obligations
@@ -379,22 +391,54 @@ def dropPlan? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
     | _ => true
   (if atoms.length < ctx.length then on atoms else none).orElse fun _ => on ctx
 
-/-- **The branch at `ctx` where the unfolding ends**, whose supply is `next`: dropped, with the
-plan the bounded search finds for it with `fuel`, given its explicit leaves (`dropPlan?`); or a
-case. -/
-def dropOrKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
-    (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig × UnfoldAcc Sig :=
-  (dropPlan? registry D fuel acc next ctx).getD (.leaf .lean, acc.keep ctx)
+/-- **A step a case takes before it is stored**, `r` at `ctx` on a path whose bookkeeping is
+`memo`: one that costs the search no fuel (`Memo.freeStep`) and instantiates no formula, so that
+it reads the case's own constraints only: the substitution of a definition, the rewriting of a
+term into its normal form, a collision or a merge of two of its steps, the equations of its own
+facts; or the split of an equation between its fresh names (`splitAtoms`, `splitEq`), which costs
+fuel. -/
+def caseStep (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) : Bool :=
+  match r with
+  | .instantiate _ _ _ => false
+  | .splitAtoms _ _ | .splitEq _ _ => true
+  | _ => memo.freeStep ctx r
+
+/-- **The case at `ctx`, solved before it is stored**, whose supply is `next`, on a path whose
+bookkeeping is `memo`: the steps the search would take first wherever the case is applied, taken
+here once, as steps of the entry's plan, while they read the case alone (`caseStep`) and leave at
+most one case that no closer closes at once; a leaf the search closes at once on the way is
+closed.  An entry is computed from its goal alone, so such a step is one the search takes again
+at every use of the case, after renaming it; what a use's context adds (a merge with one of its
+nodes) is left to the search there.  Tamarin stores a source's cases as solved constraint
+systems, and applies one by renaming it. -/
+partial def solveCase (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) :
+    LeafPlan Sig × UnfoldAcc Sig :=
+  match leafHint registry D ctx with
+  | some (h, c) => (.leaf h, { acc.close h c ctx with closed := acc.closed + 1 })
+  | none =>
+  match (pickedMoves registry D ctx memo next).head? with
+  | some (r, cases) =>
+      if caseStep ctx memo r
+          && (cases.filter fun c => (leafHint registry D c.2).isNone).length ≤ 1 then
+        let memo := Memo.step registry D ctx memo r next
+        let (subs, acc) := cases.foldl (fun (subs, acc) c =>
+          let (p, acc) := solveCase registry D acc c.1 c.2 memo
+          (subs.push p, acc)) ((#[] : Array (LeafPlan Sig)), acc)
+        (.reduce r subs.toList, acc)
+      else (.leaf .lean, acc.keep ctx)
+  | none => (.leaf .lean, acc.keep ctx)
 
 /-- **The unfolding from `ctx`**, whose supply is `next`, on a path whose bookkeeping is `memo`:
 a leaf if a closer of the search closes `ctx` at once; else the next move (`unfoldMove?`); else
 the branch dropped, where the bounded search finds a plan (`dropPlan?`); else the refinement
 (`refineMove?`), with the path's bookkeeping after it, as the search keeps it (`Memo.update`);
-else the branch is a case.  The cases of a move are each unfolded from their own supply.  It
-ends: every move solves a goal of the context, the premises it follows are bounded by `depth`,
-the chains by the search's bound, and the refinement takes each instance and opens each formula
-once on a path, and an instance matched at what earlier instances added only up to the search's
-bound (`reuseChainBound`). -/
+else the branch is a case, solved before it is stored (`solveCase`).  The cases of a move are each
+unfolded from their own supply.  It ends: every move solves a goal of the context, the premises
+it follows are bounded by `depth`, the chains by the search's bound, and the refinement takes
+each instance and opens each formula once on a path, and an instance matched at what earlier
+instances added only up to the search's bound (`reuseChainBound`); a case is solved by steps that
+end as the search's do (`Memo.freeStep`), and by splits each of which progresses. -/
 partial def unfoldFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel depth : Nat)
     (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig := {}) :
     LeafPlan Sig × UnfoldAcc Sig :=
@@ -414,7 +458,7 @@ partial def unfoldFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fu
       | none =>
       match refineMove? registry D memo next ctx with
       | some (r, cases) => go r cases (memo.update registry D ctx r next)
-      | none => (.leaf .lean, acc.keep ctx)
+      | none => solveCase registry D acc next ctx memo
 
 /-- **What the unfolding gives for a bare goal**: the table entry (`Checker.SourceEntry`), a leaf
 of it marked closed where a test of the search judged it closed; for each leaf, in the entry's

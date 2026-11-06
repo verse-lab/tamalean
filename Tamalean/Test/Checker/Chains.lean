@@ -907,9 +907,9 @@ example : (SolvedForm.firstFailure registry D [] [.chain ⟨0⟩ 0 ⟨1⟩ 0] {}
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 9 nodes, 2 leaves, all by a reflected closer: syntactic ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 8 nodes, 2 leaves, all by a reflected closer: syntactic ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 3, freshUnique 2, openExistsAction 1, substitute 1; 1 substitute steps right after a source case or table entry; 5 nodes below a fresh name's source, 2 of them below a freshUnique at its case
+info: certify: census: solveAction 3, freshUnique 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 4 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **`certify` proves `secret`**, with the model's source table, which the frontend registers:
@@ -1111,9 +1111,9 @@ end RulesOnly
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 23 nodes, 5 leaves, all by a reflected closer: syntactic ×4, openContra ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 19 nodes, 5 leaves, all by a reflected closer: syntactic ×4, openContra ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: freshUnique 6, solveAction 4, substitute 4, nodeEq 2, decomposeFormula 1, openExistsAction 1; 4 substitute steps right after a source case or table entry; 18 nodes below a fresh name's source, 2 of them below a freshUnique at its case
+info: certify: census: freshUnique 6, solveAction 4, nodeEq 2, decomposeFormula 1, openExistsAction 1; 0 substitute steps right after a source case or table entry; 14 nodes below a fresh name's source, 14 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **`certify` proves `secret`**, with the model's source table: the entries of a fresh name and
@@ -1378,9 +1378,9 @@ namespace ChainNested
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 10 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: freshUnique 3, solveAction 3, substitute 2, openExistsAction 1; 2 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 2 of them below a freshUnique at its case
+info: certify: census: freshUnique 3, solveAction 3, openExistsAction 1; 0 substitute steps right after a source case or table entry; 6 nodes below a fresh name's source, 6 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **`certify` proves `secret`** of `chain_nested.spthy`: the chain from the output of `Wrap`

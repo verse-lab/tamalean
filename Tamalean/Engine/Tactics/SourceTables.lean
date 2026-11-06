@@ -103,7 +103,7 @@ register_option tamalean.sourceTableStats : Bool := {
 }
 
 /-- **The fuel of the search that drops a branch** when a table is computed
-(`Search.dropOrKeep`): with `0`, the default, the search takes only the steps that cost none
+(`Search.dropPlan?`): with `0`, the default, the search takes only the steps that cost none
 (`Memo.freeStep`).  On the models tried more fuel dropped nothing more, and only cost time. -/
 register_option tamalean.sourceTableFuel : Nat := {
   defValue := 0

@@ -313,7 +313,7 @@ example : XorPairGap.secret_s := by
 error: certify_all_traces: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
   outside the scope the solved check is designed for: the search runs without redundancy criteria
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
-path from the goal (34 steps):
+path from the goal (30 steps):
   1. open the witness of (∃#1. K(~?2) @ #1) → K(~?2) @ #2
   2. `origin K` — the step that emitted K(~?2) → isend at #2
   3. `origin Secret` — the step that emitted Secret($?0, $?1, ~?2) → case 1 of 2: b2Send at #0
@@ -321,33 +321,29 @@ path from the goal (34 steps):
   5. `chase Setup_R` — case-split the sources of Setup_R($?0, ~?4, $?1, ~?6) → initB at #9
   6. `chase Psk` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #11
   7. `origin KU 1` — the step that emitted KU(senc(pair($1, ~?2), ~?6)) → case 2 of 4: i1Send at #14
-  8. substitute senc(pair($1, ~?2), ~?6) for ?7, which the context defines so
-  9. substitute ~?6 for ?11, which the context defines so
-  10. substitute ~?2 for ?12, which the context defines so → ~?2 = ~?2
-  11. `origin KU 2` — the step that emitted KU(~?2) → case 2 of 3: kd_snd at #27
-  12. substitute senc(pair($1, ~?2), ~?6) for ?13, which the context defines so
-  13. substitute ~?2 for ?18, which the context defines so
-  14. `collide 2` — the steps that take Fr(~?2) coincide, and so do those that generate it
-  15. #14 and #19 are one step: its nodes have one rule, and equal parameters
-  16. substitute ~?6 for ?17, which the context defines so
-  17. substitute $?0 for ?16, which the context defines so
-  18. substitute ~?9 for ?15, which the context defines so
-  19. substitute $?1 for ?14, which the context defines so
-  20. the edges #19.1 → #18.0 and #14.1 → #13.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #13 = #18
-  21. `origin KU 1` — the step that emitted KU(~?6) → case 1 of 3: revealPsk at #29
-  22. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #30
-  23. the chain (#28, 0) ~~> (#26, 0) ends there, or takes a deconstruction step
-  24. substitute ~?6 for ?19, which the context defines so
-  25. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
-  26. #11 and #30 are one step: its nodes have one rule, and equal parameters
-  27. substitute $?0 for ?21, which the context defines so
-  28. substitute $?1 for ?20, which the context defines so
-  29. `chase Setup_I 1` — case-split the sources of Setup_I($?1, ~?9, $?0, ~?6) → initA at #32
-  30. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #34
-  31. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
-  32. #30 and #34 are one step: its nodes have one rule, and equal parameters
-  33. substitute $?0 for ?10, which the context defines so
-  34. substitute $?1 for ?8, which the context defines so
+  8. substitute ~?2 for ?12, which the context defines so → ~?2 = ~?2
+  9. `origin KU 4` — the step that emitted KU(~?2) → case 2 of 3: kd_snd at #27
+  10. `collide 2` — the steps that take Fr(~?2) coincide, and so do those that generate it
+  11. #14 and #19 are one step: its nodes have one rule, and equal parameters
+  12. substitute ~?6 for ?17, which the context defines so
+  13. substitute $?0 for ?16, which the context defines so
+  14. substitute ~?9 for ?15, which the context defines so
+  15. substitute $?1 for ?14, which the context defines so
+  16. the edges #19.1 → #18.0 and #14.1 → #13.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #13 = #18
+  17. `origin KU 1` — the step that emitted KU(~?6) → case 1 of 3: revealPsk at #29
+  18. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #30
+  19. the chain (#28, 0) ~~> (#26, 0) ends there, or takes a deconstruction step
+  20. substitute ~?6 for ?19, which the context defines so
+  21. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
+  22. #11 and #30 are one step: its nodes have one rule, and equal parameters
+  23. substitute $?0 for ?21, which the context defines so
+  24. substitute $?1 for ?20, which the context defines so
+  25. `chase Setup_I 1` — case-split the sources of Setup_I($?1, ~?9, $?0, ~?6) → initA at #32
+  26. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #34
+  27. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
+  28. #30 and #34 are one step: its nodes have one rule, and equal parameters
+  29. substitute $?0 for ?10, which the context defines so
+  30. substitute $?1 for ?8, which the context defines so
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #10  fr
@@ -454,20 +450,18 @@ example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s
 error: certify_all_traces: stuck: the leaf is not solved, and the search has no move for the condition it fails (formulas: (∀#1. ¬KU(~?0) @ #1) is guarded by `KU` or the built-in `Fresh`: the steps the trace's construction adds log such actions, and the leaf does not record them)
   outside the scope the solved check is designed for: the leaf has a universal guarded by `KU` (or the built-in `Fresh`), or without a guard; the search runs without redundancy criteria
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
-path from the goal (13 steps):
+path from the goal (11 steps):
   1. `origin KU` — the step that emitted KU(pair($1, ~?0)) → case 2 of 3: kd_sdec at #7
-  2. substitute senc(pair($1, ~?0), ~?5) for ?1, which the context defines so
-  3. substitute ~?0 for ?6, which the context defines so
-  4. `chase Setup_I` — case-split the sources of Setup_I($?2, ~?3, $?4, ~?5) → initA at #11
-  5. `chase Psk` — case-split the sources of Psk($?2, $?4, ~?5) → registerPsk at #13
-  6. `origin KU 1` — the step that emitted KU(~?5) → case 1 of 3: revealPsk at #16
-  7. `chase Psk 1` — case-split the sources of Psk($?2, $?4, ~?5) → registerPsk at #17
-  8. the chain (#15, 0) ~~> (#10, 0) ends there, or takes a deconstruction step
-  9. substitute ~?5 for ?7, which the context defines so
-  10. `collide 5` — the steps that take Fr(~?5) coincide, and so do those that generate it
-  11. #13 and #17 are one step: its nodes have one rule, and equal parameters
-  12. substitute $?4 for ?9, which the context defines so
-  13. substitute $?2 for ?8, which the context defines so
+  2. `chase Setup_I` — case-split the sources of Setup_I($?2, ~?3, $?4, ~?5) → initA at #11
+  3. `chase Psk` — case-split the sources of Psk($?2, $?4, ~?5) → registerPsk at #13
+  4. `origin KU 1` — the step that emitted KU(~?5) → case 1 of 3: revealPsk at #16
+  5. `chase Psk 1` — case-split the sources of Psk($?2, $?4, ~?5) → registerPsk at #17
+  6. the chain (#15, 0) ~~> (#10, 0) ends there, or takes a deconstruction step
+  7. substitute ~?5 for ?7, which the context defines so
+  8. `collide 5` — the steps that take Fr(~?5) coincide, and so do those that generate it
+  9. #13 and #17 are one step: its nodes have one rule, and equal parameters
+  10. substitute $?4 for ?9, which the context defines so
+  11. substitute $?2 for ?8, which the context defines so
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #6  fr

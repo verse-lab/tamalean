@@ -652,7 +652,8 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   matches the premise's fact, for every rule with such a premise, and rewrites the
   premise's position on the case's edges;
 - a case keeps its equations as constraints, where Tamarin applies the case's
-  substitution (as for table entries, §2).
+  substitution and drops it (a table entry's case is stored with its
+  definitions substituted, but keeps each defining equation, §2).
 
 ## 2. Default source analysis
 
@@ -748,8 +749,17 @@ there yet:
   **or for union symbols** (`Search.groupSymbols`): no use could establish
   their normal-form condition, and Tamarin has no sources for its implicit
   symbols either. A `KU` of a product is solved by the rules;
-- a case keeps its equations as constraints, where Tamarin applies the case's
-  substitution;
+- a case is stored solved, as Tamarin stores a source's cases: the unfolding
+  takes, as steps of the entry's plan, the steps the search would otherwise
+  take at every use of the case on its constraints alone (`Search.solveCase`):
+  it substitutes the case's definitions, rewrites its terms into normal form,
+  collides and merges its steps, and splits an equation between its fresh
+  names where at most one case of the split stays open. A case keeps each
+  defining equation as a constraint, where Tamarin applies the case's
+  substitution and drops it; the steps a use's context takes part in (the
+  substitution of the use's patterns for the goal's metavariables, a merge of a
+  step of the case with one of the context, an instance of a lemma) are left to
+  the search there;
 - an entry applies where its goal's constraints occur in the context as they
   are, renamed; the goal of a fresh name, `isFresh` of the query, is found as the
   sort condition the `fr` node of the step that takes `Fr` of it brings

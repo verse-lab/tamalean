@@ -50,9 +50,9 @@ def agreeOn {α : Type} (deq inst : DecidableEq α) (xs : List α) : Bool :=
 open Tamalean.Core.Refutation.Interactive in
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 27 nodes, 6 leaves, all by a reflected closer: clashEquation ×1, openContra ×1, syntactic ×4, 1 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 24 nodes, 6 leaves, all by a reflected closer: clashEquation ×1, openContra ×1, syntactic ×4, 1 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: freshUnique 4, solveAction 3, solvePremise 3, substitute 3, decomposeFormula 2, nodeEq 2, chainUnique 1, kuImplicit 1, openExistsFormula 1, rewriteObserved 1; 3 substitute steps right after a source case or table entry; 10 nodes below a fresh name's source, 2 of them below a freshUnique at its case
+info: certify: census: freshUnique 4, solveAction 3, solvePremise 3, decomposeFormula 2, nodeEq 2, chainUnique 1, kuImplicit 1, openExistsFormula 1, rewriteObserved 1; 0 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 8 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example :
