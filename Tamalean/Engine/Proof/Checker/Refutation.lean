@@ -287,8 +287,10 @@ inductive Reduction (Sig : GProtocolSignature) where
   which the replacement would be captured by a binder is left as it is
   (`Checker.Constraint.substitute`).  Tamarin applies the substitution of its equation store to
   the rest of the constraint system (`substSystem`, `Theory/Constraint/Solver/Reduction.hs`).
+  The plan names where the context has the equation (`pos`, a position in the context): the
+  checker looks there first, and through the context only where that is not the equation.
   Sound on every trace, for every carrier. -/
-  | substitute (x : TermMetaId) (t : Sig.GTermPattern)
+  | substitute (x : TermMetaId) (t : Sig.GTermPattern) (pos : Nat := 0)
   /-- **Solve an equation in a group for a metavariable**: the context has the equation `l = r`,
   in either orientation, `?x` does not occur in `t`, and `?x · t⁻¹` and `l · r⁻¹` are equal modulo
   the theory in a group the carrier records (`GTheory.groups`), compared as open terms (`openEq`).

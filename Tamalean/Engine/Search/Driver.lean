@@ -793,7 +793,7 @@ such steps in a row (`Memo.freeRun`). -/
   -- context at most.  It is free while the path has taken fewer than the context has
   -- metavariable names (`ctxTermCeil`: here a measure of the context, read where a substitution
   -- is taken, and no name), so a path that kept substituting would run out of fuel
-  | .substitute _ _ => memo.substitutions < ctxTermCeil ctx
+  | .substitute _ _ _ => memo.substitutions < ctxTermCeil ctx
   -- and the solution of an equation in a group (`groupSolveMove?`): it replaces an equation of
   -- the context by a definition, and adds no metavariable
   | .solveFor _ _ _ _ => true
@@ -901,7 +901,7 @@ end
   | .edgeUnique _ _ => "edgeUnique"
   | .variants _ _ => "variants"
   | .irreducibleEq _ _ _ _ => "irreducibleEq"
-  | .substitute _ _ => "substitute"
+  | .substitute _ _ _ => "substitute"
   | .solveFor _ _ _ _ => "solveFor"
   | .splitGroupAtoms _ _ _ _ => "splitGroupAtoms"
   | .defVariants _ _ => "defVariants"
@@ -1131,7 +1131,7 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .solveAction s A => .solveAction s (ra A)
   | .variants l r => .variants (rp l) (rp r)
   | .irreducibleEq l r p q => .irreducibleEq (rp l) (rp r) (rp p) (rp q)
-  | .substitute y u => .substitute (rm y) (rp u)
+  | .substitute y u pos => .substitute (rm y) (rp u) pos
   | .solveFor l r y u => .solveFor (rp l) (rp r) (rm y) (rp u)
   | .splitGroupAtoms l r u v => .splitGroupAtoms (rp l) (rp r) (rp u) (rp v)
   | .defVariants y u => .defVariants (rm y) (rp u)
@@ -1157,6 +1157,11 @@ partial def respell (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   | .close c => if leafCloses registry ctx || patternCloses D ctx then some (.close c) else none
   | .reduce r cases =>
       let attempt := fun (r : Reduction Sig) =>
+        -- a substitution names where the context has its equation, which a context without an
+        -- earlier step may have elsewhere
+        let r := match r with
+          | .substitute y u _ => .substitute y u (substitutePos registry.theory ctx y u)
+          | r => r
         match prunedCasesR registry D next ctx r with
         | some ctxs => if ctxs.length == cases.length then some (r, ctxs) else none
         | none => none
@@ -1164,7 +1169,7 @@ partial def respell (registry : GRuleRegistry Sig) [RegistryEvidence registry]
       | none => none
       | some (r', ctxs) =>
           let t' := match r' with
-            | .substitute y u => t.subst (substAt y u)
+            | .substitute y u _ => t.subst (substAt y u)
             | _ => t
           (respellList registry D x t' ctxs cases).map (.reduce r' ·)
 /-- Companion of `respell`. -/
@@ -1194,9 +1199,9 @@ and the minimisation, `respell` too, stays untrusted. -/
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Plan Sig → Plan Sig
   -- a substitution is dropped when the plan below it checks without it, its steps spelled as
   -- before the substitution where they have to be (`respell`)
-  | .reduce (.substitute x t) [sub] =>
+  | .reduce (.substitute x t pos) [sub] =>
       ((respell registry D x t next ctx sub).filter (planKept registry D next ctx)).getD
-        (.reduce (.substitute x t) [sub])
+        (.reduce (.substitute x t pos) [sub])
   | .reduce r [sub] =>
       if planChecksR registry D next ctx sub then sub else .reduce r [sub]
   | p => p

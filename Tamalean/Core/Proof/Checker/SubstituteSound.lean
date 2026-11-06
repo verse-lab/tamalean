@@ -415,16 +415,49 @@ with `?x` replaced by `t` in every constraint, in normal form where it changes
 context has below argument-wise symbols (`ctxEqPairs`), the same behind the equation of `?x` with
 `t`. -/
 theorem checkSubstituteReduction_cases {registry : GRuleRegistry Sig} {next : Supply}
-    {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
-    (hred : checkSubstituteReduction registry next ctx x t = some cases) :
+    {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat}
+    {cases : List (Supply × Ctx Sig)}
+    (hred : checkSubstituteReduction registry next ctx x t pos = some cases) :
     (cases = [(next, ctx.map (Constraint.substituteNormal registry.theory x t))] ∧
         (Constraint.eqTerm (.metaVar x) t ∈ ctx ∨ Constraint.eqTerm t (.metaVar x) ∈ ctx)) ∨
       (cases = [next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
           (ctx.map (Constraint.substituteNormal registry.theory x t))] ∧
         ((GTermPattern.metaVar x, t) ∈ ctxEqPairs registry.theory ctx ∨
           (t, GTermPattern.metaVar x) ∈ ctxEqPairs registry.theory ctx)) := by
+  have hmem : ∀ {c : Constraint Sig}, ctx[pos]? = some c → c ∈ ctx := List.mem_of_getElem?
+  have hpairs : ∀ {c : Constraint Sig} {e : Sig.GTermPattern × Sig.GTermPattern},
+      ctx[pos]? = some c → e ∈ ctxEqPairs registry.theory [c] →
+        e ∈ ctxEqPairs registry.theory ctx := by
+    intro c e hc he
+    unfold ctxEqPairs at he ⊢
+    simp only [List.mem_flatMap, List.mem_singleton] at he ⊢
+    obtain ⟨c', hc', he⟩ := he
+    rw [hc'] at he
+    exact ⟨c, hmem hc, he⟩
   unfold checkSubstituteReduction at hred
-  split_ifs at hred with hocc hdirect hbelow
+  dsimp only at hred
+  split_ifs at hred with hocc hat hbat hdirect hbelow
+  · cases hc : ctx[pos]? with
+    | none => simp [hc] at hat
+    | some c =>
+        simp only [hc, Option.map_some, Option.getD_some, Bool.or_eq_true,
+          decide_eq_true_eq] at hat
+        simp only [Option.some.injEq] at hred
+        refine .inl ⟨hred.symm, ?_⟩
+        rcases hat with rfl | rfl
+        · exact .inl (hmem hc)
+        · exact .inr (hmem hc)
+  · cases hc : ctx[pos]? with
+    | none => simp [hc] at hbat
+    | some c =>
+        simp only [hc, Option.map_some, Option.getD_some] at hbat
+        obtain ⟨e, he, heq⟩ := List.any_eq_true.mp hbat
+        simp only [Bool.or_eq_true, decide_eq_true_eq] at heq
+        simp only [Option.some.injEq] at hred
+        refine .inr ⟨hred.symm, ?_⟩
+        rcases heq with rfl | rfl
+        · exact .inl (hpairs hc he)
+        · exact .inr (hpairs hc he)
   · simp only [Option.some.injEq] at hred
     simp only [Bool.or_eq_true, List.contains_iff_mem] at hdirect
     exact .inl ⟨hred.symm, hdirect⟩
@@ -436,13 +469,36 @@ theorem checkSubstituteReduction_cases {registry : GRuleRegistry Sig} {next : Su
     · exact .inl he
     · exact .inr he
 
+/-- **The reduction applies where the context has the equation**, recorded or below
+argument-wise symbols, and `?x` does not occur in `t`: wherever the plan says the equation is. -/
+theorem checkSubstituteReduction_isSome {registry : GRuleRegistry Sig} {next : Supply}
+    {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat}
+    (hx : t.metas.contains x = false)
+    (hdef : Constraint.eqTerm (.metaVar x) t ∈ ctx ∨ Constraint.eqTerm t (.metaVar x) ∈ ctx ∨
+      (GTermPattern.metaVar x, t) ∈ ctxEqPairs registry.theory ctx ∨
+        (t, GTermPattern.metaVar x) ∈ ctxEqPairs registry.theory ctx) :
+    (checkSubstituteReduction registry next ctx x t pos).isSome = true := by
+  unfold checkSubstituteReduction
+  dsimp only
+  simp only [hx, Bool.false_eq_true, ↓reduceIte]
+  split_ifs with h1 h2 h3 h4 <;> try rfl
+  exfalso
+  simp only [Bool.or_eq_true, List.contains_iff_mem, not_or] at h3
+  simp only [List.any_eq_true, Bool.or_eq_true, decide_eq_true_eq, not_exists, not_and] at h4
+  rcases hdef with h | h | h | h
+  · exact h3.1 h
+  · exact h3.2 h
+  · exact h4 _ h (.inl rfl)
+  · exact h4 _ h (.inr rfl)
+
 /-- **The case of `substitute x t` says what the context says**: a valuation realizes it exactly
 when it realizes the context, with the same provider assignment.  The defining equation stays, so
 nothing is forgotten. -/
 theorem checkSubstituteReduction_iff (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern}
     {cases : List (Supply × Ctx Sig)}
-    (hred : checkSubstituteReduction registry next ctx x t = some cases)
+    {pos : Nat}
+    (hred : checkSubstituteReduction registry next ctx x t pos = some cases)
     (tv : Sig.TermValuation) (iv : TimeValuation) :
     ∃ c', cases = [c'] ∧
       ((∀ c ∈ c'.2, c.holds registry dt tv iv π) ↔ ∀ c ∈ ctx, c.holds registry dt tv iv π) := by
@@ -749,7 +805,8 @@ front, above which its supply is raised. -/
 theorem substitute_bounds {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
     (hnext : next.Bounds ctx) {x : TermMetaId} {t : Sig.GTermPattern}
     {cases : List (Supply × Ctx Sig)}
-    (hred : checkSubstituteReduction registry next ctx x t = some cases) :
+    {pos : Nat}
+    (hred : checkSubstituteReduction registry next ctx x t pos = some cases) :
     ∀ c ∈ cases, next.term ≤ c.1.term ∧ next.slot ≤ c.1.slot ∧ c.1.Bounds c.2 := by
   intro c hc
   rcases checkSubstituteReduction_cases hred with ⟨rfl, hm⟩ | ⟨rfl, -⟩
@@ -796,7 +853,8 @@ those under which its one case does, with the same provider assignment
 theorem substitute_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {x : TermMetaId}
     {t : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
-    (hred : checkSubstituteReduction registry next ctx x t = some cases)
+    {pos : Nat}
+    (hred : checkSubstituteReduction registry next ctx x t pos = some cases)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
@@ -810,7 +868,8 @@ theorem substitute_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
 theorem checkSubstituteReduction_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {next : Supply} (ctx : Ctx Sig) (hnext : next.Bounds ctx) (x : TermMetaId)
     (t : Sig.GTermPattern) (cases : List (Supply × Ctx Sig))
-    (hred : checkSubstituteReduction registry next ctx x t = some cases)
+    {pos : Nat}
+    (hred : checkSubstituteReduction registry next ctx x t pos = some cases)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :

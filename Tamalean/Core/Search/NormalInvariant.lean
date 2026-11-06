@@ -103,9 +103,9 @@ variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
 
 /-- **`substitute`**: the context with every constraint substituted, as the checker writes it,
 with the definition in front or not. -/
-theorem substitute_normal {x : TermMetaId} {t : Sig.GTermPattern}
+theorem substitute_normal {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat}
     (hctx : Ctx.Normal registry.theory ctx)
-    (h : checkSubstituteReduction registry next ctx x t = some cases) :
+    (h : checkSubstituteReduction registry next ctx x t pos = some cases) :
     CasesNormal registry.theory cases := by
   have hmap :
       Ctx.Normal registry.theory (ctx.map (Constraint.substituteNormal registry.theory x t)) :=
@@ -180,7 +180,7 @@ theorem checkReductionFrom_normal (registry : GRuleRegistry Sig) [RegistryEviden
     (h : checkReductionFrom registry next ctx r = some cases) :
     CasesNormal registry.theory cases := by
   cases r with
-  | substitute x t => exact substitute_normal registry hctx h
+  | substitute x t pos => exact substitute_normal registry hctx h
   | solveFor l r x t => exact solveFor_normal registry hctx h
   | splitGroupAtoms l r u v => exact (splitGroupAtoms_cases registry h).normal hctx
   | defVariants x t => exact defVariants_normal registry hctx h

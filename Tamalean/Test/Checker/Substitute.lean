@@ -245,7 +245,7 @@ private def restating : CriteriaData S := { eagerSubstitution := false }
 /-- The move, if it is the substitution of `t` for `?x`, with its cases. -/
 private def asSubstitution :
     Reduction S × List (Supply × Ctx S) → Option (Nat × Pat × List (Ctx S))
-  | (.substitute x t, cases) => some (x.val, t, caseCtxs cases)
+  | (.substitute x t _, cases) => some (x.val, t, caseCtxs cases)
   | _ => none
 
 -- the substitution is the move, and alone; without the flag it is none

@@ -772,39 +772,26 @@ omit [RegistryEvidence registry] in
 where the context has it only below symbols, over a carrier whose constructors have no equations,
 where the case is the substitution as it is. -/
 theorem substitute_decomposition (hs : registry.theory.constructorStructural = true)
-    {x : TermMetaId} {t : Sig.GTermPattern}
-    (h : checkSubstituteReduction registry next ctx x t = some cases) :
+    {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat}
+    (h : checkSubstituteReduction registry next ctx x t pos = some cases) :
     ∀ c ∈ cases, Rewritten registry ctx c.2 := by
   have hmap : ctx.map (Constraint.substituteNormal registry.theory x t) =
       ctx.map (Constraint.substitute registry.theory x t) :=
     List.map_congr_left fun c _ => Constraint.substituteNormal_of_structural hs x t c
-  unfold checkSubstituteReduction at h
-  split at h
-  · cases h
-  · rename_i hx
-    have hx : x ∉ t.metas := fun hm => hx (List.contains_iff_mem.mpr hm)
-    split at h
-    · rename_i hin
-      cases h
-      intro c hc
-      rw [List.mem_singleton.mp hc]
-      rw [hmap]
-      exact .substitute (X := []) ⟨hx, .inl ⟨by
-        simpa only [Bool.or_eq_true, List.contains_iff_mem] using hin, rfl⟩⟩
-    · split at h
-      · rename_i hin
-        cases h
-        intro c hc
-        rw [List.mem_singleton.mp hc, Supply.case_of_structural hs]
-        dsimp only
-        rw [hmap]
-        refine .substitute ⟨hx, .inr ⟨?_, rfl⟩⟩
-        obtain ⟨e, he, hee⟩ := List.any_eq_true.mp hin
-        simp only [Bool.or_eq_true, decide_eq_true_eq] at hee
-        rcases hee with rfl | rfl
-        · exact .inl he
-        · exact .inr he
-      · cases h
+  have hx : x ∉ t.metas := by
+    intro hm
+    unfold checkSubstituteReduction at h
+    simp only [List.contains_iff_mem.mpr hm, ↓reduceIte] at h
+    cases h
+  rcases checkSubstituteReduction_cases h with ⟨rfl, hin⟩ | ⟨rfl, hin⟩
+  · intro c hc
+    rw [List.mem_singleton.mp hc, hmap]
+    exact .substitute (X := []) ⟨hx, .inl ⟨hin, rfl⟩⟩
+  · intro c hc
+    rw [List.mem_singleton.mp hc, Supply.case_of_structural hs]
+    dsimp only
+    rw [hmap]
+    exact .substitute ⟨hx, .inr ⟨hin, rfl⟩⟩
 
 omit [RegistryEvidence registry] in
 /-- **`normalize`**: the context with a term rewritten into one of its value. -/

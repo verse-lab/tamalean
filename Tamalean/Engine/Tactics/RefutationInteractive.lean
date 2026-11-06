@@ -672,8 +672,8 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .irreducibleEq l r p q => do
       return mkAppN (mkConst ``Reduction.irreducibleEq)
         #[sc.sig, ← patE sc l, ← patE sc r, ← patE sc p, ← patE sc q]
-  | .substitute x t => do
-      return mkAppN (mkConst ``Reduction.substitute) #[sc.sig, termIdE x, ← patE sc t]
+  | .substitute x t pos => do
+      return mkAppN (mkConst ``Reduction.substitute) #[sc.sig, termIdE x, ← patE sc t, mkNatLit pos]
   | .solveFor l r x t => do
       return mkAppN (mkConst ``Reduction.solveFor)
         #[sc.sig, ← patE sc l, ← patE sc r, termIdE x, ← patE sc t]

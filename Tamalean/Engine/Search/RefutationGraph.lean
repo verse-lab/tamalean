@@ -428,7 +428,7 @@ the head move for bare `chase`, or swept by `saturate`). -/
       else ("", s!"split {pr.pat l} = {pr.pat r} on the variants of {pr.pat l}")
   | .irreducibleEq l r p q =>
       ("", s!"decompose {pr.pat l} = {pr.pat r} as the irreducible {pr.pat p} = {pr.pat q}")
-  | .substitute x t =>
+  | .substitute x t _ =>
       -- the metavariable as it is written: `pr` prints a pattern after the context's definitions,
       -- under which it would read as the term that replaces it
       ("", s!"substitute {pr.pat t} for {(Printer.plain : Printer Sig).pat (.metaVar x)}, which \
