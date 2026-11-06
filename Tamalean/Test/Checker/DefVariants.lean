@@ -80,9 +80,9 @@ example :
     checkReduction registry openCtx (.defVariants ⟨2⟩ (expP (mv 0) (mv 1))) = some
       [ [eq (mv 1) oneP, eq (mv 0) (mv 2), isFresh 7],
         [eq (mv 0) neutralP, eq neutralP (mv 2), isFresh 7],
-        [eq (mv 0) (expP (mv 8) (mv 9)), eq (multP (mv 9) (mv 1)) oneP,
+        [eq (mv 0) (expP (mv 8) (mv 9)), eq (multP (mv 1) (mv 9)) oneP,
           .irreducible (expP (mv 8) (mv 9)), eq (mv 8) (mv 2), isFresh 7],
-        [eq (mv 0) (expP (mv 8) (mv 9)), eq (mv 11) (multP (mv 9) (mv 1)),
+        [eq (mv 0) (expP (mv 8) (mv 9)), eq (mv 11) (multP (mv 1) (mv 9)),
           .irreducible (expP (mv 8) (mv 9)), .irreducible (expP (mv 8) (mv 11)),
           eq (expP (mv 8) (mv 11)) (mv 2), isFresh 7],
         [.irreducible (expP (mv 0) (mv 1)), eq (expP (mv 0) (mv 1)) (mv 2), isFresh 7] ] := by

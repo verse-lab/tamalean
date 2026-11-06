@@ -3,7 +3,6 @@ module
 public import Tamalean.Engine.Normalized.Node
 public import Tamalean.Engine.Theory.Theory
 public import Tamalean.Engine.Syntax.Shape
-public import Tamalean.Engine.Proof.Constraints.OpenEquality
 
 /-!
 # A node's facts in normal form
@@ -77,20 +76,20 @@ end
 
 /-- **A term of a node's fact as the engine reads it**: its open normal form (`Search.normPat`)
 where that applies no destructor, has every symbol at its arity, and mentions no metavariable and
-no name the term does not, else the term as it stands.  Over a carrier structural at
-constructors, the term as it stands. -/
+no name the term does not, and that is its own normal form, else the term as it stands.  Over a
+carrier structural at constructors, the term as it stands.
+
+The open normal form encodes the metavariables above the term's own fresh names, so a normal form
+that lost the largest of them is read again from a lower offset; it is taken only where it reads
+back as itself there (checked only then: at the same offset it does by idempotence).  So the term
+the engine reads is its own reading (`normNodeTerm_idem`). -/
 def normNodeTerm (T : GTheory Sig) (t : Sig.GTermPattern) : Sig.GTermPattern :=
   if T.constructorStructural then t else
   let q := Search.normPat T t
   if q.passes (ShapeTest.noDestructor.inf ShapeTest.wellFormed) && q.metas.all t.metas.contains
       && q.leaves.all t.leaves.contains
+      && (q.freshCeil == t.freshCeil || Search.normPat T q == q)
   then q else t
-
-/-- **A term after the definitions `defs`, in normal form**: the term with the definitions
-substituted (`resolveN`), read as a node's (`normNodeTerm`). -/
-def resolveNorm (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern))
-    (p : Sig.GTermPattern) : Sig.GTermPattern :=
-  normNodeTerm T (resolveN defs (defs.length + 1) p)
 
 /-- A fact pattern with every term read as the engine reads a node's (`normNodeTerm`). -/
 def _root_.Tamalean.Core.GFactPattern.normNode (T : GTheory Sig) :

@@ -194,7 +194,8 @@ theorem kdPremiseBranch_extends (registry : GRuleRegistry Sig) (hB : registry.kd
     (hP : n.premiseN? registry.theory l = some (.KD u)) :
     ∃ tv' iv', (∀ m : TermMetaId, m.val < next.term → tv' m = tv m) ∧
       (∀ x : TimeMetaId, x.val < next.slot → iv' x = iv x) ∧
-      ∀ c ∈ (kdPremiseBranch next ctx t l).2, c.holds registry dt tv' iv' π := by
+      ∀ c ∈ (kdPremiseBranch registry.theory next ctx t l).2,
+        c.holds registry dt tv' iv' π := by
   -- the premise is reached by a chain from the conclusion of a step `r` of `irecv`
   have hpl := node_premise_eq registry htr (henv _ hn) hP
   rw [evalT_KD] at hpl
@@ -232,9 +233,9 @@ theorem kdPremiseBranch_extends (registry : GRuleRegistry Sig) (hB : registry.kd
   refine ⟨tv', iv', htv, hiv, ?_⟩
   have hivt : iv' t = iv t :=
     hiv t (hnext.slot_lt hn (by simp [Constraint.timeMetas]))
-  intro x hx
-  simp only [kdPremiseBranch, Supply.case, List.mem_append, List.mem_singleton] at hx
-  rcases hx with (hx | rfl) | hx
+  simp only [kdPremiseBranch]
+  refine Supply.case_holds (fun x hx => ?_) fun x hx => ?_
+  rcases List.mem_append.mp hx with hx | hx
   · -- the receiving step's node and conclusion: its parameter is the output
     rw [← hir] at hx
     refine stepRecord_holds registry _ _ tv' iv' hr hivr (fun y hy => ?_) x hx
@@ -243,6 +244,7 @@ theorem kdPremiseBranch_extends (registry : GRuleRegistry Sig) (hB : registry.kd
     subst hy
     rw [GTermPattern.eval_metaVar, htvm, hon, ho]
   · -- the chain from its conclusion to the premise
+    rw [List.mem_singleton.mp hx]
     simp only [Constraint.holds]
     rw [hivr, hivt]
     exact hpath
@@ -295,8 +297,9 @@ theorem chainStepAtBranches_extends (registry : GRuleRegistry Sig) [RegistryEvid
         rw [resolveN_sound registry.theory tv (ctxDefs_sound registry henv),
           resolveN_sound registry.theory tv (ctxDefs_sound registry henv), hAU]
       obtain ⟨eqs, heqs, hsound⟩ := unifyParts_sound registry.theory tv heq
-      refine ⟨next.case (Constraint.edge s k t l :: eqs.map (fun e => Constraint.eqTerm e.1 e.2))
-        ctx, ?_, .of_agree hnext ⟨tv, iv, fun _ _ => rfl, fun _ _ => rfl, ?_⟩⟩
+      refine ⟨next.case registry.theory
+        (Constraint.edge s k t l :: eqs.map (fun e => Constraint.eqTerm e.1 e.2)) ctx, ?_,
+        .of_agree hnext ⟨tv, iv, fun _ _ => rfl, fun _ _ => rfl, ?_⟩⟩
       · simp only [chainStepAtBranches, heqs, List.mem_append, List.mem_singleton, true_or]
       · intro x hx
         rcases List.mem_cons.mp hx with rfl | hx
@@ -408,7 +411,7 @@ theorem chainStepAtBranches_extends (registry : GRuleRegistry Sig) [RegistryEvid
       have hivt' : iv'' t = j := by rw [hagree t (by omega), hivt]
       have hivd' : iv'' ⟨next.slot⟩ = d := by
         rw [hagree ⟨next.slot⟩ (Nat.lt_succ_self _), hivd]
-      refine ⟨next.case (Constraint.edge s k ⟨next.slot⟩ kd ::
+      refine ⟨next.case registry.theory (Constraint.edge s k ⟨next.slot⟩ kd ::
           (withExploit registry (stepRecord (dt[d]'hd).lawfulRule
               (found.1.toSubstOffset next.term) ⟨next.slot⟩) (next.slot + 1)
             ++ found.equations next.term ++ [.chain ⟨next.slot⟩ 0 t l])) ctx,

@@ -1,5 +1,6 @@
 module
 
+import Tamalean.Core.Normalized.ConstraintNormalSound
 import Tamalean.Core.Search.FreshMoves
 import Tamalean.Core.Theory.FreshSubstSound
 import Tamalean.Core.Search.Invariant.Unifiers
@@ -593,15 +594,19 @@ theorem checkDecomposeTermEq_cases {registry : GRuleRegistry Sig} {next : Supply
     (h : checkDecomposeTermEqReduction registry next ctx p q = some cs) :
     (∃ f as bs, p = .func f as ∧ q = .func f bs ∧ as.length = bs.length ∧
         sharpTermGate registry (.func f as) = true ∧
-        cs = [next.case ((as.zip bs).map fun e => Constraint.eqTerm e.1 e.2) ctx]) ∨
+        cs = [next.case registry.theory
+          ((as.zip bs).map fun e => Constraint.eqTerm e.1 e.2) ctx]) ∨
       (∃ f as bs, resolvedIn registry ctx p = .func f as ∧
         resolvedIn registry ctx q = .func f bs ∧ as.length = bs.length ∧
         sharpTermGate registry (.func f as) = true ∧
-        cs = [next.case ((as.zip bs).map fun e => Constraint.eqTerm e.1 e.2) ctx]) ∨
+        cs = [next.case registry.theory
+          ((as.zip bs).map fun e => Constraint.eqTerm e.1 e.2) ctx]) ∨
       (∃ m, resolvedIn registry ctx p = .metaVar m ∧
-        cs = [next.case [Constraint.eqTerm (.metaVar m) (resolvedIn registry ctx q)] ctx]) ∨
+        cs = [next.case registry.theory
+          [Constraint.eqTerm (.metaVar m) (resolvedIn registry ctx q)] ctx]) ∨
       (∃ m, resolvedIn registry ctx q = .metaVar m ∧
-        cs = [next.case [Constraint.eqTerm (resolvedIn registry ctx p) (.metaVar m)] ctx]) := by
+        cs = [next.case registry.theory
+          [Constraint.eqTerm (resolvedIn registry ctx p) (.metaVar m)] ctx]) := by
   have hd : ctxDefs registry.theory ctx = ctxDefs registry.theory (readCtx ctx) :=
     (ctxDefs_expand _ _).symm
   unfold checkDecomposeTermEqReduction at h
@@ -784,18 +789,19 @@ theorem decomposeTermEq_mem_completionMoves {registry : GRuleRegistry Sig}
 /-- **Where the search has no move, the case of a decomposition it proposes adds nothing the leaf
 lacks.** -/
 theorem mem_readCtx_of_noMove {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
+    (hs : registry.theory.constructorStructural = true) {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (hm : acceptedMoves registry D ctx memo next = [])
     {p q : Sig.GTermPattern}
     (hr : Reduction.decomposeTermEq p q ∈ completionMoves registry ctx memo)
     {new : Ctx Sig} (hc : checkDecomposeTermEqReduction registry next ctx p q =
-      some [next.case new ctx]) (hn : ∀ k ∈ new, k.isNode = false) :
+      some [next.case registry.theory new ctx]) (hn : ∀ k ∈ new, k.isNode = false) :
     ∀ k ∈ new, k ∈ readCtx ctx := by
   intro k hk
   by_contra hkr
   obtain ⟨m, ha⟩ := accept_of_progress (registry := registry) (D := D)
-    (r := .decomposeTermEq p q) (cases := [next.case new ctx]) hc
-    (List.forall_mem_singleton.mpr (progresses_case hk (hn k hk) hkr))
+    (r := .decomposeTermEq p q) (cases := [next.case registry.theory new ctx]) hc
+    (List.forall_mem_singleton.mpr
+      (progresses_case hk (hn k hk) (by rw [Constraint.toNormal_of_structural hs]; exact hkr)))
   exact AttackerMoves.acceptedMoves_ne_nil_of_completion hr ha hm
 
 /-- An argument of an application is smaller than it. -/
@@ -836,7 +842,7 @@ applications of one head with two arities or of two names (`shape_of_undecompose
 different names close the leaf by `atomDistinctClash` (`leafCloses_of_names`), and two
 applications of one head have one arity in a well-formed context, each at the head's arity. -/
 theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
+    (hs : registry.theory.constructorStructural = true) {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false)
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
@@ -885,7 +891,7 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
   · -- two applications as recorded: the leaf has every argument equation, and one fails
     have hr := decomposeTermEq_mem_completionMoves (memo := memo) hp hne
       (.inl ⟨f, _, _, resolveN_func_map _ f as, resolveN_func_map _ f bs, by simp [hl]⟩)
-    have hall := mem_readCtx_of_noMove hm hr hcs fun k hk => by
+    have hall := mem_readCtx_of_noMove hs hm hr hcs fun k hk => by
       obtain ⟨e, -, rfl⟩ := List.mem_map.mp hk
       rfl
     obtain ⟨x, hx, hxne⟩ := exists_not_equated_of_func (argwise_of_sharpTermGate hg) hl hne
@@ -907,7 +913,7 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
     -- themselves
     have hr := decomposeTermEq_mem_completionMoves (memo := memo) hp hne
       (.inl ⟨f, as, bs, hpf, hqf, hl⟩)
-    have hall := mem_readCtx_of_noMove hm hr hcs fun k hk => by
+    have hall := mem_readCtx_of_noMove hs hm hr hcs fun k hk => by
       obtain ⟨e, -, rfl⟩ := List.mem_map.mp hk
       rfl
     have hne' := equated_resolveN (registry := registry) (ctx := readCtx ctx) p q
@@ -939,7 +945,7 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
     -- definitions do not read, so the occurs check closes the leaf
     have hr := decomposeTermEq_mem_completionMoves (memo := memo) hp hne
       (.inr (.inl ⟨m, hpm⟩))
-    have hall := mem_readCtx_of_noMove hm hr hcs fun k hk => by
+    have hall := mem_readCtx_of_noMove hs hm hr hcs fun k hk => by
       rw [List.mem_singleton.mp hk]
       rfl
     have hin := hall _ (List.mem_singleton_self _)
@@ -951,7 +957,7 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
     cases hlc
   · have hr := decomposeTermEq_mem_completionMoves (memo := memo) hp hne
       (.inr (.inr ⟨m, hqm⟩))
-    have hall := mem_readCtx_of_noMove hm hr hcs fun k hk => by
+    have hall := mem_readCtx_of_noMove hs hm hr hcs fun k hk => by
       rw [List.mem_singleton.mp hk]
       rfl
     have hin := hall _ (List.mem_singleton_self _)

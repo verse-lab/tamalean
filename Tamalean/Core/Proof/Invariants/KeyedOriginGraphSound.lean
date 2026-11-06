@@ -522,7 +522,7 @@ theorem graphSource_optimized_extendsOn [E : RegistryEvidence registry]
       ∀ {next : Supply} {ctx : Ctx Sig} {e : EntryUse Sig} {c : Ctx Sig}, extra e ctx c →
       (graphSource registry V false).goalAt registry ctx e = true →
       ∀ {tv : Sig.TermValuation} {iv : TimeValuation},
-        (∀ x ∈ ((graphSource registry V false).caseAt next ctx e c).2,
+        (∀ x ∈ ((graphSource registry V false).caseAt registry.theory next ctx e c).2,
           x.holds registry dt tv iv π) → False := by
     intro dt hv hn π _ next ctx e c hc hgoalAt tv iv hall
     have hlayer := onLayer_of_constructionAtGoal (q := keyedTerm V) rfl (hNR dt hn) hc.1

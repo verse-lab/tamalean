@@ -33,7 +33,8 @@ example :
 and is argument-wise nowhere, still binds an emitter's parameter to the pattern of the query it
 faces: the node's instance has the query's term, and no equation is recorded.  (`pub`'s parameter
 has a sort, and the term is an application; with a sort it keeps its equation only where the
-closer for names needs it, below.) -/
+closer for names needs it, below.)  The case writes its constraints in normal form
+(`Constraint.toNormal`), which this carrier does not make the identity. -/
 example (f : Sig.FunSym) :
     let t : Sig.GTermPattern := .func f [.const "m"]
     let A : GActionPattern Sig := .K t
@@ -47,8 +48,9 @@ example (f : Sig.FunSym) :
     let registry : GRuleRegistry Sig :=
       { rules := [AttackerRules.isend Sig], theory := theory }
     caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩) =
-      [[.node ⟨0⟩ ⟨AttackerRules.isend Sig, [t]⟩, .observed A ⟨0⟩,
-        .observed (.KU t) ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩, .observed A ⟨0⟩]] := by
+      [([.node ⟨0⟩ ⟨AttackerRules.isend Sig, [t]⟩, .observed A ⟨0⟩,
+          .observed (.KU t) ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩] : Ctx Sig).map (Constraint.toNormal theory)
+        ++ [.observed A ⟨0⟩]] := by
   rfl
 
 /-- **A parameter with a sort that faces an application keeps its equation**, for every carrier:
@@ -143,7 +145,7 @@ example (registry : GRuleRegistry Sig) (A : GActionPattern Sig) :
     let phi : NNFFormula Sig :=
       .exT ⟨0⟩ (.atom true (.action A ⟨0⟩))
     checkReduction registry [.formula phi] (.openExistsAction phi) =
-      some [[.observed A ⟨1⟩, .formula phi]] := by
+      some [[(Constraint.observed A ⟨1⟩).toNormal registry.theory, .formula phi]] := by
   simp [checkReduction, checkReductionFrom, checkOpenExistsAction, Supply.ofCtx, Supply.case,
     caseCtxs, ctxSlotCeil,
     Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,

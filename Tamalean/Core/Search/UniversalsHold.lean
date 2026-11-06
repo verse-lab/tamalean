@@ -690,6 +690,7 @@ def MatchRead (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula Si
       (fun b => b.2.constructorOnly && b.2.wellFormed) = true ∧
     instantiateE registry (ctxDefs registry.theory own) ((ctxDefs registry.theory own).length + 1)
       own φ (σ.filter fun b => g.xs.contains b.1) ρ = some ψ ∧
+    (Constraint.formula ψ).toNormal registry.theory = .formula ψ ∧
     (g.guards.all fun (G, i) => !ψ.disjuncts.contains (.atom false
       (.action (G.subst (instSubst g.xs (σ.filter fun b => g.xs.contains b.1)))
         (instSlots g.is ρ i)))) = true ∧
@@ -710,7 +711,7 @@ theorem checkInstantiateReduction_eq {registry : GRuleRegistry Sig} {next : Supp
     (h : instantiateE registry (ctxDefs registry.theory ctx)
       ((ctxDefs registry.theory ctx).length + 1) ctx φ σ ρ = some ψ) :
     checkInstantiateReduction registry next ctx φ σ ρ =
-      if ψ = .ff then some [] else some [next.case [.formula ψ] ctx] := by
+      if ψ = .ff then some [] else some [next.case registry.theory [.formula ψ] ctx] := by
   unfold checkInstantiateReduction
   rw [ite_eq_left (List.contains_iff_mem.mpr hc)]
   dsimp only
@@ -723,7 +724,9 @@ in it, and each equation guard is refuted. -/
 theorem usefulInstance_of_check {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
     {φ ψ : NNFFormula Sig} {g : Guarded Sig} {σ : Bindings Sig}
     {ρ : List (TimeMetaId × TimeMetaId)}
-    (h : checkInstantiateReduction registry next ctx φ σ ρ = some [next.case [.formula ψ] ctx]) :
+    (h : checkInstantiateReduction registry next ctx φ σ ρ =
+      some [next.case registry.theory [.formula ψ] ctx])
+    (hw : (Constraint.formula ψ).toNormal registry.theory = .formula ψ) :
     usefulInstance registry next ctx φ g σ ρ =
       (!(readCtx ctx).contains (.formula ψ) &&
         !ψ.disjuncts.any (validIn registry (ctxDefs registry.theory (readCtx ctx))
@@ -735,6 +738,8 @@ theorem usefulInstance_of_check {registry : GRuleRegistry Sig} {next : Supply} {
           ((NNFFormula.atom false a).subst (instSubst g.xs σ) (instSlots g.is ρ))) := by
   unfold usefulInstance
   rw [h]
+  simp only [Option.map_some, caseCtxs, Supply.case, List.map_cons, List.map_nil,
+    List.cons_append, List.nil_append, hw]
   rfl
 
 /-- **A disjunction of a leaf holds where its parts do**: the check finds one of them in the
@@ -841,7 +846,7 @@ theorem evalT_guarded {registry : GRuleRegistry Sig} {X : Ctx Sig}
       simp only [NNFFormula.evalT]
       rw [← hxs, ← his]
       exact hf
-  obtain ⟨σ₁, σ, ρ₁, ρ, ψ, hrun, hm, hco, hinst, hgu, heqs, hagM, hagT⟩ := hmatch v w hG
+  obtain ⟨σ₁, σ, ρ₁, ρ, ψ, hrun, hm, hco, hinst, hw, hgu, heqs, hagM, hagT⟩ := hmatch v w hG
   -- the saturation reads the match, and finds the instance not useful
   have huse : usefulInstance registry next own φ g (σ.filter fun b => g.xs.contains b.1) ρ =
       false := by
@@ -921,7 +926,7 @@ theorem evalT_guarded {registry : GRuleRegistry Sig} {X : Ctx Sig}
     rw [hcheck] at huse
     cases huse
   rw [ite_eq_right hff] at hcheck
-  rw [usefulInstance_of_check hcheck, hown, hgu, heqs, Bool.and_true, Bool.and_true,
+  rw [usefulInstance_of_check hcheck hw, hown, hgu, heqs, Bool.and_true, Bool.and_true,
     Bool.and_eq_false_iff, Bool.not_eq_false', Bool.not_eq_false', List.any_eq_true] at huse
   have hne' : kept.map (canonTEqAll ∘ (·.substApart σs ρs)) ≠ [] := by
     intro he; rw [hψ, he] at hff; exact hff rfl

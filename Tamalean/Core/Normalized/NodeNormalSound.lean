@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Normalized.NodeNormal
+public import Tamalean.Engine.Proof.Constraints.OpenEquality
 public import Tamalean.Core.Normalized.DestructorFreeSound
 import Tamalean.Core.Theory.FreshSubstSound
 
@@ -203,8 +204,46 @@ theorem mem_metas_normNodeTerm (T : GTheory Sig) {t : Sig.GTermPattern} {m : Ter
   split at h
   · rename_i hc
     simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at hc
-    exact hc.1.2 m h
+    exact hc.1.1.2 m h
   · exact h
+
+/-- **The open normal form read again at the same offset is itself**: where the normal form keeps
+the term's fresh ceiling, its own encoding is the normalized encoding, a normal form. -/
+theorem normPat_normPat_of_freshCeil (T : GTheory Sig) {t : Sig.GTermPattern}
+    (h : (Search.normPat T t).freshCeil = t.freshCeil) :
+    Search.normPat T (Search.normPat T t) = Search.normPat T t := by
+  show Search.normPatAt T (Search.normPat T t).freshCeil (Search.normPat T t) = _
+  rw [h]
+  show GTermPattern.decodeMetas t.freshCeil (T.normTerm ((GTermPattern.decodeMetas t.freshCeil
+      (T.normTerm (t.encodeMetas t.freshCeil))).encodeMetas t.freshCeil)) =
+    GTermPattern.decodeMetas t.freshCeil (T.normTerm (t.encodeMetas t.freshCeil))
+  rw [encodeMetas_decodeMetas, T.normTerm_idempotent]
+
+/-- **A term as the engine reads it is read as itself**: the reading is idempotent. -/
+theorem normNodeTerm_idem (T : GTheory Sig) (t : Sig.GTermPattern) :
+    normNodeTerm T (normNodeTerm T t) = normNodeTerm T t := by
+  by_cases hs : T.constructorStructural = true
+  · simp only [normNodeTerm, hs, ↓reduceIte]
+  have hs' : T.constructorStructural = false := by simpa using hs
+  by_cases hc : ((Search.normPat T t).passes (ShapeTest.noDestructor.inf ShapeTest.wellFormed) &&
+      (Search.normPat T t).metas.all t.metas.contains &&
+      (Search.normPat T t).leaves.all t.leaves.contains &&
+      ((Search.normPat T t).freshCeil == t.freshCeil ||
+        Search.normPat T (Search.normPat T t) == Search.normPat T t)) = true
+  · have ht : normNodeTerm T t = Search.normPat T t := by
+      simp only [normNodeTerm, hs', Bool.false_eq_true, ↓reduceIte, hc]
+    rw [ht]
+    have hc' := hc
+    simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hc'
+    have hq : Search.normPat T (Search.normPat T t) = Search.normPat T t :=
+      hc'.2.elim (normPat_normPat_of_freshCeil T) id
+    unfold normNodeTerm
+    simp only [hs', Bool.false_eq_true, ↓reduceIte, hq, ite_self]
+  · have ht : normNodeTerm T t = t := by
+      simp only [normNodeTerm, hs', Bool.false_eq_true, ↓reduceIte]
+      simp only [Bool.not_eq_true] at hc
+      simp [hc]
+    rw [ht, ht]
 
 /-- A fact read in normal form keeps its kind: a `KD` stays a `KD`. -/
 theorem _root_.Tamalean.Core.GFactPattern.normNode_eq_KD {T : GTheory Sig}

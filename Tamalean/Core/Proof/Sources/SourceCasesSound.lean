@@ -209,7 +209,8 @@ theorem SourceEntry.covers_of_goal (registry : GRuleRegistry Sig) [RegistryEvide
     (hgoal : ∀ c ∈ e.goal, c.holds registry dt (fun m => (u.termOf m).eval tv)
       (fun x => iv (u.slotOf x)) π)
     (hbelow : e.useBelow next u = true) (hsafe : e.casesSafe registry.theory next u = true) :
-    ∃ leaf ∈ e.cases, CaseExtends registry dt π next tv iv (e.caseAt next ctx u leaf) := by
+    ∃ leaf ∈ e.cases,
+      CaseExtends registry dt π next tv iv (e.caseAt registry.theory next ctx u leaf) := by
   -- a leaf of the plan holds under an extension: the seeds hold, so the plan's start does
   obtain ⟨raw, hraw, tv', iv', htv₀, hiv₀, hraw'⟩ :=
     checkLeafPlan_extends registry R hv hn hπ he.checks

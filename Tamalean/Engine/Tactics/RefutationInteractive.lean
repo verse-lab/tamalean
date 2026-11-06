@@ -1836,6 +1836,28 @@ def realizationLiteral (tacticName : String) (sig registry : Expr) (r : Search.R
 private def witnessCheckE (sig registry ψ w : Expr) : Expr :=
   mkAppN (mkConst ``Witness.check) #[sig, registry, ψ, w]
 
+/-- **The leaf in normal form**: the goal `CtxRealized registry dt ctx → False` replaced by the
+same over its context with every constraint in normal form (`Constraint.toNormal`), as the
+checker writes every constraint it adds, where that changes the context; a context realized
+realizes its normal form (`CtxRealized.toNormal`).  So the search starts from a context whose
+spellings are the ones its reductions write.  The new goal's context is the map, which the
+search and the kernel evaluate. -/
+private def normalizeLeafGoal (g : MVarId) : MetaM MVarId := g.withContext do
+  let thm := `Tamalean.Core.Refutation.Checker.CtxRealized.toNormal
+  unless (← getEnv).contains thm do return g
+  let (_, registry, dt, ctx) ← parseInteractiveGoal g
+  let T ← mkAppM ``GRuleRegistry.theory #[registry]
+  -- compiled; a context that cannot be evaluated is left as it is
+  if ← (try evalBool (← mkAppM ``ctxNormalB #[T, ctx]) catch _ => pure true) then return g
+  let ctxN ← mkAppM ``List.map #[← mkAppM ``Constraint.toNormal #[T], ctx]
+  let realized ← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt, ctxN]
+  let leaf ←
+    mkFreshExprSyntheticOpaqueMVar (← mkArrow realized (mkConst ``False)) (← g.getTag)
+  let dom ← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt, ctx]
+  g.assign (← withLocalDeclD `h dom fun h => do
+    mkLambdaFVars #[h] (mkApp leaf (← mkAppM thm #[h])))
+  return leaf.mvarId!
+
 /-! ## The trace reported: its redundancy elimination
 
 A trace `certify` builds from a leaf, once the Boolean the kernel evaluates on a reported trace
@@ -1994,7 +2016,9 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     (attack? : Option (Expr × AttackOver) := none) (overEveryTrace : Bool := false)
     (noAttackNote : List String := []) (rankedStx? : Option Syntax := none)
     (hypotheses : Nat := 0) (nrLemmasStx? : Option Syntax := none) : TacticM Unit := do
-  let g ← getMainGoal
+  -- the search starts from the leaf in normal form
+  let g ← normalizeLeafGoal (← getMainGoal)
+  replaceMainGoal [g]
   let (plan, graph?) ← g.withContext
       (α := Search.LeafPlanData × Option GraphData) do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
@@ -2263,8 +2287,11 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
           -- whether it finds a plan matters: none is checked
           match ← profileitM Exception "tamalean search" (← getOptions) <| evalCertify
               (← mkAppM ``Search.witnessData
-                #[registry, D, lemmasExpr, mkNatLit fuel, ctx, raise, want,
-                  toExpr ([] : List String)]) with
+                #[registry, D, lemmasExpr, mkNatLit fuel,
+                  -- from the seed in normal form, as the checker writes every constraint
+                  ← mkAppM ``List.map #[← mkAppM ``Constraint.toNormal
+                    #[← mkAppM ``GRuleRegistry.theory #[registry]], ctx],
+                  raise, want, toExpr ([] : List String)]) with
           | .plan _ => pure none
           | .trace w₀ text₀ =>
               -- the trace reported: its redundancy elimination under `R`, where that changes it

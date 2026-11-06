@@ -4,6 +4,7 @@ public import Tamalean.Engine.Proof.Checker.SolveFor
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
 public import Tamalean.Core.Proof.Constraints.Extending
 import Tamalean.Core.Theory.GroupsSound
+import Tamalean.Core.Normalized.ConstraintNormalSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 
 /-!
@@ -46,7 +47,7 @@ theorem checkSolveForReduction_cases {registry : GRuleRegistry Sig} {next : Supp
     {ctx : Ctx Sig} {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.GTermPattern}
     {cases : List (Supply × Ctx Sig)}
     (hred : checkSolveForReduction registry next ctx l r x t = some cases) :
-    cases = [next.case [Constraint.eqTerm (.metaVar x) t]
+    cases = [next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
         (ctx.filter (fun c => !isEquationOf l r c))] ∧
       (∃ c ∈ ctx, isEquationOf l r c = true) ∧
       ∃ G ∈ registry.theory.groups, ∀ tv : Sig.TermValuation,
@@ -98,13 +99,15 @@ theorem checkSolveForReduction_iff (registry : GRuleRegistry Sig) {dt : GDetaile
     · intro h
       exact hlaw.eq_of_div_eq_unit hc ((hcmp tv).symm.trans (hlaw.div_eq_unit hc h))
   refine ⟨_, rfl, fun hall c hc' => ?_, fun hall c hc' => ?_⟩
-  · have hx := (eqTerm_holds_iff registry dt tv iv _ _).mp (hall _ List.mem_cons_self)
+  · have hx := (eqTerm_holds_iff registry dt tv iv _ _).mp
+      ((Constraint.holds_toNormal registry dt tv iv _).mp (hall _ List.mem_cons_self))
     by_cases he : isEquationOf l r c = true
     · exact (isEquationOf_holds registry dt iv he).mpr (hdef.mpr hx)
     · exact hall c (List.mem_cons_of_mem _ (List.mem_filter.mpr ⟨hc', by simpa using he⟩))
   · rcases List.mem_cons.mp hc' with rfl | hc'
-    · exact (eqTerm_holds_iff registry dt tv iv _ _).mpr
-        (hdef.mp ((isEquationOf_holds registry dt iv he₀).mp (hall c₀ hc₀)))
+    · exact (Constraint.holds_toNormal registry dt tv iv _).mpr
+        ((eqTerm_holds_iff registry dt tv iv _ _).mpr
+          (hdef.mp ((isEquationOf_holds registry dt iv he₀).mp (hall c₀ hc₀))))
     · exact hall c (List.mem_filter.mp hc').1
 
 /-- **`solveFor`, extending the valuation**: its one case holds under the context's valuations
@@ -123,9 +126,14 @@ theorem solveFor_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
   have hc' := (checkSolveForReduction_cases hred).1.symm.trans hcases
   rw [List.cons.injEq] at hc'
   obtain ⟨rfl, -⟩ := hc'
+  have hall := hiff.mpr henv
   exact ⟨_, hcases ▸ List.mem_singleton_self _,
-    .of_agree (hnext.of_subset fun _ hc => (List.mem_filter.mp hc).1)
-      ⟨tv, iv, fun _ _ => rfl, fun _ _ => rfl, hiff.mpr henv⟩⟩
+    .of_agree (new := [Constraint.eqTerm (.metaVar x) t])
+      (hnext.of_subset fun _ hc => (List.mem_filter.mp hc).1)
+      ⟨tv, iv, fun _ _ => rfl, fun _ _ => rfl, fun y hy => by
+        rcases List.mem_cons.mp hy with rfl | hy
+        · exact (Constraint.holds_toNormal registry dt tv iv _).mp (hall _ List.mem_cons_self)
+        · exact hall y (List.mem_cons_of_mem _ hy)⟩⟩
 
 /-- **`solveFor` soundness**: the valuations that realize the context realize its one case, with
 the same provider assignment (`solveFor_extends`). -/

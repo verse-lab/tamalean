@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Normalized.ConstraintLanguage
+public import Tamalean.Engine.Normalized.ConstraintNormal
 public import Tamalean.Engine.Proof.Matching.Unify
 
 /-!
@@ -13,10 +14,11 @@ A reduction does not scan its context for them.  It takes its new slots and meta
 **supply** (`Supply`): the next of each, which the plan checker carries down a plan.  A case of a
 reduction is a context with its supply (`Supply × Ctx Sig`): the supply of the reduction's
 context, raised above the names of what the case adds (`Supply.case`), so it only grows, and a
-name stays taken when its last occurrence leaves the context.  Every slot and metavariable of a
-context is below its supply (`Supply.Bounds`, which the proof library proves of the checker's
-cases).  The ceilings are what the
-supply is at the root of a plan (`Supply.ofCtx`), and what that invariant is stated with.
+name stays taken when its last occurrence leaves the context.  What a case adds is written in
+normal form (`Constraint.toNormal`), which names nothing the constraints as given do not.  Every
+slot and metavariable of a context is below its supply (`Supply.Bounds`, which the proof library
+proves of the checker's cases).  The ceilings are what the supply is at the root of a plan
+(`Supply.ofCtx`), and what that invariant is stated with.
 
 The proofs about these definitions are in `ConstraintSound.lean` and `Extending.lean`.
 -/
@@ -56,10 +58,12 @@ def Supply.over (next : Supply) (new : Ctx Sig) : Supply :=
   ⟨max next.term (ctxTermCeil new), max next.slot (ctxSlotCeil new)⟩
 
 /-- **The case that adds `new` to the context `ctx`**, whose supply is `next`: `new` in front of
-`ctx`, with the supply raised above the names of `new`.  Only `new` is scanned; where `next` is
-the ceilings of `ctx`, the case's supply is the ceilings of the case. -/
-def Supply.case (next : Supply) (new ctx : Ctx Sig) : Supply × Ctx Sig :=
-  (next.over new, new ++ ctx)
+`ctx`, each constraint in normal form under the carrier `T` (`Constraint.toNormal`), with the
+supply raised above the names of `new`.  Only `new` is scanned; the normal forms name nothing
+`new` does not, so the case's supply bounds it, and it is the supply of `new` as given, whatever
+the normalizer drops. -/
+def Supply.case (next : Supply) (T : GTheory Sig) (new ctx : Ctx Sig) : Supply × Ctx Sig :=
+  (next.over new, new.map (Constraint.toNormal T) ++ ctx)
 
 /-- **The supply bounds the context**: every metavariable and every slot of the context is below
 it, so a name taken from the supply is new to the context.  The ceilings of a context bound it;

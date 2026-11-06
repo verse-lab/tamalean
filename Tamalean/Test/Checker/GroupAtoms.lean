@@ -253,7 +253,7 @@ private def openLeaves (ctx : Ctx S) : List (List String × Bool) :=
 -- apart with the names equal closes, by the decomposition of `h(?0) = h(?3)`, and the two with
 -- the names apart by the atom conflict
 /--
-info: [(["splitGroupAtoms", "substitute", "splitGroupAtoms", "substitute", "normalize", "decomposeTermEq"], false)]
+info: [(["splitGroupAtoms", "substitute", "splitGroupAtoms", "substitute", "decomposeTermEq"], false)]
 -/
 #guard_msgs in
 #eval openLeaves hashes

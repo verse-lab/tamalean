@@ -9,6 +9,7 @@ public import Tamalean.Core.Search.Invariant.Unifiers
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Normalized.ConstraintNormalSound
 public import Tamalean.Core.Search.SolvedFormSound
 
 /-!
@@ -444,7 +445,7 @@ theorem nodeEq_mem_nodeEqMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {s
 pair: one case, which adds the equations of their parameters; where one of them is not in the
 expansion yet, the collision tier takes it, with progress, or its case closes. -/
 theorem collisionCases_nodeEq {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {next : Supply}
+    (hs : registry.theory.constructorStructural = true) {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {s t : TimeMetaId} {a b : Checker.Node Sig} {x : TermMetaId}
     (hcls : s = t ∨ classRep (slotClasses ctx) s.val = classRep (slotClasses ctx) t.val)
     (hab : (a, b) ∈ nodePairs ctx s t) (hrule : ∀ p ∈ nodePairs ctx s t, p.1.rule = p.2.rule)
@@ -453,8 +454,9 @@ theorem collisionCases_nodeEq {registry : GRuleRegistry Sig}
     ∃ cases, collisionCases registry D next ctx (.nodeEq s t) (readCtx ctx) = some cases := by
   obtain ⟨c, hck, E, hE, hk⟩ : ∃ c : Supply × Ctx Sig,
       checkReductionFromR registry D next ctx (.nodeEq s t) = some [c] ∧
-        ∃ E, c.2 = E ++ ctx ∧ Constraint.eqTerm (a.σ x) (b.σ x) ∈ E := by
-    show ∃ c, checkNodeEqReduction next ctx s t = some [c] ∧ _
+        ∃ E : Ctx Sig, c.2 = E.map (Constraint.toNormal registry.theory) ++ ctx ∧
+          Constraint.eqTerm (a.σ x) (b.σ x) ∈ E := by
+    show ∃ c, checkNodeEqReduction registry.theory next ctx s t = some [c] ∧ _
     unfold checkNodeEqReduction
     rw [ite_eq_left (by rcases hcls with h | h <;> simp [h])]
     cases hps : nodePairs ctx s t with
@@ -469,9 +471,11 @@ theorem collisionCases_nodeEq {registry : GRuleRegistry Sig}
           rfl⟩⟩
   have hprog : progresses ctx [c] (readCtx ctx) = true := by
     simp only [progresses, List.any_cons, List.any_nil, Bool.or_false, hE, List.length_append,
-      Nat.add_sub_cancel, List.take_left', List.any_eq_true]
+      List.length_map, Nat.add_sub_cancel, List.take_left', List.any_eq_true]
     have hnode : (Constraint.eqTerm (a.σ x) (b.σ x) : Constraint Sig).isNode = false := rfl
-    exact ⟨_, hk, by simp [hnode, hnew]⟩
+    refine ⟨_, List.mem_map_of_mem hk, ?_⟩
+    rw [Constraint.toNormal_of_structural hs]
+    simp [hnode, hnew]
   unfold collisionCases prunedCasesR
   simp only [checkReductionFromG, hck, Option.map_some, 
     ]
@@ -634,7 +638,7 @@ collision tier proposes (the nodes at the two slots have one rule: two rules at 
 closed); its case adds the equation of the two patterns, which the leaf does not have, since it
 passed the condition on equations. -/
 theorem acceptedMoves_ne_nil_of_nodes {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    (hs : registry.theory.constructorStructural = true) {D : CriteriaData Sig} {l : OpenLeaf Sig}
     {cert : Certificate Sig} {u w : TimeMetaId} {a b : Checker.Node Sig} {x : TermMetaId}
     (hopen : leafCloses registry l.ctx = false)
     (heq : equationFailure registry (View.of registry (readCtx l.ctx) cert) (readCtx l.ctx) = none)
@@ -664,7 +668,7 @@ theorem acceptedMoves_ne_nil_of_nodes {registry : GRuleRegistry Sig}
     cases this
   have hmove := nodeEqMove?_eq_some hab hx hne
   have hmem := nodeEq_mem_nodeEqMoves hpair hmove
-  obtain ⟨cases, hc⟩ := collisionCases_nodeEq (D := D) (next := l.next) hcls hab
+  obtain ⟨cases, hc⟩ := collisionCases_nodeEq hs (D := D) (next := l.next) hcls hab
     hrule hx hdiff hnew
   exact acceptedMoves_ne_nil_of_collision
     (by simp only [collisionMoves, List.mem_append, hmem, true_or, or_true]) hc
@@ -720,7 +724,7 @@ patterns differ, and the two nodes are a pair of instances of one step: at one s
 twice, or at two of one class, in the order of their numbers.  So `nodeEq` on them is a move
 (`acceptedMoves_ne_nil_of_nodes`). -/
 theorem acceptedMoves_ne_nil_of_twoInstances {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig}
+    (hs : registry.theory.constructorStructural = true) {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {R : GLawfulProtocolRule Sig}
     {s t : TimeMetaId} (hopen : leafCloses registry l.ctx = false)
     (hf : leafFailure registry D lemmas l = .ok (some (.graph (.twoInstances R s t)))) :
@@ -776,9 +780,9 @@ theorem acceptedMoves_ne_nil_of_twoInstances {registry : GRuleRegistry Sig}
     have hmem : ∀ N, Constraint.node n₁.slot N ∈ l.ctx → N ∈ nodesAt l.ctx n₁.slot := fun N hN =>
       List.mem_filterMap.mpr ⟨_, hN, by simp⟩
     rcases mem_unorderedPairs_of_ne (hmem _ hNa) (hmem _ hNb) hNab with hab | hab
-    · exact acceptedMoves_ne_nil_of_nodes hopen heq hpair
+    · exact acceptedMoves_ne_nil_of_nodes hs hopen heq hpair
         (by simpa [nodePairs, instancePairs] using hab) hRab hx hne
-    · exact acceptedMoves_ne_nil_of_nodes hopen heq hpair
+    · exact acceptedMoves_ne_nil_of_nodes hs hopen heq hpair
         (by simpa [nodePairs, instancePairs] using hab) hRab.symm hxb' hne'
   · -- two slots of one class: the pair in the order of their numbers
     have hval : n₁.slot.val ≠ n₂.slot.val := fun h => hst (TimeMetaId.eq_of_val_eq h)
@@ -790,9 +794,9 @@ theorem acceptedMoves_ne_nil_of_twoInstances {registry : GRuleRegistry Sig}
           List.mem_map.mpr ⟨_, List.mem_filterMap.mpr ⟨_, hB, by simp⟩, rfl⟩⟩
     rcases Nat.lt_or_gt_of_ne hval with hlt | hlt
     · have hpair := mem_identifiedInstances_of_lt (X := l.ctx) hNa hNb hlt hcls
-      exact acceptedMoves_ne_nil_of_nodes hopen heq hpair (hnp hst hNa hNb) hRab hx hne
+      exact acceptedMoves_ne_nil_of_nodes hs hopen heq hpair (hnp hst hNa hNb) hRab hx hne
     · have hpair := mem_identifiedInstances_of_lt (X := l.ctx) hNb hNa hlt hcls.symm
-      exact acceptedMoves_ne_nil_of_nodes hopen heq hpair (hnp (Ne.symm hst) hNb hNa) hRab.symm
+      exact acceptedMoves_ne_nil_of_nodes hs hopen heq hpair (hnp (Ne.symm hst) hNb hNa) hRab.symm
         hxb' hne'
 
 /-! ## A negated equation whose sides are equated -/

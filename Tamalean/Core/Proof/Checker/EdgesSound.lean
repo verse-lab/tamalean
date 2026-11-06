@@ -84,7 +84,7 @@ case adds an equality of time points that the context's valuations have. -/
 theorem edgeUnique_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {e₁ e₂ : EdgePos} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
-    (hred : checkEdgeUniqueReduction next ctx e₁ e₂ = some cases)
+    (hred : checkEdgeUniqueReduction registry.theory next ctx e₁ e₂ = some cases)
     {tv : Sig.TermValuation} {iv : TimeValuation} (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
@@ -148,7 +148,7 @@ theorem edgeUnique_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
 theorem edgeUnique_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {next : Supply} (ctx : Ctx Sig) (e₁ e₂ : EdgePos) (cases : List (Supply × Ctx Sig))
     (hnext : next.Bounds ctx)
-    (hred : checkEdgeUniqueReduction next ctx e₁ e₂ = some cases)
+    (hred : checkEdgeUniqueReduction registry.theory next ctx e₁ e₂ = some cases)
     (tv : Sig.TermValuation) (iv : TimeValuation) (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CtxRealized registry dt c.2 :=

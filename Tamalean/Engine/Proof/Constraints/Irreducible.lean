@@ -274,27 +274,13 @@ def checkIrreducibleEqReduction (registry : GRuleRegistry Sig) (next : Supply) (
         if decide (f = g) && as.length == bs.length
             && sameValue registry.theory (res l) (res p)
             && sameValue registry.theory (res r) (res q) then
-          some [next.case ((as.zip bs).map (fun e => Constraint.eqTerm e.1 e.2)) ctx]
+          some [next.case registry.theory
+            ((as.zip bs).map (fun e => Constraint.eqTerm e.1 e.2)) ctx]
         else none
     | _, _ => none
   else none
 
 /-! ## The variants of an application -/
-
-mutual
-
-/-- A pattern whose instance under a valuation of normal forms is a normal form: a
-metavariable, a name, or an application at an argument-wise symbol of such patterns. -/
-def evalNormal (T : GTheory Sig) : Sig.GTermPattern → Bool
-  | .metaVar _ | .fresh _ | .const _ => true
-  | .func f args => T.argwise f && evalNormalList T args
-
-/-- `evalNormal` on a list of patterns. -/
-def evalNormalList (T : GTheory Sig) : List Sig.GTermPattern → Bool
-  | [] => true
-  | p :: ps => evalNormal T p && evalNormalList T ps
-
-end
 
 /-- **The substitution a split instantiates a variant with**, for the argument patterns `cargs`
 of the variant and the arguments `args`: a metavariable that is an argument pattern by itself,
@@ -356,7 +342,7 @@ def variantBranch (T : GTheory Sig) (k : Nat) (args : List Sig.GTermPattern)
     (side r : Sig.GTermPattern) (c : Variant Sig.toGTermSignature) (next : Supply)
     (ctx : Ctx Sig) : Supply × Ctx Sig :=
   let θ := variantSubst T k c.args args
-  next.case
+  next.case T
     (((args.zip (c.args.map (·.subst θ))).filter fun ap => !decide (ap.1 = ap.2)).map
         (fun ap => Constraint.eqTerm ap.1 ap.2)
       ++ c.eqs.map (fun e => Constraint.eqTerm (e.1.subst θ) (e.2.subst θ))

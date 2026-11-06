@@ -49,7 +49,7 @@ def GraphSource.ExtendsOn (registry : GRuleRegistry Sig) [RegistryEvidence regis
       g.appliesAt registry next ctx u cs = true →
     ∀ {tv : Sig.TermValuation} {iv : TimeValuation},
       (∀ c ∈ ctx, c.holds registry dt tv iv π) →
-      ∃ c ∈ cs, CaseExtends registry dt π next tv iv (g.caseAt next ctx u c)
+      ∃ c ∈ cs, CaseExtends registry dt π next tv iv (g.caseAt registry.theory next ctx u c)
 
 /-- A source certified over the traces `NR` keeps is certified over fewer traces. -/
 theorem GraphSource.ExtendsOn.weaken {registry : GRuleRegistry Sig} [RegistryEvidence registry]

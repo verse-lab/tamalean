@@ -1,6 +1,9 @@
 module
 
 public import Tamalean.Core.Search.SearchInstances
+import Tamalean.Core.Proof.Checker.SubstituteSound
+import Tamalean.Core.Proof.Checker.NormalizeSound
+import Tamalean.Core.Normalized.ConstraintNormalSound
 import Tamalean.Core.Search.GuardsMatch
 public import Tamalean.Core.Search.Invariant.DecidedFormulas
 public import Tamalean.Core.Search.ProgressMoves
@@ -1169,31 +1172,79 @@ theorem plainIn_coerceAtSlot (registry : GRuleRegistry Sig)
 
 /-! ### Each reduction keeps the invariant -/
 
-/-- **Every case puts plain constraints in front of the context.** -/
-def AddsPlain (ctx : Ctx Sig) (cases : List (Supply × Ctx Sig)) : Prop :=
-  ∀ c ∈ cases, ∃ X, c.2 = X ++ ctx ∧ PlainIn X
+/-- A formula in normal form has an action exactly when the formula has. -/
+theorem _root_.Tamalean.Core.NNFFormula.hasAction_toNormal (T : GTheory Sig) :
+    ∀ (φ : NNFFormula Sig) (bound : List TermMetaId),
+      (φ.toNormal T bound).hasAction = φ.hasAction
+  | .atom b a, bound => by
+      cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> (try split) <;> rfl
+  | .and l r, bound | .or l r, bound => by
+      simp only [NNFFormula.toNormal, NNFFormula.hasAction, l.hasAction_toNormal T bound,
+        r.hasAction_toNormal T bound]
+  | .allM _ x b, bound | .exM _ x b, bound => b.hasAction_toNormal T (x :: bound)
+  | .allT _ b, bound | .exT _ b, bound => b.hasAction_toNormal T bound
+  | .tt, _ | .ff, _ => rfl
 
-theorem AddsPlain.case {ctx X : Ctx Sig} {next : Supply} (h : PlainIn X) :
-    AddsPlain ctx [next.case X ctx] := fun c hc => by
+/-- A formula in normal form is plain exactly when the formula is. -/
+theorem _root_.Tamalean.Core.NNFFormula.plainF_toNormal (T : GTheory Sig) :
+    ∀ (φ : NNFFormula Sig) (bound : List TermMetaId), (φ.toNormal T bound).plainF = φ.plainF
+  | .atom b a, bound => by
+      cases b <;> cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;>
+        (try split) <;> rfl
+  | .and l r, bound =>
+      congrArg (fun b => !b) (NNFFormula.hasAction_toNormal T (.and l r) bound)
+  | .or l r, bound =>
+      congrArg (fun b => !b) (NNFFormula.hasAction_toNormal T (.or l r) bound)
+  | .allM k x b, bound =>
+      congrArg (fun b => !b) (NNFFormula.hasAction_toNormal T (.allM k x b) bound)
+  | .exM k x b, bound =>
+      congrArg (fun b => !b) (NNFFormula.hasAction_toNormal T (.exM k x b) bound)
+  | .allT i b, bound =>
+      congrArg (fun b => !b) (NNFFormula.hasAction_toNormal T (.allT i b) bound)
+  | .exT i b, bound =>
+      congrArg (fun b => !b) (NNFFormula.hasAction_toNormal T (.exT i b) bound)
+  | .tt, _ | .ff, _ => rfl
+
+/-- **A constraint in normal form is plain exactly when the constraint is.** -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.plain_toNormal (T : GTheory Sig)
+    (c : Constraint Sig) : (c.toNormal T).plain = c.plain := by
+  unfold Constraint.toNormal
+  split
+  · rfl
+  · cases c with
+    | formula φ => exact NNFFormula.plainF_toNormal T φ []
+    | _ => rfl
+
+theorem plainIn_map_toNormal (T : GTheory Sig) {X : Ctx Sig} (h : PlainIn X) :
+    PlainIn (X.map (Constraint.toNormal T)) :=
+  plainIn_map.mpr fun c hc => (Constraint.plain_toNormal T c).trans (h c hc)
+
+/-- **Every case puts plain constraints in front of the context**, in normal form under the
+carrier `T`. -/
+def AddsPlain (T : GTheory Sig) (ctx : Ctx Sig) (cases : List (Supply × Ctx Sig)) : Prop :=
+  ∀ c ∈ cases, ∃ X, c.2 = X.map (Constraint.toNormal T) ++ ctx ∧ PlainIn X
+
+theorem AddsPlain.case {T : GTheory Sig} {ctx X : Ctx Sig} {next : Supply} (h : PlainIn X) :
+    AddsPlain T ctx [next.case T X ctx] := fun c hc => by
   rw [List.mem_singleton.mp hc]
   exact ⟨X, rfl, h⟩
 
-theorem AddsPlain.nil {ctx : Ctx Sig} : AddsPlain ctx [] := nofun
+theorem AddsPlain.nil {T : GTheory Sig} {ctx : Ctx Sig} : AddsPlain T ctx [] := nofun
 
-theorem AddsPlain.append {ctx : Ctx Sig} {A B : List (Supply × Ctx Sig)}
-    (hA : AddsPlain ctx A) (hB : AddsPlain ctx B) :
-    AddsPlain ctx (A ++ B) := fun c hc =>
+theorem AddsPlain.append {T : GTheory Sig} {ctx : Ctx Sig} {A B : List (Supply × Ctx Sig)}
+    (hA : AddsPlain T ctx A) (hB : AddsPlain T ctx B) :
+    AddsPlain T ctx (A ++ B) := fun c hc =>
   (List.mem_append.mp hc).elim (hA c) (hB c)
 
 /-- **Every case of a reduction keeps the invariant.** -/
 def CasesCovered (cases : List (Supply × Ctx Sig)) : Prop := ∀ c ∈ cases, SlotsCovered c.2
 
-theorem AddsPlain.cases {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)}
-    (h : AddsPlain ctx cases) (hctx : SlotsCovered ctx) : CasesCovered cases :=
+theorem AddsPlain.cases {T : GTheory Sig} {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)}
+    (h : AddsPlain T ctx cases) (hctx : SlotsCovered ctx) : CasesCovered cases :=
   fun c hc => by
     obtain ⟨X, hX, hp⟩ := h c hc
     rw [hX]
-    exact hctx.append_plain hp
+    exact hctx.append_plain (plainIn_map_toNormal T hp)
 
 section Checkers
 
@@ -1202,7 +1253,7 @@ variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
 
 theorem actionOriginBranches_plain [RegistryEvidence registry] (A : GActionPattern Sig)
     (slot : TimeMetaId) :
-    AddsPlain ctx (actionOriginBranches registry next ctx A slot) := fun c hc => by
+    AddsPlain registry.theory ctx (actionOriginBranches registry next ctx A slot) := fun c hc => by
   simp only [actionOriginBranches, List.mem_flatMap, List.mem_filterMap] at hc
   obtain ⟨lr, -, ap, -, hap⟩ := hc
   split at hap
@@ -1211,7 +1262,7 @@ theorem actionOriginBranches_plain [RegistryEvidence registry] (A : GActionPatte
     exact ⟨_, rfl, plainIn_withExploit _ (plainIn_unifiedRuleBody _ _ _ _) _⟩
 
 theorem nodeActionBranches_plain (n : Node Sig) (A : GActionPattern Sig) :
-    AddsPlain ctx (nodeActionBranches registry next ctx n A) := fun c hc => by
+    AddsPlain registry.theory ctx (nodeActionBranches registry next ctx n A) := fun c hc => by
   simp only [nodeActionBranches, List.mem_filterMap] at hc
   obtain ⟨a, -, ha⟩ := hc
   split at ha
@@ -1221,7 +1272,7 @@ theorem nodeActionBranches_plain (n : Node Sig) (A : GActionPattern Sig) :
 
 theorem solvePremiseBranches_plain [RegistryEvidence registry] (P : GFactPattern Sig)
     (t : TimeMetaId) (l : Nat) :
-    AddsPlain ctx (solvePremiseBranches registry next ctx P t l) := fun c hc => by
+    AddsPlain registry.theory ctx (solvePremiseBranches registry next ctx P t l) := fun c hc => by
   simp only [solvePremiseBranches, List.mem_flatMap, List.mem_filterMap] at hc
   obtain ⟨lr, -, ⟨fp, k⟩, -, hfp⟩ := hc
   split at hfp
@@ -1232,14 +1283,16 @@ theorem solvePremiseBranches_plain [RegistryEvidence registry] (P : GFactPattern
       _⟩⟩
 
 theorem freshUnique_plain [RegistryEvidence registry] {n : Sig.GTermPattern}
-    (h : checkFreshUniqueReduction registry next ctx n = some cases) : AddsPlain ctx cases := by
+    (h : checkFreshUniqueReduction registry next ctx n = some cases) :
+    AddsPlain registry.theory ctx cases := by
   unfold checkFreshUniqueReduction at h
   repeat' split at h
   all_goals (try cases h)
   all_goals exact AddsPlain.case (by simp)
 
 theorem splitEq_plain {a b : TermMetaId}
-    (h : checkSplitEqReduction next ctx a b = some cases) : AddsPlain ctx cases := by
+    (h : checkSplitEqReduction registry.theory next ctx a b = some cases) :
+    AddsPlain registry.theory ctx cases := by
   unfold checkSplitEqReduction at h
   split at h
   · cases h
@@ -1253,7 +1306,7 @@ theorem splitEq_plain {a b : TermMetaId}
 theorem consumerCollide_plain [RegistryEvidence registry] {n : Sig.GTermPattern}
     {chain : List (GFactPattern Sig)}
     {off : Nat} (h : checkConsumerCollideReduction registry next ctx n chain off = some cases) :
-    AddsPlain ctx cases := by
+    AddsPlain registry.theory ctx cases := by
   unfold checkConsumerCollideReduction at h
   repeat' split at h
   all_goals (try cases h)
@@ -1261,7 +1314,7 @@ theorem consumerCollide_plain [RegistryEvidence registry] {n : Sig.GTermPattern}
 
 theorem splitAtoms_plain {l r : Sig.GTermPattern}
     (h : checkSplitAtomsReduction registry next ctx l r = some cases) :
-    AddsPlain ctx cases := by
+    AddsPlain registry.theory ctx cases := by
   unfold checkSplitAtomsReduction at h
   split at h
   · obtain ⟨As, -, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -1275,7 +1328,8 @@ theorem splitAtoms_plain {l r : Sig.GTermPattern}
 
 
 theorem openExistsAction_plain {φ : NNFFormula Sig}
-    (h : checkOpenExistsAction next ctx φ = some cases) : AddsPlain ctx cases := by
+    (h : checkOpenExistsAction registry.theory next ctx φ = some cases) :
+    AddsPlain registry.theory ctx cases := by
   unfold checkOpenExistsAction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
@@ -1283,8 +1337,8 @@ theorem openExistsAction_plain {φ : NNFFormula Sig}
 
 
 theorem rewriteObserved_plain {A : GActionPattern Sig} {src dst : Sig.GTermPattern}
-    (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
-    AddsPlain ctx cases := by
+    (h : checkRewriteObservedReduction registry.theory next ctx A src dst = some cases) :
+    AddsPlain registry.theory ctx cases := by
   unfold checkRewriteObservedReduction at h
   repeat' split at h
   all_goals (try cases h)
@@ -1292,7 +1346,7 @@ theorem rewriteObserved_plain {A : GActionPattern Sig} {src dst : Sig.GTermPatte
 
 theorem decomposeTermEq_plain {l r : Sig.GTermPattern}
     (h : checkDecomposeTermEqReduction registry next ctx l r = some cases) :
-    AddsPlain ctx cases := by
+    AddsPlain registry.theory ctx cases := by
   unfold checkDecomposeTermEqReduction decomposeResolved at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
@@ -1303,14 +1357,15 @@ theorem chainUnique_plain [RegistryEvidence registry] {A : GActionPattern Sig}
     {n : Sig.GTermPattern}
     {chain : List (GFactPattern Sig)} {off : Nat}
     (h : checkChainUniqueReduction registry next ctx A n chain off = some cases) :
-    AddsPlain ctx cases := by
+    AddsPlain registry.theory ctx cases := by
   unfold checkChainUniqueReduction at h
   repeat' split at h
   all_goals (try cases h)
   all_goals exact AddsPlain.case (by simp)
 
 theorem nodeEq_plain {s t : TimeMetaId}
-    (h : checkNodeEqReduction next ctx s t = some cases) : AddsPlain ctx cases := by
+    (h : checkNodeEqReduction registry.theory next ctx s t = some cases) :
+    AddsPlain registry.theory ctx cases := by
   unfold checkNodeEqReduction nodeEqBranches at h
   repeat' split at h
   all_goals (try cases h)
@@ -1319,7 +1374,7 @@ theorem nodeEq_plain {s t : TimeMetaId}
 
 theorem solvePremise_plain [RegistryEvidence registry] {t : TimeMetaId} {l : Nat}
     (h : checkSolvePremiseReduction registry next ctx t l = some cases) :
-    AddsPlain ctx cases := by
+    AddsPlain registry.theory ctx cases := by
   unfold checkSolvePremiseReduction at h
   repeat' split at h
   all_goals (try cases h)
@@ -1327,7 +1382,8 @@ theorem solvePremise_plain [RegistryEvidence registry] {t : TimeMetaId} {l : Nat
   · exact solvePremiseBranches_plain registry _ _ _
 
 theorem edgeUnique_plain {e₁ e₂ : EdgePos}
-    (h : checkEdgeUniqueReduction next ctx e₁ e₂ = some cases) : AddsPlain ctx cases := by
+    (h : checkEdgeUniqueReduction registry.theory next ctx e₁ e₂ = some cases) :
+    AddsPlain registry.theory ctx cases := by
   unfold checkEdgeUniqueReduction at h
   repeat' split at h
   all_goals (try cases h)
@@ -1335,7 +1391,7 @@ theorem edgeUnique_plain {e₁ e₂ : EdgePos}
 
 theorem solveAction_plain [RegistryEvidence registry] {s : TimeMetaId} {A : GActionPattern Sig}
     (h : checkSolveActionReduction registry next ctx s A = some cases) :
-    AddsPlain ctx cases := by
+    AddsPlain registry.theory ctx cases := by
   unfold checkSolveActionReduction at h
   repeat' split at h
   all_goals (try cases h)
@@ -1343,7 +1399,8 @@ theorem solveAction_plain [RegistryEvidence registry] {s : TimeMetaId} {A : GAct
   · exact actionOriginBranches_plain registry _ _
 
 theorem splitNotBefore_plain {i j : TimeMetaId}
-    (h : checkSplitNotBeforeReduction next ctx i j = some cases) : AddsPlain ctx cases := by
+    (h : checkSplitNotBeforeReduction registry.theory next ctx i j = some cases) :
+    AddsPlain registry.theory ctx cases := by
   unfold checkSplitNotBeforeReduction at h
   split at h
   · cases h
@@ -1353,7 +1410,7 @@ theorem splitNotBefore_plain {i j : TimeMetaId}
 theorem chainStep_plain [RegistryEvidence registry] {s : TimeMetaId} {k : Nat} {t : TimeMetaId}
     {l : Nat}
     (h : checkChainStepAtReduction registry next ctx s k t l = some cases) :
-    AddsPlain ctx cases := by
+    AddsPlain registry.theory ctx cases := by
   unfold checkChainStepAtReduction at h
   repeat' split at h
   all_goals (try cases h)
@@ -1379,7 +1436,7 @@ theorem chainStep_plain [RegistryEvidence registry] {s : TimeMetaId} {k : Nat} {
 
 theorem irreducibleEq_plain {l r p q : Sig.GTermPattern}
     (h : checkIrreducibleEqReduction registry next ctx l r p q = some cases) :
-    AddsPlain ctx cases := by
+    AddsPlain registry.theory ctx cases := by
   unfold checkIrreducibleEqReduction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
@@ -1388,7 +1445,7 @@ theorem irreducibleEq_plain {l r p q : Sig.GTermPattern}
 theorem kuImplicit_plain {transparent : List (Sig.FunSym × Nat)} {t : Sig.GTermPattern}
     {j : TimeMetaId}
     (h : checkKuImplicitReduction registry transparent next ctx t j = some cases) :
-    AddsPlain ctx cases := by
+    AddsPlain registry.theory ctx cases := by
   unfold checkKuImplicitReduction at h
   repeat' split at h
   all_goals (try cases h)
@@ -1396,7 +1453,7 @@ theorem kuImplicit_plain {transparent : List (Sig.FunSym × Nat)} {t : Sig.GTerm
 
 theorem kuUnion_plain {unions : List Sig.FunSym} {t : Sig.GTermPattern} {j : TimeMetaId}
     (h : checkKuUnionReduction registry unions next ctx t j = some cases) :
-    AddsPlain ctx cases := by
+    AddsPlain registry.theory ctx cases := by
   unfold checkKuUnionReduction at h
   repeat' split at h
   all_goals (try cases h)
@@ -1404,7 +1461,7 @@ theorem kuUnion_plain {unions : List Sig.FunSym} {t : Sig.GTermPattern} {j : Tim
 
 theorem kuUnique_plain {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId}
     (h : checkKuUniqueReduction registry enabled next ctx t i j = some cases) :
-    AddsPlain ctx cases := by
+    AddsPlain registry.theory ctx cases := by
   unfold checkKuUniqueReduction at h
   split at h
   · cases h
@@ -1413,7 +1470,7 @@ theorem kuUnique_plain {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId
 
 theorem kdUnique_plain {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId}
     (h : checkKdUniqueReduction registry enabled next ctx t i j = some cases) :
-    AddsPlain ctx cases := by
+    AddsPlain registry.theory ctx cases := by
   unfold checkKdUniqueReduction at h
   split at h
   · cases h
@@ -1423,7 +1480,7 @@ theorem kdUnique_plain {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId
 theorem kdBeforeKu_plain {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
     {t : Sig.GTermPattern} {i j : TimeMetaId}
     (h : checkKdBeforeKuReduction registry enabled heads next ctx t i j = some cases) :
-    AddsPlain ctx cases := by
+    AddsPlain registry.theory ctx cases := by
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
@@ -1587,9 +1644,11 @@ section Checkers
 variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
   {cases : List (Supply × Ctx Sig)}
 
-theorem decomposeFormula_covered (hctx : SlotsCovered ctx) {φ : NNFFormula Sig}
-    (h : checkDecomposeFormula next ctx φ = some cases) : CasesCovered cases := by
+theorem decomposeFormula_covered (hs : registry.theory.constructorStructural = true)
+    (hctx : SlotsCovered ctx) {φ : NNFFormula Sig}
+    (h : checkDecomposeFormula registry.theory next ctx φ = some cases) : CasesCovered cases := by
   unfold checkDecomposeFormula at h
+  simp only [Supply.case_of_structural hs] at h
   split at h
   · rename_i hφ
     have hφ := List.contains_iff_mem.mp hφ
@@ -1627,9 +1686,11 @@ theorem decomposeFormula_covered (hctx : SlotsCovered ctx) {φ : NNFFormula Sig}
     · cases h
   · cases h
 
-theorem openExistsMsg_covered (hctx : SlotsCovered ctx) {φ : NNFFormula Sig}
-    (h : checkOpenExistsMsg next ctx φ = some cases) : CasesCovered cases := by
+theorem openExistsMsg_covered (hs : registry.theory.constructorStructural = true)
+    (hctx : SlotsCovered ctx) {φ : NNFFormula Sig}
+    (h : checkOpenExistsMsg registry.theory next ctx φ = some cases) : CasesCovered cases := by
   unfold checkOpenExistsMsg at h
+  simp only [Supply.case_of_structural hs] at h
   split at h
   · rename_i hφ
     have hφ := List.contains_iff_mem.mp hφ
@@ -1656,11 +1717,12 @@ theorem openExistsMsg_covered (hctx : SlotsCovered ctx) {φ : NNFFormula Sig}
 /-- **The opening of a time existential keeps the invariant**: its instance's free slots are the
 existential's and the fresh slot, which the body guards (`Guards.of_posTimeGuards`), the
 existential being one the witness evaluator decides. -/
-theorem openExistsFormula_covered (hctx : SlotsCovered ctx)
-    (hdec : DecidedIn registry.theory true ctx)
-    {φ : NNFFormula Sig} (h : checkOpenExistsFormula next ctx φ = some cases) :
+theorem openExistsFormula_covered (hs : registry.theory.constructorStructural = true)
+    (hctx : SlotsCovered ctx) (hdec : DecidedIn registry.theory true ctx)
+    {φ : NNFFormula Sig} (h : checkOpenExistsFormula registry.theory next ctx φ = some cases) :
     CasesCovered cases := by
   unfold checkOpenExistsFormula at h
+  simp only [openExistsGeneral, Supply.case_of_structural hs] at h
   split at h
   · rename_i hφ
     have hφ := List.contains_iff_mem.mp hφ
@@ -1717,8 +1779,6 @@ theorem openExistsFormula_covered (hctx : SlotsCovered ctx)
           exact ⟨.atom sa.1 sa.2, by simp [NNFFormula.subst, FormulaAtom.subst_renameSlot], h1, h2⟩
       | none =>
           simp only [hca] at h
-          unfold openExistsGeneral at h
-          dsimp only at h
           split at h
           · rename_i hcf
             cases h
@@ -1730,6 +1790,29 @@ theorem openExistsFormula_covered (hctx : SlotsCovered ctx)
           · cases h
     | _ => simp at h
   · cases h
+
+/-- A formula in normal form has the formula's free slots. -/
+theorem _root_.Tamalean.Core.NNFFormula.freeTimeMetas_toNormal (T : GTheory Sig) :
+    ∀ (φ : NNFFormula Sig) (bound : List TermMetaId),
+      (φ.toNormal T bound).freeTimeMetas = φ.freeTimeMetas
+  | .tt, _ | .ff, _ => rfl
+  | .atom b a, bound => by
+      cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> (try split) <;> rfl
+  | .and l r, bound | .or l r, bound => by
+      simp only [NNFFormula.toNormal, NNFFormula.freeTimeMetas, l.freeTimeMetas_toNormal T bound,
+        r.freeTimeMetas_toNormal T bound]
+  | .allM _ x f, bound | .exM _ x f, bound => f.freeTimeMetas_toNormal T (x :: bound)
+  | .allT _ f, bound | .exT _ f, bound => by
+      simp only [NNFFormula.toNormal, NNFFormula.freeTimeMetas, f.freeTimeMetas_toNormal T bound]
+
+/-- A formula constraint in normal form is a formula with the formula's actions and free slots. -/
+theorem formula_toNormal_slots (T : GTheory Sig) (φ : NNFFormula Sig) :
+    ∃ ψ, (Constraint.formula φ).toNormal T = .formula ψ ∧ ψ.hasAction = φ.hasAction ∧
+      ψ.freeTimeMetas = φ.freeTimeMetas := by
+  unfold Constraint.toNormal
+  split
+  · exact ⟨φ, rfl, rfl, rfl⟩
+  · exact ⟨φ.toNormal T [], rfl, φ.hasAction_toNormal T [], φ.freeTimeMetas_toNormal T []⟩
 
 /-- **An instance the search takes keeps the invariant**: the residual's free slots are the
 universal's, and the slots its binders are bound to, slots of observations or the universal's
@@ -1749,8 +1832,12 @@ theorem instantiate_covered (hctx : SlotsCovered ctx) {φ : NNFFormula Sig} {σ 
       intro c hc
       rw [List.mem_singleton.mp hc]
       refine hctx.append fun ψ' hψ' ha s hs => ?_
-      simp only [List.mem_singleton, Constraint.formula.injEq] at hψ'
+      obtain ⟨ψn, hn, hna, hnf⟩ := formula_toNormal_slots registry.theory ψ
+      simp only [List.map_cons, List.map_nil, hn, List.mem_singleton,
+        Constraint.formula.injEq] at hψ'
       subst hψ'
+      rw [hna] at ha
+      rw [hnf] at hs
       obtain ⟨hact, hfree⟩ := instantiateE_free hψ
       rcases hfree s hs with hs | ⟨i, hi', rfl⟩
       · exact (hctx _ hφ (hact ha) s hs).append
@@ -1822,7 +1909,7 @@ theorem Guards.subst_id {ok : TimeMetaId → Prop} {φ : NNFFormula Sig} {s : Ti
 
 theorem substitute_covered {x : TermMetaId} {t : Sig.GTermPattern} {next : Supply}
     {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)} (hctx : SlotsCovered ctx)
-    (registry : GRuleRegistry Sig)
+    (registry : GRuleRegistry Sig) (hs : registry.theory.constructorStructural = true)
     (h : checkSubstituteReduction registry next ctx x t = some cases) : CasesCovered cases := by
   have hsf : ∀ ψ, substFormula x t ψ = ψ ∨
       (substFormula x t ψ = ψ.subst (substAt x t) id ∧ ψ.captureFree (substAt x t) id = true) := by
@@ -1860,7 +1947,11 @@ theorem substitute_covered {x : TermMetaId} {t : Sig.GTermPattern} {next : Suppl
       | irreducible p | irreducibleAC p =>
           simp only [Constraint.substitute]; split <;> exact nofun
       | _ => simp [Constraint.substitute]
+  have hmap : ctx.map (Constraint.substituteNormal registry.theory x t) =
+      ctx.map (Constraint.substitute registry.theory x t) :=
+    List.map_congr_left fun c _ => Constraint.substituteNormal_of_structural hs x t c
   unfold checkSubstituteReduction at h
+  simp only [Supply.case_of_structural hs, hmap] at h
   repeat' split at h
   all_goals (try cases h)
   · intro c hc
@@ -1910,6 +2001,7 @@ theorem replaceFormula_slots (p q : Sig.GTermPattern) : ∀ φ : NNFFormula Sig,
 
 theorem normalize_covered {p q : Sig.GTermPattern} {next : Supply} {ctx : Ctx Sig}
     {cases : List (Supply × Ctx Sig)} (hctx : SlotsCovered ctx) (registry : GRuleRegistry Sig)
+    (hs : registry.theory.constructorStructural = true)
     (h : checkNormalizeReduction registry next ctx p q = some cases) : CasesCovered cases := by
   have hY : SlotsCovered (ctx.map (Constraint.replaceP p q)) := by
     refine hctx.map (fun a b => rfl) (fun c a b hc => ?_) (fun s N => ⟨_, rfl⟩)
@@ -1934,6 +2026,8 @@ theorem normalize_covered {p q : Sig.GTermPattern} {next : Supply} {ctx : Ctx Si
   · cases h
     intro c hc
     rw [List.mem_singleton.mp hc]
+    dsimp only
+    rw [List.map_congr_left fun c _ => Constraint.replaceNormal_of_structural hs p q c]
     exact hY
   · cases h
 
@@ -1944,6 +2038,7 @@ theorem normalize_covered {p q : Sig.GTermPattern} {next : Supply} {ctx : Ctx Si
 of variants, from a context whose formulas the witness evaluator decides, where an instance binds
 what the search's do (`InstanceOK`). -/
 theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (hs : registry.theory.constructorStructural = true)
     (hg : registry.theory.groups = []) (hv : registry.theory.variants = [])
     (D : CriteriaData Sig)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
@@ -1953,14 +2048,14 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
       checkReductionFrom registry next ctx r = some cases → CasesCovered cases := by
     intro r hi h
     cases r with
-    | substitute x t => exact substitute_covered hctx registry h
+    | substitute x t => exact substitute_covered hctx registry hs h
     | solveFor l r x t =>
         have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
         simp [checkSolveForReduction, hg] at h'
     | splitGroupAtoms l r u v =>
         have h' : checkSplitGroupAtomsReduction registry next ctx l r u v = some cases := h
         simp [checkSplitGroupAtomsReduction, groupAtomsOf, hg] at h'
-    | normalize p q => exact normalize_covered hctx registry h
+    | normalize p q => exact normalize_covered hctx registry hs h
     | defVariants x t =>
         have h' : checkDefVariantsReduction registry next ctx x t = some cases := h
         rw [defVariants_eq_none registry hv] at h'
@@ -1976,21 +2071,21 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
     | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
     | constructionNormal _ => cases h
     | freshUnique n => exact (freshUnique_plain registry h).cases hctx
-    | openExistsAction φ => exact (openExistsAction_plain h).cases hctx
-    | decomposeFormula φ => exact decomposeFormula_covered hctx h
-    | rewriteObserved A src dst => exact (rewriteObserved_plain h).cases hctx
+    | openExistsAction φ => exact (openExistsAction_plain registry h).cases hctx
+    | decomposeFormula φ => exact decomposeFormula_covered registry hs hctx h
+    | rewriteObserved A src dst => exact (rewriteObserved_plain registry h).cases hctx
     | decomposeTermEq l r => exact (decomposeTermEq_plain registry h).cases hctx
-    | openExistsFormula φ => exact openExistsFormula_covered registry hctx hdec h
+    | openExistsFormula φ => exact openExistsFormula_covered registry hs hctx hdec h
     | chainUnique A n chain off => exact (chainUnique_plain registry h).cases hctx
-    | splitEq a b => exact (splitEq_plain h).cases hctx
+    | splitEq a b => exact (splitEq_plain registry h).cases hctx
     | consumerCollide n chain off => exact (consumerCollide_plain registry h).cases hctx
     | splitAtoms l r => exact (splitAtoms_plain registry h).cases hctx
     | instantiate φ σ ρ => exact instantiate_covered registry hctx hi h
-    | openExistsMsg φ => exact openExistsMsg_covered hctx h
-    | splitNotBefore i j => exact (splitNotBefore_plain h).cases hctx
-    | nodeEq s t => exact (nodeEq_plain h).cases hctx
+    | openExistsMsg φ => exact openExistsMsg_covered registry hs hctx h
+    | splitNotBefore i j => exact (splitNotBefore_plain registry h).cases hctx
+    | nodeEq s t => exact (nodeEq_plain registry h).cases hctx
     | solvePremise t l => exact (solvePremise_plain registry h).cases hctx
-    | edgeUnique e₁ e₂ => exact (edgeUnique_plain h).cases hctx
+    | edgeUnique e₁ e₂ => exact (edgeUnique_plain registry h).cases hctx
     | solveAction s A => exact (solveAction_plain registry h).cases hctx
     | irreducibleEq l r p q => exact (irreducibleEq_plain registry h).cases hctx
     | chainStep s k t l => exact (chainStep_plain registry h).cases hctx
@@ -2024,7 +2119,7 @@ instances bind slots of observations or free slots of the universal
 (`checkReductionFromR_covered`), the search's reduction being `checkReductionFromR`'s where there
 is no graph source (`checkReductionFromG_of_nil`). -/
 theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
+    {D : CriteriaData Sig} {ctx₀ : Ctx Sig} (hs : registry.theory.constructorStructural = true)
     (hg : registry.theory.groups = []) (hv : registry.theory.variants = [])
     (hS : D.graphSources = [])
     (hdec : ∀ ctx, Reached registry D ctx₀ ctx → DecidedIn registry.theory true ctx)
@@ -2041,7 +2136,7 @@ theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig}
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hpr
       rw [checkReductionFromG_of_nil hS] at hcs
       have hc : c ∈ cs := (List.mem_filter.mp (List.mem_of_getElem? hk)).1
-      exact checkReductionFromR_covered registry hg hv D ih
+      exact checkReductionFromR_covered registry hs hg hv D ih
         (hdec _ (hl'.reached hsn hT))
         (SearchInstances.instanceOK_of_mem_rankedMoves hg hv hmr) hcs c hc
 

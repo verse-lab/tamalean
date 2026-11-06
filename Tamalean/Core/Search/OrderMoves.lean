@@ -1,5 +1,6 @@
 module
 
+import Tamalean.Core.Normalized.ConstraintNormalSound
 import Tamalean.Core.Search.EagerMoves
 public import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
@@ -75,7 +76,7 @@ theorem checkKdBeforeKu_eq {registry : GRuleRegistry Sig} {heads : List (Sig.Fun
         (resolveNorm registry.theory (ctxDefs registry.theory ctx.expand) u) i = true ∧
         nonTransparentHead registry heads u = true) :
     ∃ pre : Ctx Sig, checkKdBeforeKuReduction registry true heads next ctx u i j =
-        some [next.case (pre ++ coerceAtSlot registry heads u j) ctx] ∧
+        some [next.case registry.theory (pre ++ coerceAtSlot registry heads u j) ctx] ∧
       (pre = [Constraint.ltIdx i j] ∨
         (concludesKDAfter (resolveNorm registry.theory (ctxDefs registry.theory ctx.expand)) ctx
             (resolveNorm registry.theory (ctxDefs registry.theory ctx.expand) u) i = true →
@@ -83,7 +84,7 @@ theorem checkKdBeforeKu_eq {registry : GRuleRegistry Sig} {heads : List (Sig.Fun
             ctx.hasConclusion (.KD u) i = false ∧
             ctx.hasPremise (.KD u) i = true)) := by
   have after : ∃ pre : Ctx Sig, kdBeforeKuAfter registry heads next ctx u i j =
-      some [next.case (pre ++ coerceAtSlot registry heads u j) ctx] ∧
+      some [next.case registry.theory (pre ++ coerceAtSlot registry heads u j) ctx] ∧
       (pre = [Constraint.ltIdx i j] ∨
         concludesKDAfter (resolveNorm registry.theory (ctxDefs registry.theory ctx.expand)) ctx
           (resolveNorm registry.theory (ctxDefs registry.theory ctx.expand) u) i = false) := by
@@ -191,7 +192,7 @@ theorem kdBeforeKu_case {registry : GRuleRegistry Sig}
       ctx.hasPremise (.KD t') i = true ∧
         nonTransparentHead registry D.transparent u = true) :
     ∃ pre : Ctx Sig, checkReductionFromR registry D next ctx (.kdBeforeKu u i j) =
-        some [next.case (pre ++ coerceAtSlot registry D.transparent u j) ctx] ∧
+        some [next.case registry.theory (pre ++ coerceAtSlot registry D.transparent u j) ctx] ∧
       (pre = [Constraint.ltIdx i j] ∨
         (ctx.hasConclusion (.KD t') i = true →
           Constraint.observed (.KU u) j ∈ readCtx ctx ∧
@@ -225,12 +226,13 @@ theorem accept_kdBeforeKu_order {registry : GRuleRegistry Sig}
   obtain ⟨pre, hX, hXo⟩ := kdBeforeKu_case (next := next) hen hoj hu hut (.inl hc)
   obtain rfl : pre = [Constraint.ltIdx i j] := hXo.resolve_right fun h => hmis (h hc)
   exact accept_of_progress hX (List.forall_mem_singleton.mpr
-    (progresses_case (List.mem_append_left _ (List.mem_singleton_self _)) rfl hlt))
+    (progresses_case (List.mem_append_left _ (List.mem_singleton_self _)) rfl
+      (by rw [Constraint.toNormal_ltIdx]; exact hlt)))
 
 /-- **An ordering of a term of a `coerce` is accepted, with progress**, where the leaf lacks the
 `coerce` at `#j` of the move's pattern. -/
 theorem accept_kdBeforeKu_coerce {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
+    (hs : registry.theory.constructorStructural = true) {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {t u t' : Sig.GTermPattern} {i j : TimeMetaId} (hen : D.kdBeforeKu = true)
     (hoj : Constraint.observed (.KU t) j ∈ readCtx ctx)
     (hu : (Resolved.of registry (readCtx ctx)).res u = (Resolved.of registry (readCtx ctx)).res t)
@@ -248,7 +250,8 @@ theorem accept_kdBeforeKu_coerce {registry : GRuleRegistry Sig}
     simp [coerceAtSlot, hnt]
   rw [hcoerce] at hX
   exact accept_of_progress hX (List.forall_mem_singleton.mpr
-    (progresses_of_mem_node (List.mem_append_right _ (List.mem_singleton_self _)) rfl hnew))
+    (progresses_of_mem_node (List.mem_append_right _ (List.mem_singleton_self _)) rfl
+      (by rw [Constraint.toNormal_of_structural hs]; exact hnew)))
 
 /-- **The checker reads an ordering otherwise than the generator would mean it**: the leaf's
 expansion has, under the move's pattern `u`, the `KU u` at `#j`, and a node of the leaf the
@@ -276,6 +279,7 @@ slots, which the leaf lacks (`accept_kdBeforeKu_order`), or the `coerce` at the 
 where one of them is missing, under the conclusion's own pattern where the recorded facts would
 lead the checker to the `coerce` alone instead of the order (`OrderMisread`). -/
 theorem accept_of_kdBeforeKuMoves {registry : GRuleRegistry Sig}
+    (hs : registry.theory.constructorStructural = true)
     {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig}
     (h : m ∈ kdBeforeKuMoves registry D ctx (Resolved.of registry (readCtx ctx))) :
     ∃ m', searchAccept registry D next ctx m = some m' := by
@@ -365,7 +369,7 @@ theorem accept_of_kdBeforeKuMoves {registry : GRuleRegistry Sig}
         · cases hm
         rename_i hdone
         cases hm
-        refine accept_kdBeforeKu_coerce hen hoj hpu hut (.inr hF) hpnt fun hn => hdone ?_
+        refine accept_kdBeforeKu_coerce hs hen hoj hpu hut (.inr hF) hpnt fun hn => hdone ?_
         obtain ⟨hR, hF'⟩ := hnode _ hn
         simp only [hR, Bool.true_and]
         refine List.any_eq_true.mpr ⟨_, hF', ?_⟩
@@ -401,7 +405,7 @@ theorem accept_of_kdBeforeKuMoves {registry : GRuleRegistry Sig}
             refine accept_kdBeforeKu_order hen hoj hpu hut hC (fun h' => hsw ?_) (hlt hR)
             rw [Bool.and_eq_true]
             exact ⟨hR, misread_iff.mpr h'⟩
-          · exact accept_kdBeforeKu_coerce hen hoj hpu hut (.inl hC) hpnt hn
+          · exact accept_kdBeforeKu_coerce hs hen hoj hpu hut (.inl hC) hpnt hn
 
 /-! ## A cycle of orderings
 

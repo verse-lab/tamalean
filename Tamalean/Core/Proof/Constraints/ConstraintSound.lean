@@ -3,6 +3,7 @@ module
 public import Tamalean.Engine.Proof.Constraints.Constraint
 import Tamalean.Core.Normalized.ConstraintLanguageSound
 import Tamalean.Core.Proof.Matching.UnifySound
+import Tamalean.Core.Normalized.ConstraintNormalSound
 public import Mathlib.Data.Finset.Basic
 
 /-!
@@ -96,16 +97,40 @@ theorem Supply.le_over (next : Supply) (new : Ctx Sig) :
     next.term ≤ (next.over new).term ∧ next.slot ≤ (next.over new).slot :=
   ⟨Nat.le_max_left _ _, Nat.le_max_left _ _⟩
 
+/-- **The constraints in normal form have the slots of the constraints.** -/
+theorem ctxSlotCeil_map_toNormal (T : GTheory Sig) (new : Ctx Sig) :
+    ctxSlotCeil (new.map (Constraint.toNormal T)) = ctxSlotCeil new := by
+  simp only [ctxSlotCeil, List.flatMap_map, Constraint.timeMetas_toNormal]
+
+/-- **The constraints in normal form name no metavariable above the constraints' ceiling.** -/
+theorem ctxTermCeil_map_toNormal_le (T : GTheory Sig) (new : Ctx Sig) :
+    ctxTermCeil (new.map (Constraint.toNormal T)) ≤ ctxTermCeil new := by
+  have key : ∀ ms : List TermMetaId, (∀ m ∈ ms, m.val < ctxTermCeil new) →
+      metaCeil ms ≤ ctxTermCeil new := by
+    intro ms h
+    induction ms with
+    | nil => exact Nat.zero_le _
+    | cons a as ih =>
+        show max (a.val + 1) (metaCeil as) ≤ _
+        exact Nat.max_le.mpr ⟨h a (List.mem_cons_self ..),
+          ih fun m hm => h m (List.mem_cons_of_mem _ hm)⟩
+  refine key _ fun m hm => ?_
+  obtain ⟨c, hc, hm⟩ := List.mem_flatMap.mp hm
+  obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+  exact le_ctxTermCeil_of_mem hc₀ (Constraint.mem_termMetas_toNormal T hm)
+
 /-- **A case that adds constraints is bounded by its supply**, when the context is by its own:
-the supply is raised above the names of what the case adds. -/
+the supply is raised above the names of what the case adds, and their normal forms name no
+others. -/
 theorem Supply.Bounds.case {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
-    (new : Ctx Sig) : (next.case new ctx).1.Bounds (next.case new ctx).2 := by
+    (T : GTheory Sig) (new : Ctx Sig) : (next.case T new ctx).1.Bounds (next.case T new ctx).2 := by
   refine ⟨?_, ?_⟩
-  · show ctxTermCeil (new ++ ctx) ≤ max next.term (ctxTermCeil new)
+  · show ctxTermCeil (new.map (Constraint.toNormal T) ++ ctx) ≤ max next.term (ctxTermCeil new)
     rw [ctxTermCeil_append]
-    exact Nat.max_le.mpr ⟨Nat.le_max_right _ _, Nat.le_trans hnext.1 (Nat.le_max_left _ _)⟩
-  · show ctxSlotCeil (new ++ ctx) ≤ max next.slot (ctxSlotCeil new)
-    rw [ctxSlotCeil_append]
+    exact Nat.max_le.mpr ⟨Nat.le_trans (ctxTermCeil_map_toNormal_le T new) (Nat.le_max_right _ _),
+      Nat.le_trans hnext.1 (Nat.le_max_left _ _)⟩
+  · show ctxSlotCeil (new.map (Constraint.toNormal T) ++ ctx) ≤ max next.slot (ctxSlotCeil new)
+    rw [ctxSlotCeil_append, ctxSlotCeil_map_toNormal]
     exact Nat.max_le.mpr ⟨Nat.le_max_right _ _, Nat.le_trans hnext.2 (Nat.le_max_left _ _)⟩
 
 /-- **From the ceilings of a context, the supply of a case that adds constraints is the ceilings

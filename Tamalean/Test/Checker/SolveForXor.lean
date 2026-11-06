@@ -112,11 +112,12 @@ private def sums : Ctx S :=
   [.observed (.K (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2),
     eq (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2))]
 
-/-- **A summand**: `?0 = ?3 ⊕ ~2 ⊕ ~1`, in front; the equation is gone, the rest stays. -/
+/-- **A summand**: `?0 = ?3 ⊕ ~2 ⊕ ~1`, in front, in normal form; the equation is gone, the rest
+stays. -/
 example : checkReduction registry sums
     (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨0⟩
       (xorP (mv 3) (xorP (mv 2) (mv 1)))) = some
-      [[eq (mv 0) (xorP (mv 3) (xorP (mv 2) (mv 1))),
+      [[eq (mv 0) (xorP (xorP (mv 1) (mv 2)) (mv 3)),
         .observed (.K (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
   decide +kernel
 
@@ -126,7 +127,7 @@ Diffie–Hellman's reject it). -/
 example : checkReduction registry sums
     (.solveFor (xorP (mv 3) (mv 2)) (xorP (mv 0) (mv 1)) ⟨0⟩
       (xorP (mv 3) (xorP (mv 2) (mv 1)))) = some
-      [[eq (mv 0) (xorP (mv 3) (xorP (mv 2) (mv 1))),
+      [[eq (mv 0) (xorP (xorP (mv 1) (mv 2)) (mv 3)),
         .observed (.K (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
   decide +kernel
 
@@ -134,7 +135,7 @@ example : checkReduction registry sums
 example : checkReduction registry sums
     (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨3⟩
       (xorP (mv 0) (xorP (mv 1) (mv 2)))) = some
-      [[eq (mv 3) (xorP (mv 0) (xorP (mv 1) (mv 2))),
+      [[eq (mv 3) (xorP (xorP (mv 0) (mv 1)) (mv 2)),
         .observed (.K (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
   decide +kernel
 
@@ -148,11 +149,12 @@ example : checkReduction registry [eq (xorP (mv 0) (mv 1)) (xorP (mv 2) (mv 1))]
     (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 2) (mv 1)) ⟨0⟩ (mv 2)) = some
       [[eq (mv 0) (mv 2)]] := by decide +kernel
 
-/-- …and the solution is compared modulo the theory: `~2 ⊕ ~1 ⊕ ~1` is accepted too. -/
+/-- …and the solution is compared modulo the theory: `~2 ⊕ ~1 ⊕ ~1` is accepted too, and written
+in normal form. -/
 example : checkReduction registry [eq (xorP (mv 0) (mv 1)) (xorP (mv 2) (mv 1))]
     (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 2) (mv 1)) ⟨0⟩
       (xorP (xorP (mv 2) (mv 1)) (mv 1))) = some
-      [[eq (mv 0) (xorP (xorP (mv 2) (mv 1)) (mv 1))]] := by decide +kernel
+      [[eq (mv 0) (mv 2)]] := by decide +kernel
 
 /-- **A metavariable three times**: `?0 ⊕ ?0 ⊕ ?0 = ~1` is `?0 = ~1`. -/
 example : checkReduction registry [eq (xorP (mv 0) (xorP (mv 0) (mv 0))) (mv 1)]
@@ -199,7 +201,7 @@ step, §3). -/
 example : checkReduction registry sums
     (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨1⟩
       (xorP (mv 3) (xorP (mv 2) (mv 0)))) = some
-      [[eq (mv 1) (xorP (mv 3) (xorP (mv 2) (mv 0))),
+      [[eq (mv 1) (xorP (xorP (mv 0) (mv 2)) (mv 3)),
         .observed (.K (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
   decide +kernel
 

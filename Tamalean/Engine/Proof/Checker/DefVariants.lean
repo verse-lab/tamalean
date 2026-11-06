@@ -61,20 +61,24 @@ open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
 
+/-- **What the case of a variant adds**, for the definition of `?x` as `f(args)`, with new
+metavariables from `k` on: the equations of the arguments with the variant's argument patterns
+(those that are not one pattern on both sides), its side equations, its normal-form patterns, and
+the equation of its result with `?x`. -/
+def defVariantAdded (T : GTheory Sig) (k : Nat) (args : List Sig.GTermPattern) (x : TermMetaId)
+    (c : Variant Sig.toGTermSignature) : Ctx Sig :=
+  let θ := variantSubst T k c.args args
+  ((args.zip (c.args.map (·.subst θ))).filter fun ap => !decide (ap.1 = ap.2)).map
+      (fun ap => Constraint.eqTerm ap.1 ap.2)
+    ++ c.eqs.map (fun e => Constraint.eqTerm (e.1.subst θ) (e.2.subst θ))
+    ++ c.normal.map (fun p => Constraint.irreducible (p.subst θ))
+    ++ [Constraint.eqTerm (c.result.subst θ) (.metaVar x)]
+
 /-- **The case of a variant**, for the definition of `?x` as `f(args)` in a context whose other
-constraints are `rest`, with new metavariables from `k` on: the equations of the arguments with
-the variant's argument patterns (those that are not one pattern on both sides), its side
-equations, its normal-form patterns, and the equation of its result with `?x`. -/
+constraints are `rest`: what it adds (`defVariantAdded`), in normal form, in front of `rest`. -/
 def defVariantBranch (T : GTheory Sig) (k : Nat) (args : List Sig.GTermPattern) (x : TermMetaId)
     (c : Variant Sig.toGTermSignature) (next : Supply) (rest : Ctx Sig) : Supply × Ctx Sig :=
-  let θ := variantSubst T k c.args args
-  next.case
-    (((args.zip (c.args.map (·.subst θ))).filter fun ap => !decide (ap.1 = ap.2)).map
-        (fun ap => Constraint.eqTerm ap.1 ap.2)
-      ++ c.eqs.map (fun e => Constraint.eqTerm (e.1.subst θ) (e.2.subst θ))
-      ++ c.normal.map (fun p => Constraint.irreducible (p.subst θ))
-      ++ [Constraint.eqTerm (c.result.subst θ) (.metaVar x)])
-    rest
+  next.case T (defVariantAdded T k args x c) rest
 
 /-- **The `defVariants x t` reduction**: the context has the equation of `?x` with `t`, in either
 orientation, and `t` resolves to an application `f(args)` of a symbol with a table of variants in
@@ -113,21 +117,25 @@ def sortOn (c : GTermCondition Sig.toGTermSignature) (q : Sig.GTermPattern) :
   | .isFresh _ => .isFresh q
   | .isConst _ => .isConst q
 
+/-- **What the case of a variant adds**, for the sort condition `c` on `f(args)`, with new
+metavariables from `k` on: the equations of the arguments with the variant's argument patterns
+(those that are not one pattern on both sides), its side equations, its normal-form patterns, and
+the condition on its result. -/
+def sortVariantAdded (T : GTheory Sig) (k : Nat) (args : List Sig.GTermPattern)
+    (c : GTermCondition Sig.toGTermSignature) (v : Variant Sig.toGTermSignature) : Ctx Sig :=
+  let θ := variantSubst T k v.args args
+  ((args.zip (v.args.map (·.subst θ))).filter fun ap => !decide (ap.1 = ap.2)).map
+      (fun ap => Constraint.eqTerm ap.1 ap.2)
+    ++ v.eqs.map (fun e => Constraint.eqTerm (e.1.subst θ) (e.2.subst θ))
+    ++ v.normal.map (fun p => Constraint.irreducible (p.subst θ))
+    ++ [Constraint.termCondition (sortOn c (v.result.subst θ))]
+
 /-- **The case of a variant**, for the sort condition `c` on `f(args)` in a context whose other
-constraints are `rest`, with new metavariables from `k` on: the equations of the arguments with
-the variant's argument patterns (those that are not one pattern on both sides), its side
-equations, its normal-form patterns, and the condition on its result. -/
+constraints are `rest`: what it adds (`sortVariantAdded`), in normal form, in front of `rest`. -/
 def sortVariantBranch (T : GTheory Sig) (k : Nat) (args : List Sig.GTermPattern)
     (c : GTermCondition Sig.toGTermSignature) (v : Variant Sig.toGTermSignature) (next : Supply)
     (rest : Ctx Sig) : Supply × Ctx Sig :=
-  let θ := variantSubst T k v.args args
-  next.case
-    (((args.zip (v.args.map (·.subst θ))).filter fun ap => !decide (ap.1 = ap.2)).map
-        (fun ap => Constraint.eqTerm ap.1 ap.2)
-      ++ v.eqs.map (fun e => Constraint.eqTerm (e.1.subst θ) (e.2.subst θ))
-      ++ v.normal.map (fun p => Constraint.irreducible (p.subst θ))
-      ++ [Constraint.termCondition (sortOn c (v.result.subst θ))])
-    rest
+  next.case T (sortVariantAdded T k args c v) rest
 
 /-- **The `sortVariants c` reduction**: the context has the sort condition `c`, on a term that
 resolves to an application `f(args)` of a symbol with a table of variants in the carrier

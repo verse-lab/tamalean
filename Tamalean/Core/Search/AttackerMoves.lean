@@ -5,6 +5,7 @@ public import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Search.GoalReader
 import Tamalean.Core.Proof.Checker.KdChainsSound
 import Tamalean.Core.Normalized.NodeNormalSound
+import Tamalean.Core.Normalized.ConstraintNormalSound
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 
 /-!
@@ -1015,11 +1016,11 @@ theorem acceptedMoves_ne_nil_of_provenanceMoves {registry : GRuleRegistry Sig}
 
 /-! ## Progress of a case -/
 
-/-- A case that adds, in front of the context, a constraint that is no node and that the
-expansion lacks, progresses. -/
-theorem progresses_cons {ctx rc : Ctx Sig} {next : Supply} {k : Constraint Sig}
-    {rest : Ctx Sig} (hk : k.isNode = false) (hn : k ∉ rc) :
-    progresses ctx [next.case (k :: rest) ctx] rc = true :=
+/-- A case that adds, in front of the context, a constraint that is no node and whose normal
+form the expansion lacks, progresses. -/
+theorem progresses_cons {T : GTheory Sig} {ctx rc : Ctx Sig} {next : Supply} {k : Constraint Sig}
+    {rest : Ctx Sig} (hk : k.isNode = false) (hn : k.toNormal T ∉ rc) :
+    progresses ctx [next.case T (k :: rest) ctx] rc = true :=
   progresses_case List.mem_cons_self hk hn
 
 /-- **The search accepts a move whose cases each progress**, with the cases of the plan checker's
@@ -1355,8 +1356,10 @@ theorem accept_solvePremise_out {registry : GRuleRegistry Sig}
           split at hc
           · cases hc
           · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hc
-            refine progresses_cons rfl fun he => ?_
-            exact edge_not_mem_of_openPosition (beq_iff_eq.mp hpos) _ _ (edge_mem_readCtx.mp he)
+            refine progresses_cons rfl ?_
+            rw [Constraint.toNormal_edge]
+            exact fun he =>
+              edge_not_mem_of_openPosition (beq_iff_eq.mp hpos) _ _ (edge_mem_readCtx.mp he)
       · cases hP
   · cases hP
 
@@ -1388,7 +1391,9 @@ theorem accept_chainStep {registry : GRuleRegistry Sig}
     rcases List.mem_append.mp hc' with h1 | h2
     · split at h1
       · rw [List.mem_singleton.mp h1]
-        exact progresses_cons rfl fun he => by
+        refine progresses_cons rfl ?_
+        rw [Constraint.toNormal_edge]
+        exact fun he => by
           have h1 := List.contains_iff_mem.mpr (edge_mem_readCtx.mp he)
           rw [h1] at hnoend
           cases hnoend
@@ -1402,12 +1407,14 @@ theorem accept_chainStep {registry : GRuleRegistry Sig}
           · cases h2
           · obtain ⟨found, -, rfl⟩ := Option.map_eq_some_iff.mp h2
             by_cases he : Constraint.edge s k ⟨next.slot⟩ kd ∈ ctx
-            · refine progresses_case (k := .chain ⟨next.slot⟩ 0 t l) (by simp) rfl
-                fun hch => ?_
+            · refine progresses_case (k := .chain ⟨next.slot⟩ 0 t l) (by simp) rfl ?_
+              rw [Constraint.toNormal_chain]
+              intro hch
               have := hnolink _ he
               simp at this
               exact this (chain_mem_readCtx.mp hch)
-            · exact progresses_cons rfl fun he' => he (edge_mem_readCtx.mp he')
+            · exact progresses_cons rfl (by
+                rw [Constraint.toNormal_edge]; exact fun he' => he (edge_mem_readCtx.mp he'))
         · cases h2
       · cases h2
 
@@ -1480,15 +1487,16 @@ theorem readCtx_idem (ctx : Ctx Sig) : readCtx (readCtx ctx) = readCtx ctx :=
 
 /-- **A case that adds a constraint at a slot from the supply on progresses**: a supply that
 bounds the context is above every slot of the context and of its expansion. -/
-theorem progresses_of_fresh {next : Supply} {ctx : Ctx Sig} (hb : next.Bounds ctx)
-    {new : Ctx Sig} {k : Constraint Sig} (hk : k ∈ new) {d : TimeMetaId}
+theorem progresses_of_fresh {T : GTheory Sig} {next : Supply} {ctx : Ctx Sig}
+    (hb : next.Bounds ctx) {new : Ctx Sig} {k : Constraint Sig} (hk : k ∈ new) {d : TimeMetaId}
     (hd : d ∈ k.timeMetas) (hle : next.slot ≤ d.val) :
-    progresses ctx [next.case new ctx] (readCtx ctx) = true := by
-  have h1 : k ∉ ctx := fun h => absurd (hb.slot_lt h hd) (by omega)
-  have h2 : k ∉ readCtx ctx := fun h => absurd (hb.slot_lt_expand h hd) (by omega)
-  simp only [progresses, Supply.case, List.length_append, Nat.add_sub_cancel, List.take_left',
-    List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
-  exact ⟨k, hk, by cases k.isNode <;> simp [h1, h2]⟩
+    progresses ctx [next.case T new ctx] (readCtx ctx) = true := by
+  rw [← Constraint.timeMetas_toNormal T] at hd
+  have h1 : k.toNormal T ∉ ctx := fun h => absurd (hb.slot_lt h hd) (by omega)
+  have h2 : k.toNormal T ∉ readCtx ctx := fun h => absurd (hb.slot_lt_expand h hd) (by omega)
+  simp only [progresses, Supply.case, List.length_append, List.length_map, Nat.add_sub_cancel,
+    List.take_left', List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
+  exact ⟨k.toNormal T, List.mem_map_of_mem hk, by cases (k.toNormal T).isNode <;> simp [h1, h2]⟩
 
 /-! ## The chase of a fact is accepted -/
 
@@ -1505,7 +1513,7 @@ theorem accept_solvePremise {registry : GRuleRegistry Sig}
   obtain ⟨P, hP⟩ := Option.isSome_iff_exists.mp hp
   by_cases hkd : (RegistryEvidence.ofChecks registry).kdFromOutputs = true ∧
       (DeconstructionFirst.kdArg? P).isSome = true
-  · refine accept_of_progress (cases := [kdPremiseBranch next ctx s l]) ?_ ?_
+  · refine accept_of_progress (cases := [kdPremiseBranch registry.theory next ctx s l]) ?_ ?_
       (checkReductionFromG_solvePremise_of_actions hD _ _ _ _)
     · show checkSolvePremiseReduction registry next ctx s l = _
       simp [checkSolvePremiseReduction, hn, hP, hkd.1, hkd.2]
@@ -1837,12 +1845,12 @@ theorem nodesAt_eq_nil_of_hasRuleAt {ctx : Ctx Sig} {s : TimeMetaId}
       | _ => cases hcv
 
 /-- A case that adds a node the context lacks progresses. -/
-theorem progresses_of_mem_node {ctx rc : Ctx Sig} {next : Supply} {k : Constraint Sig}
-    {new : Ctx Sig} (hk : k ∈ new) (hkn : k.isNode = true) (hn : k ∉ ctx) :
-    progresses ctx [next.case new ctx] rc = true := by
-  simp only [progresses, Supply.case, List.length_append, Nat.add_sub_cancel, List.take_left',
-    List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
-  exact ⟨k, hk, by simp [hkn, hn]⟩
+theorem progresses_of_mem_node {T : GTheory Sig} {ctx rc : Ctx Sig} {next : Supply}
+    {k : Constraint Sig} {new : Ctx Sig} (hk : k ∈ new) (hkn : k.isNode = true)
+    (hn : k.toNormal T ∉ ctx) : progresses ctx [next.case T new ctx] rc = true := by
+  simp only [progresses, Supply.case, List.length_append, List.length_map, Nat.add_sub_cancel,
+    List.take_left', List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
+  exact ⟨k.toNormal T, List.mem_map_of_mem hk, by simp [Constraint.isNode_toNormal, hkn, hn]⟩
 
 /-- **The checker takes the cases of the rules for the origin of an action at a slot without a
 node**. -/
@@ -1870,7 +1878,8 @@ theorem actionOriginBranches_progress {registry : GRuleRegistry Sig} {next : Sup
   · cases hc
   · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hc
     refine progresses_of_mem_node (k := .node s (Node.ofSubst lr (u.1.toSubstOffset
-      (max (metaCeil A.metas) next.term)))) ?_ rfl (node_not_mem_of_hasRuleAt hr _)
+      (max (metaCeil A.metas) next.term)))) ?_ rfl
+      (by rw [Constraint.toNormal_node]; exact node_not_mem_of_hasRuleAt hr _)
     simp [withExploit, unifiedRuleBody, matchedRuleBody]
 
 /-- **The origins of the observations of the expansion are proposed**, newest first. -/

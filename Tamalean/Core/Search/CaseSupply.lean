@@ -19,8 +19,8 @@ state it.  The search's leaves and a plan's carry such supplies (`Search.SearchR
 in `ReachedSound.lean`), which the contexts the checker reaches ask of their reductions
 (`Search.Reached`).
 
-One lemma per checker: almost every case is `next.case X ctx` for the context `ctx` and its
-supply `next` (`CasesOf`); the rewritings have their own bound lemmas.
+One lemma per checker: almost every case is `next.case registry.theory X ctx` for the context
+`ctx` and its supply `next` (`CasesOf`); the rewritings have their own bound lemmas.
 -/
 
 public section
@@ -31,27 +31,32 @@ variable {Sig : GProtocolSignature}
 
 /-- **Every case puts constraints in front of the context, with the supply raised above
 them.** -/
-def CasesOf (next : Supply) (ctx : Ctx Sig) (cases : List (Supply × Ctx Sig)) : Prop :=
-  ∀ c ∈ cases, ∃ X, c = next.case X ctx
+def CasesOf (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig) (cases : List (Supply × Ctx Sig)) :
+    Prop :=
+  ∀ c ∈ cases, ∃ X, c = next.case T X ctx
 
-theorem CasesOf.case {next : Supply} {ctx X : Ctx Sig} : CasesOf next ctx [next.case X ctx] :=
+theorem CasesOf.case {T : GTheory Sig} {next : Supply} {ctx X : Ctx Sig} :
+    CasesOf T next ctx [next.case T X ctx] :=
   fun _ hc => ⟨X, List.mem_singleton.mp hc⟩
 
-theorem CasesOf.nil {next : Supply} {ctx : Ctx Sig} : CasesOf next ctx [] := nofun
+theorem CasesOf.nil {T : GTheory Sig} {next : Supply} {ctx : Ctx Sig} : CasesOf T next ctx [] :=
+  nofun
 
-theorem CasesOf.append {next : Supply} {ctx : Ctx Sig} {A B : List (Supply × Ctx Sig)}
-    (hA : CasesOf next ctx A) (hB : CasesOf next ctx B) : CasesOf next ctx (A ++ B) :=
+theorem CasesOf.append {T : GTheory Sig} {next : Supply} {ctx : Ctx Sig}
+    {A B : List (Supply × Ctx Sig)} (hA : CasesOf T next ctx A) (hB : CasesOf T next ctx B) :
+    CasesOf T next ctx (A ++ B) :=
   fun c hc => (List.mem_append.mp hc).elim (hA c) (hB c)
 
 /-- **Every case of a reduction is bounded by its supply.** -/
 @[expose] def CasesBounded (cases : List (Supply × Ctx Sig)) : Prop :=
   ∀ c ∈ cases, c.1.Bounds c.2
 
-theorem CasesOf.bounded {next : Supply} {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)}
-    (h : CasesOf next ctx cases) (hnext : next.Bounds ctx) : CasesBounded cases := by
+theorem CasesOf.bounded {T : GTheory Sig} {next : Supply} {ctx : Ctx Sig}
+    {cases : List (Supply × Ctx Sig)} (h : CasesOf T next ctx cases) (hnext : next.Bounds ctx) :
+    CasesBounded cases := by
   intro c hc
   obtain ⟨X, rfl⟩ := h c hc
-  exact hnext.case X
+  exact hnext.case T X
 
 section Checkers
 
@@ -60,7 +65,8 @@ variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
 
 theorem actionOriginBranches_cases [RegistryEvidence registry] (A : GActionPattern Sig)
     (slot : TimeMetaId) :
-    CasesOf next ctx (actionOriginBranches registry next ctx A slot) := fun c hc => by
+    CasesOf registry.theory next ctx
+      (actionOriginBranches registry next ctx A slot) := fun c hc => by
   simp only [actionOriginBranches, List.mem_flatMap, List.mem_filterMap] at hc
   obtain ⟨lr, -, ap, -, hap⟩ := hc
   split at hap
@@ -69,7 +75,7 @@ theorem actionOriginBranches_cases [RegistryEvidence registry] (A : GActionPatte
     exact ⟨_, rfl⟩
 
 theorem nodeActionBranches_cases (n : Node Sig) (A : GActionPattern Sig) :
-    CasesOf next ctx (nodeActionBranches registry next ctx n A) := fun c hc => by
+    CasesOf registry.theory next ctx (nodeActionBranches registry next ctx n A) := fun c hc => by
   simp only [nodeActionBranches, List.mem_filterMap] at hc
   obtain ⟨a, -, ha⟩ := hc
   split at ha
@@ -79,7 +85,8 @@ theorem nodeActionBranches_cases (n : Node Sig) (A : GActionPattern Sig) :
 
 theorem solvePremiseBranches_cases [RegistryEvidence registry] (P : GFactPattern Sig)
     (t : TimeMetaId) (l : Nat) :
-    CasesOf next ctx (solvePremiseBranches registry next ctx P t l) := fun c hc => by
+    CasesOf registry.theory next ctx
+      (solvePremiseBranches registry next ctx P t l) := fun c hc => by
   simp only [solvePremiseBranches, List.mem_flatMap, List.mem_filterMap] at hc
   obtain ⟨lr, -, ⟨fp, k⟩, -, hfp⟩ := hc
   split at hfp
@@ -88,7 +95,8 @@ theorem solvePremiseBranches_cases [RegistryEvidence registry] (P : GFactPattern
     exact ⟨_, rfl⟩
 
 theorem freshUnique_cases [RegistryEvidence registry] {n : Sig.GTermPattern}
-    (h : checkFreshUniqueReduction registry next ctx n = some cases) : CasesOf next ctx cases := by
+    (h : checkFreshUniqueReduction registry next ctx n = some cases) :
+    CasesOf registry.theory next ctx cases := by
   unfold checkFreshUniqueReduction at h
   repeat' split at h
   all_goals (try cases h)
@@ -102,8 +110,8 @@ theorem checkConstructionNormalReduction_eq_some {registry : GRuleRegistry Sig}
     {cases : List (Supply × Ctx Sig)}
     (h : checkConstructionNormalReduction registry syms symsAC next ctx s = some cases) :
     ¬ (registry.theory.variants = [] ∧ registry.theory.groups = []) ∧
-      ∃ p, cases = [next.case [.irreducible p] ctx] ∨
-        cases = [next.case [.irreducibleAC p] ctx] := by
+      ∃ p, cases = [next.case registry.theory [.irreducible p] ctx] ∨
+        cases = [next.case registry.theory [.irreducibleAC p] ctx] := by
   unfold checkConstructionNormalReduction at h
   split at h
   · cases h
@@ -137,7 +145,7 @@ theorem checkConstructionNormalReduction_eq_some {registry : GRuleRegistry Sig}
 
 theorem constructionNormal_cases {syms symsAC : List Sig.FunSym} {s : TimeMetaId}
     (h : checkConstructionNormalReduction registry syms symsAC next ctx s = some cases) :
-    CasesOf next ctx cases := by
+    CasesOf registry.theory next ctx cases := by
   unfold checkConstructionNormalReduction at h
   split at h
   · cases h
@@ -148,7 +156,8 @@ theorem constructionNormal_cases {syms symsAC : List Sig.FunSym} {s : TimeMetaId
         cases h
         exact CasesOf.case
 theorem splitEq_cases {a b : TermMetaId}
-    (h : checkSplitEqReduction next ctx a b = some cases) : CasesOf next ctx cases := by
+    (h : checkSplitEqReduction registry.theory next ctx a b = some cases) :
+    CasesOf registry.theory next ctx cases := by
   unfold checkSplitEqReduction at h
   split at h
   · cases h
@@ -162,14 +171,15 @@ theorem splitEq_cases {a b : TermMetaId}
 theorem consumerCollide_cases [RegistryEvidence registry] {n : Sig.GTermPattern}
     {chain : List (GFactPattern Sig)}
     {off : Nat} (h : checkConsumerCollideReduction registry next ctx n chain off = some cases) :
-    CasesOf next ctx cases := by
+    CasesOf registry.theory next ctx cases := by
   unfold checkConsumerCollideReduction at h
   repeat' split at h
   all_goals (try cases h)
   all_goals exact CasesOf.case
 
 theorem splitAtoms_cases {l r : Sig.GTermPattern}
-    (h : checkSplitAtomsReduction registry next ctx l r = some cases) : CasesOf next ctx cases := by
+    (h : checkSplitAtomsReduction registry next ctx l r = some cases) :
+    CasesOf registry.theory next ctx cases := by
   unfold checkSplitAtomsReduction at h
   split at h
   · obtain ⟨As, -, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -181,28 +191,31 @@ theorem splitAtoms_cases {l r : Sig.GTermPattern}
 theorem instantiate_cases {φ : NNFFormula Sig} {σ : Bindings Sig}
     {ρ : List (TimeMetaId × TimeMetaId)}
     (h : checkInstantiateReduction registry next ctx φ σ ρ = some cases) :
-    CasesOf next ctx cases := by
+    CasesOf registry.theory next ctx cases := by
   unfold checkInstantiateReduction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
   all_goals first | exact CasesOf.nil | exact CasesOf.case
 
 theorem openExistsMsg_cases {φ : NNFFormula Sig}
-    (h : checkOpenExistsMsg next ctx φ = some cases) : CasesOf next ctx cases := by
+    (h : checkOpenExistsMsg registry.theory next ctx φ = some cases) :
+    CasesOf registry.theory next ctx cases := by
   unfold checkOpenExistsMsg at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
   exact CasesOf.case
 
 theorem openExistsAction_cases {φ : NNFFormula Sig}
-    (h : checkOpenExistsAction next ctx φ = some cases) : CasesOf next ctx cases := by
+    (h : checkOpenExistsAction registry.theory next ctx φ = some cases) :
+    CasesOf registry.theory next ctx cases := by
   unfold checkOpenExistsAction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
   all_goals exact CasesOf.case
 
 theorem decomposeFormula_cases {φ : NNFFormula Sig}
-    (h : checkDecomposeFormula next ctx φ = some cases) : CasesOf next ctx cases := by
+    (h : checkDecomposeFormula registry.theory next ctx φ = some cases) :
+    CasesOf registry.theory next ctx cases := by
   unfold checkDecomposeFormula at h
   repeat' split at h
   all_goals (try cases h)
@@ -210,8 +223,8 @@ theorem decomposeFormula_cases {φ : NNFFormula Sig}
   · exact CasesOf.append (CasesOf.case) (CasesOf.case)
 
 theorem rewriteObserved_cases {A : GActionPattern Sig} {src dst : Sig.GTermPattern}
-    (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
-    CasesOf next ctx cases := by
+    (h : checkRewriteObservedReduction registry.theory next ctx A src dst = some cases) :
+    CasesOf registry.theory next ctx cases := by
   unfold checkRewriteObservedReduction at h
   repeat' split at h
   all_goals (try cases h)
@@ -219,14 +232,15 @@ theorem rewriteObserved_cases {A : GActionPattern Sig} {src dst : Sig.GTermPatte
 
 theorem decomposeTermEq_cases {l r : Sig.GTermPattern}
     (h : checkDecomposeTermEqReduction registry next ctx l r = some cases) :
-    CasesOf next ctx cases := by
+    CasesOf registry.theory next ctx cases := by
   unfold checkDecomposeTermEqReduction decomposeResolved at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
   all_goals exact CasesOf.case
 
 theorem openExistsFormula_cases {φ : NNFFormula Sig}
-    (h : checkOpenExistsFormula next ctx φ = some cases) : CasesOf next ctx cases := by
+    (h : checkOpenExistsFormula registry.theory next ctx φ = some cases) :
+    CasesOf registry.theory next ctx cases := by
   unfold checkOpenExistsFormula openExistsGeneral at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
@@ -236,14 +250,15 @@ theorem chainUnique_cases [RegistryEvidence registry] {A : GActionPattern Sig}
     {n : Sig.GTermPattern}
     {chain : List (GFactPattern Sig)} {off : Nat}
     (h : checkChainUniqueReduction registry next ctx A n chain off = some cases) :
-    CasesOf next ctx cases := by
+    CasesOf registry.theory next ctx cases := by
   unfold checkChainUniqueReduction at h
   repeat' split at h
   all_goals (try cases h)
   all_goals exact CasesOf.case
 
 theorem nodeEq_cases {s t : TimeMetaId}
-    (h : checkNodeEqReduction next ctx s t = some cases) : CasesOf next ctx cases := by
+    (h : checkNodeEqReduction registry.theory next ctx s t = some cases) :
+    CasesOf registry.theory next ctx cases := by
   unfold checkNodeEqReduction nodeEqBranches at h
   repeat' split at h
   all_goals (try cases h)
@@ -252,7 +267,7 @@ theorem nodeEq_cases {s t : TimeMetaId}
 
 theorem solvePremise_cases [RegistryEvidence registry] {t : TimeMetaId} {l : Nat}
     (h : checkSolvePremiseReduction registry next ctx t l = some cases) :
-    CasesOf next ctx cases := by
+    CasesOf registry.theory next ctx cases := by
   unfold checkSolvePremiseReduction at h
   repeat' split at h
   all_goals (try cases h)
@@ -260,14 +275,16 @@ theorem solvePremise_cases [RegistryEvidence registry] {t : TimeMetaId} {l : Nat
   · exact solvePremiseBranches_cases registry _ _ _
 
 theorem edgeUnique_cases {e₁ e₂ : EdgePos}
-    (h : checkEdgeUniqueReduction next ctx e₁ e₂ = some cases) : CasesOf next ctx cases := by
+    (h : checkEdgeUniqueReduction registry.theory next ctx e₁ e₂ = some cases) :
+    CasesOf registry.theory next ctx cases := by
   unfold checkEdgeUniqueReduction at h
   repeat' split at h
   all_goals (try cases h)
   all_goals first | exact CasesOf.nil | exact CasesOf.case
 
 theorem solveAction_cases [RegistryEvidence registry] {s : TimeMetaId} {A : GActionPattern Sig}
-    (h : checkSolveActionReduction registry next ctx s A = some cases) : CasesOf next ctx cases :=
+    (h : checkSolveActionReduction registry next ctx s A = some cases) :
+    CasesOf registry.theory next ctx cases :=
         by
   unfold checkSolveActionReduction at h
   repeat' split at h
@@ -276,7 +293,8 @@ theorem solveAction_cases [RegistryEvidence registry] {s : TimeMetaId} {A : GAct
   · exact actionOriginBranches_cases registry _ _
 
 theorem splitNotBefore_cases {i j : TimeMetaId}
-    (h : checkSplitNotBeforeReduction next ctx i j = some cases) : CasesOf next ctx cases := by
+    (h : checkSplitNotBeforeReduction registry.theory next ctx i j = some cases) :
+    CasesOf registry.theory next ctx cases := by
   unfold checkSplitNotBeforeReduction at h
   split at h
   · cases h
@@ -286,7 +304,7 @@ theorem splitNotBefore_cases {i j : TimeMetaId}
 theorem chainStep_cases [RegistryEvidence registry] {s : TimeMetaId} {k : Nat} {t : TimeMetaId}
     {l : Nat}
     (h : checkChainStepAtReduction registry next ctx s k t l = some cases) :
-    CasesOf next ctx cases := by
+    CasesOf registry.theory next ctx cases := by
   unfold checkChainStepAtReduction at h
   repeat' split at h
   all_goals (try cases h)
@@ -309,7 +327,8 @@ theorem chainStep_cases [RegistryEvidence registry] {s : TimeMetaId} {k : Nat} {
     · cases hlr
 
 theorem variants_cases {l r : Sig.GTermPattern}
-    (h : checkVariantsReduction registry next ctx l r = some cases) : CasesOf next ctx cases := by
+    (h : checkVariantsReduction registry next ctx l r = some cases) :
+    CasesOf registry.theory next ctx cases := by
   unfold checkVariantsReduction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
@@ -319,7 +338,7 @@ theorem variants_cases {l r : Sig.GTermPattern}
 
 theorem irreducibleEq_cases {l r p q : Sig.GTermPattern}
     (h : checkIrreducibleEqReduction registry next ctx l r p q = some cases) :
-    CasesOf next ctx cases := by
+    CasesOf registry.theory next ctx cases := by
   unfold checkIrreducibleEqReduction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
@@ -328,7 +347,7 @@ theorem irreducibleEq_cases {l r p q : Sig.GTermPattern}
 theorem kuImplicit_cases {transparent : List (Sig.FunSym × Nat)} {t : Sig.GTermPattern}
     {j : TimeMetaId}
     (h : checkKuImplicitReduction registry transparent next ctx t j = some cases) :
-    CasesOf next ctx cases := by
+    CasesOf registry.theory next ctx cases := by
   unfold checkKuImplicitReduction at h
   repeat' split at h
   all_goals (try cases h)
@@ -336,7 +355,7 @@ theorem kuImplicit_cases {transparent : List (Sig.FunSym × Nat)} {t : Sig.GTerm
 
 theorem kuUnion_cases {unions : List Sig.FunSym} {t : Sig.GTermPattern} {j : TimeMetaId}
     (h : checkKuUnionReduction registry unions next ctx t j = some cases) :
-    CasesOf next ctx cases := by
+    CasesOf registry.theory next ctx cases := by
   unfold checkKuUnionReduction at h
   repeat' split at h
   all_goals (try cases h)
@@ -344,7 +363,7 @@ theorem kuUnion_cases {unions : List Sig.FunSym} {t : Sig.GTermPattern} {j : Tim
 
 theorem kuUnique_cases {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId}
     (h : checkKuUniqueReduction registry enabled next ctx t i j = some cases) :
-    CasesOf next ctx cases := by
+    CasesOf registry.theory next ctx cases := by
   unfold checkKuUniqueReduction at h
   split at h
   · cases h
@@ -353,7 +372,7 @@ theorem kuUnique_cases {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId
 
 theorem kdUnique_cases {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId}
     (h : checkKdUniqueReduction registry enabled next ctx t i j = some cases) :
-    CasesOf next ctx cases := by
+    CasesOf registry.theory next ctx cases := by
   unfold checkKdUniqueReduction at h
   split at h
   · cases h
@@ -363,17 +382,17 @@ theorem kdUnique_cases {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId
 theorem kdBeforeKu_cases {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
     {t : Sig.GTermPattern} {i j : TimeMetaId}
     (h : checkKdBeforeKuReduction registry enabled heads next ctx t i j = some cases) :
-    CasesOf next ctx cases := by
+    CasesOf registry.theory next ctx cases := by
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
   all_goals exact CasesOf.case
 
 
-theorem dropCase_bounded {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
-    (X : Ctx Sig) (keep : Constraint Sig → Bool) :
-    (next.case X (ctx.filter keep)).1.Bounds (next.case X (ctx.filter keep)).2 :=
-  (hnext.of_subset fun _ hc => (List.mem_filter.mp hc).1).case X
+theorem dropCase_bounded {T : GTheory Sig} {next : Supply} {ctx : Ctx Sig}
+    (hnext : next.Bounds ctx) (X : Ctx Sig) (keep : Constraint Sig → Bool) :
+    (next.case T X (ctx.filter keep)).1.Bounds (next.case T X (ctx.filter keep)).2 :=
+  (hnext.of_subset fun _ hc => (List.mem_filter.mp hc).1).case T X
 
 theorem solveFor_bounded {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.GTermPattern}
     (hnext : next.Bounds ctx) (h : checkSolveForReduction registry next ctx l r x t = some cases) :
@@ -389,7 +408,7 @@ theorem solveFor_bounded {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.GTer
 
 theorem splitGroupAtoms_cases {l r u v : Sig.GTermPattern}
     (h : checkSplitGroupAtomsReduction registry next ctx l r u v = some cases) :
-    CasesOf next ctx cases := by
+    CasesOf registry.theory next ctx cases := by
   unfold checkSplitGroupAtomsReduction at h
   dsimp only at h
   split at h
@@ -437,21 +456,21 @@ theorem checkReductionFrom_bounds (registry : GRuleRegistry Sig) [RegistryEviden
   | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
   | constructionNormal _ => cases h
   | freshUnique n => exact (freshUnique_cases registry h).bounded hnext
-  | openExistsAction φ => exact (openExistsAction_cases h).bounded hnext
-  | decomposeFormula φ => exact (decomposeFormula_cases h).bounded hnext
-  | rewriteObserved A src dst => exact (rewriteObserved_cases h).bounded hnext
+  | openExistsAction φ => exact (openExistsAction_cases registry h).bounded hnext
+  | decomposeFormula φ => exact (decomposeFormula_cases registry h).bounded hnext
+  | rewriteObserved A src dst => exact (rewriteObserved_cases registry h).bounded hnext
   | decomposeTermEq l r => exact (decomposeTermEq_cases registry h).bounded hnext
-  | openExistsFormula φ => exact (openExistsFormula_cases h).bounded hnext
+  | openExistsFormula φ => exact (openExistsFormula_cases registry h).bounded hnext
   | chainUnique A n chain off => exact (chainUnique_cases registry h).bounded hnext
-  | splitEq a b => exact (splitEq_cases h).bounded hnext
+  | splitEq a b => exact (splitEq_cases registry h).bounded hnext
   | consumerCollide n chain off => exact (consumerCollide_cases registry h).bounded hnext
   | splitAtoms l r => exact (splitAtoms_cases registry h).bounded hnext
   | instantiate φ σ ρ => exact (instantiate_cases registry h).bounded hnext
-  | openExistsMsg φ => exact (openExistsMsg_cases h).bounded hnext
-  | splitNotBefore i j => exact (splitNotBefore_cases h).bounded hnext
-  | nodeEq s t => exact (nodeEq_cases h).bounded hnext
+  | openExistsMsg φ => exact (openExistsMsg_cases registry h).bounded hnext
+  | splitNotBefore i j => exact (splitNotBefore_cases registry h).bounded hnext
+  | nodeEq s t => exact (nodeEq_cases registry h).bounded hnext
   | solvePremise t l => exact (solvePremise_cases registry h).bounded hnext
-  | edgeUnique e₁ e₂ => exact (edgeUnique_cases h).bounded hnext
+  | edgeUnique e₁ e₂ => exact (edgeUnique_cases registry h).bounded hnext
   | solveAction s A => exact (solveAction_cases registry h).bounded hnext
   | variants l r => exact (variants_cases registry h).bounded hnext
   | irreducibleEq l r p q => exact (irreducibleEq_cases registry h).bounded hnext
@@ -487,7 +506,8 @@ theorem checkReductionFromR_bounds (registry : GRuleRegistry Sig) [RegistryEvide
 theorem graphActionCases?_cases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {S : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId}
     {A : GActionPattern Sig} {cases : List (Supply × Ctx Sig)}
-    (h : graphActionCases? registry S next ctx s A = some cases) : CasesOf next ctx cases := by
+    (h : graphActionCases? registry S next ctx s A = some cases) :
+    CasesOf registry.theory next ctx cases := by
   unfold graphActionCases? at h
   split at h
   · cases h
@@ -509,7 +529,8 @@ theorem graphActionCases?_cases (registry : GRuleRegistry Sig) [RegistryEvidence
 theorem graphPremiseCases?_cases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {S : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {t : TimeMetaId} {l : Nat}
     {cases : List (Supply × Ctx Sig)}
-    (h : graphPremiseCases? registry S next ctx t l = some cases) : CasesOf next ctx cases := by
+    (h : graphPremiseCases? registry S next ctx t l = some cases) :
+    CasesOf registry.theory next ctx cases := by
   unfold graphPremiseCases? at h
   split at h
   · cases h

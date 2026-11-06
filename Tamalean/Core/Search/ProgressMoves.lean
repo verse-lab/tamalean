@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Core.Search.AttackerMoves
+import Tamalean.Core.Normalized.ConstraintNormalSound
 import Tamalean.Core.Search.GraphProgress
 public import Tamalean.Core.Proof.Constraints.TimeGuardSound
 import Tamalean.Core.Proof.Sources.SourceCasesSound
@@ -430,18 +431,21 @@ theorem acceptedMoves_ne_nil_of_notBefore {registry : GRuleRegistry Sig}
     acceptedMoves registry D ctx memo next ≠ [] := by
   have hφ := notBefore_mem_of_mem_readCtx hφ'
   have hc : checkReductionFromR registry D next ctx (.splitNotBefore i j) =
-      some [next.case [Constraint.eqIdx i j] ctx, next.case [Constraint.ltIdx j i] ctx] := by
+      some [next.case registry.theory [Constraint.eqIdx i j] ctx,
+        next.case registry.theory [Constraint.ltIdx j i] ctx] := by
     simp [checkReductionFromR, checkReductionFrom, checkSplitNotBeforeReduction, hφ]
   -- each case adds what the leaf lacks
   obtain ⟨m, hm⟩ := accept_of_progress hc fun c hc => by
     rcases List.mem_cons.mp hc with rfl | hc
     · refine progresses_cons (by unfold Constraint.eqIdx; split <;> rfl) fun hin => hcls ?_
+      rw [Constraint.toNormal_eqIdx] at hin
       unfold Constraint.eqIdx at hin
       split at hin
       · exact classRep_eq_of_tEq hin
       · exact (classRep_eq_of_tEq hin).symm
     · rw [List.mem_singleton.mp hc]
       refine progresses_cons rfl fun hin => ?_
+      rw [Constraint.toNormal_ltIdx] at hin
       rw [before_of_tLt hin] at hji
       cases hji
   refine AttackerMoves.acceptedMoves_ne_nil_of_completion (r := .splitNotBefore i j) ?_ hm
@@ -588,7 +592,8 @@ theorem accept_solveAction_table {registry : GRuleRegistry Sig}
           obtain ⟨leaf, hleaf, rfl⟩ := List.mem_map.mp hc
           obtain ⟨N, hN⟩ := node_mem_caseAt (next := next) hu (hD g hg).goal
             ((hD g hg).step u ctx cs' hcases leaf hleaf)
-          exact progresses_of_mem_node hN rfl (node_not_mem_of_hasRuleAt hr _)
+          exact progresses_of_mem_node hN rfl
+            (by rw [Constraint.toNormal_node]; exact node_not_mem_of_hasRuleAt hr _)
         · cases hcs
       · cases hcs
 

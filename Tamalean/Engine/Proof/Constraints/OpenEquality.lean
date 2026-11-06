@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Proof.Constraints.SlotClasses
 public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.NodeNormal
 
 /-!
 # Closing a branch on an equality between *open* terms, modulo the theory
@@ -106,6 +107,12 @@ def resolveN (defs : List (TermMetaId × Sig.GTermPattern)) :
   | n + 1, p =>
       let p' := p.subst (defsSubst defs)
       if p' = p then p else resolveN defs n p'
+
+/-- **A term after the definitions `defs`, in normal form**: the term with the definitions
+substituted (`resolveN`), read as a node's (`normNodeTerm`). -/
+def resolveNorm (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern))
+    (p : Sig.GTermPattern) : Sig.GTermPattern :=
+  normNodeTerm T (resolveN defs (defs.length + 1) p)
 
 /-- Read one equation as a candidate definition, given the definitions accepted so far.
 Between two metavariables, the undefined one is defined as the defined one; if neither is

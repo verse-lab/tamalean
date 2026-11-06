@@ -95,7 +95,7 @@ case, and equal parameters, so the equations it adds hold under the context's va
 theorem nodeEq_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {s t : TimeMetaId} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
-    (hred : checkNodeEqReduction next ctx s t = some cases)
+    (hred : checkNodeEqReduction registry.theory next ctx s t = some cases)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
@@ -135,7 +135,7 @@ theorem nodeEq_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
 theorem nodeEq_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {next : Supply} (ctx : Ctx Sig) (s t : TimeMetaId) (cases : List (Supply × Ctx Sig))
     (hnext : next.Bounds ctx)
-    (hred : checkNodeEqReduction next ctx s t = some cases)
+    (hred : checkNodeEqReduction registry.theory next ctx s t = some cases)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :

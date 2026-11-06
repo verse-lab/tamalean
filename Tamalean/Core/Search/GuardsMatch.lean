@@ -4,6 +4,7 @@ public import Tamalean.Core.Search.UniversalsHold
 public import Tamalean.Core.Search.Invariant.GuardSim
 public import Tamalean.Core.Search.Resolution
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Normalized.ConstraintNormalSound
 import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Search.SearchInstances
 
@@ -2093,6 +2094,7 @@ between time points at slots of one class, is one `MatchRead` asks for. -/
 theorem matchRead_of_matchAt {own : Ctx Sig} {φ : NNFFormula Sig} {g : Guarded Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {v : TermMetaId → Sig.GTerm}
     {w : TimeMetaId → Nat} {σ₁ σ : Bindings Sig} {ρ₁ ρ : List (TimeMetaId × TimeMetaId)}
+    (hT : registry.theory.NormArgwiseOnConstructors) (hφ : φ.passes .noDestructor = true)
     (hm : MatchAt registry own g tv iv v w σ₁ σ ρ₁ ρ) (hi : InstanceRead registry own φ g σ ρ)
     (ht : ∀ i j, FormulaAtom.tEq i j ∈ g.eqs →
       sameSlot own (instSlots g.is ρ i) (instSlots g.is ρ j) = true) :
@@ -2101,7 +2103,13 @@ theorem matchRead_of_matchAt {own : Ctx Sig} {φ : NNFFormula Sig} {g : Guarded 
   obtain ⟨ψ, hinst⟩ := instantiateE_isSome registry (ctxDefs registry.theory own)
     ((ctxDefs registry.theory own).length + 1) own φ (σ.filter fun b => g.xs.contains b.1) ρ
   obtain ⟨hgu, heqs⟩ := hi ψ hinst
-  refine ⟨σ₁, σ, ρ₁, ρ, ψ, hrun, hmem, hco, hinst, hgu, List.all_eq_true.mpr fun a ha => ?_,
+  -- the residual has no destructor, so the checker writes it as it is
+  have hσ : Bindings.Passes .noDestructor (σ.filter fun b => g.xs.contains b.1) := fun b hb => by
+    have := List.all_eq_true.mp hco b hb
+    simp only [Bool.and_eq_true] at this
+    rw [GTermPattern.passes_noDestructor]; exact this.1
+  have hw := Constraint.toNormal_formula_of_noDestructor hT (instantiateE_passes hinst hφ hσ)
+  refine ⟨σ₁, σ, ρ₁, ρ, ψ, hrun, hmem, hco, hinst, hw, hgu, List.all_eq_true.mpr fun a ha => ?_,
     hagM, hagT⟩
   have := List.all_eq_true.mp heqs a ha
   cases a with
@@ -2491,7 +2499,11 @@ theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv :
         obtain ⟨A, hA, hb, hv⟩ := hobs' p hp
         exact ⟨A, hA, fun a ha => (hb a ha).within, hv⟩)
       hσ hallM hslotρ
-  exact matchRead_of_matchAt hMA hread htime
+  have hφP : φ.passes .noDestructor = true := by
+    have := hdO _ hφ
+    simp only [Constraint.passes, NNFFormula.passes_inf, Bool.and_eq_true] at this
+    exact this.1
+  exact matchRead_of_matchAt hT hφP hMA hread htime
 
 end Read
 

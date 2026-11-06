@@ -1,5 +1,6 @@
 module
 
+import Tamalean.Core.Normalized.ConstraintNormalSound
 import Tamalean.Core.Search.EagerMoves
 public import Tamalean.Engine.Search.SolvedCheck
 public import Tamalean.Engine.Search.Driver
@@ -104,7 +105,8 @@ theorem collisionCases_edgeUnique {registry : GRuleRegistry Sig}
   obtain ⟨cs, hc, hprog⟩ : ∃ cs, checkReductionFromR registry D next ctx
       (.edgeUnique (s, k, t, l) (s', k', t', l')) = some cs ∧
         ∀ c ∈ cs, progresses ctx [c] (readCtx ctx) = true := by
-    show ∃ cs, checkEdgeUniqueReduction next ctx (s, k, t, l) (s', k', t', l') = some cs ∧ _
+    show ∃ cs, checkEdgeUniqueReduction registry.theory next ctx (s, k, t, l) (s', k', t', l') =
+      some cs ∧ _
     unfold checkEdgeUniqueReduction
     simp only [List.contains_iff_mem.mpr h₁, List.contains_iff_mem.mpr h₂, Bool.and_self,
       ↓reduceIte]
@@ -113,9 +115,11 @@ theorem collisionCases_edgeUnique {registry : GRuleRegistry Sig}
       by_cases hk : k = k'
       · subst hk
         have hs : sameSlot ctx s s' = false := by simpa using hks
-        refine ⟨[next.case [Constraint.eqIdx s s'] ctx], by simp, fun c hcm => ?_⟩
+        refine ⟨[next.case registry.theory [Constraint.eqIdx s s'] ctx], by simp,
+          fun c hcm => ?_⟩
         rw [List.mem_singleton.mp hcm]
-        exact progresses_case List.mem_cons_self (isNode_eqIdx s s') (hin hs)
+        exact progresses_case List.mem_cons_self (isNode_eqIdx s s')
+          (by rw [Constraint.toNormal_eqIdx]; exact hin hs)
       · exact ⟨[], by simp [hk], fun _ h => nomatch h⟩
     · have hlt' : (l == l' && sameSlot ctx t t') = false := by
         cases hll : l == l'
@@ -128,9 +132,11 @@ theorem collisionCases_edgeUnique {registry : GRuleRegistry Sig}
       by_cases hl : l = l'
       · subst hl
         have ht : sameSlot ctx t t' = false := by simpa using hlt
-        refine ⟨[next.case [Constraint.eqIdx t t'] ctx], by simp, fun c hcm => ?_⟩
+        refine ⟨[next.case registry.theory [Constraint.eqIdx t t'] ctx], by simp,
+          fun c hcm => ?_⟩
         rw [List.mem_singleton.mp hcm]
-        exact progresses_case List.mem_cons_self (isNode_eqIdx t t') (hin ht)
+        exact progresses_case List.mem_cons_self (isNode_eqIdx t t')
+          (by rw [Constraint.toNormal_eqIdx]; exact hin ht)
       · exact ⟨[], by simp [hl], fun _ h => nomatch h⟩
   unfold collisionCases
   simp only [prunedCasesR, checkReductionFromG, hc, Option.map_some, 

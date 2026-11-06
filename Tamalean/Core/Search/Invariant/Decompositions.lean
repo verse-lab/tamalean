@@ -8,6 +8,8 @@ import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
 import Tamalean.Core.Search.CaseSupply
 import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Proof.Checker.SubstituteSound
+import Tamalean.Core.Proof.Checker.NormalizeSound
 
 /-!
 # Every case of a reduction, as pieces
@@ -46,7 +48,7 @@ variable {registry : GRuleRegistry Sig} [RegistryEvidence registry]
 theorem Decomposed.single {X : Ctx Sig} (ps : List (Piece Sig))
     (hX : ps.flatMap (·.denote registry) = X)
     (hps : ∀ p ∈ ps, p.Fits registry sources next ctx (X ++ ctx)) :
-    ∀ c ∈ [next.case X ctx], Decomposed registry sources next ctx c := by
+    ∀ c ∈ [next.case registry.theory X ctx], Decomposed registry sources next ctx c := by
   intro c hc
   rw [List.mem_singleton.mp hc]
   subst hX
@@ -55,7 +57,7 @@ theorem Decomposed.single {X : Ctx Sig} (ps : List (Piece Sig))
 /-- **The one case that adds `X`**, built of the one piece `p`. -/
 theorem Decomposed.one {X : Ctx Sig} (p : Piece Sig) (hX : p.denote registry = X)
     (hp : p.Fits registry sources next ctx (X ++ ctx)) :
-    ∀ c ∈ [next.case X ctx], Decomposed registry sources next ctx c :=
+    ∀ c ∈ [next.case registry.theory X ctx], Decomposed registry sources next ctx c :=
   .single [p] (by rw [List.flatMap_cons, List.flatMap_nil, List.append_nil, hX]) fun q hq => by
     rw [List.mem_singleton.mp hq]
     exact hp
@@ -165,7 +167,7 @@ theorem freshUnique_decomposition {n : Sig.GTermPattern}
     trivial
 
 theorem splitEq_decomposition {a b : TermMetaId}
-    (h : checkSplitEqReduction next ctx a b = some cases) :
+    (h : checkSplitEqReduction registry.theory next ctx a b = some cases) :
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkSplitEqReduction at h
   split at h
@@ -218,8 +220,8 @@ theorem splitAtoms_decomposition {l r : Sig.GTermPattern}
         exact ⟨⟨x, rfl⟩, y, rfl⟩
   · cases h
 
-theorem instantiate_decomposition {φ : NNFFormula Sig} {σ : Bindings Sig}
-    {ρ : List (TimeMetaId × TimeMetaId)}
+/-- The instance of a universal adds its residual, in normal form. -/
+theorem instantiate_decomposition {φ : NNFFormula Sig} {σ : Bindings Sig} {ρ : List (TimeMetaId × TimeMetaId)}
     (hr : (Reduction.instantiate φ σ ρ).dataPasses ShapeTest.scope = true)
     (h : checkInstantiateReduction registry next ctx φ σ ρ = some cases) :
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
@@ -232,12 +234,14 @@ theorem instantiate_decomposition {φ : NNFFormula Sig} {σ : Bindings Sig}
       exact fun _ hc => absurd hc List.not_mem_nil
     · rename_i ψ _ hψ
       cases h
-      exact .one (.inst φ σ ρ ψ) rfl ⟨List.contains_iff_mem.mp hφ, hψ, hr⟩
+      have h1 := Decomposed.one (registry := registry) (sources := sources) (next := next)
+        (ctx := ctx) (.inst φ σ ρ ψ) rfl ⟨List.contains_iff_mem.mp hφ, hψ, hr⟩
+      exact h1
     · cases h
   · cases h
 
 theorem openExistsMsg_decomposition {φ : NNFFormula Sig}
-    (h : checkOpenExistsMsg next ctx φ = some cases) :
+    (h : checkOpenExistsMsg registry.theory next ctx φ = some cases) :
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkOpenExistsMsg at h
   split at h
@@ -254,7 +258,7 @@ theorem openExistsMsg_decomposition {φ : NNFFormula Sig}
   · cases h
 
 theorem openExistsAction_decomposition {φ : NNFFormula Sig}
-    (h : checkOpenExistsAction next ctx φ = some cases) :
+    (h : checkOpenExistsAction registry.theory next ctx φ = some cases) :
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkOpenExistsAction at h
   split at h
@@ -273,7 +277,7 @@ theorem openExistsAction_decomposition {φ : NNFFormula Sig}
   · cases h
 
 theorem decomposeFormula_decomposition {φ : NNFFormula Sig}
-    (h : checkDecomposeFormula next ctx φ = some cases) :
+    (h : checkDecomposeFormula registry.theory next ctx φ = some cases) :
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkDecomposeFormula at h
   split at h
@@ -297,7 +301,7 @@ theorem decomposeFormula_decomposition {φ : NNFFormula Sig}
   · cases h
 
 theorem rewriteObserved_decomposition {A : GActionPattern Sig} {src dst : Sig.GTermPattern}
-    (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
+    (h : checkRewriteObservedReduction registry.theory next ctx A src dst = some cases) :
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkRewriteObservedReduction at h
   split at h
@@ -369,7 +373,7 @@ theorem decomposeTermEq_decomposition {l r : Sig.GTermPattern}
     · cases h
 
 theorem openExistsFormula_decomposition {φ : NNFFormula Sig}
-    (h : checkOpenExistsFormula next ctx φ = some cases) :
+    (h : checkOpenExistsFormula registry.theory next ctx φ = some cases) :
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkOpenExistsFormula at h
   split at h
@@ -405,7 +409,7 @@ theorem chainUnique_decomposition {A : GActionPattern Sig} {n : Sig.GTermPattern
   all_goals exact .one (.same _ _) rfl trivial
 
 theorem nodeEq_decomposition {s t : TimeMetaId}
-    (h : checkNodeEqReduction next ctx s t = some cases) :
+    (h : checkNodeEqReduction registry.theory next ctx s t = some cases) :
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkNodeEqReduction at h
   split at h
@@ -419,7 +423,7 @@ theorem nodeEq_decomposition {s t : TimeMetaId}
   · cases h
 
 theorem edgeUnique_decomposition {e₁ e₂ : EdgePos}
-    (h : checkEdgeUniqueReduction next ctx e₁ e₂ = some cases) :
+    (h : checkEdgeUniqueReduction registry.theory next ctx e₁ e₂ = some cases) :
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkEdgeUniqueReduction at h
   repeat' split at h
@@ -429,7 +433,7 @@ theorem edgeUnique_decomposition {e₁ e₂ : EdgePos}
     | exact .one (.same _ _) rfl trivial
 
 theorem splitNotBefore_decomposition {i j : TimeMetaId}
-    (h : checkSplitNotBeforeReduction next ctx i j = some cases) :
+    (h : checkSplitNotBeforeReduction registry.theory next ctx i j = some cases) :
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkSplitNotBeforeReduction at h
   split at h
@@ -765,10 +769,15 @@ theorem graphActionCases?_decomposition {sources : List (GraphSource Sig)} {s : 
 
 omit [RegistryEvidence registry] in
 /-- **`substitute`**: the context with a definition substituted, with the definition in front
-where the context has it only below symbols. -/
-theorem substitute_decomposition {x : TermMetaId} {t : Sig.GTermPattern}
+where the context has it only below symbols, over a carrier whose constructors have no equations,
+where the case is the substitution as it is. -/
+theorem substitute_decomposition (hs : registry.theory.constructorStructural = true)
+    {x : TermMetaId} {t : Sig.GTermPattern}
     (h : checkSubstituteReduction registry next ctx x t = some cases) :
     ∀ c ∈ cases, Rewritten registry ctx c.2 := by
+  have hmap : ctx.map (Constraint.substituteNormal registry.theory x t) =
+      ctx.map (Constraint.substitute registry.theory x t) :=
+    List.map_congr_left fun c _ => Constraint.substituteNormal_of_structural hs x t c
   unfold checkSubstituteReduction at h
   split at h
   · cases h
@@ -779,13 +788,16 @@ theorem substitute_decomposition {x : TermMetaId} {t : Sig.GTermPattern}
       cases h
       intro c hc
       rw [List.mem_singleton.mp hc]
+      rw [hmap]
       exact .substitute (X := []) ⟨hx, .inl ⟨by
         simpa only [Bool.or_eq_true, List.contains_iff_mem] using hin, rfl⟩⟩
     · split at h
       · rename_i hin
         cases h
         intro c hc
-        rw [List.mem_singleton.mp hc]
+        rw [List.mem_singleton.mp hc, Supply.case_of_structural hs]
+        dsimp only
+        rw [hmap]
         refine .substitute ⟨hx, .inr ⟨?_, rfl⟩⟩
         obtain ⟨e, he, hee⟩ := List.any_eq_true.mp hin
         simp only [Bool.or_eq_true, decide_eq_true_eq] at hee
@@ -796,7 +808,8 @@ theorem substitute_decomposition {x : TermMetaId} {t : Sig.GTermPattern}
 
 omit [RegistryEvidence registry] in
 /-- **`normalize`**: the context with a term rewritten into one of its value. -/
-theorem normalize_decomposition {p q : Sig.GTermPattern}
+theorem normalize_decomposition (hs : registry.theory.constructorStructural = true)
+    {p q : Sig.GTermPattern}
     (hr : (Reduction.normalize p q).dataPasses ShapeTest.scope = true)
     (hb : (Reduction.normalize p q).fitsBinders ctx = true)
     (h : checkNormalizeReduction registry next ctx p q = some cases) :
@@ -809,6 +822,8 @@ theorem normalize_decomposition {p q : Sig.GTermPattern}
     intro c hc
     rw [List.mem_singleton.mp hc]
     simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at hpq
+    dsimp only
+    rw [List.map_congr_left fun c _ => Constraint.replaceNormal_of_structural hs p q c]
     refine .normalize ⟨hpq.1, hpq.2, hr, ?_⟩
     simp only [Reduction.fitsBinders, Bool.or_eq_true, beq_iff_eq, Bool.not_eq_eq_eq_not,
       Bool.not_true, List.any_eq_false, List.contains_iff_mem] at hb

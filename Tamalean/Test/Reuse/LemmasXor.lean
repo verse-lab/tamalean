@@ -20,11 +20,11 @@ the instance because it compares the instantiated guard with the observation mod
 
 * `create_unique`: a key is created once.  `certify` proves it over the model's graph
   sources: both `setup` steps consume `Fr(k)`.
-* `create_unique_xor`: the same for a second creation whose key is written `k ⊕ (r ⊕ r)`.
-  `certify with [createUnique]` proves it from `create_unique`.
-  The guard `Create(k) @ #i & Create(k) @ #j` matches the goal's observations only modulo xor:
-  either `Create` binds `k`, and the other carries `k ⊕ (r ⊕ r)`, which is `k` only by
-  nilpotence and the unit law.
+* `create_unique_xor`: the same for a second creation whose key is written `k ⊕ (r ⊕ r)`,
+  which is `k` by nilpotence and the unit law.  `certify with [createUnique]` proves it as it
+  proves `create_unique`, without the seeded lemma: the checker writes the goal's context in
+  normal form (`Constraint.toNormal`), where the second key is `k` too.  The matcher's
+  instances modulo xor are the `decide` tests below.
 
 These are tests of the matcher.  Tamarin rejects `create_unique_xor` and the lemma `fHash`
 below as ill-formed: `⊕` is a reducible symbol of its xor theory (`xorReducibleFunSig`,
@@ -52,8 +52,8 @@ theorem create_unique : tamarinProperty
 /-- `create_unique`, ready to be seeded. -/
 def createUnique : ReusableLemma registry := ReusableLemma.ofFullAttacker create_unique
 
-/-- The same, for a second creation whose key is written `k ⊕ (r ⊕ r)`: from `create_unique`
-alone, with no sources; its guard matches only modulo xor. -/
+/-- The same, for a second creation whose key is written `k ⊕ (r ⊕ r)`, which the goal's context
+writes `k`: proved as `create_unique` is, the seeded lemma unused. -/
 theorem create_unique_xor : tamarinProperty
     All k r #i #j. Create(k) @ #i & Create(xor(k, xor(r, r))) @ #j ==> #i = #j := by
   certify with [createUnique]

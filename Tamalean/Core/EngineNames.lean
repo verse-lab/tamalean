@@ -10,6 +10,7 @@ public import Tamalean.Core.Normalized.Origination
 public import Tamalean.Core.Normalized.ModuloTheorySound
 public import Tamalean.Core.Normalized.RegistrySound
 public import Tamalean.Core.Normalized.WitnessSound
+public import Tamalean.Core.Normalized.ConstraintNormalSound
 public import Tamalean.Core.NonRedundant.Redundancy
 public import Tamalean.Core.NonRedundant.Restrictions
 public import Tamalean.Core.Proof.Sources.TraceFacts
@@ -265,6 +266,7 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.Refutation.Checker.Constraint.holds, .definition),
     (`Tamalean.Core.Refutation.Checker.CtxRealized, .definition),
     (`Tamalean.Core.Refutation.Checker.CtxRealized.of_trace, .theorem),
+    (`Tamalean.Core.Refutation.Checker.CtxRealized.toNormal, .theorem),
     (`Tamalean.Core.Refutation.Checker.ReductionEvidence, .inductive),
     (`Tamalean.Core.Refutation.Checker.ReductionEvidence.extend, .definition),
     (`Tamalean.Core.Refutation.Checker.ReductionEvidence.extend_sound, .theorem),

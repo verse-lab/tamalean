@@ -123,14 +123,15 @@ def openCtx : Ctx protocolSig := [eq (expP (mv 0) (mv 1)) (mv 2)]
 
 /-- **The five cases**, with the new metavariables `?3`, `?4`, `?6`: the exponent is `one`; the
 base is `DH-neutral`; the base is the irreducible `exp(?3, ?4)` and the tower collapses to `?3`,
-or is the irreducible `exp(?3, ?6)` with `?6 = ?4·?1`; or `exp(?0, ?1)` is irreducible. -/
+or is the irreducible `exp(?3, ?6)` with `?6 = ?1·?4` (in normal form, its factors in the
+carrier's order); or `exp(?0, ?1)` is irreducible. -/
 example :
     checkReduction registry openCtx (.variants (expP (mv 0) (mv 1)) (mv 2)) = some
       [ [eq (mv 1) oneP, eq (mv 0) (mv 2)] ++ openCtx,
         [eq (mv 0) neutralP, eq neutralP (mv 2)] ++ openCtx,
-        [eq (mv 0) (expP (mv 3) (mv 4)), eq (multP (mv 4) (mv 1)) oneP,
+        [eq (mv 0) (expP (mv 3) (mv 4)), eq (multP (mv 1) (mv 4)) oneP,
           .irreducible (expP (mv 3) (mv 4)), eq (mv 3) (mv 2)] ++ openCtx,
-        [eq (mv 0) (expP (mv 3) (mv 4)), eq (mv 6) (multP (mv 4) (mv 1)),
+        [eq (mv 0) (expP (mv 3) (mv 4)), eq (mv 6) (multP (mv 1) (mv 4)),
           .irreducible (expP (mv 3) (mv 4)), .irreducible (expP (mv 3) (mv 6)),
           eq (expP (mv 3) (mv 6)) (mv 2)] ++ openCtx,
         [.irreducible (expP (mv 0) (mv 1))] ++ openCtx ] := by decide
@@ -206,9 +207,9 @@ example :
     checkReduction registry knownCtx (.variants (expP (mv 0) (mv 1)) (expP (mv 0) (mv 1))) = some
       [ [eq (mv 1) oneP, eq (mv 0) (expP (mv 0) (mv 1))] ++ knownCtx,
         [eq (mv 0) neutralP, eq neutralP (expP (mv 0) (mv 1))] ++ knownCtx,
-        [eq (mv 0) (expP (mv 2) (mv 3)), eq (multP (mv 3) (mv 1)) oneP,
+        [eq (mv 0) (expP (mv 2) (mv 3)), eq (multP (mv 1) (mv 3)) oneP,
           .irreducible (expP (mv 2) (mv 3)), eq (mv 2) (expP (mv 0) (mv 1))] ++ knownCtx,
-        [eq (mv 0) (expP (mv 2) (mv 3)), eq (mv 5) (multP (mv 3) (mv 1)),
+        [eq (mv 0) (expP (mv 2) (mv 3)), eq (mv 5) (multP (mv 1) (mv 3)),
           .irreducible (expP (mv 2) (mv 3)), .irreducible (expP (mv 2) (mv 5)),
           eq (expP (mv 2) (mv 5)) (expP (mv 0) (mv 1))] ++ knownCtx,
         [.irreducible (expP (mv 0) (mv 1))] ++ knownCtx ] := by decide

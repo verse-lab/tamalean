@@ -1,5 +1,6 @@
 module
 
+import Tamalean.Core.Normalized.ConstraintNormalSound
 import Tamalean.Core.Search.OrderMoves
 public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 public import Tamalean.Engine.Search.Driver
@@ -86,7 +87,8 @@ theorem collisionCases_freshUnique_of_pair {registry : GRuleRegistry Sig}
       some cases := by
   -- the one case, which adds the equality of the two
   have hc : checkReductionFromR registry D next ctx (.freshUnique r) =
-      some [next.case ((freshPairs registry ctx r).map fun p => Constraint.eqIdx p.1 p.2) ctx] := by
+      some [next.case registry.theory
+        ((freshPairs registry ctx r).map fun p => Constraint.eqIdx p.1 p.2) ctx] := by
     show checkFreshUniqueReduction registry next ctx r = _
     unfold checkFreshUniqueReduction
     split
@@ -98,10 +100,12 @@ theorem collisionCases_freshUnique_of_pair {registry : GRuleRegistry Sig}
       fun p => (Constraint.eqIdx p.1 p.2 : Constraint Sig) := List.mem_map.mpr ⟨(x, y), hmem, rfl⟩
   generalize (freshPairs registry ctx r).map (fun p => (Constraint.eqIdx p.1 p.2 : Constraint Sig))
     = X at hc hk
-  have hprog : ∀ c ∈ [next.case X ctx], progresses ctx [c] (readCtx ctx) = true := by
+  have hprog :
+      ∀ c ∈ [next.case registry.theory X ctx], progresses ctx [c] (readCtx ctx) = true := by
     intro c hcm
     rw [List.mem_singleton.mp hcm]
-    exact progresses_case hk (isNode_eqIdx x y) fun hin => hcls (classRep_eq_of_eqIdx hin)
+    exact progresses_case hk (isNode_eqIdx x y) fun hin =>
+      hcls (classRep_eq_of_eqIdx (by rwa [Constraint.toNormal_eqIdx] at hin))
   unfold collisionCases
   simp only [prunedCasesR, checkReductionFromG, hc, Option.map_some, 
     ]

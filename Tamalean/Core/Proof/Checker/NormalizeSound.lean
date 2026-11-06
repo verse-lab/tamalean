@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Proof.Checker.Normalize
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Normalized.ConstraintNormalSound
 public import Tamalean.Core.Proof.Constraints.Extending
 
 /-!
@@ -268,13 +269,61 @@ theorem Constraint.timeMetas_replaceP (p q : Sig.GTermPattern) (c : Constraint S
 
 /-! ## The reduction -/
 
+/-- **A constraint with `p` replaced, as the checker writes it, holds exactly when it does**: so
+does the replaced constraint (`Constraint.replaceP_holds`), and so does its normal form
+(`Constraint.holds_toNormal`). -/
+theorem Constraint.replaceNormal_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+    {p q : Sig.GTermPattern}
+    (h : ∀ tv : Sig.TermValuation, registry.theory.TermEq (p.eval tv) (q.eval tv))
+    (tv : Sig.TermValuation) (iv : TimeValuation) (c : Constraint Sig) :
+    (c.replaceNormal registry.theory p q).holds registry dt tv iv π ↔
+      c.holds registry dt tv iv π := by
+  unfold Constraint.replaceNormal
+  dsimp only
+  split
+  · exact Iff.rfl
+  · exact (Constraint.holds_toNormal registry dt tv iv _).trans
+      (Constraint.replaceP_holds registry dt h tv iv c)
+
+/-- A metavariable of a constraint with `p` replaced, as the checker writes it, is one of the
+constraint, where every metavariable of `q` is one of `p`. -/
+theorem Constraint.mem_termMetas_replaceNormal {T : GTheory Sig} {p q : Sig.GTermPattern}
+    (hq : ∀ m ∈ q.metas, m ∈ p.metas) {c : Constraint Sig} {m : TermMetaId}
+    (hm : m ∈ (c.replaceNormal T p q).termMetas) : m ∈ c.termMetas := by
+  unfold Constraint.replaceNormal at hm
+  dsimp only at hm
+  split at hm
+  · exact hm
+  · exact Constraint.mem_termMetas_replaceP hq (Constraint.mem_termMetas_toNormal T hm)
+
+/-- A slot of a constraint with `p` replaced, as the checker writes it, is one of the
+constraint. -/
+theorem Constraint.mem_timeMetas_replaceNormal {T : GTheory Sig} {p q : Sig.GTermPattern}
+    {c : Constraint Sig} {y : TimeMetaId} (hy : y ∈ (c.replaceNormal T p q).timeMetas) :
+    y ∈ c.timeMetas := by
+  unfold Constraint.replaceNormal at hy
+  dsimp only at hy
+  split at hy
+  · exact hy
+  · rwa [Constraint.timeMetas_toNormal, Constraint.timeMetas_replaceP] at hy
+
+/-- Over a carrier whose constructors have no equations, the replacement is written as it is. -/
+theorem Constraint.replaceNormal_of_structural {T : GTheory Sig}
+    (h : T.constructorStructural = true) (p q : Sig.GTermPattern) (c : Constraint Sig) :
+    c.replaceNormal T p q = c.replaceP p q := by
+  unfold Constraint.replaceNormal
+  dsimp only
+  split
+  · rename_i he; exact he.symm
+  · exact Constraint.toNormal_of_structural h _
+
 /-- **What the reduction checks**: every metavariable of `q` is one of `p`, and the two have one
 normal form under every valuation (`openEq_sound`).  Its one case is the context with `p`
 replaced by `q`, with the context's supply. -/
 theorem checkNormalizeReduction_cases {registry : GRuleRegistry Sig} {next : Supply}
     {ctx : Ctx Sig} {p q : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
     (hred : checkNormalizeReduction registry next ctx p q = some cases) :
-    cases = [(next, ctx.map (Constraint.replaceP p q))] ∧
+    cases = [(next, ctx.map (Constraint.replaceNormal registry.theory p q))] ∧
       (∀ m ∈ q.metas, m ∈ p.metas) ∧
       ∀ tv : Sig.TermValuation, registry.theory.TermEq (p.eval tv) (q.eval tv) := by
   simp only [checkNormalizeReduction] at hred
@@ -294,9 +343,10 @@ theorem checkNormalizeReduction_iff (registry : GRuleRegistry Sig) {dt : GDetail
       ((∀ c ∈ c'.2, c.holds registry dt tv iv π) ↔ ∀ c ∈ ctx, c.holds registry dt tv iv π) := by
   obtain ⟨rfl, -, h⟩ := checkNormalizeReduction_cases hred
   refine ⟨_, rfl, fun hall c hc => ?_, fun hall c hc => ?_⟩
-  · exact (Constraint.replaceP_holds registry dt h tv iv c).mp (hall _ (List.mem_map_of_mem hc))
+  · exact (Constraint.replaceNormal_holds registry dt h tv iv c).mp
+      (hall _ (List.mem_map_of_mem hc))
   · obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
-    exact (Constraint.replaceP_holds registry dt h tv iv c₀).mpr (hall c₀ hc₀)
+    exact (Constraint.replaceNormal_holds registry dt h tv iv c₀).mpr (hall c₀ hc₀)
 
 /-- **The case of `normalize` has the context's supply, which bounds it**: a constraint with `p`
 replaced by `q` has the metavariables and the slots it had, every metavariable of `q` being one
@@ -311,10 +361,9 @@ theorem normalize_bounds {registry : GRuleRegistry Sig} {next : Supply} {ctx : C
   subst hc
   refine ⟨Nat.le_refl _, Nat.le_refl _, .of_lt (fun c' hc' m hm => ?_) fun c' hc' y hy => ?_⟩
   · obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc'
-    exact hnext.term_lt hc₀ (Constraint.mem_termMetas_replaceP hq hm)
+    exact hnext.term_lt hc₀ (Constraint.mem_termMetas_replaceNormal hq hm)
   · obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc'
-    rw [Constraint.timeMetas_replaceP] at hy
-    exact hnext.slot_lt hc₀ hy
+    exact hnext.slot_lt hc₀ (Constraint.mem_timeMetas_replaceNormal hy)
 
 /-- **`normalize`, extending the valuation**: the valuations under which the context holds are
 those under which its one case does, with the same provider assignment

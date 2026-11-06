@@ -132,10 +132,10 @@ def renameAt (g : GraphSource Sig) (next : Supply) (u : EntryUse Sig) :
 /-- **A case at a use**: the case's constraints, renamed (`renameAt`), but those that are the
 goal's, in front of the context, with the supply raised above them (`Supply.case`), as for an
 entry (`SourceEntry.caseAt`). -/
-def caseAt (g : GraphSource Sig) (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig)
-    (leaf : Ctx Sig) : Supply × Ctx Sig :=
+def caseAt (T : GTheory Sig) (g : GraphSource Sig) (next : Supply) (ctx : Ctx Sig)
+    (u : EntryUse Sig) (leaf : Ctx Sig) : Supply × Ctx Sig :=
   let goal := g.goal.map (g.renameAt next u)
-  next.case ((leaf.map (g.renameAt next u)).filter fun c => !goal.contains c) ctx
+  next.case T ((leaf.map (g.renameAt next u)).filter fun c => !goal.contains c) ctx
 
 /-- **The metavariables of the goal under its normal-form conditions**, as for an entry
 (`SourceEntry.normalMetas`): the use's pattern for each of them has a normal-form instance where
@@ -183,7 +183,9 @@ def casesAt? (registry : GRuleRegistry Sig) [RegistryEvidence registry] (g : Gra
     (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) : Option (List (Supply × Ctx Sig)) :=
   match g.cases u ctx with
   | some cs =>
-      if g.appliesAt registry next ctx u cs then some (cs.map (g.caseAt next ctx u)) else none
+      if g.appliesAt registry next ctx u cs then
+        some (cs.map (g.caseAt registry.theory next ctx u))
+      else none
   | none => none
 
 end GraphSource

@@ -423,7 +423,8 @@ theorem kuImplicitAdded_extends {registry : GRuleRegistry Sig} {dt : GDetailedTr
     (hx : x ∈ ctx) (hjx : j ∈ x.timeMetas) (as : List Sig.GTermPattern)
     (hw : ∀ m (hm : m < as.length), ∃ k, ∃ hk : k < dt.length, k < iv j ∧
       GAction.KU (registry.theory.normTerm ((as[m]).eval tv)) ∈ (dt[k]'hk).label) :
-    CaseExtends registry dt π next tv iv (next.case (kuImplicitAdded next.slot j 0 as) ctx) := by
+    CaseExtends registry dt π next tv iv
+      (next.case registry.theory (kuImplicitAdded next.slot j 0 as) ctx) := by
   let w : Nat → Nat := fun m => if h : m < as.length then Classical.choose (hw m h) else 0
   have hwspec : ∀ m (hm : m < as.length), ∃ hk : w m < dt.length, w m < iv j ∧
       GAction.KU (registry.theory.normTerm ((as[m]).eval tv)) ∈ (dt[w m]'hk).label := by
@@ -950,7 +951,8 @@ theorem kdBeforeKu_extends (registry : GRuleRegistry Sig) {enabled : Bool}
   have hex := Ctx.expand_holds henv
   -- a case that holds under the context's valuations, with every constraint of the context
   have hcase : ∀ new : Ctx Sig, (∀ c ∈ new ++ ctx, c.holds registry dt tv iv π) →
-      ∃ c ∈ [next.case new ctx], CaseExtends registry dt π next tv iv c := fun new h =>
+      ∃ c ∈ [next.case registry.theory new ctx], CaseExtends registry dt π next tv iv c :=
+    fun new h =>
     ⟨_, List.mem_singleton_self _,
       .of_agree hnext ⟨tv, iv, fun _ _ => rfl, fun _ _ => rfl, h⟩⟩
   -- the `KU` and the `KD` read after the definitions

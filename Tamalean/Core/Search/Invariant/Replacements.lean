@@ -9,6 +9,7 @@ import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
 import Tamalean.Core.Theory.GroupsSound
 import Tamalean.Core.Theory.VariantsSound
+import Tamalean.Core.Normalized.ConstraintNormalSound
 
 /-!
 # The reductions of an equational theory that replace a constraint
@@ -149,6 +150,147 @@ theorem variant_result_of_eqs {registry : GRuleRegistry Sig} (hT : TableLaws reg
         ⟨(a, b), List.mem_filter.mpr ⟨hab, by simpa using h⟩, rfl⟩)))
   · exact heqs _ _ (hfront _ (List.mem_append_right _ (List.mem_map.mpr ⟨e, he, rfl⟩)))
 
+/-! ## What a replacement adds, in normal form
+
+A replacement writes what it adds in normal form (`Supply.case`).  A constraint in normal form
+keeps its category and its shape (`DataPass.normNodeTerm`), its equations have the values of the
+constraint's, and it holds where the constraint does (`Constraint.holds_toNormal`): so a
+replacement that fits with what it adds as given fits with it in normal form
+(`ReplaceFits.map_toNormal`). -/
+
+/-- A constraint in normal form has the constraint's category. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.cat_toNormal (T : GTheory Sig)
+    (c : Constraint Sig) : (c.toNormal T).cat = c.cat := by
+  unfold Constraint.toNormal
+  split
+  · rfl
+  · cases c with
+    | formula φ =>
+        cases φ with
+        | atom b a =>
+            cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> (try split) <;>
+              rfl
+        | _ => rfl
+    | _ => rfl
+
+/-- A formula in normal form passes a test of the data where the formula does. -/
+theorem _root_.Tamalean.Core.NNFFormula.passes_toNormal {P : ShapeTest Sig} (hdata : DataPass P)
+    (T : GTheory Sig) :
+    ∀ (φ : NNFFormula Sig) (bound : List TermMetaId), φ.passes P = true →
+      (φ.toNormal T bound).passes P = true
+  | .tt, _, h | .ff, _, h => h
+  | .atom b a, bound, h => by
+      cases a with
+      | action A i =>
+          simp only [NNFFormula.toNormal, FormulaAtom.toNormal]
+          split
+          · exact h
+          · exact hdata.actionNormNode T h
+      | mEq l r =>
+          simp only [NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
+            Bool.and_eq_true] at h
+          simp only [NNFFormula.toNormal, FormulaAtom.toNormal]
+          split
+          · simp only [NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes, h.1, h.2,
+              Bool.and_self]
+          · simp only [NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
+              hdata.normNodeTerm T h.1, hdata.normNodeTerm T h.2, Bool.and_self]
+      | tLt i j => exact h
+      | tEq i j => exact h
+  | .and l r, bound, h | .or l r, bound, h => by
+      simp only [NNFFormula.passes, Bool.and_eq_true] at h
+      simp only [NNFFormula.toNormal, NNFFormula.passes, l.passes_toNormal hdata T bound h.1,
+        r.passes_toNormal hdata T bound h.2, Bool.and_self]
+  | .allM _ x f, bound, h | .exM _ x f, bound, h => f.passes_toNormal hdata T (x :: bound) h
+  | .allT _ f, bound, h | .exT _ f, bound, h => f.passes_toNormal hdata T bound h
+
+/-- **A constraint in normal form passes a test of the data where the constraint does.** -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.passes_toNormal {P : ShapeTest Sig}
+    (hdata : DataPass P) (T : GTheory Sig) {c : Constraint Sig} (h : c.passes P = true) :
+    (c.toNormal T).passes P = true := by
+  unfold Constraint.toNormal
+  split
+  · exact h
+  · cases c with
+    | formula φ => exact φ.passes_toNormal hdata T [] h
+    | termCondition c => cases c <;> exact hdata.normNodeTerm T h
+    | node s n =>
+        simp only [Constraint.passes, Node.passes, Bool.and_eq_true, List.all_eq_true] at h ⊢
+        refine ⟨h.1, fun p hp => ?_⟩
+        obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+        exact hdata.normNodeTerm T (h.2 q hq)
+    | _ => exact h
+
+/-- **An equation in normal form is an equation of terms of the same values.** -/
+theorem eqTerm_toNormal (T : GTheory Sig) (a b : Sig.GTermPattern) :
+    ∃ a' b', (Constraint.formula (.atom true (.mEq a b))).toNormal T =
+        .formula (.atom true (.mEq a' b')) ∧
+      ∀ θ : Sig.TermValuation, T.normTerm (a'.eval θ) = T.normTerm (a.eval θ) ∧
+        T.normTerm (b'.eval θ) = T.normTerm (b.eval θ) := by
+  unfold Constraint.toNormal
+  split
+  · exact ⟨a, b, rfl, fun _ => ⟨rfl, rfl⟩⟩
+  · exact ⟨normNodeTerm T a, normNodeTerm T b, by
+      simp [NNFFormula.toNormal, FormulaAtom.toNormal],
+      fun θ => ⟨normTerm_eval_normNodeTerm T a θ, normTerm_eval_normNodeTerm T b θ⟩⟩
+
+/-- **A sort condition in normal form is the condition on a term of the same value.** -/
+theorem sortOn_toNormal (T : GTheory Sig) (d : GTermCondition Sig.toGTermSignature)
+    (q : Sig.GTermPattern) :
+    ∃ q', (Constraint.termCondition (sortOn d q)).toNormal T = .termCondition (sortOn d q') ∧
+      ∀ θ : Sig.TermValuation, T.normTerm (q'.eval θ) = T.normTerm (q.eval θ) := by
+  unfold Constraint.toNormal
+  split
+  · exact ⟨q, rfl, fun _ => rfl⟩
+  · cases d <;> exact ⟨normNodeTerm T q, by simp [sortOn, GTermCondition.toNormal],
+      fun θ => normTerm_eval_normNodeTerm T q θ⟩
+
+/-- **A replacement that fits with what it adds as given fits with it in normal form.** -/
+theorem ReplaceFits.map_toNormal {registry : GRuleRegistry Sig} {ctx X : Ctx Sig}
+    {keep : Constraint Sig → Bool} (h : ReplaceFits registry ctx X keep) :
+    ReplaceFits registry ctx (X.map (Constraint.toNormal registry.theory)) keep := by
+  -- a solution of the equations in normal form solves them as given
+  have heqs : ∀ θ : Sig.TermValuation, (∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈
+        X.map (Constraint.toNormal registry.theory) ++ ctx.filter keep →
+        a.evalT registry.theory θ = b.evalT registry.theory θ) →
+      ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ X ++ ctx.filter keep →
+        a.evalT registry.theory θ = b.evalT registry.theory θ := by
+    intro θ hθ a b hab
+    rcases List.mem_append.mp hab with hab | hab
+    · obtain ⟨a', b', he, hv⟩ := eqTerm_toNormal registry.theory a b
+      have := hθ a' b' (List.mem_append_left _ (he ▸ List.mem_map_of_mem hab))
+      simp only [GTermPattern.evalT] at this ⊢
+      rw [← (hv θ).1, ← (hv θ).2]
+      exact this
+    · exact hθ a b (List.mem_append_right _ hab)
+  exact {
+    dropped := h.dropped
+    added := fun c hc => by
+      obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
+      rw [Constraint.cat_toNormal]
+      exact h.added d hd
+    shape := fun hs c hc => by
+      obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
+      exact Constraint.passes_toNormal DataPass.scope _ (h.shape hs d hd)
+    solves := fun θ hθ => h.solves θ (heqs θ hθ)
+    sortsKept := fun d hd hk => by
+      obtain ⟨q, hq, hv⟩ := h.sortsKept d hd hk
+      rcases List.mem_append.mp hq with hq | hq
+      · obtain ⟨q', he, hq'⟩ := sortOn_toNormal registry.theory d q
+        refine ⟨q', List.mem_append_left _ (he ▸ List.mem_map_of_mem hq), fun θ hθ => ?_⟩
+        rw [hv θ (heqs θ hθ)]
+        exact (hq' θ).symm
+      · exact ⟨q, List.mem_append_right _ hq, fun θ hθ => hv θ (heqs θ hθ)⟩
+    normal := fun hv c hc => by
+      obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
+      rw [Constraint.cat_toNormal]
+      exact h.normal hv d hd
+    realizes := fun hall => h.realizes fun d hd => by
+      rcases List.mem_append.mp hd with hd | hd
+      · exact (Constraint.holds_toNormal registry _ _ _ d).mp
+          (hall _ (List.mem_append_left _ (List.mem_map_of_mem hd)))
+      · exact hall d (List.mem_append_right _ hd) }
+
 /-! ## The three replacements -/
 
 /-- The equations of a context that a realization of it realizes hold modulo the theory. -/
@@ -196,7 +338,8 @@ theorem solveFor_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : 
     hlaw.eq_of_div_eq_unit hcg ((hcmp θ).symm.trans (hlaw.div_eq_unit hcg hxt))
   intro c hc
   rw [List.mem_singleton.mp hc]
-  refine ⟨[Constraint.eqTerm (.metaVar x) t], fun c => !isEquationOf l r c, rfl, ?_⟩
+  refine ⟨[Constraint.eqTerm (.metaVar x) t].map (Constraint.toNormal registry.theory),
+    fun c => !isEquationOf l r c, rfl, ReplaceFits.map_toNormal ?_⟩
   have hkeep : ∀ c, (!isEquationOf l r c) = false → isEquationOf l r c = true := by simp
   exact {
     dropped := fun c _ hk => by
@@ -252,14 +395,15 @@ theorem defVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws regi
   have hVmem := List.mem_of_find?_eq_some hV
   generalize max next.term (metaCeil (args.flatMap (·.metas) ++
     (GTermPattern.metaVar x : Sig.GTermPattern).metas)) = k
-  refine ⟨_, fun c => !isEquationOf t (.metaVar x) c, rfl, ?_⟩
+  refine ⟨(defVariantAdded registry.theory k args x v).map (Constraint.toNormal registry.theory),
+    fun c => !isEquationOf t (.metaVar x) c, rfl, ReplaceFits.map_toNormal ?_⟩
   have hkeep : ∀ c, (!isEquationOf t (.metaVar x) c) = false →
       isEquationOf t (.metaVar x) c = true := by simp
   -- under a valuation that solves the case's equations, `t` has the normal form of `?x`
   have hback : ∀ θ : Sig.TermValuation,
       (∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈
-          (defVariantBranch registry.theory k args x v next
-            (ctx.filter fun c => !isEquationOf t (.metaVar x) c)).2 →
+          defVariantAdded registry.theory k args x v ++
+            ctx.filter (fun c => !isEquationOf t (.metaVar x) c) →
         registry.theory.normTerm (a.eval θ) = registry.theory.normTerm (b.eval θ)) →
       registry.theory.normTerm (t.eval θ) =
         registry.theory.normTerm ((GTermPattern.metaVar x : Sig.GTermPattern).eval θ) := by
@@ -269,8 +413,8 @@ theorem defVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws regi
       ((ctxDefs registry.theory (ctx.filter fun c => !isEquationOf t (.metaVar x) c)).length + 1) t
     rw [hl] at hres
     have hvar := variant_result_of_eqs hT hV hvV (k := k) (θ := θ)
-      (C := (defVariantBranch registry.theory k args x v next
-        (ctx.filter fun c => !isEquationOf t (.metaVar x) c)).2)
+      (C := defVariantAdded registry.theory k args x v ++
+        ctx.filter (fun c => !isEquationOf t (.metaVar x) c))
       (fun d hd => List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hd)))
       hθ
     rw [← hres, hvar]
@@ -279,7 +423,7 @@ theorem defVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws regi
     dropped := fun c _ hk => by
       rcases isEquationOf_cases (hkeep c hk) with rfl | rfl <;> exact .inl rfl
     added := fun c hc => by
-      simp only [List.mem_append, List.mem_singleton] at hc
+      simp only [defVariantAdded, List.mem_append, List.mem_singleton] at hc
       rcases hc with ((hc | hc) | hc) | rfl
       · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hc; exact .inl rfl
       · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hc; exact .inl rfl
@@ -300,7 +444,7 @@ theorem defVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws regi
       rw [hl] at hres
       have hargs := args_passes_of_func hres
       have hpats := (hT.shaped V hVmem v hvV).2
-      simp only [List.mem_append, List.mem_singleton] at hc
+      simp only [defVariantAdded, List.mem_append, List.mem_singleton] at hc
       rcases hc with ((hc | hc) | hc) | rfl
       · exact variantFront_passes hargs hpats c
           (List.mem_append_left _ (List.mem_append_left _ hc))
@@ -350,7 +494,9 @@ theorem sortVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws reg
   have hcond : Constraint.termCondition cond ∈ ctx := List.contains_iff_mem.mp hmem
   generalize max next.term (metaCeil (args.flatMap (·.metas) ++
     (condPattern cond).metas)) = k
-  refine ⟨_, fun d => !(d == Constraint.termCondition cond), rfl, ?_⟩
+  refine ⟨(sortVariantAdded registry.theory k args cond v).map
+      (Constraint.toNormal registry.theory),
+    fun d => !(d == Constraint.termCondition cond), rfl, ReplaceFits.map_toNormal ?_⟩
   have hkeep : ∀ d, (!(d == Constraint.termCondition cond)) = false →
       d = Constraint.termCondition cond := by simp
   -- the case keeps every equation of the context
@@ -361,7 +507,7 @@ theorem sortVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws reg
   exact {
     dropped := fun d _ hk' => by rw [hkeep d hk']; exact .inr rfl
     added := fun c hc => by
-      simp only [List.mem_append, List.mem_singleton] at hc
+      simp only [sortVariantAdded, List.mem_append, List.mem_singleton] at hc
       rcases hc with ((hc | hc) | hc) | rfl
       · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hc; exact .inl rfl
       · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hc; exact .inl rfl
@@ -376,7 +522,7 @@ theorem sortVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws reg
       rw [hl] at hres
       have hargs := args_passes_of_func hres
       have hpats := (hT.shaped V hVmem v hvV).2
-      simp only [List.mem_append, List.mem_singleton] at hc
+      simp only [sortVariantAdded, List.mem_append, List.mem_singleton] at hc
       rcases hc with ((hc | hc) | hc) | rfl
       · exact variantFront_passes hargs hpats c
           (List.mem_append_left _ (List.mem_append_left _ hc))
@@ -400,8 +546,8 @@ theorem sortVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws reg
         ((ctxDefs registry.theory ctx).length + 1) (condPattern d)
       rw [hl] at hres
       have hvar := variant_result_of_eqs hT hV hvV (k := k) (θ := θ)
-        (C := (sortVariantBranch registry.theory k args d v next
-          (ctx.filter fun c => !(c == Constraint.termCondition d))).2)
+        (C := sortVariantAdded registry.theory k args d v ++
+          ctx.filter (fun c => !(c == Constraint.termCondition d)))
         (fun c hc => List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hc)))
         hθ
       exact (hvar.symm.trans hres).symm
@@ -415,8 +561,8 @@ theorem sortVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws reg
         ((ctxDefs registry.theory ctx).length + 1) (condPattern cond)
       rw [hl] at hres
       have hvar := variant_result_of_eqs hT hV hvV (k := k) (θ := tv)
-        (C := (sortVariantBranch registry.theory k args cond v next
-          (ctx.filter fun d => !(d == Constraint.termCondition cond))).2)
+        (C := sortVariantAdded registry.theory k args cond v ++
+          ctx.filter (fun d => !(d == Constraint.termCondition cond)))
         (fun d hd => List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hd)))
         heqs
       have hlast := hall _ (List.mem_append_left _ (List.mem_append_right _
@@ -437,8 +583,9 @@ theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [Registr
   have d : (∀ c ∈ cases, Decomposed registry sources next ctx c) →
       ∀ c ∈ cases, ReductionCase registry sources next ctx c := fun hd c hc => .inl (hd c hc)
   cases r with
-  | substitute x t => exact fun c hc => .inr (.inl (substitute_decomposition registry h c hc))
-  | normalize p q => exact fun c hc => .inr (.inl (normalize_decomposition registry hr hb h c hc))
+  | substitute x t =>
+      exact fun c hc => .inr (.inl (substitute_decomposition registry hn.structural h c hc))
+  | normalize p q => exact fun c hc => .inr (.inl (normalize_decomposition registry hn.structural hr hb h c hc))
   | solveFor l r x t =>
       have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
       exact fun c hc => .inr (.inr (solveFor_replaced registry hr h' c hc))
@@ -536,7 +683,8 @@ theorem checkReductionFromG_holds (registry : GRuleRegistry Sig) [RegistryEviden
     (hd : r.dataPasses ShapeTest.scope = true) (hb : r.fitsBinders ctx = true)
     (h : checkReductionFromG registry D next ctx r = some cases) :
     ∀ c ∈ cases, I.Holds ctx → I.Holds c.2 := fun c hc =>
-  (checkReductionFromG_decomposition registry hn ht hD hd hb h c hc).holds hk hr hp
+  (checkReductionFromG_decomposition registry hn ht hD hd hb h c hc).holds hn.structural hk hr
+    hp
 
 /-- **An invariant that every piece, both rewrites and the replacements keep holds of every
 context the checker reaches from a seed it holds of**, where the moves of a group outside the
