@@ -2205,9 +2205,9 @@ Limitations:
   The goal table (`openGoals`), which says which gate withholds a move, has
   one entry per fact pattern, not per occurrence, and leaves out what no goal
   of the search stands for: collisions of fresh values, and the moves for a leaf that is not yet a trace (below).
-  It still orders the leaves `certify` builds a trace from (a leaf with no
-  goal open or blocked first): the check is not asked there, and every leaf
-  is tried;
+  It does not choose the leaf `certify` builds a trace from: that is the
+  first leaf the search stopped at for want of a move, not of fuel, and no
+  other leaf is tried;
 - **collisions of fresh values** are taken eagerly: two steps that consume one
   fresh name are identified as soon as both are there, at every node and before
   any other move, with the checker's reductions (`freshUnique`, `chainUnique`,
@@ -2464,10 +2464,11 @@ Limitations:
     round; the attack is expected back once the search handles xor as Tamarin
     does. For an attack on an all-traces lemma the search explores every branch
     before a trace is built. For an exists-trace lemma, and the negation of a lemma,
-    the search instead stops at the first leaf whose trace the kernel's
-    Boolean accepts (`Search.hunt`), as Tamarin stops at its first solved
-    constraint system; where none does, the plan search runs again and gives
-    its report. It
+    the search instead stops at the first leaf it reaches for want of a move,
+    not of fuel (`Search.hunt`), as Tamarin stops at its first solved
+    constraint system, and takes that leaf's trace where the kernel's Boolean
+    accepts it; where it does not, or the search reaches no such leaf, the
+    plan search runs again and gives its report. It
     builds the witness of an exists-trace lemma of a one-time pad over xor
     (`Tamalean/Test/Spthy/XorPad.lean`, five steps), whose steps exchange
     protocol facts only, once the equation between the ciphertext and the
@@ -2507,8 +2508,11 @@ Limitations:
     `KU(h(…))`, by the rules, and finds the reader's received value as a sum of
     names, as Tamarin does, but runs out of fuel
     (`Tamalean/Test/Search/DeadEndsXor.lean`; §8);
-  - a leaf at a bound or out of fuel is tried like any other, and usually has
-    a premise that no step supplies;
+  - a trace is built from one leaf only, the first the search stopped at for
+    want of a move: on the models the completeness statements cover, its trace
+    is accepted (`certifyData_first_stuck`), and where it is not, the report
+    is about that leaf and says why. A leaf where the fuel ran out is not
+    tried, so an attack such a leaf would give needs more fuel;
   - the trace is checked against the lemma by the witness evaluator, in the
     fragment described below;
 - **a contradiction no closer recognizes.** A branch is closed where the
@@ -2686,11 +2690,13 @@ the hint names (`leafHint_closer_check`); the oracle hints no leaf to Lean's
 context (`leafHint_ne_lean`), every test of the search being a reflected
 closer, so that the plan hands none there and the checker accepts it with no
 obligation (`leafPlanOf_leanLeaves_nil`; the statement says so: `d.leaves = []`
-and `checkLeafPlan … = some []`); every open leaf is tried for a trace
-(`mem_leavesByPriority`), a trace is taken exactly when the kernel's
-Boolean is true on it (`leafTrace_eq_ok`), and a trace always encodes
-(`encodeWitness_isSome`), so that a leaf that gives an attack makes
-`certifyData` return one (`certifyData_trace`). These statements start from
+and `checkLeafPlan … = some []`); the first leaf the search stopped at for
+want of a move, not of fuel, is the one tried for a trace, a trace is taken
+exactly when the kernel's Boolean is true on it (`leafTrace_eq_ok`), and a
+trace always encodes (`encodeWitness_isSome`), so that where that leaf gives
+an attack `certifyData` returns it (`certifyData_trace`); on a model and a
+seed of the scope it does (`certifyData_first_stuck`), every leaf without a
+move giving an attack (`synthPlanE_stuck_attack`). These statements start from
 any seed `ctx₀`. From the last one, `certify_never_stuck` states the same of
 the lemma `φ` that `certify` is given: `certify` searches from the seed of the
 lemma, `Seed.seedOf φ`, with the reused lemmas seeded into it
