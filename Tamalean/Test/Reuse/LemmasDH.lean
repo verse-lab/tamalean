@@ -126,7 +126,6 @@ local instance (priority := high) : DefaultGraphSourcesUnderCriteria DH.baseRegi
 error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: split exp($g, ~?37) = exp($g, mult(~?8, ~?15)) on the ways to identify its nonces
   raise it (`certify 52`) or continue by hand
   the leaf is not solved: equations and sorts: the equation exp($g, ~?37) = exp($g, mult(~?8, ~?15)) does not hold once the leaf's definitions are substituted: exp($g, ~?37) ≠ exp($g, mult(~?8, ~?15))
-attack extraction: the trace built from this leaf is no attack: step 24 (Alice_send) cannot fire: its premise Setup_Alice(~32, ~33, ~34, ~35, ~36) is not in the state (and none of the other 40 open leaves gives one)
 path from the goal (50 steps):
   1. decompose ((∀#2. (¬Corrupt($?0) @ #2 ∨ #2 ≮ #0)) ∧ (∀#2. (¬Corrupt($?1) @ #2 ∨ #2 ≮ #0)))
   2. `origin Commit` — the step that emitted Commit($R, $I, pair($?0, pair($?1, exp($g, mult(~?8, ~?15))))) → Bob_recv at #0

@@ -10,8 +10,9 @@ import Tamalean.Core.Proof.Constraints.ConstraintSound
 
 `certify` runs the search compiled (`synthPlanE`) and takes its answer from `certifyData`: the
 plan with an explicit leaf for every case (`leafPlanData`, `leafPlanOf`), which the kernel checks,
-or, when the search fails, the trace of the first open leaf on which the Boolean the kernel then
-evaluates is true (`leafTrace`, `Wanted.accepts`).  This module proves that the glue between the
+or, when the search fails, the trace of the first open leaf it stopped at for want of a move, not
+of fuel, where the Boolean the kernel then evaluates is true on it (`leafTrace`,
+`Wanted.accepts`).  This module proves that the glue between the
 two loses nothing the search found:
 
 * **The search's plans fit.**  Every plan the search returns is one it keeps at the root
@@ -38,13 +39,16 @@ two loses nothing the search found:
   since the test that judged the leaf closed holds of the constraints it needs, which the search
   finds by turning constraints off while the test holds (`shrinkMask_holds`).  The data
   `certify` gets encode that plan and those leaves (`leafPlanData_accepted`).
-* **An attack the search reaches is reported.**  The open leaves are tried in an order that keeps
-  every one (`mem_leavesByPriority`), a leaf's trace is taken exactly when the kernel's Boolean is
-  true on it (`leafTrace_eq_ok`), and a trace always encodes (`encodeWitness_isSome`).  So where
-  the search fails and one of its leaves gives a trace on which that Boolean is true, `certifyData`
-  returns a trace on which it is true (`certifyData_trace`).  On a goal a trace proves, `certify`
-  asks `witnessData`, which answers `certifyData`'s answer or a trace on which that Boolean is
-  true (`witnessData_cases`).
+* **The attack of the first stuck leaf is reported.**  A trace is built from the first open leaf
+  the search stopped at for want of a move, not of fuel, and from no other; it is taken exactly
+  when the kernel's Boolean is true on it (`leafTrace_eq_ok`), and a trace always encodes
+  (`encodeWitness_isSome`).  So where the search fails and that leaf gives a trace on which that
+  Boolean is true, `certifyData` returns that trace (`certifyData_trace`), and every trace it
+  returns is one on which that Boolean is true (`certifyData_trace_accepts`).  On a model and a
+  seed of the scope of `Completeness.lean` that leaf's trace is accepted
+  (`certifyData_first_stuck`, there).  On a goal a trace proves, `certify` asks `witnessData`,
+  which answers `certifyData`'s answer or a trace on which that Boolean is true
+  (`witnessData_cases`).
 
 * **No leaf goes to Lean's context.**  The conversion records every leaf with the oracle's hint
   (`leafPlanOf_hinted`), and the oracle hints every leaf it judges closed to a reflected closer,
@@ -1087,30 +1091,7 @@ theorem leafPlanOf_leanLeaves_nil {registry : GRuleRegistry Sig} {D : CriteriaDa
       exact leafHint_ne_lean hc
     · cases hx
 
-/-! ## An attack the search reaches is reported -/
-
-/-- What blocks a goal ranks at most 4. -/
-theorem Blocked.priority_le (b : Blocked Sig) : b.priority ≤ 4 := by
-  cases b <;> simp [Blocked.priority]
-
-/-- **A leaf's rank is at most 5**, so the order in which leaves are tried for a trace drops
-none. -/
-theorem tableRank_le (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (l : OpenLeaf Sig) : tableRank registry D l ≤ 5 := by
-  simp only [tableRank]
-  repeat' split
-  all_goals first | omega | exact Nat.le_trans (Blocked.priority_le _) (by omega)
-
-/-- **Every open leaf is tried for a trace** (`leavesByPriority`). -/
-theorem mem_leavesByPriority {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {leaves : List (OpenLeaf Sig)} {l : OpenLeaf Sig} (hl : l ∈ leaves) :
-    l ∈ leavesByPriority registry D leaves := by
-  unfold leavesByPriority
-  have hr := tableRank_le registry D l
-  simp only [List.mem_flatMap, List.mem_reverse, List.mem_range, List.mem_map, List.mem_filter,
-    beq_iff_eq, Prod.exists]
-  exact ⟨tableRank registry D l, by omega, l, tableRank registry D l,
-    ⟨⟨l, hl, rfl⟩, rfl⟩, rfl⟩
+/-! ## The attack of the first stuck leaf is reported -/
 
 /-- **A leaf's trace is taken exactly when the kernel's Boolean is true on it**: the
 construction's trace, on which `Wanted.accepts` is true. -/
@@ -1136,67 +1117,28 @@ theorem leafTrace_eq_ok {registry : GRuleRegistry Sig}
           · split at h <;> cases h
         · rintro ⟨rfl, h⟩; exact absurd h ha
 
-/-- **The first leaf that gives a trace gives `firstTrace`'s**, and where a leaf of the list
-gives one, `firstTrace` returns one. -/
-theorem firstTrace_ok {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {want : Wanted Sig} :
-    ∀ {ls : List (OpenLeaf Sig)} {l : OpenLeaf Sig} {w : List (StepD Sig)}, l ∈ ls →
-      leafTrace registry D want l = .ok w →
-      ∃ w', firstTrace registry D want ls = .ok w' ∧
-        ∃ l' ∈ ls, leafTrace registry D want l' = .ok w'
-  | l₀ :: ls, l, w, hl, hw => by
-      cases h₀ : leafTrace registry D want l₀ with
-      | ok w₀ => exact ⟨w₀, by simp [firstTrace, h₀], l₀, List.mem_cons_self, h₀⟩
-      | error e =>
-          rcases List.mem_cons.mp hl with rfl | hl
-          · rw [h₀] at hw; cases hw
-          · obtain ⟨w', hw', l', hl', hlw⟩ := firstTrace_ok hl hw
-            exact ⟨w', by simp [firstTrace, h₀, hw'], l', List.mem_cons_of_mem _ hl', hlw⟩
-
-/-- **`firstTrace`'s trace is a leaf's.** -/
-theorem firstTrace_eq_ok {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {want : Wanted Sig} :
-    ∀ {ls : List (OpenLeaf Sig)} {w : List (StepD Sig)},
-      firstTrace registry D want ls = .ok w →
-      ∃ l ∈ ls, leafTrace registry D want l = .ok w
-  | [], w, h => by simp [firstTrace] at h
-  | l :: ls, w, h => by
-      simp only [firstTrace] at h
-      split at h
-      · rename_i w' hw
-        cases h
-        exact ⟨l, List.mem_cons_self, hw⟩
-      · split at h
-        · rename_i w' hw
-          cases h
-          obtain ⟨l', hl', h'⟩ := firstTrace_eq_ok hw
-          exact ⟨l', List.mem_cons_of_mem _ hl', h'⟩
-        · cases h
-
 /-- **A trace always encodes**: its values are ground terms (`encTerm_isSome`). -/
 theorem encodeWitness_isSome (w : List (StepD Sig)) : (encodeWitness w).isSome = true :=
   mapM_isSome w fun st _ => by
     obtain ⟨d, hd⟩ := Option.isSome_iff_exists.mp (encTermList_isSome Sig st.vals)
     simp [hd]
 
-/-- **Where the search fails at a leaf whose trace the kernel's Boolean accepts, `certifyData`
-returns a trace it accepts**: the leaves are tried in an order that keeps them all, the first
-whose trace it accepts gives the trace, and the trace encodes. -/
+/-- **Where the search fails and the first leaf it stopped at for want of a move gives a trace the
+kernel's Boolean accepts, `certifyData` returns that trace**, encoded: that leaf is the one tried
+(`List.find?` of a leaf with `fuelOut` false), and the trace encodes. -/
 theorem certifyData_trace {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (ReusableLemma registry)} {fuel : Nat} {ctx₀ : Ctx Sig} {raise : String}
     {want : Wanted Sig} {probablyFalse : List String} {ls : List (OpenLeaf Sig)}
     {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    (h : synthPlanE registry D fuel ctx₀ = .error ls) (hl : l ∈ ls)
+    (h : synthPlanE registry D fuel ctx₀ = .error ls) (hl : ls.find? (!·.fuelOut) = some l)
     (hb : SolvedForm.build registry l = .ok w) (ha : want.accepts registry D w = true) :
-    ∃ w' d text, encodeWitness w' = some d ∧ want.accepts registry D w' = true ∧
+    ∃ d, encodeWitness w = some d ∧
       certifyData registry D lemmas fuel ctx₀ raise (some want) probablyFalse =
-        .trace d text := by
-  obtain ⟨w', hw', l', -, hlw⟩ := firstTrace_ok (mem_leavesByPriority (registry := registry)
-    (D := D) hl) (leafTrace_eq_ok.mpr ⟨hb, ha⟩)
-  obtain ⟨d, hd⟩ := Option.isSome_iff_exists.mp (encodeWitness_isSome w')
-  exact ⟨w', d, String.intercalate "\n" (renderTrace registry w'), hd, (leafTrace_eq_ok.mp hlw).2,
-    by simp [certifyData, h, hw', hd]⟩
+        .trace d (String.intercalate "\n" (renderTrace registry w)) := by
+  obtain ⟨d, hd⟩ := Option.isSome_iff_exists.mp (encodeWitness_isSome w)
+  have ht : leafTrace registry D want l = .ok w := leafTrace_eq_ok.mpr ⟨hb, ha⟩
+  exact ⟨d, hd, by simp [certifyData, h, hl, ht, hd]⟩
 
 /-- **`certify` on a goal a trace proves answers what the plan search answers, or a trace the
 kernel's Boolean accepts**: `witnessData` takes the trace of the search for a trace (`hunt`) only
@@ -1251,15 +1193,15 @@ theorem certifyData_trace_accepts {registry : GRuleRegistry Sig}
   split at h
   · split at h <;> cases h
   · rename_i ls hls
-    simp only [Option.map_some] at h
+    simp only [Option.bind_some] at h
     split at h
     · rename_i w hw
-      simp only [Option.some.injEq, Prod.mk.injEq] at hw
       split at h
       · rename_i d' hd
         cases h
-        obtain ⟨_, -, hl⟩ := firstTrace_eq_ok hw.2
-        exact ⟨w, hd, (leafTrace_eq_ok.mp hl).2⟩
+        obtain ⟨_, -, hl⟩ := Option.map_eq_some_iff.mp hw
+        simp only [Prod.mk.injEq] at hl
+        exact ⟨w, hd, (leafTrace_eq_ok.mp hl.2).2⟩
       · cases h
     · repeat' split at h
       all_goals cases h

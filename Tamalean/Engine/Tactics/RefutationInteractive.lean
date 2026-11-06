@@ -2025,9 +2025,9 @@ stuck at, the report adds the note that says so and points to `certify` (`Search
 
 **An attack.**  `attack?` is the negation of the lemma's formula, and what the statement is over
 (`AttackOver`), when the leaf is the seed of a lemma (`certify`, not `certify_leaf`).
-When the search fails, it builds a trace from each of its open leaves in turn
-(`Search.certifyData`) and returns the first on which the Boolean below, compiled, is true
-(`Search.Wanted.accepts`).  That trace is run through the redundancy elimination of the criteria
+When the search fails, it builds a trace from the first open leaf it stopped at for want of a
+move, not of fuel, and from no other (`Search.certifyData`), and returns it where the Boolean
+below, compiled, is true on it (`Search.Wanted.accepts`).  That trace is run through the redundancy elimination of the criteria
 the leaf was entered over (`eliminatedTrace`): where the elimination changes it and the same
 Boolean is true on the result, the result is the trace reported, and the report says so.  The
 kernel then evaluates the same Boolean on the trace reported, rebuilt as a
@@ -2211,9 +2211,10 @@ or, for a goal over every trace, the model's, which keep every trace when it dec
 lemma is stated over them on a goal of its own, which is entered as it is, with no bridge, and
 then discarded: only the trace is used, and a non-redundant trace is a trace.  So the goal's
 formula may mention `KU`.  The search takes the steps it takes for `certify` on that lemma, and
-stops at the first leaf whose trace passes the witness check, compiled (`Search.Wanted.accepts`),
-as Tamarin stops at its first solved constraint system (`Search.witnessData`).  Where no leaf
-gives a trace, the plan search runs as for `certify`, and its answer is taken.  The goal is closed as `witness` closes it (`closeWithWitness`), so the
+stops at the first leaf it reaches for want of a move, not of fuel, whose trace is taken where it
+passes the witness check, compiled (`Search.Wanted.accepts`), as Tamarin stops at its first
+solved constraint system (`Search.witnessData`).  Where that leaf gives no trace, or the search
+reaches none, the plan search runs as for `certify`, and its answer is taken.  The goal is closed as `witness` closes it (`closeWithWitness`), so the
 kernel evaluates the check, and the search leaves nothing in the proof.
 
 The trace is first run through the redundancy elimination of those criteria (`eliminatedTrace`):
@@ -2234,8 +2235,9 @@ trace of the model will do, and the goal is closed through the bridge
 When the search succeeds, no non-redundant trace proves the goal: a goal over non-redundant
 traces is false.  For a goal over every trace, where the bridge applies to the formula, no trace
 proves it, and it is false; where it does not (the formula mentions `KU`, say), a redundant trace
-still may, and the report says that, and that a trace can be supplied with `witness w`.  When no
-leaf gives a trace, the report says why the leaf it reports gives none.
+still may, and the report says that, and that a trace can be supplied with `witness w`.  When the
+search gives no trace, the report says why: the search ran out of fuel, or the trace of the first
+leaf it stopped at for want of a move fails, and why.
 
 **Against the full attacker** (`registry.withDestructorConstructions`) the goal is proved from the
 same goal against the registry's attacker, whose trace is one of the full attacker's, by the
@@ -2310,7 +2312,7 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
           let raise := toExpr s!"`certify {fuel * 2}`"
           let want := mkAppN (mkConst ``Search.Wanted.mk)
             #[sig, goal.formula, toExpr builtinCriteria, mkStrLit noun]
-          -- the search stops at the first leaf that gives a trace (`Search.witnessData`); only
+          -- the search stops at the first leaf with no move (`Search.witnessData`); only
           -- whether it finds a plan matters: none is checked
           match ← profileitM Exception "tamalean search" (← getOptions) <| evalCertify
               (← mkAppM ``Search.witnessData
@@ -2410,8 +2412,8 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
             the full attacker does not apply ({o.why}): a trace in which the attacker applies a \
             destructor may still be {if goal.attack then "an attack" else "a witness"}.\n"
         | _ => ""
-      throwError "certify: no {noun} trace: the search for a proof of {searchedFor} failed, \
-        and none of its open leaves gives a trace.  Its report:\n{msg}\n{fullNote}{baseNote}\
+      throwError "certify: no {noun} trace: the search for a proof of {searchedFor} failed and \
+        gave no trace.  Its report:\n{msg}\n{fullNote}{baseNote}\
         (supply the trace by hand with `witness w`.)"
   | some (.ok (w, steps, text, note?)) =>
       -- a trace found over the model without its ground equations: the same check over the

@@ -88,8 +88,8 @@ private def normalExpEntry : SourceEntry protocolSig :=
 -- The key is not secret: the attacker sends `'g'` for the share, and the key is `'g'^~x`, which
 -- he receives; or he sends `DH-neutral`, and the key is `DH-neutral`, which he constructs.  The
 -- leaves of the search include the leaves of both attacks, and `certify` builds the trace from the
--- first leaf in the order of the goal tables that gives one (`Search.leavesByPriority`), the leaf
--- where he sends `DH-neutral`.
+-- first leaf the search stopped at for want of a move (`Search.certifyData`), the leaf where he
+-- sends `DH-neutral`.
 /--
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
 attack trace (6 steps; ~n is a fresh name, $c a public name):

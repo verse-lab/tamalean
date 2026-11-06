@@ -53,11 +53,10 @@ one entry per fact pattern, at its frontmost occurrence, as the search's `dedupF
 one per occurrence), a formula when it was opened.  The table says which gate withholds the
 move for a failing condition, and a report lists its other blocked goals.
 
-**The order in which leaves are tried for a trace** is the table's alone (`tableRank`): a leaf
-where no goal is open or blocked first, then a missing source, a move the checker refuses, and
-the fuel last.
-`certify` builds a trace from every leaf in that order, whatever the check says of it, and takes
-the first on which the Boolean the kernel then evaluates is true (`Wanted.accepts`).
+**The leaf a trace is built from** is the first leaf the search stopped at for want of a move,
+not of fuel (`OpenLeaf.fuelOut`), and no other: on a model and a seed of the scope of
+`Core/Search/Completeness.lean` its trace is an attack.  A leaf where the fuel ran out is not
+tried, and its report says that the search ran out of fuel.
 
 **A leaf of a step tactic** has no recorded path, and so no certificate for the check: the
 instances of its steps and the source cases that solved its facts are read off the path.  The
@@ -305,21 +304,6 @@ def blockedGoal (goals : List (GoalKey Sig × GoalStatus Sig)) :
     | .open (r :: _) => some (g, .notAccepted r)
     | _ => none
   firstBest (·.2.priority) blocked
-
-/-- **The order in which the open leaves are tried for a trace**: the rank of a leaf as its goal
-table alone ranks it, without the solved check: out of fuel 0, a blocked goal by what blocks it,
-and 5 for a leaf where no goal is open or blocked. -/
-def tableRank (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (l : OpenLeaf Sig) : Nat :=
-  let move := if l.fuelOut || l.unexplored then
-      (pickedMoves registry D l.ctx l.memo l.next).head?
-    else none
-  match move with
-  | some _ => 0
-  | none =>
-      match blockedGoal (openGoals registry D l.ctx l.memo l.next) with
-      | some (_, b) => b.priority
-      | none => 5
 
 /-! ## From a failing condition to the search
 
@@ -878,19 +862,39 @@ ranks highest (`pickFailure`). -/
     List (Verdict Sig) :=
   leaves.map (leafDeadEnd registry D lemmas true)
 
+/-- The open leaves of a search, each with its verdict in the report (`reportVerdicts`) and its
+place, with the lemmas `lemmas` seeded into it. -/
+def judgeLeaves (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (leaves : List (OpenLeaf Sig)) :
+    List (OpenLeaf Sig × Verdict Sig × Nat) :=
+  (leaves.zip (reportVerdicts registry D lemmas leaves)).zipIdx.map fun ((l, v), i) => (l, v, i)
+
+/-- The failure reported at the judged leaf `x` among the judged leaves `judged`: its dead end,
+with the headlines of the others (`DeadEnd.headline`). -/
+def judgedFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (judged : List (OpenLeaf Sig × Verdict Sig × Nat)) (x : OpenLeaf Sig × Verdict Sig × Nat) :
+    Failure Sig :=
+  let (l, v, i) := x
+  { deadEnd := v.deadEnd, unsolved := v.unsolved, leaf := l.ctx, memo := l.memo
+    path := l.path, others := v.goals
+    rest := (judged.filter (·.2.2 != i)).map fun (l', v', _) =>
+      v'.deadEnd.headline registry D l'.ctx v'.unsolved v'.goals }
+
 /-- The failure to report among the open leaves of a search, with the lemmas `lemmas` seeded
-into it: the first leaf whose dead end ranks highest, with the headlines of the others
-(`DeadEnd.headline`), each leaf with its verdict in the report (`reportVerdicts`). -/
+into it: the first leaf whose dead end ranks highest, with the headlines of the others. -/
 def pickFailure (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (leaves : List (OpenLeaf Sig)) :
     Option (Failure Sig) :=
-  let judged := (leaves.zip (reportVerdicts registry D lemmas leaves)).zipIdx.map
-    fun ((l, v), i) => (l, v, i)
-  (firstBest (fun x => x.2.1.deadEnd.priority) judged).map fun (l, v, i) =>
-    { deadEnd := v.deadEnd, unsolved := v.unsolved, leaf := l.ctx, memo := l.memo
-      path := l.path, others := v.goals
-      rest := (judged.filter (·.2.2 != i)).map fun (l', v', _) =>
-        v'.deadEnd.headline registry D l'.ctx v'.unsolved v'.goals }
+  let judged := judgeLeaves registry D lemmas leaves
+  (firstBest (fun x => x.2.1.deadEnd.priority) judged).map (judgedFailure registry D judged)
+
+/-- The failure reported at the first open leaf the search stopped at for want of a move, not of
+fuel, the one a trace is built from (`certifyData`), with the headlines of the others. -/
+def stuckFailure (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (leaves : List (OpenLeaf Sig)) :
+    Option (Failure Sig) :=
+  let judged := judgeLeaves registry D lemmas leaves
+  (judged.find? (!·.1.fuelOut)).map (judgedFailure registry D judged)
 
 /-- What a case of a step added, in a few words: the rule instance it introduces, else the formula
 it adds. -/
@@ -1073,13 +1077,13 @@ variable {Sig : GProtocolSignature}
 
 `certify` asks the search for a plan.  When the search fails and the goal says what a trace must
 satisfy (`Wanted`: the lemma's negation, for an attack; an exists-trace lemma's formula, for its
-witness), the open leaves are tried in the order of the ranks their goal tables give them
-(`tableRank`): a trace is built from the leaf (`SolvedForm.build`), and checked, here by the
-Boolean the kernel evaluates afterwards, compiled (`Wanted.accepts`).  The first trace on which it
-is true is returned, encoded; the tactic rebuilds it as a literal term and has the kernel evaluate
-the same Boolean.  When no leaf gives one, the failure's report says why the leaf it reports gives
-none.  On a model and a seed of the scope of `Core/Search/Completeness.lean`, a leaf that gives an
-attack makes `certifyData` return one (`certifyData_never_stuck`, there). -/
+witness), a trace is built from the first open leaf the search stopped at for want of a move, not
+of fuel (`SolvedForm.build`), and checked, here by the Boolean the kernel evaluates afterwards,
+compiled (`Wanted.accepts`).  If that Boolean is true on it, the trace is returned, encoded; the
+tactic rebuilds it as a literal term and has the kernel evaluate the same Boolean.  No other leaf
+is tried: on a model and a seed of the scope of `Core/Search/Completeness.lean` that leaf's trace
+is accepted (`certifyData_first_stuck`, there), and where it is not, the report is about that
+leaf and says why its trace fails.  A leaf where the fuel ran out is not tried at all. -/
 
 /-- A witness, encoded for transport out of the elaborator: the rule of each step, and the values
 of its parameters. -/
@@ -1165,59 +1169,49 @@ def leafTrace (registry : GRuleRegistry Sig)
           | none => .error s!"the trace built from this leaf is no {want.noun}: the witness \
               check rejects it"
 
-/-- The open leaves in the order in which a trace is built from them: by the rank their goal
-tables give them (`tableRank`), highest first: no goal open or blocked, then a missing source, a
-move the checker refuses, and the fuel last.  The solved check is not asked: a trace is tried from every leaf, and
-the witness check decides.  Every leaf is among them: a rank is at most 5 (`tableRank_le`). -/
-def leavesByPriority (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (leaves : List (OpenLeaf Sig)) : List (OpenLeaf Sig) :=
-  let judged := leaves.map fun l => (l, tableRank registry D l)
-  (List.range 6).reverse.flatMap fun p => (judged.filter (·.2 == p)).map (·.1)
-
-/-- The trace of the first leaf that gives one (`leafTrace`), or why the first leaf gives
-none. -/
-def firstTrace (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (want : Wanted Sig) :
-    List (OpenLeaf Sig) → Except String (List (StepD Sig))
-  | [] => .error "the search left no open leaf"
-  | l :: ls =>
-      match leafTrace registry D want l with
-      | .ok w => .ok w
-      | .error e =>
-          match firstTrace registry D want ls with
-          | .ok w => .ok w
-          | .error _ => .error e
+/-- **The note of a report whose leaf gives no trace although the search stopped there for want
+of a move**: no other leaf is tried, and on the models the completeness statements cover the
+trace of such a leaf is accepted (`certifyData_first_stuck`). -/
+@[no_expose] def gapNote : String :=
+  "no other leaf is tried: this is the first leaf the search stopped at with no move left, and \
+on a model and a seed the completeness statements cover the trace of such a leaf is accepted, so \
+this goal lies outside them"
 
 /-! ## The search for a trace
 
 An exists-trace lemma, and the negation of an all-traces lemma, need one trace, not a plan.
 Tamarin stops its search for such a lemma at the first solved constraint system.  `hunt` does
 the same: it takes the steps the plan search takes (`searchStep`), with the same fuel and the
-same budget of open leaves, and at each leaf it reaches it builds a trace and asks the Boolean the
-kernel evaluates (`leafTrace`).  It stops at the first leaf whose trace that Boolean accepts.  The
-plan search instead explores every branch before it builds a trace from any leaf, and a search
-whose first branches end in a trace still explores the others, which on `dh.spthy`'s `exec` takes
-minutes. -/
+same budget of open leaves, and stops at the first leaf it reaches for want of a move, not of
+fuel.  There it builds a trace and asks the Boolean the kernel evaluates (`leafTrace`), and it
+tries no other leaf, as `certifyData` tries no other.  A leaf where the fuel ran out is passed
+over, with no trace built.  The plan search instead explores every branch before it builds a
+trace from any leaf, and a search whose first branches end in a trace still explores the others,
+which on `dh.spthy`'s `exec` takes minutes. -/
 
-/-- **What the search for a trace finds**: the trace of a leaf, or the open leaves it reached,
-each with its path, none of which gives one (none at all where it closed every branch). -/
+/-- **What the search for a trace finds**: the trace of the first leaf it stopped at for want of
+a move, or that leaf, whose trace the Boolean the kernel evaluates does not accept; or, where it
+stopped at no such leaf, the leaves where it ran out of fuel, each with its path (none at all
+where it closed every branch). -/
 inductive Hunt (Sig : GProtocolSignature) where
   | found (w : List (StepD Sig))
+  | rejected (l : OpenLeaf Sig)
   | leaves (ls : List (OpenLeaf Sig))
 
 /-- The open leaf `l`'s trace, if the Boolean the kernel evaluates accepts it, and else the
-leaf. -/
+leaf, rejected. -/
 @[no_expose] def huntLeaf (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (want : Wanted Sig) (l : OpenLeaf Sig) : Hunt Sig :=
   match leafTrace registry D want l with
   | .ok w => .found w
-  | .error _ => .leaves [l]
+  | .error _ => .rejected l
 
 mutual
 /-- **The search for a trace** at a context with its supply, its path's bookkeeping and its path
 from the root (`path`, the latest step first): the steps of `goGreedyBudget`, with its fuel and
-its budget of open leaves, which stop at the first leaf whose trace the Boolean the kernel
-evaluates accepts (`huntLeaf`).  Returns what is left of the budget. -/
+its budget of open leaves, which stop at the first leaf with no move, where the trace is built
+and checked (`huntLeaf`); a leaf where the fuel runs out is passed over.  Returns what is left of
+the budget. -/
 def huntBudget (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (want : Wanted Sig) (budget : Option Nat) (fuel : Nat)
     (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) (path : List (PathStep Sig)) :
@@ -1230,10 +1224,11 @@ def huntBudget (registry : GRuleRegistry Sig)
   | .move r cases =>
       match h : fuelAfter (memo.freeStep ctx r) fuel with
       | none =>
-          (huntLeaf registry D want
-              { next, ctx, memo, fuelOut := true, path := path.reverse,
-                unexplored := budget == some 0 },
-            budget.map (· - 1))
+          -- a leaf where the fuel ran out: no trace is built from it
+          let l : OpenLeaf Sig :=
+            { next, ctx, memo, fuelOut := true, path := path.reverse,
+              unexplored := budget == some 0 }
+          (.leaves [l], budget.map (· - 1))
       | some fuel' =>
           let inner := if budget.isNone && rawMove registry D ctx next r then some rawLeafBound
             else budget
@@ -1245,7 +1240,8 @@ decreasing_by exact Memo.step_lt h _ _ _ _
 
 /-- The search for a trace through the cases of the move `r` at `ctx`, whose supply is `next`
 and which has `n` cases, from the `k`-th, in turn, under the budget of `huntBudget`, as
-`goGreedyCases` explores them.  It stops at the first case in which it finds a trace. -/
+`goGreedyCases` explores them.  It stops at the first case in which it reaches a leaf with no
+move. -/
 def huntCases (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (want : Wanted Sig) (budget : Option Nat) (fuel : Nat)
     (memo : Memo Sig) (next : Supply)
@@ -1256,12 +1252,12 @@ def huntCases (registry : GRuleRegistry Sig)
       let res := huntBudget registry D want budget (caseFuel budget fuel) c.1 c.2 memo
         (⟨next, ctx, r, k, n⟩ :: path)
       match res.1 with
-      | .found w => (.found w, res.2)
       | .leaves ls =>
           let rest := huntCases registry D want res.2 fuel memo next ctx r n path (k + 1) cs
           match rest.1 with
-          | .found w => (.found w, rest.2)
           | .leaves ls' => (.leaves (ls ++ ls'), rest.2)
+          | stop => (stop, rest.2)
+      | stop => (stop, res.2)
 termination_by cs => (fuel, freeRunBound - memo.freeRun, 1, cs.length)
 decreasing_by
   · exact caseFuel_lex budget fuel _ _
@@ -1278,17 +1274,21 @@ def hunt (registry : GRuleRegistry Sig)
 inductive CertifyD where
   /-- A plan with explicit, hinted leaves, for `checkLeafPlan` (`leafPlanData`). -/
   | plan (d : LeafPlanData)
-  /-- The search failed, and on this trace, built from one of its open leaves, the Boolean the
-  kernel evaluates is true (`Wanted.accepts`); `text` is the trace, a step a line. -/
+  /-- The search failed, and on this trace, built from the first open leaf it stopped at for want
+  of a move, the Boolean the kernel evaluates is true (`Wanted.accepts`); `text` is the trace, a
+  step a line. -/
   | trace (w : WitnessD) (text : String)
   /-- The search failed, with this report, and no trace was asked for or none was found. -/
   | failure (report : String)
   deriving Inhabited
 
 /-- **`synthPlanE` over the traces the criteria keep, for `certify`**: its plan, with an explicit
-leaf for every case and the leaves hinted (`leafPlanData`), encoded; or, when it fails and `want` says what a trace must be, the trace of
-the first open leaf that gives one (`firstTrace`); or the report of its failure (`pickFailure`),
-which says after its dead end's details why the reported leaf gives no trace.  `raise` says how
+leaf for every case and the leaves hinted (`leafPlanData`), encoded; or, when it fails and `want`
+says what a trace must be, the trace of the first open leaf it stopped at for want of a move, not
+of fuel, if the Boolean the kernel evaluates accepts it (`leafTrace`); or the report of its
+failure: at that leaf, where its trace is not accepted (`stuckFailure`), which says after its
+dead end's details why, and else at the most telling leaf (`pickFailure`).  No other leaf is
+tried for a trace.  `raise` says how
 to run the search again with more fuel.  `lemmas` are the lemmas the tactic seeded into `ctx`, which the solved check exempts
 (`ReusableLemma.seededFormulas`).  `probablyFalse` is what a report adds when the leaf it reports
 is solved, so that the lemma is probably false, or one the search is stuck at: the note of a
@@ -1302,21 +1302,24 @@ def certifyData (registry : GRuleRegistry Sig)
       | .ok d => .plan d
       | .error e => .failure s!"the synthesized plan: {e}"
   | .error leaves =>
-      let extraction := want.map fun want =>
-        (want, firstTrace registry D want (leavesByPriority registry D leaves))
+      -- the trace of the first leaf the search stopped at for want of a move, not of fuel, and of
+      -- no other leaf
+      let extraction := want.bind fun want =>
+        (leaves.find? (!·.fuelOut)).map fun l => (want, leafTrace registry D want l)
       match extraction with
       | some (_, .ok w) =>
           match encodeWitness w with
           | some d => .trace d (String.intercalate "\n" (renderTrace registry w))
           | none => .failure "the trace built from a leaf could not be encoded"
       | _ =>
-          let others := if leaves.length ≤ 1 then ""
-            else s!" (and none of the other {plural (leaves.length - 1) "open leaf" "open leaves"} \
-              gives one)"
-          let extra := match extraction with
-            | some (want, .error e) => [s!"{want.noun} extraction: {e}{others}"]
-            | _ => []
-          match pickFailure registry D (ReusableLemma.seededFormulas lemmas ctx) leaves with
+          let seeded := ReusableLemma.seededFormulas lemmas ctx
+          -- where that leaf's trace is not accepted, the report is about that leaf
+          let (extra, reported) := match extraction with
+            | some (want, .error e) =>
+                ([s!"{want.noun} extraction: {e}", gapNote],
+                  stuckFailure registry D seeded leaves)
+            | _ => ([], pickFailure registry D seeded leaves)
+          match reported with
           | some f =>
               let solved := match f.deadEnd with
                 | .solved | .stuck => probablyFalse
@@ -1325,11 +1328,11 @@ def certifyData (registry : GRuleRegistry Sig)
           | none => .failure "the search failed without an open leaf"
 
 /-- **What the search answers `certify` on a goal a trace proves**: the trace of the first leaf
-of the search for a trace that gives one (`hunt`), taken where the Boolean the kernel evaluates
-accepts it (`Wanted.accepts`, as `leafTrace` asked); and else what the plan search answers
-(`certifyData`): its plan, the trace of a leaf in the order of the goal tables, or the report of
-its failure.  Where no leaf gives a trace, the plan search explores the same branches again: the
-report is the one the plan search gives. -/
+the search for a trace stopped at for want of a move (`hunt`), taken where the Boolean the kernel
+evaluates accepts it (`Wanted.accepts`, as `leafTrace` asked); and else what the plan search
+answers (`certifyData`): its plan, or the report of its failure, which is about that leaf where
+its trace is not accepted.  Where the search for a trace gives none, the plan search explores the
+same branches again: the report is the one the plan search gives. -/
 def witnessData (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
     (raise : String) (want : Wanted Sig) (probablyFalse : List String) : CertifyD :=
@@ -1343,6 +1346,6 @@ def witnessData (registry : GRuleRegistry Sig)
         | some d => .trace d (String.intercalate "\n" (renderTrace registry w))
         | none => planSearch ()
       else planSearch ()
-  | .leaves _ => planSearch ()
+  | _ => planSearch ()
 
 end Tamalean.Core.Refutation.Search

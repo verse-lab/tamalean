@@ -79,7 +79,8 @@ from them, and a fourth, of what `certify` gets, from the third:
   check, `acceptedMoves` offers a move, which the search takes (`HasMove`).
 * **The search is never stuck** (`synthPlanE_never_stuck`).  With any fuel, `certify`'s search
   finds a plan, or fails at leaves, at least one, each of which it stopped at for want of fuel
-  (`OutOfFuel`: it has a move there, which costs fuel) or gives an attack (`AttackAt`).
+  (`OutOfFuel`: it has a move there, which costs fuel) or gives an attack (`AttackAt`): every leaf
+  it stopped at for want of a move does (`synthPlanE_stuck_attack`).
 * **`certify` is never stuck** (`certifyData_never_stuck`).  With any fuel, what the search answers
   `certify` (`certifyData`) is the plan it found, converted with a hinted leaf for every case
   (`leafPlanData`), which hands no leaf to Lean's context (`leafPlanOf_leanLeaves_nil`: every
@@ -87,8 +88,9 @@ from them, and a fourth, of what `certify` gets, from the third:
   checker accepts with no obligation (`checkLeafPlan_leafPlanOf`), so that the plan refutes the
   seed over the traces the criteria keep, with nothing proved in Lean's context
   (`certifyData_plan_refutes`); or a trace on which the Boolean the kernel evaluates before
-  an attack is reported is true (`Wanted.accepts`); or a failure only where every leaf it failed
-  with ran out of fuel.  What `certifyData` takes of the search is proved (`CertifyData.lean`),
+  an attack is reported is true (`Wanted.accepts`), the trace of the first leaf the search stopped
+  at for want of a move, the only leaf tried (`certifyData_first_stuck`); or a failure only where
+  every leaf it failed with ran out of fuel.  What `certifyData` takes of the search is proved (`CertifyData.lean`),
   with no gap more.
 * **`certify` is never stuck on a lemma** (`certify_never_stuck`).  The four statements above start
   from any seed `ctx₀`.  `certify` searches from the seed of the lemma `φ` it is given
@@ -5209,6 +5211,41 @@ def AttackAt (registry : GRuleRegistry Sig)
     ∃ dt, registry.ValidTrace dt ∧ (Builtin.criteria registry heads fresh order).NonRedundant dt ∧
       CtxRealized registry dt l.ctx
 
+/-- **A leaf the search stops at for want of a move gives an attack.**  On a model and a seed of
+the scope, with any fuel, every leaf the search from the seed `ctx₀` of the negation of the lemma
+`φ` (`synthPlanE`) fails with, and that it did not stop at for want of fuel (`fuelOut` is false),
+gives an attack (`AttackAt`).
+
+Proved from the leaves the search fails with, which are leaves of its model at which it has no
+move, where `fuelOut` is false, or a move that costs fuel, where it is true
+(`synthPlanE_leaves`), and the two statements on its model: a leaf without a move is solved
+(`SearchReachable.move_of_unsolved`), and a solved leaf yields an attack
+(`SearchReachable.attack_of_solved`).  No bound of the search withholds a move: past each bound,
+the search defers the move to a later tier. -/
+theorem synthPlanE_stuck_attack {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
+    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)}
+    (S : Scope registry D ctx₀ heads fresh order)
+    (hlem : LemmasHold registry lemmas)
+    (eval : EvaluatorGap registry D lemmas ctx₀ φ)
+    {fuel : Nat} {ls : List (OpenLeaf Sig)} (h : synthPlanE registry D fuel ctx₀ = .error ls)
+    {l : OpenLeaf Sig} (hl : l ∈ ls) (hf : l.fuelOut = false) :
+    AttackAt registry D φ heads fresh order l := by
+  obtain ⟨hreach, ⟨hstuck, -⟩ | ⟨-, hout⟩⟩ := (synthPlanE_leaves h).2 l hl
+  · obtain ⟨hopen, hnone⟩ := searchStep_eq_stuck hstuck
+    cases hfl : leafFailure registry D lemmas l.reset with
+    | error e => simp [leafFailure, certificate, Except.map] at hfl
+    | ok f =>
+        cases f with
+        | some f =>
+            exact absurd hnone
+              (hreach.move_of_unsolved S hopen hfl)
+        | none =>
+            exact hreach.attack_of_solved S hlem eval hopen hfl
+  · rw [hf] at hout
+    cases hout
+
 /-- **The search `certify` runs is never stuck.**  On a model and a seed of the scope, with any
 fuel, the search from the seed `ctx₀` of the negation of the lemma `φ` (`synthPlanE`) finds a
 plan, which the kernel checks; or it fails, at a leaf at least, and at every leaf it fails with
@@ -5216,10 +5253,8 @@ it has a move that costs fuel (`OutOfFuel`: it stopped there for want of fuel), 
 gives an attack (`AttackAt`).  Never at a leaf with no move that gives none.
 
 Proved from the leaves the search fails with, which are leaves of its model at which it has no
-move or a move that costs fuel (`synthPlanE_leaves`), and the two statements on its model: a leaf
-without a move is solved (`SearchReachable.move_of_unsolved`), and a solved leaf yields an attack
-(`SearchReachable.attack_of_solved`).  No bound of the search withholds a move: past each bound,
-the search defers the move to a later tier. -/
+move or a move that costs fuel (`synthPlanE_leaves`), and a leaf without a move gives an attack
+(`synthPlanE_stuck_attack`). -/
 theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
@@ -5236,19 +5271,13 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
   | error ls =>
       obtain ⟨hne, hleaves⟩ := synthPlanE_leaves h
       refine .inr ⟨ls, rfl, hne, fun l hl => ?_⟩
-      obtain ⟨hreach, ⟨hstuck, -⟩ | ⟨hfuel, -⟩⟩ := hleaves l hl
-      · obtain ⟨hopen, hnone⟩ := searchStep_eq_stuck hstuck
-        refine .inr ?_
-        cases hf : leafFailure registry D lemmas l.reset with
-        | error e => simp [leafFailure, certificate, Except.map] at hf
-        | ok f =>
-            cases f with
-            | some f =>
-                exact absurd hnone
-                  (hreach.move_of_unsolved S hopen hf)
-            | none =>
-                exact hreach.attack_of_solved S hlem eval hopen hf
-      · exact .inl hfuel
+      cases hf : l.fuelOut with
+      | false => exact .inr (synthPlanE_stuck_attack S hlem eval h hl hf)
+      | true =>
+          obtain ⟨-, ⟨-, hout⟩ | ⟨hfuel, -⟩⟩ := hleaves l hl
+          · rw [hf] at hout
+            cases hout
+          · exact .inl hfuel
 
 /-! ## What `certify` takes from the search -/
 
@@ -5287,6 +5316,40 @@ theorem synthPlanE_leafPlanData {registry : GRuleRegistry Sig}
       S.model.carrierFacts.terms.openEqSyntactic h
   exact leafPlanData_ok_of_tables S.model.tables hlp (synthPlanE_leaves_ruleIn S h hlp)
 
+/-- **The first leaf `certify`'s search stops at for want of a move gives the attack `certify`
+reports.**  On a model and a seed of the scope, with any fuel, where the search from the seed
+`ctx₀` of the negation of the lemma `φ` fails, the trace of the first leaf it stopped at for want
+of a move, not of fuel, the only leaf `certifyData` tries for a trace, is accepted: the Boolean
+the kernel evaluates before it reports an attack (`Wanted.accepts`: the witness check against
+`φ`'s negation, and the built-in criteria where `builtinCriteria`) is true on it, and
+`certifyData` returns it, encoded.
+
+Proved from the attack such a leaf gives (`synthPlanE_stuck_attack`) and from what `certifyData`
+takes of that leaf (`certifyData_trace`). -/
+theorem certifyData_first_stuck {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
+    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)}
+    (S : Scope registry D ctx₀ heads fresh order)
+    (hlem : LemmasHold registry lemmas)
+    (eval : EvaluatorGap registry D lemmas ctx₀ φ)
+    {fuel : Nat}
+    (seeded : List (ReusableLemma registry)) (raise : String) (builtinCriteria : Bool)
+    (noun : String) (probablyFalse : List String) {ls : List (OpenLeaf Sig)} {l : OpenLeaf Sig}
+    (h : synthPlanE registry D fuel ctx₀ = .error ls) (hl : ls.find? (!·.fuelOut) = some l) :
+    ∃ w d, leafTrace registry D ⟨φ.neg, builtinCriteria, noun⟩ l = .ok w ∧
+      encodeWitness w = some d ∧
+      certifyData registry D seeded fuel ctx₀ raise (some ⟨φ.neg, builtinCriteria, noun⟩)
+        probablyFalse = .trace d (String.intercalate "\n" (renderTrace registry w)) := by
+  obtain ⟨w, rz, hb, -, hck, -⟩ := synthPlanE_stuck_attack S hlem eval h
+    (List.mem_of_find?_eq_some hl) (by simpa using List.find?_some hl)
+  have ha : Wanted.accepts registry D ⟨φ.neg, builtinCriteria, noun⟩ w = true := by
+    simp only [Bool.and_eq_true] at hck
+    cases builtinCriteria <;> simp [Wanted.accepts, hck.1, hck.2]
+  obtain ⟨d, hd, ht⟩ := certifyData_trace (lemmas := seeded) (raise := raise)
+    (probablyFalse := probablyFalse) h hl hb ha
+  exact ⟨w, d, leafTrace_eq_ok.mpr ⟨hb, ha⟩, hd, ht⟩
+
 /-- **`certify` is never stuck.**  On a model and a seed of the scope, with any fuel, what the search
 answers `certify` when asked for an attack on the lemma `φ` (`certifyData`, with a trace of `φ`'s
 negation wanted, that the built-in criteria keep where `builtinCriteria`) is
@@ -5298,8 +5361,9 @@ negation wanted, that the built-in criteria keep where `builtinCriteria`) is
   (`checkLeafPlan_leafPlanOf`, `leafPlanOf_leanLeaves_nil`), so that the checker's soundness
   theorem refutes the seed over the traces the criteria keep, with nothing proved in Lean's
   context (`certifyData_plan_refutes`, for the data of criteria with certified sources);
-* or a trace, encoded, on which the Boolean the kernel evaluates before the tactic reports it is
-  true (`Wanted.accepts`: the witness check against `φ`'s negation, and the built-in criteria
+* or a trace, encoded, the trace of the first leaf the search stopped at for want of a move
+  (`certifyData_first_stuck`), on which the Boolean the kernel evaluates before the tactic reports
+  it is true (`Wanted.accepts`: the witness check against `φ`'s negation, and the built-in criteria
   where `builtinCriteria`), so that the lemma is false: over every trace
   (`Witness.not_holds_of_check`), over the traces the built-in criteria keep where
   `builtinCriteria` (`Witness.not_holdsNonRedundant_of_check`, the strong form), and over the
@@ -5313,8 +5377,8 @@ Proved from the search's statement (`synthPlanE_never_stuck`), and from what
 `certifyData` is proved to take of the search: its plan, converted and encoded
 (`synthPlanE_leafPlanData`) into a plan the checker accepts (`leafPlanData_accepted`) with no
 leaf in Lean's context, since every test of the search is a reflected closer
-(`leafPlanOf_leanLeaves_nil`), and the trace of a leaf that gives an attack
-(`certifyData_trace`).
+(`leafPlanOf_leanLeaves_nil`), and the trace of the first leaf it stopped at for want of a move
+(`certifyData_first_stuck`).
 
 **Nothing is assumed of `omega` or `grind`**: the plan leaves them nothing to close.  Outside the
 statement are the tactic's rebuilding of the data as the terms the kernel checks, and the
@@ -5358,22 +5422,31 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
       exact .inr (.inl ⟨w, d, text, hw, ha, rfl⟩)
   | failure msg =>
       refine .inr (.inr ?_)
-      rcases synthPlanE_never_stuck S hlem eval fuel with
-        ⟨p, hp⟩ | ⟨ls, hls, hne, hall⟩
-      · -- a plan the search finds is converted and encoded: the answer is a plan
-        obtain ⟨d, hd⟩ := synthPlanE_leafPlanData S hp
-        simp [certifyData, hp, hd] at hc
-      · refine ⟨ls, msg, hls, hne, fun l hl => ?_, rfl⟩
-        rcases hall l hl with hfuel | ⟨w, rz, hb, -, hck, -⟩
-        · exact hfuel
-        · -- a leaf that gives an attack: the answer is a trace
-          have ha : Wanted.accepts registry D ⟨φ.neg, builtinCriteria, noun⟩ w = true := by
-            simp only [Bool.and_eq_true] at hck
-            cases builtinCriteria <;> simp [Wanted.accepts, hck.1, hck.2]
-          obtain ⟨_, _, _, -, -, ht⟩ := certifyData_trace (lemmas := seeded) (raise := raise)
-            (probablyFalse := probablyFalse) hls hl hb ha
-          rw [hc] at ht
-          cases ht
+      cases hs : synthPlanE registry D fuel ctx₀ with
+      | ok p =>
+          -- a plan the search finds is converted and encoded: the answer is a plan
+          obtain ⟨d, hd⟩ := synthPlanE_leafPlanData S hs
+          simp [certifyData, hs, hd] at hc
+      | error ls =>
+          obtain ⟨hne, hleaves⟩ := synthPlanE_leaves hs
+          refine ⟨ls, msg, rfl, hne, fun l hl => ?_, rfl⟩
+          cases hf : l.fuelOut with
+          | true =>
+              obtain ⟨-, ⟨-, hout⟩ | ⟨hfuel, -⟩⟩ := hleaves l hl
+              · rw [hf] at hout
+                cases hout
+              · exact hfuel
+          | false =>
+              -- a leaf the search stopped at for want of a move: the first such gives the trace
+              cases hfind : ls.find? (!·.fuelOut) with
+              | none =>
+                  have := List.find?_eq_none.mp hfind l hl
+                  simp [hf] at this
+              | some l' =>
+                  obtain ⟨_, _, -, -, ht⟩ := certifyData_first_stuck S hlem eval seeded raise
+                    builtinCriteria noun probablyFalse hs hfind
+                  rw [hc] at ht
+                  cases ht
 
 /-- **A plan `certify` gets refutes the seed**, on a model and a seed of the scope, where the data
 the search runs with are those of criteria `R` with graph sources `G`, as `certify` runs

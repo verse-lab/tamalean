@@ -571,7 +571,6 @@ solved (supplies), and its next move is that premise's edge. -/
 error: certify: out of fuel: this path used up the fuel bound of 5 proof steps; the search's next move there: `chase St 2` — case-split the sources of St($?0) at #0
   raise it (`certify 10`) or continue by hand
   the leaf is not solved: supplies: no edge ends at the premise St($?0) (position 0) of the step at #0
-attack extraction: the trace built from this leaf is no attack: step 0 (Use) cannot fire: its premise St($A') is not in the state
 path from the goal (10 steps):
   1. decompose (#0 ≠ #1 ∧ (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))))
   2. `origin Used 1` — the step that emitted Used($?0) → Use at #0
