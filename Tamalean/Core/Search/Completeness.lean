@@ -2693,9 +2693,9 @@ theorem mergeFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Criteri
 
 /-- **A pending eager split has a move**: the check proposes the first of the eager splits the
 search proposes, on the leaf's expansion, and the search accepts every one of them. -/
-theorem hasMove_of_unsplit {registry : GRuleRegistry Sig}
-    (hs : registry.theory.constructorStructural = true) {D : CriteriaData Sig} {l : OpenLeaf Sig}
-    {m : Reduction Sig} (hun : D.unions = []) (hD : D.kuUnique = true)
+theorem hasMove_of_unsplit {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {l : OpenLeaf Sig} (hb : l.next.Bounds l.ctx) {m : Reduction Sig} (hun : D.unions = [])
+    (hD : D.kuUnique = true)
     (h : pairingFailure registry D (readCtx l.ctx) (Resolved.of registry (readCtx l.ctx)) =
       some (.normalForm (.unsplit m))) :
     HasMove registry D l := by
@@ -2706,7 +2706,7 @@ theorem hasMove_of_unsplit {registry : GRuleRegistry Sig}
   cases hmm
   have hmem := List.mem_of_head? hm'
   unfold HasMove
-  exact (accept_of_eagerSplitMoves hs hun hmem).elim fun _ ha =>
+  exact (accept_of_eagerSplitMoves hb hun hmem).elim fun _ ha =>
     acceptedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inr hmem)) ha
 
 /-- **A pending merge has a move**: the check proposes the first of the merges that the search
@@ -2755,8 +2755,9 @@ theorem orderFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Criteri
 search proposes, on the leaf's expansion, and the search accepts every one of them
 (`accept_of_kdBeforeKuMoves`). -/
 theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
-    (hs : registry.theory.constructorStructural = true) {D : CriteriaData Sig} {l : OpenLeaf Sig}
-    {v : View Sig} {m : Reduction Sig} (hD : D.kuUnique = true)
+    (hcn : registry.theory.NormArgwiseOnConstructors) {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    (hsh : Passes ShapeTest.scope l.ctx) {v : View Sig} {m : Reduction Sig}
+    (hD : D.kuUnique = true)
     (h : orderFailure registry D v l.ctx (Resolved.of registry (readCtx l.ctx)) =
       some (.normalForm (.unordered m))) :
     HasMove registry D l := by
@@ -2770,7 +2771,7 @@ theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
   · obtain ⟨m', hm', hmm⟩ := Option.map_eq_some_iff.mp hg
     cases hmm
     have hmem := List.mem_of_head? hm'
-    exact (accept_of_kdBeforeKuMoves hs hmem).elim fun _ ha =>
+    exact (accept_of_kdBeforeKuMoves hcn hsh hmem).elim fun _ ha =>
       acceptedMoves_ne_nil_of_eager (mem_eagerMoves_of_order hD hmem) ha
   · rcases orElse_eq_some hg with hg | hg
     · obtain ⟨_, _, _, hge, -⟩ := SolvedForm.kdVarFailureIn_eq_some hg
@@ -3662,8 +3663,7 @@ equation that the leaf lacks.  At a slot without a rule, each case of the origin
 the slot, by the rules or by a graph source; the origin of an action other than a `KU` is
 a chase, too.  The reader reports a `KU` at a class without a step where another observed
 action differs from it: its slot has no rule either. -/
-theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
-    (hs : registry.theory.constructorStructural = true) {D : CriteriaData Sig}
+theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {cert : Certificate Sig}
     {A : GActionPattern Sig} {s : TimeMetaId}
     (hD : ∀ g ∈ D.graphSources, g.RecordsGoalStep) (hcert : cert.nodes = [])
@@ -3772,18 +3772,19 @@ theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
         by_cases hee : e.1 = e.2
         · rw [hee, equated_self] at hne
           cases hne
-        · -- the case adds the equation, which the leaf has, so it is equated
-          have hk : Constraint.eqTerm e.1 e.2 ∈ readCtx l.ctx := by
+        · -- the case adds the equation, as the checker writes it, which the leaf has, so it is
+          -- equated
+          obtain ⟨a', b', hab'⟩ : ∃ a' b', (Constraint.eqTerm e.1 e.2).toNormal registry.theory =
+              Constraint.eqTerm a' b' := by
+            rcases Constraint.toNormal_eqTerm registry.theory e.1 e.2 with h | h
+            · exact ⟨_, _, h⟩
+            · exact ⟨_, _, h⟩
+          have hk : Constraint.eqTerm a' b' ∈ readCtx l.ctx := by
             by_contra hkr
-            refine hnp ?_
-            simp only [progresses, Supply.case_of_structural hs, List.length_append,
-              Nat.add_sub_cancel, List.take_left', List.any_cons, List.any_nil, Bool.or_false,
-              List.any_eq_true]
-            refine ⟨Constraint.eqTerm e.1 e.2, List.mem_map.mpr ⟨e, List.mem_filter.mpr
-              ⟨he, by simpa using hee⟩, rfl⟩, ?_⟩
-            simp only [Constraint.eqTerm, Constraint.isNode] at hkr ⊢
-            simp [hkr]
-          rw [heq _ _ hk] at hne
+            exact hnp (FormulaMoves.progresses_case (k := Constraint.eqTerm e.1 e.2)
+              (List.mem_map.mpr ⟨e, List.mem_filter.mpr ⟨he, by simpa using hee⟩, rfl⟩) rfl
+              (by rw [hab']; exact hkr))
+          rw [← equated_of_toNormal_eqTerm registry _ _ hab', heq _ _ hk] at hne
           cases hne
       · -- no rule at the slot: the origin of a `KU`, which the last tier proposes, and that of
         -- another action, a chase
@@ -4527,16 +4528,16 @@ theorem eq_of_mem_ctxDefs {T : GTheory Sig} {ctx : Ctx Sig} {x : TermMetaId}
 
 /-- **The substitution of a pending definition is a move**: where the search substitutes
 definitions, `(x, t)` is a definition it substitutes (`substitutable`), and a constraint of the
-context other than that definition's equation mentions `?x` and changes when `?x` is replaced,
-the substitution move offers something (`substitutionMove?`). -/
-theorem substitutionMove?_isSome {registry : GRuleRegistry Sig}
-    (hstr : registry.theory.constructorStructural = true) {D : CriteriaData Sig}
+context other than that definition's equation mentions `?x` and changes when `?x` is replaced, as
+the checker writes it (`Constraint.substituteNormal`), the substitution move offers something
+(`substitutionMove?`). -/
+theorem substitutionMove?_isSome {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {next : Supply} (he : D.eagerSubstitution = true) {x : TermMetaId}
     {t : Sig.GTermPattern} (hs : (x, t) ∈ substitutable registry ctx)
     (hd : (x, t) ∈ ctxDefs registry.theory ctx) (hxt : x ∉ t.metas)
     {c : Constraint Sig} (hc : c ∈ ctx) (hdef : definesIn x t c = false)
     (hxc : constraintAnyMeta (· == x) c = true)
-    (hch : Constraint.substitute registry.theory x t c ≠ c) :
+    (hch : c.substituteNormal registry.theory x t ≠ c) :
     (substitutionMove? registry D ctx next).isSome = true := by
   -- the definition of `?x` the search substitutes is `t`
   have hsub : ∀ u, (x, u) ∈ substitutable registry ctx → u = t := fun u hu => by
@@ -4552,8 +4553,7 @@ theorem substitutionMove?_isSome {registry : GRuleRegistry Sig}
     have hxt' : t.metas.contains x = false := by simpa using hxt
     simp only [hxt', Bool.false_eq_true, ↓reduceIte]
     split
-    · exact ⟨_, rfl, map_ne_self_of_mem hc
-        (by rw [Constraint.substituteNormal_of_structural hstr]; exact hch)⟩
+    · exact ⟨_, rfl, map_ne_self_of_mem hc hch⟩
     · have hpair : ((ctxEqPairs registry.theory ctx).any fun e =>
           decide (e = (.metaVar x, t)) || decide (e = (t, .metaVar x))) = true := by
         rcases mem_ctxEqPairs_of_mem_ctxDefs hd with h | h
@@ -4623,14 +4623,16 @@ theorem mem_freshTakenList {ctx : Ctx Sig} {p : Sig.GTermPattern} {u : TimeMetaI
   | _ => cases hcu
 
 /-- **The leaf has a constraint that mentions a defined metavariable of a fresh name a node takes,
-and that a substitution changes**: the node, whose instance covers the parameters of its rule, as
-the instance of every node does (`TakersCover`). -/
+and that a substitution changes, as the checker writes it**: the node, whose instance covers the
+parameters of its rule, as the instance of every node does (`TakersCover`); the substitution
+removes `?x` from every parameter's pattern, and what the checker writes names no other
+metavariable (`Constraint.substituteNormal_ne`). -/
 theorem exists_constraint_of_freshTaken {ctx : Ctx Sig} {p : Sig.GTermPattern} {u : TimeMetaId}
     (h : (p, u) ∈ freshTakenList ctx) (hcov : TakersCover ctx)
     {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern} (hxt : x ∉ t.metas)
     (hxp : x ∈ p.metas) :
     ∃ c ∈ ctx, (∀ φ, c ≠ .formula φ) ∧ constraintAnyMeta (· == x) c = true ∧
-      Constraint.substitute T x t c ≠ c := by
+      c.substituteNormal T x t ≠ c := by
   obtain ⟨n, hn, hF⟩ := mem_freshTakenList h
   obtain ⟨P, hP, hPe⟩ := List.mem_map.mp hF
   cases P with
@@ -4648,14 +4650,17 @@ theorem exists_constraint_of_freshTaken {ctx : Ctx Sig} {p : Sig.GTermPattern} {
       refine ⟨_, hn, (fun _ h => nomatch h), ?_, ?_⟩
       · simp only [constraintAnyMeta]
         exact patAnyMetaList_of_mem _ _ (List.getElem_mem hlt) hxm
-      · simp only [Constraint.substitute, ne_eq, Constraint.node.injEq, true_and]
-        intro hns
-        have hinst := congrArg Checker.Node.inst hns
-        simp only [Checker.Node.subst] at hinst
-        have := congrArg (·[m.val]?) hinst
-        simp only [List.getElem?_map, List.getElem?_eq_getElem hlt, Option.map_some,
-          Option.some.injEq] at this
-        exact subst_substAt_ne hxt hxm this
+      · refine Constraint.substituteNormal_ne ?_ ?_
+        · simp only [Constraint.termMetas, Checker.Node.metas, List.mem_flatMap]
+          exact ⟨m, hmp, by rw [hσ]; exact hxm⟩
+        · simp only [Constraint.substitute, Constraint.termMetas, Checker.Node.metas,
+            List.mem_flatMap, not_exists, not_and]
+          intro y hy hxy
+          have hly : y.val < n.inst.length := hcov u n hn y hy
+          simp only [Checker.Node.σ, Checker.Node.subst, List.getD_eq_getElem?_getD,
+            List.getElem?_map, List.getElem?_eq_getElem hly, Option.map_some,
+            Option.getD_some] at hxy
+          exact not_mem_metas_subst_substAt hxt _ hxy
   | _ => simp [GFactPattern.subst] at hPe
 
 /-- **A sorted metavariable that the definitions define as an application closes the leaf**, in a
@@ -4709,8 +4714,7 @@ its definitions change, so the pattern mentions a defined metavariable `?x`
 substitutes the definition (`substitutable`), the substitution is pending, a move
 (`substitutionMove?_isSome`).  Else `?x` is sorted and `t` is an application, a sort condition
 that the closers close (`leafCloses_of_sortedApplication`). -/
-theorem not_unrestatedFresh_of_eager {registry : GRuleRegistry Sig}
-    (hstr : registry.theory.constructorStructural = true) {D : CriteriaData Sig}
+theorem not_unrestatedFresh_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {l : OpenLeaf Sig}
     {n : Sig.GTermPattern} (he : D.eagerSubstitution = true)
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
@@ -4745,7 +4749,7 @@ theorem not_unrestatedFresh_of_eager {registry : GRuleRegistry Sig}
       | formula φ => exact absurd rfl (hcf φ)
       | _ => rfl
     exact acceptedMoves_ne_nil_of_substitutionMove?
-      (substitutionMove?_isSome hstr he hsub hmem hxt hc hdefines hxc hch) hm
+      (substitutionMove?_isSome he hsub hmem hxt hc hdefines hxc hch) hm
   · -- a sorted metavariable defined as an application: closed
     exact absurd (leafCloses_of_sortedApplication hargwise hsh ht hsort) (by rw [hopen]; simp)
 
@@ -4757,8 +4761,7 @@ not mention it.  The equation is not `?x`'s defining one: its two sides would re
 where the search substitutes the definition (`substitutable`), the substitution changes the
 equation and is a move (`substitutionMove?_isSome`); else `?x` is sorted and `t` is an
 application, which the closers close (`leafCloses_of_sortedApplication`). -/
-theorem resolved_of_eager {registry : GRuleRegistry Sig}
-    (hstr : registry.theory.constructorStructural = true) {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem resolved_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (he : D.eagerSubstitution = true)
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
     (hsh : Passes ShapeTest.scope ctx) (hopen : leafCloses registry ctx = false)
@@ -4808,19 +4811,23 @@ theorem resolved_of_eager {registry : GRuleRegistry Sig}
         rcases hr with rfl | rfl
         · exact .inl (patAnyMeta_of_mem _ hxr)
         · exact .inr (patAnyMeta_of_mem _ hxr)
-      have hch : Constraint.substitute registry.theory x t (Constraint.eqTerm p q) ≠
+      -- the substitution removes `?x` from the equation, as the checker writes it too
+      have hch : (Constraint.eqTerm p q).substituteNormal registry.theory x t ≠
           Constraint.eqTerm p q := by
         have hda : definesAt x t (.atom true (.mEq p q)) = false := hdefines
-        intro h
-        simp only [Constraint.eqTerm, Constraint.substitute, substFormula, hda,
-          Bool.false_eq_true, ↓reduceIte, NNFFormula.captureFree, NNFFormula.subst,
-          FormulaAtom.subst, Constraint.formula.injEq, NNFFormula.atom.injEq,
-          FormulaAtom.mEq.injEq, true_and] at h
-        rcases hr with rfl | rfl
-        · exact subst_substAt_ne hxt hxr h.1
-        · exact subst_substAt_ne hxt hxr h.2
+        refine Constraint.substituteNormal_ne ?_ ?_
+        · simp only [Constraint.eqTerm, Constraint.termMetas, NNFFormula.termMetas,
+            NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.termMetas, List.mem_append]
+          rcases hr with rfl | rfl
+          · exact .inl hxr
+          · exact .inr hxr
+        · simp only [Constraint.eqTerm, Constraint.substitute, substFormula, hda,
+            Bool.false_eq_true, ↓reduceIte, NNFFormula.captureFree, NNFFormula.subst,
+            FormulaAtom.subst, Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace,
+            FormulaAtom.toTrace, TraceFormula.termMetas, List.mem_append, not_or]
+          exact ⟨not_mem_metas_subst_substAt hxt _, not_mem_metas_subst_substAt hxt _⟩
       exact acceptedMoves_ne_nil_of_substitutionMove?
-        (substitutionMove?_isSome hstr he hsub hmem hxt hc hdefines hxc hch) hm
+        (substitutionMove?_isSome he hsub hmem hxt hc hdefines hxc hch) hm
     · -- a sorted metavariable defined as an application: closed
       exact absurd (leafCloses_of_sortedApplication hargwise hsh ht hsort)
         (by rw [hopen]; simp)
@@ -5039,10 +5046,10 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           obtain ⟨hab, hne⟩ := equation_of_firstFailure hff
           -- the search substitutes definitions: an equation that fails is between sides they
           -- leave alone, and the leaf is well formed
-          exact fun hm => not_equation_of_noMove S.model.theory.1 hm (leafCloses_eq_false hopen)
+          exact fun hm => not_equation_of_noMove hm (leafCloses_eq_false hopen)
             S.model.carrierFacts.terms.argwise
             ho.invariant.shape
-            (fun _ _ hp hne' => resolved_of_eager S.model.theory.1 S.criteria.eagerSubstitution
+            (fun _ _ hp hne' => resolved_of_eager S.criteria.eagerSubstitution
               S.model.carrierFacts.terms.argwise ho.invariant.shape
               (leafCloses_eq_false hopen) hm hp hne')
             _ a b hab hne le_rfl
@@ -5063,7 +5070,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
           exact hasMove_of_twoRules (leafCloses_eq_false hopen) (certificate_nodes hc) hff
       | twoInstances R s t =>
-          exact acceptedMoves_ne_nil_of_twoInstances S.model.theory.1 (leafCloses_eq_false hopen) hf
+          exact acceptedMoves_ne_nil_of_twoInstances (leafCloses_eq_false hopen) hf
       | notBefore i j =>
           obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
           obtain ⟨hφ, hcls, hji, hij⟩ := notBefore_of_firstFailure hff
@@ -5088,7 +5095,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                 · -- with eager substitution, no such consumption is left where the search has no
                   -- move
                   intro hm
-                  exact not_unrestatedFresh_of_eager S.model.theory.1 S.criteria.eagerSubstitution
+                  exact not_unrestatedFresh_of_eager S.criteria.eagerSubstitution
                     S.model.carrierFacts.terms.argwise ho.invariant.shape
                     (leafCloses_eq_false hopen) hm ho.invariant.takersCover hun
                 · exact hasMove_of_freshTwice S.model.frFromFresh (freshTwice_classes hff) h₁ h₂
@@ -5100,7 +5107,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               -- the criteria merge two loggings of one `KU`: the search's last tier proposes
               -- the action's origin
               obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
-              exact hasMove_of_foreignAction S.model.theory.1 S.model.recordsGoalStep
+              exact hasMove_of_foreignAction S.model.recordsGoalStep
                 (certificate_nodes hc) S.criteria.kuUnique hff
           | actionWithoutStep A s =>
               obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
@@ -5139,12 +5146,13 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               · subst hφ
                 exact FormulaMoves.acceptedMoves_ne_nil_of_falsum hf
               · cases hp : opensWithProgress φ
-                · exact acceptedMoves_ne_nil_of_unopened_msg S.model.theory.1
+                · exact acceptedMoves_ne_nil_of_unopened_msg
+                    S.model.carrierFacts.terms.constructorsNormal ho.invariant.shape
                     (fun _ h => (h.invariant S.toAnyCriteriaScope S.model.kuLogged).bindersOccur)
                     (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
                     S.model.carrierFacts.terms.openEqSyntactic hl hf hφ hp
-                · exact FormulaMoves.acceptedMoves_ne_nil_of_unopened S.model.theory.1 hl.bounds
-                    hf hp
+                · exact FormulaMoves.acceptedMoves_ne_nil_of_unopened hl.bounds
+                    (Ctx.normal_of_structural S.model.theory.1 _) hf hp
           | uninstantiated r =>
               cases hs : saturationStep? registry l.ctx l.memo l.next with
               | some r' => exact FormulaMoves.acceptedMoves_ne_nil_of_saturation hs
@@ -5163,7 +5171,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       cases f with
       | unsplit r =>
           obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-          exact hasMove_of_unsplit S.model.theory.1 S.criteria.unions S.criteria.kuUnique
+          exact hasMove_of_unsplit hl.bounds S.criteria.unions S.criteria.kuUnique
             (pairingFailure_of_firstFailure hff)
       | unmerged r =>
           obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
@@ -5171,7 +5179,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
             (mergeFailure_of_firstFailure hff)
       | unordered r =>
           obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-          exact hasMove_of_unordered S.model.theory.1 S.criteria.kuUnique
+          exact hasMove_of_unordered S.model.carrierFacts.terms.constructorsNormal
+            ho.invariant.shape S.criteria.kuUnique
             (orderFailure_of_firstFailure hff)
       | kdOfVariable t s =>
           by_cases hp : provenanceMoves registry D l.ctx = []

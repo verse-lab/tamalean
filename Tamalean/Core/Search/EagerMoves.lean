@@ -407,28 +407,28 @@ theorem accept_kdUnique {registry : GRuleRegistry Sig}
         concludesKDAfter_of_mem hoj (hρj ▸ hρi)⟩) hc
   · exact progresses_cons (isNode_eqIdx i j) (by rw [Constraint.toNormal_eqIdx]; simpa using hne)
 
-/-- The split of a logged `KU` adds, for each argument, its `KU` logged at a slot and that slot
-before the split's. -/
+/-- The split of a logged `KU` adds, for each argument, its `KU` logged at a slot from `c` on and
+that slot before the split's. -/
 theorem mem_kuImplicitAdded {c : Nat} {j : TimeMetaId} {a : Sig.GTermPattern} :
-    ∀ (k : Nat) (as : List Sig.GTermPattern), a ∈ as → ∃ p : TimeMetaId,
+    ∀ (k : Nat) (as : List Sig.GTermPattern), a ∈ as → ∃ p : TimeMetaId, c ≤ p.val ∧
       Constraint.observed (.KU a) p ∈ (kuImplicitAdded c j k as : Ctx Sig) ∧
         Constraint.ltIdx p j ∈ (kuImplicitAdded c j k as : Ctx Sig)
   | _, [], h => by cases h
   | k, b :: as, h => by
       rcases List.mem_cons.mp h with rfl | h
-      · exact ⟨⟨c + k⟩, by simp [kuImplicitAdded], by simp [kuImplicitAdded]⟩
-      · obtain ⟨p, h₁, h₂⟩ := mem_kuImplicitAdded (c := c) (j := j) (k + 1) as h
-        exact ⟨p, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h₁),
+      · exact ⟨⟨c + k⟩, Nat.le_add_right c k, by simp [kuImplicitAdded],
+          by simp [kuImplicitAdded]⟩
+      · obtain ⟨p, hp, h₁, h₂⟩ := mem_kuImplicitAdded (c := c) (j := j) (k + 1) as h
+        exact ⟨p, hp, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h₁),
           List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h₂)⟩
 
 /-- **A split of a logged `KU` of a transparent application that the eager moves propose is
 accepted, with progress**: the checker reads the logging as recorded, when the split is under
 that pattern, or after the definitions, which leave the resolved pattern alone
-(`resolveN_ctxDefs_resolveN`); and it adds the `KU` of each argument logged before, of which the
-leaf lacks one. -/
-theorem accept_kuImplicit {registry : GRuleRegistry Sig}
-    (hs : registry.theory.constructorStructural = true) {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {next : Supply} {ρ t u : Sig.GTermPattern} {j : TimeMetaId}
+(`resolveN_ctxDefs_resolveN`); and it adds the `KU` of each argument logged before, at a slot of
+the supply, which the leaf lacks. -/
+theorem accept_kuImplicit {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {next : Supply} (hb : next.Bounds ctx) {ρ t u : Sig.GTermPattern} {j : TimeMetaId}
     (hl : (ρ, t, j) ∈ (Resolved.of registry (readCtx ctx)).logged)
     (htr : transparentApp registry D ρ = true)
     (hu : u = ρ ∨ (u = t ∧ ∃ f as, t = .func f as))
@@ -472,15 +472,16 @@ theorem accept_kuImplicit {registry : GRuleRegistry Sig}
       simp only [Bool.and_eq_true] at htr'
       exact absurd (by simp_all) hn
   refine accept_of_progress hc (List.forall_mem_singleton.mpr ?_)
-  -- an argument whose `KU` the leaf has not logged before `#j`
+  -- an argument, whose order before `#j` at a slot of the supply the leaf lacks
   simp only [splitDone, List.all_eq_false] at hsplit
-  obtain ⟨a, ha, hna⟩ := hsplit
-  obtain ⟨p, h₁, h₂⟩ := mem_kuImplicitAdded (c := next.slot) (j := j) 0 as ha
-  by_cases ho' : Constraint.observed (.KU a) p ∈ readCtx ctx
-  · refine progresses_case h₂ rfl fun hl' => hna ?_
-    rw [Constraint.toNormal_ltIdx] at hl'
-    exact List.any_eq_true.mpr ⟨_, mem_logged_of ho', by simp [hl']⟩
-  · exact progresses_case h₁ rfl (by rw [Constraint.toNormal_of_structural hs]; exact ho')
+  obtain ⟨a, ha, -⟩ := hsplit
+  obtain ⟨p, hp, -, h₂⟩ := mem_kuImplicitAdded (c := next.slot) (j := j) 0 as ha
+  refine progresses_case h₂ rfl fun hl' => ?_
+  rw [Constraint.toNormal_ltIdx] at hl'
+  have := hb.slot_lt_expand hl' (s := p) (by
+    simp [Constraint.ltIdx, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
+      FormulaAtom.toTrace, TraceFormula.timeMetas])
+  omega
 
 /-! ## Every merge and every split the search proposes -/
 
@@ -506,8 +507,8 @@ theorem accept_of_mergeMoves {registry : GRuleRegistry Sig}
 /-- **Every eager split the search proposes is accepted, with progress**, where the criteria
 split no union (`accept_kuImplicit`). -/
 theorem accept_of_eagerSplitMoves {registry : GRuleRegistry Sig}
-    (hs : registry.theory.constructorStructural = true)
-    {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig} (hun : D.unions = [])
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply} (hb : next.Bounds ctx) {m : Reduction Sig}
+    (hun : D.unions = [])
     (h : m ∈ eagerSplitMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx))) :
     ∃ m', searchAccept registry D next ctx m = some m' := by
   unfold eagerSplitMoves at h
@@ -537,7 +538,7 @@ theorem accept_of_eagerSplitMoves {registry : GRuleRegistry Sig}
         · rename_i hc
           cases hm
           simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc
-          exact accept_kuImplicit hs hl htr hu hc.1
+          exact accept_kuImplicit hb hl htr hu hc.1
         · cases hm
       · split at hm
         · rename_i hunion

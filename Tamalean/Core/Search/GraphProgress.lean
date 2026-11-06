@@ -40,6 +40,75 @@ the earlier ones passed.
 
 public section
 
+namespace Tamalean.Core.Refutation.Search
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+
+variable {Sig : GProtocolSignature}
+
+/-- **`equated` is equality of normal values**: two patterns are `equated` exactly when, after the
+definitions, they have one normal form at every valuation. -/
+theorem equated_iff_eval (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTermPattern))
+    (k : Nat) (a b : Sig.GTermPattern) :
+    equated registry defs k a b = true ↔ ∀ tv : Sig.TermValuation,
+      registry.theory.normTerm ((resolveN defs k a).eval tv) =
+        registry.theory.normTerm ((resolveN defs k b).eval tv) := by
+  simp only [equated, Bool.or_eq_true, beq_iff_eq]
+  constructor
+  · rintro (h | h) tv
+    · rw [h]
+    · exact openEq_sound registry.theory h tv
+  · intro h
+    refine .inr ?_
+    simp only [openEq, decide_eq_true_eq]
+    have := h fun m => .fresh (max (resolveN defs k a).freshCeil (resolveN defs k b).freshCeil +
+      m.val)
+    rwa [← GTermPattern.encodeMetas_eq_eval, ← GTermPattern.encodeMetas_eq_eval] at this
+
+/-- **`equated` reads a term of a node's fact as the engine reads it like the term itself**: the
+two have one normal value at every valuation (`normTerm_eval_normNodeTerm`). -/
+theorem equated_normNodeTerm (registry : GRuleRegistry Sig)
+    (defs : List (TermMetaId × Sig.GTermPattern)) (k : Nat) (a b : Sig.GTermPattern) :
+    equated registry defs k (normNodeTerm registry.theory a) b = equated registry defs k a b := by
+  apply Bool.eq_iff_iff.mpr
+  rw [equated_iff_eval, equated_iff_eval]
+  have key : ∀ tv : Sig.TermValuation,
+      registry.theory.normTerm ((resolveN defs k (normNodeTerm registry.theory a)).eval tv) =
+        registry.theory.normTerm ((resolveN defs k a).eval tv) := by
+    intro tv
+    rw [resolveN_eq_subst, GTermPattern.eval_subst, normTerm_eval_normNodeTerm,
+      ← GTermPattern.eval_subst, ← resolveN_eq_subst]
+  simp only [key]
+
+/-- `equated_normNodeTerm`, at the right side. -/
+theorem equated_normNodeTerm_right (registry : GRuleRegistry Sig)
+    (defs : List (TermMetaId × Sig.GTermPattern)) (k : Nat) (a b : Sig.GTermPattern) :
+    equated registry defs k a (normNodeTerm registry.theory b) = equated registry defs k a b := by
+  apply Bool.eq_iff_iff.mpr
+  rw [equated_iff_eval, equated_iff_eval]
+  have key : ∀ tv : Sig.TermValuation,
+      registry.theory.normTerm ((resolveN defs k (normNodeTerm registry.theory b)).eval tv) =
+        registry.theory.normTerm ((resolveN defs k b).eval tv) := by
+    intro tv
+    rw [resolveN_eq_subst, GTermPattern.eval_subst, normTerm_eval_normNodeTerm,
+      ← GTermPattern.eval_subst, ← resolveN_eq_subst]
+  simp only [key]
+
+/-- **An equation as the checker writes it is equated exactly where the equation is**: it is the
+equation, or the equation of the engine's readings of its sides (`Constraint.toNormal_eqTerm`),
+which evaluate as the sides do. -/
+theorem equated_of_toNormal_eqTerm (registry : GRuleRegistry Sig)
+    (defs : List (TermMetaId × Sig.GTermPattern)) (k : Nat) {a b a' b' : Sig.GTermPattern}
+    (h : (Constraint.eqTerm a b).toNormal registry.theory = Constraint.eqTerm a' b') :
+    equated registry defs k a' b' = equated registry defs k a b := by
+  rcases Constraint.toNormal_eqTerm registry.theory a b with h' | h' <;> rw [h'] at h <;>
+    simp only [Constraint.eqTerm, Constraint.formula.injEq, NNFFormula.atom.injEq,
+      FormulaAtom.mEq.injEq, true_and] at h <;> obtain ⟨rfl, rfl⟩ := h
+  · rfl
+  · rw [equated_normNodeTerm, equated_normNodeTerm_right]
+
+end Tamalean.Core.Refutation.Search
+
 namespace Tamalean.Core.Refutation.SolvedForm
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -444,13 +513,12 @@ theorem nodeEq_mem_nodeEqMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {s
 /-- **The checker's `nodeEq` on a pair of instances of one step**, with nodes of one rule at each
 pair: one case, which adds the equations of their parameters; where one of them is not in the
 expansion yet, the collision tier takes it, with progress, or its case closes. -/
-theorem collisionCases_nodeEq {registry : GRuleRegistry Sig}
-    (hs : registry.theory.constructorStructural = true) {D : CriteriaData Sig} {next : Supply}
-    {ctx : Ctx Sig} {s t : TimeMetaId} {a b : Checker.Node Sig} {x : TermMetaId}
+theorem collisionCases_nodeEq {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {next : Supply} {ctx : Ctx Sig} {s t : TimeMetaId} {a b : Checker.Node Sig} {x : TermMetaId}
     (hcls : s = t ∨ classRep (slotClasses ctx) s.val = classRep (slotClasses ctx) t.val)
     (hab : (a, b) ∈ nodePairs ctx s t) (hrule : ∀ p ∈ nodePairs ctx s t, p.1.rule = p.2.rule)
     (hx : x ∈ a.rule.rule.params) (hdiff : a.σ x ≠ b.σ x)
-    (hnew : Constraint.eqTerm (a.σ x) (b.σ x) ∉ readCtx ctx) :
+    (hnew : (Constraint.eqTerm (a.σ x) (b.σ x)).toNormal registry.theory ∉ readCtx ctx) :
     ∃ cases, collisionCases registry D next ctx (.nodeEq s t) (readCtx ctx) = some cases := by
   obtain ⟨c, hck, E, hE, hk⟩ : ∃ c : Supply × Ctx Sig,
       checkReductionFromR registry D next ctx (.nodeEq s t) = some [c] ∧
@@ -474,8 +542,7 @@ theorem collisionCases_nodeEq {registry : GRuleRegistry Sig}
       List.length_map, Nat.add_sub_cancel, List.take_left', List.any_eq_true]
     have hnode : (Constraint.eqTerm (a.σ x) (b.σ x) : Constraint Sig).isNode = false := rfl
     refine ⟨_, List.mem_map_of_mem hk, ?_⟩
-    rw [Constraint.toNormal_of_structural hs]
-    simp [hnode, hnew]
+    simp [Constraint.isNode_toNormal, hnode, hnew]
   unfold collisionCases prunedCasesR
   simp only [checkReductionFromG, hck, Option.map_some, 
     ]
@@ -659,8 +726,8 @@ the leaf's definitions do not equate, give a move**: `nodeEq` on their slots, wh
 collision tier proposes (the nodes at the two slots have one rule: two rules at one slot are
 closed); its case adds the equation of the two patterns, which the leaf does not have, since it
 passed the condition on equations. -/
-theorem acceptedMoves_ne_nil_of_nodes {registry : GRuleRegistry Sig}
-    (hs : registry.theory.constructorStructural = true) {D : CriteriaData Sig} {l : OpenLeaf Sig}
+theorem acceptedMoves_ne_nil_of_nodes {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {l : OpenLeaf Sig}
     {cert : Certificate Sig} {u w : TimeMetaId} {a b : Checker.Node Sig} {x : TermMetaId}
     (hopen : leafCloses registry l.ctx = false)
     (heq : equationFailure registry (View.of registry (readCtx l.ctx) cert) (readCtx l.ctx) = none)
@@ -683,14 +750,24 @@ theorem acceptedMoves_ne_nil_of_nodes {registry : GRuleRegistry Sig}
   have hdiff : a.σ x ≠ b.σ x := fun h => by
     rw [h] at hne
     simp [equated] at hne
-  have hnew : Constraint.eqTerm (a.σ x) (b.σ x) ∉ readCtx l.ctx := fun h => by
+  -- the leaf lacks the equation as the checker writes it: it would be equated, and with it the
+  -- equation (`Search.equated_of_toNormal_eqTerm`)
+  have hnew : (Constraint.eqTerm (a.σ x) (b.σ x)).toNormal registry.theory ∉ readCtx l.ctx := by
+    intro h
+    obtain ⟨a', b', hab'⟩ : ∃ a' b', (Constraint.eqTerm (a.σ x) (b.σ x)).toNormal
+        registry.theory = Constraint.eqTerm a' b' := by
+      rcases Constraint.toNormal_eqTerm registry.theory (a.σ x) (b.σ x) with h' | h'
+      · exact ⟨_, _, h'⟩
+      · exact ⟨_, _, h'⟩
+    rw [hab'] at h
     have := equated_of_equationFailure heq h
     rw [show (View.of registry (readCtx l.ctx) cert).defs =
-      ctxDefs registry.theory (readCtx l.ctx) from rfl, hne] at this
+      ctxDefs registry.theory (readCtx l.ctx) from rfl,
+      Search.equated_of_toNormal_eqTerm registry _ _ hab', hne] at this
     cases this
   have hmove := nodeEqMove?_eq_some hab hx hne
   have hmem := nodeEq_mem_nodeEqMoves hpair hmove
-  obtain ⟨cases, hc⟩ := collisionCases_nodeEq hs (D := D) (next := l.next) hcls hab
+  obtain ⟨cases, hc⟩ := collisionCases_nodeEq (D := D) (next := l.next) hcls hab
     hrule hx hdiff hnew
   exact acceptedMoves_ne_nil_of_collision
     (by simp only [collisionMoves, List.mem_append, hmem, true_or, or_true]) hc
@@ -746,7 +823,7 @@ patterns differ, and the two nodes are a pair of instances of one step: at one s
 twice, or at two of one class, in the order of their numbers.  So `nodeEq` on them is a move
 (`acceptedMoves_ne_nil_of_nodes`). -/
 theorem acceptedMoves_ne_nil_of_twoInstances {registry : GRuleRegistry Sig}
-    (hs : registry.theory.constructorStructural = true) {D : CriteriaData Sig}
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {R : GLawfulProtocolRule Sig}
     {s t : TimeMetaId} (hopen : leafCloses registry l.ctx = false)
     (hf : leafFailure registry D lemmas l = .ok (some (.graph (.twoInstances R s t)))) :
@@ -802,9 +879,9 @@ theorem acceptedMoves_ne_nil_of_twoInstances {registry : GRuleRegistry Sig}
     have hmem : ∀ N, Constraint.node n₁.slot N ∈ l.ctx → N ∈ nodesAt l.ctx n₁.slot := fun N hN =>
       List.mem_filterMap.mpr ⟨_, hN, by simp⟩
     rcases mem_unorderedPairs_of_ne (hmem _ hNa) (hmem _ hNb) hNab with hab | hab
-    · exact acceptedMoves_ne_nil_of_nodes hs hopen heq hpair
+    · exact acceptedMoves_ne_nil_of_nodes hopen heq hpair
         (by simpa [nodePairs, instancePairs] using hab) hRab hx hne
-    · exact acceptedMoves_ne_nil_of_nodes hs hopen heq hpair
+    · exact acceptedMoves_ne_nil_of_nodes hopen heq hpair
         (by simpa [nodePairs, instancePairs] using hab) hRab.symm hxb' hne'
   · -- two slots of one class: the pair in the order of their numbers
     have hval : n₁.slot.val ≠ n₂.slot.val := fun h => hst (TimeMetaId.eq_of_val_eq h)
@@ -816,9 +893,9 @@ theorem acceptedMoves_ne_nil_of_twoInstances {registry : GRuleRegistry Sig}
           List.mem_map.mpr ⟨_, List.mem_filterMap.mpr ⟨_, hB, by simp⟩, rfl⟩⟩
     rcases Nat.lt_or_gt_of_ne hval with hlt | hlt
     · have hpair := mem_identifiedInstances_of_lt (X := l.ctx) hNa hNb hlt hcls
-      exact acceptedMoves_ne_nil_of_nodes hs hopen heq hpair (hnp hst hNa hNb) hRab hx hne
+      exact acceptedMoves_ne_nil_of_nodes hopen heq hpair (hnp hst hNa hNb) hRab hx hne
     · have hpair := mem_identifiedInstances_of_lt (X := l.ctx) hNb hNa hlt hcls.symm
-      exact acceptedMoves_ne_nil_of_nodes hs hopen heq hpair (hnp (Ne.symm hst) hNb hNa) hRab.symm
+      exact acceptedMoves_ne_nil_of_nodes hopen heq hpair (hnp (Ne.symm hst) hNb hNa) hRab.symm
         hxb' hne'
 
 /-! ## A negated equation whose sides are equated -/

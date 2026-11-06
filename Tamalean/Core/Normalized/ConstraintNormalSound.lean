@@ -177,6 +177,103 @@ theorem Constraint.isNode_toNormal (T : GTheory Sig) (c : Constraint Sig) :
   · rfl
   · cases c <;> rfl
 
+/-! ## The parts of a formula -/
+
+/-- **A formula is written as it is** exactly over a carrier whose constructors have no equations,
+where each of its atoms is argument-wise only, or where its normal form is itself. -/
+theorem Constraint.toNormal_formula_eq_iff (T : GTheory Sig) (φ : NNFFormula Sig) :
+    (Constraint.formula φ).toNormal T = .formula φ ↔
+      (T.constructorStructural = true ∨ φ.argwiseOnly T = true ∨ φ.toNormal T [] = φ) := by
+  unfold Constraint.toNormal
+  split
+  · rename_i h
+    simp only [Bool.or_eq_true, Constraint.argwiseOnly] at h
+    simp only [true_iff]
+    rcases h with h | h
+    · exact .inl h
+    · exact .inr (.inl h)
+  · rename_i h
+    simp only [Bool.or_eq_true, Constraint.argwiseOnly, not_or] at h
+    dsimp only
+    simp only [Constraint.formula.injEq]
+    constructor
+    · exact fun e => .inr (.inr e)
+    · rintro (e | e | e)
+      · exact absurd e h.1
+      · exact absurd e h.2
+      · exact e
+
+/-- **The parts of a conjunction or a disjunction written as it is are written as they are**: the
+normal form of a formula is that of each part, under the same binders. -/
+theorem Constraint.toNormal_formula_parts {T : GTheory Sig} {a b : NNFFormula Sig}
+    (h : (Constraint.formula (.and a b)).toNormal T = .formula (.and a b) ∨
+      (Constraint.formula (.or a b)).toNormal T = .formula (.or a b)) :
+    (Constraint.formula a).toNormal T = .formula a ∧
+      (Constraint.formula b).toNormal T = .formula b := by
+  simp only [Constraint.toNormal_formula_eq_iff] at h ⊢
+  rcases h with (h | h | h) | (h | h | h)
+  · exact ⟨.inl h, .inl h⟩
+  · simp only [NNFFormula.argwiseOnly, Bool.and_eq_true] at h
+    exact ⟨.inr (.inl h.1), .inr (.inl h.2)⟩
+  · simp only [NNFFormula.toNormal, NNFFormula.and.injEq] at h
+    exact ⟨.inr (.inr h.1), .inr (.inr h.2)⟩
+  · exact ⟨.inl h, .inl h⟩
+  · simp only [NNFFormula.argwiseOnly, Bool.and_eq_true] at h
+    exact ⟨.inr (.inl h.1), .inr (.inl h.2)⟩
+  · simp only [NNFFormula.toNormal, NNFFormula.or.injEq] at h
+    exact ⟨.inr (.inr h.1), .inr (.inr h.2)⟩
+
+/-! ## Equations -/
+
+/-- **An equation is written as it is, or with each side as the engine reads a term**
+(`normNodeTerm`): it binds no variable. -/
+theorem Constraint.toNormal_eqTerm (T : GTheory Sig) (a b : Sig.GTermPattern) :
+    (Constraint.eqTerm a b).toNormal T = Constraint.eqTerm a b ∨
+      (Constraint.eqTerm a b).toNormal T =
+        Constraint.eqTerm (normNodeTerm T a) (normNodeTerm T b) := by
+  unfold Constraint.toNormal
+  split
+  · exact .inl rfl
+  · right
+    simp [Constraint.eqTerm, NNFFormula.toNormal, FormulaAtom.toNormal]
+
+/-- **A pattern without a destructor has a normal form as its instance under normal forms**
+(`evalNormal`), over a carrier argument-wise at every symbol that is no destructor. -/
+theorem evalNormal_of_constructorOnly {T : GTheory Sig}
+    (hargwise : ∀ f, Sig.isDestructor f = false → T.argwise f = true) :
+    ∀ p : Sig.GTermPattern, p.constructorOnly = true → evalNormal T p = true := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar _ | fresh _ | const _ => intro _; rfl
+  | func f args ih =>
+      intro h
+      simp only [GTermPattern.constructorOnly_func, Bool.and_eq_true, Bool.not_eq_eq_eq_not,
+        Bool.not_true, List.all_eq_true] at h
+      have hl : ∀ ps : List Sig.GTermPattern, (∀ a ∈ ps, evalNormal T a = true) →
+          evalNormalList T ps = true := by
+        intro ps hps
+        induction ps with
+        | nil => rfl
+        | cons q qs ihq =>
+            simp only [evalNormalList, Bool.and_eq_true]
+            exact ⟨hps q List.mem_cons_self, ihq fun a ha => hps a (List.mem_cons_of_mem _ ha)⟩
+      have hf : T.argwise f = true := hargwise f h.1
+      show (T.argwise f && evalNormalList T args) = true
+      rw [hf, hl args fun a ha => ih a ha (h.2 a ha)]
+      rfl
+
+/-- **An equation without destructors is written as it is**, over a carrier argument-wise at
+every symbol that is no destructor: every application in it is at such a symbol
+(`Constraint.toNormal_of_argwiseOnly`). -/
+theorem Constraint.toNormal_eqTerm_of_constructorOnly {T : GTheory Sig}
+    (hargwise : ∀ f, Sig.isDestructor f = false → T.argwise f = true) {a b : Sig.GTermPattern}
+    (ha : a.constructorOnly = true) (hb : b.constructorOnly = true) :
+    (Constraint.eqTerm a b).toNormal T = Constraint.eqTerm a b :=
+  Constraint.toNormal_of_argwiseOnly (by
+    simp only [Constraint.eqTerm, Constraint.argwiseOnly, NNFFormula.argwiseOnly,
+      Bool.and_eq_true]
+    exact ⟨evalNormal_of_constructorOnly hargwise a ha, evalNormal_of_constructorOnly hargwise b hb⟩)
+
 /-! ## The names -/
 
 /-- A metavariable of an action in normal form is one of the action. -/

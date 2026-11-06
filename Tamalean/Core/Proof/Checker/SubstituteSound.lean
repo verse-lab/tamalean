@@ -561,6 +561,26 @@ theorem Constraint.mem_timeMetas_substituteNormal (T : GTheory Sig) {x : TermMet
   · rw [Constraint.timeMetas_toNormal] at hy
     exact Constraint.mem_timeMetas_substitute T hy
 
+/-- **A constraint that loses `?x` when it is replaced changes as the checker writes it**, over
+every carrier: what the checker writes names no metavariable the substitution does not
+(`Constraint.mem_termMetas_toNormal`). -/
+theorem Constraint.substituteNormal_ne {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern}
+    {c : Constraint Sig} (hx : x ∈ c.termMetas)
+    (hgone : x ∉ (c.substitute T x t).termMetas) : c.substituteNormal T x t ≠ c := by
+  have hne : c.substitute T x t ≠ c := fun h => hgone (by rw [h]; exact hx)
+  have hcx : c.termMetas.contains x = true := List.contains_iff_mem.mpr hx
+  intro h
+  unfold Constraint.substituteNormal at h
+  by_cases hs : T.constructorStructural = true
+  · rw [ite_eq_left hs] at h
+    exact hne h
+  · rw [ite_eq_right hs] at h
+    simp only [hcx, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
+    by_cases he : c.substitute T x t = c
+    · exact hne he
+    · rw [ite_eq_right he] at h
+      exact hgone (Constraint.mem_termMetas_toNormal T (by rw [h]; exact hx))
+
 /-- A metavariable of a pattern is below a supply raised above an equation of the pattern. -/
 theorem lt_over_eqTerm (next : Supply) (a : Sig.GTermPattern) {t : Sig.GTermPattern}
     {m : TermMetaId} (hm : m ∈ t.metas) :
