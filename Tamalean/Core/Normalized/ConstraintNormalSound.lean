@@ -343,4 +343,137 @@ theorem Constraint.toNormal_formula_of_noDestructor {T : GTheory Sig}
   · dsimp only
     rw [φ.toNormal_of_noDestructor hT [] h]
 
+/-! ## Written once, written for good
+
+Every part of the normal form is read as itself again (`normNodeTerm_idem`), and an atom the
+normal form leaves as written for a bound variable still mentions it, while one it normalizes
+mentions none: so the normal form of a constraint is its own normal form
+(`Constraint.toNormal_idem`). -/
+
+/-- An action in normal form is its own normal form. -/
+theorem _root_.Tamalean.Core.GActionPattern.normNode_idem (T : GTheory Sig)
+    (A : GActionPattern Sig) : (A.normNode T).normNode T = A.normNode T := by
+  cases A <;> simp [GActionPattern.normNode, normNodeTerm_idem, List.map_map, Function.comp_def]
+
+/-- A list of metavariables none of which is bound stays so in normal form. -/
+private theorem any_bound_false {l l' : List TermMetaId} {bound : List TermMetaId}
+    (hsub : ∀ m ∈ l', m ∈ l) (h : ¬ l.any bound.contains = true) :
+    l'.any bound.contains = false := by
+  rw [Bool.eq_false_iff]
+  intro hc
+  obtain ⟨m, hm, hb⟩ := List.any_eq_true.mp hc
+  exact h (List.any_eq_true.mpr ⟨m, hsub m hm, hb⟩)
+
+/-- **An atom in normal form is its own normal form.** -/
+theorem _root_.Tamalean.Core.FormulaAtom.toNormal_idem (T : GTheory Sig)
+    (bound : List TermMetaId) (a : FormulaAtom Sig) :
+    (a.toNormal T bound).toNormal T bound = a.toNormal T bound := by
+  cases a with
+  | action A i =>
+      by_cases h : A.metas.any bound.contains = true
+      · simp only [FormulaAtom.toNormal, h, ↓reduceIte]
+      · have h' := any_bound_false (fun m hm => GActionPattern.mem_metas_normNode T hm) h
+        simp only [FormulaAtom.toNormal, h, h', Bool.false_eq_true, ↓reduceIte,
+          GActionPattern.normNode_idem]
+  | mEq l r =>
+      by_cases h : (l.metas.any bound.contains || r.metas.any bound.contains) = true
+      · simp only [FormulaAtom.toNormal, h, ↓reduceIte]
+      · simp only [Bool.or_eq_true, not_or] at h
+        have hl := any_bound_false (fun m hm => mem_metas_normNodeTerm T hm) h.1
+        have hr := any_bound_false (fun m hm => mem_metas_normNodeTerm T hm) h.2
+        simp only [FormulaAtom.toNormal, Bool.or_eq_true, h.1, h.2, hl, hr, or_self,
+          Bool.false_eq_true, ↓reduceIte, normNodeTerm_idem]
+  | tLt i j => rfl
+  | tEq i j => rfl
+
+/-- **A formula in normal form is its own normal form.** -/
+theorem _root_.Tamalean.Core.NNFFormula.toNormal_idem (T : GTheory Sig) :
+    ∀ (φ : NNFFormula Sig) (bound : List TermMetaId),
+      (φ.toNormal T bound).toNormal T bound = φ.toNormal T bound
+  | .tt, _ => rfl
+  | .ff, _ => rfl
+  | .atom b a, bound => by
+      simp only [NNFFormula.toNormal, FormulaAtom.toNormal_idem]
+  | .and l r, bound => by
+      simp only [NNFFormula.toNormal, l.toNormal_idem T bound, r.toNormal_idem T bound]
+  | .or l r, bound => by
+      simp only [NNFFormula.toNormal, l.toNormal_idem T bound, r.toNormal_idem T bound]
+  | .allM k x f, bound => by simp only [NNFFormula.toNormal, f.toNormal_idem T (x :: bound)]
+  | .exM k x f, bound => by simp only [NNFFormula.toNormal, f.toNormal_idem T (x :: bound)]
+  | .allT i f, bound => by simp only [NNFFormula.toNormal, f.toNormal_idem T bound]
+  | .exT i f, bound => by simp only [NNFFormula.toNormal, f.toNormal_idem T bound]
+
+/-- **A constraint in normal form is its own normal form.** -/
+theorem Constraint.toNormal_idem (T : GTheory Sig) (c : Constraint Sig) :
+    (c.toNormal T).toNormal T = c.toNormal T := by
+  by_cases h : (T.constructorStructural || c.argwiseOnly T) = true
+  · have hc : c.toNormal T = c := by simp only [Constraint.toNormal, h, ↓reduceIte]
+    rw [hc, hc]
+  · -- the normal form of a constraint the normal form gives is that constraint, or the normal form
+    -- of its parts again, which are their own
+    have again : ∀ d : Constraint Sig,
+        (∀ _ : ¬(T.constructorStructural || d.argwiseOnly T) = true, d.toNormal T = d) →
+        d.toNormal T = d := by
+      intro d hd
+      by_cases h' : (T.constructorStructural || d.argwiseOnly T) = true
+      · simp only [Constraint.toNormal, h', ↓reduceIte]
+      · exact hd h'
+    cases c with
+    | formula φ =>
+        have hc : (Constraint.formula φ).toNormal T = .formula (φ.toNormal T []) := by
+          simp only [Constraint.toNormal, h, Bool.false_eq_true, ↓reduceIte]
+        rw [hc]
+        refine again _ fun h' => ?_
+        simp only [Constraint.toNormal, h', Bool.false_eq_true, ↓reduceIte,
+          NNFFormula.toNormal_idem]
+    | termCondition c =>
+        have hc : (Constraint.termCondition c).toNormal T = .termCondition (c.toNormal T) := by
+          simp only [Constraint.toNormal, h, Bool.false_eq_true, ↓reduceIte]
+        rw [hc]
+        refine again _ fun _ => ?_
+        cases c <;> simp [Constraint.toNormal, GTermCondition.toNormal, normNodeTerm_idem]
+    | node s n =>
+        have hc : (Constraint.node s n).toNormal T = .node s (n.toNormal T) := by
+          simp only [Constraint.toNormal, h, Bool.false_eq_true, ↓reduceIte]
+        rw [hc]
+        refine again _ fun _ => ?_
+        simp [Constraint.toNormal, Node.toNormal, Function.comp_def, normNodeTerm_idem]
+    | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ =>
+        simp only [Constraint.toNormal, ite_self]
+
+/-! ## Normal contexts -/
+
+/-- **Every constraint of the context is in normal form**: it is its own normal form
+(`Constraint.toNormal`).  What the normal form leaves as written is so by definition: a
+normal-form condition, an edge, a chain, an atom of a formula over a variable the formula binds,
+and a term whose normal form `normNodeTerm` refuses. -/
+@[expose] def Ctx.Normal (T : GTheory Sig) (ctx : Ctx Sig) : Prop := ∀ c ∈ ctx, c.toNormal T = c
+
+theorem Ctx.Normal.append {T : GTheory Sig} {X ctx : Ctx Sig} (hX : Ctx.Normal T X)
+    (h : Ctx.Normal T ctx) : Ctx.Normal T (X ++ ctx) := fun c hc =>
+  (List.mem_append.mp hc).elim (hX c) (h c)
+
+theorem Ctx.Normal.of_subset {T : GTheory Sig} {ctx ctx' : Ctx Sig} (h : Ctx.Normal T ctx)
+    (hs : ∀ c ∈ ctx', c ∈ ctx) : Ctx.Normal T ctx' := fun c hc => h c (hs c hc)
+
+theorem Ctx.Normal.filter {T : GTheory Sig} {ctx : Ctx Sig} (h : Ctx.Normal T ctx)
+    (keep : Constraint Sig → Bool) : Ctx.Normal T (ctx.filter keep) :=
+  h.of_subset fun _ hc => (List.mem_filter.mp hc).1
+
+/-- Constraints written in normal form are in normal form. -/
+theorem Ctx.normal_map_toNormal (T : GTheory Sig) (X : Ctx Sig) :
+    Ctx.Normal T (X.map (Constraint.toNormal T)) := by
+  intro c hc
+  obtain ⟨d, -, rfl⟩ := List.mem_map.mp hc
+  exact Constraint.toNormal_idem T d
+
+/-- **Over a carrier whose constructors have no equations, every context is in normal form.** -/
+theorem Ctx.normal_of_structural {T : GTheory Sig} (h : T.constructorStructural = true)
+    (ctx : Ctx Sig) : Ctx.Normal T ctx := fun c _ => Constraint.toNormal_of_structural h c
+
+/-- The Boolean test of normal form (`ctxNormalB`) decides it. -/
+theorem ctxNormalB_iff (T : GTheory Sig) (ctx : Ctx Sig) :
+    ctxNormalB T ctx = true ↔ Ctx.Normal T ctx := by
+  simp [ctxNormalB, Ctx.Normal, List.all_eq_true]
+
 end Tamalean.Core.Refutation.Checker
