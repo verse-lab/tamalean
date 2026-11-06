@@ -1010,13 +1010,12 @@ a context that places `KD t` in a state, or records it as the conclusion of a st
 instance of which has a fresh name, is realized by no trace the criterion keeps: a `t` whose open
 normal form after the context's definitions applies no destructor and has no fresh name and
 public-sorted variables only.  A step concludes the fact, which the criterion forbids: the value
-of `t` has the normal form of the value of its open normal form, by the carrier's open-comparison
-law (`GTheory.freshSubstStable`); a public-sorted variable is valued as a public constant; and the
-normal form of a destructor-free instance without a fresh name has none either (the carrier's
-construction laws, `laws`). -/
+of `t` has the normal form of the value of its reading after the definitions (`res`); a
+public-sorted variable is valued as a public constant; and the normal form of a destructor-free
+instance without a fresh name has none either (the carrier's construction laws, `laws`). -/
 @[expose] def kdFresh (laws : registry.theory.ConstructionLaws) {Pre : GDetailedTrace Sig → Prop} :
     ForbiddenPattern registry (fun dt => Pre dt ∧ freshNamesCriterion dt) :=
-  ForbiddenPattern.ofFactResolved "kdFresh" (kdFreshShape registry.theory)
+  ForbiddenPattern.ofFactResolved "kdFresh" kdFreshShape
     fun {dt} hn tv res isPub hres hpub F hbad st hst hF => by
       cases F with
       | KD p =>
@@ -1028,14 +1027,7 @@ construction laws, `laws`). -/
           have hff : (registry.theory.normTerm (p.eval tv)).freshFree = true := by
             simp only [kdFreshShape, Bool.and_eq_true, List.all_eq_true] at hbad
             obtain ⟨⟨hq, hco⟩, hm⟩ := hbad
-            have hb : (res p).freshBelow (res p).freshCeil = true :=
-              GTermPattern.freshBelow_of_freshCeil_le _ (Nat.le_refl _)
-            have hstab := registry.theory.freshSubstStable
-              (fun n => if (res p).freshCeil ≤ n then tv ⟨n - (res p).freshCeil⟩ else .fresh n)
-              _ _ (registry.theory.normTerm_idempotent ((res p).encodeMetas (res p).freshCeil))
-            rw [GTermPattern.encodeMetas_substFresh _ tv _ hb,
-              ← GTermPattern.decodeMetas_eval] at hstab
-            rw [← hres p, ← hstab, GTermPattern.evalT_normalize_valuation]
+            rw [← hres p, GTermPattern.evalT_normalize_valuation]
             exact laws.freshFree _
               (GTermPattern.destructorFree_eval _ hco fun m hmq =>
                 GTerm.DestructorFree.of_isConst (hpub m (hm m hmq)))

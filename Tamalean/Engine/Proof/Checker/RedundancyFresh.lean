@@ -85,22 +85,20 @@ variable {Sig : GProtocolSignature}
 
 /-! ## The forbidden pattern `kdFresh` -/
 
-/-- The fact shape the criterion rules out, in a state and as a conclusion of a step, over the
-carrier `T`: `KD t` for a `t` no instance of which has a fresh name.  That is a `t` whose open
-normal form after the substitution `res` of the context's definitions (its variables encoded as
-fresh atoms above every atom it mentions, normalized, and read back: `GTermPattern.decodeMetas`)
-applies no destructor and has no fresh name and no variable but public-sorted ones (`isPub`),
-which stand for public constants.  A fresh-sorted variable stands for a fresh name, and an
-unsorted one may stand for a term with one, so `KD` of a term whose normal form has either is not
-ruled out; one that normalization cancels does not count (`('g'^~x)^inv(~x)` is `'g'`).  This is
-Tamarin's test (`neverContainsFreshPriv`: no variable of sort message or fresh), which it applies
-after its substitution, to terms it keeps in normal form. -/
-def kdFreshShape (T : GTheory Sig) : ForbiddenPattern.ResolvedFactShape Sig :=
+/-- The fact shape the criterion rules out, in a state and as a conclusion of a step: `KD t` for a
+`t` no instance of which has a fresh name.  That is a `t` that after the context's definitions,
+read in open normal form (`res`, the checker's `resolveNorm`), applies no destructor and has no
+fresh name and no variable but public-sorted ones (`isPub`), which stand for public constants.  A
+fresh-sorted variable stands for a fresh name, and an unsorted one may stand for a term with one,
+so `KD` of a term whose normal form has either is not ruled out; one that normalization cancels
+does not count (`('g'^~x)^inv(~x)` is `'g'`).  This is Tamarin's test (`neverContainsFreshPriv`:
+no variable of sort message or fresh), which it applies after its substitution, to terms it keeps
+in normal form. -/
+def kdFreshShape : ForbiddenPattern.ResolvedFactShape Sig :=
   fun res isPub F => match F with
     | .KD p =>
         let q := res p
-        let n := GTermPattern.decodeMetas q.freshCeil (T.normTerm (q.encodeMetas q.freshCeil))
-        n.freshFree && n.constructorOnly && n.metas.all isPub
+        q.freshFree && q.constructorOnly && q.metas.all isPub
     | _ => false
 
 end Tamalean.Core

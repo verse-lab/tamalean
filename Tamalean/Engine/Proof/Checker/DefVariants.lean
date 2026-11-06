@@ -7,7 +7,7 @@ public import Tamalean.Engine.Proof.Checker.SolveFor
 # The variants of a term whose normal form a constraint asks for
 
 A context may define a metavariable as an application of a symbol with a table of variants
-(`GTheory.variants`): `?x = exp(exp('g', ~a), ?y)`, say.  Two constraints ask what the normal
+(`GTheory.variants`): `?x = exp('g', ~a·?y)`, say.  Two constraints ask what the normal
 form of such a term is:
 
 * a **sort condition**: `~x` is a fresh name, from a `Fr` premise, and is equated with the end
