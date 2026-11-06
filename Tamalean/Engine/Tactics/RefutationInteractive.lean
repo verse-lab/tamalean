@@ -2235,8 +2235,9 @@ trace of the model will do, and the goal is closed through the bridge
 When the search succeeds, no non-redundant trace proves the goal: a goal over non-redundant
 traces is false.  For a goal over every trace, where the bridge applies to the formula, no trace
 proves it, and it is false; where it does not (the formula mentions `KU`, say), a redundant trace
-still may, and the report says that, and that a trace can be supplied with `witness w`.  When no
-leaf gives a trace, the report says why the leaf it reports gives none.
+still may, and the report says that, and that a trace can be supplied with `witness w`.  When the
+search gives no trace, the report says why: the search ran out of fuel, or the trace of the first
+leaf it stopped at for want of a move fails, and why.
 
 **Against the full attacker** (`registry.withDestructorConstructions`) the goal is proved from the
 same goal against the registry's attacker, whose trace is one of the full attacker's, by the
@@ -2411,8 +2412,8 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
             the full attacker does not apply ({o.why}): a trace in which the attacker applies a \
             destructor may still be {if goal.attack then "an attack" else "a witness"}.\n"
         | _ => ""
-      throwError "certify: no {noun} trace: the search for a proof of {searchedFor} failed, \
-        and none of its open leaves gives a trace.  Its report:\n{msg}\n{fullNote}{baseNote}\
+      throwError "certify: no {noun} trace: the search for a proof of {searchedFor} failed and \
+        gave no trace.  Its report:\n{msg}\n{fullNote}{baseNote}\
         (supply the trace by hand with `witness w`.)"
   | some (.ok (w, steps, text, note?)) =>
       -- a trace found over the model without its ground equations: the same check over the
