@@ -764,6 +764,61 @@ def checkRuleMismatchAtEqualSlots (ctx : Ctx Sig) : Bool :=
           | _ => false
     | _ => false
 
+/-- **The compiled form of `checkRuleMismatchAtEqualSlots`**: a time equality pairs only the nodes
+at its two slots (`nodesAt`), where the test pairs every two constraints of the context for it.
+Compiled code runs this form in place of the test (`checkRuleMismatchAtEqualSlots_eq_fast`,
+`@[csimp]`); the kernel evaluates the test. -/
+def checkRuleMismatchAtEqualSlotsFast (ctx : Ctx Sig) : Bool :=
+  ctx.any fun c => match c with
+    | .formula (.atom true (.tEq left right)) =>
+        (nodesAt ctx left).any fun n => (nodesAt ctx right).any fun m => decide (m.rule ≠ n.rule)
+    | _ => false
+
+/-- The nodes `nodesAt` returns at a slot are the context's nodes there. -/
+private theorem mem_nodesAt_iff {ctx : Ctx Sig} {slot : TimeMetaId} {n : Node Sig} :
+    n ∈ nodesAt ctx slot ↔ Constraint.node slot n ∈ ctx := by
+  simp only [nodesAt, List.mem_filterMap]
+  constructor
+  · rintro ⟨c, hc, hcn⟩
+    cases c with
+    | node s n' =>
+        simp only at hcn
+        split at hcn
+        · cases hcn
+          subst_vars
+          exact hc
+        · cases hcn
+    | formula _ | termCondition _
+    | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ => cases hcn
+  · intro h
+    exact ⟨_, h, by simp⟩
+
+/-- **The compiled form is the test**: a time equality has two nodes of different rules at its
+two slots, in either orientation, exactly when it has a node at its left slot and one of another
+rule at its right slot. -/
+@[csimp] theorem checkRuleMismatchAtEqualSlots_eq_fast :
+    @checkRuleMismatchAtEqualSlots = @checkRuleMismatchAtEqualSlotsFast := by
+  funext Sig ctx
+  rw [Bool.eq_iff_iff]
+  simp only [checkRuleMismatchAtEqualSlots, checkRuleMismatchAtEqualSlotsFast, List.any_eq_true]
+  refine exists_congr fun c => and_congr_right fun _ => ?_
+  split
+  · simp only [List.any_eq_true, mem_nodesAt_iff, decide_eq_true_eq]
+    constructor
+    · rintro ⟨d, hd, hdc⟩
+      split at hdc
+      · obtain ⟨e, he, hec⟩ := List.any_eq_true.mp hdc
+        split at hec
+        · simp only [decide_eq_true_eq] at hec
+          obtain ⟨⟨rfl, rfl⟩ | ⟨rfl, rfl⟩, hne⟩ := hec
+          · exact ⟨_, hd, _, he, hne⟩
+          · exact ⟨_, he, _, hd, Ne.symm hne⟩
+        · cases hec
+      · cases hdc
+    · rintro ⟨n, hn, m, hm, hne⟩
+      exact ⟨_, hn, List.any_eq_true.mpr ⟨_, hm, by simp [hne]⟩⟩
+  · rfl
+
 /-- The two universal-negative action shapes `checkUniversalNegativeAction` recognizes: a cheap
 shape test, so the closer pairs only these constraints with the observed actions. -/
 def isUnivNegShape : Constraint Sig → Bool
