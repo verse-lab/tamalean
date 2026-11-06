@@ -1017,8 +1017,11 @@ def leafData (tactic : String) (registry : Expr) (criteria? : Option Expr)
   let heuristic? ← match heuristic? with
     | some h => pure (some h)
     | none => defaultHeuristic? registry
+  -- with the cases of the model's sources where the heuristic reads them
   let D ← match heuristic? with
-    | some h => mkAppM ``CriteriaData.withHeuristic #[D, h]
+    | some h => do
+        let h ← mkAppM ``Tamalean.Core.Refutation.Search.Heuristic.withSources #[registry, D, h]
+        mkAppM ``CriteriaData.withHeuristic #[D, h]
     | none => pure D
   return { D, graph? }
 

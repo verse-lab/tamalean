@@ -127,6 +127,29 @@ example : ModuloTheory.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify ranked_by (.tamarinSmart registry)
 
+/-! ## Tamarin's loop breakers
+
+The loop breakers of `Heuristic.tamarinSmart` are Tamarin's: for this model, Tamarin 1.12.0
+prints `loop breaker: [0]` for `Step`, `[1]` for `Walk` and `[0]` for `Ping`.  `Step` and `Walk`
+supply their own premise; `Ping` and `Pong` supply each other's, and the depth-first search meets
+the cycle at `Ping`'s premise. -/
+
+tamarin_theory Loops
+functions: f/1
+rule Start: [ Fr(~s) ] --> [ Gen(~s, ~s), Out(~s) ]
+rule Step: [ Gen(s, c) ] --[ Key(c) ]-> [ Gen(s, f(c)) ]
+rule Stop: [ Gen(s, k) ] --> [ !Final(k) ]
+rule Open: [ In(k), Fr(~l) ] --> [ Walk(~l, k) ]
+rule Walk: [ !Final(z), Walk(l, k) ] --[ At(l, k) ]-> [ Walk(l, f(k)) ]
+rule Ping: [ Pong(x), In(y) ] --> [ Ping(f(x)) ]
+rule Pong: [ In(y), Ping(x) ] --> [ Pong(x) ]
+end
+
+#guard TamarinRanking.loopBreakers Loops.registry == [("Step", 0), ("Walk", 1), ("Ping", 0)]
+
+-- a model without a loop has none
+#guard TamarinRanking.loopBreakers Wrap.registry == []
+
 /-! ## A model's own heuristic -/
 
 section Instance
