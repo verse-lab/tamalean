@@ -57,8 +57,8 @@ example {Sig : GProtocolSignature} (ctx : Ctx Sig) (memo : Search.Memo Sig) (nex
 
 /-! ## One lemma under each order
 
-Nonce secrecy under a key the protocol never sends: the search's own order closes it in 12 nodes,
-and each built-in order in 13, by an extra premise step. -/
+Nonce secrecy under a key the protocol never sends: the search's own order closes it in 8 nodes,
+and each built-in order in 9, by an extra premise step. -/
 
 tamarin_theory Wrap
 builtins: symmetric-encryption
@@ -67,9 +67,9 @@ rule Send: [ !Key(k), Fr(~m) ] --[ Secret(~m) ]-> [ Out(senc(~m, k)) ]
 end
 
 /--
-info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 8 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 4, freshUnique 3, openExistsAction 1, substitute 1; 1 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 2 of them below a freshUnique at its case
+info: certify: census: solveAction 4, openExistsAction 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
@@ -79,9 +79,9 @@ example : ModuloTheory.Holds registry
   certify
 
 /--
-info: certify: plan of 13 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 9 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 4, freshUnique 3, openExistsAction 1, solvePremise 1, substitute 1; 1 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 2 of them below a freshUnique at its case
+info: certify: census: solveAction 4, openExistsAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
@@ -91,9 +91,9 @@ example : ModuloTheory.Holds registry
   certify ranked_by .oldestFirst
 
 /--
-info: certify: plan of 13 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 9 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 4, freshUnique 3, openExistsAction 1, solvePremise 1, substitute 1; 1 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 2 of them below a freshUnique at its case
+info: certify: census: solveAction 4, openExistsAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
@@ -103,9 +103,9 @@ example : ModuloTheory.Holds registry
   certify ranked_by .fewestCases
 
 /--
-info: certify: plan of 13 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 9 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 4, freshUnique 3, openExistsAction 1, solvePremise 1, substitute 1; 1 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 2 of them below a freshUnique at its case
+info: certify: census: solveAction 4, openExistsAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
@@ -123,9 +123,9 @@ local instance : DefaultHeuristic Wrap.registry := ⟨.fewestCases⟩
 
 -- `certify` takes the instance: the plan is the one `ranked_by .fewestCases` gives
 /--
-info: certify: plan of 13 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 9 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 4, freshUnique 3, openExistsAction 1, solvePremise 1, substitute 1; 1 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 2 of them below a freshUnique at its case
+info: certify: census: solveAction 4, openExistsAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in

@@ -92,7 +92,7 @@ do not close them, and trying takes the command past the default heartbeats. -/
 info: no_name: 0 leaves, all in Lean's context and closed
 no_hash: 4 leaves; 4 by a reflected closer (freshTwiceClash ×3, groupConflict ×1), the leaf tactics close 1, not 0 (freshTwiceClash), 1 (freshTwiceClash), 2 (freshTwiceClash)
 no_hash_odd: 2 leaves; 2 by a reflected closer (groupConflict ×2), all closed by the leaf tactics too
-read_mixed: 3 leaves; 3 by a reflected closer (openContra ×2, syntactic ×1), all closed by the leaf tactics too
+read_mixed: 3 leaves; 3 by a reflected closer (openContra ×2, freshTwiceClash ×1), all closed by the leaf tactics too
 total: 9 leaves; 0 in Lean's context, all closed; 9 by a reflected closer, of which the leaf tactics close 6; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
@@ -171,7 +171,7 @@ theorem no_triple : Lemmas.no_triple := by
 info: recovered_generated: 0 leaves, all in Lean's context and closed
 no_name: 1 leaf; 1 by a reflected closer (groupConflict ×1), all closed by the leaf tactics too
 no_hash: 1 leaf; 1 by a reflected closer (groupConflict ×1), all closed by the leaf tactics too
-read_mixed: 4 leaves; 4 by a reflected closer (syntactic ×2, openContra ×1, atomDistinctClash ×1), the leaf tactics close 3, not 3 (atomDistinctClash)
+read_mixed: 4 leaves; 4 by a reflected closer (freshTwiceClash ×2, openContra ×1, atomDistinctClash ×1), the leaf tactics close 3, not 3 (atomDistinctClash)
 no_triple: 4 leaves; 4 by a reflected closer (freshTwiceClash ×3, atomDistinctClash ×1), the leaf tactics close 0, not 0 (freshTwiceClash), 1 (freshTwiceClash), 2 (freshTwiceClash), 3 (atomDistinctClash)
 total: 10 leaves; 0 in Lean's context, all closed; 10 by a reflected closer, of which the leaf tactics close 5; axioms: propext, Classical.choice, Quot.sound
 -/

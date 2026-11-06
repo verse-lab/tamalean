@@ -19,8 +19,8 @@ lemmas `tamalean_leaf`.  The kernel checks every one, and none depends on an axi
 `Classical.choice` and `Quot.sound`.
 
 The oracle sends all 77 leaves to the reflected closer of the test that closes them, which
-`certify` has the kernel evaluate: the syntactic closer, `clashEquation`, `openContra` and
-`orderClash`.  The leaf tactics close all 77 too (MinimalPSK's carrier is a destructor layer over
+`certify` has the kernel evaluate: the syntactic closer, `clashEquation`, `openContra`,
+`orderClash` and `freshTwiceClash`.  The leaf tactics close all 77 too (MinimalPSK's carrier is a destructor layer over
 a free base, so no leaf needs the normalizer).  The log is pinned: a change of the lemma set, of
 the realization, of `grind` or of the oracle that loses a leaf, or that sends one elsewhere,
 fails here.
@@ -35,14 +35,14 @@ open Tamalean.Examples.Minimal.CertifiedProofs
 /--
 info: running_implies_fresh: 1 leaf; 1 by a reflected closer (syntactic ×1), all closed by the leaf tactics too
 register_fresh_unique: 1 leaf; 1 by a reflected closer (syntactic ×1), all closed by the leaf tactics too
-injective_agreement_A: 6 leaves; 6 by a reflected closer (clashEquation ×1, openContra ×1, syntactic ×4), all closed by the leaf tactics too
-noninjective_agreement_A: 5 leaves; 5 by a reflected closer (clashEquation ×1, openContra ×1, syntactic ×3), all closed by the leaf tactics too
-noninjective_agreement_B: 5 leaves; 5 by a reflected closer (openContra ×1, clashEquation ×1, syntactic ×3), all closed by the leaf tactics too
-running_implies_fresh_full: 6 leaves; 6 by a reflected closer (syntactic ×4, openContra ×1, clashEquation ×1), all closed by the leaf tactics too
+injective_agreement_A: 6 leaves; 6 by a reflected closer (clashEquation ×1, openContra ×1, syntactic ×2, freshTwiceClash ×2), all closed by the leaf tactics too
+noninjective_agreement_A: 5 leaves; 5 by a reflected closer (clashEquation ×1, openContra ×1, syntactic ×1, freshTwiceClash ×2), all closed by the leaf tactics too
+noninjective_agreement_B: 5 leaves; 5 by a reflected closer (openContra ×1, clashEquation ×1, syntactic ×1, freshTwiceClash ×2), all closed by the leaf tactics too
+running_implies_fresh_full: 6 leaves; 6 by a reflected closer (syntactic ×2, openContra ×1, clashEquation ×1, freshTwiceClash ×2), all closed by the leaf tactics too
 commit_injective_forall: 1 leaf; 1 by a reflected closer (syntactic ×1), all closed by the leaf tactics too
 running_before_commit: 1 leaf; 1 by a reflected closer (orderClash ×1), all closed by the leaf tactics too
-nonce_secrecy: 14 leaves; 14 by a reflected closer (syntactic ×13, clashEquation ×1), all closed by the leaf tactics too
-nonce_secrecy_wo_honesty: 14 leaves; 14 by a reflected closer (syntactic ×13, clashEquation ×1), all closed by the leaf tactics too
+nonce_secrecy: 14 leaves; 14 by a reflected closer (freshTwiceClash ×10, syntactic ×3, clashEquation ×1), all closed by the leaf tactics too
+nonce_secrecy_wo_honesty: 14 leaves; 14 by a reflected closer (syntactic ×5, freshTwiceClash ×8, clashEquation ×1), all closed by the leaf tactics too
 first_message_payload: 11 leaves; 11 by a reflected closer (syntactic ×9, clashEquation ×2), all closed by the leaf tactics too
 first_payload_pair: 6 leaves; 6 by a reflected closer (syntactic ×5, clashEquation ×1), all closed by the leaf tactics too
 reply_payload_pair: 6 leaves; 6 by a reflected closer (syntactic ×6), all closed by the leaf tactics too
