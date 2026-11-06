@@ -74,9 +74,9 @@ theorem ReductionCase.realizes {registry : GRuleRegistry Sig} [RegistryEvidence 
 
 /-- **A realization of a context the checker reaches realizes the seed**, under the same
 valuations and provider assignment: every case of a reduction realizes its context
-(`ReductionCase.realizes`), where the reductions of an equational theory that put constraints in
-front have no case (`NoTheoryCases`), the tables of variants have their laws (`TableLaws`), and
-the data's graph sources are action sources. -/
+(`ReductionCase.realizes`), where the moves of a group outside the framework have no case
+(`NoTheoryCases`), the tables of variants have their laws (`TableLaws`), and the data's graph
+sources are action sources. -/
 theorem Reached.holds_seed {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     (hn : NoTheoryCases registry) (ht : TableLaws registry)

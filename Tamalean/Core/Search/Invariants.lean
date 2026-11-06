@@ -160,9 +160,8 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   kuPremisesLogged : KUPremisesLogged registry.theory ctx
   /-- **No normal-form condition**, over a carrier without a table of variants and without a
   group.  Normal forms; a case of a graph source (`noNormalForm_keeps`); a replacement adds none
-  without a table (`noNormalForm_replaces`).  Rests on the reductions of an equational theory that
-  put constraints in front having no case (`NoTheoryCases`, `InvariantFacts`): the variants of an
-  equation and the normal-form condition of a construction add one. -/
+  without a table (`noNormalForm_replaces`); the normal-form conditions of a variant's case and of
+  a construction node come only with a table or a group (`noNormalForm_keeps`). -/
   noNormalForm : registry.theory.variants = [] ∧ registry.theory.groups = [] →
     NoNormalFormCondition ctx
   /-- **Chains start at deconstructions**: every chain starts at the slot of a node of `irecv` or
@@ -263,7 +262,8 @@ cases keep it. -/
 theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (hrules : RulesPass ShapeTest.scope registry)
     (ha : AttackerRulesIn registry) (hsv : registry.sidesOnVariablesB = true)
-    (hku : E.kuLogged = true) (ht : (conjunction registry).OnSources sources) :
+    (hku : E.kuLogged = true) (htab : TablesPass ShapeTest.scope registry)
+    (ht : (conjunction registry).OnSources sources) :
     ∀ p : Piece Sig, p.Keeps registry sources (conjunction registry) := fun p =>
   have h₁ := ht.right
   have h₂ := h₁.right.right
@@ -271,7 +271,7 @@ theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
   have h₄ := h₃.right.right
   have h₅ := h₄.right.right
   have h₆ := h₅.right
-  Piece.Keeps.and (shape_keeps registry hrules .scope ht.left p) <|
+  Piece.Keeps.and (shape_keeps registry hrules .scope htab ht.left p) <|
     Piece.Keeps.and (nodesOfRegistry_keeps registry ha h₁.left p) <|
     Piece.Keeps.and (takersCover_keeps registry sources p) <|
     Piece.Keeps.and (Piece.Keeps.onlyIf fun hv =>
@@ -279,7 +279,7 @@ theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     Piece.Keeps.and (unified_keeps registry h₂.right.left p) <|
     Piece.Keeps.and (kuLogged_keeps registry hku h₃.left p) <|
     Piece.Keeps.and (Piece.Keeps.onlyIf fun hp =>
-      noNormalForm_keeps registry (h₃.right.left.ofOnlyIf hp) p) <|
+      noNormalForm_keeps registry hp.1 hp.2 (h₃.right.left.ofOnlyIf hp) p) <|
     Piece.Keeps.and (chainStarts_keeps registry h₄.left p) <|
     Piece.Keeps.and (chainsAtKD_keeps registry h₄.right.left p) <|
     Piece.Keeps.and (guarded_keeps registry h₅.left p) <|
@@ -359,26 +359,27 @@ theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 end Invariant
 
 /-- **What the invariant reads of the carrier**: the facts the run of the generic theorem takes
-instead of the carrier itself.  That both rewrites and the replacements keep the conjunction is
-proved for every carrier (`Invariant.rewrites`, `Invariant.replaces`).  Over a carrier without a
-table of variants and without a group, both facts hold (`InvariantFacts.of_nil`). -/
+instead of the carrier itself.  That every piece, both rewrites and the replacements keep the
+conjunction is proved for every carrier (`Invariant.keeps`, `Invariant.rewrites`,
+`Invariant.replaces`).  Over a carrier without a table of variants and without a group, both facts
+hold (`InvariantFacts.of_nil`). -/
 structure InvariantFacts (registry : GRuleRegistry Sig) : Prop where
-  /-- The reductions of an equational theory that put constraints in front have no case, so
-  every case of a reduction is pieces in front of its context, a rewrite of it or a replacement.
-  Read by `Reached.holds` (through `checkReductionFrom_decomposition`) and
-  `Reached.holds_seed`. -/
+  /-- The moves of a group outside the framework have no case, so every case of a reduction is
+  pieces in front of its context, a rewrite of it or a replacement.  Read by `Reached.holds`
+  (through `checkReductionFrom_decomposition`) and `Reached.holds_seed`. -/
   noTheoryCases : NoTheoryCases registry
   /-- The carrier's tables of variants say what an application is, with patterns that pass the
-  shape tests, so that a replacement by a variant's case implies what it replaces.  Read by
-  `Reached.holds` (through `checkReductionFrom_decomposition`) and `Reached.holds_seed`. -/
+  shape tests, so that a variant's case passes them and a replacement by one implies what it
+  replaces.  Read by `Reached.holds` (through `checkReductionFrom_decomposition` and
+  `Invariant.keeps`) and `Reached.holds_seed`. -/
   tables : TableLaws registry
 
 /-- **Over a carrier without a table of variants and without a group, the invariant reads what it
-needs of the carrier**: no reduction of a theory puts constraints in front
-(`NoTheoryCases.of_nil`), and there is no table (`TableLaws.of_nil`). -/
+needs of the carrier**: no move of a group has a case (`NoTheoryCases.of_nil`), and there is no
+table (`TableLaws.of_nil`). -/
 theorem InvariantFacts.of_nil {registry : GRuleRegistry Sig} (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) : InvariantFacts registry where
-  noTheoryCases := .of_nil hv hg
+  noTheoryCases := .of_nil hg
   tables := .of_nil hv
 
 /-- **The cases of a graph source keep the invariant**: it is an action source each of whose
@@ -442,7 +443,7 @@ theorem Reached.invariantOn {registry : GRuleRegistry Sig} [E : RegistryEvidence
     (hseed : Invariant registry ctx₀) (h : Reached registry D ctx₀ ctx) :
     Invariant registry ctx :=
   .ofConjunction (h.holds F.noTheoryCases F.tables (fun g hg => (hD g hg).action)
-    (Invariant.keeps registry hrules (.of_attackerRulesB ha) hsv hku
+    (Invariant.keeps registry hrules (.of_attackerRulesB ha) hsv hku F.tables.tablesPass
       (GraphSource.KeepsInvariant.onSources hD))
     (Invariant.rewrites registry) (Invariant.replaces registry) hseed.toConjunction)
 

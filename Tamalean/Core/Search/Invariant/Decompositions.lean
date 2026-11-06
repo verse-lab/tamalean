@@ -14,10 +14,12 @@ import Tamalean.Core.Search.ReachedSound
 
 One lemma per checker, its **decomposition**: every case it returns is pieces in front of the
 context, each fitting (`Decomposed`), or for the two global rewrites a rewrite of the whole
-context (`Rewritten`).  The three reductions of an equational theory that replace a constraint
-are replacements (`Replaced`, `Invariant/Replacements.lean`), which also gathers the
-decompositions into one for every reduction (`checkReductionFromR_decomposition`), where the two
-reductions of a theory that put constraints in front have no case.  An invariant that every
+context (`Rewritten`).  The split of an equation by the variants of a table puts a variant's
+equations and normal-form conditions in front (`variants_decomposition`), and the marking of a
+construction node one normal-form condition (`constructionNormal_decomposition`).  The three
+reductions of an equational theory that replace a constraint are replacements (`Replaced`,
+`Invariant/Replacements.lean`), which also gathers the decompositions into one for every
+reduction (`checkReductionFromR_decomposition`).  An invariant that every
 piece, both rewrites and the replacements keep is then kept by every reduction the checker
 accepts (`checkReductionFromG_holds`) and holds of every context it reaches from a seed it holds
 of (`Reached.holds`).
@@ -815,6 +817,69 @@ theorem normalize_decomposition {p q : Sig.GTermPattern}
     · exact .inr (.inl hb)
     · exact .inr (.inr fun m hm hmb => hb m hm (by simpa using hmb))
   · cases h
+
+/-- **`variants`**: each case of a variant is the variant's equations (`variantEqs`), its
+normal-form conditions, and the equation of its result with the other side, in front of the
+context. -/
+theorem variants_decomposition {l r : Sig.GTermPattern}
+    (hr : (Reduction.variants l r).dataPasses ShapeTest.scope = true)
+    (h : checkVariantsReduction registry next ctx l r = some cases) :
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
+  unfold checkVariantsReduction at h
+  split_ifs at h with hmem
+  dsimp only at h
+  split at h
+  case h_2 => simp at h
+  rename_i f args hl
+  split at h
+  case h_2 => simp at h
+  rename_i V hV
+  simp only [Option.some.injEq] at h
+  subst h
+  have hside : l = r ∨ (l, r) ∈ ctxEqPairs registry.theory ctx ∨
+      (r, l) ∈ ctxEqPairs registry.theory ctx := by
+    simp only [Bool.or_eq_true, decide_eq_true_eq, List.any_eq_true] at hmem
+    rcases hmem with h | ⟨e, he, h | h⟩
+    · exact .inl h
+    · exact .inr (.inl (h ▸ he))
+    · exact .inr (.inr (h ▸ he))
+  have hsplit : VariantSplit registry ctx l r f args V := ⟨hside, hr, hl, hV⟩
+  intro c hc
+  obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hc
+  have hvV := (List.mem_filter.mp hv).1
+  generalize max next.term (metaCeil (args.flatMap (·.metas) ++ r.metas)) = k
+  refine ⟨[Piece.eqs true (variantEqs registry.theory k args v)] ++
+      v.normal.map (fun p => Piece.normal
+        (.irreducible (p.subst (variantSubst registry.theory k v.args args)))) ++
+      (if v.result.subst (variantSubst registry.theory k v.args args) = .func f args then []
+        else [Piece.eqs true
+          [(v.result.subst (variantSubst registry.theory k v.args args), r)]]), ?_, ?_⟩
+  · simp only [variantBranch]
+    congr 1
+    simp only [List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil,
+      Piece.denote, variantEqs, List.map_append, List.map_map, List.flatMap_map]
+    split <;> simp [Constraint.eqTerm, Function.comp_def, ← List.map_eq_flatMap]
+  · intro p hp
+    simp only [List.mem_append, List.mem_singleton, List.mem_map] at hp
+    rcases hp with (rfl | ⟨q, hq, rfl⟩) | hp
+    · exact EqsFrom.variant hsplit hvV
+    · exact NormalFrom.variant hsplit hvV hq
+    · split at hp
+      · cases hp
+      · rw [List.mem_singleton.mp hp]
+        exact EqsFrom.variantResult hsplit hvV
+
+/-- **`constructionNormal`**: the one case is the normal-form condition of the construction node,
+which the checker marks only over a carrier with a table of variants or a group. -/
+theorem constructionNormal_decomposition {syms symsAC : List Sig.FunSym} {s : TimeMetaId}
+    (h : checkConstructionNormalReduction registry syms symsAC next ctx s = some cases) :
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
+  unfold checkConstructionNormalReduction at h
+  split at h
+  · cases h
+  · rename_i hg
+    obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.mp h
+    exact Decomposed.one (.normal c) rfl (NormalFrom.construction (by simpa using hg) hc)
 
 end Checkers
 
