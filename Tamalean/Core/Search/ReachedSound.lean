@@ -451,6 +451,10 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
   · rename_i m' hm'
     rw [List.mem_singleton.mp h]
     exact normalizationMove?_pruned hm'
+  split at h
+  · rename_i m' hm'
+    rw [List.mem_singleton.mp h]
+    exact groupSolveMove?_pruned hm'
   dsimp only at h
   split at h
   · rename_i ms hms
@@ -500,10 +504,6 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
     · exact mem_filterMap_accept ((List.mem_filter.mp h).1)
   split at h
   · split at h
-    · rename_i m' hm'
-      rw [List.mem_singleton.mp h]
-      exact groupSolveMove?_pruned hm'
-    split at h
     · split at h
       · rename_i m' hm'
         rw [List.mem_singleton.mp h]

@@ -37,10 +37,10 @@ equals only where two names are one.  Before the search read the degrees of a gr
   stuck, and is closed now.
   `~a·k1·k2⁻¹`, read by a fresh name, was stuck too: it is the name `~a` where the keys are one,
   which the search now splits on, so the lemma is proved and the exists-trace lemma has a trace.
-  Two of its leaves, where the names are distinct, are closed by their reflected closers
-  (`openContra`, `atomDistinctClash`), for which the leaf tactics are no substitute: the
-  Diffie–Hellman group's lemma set does not tell Lean's context that `~a·k1·k2⁻¹` over three
-  distinct names is no name.  `~a·~b·~c⁻¹` over three names that one step takes, read by a fresh
+  The search solves the equation for the second key at once, and one of its leaves, where the
+  names are distinct, is closed by its reflected closer (`atomDistinctClash`), for which the leaf
+  tactics are no substitute: the Diffie–Hellman group's lemma set does not tell Lean's context
+  that `~a·k1·k2⁻¹` over three distinct names is no name.  `~a·~b·~c⁻¹` over three names that one step takes, read by a fresh
   name, is a name only where two of them are one, and then the step takes one fresh name twice:
   the closer for such a step closes the three cases of the split (`freshTwiceClash`), and the
   lemma is proved.
@@ -171,9 +171,9 @@ theorem no_triple : Lemmas.no_triple := by
 info: recovered_generated: 0 leaves, all in Lean's context and closed
 no_name: 1 leaf; 1 by a reflected closer (groupConflict ×1), all closed by the leaf tactics too
 no_hash: 1 leaf; 1 by a reflected closer (groupConflict ×1), all closed by the leaf tactics too
-read_mixed: 4 leaves; 4 by a reflected closer (syntactic ×2, openContra ×1, atomDistinctClash ×1), the leaf tactics close 2, not 1 (openContra), 3 (atomDistinctClash)
+read_mixed: 4 leaves; 4 by a reflected closer (syntactic ×2, openContra ×1, atomDistinctClash ×1), the leaf tactics close 3, not 3 (atomDistinctClash)
 no_triple: 4 leaves; 4 by a reflected closer (freshTwiceClash ×3, atomDistinctClash ×1), the leaf tactics close 0, not 0 (freshTwiceClash), 1 (freshTwiceClash), 2 (freshTwiceClash), 3 (atomDistinctClash)
-total: 10 leaves; 0 in Lean's context, all closed; 10 by a reflected closer, of which the leaf tactics close 4; axioms: propext, Classical.choice, Quot.sound
+total: 10 leaves; 0 in Lean's context, all closed; 10 by a reflected closer, of which the leaf tactics close 5; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [recovered_generated, no_name, no_hash, read_mixed, no_triple]

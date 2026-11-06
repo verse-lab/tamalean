@@ -400,6 +400,26 @@ theorem dck_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 theorem eq_true_of_not_not {b : Bool} (h : ¬ (!b) = true) : b = true := by
   cases b <;> simp_all
 
+/-- The solution of an equation in a group the search takes supplies no data that apply a
+destructor or a symbol at another arity: it tests them. -/
+theorem dck_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
+    {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : groupSolveMove? registry ctx next = some m) :
+    m.1.dataChecked = true := by
+  unfold groupSolveMove? at h
+  obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
+  split at h
+  · split at h
+    · cases h
+    · rename_i hck
+      split at h
+      · split at h
+        · cases h
+        · cases h
+          exact eq_true_of_not_not hck
+      · cases h
+  · cases h
+
 /-- **An instance passes the search's tests on data where each binding does**: it applies no
 destructor and is well formed. -/
 theorem dataChecked_instantiate (φ : NNFFormula Sig) (σ : Bindings Sig)
@@ -552,6 +572,9 @@ theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig}
   split at hall
   · rename_i m hm
     exact absurd (dck_of_normalizationMove? hm) (hall m (List.mem_singleton_self _))
+  split at hall
+  · rename_i m hm
+    exact absurd (dck_of_groupSolveMove? hm) (hall m (List.mem_singleton_self _))
   dsimp only at hall
   split at hall
   · rename_i ms hms

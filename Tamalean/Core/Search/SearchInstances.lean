@@ -1203,6 +1203,10 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
   · rename_i m' hm'
     rw [List.mem_singleton.mp h]
     exact ia_of_normalizationMove? hm'
+  split at h
+  · rename_i m' hm'
+    rw [groupSolveMove?_eq_none hg] at hm'
+    cases hm'
   dsimp only at h
   split at h
   · rename_i ms hms
@@ -1250,10 +1254,6 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     · exact hchase (List.mem_filter.mp h).1
   split at h
   · split at h
-    · rename_i m' hm'
-      rw [groupSolveMove?_eq_none hg] at hm'
-      cases hm'
-    split at h
     · split at h
       · rename_i m' hm'
         rw [evaluationMove?_eq_none hv] at hm'
