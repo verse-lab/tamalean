@@ -19,8 +19,9 @@ moves of the criteria).
 (`readCtx`), after its definitions (`ctxDefs`, `resolveN`), between the classes of its slots
 (`slotClasses`), and with the instances of its nodes (`Certificate`).  It reads the steps' facts in
 normal form, and compares the facts it looks for with them in normal form (`View.normFact`,
-`GFactPattern.normNode`): a definition put into a step's fact can build a redex the context has
-nowhere.  What the steps conclude and the fresh names they take are read once per leaf
+`GFactPattern.normNode`): a step's fact is its rule's pattern under the instance, which can build a
+redex the context has nowhere.  The context's own atoms are read as the definitions leave them:
+the checker writes them in normal form (`Reached.normal`).  What the steps conclude and the fresh names they take are read once per leaf
 (`View.concl`, `View.taken`).  The leaf as the reader sees it is a `View`.
 
 **The goals, by kind**, in the order the solved check tests its conditions; each reader lists
@@ -433,15 +434,15 @@ def actionGoals (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) : 
         | none =>
             match A with
             | .KU _ =>
-                if (loggedAt v ctx s).all fun B => v.normAct B == v.normAct A then none
+                if (loggedAt v ctx s).all fun B => v.resAct B == v.resAct A then none
                 else some (.foreignAction A s)
             | _ => some (.actionWithoutStep A s)
     | .formula (.atom false (.action A s)) =>
         match v.stepAt s with
         | some (R, n) =>
-            if (v.actions R n).contains (v.normAct A) then some (.negatedLogged A s) else none
+            if (v.actions R n).contains (v.resAct A) then some (.negatedLogged A s) else none
         | none =>
-            if (loggedAt v ctx s).any fun B => v.normAct B == v.normAct A then
+            if (loggedAt v ctx s).any fun B => v.resAct B == v.resAct A then
               some (.negatedLogged A s)
             else none
     | _ => none
@@ -547,7 +548,7 @@ the criteria, the merge of two classes of slots without a step that log one `KU`
 context itself, whose nodes the merges of `KD` read. -/
 def mergeGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : List (Goal Sig) :=
-  let logged := r.loggedN.filter fun (_, _, s) => (v.stepAt s).isNone
+  let logged := r.logged.filter fun (_, _, s) => (v.stepAt s).isNone
   (mergeMoves registry D ctx r).map Goal.unmerged ++
     (unorderedPairs logged).filterMap fun ((t, _, s), (t', p', s')) =>
       if t == t' && v.rep s != v.rep s' then

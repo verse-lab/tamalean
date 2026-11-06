@@ -18,7 +18,8 @@ of the theory needs no matching of its own, because Tamarin keeps the constraint
 normal form for the theory's rewrite rules: `('g'^x)^y` is only ever present as `'g'^(x*y)`.
 
 The search does the same over its own representation, whose contexts keep definitions as
-equations and terms unnormalized.  When an observation does not match a guard syntactically
+equations: the checker writes every constraint in normal form, but a definition put into a term
+can build a redex.  When an observation does not match a guard syntactically
 (`matchActionPat`), or matches it only in a way the rest of the guard rejects,
 `matchActModE` substitutes the context's definitions into both (`resolveAct`, where Tamarin
 applies its substitutions eagerly), applies the bindings found so far to the guard, normalizes

@@ -808,8 +808,7 @@ theorem rep_eq_of_logged {r a a' : Sig.GTermPattern} {s s' : TimeMetaId}
     (h' : (r, a', s') ∈ (Resolved.of registry (readCtx X)).logged) : rep X s = rep X s' := by
   have hm := L.merges
   unfold mergeMoves at hm
-  simp only [L.kuUnique, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff,
-    Resolved.of_loggedN_of_scope L.facts.constructorsNormal L.shape.expand] at hm
+  simp only [L.kuUnique, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff] at hm
   have hpairs := hm.1
   -- one of the two is the older
   have key : ∀ {a a' : Sig.GTermPattern} {s s' : TimeMetaId},
@@ -1326,14 +1325,7 @@ theorem logged_step {m : TermMetaId} {n : Nat}
                 | _ => simp at hAt
               rcases hor with h | ⟨t', h, he⟩
               · exact from_older b (List.contains_iff_mem.mp h) rfl
-              · -- the two logged terms apply no destructor, so the merges read them as they stand
-                have hn : ∀ {c : Sig.GTermPattern} {i : TimeMetaId},
-                    Constraint.observed (.KU c) i ∈ readCtx X →
-                    resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)) c =
-                      (view registry X).res c := fun ho =>
-                  resolveNorm_of_constructorOnly L.facts.constructorsNormal
-                    (L.shape.expand.resolveN_constructorOnly registry.theory _
-                      (GTermPattern.constructorOnly_of_scope (L.shape.expand _ ho)))
+              · -- the two logged terms, compared as the definitions leave them
                 obtain ⟨⟨A, i⟩, hAi, hAt⟩ := List.mem_filterMap.mp h
                 have hobs : Constraint.observed (.KU t') i ∈ readCtx X := by
                   cases A with
@@ -1344,7 +1336,6 @@ theorem logged_step {m : TermMetaId} {n : Nat}
                         exact observed_of_mem_observedList hAi
                       · cases hAt
                   | _ => simp at hAt
-                rw [hn hobs, hn hb] at he
                 exact from_older t' h he
 
           · cases hset

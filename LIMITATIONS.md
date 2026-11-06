@@ -2416,10 +2416,8 @@ Limitations:
     variable is a metavariable of the context. Tamarin's well-formedness
     check disallows a reducible symbol in a lemma's formula (`checkTerms`),
     so it rewrites over no bound variable either;
-  - **a product is not rewritten for the order of its factors alone**
-    (`rearranges`): `?b·?a` is no normal form, and its normal form `?a·?b`
-    has its symbols and leaves. Nothing in it cancels, and a product that a
-    rule builds cannot be reordered;
+  - **only a pattern that is not its own open normal form is looked
+    into**: the checker writes every other so (`Reached.normal`);
   - **the one-step tactics are not offered it**: `steps?` and `chase` ask
     about one context, without the path that says a substitution came before
     it.

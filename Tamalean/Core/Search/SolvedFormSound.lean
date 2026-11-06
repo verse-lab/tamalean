@@ -498,12 +498,6 @@ theorem View.normFact_of_constructorOnly {v : View Sig} (hT : v.theory.NormArgwi
     v.normFact F = v.resFact F :=
   GFactPattern.normNode_of_constructorOnly hT hF
 
-/-- The same for an action. -/
-theorem View.normAct_of_constructorOnly {v : View Sig} (hT : v.theory.NormArgwiseOnConstructors)
-    {A : GActionPattern Sig} (hA : (v.resAct A).constructorOnly = true) :
-    v.normAct A = v.resAct A :=
-  GActionPattern.normNode_of_constructorOnly hT hA
-
 /-- An action that passes the scope's tests applies no destructor. -/
 theorem _root_.Tamalean.Core.GActionPattern.constructorOnly_of_scope {A : GActionPattern Sig}
     (h : A.passes ShapeTest.scope = true) : A.constructorOnly = true := by
