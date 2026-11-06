@@ -78,9 +78,9 @@ theorem Constraint.substituteNormal_normal {T : GTheory Sig} {c : Constraint Sig
     (c.substituteNormal T x t).toNormal T = c.substituteNormal T x t := by
   unfold Constraint.substituteNormal
   split
-  · exact Constraint.toNormal_of_structural ‹_› _
-  split
   · exact hc
+  split
+  · exact Constraint.toNormal_of_structural ‹_› _
   dsimp only
   split
   · exact hc

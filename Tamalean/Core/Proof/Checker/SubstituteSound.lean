@@ -216,6 +216,125 @@ theorem Constraint.substitute_definition (T : GTheory Sig) (x : TermMetaId)
       (Constraint.eqTerm t (.metaVar x)).substitute T x t = Constraint.eqTerm t (.metaVar x) := by
   constructor <;> simp [Constraint.substitute, Constraint.eqTerm, substFormula, definesAt]
 
+/-! ## A constraint that does not mention `?x` -/
+
+/-- A substitution that keeps every metavariable of a pattern keeps the pattern. -/
+theorem _root_.Tamalean.Core.GTermPattern.subst_eq_self_of {σ : TermMetaId → Sig.GTermPattern} :
+    ∀ p : Sig.GTermPattern, (∀ m ∈ p.metas, σ m = .metaVar m) → p.subst σ = p := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m => intro h; simpa using h m (by simp)
+  | fresh _ | const _ => intro _; rfl
+  | func f args ih =>
+      intro h
+      rw [GTermPattern.subst_func]
+      congr 1
+      refine (List.map_congr_left fun q hq => ih q hq fun m hm => h m ?_).trans (List.map_id _)
+      simp only [GTermPattern.metas_func, List.mem_flatMap]
+      exact ⟨q, hq, hm⟩
+
+/-- The same, for an action. -/
+theorem _root_.Tamalean.Core.GActionPattern.subst_eq_self_of {σ : TermMetaId → Sig.GTermPattern}
+    (A : GActionPattern Sig) (h : ∀ m ∈ A.metas, σ m = .metaVar m) : A.subst σ = A := by
+  cases A with
+  | Fresh p | K p | KU p => simp only [GActionPattern.subst, GTermPattern.subst_eq_self_of p h]
+  | ProtoAction a args =>
+      simp only [GActionPattern.subst, GActionPattern.ProtoAction.injEq, true_and]
+      refine (List.map_congr_left fun q hq => GTermPattern.subst_eq_self_of q fun m hm =>
+        h m ?_).trans (List.map_id _)
+      simp only [GActionPattern.metas, List.mem_flatMap]
+      exact ⟨q, hq, hm⟩
+
+/-- **A substitution that keeps every metavariable of a formula, and every slot, keeps the
+formula**, under every binder. -/
+theorem _root_.Tamalean.Core.NNFFormula.subst_eq_self_of :
+    ∀ (φ : NNFFormula Sig) (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId),
+      (∀ m ∈ φ.termMetas, σ m = .metaVar m) → (∀ j, ρ j = j) → φ.subst σ ρ = φ
+  | .tt, _, _, _, _ | .ff, _, _, _, _ => rfl
+  | .atom b a, σ, ρ, h, hρ => by
+      have ha : (NNFFormula.atom b a).termMetas = a.toTrace.termMetas := by
+        cases b <;> rfl
+      rw [ha] at h
+      cases a with
+      | action A i =>
+          simp only [NNFFormula.subst, FormulaAtom.subst, hρ,
+            GActionPattern.subst_eq_self_of A (fun m hm => h m hm)]
+      | tLt i j | tEq i j => simp only [NNFFormula.subst, FormulaAtom.subst, hρ]
+      | mEq l r =>
+          have hl : ∀ m ∈ l.metas, σ m = .metaVar m := fun m hm => h m (by
+            simp [FormulaAtom.toTrace, TraceFormula.termMetas, hm])
+          have hr : ∀ m ∈ r.metas, σ m = .metaVar m := fun m hm => h m (by
+            simp [FormulaAtom.toTrace, TraceFormula.termMetas, hm])
+          simp only [NNFFormula.subst, FormulaAtom.subst, GTermPattern.subst_eq_self_of l hl,
+            GTermPattern.subst_eq_self_of r hr]
+  | .and l r, σ, ρ, h, hρ | .or l r, σ, ρ, h, hρ => by
+      have hl : ∀ m ∈ l.termMetas, σ m = .metaVar m := fun m hm => h m (by
+        simp only [NNFFormula.termMetas, NNFFormula.toTrace, TraceFormula.termMetas,
+          List.mem_append] at hm ⊢
+        exact .inl hm)
+      have hr : ∀ m ∈ r.termMetas, σ m = .metaVar m := fun m hm => h m (by
+        simp only [NNFFormula.termMetas, NNFFormula.toTrace, TraceFormula.termMetas,
+          List.mem_append] at hm ⊢
+        exact .inr hm)
+      simp only [NNFFormula.subst, l.subst_eq_self_of σ ρ hl hρ, r.subst_eq_self_of σ ρ hr hρ]
+  | .allM k y b, σ, ρ, h, hρ | .exM k y b, σ, ρ, h, hρ => by
+      have hb : ∀ m ∈ b.termMetas, shadowT σ y m = .metaVar m := by
+        intro m hm
+        unfold shadowT
+        split
+        · rename_i hmy; rw [hmy]
+        · exact h m hm
+      simp only [NNFFormula.subst, b.subst_eq_self_of _ ρ hb hρ]
+  | .allT i b, σ, ρ, h, hρ | .exT i b, σ, ρ, h, hρ => by
+      have hb : ∀ j, shadowI ρ i j = j := by
+        intro j
+        unfold shadowI
+        split
+        · rename_i hji; rw [hji]
+        · exact hρ j
+      simp only [NNFFormula.subst, b.subst_eq_self_of σ _ h hb]
+
+/-- **A constraint that does not mention `?x` is left as it is by the substitution.** -/
+theorem Constraint.substitute_of_not_mentions (T : GTheory Sig) {x : TermMetaId}
+    {t : Sig.GTermPattern} {c : Constraint Sig} (h : c.mentions x = false) :
+    c.substitute T x t = c := by
+  have hs : ∀ {l : List TermMetaId}, l.contains x = false → ∀ m ∈ l,
+      substAt x t m = .metaVar m := by
+    intro l hl m hm
+    unfold substAt
+    split
+    · rename_i hmx
+      subst hmx
+      have hc := List.contains_iff_mem.mpr hm
+      rw [hl] at hc
+      cases hc
+    · rfl
+  cases c with
+  | formula φ =>
+      simp only [Constraint.mentions] at h
+      simp only [Constraint.substitute, substFormula]
+      split
+      · rfl
+      · split
+        · rw [φ.subst_eq_self_of (substAt x t) id (hs h) fun _ => rfl]
+        · rfl
+  | termCondition c =>
+      simp only [Constraint.mentions] at h
+      cases c <;> simp only [Constraint.substitute, GTermCondition.subst,
+        GTermPattern.subst_eq_self_of _ (hs h)]
+  | node s n =>
+      simp only [Constraint.mentions, List.any_eq_false] at h
+      simp only [Constraint.substitute, Node.subst]
+      congr 1
+      cases n
+      congr 1
+      exact (List.map_congr_left fun p hp => GTermPattern.subst_eq_self_of p
+        (hs (by simpa using h p hp))).trans (List.map_id _)
+  | edge _ _ _ _ | chain _ _ _ _ => rfl
+  | irreducible p | irreducibleAC p =>
+      simp only [Constraint.mentions] at h
+      simp only [Constraint.substitute, GTermPattern.subst_eq_self_of p (hs h), ite_self]
+
 /-- **A constraint with `?x` replaced by `t`, as the checker writes it, holds exactly when it
 does**: the constraint with `?x` replaced does (`Constraint.substitute_holds`), and so does its
 normal form (`Constraint.holds_toNormal`), whichever of the two the checker writes. -/
@@ -228,9 +347,9 @@ theorem Constraint.substituteNormal_holds (registry : GRuleRegistry Sig) (dt : G
   unfold Constraint.substituteNormal
   dsimp only
   split
-  · exact Constraint.substitute_holds registry dt h iv c
-  split
   · exact Iff.rfl
+  split
+  · exact Constraint.substitute_holds registry dt h iv c
   split
   · exact Iff.rfl
   · exact (Constraint.holds_toNormal registry dt tv iv _).trans
@@ -242,7 +361,10 @@ theorem Constraint.substituteNormal_of_structural {T : GTheory Sig}
     (h : T.constructorStructural = true) (x : TermMetaId) (t : Sig.GTermPattern)
     (c : Constraint Sig) : c.substituteNormal T x t = c.substitute T x t := by
   unfold Constraint.substituteNormal
-  rw [ite_eq_left h]
+  by_cases hm : c.mentions x = true
+  · simp [hm, h]
+  · simp only [Bool.not_eq_true] at hm
+    simp [hm, Constraint.substitute_of_not_mentions T hm]
 
 /-- The defining equation, in either orientation, is left as it is, and so not normalized. -/
 theorem Constraint.substituteNormal_definition (T : GTheory Sig) (x : TermMetaId)
@@ -255,9 +377,9 @@ theorem Constraint.substituteNormal_definition (T : GTheory Sig) (x : TermMetaId
   · unfold Constraint.substituteNormal
     dsimp only
     split
-    · first | exact h.1 | exact h.2
-    split
     · rfl
+    split
+    · first | exact h.1 | exact h.2
     · first | rw [ite_eq_left h.1] | rw [ite_eq_left h.2]
 
 /-- **The two shapes of the reduction's case**: for an equation the context records, the context
@@ -538,9 +660,9 @@ theorem Constraint.mem_termMetas_substituteNormal (T : GTheory Sig) {x : TermMet
   unfold Constraint.substituteNormal at hm
   dsimp only at hm
   split at hm
-  · exact Constraint.mem_termMetas_substitute T hm
-  split at hm
   · exact .inl hm
+  split at hm
+  · exact Constraint.mem_termMetas_substitute T hm
   split at hm
   · exact .inl hm
   · exact Constraint.mem_termMetas_substitute T (Constraint.mem_termMetas_toNormal T hm)
@@ -553,9 +675,9 @@ theorem Constraint.mem_timeMetas_substituteNormal (T : GTheory Sig) {x : TermMet
   unfold Constraint.substituteNormal at hy
   dsimp only at hy
   split at hy
-  · exact Constraint.mem_timeMetas_substitute T hy
-  split at hy
   · exact hy
+  split at hy
+  · exact Constraint.mem_timeMetas_substitute T hy
   split at hy
   · exact hy
   · rw [Constraint.timeMetas_toNormal] at hy
