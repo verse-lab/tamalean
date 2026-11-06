@@ -1028,13 +1028,9 @@ construction laws, `laws`). -/
           have hff : (registry.theory.normTerm (p.eval tv)).freshFree = true := by
             simp only [kdFreshShape, Bool.and_eq_true, List.all_eq_true] at hbad
             obtain ⟨⟨hq, hco⟩, hm⟩ := hbad
-            have hb : (res p).freshBelow (res p).freshCeil = true :=
-              GTermPattern.freshBelow_of_freshCeil_le _ (Nat.le_refl _)
-            have hstab := registry.theory.freshSubstStable
-              (fun n => if (res p).freshCeil ≤ n then tv ⟨n - (res p).freshCeil⟩ else .fresh n)
-              _ _ (registry.theory.normTerm_idempotent ((res p).encodeMetas (res p).freshCeil))
-            rw [GTermPattern.encodeMetas_substFresh _ tv _ hb,
-              ← GTermPattern.decodeMetas_eval] at hstab
+            have hstab := registry.theory.freshSubstStable (fun a => (Atom.ofNat a).value tv)
+              _ _ (registry.theory.normTerm_idempotent (res p).encode)
+            rw [GTermPattern.encode_substFresh, ← GTermPattern.decode_eval] at hstab
             rw [← hres p, ← hstab, GTermPattern.evalT_normalize_valuation]
             exact laws.freshFree _
               (GTermPattern.destructorFree_eval _ hco fun m hmq =>

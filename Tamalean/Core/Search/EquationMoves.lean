@@ -151,14 +151,22 @@ theorem equated_normNodeTerm (registry : GRuleRegistry Sig)
       ← GTermPattern.eval_subst, ← resolveN_eq_subst]
   simp only [key]
 
-/-- **Two terms equal modulo the theory have one normal form at an offset above both**: the
-normal forms the matchers compare (`normPatAt`), at one offset, by the carrier's law
-`freshSubstStable` (`openEq_iff_offset`). -/
-theorem normPatAt_eq_of_openEq {T : GTheory Sig} {p q : Sig.GTermPattern} {off : Nat}
-    (hp : p.freshCeil ≤ off) (hq : q.freshCeil ≤ off) (h : openEq T p q = true) :
-    normPatAt T off p = normPatAt T off q := by
-  unfold normPatAt
-  rw [(openEq_iff_offset T hp hq).mp h]
+/-- **Two terms equal modulo the theory have one open normal form**: the normal forms the
+matchers compare (`normPat`).  Their encodings at the offset `openEq` compares, renamed into the
+normalizer's atoms of their atoms, are their encodings (`encodeMetas_substFresh_encode`), so by
+the carrier's law `freshSubstStable` the two normalize alike. -/
+theorem normPat_eq_of_openEq {T : GTheory Sig} {p q : Sig.GTermPattern}
+    (h : openEq T p q = true) : normPat T p = normPat T q := by
+  unfold openEq at h
+  simp only [decide_eq_true_eq] at h
+  have := T.freshSubstStable (fun a => .fresh (if max p.freshCeil q.freshCeil ≤ a then
+    Atom.metaVar (a - max p.freshCeil q.freshCeil) else Atom.name a).toNat) _ _ h
+  rw [GTermPattern.encodeMetas_substFresh_encode _ p
+      (GTermPattern.freshBelow_of_freshCeil_le _ (Nat.le_max_left _ _)),
+    GTermPattern.encodeMetas_substFresh_encode _ q
+      (GTermPattern.freshBelow_of_freshCeil_le _ (Nat.le_max_right _ _))] at this
+  unfold normPat
+  rw [this]
 
 /-! ## `equated` is a congruence at a head the carrier normalizes argument-wise -/
 

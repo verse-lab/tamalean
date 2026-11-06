@@ -243,10 +243,10 @@ open Pads in
 #guard openNormal registry.theory (xorP (mx 0) (mx 1))
 
 open Pads in
--- the readback is total: an atom at or above the offset reads as a metavariable, whether or not
--- it encodes one of the term.  No carrier here returns such an atom; were one to, for `?3`, the
--- replacement would name `?9`, which the reduction rejects although the two are equal
-#guard (GTermPattern.decodeMetas 0 (.func .xor [.fresh 3, .fresh 9]) : PatX) == xorP (mx 3) (mx 9)
+-- the readback is total: every normalizer's atom reads as a name or a metavariable, whether or
+-- not it encodes one of the term.  No carrier here returns an atom its input lacks; were one to,
+-- the replacement would name a metavariable the term lacks, which the reduction rejects
+#guard (GTermPattern.decode (.func .xor [.fresh 3, .fresh 9]) : PatX) == xorP (mx 1) (mx 4)
 
 open Pads in
 /-- **Rejected: a replacement that reads back with a metavariable the term lacks.** -/

@@ -586,22 +586,11 @@ theorem isPub_of_openNames {m : TermMetaId}
     | _ => simp at hcm
   · simp [GTerm.freshFree] at hm
 
-/-- **Over a carrier that commutes with every constructor, a pattern without destructors is its
-own open normal form**: the encoding of its variables is a normal form, and reads back to it. -/
-theorem decodeMetas_normTerm_encodeMetas {T : GTheory Sig} (hT : T.NormArgwiseOnConstructors)
-    {q : Sig.GTermPattern} (hq : q.constructorOnly = true) :
-    GTermPattern.decodeMetas q.freshCeil (T.normTerm (q.encodeMetas q.freshCeil)) = q := by
-  rw [GTermPattern.encodeMetas_eq_eval,
-    normTerm_eval_of_constructorOnly hT (fun _ => T.atomsFixed.1 _) q hq,
-    ← GTermPattern.encodeMetas_eq_eval]
-  exact GTermPattern.decodeMetas_encodeMetas _ q
-    (GTermPattern.freshBelow_of_freshCeil_le q (Nat.le_refl _))
-
 /-- **Fresh names hold on the trace read off a leaf**: a `KD` a step concludes is read by a node
 whose premise the leaf records in a state (`SolvedLaid.kd_consumed`); its pattern resolves to one
 without fresh names whose variables the leaf sorts public, where the value has no fresh name
 (every other open variable gets a fresh name, `openNames`), and is its own open normal form over
-the carrier of the leaf (`decodeMetas_normTerm_encodeMetas`), which the forbidden pattern of fresh
+the carrier of the leaf (`normTerm_encode_of_constructorOnly`), which the forbidden pattern of fresh
 names reads (`kdFreshShape`), and that closes the leaf. -/
 theorem SolvedLaid.kdFreshNamed (h : SolvedLaid registry X cert)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
@@ -647,7 +636,8 @@ theorem SolvedLaid.kdFreshNamed (h : SolvedLaid registry X cert)
             (fun p => resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)) p) _
             (.KD w) = true
           simp only [kdFreshShape, hn]
-          rw [decodeMetas_normTerm_encodeMetas h.facts.constructorsNormal hco]
+          rw [Checker.normTerm_encode_of_constructorOnly h.facts.constructorsNormal _ hco,
+            GTermPattern.decode_encode]
           simp only [Bool.and_eq_true, List.all_eq_true]
           exact ⟨⟨hqf, hco⟩, fun m hm => isPub_of_openNames (hqm m hm)⟩
         have : patternCloses D X = true :=

@@ -2280,11 +2280,10 @@ Limitations:
   carriers of the completeness statements, a destructor-free constraint is
   its own normal form, which their proofs read (`ReplaceFits.map_toNormal`).
   A substitution and a rewriting (`normalize`) renormalize each constraint
-  they change, whole: the normal form encodes metavariables above the
-  term's own fresh names, so a normal part is not known to stay normal at
-  the whole term's offset over an arbitrary carrier. The reading of a term
-  is idempotent (`normNodeTerm_idem`): a normal form that lost the largest
-  fresh name is read back once more. A constraint whose terms apply symbols
+  they change, whole. The open normal form encodes a term's names and
+  metavariables by one map, whatever the term (`GTermPattern.encode`), so
+  it is its own normal form (`normPat_idem`), and the reading of a term is
+  idempotent (`normNodeTerm_idem`). A constraint whose terms apply symbols
   at which the carrier normalizes argument-wise only is its own normal form
   and is written as it is (`Constraint.argwiseOnly`). What this does not do
   yet:

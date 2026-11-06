@@ -14,12 +14,12 @@ rule's own pattern builds over the instance as it stands: `Y^x` with `Y ↦ 'g'^
 meaning of a node is up to the carrier's normalizer (`Constraint.holds`), so the engine may read
 its facts in normal form instead, as Tamarin's constraint systems keep every term normal.  Where
 the checker and the search unify a goal with a node's fact or compare two, they read the fact's
-open normal form (`GFactPattern.normNode`): every term with its metavariables encoded above the
-atoms it mentions, normalized, and read back (`Search.normPat`).  A term whose normal form could
-fail the shape tests the completeness statements are about keeps its spelling (`normNodeTerm`), so
-what the engine writes from a node's facts passes them where the facts do: the normal form is read
-where it applies no destructor, has every symbol at its arity and names no metavariable and no
-name the term does not.  Over a carrier structural at constructors (`constructorStructural`),
+open normal form (`GFactPattern.normNode`): every term with its names and metavariables encoded
+as the normalizer's atoms, normalized, and read back (`Search.normPat`).  A term whose normal
+form could fail the shape tests the completeness statements are about keeps its spelling
+(`normNodeTerm`), so what the engine writes from a node's facts passes them where the facts do:
+the normal form is read where it applies no destructor, has every symbol at its arity and names
+no metavariable and no name the term does not.  Over a carrier structural at constructors (`constructorStructural`),
 whose normalization is the identity on the terms without destructors, which are all the terms
 the checker reads, a term is read as it stands.
 
@@ -42,15 +42,12 @@ variable {Sig : GProtocolSignature}
 
 /-! ## Normal forms of open terms -/
 
-/-- **The normal form of an open pattern at the offset `off`**: its metavariables encoded as fresh
-atoms from `off` up, normalized, and read back.  The offset is above every atom the pattern
-mentions. -/
-def normPatAt (T : GTheory Sig) (off : Nat) (p : Sig.GTermPattern) : Sig.GTermPattern :=
-  GTermPattern.decodeMetas off (T.normTerm (p.encodeMetas off))
-
-/-- The normal form of an open pattern at its own offset, just above every atom it mentions. -/
+/-- **The normal form of an open pattern**: its atoms, names and metavariables, encoded as the
+normalizer's atoms (`GTermPattern.encode`), normalized, and read back (`GTermPattern.decode`).
+The encoding does not depend on the pattern, so a subterm is normalized as it is encoded inside
+the whole term, and the normal form is its own normal form. -/
 def normPat (T : GTheory Sig) (p : Sig.GTermPattern) : Sig.GTermPattern :=
-  normPatAt T p.freshCeil p
+  GTermPattern.decode (T.normTerm p.encode)
 
 end Tamalean.Core.Refutation.Search
 
@@ -76,19 +73,14 @@ end
 
 /-- **A term of a node's fact as the engine reads it**: its open normal form (`Search.normPat`)
 where that applies no destructor, has every symbol at its arity, and mentions no metavariable and
-no name the term does not, and that is its own normal form, else the term as it stands.  Over a
-carrier structural at constructors, the term as it stands.
-
-The open normal form encodes the metavariables above the term's own fresh names, so a normal form
-that lost the largest of them is read again from a lower offset; it is taken only where it reads
-back as itself there (checked only then: at the same offset it does by idempotence).  So the term
-the engine reads is its own reading (`normNodeTerm_idem`). -/
+no name the term does not, else the term as it stands.  Over a carrier structural at
+constructors, the term as it stands.  The open normal form is its own (`normPat_idem`), so the
+term the engine reads is its own reading (`normNodeTerm_idem`). -/
 def normNodeTerm (T : GTheory Sig) (t : Sig.GTermPattern) : Sig.GTermPattern :=
   if T.constructorStructural then t else
   let q := Search.normPat T t
   if q.passes (ShapeTest.noDestructor.inf ShapeTest.wellFormed) && q.metas.all t.metas.contains
       && q.leaves.all t.leaves.contains
-      && (q.freshCeil == t.freshCeil || Search.normPat T q == q)
   then q else t
 
 /-- A fact pattern with every term read as the engine reads a node's (`normNodeTerm`). -/

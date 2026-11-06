@@ -87,8 +87,8 @@ variable {Sig : GProtocolSignature}
 
 /-- The fact shape the criterion rules out, in a state and as a conclusion of a step, over the
 carrier `T`: `KD t` for a `t` no instance of which has a fresh name.  That is a `t` whose open
-normal form after the substitution `res` of the context's definitions (its variables encoded as
-fresh atoms above every atom it mentions, normalized, and read back: `GTermPattern.decodeMetas`)
+normal form after the substitution `res` of the context's definitions (its atoms encoded as the
+normalizer's atoms, normalized, and read back: `GTermPattern.decode`)
 applies no destructor and has no fresh name and no variable but public-sorted ones (`isPub`),
 which stand for public constants.  A fresh-sorted variable stands for a fresh name, and an
 unsorted one may stand for a term with one, so `KD` of a term whose normal form has either is not
@@ -99,7 +99,7 @@ def kdFreshShape (T : GTheory Sig) : ForbiddenPattern.ResolvedFactShape Sig :=
   fun res isPub F => match F with
     | .KD p =>
         let q := res p
-        let n := GTermPattern.decodeMetas q.freshCeil (T.normTerm (q.encodeMetas q.freshCeil))
+        let n := GTermPattern.decode (T.normTerm q.encode)
         n.freshFree && n.constructorOnly && n.metas.all isPub
     | _ => false
 

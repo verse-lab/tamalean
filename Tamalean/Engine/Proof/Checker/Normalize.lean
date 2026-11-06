@@ -66,10 +66,10 @@ open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
 
-/-- **The open pattern is normal**: its encoding, every metavariable a fresh atom above the atoms
-it mentions, is a normal form of the carrier. -/
+/-- **The open pattern is normal**: its encoding, every atom the normalizer's atom it encodes to
+(`GTermPattern.encode`), is a normal form of the carrier. -/
 def openNormal (T : GTheory Sig) (p : Sig.GTermPattern) : Bool :=
-  decide (T.normTerm (p.encodeMetas p.freshCeil) = p.encodeMetas p.freshCeil)
+  decide (T.normTerm p.encode = p.encode)
 
 /-- **A formula with every occurrence of `p` replaced by `q`**, in every atom and under every
 binder. -/

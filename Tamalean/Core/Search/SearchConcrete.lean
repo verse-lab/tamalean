@@ -125,7 +125,7 @@ theorem findGuardMatch_passes {P : ShapeTest Sig} {α : Type}
 keeps**, from bindings that do, for a guard and definitions that do, over a carrier with the shape
 law: it matches a side against the other's value, as it stands or after the definitions, and,
 under a carrier matched modulo the theory, the normal forms of the two at one offset modulo AC
-(`normPatAt_kept`, `matchModAC_kept`). -/
+(`normPat_kept`, `matchModAC_kept`). -/
 theorem matchEqGuard_kept {T : GTheory Sig} (hlaw : T.ShapeLaw) {acs : Thunk (List Sig.FunSym)}
     {modE : Bool} {defs : List (TermMetaId × Sig.GTermPattern)}
     (hdefs : DefsPasses ShapeTest.kept defs) {n : Nat} {xs : List TermMetaId}
@@ -164,8 +164,8 @@ theorem matchEqGuard_kept {T : GTheory Sig} (hlaw : T.ShapeLaw) {acs : Thunk (Li
               · exact matchTermPat_passes hσ₁ (hq _ (by simp)).2 hσ
             · split at hσ₁
               · cases hσ₁
-              · exact matchModAC_kept _ _ _ σ (normPatAt_kept hlaw _ (hq _ (by simp)).2)
-                  (normPatAt_kept hlaw _ (hq _ (by simp)).2) hσ σ₁ (List.mem_filter.mp hσ₁).1
+              · exact matchModAC_kept _ _ _ σ (normPat_kept hlaw (hq _ (by simp)).2)
+                  (normPat_kept hlaw (hq _ (by simp)).2) hσ σ₁ (List.mem_filter.mp hσ₁).1
   | tEq i j =>
       simp only [matchEqGuard] at h
       split at h
@@ -531,7 +531,7 @@ theorem dac_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       split at hAn
       · rw [Option.mem_def, Option.some.injEq] at hAn
         subst hAn
-        exact normActPat_kept hlaw _ (resolveAct_passes hdefs _ hA₀)
+        exact normActPat_kept hlaw (resolveAct_passes hdefs _ hA₀)
       · cases hAn)
     (fun _ _ _ hG hAn hσ σ' hσ' => matchActModE_kept hlaw hdefs hG hAn hσ σ' hσ')
     _ _ _ hguards (fun b hb => by
