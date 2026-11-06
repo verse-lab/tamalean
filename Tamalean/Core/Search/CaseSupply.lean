@@ -31,8 +31,8 @@ variable {Sig : GProtocolSignature}
 
 /-- **Every case puts constraints in front of the context, with the supply raised above
 them.** -/
-def CasesOf (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig) (cases : List (Supply × Ctx Sig)) :
-    Prop :=
+@[expose] def CasesOf (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig)
+    (cases : List (Supply × Ctx Sig)) : Prop :=
   ∀ c ∈ cases, ∃ X, c = next.case T X ctx
 
 theorem CasesOf.case {T : GTheory Sig} {next : Supply} {ctx X : Ctx Sig} :

@@ -60,6 +60,7 @@ public import Tamalean.Core.Search.SeedSound
 public import Tamalean.Core.Search.TraceInductionSound
 public import Tamalean.Core.Search.LayoutSound
 public import Tamalean.Core.Search.CaseSupply
+public import Tamalean.Core.Search.NormalInvariant
 public import Tamalean.Core.Search.ReachedSound
 public import Tamalean.Core.Search.ProgressMoves
 public import Tamalean.Core.Search.Resolution

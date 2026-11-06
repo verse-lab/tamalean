@@ -2293,10 +2293,12 @@ Limitations:
   - **a term whose normal form applies a destructor, puts a symbol at another
     arity or names something the term does not stays as written**
     (`normNodeTerm`), and so does what is in it;
-  - **a pattern is not known to be normal**: no invariant of the search says
-    so, and the checker still compares patterns modulo the theory where it
-    did. Over the completeness statements' carriers, whose constructors have
-    no equations, the normal form is the pattern itself (§6.1);
+  - **the readers still compare patterns modulo the theory where they did**,
+    though every context the checker reaches from the goal's is in normal
+    form (`Reached.normal`: each constraint is its own normal form, but what
+    the normal form leaves as written, above). Over the completeness
+    statements' carriers, whose constructors have no equations, the normal
+    form is the pattern itself (§6.1);
 - **a term that a substitution leaves reducible is rewritten into its normal
   form**, by a checked reduction (`normalize p q`: the context with `p`
   replaced by `q`, where the two are equal modulo the theory as open terms,
