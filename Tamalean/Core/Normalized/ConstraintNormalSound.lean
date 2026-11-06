@@ -761,8 +761,8 @@ theorem Constraint.toNormal_idem (T : GTheory Sig) (c : Constraint Sig) :
 /-- **Every constraint of the context is in normal form**: it is its own normal form
 (`Constraint.toNormal`).  What the normal form leaves as written is so by definition: a
 normal-form condition, an edge, a chain, a term of an atom of a formula over a variable the
-formula binds (its subterms over none are in normal form), and a term whose normal form
-`normNodeTerm` refuses. -/
+formula binds (its subterms over none are in normal form), and the head of a term whose normal
+form `normNodeTerm` does not take. -/
 @[expose] def Ctx.Normal (T : GTheory Sig) (ctx : Ctx Sig) : Prop := ∀ c ∈ ctx, c.toNormal T = c
 
 theorem Ctx.Normal.append {T : GTheory Sig} {X ctx : Ctx Sig} (hX : Ctx.Normal T X)

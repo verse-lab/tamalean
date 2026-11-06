@@ -3198,12 +3198,9 @@ def substitutionMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx
 
 The checker writes every constraint a substitution changes in normal form
 (`Constraint.substituteNormal`), as it writes what a step adds.  A term whose normal form applies a
-destructor or breaks an arity stays as written (`normNodeTerm`), and so does what is in it: where
-an equation between exponents was solved for a metavariable (`groupSolveMove?`), the solution is a
-product with an inverse, and a later substitution leaves `'g'^(~a·((~b·~c)·~a⁻¹)·~b⁻¹)` in such a
-term where `'g'^~c` is meant.  The fact a step recorded under the one spelling and the premise its
-node has under the other are then two patterns, and every comparison of patterns as written
-misses that they are one.
+destructor or breaks an arity keeps its head as written (`normNodeTerm`), its arguments read in
+normal form in turn.  Such a head can still be reducible, and every comparison of patterns as
+written then misses what the normal form would show.
 
 Tamarin keeps every term of a constraint system in normal form: a substitution that would
 create a term that is not is dropped from its equation store (`substCreatesNonNormalTerms`,

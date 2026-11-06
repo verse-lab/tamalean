@@ -2377,8 +2377,8 @@ Limitations:
     largest subterms that mention none are in normal form
     (`GTermPattern.normFree`);
   - **a term whose normal form applies a destructor, puts a symbol at another
-    arity or names something the term does not stays as written**
-    (`normNodeTerm`), and so does what is in it;
+    arity or names something the term does not keeps its head as written**
+    (`normNodeTerm`), its arguments read in normal form in turn;
   - **the readers still compare patterns modulo the theory where they did**,
     though every context the checker reaches from the goal's is in normal
     form (`Reached.normal`: each constraint is its own normal form, but what

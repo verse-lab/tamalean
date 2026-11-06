@@ -206,6 +206,98 @@ theorem mem_metas_decode_norm (B : RTheory Sig.toGTermSignature)
         rfl⟩, ?_⟩
       exact ih a ha (hl' a ha) hja
 
+/-- **The ground layer's open normal form makes no term without destructors larger**, under every
+instance of its metavariables (`sizeOf_decode_norm`). -/
+theorem sizeOf_normPat_subst (B : RTheory Sig.toGTermSignature)
+    (G : GroundRules Sig.toGTermSignature) (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
+    (hop : ∀ f, Sig.isDestructor f = false → B.isOpaque f = true)
+    (hrhs : ∀ r ∈ G.rules, ∃ c, r.rhs = .func c [] ∧ Sig.funArity c = 0)
+    (θ : TermMetaId → Sig.GTermPattern) {t : Sig.GTermPattern} (ht : t.constructorOnly = true) :
+    sizeOf ((normPat (GTheory.ofRTheory (RTheory.withGround B G hB hG)) t).subst θ) ≤
+      sizeOf (t.subst θ) := by
+  have h := sizeOf_decode_norm B G hB hG hop hrhs θ t.encode (encode_constructorOnly t ht)
+  rw [GTermPattern.decode_encode] at h
+  unfold normPat
+  exact h
+
+/-- **The engine's reading over the ground layer makes no term without destructors larger**,
+under every instance of its metavariables: where it takes the open normal form, by
+`sizeOf_normPat_subst`; where it keeps a head, argument by argument. -/
+theorem sizeOf_normBelow_subst (B : RTheory Sig.toGTermSignature)
+    (G : GroundRules Sig.toGTermSignature) (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
+    (hop : ∀ f, Sig.isDestructor f = false → B.isOpaque f = true)
+    (hrhs : ∀ r ∈ G.rules, ∃ c, r.rhs = .func c [] ∧ Sig.funArity c = 0)
+    (θ : TermMetaId → Sig.GTermPattern) :
+    ∀ t : Sig.GTermPattern, t.constructorOnly = true →
+      sizeOf ((normBelow (GTheory.ofRTheory (RTheory.withGround B G hB hG)) t).subst θ) ≤
+        sizeOf (t.subst θ) := by
+  intro t
+  induction t using GTermPattern.inductionOn with
+  | func f args ih =>
+      intro ht
+      cases h : normAccepts (normPat (GTheory.ofRTheory (RTheory.withGround B G hB hG))
+          (.func f args)) (.func f args)
+      · rw [normBelow_of_not_accepts h]
+        have hargs : ∀ a ∈ args, a.constructorOnly = true := fun a ha => by
+          rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at ht
+          exact ht.2 a ha
+        show sizeOf ((GTermPattern.func f (args.map (normBelow _))).subst θ) ≤ _
+        rw [GTermPattern.subst_func, GTermPattern.subst_func, GTermPattern.func.sizeOf_spec,
+          GTermPattern.func.sizeOf_spec, List.map_map]
+        have := sizeOf_map_le (l := args)
+          (g := fun a => (normBelow (GTheory.ofRTheory (RTheory.withGround B G hB hG)) a).subst θ)
+          (h := fun a => a.subst θ) fun a ha => ih a ha (hargs a ha)
+        exact Nat.add_le_add_left this _
+      · rw [normBelow_of_accepts h]
+        exact sizeOf_normPat_subst B G hB hG hop hrhs θ ht
+  | metaVar _ | fresh _ | const _ =>
+      intro ht
+      rw [normBelow_eq, normOr]
+      split
+      · exact sizeOf_normPat_subst B G hB hG hop hrhs θ ht
+      · exact Nat.le_refl _
+
+/-- **The engine's reading over the ground layer keeps the name that an instance of a constructor
+pattern gives one of the pattern's metavariables**: where it takes the open normal form, by
+`mem_metas_decode_norm`; where it keeps a head, in the argument that has the metavariable. -/
+theorem mem_metas_normBelow_subst (B : RTheory Sig.toGTermSignature)
+    (G : GroundRules Sig.toGTermSignature) (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
+    {j m : TermMetaId} {θ : TermMetaId → Sig.GTermPattern} (hθ : θ j = .metaVar m) :
+    ∀ a : Sig.GTermPattern, patConstructor B.isOpaque G.hasRule a = true → j ∈ a.metas →
+      m ∈ (normBelow (GTheory.ofRTheory (RTheory.withGround B G hB hG)) (a.subst θ)).metas := by
+  intro a
+  induction a using GTermPattern.inductionOn with
+  | metaVar j' =>
+      intro hpc hj
+      have hn : m ∈ (normPat (GTheory.ofRTheory (RTheory.withGround B G hB hG))
+          ((GTermPattern.metaVar j').subst θ)).metas := by
+        unfold normPat
+        exact mem_metas_decode_norm B G hB hG hθ _ hpc hj
+      simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hj
+      subst hj
+      rw [normBelow_eq, normOr]
+      split
+      · exact hn
+      · rw [GTermPattern.subst_metaVar, hθ]
+        simp [belowArgs]
+  | fresh _ | const _ => intro _ hj; simp at hj
+  | func f args ih =>
+      intro hpc hj
+      cases h : normAccepts (normPat (GTheory.ofRTheory (RTheory.withGround B G hB hG))
+          ((GTermPattern.func f args).subst θ)) ((GTermPattern.func f args).subst θ)
+      · rw [normBelow_of_not_accepts h, GTermPattern.subst_func]
+        simp only [patConstructor, Bool.and_eq_true] at hpc
+        have hl' := patConstructorList_iff.mp hpc.2
+        simp only [GTermPattern.metas_func, List.mem_flatMap] at hj
+        obtain ⟨a, ha, hja⟩ := hj
+        show m ∈ (GTermPattern.func f ((args.map (GTermPattern.subst θ)).map
+          (normBelow _))).metas
+        rw [GTermPattern.metas_func, List.mem_flatMap]
+        exact ⟨_, List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨a, ha, rfl⟩, rfl⟩, ih a ha (hl' a ha) hja⟩
+      · rw [normBelow_of_accepts h]
+        unfold normPat
+        exact mem_metas_decode_norm B G hB hG hθ _ hpc hj
+
 /-- **Every ground layer over a carrier without tables that is argument-wise at every symbol but
 the destructors has what the progress cases read**, given that the rules' heads are at their
 rules' arities, their right-hand sides nullary applications at arity zero, and each rule has a
@@ -264,29 +356,17 @@ theorem GroundHeads.of_withGround (B : RTheory Sig.toGTermSignature)
         refine ⟨j, a, ha, hja, hbare, fun θ m hθ => ?_⟩
         have hpc := patConstructorList_iff.mp (hG.args_constructor r hr) a ha
         have hin : m ∈ (a.subst θ).metas := mem_metas_subst_of_mem θ a hja (by simp [hθ])
-        -- the engine reads the instance as it is, or as its open normal form, which keeps `?m`
+        -- the engine reads the instance as it is, or below a head its open normal form, which
+        -- keeps `?m`
         unfold normNodeTerm
         split
         · exact hin
-        · dsimp only
-          split
-          · show m ∈ (normPat _ (a.subst θ)).metas
-            unfold normPat
-            exact mem_metas_decode_norm B G hB hG hθ a hpc hja
-          · exact hin
+        · exact mem_metas_normBelow_subst B G hB hG hθ a hpc hja
       size := fun θ t ht => by
         unfold normNodeTerm
         split
         · exact Nat.le_refl _
-        · dsimp only
-          split
-          · have h := sizeOf_decode_norm B G hB hG hop hrhs θ t.encode
-              (encode_constructorOnly t ht)
-            rw [GTermPattern.decode_encode] at h
-            show sizeOf ((normPat _ t).subst θ) ≤ _
-            unfold normPat
-            exact h
-          · exact Nat.le_refl _
+        · exact sizeOf_normBelow_subst B G hB hG hop hrhs θ t ht
       reduces := fun r hr vs hvs hne => by
         change norm (groundTop B G) (.func r.head vs) ≠ .func r.head vs at hne
         have hmap : vs.map (norm (groundTop B G)) = vs :=

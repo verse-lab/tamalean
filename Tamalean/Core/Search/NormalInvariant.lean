@@ -24,8 +24,9 @@ What the normal form leaves as written is so by definition, and so part of the s
   form (`GTermPattern.normFree`), and the atom's instances are written in normal form when they
   are added;
 * an edge and a chain, which name no term;
-* a term whose normal form applies a destructor, puts a symbol at another arity or names a
-  metavariable or a name the term does not, or does not read back as itself (`normNodeTerm`);
+* the head of a term whose normal form applies a destructor, puts a symbol at another arity or
+  names a metavariable or a name the term does not (`normNodeTerm`), whose arguments are read in
+  normal form in turn;
 * a constraint whose terms apply symbols at which the carrier normalizes argument-wise only
   (`Constraint.argwiseOnly`), which is written as it is.
 

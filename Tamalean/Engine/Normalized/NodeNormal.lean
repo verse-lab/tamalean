@@ -71,17 +71,40 @@ def _root_.Tamalean.Core.GTermPattern.leavesList : List Sig.GTermPattern → Lis
   | p :: ps => p.leaves ++ GTermPattern.leavesList ps
 end
 
+/-- **The normal form `q` of `t` is taken for it**: it applies no destructor, has every symbol at
+its arity, and mentions no metavariable and no name `t` does not. -/
+def normAccepts (q t : Sig.GTermPattern) : Bool :=
+  q.passes (ShapeTest.noDestructor.inf ShapeTest.wellFormed) && q.metas.all t.metas.contains
+    && q.leaves.all t.leaves.contains
+
+/-- The open normal form of `t` where it is taken for it (`normAccepts`), else `d`. -/
+def normOr (T : GTheory Sig) (t d : Sig.GTermPattern) : Sig.GTermPattern :=
+  if normAccepts (Search.normPat T t) t then Search.normPat T t else d
+
+mutual
+/-- **A term read in normal form where the reading takes it**: its open normal form
+(`Search.normPat`) where that is taken for it (`normAccepts`), else, at an application, the
+application of its head to its arguments read so in turn, and an atom as it stands. -/
+def normBelow (T : GTheory Sig) : Sig.GTermPattern → Sig.GTermPattern
+  | .func f args => normOr T (.func f args) (.func f (normBelowList T args))
+  | .metaVar m => normOr T (.metaVar m) (.metaVar m)
+  | .fresh n => normOr T (.fresh n) (.fresh n)
+  | .const c => normOr T (.const c) (.const c)
+
+/-- `normBelow` of every term of the list. -/
+def normBelowList (T : GTheory Sig) : List Sig.GTermPattern → List Sig.GTermPattern
+  | [] => []
+  | p :: ps => normBelow T p :: normBelowList T ps
+end
+
 /-- **A term of a node's fact as the engine reads it**: its open normal form (`Search.normPat`)
 where that applies no destructor, has every symbol at its arity, and mentions no metavariable and
-no name the term does not, else the term as it stands.  Over a carrier structural at
-constructors, the term as it stands.  The open normal form is its own (`normPat_idem`), so the
-term the engine reads is its own reading (`normNodeTerm_idem`). -/
+no name the term does not; else, at an application, its head over its arguments read so in turn
+(`normBelow`).  Over a carrier structural at constructors, the term as it stands.  The open normal
+form is its own (`normPat_idem`), and an application whose normal form is not taken keeps it so
+with its arguments read, so the term the engine reads is its own reading (`normNodeTerm_idem`). -/
 def normNodeTerm (T : GTheory Sig) (t : Sig.GTermPattern) : Sig.GTermPattern :=
-  if T.constructorStructural then t else
-  let q := Search.normPat T t
-  if q.passes (ShapeTest.noDestructor.inf ShapeTest.wellFormed) && q.metas.all t.metas.contains
-      && q.leaves.all t.leaves.contains
-  then q else t
+  if T.constructorStructural then t else normBelow T t
 
 /-- A fact pattern with every term read as the engine reads a node's (`normNodeTerm`). -/
 def _root_.Tamalean.Core.GFactPattern.normNode (T : GTheory Sig) :
