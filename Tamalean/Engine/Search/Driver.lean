@@ -378,13 +378,14 @@ Kernel-reducible (structural). -/
 with progress, paired with their successor contexts and supplies, in ranking order.  The
 substitution of a definition (`substitutionMove?`, where the criteria's data `D` asks for it) is
 returned first and alone; then the rewriting of a term that a substitution left reducible
-(`normalizationMove?`), alone; then a collision of fresh values
+(`normalizationMove?`), alone; then the solution of an equation in a group
+(`groupSolveMove?`), alone; then a collision of fresh values
 (`collisionMoves`), alone; then a merge or an eager split the
 criteria's data `D` enables (`eagerMoves`); then,
 before the first step, a
 move that applies the goal's equations (`equationMoves`); then a saturation move
-(`saturationStep?`).  The solution of an equation in a group (`groupSolveMove?`, alone), then the
-moves on an equation the variants of a symbol solve (`variantEquationMoves`), and then the
+(`saturationStep?`).  The moves on an equation the variants of a symbol solve
+(`variantEquationMoves`), and then the
 term those variants evaluate (`evaluationMove?`, alone), come only
 when nothing else is accepted, the moves for a leaf that is not yet a trace (`completionMoves`)
 only when none of those is, the moves on attacker facts no source abstracts (`rawAttackerMoves`)
@@ -402,6 +403,11 @@ search that succeeds without them takes the moves it took before them. -/
   -- then a term that the last rewriting step left reducible, into its normal form, and alone:
   -- Tamarin's constraint systems have every term in normal form
   match normalizationMove? registry ctx memo next with
+  | some m => [m]
+  | none =>
+  -- then an equation in a group with a metavariable of coefficient `1` or `-1`, solved, and
+  -- alone (the case replaces the equation): Tamarin solves an equation when it is added
+  match groupSolveMove? registry ctx next with
   | some m => [m]
   | none =>
   -- the context's expansion, which the progress test reads, computed once
@@ -457,11 +463,6 @@ search that succeeds without them takes the moves it took before them. -/
       | s => s
     match splits ++ all with
     | [] =>
-        -- an equation in a group with a metavariable of coefficient `1` or `-1`: its solution,
-        -- alone (the case replaces the equation, which the progress test does not see)
-        match groupSolveMove? registry ctx next with
-        | some m => [m]
-        | none =>
         -- an equation with a side the variants of its symbol solve, that nothing else
         -- solves: its variants, or its decomposition under irreducibility
         match (variantEquationMoves registry ctx memo).filterMap accept with

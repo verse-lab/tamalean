@@ -72,9 +72,9 @@ variable {Sig : GProtocolSignature}
 namespace AttackerMoves
 
 open FormulaMoves (dck_of_mem_filterMap mem_of_mem_dedupFirstAux dck_of_substitutionMove?
-  dck_of_normalizationMove? dck_of_mem_collisionMoves dck_of_mem_eagerMoves
-  dck_of_mem_equationMoves dck_of_saturationStep? searchAccept searchAccept_fst progresses_case
-  progresses_filter)
+  dck_of_normalizationMove? dck_of_groupSolveMove? dck_of_mem_collisionMoves
+  dck_of_mem_eagerMoves dck_of_mem_equationMoves dck_of_saturationStep? searchAccept
+  searchAccept_fst progresses_case progresses_filter)
 
 /-- Splits a hypothesis `h : (match … with …) = some r` down to its cases, and closes each:
 `none = some r` is absurd, and `some r' = some r` names a reduction other than an instance and a
@@ -90,24 +90,6 @@ macro "dco_cases " h:ident : tactic =>
 /-! ## The data of the moves the generators propose
 
 Those of the tiers before the chases are proved in `FormulaMoves.lean`. -/
-
-theorem dck_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
-    {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : groupSolveMove? registry ctx next = some m) :
-    m.1.dataChecked = true := by
-  unfold groupSolveMove? at h
-  obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
-  split at h
-  · split at h
-    · cases h
-    · rename_i hck
-      split at h
-      · split at h
-        · cases h
-        · cases h
-          exact FormulaMoves.eq_true_of_not_not hck
-      · cases h
-  · cases h
 
 theorem dck_of_evaluationMove? {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
@@ -664,6 +646,10 @@ theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig}
   · rename_i m' hm'
     rw [List.mem_singleton.mp h]
     exact dck_of_normalizationMove? hm'
+  split at h
+  · rename_i m' hm'
+    rw [List.mem_singleton.mp h]
+    exact dck_of_groupSolveMove? hm'
   dsimp only at h
   split at h
   · rename_i ms hms
@@ -711,10 +697,6 @@ theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     · exact hchase (List.mem_filter.mp h).1
   split at h
   · split at h
-    · rename_i m' hm'
-      rw [List.mem_singleton.mp h]
-      exact dck_of_groupSolveMove? hm'
-    split at h
     · split at h
       · rename_i m' hm'
         rw [List.mem_singleton.mp h]
@@ -759,6 +741,8 @@ theorem tiers_eq_nil {registry : GRuleRegistry Sig}
   · cases h
   split at h
   · cases h
+  split at h
+  · cases h
   dsimp only at h
   split at h
   · rename_i ms hms
@@ -795,8 +779,6 @@ theorem tiers_eq_nil {registry : GRuleRegistry Sig}
   split at h
   · rename_i hnil
     have hall := (List.append_eq_nil_iff.mp hnil).2
-    split at h
-    · cases h
     split at h
     · split at h
       · cases h

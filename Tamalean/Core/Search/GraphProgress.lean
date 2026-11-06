@@ -528,6 +528,25 @@ theorem dataChecked_of_normalizationMove? {registry : GRuleRegistry Sig} {ctx : 
       simpa using hcond.2
   · cases hp
 
+/-- The solution of an equation in a group the search proposes has data that apply no destructor
+and are well formed. -/
+theorem dataChecked_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : groupSolveMove? registry ctx next = some m) : m.1.dataChecked = true := by
+  unfold groupSolveMove? at h
+  obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
+  split at h
+  · split at h
+    · cases h
+    · rename_i hck
+      split at h
+      · split at h
+        · cases h
+        · cases h
+          simpa using hck
+      · cases h
+  · cases h
+
 theorem exists_of_ite_map_eq_some {α β : Type} {c : Prop} [Decidable c] {o : Option α}
     {g : α → β} {y : β} (h : (if c then o.map g else none) = some y) : ∃ z, g z = y := by
   by_cases hc : c
@@ -623,6 +642,9 @@ theorem acceptedMoves_ne_nil_of_collision {registry : GRuleRegistry Sig}
   split
   · rename_i m hm
     simp [dataChecked_of_normalizationMove? hm]
+  split
+  · rename_i m hm
+    simp [dataChecked_of_groupSolveMove? hm]
   dsimp only
   split
   · rename_i m hm

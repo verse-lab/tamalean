@@ -1034,6 +1034,10 @@ theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
   · rename_i m' hm'
     rw [List.mem_singleton.mp h]
     exact dac_of_normalizationMove? hlaw hd hm'
+  split at h
+  · rename_i m' hm'
+    rw [List.mem_singleton.mp h]
+    exact dac_of_groupSolveMove? hlaw hd hm'
   dsimp only at h
   split at h
   · rename_i ms hms
@@ -1081,10 +1085,6 @@ theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     · exact hchase (List.mem_filter.mp h).1
   split at h
   · split at h
-    · rename_i m' hm'
-      rw [List.mem_singleton.mp h]
-      exact dac_of_groupSolveMove? hlaw hd hm'
-    split at h
     · split at h
       · rename_i m' hm'
         rw [List.mem_singleton.mp h]
