@@ -61,6 +61,7 @@ public import Tamalean.Test.Reuse.Checker
 public import Tamalean.Test.Reuse.CheckerDH
 public import Tamalean.Test.Reuse.Lemmas
 public import Tamalean.Test.Reuse.LemmasDH
+public import Tamalean.Test.Reuse.LemmasGround
 public import Tamalean.Test.Reuse.LemmasXor
 public import Tamalean.Test.Reuse.SeededResult
 public import Tamalean.Test.Search.CaptureAvoiding
