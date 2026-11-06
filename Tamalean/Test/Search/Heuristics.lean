@@ -43,9 +43,9 @@ example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} {D : CriteriaD
 /-! ## The order -/
 
 /-- The search's own order leaves the moves as they are. -/
-example {Sig : GProtocolSignature} (ctx : Ctx Sig) (memo : Search.Memo Sig) (next : Supply)
-    (ms : List (Reduction Sig × List (Supply × Ctx Sig))) :
-    Search.orderMoves ({} : CriteriaData Sig) ctx memo next ms = ms := rfl
+example {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (memo : Search.Memo Sig) (next : Supply) (ms : List (Reduction Sig × List (Supply × Ctx Sig))) :
+    Search.orderMoves registry ({} : CriteriaData Sig) ctx memo next ms = ms := rfl
 
 -- The keys compare lexicographically, the larger first; a missing component counts as `0`.
 #guard keyGE [2] [1]

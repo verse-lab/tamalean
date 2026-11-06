@@ -1008,6 +1008,21 @@ theorem dac_of_mem_deferredMoves {registry : GRuleRegistry Sig}
     · exact key _ (fun _ hr => dac_of_mem_rawAttackerMoves hd.unprimed hr) h
   · exact key _ (fun _ hr => dac_of_mem_producerMoves hr) h
 
+/-- **Every move of the later tiers supplies data without a public name with a prime**
+(`laterTierMoves`), on a context that passes the scope's tests. -/
+theorem dac_of_mem_laterTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
+    (hd : Passes ShapeTest.scope ctx) (h : r ∈ laterTierMoves registry D ctx memo next) :
+    r.dataPasses (.concrete GTerm.unprimed) = true :=
+  of_mem_laterTierMoves (fun _ hr => dac_of_mem_variantEquationMoves hd.unprimed hr)
+    (fun _ hr => dac_of_mem_completionMoves hr)
+    (fun _ _ _ hr => dac_of_mem_rawAttackerMoves hd.unprimed hr)
+    (fun _ _ _ hr => dac_of_mem_producerMoves hr) (fun _ hr => dac_of_mem_chainMoves hr)
+    (fun _ hr => dac_of_mem_supplyMoves hr)
+    (fun _ hr => by obtain ⟨_, _, rfl⟩ := mem_actionMoves hr; rfl)
+    (fun _ hr => by rcases mem_explainMoves hr with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;> rfl)
+    (fun _ hr => by obtain ⟨_, _, _, -, rfl⟩ := mem_provenanceMoves hr; rfl) h
+
 /-- **Every move `rankedMoves` offers supplies data without a public name with a prime**, on a
 context that passes the scope's tests, over a carrier with the shape law: the instances the
 saturation proposes bind parts of the context or of normal forms of its patterns
@@ -1079,6 +1094,23 @@ theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     exact dac_of_saturationStep? hlaw hd hr
   have hchase := hacc (chaseMoves registry D ctx memo next)
     fun _ hr => dac_of_mem_chaseMoves hr
+  split at h
+  · -- the moves of every tier at once
+    refine of_mem_acrossTierMoves
+      (Q := fun m => m.1.dataPasses (.concrete GTerm.unprimed) = true) ?_ ?_ ?_ ?_ ?_ h
+    · intro r m hm hr
+      rw [searchAccept_fst hm]
+      rcases hr with hr | hr | hr
+      · exact dac_of_mem_splitAtomsMoves hr
+      · exact dac_of_mem_splitEqMoves hr
+      · exact dac_of_mem_laterTierMoves hd hr
+    · exact fun _ hm => dac_of_groupSolveMove? hlaw hd hm
+    · intro m' hm'
+      obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm'
+      rw [searchAccept_fst hm]
+      exact dac_of_mem_chaseMoves hr
+    · exact fun _ hm => dac_of_evaluationMove? hm
+    · exact fun _ _ hr _ => dac_of_saturationStep? hlaw hd hr
   split at h
   · rcases List.mem_append.mp h with h | h
     · exact hchase (List.mem_filter.mp h).1

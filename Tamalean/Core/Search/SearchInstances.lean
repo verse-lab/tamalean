@@ -1180,6 +1180,22 @@ theorem ia_of_normalizationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     · cases hp; trivial
   · cases hp
 
+/-- **No move of the later tiers is an instance that binds other slots** (`laterTierMoves`),
+over a carrier without a table of variants. -/
+theorem ia_of_mem_laterTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
+    (hv : registry.theory.variants = []) (h : r ∈ laterTierMoves registry D ctx memo next) :
+    InstanceOK ctx r :=
+  of_mem_laterTierMoves
+    (fun _ hr => by rw [variantEquationMoves_eq_nil hv] at hr; cases hr)
+    (fun _ hr => ia_of_mem_completionMoves hr) (fun _ _ _ hr => ia_of_mem_rawAttackerMoves hr)
+    (fun _ _ _ hr => ia_of_mem_producerMoves hr) (fun _ hr => ia_of_mem_chainMoves hr)
+    (fun _ hr => by obtain ⟨_, _, rfl⟩ := AttackerMoves.mem_supplyMoves hr; trivial)
+    (fun _ hr => by obtain ⟨_, _, rfl⟩ := AttackerMoves.mem_actionMoves hr; trivial)
+    (fun _ hr => by
+      rcases AttackerMoves.mem_explainMoves hr with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;> trivial)
+    (fun _ hr => by obtain ⟨_, _, _, -, rfl⟩ := AttackerMoves.mem_provenanceMoves hr; trivial) h
+
 /-- **Every instance that `rankedMoves` offers binds slots of observations of the context or
 of the formula** (`InstanceOK`), over a carrier without a group or a table of variants: the
 tiers that rewrite the context offer a substitution or a rewriting, no instance, the saturation
@@ -1248,6 +1264,26 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     exact ia_of_saturationStep? hr
   have hchase := hacc (chaseMoves registry D ctx memo next)
     fun _ hr => ia_of_mem_chaseMoves hr
+  split at h
+  · -- the moves of every tier at once
+    refine of_mem_acrossTierMoves (Q := fun m => InstanceOK ctx m.1) ?_ ?_ ?_ ?_ ?_ h
+    · intro r m hm hr
+      rw [searchAccept_fst hm]
+      rcases hr with hr | hr | hr
+      · exact ia_of_mem_splitAtomsMoves hr
+      · exact ia_of_mem_splitEqMoves hr
+      · exact ia_of_mem_laterTierMoves hv hr
+    · intro _ hm
+      rw [groupSolveMove?_eq_none hg] at hm
+      cases hm
+    · intro m' hm'
+      obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm'
+      rw [searchAccept_fst hm]
+      exact ia_of_mem_chaseMoves hr
+    · intro _ hm
+      rw [evaluationMove?_eq_none hv] at hm
+      cases hm
+    · exact fun _ _ hr _ => ia_of_saturationStep? hr
   split at h
   · rcases List.mem_append.mp h with h | h
     · exact hchase (List.mem_filter.mp h).1
