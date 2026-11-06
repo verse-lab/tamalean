@@ -192,7 +192,8 @@ does; until then this pins what `certify` does. -/
 /--
 error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?3), ~?12), ~?18), ~?24), ?27), pair(~?0, ~?2)), pair(~?10, ~?11)), pair(~?16, ~?17)), pair(~?22, ~?23)) is no fresh name, and the leaf sorts it fresh)
   outside the scope the solved check is designed for: the model has an equational builtin
-attack extraction: the trace built from this leaf is no attack: step 22 (fr) cannot fire: its parameter xor(xor(xor(xor(xor(xor(xor(xor(xor(~0, ~3), ~12), ~18), ~24), ~27), pair(~0, ~2)), pair(~10, ~11)), pair(~16, ~17)), pair(~22, ~23)) is not a fresh name (and none of the other 59 open leaves gives one)
+attack extraction: the trace built from this leaf is no attack: step 22 (fr) cannot fire: its parameter xor(xor(xor(xor(xor(xor(xor(xor(xor(~0, ~3), ~12), ~18), ~24), ~27), pair(~0, ~2)), pair(~10, ~11)), pair(~16, ~17)), pair(~22, ~23)) is not a fresh name
+no other leaf is tried: this is the first leaf the search stopped at with no move left, and on a model and a seed the completeness statements cover the trace of such a leaf is accepted, so this goal lies outside them
 path from the goal (42 steps):
   1. open the witness of (∃#1. K(~?0) @ #1) → K(~?0) @ #2
   2. `origin K` — the step that emitted K(~?0) → isend at #2

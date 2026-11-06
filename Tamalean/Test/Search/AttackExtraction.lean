@@ -216,7 +216,8 @@ import all Tamalean.Examples.Minimal.Properties
 # Attack extraction: traces built from the leaves of a failed search
 
 When the search of `certify` fails, it ends in leaves it could not close.  `certify` builds a
-trace from each of them in turn (`SolvedForm.build`), and a trace is an attack once the kernel
+trace from the first leaf it stopped at for want of a move, not of fuel (`SolvedForm.build`), and
+from no other, and a trace is an attack once the kernel
 has run the witness check on it (`Witness.check`, as the tactic `witness` does).  This file pins
 down, on MinimalPSK:
 
@@ -229,7 +230,8 @@ down, on MinimalPSK:
 * **the same goals over non-redundant traces** (`SatNonRedundant`, `¬ HoldsNonRedundant`), where
   the kernel also evaluates the redundancy criteria on the trace;
 * **what `certify` says when there is no trace**: the lemma holds, or holds over non-redundant
-  traces, which for a formula with `KU` says nothing about every trace, or no leaf gives a trace;
+  traces, which for a formula with `KU` says nothing about every trace, or the search gives no
+  trace;
 * **the leaves in which two steps take one fresh name**.  The search identifies two such steps as
   soon as both are there (`Search.collisionMoves`), so an open leaf has one step for them, and a
   trace can be built from it.  Nonce secrecy without its escape (`DeadEnds.lean`) has the key
@@ -538,16 +540,15 @@ example : ModuloTheory.Sat registry
 
 /-! ## A witness the search does not reach
 
-When no leaf gives a trace, the report of the failed search says why the leaf it reports gives
-none.  Here the fuel bound of 3 stops the search for `minimal.spthy`'s `executable` before the
-initiator's setup is found. -/
+When the search gives no trace, its report says why.  Here the fuel bound of 3 stops the search
+for `minimal.spthy`'s `executable` before the initiator's setup is found: every leaf ran out of
+fuel, so no trace is built from any, and the report says that the search ran out of fuel. -/
 
 /--
-error: certify: no witness trace: the search for a proof of the formula's negation failed, and none of its open leaves gives a trace.  Its report:
+error: certify: no witness trace: the search for a proof of the formula's negation failed and gave no trace.  Its report:
 out of fuel: this path used up the fuel bound of 3 proof steps; the search's next move there: `chase Setup_I` — case-split the sources of Setup_I(?0, ?1, ?2, ?3)
   raise it (`certify 6`) or continue by hand
   the leaf is not solved: supplies: no edge ends at the premise Setup_I(?0, ?1, ?2, ?3) (position 0) of the step at #6
-witness extraction: the trace built from this leaf is no witness: step 0 (ku_senc) cannot fire: its premise KU(pair($2, h(~4))) is not in the state
 path from the goal (3 steps):
   1. open the witness of (∃#0. Finish() @ #0) → Finish() @ #1
   2. `origin Finish` — the step that emitted Finish() → a2Receive at #1

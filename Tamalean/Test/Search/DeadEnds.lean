@@ -75,11 +75,12 @@ metavariable.  The messages below are pinned.  The full report of `certify`, and
   of fuel, the ones past `rawLeafBound` open leaves with none.  The model's rule multiplies outside an exponent, so no criterion that rests on
   Tamarin's multiplication restriction closes such a chain.
 
-Each report of `certify` has a line on attack extraction: `certify` builds a trace from every
-open leaf in turn, and the line says why the reported leaf gives none (the first constraint the
-construction cannot meet), and that no other leaf gives one.  A report of `certify_all_traces`
-has none.  (`AttackExtraction` has the lemmas
-whose leaves do give an attack.)
+A report of `certify` where the search stopped at a leaf for want of a move has a line on attack
+extraction: `certify` builds a trace from the first such leaf, and from no other, and the line
+says why that leaf, the one reported, gives none (the first constraint the construction cannot
+meet).  A report where every leaf ran out of fuel has no such line: no trace is built from a leaf
+where the fuel ran out.  A report of `certify_all_traces` has none.  (`AttackExtraction` has the
+lemmas whose leaves do give an attack.)
 
 A report also lists the headline of every other leaf that fails.  No report names a bound of
 the search: past each bound the search defers the move and does not withhold it
@@ -111,7 +112,8 @@ knowledge is solved by the rules and by chains. -/
 /--
 error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), ?28), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)) is no fresh name, and the leaf sorts it fresh)
   outside the scope the solved check is designed for: the model has an equational builtin
-attack extraction: the trace built from this leaf is no attack: step 26 (fr) cannot fire: its parameter xor(xor(xor(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), ~25), ~28), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18)), pair(~23, ~24)) is not a fresh name (and none of the other 28 open leaves gives one)
+attack extraction: the trace built from this leaf is no attack: step 26 (fr) cannot fire: its parameter xor(xor(xor(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), ~25), ~28), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18)), pair(~23, ~24)) is not a fresh name
+no other leaf is tried: this is the first leaf the search stopped at with no move left, and on a model and a seed the completeness statements cover the trace of such a leaf is accepted, so this goal lies outside them
 path from the goal (39 steps):
   1. open the witness of (∃#1. K(~?0) @ #1) → K(~?0) @ #2
   2. `origin K` — the step that emitted K(~?0) → isend at #2
@@ -532,7 +534,6 @@ example : ModuloTheory.Holds registry
 error: certify: out of fuel: this path used up the fuel bound of 3 proof steps; the search's next move there: `chase St_I_1` — case-split the sources of St_I_1(?0, ?5, ?1, ?7, ~?2)
   raise it (`certify 6`) or continue by hand
   the leaf is not solved: supplies: no edge ends at the premise St_I_1(?0, ?5, ?1, ?7, ~?2) (position 0) of the step at #0
-attack extraction: the trace built from this leaf is no attack: step 0 (ku_senc) cannot fire: its premise KU(pair($2, h(~2))) is not in the state
 path from the goal (3 steps):
   1. decompose (((∀#1. ¬Running($I, $R, pair(pair(?0, ?1), ~?2)) @ #1) ∨ (∃#1. (Commit($I, $R, pair(pair(?0, ?1), ~?2)) @ #1 ∧ #0 ≠ #1))) ∧ (∀?3. (∀#1. (¬Reveal(?3) @ #1 ∨ ¬Honest(?3) @ #0))))
   2. decompose ((∀#1. ¬Running($I, $R, pair(pair(?0, ?1), ~?2)) @ #1) ∨ (∃#1. (Commit($I, $R, pair(pair(?0, ?1), ~?2)) @ #1 ∧ #0 ≠ #1))) → case 1 of 2: (∀#1. ¬Running($I, $R, pair(pair(?0, ?1), ~?2)) @ #1)
@@ -596,7 +597,6 @@ tamarin_theory_file "../Spthy/spthy/chain_exp.spthy"
 error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: split the definition ?0 = exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41)) on the variants of exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))
   raise it (`certify 52`) or continue by hand
   the leaf is not solved: equations and sorts: exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41)) is no fresh name, and the leaf sorts it fresh
-attack extraction: the trace built from this leaf is no attack: step 18 (fr) cannot fire: its parameter exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~4, ~7), ~9), ~11), ~13), ~15), ~17), ~19), ~21), ~23), ~25), ~27), ~29), ~31), ~33), ~35), ~37), ~39), ~41)) is not a fresh name (and none of the other 69 open leaves gives one)
 path from the goal (27 steps):
   1. open the witness of (∃#1. K(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) @ #1) → K(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) @ #2
   2. `origin K` — the step that emitted K(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) → isend at #2
