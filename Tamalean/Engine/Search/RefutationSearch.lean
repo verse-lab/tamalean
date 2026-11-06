@@ -2187,9 +2187,11 @@ the context's definitions, an application of a symbol with a table of variants i
 (`GTheory.variants`) that splits more than equations (`splitVariantsOf`), that no irreducible
 pattern of the context denotes (`sameValue`) and that the table does not leave one case by the
 sorts of its arguments (`oneCase`), and that the path has not split yet (`Memo.variantSplit`).
-Where the table leaves one case but a graph source is for the symbol's applications in normal
-form (`sourceNeedsNormal`), the split is made all the same: its one case adds the condition
-`irreducible t`, which the source asks of the using context (`GraphSource.goalAt`).
+Where a graph source is for the symbol's applications in normal form (`sourceNeedsNormal`), the
+split is made all the same where the table leaves one case, and at a table the search splits
+otherwise on equations only (`SymbolVariants.equationsOnly`, the head of a ground equation): its
+case that keeps the application adds the condition `irreducible t`, which the source asks of the
+using context (`GraphSource.goalAt`).
 
 The rules that conclude `KU` read the head of `t`: a construction rule concludes an application
 of its symbol, and a `coerce` the `KD` of `t`, from a chain that ends at a term of `t`'s head.
@@ -2213,7 +2215,8 @@ def kuSplit? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Si
   let res := resolveN defs n
   match res t with
   | .func f args =>
-      if (splitVariantsOf T f args.length).isNone
+      if (variantsOf T f args.length).isNone
+          || ((splitVariantsOf T f args.length).isNone && !sourceNeedsNormal D f)
           || (irreducibles rc).any (fun p => match p with
               | .func _ _ => sameValue T (res t) (res p)
               | _ => false)
