@@ -1931,16 +1931,19 @@ instead of 14.4 s, within the noise there (medians of five runs alone on the
 machine; 8.4 to 8.6 s against 9.3 to 11.7 s, and 12.7 to 15.4 s against 14.0 to
 16.7 s).
 
-Of the 816 leaves of the 211 plans `certify` finds in the examples and the
-tests (95 files), all 816 go to a reflected closer: the syntactic closer 524,
-`openContra` 73, `sortedClash` 57, `clashEquation` 43, `timeGuardClash` 33,
-`atomDistinctClash` 19, the forbidden patterns 24, `irreducibleHead` 11,
-`groupConflict` 10 (7 over Diffie–Hellman, 3 over xor), `freshTwiceClash` 9,
-`orderClash` 4, `sortConflict` 3, `irreducibleClash` 2 (over Diffie–Hellman),
-`cyclicOrder` 2, `occursClash` 2. The 12 leaves of the two tests of a theory
-went to Lean's context until these had closers (`Test/Checker/DefVariants.lean`,
-`Test/Spthy/DHExponentProduct.lean`, `Test/Spthy/ProductAtoms.lean`), and 769 of
-the 816 did before any test had one.
+Of the 914 leaves of the 221 plans `certify` finds in the examples and the
+tests (110 files), all 914 go to a reflected closer: the syntactic closer 328,
+`freshTwiceClash` 282, `clashEquation` 75, `openContra` 73, `timeGuardClash` 45,
+`sortedClash` 35, the forbidden patterns 30, `groupConflict` 11,
+`atomDistinctClash` 10, `sortConflict` 6, `irreducibleHead` 6, `cyclicOrder` 6,
+`orderClash` 4, `occursClash` 2, `irreducibleClash` 1 (over Diffie–Hellman).
+273 of the 282 `freshTwiceClash` leaves are two steps of different rules that
+take one fresh name, which the syntactic closer closed after a substitution and
+`freshUnique` until the closer took them. The 12 leaves of the two tests of a
+theory went to Lean's context until these had closers
+(`Test/Checker/DefVariants.lean`, `Test/Spthy/DHExponentProduct.lean`,
+`Test/Spthy/ProductAtoms.lean`), and 769 of the 816 leaves of an earlier count
+(95 files) did before any test had one.
 
 **The lemma sets.** The leaf tactics close the leaves of `certify`'s plans too,
 made Lean goals: all 77 of MinimalPSK's
