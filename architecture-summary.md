@@ -488,8 +488,9 @@ from the registry; three lemmas on `KU` there are proved over every trace by
 and LAK06's `helpingSecrecy` over xor (`Tamalean.Examples.Xor`). The frontier this
 section used to record — the or-escape closer needing the reveal-side psk
 unified with the antecedent psk, which the greedy pass of the time could not
-do — is behind it. When its search fails, `certify` builds a trace from an
-open leaf (`SolvedForm.build`), and reports it as an attack once the kernel has
+do — is behind it. When its search fails, `certify` builds a trace from the
+first open leaf it stopped at for want of a move, not of fuel
+(`SolvedForm.build`), and reports it as an attack once the kernel has
 run the witness check on it (which leaves are *solved*, so that the
 construction succeeds on them, is the solved check's to say,
 `SolvedCheck.lean`; the kernel's check of the trace is what makes an attack;
