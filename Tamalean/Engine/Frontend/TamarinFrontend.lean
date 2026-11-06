@@ -10,6 +10,7 @@ public import Tamalean.Engine.Theory.NormalizationSpec
 public import Tamalean.Engine.Normalized.DestructorFree
 public import Tamalean.Engine.Theory.DestructorConservative
 public import Tamalean.Engine.Theory.GroundLayer
+public import Tamalean.Engine.Syntax.EnumDecEq
 public import Tamalean.Engine.Proof.Invariants.TheoryExposure
 public import Tamalean.Engine.Tactics.RegistryRecord
 public meta import Tamalean.Engine.Normalized.Registry
@@ -796,6 +797,10 @@ def genSig (t : Tables) : String :=
       ++ " | _ => false\n"
   "@[implicit_reducible] def protocolSig : GProtocolSignature where\n" ++
   "  FunSym := Fun\n" ++
+  -- the symbols are enumerations, compared by compiled code (`enumDecEqBox`)
+  "  deqFun := (Tamalean.Core.enumDecEqBox inferInstance).eq\n" ++
+  "  deqFact := (Tamalean.Core.enumDecEqBox inferInstance).eq\n" ++
+  "  deqAction := (Tamalean.Core.enumDecEqBox inferInstance).eq\n" ++
   genClauses "funArity" t.funOrder (fun c => toString (t.funArity.getD c 0)) ++ "\n" ++
   genClauses "funName" t.funOrder (fun c => c.quote) ++ "\n" ++
   s!"  funSymbols := [{funSyms}]\n" ++
