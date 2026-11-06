@@ -332,6 +332,31 @@ example : ReductionEvidence.freshNames
       (R := HasRedundancyCriteria.criteria (registry := Tamalean.Examples.DH.DH.baseRegistry))
       = true := by decide
 
+/-! ## What the walk behind a `KD` of a message variable reads of the criteria -/
+
+/-- **The signed Diffie–Hellman example meets what the walk behind a `KD` of a message variable
+reads of a model's rules and of its criteria** (`VariableWalk.cyclicOrder_of_kdOfVariable`), on
+both of its registries: rules that bind every variable of a conclusion and of an action in a
+premise, or sort it (`GRuleRegistry.Grounded`, from the requirements the frontend emits), and
+criteria data that merge two loggings of one `KU`, order deconstruction before construction and
+have no unions, decided by the kernel.  The walk reads nothing of the rules that read `KD`, whose
+deconstructions of `exp` and `inv` read the `KD` of a variable. -/
+example : Tamalean.Examples.DH.DH.registry.Grounded ∧
+    Tamalean.Examples.DH.DH.baseRegistry.Grounded :=
+  ⟨Tamalean.Examples.DH.DH.registryFreshConstruction.grounded,
+    Tamalean.Examples.DH.DH.baseRegistryFreshConstruction.grounded⟩
+
+example :
+    let D :=
+      (HasRedundancyCriteria.criteria (registry := Tamalean.Examples.DH.DH.registry)).checkerData
+    D.kuUnique = true ∧ D.kdBeforeKu = true ∧ D.unions = [] := by decide
+
+example :
+    let D :=
+      (HasRedundancyCriteria.criteria
+        (registry := Tamalean.Examples.DH.DH.baseRegistry)).checkerData
+    D.kuUnique = true ∧ D.kdBeforeKu = true ∧ D.unions = [] := by decide
+
 /-! ## Axioms -/
 
 -- Lean's axioms only.
