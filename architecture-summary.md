@@ -405,7 +405,14 @@ native code (the library `Tamalean.Engine`, with `precompileModules`): under `la
 and the checker run natively rather than interpreted (plain `lake env lean`
 still interprets them). On the heaviest DH file the search went from about 35 s
 to about 4 s; kernel checking is unchanged, and loading the native library adds
-about 1.5 s of import time per file. `check_open`'s leaves no longer run `simp`: on
+about 1.5 s of import time per file. A model's own definitions are in its file and stay
+interpreted; the comparison of two of its symbols, which the search makes at almost every step,
+ran in the interpreter too until the frontend gave the model's signature a compiled one
+(`Engine/Syntax/EnumDecEq.lean`). With the same plans, the 109 files of the test suite that run
+a search took 821 s instead of 844 s in all (`Examples/DH/Certified.lean` 15.4 s instead of
+17.3 s, `Test/Attacker/XorGap.lean` 4.1 s instead of 5.5 s); where the search dominates, as for a
+lemma of a WireGuard model (not in this repository) at fuel 26 with source tables, it took 24 s
+instead of 86 s. `check_open`'s leaves no longer run `simp`: on
 the hand plan of `Tamalean/Test/Checker/CheckVsCheckOpen.lean` a leaf took 0.40 s of
 `simp`, and its realization, `omega` and the kernel's check of its theorem now take
 about 20 ms; on a leaf of `certify`'s MinimalPSK plans, `grind` takes about 24 ms

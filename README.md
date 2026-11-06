@@ -74,7 +74,10 @@ under `Tamalean/` depends on an axiom other than `propext`, `Classical.choice` a
 `Tamalean.Engine`, the library of everything the plan search, the checker and the tactics
 run, is compiled to native code (`precompileModules`), so the plan search that `certify`
 runs is native wherever the library is loaded: `lake build`, `lake lean` and the editor.
-Plain `lake env lean` does not load it and interprets the search instead.
+Plain `lake env lean` does not load it and interprets the search instead.  A model's own
+definitions are in its file and run interpreted, except the comparison of two of its symbols,
+which the search makes at almost every step: the frontend gives the model's signature a compiled
+one (`Engine/Syntax/EnumDecEq.lean`).
 
 ### Modules
 
