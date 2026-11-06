@@ -1,0 +1,82 @@
+module
+
+public import Tamalean.Examples.Minimal.Properties
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+
+/-!
+# `tamalean.kernelPieceNodes` — the kernel checks a large plan in pieces
+
+The kernel keeps what it evaluates until the end of the declaration it checks, so its memory
+grows with the plan it checks in one declaration.  A plan of more nodes than
+`tamalean.kernelPieceNodes` (default 200) is checked in pieces: whole cases of its reductions are
+cut out, each checked in an auxiliary theorem `…_kernel_piece_<k>` from the supply and the
+context the checker reaches it with, and closed in the plan above it by that theorem
+(`checkLeafPlanPiece_sound` and its forms).  The plans below have some 20 to 70 nodes, so a bound
+of 8 cuts each into several pieces, nested ones among them: over non-redundant traces with the
+model's graph sources (`certify`) and over every trace (`certify_all_traces`).  Each proof
+mentions the theorem that closes a piece's leaf and at least one piece, and depends on Lean's
+axioms alone.
+-/
+
+public section
+
+namespace Tamalean.Test.Tactics.KernelPieces
+
+open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
+
+set_option tamalean.kernelPieceNodes 8
+
+/-- Nonce secrecy, over non-redundant traces, in pieces of at most 8 nodes. -/
+theorem nonce_secrecy : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  certify
+
+/-- Injective agreement, whose plan splits on two sessions, in pieces of at most 8 nodes. -/
+theorem injective_agreement_A :
+    tamarinProperty
+      All A B t #i.
+        Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
+          ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
+                & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+  certify
+
+/-- A first-message payload, over every trace, in pieces of at most 8 nodes. -/
+theorem first_message_payload :
+    ModuloTheory.Holds registry (tamarinFormula
+      All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i
+        ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. KU(x) @ #j)) := by
+  certify_all_traces
+
+/-- The constants the proof of `thm` mentions, through the auxiliary theorems it made. -/
+private meta partial def proofConstants (thm : Lean.Name) : Lean.MetaM Lean.NameSet := do
+  let rec go (n : Lean.Name) (acc : Lean.NameSet) : Lean.MetaM Lean.NameSet := do
+    let some info := (← Lean.getEnv).find? n | return acc
+    let some v := info.value? (allowOpaque := true) | return acc
+    let mut acc := acc
+    for c in v.getUsedConstants do
+      unless acc.contains c do
+        acc := acc.insert c
+        if thm.isPrefixOf c then acc ← go c acc
+    return acc
+  go thm {}
+
+-- Each proof has its pieces, closed by the theorems for a piece: with graph sources over
+-- non-redundant traces, and over every trace.
+run_meta do
+  for (thm, closer) in [(``nonce_secrecy, ``Refutation.Checker.checkLeafPlanPiece_sound_graph),
+      (``injective_agreement_A, ``Refutation.Checker.checkLeafPlanPiece_sound_graph),
+      (``first_message_payload, ``Refutation.Checker.checkLeafPlanPiece_sound_all_graph)] do
+    let consts ← proofConstants thm
+    unless consts.contains closer do
+      throwError "the proof of {thm} does not mention {closer}"
+    unless consts.toList.any fun c => (c.toString.splitOn "_kernel_piece").length > 1 do
+      throwError "the proof of {thm} has no piece"
+    for ax in ← Lean.collectAxioms thm do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{thm} depends on the axiom {ax}"
+
+end Tamalean.Test.Tactics.KernelPieces
