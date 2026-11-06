@@ -27,8 +27,9 @@ over the model without it.  What is checked here:
   meets without the table, is refuted by `variantSortClash` (both variants have a head), checked
   by hand;
 * **a `KU` of a signature**: the case of `KU(sign('m', 'k'))` where `ku_verify` concludes it leaves
-  `verify(?1, ?2, ?3) = sign($m, $k)`, where the search used to be stuck.  Both variants clash
-  with `sign`.  Proved, as Tamarin proves it;
+  `verify(?1, ?2, ?3) = sign($m, $k)`, where the search used to be stuck.  No result of
+  `verify`'s two variants is a signature (`Checker.tableMayHead`), so the case is closed where the
+  rules are read.  Proved, as Tamarin proves it;
 * **a message accepted as its own check**: `Accepted(z, z)` leaves `z = verify(s, z, pk(k))`;
   its irreducible case is closed by the occurs check, which looks inside the application the
   case says is irreducible.  Proved;
@@ -56,9 +57,9 @@ rule Accept: [ !Ltk(k), In(<m, s>) ] --[ Accepted(m, verify(s, m, pk(k))) ]-> [ 
 end
 
 /--
-info: certify: plan of 17 nodes, 5 leaves, all by a reflected closer: syntactic ×2, clashEquation ×1, irreducibleHead ×2, 1 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 14 nodes, 3 leaves, all by a reflected closer: syntactic ×2, irreducibleHead ×1, 1 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 3, freshUnique 2, substitute 2, variants 2, instantiate 1, kuImplicit 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 4 of them below a freshUnique at its case
+info: certify: census: solveAction 3, freshUnique 2, substitute 2, instantiate 1, kuImplicit 1, solvePremise 1, variants 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 4 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
@@ -120,9 +121,9 @@ rule Publish: [ ] --> [ Out(verify(sign('m', 'k'), 'm', pk('k'))), Out(sign('m',
 end
 
 /--
-info: certify: plan of 6 nodes, 3 leaves, all by a reflected closer: timeGuardClash ×1, clashEquation ×1, irreducibleHead ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 3 nodes, 1 leaf, by a reflected closer: timeGuardClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 1, substitute 1, variants 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 1, substitute 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
