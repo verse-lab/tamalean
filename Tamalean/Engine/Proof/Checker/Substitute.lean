@@ -91,6 +91,28 @@ def Constraint.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPatte
   | .irreducibleAC p =>
       if evalNormal T t then .irreducibleAC (p.subst (substAt x t)) else .irreducibleAC p
 
+/-- **A formula with `?x` replaced by `t`, or `none` where `substFormula` leaves it as it is**: the
+defining equation, and a formula in which the replacement would be captured. -/
+def substFormula? (x : TermMetaId) (t : Sig.GTermPattern) (φ : NNFFormula Sig) :
+    Option (NNFFormula Sig) :=
+  if definesAt x t φ then none
+  else if φ.captureFree (substAt x t) id then some (φ.subst (substAt x t) id) else none
+
+/-- **A constraint with `?x` replaced by `t`, or `none` where `Constraint.substitute` leaves it as
+it is**: the defining equation, a formula in which the replacement would be captured, a
+normal-form condition where the instance of `t` need not be a normal form, and an edge and a
+chain, which name no term. -/
+def Constraint.substitute? (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
+    Constraint Sig → Option (Constraint Sig)
+  | .formula φ => (substFormula? x t φ).map .formula
+  | .termCondition c => some (.termCondition (c.subst (substAt x t)))
+  | .node s n => some (.node s (n.subst (substAt x t)))
+  | .edge _ _ _ _ | .chain _ _ _ _ => none
+  | .irreducible p =>
+      if evalNormal T t then some (.irreducible (p.subst (substAt x t))) else none
+  | .irreducibleAC p =>
+      if evalNormal T t then some (.irreducibleAC (p.subst (substAt x t))) else none
+
 /-- **`?x` occurs in a pattern the substitution rewrites**: a formula's, a sort condition's, one
 of a node's instance, a normal-form condition's. -/
 def Constraint.mentions (x : TermMetaId) : Constraint Sig → Bool
@@ -104,15 +126,15 @@ def Constraint.mentions (x : TermMetaId) : Constraint Sig → Bool
 in normal form (`Constraint.toNormal`) where that changes the constraint, as Tamarin keeps the terms
 of its constraint systems normal after it applies a substitution.  A constraint that does not
 mention `?x` (`Constraint.mentions`) stays as written, over every carrier, before anything else is
-looked at; so does one the substitution leaves as it is.  Over a carrier whose constructors have no
-equations, the substitution as it is. -/
+looked at; so does one the substitution leaves as it is, which it reports
+(`Constraint.substitute?`) rather than the checker comparing the result with the constraint.  Over
+a carrier whose constructors have no equations, the substitution as it is. -/
 def Constraint.substituteNormal (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
     (c : Constraint Sig) : Constraint Sig :=
   if !c.mentions x then c
-  else if T.constructorStructural then c.substitute T x t
-  else
-    let c' := c.substitute T x t
-    if c' = c then c else c'.toNormal T
+  else match c.substitute? T x t with
+    | none => c
+    | some c' => if T.constructorStructural then c' else c'.toNormal T
 
 /-- **The `substitute x t` reduction**: `?x` does not occur in `t`, and the context has the
 equation of `?x` with `t`, in either orientation.  One case: the context with `?x` replaced by

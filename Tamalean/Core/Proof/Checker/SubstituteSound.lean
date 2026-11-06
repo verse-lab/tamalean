@@ -335,6 +335,31 @@ theorem Constraint.substitute_of_not_mentions (T : GTheory Sig) {x : TermMetaId}
       simp only [Constraint.mentions] at h
       simp only [Constraint.substitute, GTermPattern.subst_eq_self_of p (hs h), ite_self]
 
+/-- **What the substitution reports is the substitution**: the constraint replaced, or left as
+it is. -/
+theorem Constraint.substitute?_getD (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
+    (c : Constraint Sig) : (c.substitute? T x t).getD c = c.substitute T x t := by
+  cases c with
+  | formula φ =>
+      simp only [Constraint.substitute?, Constraint.substitute, substFormula?, substFormula]
+      split
+      · rfl
+      · split <;> rfl
+  | irreducible p | irreducibleAC p =>
+      simp only [Constraint.substitute?, Constraint.substitute]
+      split <;> rfl
+  | _ => rfl
+
+theorem Constraint.substitute_of_substitute?_none {T : GTheory Sig} {x : TermMetaId}
+    {t : Sig.GTermPattern} {c : Constraint Sig} (h : c.substitute? T x t = none) :
+    c.substitute T x t = c := by
+  rw [← Constraint.substitute?_getD, h, Option.getD_none]
+
+theorem Constraint.substitute_of_substitute?_some {T : GTheory Sig} {x : TermMetaId}
+    {t : Sig.GTermPattern} {c c' : Constraint Sig} (h : c.substitute? T x t = some c') :
+    c.substitute T x t = c' := by
+  rw [← Constraint.substitute?_getD, h, Option.getD_some]
+
 /-- **A constraint with `?x` replaced by `t`, as the checker writes it, holds exactly when it
 does**: the constraint with `?x` replaced does (`Constraint.substitute_holds`), and so does its
 normal form (`Constraint.holds_toNormal`), whichever of the two the checker writes. -/
@@ -345,15 +370,16 @@ theorem Constraint.substituteNormal_holds (registry : GRuleRegistry Sig) (dt : G
     (c.substituteNormal registry.theory x t).holds registry dt tv iv π ↔
       c.holds registry dt tv iv π := by
   unfold Constraint.substituteNormal
-  dsimp only
   split
   · exact Iff.rfl
   split
-  · exact Constraint.substitute_holds registry dt h iv c
-  split
   · exact Iff.rfl
-  · exact (Constraint.holds_toNormal registry dt tv iv _).trans
-      (Constraint.substitute_holds registry dt h iv c)
+  · rename_i c' hc'
+    have hsub := Constraint.substitute_holds (π := π) registry dt h iv c
+    rw [Constraint.substitute_of_substitute?_some hc'] at hsub
+    split
+    · exact hsub
+    · exact (Constraint.holds_toNormal registry dt tv iv _).trans hsub
 
 /-- **Over a carrier whose constructors have no equations, a substitution writes the constraint
 as `Constraint.substitute` gives it.** -/
@@ -361,10 +387,15 @@ theorem Constraint.substituteNormal_of_structural {T : GTheory Sig}
     (h : T.constructorStructural = true) (x : TermMetaId) (t : Sig.GTermPattern)
     (c : Constraint Sig) : c.substituteNormal T x t = c.substitute T x t := by
   unfold Constraint.substituteNormal
-  by_cases hm : c.mentions x = true
-  · simp [hm, h]
-  · simp only [Bool.not_eq_true] at hm
-    simp [hm, Constraint.substitute_of_not_mentions T hm]
+  split
+  · rename_i hm
+    simp only [Bool.not_eq_true'] at hm
+    exact (Constraint.substitute_of_not_mentions T hm).symm
+  split
+  · rename_i hc'
+    exact (Constraint.substitute_of_substitute?_none hc').symm
+  · rename_i c' hc'
+    exact (Constraint.substitute_of_substitute?_some hc').symm
 
 /-- The defining equation, in either orientation, is left as it is, and so not normalized. -/
 theorem Constraint.substituteNormal_definition (T : GTheory Sig) (x : TermMetaId)
@@ -372,15 +403,11 @@ theorem Constraint.substituteNormal_definition (T : GTheory Sig) (x : TermMetaId
     (Constraint.eqTerm (.metaVar x) t).substituteNormal T x t = Constraint.eqTerm (.metaVar x) t ∧
       (Constraint.eqTerm t (.metaVar x)).substituteNormal T x t =
         Constraint.eqTerm t (.metaVar x) := by
-  have h := Constraint.substitute_definition T x t
   constructor <;>
   · unfold Constraint.substituteNormal
-    dsimp only
     split
     · rfl
-    split
-    · first | exact h.1 | exact h.2
-    · first | rw [ite_eq_left h.1] | rw [ite_eq_left h.2]
+    simp [Constraint.substitute?, Constraint.eqTerm, substFormula?, definesAt]
 
 /-- **The two shapes of the reduction's case**: for an equation the context records, the context
 with `?x` replaced by `t` in every constraint, in normal form where it changes
@@ -658,14 +685,15 @@ theorem Constraint.mem_termMetas_substituteNormal (T : GTheory Sig) {x : TermMet
     {t : Sig.GTermPattern} {c : Constraint Sig} {m : TermMetaId}
     (hm : m ∈ (c.substituteNormal T x t).termMetas) : m ∈ c.termMetas ∨ m ∈ t.metas := by
   unfold Constraint.substituteNormal at hm
-  dsimp only at hm
   split at hm
   · exact .inl hm
   split at hm
-  · exact Constraint.mem_termMetas_substitute T hm
-  split at hm
   · exact .inl hm
-  · exact Constraint.mem_termMetas_substitute T (Constraint.mem_termMetas_toNormal T hm)
+  · rename_i c' hc'
+    rw [← Constraint.substitute_of_substitute?_some hc'] at hm
+    split at hm
+    · exact Constraint.mem_termMetas_substitute T hm
+    · exact Constraint.mem_termMetas_substitute T (Constraint.mem_termMetas_toNormal T hm)
 
 /-- A slot of a constraint with `?x` replaced, as the checker writes it, is one of the
 constraint. -/
@@ -673,15 +701,16 @@ theorem Constraint.mem_timeMetas_substituteNormal (T : GTheory Sig) {x : TermMet
     {t : Sig.GTermPattern} {c : Constraint Sig} {y : TimeMetaId}
     (hy : y ∈ (c.substituteNormal T x t).timeMetas) : y ∈ c.timeMetas := by
   unfold Constraint.substituteNormal at hy
-  dsimp only at hy
   split at hy
   · exact hy
   split at hy
-  · exact Constraint.mem_timeMetas_substitute T hy
-  split at hy
   · exact hy
-  · rw [Constraint.timeMetas_toNormal] at hy
-    exact Constraint.mem_timeMetas_substitute T hy
+  · rename_i c' hc'
+    rw [← Constraint.substitute_of_substitute?_some hc'] at hy
+    split at hy
+    · exact Constraint.mem_timeMetas_substitute T hy
+    · rw [Constraint.timeMetas_toNormal] at hy
+      exact Constraint.mem_timeMetas_substitute T hy
 
 /-- **A constraint that loses `?x` when it is replaced changes as the checker writes it**, over
 every carrier: what the checker writes names no metavariable the substitution does not

@@ -80,11 +80,10 @@ theorem Constraint.substituteNormal_normal {T : GTheory Sig} {c : Constraint Sig
   split
   · exact hc
   split
-  · exact Constraint.toNormal_of_structural ‹_› _
-  dsimp only
-  split
   · exact hc
-  · exact Constraint.toNormal_idem T _
+  · split
+    · exact Constraint.toNormal_of_structural ‹_› _
+    · exact Constraint.toNormal_idem T _
 
 /-- **A constraint in normal form with `p` replaced, as the checker writes it, is in normal
 form.** -/
