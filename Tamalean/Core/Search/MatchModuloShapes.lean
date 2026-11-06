@@ -64,29 +64,25 @@ theorem encodeMetas_unprimed (off : Nat) :
       obtain ⟨a₀, ha₀, rfl⟩ := List.mem_map.mp ha
       exact ih a₀ ha₀ (h a₀ ha₀)
 
-theorem decodeMetasList_eq (off : Nat) :
-    ∀ ts : List Sig.GTerm, decodeMetasList off ts = ts.map (decodeMetas off)
-  | [] => rfl
-  | t :: ts => by rw [decodeMetasList, decodeMetasList_eq off ts]; rfl
-
 /-- **Reading a term without a destructor and a public name with a prime back as a pattern gives
 one that passes the two tests**: an encoded fresh name becomes a metavariable. -/
 theorem decodeMetas_kept (off : Nat) :
     ∀ t : Sig.GTerm, t.constructorOnly = true → t.unprimed = true →
-      (decodeMetas off t).passes ShapeTest.kept = true := by
+      (GTermPattern.decodeMetas off t).passes ShapeTest.kept = true := by
   intro t
   induction t using GTerm.inductionOn with
   | fresh k =>
       intro _ _
-      simp only [decodeMetas]
+      simp only [GTermPattern.decodeMetas]
       split <;> rfl
-  | const c => intro _ h; simpa [decodeMetas] using h
+  | const c => intro _ h; simpa [GTermPattern.decodeMetas] using h
   | func f args ih =>
       intro hco hun
       simp only [GTerm.constructorOnly_func, GTerm.unprimed_func, Bool.and_eq_true,
         List.all_eq_true] at hco hun
-      rw [show decodeMetas off (.func f args) = .func f (args.map (decodeMetas off)) by
-        simp [decodeMetas, decodeMetasList_eq]]
+      rw [show GTermPattern.decodeMetas off (.func f args) =
+          .func f (args.map (GTermPattern.decodeMetas off)) by
+        simp [GTermPattern.decodeMetas]]
       simp only [GTermPattern.passes_func, ShapeTest.inf_app, ShapeTest.noDestructor_app,
         ShapeTest.concrete_app, hco.1, Bool.and_true, Bool.true_and, List.all_map,
         List.all_eq_true, Function.comp_apply]
