@@ -282,7 +282,7 @@ theorem Invariant.ofParts (registry : GRuleRegistry Sig) [E : RegistryEvidence r
     { shape := fun c hc => ?_
       nodesOfRegistry := fun s n hn => ?_
       takersCover := fun s n hn => ?_
-      sidesRecorded := fun _ s n hn => ?_
+      sidesRecorded := fun s n hn => ?_
       actionsUnified := ?_
       edgesUnified := ?_
       kuPremisesLogged := fun s n hn => ?_
@@ -305,11 +305,12 @@ theorem Invariant.ofParts (registry : GRuleRegistry Sig) [E : RegistryEvidence r
     · exact h.covers
   · rcases hnode hn with ⟨R, θ, base, hp, rfl⟩ | ⟨p, -, h, hsubp⟩
     · have hR := (hfit _ hp).1
-      refine (nodeSidesIn_nodeBody (onVariable_of_mem hsv hR) (fun c hc m hm => ?_) s).mono
-        fun d hd => hsub _ hp d (subset_withExploit registry _ base hd)
+      refine NodeSidesWritten.recorded <|
+        (nodeSidesWritten_nodeBody (onVariable_of_mem hsv hR) (fun c hc m hm => ?_) s).mono
+          fun d hd => hsub _ hp d (subset_withExploit registry _ base hd)
       simpa [Node.ofSubst] using Node.lt_paramCeil
         (Node.mem_params_of_side (n := Node.ofSubst R θ) hc m hm)
-    · exact h.sides hsubp
+    · exact (h.sides hsubp).recorded
   · intro s n hn
     obtain ⟨p, hp, hn⟩ := hmem hn
     exact (CasePart.unifiedIn (hfit p hp) (hsub p hp)).2 s n hn

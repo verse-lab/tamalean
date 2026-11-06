@@ -8,7 +8,6 @@ public import Tamalean.Core.Search.FormulasHold
 public import Tamalean.Core.Search.Invariant.NodesOfRegistry
 import Tamalean.Core.Normalized.ConstraintEvalSound
 import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.ReachedSound
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Normalized.NodeNormalSound

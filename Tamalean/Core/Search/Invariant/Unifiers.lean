@@ -2,7 +2,6 @@ module
 
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 public import Tamalean.Core.Normalized.DestructorFreeSound
-import Tamalean.Core.Search.Invariant.SidesRecorded
 public import Tamalean.Core.Proof.Checker.InstantiateSound
 public import Tamalean.Engine.Proof.Checker.KdChains
 public import Tamalean.Engine.Proof.Checker.Normalize
@@ -80,6 +79,21 @@ theorem subst_subst (σ τ : TermMetaId → GTermPattern TSig) :
       simp only [subst_func, List.map_map]
       congr 1
       exact List.map_congr_left fun q hq => ih q hq
+
+/-- **A substitution reads only the pattern's metavariables.** -/
+theorem subst_congr {σ τ : TermMetaId → GTermPattern TSig} :
+    ∀ p : GTermPattern TSig, (∀ m ∈ p.metas, σ m = τ m) → p.subst σ = p.subst τ := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m => intro h; exact h m (by simp)
+  | fresh _ | const _ => intro _; rfl
+  | func f args ih =>
+      intro h
+      simp only [GTermPattern.subst_func]
+      congr 1
+      exact List.map_congr_left fun q hq =>
+        ih q hq fun m hm => h m (by
+          simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨q, hq, hm⟩)
 
 end GTermPattern
 

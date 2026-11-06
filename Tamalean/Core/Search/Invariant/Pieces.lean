@@ -1170,9 +1170,9 @@ and constrains none of the kinds a replacement adds (`LocalInv.replaces_of_frame
 front**, as the checker builds it, fits its context: what it drops are equations and sort
 conditions; what it adds are equations, sort conditions and normal-form conditions, which pass the
 shape tests of the scope where the context does; every solution of its equations modulo the
-theory solves those of the context; it drops no sort condition and adds no normal-form condition
-over a carrier without a table of variants; and on every trace a realization of it realizes what
-it drops. -/
+theory solves those of the context, and gives a sort condition it drops the normal form of one it
+keeps or adds; it adds no normal-form condition over a carrier without a table of variants; and on
+every trace a realization of it realizes what it drops. -/
 structure ReplaceFits (registry : GRuleRegistry Sig) (ctx X : Ctx Sig)
     (keep : Constraint Sig → Bool) : Prop where
   /-- It drops only equations and sort conditions. -/
@@ -1187,8 +1187,14 @@ structure ReplaceFits (registry : GRuleRegistry Sig) (ctx X : Ctx Sig)
       a.evalT registry.theory θ = b.evalT registry.theory θ) →
     ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
       a.evalT registry.theory θ = b.evalT registry.theory θ
-  /-- Over a carrier without a table of variants it drops no sort condition. -/
-  sorts : registry.theory.variants = [] → ∀ c ∈ ctx, keep c = false → c.cat ≠ .sort
+  /-- Every sort condition it drops is one it keeps or adds, under every solution of its
+  equations modulo the theory: of the same kind, on a pattern to which every solution gives the
+  normal form of the dropped one's term. -/
+  sortsKept : ∀ d, Constraint.termCondition d ∈ ctx → keep (.termCondition d) = false →
+    ∃ q, Constraint.termCondition (sortOn d q) ∈ X ++ ctx.filter keep ∧
+      ∀ θ : Sig.TermValuation, (∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈
+          X ++ ctx.filter keep → a.evalT registry.theory θ = b.evalT registry.theory θ) →
+        (condPattern d).evalT registry.theory θ = q.evalT registry.theory θ
   /-- Over a carrier without a table of variants it adds no normal-form condition. -/
   normal : registry.theory.variants = [] → ∀ c ∈ X, c.cat ≠ .normal
   /-- On every trace, a realization of it realizes what it drops. -/
