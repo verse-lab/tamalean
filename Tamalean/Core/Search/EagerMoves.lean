@@ -1,5 +1,6 @@
 module
 
+import Tamalean.Core.Normalized.ConstraintNormalSound
 import Tamalean.Core.Search.ProgressMoves
 import Tamalean.Core.Search.Resolution
 import Tamalean.Core.NonRedundant.DeconstructionFirst
@@ -373,7 +374,7 @@ theorem accept_kuUnique {registry : GRuleRegistry Sig}
   obtain ⟨hoj, hρj⟩ := mem_loggedN hj
   obtain ⟨hoi, hρi⟩ := mem_loggedN hi
   have hij : i ≠ j := fun h => by subst h; exact Nat.lt_irrefl _ hlt
-  refine accept_of_progress (cases := [next.case [Constraint.eqIdx i j] ctx]) ?_
+  refine accept_of_progress (cases := [next.case registry.theory [Constraint.eqIdx i j] ctx]) ?_
     (List.forall_mem_singleton.mpr ?_)
   · simp only [checkReductionFromR, checkKuUniqueReduction, hD, ne_eq, hij, not_false_eq_true,
       decide_true, Bool.true_and, Bool.or_eq_true, Bool.and_eq_true]
@@ -381,7 +382,7 @@ theorem accept_kuUnique {registry : GRuleRegistry Sig}
     · rfl
     · rename_i hc
       exact absurd (.inr ⟨logsKUAfterN_of_mem hoi rfl, logsKUAfterN_of_mem hoj (hρj ▸ hρi)⟩) hc
-  · exact progresses_cons (isNode_eqIdx i j) (by simpa using hne)
+  · exact progresses_cons (isNode_eqIdx i j) (by rw [Constraint.toNormal_eqIdx]; simpa using hne)
 
 /-- **A merge of two conclusions of one `KD` that the eager moves propose is accepted, with
 progress**, as for `KU` (`accept_kuUnique`). -/
@@ -395,7 +396,7 @@ theorem accept_kdUnique {registry : GRuleRegistry Sig}
   obtain ⟨hoj, hρj⟩ := mem_concludedKD hj
   obtain ⟨hoi, hρi⟩ := mem_concludedKD hi
   have hij : i ≠ j := fun h => by subst h; exact Nat.lt_irrefl _ hlt
-  refine accept_of_progress (cases := [next.case [Constraint.eqIdx i j] ctx]) ?_
+  refine accept_of_progress (cases := [next.case registry.theory [Constraint.eqIdx i j] ctx]) ?_
     (List.forall_mem_singleton.mpr ?_)
   · simp only [checkReductionFromR, checkKdUniqueReduction, hD, ne_eq, hij, not_false_eq_true,
       decide_true, Bool.true_and, Bool.or_eq_true, Bool.and_eq_true]
@@ -404,7 +405,7 @@ theorem accept_kdUnique {registry : GRuleRegistry Sig}
     · rename_i hc
       exact absurd (.inr ⟨concludesKDAfter_of_mem hoi rfl,
         concludesKDAfter_of_mem hoj (hρj ▸ hρi)⟩) hc
-  · exact progresses_cons (isNode_eqIdx i j) (by simpa using hne)
+  · exact progresses_cons (isNode_eqIdx i j) (by rw [Constraint.toNormal_eqIdx]; simpa using hne)
 
 /-- The split of a logged `KU` adds, for each argument, its `KU` logged at a slot and that slot
 before the split's. -/
@@ -426,7 +427,7 @@ that pattern, or after the definitions, which leave the resolved pattern alone
 (`resolveN_ctxDefs_resolveN`); and it adds the `KU` of each argument logged before, of which the
 leaf lacks one. -/
 theorem accept_kuImplicit {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
+    (hs : registry.theory.constructorStructural = true) {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {ρ t u : Sig.GTermPattern} {j : TimeMetaId}
     (hl : (ρ, t, j) ∈ (Resolved.of registry (readCtx ctx)).logged)
     (htr : transparentApp registry D ρ = true)
@@ -463,7 +464,7 @@ theorem accept_kuImplicit {registry : GRuleRegistry Sig}
       exact .inl (by simpa [readCtx] using ho)
   subst hfu
   have hc : checkReductionFromR registry D next ctx (.kuImplicit (.func f as) j) =
-      some [next.case (kuImplicitAdded next.slot j 0 as) ctx] := by
+      some [next.case registry.theory (kuImplicitAdded next.slot j 0 as) ctx] := by
     simp only [checkReductionFromR, checkKuImplicitReduction]
     split
     · rfl
@@ -477,8 +478,9 @@ theorem accept_kuImplicit {registry : GRuleRegistry Sig}
   obtain ⟨p, h₁, h₂⟩ := mem_kuImplicitAdded (c := next.slot) (j := j) 0 as ha
   by_cases ho' : Constraint.observed (.KU a) p ∈ readCtx ctx
   · refine progresses_case h₂ rfl fun hl' => hna ?_
+    rw [Constraint.toNormal_ltIdx] at hl'
     exact List.any_eq_true.mpr ⟨_, mem_logged_of ho', by simp [hl']⟩
-  · exact progresses_case h₁ rfl ho'
+  · exact progresses_case h₁ rfl (by rw [Constraint.toNormal_of_structural hs]; exact ho')
 
 /-! ## Every merge and every split the search proposes -/
 
@@ -504,6 +506,7 @@ theorem accept_of_mergeMoves {registry : GRuleRegistry Sig}
 /-- **Every eager split the search proposes is accepted, with progress**, where the criteria
 split no union (`accept_kuImplicit`). -/
 theorem accept_of_eagerSplitMoves {registry : GRuleRegistry Sig}
+    (hs : registry.theory.constructorStructural = true)
     {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig} (hun : D.unions = [])
     (h : m ∈ eagerSplitMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx))) :
     ∃ m', searchAccept registry D next ctx m = some m' := by
@@ -534,7 +537,7 @@ theorem accept_of_eagerSplitMoves {registry : GRuleRegistry Sig}
         · rename_i hc
           cases hm
           simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc
-          exact accept_kuImplicit hl htr hu hc.1
+          exact accept_kuImplicit hs hl htr hu hc.1
         · cases hm
       · split at hm
         · rename_i hunion

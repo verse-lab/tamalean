@@ -1,0 +1,138 @@
+module
+
+public import Tamalean.Engine.Normalized.ConstraintLanguage
+public import Tamalean.Engine.Normalized.NodeNormal
+
+/-!
+# A constraint in normal form
+
+The checker writes every constraint a reduction adds (`Supply.case`) and every constraint a
+substitution or a rewriting changes (`Constraint.substituteNormal`, `Constraint.replaceNormal`) in
+normal form, and the tactics start from the goal's context in normal form, as Tamarin keeps every
+term of a constraint system normal:
+each term in its open normal form, with the arguments of an AC symbol in the carrier's order
+(`normNodeTerm`, which keeps a term whose normal form would apply a destructor, break an arity,
+or name a metavariable or a name the term does not).  So two spellings of one value that the
+context writes are one pattern.
+
+Two exceptions, by design:
+* a normal-form condition (`irreducible`, `irreducibleAC`) stays as written: it says that the term
+  as written is in normal form, and a later substitution must be able to falsify it
+  (`irreducibleClash`);
+* an atom of a formula that mentions a variable a binder of the formula binds stays as written:
+  normalizing can drop the variable from a guard (`verify(sign(x, k), x, pk(k))` is `true`;
+  under xor, `x ⊕ x` is `0`), and the instances of the atom are written in normal form when an
+  opening or an instantiation adds them.
+
+Over a carrier whose constructors have no equations (`GTheory.constructorStructural`) the
+normalizer is the identity on the terms the checker writes, and nothing is computed.
+
+A constraint and its normal form hold together, and the normal form names no metavariable the
+constraint does not (`ConstraintNormalSound.lean`).
+-/
+
+@[expose] public section
+
+namespace Tamalean.Core.Refutation.Checker
+
+open Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
+/-- **An atom in normal form**, where it mentions no variable of `bound`; otherwise as written. -/
+def _root_.Tamalean.Core.FormulaAtom.toNormal (T : GTheory Sig) (bound : List TermMetaId) :
+    FormulaAtom Sig → FormulaAtom Sig
+  | .action A i => if A.metas.any bound.contains then .action A i else .action (A.normNode T) i
+  | .mEq l r =>
+      if l.metas.any bound.contains || r.metas.any bound.contains then .mEq l r
+      else .mEq (normNodeTerm T l) (normNodeTerm T r)
+  | .tLt i j => .tLt i j
+  | .tEq i j => .tEq i j
+
+/-- **A formula in normal form**: every atom, but one that mentions a variable bound in scope
+(`bound`, extended at each message binder). -/
+def _root_.Tamalean.Core.NNFFormula.toNormal (T : GTheory Sig) (bound : List TermMetaId) :
+    NNFFormula Sig → NNFFormula Sig
+  | .tt => .tt
+  | .ff => .ff
+  | .atom b a => .atom b (a.toNormal T bound)
+  | .and l r => .and (l.toNormal T bound) (r.toNormal T bound)
+  | .or l r => .or (l.toNormal T bound) (r.toNormal T bound)
+  | .allM k x f => .allM k x (f.toNormal T (x :: bound))
+  | .exM k x f => .exM k x (f.toNormal T (x :: bound))
+  | .allT i f => .allT i (f.toNormal T bound)
+  | .exT i f => .exT i (f.toNormal T bound)
+
+/-- A sort condition in normal form. -/
+def _root_.Tamalean.Core.GTermCondition.toNormal (T : GTheory Sig) :
+    GTermCondition Sig.toGTermSignature → GTermCondition Sig.toGTermSignature
+  | .isFresh t => .isFresh (normNodeTerm T t)
+  | .isConst t => .isConst (normNodeTerm T t)
+
+/-- A node with its instance in normal form. -/
+def Node.toNormal (T : GTheory Sig) (n : Node Sig) : Node Sig :=
+  { n with inst := n.inst.map (normNodeTerm T) }
+
+/-! ## Terms the normalizer leaves as they are
+
+An application of a symbol at which the carrier normalizes argument-wise (`GTheory.argwise`) to
+normal forms is a normal form, and the normalizer fixes names and the metavariables, which the
+open normal form reads as names.  So a term with no application at another symbol is its own
+normal form, and the checker writes it as it is without normalizing it. -/
+
+mutual
+/-- A pattern whose instance under a valuation of normal forms is a normal form: a
+metavariable, a name, or an application at an argument-wise symbol of such patterns. -/
+def evalNormal (T : GTheory Sig) : Sig.GTermPattern → Bool
+  | .metaVar _ | .fresh _ | .const _ => true
+  | .func f args => T.argwise f && evalNormalList T args
+
+/-- `evalNormal` on a list of patterns. -/
+def evalNormalList (T : GTheory Sig) : List Sig.GTermPattern → Bool
+  | [] => true
+  | p :: ps => evalNormal T p && evalNormalList T ps
+
+end
+
+/-- `evalNormal` of every term of the action. -/
+def _root_.Tamalean.Core.GActionPattern.argwiseOnly (T : GTheory Sig) :
+    GActionPattern Sig → Bool
+  | .Fresh t | .K t | .KU t => evalNormal T t
+  | .ProtoAction _ args => evalNormalList T args
+
+/-- `evalNormal` of every term of the formula's atoms. -/
+def _root_.Tamalean.Core.NNFFormula.argwiseOnly (T : GTheory Sig) : NNFFormula Sig → Bool
+  | .atom _ (.action A _) => A.argwiseOnly T
+  | .atom _ (.mEq l r) => evalNormal T l && evalNormal T r
+  | .and l r | .or l r => l.argwiseOnly T && r.argwiseOnly T
+  | .allM _ _ f | .exM _ _ f | .allT _ f | .exT _ f => f.argwiseOnly T
+  | _ => true
+
+/-- **Every application in a term the checker writes in normal form is at a symbol at which the
+carrier normalizes argument-wise**: in a formula's atoms, a sort condition and a node's
+instance. -/
+def Constraint.argwiseOnly (T : GTheory Sig) : Constraint Sig → Bool
+  | .formula φ => φ.argwiseOnly T
+  | .termCondition (.isFresh t) | .termCondition (.isConst t) => evalNormal T t
+  | .node _ n => evalNormalList T n.inst
+  | _ => true
+
+/-- **A constraint in normal form**: a formula's atoms but those over bound variables, a sort
+condition, a node's instance; a normal-form condition, an edge and a chain as they are.  The
+identity over a carrier whose constructors have no equations, and on a constraint whose terms
+apply symbols at which the carrier normalizes argument-wise only (`Constraint.argwiseOnly`),
+which are their own normal forms. -/
+def Constraint.toNormal (T : GTheory Sig) (c : Constraint Sig) : Constraint Sig :=
+  if T.constructorStructural || c.argwiseOnly T then c else
+  match c with
+  | .formula φ => .formula (φ.toNormal T [])
+  | .termCondition c => .termCondition (c.toNormal T)
+  | .node s n => .node s (n.toNormal T)
+  | c => c
+
+/-- Every constraint of the context is in normal form (`Constraint.toNormal` leaves it as it
+is). -/
+def ctxNormalB (T : GTheory Sig) (ctx : Ctx Sig) : Bool :=
+  ctx.all fun c => c.toNormal T == c
+
+end Tamalean.Core.Refutation.Checker

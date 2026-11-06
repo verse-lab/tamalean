@@ -96,11 +96,12 @@ private def keys : Ctx S :=
   [.observed (.K (expP g (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2),
     eq (multP (mv 0) (mv 1)) (multP (mv 3) (mv 2))]
 
-/-- **Coefficient `1`**: `?0 = ?3·~2·~1⁻¹`, in front; the equation is gone, the rest stays. -/
+/-- **Coefficient `1`**: `?0 = ?3·~2·~1⁻¹`, in front, in normal form; the equation is gone, the
+rest stays. -/
 example : checkReduction registry keys
     (.solveFor (multP (mv 0) (mv 1)) (multP (mv 3) (mv 2)) ⟨0⟩
       (multP (mv 3) (multP (mv 2) (invP (mv 1))))) = some
-      [[eq (mv 0) (multP (mv 3) (multP (mv 2) (invP (mv 1)))),
+      [[eq (mv 0) (multP (multP (mv 2) (mv 3)) (invP (mv 1))),
         .observed (.K (expP g (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
   decide +kernel
 
@@ -109,7 +110,7 @@ equation named the other way round, `?3·~2 = ?0·~1`. -/
 example : checkReduction registry keys
     (.solveFor (multP (mv 3) (mv 2)) (multP (mv 0) (mv 1)) ⟨3⟩
       (multP (mv 0) (multP (mv 1) (invP (mv 2))))) = some
-      [[eq (mv 3) (multP (mv 0) (multP (mv 1) (invP (mv 2)))),
+      [[eq (mv 3) (multP (multP (mv 0) (mv 1)) (invP (mv 2))),
         .observed (.K (expP g (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
   decide +kernel
 
@@ -164,7 +165,7 @@ step, §3). -/
 example : checkReduction registry keys
     (.solveFor (multP (mv 0) (mv 1)) (multP (mv 3) (mv 2)) ⟨1⟩
       (multP (mv 3) (multP (mv 2) (invP (mv 0))))) = some
-      [[eq (mv 1) (multP (mv 3) (multP (mv 2) (invP (mv 0)))),
+      [[eq (mv 1) (multP (multP (mv 2) (mv 3)) (invP (mv 0))),
         .observed (.K (expP g (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
   decide +kernel
 

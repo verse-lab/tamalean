@@ -687,8 +687,9 @@ theorem openExistsGeneral_extends (registry : GRuleRegistry Sig) {dt : GDetailed
     {cases : List (Supply × Ctx Sig)}
     (hm : Constraint.formula (.exT bound body) ∈ ctx)
     (hnext : next.Bounds ctx)
-    (h : openExistsGeneral next ctx bound body = some cases) {tv : Sig.TermValuation}
-    {iv : TimeValuation} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    (h : openExistsGeneral registry.theory next ctx bound body = some cases)
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   set T := registry.theory
   simp only [openExistsGeneral] at h

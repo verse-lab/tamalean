@@ -509,7 +509,8 @@ theorem graphSource_optimized_extendsOn (registry : GRuleRegistry Sig)
       ∀ {next : Supply} {ctx : Ctx Sig} {e : EntryUse Sig} {c : Ctx Sig}, extra e ctx c →
       (graphSource registry (fun _ => false) table).goalAt registry ctx e = true →
       ∀ {tv : Sig.TermValuation} {iv : TimeValuation},
-        (∀ x ∈ ((graphSource registry (fun _ => false) table).caseAt next ctx e c).2,
+        (∀ x ∈ ((graphSource registry (fun _ => false) table).caseAt registry.theory next ctx e
+            c).2,
           x.holds registry dt tv iv π) → False := by
     intro dt hv hn π _ next ctx e c hc hgoalAt tv iv hall
     obtain ⟨⟨s, hslot⟩, hcon, -⟩ := hc

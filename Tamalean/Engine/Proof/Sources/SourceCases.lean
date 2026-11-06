@@ -142,10 +142,10 @@ own constraints are in the context already (`goalAt`), so a case adds what a red
 added there: its nodes, edges, chains, equations and actions.  The comparison is with the goal's
 few constraints, renamed, and not with the context: the kernel decides each such comparison,
 and between nodes it compares their rules. -/
-def caseAt (e : SourceEntry Sig) (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig)
-    (leaf : Ctx Sig) : Supply × Ctx Sig :=
+def caseAt (T : GTheory Sig) (e : SourceEntry Sig) (next : Supply) (ctx : Ctx Sig)
+    (u : EntryUse Sig) (leaf : Ctx Sig) : Supply × Ctx Sig :=
   let goal := e.goal.map (e.renameAt next u)
-  next.case ((leaf.map (e.renameAt next u)).filter fun c => !goal.contains c) ctx
+  next.case T ((leaf.map (e.renameAt next u)).filter fun c => !goal.contains c) ctx
 
 /-- **The metavariables of the goal under its normal-form conditions**: those of each pattern
 the goal says is irreducible (`KU(exp(?0, ?1))` with `irreducible (exp(?0, ?1))`: `?0` and
@@ -197,7 +197,9 @@ def appliesAt (registry : GRuleRegistry Sig) [RegistryEvidence registry] (e : So
 where the entry applies (`appliesAt`); `none` where it does not, and the entry declines. -/
 def casesAt? (registry : GRuleRegistry Sig) [RegistryEvidence registry] (e : SourceEntry Sig)
     (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) : Option (List (Supply × Ctx Sig)) :=
-  if e.appliesAt registry next ctx u then some (e.cases.map (e.caseAt next ctx u)) else none
+  if e.appliesAt registry next ctx u then
+    some (e.cases.map (e.caseAt registry.theory next ctx u))
+  else none
 
 /-- The action of the entry's goal with its slot: the goal's first constraint, where it is an
 action logged at a slot. -/

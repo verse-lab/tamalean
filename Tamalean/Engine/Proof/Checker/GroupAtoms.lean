@@ -71,8 +71,8 @@ def checkSplitGroupAtomsReduction (registry : GRuleRegistry Sig) (next : Supply)
   let n := defs.length + 1
   if u != v && ctx.any (isEquationOf l r)
       && groupAtomsOf T (resolveN defs n l) (resolveN defs n r) u v then
-    some [next.case (atomEquations T u v) ctx,
-      next.case [.formula (.atom false (.mEq u v))] ctx]
+    some [next.case registry.theory (atomEquations T u v) ctx,
+      next.case registry.theory [.formula (.atom false (.mEq u v))] ctx]
   else none
 
 end Tamalean.Core.Refutation.Checker

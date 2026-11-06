@@ -38,10 +38,13 @@ The solver contributes only *choice*:
   `substitute`), as Tamarin's simplifier applies the substitution of its equation store
   (`substSystem`), and the path's bookkeeping follows it; a substitution is dropped from the plan
   where the steps below it check without it, spelled as before (`respell`);
-* **rewriting what a substitution leaves into its normal form**: after a substitution or the
-  solution of an equation in a group, a subterm of the context's patterns that is not normal is
-  rewritten into its normal form (`normalizationMove?`, the checker's `normalize`), innermost
-  first, as Tamarin keeps every term of a constraint system in normal form; not a term that a
+* **rewriting what a substitution leaves into its normal form**: the checker writes what a step
+  adds, and what a substitution changes, in normal form (`Constraint.toNormal`); a term it keeps
+  as written, whose normal form applies a destructor or breaks an arity (`normNodeTerm`), can
+  still have a subterm that is not normal, and after a substitution or the solution of an
+  equation in a group such a subterm is rewritten into its normal form (`normalizationMove?`, the
+  checker's `normalize`), innermost first, as Tamarin keeps every term of a constraint system in
+  normal form; not a term that a
   rule's own pattern builds over a node's instance, which the context stores nowhere, nor a
   product only for the order of its factors, nor a subterm that mentions a variable a formula
   binds, which the formula's instances rewrite once the variable is a metavariable of the context;
@@ -476,29 +479,37 @@ def Memo.chainLink (memo : Memo Sig) (ρ : List (TimeMetaId × TimeMetaId)) : Bo
 
 /-- **The memo under a substitution**: what the path's bookkeeping says, said of the context
 with `?x` replaced by `t` (`Reduction.substitute`).  Every pattern it records is replaced as the
-checker replaces it in the context (`Constraint.substitute`, `substFormula`): a fact this path
-has chased, a formula it has opened, an instance it has taken (its formula and what its binders
-are bound to), what instances added.  So what the path has chased stays chased under the new
-spelling, and gets no second chase.
+checker replaces it in the context, and written as the checker writes it there: in normal form
+where the substitution changes it (`Constraint.substituteNormal`): a formula it has opened, an
+instance it has taken (its formula and what its binders are bound to), what instances added.  So
+what the path has opened stays opened under the new spelling, and gets no second opening.  A fact
+this path has chased is replaced as written: the context reads it off a node, through the rule's
+own pattern.
 Tamarin substitutes its goals with the rest of the constraint system, and a goal keeps its status
 (`substGoals`, `Theory/Constraint/Solver/Reduction.hs`). -/
 def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (memo : Memo Sig) :
     Memo Sig :=
   let θ := substAt x t
-  let fml := substFormula x t
+  let fml := fun (φ : NNFFormula Sig) =>
+    match (Constraint.formula φ).substituteNormal T x t with
+    | .formula ψ => ψ
+    | _ => φ
+  let pat := fun (p : Sig.GTermPattern) =>
+    let q := p.subst θ
+    if q = p then p else normNodeTerm T q
   { memo with
     substitutions := memo.substitutions + 1
     chased := memo.chased.map (·.subst θ)
     opened := memo.opened.map fml
     residuals := memo.residuals.map fml
-    applied := memo.applied.map fun (φ, σ, ρ) => (fml φ, σ.map fun (m, p) => (m, p.subst θ), ρ)
-    derived := memo.derived.map (Constraint.substitute T x t)
+    applied := memo.applied.map fun (φ, σ, ρ) => (fml φ, σ.map fun (m, p) => (m, pat p), ρ)
+    derived := memo.derived.map (Constraint.substituteNormal T x t)
     hypResiduals := memo.hypResiduals.map fml
-    hypDerived := memo.hypDerived.map (Constraint.substitute T x t)
+    hypDerived := memo.hypDerived.map (Constraint.substituteNormal T x t)
     -- an equation split on its variants is replaced as the context's is: the defining equation
     -- stays
     variantSplit := memo.variantSplit.map fun (l, r) =>
-      if definesAt x t (.atom true (.mEq l r)) then (l, r) else (l.subst θ, r.subst θ) }
+      if definesAt x t (.atom true (.mEq l r)) then (l, r) else (pat l, pat r) }
 
 /-- **The memo under a rewriting**: what the path's bookkeeping says, said of the context with
 every occurrence of `p` replaced by `q` (`Reduction.normalize`).  Every pattern it records is
@@ -3142,11 +3153,14 @@ def substitutionMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx
 
 /-! ## Rewriting what a substitution leaves into its normal form
 
-A substitution leaves its terms as they are.  Where an equation between exponents was solved for
-a metavariable (`groupSolveMove?`), the solution is a product with an inverse, and a later
-substitution leaves `'g'^(~a·((~b·~c)·~a⁻¹)·~b⁻¹)` in the facts where `'g'^~c` is meant.  The
-fact a step recorded under the one spelling and the premise its node has under the other are
-then two patterns, and every comparison of patterns as written misses that they are one.
+The checker writes every constraint a substitution changes in normal form
+(`Constraint.substituteNormal`), as it writes what a step adds.  A term whose normal form applies a
+destructor or breaks an arity stays as written (`normNodeTerm`), and so does what is in it: where
+an equation between exponents was solved for a metavariable (`groupSolveMove?`), the solution is a
+product with an inverse, and a later substitution leaves `'g'^(~a·((~b·~c)·~a⁻¹)·~b⁻¹)` in such a
+term where `'g'^~c` is meant.  The fact a step recorded under the one spelling and the premise its
+node has under the other are then two patterns, and every comparison of patterns as written
+misses that they are one.
 
 Tamarin keeps every term of a constraint system in normal form: a substitution that would
 create a term that is not is dropped from its equation store (`substCreatesNonNormalTerms`,

@@ -51,16 +51,17 @@ def EdgePos.constraint (e : EdgePos) : Constraint Sig := .edge e.1 e.2.1 e.2.2.1
   with `#s = #s'`;
 * out of one linear conclusion (`#s`, `#s'` one time point, `k = k'`, a node at `#s` or `#s'`
   with a linear conclusion `k`): no case if `l ≠ l'`, else one case with `#t = #t'`. -/
-@[expose] def checkEdgeUniqueReduction (next : Supply) (ctx : Ctx Sig) (e₁ e₂ : EdgePos) :
+@[expose] def checkEdgeUniqueReduction (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig)
+    (e₁ e₂ : EdgePos) :
     Option (List (Supply × Ctx Sig)) :=
   let (s, k, t, l) := e₁
   let (s', k', t', l') := e₂
   if ctx.contains (.edge s k t l) && ctx.contains (.edge s' k' t' l') then
     if l == l' && sameSlot ctx t t' then
-      if k == k' then some [next.case [Constraint.eqIdx s s'] ctx] else some []
+      if k == k' then some [next.case T [Constraint.eqIdx s s'] ctx] else some []
     else if k == k' && sameSlot ctx s s'
         && (linearConclusionAt ctx s k || linearConclusionAt ctx s' k) then
-      if l == l' then some [next.case [Constraint.eqIdx t t'] ctx] else some []
+      if l == l' then some [next.case T [Constraint.eqIdx t t'] ctx] else some []
     else none
   else none
 

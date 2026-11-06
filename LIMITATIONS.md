@@ -278,9 +278,9 @@ What this is, and is not:
     multiplicities of the summands refute it in Lean's context too (§4.1), as
     they do a sum of two distinct names equated with `zero`, and a sum of two
     names equated with a hash;
-  - a solution substituted into a sum is rewritten into its normal form
-    (`normalize`, §6): `<~s, ?y> ⊕ (~c ⊕ <~s, ?y> ⊕ <~a, ~b>)` becomes
-    `~c ⊕ <~a, ~b>`. That closes no leaf by itself. Sixteen open leaves of
+  - a solution substituted into a sum is written in its normal form (§6):
+    `<~s, ?y> ⊕ (~c ⊕ <~s, ?y> ⊕ <~a, ~b>)` becomes `~c ⊕ <~a, ~b>`. That
+    closes no leaf by itself. Sixteen open leaves of
     the search on the pair-gap model ended at a fact with such a sum, which
     no step supplied as it was written; none does now, and they end at what
     was behind it: a fact with the normal form that no step supplies either
@@ -2268,6 +2268,35 @@ Limitations:
     action as the context has it. Two consumers of one linear fact are found
     all the same, the lineage being taken of the fact with such arguments as
     metavariables. No proof over Diffie–Hellman in the corpus uses the first;
+- **the checker writes the constraints in normal form**: what a reduction
+  adds (`Supply.case`), every constraint a substitution changes
+  (`Constraint.substituteNormal`), and the goal's context `certify` starts
+  from, each term in its open normal form with the arguments of an AC symbol
+  in the carrier's order (`Constraint.toNormal`, `normNodeTerm`), as Tamarin
+  keeps every term of a constraint system in normal form. A constraint holds
+  exactly where its normal form does (`Constraint.holds_toNormal`), and so
+  does the instance of a universal and what the replacements of an equational
+  theory (`solveFor`, `defVariants`, `sortVariants`) put in: over the
+  carriers of the completeness statements, a destructor-free constraint is
+  its own normal form, which their proofs read (`ReplaceFits.map_toNormal`).
+  A substitution and a rewriting (`normalize`) renormalize each constraint
+  they change, whole: the normal form encodes metavariables above the
+  term's own fresh names, so a normal part is not known to stay normal at
+  the whole term's offset over an arbitrary carrier. The reading of a term
+  is idempotent (`normNodeTerm_idem`): a normal form that lost the largest
+  fresh name is read back once more. A constraint whose terms apply symbols
+  at which the carrier normalizes argument-wise only is its own normal form
+  and is written as it is (`Constraint.argwiseOnly`). What this does not do
+  yet:
+  - **a normal-form condition, and an atom that mentions a variable a formula
+    binds, stay as written**, by design (below);
+  - **a term whose normal form applies a destructor, puts a symbol at another
+    arity or names something the term does not stays as written**
+    (`normNodeTerm`), and so does what is in it;
+  - **a pattern is not known to be normal**: no invariant of the search says
+    so, and the checker still compares patterns modulo the theory where it
+    did. Over the completeness statements' carriers, whose constructors have
+    no equations, the normal form is the pattern itself (§6.1);
 - **a term that a substitution leaves reducible is rewritten into its normal
   form**, by a checked reduction (`normalize p q`: the context with `p`
   replaced by `q`, where the two are equal modulo the theory as open terms,
@@ -2275,9 +2304,10 @@ Limitations:
   substitution, or the solution of an equation in a group, and once no
   substitution is pending, the search rewrites a subterm of the context's
   patterns that is not normal with its metavariables read as atoms
-  (`normalizationMove?`), innermost first: the solution of an equation
-  between exponents is a product with an inverse, and a later substitution
-  leaves `'g'^(~a·((~b·~c)·~a⁻¹)·~b⁻¹)` where `'g'^~c` is meant. Tamarin
+  (`normalizationMove?`), innermost first: inside a term the checker keeps as
+  written (above), the solution of an equation between exponents is a
+  product with an inverse, and a later substitution leaves
+  `'g'^(~a·((~b·~c)·~a⁻¹)·~b⁻¹)` where `'g'^~c` is meant. Tamarin
   has no such step: it keeps every term of a constraint system in normal
   form, and a system with a term that is not is contradictory
   (`hasNonNormalTerms`). What the step does not do:
@@ -2288,8 +2318,8 @@ Limitations:
     over them. The reductions that unify a goal with a node's fact
     (`solvePremise`, `solveAction`, a chain's step) read it in normal form
     instead (`Node.premiseN?`, `Node.actionsN`, `NodeNormal.lean`),
-    `'g'^(~b·~x)`, and the search rewrites the term where the context
-    records it, so the two meet. A normal form that would apply a
+    `'g'^(~b·~x)`, and the checker writes the term in normal form where the
+    context records it, so the two meet. A normal form that would apply a
     destructor, put a symbol at another arity or name something the term
     does not is not read (`normNodeTerm`). The passes that read a context
     after its definitions read so too (`resolveNorm`): the solved check
@@ -3052,6 +3082,7 @@ trace (`condB_of_sortMet`) and the closer of a sort condition (`leafCloses_of_so
 | Fact | Meaning | Read by | On a model of the scope |
 |---|---|---|---|
 | `NoTheoryCases.splitGroupAtoms` | the checker refuses each move of a group outside the framework, the split of two atoms of a group equation: `NoTheoryCases` holds only the moves of a group, which a carrier without a group dismisses, so none of their cases occurs in a context it reaches | every case of a reduction is pieces in front of its context, a rewrite of it or a replacement (`checkReductionFrom_decomposition`), so the invariant (`Reached.holds`) and the seed's realization (`Reached.holds_seed`) | no group |
+| `NoTheoryCases.structural` | the carrier's constructors have no equations, so the checker writes a constraint as it is (`Constraint.toNormal_of_structural`) | a case adds its pieces as they are and a substitution writes what `Constraint.substitute` gives (`checkReductionFrom_decomposition`, `ReductionCase.holds`) | a structural carrier |
 | `TableLaws.sound` | every case of a table of variants says what the application is: at values that satisfy its side equations, the application of the symbol to its arguments has the normal form of its result (`SymbolVariants.Sound`) | a replacement by a variant's case implies the definition or the sort condition it replaces (`defVariants_replaced`, `sortVariants_replaced`) | no table; Diffie–Hellman's table of exponentiation has it (`Theories.DHGroup.expVariants_sound`) |
 | `TableLaws.shaped` | every case of a table has the symbol's number of arguments, and patterns that pass the shape tests of the scope | what a split by variants and a replacement by a variant's case put in front passes the shape tests where the context does | no table |
 | `SearchFacts.shapes` | the carrier's shape law (`GTheory.ShapeLaw`): normalizing a term without a destructor and a public name with a prime gives one, and the operations of its groups are no destructors | the search's moves at a context that passes the shape tests supply data without a public name with a prime (`SearchFacts.dataPass`), so its leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | a structural carrier without a group, which is the identity on terms without destructors (`GTheory.ShapeLaw.of_structural`) |

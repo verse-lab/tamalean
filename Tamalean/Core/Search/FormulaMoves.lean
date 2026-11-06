@@ -5,6 +5,7 @@ public import Tamalean.Core.Search.Invariant.GuardedUniversals
 public import Tamalean.Core.Search.GoalReader
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 import Tamalean.Core.Search.MatchModuloComplete
+import Tamalean.Core.Normalized.ConstraintNormalSound
 
 /-!
 # The formula condition of the solved check, at a leaf of the search
@@ -707,13 +708,14 @@ theorem mem_chaseMoves_of_mem_formulaMoves {registry : GRuleRegistry Sig}
   · exact .inl (.inl (.inl (.inl (.inr ⟨h, by simp [hd]⟩))))
   · exact .inr ⟨h, rfl⟩
 
-/-- A case that adds a constraint other than a node the expansion lacks progresses. -/
-theorem progresses_case {ctx rc : Ctx Sig} {next : Supply} {X : Ctx Sig} {k : Constraint Sig}
-    (hk : k ∈ X) (hn : k.isNode = false) (hnot : k ∉ rc) :
-    progresses ctx [next.case X ctx] rc = true := by
-  simp only [progresses, Supply.case, List.length_append, Nat.add_sub_cancel, List.take_left',
-    List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
-  exact ⟨k, hk, by simp [hn, hnot]⟩
+/-- A case that adds a constraint other than a node, whose normal form the expansion lacks,
+progresses. -/
+theorem progresses_case {T : GTheory Sig} {ctx rc : Ctx Sig} {next : Supply} {X : Ctx Sig}
+    {k : Constraint Sig} (hk : k ∈ X) (hn : k.isNode = false) (hnot : k.toNormal T ∉ rc) :
+    progresses ctx [next.case T X ctx] rc = true := by
+  simp only [progresses, Supply.case, List.length_append, List.length_map, Nat.add_sub_cancel,
+    List.take_left', List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
+  exact ⟨k.toNormal T, List.mem_map_of_mem hk, by simp [Constraint.isNode_toNormal, hn, hnot]⟩
 
 /-- Cases each of which progresses progress, whichever of them the pruning keeps. -/
 theorem progresses_filter {ctx rc : Ctx Sig} {cases : List (Supply × Ctx Sig)}
@@ -760,6 +762,7 @@ whatever the path's bookkeeping says), among the chases, which the checker accep
 of the leaf and whose case adds a part the leaf lacks, or an atom at the supply's next slot, new
 to a context the supply bounds. -/
 theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
+    (hs : registry.theory.constructorStructural = true)
     {D : CriteriaData Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig} (hb : l.next.Bounds l.ctx)
     (hmem : Constraint.formula φ ∈ readCtx l.ctx)
     (hop : openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
@@ -792,26 +795,31 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
       refine ⟨.decomposeFormula (.and a b), by simp [formulaMove?, hsolved'], fun _ _ => nofun, rfl,
         ?_⟩
       have hc : checkReductionFrom registry l.next l.ctx (.decomposeFormula (.and a b)) =
-          some [l.next.case [.formula a, .formula b] l.ctx] := by
+          some [l.next.case registry.theory [.formula a, .formula b] l.ctx] := by
         simp [checkReductionFrom, checkDecomposeFormula, hin]
       refine searchAccept_of_progress (fun _ _ => nofun) (fun _ _ => nofun) hc fun c hc' => ?_
       rw [List.mem_singleton.mp hc']
       simp only [openedIn, Bool.and_eq_false_iff] at hop
       rcases hop with ha | hb'
-      · exact progresses_case (k := .formula a) (by simp) rfl (by simpa using ha)
-      · exact progresses_case (k := .formula b) (by simp) rfl (by simpa using hb')
+      · exact progresses_case (k := .formula a) (by simp) rfl
+          (by rw [Constraint.toNormal_of_structural hs]; simpa using ha)
+      · exact progresses_case (k := .formula b) (by simp) rfl
+          (by rw [Constraint.toNormal_of_structural hs]; simpa using hb')
   | or a b =>
       refine ⟨.decomposeFormula (.or a b), by simp [formulaMove?, hsolved'], fun _ _ => nofun, rfl,
         ?_⟩
       have hc : checkReductionFrom registry l.next l.ctx (.decomposeFormula (.or a b)) =
-          some [l.next.case [.formula a] l.ctx, l.next.case [.formula b] l.ctx] := by
+          some [l.next.case registry.theory [.formula a] l.ctx,
+            l.next.case registry.theory [.formula b] l.ctx] := by
         simp [checkReductionFrom, checkDecomposeFormula, hin]
       refine searchAccept_of_progress (fun _ _ => nofun) (fun _ _ => nofun) hc fun c hc' => ?_
       simp only [openedIn, Bool.or_eq_false_iff] at hop
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hc'
       rcases hc' with rfl | rfl
-      · exact progresses_case (k := .formula a) (by simp) rfl (by simpa using hop.1)
-      · exact progresses_case (k := .formula b) (by simp) rfl (by simpa using hop.2)
+      · exact progresses_case (k := .formula a) (by simp) rfl
+          (by rw [Constraint.toNormal_of_structural hs]; simpa using hop.1)
+      · exact progresses_case (k := .formula b) (by simp) rfl
+          (by rw [Constraint.toNormal_of_structural hs]; simpa using hop.2)
   | exT i body =>
       obtain ⟨atoms, hatoms, hany⟩ : ∃ atoms, conjSignedAtoms body = some atoms ∧
           (atoms.any fun sa => (NNFFormula.atom sa.1 sa.2).timeMetas.contains i) = true := by
@@ -841,11 +849,13 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
           · rfl
         · have hc : checkReductionFrom registry l.next l.ctx
               (.openExistsAction (.exT i (.atom true (.action A i)))) =
-              some [l.next.case [Constraint.observed A ⟨l.next.slot⟩] l.ctx] := by
+              some [l.next.case registry.theory [Constraint.observed A ⟨l.next.slot⟩]
+                l.ctx] := by
             simp [checkReductionFrom, checkOpenExistsAction, hin]
           refine searchAccept_of_progress (fun _ _ => nofun) (fun _ _ => nofun) hc fun c hc' => ?_
           rw [List.mem_singleton.mp hc']
           exact progresses_case (List.mem_singleton_self _) rfl (hnew (by
+            rw [Constraint.timeMetas_toNormal]
             simp [Constraint.observed, Constraint.timeMetas, NNFFormula.timeMetas,
               NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas]))
       · refine ⟨.openExistsFormula (.exT i body), ?_, fun _ _ => nofun, rfl, ?_⟩
@@ -858,27 +868,30 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
             all_goals simp [formulaMove?, hsolved']
           all_goals simp [formulaMove?, hsolved']
         · have hc : checkReductionFrom registry l.next l.ctx (.openExistsFormula (.exT i body)) =
-              some [l.next.case (atoms.map fun sa =>
+              some [l.next.case registry.theory (atoms.map fun sa =>
                 Constraint.formula (.atom sa.1 (sa.2.renameSlot i ⟨l.next.slot⟩))) l.ctx] := by
             simp [checkReductionFrom, checkOpenExistsFormula, hin, hatoms]
           refine searchAccept_of_progress (fun _ _ => nofun) (fun _ _ => nofun) hc fun c hc' => ?_
           rw [List.mem_singleton.mp hc']
           obtain ⟨sa, hsa, hi⟩ := List.any_eq_true.mp hany
           exact progresses_case (List.mem_map_of_mem hsa) rfl
-            (hnew (mem_timeMetas_renameSlot (List.contains_iff_mem.mp hi)))
+            (hnew (by
+              rw [Constraint.timeMetas_toNormal]
+              exact mem_timeMetas_renameSlot (List.contains_iff_mem.mp hi)))
   | _ => simp [opensWithProgress] at hp
 
 /-- **A formula not opened, whose opening progresses, has a move**: the check reports it at a
 formula of the leaf that the leaf has not opened (`formulaFailure_unopened`), whose opening is a
 move (`acceptedMoves_ne_nil_of_not_openedIn`). -/
 theorem acceptedMoves_ne_nil_of_unopened {registry : GRuleRegistry Sig}
+    (hs : registry.theory.constructorStructural = true)
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
     (hb : l.next.Bounds l.ctx)
     (hf : leafFailure registry D lemmas l = .ok (some (.goal (.formula (.unopened φ)))))
     (hp : opensWithProgress φ = true) :
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨hmem, hop⟩ := formulaFailure_unopened (leafFailure_eq_formula hf)
-  exact acceptedMoves_ne_nil_of_not_openedIn hb hmem hop hp
+  exact acceptedMoves_ne_nil_of_not_openedIn hs hb hmem hop hp
 
 /-! ## `⊥` -/
 

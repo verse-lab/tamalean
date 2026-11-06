@@ -127,7 +127,7 @@ error: certify: out of fuel: this path used up the fuel bound of 26 proof steps;
   raise it (`certify 52`) or continue by hand
   the leaf is not solved: equations and sorts: the equation exp($g, ~?37) = exp($g, mult(~?8, ~?15)) does not hold once the leaf's definitions are substituted: exp($g, ~?37) ≠ exp($g, mult(~?8, ~?15))
 attack extraction: the trace built from this leaf is no attack: step 24 (Alice_send) cannot fire: its premise Setup_Alice(~32, ~33, ~34, ~35, ~36) is not in the state (and none of the other 40 open leaves gives one)
-path from the goal (53 steps):
+path from the goal (50 steps):
   1. decompose ((∀#2. (¬Corrupt($?0) @ #2 ∨ #2 ≮ #0)) ∧ (∀#2. (¬Corrupt($?1) @ #2 ∨ #2 ≮ #0)))
   2. `origin Commit` — the step that emitted Commit($R, $I, pair($?0, pair($?1, exp($g, mult(~?8, ~?15))))) → Bob_recv at #0
   3. substitute exp(exp($g, ~?15), ~?8) for ?2, which the context defines so
@@ -139,48 +139,45 @@ path from the goal (53 steps):
   9. `origin KU 3` — the step that emitted KU(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?15)), ~?7)) → case 1 of 5: coerce at #6
   10. `chase Out` — case-split the sources of Out(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?15)), ~?7)) → case 2 of 2: Alice_recvAndSend at #22
   11. substitute exp($g, ~?15) for ?9, which the context defines so
-  12. rewrite exp(exp($g, ?8), ?15) as exp($g, mult(?8, ?15)), which is equal to it modulo the theory
-  13. rewrite exp(exp($g, ?15), ?8) as exp($g, mult(?8, ?15)), which is equal to it modulo the theory
-  14. `chase St_Alice_1` — case-split the sources of St_Alice_1(~?10, $?0, $?1, ~?7, ~?6, ~?15) → Alice_send at #27
-  15. `chase Setup_Alice` — case-split the sources of Setup_Alice(~?10, $?0, $?1, ~?7, ~?6) → Alice_init at #31
-  16. `chase Sk 1` — case-split the sources of Sk($?0, ~?7) → Register_key at #33
-  17. `collide 7` — the steps that take Fr(~?7) coincide, and so do those that generate it
-  18. `chase Pubk 1` — case-split the sources of Pubk($?1, pk(~?6)) → Register_key at #35
-  19. `origin KU 1` — the step that emitted KU(sign(format($0, $?1, $?0, exp($g, ~?15), exp($g, ~?8)), ~?6)) → case 1 of 5: coerce at #26
-  20. `chase Out 1` — case-split the sources of Out(sign(format($0, $?1, $?0, exp($g, ~?15), exp($g, ~?8)), ~?6)) → case 2 of 2: Bob_recvAndSend at #38
-  21. KU(exp($g, ~?15)) logged at #14 and #44: one step, #14 = #44 → #14 = #44
-  22. split exp($g, ~?21) = exp($g, ~?8) on the ways to identify its nonces → ~?8 = ~?8
-  23. substitute ~?8 for ?21, which the context defines so
-  24. rewrite exp(exp($g, ?15), ?8) as exp($g, mult(?8, ?15)), which is equal to it modulo the theory
-  25. `collide 8` — the steps that take Fr(~?8) coincide, and so do those that generate it
-  26. #8 and #38 are one step: its nodes have one rule, and equal parameters
-  27. substitute ~?7 for ?20, which the context defines so
-  28. substitute ~?6 for ?14, which the context defines so
-  29. substitute ~?3 for ?16, which the context defines so
-  30. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
-  31. the edges #43.0 → #38.2 and #13.0 → #8.2 are one edge: one provider for a premise, one consumer for a linear conclusion → #13 = #43
-  32. `origin KU 1` — the step that emitted KU(exp($g, ~?15)) → case 1 of 6: coerce at #44
-  33. `chase KD 1` — case-split the sources of KD(exp($g, ~?15)) → irecv at #45
-  34. `chase Out 1` — case-split the sources of Out(exp($g, ~?15)) → case 3 of 5: Alice_send at #46
-  35. substitute exp($g, ~?15) for ?22, which the context defines so
-  36. the chain (#45, 0) ~~> (#44, 0) ends there, or takes a deconstruction step → case 1 of 6
-  37. split exp($g, ~?28) = exp($g, ~?15) on the ways to identify its nonces → ~?15 = ~?15
-  38. substitute ~?15 for ?28, which the context defines so
-  39. `collide 15` — the steps that take Fr(~?15) coincide, and so do those that generate it
-  40. #27 and #46 are one step: its nodes have one rule, and equal parameters
-  41. substitute ~?6 for ?27, which the context defines so
-  42. substitute ~?7 for ?26, which the context defines so
-  43. substitute $?1 for ?25, which the context defines so
-  44. substitute $?0 for ?24, which the context defines so
-  45. substitute ~?10 for ?23, which the context defines so
-  46. KD(exp($g, ~?15)) known at #45 comes before KU(exp($g, ~?15)) at #14 → #45 < #14
-  47. split exp($g, mult(~?8, ~?15)) on the variants of its symbol, where it stands → case 2 of 2
-  48. substitute mult(~?8, ~?15) for ?30, which the context defines so
-  49. `origin KU 5` — the step that emitted KU(exp($g, mult(~?8, ~?15))) → case 1 of 6: coerce at #7
-  50. `chase KD 1` — case-split the sources of KD(exp($g, mult(~?8, ~?15))) → irecv at #50
-  51. `chase Out 1` — case-split the sources of Out(exp($g, ~?37)) → case 3 of 5: Alice_send at #51
-  52. substitute exp($g, ~?37) for ?31, which the context defines so
-  53. the chain (#50, 0) ~~> (#7, 0) ends there, or takes a deconstruction step → case 1 of 6
+  12. `chase St_Alice_1` — case-split the sources of St_Alice_1(~?10, $?0, $?1, ~?7, ~?6, ~?15) → Alice_send at #27
+  13. `chase Setup_Alice` — case-split the sources of Setup_Alice(~?10, $?0, $?1, ~?7, ~?6) → Alice_init at #31
+  14. `chase Sk 1` — case-split the sources of Sk($?0, ~?7) → Register_key at #33
+  15. `collide 7` — the steps that take Fr(~?7) coincide, and so do those that generate it
+  16. `chase Pubk 1` — case-split the sources of Pubk($?1, pk(~?6)) → Register_key at #35
+  17. `origin KU 1` — the step that emitted KU(sign(format($0, $?1, $?0, exp($g, ~?15), exp($g, ~?8)), ~?6)) → case 1 of 5: coerce at #26
+  18. `chase Out 1` — case-split the sources of Out(sign(format($0, $?1, $?0, exp($g, ~?15), exp($g, ~?8)), ~?6)) → case 2 of 2: Bob_recvAndSend at #38
+  19. KU(exp($g, ~?15)) logged at #14 and #44: one step, #14 = #44 → #14 = #44
+  20. split exp($g, ~?21) = exp($g, ~?8) on the ways to identify its nonces → ~?8 = ~?8
+  21. substitute ~?8 for ?21, which the context defines so
+  22. `collide 8` — the steps that take Fr(~?8) coincide, and so do those that generate it
+  23. #8 and #38 are one step: its nodes have one rule, and equal parameters
+  24. substitute ~?7 for ?20, which the context defines so
+  25. substitute ~?6 for ?14, which the context defines so
+  26. substitute ~?3 for ?16, which the context defines so
+  27. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
+  28. the edges #43.0 → #38.2 and #13.0 → #8.2 are one edge: one provider for a premise, one consumer for a linear conclusion → #13 = #43
+  29. `origin KU 1` — the step that emitted KU(exp($g, ~?15)) → case 1 of 6: coerce at #44
+  30. `chase KD 1` — case-split the sources of KD(exp($g, ~?15)) → irecv at #45
+  31. `chase Out 1` — case-split the sources of Out(exp($g, ~?15)) → case 3 of 5: Alice_send at #46
+  32. substitute exp($g, ~?15) for ?22, which the context defines so
+  33. the chain (#45, 0) ~~> (#44, 0) ends there, or takes a deconstruction step → case 1 of 6
+  34. split exp($g, ~?28) = exp($g, ~?15) on the ways to identify its nonces → ~?15 = ~?15
+  35. substitute ~?15 for ?28, which the context defines so
+  36. `collide 15` — the steps that take Fr(~?15) coincide, and so do those that generate it
+  37. #27 and #46 are one step: its nodes have one rule, and equal parameters
+  38. substitute ~?6 for ?27, which the context defines so
+  39. substitute ~?7 for ?26, which the context defines so
+  40. substitute $?1 for ?25, which the context defines so
+  41. substitute $?0 for ?24, which the context defines so
+  42. substitute ~?10 for ?23, which the context defines so
+  43. KD(exp($g, ~?15)) known at #45 comes before KU(exp($g, ~?15)) at #14 → #45 < #14
+  44. split exp($g, mult(~?8, ~?15)) on the variants of its symbol, where it stands → case 2 of 2
+  45. substitute mult(~?8, ~?15) for ?30, which the context defines so
+  46. `origin KU 5` — the step that emitted KU(exp($g, mult(~?8, ~?15))) → case 1 of 6: coerce at #7
+  47. `chase KD 1` — case-split the sources of KD(exp($g, mult(~?8, ~?15))) → irecv at #50
+  48. `chase Out 1` — case-split the sources of Out(exp($g, ~?37)) → case 3 of 5: Alice_send at #51
+  49. substitute exp($g, ~?37) for ?31, which the context defines so
+  50. the chain (#50, 0) ~~> (#7, 0) ends there, or takes a deconstruction step → case 1 of 6
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #11 = #41  fr

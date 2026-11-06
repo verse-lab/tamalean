@@ -142,8 +142,8 @@ theorem GraphSource.goal_holds_of_goalAt {registry : GRuleRegistry Sig}
     (fun _ h => Constraint.foundInCtx_holds henv h) h).2
 
 /-- Two sources with one goal rename a case alike at a use. -/
-theorem GraphSource.caseAt_eq_of_goal {g u : GraphSource Sig} (h : u.goal = g.goal) :
-    u.caseAt = g.caseAt := by
+theorem GraphSource.caseAt_eq_of_goal {g u : GraphSource Sig} (h : u.goal = g.goal)
+    (T : GTheory Sig) : u.caseAt T = g.caseAt T := by
   funext next ctx e leaf
   simp only [GraphSource.caseAt, GraphSource.renameAt, h]
 
@@ -165,7 +165,8 @@ theorem GraphSource.ExtendsOn.of_union {registry : GRuleRegistry Sig} [RegistryE
       ∀ {next : Supply} {ctx : Ctx Sig} {e : EntryUse Sig} {c : Ctx Sig}, extra e ctx c →
       g.goalAt registry ctx e = true →
       ∀ {tv : Sig.TermValuation} {iv : TimeValuation},
-        (∀ x ∈ (g.caseAt next ctx e c).2, x.holds registry dt tv iv π) → False) :
+        (∀ x ∈ (g.caseAt registry.theory next ctx e c).2, x.holds registry dt tv iv π) →
+          False) :
     g.ExtendsOn registry NR := by
   intro dt hv hn π hπ next ctx hnext e cs hcs happ tv iv henv
   obtain ⟨cs', hcs', hsplit⟩ := hcases e ctx cs hcs
@@ -191,7 +192,7 @@ theorem GraphSource.ExtendsOn.of_union {registry : GRuleRegistry Sig} [RegistryE
     rw [hga, hub, hus, hgoalAt, hbelow]
     rfl
   obtain ⟨c, hc, hext⟩ := hU hv trivial hπ hnext hcs' happ' henv
-  rw [GraphSource.caseAt_eq_of_goal hgoal] at hext
+  rw [GraphSource.caseAt_eq_of_goal hgoal registry.theory] at hext
   rcases hsplit c hc with hc | hc
   · exact ⟨c, hc, hext⟩
   · exfalso
@@ -219,14 +220,12 @@ theorem onLayer_of_constructionAtGoal {registry : GRuleRegistry Sig} [RegistryEv
     (hn : normalConstructionCriterion inT dt) {next : Supply} {ctx : Ctx Sig} {e : EntryUse Sig}
     {c : Ctx Sig} (hc : ConstructionAtGoal inT c) (hgoalAt : g.goalAt registry ctx e = true)
     {tv : Sig.TermValuation} {iv : TimeValuation}
-    (hall : ∀ x ∈ (g.caseAt next ctx e c).2, x.holds registry dt tv iv π) :
+    (hall : ∀ x ∈ (g.caseAt registry.theory next ctx e c).2, x.holds registry dt tv iv π) :
     onLayer inT (registry.theory.normTerm (q.eval fun m => (e.termOf m).eval tv)) = true := by
   obtain ⟨f, n, hf, hrule, hnode⟩ := hc
+  unfold GraphSource.caseAt at hall
   -- the context holds: it is the end of the case
-  have henv : ∀ x ∈ ctx, x.holds registry dt tv iv π := fun x hx =>
-    hall x (by
-      simp only [GraphSource.caseAt, Supply.case]
-      exact List.mem_append_right _ hx)
+  have henv : ∀ x ∈ ctx, x.holds registry dt tv iv π := Supply.case_holds_ctx hall
   -- the goal at the use: the step at the use's slot logs the goal's term
   have hobs := GraphSource.goal_holds_of_goalAt henv hgoalAt _
     (by rw [hgoal]; exact List.mem_singleton_self _)
@@ -234,11 +233,11 @@ theorem onLayer_of_constructionAtGoal {registry : GRuleRegistry Sig} [RegistryEv
     KnowledgeInvariant.evalT_actKU] at hobs
   obtain ⟨hi, hL⟩ := hobs
   -- the case's node at the goal's slot, renamed to the use's slot
-  have hnode' : g.renameAt next e (.node ⟨0⟩ n) ∈ (g.caseAt next ctx e c).2 := by
-    simp only [GraphSource.caseAt, Supply.case]
-    refine List.mem_append_left _ (List.mem_filter.mpr ⟨List.mem_map_of_mem hnode, ?_⟩)
+  have hnode' : g.renameAt next e (.node ⟨0⟩ n) ∈
+      (c.map (g.renameAt next e)).filter fun x => !(g.goal.map (g.renameAt next e)).contains x := by
+    refine List.mem_filter.mpr ⟨List.mem_map_of_mem hnode, ?_⟩
     simp [hgoal, kuGoal, GraphSource.renameAt, Constraint.rename, Constraint.observed]
-  have hh := hall _ hnode'
+  have hh := Supply.case_holds_new hall _ hnode'
   have hslot : useSlots e.slotOf (ctxSlotCeil g.goal) next.slot ⟨0⟩ = e.slotOf ⟨0⟩ := by
     simp [useSlots, hgoal, ctxSlotCeil_kuGoal]
   simp only [GraphSource.renameAt, Constraint.rename, hslot, Constraint.holds] at hh

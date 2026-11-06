@@ -102,11 +102,11 @@ goal and whose conclusion is `KD ?o`), and the chain from that conclusion to pre
 at `#t`, which orders `#r` before `#t`.  Tamarin's `solvePremise` for a `KD` premise (`Goals.hs`)
 adds the same node and chain goal, and solves the node's `Out` premise at once; here that is the
 next reduction, `solvePremise #r 0`. -/
-def kdPremiseBranch (next : Supply) (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) :
+def kdPremiseBranch (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) :
     Supply × Ctx Sig :=
   let r : TimeMetaId := ⟨next.slot⟩
   let o : Sig.GTermPattern := .metaVar ⟨next.term⟩
-  next.case (stepRecord (AttackerRules.irecv Sig) (fun _ => o) r ++ [.chain r 0 t l]) ctx
+  next.case T (stepRecord (AttackerRules.irecv Sig) (fun _ => o) r ++ [.chain r 0 t l]) ctx
 
 /-- **The cases of one link of the chain** from the conclusion `k` of `#s`, `KD a`, to the premise
 `l` of `#t`, `KD u`, read after the context's definitions:
@@ -134,7 +134,8 @@ def chainStepAtBranches (registry : GRuleRegistry Sig) [RegistryEvidence registr
   let d : TimeMetaId := ⟨next.slot⟩
   (match unifyParts registry.theory (res a) (res u) with
     | some eqs =>
-        [next.case (Constraint.edge s k t l :: eqs.map (fun e => Constraint.eqTerm e.1 e.2)) ctx]
+        [next.case registry.theory
+          (Constraint.edge s k t l :: eqs.map (fun e => Constraint.eqTerm e.1 e.2)) ctx]
     | none => []) ++
   registry.rules.flatMap fun lr =>
     if lr.rule.isDeconstruction then
@@ -144,7 +145,7 @@ def chainStepAtBranches (registry : GRuleRegistry Sig) [RegistryEvidence registr
             if registry.theory.clashTerm carrier (res a) then none
             else (unifyTerm registry.theory (sortedParams lr) carrier (res a) ([], [])).map
               fun found =>
-              next.case (Constraint.edge s k d kd ::
+              next.case registry.theory (Constraint.edge s k d kd ::
                 (withExploit registry (stepRecord lr (found.1.toSubstOffset next.term) d)
                     (next.slot + 1)
                   ++ found.equations next.term ++ [.chain d 0 t l])) ctx

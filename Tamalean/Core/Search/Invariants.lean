@@ -376,12 +376,14 @@ structure InvariantFacts (registry : GRuleRegistry Sig) : Prop where
   `Invariant.keeps`) and `Reached.holds_seed`. -/
   tables : TableLaws registry
 
-/-- **Over a carrier without a table of variants and without a group, the invariant reads what it
-needs of the carrier**: no move of a group has a case (`NoTheoryCases.of_nil`), and there is no
-table (`TableLaws.of_nil`). -/
-theorem InvariantFacts.of_nil {registry : GRuleRegistry Sig} (hv : registry.theory.variants = [])
+/-- **Over a carrier whose constructors have no equations, without a table of variants and
+without a group, the invariant reads what it needs of the carrier**: no move of a group has a
+case, constraints are written as they are (`NoTheoryCases.of_nil`), and there is no table
+(`TableLaws.of_nil`). -/
+theorem InvariantFacts.of_nil {registry : GRuleRegistry Sig}
+    (hs : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) : InvariantFacts registry where
-  noTheoryCases := .of_nil hg
+  noTheoryCases := .of_nil hs hg
   tables := .of_nil hv
 
 /-- **The cases of a graph source keep the invariant**: it is an action source each of whose

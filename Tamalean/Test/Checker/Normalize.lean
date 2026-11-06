@@ -144,10 +144,11 @@ example : checkReduction registry [Constraint.observed (.K (mv 3)) ⟨0⟩]
     (.normalize (mv 3) product) = none := by decide +kernel
 
 /-- **Accepted: a replacement that is no normal form.**  The check asks that the two are equal,
-not that the second is normal: here the normal form is rewritten into the tower. -/
+not that the second is normal; the case writes the rewritten constraint in normal form, which
+here is the constraint itself. -/
 example : checkReduction registry [Constraint.observed (.K (expP g (multP (mv 1) (mv 2)))) ⟨0⟩]
     (.normalize (expP g (multP (mv 1) (mv 2))) tower) =
-    some [[Constraint.observed (.K tower) ⟨0⟩]] := by decide +kernel
+    some [[Constraint.observed (.K (expP g (multP (mv 1) (mv 2)))) ⟨0⟩]] := by decide +kernel
 
 /-! ## 3. A node -/
 
@@ -292,13 +293,13 @@ private def moved (ctx : Ctx S) : Option (Ctx S) :=
 #guard (Search.normalizationMove? registry
   [Constraint.observed (.K (expP (mv 0) (mv 2))) ⟨0⟩] rewrote).isNone
 
--- innermost first: of a product in a product, the inner one, then the outer one
+-- innermost first: of a product in a product, the inner one; the case writes the rewritten
+-- constraint in normal form, so nothing is left after it
 #guard (Search.normalizationMove? registry
   [Constraint.observed (.K product) ⟨0⟩] rewrote).bind asRewrite
     == some (multP (mv 1) (multP (multP (mv 2) (mv 3)) (invP (mv 1))), multP (mv 2) (mv 3), 1)
 #guard ((moved [Constraint.observed (.K product) ⟨0⟩]).bind fun c =>
-    (Search.normalizationMove? registry c rewrote).bind asRewrite)
-    == some (multP (multP (mv 2) (mv 3)) (invP (mv 2)), mv 3, 1)
+    Search.normalizationMove? registry c rewrote).isNone
 
 -- not into a rearrangement: `?8·?3` is no normal form, and its normal form `?3·?8` has its
 -- symbols and leaves; it is left as it is
@@ -326,21 +327,19 @@ private def towerOverProduct : Ctx S :=
   [Constraint.observed (ikey (hP (expP (expP g cancelling) (mv 2)))) ⟨0⟩,
     .node ⟨0⟩ (initNode (expP g cancelling))]
 
-/-- The product is rewritten, in the instance and in the observation alike.  The observation is
-the action the node has, before the move and after it. -/
+/-- The product is rewritten, in the instance and in the observation alike, and each is written
+in normal form: the observation has the tower's normal form, which is how the engine reads the
+node's action. -/
 example : moved towerOverProduct =
-    some [Constraint.observed (ikey (hP (expP (expP g (mv 3)) (mv 2)))) ⟨0⟩,
+    some [Constraint.observed (ikey (hP (expP g (multP (mv 2) (mv 3))))) ⟨0⟩,
       .node ⟨0⟩ (initNode (expP g (mv 3)))] := by decide +kernel
 
 example : (initNode (expP g (mv 3))).actions = [ikey (hP (expP (expP g (mv 3)) (mv 2)))] := by
   decide +kernel
 
--- …then the tower, which the context has in the observation, into the normal form the node's
--- action reads as…
-#guard ((moved towerOverProduct).bind fun c =>
-  (Search.normalizationMove? registry c rewrote).bind asRewrite) ==
-    some (expP (expP g (mv 3)) (mv 2), expP g (multP (mv 2) (mv 3)), 1)
 -- …and then nothing is left to rewrite
+#guard ((moved towerOverProduct).bind fun c =>
+  Search.normalizationMove? registry c rewrote).isNone
 #guard (((moved towerOverProduct).bind moved).bind fun c =>
   Search.normalizationMove? registry c rewrote).isNone
 
@@ -352,15 +351,16 @@ private def twoSpellings : Ctx S :=
     Constraint.observed (ikey (hP (expP (expP g (mv 3)) (mv 2)))) ⟨0⟩,
     .node ⟨0⟩ (initNode (expP g (mv 3)))]
 
-/-- After the move they are one pattern: the product is rewritten, and the observation has the
-tower as the node's rule spells it. -/
+/-- After the move the observation at `#1` is written in normal form: the product is rewritten,
+and the tower is in its normal form.  The observation at `#0`, which the move leaves alone, keeps
+the tower as written. -/
 example : moved twoSpellings =
-    some [Constraint.observed (.K (expP (expP g (mv 3)) (mv 2))) ⟨1⟩,
+    some [Constraint.observed (.K (expP g (multP (mv 2) (mv 3)))) ⟨1⟩,
       Constraint.observed (ikey (hP (expP (expP g (mv 3)) (mv 2)))) ⟨0⟩,
       .node ⟨0⟩ (initNode (expP g (mv 3)))] := by decide +kernel
 
--- the next move rewrites the tower, in both observations, into the node's action as the engine
--- reads it, and then nothing is left
+-- the next move rewrites the tower at `#0` into the node's action as the engine reads it, and
+-- then nothing is left
 #guard ((moved twoSpellings).bind fun c =>
   (Search.normalizationMove? registry c rewrote).bind asRewrite) ==
     some (expP (expP g (mv 3)) (mv 2), expP g (multP (mv 2) (mv 3)), 1)

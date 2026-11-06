@@ -6,12 +6,13 @@ public import Tamalean.Engine.Proof.Constraints.Constraint
 /-!
 # Rewriting a term of a context into its normal form
 
-The checker keeps the patterns of a context as they were written, and substitutes a definition
-into them as it is (`Substitute.lean`).  What a substitution leaves is not simplified: where an
-equation between exponents was solved for a metavariable (`Reduction.solveFor`), the solution is
-a product with an inverse, and a later substitution leaves `'g'^(~a·((~b·~c)·~a⁻¹)·~b⁻¹)` where
-`'g'^~c` is meant.  Every reader that compares patterns as written then misses what it would see
-on the normal form.
+The checker writes what a reduction adds, and every constraint a substitution changes, in normal
+form (`Constraint.toNormal`, `ConstraintNormal.lean`), but a term whose normal form applies a
+destructor or breaks an arity stays as written (`normNodeTerm`), and so does what is in it: where
+an equation between exponents was solved for a metavariable (`Reduction.solveFor`), the solution
+is a product with an inverse, and a later substitution leaves `'g'^(~a·((~b·~c)·~a⁻¹)·~b⁻¹)` in
+such a term where `'g'^~c` is meant.  Every reader that compares patterns as written then misses
+what it would see on the normal form.
 
 Tamarin has no such term to simplify: it keeps every term of a constraint system in normal form.
 A rule instance is an instance of a variant of its rule, equations are solved by unification
@@ -24,7 +25,9 @@ is sound.
 
 `Reduction.normalize p q` is that step (`checkNormalizeReduction`): where the open patterns `p`
 and `q` are equal modulo the theory (`openEq`), and every metavariable of `q` is one of `p`, its
-one case is the context with every occurrence of `p` replaced by `q` (`Constraint.replaceP`).
+one case is the context with every occurrence of `p` replaced by `q` (`Constraint.replaceP`), each
+constraint that changes written in normal form, as the checker writes every constraint
+(`Constraint.replaceNormal`).
 The search gives the normal form of `p` for `q`; the check asks only that the two are equal, so
 the step rewrites a term into any term of its value.
 
@@ -105,15 +108,22 @@ def Constraint.replaceP (p q : Sig.GTermPattern) : Constraint Sig → Constraint
   | .irreducible p₀ => .irreducible p₀
   | .irreducibleAC p₀ => .irreducibleAC p₀
 
+/-- **A constraint with `p` replaced by `q`, as the checker writes it**: in normal form
+(`Constraint.toNormal`) where the replacement changes it, as every constraint the checker writes. -/
+def Constraint.replaceNormal (T : GTheory Sig) (p q : Sig.GTermPattern) (c : Constraint Sig) :
+    Constraint Sig :=
+  let c' := c.replaceP p q
+  if c' = c then c else c'.toNormal T
+
 /-- **The `normalize p q` reduction**: every metavariable of `q` is one of `p`, and `p` and `q`
 are equal modulo the theory (`openEq`).  One case: the context with every occurrence of `p`
-replaced by `q` (`Constraint.replaceP`).  The case has no name the context lacks, so its supply
-is the context's. -/
+replaced by `q`, each constraint that changes in normal form (`Constraint.replaceNormal`).  The
+case has no name the context lacks, so its supply is the context's. -/
 def checkNormalizeReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (p q : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
   let T := registry.theory
   if q.metas.all (p.metas.contains ·) && openEq T p q then
-    some [(next, ctx.map (Constraint.replaceP p q))]
+    some [(next, ctx.map (Constraint.replaceNormal T p q))]
   else none
 
 end Tamalean.Core.Refutation.Checker

@@ -91,11 +91,25 @@ def Constraint.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPatte
   | .irreducibleAC p =>
       if evalNormal T t then .irreducibleAC (p.subst (substAt x t)) else .irreducibleAC p
 
+/-- **A constraint with `?x` replaced by `t`, as the checker writes it**: `Constraint.substitute`,
+in normal form (`Constraint.toNormal`) where that changes the constraint, as Tamarin keeps the terms
+of its constraint systems normal after it applies a substitution.  A constraint without `?x` stays
+as written, and so does one the substitution leaves as it is.  Over a carrier whose constructors
+have no equations, the substitution as it is. -/
+def Constraint.substituteNormal (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
+    (c : Constraint Sig) : Constraint Sig :=
+  if T.constructorStructural then c.substitute T x t
+  else if !c.termMetas.contains x then c
+  else
+    let c' := c.substitute T x t
+    if c' = c then c else c'.toNormal T
+
 /-- **The `substitute x t` reduction**: `?x` does not occur in `t`, and the context has the
 equation of `?x` with `t`, in either orientation.  One case: the context with `?x` replaced by
-`t` in every other constraint (`Constraint.substitute`).  The equation is one the context
-records, which stays where it is; or one it has below symbols at which the carrier normalizes
-argument-wise (`ctxEqPairs`), which the case then states in front.  The case has no name the
+`t` in every other constraint, each that changes in normal form (`Constraint.substituteNormal`).
+The equation is one the context records, which stays where it is; or one it has below symbols at
+which the carrier normalizes argument-wise (`ctxEqPairs`), which the case then states in
+front.  The case has no name the
 context lacks, but those of `t` where the case states the equation, so its supply is the
 context's, raised above the equation's names there. -/
 def checkSubstituteReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
@@ -103,11 +117,11 @@ def checkSubstituteReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx
   if t.metas.contains x then none
   else if ctx.contains (Constraint.eqTerm (.metaVar x) t)
       || ctx.contains (Constraint.eqTerm t (.metaVar x)) then
-    some [(next, ctx.map (Constraint.substitute registry.theory x t))]
+    some [(next, ctx.map (Constraint.substituteNormal registry.theory x t))]
   else if (ctxEqPairs registry.theory ctx).any fun e =>
       decide (e = (.metaVar x, t)) || decide (e = (t, .metaVar x)) then
-    some [next.case [Constraint.eqTerm (.metaVar x) t]
-      (ctx.map (Constraint.substitute registry.theory x t))]
+    some [next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
+      (ctx.map (Constraint.substituteNormal registry.theory x t))]
   else none
 
 end Tamalean.Core.Refutation.Checker

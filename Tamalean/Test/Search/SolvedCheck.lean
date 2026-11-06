@@ -762,7 +762,7 @@ error: 31 open leaves
   28. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), h(?8))), needed at #6: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   29. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), pair(?8, ?9))), needed at #6: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   30. not solved (supplies: no edge ends at the premise ReaderState1(~?5, ~?6) (position 0) of the step at #15), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  31. not solved (attacker facts: nothing explains KU(xor(xor(~?2, ?3), ~?1)), needed at #7: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  31. not solved (attacker facts: nothing explains KU(xor(xor(~?1, ~?2), ?3)), needed at #7: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in

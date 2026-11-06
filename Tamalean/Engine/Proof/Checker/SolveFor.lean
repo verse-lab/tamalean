@@ -63,7 +63,7 @@ def checkSolveForReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx :
   let T := registry.theory
   if !t.metas.contains x && ctx.any (isEquationOf l r)
       && T.groups.any (fun G => openEq T (G.divP (.metaVar x) t) (G.divP l r)) then
-    some [next.case [Constraint.eqTerm (.metaVar x) t]
+    some [next.case T [Constraint.eqTerm (.metaVar x) t]
       (ctx.filter (fun c => !isEquationOf l r c))]
   else none
 

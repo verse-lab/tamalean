@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.Proof.Constraints.ExpandSound
 public import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Normalized.ConstraintNormalSound
 
 /-!
 # Extending a valuation above a context's supply
@@ -87,6 +88,49 @@ theorem holds_of_agree {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
   (Constraint.holds_congr registry dt iv' c fun m hm => htv m (hnext.term_lt hc hm)).mpr
     ((Constraint.holds_congr_iv registry dt tv c fun x hx => hiv x (hnext.slot_lt hc hx)).mpr h)
 
+/-! ## What a case adds -/
+
+/-- **Over a carrier whose constructors have no equations, a case adds the constraints as
+given.** -/
+theorem Supply.case_of_structural {T : GTheory Sig} (h : T.constructorStructural = true)
+    (next : Supply) (new ctx : Ctx Sig) : next.case T new ctx = (next.over new, new ++ ctx) := by
+  simp only [Supply.case, map_toNormal_of_structural h]
+
+/-- **A constraint of a case that adds `new`** is one of `new` in normal form, or one of the
+context. -/
+theorem Supply.mem_case {T : GTheory Sig} {next : Supply} {new ctx : Ctx Sig} {x : Constraint Sig}
+    (h : x ∈ (next.case T new ctx).2) : (∃ c ∈ new, x = c.toNormal T) ∨ x ∈ ctx := by
+  rcases List.mem_append.mp h with h | h
+  · obtain ⟨c, hc, rfl⟩ := List.mem_map.mp h
+    exact .inl ⟨c, hc, rfl⟩
+  · exact .inr h
+
+/-- **A case that adds `new` holds where `new` and the context do**: what it adds is written in
+normal form, which holds where the constraints do (`Constraint.holds_toNormal`). -/
+theorem Supply.case_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {next : Supply} {new ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (hnew : ∀ c ∈ new, c.holds registry dt tv iv π)
+    (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∀ x ∈ (next.case registry.theory new ctx).2, x.holds registry dt tv iv π := fun x hx => by
+  rcases Supply.mem_case hx with ⟨c, hc, rfl⟩ | hx
+  · exact (Constraint.holds_toNormal registry dt tv iv c).mpr (hnew c hc)
+  · exact hctx x hx
+
+/-- **What a case adds holds where it does in normal form**: the constraints of `new`, read off
+the case. -/
+theorem Supply.case_holds_new {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {next : Supply} {new ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (h : ∀ x ∈ (next.case registry.theory new ctx).2, x.holds registry dt tv iv π) :
+    ∀ c ∈ new, c.holds registry dt tv iv π := fun c hc =>
+  (Constraint.holds_toNormal registry dt tv iv c).mp
+    (h _ (List.mem_append_left _ (List.mem_map_of_mem hc)))
+
+/-- The context's constraints, read off a case that adds constraints to it. -/
+theorem Supply.case_holds_ctx {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {next : Supply} {new ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (h : ∀ x ∈ (next.case registry.theory new ctx).2, x.holds registry dt tv iv π) :
+    ∀ c ∈ ctx, c.holds registry dt tv iv π := fun c hc => h c (List.mem_append_right _ hc)
+
 /-! ## A case in the extending form -/
 
 /-- **A case in the extending form**, for a context whose supply is `next`: the case's supply is
@@ -101,15 +145,19 @@ def CaseExtends (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       ∀ x ∈ c.2, x.holds registry dt tv' iv' π
 
 /-- A case that adds constraints to the context, and holds whole under valuations that agree
-with the context's below its supply, is in the extending form. -/
+with the context's below its supply, is in the extending form: what it adds is written in normal
+form, which holds where the constraints do (`Constraint.holds_toNormal`). -/
 theorem CaseExtends.of_agree {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {next : Supply} {ctx new : Ctx Sig} (hnext : next.Bounds ctx)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (h : ∃ tv' iv', (∀ m : TermMetaId, m.val < next.term → tv' m = tv m) ∧
       (∀ x : TimeMetaId, x.val < next.slot → iv' x = iv x) ∧
       ∀ x ∈ new ++ ctx, x.holds registry dt tv' iv' π) :
-    CaseExtends registry dt π next tv iv (next.case new ctx) :=
-  ⟨(next.le_over new).1, (next.le_over new).2, hnext.case new, h⟩
+    CaseExtends registry dt π next tv iv (next.case registry.theory new ctx) := by
+  obtain ⟨tv', iv', htv, hiv, hall⟩ := h
+  exact ⟨(next.le_over new).1, (next.le_over new).2, hnext.case registry.theory new,
+    tv', iv', htv, hiv, Supply.case_holds (fun c hc => hall c (List.mem_append_left _ hc))
+      fun c hc => hall c (List.mem_append_right _ hc)⟩
 
 /-- A case that adds constraints to the context, which hold under valuations that agree with the
 context's below its supply, is in the extending form. -/
@@ -120,7 +168,7 @@ theorem CaseExtends.append_agree {registry : GRuleRegistry Sig} {dt : GDetailedT
     (htv : ∀ m : TermMetaId, m.val < next.term → tv' m = tv m)
     (hiv : ∀ x : TimeMetaId, x.val < next.slot → iv' x = iv x)
     (h : ∀ x ∈ new, x.holds registry dt tv' iv' π) :
-    CaseExtends registry dt π next tv iv (next.case new ctx) :=
+    CaseExtends registry dt π next tv iv (next.case registry.theory new ctx) :=
   .of_agree hnext ⟨tv', iv', htv, hiv, fun x hx =>
     (List.mem_append.mp hx).elim (h x) fun hx => holds_of_agree hnext htv hiv hx (henv x hx)⟩
 
@@ -133,7 +181,7 @@ theorem CaseExtends.cons_agree {registry : GRuleRegistry Sig} {dt : GDetailedTra
     (htv : ∀ m : TermMetaId, m.val < next.term → tv' m = tv m)
     (hiv : ∀ x : TimeMetaId, x.val < next.slot → iv' x = iv x)
     (h : c.holds registry dt tv' iv' π) :
-    CaseExtends registry dt π next tv iv (next.case [c] ctx) :=
+    CaseExtends registry dt π next tv iv (next.case registry.theory [c] ctx) :=
   .append_agree hnext henv htv hiv fun x hx => by
     rw [List.mem_singleton.mp hx]; exact h
 
@@ -144,7 +192,7 @@ theorem CaseExtends.append {registry : GRuleRegistry Sig} {dt : GDetailedTrace S
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π)
     (h : ∀ x ∈ new, x.holds registry dt tv iv π) :
-    CaseExtends registry dt π next tv iv (next.case new ctx) :=
+    CaseExtends registry dt π next tv iv (next.case registry.theory new ctx) :=
   .append_agree hnext henv (fun _ _ => rfl) (fun _ _ => rfl) h
 
 /-- A case that adds one constraint to the context, which holds under the context's valuations,
@@ -153,7 +201,7 @@ theorem CaseExtends.cons {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {c : Constraint Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π) (h : c.holds registry dt tv iv π) :
-    CaseExtends registry dt π next tv iv (next.case [c] ctx) :=
+    CaseExtends registry dt π next tv iv (next.case registry.theory [c] ctx) :=
   .cons_agree hnext henv (fun _ _ => rfl) (fun _ _ => rfl) h
 
 /-- **Two extensions compose**: a case in the extending form of a context whose supply is at

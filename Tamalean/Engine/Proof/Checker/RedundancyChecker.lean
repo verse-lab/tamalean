@@ -265,7 +265,7 @@ def checkKuImplicitReduction (registry : GRuleRegistry Sig)
             (let defs := ctxDefs registry.theory ctx.expand
               let res := resolveN defs (defs.length + 1)
               logsKUAfter res ctx.expand (res (.func f as)) j)) then
-        some [next.case (kuImplicitAdded next.slot j 0 as) ctx]
+        some [next.case registry.theory (kuImplicitAdded next.slot j 0 as) ctx]
       else none
   | _ => none
 
@@ -332,7 +332,7 @@ def checkKuUnionReduction (registry : GRuleRegistry Sig) (unions : List Sig.FunS
             (let defs := ctxDefs registry.theory ctx.expand
               let res := resolveN defs (defs.length + 1)
               logsKUAfter res ctx.expand (res (.func u [a, b])) j)) then
-        some [next.case (kuImplicitAdded next.slot j 0
+        some [next.case registry.theory (kuImplicitAdded next.slot j 0
           ((unionPatternParts u (.func u [a, b])).filter
             (elementPattern registry u ctx.expand))) ctx]
       else none
@@ -359,7 +359,7 @@ def checkKuUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (next
         (let defs := ctxDefs registry.theory ctx.expand
           let res := resolveNorm registry.theory defs
           logsKUAfter res ctx.expand (res t) i && logsKUAfter res ctx.expand (res t) j)) then
-    some [next.case [Constraint.eqIdx i j] ctx]
+    some [next.case registry.theory [Constraint.eqIdx i j] ctx]
   else none
 
 /-- **The `kdUnique t i j` reduction**, when `enabled`: the steps at `#i` and at `#j`, two distinct
@@ -374,7 +374,7 @@ def checkKdUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (next
         (let defs := ctxDefs registry.theory ctx.expand
           let res := resolveNorm registry.theory defs
           concludesKDAfter res ctx (res t) i && concludesKDAfter res ctx (res t) j)) then
-    some [next.case [Constraint.eqIdx i j] ctx]
+    some [next.case registry.theory [Constraint.eqIdx i j] ctx]
   else none
 
 /-! ## Deconstruction before construction
@@ -418,9 +418,9 @@ def kdBeforeKuAfter (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × 
   let resN := resolveNorm registry.theory defs
   if logsKUAfter res ctx.expand (res t) j then
     if concludesKDAfter resN ctx (resN t) i then
-      some [next.case (Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ctx]
+      some [next.case registry.theory (Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ctx]
     else if nonTransparentHead registry heads t && holdsKDAfter resN ctx (resN t) i then
-      some [next.case (coerceAtSlot registry heads t j) ctx]
+      some [next.case registry.theory (coerceAtSlot registry heads t j) ctx]
     else none
   else none
 
@@ -436,9 +436,10 @@ def checkKdBeforeKuReduction (registry : GRuleRegistry Sig) (enabled : Bool)
   if enabled then
     if ctx.expand.contains (Constraint.observed (.KU t) j) then
       if ctx.hasConclusion (.KD t) i then
-        some [next.case (Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ctx]
+        some [next.case registry.theory
+          (Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ctx]
       else if nonTransparentHead registry heads t && ctx.hasPremise (.KD t) i then
-        some [next.case (coerceAtSlot registry heads t j) ctx]
+        some [next.case registry.theory (coerceAtSlot registry heads t j) ctx]
       else kdBeforeKuAfter registry heads next ctx t i j
     else kdBeforeKuAfter registry heads next ctx t i j
   else none
@@ -506,7 +507,8 @@ def checkConstructionNormalReduction (registry : GRuleRegistry Sig)
     (syms symsAC : List Sig.FunSym) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) :
     Option (List (Supply × Ctx Sig)) :=
   if registry.theory.variants.isEmpty && registry.theory.groups.isEmpty then none else
-  (constructionNormalAt? registry syms symsAC ctx s).map fun c => [next.case [c] ctx]
+  (constructionNormalAt? registry syms symsAC ctx s).map fun c =>
+    [next.case registry.theory [c] ctx]
 
 /-! ## The checker -/
 

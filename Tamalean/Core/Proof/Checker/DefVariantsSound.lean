@@ -90,11 +90,11 @@ theorem defVariants_extends (registry : GRuleRegistry Sig)
   obtain ⟨c, hc, hpr, σ, hholds, hresult⟩ :=
     variant_extends (π := π) (dt := dt) (iv := iv) registry hdefs hl htx hV hat hmk
   refine ⟨_, List.mem_map.mpr ⟨c, List.mem_filter.mpr ⟨hc, by rw [hpr]; rfl⟩, rfl⟩,
-    .append_agree (tv' := extendVal tv σ k) (hnext.of_subset fun _ h => (List.mem_filter.mp h).1)
-      hrest
+    .append_agree (tv' := extendVal tv σ k)
+      (hnext.of_subset fun _ h => (List.mem_filter.mp h).1) hrest
       (fun m hm => extendVal_lt (Nat.lt_of_lt_of_le hm hck)) (fun _ _ => rfl) ?_⟩
   intro y hy
-  simp only [List.mem_append, List.mem_singleton] at hy
+  simp only [defVariantAdded, List.mem_append, List.mem_singleton] at hy
   rcases hy with ((hy | hy) | hy) | rfl
   · exact hholds y (List.mem_append_left _ (List.mem_append_left _ hy))
   · exact hholds y (List.mem_append_left _ (List.mem_append_right _ hy))
@@ -260,18 +260,17 @@ theorem sortVariants_extends (registry : GRuleRegistry Sig)
   obtain ⟨d', hd', -, -, -, tv', iv', htv, hiv, hholds⟩ :=
     variants_extends registry hnext' hold henv'
   obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hd'
+  have hnew := Supply.case_holds_new hholds
   have hctx : ∀ y ∈ ctx, y.holds registry dt tv' iv' π := fun y hy =>
-    hholds y (List.mem_append_right _ (List.mem_cons_of_mem _ hy))
+    Supply.case_holds_ctx hholds y (List.mem_cons_of_mem _ hy)
   refine ⟨_, List.mem_map.mpr ⟨v, hv, rfl⟩, ?_⟩
   refine CaseExtends.append_agree (hnext.of_subset fun _ h => (List.mem_filter.mp h).1)
     (fun y hy => henv y (List.mem_filter.mp hy).1) htv hiv fun y hy => ?_
-  simp only [List.mem_append, List.mem_singleton] at hy
+  simp only [sortVariantAdded, List.mem_append, List.mem_singleton] at hy
   rcases hy with ((hy | hy) | hy) | rfl
-  · exact hholds y (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_left _ (List.mem_append_left _ hy))))
-  · exact hholds y (List.mem_append_left _ (List.mem_append_left _
-      (List.mem_append_left _ (List.mem_append_right _ hy))))
-  · exact hholds y (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hy)))
+  · exact hnew y (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hy)))
+  · exact hnew y (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hy)))
+  · exact hnew y (List.mem_append_left _ (List.mem_append_right _ hy))
   · -- the condition on the result, which has the normal form of the term
     refine (sortOn_evalT registry.theory c ?_).mpr (hctx _ hc)
     by_cases hside : (v.result.subst (variantSubst registry.theory
@@ -281,9 +280,9 @@ theorem sortVariants_extends (registry : GRuleRegistry Sig)
       exact resolveN_sound registry.theory tv' (ctxDefs_sound registry hctx)
         ((ctxDefs registry.theory ctx).length + 1) (condPattern c)
     · exact (eqTerm_holds_iff registry dt tv' iv' _ _).mp
-        (hholds _ (List.mem_append_left _ (List.mem_append_right _ (by
+        (hnew _ (List.mem_append_right _ (by
           rw [ite_eq_right hside]
-          exact List.mem_singleton_self _))))
+          exact List.mem_singleton_self _)))
 
 /-- **`sortVariants` soundness**: a realized context has a realized case
 (`sortVariants_extends`). -/
