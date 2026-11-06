@@ -49,8 +49,6 @@ theorem eager_eq_none {registry : GRuleRegistry Sig}
   · cases h
   split at h
   · cases h
-  split at h
-  · cases h
   dsimp only at h
   split at h
   · rename_i ms hms

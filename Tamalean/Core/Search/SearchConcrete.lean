@@ -28,8 +28,6 @@ shape law says have no such name where the patterns have none:
 * the saturation binds a guard's variables to parts of the context's observations and facts,
   after its definitions too, and, over a carrier matched modulo the theory, to parts of their
   normal forms (`dac_of_saturationMove?`, with `MatchModuloShapes.lean`);
-* the rewriting of a term into its normal form rewrites a subterm of a pattern of the context
-  (`dac_of_normalizationMove?`);
 * the solution of an equation in a group is the normal form of a quotient of the equation's
   sides (`dac_of_mem_groupEquationMoves`);
 * a split by variants splits the sides of an equation of the context, or the term of a `KU` it
@@ -236,83 +234,6 @@ theorem guardedOf_passes {P : ShapeTest Sig} {φ : NNFFormula Sig} {g : Guarded 
 
 /-! ## The rewriting -/
 
-/-- The patterns of a formula's atoms pass a test where the formula does. -/
-theorem passes_of_mem_formulaPatterns {P : ShapeTest Sig} :
-    ∀ {φ : NNFFormula Sig}, φ.passes P = true →
-      ∀ {p : Sig.GTermPattern}, p ∈ formulaPatterns φ → p.passes P = true
-  | .tt, _, _, hp | .ff, _, _, hp => by simp [formulaPatterns] at hp
-  | .atom _ (.action (.Fresh a) _), hφ, _, hp | .atom _ (.action (.K a) _), hφ, _, hp
-  | .atom _ (.action (.KU a) _), hφ, _, hp => by
-      simp only [formulaPatterns, List.mem_singleton] at hp
-      subst hp; exact hφ
-  | .atom _ (.action (.ProtoAction _ as) _), hφ, _, hp => by
-      simp only [formulaPatterns] at hp
-      simp only [NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
-        GActionPattern.passes_ProtoAction, Bool.and_eq_true, List.all_eq_true] at hφ
-      exact hφ.2 _ hp
-  | .atom _ (.mEq a b), hφ, _, hp => by
-      simp only [NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
-        Bool.and_eq_true] at hφ
-      simp only [formulaPatterns, List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl
-      · exact hφ.1
-      · exact hφ.2
-  | .atom _ (.tLt _ _), _, _, hp | .atom _ (.tEq _ _), _, _, hp => by
-      simp [formulaPatterns] at hp
-  | .and l r, hφ, _, hp | .or l r, hφ, _, hp => by
-      simp only [NNFFormula.passes, Bool.and_eq_true] at hφ
-      simp only [formulaPatterns, List.mem_append] at hp
-      rcases hp with hp | hp
-      · exact passes_of_mem_formulaPatterns hφ.1 hp
-      · exact passes_of_mem_formulaPatterns hφ.2 hp
-  | .allM _ _ b, hφ, _, hp | .exM _ _ b, hφ, _, hp | .allT _ b, hφ, _, hp
-  | .exT _ b, hφ, _, hp => passes_of_mem_formulaPatterns (φ := b) hφ hp
-
-/-- The patterns a constraint records, which a rewriting reaches, pass a test where the constraint
-does. -/
-theorem passes_of_mem_constraintPatterns {P : ShapeTest Sig} {c : Constraint Sig}
-    (hc : c.passes P = true) {p : Sig.GTermPattern} (hp : p ∈ constraintPatterns c) :
-    p.passes P = true := by
-  cases c with
-  | formula φ => exact passes_of_mem_formulaPatterns hc hp
-  | termCondition cond =>
-      cases cond <;>
-        (simp only [constraintPatterns, List.mem_singleton] at hp; subst hp; exact hc)
-  | node s n =>
-      simp only [constraintPatterns] at hp
-      exact (Node.passes_iff.mp hc).2 p hp
-  | irreducible _ | irreducibleAC _ | edge _ _ _ _ | chain _ _ _ _ =>
-      simp [constraintPatterns] at hp
-
-mutual
-
-/-- The subterms of a pattern to rewrite pass a test where the pattern does: they are subterms. -/
-theorem passes_of_mem_redexes {P : ShapeTest Sig} {T : GTheory Sig} :
-    ∀ p : Sig.GTermPattern, p.passes P = true → ∀ x ∈ redexes T p, x.passes P = true
-  | .metaVar _, _, x, hx | .fresh _, _, x, hx | .const _, _, x, hx => by simp [redexes] at hx
-  | .func f args, hp, x, hx => by
-      simp only [redexes] at hx
-      split at hx
-      · cases hx
-      split at hx
-      · exact passes_of_mem_redexesList args (GTermPattern.args_passes hp) x hx
-      · rcases List.mem_append.mp hx with hx | hx
-        · exact passes_of_mem_redexesList args (GTermPattern.args_passes hp) x hx
-        · rw [List.mem_singleton.mp hx]; exact hp
-
-/-- `passes_of_mem_redexes`, of each of the patterns. -/
-theorem passes_of_mem_redexesList {P : ShapeTest Sig} {T : GTheory Sig} :
-    ∀ ps : List Sig.GTermPattern, (∀ p ∈ ps, p.passes P = true) →
-      ∀ x ∈ redexesList T ps, x.passes P = true
-  | [], _, x, hx => by simp [redexesList] at hx
-  | p :: ps, hps, x, hx => by
-      simp only [redexesList, List.mem_append] at hx
-      rcases hx with hx | hx
-      · exact passes_of_mem_redexes p (hps p List.mem_cons_self) x hx
-      · exact passes_of_mem_redexesList ps (fun q hq => hps q (List.mem_cons_of_mem _ hq)) x hx
-
-end
-
 /-! ## The other generators -/
 
 /-- A move of a `filterMap` whose function yields only moves that supply no data. -/
@@ -357,35 +278,6 @@ theorem unprimed_of_kept {p : Sig.GTermPattern} (h : p.passes ShapeTest.kept = t
     p.passes (.concrete GTerm.unprimed) = true := by
   rw [GTermPattern.passes_kept, Bool.and_eq_true] at h
   exact h.2
-
-/-- **The rewriting the search takes supplies a target without a public name with a prime**, over
-a carrier with the shape law, on a context that passes the scope's tests: its source is a subterm
-of a pattern of the context (`passes_of_mem_redexes`), and its target is the source's normal form
-(`normPat_kept`). -/
-theorem dac_of_normalizationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (hlaw : registry.theory.ShapeLaw) (hd : Passes ShapeTest.scope ctx)
-    (h : normalizationMove? registry ctx memo next = some m) :
-    m.1.dataPasses (.concrete GTerm.unprimed) = true := by
-  unfold normalizationMove? at h
-  dsimp only at h
-  split at h
-  · cases h
-  obtain ⟨p, hp, h⟩ := List.exists_of_findSome?_eq_some h
-  have hpk : p.passes ShapeTest.kept = true := by
-    obtain ⟨q, hq, hpq⟩ := List.mem_flatMap.mp (List.mem_eraseDups.mp hp)
-    obtain ⟨c, hc, hqc⟩ := List.mem_flatMap.mp (List.mem_eraseDups.mp hq)
-    exact passes_of_mem_redexes q (passes_of_mem_constraintPatterns (hd.kept c hc) hqc) p hpq
-  have hq := normPat_kept hlaw hpk
-  rw [GTermPattern.passes_kept, Bool.and_eq_true] at hq
-  split at h
-  · cases h
-  split at h
-  · split at h
-    · cases h
-    · cases h
-      simp [Reduction.dataPasses, hq.2]
-  · cases h
 
 /-- The collisions supply no data of their own. -/
 theorem dac_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
@@ -1043,8 +935,8 @@ theorem dac_of_mem_laterTierMoves {registry : GRuleRegistry Sig} {D : CriteriaDa
 /-- **Every move `rankedMoves` offers supplies data without a public name with a prime**, on a
 context that passes the scope's tests, over a carrier with the shape law: the instances the
 saturation proposes bind parts of the context or of normal forms of its patterns
-(`dac_of_saturationStep?`), the rewriting and the solution of an equation in a group are normal
-forms of its patterns (`dac_of_normalizationMove?`, `dac_of_groupSolveMove?`), a split by variants
+(`dac_of_saturationStep?`), the solution of an equation in a group is a normal form of its
+patterns (`dac_of_groupSolveMove?`), a split by variants
 splits its terms, and the other generators supply no data of their own. -/
 theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
@@ -1062,10 +954,6 @@ theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
   · rename_i m' hm'
     rw [List.mem_singleton.mp h]
     exact dac_of_substitutionMove? hm'
-  split at h
-  · rename_i m' hm'
-    rw [List.mem_singleton.mp h]
-    exact dac_of_normalizationMove? hlaw hd hm'
   split at h
   · rename_i m' hm'
     rw [List.mem_singleton.mp h]

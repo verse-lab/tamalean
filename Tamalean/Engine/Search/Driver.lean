@@ -464,8 +464,7 @@ Kernel-reducible (structural). -/
 /-- The ranked chase moves at `ctx`, whose supply is `next`: those `checkReductionFrom` admits
 with progress, paired with their successor contexts and supplies, in ranking order.  The
 substitution of a definition (`substitutionMove?`, where the criteria's data `D` asks for it) is
-returned first and alone; then the rewriting of a term that a substitution left reducible
-(`normalizationMove?`), alone; then the solution of an equation in a group
+returned first and alone; then the solution of an equation in a group
 (`groupSolveMove?`), alone; then a collision of fresh values
 (`collisionMoves`), alone; then a merge or an eager split the
 criteria's data `D` enables (`eagerMoves`); then,
@@ -487,11 +486,6 @@ at once (`acrossTierMoves`). -/
   -- a definition of the context, substituted, first and alone: Tamarin's simplifier applies the
   -- substitution of its equation store before anything else
   match substitutionMove? registry D ctx next with
-  | some m => [m]
-  | none =>
-  -- then a term that the last rewriting step left reducible, into its normal form, and alone:
-  -- Tamarin's constraint systems have every term in normal form
-  match normalizationMove? registry ctx memo next with
   | some m => [m]
   | none =>
   -- then an equation in a group with a metavariable of coefficient `1` or `-1`, solved, and
@@ -583,7 +577,7 @@ at once (`acrossTierMoves`). -/
 /-- **The accepted chase moves** at `ctx`, whose supply is `next`: the ranked ones
 (`rankedMoves`) whose data apply no destructor and have every application at its symbol's arity
 (`Reduction.dataChecked`).  The generators that supply data of their own skip other data already
-(`saturationMove?`, `normalizationMove?`, `groupSolveMove?`, and the splits by variants:
+(`saturationMove?`, `groupSolveMove?`, and the splits by variants:
 `variantEquationMoves`, `kuSplit?`), so the filter drops nothing they propose; it is what the
 completeness statements read (`Search.SearchReachable.reached`). -/
 @[expose] def acceptedMoves (registry : GRuleRegistry Sig)
@@ -810,11 +804,6 @@ such steps in a row (`Memo.freeRun`). -/
   -- new metavariable.  What bounds a run of free steps, this one among them, is `freeRunBound`
   -- (the check above); the search is a total function by it
   | .nameTerm _ => true
-  -- and the rewriting of a term into its normal form (`normalizationMove?`): it adds nothing,
-  -- and is taken only where it changes the context.  That a carrier's normal form is one the
-  -- search finds normal again is not proved of it, so it is free while the path has taken
-  -- fewer than the context has constraints: a path that kept rewriting would run out of fuel
-  | .normalize _ _ => memo.normalizations < ctx.length
   | _ => false
 
 /-- **The path's bookkeeping after the move `r`** at `ctx`, whose supply is `next`: what the move
@@ -920,7 +909,6 @@ end
   | .nameTerm _ => "nameTerm"
   | .defVariants _ _ => "defVariants"
   | .sortVariants _ => "sortVariants"
-  | .normalize _ _ => "normalize"
 
 mutual
 /-- Compact structural rendering: reduction tags with nested branch lists. -/
@@ -1153,7 +1141,6 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .defVariants y u => .defVariants (rm y) (rp u)
   | .sortVariants (.isFresh u) => .sortVariants (.isFresh (rp u))
   | .sortVariants (.isConst u) => .sortVariants (.isConst (rp u))
-  | .normalize p q => .normalize (rp p) (rp q)
   | .splitNotBefore i j => .splitNotBefore i j
   | .nodeEq s u => .nodeEq s u
   | .solvePremise s l => .solvePremise s l

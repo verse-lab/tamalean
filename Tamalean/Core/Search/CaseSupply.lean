@@ -2,7 +2,6 @@ module
 
 import Tamalean.Engine.Search.Reachable
 import Tamalean.Core.Proof.Checker.SubstituteSound
-import Tamalean.Core.Proof.Checker.NormalizeSound
 public import Tamalean.Engine.Proof.Checker.RedundancyChecker
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
 public import Mathlib.Data.Finset.Basic
@@ -12,7 +11,7 @@ public import Mathlib.Data.Finset.Basic
 
 A reduction takes its new names from the supply of its context, and gives each case the supply
 raised above what the case adds (`Supply.case`), or the context's supply where it rewrites the
-context (`substitute`, `normalize`).  So where the supply bounds the context (`Supply.Bounds`:
+context (`substitute`).  So where the supply bounds the context (`Supply.Bounds`:
 every metavariable and every slot of the context is below it), it bounds every case
 (`checkReductionFromR_bounds`), not only the one a trace realizes, as the soundness theorems
 state it.  The search's leaves and a plan's carry such supplies (`Search.SearchReachable.bounds`,
@@ -20,7 +19,7 @@ in `ReachedSound.lean`), which the contexts the checker reaches ask of their red
 (`Search.Reached`).
 
 One lemma per checker: almost every case is `next.case registry.theory X ctx` for the context
-`ctx` and its supply `next` (`CasesOf`); the rewritings have their own bound lemmas.
+`ctx` and its supply `next` (`CasesOf`); the substitution has its own bound lemma.
 -/
 
 public section
@@ -464,7 +463,6 @@ theorem checkReductionFrom_bounds (registry : GRuleRegistry Sig) [RegistryEviden
   | nameTerm c => exact nameTerm_bounded registry hnext h
   | defVariants x t => exact defVariants_bounded registry hnext h
   | sortVariants c => exact sortVariants_bounded registry hnext h
-  | normalize p q => exact fun c hc => (normalize_bounds hnext h c hc).2.2
   | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
   | constructionNormal _ => cases h
   | freshUnique n => exact (freshUnique_cases registry h).bounded hnext

@@ -12,9 +12,8 @@ its own binders each action guard and each equation mentions, which bound slot e
 at, and of which kind each guard's action is (`guardedOf`); or, for an adjacency statement, its
 shape (`SolvedForm.isAdjacency`).  Two formulas of one skeleton whose atoms agree on all of that
 (`Sim`) are decided alike (`Sim.universalsDecided_eq`).  A capture-free substitution
-(`NNFFormula.captureFree`), the canonical orientation of time equalities (`canonTEqAll`) and a
-rewriting that keeps the metavariables of a pattern give such formulas
-(`InstanceSim.lean`).
+(`NNFFormula.captureFree`) and the canonical orientation of time equalities (`canonTEqAll`) give
+such formulas (`InstanceSim.lean`).
 -/
 
 public section

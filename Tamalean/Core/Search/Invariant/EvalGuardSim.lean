@@ -12,9 +12,8 @@ a quantifier: whether a bound variable sits at an argument-wise position of an a
 of an equation (`argwisePath?`), which bound variables the other side of an equation mentions
 (`fixedB`), and whether a slot is a bound one (`tEqGuard`).  Two formulas of one skeleton whose
 atoms agree on all of that (`ESim`) are decided alike (`ESim.decidesB_eq`).  A capture-free
-substitution (`esim_subst`), the canonical orientation of time equalities (`esim_canonTEqAll`)
-and a rewriting that leaves the bound variables alone (`esim_replaceFormula_of`) give such formulas,
-as `Sim` has them for the check's reading of a universal (`GuardSim.lean`).
+substitution (`esim_subst`) and the canonical orientation of time equalities (`esim_canonTEqAll`)
+give such formulas, as `Sim` has them for the check's reading of a universal (`GuardSim.lean`).
 -/
 
 public section
@@ -117,32 +116,6 @@ theorem argwisePath?_subst_isSome {σ : TermMetaId → GTermPattern TSig} {x : T
       exact ih a ha fun y hy => h y (by
         rw [GTermPattern.metas_func]; exact List.mem_flatMap.mpr ⟨a, ha, hy⟩)
 
-/-- **A rewriting into a pattern with paths to the same variables keeps whether a pattern has
-one.** -/
-theorem argwisePath?_replaceP_isSome {p q : GTermPattern TSig} {x : TermMetaId}
-    (hpq : (argwisePath? arg x p).isSome = (argwisePath? arg x q).isSome) :
-    ∀ P : GTermPattern TSig,
-      (argwisePath? arg x (P.replaceP p q)).isSome = (argwisePath? arg x P).isSome := by
-  intro P
-  induction P using GTermPattern.inductionOn with
-  | metaVar y =>
-      simp only [GTermPattern.replaceP]
-      split
-      · rename_i h; rw [h, hpq]
-      · rfl
-  | fresh _ | const _ =>
-      simp only [GTermPattern.replaceP]
-      split
-      · rename_i h; rw [h, hpq]
-      · rfl
-  | func f args ih =>
-      simp only [GTermPattern.replaceP, GTermPattern.replacePList_eq]
-      split
-      · rename_i h; rw [h, hpq]
-      · rw [argwisePath?_func_isSome, argwisePath?_func_isSome, List.any_map]
-        congr 1
-        exact any_congr_mem fun a ha => ih a ha
-
 end Paths
 
 theorem actionPath?_isSome (arg : Sig.FunSym → Bool) (x : TermMetaId) (A : GActionPattern Sig) :
@@ -164,18 +137,6 @@ theorem actionPath?_subst_isSome (arg : Sig.FunSym → Bool) {σ : TermMetaId �
       refine any_congr_mem fun t ht => argwisePath?_subst_isSome arg hx t fun y hy => h y ?_
       simp only [GActionPattern.metas_ProtoAction, List.mem_flatMap]
       exact ⟨t, ht, hy⟩
-
-theorem actionPath?_replaceP_isSome (arg : Sig.FunSym → Bool) {p q : Sig.GTermPattern}
-    {x : TermMetaId} (hpq : (argwisePath? arg x p).isSome = (argwisePath? arg x q).isSome)
-    (A : GActionPattern Sig) :
-    (actionPath? arg x (A.replaceP p q)).isSome = (actionPath? arg x A).isSome := by
-  cases A with
-  | Fresh t | K t | KU t =>
-      simp only [GActionPattern.replaceP, actionPath?_isSome]
-      exact argwisePath?_replaceP_isSome arg hpq t
-  | ProtoAction a args =>
-      simp only [GActionPattern.replaceP, actionPath?_isSome, List.any_map]
-      exact any_congr_mem fun t _ => argwisePath?_replaceP_isSome arg hpq t
 
 /-! ## Formulas of one skeleton that the evaluator reads alike -/
 
@@ -545,7 +506,7 @@ theorem ESim.decidesB_eq {E : List TermMetaId} {Tm : List TimeMetaId} {φ φ' : 
       simp only [decidesB, ih,
         hb.posTimeGuards_isSome i List.mem_cons_self [] (fun _ h => nomatch h)]
 
-/-! ## Substitution, orientation and rewriting -/
+/-! ## Substitution and orientation -/
 
 theorem pathAgree_subst (arg : Sig.FunSym → Bool) {E : List TermMetaId}
     {σ : TermMetaId → Sig.GTermPattern} (hE : ∀ x ∈ E, σ x = .metaVar x)
@@ -698,52 +659,5 @@ theorem esim_canonTEqAll (arg : Sig.FunSym → Bool) (E : List TermMetaId) (T : 
   | .exM s x b => .exM s x (esim_canonTEqAll arg (x :: E) T b)
   | .allT i b => .allT i (esim_canonTEqAll arg E (i :: T) b)
   | .exT i b => .exT i (esim_canonTEqAll arg E (i :: T) b)
-
-/-- **A rewriting gives a formula the evaluator reads alike**, where its source and its target
-mention each variable bound further out (`E`) or by the formula alike, with paths to it alike:
-the atoms then have the paths to the bound variables, and mention those, they had. -/
-theorem esim_replaceFormula_of (arg : Sig.FunSym → Bool) {p q : Sig.GTermPattern} :
-    ∀ (E : List TermMetaId) (T : List TimeMetaId) (φ : NNFFormula Sig),
-      (∀ x, x ∈ E ∨ x ∈ formulaBinders φ → (x ∈ p.metas ↔ x ∈ q.metas) ∧
-        (argwisePath? arg x p).isSome = (argwisePath? arg x q).isSome) →
-      ESim arg E T φ (replaceFormula p q φ)
-  | _, _, .tt, _ => .tt _ _
-  | _, _, .ff, _ => .ff _ _
-  | _, _, .atom b (.action A _), hpq =>
-      .atom b ⟨fun x hx => (actionPath?_replaceP_isSome arg (hpq x (.inl hx)).2 A).symm,
-        TAgree.refl _ _⟩
-  | _, _, .atom b (.mEq l r), hpq =>
-      .atom b ⟨fun x hx => (mem_metas_replaceP_of (hpq x (.inl hx)).1 l).symm,
-        fun x hx => (mem_metas_replaceP_of (hpq x (.inl hx)).1 r).symm,
-        fun x hx => (argwisePath?_replaceP_isSome arg (hpq x (.inl hx)).2 l).symm,
-        fun x hx => (argwisePath?_replaceP_isSome arg (hpq x (.inl hx)).2 r).symm⟩
-  | _, _, .atom b (.tLt _ _), _ => .atom b (EAtomAgree.refl _ _ _ _)
-  | _, _, .atom b (.tEq _ _), _ => .atom b (EAtomAgree.refl _ _ _ _)
-  | E, T, .and l r, hpq =>
-      .and (esim_replaceFormula_of arg E T l fun x hx =>
-          hpq x (hx.imp_right fun h => List.mem_append_left _ h))
-        (esim_replaceFormula_of arg E T r fun x hx =>
-          hpq x (hx.imp_right fun h => List.mem_append_right _ h))
-  | E, T, .or l r, hpq =>
-      .or (esim_replaceFormula_of arg E T l fun x hx =>
-          hpq x (hx.imp_right fun h => List.mem_append_left _ h))
-        (esim_replaceFormula_of arg E T r fun x hx =>
-          hpq x (hx.imp_right fun h => List.mem_append_right _ h))
-  | E, T, .allM s x b, hpq =>
-      .allM s x (esim_replaceFormula_of arg (x :: E) T b fun y hy => hpq y (by
-        rcases hy with hy | hy
-        · rcases List.mem_cons.mp hy with rfl | hy
-          · exact .inr List.mem_cons_self
-          · exact .inl hy
-        · exact .inr (List.mem_cons_of_mem _ hy)))
-  | E, T, .exM s x b, hpq =>
-      .exM s x (esim_replaceFormula_of arg (x :: E) T b fun y hy => hpq y (by
-        rcases hy with hy | hy
-        · rcases List.mem_cons.mp hy with rfl | hy
-          · exact .inr List.mem_cons_self
-          · exact .inl hy
-        · exact .inr (List.mem_cons_of_mem _ hy)))
-  | E, T, .allT i b, hpq => .allT i (esim_replaceFormula_of arg E (i :: T) b hpq)
-  | E, T, .exT i b, hpq => .exT i (esim_replaceFormula_of arg E (i :: T) b hpq)
 
 end Tamalean.Core.Refutation.Search

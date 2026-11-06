@@ -33,8 +33,8 @@ as one conjunction (`Invariant.conjunction`), in one run of the generic theorem 
 `Reached.invariantOn`).  The shape tests come first, as `LocalInv.RewritesWhere` lets a conjunct's
 rewrite obligation read them; the rewrites keep every conjunct for every carrier
 (`Invariant.rewrites`): normal forms of the edges, actions and logged `KU` premises, which are
-stated modulo the carrier's theory, and the bound variables of formulas, which a rewriting the
-scope admits does not mention (`Reduction.fitsBinders`).  So do the replacements
+stated modulo the carrier's theory, and the bound variables of formulas, which a substitution
+captures nowhere.  So do the replacements
 (`Invariant.replaces`): they keep every node, edge, chain and observation, and every solution of
 their equations solves those of the context; the side conditions recorded as written and the
 absence of normal-form conditions are fields over the carriers without the tables that drop or
@@ -187,10 +187,8 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   /-- **Universals decided**: every universal is guarded by actions other than `KU` and `Fresh`,
   or states that no step lies between two slots, as the check decides it (`universalDecided`).
   Formulas; an invariant of formulas (`guardedInv`): a part, an opened existential, the residual
-  of an instance and a case of a graph source (`guarded_keeps`), and a rewriting, which leaves the
-  variables a formula binds alone (`guarded_rewrites`).  Rests on the seed's universals
-  (`SeedScope.guarded`), and on a rewriting's source mentioning no bound variable
-  (`Reduction.fitsBinders`, which `Reached` asks). -/
+  of an instance and a case of a graph source (`guarded_keeps`), and a substitution, which
+  captures nowhere (`guarded_rewrites`).  Rests on the seed's universals (`SeedScope.guarded`). -/
   guardedUniversals : GuardedUniversals ctx
   /-- **Formulas decided**: every formula is one the witness evaluator decides, or a statement
   that no step lies between two slots.  Formulas; the same pieces (`decided_keeps`,
@@ -289,12 +287,12 @@ theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     Piece.Keeps.and (binders_keeps registry h₆.right.left p)
       (followed_keeps registry h₆.right.right p)
 
-/-- **Both rewrites keep the conjunction**, for every carrier: the shape tests by themselves, the
-invariants of the graph for free, the edges, the actions, the logged `KU` premises and the side
-conditions because both rewrites keep every normal form, and the invariants of formulas because a
-rewriting leaves the variables a formula binds alone. -/
+/-- **The substitution keeps the conjunction**, for every carrier: the shape tests by themselves,
+the invariants of the graph for free, the edges, the actions, the logged `KU` premises and the side
+conditions because it keeps every normal form, and the invariants of formulas because it captures
+nowhere. -/
 theorem rewrites (registry : GRuleRegistry Sig) : (conjunction registry).Rewrites registry :=
-  (shape_rewrites registry .scope).andWhere <|
+  (shape_rewrites registry).andWhere <|
     (LocalInv.Rewrites.of_shape (nodesOfRegistryInv_keptByShape registry) rfl).rewritesWhere.and <|
     (takersCover_rewrites registry).rewritesWhere.and <|
     (sidesRecorded_rewrites registry).rewritesWhere.and <|

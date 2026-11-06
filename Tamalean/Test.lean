@@ -15,7 +15,6 @@ public import Tamalean.Test.Checker.MinimalPSKChecks
 public import Tamalean.Test.Checker.NodeBinding
 public import Tamalean.Test.Checker.NodeReaders
 public import Tamalean.Test.Checker.Nodes
-public import Tamalean.Test.Checker.Normalize
 public import Tamalean.Test.Checker.OccursCheck
 public import Tamalean.Test.Checker.OpenEquality
 public import Tamalean.Test.Checker.OpenNormalForm

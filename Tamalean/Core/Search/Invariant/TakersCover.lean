@@ -60,11 +60,6 @@ theorem NodeCovers.subst {n : Node Sig} (h : NodeCovers n) (θ : TermMetaId → 
     NodeCovers (n.subst θ) := fun m hm => by
   simpa [Node.subst] using h m hm
 
-/-- Rewriting the instance keeps its length. -/
-theorem NodeCovers.replaceP {n : Node Sig} (h : NodeCovers n) (p q : Sig.GTermPattern) :
-    NodeCovers (n.replaceP p q) := fun m hm => by
-  simpa [Node.replaceP] using h m hm
-
 /-- The node of `isend` that `exploitAt` adds covers its one parameter. -/
 theorem nodeCovers_isend (t : Sig.GTermPattern) :
     NodeCovers (⟨AttackerRules.isend Sig, [t]⟩ : Node Sig) := fun m hm => by
@@ -132,8 +127,8 @@ theorem takersCover_keeps (registry : GRuleRegistry Sig) [RegistryEvidence regis
     exact nodeCovers_ofSubst _ _
   all_goals exact Piece.keeps_of_framed registry sources rfl
 
-/-- **Both rewrites keep the invariant**: a substitution and a rewriting change the patterns of a
-node's instance, not their number. -/
+/-- **The substitution keeps the invariant**: it changes the patterns of a node's instance, not
+their number. -/
 theorem takersCover_rewrites (registry : GRuleRegistry Sig) :
     (takersCoverInv (Sig := Sig)).Rewrites registry where
   substitute hf h := by
@@ -145,10 +140,6 @@ theorem takersCover_rewrites (registry : GRuleRegistry Sig) :
       · cases hd
       · rw [List.mem_singleton.mp hd] at hn
         cases hn
-  normalize _ h c hc s n hn := by
-    obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
-    obtain ⟨n₀, rfl, rfl⟩ := Constraint.replaceP_eq_node hn
-    exact (h _ hc₀ s n₀ rfl).replaceP _ _
 
 /-- **Every replacement keeps the invariant**: it adds and drops no node. -/
 theorem takersCover_replaces (registry : GRuleRegistry Sig) :

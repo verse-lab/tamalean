@@ -44,11 +44,6 @@ The invariant is one of the framework's (`unifiedInv`, in the categories of node
   start (`unifyTerm_equates`), or a premise exploited by the step that concludes it;
 * a substitution (`substitute`) keeps the defining equation, so a solution of the case does not
   see the substitution and solves the context's equations;
-* a rewriting (`normalize`) rewrites a term into one equal to it modulo the theory as an open
-  term (`openEq_sound`), so it keeps every normal form under every valuation, normalization being
-  a congruence (`GTermPattern.evalT_replaceP`): in the observations, the equations and a node's
-  instance alike, and so in what the node's rule builds over its instance, which the rewriting does
-  not reach;
 * a case of a graph source is a renamed leaf, which keeps both with its goal behind it.
 -/
 
@@ -415,57 +410,6 @@ theorem SubstituteFits.solves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {x 
 
 /-! ## A rewriting -/
 
-/-- **A rewriting the checker accepts keeps every normal form**: its source and its target are
-equal modulo the theory as open terms (`openEq_sound`), and normalization is a congruence
-(`GTermPattern.evalT_replaceP`). -/
-theorem NormalizeFits.evalT {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {p q : Sig.GTermPattern} (hf : NormalizeFits registry ctx p q) (θ : Sig.TermValuation) :
-    p.evalT registry.theory θ = q.evalT registry.theory θ :=
-  openEq_sound registry.theory hf.2.1 θ
-
-/-- **A solution of a rewritten context solves the context**: the rewriting keeps the normal form
-of both sides of each of its equations (`GTermPattern.evalT_replaceP`). -/
-theorem unifies_of_replaceP {ctx : Ctx Sig} {p q : Sig.GTermPattern} {θ : Sig.TermValuation}
-    (hpq : p.evalT T θ = q.evalT T θ)
-    (hθ : Unifies T θ (ctx.map (Constraint.replaceP p q))) : Unifies T θ ctx := fun a b hm => by
-  have := hθ (a.replaceP p q) (b.replaceP p q) (List.mem_map_of_mem hm)
-  rwa [GTermPattern.evalT_replaceP _ hpq, GTermPattern.evalT_replaceP _ hpq] at this
-
-/-- **A rewriting keeps both conjuncts**, for every carrier: every pattern of the context keeps
-its normal form under every valuation (`GTermPattern.evalT_replaceP`), those of a node's instance
-too, and so do the facts and the actions the node's rule builds over its instance
-(`Node.evalT_fact_replaceP`), so the rewritten edges and actions are made one by the same
-solutions. -/
-theorem unifiedIn_replaceP {ctx : Ctx Sig} {p q : Sig.GTermPattern}
-    (hpq : ∀ θ, p.evalT T θ = q.evalT T θ) (hctx : UnifiedIn T ctx ctx) :
-    UnifiedIn T (ctx.map (Constraint.replaceP p q)) (ctx.map (Constraint.replaceP p q)) := by
-  set R := Constraint.replaceP p q
-  have hmem : ∀ c ∈ ctx, R c ∈ ctx.map R := fun c hc => List.mem_map_of_mem hc
-  have hU : ∀ θ, Unifies T θ (ctx.map R) → Unifies T θ ctx := fun θ hθ =>
-    unifies_of_replaceP (hpq θ) hθ
-  have hinst : ∀ (n : Node Sig) θ, ∀ P ∈ n.inst, (P.replaceP p q).evalT T θ = P.evalT T θ :=
-    fun _ θ P _ => GTermPattern.evalT_replaceP _ (hpq θ) P
-  refine ⟨fun s k u l he => ?_, fun s n' hn' => ?_⟩
-  · obtain ⟨d, hd, hde⟩ := List.mem_map.mp he
-    rw [Constraint.replaceP_eq_edge hde] at hd
-    obtain ⟨n, n', F, G, hn, hn', hF, hG, hu⟩ := hctx.1 s k u l hd
-    obtain ⟨C₀, hC₀, rfl⟩ := conclusion?_eq hF
-    obtain ⟨P₀, hP₀, rfl⟩ := premise?_eq hG
-    refine ⟨n.replaceP p q, n'.replaceP p q, C₀.subst (n.replaceP p q).σ,
-      P₀.subst (n'.replaceP p q).σ, hmem _ hn, hmem _ hn',
-      by simp [Node.conclusion?, Node.replaceP, hC₀],
-      by simp [Node.premise?, Node.replaceP, hP₀], fun θ hθ => ?_⟩
-    rw [Node.evalT_fact_replaceP n (hinst n θ), Node.evalT_fact_replaceP n' (hinst n' θ)]
-    exact hu θ (hU θ hθ)
-  · obtain ⟨d, hd, hde⟩ := List.mem_map.mp hn'
-    obtain ⟨n, rfl, rfl⟩ := Constraint.replaceP_eq_node hde
-    intro A' hA'
-    obtain ⟨A₀, hA₀, rfl⟩ := List.mem_map.mp hA'
-    obtain ⟨B, hB, hu⟩ := hctx.2 s n hd _ (List.mem_map_of_mem hA₀)
-    refine ⟨B.replaceP p q, hmem _ hB, fun θ hθ => ?_⟩
-    rw [Node.evalT_action_replaceP n (hinst n θ), GActionPattern.evalT_replaceP _ (hpq θ) B]
-    exact hu θ (hU θ hθ)
-
 /-! ## The cases of a graph source -/
 
 theorem rename_isFormulaOrSort (σ : TermMetaId → Sig.GTermPattern)
@@ -790,15 +734,12 @@ theorem unified_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
       fun _ hd => (List.mem_append.mp hd).elim (fun h => hp h) fun h => hctx h).good
   all_goals exact Piece.keeps_of_framed registry sources rfl
 
-/-- **Both rewrites keep the invariant**, for every carrier: a substitution keeps the defining
-equation, which every solution of the case solves (`unifiedIn_substitute`); a rewriting keeps
-every normal form (`unifiedIn_replaceP`). -/
+/-- **The substitution of a definition keeps the invariant**, for every carrier: it keeps the
+defining equation, which every solution of the case solves (`unifiedIn_substitute`). -/
 theorem unified_rewrites (registry : GRuleRegistry Sig) :
     (unifiedInv registry.theory).Rewrites registry where
   substitute hf hu := holds_unifiedInv.mpr
     (unifiedIn_substitute registry hf.equations (holds_unifiedInv.mp hu) hf.solves)
-  normalize hf hu :=
-    holds_unifiedInv.mpr (unifiedIn_replaceP hf.evalT (holds_unifiedInv.mp hu))
 
 /-- **Every replacement keeps the invariant**: it keeps every node, edge and observation, and
 every solution of its equations solves those of its context (`ReplaceFits.solves`). -/

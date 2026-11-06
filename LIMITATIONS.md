@@ -2364,8 +2364,7 @@ Limitations:
   theory (`solveFor`, `defVariants`, `sortVariants`) put in: over the
   carriers of the completeness statements, a destructor-free constraint is
   its own normal form, which their proofs read (`ReplaceFits.map_toNormal`).
-  A substitution and a rewriting (`normalize`) renormalize each constraint
-  they change, whole. The open normal form encodes a term's names and
+  A substitution renormalizes each constraint it changes, whole. The open normal form encodes a term's names and
   metavariables by one map, whatever the term (`GTermPattern.encode`), so
   it is its own normal form (`normPat_idem`), and the reading of a term is
   idempotent (`normNodeTerm_idem`). A constraint whose terms apply symbols
@@ -2388,71 +2387,32 @@ Limitations:
     the normal form leaves as written, above). Over the completeness
     statements' carriers, whose constructors have no equations, the normal
     form is the pattern itself (§6.1);
-- **a term that a substitution leaves reducible is rewritten into its normal
-  form**, by a checked reduction (`normalize p q`: the context with `p`
-  replaced by `q`, where the two are equal modulo the theory as open terms,
-  `openEq`, and `q` has no metavariable that `p` lacks). After a
-  substitution, or the solution of an equation in a group, and once no
-  substitution is pending, the search rewrites a subterm of the context's
-  patterns that is not normal with its metavariables read as atoms
-  (`normalizationMove?`), innermost first: inside a term the checker keeps as
-  written (above), the solution of an equation between exponents is a
-  product with an inverse, and a later substitution leaves
-  `'g'^(~a·((~b·~c)·~a⁻¹)·~b⁻¹)` where `'g'^~c` is meant. Tamarin
-  has no such step: it keeps every term of a constraint system in normal
-  form, and a system with a term that is not is contradictory
-  (`hasNonNormalTerms`). What the step does not do:
-  - **a term that a rule's own pattern builds over a node's instance stays
-    in the node.** With `Y^~x` in a rule and `'g'^~b` for `Y`, the node's
-    fact reads `('g'^~b)^~x`, which the context stores nowhere: the
-    reduction rewrites the entries of the instance, not what the rule builds
-    over them. The reductions that unify a goal with a node's fact
-    (`solvePremise`, `solveAction`, a chain's step) read it in normal form
-    instead (`Node.premiseN?`, `Node.actionsN`, `NodeNormal.lean`),
-    `'g'^(~b·~x)`, and the checker writes the term in normal form where the
-    context records it, so the two meet. A normal form that would apply a
-    destructor, put a symbol at another arity or name something the term
-    does not is not read (`normNodeTerm`). The passes that read a context
-    after its definitions read so too (`resolveNorm`): the solved check
-    reads the steps' premises, conclusions and actions in normal form, and
-    compares the facts it looks for with them in normal form (`View`); the
-    merges compare the logged `KU` and the concluded `KD`, and the ordering
-    of a `KD` before a `KU` the `KD`, in normal form (`Resolved.norm`,
-    `concludesKDAfter`); and the forbidden patterns read the terms they test
-    so. The sorts and the equations the solved check reads, the eager
-    splits, the `KU` side of the ordering and the trace built from a leaf
-    read terms after the definitions as they stand; the trace normalizes
-    them. Over a carrier structural at constructors every read is the term
-    as it stands (`normNodeTerm`); over one that normalizes an application
-    of a constructor argument by argument a term without destructors is its
-    own normal form, so the completeness proof reads the terms of its
-    leaves as before (`normNodeTerm_of_constructorOnly`). In Tamarin that
-    instance is one of another variant of the rule, whose facts are normal;
-  - **a normal-form condition is never rewritten**: it is about its pattern
-    as written;
-  - **a subterm that mentions a variable a formula binds stays**
-    (`ctxBinders`): below its binder, a rewriting can drop the variable or
-    bury it below a symbol the carrier does not normalize argument-wise.
-    In the seed's universal `∀x #i. ¬A(verify(sign(x, k), x, pk(k)))@#i ∨ …`
-    the guard would become `A(true)`, which mentions `x` no more, and the
-    check reads a universal by the variables its guards mention
-    (`guardedOf`). The formula's instances are rewritten instead, once the
-    variable is a metavariable of the context. Tamarin's well-formedness
-    check disallows a reducible symbol in a lemma's formula (`checkTerms`),
-    so it rewrites over no bound variable either;
-  - **a product is not rewritten for the order of its factors alone**
-    (`rearranges`): `?b·?a` is no normal form, and its normal form `?a·?b`
-    has its symbols and leaves. Nothing in it cancels, and a product that a
-    rule builds cannot be reordered;
-  - **the one-step tactics are not offered it**: `steps?` and `chase` ask
-    about one context, without the path that says a substitution came before
-    it.
-  The step is dropped from a plan where the plan below checks without it,
-  as every step with one case is. One that stays keeps the substitution
-  above it, which is then not spelled back: `unblinded_registered` of
-  `dh_exponent_product.spthy` takes 27 plan nodes, against 23 before, and
-  about a fifth more kernel time. No other plan of the examples and the
-  tests changes, and no lemma is proved by it that was not;
+- **a term that a rule's own pattern builds over a node's instance stays in
+  the node.** With `Y^~x` in a rule and `'g'^~b` for `Y`, the node's
+  fact reads `('g'^~b)^~x`, which the context stores nowhere: the
+  substitution rewrites the entries of the instance, not what the rule builds
+  over them. The reductions that unify a goal with a node's fact
+  (`solvePremise`, `solveAction`, a chain's step) read it in normal form
+  instead (`Node.premiseN?`, `Node.actionsN`, `NodeNormal.lean`),
+  `'g'^(~b·~x)`, and the checker writes the term in normal form where the
+  context records it, so the two meet. A normal form that would apply a
+  destructor, put a symbol at another arity or name something the term
+  does not is not read (`normNodeTerm`). The passes that read a context
+  after its definitions read so too (`resolveNorm`): the solved check
+  reads the steps' premises, conclusions and actions in normal form, and
+  compares the facts it looks for with them in normal form (`View`); the
+  merges compare the logged `KU` and the concluded `KD`, and the ordering
+  of a `KD` before a `KU` the `KD`, in normal form (`Resolved.norm`,
+  `concludesKDAfter`); and the forbidden patterns read the terms they test
+  so. The sorts and the equations the solved check reads, the eager
+  splits, the `KU` side of the ordering and the trace built from a leaf
+  read terms after the definitions as they stand; the trace normalizes
+  them. Over a carrier structural at constructors every read is the term
+  as it stands (`normNodeTerm`); over one that normalizes an application
+  of a constructor argument by argument a term without destructors is its
+  own normal form, so the completeness proof reads the terms of its
+  leaves as before (`normNodeTerm_of_constructorOnly`). In Tamarin that
+  instance is one of another variant of the rule, whose facts are normal.
 - **moves for a leaf that is not yet a trace.** A leaf without a move is tried
   as an attack (below). A leaf that lacks what a trace needs and has no move is
   neither closed nor a trace. For five such things the search has a move,
@@ -3013,20 +2973,9 @@ its arity, no public name with a prime). The
 checker does not refuse other data, and a plan with them is sound; its leaves
 are just outside the statements. The search skips such moves (`acceptedMoves`,
 `Reduction.dataChecked`, the first two tests, each on its own; its generators that supply data test them, the
-saturation's bindings, a rewriting's target, the solution of an equation in a
-group and the sides of a split by variants, so the filter drops nothing they
-propose), which no lemma of the tests and examples proposes. A rewriting must
-also leave alone the variables a formula of its context binds
-(`Reduction.fitsBinders`): its source is its target, or fails the shape tests,
-or mentions no such variable. Below its binder, a rewriting can drop the
-variable or bury it below a symbol the carrier does not normalize
-argument-wise (under signing, a guard `A(verify(sign(x, k), x, pk(k)))` becomes
-`A(true)`), which the invariants of formulas would not survive. The search's
-rewriting move skips such a subterm (`normalizationMove?`), and over the
-scope's carriers every rewriting the checker accepts whose data pass the shape
-tests fits (`TermFacts.openEqSyntactic`: open equality is equality on the
-patterns that pass them), so the search's and a plan's leaves are such
-contexts. The invariant is what the
+saturation's bindings, the solution of an equation in a group and the sides of
+a split by variants, so the filter drops nothing they propose), which no lemma
+of the tests and examples proposes. The invariant is what the
 solved check rests on: the check does not test what it gives. It is the central
 list of the invariants the search maintains: one structure with one documented
 field per invariant (`Invariant`, `Core/Search/Invariants.lean`), filled in one
@@ -3606,9 +3555,9 @@ symbol: the argument matches the equation's left-hand side and the
 application reduces, or it does not and the application is irreducible (a
 normal-form condition on it). With that table the existing variant splits
 (`Reduction.variants`, `defVariants`, `sortVariants`) would split a
-destructor application of a leaf into the two, and the rewriting into the
-normal form (`Reduction.normalize`) would take the first; the search would
-then resolve such terms as it resolves those of the theories with tables.
+destructor application of a leaf into the two, and the checker would write the
+first in normal form; the search would then resolve such terms as it resolves
+those of the theories with tables.
 The scope's conditions on the carrier and the seed would be dropped then.
 
 ## 7. Term theory and rewrite semantics

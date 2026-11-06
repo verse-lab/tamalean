@@ -141,7 +141,6 @@ inductive RedD where
   | nameTerm (fresh : Bool) (t : PatD)
   | defVariants (x : Nat) (t : PatD)
   | sortVariants (fresh : Bool) (t : PatD)
-  | normalize (p q : PatD)
   | chainStep (s k t l : Nat)
   | constructionNormal (s : Nat)
   deriving Inhabited, Repr
@@ -301,8 +300,6 @@ def encAtom (registry : GRuleRegistry Sig) : FormulaAtom Sig → Option AtomD
   | .defVariants x t => (encPat Sig t).map (.defVariants x.val ·)
   | .sortVariants (.isFresh t) => (encPat Sig t).map (.sortVariants true ·)
   | .sortVariants (.isConst t) => (encPat Sig t).map (.sortVariants false ·)
-  | .normalize p q => do
-      let x ← encPat Sig p; let y ← encPat Sig q; some (.normalize x y)
   | .freshUnique n => (encPat Sig n).map .freshUnique
   | .openExistsAction f => (encFml registry f).map .openExistsAction
   | .decomposeFormula f => (encFml registry f).map .decomposeFormula

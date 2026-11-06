@@ -7,8 +7,7 @@ public import Tamalean.Engine.Normalized.NodeNormal
 # A constraint in normal form
 
 The checker writes every constraint a reduction adds (`Supply.case`) and every constraint a
-substitution or a rewriting changes (`Constraint.substituteNormal`, `Constraint.replaceNormal`) in
-normal form, and the tactics start from the goal's context in normal form, as Tamarin keeps every
+substitution changes (`Constraint.substituteNormal`) in normal form, and the tactics start from the goal's context in normal form, as Tamarin keeps every
 term of a constraint system normal:
 each term in its open normal form, with the arguments of an AC symbol in the carrier's order
 (`normNodeTerm`, which keeps a term whose normal form would apply a destructor, break an arity,

@@ -610,15 +610,13 @@ no case (`NoTheoryCases`) and the tables of variants have their laws (`TableLaws
 theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hn : NoTheoryCases registry) (ht : TableLaws registry)
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
-    {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true)
-    (hb : r.fitsBinders ctx = true) (h : checkReductionFrom registry next ctx r = some cases) :
+    {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true) (h : checkReductionFrom registry next ctx r = some cases) :
     ∀ c ∈ cases, ReductionCase registry sources next ctx c := by
   have d : (∀ c ∈ cases, Decomposed registry sources next ctx c) →
       ∀ c ∈ cases, ReductionCase registry sources next ctx c := fun hd c hc => .inl (hd c hc)
   cases r with
   | substitute x t pos =>
       exact fun c hc => .inr (.inl (substitute_decomposition registry hn.structural h c hc))
-  | normalize p q => exact fun c hc => .inr (.inl (normalize_decomposition registry hn.structural hr hb h c hc))
   | solveFor l r x t =>
       have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
       exact fun c hc => .inr (.inr (solveFor_replaced registry hr h' c hc))
@@ -668,8 +666,7 @@ theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (hn : NoTheoryCases registry) (ht : TableLaws registry)
     {D : CriteriaData Sig} {sources : List (GraphSource Sig)}
     {next : Supply} {ctx : Ctx Sig}
-    {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true)
-    (hb : r.fitsBinders ctx = true) (h : checkReductionFromR registry D next ctx r = some cases) :
+    {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true) (h : checkReductionFromR registry D next ctx r = some cases) :
     ∀ c ∈ cases, ReductionCase registry sources next ctx c := by
   have d : (∀ c ∈ cases, Decomposed registry sources next ctx c) →
       ∀ c ∈ cases, ReductionCase registry sources next ctx c := fun hd c hc => .inl (hd c hc)
@@ -692,7 +689,7 @@ theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig)
       exact d (constructionNormal_decomposition registry h')
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_decomposition registry hn ht hr hb h
+      exact checkReductionFrom_decomposition registry hn ht hr h
 
 /-- **Every case of a reduction of a plan is pieces in front of the context, a rewrite of it, or
 a replacement**, where the data's graph sources are action sources: a case of a graph source is a
@@ -702,12 +699,11 @@ theorem checkReductionFromG_decomposition (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (hn : NoTheoryCases registry) (ht : TableLaws registry)
     {D : CriteriaData Sig} (hD : ∀ g ∈ D.graphSources, g.premise = none) {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig}
-    {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true)
-    (hb : r.fitsBinders ctx = true) (h : checkReductionFromG registry D next ctx r = some cases) :
+    {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true) (h : checkReductionFromG registry D next ctx r = some cases) :
     ∀ c ∈ cases, ReductionCase registry D.graphSources next ctx c := by
   rcases checkReductionFromG_cases_of_actions hD h with ⟨s, A, rfl, hg⟩ | h
   · exact fun c hc => .inl (graphActionCases?_decomposition registry hg c hc)
-  · exact checkReductionFromR_decomposition registry hn ht hr hb h
+  · exact checkReductionFromR_decomposition registry hn ht hr h
 
 /-- **Every case of a reduction of a plan keeps an invariant that every piece, both rewrites and
 the replacements keep**, with the conditions of `checkReductionFromG_decomposition`. -/
@@ -717,10 +713,10 @@ theorem checkReductionFromG_holds (registry : GRuleRegistry Sig) [RegistryEviden
     {I : LocalInv Sig} (hk : ∀ p : Piece Sig, p.Keeps registry D.graphSources I)
     (hr : I.Rewrites registry) (hp : I.Replaces registry)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (hd : r.dataPasses ShapeTest.scope = true) (hb : r.fitsBinders ctx = true)
+    (hd : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFromG registry D next ctx r = some cases) :
     ∀ c ∈ cases, I.Holds ctx → I.Holds c.2 := fun c hc =>
-  (checkReductionFromG_decomposition registry hn ht hD hd hb h c hc).holds hn.structural hk hr
+  (checkReductionFromG_decomposition registry hn ht hD hd h c hc).holds hn.structural hk hr
     hp
 
 /-- **An invariant that every piece, both rewrites and the replacements keep holds of every
@@ -736,7 +732,7 @@ theorem Reached.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     I.Holds ctx := by
   induction h with
   | seed => exact hseed
-  | step _ hd hb _ hcs hc ih =>
-      exact checkReductionFromG_holds registry hn ht hD hk hr hp hd hb hcs _ hc ih
+  | step _ hd _ hcs hc ih =>
+      exact checkReductionFromG_holds registry hn ht hD hk hr hp hd hcs _ hc ih
 
 end Tamalean.Core.Refutation.Search

@@ -18,9 +18,8 @@ substitution the checker asks to be capture-free, which keeps what the check rea
 (`universalsDecided_subst`), the residuals of instances of their universals, which rename their
 binders apart where one would capture (`universalsDecided_substApart`), and the cases of graph
 sources renamed, capture-free; a substitution of a definition is capture-checked too
-(`Checker.substFormula`); and a rewriting leaves the variables a formula binds alone
-(`Reduction.fitsBinders`, which `Reached` asks of a rewriting), so it keeps which bound variables
-a guard mentions (`guarded_rewrites`), for every carrier.  No piece makes up a universal.
+(`Checker.substFormula`), so it keeps which bound variables a guard mentions
+(`guarded_rewrites`), for every carrier.  No piece makes up a universal.
 -/
 
 public section
@@ -250,19 +249,10 @@ theorem guarded_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (fun h => h) (fun h => h) (fun hcf h => (universalsDecided_subst hcf false).trans h)
     (fun hψ h => instantiateE_universalsDecided hψ h) ht
 
-/-- **Both rewrites keep the invariant**, for every carrier: a rewriting of a pattern that fails
-the shape tests changes no formula of a context that passes them (`replaceFormula_of_passes`),
-and one of a pattern that passes them mentions each variable a formula of the context binds in its
-source exactly where in its target (`NormalizeFits.metas_agree`), so the formula's guards mention
-the bound variables they mentioned (`sim_replaceFormula_of`). -/
+/-- **The substitution of a definition keeps the invariant**, for every carrier: it substitutes
+into a formula only where that is capture-free (`universalsDecided_subst`). -/
 theorem guarded_rewrites (registry : GRuleRegistry Sig) :
     (guardedInv (Sig := Sig)).RewritesWhere registry (shapeInv ShapeTest.scope) :=
   LocalInv.ofFormulas_rewritesWhere registry (fun hcf h => (universalsDecided_subst hcf false).trans h)
-    fun {_ p _ φ} hf hI hφ h => by
-      cases hp : p.passes ShapeTest.scope
-      · rw [replaceFormula_of_passes hp φ (hI _ hφ)]
-        exact h
-      · rw [← (sim_replaceFormula_of [] [] φ (hf.metas_agree hp hφ)).universalsDecided_eq]
-        exact h
 
 end Tamalean.Core.Refutation.Search

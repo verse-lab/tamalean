@@ -65,7 +65,6 @@ import all Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
 import all Tamalean.Core.Proof.Checker.LemmaReuseSound
 import all Tamalean.Core.Proof.Checker.NodeBindingSound
 import all Tamalean.Core.Proof.Checker.NodeEqSound
-import all Tamalean.Core.Proof.Checker.NormalizeSound
 import all Tamalean.Core.Proof.Checker.RedundancyBuiltin
 import all Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 import all Tamalean.Core.Proof.Checker.RedundancyCommutativeSound

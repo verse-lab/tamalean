@@ -10,7 +10,6 @@ import Tamalean.Core.Proof.Checker.SolveForSound
 import Tamalean.Core.Proof.Checker.GroupAtomsSound
 import Tamalean.Core.Proof.Checker.GroupMovesSound
 import Tamalean.Core.Proof.Checker.DefVariantsSound
-import Tamalean.Core.Proof.Checker.NormalizeSound
 import Tamalean.Core.Proof.Constraints.ClashCloserSound
 import Tamalean.Core.Proof.Constraints.TimeGuardSound
 import Tamalean.Core.Proof.Constraints.SlotClassesSound
@@ -1834,7 +1833,6 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
   | nameTerm c => exact nameTerm_extends registry hnext hred henv
   | defVariants x t => exact defVariants_extends registry hnext hred henv
   | sortVariants c => exact sortVariants_extends registry hnext hred henv
-  | normalize p q => exact normalize_extends registry hnext hred henv
 
 /-- **Reduction soundness in the extending form, for every reduction**, on a valid trace `NR`
 keeps: `checkReductionFrom_caseExtends`.  No reduction reads the sources' certificates, nor the

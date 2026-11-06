@@ -9,7 +9,6 @@ import Tamalean.Core.Proof.Constraints.IrreducibleSound
 import Tamalean.Core.Search.CaseSupply
 import Tamalean.Core.Search.ReachedSound
 import Tamalean.Core.Proof.Checker.SubstituteSound
-import Tamalean.Core.Proof.Checker.NormalizeSound
 
 /-!
 # Every case of a reduction, as pieces
@@ -792,33 +791,6 @@ theorem substitute_decomposition (hs : registry.theory.constructorStructural = t
     dsimp only
     rw [hmap]
     exact .substitute ⟨hx, .inr ⟨hin, rfl⟩⟩
-
-omit [RegistryEvidence registry] in
-/-- **`normalize`**: the context with a term rewritten into one of its value. -/
-theorem normalize_decomposition (hs : registry.theory.constructorStructural = true)
-    {p q : Sig.GTermPattern}
-    (hr : (Reduction.normalize p q).dataPasses ShapeTest.scope = true)
-    (hb : (Reduction.normalize p q).fitsBinders ctx = true)
-    (h : checkNormalizeReduction registry next ctx p q = some cases) :
-    ∀ c ∈ cases, Rewritten registry ctx c.2 := by
-  unfold checkNormalizeReduction at h
-  dsimp only at h
-  split at h
-  · rename_i hpq
-    cases h
-    intro c hc
-    rw [List.mem_singleton.mp hc]
-    simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at hpq
-    dsimp only
-    rw [List.map_congr_left fun c _ => Constraint.replaceNormal_of_structural hs p q c]
-    refine .normalize ⟨hpq.1, hpq.2, hr, ?_⟩
-    simp only [Reduction.fitsBinders, Bool.or_eq_true, beq_iff_eq, Bool.not_eq_eq_eq_not,
-      Bool.not_true, List.any_eq_false, List.contains_iff_mem] at hb
-    rcases hb with (hb | hb) | hb
-    · exact .inl hb
-    · exact .inr (.inl hb)
-    · exact .inr (.inr fun m hm hmb => hb m hm (by simpa using hmb))
-  · cases h
 
 /-- **`variants`**: each case of a variant is the variant's equations (`variantEqs`), its
 normal-form conditions, and the equation of its result with the other side, in front of the

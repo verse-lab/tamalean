@@ -15,7 +15,7 @@ a condition has one (`Invariant.noNormalForm`), where the cases of the graph sou
 
 The invariant is one of the framework's (`noNormalFormInv`, in the category of normal-form
 conditions).  Of the pieces of a case, a normal-form condition (`Piece.normal`) fits only with a
-table or a group, and a case of a graph source renames a leaf that has none; the two rewrites keep a normal-form condition one and make no other
+table or a group, and a case of a graph source renames a leaf that has none; the substitution keeps a normal-form condition one and makes no other
 constraint one.
 -/
 
@@ -39,13 +39,6 @@ one. -/
   cases c with
   | irreducible p => simp only [Constraint.substitute]; split <;> rfl
   | irreducibleAC p => simp only [Constraint.substitute]; split <;> rfl
-  | _ => rfl
-
-/-- Rewriting a term keeps a normal-form condition one, and makes no other constraint one. -/
-@[simp] theorem Constraint.isIrreducible_replaceP (p q : Sig.GTermPattern) (c : Constraint Sig) :
-    (c.replaceP p q).isIrreducible = c.isIrreducible := by
-  cases c with
-  | termCondition c => cases c <;> rfl
   | _ => rfl
 
 /-- Renaming keeps a normal-form condition one, and makes no other constraint one. -/
@@ -116,8 +109,8 @@ theorem noNormalForm_keeps (registry : GRuleRegistry Sig) [RegistryEvidence regi
       ((ht g hg).2 _ _ cs hcs leaf hleaf d (List.mem_append_left _ hd))
   all_goals exact Piece.keeps_of_framed registry sources rfl
 
-/-- **Both rewrites keep the invariant**: they keep a normal-form condition one, and make no other
-constraint one. -/
+/-- **The substitution keeps the invariant**: it keeps a normal-form condition one, and makes no
+other constraint one. -/
 theorem noNormalForm_rewrites (registry : GRuleRegistry Sig) :
     (noNormalFormInv (Sig := Sig)).Rewrites registry where
   substitute hf h := by
@@ -128,9 +121,6 @@ theorem noNormalForm_rewrites (registry : GRuleRegistry Sig) :
       · cases hd
       · rw [List.mem_singleton.mp hd]
         rfl
-  normalize _ h c hc := by
-    obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
-    exact (Constraint.isIrreducible_replaceP _ _ c₀).trans (h c₀ hc₀)
 
 /-- **Every replacement keeps the invariant over a carrier without a table of variants and
 without a group**: there it adds no normal-form condition (`ReplaceFits.normal`). -/

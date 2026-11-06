@@ -1163,23 +1163,6 @@ theorem ia_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaData
     · cases hx; trivial
   · cases hx
 
-/-- The rewriting the search takes is no instance. -/
-theorem ia_of_normalizationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : normalizationMove? registry ctx memo next = some m) : InstanceOK ctx m.1 := by
-  unfold normalizationMove? at h
-  simp only at h
-  split at h
-  · cases h
-  obtain ⟨p, -, hp⟩ := List.exists_of_findSome?_eq_some h
-  split at hp
-  · cases hp
-  split at hp
-  · split at hp
-    · cases hp
-    · cases hp; trivial
-  · cases hp
-
 /-- **No move of the later tiers is an instance that binds other slots** (`laterTierMoves`),
 over a carrier without a table of variants. -/
 theorem ia_of_mem_laterTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
@@ -1215,10 +1198,6 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
   · rename_i m' hm'
     rw [List.mem_singleton.mp h]
     exact ia_of_substitutionMove? hm'
-  split at h
-  · rename_i m' hm'
-    rw [List.mem_singleton.mp h]
-    exact ia_of_normalizationMove? hm'
   split at h
   · rename_i m' hm'
     rw [groupSolveMove?_eq_none hg] at hm'
@@ -1309,7 +1288,6 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
       · exact hacc _ (fun _ hr => ia_of_mem_splitEqMoves hr) h
       · exact hacc _ (fun _ hr => ia_of_mem_splitAtomsMoves hr) h
     · exact hchase h
-
 
 end SearchInstances
 

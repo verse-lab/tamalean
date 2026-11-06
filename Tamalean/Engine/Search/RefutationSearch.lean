@@ -38,16 +38,6 @@ The solver contributes only *choice*:
   `substitute`), as Tamarin's simplifier applies the substitution of its equation store
   (`substSystem`), and the path's bookkeeping follows it; a substitution is dropped from the plan
   where the steps below it check without it, spelled as before (`respell`);
-* **rewriting what a substitution leaves into its normal form**: the checker writes what a step
-  adds, and what a substitution changes, in normal form (`Constraint.toNormal`); a term it keeps
-  as written, whose normal form applies a destructor or breaks an arity (`normNodeTerm`), can
-  still have a subterm that is not normal, and after a substitution or the solution of an
-  equation in a group such a subterm is rewritten into its normal form (`normalizationMove?`, the
-  checker's `normalize`), innermost first, as Tamarin keeps every term of a constraint system in
-  normal form; not a term that a
-  rule's own pattern builds over a node's instance, which the context stores nowhere, nor a
-  product only for the order of its factors, nor a subterm that mentions a variable a formula
-  binds, which the formula's instances rewrite once the variable is a metavariable of the context;
 * **eager collisions of fresh values**: two steps that consume one fresh name are identified as
   soon as both are there, before any other move (`collisionMoves`), with the equations between
   their instances, as Tamarin's simplifier merges them (the constraint rules DG4 and DG3,
@@ -373,13 +363,6 @@ structure Memo (Sig : GProtocolSignature) where
   /-- Substitutions of definitions taken on this path.  One costs no fuel while the path has
   taken fewer than its context has metavariables (`Memo.freeStep`). -/
   substitutions : Nat := 0
-  /-- The last step on this path rewrote the context: a substitution, the solution of an
-  equation in a group, or a rewriting of a term into its normal form.  The terms of the context
-  are looked at for one to rewrite only then (`normalizationMove?`). -/
-  rewritten : Bool := false
-  /-- Rewritings of a term into its normal form taken on this path.  One costs no fuel while
-  the path has taken fewer than its context has constraints (`Memo.freeStep`). -/
-  normalizations : Nat := 0
   /-- Steps that cost no fuel taken on this path since the last that cost some: one costs none
   only while they are fewer than `freeRunBound` (`Memo.freeStep`, `Memo.step`). -/
   freeRun : Nat := 0
@@ -511,24 +494,6 @@ def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (m
     variantSplit := memo.variantSplit.map fun (l, r) =>
       if definesAt x t (.atom true (.mEq l r)) then (l, r) else (pat l, pat r) }
 
-/-- **The memo under a rewriting**: what the path's bookkeeping says, said of the context with
-every occurrence of `p` replaced by `q` (`Reduction.normalize`).  Every pattern it records is
-replaced as the checker replaces it in the context (`Constraint.replaceP`), so what the path has
-chased stays chased under the new spelling, as under a substitution (`Memo.substitute`). -/
-def Memo.replaceP (p q : Sig.GTermPattern) (memo : Memo Sig) : Memo Sig :=
-  let rp := fun (t : Sig.GTermPattern) => t.replaceP p q
-  let fml := replaceFormula p q
-  { memo with
-    normalizations := memo.normalizations + 1
-    chased := memo.chased.map (·.replaceP p q)
-    opened := memo.opened.map fml
-    residuals := memo.residuals.map fml
-    applied := memo.applied.map fun (φ, σ, ρ) => (fml φ, σ.map fun (m, t) => (m, rp t), ρ)
-    derived := memo.derived.map (Constraint.replaceP p q)
-    hypResiduals := memo.hypResiduals.map fml
-    hypDerived := memo.hypDerived.map (Constraint.replaceP p q)
-    variantSplit := memo.variantSplit.map fun (l, r) => (rp l, rp r) }
-
 def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (memo : Memo Sig) : Reduction Sig → Memo Sig
   | .solvePremise t l =>
@@ -551,7 +516,6 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Si
   | .variants l r => { memo with variantSplit := (l, r) :: memo.variantSplit }
   | .splitGroupAtoms _ _ u v => { memo with atomSplit := (u, v) :: memo.atomSplit }
   | .substitute x t _ => memo.substitute registry.theory x t
-  | .normalize p q => memo.replaceP p q
   | _ => memo
 
 /-- Is an observation of `A` one that an instance led to? -/
@@ -625,10 +589,6 @@ def Memo.update (registry : GRuleRegistry Sig)
     | .decomposeFormula φ | .openExistsAction φ | .openExistsFormula φ | .openExistsMsg φ =>
         memo.residuals.contains φ
     | _ => false
-  -- a step that rewrote the context may have left a term to rewrite into its normal form
-  let memo' := { memo' with rewritten := match r with
-    | .substitute _ _ _ | .solveFor _ _ _ _ | .normalize _ _ => true
-    | _ => false }
   let memo' := if instanceStep || memo.derivedTarget ctx r then
     let kids := caseCtxs ((checkReductionFrom registry next ctx r).getD [])
     -- what the step added, as the search reads it: its expansion and its nodes
@@ -1009,8 +969,8 @@ def eagerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
 /-! ## The data a move supplies
 
 A reduction reads most of its patterns off the context.  What a plan supplies of its own, and
-what then enters a case, are the bindings of an instance (`instantiate`), the target of a
-rewriting (`normalize`), the term an equation of a group is solved for (`solveFor`), and the two
+what then enters a case, are the bindings of an instance (`instantiate`), the term an equation
+of a group is solved for (`solveFor`), and the two
 sides of a split by the variants of an equation (`variants`), which need not be the context's
 where the two are one: an application split where it stands.  The completeness statements follow
 only the reductions whose data pass
@@ -1022,7 +982,7 @@ off its arity (`acceptedMoves`), and none with a name with a prime where the con
 the same: only outside those statements. -/
 
 /-- **The data the reduction supplies pass the test** (`ShapeTest`): the bindings of an instance,
-the target of a rewriting whose source passes it, the term an equation is solved for, which the
+the term an equation is solved for, which the
 case defines a metavariable by, and the two sides of a split by the variants of an equation, whose
 case equates the arguments of the one and the variant's result with the other.  Every other
 reduction adds only patterns it reads off the context, the registry's rules, the carrier's tables
@@ -1031,7 +991,6 @@ metavariables and at the context's patterns), its graph sources, and new names, 
 def _root_.Tamalean.Core.Refutation.Reduction.dataPasses (P : ShapeTest Sig) :
     Reduction Sig → Bool
   | .instantiate _ σ _ => σ.all fun b => b.2.passes P
-  | .normalize p q => !p.passes P || q.passes P
   | .solveFor _ _ _ t => t.passes P
   | .variants l r => l.passes P && r.passes P
   | _ => true
@@ -1039,7 +998,7 @@ def _root_.Tamalean.Core.Refutation.Reduction.dataPasses (P : ShapeTest Sig) :
 /-- **The data the reduction supplies pass the two tests of the search** (`acceptedMoves`), each
 on its own: they apply no destructor (`ShapeTest.noDestructor`) and every application in them is
 at its symbol's arity (`ShapeTest.wellFormed`).  The generators that supply data of their own
-skip any other (`saturationMove?`, `normalizationMove?`, `groupSolveMove?`, and the splits by
+skip any other (`saturationMove?`, `groupSolveMove?`, and the splits by
 variants: `variantEquationMoves`, `kuSplit?`). -/
 def _root_.Tamalean.Core.Refutation.Reduction.dataChecked (r : Reduction Sig) : Bool :=
   r.dataPasses .noDestructor && r.dataPasses .wellFormed
@@ -1122,7 +1081,7 @@ def opensWithProgress : NNFFormula Sig → Bool
 (opened on this path, or an existential whose witness is present); `none` when it is none of
 them (an atom, a universal).  A formula is solved only where the context has opened it too, as the
 solved check reads it (`openedIn`): a reduction that rewrites the context (a substitution, a
-rewriting, a solution in a group, the variants of a definition) can leave the formula without the
+solution in a group, the variants of a definition) can leave the formula without the
 parts the path's opening added, or the existential's instance without its witness.  So the
 search opens again a formula the check reads as not opened, whatever its path did. -/
 def formulaMove? (ctx : Ctx Sig) (memo : Memo Sig) (phi : NNFFormula Sig) :
@@ -3193,150 +3152,6 @@ def substitutionMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx
             if c.2 == ctx then none
             else some (.substitute x t pos, if prunedCase registry c.2 then [] else [c])
         | _ => none
-
-/-! ## Rewriting what a substitution leaves into its normal form
-
-The checker writes every constraint a substitution changes in normal form
-(`Constraint.substituteNormal`), as it writes what a step adds.  A term whose normal form applies a
-destructor or breaks an arity keeps its head as written (`normNodeTerm`), its arguments read in
-normal form in turn.  Such a head can still be reducible, and every comparison of patterns as
-written then misses what the normal form would show.
-
-Tamarin keeps every term of a constraint system in normal form: a substitution that would
-create a term that is not is dropped from its equation store (`substCreatesNonNormalTerms`,
-`Theory/Constraint/Solver/Contradictions.hs`).  Here the term is rewritten, with the checker's
-reduction (`Reduction.normalize`), after a step that rewrote the context (a substitution, the
-solution of an equation in a group, or such a rewriting: `Memo.rewritten`), once no substitution
-is pending and before any other move (`normalizationMove?`).  The contexts of other paths are
-not looked at, so a search that substitutes nothing takes the steps it took before.
-
-**Which term.**  The subterms of the context's patterns that are not normal (`openNormal`),
-looked for below the symbols at which the carrier normalizes argument-wise (`redexes`): below a
-pair or a hash a term is reducible only where an argument is.  **Innermost first**: a term is
-rewritten after its arguments.  Two patterns of one value then meet at one spelling from the
-inside out, and whether a term above is rewritten is decided once, of that one spelling.  Taken
-the other way round, `('g'^(~a·((~b·~c)·~a⁻¹)·~b⁻¹))^~x` in a fact would be rewritten whole into
-`'g'^(~c·~x)`, next to a node that has it as `('g'^~c)^~x`, and the two would stay apart.
-
-**Not into a rearrangement.**  A product whose factors are out of the normalizer's order, or
-bracketed another way, is no normal form, and its normal form has the same symbols and leaves
-(`rearranges`).  It is left as it is: nothing in it cancels, and a product that a rule's pattern
-builds cannot be reordered, so the order of the factors is not one spelling across a context
-whatever is rewritten.
-
-**A term a rule's own pattern builds, too.**  A node's premise is its rule's pattern under its
-instance, which the context stores nowhere, so the checker's reduction reaches the entries of the
-instance and no term the rule builds over them: with `Y^~x` in the rule and `'g'^~b` for `Y`, the
-fact is spelled `('g'^~b)^~x` whatever is rewritten.  The checker and the search read a node's
-facts in normal form where they unify with them (`Node.premiseN?`, `Node.actionsN`,
-`NodeNormal.lean`), `'g'^(~b·~x)`, so a copy of that term in the context is rewritten into the
-same normal form, and the two meet.
-
-The path's bookkeeping follows (`Memo.replaceP`), as under a substitution.  The step costs no
-fuel while the path has taken fewer than its context has constraints (`Memo.freeStep`). -/
-
-/-- The patterns of a formula's atoms, under its binders too. -/
-def formulaPatterns : NNFFormula Sig → List Sig.GTermPattern
-  | .tt | .ff => []
-  | .atom _ (.action (.Fresh a) _) | .atom _ (.action (.K a) _) | .atom _ (.action (.KU a) _) =>
-      [a]
-  | .atom _ (.action (.ProtoAction _ as) _) => as
-  | .atom _ (.mEq a b) => [a, b]
-  | .atom _ (.tLt _ _) | .atom _ (.tEq _ _) => []
-  | .and l r | .or l r => formulaPatterns l ++ formulaPatterns r
-  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => formulaPatterns b
-
-/-- **The variables a formula binds**: the variable of every quantifier over messages in it, at
-any depth. -/
-def formulaBinders : NNFFormula Sig → List TermMetaId
-  | .tt | .ff | .atom _ _ => []
-  | .and l r | .or l r => formulaBinders l ++ formulaBinders r
-  | .allM _ x b | .exM _ x b => x :: formulaBinders b
-  | .allT _ b | .exT _ b => formulaBinders b
-
-/-- **The variables the formulas of a context bind** (`formulaBinders`). -/
-def ctxBinders (ctx : Ctx Sig) : List TermMetaId :=
-  ctx.flatMap fun c => match c with
-    | .formula φ => formulaBinders φ
-    | _ => []
-
-/-- **The patterns a constraint records, which a rewriting reaches** (`Constraint.replaceP`): all
-but that of a normal-form condition, strict or up to the arrangement of AC factors, which is left
-as it is written. -/
-def constraintPatterns : Constraint Sig → List Sig.GTermPattern
-  | .formula φ => formulaPatterns φ
-  | .termCondition (.isFresh a) | .termCondition (.isConst a) => [a]
-  | .node _ n => n.inst
-  | .irreducible _ | .irreducibleAC _ | .edge _ _ _ _ | .chain _ _ _ _ => []
-
-mutual
-/-- **The subterms of a pattern to rewrite**, innermost first: those of its arguments, followed
-by the pattern itself where it is not normal (`openNormal`) and the carrier does not normalize
-argument-wise at its head; those of its arguments alone at an argument-wise head; none where it
-is normal. -/
-def redexes (T : GTheory Sig) : Sig.GTermPattern → List Sig.GTermPattern
-  | .metaVar _ | .fresh _ | .const _ => []
-  | .func f args =>
-      if openNormal T (.func f args) then []
-      else if T.argwise f then redexesList T args
-      else redexesList T args ++ [.func f args]
-/-- `redexes`, of each of the patterns. -/
-def redexesList (T : GTheory Sig) : List Sig.GTermPattern → List Sig.GTermPattern
-  | [] => []
-  | p :: ps => redexes T p ++ redexesList T ps
-end
-
-mutual
-/-- The symbols and the leaves of a pattern, each as often as it occurs. -/
-def patTokens : Sig.GTermPattern → List Sig.GTermPattern
-  | .func f args => .func f [] :: patTokensList args
-  | p => [p]
-/-- `patTokens`, of each of the patterns. -/
-def patTokensList : List Sig.GTermPattern → List Sig.GTermPattern
-  | [] => []
-  | p :: ps => patTokens p ++ patTokensList ps
-end
-
-/-- **`q` is a rearrangement of `p`**: the two have the same symbols and leaves, each as often.
-The normal form of a product whose factors are out of the normalizer's order is one, and so is
-that of a product bracketed another way; that of a product in which two factors cancel, or of a
-tower of exponentiations, is not. -/
-def rearranges (p q : Sig.GTermPattern) : Bool :=
-  (patTokens p).isPerm (patTokens q)
-
-/-- **The rewriting move**, with its case, after a step that rewrote the context
-(`Memo.rewritten`): `normalize p q` for the first subterm `p` of the context's patterns that is
-not normal (`redexes`, innermost first), with its normal form `q` read off the normalizer
-(`normPat`), where `q` is no rearrangement of `p` (`rearranges`) and the rewriting changes the
-context.  A case the syntactic closer
-closes is pruned, as every reduction's is (`prunedCase`).  `next` is the supply of `ctx`, which
-the case keeps.
-
-A subterm that mentions a variable bound by a formula of the context (`ctxBinders`) is skipped.
-Below its binder, a rewriting can drop the variable or bury it below a symbol the carrier does not
-normalize argument-wise: `verify(sign(x, k), x, pk(k))` becomes `true`, and a universal guarded
-by `A(verify(sign(x, k), x, pk(k)))` alone no longer mentions `x` in its guards, which the check
-reads its universals by (`guardedOf`).  The formula's instances, whose variables are metavariables
-of the context, are rewritten instead.  Tamarin rewrites over no bound variable either: its
-well-formedness check disallows a reducible symbol in a lemma's formula (`checkTerms`,
-`Wellformedness.hs`). -/
-def normalizationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
-    (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
-  let T := registry.theory
-  if !memo.rewritten then none else
-  let bound := ctxBinders ctx
-  ((ctx.flatMap constraintPatterns).eraseDups.flatMap (redexes T)).eraseDups.findSome? fun p =>
-    let q := normPat T p
-    -- a subterm with a bound variable is skipped; so is a normal form that applies a destructor
-    -- its source does not, or a symbol at another arity than its own where its source does not
-    -- (`Reduction.dataChecked`)
-    if p.metas.any bound.contains || rearranges p q
-        || !(Reduction.normalize p q).dataChecked then none else
-    match checkNormalizeReduction registry next ctx p q with
-    | some [c] =>
-        if c.2 == ctx then none
-        else some (.normalize p q, if prunedCase registry c.2 then [] else [c])
-    | _ => none
 
 /-! ## Moves for a leaf that is not yet a trace
 

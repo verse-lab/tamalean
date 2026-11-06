@@ -27,7 +27,7 @@ cases have theirs recorded, with their goal behind them, and whose goals have no
 A side condition is recorded **over every solution of the context's equations** modulo the
 carrier's theory (`Unifies`, as the edges and the actions are, `Invariant/Unified.lean`): the
 context has a sort condition of its kind on a pattern to which every solution gives the normal form
-of the parameter's pattern (`SideRecorded`).  A substitution, a rewriting and a renaming rewrite a
+of the parameter's pattern (`SideRecorded`).  A substitution and a renaming rewrite a
 node's instance and the sort conditions alike, and keep every normal form under the solutions of
 the case.  `sortVariants` replaces a sort condition by the one on a variant's result, which every
 solution of the case gives the normal form of the condition's term (`ReplaceFits.sortsKept`).  At a
@@ -429,9 +429,9 @@ theorem sidesRecorded_keeps (registry : GRuleRegistry Sig) [RegistryEvidence reg
     exact (List.mem_append.mp hd).elim (fun h => hp h) fun h => hctx h
   all_goals exact Piece.keeps_of_framed registry sources rfl
 
-/-- **Both rewrites keep the invariant**, for every carrier: they rewrite a node's instance and the
-sort conditions alike, and keep every normal form under every solution of the case, which solves
-the context's equations (`unifies_of_substitute`, `unifies_of_replaceP`). -/
+/-- **The substitution keeps the invariant**, for every carrier: it rewrites a node's instance and
+the sort conditions alike, and keeps every normal form under every solution of the case, which
+solves the context's equations (`unifies_of_substitute`). -/
 theorem sidesRecorded_rewrites (registry : GRuleRegistry Sig) :
     (sidesRecordedInv registry.theory).Rewrites registry where
   substitute {ctx x t X} hf h := by
@@ -444,12 +444,6 @@ theorem sidesRecorded_rewrites (registry : GRuleRegistry Sig) :
         (fun θ hθ => ⟨unifies_of_substitute registry.theory hθ (hf.solves θ hθ),
           GTermPattern.evalT_subst_of (evalT_substAt (hf.solves θ hθ))⟩)
         (holds_sidesRecordedInv.mp h) s n hn
-  normalize {ctx p q} hf h := holds_sidesRecordedInv.mpr fun s n hn =>
-    SelfSided.map (Y := []) (g := (·.replaceP p q))
-      (fun _ _ _ hc => Constraint.replaceP_eq_node hc) (fun _ => rfl) (fun _ => rfl)
-      (fun θ hθ => ⟨unifies_of_replaceP (hf.evalT θ) hθ,
-        fun r => GTermPattern.evalT_replaceP _ (hf.evalT θ) r⟩)
-      (holds_sidesRecordedInv.mp h) s n hn
 
 /-- **Every replacement keeps the invariant**, for every carrier: it adds no node, every solution
 of its equations solves those of its context (`ReplaceFits.solves`), and a sort condition it drops

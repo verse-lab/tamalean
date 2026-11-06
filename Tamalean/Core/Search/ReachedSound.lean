@@ -26,10 +26,7 @@ tactic's reduction (`Reached.of_checkReductionR`), where their data pass the sha
 scope (`Reduction.dataPasses`, `ShapeTest.scope`): the search's moves apply no destructor and
 have every application at its arity (`dataChecked_of_mem_acceptedMoves`), and have no public
 name with a prime at a context that has none (`SearchNamesUnprimed`, proved in
-`Completeness.lean` from the scope); and where every reduction the checker accepts fits the
-binders of its context (`Reduction.fitsBinders`), as it does where the carrier's open equality is
-equality on the patterns that pass the tests (`OpenEqSyntactic`,
-`Reduction.fitsBinders_of_check`).  Each is taken from a
+`Completeness.lean` from the scope).  Each is taken from a
 supply that bounds its context: the search and the plan checker start from the root's ceilings,
 and every case of a checked reduction is bounded by its supply (`checkReductionFromG_bounds`,
 `CaseSupply.lean`).
@@ -262,29 +259,6 @@ theorem substitutionMove?_pruned {registry : GRuleRegistry Sig}
         Option.map_some,
         filter_singleton_pruned]
   · cases hx
-
-/-- **The rewriting move is checked**, with its pruned case. -/
-theorem normalizationMove?_pruned {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : normalizationMove? registry ctx memo next = some m) :
-    prunedCasesR registry D next ctx m.1 = some m.2 := by
-  unfold normalizationMove? at h
-  simp only at h
-  split at h
-  · cases h
-  obtain ⟨p, -, hp⟩ := List.exists_of_findSome?_eq_some h
-  split at hp
-  · cases hp
-  split at hp
-  · rename_i c hc
-    split at hp
-    · cases hp
-    · cases hp
-      simp only [prunedCasesR, checkReductionFromG, checkReductionFromR, checkReductionFrom, hc,
-        Option.map_some,
-        filter_singleton_pruned]
-  · cases hp
 
 /-- **The solution of an equation in a group is checked**, with its pruned case. -/
 theorem groupSolveMove?_pruned {registry : GRuleRegistry Sig}
@@ -536,10 +510,6 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
   split at h
   · rename_i m' hm'
     rw [List.mem_singleton.mp h]
-    exact normalizationMove?_pruned hm'
-  split at h
-  · rename_i m' hm'
-    rw [List.mem_singleton.mp h]
     exact groupSolveMove?_pruned hm'
   dsimp only at h
   split at h
@@ -630,10 +600,6 @@ theorem Reduction.dataPasses_inf {P Q : ShapeTest Sig} {r : Reduction Sig}
   | instantiate φ σ ρ =>
       simp only [Reduction.dataPasses, List.all_eq_true] at hP hQ ⊢
       exact fun b hb => by rw [GTermPattern.passes_inf, hP b hb, hQ b hb]; rfl
-  | normalize p q =>
-      simp only [Reduction.dataPasses, GTermPattern.passes_inf] at hP hQ ⊢
-      revert hP hQ
-      cases p.passes P <;> cases p.passes Q <;> cases q.passes P <;> cases q.passes Q <;> simp
   | solveFor l r x t =>
       simp only [Reduction.dataPasses] at hP hQ ⊢
       rw [GTermPattern.passes_inf, hP, hQ]
@@ -710,49 +676,12 @@ def SearchNamesUnprimed (registry : GRuleRegistry Sig)
       m ∈ acceptedMoves registry D ctx memo next →
         m.1.dataPasses (.concrete GTerm.unprimed) = true
 
-/-- **On the patterns that pass the shape tests of the scope, the carrier's open equality is
-equality** (`openEq`, `ShapeTest.scope`): the checker accepts a rewriting of such a pattern only
-into itself.  So every reduction it accepts whose data pass the tests fits the binders of its
-context (`Reduction.fitsBinders_of_check`), as `Reached` asks of a step.  A carrier that commutes
-with every constructor has it (`OpenEqSyntactic.of_constructorsNormal`), as the scope's do. -/
-def OpenEqSyntactic (T : GTheory Sig) : Prop :=
-  ∀ p q : Sig.GTermPattern, p.passes ShapeTest.scope = true → q.passes ShapeTest.scope = true →
-    openEq T p q = true → p = q
-
-/-- **A reduction the plan checker accepts fits the binders of its context**
-(`Reduction.fitsBinders`), where its data pass the shape tests of the scope and the carrier's open
-equality is equality on the patterns that pass them (`OpenEqSyntactic`): a rewriting it accepts is
-of patterns equal modulo the theory (`checkNormalizeReduction`), so of a pattern that fails the
-tests, or into itself. -/
-theorem _root_.Tamalean.Core.Refutation.Reduction.fitsBinders_of_check
-    {registry : GRuleRegistry Sig} [RegistryEvidence registry] {D : CriteriaData Sig}
-    {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (hT : OpenEqSyntactic registry.theory) (hd : r.dataPasses ShapeTest.scope = true)
-    (h : checkReductionFromG registry D next ctx r = some cases) : r.fitsBinders ctx = true := by
-  cases r with
-  | normalize p q =>
-      simp only [checkReductionFromG, checkReductionFromR, checkReductionFrom,
-        checkNormalizeReduction] at h
-      split at h
-      · rename_i hpq
-        simp only [Bool.and_eq_true] at hpq
-        simp only [Reduction.fitsBinders, Bool.or_eq_true, beq_iff_eq]
-        cases hp : p.passes ShapeTest.scope
-        · exact .inl (.inr rfl)
-        · have hq : q.passes ShapeTest.scope = true := by
-            simpa [Reduction.dataPasses, hp] using hd
-          exact .inl (.inl (hT p q hp hq hpq.2))
-      · cases h
-  | _ => rfl
-
 /-- **The leaves the search reaches are reached by the checker**, where its moves supply no name
-with a prime at the contexts the checker reaches (`SearchNamesUnprimed`) and the carrier's open
-equality is equality on the patterns that pass the shape tests (`OpenEqSyntactic`): every move
+with a prime at the contexts the checker reaches (`SearchNamesUnprimed`): every move
 the search takes is one the plan checker accepts, with the cases the pruning keeps
 (`mem_acceptedMoves_pruned`), from a supply that bounds the leaf (`SearchReachable.bounds`). -/
 theorem SearchReachable.reached {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} (hs : SearchNamesUnprimed registry D ctx₀)
-    (hT : OpenEqSyntactic registry.theory)
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l) :
     Reached registry D ctx₀ l.ctx := by
   induction hl with
@@ -762,7 +691,7 @@ theorem SearchReachable.reached {registry : GRuleRegistry Sig}
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
       have hd := dataChecked_of_mem_acceptedMoves hhead
       have hds := Reduction.dataPasses_scope hd.1 (hs _ _ _ _ ih hhead) hd.2
-      exact .step ih hds (Reduction.fitsBinders_of_check hT hds hcs) hl'.bounds hcs
+      exact .step ih hds hl'.bounds hcs
         (List.mem_filter.mp (List.mem_of_getElem? hk)).1
 
 /-- **The cases of a step tactic's reduction are reached**, where its data pass the shape tests
@@ -773,14 +702,14 @@ source (`checkReductionFromG_of_nil`). -/
 theorem Reached.of_checkReductionR {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {r : Reduction Sig} {ctxs : List (Ctx Sig)} (hS : D.graphSources = [])
-    (hT : OpenEqSyntactic registry.theory) (hctx : Reached registry D ctx₀ ctx)
+    (hctx : Reached registry D ctx₀ ctx)
     (hr : r.dataPasses ShapeTest.scope = true) (h : checkReductionR registry D ctx r = some ctxs) :
     ∀ c ∈ ctxs, Reached registry D ctx₀ c := by
   intro c hc
   obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp h
   obtain ⟨c', hc', rfl⟩ := List.mem_map.mp hc
   rw [← checkReductionFromG_of_nil hS] at hcs
-  exact .step hctx hr (Reduction.fitsBinders_of_check hT hr hcs) (Supply.ofCtx_bounds ctx) hcs hc'
+  exact .step hctx hr (Supply.ofCtx_bounds ctx) hcs hc'
 
 /-! ## Action sources -/
 
@@ -850,11 +779,10 @@ theorem checkReductionFromG_cases_of_actions {registry : GRuleRegistry Sig}
 mutual
 /-- **The leaves of a plan the checker accepts are reached**, from a context reached whose supply
 bounds it, where the data of its reductions pass the shape tests of the scope
-(`LeafPlan.dataPasses`) and the carrier's open equality is equality on the patterns that pass them
-(`OpenEqSyntactic`): each is a case of a reduction it accepts, case after case down the plan, and
+(`LeafPlan.dataPasses`): each is a case of a reduction it accepts, case after case down the plan, and
 every case is bounded by its supply (`checkReductionFromG_bounds`). -/
 theorem checkLeafPlanFrom_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {D : CriteriaData Sig} {ctx₀ : Ctx Sig} (hT : OpenEqSyntactic registry.theory) :
+    {D : CriteriaData Sig} {ctx₀ : Ctx Sig} :
     ∀ (p : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig)),
       p.dataPasses ShapeTest.scope = true → next.Bounds ctx → checkLeafPlanFrom registry D next ctx p = some leaves →
       Reached registry D ctx₀ ctx → ∀ c ∈ leaves, Reached registry D ctx₀ c
@@ -877,12 +805,12 @@ theorem checkLeafPlanFrom_reached {registry : GRuleRegistry Sig} [RegistryEviden
       split at h
       · cases h
       · rename_i cs hcs
-        exact checkLeafPlanListFrom_reached hT cs ps _ hd.2 h fun c hc =>
-          ⟨.step hctx hd.1 (Reduction.fitsBinders_of_check hT hd.1 hcs) hnext hcs hc,
+        exact checkLeafPlanListFrom_reached cs ps _ hd.2 h fun c hc =>
+          ⟨.step hctx hd.1 hnext hcs hc,
             checkReductionFromG_bounds registry D hnext hcs c hc⟩
 /-- Companion of `checkLeafPlanFrom_reached`: each case, with its sub-plan. -/
 theorem checkLeafPlanListFrom_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {D : CriteriaData Sig} {ctx₀ : Ctx Sig} (hT : OpenEqSyntactic registry.theory) :
+    {D : CriteriaData Sig} {ctx₀ : Ctx Sig} :
     ∀ (cs : List (Supply × Ctx Sig)) (ps : List (LeafPlan Sig)) (leaves : List (Ctx Sig)),
       LeafPlan.dataPassesList ShapeTest.scope ps = true →
       checkLeafPlanListFrom registry D cs ps = some leaves →
@@ -904,8 +832,8 @@ theorem checkLeafPlanListFrom_reached {registry : GRuleRegistry Sig} [RegistryEv
         intro d hd'
         have hc := hcs c List.mem_cons_self
         rcases List.mem_append.mp hd' with hd' | hd'
-        · exact checkLeafPlanFrom_reached hT p c.1 c.2 l₁ hd.1 hc.2 h₁ hc.1 d hd'
-        · exact checkLeafPlanListFrom_reached hT cs ps l₂ hd.2 h₂
+        · exact checkLeafPlanFrom_reached p c.1 c.2 l₁ hd.1 hc.2 h₁ hc.1 d hd'
+        · exact checkLeafPlanListFrom_reached cs ps l₂ hd.2 h₂
             (fun c' hc' => hcs c' (List.mem_cons_of_mem _ hc')) d hd'
       · cases h
 end
@@ -915,9 +843,8 @@ the seed's ceilings, which bound it), where the data of its reductions pass the 
 the scope and the carrier's open equality is equality on the patterns that pass them. -/
 theorem checkLeafPlan_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} {p : LeafPlan Sig} {leaves : List (Ctx Sig)}
-    (hT : OpenEqSyntactic registry.theory)
     (hd : p.dataPasses ShapeTest.scope = true) (h : checkLeafPlan registry D ctx₀ p = some leaves) :
     ∀ c ∈ leaves, Reached registry D ctx₀ c :=
-  checkLeafPlanFrom_reached hT p _ ctx₀ leaves hd (Supply.ofCtx_bounds ctx₀) h .seed
+  checkLeafPlanFrom_reached p _ ctx₀ leaves hd (Supply.ofCtx_bounds ctx₀) h .seed
 
 end Tamalean.Core.Refutation.Search

@@ -63,7 +63,6 @@ import all Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
 import all Tamalean.Core.Proof.Checker.LemmaReuseSound
 import all Tamalean.Core.Proof.Checker.NodeBindingSound
 import all Tamalean.Core.Proof.Checker.NodeEqSound
-import all Tamalean.Core.Proof.Checker.NormalizeSound
 import all Tamalean.Core.Proof.Checker.RedundancyBuiltin
 import all Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 import all Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
@@ -1853,11 +1852,6 @@ An instance binding `x` to `pair(y)` is refused, the same at `pair(y, y)` is not
   [(⟨0⟩, .func .pair [.metaVar ⟨1⟩])] []) [.close .contra]).dataPasses .wellFormed
 #guard !(Refutation.LeafPlan.reduce (.instantiate (.tt : NNFFormula FstLemma.protocolSig)
   [(⟨0⟩, .func .pair [.metaVar ⟨1⟩])] []) [.leaf .lean]).dataPasses .wellFormed
-
-/-! A rewriting into a target at another arity is refused where its source is well formed. -/
-
-#guard !(Refutation.Reduction.normalize (Sig := FstLemma.protocolSig) (.metaVar ⟨0⟩)
-  (.func .pair [.metaVar ⟨1⟩])).dataPasses .wellFormed
 
 /-- A context that observes `A(pair(~1))`, `pair` at one argument, and the universal
 `∀x #i. ¬A(x) @ #i`, guarded by `A`. -/
