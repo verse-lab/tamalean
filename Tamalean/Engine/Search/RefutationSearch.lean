@@ -1319,13 +1319,9 @@ def matchEqGuard (T : GTheory Sig) (acs : Thunk (List Sig.FunSym)) (modE : Bool)
         let viaE : List (Bindings Sig) :=
           if !modE then [] else
           let vars := xs.filter fun x => (σ.lookup x).isNone
-          -- both sides are normalized at one offset, above the atoms of both
-          let p := resolveN defs n (pat.subst σ.toSubst)
-          let r := resolveN defs n q
-          let off := max p.freshCeil r.freshCeil
-          let p := normPatAt T off p
+          let p := normPat T (resolveN defs n (pat.subst σ.toSubst))
           (matchModAC acs.get vars (fun p q => decide (p = q) || openEq T p q) capped (patSize p)
-            p (normPatAt T off r) σ).filter fun σ' =>
+            p (normPat T (resolveN defs n q)) σ).filter fun σ' =>
               !syn.any (sameBindingsModE T defs n · σ')
         some ((syn ++ viaE).map (·, ρ))
   | .tEq i j =>
@@ -1472,12 +1468,9 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
   let T := registry.theory
   let modE := !T.constructorStructural
   let acs : Thunk (List Sig.FunSym) := Thunk.mk fun _ => acSymbols T
-  -- the observations and the guards' instances are normalized at one offset, above every fresh
-  -- atom of the context's formulas (its observations, its guards and its equations)
-  let off := if modE then (formulaList rc).foldl (fun b φ => max b (formulaFreshCeil φ)) 0 else 0
   let obs := ((reuseObs rc defs n).filter fun (A, _, _) => candidate A).map
     fun (A, s, e) => (A, s,
-      if modE && e then some (Thunk.mk fun _ => normActPat T off (resolveAct defs n A)) else none)
+      if modE && e then some (Thunk.mk fun _ => normActPat T (resolveAct defs n A)) else none)
   -- the universals to instantiate: those `exempt` does not name
   (clauses.filter fun (φ, _) => !exempt.contains φ).findSome? fun (φ, g) =>
         -- a free metavariable of a guard stands for its value under the definitions, which the
@@ -1489,7 +1482,7 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
           memo.applied.any fun (φ', σ', ρ') =>
             decide (φ' = φ ∧ ρ' = ρ)
               && (decide (σ' = σx) || (modE && sameBindingsModE T defs n σ' σx))
-        findGuardMatch obs (fun G An σ => matchActModE T acs.get defs n off g.xs G An σ capped)
+        findGuardMatch obs (fun G An σ => matchActModE T acs.get defs n g.xs G An σ capped)
           (sameBindingsModE T defs n) (fun σ ρ =>
           (matchEqGuards T acs modE defs n g.xs g.is capped g.eqs σ ρ).findSome? fun (σ, ρ) =>
             let σx := σ.filter fun b => g.xs.contains b.1

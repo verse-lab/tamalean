@@ -46,74 +46,83 @@ variable {Sig : GProtocolSignature}
 
 /-! ## Normal forms -/
 
-/-- The encoding of a pattern without a public name with a prime has none: it puts fresh names in
-for the metavariables. -/
-theorem encodeMetas_unprimed (off : Nat) :
-    ∀ p : Sig.GTermPattern, p.passes (.concrete GTerm.unprimed) = true →
-      (p.encodeMetas off).unprimed = true := by
+/-- The encoding of a pattern without a destructor has none. -/
+theorem encode_constructorOnly :
+    ∀ p : Sig.GTermPattern, p.constructorOnly = true → p.encode.constructorOnly = true := by
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar _ => intro _; rfl
   | fresh _ | const _ => intro h; exact h
   | func f args ih =>
       intro h
+      rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at h
+      rw [GTermPattern.encode_func, GTerm.constructorOnly_func, Bool.and_eq_true,
+        List.all_eq_true]
+      refine ⟨h.1, fun a ha => ?_⟩
+      obtain ⟨a₀, ha₀, rfl⟩ := List.mem_map.mp ha
+      exact ih a₀ ha₀ (h.2 a₀ ha₀)
+
+/-- The encoding of a pattern without a public name with a prime has none: it puts fresh atoms in
+for its atoms. -/
+theorem encode_unprimed :
+    ∀ p : Sig.GTermPattern, p.passes (.concrete GTerm.unprimed) = true →
+      p.encode.unprimed = true := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar _ => intro _; rfl
+  | fresh _ => intro _; rfl
+  | const _ => intro h; exact h
+  | func f args ih =>
+      intro h
       simp only [GTermPattern.passes_func, ShapeTest.concrete_app, Bool.true_and,
         List.all_eq_true] at h
-      rw [GTermPattern.encodeMetas_func, GTerm.unprimed_func, List.all_eq_true]
+      rw [GTermPattern.encode_func, GTerm.unprimed_func, List.all_eq_true]
       intro a ha
       obtain ⟨a₀, ha₀, rfl⟩ := List.mem_map.mp ha
       exact ih a₀ ha₀ (h a₀ ha₀)
 
 /-- **Reading a term without a destructor and a public name with a prime back as a pattern gives
-one that passes the two tests**: an encoded fresh name becomes a metavariable. -/
-theorem decodeMetas_kept (off : Nat) :
+one that passes the two tests**: a fresh atom becomes a name or a metavariable. -/
+theorem decode_kept :
     ∀ t : Sig.GTerm, t.constructorOnly = true → t.unprimed = true →
-      (GTermPattern.decodeMetas off t).passes ShapeTest.kept = true := by
+      (GTermPattern.decode t).passes ShapeTest.kept = true := by
   intro t
   induction t using GTerm.inductionOn with
   | fresh k =>
       intro _ _
-      simp only [GTermPattern.decodeMetas]
-      split <;> rfl
-  | const c => intro _ h; simpa [GTermPattern.decodeMetas] using h
+      simp only [GTermPattern.decode]
+      cases Atom.ofNat k <;> rfl
+  | const c => intro _ h; simpa [GTermPattern.decode] using h
   | func f args ih =>
       intro hco hun
       simp only [GTerm.constructorOnly_func, GTerm.unprimed_func, Bool.and_eq_true,
         List.all_eq_true] at hco hun
-      rw [show GTermPattern.decodeMetas off (.func f args) =
-          .func f (args.map (GTermPattern.decodeMetas off)) by
-        simp [GTermPattern.decodeMetas]]
+      rw [GTermPattern.decode_func]
       simp only [GTermPattern.passes_func, ShapeTest.inf_app, ShapeTest.noDestructor_app,
         ShapeTest.concrete_app, hco.1, Bool.and_true, Bool.true_and, List.all_map,
         List.all_eq_true, Function.comp_apply]
       exact fun a ha => ih a ha (hco.2 a ha) (hun a ha)
 
-/-- **The normal form of a pattern that passes the two tests passes them**, at any offset, over a
-carrier with the shape law. -/
-theorem normPatAt_kept {T : GTheory Sig} (hlaw : T.ShapeLaw) (off : Nat) {p : Sig.GTermPattern}
-    (hp : p.passes ShapeTest.kept = true) : (normPatAt T off p).passes ShapeTest.kept = true := by
-  rw [GTermPattern.passes_kept, Bool.and_eq_true] at hp
-  obtain ⟨hco, hun⟩ := hlaw.norm _ (encodeMetas_constructorOnly off p hp.1)
-    (encodeMetas_unprimed off p hp.2)
-  exact decodeMetas_kept _ _ hco hun
-
 /-- **The normal form of a pattern that passes the two tests passes them**, over a carrier with the
 shape law. -/
 theorem normPat_kept {T : GTheory Sig} (hlaw : T.ShapeLaw) {p : Sig.GTermPattern}
-    (hp : p.passes ShapeTest.kept = true) : (normPat T p).passes ShapeTest.kept = true :=
-  normPatAt_kept hlaw _ hp
+    (hp : p.passes ShapeTest.kept = true) : (normPat T p).passes ShapeTest.kept = true := by
+  rw [GTermPattern.passes_kept, Bool.and_eq_true] at hp
+  obtain ⟨hco, hun⟩ := hlaw.norm _ (encode_constructorOnly p hp.1) (encode_unprimed p hp.2)
+  exact decode_kept _ hco hun
 
 /-- The normal form of an action that passes the two tests passes them, argument by argument. -/
-theorem normActPat_kept {T : GTheory Sig} (hlaw : T.ShapeLaw) (off : Nat)
-    {A : GActionPattern Sig} (hA : A.passes ShapeTest.kept = true) : (normActPat T off A).passes ShapeTest.kept = true := by
+theorem normActPat_kept {T : GTheory Sig} (hlaw : T.ShapeLaw)
+    {A : GActionPattern Sig} (hA : A.passes ShapeTest.kept = true) :
+    (normActPat T A).passes ShapeTest.kept = true := by
   cases A with
-  | Fresh t | K t | KU t => exact normPatAt_kept hlaw off hA
+  | Fresh t | K t | KU t => exact normPat_kept hlaw hA
   | ProtoAction a args =>
       simp only [GActionPattern.passes_ProtoAction, Bool.and_eq_true, List.all_eq_true] at hA
       simp only [normActPat, GActionPattern.passes_ProtoAction, List.length_map, hA.1,
         Bool.true_and, List.all_eq_true, List.mem_map, forall_exists_index, and_imp,
         forall_apply_eq_imp_iff₂]
-      exact fun t ht => normPatAt_kept hlaw off (hA.2 t ht)
+      exact fun t ht => normPat_kept hlaw (hA.2 t ht)
 
 /-! ## Matching modulo AC -/
 
@@ -353,16 +362,16 @@ guard is normalized after the bindings and the definitions (`normActPat_kept`), 
 AC (`matchModAC_kept`). -/
 theorem matchActModE_kept {T : GTheory Sig} (hlaw : T.ShapeLaw) {acs : List Sig.FunSym}
     {defs : List (TermMetaId × Sig.GTermPattern)} (hdefs : DefsPasses ShapeTest.kept defs)
-    {n off : Nat} {xs : List TermMetaId} {G An : GActionPattern Sig} {σ : Bindings Sig}
+    {n : Nat} {xs : List TermMetaId} {G An : GActionPattern Sig} {σ : Bindings Sig}
     {capped : Bool} (hG : G.passes ShapeTest.kept = true) (hAn : An.passes ShapeTest.kept = true)
     (hσ : σ.Passes ShapeTest.kept) :
-    ∀ σ' ∈ matchActModE T acs defs n off xs G An σ capped, σ'.Passes ShapeTest.kept := by
+    ∀ σ' ∈ matchActModE T acs defs n xs G An σ capped, σ'.Passes ShapeTest.kept := by
   intro σ' h
-  have hN := normActPat_kept hlaw off (A := resolveAct defs n (G.subst σ.toSubst))
+  have hN := normActPat_kept hlaw (A := resolveAct defs n (G.subst σ.toSubst))
     (resolveAct_passes hdefs n (GActionPattern.passes_subst hσ.toSubst G hG))
   unfold matchActModE at h
   dsimp only at h
-  generalize normActPat T off (resolveAct defs n (G.subst σ.toSubst)) = A at h hN
+  generalize normActPat T (resolveAct defs n (G.subst σ.toSubst)) = A at h hN
   cases A <;> cases An
   all_goals try first
     | (simp at h; done)
