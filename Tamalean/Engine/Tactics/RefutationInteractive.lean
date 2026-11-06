@@ -87,7 +87,9 @@ context are closed there (`closeWithLeafPlan`).
   top conjunct by conjunct (`conjunctGoals?`).
 
 All soundness rests on verified lemmas: `checkReductionR_step` for a step, `checkLeafPlan_sound`
-for a plan, and `checkLeafPlan_sound_all` over every trace.  The search (`RefutationSearch`) stays untrusted — it only
+for a plan, `checkLeafPlan_sound_all` over every trace, and `checkLeafPlanPiece_sound` for a
+piece of a large plan the kernel checks in a declaration of its own
+(`tamalean.kernelPieceNodes`).  The search (`RefutationSearch`) stays untrusted — it only
 *chooses* moves and hints, running compiled in the elaborator, and none of its code appears in a
 proof: every applied step is re-checked by the kernel, and every leaf closed in Lean's context is
 a theorem the kernel checks.
