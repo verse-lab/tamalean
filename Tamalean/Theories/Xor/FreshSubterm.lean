@@ -3,7 +3,7 @@ module
 public import Tamalean.Theories.Xor.Composable
 import Tamalean.Core.Theory.FreshSubtermSound
 public import Tamalean.Theories.Xor.Theory
-public import Tamalean.Engine.Theory.FreshSubterm
+public import Tamalean.Engine.Theory.Theory
 
 /-!
 # The subterm freshness law for xor

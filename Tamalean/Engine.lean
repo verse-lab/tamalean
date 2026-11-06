@@ -107,7 +107,6 @@ public import Tamalean.Engine.Theory.DestructorConservative
 public import Tamalean.Engine.Theory.DestructorLayer
 public import Tamalean.Engine.Theory.DestructorMatch
 public import Tamalean.Engine.Theory.FreshSubst
-public import Tamalean.Engine.Theory.FreshSubterm
 public import Tamalean.Engine.Theory.GroundLayer
 public import Tamalean.Engine.Theory.LayerAtoms
 public import Tamalean.Engine.Theory.NormalizationSpec

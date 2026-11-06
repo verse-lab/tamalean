@@ -3,7 +3,7 @@ module
 import Tamalean.Engine.Theory.DestructorLayer
 import Tamalean.Engine.Theory.Spine
 public import Tamalean.Engine.Theory.NormalizationSpec
-import Tamalean.Engine.Theory.FreshSubterm
+import Tamalean.Engine.Theory.Theory
 public import Tamalean.Engine.Theory.RTheory
 public import Tamalean.Engine.Syntax.Rewrite
 public import Tamalean.Engine.Theory.DestructorMatch

@@ -233,6 +233,8 @@ theorem Constraint.substituteNormal_holds (registry : GRuleRegistry Sig) (dt : G
   · exact Iff.rfl
   split
   · exact Iff.rfl
+  split
+  · exact Constraint.substitute_holds registry dt h iv c
   · exact (Constraint.holds_toNormal registry dt tv iv _).trans
       (Constraint.substitute_holds registry dt h iv c)
 
@@ -543,6 +545,8 @@ theorem Constraint.mem_termMetas_substituteNormal (T : GTheory Sig) {x : TermMet
   · exact .inl hm
   split at hm
   · exact .inl hm
+  split at hm
+  · exact Constraint.mem_termMetas_substitute T hm
   · exact Constraint.mem_termMetas_substitute T (Constraint.mem_termMetas_toNormal T hm)
 
 /-- A slot of a constraint with `?x` replaced, as the checker writes it, is one of the
@@ -558,6 +562,8 @@ theorem Constraint.mem_timeMetas_substituteNormal (T : GTheory Sig) {x : TermMet
   · exact hy
   split at hy
   · exact hy
+  split at hy
+  · exact Constraint.mem_timeMetas_substitute T hy
   · rw [Constraint.timeMetas_toNormal] at hy
     exact Constraint.mem_timeMetas_substitute T hy
 

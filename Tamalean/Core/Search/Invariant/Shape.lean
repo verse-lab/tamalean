@@ -1122,14 +1122,6 @@ theorem DataPass.app (hdata : DataPass P) {f : Sig.FunSym} {n : Nat}
   simp only [GTermPattern.passes_func, List.length_replicate, Bool.and_eq_true] at this
   exact this.1
 
-/-- The names of an application are those of its arguments. -/
-theorem _root_.Tamalean.Core.GTermPattern.leaves_func (f : Sig.FunSym)
-    (args : List Sig.GTermPattern) : (GTermPattern.func f args).leaves = args.flatMap (·.leaves) := by
-  show GTermPattern.leavesList args = _
-  induction args with
-  | nil => rfl
-  | cons a as ih => simp [GTermPattern.leavesList, ih]
-
 /-- **Every name of a pattern that passes the test passes its test on leaves.** -/
 theorem leaf_of_mem_leaves : ∀ {t : Sig.GTermPattern}, t.passes P = true →
     ∀ {x : Sig.GTerm}, x ∈ t.leaves → P.leaf x = true := by

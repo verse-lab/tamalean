@@ -26,6 +26,14 @@ open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
 
+/-- The names of an application are those of its arguments. -/
+theorem _root_.Tamalean.Core.GTermPattern.leaves_func (f : Sig.FunSym)
+    (args : List Sig.GTermPattern) : (GTermPattern.func f args).leaves = args.flatMap (·.leaves) := by
+  show GTermPattern.leavesList args = _
+  induction args with
+  | nil => rfl
+  | cons a as ih => simp [GTermPattern.leavesList, ih]
+
 /-- **The open normal form of a pattern evaluates like the pattern**, up to the carrier's
 normalizer, at every valuation: its encoding normalizes as the pattern's does (encoding a term
 read back gives the term), and by the open-comparison law the two normal forms stay equal with

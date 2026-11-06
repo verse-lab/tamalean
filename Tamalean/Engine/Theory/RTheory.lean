@@ -90,6 +90,12 @@ structure RTheory (TSig : GTermSignature) where
   alienHead_sound : alienHead = true → NormOpaqueOccurs (norm top) (fun f => !isOpaque f) := by
     intro h
     simp at h
+  /-- whether the subterm freshness law is known: a fresh atom of the normal form of an
+  application is one of the normal form of an argument (`NormFreshSubterm`) -/
+  freshKept : Bool := false
+  freshKept_sound : freshKept = true → NormFreshSubterm (norm top) := by
+    intro h
+    simp at h
   /-- the tables of variants the theory has the two laws for (`GTheory.variants`), the covering
   law also in the form a layer of destructor or ground equations keeps: in every closed set of
   normal forms (`SymbolVariants.CoverIn`); over symbols of the theory only, and with the

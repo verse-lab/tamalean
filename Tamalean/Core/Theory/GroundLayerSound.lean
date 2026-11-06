@@ -4,7 +4,7 @@ public import Tamalean.Engine.Theory.GroundLayer
 public import Tamalean.Core.Theory.DestructorLayerSound
 import Tamalean.Core.Theory.DestructorAlienHead
 import Tamalean.Core.Theory.FreshSubtermSound
-public import Tamalean.Engine.Theory.FreshSubterm
+public import Tamalean.Engine.Theory.Theory
 import Tamalean.Core.ModuloE.EquationsSound
 import Tamalean.Core.Theory.DestructorMatchSound
 import Tamalean.Core.Theory.VariantsSound
@@ -767,6 +767,38 @@ theorem groundTop_towerHead (f : TSig.FunSym) (h : B.towerHead f = true) :
   simp only [groundTop, ruleFor_of_not_opaque B G hG hop]
   exact ht a ha w e
 
+/-- **Normalization never invents a fresh atom as a subterm**, through the ground layer.  A
+ground result has no atom but a constant; everything else is `B`'s alien law (a fresh atom is
+alien to every theory). -/
+theorem groundTop_normFreshSubterm : NormFreshSubterm (norm (groundTop B G)) := by
+  intro f args n h
+  rw [norm_func] at h
+  set cs := args.map (norm (groundTop B G)) with hcs
+  have hcsB : ∀ c ∈ cs, Canon B.top c := canon_b_of_norm B G hB hG args
+  suffices ∃ c ∈ cs, (GTerm.fresh n).IsSubterm c by
+    obtain ⟨c, hcmem, hsub⟩ := this
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcmem
+    exact ⟨a, ha, hsub⟩
+  cases hfr : G.ruleFor f with
+  | some r =>
+      obtain ⟨hr, rfl⟩ := G.ruleFor_some hfr
+      cases hm : dmatchList r.args cs [] with
+      | some σ =>
+          rw [groundTop_of_match B G hfr hm] at h
+          exact absurd h (ground_no_fresh B G hG hr n)
+      | none =>
+          rw [groundTop_of_nomatch B G hfr hm,
+            B.top_eq_of_opaque (hG.head_opaque r hr) hcsB] at h
+          exact GTerm.IsSubterm.fresh_func h
+  | none =>
+      rw [groundTop_of_none B G hfr] at h
+      cases hop : B.isOpaque f with
+      | true =>
+          rw [B.top_eq_of_opaque hop hcsB] at h
+          exact GTerm.IsSubterm.fresh_func h
+      | false =>
+          exact hB.alien_subterm f hop cs hcsB _ h fun _ _ heq => by cases heq
+
 /-- **The combined rewrite theory**: `B`'s AC part, `B`'s rules together with the ground
 equations, and the combined constructor — certified. -/
 def _root_.Tamalean.Core.RTheory.withGround : RTheory TSig where
@@ -788,6 +820,8 @@ def _root_.Tamalean.Core.RTheory.withGround : RTheory TSig where
   gated := groundTop_gated B G hB hG
   towerHead := B.towerHead
   towerHead_sound := groundTop_towerHead B G hG
+  freshKept := true
+  freshKept_sound := fun _ => groundTop_normFreshSubterm B G hB hG
   variants := B.variants
   variants_sound := fun _ h => groundTop_variants B G hB hG h
   topVariants := G.variants
@@ -863,38 +897,6 @@ theorem groundTop_argwise (g : TSig.FunSym) (hg : (!groundOpaque B G g) = false)
     (args : List (GTerm TSig)) :
     norm (groundTop B G) (.func g args) = .func g (args.map (norm (groundTop B G))) :=
   (groundTop_gated B G hB hG).argwise g (by simpa using hg) args
-
-/-- **Normalization never invents a fresh atom as a subterm**, through the ground layer.  A
-ground result has no atom but a constant; everything else is `B`'s alien law (a fresh atom is
-alien to every theory). -/
-theorem groundTop_normFreshSubterm : NormFreshSubterm (norm (groundTop B G)) := by
-  intro f args n h
-  rw [norm_func] at h
-  set cs := args.map (norm (groundTop B G)) with hcs
-  have hcsB : ∀ c ∈ cs, Canon B.top c := canon_b_of_norm B G hB hG args
-  suffices ∃ c ∈ cs, (GTerm.fresh n).IsSubterm c by
-    obtain ⟨c, hcmem, hsub⟩ := this
-    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcmem
-    exact ⟨a, ha, hsub⟩
-  cases hfr : G.ruleFor f with
-  | some r =>
-      obtain ⟨hr, rfl⟩ := G.ruleFor_some hfr
-      cases hm : dmatchList r.args cs [] with
-      | some σ =>
-          rw [groundTop_of_match B G hfr hm] at h
-          exact absurd h (ground_no_fresh B G hG hr n)
-      | none =>
-          rw [groundTop_of_nomatch B G hfr hm,
-            B.top_eq_of_opaque (hG.head_opaque r hr) hcsB] at h
-          exact GTerm.IsSubterm.fresh_func h
-  | none =>
-      rw [groundTop_of_none B G hfr] at h
-      cases hop : B.isOpaque f with
-      | true =>
-          rw [B.top_eq_of_opaque hop hcsB] at h
-          exact GTerm.IsSubterm.fresh_func h
-      | false =>
-          exact hB.alien_subterm f hop cs hcsB _ h fun _ _ heq => by cases heq
 
 theorem withGround_opaque_occurs :
     NormOpaqueOccurs (RTheory.withGround B G hB hG).rNorm

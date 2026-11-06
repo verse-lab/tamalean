@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Engine.Theory.FreshSubterm
+public import Tamalean.Engine.Theory.Theory
 public import Tamalean.Core.Theory.DestructorLayerSound
 public import Tamalean.Core.Theory.ACComposable
 
@@ -37,7 +37,7 @@ The concrete theories (`Tamalean/Theories/DHGroup/FreshSubterm.lean`,
 `NormFreshSubterm.subterm_of_norm` is its closed form: for a
 normalizer that fixes the atoms, `~n ⊑ nrm t → ~n ⊑ t` for *every* term `t`.
 
-The definitions it is about are in `FreshSubterm.lean`.
+The law is defined in `Theory.lean`, next to the weak law `NormFreshOccurs`.
 -/
 
 public section
@@ -47,14 +47,6 @@ namespace Tamalean.Core
 open Normalization
 
 variable {TSig : GTermSignature}
-
-/-- A fresh atom inside an application sits inside one of its arguments (`refl` is
-impossible: `~n` is not an application). -/
-theorem GTerm.IsSubterm.fresh_func {n : Nat} {f : TSig.FunSym} {args : List (GTerm TSig)}
-    (h : (GTerm.fresh n).IsSubterm (.func f args)) :
-    ∃ a ∈ args, (GTerm.fresh n).IsSubterm a := by
-  cases h with
-  | func ha hsub => exact ⟨_, ha, hsub⟩
 
 /-! ## 1. Sanity: it is a generalization -/
 
@@ -114,26 +106,6 @@ atom is neither an application nor foreign-headed, so the side condition is vacu
 opaque symbol, `R.gated.argwise` makes the normalizer argument-wise, so the fresh atom sits
 in a normalized argument directly.  Nothing else is needed. -/
 
-/-- **The generic law.**  Every composable rewrite theory modulo AC never invents a fresh
-atom as a subterm. -/
-theorem RTheory.Composable.normFreshSubterm {R : RTheory TSig} (hc : R.Composable) :
-    NormFreshSubterm R.rNorm := by
-  intro f args n h
-  change (GTerm.fresh n).IsSubterm (norm R.top (.func f args)) at h
-  show ∃ a ∈ args, (GTerm.fresh n).IsSubterm (norm R.top a)
-  cases hf : R.isOpaque f with
-  | true =>
-      rw [R.gated.argwise f hf args] at h
-      obtain ⟨c, hcm, hsub⟩ := GTerm.IsSubterm.fresh_func h
-      obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcm
-      exact ⟨a, ha, hsub⟩
-  | false =>
-      rw [norm_func] at h
-      obtain ⟨c, hcm, hsub⟩ :=
-        hc.alien_subterm f hf _ _ h (fun _ _ heq => by cases heq)
-      obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcm
-      exact ⟨a, ha, hsub⟩
-
 /-- The AC engine at **any** spec: one AC symbol, several, or none. -/
 theorem AC.acNorm_normFreshSubterm (A : AC.ACSpec TSig) : NormFreshSubterm (AC.acNorm A) :=
   (AC.ofAC_composable A).normFreshSubterm
@@ -164,44 +136,6 @@ variable (R : RTheory TSig) (D : DestructorRules TSig)
 variable (hc : R.Composable) (hd : D.DisjointFrom R)
 
 include hc hd
-
-/-- The combined constructor inherits the subterm law from `R.top`. -/
-theorem destrTop_normFreshSubterm (hR : NormFreshSubterm R.rNorm) :
-    NormFreshSubterm (norm (destrTop R D)) := by
-  intro f args n h
-  rw [norm_func] at h
-  set cs := args.map (norm (destrTop R D)) with hcs
-  have hcsC : ∀ c ∈ cs, Canon (destrTop R D) c := by
-    intro c hc'
-    obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
-    exact canon_norm (destrTop_topCanon R D hc hd) a
-  have hcsR : ∀ c ∈ cs, Canon R.top c := fun c h' => canon_c_to_r R D (hcsC c h')
-  suffices ∃ c ∈ cs, (GTerm.fresh n).IsSubterm c by
-    obtain ⟨c, hcmem, hsub⟩ := this
-    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcmem
-    exact ⟨a, ha, hsub⟩
-  cases hf : D.ruleFor f with
-  | some r =>
-      obtain ⟨hr, rfl⟩ := D.ruleFor_some hf
-      cases hm : dmatchList r.args cs [] with
-      | some σ =>
-          rw [destrTop_of_match R D hf hm] at h
-          obtain ⟨c, hcmem, hsub⟩ := match_result_subterm D hr hm
-          exact ⟨c, hcmem, h.trans hsub⟩
-      | none =>
-          rw [destrTop_of_nomatch R D hf hm,
-            top_opaque_id R (hd.head_opaque r hr) hcsR] at h
-          exact GTerm.IsSubterm.fresh_func h
-  | none =>
-      rw [destrTop_of_none R D hf] at h
-      have hmap : cs.map (norm R.top) = cs :=
-        (List.map_congr_left fun c h' => canon_norm_eq (hcsR c h')).trans (List.map_id _)
-      obtain ⟨c, hcmem, hsub⟩ := hR f cs n (by
-        change (GTerm.fresh n).IsSubterm (norm R.top (.func f cs))
-        rw [norm_func, hmap]; exact h)
-      refine ⟨c, hcmem, ?_⟩
-      change (GTerm.fresh n).IsSubterm (norm R.top c) at hsub
-      rwa [canon_norm_eq (hcsR c hcmem)] at hsub
 
 /-- **Every folded model** — a composable builtin plus its own destructor equations — never
 invents a fresh atom as a subterm.  No hypothesis beyond what `withDestructors` already

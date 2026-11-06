@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Proof.Constraints.OpenEquality
 public import Tamalean.Engine.Proof.Constraints.Constraint
+public import Tamalean.Engine.Proof.Checker.Substitute
 
 /-!
 # Rewriting a term of a context into its normal form
@@ -65,11 +66,6 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
-
-/-- **The open pattern is normal**: its encoding, every atom the normalizer's atom it encodes to
-(`GTermPattern.encode`), is a normal form of the carrier. -/
-def openNormal (T : GTheory Sig) (p : Sig.GTermPattern) : Bool :=
-  decide (T.normTerm p.encode = p.encode)
 
 /-- **A formula with every occurrence of `p` replaced by `q`**, in every atom and under every
 binder. -/
