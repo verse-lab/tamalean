@@ -1898,6 +1898,8 @@ whole 15.1 s and 5.6 GB, in pieces of at most 200 nodes 14.0 s and 2.9 GB, of
 at most 100 nodes 13.9 s and 1.9 GB; WireGuard's step lemmas 1 and 2 of
 `sources` (1251 and 1370 nodes), whole stopped past 10 GB, in pieces of at most
 200 nodes 42.5 s and 2.4 GB, and 111 s and 5.3 GB.
+Source tables are not cut: the plan of each entry is still checked in one
+declaration (WireGuard's raw constructor table: 423 to 597 nodes, 2.7 GB).
 
 On the constraints the search names a closer costs little: of 1 to 8
 constraints of leaves of up to some two hundred, where the syntactic closer
