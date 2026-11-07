@@ -5308,14 +5308,14 @@ move, where `fuelOut` is false, or a move that costs fuel, where it is true
 the search defers the move to a later tier. -/
 theorem synthPlanE_stuck_attack {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (S : Scope registry D ctx₀ heads fresh order)
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (S : Scope registry D ctx₀ heads R F)
     (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry D lemmas ctx₀ φ)
     {fuel : Nat} {ls : List (OpenLeaf Sig)} (h : synthPlanE registry D fuel ctx₀ = .error ls)
     {l : OpenLeaf Sig} (hl : l ∈ ls) (hf : l.fuelOut = false) :
-    AttackAt registry D φ heads fresh order l := by
+    AttackAt registry D φ heads R F l := by
   obtain ⟨hreach, ⟨hstuck, -⟩ | ⟨-, hout⟩⟩ := (synthPlanE_leaves h).2 l hl
   · obtain ⟨hopen, hnone⟩ := searchStep_eq_stuck hstuck
     cases hfl : leafFailure registry D lemmas l.reset with
@@ -5412,9 +5412,9 @@ Proved from the attack such a leaf gives (`synthPlanE_stuck_attack`) and from wh
 takes of that leaf (`certifyData_trace`). -/
 theorem certifyData_first_stuck {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (S : Scope registry D ctx₀ heads fresh order)
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (S : Scope registry D ctx₀ heads R F)
     (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry D lemmas ctx₀ φ)
     {fuel : Nat}
