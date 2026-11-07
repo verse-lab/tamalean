@@ -14,14 +14,15 @@ meta import Tamalean.Theories
 /-!
 # The sources an invariant proves, as graph sources
 
-* **The exposure analysis** on LAK06 (`Examples/Xor`), its source over every trace: at the
-  reader's challenge `~r0`, logged as `KU` at a slot without a node in a context with the step of
-  `initiatereader` that drew it, the graph source gives two cases: the step at the `KU`'s slot a
-  `coerce` or a construction of `⊕` (whose application can be `~r0`), each with the witness, a
-  step of `initiatereader` before it with the name at the site the rule pins fresh.  A term the
-  context pins as no honest name, and a slot with a node, get none.  For its criteria LAK06
-  registers the table entry of `KU` of a fresh name instead (`ExposureLaw.freshTable`), whose
-  cases receive the outputs and unfold the chains.
+* **The exposure analysis** on LAK06's table (`Examples/Xor`), with `⊕` and the projections as
+  collapsing symbols: at the reader's challenge `~r0`, logged as `KU` at a slot without a node in
+  a context with the step of `initiatereader` that drew it, the graph source gives two cases: the
+  step at the `KU`'s slot a `coerce` or a construction of `⊕` (whose application can be `~r0`),
+  each with the witness, a step of `initiatereader` before it with the name at the site the rule
+  pins fresh.  A term the context pins as no honest name, and a slot with a node, get none.
+  LAK06 registers no graph source over every trace, where `certify_all_traces` proves a lemma
+  without one; for its criteria it registers the table entry of `KU` of a fresh name
+  (`ExposureLaw.freshTable`), whose cases receive the outputs and unfold the chains.
 * **The keyed origin** on `dh.spthy`'s base model (`Examples/DH`): `KU(sign(?0, ?1))` has the
   construction of `sign` at the goal, and for each other step that can log it (a `coerce`, a
   construction of `exp`, `mult` or `inv`) the step of each rule that sends a signature
@@ -74,9 +75,14 @@ private def ctx : Ctx S :=
   [.node ⟨0⟩ (Node.ofSubst initiatereader fun x => .metaVar x),
    Constraint.observed (.KU (mv 1)) ⟨1⟩]
 
-/-- The cases the model's graph sources give at `KU(?1)` logged at `#1`. -/
+/-- The exposure analysis as a graph source on LAK06's table, with the symbols at which the
+carrier is not argument-wise (`⊕` and the projections) as collapsing symbols. -/
+private abbrev exposure : GraphSource S :=
+  Exposure.graphSource registry (fun f => !registry.theory.argwise f) ExposureLaw.table
+
+/-- The cases it gives at `KU(?1)` logged at `#1`. -/
 private def cases? : Option (List (Supply × Ctx S)) :=
-  graphActionCases? registry ExposureLaw.graphSources (Supply.ofCtx ctx) ctx ⟨1⟩ (.KU (mv 1))
+  graphActionCases? registry [exposure] (Supply.ofCtx ctx) ctx ⟨1⟩ (.KU (mv 1))
 
 /-- The rules of the nodes of a case, in order. -/
 private def nodeRules (c : Ctx S) : List String :=
@@ -102,17 +108,24 @@ private def nodeRules (c : Ctx S) : List String :=
     | _ => none)) == some [[mv 1]]
 
 -- A term the context does not pin as an honest name gets no case: the source declines.
-#guard (graphActionCases? registry ExposureLaw.graphSources (Supply.ofCtx ctx) ctx ⟨1⟩
+#guard (graphActionCases? registry [exposure] (Supply.ofCtx ctx) ctx ⟨1⟩
   (.KU (mv 0))).isNone
 
 -- At a slot with a node the graph sources read nothing.
-#guard (graphActionCases? registry ExposureLaw.graphSources (Supply.ofCtx ctx) ctx ⟨0⟩
+#guard (graphActionCases? registry [exposure] (Supply.ofCtx ctx) ctx ⟨0⟩
   (.KU (mv 1))).isNone
 
-/-- The model registers the analysis as its graph source, with its certificate. -/
-example : DefaultGraphSources.sources (registry := registry) = ExposureLaw.graphSources := rfl
+-- Over every trace the model registers no graph source, so `certify_all_traces` reads none.
+open Lean Meta in
+run_meta do
+  if (← synthInstance? (← mkAppM ``DefaultGraphSources
+      #[mkConst ``Tamalean.Examples.Xor.LAK06.registry])).isSome then
+    throwError "LAK06 registers graph sources over every trace"
 
-example : CertifiedGraphSources registry ExposureLaw.graphSources := inferInstance
+/-- So `certify_all_traces` searches and checks with no graph source on LAK06: a key is created
+once, over every trace. -/
+example : tamarinProperty All k #i #j. Create(k) @ #i & Create(k) @ #j ==> #i = #j := by
+  certify_all_traces
 
 /-- The same context with the name sorted fresh, as the `fr` node of the step that takes it brings
 (`withExploit`): the table entry of a fresh name asks it. -/
@@ -160,9 +173,9 @@ private theorem xorRulesPass : Search.RulesPass ShapeTest.scope registry :=
 #guard Exposure.witnessesFollowedB ExposureLaw.table
 
 /-- **The exposure analysis keeps the invariant of the completeness statements on LAK06**
-(`GraphSource.KeepsInvariant`), in the form `certify` reads (a `coerce` at the goal) and over
-every trace (also a construction of `⊕`, with the equation of the name with `?a ⊕ ?b`): its table
-is the analysis's, its witnesses log actions, and the registry has the attacker's rules, sort
+(`GraphSource.KeepsInvariant`), without collapsing symbols (a `coerce` at the goal) and with them
+(also a construction of `⊕`, with the equation of the name with `?a ⊕ ?b`): its table is the
+analysis's, its witnesses log actions, and the registry has the attacker's rules, sort
 conditions on variables as side conditions, and evidence that logs every `KU` premise. -/
 example :
     (Exposure.graphSource registry (fun _ => false) ExposureLaw.table).KeepsInvariant registry ∧
