@@ -2408,16 +2408,16 @@ Limitations:
   keeps the equation between the two where the conclusion is the premise only
   modulo the theory. Where no move solves that equation (under xor, one over
   summands that are pairwise apart, §1.2; Tamarin unifies the two modulo the
-  theory), the leaf is not solved and gives no trace. Known cases: an output of
-  a covering exposure case in the xor pair-gap model (below), and in Tamarin's
+  theory), the leaf is not solved and gives no trace. Known case: in Tamarin's
   `minimal_multiset.spthy`, whose `Reachable` `certify` does not prove, the
   rule's output `~x' ++ $A` against the `~x ++ y` from which the attacker
   learns `~x` (the solution `~x' = ~x`, `y = $A` makes the step the one that
   chose `~x`);
 - **attack extraction.** When its search fails, `certify` builds a trace from
-  each open leaf in turn, in the order in which a failure is reported
-  (`SolvedForm.build`, `Tamalean/Engine/Search/SolvedForm.lean`), and reports
-  the first as an attack once the kernel has run the witness check on it
+  the first leaf the search stopped at for want of a move, and from no other; a
+  leaf where the fuel ran out gets none (`SolvedForm.build`,
+  `Tamalean/Engine/Search/SolvedForm.lean`). It reports that trace as an attack
+  once the kernel has run the witness check on it
   (`Witness.check`, as `witness` does; for a lemma stated over the traces the
   built-in criteria keep also `Witness.nonRedundantB`, those criteria decided
   on the witness and proved sound for them; for a lemma stated over the traces
