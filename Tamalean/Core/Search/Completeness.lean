@@ -5261,7 +5261,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
             -- its `KD` to its `KU` closes a cycle of orderings
             obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
             have hcyc := VariableWalk.cyclicOrder_of_kdOfVariable S.model.carrierFacts.terms
-              F.construction.grounded S.criteria.ruleOk
+              F.construction.grounded
               (GRuleRegistry.kuLogged_of_B S.model.kuLogged) S.criteria.kuUnique
               S.criteria.unions ho.invariant (certificate_nodes hc) hff hp
             exact closed (by unfold leafCloses; simp [hcyc])
