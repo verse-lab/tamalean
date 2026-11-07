@@ -32,11 +32,6 @@ meta import Tamalean.Theories
   `dh.spthy`'s base model, in the form `certify` reads, the scope admits it as a graph source
   (`GraphScope`) with its certificate over the traces the model's criteria keep
   (`SourcesCertified`).
-* **For the criteria's traces** the exposure analysis has a form without the constructions at the
-  theory's symbols at the goal, which normal construction rules out there: on LAK06 no case of
-  `⊕`.  Its certificate follows from the one over every trace (`GraphSource.ExtendsOn.of_union`),
-  the model checking that the constructions left out are at the theory's symbols
-  (`stepsAreTheoryConstructions`).
 * **A step without actions**: no case of the keyed origin has a step that logs no action, reads
   or concludes a `KD`, and has no edge or chain from its slot; a step of `dh.spthy`'s
   `Alice_send`, which logs no action and neither reads nor concludes a `KD`, is followed in every
@@ -155,10 +150,6 @@ example : CertifiedGraphSourcesOn registry
     ExposureLaw.graphSourcesUnderCriteria :=
   inferInstance
 
--- The construction of `⊕` is at a symbol of the theory, which normal construction knows.
-#guard stepsAreTheoryConstructions registry
-  (Exposure.collapseStep fun f => !registry.theory.argwise f) registryNormalConstruction.inT
-
 /-! ### The exposure analysis keeps the invariant -/
 
 /-- LAK06's rules pass the shape tests of the scope: no destructor, every application at its
@@ -248,12 +239,6 @@ example : CertifiedGraphSourcesOn baseRegistry
     (HasRedundancyCriteria.criteria (registry := baseRegistry)).NonRedundant
     PossibilityLaw.graphSourcesUnderCriteria :=
   inferInstance
-
--- The constructions the exposure analysis leaves out for the criteria's traces are at the
--- theory's symbols.
-#guard stepsAreTheoryConstructions baseRegistry
-  (Exposure.collapseStep fun f => !baseRegistry.theory.argwise f)
-  baseRegistryDeductionOrder.deduction.normal.inT
 
 /-! ### A step without actions, with nothing after it -/
 
@@ -426,12 +411,6 @@ info: 'Tamalean.Test.Sources.InvariantGraphSources.keyGraphSource_keepsInvariant
 -/
 #guard_msgs in
 #print axioms keyGraphSource_keepsInvariant
-
-/--
-info: 'Tamalean.Core.Exposure.graphSource_optimized_extendsOn' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Exposure.graphSource_optimized_extendsOn
 
 /--
 info: 'Tamalean.Core.Exposure.graphSource_keepsInvariant' depends on axioms: [propext, Classical.choice, Quot.sound]

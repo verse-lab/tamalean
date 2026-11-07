@@ -263,7 +263,6 @@ import all Tamalean.Theories.DHGroup.Deduction
 import all Tamalean.Theories.DHGroup.DeductionClosure
 import all Tamalean.Theories.DHGroup.DeductionOrder
 import all Tamalean.Theories.DHGroup.DeductionPatterns
-import all Tamalean.Theories.DHGroup.Exposure
 import all Tamalean.Theories.DHGroup.FactorInvariant
 import all Tamalean.Theories.DHGroup.Factors
 import all Tamalean.Theories.DHGroup.FreshNames

@@ -70,9 +70,6 @@ The witness is the site's step, as a node before the goal (`siteGraphCase`): the
 site, with the queried name at the site where the rule pins it fresh.  The `coerce`'s `KD`
 premise stays open: what solves it is left to the search, and a leaf where it stays open is not
 solved.
-With no collapsing symbol (`collapse := fun _ => false`) the source is the one for the traces
-normal construction keeps, where no construction at a symbol of the theory logs a name: the
-steps it leaves out are those `collapseStep` keeps.
 
 The proofs about these definitions are in `ExposureCoverSound.lean`, and those about the graph
 source in `ExposureGraphSound.lean`.
@@ -346,9 +343,8 @@ def exposureTable (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (unions : L
 /-! ## The analysis as a graph source -/
 
 /-- **The collapse law of a carrier**: an application of a symbol that `collapse` leaves out
-never normalizes to a fresh name.  Every symbol at which the carrier normalizes argument-wise has
-it (`collapseLaw_of_argwise`), and so has every constructor of a carrier without a collapsing
-constructor law (`collapseLaw_of_freshSafeOnConstructors`).  The symbols of xor and of
+never normalizes to a fresh name.  Every constructor of a carrier without a collapsing
+constructor law has it (`collapseLaw_of_freshSafeOnConstructors`).  The symbols of xor and of
 Diffie-Hellman do not: `x ⊕ y` and `inv(inv(x))` can be a fresh name. -/
 def CollapseLaw (T : GTheory Sig) (collapse : Sig.FunSym → Bool) : Prop :=
   ∀ f, collapse f = false → ∀ args, ¬ (T.normTerm (.func f args)).IsFresh
@@ -366,16 +362,6 @@ def nameStep (collapse : Sig.FunSym → Bool) (Rs R : GLawfulProtocolRule Sig) :
   | .func f ps => collapse f && !ps.isEmpty
   | .fresh _ => true
   | .const _ => false
-
-/-- **The steps at the goal that only the collapse law adds**: an action `KU(f(…))` of an
-application of arguments of a symbol `collapse` names.  The source without them
-(`graphSource` with `collapse := fun _ => false`) is certified over the traces normal
-construction keeps (`graphSource_optimized_extendsOn`), where every such step is a construction
-at a symbol of the theory (`stepsAreTheoryConstructions`). -/
-def collapseStep (collapse : Sig.FunSym → Bool) (_ : GLawfulProtocolRule Sig) :
-    Sig.GTermPattern → Bool
-  | .func f ps => collapse f && !ps.isEmpty
-  | _ => false
 
 /-- **The instance of a site's witness**: the queried name, `?0`, at the site where the rule pins
 it fresh (`pinned`), and a new metavariable `?(1 + x)` for every other parameter `x`. -/
