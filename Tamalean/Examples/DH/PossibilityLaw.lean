@@ -3,12 +3,10 @@ module
 public import Tamalean.Examples.DH.SignatureCheck
 public import Tamalean.Examples.DH.Types
 public import Tamalean.Theories.DHGroup.PossCover
-public import Tamalean.Core.Proof.Invariants.ExposureGraphSound
 public import Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
 meta import Tamalean.Examples.DH.SignatureCheck
 meta import Tamalean.Examples.DH.Types
 meta import Tamalean.Theories.DHGroup.PossCover
-meta import Tamalean.Core.Proof.Invariants.ExposureGraphSound
 meta import Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
 import Tamalean.Theories
 meta import Tamalean.Theories
@@ -37,7 +35,7 @@ reads, the sources of a signature and of a fresh name are Tamarin's refined sour
 entries of `KU(sign(?0, ?1))` and of `KU(?0)` for a fresh name, refined by the sources lemma
 `types` (`signatureTable`, `freshTable`).  Over every trace, which `certify_all_traces` reads,
 the tables have no entry (they need the criteria), and the signature source of
-`SignatureCheck.lean` and the exposure analysis of `ExposureLaw.lean` answer instead.
+`SignatureCheck.lean` answers instead; no source there answers `KU` of a fresh name.
 -/
 
 public section
@@ -97,18 +95,19 @@ def table : PosTable protocolSig PC :=
 theorem table_valid : coverCheck (domain view) names table baseRegistry.rules = true := by
   decide
 
+/-- Every `Fr` conclusion of the registry carries the side condition that its payload is a fresh
+name. -/
+theorem payload : baseRegistry.freshPayloadCheck = true := by decide
+
 /-- The carrier: Tamarin's DH theory with the model's destructor equations. -/
 theorem carrier : DHCarrier baseRegistry.theory view.S :=
   DHCarrier.ofWithDestructors theorySymbols _ _ _
 
 open Tamalean.Core.Refutation.Checker in
 /-- **The graph sources for `DH.baseRegistry` over every trace**, of `KU` actions: the signature
-source (`SignatureCheck`), the exposure analysis, whose collapsing symbols are those the carrier
-does not normalize argument-wise (`exp`, `mult`, `inv`, the destructors), and the possibility
-analysis. -/
+source (`SignatureCheck`) and the possibility analysis. -/
 @[expose] def graphSources : List (GraphSource protocolSig) :=
   [KeyedOrigin.graphSource baseRegistry SignatureCheck.view,
-   Exposure.graphSource baseRegistry (fun f => !baseRegistry.theory.argwise f) ExposureLaw.table,
    keyGraphSource baseRegistry view.S names]
 
 open Tamalean.Core.Refutation.Checker in
@@ -121,15 +120,10 @@ instance : CertifiedGraphSources baseRegistry graphSources :=
   ⟨by
     simp only [graphSources, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
       forall_eq]
-    refine ⟨fun hv hn => ?_, fun hv hn => ?_, fun hv hn => ?_⟩
+    refine ⟨fun hv hn => ?_, fun hv hn => ?_⟩
     · exact KeyedOrigin.graphSource_extendsOn SignatureCheck.checked (fun _ => True) hv hn
-    · exact Exposure.graphSource_extendsOn baseRegistry ExposureLaw.dhOpen ExposureLaw.law
-        ExposureLaw.noUnion ExposureLaw.consts ExposureLaw.payload ExposureLaw.frFromFresh
-        (Exposure.collapseLaw_of_argwise (collapse := fun f => !baseRegistry.theory.argwise f) _
-          fun f hf => by simpa using hf)
-        ExposureLaw.table_valid (fun _ => True) hv hn
     · exact keyGraphSource_extendsOn baseRegistry view carrier rfl names table table_valid
-        ExposureLaw.payload ExposureLaw.frFromFresh (fun _ => True) hv hn⟩
+        payload SignatureCheck.frFromFresh (fun _ => True) hv hn⟩
 
 /-- `lemma types [sources]` of `dh.spthy`, proved by hand over the base model
 (`Types.types_checker`), ready to be seeded. -/
@@ -179,6 +173,6 @@ instance : CertifiedGraphSourcesOn baseRegistry
     · exact SourceEntry.graphSourcesExtendOn baseRegistry _ signatureTable.checked g hg
     · exact SourceEntry.graphSourcesExtendOn baseRegistry _ freshTable.checked g hg
     · exact fun hv hn => keyGraphSource_extendsOn baseRegistry view carrier rfl names table
-        table_valid ExposureLaw.payload ExposureLaw.frFromFresh _ hv hn⟩
+        table_valid payload SignatureCheck.frFromFresh _ hv hn⟩
 
 end Tamalean.Examples.DH.PossibilityLaw

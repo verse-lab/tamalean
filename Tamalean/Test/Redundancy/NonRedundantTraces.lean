@@ -211,7 +211,6 @@ import all Tamalean.Core.Theory.TheorySound
 import all Tamalean.Core.Theory.UnionNormalForm
 import all Tamalean.Core.Theory.VariantsSound
 import all Tamalean.Examples.DH.Certified
-import all Tamalean.Examples.DH.ExposureLaw
 import all Tamalean.Examples.DH.Model
 import all Tamalean.Examples.DH.Modulo
 import all Tamalean.Examples.DH.PossibilityLaw

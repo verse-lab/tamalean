@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Examples.DH.ExposureLaw
+public import Tamalean.Examples.DH.Types
 public import Tamalean.Examples.DH.SourcesGroup
-meta import Tamalean.Examples.DH.ExposureLaw
+meta import Tamalean.Examples.DH.Types
 meta import Tamalean.Examples.DH.SourcesGroup
 import Tamalean.Theories
 meta import Tamalean.Theories
@@ -77,6 +77,9 @@ def table : PosTable protocolSig KeyedOrigin.SF :=
    ((Fact.St_Bob_2, 2), .free), ((Fact.St_Bob_2, 3), .free),
    ((Fact.St_Bob_2, 5), .free)]
 
+/-- The registry produces `Fr` facts only through `fr`. -/
+theorem frFromFresh : baseRegistry.frFromFresh := GRuleRegistry.frFromFresh_of_B (by decide)
+
 /-- **The signature analysis passes** for the base model, every part by `decide`. -/
 theorem checked :
     KeyedOrigin.Checked view baseRegistry builtinSymbols axioms protocolRules table where
@@ -91,7 +94,7 @@ theorem checked :
       first | exact .inl (by decide) | exact .inr (by decide) | exact absurd hf (by decide)
   thys_ok := by decide
   axioms_ok := by decide
-  frFromFresh := ExposureLaw.frFromFresh
+  frFromFresh := SignatureCheck.frFromFresh
   table := by decide
   outs := by decide
 
