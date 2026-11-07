@@ -2682,9 +2682,9 @@ name.
 
 The case replaces an equation of the context, so it is not `newStuff ++ ctx` and the progress test
 does not apply: the move is taken by a test of its own, that the case differs from the context.
-It is proposed where the search has no other move, before the variants (`acceptedMoves`), so a
-search that finds a proof without it takes the steps it took before, and a carrier without
-groups gets none. -/
+It is proposed as soon as the equation appears, before the collisions of fresh values and the
+other moves (`rankedMoves`), as Tamarin solves an equation when it is added (`addEqs`); a carrier
+without groups gets none. -/
 
 /-- The equation defines one of its sides' metavariables already, one that is not sorted
 (`sorted`): a side is such a metavariable, which the other side does not mention.  The
