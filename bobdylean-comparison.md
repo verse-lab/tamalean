@@ -80,9 +80,9 @@ data verified by `checkLeafPlan` / `checkLeafPlan_sound` (`LeafPlanCheckerSound.
   keyed extraction and the derived sources are stated for registries without
   theory-deconstruction rules (`GRuleRegistry.Standard`, `DerivedSources.lean:148-149`);
   `AtomicSources` also holds over an equational builtin's rules (`StandardWith`). Models
-  over a builtin get their other sources from analyses checked over every rule
-  (`ExposureCover.lean`, which builds on `AtomicSources`; `InvariantCover.lean`;
-  `KeyedOrigin.lean`). A model over multiset union gets the first from the frontend: its
+  over a builtin get their other sources from table entries for their criteria and from
+  analyses checked over every rule (`ExposureCover.lean`, which builds on `AtomicSources`;
+  `InvariantCover.lean`; `KeyedOrigin.lean`). A model over multiset union gets the first from the frontend: its
   attacker takes a union apart (Tamarin's `d_union`, `AttackerRules.kdUnionRule`), and the
   exposure analysis follows that rule by the converse of the carrier's exposure law at a
   union (`Exposure.UnionExposure`). Its attacker rules are Tamarin's, and its redundancy
