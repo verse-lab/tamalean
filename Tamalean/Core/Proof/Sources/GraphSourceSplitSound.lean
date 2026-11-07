@@ -24,8 +24,8 @@ source with them (`DefaultGraphSources`).  One certificate, over every trace, gi
 * **`onLayer_of_constructionAtGoal`**: a case of a source of `KU(q)` whose step at the goal's
   slot is a construction at a symbol of the theory (`ConstructionAtGoal`), realized on a trace
   that normal construction keeps, makes the goal's term a term on the theory's layer: the step
-  concludes it.  A name and a signature are not on it, so for the exposure analysis and for the
-  keyed origin such cases are extra (`ExposureGraphSound.lean`, `KeyedOriginGraphSound.lean`).
+  concludes it.  A name is not on it, so for the exposure analysis such cases are extra
+  (`ExposureGraphSound.lean`).
 
 The cases the sources build have no binder (`goalStepCase_binderFree`, `witnessCase_binderFree`),
 and the steps a source leaves out are constructions at symbols of the theory where a model's
