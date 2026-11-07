@@ -8,12 +8,11 @@ import Tamalean.Core.Search.Invariant.Decompositions
 # The cases of a graph source built of parts keep the invariant
 
 The graph sources an invariant of the model's rules proves (the exposure analysis, the keyed
-origin, the own outputs of a name) build each case of a few **parts** (`CasePart`): the step of a
-rule at a slot under an instance the source writes out, with its side conditions and actions
-(`nodeBody`) and its premises exploited (`withExploit`); an ordering of two slots; an equation;
-an observed action; an edge or a chain.  The step at the goal and the witness of the shared
-builders are such parts (`goalStepParts`, `witnessParts`), and so is the goal `KU(q)` logged at
-`#0` behind a case.
+origin) build each case of a few **parts** (`CasePart`): the step of a rule at a slot under an
+instance the source writes out, with its side conditions and actions (`nodeBody`) and its
+premises exploited (`withExploit`); an ordering of two slots; an equation; an observed action; an
+edge or a chain.  The step at the goal and the witness of the shared builders are such parts
+(`goalStepParts`, `witnessParts`), and so is the goal `KU(q)` logged at `#0` behind a case.
 
 **A context built of parts that fit keeps the invariant** (`Invariant.ofParts`), field by field,
 because each part brings with it what the field asks (`CasePart.Fits`):
@@ -353,34 +352,6 @@ theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.ofPar
     obtain ⟨ps, hps, hfit⟩ := hparts u ctx cs hcs leaf hl
     rw [hps]
     exact Invariant.ofParts registry hrules ha hsv hku hfit
-
-/-! ## Further cases in front -/
-
-/-- **A source with further cases in front of its own keeps the invariant where both parts do**
-(`GraphSource.withCases`): the source keeps it, and so does each further case, where the source
-gives cases, with the goal behind it, and has a node at the goal's slot.  The goal is the
-source's. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.withCases
-    {registry : GRuleRegistry Sig} {g : GraphSource Sig} (hg : g.KeepsInvariant registry)
-    {extra : EntryUse Sig → Ctx Sig → List (Ctx Sig)}
-    (hextra : ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ extra u ctx,
-      Invariant registry (leaf ++ g.goal) ∧
-        ∀ A s, g.goalAction? = some (A, s) → ∃ n, Constraint.node s n ∈ leaf) :
-    (g.withCases extra).KeepsInvariant registry where
-  action := hg.action
-  goal := hg.goal
-  step u ctx cs hcs leaf hl A s hA := by
-    simp only [GraphSource.withCases, Option.map_eq_some_iff] at hcs
-    obtain ⟨cs₀, hcs₀, rfl⟩ := hcs
-    rcases List.mem_append.mp hl with hl | hl
-    · exact (hextra u ctx cs₀ hcs₀ leaf hl).2 A s hA
-    · exact hg.step u ctx cs₀ hcs₀ leaf hl A s hA
-  keeps u ctx cs hcs leaf hl := by
-    simp only [GraphSource.withCases, Option.map_eq_some_iff] at hcs
-    obtain ⟨cs₀, hcs₀, rfl⟩ := hcs
-    rcases List.mem_append.mp hl with hl | hl
-    · exact (hextra u ctx cs₀ hcs₀ leaf hl).1
-    · exact hg.keeps u ctx cs₀ hcs₀ leaf hl
 
 /-! ## The shared builders as parts -/
 

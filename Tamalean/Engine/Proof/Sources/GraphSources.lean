@@ -241,14 +241,6 @@ the table's order.  What the frontend registers for a model's tables
 def SourceEntry.graphSources (table : List (SourceEntry Sig)) : List (GraphSource Sig) :=
   table.map fun e => e.toGraphSource
 
-/-- **A source with further cases in front of its own**, where it gives any: the cases `extra`
-need not cover anything, since a list of cases that covers still covers with more
-(`GraphSource.ExtendsOn.withCases`).  They are for cases that say more than the covering ones,
-a derivation as steps, say, which the search tries first. -/
-def GraphSource.withCases (g : GraphSource Sig) (extra : EntryUse Sig → Ctx Sig → List (Ctx Sig)) :
-    GraphSource Sig :=
-  { g with cases := fun u ctx => (g.cases u ctx).map (extra u ctx ++ ·) }
-
 /-! ## A model's graph sources -/
 
 /-- **The graph sources of a registry**, certified over every trace (`CertifiedGraphSources`),

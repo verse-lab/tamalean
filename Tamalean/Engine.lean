@@ -59,9 +59,7 @@ public import Tamalean.Engine.Proof.Sources.ConsumeBridge
 public import Tamalean.Engine.Proof.Sources.FreshSafeOnConstructors
 public import Tamalean.Engine.Proof.Sources.GraphSources
 public import Tamalean.Engine.Proof.Sources.GraphSourceCases
-public import Tamalean.Engine.Proof.Sources.KeyedMoves
 public import Tamalean.Engine.Proof.Sources.SourceCases
-public import Tamalean.Engine.Proof.Sources.TheoryExtraction
 public import Tamalean.Engine.Proof.Uniqueness.LineageCheck
 public import Tamalean.Engine.Proof.Uniqueness.LinearCollision
 public import Tamalean.Engine.Search.Driver

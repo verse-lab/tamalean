@@ -703,19 +703,20 @@ example : XorPairGap.secret_s := by
 
 end Raw
 
-/-! The pair gap with the source its model states (`Tamalean/Test/Attacker/XorGap.lean`),
-whose cases record derivations through xor, as a graph source.  The rule has
-three `Fr` premises and two outputs, so two steps of it that the search identifies are merged
-parameter by parameter (`Reduction.nodeEq`), where a merge fact by fact would keep two
-instances; a step of it that takes one fresh name at two of its premises is closed
-(`freshTwiceClash`).  The table is the summary of the sweep at the default fuel.  With the
-model's source in its former fact form the search left 42 leaves open, two of them solved, each
-with an attack; over the same source as a graph source it solves none, and the attack is
-expected back once the search handles xor as Tamarin does (`XorGap.lean`). -/
+/-! The pair gap with the source its model states (`Tamalean/Test/Attacker/XorGap.lean`), the
+table entry of `KU` of a fresh name, whose cases receive the outputs of the rule and unfold the
+chains from them, through `d_xor` too.  The rule has three `Fr` premises and two outputs, so two
+steps of it that the search identifies are merged parameter by parameter (`Reduction.nodeEq`),
+where a merge fact by fact would keep two instances; a step of it that takes one fresh name at two
+of its premises is closed (`freshTwiceClash`).  The table is the summary of the sweep at fuel 22:
+at the default fuel, 26, the search leaves 92 leaves open, whose construction takes the sweep past
+the heartbeats below.  With the model's source in its former fact form the search left 42 leaves
+open, two of them solved, each with an attack; over its graph sources since it solves none, and
+the attack is expected back once the search handles xor as Tamarin does (`XorGap.lean`). -/
 
 /--
-error:   fuel 26: 60 open, 0 solved, 0 with a trace, 0 of them rejected
-in all: 60 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 22: 78 open, 0 solved, 0 with a trace, 0 of them rejected
+in all: 78 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -724,10 +725,10 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 set_option maxHeartbeats 400000 in
 example : XorPairGap.secret_s := by
   unfold XorPairGap.secret_s
-  solved_sweep 26 26 using XorPairGap.Sources.graphSources
+  solved_sweep 22 22 using XorPairGap.Sources.graphSources
 
-/-! LAK06, whose source refines the attacker's knowledge of an honest fresh name only: nothing
-explains his knowledge of a hash. -/
+/-! LAK06, whose source for its criteria, the table entry of `KU` of a fresh name, refines the
+attacker's knowledge of a fresh name only: nothing explains his knowledge of a hash. -/
 
 /--
 error: 30 open leaves

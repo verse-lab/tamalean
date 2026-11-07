@@ -174,8 +174,7 @@ a source that gives no case keeps it trivially (`GraphSource.KeepsInvariant.of_n
 source each of whose cases, with its goal behind it, is built of parts that fit keeps it field by
 field (`GraphSource.KeepsInvariant.ofParts`), as the exposure analysis does where its table is the
 analysis's and its witnesses log an action or read no `KD` (`Exposure.graphSource_keepsInvariant`,
-`Exposure.witnessesFollowedB`), and so does it with the extraction from a name's own outputs in
-front (`GraphSource.KeepsInvariant.withCases`, `TheoryExtraction.withOwnOutputs_keepsInvariant`).
+`Exposure.witnessesFollowedB`).
 
 **The gaps.**  None is left for the scope.  Every way an open leaf fails the solved check has a
 move, a closer that closes it, or does not occur (`SearchReachable.move_of_unsolved`), the trace
@@ -1010,10 +1009,9 @@ structure ModelScope (registry : GRuleRegistry Sig)
   whose leaves keep the invariant and each of whose cases records a step at the goal's slot
   (`TableScope`), as the frontend registers a model's tables (`SourceEntry.graphSources`); and
   sources whose cases keep the invariant (`GraphSource.KeepsInvariant`), such as the possibility
-  analysis of Diffie–Hellman keys, the exposure analysis (`Exposure.graphSource_keepsInvariant`)
-  and that with the extraction from a name's own outputs in front
-  (`TheoryExtraction.withOwnOutputs_keepsInvariant`), whose certificate the statement about a
-  `.spthy` lemma asks over the traces the criteria keep (`LemmaScope.sourcesCertified`).  A model
+  analysis of Diffie–Hellman keys and the exposure analysis (`Exposure.graphSource_keepsInvariant`),
+  whose certificate the statement about a `.spthy` lemma asks over the traces the criteria keep
+  (`LemmaScope.sourcesCertified`).  A model
   without tables has the empty one.  The models that register the keyed origin (Diffie–Hellman)
   are outside the scope until its cases are proved to keep the invariant, and every model over
   Diffie–Hellman, xor or multiset union is outside it by its carrier. -/
