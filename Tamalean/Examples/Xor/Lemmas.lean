@@ -20,7 +20,7 @@ nilpotence, `Tamalean.Theories.Xor`), together with the model's two pair project
 | upstream lemma                      | Tamarin 1.10.0 | here                                     |
 |-------------------------------------|----------------|------------------------------------------|
 | `executable` (exists-trace)         | verified       | `executable`: a 17-step honest run       |
-| `helpingSecrecy`                    | verified       | `certify`, exposure source               |
+| `helpingSecrecy`                    | verified       | `certify`, table entry of a fresh name   |
 | `noninjectiveagreementTAG`          | verified       | `noninjectiveagreementTAG`               |
 | `noninjectiveagreementREADER`       | **falsified**  | `noninjectiveagreementREADER_falsified`: its negation, by the attack trace |
 
