@@ -173,7 +173,7 @@ it checks, so a plan of more nodes than `tamalean.kernelPieceNodes` (200) is che
 whole cases of its reductions are cut out, each checked in an auxiliary theorem of its own from
 the supply and the context the checker reaches it with, written out (`checkLeafPlanFrom`), and
 the case is a leaf of the plan above it, closed by that theorem (`checkLeafPlanPiece_sound`);
-the kernel's memory is then bounded by the largest piece. (The opt-in development mode
+what the kernel keeps for each declaration's check then grows with its piece only. (The opt-in development mode
 `tamalean.nativeCheck` has compiled code evaluate the plan check instead, as `native_decide`
 does.) Every tactic that
 takes a plan does so, over non-redundant traces with the reductions the criteria

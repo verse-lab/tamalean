@@ -149,9 +149,10 @@ kernel keeps what it evaluates until the end of the declaration it checks, so it
 with the plan.  A plan of more nodes than this is cut into pieces of at most this many nodes where
 it can be (`pieceCuts`): each piece is checked in an auxiliary theorem of its own, and the plan
 above it closes the context the piece starts from by that theorem (`checkLeafPlanPiece_sound`),
-so the kernel's memory is bounded by the largest piece.  A plan of at most this many nodes is
-checked whole, in the declaration of the goal, as it is with `0`, and so is a plan whose pieces'
-contexts the search cannot compute (trace class `tamalean.kernelPieces`). -/
+so what the kernel keeps for each declaration's check grows with that declaration's piece only.
+A plan of at most this many nodes is checked whole, in the declaration of the goal, as it is with
+`0`, and so is a plan whose pieces' contexts the search cannot compute
+(trace class `tamalean.kernelPieces`). -/
 register_option tamalean.kernelPieceNodes : Nat := {
   defValue := 200
   descr := "the kernel checks a plan the tactics close a goal with in pieces of at most this many \
@@ -1200,19 +1201,19 @@ private def closeObligation (cache : Leaf.Cache) (sig registry dt : Expr) (ob : 
 /-! ## The kernel's check of a large plan, in pieces
 
 The kernel keeps what it evaluates until the end of the declaration it checks, so its memory
-grows with the plan a declaration checks: on NSLPK3's `nonce_secrecy`, a plan of 353 nodes, 5.5 GB.
-A plan of more nodes than `tamalean.kernelPieceNodes` is checked in pieces.  Whole cases of
-its reductions are cut out of it (`pieceCuts`), and each takes the place of a leaf in Lean's
-context in the plan above it (`cutPlan`), where the checker returns the context it reaches the
-case in.  Each piece is an auxiliary theorem of its own (`pieceTheorem`): the supply the checker
-carries to the case bounds that context, and `checkLeafPlanFrom` accepts the piece from them, with
-the contexts of the pieces cut out of it in turn as its leaves; the supply and the context are
-written out, as the search computes them (`Search.reachAt`).  The leaf above is closed by that
-theorem (`checkLeafPlanPiece_sound`).  So every piece is checked by the kernel, in a declaration
-of its own, and the kernel's memory is bounded by the largest piece.  Where the search cannot
-compute the contexts of the pieces (`Search.reachAt` fails at a position, or a context does not
-encode), the plan is checked whole, as with the option at `0`, with a message in the trace class
-`tamalean.kernelPieces`. -/
+grows with the plan a declaration checks: on NSLPK3's `nonce_secrecy`, a plan of 353 nodes, the
+Lean process peaked at 5.6 GB.  A plan of more nodes than `tamalean.kernelPieceNodes` is checked
+in pieces.  Whole cases of its reductions are cut out of it (`pieceCuts`), and each takes the
+place of a leaf in Lean's context in the plan above it (`cutPlan`), where the checker returns the
+context it reaches the case in.  Each piece is an auxiliary theorem of its own (`pieceTheorem`):
+the supply the checker carries to the case bounds that context, and `checkLeafPlanFrom` accepts
+the piece from them, with the contexts of the pieces cut out of it in turn as its leaves; the
+supply and the context are written out, as the search computes them (`Search.reachAt`).  The leaf
+above is closed by that theorem (`checkLeafPlanPiece_sound`).  So every piece is checked by the
+kernel, in a declaration of its own, and what the kernel keeps for each declaration's check grows
+with that declaration's piece only.  Where the search cannot compute the contexts of the pieces
+(`Search.reachAt` fails at a position, or a context does not encode), the plan is checked whole,
+as with the option at `0`, with a message in the trace class `tamalean.kernelPieces`. -/
 
 /-- **Where the kernel's check of a plan is cut** (`tamalean.kernelPieceNodes`): the positions of
 the sub-plans cut out, each a case of a reduction, given by the indices of the cases taken from the

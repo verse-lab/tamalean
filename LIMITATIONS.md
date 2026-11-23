@@ -1884,16 +1884,18 @@ cut out of it as its leaves; the supply and the context are written out as the
 search computes them (`Search.reachAt`). In the plan above, the case is a leaf
 in Lean's context, closed by that theorem (`checkLeafPlanPiece_sound` and its
 forms, `Core/Proof/Checker/LeafPlanCheckerSound.lean`). Every piece is checked
-by the kernel, so nothing is trusted that was not before, and the kernel's
-memory is bounded by the costliest piece. A case with a leaf in Lean's context
-(only a plan by hand has one) is not cut out. The bound counts nodes, which is
+by the kernel, so nothing is trusted that was not before, and what the kernel
+keeps for each declaration's check grows with that declaration's piece only.
+Where the search cannot compute the context a piece starts from, the plan is
+checked whole (trace class `tamalean.kernelPieces`). A case with a leaf in
+Lean's context (only a plan by hand has one) is not cut out. The bound counts nodes, which is
 only a proxy for what a piece costs: on WireGuard's second step lemma of
 `sources` (1370 nodes) a node near the top of one of its seven branches costs
 the kernel some 300 ms, one further down 30 to 100 ms, so pieces of at most
 100 nodes left the goal's declaration with the tops of the seven branches, 91
 nodes that took 28 s and 7.9 GB, where pieces of at most 200 nodes, a branch
-each, take 16 s and 5.3 GB each. Measured (laptop, one run each;
-whole: the plan in one declaration): NSLPK3's `nonce_secrecy` (353 nodes),
+each, take 16 s and 5.3 GB each. Measured (laptop, one run each, peak memory
+of the whole Lean process; whole: the plan in one declaration): NSLPK3's `nonce_secrecy` (353 nodes),
 whole 15.1 s and 5.6 GB, in pieces of at most 200 nodes 14.0 s and 2.9 GB, of
 at most 100 nodes 13.9 s and 1.9 GB; WireGuard's step lemmas 1 and 2 of
 `sources` (1251 and 1370 nodes), whole stopped past 10 GB, in pieces of at most
