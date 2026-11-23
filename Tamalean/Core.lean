@@ -122,6 +122,7 @@ public import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
 public import Tamalean.Core.Proof.Checker.RedundancyDeduction
 public import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
 public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
+public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrderFree
 public import Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
 public import Tamalean.Core.Proof.Checker.RedundancyFreshSound
 public import Tamalean.Core.Proof.Checker.RedundancyNormal
