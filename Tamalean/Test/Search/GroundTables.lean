@@ -100,6 +100,18 @@ example : irreducibleHead registry
 
 end ByHand
 
+/-! ### What the progress cases read of the carrier
+
+The model's carrier is a ground layer over its destructor layer over free constructors, and has
+what the progress cases at `verify` and `true` read (`GroundHeads.of_withGroundB`): its base is
+argument-wise at every symbol but the destructors and has no table, and the rules pass the test
+`GroundHeads.rulesB`: `verify`'s rule is at `verify`'s arity, returns the nullary `true`, and
+names `k` only inside its argument patterns. -/
+
+open SigAccept Search in
+example : GroundHeads registry.theory groundRules :=
+  GroundHeads.of_withGroundB _ _ _ _ (fun f => by cases f <;> decide) rfl (by decide)
+
 /-! ## A `KU` of a signature -/
 
 tamarin_theory SendSig

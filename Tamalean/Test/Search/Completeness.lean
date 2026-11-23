@@ -625,6 +625,12 @@ info: 'Tamalean.Core.Refutation.Search.groundNormal_of_failure' depends on axiom
 #print axioms groundNormal_of_failure
 
 /--
+info: 'Tamalean.Core.Refutation.Search.GroundHeads.of_withGround' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms GroundHeads.of_withGround
+
+/--
 info: 'Tamalean.Core.Refutation.Search.hasMove_of_foreignAction' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in

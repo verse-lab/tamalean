@@ -59,9 +59,9 @@ variable {Sig : GProtocolSignature}
 
 /-- **What the progress cases read of a carrier `T` with the ground equations `G`**: argument-wise
 but at the destructors and the ground heads, the rule heads' tables, and nullary right-hand sides
-that clash with every other head.  A ground layer over a destructor layer over free constructors
-(`RTheory.withGround`), as the frontend builds for `builtins: signing`, is meant to have it; its
-instance is the theory certificate's, not proved here. -/
+that clash with every other head.  A ground layer over a carrier without tables that is
+argument-wise at every constructor, such as a destructor layer over free constructors, has it
+(`GroundHeads.of_withGround`), as the frontend builds it for `builtins: signing`. -/
 structure GroundHeads (T : GTheory Sig) (G : GroundRules Sig.toGTermSignature) : Prop where
   /-- The carrier normalizes argument-wise at every symbol but the destructors and the ground
   heads. -/
@@ -98,6 +98,9 @@ structure GroundHeads (T : GTheory Sig) (G : GroundRules Sig.toGTermSignature) :
   match them (`groundTop`). -/
   reduces : ∀ r ∈ G.rules, ∀ vs : List Sig.GTerm, (∀ v ∈ vs, T.normTerm v = v) →
     T.normTerm (.func r.head vs) ≠ .func r.head vs → ∃ θ, r.args.map (·.eval θ) = vs
+  /-- A rule head's table says what the application is (`SymbolVariants.Sound`): the rule's case
+  normalizes to the right-hand side, the other to the application itself. -/
+  sound : ∀ r ∈ G.rules, (GroundRules.ruleVariants r).Sound T.normTerm
   /-- The carrier's tables are at rule heads only. -/
   tables : ∀ f n V, variantsOf T f n = some V → G.hasRule f = true
   /-- A right-hand side's constant clashes with a name and with an application of another symbol
