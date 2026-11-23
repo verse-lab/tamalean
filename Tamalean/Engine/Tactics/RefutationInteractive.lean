@@ -146,6 +146,18 @@ register_option tamalean.certifyStats : Bool := {
     length and the kernel's time (measurements only)"
 }
 
+/-- **The plan in Tamarin's proof syntax**, off by default: with `set_option
+tamalean.certifyTrace true`, `certify`, `certify_all_traces` and `certify_leaf` log the plan they
+check, one line per step, as `solve( g )` for a goal Tamarin's ranking sees and the move's kind in
+brackets for one Tamarin's simplifier makes, and one line per case of a step with several, with
+the rules of the steps the case adds (`Search.tamarinTrace`).  For comparisons with the proofs
+Tamarin saves: the proof is the same. -/
+register_option tamalean.certifyTrace : Bool := {
+  defValue := false
+  descr := "`certify` and `certify_leaf` log the plan they check in Tamarin's proof syntax \
+    (comparisons with Tamarin's proofs only)"
+}
+
 /-- **The largest piece of a plan the kernel checks in one declaration**, in plan nodes.  The
 kernel keeps what it evaluates until the end of the declaration it checks, so its memory grows
 with the plan.  A plan of more nodes than this is cut into pieces of at most this many nodes where
@@ -2325,6 +2337,8 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     logInfo (leafPlanStats tacticName
       (if overEveryTrace then "every trace" else "non-redundant traces") d)
     logInfo (leafPlanCensus tacticName d)
+  if tamalean.certifyTrace.get (← getOptions) then
+    logInfo m!"{tacticName}: the plan in Tamarin's proof syntax:\n{"\n".intercalate d.trace.get}"
 
 /-- `certify_leaf [fuel] [using S] [with lemmas]` — seed the lemmas into the current
 interactive leaf (the registry's `DefaultLemmas` without a `with` clause; not those the leaf

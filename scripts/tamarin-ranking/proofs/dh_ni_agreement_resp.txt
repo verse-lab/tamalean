@@ -1,0 +1,60 @@
+// Tamarin 1.12.0, `tamarin-prover --prove=ni_agreement_resp dh.spthy`, the saved proof of `ni_agreement_resp`
+// model: dh.spthy (Tamigloo, viperproject/protocol-verification-refinement)
+lemma ni_agreement_resp:
+  all-traces
+  "∀ A B x #i.
+    (Commit( 'R', 'I', <A, B, x> ) @ #i) ⇒
+    (((∃ #j. Running( 'R', 'I', <A, B, x> ) @ #j) ∨
+      (∃ #k. Corrupt( A ) @ #k)) ∨
+     (∃ #l. Corrupt( B ) @ #l))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ A B x #i.
+  (Commit( 'R', 'I', <A, B, x> ) @ #i)
+ ∧
+  (∀ #j. (Running( 'R', 'I', <A, B, x> ) @ #j) ⇒ ⊥) ∧
+  (∀ #k. (Corrupt( A ) @ #k) ⇒ ⊥) ∧
+  (∀ #l. (Corrupt( B ) @ #l) ⇒ ⊥)"
+*/
+simplify
+solve( Commit( 'R', 'I', <A, B, x> ) @ #i )
+  case Bob_recv
+  solve( St_Bob_1( ridB, B, A, skB, skA, y, X ) ▶₀ #i )
+    case Bob_recvAndSend
+    solve( splitEqs(1) )
+      case split_case_1
+      solve( !KU( sign(format('1', $A.1, $A, 'g'^~y, X), ~skA.1) ) @ #vk )
+        case Alice_recvAndSend
+        by contradiction /* non-normal terms */
+      next
+        case c_sign
+        solve( !KU( ~skA.1 ) @ #vk.3 )
+          case Corrupt_Ltk
+          by contradiction /* from formulas */
+        qed
+      qed
+    next
+      case split_case_2
+      solve( !KU( sign(format('1', $A.1, $A, 'g'^~y, x^x.1), ~skA.1) ) @ #vk )
+        case Alice_recvAndSend
+        by contradiction /* from formulas */
+      next
+        case c_sign
+        solve( !KU( ~skA.1 ) @ #vk.3 )
+          case Corrupt_Ltk
+          by contradiction /* from formulas */
+        qed
+      qed
+    next
+      case split_case_3
+      solve( !KU( sign(format('1', $A.1, $A, 'g'^~y, DH_neutral), ~skA.1)
+             ) @ #vk )
+        case c_sign
+        solve( !KU( ~skA.1 ) @ #vk.3 )
+          case Corrupt_Ltk
+          by contradiction /* from formulas */
+        qed
+      qed
+    qed
+  qed
+qed

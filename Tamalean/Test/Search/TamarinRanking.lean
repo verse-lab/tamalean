@@ -1,0 +1,446 @@
+module
+
+import Tamalean.Core
+import Tamalean.Engine.Tactics.RefutationInteractive
+import Tamalean.Test.Spthy.MinimalSpthy
+import Tamalean.Examples.DH.Certified
+import Tamalean.Examples.Xor.Secrecy
+meta import Tamalean.Core
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Test.Spthy.MinimalSpthy
+meta import Tamalean.Examples.DH.Certified
+meta import Tamalean.Examples.Xor.Secrecy
+import Tamalean.Theories
+meta import Tamalean.Theories
+
+/-!
+# Tamarin's smart ranking, step by step against Tamarin's proofs
+
+Tamarin's default ranking, rebuilt as `Heuristic.tamarinSmart`
+(`Tamalean/Engine/Search/TamarinRanking.lean`), checked against the proofs Tamarin 1.12.0 saves
+for eight lemmas both tools prove: four of `minimal.spthy` (read as written), three of `dh.spthy`
+and LAK06's `helpingSecrecy`, each with the sources the model registers.  Each plan that
+`certify ranked_by (.tamarinSmart registry)` finds is pinned below in Tamarin's proof syntax
+(`tamalean.certifyTrace`): `solve( g )` for a move that answers a goal Tamarin's ranking sees, the
+move's kind in brackets for one Tamarin's simplifier makes.  Tamarin's proofs are in
+`scripts/tamarin-ranking/proofs/`; `scripts/tamarin-ranking/compare.py` walks each plan together
+with Tamarin's proof, step by step, and `comparison.txt` there is its output on this file.
+
+**The result.**  On every path of the eight proofs, the goals the two tools both have are solved
+in the same order: no step where the two pick different goals from the same goals, and no goal
+solved in another order.  45 steps agree, and 2 more up to an instance.  The other steps are where
+the constraint systems differ:
+* **29 steps only the plan takes.**  22 are premises of a state step that one rule supplies
+  (`Setup_R`, `!Psk`, `Setup_Alice`, `!Sk`, `!Pubk`): Tamarin's precomputed source of the state
+  fact already holds that rule's step, and the plan solves them as goals, right after the state
+  fact and before every `KU`, where Tamarin's ranking puts the premises of protocol facts.
+  3 are a lemma's `K(t) @ #j`, here the attacker's `K` action, which only `isend` has; Tamarin
+  reads a lemma's `K` as the `KU` that is its next goal.  1 is LAK06's `Create`, an action only
+  one rule has, which Tamarin's simplifier solves.  3 are the attacker's knowledge of the shared
+  key in Bob's branch of `forward_secrecy`, which the plan solves below the steps Tamarin takes
+  in the cases of a split the plan does not have (below).
+* **31 steps only Tamarin takes.**  2 are Tamarin's split of `X^~y` three ways (`splitEqs`, in
+  `ni_agreement_resp` and in Bob's branch of `forward_secrecy`): its unification modulo
+  Diffie–Hellman has three unifiers, and the search keeps the term and has no such split.  In
+  each of Tamarin's three cases the plan's next goal is Tamarin's.  Below the second, where `X` is
+  an exponentiation `x^x.1` of its own, one step differs (1): Tamarin solves the signature Alice
+  received, the plan the attacker's knowledge of the shared key, which its source closes at once.
+  27 are below `KU('g'^(~x*~y))` in Alice's branch of `forward_secrecy`: the model's source of
+  the shared key has no case there, where Tamarin's precomputed source has 35, so the plan closes
+  at that goal.  1 is in `injective_agreement_A`: a second `Commit` of the same nonce is closed at
+  once (`chainUnique`: both steps descend from one `Fr`), where Tamarin splits `#i ≠ #ii` into two
+  orderings.
+* **Cases.**  The model's source tables keep cases that close at once (the attacker generating a
+  fresh name, another rule's output), which Tamarin's precomputed sources drop.
+
+**Loop breakers.**  Tamarin 1.12.0 prints none for the three models, and `loopBreakers` computes
+none (below); `Test/Search/Heuristics.lean` has a model with three, Tamarin's.
+-/
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+
+namespace Tamalean.Test.Search.TamarinRanking
+
+/-! ## Loop breakers -/
+
+#guard TamarinRanking.loopBreakers Tamalean.Test.Spthy.MinimalExample.registry == []
+#guard TamarinRanking.loopBreakers Tamalean.Examples.DH.DH.baseRegistry == []
+#guard TamarinRanking.loopBreakers Tamalean.Examples.Xor.LAK06.registry == []
+
+/-! ## `minimal.spthy` -/
+
+namespace Minimal
+open Tamalean.Test.Spthy.MinimalExample
+
+/--
+info: certify: the plan in Tamarin's proof syntax:
+[decomposeFormula]
+[openExistsAction]
+solve( K( ?2 ) @ #2 )
+solve( Secret( ?0, ?1, ?2 ) @ #0 )
+  case 1/2 B_2_send
+    solve( St_R_1( ?0, ?5, ?1, ?7, ?2 ) ▶0 #0 )
+    solve( Setup_R( ?0, ?5, ?1, ?7 ) ▶0 #4 )
+    solve( !Psk( ?1, ?0, ?7 ) ▶1 #9 )
+    solve( !KU( senc(<'1', ?2>, ?7) ) @ #8 )
+      case 1/3 Register_psk+fr+Init_A+I_1_send+irecv+coerce
+        [substitute]
+        [substitute]
+        [freshUnique]
+        [nodeEq]
+        [substitute]
+        solve( !KU( ?2 ) @ #3 )
+          case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
+            [substitute]
+            [freshUnique]
+            by contradiction
+          case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
+            [substitute]
+            [freshUnique]
+            [nodeEq]
+            [substitute]
+            [substitute]
+            solve( !KU( ?7 ) @ #34 )
+              case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
+                [substitute]
+                [freshUnique]
+                [nodeEq]
+                [rewriteObserved]
+                by contradiction
+              case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
+                [substitute]
+                [freshUnique]
+                by contradiction
+              case 3/3 gen_fresh+fr
+                [freshUnique]
+                by contradiction
+          case 3/3 gen_fresh+fr
+            [freshUnique]
+            by contradiction
+      case 2/3 Register_psk+fr+Init_B+R_1_receive+isend+B_2_send+irecv+coerce
+        by contradiction
+      case 3/3 ku_senc
+        [kuImplicit]
+        solve( !KU( ?7 ) @ #15 )
+          case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
+            [substitute]
+            [freshUnique]
+            [nodeEq]
+            [rewriteObserved]
+            by contradiction
+          case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
+            [substitute]
+            [freshUnique]
+            by contradiction
+          case 3/3 gen_fresh+fr
+            [freshUnique]
+            by contradiction
+  case 2/2 A_2_receive+isend
+    solve( St_I_1( ?0, ?5, ?1, ?7, ?2 ) ▶0 #0 )
+    solve( Setup_I( ?0, ?5, ?1, ?7 ) ▶0 #8 )
+    solve( !Psk( ?0, ?1, ?7 ) ▶1 #12 )
+    solve( !KU( ?2 ) @ #3 )
+      case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
+        [substitute]
+        [freshUnique]
+        by contradiction
+      case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
+        [substitute]
+        [freshUnique]
+        [nodeEq]
+        [substitute]
+        [substitute]
+        solve( !KU( ?7 ) @ #28 )
+          case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
+            [substitute]
+            [freshUnique]
+            [nodeEq]
+            [rewriteObserved]
+            by contradiction
+          case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
+            [substitute]
+            [freshUnique]
+            by contradiction
+          case 3/3 gen_fresh+fr
+            [freshUnique]
+            by contradiction
+      case 3/3 gen_fresh+fr
+        [freshUnique]
+        by contradiction
+-/
+#guard_msgs in
+set_option tamalean.certifyTrace true in
+example : Lemmas.nonce_secrecy := by
+  certify ranked_by (.tamarinSmart registry)
+
+/--
+info: certify: the plan in Tamarin's proof syntax:
+[decomposeFormula]
+solve( Running( ?0, ?1, <?2, <?3, ?4>> ) @ #0 )
+  case 1/2 I_1_send+fr
+    by contradiction
+  case 2/2 B_2_send
+    solve( St_R_1( ?3, ?7, ?2, ?9, ?4 ) ▶0 #0 )
+    solve( Setup_R( ?3, ?7, ?2, ?9 ) ▶0 #2 )
+    solve( !Psk( ?2, ?3, ?9 ) ▶1 #7 )
+    solve( !KU( senc(<'1', ?4>, ?9) ) @ #6 )
+      case 1/3 Register_psk+fr+Init_A+I_1_send+irecv+coerce
+        by contradiction
+      case 2/3 Register_psk+fr+Init_B+R_1_receive+isend+B_2_send+irecv+coerce
+        by contradiction
+      case 3/3 ku_senc
+        [kuImplicit]
+        solve( !KU( ?9 ) @ #13 )
+          case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
+            [substitute]
+            [freshUnique]
+            [nodeEq]
+            [rewriteObserved]
+            by contradiction
+          case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
+            [substitute]
+            [freshUnique]
+            by contradiction
+          case 3/3 gen_fresh+fr
+            [freshUnique]
+            by contradiction
+-/
+#guard_msgs in
+set_option tamalean.certifyTrace true in
+example : Lemmas.runningImpliesFreshLemma := by
+  certify ranked_by (.tamarinSmart registry)
+
+/--
+info: certify: the plan in Tamarin's proof syntax:
+[decomposeFormula]
+solve( Commit( 'I', 'R', <?0, <?1, ?2>> ) @ #0 )
+solve( St_I_1( ?0, ?5, ?1, ?7, ?2 ) ▶0 #0 )
+solve( Setup_I( ?0, ?5, ?1, ?7 ) ▶0 #6 )
+solve( !Psk( ?0, ?1, ?7 ) ▶1 #10 )
+solve( !KU( senc(<'2', h(?2)>, ?7) ) @ #5 )
+  case 1/3 Register_psk+fr+Init_A+I_1_send+irecv+coerce
+    by contradiction
+  case 2/3 Register_psk+fr+Init_B+R_1_receive+isend+B_2_send+irecv+coerce
+    [substitute]
+    [freshUnique]
+    [nodeEq]
+    by contradiction
+  case 3/3 ku_senc
+    [kuImplicit]
+    solve( !KU( ?7 ) @ #16 )
+      case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
+        [substitute]
+        [freshUnique]
+        [nodeEq]
+        [rewriteObserved]
+        by contradiction
+      case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
+        [substitute]
+        [freshUnique]
+        by contradiction
+      case 3/3 gen_fresh+fr
+        [freshUnique]
+        by contradiction
+-/
+#guard_msgs in
+set_option tamalean.certifyTrace true in
+example : Lemmas.noninjective_agreement_A := by
+  certify ranked_by (.tamarinSmart registry)
+
+/--
+info: certify: the plan in Tamarin's proof syntax:
+[decomposeFormula]
+solve( (φ)  ∥ (ψ) )
+  case 1/2 
+    solve( Commit( 'I', 'R', <?0, <?1, ?2>> ) @ #0 )
+    solve( St_I_1( ?0, ?5, ?1, ?7, ?2 ) ▶0 #0 )
+    solve( Setup_I( ?0, ?5, ?1, ?7 ) ▶0 #6 )
+    solve( !Psk( ?0, ?1, ?7 ) ▶1 #10 )
+    solve( !KU( senc(<'2', h(?2)>, ?7) ) @ #5 )
+      case 1/3 Register_psk+fr+Init_A+I_1_send+irecv+coerce
+        by contradiction
+      case 2/3 Register_psk+fr+Init_B+R_1_receive+isend+B_2_send+irecv+coerce
+        [substitute]
+        [freshUnique]
+        [nodeEq]
+        by contradiction
+      case 3/3 ku_senc
+        [kuImplicit]
+        solve( !KU( ?7 ) @ #16 )
+          case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
+            [substitute]
+            [freshUnique]
+            [nodeEq]
+            [rewriteObserved]
+            by contradiction
+          case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
+            [substitute]
+            [freshUnique]
+            by contradiction
+          case 3/3 gen_fresh+fr
+            [freshUnique]
+            by contradiction
+  case 2/2 
+    [openExistsFormula]
+    [chainUnique]
+    by contradiction
+-/
+#guard_msgs in
+set_option tamalean.certifyTrace true in
+example : Lemmas.injective_agreement_A := by
+  certify ranked_by (.tamarinSmart registry)
+
+end Minimal
+
+/-! ## `dh.spthy` -/
+
+namespace DH
+open Tamalean.Examples.DH
+
+/--
+info: certify: the plan in Tamarin's proof syntax:
+[decomposeFormula]
+[decomposeFormula]
+solve( Commit( 'I', 'R', <?0, <?1, ?2>> ) @ #0 )
+solve( St_Alice_1( ?3, ?0, ?1, ?6, ?7, ?8 ) ▶0 #0 )
+solve( Setup_Alice( ?3, ?0, ?1, ?6, ?7 ) ▶0 #6 )
+solve( !Sk( ?0, ?6 ) ▶1 #10 )
+solve( !Pubk( ?1, pk(?7) ) ▶2 #10 )
+solve( !KU( sign(format('0', ?1, ?0, exp('g', ?8), ?9), ?7) ) @ #5 )
+  case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
+    by contradiction
+  case 2/3 Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
+    by contradiction
+  case 3/3 ku_sign
+    solve( !KU( ?7 ) @ #20 )
+      case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
+        [freshUnique]
+        [nodeEq]
+        by contradiction
+      case 2/2 gen_fresh+fr
+        [freshUnique]
+        by contradiction
+-/
+#guard_msgs in
+set_option tamalean.certifyTrace true in
+example : ModuloTheory.Holds DH.baseRegistry Properties.niAgreementInitFormula := by
+  certify ranked_by (.tamarinSmart DH.baseRegistry)
+
+/--
+info: certify: the plan in Tamarin's proof syntax:
+[decomposeFormula]
+[decomposeFormula]
+solve( Commit( 'R', 'I', <?0, <?1, ?2>> ) @ #0 )
+solve( St_Bob_1( ?3, ?1, ?0, ?6, ?7, ?8, ?9 ) ▶0 #0 )
+solve( Setup_Bob( ?3, ?1, ?0, ?6, ?7 ) ▶0 #6 )
+solve( !Sk( ?1, ?6 ) ▶1 #13 )
+solve( !Pubk( ?0, pk(?7) ) ▶2 #13 )
+solve( !KU( sign(format('1', ?0, ?1, exp('g', ?8), ?9), ?7) ) @ #5 )
+  case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
+    by contradiction
+  case 2/3 Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
+    by contradiction
+  case 3/3 ku_sign
+    solve( !KU( ?7 ) @ #23 )
+      case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
+        [freshUnique]
+        [nodeEq]
+        by contradiction
+      case 2/2 gen_fresh+fr
+        [freshUnique]
+        by contradiction
+-/
+#guard_msgs in
+set_option tamalean.certifyTrace true in
+example : ModuloTheory.Holds DH.baseRegistry Properties.niAgreementRespFormula := by
+  certify ranked_by (.tamarinSmart DH.baseRegistry)
+
+/--
+info: certify: the plan in Tamarin's proof syntax:
+[decomposeFormula]
+[decomposeFormula]
+[openExistsAction]
+solve( K( ?2 ) @ #2 )
+solve( Secret( ?0, ?1, ?2 ) @ #0 )
+  case 1/2 Alice_recvAndSend+isend
+    [substitute]
+    solve( St_Alice_1( ?3, ?0, ?1, ?6, ?7, ?8 ) ▶0 #0 )
+    solve( Setup_Alice( ?3, ?0, ?1, ?6, ?7 ) ▶0 #8 )
+    solve( !Sk( ?0, ?6 ) ▶1 #12 )
+    solve( !Pubk( ?1, pk(?7) ) ▶2 #12 )
+    solve( !KU( sign(format('0', ?1, ?0, exp('g', ?8), ?9), ?7) ) @ #7 )
+      case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
+        by contradiction
+      case 2/3 Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
+        [substitute]
+        solve( !KU( exp('g', mult(?8, ?18)) ) @ #3 )
+        by contradiction
+      case 3/3 ku_sign
+        solve( !KU( ?7 ) @ #22 )
+          case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
+            [freshUnique]
+            [nodeEq]
+            by contradiction
+          case 2/2 gen_fresh+fr
+            [freshUnique]
+            by contradiction
+  case 2/2 Bob_recv+isend
+    [substitute]
+    solve( St_Bob_1( ?3, ?1, ?0, ?6, ?7, ?8, ?9 ) ▶0 #0 )
+    solve( Setup_Bob( ?3, ?1, ?0, ?6, ?7 ) ▶0 #8 )
+    solve( !Sk( ?1, ?6 ) ▶1 #15 )
+    solve( !Pubk( ?0, pk(?7) ) ▶2 #15 )
+    solve( !KU( sign(format('1', ?0, ?1, exp('g', ?8), ?9), ?7) ) @ #7 )
+      case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
+        [substitute]
+        solve( !KU( exp('g', mult(?8, ?18)) ) @ #3 )
+        by contradiction
+      case 2/3 Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
+        by contradiction
+      case 3/3 ku_sign
+        solve( !KU( ?7 ) @ #25 )
+          case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
+            [freshUnique]
+            [nodeEq]
+            by contradiction
+          case 2/2 gen_fresh+fr
+            [freshUnique]
+            by contradiction
+-/
+#guard_msgs in
+set_option tamalean.certifyTrace true in
+example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
+  certify ranked_by (.tamarinSmart DH.baseRegistry)
+
+end DH
+
+/-! ## LAK06 -/
+
+namespace LAK06
+open Tamalean.Examples.Xor
+
+/--
+info: certify: the plan in Tamarin's proof syntax:
+[openExistsAction]
+solve( Create( ?0 ) @ #0 )
+solve( K( ?0 ) @ #2 )
+solve( !KU( ?0 ) @ #4 )
+  case 1/3 setup+fr+initiatereader+irecv+coerce
+    [freshUnique]
+    by contradiction
+  case 2/3 kd_fst+setup+fr+tag1+isend+irecv+coerce
+    [freshUnique]
+    by contradiction
+  case 3/3 gen_fresh+fr
+    [freshUnique]
+    by contradiction
+-/
+#guard_msgs in
+set_option tamalean.certifyTrace true in
+example : Properties.helpingSecrecy := by
+  unfold Properties.helpingSecrecy
+  certify ranked_by (.tamarinSmart LAK06.registry)
+
+end LAK06
+
+end Tamalean.Test.Search.TamarinRanking

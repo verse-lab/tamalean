@@ -1,0 +1,33 @@
+// Tamarin 1.12.0, `tamarin-prover --prove=noninjective_agreement_A minimal.spthy`, the saved proof of `noninjective_agreement_A`
+// model: minimal.spthy (this repository)
+lemma noninjective_agreement_A:
+  all-traces
+  "∀ A B t #i.
+    (Commit( 'I', 'R', <A, B, t> ) @ #i) ⇒
+    ((∃ #j. Running( 'I', 'R', <A, B, t> ) @ #j) ∨
+     (∃ C #r. (Reveal( C ) @ #r) ∧ (Honest( C ) @ #i)))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ A B t #i.
+  (Commit( 'I', 'R', <A, B, t> ) @ #i)
+ ∧
+  (∀ #j. (Running( 'I', 'R', <A, B, t> ) @ #j) ⇒ ⊥) ∧
+  (∀ C #r. (Reveal( C ) @ #r) ∧ (Honest( C ) @ #i) ⇒ ⊥)"
+*/
+simplify
+solve( Commit( 'I', 'R', <A, B, t> ) @ #i )
+  case A_2_receive
+  solve( St_I_1( A, ~id, B, psk, ~n ) ▶₀ #i )
+    case I_1_send
+    solve( !KU( senc(<'2', h(~n)>, ~psk) ) @ #vk )
+      case B_2_send
+      by contradiction /* from formulas */
+    next
+      case c_senc
+      solve( !KU( ~psk ) @ #vk.2 )
+        case Reveal_psk
+        by contradiction /* from formulas */
+      qed
+    qed
+  qed
+qed

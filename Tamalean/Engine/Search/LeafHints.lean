@@ -236,6 +236,53 @@ partial def freshCensus (registry : GRuleRegistry Sig)
             (1 + size, (subs.map (·.1.2.1)).foldl (· + ·) 0,
               (subs.map (·.1.2.2)).foldl (· + ·) 0)
 
+/-- **A step of a plan in Tamarin's proof syntax**: `solve( g )` for a move that answers a goal
+Tamarin's ranking sees (`moveGoalView`: a premise, an action, a `KU`, a `KD`, a chain, a
+disjunction, an equation split), with the goal in Tamarin's syntax (`tamarinGoalText`), and the
+move's kind in brackets for one Tamarin's simplifier makes. -/
+def tamarinStepText (ctx : Ctx Sig) (r : Reduction Sig) : String :=
+  match moveGoalView ctx r, r with
+  | .other _, _ => s!"[{reductionTag r}]"
+  -- a conjunction is split by Tamarin's simplifier; a disjunction is a goal
+  | .disjunction, .decomposeFormula φ =>
+      if φ matches .or .. then s!"solve( {tamarinGoalText .disjunction none} )"
+      else s!"[{reductionTag r}]"
+  | view, _ => s!"solve( {tamarinGoalText view (goalSlot r)} )"
+
+/-- The rules of the steps a case adds to the context `ctx`, as Tamarin names a case. -/
+def caseRules (ctx c : Ctx Sig) : String :=
+  let added := c.filterMap fun x => match x with
+    | .node _ n => if ctx.contains x then none else some n.rule.name
+    | _ => none
+  "+".intercalate added.eraseDups
+
+/-- **The plan in Tamarin's proof syntax** (`tamalean.certifyTrace`), for a comparison with a
+proof Tamarin saves: `plan` at `ctx`, whose supply is `next`, walked as `leafPlanOf` walks it, one
+line per step (`tamarinStepText`) and per case of a step with several, indented by depth.  A case
+names the rules of the steps it adds (`caseRules`); a case the syntactic closer closes, or a
+leaf, ends in `by contradiction`.  For the measurements only. -/
+partial def tamarinTrace (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
+    (next : Supply) (ctx : Ctx Sig) : Plan Sig → List String
+  | .close _ => ["".pushn ' ' (2 * depth) ++ "by contradiction"]
+  | .reduce r cases =>
+      let pad := "".pushn ' ' (2 * depth)
+      let head := pad ++ tamarinStepText ctx r
+      match checkReductionFromG registry D next ctx r with
+      | none => [head, pad ++ "  (does not apply)"]
+      | some [] => [head, pad ++ "by contradiction"]
+      | some ctxs =>
+          let (lines, _) := ctxs.zipIdx.foldl (fun (acc, ps) (br, i) =>
+              let label := if ctxs.length == 1 then [] else
+                [s!"{pad}  case {i + 1}/{ctxs.length} {caseRules ctx br.2}"]
+              let inner := if ctxs.length == 1 then depth else depth + 2
+              if prunedCase registry br.2 then
+                (acc ++ label ++ ["".pushn ' ' (2 * inner) ++ "by contradiction"], ps)
+              else match ps with
+                | p :: ps => (acc ++ label ++ tamarinTrace registry D inner br.1 br.2 p, ps)
+                | [] => (acc ++ label, []))
+            ((#[] : Array String).toList, cases)
+          head :: lines
+
 /-- **The statistics of a reduction of the plan**, `r` at `ctx` with the sub-plans `cases`: one
 more node of its kind, and, where it takes a source case (`usesSource`), the
 `substitute` steps at the head of its sub-plans (`substituteRun`), which apply the case's
@@ -359,6 +406,9 @@ structure LeafPlanData where
   its sub-plans that start with `freshUnique` (`freshCensus`), computed only where they are read;
   for the statistics. -/
   freshNodes : Thunk (Nat × Nat) := Thunk.pure (0, 0)
+  /-- The plan in Tamarin's proof syntax (`tamarinTrace`), computed only where it is read; for the
+  comparisons with Tamarin's proofs. -/
+  trace : Thunk (List String) := Thunk.pure []
   /-- The supply and the context, encoded, that `checkLeafPlanFrom` reaches the sub-plan at each
   of the positions asked with (`reachAt`), in their order; `none` where a position is
   not one of the plan's, or a context does not encode.  Where the tactics cut the plan into
@@ -392,6 +442,7 @@ starts from, encoded; or why it cannot be. -/
                 freshNodes := Thunk.mk fun _ =>
                   let (_, u, m) := freshCensus registry D false (Supply.ofCtx ctx) ctx plan
                   (u, m)
+                trace := Thunk.mk fun _ => tamarinTrace registry D 0 (Supply.ofCtx ctx) ctx plan
                 reach := fun paths => paths.mapM fun path => do
                   let (next, c) ← reachAt registry D (Supply.ofCtx ctx) ctx lp path
                   let e ← Checker.encodeCtx registry c

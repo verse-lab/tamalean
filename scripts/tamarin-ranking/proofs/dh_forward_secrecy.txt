@@ -1,0 +1,412 @@
+// Tamarin 1.12.0, `tamarin-prover --prove=forward_secrecy dh.spthy`, the saved proof of `forward_secrecy`
+// model: dh.spthy (Tamigloo, viperproject/protocol-verification-refinement)
+lemma forward_secrecy:
+  all-traces
+  "∀ #i A B m.
+    (Secret( A, B, m ) @ #i) ⇒
+    (((¬(∃ #j. K( m ) @ #j)) ∨ (∃ #j. (Corrupt( A ) @ #j) ∧ (#j < #i))) ∨
+     (∃ #j. (Corrupt( B ) @ #j) ∧ (#j < #i)))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ #i A B m.
+  (Secret( A, B, m ) @ #i)
+ ∧
+  (∃ #j. (K( m ) @ #j)) ∧
+  (∀ #j. (Corrupt( A ) @ #j) ⇒ ¬(#j < #i)) ∧
+  (∀ #j. (Corrupt( B ) @ #j) ⇒ ¬(#j < #i))"
+*/
+simplify
+solve( Secret( A, B, m ) @ #i )
+  case Alice_recvAndSend
+  solve( St_Alice_1( ridA, A, B, skA, skB, x ) ▶₀ #i )
+    case Alice_send
+    solve( !KU( sign(format('0', $A.1, $A, 'g'^~x, Y), ~skA.1) ) @ #vk.1 )
+      case Bob_recvAndSend
+      solve( !KU( 'g'^(~x*~y) ) @ #vk.1 )
+        case Alice_recvAndSend_case_01
+        by contradiction /* non-normal exponentiation rule instance */
+      next
+        case Alice_recvAndSend_case_02
+        solve( !KU( sign(format('0', $A.3, $A.2, 'g'^~x.1, 'g'^(~x*~y)), ~skA.4)
+               ) @ #vk.3 )
+          case c_sign
+          solve( !KU( ~skA.3 ) @ #vk.5 )
+            case Corrupt_Ltk
+            solve( !KU( format('0', $A.3, $A.2, 'g'^~x.1, 'g'^(~x*~y)) ) @ #vk.5 )
+              case c_format
+              by contradiction /* cyclic */
+            qed
+          qed
+        qed
+      next
+        case Alice_recvAndSend_case_03
+        by solve( !KU( ~y ) @ #vk.4 )
+      next
+        case Alice_recvAndSend_case_04
+        by solve( !KU( ~x ) @ #vk.4 )
+      next
+        case Alice_recvAndSend_case_05
+        by contradiction /* non-normal exponentiation rule instance */
+      next
+        case Alice_recvAndSend_case_06
+        by contradiction /* non-normal exponentiation rule instance */
+      next
+        case Alice_recvAndSend_case_07
+        solve( !KU( sign(format('0', $A.3, $A.2, 'g'^~x.2, 'g'^(~x*~y*x.1)),
+                         ~skA.4)
+               ) @ #vk.3 )
+          case c_sign
+          solve( !KU( ~skA.3 ) @ #vk.7 )
+            case Corrupt_Ltk
+            solve( !KU( format('0', $A.3, $A.2, 'g'^~x.2, 'g'^(~x*~y*x.1))
+                   ) @ #vk.7 )
+              case c_format
+              by contradiction /* cyclic */
+            qed
+          qed
+        qed
+      next
+        case Alice_recvAndSend_case_08
+        solve( !KU( sign(format('0', $A.3, $A.2, 'g'^~x.2, 'g'^(~x*~y*inv(x.1))),
+                         ~skA.4)
+               ) @ #vk.3 )
+          case c_sign
+          solve( !KU( ~skA.3 ) @ #vk.6 )
+            case Corrupt_Ltk
+            solve( !KU( format('0', $A.3, $A.2, 'g'^~x.2, 'g'^(~x*~y*inv(x.1)))
+                   ) @ #vk.6 )
+              case c_format
+              by contradiction /* cyclic */
+            qed
+          qed
+        qed
+      next
+        case Alice_recvAndSend_case_09
+        by solve( !KU( ~x ) @ #vk.5 )
+      next
+        case Alice_recvAndSend_case_10
+        by solve( !KU( ~y ) @ #vk.5 )
+      next
+        case Alice_recvAndSend_case_11
+        by solve( !KU( ~x ) @ #vk.6 )
+      next
+        case Alice_recvAndSend_case_12
+        by solve( !KU( ~y ) @ #vk.6 )
+      next
+        case Alice_recvAndSend_case_13
+        solve( !KU( sign(format('0', $A.3, $A.2, 'g'^~x.3,
+                                'g'^(~x*~y*x.1*inv(x.2))),
+                         ~skA.4)
+               ) @ #vk.3 )
+          case c_sign
+          solve( !KU( ~skA.3 ) @ #vk.9 )
+            case Corrupt_Ltk
+            solve( !KU( format('0', $A.3, $A.2, 'g'^~x.3, 'g'^(~x*~y*x.1*inv(x.2)))
+                   ) @ #vk.9 )
+              case c_format
+              by contradiction /* cyclic */
+            qed
+          qed
+        qed
+      next
+        case Alice_recvAndSend_case_14
+        by contradiction /* non-normal exponentiation rule instance */
+      next
+        case Alice_recvAndSend_case_15
+        by solve( !KU( ~x ) @ #vk.6 )
+      next
+        case Alice_recvAndSend_case_16
+        by solve( !KU( ~y ) @ #vk.6 )
+      next
+        case Alice_recvAndSend_case_17
+        by contradiction /* non-normal exponentiation rule instance */
+      next
+        case Alice_recvAndSend_case_18
+        by solve( !KU( ~x.1 ) @ #vk.4 )
+      next
+        case Alice_recvAndSend_case_19
+        by solve( !KU( ~x.1 ) @ #vk.5 )
+      next
+        case Alice_recvAndSend_case_20
+        by solve( !KU( ~x.1 ) @ #vk.5 )
+      next
+        case Alice_recvAndSend_case_21
+        by solve( !KU( ~x.2 ) @ #vk.5 )
+      next
+        case Alice_recvAndSend_case_22
+        by contradiction /* non-normal exponentiation rule instance */
+      next
+        case Alice_recvAndSend_case_23
+        by solve( !KU( ~x.2 ) @ #vk.5 )
+      next
+        case Alice_recvAndSend_case_24
+        by solve( !KU( ~x.2 ) @ #vk.5 )
+      next
+        case Alice_recvAndSend_case_25
+        by solve( !KU( ~x.1 ) @ #vk.5 )
+      next
+        case Alice_recvAndSend_case_26
+        by solve( !KU( ~x ) @ #vk.6 )
+      next
+        case Alice_recvAndSend_case_27
+        by solve( !KU( ~y ) @ #vk.6 )
+      next
+        case Alice_recvAndSend_case_28
+        by solve( !KU( ~x.2 ) @ #vk.8 )
+      next
+        case Alice_recvAndSend_case_29
+        by contradiction /* non-normal exponentiation rule instance */
+      next
+        case Alice_recvAndSend_case_30
+        by solve( !KU( ~x ) @ #vk.6 )
+      next
+        case Alice_recvAndSend_case_31
+        by solve( !KU( ~y ) @ #vk.6 )
+      next
+        case Alice_recvAndSend_case_32
+        by contradiction /* cyclic */
+      next
+        case Alice_send
+        by solve( !KU( ~y ) @ #vk.3 )
+      next
+        case Bob_recvAndSend
+        by solve( !KU( ~x ) @ #vk.3 )
+      next
+        case c_exp
+        by solve( !KU( ~x ) @ #vk.5 )
+      qed
+    next
+      case c_sign
+      solve( !KU( ~skA.1 ) @ #vk.3 )
+        case Corrupt_Ltk
+        by contradiction /* from formulas */
+      qed
+    qed
+  qed
+next
+  case Bob_recv
+  solve( St_Bob_1( ridB, B, A, skB, skA, y, X ) ▶₀ #i )
+    case Bob_recvAndSend
+    solve( splitEqs(1) )
+      case split_case_1
+      solve( !KU( sign(format('1', $A.1, $A, 'g'^~y, X), ~skA.1) ) @ #vk.1 )
+        case Alice_recvAndSend
+        by contradiction /* non-normal terms */
+      next
+        case c_sign
+        solve( !KU( ~skA.1 ) @ #vk.4 )
+          case Corrupt_Ltk
+          by contradiction /* from formulas */
+        qed
+      qed
+    next
+      case split_case_2
+      solve( !KU( sign(format('1', $A.1, $A, 'g'^~y, x^x.1), ~skA.1)
+             ) @ #vk.1 )
+        case Alice_recvAndSend
+        solve( !KU( sign(format('0', $A, $A.1, 'g'^~x, 'g'^~y), ~skA.2)
+               ) @ #vk.3 )
+          case Bob_recvAndSend
+          solve( !KU( 'g'^(~x*~y) ) @ #vk.2 )
+            case Alice_recvAndSend_case_01
+            by contradiction /* non-normal exponentiation rule instance */
+          next
+            case Alice_recvAndSend_case_02
+            solve( !KU( sign(format('0', $A.3, $A.2, 'g'^~x.1, 'g'^(~x*~y)), ~skA.3)
+                   ) @ #vk.4 )
+              case c_sign
+              solve( !KU( ~skA.3 ) @ #vk.6 )
+                case Corrupt_Ltk
+                solve( !KU( format('0', $A.3, $A.2, 'g'^~x.1, 'g'^(~x*~y)) ) @ #vk.6 )
+                  case c_format
+                  by contradiction /* cyclic */
+                qed
+              qed
+            qed
+          next
+            case Alice_recvAndSend_case_03
+            by solve( !KU( ~y ) @ #vk.5 )
+          next
+            case Alice_recvAndSend_case_04
+            by solve( !KU( ~x ) @ #vk.5 )
+          next
+            case Alice_recvAndSend_case_05
+            by contradiction /* non-normal exponentiation rule instance */
+          next
+            case Alice_recvAndSend_case_06
+            by contradiction /* non-normal exponentiation rule instance */
+          next
+            case Alice_recvAndSend_case_07
+            solve( !KU( sign(format('0', $A.3, $A.2, 'g'^~x.2, 'g'^(~x*~y*x.1)),
+                             ~skA.3)
+                   ) @ #vk.4 )
+              case c_sign
+              solve( !KU( ~skA.3 ) @ #vk.8 )
+                case Corrupt_Ltk
+                solve( !KU( format('0', $A.3, $A.2, 'g'^~x.2, 'g'^(~x*~y*x.1))
+                       ) @ #vk.8 )
+                  case c_format
+                  by contradiction /* cyclic */
+                qed
+              qed
+            qed
+          next
+            case Alice_recvAndSend_case_08
+            solve( !KU( sign(format('0', $A.3, $A.2, 'g'^~x.2, 'g'^(~x*~y*inv(x.1))),
+                             ~skA.3)
+                   ) @ #vk.4 )
+              case c_sign
+              solve( !KU( ~skA.3 ) @ #vk.7 )
+                case Corrupt_Ltk
+                solve( !KU( format('0', $A.3, $A.2, 'g'^~x.2, 'g'^(~x*~y*inv(x.1)))
+                       ) @ #vk.7 )
+                  case c_format
+                  by contradiction /* cyclic */
+                qed
+              qed
+            qed
+          next
+            case Alice_recvAndSend_case_09
+            by solve( !KU( ~x ) @ #vk.6 )
+          next
+            case Alice_recvAndSend_case_10
+            by solve( !KU( ~y ) @ #vk.6 )
+          next
+            case Alice_recvAndSend_case_11
+            by solve( !KU( ~x ) @ #vk.7 )
+          next
+            case Alice_recvAndSend_case_12
+            by solve( !KU( ~y ) @ #vk.7 )
+          next
+            case Alice_recvAndSend_case_13
+            solve( !KU( sign(format('0', $A.3, $A.2, 'g'^~x.3,
+                                    'g'^(~x*~y*x.1*inv(x.2))),
+                             ~skA.3)
+                   ) @ #vk.4 )
+              case c_sign
+              solve( !KU( ~skA.3 ) @ #vk.10 )
+                case Corrupt_Ltk
+                solve( !KU( format('0', $A.3, $A.2, 'g'^~x.3, 'g'^(~x*~y*x.1*inv(x.2)))
+                       ) @ #vk.10 )
+                  case c_format
+                  by contradiction /* cyclic */
+                qed
+              qed
+            qed
+          next
+            case Alice_recvAndSend_case_14
+            by contradiction /* non-normal exponentiation rule instance */
+          next
+            case Alice_recvAndSend_case_15
+            by solve( !KU( ~x ) @ #vk.7 )
+          next
+            case Alice_recvAndSend_case_16
+            by solve( !KU( ~y ) @ #vk.7 )
+          next
+            case Alice_recvAndSend_case_17
+            by contradiction /* non-normal exponentiation rule instance */
+          next
+            case Alice_recvAndSend_case_18
+            by solve( !KU( ~x.1 ) @ #vk.5 )
+          next
+            case Alice_recvAndSend_case_19
+            by solve( !KU( ~x.1 ) @ #vk.6 )
+          next
+            case Alice_recvAndSend_case_20
+            by solve( !KU( ~x.1 ) @ #vk.6 )
+          next
+            case Alice_recvAndSend_case_21
+            by solve( !KU( ~x.2 ) @ #vk.6 )
+          next
+            case Alice_recvAndSend_case_22
+            by contradiction /* non-normal exponentiation rule instance */
+          next
+            case Alice_recvAndSend_case_23
+            by solve( !KU( ~x.2 ) @ #vk.6 )
+          next
+            case Alice_recvAndSend_case_24
+            by solve( !KU( ~x.2 ) @ #vk.6 )
+          next
+            case Alice_recvAndSend_case_25
+            by solve( !KU( ~x.1 ) @ #vk.6 )
+          next
+            case Alice_recvAndSend_case_26
+            by solve( !KU( ~x ) @ #vk.7 )
+          next
+            case Alice_recvAndSend_case_27
+            by solve( !KU( ~y ) @ #vk.7 )
+          next
+            case Alice_recvAndSend_case_28
+            by solve( !KU( ~x.2 ) @ #vk.9 )
+          next
+            case Alice_recvAndSend_case_29
+            by contradiction /* non-normal exponentiation rule instance */
+          next
+            case Alice_recvAndSend_case_30
+            by solve( !KU( ~x ) @ #vk.7 )
+          next
+            case Alice_recvAndSend_case_31
+            by solve( !KU( ~y ) @ #vk.7 )
+          next
+            case Alice_recvAndSend_case_32
+            by contradiction /* cyclic */
+          next
+            case Alice_send
+            by solve( !KU( ~y ) @ #vk.4 )
+          next
+            case Bob_recvAndSend
+            by solve( !KU( ~x ) @ #vk.4 )
+          next
+            case c_exp
+            by solve( !KU( ~x ) @ #vk.6 )
+          qed
+        next
+          case c_sign
+          solve( !KU( ~skA.2 ) @ #vk.5 )
+            case Corrupt_Ltk
+            by contradiction /* from formulas */
+          qed
+        qed
+      next
+        case c_sign
+        solve( !KU( ~skA.1 ) @ #vk.4 )
+          case Corrupt_Ltk
+          by contradiction /* from formulas */
+        qed
+      qed
+    next
+      case split_case_3
+      solve( !KU( sign(format('1', $A.1, $A, 'g'^~y, DH_neutral), ~skA.1)
+             ) @ #vk.1 )
+        case c_sign
+        solve( !KU( ~skA.1 ) @ #vk.3 )
+          case Corrupt_Ltk
+          by contradiction /* from formulas */
+        qed
+      qed
+    qed
+  qed
+qed
+
+/*
+WARNING: the following wellformedness checks failed!
+
+Message Derivation Checks
+=========================
+
+  The variables of the following rule(s) are not derivable from their premises, you may be performing unintended pattern matching.
+
+Rule Alice_init: 
+Failed to derive Variable(s): skB
+
+Rule Bob_init: 
+Failed to derive Variable(s): skA
+*/
+
+/*
+Generated from:
+Tamarin version 1.12.0
+Maude version 3.5.1
+Git revision: UNKNOWN, branch: UNKNOWN
+Compiled at: 2026-03-08 09:49:47.765662 UTC
+*/

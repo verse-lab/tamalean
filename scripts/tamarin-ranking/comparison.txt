@@ -1,0 +1,261 @@
+## minimal_nonce_secrecy
++ plan only:    K( ?2 ) @ #2
+= Secret( A, B, s ) @ #i
+  case A_2_receive / A_2_receive+isend
+    = St_I_1( A, ~id, B, psk, ~n ) ▶₀ #i
+        + plan only:    Setup_I( ?0, ?5, ?1, ?7 ) ▶0 #8
+        + plan only:    !Psk( ?0, ?1, ?7 ) ▶1 #12
+        = !KU( ~n ) @ #vk
+          case I_1_send / kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
+            = !KU( ~psk ) @ #vk.2
+              case Reveal_psk / Register_psk+fr+Reveal_psk+irecv+coerce
+              case — / kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
+              case — / gen_fresh+fr
+          case — / Register_psk+fr+Reveal_psk+irecv+coerce
+          case — / gen_fresh+fr
+  case B_2_send / B_2_send
+    = St_R_1( A, ~id, B, psk, s ) ▶₀ #i
+        + plan only:    Setup_R( ?0, ?5, ?1, ?7 ) ▶0 #4
+        + plan only:    !Psk( ?1, ?0, ?7 ) ▶1 #9
+        = !KU( senc(<'1', s>, ~psk) ) @ #vk.1
+          case I_1_send / Register_psk+fr+Init_A+I_1_send+irecv+coerce
+            = !KU( ~n ) @ #vk.1
+              case I_1_send / kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
+                = !KU( ~psk ) @ #vk.2
+                  case Reveal_psk / Register_psk+fr+Reveal_psk+irecv+coerce
+                  case — / kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
+                  case — / gen_fresh+fr
+              case — / Register_psk+fr+Reveal_psk+irecv+coerce
+              case — / gen_fresh+fr
+          case c_senc / ku_senc
+            = !KU( ~psk ) @ #vk.3
+              case Reveal_psk / Register_psk+fr+Reveal_psk+irecv+coerce
+              case — / kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
+              case — / gen_fresh+fr
+          case — / Register_psk+fr+Init_B+R_1_receive+isend+B_2_send+irecv+coerce
+nonce_secrecy: 9 steps agree, 0 agree up to an instance, 0 in another order, 5 plan only, 0 Tamarin only, 0 differ
+
+## minimal_runningImpliesFreshLemma
+= Running( S1, S2, <I, R, n> ) @ #i
+  case B_2_send / B_2_send
+    = St_R_1( R, ~id, I, psk, n ) ▶₀ #i
+        + plan only:    Setup_R( ?3, ?7, ?2, ?9 ) ▶0 #2
+        + plan only:    !Psk( ?2, ?3, ?9 ) ▶1 #7
+        = !KU( senc(<'1', n>, ~psk) ) @ #vk
+          case I_1_send / Register_psk+fr+Init_A+I_1_send+irecv+coerce
+          case c_senc / ku_senc
+            = !KU( ~psk ) @ #vk.2
+              case Reveal_psk / Register_psk+fr+Reveal_psk+irecv+coerce
+              case — / kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
+              case — / gen_fresh+fr
+          case — / Register_psk+fr+Init_B+R_1_receive+isend+B_2_send+irecv+coerce
+  case I_1_send / I_1_send+fr
+runningImpliesFreshLemma: 4 steps agree, 0 agree up to an instance, 0 in another order, 2 plan only, 0 Tamarin only, 0 differ
+
+## minimal_noninjective_agreement_A
+= Commit( 'I', 'R', <A, B, t> ) @ #i
+    = St_I_1( A, ~id, B, psk, ~n ) ▶₀ #i
+        + plan only:    Setup_I( ?0, ?5, ?1, ?7 ) ▶0 #6
+        + plan only:    !Psk( ?0, ?1, ?7 ) ▶1 #10
+        = !KU( senc(<'2', h(~n)>, ~psk) ) @ #vk
+          case B_2_send / Register_psk+fr+Init_B+R_1_receive+isend+B_2_send+irecv+coerce
+          case c_senc / ku_senc
+            = !KU( ~psk ) @ #vk.2
+              case Reveal_psk / Register_psk+fr+Reveal_psk+irecv+coerce
+              case — / kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
+              case — / gen_fresh+fr
+          case — / Register_psk+fr+Init_A+I_1_send+irecv+coerce
+noninjective_agreement_A: 4 steps agree, 0 agree up to an instance, 0 in another order, 2 plan only, 0 Tamarin only, 0 differ
+
+## minimal_injective_agreement_A
+= (∀ #j. (Running( 'I', 'R', <A, B, t> ) @ #j) ⇒ ⊥)  ∥ (∃ #ii. (Commit( 'I', 'R', <A, B, t> ) @ #ii) ∧ ¬(#i = #ii))
+  case case_1 / ·
+    = Commit( 'I', 'R', <A, B, t> ) @ #i
+        = St_I_1( A, ~id, B, psk, ~n ) ▶₀ #i
+            + plan only:    Setup_I( ?0, ?5, ?1, ?7 ) ▶0 #6
+            + plan only:    !Psk( ?0, ?1, ?7 ) ▶1 #10
+            = !KU( senc(<'2', h(~n)>, ~psk) ) @ #vk
+              case B_2_send / Register_psk+fr+Init_B+R_1_receive+isend+B_2_send+irecv+coerce
+              case c_senc / ku_senc
+                = !KU( ~psk ) @ #vk.2
+                  case Reveal_psk / Register_psk+fr+Reveal_psk+irecv+coerce
+                  case — / kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
+                  case — / gen_fresh+fr
+              case — / Register_psk+fr+Init_A+I_1_send+irecv+coerce
+  case case_2 / ·
+    - Tamarin only: (#i < #ii)  ∥ (#ii < #i)
+injective_agreement_A: 5 steps agree, 0 agree up to an instance, 0 in another order, 2 plan only, 1 Tamarin only, 0 differ
+
+## dh_ni_agreement_init
+= Commit( 'I', 'R', <A, B, x> ) @ #i
+    = St_Alice_1( ridA, A, B, skA, skB, x ) ▶₀ #i
+        + plan only:    Setup_Alice( ?3, ?0, ?1, ?6, ?7 ) ▶0 #6
+        + plan only:    !Sk( ?0, ?6 ) ▶1 #10
+        + plan only:    !Pubk( ?1, pk(?7) ) ▶2 #10
+        = !KU( sign(format('0', $A.1, $A, 'g'^~x, Y), ~skA.1) ) @ #vk
+          case Bob_recvAndSend / Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
+          case c_sign / ku_sign
+            = !KU( ~skA.1 ) @ #vk.2
+              case Corrupt_Ltk / Register_key+fr+Corrupt_Ltk+irecv+coerce
+              case — / gen_fresh+fr
+          case — / Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
+ni_agreement_init: 4 steps agree, 0 agree up to an instance, 0 in another order, 3 plan only, 0 Tamarin only, 0 differ
+
+## dh_ni_agreement_resp
+= Commit( 'R', 'I', <A, B, x> ) @ #i
+    = St_Bob_1( ridB, B, A, skB, skA, y, X ) ▶₀ #i
+        + plan only:    Setup_Bob( ?3, ?1, ?0, ?6, ?7 ) ▶0 #6
+        + plan only:    !Sk( ?1, ?6 ) ▶1 #13
+        + plan only:    !Pubk( ?0, pk(?7) ) ▶2 #13
+        - Tamarin only: splitEqs(1)
+          case split_case_1 / (the plan, from here)
+            = !KU( sign(format('1', $A.1, $A, 'g'^~y, X), ~skA.1) ) @ #vk
+              case Alice_recvAndSend / Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
+              case c_sign / ku_sign
+                = !KU( ~skA.1 ) @ #vk.3
+                  case Corrupt_Ltk / Register_key+fr+Corrupt_Ltk+irecv+coerce
+                  case — / gen_fresh+fr
+              case — / Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
+          case split_case_2 / (the plan, from here)
+            ≈ !KU( sign(format('1', $A.1, $A, 'g'^~y, x^x.1), ~skA.1) ) @ #vk
+              plan: !KU( sign(format('1', ?0, ?1, exp('g', ?8), ?9), ?7) ) @ #5
+              case Alice_recvAndSend / Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
+              case c_sign / ku_sign
+                = !KU( ~skA.1 ) @ #vk.3
+                  case Corrupt_Ltk / Register_key+fr+Corrupt_Ltk+irecv+coerce
+                  case — / gen_fresh+fr
+              case — / Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
+          case split_case_3 / (the plan, from here)
+            = !KU( sign(format('1', $A.1, $A, 'g'^~y, DH_neutral), ~skA.1) ) @ #vk
+              case c_sign / ku_sign
+                = !KU( ~skA.1 ) @ #vk.3
+                  case Corrupt_Ltk / Register_key+fr+Corrupt_Ltk+irecv+coerce
+                  case — / gen_fresh+fr
+              case — / Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
+              case — / Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
+ni_agreement_resp: 7 steps agree, 1 agree up to an instance, 0 in another order, 3 plan only, 1 Tamarin only, 0 differ
+
+## dh_forward_secrecy
++ plan only:    K( ?2 ) @ #2
+= Secret( A, B, m ) @ #i
+  case Alice_recvAndSend / Alice_recvAndSend+isend
+    = St_Alice_1( ridA, A, B, skA, skB, x ) ▶₀ #i
+        + plan only:    Setup_Alice( ?3, ?0, ?1, ?6, ?7 ) ▶0 #8
+        + plan only:    !Sk( ?0, ?6 ) ▶1 #12
+        + plan only:    !Pubk( ?1, pk(?7) ) ▶2 #12
+        = !KU( sign(format('0', $A.1, $A, 'g'^~x, Y), ~skA.1) ) @ #vk.1
+          case Bob_recvAndSend / Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
+            = !KU( 'g'^(~x*~y) ) @ #vk.1
+              case Alice_recvAndSend_case_01 / ·
+              case Alice_recvAndSend_case_02 / —
+                - Tamarin only: !KU( sign(format('0', $A.3, $A.2, 'g'^~x.1, 'g'^(~x*~y)), ~skA.4) ) @ #vk.3
+              case Alice_recvAndSend_case_03 / —
+                - Tamarin only: !KU( ~y ) @ #vk.4
+              case Alice_recvAndSend_case_04 / —
+                - Tamarin only: !KU( ~x ) @ #vk.4
+              case Alice_recvAndSend_case_05 / —
+              case Alice_recvAndSend_case_06 / —
+              case Alice_recvAndSend_case_07 / —
+                - Tamarin only: !KU( sign(format('0', $A.3, $A.2, 'g'^~x.2, 'g'^(~x*~y*x.1)), ~skA.4) ) @ #vk.3
+              case Alice_recvAndSend_case_08 / —
+                - Tamarin only: !KU( sign(format('0', $A.3, $A.2, 'g'^~x.2, 'g'^(~x*~y*inv(x.1))), ~skA.4) ) @ #vk.3
+              case Alice_recvAndSend_case_09 / —
+                - Tamarin only: !KU( ~x ) @ #vk.5
+              case Alice_recvAndSend_case_10 / —
+                - Tamarin only: !KU( ~y ) @ #vk.5
+              case Alice_recvAndSend_case_11 / —
+                - Tamarin only: !KU( ~x ) @ #vk.6
+              case Alice_recvAndSend_case_12 / —
+                - Tamarin only: !KU( ~y ) @ #vk.6
+              case Alice_recvAndSend_case_13 / —
+                - Tamarin only: !KU( sign(format('0', $A.3, $A.2, 'g'^~x.3, 'g'^(~x*~y*x.1*inv(x.2))), ~skA.4) ) @ #vk.3
+              case Alice_recvAndSend_case_14 / —
+              case Alice_recvAndSend_case_15 / —
+                - Tamarin only: !KU( ~x ) @ #vk.6
+              case Alice_recvAndSend_case_16 / —
+                - Tamarin only: !KU( ~y ) @ #vk.6
+              case Alice_recvAndSend_case_17 / —
+              case Alice_recvAndSend_case_18 / —
+                - Tamarin only: !KU( ~x.1 ) @ #vk.4
+              case Alice_recvAndSend_case_19 / —
+                - Tamarin only: !KU( ~x.1 ) @ #vk.5
+              case Alice_recvAndSend_case_20 / —
+                - Tamarin only: !KU( ~x.1 ) @ #vk.5
+              case Alice_recvAndSend_case_21 / —
+                - Tamarin only: !KU( ~x.2 ) @ #vk.5
+              case Alice_recvAndSend_case_22 / —
+              case Alice_recvAndSend_case_23 / —
+                - Tamarin only: !KU( ~x.2 ) @ #vk.5
+              case Alice_recvAndSend_case_24 / —
+                - Tamarin only: !KU( ~x.2 ) @ #vk.5
+              case Alice_recvAndSend_case_25 / —
+                - Tamarin only: !KU( ~x.1 ) @ #vk.5
+              case Alice_recvAndSend_case_26 / —
+                - Tamarin only: !KU( ~x ) @ #vk.6
+              case Alice_recvAndSend_case_27 / —
+                - Tamarin only: !KU( ~y ) @ #vk.6
+              case Alice_recvAndSend_case_28 / —
+                - Tamarin only: !KU( ~x.2 ) @ #vk.8
+              case Alice_recvAndSend_case_29 / —
+              case Alice_recvAndSend_case_30 / —
+                - Tamarin only: !KU( ~x ) @ #vk.6
+              case Alice_recvAndSend_case_31 / —
+                - Tamarin only: !KU( ~y ) @ #vk.6
+              case Alice_recvAndSend_case_32 / —
+              case Alice_send / —
+                - Tamarin only: !KU( ~y ) @ #vk.3
+              case Bob_recvAndSend / —
+                - Tamarin only: !KU( ~x ) @ #vk.3
+              case c_exp / —
+                - Tamarin only: !KU( ~x ) @ #vk.5
+          case c_sign / ku_sign
+            = !KU( ~skA.1 ) @ #vk.3
+              case Corrupt_Ltk / Register_key+fr+Corrupt_Ltk+irecv+coerce
+              case — / gen_fresh+fr
+          case — / Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
+  case Bob_recv / Bob_recv+isend
+    = St_Bob_1( ridB, B, A, skB, skA, y, X ) ▶₀ #i
+        + plan only:    Setup_Bob( ?3, ?1, ?0, ?6, ?7 ) ▶0 #8
+        + plan only:    !Sk( ?1, ?6 ) ▶1 #15
+        + plan only:    !Pubk( ?0, pk(?7) ) ▶2 #15
+        - Tamarin only: splitEqs(1)
+          case split_case_1 / (the plan, from here)
+            = !KU( sign(format('1', $A.1, $A, 'g'^~y, X), ~skA.1) ) @ #vk.1
+              case Alice_recvAndSend / Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
+                + plan only:    !KU( exp('g', mult(?8, ?18)) ) @ #3
+              case c_sign / ku_sign
+                = !KU( ~skA.1 ) @ #vk.4
+                  case Corrupt_Ltk / Register_key+fr+Corrupt_Ltk+irecv+coerce
+                  case — / gen_fresh+fr
+              case — / Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
+          case split_case_2 / (the plan, from here)
+            ≈ !KU( sign(format('1', $A.1, $A, 'g'^~y, x^x.1), ~skA.1) ) @ #vk.1
+              plan: !KU( sign(format('1', ?0, ?1, exp('g', ?8), ?9), ?7) ) @ #7
+              case Alice_recvAndSend / Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
+                + plan only:    !KU( exp('g', mult(?8, ?18)) ) @ #3
+                - Tamarin only: !KU( sign(format('0', $A, $A.1, 'g'^~x, 'g'^~y), ~skA.2) ) @ #vk.3
+              case c_sign / ku_sign
+                = !KU( ~skA.1 ) @ #vk.4
+                  case Corrupt_Ltk / Register_key+fr+Corrupt_Ltk+irecv+coerce
+                  case — / gen_fresh+fr
+              case — / Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
+          case split_case_3 / (the plan, from here)
+            = !KU( sign(format('1', $A.1, $A, 'g'^~y, DH_neutral), ~skA.1) ) @ #vk.1
+              case c_sign / ku_sign
+                = !KU( ~skA.1 ) @ #vk.3
+                  case Corrupt_Ltk / Register_key+fr+Corrupt_Ltk+irecv+coerce
+                  case — / gen_fresh+fr
+              case — / Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
+                + plan only:    !KU( exp('g', mult(?8, ?18)) ) @ #3
+              case — / Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
+forward_secrecy: 11 steps agree, 1 agree up to an instance, 0 in another order, 10 plan only, 29 Tamarin only, 0 differ
+
+## LAK06_helpingSecrecy
++ plan only:    Create( ?0 ) @ #0
++ plan only:    K( ?0 ) @ #2
+= !KU( ~k ) @ #vk
+  case — / setup+fr+initiatereader+irecv+coerce
+  case — / kd_fst+setup+fr+tag1+isend+irecv+coerce
+  case — / gen_fresh+fr
+helpingSecrecy: 1 steps agree, 0 agree up to an instance, 0 in another order, 2 plan only, 0 Tamarin only, 0 differ
+
