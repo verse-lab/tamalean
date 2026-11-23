@@ -27,18 +27,19 @@ each case is a part of a constraint graph with two nodes:
 The local names of a case are above the goal's (`?1`, … and `#1`, …), so they are renamed above
 the using context's supply at a use (`GraphSource.caseAt`).
 
-**Optimized for the criteria.**  Over every trace a construction whose application normalizes to
-the goal's term can log it too (`exp(x, one)` is `x`), so a source certified over every trace has
-a case for such a step at the goal.  The criteria's normal construction keeps no trace in which a
-construction at a symbol of the theory concludes a term off the theory's layer, such as a name
-or a signature.  So a source has two forms: the one `certify` reads, without those cases,
-certified over the traces the criteria keep, and the one `certify_all_traces` reads, with them,
-certified over every trace (`DefaultGraphSourcesUnderCriteria`, `DefaultGraphSources`).  The
-first's certificate follows from the second's where every case it leaves out names such a
-construction at the goal (`GraphSource.ExtendsOn.of_union`, `onLayer_of_constructionAtGoal`):
-the model checks that the steps it leaves out are those constructions
-(`stepsAreTheoryConstructions`), and the cases are renamed safely whatever the use, having no
-binder (`Constraint.binderFree`).
+**The cases the criteria rule out.**  Over every trace a construction whose application
+normalizes to the goal's term can log it too (`exp(x, one)` is `x`), so a source certified over
+every trace has a case for such a step at the goal.  The criteria's normal construction keeps no
+trace in which a construction at a symbol of the theory concludes a term off the theory's layer,
+such as a name or a signature.  So a source without those cases is certified over the traces the
+criteria keep where the source with them is certified over every trace
+(`GraphSource.ExtendsOn.of_union`, `onLayer_of_constructionAtGoal`), given the model's check that
+the steps it leaves out are those constructions (`stepsAreTheoryConstructions`); the cases are
+renamed safely whatever the use, having no binder (`Constraint.binderFree`).  No model registers
+a source in that form now.  For its criteria a model registers the entries of a source table
+computed under them (`DefaultGraphSourcesUnderCriteria`), possibly with an invariant source in its
+form over every trace, whose certificate holds over the traces any criteria keep;
+`certify_all_traces` reads the sources over every trace (`DefaultGraphSources`).
 
 The proofs about these definitions are in `GraphSourceCasesSound.lean` and
 `GraphSourceSplitSound.lean`; the sources that use them are in `ExposureCover.lean`,
@@ -112,8 +113,9 @@ def Constraint.binderFree : Constraint Sig → Bool
 
 /-- **Every step that `keep` keeps at the goal is a construction at a symbol of `inT`**: an
 action `KU(f(…))` of the construction rule of `f` (`AttackerRules.kuApplyRule`), for `f` of `inT`.
-A model checks so, by `decide`, the steps its source leaves out for the traces the criteria
-keep, which normal construction rules out at the goal of a term off the theory's layer. -/
+What a model checks, by `decide`, of the steps a source leaves out for the traces the criteria
+keep, which normal construction rules out at the goal of a term off the theory's layer
+(`GraphSource.ExtendsOn.of_union`).  No model uses it now (see the module doc). -/
 def stepsAreTheoryConstructions (registry : GRuleRegistry Sig)
     (keep : GLawfulProtocolRule Sig → Sig.GTermPattern → Bool) (inT : Sig.FunSym → Bool) : Bool :=
   (goalSteps registry keep).all fun st => match st.2 with

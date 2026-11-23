@@ -2,7 +2,6 @@ module
 
 import Tamalean.Core.Proof.Invariants.KeyedOriginSound
 public import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
-import Tamalean.Core.Proof.Sources.GraphSourceSplitSound
 public import Tamalean.Core.Proof.Checker.RedundancyNormal
 public import Tamalean.Engine.Proof.Invariants.KeyedOrigin
 import Tamalean.Core.Normalized.FreshnessSound
