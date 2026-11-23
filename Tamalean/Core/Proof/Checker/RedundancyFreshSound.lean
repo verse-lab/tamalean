@@ -1007,12 +1007,13 @@ variable {registry : GRuleRegistry Sig}
 
 /-- **Tamarin's forbidden `KD`** (`hasForbiddenKD`, `Theory/Constraint/Solver/Contradictions.hs`):
 a context that places `KD t` in a state, or records it as the conclusion of a step, for a `t` no
-instance of which has a fresh name, is realized by no trace the criterion keeps: a `t` whose open
-normal form after the context's definitions applies no destructor and has no fresh name and
-public-sorted variables only.  A step concludes the fact, which the criterion forbids: the value
-of `t` has the normal form of the value of its reading after the definitions (`res`); a
-public-sorted variable is valued as a public constant; and the normal form of a destructor-free
-instance without a fresh name has none either (the carrier's construction laws, `laws`). -/
+instance of which has a fresh name, is realized by no trace the criterion keeps: a `t` that after
+the context's definitions, as the checker reads it (`res`), applies no destructor and has no fresh
+name and public-sorted variables only (`kdFreshShape`).  A step concludes the fact, which the
+criterion forbids: the value of `t` has the normal form of the value of its reading after the
+definitions (`res`); a public-sorted variable is valued as a public constant; and the normal form
+of a destructor-free instance without a fresh name has none either (the carrier's construction
+laws, `laws`). -/
 @[expose] def kdFresh (laws : registry.theory.ConstructionLaws) {Pre : GDetailedTrace Sig → Prop} :
     ForbiddenPattern registry (fun dt => Pre dt ∧ freshNamesCriterion dt) :=
   ForbiddenPattern.ofFactResolved "kdFresh" kdFreshShape

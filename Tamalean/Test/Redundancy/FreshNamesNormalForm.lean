@@ -20,9 +20,16 @@ criteria keep realizes, and could run out of fuel there.  Here a `coerce` of the
 `KD` in the state, written by hand (the checker writes a node's instance in normal form), and a
 step of `d_exp` whose conclusion is the second, built over an instance in normal form, are closed
 by the pattern.
+
+The checker reads a term as written, not in normal form, where `normNodeTerm` keeps it: over a
+carrier structural at constructors, every term.  There a term that applies a destructor is
+tested as written, which is sound but closes less: over symmetric encryption a `coerce` of
+`sdec(senc('c', ~k), ~k)`, whose normal form is `'c'`, is not closed.  No search inside the
+completeness statements' scope writes such a term: there neither a rule nor the lemma applies a
+destructor.
 -/
 
-public section
+@[expose] public section
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
@@ -76,5 +83,45 @@ example : (criteria.patterns.filter fun p => p.check dexpCtx).map (·.name) = ["
   decide +kernel
 
 end DH
+
+/-! ## Over a carrier structural at constructors -/
+
+namespace Structural
+
+-- A model over symmetric encryption, whose carrier is structural at constructors.
+tamarin_theory FreshNamesStructural
+builtins: symmetric-encryption
+rule Publish: [ Fr(~k) ] --> [ Out(senc('c', ~k)) ]
+end
+
+open FreshNamesStructural
+
+abbrev S := protocolSig
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+
+/-- The carrier is structural at constructors, and the model has the pattern `kdFresh`. -/
+example : registry.theory.constructorStructural = true ∧
+    criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := by
+  decide
+
+/-- `sdec(senc('c', ?0), ?0)`, whose normal form is `'c'` whatever `?0` is. -/
+def decPat : S.GTermPattern :=
+  .func .sdec [.func .senc [.const "c", .metaVar ⟨0⟩], .metaVar ⟨0⟩]
+
+example : registry.theory.normTerm (decPat.eval fun _ => .fresh 0) = .const "c" := by decide
+
+/-- A logged `KU` of it at `#0`, from a `coerce` with its `KD` in the state, where `?0` is a fresh
+name. -/
+def coerceCtx : Ctx S :=
+  [.node ⟨0⟩ ⟨AttackerRules.coerce S, [decPat]⟩, Constraint.observed (.KU decPat) ⟨0⟩,
+    .termCondition (.isFresh (.metaVar ⟨0⟩))]
+
+/-- Over this carrier the checker reads the term as written, which applies a destructor, so
+`kdFresh` does not close the context; nothing else does either.  This is sound, and no search in
+the completeness statements' scope writes such a term. -/
+example : (criteria.patterns.filter fun p => p.check coerceCtx).map (·.name) = [] := by
+  decide
+
+end Structural
 
 end Tamalean.Test.Redundancy.FreshNamesNormalForm

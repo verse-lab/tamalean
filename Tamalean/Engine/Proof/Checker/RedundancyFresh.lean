@@ -58,10 +58,11 @@ concludes `KD t` for a term `t` without a fresh name.
   model, and declares the package exactly for those that pass.
 * **The checker hook**: the forbidden pattern `kdFresh` (`ForbiddenPattern.ofFactResolved`): a
   context that places `KD t` in a state, or records it as the conclusion of a step, for a `t` no
-  instance of which has a fresh name, is realized by no trace the criterion keeps.  Such a `t`
-  has, after the context's definitions, an open normal form without fresh names and over
-  public-sorted variables only (`KD(h($A))`; `KD(?x)` with `?x = h('c')` among the equations;
-  under Diffie–Hellman `KD(h(('g'^~x)^inv(~x)))`, whose normal form is `h('g')`; under signing
+  instance of which has a fresh name, is realized by no trace the criterion keeps.  The pattern
+  reads `t` after the context's definitions as the checker does, in open normal form but for
+  the exceptions `kdFreshShape` names, and asks for no fresh name and public-sorted variables
+  only (`KD(h($A))`; `KD(?x)` with `?x = h('c')` among the equations; under Diffie–Hellman
+  `KD(h(('g'^~x)^inv(~x)))`, whose normal form is `h('g')`; under signing
   `KD(verify(sign(~m, ~k), ~m, pk(~k)))`, whose normal form is `true`).  Tamarin's test reads
   terms its constraint systems keep in normal form.  Such a fact in a state is the premise of a `coerce` that logged `KU t`: a
   refutation that asks where a logged `KU t` came from has that branch closed by the checker
@@ -87,13 +88,25 @@ variable {Sig : GProtocolSignature}
 
 /-- The fact shape the criterion rules out, in a state and as a conclusion of a step: `KD t` for a
 `t` no instance of which has a fresh name.  That is a `t` that after the context's definitions,
-read in open normal form (`res`, the checker's `resolveNorm`), applies no destructor and has no
+as the checker reads it (`res`, the checker's `resolveNorm`), applies no destructor and has no
 fresh name and no variable but public-sorted ones (`isPub`), which stand for public constants.  A
 fresh-sorted variable stands for a fresh name, and an unsorted one may stand for a term with one,
 so `KD` of a term whose normal form has either is not ruled out; one that normalization cancels
 does not count (`('g'^~x)^inv(~x)` is `'g'`).  This is Tamarin's test (`neverContainsFreshPriv`:
 no variable of sort message or fresh), which it applies after its substitution, to terms it keeps
-in normal form. -/
+in normal form.
+
+The checker's reading is the term's open normal form, except in two cases, where it is the term
+as written (`normNodeTerm`) and the shape tests that term, which stays sound:
+* over a carrier structural at constructors, a term that applies a destructor:
+  `KD(sdec(senc('c', ~k), ~k))`, whose normal form is `'c'`, is not ruled out
+  (`Test/Redundancy/FreshNamesNormalForm.lean`);
+* over another carrier, a term whose normal form `normNodeTerm` declines.
+
+Neither case arises in a search inside the completeness statements' scope: there the carrier is
+structural, and neither a rule nor the lemma applies a destructor (`ModelScope.rules`,
+`SeedScope.noDestructor`; the frontend rejects a rule that applies one), so no term of the
+search's contexts does, and on such terms the carrier's normalization is the identity. -/
 def kdFreshShape : ForbiddenPattern.ResolvedFactShape Sig :=
   fun res isPub F => match F with
     | .KD p =>
