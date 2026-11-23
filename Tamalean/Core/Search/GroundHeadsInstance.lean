@@ -27,7 +27,18 @@ tables are the rules' (`GroundRules.variants`), and its gates drop the ground he
 (`groundOpaque`, `groundShapeSafe`).  At a symbol foreign to `B` its normalizer keeps the
 application or gives a constant (`norm_groundTop_func`), so it makes no term without destructors
 larger (`sizeOf_decode_norm`) and keeps the names an instance of a rule's argument pattern gives
-(`mem_metas_decode_norm`).
+(`mem_metas_decode_norm`).  A model decides what this asks of its rules by one test
+(`GroundHeads.rulesB`, `GroundHeads.of_withGroundB`).
+
+What this does not give:
+* a ground layer over a base with a table of variants, such as Diffie–Hellman, xor or multiset
+  union (`B.variants = []` fails), or over a base with an equation at a symbol that is no
+  destructor (`B.isOpaque` fails there): a model with signing and Diffie–Hellman is not covered;
+* coverage by the completeness theorem: no statement reads `GroundHeads` yet, and the theorem's
+  scope still excludes carriers with tables (`ModelScope.theory`).
+
+The last precondition, a metavariable that is none of the argument patterns by itself, is what the
+proof of progress needs, not what the search needs (`GroundHeads.hidden`).
 -/
 
 public section

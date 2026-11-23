@@ -3353,10 +3353,14 @@ them yet: the completeness theorem still excludes carriers with ground equations
 argument-wise gate at every constructor), and `move_of_unsolved` does not call
 these lemmas. Every ground layer over a carrier without tables that is
 argument-wise at every constructor but the destructors has `GroundHeads`, given
-that each rule's head is at its rule's arity, its right-hand side a nullary application and it names
-a metavariable only inside its argument patterns (`GroundHeads.of_withGround`,
-which the signing model of `Test/Search/GroundTables.lean` decides); its tables
-say what the application is (`withGround_tables_sound`, the law `TableLaws.sound`). A sort condition
+that each rule's head is at its rule's arity, its right-hand side a nullary
+application and it names a metavariable only inside its argument patterns
+(`GroundHeads.of_withGround`; one test decides the rules' part,
+`GroundHeads.rulesB`, as the signing model of `Test/Search/GroundTables.lean`
+shows); its tables say what the application is (`withGround_tables_sound`, the
+law `TableLaws.sound`). A ground layer over a base with tables, as for a model
+with signing and Diffie–Hellman, xor or multiset union, is not covered, and no
+signing model is in the completeness theorem's scope yet. A sort condition
 on an application of a ground head is closed, by `variantSortClash` at a rule
 head and by `atomDistinctClash` at a right-hand side's constant
 (`leafCloses_of_groundSort`), so every equation that fails at a leaf without a
