@@ -163,6 +163,12 @@ theorem Constraint.toNormal_chain (T : GTheory Sig) (s : TimeMetaId) (k : Nat) (
     (l : Nat) : (Constraint.chain s k t l : Constraint Sig).toNormal T = .chain s k t l := by
   unfold Constraint.toNormal; split <;> rfl
 
+/-- A normal-form condition is written as it is: it says the pattern as written is a normal
+form. -/
+theorem Constraint.toNormal_irreducible (T : GTheory Sig) (p : Sig.GTermPattern) :
+    (Constraint.irreducible p).toNormal T = .irreducible p := by
+  unfold Constraint.toNormal; split <;> rfl
+
 /-- A node in normal form is a node at its slot, of its rule. -/
 theorem Constraint.toNormal_node (T : GTheory Sig) (s : TimeMetaId) (n : Node Sig) :
     (Constraint.node s n).toNormal T =

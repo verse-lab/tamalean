@@ -33,7 +33,10 @@ equation of the two sides as resolved (`decomposeResolved`).  This file shows th
 search has no move, no equation of the leaf fails so, in a well-formed context without destructors
 over a carrier argument-wise at every constructor, where every equation that fails is between
 sides the definitions leave alone (which the search's substitution of definitions gives,
-`resolved_of_eager`, in `Completeness.lean`) (`not_equation_of_noMove`).
+`resolved_of_eager`, in `Completeness.lean`) (`not_equation_of_noMove`).  Over any carrier, an
+equation that fails there is at a head the carrier does not normalize argument-wise, or equates a
+metavariable with a term that has it below such a head (`equation_of_noMove`), which the moves at
+the heads of ground equations answer (`groundEquation_of_noMove`, in `GroundProgress.lean`).
 
 * **Comparing open terms does not depend on the offset of the encoding** above the fresh names
   of the two sides (`openEq_iff_offset`): under the open-comparison law, renaming the encoding's
@@ -634,16 +637,15 @@ theorem eqTerm_mem_of_mem_readCtx {ctx : Ctx Sig} {p q : Sig.GTermPattern}
   · cases h
 
 /-- **An equation the checker does not decompose, between sides the definitions leave alone and
-whose heads do not clash**, in a context without destructors over a carrier argument-wise at every
-symbol that is no destructor, is of two applications of one head with two arities, or of two
-names.  A metavariable side the checker decomposes on the resolved sides (`decomposeResolved`), and
-the gate is open at two applications of one head (`sharpTermGate`, at an argument-wise head); two
-heads of which one is argument-wise and the other another symbol or a name clash
-(`headClash`). -/
+whose heads do not clash**, where the carrier is argument-wise at the head of each side that is an
+application, is of two applications of one head with two arities, or of two names.  A
+metavariable side the checker decomposes on the resolved sides (`decomposeResolved`), and the gate
+is open at two applications of one head (`sharpTermGate`, at an argument-wise head); two heads of
+which one is argument-wise and the other another symbol or a name clash (`headClash`). -/
 theorem shape_of_undecomposed {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
     {p q : Sig.GTermPattern}
-    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
-    (hsh : Passes ShapeTest.scope ctx) (hp : Constraint.eqTerm p q ∈ readCtx ctx)
+    (hsides : ∀ f as, (p = .func f as ∨ q = .func f as) → registry.theory.argwise f = true)
+    (hp : Constraint.eqTerm p q ∈ readCtx ctx)
     (hpr : resolvedIn registry ctx p = p) (hqr : resolvedIn registry ctx q = q)
     (hcs : checkDecomposeTermEqReduction registry next ctx p q = none)
     (hc : HeadsClash registry ctx p q = false) :
@@ -651,9 +653,6 @@ theorem shape_of_undecomposed {registry : GRuleRegistry Sig} {next : Supply} {ct
       (IsName p ∧ IsName q) := by
   have hpc := eqTerm_mem_of_mem_readCtx hp
   have hcon : ctx.contains (Constraint.eqTerm p q) = true := List.contains_iff_mem.mpr hpc
-  have hco := Constraint.constructorOnly_of_scope (hsh _ hpc)
-  simp only [Constraint.eqTerm, Constraint.constructorOnly, NNFFormula.constructorOnly,
-    FormulaAtom.toTrace, TraceFormula.constructorOnly, Bool.and_eq_true] at hco
   have hdefs : ctxDefs registry.theory ctx = ctxDefs registry.theory (readCtx ctx) :=
     (ctxDefs_expand _ _).symm
   have hpr' : resolveN (ctxDefs registry.theory ctx)
@@ -675,11 +674,6 @@ theorem shape_of_undecomposed {registry : GRuleRegistry Sig} {next : Supply} {ct
       simp at h
     · subst hm
       cases p <;> simp at h
-  -- an argument-wise head of an application without destructors
-  have hrigid : ∀ f as, (GTermPattern.func f as).constructorOnly = true →
-      registry.theory.argwise f = true := fun f as h => by
-    rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at h
-    exact hargwise f (by simpa using h.1)
   cases p with
   | metaVar m =>
       exact absurd rfl ((hdr (by simpa [checkDecomposeTermEqReduction] using hcs)).1 m)
@@ -691,7 +685,7 @@ theorem shape_of_undecomposed {registry : GRuleRegistry Sig} {next : Supply} {ct
       | const d => exact .inr ⟨.inl ⟨n, rfl⟩, .inr ⟨d, rfl⟩⟩
       | func g bs =>
           exfalso
-          simp [HeadsClash, headClash, rigidHead, mayBeHeaded, hrigid g bs hco.2] at hc
+          simp [HeadsClash, headClash, rigidHead, mayBeHeaded, hsides g bs (.inr rfl)] at hc
   | const c =>
       cases q with
       | metaVar m =>
@@ -700,24 +694,24 @@ theorem shape_of_undecomposed {registry : GRuleRegistry Sig} {next : Supply} {ct
       | const d => exact .inr ⟨.inr ⟨c, rfl⟩, .inr ⟨d, rfl⟩⟩
       | func g bs =>
           exfalso
-          simp [HeadsClash, headClash, rigidHead, mayBeHeaded, hrigid g bs hco.2] at hc
+          simp [HeadsClash, headClash, rigidHead, mayBeHeaded, hsides g bs (.inr rfl)] at hc
   | func f as =>
       cases q with
       | metaVar m =>
           exact absurd rfl ((hdr (by simpa [checkDecomposeTermEqReduction] using hcs)).2 m)
       | fresh _ | const _ =>
           exfalso
-          simp [HeadsClash, headClash, rigidHead, mayBeHeaded, hrigid f as hco.1] at hc
+          simp [HeadsClash, headClash, rigidHead, mayBeHeaded, hsides f as (.inl rfl)] at hc
       | func g bs =>
           by_cases hfg : f = g
           · subst hfg
             refine .inl ⟨f, as, bs, rfl, rfl, fun hl => ?_⟩
             have hgate : sharpTermGate registry (.func f as) = true := by
-              simp [sharpTermGate, headArgwise, hrigid f as hco.1]
+              simp [sharpTermGate, headArgwise, hsides f as (.inl rfl)]
             simp [checkDecomposeTermEqReduction, hgate, hpc, hl] at hcs
           · exfalso
-            simp [HeadsClash, headClash, rigidHead, mayBeHeaded, hrigid f as hco.1,
-              hrigid g bs hco.2, Ne.symm hfg] at hc
+            simp [HeadsClash, headClash, rigidHead, mayBeHeaded, hsides f as (.inl rfl),
+              hsides g bs (.inr rfl), Ne.symm hfg] at hc
 
 /-- **The search proposes the decomposition of an equation of the leaf that fails**, where the
 sides after the definitions are two applications of one head and arity, or one of them a
@@ -793,37 +787,154 @@ theorem equated_of_resolvedIn {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   simp only [resolvedIn] at h
   simp [equated, h]
 
-/-- **Where the search has no move, every equation of the leaf holds after the definitions**, as
-the search reads them, in a well-formed context without destructors over a carrier argument-wise
-at every symbol that is no destructor, where every equation that fails is between sides the
+/-- `equated` does not read the order of its two sides. -/
+theorem equated_comm (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTermPattern))
+    (k : Nat) (a b : Sig.GTermPattern) :
+    equated registry defs k a b = equated registry defs k b a := by
+  simp only [equated, openEq]
+  rw [Nat.max_comm (GTermPattern.freshCeil (resolveN defs k b))]
+  apply Bool.eq_iff_iff.mpr
+  simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq]
+  exact ⟨fun h => h.imp Eq.symm Eq.symm, fun h => h.imp Eq.symm Eq.symm⟩
+
+/-- **Two sides the checker does not decompose are no metavariables**, where they are an
+equation of the leaf the definitions leave alone: the checker decomposes a metavariable side on
+the resolved sides (`decomposeResolved`). -/
+theorem not_metaVar_of_undecomposed {registry : GRuleRegistry Sig} {next : Supply}
+    {ctx : Ctx Sig} {p q : Sig.GTermPattern} (hp : Constraint.eqTerm p q ∈ readCtx ctx)
+    (hpr : resolvedIn registry ctx p = p) (hqr : resolvedIn registry ctx q = q)
+    (hcs : checkDecomposeTermEqReduction registry next ctx p q = none) :
+    (∀ m, p ≠ .metaVar m) ∧ ∀ m, q ≠ .metaVar m := by
+  have hcon : ctx.contains (Constraint.eqTerm p q) = true :=
+    List.contains_iff_mem.mpr (eqTerm_mem_of_mem_readCtx hp)
+  have hdefs : ctxDefs registry.theory (readCtx ctx) = ctxDefs registry.theory ctx :=
+    ctxDefs_expand _ _
+  have hpr' : resolveN (ctxDefs registry.theory ctx)
+      ((ctxDefs registry.theory ctx).length + 1) p = p := by
+    rw [← hdefs]; exact hpr
+  have hqr' : resolveN (ctxDefs registry.theory ctx)
+      ((ctxDefs registry.theory ctx).length + 1) q = q := by
+    rw [← hdefs]; exact hqr
+  refine ⟨fun m hm => ?_, fun m hm => ?_⟩
+  · subst hm
+    simp [checkDecomposeTermEqReduction, decomposeResolved, hpr'] at hcs
+    exact hcs.1 (eqTerm_mem_of_mem_readCtx hp)
+  · subst hm
+    cases p <;> simp_all [checkDecomposeTermEqReduction, decomposeResolved]
+
+/-- `occursPair` does not read the order of its two sides. -/
+theorem occursPair_metaVar_comm (argwise : Sig.FunSym → Bool) (m : TermMetaId)
+    (R : Sig.GTermPattern) : occursPair argwise R (.metaVar m) = occursPair argwise (.metaVar m) R := by
+  cases R <;> rfl
+
+/-- **An equation of patterns without destructors that the leaf has as the checker writes it**:
+the leaf has it as it is, or with each side as the engine reads a term, which fails where the
+equation does (`equated_of_toNormal_eqTerm`) and is no larger after the definitions, where
+normalization makes no such pattern larger under any instance (`hsize`). -/
+theorem eqTerm_of_toNormal_mem {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (hsize : ∀ (θ : TermMetaId → Sig.GTermPattern) (t : Sig.GTermPattern),
+      t.constructorOnly = true →
+        sizeOf ((normNodeTerm registry.theory t).subst θ) ≤ sizeOf (t.subst θ))
+    {a b : Sig.GTermPattern} (ha : a.constructorOnly = true) (hb : b.constructorOnly = true)
+    (h : (Constraint.eqTerm a b).toNormal registry.theory ∈ readCtx ctx) :
+    ∃ a' b', Constraint.eqTerm a' b' ∈ readCtx ctx ∧
+      equated registry (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) a' b' =
+        equated registry (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) a b ∧
+      sizeOf (resolvedIn registry ctx a') ≤ sizeOf (resolvedIn registry ctx a) ∧
+      sizeOf (resolvedIn registry ctx b') ≤ sizeOf (resolvedIn registry ctx b) := by
+  rcases Constraint.toNormal_eqTerm registry.theory a b with e | e
+  · rw [e] at h
+    exact ⟨a, b, h, rfl, Nat.le_refl _, Nat.le_refl _⟩
+  · have he := equated_of_toNormal_eqTerm registry (ctxDefs registry.theory (readCtx ctx))
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) e
+    rw [e] at h
+    refine ⟨_, _, h, he, ?_, ?_⟩
+    · simp only [resolvedIn]
+      rw [resolveN_eq_subst _ _ (normNodeTerm registry.theory a), resolveN_eq_subst _ _ a]
+      exact hsize _ a ha
+    · simp only [resolvedIn]
+      rw [resolveN_eq_subst _ _ (normNodeTerm registry.theory b), resolveN_eq_subst _ _ b]
+      exact hsize _ b hb
+
+/-- **The engine reads a metavariable as itself**: it encodes it as a name, which the carrier
+fixes. -/
+theorem normNodeTerm_metaVar (T : GTheory Sig) (m : TermMetaId) :
+    normNodeTerm T (.metaVar m) = .metaVar m := by
+  have hq : normPat T (.metaVar m) = .metaVar m := by
+    unfold normPat normPatAt
+    have hn : T.normTerm ((GTermPattern.metaVar m : Sig.GTermPattern).encodeMetas
+        (GTermPattern.metaVar m : Sig.GTermPattern).freshCeil) =
+        (GTermPattern.metaVar m : Sig.GTermPattern).encodeMetas
+          (GTermPattern.metaVar m : Sig.GTermPattern).freshCeil := by
+      simp only [GTermPattern.encodeMetas]
+      exact T.atomsFixed.1 _
+    rw [hn]
+    exact GTermPattern.decodeMetas_encodeMetas _ _
+      (GTermPattern.freshBelow_of_freshCeil_le _ (Nat.le_refl _))
+  unfold normNodeTerm
+  split
+  · rfl
+  · simp only [hq, ite_self]
+
+/-- **Where the search has no move, an equation of the leaf that fails is one of two kinds**, in a
+well-formed context without destructors, where every equation that fails is between sides the
 definitions leave alone (`hres`, which the search's substitution of definitions gives,
-`resolved_of_eager`).  By induction on the size of the two
-sides after the definitions: the decomposition of an equation that fails, which the search
-proposes, adds nothing the leaf lacks, so the leaf has the equations of the arguments, one of
-which fails, and is smaller; of a metavariable's equation, the leaf has the resolved one, which
-the definitions do not read, and the occurs check closes the leaf (`occursPair_of_unread`).  An
-equation the checker does not decompose is closed where its heads clash; else it is of two
-applications of one head with two arities or of two names (`shape_of_undecomposed`): two
-different names close the leaf by `atomDistinctClash` (`leafCloses_of_names`), and two
-applications of one head have one arity in a well-formed context, each at the head's arity.  The
-equations a decomposition adds have no destructor, so the checker writes them as they are
-(`Constraint.toNormal_eqTerm_of_constructorOnly`). -/
-theorem not_equation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
-    (hm : acceptedMoves registry D ctx memo next = [])
+`resolved_of_eager`): an equation the checker does not decompose whose heads do not clash and one
+of whose sides has a head the carrier does not normalize argument-wise (`hstep`, which may read the
+same conclusion for every smaller equation), or the equation of a metavariable with a term that
+has it inside, not below argument-wise heads only (`hoccurs`).  Each kind answers with `Res`.  By
+induction on the size of the two sides after the definitions: the decomposition of an equation that
+fails, which the search proposes, adds nothing the leaf lacks, so the leaf has the equations of
+the arguments, one of which fails, and is smaller; of a metavariable's equation, the leaf has the
+resolved one, which the definitions do not read, and the occurs check closes the leaf where the
+metavariable is below argument-wise heads only (`occursClash`).  An equation the checker does not
+decompose is closed where its heads clash; else, at argument-wise heads, it is of two applications
+of one head with two arities or of two names (`shape_of_undecomposed`): two different names close
+the leaf by `atomDistinctClash` (`leafCloses_of_names`), and two applications of one head have one
+arity in a well-formed context, each at the head's arity.  Over a carrier argument-wise at every
+constructor neither kind occurs (`not_equation_of_noMove`); over one with ground equations, the
+moves and closers at the ground heads answer them (`groundEquation_of_noMove`).  A case adds its
+equations in normal form: the leaf has each with its sides as the engine reads terms, which fails
+where the equation does (`equated_of_toNormal_eqTerm`), and which the carrier's normalization
+makes no larger after the definitions (`hsize`), so the induction goes on with it. -/
+theorem equation_of_noMove {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {Res : Prop} (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false)
-    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
     (hsh : Passes ShapeTest.scope ctx)
+    (hsize : ∀ (θ : TermMetaId → Sig.GTermPattern) (t : Sig.GTermPattern),
+      t.constructorOnly = true →
+        sizeOf ((normNodeTerm registry.theory t).subst θ) ≤ sizeOf (t.subst θ))
     (hres : ∀ p q, Constraint.eqTerm p q ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
-      resolvedIn registry ctx p = p ∧ resolvedIn registry ctx q = q) :
+      resolvedIn registry ctx p = p ∧ resolvedIn registry ctx q = q)
+    (hstep : ∀ n, (∀ k < n, ∀ p q, Constraint.eqTerm p q ∈ readCtx ctx →
+        equated registry (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
+        sizeOf (resolvedIn registry ctx p) + sizeOf (resolvedIn registry ctx q) ≤ k → Res) →
+      ∀ p q, Constraint.eqTerm p q ∈ readCtx ctx →
+        equated registry (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
+        resolvedIn registry ctx p = p → resolvedIn registry ctx q = q →
+        checkDecomposeTermEqReduction registry next ctx p q = none →
+        HeadsClash registry ctx p q = false →
+        (∃ f as, (p = .func f as ∨ q = .func f as) ∧ registry.theory.argwise f = false) →
+        sizeOf p + sizeOf q ≤ n → Res)
+    (hoccurs : ∀ m R, (Constraint.eqTerm (.metaVar m) R ∈ readCtx ctx ∨
+        Constraint.eqTerm R (.metaVar m) ∈ readCtx ctx) →
+      equated registry (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) (.metaVar m) R = false →
+      resolvedIn registry ctx (.metaVar m) = .metaVar m → resolvedIn registry ctx R = R →
+      R ≠ .metaVar m → occursPair registry.theory.argwise (.metaVar m) R = false → Res) :
     ∀ n p q, Constraint.eqTerm p q ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
-      sizeOf (resolvedIn registry ctx p) + sizeOf (resolvedIn registry ctx q) ≤ n → False := by
+      sizeOf (resolvedIn registry ctx p) + sizeOf (resolvedIn registry ctx q) ≤ n → Res := by
   -- the sides of an equation of the leaf, and what the definitions resolve them to, have no
-  -- destructor, and an equation of such patterns is written as it is
+  -- destructor
   have hsc : ∀ {p q}, Constraint.eqTerm p q ∈ readCtx ctx →
       p.passes ShapeTest.scope = true ∧ q.passes ShapeTest.scope = true := fun hpq => by
     have := hsh.expand _ hpq
@@ -837,9 +948,6 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData 
     fun h c hc => by
       simp only [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at h
       exact h.2 c hc
-  have hwrit : ∀ {a b : Sig.GTermPattern}, a.constructorOnly = true → b.constructorOnly = true →
-      (Constraint.eqTerm a b).toNormal registry.theory = Constraint.eqTerm a b := fun ha hb =>
-    Constraint.toNormal_eqTerm_of_constructorOnly hargwise ha hb
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
@@ -849,24 +957,31 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData 
   cases hcs : checkDecomposeTermEqReduction registry next ctx p q with
   | none =>
       cases hc : HeadsClash registry ctx (resolvedIn registry ctx p) (resolvedIn registry ctx q)
-      · -- the sides are as the leaf records them: two names, which a closer closes, since two
-        -- applications of one head have one arity in a well-formed context
+      · -- the sides are as the leaf records them
         obtain ⟨hpr, hqr⟩ := hres p q hp hne
         rw [hpr, hqr] at hc
-        rcases shape_of_undecomposed hargwise hsh hp hpr hqr hcs hc with
-          ⟨f, as, bs, rfl, rfl, hl⟩ | ⟨hpn, hqn⟩
-        · have hw := hsh _ (eqTerm_mem_of_mem_readCtx hp)
-          simp only [Constraint.eqTerm, Constraint.passes, NNFFormula.passes,
-            FormulaAtom.toTrace, TraceFormula.passes, Bool.and_eq_true] at hw
-          exact hl ((GTermPattern.length_of_scope hw.1).trans
-            (GTermPattern.length_of_scope hw.2).symm)
-        · -- two names, different since the equation fails: the closer of distinct names
-          have hpq : p ≠ q := fun h => by
-            subst h
-            rw [equated_of_resolvedIn rfl] at hne
-            cases hne
-          rw [leafCloses_of_names hp hpn hqn hpq] at hlc
-          cases hlc
+        by_cases hsides : ∀ f as, (p = .func f as ∨ q = .func f as) →
+            registry.theory.argwise f = true
+        · -- at argument-wise heads: two names, which a closer closes, since two applications of
+          -- one head have one arity in a well-formed context
+          rcases shape_of_undecomposed hsides hp hpr hqr hcs hc with
+            ⟨f, as, bs, rfl, rfl, hl⟩ | ⟨hpn, hqn⟩
+          · have hw := hsh _ (eqTerm_mem_of_mem_readCtx hp)
+            simp only [Constraint.eqTerm, Constraint.passes, NNFFormula.passes,
+              FormulaAtom.toTrace, TraceFormula.passes, Bool.and_eq_true] at hw
+            exact absurd ((GTermPattern.length_of_scope hw.1).trans
+              (GTermPattern.length_of_scope hw.2).symm) hl
+          · -- two names, different since the equation fails: the closer of distinct names
+            have hpq : p ≠ q := fun h => by
+              subst h
+              rw [equated_of_resolvedIn rfl] at hne
+              cases hne
+            rw [leafCloses_of_names hp hpn hqn hpq] at hlc
+            cases hlc
+        · -- a side at a head the carrier does not normalize argument-wise
+          simp only [not_forall, Bool.not_eq_true] at hsides
+          obtain ⟨f, as, hside, hf⟩ := hsides
+          exact hstep n ih p q hp hne hpr hqr hcs hc ⟨f, as, hside, hf⟩ (by rwa [hpr, hqr] at hn)
       · rw [leafCloses_of_headsClash hp hc] at hlc
         cases hlc
   | some cs =>
@@ -881,11 +996,11 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData 
       rfl
     obtain ⟨x, hx, hxne⟩ := exists_not_equated_of_func (argwise_of_sharpTermGate hg) hl hne
     have hpq := hsc hp
-    have hxin : Constraint.eqTerm x.1 x.2 ∈ readCtx ctx := by
-      have := hall (Constraint.eqTerm x.1 x.2) (List.mem_map.mpr ⟨x, hx, rfl⟩)
-      rwa [hwrit (hargs (GTermPattern.constructorOnly_of_scope hpq.1) _ (List.of_mem_zip hx).1)
-        (hargs (GTermPattern.constructorOnly_of_scope hpq.2) _ (List.of_mem_zip hx).2)] at this
-    refine ih _ ?_ x.1 x.2 hxin hxne le_rfl
+    obtain ⟨a', b', hin', heq', hsa, hsb⟩ := eqTerm_of_toNormal_mem hsize
+      (hargs (GTermPattern.constructorOnly_of_scope hpq.1) _ (List.of_mem_zip hx).1)
+      (hargs (GTermPattern.constructorOnly_of_scope hpq.2) _ (List.of_mem_zip hx).2)
+        (hall (Constraint.eqTerm x.1 x.2) (List.mem_map.mpr ⟨x, hx, rfl⟩))
+    refine ih _ ?_ a' b' hin' (heq'.trans hxne) le_rfl
     have h₁ : sizeOf (resolveN (ctxDefs registry.theory (readCtx ctx))
           ((ctxDefs registry.theory (readCtx ctx)).length + 1) x.1) <
         sizeOf (GTermPattern.func f (as.map (resolveN (ctxDefs registry.theory (readCtx ctx))
@@ -896,7 +1011,7 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData 
         sizeOf (GTermPattern.func f (bs.map (resolveN (ctxDefs registry.theory (readCtx ctx))
           ((ctxDefs registry.theory (readCtx ctx)).length + 1)))) :=
       sizeOf_lt_func (List.mem_map.mpr ⟨x.2, (List.of_mem_zip hx).2, rfl⟩)
-    simp only [resolvedIn] at hn ⊢
+    simp only [resolvedIn] at hn hsa hsb ⊢
     rw [resolveN_func_map _, resolveN_func_map _] at hn
     omega
   · -- two applications as resolved: the same, with the resolved arguments, which resolve to
@@ -929,44 +1044,133 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData 
     have hqr : resolvedIn registry ctx (.func f bs) = .func f bs := by
       simp only [resolvedIn]
       rw [← hqf, resolveN_ctxDefs_resolveN]
-    have hxin : Constraint.eqTerm x.1 x.2 ∈ readCtx ctx := by
-      have := hall (Constraint.eqTerm x.1 x.2) (List.mem_map.mpr ⟨x, hx, rfl⟩)
-      rwa [hwrit (hargs hpco _ (List.of_mem_zip hx).1) (hargs hqco _ (List.of_mem_zip hx).2)]
-        at this
-    refine ih _ ?_ x.1 x.2 hxin hxne le_rfl
-    rw [hfixa hpr x.1 (List.of_mem_zip hx).1, hfixa hqr x.2 (List.of_mem_zip hx).2]
+    obtain ⟨a', b', hin', heq', hsa, hsb⟩ := eqTerm_of_toNormal_mem hsize
+      (hargs hpco _ (List.of_mem_zip hx).1) (hargs hqco _ (List.of_mem_zip hx).2)
+        (hall (Constraint.eqTerm x.1 x.2) (List.mem_map.mpr ⟨x, hx, rfl⟩))
+    refine ih _ ?_ a' b' hin' (heq'.trans hxne) le_rfl
+    rw [hfixa hpr x.1 (List.of_mem_zip hx).1] at hsa
+    rw [hfixa hqr x.2 (List.of_mem_zip hx).2] at hsb
     have h₁ := sizeOf_lt_func (f := f) (List.of_mem_zip hx).1
     have h₂ := sizeOf_lt_func (f := f) (List.of_mem_zip hx).2
-    simp only [resolvedIn] at hn
+    simp only [resolvedIn] at hn hsa hsb ⊢
     rw [hpf, hqf] at hn
     omega
   · -- a metavariable after the definitions: the leaf has its resolved equation, which the
-    -- definitions do not read, so the occurs check closes the leaf
+    -- definitions do not read, so the occurs check closes the leaf where it applies
     have hr := decomposeTermEq_mem_completionMoves (memo := memo) hp hne
       (.inr (.inl ⟨m, hpm⟩))
     have hall := mem_readCtx_of_noMove hm hr hcs fun k hk => by
       rw [List.mem_singleton.mp hk]
       rfl
-    have hin := hall _ (List.mem_singleton_self _)
-    rw [hwrit (a := .metaVar m) rfl (hrsc q (hsc hp).2)] at hin
-    have hR : resolvedIn registry ctx q ≠ .metaVar m := fun h => by
-      rw [equated_of_resolvedIn (hpm.trans h.symm)] at hne
-      cases hne
-    have ho := (occursPair_of_unread hargwise hsh (.inl hin) (hpm ▸ hfix p) (hfix q) hR).1
-    rw [leafCloses_of_occursPair hin (.inl ⟨m, rfl⟩) (hpm ▸ hfix p) (hfix q) ho] at hlc
-    cases hlc
+    have heq : equated registry (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) (.metaVar m)
+          (resolvedIn registry ctx q) = false := by
+      have := equated_resolveN (registry := registry) (ctx := readCtx ctx) p q
+      simp only [resolvedIn] at hpm
+      rw [hpm, hne] at this
+      exact this
+    -- the leaf has the equation as the checker writes it: of `?m`, which the engine reads as
+    -- itself, with a side that fails as the resolved one does
+    obtain ⟨R, hin, heqR⟩ : ∃ R, Constraint.eqTerm (.metaVar m) R ∈ readCtx ctx ∧
+        equated registry (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) (.metaVar m) R = false := by
+      have hin := hall _ (List.mem_singleton_self _)
+      rcases Constraint.toNormal_eqTerm registry.theory (.metaVar m) (resolvedIn registry ctx q)
+        with e | e
+      · rw [e] at hin
+        exact ⟨_, hin, heq⟩
+      · have he := equated_of_toNormal_eqTerm registry (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) e
+        rw [e, normNodeTerm_metaVar] at hin
+        rw [normNodeTerm_metaVar] at he
+        exact ⟨_, hin, he.trans heq⟩
+    obtain ⟨hmr, hRr⟩ := hres _ _ hin heqR
+    have hR : R ≠ .metaVar m := fun h => by
+      rw [h, equated_of_resolvedIn rfl] at heqR
+      cases heqR
+    cases ho : occursPair registry.theory.argwise (.metaVar m) R
+    · exact hoccurs m _ (.inl hin) heqR hmr hRr hR ho
+    · rw [leafCloses_of_occursPair hin (.inl ⟨m, rfl⟩) hmr hRr ho] at hlc
+      cases hlc
   · have hr := decomposeTermEq_mem_completionMoves (memo := memo) hp hne
       (.inr (.inr ⟨m, hqm⟩))
     have hall := mem_readCtx_of_noMove hm hr hcs fun k hk => by
       rw [List.mem_singleton.mp hk]
       rfl
-    have hin := hall _ (List.mem_singleton_self _)
-    rw [hwrit (b := .metaVar m) (hrsc p (hsc hp).1) rfl] at hin
-    have hR : resolvedIn registry ctx p ≠ .metaVar m := fun h => by
-      rw [equated_of_resolvedIn (h.trans hqm.symm)] at hne
-      cases hne
-    have ho := (occursPair_of_unread hargwise hsh (.inr hin) (hqm ▸ hfix q) (hfix p) hR).2
-    rw [leafCloses_of_occursPair hin (.inr ⟨m, rfl⟩) (hfix p) (hqm ▸ hfix q) ho] at hlc
-    cases hlc
+    have heq : equated registry (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) (.metaVar m)
+          (resolvedIn registry ctx p) = false := by
+      have := equated_resolveN (registry := registry) (ctx := readCtx ctx) p q
+      simp only [resolvedIn] at hqm
+      rw [hqm, hne, equated_comm] at this
+      exact this
+    obtain ⟨R, hin, heqR⟩ : ∃ R, Constraint.eqTerm R (.metaVar m) ∈ readCtx ctx ∧
+        equated registry (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) (.metaVar m) R = false := by
+      have hin := hall _ (List.mem_singleton_self _)
+      rcases Constraint.toNormal_eqTerm registry.theory (resolvedIn registry ctx p) (.metaVar m)
+        with e | e
+      · rw [e] at hin
+        exact ⟨_, hin, heq⟩
+      · have he := equated_of_toNormal_eqTerm registry (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) e
+        rw [e, normNodeTerm_metaVar] at hin
+        rw [normNodeTerm_metaVar] at he
+        refine ⟨_, hin, ?_⟩
+        rw [equated_comm, he, equated_comm]
+        exact heq
+    obtain ⟨hRr, hmr⟩ := hres _ _ hin (by rw [equated_comm]; exact heqR)
+    have hR : R ≠ .metaVar m := fun h => by
+      rw [h, equated_of_resolvedIn rfl] at heqR
+      cases heqR
+    cases ho : occursPair registry.theory.argwise (.metaVar m) R
+    · exact hoccurs m _ (.inr hin) heqR hmr hRr hR ho
+    · rw [← occursPair_metaVar_comm] at ho
+      rw [leafCloses_of_occursPair hin (.inr ⟨m, rfl⟩) hRr hmr ho] at hlc
+      cases hlc
+
+/-- **Where the search has no move, every equation of the leaf holds after the definitions**, as
+the search reads them, in a well-formed context without destructors over a carrier argument-wise
+at every symbol that is no destructor, where every equation that fails is between sides the
+definitions leave alone (`hres`, which the search's substitution of definitions gives,
+`resolved_of_eager`): of the two kinds of equation `equation_of_noMove` leaves, neither occurs.
+A side's head applies no destructor, so the carrier is argument-wise there; and a metavariable
+the definitions do not read is below constructors only in the other side
+(`occursPair_of_unread`). -/
+theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} (hm : acceptedMoves registry D ctx memo next = [])
+    (hlc : leafCloses registry ctx = false)
+    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
+    (hsh : Passes ShapeTest.scope ctx)
+    (hres : ∀ p q, Constraint.eqTerm p q ∈ readCtx ctx →
+      equated registry (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
+      resolvedIn registry ctx p = p ∧ resolvedIn registry ctx q = q) :
+    ∀ n p q, Constraint.eqTerm p q ∈ readCtx ctx →
+      equated registry (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
+      sizeOf (resolvedIn registry ctx p) + sizeOf (resolvedIn registry ctx q) ≤ n → False := by
+  -- the carrier normalizes an application of a constructor argument by argument, so the engine
+  -- reads a pattern without destructors as it is
+  have hcn : registry.theory.NormArgwiseOnConstructors := fun f hf args =>
+    registry.theory.argwise_sound f (hargwise f hf) args
+  refine equation_of_noMove hm hlc hsh
+    (fun θ t ht => Nat.le_of_eq (by rw [normNodeTerm_of_constructorOnly hcn ht])) hres ?_ ?_
+  · -- every head of a side applies no destructor, so the carrier is argument-wise there
+    intro _ _ p q hp _ _ _ _ _ ⟨f, as, hside, hf⟩ _
+    have hw := Constraint.constructorOnly_of_scope (hsh _ (eqTerm_mem_of_mem_readCtx hp))
+    simp only [Constraint.eqTerm, Constraint.constructorOnly, NNFFormula.constructorOnly,
+      FormulaAtom.toTrace, TraceFormula.constructorOnly, Bool.and_eq_true] at hw
+    have hco : (GTermPattern.func f as).constructorOnly = true := by
+      rcases hside with rfl | rfl
+      · exact hw.1
+      · exact hw.2
+    rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at hco
+    rw [hargwise f (by simpa using hco.1)] at hf
+    cases hf
+  · intro m R hin _ hm' hR hne ho
+    rw [(occursPair_of_unread hargwise hsh hin hm' hR hne).1] at ho
+    cases ho
 
 end Tamalean.Core.Refutation.Search

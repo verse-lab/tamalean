@@ -2868,7 +2868,7 @@ def otherSortName (T : GTheory Sig) (c : GTermCondition Sig.toGTermSignature) (t
 /-- **A sort condition whose term the search's closers do not judge**: after the leaf's
 definitions, an application of a head the carrier does not normalize argument-wise, a
 destructor's say. -/
-def SortUndecided (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+@[expose] def SortUndecided (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     (c : GTermCondition Sig.toGTermSignature) : Prop :=
   match resolveN (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c) with
@@ -3058,6 +3058,32 @@ theorem not_sortUndecided {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       simp only at hu
       rw [hargwise f (by simpa using hco.1)] at hu
       cases hu
+
+/-- **Every sort condition of the leaf that the closers by argument-wise heads do not judge is
+closed by another closer**: over a carrier argument-wise at every constructor there is none
+(`sortsClosed_of_argwise`); over a carrier with ground equations, the closers at the ground heads
+close it (`leafCloses_of_groundSortUndecided`, in `GroundProgress.lean`). -/
+@[expose] def SortsClosed (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
+  ∀ c, Constraint.termCondition c ∈ readCtx ctx → SortUndecided registry ctx c →
+    leafCloses registry ctx = true
+
+/-- Over a carrier argument-wise at every constructor, a leaf without destructors has no sort
+condition the closers by argument-wise heads leave undecided (`not_sortUndecided`). -/
+theorem sortsClosed_of_argwise {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
+    (hsh : Passes ShapeTest.scope ctx) : SortsClosed registry ctx :=
+  fun _ hc hu => absurd hu (not_sortUndecided hargwise hsh hc)
+
+/-- **A sort condition the leaf records and does not meet is closed**, where every sort condition
+the closers by argument-wise heads leave undecided is closed (`SortsClosed`). -/
+theorem leafCloses_of_sort' {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {cert : Certificate Sig} {c : GTermCondition Sig.toGTermSignature}
+    (hc : Constraint.termCondition c ∈ readCtx ctx)
+    (hm : sortMet (View.of registry (readCtx ctx) cert) c = false)
+    (hsorts : SortsClosed registry ctx) : leafCloses registry ctx = true := by
+  by_cases hu : SortUndecided registry ctx c
+  · exact hsorts c hc hu
+  · exact leafCloses_of_sort hc hm hu
 
 /-- **A sort failure is a condition the leaf records and does not meet**, at a leaf whose
 certificate has no instance of its own and whose nodes have their side conditions recorded, over a
@@ -4663,13 +4689,12 @@ theorem exists_constraint_of_freshTaken {ctx : Ctx Sig} {p : Sig.GTermPattern} {
           exact not_mem_metas_subst_substAt hxt _ hxy
   | _ => simp [GFactPattern.subst] at hPe
 
-/-- **A sorted metavariable that the definitions define as an application closes the leaf**, in a
-context without destructors over a carrier argument-wise at every constructor: its sort
-condition is one no application meets, which the closers judge (`leafCloses_of_sort`).  The
-search's substitution leaves such a definition alone (`substitutable`). -/
+/-- **A sorted metavariable that the definitions define as an application closes the leaf**,
+where the closers judge every sort condition (`SortsClosed`): its sort condition is one no
+application meets (`leafCloses_of_sort'`).  The search's substitution leaves such a definition
+alone (`substitutable`). -/
 theorem leafCloses_of_sortedApplication {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
-    (hsh : Passes ShapeTest.scope ctx) {x : TermMetaId} {t : Sig.GTermPattern}
+    (hsorts : SortsClosed registry ctx) {x : TermMetaId} {t : Sig.GTermPattern}
     (ht : defsSubst (ctxDefs registry.theory (readCtx ctx)) x = t)
     (hsort : (appliesSymbol t && (atomMetas ctx).contains x) = true) :
     leafCloses registry ctx = true := by
@@ -4701,12 +4726,12 @@ theorem leafCloses_of_sortedApplication {registry : GRuleRegistry Sig} {ctx : Ct
         cases cond with
         | isFresh q => cases q <;> simp at hc'e; subst hc'e; exact .inl rfl
         | isConst q => cases q <;> simp at hc'e; subst hc'e; exact .inr rfl
-      exact leafCloses_of_sort hcr (hnotmet {} cond hcond) (not_sortUndecided hargwise hsh hcr)
+      exact leafCloses_of_sort' hcr (hnotmet {} cond hcond) hsorts
   | _ => simp at hc'e
 
 /-- **Eager substitution leaves no node that takes a fresh name under a pattern other than the
 name** (`UnrestatedFresh`), at a leaf where the search has no move and that the leaf test
-leaves open, without destructors over a carrier argument-wise at every constructor,
+leaves open and where the closers judge every sort condition (`SortsClosed`),
 where every node has an instance that covers its rule's parameters (`TakersCover`, at every
 context the checker reaches: `Invariant.takersCover`).  The node takes the name under a pattern
 its definitions change, so the pattern mentions a defined metavariable `?x`
@@ -4717,8 +4742,7 @@ that the closers close (`leafCloses_of_sortedApplication`). -/
 theorem not_unrestatedFresh_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {l : OpenLeaf Sig}
     {n : Sig.GTermPattern} (he : D.eagerSubstitution = true)
-    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
-    (hsh : Passes ShapeTest.scope l.ctx) (hopen : leafCloses registry l.ctx = false)
+    (hsorts : SortsClosed registry l.ctx) (hopen : leafCloses registry l.ctx = false)
     (hm : acceptedMoves registry D l.ctx l.memo l.next = [])
     (hcov : TakersCover l.ctx) : ¬UnrestatedFresh registry l.ctx n := by
   rintro ⟨p, u, hfp, hres, hpn⟩
@@ -4751,11 +4775,11 @@ theorem not_unrestatedFresh_of_eager {registry : GRuleRegistry Sig} {D : Criteri
     exact acceptedMoves_ne_nil_of_substitutionMove?
       (substitutionMove?_isSome he hsub hmem hxt hc hdefines hxc hch) hm
   · -- a sorted metavariable defined as an application: closed
-    exact absurd (leafCloses_of_sortedApplication hargwise hsh ht hsort) (by rw [hopen]; simp)
+    exact absurd (leafCloses_of_sortedApplication hsorts ht hsort) (by rw [hopen]; simp)
 
 /-- **Where the search substitutes definitions, an equation that fails at a leaf without a move is
-between sides the definitions leave alone**, at a leaf the leaf test leaves open, without
-destructors, over a carrier argument-wise at every constructor.  A side they change
+between sides the definitions leave alone**, at a leaf the leaf test leaves open and where the
+closers judge every sort condition (`SortsClosed`).  A side they change
 mentions a defined metavariable `?x` (`exists_hasDef_of_resolveN_ne`), whose definition `t` does
 not mention it.  The equation is not `?x`'s defining one: its two sides would resolve alike.  So
 where the search substitutes the definition (`substitutable`), the substitution changes the
@@ -4763,8 +4787,7 @@ equation and is a move (`substitutionMove?_isSome`); else `?x` is sorted and `t`
 application, which the closers close (`leafCloses_of_sortedApplication`). -/
 theorem resolved_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (he : D.eagerSubstitution = true)
-    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
-    (hsh : Passes ShapeTest.scope ctx) (hopen : leafCloses registry ctx = false)
+    (hsorts : SortsClosed registry ctx) (hopen : leafCloses registry ctx = false)
     (hm : acceptedMoves registry D ctx memo next = [])
     {p q : Sig.GTermPattern} (hpq : Constraint.eqTerm p q ∈ readCtx ctx)
     (hne : equated registry (ctxDefs registry.theory (readCtx ctx))
@@ -4829,7 +4852,7 @@ theorem resolved_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData Sig} 
       exact acceptedMoves_ne_nil_of_substitutionMove?
         (substitutionMove?_isSome he hsub hmem hxt hc hdefines hxc hch) hm
     · -- a sorted metavariable defined as an application: closed
-      exact absurd (leafCloses_of_sortedApplication hargwise hsh ht hsort)
+      exact absurd (leafCloses_of_sortedApplication hsorts ht hsort)
         (by rw [hopen]; simp)
   exact ⟨side p (.inl rfl), side q (.inr rfl)⟩
 
@@ -5050,7 +5073,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
             S.model.carrierFacts.terms.argwise
             ho.invariant.shape
             (fun _ _ hp hne' => resolved_of_eager S.criteria.eagerSubstitution
-              S.model.carrierFacts.terms.argwise ho.invariant.shape
+              (sortsClosed_of_argwise S.model.carrierFacts.terms.argwise ho.invariant.shape)
               (leafCloses_eq_false hopen) hm hp hne')
             _ a b hab hne le_rfl
       | disequation a b =>
@@ -5096,7 +5119,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   -- move
                   intro hm
                   exact not_unrestatedFresh_of_eager S.criteria.eagerSubstitution
-                    S.model.carrierFacts.terms.argwise ho.invariant.shape
+                    (sortsClosed_of_argwise S.model.carrierFacts.terms.argwise ho.invariant.shape)
                     (leafCloses_eq_false hopen) hm ho.invariant.takersCover hun
                 · exact hasMove_of_freshTwice S.model.frFromFresh (freshTwice_classes hff) h₁ h₂
                     hun

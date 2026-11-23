@@ -724,11 +724,15 @@ theorem acceptedMoves_eq_rankedMoves {registry : GRuleRegistry Sig}
 
 /-- **Where `rankedMoves` offers no move, no tier from the chases on accepts one**: every tier
 before them offers its move alone where it has one, and so does every later tier where it accepts
-one. -/
+one.  The tiers in the search's order: the chases, the splits by variants
+(`variantEquationMoves`), the moves for a leaf that is not yet a trace, the raw attacker moves and
+the deferred chases. -/
 theorem tiers_eq_nil {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (h : rankedMoves registry D ctx memo next = []) :
     (chaseMoves registry D ctx memo next).filterMap
+        (searchAccept registry D next ctx) = [] ∧
+      (variantEquationMoves registry ctx memo).filterMap
         (searchAccept registry D next ctx) = [] ∧
       (completionMoves registry ctx memo).filterMap
         (searchAccept registry D next ctx) = [] ∧
@@ -780,13 +784,14 @@ theorem tiers_eq_nil {registry : GRuleRegistry Sig}
   · rename_i hnil
     have hall := (List.append_eq_nil_iff.mp hnil).2
     split at h
-    · split at h
+    · rename_i hv
+      split at h
       · cases h
       split at h
       · rename_i hc
         split at h
         · rename_i hraw
-          exact ⟨hall, hc, hraw, h⟩
+          exact ⟨hall, hv, hc, hraw, h⟩
         · rename_i hne; exact absurd h hne
       · rename_i hne; exact absurd h hne
     · rename_i hne; exact absurd h hne
@@ -817,7 +822,7 @@ theorem acceptedMoves_ne_nil_of_completion {registry : GRuleRegistry Sig}
     (ha : searchAccept registry D next ctx r = some m) :
     acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
-  exact fun h => filterMap_ne_nil hr ha (tiers_eq_nil h).2.1
+  exact fun h => filterMap_ne_nil hr ha (tiers_eq_nil h).2.2.1
 
 /-- **Where `rankedMoves` offers no move, the last tier offers none**: the search consults the last
 tier (`backstopMoves`) where it accepts no deferred chase. -/
@@ -825,7 +830,7 @@ theorem backstopMoves_eq_nil {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (h : rankedMoves registry D ctx memo next = []) :
     backstopMoves registry D ctx memo next (searchAccept registry D next ctx) = [] := by
-  have hd := (tiers_eq_nil h).2.2.2
+  have hd := (tiers_eq_nil h).2.2.2.2
   unfold deferredMoves at hd
   split at hd
   · split at hd
