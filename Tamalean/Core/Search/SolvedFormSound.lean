@@ -498,6 +498,30 @@ theorem View.normFact_of_constructorOnly {v : View Sig} (hT : v.theory.NormArgwi
     v.normFact F = v.resFact F :=
   GFactPattern.normNode_of_constructorOnly hT hF
 
+/-- The same for an action the context observes or negates, read as `View.ownAct` reads it. -/
+theorem View.ownAct_of_constructorOnly {v : View Sig} (hT : v.theory.NormArgwiseOnConstructors)
+    {A : GActionPattern Sig} (hA : (v.resAct A).constructorOnly = true) :
+    v.ownAct A = v.resAct A := by
+  unfold View.ownAct
+  dsimp only
+  split
+  · rename_i h
+    exact h.symm
+  · exact GActionPattern.normNode_of_constructorOnly hT hA
+
+/-- **An action the context observes or negates, read as `View.ownAct` reads it, has the value of
+the action after the definitions.** -/
+theorem View.evalT_ownAct {v : View Sig} {T : GTheory Sig} (hT : v.theory = T)
+    (A : GActionPattern Sig) (θ : Sig.TermValuation) :
+    (v.ownAct A).evalT T θ = (v.resAct A).evalT T θ := by
+  unfold View.ownAct
+  dsimp only
+  split
+  · rename_i h
+    rw [h]
+  · rw [hT]
+    exact GActionPattern.evalT_normNode T _ θ
+
 /-- An action that passes the scope's tests applies no destructor. -/
 theorem _root_.Tamalean.Core.GActionPattern.constructorOnly_of_scope {A : GActionPattern Sig}
     (h : A.passes ShapeTest.scope = true) : A.constructorOnly = true := by

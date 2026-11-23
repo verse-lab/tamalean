@@ -918,7 +918,8 @@ the eager splits are done (`eagerSplitMoves`) and the merges too: the oldest log
 application is split (it is merged into no older one), so the `KU` of each argument is logged at
 a slot ordered before it (`splitDone`), and the oldest logging is in the class
 (`classRep_eq_of_logged`). -/
-theorem args_logged
+theorem args_logged (hT : registry.theory.NormArgwiseOnConstructors)
+    (hsh : Passes ShapeTest.scope (readCtx X))
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     {D : CriteriaData Sig}
     (hsplit : eagerSplitMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = [])
@@ -986,6 +987,13 @@ theorem args_logged
       omega
     obtain ⟨ho₀, hr₀⟩ := of_mem_logged (registry := registry) (cert := cert) hx₀l
     have hres₀ : (leafView registry X cert).res t₀ = .func g us := hr₀.symm
+    -- a logged term applies no destructor after the definitions, so the merges read it as is
+    have hco : ∀ {t'' : Sig.GTermPattern} {i : TimeMetaId},
+        Constraint.formula (.atom true (.action (.KU t'') i)) ∈ readCtx X →
+        resolveOwn registry.theory (ctxDefs registry.theory (readCtx X)) t'' =
+          (leafView registry X cert).res t'' := fun hc =>
+      resolveOwn_of_constructorOnly hT (hsh.resolveN_constructorOnly registry.theory _
+        (GTermPattern.constructorOnly_of_scope (hsh _ hc)))
     rcases hold with hold | ⟨t', ht', hrt⟩
     · obtain ⟨i, hc, hlt⟩ := older_logging hold (by
         intro A i t hAt
@@ -1017,9 +1025,8 @@ theorem args_logged
         | _ => simp at hAt)
       rw [readCtx_readCtx, readCtx_readCtx] at hc
       refine key t' i hc hlt ?_
-      rw [← hres₀]
-      simp only [readCtx_readCtx] at hrt
-      exact hrt
+      rw [← hres₀, ← hco hc, ← hco (Ctx.mem_expand_of_mem ho₀ rfl)]
+      simpa [readCtx_readCtx] using hrt
   have hdone := ite_eq_right_iff.mp hentry
   simp only [hnot, Bool.not_false, Bool.and_true, Bool.not_eq_true', reduceCtorEq,
     imp_false, Bool.not_eq_false] at hdone
@@ -1132,7 +1139,7 @@ theorem SolvedLaid.steplessSupplied (h : SolvedLaid registry X cert)
       rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at hco
       have hlen : l < us.length := by rw [hwf.1]; exact hl
       obtain ⟨t', p, j, hX, hrt, hlt, hcls⟩ := args_logged (registry := registry) (X := X)
-        (cert := cert) hm hsplit hs₀ hres htr
+        (cert := cert) h.facts.constructorsNormal h.shape.expand hm hsplit hs₀ hres htr
         (h.facts.argwise g (by simpa using hco.1)) hlen
       obtain ⟨k, hc⟩ := h.ku_concluded hkc hX
       refine ⟨(laidRealization registry X cert).iv p, k, ?_, ?_⟩

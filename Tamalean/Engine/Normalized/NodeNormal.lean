@@ -25,13 +25,14 @@ the checker reads, a term is read as it stands.
 
 The node's own readers stay as they are: they are the rule instance, which the proofs read.
 
-The passes that read a node's facts read them in normal form the same way: the solved check's
-view of a leaf, the merges and the ordering of a node's `KD`.  The checker's reductions read the
-terms they test after the context's definitions in normal form too (`resolveNorm`): the merges,
-the ordering and the forbidden patterns.  A definition put into a term can build a redex no
-constraint has, `exp(?y, ~x)` with `?y` defined as `'g'^~b`, so the constraints being in normal
-form (`Reached.normal`) does not make their terms after the definitions normal.  The search's
-reads of the context's own atoms take them as the definitions leave them.
+The passes that read a context after its definitions read its terms in normal form the same way
+(`resolveNorm`): the solved check's view of a leaf, the search's logged `KU`, the merges and the
+ordering of the criteria, and the forbidden patterns.  A definition put into a term can build a
+redex no constraint has, `exp(?y, ~x)` with `?y` defined as `'g'^~b`, so the constraints being in
+normal form (`Reached.normal`) does not make their terms after the definitions normal.  It does
+make a term the definitions leave as it is normal, so the search reads the context's own atoms
+(its logged `KU`, its observed and negated actions) in normal form only where the definitions
+change them (`resolveOwn`, `View.ownAct`), and as they stand elsewhere.
 -/
 
 @[expose] public section

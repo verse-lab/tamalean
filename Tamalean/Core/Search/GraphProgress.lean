@@ -1017,8 +1017,8 @@ theorem actionFailure_negatedLogged {registry : GRuleRegistry Sig} {v : View Sig
     {A : GActionPattern Sig} {s : TimeMetaId}
     (h : actionFailure registry v ctx = some (.goal (.action (.negatedLogged A s)))) :
     Constraint.formula (.atom false (.action A s)) ∈ ctx ∧
-      ((∃ R n, v.stepAt s = some (R, n) ∧ (v.actions R n).contains (v.resAct A) = true) ∨
-        v.stepAt s = none ∧ ∃ B ∈ loggedAt v ctx s, v.resAct B = v.resAct A) := by
+      ((∃ R n, v.stepAt s = some (R, n) ∧ (v.actions R n).contains (v.ownAct A) = true) ∨
+        v.stepAt s = none ∧ ∃ B ∈ loggedAt v ctx s, v.ownAct B = v.ownAct A) := by
   rw [actionFailure_eq] at h
   obtain ⟨g, hg, hgf⟩ := Option.map_eq_some_iff.mp h
   cases hgf
@@ -1164,7 +1164,7 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
     exact .inl (.inr ⟨(B, t), hobs, (A, s), hnegs, hst, hopen⟩)
   rcases hcases with ⟨R, n, hRn, hcont⟩ | ⟨-, B, hB, hBA⟩
   · -- the step of the class logs it: a node of the leaf, whose action is observed at its slot
-    obtain ⟨P, hP, hPA⟩ : ∃ P ∈ R.rule.actions, v.normAct (P.subst n.inst) = v.resAct A := by
+    obtain ⟨P, hP, hPA⟩ : ∃ P ∈ R.rule.actions, v.normAct (P.subst n.inst) = v.ownAct A := by
       rw [List.contains_iff_mem] at hcont
       exact List.mem_map.mp hcont
     have hfind := hRn
@@ -1188,7 +1188,8 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
     rw [hv] at hAB
     refine ⟨B, n'.slot, List.mem_filterMap.mpr ⟨_, mem_expand_of_mem_atom hB, rfl⟩, ?_,
       fun θ => by
-        rw [← hAB θ, ← hsub, ← GActionPattern.evalT_normNode registry.theory]
+        rw [← hAB θ, ← hsub, ← GActionPattern.evalT_normNode registry.theory,
+          ← View.evalT_ownAct hthy A θ]
         simp only [View.normAct, hthy] at hPA
         exact congrArg (·.evalT registry.theory θ) hPA⟩
     rw [hrep, ← hru, hr]
@@ -1200,7 +1201,8 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
       · rename_i hts
         cases hcB
         exact ⟨B, t, List.mem_filterMap.mpr ⟨_, hc, rfl⟩, by simpa using hts,
-          fun θ => congrArg (·.evalT registry.theory θ) hBA⟩
+          fun θ => by
+            rw [← View.evalT_ownAct hthy B θ, ← View.evalT_ownAct hthy A θ, hBA]⟩
       · cases hcB
     · cases hcB
 

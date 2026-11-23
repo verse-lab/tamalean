@@ -19,9 +19,10 @@ moves of the criteria).
 (`readCtx`), after its definitions (`ctxDefs`, `resolveN`), between the classes of its slots
 (`slotClasses`), and with the instances of its nodes (`Certificate`).  It reads the steps' facts in
 normal form, and compares the facts it looks for with them in normal form (`View.normFact`,
-`GFactPattern.normNode`): a step's fact is its rule's pattern under the instance, which can build a
-redex the context has nowhere.  The context's own atoms are read as the definitions leave them:
-the checker writes them in normal form (`Reached.normal`).  What the steps conclude and the fresh names they take are read once per leaf
+`GFactPattern.normNode`): a definition put into a step's fact can build a redex the context has
+nowhere.  It reads the context's own actions in normal form where the definitions change them,
+and as they stand elsewhere, since the checker writes them in normal form (`View.ownAct`).  What
+the steps conclude and the fresh names they take are read once per leaf
 (`View.concl`, `View.taken`).  The leaf as the reader sees it is a `View`.
 
 **The goals, by kind**, in the order the solved check tests its conditions; each reader lists
@@ -127,6 +128,14 @@ def normFact (F : GFactPattern Sig) : GFactPattern Sig := (v.resFact F).normNode
 
 /-- An action after the definitions, read in normal form. -/
 def normAct (A : GActionPattern Sig) : GActionPattern Sig := (v.resAct A).normNode v.theory
+
+/-- **An action the context observes or negates, after the definitions, read in normal form**:
+the checker writes the context's own atoms in normal form (`Reached.normal`), so one the
+definitions leave as it is is read as it stands, and one they change is read in normal form
+(`normAct`), as `resolveOwn` reads a term. -/
+def ownAct (A : GActionPattern Sig) : GActionPattern Sig :=
+  let r := v.resAct A
+  if r = A then A else r.normNode v.theory
 
 /-- The class of a slot. -/
 def rep (s : TimeMetaId) : Nat := classRep v.cls s.val
@@ -434,15 +443,15 @@ def actionGoals (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) : 
         | none =>
             match A with
             | .KU _ =>
-                if (loggedAt v ctx s).all fun B => v.resAct B == v.resAct A then none
+                if (loggedAt v ctx s).all fun B => v.ownAct B == v.ownAct A then none
                 else some (.foreignAction A s)
             | _ => some (.actionWithoutStep A s)
     | .formula (.atom false (.action A s)) =>
         match v.stepAt s with
         | some (R, n) =>
-            if (v.actions R n).contains (v.resAct A) then some (.negatedLogged A s) else none
+            if (v.actions R n).contains (v.ownAct A) then some (.negatedLogged A s) else none
         | none =>
-            if (loggedAt v ctx s).any fun B => v.resAct B == v.resAct A then
+            if (loggedAt v ctx s).any fun B => v.ownAct B == v.ownAct A then
               some (.negatedLogged A s)
             else none
     | _ => none
@@ -548,7 +557,7 @@ the criteria, the merge of two classes of slots without a step that log one `KU`
 context itself, whose nodes the merges of `KD` read. -/
 def mergeGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : List (Goal Sig) :=
-  let logged := r.logged.filter fun (_, _, s) => (v.stepAt s).isNone
+  let logged := r.loggedN.filter fun (_, _, s) => (v.stepAt s).isNone
   (mergeMoves registry D ctx r).map Goal.unmerged ++
     (unorderedPairs logged).filterMap fun ((t, _, s), (t', p', s')) =>
       if t == t' && v.rep s != v.rep s' then

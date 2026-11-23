@@ -684,6 +684,14 @@ def Resolved.of (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Resolved Sig :=
     | .KU t => some (res t, t, s)
     | _ => none, normNodeTerm registry.theory⟩
 
+/-- The logged `KU`, each with what it resolves to read in normal form, as the merges compare
+them: read once per pass.  A logged `KU` is a constraint, which the checker writes in normal form
+(`Reached.normal`), so a term the definitions leave as it is is read as it stands; one they change
+is read in normal form (`Resolved.norm`), since a definition put into a term can build a redex
+(`resolveOwn`). -/
+def Resolved.loggedN (v : Resolved Sig) : List (Sig.GTermPattern × Sig.GTermPattern × TimeMetaId) :=
+  v.logged.map fun (r, t, s) => (if r = t then t else v.norm r, t, s)
+
 /-- The reachable `KU` at `#s` of a pattern that resolves to `r` is logged: among the logged
 `KU` of the context, `logged` (`Resolved.logged`), one resolves to `r` at a slot before `#s`. -/
 def kuLoggedBefore (ctx : Ctx Sig)
@@ -811,11 +819,11 @@ any other move: a younger slot is merged into the oldest of its kind, as Tamarin
 node of the ones it merges.  A logged `KU` merged into an older one is then solved by it: it gets
 no origin of its own, and is not split again.
 
-The terms are compared after the context's definitions: two loggings of `KU(?x)` and of
-`KU(h(?y))` are of one term once the context has `?x = h(?y)`, and are merged then.  A logged `KU`
-is a constraint, which the checker writes in normal form (`Reached.normal`), so it is compared as
-the definitions leave it; a node's conclusion `KD` is its rule's pattern under the instance, read
-in normal form (`Resolved.norm`): `KD(('g'^~a)^~b)` and `KD('g'^(~a·~b))` are merged. -/
+The terms are compared after the context's definitions, read in normal form (`Resolved`,
+`Resolved.norm`): two loggings of `KU(?x)` and of `KU(h(?y))` are of one term once the context has
+`?x = h(?y)`, and are merged then; so are `KD(('g'^~a)^~b)` and `KD('g'^(~a·~b))`.  A logged `KU`
+the definitions leave as it is is read as it stands, since the checker writes it in normal form
+(`Resolved.loggedN`, `resolveOwn`). -/
 
 /-- The logged `KU t` at `#s` is merged into an older logging of it: the criteria merge logged
 `KU`, and the context has `KU` of `t`, as recorded or after its definitions, logged at an older
@@ -830,8 +838,7 @@ def kuMergedAway (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ct
       | _ => none
     !older.isEmpty && (older.contains t ||
       let defs := ctxDefs registry.theory ctx
-      older.any fun t' =>
-        resolveN defs (defs.length + 1) t' == resolveN defs (defs.length + 1) t)
+      older.any fun t' => resolveOwn registry.theory defs t' == resolveOwn registry.theory defs t)
 
 /-- The pairs of slots of `slots` to merge: every slot with an older one of the same term, merged
 into the oldest of them, unless the context already has their equality.  Each slot comes with the
@@ -868,7 +875,7 @@ def mergeMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
   let whole := ctx
   let ctx := readCtx ctx
   let ku := if D.kuUnique then
-      (mergePairs ctx v.logged).map fun (t, i, j) => Reduction.kuUnique t i j
+      (mergePairs ctx v.loggedN).map fun (t, i, j) => Reduction.kuUnique t i j
     else []
   let kd := if D.kdUnique then
       (mergePairs ctx (concludedKD v whole)).map fun (t, i, j) => Reduction.kdUnique t i j

@@ -245,6 +245,43 @@ theorem normNodeTerm_idem (T : GTheory Sig) (t : Sig.GTermPattern) :
       simp [hc]
     rw [ht, ht]
 
+/-! ### The cheap reading of the context's own terms (`resolveOwn`) -/
+
+/-- **On a term that is its own reading, the cheap reading is `resolveNorm`'s**: so on a context
+the checker writes, whose terms are their own readings (`Reached.normal`), the search reads what
+the checker reads. -/
+theorem resolveOwn_eq_resolveNorm (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern))
+    {p : Sig.GTermPattern} (hp : normNodeTerm T p = p) :
+    resolveOwn T defs p = resolveNorm T defs p := by
+  unfold resolveOwn resolveNorm
+  dsimp only
+  split
+  · rename_i h
+    rw [h, hp]
+  · rfl
+
+/-- **The normal form of the cheap reading is `resolveNorm`'s**, whatever the term. -/
+theorem normNodeTerm_resolveOwn (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern))
+    (p : Sig.GTermPattern) : normNodeTerm T (resolveOwn T defs p) = resolveNorm T defs p := by
+  unfold resolveOwn resolveNorm
+  dsimp only
+  split
+  · rename_i h
+    rw [h]
+  · exact normNodeTerm_idem T _
+
+/-- A term without destructors after the definitions is read as the definitions leave it. -/
+theorem resolveOwn_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnConstructors)
+    {defs : List (TermMetaId × Sig.GTermPattern)} {p : Sig.GTermPattern}
+    (hp : (resolveN defs (defs.length + 1) p).constructorOnly = true) :
+    resolveOwn T defs p = resolveN defs (defs.length + 1) p := by
+  unfold resolveOwn
+  dsimp only
+  split
+  · rename_i h
+    exact h.symm
+  · exact normNodeTerm_of_constructorOnly hT hp
+
 /-- A fact read in normal form keeps its kind: a `KD` stays a `KD`. -/
 theorem _root_.Tamalean.Core.GFactPattern.normNode_eq_KD {T : GTheory Sig}
     {F : GFactPattern Sig} {a : Sig.GTermPattern} (h : F.normNode T = .KD a) :

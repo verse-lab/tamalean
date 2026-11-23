@@ -2152,13 +2152,15 @@ theorem mergeMoves_nil_of_mergeFailure {registry : GRuleRegistry Sig} {D : Crite
 /-- **The merges are done where the check's condition on them holds** and the criteria merge two
 loggings of one `KU`. -/
 theorem mergePairs_nil_of_mergeFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {X : Ctx Sig} {cert : Certificate Sig} (hku : D.kuUnique = true)
+    {X : Ctx Sig} {cert : Certificate Sig} (hT : registry.theory.NormArgwiseOnConstructors)
+    (hsh : Passes ShapeTest.scope X) (hku : D.kuUnique = true)
     (hmerge : mergeFailure registry D (leafView registry X cert) X
       (Resolved.of registry (readCtx X)) = none) :
     mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [] := by
   have hmm := mergeMoves_nil_of_mergeFailure hmerge
   unfold mergeMoves at hmm
-  simp only [hku, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff] at hmm
+  simp only [hku, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff,
+    Resolved.of_loggedN_of_scope hT hsh.expand] at hmm
   exact hmm.1
 
 /-- **The orderings of deconstruction before construction are done where the check's condition
@@ -2210,7 +2212,7 @@ theorem BuiltFromSolved.edgeProviders {registry : GRuleRegistry Sig}
   obtain ⟨-, -, -, -, hsup, -, hexpl, -, ⟨hpair, hmerge, -⟩, -⟩ := hff
   obtain ⟨hunsup, hshared, -⟩ := supplies_of_supplyFailure hsup
   have hsplits := eagerSplitMoves_nil_of_pairingFailure hpair
-  have hmerges := mergePairs_nil_of_mergeFailure
+  have hmerges := mergePairs_nil_of_mergeFailure M.carrierFacts.terms.constructorsNormal hinv.shape
     S.builtin.kuUnique hmerge
   -- the model's attacker
   have hkc := GRuleRegistry.kuConcluded_of_B M.kuConcluded
@@ -4892,7 +4894,7 @@ theorem OpenReachable.solvedLaid_of_trace {registry : GRuleRegistry Sig}
   have M := S.model
   have hinv := ho.invariant
   obtain ⟨he, hcl, hi, -, hact, hexpl, -, hmerge, -, -⟩ := conditions_of_firstFailure_trace hff
-  have hmerges := mergePairs_nil_of_mergeFailure
+  have hmerges := mergePairs_nil_of_mergeFailure M.carrierFacts.terms.constructorsNormal hinv.shape
     S.builtin.kuUnique hmerge
   have hpre : SolvedPre registry l.ctx cert :=
     { nodes := certificate_nodes hc
@@ -4938,7 +4940,7 @@ theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
     conditions_of_firstFailure_trace hff
   obtain ⟨hunsup, hshared, hfg⟩ := supplies_of_supplyFailure hsup
   have hsplits := eagerSplitMoves_nil_of_pairingFailure hpair
-  have hmerges := mergePairs_nil_of_mergeFailure
+  have hmerges := mergePairs_nil_of_mergeFailure M.carrierFacts.terms.constructorsNormal hinv.shape
     S.builtin.kuUnique hmerge
   -- the model's attacker
   have hkc := GRuleRegistry.kuConcluded_of_B M.kuConcluded
@@ -4994,7 +4996,8 @@ theorem OpenReachable.nonRedundantB_of_trace {registry : GRuleRegistry Sig}
     exact this.1.2
   exact (ho.solvedLaid_of_trace S.toAnyCriteriaScope hc hff).nonRedundantB_of
     (openNamesFaithful_of_unprimedNamesB M.names hinv.shape.unprimedNamesB)
-    hinv.actionsUnified (mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge)
+    hinv.actionsUnified (mergePairs_nil_of_mergeFailure M.carrierFacts.terms.constructorsNormal
+      hinv.shape S.builtin.kuUnique hmerge)
     hinv.edgesUnified hinv.followed (fun _ _ _ _ hcc => chainUnfolded_of_openGoals hg hcc)
     (fun _ h => (order.get S.criteria.kdBeforeKu.1).ruleOk h)
     (GRuleRegistry.kuLogged_of_B M.kuLogged) M.actionsAlone

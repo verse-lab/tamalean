@@ -114,6 +114,16 @@ def resolveNorm (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern))
     (p : Sig.GTermPattern) : Sig.GTermPattern :=
   normNodeTerm T (resolveN defs (defs.length + 1) p)
 
+/-- **A term of the context's own constraints after the definitions `defs`, in normal form**, read
+cheaply: the checker writes every constraint in normal form (`Reached.normal`), so a term the
+definitions leave as it is is read as it stands; one they change is read as `resolveNorm` reads
+it, since a definition put into a term can build a redex no constraint has.  On a term that is its
+own reading the two readings are one (`resolveOwn_eq_resolveNorm`). -/
+def resolveOwn (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern))
+    (p : Sig.GTermPattern) : Sig.GTermPattern :=
+  let q := resolveN defs (defs.length + 1) p
+  if q = p then p else normNodeTerm T q
+
 /-- Read one equation as a candidate definition, given the definitions accepted so far.
 Between two metavariables, the undefined one is defined as the defined one; if neither is
 defined, the higher as the lower. -/
