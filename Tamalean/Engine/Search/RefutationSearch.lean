@@ -2832,7 +2832,10 @@ names again.
 The naming is the first of the search's fallback tiers (`rankedMoves`): it comes where the chases
 and the equation splits have no move, and before the splits and the evaluations by variants, the
 moves that complete a trace, the raw attacker moves and the chases past the bounds.  So on a leaf
-with a sorted group term and a move in one of those later tiers, the naming comes first.  The
+with a sorted group term and a move in one of those later tiers, the naming comes first.  A
+heuristic that ranks across tiers is offered it with the moves of the other tiers
+(`acrossTierMoves`); Tamarin's ranking ranks it with the moves that have no goal in Tamarin
+(`moveGoalView`), as Tamarin answers a sort condition on a product inside its unification.  The
 equation it adds is solved at once (`groupSolveMove?`, right after the rewriting into normal form);
 a carrier without groups gets none. -/
 

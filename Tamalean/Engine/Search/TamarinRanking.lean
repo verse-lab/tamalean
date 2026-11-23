@@ -41,7 +41,9 @@ usefulness of a goal and which goals are open, each read as Tamarin reads it:
   Tamarin never solves it, and the search needs it only to build a trace;
 * **an action Tamarin's simplifier solves** (`solveUniqueActions`: only one rule has an action
   of its name and arity, and no argument of it is a union) comes first, as do the other moves
-  with no goal in Tamarin (a conjunction, an existential, an instance, a fresh premise);
+  with no goal in Tamarin (a conjunction, an existential, an instance, a fresh premise, and the
+  naming of a sorted group term: Tamarin answers a sort condition on a product inside its
+  unification);
 * **every `KU` is useful** where a formula Tamarin keeps (a universal) has a quantifier guarded
   by `KU`, a universal's or an existential's, with `K(t)` read as `KU(t)` (`hasKUGuards`);
 * **a message counts as sent** where a step that is not after the goal (nor the goal's own) has
@@ -357,7 +359,8 @@ def kuOpen (V : Views Sig) (msgVar pubTerm : Sig.GTermPattern → Bool) (stepAt 
   | p => !(msgVar p && !stepAt) && !pubTerm p
 
 /-- **The class of the goal a candidate answers** in Tamarin's decision tree (`solveFirst`),
-`0` for a move Tamarin's simplifier takes; `ku` is the term of its `KU` goal, if it answers one,
+`0` for a move Tamarin's simplifier or its unification takes (the naming of a sorted group term,
+`moveGoalView`); `ku` is the term of its `KU` goal, if it answers one,
 `fresh` tells a fresh value, `oneCase` a symbol whose source has one case, `unique` an action
 Tamarin's simplifier solves (`solveUniqueActions`: only one rule has it, and no argument of it is
 a union), and `breaker` a loop breaker. -/

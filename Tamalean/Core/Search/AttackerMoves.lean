@@ -721,7 +721,7 @@ theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     fun _ hr => dck_of_mem_chaseMoves hr
   split at h
   · -- the moves of every tier at once
-    refine of_mem_acrossTierMoves (Q := fun m => m.1.dataChecked = true) ?_ ?_ ?_ ?_ h
+    refine of_mem_acrossTierMoves (Q := fun m => m.1.dataChecked = true) ?_ ?_ ?_ ?_ ?_ h
     · intro r m hm hr
       rw [searchAccept_fst hm]
       rcases hr with hr | hr | hr
@@ -732,6 +732,7 @@ theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig}
       obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm'
       rw [searchAccept_fst hm]
       exact dck_of_mem_chaseMoves hr
+    · exact fun _ hm => dck_of_nameTermMove? hm
     · exact fun _ hm => dck_of_evaluationMove? hm
     · exact fun _ _ hr _ => dck_of_saturationStep? hr
   split at h
@@ -784,7 +785,7 @@ theorem acrossTierMoves_eq_nil {registry : GRuleRegistry Sig} {D : CriteriaData 
       ∀ r ∈ laterTierMoves registry D ctx memo next, accept r = none := by
   unfold acrossTierMoves at h
   simp only [List.append_eq_nil_iff] at h
-  obtain ⟨⟨⟨⟨-, hall⟩, -⟩, hinst⟩, hlater⟩ := h
+  obtain ⟨⟨⟨⟨⟨-, hall⟩, -⟩, -⟩, hinst⟩, hlater⟩ := h
   subst hall
   simp only [List.map_nil] at hlater
   refine ⟨rfl, ?_, ?_⟩

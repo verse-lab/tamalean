@@ -350,13 +350,13 @@ instance.  What a heuristic that ranks across tiers sees of them (`acrossTierMov
 /-- **The moves of every tier after the simplification tiers, at once**, for a heuristic that
 ranks across tiers (`Heuristic.acrossTiers`): Tamarin has no tiers, and ranks every open goal.
 `accept` is the search's acceptance and `all` the chases it keeps (`chaseMoves`).  In the search's
-own order: the equation splits, the chases, the
-evaluation of a term by the variants of its symbol, the instance past `reuseChainBound`, and every
-move of the later tiers that `accept` keeps and that is no chase, once each: the splits by variants
-(`variantEquationMoves`), the moves for a leaf that is not yet a trace (`completionMoves`), those
-on attacker facts no source abstracts (`rawAttackerMoves`), the chases past the bounds
-(`deferredMoves`) and the moves the loop backstops deferred (`backstopMoves`).  The heuristic
-orders them, and those that close the leaf at once stay first (`orderMoves`). -/
+own order: the equation splits, the chases, the naming of a sorted group term (`nameTermMove?`),
+the evaluation of a term by the variants of its symbol, the instance past `reuseChainBound`, and
+every move of the later tiers that `accept` keeps and that is no chase, once each: the splits by
+variants (`variantEquationMoves`), the moves for a leaf that is not yet a trace
+(`completionMoves`), those on attacker facts no source abstracts (`rawAttackerMoves`), the chases
+past the bounds (`deferredMoves`) and the moves the loop backstops deferred (`backstopMoves`).
+The heuristic orders them, and those that close the leaf at once stay first (`orderMoves`). -/
 @[expose] def acrossTierMoves (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
     (accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig)))
@@ -368,7 +368,8 @@ orders them, and those that close the leaf at once stay first (`orderMoves`). -/
   let inst := (saturationStep? registry ctx memo next (chainBound := false)).bind fun r =>
     (prunedCases registry next ctx r).map fun ctxs => (r, ctxs)
   let later := laterTierMoves registry D ctx memo next
-  splits ++ all ++ (evaluationMove? registry ctx next).toList ++ inst.toList
+  splits ++ all ++ (nameTermMove? registry ctx next).toList
+    ++ (evaluationMove? registry ctx next).toList ++ inst.toList
     ++ (keepFirst (all.map (·.1)) later).filterMap accept
 
 /-! ## Driver -/
@@ -616,7 +617,9 @@ partial def _root_.Tamalean.Core.Refutation.TermView.text : TermView → String
   | .app f args => s!"{f}({", ".intercalate (args.map TermView.text)})"
 
 /-- **The goal the move `r` answers at `ctx`**, as a heuristic reads it: the fact of a premise it
-solves, the action whose origin it finds, a chain, a split, or its kind. -/
+solves, the action whose origin it finds, a chain, a split, or its kind.  The naming of a sorted
+group term is no goal of Tamarin's, whose unification answers a sort condition on a product
+(`nameTermMove?`): it has its kind. -/
 def moveGoalView (ctx : Ctx Sig) : Reduction Sig → GoalView
   | .solvePremise t l =>
       let F? : Option (GFactPattern Sig) :=
@@ -637,9 +640,10 @@ def moveGoalView (ctx : Ctx Sig) : Reduction Sig → GoalView
   | .chainStep .. => .chain
   | .decomposeFormula _ => .disjunction
   | .splitEq .. | .splitAtoms .. | .variants .. | .irreducibleEq .. | .solveFor ..
-  | .splitGroupAtoms .. | .nameTerm _ | .defVariants .. | .sortVariants _ => .split
+  | .splitGroupAtoms .. | .defVariants .. | .sortVariants _ => .split
   | .openExistsAction _ | .openExistsFormula _ | .openExistsMsg _ => .other "exists"
   | .instantiate .. => .other "instantiate"
+  | .nameTerm _ => .other "nameTerm"
   | _ => .other "other"
 
 /-- The slot of the step whose goal the move `r` answers, if it is one. -/
@@ -670,8 +674,8 @@ first, of the constraint the goal is about among the context's constraints, whic
 adds in front of a context as a step adds them, so that their order is the order of their
 creation, as Tamarin numbers its goals (`gsNr`): the node whose premise `r` solves, the
 observation whose origin it finds (or the node at its slot), the chain it unfolds, the formula it
-decomposes, opens or instantiates, the equation it splits or solves, the sort condition, the
-negated ordering.  A goal of none of these is the newest. -/
+decomposes, opens or instantiates, the equation it splits or solves, the sort condition it
+evaluates or names, the negated ordering.  A goal of none of these is the newest. -/
 def goalAge (ctx : Ctx Sig) (r : Reduction Sig) : Nat :=
   let n := ctx.length
   let pos := fun (p : Constraint Sig → Bool) => (ctx.findIdx? p).map fun i => n - 1 - i
@@ -694,7 +698,7 @@ def goalAge (ctx : Ctx Sig) (r : Reduction Sig) : Nat :=
     | .splitAtoms l r | .variants l r | .irreducibleEq l r _ _ | .solveFor l r _ _
     | .splitGroupAtoms l r _ _ => pos (eqn l r)
     | .defVariants x t => pos (eqn (.metaVar x) t)
-    | .sortVariants c => pos (· == .termCondition c)
+    | .sortVariants c | .nameTerm c => pos (· == .termCondition c)
     | .splitNotBefore i j => pos (· == .formula (.atom false (.tLt i j)))
     | _ => none
   found.getD n

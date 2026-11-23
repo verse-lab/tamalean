@@ -27,7 +27,10 @@ over xor:
    solved by naming and `solveFor`, and under xor `isFresh(?x ⊕ ~a)` likewise; `?x·?x = ~a` is
    closed by the divisibility test; `?x·?x = ~a·~a` and `?x·?x·?y·?y·?y = ~a`, whose metavariables
    all have coefficients other than `±1`, have no move yet;
-4. the axioms of the soundness theorem.
+4. **under Tamarin's ranking** (`Heuristic.tamarinSmart`), which sees the moves of every tier at
+   once (`Search.acrossTierMoves`): the naming is ranked with the moves that have no goal in
+   Tamarin, whose unification answers a sort condition on a product, not as a split;
+5. the axioms of the soundness theorem.
 -/
 
 @[expose] public section
@@ -176,7 +179,51 @@ private def run {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
 
 end Search
 
-/-! ## 4. Axioms -/
+/-! ## 4. Under Tamarin's ranking -/
+
+section Ranking
+
+/-- `isFresh(?0·?1)` next to the attacker's knowledge of a fresh value, `KU(?2) @ #0`. -/
+private def productAndKnowledge : Ctx S :=
+  [isFresh (mv 2), .observed (.KU (mv 2)) ⟨0⟩, isFresh (multP (mv 0) (mv 1))]
+
+/-- The criteria's data with Tamarin's ranking. -/
+private def smart : CriteriaData S := { heuristic := Heuristic.tamarinSmart registry }
+
+/-- The tags of the moves `ms` at `productAndKnowledge`, in the order of the criteria's data
+`D`. -/
+private def ordered (D : CriteriaData S) (ms : List (Reduction S × List (Supply × Ctx S))) :
+    List String :=
+  (Search.orderMoves registry D productAndKnowledge {} (Supply.ofCtx productAndKnowledge)
+    ms).map (Search.reductionTag ·.1)
+
+/-- Tamarin's ranking's keys of the moves the search offers at `productAndKnowledge`. -/
+private def smartKeys : List (List Int) :=
+  let ms := Search.acceptedMoves registry smart productAndKnowledge {}
+  let cs := ms.zipIdx.map fun (m, i) => Search.candidateOf registry smart {} productAndKnowledge
+    (Supply.ofCtx productAndKnowledge) m.1 m.2.length i
+  match smart.heuristic.keys with
+  | some keys => keys { «lemma» := "", depth := 0, ctx := productAndKnowledge } cs
+  | none => []
+
+-- the search's own order: the naming alone, as the first fallback tier, before the raw attacker
+-- move on `KU(?2)`
+#guard ordered {} (Search.acceptedMoves registry {} productAndKnowledge {}) == ["nameTerm"]
+-- Tamarin's ranking is offered both (`acrossTierMoves`), and takes the naming first in either
+-- order
+#guard ordered smart (Search.acceptedMoves registry smart productAndKnowledge {}) ==
+  ["nameTerm", "solveAction"]
+#guard ordered smart (Search.acceptedMoves registry smart productAndKnowledge {}).reverse ==
+  ["nameTerm", "solveAction"]
+-- the naming answers no goal of Tamarin's: its class is `0`, before the `KU` of a fresh value
+-- (class `8`), where a split of at most three cases would be `9`
+#guard Search.moveGoalView productAndKnowledge (.nameTerm (.isFresh (multP (mv 0) (mv 1)))) ==
+  .other "nameTerm"
+#guard smartKeys == [[0, 0, 0, 0, 0, 0], [0, 0, 0, -8, -1, 0]]
+
+end Ranking
+
+/-! ## 5. Axioms -/
 
 /--
 info: 'Tamalean.Core.Refutation.Checker.nameTerm_extends' depends on axioms: [propext, Quot.sound]

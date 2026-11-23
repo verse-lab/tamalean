@@ -259,7 +259,11 @@ What this is, and is not:
   fallback tiers (`Search.nameTermMove?`, `rankedMoves`): it comes where the
   chases and the equation splits have no move, and before the splits and the
   evaluations by variants, the moves that complete a trace, the raw attacker
-  moves and the chases past the bounds;
+  moves and the chases past the bounds. A heuristic that ranks across tiers
+  is offered it with the moves of the other tiers (`acrossTierMoves`), and
+  Tamarin's ranking (`Heuristic.tamarinSmart`) ranks it with the moves that
+  have no goal in Tamarin, whose unification answers a sort condition on a
+  product, not as a split;
 - **equations between sums are solved only for a variable among the
   summands.** Under xor a metavariable that occurs among the summands of the
   two sides an odd number of times, and nowhere else in them, is solved for:
