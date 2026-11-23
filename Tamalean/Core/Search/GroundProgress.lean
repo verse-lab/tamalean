@@ -36,9 +36,11 @@ argument-wise gate at every constructor), and `move_of_unsolved` does not call t
   other head (`groundRhsSide`).  What is left: a side the path split already, whose case the proof
   does not track; a side an irreducible pattern denotes only modulo the theory; and a metavariable
   inside a term below a ground head that the search does not split, such as
-  `?z = verify(?s, <?z, ?w>, pk(?k))` with `verify(…)` irreducible, which no move and no closer
-  answers today.  These three cases (`GroundResidual.split`, `.coveredModulo`, `.occurs`) are the
-  gaps left open on equations.
+  `?z = verify(?s, <?z, ?w>, pk(?k))` with `verify(…)` irreducible.  These three cases
+  (`GroundResidual.split`, `.coveredModulo`, `.occurs`) are the gaps left open on equations.  The
+  last is partly a gap of this proof only: where every ground head above the metavariable is an
+  application the leaf says is irreducible, as in the example, the occurs check that looks inside
+  such applications closes the leaf (`occursClash`), and the proof does not read it yet.
 
 A normal-form condition the leaf does not meet is not covered here: the closer of irreducible
 applications reads a rule's match on the arguments as they stand (`rewritingVariant`), and the
@@ -609,8 +611,9 @@ equation of the leaf that fails and is one of these.
   split: `R` is an application of a head without a table, or an irreducible pattern of the leaf
   denotes it.  `?z = verify(?s, <?z, ?w>, pk(?k))`, which `Accepted(<z, w>, z)` against a rule
   that logs `Accepted(m, verify(s, m, pk(k)))` leaves in the case of the irreducible `verify`, has
-  no solution (the irreducible application has itself inside), and neither a move nor a closer:
-  no move today. -/
+  no solution (the irreducible application has itself inside) and no move.  The occurs check that
+  looks inside applications the leaf says are irreducible closes it (`occursClash`); this proof
+  does not read that closer yet, so such a leaf is still a residual case here. -/
 inductive GroundResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     Prop where
   | split (l r : Sig.GTermPattern) :

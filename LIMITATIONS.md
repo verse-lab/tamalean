@@ -3362,16 +3362,18 @@ variants is a move, an irreducible application meets the closer by heads, two of
 one rule head are decomposed, a right-hand side's constant clashes with every
 other head. A decomposition adds its equations in normal form, and the carrier
 makes no pattern without destructors larger (`GroundHeads.size`), so the
-induction on the size of the two sides reads them. Three cases are left, the open gaps on equations (`GroundResidual.split`,
-`.coveredModulo`, `.occurs`; `groundEquation_of_failure`):
-a side the path split already, whose case the proof does not follow along the
-path; a side an irreducible pattern denotes only modulo the theory; and a
-metavariable equated with a term that has it below a ground head, which the
-search does not split. `All z #i. Accepted(z, z) @ #i ==> z = true()`, over a
-rule that logs `Accepted(m, verify(s, m, pk(k)))`, ends at
-`verify(?3, ?0, pk(~?1)) = ?0` with `irreducible verify(?3, ?0, pk(~?1))`, which
-no move and no closer answers: an occurs check below an irreducible application
-would close it. A normal-form condition the leaf does not meet is not covered:
+induction on the size of the two sides reads them. Three cases are left, the
+open gaps on equations (`GroundResidual.split`, `.coveredModulo`, `.occurs`;
+`groundEquation_of_failure`): a side the path split already, whose case the
+proof does not follow along the path; a side an irreducible pattern denotes
+only modulo the theory; and a metavariable equated with a term that has it below
+a ground head, which the search does not split. `All z #i. Accepted(z, z) @ #i
+==> z = true()`, over a rule that logs `Accepted(m, verify(s, m, pk(k)))`, ends
+at `verify(?3, ?0, pk(~?1)) = ?0` with `irreducible verify(?3, ?0, pk(~?1))`,
+where no move applies. The occurs check that looks inside applications the leaf
+says are irreducible closes it (`occursClash`), and `certify` proves the lemma
+(`Tamalean/Test/Search/GroundTables.lean`); the proof here does not read that
+closer yet, so the leaf is still a residual case. A normal-form condition the leaf does not meet is not covered:
 the closer reads a rule's match on the arguments as they stand, the check their
 normalized values. An action
 observed at a
