@@ -286,8 +286,6 @@ def goalClass (fresh : Sig.GTermPattern → Bool) (oneCase : Sig.FunSym → Bool
     | .chain, _ => 1
     | .premise "Out" .., _ => 1
     | _, .splitNotBefore .. => 2
-    -- the solution of an equation in a group is Tamarin's unification, in its simplifier
-    | _, .solveFor .. => 0
     | .disjunction, .decomposeFormula (.or ..) => 2
     | .disjunction, _ => 0
     | .premise f .., _ =>

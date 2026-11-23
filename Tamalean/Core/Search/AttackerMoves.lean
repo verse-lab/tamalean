@@ -705,14 +705,13 @@ theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     fun _ hr => dck_of_mem_chaseMoves hr
   split at h
   · -- the moves of every tier at once
-    refine of_mem_acrossTierMoves (Q := fun m => m.1.dataChecked = true) ?_ ?_ ?_ ?_ ?_ h
+    refine of_mem_acrossTierMoves (Q := fun m => m.1.dataChecked = true) ?_ ?_ ?_ ?_ h
     · intro r m hm hr
       rw [searchAccept_fst hm]
       rcases hr with hr | hr | hr
       · exact dck_of_mem_splitAtomsMoves hr
       · exact dck_of_mem_splitEqMoves hr
       · exact dck_of_mem_laterTierMoves hr
-    · exact fun _ hm => dck_of_groupSolveMove? hm
     · intro m' hm'
       obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm'
       rw [searchAccept_fst hm]
@@ -765,7 +764,7 @@ theorem acrossTierMoves_eq_nil {registry : GRuleRegistry Sig} {D : CriteriaData 
       ∀ r ∈ laterTierMoves registry D ctx memo next, accept r = none := by
   unfold acrossTierMoves at h
   simp only [List.append_eq_nil_iff] at h
-  obtain ⟨⟨⟨⟨⟨-, -⟩, hall⟩, -⟩, hinst⟩, hlater⟩ := h
+  obtain ⟨⟨⟨⟨-, hall⟩, -⟩, hinst⟩, hlater⟩ := h
   subst hall
   simp only [List.map_nil] at hlater
   refine ⟨rfl, ?_, ?_⟩
@@ -844,6 +843,8 @@ theorem tiers_eq_nil {registry : GRuleRegistry Sig}
         (∀ r ∈ rs, r ∈ laterTierMoves registry D ctx memo next) →
         rs.filterMap (searchAccept registry D next ctx) = [] :=
       fun rs hrs => List.filterMap_eq_nil_iff.mpr fun r hr => hlater r (hrs r hr)
+    have h0 := key (variantEquationMoves registry ctx memo) fun r hr => by
+      simp [laterTierMoves, hr]
     have h1 := key (completionMoves registry ctx memo) fun r hr => by simp [laterTierMoves, hr]
     have h2 := key (rawAttackerMoves registry D ctx memo next) fun r hr => by
       simp [laterTierMoves, hr]
@@ -861,7 +862,7 @@ theorem tiers_eq_nil {registry : GRuleRegistry Sig}
     have h9 := key (actionMoves registry D ctx) fun r hr => by simp [laterTierMoves, hr]
     have h10 := key (explainMoves registry D ctx) fun r hr => by simp [laterTierMoves, hr]
     have h11 := key (provenanceMoves registry D ctx) fun r hr => by simp [laterTierMoves, hr]
-    refine ⟨hall, h1, h2, ?_⟩
+    refine ⟨hall, h0, h1, h2, ?_⟩
     simp only [deferredMoves, backstopMoves, h3, h4, h5, h6, h7, h8, h9, h10, h11, hinst]
   split at h
   · rename_i hw

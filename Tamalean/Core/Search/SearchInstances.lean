@@ -1266,16 +1266,13 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     fun _ hr => ia_of_mem_chaseMoves hr
   split at h
   · -- the moves of every tier at once
-    refine of_mem_acrossTierMoves (Q := fun m => InstanceOK ctx m.1) ?_ ?_ ?_ ?_ ?_ h
+    refine of_mem_acrossTierMoves (Q := fun m => InstanceOK ctx m.1) ?_ ?_ ?_ ?_ h
     · intro r m hm hr
       rw [searchAccept_fst hm]
       rcases hr with hr | hr | hr
       · exact ia_of_mem_splitAtomsMoves hr
       · exact ia_of_mem_splitEqMoves hr
       · exact ia_of_mem_laterTierMoves hv hr
-    · intro _ hm
-      rw [groupSolveMove?_eq_none hg] at hm
-      cases hm
     · intro m' hm'
       obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm'
       rw [searchAccept_fst hm]

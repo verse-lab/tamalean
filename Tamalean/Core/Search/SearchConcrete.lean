@@ -1097,14 +1097,13 @@ theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
   split at h
   · -- the moves of every tier at once
     refine of_mem_acrossTierMoves
-      (Q := fun m => m.1.dataPasses (.concrete GTerm.unprimed) = true) ?_ ?_ ?_ ?_ ?_ h
+      (Q := fun m => m.1.dataPasses (.concrete GTerm.unprimed) = true) ?_ ?_ ?_ ?_ h
     · intro r m hm hr
       rw [searchAccept_fst hm]
       rcases hr with hr | hr | hr
       · exact dac_of_mem_splitAtomsMoves hr
       · exact dac_of_mem_splitEqMoves hr
       · exact dac_of_mem_laterTierMoves hd hr
-    · exact fun _ hm => dac_of_groupSolveMove? hlaw hd hm
     · intro m' hm'
       obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm'
       rw [searchAccept_fst hm]

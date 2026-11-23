@@ -350,7 +350,7 @@ instance.  What a heuristic that ranks across tiers sees of them (`acrossTierMov
 /-- **The moves of every tier after the simplification tiers, at once**, for a heuristic that
 ranks across tiers (`Heuristic.acrossTiers`): Tamarin has no tiers, and ranks every open goal.
 `accept` is the search's acceptance and `all` the chases it keeps (`chaseMoves`).  In the search's
-own order: the solution of an equation in a group, the equation splits, the chases, the
+own order: the equation splits, the chases, the
 evaluation of a term by the variants of its symbol, the instance past `reuseChainBound`, and every
 move of the later tiers that `accept` keeps and that is no chase, once each: the splits by variants
 (`variantEquationMoves`), the moves for a leaf that is not yet a trace (`completionMoves`), those
@@ -368,8 +368,7 @@ orders them, and those that close the leaf at once stay first (`orderMoves`). -/
   let inst := (saturationStep? registry ctx memo next (chainBound := false)).bind fun r =>
     (prunedCases registry next ctx r).map fun ctxs => (r, ctxs)
   let later := laterTierMoves registry D ctx memo next
-  (groupSolveMove? registry ctx next).toList ++ splits ++ all
-    ++ (evaluationMove? registry ctx next).toList ++ inst.toList
+  splits ++ all ++ (evaluationMove? registry ctx next).toList ++ inst.toList
     ++ (keepFirst (all.map (·.1)) later).filterMap accept
 
 /-! ## Driver -/
