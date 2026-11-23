@@ -105,7 +105,10 @@ theorem carrier : DHCarrier baseRegistry.theory view.S :=
 
 open Tamalean.Core.Refutation.Checker in
 /-- **The graph sources for `DH.baseRegistry` over every trace**, of `KU` actions: the signature
-source (`SignatureCheck`) and the possibility analysis. -/
+source (`SignatureCheck`) and the possibility analysis.  No proof runs `certify_all_traces` on
+this model, so nothing reads this list today.  The keyed origin stays in it all the same: it is
+the model's only source of a signature over every trace, and no other model registers that
+kind of source, so taking it out of this list retires the kind, which is a step of its own. -/
 @[expose] def graphSources : List (GraphSource protocolSig) :=
   [KeyedOrigin.graphSource baseRegistry SignatureCheck.view,
    keyGraphSource baseRegistry view.S names]
