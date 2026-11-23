@@ -1931,15 +1931,15 @@ instead of 14.4 s, within the noise there (medians of five runs alone on the
 machine; 8.4 to 8.6 s against 9.3 to 11.7 s, and 12.7 to 15.4 s against 14.0 to
 16.7 s).
 
-Of the 914 leaves of the 221 plans `certify` finds in the examples and the
-tests (110 files), all 914 go to a reflected closer: the syntactic closer 328,
-`freshTwiceClash` 282, `clashEquation` 75, `openContra` 73, `timeGuardClash` 45,
-`sortedClash` 35, the forbidden patterns 30, `groupConflict` 11,
-`atomDistinctClash` 10, `sortConflict` 6, `irreducibleHead` 6, `cyclicOrder` 6,
+Of the 827 leaves of the 222 plans `certify` finds in the examples and the
+tests (111 files), all 827 go to a reflected closer: the syntactic closer 289,
+`freshTwiceClash` 279, `clashEquation` 69, `openContra` 62, `timeGuardClash` 43,
+the forbidden patterns 30, `groupConflict` 11, `atomDistinctClash` 10,
+`sortedClash` 9, `cyclicOrder` 6, `sortConflict` 6, `irreducibleHead` 6,
 `orderClash` 4, `occursClash` 2, `irreducibleClash` 1 (over Diffie–Hellman).
-273 of the 282 `freshTwiceClash` leaves are two steps of different rules that
-take one fresh name, which the syntactic closer closed after a substitution and
-`freshUnique` until the closer took them. The 12 leaves of the two tests of a
+270 of the 279 `freshTwiceClash` leaves went to the syntactic closer, after a
+substitution and `freshUnique`, until the closer took two steps of different
+rules that take one fresh name. The 12 leaves of the two tests of a
 theory went to Lean's context until these had closers
 (`Test/Checker/DefVariants.lean`, `Test/Spthy/DHExponentProduct.lean`,
 `Test/Spthy/ProductAtoms.lean`), and 769 of the 816 leaves of an earlier count
@@ -2191,9 +2191,9 @@ Limitations:
   closes (a negated equality of two slots of one class, a cycle, a refuted
   negated ordering, a slot between two adjacent ones, a fresh name taken twice
   by one step or by two steps of different rules, a `coerce` of a transparent
-  application, a `KD` of a term without a fresh name), nor what the invariant of reached contexts gives
-  (every step a node of a rule of the registry, its actions observed, every
-  universal guarded). The conditions, in the order they are tested, with
+  application, a `KD` of a term without a fresh name), nor what the invariant
+  of reached contexts gives (every step a node of a rule of the registry, its
+  actions observed, every universal guarded). The conditions, in the order they are tested, with
   Tamarin's counterpart: equations and sorts (a solved equation store, sorted
   unification, and the instance of every irreducible pattern a normal form);
   classes and instances (one rule instance per node); the layout (every
