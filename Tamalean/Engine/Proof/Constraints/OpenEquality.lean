@@ -7,8 +7,7 @@ public import Tamalean.Engine.Normalized.NodeNormal
 /-!
 # Closing a branch on an equality between *open* terms, modulo the theory
 
-A branch often ends in a contradiction that is visible only after two steps the checker
-could not take so far:
+A branch can end in a contradiction that is visible only after two steps:
 
 1. **substitute the branch's own equations**: producer and action-origin reductions retain
    equations such as `?9 = exp('g', ?16)` rather than applying them, and
@@ -16,7 +15,11 @@ could not take so far:
    are different patterns but the same DH term.
 
 The DH agreement lemmas need both: Alice's `Commit` key and Bob's `Running` key are
-`Y^x` and `X^y`, with `Y = 'g'^y` and `X = 'g'^x` among the retained equations.
+`Y^x` and `X^y`, with `Y = 'g'^y` and `X = 'g'^x` among the retained equations.  The search
+substitutes such equations (`substitute`), and the checker writes what a substitution changes in
+normal form (`Constraint.substituteNormal`), so on its contexts both keys read `'g'^(?16·?8)` and
+the syntactic closer closes; a plan written by hand may keep the equations, and a term whose
+normal form the checker's writes decline (`normNodeTerm`) stays as written.
 
 `openContra` does both, then looks for three of the contradiction shapes that the syntactic
 closer recognizes only up to syntactic equality: an observed action against a

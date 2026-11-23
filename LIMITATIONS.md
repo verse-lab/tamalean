@@ -4329,19 +4329,25 @@ ground equation. The registry of the test's model with `[In(verify(s, m, p))] --
 union elements without fresh names. Its forbidden pattern `kdFresh` is a context that places `KD(t)`
 in a state, or records it as the conclusion of a step (as a step of a chain of
 deconstruction steps is recorded, §3.2), for a `t` no instance of which has a fresh
-name: a `t` whose open normal form after the context's definitions (its variables
-encoded as fresh atoms, normalized, and read back) applies no destructor and has no
-fresh name and no variable but public-sorted ones (`KD(h($A))`; `KD(?x)` with
+name: a `t` that after the context's definitions, read in open normal form
+(`resolveNorm`), applies no destructor and has no fresh name and no variable but
+public-sorted ones (`KD(h($A))`; `KD(?x)` with
 `?x = h('c')` among the equations; under signing `KD(verify(sign(~m, ~k), ~m,
 pk(~k)))`, whose normal form is `true`; under Diffie–Hellman
 `KD(('g'^~x)^inv(~x))`, whose normal form is `'g'`). This is Tamarin's test
 (`neverContainsFreshPriv`: no variable of sort message or fresh), which it applies
 after its substitution, to terms its constraint systems keep in normal form
-(`hasNonNormalTerms`). Its soundness reads the carrier's open-comparison law
-(`GTheory.freshSubstStable`): the value of `t` has the normal form of the value of
-its open normal form. `KD` of a term whose normal form has a fresh-sorted or an
+(`hasNonNormalTerms`). Its soundness reads that the value of `t` has the normal form
+of the value of that reading, and the carrier's construction laws. `KD` of a term whose normal form has a fresh-sorted or an
 unsorted variable is not forbidden: the first stands for a fresh name, and the second
-may stand for a term with one. Before the pattern read normal forms, a search that
+may stand for a term with one. The reading is the term as written, not its normal form, in
+two cases (`normNodeTerm`): over a carrier structural at constructors, a term that applies a
+destructor, and over another carrier, a term whose normal form `normNodeTerm` declines. There
+the pattern tests the term as written, which is sound but closes less: over symmetric
+encryption `KD(sdec(senc('c', ~k), ~k))`, whose normal form is `'c'`, is not closed.
+Neither case arises in a search inside the completeness statements' scope, whose carrier is
+structural and whose rules and lemma apply no destructor, so that no term of its contexts
+applies one. Before the pattern read normal forms, a search that
 solved a premise by an output carrying a cancelling pattern
 (`Out(<verify(sign(~m, ~k), ~m, pk(~k)), 'c'>)`) followed a branch with `KD(<true,
 'c'>)` in every realization, which no trace the criteria keep realizes, and could run
@@ -4702,9 +4708,11 @@ the nodes' rules (`mergeMoves`), among them the deconstruction steps of the chai
 search unfolds (§3.2), where the ordering of a concluded `KD` of a variable is taken
 too.
 What these tests still do not read, so that an open leaf can have it:
-- terms are compared as patterns after substitution, not modulo the equations: two
-  loggings of terms that are equal only modulo Diffie-Hellman or xor are not merged
-  (Tamarin compares normal forms modulo AC);
+- terms are compared after the context's definitions in normal form, except where the
+  reading keeps a term as written (`normNodeTerm`: over a carrier structural at
+  constructors a term that applies a destructor, over another carrier a term whose normal
+  form it declines): two loggings of such terms that are equal only modulo the theory are
+  not merged;
 - for a `KD` in a state, the ordering is proposed for an application of a symbol
   that is no transparent head; such a `KD` and a logged `KU` of one fresh name, of
   one variable or of one pair are not ordered by the search (the reduction accepts

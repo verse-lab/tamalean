@@ -552,7 +552,7 @@ structure CriteriaScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (illegalCoerceShape registry heads) ∈ D.patterns
   /-- The fresh-names criterion's forbidden pattern, a `KD` of a term without a fresh name,
   among the data's. -/
-  kdFresh : ForbiddenPattern.resolvedFactCheck registry.theory (kdFreshShape registry.theory) ∈ D.patterns
+  kdFresh : ForbiddenPattern.resolvedFactCheck registry.theory kdFreshShape ∈ D.patterns
   /-- The search substitutes a context's definitions as soon as it has them
   (`CriteriaData.eagerSubstitution`), as `certify` does by default, for every model.  This is a
   condition on the tool's configuration, not on a model: the criteria's own data have it
@@ -600,7 +600,7 @@ structure BuiltinIncluded (registry : GRuleRegistry Sig) (D : CriteriaData Sig) 
   kdUnique : D.kdUnique = true
   /-- Fresh names, with its forbidden pattern, a `KD` of a term without a fresh name. -/
   freshNames : D.freshNames = true ∧
-    ForbiddenPattern.resolvedFactCheck registry.theory (kdFreshShape registry.theory) ∈ D.patterns
+    ForbiddenPattern.resolvedFactCheck registry.theory kdFreshShape ∈ D.patterns
   /-- Deconstruction before construction. -/
   kdBeforeKu : D.kdBeforeKu = true
   /-- No union elements: the criteria's split reads no union. -/

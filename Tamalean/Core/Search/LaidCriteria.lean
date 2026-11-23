@@ -586,22 +586,11 @@ theorem isPub_of_openNames {m : TermMetaId}
     | _ => simp at hcm
   · simp [GTerm.freshFree] at hm
 
-/-- **Over a carrier that commutes with every constructor, a pattern without destructors is its
-own open normal form**: the encoding of its variables is a normal form, and reads back to it. -/
-theorem decodeMetas_normTerm_encodeMetas {T : GTheory Sig} (hT : T.NormArgwiseOnConstructors)
-    {q : Sig.GTermPattern} (hq : q.constructorOnly = true) :
-    GTermPattern.decodeMetas q.freshCeil (T.normTerm (q.encodeMetas q.freshCeil)) = q := by
-  rw [GTermPattern.encodeMetas_eq_eval,
-    normTerm_eval_of_constructorOnly hT (fun _ => T.atomsFixed.1 _) q hq,
-    ← GTermPattern.encodeMetas_eq_eval]
-  exact GTermPattern.decodeMetas_encodeMetas _ q
-    (GTermPattern.freshBelow_of_freshCeil_le q (Nat.le_refl _))
-
 /-- **Fresh names hold on the trace read off a leaf**: a `KD` a step concludes is read by a node
 whose premise the leaf records in a state (`SolvedLaid.kd_consumed`); its pattern resolves to one
 without fresh names whose variables the leaf sorts public, where the value has no fresh name
-(every other open variable gets a fresh name, `openNames`), and is its own open normal form over
-the carrier of the leaf (`decodeMetas_normTerm_encodeMetas`), which the forbidden pattern of fresh
+(every other open variable gets a fresh name, `openNames`), and is read as it stands over the
+carrier of the leaf (`resolveNorm_of_constructorOnly`), which the forbidden pattern of fresh
 names reads (`kdFreshShape`), and that closes the leaf. -/
 theorem SolvedLaid.kdFreshNamed (h : SolvedLaid registry X cert)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
@@ -610,7 +599,7 @@ theorem SolvedLaid.kdFreshNamed (h : SolvedLaid registry X cert)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
     {D : CriteriaData Sig}
-    (hkf : ForbiddenPattern.resolvedFactCheck registry.theory (kdFreshShape registry.theory) ∈ D.patterns)
+    (hkf : ForbiddenPattern.resolvedFactCheck registry.theory kdFreshShape ∈ D.patterns)
     (hpat : patternCloses D X = false) :
     (views registry (laidTrace registry X cert)).all kdHasFreshNameB = true := by
   rw [List.all_eq_true]
@@ -633,7 +622,7 @@ theorem SolvedLaid.kdFreshNamed (h : SolvedLaid registry X cert)
         obtain ⟨hqf, hqm⟩ := freshFree_of_eval _ hft
         -- the forbidden pattern reads the `KD` in the state, a premise of the node
         have hcl : ForbiddenPattern.resolvedFactCheck registry.theory
-            (kdFreshShape registry.theory) X = true := by
+            kdFreshShape X = true := by
           unfold ForbiddenPattern.resolvedFactCheck
           refine List.any_eq_true.mpr ⟨_, hn₂, Bool.or_eq_true_iff.mpr (.inl
             (List.any_eq_true.mpr ⟨_, kd_mem_premises hl, ?_⟩))⟩
@@ -643,12 +632,10 @@ theorem SolvedLaid.kdFreshNamed (h : SolvedLaid registry X cert)
           have hn : resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)) w =
               (leafView registry X cert).res w :=
             resolveNorm_of_constructorOnly h.facts.constructorsNormal hco
-          show kdFreshShape registry.theory
+          show kdFreshShape
             (fun p => resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)) p) _
             (.KD w) = true
-          simp only [kdFreshShape, hn]
-          rw [decodeMetas_normTerm_encodeMetas h.facts.constructorsNormal hco]
-          simp only [Bool.and_eq_true, List.all_eq_true]
+          simp only [kdFreshShape, hn, Bool.and_eq_true, List.all_eq_true]
           exact ⟨⟨hqf, hco⟩, fun m hm => isPub_of_openNames (hqm m hm)⟩
         have : patternCloses D X = true :=
           List.any_eq_true.mpr ⟨_, hkf, hcl⟩
@@ -1344,7 +1331,7 @@ theorem SolvedLaid.nonRedundantB_of (h : SolvedLaid registry X cert)
     (htr : D.transparent = heads.map fun h => (h.f, h.arity))
     (hic : ForbiddenPattern.resolvedStepCheck registry.theory (illegalCoerceShape registry heads) ∈
       D.patterns)
-    (hkf : ForbiddenPattern.resolvedFactCheck registry.theory (kdFreshShape registry.theory) ∈ D.patterns)
+    (hkf : ForbiddenPattern.resolvedFactCheck registry.theory kdFreshShape ∈ D.patterns)
     (hpat : patternCloses D X = false) (hkdu : D.kdUnique = true)
     (hmerge : mergeMoves registry D X (Resolved.of registry (readCtx X)) = [])
     (hen : D.kdBeforeKu = true)
