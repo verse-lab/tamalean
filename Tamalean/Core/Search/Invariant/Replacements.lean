@@ -168,10 +168,48 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.cat_toNormal (T : GTh
     | formula φ =>
         cases φ with
         | atom b a =>
-            cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> (try split) <;>
-              rfl
+            cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> rfl
         | _ => rfl
     | _ => rfl
+
+/-- A term with its largest subterms without a bound variable in normal form passes the test
+where the term does, and where the data do (`DataPass.normNodeTerm`). -/
+theorem DataPass.normFree {P : ShapeTest Sig} (hdata : DataPass P) (T : GTheory Sig)
+    (bound : List TermMetaId) : ∀ {p : Sig.GTermPattern}, p.passes P = true →
+      (p.normFree T bound).passes P = true := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | func f args ih =>
+      intro hp
+      by_cases h : (GTermPattern.func f args).metas.any bound.contains = true
+      · rw [GTermPattern.normFree_func_of_bound T h]
+        simp only [GTermPattern.passes_func, List.length_map, Bool.and_eq_true, List.all_eq_true,
+          List.mem_map, forall_exists_index, and_imp, forall_apply_eq_imp_iff₂] at hp ⊢
+        exact ⟨hp.1, fun q hq => ih q hq (hp.2 q hq)⟩
+      · rw [GTermPattern.normFree_of_free T (Bool.eq_false_iff.mpr h)]
+        exact hdata.normNodeTerm T hp
+  | metaVar _ =>
+      intro hp
+      rw [GTermPattern.normFree]
+      split
+      · exact hp
+      · exact hdata.normNodeTerm T hp
+  | fresh _ | const _ =>
+      intro hp
+      rw [GTermPattern.normFree]
+      exact hdata.normNodeTerm T hp
+
+/-- An action so read passes the test where the action does. -/
+theorem DataPass.actionNormFree {P : ShapeTest Sig} (hdata : DataPass P) (T : GTheory Sig)
+    (bound : List TermMetaId) {A : GActionPattern Sig} (h : A.passes P = true) :
+    (A.normFree T bound).passes P = true := by
+  cases A with
+  | ProtoAction a args =>
+      simp only [GActionPattern.normFree, GActionPattern.passes_ProtoAction, List.length_map,
+        Bool.and_eq_true, List.all_eq_true, List.mem_map, forall_exists_index, and_imp,
+        forall_apply_eq_imp_iff₂] at h ⊢
+      exact ⟨h.1, fun a ha => hdata.normFree T bound (h.2 a ha)⟩
+  | _ => exact hdata.normFree T bound h
 
 /-- A formula in normal form passes a test of the data where the formula does. -/
 theorem _root_.Tamalean.Core.NNFFormula.passes_toNormal {P : ShapeTest Sig} (hdata : DataPass P)
@@ -183,18 +221,13 @@ theorem _root_.Tamalean.Core.NNFFormula.passes_toNormal {P : ShapeTest Sig} (hda
       cases a with
       | action A i =>
           simp only [NNFFormula.toNormal, FormulaAtom.toNormal]
-          split
-          · exact h
-          · exact hdata.actionNormNode T h
+          exact hdata.actionNormFree T bound h
       | mEq l r =>
           simp only [NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
             Bool.and_eq_true] at h
-          simp only [NNFFormula.toNormal, FormulaAtom.toNormal]
-          split
-          · simp only [NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes, h.1, h.2,
-              Bool.and_self]
-          · simp only [NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
-              hdata.normNodeTerm T h.1, hdata.normNodeTerm T h.2, Bool.and_self]
+          simp only [NNFFormula.toNormal, FormulaAtom.toNormal, NNFFormula.passes,
+            FormulaAtom.toTrace, TraceFormula.passes, hdata.normFree T bound h.1,
+            hdata.normFree T bound h.2, Bool.and_self]
       | tLt i j => exact h
       | tEq i j => exact h
   | .and l r, bound, h | .or l r, bound, h => by
@@ -230,9 +263,9 @@ theorem eqTerm_toNormal (T : GTheory Sig) (a b : Sig.GTermPattern) :
   unfold Constraint.toNormal
   split
   · exact ⟨a, b, rfl, fun _ => ⟨rfl, rfl⟩⟩
-  · exact ⟨normNodeTerm T a, normNodeTerm T b, by
+  · exact ⟨a.normFree T [], b.normFree T [], by
       simp [NNFFormula.toNormal, FormulaAtom.toNormal],
-      fun θ => ⟨normTerm_eval_normNodeTerm T a θ, normTerm_eval_normNodeTerm T b θ⟩⟩
+      fun θ => ⟨normTerm_eval_normFree T [] θ a, normTerm_eval_normFree T [] θ b⟩⟩
 
 /-- **A sort condition in normal form is the condition on a term of the same value.** -/
 theorem sortOn_toNormal (T : GTheory Sig) (d : GTermCondition Sig.toGTermSignature)

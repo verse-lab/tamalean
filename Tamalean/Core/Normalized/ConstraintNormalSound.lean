@@ -11,7 +11,8 @@ A constraint and its normal form (`Constraint.toNormal`) hold together, under ev
 (`Constraint.holds_toNormal`): every term written in normal form evaluates like the term, up to
 the carrier's normalizer (`normTerm_eval_normNodeTerm`), and that is how a constraint reads its
 terms.  An atom of a formula is so under every valuation, so under every binder too, whether the
-atom is written in normal form or not.  So a context is realized exactly when its normal form is
+atom is written in normal form or only its subterms without a bound variable are
+(`normTerm_eval_normFree`).  So a context is realized exactly when its normal form is
 (`CtxRealized.toNormal`).  The normal form names no metavariable the constraint does not, and
 the same slots (`Constraint.mem_termMetas_toNormal`, `Constraint.timeMetas_toNormal`).  The code
 they are about is in `ConstraintNormal.lean`.
@@ -26,6 +27,250 @@ open Tamalean.Core
 variable {Sig : GProtocolSignature}
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
+/-! ## The largest subterms without a bound variable -/
+
+theorem _root_.Tamalean.Core.GTermPattern.normFreeList_eq_map (T : GTheory Sig)
+    (bound : List TermMetaId) :
+    ∀ ps : List Sig.GTermPattern,
+      GTermPattern.normFreeList T bound ps = ps.map (·.normFree T bound)
+  | [] => rfl
+  | p :: ps => by
+      rw [GTermPattern.normFreeList, GTermPattern.normFreeList_eq_map T bound ps, List.map_cons]
+
+/-- A term that mentions no variable of `bound` is read in normal form. -/
+theorem _root_.Tamalean.Core.GTermPattern.normFree_of_free (T : GTheory Sig)
+    {bound : List TermMetaId} {p : Sig.GTermPattern} (h : p.metas.any bound.contains = false) :
+    p.normFree T bound = normNodeTerm T p := by
+  cases p with
+  | func f args =>
+      have h' : (GTermPattern.metasList args).any bound.contains = false := h
+      rw [GTermPattern.normFree, h']; rfl
+  | metaVar m => rw [GTermPattern.normFree]; simp only [h, Bool.false_eq_true, ↓reduceIte]
+  | fresh _ | const _ => rw [GTermPattern.normFree]
+
+/-- Without bound variables, a term is read in normal form. -/
+@[simp] theorem _root_.Tamalean.Core.GTermPattern.normFree_nil (T : GTheory Sig)
+    (p : Sig.GTermPattern) : p.normFree T [] = normNodeTerm T p :=
+  GTermPattern.normFree_of_free T (by simp)
+
+/-- An application that mentions a variable of `bound` keeps its head, its arguments read so. -/
+theorem _root_.Tamalean.Core.GTermPattern.normFree_func_of_bound (T : GTheory Sig)
+    {bound : List TermMetaId} {f : Sig.FunSym} {args : List Sig.GTermPattern}
+    (h : (GTermPattern.func f args).metas.any bound.contains = true) :
+    (GTermPattern.func f args).normFree T bound = .func f (args.map (·.normFree T bound)) := by
+  have h' : (GTermPattern.metasList args).any bound.contains = true := h
+  rw [GTermPattern.normFree, h', GTermPattern.normFreeList_eq_map]; rfl
+
+/-- A metavariable of `bound` stays. -/
+theorem _root_.Tamalean.Core.GTermPattern.normFree_metaVar_of_bound (T : GTheory Sig)
+    {bound : List TermMetaId} {m : TermMetaId}
+    (h : (GTermPattern.metaVar m : Sig.GTermPattern).metas.any bound.contains = true) :
+    (GTermPattern.metaVar m : Sig.GTermPattern).normFree T bound = .metaVar m := by
+  rw [GTermPattern.normFree]; simp only [h, ↓reduceIte]
+
+/-- **A term with its largest subterms without a bound variable in normal form evaluates like
+the term**, up to the carrier's normalizer, which is a congruence (`GTheory.normFunc_congr`). -/
+theorem normTerm_eval_normFree (T : GTheory Sig) (bound : List TermMetaId)
+    (tv : Sig.TermValuation) (p : Sig.GTermPattern) :
+    T.normTerm ((p.normFree T bound).eval tv) = T.normTerm (p.eval tv) := by
+  by_cases h : p.metas.any bound.contains = true
+  · induction p using GTermPattern.inductionOn with
+    | metaVar m => rw [GTermPattern.normFree_metaVar_of_bound T h]
+    | fresh _ | const _ => simp at h
+    | func f args ih =>
+        rw [GTermPattern.normFree_func_of_bound T h, GTermPattern.eval_func,
+          GTermPattern.eval_func]
+        apply T.normFunc_congr
+        simp only [List.map_map]
+        refine List.map_congr_left fun q hq => ?_
+        by_cases hq' : q.metas.any bound.contains = true
+        · exact ih q hq hq'
+        · simp only [Function.comp_apply,
+            GTermPattern.normFree_of_free T (Bool.eq_false_iff.mpr hq'),
+            normTerm_eval_normNodeTerm]
+  · rw [GTermPattern.normFree_of_free T (Bool.eq_false_iff.mpr h), normTerm_eval_normNodeTerm]
+
+/-- **A term so read mentions only metavariables of the term.** -/
+theorem mem_metas_normFree (T : GTheory Sig) (bound : List TermMetaId) {m : TermMetaId} :
+    ∀ {p : Sig.GTermPattern}, m ∈ (p.normFree T bound).metas → m ∈ p.metas := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | func f args ih =>
+      intro hm
+      by_cases h : (GTermPattern.func f args).metas.any bound.contains = true
+      · rw [GTermPattern.normFree_func_of_bound T h] at hm
+        simp only [GTermPattern.metas_func, List.mem_flatMap, List.mem_map] at hm ⊢
+        obtain ⟨_, ⟨q, hq, rfl⟩, hm⟩ := hm
+        exact ⟨q, hq, ih q hq hm⟩
+      · rw [GTermPattern.normFree_of_free T (Bool.eq_false_iff.mpr h)] at hm
+        exact mem_metas_normNodeTerm T hm
+  | metaVar _ =>
+      intro hm
+      rw [GTermPattern.normFree] at hm
+      split at hm
+      · exact hm
+      · exact mem_metas_normNodeTerm T hm
+  | fresh _ | const _ =>
+      intro hm
+      rw [GTermPattern.normFree] at hm
+      exact mem_metas_normNodeTerm T hm
+
+/-- **A term so read mentions a variable of `bound` exactly when the term does**: such a
+variable stays where it is. -/
+theorem any_bound_normFree (T : GTheory Sig) (bound : List TermMetaId) :
+    ∀ p : Sig.GTermPattern,
+      (p.normFree T bound).metas.any bound.contains = p.metas.any bound.contains := by
+  intro p
+  by_cases h : p.metas.any bound.contains = true
+  · rw [h]
+    induction p using GTermPattern.inductionOn with
+    | metaVar m => rw [GTermPattern.normFree_metaVar_of_bound T h, h]
+    | fresh _ | const _ => simp at h
+    | func f args ih =>
+        rw [GTermPattern.normFree_func_of_bound T h]
+        simp only [GTermPattern.metas_func, List.any_flatMap, List.any_map,
+          List.any_eq_true] at h ⊢
+        obtain ⟨q, hq, hq'⟩ := h
+        exact ⟨q, hq, by simpa using ih q hq (List.any_eq_true.mpr hq')⟩
+  · have h' := Bool.eq_false_iff.mpr h
+    rw [h', Bool.eq_false_iff]
+    intro hc
+    obtain ⟨m, hm, hb⟩ := List.any_eq_true.mp hc
+    exact h (List.any_eq_true.mpr ⟨m, mem_metas_normFree T bound hm, hb⟩)
+
+/-- **A variable of `bound` that a term mentions, the term so read mentions too**: such a
+variable stays where it is. -/
+theorem mem_metas_normFree_of_bound (T : GTheory Sig) {bound : List TermMetaId} {m : TermMetaId}
+    (hb : m ∈ bound) : ∀ {p : Sig.GTermPattern}, m ∈ p.metas → m ∈ (p.normFree T bound).metas := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | func f args ih =>
+      intro hm
+      have h : (GTermPattern.func f args).metas.any bound.contains = true :=
+        List.any_eq_true.mpr ⟨m, hm, List.contains_iff_mem.mpr hb⟩
+      rw [GTermPattern.normFree_func_of_bound T h]
+      simp only [GTermPattern.metas_func, List.mem_flatMap, List.mem_map] at hm ⊢
+      obtain ⟨q, hq, hmq⟩ := hm
+      exact ⟨_, ⟨q, hq, rfl⟩, ih q hq hmq⟩
+  | metaVar n =>
+      intro hm
+      have h : (GTermPattern.metaVar n : Sig.GTermPattern).metas.any bound.contains = true :=
+        List.any_eq_true.mpr ⟨m, hm, List.contains_iff_mem.mpr hb⟩
+      rw [GTermPattern.normFree_metaVar_of_bound T h]
+      exact hm
+  | fresh _ | const _ => intro hm; simp at hm
+
+/-- **A term so read mentions a variable of `bound` exactly where the term does.** -/
+theorem mem_metas_normFree_iff_of_bound (T : GTheory Sig) {bound : List TermMetaId}
+    {m : TermMetaId} (hb : m ∈ bound) {p : Sig.GTermPattern} :
+    m ∈ (p.normFree T bound).metas ↔ m ∈ p.metas :=
+  ⟨mem_metas_normFree T bound, mem_metas_normFree_of_bound T hb⟩
+
+/-- **A term so read is read as itself.** -/
+theorem normFree_idem (T : GTheory Sig) (bound : List TermMetaId) (p : Sig.GTermPattern) :
+    (p.normFree T bound).normFree T bound = p.normFree T bound := by
+  by_cases h : p.metas.any bound.contains = true
+  · induction p using GTermPattern.inductionOn with
+    | metaVar m => rw [GTermPattern.normFree_metaVar_of_bound T h,
+        GTermPattern.normFree_metaVar_of_bound T h]
+    | fresh _ | const _ => simp at h
+    | func f args ih =>
+        have h' := h
+        rw [← any_bound_normFree T bound, GTermPattern.normFree_func_of_bound T h] at h'
+        rw [GTermPattern.normFree_func_of_bound T h, GTermPattern.normFree_func_of_bound T h',
+          List.map_map]
+        congr 1
+        refine List.map_congr_left fun q hq => ?_
+        show (q.normFree T bound).normFree T bound = q.normFree T bound
+        by_cases hq' : q.metas.any bound.contains = true
+        · exact ih q hq hq'
+        · have hf := Bool.eq_false_iff.mpr hq'
+          have hf' : (q.normFree T bound).metas.any bound.contains = false :=
+            (any_bound_normFree T bound q).trans hf
+          rw [GTermPattern.normFree_of_free T hf', GTermPattern.normFree_of_free T hf,
+            normNodeTerm_idem]
+  · have hf := Bool.eq_false_iff.mpr h
+    have hf' : (p.normFree T bound).metas.any bound.contains = false :=
+      (any_bound_normFree T bound p).trans hf
+    rw [GTermPattern.normFree_of_free T hf', GTermPattern.normFree_of_free T hf, normNodeTerm_idem]
+
+/-- **A term without destructors is read as it stands**, over a carrier that normalizes an
+application of a constructor argument by argument (`normNodeTerm_of_constructorOnly`). -/
+theorem normFree_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnConstructors)
+    (bound : List TermMetaId) :
+    ∀ {p : Sig.GTermPattern}, p.constructorOnly = true → p.normFree T bound = p := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | func f args ih =>
+      intro hp
+      by_cases h : (GTermPattern.func f args).metas.any bound.contains = true
+      · rw [GTermPattern.normFree_func_of_bound T h]
+        rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hp
+        congr 1
+        exact (List.map_congr_left fun q hq => ih q hq (hp.2 q hq)).trans (List.map_id _)
+      · rw [GTermPattern.normFree_of_free T (Bool.eq_false_iff.mpr h),
+          normNodeTerm_of_constructorOnly hT hp]
+  | metaVar _ =>
+      intro hp
+      rw [GTermPattern.normFree]
+      split
+      · rfl
+      · exact normNodeTerm_of_constructorOnly hT hp
+  | fresh _ | const _ =>
+      intro hp
+      rw [GTermPattern.normFree]
+      exact normNodeTerm_of_constructorOnly hT hp
+
+/-- An action so read has the action's normalized evaluation. -/
+theorem _root_.Tamalean.Core.GActionPattern.evalT_normFree (T : GTheory Sig)
+    (bound : List TermMetaId) (A : GActionPattern Sig) (tv : Sig.TermValuation) :
+    (A.normFree T bound).evalT T tv = A.evalT T tv := by
+  unfold GActionPattern.evalT
+  rw [T.normAction_eq, T.normAction_eq]
+  cases A <;> simp [GActionPattern.normFree, GActionPattern.eval, GAction.mapTerms, List.map_map,
+    Function.comp_def, normTerm_eval_normFree]
+
+/-- A metavariable of an action so read is one of the action. -/
+theorem _root_.Tamalean.Core.GActionPattern.mem_metas_normFree (T : GTheory Sig)
+    (bound : List TermMetaId) {A : GActionPattern Sig} {m : TermMetaId}
+    (h : m ∈ (A.normFree T bound).metas) : m ∈ A.metas := by
+  cases A with
+  | Fresh t | K t | KU t => exact Checker.mem_metas_normFree T bound h
+  | ProtoAction a args =>
+      simp only [GActionPattern.normFree, GActionPattern.metas, List.mem_flatMap,
+        List.mem_map] at h ⊢
+      obtain ⟨_, ⟨t, ht, rfl⟩, hm⟩ := h
+      exact ⟨t, ht, Checker.mem_metas_normFree T bound hm⟩
+
+/-- An action so read mentions a variable of `bound` exactly when the action does. -/
+theorem _root_.Tamalean.Core.GActionPattern.any_bound_normFree (T : GTheory Sig)
+    (bound : List TermMetaId) (A : GActionPattern Sig) :
+    (A.normFree T bound).metas.any bound.contains = A.metas.any bound.contains := by
+  cases A with
+  | Fresh t | K t | KU t => exact Checker.any_bound_normFree T bound t
+  | ProtoAction a args =>
+      simp only [GActionPattern.normFree, GActionPattern.metas, List.any_flatMap, List.any_map,
+        Function.comp_def, Checker.any_bound_normFree]
+
+/-- An action so read is read as itself. -/
+theorem _root_.Tamalean.Core.GActionPattern.normFree_idem (T : GTheory Sig)
+    (bound : List TermMetaId) (A : GActionPattern Sig) :
+    (A.normFree T bound).normFree T bound = A.normFree T bound := by
+  cases A <;> simp [GActionPattern.normFree, Checker.normFree_idem, List.map_map, Function.comp_def]
+
+/-- An action without destructors is read as it stands. -/
+theorem _root_.Tamalean.Core.GActionPattern.normFree_of_constructorOnly {T : GTheory Sig}
+    (hT : T.NormArgwiseOnConstructors) (bound : List TermMetaId) {A : GActionPattern Sig}
+    (hA : A.constructorOnly = true) : A.normFree T bound = A := by
+  rw [GActionPattern.constructorOnly_eq_termArgs, List.all_eq_true] at hA
+  cases A <;> simp only [GActionPattern.termArgs, List.mem_cons, List.not_mem_nil, or_false,
+    forall_eq] at hA <;> simp only [GActionPattern.normFree]
+  all_goals first
+    | rw [Checker.normFree_of_constructorOnly hT bound hA]
+    | congr 1
+      exact (List.map_congr_left fun a ha =>
+        Checker.normFree_of_constructorOnly hT bound (hA a ha)).trans (List.map_id _)
+
 /-! ## Holding together -/
 
 /-- **An atom in normal form holds exactly when it does.** -/
@@ -35,15 +280,9 @@ theorem _root_.Tamalean.Core.FormulaAtom.evalT_toNormal (T : GTheory Sig)
     (a.toNormal T bound).evalT T dt tv iv ↔ a.evalT T dt tv iv := by
   cases a with
   | action A i =>
-      simp only [FormulaAtom.toNormal]
-      split
-      · exact Iff.rfl
-      · simp only [FormulaAtom.evalT, GActionPattern.evalT_normNode]
+      simp only [FormulaAtom.toNormal, FormulaAtom.evalT, GActionPattern.evalT_normFree]
   | mEq l r =>
-      simp only [FormulaAtom.toNormal]
-      split
-      · exact Iff.rfl
-      · simp only [FormulaAtom.evalT, GTheory.TermEq, normTerm_eval_normNodeTerm]
+      simp only [FormulaAtom.toNormal, FormulaAtom.evalT, GTheory.TermEq, normTerm_eval_normFree]
   | tLt i j => exact Iff.rfl
   | tEq i j => exact Iff.rfl
 
@@ -300,15 +539,11 @@ theorem _root_.Tamalean.Core.FormulaAtom.mem_termMetas_toNormal (T : GTheory Sig
   cases a with
   | action A i =>
       simp only [FormulaAtom.toNormal] at h
-      split at h
-      · exact h
-      · exact GActionPattern.mem_metas_normNode T h
+      exact GActionPattern.mem_metas_normFree T bound h
   | mEq l r =>
-      simp only [FormulaAtom.toNormal] at h
-      split at h
-      · exact h
-      · simp only [FormulaAtom.toTrace, TraceFormula.termMetas, List.mem_append] at h ⊢
-        exact h.imp (mem_metas_normNodeTerm T) (mem_metas_normNodeTerm T)
+      simp only [FormulaAtom.toNormal, FormulaAtom.toTrace, TraceFormula.termMetas,
+        List.mem_append] at h ⊢
+      exact h.imp (mem_metas_normFree T bound) (mem_metas_normFree T bound)
   | tLt i j => exact h
   | tEq i j => exact h
 
@@ -340,9 +575,9 @@ theorem _root_.Tamalean.Core.NNFFormula.timeMetas_toNormal (T : GTheory Sig) :
   | .tt, _ => rfl
   | .ff, _ => rfl
   | .atom true a, bound => by
-      cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> (try split) <;> rfl
+      cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> rfl
   | .atom false a, bound => by
-      cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> (try split) <;> rfl
+      cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> rfl
   | .and l r, bound => by
       simp only [NNFFormula.toNormal, NNFFormula.timeMetas, NNFFormula.toTrace,
         TraceFormula.timeMetas]
@@ -411,13 +646,12 @@ theorem _root_.Tamalean.Core.NNFFormula.toNormal_of_noDestructor {T : GTheory Si
           have hA : A.constructorOnly = true := by
             rw [← GActionPattern.passes_noDestructor]; exact h
           simp only [NNFFormula.toNormal, FormulaAtom.toNormal,
-            GActionPattern.normNode_of_constructorOnly hT hA, ite_self]
+            GActionPattern.normFree_of_constructorOnly hT bound hA]
       | mEq l r =>
           simp only [NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
             Bool.and_eq_true, GTermPattern.passes_noDestructor] at h
           simp only [NNFFormula.toNormal, FormulaAtom.toNormal,
-            normNodeTerm_of_constructorOnly hT h.1, normNodeTerm_of_constructorOnly hT h.2,
-            ite_self]
+            normFree_of_constructorOnly hT bound h.1, normFree_of_constructorOnly hT bound h.2]
       | tLt i j => rfl
       | tEq i j => rfl
   | .and l r, bound, h => by
@@ -448,44 +682,22 @@ theorem Constraint.toNormal_formula_of_noDestructor {T : GTheory Sig}
 
 /-! ## Written once, written for good
 
-Every part of the normal form is read as itself again (`normNodeTerm_idem`), and an atom the
-normal form leaves as written for a bound variable still mentions it, while one it normalizes
-mentions none: so the normal form of a constraint is its own normal form
-(`Constraint.toNormal_idem`). -/
+Every part of the normal form is read as itself again (`normNodeTerm_idem`, `normFree_idem`, which
+reads the bound variables where they are, `mem_metas_normFree_iff_of_bound`): so the normal form of
+a constraint is its own normal form (`Constraint.toNormal_idem`). -/
 
 /-- An action in normal form is its own normal form. -/
 theorem _root_.Tamalean.Core.GActionPattern.normNode_idem (T : GTheory Sig)
     (A : GActionPattern Sig) : (A.normNode T).normNode T = A.normNode T := by
   cases A <;> simp [GActionPattern.normNode, normNodeTerm_idem, List.map_map, Function.comp_def]
 
-/-- A list of metavariables none of which is bound stays so in normal form. -/
-private theorem any_bound_false {l l' : List TermMetaId} {bound : List TermMetaId}
-    (hsub : ∀ m ∈ l', m ∈ l) (h : ¬ l.any bound.contains = true) :
-    l'.any bound.contains = false := by
-  rw [Bool.eq_false_iff]
-  intro hc
-  obtain ⟨m, hm, hb⟩ := List.any_eq_true.mp hc
-  exact h (List.any_eq_true.mpr ⟨m, hsub m hm, hb⟩)
-
 /-- **An atom in normal form is its own normal form.** -/
 theorem _root_.Tamalean.Core.FormulaAtom.toNormal_idem (T : GTheory Sig)
     (bound : List TermMetaId) (a : FormulaAtom Sig) :
     (a.toNormal T bound).toNormal T bound = a.toNormal T bound := by
   cases a with
-  | action A i =>
-      by_cases h : A.metas.any bound.contains = true
-      · simp only [FormulaAtom.toNormal, h, ↓reduceIte]
-      · have h' := any_bound_false (fun m hm => GActionPattern.mem_metas_normNode T hm) h
-        simp only [FormulaAtom.toNormal, h, h', Bool.false_eq_true, ↓reduceIte,
-          GActionPattern.normNode_idem]
-  | mEq l r =>
-      by_cases h : (l.metas.any bound.contains || r.metas.any bound.contains) = true
-      · simp only [FormulaAtom.toNormal, h, ↓reduceIte]
-      · simp only [Bool.or_eq_true, not_or] at h
-        have hl := any_bound_false (fun m hm => mem_metas_normNodeTerm T hm) h.1
-        have hr := any_bound_false (fun m hm => mem_metas_normNodeTerm T hm) h.2
-        simp only [FormulaAtom.toNormal, Bool.or_eq_true, h.1, h.2, hl, hr, or_self,
-          Bool.false_eq_true, ↓reduceIte, normNodeTerm_idem]
+  | action A i => simp only [FormulaAtom.toNormal, GActionPattern.normFree_idem]
+  | mEq l r => simp only [FormulaAtom.toNormal, normFree_idem]
   | tLt i j => rfl
   | tEq i j => rfl
 
@@ -548,8 +760,9 @@ theorem Constraint.toNormal_idem (T : GTheory Sig) (c : Constraint Sig) :
 
 /-- **Every constraint of the context is in normal form**: it is its own normal form
 (`Constraint.toNormal`).  What the normal form leaves as written is so by definition: a
-normal-form condition, an edge, a chain, an atom of a formula over a variable the formula binds,
-and a term whose normal form `normNodeTerm` refuses. -/
+normal-form condition, an edge, a chain, a term of an atom of a formula over a variable the
+formula binds (its subterms over none are in normal form), and a term whose normal form
+`normNodeTerm` refuses. -/
 @[expose] def Ctx.Normal (T : GTheory Sig) (ctx : Ctx Sig) : Prop := ∀ c ∈ ctx, c.toNormal T = c
 
 theorem Ctx.Normal.append {T : GTheory Sig} {X ctx : Ctx Sig} (hX : Ctx.Normal T X)

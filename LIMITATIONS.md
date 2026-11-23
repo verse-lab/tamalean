@@ -2353,8 +2353,10 @@ Limitations:
   at which the carrier normalizes argument-wise only is its own normal form
   and is written as it is (`Constraint.argwiseOnly`). What this does not do
   yet:
-  - **a normal-form condition, and an atom that mentions a variable a formula
-    binds, stay as written**, by design (below);
+  - **a normal-form condition stays as written, and so do the terms of an
+    atom that mention a variable a formula binds**, by design (below); their
+    largest subterms that mention none are in normal form
+    (`GTermPattern.normFree`);
   - **a term whose normal form applies a destructor, puts a symbol at another
     arity or names something the term does not stays as written**
     (`normNodeTerm`), and so does what is in it;
