@@ -165,59 +165,6 @@ theorem leafCloses_of_groundSortUndecided {registry : GRuleRegistry Sig}
 
 /-! ## The split by the variants of a rule head is a move -/
 
-/-- **Where `rankedMoves` offers no move, the tier of the splits by variants accepts none**: every
-tier before it offers its moves alone where it has one. -/
-theorem variantTier_eq_nil {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
-    (h : rankedMoves registry D ctx memo next = []) :
-    (variantEquationMoves registry ctx memo).filterMap (searchAccept registry D next ctx) = [] := by
-  unfold rankedMoves at h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  dsimp only at h
-  split at h
-  · rename_i ms hms
-    obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some hms
-    obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr
-    cases h
-  split at h
-  · rename_i ms hms
-    obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some hms
-    split at hr
-    · cases hr; cases h
-    · split at hr
-      · cases hr; cases h
-      · cases hr
-    · cases hr
-  split at h
-  · rename_i ms hms
-    obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some hms
-    split at hr
-    · cases hr; cases h
-    · split at hr
-      · cases hr; cases h
-      · cases hr
-    · cases hr
-  split at h
-  · rename_i ms hms
-    obtain ⟨r, -, hr⟩ := Option.bind_eq_some_iff.mp hms
-    obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr
-    cases h
-  split at h
-  · rename_i hw
-    simp only [Bool.not_eq_true', List.isEmpty_eq_false_iff] at hw
-    exact absurd (List.append_eq_nil_iff.mp h).1 hw
-  split at h
-  · split at h
-    · cases h
-    split at h
-    · rename_i hv
-      exact hv
-    · rename_i hne; exact absurd h hne
-  · rename_i hne; exact absurd h hne
-
 /-- **A split by variants, or a decomposition of irreducible applications, that the search
 accepts is a move.** -/
 theorem acceptedMoves_ne_nil_of_variantEquation {registry : GRuleRegistry Sig}
@@ -227,7 +174,7 @@ theorem acceptedMoves_ne_nil_of_variantEquation {registry : GRuleRegistry Sig}
     (ha : searchAccept registry D next ctx r = some m) :
     acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
-  exact fun h => filterMap_ne_nil hr ha (variantTier_eq_nil h)
+  exact fun h => filterMap_ne_nil hr ha (tiers_eq_nil h).2.1
 
 /-- The definitions of a context are those of its expansion. -/
 theorem ctxDefs_readCtx (T : GTheory Sig) (ctx : Ctx Sig) :
