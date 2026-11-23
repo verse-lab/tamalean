@@ -17,7 +17,9 @@ argument-wise at the equation's head `verify` (a **rule head**) nor at its right
 that read "the carrier is argument-wise at every constructor" (`TermFacts.argwise`) do not apply
 to equations and sort conditions at those heads.  This file states those cases for every carrier
 with ground equations, from what such a carrier gives (`GroundHeads`), one lemma per kind of
-failure, for the statements over a theory certificate to read:
+failure.  No statement reads them yet: the completeness theorem still excludes carriers with ground
+equations (`ModelScope.theory` asks for no table of variants, `ModelScope.argwise` for the
+argument-wise gate at every constructor), and `move_of_unsolved` does not call these lemmas.
 
 * **a sort condition** the leaf does not meet is closed (`leafCloses_of_groundSort`): on an
   application of a rule head by `variantSortClash` (both variants of the head's table have a
@@ -35,7 +37,8 @@ failure, for the statements over a theory certificate to read:
   does not track; a side an irreducible pattern denotes only modulo the theory; and a metavariable
   inside a term below a ground head that the search does not split, such as
   `?z = verify(?s, <?z, ?w>, pk(?k))` with `verify(…)` irreducible, which no move and no closer
-  answers today.
+  answers today.  These three cases (`GroundResidual.split`, `.coveredModulo`, `.occurs`) are the
+  gaps left open on equations.
 
 A normal-form condition the leaf does not meet is not covered here: the closer of irreducible
 applications reads a rule's match on the arguments as they stand (`rewritingVariant`), and the
@@ -74,7 +77,13 @@ structure GroundHeads (T : GTheory Sig) (G : GroundRules Sig.toGTermSignature) :
     Sig.funArity c = 0 ∧ G.hasRule c = false ∧ T.normTerm (.func c []) = .func c []
   /-- A rule's argument patterns have a metavariable that is none of them by itself (`k` in
   `verify(sign(m, k), m, pk(k))`): a split by the rule's variants names it anew, and the engine's
-  reading of every instance of the pattern (`normNodeTerm`) keeps the new name. -/
+  reading of every instance of the pattern (`normNodeTerm`) keeps the new name.  The proof needs
+  this clause, not the search: the new name gives the rule's case a constraint the leaf cannot
+  have (`progresses_ruleSplit`).  A rule without such a metavariable, such as `eq(x, x) = true`,
+  has a case that adds only an equation between the arguments (`b = a` for `eq(a, b)`) and one
+  with the right-hand side, both of which the leaf may have already; the proof would then have to
+  find the move at another equation of the leaf.  The ground equations of Tamarin's signing and
+  revealing signing have such a metavariable: the key. -/
   hidden : ∀ r ∈ G.rules, ∃ j : TermMetaId, ∃ a ∈ r.args, j ∈ a.metas ∧
     (∀ b ∈ r.args, b ≠ .metaVar j) ∧ ∀ (θ : TermMetaId → Sig.GTermPattern) (m : TermMetaId),
       θ j = .metaVar m → m ∈ (normNodeTerm T (a.subst θ)).metas

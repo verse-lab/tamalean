@@ -3347,8 +3347,11 @@ formed (`Invariant.shape`). So the gap on equations is removed. Over a carrier
 with ground equations, which is not argument-wise at the heads of the equations
 nor at those of their right-hand sides, the cases of sort conditions and
 equations are stated from what such a carrier gives (`GroundHeads`,
-`Tamalean/Core/Search/GroundProgress.lean`), for the statements over a theory
-certificate to read; `move_of_unsolved` does not read them yet. A sort condition
+`Tamalean/Core/Search/GroundProgress.lean`). No statement reads them yet: the
+completeness theorem still excludes carriers with ground equations
+(`ModelScope.theory` asks for no table of variants, `ModelScope.argwise` for the
+argument-wise gate at every constructor), and `move_of_unsolved` does not call
+these lemmas. A sort condition
 on an application of a ground head is closed, by `variantSortClash` at a rule
 head and by `atomDistinctClash` at a right-hand side's constant
 (`leafCloses_of_groundSort`), so every equation that fails at a leaf without a
@@ -3359,7 +3362,8 @@ variants is a move, an irreducible application meets the closer by heads, two of
 one rule head are decomposed, a right-hand side's constant clashes with every
 other head. A decomposition adds its equations in normal form, and the carrier
 makes no pattern without destructors larger (`GroundHeads.size`), so the
-induction on the size of the two sides reads them. Three cases are left (`GroundResidual`, `groundEquation_of_failure`):
+induction on the size of the two sides reads them. Three cases are left, the open gaps on equations (`GroundResidual.split`,
+`.coveredModulo`, `.occurs`; `groundEquation_of_failure`):
 a side the path split already, whose case the proof does not follow along the
 path; a side an irreducible pattern denotes only modulo the theory; and a
 metavariable equated with a term that has it below a ground head, which the
