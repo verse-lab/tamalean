@@ -34,10 +34,9 @@ decrypted down to the nonce each received, where the chain waits; its refined so
 (`certify with_nonredundant [typesLemma]`), the search instantiates it at every receiving step and
 gives no verdict in 30 minutes.  With the refined entries `certify` finds a plan of 396 nodes and
 150 leaves, 117 of them closed by the closer for a fresh name taken twice, in about 4 s and 161,000
-heartbeats, under the default `maxHeartbeats` of 200,000.  It is still not stated here, because of
-the kernel's memory: the kernel checks the plan in the theorem's one declaration, and the whole
-proof takes about 26 s, with the Lean process at a peak footprint of 6.8 GB, where the heaviest
-test file by time (`Test/Search/SolvedCheck.lean`) peaks at about 0.5 GB.
+heartbeats, under the default `maxHeartbeats` of 200,000.  The kernel checks that plan in pieces
+of at most 200 nodes (`tamalean.kernelPieceNodes`), each in a declaration of its own: in one
+declaration the Lean process peaked at 6.8 GB.  It is stated at the end of this file.
 -/
 
 @[expose] public section
@@ -187,5 +186,29 @@ instance : DefaultGraphSourcesUnderCriteria registry := ⟨SourceEntry.graphSour
 instance : CertifiedGraphSourcesOn registry criteria.NonRedundant
     (SourceEntry.graphSources refined) :=
   ⟨SourceEntry.graphSourcesExtendOn registry criteria refined.checked⟩
+
+/-! ## `nonce_secrecy` -/
+
+set_option tamalean.certifyStats true in
+/--
+info: certify: the kernel checks the plan of 396 nodes in 2 pieces: 197 nodes in the goal's declaration, [200] in auxiliary theorems
+---
+info: certify: plan of 396 nodes, 150 leaves, all by a reflected closer: clashEquation ×8, freshTwiceClash ×117, openContra ×17, cyclicOrder ×8, 9 eager splits, 8 merges, checked over non-redundant traces
+---
+info: certify: census: substitute 68, solveAction 40, nodeEq 39, freshUnique 38, openExistsFormula 17, decomposeFormula 11, solvePremise 11, kuImplicit 9, kuUnique 8, openExistsMsg 3, chainUnique 1, openExistsAction 1; 54 substitute steps right after a source case or table entry; 316 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+-/
+#guard_msgs in
+/-- **NSLPK3's `nonce_secrecy`** (Tamarin: 54 steps), by `certify` over the refined entries, under
+the default `maxHeartbeats`; the kernel checks its plan in pieces. -/
+theorem nonce_secrecy : Lemmas.nonce_secrecy := by
+  certify
+
+/--
+info: 'Tamalean.Test.Sources.RefinedEntryNonRedundant.nonce_secrecy' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms nonce_secrecy
 
 end Tamalean.Test.Sources.RefinedEntryNonRedundant
