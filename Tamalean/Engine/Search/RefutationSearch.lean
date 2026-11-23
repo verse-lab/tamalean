@@ -2829,10 +2829,12 @@ named (`Reduction.nameTerm`), and the equation of the term with the new, sorted 
 solved for an unsorted one (`solveFor`).  The condition is then on a metavariable, which no move
 names again.
 
-The naming comes only where nothing else is accepted, before the variants (`acceptedMoves`), so a
-search that finds a proof without it takes the steps it took before; the equation it adds is
-solved at once (`groupSolveMove?`, right after the rewriting into normal form); a carrier without
-groups gets none. -/
+The naming is the first of the search's fallback tiers (`rankedMoves`): it comes where the chases
+and the equation splits have no move, and before the splits and the evaluations by variants, the
+moves that complete a trace, the raw attacker moves and the chases past the bounds.  So on a leaf
+with a sorted group term and a move in one of those later tiers, the naming comes first.  The
+equation it adds is solved at once (`groupSolveMove?`, right after the rewriting into normal form);
+a carrier without groups gets none. -/
 
 /-- **The sort conditions on a group term**: `nameTerm c` for every sort condition `c` of the
 context on an application of a symbol of a group the carrier records. -/

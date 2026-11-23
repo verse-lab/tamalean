@@ -254,8 +254,11 @@ What this is, and is not:
   sorted fresh with a variable among its summands, which no closer decides,
   moves onto a new metavariable `?k` (`nameTerm`), with the equation of the
   term with `?k`, which `solveFor` then solves for an unsorted variable
-  (`isFresh(?k)`, `?y = ?k·?x⁻¹`). The search names a term only where nothing
-  else moves (`Search.nameTermMove?`);
+  (`isFresh(?k)`, `?y = ?k·?x⁻¹`). The naming is the first of the search's
+  fallback tiers (`Search.nameTermMove?`, `rankedMoves`): it comes where the
+  chases and the equation splits have no move, and before the splits and the
+  evaluations by variants, the moves that complete a trace, the raw attacker
+  moves and the chases past the bounds;
 - **equations between sums are solved only for a variable among the
   summands.** Under xor a metavariable that occurs among the summands of the
   two sides an odd number of times, and nowhere else in them, is solved for:
