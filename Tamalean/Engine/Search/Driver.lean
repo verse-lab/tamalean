@@ -803,8 +803,8 @@ such steps in a row (`Memo.freeRun`). -/
   -- the context by a definition, and adds no metavariable
   | .solveFor _ _ _ _ => true
   -- and the naming of a sorted group term (`nameTermMove?`): it moves the sort condition onto a
-  -- new metavariable, which the substitution never replaces by an application, so a path takes
-  -- it at most once per sort condition on a group term
+  -- new metavariable.  What bounds a run of free steps, this one among them, is `freeRunBound`
+  -- (the check above); the search is a total function by it
   | .nameTerm _ => true
   -- and the rewriting of a term into its normal form (`normalizationMove?`): it adds nothing,
   -- and is taken only where it changes the context.  That a carrier's normal form is one the

@@ -26,8 +26,7 @@ over xor:
 3. **the search** on the roadmap's examples, each pinned to what happens: `isFresh(?x·?y)` is
    solved by naming and `solveFor`, and under xor `isFresh(?x ⊕ ~a)` likewise; `?x·?x = ~a` is
    closed by the divisibility test; `?x·?x = ~a·~a` and `?x·?x·?y·?y·?y = ~a`, whose metavariables
-   all have coefficients other than `±1`, have no move yet (the solve step for group equations
-   will take them);
+   all have coefficients other than `±1`, have no move yet;
 4. the axioms of the soundness theorem.
 -/
 
@@ -144,7 +143,7 @@ private def tags {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) [Regi
   (Search.acceptedMoves registry {} ctx {}).map (Search.reductionTag ·.1)
 
 /-- What the search does from a context with fuel `10`: closed, or the open leaves, each with the
-moves on its path (from the root) and its constraints. -/
+moves on its path (the last one first) and its constraints. -/
 private def run {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (ctx : Ctx Sig) : String :=
   match Search.synthPlanE registry {} 10 ctx with
@@ -153,7 +152,7 @@ private def run {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
       s!"{(l.path.reverse.map (Search.reductionTag ·.move))} {
         l.ctx.map (Search.constraintText Graph.Printer.plain)}")
 
--- the naming, alone where nothing else moves; it costs no fuel
+-- the naming, alone (no other tier has a move on this leaf); it costs no fuel
 #guard tags registry sortedProduct == ["nameTerm"]
 #guard tags registry odd == []
 #guard ({} : Search.Memo S).freeStep sortedProduct
