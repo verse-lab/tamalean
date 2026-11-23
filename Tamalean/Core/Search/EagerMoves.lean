@@ -425,8 +425,10 @@ theorem mem_kuImplicitAdded {c : Nat} {j : TimeMetaId} {a : Sig.GTermPattern} :
 /-- **A split of a logged `KU` of a transparent application that the eager moves propose is
 accepted, with progress**: the checker reads the logging as recorded, when the split is under
 that pattern, or after the definitions, which leave the resolved pattern alone
-(`resolveN_ctxDefs_resolveN`); and it adds the `KU` of each argument logged before, at a slot of
-the supply, which the leaf lacks. -/
+(`resolveN_ctxDefs_resolveN`).  For each argument, it adds the argument's `KU` logged at a new
+slot of the supply, ordered before `#j`.  The progress is that order: the leaf names no slot of
+the supply (`Supply.Bounds`), so it lacks the order, whatever `KU`s it has logged already.  The
+eager moves propose the split only where an argument is left (`splitDone`), so there is one. -/
 theorem accept_kuImplicit {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} (hb : next.Bounds ctx) {ρ t u : Sig.GTermPattern} {j : TimeMetaId}
     (hl : (ρ, t, j) ∈ (Resolved.of registry (readCtx ctx)).logged)
