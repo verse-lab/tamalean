@@ -1,6 +1,6 @@
 module
 
-import Tamalean.Core.Normalized.ConstraintNormalSound
+public import Tamalean.Core.Normalized.ConstraintNormalSound
 import Tamalean.Core.Search.AttackerMoves
 public import Tamalean.Core.Search.Invariant.BindersOccur
 public import Tamalean.Core.Search.Invariant.InstanceSim
@@ -287,8 +287,9 @@ move**: its opening, an existential of a message or of a time point over another
 
 The scope gives the condition that the binders occur in the contexts the checker reaches. -/
 theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
-    (hs : registry.theory.constructorStructural = true)
+    (hcn : registry.theory.NormArgwiseOnConstructors)
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
+    (hsh : Passes ShapeTest.scope l.ctx)
     (hb : ∀ ctx, Reached registry D ctx₀ ctx → BindersIn ctx)
     (hsn : SearchNamesUnprimed registry D ctx₀) (hT : OpenEqSyntactic registry.theory)
     (hl : SearchReachable registry D ctx₀ l)
@@ -347,7 +348,15 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
         (fun _ _ => nofun) (fun _ _ => nofun) hc fun c hc' => ?_
       rw [List.mem_singleton.mp hc']
       refine FormulaMoves.progresses_case List.mem_cons_self rfl fun hm => ?_
-      rw [Constraint.toNormal_of_structural hs] at hm
+      -- the instance has no destructor, so the checker writes it as it is
+      have hφp : body.passes .noDestructor = true := by
+        have h := hsh _ hin
+        simp only [ShapeTest.scope, Constraint.passes_inf, Bool.and_eq_true] at h
+        exact h.1
+      have hinst : (body.subst (openMsgSubst x ⟨l.next.term⟩) id).passes .noDestructor = true :=
+        NNFFormula.passes_subst body id
+          (fun m => by simp only [openMsgSubst]; split <;> rfl) hφp
+      rw [Constraint.toNormal_formula_of_noDestructor hcn hinst] at hm
       have hk : (⟨l.next.term⟩ : TermMetaId) ∈
           (body.subst (openMsgSubst x ⟨l.next.term⟩) id).termMetas :=
         mem_termMetas_subst_of_free body hbody.1 (by simp [openMsgSubst])
@@ -395,8 +404,9 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
 a formula of the leaf that the leaf has not opened (`FormulaMoves.formulaFailure_unopened`),
 whose opening is a move (`acceptedMoves_ne_nil_of_not_openedIn_msg`). -/
 theorem acceptedMoves_ne_nil_of_unopened_msg {registry : GRuleRegistry Sig}
-    (hs : registry.theory.constructorStructural = true) {D : CriteriaData Sig}
+    (hcn : registry.theory.NormArgwiseOnConstructors) {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
+    (hsh : Passes ShapeTest.scope l.ctx)
     (hb : ∀ ctx, Reached registry D ctx₀ ctx → BindersIn ctx)
     (hsn : SearchNamesUnprimed registry D ctx₀) (hT : OpenEqSyntactic registry.theory)
     (hl : SearchReachable registry D ctx₀ l)
@@ -405,7 +415,7 @@ theorem acceptedMoves_ne_nil_of_unopened_msg {registry : GRuleRegistry Sig}
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨hmem, hop⟩ :=
     FormulaMoves.formulaFailure_unopened (leafFailure_eq_formula hf)
-  exact acceptedMoves_ne_nil_of_not_openedIn_msg hs hb hsn hT hl hmem hop hff hp
+  exact acceptedMoves_ne_nil_of_not_openedIn_msg hcn hsh hb hsn hT hl hmem hop hff hp
 
 /-- **A leaf with a formula it has not opened has a move**, the formula's opening: the instance
 of `⊥` (`FormulaMoves.acceptedMoves_ne_nil_of_mem_falsum`), the opening of a formula whose
@@ -413,8 +423,9 @@ opening progresses (`FormulaMoves.acceptedMoves_ne_nil_of_not_openedIn`), or the
 another existential (`acceptedMoves_ne_nil_of_not_openedIn_msg`).  Every formula of the leaf
 counts, a seeded lemma too, whatever condition of the check the leaf fails first. -/
 theorem acceptedMoves_ne_nil_of_not_openedIn_any {registry : GRuleRegistry Sig}
-    (hs : registry.theory.constructorStructural = true)
+    (hcn : registry.theory.NormArgwiseOnConstructors)
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
+    (hsh : Passes ShapeTest.scope l.ctx) (hnf : Ctx.Normal registry.theory l.ctx)
     (hb : ∀ ctx, Reached registry D ctx₀ ctx → BindersIn ctx)
     (hsn : SearchNamesUnprimed registry D ctx₀) (hT : OpenEqSyntactic registry.theory)
     (hl : SearchReachable registry D ctx₀ l)
@@ -428,7 +439,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_any {registry : GRuleRegistry Sig}
     · exact FormulaMoves.acceptedMoves_ne_nil_of_mem_falsum h
     · cases h
   · cases hp : opensWithProgress φ
-    · exact acceptedMoves_ne_nil_of_not_openedIn_msg hs hb hsn hT hl hmem hop hff hp
-    · exact FormulaMoves.acceptedMoves_ne_nil_of_not_openedIn hs hl.bounds hmem hop hp
+    · exact acceptedMoves_ne_nil_of_not_openedIn_msg hcn hsh hb hsn hT hl hmem hop hff hp
+    · exact FormulaMoves.acceptedMoves_ne_nil_of_not_openedIn hl.bounds hnf hmem hop hp
 
 end Tamalean.Core.Refutation.Search

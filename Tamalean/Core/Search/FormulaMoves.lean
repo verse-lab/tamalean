@@ -5,7 +5,7 @@ public import Tamalean.Core.Search.Invariant.GuardedUniversals
 public import Tamalean.Core.Search.GoalReader
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 import Tamalean.Core.Search.MatchModuloComplete
-import Tamalean.Core.Normalized.ConstraintNormalSound
+public import Tamalean.Core.Normalized.ConstraintNormalSound
 
 /-!
 # The formula condition of the solved check, at a leaf of the search
@@ -785,8 +785,8 @@ whatever the path's bookkeeping says), among the chases, which the checker accep
 of the leaf and whose case adds a part the leaf lacks, or an atom at the supply's next slot, new
 to a context the supply bounds. -/
 theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
-    (hs : registry.theory.constructorStructural = true)
     {D : CriteriaData Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig} (hb : l.next.Bounds l.ctx)
+    (hnf : Ctx.Normal registry.theory l.ctx)
     (hmem : Constraint.formula φ ∈ readCtx l.ctx)
     (hop : openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
       false)
@@ -823,11 +823,12 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
       refine searchAccept_of_progress (fun _ _ => nofun) (fun _ _ => nofun) hc fun c hc' => ?_
       rw [List.mem_singleton.mp hc']
       simp only [openedIn, Bool.and_eq_false_iff] at hop
+      have hab := Constraint.toNormal_formula_parts (.inl (hnf _ hin))
       rcases hop with ha | hb'
       · exact progresses_case (k := .formula a) (by simp) rfl
-          (by rw [Constraint.toNormal_of_structural hs]; simpa using ha)
+          (by rw [hab.1]; simpa using ha)
       · exact progresses_case (k := .formula b) (by simp) rfl
-          (by rw [Constraint.toNormal_of_structural hs]; simpa using hb')
+          (by rw [hab.2]; simpa using hb')
   | or a b =>
       refine ⟨.decomposeFormula (.or a b), by simp [formulaMove?, hsolved'], fun _ _ => nofun, rfl,
         ?_⟩
@@ -838,11 +839,12 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
       refine searchAccept_of_progress (fun _ _ => nofun) (fun _ _ => nofun) hc fun c hc' => ?_
       simp only [openedIn, Bool.or_eq_false_iff] at hop
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hc'
+      have hab := Constraint.toNormal_formula_parts (.inr (hnf _ hin))
       rcases hc' with rfl | rfl
       · exact progresses_case (k := .formula a) (by simp) rfl
-          (by rw [Constraint.toNormal_of_structural hs]; simpa using hop.1)
+          (by rw [hab.1]; simpa using hop.1)
       · exact progresses_case (k := .formula b) (by simp) rfl
-          (by rw [Constraint.toNormal_of_structural hs]; simpa using hop.2)
+          (by rw [hab.2]; simpa using hop.2)
   | exT i body =>
       obtain ⟨atoms, hatoms, hany⟩ : ∃ atoms, conjSignedAtoms body = some atoms ∧
           (atoms.any fun sa => (NNFFormula.atom sa.1 sa.2).timeMetas.contains i) = true := by
@@ -907,14 +909,13 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
 formula of the leaf that the leaf has not opened (`formulaFailure_unopened`), whose opening is a
 move (`acceptedMoves_ne_nil_of_not_openedIn`). -/
 theorem acceptedMoves_ne_nil_of_unopened {registry : GRuleRegistry Sig}
-    (hs : registry.theory.constructorStructural = true)
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
-    (hb : l.next.Bounds l.ctx)
+    (hb : l.next.Bounds l.ctx) (hnf : Ctx.Normal registry.theory l.ctx)
     (hf : leafFailure registry D lemmas l = .ok (some (.goal (.formula (.unopened φ)))))
     (hp : opensWithProgress φ = true) :
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨hmem, hop⟩ := formulaFailure_unopened (leafFailure_eq_formula hf)
-  exact acceptedMoves_ne_nil_of_not_openedIn hs hb hmem hop hp
+  exact acceptedMoves_ne_nil_of_not_openedIn hb hnf hmem hop hp
 
 /-! ## `⊥` -/
 
