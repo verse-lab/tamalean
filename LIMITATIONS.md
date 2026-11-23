@@ -745,7 +745,12 @@ there yet:
   (`GTheory.subtermNormal`, `SourceEntry.normalMetas`). An entry declines
   where a substitution dropped the condition (the substitute of a definition
   must have normal-form instances by its shape to keep it), and the search
-  then solves the `KU` by the rules;
+  then solves the `KU` by the rules. A goal with the condition is not one of
+  formulas and sort conditions only, so its entry is outside the completeness
+  statements' scope (`SourceEntry.inScopeB`): a model's own table leaves it
+  out, and a table of the goals asked for keeps it. A signing model's own
+  table has no entry for `verify`, and the search solves such a `KU` by the
+  rules after the split (`Tamalean/Test/Search/GroundTables.lean`);
 - **no entries for the symbols of a recorded group** (`mult`, `inv`, xor's `⊕`)
   **or for union symbols** (`Search.groupSymbols`): no use could establish
   their normal-form condition, and Tamarin has no sources for its implicit
