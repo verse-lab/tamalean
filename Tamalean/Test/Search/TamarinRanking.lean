@@ -91,8 +91,6 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
         [substitute]
         solve( !KU( ?2 ) @ #3 )
           case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
-            [substitute]
-            [freshUnique]
             by contradiction
           case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
             [substitute]
@@ -108,14 +106,10 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
                 [rewriteObserved]
                 by contradiction
               case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
-                [substitute]
-                [freshUnique]
                 by contradiction
               case 3/3 gen_fresh+fr
-                [freshUnique]
                 by contradiction
           case 3/3 gen_fresh+fr
-            [freshUnique]
             by contradiction
       case 2/3 Register_psk+fr+Init_B+R_1_receive+isend+B_2_send+irecv+coerce
         by contradiction
@@ -129,11 +123,8 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
             [rewriteObserved]
             by contradiction
           case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
-            [substitute]
-            [freshUnique]
             by contradiction
           case 3/3 gen_fresh+fr
-            [freshUnique]
             by contradiction
   case 2/2 A_2_receive+isend
     solve( St_I_1( ?0, ?5, ?1, ?7, ?2 ) ▶0 #0 )
@@ -141,8 +132,6 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
     solve( !Psk( ?0, ?1, ?7 ) ▶1 #12 )
     solve( !KU( ?2 ) @ #3 )
       case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
-        [substitute]
-        [freshUnique]
         by contradiction
       case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
         [substitute]
@@ -158,14 +147,10 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
             [rewriteObserved]
             by contradiction
           case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
-            [substitute]
-            [freshUnique]
             by contradiction
           case 3/3 gen_fresh+fr
-            [freshUnique]
             by contradiction
       case 3/3 gen_fresh+fr
-        [freshUnique]
         by contradiction
 -/
 #guard_msgs in
@@ -198,11 +183,8 @@ solve( Running( ?0, ?1, <?2, <?3, ?4>> ) @ #0 )
             [rewriteObserved]
             by contradiction
           case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
-            [substitute]
-            [freshUnique]
             by contradiction
           case 3/3 gen_fresh+fr
-            [freshUnique]
             by contradiction
 -/
 #guard_msgs in
@@ -235,11 +217,8 @@ solve( !KU( senc(<'2', h(?2)>, ?7) ) @ #5 )
         [rewriteObserved]
         by contradiction
       case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
-        [substitute]
-        [freshUnique]
         by contradiction
       case 3/3 gen_fresh+fr
-        [freshUnique]
         by contradiction
 -/
 #guard_msgs in
@@ -274,11 +253,8 @@ solve( (φ)  ∥ (ψ) )
             [rewriteObserved]
             by contradiction
           case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
-            [substitute]
-            [freshUnique]
             by contradiction
           case 3/3 gen_fresh+fr
-            [freshUnique]
             by contradiction
   case 2/2 
     [openExistsFormula]
@@ -318,7 +294,6 @@ solve( !KU( sign(format('0', ?1, ?0, exp('g', ?8), ?9), ?7) ) @ #5 )
         [nodeEq]
         by contradiction
       case 2/2 gen_fresh+fr
-        [freshUnique]
         by contradiction
 -/
 #guard_msgs in
@@ -347,7 +322,6 @@ solve( !KU( sign(format('1', ?0, ?1, exp('g', ?8), ?9), ?7) ) @ #5 )
         [nodeEq]
         by contradiction
       case 2/2 gen_fresh+fr
-        [freshUnique]
         by contradiction
 -/
 #guard_msgs in
@@ -382,7 +356,6 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
             [nodeEq]
             by contradiction
           case 2/2 gen_fresh+fr
-            [freshUnique]
             by contradiction
   case 2/2 Bob_recv+isend
     [substitute]
@@ -404,7 +377,6 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
             [nodeEq]
             by contradiction
           case 2/2 gen_fresh+fr
-            [freshUnique]
             by contradiction
 -/
 #guard_msgs in
@@ -426,13 +398,10 @@ solve( Create( ?0 ) @ #0 )
 solve( K( ?0 ) @ #2 )
 solve( !KU( ?0 ) @ #4 )
   case 1/3 setup+fr+initiatereader+irecv+coerce
-    [freshUnique]
     by contradiction
   case 2/3 kd_fst+setup+fr+tag1+isend+irecv+coerce
-    [freshUnique]
     by contradiction
   case 3/3 gen_fresh+fr
-    [freshUnique]
     by contradiction
 -/
 #guard_msgs in
