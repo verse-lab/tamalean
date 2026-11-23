@@ -37,8 +37,8 @@ namespace Tamalean.Test.Tactics.GrindLeavesDH
 open Tamalean.Examples.DH.Certified
 
 /--
-info: niAgreementInit_base: 4 leaves; 4 by a reflected closer (clashEquation ×1, openContra ×2, syntactic ×1), all closed by the leaf tactics too
-forwardSecrecy_base: 6 leaves; 6 by a reflected closer (clashEquation ×2, timeGuardClash ×2, syntactic ×2), all closed by the leaf tactics too
+info: niAgreementInit_base: 4 leaves; 4 by a reflected closer (clashEquation ×1, openContra ×2, freshTwiceClash ×1), all closed by the leaf tactics too
+forwardSecrecy_base: 6 leaves; 6 by a reflected closer (clashEquation ×2, timeGuardClash ×2, freshTwiceClash ×2), all closed by the leaf tactics too
 total: 10 leaves; 0 in Lean's context, all closed; 10 by a reflected closer, of which the leaf tactics close 10; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in

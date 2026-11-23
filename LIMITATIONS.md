@@ -1738,17 +1738,19 @@ Currently supported:
   condition up to the arrangement of AC factors (`irreducibleAC`) too: an
   application under it has a normal form headed by its symbol. The test reads
   that condition only through that closer;
-- a step that takes one fresh name at two of its premises (`freshTwiceClash`):
-  a node of the context two of whose `Fr` premises have one term after the
-  context's definitions, on a registry whose evidence records that only `fr`
-  concludes `Fr`. No step of a valid trace consumes `Fr t` twice
-  (`fresh_consumed_once`: the trace produces it at most once). It reads the
-  node, which a realized leaf does not state with its multiplicity.
+- a fresh name taken twice (`freshTwiceClash`): a node of the context two of
+  whose `Fr` premises have one term, or two nodes of different rules whose `Fr`
+  premises have a term in common, after the context's definitions, on a
+  registry whose evidence records that only `fr` concludes `Fr`. No step of a
+  valid trace consumes `Fr t` twice (`fresh_consumed_once`: the trace produces
+  it at most once), and two steps that consume it are one step
+  (`fresh_consumed_unique`), of one rule. It reads the nodes, which a realized
+  leaf does not state with its multiplicity.
 
 The closers in this list are the search's judgement that a leaf is closed: they
 run compiled, untrusted. The kernel evaluates only those that compare terms
 modulo an equational theory (`atomDistinctClash`, `openContra`,
-`clashEquation`), the step that takes one fresh name twice (`freshTwiceClash`)
+`clashEquation`), the fresh name taken twice (`freshTwiceClash`)
 and the criteria's forbidden patterns (§8), at a leaf a plan hints to them. A leaf any other closer judges closed is closed in Lean's
 context (§4.1); the reductions read some of the closers' tests (`instantiate`
 drops the disjuncts that `before`, the classes of the slots and the theory's
@@ -1865,8 +1867,8 @@ expansion and its nodes), the comparisons modulo the theory (`clashEquation`,
 `openContra`, `atomDistinct`), the clashes of sorts and heads (`sortedClash`),
 the five tests on time points (`timeGuard`, `order`, `cyclic`, `slotEq`,
 `adjacent`), the occurs check (`occurs`), a sort condition no term meets
-(`sortConflict`), a step that takes one fresh name at two of its premises
-(`freshTwice`), the comparison of an irreducible application's head
+(`sortConflict`), a fresh name taken twice, by one step or by two steps of
+different rules (`freshTwice`), the comparison of an irreducible application's head
 (`irreducibleHead`), each forbidden pattern of the criteria, the
 irreducibility test beyond heads (`irreducible`), the group conflict
 (`groupConflict`) and the atom conflict (`atomConflict`). Each is the search's
@@ -1929,16 +1931,19 @@ instead of 14.4 s, within the noise there (medians of five runs alone on the
 machine; 8.4 to 8.6 s against 9.3 to 11.7 s, and 12.7 to 15.4 s against 14.0 to
 16.7 s).
 
-Of the 816 leaves of the 211 plans `certify` finds in the examples and the
-tests (95 files), all 816 go to a reflected closer: the syntactic closer 524,
-`openContra` 73, `sortedClash` 57, `clashEquation` 43, `timeGuardClash` 33,
-`atomDistinctClash` 19, the forbidden patterns 24, `irreducibleHead` 11,
-`groupConflict` 10 (7 over Diffie–Hellman, 3 over xor), `freshTwiceClash` 9,
-`orderClash` 4, `sortConflict` 3, `irreducibleClash` 2 (over Diffie–Hellman),
-`cyclicOrder` 2, `occursClash` 2. The 12 leaves of the two tests of a theory
-went to Lean's context until these had closers (`Test/Checker/DefVariants.lean`,
-`Test/Spthy/DHExponentProduct.lean`, `Test/Spthy/ProductAtoms.lean`), and 769 of
-the 816 did before any test had one.
+Of the 827 leaves of the 222 plans `certify` finds in the examples and the
+tests (111 files), all 827 go to a reflected closer: the syntactic closer 289,
+`freshTwiceClash` 279, `clashEquation` 69, `openContra` 62, `timeGuardClash` 43,
+the forbidden patterns 30, `groupConflict` 11, `atomDistinctClash` 10,
+`sortedClash` 9, `cyclicOrder` 6, `sortConflict` 6, `irreducibleHead` 6,
+`orderClash` 4, `occursClash` 2, `irreducibleClash` 1 (over Diffie–Hellman).
+270 of the 279 `freshTwiceClash` leaves went to the syntactic closer, after a
+substitution and `freshUnique`, until the closer took two steps of different
+rules that take one fresh name. The 12 leaves of the two tests of a
+theory went to Lean's context until these had closers
+(`Test/Checker/DefVariants.lean`, `Test/Spthy/DHExponentProduct.lean`,
+`Test/Spthy/ProductAtoms.lean`), and 769 of the 816 leaves of an earlier count
+(95 files) did before any test had one.
 
 **The lemma sets.** The leaf tactics close the leaves of `certify`'s plans too,
 made Lean goals: all 77 of MinimalPSK's
@@ -2184,11 +2189,11 @@ Limitations:
   The check is asked of open leaves that the checker reaches from a seed of
   the scope (§6.1), and does not test what a closer or a forbidden pattern
   closes (a negated equality of two slots of one class, a cycle, a refuted
-  negated ordering, a slot between two adjacent ones, a step that takes one
-  fresh name twice, a `coerce` of a transparent application, a `KD` of a term
-  without a fresh name), nor what the invariant of reached contexts gives
-  (every step a node of a rule of the registry, its actions observed, every
-  universal guarded). The conditions, in the order they are tested, with
+  negated ordering, a slot between two adjacent ones, a fresh name taken twice
+  by one step or by two steps of different rules, a `coerce` of a transparent
+  application, a `KD` of a term without a fresh name), nor what the invariant
+  of reached contexts gives (every step a node of a rule of the registry, its
+  actions observed, every universal guarded). The conditions, in the order they are tested, with
   Tamarin's counterpart: equations and sorts (a solved equation store, sorted
   unification, and the instance of every irreducible pattern a normal form);
   classes and instances (one rule instance per node); the layout (every
@@ -2279,6 +2284,12 @@ Limitations:
   different premise positions of one step is closed by a closer
   (`freshTwiceClash`), where Tamarin identifies the two Fresh instances that
   supply them (DG4) and finds two edges out of one linear conclusion (DG3).
+  The same closer closes a branch in which two steps of different rules take
+  one fresh name, at once: identified, they would be one step of two rules.
+  Such a branch is typically a source case of a goal that brings in a second
+  step taking a name the branch's step takes; Tamarin's simplifier drops it
+  without showing it (DG4, then the unification of the two rule instances
+  fails).
   Two `fr` steps of one name are identified too, DG4 itself: `freshUnique` on
   the name equates the steps that generate it as well as those that take it,
   the generated names compared after the context's definitions. Usually the

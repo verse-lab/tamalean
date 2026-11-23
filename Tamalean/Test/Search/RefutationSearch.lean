@@ -10,7 +10,7 @@ meta import Tamalean.Examples.Minimal.MinimalPSK
 
 * **Tripwires**: the leaf test of the plan search (`Tamalean/Engine/Search/RefutationSearch.lean`)
   is the checker's closer on the context's expansion (`readCtx`), definitionally, with the closer
-  for a step that takes one fresh name twice on the context itself.
+  for a fresh name taken twice on the context itself.
 * **Collisions of fresh values**, on small contexts over MinimalPSK's registry: two steps that
   consume one fresh name are identified before any other move, also when the context's equations
   give the name two metavariables (the search substitutes the equation first); and what the search
@@ -32,7 +32,7 @@ from the interpreted search measured 14% slower on MinimalPSK), on the context, 
 group and atom conflicts on its expansion (`readCtx`), which no reflected closer reads and Lean's
 automation closes (`sortConflict`, `groupConflict`, `atomConflict`), the reflected closer on a
 sorted application with a table (`variantSortClash`), and, on the context itself, whose nodes it
-reads, the reflected closer for a step that takes one fresh name twice (`freshTwiceClash`); if
+reads, the reflected closer for a fresh name taken twice (`freshTwiceClash`); if
 the checker's closer changes, this stops being `rfl`. -/
 example (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     leafCloses registry ctx =
@@ -43,7 +43,7 @@ example (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
   rfl
 
 /-- The leaf test of `goGreedyMin` is the closer of the checker over non-redundant traces, the
-sort, group and atom conflicts, and the step that takes one fresh name twice: the leaf closer on
+sort, group and atom conflicts, and the fresh name taken twice: the leaf closer on
 the context's expansion, and a forbidden pattern and the last on the context itself, whose nodes
 they may read. -/
 example (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :

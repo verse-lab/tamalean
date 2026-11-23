@@ -8,13 +8,15 @@ public import Tamalean.Core.Normalized.ConstraintLanguageSound
 public import Tamalean.Core.Normalized.LinearitySound
 
 /-!
-# A step that takes one fresh name twice: the proofs
+# A fresh name taken twice: the proofs
 
-The closer for a step that takes one fresh name at two of its premises (`freshTwiceClash`) is
-sound on every valid trace of a registry whose evidence records that only `fr` concludes `Fr`
-(`freshTwiceClash_sound`): a node's step consumes each fresh name its `Fr` premises take as
-often as they take it (`node_freshTaken_count_le`), and a step consumes a fresh fact at most
-once (`fresh_consumed_once`).  The code it is about is in `FreshTwice.lean`.
+The closer for a fresh name taken twice (`freshTwiceClash`) is sound on every valid trace of a
+registry whose evidence records that only `fr` concludes `Fr` (`freshTwiceClash_sound`).  A
+node's step consumes each fresh name its `Fr` premises take as often as they take it
+(`node_freshTaken_count_le`).  A step consumes a fresh fact at most once (`fresh_consumed_once`),
+which refutes one step that takes a name at two premises; two steps that consume one fresh fact
+are one step (`fresh_consumed_unique`), which has one rule, and that refutes two steps of
+different rules that take one name.  The code it is about is in `FreshTwice.lean`.
 -/
 
 public section
@@ -79,16 +81,16 @@ theorem node_freshTaken_count_le (registry : GRuleRegistry Sig) {dt : GDetailedT
     rw [Multiset.count_filter_of_pos (p := fun f : GFact Sig => f.isPersistent = false) rfl,
       GStep.premise, hrule, hT, Multiset.coe_count]
 
-/-- **The closer for a step that takes one fresh name twice is sound**: on a valid trace of a
-registry whose evidence records that only `fr` concludes `Fr`, no valuation realizes a context it
+/-- **A step that takes one fresh name twice has no trace**: on a valid trace of a registry whose
+evidence records that only `fr` concludes `Fr`, no valuation realizes a context the closer for it
 accepts.  The node's step would consume the one fresh fact twice (`node_freshTaken_count_le`, with
 the context's definitions read under the valuation, `resolveN_sound`), and a step consumes a
 fresh fact at most once (`fresh_consumed_once`). -/
-theorem freshTwiceClash_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem freshTakenTwiceByStep_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    {ctx : Ctx Sig} (h : freshTwiceClash registry ctx = true) {tv : Sig.TermValuation}
+    {ctx : Ctx Sig} (h : freshTakenTwiceByStep registry ctx = true) {tv : Sig.TermValuation}
     {iv : TimeValuation} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) : False := by
-  simp only [freshTwiceClash, Bool.and_eq_true, Bool.not_eq_true', List.any_eq_true,
+  simp only [freshTakenTwiceByStep, Bool.and_eq_true, Bool.not_eq_true', List.any_eq_true,
     decide_eq_false_iff_not] at h
   obtain ⟨⟨_, hff⟩, ts, hts, hdup⟩ := h
   have hwf := RegistryEvidence.frFromFresh_sound hff
@@ -125,5 +127,78 @@ theorem freshTwiceClash_sound (registry : GRuleRegistry Sig) [RegistryEvidence r
   | formula _ | termCondition _
   | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ =>
       simp at hcts
+
+/-- **A step consumes the fresh names its node takes**: on a valid trace, the fact `Fr v` of a
+term of the node's `Fr` premises, read under the context's valuation, is a linear premise of the
+step at the node's slot. -/
+theorem node_freshTaken_consumed (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
+    {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv π)
+    {a : Sig.GTermPattern} (ha : a ∈ n.freshTaken) :
+    ∃ h : iv slot < dt.length,
+      GFact.Fr (registry.theory.normTerm (a.eval tv)) ∈ filterLinear (dt[iv slot]'h).premise := by
+  obtain ⟨h, hle⟩ := node_freshTaken_count_le registry htr hn (registry.theory.normTerm (a.eval tv))
+  refine ⟨h, Multiset.count_pos.mp (Nat.lt_of_lt_of_le ?_ hle)⟩
+  exact List.count_pos_iff.mpr (List.mem_map.mpr ⟨a, ha, rfl⟩)
+
+/-- A node the closer for two steps of different rules collects is a node of the context. -/
+private theorem mem_freshNodes {ctx : Ctx Sig} {n : Node Sig}
+    (h : n ∈ ctx.filterMap fun c => match c with
+      | .node _ n => if n.freshTaken.isEmpty then none else some n
+      | _ => none) : ∃ s, Constraint.node s n ∈ ctx := by
+  obtain ⟨c, hc, hcn⟩ := List.mem_filterMap.mp h
+  cases c with
+  | node s n' =>
+      refine ⟨s, ?_⟩
+      simp only at hcn
+      split at hcn
+      · cases hcn
+      · obtain rfl := Option.some.inj hcn
+        exact hc
+  | formula _ | termCondition _
+  | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ =>
+      simp at hcn
+
+/-- **Two steps of different rules that take one fresh name have no trace**: on a valid trace of
+a registry whose evidence records that only `fr` concludes `Fr`, no valuation realizes a context
+the closer for them accepts.  Both steps would consume the one fresh fact
+(`node_freshTaken_consumed`, with the context's definitions read under the valuation,
+`resolveN_sound`), so they are one step (`fresh_consumed_unique`), whose rule is both nodes'. -/
+theorem freshTakenByTwoRules_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    {ctx : Ctx Sig} (h : freshTakenByTwoRules registry ctx = true) {tv : Sig.TermValuation}
+    {iv : TimeValuation} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) : False := by
+  simp only [freshTakenByTwoRules, Bool.and_eq_true, Bool.not_eq_true', List.any_eq_true,
+    List.mem_map, List.contains_iff_mem, decide_eq_false_iff_not] at h
+  obtain ⟨⟨_, hff⟩, _, ⟨n, hn, rfl⟩, _, ⟨m, hm, rfl⟩, ⟨t, htn, htm⟩, hne⟩ := h
+  have hwf := RegistryEvidence.frFromFresh_sound hff
+  obtain ⟨s, hs⟩ := mem_freshNodes hn
+  obtain ⟨s', hs'⟩ := mem_freshNodes hm
+  obtain ⟨a, ha, rfl⟩ := List.mem_map.mp htn
+  obtain ⟨b, hb, hab⟩ := List.mem_map.mp htm
+  have hres := resolveN_sound registry.theory tv (ctxDefs_sound registry henv)
+    ((ctxDefs registry.theory ctx).length + 1)
+  obtain ⟨hi, hci⟩ := node_freshTaken_consumed registry htr (henv _ hs) ha
+  obtain ⟨hj, hcj⟩ := node_freshTaken_consumed registry htr (henv _ hs') hb
+  rw [← hres a] at hci
+  rw [← hres b, hab] at hcj
+  have hij := fresh_consumed_unique hwf htr hfu hi hj hci hcj
+  obtain ⟨_, hrn, _⟩ := henv _ hs
+  obtain ⟨_, hrm, _⟩ := henv _ hs'
+  apply hne
+  rw [← hrn, ← hrm]
+  simp only [hij]
+
+/-- **The closer for a fresh name taken twice is sound**: on a valid trace of a registry whose
+evidence records that only `fr` concludes `Fr`, no valuation realizes a context it accepts, by
+one step (`freshTakenTwiceByStep_sound`) or two of different rules
+(`freshTakenByTwoRules_sound`). -/
+theorem freshTwiceClash_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    {ctx : Ctx Sig} (h : freshTwiceClash registry ctx = true) {tv : Sig.TermValuation}
+    {iv : TimeValuation} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) : False := by
+  rcases Bool.or_eq_true_iff.mp h with h | h
+  · exact freshTakenTwiceByStep_sound registry htr hfu h henv
+  · exact freshTakenByTwoRules_sound registry htr hfu h henv
 
 end Tamalean.Core.Refutation.Checker

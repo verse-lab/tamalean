@@ -747,21 +747,15 @@ def checkUniversalNegativeOrEscape (ctx : Ctx Sig) :
           | _ => false
   | _ => false
 
-/-- Two nodes of different rules at time slots known equal are inconsistent.  Both orientations
-of the equality endpoints are accepted. -/
+/-- **Two nodes of different rules at time slots known equal are inconsistent**: a time equality
+of the context with a node at its left slot and a node of another rule at its right slot
+(`nodesAt`), which covers both orientations of the equality.  The test pairs only the nodes at the
+equality's two slots, not every two constraints of the context, in compiled code and in the kernel
+alike. -/
 def checkRuleMismatchAtEqualSlots (ctx : Ctx Sig) : Bool :=
   ctx.any fun c => match c with
     | .formula (.atom true (.tEq left right)) =>
-        ctx.any fun d => match d with
-          | .node ruleSlot n =>
-              ctx.any fun e => match e with
-                | .node otherSlot m =>
-                    decide
-                      (((ruleSlot = left ∧ otherSlot = right) ∨
-                        (ruleSlot = right ∧ otherSlot = left)) ∧
-                        m.rule ≠ n.rule)
-                | _ => false
-          | _ => false
+        (nodesAt ctx left).any fun n => (nodesAt ctx right).any fun m => decide (m.rule ≠ n.rule)
     | _ => false
 
 /-- The two universal-negative action shapes `checkUniversalNegativeAction` recognizes: a cheap

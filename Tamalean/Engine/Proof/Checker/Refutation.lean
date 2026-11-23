@@ -387,7 +387,7 @@ closed by (`Search.leafCloses`, `Search.patternCloses`):
   for `adjacentClash`);
 * the occurs check (`occurs`, for `occursClash`) and a sort condition no term meets
   (`sortConflict`);
-* a step that takes one fresh name at two of its premises (`freshTwice`, for
+* a fresh name taken twice, by one step or by two steps of different rules (`freshTwice`, for
   `freshTwiceClash`), and `pattern k`, the `k`-th forbidden pattern of the criteria;
 * an irreducible application equated with a term of another head or a sorted name
   (`irreducibleHead`), decided by heads and sorts;

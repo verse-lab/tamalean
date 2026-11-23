@@ -29,8 +29,8 @@ and a sort condition no term meets on the context's expansion, which a realized 
 `sortedClash_sound`, `timeGuardClash_sound`, `orderClash_sound`, `cyclicOrder_sound`,
 `slotEqClash_sound`, `adjacentClash_sound`, `occursClash_sound`, `sortConflict_sound`,
 `irreducibleHead_sound`, `variantSortClash_sound`, and, from the laws of the carrier's tables and
-groups, `irreducibleClash_sound`, `groupConflict_sound` and `atomConflict_sound`; a step that
-takes one fresh name twice on the context, by `freshTwiceClash_sound`; a forbidden pattern on the
+groups, `irreducibleClash_sound`, `groupConflict_sound` and `atomConflict_sound`; a fresh name
+taken twice on the context, by `freshTwiceClash_sound`; a forbidden pattern on the
 context, by its own certificate.  A leaf
 gives its closer the constraints at the positions its hint names (`Ctx.atPositions`), which are
 constraints of the leaf, so a realization of the leaf realizes them (`CtxRealized.atPositions`);
@@ -88,7 +88,7 @@ variable {Sig : GProtocolSignature}
 
 /-- **A named reflected closer is sound** on the valid traces the criteria keep: the search's
 tests read on the context's expansion, which a context realized on a valid trace realizes, the
-syntactic closer on the expansion and the nodes, and a step that takes one fresh name twice, read
+syntactic closer on the expansion and the nodes, and a fresh name taken twice, read
 on the context, on every valid trace; a forbidden pattern, read on the context, on the traces the
 criteria that forbid it keep. -/
 theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRuleRegistry Sig}

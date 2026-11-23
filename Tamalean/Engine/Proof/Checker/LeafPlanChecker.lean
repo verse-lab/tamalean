@@ -63,7 +63,7 @@ the nodes stand.  The syntactic closer reads the expansion followed by the nodes
 A forbidden pattern (`pattern k`, the `k`-th of the criteria, false when there is none) is given
 the context itself: it expands what it is given (`ForbiddenPattern`), and reads its nodes, which
 say what stands at each position of a rule and which the expansion has no more; so is the closer
-for a step that takes one fresh name twice (`freshTwiceClash`), which reads the nodes' `Fr`
+for a fresh name taken twice (`freshTwiceClash`), which reads the nodes' `Fr`
 premises and the registry's evidence.  So the kernel's closer is, on every context, the test of
 the search that it names. -/
 def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry Sig)

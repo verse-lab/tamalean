@@ -78,7 +78,7 @@ them. -/
 
 /--
 info: received_sent: 1 leaf; 1 by a reflected closer (openContra ×1), all closed by the leaf tactics too
-one_recipient: 2 leaves; 2 by a reflected closer (openContra ×1, syntactic ×1), all closed by the leaf tactics too
+one_recipient: 2 leaves; 2 by a reflected closer (openContra ×1, freshTwiceClash ×1), all closed by the leaf tactics too
 no_digest: 1 leaf; 1 by a reflected closer (sortedClash ×1), all closed by the leaf tactics too
 total: 4 leaves; 0 in Lean's context, all closed; 4 by a reflected closer, of which the leaf tactics close 4; axioms: propext, Classical.choice, Quot.sound
 -/

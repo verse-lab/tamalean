@@ -352,7 +352,8 @@ Three distinct shallow roles, none of which is the "real" proof search:
    that generate one (`freshUnique`, then `nodeEq` for the equations between
    the two rule instances), as Tamarin's simplifier enforces the uniqueness of
    `Fr` facts (DG4, DG3) and unifies the instances of the nodes it merges, and a step
-   that takes one fresh name twice is a closed leaf (`freshTwiceClash`);
+   that takes one fresh name twice, or two steps of different rules that take one,
+   is a closed leaf (`freshTwiceClash`);
    it merges two slots logging one `KU`, orders a `KD` before a logged `KU` of
    one message at every slot (for a `KD` that a step concludes, of every message,
    a variable too), and splits a logged `KU` of a pair over

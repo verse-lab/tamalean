@@ -553,9 +553,9 @@ such a construction, and the pattern closes those cases: three under Diffie-Hell
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 15 nodes, 8 leaves, all by a reflected closer: sortConflict ×1, syntactic ×1, forbidden pattern 0 ×3, atomDistinctClash ×2, sortedClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 14 nodes, 8 leaves, all by a reflected closer: sortConflict ×1, freshTwiceClash ×1, forbidden pattern 0 ×3, atomDistinctClash ×2, sortedClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 3, solvePremise 2, freshUnique 1, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 3, solvePremise 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem dh_secret : ModuloTheory.Holds DhSecret.registry
@@ -564,9 +564,9 @@ theorem dh_secret : ModuloTheory.Holds DhSecret.registry
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 12 nodes, 5 leaves, all by a reflected closer: sortConflict ×1, syntactic ×1, forbidden pattern 0 ×1, atomDistinctClash ×1, sortedClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 11 nodes, 5 leaves, all by a reflected closer: sortConflict ×1, freshTwiceClash ×1, forbidden pattern 0 ×1, atomDistinctClash ×1, sortedClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 3, solvePremise 2, freshUnique 1, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 3, solvePremise 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem xor_secret : ModuloTheory.Holds XorSecret.registry
