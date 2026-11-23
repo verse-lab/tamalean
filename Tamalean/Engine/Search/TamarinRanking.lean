@@ -208,6 +208,49 @@ def uniqueActions (registry : GRuleRegistry Sig) : List (String × Nat) :=
   let keys := registry.rules.flatMap fun lr => lr.rule.actions.map actionKey
   keys.filter fun k => keys.count k == 1
 
+/-- The arguments of an action. -/
+def actionArgs : GActionPattern Sig → List Sig.GTermPattern
+  | .ProtoAction _ args => args
+  | .KU p | .K p | .Fresh p => [p]
+
+/-! ## Tamarin's views of a term
+
+Tamarin tells a pair, an inverse, a product, a union and an exponentiation by its built-in views
+(`viewTerm2`: `FPair`, `FInv`, `FMult`, `FUnion`, `FExp`).  Here each is read off what the search
+knows of the model, never off a symbol's name: the constructors whose `KU` the criteria split at
+once (`LeafInfo.transparent`: implicit pairing's `pair`), the carrier's groups (`GTheory.groups`:
+a group with an inverse symbol is Diffie–Hellman's product, its inverse symbol Tamarin's
+inverse; xor's group has none), the criteria's union symbols (`LeafInfo.unions`), and the
+carrier's tables of variants (`GTheory.variants`: Diffie–Hellman's exponentiation).  A signature
+is the one goal Tamarin tells by name (`isSignatureGoal` compares the name with `sign`), and so
+does this ranking. -/
+
+/-- **The heads Tamarin's views tell apart**, for one leaf. -/
+structure Views (Sig : GProtocolSignature) where
+  /-- `FPair`: a constructor the criteria split at once. -/
+  pair : Sig.FunSym → Bool
+  /-- `FInv`: the inverse symbol of one of the carrier's groups. -/
+  inv : Sig.FunSym → Bool
+  /-- `FMult`: the operation of one of the carrier's groups that has an inverse symbol. -/
+  product : Sig.FunSym → Bool
+  /-- `FUnion`: a union symbol of the criteria. -/
+  union : Sig.FunSym → Bool
+  /-- An AC symbol (`isTrivialACFunSymTerm`): the operation of one of the carrier's groups (a
+  product, xor's sum) or a union symbol. -/
+  ac : Sig.FunSym → Bool
+  /-- `FExp`: a symbol the carrier has a table of variants for. -/
+  exp : Sig.FunSym → Bool
+
+/-- The views of the carrier `T`, with the criteria's transparent constructors and union symbols
+(`LeafInfo.transparent`, `LeafInfo.unions`). -/
+def Views.of (T : GTheory Sig) (transparent unions : List Sig.FunSym) : Views Sig where
+  pair f := transparent.contains f
+  inv f := T.groups.any (·.inv == some f)
+  product f := T.groups.any fun G => G.op == f && G.inv.isSome
+  union f := unions.contains f
+  ac f := T.groups.any (·.op == f) || unions.contains f
+  exp f := T.variants.any (·.sym == f)
+
 /-! ## The goal a move answers -/
 
 /-- The term of the `KU` goal the move `r` answers at `ctx`, with the slot of the step it is
@@ -238,38 +281,63 @@ def allLeaves (leaf : Sig.GTermPattern → Bool) : Sig.GTermPattern → Bool
 
 /-- The terms the attacker reads off `t` by unpairing and inverting (Tamarin's
 `toplevelTerms`). -/
-def topParts : Sig.GTermPattern → List Sig.GTermPattern
+def topParts (V : Views Sig) : Sig.GTermPattern → List Sig.GTermPattern
   | .func f args =>
-      if Sig.funName f == "pair" || Sig.funName f == "inv" then
-        .func f args :: args.attach.flatMap fun ⟨a, _⟩ => topParts a
+      if V.pair f || V.inv f then
+        .func f args :: args.attach.flatMap fun ⟨a, _⟩ => topParts V a
       else [.func f args]
   | t => [t]
 
-/-- `φ` has a guard on `KU`: a negated `KU` atom of a universal (`hasKUGuards`). -/
+/-- An atom on the attacker's knowledge: `KU(t) @ #i`, or `K(t) @ #i`, which Tamarin reads as
+`KU` in a formula. -/
+def kuAtom : FormulaAtom Sig → Bool
+  | .action (.KU _) _ | .action (.K _) _ => true
+  | _ => false
+
+/-- The body of an existential has a guard on `KU`: an atom on the attacker's knowledge among
+the conjuncts it opens with, through the existentials nested there (`kuAtom`). -/
+def exGuardsKU : NNFFormula Sig → Bool
+  | .atom true a => kuAtom a
+  | .and a b => exGuardsKU a || exGuardsKU b
+  | .exM _ _ a | .exT _ a => exGuardsKU a
+  | _ => false
+
+/-- **`φ` has a guard on `KU`** (`guardFactTags`): a quantifier of it, universal or
+existential, is guarded by an atom on the attacker's knowledge (`kuAtom`).  A universal's guards
+are its negated atoms; an existential's, the atoms among the conjuncts its body opens with. -/
 def guardsKU : NNFFormula Sig → Bool
-  | .atom false (.action (.KU _) _) => true
+  | .atom false a => kuAtom a
   | .and a b | .or a b => guardsKU a || guardsKU b
-  | .allM _ _ a | .exM _ _ a | .allT _ a | .exT _ a => guardsKU a
+  | .allM _ _ a | .allT _ a => guardsKU a
+  | .exM _ _ a | .exT _ a => exGuardsKU a || guardsKU a
+  | _ => false
+
+/-- **A formula of the leaf that Tamarin keeps in its store has a guard on `KU`**
+(`hasKUGuards`, over `sFormulas`): Tamarin opens an existential, splits a conjunction and makes a
+disjunction a goal as it adds them, and keeps the universals; the leaf keeps every formula it was
+given, so only its universals are read. -/
+def storedGuardsKU : NNFFormula Sig → Bool
+  | φ@(.allM ..) | φ@(.allT ..) => guardsKU φ
   | _ => false
 
 /-- **The `KU` of `p` at a slot is an open goal to Tamarin** (`openGoals`): not of a message
 variable at a slot without a step (`stepAt`), nor of a term of public names only (`pubTerm`), nor
 of a pair, an inverse, a product or a union, which Tamarin splits as it adds them, nor of a term
-of an AC symbol (`ac`) over message variables. -/
-def kuOpen (msgVar pubTerm : Sig.GTermPattern → Bool) (ac : Sig.FunSym → Bool) (stepAt : Bool) :
+of an AC symbol over message variables (`Views`). -/
+def kuOpen (V : Views Sig) (msgVar pubTerm : Sig.GTermPattern → Bool) (stepAt : Bool) :
     Sig.GTermPattern → Bool
   | .func f args =>
-      let n := Sig.funName f
-      !(n == "pair" || n == "inv" || n == "mult" || n == "union")
-        && !(ac f && args.all msgVar) && !(args.isEmpty && pubTerm (.func f args))
+      !(V.pair f || V.inv f || V.product f || V.union f)
+        && !(V.ac f && args.all msgVar) && !(args.isEmpty && pubTerm (.func f args))
   | p => !(msgVar p && !stepAt) && !pubTerm p
 
 /-- **The class of the goal a candidate answers** in Tamarin's decision tree (`solveFirst`),
 `0` for a move Tamarin's simplifier takes; `ku` is the term of its `KU` goal, if it answers one,
-`fresh` tells a fresh value, `oneCase` a symbol whose source has one case, `unique` an action only
-one rule has (`uniqueActions`), and `breaker` a loop breaker. -/
-def goalClass (fresh : Sig.GTermPattern → Bool) (oneCase : Sig.FunSym → Bool)
-    (unique : String × Nat → Bool) (ku : Option Sig.GTermPattern) (breaker : Bool)
+`fresh` tells a fresh value, `oneCase` a symbol whose source has one case, `unique` an action
+Tamarin's simplifier solves (`solveUniqueActions`: only one rule has it, and no argument of it is
+a union), and `breaker` a loop breaker. -/
+def goalClass (V : Views Sig) (fresh : Sig.GTermPattern → Bool) (oneCase : Sig.FunSym → Bool)
+    (unique : GActionPattern Sig → Bool) (ku : Option Sig.GTermPattern) (breaker : Bool)
     (c : Candidate Sig) : Nat :=
   match ku with
   | some p =>
@@ -279,7 +347,7 @@ def goalClass (fresh : Sig.GTermPattern → Bool) (oneCase : Sig.FunSym → Bool
             if oneCase f then 10
             else if Sig.funName f == "sign" then 11
             else match args with
-              | [_, .func g _] => if Sig.funName f == "exp" && Sig.funName g == "mult" then 12 else 13
+              | [_, .func g _] => if V.exp f && V.product g then 12 else 13
               | _ => 13
         | _ => 13
   | none => match c.view, c.move with
@@ -293,7 +361,7 @@ def goalClass (fresh : Sig.GTermPattern → Bool) (oneCase : Sig.FunSym → Bool
         else if f.startsWith "F_" then 3
         else if f == "AuthOut" then 13
         else if breaker then 6 else 4
-    | _, .solveAction _ A => if unique (actionKey A) then 0
+    | _, .solveAction _ A => if unique A then 0
         else if (actionKey A).1.startsWith "F_" then 3 else 5
     | .kd _, _ => 6
     | .split, _ => if c.rawCases.get ≤ 3 then 9 else 14
@@ -327,11 +395,11 @@ it answers, across the search's tiers. -/
 def Heuristic.tamarinSmart (registry : GRuleRegistry Sig) : Heuristic Sig :=
   let breakers := loopBreakers registry
   let unique := uniqueActions registry
-  let groupOps := registry.theory.groups.map (·.op)
   { name := "Tamarin's smart ranking"
     acrossTiers := true
     readsSources := true
     keys := some fun info cs =>
+      let V := Views.of registry.theory info.transparent info.unions
       let rc := readCtx info.ctx
       let defs := ctxDefs registry.theory rc
       let n := defs.length + 1
@@ -349,16 +417,21 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig) : Heuristic Sig :=
       let msgVar := fun (p : Sig.GTermPattern) => match p with
         | .metaVar m => !metas.contains m && !pubs.contains m.val
         | _ => false
-      let ac := fun (f : Sig.FunSym) => groupOps.contains f || Sig.funName f == "union"
+      -- an action Tamarin's simplifier solves: only one rule has it, and no argument of it is a
+      -- union, which has several unifiers (`solveUniqueActions`)
+      let solvedUnique := fun (A : GActionPattern Sig) =>
+        unique.contains (actionKey A) && !(actionArgs A).any fun t => match res t with
+          | .func f _ => V.union f
+          | _ => false
       let oneCase := fun (f : Sig.FunSym) =>
         (info.symbolCases.find? (·.1 == f)).any fun (_, k) => k.get == some 1
       let kuGuards := rc.any fun c => match c with
-        | .formula φ => guardsKU φ
+        | .formula φ => storedGuardsKU φ
         | _ => false
       -- every sending step, with the top-level terms of its outputs and deconstructions
       let sent := info.ctx.filterMap fun c => match c with
         | .node s nd => some (s, nd.conclusions.flatMap fun F => match F with
-          | .Out t | .KD t => topParts (res t)
+          | .Out t | .KD t => topParts V (res t)
           | _ => [])
         | _ => none
       cs.map fun (c : Candidate Sig) =>
@@ -367,7 +440,7 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig) : Heuristic Sig :=
         -- a `KU` a premise asks for is logged at a new slot, which has no step
         let opened : Nat := match ku with
           | some (p, s, logged) =>
-              if kuOpen msgVar (allLeaves pubLeaf) ac (logged && hasRuleAt info.ctx s) p then 0
+              if kuOpen V msgVar (allLeaves pubLeaf) (logged && hasRuleAt info.ctx s) p then 0
               else 1
           | none => 0
         let useful : Nat := if breaker then 1 else match ku with
@@ -381,7 +454,7 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig) : Heuristic Sig :=
                 else 0
           | none => 0
         [-(opened : Int), -(useful : Int), -(solveLast c.view : Int),
-          -(goalClass fresh oneCase unique.contains (ku.map (·.1)) breaker c : Int),
+          -(goalClass V fresh oneCase solvedUnique (ku.map (·.1)) breaker c : Int),
           -(c.age : Int),
           -(premisePosition c.view : Int)] }
 

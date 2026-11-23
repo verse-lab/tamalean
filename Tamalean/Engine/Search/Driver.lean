@@ -718,7 +718,11 @@ own order (`Heuristic.searchOrder`) leaves them as they are. -/
       let rest := ms.filter (!·.2.isEmpty)
       let cands := rest.zipIdx.map fun (m, i) =>
         candidateOf registry D memo ctx next m.1 m.2.length i
-      let ks := keys ⟨D.heuristic.lemma, memo.depth, ctx, D.heuristic.symbolCases⟩ cands
+      let info : LeafInfo Sig :=
+        { lemma := D.heuristic.lemma, depth := memo.depth, ctx := ctx,
+          symbolCases := D.heuristic.symbolCases, transparent := D.transparent.map (·.1),
+          unions := D.unions }
+      let ks := keys info cands
       let keyed := rest.zipIdx.map fun (m, i) => (m, ks.getD i [])
       wins ++ (keyed.mergeSort fun a b => keyGE a.2 b.2).map (·.1)
 

@@ -120,6 +120,12 @@ structure LeafInfo (Sig : GProtocolSignature) where
   has none, the cases of the unfolding that computes such an entry
   (`Search.Heuristic.withSources`); empty unless the heuristic reads them (`readsSources`). -/
   symbolCases : List (Sig.FunSym × Thunk (Option Nat)) := []
+  /-- **The constructors whose logged `KU` the search splits at once**, as the criteria's data
+  say (`CriteriaData.transparent`): implicit pairing's `pair`, Tamarin's pair. -/
+  transparent : List Sig.FunSym := []
+  /-- **The union symbols** of the criteria's data (`CriteriaData.unions`): multiset union,
+  Tamarin's union. -/
+  unions : List Sig.FunSym := []
 
 /-- **A heuristic**: one key per candidate, compared lexicographically, larger first, a missing
 component counting as `0`; `none` keeps the search's own order and computes no candidate.  The
