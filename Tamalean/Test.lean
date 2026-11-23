@@ -112,6 +112,7 @@ public import Tamalean.Test.Tactics.GrindLeaves
 public import Tamalean.Test.Tactics.GrindLeavesDH
 public import Tamalean.Test.Tactics.GrindLeavesMinimal
 public import Tamalean.Test.Tactics.InteractiveRefutation
+public import Tamalean.Test.Tactics.KernelPieces
 public import Tamalean.Test.Tactics.NativeCheck
 public import Tamalean.Test.Tactics.Priority.AesopFirst
 public import Tamalean.Test.Tactics.Priority.Check

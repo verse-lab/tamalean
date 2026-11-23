@@ -168,8 +168,14 @@ proof is **proof-by-reflection over a deeply-embedded proof object**, discharged
 the kernel's evaluation of `checkLeafPlan` (`decide`) + `checkLeafPlan_sound`, which
 closes each leaf of `certify`'s plans by the reflected closer of its test, and the
 leaves hinted to Lean's context are proved there, by `omega` and `grind`, one
-auxiliary theorem each. (The opt-in development mode `tamalean.nativeCheck` has compiled
-code evaluate the plan check instead, as `native_decide` does.) Every tactic that
+auxiliary theorem each. The kernel keeps what it evaluates until the end of the declaration
+it checks, so a plan of more nodes than `tamalean.kernelPieceNodes` (200) is checked in pieces:
+whole cases of its reductions are cut out, each checked in an auxiliary theorem of its own from
+the supply and the context the checker reaches it with, written out (`checkLeafPlanFrom`), and
+the case is a leaf of the plan above it, closed by that theorem (`checkLeafPlanPiece_sound`);
+what the kernel keeps for each declaration's check then grows with its piece only. (The opt-in development mode
+`tamalean.nativeCheck` has compiled code evaluate the plan check instead, as `native_decide`
+does.) Every tactic that
 takes a plan does so, over non-redundant traces with the reductions the criteria
 add, and over every trace for `certify_all_traces` (`checkLeafPlan_sound_all`); a
 step tactic re-derives its one reduction (`checkReductionR_step`).

@@ -317,6 +317,21 @@ mutual
 end
 
 
+/-- **The supply and the context `checkLeafPlanFrom` reaches a sub-plan with**: the sub-plan of
+`plan` at `path`, the indices of the cases taken from its root, where `plan` is checked from the
+supply `next` and the context `ctx`, each reduction on the way giving its cases as the checker does
+(`checkReductionFromG`); `none` where `path` is not a position of the plan.  What a piece of the
+plan the kernel checks on its own starts from. -/
+partial def reachAt (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig → List Nat → Option (Supply × Ctx Sig)
+  | _, [] => some (next, ctx)
+  | .leaf _, _ :: _ => none
+  | .reduce r cases, i :: path => do
+      let ctxs ← checkReductionFromG registry D next ctx r
+      let (next', ctx') ← ctxs[i]?
+      let sub ← cases[i]?
+      reachAt registry D next' ctx' sub path
+
 /-- **What the tactics get for a plan**: the plan with explicit, hinted leaves, encoded; the
 leaves it closes in Lean's context, encoded, in its order, each with the closer that judged it
 closed (`none`: not judged closed, a leaf of a plan given by hand), the masks of the constraints
@@ -344,6 +359,11 @@ structure LeafPlanData where
   its sub-plans that start with `freshUnique` (`freshCensus`), computed only where they are read;
   for the statistics. -/
   freshNodes : Thunk (Nat × Nat) := Thunk.pure (0, 0)
+  /-- The supply and the context, encoded, that `checkLeafPlanFrom` reaches the sub-plan at each
+  of the positions asked with (`reachAt`), in their order; `none` where a position is
+  not one of the plan's, or a context does not encode.  Where the tactics cut the plan into
+  pieces for the kernel (`tamalean.kernelPieceNodes`). -/
+  reach : List (List Nat) → Option (List (Supply × List Checker.ConstraintD)) := fun _ => none
   deriving Inhabited
 
 /-- `leafPlanOf` from the empty record and the context's ceilings, the supply `checkLeafPlan`
@@ -371,7 +391,11 @@ starts from, encoded; or why it cannot be. -/
                 kinds := acc.kinds, afterSource := acc.afterSource
                 freshNodes := Thunk.mk fun _ =>
                   let (_, u, m) := freshCensus registry D false (Supply.ofCtx ctx) ctx plan
-                  (u, m) }
+                  (u, m)
+                reach := fun paths => paths.mapM fun path => do
+                  let (next, c) ← reachAt registry D (Supply.ofCtx ctx) ctx lp path
+                  let e ← Checker.encodeCtx registry c
+                  some (next, e) }
       | _, _ => .error "the plan with explicit leaves could not be encoded"
 
 /-- The plan that closes the leaf `ctx` at once, if there is one (`closingPlan?`), with explicit

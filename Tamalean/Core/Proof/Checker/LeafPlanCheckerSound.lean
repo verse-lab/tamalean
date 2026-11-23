@@ -344,6 +344,72 @@ theorem checkLeafPlan_sound_all_graph (registry : GRuleRegistry Sig) [RegistryEv
     S hsources hv trivial plan
     ctx leaves hchk hleaves
 
+/-! ## A plan checked in pieces
+
+The kernel keeps what it evaluates until the end of the declaration it checks, so its memory
+grows with the plan it checks in one declaration.  The tactics check a large plan in pieces
+(`tamalean.kernelPieceNodes`): a sub-plan is cut out of the plan, which gets a leaf in Lean's
+context in its place, where the checker returns the context it reaches the sub-plan in.  The
+sub-plan is checked in a declaration of its own, from that context and the supply the checker
+carries to it, both written out: the supply bounds the context, and `checkLeafPlanFrom` accepts
+the sub-plan there, with the leaves of the pieces cut out of it in turn as its obligations.  The
+theorems below close the leaf from that check (`checkLeafPlanFrom_sound`), one for each form of
+`checkLeafPlan_sound`. -/
+
+/-- **A piece of a plan, with graph sources**: if a supply bounds a context and
+`checkLeafPlanFrom` accepts a plan from them with the obligations `leaves`, with the criteria's
+data and the graph sources, and no valuation realizes an obligation on a valid trace the criteria
+keep, then none realizes the context (`checkLeafPlanFrom_sound`). -/
+theorem checkLeafPlanPiece_sound_graph (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
+    (S : List (GraphSource Sig)) (hsources : ∀ g ∈ S, g.ExtendsOn registry R.NonRedundant)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt)
+    (plan : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig))
+    (hchk : next.Bounds ctx ∧
+      checkLeafPlanFrom registry (R.checkerData.withGraphSources S) next ctx plan = some leaves)
+    (hleaves : ∀ l ∈ leaves, CtxRealized registry dt l → False) :
+    CtxRealized registry dt ctx → False :=
+  checkLeafPlanFrom_sound registry R S hsources hv hn plan next ctx leaves hchk.2 hchk.1 hleaves
+
+/-- **A piece of a plan**: `checkLeafPlanPiece_sound_graph` with the criteria's own data, which
+has no graph source. -/
+theorem checkLeafPlanPiece_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt)
+    (plan : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig))
+    (hchk : next.Bounds ctx ∧ checkLeafPlanFrom registry R.checkerData next ctx plan = some leaves)
+    (hleaves : ∀ l ∈ leaves, CtxRealized registry dt l → False) :
+    CtxRealized registry dt ctx → False :=
+  checkLeafPlanPiece_sound_graph registry R [] (fun _ h => nomatch h) hv hn plan next ctx leaves
+    hchk hleaves
+
+/-- **A piece of a plan over every trace**: `checkLeafPlanPiece_sound` with the data of no
+criteria. -/
+theorem checkLeafPlanPiece_sound_all (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
+    (plan : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig))
+    (hchk : next.Bounds ctx ∧ checkLeafPlanFrom registry
+      (RedundancyCriteria.none (registry := registry)).checkerData next ctx plan = some leaves)
+    (hleaves : ∀ l ∈ leaves, CtxRealized registry dt l → False) :
+    CtxRealized registry dt ctx → False :=
+  checkLeafPlanPiece_sound registry RedundancyCriteria.none hv trivial plan next ctx leaves hchk
+    hleaves
+
+/-- **A piece of a plan over every trace with graph sources**: `checkLeafPlanPiece_sound_graph`
+with the data of no criteria and graph sources each certified over every trace. -/
+theorem checkLeafPlanPiece_sound_all_graph (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry]
+    (S : List (GraphSource Sig)) (hsources : ∀ g ∈ S, g.ExtendsOn registry fun _ => True)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
+    (plan : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig))
+    (hchk : next.Bounds ctx ∧ checkLeafPlanFrom registry
+      ((RedundancyCriteria.none (registry := registry)).checkerData.withGraphSources S) next ctx
+        plan = some leaves)
+    (hleaves : ∀ l ∈ leaves, CtxRealized registry dt l → False) :
+    CtxRealized registry dt ctx → False :=
+  checkLeafPlanPiece_sound_graph registry RedundancyCriteria.none S hsources hv trivial plan next
+    ctx leaves hchk hleaves
+
 /-! ## The plan checker in the extending form -/
 
 variable {π : Nat → Nat → Option (Nat × Nat)}
