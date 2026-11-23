@@ -68,7 +68,8 @@ Tamarin's preprocessor is read as Tamarin reads it, between items and after a le
 script: `#ifdef` (with `not`, `&`, `|` and parentheses over flags), `#else`, `#endif` and
 `#define`, with the flags of no `-D` option (see "The preprocessor" below).
 What has no meaning for the model is accepted and skipped: the proof script after a lemma (in
-the files `tamarin-prover` saves), fact annotations (`[+]`, `[-]`, `[no_precomp]`), the rule
+the files `tamarin-prover` saves), fact annotations (`[+]`, `[-]`, `[no_precomp]`; the first two
+order Tamarin's proof search and are skipped with a warning, since no ranking here reads them), the rule
 attributes `color`/`colour` and `no_derivcheck`, and the lemma attributes `sources`, `reuse`,
 `use_induction`, `hide_lemma=…` and `heuristic=…`.
 

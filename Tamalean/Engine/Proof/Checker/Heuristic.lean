@@ -96,7 +96,11 @@ structure Candidate (Sig : GProtocolSignature) where
   /-- **The goal's age**, smaller for an older goal: the place of the constraint it is about
   among the leaf's constraints, oldest first (`Search.goalAge`): the node whose premise it
   solves, the action, the formula or the equation, which the checker adds in front of a context
-  as the search adds goals.  Tamarin numbers its goals in the order it adds them (`gsNr`). -/
+  as the search adds goals.  Tamarin numbers its goals in the order it adds them (`gsNr`).
+  Before this was the age, a goal's age was the slot of its step, so `oldestFirst` orders
+  formulas and equations among the other goals now.  One difference to Tamarin remains: a move
+  that replaces a constraint by another (`solveFor`, a substitution) puts the new one in front of
+  the context, so a goal on it is the newest, where Tamarin keeps the goal's number. -/
   age : Nat
   /-- The move's place in the search's own order. -/
   order : Nat
@@ -153,7 +157,7 @@ namespace Heuristic
 /-- **The search's own order**: the default. -/
 def searchOrder : Heuristic Sig := { name := "search order" }
 
-/-- **The oldest goal first**: Tamarin's presort `C`. -/
+/-- **The oldest goal first**: Tamarin's presort `C`, by the goal's age (`Candidate.age`). -/
 def oldestFirst : Heuristic Sig :=
   { name := "oldest first", keys := some fun _ cs => cs.map fun c => [-(c.age : Int)] }
 

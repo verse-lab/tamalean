@@ -24,32 +24,57 @@ stable sorts, the last one deciding first:
    deducible); with a formula guarded by `KU`, every `KU` is useful (`openGoals`, `Goals.hs`).
 
 `Heuristic.tamarinSmart` ranks across the search's tiers (`Heuristic.acrossTiers`), as Tamarin
-has none, and gives a move the key (open, usefulness, last, class, age) of the goal it answers,
-each read as Tamarin reads it:
-* **loop breakers** are computed from the model's protocol rules as Tamarin computes them
-  (`loopBreakers`: `useAutoLoopBreakersAC`, `Theory/Tools/LoopBreakers.hs`), and a premise of a
-  step is one where its position is one of its rule's;
-* **one-case sources** are the cases of the model's source of the symbol
-  (`LeafInfo.symbolCases`, `Search.Heuristic.withSources`), Tamarin's precomputed source;
-* **a split's size** is its cases as the checker computes them, before it prunes the closed
-  ones (`Candidate.rawCases`), as Tamarin's equation store holds them (`splitSize`);
-* **the age** of every goal is the creation order of the constraint it is about
-  (`Candidate.age`, `Search.goalAge`), Tamarin's goal number;
+has none, and gives a move the key (open, usefulness, last, class, age, premise position) of the
+goal it answers.  The moves that close the leaf at once stay first (`orderMoves`), as Tamarin
+checks contradictions before its ranking, and the search's simplification tiers keep their place,
+as Tamarin's simplifier runs before it (`rankedMoves`).
+
+**What is Tamarin's.**  The four sorts and their order, the classes of the decision tree, the
+usefulness of a goal and which goals are open, each read as Tamarin reads it:
+* **Tamarin's views of a term** (`Views`: a pair, an inverse, a product, a union, an
+  exponentiation) are read off what the search knows of the model, never off a symbol's name:
+  the criteria's transparent constructors and union symbols, the carrier's groups and tables of
+  variants.  A signature is told by its name `sign`, as Tamarin tells it (`isSignatureGoal`);
+* **a goal Tamarin does not count as open** (`openGoals`: the `KU` of a message variable at a
+  slot without a step, of a public name, of a pair, an inverse, a product, a union, a nullary
+  function or a term of an AC symbol over message variables) comes after every open one:
+  Tamarin never solves it, and the search needs it only to build a trace;
+* **an action Tamarin's simplifier solves** (`solveUniqueActions`: only one rule has an action
+  of its name and arity, and no argument of it is a union) comes first, as do the other moves
+  with no goal in Tamarin (a conjunction, an existential, an instance, a fresh premise);
+* **every `KU` is useful** where a formula Tamarin keeps (a universal) has a quantifier guarded
+  by `KU`, a universal's or an existential's, with `K(t)` read as `KU(t)` (`hasKUGuards`);
 * **a message counts as sent** where a step that is not after the goal (nor the goal's own) has
   it among its outputs' or deconstructions' top-level terms (`extractible`, `Goals.hs`); no step
   is last, since the formulas have no `last` atom;
-* **a goal Tamarin does not count as open** (`openGoals`: the `KU` of a message variable at a
-  slot without a step, of a public name, of a pair, an inverse, a product, a union or a term of
-  an AC symbol over message variables) comes after every open one: Tamarin never solves it, and
-  the search needs it only to build a trace;
-* a move with no goal in Tamarin (a conjunction, an existential, an instance, a fresh premise,
-  the solution of an equation in a group, an action only one rule has) is simplification there,
-  and comes first.
-The model has no private function: the frontend declares none.  The annotations `[+]` and `[-]`
-on facts are not supported: the frontend does not read them, and a fact is first or last by its
-name only (`F_…`, `L_…`).  The moves that close the leaf at once stay first (`orderMoves`), as
-Tamarin checks contradictions before its ranking, and the search's simplification tiers keep
-their place, as Tamarin's simplifier runs before it (`rankedMoves`).
+* **a split's size** is its cases as the checker computes them, before it prunes the closed ones
+  (`Candidate.rawCases`), as Tamarin's equation store holds them (`splitSize`);
+* the premise `Out` of the attacker's receiving step counts as a chain goal, as Tamarin solves it
+  inside the step that solves the `KD` premise (`.premise "Out"`).
+
+**What differs from Tamarin, and why.**
+* **Loop breakers** (`loopBreakers`) are Tamarin's depth-first search over its premise solving
+  relation (`useAutoLoopBreakersAC`, `Theory/Tools/LoopBreakers.hs`), on the protocol rules
+  themselves rather than on their variants, with syntactic unification refined by the carrier's
+  clashes, and without Tamarin's exclusion of a `[no_precomp]` premise, which the reader skips.
+  For rules whose terms have no variants beyond themselves this is Tamarin's relation; on the
+  models compared with Tamarin (`Test/Search/TamarinRanking.lean`), Tamarin 1.12.0 prints the
+  same loop breakers as this computes.
+* **One-case sources** are the entries of the model's source table, or the unfoldings that
+  compute one (`LeafInfo.symbolCases`, `Search.Heuristic.withSources`): this tool's precomputed
+  sources, which can have another number of cases than Tamarin's for one symbol.
+* **The age** of a goal is the place of the constraint it is about among the leaf's
+  constraints (`Candidate.age`, `Search.goalAge`), their creation order, as Tamarin numbers its
+  goals; a move that replaces a constraint (`solveFor`, a substitution) makes it the newest,
+  where Tamarin keeps the goal's number.
+* **The annotations `[+]` and `[-]`** on facts are not supported: the reader skips them, with a
+  warning, and a fact is first or last by its name only (`F_…`, `L_…`).  The frontend declares
+  no private function.
+* **The constraint systems differ**, so the two tools do not always have the same goals: where
+  Tamarin's source of a fact already holds the premises one rule supplies, the search solves them
+  as moves of their own, and the search's splits of equations and its chains are its own.  The
+  comparison with Tamarin's proofs, step by step, is in `Test/Search/TamarinRanking.lean` and
+  `scripts/tamarin-ranking/`.
 -/
 
 @[expose] public section
