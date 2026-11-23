@@ -232,15 +232,16 @@ What this is, and is not:
   again (`Tamalean/Test/Checker/SolveFor.lean` has both);
 - **equations between exponents are solved only for a variable of coefficient
   `1` or `-1`**. The other linear moves over the integers (a change of
-  variables for other coefficients, a root `z^g = d^g`) are left to the coming
-  solve step for group equations, so `?x·?x = ~a·~a` stays open unless every
-  variable in it is a fresh name (`splitAtoms`); `?x·?x = ~a`, which has no
-  solution, is closed by the divisibility test (below). The carrier records
-  which of its groups are torsion-free, which the roots need
+  variables for other coefficients, a root `z^g = d^g`) are not implemented,
+  so `?x·?x = ~a·~a` stays open unless every variable in it is a fresh name
+  (`splitAtoms`); `?x·?x = ~a`, which has no solution, is closed by the
+  divisibility test (below). The carrier records which of its groups are
+  torsion-free, where `z^g = d^g` has the one solution `z = d`
   (`GTheory.torsionFree`, `SymbolGroup.TorsionFree`: Diffie-Hellman's
   exponents, by their coefficients, kept by the frontend's destructor and
   ground layers for a group whose operation and unit have no rule of theirs; a
-  carrier with other further equations records none). The search never solves for a variable with a sort (`~x`,
+  carrier with other further equations records none); no move reads that
+  record yet. The search never solves for a variable with a sort (`~x`,
   `$A`), nor one the definitions identify with such a variable: a fresh name
   is no product. An equation whose only variables of coefficient `±1` are
   sorted stays as it is; where it has no solution (`~z = ~x·~y`, `~z = ~x⁻¹`),
@@ -429,8 +430,8 @@ What this is, and is not:
   `~a` is a sorted metavariable, has `2`
   (`Tamalean/Test/Checker/GroupAtoms.lean`). What stays open: an equation
   whose free terms' counts have a greatest common divisor that divides every
-  atom's (`h(m) = ?x·?x·?y`, which can have solutions, and which the coming
-  solve step for group equations is to take); and an exponentiation that is not
+  atom's (`h(m) = ?x·?x·?y`, which can have solutions, and for which no linear
+  move over the integers is implemented); and an exponentiation that is not
   known irreducible inside a product, whose degree the search does not know;
 - the searches on Tamarin's CSF'12 Diffie-Hellman examples reach these
   moves; §8 has where they end.

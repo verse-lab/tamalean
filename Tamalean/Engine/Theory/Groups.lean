@@ -43,9 +43,10 @@ A layer of further equations keeps the degree law where it normalizes the group'
 the theory below does (`DegreeLaw.of_layer`).
 
 **Torsion-freeness** (`SymbolGroup.TorsionFree`): a positive power of a term is the unit only
-where the term is.  With it, an equation `zᵍ = dᵍ` has the one solution `z = d`, the root that
-solving an equation whose metavariables all have coefficients other than `±1` (`?x·?x = ~a·~a`)
-ends with.  A carrier records which of its groups are torsion-free (`GTheory.torsionFree`).
+where the term is.  With it, an equation `zᵍ = dᵍ` has the one solution `z = d`: the root that an
+equation whose metavariables all have coefficients other than `±1` (`?x·?x = ~a·~a`) needs.  A
+carrier records which of its groups are torsion-free (`GTheory.torsionFree`); no move takes such a
+root yet.
 
 Only a normalizer is mentioned, so it sits in the engine, below the carrier, and a theory's group
 is in the theory's library.

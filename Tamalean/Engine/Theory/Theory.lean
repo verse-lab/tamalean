@@ -274,8 +274,9 @@ structure GTheory (Sig : GProtocolSignature) where
     cases h
   /-- **The torsion-free groups**, among those it records: the groups the carrier has
   torsion-freeness for (`SymbolGroup.TorsionFree`), where an equation `zᵍ = dᵍ` has the one
-  solution `z = d`, the root that solving an equation in the group ends with.  Defaults to none.  A layer of further equations does not keep
-  torsion-freeness in general, as it keeps the law; the frontend's destructor and ground layers
+  solution `z = d`.  No move reads it yet.  Defaults to none.  A layer of further equations does
+  not keep torsion-freeness in general, as it keeps the law; the frontend's destructor and ground
+  layers
   keep it for a group whose operation and unit have no rule of theirs
   (`destrTop_torsionFree`, `groundTop_torsionFree`). -/
   torsionFree : SymbolGroup Sig.toGTermSignature → Bool := fun _ => false
