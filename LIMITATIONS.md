@@ -4706,6 +4706,11 @@ the nodes' rules (`mergeMoves`), among them the deconstruction steps of the chai
 search unfolds (§3.2), where the ordering of a concluded `KD` of a variable is taken
 too.
 What these tests still do not read, so that an open leaf can have it:
+- terms are compared after the context's definitions in normal form, except where the
+  reading keeps a term as written (`normNodeTerm`: over a carrier structural at
+  constructors a term that applies a destructor, over another carrier a term whose normal
+  form it declines): two loggings of such terms that are equal only modulo the theory are
+  not merged;
 - for a `KD` in a state, the ordering is proposed for an application of a symbol
   that is no transparent head; such a `KD` and a logged `KU` of one fresh name, of
   one variable or of one pair are not ordered by the search (the reduction accepts
