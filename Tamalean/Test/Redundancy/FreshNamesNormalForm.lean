@@ -16,8 +16,8 @@ pattern with fresh names that normalization cancels is such a `t`: under signing
 signature check `verify(sign(~m, ~k), ~m, pk(~k))` is `true`, and under Diffie–Hellman
 `('g'^~x)^inv(~x)` is `'g'`.  Read as it stands, such a pattern has fresh names, so the pattern did not fire.  A search
 that solved a premise by an output carrying one then followed a branch that no trace the
-criteria keep realizes, and could run out of fuel there.  Here a `coerce` of the first, with its
-`KD` in the state, written by hand (the checker writes a node's instance in normal form), and a
+criteria keep realizes, and could run out of fuel there.  Here a `coerce` of each of them, with
+its `KD` in the state, written by hand (the checker writes a node's instance in normal form), and a
 step of `d_exp` whose conclusion is the second, built over an instance in normal form, are closed
 by the pattern.
 
@@ -70,6 +70,21 @@ open Tamalean.Test.Redundancy.DeductionFresh.DhFresh
 
 abbrev S := protocolSig
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+
+/-- `('g'^?0)^inv(?0)`, which is `'g'` whatever `?0` is. -/
+def towerPat : S.GTermPattern :=
+  .func .exp [.func .exp [.const "g", .metaVar ⟨0⟩], .func .inv [.metaVar ⟨0⟩]]
+
+/-- A logged `KU` of the tower at `#0`, from a `coerce` with its `KD` in the state, where `?0` is a
+fresh name: written by hand, since the checker writes the instance `'g'`. -/
+def coerceCtx : Ctx S :=
+  [.node ⟨0⟩ ⟨AttackerRules.coerce S, [towerPat]⟩, Constraint.observed (.KU towerPat) ⟨0⟩,
+    .termCondition (.isFresh (.metaVar ⟨0⟩))]
+
+/-- The checker reads the tower in normal form, `'g'`, which has no fresh name: `kdFresh` closes
+the context. -/
+example : (criteria.patterns.filter fun p => p.check coerceCtx).map (·.name) = ["kdFresh"] := by
+  decide +kernel
 
 /-- A step of `d_exp_0` on `'g'^?0` and `inv(?0)`, where `?0` is a fresh name: its instance is in
 normal form, and its conclusion is `KD(('g'^?0)^inv(?0))`, which is `'g'` whatever `?0` is. -/
