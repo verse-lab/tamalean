@@ -26,7 +26,9 @@ theory in which `Send` puts `'g'^~x` in a `Msg` that `Recv` reads as `Msg(X)`:
    another equation), that the defining equation stays, an equation the context has only below a
    pair; and what it rejects or leaves as it is: the occurs check, no definition, an equation
    below `exp` (which is no definition), the normal-form condition under a definition that is no
-   normal form, a formula whose binder would capture the replacement;
+   normal form, a formula whose binder would capture the replacement; and that the position the
+   plan names changes nothing but the time the check takes, also where it holds the equation
+   only below a pair;
 2. **a node and an edge**: `solvePremise` on `Recv`'s premise `Msg(?0)` adds the `Send` node, the
    edge and the definition `'g'^?1 = ?0`.  After the substitution the node's premise is
    `Msg('g'^?1)` at the same position, the edge is the edge, and the search still reads the
@@ -171,6 +173,53 @@ example : checkReduction registry
     [.formula (.allM .msg ⟨0⟩ (.atom false (.action (got (mv 0)) ⟨0⟩))), eq (mv 0) (mv 1)]
     (.substitute ⟨0⟩ (mv 1)) = some
       [[.formula (.allM .msg ⟨0⟩ (.atom false (.action (got (mv 0)) ⟨0⟩))), eq (mv 0) (mv 1)]] := by
+  decide +kernel
+
+/-! ### The position the plan names
+
+The plan names where the context has the equation (`Reduction.substitute`'s third argument); the
+checker looks there first, and through the context where that position does not hold it.  The
+case is the same whatever the position (`checkSubstituteReduction_pos`). -/
+
+/-- The case of substituting `'g'^?1` for `?0` in `defined`. -/
+private def definedCase : List (Ctx S) :=
+  [[Constraint.observed (got (expP g (mv 1))) ⟨1⟩,
+    Constraint.observed (got (pairP (expP g (mv 1)) (mv 2))) ⟨0⟩,
+    isFresh (expP g (mv 1)), eq (mv 2) (expP g (mv 1)), eq (mv 0) (expP g (mv 1))]]
+
+/-- **The right position**: `defined` has the equation at position 4, which the search names
+(`substitutePos`). -/
+example : Search.substitutePos registry.theory defined ⟨0⟩ (expP g (mv 1)) = 4 := by
+  decide +kernel
+
+example : checkReduction registry defined (.substitute ⟨0⟩ (expP g (mv 1)) 4) =
+    some definedCase := by decide +kernel
+
+/-- **A wrong position** costs time, not the case: position 2 holds the sort condition, and
+position 7 is past the end of the context. -/
+example : checkReduction registry defined (.substitute ⟨0⟩ (expP g (mv 1)) 2) =
+    some definedCase := by decide +kernel
+
+example : checkReduction registry defined (.substitute ⟨0⟩ (expP g (mv 1)) 7) =
+    some definedCase := by decide +kernel
+
+/-- `?0 = 'g'^?1` below a pair at position 1, and as it is at position 2. -/
+private def pairAndEquation : Ctx S :=
+  [Constraint.observed (got (mv 0)) ⟨1⟩, eq (pairP (mv 0) (mv 2)) (pairP (expP g (mv 1)) (mv 2)),
+    eq (mv 0) (expP g (mv 1))]
+
+/-- **A position that holds the equation only below a pair, where the context also records the
+equation as it is**: the case is the one for the recorded equation, which states nothing in
+front, as at the position of the recorded equation and at none. -/
+example : checkReduction registry pairAndEquation (.substitute ⟨0⟩ (expP g (mv 1)) 1) = some
+    [[Constraint.observed (got (expP g (mv 1))) ⟨1⟩,
+      eq (pairP (expP g (mv 1)) (mv 2)) (pairP (expP g (mv 1)) (mv 2)),
+      eq (mv 0) (expP g (mv 1))]] := by decide +kernel
+
+example : checkReduction registry pairAndEquation (.substitute ⟨0⟩ (expP g (mv 1)) 1) =
+      checkReduction registry pairAndEquation (.substitute ⟨0⟩ (expP g (mv 1)) 2) ∧
+    checkReduction registry pairAndEquation (.substitute ⟨0⟩ (expP g (mv 1)) 1) =
+      checkReduction registry pairAndEquation (.substitute ⟨0⟩ (expP g (mv 1)) 0) := by
   decide +kernel
 
 /-- A plan with the substitution and one leaf in Lean's context: the checker returns the
