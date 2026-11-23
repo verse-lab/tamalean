@@ -3126,18 +3126,14 @@ def definesIn (x : TermMetaId) (t : Sig.GTermPattern) : Constraint Sig → Bool
   | _ => false
 
 /-- **Where the context has the equation of `?x` with `t`**, for the plan to name it
-(`Reduction.substitute`): the first constraint that is the equation, in either orientation; else
-the first that has it below symbols at which the carrier normalizes argument-wise
-(`alignArgwise`); else `0`. -/
+(`Reduction.substitute`), read as the checker reads it: the first constraint that is the equation,
+in either orientation (`isSubstEquation`); else the first that has it below symbols at which the
+carrier normalizes argument-wise (`hasSubstEquationBelow`); else `0`. -/
 def substitutePos (T : GTheory Sig) (ctx : Ctx Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
     Nat :=
-  match ctx.findIdx? (definesIn x t) with
+  match ctx.findIdx? (isSubstEquation x t) with
   | some i => i
-  | none => (ctx.findIdx? fun c => match c with
-      | .formula (.atom true (.mEq a b)) =>
-          (alignArgwise T.argwise alignDepth a b).any fun e =>
-            decide (e = (.metaVar x, t)) || decide (e = (t, .metaVar x))
-      | _ => false).getD 0
+  | none => (ctx.findIdx? (hasSubstEquationBelow T x t)).getD 0
 
 /-- **The substitution move**, with its cases, when the criteria's data asks for eager
 substitution (`CriteriaData.eagerSubstitution`): `substitute x t` for the oldest definition
