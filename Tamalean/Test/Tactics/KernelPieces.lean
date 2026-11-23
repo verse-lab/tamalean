@@ -1,8 +1,10 @@
 module
 
 public import Tamalean.Examples.Minimal.Properties
+public import Tamalean.Test.Spthy.XorPad
 public import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Test.Spthy.XorPad
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
@@ -13,11 +15,13 @@ grows with the plan it checks in one declaration.  A plan of more nodes than
 `tamalean.kernelPieceNodes` (default 200) is checked in pieces: whole cases of its reductions are
 cut out, each checked in an auxiliary theorem `…_kernel_piece_<k>` from the supply and the
 context the checker reaches it with, and closed in the plan above it by that theorem
-(`checkLeafPlanPiece_sound` and its forms).  The plans below have some 20 to 70 nodes, so a bound
-of 8 cuts each into several pieces, nested ones among them: over non-redundant traces with the
-model's graph sources (`certify`) and over every trace (`certify_all_traces`).  Each proof
-mentions the theorem that closes a piece's leaf and at least one piece, and depends on Lean's
-axioms alone.
+(`checkLeafPlanPiece_sound` and its forms).  The MinimalPSK plans below have some 20 to 70 nodes,
+so a bound of 8 cuts each into several pieces, nested ones among them, all read with the model's
+graph sources: over non-redundant traces (`certify`) and over every trace (`certify_all_traces`).
+The one-time pad of `Test/Spthy/XorPad.lean`, a model over xor, has no graph source at all, so its
+plans exercise the other two forms, over non-redundant traces and over every trace, in pieces of
+at most 3 nodes.  Each proof mentions the theorem of its form that closes a piece's leaf and at
+least one piece, and depends on Lean's axioms alone.
 -/
 
 public section
@@ -51,6 +55,17 @@ theorem first_message_payload :
         ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. KU(x) @ #j)) := by
   certify_all_traces
 
+set_option tamalean.kernelPieceNodes 3 in
+/-- A message is decrypted for one agent only, on a model with no graph source, over non-redundant
+traces, in pieces of at most 3 nodes. -/
+theorem one_recipient : Tamalean.Test.Spthy.XorPad.Lemmas.one_recipient := by
+  certify
+
+set_option tamalean.kernelPieceNodes 3 in
+/-- The same lemma over every trace, in pieces of at most 3 nodes. -/
+theorem one_recipient_every_trace : Tamalean.Test.Spthy.XorPad.Lemmas.one_recipient := by
+  certify_all_traces
+
 /-- The constants the proof of `thm` mentions, through the auxiliary theorems it made. -/
 private meta partial def proofConstants (thm : Lean.Name) : Lean.MetaM Lean.NameSet := do
   let rec go (n : Lean.Name) (acc : Lean.NameSet) : Lean.MetaM Lean.NameSet := do
@@ -64,12 +79,15 @@ private meta partial def proofConstants (thm : Lean.Name) : Lean.MetaM Lean.Name
     return acc
   go thm {}
 
--- Each proof has its pieces, closed by the theorems for a piece: with graph sources over
--- non-redundant traces, and over every trace.
+-- Each proof has its pieces, closed by the theorems for a piece, all four forms: with graph
+-- sources over non-redundant traces and over every trace, and without graph sources over
+-- non-redundant traces and over every trace.
 run_meta do
   for (thm, closer) in [(``nonce_secrecy, ``Refutation.Checker.checkLeafPlanPiece_sound_graph),
       (``injective_agreement_A, ``Refutation.Checker.checkLeafPlanPiece_sound_graph),
-      (``first_message_payload, ``Refutation.Checker.checkLeafPlanPiece_sound_all_graph)] do
+      (``first_message_payload, ``Refutation.Checker.checkLeafPlanPiece_sound_all_graph),
+      (``one_recipient, ``Refutation.Checker.checkLeafPlanPiece_sound),
+      (``one_recipient_every_trace, ``Refutation.Checker.checkLeafPlanPiece_sound_all)] do
     let consts ← proofConstants thm
     unless consts.contains closer do
       throwError "the proof of {thm} does not mention {closer}"
