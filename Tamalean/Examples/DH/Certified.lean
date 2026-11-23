@@ -47,15 +47,14 @@ dropped by the checker), each closed by nonce uniqueness and the linear session 
 All five lemmas use only the model's graph sources (`PossibilityLaw.lean`): the source of a
 signature, Tamarin's refined source (the table entry of `KU(sign(?0, ?1))` refined by `dh.spthy`'s
 `types`, `PossibilityLaw.signatureTable`: the construction, and the receipt of Alice's or Bob's
-signed output with the sender's session solved), and two sources of `KU`.  For an honest fresh
-name, the
-exposure analysis (`Tamalean.Core.Exposure`, with the carrier's law from
-`DHGroup.exposureLaw_withDestructors`) gives a registered key the single source "`Corrupt_Ltk`
-output it", as Tamarin's precomputed source does.  For an honest DH key `('g'^~y)^~x`, the
+signed output with the sender's session solved), and two sources of `KU`.  For a fresh name,
+Tamarin's refined source too (the table entry of `KU(?0)` refined by `types`,
+`PossibilityLaw.freshTable`): `Corrupt_Ltk`'s output received, or the attacker's own name.
+For an honest DH key `('g'^~y)^~x`, the
 possibility analysis (`Tamalean.Theories.DHGroup.PossCover`, an invariant of the attacker's
 knowledge checked over every rule) gives no source at all, which is what closes
-`forward_secrecy`.  None of the three is a proof about this protocol: the model supplies tables
-that `decide` checks.
+`forward_secrecy`.  The two table entries are plans the kernel checks, citing `types`' theorem;
+for the possibility analysis the model supplies a table that `decide` checks.
 
 This file is also the regression test for the sources, the checker's theory-aware closers
 (`openContra`, `sortedClash`, `atomDistinctClash`), the nonce split and the step merge

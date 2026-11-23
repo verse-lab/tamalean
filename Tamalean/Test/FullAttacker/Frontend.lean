@@ -224,7 +224,6 @@ import all Tamalean.Core.Theory.UnionNormalForm
 import all Tamalean.Core.Theory.VariantsSound
 import all Tamalean.Examples.DH
 import all Tamalean.Examples.DH.Certified
-import all Tamalean.Examples.DH.ExposureLaw
 import all Tamalean.Examples.DH.Lemmas
 import all Tamalean.Examples.DH.Model
 import all Tamalean.Examples.DH.Modulo
@@ -267,7 +266,6 @@ import all Tamalean.Theories.DHGroup.Deduction
 import all Tamalean.Theories.DHGroup.DeductionClosure
 import all Tamalean.Theories.DHGroup.DeductionOrder
 import all Tamalean.Theories.DHGroup.DeductionPatterns
-import all Tamalean.Theories.DHGroup.Exposure
 import all Tamalean.Theories.DHGroup.FactorInvariant
 import all Tamalean.Theories.DHGroup.Factors
 import all Tamalean.Theories.DHGroup.FreshNames

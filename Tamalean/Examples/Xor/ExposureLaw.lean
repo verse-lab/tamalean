@@ -2,10 +2,8 @@ module
 
 public import Tamalean.Examples.Xor.Carrier
 public import Tamalean.Theories.Xor.Exposure
-public import Tamalean.Core.Proof.Invariants.ExposureGraphSound
 meta import Tamalean.Examples.Xor.Carrier
 meta import Tamalean.Theories.Xor.Exposure
-meta import Tamalean.Core.Proof.Invariants.ExposureGraphSound
 import Tamalean.Theories
 meta import Tamalean.Theories
 
@@ -22,11 +20,14 @@ holds for xor with any destructors.  Every other position is closed; in particul
 its argument, which is why the key `~k`, output only under `h`, stays secret.
 
 Nothing here is a proof about the protocol: the model supplies the analysis's result as data,
-checked by `decide`, and registers the resulting graph source as its default over every trace.
-For the traces its criteria keep it registers the table entry of `KU` of a fresh name instead
-(`freshTable`), Tamarin's precomputed source, whose cases lay out how the attacker gets the name
-out of an output: the reader's challenge is its own output, and the tag's nonce is projected out
-of the tag's reply.
+checked by `decide`.  The hand proof of `noninjectiveagreementTAG` reads it as an invariant of
+the attacker's knowledge (`secrecy_invariant`, `Secrecy.lean`); it is no source of a tactic.
+
+The file also registers the model's graph source for the traces its criteria keep, which
+`certify` reads: the table entry of `KU` of a fresh name (`freshTable`), Tamarin's precomputed
+source, whose cases lay out how the attacker gets the name out of an output: the reader's
+challenge is its own output, and the tag's nonce is projected out of the tag's reply.  Over every
+trace, which `certify_all_traces` reads, the model registers no graph source.
 -/
 
 @[expose] public section
@@ -69,27 +70,6 @@ def table : List (ExposureEntry protocolSig) :=
 theorem table_valid :
     table.all (entryValid registry.theory.argwise xorOpen [] registry.rules) = true := by
   decide
-
-open Tamalean.Core.Refutation.Checker in
-/-- **The graph sources for LAK06's registry over every trace**: the exposure analysis as a graph
-source of `KU` actions, whose collapsing symbols are those the carrier does not normalize
-argument-wise (`xor` and the projections). -/
-def graphSources : List (GraphSource protocolSig) :=
-  [Exposure.graphSource registry (fun f => !registry.theory.argwise f) table]
-
-open Tamalean.Core.Refutation.Checker in
-/-- The graph sources over every trace, which `certify_all_traces` reads. -/
-instance : DefaultGraphSources registry := ⟨graphSources⟩
-
-open Tamalean.Core.Refutation.Checker in
-/-- **The graph sources' certificate**: the analysis is an invariant of the model's rules. -/
-instance : CertifiedGraphSources registry graphSources :=
-  ⟨by
-    simp only [graphSources, List.mem_singleton, forall_eq]
-    exact Exposure.graphSource_extendsOn registry xorOpen law noUnion consts payload
-      registry_frFromFresh
-      (Exposure.collapseLaw_of_argwise (collapse := fun f => !registry.theory.argwise f) _
-        fun f hf => by simpa using hf) table_valid (fun _ => True)⟩
 
 /-! **The source of a fresh name for the traces the model's criteria keep**, Tamarin's
 precomputed source of `KU(~t.1)`: the table `freshTable` with the entry of `KU(?0)` for a fresh

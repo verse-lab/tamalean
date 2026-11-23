@@ -25,9 +25,9 @@ step defines it as (over xor the search substitutes a context's definitions, as 
 Diffie–Hellman), splits the attacker's knowledge of the pair the reader
 receives, `<r1, h(~r0 ⊕ r1 ⊕ ~k)>`, into its components' (eager splitting, which the model has
 through normal construction: no construction at `⊕` cancels to a pair), and comes to the
-attacker's knowledge of the hash `h(~r0 ⊕ r1 ⊕ ~k)`.  The model's one source, the exposure
-source of `Tamalean/Examples/Xor/ExposureLaw.lean`, matches every `KU` fact but refines only `KU`
-of an honest fresh name, so it declines this one, and the search solves it by the rules: the
+attacker's knowledge of the hash `h(~r0 ⊕ r1 ⊕ ~k)`.  The model's one source, the table entry
+of `KU` of a fresh name (`Tamalean/Examples/Xor/ExposureLaw.lean`), answers only a fresh name, so
+it declines this one, and the search solves it by the rules: the
 `coerce` of its `KD`, by a chain from a received output.  The chain from the reader's nonce takes
 `d_xor_0` and then ends at the hash, which equates `~r ⊕ ?7` with the hash.  The search solves
 that equation for `?7` in the group of xor (`solveFor`), and the attacker's knowledge of

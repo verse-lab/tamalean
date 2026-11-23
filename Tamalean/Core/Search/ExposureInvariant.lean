@@ -31,13 +31,12 @@ statements' scope admits the source (`GraphScope`), on a registry with:
   (`Invariant.followed`), and a case adds none from its witness.  No witness of the tests and
   the examples reads a `KD`: protocol rules do not, Tamarin reserving `KD` for the attacker.
 
-In `dh.spthy`, `KU(~x)` where `Alice_send` took `~x`, the case of the site `'g'^~x` of
-`Alice_send` is a `coerce` at `#0` with its `KD` premise left open, and `Alice_send` at `#1` with
-`~x` at its `Fr` parameter, its `Fr` premise exploited by an `fr` step with the edge into it, and
-`#1 < #0`.  `Alice_send` logs no action and has no edge from its slot; it reads no `KD`, so the
-invariant asks nothing of it.  The source under the criteria has these cases only; over every
-trace, the constructions of `exp`, `mult` and `inv` at the goal come with the equation of `?0`
-with their application to new metavariables.
+In LAK06, at `KU(~r0)` where `initiatereader` took `~r0`, the case of the site `~r0` of
+`initiatereader`'s output is a `coerce` at `#0` with its `KD` premise left open, and
+`initiatereader` at `#1` with `~r0` at its `Fr` parameter, its `Fr` premise exploited by an `fr`
+step with the edge into it, and `#1 < #0`.  `initiatereader` logs an action, so it is followed
+wherever it stands.  With `⊕` among the collapsing symbols, the construction of `⊕` at the goal
+comes too, with the equation of `?0` with its application to new metavariables.
 -/
 
 @[expose] public section

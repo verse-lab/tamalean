@@ -571,22 +571,23 @@ which finds the witness in the trace (`exposure_origin`,
 The constructions at the goal are cases only over every trace: normal
 construction, among the criteria of a model over Diffie–Hellman or xor, keeps
 no trace in which a construction at a symbol of the theory concludes a term off
-the theory's layer, such as a name or a signature. So such a source has two
-forms. The one without those constructions is certified over the traces the
-criteria keep (`DefaultGraphSourcesUnderCriteria`, `CertifiedGraphSourcesOn`),
-and `certify` reads it. The one with them is certified over every trace
-(`DefaultGraphSources`, `CertifiedGraphSources`), and `certify_all_traces`
-reads it. The first certificate follows from the second
+the theory's layer, such as a name or a signature. So a source certified over
+every trace (`DefaultGraphSources`, `CertifiedGraphSources`), which
+`certify_all_traces` reads, gives one without those constructions certified over
+the traces the criteria keep (`DefaultGraphSourcesUnderCriteria`,
+`CertifiedGraphSourcesOn`), which `certify` could read
 (`GraphSource.ExtendsOn.of_union`, `GraphSourceSplitSound.lean`): every case
 left out has a construction at the goal at a symbol of the theory, which the
 model checks by `decide` (`stepsAreTheoryConstructions`), and that construction
 would conclude the goal's term, which is off the layer
-(`onLayer_of_constructionAtGoal`). `dh.spthy`'s base model and LAK06 register
-the forms over every trace only, and for their criteria table entries instead
-(refined by `types` on `dh.spthy`). The keyed origin has the form over every
-trace only. A model over multiset union whose carrier collapses no constructor
-to a name registers one (`emitExposureSources`, `FreshSafeOnConstructors`),
-which both tactics read: it has no construction at a collapsing symbol.
+(`onLayer_of_constructionAtGoal`). No model registers such a form now: for
+their criteria `dh.spthy`'s base model and LAK06 register table entries
+(refined by `types` on `dh.spthy`); over every trace `dh.spthy`'s base model
+registers the keyed origin and the possibility analysis, and LAK06 no source.
+A model over multiset union whose carrier collapses no constructor to a name
+registers the exposure analysis (`emitExposureSources`,
+`FreshSafeOnConstructors`), which both tactics read: it has no construction at
+a collapsing symbol.
 Every tactic hands the graph sources to the search and to the plan checker:
 `certify`, `certify_leaf`, the step tactics, the plans by hand (`check`,
 `check_open`, `refute_enter`), the search for a trace and the panel read those
@@ -618,9 +619,8 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   (`Exposure.graphSource_keepsInvariant`, `GraphSource.KeepsInvariant.ofParts`),
   where its table is the analysis's and the rule of each terminal site logs an
   action or reads no `KD` (`Exposure.witnessesFollowedB`, decided per model).
-  The test admits the exposure and the possibility analyses together on
-  `dh.spthy`, LAK06's table entry with its table, and the exposure analysis the
-  frontend registers for
+  The test admits the possibility analysis on `dh.spthy`, LAK06's table entry
+  with its table, and the exposure analysis the frontend registers for
   `multiset_secrecy.spthy`, each with its certificate. The keyed origin is not
   proved yet, so the models that register it (Diffie–Hellman, over every trace)
   are outside the scope, as is a table with an entry refined by lemmas (its
@@ -716,7 +716,7 @@ there yet:
   `Alice_recvAndSend`, `Bob_recvAndSend`; `Corrupt_Ltk`, `fresh`:
   `PossibilityLaw.signatureTable`, `PossibilityLaw.freshTable`,
   `Test/Sources/RefinedEntry.lean`), in front of the possibility analysis of
-  §3; over every trace the keyed origin and the exposure analysis stay. The
+  §3; over every trace the keyed origin stays. The
   fresh name's entry needs fuel 4: at fuel 0 four branches stay, chains that end
   at `'g'^(~x * ?y)` sorted fresh, which the variants show to be no name. A
   partial deconstruction stays a case of an entry unless a lemma it is refined
@@ -756,19 +756,20 @@ there yet:
 - the renaming must be safe for every case at the use
   (`Constraint.renameSafe`), which is tested at each use, not once per entry.
 
-**Open: retiring the exposure analysis.** The models over an equational builtin
-get their sources from analyses checked over every rule (`ExposureCover`,
+**Open: retiring the analyses.** The models over an equational builtin get
+their sources from analyses checked over every rule (`ExposureCover`,
 `InvariantCover`, `KeyedOrigin`, §3). For `certify`, the plan is to retire them model by model, once the model's lemmas
 prove with its table of checked plans computed modulo the theory instead.
-Whether `certify_all_traces` keeps the exposure analysis on a builtin model is
-undecided: it uses it as today, and nothing makes it decline. The first step
-is taken on `dh.spthy`: under its criteria the sources of a signature and of a
-fresh name are the table entries refined by `types`, and the keyed origin and
-the exposure analysis answer only over every trace.
+Under their criteria `dh.spthy` and LAK06 read the table entry of a fresh name,
+and `dh.spthy` that of a signature, refined by `types`. Over every trace, which
+no proof of either model needs, LAK06 registers no source, and `dh.spthy` the
+keyed origin and the possibility analysis. The exposure analysis remains the
+source of the models over multiset union, and the invariant of the hand proof
+of LAK06's `noninjectiveagreementTAG` (`Examples/Xor/Secrecy.lean`).
 What each model still needs, besides goals in normal form (above):
 
 - [ ] **Diffie–Hellman**: the signed example (`Examples/DH`: the hand-written
-  `ExposureLaw`, `PossibilityLaw` and `SignatureCheck` sources, read by
+  `PossibilityLaw` and `SignatureCheck` sources, read by
   `Certified.lean` and `Lemmas.lean`; `Test/Reuse/LemmasDH.lean`), and the
   `.spthy` tests `Test/Spthy/DHExponent.lean`, `DHExponentProduct.lean`,
   `DHReceivedKey.lean`: entries for the other goals, under normal deduction (the
@@ -776,12 +777,16 @@ What each model still needs, besides goals in normal form (above):
   and fresh names, refined by `types`, are registered), a closer for a chain
   whose end its start cannot reach, `types` proved by induction rather than by hand, and the table
   read before the generic `KU` source;
-- [ ] **xor, LAK06** (`Examples/Xor`: the `ExposureLaw` sources, `Secrecy.lean`,
+- [ ] **xor, LAK06** (`Examples/Xor`: the `ExposureLaw` table, `Secrecy.lean`,
   `Lemmas.lean`; `Test/Reuse/LemmasXor.lean`, `Test/Attacker/XorGap.lean`,
   `Test/Search/DeadEndsXor.lean`): for its criteria LAK06 registers the table
   entry of `KU` of a fresh name (normal deduction is among its criteria), which
   has three cases and no partial deconstruction, since LAK06 outputs no sum at
-  the root; the exposure analysis stays over every trace. The entry of
+  the root; over every trace it registers no source. The exposure analysis
+  stays as the invariant of the hand proof of `noninjectiveagreementTAG`
+  (`secrecy_invariant`), which `certify by_induction` does not prove yet: it
+  stops at a leaf whose contradiction is an occurs check through the xor
+  group. The entry of
   `KU(h(?0))`, which Tamarin precomputes too, is not registered: no lemma's
   proof reads it (`helpingSecrecy`'s plan is the same with it). A model that
   outputs a sum (the pair-gap test) gets cases where a `d_xor` step leaves its
@@ -1137,9 +1142,9 @@ produced from `KD(pair(t,x))`, which may itself come from a still larger carrier
 No fixed finite plan tree uniformly unfolds all such traces. What bounds the
 chase in a proof is a source: the model's table of checked plans (§2), and, for a
 model over an equational builtin, graph sources from analyses checked over every
-rule (`ExposureCover`, `InvariantCover`, `KeyedOrigin`). A model over
-Diffie-Hellman or xor registers them in its own file; a model over multiset union
-gets the exposure analysis's from the frontend.
+rule (`ExposureCover`, `InvariantCover`, `KeyedOrigin`). `dh.spthy`'s base model
+registers the keyed origin and the possibility analysis in its own file; a
+model over multiset union gets the exposure analysis's from the frontend.
 
 **The sources of a model over multiset union.** The frontend registers the
 exposure analysis as the graph source of every model under `builtins: multiset`
@@ -1221,7 +1226,7 @@ knowledge.
 The two xor models (LAK06 and the pair-gap test) take a fresh name's source for
 their criteria from the table entry of `KU(?0)` (§2), whose cases receive the
 outputs and unfold the chains from them along the deconstruction rules,
-`d_xor_0` included; over every trace LAK06 keeps the exposure analysis.
+`d_xor_0` included; over every trace LAK06 has no source.
 
 Action-origin reductions also use exact syntactic constraint lookup. The
 rule's action is unified with the action looked up (§1.2): a case has the rule's node (identity, side conditions,
@@ -2435,16 +2440,16 @@ Limitations:
   keeps the equation between the two where the conclusion is the premise only
   modulo the theory. Where no move solves that equation (under xor, one over
   summands that are pairwise apart, §1.2; Tamarin unifies the two modulo the
-  theory), the leaf is not solved and gives no trace. Known cases: an output of
-  a covering exposure case in the xor pair-gap model (below), and in Tamarin's
+  theory), the leaf is not solved and gives no trace. Known case: in Tamarin's
   `minimal_multiset.spthy`, whose `Reachable` `certify` does not prove, the
   rule's output `~x' ++ $A` against the `~x ++ y` from which the attacker
   learns `~x` (the solution `~x' = ~x`, `y = $A` makes the step the one that
   chose `~x`);
 - **attack extraction.** When its search fails, `certify` builds a trace from
-  each open leaf in turn, in the order in which a failure is reported
-  (`SolvedForm.build`, `Tamalean/Engine/Search/SolvedForm.lean`), and reports
-  the first as an attack once the kernel has run the witness check on it
+  the first leaf the search stopped at for want of a move, and from no other; a
+  leaf where the fuel ran out gets none (`SolvedForm.build`,
+  `Tamalean/Engine/Search/SolvedForm.lean`). It reports that trace as an attack
+  once the kernel has run the witness check on it
   (`Witness.check`, as `witness` does; for a lemma stated over the traces the
   built-in criteria keep also `Witness.nonRedundantB`, those criteria decided
   on the witness and proved sound for them; for a lemma stated over the traces

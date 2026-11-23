@@ -251,9 +251,10 @@ class DefaultGraphSources (registry : GRuleRegistry Sig) where
   sources : List (GraphSource Sig)
 
 /-- **The graph sources of a registry under its redundancy criteria**, certified over the traces
-they keep (`CertifiedGraphSourcesOn`), which `certify` reads before the registry's
-`DefaultGraphSources`: the same sources without the cases the criteria rule out, which only
-`certify_all_traces` needs (`GraphSource.ExtendsOn.of_union`). -/
+they keep (`CertifiedGraphSourcesOn`), which `certify`, the step tactics and the search for a
+trace read before the registry's `DefaultGraphSources`: the entries of a source table computed
+under the criteria (`source_table`, which the frontend registers), or entries refined by a lemma
+proved over those traces, and any other source certified over them. -/
 class DefaultGraphSourcesUnderCriteria (registry : GRuleRegistry Sig) where
   sources : List (GraphSource Sig)
 

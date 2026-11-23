@@ -28,7 +28,8 @@ when it is reachable from the root of `T` through open positions, here both argu
 analysis of the model's rules finds no output through which `~k` can reach the attacker
 (`ExposureLaw.table`: `setup` has no site), which Tamarin reads off its precomputed sources.
 
-* `helpingSecrecy_proved`: the upstream lemma, by `certify` over the model's default sources.
+* `helpingSecrecy_proved`: the upstream lemma, by `certify` over the model's sources for its
+  criteria, the table entry of a fresh name (`ExposureLaw.freshTable`).
 * `secrecy_invariant`: the same analysis, read as an invariant of the attacker's knowledge
   (`Exposure.entry_secret`): once a `setup` step has consumed `Fr(~k)`, the attacker never
   knows a term exposing `~k`.  `noninjectiveagreementTAG` (`AgreementTag.lean`) uses it.
@@ -106,8 +107,8 @@ theorem secrecy_invariant {dt : GDetailedTrace protocolSig} (htr : registry.Deta
 /-! ## `helpingSecrecy` -/
 
 /-- **`lemma helpingSecrecy[reuse]` of `LAK06.spthy`, modulo xor and the pair projections**,
-by plan search over the model's default sources (`ExposureLaw.lean`).  The exposure analysis
-gives `KU(~k)` no source at all for a key made by `setup`, which is Tamarin's two-step proof. -/
+by plan search over the model's sources for its criteria: the table entry of `KU` of a fresh
+name (`ExposureLaw.freshTable`), Tamarin's precomputed source. -/
 theorem helpingSecrecy_proved : Properties.helpingSecrecy := by
   unfold Properties.helpingSecrecy
   certify

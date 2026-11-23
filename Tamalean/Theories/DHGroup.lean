@@ -10,7 +10,6 @@ public import Tamalean.Theories.DHGroup.FreshSubterm
 public import Tamalean.Theories.DHGroup.Atoms
 public import Tamalean.Theories.DHGroup.Possible
 public import Tamalean.Theories.DHGroup.PossCover
-public import Tamalean.Theories.DHGroup.Exposure
 public import Tamalean.Theories.DHGroup.Leaves
 public import Tamalean.Theories.DHGroup.Swap
 public import Tamalean.Theories.DHGroup.Factors

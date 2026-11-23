@@ -14,14 +14,15 @@ meta import Tamalean.Theories
 /-!
 # The sources an invariant proves, as graph sources
 
-* **The exposure analysis** on LAK06 (`Examples/Xor`), its source over every trace: at the
-  reader's challenge `~r0`, logged as `KU` at a slot without a node in a context with the step of
-  `initiatereader` that drew it, the graph source gives two cases: the step at the `KU`'s slot a
-  `coerce` or a construction of `⊕` (whose application can be `~r0`), each with the witness, a
-  step of `initiatereader` before it with the name at the site the rule pins fresh.  A term the
-  context pins as no honest name, and a slot with a node, get none.  For its criteria LAK06
-  registers the table entry of `KU` of a fresh name instead (`ExposureLaw.freshTable`), whose
-  cases receive the outputs and unfold the chains.
+* **The exposure analysis** on LAK06's table (`Examples/Xor`), with `⊕` and the projections as
+  collapsing symbols: at the reader's challenge `~r0`, logged as `KU` at a slot without a node in
+  a context with the step of `initiatereader` that drew it, the graph source gives two cases: the
+  step at the `KU`'s slot a `coerce` or a construction of `⊕` (whose application can be `~r0`),
+  each with the witness, a step of `initiatereader` before it with the name at the site the rule
+  pins fresh.  A term the context pins as no honest name, and a slot with a node, get none.
+  LAK06 registers no graph source over every trace, where `certify_all_traces` proves a lemma
+  without one; for its criteria it registers the table entry of `KU` of a fresh name
+  (`ExposureLaw.freshTable`), whose cases receive the outputs and unfold the chains.
 * **The keyed origin** on `dh.spthy`'s base model (`Examples/DH`): `KU(sign(?0, ?1))` has the
   construction of `sign` at the goal, and for each other step that can log it (a `coerce`, a
   construction of `exp`, `mult` or `inv`) the step of each rule that sends a signature
@@ -31,23 +32,17 @@ meta import Tamalean.Theories
   `dh.spthy`'s base model, in the form `certify` reads, the scope admits it as a graph source
   (`GraphScope`) with its certificate over the traces the model's criteria keep
   (`SourcesCertified`).
-* **For the criteria's traces** the exposure analysis has a form without the constructions at the
-  theory's symbols at the goal, which normal construction rules out there: on LAK06 no case of
-  `⊕`.  Its certificate follows from the one over every trace (`GraphSource.ExtendsOn.of_union`),
-  the model checking that the constructions left out are at the theory's symbols
-  (`stepsAreTheoryConstructions`).
-* **A step without actions in a case**: on `dh.spthy`, the exposure analysis's witness for a name
-  `Alice_send` took is a step of `Alice_send`, which logs no action and has no edge or chain from
-  its slot.  It neither reads nor concludes a `KD`, so the invariant asks nothing of it
-  (`Invariant.followed`).
+* **A step without actions**: no case of the keyed origin has a step that logs no action, reads
+  or concludes a `KD`, and has no edge or chain from its slot; a step of `dh.spthy`'s
+  `Alice_send`, which logs no action and neither reads nor concludes a `KD`, is followed in every
+  context (`Invariant.followed`).
 * **The exposure analysis keeps the invariant of the completeness statements**
-  (`Exposure.graphSource_keepsInvariant`), on LAK06 and on `dh.spthy`'s base model, in the form
-  `certify` reads and over every trace, and on a model over multiset union that the frontend reads
-  (`multiset_secrecy.spthy`): each case, with the goal behind it, is built of parts that fit
-  (`CasePart`), on registries whose rules pass the shape tests, whose tables are the analysis's,
-  and whose witnesses log an action or read no `KD` (`Exposure.witnessesFollowedB`).  On
-  `dh.spthy`'s base model the scope admits the exposure and the possibility analyses together
-  as graph sources, and on the multiset model the exposure analysis, each with its certificate.
+  (`Exposure.graphSource_keepsInvariant`), on LAK06's table, with collapsing symbols and without,
+  and on a model over multiset union that the frontend reads (`multiset_secrecy.spthy`): each
+  case, with the goal behind it, is built of parts that fit (`CasePart`), on registries whose
+  rules pass the shape tests, whose tables are the analysis's, and whose witnesses log an action
+  or read no `KD` (`Exposure.witnessesFollowedB`).  On the multiset model the scope admits it as
+  a graph source, with its certificate.
 * **LAK06's sources for its criteria are its table's entries**, which the scope admits with the
   table (`GraphScope.ofTable`, `SourcesCertified.ofTable`).
 * The certificates' axioms, and those of the sources keeping the invariant.
@@ -74,9 +69,14 @@ private def ctx : Ctx S :=
   [.node ⟨0⟩ (Node.ofSubst initiatereader fun x => .metaVar x),
    Constraint.observed (.KU (mv 1)) ⟨1⟩]
 
-/-- The cases the model's graph sources give at `KU(?1)` logged at `#1`. -/
+/-- The exposure analysis as a graph source on LAK06's table, with the symbols at which the
+carrier is not argument-wise (`⊕` and the projections) as collapsing symbols. -/
+private abbrev exposure : GraphSource S :=
+  Exposure.graphSource registry (fun f => !registry.theory.argwise f) ExposureLaw.table
+
+/-- The cases it gives at `KU(?1)` logged at `#1`. -/
 private def cases? : Option (List (Supply × Ctx S)) :=
-  graphActionCases? registry ExposureLaw.graphSources (Supply.ofCtx ctx) ctx ⟨1⟩ (.KU (mv 1))
+  graphActionCases? registry [exposure] (Supply.ofCtx ctx) ctx ⟨1⟩ (.KU (mv 1))
 
 /-- The rules of the nodes of a case, in order. -/
 private def nodeRules (c : Ctx S) : List String :=
@@ -102,17 +102,24 @@ private def nodeRules (c : Ctx S) : List String :=
     | _ => none)) == some [[mv 1]]
 
 -- A term the context does not pin as an honest name gets no case: the source declines.
-#guard (graphActionCases? registry ExposureLaw.graphSources (Supply.ofCtx ctx) ctx ⟨1⟩
+#guard (graphActionCases? registry [exposure] (Supply.ofCtx ctx) ctx ⟨1⟩
   (.KU (mv 0))).isNone
 
 -- At a slot with a node the graph sources read nothing.
-#guard (graphActionCases? registry ExposureLaw.graphSources (Supply.ofCtx ctx) ctx ⟨0⟩
+#guard (graphActionCases? registry [exposure] (Supply.ofCtx ctx) ctx ⟨0⟩
   (.KU (mv 1))).isNone
 
-/-- The model registers the analysis as its graph source, with its certificate. -/
-example : DefaultGraphSources.sources (registry := registry) = ExposureLaw.graphSources := rfl
+-- Over every trace the model registers no graph source, so `certify_all_traces` reads none.
+open Lean Meta in
+run_meta do
+  if (← synthInstance? (← mkAppM ``DefaultGraphSources
+      #[mkConst ``Tamalean.Examples.Xor.LAK06.registry])).isSome then
+    throwError "LAK06 registers graph sources over every trace"
 
-example : CertifiedGraphSources registry ExposureLaw.graphSources := inferInstance
+/-- So `certify_all_traces` searches and checks with no graph source on LAK06: a key is created
+once, over every trace. -/
+example : tamarinProperty All k #i #j. Create(k) @ #i & Create(k) @ #j ==> #i = #j := by
+  certify_all_traces
 
 /-- The same context with the name sorted fresh, as the `fr` node of the step that takes it brings
 (`withExploit`): the table entry of a fresh name asks it. -/
@@ -143,10 +150,6 @@ example : CertifiedGraphSourcesOn registry
     ExposureLaw.graphSourcesUnderCriteria :=
   inferInstance
 
--- The construction of `⊕` is at a symbol of the theory, which normal construction knows.
-#guard stepsAreTheoryConstructions registry
-  (Exposure.collapseStep fun f => !registry.theory.argwise f) registryNormalConstruction.inT
-
 /-! ### The exposure analysis keeps the invariant -/
 
 /-- LAK06's rules pass the shape tests of the scope: no destructor, every application at its
@@ -160,9 +163,9 @@ private theorem xorRulesPass : Search.RulesPass ShapeTest.scope registry :=
 #guard Exposure.witnessesFollowedB ExposureLaw.table
 
 /-- **The exposure analysis keeps the invariant of the completeness statements on LAK06**
-(`GraphSource.KeepsInvariant`), in the form `certify` reads (a `coerce` at the goal) and over
-every trace (also a construction of `⊕`, with the equation of the name with `?a ⊕ ?b`): its table
-is the analysis's, its witnesses log actions, and the registry has the attacker's rules, sort
+(`GraphSource.KeepsInvariant`), without collapsing symbols (a `coerce` at the goal) and with them
+(also a construction of `⊕`, with the equation of the name with `?a ⊕ ?b`): its table is the
+analysis's, its witnesses log actions, and the registry has the attacker's rules, sort
 conditions on variables as side conditions, and evidence that logs every `KU` premise. -/
 example :
     (Exposure.graphSource registry (fun _ => false) ExposureLaw.table).KeepsInvariant registry ∧
@@ -218,14 +221,15 @@ private def keyedRules : List (List String) :=
    ["ku_inv", "ku_sign"],
    ["ku_sign"]]
 
-/-- The model registers its three sources as graph sources, with their certificate. -/
+/-- The model registers its two sources over every trace as graph sources, the signature source
+and the possibility analysis, with their certificate. -/
 example : DefaultGraphSources.sources (registry := baseRegistry) = PossibilityLaw.graphSources :=
   rfl
 
 example : CertifiedGraphSources baseRegistry PossibilityLaw.graphSources := inferInstance
 
 /-- For its criteria the model registers the table entries of `KU(sign(?0, ?1))` and of `KU` of a
-fresh name refined by `types`, in place of the keyed origin and the exposure analysis
+fresh name refined by `types`, the first in place of the keyed origin
 (`PossibilityLaw.signatureTable`, `PossibilityLaw.freshTable`), and the possibility analysis,
 with their certificate over the traces the criteria keep. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := baseRegistry) =
@@ -236,26 +240,7 @@ example : CertifiedGraphSourcesOn baseRegistry
     PossibilityLaw.graphSourcesUnderCriteria :=
   inferInstance
 
--- The constructions the exposure analysis leaves out for the criteria's traces are at the
--- theory's symbols.
-#guard stepsAreTheoryConstructions baseRegistry
-  (Exposure.collapseStep fun f => !baseRegistry.theory.argwise f)
-  baseRegistryDeductionOrder.deduction.normal.inT
-
-/-! ### The exposure analysis's witness: a step without actions, with nothing after it -/
-
-/-- A step of `Alice_send` at `#0`, which draws `~x` (`?5`), and `KU(?5)` logged at `#1`. -/
-private def aliceCtx : Ctx protocolSig :=
-  [.node ⟨0⟩ (Node.ofSubst Alice_send fun x => .metaVar x),
-   Constraint.observed (.KU (.metaVar ⟨5⟩)) ⟨1⟩]
-
-/-- The constraints each case of the exposure analysis for the criteria's traces adds at `KU(?5)`
-logged at `#1`. -/
-private def aliceCases : List (Ctx protocolSig) :=
-  ((graphActionCases? baseRegistry
-      [Exposure.graphSource baseRegistry (fun _ => false) ExposureLaw.table]
-      (Supply.ofCtx aliceCtx) aliceCtx ⟨1⟩ (.KU (.metaVar ⟨5⟩))).getD []).map fun c =>
-    c.2.take (c.2.length - aliceCtx.length)
+/-! ### A step without actions, with nothing after it -/
 
 /-- The rules of the nodes of `c` that log no action, and, where `kd`, read or conclude a `KD`,
 with no edge and no chain from their slot. -/
@@ -272,27 +257,14 @@ private def unfollowed (kd : Bool) (c : Ctx protocolSig) : List String :=
         else none
     | _ => none
 
--- Two cases, a `coerce` at the `KU`'s slot with a witness before it, a step that outputs the name
--- at a terminal site of the analysis's table: `Alice_send`, which takes it, with the `fr` its `Fr`
--- premise is exploited to; or `Alice_recvAndSend`, with the `isend` its `In` premise is
--- exploited to.
-#guard aliceCases.map (fun c => c.filterMap fun d => match d with
-    | .node _ n => some n.rule.rule.name
-    | _ => none) == [["coerce", "Alice_send", "fr"], ["coerce", "Alice_recvAndSend", "isend"]]
-
--- The witness `Alice_send` logs no action and has no edge from its slot: every step without
--- actions would need one, but only a step that reads or concludes a `KD` does, and `Alice_send`
--- does neither.
-#guard aliceCases.map (unfollowed false) == [["Alice_send"], []]
-#guard aliceCases.map (unfollowed true) == [[], []]
-
 -- No case of the keyed origin has such a step: the sender of a signed output is a protocol step,
 -- which neither reads nor concludes a `KD`, and the receipt in front supplies the `coerce`'s `KD`
 -- premise by an edge.
 #guard ((KeyedOrigin.keyedGraphCases baseRegistry SignatureCheck.view).map
   (unfollowed true)).all (·.isEmpty)
 
-/-- So a step of `Alice_send` is followed in every context. -/
+/-- A step of `Alice_send`, which logs no action and neither reads nor concludes a `KD`, is
+followed in every context. -/
 example (C : Ctx protocolSig) (s : TimeMetaId) (θ : TermMetaId → protocolSig.GTermPattern) :
     Refutation.Search.FollowedIn C s (Node.ofSubst Alice_send θ) :=
   .of_noKD (show (DeconstructionFirst.readsKD Alice_send.rule ||
@@ -343,71 +315,8 @@ example : Search.GraphScope baseRegistry possibilityData [] ∧
     ⟨fun g hg => .inr (by
       rw [List.mem_singleton.mp hg]
       exact keyGraphSource_extendsOn baseRegistry PossibilityLaw.view PossibilityLaw.carrier rfl
-        PossibilityLaw.names PossibilityLaw.table PossibilityLaw.table_valid ExposureLaw.payload
-        ExposureLaw.frFromFresh _)⟩⟩
-
-/-! ### The exposure analysis keeps the invariant -/
-
-/-- `dh.spthy`'s base model's rules pass the shape tests of the scope. -/
-private theorem dhRulesPass : Search.RulesPass ShapeTest.scope baseRegistry :=
-  Search.rulesPass_scope ⟨by decide +kernel, by decide +kernel⟩ (by decide +kernel)
-    (by decide +kernel)
-
--- The witnesses: `Corrupt_Ltk`, `Alice_recvAndSend` and `Bob_recvAndSend` log actions, and
--- `Alice_send`, which logs none, reads no `KD`.
-#guard Exposure.witnessesFollowedB ExposureLaw.table
-
-/-- **The exposure analysis keeps the invariant of the completeness statements on `dh.spthy`'s
-base model** (`GraphSource.KeepsInvariant`): in the form `certify` reads, at `KU(~x)` where
-`Alice_send` took `~x`, the cases above, a `coerce` at the goal and the witness before it, each
-with the goal behind it; over every trace also the constructions of `exp`, `mult` and `inv` at the
-goal, each with the equation of the name with the application of its symbol to new
-metavariables. -/
-theorem exposure_keepsInvariant :
-    (Exposure.graphSource baseRegistry (fun _ => false) ExposureLaw.table).KeepsInvariant
-      baseRegistry :=
-  Exposure.graphSource_keepsInvariant baseRegistry dhRulesPass (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) _ ExposureLaw.table_valid (by decide)
-
-example : (Exposure.graphSource baseRegistry (fun f => !baseRegistry.theory.argwise f)
-    ExposureLaw.table).KeepsInvariant baseRegistry :=
-  Exposure.graphSource_keepsInvariant baseRegistry dhRulesPass (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) _ ExposureLaw.table_valid (by decide)
-
-/-- The exposure analysis on `dh.spthy`'s base model, in its form for the criteria's traces,
-which the model registered before the table entry of a fresh name replaced it. -/
-private abbrev exposure : GraphSource protocolSig :=
-  Exposure.graphSource baseRegistry (fun _ => false) ExposureLaw.table
-
-/-- The data of the model's criteria, with the exposure and the possibility analyses as their
-graph sources. -/
-private abbrev invariantData : CriteriaData protocolSig :=
-  (HasRedundancyCriteria.criteria (registry := baseRegistry)).checkerData.withGraphSources
-    [exposure, possibility]
-
-/-- **On `dh.spthy`'s base model, the exposure and the possibility analyses for the criteria's
-traces are graph sources the completeness statements' scope admits**: their cases keep the
-invariant (`GraphScope`), and they are certified over the traces the model's criteria keep
-(`SourcesCertified`). -/
-example : Search.GraphScope baseRegistry invariantData [] ∧
-    Search.SourcesCertified baseRegistry invariantData []
-      (HasRedundancyCriteria.criteria (registry := baseRegistry)).NonRedundant := by
-  have hcert := (inferInstance : CertifiedGraphSourcesOn baseRegistry
-    (HasRedundancyCriteria.criteria (registry := baseRegistry)).NonRedundant
-    PossibilityLaw.graphSourcesUnderCriteria).extendsOn
-  refine ⟨⟨fun g hg => .inr ?_⟩, ⟨fun g hg => .inr ?_⟩⟩ <;>
-    simp only [invariantData, CriteriaData.withGraphSources, List.mem_cons, List.not_mem_nil,
-      or_false] at hg <;> rcases hg with rfl | rfl
-  · exact exposure_keepsInvariant
-  · exact keyGraphSource_keepsInvariant baseRegistry _ _
-  · exact fun hv hn => Exposure.graphSource_optimized_extendsOn baseRegistry ExposureLaw.dhOpen
-      ExposureLaw.law ExposureLaw.noUnion ExposureLaw.consts ExposureLaw.payload
-      ExposureLaw.frFromFresh
-      (Exposure.collapseLaw_of_argwise (collapse := fun f => !baseRegistry.theory.argwise f) _
-        fun f hf => by simpa using hf)
-      ExposureLaw.table_valid (by decide +kernel) _
-      (fun _ h => (Builtin.nonRedundant_iff_deductionOrderFresh.mp h).1) hv hn
-  · exact hcert _ (by simp [PossibilityLaw.graphSourcesUnderCriteria])
+        PossibilityLaw.names PossibilityLaw.table PossibilityLaw.table_valid PossibilityLaw.payload
+        SignatureCheck.frFromFresh _)⟩⟩
 
 end DH
 
@@ -504,24 +413,10 @@ info: 'Tamalean.Test.Sources.InvariantGraphSources.keyGraphSource_keepsInvariant
 #print axioms keyGraphSource_keepsInvariant
 
 /--
-info: 'Tamalean.Core.Exposure.graphSource_optimized_extendsOn' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Exposure.graphSource_optimized_extendsOn
-
-/--
 info: 'Tamalean.Core.Exposure.graphSource_keepsInvariant' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Exposure.graphSource_keepsInvariant
-
-/--
-info: 'Tamalean.Test.Sources.InvariantGraphSources.exposure_keepsInvariant' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms exposure_keepsInvariant
 
 /--
 info: 'Tamalean.Test.Sources.InvariantGraphSources.multisetExposure_keepsInvariant' depends on axioms: [propext,
