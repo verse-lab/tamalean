@@ -2189,9 +2189,9 @@ Limitations:
   The check is asked of open leaves that the checker reaches from a seed of
   the scope (§6.1), and does not test what a closer or a forbidden pattern
   closes (a negated equality of two slots of one class, a cycle, a refuted
-  negated ordering, a slot between two adjacent ones, a step that takes one
-  fresh name twice, a `coerce` of a transparent application, a `KD` of a term
-  without a fresh name), nor what the invariant of reached contexts gives
+  negated ordering, a slot between two adjacent ones, a fresh name taken twice
+  by one step or by two steps of different rules, a `coerce` of a transparent
+  application, a `KD` of a term without a fresh name), nor what the invariant of reached contexts gives
   (every step a node of a rule of the registry, its actions observed, every
   universal guarded). The conditions, in the order they are tested, with
   Tamarin's counterpart: equations and sorts (a solved equation store, sorted
