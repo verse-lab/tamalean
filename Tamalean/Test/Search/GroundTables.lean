@@ -63,9 +63,9 @@ rule Accept: [ !Ltk(k), In(<m, s>) ] --[ Accepted(m, verify(s, m, pk(k))) ]-> [ 
 end
 
 /--
-info: certify: plan of 14 nodes, 3 leaves, all by a reflected closer: syntactic ×2, irreducibleHead ×1, 1 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×2, irreducibleHead ×1, 1 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 3, freshUnique 2, substitute 2, instantiate 1, kuImplicit 1, solvePremise 1, variants 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 4 of them below a freshUnique at its case
+info: certify: census: solveAction 3, substitute 2, instantiate 1, kuImplicit 1, solvePremise 1, variants 1; 0 substitute steps right after a source case or table entry; 2 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
