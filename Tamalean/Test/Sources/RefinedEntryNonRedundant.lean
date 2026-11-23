@@ -32,9 +32,12 @@ decrypted down to the nonce each received, where the chain waits; its refined so
 
 **`nonce_secrecy`** (Tamarin: 54 steps).  With `types` seeded into the search instead
 (`certify with_nonredundant [typesLemma]`), the search instantiates it at every receiving step and
-gives no verdict in 30 minutes.  With the refined entries `certify` finds a plan of 605 nodes and
-150 leaves in about 10 s, which the kernel checks in about 55 s; but the proof needs `maxHeartbeats`
-at about 231,000, over the default of 200,000, so it is not stated here.
+gives no verdict in 30 minutes.  With the refined entries `certify` finds a plan of 396 nodes and
+150 leaves, 117 of them closed by the closer for a fresh name taken twice, in about 4 s and 161,000
+heartbeats, under the default `maxHeartbeats` of 200,000.  It is still not stated here, because of
+the kernel's memory: the kernel checks the plan in the theorem's one declaration, and the whole
+proof takes about 26 s, with the Lean process at a peak footprint of 6.8 GB, where the heaviest
+test file by time (`Test/Search/SolvedCheck.lean`) peaks at about 0.5 GB.
 -/
 
 @[expose] public section
