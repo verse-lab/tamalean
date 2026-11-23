@@ -1177,7 +1177,7 @@ theorem _root_.Tamalean.Core.NNFFormula.hasAction_toNormal (T : GTheory Sig) :
     ∀ (φ : NNFFormula Sig) (bound : List TermMetaId),
       (φ.toNormal T bound).hasAction = φ.hasAction
   | .atom b a, bound => by
-      cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> (try split) <;> rfl
+      cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> rfl
   | .and l r, bound | .or l r, bound => by
       simp only [NNFFormula.toNormal, NNFFormula.hasAction, l.hasAction_toNormal T bound,
         r.hasAction_toNormal T bound]
@@ -1189,8 +1189,7 @@ theorem _root_.Tamalean.Core.NNFFormula.hasAction_toNormal (T : GTheory Sig) :
 theorem _root_.Tamalean.Core.NNFFormula.plainF_toNormal (T : GTheory Sig) :
     ∀ (φ : NNFFormula Sig) (bound : List TermMetaId), (φ.toNormal T bound).plainF = φ.plainF
   | .atom b a, bound => by
-      cases b <;> cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;>
-        (try split) <;> rfl
+      cases b <;> cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> rfl
   | .and l r, bound =>
       congrArg (fun b => !b) (NNFFormula.hasAction_toNormal T (.and l r) bound)
   | .or l r, bound =>
@@ -1797,7 +1796,7 @@ theorem _root_.Tamalean.Core.NNFFormula.freeTimeMetas_toNormal (T : GTheory Sig)
       (φ.toNormal T bound).freeTimeMetas = φ.freeTimeMetas
   | .tt, _ | .ff, _ => rfl
   | .atom b a, bound => by
-      cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> (try split) <;> rfl
+      cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> rfl
   | .and l r, bound | .or l r, bound => by
       simp only [NNFFormula.toNormal, NNFFormula.freeTimeMetas, l.freeTimeMetas_toNormal T bound,
         r.freeTimeMetas_toNormal T bound]

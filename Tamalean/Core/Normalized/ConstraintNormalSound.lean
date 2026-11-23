@@ -48,6 +48,11 @@ theorem _root_.Tamalean.Core.GTermPattern.normFree_of_free (T : GTheory Sig)
   | metaVar m => rw [GTermPattern.normFree]; simp only [h, Bool.false_eq_true, ↓reduceIte]
   | fresh _ | const _ => rw [GTermPattern.normFree]
 
+/-- Without bound variables, a term is read in normal form. -/
+@[simp] theorem _root_.Tamalean.Core.GTermPattern.normFree_nil (T : GTheory Sig)
+    (p : Sig.GTermPattern) : p.normFree T [] = normNodeTerm T p :=
+  GTermPattern.normFree_of_free T (by simp)
+
 /-- An application that mentions a variable of `bound` keeps its head, its arguments read so. -/
 theorem _root_.Tamalean.Core.GTermPattern.normFree_func_of_bound (T : GTheory Sig)
     {bound : List TermMetaId} {f : Sig.FunSym} {args : List Sig.GTermPattern}
@@ -247,15 +252,9 @@ theorem _root_.Tamalean.Core.FormulaAtom.evalT_toNormal (T : GTheory Sig)
     (a.toNormal T bound).evalT T dt tv iv ↔ a.evalT T dt tv iv := by
   cases a with
   | action A i =>
-      simp only [FormulaAtom.toNormal]
-      split
-      · simp only [FormulaAtom.evalT, GActionPattern.evalT_normFree]
-      · simp only [FormulaAtom.evalT, GActionPattern.evalT_normNode]
+      simp only [FormulaAtom.toNormal, FormulaAtom.evalT, GActionPattern.evalT_normFree]
   | mEq l r =>
-      simp only [FormulaAtom.toNormal]
-      split
-      · simp only [FormulaAtom.evalT, GTheory.TermEq, normTerm_eval_normFree]
-      · simp only [FormulaAtom.evalT, GTheory.TermEq, normTerm_eval_normNodeTerm]
+      simp only [FormulaAtom.toNormal, FormulaAtom.evalT, GTheory.TermEq, normTerm_eval_normFree]
   | tLt i j => exact Iff.rfl
   | tEq i j => exact Iff.rfl
 
@@ -512,16 +511,11 @@ theorem _root_.Tamalean.Core.FormulaAtom.mem_termMetas_toNormal (T : GTheory Sig
   cases a with
   | action A i =>
       simp only [FormulaAtom.toNormal] at h
-      split at h
-      · exact GActionPattern.mem_metas_normFree T bound h
-      · exact GActionPattern.mem_metas_normNode T h
+      exact GActionPattern.mem_metas_normFree T bound h
   | mEq l r =>
-      simp only [FormulaAtom.toNormal] at h
-      split at h
-      · simp only [FormulaAtom.toTrace, TraceFormula.termMetas, List.mem_append] at h ⊢
-        exact h.imp (mem_metas_normFree T bound) (mem_metas_normFree T bound)
-      · simp only [FormulaAtom.toTrace, TraceFormula.termMetas, List.mem_append] at h ⊢
-        exact h.imp (mem_metas_normNodeTerm T) (mem_metas_normNodeTerm T)
+      simp only [FormulaAtom.toNormal, FormulaAtom.toTrace, TraceFormula.termMetas,
+        List.mem_append] at h ⊢
+      exact h.imp (mem_metas_normFree T bound) (mem_metas_normFree T bound)
   | tLt i j => exact h
   | tEq i j => exact h
 
@@ -553,9 +547,9 @@ theorem _root_.Tamalean.Core.NNFFormula.timeMetas_toNormal (T : GTheory Sig) :
   | .tt, _ => rfl
   | .ff, _ => rfl
   | .atom true a, bound => by
-      cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> (try split) <;> rfl
+      cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> rfl
   | .atom false a, bound => by
-      cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> (try split) <;> rfl
+      cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> rfl
   | .and l r, bound => by
       simp only [NNFFormula.toNormal, NNFFormula.timeMetas, NNFFormula.toTrace,
         TraceFormula.timeMetas]
@@ -624,15 +618,12 @@ theorem _root_.Tamalean.Core.NNFFormula.toNormal_of_noDestructor {T : GTheory Si
           have hA : A.constructorOnly = true := by
             rw [← GActionPattern.passes_noDestructor]; exact h
           simp only [NNFFormula.toNormal, FormulaAtom.toNormal,
-            GActionPattern.normNode_of_constructorOnly hT hA,
-            GActionPattern.normFree_of_constructorOnly hT bound hA, ite_self]
+            GActionPattern.normFree_of_constructorOnly hT bound hA]
       | mEq l r =>
           simp only [NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
             Bool.and_eq_true, GTermPattern.passes_noDestructor] at h
           simp only [NNFFormula.toNormal, FormulaAtom.toNormal,
-            normNodeTerm_of_constructorOnly hT h.1, normNodeTerm_of_constructorOnly hT h.2,
-            normFree_of_constructorOnly hT bound h.1, normFree_of_constructorOnly hT bound h.2,
-            ite_self]
+            normFree_of_constructorOnly hT bound h.1, normFree_of_constructorOnly hT bound h.2]
       | tLt i j => rfl
       | tEq i j => rfl
   | .and l r, bound, h => by
@@ -663,48 +654,21 @@ theorem Constraint.toNormal_formula_of_noDestructor {T : GTheory Sig}
 
 /-! ## Written once, written for good
 
-Every part of the normal form is read as itself again (`normNodeTerm_idem`, `normFree_idem`),
-and an atom the normal form reads around a bound variable still mentions it
-(`any_bound_normFree`), while one it normalizes whole mentions none: so the normal form of a
-constraint is its own normal form (`Constraint.toNormal_idem`). -/
+Every part of the normal form is read as itself again (`normNodeTerm_idem`, `normFree_idem`): so
+the normal form of a constraint is its own normal form (`Constraint.toNormal_idem`). -/
 
 /-- An action in normal form is its own normal form. -/
 theorem _root_.Tamalean.Core.GActionPattern.normNode_idem (T : GTheory Sig)
     (A : GActionPattern Sig) : (A.normNode T).normNode T = A.normNode T := by
   cases A <;> simp [GActionPattern.normNode, normNodeTerm_idem, List.map_map, Function.comp_def]
 
-/-- A list of metavariables none of which is bound stays so in normal form. -/
-private theorem any_bound_false {l l' : List TermMetaId} {bound : List TermMetaId}
-    (hsub : ∀ m ∈ l', m ∈ l) (h : ¬ l.any bound.contains = true) :
-    l'.any bound.contains = false := by
-  rw [Bool.eq_false_iff]
-  intro hc
-  obtain ⟨m, hm, hb⟩ := List.any_eq_true.mp hc
-  exact h (List.any_eq_true.mpr ⟨m, hsub m hm, hb⟩)
-
 /-- **An atom in normal form is its own normal form.** -/
 theorem _root_.Tamalean.Core.FormulaAtom.toNormal_idem (T : GTheory Sig)
     (bound : List TermMetaId) (a : FormulaAtom Sig) :
     (a.toNormal T bound).toNormal T bound = a.toNormal T bound := by
   cases a with
-  | action A i =>
-      by_cases h : A.metas.any bound.contains = true
-      · have h' := (GActionPattern.any_bound_normFree T bound A).trans h
-        simp only [FormulaAtom.toNormal, h, h', ↓reduceIte, GActionPattern.normFree_idem]
-      · have h' := any_bound_false (fun m hm => GActionPattern.mem_metas_normNode T hm) h
-        simp only [FormulaAtom.toNormal, h, h', Bool.false_eq_true, ↓reduceIte,
-          GActionPattern.normNode_idem]
-  | mEq l r =>
-      by_cases h : (l.metas.any bound.contains || r.metas.any bound.contains) = true
-      · have h' : ((l.normFree T bound).metas.any bound.contains ||
-            (r.normFree T bound).metas.any bound.contains) = true := by
-          rw [any_bound_normFree, any_bound_normFree, h]
-        simp only [FormulaAtom.toNormal, h, h', ↓reduceIte, normFree_idem]
-      · simp only [Bool.or_eq_true, not_or] at h
-        have hl := any_bound_false (fun m hm => mem_metas_normNodeTerm T hm) h.1
-        have hr := any_bound_false (fun m hm => mem_metas_normNodeTerm T hm) h.2
-        simp only [FormulaAtom.toNormal, Bool.or_eq_true, h.1, h.2, hl, hr, or_self,
-          Bool.false_eq_true, ↓reduceIte, normNodeTerm_idem]
+  | action A i => simp only [FormulaAtom.toNormal, GActionPattern.normFree_idem]
+  | mEq l r => simp only [FormulaAtom.toNormal, normFree_idem]
   | tLt i j => rfl
   | tEq i j => rfl
 

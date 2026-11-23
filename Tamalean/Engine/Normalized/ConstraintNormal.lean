@@ -71,23 +71,20 @@ def _root_.Tamalean.Core.GActionPattern.normFree (T : GTheory Sig) (bound : List
   | .KU t => .KU (t.normFree T bound)
   | .ProtoAction a args => .ProtoAction a (args.map (·.normFree T bound))
 
-/-- **An atom in normal form**, where it mentions no variable of `bound`; otherwise with its
-largest subterms that mention none in normal form (`GTermPattern.normFree`): the variable stays
-where it is, so a guard keeps it. -/
+/-- **An atom in normal form**, but for the variables of `bound`: each term with its largest
+subterms that mention no variable of `bound` in normal form (`GTermPattern.normFree`).  A term
+that mentions none is so in normal form (`normNodeTerm`); in one that mentions one, the variable
+stays where it is, so a guard keeps it. -/
 def _root_.Tamalean.Core.FormulaAtom.toNormal (T : GTheory Sig) (bound : List TermMetaId) :
     FormulaAtom Sig → FormulaAtom Sig
-  | .action A i =>
-      if A.metas.any bound.contains then .action (A.normFree T bound) i
-      else .action (A.normNode T) i
-  | .mEq l r =>
-      if l.metas.any bound.contains || r.metas.any bound.contains then
-        .mEq (l.normFree T bound) (r.normFree T bound)
-      else .mEq (normNodeTerm T l) (normNodeTerm T r)
+  | .action A i => .action (A.normFree T bound) i
+  | .mEq l r => .mEq (l.normFree T bound) (r.normFree T bound)
   | .tLt i j => .tLt i j
   | .tEq i j => .tEq i j
 
-/-- **A formula in normal form**: every atom, but one that mentions a variable bound in scope
-(`bound`, extended at each message binder). -/
+/-- **A formula in normal form**: every atom in normal form, but for the variables bound in scope
+(`bound`, extended at each message binder), which stay where they are, with the largest subterms
+that mention none in normal form (`FormulaAtom.toNormal`). -/
 def _root_.Tamalean.Core.NNFFormula.toNormal (T : GTheory Sig) (bound : List TermMetaId) :
     NNFFormula Sig → NNFFormula Sig
   | .tt => .tt
@@ -154,8 +151,9 @@ def Constraint.argwiseOnly (T : GTheory Sig) : Constraint Sig → Bool
   | .node _ n => evalNormalList T n.inst
   | _ => true
 
-/-- **A constraint in normal form**: a formula's atoms but those over bound variables, a sort
-condition, a node's instance; a normal-form condition, an edge and a chain as they are.  The
+/-- **A constraint in normal form**: a formula's atoms, but for the variables bound in them (their
+largest subterms that mention none in normal form, `NNFFormula.toNormal`), a sort condition, a
+node's instance; a normal-form condition, an edge and a chain as they are.  The
 identity over a carrier whose constructors have no equations, and on a constraint whose terms
 apply symbols at which the carrier normalizes argument-wise only (`Constraint.argwiseOnly`),
 which are their own normal forms. -/
