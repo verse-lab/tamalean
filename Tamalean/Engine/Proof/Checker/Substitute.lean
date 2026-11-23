@@ -136,6 +136,16 @@ def Constraint.substituteNormal (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTer
     | none => c
     | some c' => if T.constructorStructural then c' else c'.toNormal T
 
+/-- **The constraint is the equation of `?x` with `t`**, in either orientation. -/
+def isSubstEquation (x : TermMetaId) (t : Sig.GTermPattern) (c : Constraint Sig) : Bool :=
+  decide (c = Constraint.eqTerm (.metaVar x) t) || decide (c = Constraint.eqTerm t (.metaVar x))
+
+/-- **The constraint has the equation of `?x` with `t` below symbols at which the carrier
+normalizes argument-wise**, in either orientation (`ctxEqPairs`). -/
+def hasSubstEquationBelow (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
+    (c : Constraint Sig) : Bool :=
+  (ctxEqPairs T [c]).any fun e => decide (e = (.metaVar x, t)) || decide (e = (t, .metaVar x))
+
 /-- **The `substitute x t` reduction**: `?x` does not occur in `t`, and the context has the
 equation of `?x` with `t`, in either orientation.  One case: the context with `?x` replaced by
 `t` in every other constraint, each that changes in normal form (`Constraint.substituteNormal`).
@@ -143,25 +153,23 @@ The equation is one the context records, which stays where it is; or one it has 
 which the carrier normalizes argument-wise (`ctxEqPairs`), which the case then states in
 front.  The case has no name the
 context lacks, but those of `t` where the case states the equation, so its supply is the
-context's, raised above the equation's names there.  The equation is looked for first at the
-position `pos` the plan names, and through the context only where that is not it: a plan the
-search writes names it, and one written by hand need not. -/
+context's, raised above the equation's names there.
+
+Each of the two is looked for first at the position `pos` the plan names, and through the context
+only where that position does not hold it: a plan the search writes names the position, and one
+written by hand need not.  So the position changes how long the check takes, never its result
+(`checkSubstituteReduction_pos`). -/
 def checkSubstituteReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (x : TermMetaId) (t : Sig.GTermPattern) (pos : Nat := 0) : Option (List (Supply × Ctx Sig)) :=
-  let direct := some [(next, ctx.map (Constraint.substituteNormal registry.theory x t))]
-  let below := some [next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
-    (ctx.map (Constraint.substituteNormal registry.theory x t))]
-  let isPair := fun (e : Sig.GTermPattern × Sig.GTermPattern) =>
-    decide (e = (.metaVar x, t)) || decide (e = (t, .metaVar x))
   if t.metas.contains x then none
-  -- where the plan says the equation is
-  else if (ctx[pos]?.map fun c => decide (c = Constraint.eqTerm (.metaVar x) t)
-      || decide (c = Constraint.eqTerm t (.metaVar x))).getD false then direct
-  else if (ctx[pos]?.map fun c => (ctxEqPairs registry.theory [c]).any isPair).getD false then below
-  -- anywhere in the context
-  else if ctx.contains (Constraint.eqTerm (.metaVar x) t)
-      || ctx.contains (Constraint.eqTerm t (.metaVar x)) then direct
-  else if (ctxEqPairs registry.theory ctx).any isPair then below
+  -- the equation itself: where the plan says it is, else anywhere in the context
+  else if (ctx[pos]?.any (isSubstEquation x t) || ctx.any (isSubstEquation x t)) then
+    some [(next, ctx.map (Constraint.substituteNormal registry.theory x t))]
+  -- the equation below argument-wise symbols: where the plan says it is, else anywhere
+  else if (ctx[pos]?.any (hasSubstEquationBelow registry.theory x t)
+      || ctx.any (hasSubstEquationBelow registry.theory x t)) then
+    some [next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
+      (ctx.map (Constraint.substituteNormal registry.theory x t))]
   else none
 
 end Tamalean.Core.Refutation.Checker

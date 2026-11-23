@@ -409,6 +409,40 @@ theorem Constraint.substituteNormal_definition (T : GTheory Sig) (x : TermMetaId
     · rfl
     simp [Constraint.substitute?, Constraint.eqTerm, substFormula?, definesAt]
 
+/-- What the plan's position holds, the context has. -/
+theorem any_getElem?_or_any {α : Type _} (l : List α) (p : α → Bool) (i : Nat) :
+    ((l[i]?).any p || l.any p) = l.any p := by
+  cases h : l[i]? with
+  | none => simp
+  | some c =>
+      cases hp : p c
+      · simp [hp]
+      · simp only [Option.any_some, hp, Bool.true_or]
+        exact (List.any_eq_true.mpr ⟨c, List.mem_of_getElem? h, hp⟩).symm
+
+/-- **The reduction as it reads the whole context**: the position the plan names is only where the
+checker looks first. -/
+theorem checkSubstituteReduction_eq {registry : GRuleRegistry Sig} {next : Supply}
+    {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat} :
+    checkSubstituteReduction registry next ctx x t pos =
+      if t.metas.contains x then none
+      else if ctx.any (isSubstEquation x t) then
+        some [(next, ctx.map (Constraint.substituteNormal registry.theory x t))]
+      else if ctx.any (hasSubstEquationBelow registry.theory x t) then
+        some [next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
+          (ctx.map (Constraint.substituteNormal registry.theory x t))]
+      else none := by
+  unfold checkSubstituteReduction
+  simp only [any_getElem?_or_any]
+
+/-- **The position changes nothing but the time the check takes**: whatever position the plan
+names, the reduction gives the same case, or none. -/
+theorem checkSubstituteReduction_pos {registry : GRuleRegistry Sig} {next : Supply}
+    {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} (pos pos' : Nat) :
+    checkSubstituteReduction registry next ctx x t pos =
+      checkSubstituteReduction registry next ctx x t pos' := by
+  rw [checkSubstituteReduction_eq, checkSubstituteReduction_eq]
+
 /-- **The two shapes of the reduction's case**: for an equation the context records, the context
 with `?x` replaced by `t` in every constraint, in normal form where it changes
 (`Constraint.substituteNormal`, which leaves the defining equation as it is); for an equation the
@@ -424,53 +458,31 @@ theorem checkSubstituteReduction_cases {registry : GRuleRegistry Sig} {next : Su
           (ctx.map (Constraint.substituteNormal registry.theory x t))] ∧
         ((GTermPattern.metaVar x, t) ∈ ctxEqPairs registry.theory ctx ∨
           (t, GTermPattern.metaVar x) ∈ ctxEqPairs registry.theory ctx)) := by
-  have hmem : ∀ {c : Constraint Sig}, ctx[pos]? = some c → c ∈ ctx := List.mem_of_getElem?
-  have hpairs : ∀ {c : Constraint Sig} {e : Sig.GTermPattern × Sig.GTermPattern},
-      ctx[pos]? = some c → e ∈ ctxEqPairs registry.theory [c] →
-        e ∈ ctxEqPairs registry.theory ctx := by
-    intro c e hc he
-    unfold ctxEqPairs at he ⊢
-    simp only [List.mem_flatMap, List.mem_singleton] at he ⊢
-    obtain ⟨c', hc', he⟩ := he
-    rw [hc'] at he
-    exact ⟨c, hmem hc, he⟩
-  unfold checkSubstituteReduction at hred
-  dsimp only at hred
-  split_ifs at hred with hocc hat hbat hdirect hbelow
-  · cases hc : ctx[pos]? with
-    | none => simp [hc] at hat
-    | some c =>
-        simp only [hc, Option.map_some, Option.getD_some, Bool.or_eq_true,
-          decide_eq_true_eq] at hat
-        simp only [Option.some.injEq] at hred
-        refine .inl ⟨hred.symm, ?_⟩
-        rcases hat with rfl | rfl
-        · exact .inl (hmem hc)
-        · exact .inr (hmem hc)
-  · cases hc : ctx[pos]? with
-    | none => simp [hc] at hbat
-    | some c =>
-        simp only [hc, Option.map_some, Option.getD_some] at hbat
-        obtain ⟨e, he, heq⟩ := List.any_eq_true.mp hbat
-        simp only [Bool.or_eq_true, decide_eq_true_eq] at heq
-        simp only [Option.some.injEq] at hred
-        refine .inr ⟨hred.symm, ?_⟩
-        rcases heq with rfl | rfl
-        · exact .inl (hpairs hc he)
-        · exact .inr (hpairs hc he)
+  rw [checkSubstituteReduction_eq] at hred
+  split_ifs at hred with hocc hdirect hbelow
   · simp only [Option.some.injEq] at hred
-    simp only [Bool.or_eq_true, List.contains_iff_mem] at hdirect
-    exact .inl ⟨hred.symm, hdirect⟩
+    obtain ⟨c, hc, heq⟩ := List.any_eq_true.mp hdirect
+    simp only [isSubstEquation, Bool.or_eq_true, decide_eq_true_eq] at heq
+    refine .inl ⟨hred.symm, ?_⟩
+    rcases heq with rfl | rfl
+    · exact .inl hc
+    · exact .inr hc
   · simp only [Option.some.injEq] at hred
-    obtain ⟨e, he, heq⟩ := List.any_eq_true.mp hbelow
+    obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hbelow
+    obtain ⟨e, he, heq⟩ := List.any_eq_true.mp hb
     simp only [Bool.or_eq_true, decide_eq_true_eq] at heq
+    have he' : e ∈ ctxEqPairs registry.theory ctx := by
+      unfold ctxEqPairs at he ⊢
+      simp only [List.mem_flatMap, List.mem_singleton] at he ⊢
+      obtain ⟨c', rfl, he⟩ := he
+      exact ⟨c', hc, he⟩
     refine .inr ⟨hred.symm, ?_⟩
     rcases heq with rfl | rfl
-    · exact .inl he
-    · exact .inr he
+    · exact .inl he'
+    · exact .inr he'
 
 /-- **The reduction applies where the context has the equation**, recorded or below
-argument-wise symbols, and `?x` does not occur in `t`: wherever the plan says the equation is. -/
+argument-wise symbols, and `?x` does not occur in `t`: whatever position the plan names. -/
 theorem checkSubstituteReduction_isSome {registry : GRuleRegistry Sig} {next : Supply}
     {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat}
     (hx : t.metas.contains x = false)
@@ -478,18 +490,24 @@ theorem checkSubstituteReduction_isSome {registry : GRuleRegistry Sig} {next : S
       (GTermPattern.metaVar x, t) ∈ ctxEqPairs registry.theory ctx ∨
         (t, GTermPattern.metaVar x) ∈ ctxEqPairs registry.theory ctx) :
     (checkSubstituteReduction registry next ctx x t pos).isSome = true := by
-  unfold checkSubstituteReduction
-  dsimp only
+  rw [checkSubstituteReduction_eq]
   simp only [hx, Bool.false_eq_true, ↓reduceIte]
-  split_ifs with h1 h2 h3 h4 <;> try rfl
+  split_ifs with h1 h2 <;> try rfl
   exfalso
-  simp only [Bool.or_eq_true, List.contains_iff_mem, not_or] at h3
-  simp only [List.any_eq_true, Bool.or_eq_true, decide_eq_true_eq, not_exists, not_and] at h4
+  have hpair : ∀ e ∈ ctxEqPairs registry.theory ctx,
+      (decide (e = (.metaVar x, t)) || decide (e = (t, .metaVar x))) = true →
+        ctx.any (hasSubstEquationBelow registry.theory x t) = true := by
+    intro e he hp
+    unfold ctxEqPairs at he
+    obtain ⟨c, hc, hec⟩ := List.mem_flatMap.mp he
+    refine List.any_eq_true.mpr ⟨c, hc, List.any_eq_true.mpr ⟨e, ?_, hp⟩⟩
+    unfold ctxEqPairs
+    simpa using hec
   rcases hdef with h | h | h | h
-  · exact h3.1 h
-  · exact h3.2 h
-  · exact h4 _ h (.inl rfl)
-  · exact h4 _ h (.inr rfl)
+  · exact h1 (List.any_eq_true.mpr ⟨_, h, by simp [isSubstEquation]⟩)
+  · exact h1 (List.any_eq_true.mpr ⟨_, h, by simp [isSubstEquation]⟩)
+  · exact h2 (hpair _ h (by simp))
+  · exact h2 (hpair _ h (by simp))
 
 /-- **The case of `substitute x t` says what the context says**: a valuation realizes it exactly
 when it realizes the context, with the same provider assignment.  The defining equation stays, so
