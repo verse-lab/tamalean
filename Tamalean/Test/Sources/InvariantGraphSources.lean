@@ -397,14 +397,6 @@ info: 'Tamalean.Theories.DHGroup.PossCover.keyGraphSource_extendsOn' depends on 
 #print axioms Tamalean.Theories.DHGroup.PossCover.keyGraphSource_extendsOn
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.GraphSource.ExtendsOn.of_union' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms GraphSource.ExtendsOn.of_union
-
-/--
 info: 'Tamalean.Test.Sources.InvariantGraphSources.keyGraphSource_keepsInvariant' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]

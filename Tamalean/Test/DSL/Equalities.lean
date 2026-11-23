@@ -112,7 +112,6 @@ import all Tamalean.Core.Proof.Sources.ConsumeBridgeSound
 import all Tamalean.Core.Proof.Sources.Deduction
 import all Tamalean.Core.Proof.Sources.FreshSafeOnConstructorsSound
 import all Tamalean.Core.Proof.Sources.GraphSourceCasesSound
-import all Tamalean.Core.Proof.Sources.GraphSourceSplitSound
 import all Tamalean.Core.Proof.Sources.GraphSourcesSound
 import all Tamalean.Core.Proof.Sources.SourceCasesSound
 import all Tamalean.Core.Proof.Sources.TheorySources

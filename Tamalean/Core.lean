@@ -150,7 +150,6 @@ public import Tamalean.Core.Normalized.Semantics
 public import Tamalean.Core.Theory.SortedInsertSound
 public import Tamalean.Core.Proof.Sources.GraphSourcesSound
 public import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
-public import Tamalean.Core.Proof.Sources.GraphSourceSplitSound
 public import Tamalean.Core.Proof.Sources.SourceCasesSound
 public import Tamalean.Core.Proof.Sources.TraceFacts
 public import Tamalean.Core.Theory.SpineSpec
