@@ -1,0 +1,51 @@
+// Tamarin 1.12.0, `tamarin-prover --prove=nonce_secrecy minimal.spthy`, the saved proof of `nonce_secrecy`
+// model: minimal.spthy (this repository)
+lemma nonce_secrecy:
+  all-traces
+  "∀ A B s #i.
+    (Secret( A, B, s ) @ #i) ⇒
+    ((¬(∃ #j. K( s ) @ #j)) ∨
+     (∃ X #r. (Reveal( X ) @ #r) ∧ (Honest( X ) @ #i)))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ A B s #i.
+  (Secret( A, B, s ) @ #i)
+ ∧
+  (∃ #j. (K( s ) @ #j)) ∧
+  (∀ X #r. (Reveal( X ) @ #r) ∧ (Honest( X ) @ #i) ⇒ ⊥)"
+*/
+simplify
+solve( Secret( A, B, s ) @ #i )
+  case A_2_receive
+  solve( St_I_1( A, ~id, B, psk, ~n ) ▶₀ #i )
+    case I_1_send
+    solve( !KU( ~n ) @ #vk )
+      case I_1_send
+      solve( !KU( ~psk ) @ #vk.2 )
+        case Reveal_psk
+        by contradiction /* from formulas */
+      qed
+    qed
+  qed
+next
+  case B_2_send
+  solve( St_R_1( A, ~id, B, psk, s ) ▶₀ #i )
+    case R_1_receive
+    solve( !KU( senc(<'1', s>, ~psk) ) @ #vk.1 )
+      case I_1_send
+      solve( !KU( ~n ) @ #vk.1 )
+        case I_1_send
+        solve( !KU( ~psk ) @ #vk.2 )
+          case Reveal_psk
+          by contradiction /* from formulas */
+        qed
+      qed
+    next
+      case c_senc
+      solve( !KU( ~psk ) @ #vk.3 )
+        case Reveal_psk
+        by contradiction /* from formulas */
+      qed
+    qed
+  qed
+qed

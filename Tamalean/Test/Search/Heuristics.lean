@@ -43,9 +43,9 @@ example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} {D : CriteriaD
 /-! ## The order -/
 
 /-- The search's own order leaves the moves as they are. -/
-example {Sig : GProtocolSignature} (ctx : Ctx Sig) (memo : Search.Memo Sig) (next : Supply)
-    (ms : List (Reduction Sig × List (Supply × Ctx Sig))) :
-    Search.orderMoves ({} : CriteriaData Sig) ctx memo next ms = ms := rfl
+example {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (memo : Search.Memo Sig) (next : Supply) (ms : List (Reduction Sig × List (Supply × Ctx Sig))) :
+    Search.orderMoves registry ({} : CriteriaData Sig) ctx memo next ms = ms := rfl
 
 -- The keys compare lexicographically, the larger first; a missing component counts as `0`.
 #guard keyGE [2] [1]
@@ -113,6 +113,42 @@ open Wrap in
 example : ModuloTheory.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify ranked_by .reverse
+
+-- Tamarin's smart ranking reads the model's registry
+/--
+info: certify: plan of 9 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: solveAction 4, openExistsAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+-/
+#guard_msgs in
+set_option tamalean.certifyStats true in
+open Wrap in
+example : ModuloTheory.Holds registry
+    (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
+  certify ranked_by (.tamarinSmart registry)
+
+/-! ## Tamarin's loop breakers
+
+The loop breakers of `Heuristic.tamarinSmart` are Tamarin's: for this model, Tamarin 1.12.0
+prints `loop breaker: [0]` for `Step`, `[1]` for `Walk` and `[0]` for `Ping`.  `Step` and `Walk`
+supply their own premise; `Ping` and `Pong` supply each other's, and the depth-first search meets
+the cycle at `Ping`'s premise. -/
+
+tamarin_theory Loops
+functions: f/1
+rule Start: [ Fr(~s) ] --> [ Gen(~s, ~s), Out(~s) ]
+rule Step: [ Gen(s, c) ] --[ Key(c) ]-> [ Gen(s, f(c)) ]
+rule Stop: [ Gen(s, k) ] --> [ !Final(k) ]
+rule Open: [ In(k), Fr(~l) ] --> [ Walk(~l, k) ]
+rule Walk: [ !Final(z), Walk(l, k) ] --[ At(l, k) ]-> [ Walk(l, f(k)) ]
+rule Ping: [ Pong(x), In(y) ] --> [ Ping(f(x)) ]
+rule Pong: [ In(y), Ping(x) ] --> [ Pong(x) ]
+end
+
+#guard TamarinRanking.loopBreakers Loops.registry == [("Step", 0), ("Walk", 1), ("Ping", 0)]
+
+-- a model without a loop has none
+#guard TamarinRanking.loopBreakers Wrap.registry == []
 
 /-! ## A model's own heuristic -/
 

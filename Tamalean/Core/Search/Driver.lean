@@ -36,10 +36,10 @@ variable {Sig : GProtocolSignature}
 /-! ## The heuristic's order -/
 
 /-- **The heuristic only reorders**: the moves in its order are the moves. -/
-theorem mem_orderMoves {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
-    {ms : List (Reduction Sig × List (Supply × Ctx Sig))}
+theorem mem_orderMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {ms : List (Reduction Sig × List (Supply × Ctx Sig))}
     {x : Reduction Sig × List (Supply × Ctx Sig)} :
-    x ∈ orderMoves D ctx memo next ms ↔ x ∈ ms := by
+    x ∈ orderMoves registry D ctx memo next ms ↔ x ∈ ms := by
   unfold orderMoves
   split
   · rfl

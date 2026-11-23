@@ -1,0 +1,14 @@
+/*
+  Tamarin's fact annotations `[+]` and `[-]`, which order its proof search: a test model for
+  `tamarin_theory_file` (Tamalean/Test/Spthy/SpthyReader.lean), which skips them with a warning.
+*/
+theory SpthyAnnotations
+begin
+
+rule Start:
+  [ Fr(~k) ] --> [ Key(~k)[+], Out(~k) ]
+
+rule Use:
+  [ Key(k)[-] ] --[ Used(k) ]-> [ ]
+
+end

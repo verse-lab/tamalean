@@ -2120,6 +2120,20 @@ Limitations:
   leaves that fail. Which reductions answer
   a failing condition is a table for the reports alone: nothing is proved about
   it;
+- **Tamarin's smart ranking** (`Heuristic.tamarinSmart`, opt-in through
+  `certify … ranked_by` or `tamalean.heuristic`; the search's own order is the
+  default) ranks the moves of every tier after the simplification tiers as
+  Tamarin's `smartRanking` ranks its goals, with these differences
+  (`Tamalean/Engine/Search/TamarinRanking.lean`): Tamarin's fact annotations
+  `[+]` and `[-]` are not supported (the reader skips them with a warning, so
+  on such a model a search is not at equal guidance with Tamarin's); loop
+  breakers are computed on the protocol rules rather than their variants, and
+  without Tamarin's exclusion of `[no_precomp]` premises; a one-case source is
+  an entry of this tool's source table, whose cases can differ from
+  Tamarin's precomputed source; a move that replaces a constraint makes the
+  goal on it the newest. Where the constraint systems differ, the two tools
+  solve different goals: `Tamalean/Test/Search/TamarinRanking.lean` compares
+  the plans with Tamarin's proofs step by step;
 - **the solved check.** A leaf is solved when it passes
   `SolvedForm.solvedB` (`Tamalean/Engine/Search/SolvedCheck.lean`), a Boolean,
   total and structural test of its context and of its certificate (the instance

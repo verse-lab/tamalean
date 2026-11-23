@@ -25,13 +25,17 @@ and so the plan's size and whether the fuel suffices.
 * Built-in orders: the search's own (`Heuristic.searchOrder`, the default), the oldest goal
   first (`oldestFirst`, Tamarin's presort `C`), the fewest cases first (`fewestCases`), the
   reverse of the search's own (`reverse`, for stress tests), Tamarin's treatment of an induction
-  hypothesis (`induction`, the default of `certify by_induction`), and the lexicographic
-  combination of two (`Heuristic.then`).
+  hypothesis (`induction`, the default of `certify by_induction`), Tamarin's default
+  (`tamarinSmart`, `Search/TamarinRanking.lean`, which reads the model's registry), and the
+  lexicographic combination of two (`Heuristic.then`).
 
 The candidates are the moves of one tier of the search: its main tier with the equation splits,
-or one of the tiers it falls back to.  Moves that close the leaf at once (no case) stay first,
-unranked, as Tamarin checks contradictions before it consults its heuristic; the simplification
-tiers return one move each and are not ranked.
+or one of the tiers it falls back to.  A heuristic that ranks across tiers (`acrossTiers`) sees
+the moves of every tier after the simplification tiers at once, as Tamarin, which has no tiers,
+ranks every open goal (`Search.acrossTierMoves`).  Moves that close the leaf at once (no case)
+stay first, unranked, as Tamarin checks contradictions before it consults its heuristic; the
+simplification tiers return one move each and are not ranked, as Tamarin's simplifier runs
+before its heuristic.
 -/
 
 @[expose] public section
@@ -86,8 +90,17 @@ structure Candidate (Sig : GProtocolSignature) where
   text : Thunk String
   /-- The cases it opens, after the checker prunes the closed ones. -/
   cases : Nat
-  /-- The goal's age, smaller for an older goal: the slot of its step, slots being numbered in
-  the order the search adds them, and the leaf's next slot for a goal of no step. -/
+  /-- The cases the checker computes for it, before it prunes the closed ones: the size of an
+  equation split as Tamarin stores it (`splitSize`), computed only where read. -/
+  rawCases : Thunk Nat := Thunk.pure cases
+  /-- **The goal's age**, smaller for an older goal: the place of the constraint it is about
+  among the leaf's constraints, oldest first (`Search.goalAge`): the node whose premise it
+  solves, the action, the formula or the equation, which the checker adds in front of a context
+  as the search adds goals.  Tamarin numbers its goals in the order it adds them (`gsNr`).
+  Before this was the age, a goal's age was the slot of its step, so `oldestFirst` orders
+  formulas and equations among the other goals now.  One difference to Tamarin remains: a move
+  that replaces a constraint by another (`solveFor`, a substitution) puts the new one in front of
+  the context, so a goal on it is the newest, where Tamarin keeps the goal's number. -/
   age : Nat
   /-- The move's place in the search's own order. -/
   order : Nat
@@ -106,6 +119,17 @@ structure LeafInfo (Sig : GProtocolSignature) where
   depth : Nat
   /-- The leaf. -/
   ctx : Ctx Sig
+  /-- **The cases of the model's source of each symbol's `KU`**, Tamarin's precomputed source of
+  `KU(f(t₁, …, tₙ))` (`pcSources`): the entry of the model's table for `f`, or, where the model
+  has none, the cases of the unfolding that computes such an entry
+  (`Search.Heuristic.withSources`); empty unless the heuristic reads them (`readsSources`). -/
+  symbolCases : List (Sig.FunSym × Thunk (Option Nat)) := []
+  /-- **The constructors whose logged `KU` the search splits at once**, as the criteria's data
+  say (`CriteriaData.transparent`): implicit pairing's `pair`, Tamarin's pair. -/
+  transparent : List Sig.FunSym := []
+  /-- **The union symbols** of the criteria's data (`CriteriaData.unions`): multiset union,
+  Tamarin's union. -/
+  unions : List Sig.FunSym := []
 
 /-- **A heuristic**: one key per candidate, compared lexicographically, larger first, a missing
 component counting as `0`; `none` keeps the search's own order and computes no candidate.  The
@@ -117,13 +141,23 @@ structure Heuristic (Sig : GProtocolSignature) where
   lemma : String := ""
   /-- The keys, or `none` for the search's own order. -/
   keys : Option (LeafInfo Sig → List (Candidate Sig) → List (List Int)) := none
+  /-- **It ranks across tiers**: the search offers it the moves of every tier after its
+  simplification tiers at once (`Search.acrossTierMoves`), not those of the first tier that has
+  one, as Tamarin ranks every open goal.  The search's own order keeps its tiers. -/
+  acrossTiers : Bool := false
+  /-- It reads the cases of the model's sources (`LeafInfo.symbolCases`), which the search
+  computes once per call where it is asked to (`Search.Heuristic.withSources`). -/
+  readsSources : Bool := false
+  /-- The cases of the model's source of each symbol's `KU`, each computed where first read
+  (`Search.Heuristic.withSources`); none until the search is asked for them. -/
+  symbolCases : List (Sig.FunSym × Thunk (Option Nat)) := []
 
 namespace Heuristic
 
 /-- **The search's own order**: the default. -/
 def searchOrder : Heuristic Sig := { name := "search order" }
 
-/-- **The oldest goal first**: Tamarin's presort `C`. -/
+/-- **The oldest goal first**: Tamarin's presort `C`, by the goal's age (`Candidate.age`). -/
 def oldestFirst : Heuristic Sig :=
   { name := "oldest first", keys := some fun _ cs => cs.map fun c => [-(c.age : Int)] }
 
@@ -166,7 +200,10 @@ def «then» (h₁ h₂ : Heuristic Sig) : Heuristic Sig :=
       let k₂ := match h₂.keys with
         | some k => k info cs
         | none => own
-      (List.range cs.length).map fun i => k₁.getD i [0] ++ k₂.getD i [] }
+      (List.range cs.length).map fun i => k₁.getD i [0] ++ k₂.getD i []
+    acrossTiers := h₁.acrossTiers || h₂.acrossTiers
+    readsSources := h₁.readsSources || h₂.readsSources
+    symbolCases := if h₁.symbolCases.isEmpty then h₂.symbolCases else h₁.symbolCases }
 
 /-- The heuristic for the lemma `name`. -/
 def forLemma (h : Heuristic Sig) (name : String) : Heuristic Sig := { h with lemma := name }

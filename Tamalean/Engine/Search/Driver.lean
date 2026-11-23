@@ -285,6 +285,92 @@ past the bounds ends when its fuel does. -/
       | ms => ms
   | ms => ms
 
+-- moves compared by their data: the search offers a heuristic that ranks across tiers one copy
+-- of a move that two generators propose (`acrossTierMoves`); the test compares the constructors
+-- first, as `Constraint`'s does
+set_option deriving.decEq.linear_construction_threshold 0 in
+deriving instance DecidableEq for Reduction
+
+/-- **The members of `l` not in `seen`, each once**, in their order: the first copy of each. -/
+def keepFirst [BEq α] (seen : List α) : List α → List α
+  | [] => []
+  | a :: as => if seen.contains a then keepFirst seen as else a :: keepFirst (a :: seen) as
+
+/-- `keepFirst` keeps every member of its list that is not in `seen`. -/
+theorem mem_keepFirst [DecidableEq α] {seen l : List α} {a : α} (h : a ∈ l) :
+    a ∈ keepFirst seen l ∨ a ∈ seen := by
+  induction l generalizing seen with
+  | nil => cases h
+  | cons b bs ih =>
+      unfold keepFirst
+      split
+      · rename_i hb
+        rcases List.mem_cons.mp h with rfl | h
+        · exact Or.inr (List.contains_iff_mem.mp hb)
+        · exact ih h
+      · rcases List.mem_cons.mp h with rfl | h
+        · exact Or.inl List.mem_cons_self
+        · rcases ih (seen := b :: seen) h with h | h
+          · exact Or.inl (List.mem_cons_of_mem _ h)
+          · rcases List.mem_cons.mp h with rfl | h
+            · exact Or.inl List.mem_cons_self
+            · exact Or.inr h
+
+/-- `keepFirst` keeps members of its list. -/
+theorem mem_of_mem_keepFirst [BEq α] {seen l : List α} {a : α} (h : a ∈ keepFirst seen l) :
+    a ∈ l := by
+  induction l generalizing seen with
+  | nil => cases h
+  | cons b bs ih =>
+      unfold keepFirst at h
+      split at h
+      · exact List.mem_cons_of_mem _ (ih h)
+      · rcases List.mem_cons.mp h with rfl | h
+        · exact List.mem_cons_self
+        · exact List.mem_cons_of_mem _ (ih h)
+
+/-- **The moves of the later tiers, as their generators propose them**, unchecked: the splits by
+variants (`variantEquationMoves`), the moves for a leaf that is not yet a trace
+(`completionMoves`), those on attacker facts no source abstracts (`rawAttackerMoves`), the chases
+past the bounds (`deferredMoves`), and the generators of the last tier (`backstopMoves`) but its
+instance.  What a heuristic that ranks across tiers sees of them (`acrossTierMoves`). -/
+@[expose] def laterTierMoves (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
+    List (Reduction Sig) :=
+  variantEquationMoves registry ctx memo ++ completionMoves registry ctx memo
+    ++ rawAttackerMoves registry D ctx memo next
+    ++ producerMoves registry D ctx memo (bounded := false)
+    ++ rawAttackerMoves registry D ctx memo next (bounded := false)
+    ++ chainMoves registry ctx (backstops := false)
+    ++ producerMoves registry D ctx memo (bounded := false) (backstops := false)
+    ++ rawAttackerMoves registry D ctx memo next (bounded := false) (backstops := false)
+    ++ supplyMoves ctx ++ actionMoves registry D ctx ++ explainMoves registry D ctx
+    ++ provenanceMoves registry D ctx
+
+/-- **The moves of every tier after the simplification tiers, at once**, for a heuristic that
+ranks across tiers (`Heuristic.acrossTiers`): Tamarin has no tiers, and ranks every open goal.
+`accept` is the search's acceptance and `all` the chases it keeps (`chaseMoves`).  In the search's
+own order: the equation splits, the chases, the
+evaluation of a term by the variants of its symbol, the instance past `reuseChainBound`, and every
+move of the later tiers that `accept` keeps and that is no chase, once each: the splits by variants
+(`variantEquationMoves`), the moves for a leaf that is not yet a trace (`completionMoves`), those
+on attacker facts no source abstracts (`rawAttackerMoves`), the chases past the bounds
+(`deferredMoves`) and the moves the loop backstops deferred (`backstopMoves`).  The heuristic
+orders them, and those that close the leaf at once stay first (`orderMoves`). -/
+@[expose] def acrossTierMoves (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
+    (accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig)))
+    (all : List (Reduction Sig × List (Supply × Ctx Sig))) :
+    List (Reduction Sig × List (Supply × Ctx Sig)) :=
+  let splits := match (splitAtomsMoves registry ctx).filterMap accept with
+    | [] => (splitEqMoves registry ctx).filterMap accept
+    | s => s
+  let inst := (saturationStep? registry ctx memo next (chainBound := false)).bind fun r =>
+    (prunedCases registry next ctx r).map fun ctxs => (r, ctxs)
+  let later := laterTierMoves registry D ctx memo next
+  splits ++ all ++ (evaluationMove? registry ctx next).toList ++ inst.toList
+    ++ (keepFirst (all.map (·.1)) later).filterMap accept
+
 /-! ## Driver -/
 
 /-- Progress guard: at least one successor contributes a constraint the context does not
@@ -391,7 +477,9 @@ when nothing else is accepted, the moves for a leaf that is not yet a trace (`co
 only when none of those is, the moves on attacker facts no source abstracts (`rawAttackerMoves`)
 only when none of those is, the chases that `chaseBound` deferred (`deferredMoves`) only when
 none of those is either, and the moves that the loop backstops deferred (`backstopMoves`) last: a
-search that succeeds without them takes the moves it took before them. -/
+search that succeeds without them takes the moves it took before them.  For a heuristic that
+ranks across tiers (`Heuristic.acrossTiers`), every move of the tiers after the saturation comes
+at once (`acrossTierMoves`). -/
 @[expose] def rankedMoves (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) :
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
@@ -453,6 +541,8 @@ search that succeeds without them takes the moves it took before them. -/
     | some ctxs => if progresses ctx ctxs rc then some (r, ctxs) else none
     | none => none
   let all := (chaseMoves registry D ctx memo next).filterMap accept
+  -- a heuristic that ranks across tiers sees the moves of every later tier at once
+  if D.heuristic.acrossTiers then acrossTierMoves registry D ctx memo next accept all else
   let wins := all.filter (·.2.isEmpty)
   if !wins.isEmpty then wins ++ all.filter (fun m => !m.2.isEmpty)
   else
@@ -502,7 +592,8 @@ The search takes its moves in the order its heuristic gives (`CriteriaData.heuri
 unranked, then the others sorted stably by the heuristic's keys (`orderMoves`).  The default
 keeps the search's own order and computes nothing.  A heuristic sees each move as a
 `Candidate`: the goal it answers (`moveGoalView`), the same goal in Tamarin's syntax
-(`tamarinGoalText`, a first version), its cases, the goal's age and the move's place. -/
+(`tamarinGoalText`, a first version), its cases after and before the checker prunes the closed
+ones, the goal's age (`goalAge`) and the move's place. -/
 
 /-- A term pattern as a heuristic reads it. -/
 def termView : Sig.GTermPattern → TermView
@@ -569,28 +660,69 @@ def tamarinGoalText (view : GoalView) (slot : Option TimeMetaId) : String :=
   | .split => "splitEqs(0)"
   | .other k => k
 
+/-- **The age of the goal the move `r` answers at `ctx`** (`Candidate.age`): the place, oldest
+first, of the constraint the goal is about among the context's constraints, which the checker
+adds in front of a context as a step adds them, so that their order is the order of their
+creation, as Tamarin numbers its goals (`gsNr`): the node whose premise `r` solves, the
+observation whose origin it finds (or the node at its slot), the chain it unfolds, the formula it
+decomposes, opens or instantiates, the equation it splits or solves, the sort condition, the
+negated ordering.  A goal of none of these is the newest. -/
+def goalAge (ctx : Ctx Sig) (r : Reduction Sig) : Nat :=
+  let n := ctx.length
+  let pos := fun (p : Constraint Sig → Bool) => (ctx.findIdx? p).map fun i => n - 1 - i
+  let eqn := fun (l r : Sig.GTermPattern) (c : Constraint Sig) =>
+    c == .formula (.atom true (.mEq l r)) || c == .formula (.atom true (.mEq r l))
+  let nodeAt := fun (t : TimeMetaId) (c : Constraint Sig) => match c with
+    | .node s _ => s == t
+    | _ => false
+  let found : Option Nat := match r with
+    | .solvePremise t _ => pos (nodeAt t)
+    | .solveAction s A => (pos (· == Constraint.observed A s)).orElse fun _ => pos (nodeAt s)
+    | .chainStep s k t l => pos (· == .chain s k t l)
+    | .decomposeFormula φ | .openExistsAction φ | .openExistsFormula φ | .openExistsMsg φ
+    | .instantiate φ _ _ => pos (· == .formula φ)
+    | .splitEq a b => pos fun c => match c with
+        | .formula (.atom true (.mEq l r)) =>
+            let ms := l.metas ++ r.metas
+            ms.contains a && ms.contains b
+        | _ => false
+    | .splitAtoms l r | .variants l r | .irreducibleEq l r _ _ | .solveFor l r _ _
+    | .splitGroupAtoms l r _ _ => pos (eqn l r)
+    | .defVariants x t => pos (eqn (.metaVar x) t)
+    | .sortVariants c => pos (· == .termCondition c)
+    | .splitNotBefore i j => pos (· == .formula (.atom false (.tLt i j)))
+    | _ => none
+  found.getD n
+
 /-- The move `r`, the `i`-th of the search's order, with `n` cases, at `ctx`, whose supply is
-`next`, on the path whose bookkeeping is `memo`, as a heuristic sees it. -/
-def candidateOf (memo : Memo Sig) (ctx : Ctx Sig) (next : Supply) (r : Reduction Sig)
-    (n i : Nat) : Candidate Sig :=
+`next`, on the path whose bookkeeping is `memo`, as a heuristic sees it, with the criteria's data
+`D`, with which the checker computes its cases before it prunes them (`Candidate.rawCases`). -/
+def candidateOf (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (memo : Memo Sig)
+    (ctx : Ctx Sig) (next : Supply) (r : Reduction Sig) (n i : Nat) : Candidate Sig :=
   let view := moveGoalView ctx r
   { move := r, view, text := Thunk.mk fun _ => tamarinGoalText view (goalSlot r), cases := n,
-    age := ((goalSlot r).map (·.val)).getD next.slot, order := i,
-    hypothesis := memo.hypothesisTarget ctx r }
+    rawCases := Thunk.mk fun _ =>
+      ((checkReductionFromG registry D next ctx r).map (·.length)).getD n,
+    age := goalAge ctx r, order := i, hypothesis := memo.hypothesisTarget ctx r }
 
 /-- **The moves `ms` at the leaf `ctx`, in the heuristic's order**: those that close the leaf at
 once first, as they come, then the others sorted stably by the heuristic's keys.  The search's
 own order (`Heuristic.searchOrder`) leaves them as they are. -/
-@[expose] def orderMoves (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
-    (ms : List (Reduction Sig × List (Supply × Ctx Sig))) :
+@[expose] def orderMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (memo : Memo Sig) (next : Supply) (ms : List (Reduction Sig × List (Supply × Ctx Sig))) :
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
   match D.heuristic.keys with
   | none => ms
   | some keys =>
       let wins := ms.filter (·.2.isEmpty)
       let rest := ms.filter (!·.2.isEmpty)
-      let cands := rest.zipIdx.map fun (m, i) => candidateOf memo ctx next m.1 m.2.length i
-      let ks := keys ⟨D.heuristic.lemma, memo.depth, ctx⟩ cands
+      let cands := rest.zipIdx.map fun (m, i) =>
+        candidateOf registry D memo ctx next m.1 m.2.length i
+      let info : LeafInfo Sig :=
+        { lemma := D.heuristic.lemma, depth := memo.depth, ctx := ctx,
+          symbolCases := D.heuristic.symbolCases, transparent := D.transparent.map (·.1),
+          unions := D.unions }
+      let ks := keys info cands
       let keyed := rest.zipIdx.map fun (m, i) => (m, ks.getD i [])
       wins ++ (keyed.mergeSort fun a b => keyGE a.2 b.2).map (·.1)
 
@@ -599,7 +731,7 @@ own order (`Heuristic.searchOrder`) leaves them as they are. -/
 @[expose] def pickedMoves (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) :
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
-  orderMoves D ctx memo next (acceptedMoves registry D ctx memo next)
+  orderMoves registry D ctx memo next (acceptedMoves registry D ctx memo next)
 
 /-- Fold sibling branch results (AND): all must succeed; otherwise the open leaves of every
 branch that fails, with the step `r` taken at `ctx`, whose supply is `next` (with `n` cases),

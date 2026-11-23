@@ -1,0 +1,10 @@
+// Tamarin 1.12.0, `tamarin-prover --prove=helpingSecrecy LAK06.spthy`, the saved proof of `helpingSecrecy`
+// model: LAK06.spthy (Tamarin, examples/csf18-xor)
+lemma helpingSecrecy [reuse]:
+  all-traces "∀ k #i. (Create( k ) @ #i) ⇒ (¬(∃ #j. K( k ) @ #j))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ k #i. (Create( k ) @ #i) ∧ ∃ #j. (K( k ) @ #j)"
+*/
+simplify
+by solve( !KU( ~k ) @ #vk )

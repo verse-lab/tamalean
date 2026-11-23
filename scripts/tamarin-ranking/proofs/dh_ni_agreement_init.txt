@@ -1,0 +1,35 @@
+// Tamarin 1.12.0, `tamarin-prover --prove=ni_agreement_init dh.spthy`, the saved proof of `ni_agreement_init`
+// model: dh.spthy (Tamigloo, viperproject/protocol-verification-refinement)
+lemma ni_agreement_init:
+  all-traces
+  "∀ A B x #i.
+    (Commit( 'I', 'R', <A, B, x> ) @ #i) ⇒
+    (((∃ #j. Running( 'I', 'R', <A, B, x> ) @ #j) ∨
+      (∃ #k. Corrupt( A ) @ #k)) ∨
+     (∃ #l. Corrupt( B ) @ #l))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ A B x #i.
+  (Commit( 'I', 'R', <A, B, x> ) @ #i)
+ ∧
+  (∀ #j. (Running( 'I', 'R', <A, B, x> ) @ #j) ⇒ ⊥) ∧
+  (∀ #k. (Corrupt( A ) @ #k) ⇒ ⊥) ∧
+  (∀ #l. (Corrupt( B ) @ #l) ⇒ ⊥)"
+*/
+simplify
+solve( Commit( 'I', 'R', <A, B, x> ) @ #i )
+  case Alice_recvAndSend
+  solve( St_Alice_1( ridA, A, B, skA, skB, x ) ▶₀ #i )
+    case Alice_send
+    solve( !KU( sign(format('0', $A.1, $A, 'g'^~x, Y), ~skA.1) ) @ #vk )
+      case Bob_recvAndSend
+      by contradiction /* from formulas */
+    next
+      case c_sign
+      solve( !KU( ~skA.1 ) @ #vk.2 )
+        case Corrupt_Ltk
+        by contradiction /* from formulas */
+      qed
+    qed
+  qed
+qed

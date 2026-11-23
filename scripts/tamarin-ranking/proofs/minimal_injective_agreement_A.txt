@@ -1,0 +1,82 @@
+// Tamarin 1.12.0, `tamarin-prover --prove=injective_agreement_A minimal.spthy`, the saved proof of `injective_agreement_A`
+// model: minimal.spthy (this repository)
+lemma injective_agreement_A:
+  all-traces
+  "∀ A B t #i.
+    (Commit( 'I', 'R', <A, B, t> ) @ #i) ⇒
+    (((∃ #j. Running( 'I', 'R', <A, B, t> ) @ #j) ∧
+      (∀ #ii. (Commit( 'I', 'R', <A, B, t> ) @ #ii) ⇒ (#i = #ii))) ∨
+     (∃ C #r. (Reveal( C ) @ #r) ∧ (Honest( C ) @ #i)))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ A B t #i.
+  (Commit( 'I', 'R', <A, B, t> ) @ #i)
+ ∧
+  (((∀ #j. (Running( 'I', 'R', <A, B, t> ) @ #j) ⇒ ⊥) ∨
+    (∃ #ii. (Commit( 'I', 'R', <A, B, t> ) @ #ii) ∧ ¬(#i = #ii)))) ∧
+  (∀ C #r. (Reveal( C ) @ #r) ∧ (Honest( C ) @ #i) ⇒ ⊥)"
+*/
+simplify
+solve( (∀ #j. (Running( 'I', 'R', <A, B, t> ) @ #j) ⇒ ⊥)  ∥
+       (∃ #ii. (Commit( 'I', 'R', <A, B, t> ) @ #ii) ∧ ¬(#i = #ii)) )
+  case case_1
+  solve( Commit( 'I', 'R', <A, B, t> ) @ #i )
+    case A_2_receive
+    solve( St_I_1( A, ~id, B, psk, ~n ) ▶₀ #i )
+      case I_1_send
+      solve( !KU( senc(<'2', h(~n)>, ~psk) ) @ #vk )
+        case B_2_send
+        by contradiction /* from formulas */
+      next
+        case c_senc
+        solve( !KU( ~psk ) @ #vk.2 )
+          case Reveal_psk
+          by contradiction /* from formulas */
+        qed
+      qed
+    qed
+  qed
+next
+  case case_2
+  solve( (#i < #ii)  ∥ (#ii < #i) )
+    case case_1
+    solve( Commit( 'I', 'R', <A, B, t> ) @ #i )
+      case A_2_receive
+      solve( St_I_1( A, ~id, B, psk, ~n ) ▶₀ #i )
+        case I_1_send
+        solve( Commit( 'I', 'R', <$A, $B, ~n> ) @ #ii )
+          case A_2_receive
+          solve( St_I_1( $A, ~id.1, $B, psk.1, ~n ) ▶₀ #ii )
+            case I_1_send
+            by contradiction /* cyclic */
+          qed
+        qed
+      qed
+    qed
+  next
+    case case_2
+    solve( Commit( 'I', 'R', <A, B, t> ) @ #i )
+      case A_2_receive
+      solve( St_I_1( A, ~id, B, psk, ~n ) ▶₀ #i )
+        case I_1_send
+        solve( Commit( 'I', 'R', <$A, $B, ~n> ) @ #ii )
+          case A_2_receive
+          solve( St_I_1( $A, ~id.1, $B, psk.1, ~n ) ▶₀ #ii )
+            case I_1_send
+            by contradiction /* cyclic */
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+/* All wellformedness checks were successful. */
+
+/*
+Generated from:
+Tamarin version 1.12.0
+Maude version 3.5.1
+Git revision: UNKNOWN, branch: UNKNOWN
+Compiled at: 2026-03-08 09:49:47.765662 UTC
+*/

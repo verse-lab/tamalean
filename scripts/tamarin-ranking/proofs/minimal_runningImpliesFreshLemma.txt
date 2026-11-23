@@ -1,0 +1,36 @@
+// Tamarin 1.12.0, `tamarin-prover --prove=runningImpliesFreshLemma minimal.spthy`, the saved proof of `runningImpliesFreshLemma`
+// model: minimal.spthy (this repository)
+lemma runningImpliesFreshLemma:
+  all-traces
+  "∀ S1 S2 I R n #i.
+    (Running( S1, S2, <I, R, n> ) @ #i) ⇒
+    ((∃ #j. Fresh( n ) @ #j) ∨
+     (∃ X #r. (Reveal( X ) @ #r) ∧ (Honest( X ) @ #i)))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ S1 S2 I R n #i.
+  (Running( S1, S2, <I, R, n> ) @ #i)
+ ∧
+  (∀ #j. (Fresh( n ) @ #j) ⇒ ⊥) ∧
+  (∀ X #r. (Reveal( X ) @ #r) ∧ (Honest( X ) @ #i) ⇒ ⊥)"
+*/
+simplify
+solve( Running( S1, S2, <I, R, n> ) @ #i )
+  case B_2_send
+  solve( St_R_1( R, ~id, I, psk, n ) ▶₀ #i )
+    case R_1_receive
+    solve( !KU( senc(<'1', n>, ~psk) ) @ #vk )
+      case I_1_send
+      by contradiction /* from formulas */
+    next
+      case c_senc
+      solve( !KU( ~psk ) @ #vk.2 )
+        case Reveal_psk
+        by contradiction /* from formulas */
+      qed
+    qed
+  qed
+next
+  case I_1_send
+  by contradiction /* from formulas */
+qed

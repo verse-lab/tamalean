@@ -626,6 +626,18 @@ theorem mem_of_mem_filterMap_searchAccept {registry : GRuleRegistry Sig}
   rw [searchAccept_fst hm]
   exact hr
 
+/-- **Every move of the later tiers supplies data that pass the search's tests**
+(`laterTierMoves`): each generator proposes only such moves. -/
+theorem dck_of_mem_laterTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
+    (h : r ∈ laterTierMoves registry D ctx memo next) : r.dataChecked = true :=
+  of_mem_laterTierMoves (fun _ hr => dck_of_mem_variantEquationMoves hr)
+    (fun _ hr => dck_of_mem_completionMoves hr) (fun _ _ _ hr => dck_of_mem_rawAttackerMoves hr)
+    (fun _ _ _ hr => dck_of_mem_producerMoves hr) (fun _ hr => dck_of_mem_chainMoves hr)
+    (fun _ hr => dck_of_mem_supplyMoves hr)
+    (fun _ hr => by obtain ⟨_, _, rfl⟩ := mem_actionMoves hr; rfl)
+    (fun _ hr => dck_of_mem_explainMoves hr) (fun _ hr => dck_of_mem_provenanceMoves hr) h
+
 /-- **Every move `rankedMoves` offers supplies data that pass the search's tests**
 (`Reduction.dataChecked`: no destructor, every application at its arity): each generator proposes
 only such moves. -/
@@ -692,6 +704,21 @@ theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig}
   have hchase := hacc (chaseMoves registry D ctx memo next)
     fun _ hr => dck_of_mem_chaseMoves hr
   split at h
+  · -- the moves of every tier at once
+    refine of_mem_acrossTierMoves (Q := fun m => m.1.dataChecked = true) ?_ ?_ ?_ ?_ h
+    · intro r m hm hr
+      rw [searchAccept_fst hm]
+      rcases hr with hr | hr | hr
+      · exact dck_of_mem_splitAtomsMoves hr
+      · exact dck_of_mem_splitEqMoves hr
+      · exact dck_of_mem_laterTierMoves hr
+    · intro m' hm'
+      obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm'
+      rw [searchAccept_fst hm]
+      exact dck_of_mem_chaseMoves hr
+    · exact fun _ hm => dck_of_evaluationMove? hm
+    · exact fun _ _ hr _ => dck_of_saturationStep? hr
+  split at h
   · rcases List.mem_append.mp h with h | h
     · exact hchase (List.mem_filter.mp h).1
     · exact hchase (List.mem_filter.mp h).1
@@ -721,6 +748,39 @@ theorem acceptedMoves_eq_rankedMoves {registry : GRuleRegistry Sig}
   List.filter_eq_self.mpr fun _ h => dck_of_mem_rankedMoves h
 
 /-! ## The tiers of `rankedMoves` -/
+
+/-- **Where a heuristic that ranks across tiers is offered no move, no tier offers one**
+(`acrossTierMoves`): the chases `all` are none, the instance
+past `reuseChainBound` is not taken, and the acceptance `accept` keeps no move of the later
+tiers' generators. -/
+theorem acrossTierMoves_eq_nil {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
+    {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
+    {all : List (Reduction Sig × List (Supply × Ctx Sig))}
+    (h : acrossTierMoves registry D ctx memo next accept all = []) :
+    all = [] ∧
+      ((saturationStep? registry ctx memo next (chainBound := false)).bind fun r =>
+        (prunedCases registry next ctx r).map fun ctxs => (r, ctxs)) = none ∧
+      ∀ r ∈ laterTierMoves registry D ctx memo next, accept r = none := by
+  unfold acrossTierMoves at h
+  simp only [List.append_eq_nil_iff] at h
+  obtain ⟨⟨⟨⟨-, hall⟩, -⟩, hinst⟩, hlater⟩ := h
+  subst hall
+  simp only [List.map_nil] at hlater
+  refine ⟨rfl, ?_, ?_⟩
+  · revert hinst
+    cases (saturationStep? registry ctx memo next (chainBound := false)).bind fun r =>
+      (prunedCases registry next ctx r).map fun ctxs => (r, ctxs) <;> simp
+  · intro r hr
+    cases ha : accept r with
+    | none => rfl
+    | some m =>
+        exfalso
+        have hm : m ∈ (keepFirst [] (laterTierMoves registry D ctx memo next)).filterMap
+            accept := List.mem_filterMap.mpr
+            ⟨r, (mem_keepFirst (seen := []) hr).resolve_right List.not_mem_nil, ha⟩
+        rw [hlater] at hm
+        cases hm
 
 /-- **Where `rankedMoves` offers no move, no tier from the chases on accepts one**: every tier
 before them offers its move alone where it has one, and so does every later tier where it accepts
@@ -776,6 +836,34 @@ theorem tiers_eq_nil {registry : GRuleRegistry Sig}
     obtain ⟨r, -, hr⟩ := Option.bind_eq_some_iff.mp hms
     obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr
     cases h
+  split at h
+  · -- the moves of every tier at once
+    obtain ⟨hall, hinst, hlater⟩ := acrossTierMoves_eq_nil h
+    have key : ∀ (rs : List (Reduction Sig)),
+        (∀ r ∈ rs, r ∈ laterTierMoves registry D ctx memo next) →
+        rs.filterMap (searchAccept registry D next ctx) = [] :=
+      fun rs hrs => List.filterMap_eq_nil_iff.mpr fun r hr => hlater r (hrs r hr)
+    have h0 := key (variantEquationMoves registry ctx memo) fun r hr => by
+      simp [laterTierMoves, hr]
+    have h1 := key (completionMoves registry ctx memo) fun r hr => by simp [laterTierMoves, hr]
+    have h2 := key (rawAttackerMoves registry D ctx memo next) fun r hr => by
+      simp [laterTierMoves, hr]
+    have h3 := key (producerMoves registry D ctx memo (bounded := false)) fun r hr => by
+      simp [laterTierMoves, hr]
+    have h4 := key (rawAttackerMoves registry D ctx memo next (bounded := false)) fun r hr => by
+      simp [laterTierMoves, hr]
+    have h5 := key (chainMoves registry ctx (backstops := false)) fun r hr => by
+      simp [laterTierMoves, hr]
+    have h6 := key (producerMoves registry D ctx memo (bounded := false) (backstops := false))
+      fun r hr => by simp [laterTierMoves, hr]
+    have h7 := key (rawAttackerMoves registry D ctx memo next (bounded := false)
+      (backstops := false)) fun r hr => by simp [laterTierMoves, hr]
+    have h8 := key (supplyMoves ctx) fun r hr => by simp [laterTierMoves, hr]
+    have h9 := key (actionMoves registry D ctx) fun r hr => by simp [laterTierMoves, hr]
+    have h10 := key (explainMoves registry D ctx) fun r hr => by simp [laterTierMoves, hr]
+    have h11 := key (provenanceMoves registry D ctx) fun r hr => by simp [laterTierMoves, hr]
+    refine ⟨hall, h0, h1, h2, ?_⟩
+    simp only [deferredMoves, backstopMoves, h3, h4, h5, h6, h7, h8, h9, h10, h11, hinst]
   split at h
   · rename_i hw
     simp only [Bool.not_eq_true', List.isEmpty_eq_false_iff] at hw

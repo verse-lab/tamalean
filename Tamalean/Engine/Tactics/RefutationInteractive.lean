@@ -4,6 +4,7 @@ public import Tamalean.Engine.Tactics.LeafAutomation
 public import Tamalean.Engine.Tactics.RegistryRecord
 public import Tamalean.Engine.Tactics.WitnessTactic
 public import Tamalean.Engine.Search.Driver
+public import Tamalean.Engine.Search.TamarinRanking
 public import Tamalean.Engine.Search.SearchGoals
 public import Tamalean.Engine.Search.Elimination
 public import Tamalean.Engine.Search.SolvedForm
@@ -116,16 +117,17 @@ register_option tamalean.nativeCheck : Bool := {
 /-- Whether the search substitutes a context's definitions as soon as it has them
 (`Reduction.substitute`, `CriteriaData.eagerSubstitution`), as it does for every model.
 `false` keeps the search that restates observations along an equation, for measurements. -/
-register_option tamalean.heuristic : String := {
-  defValue := ""
-  descr := "the built-in heuristic the search runs with instead of the registry's \
-    (`oldestFirst`, `fewestCases`, `reverse`; empty: the registry's); for measurements"
-}
-
 register_option tamalean.certifySubstitution : Bool := {
   defValue := true
   descr := "certify substitutes a context's definitions as soon as it has them (false: it \
     restates observations along an equation, as before; for measurements)"
+}
+
+register_option tamalean.heuristic : String := {
+  defValue := ""
+  descr := "the built-in heuristic the search runs with instead of the registry's \
+    (`oldestFirst`, `fewestCases`, `reverse`, `tamarinSmart`; empty: the registry's); for \
+    measurements"
 }
 
 /-- **Plan statistics**, off by default: with `set_option tamalean.certifyStats true`, `certify`,
@@ -142,6 +144,18 @@ register_option tamalean.certifyStats : Bool := {
   descr := "`certify` and `certify_leaf` log the size of the plan they check, and whether it is \
     checked over every trace or over non-redundant traces; for a trace `certify` builds, its \
     length and the kernel's time (measurements only)"
+}
+
+/-- **The plan in Tamarin's proof syntax**, off by default: with `set_option
+tamalean.certifyTrace true`, `certify`, `certify_all_traces` and `certify_leaf` log the plan they
+check, one line per step, as `solve( g )` for a goal Tamarin's ranking sees and the move's kind in
+brackets for one Tamarin's simplifier makes, and one line per case of a step with several, with
+the rules of the steps the case adds (`Search.tamarinTrace`).  For comparisons with the proofs
+Tamarin saves: the proof is the same. -/
+register_option tamalean.certifyTrace : Bool := {
+  defValue := false
+  descr := "`certify` and `certify_leaf` log the plan they check in Tamarin's proof syntax \
+    (comparisons with Tamarin's proofs only)"
 }
 
 /-- **The largest piece of a plan the kernel checks in one declaration**, in plan nodes.  The
@@ -967,6 +981,7 @@ def defaultHeuristic? (registry : Expr) : MetaM (Option Expr) := do
   | "oldestFirst" => return some (← mkAppOptM ``Heuristic.oldestFirst #[sig])
   | "fewestCases" => return some (← mkAppOptM ``Heuristic.fewestCases #[sig])
   | "reverse" => return some (← mkAppOptM ``Heuristic.reverse #[sig])
+  | "tamarinSmart" => return some (← mkAppOptM ``Heuristic.tamarinSmart #[sig, registry])
   | "" => pure ()
   | other => throwError "tamalean.heuristic: no built-in heuristic {other}"
   let some inst ← synthInstance? (← mkAppM ``DefaultHeuristic #[registry]) | return none
@@ -1014,8 +1029,11 @@ def leafData (tactic : String) (registry : Expr) (criteria? : Option Expr)
   let heuristic? ← match heuristic? with
     | some h => pure (some h)
     | none => defaultHeuristic? registry
+  -- with the cases of the model's sources where the heuristic reads them
   let D ← match heuristic? with
-    | some h => mkAppM ``CriteriaData.withHeuristic #[D, h]
+    | some h => do
+        let h ← mkAppM ``Tamalean.Core.Refutation.Search.Heuristic.withSources #[registry, D, h]
+        mkAppM ``CriteriaData.withHeuristic #[D, h]
     | none => pure D
   return { D, graph? }
 
@@ -2319,6 +2337,8 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     logInfo (leafPlanStats tacticName
       (if overEveryTrace then "every trace" else "non-redundant traces") d)
     logInfo (leafPlanCensus tacticName d)
+  if tamalean.certifyTrace.get (← getOptions) then
+    logInfo m!"{tacticName}: the plan in Tamarin's proof syntax:\n{"\n".intercalate d.trace.get}"
 
 /-- `certify_leaf [fuel] [using S] [with lemmas]` — seed the lemmas into the current
 interactive leaf (the registry's `DefaultLemmas` without a `with` clause; not those the leaf

@@ -429,6 +429,71 @@ theorem collisionCases_pruned {registry : GRuleRegistry Sig}
       · cases h
   exact key _ h
 
+/-! ## The moves of every tier at once -/
+
+/-- **A property of every move of the later tiers** (`laterTierMoves`), from the property of every
+move each of their generators proposes. -/
+theorem of_mem_laterTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {P : Reduction Sig → Prop}
+    (hvar : ∀ r ∈ variantEquationMoves registry ctx memo, P r)
+    (hcomp : ∀ r ∈ completionMoves registry ctx memo, P r)
+    (hraw : ∀ (b k : Bool), ∀ r ∈ rawAttackerMoves registry D ctx memo next b k, P r)
+    (hprod : ∀ (b k : Bool), ∀ r ∈ producerMoves registry D ctx memo b k, P r)
+    (hchain : ∀ r ∈ chainMoves registry ctx false, P r)
+    (hsup : ∀ r ∈ supplyMoves ctx, P r)
+    (hact : ∀ r ∈ actionMoves registry D ctx, P r)
+    (hexp : ∀ r ∈ explainMoves registry D ctx, P r)
+    (hprov : ∀ r ∈ provenanceMoves registry D ctx, P r)
+    {r : Reduction Sig} (h : r ∈ laterTierMoves registry D ctx memo next) : P r := by
+  simp only [laterTierMoves, List.mem_append, or_assoc] at h
+  rcases h with h | h | h | h | h | h | h | h | h | h | h | h
+  · exact hvar r h
+  · exact hcomp r h
+  · exact hraw _ _ r h
+  · exact hprod _ _ r h
+  · exact hraw _ _ r h
+  · exact hchain r h
+  · exact hprod _ _ r h
+  · exact hraw _ _ r h
+  · exact hsup r h
+  · exact hact r h
+  · exact hexp r h
+  · exact hprov r h
+
+/-- **A property of every move a heuristic that ranks across tiers is offered**
+(`acrossTierMoves`), from the property of each kind of move there: the moves the acceptance
+`accept` keeps of the splits and of the later tiers' generators, the chases `all`, the evaluation
+by variants, and the instance past `reuseChainBound`. -/
+theorem of_mem_acrossTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
+    {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
+    {all : List (Reduction Sig × List (Supply × Ctx Sig))}
+    {Q : Reduction Sig × List (Supply × Ctx Sig) → Prop}
+    (hacc : ∀ r m, accept r = some m →
+      r ∈ splitAtomsMoves registry ctx ∨ r ∈ splitEqMoves registry ctx ∨
+        r ∈ laterTierMoves registry D ctx memo next → Q m)
+    (hall : ∀ m ∈ all, Q m)
+    (heval : ∀ m, evaluationMove? registry ctx next = some m → Q m)
+    (hinst : ∀ r cs, saturationStep? registry ctx memo next (chainBound := false) = some r →
+      prunedCases registry next ctx r = some cs → Q (r, cs))
+    {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : m ∈ acrossTierMoves registry D ctx memo next accept all) : Q m := by
+  unfold acrossTierMoves at h
+  simp only [List.mem_append, or_assoc] at h
+  rcases h with h | h | h | h | h
+  · split at h
+    · obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp h
+      exact hacc r m hm (Or.inr (Or.inl hr))
+    · obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp h
+      exact hacc r m hm (Or.inl hr)
+  · exact hall m h
+  · exact heval m (Option.mem_toList.mp h)
+  · obtain ⟨r, hr, hr'⟩ := Option.bind_eq_some_iff.mp (Option.mem_toList.mp h)
+    obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hr'
+    exact hinst r cs hr hcs
+  · obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp h
+    exact hacc r m hm (Or.inr (Or.inr (mem_of_mem_keepFirst hr)))
+
 /-- **Every move the search takes is checked**: each move `acceptedMoves` offers comes with the
 cases the checker over the traces the criteria keep gives it, without those the syntactic closer
 closes (`prunedCasesR`).  The tiers that take a move by a test of their own (a substitution, a
@@ -498,6 +563,16 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
     rw [List.mem_singleton.mp h]
     exact prunedCasesR_of_prunedCases (ne_solveAction_of_saturationStep? hr)
       (ne_solvePremise_of_saturationStep? hr) hcs
+  split at h
+  · -- the moves of every tier at once
+    refine of_mem_acrossTierMoves
+      (Q := fun m => prunedCasesR registry D next ctx m.1 = some m.2) ?_ ?_ ?_ ?_ h
+    · intro r m hm _
+      exact mem_filterMap_accept (List.mem_filterMap.mpr ⟨r, List.mem_singleton_self r, hm⟩)
+    · exact fun _ hm => mem_filterMap_accept hm
+    · exact fun _ hm => evaluationMove?_pruned hm
+    · exact fun _ _ hr hcs => prunedCasesR_of_prunedCases (ne_solveAction_of_saturationStep? hr)
+        (ne_solvePremise_of_saturationStep? hr) hcs
   split at h
   · rcases List.mem_append.mp h with h | h
     · exact mem_filterMap_accept ((List.mem_filter.mp h).1)

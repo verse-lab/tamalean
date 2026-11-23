@@ -78,6 +78,7 @@ public import Tamalean.Engine.Search.TraceInduction
 public import Tamalean.Engine.Search.SolvedCheck
 public import Tamalean.Engine.Search.SolvedForm
 public import Tamalean.Engine.Search.SourceUnfold
+public import Tamalean.Engine.Search.TamarinRanking
 public import Tamalean.Engine.Search.WitnessDiagnosis
 public import Tamalean.Engine.Syntax.Attacker
 public import Tamalean.Engine.Syntax.Deconstruction

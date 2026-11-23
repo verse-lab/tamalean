@@ -614,6 +614,10 @@ theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig}
   · rfl
   exfalso
   split at hall
+  · -- the moves of every tier at once, the chases among them
+    unfold acrossTierMoves at hall
+    exact hall m (by simp only [List.mem_append, or_assoc]; exact .inr (.inl hm)) hd
+  split at hall
   · refine hall m ?_ hd
     by_cases hw : m.2.isEmpty
     · exact List.mem_append_left _ (List.mem_filter.mpr ⟨hm, hw⟩)
