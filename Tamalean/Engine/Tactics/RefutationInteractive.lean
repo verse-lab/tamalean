@@ -150,12 +150,17 @@ with the plan.  A plan of more nodes than this is cut into pieces of at most thi
 it can be (`pieceCuts`): each piece is checked in an auxiliary theorem of its own, and the plan
 above it closes the context the piece starts from by that theorem (`checkLeafPlanPiece_sound`),
 so the kernel's memory is bounded by the largest piece.  A plan of at most this many nodes is
-checked whole, in the declaration of the goal, as it is with `0`. -/
+checked whole, in the declaration of the goal, as it is with `0`, and so is a plan whose pieces'
+contexts the search cannot compute (trace class `tamalean.kernelPieces`). -/
 register_option tamalean.kernelPieceNodes : Nat := {
   defValue := 200
   descr := "the kernel checks a plan the tactics close a goal with in pieces of at most this many \
     nodes, one auxiliary theorem each, when it has more (0: every plan whole)"
 }
+
+/-- Where `tamalean.kernelPieceNodes` asks for pieces but the plan is checked whole, because the
+search cannot compute the contexts its pieces start from. -/
+initialize Lean.registerTraceClass `tamalean.kernelPieces
 
 namespace Tamalean.Core.Refutation.Interactive
 
@@ -1204,7 +1209,10 @@ carries to the case bounds that context, and `checkLeafPlanFrom` accepts the pie
 the contexts of the pieces cut out of it in turn as its leaves; the supply and the context are
 written out, as the search computes them (`Search.reachAt`).  The leaf above is closed by that
 theorem (`checkLeafPlanPiece_sound`).  So every piece is checked by the kernel, in a declaration
-of its own, and the kernel's memory is bounded by the largest piece. -/
+of its own, and the kernel's memory is bounded by the largest piece.  Where the search cannot
+compute the contexts of the pieces (`Search.reachAt` fails at a position, or a context does not
+encode), the plan is checked whole, as with the option at `0`, with a message in the trace class
+`tamalean.kernelPieces`. -/
 
 /-- **Where the kernel's check of a plan is cut** (`tamalean.kernelPieceNodes`): the positions of
 the sub-plans cut out, each a case of a reduction, given by the indices of the cases taken from the
@@ -1293,12 +1301,17 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
     synthInstance (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
       #[none, none, some R, some A.ev])
   -- the cases cut out of the plan, each checked as a piece of its own
-  let cuts := if native || bound == 0 || data.nodes ≤ bound then #[]
+  let cuts₀ := if native || bound == 0 || data.nodes ≤ bound then #[]
     else (pieceCuts bound #[] data.plan).2.2
-  let reached ← if cuts.isEmpty then pure #[] else
-    match data.reach (cuts.toList.map (·.toList)) with
-    | some r => pure r.toArray
-    | none => throwError "{sc.tacticName}: the contexts of the plan's pieces could not be computed"
+  -- the supply and the context each piece starts from, as the search computes them; where it
+  -- cannot, the plan is checked whole, as with the option at `0`
+  let (cuts, reached) ← if cuts₀.isEmpty then pure (#[], #[]) else
+    match data.reach (cuts₀.toList.map (·.toList)) with
+    | some r => pure (cuts₀, r.toArray)
+    | none =>
+        trace[tamalean.kernelPieces] "{sc.tacticName}: the contexts of the plan's pieces could \
+          not be computed; the kernel checks the plan of {data.nodes} nodes whole"
+        pure (#[], #[])
   let mut starts : Std.HashMap (Array Nat) (Expr × Expr) := {}
   for q in cuts, (next, cs) in reached do
     let csE ← cs.mapM fun c => constraintE sc registry c
