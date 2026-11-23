@@ -15,7 +15,8 @@ What is checked here, by the kernel:
 * **the table of heads** of the DH group on patterns and concrete terms (`mayHead`): an
   exponentiation over a name is no product, a product of names is no exponentiation, a
   free constructor keeps its head, and a metavariable the context does not pin may be anything.
-  `mayBeHeaded`, which has no table, accepts every head at a symbol of the theory;
+  `mayBeHeaded`, which has no table of heads, reads the table of variants of `exp`, and rules out
+  the product as well;
 * **the free carrier's table** (`HeadTable.all`), which is argument-wise everywhere;
 * **`chainMayReach`**, Tamarin's `possibleRootSyms`: a chain from `'g'^(~x*~y)` reaches an
   exponentiation, never a product, and a chain from a pair reaches what the pair holds;
@@ -82,8 +83,10 @@ example : mayHead T H [⟨0⟩] .exp (expP (mv 0) (mv 1)) = true ∧
     mayHead T H [] .mult (expP (mv 0) (mv 1)) = true ∧
     mayHead T H [] .h (expP (mv 0) (mv 1)) = true := by decide +kernel
 
-/-- `mayBeHeaded`, which reads no table, accepts a product there. -/
-example : mayBeHeaded T [⟨0⟩] .mult (expP (mv 0) (mv 1)) = true := by decide +kernel
+/-- `mayBeHeaded`, which reads no table of heads, rules out a product there by the table of
+variants of `exp` (`tableMayHead`): the base `?0` is a name, so of the five cases only the unit
+exponent's, whose result is the name, and the irreducible one's, an exponentiation, remain. -/
+example : mayBeHeaded T [⟨0⟩] .mult (expP (mv 0) (mv 1)) = false := by decide +kernel
 
 /-- **A product or an inverse of names is a Lankford normal form**: a product, an inverse, or
 `one`, never an exponentiation or a free constructor. -/

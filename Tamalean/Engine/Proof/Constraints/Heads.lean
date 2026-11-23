@@ -35,8 +35,9 @@ From the table, three Booleans, each sound under every valuation that gives the 
 * `mayOpen T H atoms g p`: the normal form of `p`'s instance may have an application of `g` at
   an open position;
 * `mayHead T H atoms g p`: the normal form of `p`'s instance may have the root `g`.
-  `Refutation.Checker.mayBeHeaded` (`SortedClash.lean`) answers the same question with no table,
-  so it accepts every head at a symbol of the theory;
+  `Refutation.Checker.mayBeHeaded` (`SortedClash.lean`) answers the same question with no table
+  of heads, from the alien-head law and the carrier's tables of variants (`tableMayHead`), so it
+  accepts every head at a symbol of the theory whose table does not rule it out;
 * `chainMayReach T H atoms o g`: a chain of deconstruction steps from `KD` of `o`'s instance
   may end at an application of `g`.  Tamarin's `possibleRootSyms`, which its contradiction
   `hasImpossibleChain` reads (`lib/theory/src/Theory/Constraint/Solver/Contradictions.hs`).

@@ -50,14 +50,15 @@ A case one of the search's closers closes at once (`leafHint`) is a closed leaf,
 
 **Goals in normal form.**  The goal of a symbol with a table of variants in the carrier says that
 the application is irreducible (`tableGoals`): `KU(exp(?0, ?1))` with
-`irreducible (exp(?0, ?1))`, Tamarin's goal in normal form.  So the cases of an entry are those of
-an exponentiation: a branch in which a step concludes a term of another head, a pair, a name, a
-signature, is closed at once by the closer that compares the heads (`irreducibleHead`), which
-the kernel evaluates; and one in which a construction at `inv` would conclude it is closed once
-the construction's node is marked irreducible too, as is one in which a construction at `mult`
-would, once that node is marked irreducible up to the arrangement of its factors
-(`constructionNormal`, by the closing suffix of the search that drops a branch).  The symbols of
-a group the carrier records (`mult`, `inv`, xor's `⊕`) get no entry.
+`irreducible (exp(?0, ?1))`, Tamarin's goal in normal form, and at the head of a ground equation
+`KU(verify(?0, …))` with `irreducible (verify(?0, …))`.  So the cases of an entry are those of an
+application of its symbol: a branch in which a step concludes a term of another head, a pair, a
+name, a signature, `true()`, is closed at once by the closer that compares the heads
+(`irreducibleHead`), which the kernel evaluates; at `exp`, one in which a construction at `inv`
+would conclude it is closed once the construction's node is marked irreducible too, as is one in
+which a construction at `mult` would, once that node is marked irreducible up to the arrangement
+of its factors (`constructionNormal`, by the closing suffix of the search that drops a branch).
+The symbols of a group the carrier records (`mult`, `inv`, xor's `⊕`) get no entry.
 
 **Dropping a branch.**  Where the unfolding has no move left, the bounded search
 (`goGreedyBudget`, so that attacker facts no source abstracts go by the rules and by
@@ -131,12 +132,12 @@ inverse of each (Diffie–Hellman's `mult` and `inv`, xor's `⊕`). -/
 
 /-- **The bare goal of the pattern `q`**, as a model's table has it: `KU(q)`; for a metavariable,
 the goal of a fresh name; for an application of a symbol with a table of variants in the carrier
-that splits more than equations (`splitVariantsOf`), with the condition that `q` is irreducible
-(see `tableGoals`). -/
+(`variantsOf`: Diffie–Hellman's `exp`, the head of a ground equation), with the condition that `q`
+is irreducible (see `tableGoals`). -/
 @[expose] def patternGoal (T : GTheory Sig) (q : Sig.GTermPattern) : Ctx Sig :=
   match q with
   | .metaVar _ => bareGoal q true
-  | .func f ps => bareGoal q (normal := (splitVariantsOf T f ps.length).isSome)
+  | .func f ps => bareGoal q (normal := (variantsOf T f ps.length).isSome)
   | _ => bareGoal q
 
 /-- **The goals of a model's table**: `KU(f(?0, …, ?(n−1)))` for every symbol `f` of the signature
@@ -145,13 +146,15 @@ head or a union, whose `KU` is never solved), and is no symbol of a group the ca
 (`groupSymbols`); and `KU(?0)` for a fresh name `?0`.
 
 **Goals in normal form.**  A pattern stands for the normal forms of its instances, so
-`KU(exp(?0, ?1))` alone holds of every message: `exp(t, one)` is `t`.  Where the carrier has a
-table of variants for `f` that splits more than equations (Diffie–Hellman's `exp`,
-`splitVariantsOf`), the goal also says that `f(?0, …)` is
-irreducible, as Tamarin's goal is a term in normal form (its normal-form condition N1): the
-entry then covers only the instances that are applications of `f`, and a use supplies the
-condition from the variant split the search makes before it chases the `KU`
-(`Search.kuSplit?`).  A symbol without such a table, at which the carrier normalizes
+`KU(exp(?0, ?1))` alone holds of every message: `exp(t, one)` is `t`; and `KU(verify(?0, …))`,
+at the head of a ground equation, holds of `true()` too.  Where the carrier has a table of
+variants for `f` (`variantsOf`: Diffie–Hellman's `exp`, the head of a ground equation), the goal
+also says that `f(?0, …)` is irreducible, as Tamarin's goal is a term in normal form (its
+normal-form condition N1): the entry then covers only the instances that are applications of
+`f`, and a use supplies the condition from the variant split the search makes before it chases
+the `KU` (`Search.kuSplit?`), also at the table of a ground equation's head, which the search
+splits otherwise only where an equation has the application for a side
+(`SymbolVariants.equationsOnly`).  A symbol without a table, at which the carrier normalizes
 argument-wise, needs none.  A group's symbols get no entry: no use could establish their
 condition, and Tamarin has no sources for its implicit symbols `*` and `inv` either; their `KU`
 is solved by the rules. -/

@@ -117,11 +117,6 @@ or they have one head and the open comparison identifies them. -/
 def sameValue (T : GTheory Sig) (p q : Sig.GTermPattern) : Bool :=
   decide (p = q) || (decide (patHead p = patHead q) && openEq T p q)
 
-/-- The carrier's table of variants for `f` applied to `n` arguments, if it has one. -/
-def variantsOf (T : GTheory Sig) (f : Sig.FunSym) (n : Nat) :
-    Option (SymbolVariants Sig.toGTermSignature) :=
-  T.variants.find? fun V => decide (V.sym = f) && V.arity == n
-
 /-- The carrier's table for `f` at `n` arguments, if it has one the search splits more than
 equations on (`SymbolVariants.equationsOnly`). -/
 def splitVariantsOf (T : GTheory Sig) (f : Sig.FunSym) (n : Nat) :
@@ -291,19 +286,6 @@ def variantSubst (T : GTheory Sig) (k : Nat) (cargs args : List Sig.GTermPattern
   match (cargs.zip args).find? fun pa => decide (pa.1 = .metaVar m) && evalNormal T pa.2 with
   | some pa => pa.2
   | none => .metaVar ⟨k + m.val⟩
-
-/-- **The head the normal form of a variant's argument pattern has**, when it surely has one: the
-pattern's own head when the carrier normalizes argument-wise there or the pattern is a
-normal-form pattern of the variant, and the head of its normal form when it is closed.  A name
-is its own normal form, with no head. -/
-def variantArgHead (T : GTheory Sig) (c : Variant Sig.toGTermSignature) :
-    Sig.GTermPattern → Option Sig.FunSym
-  | .func g as =>
-      if T.argwise g || c.normal.contains (.func g as) then some g
-      else if (GTermPattern.func g as).metas.isEmpty then
-        headOf (T.normTerm ((GTermPattern.func g as).eval fun _ => .const ""))
-      else none
-  | .fresh _ | .const _ | .metaVar _ => none
 
 /-- **A variant no solution reaches**: an equation of an argument with the variant's argument
 pattern cannot hold.  The two clash by the theory's clash test, or the pattern's normal form has

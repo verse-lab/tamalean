@@ -11,14 +11,19 @@ such branches, with the offending equation retained, and the syntactic closer ca
 them under a theory with collapse rules (where a function application *can* normalize to an
 atom, so "fresh ≠ function" is switched off carrier-wide).
 
-`sortedClash` closes them with two per-symbol facts the carrier certifies:
+`sortedClash` closes them with three per-symbol facts the carrier certifies:
 
 * **argument-wise heads keep their head**: at a symbol with `GTheory.argwise f`, the normal
   form of `f(…)` is `f` applied to the normalized arguments — never an atom, and never
   another head;
 * **the alien-head law** (`GTheory.alienOpaque_sound`): at a symbol of the theory, a
   foreign-headed normal form is a subterm of some normalized argument.  So a theory term
-  whose arguments are atoms can never normalize to `sign(…)`.
+  whose arguments are atoms can never normalize to `sign(…)`;
+* **the heads of a table's results** (`GTheory.variants_sound`): at a symbol with a table of
+  variants, the normal form of an application is that of a case's result, so its root is one
+  the results of the cases its arguments allow may have (`tableMayHead`).  So the head of a
+  ground equation, `verify(…)`, never normalizes to anything but `verify(…)` or `true()`, and
+  `'g'^x` never to `verify(…)`.
 
 Atoms are read off the context: a metavariable with an `isFresh`/`isConst` condition.  The
 context's equations are substituted first (`OpenEquality`), so `isFresh(?k)` with
@@ -70,17 +75,85 @@ def mayContainList (T : GTheory Sig) (atoms : List TermMetaId) (g : Sig.FunSym) 
 
 end
 
+/-- The carrier's table of variants for `f` applied to `n` arguments, if it has one. -/
+def variantsOf (T : GTheory Sig) (f : Sig.FunSym) (n : Nat) :
+    Option (SymbolVariants Sig.toGTermSignature) :=
+  T.variants.find? fun V => decide (V.sym = f) && V.arity == n
+
+/-- **The head the normal form of a variant's argument pattern has**, when it surely has one: the
+pattern's own head when the carrier normalizes argument-wise there or the pattern is a
+normal-form pattern of the variant, and the head of its normal form when it is closed.  A name
+is its own normal form, with no head. -/
+def variantArgHead (T : GTheory Sig) (c : Variant Sig.toGTermSignature) :
+    Sig.GTermPattern → Option Sig.FunSym
+  | .func g as =>
+      if T.argwise g || c.normal.contains (.func g as) then some g
+      else if (GTermPattern.func g as).metas.isEmpty then
+        headOf (T.normTerm ((GTermPattern.func g as).eval fun _ => .const ""))
+      else none
+  | .fresh _ | .const _ | .metaVar _ => none
+
+/-- **What the shape of `p` says of the root of its normal forms**, given that the metavariables in
+`atoms` denote atoms: `some none` where every one is an atom (a name, or such a metavariable),
+`some (some h)` where every one is an application of `h` (an application of a symbol `h` at
+which the carrier normalizes argument-wise), and `none` where the shape does not say. -/
+def shapeHead? (T : GTheory Sig) (atoms : List TermMetaId) :
+    Sig.GTermPattern → Option (Option Sig.FunSym)
+  | .fresh _ | .const _ => some none
+  | .metaVar m => if atoms.contains m then some none else none
+  | .func h _ => if T.argwise h then some (some h) else none
+
+/-- **A case of a table no instance of `f(args)` takes**: the shape of an argument says the root of
+its normal forms (`shapeHead?`), and the case's pattern for it has another head
+(`variantArgHead`).  `'g'^x` takes no case of `exp` whose base is `DH-neutral` or an
+exponentiation. -/
+def caseExcluded (T : GTheory Sig) (atoms : List TermMetaId) (args : List Sig.GTermPattern)
+    (c : Variant Sig.toGTermSignature) : Bool :=
+  (args.zip c.args).any fun ap => match variantArgHead T c ap.2, shapeHead? T atoms ap.1 with
+    | some h, some k => !decide (k = some h)
+    | _, _ => false
+
+/-- **The result of a case may have the root `g`**, at the arguments `args`: where the result is
+one of the case's argument patterns, by the shape of that argument (`shapeHead?`), and by the head
+the result surely has (`variantArgHead`); where neither says, it may.  The result `?0` of the
+case of `exp(?0, one)` is the base: `'g'^x` normalizes to `'g'` there, an atom. -/
+def caseMayHead (T : GTheory Sig) (atoms : List TermMetaId) (g : Sig.FunSym)
+    (args : List Sig.GTermPattern) (c : Variant Sig.toGTermSignature) : Bool :=
+  (match (c.args.zip args).find? (fun pa => decide (pa.1 = c.result)) with
+    | some pa => match shapeHead? T atoms pa.2 with
+        | some k => decide (k = some g)
+        | none => true
+    | none => true) &&
+  (match variantArgHead T c c.result with
+    | some h => decide (h = g)
+    | none => true)
+
+/-- **The table of `f` allows the root `g` for `f(args)`**: `f` has no table of variants at the
+number of `args` (`variantsOf`), or a case of it that `f(args)` may take (`caseExcluded`) has a
+result that may have the root `g` (`caseMayHead`).  By the table's law an application normalizes
+as the result of a case does, so where the table does not allow `g`, `f(args)` never normalizes
+to an application of `g`.  At the head of a ground equation, whose table is the rule's two cases
+(`GroundRules.ruleVariants`), the roots allowed are the head itself and the head of the
+right-hand side: `verify(…)` normalizes to `verify(…)` or to `true()`, never to `senc(…)`.  And
+`'g'^x` normalizes to `'g'` or to an exponentiation, never to `verify(…)`. -/
+def tableMayHead (T : GTheory Sig) (atoms : List TermMetaId) (f g : Sig.FunSym)
+    (args : List Sig.GTermPattern) : Bool :=
+  match variantsOf T f args.length with
+  | some V => V.cases.any fun c => !caseExcluded T atoms args c && caseMayHead T atoms g args c
+  | none => true
+
 /-- Whether the normal form of `p` may be `g`-headed, given that the metavariables in `atoms`
 denote atoms.  At a symbol of the theory, the alien-head law reduces the question to the
-arguments. -/
+arguments; at a symbol with a table of variants, the table bounds the answer (`tableMayHead`),
+read only where the law leaves it open. -/
 def mayBeHeaded (T : GTheory Sig) (atoms : List TermMetaId) (g : Sig.FunSym) :
     Sig.GTermPattern → Bool
   | .metaVar m => !atoms.contains m
   | .fresh _ | .const _ => false
   | .func f args =>
       if T.argwise f then decide (f = g)
-      else if !T.alienOpaque f && T.alienOpaque g then args.any (mayContain T atoms g)
-      else true
+      else (if !T.alienOpaque f && T.alienOpaque g then args.any (mayContain T atoms g) else true)
+        && tableMayHead T atoms f g args
 
 /-! ## The closer -/
 

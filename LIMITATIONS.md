@@ -730,19 +730,27 @@ there yet:
   an entry, through a bounded number of edges; an entry of a premise goal is a
   graph source, which the format admits, §1.4) and none for a destructor;
 - **goals in normal form**: an entry of a symbol with a table of variants
-  (Diffie–Hellman's `exp`) has the goal `KU(exp(?0, ?1))` with
-  `irreducible (exp(?0, ?1))` (`Search.tableGoals`), as Tamarin's goal is a
-  term in normal form: without it the entry covers every message
-  (`exp(t, one) = t`). A use needs the condition in the using context, which
-  the variant split before a `KU` is chased adds (`Search.kuSplit?`, which
-  makes the split of a term with one case too where such an entry exists).
+  (Diffie–Hellman's `exp`, the head of a ground equation) has the goal
+  `KU(exp(?0, ?1))` with `irreducible (exp(?0, ?1))` (`Search.tableGoals`), as
+  Tamarin's goal is a term in normal form: without it the entry covers every
+  message (`exp(t, one) = t`), and the entry of `verify(?0, …)` every message
+  `true()` too. A use needs the condition in the using context, which the
+  variant split before a `KU` is chased adds (`Search.kuSplit?`, which makes
+  the split of a term with one case too where such an entry exists, and the
+  split at a ground equation's head, whose table the search otherwise splits
+  on equations only).
   Where a use's pattern for `?1` is a product, the renaming of a case's
   condition is safe all the same: a metavariable under the goal's own
   condition has a normal-form value, by the carrier's subterm law
   (`GTheory.subtermNormal`, `SourceEntry.normalMetas`). An entry declines
   where a substitution dropped the condition (the substitute of a definition
   must have normal-form instances by its shape to keep it), and the search
-  then solves the `KU` by the rules;
+  then solves the `KU` by the rules. A goal with the condition is not one of
+  formulas and sort conditions only, so its entry is outside the completeness
+  statements' scope (`SourceEntry.inScopeB`): a model's own table leaves it
+  out, and a table of the goals asked for keeps it. A signing model's own
+  table has no entry for `verify`, and the search solves such a `KU` by the
+  rules after the split (`Tamalean/Test/Search/GroundTables.lean`);
 - **no entries for the symbols of a recorded group** (`mult`, `inv`, xor's `⊕`)
   **or for union symbols** (`Search.groupSymbols`): no use could establish
   their normal-form condition, and Tamarin has no sources for its implicit
@@ -1420,7 +1428,8 @@ The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
   (`irreducibleClash`). A term whose arguments' sorts leave it one case, its own (`'g'^~x`
   with `~x` fresh, `oneCase`), is not split, unless a source table has an entry for its
   symbol in normal form, as a graph source (`sourceNeedsNormal`), whose use needs the condition
-  the split adds;
+  the split adds. Such an entry makes the split at the head of a ground equation too, whose
+  table the search otherwise splits on equations only;
   nor is one a normal-form condition marks. The
   secrecy of `Y^~x` in `dh_received_key.spthy` is false, and `certify` finds the attack, where
   it stopped at `rawChaseBound` before, its first case, a `coerce`, followed through other
@@ -1679,7 +1688,9 @@ Currently supported:
   the variant's result (`defVariants`, `sortVariants`, §1.2);
 - contradictions compared modulo the equational theory after substituting the
   context's own equations (`openContra`), a sort condition or equation that
-  the theory's normal-form heads rule out (`sortedClash`), and an equation that
+  the theory's normal-form heads rule out (`sortedClash`; at a symbol with a
+  table of variants, the roots the results of its cases allow, so that
+  `verify(…)` is never a signature and `'g'^x` never `verify(…)`), and an equation that
   pairwise-distinct fresh names cannot satisfy, or of two terms without
   metavariables whose normal forms differ, two different names among them,
   fresh or public (`atomDistinctClash`), as Tamarin's unification fails on two
@@ -3535,7 +3546,8 @@ fails with do not grow monotonically with the fuel. Under a
 ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
 module's documentation), and nothing is stated yet. Under a ground equation the search splits
 an equation with a side headed by the equation's head on that head's two variants, and only an
-equation (`SymbolVariants.equationsOnly`); a sort condition on such an application is closed
+equation (`SymbolVariants.equationsOnly`), or a `KU` of such an application where a source
+table's entry asks for it in normal form (`Search.kuSplit?`); a sort condition on such an application is closed
 by `variantSortClash`. A trace goal still runs over the model without the equation, and can
 lose an attack there: the trace it finds can be none over the model
 (`Tamalean/Test/Search/GroundTables.lean`).
@@ -4277,10 +4289,10 @@ then coerces `fst('c')` and sends it, and no trace that meets the criterion logs
 a trace that no elimination replaces. With the package, a model that sends
 `sign('m', 'k')` no longer has the trace that receives and coerces it, on which `certify`
 found an attack on `KU(sign('m', 'k')) @ i ⇒ ∃ j. KU('m') @ j & j < i`; Tamarin proves the
-lemma, and so does `certify` (`Tamalean/Test/Search/GroundTables.lean`): at the case where
-`ku_verify` logs the `KU` it splits `verify(?0, ?1, ?2) = sign('m', 'k')` on the two variants
-of the ground equation's head (`GroundRules.ruleVariants`: `verify(x, y, z)` normalizes to
-`true` or to itself), and both clash. Under
+lemma, and so does `certify` (`Tamalean/Test/Search/GroundTables.lean`): the case where
+`ku_verify` logs the `KU`, with `verify(?0, ?1, ?2) = sign('m', 'k')`, is closed at once by the
+heads of the ground equation's head's two variants (`GroundRules.ruleVariants`: `verify(x, y, z)`
+normalizes to `true` or to itself, `Checker.tableMayHead`). Under
 Diffie-Hellman or xor a theory-deconstruction rule (`d_exp`, `d_xor`) can conclude a message
 with a fresh name from a `KD` without one, so the elimination cannot remove the steps that
 read such a `KD`: the criterion's elimination is then the first pass of deconstruction before
