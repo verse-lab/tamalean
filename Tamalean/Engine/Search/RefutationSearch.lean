@@ -3179,10 +3179,11 @@ inside out, and whether a term above is rewritten is decided once, of that one s
 the other way round, `('g'^(~a·((~b·~c)·~a⁻¹)·~b⁻¹))^~x` in a fact would be rewritten whole into
 `'g'^(~c·~x)`, next to a node that has it as `('g'^~c)^~x`, and the two would stay apart.
 
-**Only where the reading declines the normal form.**  The checker writes every pattern as it
-reads it (`Reached.normal`), so a pattern that is its own open normal form has no subterm to
-rewrite, and the move looks only into the others: those whose normal form the reading declines
-(`normNodeTerm`).
+**Not into a rearrangement.**  A product whose factors are out of the normalizer's order, or
+bracketed another way, is no normal form, and its normal form has the same symbols and leaves
+(`rearranges`).  It is left as it is: nothing in it cancels, and a product that a rule's pattern
+builds cannot be reordered, so the order of the factors is not one spelling across a context
+whatever is rewritten.
 
 **A term a rule's own pattern builds, too.**  A node's premise is its rule's pattern under its
 instance, which the context stores nowhere, so the checker's reduction reaches the entries of the
@@ -3246,12 +3247,31 @@ def redexesList (T : GTheory Sig) : List Sig.GTermPattern → List Sig.GTermPatt
   | p :: ps => redexes T p ++ redexesList T ps
 end
 
+mutual
+/-- The symbols and the leaves of a pattern, each as often as it occurs. -/
+def patTokens : Sig.GTermPattern → List Sig.GTermPattern
+  | .func f args => .func f [] :: patTokensList args
+  | p => [p]
+/-- `patTokens`, of each of the patterns. -/
+def patTokensList : List Sig.GTermPattern → List Sig.GTermPattern
+  | [] => []
+  | p :: ps => patTokens p ++ patTokensList ps
+end
+
+/-- **`q` is a rearrangement of `p`**: the two have the same symbols and leaves, each as often.
+The normal form of a product whose factors are out of the normalizer's order is one, and so is
+that of a product bracketed another way; that of a product in which two factors cancel, or of a
+tower of exponentiations, is not. -/
+def rearranges (p q : Sig.GTermPattern) : Bool :=
+  (patTokens p).isPerm (patTokens q)
+
 /-- **The rewriting move**, with its case, after a step that rewrote the context
 (`Memo.rewritten`): `normalize p q` for the first subterm `p` of the context's patterns that is
-not normal (`redexes`, innermost first), in a pattern that is not its own open normal form, with
-its normal form `q` read off the normalizer (`normPat`), where the rewriting changes the context.
-A case the syntactic closer closes is pruned, as every reduction's is (`prunedCase`).  `next` is
-the supply of `ctx`, which the case keeps.
+not normal (`redexes`, innermost first), with its normal form `q` read off the normalizer
+(`normPat`), where `q` is no rearrangement of `p` (`rearranges`) and the rewriting changes the
+context.  A case the syntactic closer
+closes is pruned, as every reduction's is (`prunedCase`).  `next` is the supply of `ctx`, which
+the case keeps.
 
 A subterm that mentions a variable bound by a formula of the context (`ctxBinders`) is skipped.
 Below its binder, a rewriting can drop the variable or bury it below a symbol the carrier does not
@@ -3266,14 +3286,13 @@ def normalizationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Me
   let T := registry.theory
   if !memo.rewritten then none else
   let bound := ctxBinders ctx
-  -- a pattern that is its own open normal form has no subterm to rewrite
-  (((ctx.flatMap constraintPatterns).filter fun p => normPat T p != p).eraseDups.flatMap
-    (redexes T)).eraseDups.findSome? fun p =>
+  ((ctx.flatMap constraintPatterns).eraseDups.flatMap (redexes T)).eraseDups.findSome? fun p =>
     let q := normPat T p
     -- a subterm with a bound variable is skipped; so is a normal form that applies a destructor
     -- its source does not, or a symbol at another arity than its own where its source does not
     -- (`Reduction.dataChecked`)
-    if p.metas.any bound.contains || !(Reduction.normalize p q).dataChecked then none else
+    if p.metas.any bound.contains || rearranges p q
+        || !(Reduction.normalize p q).dataChecked then none else
     match checkNormalizeReduction registry next ctx p q with
     | some [c] =>
         if c.2 == ctx then none

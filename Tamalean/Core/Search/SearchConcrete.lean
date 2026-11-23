@@ -374,8 +374,7 @@ theorem dac_of_normalizationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   obtain ⟨p, hp, h⟩ := List.exists_of_findSome?_eq_some h
   have hpk : p.passes ShapeTest.kept = true := by
     obtain ⟨q, hq, hpq⟩ := List.mem_flatMap.mp (List.mem_eraseDups.mp hp)
-    obtain ⟨c, hc, hqc⟩ :=
-      List.mem_flatMap.mp (List.mem_filter.mp (List.mem_eraseDups.mp hq)).1
+    obtain ⟨c, hc, hqc⟩ := List.mem_flatMap.mp (List.mem_eraseDups.mp hq)
     exact passes_of_mem_redexes q (passes_of_mem_constraintPatterns (hd.kept c hc) hqc) p hpq
   have hq := normPat_kept hlaw hpk
   rw [GTermPattern.passes_kept, Bool.and_eq_true] at hq

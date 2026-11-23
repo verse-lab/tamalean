@@ -301,14 +301,15 @@ private def moved (ctx : Ctx S) : Option (Ctx S) :=
 #guard ((moved [Constraint.observed (.K product) ⟨0⟩]).bind fun c =>
     Search.normalizationMove? registry c rewrote).isNone
 
--- a pattern that is its own open normal form is not looked into: the checker writes every
--- pattern so; `?8·?3`, out of the normalizer's order, is no normal form, and is rewritten
+-- not into a rearrangement: `?8·?3` is no normal form, and its normal form `?3·?8` has its
+-- symbols and leaves; it is left as it is
 #guard !openNormal registry.theory (multP (mv 8) (mv 3))
+#guard Search.rearranges (multP (mv 8) (mv 3)) (Search.normPat registry.theory (multP (mv 8) (mv 3)))
 #guard (Search.normalizationMove? registry
-  [Constraint.observed (.K (expP g (multP (mv 3) (mv 8)))) ⟨0⟩] rewrote).isNone
-#guard (Search.normalizationMove? registry
-  [Constraint.observed (.K (expP g (multP (mv 8) (mv 3)))) ⟨0⟩] rewrote).bind asRewrite
-    == some (multP (mv 8) (mv 3), multP (mv 3) (mv 8), 1)
+  [Constraint.observed (.K (expP g (multP (mv 8) (mv 3)))) ⟨0⟩] rewrote).isNone
+-- a cancellation and a tower are no rearrangements
+#guard !Search.rearranges cancelling (mv 3)
+#guard !Search.rearranges tower (expP g (multP (mv 1) (mv 2)))
 
 -- a tower that no node builds is rewritten
 #guard (Search.normalizationMove? registry [Constraint.observed (.K tower) ⟨0⟩] rewrote).bind
@@ -320,28 +321,67 @@ private def moved (ctx : Ctx S) : Option (Ctx S) :=
   [Constraint.observed (ikey (hP tower)) ⟨0⟩, .node ⟨0⟩ (initNode (expP g (mv 1)))]
   rewrote).bind asRewrite == some (tower, expP g (multP (mv 1) (mv 2)), 1)
 
-/-- A context with a product that cancels in an observation, as a context built by hand may
-have one, next to a node. -/
-private def cancellingCtx : Ctx S :=
+/-- `Init` with `Y` as `'g'^(?1·(?3·?1⁻¹))`, and its action as the context records it: the
+rule's tower over a product inside the instance. -/
+private def towerOverProduct : Ctx S :=
+  [Constraint.observed (ikey (hP (expP (expP g cancelling) (mv 2)))) ⟨0⟩,
+    .node ⟨0⟩ (initNode (expP g cancelling))]
+
+/-- The product is rewritten, in the instance and in the observation alike, and each is written
+in normal form: the observation has the tower's normal form, which is how the engine reads the
+node's action. -/
+example : moved towerOverProduct =
+    some [Constraint.observed (ikey (hP (expP g (multP (mv 2) (mv 3))))) ⟨0⟩,
+      .node ⟨0⟩ (initNode (expP g (mv 3)))] := by decide +kernel
+
+example : (initNode (expP g (mv 3))).actions = [ikey (hP (expP (expP g (mv 3)) (mv 2)))] := by
+  decide +kernel
+
+-- …and then nothing is left to rewrite
+#guard ((moved towerOverProduct).bind fun c =>
+  Search.normalizationMove? registry c rewrote).isNone
+#guard (((moved towerOverProduct).bind moved).bind fun c =>
+  Search.normalizationMove? registry c rewrote).isNone
+
+/-- **An observation under one spelling, where a node has the term under the other.**  The
+observation at `#1` is `K(('g'^(?1·(?3·?1⁻¹)))^?2)`; the node at `#0` has `('g'^?3)^?2` in its
+action, by its rule.  The two terms have one value, and are two patterns. -/
+private def twoSpellings : Ctx S :=
   [Constraint.observed (.K (expP (expP g cancelling) (mv 2))) ⟨1⟩,
     Constraint.observed (ikey (hP (expP (expP g (mv 3)) (mv 2)))) ⟨0⟩,
     .node ⟨0⟩ (initNode (expP g (mv 3)))]
 
+/-- After the move the observation at `#1` is written in normal form: the product is rewritten,
+and the tower is in its normal form.  The observation at `#0`, which the move leaves alone, keeps
+the tower as written. -/
+example : moved twoSpellings =
+    some [Constraint.observed (.K (expP g (multP (mv 2) (mv 3)))) ⟨1⟩,
+      Constraint.observed (ikey (hP (expP (expP g (mv 3)) (mv 2)))) ⟨0⟩,
+      .node ⟨0⟩ (initNode (expP g (mv 3)))] := by decide +kernel
+
+-- the next move rewrites the tower at `#0` into the node's action as the engine reads it, and
+-- then nothing is left
+#guard ((moved twoSpellings).bind fun c =>
+  (Search.normalizationMove? registry c rewrote).bind asRewrite) ==
+    some (expP (expP g (mv 3)) (mv 2), expP g (multP (mv 2) (mv 3)), 1)
+#guard (((moved twoSpellings).bind moved).bind fun c =>
+  Search.normalizationMove? registry c rewrote).isNone
+
 -- the move is the search's, first and alone, after a step that rewrote the context…
-#guard (Search.acceptedMoves registry {} cancellingCtx rewrote).map (Search.reductionTag ·.1)
+#guard (Search.acceptedMoves registry {} twoSpellings rewrote).map (Search.reductionTag ·.1)
   == ["normalize"]
 -- …and not otherwise
-#guard !((Search.acceptedMoves registry {} cancellingCtx {}).map
+#guard !((Search.acceptedMoves registry {} twoSpellings {}).map
   (Search.reductionTag ·.1)).contains "normalize"
 -- it costs no fuel
-#guard rewrote.freeStep cancellingCtx (.normalize cancelling (mv 3))
+#guard rewrote.freeStep twoSpellings (.normalize cancelling (mv 3))
 -- a rewriting, a substitution or the solution of an equation in a group asks for the next
 -- look; any other step ends it
-#guard (Search.Memo.update registry {} cancellingCtx {} (.normalize cancelling (mv 3))).rewritten
-#guard (Search.Memo.update registry {} cancellingCtx {}
+#guard (Search.Memo.update registry {} twoSpellings {} (.normalize cancelling (mv 3))).rewritten
+#guard (Search.Memo.update registry {} twoSpellings {}
   (.normalize cancelling (mv 3))).normalizations == 1
-#guard (Search.Memo.update registry {} cancellingCtx {} (.substitute ⟨0⟩ (mv 1))).rewritten
-#guard !(Search.Memo.update registry {} cancellingCtx rewrote (.freshUnique (mv 1))).rewritten
+#guard (Search.Memo.update registry {} twoSpellings {} (.substitute ⟨0⟩ (mv 1))).rewritten
+#guard !(Search.Memo.update registry {} twoSpellings rewrote (.freshUnique (mv 1))).rewritten
 
 end Search
 
