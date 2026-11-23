@@ -138,6 +138,34 @@ theorem any_bound_normFree (T : GTheory Sig) (bound : List TermMetaId) :
     obtain ⟨m, hm, hb⟩ := List.any_eq_true.mp hc
     exact h (List.any_eq_true.mpr ⟨m, mem_metas_normFree T bound hm, hb⟩)
 
+/-- **A variable of `bound` that a term mentions, the term so read mentions too**: such a
+variable stays where it is. -/
+theorem mem_metas_normFree_of_bound (T : GTheory Sig) {bound : List TermMetaId} {m : TermMetaId}
+    (hb : m ∈ bound) : ∀ {p : Sig.GTermPattern}, m ∈ p.metas → m ∈ (p.normFree T bound).metas := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | func f args ih =>
+      intro hm
+      have h : (GTermPattern.func f args).metas.any bound.contains = true :=
+        List.any_eq_true.mpr ⟨m, hm, List.contains_iff_mem.mpr hb⟩
+      rw [GTermPattern.normFree_func_of_bound T h]
+      simp only [GTermPattern.metas_func, List.mem_flatMap, List.mem_map] at hm ⊢
+      obtain ⟨q, hq, hmq⟩ := hm
+      exact ⟨_, ⟨q, hq, rfl⟩, ih q hq hmq⟩
+  | metaVar n =>
+      intro hm
+      have h : (GTermPattern.metaVar n : Sig.GTermPattern).metas.any bound.contains = true :=
+        List.any_eq_true.mpr ⟨m, hm, List.contains_iff_mem.mpr hb⟩
+      rw [GTermPattern.normFree_metaVar_of_bound T h]
+      exact hm
+  | fresh _ | const _ => intro hm; simp at hm
+
+/-- **A term so read mentions a variable of `bound` exactly where the term does.** -/
+theorem mem_metas_normFree_iff_of_bound (T : GTheory Sig) {bound : List TermMetaId}
+    {m : TermMetaId} (hb : m ∈ bound) {p : Sig.GTermPattern} :
+    m ∈ (p.normFree T bound).metas ↔ m ∈ p.metas :=
+  ⟨mem_metas_normFree T bound, mem_metas_normFree_of_bound T hb⟩
+
 /-- **A term so read is read as itself.** -/
 theorem normFree_idem (T : GTheory Sig) (bound : List TermMetaId) (p : Sig.GTermPattern) :
     (p.normFree T bound).normFree T bound = p.normFree T bound := by
@@ -654,8 +682,9 @@ theorem Constraint.toNormal_formula_of_noDestructor {T : GTheory Sig}
 
 /-! ## Written once, written for good
 
-Every part of the normal form is read as itself again (`normNodeTerm_idem`, `normFree_idem`): so
-the normal form of a constraint is its own normal form (`Constraint.toNormal_idem`). -/
+Every part of the normal form is read as itself again (`normNodeTerm_idem`, `normFree_idem`, which
+reads the bound variables where they are, `mem_metas_normFree_iff_of_bound`): so the normal form of
+a constraint is its own normal form (`Constraint.toNormal_idem`). -/
 
 /-- An action in normal form is its own normal form. -/
 theorem _root_.Tamalean.Core.GActionPattern.normNode_idem (T : GTheory Sig)
