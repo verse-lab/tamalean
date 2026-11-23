@@ -38,6 +38,8 @@ meta import Tamalean.Theories
   to the same protocol rules and the same lemma formulas as `minimal.spthy` itself;
 * `ifdef_after_lemma.spthy` — an `#ifdef … #else … #endif` right after a lemma, its flag not
   defined; `ifdef_after_lemma_defined.spthy` is the same file with `#define` for the flag;
+* `annotations.spthy` — Tamarin's fact annotations `[+]` and `[-]`, which order its proof
+  search: the reader skips them, with a warning that no ranking here reads them;
 * `err_*.spthy` — constructs the core cannot represent, and what Tamarin rejects.  Each error
   names the construct and the file position.  Two of them have a quoted name with a newline and
   with a prime, which no quoted name can contain.
@@ -489,5 +491,16 @@ meta def commandError (src : String) : Lean.Elab.Command.CommandElabM String := 
 /-- info: "ok" -/
 #guard_msgs in
 #eval commandError "tamarin_theory Q\nrule R: [ ] --[ A(\"it's\") ]-> [ ]\nend"
+
+/-! ## Fact annotations -/
+
+/--
+warning: spthy/annotations.spthy:9:27: tamarin_theory_file: the fact annotations `[+]` and `[-]` (2 in the file) are skipped: they order Tamarin's proof search, and no ranking here reads them, `tamarinSmart` included, so a search on this model is not at equal guidance with Tamarin's
+-/
+#guard_msgs in
+tamarin_theory_file "spthy/annotations.spthy"
+
+/-- The annotated facts are read as they are. -/
+example : SpthyAnnotations.StartRule.conclusions.length = 2 := rfl
 
 end Tamalean.Test.Spthy.SpthyReader

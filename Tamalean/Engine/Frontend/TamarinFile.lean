@@ -246,6 +246,8 @@ def showPos (cs : Array Char) (p : Nat) : String :=
 structure PState where
   toks : Array Token
   i : Nat := 0
+  /-- The offsets of the fact annotations `[+]` and `[-]` read so far (`skipFactAnnotation`). -/
+  annotated : Array Nat := #[]
 
 abbrev P := StateT PState (Except ReadError)
 
@@ -428,11 +430,16 @@ end
 /-! ### Facts and rules -/
 
 /-- Skip the proof-search annotations Tamarin allows after a fact: `[+]`, `[-]`,
-`[no_precomp]`.  They do not change the model. -/
+`[no_precomp]`.  They do not change the model.  The offsets of `[+]` and `[-]`, which order
+Tamarin's proof search and which no ranking here reads, are recorded for a warning
+(`PState.annotated`). -/
 def skipFactAnnotation : P Unit := do
-  if isSym (← peek) "[" then
+  let o ← peek
+  if isSym o "[" then
     let a ← peekAt 1
     if (isSym a "+" || isSym a "-" || isKw a "no_precomp") && isSym (← peekAt 2) "]" then
+      if isSym a "+" || isSym a "-" then
+        modify fun s => { s with annotated := s.annotated.push o.pos }
       for _ in [0:3] do discard advance
     else failAt a s!"unsupported fact annotation {describe a}"
 
@@ -907,6 +914,8 @@ structure Theory where
   lemmas : Array LemmaDecl
   restrictions : Array RestrictionDecl := #[]
   notes : Array ReadError := #[]
+  /-- The offsets of the fact annotations `[+]` and `[-]`, which the reader skips. -/
+  annotated : Array Nat := #[]
 
 /-- The top-level items the core cannot represent (or the reader does not accept), with the
 reason given in the error. -/
@@ -1255,7 +1264,7 @@ def pTheory (cs : Array Char) : P Theory := do
   for r in restrictions, k in [0:restrictions.size] do
     if restrictions[:k].toArray.any (·.name == r.name) then
       throw (r.pos, s!"a second restriction named `{r.name}`")
-  return { name := name.val, items, lemmas, restrictions, notes }
+  return { name := name.val, items, lemmas, restrictions, notes, annotated := (← get).annotated }
 
 /-- Read a whole `.spthy` file. -/
 def readTheory (cs : Array Char) : Except ReadError Theory := do
@@ -1488,6 +1497,12 @@ elab_rules : command
       let cmd ← getRef
       let at_ (p : Nat) : String := s!"{rel}:{showPos cs p}: tamarin_theory_file"
       for (p, msg) in thy.notes do logInfo m!"{at_ p}: {msg}"
+      -- Tamarin's `[+]` and `[-]` order its proof search; no ranking here reads them
+      if let some p := thy.annotated[0]? then
+        logWarning m!"{at_ p}: the fact annotations `[+]` and `[-]` ({thy.annotated.size} in the \
+          file) are skipped: they order Tamarin's proof search, and no ranking here reads them, \
+          `tamarinSmart` included, so a search on this model is not at equal guidance with \
+          Tamarin's"
       let tables ← withRef .missing <|
         elabTheory (.mkSimple thy.name) thy.items (relocate rel cs cmd)
       -- each restriction: the formula Tamarin's guardedness check reads, the actions it names that
