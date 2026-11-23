@@ -91,7 +91,7 @@ theorem decode_kept :
   | fresh k =>
       intro _ _
       simp only [GTermPattern.decode]
-      cases Atom.ofNat k <;> rfl
+      cases OpenAtom.ofNat k <;> rfl
   | const c => intro _ h; simpa [GTermPattern.decode] using h
   | func f args ih =>
       intro hco hun

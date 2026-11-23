@@ -201,9 +201,9 @@ end GTermPattern
 
 /-! ## The atoms of an open term -/
 
-namespace Atom
+namespace OpenAtom
 
-@[simp] theorem ofNat_toNat (a : Atom) : ofNat a.toNat = a := by
+@[simp] theorem ofNat_toNat (a : OpenAtom) : ofNat a.toNat = a := by
   cases a with
   | name k =>
       simp only [toNat, ofNat, Nat.mul_mod_right, ↓reduceIte]
@@ -218,10 +218,10 @@ namespace Atom
   split <;> simp only [toNat] <;> omega
 
 /-- **Two atoms with one normalizer's atom are one.** -/
-theorem toNat_injective {a b : Atom} (h : a.toNat = b.toNat) : a = b := by
+theorem toNat_injective {a b : OpenAtom} (h : a.toNat = b.toNat) : a = b := by
   rw [← ofNat_toNat a, h, ofNat_toNat]
 
-end Atom
+end OpenAtom
 
 namespace GTermPattern
 
@@ -245,7 +245,7 @@ namespace GTermPattern
   rw [show decode (.func f args) = .func f (decodeList args) from rfl, decodeList_eq]
 
 /-- An atom read back is encoded as the normalizer's atom it was read from. -/
-theorem encode_decodeAtom (a : Atom) :
+theorem encode_decodeAtom (a : OpenAtom) :
     (decodeAtom a : GTermPattern TSig).encode = .fresh a.toNat := by
   cases a <;> rfl
 
@@ -265,7 +265,7 @@ theorem encode_decodeAtom (a : Atom) :
 @[simp] theorem encode_decode : ∀ t : GTerm TSig, (decode t).encode = t := by
   intro t
   induction t using GTerm.inductionOn with
-  | fresh a => rw [decode, encode_decodeAtom, Atom.toNat_ofNat]
+  | fresh a => rw [decode, encode_decodeAtom, OpenAtom.toNat_ofNat]
   | const c => rfl
   | func f args ih =>
       rw [decode_func, encode_func, List.map_map]
@@ -276,11 +276,11 @@ theorem encode_decodeAtom (a : Atom) :
 evaluation**: a name is itself, a metavariable its value. -/
 theorem encode_substFresh (tv : TermValuation TSig) :
     ∀ p : GTermPattern TSig,
-      p.encode.substFresh (fun a => (Atom.ofNat a).value tv) = p.eval tv := by
+      p.encode.substFresh (fun a => (OpenAtom.ofNat a).value tv) = p.eval tv := by
   intro p
   induction p using GTermPattern.inductionOn with
-  | metaVar id => simp [encode, Atom.value]
-  | fresh k => simp [encode, Atom.value]
+  | metaVar id => simp [encode, OpenAtom.value]
+  | fresh k => simp [encode, OpenAtom.value]
   | const c => rfl
   | func f args ih =>
       simp only [encode_func, GTerm.substFresh_func, eval_func, List.map_map]
@@ -290,7 +290,8 @@ theorem encode_substFresh (tv : TermValuation TSig) :
 /-- **Reading a term back and evaluating it is putting the values of the atoms in for the
 normalizer's atoms.** -/
 theorem decode_eval (tv : TermValuation TSig) :
-    ∀ t : GTerm TSig, (decode t).eval tv = t.substFresh (fun a => (Atom.ofNat a).value tv) := by
+    ∀ t : GTerm TSig,
+      (decode t).eval tv = t.substFresh (fun a => (OpenAtom.ofNat a).value tv) := by
   intro t
   rw [← encode_substFresh tv (decode t), encode_decode]
 
@@ -299,7 +300,8 @@ below the offset an atom is a name, at or above it the metavariable it encodes. 
 theorem encodeMetas_substFresh_encode (off : Nat) :
     ∀ p : GTermPattern TSig, p.freshBelow off = true →
       (p.encodeMetas off).substFresh (fun a =>
-        .fresh (if off ≤ a then Atom.metaVar (a - off) else Atom.name a).toNat) = p.encode := by
+        .fresh (if off ≤ a then OpenAtom.metaVar (a - off) else OpenAtom.name a).toNat) =
+        p.encode := by
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar id =>

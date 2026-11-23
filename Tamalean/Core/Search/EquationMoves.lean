@@ -129,7 +129,7 @@ theorem normPat_eq_of_openEq {T : GTheory Sig} {p q : Sig.GTermPattern}
   unfold openEq at h
   simp only [decide_eq_true_eq] at h
   have := T.freshSubstStable (fun a => .fresh (if max p.freshCeil q.freshCeil ≤ a then
-    Atom.metaVar (a - max p.freshCeil q.freshCeil) else Atom.name a).toNat) _ _ h
+    OpenAtom.metaVar (a - max p.freshCeil q.freshCeil) else OpenAtom.name a).toNat) _ _ h
   rw [GTermPattern.encodeMetas_substFresh_encode _ p
       (GTermPattern.freshBelow_of_freshCeil_le _ (Nat.le_max_left _ _)),
     GTermPattern.encodeMetas_substFresh_encode _ q

@@ -34,7 +34,7 @@ theorem normTerm_eval_normPat (T : GTheory Sig) (t : Sig.GTermPattern) (tv : Sig
     T.normTerm ((Search.normPat T t).eval tv) = T.normTerm (t.eval tv) := by
   have henc : T.normTerm (Search.normPat T t).encode = T.normTerm t.encode := by
     simp only [Search.normPat, GTermPattern.encode_decode, T.normTerm_idempotent]
-  have := T.freshSubstStable (fun a => (Atom.ofNat a).value tv) _ _ henc
+  have := T.freshSubstStable (fun a => (OpenAtom.ofNat a).value tv) _ _ henc
   rwa [GTermPattern.encode_substFresh, GTermPattern.encode_substFresh] at this
 
 /-- **The open normal form is its own open normal form.** -/

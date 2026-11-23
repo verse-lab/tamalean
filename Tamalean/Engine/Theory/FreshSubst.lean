@@ -168,38 +168,38 @@ by the inverse (`GTermPattern.encode`, `GTermPattern.decode`).  The map does not
 pattern: a subterm is encoded as it is inside the whole term. -/
 
 /-- **An atom of an open term**: a fresh name `~k` or a metavariable `?n`. -/
-inductive Atom where
+inductive OpenAtom where
   | name (k : Nat)
   | metaVar (n : Nat)
   deriving DecidableEq, Repr
 
-namespace Atom
+namespace OpenAtom
 
 /-- **The normalizer's atom of an atom**: names and metavariables interleaved. -/
-def toNat : Atom → Nat
+def toNat : OpenAtom → Nat
   | .name k => 2 * k
   | .metaVar n => 2 * n + 1
 
 /-- The atom of a normalizer's atom, the inverse of `toNat`. -/
-def ofNat (a : Nat) : Atom :=
+def ofNat (a : Nat) : OpenAtom :=
   if a % 2 = 0 then .name (a / 2) else .metaVar (a / 2)
 
 /-- The value of an atom under a valuation: a name is itself, a metavariable its value. -/
-def value (tv : TermValuation TSig) : Atom → GTerm TSig
+def value (tv : TermValuation TSig) : OpenAtom → GTerm TSig
   | .name k => .fresh k
   | .metaVar n => tv ⟨n⟩
 
-end Atom
+end OpenAtom
 
 namespace GTermPattern
 
 mutual
 
 /-- **The encoding of a pattern into a ground term**: each atom becomes the normalizer's atom
-`~(Atom.toNat a)`. -/
+`~(OpenAtom.toNat a)`. -/
 def encode : GTermPattern TSig → GTerm TSig
-  | .metaVar id => .fresh (Atom.metaVar id.val).toNat
-  | .fresh k => .fresh (Atom.name k).toNat
+  | .metaVar id => .fresh (OpenAtom.metaVar id.val).toNat
+  | .fresh k => .fresh (OpenAtom.name k).toNat
   | .const s => .const s
   | .func f args => .func f (encodeList args)
 
@@ -210,7 +210,7 @@ def encodeList : List (GTermPattern TSig) → List (GTerm TSig)
 end
 
 /-- A normalizer's atom read back as the atom of a pattern it encodes. -/
-def decodeAtom : Atom → GTermPattern TSig
+def decodeAtom : OpenAtom → GTermPattern TSig
   | .name k => .fresh k
   | .metaVar n => .metaVar ⟨n⟩
 
@@ -218,7 +218,7 @@ mutual
 
 /-- **A ground term read back as a pattern**: the inverse of `encode`. -/
 def decode : GTerm TSig → GTermPattern TSig
-  | .fresh a => decodeAtom (Atom.ofNat a)
+  | .fresh a => decodeAtom (OpenAtom.ofNat a)
   | .const c => .const c
   | .func f args => .func f (decodeList args)
 
