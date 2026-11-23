@@ -328,6 +328,49 @@ theorem GroundHeads.of_withGround (B : RTheory Sig.toGTermSignature)
         · have hgs := hshape g (hop g hgd) hgr
           simp [GTermPattern.clashGated, hcs, hgs, hgc, Ne.symm hgc] }
 
+/-! ## What a model decides of its rules, as one test -/
+
+/-- **What `GroundHeads.of_withGround` asks of the rules, as one test**: each rule's head is at the
+rule's arity, its right-hand side is an application of a symbol at arity zero to no argument, and
+an argument pattern has a metavariable that is none of the argument patterns by itself.  Every
+model decides it at once (`GroundHeads.of_withGroundB`). -/
+@[expose] def GroundHeads.rulesB (G : GroundRules Sig.toGTermSignature) : Bool :=
+  G.rules.all fun r =>
+    decide (Sig.funArity r.head = r.args.length) &&
+    (match r.rhs with
+      | .func c [] => decide (Sig.funArity c = 0)
+      | _ => false) &&
+    r.args.any fun a => a.metas.any fun j => r.args.all fun b => !decide (b = .metaVar j)
+
+/-- **The test says what `GroundHeads.of_withGround` asks of the rules.** -/
+theorem GroundHeads.of_rulesB {G : GroundRules Sig.toGTermSignature}
+    (h : GroundHeads.rulesB G = true) :
+    (∀ r ∈ G.rules, Sig.funArity r.head = r.args.length) ∧
+      (∀ r ∈ G.rules, ∃ c, r.rhs = .func c [] ∧ Sig.funArity c = 0) ∧
+      (∀ r ∈ G.rules, ∃ j : TermMetaId, ∃ a ∈ r.args, j ∈ a.metas ∧
+        ∀ b ∈ r.args, b ≠ .metaVar j) := by
+  simp only [GroundHeads.rulesB, List.all_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
+  refine ⟨fun r hr => (h r hr).1.1, fun r hr => ?_, fun r hr => ?_⟩
+  · have hc := (h r hr).1.2
+    split at hc
+    · rename_i c heq
+      exact ⟨c, heq, by simpa using hc⟩
+    · cases hc
+  · obtain ⟨a, ha, hj⟩ := List.any_eq_true.mp (h r hr).2
+    obtain ⟨j, hj, hall⟩ := List.any_eq_true.mp hj
+    exact ⟨j, a, ha, hj, fun b hb => by simpa using List.all_eq_true.mp hall b hb⟩
+
+/-- **A ground layer whose rules pass the test (`GroundHeads.rulesB`) has what the progress cases
+read**, over a carrier without tables that is argument-wise at every symbol but the destructors
+(`GroundHeads.of_withGround`). -/
+theorem GroundHeads.of_withGroundB (B : RTheory Sig.toGTermSignature)
+    (G : GroundRules Sig.toGTermSignature) (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
+    (hop : ∀ f, Sig.isDestructor f = false → B.isOpaque f = true) (hv : B.variants = [])
+    (hr : GroundHeads.rulesB G = true) :
+    GroundHeads (GTheory.ofRTheory (RTheory.withGround B G hB hG)) G :=
+  have h := GroundHeads.of_rulesB hr
+  GroundHeads.of_withGround B G hB hG hop hv h.1 h.2.1 h.2.2
+
 /-- **Every table of a ground layer whose base has none says what the application is**
 (`SymbolVariants.Sound`): it is a rule head's (`GroundHeads.sound`).  The first law of the tables
 the invariant reads (`TableLaws.sound`). -/
