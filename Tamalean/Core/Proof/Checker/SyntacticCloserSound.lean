@@ -5,6 +5,7 @@ public import Tamalean.Core.Proof.Constraints.ExpandSound
 public import Tamalean.Core.Normalized.ConstructorLaws
 public import Tamalean.Core.Theory.TheorySound
 import Tamalean.Engine.Proof.Matching.MatchSound
+import Tamalean.Core.Proof.Checker.NodeEqSound
 
 /-!
 # The syntactic closer: the proofs
@@ -299,24 +300,11 @@ private theorem checkRuleMismatchAtEqualSlots_sound
   obtain ⟨c, hcmem, hc⟩ := hchk
   split at hc
   · rename_i left right
-    rw [List.any_eq_true] at hc
-    obtain ⟨d, hdmem, hd⟩ := hc
-    split at hd
-    · rename_i ruleSlot n
-      rw [List.any_eq_true] at hd
-      obtain ⟨e, hemem, he⟩ := hd
-      split at he
-      · rename_i otherSlot m
-        simp only [decide_eq_true_eq] at he
-        obtain ⟨halign, hne⟩ := he
-        have htime : iv left = iv right := by
-          simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using henv _ hcmem
-        apply hne
-        rcases halign with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-        · exact (node_rule_eq dt (henv _ hdmem) (henv _ hemem) htime).symm
-        · exact (node_rule_eq dt (henv _ hdmem) (henv _ hemem) htime.symm).symm
-      · simp at he
-    · simp at hd
+    simp only [List.any_eq_true, decide_eq_true_eq] at hc
+    obtain ⟨n, hn, m, hm, hne⟩ := hc
+    have htime : iv left = iv right := by
+      simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using henv _ hcmem
+    exact hne (node_rule_eq dt (henv _ (mem_nodesAt hn)) (henv _ (mem_nodesAt hm)) htime).symm
   · simp at hc
 
 /-! ## The closer -/
