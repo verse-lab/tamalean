@@ -42,9 +42,8 @@ argument-wise gate at every constructor), and `move_of_unsolved` does not call t
   application the leaf says is irreducible, as in the example, the occurs check that looks inside
   such applications closes the leaf (`occursClash`), and the proof does not read it yet.
 
-A normal-form condition the leaf does not meet is not covered here: the closer of irreducible
-applications reads a rule's match on the arguments as they stand (`rewritingVariant`), and the
-check normalizes their values.
+A normal-form condition the leaf does not meet is the third kind (`groundNormal_of_failure`, in
+`GroundNormalForms.lean`).
 -/
 
 public section
@@ -95,6 +94,10 @@ structure GroundHeads (T : GTheory Sig) (G : GroundRules Sig.toGTermSignature) :
   equation's sides reads the size of these (`equation_of_noMove`). -/
   size : ∀ (θ : TermMetaId → Sig.GTermPattern) (t : Sig.GTermPattern), t.constructorOnly = true →
     sizeOf ((normNodeTerm T t).subst θ) ≤ sizeOf (t.subst θ)
+  /-- A rule head's application to normal forms reduces only where the rule's argument patterns
+  match them (`groundTop`). -/
+  reduces : ∀ r ∈ G.rules, ∀ vs : List Sig.GTerm, (∀ v ∈ vs, T.normTerm v = v) →
+    T.normTerm (.func r.head vs) ≠ .func r.head vs → ∃ θ, r.args.map (·.eval θ) = vs
   /-- The carrier's tables are at rule heads only. -/
   tables : ∀ f n V, variantsOf T f n = some V → G.hasRule f = true
   /-- A right-hand side's constant clashes with a name and with an application of another symbol

@@ -2462,14 +2462,29 @@ theorem firstOf_eq_some {α : Type} :
       · obtain ⟨t', ht', h'⟩ := firstOf_eq_some h
         exact ⟨t', List.mem_cons_of_mem _ ht', h'⟩
 
-/-- **The check reports a reducible instance only at a normal-form condition** of the leaf: no
-condition but the equations' reads one, and those of the equations, other than at a normal-form
-condition, are equations, negated equations and sort conditions. -/
-theorem firstFailure_ne_reducible {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+/-- **The values the check gives the variables of a normal-form condition on `p`**: each variable
+the value its definition resolves to, normalized, with a name of its own, a fresh name above every
+fresh name of `p` and of the resolutions, for each variable the definitions leave open
+(`equationFailure`). -/
+@[expose] def normalValues (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (p : Sig.GTermPattern) :
+    Sig.TermValuation :=
+  let res := resolveN (ctxDefs registry.theory (readCtx ctx))
+    ((ctxDefs registry.theory (readCtx ctx)).length + 1)
+  let off := (p.metas.map fun m => (res (.metaVar m)).freshCeil).foldl max p.freshCeil
+  fun m => registry.theory.normTerm ((res (.metaVar m)).encodeMetas off)
+
+/-- **The check reports a reducible instance only at a normal-form condition** of the leaf: a
+condition `irreducible p` whose instance at the check's values is no normal form
+(`normalValues`), or one up to the arrangement of AC factors.  No condition but the equations' reads
+one, and those of the equations, other than at a normal-form condition, are equations, negated
+equations and sort conditions. -/
+theorem reducible_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
-    {p : Sig.GTermPattern} (h : NoNormalFormCondition ctx) :
-    firstFailure registry D lemmas ctx cert next ≠ some (.equations (.reducible p)) := by
-  intro hf
+    {p : Sig.GTermPattern}
+    (hf : firstFailure registry D lemmas ctx cert next = some (.equations (.reducible p))) :
+    (Constraint.irreducible p ∈ ctx ∧ registry.theory.normTerm (p.eval
+        (normalValues registry ctx p)) ≠ p.eval (normalValues registry ctx p)) ∨
+      Constraint.irreducibleAC p ∈ ctx := by
   unfold firstFailure at hf
   obtain ⟨t, ht, htv⟩ := firstOf_eq_some hf
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
@@ -2489,9 +2504,10 @@ theorem firstFailure_ne_reducible {registry : GRuleRegistry Sig} {D : CriteriaDa
         simp only at hcv
         split at hcv
         · cases hcv
-        · cases hcv
+        · rename_i hq
+          cases hcv
           rcases Ctx.mem_expand hc with hc | ⟨s, k, t, l, -, he⟩
-          · exact (h _).1 hc
+          · exact .inl ⟨hc, fun h => hq (beq_iff_eq.mpr h)⟩
           · cases he
     | irreducibleAC q =>
         simp only at hcv
@@ -2499,7 +2515,7 @@ theorem firstFailure_ne_reducible {registry : GRuleRegistry Sig} {D : CriteriaDa
         · cases hcv
         · cases hcv
           rcases Ctx.mem_expand hc with hc | ⟨s, k, t, l, -, he⟩
-          · exact (h _).2 hc
+          · exact .inr hc
           · cases he
     | _ => cases hcv
   · simp only [classFailure_eq, Option.map_eq_some_iff] at htv
@@ -2536,6 +2552,14 @@ theorem firstFailure_ne_reducible {registry : GRuleRegistry Sig} {D : CriteriaDa
       · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
   · obtain ⟨_, h'⟩ := traceFailure_eq_some htv
     cases h'
+
+/-- **The check reports a reducible instance only at a normal-form condition** of the leaf
+(`reducible_of_firstFailure`). -/
+theorem firstFailure_ne_reducible {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {p : Sig.GTermPattern} (h : NoNormalFormCondition ctx) :
+    firstFailure registry D lemmas ctx cert next ≠ some (.equations (.reducible p)) := fun hf =>
+  (reducible_of_firstFailure hf).elim (fun hc => (h _).1 hc.1) (fun hc => (h _).2 hc)
 
 /-- **No open leaf of the search has a reducible instance of a normal-form condition**, over a
 carrier without a table of variants and without a group: the leaf has no normal-form condition
