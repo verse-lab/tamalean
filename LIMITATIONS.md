@@ -3883,7 +3883,8 @@ agrees on `f(a, b)` and `f(b, a)`, `RTheory.rNorm_comm`). Its elimination swaps 
 step into the rule at the first argument, with the same premises, conclusion and label:
 every transition stays the same transition, so the trace stays valid with the same
 labels, and every built-in criterion holds, since each reads, of a step that concludes no
-`KU` fact, only its conclusion and label (`Builtin.criteria_map`). It comes last, since
+`KU` fact, only its conclusion and label (`normalConstructionCriterion_map`,
+`pairingCriterion_map`, `deconstructionFirst_map`, `ConclusionOnly.map`). It comes last, since
 normal construction's elimination inserts deconstructions at any argument. Its forbidden
 pattern `kdSecondArgument` names a step of such a rule, so the case of a chain step for
 `d_xor_1` or `d_mult_1` is closed (`Tamalean/Test/Redundancy/CommutativeDeconstruction.lean`).
@@ -4491,10 +4492,10 @@ none (`TheoryDeduction.empty`, `RedundancyDeductionOrderFree.lean`). Their requi
 checks the kernel decides once per model (the registry's shape, the rules that read `KD`, no
 commutative symbol) and the requirements of deconstruction before construction and of fresh names
 that the model already has (`DeductionOrder.Requirements.ofEmpty`,
-`DeductionOrder.FreshRequirements.ofFreshNames`). There they keep exactly the traces of the
-built-in criteria with fresh names and deconstruction before construction
-(`Builtin.nonRedundant_iff_deductionOrderFresh_empty`), so a lemma holds over the traces of one
-exactly when over those of the other: MinimalPSK and a model with `signing` in
+`DeductionOrder.FreshRequirements.ofFreshNames`). There they keep exactly the traces that meet
+pairing, the two merges, deconstruction before construction and fresh names
+(`Builtin.nonRedundant_iff_deductionOrderFresh_empty`), the traces of the criteria such a model
+declares today: MinimalPSK and a model with `signing` in
 `Tamalean/Test/Redundancy/BundleFree.lean`. No model declares them so yet.
 
 What it changes in a search. Of the 97 files whose `certify` statistics are compared (209 plans,

@@ -24,11 +24,10 @@ the bundle to such a model:
   that keeps the other constructors' roots off the theory's layer is, without theory symbols, the
   law that keeps argument-wise roots (`GTheory.offLayerRoots_empty_iff`), which a free carrier and
   a ground layer over one have;
-* **the same traces** (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`): on such a model the
-  bundle keeps exactly the traces of the built-in criteria with fresh names and deconstruction
-  before construction (`Builtin.criteria … (some _) (some _)`), so a lemma holds over the traces
-  of one exactly when it holds over those of the other
-  (`Builtin.holdsNonRedundant_deductionOrderFresh_empty`).
+* **the traces it keeps** (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`): on such a model
+  the conditions about a theory hold of every trace, so the bundle keeps exactly the traces that
+  meet the criteria that apply without theory symbols: pairing, the two merges, deconstruction
+  before construction and fresh names.
 -/
 
 public section
@@ -160,46 +159,30 @@ application of a theory symbol is vacuously a normal application. -/
   construction := fresh.construction
   canonical _ _ hg := absurd hg (by simp)
 
-/-! ## The same traces -/
+/-! ## The traces it keeps -/
 
 /-- **On a model without theory symbols, the criteria with normal deduction keep exactly the
-traces of the built-in criteria with fresh names and deconstruction before construction**: normal
-construction, normal deduction and the commutative criterion hold of every trace there (the
-carrier then records no commutative symbol either, since each would be a theory symbol), and the
-rest is the same conjunction. -/
+traces that meet pairing, the two merges, deconstruction before construction and fresh names**:
+normal construction, normal deduction and the commutative criterion hold of every trace there
+(the carrier then records no commutative symbol either, since each would be a theory
+symbol). -/
 theorem Builtin.nonRedundant_iff_deductionOrderFresh_empty {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
-    {fresh : FreshNames.Requirements registry} {order : DeconstructionFirst.Requirements registry}
     (hT : ∀ g, R.deduction.deduction.inT g = false) (hs : R.deduction.deduction.single = [])
     {dt : GDetailedTrace Sig} :
     (Builtin.deductionOrderFreshCriteria registry heads R F).NonRedundant dt ↔
-      (Builtin.criteria registry heads (some fresh) (some order)).NonRedundant dt := by
+      pairingCriterion registry heads dt ∧ MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
+        DeconstructionFirst (transparentTerm registry heads) dt ∧ freshNamesCriterion dt := by
   have hcomm : registry.theory.commutative = [] := by
     have h := List.all_eq_true.mp R.commutativeTheory
     exact List.eq_nil_iff_forall_not_mem.mpr fun f hf => by simpa [hT f] using h f hf
-  rw [Builtin.nonRedundant_iff_deductionOrderFresh, Builtin.nonRedundant_iff_order]
+  rw [Builtin.nonRedundant_iff_deductionOrderFresh]
   constructor
   · rintro ⟨-, -, hp, hku, hkd, -, hdf, hf⟩
-    exact ⟨hp, hf, hku, hkd, hdf⟩
-  · rintro ⟨hp, hf, hku, hkd, hdf⟩
+    exact ⟨hp, hku, hkd, hdf, hf⟩
+  · rintro ⟨hp, hku, hkd, hdf, hf⟩
     exact ⟨normalConstructionCriterion_of_inT hT dt, normalDeduction_of_inT hT hs dt, hp, hku, hkd,
       CommutativeDeconstruction.criterion_of_nil hcomm dt, hdf, hf⟩
-
-/-- **A lemma holds over the traces of one exactly when over those of the other**, on a model
-without theory symbols (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`). -/
-theorem Builtin.holdsNonRedundant_deductionOrderFresh_empty {registry : GRuleRegistry Sig}
-    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
-    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
-    {fresh : FreshNames.Requirements registry} {order : DeconstructionFirst.Requirements registry}
-    (hT : ∀ g, R.deduction.deduction.inT g = false) (hs : R.deduction.deduction.single = [])
-    (φ : TraceFormula Sig) :
-    TraceFormula.HoldsNonRedundant registry (Builtin.deductionOrderFreshCriteria registry heads R F)
-        φ ↔
-      TraceFormula.HoldsNonRedundant registry
-        (Builtin.criteria registry heads (some fresh) (some order)) φ := by
-  unfold TraceFormula.HoldsNonRedundant
-  exact forall_congr' fun _ => forall_congr' fun _ => imp_congr_left
-    (Builtin.nonRedundant_iff_deductionOrderFresh_empty hT hs)
 
 end Tamalean.Core
