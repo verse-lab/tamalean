@@ -1242,16 +1242,35 @@ def nonRedundantHyp? (fvars : Array FVarId) : MetaM (Option (Expr × FVarId)) :=
       return some (ty.getAppArgs[2]!, f)
   return none
 
+/-- `e` with each argument whose type is not the type its head's binder states ascribed that type
+(`mkExpectedTypeHint`).  Instance search unifies an argument with an instance's binder at the
+binder's type, and unfolds no definition there: the fresh-names requirements a model without
+theory symbols passes to `Builtin.criteria`, `.ofConstruction c`, have the type the binder states,
+`R.deduction.deduction`, only once the definition of `R` is unfolded. -/
+def ascribeArgs (e : Expr) : MetaM Expr := do
+  let mut fty ← inferType e.getAppFn
+  let mut args := #[]
+  for a in e.getAppArgs do
+    let .forallE _ d b _ ← whnf fty | return e
+    let a' ← if (← instantiateMVars (← inferType a)) == d then pure a else mkExpectedTypeHint a d
+    args := args.push a'
+    fty := b.instantiate1 a
+  return mkAppN e.getAppFn args
+
 /-- An instance of the certificate class `cls` for `e`, or for `e` with its head unfolded: a
 certificate instance names the data it certifies (a model's list of sources, a lemma's
 constructor), while the tactics may hold the data under another name (`DefaultGraphSources.sources`
 names its instance's list, a constant names its value).  Each round unfolds the head of `e` once
-(a class projection of an instance, else a definition), at most `fuel` times.  `pre` are the
+(a class projection of an instance, else a definition), at most `fuel` times, and tries `e` as it
+is and with its arguments at the types its head's binders state (`ascribeArgs`).  `pre` are the
 arguments the class takes before `e` (the traces a certificate over a set of traces is
 about). -/
 partial def findCertificate (cls : Name) (e : Expr) (fuel : Nat := 8) (pre : Array Expr := #[]) :
     MetaM (Option Expr) := do
   let inst? ← synthInstance? (← mkAppM cls (pre.push e))
+  let inst? ← if inst?.isSome then pure inst? else do
+    let e' ← ascribeArgs e
+    if e' == e then pure none else synthInstance? (← mkAppM cls (pre.push e'))
   if inst?.isSome || fuel == 0 then return inst?
   let proj? ← unfoldProjInst? e
   let next? ← if proj?.isSome then pure (proj?.map (·.headBeta)) else unfoldDefinition? e

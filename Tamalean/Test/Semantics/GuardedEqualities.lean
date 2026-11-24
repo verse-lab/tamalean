@@ -679,10 +679,10 @@ info: 'Tamalean.Core.NNFFormula.evalT_of_negBlockGuards' depends on axioms: [pro
 #print axioms NNFFormula.evalT_of_negBlockGuards
 
 /--
-info: 'Tamalean.Core.NNFFormula.visible_of_posBlockGuards' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.NNFFormula.marked_of_posBlockGuards' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
-#print axioms NNFFormula.visible_of_posBlockGuards
+#print axioms NNFFormula.marked_of_posBlockGuards
 
 /--
 info: 'Tamalean.Core.TraceFormula.timeGuardedIn_toNNF_not' depends on axioms: [propext, Quot.sound]

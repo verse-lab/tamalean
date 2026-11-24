@@ -58,6 +58,7 @@ public import Tamalean.Test.Redundancy.NormalConstruction
 public import Tamalean.Test.Redundancy.NormalDeduction
 public import Tamalean.Test.Redundancy.NormalDeductionXor
 public import Tamalean.Test.Redundancy.Pairing
+public import Tamalean.Test.Redundancy.Prefixes
 public import Tamalean.Test.Redundancy.UnionElements
 public import Tamalean.Test.Reuse.Checker
 public import Tamalean.Test.Reuse.CheckerDH

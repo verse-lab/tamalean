@@ -187,6 +187,43 @@ negated atoms of `∀`'s consequent, or an action under a further quantifier of 
 (`negGuard`, `posGuard`). -/
 def timeGuarded (φ : NNFFormula Sig) : Bool := φ.timeGuardedIn [] []
 
+/-- **Every existential time quantifier is guarded**, where `φ` continues an existential block
+whose time points so far are `blockE`: the existential half of `timeGuardedIn`, which asks
+nothing of a universal.  A witness of such a formula on a prefix of a trace is a position of the
+prefix, which is what the hypothesis of Tamarin's induction needs of a lemma
+(`InductionStepSound.lean`). -/
+def exGuardedIn (blockE : List TimeMetaId) : NNFFormula Sig → Bool
+  | .tt | .ff | .atom _ _ => true
+  | .and a b | .or a b => a.exGuardedIn [] && b.exGuardedIn []
+  | .allM _ _ body | .allT _ body => body.exGuardedIn []
+  | .exM _ _ body => body.exGuardedIn blockE
+  | .exT i body => (body.posGuard i || body.posBlockGuards i (blockE ++ [i])) &&
+      body.exGuardedIn (blockE ++ [i])
+
+/-- **`#i` is at or before another time point**: among the conjuncts of `φ`, looking through
+further message existentials, `#i < #x`, `#i = #x` or `#x = #i`, with `x` another time point. -/
+def boundedBy (i : TimeMetaId) : NNFFormula Sig → Bool
+  | .atom true (.tLt a x) => a == i && x != i
+  | .atom true (.tEq a b) => (a == i && b != i) || (b == i && a != i)
+  | .and a b => a.boundedBy i || b.boundedBy i
+  | .exM _ _ body => body.boundedBy i
+  | _ => false
+
+/-- **The formula holds on every prefix of a trace it holds on**, where `φ` continues a universal
+block whose time points so far are `blockA`: every universal time quantifier is guarded, as
+`timeGuardedIn` guards it, and every existential time point is at or before a time point bound
+further out (`boundedBy`).  Tamarin's safety formulas, which have no existential
+(`isSafetyFormula`), and a restriction such as "every `A` is preceded by a `B`", whose witness
+lies before the time point bound further out. -/
+def safeIn (blockA : List TimeMetaId) : NNFFormula Sig → Bool
+  | .tt | .ff | .atom _ _ => true
+  | .and a b | .or a b => a.safeIn [] && b.safeIn []
+  | .allM _ _ body => body.safeIn blockA
+  | .allT i body => (body.negGuard i || body.negBlockGuards i (blockA ++ [i])) &&
+      body.safeIn (blockA ++ [i])
+  | .exM _ _ body => body.safeIn []
+  | .exT i body => body.boundedBy i && body.safeIn []
+
 end NNFFormula
 
 /-- **The bridge's side condition**: `φ` mentions no `KU` action, and its negation normal form is
@@ -212,6 +249,14 @@ end GuardedInvariance
 open GuardedInvariance
 
 /-! ## Formulas without `KU` atoms -/
+
+/-- Every action atom's pattern passes `ok`, in either polarity. -/
+def NNFFormula.actionsOk (ok : GActionPattern Sig → Bool) : NNFFormula Sig → Bool
+  | .tt | .ff => true
+  | .atom _ (.action A _) => ok A
+  | .atom _ (.tLt _ _) | .atom _ (.tEq _ _) | .atom _ (.mEq _ _) => true
+  | .and a b | .or a b => a.actionsOk ok && b.actionsOk ok
+  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.actionsOk ok
 
 /-- No `KU` action atom, in either polarity. -/
 def NNFFormula.kuFree : NNFFormula Sig → Bool
