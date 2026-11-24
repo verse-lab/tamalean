@@ -13,7 +13,8 @@ xor, commutative deconstruction, union elements) or a model's own, and their
 redundancy elimination (`RedundancyCriteria.eliminate`, proved for every criteria) may change the
 trace.  So `certify` runs the trace through it (`eliminateWitness`):
 
-* where it changes nothing, the trace is reported as it is, as before;
+* where it changes nothing, or the trace passes `Witness.nonRedundantB` for criteria that check
+  decides, the trace is reported as it is;
 * where it changes the trace and the same Boolean is true on the result, the result is reported:
   it is the trace those criteria keep (`Witness.eliminate_of_check_of_bridgeable`, for a
   bridgeable formula), and the kernel checks it in its place;
@@ -101,14 +102,17 @@ eliminated (`elim`), and made a witness again (`stepsOfTrace`, with `rule` and `
 compared with the trace made a witness again without the elimination, so that only the
 elimination counts as a change; and where the result is rejected, the trace without the
 elimination must be accepted, so that a loss in the conversion is not taken for one in the
-elimination. -/
+elimination.  Where the criteria are ones `Witness.nonRedundantB` decides (`decided`) and the
+trace passes it, the criteria keep the trace already: it is reported as it is, since the
+elimination could only reorder its steps. -/
 def eliminateWitness {α : Type} (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
-    (want : Wanted Sig) (toTrace : List (StepD Sig) → List α) (elim : List α → List α)
-    (rule : α → GLawfulProtocolRule Sig) (val : α → Sig.TermValuation) (wd : WitnessD) :
-    EliminationD :=
+    (want : Wanted Sig) (decided : Bool) (toTrace : List (StepD Sig) → List α)
+    (elim : List α → List α) (rule : α → GLawfulProtocolRule Sig) (val : α → Sig.TermValuation)
+    (wd : WitnessD) : EliminationD :=
   match decodeWitness Sig wd with
   | none => .unchanged
   | some w =>
+      if decided && nonRedundantB registry D w then .unchanged else
       let dt := toTrace w
       match stepsOfTrace registry rule val dt, stepsOfTrace registry rule val (elim dt) with
       | some w₀, some w' =>

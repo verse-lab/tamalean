@@ -4510,15 +4510,12 @@ with fresh names and deconstruction before construction: MinimalPSK and a model 
 union whose rules pass these checks declares them; a model that fails one keeps the built-in
 criteria. Their data list eight forbidden patterns where those of the built-in criteria list two,
 so a leaf the pattern of fresh names closes is reported as closed by `forbidden pattern 7`, where
-it was `forbidden pattern 1`. Their elimination orders deconstruction before construction in one
-pass, which can move a deconstruction before a `coerce` of another term: an attack or a witness
-reported after the elimination lists its steps so (`Tamalean/Test/Search/SolvedCheck.lean`,
-`Tamalean/Test/Spthy/Restrictions.lean`). `Witness.nonRedundantB` decides them on such a model
+it was `forbidden pattern 1`. `Witness.nonRedundantB` decides them on such a model
 (`Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`), so `certify` reports an attack
-over them in the strong form, as over the built-in criteria. Of the 102 files whose `certify`
-statistics are compared (224 plans, 93 attacks, 24 witnesses, 843 leaves), no plan, verdict or
-leaf changes; two print an attack or a witness with its steps in that order. Their time is
-816.8 s before and 824.4 s after.
+over them in the strong form, as over the built-in criteria, and reports a trace that passes
+that check as it is built: their elimination orders deconstruction before construction in one
+pass, which could move a deconstruction before a `coerce` of another term
+(`Tamalean/Test/Search/SolvedCheck.lean`).
 
 What it changes in a search. Of the 97 files whose `certify` statistics are compared (209 plans,
 83 attacks and witnesses, the Diffie-Hellman example and every test over Diffie-Hellman among

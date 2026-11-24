@@ -2091,11 +2091,11 @@ criteria the statement is over, or of the model's for a statement over every tra
 (`Search.eliminateWitness`, `Tamalean/Engine/Search/Elimination.lean`).  Where the elimination
 changes nothing, the trace is reported as it is.  Where it changes the trace and that Boolean is
 true on the result, the result is reported, and the kernel checks it in the trace's place.  Where
-the Boolean is false on the result, the trace is reported as it is, with a note: over criteria
-other than the built-in ones, that the trace is redundant under them and that eliminating its
-redundancy removes the violation (for a formula that mentions `KU`), or why the result is
-rejected.  Over the built-in criteria, which the kernel's check decides, the trace is kept by
-them and has no note.  The elimination is the proof library's, passed by name, and runs
+the Boolean is false on the result, the trace is reported as it is, with a note: that the trace
+is redundant under the criteria and that eliminating its redundancy removes the violation (for a
+formula that mentions `KU`), or why the result is rejected.  Over the built-in criteria, which the
+kernel's check decides, and over any criteria that check decides where the trace passes it, the
+trace is kept by them already, and is reported as it is, without the elimination.  The elimination is the proof library's, passed by name, and runs
 interpreted. -/
 
 /-- The redundancy elimination of an encoded witness (`Search.eliminateWitness`), compiled. -/
@@ -2110,9 +2110,12 @@ private def evalEliminate (_e : Expr) : MetaM EliminateFn := return fun _ => .un
 /-- **The redundancy elimination of a trace `certify` built** (`w`), under the criteria `R`,
 with what the kernel evaluates on a reported trace: the witness check against `ψ`, and
 `Witness.nonRedundantB` with the data `D` where `builtin` (`Search.Wanted.accepts`); `noun` names
-the trace.  Whatever goes wrong in building or running it leaves `w` as it is. -/
+the trace.  Where `Witness.nonRedundantB` decides `R` (`builtinKeeps?`) and the trace passes it,
+the criteria keep it, and it is reported as it is: the elimination would only reorder its steps.
+Whatever goes wrong in building or running it leaves `w` as it is. -/
 private def eliminatedTrace (sig registry R D ψ : Expr) (builtin : Bool) (noun : String)
     (w : Search.WitnessD) : MetaM Search.EliminationD := do
+  let decided ← try pure ((← builtinKeeps? sig registry R) matches .ok _) catch _ => pure false
   try
     -- the trace's type and the elimination are the proof library's, named by their literals
     let gstep := mkApp (mkConst `Tamalean.Core.GStep) sig
@@ -2122,8 +2125,8 @@ private def eliminatedTrace (sig registry R D ψ : Expr) (builtin : Bool) (noun 
     let val ← mkAppOptM `Tamalean.Core.GStep.valuation #[some sig]
     let want := mkAppN (mkConst ``Search.Wanted.mk) #[sig, ψ, toExpr builtin, mkStrLit noun]
     let f ← mkAppOptM ``Search.eliminateWitness
-      #[some sig, some gstep, some registry, some D, some want, some toTrace, some elim,
-        some rule, some val]
+      #[some sig, some gstep, some registry, some D, some want, some (toExpr decided),
+        some toTrace, some elim, some rule, some val]
     return (← evalEliminate (← instantiateMVars f)) w
   catch _ => return .unchanged
 
