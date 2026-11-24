@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare the steps of a plan `certify` finds under `tamarinSmart` with Tamarin's saved proof.
 
-Usage: compare.py TAMARIN_PROOF LEMMA LEAN_OUTPUT [INDEX]
+Usage: compare.py [--check] TAMARIN_PROOF LEMMA LEAN_OUTPUT [INDEX]
 
 * TAMARIN_PROOF holds the proof of LEMMA as `tamarin-prover --prove=LEMMA` saves it (the files in
   `proofs/` are such proofs, cut out of the saved theory);
@@ -22,6 +22,18 @@ stops there.  Where the goals agree (`=`), the cases are paired by the rules the
 `c_f` is the construction `ku_f`), the others by position, and each pair is walked.  A goal the
 plan has as `+` and Tamarin solves later on the same path is an order that differs, `↕`.  The
 last line counts the kinds.
+
+What the kinds say about the ranking.  `=` and `≈` are the same choice.  `+` and `-` are steps one
+tool has and the other does not, where the two constraint systems differ (a premise Tamarin's
+precomputed source already holds, Tamarin's split of a Diffie-Hellman term, a source with other
+cases); they say nothing about the order.  `≠` and `↕` are the ranking's: from the goals both
+tools have, the two take different ones first.
+
+With `--check`, the comparison also fails (exit status 1) where it has a `≠` or a `↕`, and names
+the lemma and the step on standard error, with the steps and cases on the way down to it.
+`compare-all.sh --check` runs it on every lemma and also fails where its output is not
+`comparison.txt`, so that a new `+` or `-` shows in review.  CI runs that check on the plans
+`Tamalean/Test/Search/TamarinRanking.lean` pins, which `lake test` keeps current.
 """
 
 import re
@@ -418,11 +430,31 @@ def walk(ts, os_, depth, report, passed):
         return
 
 
+def where(report, k):
+    """The lines of the report above its `k`-th on the way down to it: each nearest earlier line
+    with less indentation (the steps and cases the walk went through), then the line itself and
+    the plan's goal that follows a `≠`."""
+    def indent(line):
+        return len(line) - len(line.lstrip())
+    path, ind = [], indent(report[k][1])
+    for _, line in reversed(report[:k]):
+        if indent(line) < ind:
+            path.insert(0, line)
+            ind = indent(line)
+    path.append(report[k][1])
+    if report[k][0] == "≠" and k + 1 < len(report):
+        path.append(report[k + 1][1])
+    return path
+
+
 def main():
-    tam = open(sys.argv[1]).read()
-    lemma = sys.argv[2]
-    ours = open(sys.argv[3]).read()
-    index = int(sys.argv[4]) if len(sys.argv) > 4 else 0
+    args = sys.argv[1:]
+    check = "--check" in args
+    args = [a for a in args if a != "--check"]
+    tam = open(args[0]).read()
+    lemma = args[1]
+    ours = open(args[2]).read()
+    index = int(args[3]) if len(args) > 3 else 0
     report = []
     walk(parse_tamarin(tam, lemma), parse_ours(ours, index), 0, report, [])
     for _, line in report:
@@ -430,6 +462,16 @@ def main():
     n = {k: sum(1 for m, _ in report if m == k) for k in ("=", "≈", "≠", "+", "-", "↕")}
     print(f"{lemma}: {n['=']} steps agree, {n['≈']} agree up to an instance, {n['↕']} in "
           f"another order, {n['+']} plan only, {n['-']} Tamarin only, {n['≠']} differ")
+    if check:
+        bad = [k for k, (m, _) in enumerate(report) if m in ("≠", "↕")]
+        for k in bad:
+            kind = ("the two pick different goals" if report[k][0] == "≠"
+                    else "the plan solves Tamarin's goal earlier on the path")
+            print(f"{lemma}: the plan leaves Tamarin's proof: {kind}, at", file=sys.stderr)
+            for line in where(report, k):
+                print(f"    {line}", file=sys.stderr)
+        if bad:
+            sys.exit(1)
 
 
 if __name__ == "__main__":

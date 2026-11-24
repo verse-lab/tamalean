@@ -69,7 +69,9 @@ workflow runs both with `--wfail`, so that a warning (a `sorry` among them) fail
 `lake env lean --run scripts/guards/AxiomGate.lean`, which fails when a declaration of a module
 under `Tamalean/` depends on an axiom other than `propext`, `Classical.choice` and `Quot.sound`
 (`sorry`, `native_decide`, an axiom of our own).  It also rejects
-`set_option tamalean.nativeCheck` outside the option's own test.
+`set_option tamalean.nativeCheck` outside the option's own test, and checks that the plans pinned
+for Tamarin's smart ranking stay in line with Tamarin's saved proofs
+(`sh scripts/tamarin-ranking/compare-all.sh --check`).
 
 `Tamalean.Engine`, the library of everything the plan search, the checker and the tactics
 run, is compiled to native code (`precompileModules`), so the plan search that `certify`
@@ -245,3 +247,4 @@ the library: the AC-with-unit layer used by xor, the DH monoid and the DH group.
 |------|---------|
 | `minimal.spthy` | Reference Tamarin specification of MinimalPSK |
 | `scripts/guards/` | The checks CI runs: that every Lean file is part of the build (`check-orphan-modules`), and the axiom check (`AxiomGate.lean`) |
+| `scripts/tamarin-ranking/` | Tamarin's saved proofs of eight lemmas (`proofs/`), walked step by step next to the plans `certify` finds under Tamarin's smart ranking, as `Tamalean/Test/Search/TamarinRanking.lean` pins them (`compare.py`, `compare-all.sh`, output in `comparison.txt`). CI runs `compare-all.sh --check`, which fails where a plan picks a different goal than Tamarin from the goals both have, or where the output is not `comparison.txt`: fix the ranking, or regenerate the file and explain the new alignment in the PR |
