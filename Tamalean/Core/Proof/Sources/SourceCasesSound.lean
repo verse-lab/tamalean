@@ -52,7 +52,9 @@ the goal is found in the using context as a graph source finds it, a node among 
 nodes (`Constraint.foundInCtx_holds`).  A table reaches the checker so, its entries as graph
 sources (`SourceEntry.graphSources`), certified by their certificates
 (`SourceEntry.graphSourcesExtendOn`), and they give the table's cases
-(`graphActionCases?_graphSources`).
+(`graphActionCases?_graphSources`).  A table of premise goals reaches it as graph sources of their
+goals' kinds (`SourceEntry.graphSourcesWithPremises`), each entry a premise source, certified the
+same way (`SourceEntry.graphSourcesWithPremisesExtendOn`).
 -/
 
 public section
@@ -438,6 +440,41 @@ theorem SourceEntry.graphSourcesExtendOn_all (registry : GRuleRegistry Sig)
   intro g hg
   obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
   exact SourceEntry.graphExtendsOn_all registry (h e he)
+
+/-- **A table of certified entries is certified as graph sources of their goals' kinds**
+(`SourceEntry.graphSourcesWithPremises`), over the traces the criteria keep: each entry, a premise
+source or an action source, by its own certificate (`SourceEntry.graphExtendsOn`, which holds at
+every position). -/
+theorem SourceEntry.graphSourcesWithPremisesExtendOn (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] (R : RedundancyCriteria registry) [ReductionEvidence R]
+    [ReductionEvidenceSound R] {table : List (SourceEntry Sig)}
+    (h : ∀ e ∈ table, e.CheckedOn registry R.checkerData R.NonRedundant) :
+    ∀ g ∈ SourceEntry.graphSourcesWithPremises table, g.ExtendsOn registry R.NonRedundant := by
+  intro g hg
+  obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
+  exact SourceEntry.graphExtendsOn registry R (h e he) e.premise?
+
+/-- **A table of entries certified over every trace is certified as graph sources of their goals'
+kinds over every trace** (`SourceEntry.graphExtendsOn_all`). -/
+theorem SourceEntry.graphSourcesWithPremisesExtendOn_all (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] {table : List (SourceEntry Sig)}
+    (h : ∀ e ∈ table, e.CheckedOn registry
+      (RedundancyCriteria.none (registry := registry)).checkerData fun _ => True) :
+    ∀ g ∈ SourceEntry.graphSourcesWithPremises table, g.ExtendsOn registry fun _ => True := by
+  intro g hg
+  obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
+  exact SourceEntry.graphExtendsOn_all registry (h e he) e.premise?
+
+/-- **Where no entry of a table is of a premise goal, its graph sources of their goals' kinds are
+its graph sources** (`SourceEntry.graphSourcesWithPremises`, `SourceEntry.graphSources`): every
+entry is an action source either way.  The test is decided once per table: an entry of a `KU`
+goal, whose goal starts with an action, passes it. -/
+theorem SourceEntry.graphSourcesWithPremises_eq {table : List (SourceEntry Sig)}
+    (h : table.all (·.premise?.isNone) = true) :
+    SourceEntry.graphSourcesWithPremises table = SourceEntry.graphSources table := by
+  unfold SourceEntry.graphSourcesWithPremises SourceEntry.graphSources
+  exact List.map_congr_left fun e he => by
+    rw [Option.isNone_iff_eq_none.mp (List.all_eq_true.mp h e he)]
 
 /-- **Where an entry gives cases at a use, it gives them as a graph source** (with its goal as an
 action goal, `SourceEntry.toGraphSource`): the same cases.  The entry's guard holds, so the

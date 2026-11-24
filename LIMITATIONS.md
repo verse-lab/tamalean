@@ -644,13 +644,27 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   entry is outside the scope. A refined case that stays open keeps the
   instance and the parts of it the refinement opened, which Tamarin removes
   from its refined sources (none of the tested entries has one);
-- no precomputed goal for a protocol premise (Tamarin's `protoGoals`): the format
-  admits a premise goal, and a checked plan on it is an entry, but no table has
-  one, and the premises of protocol facts are solved by the rules;
+- the entries of protocol-fact premises (Tamarin's `protoGoals`) are a table of
+  their own, which no model registers yet: `source_table T for registry premises`
+  computes one entry per premise of a rule that is a protocol fact
+  (`Search.unfoldPremiseEntry`), whose goal is the rule's node and whose plan
+  solves the premise and then the producers' premises with one producer, as a
+  `KU` entry does; it reaches the checker as premise sources
+  (`SourceEntry.graphSourcesWithPremises`, certified by
+  `SourceEntry.graphSourcesWithPremisesExtendOn`;
+  `Test/Sources/PremiseEntries.lean`: NSLPK3's entries have Tamarin's sources of
+  protocol facts, case for case, and `nonce_secrecy` solves one premise where it
+  solved eleven). None is in the completeness statements' scope: its goal is a
+  node, and the statements admit an entry as an action source only
+  (`SourceEntry.inScopeB`, `GraphScope`, `GraphSource.RecordsGoalStep`). A model
+  whose graph sources include them is outside `ModelScope`;
 - a use of a premise goal matches the instance of the goal's node against that of
   the node at the premise's slot, so a source is for one rule's premise; Tamarin
   matches the premise's fact, for every rule with such a premise, and rewrites the
-  premise's position on the case's edges;
+  premise's position on the case's edges. So the table of premise goals has an
+  entry per premise of a rule where Tamarin has a source per fact (NSLPK3: 10
+  entries for 5 facts), each unified with the rule's premise when it is
+  computed, where Tamarin unifies at a use;
 - a case keeps its equations as constraints, where Tamarin applies the case's
   substitution (as for table entries, §2).
 
@@ -731,10 +745,14 @@ there yet:
   …) is to get its sources generically, from generated tables, not from
   certificates per combination; until then `certify` searches a trace goal
   over the model without the ground equations (below);
-- only `KU` goals have entries, of a constructor application or of a fresh
-  name: none for a protocol fact (a premise with one producer is solved inside
-  an entry, through a bounded number of edges; an entry of a premise goal is a
-  graph source, which the format admits, §1.4) and none for a destructor;
+- a model's own table has entries for `KU` goals only, of a constructor
+  application or of a fresh name, and none for a destructor. The entries of
+  protocol-fact premises are a table of their own (`source_table … premises`,
+  §1.4), which no model registers yet. Inside an entry of either kind a premise
+  with one producer is solved through a bounded number of edges; a premise with
+  several producers stays open, where Tamarin splits every premise that is no
+  loop breaker (in the WireGuard model the only such premises are its two loop
+  states, which are Tamarin's loop breakers);
 - **goals in normal form**: an entry of a symbol with a table of variants
   (Diffie–Hellman's `exp`, the head of a ground equation) has the goal
   `KU(exp(?0, ?1))` with `irreducible (exp(?0, ?1))` (`Search.tableGoals`), as

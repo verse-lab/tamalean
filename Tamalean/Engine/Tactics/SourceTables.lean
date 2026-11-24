@@ -20,7 +20,13 @@ declarations.
   computes, with the criteria, the entries of the goals `KU(q₁)`, … alone, each refined by the
   proved lemmas `L₁`, … that hold on every trace and `M₁`, … that hold on the traces the criteria
   keep (`Search.unfoldGoalsData`), with the fuel `n` for the search that drops a branch; `with`,
-  `with_nonredundant` and `fuel` are optional.
+  `with_nonredundant` and `fuel` are optional;
+* `source_table T for registry premises` (and `source_table_all_traces T for registry premises`)
+  computes the entries of the registry's **premise goals** (`Search.unfoldPremiseTableData`): one
+  per premise of a rule that is a protocol fact, Tamarin's sources of protocol facts
+  (`protoGoals`, `Theory/Constraint/Solver/Sources.hs`).  Each entry's goal is the rule's node,
+  and its plan solves the premise and then the producers' premises (`Search.unfoldPremiseEntry`).
+  The table reaches the checker as premise sources (`SourceEntry.graphSourcesWithPremises`).
 
 **What runs where.**  The unfolding (`Search.unfoldTableData`, `Search.unfoldGoalsData`) runs
 compiled, in the elaborator, with the fuel and the premise depth of the options
@@ -53,7 +59,9 @@ is emitted with its certificate but left out of `T`, and the search solves its g
 so every model's table the command emits is in the scope (`TableScope.of_scopeB`), where the
 model's evidence says that every rule concluding a `KU` logs it.  A table of goals asked for has
 an entry for each of them, in the scope or not: an entry refined by lemmas, which has seeds, is
-not, nor is a model over a theory with deconstruction rules of its own (`ModelScope.theory`).
+not, nor is a model over a theory with deconstruction rules of its own (`ModelScope.theory`).  A
+table of premise goals keeps every entry too, and none is in the scope: its goal is a node, and
+the statements admit action sources only (`GraphScope`).
 
 **A leaf Lean's automation does not close.**  A leaf a test of a theory judges closed, which has
 no reflected closer, and that `omega` and `grind` do not close is emitted **open**: it is a case
@@ -70,7 +78,9 @@ the ground equations bring no deconstruction rule (`c_verify` and `c_true` are c
 the chains are the base's; or unless normal deduction is among the criteria
 (`normalDeductionAmong`), whose forbidden patterns close a deconstruction at a theory symbol that
 Tamarin has no variant for and a `d_exp` step after another, so the chains end, and the table is
-of the goals asked for (`goals`).  Over every trace there are no criteria, and no table.
+of the goals asked for (`goals`).  Over every trace there are no criteria, and no table.  A table
+of premise goals is made over any registry: its entries follow protocol facts, and have no
+chain.
 
 **Seeds.**  A model's table is computed from bare goals: it seeds no lemma.  The entries of goals
 asked for are computed with the lemmas of `with` seeded in front of each goal (`Search.goalSeeds`),
@@ -358,11 +368,12 @@ def normalDeductionAmong (registry : Expr) : MetaM Bool := do
 certificates (see the header); with `overEveryTrace`, computed with the data of no criteria and
 certified over every trace.  With `goals?`, the table has the entries of those goals, each the
 `KU` of a pattern, refined by the lemmas of `lemmas?`, which hold on every trace, and of
-`nrLemmas?`, which hold on the traces the criteria keep (see the header); `fuel?` is the fuel of
-the search that drops a branch, else the option's. -/
+`nrLemmas?`, which hold on the traces the criteria keep (see the header); with `premises`, the
+entries of the registry's premise goals; `fuel?` is the fuel of the search that drops a branch,
+else the option's. -/
 def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
     (goals? lemmas? : Option Syntax := none) (fuel? : Option Nat := none)
-    (nrLemmas? : Option Syntax := none) : CommandElabM Unit := do
+    (nrLemmas? : Option Syntax := none) (premises : Bool := false) : CommandElabM Unit := do
   let t₀ ← IO.monoMsNow
   -- for the measurements every declaration is checked by the kernel before the next is made, so
   -- that the times are of the whole work
@@ -379,9 +390,9 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
       throwError "source_table: the certificate of a table entry (`SourceEntry.CheckedOn`) is \
         not imported (`import Tamalean.Core`)"
     -- over a theory with deconstruction rules of its own, a table only where the criteria end
-    -- the chains, and only of the goals asked for
+    -- the chains, and only of the goals asked for; a table of premise goals has no chain
     let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
-    unless ← structuralOrGroundLayer sig registry do
+    unless premises || (← structuralOrGroundLayer sig registry) do
       unless !overEveryTrace && (← normalDeductionAmong registry) do
         throwError "source_table: no table for this registry: its theory is no destructor layer \
           over free constructors (`GTheory.constructorStructural` is false), as with an \
@@ -434,7 +445,9 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
     -- the unfolding runs compiled, here in the elaborator
     let D ← withSearchOptions A.D
     let tableE ← match goals? with
-      | none => mkAppM ``Search.unfoldTableData #[registry, D, fuel, depth]
+      | none =>
+          if premises then mkAppM ``Search.unfoldPremiseTableData #[registry, D, fuel, depth]
+          else mkAppM ``Search.unfoldTableData #[registry, D, fuel, depth]
       | some stx => do
           let patTy := mkApp (mkConst ``GProtocolSignature.GTermPattern) sig
           let goals ← Term.elabTermEnsuringType stx (mkApp (mkConst ``List [0]) patTy)
@@ -472,7 +485,7 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
           let v ← kernelWhnf (mkAppN (mkConst scopeB) #[sig, theory, mkConst entryName])
           pure (v.isConstOf ``Bool.true)
         else pure true
-      if inScope || goals?.isSome then kept := kept.push k
+      if inScope || goals?.isSome || premises then kept := kept.push k
       stats := stats.push { st with inScope }
     -- the table, and the certificate of each of its entries
     let entryTy := mkApp (mkConst ``SourceEntry) sig
@@ -506,7 +519,7 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
       s!"  {s.text}: plan of {s.nodes} nodes, {Search.plural s.cases "case" "cases"}, \
         {s.proved} closed leaves proved in {s.leavesMs} ms, {s.opened.length} emitted open, \
         plan checked by the kernel in {s.kernelMs} ms" ++
-        (if s.inScope then "" else if goals?.isSome then ", outside the scope"
+        (if s.inScope then "" else if goals?.isSome || premises then ", outside the scope"
           else ", left out: not in the scope")
     let sum := fun (f : EntryStats → Nat) => stats.foldl (fun n s => n + f s) 0
     logInfo m!"source_table: {Search.plural stats.size "entry" "entries"}, \
@@ -534,23 +547,34 @@ deconstructions refined by their instances (`Search.refineMove?`), and its certi
 lemma's (`ReusableLemma.seeded_holds`, `ReusableLemma.seeded_holdsOn`).  Such a table has an entry for every goal asked for, in the
 completeness statements' scope or not.  Over a theory with deconstruction rules of its own (an
 equational builtin) the command makes a table only of goals asked for, and only where normal
-deduction is among the criteria (`normalDeductionAmong`), which ends the chains. -/
+deduction is among the criteria (`normalDeductionAmong`), which ends the chains.
+
+`source_table T for registry premises` — the table of the registry's premise goals
+(`Search.premiseGoals`): the entry of every premise of a rule that is a protocol fact, each kept,
+none in the completeness statements' scope.  Registered as premise sources with
+`SourceEntry.graphSourcesWithPremises`, certified by `SourceEntry.graphSourcesWithPremisesExtendOn`.
+-/
 syntax (name := sourceTableStx) "source_table " ident " for " term:max
-  (&" goals " term:max (" with " term:max)? (&" with_nonredundant " term:max)?)? (&" fuel " num)? :
-    command
+  (&" goals " term:max (" with " term:max)? (&" with_nonredundant " term:max)?)? (&" premises")?
+    (&" fuel " num)? : command
 
 /-- `source_table_all_traces T for registry` — `source_table` with the data of no criteria: the
 table over every trace, certified there.  Refused over a theory with deconstruction rules of its
 own.  It seeds no lemma, as `certify_all_traces` seeds none that holds on the traces the criteria
-keep only. -/
-syntax (name := sourceTableAllTracesStx) "source_table_all_traces " ident " for " term : command
+keep only.  With `premises`, the table of the premise goals over every trace. -/
+syntax (name := sourceTableAllTracesStx) "source_table_all_traces " ident " for " term:max
+  (&" premises")? : command
 
 elab_rules : command
   | `(command| source_table $T:ident for $registry
-        $[goals $goals? $[with $lemmas?]? $[with_nonredundant $nrLemmas?]?]? $[fuel $fuel?]?) => do
+        $[goals $goals? $[with $lemmas?]? $[with_nonredundant $nrLemmas?]?]? $[premises%$p]?
+        $[fuel $fuel?]?) => do
+      if goals?.isSome && p.isSome then
+        throwError "source_table: a table is of the goals asked for (`goals`) or of the \
+          premise goals (`premises`), not both"
       sourceTableCore ((← getCurrNamespace) ++ T.getId) registry false goals? lemmas?.join
-        (fuel?.map (·.getNat)) nrLemmas?.join
-  | `(command| source_table_all_traces $T:ident for $registry:term) => do
-      sourceTableCore ((← getCurrNamespace) ++ T.getId) registry true
+        (fuel?.map (·.getNat)) nrLemmas?.join (premises := p.isSome)
+  | `(command| source_table_all_traces $T:ident for $registry:term $[premises%$p]?) => do
+      sourceTableCore ((← getCurrNamespace) ++ T.getId) registry true (premises := p.isSome)
 
 end Tamalean.Core.Refutation.Interactive
