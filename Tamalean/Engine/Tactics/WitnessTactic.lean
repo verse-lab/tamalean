@@ -199,6 +199,9 @@ def builtinKeeps? (sig registry R : Expr) : MetaM (Except String (Expr → Expr)
       if let some side ← rflPremises 7 premises then
         let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
         return .ok fun w => mkAppN (mkApp thm w) (side.push hchk)
+    -- the data are the criteria's own, so a premise fails because the theory has symbols
+    return .error "these criteria include normal construction and normal deduction at the \
+      symbols of a theory (a model over Diffie-Hellman or xor), which that check does not decide"
   if R'.isAppOf `Tamalean.Core.Builtin.withCommutative ||
       R'.isAppOf `Tamalean.Core.Builtin.deductionCriteria ||
       R'.isAppOf `Tamalean.Core.Builtin.deductionOrderCriteria ||
