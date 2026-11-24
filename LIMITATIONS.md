@@ -464,8 +464,7 @@ the model's redundancy criteria keep (`CertifiedGraphSourcesOn R.NonRedundant`, 
 **A certificate is over every trace, or over the traces the criteria keep.**
 `GraphSource.ExtendsOn NR` is about the valid traces a predicate `NR` on traces keeps; for every
 trace, `NR` keeps every trace, and for the traces a model's criteria `R` keep, `NR` is
-`R.NonRedundant` (§8). A source certified so may leave out the cases the criteria rule out
-(`GraphSource.ExtendsOn.of_union`), and a certificate over every trace gives one over the traces
+`R.NonRedundant` (§8). A certificate over every trace gives one over the traces
 any predicate keeps (`CertifiedGraphSources.extendsOnOn`). Which tactic takes which:
 
 - `certify` and the tactics that take a plan or a step by hand work over
@@ -568,20 +567,7 @@ which finds the witness in the trace (`exposure_origin`,
 `KeyedOrigin.source_steps`, `keyGuard_secret`), with the renaming lemma
 (`GraphSource.extendsOn_of_goalCoversOn`, `GraphSourceCasesSound.lean`).
 
-The constructions at the goal are cases only over every trace: normal
-construction, among the criteria of a model over Diffie–Hellman or xor, keeps
-no trace in which a construction at a symbol of the theory concludes a term off
-the theory's layer, such as a name or a signature. So a source certified over
-every trace (`DefaultGraphSources`, `CertifiedGraphSources`), which
-`certify_all_traces` reads, gives one without those constructions certified over
-the traces the criteria keep (`DefaultGraphSourcesUnderCriteria`,
-`CertifiedGraphSourcesOn`), which `certify` could read
-(`GraphSource.ExtendsOn.of_union`, `GraphSourceSplitSound.lean`): every case
-left out has a construction at the goal at a symbol of the theory, which the
-model checks by `decide` (`stepsAreTheoryConstructions`), and that construction
-would conclude the goal's term, which is off the layer
-(`onLayer_of_constructionAtGoal`). No model registers such a form now: for
-their criteria `dh.spthy`'s base model and LAK06 register table entries
+For their criteria `dh.spthy`'s base model and LAK06 register table entries
 (refined by `types` on `dh.spthy`); over every trace `dh.spthy`'s base model
 registers the keyed origin and the possibility analysis, and LAK06 no source.
 A model over multiset union whose carrier collapses no constructor to a name
