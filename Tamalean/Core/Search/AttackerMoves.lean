@@ -91,6 +91,22 @@ macro "dco_cases " h:ident : tactic =>
 
 Those of the tiers before the chases are proved in `FormulaMoves.lean`. -/
 
+theorem dck_of_nameTermMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
+    {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : nameTermMove? registry ctx next = some m) :
+    m.1.dataChecked = true := by
+  unfold nameTermMove? at h
+  obtain ⟨r, hr, h⟩ := List.exists_of_findSome?_eq_some h
+  have hd := (List.mem_filter.mp hr).2
+  cases r <;> simp only at h <;> try cases h
+  all_goals
+    split at h
+    · split at h
+      · cases h
+      · cases h
+        exact hd
+    · cases h
+
 theorem dck_of_evaluationMove? {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : evaluationMove? registry ctx next = some m) : m.1.dataChecked = true := by
@@ -705,7 +721,7 @@ theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     fun _ hr => dck_of_mem_chaseMoves hr
   split at h
   · -- the moves of every tier at once
-    refine of_mem_acrossTierMoves (Q := fun m => m.1.dataChecked = true) ?_ ?_ ?_ ?_ h
+    refine of_mem_acrossTierMoves (Q := fun m => m.1.dataChecked = true) ?_ ?_ ?_ ?_ ?_ h
     · intro r m hm hr
       rw [searchAccept_fst hm]
       rcases hr with hr | hr | hr
@@ -716,6 +732,7 @@ theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig}
       obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm'
       rw [searchAccept_fst hm]
       exact dck_of_mem_chaseMoves hr
+    · exact fun _ hm => dck_of_nameTermMove? hm
     · exact fun _ hm => dck_of_evaluationMove? hm
     · exact fun _ _ hr _ => dck_of_saturationStep? hr
   split at h
@@ -724,6 +741,10 @@ theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     · exact hchase (List.mem_filter.mp h).1
   split at h
   · split at h
+    · rename_i m' hm'
+      rw [List.mem_singleton.mp h]
+      exact dck_of_nameTermMove? hm'
+    split at h
     · split at h
       · rename_i m' hm'
         rw [List.mem_singleton.mp h]
@@ -764,7 +785,7 @@ theorem acrossTierMoves_eq_nil {registry : GRuleRegistry Sig} {D : CriteriaData 
       ∀ r ∈ laterTierMoves registry D ctx memo next, accept r = none := by
   unfold acrossTierMoves at h
   simp only [List.append_eq_nil_iff] at h
-  obtain ⟨⟨⟨⟨-, hall⟩, -⟩, hinst⟩, hlater⟩ := h
+  obtain ⟨⟨⟨⟨⟨-, hall⟩, -⟩, -⟩, hinst⟩, hlater⟩ := h
   subst hall
   simp only [List.map_nil] at hlater
   refine ⟨rfl, ?_, ?_⟩
@@ -871,6 +892,8 @@ theorem tiers_eq_nil {registry : GRuleRegistry Sig}
   split at h
   · rename_i hnil
     have hall := (List.append_eq_nil_iff.mp hnil).2
+    split at h
+    · cases h
     split at h
     · rename_i hv
       split at h

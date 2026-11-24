@@ -2055,6 +2055,10 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
     | splitGroupAtoms l r u v =>
         have h' : checkSplitGroupAtomsReduction registry next ctx l r u v = some cases := h
         simp [checkSplitGroupAtomsReduction, groupAtomsOf, hg] at h'
+    | nameTerm c =>
+        have h' : checkNameTermReduction registry next ctx c = some cases := h
+        rw [nameTerm_eq_none registry hg] at h'
+        cases h'
     | normalize p q => exact normalize_covered hctx registry hs h
     | defVariants x t =>
         have h' : checkDefVariantsReduction registry next ctx x t = some cases := h

@@ -116,6 +116,11 @@ structure RTheory (TSig : GTermSignature) where
       G.Law (norm top) ∧ G.DegreeLaw (norm top) ∧ G.inTheory isOpaque = true := by
     intro G h
     cases h
+  /-- the torsion-free groups among them (`GTheory.torsionFree`) -/
+  torsionFree : SymbolGroup TSig → Bool := fun _ => false
+  torsionFree_sound : ∀ G ∈ groups, torsionFree G = true → G.TorsionFree (norm top) := by
+    intro _ _ h
+    simp at h
 
 namespace RTheory
 

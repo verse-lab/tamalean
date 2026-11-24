@@ -438,6 +438,9 @@ the head move for bare `chase`, or swept by `saturate`). -/
       ("", s!"solve {pr.pat l} = {pr.pat r} for {v}: {v} = {pr.pat t}")
   | .splitGroupAtoms l r u v =>
       ("", s!"split {pr.pat u} and {pr.pat v}, atoms of {pr.pat l} = {pr.pat r}: equal or apart")
+  | .nameTerm c =>
+      let t := match c with | .isFresh t | .isConst t => t
+      ("", s!"name {pr.pat t} by a new variable, for {pr.cond c}")
   | .defVariants x t =>
       -- the metavariable as it is written, as for `substitute`
       let v := (Printer.plain : Printer Sig).pat (.metaVar x)

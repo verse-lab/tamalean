@@ -632,6 +632,23 @@ theorem dac_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {n
     · cases h
   · cases h
 
+/-- The naming of a sorted group term supplies no data of its own: it names the term of a sort
+condition of the context (`nameTermMoves`). -/
+theorem dac_of_nameTermMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
+    {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : nameTermMove? registry ctx next = some m) :
+    m.1.dataPasses (.concrete test) = true := by
+  unfold nameTermMove? at h
+  obtain ⟨r, -, h⟩ := List.exists_of_findSome?_eq_some h
+  cases r <;> simp only at h <;> try cases h
+  all_goals
+    split at h
+    · split at h
+      · cases h
+      · cases h
+        rfl
+    · cases h
+
 theorem dac_of_evaluationMove? {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : evaluationMove? registry ctx next = some m) : m.1.dataPasses (.concrete test) = true := by
@@ -1097,7 +1114,7 @@ theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
   split at h
   · -- the moves of every tier at once
     refine of_mem_acrossTierMoves
-      (Q := fun m => m.1.dataPasses (.concrete GTerm.unprimed) = true) ?_ ?_ ?_ ?_ h
+      (Q := fun m => m.1.dataPasses (.concrete GTerm.unprimed) = true) ?_ ?_ ?_ ?_ ?_ h
     · intro r m hm hr
       rw [searchAccept_fst hm]
       rcases hr with hr | hr | hr
@@ -1108,6 +1125,7 @@ theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
       obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm'
       rw [searchAccept_fst hm]
       exact dac_of_mem_chaseMoves hr
+    · exact fun _ hm => dac_of_nameTermMove? hm
     · exact fun _ hm => dac_of_evaluationMove? hm
     · exact fun _ _ hr _ => dac_of_saturationStep? hlaw hd hr
   split at h
@@ -1116,6 +1134,10 @@ theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     · exact hchase (List.mem_filter.mp h).1
   split at h
   · split at h
+    · rename_i m' hm'
+      rw [List.mem_singleton.mp h]
+      exact dac_of_nameTermMove? hm'
+    split at h
     · split at h
       · rename_i m' hm'
         rw [List.mem_singleton.mp h]

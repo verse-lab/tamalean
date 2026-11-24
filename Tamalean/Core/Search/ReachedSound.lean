@@ -307,6 +307,25 @@ theorem groupSolveMove?_pruned {registry : GRuleRegistry Sig}
       · cases hr
   · cases hr
 
+/-- **The naming is checked**, with its pruned case. -/
+theorem nameTermMove?_pruned {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : nameTermMove? registry ctx next = some m) :
+    prunedCasesR registry D next ctx m.1 = some m.2 := by
+  unfold nameTermMove? at h
+  obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some h
+  cases r <;> simp only at hr <;> try cases hr
+  all_goals
+    split at hr
+    · rename_i c hc
+      split at hr
+      · cases hr
+      · cases hr
+        simp only [prunedCasesR, checkReductionFromG, checkReductionFromR, checkReductionFrom, hc,
+          Option.map_some, filter_singleton_pruned]
+    · cases hr
+
 /-- **The evaluation move is checked**, with its pruned cases: the fold keeps a move the checker
 accepts, with its cases, and the moves it folds over are no `solveAction`. -/
 theorem evaluationMove?_pruned {registry : GRuleRegistry Sig}
@@ -462,8 +481,8 @@ theorem of_mem_laterTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
 
 /-- **A property of every move a heuristic that ranks across tiers is offered**
 (`acrossTierMoves`), from the property of each kind of move there: the moves the acceptance
-`accept` keeps of the splits and of the later tiers' generators, the chases `all`, the evaluation
-by variants, and the instance past `reuseChainBound`. -/
+`accept` keeps of the splits and of the later tiers' generators, the chases `all`, the naming of a
+sorted group term, the evaluation by variants, and the instance past `reuseChainBound`. -/
 theorem of_mem_acrossTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
@@ -473,6 +492,7 @@ theorem of_mem_acrossTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData 
       r ∈ splitAtomsMoves registry ctx ∨ r ∈ splitEqMoves registry ctx ∨
         r ∈ laterTierMoves registry D ctx memo next → Q m)
     (hall : ∀ m ∈ all, Q m)
+    (hname : ∀ m, nameTermMove? registry ctx next = some m → Q m)
     (heval : ∀ m, evaluationMove? registry ctx next = some m → Q m)
     (hinst : ∀ r cs, saturationStep? registry ctx memo next (chainBound := false) = some r →
       prunedCases registry next ctx r = some cs → Q (r, cs))
@@ -480,13 +500,14 @@ theorem of_mem_acrossTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData 
     (h : m ∈ acrossTierMoves registry D ctx memo next accept all) : Q m := by
   unfold acrossTierMoves at h
   simp only [List.mem_append, or_assoc] at h
-  rcases h with h | h | h | h | h
+  rcases h with h | h | h | h | h | h
   · split at h
     · obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp h
       exact hacc r m hm (Or.inr (Or.inl hr))
     · obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp h
       exact hacc r m hm (Or.inl hr)
   · exact hall m h
+  · exact hname m (Option.mem_toList.mp h)
   · exact heval m (Option.mem_toList.mp h)
   · obtain ⟨r, hr, hr'⟩ := Option.bind_eq_some_iff.mp (Option.mem_toList.mp h)
     obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hr'
@@ -566,10 +587,11 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
   split at h
   · -- the moves of every tier at once
     refine of_mem_acrossTierMoves
-      (Q := fun m => prunedCasesR registry D next ctx m.1 = some m.2) ?_ ?_ ?_ ?_ h
+      (Q := fun m => prunedCasesR registry D next ctx m.1 = some m.2) ?_ ?_ ?_ ?_ ?_ h
     · intro r m hm _
       exact mem_filterMap_accept (List.mem_filterMap.mpr ⟨r, List.mem_singleton_self r, hm⟩)
     · exact fun _ hm => mem_filterMap_accept hm
+    · exact fun _ hm => nameTermMove?_pruned hm
     · exact fun _ hm => evaluationMove?_pruned hm
     · exact fun _ _ hr hcs => prunedCasesR_of_prunedCases (ne_solveAction_of_saturationStep? hr)
         (ne_solvePremise_of_saturationStep? hr) hcs
@@ -579,6 +601,10 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
     · exact mem_filterMap_accept ((List.mem_filter.mp h).1)
   split at h
   · split at h
+    · rename_i m' hm'
+      rw [List.mem_singleton.mp h]
+      exact nameTermMove?_pruned hm'
+    split at h
     · split at h
       · rename_i m' hm'
         rw [List.mem_singleton.mp h]

@@ -145,6 +145,21 @@ theorem solveFor_normal {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.GTerm
     exact dropCase_normal hctx _ _ _
   · cases h
 
+/-- **`nameTerm`**: the context without the sort condition, the condition on the new
+metavariable and the equation of the term with it in front. -/
+theorem nameTerm_normal {c : GTermCondition Sig.toGTermSignature}
+    (hctx : Ctx.Normal registry.theory ctx)
+    (h : checkNameTermReduction registry next ctx c = some cases) :
+    CasesNormal registry.theory cases := by
+  unfold checkNameTermReduction at h
+  dsimp only at h
+  split at h
+  · cases h
+    intro c hc
+    rw [List.mem_singleton.mp hc]
+    exact dropCase_normal hctx _ _ _
+  · cases h
+
 /-- **`defVariants`**: the context without the definition, a variant's case in front. -/
 theorem defVariants_normal {x : TermMetaId} {t : Sig.GTermPattern}
     (hctx : Ctx.Normal registry.theory ctx)
@@ -183,6 +198,7 @@ theorem checkReductionFrom_normal (registry : GRuleRegistry Sig) [RegistryEviden
   | substitute x t pos => exact substitute_normal registry hctx h
   | solveFor l r x t => exact solveFor_normal registry hctx h
   | splitGroupAtoms l r u v => exact (splitGroupAtoms_cases registry h).normal hctx
+  | nameTerm c => exact nameTerm_normal registry hctx h
   | defVariants x t => exact defVariants_normal registry hctx h
   | sortVariants c => exact sortVariants_normal registry hctx h
   | normalize p q => exact normalize_normal registry hctx h

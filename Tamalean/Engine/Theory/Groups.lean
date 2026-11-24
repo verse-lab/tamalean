@@ -42,6 +42,12 @@ to `2`.
 A layer of further equations keeps the degree law where it normalizes the group's symbols as
 the theory below does (`DegreeLaw.of_layer`).
 
+**Torsion-freeness** (`SymbolGroup.TorsionFree`): a positive power of a term is the unit only
+where the term is.  With it, an equation `zᵍ = dᵍ` has the one solution `z = d`: the root that an
+equation whose metavariables all have coefficients other than `±1` (`?x·?x = ~a·~a`) needs.  A
+carrier records which of its groups are torsion-free (`GTheory.torsionFree`); no move takes such a
+root yet.
+
 Only a normalizer is mentioned, so it sits in the engine, below the carrier, and a theory's group
 is in the theory's library.
 -/
@@ -97,6 +103,22 @@ structure Law (nrm : GTerm TSig → GTerm TSig) (G : SymbolGroup TSig) : Prop wh
   inv_right : ∀ a, nrm (G.mulT a (G.invT a)) = nrm G.unitT
   cancel : ∀ a b, nrm (G.mulT (G.mulT a (G.invT b)) b) = nrm a
   unit_left : ∀ a, nrm (G.mulT G.unitT a) = nrm a
+
+/-- The `n`-th power of a term: the unit for `0`, and `a · aⁿ` above. -/
+def powT (G : SymbolGroup TSig) (a : GTerm TSig) : Nat → GTerm TSig
+  | 0 => G.unitT
+  | n + 1 => G.mulT a (G.powT a n)
+
+/-- The pattern is an application of a symbol of the group. -/
+def headed (G : SymbolGroup TSig) : GTermPattern TSig → Bool
+  | .func f _ => f == G.op || G.inv == some f || f == G.unit
+  | _ => false
+
+/-- **Torsion-freeness**, for the normalizer `nrm`: a positive power of a term is the unit only
+where the term is.  Diffie–Hellman's exponents are a free abelian group, which is; xor's sums,
+each its own inverse, are not. -/
+def TorsionFree (nrm : GTerm TSig → GTerm TSig) (G : SymbolGroup TSig) : Prop :=
+  ∀ n a, nrm (G.powT a (n + 1)) = nrm G.unitT → nrm a = nrm G.unitT
 
 /-- **The degree of a term in the group**, of the atoms of the kind `p`: an application of the
 operation adds its arguments' degrees, one of the inverse negates its argument's, the unit has

@@ -635,6 +635,10 @@ theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [Registr
       have h' : checkSplitGroupAtomsReduction registry next ctx l r u v = some cases := h
       rw [hn.splitGroupAtoms] at h'
       cases h'
+  | nameTerm c =>
+      have h' : checkNameTermReduction registry next ctx c = some cases := h
+      rw [hn.nameTerm] at h'
+      cases h'
   | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
   | constructionNormal _ => cases h
   | freshUnique n => exact d (freshUnique_decomposition registry h)

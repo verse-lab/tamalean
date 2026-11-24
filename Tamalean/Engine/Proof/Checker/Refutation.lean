@@ -311,6 +311,12 @@ inductive Reduction (Sig : GProtocolSignature) where
   identifies atoms of the two sides implicitly.  Sound on every trace, by excluded middle; the
   checker refuses it under a carrier without groups. -/
   | splitGroupAtoms (l r u v : Sig.GTermPattern)
+  /-- **Name a sorted group term**: the context has the sort condition `c` on an application of a
+  symbol of a group the carrier records.  One case: the condition on `?k`, the next metavariable
+  of the supply, instead, with the equation of the term with `?k`
+  (`Checker.checkNameTermReduction`): `isFresh(?x·?y)` becomes `isFresh(?k)` and `?x·?y = ?k`,
+  which `solveFor` then solves.  Sound on every trace, for every carrier. -/
+  | nameTerm (c : GTermCondition Sig.toGTermSignature)
   /-- **The variants of a definition**: the context has the equation of the metavariable `?x`
   with `t`, in either orientation, and `t` resolves, by the definitions of the context without
   that equation, to an application `f(args)` of a symbol with a table of variants in the carrier

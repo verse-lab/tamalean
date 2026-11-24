@@ -1266,7 +1266,7 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     fun _ hr => ia_of_mem_chaseMoves hr
   split at h
   · -- the moves of every tier at once
-    refine of_mem_acrossTierMoves (Q := fun m => InstanceOK ctx m.1) ?_ ?_ ?_ ?_ h
+    refine of_mem_acrossTierMoves (Q := fun m => InstanceOK ctx m.1) ?_ ?_ ?_ ?_ ?_ h
     · intro r m hm hr
       rw [searchAccept_fst hm]
       rcases hr with hr | hr | hr
@@ -1278,6 +1278,9 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
       rw [searchAccept_fst hm]
       exact ia_of_mem_chaseMoves hr
     · intro _ hm
+      rw [OpeningMoves.nameTermMove?_eq_none hg] at hm
+      cases hm
+    · intro _ hm
       rw [evaluationMove?_eq_none hv] at hm
       cases hm
     · exact fun _ _ hr _ => ia_of_saturationStep? hr
@@ -1287,6 +1290,10 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     · exact hchase (List.mem_filter.mp h).1
   split at h
   · split at h
+    · rename_i m' hm'
+      rw [OpeningMoves.nameTermMove?_eq_none hg] at hm'
+      cases hm'
+    split at h
     · split at h
       · rename_i m' hm'
         rw [evaluationMove?_eq_none hv] at hm'

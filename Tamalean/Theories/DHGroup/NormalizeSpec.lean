@@ -1086,6 +1086,43 @@ an inverse's the negation, `one`'s `0` (`degreeLaw_of_ops`). -/
 theorem expGroup_degreeLaw : (expGroup S).DegreeLaw (norm (top S)) :=
   degreeLaw_of_ops (norm_mult S) (norm_inv S) (norm_one S)
 
+/-- **The group of exponents is torsion-free**: the coefficients of `aⁿ⁺¹` are `n + 1` times
+those of `a` (`coef_gmul`), so where they are all `0`, those of `a` are, and `a` is `one`
+(`canon_ext_coef`). -/
+theorem expGroup_torsionFree : (expGroup S).TorsionFree (norm (top S)) := by
+  have hm : ∀ a b : GTerm TSig, norm (top S) (.func S.mult [a, b]) =
+      gmul S.mult S.inv S.one (norm (top S) a) (norm (top S) b) := by
+    intro a b
+    rw [norm_func]
+    exact top_mult S _ _
+  have ho : norm (top S) (.func S.one []) = .func S.one [] := by
+    rw [norm_func]
+    rfl
+  -- the coefficients of a power, and that it is canonical
+  have hpow : ∀ (a : GTerm TSig) (n : Nat), Canon S (norm (top S) ((expGroup S).powT a n)) ∧
+      ∀ x, coef S.mult S.inv S.one x (norm (top S) ((expGroup S).powT a n)) =
+        n * coef S.mult S.inv S.one x (norm (top S) a) := by
+    intro a n
+    induction n with
+    | zero =>
+        simp only [SymbolGroup.powT, SymbolGroup.unitT, expGroup, ho]
+        exact ⟨canon_one S, fun x => by simp [coef_one]⟩
+    | succ n ih =>
+        simp only [SymbolGroup.powT, SymbolGroup.mulT, expGroup, hm] at ih ⊢
+        refine ⟨canon_gmul S (canon_norm S a) ih.1, fun x => ?_⟩
+        rw [coef_gmul, ih.2 x]
+        push_cast
+        rw [Int.add_mul, Int.one_mul, Int.add_comm]
+  intro n a h
+  simp only [SymbolGroup.unitT, expGroup, ho] at h ⊢
+  refine canon_ext_coef S (canon_norm S a) (canon_one S) fun x => ?_
+  have := (hpow a (n + 1)).2 x
+  simp only [expGroup] at this
+  rw [h, coef_one] at this
+  rw [coef_one]
+  have hn : ((n + 1 : Nat) : Int) ≠ 0 := by omega
+  exact (Int.mul_eq_zero.mp this.symm).resolve_left hn
+
 /-- **`exp` is a tower head**: over an atom `a`, `a^e` is `a` (where `e` is `one`) or `a^e`, and
 `(a^w)^e` is `a^w`, `a` or `a^(w*e)`, whatever `w` and `e`: never a signature, a pair or another
 name. -/
@@ -1141,6 +1178,11 @@ def rtheory (S : Symbols TSig) : RTheory TSig where
     subst h
     exact ⟨expGroup_law S, expGroup_degreeLaw S,
       by simp [SymbolGroup.inTheory, expGroup, opaqueGate]⟩
+  torsionFree _ := true
+  torsionFree_sound _ h _ := by
+    rw [List.mem_singleton] at h
+    subst h
+    exact expGroup_torsionFree S
 
 theorem rtheory_rNorm : (rtheory S).rNorm = dhgNorm S := rfl
 

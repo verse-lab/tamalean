@@ -2682,14 +2682,9 @@ name.
 
 The case replaces an equation of the context, so it is not `newStuff ++ ctx` and the progress test
 does not apply: the move is taken by a test of its own, that the case differs from the context.
-It is proposed where the search has no other move, before the variants (`acceptedMoves`), so a
-search that finds a proof without it takes the steps it took before, and a carrier without
-groups gets none. -/
-
-/-- The pattern is an application of a symbol of the group. -/
-def groupHeaded (G : SymbolGroup Sig.toGTermSignature) : Sig.GTermPattern → Bool
-  | .func f _ => f == G.op || G.inv == some f || f == G.unit
-  | _ => false
+It is proposed as soon as the equation appears, before the collisions of fresh values and the
+other moves (`rankedMoves`), as Tamarin solves an equation when it is added (`addEqs`); a carrier
+without groups gets none. -/
 
 /-- The equation defines one of its sides' metavariables already, one that is not sorted
 (`sorted`): a side is such a metavariable, which the other side does not mention.  The
@@ -2729,7 +2724,7 @@ def groupEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Re
     let eqs := (eqTermList ctx).filter fun e => !isDefinition sorted e && !openEq T e.1 e.2
     T.groups.flatMap fun G =>
       eqs.flatMap fun (l, r) =>
-        if groupHeaded G l || groupHeaded G r then groupSolutions T sorted G l r else []
+        if G.headed l || G.headed r then groupSolutions T sorted G l r else []
 
 /-- **The first solution the checker accepts**, with its case: one whose term applies no
 destructor and has every application at its symbol's arity (`Reduction.dataChecked`), and that
@@ -2802,7 +2797,7 @@ def groupAtomMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo S
       eqs.flatMap fun (l, r) =>
         let l' := res l
         let r' := res r
-        if !(groupHeaded G l' || groupHeaded G r') then [] else
+        if !(G.headed l' || G.headed r') then [] else
         let as := (G.atomsP l' ++ G.atomsP r').eraseDups
         as.zipIdx.flatMap fun (u, i) => (as.drop (i + 1)).filterMap fun v =>
           if kind u v && !openEq T u v && !apart u v && !memo.atomSplit.contains (u, v) then
@@ -2825,6 +2820,47 @@ theorem mem_groupAtomMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {memo 
   obtain ⟨_, _, h⟩ := List.mem_filterMap.mp h
   rw [Option.ite_none_right_eq_some] at h
   exact ⟨_, _, _, _, (Option.some.inj h.2).symm⟩
+
+/-! ## The naming of a sorted group term
+
+A sort condition on a group term, `isFresh(?x·?y)` or a sum sorted fresh with a metavariable among
+its summands, has no closer and no move that decides it: where nothing else moves, the term is
+named (`Reduction.nameTerm`), and the equation of the term with the new, sorted metavariable is
+solved for an unsorted one (`solveFor`).  The condition is then on a metavariable, which no move
+names again.
+
+The naming is the first of the search's fallback tiers (`rankedMoves`): it comes where the chases
+and the equation splits have no move, and before the splits and the evaluations by variants, the
+moves that complete a trace, the raw attacker moves and the chases past the bounds.  So on a leaf
+with a sorted group term and a move in one of those later tiers, the naming comes first.  A
+heuristic that ranks across tiers is offered it with the moves of the other tiers
+(`acrossTierMoves`); Tamarin's ranking ranks it with the moves that have no goal in Tamarin
+(`moveGoalView`), as Tamarin answers a sort condition on a product inside its unification.  The
+equation it adds is solved at once (`groupSolveMove?`, right after the rewriting into normal form);
+a carrier without groups gets none. -/
+
+/-- **The sort conditions on a group term**: `nameTerm c` for every sort condition `c` of the
+context on an application of a symbol of a group the carrier records. -/
+def nameTermMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+  let T := registry.theory
+  if T.groups.isEmpty then [] else
+    ((sortConds ctx).eraseDups.filter fun c => T.groups.any (·.headed (condPattern c))).map
+      Reduction.nameTerm
+
+/-- **The first naming the checker accepts**, with its case: one that changes the context, and
+whose data pass the search's tests (`Reduction.dataChecked`).  `next` is the supply of `ctx`. -/
+def nameTermMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  -- the data a move supplies pass the search's tests, as `acceptedMoves` asks
+  ((nameTermMoves registry ctx).filter (·.dataChecked)).findSome? fun r =>
+    let cases := match r with
+      | .nameTerm c => checkNameTermReduction registry next ctx c
+      | _ => none
+    match cases with
+    | some [c] =>
+        if c.2 == ctx then none
+        else some (r, if prunedCase registry c.2 then [] else [c])
+    | _ => none
 
 /-! ## Eager collisions of fresh values
 
