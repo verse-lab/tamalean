@@ -2139,7 +2139,10 @@ Limitations:
   Tamarin's precomputed source; a move that replaces a constraint makes the
   goal on it the newest. Where the constraint systems differ, the two tools
   solve different goals: `Tamalean/Test/Search/TamarinRanking.lean` compares
-  the plans with Tamarin's proofs step by step;
+  the plans with Tamarin's proofs step by step, and CI fails where, from the
+  goals both tools have, a pinned plan picks a different goal, or where the
+  comparison is not the committed `scripts/tamarin-ranking/comparison.txt`
+  (fix the ranking, or regenerate the file and explain the new alignment);
 - **the solved check.** A leaf is solved when it passes
   `SolvedForm.solvedB` (`Tamalean/Engine/Search/SolvedCheck.lean`), a Boolean,
   total and structural test of its context and of its certificate (the instance

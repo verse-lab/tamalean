@@ -97,6 +97,13 @@ jobs:
       # A test driver, once the package configures one, builds the tests.
       - name: Test
         run: if lake check-test; then lake test --wfail; fi
+      # The plans `certify` finds under Tamarin's smart ranking (`Heuristic.tamarinSmart`), which
+      # `Tamalean/Test/Search/TamarinRanking.lean` pins and the Test step has just checked, walked
+      # step by step next to Tamarin's saved proofs of the same lemmas (`scripts/tamarin-ranking/`).
+      # Fails where the two tools take different goals first, or where the walk is not the
+      # committed `comparison.txt`.  Reads the pins only, in a second.
+      - name: Tamarin's smart ranking stays in line with Tamarin's proofs
+        run: sh scripts/tamarin-ranking/compare-all.sh --check
       # Every declaration of a module under `Tamalean/` depends on `propext`, `Classical.choice`
       # and `Quot.sound` at most: no `sorry`, no `native_decide`, no axiom of our own.  About 10
       # seconds.

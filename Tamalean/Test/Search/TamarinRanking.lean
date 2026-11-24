@@ -26,6 +26,16 @@ move's kind in brackets for one Tamarin's simplifier makes.  Tamarin's proofs ar
 `scripts/tamarin-ranking/proofs/`; `scripts/tamarin-ranking/compare.py` walks each plan together
 with Tamarin's proof, step by step, and `comparison.txt` there is its output on this file.
 
+**Kept in line by CI.**  After the tests, CI runs `sh scripts/tamarin-ranking/compare-all.sh
+--check` on the plans pinned here, which `lake test` has just checked against what `certify`
+finds.  It fails where, from the goals both tools have, the plan picks a different goal than
+Tamarin (a step that differs, or a goal solved in another order), naming the lemma and the step,
+and where the comparison is not the committed `comparison.txt`.  When a change to the search
+re-pins a plan here and the check fails: a step that differs is a change to the ranking, so fix
+the ranking; a comparison that only has steps one tool takes and the other does not (they come
+from the two constraint systems) is accepted by regenerating `comparison.txt` with
+`compare-all.sh` and explaining the new alignment in the pull request.
+
 **The result.**  On every path of the eight proofs, the goals the two tools both have are solved
 in the same order: no step where the two pick different goals from the same goals, and no goal
 solved in another order.  45 steps agree, and 2 more up to an instance.  The other steps are where
