@@ -29,7 +29,12 @@ normalizes the ground term this gives, and the inverse map reads the result back
    itself;
 5. **names and metavariables under one AC symbol**: the normal form orders them by their
    normalizer's atoms, so they interleave;
-6. **the normal form is its own normal form** (`normPat_idem`), on every term above.
+6. **the normal form is its own normal form** (`normPat_idem`), on every term above;
+7. **the engine's reading of a term** (`normNodeTerm`) over Diffie–Hellman, which is not
+   structural at constructors: the open normal form where the reading takes it, else the term's
+   head over its arguments read so in turn; the reading is its own reading; and a head whose
+   normal form keeps a destructor stays reducible, `fst(<fst(?0), ?1>)`, which the reading keeps
+   as written.
 -/
 
 @[expose] public section
@@ -186,5 +191,48 @@ example : nfX (hX lossy) = hX (mx 0) := by decide +kernel
     hX lossy, xorP (nx 2) (xorP (mx 1) (xorP (nx 0) (mx 0)))].all fun t => nfX (nfX t) == nfX t
 
 end Xor
+
+/-! ## 7. The engine's reading of a term
+
+Over a carrier that is not structural at constructors, the engine reads a term as its open normal
+form where that applies no destructor, has every symbol at its arity, and names nothing the term
+does not (`normAccepts`); else it keeps the term's head and reads its arguments so in turn
+(`normNodeTerm`, `normBelow`). -/
+
+section Reading
+
+open Keys Tamalean.Core.Refutation.Checker
+
+def pairP (a b : Pat) : Pat := .func .pair [a, b]
+def fstP (a : Pat) : Pat := .func .fst [a]
+
+/-- The engine's reading of a term over Diffie–Hellman. -/
+def rd (t : Pat) : Pat := normNodeTerm registry.theory t
+
+/-- `<fst(?0), ('g'^?1)^?2>`: its normal form keeps `fst`, so the reading does not take it. -/
+def pairWithTower : Pat := pairP (fstP (mv 0)) tower
+
+#guard !registry.theory.constructorStructural
+#guard nf pairWithTower == pairP (fstP (mv 0)) (expP g (multP (mv 1) (mv 2)))
+-- the pair keeps its head, and the tower beside `fst(?0)` is read in normal form
+#guard rd pairWithTower == pairP (fstP (mv 0)) (expP g (multP (mv 1) (mv 2)))
+-- the reading is its own reading
+#guard rd (rd pairWithTower) == rd pairWithTower
+-- a term whose normal form the reading takes is read as it
+#guard rd tower == nf tower
+
+/-- The kernel computes the same reading. -/
+example : rd pairWithTower = pairP (fstP (mv 0)) (expP g (multP (mv 1) (mv 2))) := by
+  decide +kernel
+
+/-- `fst(<fst(?0), ?1>)`: what the reading leaves reducible.  Its normal form `fst(?0)` keeps a
+destructor, and so does that of the pair below the head, so the reading keeps both heads and
+returns the term as written, though the term is not its own normal form. -/
+def declinedRoot : Pat := fstP (pairP (fstP (mv 0)) (mv 1))
+
+#guard nf declinedRoot == fstP (mv 0)
+#guard rd declinedRoot == declinedRoot
+
+end Reading
 
 end Tamalean.Test.Checker.OpenNormalForm

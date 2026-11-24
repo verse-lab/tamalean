@@ -8,11 +8,10 @@ public import Tamalean.Engine.Proof.Constraints.Constraint
 
 The checker writes what a reduction adds, and every constraint a substitution changes, in normal
 form (`Constraint.toNormal`, `ConstraintNormal.lean`), but a term whose normal form applies a
-destructor or breaks an arity stays as written (`normNodeTerm`), and so does what is in it: where
-an equation between exponents was solved for a metavariable (`Reduction.solveFor`), the solution
-is a product with an inverse, and a later substitution leaves `'g'^(~a·((~b·~c)·~a⁻¹)·~b⁻¹)` in
-such a term where `'g'^~c` is meant.  Every reader that compares patterns as written then misses
-what it would see on the normal form.
+destructor or breaks an arity keeps its head as written (`normNodeTerm`), its arguments read in
+normal form in turn.  Such a head, and a term of a context written by hand, can still be
+reducible, and every reader that compares patterns as written then misses what it would see on
+the normal form.
 
 Tamarin has no such term to simplify: it keeps every term of a constraint system in normal form.
 A rule instance is an instance of a variant of its rule, equations are solved by unification

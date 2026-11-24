@@ -880,7 +880,8 @@ theorem normNodeTerm_metaVar (T : GTheory Sig) (m : TermMetaId) :
   unfold normNodeTerm
   split
   · rfl
-  · simp only [hq, ite_self]
+  · rw [normBelow_eq, hq]
+    split <;> rfl
 
 /-- **Where the search has no move, an equation of the leaf that fails is one of two kinds**, in a
 well-formed context without destructors, where every equation that fails is between sides the

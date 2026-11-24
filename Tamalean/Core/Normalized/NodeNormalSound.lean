@@ -42,17 +42,6 @@ theorem normPat_idem (T : GTheory Sig) (t : Sig.GTermPattern) :
     Search.normPat T (Search.normPat T t) = Search.normPat T t := by
   simp only [Search.normPat, GTermPattern.encode_decode, T.normTerm_idempotent]
 
-/-- **A term of a node's fact as the engine reads it evaluates like the term.** -/
-theorem normTerm_eval_normNodeTerm (T : GTheory Sig) (t : Sig.GTermPattern)
-    (tv : Sig.TermValuation) : T.normTerm ((normNodeTerm T t).eval tv) = T.normTerm (t.eval tv) := by
-  unfold normNodeTerm
-  split
-  · rfl
-  dsimp only
-  split
-  · exact normTerm_eval_normPat T t tv
-  · rfl
-
 /-- The encoding of a pattern without destructors is a normal form, over a carrier that
 normalizes an application of a constructor argument by argument. -/
 theorem normTerm_encode_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnConstructors) :
@@ -69,17 +58,228 @@ theorem normTerm_encode_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwise
       congr 1
       exact List.map_congr_left fun a ha => ih a ha (h.2 a ha)
 
+/-! ## The reading of a term, below a head whose normal form it does not take -/
+
+/-- The names of an application are those of its arguments. -/
+theorem _root_.Tamalean.Core.GTermPattern.leaves_func (f : Sig.FunSym)
+    (args : List Sig.GTermPattern) : (GTermPattern.func f args).leaves = args.flatMap (·.leaves) := by
+  show GTermPattern.leavesList args = _
+  induction args with
+  | nil => rfl
+  | cons a as ih => simp [GTermPattern.leavesList, ih]
+
+theorem normBelowList_eq_map (T : GTheory Sig) :
+    ∀ ps : List Sig.GTermPattern, normBelowList T ps = ps.map (normBelow T)
+  | [] => rfl
+  | p :: ps => by rw [normBelowList, normBelowList_eq_map T ps, List.map_cons]
+
+/-- What the reading puts where it does not take the normal form: an application's head over its
+arguments read, an atom as it stands. -/
+@[expose] def belowArgs (T : GTheory Sig) : Sig.GTermPattern → Sig.GTermPattern
+  | .func f args => .func f (args.map (normBelow T))
+  | t => t
+
+/-- **The reading of a term**: its open normal form where that is taken, else `belowArgs`. -/
+theorem normBelow_eq (T : GTheory Sig) (t : Sig.GTermPattern) :
+    normBelow T t = if normAccepts (Search.normPat T t) t then Search.normPat T t
+      else belowArgs T t := by
+  cases t with
+  | func f args => rw [normBelow, normBelowList_eq_map]; rfl
+  | _ => rfl
+
+theorem normBelow_of_accepts {T : GTheory Sig} {t : Sig.GTermPattern}
+    (h : normAccepts (Search.normPat T t) t = true) : normBelow T t = Search.normPat T t := by
+  rw [normBelow_eq, ite_eq_left h]
+
+theorem normBelow_of_not_accepts {T : GTheory Sig} {t : Sig.GTermPattern}
+    (h : normAccepts (Search.normPat T t) t = false) : normBelow T t = belowArgs T t := by
+  rw [normBelow_eq, h]; rfl
+
+/-- **The reading of a term evaluates like the term**: the open normal form does
+(`normTerm_eval_normPat`), and the normalizer is a congruence (`GTheory.normFunc_congr`). -/
+theorem normTerm_eval_normBelow (T : GTheory Sig) (tv : Sig.TermValuation) :
+    ∀ t : Sig.GTermPattern, T.normTerm ((normBelow T t).eval tv) = T.normTerm (t.eval tv) := by
+  intro t
+  induction t using GTermPattern.inductionOn with
+  | func f args ih =>
+      cases h : normAccepts (Search.normPat T (.func f args)) (.func f args)
+      · rw [normBelow_of_not_accepts h, belowArgs, GTermPattern.eval_func, GTermPattern.eval_func]
+        apply T.normFunc_congr
+        simp only [List.map_map]
+        exact List.map_congr_left fun q hq => ih q hq
+      · rw [normBelow_of_accepts h, normTerm_eval_normPat]
+  | metaVar _ | fresh _ | const _ =>
+      rw [normBelow_eq]
+      split
+      · exact normTerm_eval_normPat T _ tv
+      · rfl
+
+/-- **The reading of a term mentions only metavariables of the term.** -/
+theorem mem_metas_normBelow (T : GTheory Sig) {m : TermMetaId} :
+    ∀ {t : Sig.GTermPattern}, m ∈ (normBelow T t).metas → m ∈ t.metas := by
+  intro t
+  induction t using GTermPattern.inductionOn with
+  | func f args ih =>
+      intro hm
+      cases h : normAccepts (Search.normPat T (.func f args)) (.func f args)
+      · rw [normBelow_of_not_accepts h, belowArgs] at hm
+        simp only [GTermPattern.metas_func, List.mem_flatMap, List.mem_map] at hm ⊢
+        obtain ⟨_, ⟨q, hq, rfl⟩, hm⟩ := hm
+        exact ⟨q, hq, ih q hq hm⟩
+      · rw [normBelow_of_accepts h] at hm
+        simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h
+        exact h.1.2 m hm
+  | metaVar _ | fresh _ | const _ =>
+      intro hm
+      rw [normBelow_eq] at hm
+      split at hm
+      · rename_i h
+        simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h
+        exact h.1.2 m hm
+      · exact hm
+
+/-- **The reading of a term names only names of the term.** -/
+theorem mem_leaves_normBelow (T : GTheory Sig) {x : Sig.GTerm} :
+    ∀ {t : Sig.GTermPattern}, x ∈ (normBelow T t).leaves → x ∈ t.leaves := by
+  intro t
+  induction t using GTermPattern.inductionOn with
+  | func f args ih =>
+      intro hx
+      cases h : normAccepts (Search.normPat T (.func f args)) (.func f args)
+      · rw [normBelow_of_not_accepts h, belowArgs] at hx
+        simp only [GTermPattern.leaves_func, List.mem_flatMap, List.mem_map] at hx ⊢
+        obtain ⟨_, ⟨q, hq, rfl⟩, hx⟩ := hx
+        exact ⟨q, hq, ih q hq hx⟩
+      · rw [normBelow_of_accepts h] at hx
+        simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h
+        exact h.2 x hx
+  | metaVar _ | fresh _ | const _ =>
+      intro hx
+      rw [normBelow_eq] at hx
+      split at hx
+      · rename_i h
+        simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h
+        exact h.2 x hx
+      · exact hx
+
+/-- **The reading of a term has the term's normalized encoding.** -/
+theorem normTerm_encode_normBelow (T : GTheory Sig) :
+    ∀ t : Sig.GTermPattern, T.normTerm (normBelow T t).encode = T.normTerm t.encode := by
+  intro t
+  induction t using GTermPattern.inductionOn with
+  | func f args ih =>
+      cases h : normAccepts (Search.normPat T (.func f args)) (.func f args)
+      · rw [normBelow_of_not_accepts h, belowArgs, GTermPattern.encode_func,
+          GTermPattern.encode_func]
+        apply T.normFunc_congr
+        simp only [List.map_map]
+        exact List.map_congr_left fun q hq => ih q hq
+      · rw [normBelow_of_accepts h, Search.normPat, GTermPattern.encode_decode,
+          T.normTerm_idempotent]
+  | metaVar _ | fresh _ | const _ =>
+      rw [normBelow_eq]
+      split
+      · rw [Search.normPat, GTermPattern.encode_decode, T.normTerm_idempotent]
+      · rfl
+
+/-- **A reading has the term's open normal form.** -/
+theorem normPat_normBelow (T : GTheory Sig) (t : Sig.GTermPattern) :
+    Search.normPat T (normBelow T t) = Search.normPat T t := by
+  unfold Search.normPat
+  rw [normTerm_encode_normBelow]
+
+/-- The open normal form is taken for itself where it is taken for a term. -/
+theorem normAccepts_self {T : GTheory Sig} {t : Sig.GTermPattern}
+    (h : normAccepts (Search.normPat T t) t = true) :
+    normAccepts (Search.normPat T (Search.normPat T t)) (Search.normPat T t) = true := by
+  rw [normPat_idem]
+  simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h ⊢
+  exact ⟨⟨h.1.1, fun _ hm => hm⟩, fun _ hx => hx⟩
+
+/-- **Where the normal form is not taken for a term, it is not taken for its reading either**:
+the reading has the term's normal form (`normPat_normBelow`) and names less. -/
+theorem not_accepts_normBelow {T : GTheory Sig} {t : Sig.GTermPattern}
+    (h : normAccepts (Search.normPat T t) t = false) :
+    normAccepts (Search.normPat T (normBelow T t)) (normBelow T t) = false := by
+  rw [Bool.eq_false_iff]
+  intro hc
+  rw [normPat_normBelow] at hc
+  have hmono : normAccepts (Search.normPat T t) t = true := by
+    simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at hc ⊢
+    exact ⟨⟨hc.1.1, fun m hm => mem_metas_normBelow T (hc.1.2 m hm)⟩,
+      fun x hx => mem_leaves_normBelow T (hc.2 x hx)⟩
+  rw [h] at hmono
+  cases hmono
+
+/-- The reading of an atom is its own reading. -/
+theorem normBelow_idem_atom (T : GTheory Sig) (t : Sig.GTermPattern) (ht : belowArgs T t = t) :
+    normBelow T (normBelow T t) = normBelow T t := by
+  cases h : normAccepts (Search.normPat T t) t
+  · rw [normBelow_of_not_accepts h, ht]
+    exact (normBelow_of_not_accepts h).trans ht
+  · rw [normBelow_of_accepts h, normBelow_of_accepts (normAccepts_self h), normPat_idem]
+
+/-- **The reading of a term is its own reading**: the open normal form is its own and is taken
+for itself; a head whose normal form is not taken keeps it so over its arguments read, since the
+reading names nothing the term does not. -/
+theorem normBelow_idem (T : GTheory Sig) :
+    ∀ t : Sig.GTermPattern, normBelow T (normBelow T t) = normBelow T t := by
+  intro t
+  induction t using GTermPattern.inductionOn with
+  | func f args ih =>
+      cases h : normAccepts (Search.normPat T (.func f args)) (.func f args)
+      · rw [normBelow_of_not_accepts (not_accepts_normBelow h), normBelow_of_not_accepts h]
+        simp only [belowArgs, List.map_map]
+        congr 1
+        exact List.map_congr_left fun q hq => ih q hq
+      · rw [normBelow_of_accepts h, normBelow_of_accepts (normAccepts_self h), normPat_idem]
+  | metaVar m => exact normBelow_idem_atom T _ rfl
+  | fresh n => exact normBelow_idem_atom T _ rfl
+  | const c => exact normBelow_idem_atom T _ rfl
+
+/-- A term without destructors is its own open normal form, over a carrier that normalizes an
+application of a constructor argument by argument. -/
+theorem normPat_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnConstructors)
+    {t : Sig.GTermPattern} (ht : t.constructorOnly = true) : Search.normPat T t = t := by
+  unfold Search.normPat
+  rw [normTerm_encode_of_constructorOnly hT _ ht, GTermPattern.decode_encode]
+
 /-- **A term without destructors is read as it stands**, over a carrier that normalizes an
 application of a constructor argument by argument: it is its own open normal form. -/
-theorem normNodeTerm_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnConstructors)
-    {t : Sig.GTermPattern} (ht : t.constructorOnly = true) : normNodeTerm T t = t := by
-  have hq : Search.normPat T t = t := by
-    unfold Search.normPat
-    rw [normTerm_encode_of_constructorOnly hT t ht, GTermPattern.decode_encode]
+theorem normBelow_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnConstructors) :
+    ∀ {t : Sig.GTermPattern}, t.constructorOnly = true → normBelow T t = t := by
+  intro t
+  induction t using GTermPattern.inductionOn with
+  | func f args ih =>
+      intro ht
+      rw [normBelow_eq, normPat_of_constructorOnly hT ht]
+      split
+      · rfl
+      · rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at ht
+        show GTermPattern.func f (args.map (normBelow T)) = _
+        congr 1
+        exact (List.map_congr_left fun q hq => ih q hq (ht.2 q hq)).trans (List.map_id _)
+  | metaVar _ | fresh _ | const _ =>
+      intro ht
+      rw [normBelow_eq, normPat_of_constructorOnly hT ht]
+      split <;> rfl
+
+/-- **A term of a node's fact as the engine reads it evaluates like the term.** -/
+theorem normTerm_eval_normNodeTerm (T : GTheory Sig) (t : Sig.GTermPattern)
+    (tv : Sig.TermValuation) : T.normTerm ((normNodeTerm T t).eval tv) = T.normTerm (t.eval tv) := by
   unfold normNodeTerm
   split
   · rfl
-  · simp only [hq, ite_self]
+  · exact normTerm_eval_normBelow T tv t
+
+/-- **A term without destructors is read as it stands**, over a carrier that normalizes an
+application of a constructor argument by argument. -/
+theorem normNodeTerm_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnConstructors)
+    {t : Sig.GTermPattern} (ht : t.constructorOnly = true) : normNodeTerm T t = t := by
+  unfold normNodeTerm
+  split
+  · rfl
+  · exact normBelow_of_constructorOnly hT ht
 
 /-- A fact without destructors is read as it stands (`normNodeTerm_of_constructorOnly`). -/
 theorem _root_.Tamalean.Core.GFactPattern.normNode_of_constructorOnly {T : GTheory Sig}
@@ -145,32 +345,15 @@ theorem mem_metas_normNodeTerm (T : GTheory Sig) {t : Sig.GTermPattern} {m : Ter
   unfold normNodeTerm at h
   split at h
   · exact h
-  dsimp only at h
-  split at h
-  · rename_i hc
-    simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at hc
-    exact hc.1.2 m h
-  · exact h
+  · exact mem_metas_normBelow T h
 
 /-- **A term as the engine reads it is read as itself**: the reading is idempotent. -/
 theorem normNodeTerm_idem (T : GTheory Sig) (t : Sig.GTermPattern) :
     normNodeTerm T (normNodeTerm T t) = normNodeTerm T t := by
-  by_cases hs : T.constructorStructural = true
-  · simp only [normNodeTerm, hs, ↓reduceIte]
-  have hs' : T.constructorStructural = false := by simpa using hs
-  by_cases hc : ((Search.normPat T t).passes (ShapeTest.noDestructor.inf ShapeTest.wellFormed) &&
-      (Search.normPat T t).metas.all t.metas.contains &&
-      (Search.normPat T t).leaves.all t.leaves.contains) = true
-  · have ht : normNodeTerm T t = Search.normPat T t := by
-      simp only [normNodeTerm, hs', Bool.false_eq_true, ↓reduceIte, hc]
-    rw [ht]
-    unfold normNodeTerm
-    simp only [hs', Bool.false_eq_true, ↓reduceIte, normPat_idem, ite_self]
-  · have ht : normNodeTerm T t = t := by
-      simp only [normNodeTerm, hs', Bool.false_eq_true, ↓reduceIte]
-      simp only [Bool.not_eq_true] at hc
-      simp [hc]
-    rw [ht, ht]
+  unfold normNodeTerm
+  split
+  · rfl
+  · exact normBelow_idem T t
 
 /-- A fact read in normal form keeps its kind: a `KD` stays a `KD`. -/
 theorem _root_.Tamalean.Core.GFactPattern.normNode_eq_KD {T : GTheory Sig}
