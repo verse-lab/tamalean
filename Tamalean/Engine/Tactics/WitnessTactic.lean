@@ -149,6 +149,18 @@ def nonRedundantGoal? (t : Expr) : MetaM (Option WitnessGoal) := do
   let some (registry, R, φ) ← readNonRedundant? satNonRedundantHeads t | return none
   return some { registry, inst? := none, formula := φ, attack := false, criteria? := some R }
 
+/-- Proofs by `rfl` of the first `n` premises of `ty`, each an equation whose sides are
+definitionally equal and mention no earlier binder; `none` where one is not. -/
+private def rflPremises : Nat → Expr → MetaM (Option (Array Expr))
+  | 0, _ => return some #[]
+  | n + 1, .forallE _ dom body _ => do
+      let some (_, lhs, rhs) := dom.eq? | return none
+      if dom.hasLooseBVars then return none
+      unless ← isDefEq lhs rhs do return none
+      let pf ← mkEqRefl rhs
+      return (← rflPremises n body).map (#[pf] ++ ·)
+  | _ + 1, _ => return none
+
 /-- **The proof that the criteria `R` keep the trace of a witness**, as a function of the witness
 `w`: a proof of `R.NonRedundant (traceOfD registry w)`.  There is one when `R` are the built-in
 criteria without normal construction (`Builtin.criteria registry heads fresh order`) and the
@@ -156,7 +168,11 @@ checker's evidence for them is the built-in one: `Builtin.nonRedundant_of_nonRed
 premise `Witness.nonRedundantB registry D w = true`, for the data `D` the search runs with, is
 `Eq.refl true`, which the kernel evaluates.  The theorem's other premises say that `D` is the
 data of those criteria; they hold by `rfl`, and are checked here, before any search.  These are
-the criteria `Witness.nonRedundantB` decides entirely.
+the criteria `Witness.nonRedundantB` decides entirely.  So does it decide the criteria with normal
+deduction on a model without theory symbols (`Builtin.deductionOrderFreshCriteria` with the
+theory that has none, `DeductionOrder.Requirements.ofEmpty`):
+`Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`, whose premises on the theory hold by
+`rfl` there.
 
 For other criteria this is why there is none: a model over Diffie-Hellman or xor, whose
 criteria include normal construction (with deconstruction at the first argument of a commutative
@@ -171,6 +187,21 @@ def builtinKeeps? (sig registry R : Expr) : MetaM (Except String (Expr → Expr)
   if R'.isAppOf `Tamalean.Core.Builtin.unionCriteria then
     return .error "these criteria include union elements (a model over multiset union), which \
       that check does not decide"
+  -- the criteria with normal deduction on a model without theory symbols: the check decides
+  -- them, where the theory's symbols and its declared symbols are none
+  if R'.isAppOfArity `Tamalean.Core.Builtin.deductionOrderFreshCriteria 5 then
+    let args := R'.getAppArgs
+    let D ← Refutation.Checker.criteriaData R
+    let thm := mkAppN
+      (mkConst `Tamalean.Core.Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB)
+      #[sig, registry, args[2]!, args[3]!, args[4]!, D]
+    if let .forallE _ _ premises _ ← inferType thm then
+      if let some side ← rflPremises 7 premises then
+        let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+        return .ok fun w => mkAppN (mkApp thm w) (side.push hchk)
+    -- the data are the criteria's own, so a premise fails because the theory has symbols
+    return .error "these criteria include normal construction and normal deduction at the \
+      symbols of a theory (a model over Diffie-Hellman or xor), which that check does not decide"
   if R'.isAppOf `Tamalean.Core.Builtin.withCommutative ||
       R'.isAppOf `Tamalean.Core.Builtin.deductionCriteria ||
       R'.isAppOf `Tamalean.Core.Builtin.deductionOrderCriteria ||

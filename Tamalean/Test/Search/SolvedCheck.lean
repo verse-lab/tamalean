@@ -427,7 +427,9 @@ example : ∃ dt, registry.ValidTrace dt ∧
   Witness.realized_of_realizesB (w := knownUnsentTrace) (tv := knownUnsentRealization.tv)
     (iv := knownUnsentRealization.iv) (π := knownUnsentRealization.π) (by decide +kernel)
     (by decide +kernel)
-    (Builtin.nonRedundant_of_checkerData registry_mergeFacts (by decide +kernel))
+    (Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB
+      (D := (HasRedundancyCriteria.criteria (registry := registry)).checkerData) rfl rfl rfl rfl rfl
+      rfl rfl (by decide +kernel))
     (by decide +kernel) (by decide +kernel)
 
 end Tamalean.Test.Search.SolvedCheck.Conditions

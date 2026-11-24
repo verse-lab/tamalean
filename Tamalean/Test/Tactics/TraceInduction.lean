@@ -188,8 +188,8 @@ reports an attack on it, or runs out of fuel, whatever the fuel
 (`certify_never_stuck_induction`). -/
 
 /-- The data `certify` runs with on the model (`builtinData`). -/
-abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts
-  (some registryFreshNames) (some registryDeconstructionFirst) registry_sourceTable
+abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryBundle
+  (.ofConstruction registryFreshConstruction) registry_sourceTable
 
 private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
   RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -220,7 +220,7 @@ private theorem modelScope : ModelScope registry D where
 private theorem criteriaScope :
     CriteriaScope registry D [registryPairingHead] (some registryFreshNames)
       (some registryDeconstructionFirst) :=
-  (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _
+  (CriteriaScope.of_deductionOrderFresh registry_mergeFacts _ _ _ _ (by simp)).withSources _
 
 /-- **The step lemma of `AlwaysStarts` is a lemma of the scope** (`LemmaScope`). -/
 private theorem stepScope : ∀ ψ ∈ Induction.steps alwaysStartsFormula,

@@ -324,22 +324,29 @@ origination through the premise positions its carrier keeps, `pub` and every con
 and the closure of its rules, with the construction laws of its structural carrier)… -/
 example : FreshNames.okB registry = true := registryFreshNames.ok
 
-/-- …so its criteria are pairing, fresh names, the merges and deconstruction before construction,
-with the forbidden patterns of the first two. -/
-example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
+/-- …so its criteria are the bundle: normal construction and normal deduction, which a model
+without theory symbols never meets, pairing, the merges, and deconstruction before construction
+with fresh names, with their forbidden patterns. -/
+example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
+    "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument",
+    "kdFresh"] := rfl
 
-/-- The traces they keep: those without a coerced pair, without a step that concludes `KD` of a
-term without a fresh name, with the merges, and with deconstruction before construction. -/
+/-- The traces they keep (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`): without a coerced
+pair, with the merges, with deconstruction before construction, and without a step that
+concludes `KD` of a term without a fresh name. -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      pairingCriterion registry [registryPairingHead] dt ∧ freshNamesCriterion dt ∧
-        MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
-        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt :=
-  Builtin.nonRedundant_iff_order
+      pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
+        MergedBy GFact.isKD dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
+        freshNamesCriterion dt :=
+  Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
 
 /-- MinimalPSK passes them too. -/
 example : (HasRedundancyCriteria.criteria (registry := MinimalPSK.registry)).patterns.map
-    (·.name) = ["illegalCoerce", "kdFresh"] := rfl
+    (·.name) = ["kuOffLayer", "kdUnadmittedRule",
+    "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument",
+    "kdFresh"] := rfl
 
 /-- A Diffie-Hellman model does not: its theory-deconstruction rules (`d_exp`) conclude no
 subterm of their `KD` premise.  It has fresh names in deconstruction before construction instead
@@ -365,12 +372,14 @@ example : FreshNames.okB Tamalean.Test.Frontend.GroundEquations.GrPair.registry 
 
 example : (HasRedundancyCriteria.criteria
     (registry := Tamalean.Test.Frontend.GroundEquations.GrPair.registry)).patterns.map (·.name) =
-      ["illegalCoerce", "kdFresh"] :=
+      ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
+        "illegalCoerce", "kdSecondArgument", "kdFresh"] :=
   rfl
 
 example : (HasRedundancyCriteria.criteria
     (registry := Tamalean.Test.Frontend.GroundEquations.GrPair.baseRegistry)).patterns.map (·.name) =
-      ["illegalCoerce", "kdFresh"] :=
+      ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
+        "illegalCoerce", "kdSecondArgument", "kdFresh"] :=
   rfl
 
 /-! ## The elimination on a concrete trace -/
@@ -476,13 +485,15 @@ example : checkPlanR registry criteria.checkerData coerceCtx (.close .contra) = 
 example : (criteria.patterns.filter fun p => p.check coerceCtx).map (·.name) = ["kdFresh"] := by
   decide
 
-/-- The plan checker closes it by `kdFresh`, the second pattern of the criteria. -/
-example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
+/-- The plan checker closes it by `kdFresh`, the last pattern of the criteria. -/
+example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
+    "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument",
+    "kdFresh"] := rfl
 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=
   checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 1) [0])) coerceCtx [] (by decide) (by simp)
+    (.leaf (.closer (.pattern 7) [0])) coerceCtx [] (by decide) (by simp)
 
 /-! ## Terms that are not ground
 
@@ -547,12 +558,12 @@ example : checkPlanR registry criteria.checkerData
 theorem kdPublicCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt kdPublicCtx :=
   checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 1) [0, 1])) kdPublicCtx [] (by decide) (by simp)
+    (.leaf (.closer (.pattern 7) [0, 1])) kdPublicCtx [] (by decide) (by simp)
 
 theorem kdDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt kdDefCtx :=
   checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 1) [0, 1])) kdDefCtx [] (by decide) (by simp)
+    (.leaf (.closer (.pattern 7) [0, 1])) kdDefCtx [] (by decide) (by simp)
 
 /-! ## A lemma on `KU`, in Tamarin's reading -/
 

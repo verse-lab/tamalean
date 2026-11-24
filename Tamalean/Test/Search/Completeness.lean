@@ -1376,10 +1376,10 @@ section MinimalPSK
 
 open Tamalean.Examples.Minimal.MinimalPSK
 
-/-- The data `certify` runs with on MinimalPSK (`builtinData`): its criteria's, the four built-in
-ones, with the model's table, computed with them, as graph sources. -/
-abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts
-  (some registryFreshNames) (some registryDeconstructionFirst) registry_sourceTable
+/-- The data `certify` runs with on MinimalPSK (`builtinData`): its criteria's, the bundle's, with
+the model's table, computed with them, as graph sources. -/
+abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryBundle
+  (.ofConstruction registryFreshConstruction) registry_sourceTable
 
 /-- They are the data of the model's criteria, as the frontend registers them
 (`HasRedundancyCriteria`), with the table as graph sources. -/
@@ -1427,12 +1427,13 @@ theorem modelScope : ModelScope registry D where
   names := by decide +kernel
   actionsAlone := by decide +kernel
 
-/-- **MinimalPSK's criteria are in the scope**: the four built-in criteria, with their forbidden
-patterns, and a search that substitutes definitions as soon as it has them. -/
+/-- **MinimalPSK's criteria are in the scope**: the bundle, with the forbidden patterns of
+pairing and of fresh names among its own, and a search that substitutes definitions as soon as
+it has them. -/
 theorem criteriaScope :
     CriteriaScope registry D [registryPairingHead] (some registryFreshNames)
       (some registryDeconstructionFirst) :=
-  (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _
+  (CriteriaScope.of_deductionOrderFresh registry_mergeFacts _ _ _ _ (by simp)).withSources _
 
 /-- The same data with the search's substitution of definitions off
 (`tamalean.certifySubstitution false`, for measurements) are outside the criteria's part of the
@@ -1480,12 +1481,12 @@ example (fuel : Nat) := certify_proves nonceSecrecyScope (by simp) HasRedundancy
 attacker, reports an attack on it, or runs out of fuel**, whatever the fuel
 (`certify_proves_lemma`), with no hypothesis left but the kernel's decisions and the model's
 declarations: the lemma's scope above, its bridges to the registry's attacker
-(`TraceFormula.stuckInvariantB`), decided by the kernel, and the model's facts about its rules
-(`registry_splitFacts`, `registry_mergeFacts`) and its requirements for the bridge to the full
-attacker (`FullAttackerRequirements`), which the frontend declares.  No table certificate is
-taken: the scope's table condition gives it. -/
-example (fuel : Nat) := certify_proves_lemma registry_splitFacts registry_mergeFacts
-  nonceSecrecyScope (by decide +kernel) (by simp) fuel "" true "attack" []
+(`TraceFormula.stuckInvariantB`), and its bundle's theory without symbols, decided by the kernel,
+and the model's facts about its rules (`registry_mergeFacts`) and its requirements for the bridge
+to the full attacker (`FullAttackerRequirements`), which the frontend declares.  No table
+certificate is taken: the scope's table condition gives it. -/
+example (fuel : Nat) := certify_proves_lemma registry_mergeFacts nonceSecrecyScope
+  (fun _ => rfl) rfl (by decide +kernel) (by simp) fuel "" true "attack" []
 
 end MinimalPSK
 
@@ -2029,7 +2030,7 @@ end
 open KnownLate Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.SolvedForm
 
-/-- The data `certify` runs with on the model: its criteria's, the four built-in ones. -/
+/-- The data `certify` runs with on the model: its criteria's, the bundle's. -/
 abbrev knownD := (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
 /-- **The model is in the scope**, with the empty source table. -/
@@ -2059,7 +2060,7 @@ lemma. -/
 example : LemmaScope registry knownD knownFirst [] [registryPairingHead]
     (some registryFreshNames) (some registryDeconstructionFirst) where
   model := knownLateModelScope
-  criteria := CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
+  criteria := CriteriaScope.of_deductionOrderFresh registry_mergeFacts _ _ _ _ (by simp)
   closed := by decide +kernel
   seed := by decide +kernel
   negationDecided := by decide +kernel

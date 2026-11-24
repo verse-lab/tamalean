@@ -114,9 +114,12 @@ open FreshNamesStructural
 abbrev S := protocolSig
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
-/-- The carrier is structural at constructors, and the model has the pattern `kdFresh`. -/
+/-- The carrier is structural at constructors, and the model's criteria, the bundle, have the
+pattern `kdFresh` (with those of the theory's criteria, which a model without theory symbols never
+meets). -/
 example : registry.theory.constructorStructural = true ∧
-    criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := by
+    criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise",
+      "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument", "kdFresh"] := by
   decide
 
 /-- `sdec(senc('c', ?0), ?0)`, whose normal form is `'c'` whatever `?0` is. -/

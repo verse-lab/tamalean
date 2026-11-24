@@ -434,7 +434,7 @@ run_meta do
       (``initiator_alone_nonRedundant, ``Witness.not_holdsNonRedundant_of_check),
       (``attacker_name_not_sent_nonRedundant, ``Witness.not_holdsNonRedundant_of_check)] do
     let consts ← proofConstants thm
-    for c in [closer, ``Builtin.nonRedundant_of_nonRedundantB] do
+    for c in [closer, ``Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB] do
       unless consts.contains c do throwError "the proof of {thm} does not mention {c}"
 
 /--

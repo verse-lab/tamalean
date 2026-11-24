@@ -14,13 +14,12 @@ models without theory symbols, with the theory that has none
 (`RedundancyDeductionOrderFree.lean`): MinimalPSK, over free constructors, and `GroundSend`, a
 model with `signing`, whose carrier is a ground layer over its destructors.  For each:
 
-* the requirements, from checks the kernel decides once per model: the registry's shape, the
-  rules that read `KD`, no commutative symbol, and the requirements of deconstruction before
-  construction and of fresh names the frontend declares for the model;
+* the requirements, from checks the kernel decides once per model: the registry's shape, normal
+  construction's check, the rules that read `KD`, no commutative symbol, the carrier's roots law,
+  and what building a term from public names needs (`FreshNames.Construction`);
 * the bundle keeps exactly the traces that meet pairing, the two merges, deconstruction before
-  construction and fresh names (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`): the
-  criteria the model declares today (`Builtin.criteria` with fresh names and deconstruction
-  before construction).
+  construction and fresh names (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`);
+* the bundle is the criteria the model declares (`{registry}Bundle`).
 -/
 
 public section
@@ -36,22 +35,22 @@ namespace Minimal
 open Tamalean.Examples.Minimal.MinimalPSK
 
 /-- The requirements of deconstruction before construction with normal deduction, for the theory
-without symbols: MinimalPSK's registry is the default attacker followed by its rules, its rules
-that read `KD` are `coerce`, the equality check and destructions whose walks are closed, its
-carrier records no commutative symbol, and it passes the requirements of deconstruction before
-construction. -/
+without symbols: MinimalPSK's registry is the default attacker followed by its rules, it has
+`coerce` and fresh names from `fr` alone, its carrier keeps argument-wise roots, its rules that
+read `KD` are `coerce`, the equality check and destructions whose walks are closed, and its
+carrier records no commutative symbol. -/
 def order : DeductionOrder.Requirements registry [registryPairingHead] :=
   .ofEmpty _ ⟨axioms, [registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send, a2Receive],
       [], ⟨rfl, by decide +kernel⟩⟩
-    registryDeconstructionFirst (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) registryDeconstructionFirst.roots (by decide +kernel) (by decide +kernel)
 
 /-- The criteria with normal deduction for MinimalPSK. -/
 def bundle : RedundancyCriteria registry :=
   Builtin.deductionOrderFreshCriteria registry [registryPairingHead] order
-    (.ofFreshNames registryFreshNames)
+    (.ofConstruction registryFreshConstruction)
 
 /-- They keep exactly the traces that meet pairing, the merges, deconstruction before
-construction and fresh names… -/
+construction and fresh names. -/
 example (dt : GDetailedTrace protocolSig) :
     bundle.NonRedundant dt ↔
       pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
@@ -60,14 +59,8 @@ example (dt : GDetailedTrace protocolSig) :
         freshNamesCriterion dt :=
   Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
 
-/-- …which are the traces of the criteria MinimalPSK declares. -/
-example (dt : GDetailedTrace protocolSig) :
-    bundle.NonRedundant dt ↔ (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt :=
-  (Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl).trans <| by
-    show _ ↔ (Builtin.criteria registry [registryPairingHead] (some registryFreshNames)
-      (some registryDeconstructionFirst)).NonRedundant dt
-    rw [Builtin.nonRedundant_iff_order]
-    tauto
+/-- The bundle is what MinimalPSK declares. -/
+example : HasRedundancyCriteria.criteria (registry := registry) = bundle := rfl
 
 end Minimal
 
@@ -82,21 +75,24 @@ open Tamalean.Test.Redundancy.GroundCriteria.GroundSend
 roots, which deconstruction before construction already takes of the model. -/
 def order : DeductionOrder.Requirements registry [registryPairingHead] :=
   .ofEmpty _ ⟨axioms, [Publish], [], ⟨rfl, by decide +kernel⟩⟩
-    registryDeconstructionFirst (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) registryDeconstructionFirst.roots (by decide +kernel) (by decide +kernel)
 
 /-- The criteria with normal deduction for `GroundSend`. -/
 def bundle : RedundancyCriteria registry :=
   Builtin.deductionOrderFreshCriteria registry [registryPairingHead] order
-    (.ofFreshNames registryFreshNames)
+    (.ofConstruction registryFreshConstruction)
 
-/-- They keep exactly the traces of the criteria `GroundSend` declares. -/
+/-- They keep exactly the traces that meet pairing, the merges, deconstruction before
+construction and fresh names, and are what `GroundSend` declares. -/
 example (dt : GDetailedTrace protocolSig) :
-    bundle.NonRedundant dt ↔ (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt :=
-  (Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl).trans <| by
-    show _ ↔ (Builtin.criteria registry [registryPairingHead] (some registryFreshNames)
-      (some registryDeconstructionFirst)).NonRedundant dt
-    rw [Builtin.nonRedundant_iff_order]
-    tauto
+    bundle.NonRedundant dt ↔
+      pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
+        MergedBy GFact.isKD dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
+        freshNamesCriterion dt :=
+  Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
+
+example : HasRedundancyCriteria.criteria (registry := registry) = bundle := rfl
 
 end Signing
 

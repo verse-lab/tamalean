@@ -297,12 +297,24 @@ def noIEquality (registry : GRuleRegistry Sig) (Pre : GDetailedTrace Sig → Pro
 
 end Criterion
 
-/-- MinimalPSK's criteria with the template: the built-in ones the model declares (pairing, fresh
-names, the merges and deconstruction before construction), then no equality checks, on top of
-them.  The built-in criteria survive dropping steps (`Builtin.nonRedundant_sublist`). -/
+/-- MinimalPSK's criteria survive dropping steps: as a model without theory symbols, they keep
+the traces with pairing, the merges, deconstruction before construction and fresh names
+(`Builtin.nonRedundant_iff_deductionOrderFresh_empty`), each a condition on single steps or on
+ordered pairs of steps. -/
+theorem declared_sublist {dt dt' : GDetailedTrace protocolSig} (hs : dt'.Sublist dt)
+    (h : (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt) :
+    (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt' := by
+  obtain ⟨hp, hku, hkd, hdf, hf⟩ :=
+    (Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl).mp h
+  exact (Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl).mpr
+    ⟨StepLocal.sublist hp hs, MergedBy.sublist hku hs, MergedBy.sublist hkd hs,
+      PairwiseOrdered.sublist hdf hs, StepLocal.sublist hf hs⟩
+
+/-- MinimalPSK's criteria with the template: those the model declares, then no equality checks,
+on top of them (`declared_sublist`). -/
 def criteria : RedundancyCriteria registry :=
   (HasRedundancyCriteria.criteria (registry := registry)).extend
-    (noIEquality registry _ fun _ _ hs h => Builtin.nonRedundant_sublist hs h)
+    (noIEquality registry _ fun _ _ hs h => declared_sublist hs h)
 
 /-- The traces they keep: those the built-in criteria keep, without an equality check. -/
 example (dt : GDetailedTrace protocolSig) :
@@ -442,10 +454,12 @@ example : checkPlan registry checkCtx (.close .contra) = false := by decide
 example : checkPlanR registry criteria.checkerData checkCtx (.close .contra) = true := by
   decide
 
-example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh", "iequality"] := rfl
+example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
+    "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument", "kdFresh",
+    "iequality"] := rfl
 
 /-- The plan checker closes it by that pattern, the reflected closer the leaf's hint names. -/
-example : checkLeafPlan registry criteria.checkerData checkCtx (.leaf (.closer (.pattern 2) [0])) =
+example : checkLeafPlan registry criteria.checkerData checkCtx (.leaf (.closer (.pattern 8) [0])) =
     some [] := by
   decide
 
@@ -453,7 +467,7 @@ example : checkLeafPlan registry criteria.checkerData checkCtx (.leaf (.closer (
 theorem checkCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt checkCtx :=
   checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 2) [0])) checkCtx [] (by decide) (by simp)
+    (.leaf (.closer (.pattern 8) [0])) checkCtx [] (by decide) (by simp)
 
 /-! ## Which proofs go through the bridge -/
 

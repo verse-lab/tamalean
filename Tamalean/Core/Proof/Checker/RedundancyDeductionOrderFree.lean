@@ -16,14 +16,15 @@ the bundle to such a model:
 * **the theory without symbols** (`TheoryDeduction.empty`), with empty blocks
   (`TheoryClosure.empty`, `DeductionOrder.OrderClosure.empty`), whose specifications read a
   theory symbol and so hold vacuously;
-* **its requirements from checks the kernel decides once per model**
-  (`DeductionOrder.Requirements.ofEmpty`, `DeductionOrder.FreshRequirements.ofFreshNames`): the
-  registry's shape (`ProtocolSplit`), the rules that read `KD` (`NormalDeduction.readerOkB`), no
-  commutative symbol, and what deconstruction before construction and fresh names already take of
-  the model (`DeconstructionFirst.Requirements`, `FreshNames.Requirements`); the carrier's law
-  that keeps the other constructors' roots off the theory's layer is, without theory symbols, the
-  law that keeps argument-wise roots (`GTheory.offLayerRoots_empty_iff`), which a free carrier and
-  a ground layer over one have;
+* **its requirements, the checks its proofs read**, which the kernel decides once per model
+  (`DeductionOrder.Requirements.ofEmpty`, `DeductionOrder.FreshRequirements.ofConstruction`): the
+  registry's shape (`ProtocolSplit`), normal construction's check of it (`coerce`, fresh names
+  from `fr` alone), the rules that read `KD` (`NormalDeduction.readerOkB`), no commutative symbol,
+  and what building a term from public names needs (`FreshNames.Construction`); and the carrier's
+  law that keeps the other constructors' roots off the theory's layer, which without theory
+  symbols is the law that keeps argument-wise roots (`GTheory.offLayerRoots_empty_iff`), as a
+  free carrier and a ground layer over one have.  They ask less than the requirements of the
+  built-in criteria with options (`FreshNames.Requirements`, `DeconstructionFirst.Requirements`);
 * **the traces it keeps** (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`): on such a model
   the conditions about a theory hold of every trace, so the bundle keeps exactly the traces that
   meet the criteria that apply without theory symbols: pairing, the two merges, deconstruction
@@ -104,30 +105,22 @@ theorem GTheory.offLayerRoots_empty_iff (T : GTheory Sig) :
     generalize T.normTerm (.func g vs) = t
     cases t <;> rfl
 
-/-- **Normal construction's check of the registry, without theory symbols**: `coerce` and fresh
-names from `fr` alone; no symbol is a theory symbol. -/
-theorem NormalConstruction.okB_empty {registry : GRuleRegistry Sig}
-    (hc : AttackerRules.coerce Sig ∈ registry.rules) (hp : registry.freshPayloadCheck = true) :
-    NormalConstruction.okB registry (fun _ => false) = true := by
-  simp only [NormalConstruction.okB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
-  refine ⟨⟨hc, hp⟩, fun g _ => ?_⟩
-  unfold NormalConstruction.symbolOkB
-  split <;> simp
-
 /-- **Normal deduction's requirements for the theory without symbols**, from the registry's
-shape (`split`), the check of the rules that read `KD` (`readers`), and what deconstruction
-before construction takes of the model (`order`): `coerce`, fresh names from `fr` alone, and the
-carrier's law that keeps argument-wise roots.  Its pattern tests are none. -/
+shape (`split`), normal construction's check of the registry (`ok`: `coerce` among its rules and
+fresh names from `fr` alone, as no symbol is the theory's), the carrier's law that keeps
+argument-wise roots (`roots`), and the check of the rules that read `KD` (`readers`).  Its
+pattern tests are none. -/
 @[expose] def NormalDeduction.Requirements.ofEmpty {registry : GRuleRegistry Sig}
     (split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
-    (order : DeconstructionFirst.Requirements registry)
+    (ok : NormalConstruction.okB registry (fun _ => false) = true)
+    (roots : registry.theory.KeepsArgwiseRoots)
     (readers : registry.rules.all (NormalDeduction.readerOkB registry fun _ => false) = true) :
     NormalDeduction.Requirements registry where
   deduction := TheoryDeduction.empty
   split := split
-  ok := NormalConstruction.okB_empty order.coerce_mem order.freshPayload
+  ok := ok
   layer _ hg := absurd hg (by simp)
-  roots := (registry.theory.offLayerRoots_empty_iff).mpr order.roots
+  roots := (registry.theory.offLayerRoots_empty_iff).mpr roots
   readers := readers
   single := rfl
   onLayer _ _ hg := absurd hg (by simp)
@@ -141,25 +134,34 @@ symbol (`hcomm`), and the empty block. -/
 @[expose] def DeductionOrder.Requirements.ofEmpty {registry : GRuleRegistry Sig}
     (heads : List (TransparentHead registry))
     (split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
-    (order : DeconstructionFirst.Requirements registry)
+    (ok : NormalConstruction.okB registry (fun _ => false) = true)
+    (roots : registry.theory.KeepsArgwiseRoots)
     (readers : registry.rules.all (NormalDeduction.readerOkB registry fun _ => false) = true)
     (hcomm : registry.theory.commutative = []) :
     DeductionOrder.Requirements registry heads where
-  deduction := NormalDeduction.Requirements.ofEmpty split order readers
+  deduction := NormalDeduction.Requirements.ofEmpty split ok roots readers
   commutative := ⟨by simp [CommutativeDeconstruction.okB, hcomm]⟩
   commutativeTheory := by rw [hcomm]; rfl
   closure := DeductionOrder.OrderClosure.empty registry heads
 
 /-- **Fresh names' requirements for the theory without symbols**: what building a term from
-public names needs (`FreshNames.Construction`), which fresh names' requirements include; every
-application of a theory symbol is vacuously a normal application. -/
-@[expose] def DeductionOrder.FreshRequirements.ofFreshNames {registry : GRuleRegistry Sig}
-    (fresh : FreshNames.Requirements registry) :
+public names needs (`FreshNames.Construction`); every application of a theory symbol is
+vacuously a normal application. -/
+@[expose] def DeductionOrder.FreshRequirements.ofConstruction {registry : GRuleRegistry Sig}
+    (construction : FreshNames.Construction registry) :
     DeductionOrder.FreshRequirements registry TheoryDeduction.empty where
-  construction := fresh.construction
+  construction := construction
   canonical _ _ hg := absurd hg (by simp)
 
 /-! ## The traces it keeps -/
+
+/-- **Without theory symbols the carrier records no commutative symbol**: each would be a theory
+symbol (`DeductionOrder.Requirements.commutativeTheory`). -/
+theorem DeductionOrder.Requirements.commutative_nil {registry : GRuleRegistry Sig}
+    {heads : List (TransparentHead registry)} (R : DeductionOrder.Requirements registry heads)
+    (hT : ∀ g, R.deduction.deduction.inT g = false) : registry.theory.commutative = [] := by
+  have h := List.all_eq_true.mp R.commutativeTheory
+  exact List.eq_nil_iff_forall_not_mem.mpr fun f hf => by simpa [hT f] using h f hf
 
 /-- **On a model without theory symbols, the criteria with normal deduction keep exactly the
 traces that meet pairing, the two merges, deconstruction before construction and fresh names**:
@@ -174,9 +176,7 @@ theorem Builtin.nonRedundant_iff_deductionOrderFresh_empty {registry : GRuleRegi
     (Builtin.deductionOrderFreshCriteria registry heads R F).NonRedundant dt ↔
       pairingCriterion registry heads dt ∧ MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         DeconstructionFirst (transparentTerm registry heads) dt ∧ freshNamesCriterion dt := by
-  have hcomm : registry.theory.commutative = [] := by
-    have h := List.all_eq_true.mp R.commutativeTheory
-    exact List.eq_nil_iff_forall_not_mem.mpr fun f hf => by simpa [hT f] using h f hf
+  have hcomm := R.commutative_nil hT
   rw [Builtin.nonRedundant_iff_deductionOrderFresh]
   constructor
   · rintro ⟨-, -, hp, hku, hkd, -, hdf, hf⟩
