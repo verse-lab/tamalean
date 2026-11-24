@@ -224,13 +224,15 @@ example : (Induction.hypothesesIn 1
     ((Induction.stepCases [] alwaysStartsFormula).headD [])).map isUniversal = [true] := by
   decide +kernel
 
-/-! ## The completeness statement of the step lemmas
+/-! ## The completeness statement of the step cases
 
-`certify_never_stuck_induction` is about the step lemmas of an induction on the position of the
-latest time point of a lemma (`Induction.steps`), which `certify by_induction` no longer enters.
 The model is in the scope of the statements about `certify`, as MinimalPSK is
-(`Tamalean/Test/Search/Completeness.lean`), and so is the step lemma of `AlwaysStarts`: the kernel
-decides its conditions as for any lemma. -/
+(`Tamalean/Test/Search/Completeness.lean`).  `certify by_induction` searches from the step case of
+`AlwaysStarts`, with no lemma seeded (`Induction.certifyCase`), and the kernel decides the
+conditions of the scope on the lemma (`CasesScope`), under the restriction `startsOnce` too.  The
+model's criteria keep prefixes (`prefix_closed`).  So `certify by_induction` proves
+`AlwaysStarts`, reports an attack on it, or runs out of fuel, whatever the fuel
+(`certify_never_stuck_cases`). -/
 
 /-- The data `certify` runs with on the model (`builtinData`). -/
 abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryDeductionOrder
@@ -267,31 +269,6 @@ private theorem criteriaScope :
       (.ofConstruction registryFreshConstruction) :=
   (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
     fun lr h => List.all_eq_true.mp (by decide +kernel) lr h).withSources _
-
-/-- **The step lemma of `AlwaysStarts` is a lemma of the scope** (`LemmaScope`). -/
-private theorem stepScope : ∀ ψ ∈ Induction.steps alwaysStartsFormula,
-    LemmaScope registry D ψ [] [registryPairingHead] registryDeductionOrder
-      (.ofConstruction registryFreshConstruction) := by
-  intro ψ hψ
-  obtain rfl := List.mem_singleton.mp hψ
-  exact { model := modelScope, criteria := criteriaScope, closed := by decide +kernel,
-          seed := by decide +kernel, negationDecided := by decide +kernel,
-          guarded := by decide +kernel,
-          sourcesCertified := ⟨registry_sourceTable, tableScope, .ofTable rfl⟩ }
-
-example (fuel : Nat) := certify_never_stuck_induction (by decide +kernel) stepScope (by simp)
-  HasRedundancyCriteria.criteria
-  (G := Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
-  (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
-    registry_sourceTable.checked) rfl fuel "" true "attack" []
-
-/-! ## The completeness statement of the step cases
-
-`certify by_induction` searches from the step case of `AlwaysStarts`, with no lemma seeded
-(`Induction.certifyCase`), and the kernel decides the conditions of the scope on the lemma
-(`CasesScope`), under the restriction `startsOnce` too.  The model's criteria keep prefixes
-(`prefix_closed`).  So `certify by_induction` proves `AlwaysStarts`, reports an attack on it, or
-runs out of fuel, whatever the fuel (`certify_never_stuck_cases`). -/
 
 /-- **The step case of `AlwaysStarts` is in the scope**, without restrictions and under
 `startsOnce`. -/
