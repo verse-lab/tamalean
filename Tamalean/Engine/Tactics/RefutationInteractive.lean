@@ -2115,7 +2115,8 @@ the criteria keep it, and it is reported as it is: the elimination would only re
 Whatever goes wrong in building or running it leaves `w` as it is. -/
 private def eliminatedTrace (sig registry R D ψ : Expr) (builtin : Bool) (noun : String)
     (w : Search.WitnessD) : MetaM Search.EliminationD := do
-  let decided ← try pure ((← builtinKeeps? sig registry R) matches .ok _) catch _ => pure false
+  let decided ← try pure ((← Witness.Tactic.builtinKeeps? sig registry R) matches Except.ok _)
+    catch _ => pure false
   try
     -- the trace's type and the elimination are the proof library's, named by their literals
     let gstep := mkApp (mkConst `Tamalean.Core.GStep) sig

@@ -286,9 +286,10 @@ bridge, which needs no such proof, does not take a formula that mentions `KU`.
 /--
 error: certify: a trace proves a statement over non-redundant traces only with a proof that the
 criteria keep it, and `certify` has one for the built-in criteria without normal construction
-alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria include normal construction (a
-model over Diffie-Hellman or xor).  Nor does the bridge to the traces any criteria keep apply,
-which needs no such proof: its formula mentions `KU`.
+alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria include normal construction and
+normal deduction at the symbols of a theory (a model over Diffie-Hellman or xor), which that check
+does not decide.  Nor does the bridge to the traces any criteria keep apply, which needs no such
+proof: its formula mentions `KU`.
 Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, `¬ ModuloTheory.Holds registry
 φ`); or prove in Lean that the criteria keep the trace (`Witness.satNonRedundant_of_check`,
 `Witness.not_holdsNonRedundant_of_check`).
