@@ -211,7 +211,13 @@ end Send
 
 /-! ## Why the check of the rules is needed -/
 
--- A model with `signing`, whose rule takes `m` from below `verify` alone.
+-- A model with `signing`, whose rule takes `m` from below `verify` alone.  Fresh names, among the
+-- built-in criteria, are unsound for it (below), so the frontend reports an error and declares its
+-- full registry without criteria; the registry without the ground equation keeps them.
+/--
+error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: fresh names' requirements: these of its rules have a variable of a conclusion in no subterm that a premise has below argument-wise symbols, nor from a side condition: `Check`.
+-/
+#guard_msgs (substring := true) in
 tamarin_theory GroundPremise
 builtins: signing
 rule Check: [ In(verify(s, m, p)) ] --> [ Out(m) ]
@@ -387,13 +393,6 @@ theorem no_K_c {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
 /-- The trace is valid, and it logs `K(fst('c'))`. -/
 example : ∃ st ∈ dt, GAction.K c ∈ st.label := by decide
 
-/-- So it has pairing, the merges and deconstruction before construction, and no fresh names. -/
-example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
-    ["illegalCoerce"] := rfl
-example : ReductionEvidence.kdBeforeKu
-    (R := HasRedundancyCriteria.criteria (registry := registry)) = true := by decide
-example : ReductionEvidence.freshNames
-    (R := HasRedundancyCriteria.criteria (registry := registry)) = false := by decide
 
 end Premise
 

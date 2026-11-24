@@ -28,8 +28,9 @@ the second argument of `⊕` (`d_xor_1`) or of `mult` (`d_mult_1`).  What is che
 * the proofs' axioms.
 
 The Diffie-Hellman model here also leaks the product of the two names, which nobody knows
-before the step: its rule fails the multiplication restriction, and its criteria are those
-without normal deduction.  A third model, without the product, has
+before the step: its rule fails the multiplication restriction, so the frontend reports an error
+and declares it without criteria, and the test runs the criterion's own elimination and pattern
+on it.  A third model, without the product, has
 normal deduction (`Tamalean/Test/Redundancy/NormalDeduction.lean`), which admits no
 deconstruction at `mult`: its elimination answers `d_mult_1` by the construction `ku_mult`
 before this criterion's runs, and its pattern `kdUnadmittedRule` closes every context that
@@ -48,6 +49,10 @@ builtins: xor
 rule Leak: [Fr(~n), Fr(~k)] --[Secret(~n)]-> [Out(~n), Out(~k)]
 end
 
+/--
+error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: normal deduction's requirements: these of its rules fail the multiplication restriction: `Leak`
+-/
+#guard_msgs (substring := true) in
 tamarin_theory DhProducts
 builtins: diffie-hellman
 rule Leak: [Fr(~n), Fr(~k)] --[Secret(~n)]-> [Out(~n), Out(~k), Out(~n * ~k)]
@@ -187,15 +192,9 @@ open DhProducts
 
 abbrev S := protocolSig
 abbrev Term := S.GTerm
-abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 /-- The carrier records `mult` as commutative; `exp` is not. -/
 example : registry.theory.commutative = [.mult] := by decide +kernel
-
-/-- The model's rule publishes a product of two names it has just generated, so its criteria are
-those without normal deduction. -/
-example : criteria.patterns.map (·.name) = ["kuOffLayer", "illegalCoerce", "kdSecondArgument"] :=
-  rfl
 
 def n : Term := .fresh 0
 def k : Term := .fresh 1
@@ -218,37 +217,40 @@ example : (registry.replay combine).isSome = true := by decide +kernel
 
 example : secondArgument [Fun.mult] dt = 1 := by decide +kernel
 
-/-- **The elimination swaps it into `d_mult_0`.** -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
+/-- **The criterion's elimination swaps it into `d_mult_0`.** -/
+example : (CommutativeDeconstruction.eliminate registry dt).map (·.lawfulRule.rule.name) =
     ["fr", "fr", "Leak", "irecv", "coerce", "irecv", "d_mult_0", "coerce"] := by
   decide +kernel
 
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by
+example : (registry.replayFrom initialState (CommutativeDeconstruction.eliminate registry dt)).isSome
+    = true := by
   decide +kernel
 
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide +kernel
+example : (CommutativeDeconstruction.eliminate registry dt).kuFreeLabels = dt.kuFreeLabels := by
+  decide +kernel
 
-example : secondArgument [Fun.mult] (criteria.eliminate dt) = 0 := by decide +kernel
+example : secondArgument [Fun.mult] (CommutativeDeconstruction.eliminate registry dt) = 0 := by
+  decide +kernel
 
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide +kernel),
     GDetailedTrace.freshUnique_of_occ (by decide +kernel)⟩
 
-theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
-    criteria.NonRedundant (criteria.eliminate dt) :=
-  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
-  ⟨hv, hn⟩
+theorem eliminate_dt : registry.ValidTrace (CommutativeDeconstruction.eliminate registry dt) ∧
+    CommutativeDeconstruction.criterion registry (CommutativeDeconstruction.eliminate registry dt) :=
+  ⟨CommutativeDeconstruction.eliminate_valid registryCommutative dt_valid,
+    CommutativeDeconstruction.eliminate_criterion registryCommutative⟩
 
 /-- The pattern closes a context that names a step of `d_mult_1`; the rule at the exponent of
 `exp`, which is not commutative, stays. -/
-example : criteria.patterns.map (·.check
+example : (Tamalean.Core.CommutativeDeconstruction.secondArgument (registry := registry) fun _ => True).check
     [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .mult 1 (by decide))
-      fun m => .metaVar m)]) = [false, false, true] := by
+      fun m => .metaVar m)] = true := by
   decide +kernel
 
-example : criteria.patterns.map (·.check
+example : (Tamalean.Core.CommutativeDeconstruction.secondArgument (registry := registry) fun _ => True).check
     [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .exp 1 (by decide))
-      fun m => .metaVar m)]) = [false, false, false] := by
+      fun m => .metaVar m)] = false := by
   decide +kernel
 
 end DhCase

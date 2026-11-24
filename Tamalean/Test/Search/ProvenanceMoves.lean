@@ -67,7 +67,13 @@ rule Init: [ Fr(y) ] --> [ !S(y) ]
 rule Send: [ !S(x) ] --> [ Out(x) ]
 end
 
--- A rule that binds the variable of what it stores in no premise.
+-- A rule that binds the variable of what it stores in no premise.  Fresh names, among the
+-- built-in criteria, are unsound for it, so the frontend reports an error and declares the model
+-- without criteria.
+/--
+error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: fresh names' requirements: these of its rules have a variable of a conclusion in no subterm that a premise has below argument-wise symbols, nor from a side condition: `Init`.
+-/
+#guard_msgs (substring := true) in
 tamarin_theory Unbound
 functions: h/1
 rule Gen: [ Fr(~n) ] --[ Secret(~n) ]-> [ Out(h(~n)) ]
@@ -256,10 +262,12 @@ open Unbound
 -- the rule `Init` binds `x` in no premise: the registry is not grounded, so the scope excludes it
 #guard !decide registry.Grounded
 
--- the search does not stop at a leaf with a `KD` of the variable `Init` stores and no move
--- within the default fuel: it runs out of fuel before it reaches one
-/-- error: 0 -/
-#guard_msgs in
+-- the model has no criteria, so the step tactics, which work over non-redundant traces, refuse
+-- its lemma
+/--
+error: refute_enter: this lemma is stated over every trace, and the bridge to non-redundant traces does not apply to it: the model has no redundancy criteria
+-/
+#guard_msgs (substring := true) in
 example : tamarinProperty All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j) := by
   refute_enter
   stuck_kd_leaves 26

@@ -62,6 +62,10 @@ private def withRule {S : GProtocolSignature} (registry : GRuleRegistry S)
 
 /-! ## The shapes of a rule -/
 
+/--
+error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: normal deduction's requirements: these of its rules fail the multiplication restriction: `Exponent`, `Split`, `Under`, `Names`, `Stored`, `Paired`, `Constant`, `Cubed`
+-/
+#guard_msgs (substring := true) in
 tamarin_theory Shapes
 builtins: diffie-hellman
 functions: h/1
@@ -191,6 +195,10 @@ example : sendsKnown theorySymbols registry = true ∧
 
 end Shapes
 
+/--
+error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: fresh names' requirements: these of its rules have a variable of a conclusion in no subterm that a premise has below argument-wise symbols, nor from a side condition: `Divided`, `Root`.
+-/
+#guard_msgs (substring := true) in
 tamarin_theory Divides
 builtins: diffie-hellman
 rule Divided: [ In(x*y), In(x) ] --> [ Out(y) ]
@@ -312,6 +320,10 @@ its inverse, before the step: the invariant fails, so the check cannot drop it. 
 
 /-! ### A product in a premise exposes no factor -/
 
+/--
+error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: normal deduction's requirements: these of its rules fail the multiplication restriction: `Split`
+-/
+#guard_msgs (substring := true) in
 tamarin_theory Splits
 builtins: diffie-hellman
 rule Leak: [ Fr(~a) ] --> [ Out(~a) ]
@@ -361,6 +373,10 @@ end Splits
 
 /-! ### An exponent in a premise is not exposed -/
 
+/--
+error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: normal deduction's requirements: these of its rules fail the multiplication restriction: `Exponent`
+-/
+#guard_msgs (substring := true) in
 tamarin_theory Exponents
 builtins: diffie-hellman
 rule Leak: [ Fr(~a), Fr(~b) ] --> [ Out('g'^(~a*~b)) ]
@@ -465,6 +481,10 @@ end Projects
 
 /-! ### The head of a ground equation in a premise exposes nothing -/
 
+/--
+error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: normal deduction's requirements: these of its rules fail the multiplication restriction: `Checked`
+-/
+#guard_msgs (substring := true) in
 tamarin_theory Verifies
 builtins: diffie-hellman
 functions: sign/2, pk/1, verify/2, true/0
@@ -509,6 +529,10 @@ end Verifies
 
 /-! ### A product of terms nobody knows -/
 
+/--
+error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: normal deduction's requirements: these of its rules fail the multiplication restriction: `Names`
+-/
+#guard_msgs (substring := true) in
 tamarin_theory Names
 builtins: diffie-hellman
 rule Names: [ Fr(~x), Fr(~y) ] --> [ Out(~x*~y) ]
@@ -587,6 +611,10 @@ end Concretes
 
 /-! ### A term the attacker knows is known as a whole -/
 
+/--
+error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: normal deduction's requirements: these of its rules fail the multiplication restriction: `Paired`
+-/
+#guard_msgs (substring := true) in
 tamarin_theory Pairs
 builtins: diffie-hellman
 rule Leak: [ Fr(~a), Fr(~b) ] --> [ Out(<~a, ~b>) ]

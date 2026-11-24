@@ -29,8 +29,9 @@ equals only where two names are one.  Before the search read the degrees of a gr
   `'g'^(~a·k1·k2⁻¹)`, over two keys, read by `'g'^~n`, is `'g'^~a` where the keys are one (an
   equation between the exponents, which `splitAtoms` splits), and the exists-trace lemma has the
   trace of that case.
-* `spthy/dh_product_out.spthy` sends `~x·~y` in clear, so it is not multiplication restricted,
-  and the frontend names its rules `Gen`, `Mix` and `Triple`.  It stores `~x·(~y·~z)⁻¹`, which
+* `spthy/dh_product_out.spthy` sends `~x·~y` in clear, so it is not multiplication restricted:
+  the frontend reports an error that names its rules `Gen`, `Mix` and `Triple`, and declares it
+  without criteria, so its lemmas are proved over every trace (`certify_all_traces`).  It stores `~x·(~y·~z)⁻¹`, which
   `Recover` reads by `e·y⁻¹`: the equation has the solution `e = ~x·~z⁻¹` (`solveFor`), through
   which the search proves that what is recovered was generated, and finds the attack on the
   lemma that nothing is.  Read by a fresh name or a hash, the product, of degree `-1`, was
@@ -120,35 +121,28 @@ info: 'Tamalean.Test.Spthy.DHProductAtoms.mixed_readable' depends on axioms: [pr
 end DHProductAtoms
 
 /--
-info: tamarin_theory: no normal deduction for `registry`, since these of its rules fail the multiplication restriction: `Gen`, `Mix`, `Triple` (outside the exponents of a conclusion, a product or a variable that no premise exposes and that is no product of terms the attacker knows). Its redundancy criteria are those without it.
+error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: normal deduction's requirements: these of its rules fail the multiplication restriction: `Gen`, `Mix`, `Triple`
 -/
-#guard_msgs in
-set_option tamalean.criteriaInfo true in
+#guard_msgs (substring := true) in
 tamarin_theory_file "spthy/dh_product_out.spthy"
 
 namespace DHProductOut
 
 /-- **What is recovered was generated**, through the solution of an equation with a product. -/
 theorem recovered_generated : Lemmas.recovered_generated := by
-  certify
+  certify_all_traces
 
--- Nothing is recovered: false, by the attack that recovers `~x·~z⁻¹` from the stored product.
+-- Nothing is recovered: false, by the leaf that recovers `~x·~z⁻¹` from the stored product.
 /--
-error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
-attack trace (5 steps; ~n is a fresh name, $c a public name):
-  0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
-  1. fr: [] --[FreshBuiltin(~3)]-> [Fr(~3)]
-  2. fr: [] --[FreshBuiltin(~6)]-> [Fr(~6)]
-  3. Gen: [Fr(~0), Fr(~3), Fr(~6)] --[Gen(~0, ~3, ~6)]-> [Out(mult(~0, ~3)), S(~0, ~3, mult(~0, inv(mult(~3, ~6))))]
-  4. Recover: [S(~0, ~3, mult(~0, inv(mult(~3, ~6))))] --[Recovered(~0, mult(~0, inv(~6)))]-> []
+error: certify_all_traces: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
 -/
-#guard_msgs in
+#guard_msgs (substring := true) in
 example : Lemmas.never_recovered := by
-  certify
+  certify_all_traces
 
 /-- **A product of names that is a name is its one factor left**, where two keys are one. -/
 theorem read_mixed : Lemmas.read_mixed := by
-  certify
+  certify_all_traces
 
 /-- **…which it can be.** -/
 theorem mixed_readable : Lemmas.mixed_readable := by
@@ -156,16 +150,16 @@ theorem mixed_readable : Lemmas.mixed_readable := by
 
 /-- **A product of degree `-1` is no fresh name…** -/
 theorem no_name : Lemmas.no_name := by
-  certify
+  certify_all_traces
 
 /-- **…and no hash.** -/
 theorem no_hash : Lemmas.no_hash := by
-  certify
+  certify_all_traces
 
 /-- **A product of three names that one step takes is no name**: it is one only where two of
 them are one, and no step takes one fresh name twice. -/
 theorem no_triple : Lemmas.no_triple := by
-  certify
+  certify_all_traces
 
 /--
 info: recovered_generated: 0 leaves, all in Lean's context and closed
@@ -176,7 +170,7 @@ no_triple: 4 leaves; 4 by a reflected closer (freshTwiceClash ×3, atomDistinctC
 total: 10 leaves; 0 in Lean's context, all closed; 10 by a reflected closer, of which the leaf tactics close 5; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
-#grind_leaves certify [recovered_generated, no_name, no_hash, read_mixed, no_triple]
+#grind_leaves certify_all_traces [recovered_generated, no_name, no_hash, read_mixed, no_triple]
 
 /--
 info: 'Tamalean.Test.Spthy.DHProductOut.recovered_generated' depends on axioms: [propext, Classical.choice, Quot.sound]

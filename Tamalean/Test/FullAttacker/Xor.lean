@@ -104,8 +104,14 @@ end Xor
 `builtins: xor, signing`: the carrier is the ground layer over the destructor layer over xor, and
 xor's law holds there too, since it is stated for every normalizer that is xor's at `⊕` and `0`
 (`Tamalean.Theories.Xor.Swap.destructorNormal_withGround`).  The model signs a sum, and accepts a
-message with the outcome of its signature check. -/
+message with the outcome of its signature check.  Normal deduction's carrier laws are not proved
+for xor with ground equations, so the frontend reports an error and declares the model without
+criteria; its lemma is proved over every trace (`certify_all_traces`). -/
 
+/--
+error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: normal deduction's requirements: the laws of a carrier over xor with ground equations are not proved.
+-/
+#guard_msgs (substring := true) in
 tamarin_theory XorSig
 builtins: xor, signing
 rule Key: [ Fr(~k) ] --[ Key(~k) ]-> [ !Ltk(~k), Out(pk(~k)) ]
@@ -133,7 +139,7 @@ to be applied by hand below. -/
 theorem xs_key_unique :
     ModuloTheory.Holds registry
       (tamarinFormula All k #i #j. Key(k) @ #i & Key(k) @ #j ==> #i = #j) := by
-  certify
+  certify_all_traces
 
 /-- **Against the full attacker**, through the bridge. -/
 theorem xs_key_unique_full :

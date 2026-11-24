@@ -563,229 +563,32 @@ example :
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
   certify 3
 
-/-! ## A chain past its bound
+/-! ## A chain past its bound, on a model outside the built-in criteria
 
 `chain_exp.spthy` sends a Diffie–Hellman share in a pair, and a model over Diffie–Hellman has no
 derived sources: the search solves the attacker's knowledge of the exponent by the rules and by
-chains.  The chain from the output takes the first projection (`kd_fst` at `#12`), a step of a
-destructor rule, and then `d_exp_0`, which reads any term and concludes an exponentiation of it,
-so that the next step can be `d_exp_0` again.  Where the chain ends after one such step or two,
-its end, an exponentiation, is to be a fresh name, and the variants of the exponentiation leave
-no case (the splits of `DefVariants`).  After a third step of the theory's deconstruction rules
-(at `#21`, after `d_exp_0` at `#13` and again at `#17`; the chain-depth bound counts those three
-steps, and not the projection before them) the search defers a chain's next step to its last
-tier, and takes the step there.  It takes no projection there: the theory tells a tower of
-exponentiations over `'g'` apart from a pair (`GTermPattern.towerApart`).  In the report's leaf
-the chain takes `d_exp_0` fifteen times more (from `#25` to `#81`), each step reading the
-exponentiation before it in normal form (`Node.conclusionN?`), `'g'` to a product, and ends at
-the secret, which it defines as `'g'` to the product of `~x` and the eighteen exponents the steps
-read; the fuel runs out before the split of that exponentiation on its variants, which shows it
-is no fresh name.  Every other leaf runs out of fuel too: past eight open leaves the search
-explores a case by the steps that cost no fuel only.
+chains, where `d_exp_0` reads any term and concludes an exponentiation of it, so that a chain can
+take it again and again.  The pair's second component is a product of two exponents, outside an
+exponent, so `Share` fails the multiplication restriction (`DHGroup.multRestrictedB`).  Normal
+deduction, which rests on the restriction and closes a deconstruction of an exponentiation that
+follows another, is part of the one set of built-in criteria, so the frontend reports an error
+and declares the model without criteria.  `certify` then refuses its lemma; before the one set,
+the model had the criteria without normal deduction, and the search ran out of fuel in such a
+chain. -/
 
-The pair's second component is a product of two exponents, outside an exponent, so `Share` fails
-the multiplication restriction (`DHGroup.multRestrictedB`): a criterion that rests on the
-restriction, and would close a deconstruction of an exponentiation that follows another, does
-not apply to this model, and the fuel is what ends its chains. -/
-
+/--
+error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: normal deduction's requirements: these of its rules fail the multiplication restriction: `Share`
+-/
+#guard_msgs (substring := true) in
 tamarin_theory_file "../Spthy/spthy/chain_exp.spthy"
 
 #guard Tamalean.Theories.DHGroup.unrestrictedRules ChainExp.theorySymbols ChainExp.registry ==
   ["Share"]
 
 /--
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: split the definition ?0 = exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41)) on the variants of exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))
-  raise it (`certify 52`) or continue by hand
-  the leaf is not solved: equations and sorts: exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41)) is no fresh name, and the leaf sorts it fresh
-path from the goal (27 steps):
-  1. open the witness of (∃#1. K(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) @ #1) → K(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) @ #2
-  2. `origin K` — the step that emitted K(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) → isend at #2
-  3. `origin Secret` — the step that emitted Secret(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) → Share at #0
-  4. `origin KU` — the step that emitted KU(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) → case 1 of 9: coerce at #3
-  5. `chase KD` — case-split the sources of KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) → irecv at #7
-  6. `chase Out` — case-split the sources of Out(pair(exp($g, ~?4), mult(~?4, ~?5))) → Share at #8
-  7. substitute pair(exp($g, ~?4), mult(~?4, ~?5)) for ?3, which the context defines so
-  8. the chain (#7, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 8: kd_fst at #12
-  9. the chain (#12, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #13
-  10. the chain (#13, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #17
-  11. the chain (#17, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #21
-  12. the chain (#21, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #25
-  13. the chain (#25, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #29
-  14. the chain (#29, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #33
-  15. the chain (#33, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #37
-  16. the chain (#37, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #41
-  17. the chain (#41, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #45
-  18. the chain (#45, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #49
-  19. the chain (#49, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #53
-  20. the chain (#53, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #57
-  21. the chain (#57, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #61
-  22. the chain (#61, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #65
-  23. the chain (#65, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #69
-  24. the chain (#69, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #73
-  25. the chain (#73, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #77
-  26. the chain (#77, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #81
-  27. the chain (#81, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 1 of 6
-leaf (~?n is fresh, $?n public; definitions substituted):
-── constraint graph (happens-before order) ──
-■ #4  fr
-    actions:  FreshBuiltin(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41)))
-    ⤷ before #0  [Fr(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?, Fr(~?2) ?]
-■ #6  fr
-    actions:  FreshBuiltin(~?2)
-    ⤷ before #0  [Fr(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?, Fr(~?2) ?]
-■ #9  fr
-    actions:  FreshBuiltin(~?4)
-    ⤷ before #8  [Fr(~?4) ?, Fr(~?5) ?]
-■ #11  fr
-    actions:  FreshBuiltin(~?5)
-    ⤷ before #8  [Fr(~?4) ?, Fr(~?5) ?]
-■ #16  KU(?7)
-    ⤷ before #13  [KD(exp($g, ~?4)) ?, KU(?7)]
-■ #20  KU(?9)
-    ⤷ before #17  [KD(exp($g, mult(~?4, ?7))) ?, KU(?9)]
-■ #24  KU(?11)
-    ⤷ before #21  [KD(exp($g, mult(mult(~?4, ?7), ?9))) ?, KU(?11)]
-■ #28  KU(?13)
-    ⤷ before #25  [KD(exp($g, mult(mult(mult(~?4, ?7), ?9), ?11))) ?, KU(?13)]
-■ #32  KU(?15)
-    ⤷ before #29  [KD(exp($g, mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13))) ?, KU(?15)]
-■ #36  KU(?17)
-    ⤷ before #33  [KD(exp($g, mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15))) ?, KU(?17)]
-■ #40  KU(?19)
-    ⤷ before #37  [KD(exp($g, mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17))) ?, KU(?19)]
-■ #44  KU(?21)
-    ⤷ before #41  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19))) ?, KU(?21)]
-■ #48  KU(?23)
-    ⤷ before #45  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21))) ?, KU(?23)]
-■ #52  KU(?25)
-    ⤷ before #49  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23))) ?, KU(?25)]
-■ #56  KU(?27)
-    ⤷ before #53  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25))) ?, KU(?27)]
-■ #60  KU(?29)
-    ⤷ before #57  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27))) ?, KU(?29)]
-■ #64  KU(?31)
-    ⤷ before #61  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29))) ?, KU(?31)]
-■ #68  KU(?33)
-    ⤷ before #65  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31))) ?, KU(?33)]
-■ #72  KU(?35)
-    ⤷ before #69  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33))) ?, KU(?35)]
-■ #76  KU(?37)
-    ⤷ before #73  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35))) ?, KU(?37)]
-■ #80  KU(?39)
-    ⤷ before #77  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37))) ?, KU(?39)]
-■ #84  KU(?41)
-    ⤷ before #81  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39))) ?, KU(?41)]
-■ #0  Share
-    consumes: Fr(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))), Fr(~?2)
-    actions:  Secret(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41)))
-■ #8  Share
-    consumes: Fr(~?4), Fr(~?5)
-    actions:  Secret(~?4)
-    ⤷ before #7  [Out(pair(exp($g, ~?4), mult(~?4, ~?5)))]
-■ #7  irecv
-    consumes: Out(pair(exp($g, ~?4), mult(~?4, ~?5)))
-    ⤷ before #12  [KD(pair(exp($g, ~?4), mult(~?4, ~?5)))]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #12  kd_fst
-    consumes: KD(pair(exp($g, ~?4), mult(~?4, ~?5)))
-    ⤷ before #13  [KD(exp($g, ~?4)) ?]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #13  d_exp_0
-    consumes: KD(exp($g, ~?4)), KU(?7)
-    ⤷ before #17  [KD(exp($g, mult(~?4, ?7))) ?]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #17  d_exp_0
-    consumes: KD(exp($g, mult(~?4, ?7))), KU(?9)
-    ⤷ before #21  [KD(exp($g, mult(mult(~?4, ?7), ?9))) ?]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #21  d_exp_0
-    consumes: KD(exp($g, mult(mult(~?4, ?7), ?9))), KU(?11)
-    ⤷ before #25  [KD(exp($g, mult(mult(mult(~?4, ?7), ?9), ?11))) ?]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #25  d_exp_0
-    consumes: KD(exp($g, mult(mult(mult(~?4, ?7), ?9), ?11))), KU(?13)
-    ⤷ before #29  [KD(exp($g, mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13))) ?]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #29  d_exp_0
-    consumes: KD(exp($g, mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13))), KU(?15)
-    ⤷ before #33  [KD(exp($g, mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15))) ?]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #33  d_exp_0
-    consumes: KD(exp($g, mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15))), KU(?17)
-    ⤷ before #37  [KD(exp($g, mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17))) ?]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #37  d_exp_0
-    consumes: KD(exp($g, mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17))), KU(?19)
-    ⤷ before #41  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19))) ?]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #41  d_exp_0
-    consumes: KD(exp($g, mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19))), KU(?21)
-    ⤷ before #45  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21))) ?]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #45  d_exp_0
-    consumes: KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21))), KU(?23)
-    ⤷ before #49  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23))) ?]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #49  d_exp_0
-    consumes: KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23))), KU(?25)
-    ⤷ before #53  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25))) ?]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #53  d_exp_0
-    consumes: KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25))), KU(?27)
-    ⤷ before #57  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27))) ?]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #57  d_exp_0
-    consumes: KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27))), KU(?29)
-    ⤷ before #61  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29))) ?]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #61  d_exp_0
-    consumes: KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29))), KU(?31)
-    ⤷ before #65  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31))) ?]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #65  d_exp_0
-    consumes: KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31))), KU(?33)
-    ⤷ before #69  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33))) ?]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #69  d_exp_0
-    consumes: KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33))), KU(?35)
-    ⤷ before #73  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35))) ?]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #73  d_exp_0
-    consumes: KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35))), KU(?37)
-    ⤷ before #77  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37))) ?]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #77  d_exp_0
-    consumes: KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37))), KU(?39)
-    ⤷ before #81  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39))) ?]
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #81  d_exp_0
-    consumes: KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39))), KU(?41)
-    ⤷ before #3  [KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) ?]
-■ #3  coerce
-    consumes: KD(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41)))
-    actions:  KU(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41)))
-    ⤷ before #2  [KU(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41)))]
-■ #2  isend
-    consumes: KU(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41)))
-    actions:  K(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41)))
-constraints: (#81, 0) ~~> (#3, 0); (#77, 0) ~~> (#3, 0); (#73, 0) ~~> (#3, 0); (#69, 0) ~~> (#3, 0); (#65, 0) ~~> (#3, 0); (#61, 0) ~~> (#3, 0); (#57, 0) ~~> (#3, 0); (#53, 0) ~~> (#3, 0); (#49, 0) ~~> (#3, 0); (#45, 0) ~~> (#3, 0); (#41, 0) ~~> (#3, 0); (#37, 0) ~~> (#3, 0); (#33, 0) ~~> (#3, 0); (#29, 0) ~~> (#3, 0); (#25, 0) ~~> (#3, 0); (#21, 0) ~~> (#3, 0); (#17, 0) ~~> (#3, 0); (#13, 0) ~~> (#3, 0); (#12, 0) ~~> (#3, 0); (#7, 0) ~~> (#3, 0); isFresh(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))); (∃#1. K(exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39), ?41))) @ #1)
-69 other open leaves, in the search's order:
-  - out of fuel: this path used up its fuel; the search's next move there: the chain (#85, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
-  - out of fuel: this path used up its fuel; the search's next move there: the chain (#85, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
-  - out of fuel: this path used up its fuel; the search's next move there: the chain (#85, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
-  - out of fuel: this path used up its fuel; the search's next move there: the chain (#85, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
-  - out of fuel: this path used up its fuel; the search's next move there: split the definition ?0 = exp(?40, exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39))) on the variants of exp(?40, exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39)))
-  - out of fuel: this path used up its fuel; the search's next move there: split exp(?40, exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39))) = pair(?41, ?42) on the variants of exp(?40, exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39)))
-  - out of fuel: this path used up its fuel; the search's next move there: split exp(?40, exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39))) = pair(?41, ?42) on the variants of exp(?40, exp($g, mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(mult(~?4, ?7), ?9), ?11), ?13), ?15), ?17), ?19), ?21), ?23), ?25), ?27), ?29), ?31), ?33), ?35), ?37), ?39)))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#83, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#83, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#83, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#83, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#81, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
-  … and 57 more
-(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
+error: certify: this lemma is stated over every trace, and the bridge to non-redundant traces does not apply to it: the model has no redundancy criteria
 -/
-#guard_msgs in
+#guard_msgs (substring := true) in
 example : ChainExp.Lemmas.secret := by
   certify
 
