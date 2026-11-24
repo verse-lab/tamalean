@@ -2970,6 +2970,21 @@ instances the frontend registers for its derived default sources; the seed of
 its nonce secrecy is in it, and in the scope of the statement about the
 lemma.
 
+Before the bundle, the criteria's part named the option-taking built-in criteria
+with fresh names and deconstruction before construction. Every model of that
+scope is in this one (`CriteriaScope.of_checks`: the bundle's requirements follow
+from the checks those criteria took, `DeconstructionFirst.okB` with the carrier's
+roots law and fresh names' construction check), with two conditions added. The
+registry is the default attacker followed by protocol rules (`ProtocolSplit`):
+every registry of the frontend is, and a registry built by hand with another
+attacker rule is not, such as `withLeak` in `Tamalean/Test/Checker/Chains.lean`
+(an attacker rule `[KU x] --> [KD x]`), which is in the model's part of the
+scope and passed both old checks, and now leaves the statements. And the carrier
+records no commutative symbol: a structural carrier cannot record a constructor
+as commutative, and no carrier in the repository records a destructor. A rule
+that destructs its own `KD` premise (`[KD x, KU k] --> [KD x]`) stays in: normal
+deduction's check of the rules that read `KD` takes it (`NormalDeduction.readerOkB`).
+
 **The invariant** (`Invariant`), over every context the checker reaches from
 the seed by reductions it accepts, in any plan, written by hand or not, whose
 data apply no destructor, have no public name with a prime and have every

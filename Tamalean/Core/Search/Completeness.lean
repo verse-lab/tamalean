@@ -2392,7 +2392,9 @@ theorem SearchReachable.attack_of_solved_anyCriteria {registry : GRuleRegistry S
 none whose deconstruction does not follow itself, as on a model without theory symbols
 (`DeductionOrder.Requirements.ofEmpty`).  There `Witness.nonRedundantB` decides the bundle
 (`Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`), so the attacks are in the strong
-form; over Diffie-Hellman and xor, in the general form. -/
+form; over Diffie-Hellman and xor, in the general form.  Every model of the scope before the
+bundle has it, by `rfl` (`CriteriaScope.of_checks`); the statements ask it only because their
+parameters now admit a bundle with theory symbols. -/
 @[expose] def NoTheorySymbols {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} (R : DeductionOrder.Requirements registry heads) :
     Prop :=
@@ -5865,10 +5867,13 @@ theorem certify_proves {registry : GRuleRegistry Sig}
 
 /-! ## The statement about a `.spthy` lemma -/
 
-/-- **The data `certify` runs with on a model**: the bundle's own data
+/-- **The data `certify` runs with on a model that declares the bundle**: the bundle's own data
 (`Builtin.deductionOrderFreshCriteria` with their evidence `Builtin.deductionOrderFreshEvidence`,
 `RedundancyCriteria.checkerData`), with the model's source table `table` as graph sources
-(`SourceEntry.graphSources`), as the frontend registers it. -/
+(`SourceEntry.graphSources`), as the frontend registers it.  Every model of the frontend that
+passes the bundle's checks declares it; a model over multiset union declares union elements
+instead, until deconstruction before construction is proved under a union, and is outside the
+scope by its carrier. -/
 abbrev builtinData (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
     (hm : MergeFacts registry) (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction)
