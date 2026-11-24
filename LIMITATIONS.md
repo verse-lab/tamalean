@@ -2378,7 +2378,10 @@ Limitations:
     (`GTermPattern.normFree`);
   - **a term whose normal form applies a destructor, puts a symbol at another
     arity or names something the term does not keeps its head as written**
-    (`normNodeTerm`), its arguments read in normal form in turn;
+    (`normNodeTerm`), its arguments read in normal form in turn. Such a head
+    can still be reducible: `fst(<fst(?x), ?y>)` is `fst(?x)`, whose normal
+    form applies a destructor, and so does that of the pair below the head,
+    so the term is kept as written (`Test/Checker/OpenNormalForm.lean`);
   - **the readers still compare patterns modulo the theory where they did**,
     though every context the checker reaches from the goal's is in normal
     form (`Reached.normal`: each constraint is its own normal form, but what
