@@ -17,9 +17,10 @@ model with `signing`, whose carrier is a ground layer over its destructors.  For
 * the requirements, from checks the kernel decides once per model: the registry's shape, the
   rules that read `KD`, no commutative symbol, and the requirements of deconstruction before
   construction and of fresh names the frontend declares for the model;
-* the bundle keeps exactly the traces of the criteria the model declares (`Builtin.criteria` with
-  fresh names and deconstruction before construction), so a lemma holds over the traces of one
-  exactly when it holds over those of the other.
+* the bundle keeps exactly the traces that meet pairing, the two merges, deconstruction before
+  construction and fresh names (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`): the
+  criteria the model declares today (`Builtin.criteria` with fresh names and deconstruction
+  before construction).
 -/
 
 public section
@@ -49,17 +50,24 @@ def bundle : RedundancyCriteria registry :=
   Builtin.deductionOrderFreshCriteria registry [registryPairingHead] order
     (.ofFreshNames registryFreshNames)
 
-/-- They keep exactly the traces of the criteria MinimalPSK declares… -/
+/-- They keep exactly the traces that meet pairing, the merges, deconstruction before
+construction and fresh names… -/
 example (dt : GDetailedTrace protocolSig) :
-    bundle.NonRedundant dt ↔ (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt :=
+    bundle.NonRedundant dt ↔
+      pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
+        MergedBy GFact.isKD dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
+        freshNamesCriterion dt :=
   Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
 
-/-- …so a lemma holds over the traces of one exactly when over those of the other. -/
-example (φ : TraceFormula protocolSig) :
-    TraceFormula.HoldsNonRedundant registry bundle φ ↔
-      TraceFormula.HoldsNonRedundant registry (HasRedundancyCriteria.criteria (registry := registry))
-        φ :=
-  Builtin.holdsNonRedundant_deductionOrderFresh_empty (fun _ => rfl) rfl φ
+/-- …which are the traces of the criteria MinimalPSK declares. -/
+example (dt : GDetailedTrace protocolSig) :
+    bundle.NonRedundant dt ↔ (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt :=
+  (Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl).trans <| by
+    show _ ↔ (Builtin.criteria registry [registryPairingHead] (some registryFreshNames)
+      (some registryDeconstructionFirst)).NonRedundant dt
+    rw [Builtin.nonRedundant_iff_order]
+    tauto
 
 end Minimal
 
@@ -84,7 +92,11 @@ def bundle : RedundancyCriteria registry :=
 /-- They keep exactly the traces of the criteria `GroundSend` declares. -/
 example (dt : GDetailedTrace protocolSig) :
     bundle.NonRedundant dt ↔ (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt :=
-  Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
+  (Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl).trans <| by
+    show _ ↔ (Builtin.criteria registry [registryPairingHead] (some registryFreshNames)
+      (some registryDeconstructionFirst)).NonRedundant dt
+    rw [Builtin.nonRedundant_iff_order]
+    tauto
 
 end Signing
 
