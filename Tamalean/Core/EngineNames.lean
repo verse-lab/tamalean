@@ -208,13 +208,11 @@ def kindOf : ConstantInfo → Option Kind
 
 /-- The proof library's constants the tactics and the frontend name, with their kinds. -/
 def named : List (Name × Kind) := [
-    (`Tamalean.Core.Builtin.criteria, .definition),
     (`Tamalean.Core.Builtin.deductionCriteria, .definition),
     (`Tamalean.Core.Builtin.deductionOrderCriteria, .definition),
     (`Tamalean.Core.Builtin.deductionOrderFreshCriteria, .definition),
-    (`Tamalean.Core.Builtin.nonRedundant_of_nonRedundantB, .theorem),
+    (`Tamalean.Core.Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB, .theorem),
     (`Tamalean.Core.Builtin.unionCriteria, .definition),
-    (`Tamalean.Core.Builtin.withCommutative, .definition),
     (`Tamalean.Core.CommutativeDeconstruction.Requirements, .inductive),
     (`Tamalean.Core.CertifiedLemma, .inductive),
     (`Tamalean.Core.CertifiedLemma.holds, .theorem),

@@ -332,13 +332,14 @@ run_meta do
       ``Tamalean.Core.CommutativeDeconstruction.eliminate_criterion,
       ``Tamalean.Core.CommutativeDeconstruction.kuFreeLabels_eliminate,
       ``Tamalean.Core.CommutativeDeconstruction.transition_commuteStep,
-      ``Tamalean.Core.Builtin.criteria_map, ``Tamalean.Core.Builtin.nonRedundant_iff_commutative,
+      ``Tamalean.Core.keepsKU_of_map, ``Tamalean.Core.normalConstructionCriterion_map,
+      ``Tamalean.Core.pairingCriterion_map,
       ``Tamalean.Core.RTheory.rNorm_comm] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 
 #print axioms Tamalean.Core.CommutativeDeconstruction.eliminate_valid
-#print axioms Tamalean.Core.Builtin.criteria_map
+#print axioms Tamalean.Core.pairingCriterion_map
 
 end Tamalean.Test.Redundancy.CommutativeDeconstruction

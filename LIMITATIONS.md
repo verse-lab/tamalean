@@ -2973,8 +2973,9 @@ instances the frontend registers for its derived default sources; the seed of
 its nonce secrecy is in it, and in the scope of the statement about the
 lemma.
 
-Before the bundle, the criteria's part named the option-taking built-in criteria
-with fresh names and deconstruction before construction. Every model of that
+Before the bundle, the criteria's part named the built-in criteria of that time,
+which took fresh names and deconstruction before construction as options (since
+deleted). Every model of that
 scope is in this one (`CriteriaScope.of_checks`: the bundle's requirements follow
 from the checks those criteria took, `DeconstructionFirst.okB` with the carrier's
 roots law and fresh names' construction check), with two conditions added. The
@@ -3879,9 +3880,9 @@ declares the package for every model over Diffie-Hellman or xor, the Diffie-Hell
 case study, whose signing equation is a ground equation, and the xor case study
 among them.
 On the non-redundant traces of a model with the package only `ku_pair` concludes a
-pair (`transparentSplit_normal`), so the frontend registers the evidence for eager
-splitting for it too, with that proof as its certificate
-(`Builtin.normalEvidence_sound`). Tamarin 1.10.0 verifies
+pair (`transparentSplit_normal`), so the evidence of the built-in criteria enables
+eager splitting for it too, with that proof in its certificate
+(`Builtin.deductionOrderFreshEvidence_sound`). Tamarin 1.10.0 verifies
 `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j` on a model that leaks `<'1', ~n>^~k` and `~k`,
 and on its xor analogue, in two steps and without a warning; `certify` proves it over
 those models' non-redundant traces, in one split, and it is false over every trace
@@ -3917,8 +3918,9 @@ step into the rule at the first argument, with the same premises, conclusion and
 every transition stays the same transition, so the trace stays valid with the same
 labels, and every built-in criterion holds, since each reads, of a step that concludes no
 `KU` fact, only its conclusion and label (`normalConstructionCriterion_map`,
-`pairingCriterion_map`, `deconstructionFirst_map`, `ConclusionOnly.map`). It comes last, since
-normal construction's elimination inserts deconstructions at any argument. Its forbidden
+`pairingCriterion_map`, `ConclusionOnly.map`). It comes after them and before deconstruction
+before construction, since normal construction's elimination inserts deconstructions at any
+argument. Its forbidden
 pattern `kdSecondArgument` names a step of such a rule, so the case of a chain step for
 `d_xor_1` or `d_mult_1` is closed (`Tamalean/Test/Redundancy/CommutativeDeconstruction.lean`).
 The frontend decides its requirements once per model, in the kernel
@@ -4379,10 +4381,11 @@ elimination drops every such repeated derivation: its conclusion is already in t
 state, and it logs only `KU` actions. Facts are compared as normal forms, equal
 exactly when they are equal modulo the equations, so no normalizer is involved and
 the merges hold for every model, Diffie-Hellman, xor, multiset union and ground
-equations included. They come after pairing and fresh names, whose eliminations
-insert steps; theirs only removes steps, so it keeps the criteria before it. The
-frontend also registers the checker's evidence for them for every model
-(`Builtin.evidence`, `Builtin.mergeEvidence`), after deciding in the kernel that the
+equations included. They come after normal construction, normal deduction and
+pairing, whose eliminations insert steps; theirs only removes steps, so it keeps the
+criteria before it. The
+frontend also registers the checker's evidence for them for every model with criteria
+(`Builtin.deductionOrderFreshEvidence`, `Builtin.unionEvidence`), after deciding in the kernel that the
 registry's rules derive the knowledge they log or conclude (`MergeFacts`): on a
 non-redundant trace two steps logging one `KU`, or concluding one `KD`, are one
 step.
@@ -4643,9 +4646,9 @@ also keeps, for criteria, the
 the criteria themselves know no checker), as data, with its certificate apart
 (`ReductionEvidenceSound R`). Every criteria have evidence that enables
 nothing (`ReductionEvidence.none`), and the frontend registers the built-in criteria's
-for every model (`Builtin.evidence` for the models that split, `Builtin.mergeEvidence`
-for the others, each with its certificate, `Builtin.evidence_sound`,
-`Builtin.mergeEvidence_sound`). There are four such reductions, and the checker over
+for every model with criteria (`Builtin.deductionOrderFreshEvidence`, or
+`Builtin.unionEvidence` for a model over multiset union, each with its certificate,
+`Builtin.deductionOrderFreshEvidence_sound`, `Builtin.unionEvidence_sound`). There are four such reductions, and the checker over
 every trace rejects them: eager splitting (`Reduction.kuImplicit`), Tamarin's
 `insertAction`, which adds to a logged `KU(f(a₁, …, aₙ))` the logged `KU aₖ` at earlier
 slots, for a head `f` the evidence names, sound by the certificate's `TransparentSplit`,

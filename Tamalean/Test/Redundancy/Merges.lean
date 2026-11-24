@@ -270,8 +270,8 @@ import all Tamalean.Theories.Xor.Theory
 /-!
 # The merges end to end
 
-Every generated model declares, after pairing and fresh names, the merges among its built-in
-redundancy criteria (`Builtin.criteria`): Tamarin's normal-form conditions N5↑ and N5↓, no step
+Every generated model declares, after pairing, the merges among its built-in redundancy criteria
+(`Builtin.deductionOrderFreshCriteria`): Tamarin's normal-form conditions N5↑ and N5↓, no step
 derives a `KU` or a `KD` fact that an earlier step concluded.  A second derivation of known
 knowledge adds nothing, since knowledge is persistent; their redundancy elimination drops it.
 Every model also registers the checker's evidence for them, so that the checker over its
@@ -700,9 +700,9 @@ run_meta do
       ``Tamalean.Core.GStep.derives_of_kdConcluded, ``Tamalean.Core.kuLogged_unique,
       ``Tamalean.Core.kdConcluded_unique, ``Tamalean.Core.mergedBy_iff_unique,
       ``Tamalean.Core.kuMerged_iff, ``Tamalean.Core.kdMerged_iff,
-      ``Tamalean.Core.GStep.derives_of_concluded, ``Tamalean.Core.Builtin.kuUnique,
-      ``Tamalean.Core.Builtin.kdUnique, ``Tamalean.Core.Builtin.nonRedundant_iff,
-      ``Tamalean.Core.Builtin.nonRedundant_sublist,
+      ``Tamalean.Core.GStep.derives_of_concluded,
+      ``Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound,
+      ``Tamalean.Core.Builtin.nonRedundant_iff_deductionOrderFresh_empty,
       ``Tamalean.Core.Refutation.Checker.Constraint.eqIdx_holds,
       ``Tamalean.Core.Refutation.Checker.checkKuUniqueReduction_sound,
       ``Tamalean.Core.Refutation.Checker.checkKdUniqueReduction_sound,

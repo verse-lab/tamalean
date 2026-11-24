@@ -273,7 +273,8 @@ import all Tamalean.Theories.Xor.Theory
 /-!
 # The pairing criterion end to end
 
-Every generated model declares the built-in redundancy criteria (`Builtin.criteria`): pairing,
+Every generated model declares the built-in redundancy criteria
+(`Builtin.deductionOrderFreshCriteria`): pairing,
 Tamarin's normal-form condition N2, for implicit pairing's `pair` — no `coerce` step concludes
 `KU(<a, b>)`, since the attacker can take the pair apart and rebuild it.  MinimalPSK has no
 equational builtin, so its criteria also let the checker split a logged `KU(<a, b>)` into
@@ -739,7 +740,8 @@ run_meta do
       ``Tamalean.Core.GTheory.keepsArgwiseRoots_of_constructorStructural,
       ``Tamalean.Core.pairingEliminate_valid, ``Tamalean.Core.pairingEliminate_criterion,
       ``Tamalean.Core.kuFreeLabels_pairingEliminate, ``Tamalean.Core.deriveKU_runs,
-      ``Tamalean.Core.transparentSplit, ``Tamalean.Core.Builtin.nonRedundant_iff,
+      ``Tamalean.Core.transparentSplit,
+      ``Tamalean.Core.Builtin.nonRedundant_iff_deductionOrderFresh_empty,
       ``Tamalean.Core.Refutation.Checker.checkKuImplicitReduction_sound,
       ``Tamalean.Core.Refutation.Checker.checkReductionR_sound,
       ``Tamalean.Core.Refutation.Checker.checkLeafPlan_sound] do

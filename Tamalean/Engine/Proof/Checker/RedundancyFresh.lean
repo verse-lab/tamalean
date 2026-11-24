@@ -70,10 +70,11 @@ concludes `KD t` for a term `t` without a fresh name.
   that concludes it, of a chain of deconstruction steps (`KdChains.lean`) or any other, is one
   the criterion keeps no trace with, as Tamarin's test reads the conclusions of its nodes.
 
-The package comes after pairing among the built-in criteria (`Builtin.criteria`): its
-elimination inserts only `pub` and `ku_f` steps, so it keeps pairing's criterion (no
-`coerce` is inserted).  Over multiset union it comes on top of union elements, followed by the
-merges again (`unionFreshStep`, `Builtin.unionCriteria`).
+The built-in criteria take the criterion together with deconstruction before construction, as
+their last step (`DeductionOrder.freshStep`, `Builtin.deductionOrderFreshCriteria`).  Over
+multiset union it comes on top of union elements, followed by the merges again
+(`unionFreshStep`, `Builtin.unionCriteria`): its elimination inserts only `pub` and `ku_f` steps,
+so it keeps pairing's criterion (no `coerce` is inserted).
 
 The proofs about these definitions are in `RedundancyFreshSound.lean`.
 -/

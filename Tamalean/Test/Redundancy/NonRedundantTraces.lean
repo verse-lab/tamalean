@@ -261,10 +261,12 @@ by hand search and check over the traces they keep, and over no others: a lemma 
 is taken there through the bridge, and refused where the bridge does not apply.  Proving a lemma
 over every trace as it stands is `certify_all_traces`'s
 (`Tamalean/Test/Tactics/CertifyAllTraces.lean`).
-Every generated model has the built-in criteria (`Builtin.criteria`): pairing and the merges, whose
-eliminations change traces (`Tamalean.Test.Redundancy.Pairing`, `Tamalean.Test.Redundancy.Merges`),
-and, for a model without an equational builtin, fresh names and deconstruction before
-construction (`Tamalean.Test.Redundancy.FreshNames`, `Tamalean.Test.Redundancy.DeconstructionFirst`).
+Every generated model that passes their requirements has the one set of built-in criteria
+(`Builtin.deductionOrderFreshCriteria`): pairing and the merges, whose eliminations change traces
+(`Tamalean.Test.Redundancy.Pairing`, `Tamalean.Test.Redundancy.Merges`), fresh names and
+deconstruction before construction (`Tamalean.Test.Redundancy.FreshNames`,
+`Tamalean.Test.Redundancy.DeconstructionFirst`), and, at the symbols of a theory, normal
+construction, normal deduction and the commutative criterion.
 
 What is checked here:
 
@@ -530,10 +532,10 @@ example : noFresh.HoldsNonRedundant registry userCriteria := by
 -- A formula the bridge does not take, one that mentions `KU`, is refused, for both reasons.
 /--
 error: certify: a trace proves a statement over non-redundant traces only with a proof that the
-criteria keep it, and `certify` has one for the built-in criteria without normal construction
-alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria are not the built-in ones.  Nor
-does the bridge to the traces any criteria keep apply, which needs no such proof: its formula
-mentions `KU`.
+criteria keep it, and `certify` has one for the built-in criteria on a model without theory symbols
+alone (`Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`): these criteria are not the
+built-in ones.  Nor does the bridge to the traces any criteria keep apply, which needs no such
+proof: its formula mentions `KU`.
 Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, `¬ ModuloTheory.Holds registry
 φ`); or prove in Lean that the criteria keep the trace (`Witness.satNonRedundant_of_check`,
 `Witness.not_holdsNonRedundant_of_check`).

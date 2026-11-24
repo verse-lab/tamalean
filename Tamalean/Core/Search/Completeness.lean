@@ -1203,9 +1203,9 @@ theorem ModelScope.argwise_of_argwiseAt {registry : GRuleRegistry Sig} {D : Crit
   | true => simpa [GTheory.argwiseAt, hd] using hf
 
 /-- **The criteria's part of the scope, from the checks the scope asked before the bundle**: a
-model of the model's part of the scope that passes the checks of the option-taking criteria with
-fresh names and deconstruction before construction (`FreshNames.Construction`, which their fresh
-names' requirements carried, `DeconstructionFirst.okB` and the carrier's roots law) has the
+model of the model's part of the scope that passes the checks of fresh names and of
+deconstruction before construction that the scope asked before the bundle
+(`FreshNames.Construction`, `DeconstructionFirst.okB` and the carrier's roots law) has the
 bundle's requirements (`DeductionOrder.Requirements.ofChecks`,
 `DeductionOrder.FreshRequirements.ofConstruction`), and the bundle's data are in the scope.  One
 condition comes with it that the scope before the bundle did not ask: the registry is the default

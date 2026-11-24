@@ -188,7 +188,7 @@ into the elements' (`Reduction.kuImplicit` at a union); `constructionNormal` nam
 whose construction nodes the checker marks irreducible (`Reduction.constructionNormal`), and
 `constructionNormalAC` those whose construction nodes it marks irreducible up to the arrangement
 of AC factors.  Every criteria have evidence (`ReductionEvidence.none`); a model registers its
-own for its criteria (the frontend does, `Builtin.evidence`, `Builtin.mergeEvidence`,
+own for its criteria (the frontend does, `Builtin.deductionOrderFreshEvidence`,
 `Builtin.unionEvidence`).  Facts about the registry's
 rules are not here but in the registry's evidence (`RegistryEvidence`), which the checker over
 every trace takes too. -/
@@ -221,8 +221,8 @@ normal-form condition is irreducible (`ConstructionIrreducible`), and every one 
 names for the condition up to the arrangement of AC factors is so (`ConstructionIrreducibleAC`).
 The
 soundness of the checker over non-redundant traces takes it; every evidence below has one, and a
-model registers one for its own (the frontend does, `Builtin.evidence_sound`,
-`Builtin.mergeEvidence_sound`, `Builtin.unionEvidence_sound`). -/
+model registers one for its own (the frontend does, `Builtin.deductionOrderFreshEvidence_sound`,
+`Builtin.unionEvidence_sound`). -/
 class ReductionEvidenceSound {registry : GRuleRegistry Sig} (R : RedundancyCriteria registry)
     [e : ReductionEvidence R] : Prop where
   transparent_sound : ∀ p ∈ e.transparent, TransparentSplit registry R.NonRedundant p.1 p.2

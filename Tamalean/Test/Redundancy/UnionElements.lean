@@ -450,8 +450,9 @@ theorem coerced_redundant :
 /-! ## What `certify` does with a trace
 
 `certify` proves a statement over non-redundant traces by a trace it builds with a proof that
-the criteria keep the trace, which it has for the built-in criteria without normal construction
-(`Witness.nonRedundantB`, `Builtin.nonRedundant_of_nonRedundantB`), or through the bridge, which
+the criteria keep the trace, which it has for the built-in criteria on a model without theory
+symbols (`Witness.nonRedundantB`, `Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`), or
+through the bridge, which
 takes a trace of the model to the traces any criteria keep where the formula is bridgeable.  The
 check does not decide union elements: it passes the trace that coerces the union first, which the
 model's criteria do not keep.  And the formulas here mention `KU`, which the bridge does not
@@ -467,7 +468,7 @@ example : Witness.nonRedundantB registry criteria.checkerData Traces.coerced = t
   decide +kernel
 
 /--
-error: certify: a trace proves a statement over non-redundant traces only with a proof that the criteria keep it, and `certify` has one for the built-in criteria without normal construction alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria include union elements (a model over multiset union), which that check does not decide.
+error: certify: a trace proves a statement over non-redundant traces only with a proof that the criteria keep it, and `certify` has one for the built-in criteria on a model without theory symbols alone (`Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`): these criteria include union elements (a model over multiset union), which that check does not decide.
 -/
 #guard_msgs (substring := true) in
 example :
