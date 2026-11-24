@@ -3774,40 +3774,39 @@ Limits of this split:
 - a goal that a trace proves is `certify`'s, over every trace and over
   non-redundant traces (§6); `certify_all_traces` refuses it.
 
-**Every model declares the built-in criteria** (`Builtin.criteria`,
-`RedundancyBuiltin.lean`), which so far are five packages, *normal construction*,
-*pairing*, *fresh names*, the *merges* and *deconstruction before construction*;
-a model over multiset union declares a sixth on top of pairing and the merges, *union
-elements*, with fresh names on top of it (`Builtin.unionCriteria`, `RedundancyUnion.lean`),
-and a model over Diffie-Hellman
-or xor another, *deconstruction at the first argument of a commutative symbol*
-(`Builtin.withCommutative`, `RedundancyCommutativeSound.lean`, below). A model over
-Diffie-Hellman whose rules pass the multiplication restriction also has *normal
-deduction*, right after normal construction (`Builtin.deductionCriteria`,
-`RedundancyDeductionCriteria.lean`, below), and deconstruction before construction on top,
-with fresh names in the same criterion (`Builtin.deductionOrderFreshCriteria`; without them,
-`Builtin.deductionOrderCriteria`; `RedundancyDeductionOrder.lean`, below), and so does a model
-over xor whose rules that read `KD` normal deduction's elimination covers (below). A package
-belongs to what it is about: pairing to implicit pairing, which every model has,
-normal construction and the commutative symbols to Diffie-Hellman and xor, normal
-deduction to Diffie-Hellman, union elements to multiset union. A model without
-theory symbols and without a union declares them as the same criteria as a model over
-Diffie-Hellman or xor, with the theory that has no symbols
-(`Builtin.deductionOrderFreshCriteria`, `RedundancyDeductionOrderFree.lean`, below), where
-its rules pass the checks of that bundle and the requirements of fresh names and of
-deconstruction before construction: normal construction, normal deduction and the
-commutative criterion hold of every trace there, so the traces are those of the five
-packages. A model that fails a check keeps `Builtin.criteria`.
-Which models get which, as the frontend decides them once per model in the kernel,
-whether the checker's evidence lets them split a logged pair eagerly (below), and
-which default sources the frontend registers for them (§3):
+**Every model gets one set of built-in criteria**, as Tamarin has one fixed set of
+normal-form conditions for every theory (`Builtin.deductionOrderFreshCriteria`,
+`RedundancyDeductionOrder.lean`): *normal construction*, *normal deduction*, *pairing*,
+the *merges*, *deconstruction at the first argument of a commutative symbol*, and
+*deconstruction before construction* with *fresh names* in the same criterion. A criterion
+about a theory restricts only steps at its symbols, so on a model without them it holds of
+every trace: there the set keeps exactly the traces of pairing, the merges, deconstruction
+before construction and fresh names (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`,
+`RedundancyDeductionOrderFree.lean`). The frontend decides the set's requirements once per
+model, in the kernel. A model that fails one gets an error naming the requirement and the
+rules that fail it, and is declared without criteria: `certify` refuses its lemmas, and
+`certify_all_traces` proves them over every trace. Of the test and example models, 18 fail
+(12 over Diffie-Hellman fail the multiplication restriction, 2 over xor have ground equations,
+for which normal deduction's carrier laws are not proved, and 4 take a variable of a
+conclusion from no subterm a premise keeps, where fresh names would be unsound); of the 254
+corpus models the reader accepts, one (`tamarin/experiments/Partial_Eval_RoleScript`, for fresh
+names).
 
-| Model | normal construction | normal deduction | pairing | eager splitting | fresh names | merges | deconstruction before construction | union elements | default sources |
-|---|---|---|---|---|---|---|---|---|---|
-| no equational builtin, no ground equation | – | – | ✓ | ✓ | ✓ | ✓ | ✓ | – | derived from the registry |
-| ground equations, no equational builtin | – | – | ✓ | ✓ | ✓, unless a rule takes a variable from below a ground equation's head alone | ✓ | ✓ | – | derived, for the model without its ground equations |
-| multiset union, with or without ground equations | – | – | ✓ | ✓, of pairs and of unions | ✓, on top of union elements, unless a rule takes a variable from below a ground equation's head alone | ✓ | – | ✓ | the exposure analysis's (with ground equations: for the model without them) |
-| Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ under Diffie-Hellman, when every rule passes the multiplication restriction; under xor, without ground equations (for the model without them otherwise), when every rule that reads `KD` is one the elimination covers | ✓ | ✓ | ✓ with normal deduction, with deconstruction before construction in the same criterion, unless a rule takes a variable from below a symbol of the theory, a destructor or a ground equation's head alone | ✓ | ✓ with normal deduction | – | none: the model's file registers its analyses |
+**The one exception is a model over multiset union**: deconstruction before construction is not
+proved under a union (below), so such a model keeps its own criteria, *union elements* on
+pairing and the merges, with fresh names on top where it passes their requirements
+(`Builtin.unionCriteria`, `RedundancyUnion.lean`, on `UnionElements.below`). The frontend says so
+in an info. These criteria, and the base they sit on, go once deconstruction before construction
+is proved under a union and union elements joins the set.
+
+Which models get which criteria, whether the checker's evidence lets them split a logged pair
+eagerly (below), and which default sources the frontend registers for them (§3):
+
+| Model | criteria | eager splitting | default sources |
+|---|---|---|---|
+| no equational builtin, with or without ground equations | the set, unless a rule takes a variable from below a ground equation's head alone (an error) | ✓ | derived from the registry (with ground equations: for the model without them) |
+| Diffie-Hellman or xor, with or without ground equations | the set, unless a rule fails the multiplication restriction, or the model is over xor with ground equations, or a rule takes a variable from below a symbol of the theory, a destructor or a ground equation's head alone (an error) | ✓ | none: the model's file registers its analyses |
+| multiset union, with or without ground equations | union elements, pairing, the merges, fresh names unless a rule takes a variable from below a ground equation's head alone | ✓, of pairs and of unions | the exposure analysis's (with ground equations: for the model without them) |
 
 Pairing is Tamarin's
 normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).
@@ -4002,7 +4001,7 @@ model's destructor and ground equations (`AFactorsClosed`, `FactorCarrier.withDe
 Diffie-Hellman example pass; and the 24 of Tamarin's CSF'12 examples that are over
 Diffie-Hellman pass as the reader represents them. The frontend emits the requirement
 (`DHGroup.FactorRestricted`) with those of normal deduction (below); a model that fails the
-check keeps the criteria without normal deduction, and loses nothing it had before.
+check gets an error naming its rules, and no criteria (one set of criteria for every model).
 
 Normal deduction is the criterion that the attacker's steps at the symbols of an equational
 theory are Tamarin's (`RedundancyDeduction.lean`), generic in the tests a theory supplies
@@ -4161,9 +4160,8 @@ registry: with the criteria and their evidence that is 0.05 s of the kernel's ti
 `dh_exponent.spthy`, for `dh_exponent_product.spthy` and for KEA+ with adversarial key
 registration of Tamarin's CSF'12 examples (29 rules with the attacker's), and 0.12 s for
 STS-MAC, whose signature check is a ground equation and which therefore has two
-registries. A model that fails a check keeps the criteria without normal deduction
-(`Builtin.withCommutative`), and with `set_option tamalean.criteriaInfo true` the frontend
-says which of its rules fail the restriction. Of the repository's models over
+registries. A model that fails a check gets an error that says which of its rules fail the
+restriction, and is declared without criteria. Of the repository's models over
 Diffie-Hellman, 22 have the criterion, among them the signed Diffie-Hellman example,
 `dh_exponent.spthy`, `dh_exponent_product.spthy` and the two `braces` fixtures, and 9 have
 not, each by a rule that fails the restriction (`P2` of `FbPrec`, which publishes the
@@ -4177,8 +4175,7 @@ The carrier's laws are proved for xor with the model's destructor equations, not
 equations: a model with ground equations has the criterion for its registry without them
 (the one the search runs on) and not for its full registry. Of the repository's registries
 over xor, 16 have it, LAK06's and XorGap's among them, and the full registries of the two
-models with ground equations do not. A model that fails a check keeps the criteria it had
-(`Builtin.withCommutative`).
+models with ground equations do not; those two get an error and no criteria.
 
 What it changes in a search, under xor. No plan of the 97 files whose `certify` statistics are
 compared changes (158 plans, attacks and witnesses, among them those of LAK06 and of the other
@@ -4497,9 +4494,8 @@ requirements (`DeductionOrder.FreshRequirements`) are:
   (`constructionLaws_withDestructors`, `constructionLaws_withGround`);
 - the group's law above.
 
-A model that fails the check keeps the criteria without fresh names
-(`Builtin.deductionOrderCriteria`), and with `set_option tamalean.criteriaInfo true` the frontend
-names its rules that fail. The check is needed: an instance of `[In(x^e)] --> [Out(x)]` at
+A model that fails the check gets an error that names its rules that fail, and is declared
+without criteria. The check is needed: an instance of `[In(x^e)] --> [Out(x)]` at
 `x = 'h'^fst('c')`, `e = inv(fst('c'))` receives `'h'` and sends a term with a stuck destructor,
 which no construction builds. Tamarin's well-formedness check reports that rule too, since it
 replaces the premise term `x^e`, whose head is reducible, by a variable. It reports products
@@ -4551,8 +4547,8 @@ non-redundant traces, as in Tamarin: under a model over Diffie-Hellman that send
 coerces it violates, and which `certify` proves with the `coerce` case closed by `kdFresh`.
 
 Under xor the ordering and the condition are one criterion too, as under Diffie-Hellman
-(`DeductionOrder.freshStep`, `Builtin.deductionOrderFreshCriteria`; without fresh names'
-requirements, `Builtin.deductionOrderCriteria`), for every model over xor with normal deduction,
+(`DeductionOrder.freshStep`, `Builtin.deductionOrderFreshCriteria`), for every model over xor
+with normal deduction,
 with the pattern `kdFresh` and the evidence's flags `freshNames` and `kdBeforeKu`.
 `d_xor_0(~n ⊕ 'c', ~n)` concludes `KD('c')`, which the first pass answers by `pub('c')`. Xor's block for a `d_xor_0` whose
 `KD` premise the run has only as `KU` (`Xor.DeductionRequirements.orderClosure`,
