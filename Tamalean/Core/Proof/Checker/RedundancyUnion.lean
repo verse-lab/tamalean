@@ -26,7 +26,7 @@ elements needs no known union of two, and no trace coerces a received union befo
 are known.
 
 This file states it as a redundancy criterion for a union symbol `u` of the model's carrier
-(`GTheory.UnionCarrier`), on top of pairing and the merges (`Builtin.criteria registry heads`):
+(`GTheory.UnionCarrier`), on top of pairing and the merges (`UnionElements.below`):
 
 * **The criterion** (`ElementsFirst u`): every step that logs `KU t` for an application `t` of
   `u` comes after steps that log `KU e` for each element `e` of `t` (`unionElements`: `AC.bag`,
@@ -1177,12 +1177,30 @@ section Package
 variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry)) (u : Sig.FunSym)
   (req : UnionElements.Requirements registry heads u)
 
+/-- **The criteria below union elements**: pairing for the transparent heads `heads`, then the
+merges of `KU` facts and of `KD` facts.  A model over multiset union has them under union
+elements (`Builtin.unionCriteria`), the one exception to the built-in criteria, until
+deconstruction before construction is proved under a union. -/
+@[expose] def UnionElements.below : RedundancyCriteria registry :=
+  ((RedundancyCriteria.none.extend (pairingStep registry heads _ fun _ _ _ => trivial)).extend
+      (kuMerges registry fun hs h => ⟨trivial, StepLocal.sublist h.2 hs⟩)).extend
+    (kdMerges registry fun hs h => ⟨⟨trivial, StepLocal.sublist h.1.2 hs⟩, MergedBy.sublist h.2 hs⟩)
+
+variable {registry heads} in
+/-- The traces the criteria below union elements keep: no `coerce` of a transparent
+application, and the merges. -/
+theorem UnionElements.below_iff {dt : GDetailedTrace Sig} :
+    (UnionElements.below registry heads).NonRedundant dt ↔
+      pairingCriterion registry heads dt ∧ MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt :=
+  ⟨fun h => ⟨h.1.1.2, h.1.2, h.2⟩, fun h => ⟨⟨⟨trivial, h.1⟩, h.2.1⟩, h.2.2⟩⟩
+
 /-- **Union elements as a redundancy criterion**, on top of pairing and the merges: Tamarin's
 condition on the `KU` of a union (`insertAction`), with its redundancy elimination.  Its
 elimination keeps pairing (a derivation coerces no transparent application) and re-establishes
 the merges, which it runs last.  It has no forbidden pattern.  (The evidence for eager splitting
 is the checker's, `Builtin.unionEvidence`.) -/
-@[expose] def unionElementsStep : RedundancyStep registry (Builtin.criteria registry heads).NonRedundant where
+@[expose] def unionElementsStep :
+    RedundancyStep registry (UnionElements.below registry heads).NonRedundant where
   criterion := ElementsFirst u
   eliminate := unionEliminate registry heads u req.isConstructor req.binary
   valid _ hv _ :=
@@ -1194,9 +1212,9 @@ is the checker's, `Builtin.unionEvidence`.) -/
       (mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKU) hv₁).1
       (elementsFirst_mergeEliminate req _ hv₁.1 (elementsFirst_unionInsert req hv.1))
   preserves _ hv hn :=
-    Builtin.nonRedundant_iff.mpr
+    UnionElements.below_iff.mpr
       ⟨StepLocal.sublist
-          (pairingCriterion_unionInsert req hv.1 (Builtin.nonRedundant_iff.mp hn).1)
+          (pairingCriterion_unionInsert req hv.1 (UnionElements.below_iff.mp hn).1)
           ((mergeEliminate_sublist _ _).trans (mergeEliminate_sublist _ _)),
         (mergeEliminate_mergedBy GFact.isKU _).sublist (mergeEliminate_sublist _ _),
         mergeEliminate_mergedBy GFact.isKD _⟩
@@ -1207,13 +1225,13 @@ is the checker's, `Builtin.unionEvidence`.) -/
 variable {registry heads u req} in
 /-- The traces union elements keep on top of pairing and the merges, as conjunctions. -/
 theorem unionElements_iff {dt : GDetailedTrace Sig} :
-    ((Builtin.criteria registry heads).extend (unionElementsStep registry heads u req)).NonRedundant
+    ((UnionElements.below registry heads).extend (unionElementsStep registry heads u req)).NonRedundant
         dt ↔
       pairingCriterion registry heads dt ∧ MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         ElementsFirst u dt :=
-  ⟨fun h => ⟨(Builtin.nonRedundant_iff.mp h.1).1, (Builtin.nonRedundant_iff.mp h.1).2.1,
-      (Builtin.nonRedundant_iff.mp h.1).2.2, h.2⟩,
-    fun h => ⟨Builtin.nonRedundant_iff.mpr ⟨h.1, h.2.1, h.2.2.1⟩, h.2.2.2⟩⟩
+  ⟨fun h => ⟨(UnionElements.below_iff.mp h.1).1, (UnionElements.below_iff.mp h.1).2.1,
+      (UnionElements.below_iff.mp h.1).2.2, h.2⟩,
+    fun h => ⟨UnionElements.below_iff.mpr ⟨h.1, h.2.1, h.2.2.1⟩, h.2.2.2⟩⟩
 
 /-- **Fresh names on top of union elements** (Tamarin's forbidden-`KD` condition, which Tamarin
 applies under every builtin): fresh names' elimination, then the merges again, which drop what the
@@ -1222,7 +1240,7 @@ elimination keeps pairing (it puts in no `coerce`) and the elements of a union k
 (`elementsFirst_freshEliminate`), and the merges keep both and fresh names. -/
 @[expose] def unionFreshStep (hr : FreshNames.Requirements registry) :
     RedundancyStep registry
-      ((Builtin.criteria registry heads).extend (unionElementsStep registry heads u req)).NonRedundant
+      ((UnionElements.below registry heads).extend (unionElementsStep registry heads u req)).NonRedundant
     where
   criterion := freshNamesCriterion
   eliminate dt := mergeEliminate GFact.isKD (mergeEliminate GFact.isKU (freshEliminate registry dt))
@@ -1248,16 +1266,16 @@ elimination keeps pairing (it puts in no `coerce`) and the elements of a union k
   patterns := [kdFresh hr.laws]
 
 /-- **The built-in redundancy criteria of a model over a union**: pairing for the transparent
-heads `heads`, the merges of `KU` facts and of `KD` facts (`Builtin.criteria registry heads`),
+heads `heads`, the merges of `KU` facts and of `KD` facts (`UnionElements.below`),
 then union elements for the union symbol `u`, then fresh names when the registry passes their
 requirements (`fresh`), whose check reads the union element by element
 (`FreshNames.Requirements.union`).  The frontend declares them for a model over multiset union. -/
 @[expose] def Builtin.unionCriteria (fresh : Option (FreshNames.Requirements registry) := none) :
     RedundancyCriteria registry :=
   match fresh with
-  | none => (Builtin.criteria registry heads).extend (unionElementsStep registry heads u req)
+  | none => (UnionElements.below registry heads).extend (unionElementsStep registry heads u req)
   | some hr =>
-      ((Builtin.criteria registry heads).extend (unionElementsStep registry heads u req)).extend
+      ((UnionElements.below registry heads).extend (unionElementsStep registry heads u req)).extend
         (unionFreshStep registry heads u req hr)
 
 variable {registry heads u req}
@@ -1275,7 +1293,7 @@ theorem Builtin.nonRedundant_iff_unionFresh {hr : FreshNames.Requirements regist
 /-- The criteria of a model over a union include pairing and the merges, and union elements. -/
 theorem Builtin.unionCriteria_base {fresh : Option (FreshNames.Requirements registry)}
     {dt : GDetailedTrace Sig} (h : (Builtin.unionCriteria registry heads u req fresh).NonRedundant dt) :
-    (Builtin.criteria registry heads).NonRedundant dt ∧ ElementsFirst u dt := by
+    (UnionElements.below registry heads).NonRedundant dt ∧ ElementsFirst u dt := by
   cases fresh with
   | none => exact h
   | some _ => exact h.1
@@ -1298,7 +1316,7 @@ def Builtin.unionEvidence (_hm : MergeFacts registry)
 
 /-- **The certificate of `Builtin.unionEvidence`**: on the traces the criteria keep, eager
 splitting of a transparent head is sound (`transparentSplit`), the merges hold
-(`Builtin.kuUnique`, `Builtin.kdUnique`), and the elements of a union are logged before it: that
+(`kuLogged_unique`, `kdConcluded_unique`), and the elements of a union are logged before it: that
 is the criterion (`ElementsFirst`), with the carrier's law for the union. -/
 theorem Builtin.unionEvidence_sound (hm : MergeFacts registry)
     (fresh : Option (FreshNames.Requirements registry) := none) :
@@ -1307,15 +1325,15 @@ theorem Builtin.unionEvidence_sound (hm : MergeFacts registry)
       (Builtin.unionEvidence registry heads u req hm fresh) := by
   refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
     (Builtin.unionEvidence registry heads u req hm fresh) (fun p hp => ?_)
-    (fun _ => (Builtin.kuUnique (heads := heads) (fresh := none) (order := none)
-      (normal := none) hm).weaken fun _ h => (Builtin.unionCriteria_base h).1)
-    (fun _ => (Builtin.kdUnique (heads := heads) (fresh := none) (order := none)
-      (normal := none) hm).weaken fun _ h => (Builtin.unionCriteria_base h).1)
+    (fun _ _ hv hn _ _ hi hj _ hli hlj =>
+      kuLogged_unique hm.ku hv.1 (Builtin.unionCriteria_base hn).1.1.2 hi hj hli hlj)
+    (fun _ _ hv hn _ _ hi hj _ hci hcj =>
+      kdConcluded_unique hm.kd hv.1 (Builtin.unionCriteria_base hn).1.2 hi hj hci hcj)
     (fun hk => absurd hk Bool.false_ne_true) (fun v hv => ?_) (fun _ hg => nomatch hg)
     (fun _ hg => nomatch hg)
   · obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
     exact (transparentSplit registry heads req.facts hh).weaken fun _ h =>
-      ⟨trivial, Builtin.criteria_pairing (Builtin.unionCriteria_base h).1⟩
+      ⟨trivial, (Builtin.unionCriteria_base h).1.1.1.2⟩
   · obtain rfl : v = u := List.mem_singleton.mp hv
     exact ⟨req.carrier, fun _ _ hn => (Builtin.unionCriteria_base hn).2⟩
 
