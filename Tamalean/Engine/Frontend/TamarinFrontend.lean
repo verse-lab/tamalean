@@ -1055,7 +1055,7 @@ def freshWhy (registry gate : String) : CommandElabM String := do
 /-- **Why a model without theory symbols does not get the built-in criteria**: the first of their
 requirements that fails (`DeductionOrder.Requirements.ofEmpty`,
 `DeductionOrder.FreshRequirements.ofConstruction`), with the rules that fail it. -/
-def bundleWhy (registry ps thys roots laws : String) : CommandElabM String := do
+def builtinWhy (registry ps thys roots laws : String) : CommandElabM String := do
   let names (src : String) : CommandElabM (List String) := do
     try liftTermElabM do evalStrings (← elabGenerated src)
     catch _ => pure []
@@ -1084,10 +1084,10 @@ def bundleWhy (registry ps thys roots laws : String) : CommandElabM String := do
   freshWhy registry s!"{registry}.theory.argwiseAt"
 
 /-- **The model's redundancy criteria** (`HasRedundancyCriteria`): the one set of built-in
-criteria every model gets (`Builtin.deductionOrderFreshCriteria`), which affect proof search
+criteria every model gets (`Builtin.criteria`), which affect proof search
 only, with the model's theory: normal construction, normal deduction, pairing, the merges, the
 commutative criterion, and deconstruction before construction with fresh names.  A theory's
-criteria never apply on a model without its symbols (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`).
+criteria never apply on a model without its symbols (`Builtin.nonRedundant_iff_empty`).
 Returns whether the model has criteria.
 
 * **Over Diffie-Hellman or xor**: normal construction (`{registry}NormalConstruction`, from
@@ -1100,7 +1100,7 @@ Returns whether the model has criteria.
   confirms the checks their proofs read: the registry is the default attacker followed by its
   rules, normal construction's check of it, the carrier keeps argument-wise roots (`split`'s
   proof), its rules that read `KD` are ones the elimination covers, it has no commutative symbol
-  (`{registry}Bundle`, `DeductionOrder.Requirements.ofEmpty`), and fresh names' construction
+  (`{registry}DeductionOrder`, `DeductionOrder.Requirements.ofEmpty`), and fresh names' construction
   check with the carrier's construction laws (`{registry}FreshConstruction`, `laws`).
 * **Over multiset union, the one exception**: union elements (`{registry}UnionElements`, from
   `union?`), Tamarin's condition on the `KU` of a union, on pairing and the merges
@@ -1220,11 +1220,11 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
   -- Without theory symbols, the built-in criteria with the theory that has none: the checks
   -- their proofs read, which the kernel decides here, once the carrier's roots law elaborates,
   -- and fresh names' construction check, once the carrier's construction laws elaborate.
-  let bundleName := s!"{registry}Bundle"
+  let requirementsName := s!"{registry}DeductionOrder"
   let constructName := s!"{registry}FreshConstruction"
-  let bundle ← if !normal && union?.isNone then
+  let builtin ← if !normal && union?.isNone then
       if ← lawThen roots "KeepsArgwiseRoots" (s!"set_option Elab.async false in\n" ++
-          s!"def {bundleName} : Tamalean.Core.DeductionOrder.Requirements {registry} [{head}] :=\n" ++
+          s!"def {requirementsName} : Tamalean.Core.DeductionOrder.Requirements {registry} [{head}] :=\n" ++
           s!"  .ofEmpty _ ⟨axioms, [{ps}], {thys}, ⟨rfl, by decide +kernel⟩⟩ (by decide +kernel)\n" ++
           s!"    ({roots}) (by decide +kernel) (by decide +kernel)") then
         lawThen laws "ConstructionLaws" (s!"set_option Elab.async false in\n" ++
@@ -1256,13 +1256,13 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
       -- the commutative criterion, with deconstruction before construction and fresh names on
       -- top: the hook's criteria
       else deduction? head merges normalName commName
-    else if bundle then
-      let args := s!"{registry} [{head}] {bundleName} (.ofConstruction {constructName})"
-      let eargs := s!"{registry} [{head}] {merges} {bundleName} (.ofConstruction {constructName})"
-      pure (.ok (s!"Tamalean.Core.Builtin.deductionOrderFreshCriteria {args}",
-        s!"Tamalean.Core.Builtin.deductionOrderFreshEvidence {eargs}",
-        s!"Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound {eargs}"))
-    else pure (.error (← bundleWhy registry ps thys roots laws))
+    else if builtin then
+      let args := s!"{registry} [{head}] {requirementsName} (.ofConstruction {constructName})"
+      let eargs := s!"{registry} [{head}] {merges} {requirementsName} (.ofConstruction {constructName})"
+      pure (.ok (s!"Tamalean.Core.Builtin.criteria {args}",
+        s!"Tamalean.Core.Builtin.evidence {eargs}",
+        s!"Tamalean.Core.Builtin.evidence_sound {eargs}"))
+    else pure (.error (← builtinWhy registry ps thys roots laws))
   match chosen with
   | .error why =>
       logError m!"tamarin_theory: the built-in redundancy criteria do not apply to `{registry}`: \
@@ -1361,7 +1361,7 @@ carrier's commutative symbols are xor's, the kernel decides here, and with them 
 names in the same criterion (`emitDeductionFresh`, with the carrier's construction laws
 `Xor.constructionLaws_withDestructors` and `Xor.DeductionRequirements.freshOrder`), as for a
 model over Diffie-Hellman.  It returns the model's criteria, the built-in ones
-(`Builtin.deductionOrderFreshCriteria`: normal construction, normal deduction, pairing, the
+(`Builtin.criteria`: normal construction, normal deduction, pairing, the
 merges, the commutative criterion, deconstruction before construction with fresh names), the
 checker's evidence for them and its certificate, as terms; or the requirement that fails, and the
 rules that fail it.  The carrier's laws are proved for xor with the model's destructor equations:
@@ -1394,9 +1394,9 @@ def emitXorNormalDeduction (registry : String) (ground : Bool) (head merges norm
     | .error why => return .error why
     | .ok () =>
         let fargs := s!"{orderName} {registry}DeductionFresh"
-        return .ok (s!"Tamalean.Core.Builtin.deductionOrderFreshCriteria {args} {fargs}",
-          s!"Tamalean.Core.Builtin.deductionOrderFreshEvidence {args} {merges} {fargs}",
-          s!"Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound {args} {merges} {fargs}")
+        return .ok (s!"Tamalean.Core.Builtin.criteria {args} {fargs}",
+          s!"Tamalean.Core.Builtin.evidence {args} {merges} {fargs}",
+          s!"Tamalean.Core.Builtin.evidence_sound {args} {merges} {fargs}")
   let names (src : String) : CommandElabM (List String) := do
     try liftTermElabM do evalStrings (← elabGenerated src)
     catch _ => pure []
@@ -1430,7 +1430,7 @@ the requirements of fresh names in the same criterion (`{registry}DeductionFresh
 `DHGroup.DeductionRequirements.freshOrder`): fresh names' check of the rules without the part on
 the rules that read `KD` (`FreshNames.constructOkB`, which the kernel decides here), and the
 carrier's construction laws (`deductionFreshLaws`).  It returns the model's criteria, the
-built-in ones (`Builtin.deductionOrderFreshCriteria`), the checker's evidence for them and its
+built-in ones (`Builtin.criteria`), the checker's evidence for them and its
 certificate, as terms; or the requirement that fails, and the rules that fail it: those that fail
 the multiplication restriction (`DHGroup.unrestrictedRules`), evaluated by the compiled code, or
 those of the other requirement that fails. -/
@@ -1460,9 +1460,9 @@ def emitNormalDeduction (registry : String) (theory : Option String) (ground : B
     | .error why => return .error why
     | .ok () =>
         let fargs := s!"{orderName} {registry}DeductionFresh"
-        return .ok (s!"Tamalean.Core.Builtin.deductionOrderFreshCriteria {args} {fargs}",
-          s!"Tamalean.Core.Builtin.deductionOrderFreshEvidence {args} {merges} {fargs}",
-          s!"Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound {args} {merges} {fargs}")
+        return .ok (s!"Tamalean.Core.Builtin.criteria {args} {fargs}",
+          s!"Tamalean.Core.Builtin.evidence {args} {merges} {fargs}",
+          s!"Tamalean.Core.Builtin.evidence_sound {args} {merges} {fargs}")
   let names (src : String) : CommandElabM (List String) := do
     try liftTermElabM do evalStrings (← elabGenerated src)
     catch _ => pure []

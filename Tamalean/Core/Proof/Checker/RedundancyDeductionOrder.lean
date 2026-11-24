@@ -67,7 +67,7 @@ The constructions are normal applications (`Grows.ofConstruction`): a term witho
 in a reachable state is a normal form the construction rules build, and every application of a
 theory symbol in a normal form is a normal application, which the theory proves (`FreshFacts`,
 from `FreshRequirements`).  Deconstruction before construction with fresh names is then one
-criterion, with one elimination (`freshStep`, `Builtin.deductionOrderFreshCriteria`).
+criterion, with one elimination (`freshStep`, `Builtin.criteria`).
 -/
 
 public section
@@ -1821,7 +1821,7 @@ deconstruction before construction and fresh names**: those with normal deductio
 criterion (`DeductionOrder.freshStep`: Tamarin's N6 and its forbidden-`KD` condition), for a
 registry that passes their requirements (`DeductionOrder.Requirements` and
 `DeductionOrder.FreshRequirements`). -/
-@[expose] def Builtin.deductionOrderFreshCriteria (registry : GRuleRegistry Sig)
+@[expose] def Builtin.criteria (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
     RedundancyCriteria registry :=
@@ -1832,11 +1832,11 @@ registry that passes their requirements (`DeductionOrder.Requirements` and
 and fresh names keep: those of the criteria with deconstruction before construction
 (`Builtin.nonRedundant_iff_deductionOrder`) on which no step concludes `KD` of a term without a
 fresh name. -/
-theorem Builtin.nonRedundant_iff_deductionOrderFresh {registry : GRuleRegistry Sig}
+theorem Builtin.nonRedundant_iff {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     {dt : GDetailedTrace Sig} :
-    (Builtin.deductionOrderFreshCriteria registry heads R F).NonRedundant dt ↔
+    (Builtin.criteria registry heads R F).NonRedundant dt ↔
       normalConstructionCriterion R.deduction.normal.inT dt ∧
         normalDeduction R.deduction.deduction dt ∧ pairingCriterion registry heads dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
@@ -1851,13 +1851,13 @@ theorem Builtin.nonRedundant_iff_deductionOrderFresh {registry : GRuleRegistry S
 before construction and fresh names**: that of the criteria with deconstruction before
 construction (`Builtin.deductionOrderEvidence`), and that the criteria include fresh names, which
 what builds or checks a concrete trace reads.  Its certificate is
-`Builtin.deductionOrderFreshEvidence_sound`. -/
+`Builtin.evidence_sound`. -/
 @[expose, instance_reducible]
-def Builtin.deductionOrderFreshEvidence (registry : GRuleRegistry Sig)
+def Builtin.evidence (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (_hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
-    Refutation.Checker.ReductionEvidence (Builtin.deductionOrderFreshCriteria registry heads R F)
+    Refutation.Checker.ReductionEvidence (Builtin.criteria registry heads R F)
     where
   transparent := heads.map fun h => (h.f, h.arity)
   kuUnique := true
@@ -1867,21 +1867,21 @@ def Builtin.deductionOrderFreshEvidence (registry : GRuleRegistry Sig)
   constructionNormal := R.deduction.irreducibleAt
   constructionNormalAC := R.deduction.irreducibleACAt
 
-/-- **The certificate of `Builtin.deductionOrderFreshEvidence`**, as that of
+/-- **The certificate of `Builtin.evidence`**, as that of
 `Builtin.deductionOrderEvidence`: the criteria with fresh names keep fewer traces. -/
-theorem Builtin.deductionOrderFreshEvidence_sound (registry : GRuleRegistry Sig)
+theorem Builtin.evidence_sound (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
     @Refutation.Checker.ReductionEvidenceSound Sig registry
-      (Builtin.deductionOrderFreshCriteria registry heads R F)
-      (Builtin.deductionOrderFreshEvidence registry heads hm R F) := by
-  have hn : ∀ dt, (Builtin.deductionOrderFreshCriteria registry heads R F).NonRedundant dt →
+      (Builtin.criteria registry heads R F)
+      (Builtin.evidence registry heads hm R F) := by
+  have hn : ∀ dt, (Builtin.criteria registry heads R F).NonRedundant dt →
       (Builtin.deductionOrderCriteria registry heads R).NonRedundant dt :=
     fun _ h => ⟨h.1, h.2.1⟩
   have h := Builtin.deductionOrderEvidence_sound registry heads hm R
   exact @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
-    (Builtin.deductionOrderFreshEvidence registry heads hm R F)
+    (Builtin.evidence registry heads hm R F)
     (fun p hp => (h.transparent_sound p hp).weaken hn)
     (fun hk => (h.kuUnique_sound hk).weaken hn) (fun hk => (h.kdUnique_sound hk).weaken hn)
     (fun hk => (h.kdBeforeKu_sound hk).weaken hn) (fun _ hu => nomatch hu)

@@ -31,7 +31,7 @@ It is `checkReduction` but at the reductions that need non-redundant traces
 for criteria that have the evidence its soundness needs.  The evidence is the checker's, not the
 criteria's (which know no checker): `ReductionEvidence R`, a class indexed by the criteria, which
 every criteria have (`ReductionEvidence.none`, enabling nothing) and a model registers for its
-own (the frontend does, `Builtin.deductionOrderFreshEvidence`, `Builtin.unionEvidence`).  There are five such
+own (the frontend does, `Builtin.evidence`, `Builtin.unionEvidence`).  There are five such
 reductions, and with the data of no criteria the checker rejects them:
 
 * eager splitting of a transparent constructor application (`Reduction.kuImplicit`,

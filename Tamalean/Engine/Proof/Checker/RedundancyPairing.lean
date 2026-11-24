@@ -40,7 +40,7 @@ constructor `f` with a projection rule `[KD f(x₁, …, xₙ)] --> [KD xᵢ]` f
 * **The checker hooks.**  The forbidden pattern `illegalCoerce` (a named `coerce` step of a
   transparent application, read after the context's definitions), part of the criterion; and what
   the checker's evidence for
-  eager splitting (`kuImplicit`, `ReductionEvidence`, `Builtin.deductionOrderFreshEvidence`) is
+  eager splitting (`kuImplicit`, `ReductionEvidence`, `Builtin.evidence`) is
   proved from: on a
   non-redundant trace a logged `KU (f(a₁, …, aₙ))` has each `KU aₖ` logged earlier
   (`transparentSplit_of`).  It holds when nothing but `ku_f` builds an `f`-application: by the

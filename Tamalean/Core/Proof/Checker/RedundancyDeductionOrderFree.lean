@@ -5,13 +5,13 @@ public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
 /-!
 # The criteria with normal deduction on a model without theory symbols
 
-`Builtin.deductionOrderFreshCriteria` bundles normal construction, normal deduction, pairing, the
+`Builtin.criteria` puts together normal construction, normal deduction, pairing, the
 merges, deconstruction at the first argument of a commutative symbol, and deconstruction before
 construction with fresh names (`RedundancyDeductionOrder.lean`).  It is proved once, generic in
 what a theory supplies (`TheoryDeduction`, `TheoryClosure`, `DeductionOrder.OrderClosure`), and a
 model over Diffie–Hellman or xor declares it.  The conditions about a theory restrict only steps
 at its symbols, so on a model without theory symbols they hold of every trace.  This file gives
-the bundle to such a model:
+the built-in criteria to such a model:
 
 * **the theory without symbols** (`TheoryDeduction.empty`), with empty blocks
   (`TheoryClosure.empty`, `DeductionOrder.OrderClosure.empty`), whose specifications read a
@@ -26,8 +26,8 @@ the bundle to such a model:
   free carrier and a ground layer over one have.  They ask less than the requirements of fresh
   names and of deconstruction before construction on their own (`FreshNames.Requirements`,
   `DeconstructionFirst.Requirements`);
-* **the traces it keeps** (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`): on such a model
-  the conditions about a theory hold of every trace, so the bundle keeps exactly the traces that
+* **the traces it keeps** (`Builtin.nonRedundant_iff_empty`): on such a model
+  the conditions about a theory hold of every trace, so the built-in criteria keep exactly the traces that
   meet the criteria that apply without theory symbols: pairing, the two merges, deconstruction
   before construction and fresh names.
 -/
@@ -154,10 +154,10 @@ vacuously a normal application. -/
   construction := construction
   canonical _ _ hg := absurd hg (by simp)
 
-/-! ## From the checks the completeness scope asked before the bundle
+/-! ## From the checks the earlier completeness scope asked
 
 What the requirements above take follows from the checks of fresh names and of deconstruction
-before construction that the completeness scope asked before the bundle (`FreshNames.Construction`,
+before construction that the earlier completeness scope asked (`FreshNames.Construction`,
 `DeconstructionFirst.okB` with the carrier's roots law), on a carrier that is
 argument-wise wherever it is known to be (as a structural carrier is at every constructor), on a
 registry that is the default attacker followed by protocol rules, and on a carrier without
@@ -250,8 +250,8 @@ theorem NormalDeduction.readerOkB_empty_of_ruleOkB {registry : GRuleRegistry Sig
         · exact .inr (.inr (NormalDeduction.walkOk_empty_of_walkClosed hgate DeconstructionFirst.walkFuel c keys hcρ h
             hwalk))
 
-/-- **The requirements without theory symbols, from the checks the completeness scope asked
-before the bundle**: deconstruction before construction's check (`DeconstructionFirst.okB`) and the carrier's roots
+/-- **The requirements without theory symbols, from the checks the earlier completeness scope
+asked**: deconstruction before construction's check (`DeconstructionFirst.okB`) and the carrier's roots
 law, on a registry that is the default attacker followed by protocol rules, on a carrier
 argument-wise at every symbol of its gate and without commutative symbols. -/
 @[expose] def DeductionOrder.Requirements.ofChecks {registry : GRuleRegistry Sig}
@@ -285,16 +285,16 @@ traces that meet pairing, the two merges, deconstruction before construction and
 normal construction, normal deduction and the commutative criterion hold of every trace there
 (the carrier then records no commutative symbol either, since each would be a theory
 symbol). -/
-theorem Builtin.nonRedundant_iff_deductionOrderFresh_empty {registry : GRuleRegistry Sig}
+theorem Builtin.nonRedundant_iff_empty {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     (hT : ∀ g, R.deduction.deduction.inT g = false) (hs : R.deduction.deduction.single = [])
     {dt : GDetailedTrace Sig} :
-    (Builtin.deductionOrderFreshCriteria registry heads R F).NonRedundant dt ↔
+    (Builtin.criteria registry heads R F).NonRedundant dt ↔
       pairingCriterion registry heads dt ∧ MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         DeconstructionFirst (transparentTerm registry heads) dt ∧ freshNamesCriterion dt := by
   have hcomm := R.commutative_nil hT
-  rw [Builtin.nonRedundant_iff_deductionOrderFresh]
+  rw [Builtin.nonRedundant_iff]
   constructor
   · rintro ⟨-, -, hp, hku, hkd, -, hdf, hf⟩
     exact ⟨hp, hku, hkd, hdf, hf⟩
