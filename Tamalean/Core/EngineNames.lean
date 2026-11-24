@@ -78,6 +78,8 @@ import Tamalean.Core.FullAttacker.Bridge
 import Tamalean.Core.FullAttacker.Simulation
 import Tamalean.Core.Search.SeedSound
 import Tamalean.Core.Search.TraceInductionSound
+import Tamalean.Core.Search.InductionStepSound
+import Tamalean.Core.NonRedundant.Prefixes
 import Tamalean.Core.Proof.Checker.DefVariantsSound
 import Tamalean.Core.Proof.Checker.KdChainsSound
 import Tamalean.Core.Proof.Checker.SubstituteSound
@@ -128,6 +130,8 @@ meta import Tamalean.Core.FullAttacker.Bridge
 meta import Tamalean.Core.FullAttacker.Simulation
 meta import Tamalean.Core.Search.SeedSound
 meta import Tamalean.Core.Search.TraceInductionSound
+import Tamalean.Core.Search.InductionStepSound
+import Tamalean.Core.NonRedundant.Prefixes
 meta import Tamalean.Core.Proof.Checker.DefVariantsSound
 meta import Tamalean.Core.Proof.Checker.KdChainsSound
 meta import Tamalean.Core.Proof.Checker.SubstituteSound
@@ -255,6 +259,7 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.NNFFormula.eval, .definition),
     (`Tamalean.Core.NNFFormula.evalT, .definition),
     (`Tamalean.Core.RedundancyCriteria.NonRedundant, .definition),
+    (`Tamalean.Core.RedundancyCriteria.PrefixClosed, .inductive),
     (`Tamalean.Core.RedundancyCriteria.checkerData, .definition),
     (`Tamalean.Core.RedundancyCriteria.eliminate, .definition),
     (`Tamalean.Core.RedundancyCriteria.holds_iff, .theorem),
@@ -301,6 +306,8 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.Refutation.Induction.holds_of_implies, .theorem),
     (`Tamalean.Core.Refutation.Induction.implies_conjuncts, .theorem),
     (`Tamalean.Core.Refutation.Induction.implies_steps, .theorem),
+    (`Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_stepCases, .theorem),
+    (`Tamalean.Core.Refutation.Induction.holds_of_stepCases, .theorem),
     (`Tamalean.Core.Refutation.Induction.moduloHoldsUnder_of_implies, .theorem),
     (`Tamalean.Core.Refutation.Induction.moduloHolds_of_implies, .theorem),
     (`Tamalean.Core.Refutation.Seed.holdsNonRedundant_of_seedOf, .theorem),

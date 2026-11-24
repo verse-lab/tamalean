@@ -3,10 +3,10 @@ module
 public import Tamalean.Engine.Search.Seed
 
 /-!
-# Trace induction: the step lemmas of a lemma
+# Trace induction on the latest time point: the step lemmas of a lemma
 
-`certify by_induction` proves a lemma `φ = ∀x̄ #ī. hyp ⇒ conseq` by induction on one trace, on the
-position of the latest of its time points `ī`.  It proves the **step lemma**
+An induction on one trace proves a lemma `φ = ∀x̄ #ī. hyp ⇒ conseq` on the position of the latest
+of its time points `ī`.  It proves the **step lemma**
 
     ∀x̄ #ī. hyp ∧ (∀x̄' #ī'. hyp' ∧ max ī' < max ī ⇒ conseq') ⇒ conseq
 
@@ -30,8 +30,9 @@ that the ordering atoms compare a hypothesis's time points with the step lemma's
 
 This is not Tamarin's induction (`ginduct`, in Tamarin's `Theory/Constraint/System/Guarded.hs`),
 which takes the shortest prefix of the trace that violates the lemma and relativizes its
-hypothesis to the positions before the last one, a constraint `last` of the system;
-`LIMITATIONS.md` §9 says what the induction here lacks against it.
+hypothesis to the positions before the last one, a constraint `last` of the system.
+`certify by_induction` proves a lemma by Tamarin's induction (`InductionStep.lean`), and no tactic
+enters the step lemmas here.
 -/
 
 @[expose] public section
@@ -118,20 +119,5 @@ def hasTimePoint (ψ : TraceFormula Sig) : Bool := !(timeBinders (peelPrefix ψ)
 `∀x̄ #ī. hyp ⇒ conseq` (or `∀x̄ #ī. ¬ hyp`) with a time point among `ī`. -/
 def ready (φ : TraceFormula Sig) : Bool :=
   (φ.toNNF true).closed && (conjuncts φ).all fun ψ => hasAntecedent ψ && hasTimePoint ψ
-
-/-- **The induction hypotheses in a context the search starts from for a step lemma**, of a lemma
-of `n` conjuncts: the `n` constraints before the last one.  The seed of a step lemma
-(`Seed.seedOf`, `Seed.seedOfParts`) has its antecedent's observations, then the antecedent's other
-conjuncts, the hypotheses last among them, one per conjunct of the lemma and in their order, and
-then the negated consequent; the lemmas `certify` seeds go in front of it (`Seed.seedLemmas`). -/
-def hypothesesIn (n : Nat) (ctx : Ctx Sig) : List (Constraint Sig) :=
-  (ctx.dropLast.reverse.take n).reverse
-
-/-- The formulas among `hypothesesIn n ctx`: what the search for a step lemma marks as the
-hypothesis (`CriteriaData.hypotheses`). -/
-def hypothesisFormulas (n : Nat) (ctx : Ctx Sig) : List (NNFFormula Sig) :=
-  (hypothesesIn n ctx).filterMap fun c => match c with
-    | .formula φ => some φ
-    | _ => none
 
 end Tamalean.Core.Refutation.Induction

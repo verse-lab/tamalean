@@ -600,7 +600,7 @@ def Memo.update (registry : GRuleRegistry Sig)
       derived := Ctx.sourceView (kids.flatMap (fun c => c.take (c.length - ctx.length)))
         ++ memo'.derived }
   else memo'
-  -- the same, apart, for the instances of the induction hypothesis of a step lemma
+  -- the same, apart, for the instances of the induction hypotheses of a step case
   let hypStep := match r with
     | .instantiate φ _ _ => D.hypotheses.contains φ
     | .decomposeFormula φ | .openExistsAction φ | .openExistsFormula φ | .openExistsMsg φ =>
@@ -2399,9 +2399,9 @@ With Tamarin's order for the premises, the action goals and the `KU` goals at on
 fails, and the plans are those of the first item's Tamarin position, except DH's two injective
 agreements, one step larger each.
 
-For the step lemma of a proof by induction, the default heuristic undoes the last two departures
+For the step case of a proof by induction, the default heuristic undoes the last two departures
 for the instances of the induction hypothesis (`Heuristic.induction`): with them, the search of a
-step lemma follows the earlier sessions' `KU` goals instead of the actions the hypothesis's branch
+step case follows the earlier sessions' `KU` goals instead of the actions the hypothesis's branch
 adds, and regresses through them, which the hypothesis is there to stop (NSLPK3's `types`,
 `Tamalean/Test/Tactics/TraceInduction.lean`). -/
 def chaseMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)

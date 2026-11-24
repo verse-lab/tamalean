@@ -1924,7 +1924,7 @@ Where the search cannot compute the context a piece starts from, the plan is
 checked whole (trace class `tamalean.kernelPieces`). A case with a leaf in
 Lean's context (only a plan by hand has one) is not cut out. The bound counts nodes, which is
 only a proxy for what a piece costs: on WireGuard's second step lemma of
-`sources` (1370 nodes) a node near the top of one of its seven branches costs
+`sources` under an induction on its latest time point (1370 nodes) a node near the top of one of its seven branches costs
 the kernel some 300 ms, one further down 30 to 100 ms, so pieces of at most
 100 nodes left the goal's declaration with the tops of the seven branches, 91
 nodes that took 28 s and 7.9 GB, where pieces of at most 200 nodes, a branch
@@ -2821,9 +2821,11 @@ declarations: its facts about its rules (`MergeFacts`), the requirements of the
 built-in criteria, of fresh names and of deconstruction before construction, and those
 of the bridge to the full attacker (`FullAttackerRequirements`), which the
 frontend declares for every model it reads that meets them. MinimalPSK's nonce
-secrecy is an instance. A lemma proved by `certify by_induction` is proved by its
-step lemmas (§9), which are ordinary lemmas, so the statements apply to each step
-lemma of the scope as they are: `certify_never_stuck_induction`
+secrecy is an instance. No statement here is about `certify by_induction`, which
+refutes Tamarin's step cases of a lemma (§9). The step lemmas of an induction on
+the latest time point of a lemma, which no tactic enters, are ordinary lemmas, so
+the statements apply to each step lemma of the scope as they are:
+`certify_never_stuck_induction`
 (`Tamalean/Core/Search/CompletenessInduction.lean`) states that plans for all of
 them prove the lemma over the traces `R` keeps, and that the search for each gives
 such a plan, an attack on the step lemma whose trace violates the lemma (a step
@@ -4786,49 +4788,55 @@ The active checker does not provide general automation for:
 Some supporting results exist for linear/fresh collisions and hidden-parameter
 renaming, but they are not a general trace constraint solver.
 
-**Trace induction is not Tamarin's.** `certify by_induction` (and
-`certify_all_traces by_induction`, `refute_enter by_induction`) proves a lemma
-`∀x̄ #ī. A ⇒ C` by induction on one trace, on the position of the latest of `#ī`:
-`certify` proves the step lemma `∀x̄ #ī. A ∧ IH ⇒ C`, whose hypothesis `IH` is the
-lemma itself, for every instance all of whose time points are before the latest of
-`#ī`, and a strong induction gives the lemma (`Induction.implies_steps`, in
-`Tamalean/Core/Search/TraceInductionSound.lean`); a conjunction of such lemmas at
-the top is proved by mutual induction, a step lemma per conjunct with the
-hypotheses of all of them. The theorem is about one trace, so it holds in every
-statement of the lemma: over every trace or over non-redundant traces, under
-restrictions, against the full attacker. Tamarin's induction (`ginduct`, Tamarin's
-`Theory/Constraint/System/Guarded.hs`) takes the shortest prefix of the trace that
-violates the lemma, and its hypothesis is the lemma relativized to the positions
-before the last one, which a constraint `last` of the constraint system names.
-Against it, the induction here lacks two facts:
+**Trace induction is Tamarin's.** `certify by_induction` (and
+`certify_all_traces by_induction`, `refute_enter by_induction`) proves a lemma by
+Tamarin's induction (`ginduct`, Tamarin's `Theory/Constraint/System/Guarded.hs`): a
+trace that violates the lemma has a shortest prefix that violates it, and on that
+prefix the lemma holds before the last position. The tactic refutes the step case
+of each conjunct (`Induction.stepCases`, in
+`Tamalean/Engine/Search/InductionStep.lean`): the seed of the conjunct, the
+restrictions, the hypothesis of every conjunct, and the constraint `last L`, the
+prefix's last position, Tamarin's `sLastAtom`. The hypothesis is the conjunct
+relativized to the positions before `L`, as Tamarin writes it with `last`: each
+time point of a universal block gets the disjunct `¬(#t < L)` (Tamarin's
+`last(#t)`), each of an existential block the conjunct `#t < L` (`¬last(#t)`). The
+checker reads `last L` as Tamarin does (`Tamalean/Engine/Proof/Constraints/Last.lean`):
+a node, an observed action or an end of an edge after `L` is a contradiction
+(`lastClash`, Tamarin's `NodeAfterLast`), and an instance of a universal drops
+what `L` decides. `Induction.holdsNonRedundant_of_stepCases` and
+`Induction.holds_of_stepCases` (`Tamalean/Core/Search/InductionStepSound.lean`)
+prove the lemma under its restrictions from refutations of its step cases, over
+every trace and over the traces criteria keep where they keep the prefixes of the
+traces they keep (`RedundancyCriteria.PrefixClosed`, proved for the built-in
+criteria and each of their parts, and for union elements,
+`Tamalean/Core/Proof/Checker/RedundancyPrefixClosed.lean`);
+the tactics find the instance for the statement's criteria. A lemma against the
+full attacker is first taken to the registry's attacker, as any lemma is.
+Restrictions are read as Tamarin reads them: one that holds on every prefix of a
+trace it holds on (`NNFFormula.safeIn`, which takes Tamarin's safety formulas and
+more) is a formula of the step case; any other is also part of the hypothesis, as
+Tamarin conjoins it to the counterexample. Also:
 
-- a witness the hypothesis gives lies before the last position (Tamarin's
-  `∃#j. … ∧ ¬last(#j)`): here the hypothesis is the lemma on the whole trace, and
-  its witnesses may lie anywhere in it;
-- nothing follows the last position (a node after it is a contradiction for
-  Tamarin): here nothing says that no step follows the counterexample.
-
-A lemma whose induction needs either may go through in Tamarin and not here. None
-is known: the sources lemmas measured (the manual's `AlwaysStarts`, NSLPK3's
-`types`, and the step case of `types` of `dh.spthy`) order their witnesses
-explicitly (`#j < #i`). Tamarin's form, with `last` as a constraint, is to be built
-when a lemma that Tamarin proves by induction fails with this one on the same
-sources. Also:
-
-- a lemma whose universal prefix has no time point is refused (no position to
-  induct on), as is a lemma with a conjunct of another shape;
-- the search marks the hypothesis (`CriteriaData.hypotheses`), and a heuristic sees
-  which moves work on its instances (`Candidate.hypothesis`). By default `certify
+- the induction asks of a lemma what its proof needs (`Induction.casesReady`): the
+  lemma and its restrictions are closed; each conjunct has an action among the
+  conjuncts of its antecedent, so that the lemma holds on the empty trace, where
+  Tamarin evaluates the lemma on the empty trace instead; and every existential
+  time point of a hypothesis is guarded by an action at it, so that a witness on
+  the prefix is one of its positions. A lemma that fails one, and criteria
+  without `RedundancyCriteria.PrefixClosed`, are refused with the reason;
+- two nodes at `#t` and at `L` are known to be different positions only where
+  they are of different rules (Tamarin also compares their instances);
+- the search marks the hypotheses (`CriteriaData.hypotheses`), and a heuristic sees
+  which moves work on their instances (`Candidate.hypothesis`). By default `certify
   by_induction` ranks them as Tamarin does (`Heuristic.induction`): it splits an
   instance's disjunction at once and solves the actions its branch adds before the
   goal's own moves and the other `KU` goals, where the search's own order, for
   every instance, defers a split that branches and takes those moves after the
   other `KU` origins (`chaseMoves`). A `ranked_by` clause replaces it, and a model's
   `DefaultHeuristic` ranks the moves it ranks alike. NSLPK3's `types`, restated over
-  its non-redundant traces, is proved so, by plans of 35 and 38 nodes; in the
-  search's own order it gives no verdict within 10 minutes, nor with only one of
-  the two changes. The step tactics after `refute_enter by_induction` do not mark
-  the hypothesis;
+  its non-redundant traces, is proved so, by plans of 42 and 45 nodes; in the
+  search's own order it gives no verdict within 10 minutes. The step tactics after
+  `refute_enter by_induction` do not mark the hypotheses;
 - the `.spthy` reader reads `[use_induction]` and `[sources]` and drops them: a
   lemma is proved by induction where its proof says `certify by_induction`.
 

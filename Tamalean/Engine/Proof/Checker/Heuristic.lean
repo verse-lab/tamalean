@@ -104,7 +104,7 @@ structure Candidate (Sig : GProtocolSignature) where
   age : Nat
   /-- The move's place in the search's own order. -/
   order : Nat
-  /-- The move works on an instance of the induction hypothesis of a step lemma
+  /-- The move works on an instance of an induction hypothesis of a step case
   (`CriteriaData.hypotheses`): it splits or opens a formula such an instance added, or solves a
   goal that a step on one added (the action its branch observes, the premises of the step that
   logs it). -/
